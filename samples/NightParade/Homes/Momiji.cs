@@ -20,7 +20,7 @@ internal static class Momiji
     public static float Toward(float quarters) => (float)Math.Atan2(Way.X, Way.Y) - quarters * PI / 2;
 
     /// <summary>How far the fronts stand from the middle of the road. The channel lies before the northern ones.</summary>
-    public const float Northern = 5.0f, Southern = 4.6f;
+    public const float Northern = 3.25f, Southern = 2.75f;
     private sealed record Lot(Townhouse House, Homestead At);
     private static Lot North(float s, Townhouse h) => new(h, Stand(s, -Northern - h.Z, 1)); private static Lot South(float s, Townhouse h) => new(h, Stand(s, Southern + h.Z, 3));
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = On(s, l) with { Y = 0 }, Turn = Toward(quarters) };
@@ -60,7 +60,7 @@ internal static class Momiji
     public static void Solids(Plan plan)
     {
         foreach (var lot in Rows.Value) { lot.House.Solids(lot.At, plan); if (lot.House.Loft) Loft.Solids(lot.House, lot.At, plan); }
-        foreach (int s in (int[])[-1, 1]) { plan.Box(On(Street.Gate, s * 3.3f), new(.34f, 4, .34f), Toward(0), Unseen); plan.Box(On(Street.Gate, s * 4.6f), new(2.2f, 1.9f, .2f), Toward(0), Unseen); }
+        foreach (int s in (int[])[-1, 1]) { plan.Box(On(Street.Gate, s * 2.65f), new(.34f, 4, .34f), Toward(0), Unseen); plan.Box(On(Street.Gate, s * 3.95f), new(2.2f, 1.9f, .2f), Toward(0), Unseen); }
         foreach (float s in Street.Bridges) plan.Box(On(s, Street.Channel, -.1f), new(1.35f, .35f, 1.3f), Toward(1), Unseen); foreach (var (s, a, b) in Street.Rails) foreach (float l in (float[])[a, (a + b) / 2, b]) plan.Box(On(s, l), new(.2f, 4, .2f), Toward(0), Unseen);
         Forge.Solid(plan, 0, -1.95f, 5.5f, .2f, -.2f, 3.5f); foreach (int s in (int[])[-1, 1]) Forge.Solid(plan, s * 2.72f, -.4f, .2f, 3.1f, -.2f, 3); Forge.Solid(plan, Street.Fire.X, -1.05f, 1.35f, .95f, -.2f, 1); Forge.Solid(plan, .10f, .20f, .5f, .5f, -.2f, .64f); Forge.Solid(plan, -.72f, .1f, .95f, .3f, -.2f, .34f); Forge.Solid(plan, -.62f, 1.9f, .2f, .2f, -.2f, 3);
     }
@@ -69,10 +69,10 @@ internal static class Momiji
     // What belongs to the street.
     private static Vector3 Zero => On(0, 0); private static Matrix4x4 Along => new Matrix4x4(Way.X, 0, Way.Y, 0, 0, 1, 0, 0, -Way.Y, 0, Way.X, 0, 0, 0, 0, 1);
     private static House Part(string name, Action<Maker> build, float s, float l, float round) => new("street-" + name, (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(-Street.G(s, l)); build(shell); }, round);
-    private static readonly (House What, float S, float L)[] Parts = [(Part("channel", Street.Water, 33, Street.Channel, 25), 33, Street.Channel), (Part("gate", Street.Doorway, Street.Gate, 0, 6), Street.Gate, 0), (Part("dyers", Street.Dyers, Street.Yard, 7, 5), Street.Yard, 7)];
+    private static readonly (House What, float S, float L)[] Parts = [(Part("channel", Street.Water, 33, Street.Channel, 25), 33, Street.Channel), (Part("gate", Street.Doorway, Street.Gate, 0, 6), Street.Gate, 0), (Part("dyers", Street.Dyers, Street.Yard, 5.2f, 5), Street.Yard, 5.2f)];
     private static readonly House Smithy = new("smithy", (shell, _, _) => Street.Smithy(shell), 4), Red = new("dyed", (shell, _, _) => Street.Cloth(shell), 3);
     private static readonly Mantis.Game.Assets Files = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly);
-    private static readonly Lazy<Mesh> Stream = new(() => { var (at, uv, corners) = Street.Surface(); return new([.. at.Select((p, i) => new Vertex(Vector3.Transform(p, Along), Vector3.UnitY, Vector4.One, uv[i]))], corners) { Shading = Files.Surface("homes_dye").CreateMaterial(new PbrMaterial(Vector4.One, 0, .06f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }) }; });
+    private static readonly Lazy<Mesh> Stream = new(() => { var (at, uv, corners) = Street.Surface(); return new([.. at.Select((p, i) => new Vertex(Vector3.Transform(p, Along), Vector3.UnitY, Vector4.One, uv[i]))], corners) { Shading = Files.Surface("homes_dye").CreateMaterial(new PbrMaterial(new(.10f, .07f, .075f, 1), 0, .16f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }) }; });
     private static readonly Lazy<(Mesh[] Mesh, (float S, float L)[] At)> Lengths = new(() => { var m = new Maker(); Street.Cloth(m); return (m.Done(), [.. Street.Rails.SelectMany(r => Enumerable.Range(0, (int)((r.High - r.Low) / .47f)).Select(i => (r.S + .10f, r.Low + .22f + i * .47f)))]); });
     private static readonly House Feast = new("feast", (shell, fine, _) => { foreach (var m in (Maker[])[shell, fine]) m.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Feast(shell, fine); }, 9), Named = Own("wake-board", Street.Named), Awning = new("awning", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); Street.Awning(shell); }, 9), Paper = new("wake-lamp", (shell, _, _) => Dress.Lantern(shell, default, .17f, Looks.White, .30f), 1);
     private static House Own(string id, Action<Maker> make) => new(id, (m, _, _) => { m.At = Matrix4x4.CreateTranslation(-Street.G(Street.Wake, 0)); make(m); }, 9);
@@ -94,7 +94,7 @@ internal static class Momiji
         foreach (var (what, s, l) in Parts) what.Draw(canvas, Along * Matrix4x4.CreateTranslation(On(s, l))); Smithy.Draw(canvas, Forge.Place);
         if (canvas.Sees(On(33, 0), 30, 400)) canvas.Scene.Batches.Add(new(Stream.Value, [new(Matrix4x4.CreateTranslation(Zero), Vector4.One)]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "street-water" });
         // Wet cloth swings slowly, and each a little after its neighbour.
-        if (canvas.Sees(On(Street.Yard, 7), 9, 300)) { var (mesh, at) = Lengths.Value; float t = canvas.Time; Instance[] all = [.. at.Select((p, i) => new Instance(Matrix4x4.CreateRotationZ(.05f * Sin(t * .9f - p.L * .7f + p.S) + .035f * Sin(t * 2.1f + p.L * 1.9f) + .02f) * Along * Matrix4x4.CreateTranslation(On(p.S, p.L, Street.Rail)), new(new Vector3(.80f + .35f * Maker.Dice(i, 470)), 1)))]; for (int i = 0; i < mesh.Length; i++) canvas.Scene.Batches.Add(new(mesh[i], all) { Id = "dyed" + i }); }
+        if (canvas.Sees(On(Street.Yard, 5.2f), 9, 300)) { var (mesh, at) = Lengths.Value; float t = canvas.Time; Instance[] all = [.. at.Select((p, i) => new Instance(Matrix4x4.CreateRotationZ(.05f * Sin(t * .9f - p.L * .7f + p.S) + .035f * Sin(t * 2.1f + p.L * 1.9f) + .02f) * Along * Matrix4x4.CreateTranslation(On(p.S, p.L, Street.Rail)), new(new Vector3(.80f + .35f * Maker.Dice(i, 470)), 1)))]; for (int i = 0; i < mesh.Length; i++) canvas.Scene.Batches.Add(new(mesh[i], all) { Id = "dyed" + i }); }
         var fire = Forge.On(Street.Fire.X, Street.Fire.Y, Street.Fire.Z); if (Vector3.Distance(canvas.Eye, fire) > 60) return; float f = canvas.Time, flicker = 1 + .16f * (.5f * Sin(f * 8.3f) + .3f * Sin(f * 21.7f) + .4f * Sin(f * 2.9f)); canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, .28f, 0), new Vector3(1, .42f, .13f) * .85f * Math.Clamp(glow * 1.6f, .38f, 1) * flicker, 9, true) with { Scatter = .3f, Falloff = 1.3f });
         if (Vector3.Distance(canvas.Eye, fire) < 30) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.20f), 13, fire + new Vector3(0, -.06f, 0), 0), new(EffectLibrary.Embers(.20f), 15, fire, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
