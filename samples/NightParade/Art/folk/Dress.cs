@@ -89,11 +89,11 @@ static class Dress
         var part = new Part("tail", new() { At = [.. at], Normal = [.. out_], Uv = [.. uv], Index = [.. ix] }); for (int i = 0; i < at.Count; i++) { float w = Smooth(tie.Y - .10f, tie.Y - .01f, at[i].Y); part.Joint[i] = (bone, chest, 0, 0); part.Weight[i] = new(w, 1 - w, 0, 0); } return part;
     }
 
-    /// <summary>Which bones carry a piece of cloth.</summary>
+    /// <summary>Which bones carry a piece of cloth. Between the legs it hangs on both of them, or a step would tear it apart like trousers.</summary>
     static ((int, int, int, int), Vector4) Hang(Vector3 p, Pose pose, bool sleeve)
     {
         var joints = pose.Joints; int B(string n) => Array.FindIndex(joints, j => j.Name == n); string s = p.X > 0 ? ".L" : ".R"; (string A, string B)[] bones = [("hips", "spine"), ("spine", "chest"), ("chest", "neck"), ("arm" + s, "elbow" + s), ("elbow" + s, "hand" + s), ("thigh" + s, "knee" + s)];
-        var near = bones.Select((b, i) => { Vector3 a = pose[b.A], c = pose[b.B]; var ab = c - a; float t = Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared()); float d = Vector3.Distance(p, a + ab * t) - (i < 3 ? .09f : i == 5 ? .06f : .03f); if (sleeve && i is < 3 or 5) d += .08f; if (!sleeve && i is 3 or 4) d += .06f; return (Bone: B(b.A), W: Exp(-Max(0, d) / .022f)); }).OrderByDescending(q => q.W).Take(4).ToArray();
+        var near = bones.Select((b, i) => { Vector3 a = pose[b.A], c = pose[b.B]; var ab = c - a; float t = Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared()); float d = Vector3.Distance(p, a + ab * t) - (i < 3 ? .09f : i == 5 ? .06f : .03f); if (sleeve && i is < 3 or 5) d += .08f; if (!sleeve && i is 3 or 4) d += .06f; return (Bone: B(b.A), W: Exp(-Max(0, d) / .022f)); }).SelectMany(q => q.Bone == B("thigh" + s) ? [(q.Bone, W: q.W * Smooth(-.10f, .10f, Abs(p.X))), (Bone: B(p.X > 0 ? "thigh.R" : "thigh.L"), W: q.W * (1 - Smooth(-.10f, .10f, Abs(p.X))))] : new[] { q }).OrderByDescending(q => q.W).Take(4).ToArray();
         float sum = near.Sum(q => q.W) + 1e-9f; return ((near[0].Bone, near[1].Bone, near[2].Bone, near[3].Bone), new Vector4(near[0].W, near[1].W, near[2].W, near[3].W) / sum);
     }
 
