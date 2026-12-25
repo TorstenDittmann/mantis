@@ -17,7 +17,7 @@ internal static class Thrift
     private sealed record Joint(int[] Same, bool[] Edge, bool[] Border, float[] Loose);
     private sealed class Herd { public int Seen; public Vector4[]? Data; public Vertex[]? Of; public (Instance[] At, Vector4[]? Data)[]? Groups; }
     private static readonly ConditionalWeakTable<Vertex[], Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new();
-    private static readonly List<Batch> Out = []; private static bool _waits; private static object? _busy; private static readonly Stopwatch Clock = new();
+    private static readonly List<Batch> Out = []; private static readonly List<(Vector3 At, float Range)> Lamps = []; private static bool _waits; private static object? _busy; private static readonly Stopwatch Clock = new();
     /// <summary>Is the game behind its curtain, where nobody minds waiting?</summary>
     public static bool Curtain { get; set; }
     // Something that takes longer than a picture may. Another thread makes it, and with a single thread each picture does a little of one of them.
@@ -40,6 +40,7 @@ internal static class Thrift
     public static void Spare(Scene scene, Vector3 eye, float pixel, bool waits)
     {
         if (Off) { Kept.Clear(); return; } _waits = waits || Curtain; Clock.Restart(); Out.Clear(); long used = GC.GetAllocatedBytesForCurrentThread();
+        Lamps.Clear(); foreach (ref readonly var lamp in scene.LocalLights.AsSpan()) if (lamp.Shadows) Lamps.Add((lamp.Position, lamp.Range));
         foreach (var batch in scene.Batches) if (!Fits(batch)) Out.Add(batch); else if (Parted(batch) is { } groups) foreach (var (at, data) in groups) One(batch with { Instances = at, Data = data }, eye, pixel); else One(batch, eye, pixel);
         scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
     }
@@ -94,8 +95,8 @@ internal static class Thrift
         if (!(far < 1e6f) || scale <= 0) { Out.Add(batch); return; }
         var nets = Known.GetOrCreateValue(mesh.Vertices); Net? net = null; foreach (var one in nets.All) if (one.Order == mesh.Indices) net = one;
         if (net == null) { if (nets.All.Count > 12) { Out.Add(batch); return; } nets.All.Add(net = new() { Order = mesh.Indices, Size = Extent(mesh.Vertices) }); }
-        // The host still draws what is dropped here into the picture.
-        if (darkens && net.Size * scale < far * pixel * 1.5f) { if (batch.Passes == RenderPass.Shadow) return; Out.Add(batch with { Passes = RenderPass.Color }); return; }
+        // The host still draws what is dropped here into the picture. Close to a lamp even a cord throws a large shadow.
+        if (darkens && net.Size * scale * 12 < Lamp(low, high) && net.Size * scale < far * pixel * 1.5f) { if (batch.Passes == RenderPass.Shadow) return; Out.Add(batch with { Passes = RenderPass.Color }); return; }
         if (mesh.IndexCount / 3 < Worth || net.Seen++ < 2 && !_waits || mesh.Maps is { Alpha: not AlphaMode.Opaque } or { DoubleSided: true }) { Out.Add(batch); return; }
 
         // Whatever bends in a shader of its own may leave its box, so it goes as one piece.
@@ -104,15 +105,17 @@ internal static class Thrift
         if (!cuts || net.Pieces == null) { net.Pieces ??= cuts ? null : [new Piece { Order = mesh.Indices }]; if (net.Pieces == null) { Out.Add(batch); return; } }
         foreach (var piece in net.Pieces)
         {
-            var part = batch; float away = far; var order = piece.Order;
-            if (cuts && net.Pieces.Length > 1) { var (a, b) = Box(piece.Low, piece.High, batch.Instances[0].Model); part = batch with { Bounds = new(a, b) }; away = Vector3.Distance(eye, Vector3.Clamp(eye, a, b)); }
-            uint[] plain = (batch.Passes & RenderPass.Color) == 0 ? order : Fewer(nets, piece, mesh.Vertices, away * pixel / scale, net.Size, false), dark = darkens ? Fewer(nets, piece, mesh.Vertices, (.02f + away * pixel * 4) / scale, net.Size, true) : order;
+            var part = batch; float away = far; var order = piece.Order; var (a, b) = (low, high);
+            if (cuts && net.Pieces.Length > 1) { (a, b) = Box(piece.Low, piece.High, batch.Instances[0].Model); part = batch with { Bounds = new(a, b) }; away = Vector3.Distance(eye, Vector3.Clamp(eye, a, b)); }
+            uint[] plain = (batch.Passes & RenderPass.Color) == 0 ? order : Fewer(nets, piece, mesh.Vertices, away * pixel / scale, net.Size, false), dark = darkens ? Fewer(nets, piece, mesh.Vertices, (Math.Clamp(Lamp(a, b) * .03f, .002f, .02f) + away * pixel * 4) / scale, net.Size, true) : order;
             if (dark.Length == 0) { if ((batch.Passes & RenderPass.Color) != 0) Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); }
             else if (darkens && dark.Length < plain.Length * .7f && (batch.Passes & RenderPass.Color) != 0) { Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); Out.Add(part with { Mesh = Over(piece, mesh, dark, 1), Passes = RenderPass.Shadow }); }
             else Out.Add(part with { Mesh = Over(piece, mesh, (batch.Passes & RenderPass.Color) != 0 ? plain : dark, 0) });
         }
     }
 
+    // How near is the nearest lamp that reaches it?
+    private static float Lamp(Vector3 low, Vector3 high) { float least = 1000; foreach (var (at, range) in Lamps) { float d = Vector3.Distance(at, Vector3.Clamp(at, low, high)); if (d < range) least = MathF.Min(least, d); } return least; }
     private static float Row(float x, float y, float z) => MathF.Sqrt(x * x + y * y + z * z);
     private static Mesh Over(Piece piece, Mesh mesh, uint[] order, int kind)
     {
