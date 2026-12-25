@@ -13,6 +13,7 @@ namespace MantisProject;
 /// <param name="at">What the eyes and hands are on.</param>
 internal abstract class Handwork(Vector3 at, string text) : Role
 {
+    public override bool Stands => true;
     public Vector3 At { get; protected set; } = at;
     public string Text { get; } = text;
     /// <summary>From 0 to 1, how much of it is done.</summary>

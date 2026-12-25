@@ -7,6 +7,7 @@ Writes bodies/face_NAME.jpg (colour), bodies/relief_NAME.jpg (slope along u and 
 Units are metres, Z up, and he faces -Y.
 """
 import math, os, sys
+import bmesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from relief import *
 
@@ -184,6 +185,30 @@ for of, (outer, inner, red) in EYES.items() if NAME == 'lake' else ():
     c = np.tile(np.array([.56, .50, .43], np.float32), (len(P), 1)); c = mix(c, (.55, .36, .24), ease(.75, 1.3, off) * .7); vein = ease(.10, 0, np.abs(noise(ring + .06 * noise(ring, .10, 5)[:, None], .16, 7, (1, 1, .5)))) * ease(.55, 1.0, off); c = mix(c, (.42, .055, .040), vein * red)
     fibre = .6 * noise(ring, .055, 11, (1, 1, .25)) + .4 * noise(ring, .025, 13, (1, 1, .3)); iris = np.tile(np.array(outer, np.float32), (len(P), 1)) * (1 + .75 * fibre)[:, None]; iris = mix(iris, inner, ease(.30, .19, off + .03 * fibre) * .75); iris *= (.35 + .65 * ease(.49, .41, off))[:, None]; c = mix(c, iris, ease(.505, .465, off)); c = mix(c, (.004, .004, .004), ease(.172, .150, off + .006 * fibre))
     eye_.colour(f'{HERE}eyes_{of}.jpg', c, (.5, .3, .22), 93)
+
+# ---- Teeth of men who drink tea and smoke: ivory, brown at the necks, wet gums
+
+if NAME == 'lake':
+    o = parts['teeth']; mouth = Sheet(o, 0, 1, 0, 1, 512, 512); m = o.data; near_ = {}; tie = list(range(len(m.vertices)))
+    def top(i):
+        while tie[i] != i: tie[i] = tie[tie[i]]; i = tie[i]
+        return i
+    # Points of one tooth hang together, also where the unwrapping cuts it.
+    for v in m.vertices: k = tuple(round(x, 5) for x in v.co); tie[top(v.index)] = top(near_.setdefault(k, v.index))
+    for e in m.edges: tie[top(e.vertices[0])] = top(e.vertices[1])
+    size = {}
+    for v in m.vertices: size.setdefault(top(v.index), []).append(v.index)
+    crowns = o.copy(); crowns.data = m.copy(); bpy.context.scene.collection.objects.link(crowns); b = bmesh.new(); b.from_mesh(crowns.data); b.verts.ensure_lookup_table()
+    bmesh.ops.delete(b, geom=[b.verts[i] for k in size.values() if len(k) > 200 for i in k], context='VERTS'); b.to_mesh(crowns.data); b.free(); tooth = Sheet(crowns, 0, 1, 0, 1, 512, 512).full
+    P = mouth.place[mouth.full]; on = tooth[mouth.full]; n1, n2 = layers(P, .003, 3, 501), layers(P, .0012, 2, 503)
+    # How far each place of a tooth is from its cutting edge: the upper row ends below, the lower above.
+    edge = np.zeros(len(P), np.float32)
+    for k in size.values():
+        if len(k) > 200: continue
+        q = np.array([tuple(o.matrix_world @ m.vertices[i].co) for i in k]); lo, hi = q.min(0), q.max(0); of = on & np.all((P > lo - 1e-5) & (P < hi + 1e-5), axis=1); upper = hi[2] > 1.6317; t = (P[:, 2] - lo[2]) / (hi[2] - lo[2]); edge[of] = (t if upper else 1 - t)[of]
+    white = mix(np.tile(np.array([.44, .36, .235], np.float32), (len(P), 1)) * (1 + .12 * n1 + .05 * n2)[:, None], (.50, .46, .38), ease(.35, .0, edge) * .5); white = mix(white, (.150, .080, .032), ease(.45, .95, edge + .16 * n1) * .75)
+    gum = np.tile(np.array([.200, .040, .036], np.float32), (len(P), 1)) * (1 + .25 * n1)[:, None]
+    mouth.colour(f'{HERE}teeth.jpg', np.where(on[:, None], white, gum), (.06, .012, .010), 92); bpy.data.objects.remove(crowns)
 
 # ---- The large forms go into the points of the head
 

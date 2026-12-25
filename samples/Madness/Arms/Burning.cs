@@ -25,7 +25,8 @@ internal sealed class Burning
                     sight.Lights.Add(LocalLight.Point(at, Red * (520 * how), 120) with { Shadows = true, Scatter = 1.0f, Specular = .6f }); break;
                 case "star": Put(Core, new(.07f), Vector4.One); sight.Lights.Add(LocalLight.Point(at, Red * (30 * beat), 22)); break;
                 case "flare":
-                    float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .12f, 0), Red * (26 * beat * left), 18) with { Shadows = it.Lies }); break;
+                    float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .85f, 0), new Vector3(1, .055f, .035f) * (12 * beat * left), 18) with { Shadows = it.Lies, Scatter = 0 });
+                    sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .10f, 0), Red * (1.2f * beat * left), 5) with { Scatter = 3 }); break;
                 case "lamp": case "bottle": if (it.Kind == "lamp") Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
                 case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
             }

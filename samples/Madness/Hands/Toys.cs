@@ -203,7 +203,7 @@ internal sealed class Toys(Level level)
 
     // ---- The grey stand-ins
 
-    private static readonly Mesh Cube = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) }, Ball = Solid.Sphere(1, 20, 12).With(new PbrMaterial(Vector4.One, 0, .8f)), Cord = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.42f, .34f, .22f, 1), 0, .9f));
+    private static readonly Mesh Cube = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) }, Ball = Solid.Sphere(1, 20, 12).With(new PbrMaterial(Vector4.One, 0, .8f));
     /// <summary>A thing at a place of your own, for example in the hands.</summary>
     public static void Show(Scene scene, Thing thing, Matrix4x4 at, bool near = false)
     {
@@ -215,7 +215,8 @@ internal sealed class Toys(Level level)
         var way = b - a; float far = MathF.Max(1e-4f, way.Length()); var up = way / far; var side = Vector3.Normalize(Vector3.Cross(up, MathF.Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var front = Vector3.Cross(side, up); var middle = (a + b) / 2;
         return new(new(side.X * radius, side.Y * radius, side.Z * radius, 0, up.X * far, up.Y * far, up.Z * far, 0, front.X * radius, front.Y * radius, front.Z * radius, 0, middle.X, middle.Y, middle.Z, 1), Vector4.One);
     }
-    public static void Rope(Scene scene, params ReadOnlySpan<Vector3> points) { var pieces = new Instance[points.Length - 1]; for (int i = 0; i < pieces.Length; i++) pieces[i] = Piece(points[i], points[i + 1]); scene.Batches.Add(new(Cord, pieces) { Id = "rope" }); }
+    /// <summary>A rope of hemp over some points.</summary>
+    public static void Rope(Scene scene, params ReadOnlySpan<Vector3> points) => Cord.Draw(scene, points.ToArray(), .009f);
 
     public void Draw(Scene scene, World world, float blend)
     {

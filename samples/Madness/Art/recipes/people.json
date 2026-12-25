@@ -16,7 +16,10 @@
     "people_table": "people/bodies/table.glb",
     "people_table_mid": "people/bodies/table_mid.glb",
     "people_table_far": "people/bodies/table_far.glb",
-    "people_lake_acts": "people/bodies/lake_acts.glb"
+    "people_lake_acts": "people/bodies/lake_acts.glb",
+    "people_pack": "people/bodies/pack.glb",
+    "people_pack_mid": "people/bodies/pack_mid.glb",
+    "people_pack_far": "people/bodies/pack_far.glb"
   },
   "scenes": {
     "people_looks": "people/bodies/looks.gltf"

@@ -181,18 +181,18 @@ internal sealed class Desk
     // ---- The end
 
     private Album? _album; private void Prints(Scene scene, in OpenPages spread, in Matrix4x4 at, float frost) { if (spread.Left.StartsWith("plates:")) _album?.Lie(scene, spread.Left, at, new(Wide, Tall), Rise, frost); }
-    private readonly Mitts _stranger = new(false, new(.45f, .62f, .80f)); private Mesh? _leftBoard, _rightBoard, _spine;
+    private readonly Mitts _old = new(left: false, dye: new(.36f, .34f, .36f), old: true); private Mesh? _leftBoard, _rightBoard, _spine;
     /// <summary>Half the thickness of the closed book, and with it the height at which one half turns over onto the other.</summary>
     private static readonly float Hinge = Enumerable.Range(0, 41).Max(i => Rise(i / 40f)) + .0004f;
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
-    /// <summary>The last page. When it is written, frost creeps over it, because the book is far away by then. A hand that is not Dyer's closes it.</summary>
+    /// <summary>The last page, at home in Arkham. Dyer closes the book himself, with the hand that he brought back, and it stays on the cover for a while. Then he puts out the lamp.</summary>
     /// <param name="gone">Seconds since the last word.</param>
     /// <param name="shut">Seconds since the hand came.</param>
     public void End(Scene scene, float aspect, float seconds, in OpenPages spread, float gone, float shut, Album album)
     {
         _album = album;
-        float cold = Ease((gone - 2.5f) / 7), lamp = 1 - Ease((shut - 4.2f) / .12f); lamp *= 1 - cold * (.25f + .30f * Max(0, Q(seconds * 5.3f, 9) * 2)); var mood = new Mood(lamp, 1 + .7f * cold, .5f, .75f * cold, .8f * Ease((gone - 5) / 4)); Light(scene, aspect, seconds, mood);
+        float lamp = (1 - Ease((shut - LampOut) / .12f)) * (1 - .05f * Max(0, Q(seconds * 2.1f, 9) * 2)); var mood = new Mood(lamp, 1, .12f, 0); Light(scene, aspect, seconds, mood);
         float turn = shut <= 0 ? 0 : Ease((shut - .75f) / 1.05f); turn = PI * turn * (.35f + .65f * turn); var here = new Place(Matrix4x4.Identity, mood, Seconds: seconds); if (turn <= 0) { Put(scene, here, spread, null); if (shut > 0) Close(scene, 0, shut); return; }
         var over = Matrix4x4.CreateTranslation(0, -Hinge, 0) * Matrix4x4.CreateRotationZ(turn) * Matrix4x4.CreateTranslation(0, Hinge, 0); Instance[] lies = [new(Matrix4x4.Identity, Vector4.One)], moves = [new(over, Vector4.One)]; var there = here with { Matrix = over };
         scene.Add(new Mesh((_leftBoard ??= Board(-1)).Vertices, _leftBoard.Indices) { Shading = _leather.With("lies", here.Turn) }, lies); scene.Add(new Mesh((_rightBoard ??= Board(1)).Vertices, _rightBoard.Indices) { Shading = _leather.With("lies", there.Turn) }, moves);
@@ -205,12 +205,15 @@ internal sealed class Desk
         Ribbon(0, seconds); scene.Add(new Mesh(_ribbon, _ribbonFaces) { Material = Silk }, [new(Matrix4x4.CreateTranslation(-.016f * Ease(turn / PI), 0, 0), Vector4.One)]); scene.Add(_pencil, [new(Beside, Vector4.One)]); Close(scene, turn, shut);
     }
 
-    // It comes from the right, takes the outer edge, turns the half of the book over and stays on it.
+    /// <summary>Seconds after the hand comes at which it lets go of the cover, and at which the lamp goes out.</summary>
+    private const float LetGo = 7; public const float LampOut = 9.2f;
+    // It comes from the right, takes the outer edge, turns the half of the book over and rests on it. Before it goes, it strokes the leather once.
     private void Close(Scene scene, float turn, float shut)
     {
-        float come = Ease(shut / .75f), flat = Ease((turn - .5f) / 1.9f), reach = Wide + .018f - .058f * flat; var normal = new Vector3(Sin(Max(turn, PI / 2 * .8f)), -Cos(Max(turn, PI / 2 * .8f)), 0);
-        var palm = new Vector3(Cos(turn) * reach, Hinge + Sin(turn) * reach, .066f - .012f * flat) + normal * (.006f + .008f * (1 - flat)) + new Vector3(.20f, .07f, .16f) * (1 - come); var fingers = Vector3.Normalize(new Vector3(-.55f, -.10f * (1 - flat), -1)); var back = Vector3.Normalize(normal - fingers * Vector3.Dot(normal, fingers)); var across = Vector3.Cross(back, -fingers);
-        var bar = new Matrix4x4(across.X, across.Y, across.Z, 0, back.X, back.Y, back.Z, 0, -fingers.X, -fingers.Y, -fingers.Z, 0, palm.X, palm.Y, palm.Z, 1); _stranger.Draw(scene, bar, palm + new Vector3(.15f, .09f, .22f), "hold", "push", flat, frost: .5f, near: false);
+        float come = Ease(shut / .75f) * (1 - Ease((shut - LetGo) / 1.3f)), flat = Ease((turn - .5f) / 1.9f), stroke = Ease((shut - 4.2f) / 1.8f) * flat, reach = Wide + .018f - .096f * flat; var normal = new Vector3(Sin(Max(turn, PI / 2 * .8f)), -Cos(Max(turn, PI / 2 * .8f)), 0);
+        var palm = new Vector3(Cos(turn) * reach, Hinge + Sin(turn) * reach, .066f - .004f * flat) + normal * (.007f + .007f * (1 - flat)) + new Vector3(.010f, 0, .022f) * stroke + new Vector3(.20f, .07f, .16f) * (1 - come); if (come <= 0 && shut > LetGo) return;
+        var fingers = Vector3.Normalize(new Vector3(-.55f, -.10f * (1 - flat), -1)); var back = Vector3.Normalize(normal - fingers * Vector3.Dot(normal, fingers)); var across = Vector3.Cross(back, -fingers);
+        const float thin = .90f; var bar = Matrix4x4.CreateScale(thin) * new Matrix4x4(across.X, across.Y, across.Z, 0, back.X, back.Y, back.Z, 0, -fingers.X, -fingers.Y, -fingers.Z, 0, palm.X, palm.Y, palm.Z, 1); bool rests = turn >= PI * .98f; _old.Draw(scene, bar, palm + new Vector3(.15f, .09f, .22f), rests ? "flat" : "push", rests ? "loose" : "flat", rests ? .5f * Ease((shut - 1.9f) / .8f) : flat, near: false);
     }
 
     /// <summary>One board of the cover, closed on both sides. <paramref name="side"/> is -1 for the left one.</summary>

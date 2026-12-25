@@ -294,8 +294,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     public override PlayerCommand Guide(World world)
     {
-        // Look where it goes, with a glance at the city or the engine left to the player.
-        double look = Math.Clamp(-_yaw * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4));
+        // Look where it goes, or at the other man while he speaks.
+        double look = Math.Clamp(((world.Talk.Now?.Who == Mate && Grab <= 0 ? .85 : 0) - _yaw) * .1, -.05, .05), tilt = Math.Clamp((-.12 - _pitch) * .1, -.05, .05); if (!Yours) return new(LookX: Math.Round(look, 4), LookY: Math.Round(tilt, 4));
         var (x, y, power) = Steer(world); var held = power > Plane.Throttle + .02f ? PlayerButtons.Sprint : power < Plane.Throttle - .02f ? PlayerButtons.Crouch : 0; if (Plane.Ice > .3f && Plane.Over > 80) x = world.Tick / 24 % 2 == 0 ? .8f : -.8f;
         if (Plane.Soft > .3f) held = MathF.Abs(x * .98f - Plane.Roll) > .16f ? PlayerButtons.Sprint : held; if (Dead >= 0 && (_primes ? _prime < .66f : _prime < .02f)) held |= PlayerButtons.Interact; if (Grab > 0) held |= PlayerButtons.Interact; if (Dead < 0 && Grab <= 0 && (Rubs > 0 ? Hole < .97f : Blind > .58f) && (Rubs > 0 || MathF.Abs(x) < .3f)) held |= PlayerButtons.Interact; if (world.Settings.Upside) y = -y; PlayerButtons pressed = _lift != null && Thrown == 0 && world.Tick % 600 == 0 ? PlayerButtons.Use : 0;
         // Look at the next sight and take it when it is close.

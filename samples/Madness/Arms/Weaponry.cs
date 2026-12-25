@@ -12,6 +12,7 @@ internal sealed class Weaponry
         var eye = world.Hero.Sway(sight);
         var parts = hold.Parts(sight.Blend); var at = hold.Weapon(sight.Blend) * eye; float cold = Math.Clamp((-world.Air.Cold - 8) / 40, 0, .55f);
         if (weapon.Id == "lamp" && arms.Act != Act.Throw && arms.Rounds.In > 0) { var ring = Vector3.Transform(new(0, -.02f, 0), at); float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27); Lantern.Draw(scene, ring, .45f * beat); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(ring) + sight.Forward * .16f, new Vector3(1, .62f, .30f) * (1.7f * beat), 8, shadows: true)); }
+        if (weapon.Id == "axe") IceAxe.Draw(scene, at, cold);
         if (weapon.Id is "rifle" or "revolver" or "flare")
         {
             Armory.Add(scene, weapon.Id, at, parts, arms.Rounds.In, weapon.Id == "rifle" ? 0 : arms.Spent, new(cold, 0), true);
