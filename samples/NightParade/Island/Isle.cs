@@ -104,6 +104,9 @@ internal static class Isle
     private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
     private static float Noise(float x, float z, float wave, uint seed) => SeededNoise.Value(new Vector2(x / wave, z / wave), seed) - .5f;
 
+    /// <summary>What is above zero, without a corner where it begins.</summary>
+    private static float Soft(float v) => v <= 0 ? 0 : v * v / (v + 8);
+
     /// <summary>How far the plan of the next road is. The road itself follows the land, so the land cannot ask for it.</summary>
     private static float Planned(Vector3 p)
     {
@@ -134,19 +137,19 @@ internal static class Isle
         }
         // The ridge of a hundred lights stands over the woods, or nobody would see the town from it. To the west it falls away at once.
         float rx = x + 60, rz = z + 292, near = rx * rx / (rx < 0 ? 95 * 95 : 60 * 60) + rz * rz / (80 * 80);
-        if (near < 1) h = Mix(h, 34.5f - (rx < 0 ? .34f : .5f) * MathF.Max(0, MathF.Abs(rx) - 24) - .10f * MathF.Max(0, MathF.Abs(rz) - 15) + 2 * Noise(x, z, 17, 30), Smooth(1, .35f, near));
+        if (near < 1) h = Mix(h, 34.5f - (rx < 0 ? .34f : .5f) * Soft(MathF.Abs(rx) - 20) - .10f * Soft(MathF.Abs(rz) - 11) + 2 * Noise(x, z, 17, 30), Smooth(1, .35f, near));
         h = Mix(Sea - 16, h, Smooth(-60, 130, inland));
         // The valley of the first hunt has walls of its own.
         if (x is > -140 and < 170 && z is > -380 and < 140)
         {
             float off = Valley.Near(p).Off;
-            if (off < 105) h = Mix(Valley.Shape(x, z), h, Smooth(48, 88, off));
+            if (off < 105) h = Mix(Valley.Shape(x, z), h, Smooth(52, 105, off));
         }
         // What stood in the view from the ridge to the mountain and the town has slid down.
         if (rx is > -190 and < 6 && MathF.Abs(rz) < 220)
         {
-            float down = MathF.Max(0, -rx), aside = MathF.Max(0, MathF.Abs(rz - 14 - .4f * down) - 26 - .6f * down), most = 32.6f - .34f * MathF.Max(0, down - 25) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
-            if (over > 0) h = Mix(most + .8f * MathF.Min(over, 1), h, Smooth(130, 190, down));
+            float down = MathF.Max(0, -rx), aside = Soft(MathF.Abs(rz - 14 - .4f * down) - 22 - .6f * down), most = 32.6f - .34f * Soft(down - 21) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
+            if (over > 0) h = Mix(most + 1.6f * over / (over + 1.6f), h, Smooth(130, 190, down));
         }
         return h;
     }

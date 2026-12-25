@@ -16,6 +16,8 @@ internal readonly record struct Wear(float Dirt = .3f, float Edges = .3f, float 
     public Vector4 Tint { get; init; } = Vector4.One;
     /// <summary>How much light from behind comes through, for paper and thin cloth.</summary>
     public Vector3 Thin { get; init; }
+    /// <summary>How bright a lamp behind it makes it, times the vertex color and the tint. For paper windows and lanterns.</summary>
+    public float Glow { get; init; }
     /// <summary>Drawn from both sides.</summary>
     public bool Both { get; init; }
 }
@@ -51,10 +53,10 @@ internal static class Matter
         var of = All[name];
         var (color, facts) = Loaded.GetOrAdd(name, _ =>
         {
-            string group = "matter-" + name;
-            if (!Files.Groups.Contains(group)) throw new InvalidOperationException($"The surface '{name}' is not made. A file of the game must name it as \"{name}\", or NIGHT_SURFACES. Then run prepare.sh.");
-            var load = Files.LoadGroup(group);
-            var maps = (load.IsCompleted ? load.Assets : load.Wait()).Scene("matter_" + name).Primitives[0].Mesh.Maps!;
+            // They are not a group of their own: a browser cannot wait for one, but it loads what is always there before the game starts, small first and sharp later.
+            SurfaceMaps maps;
+            try { maps = Files.Scene("matter_" + name).Primitives[0].Mesh.Maps!; }
+            catch (InvalidDataException) { throw new InvalidOperationException($"The surface '{name}' is not made. A file of the game must name it as \"{name}\", or NIGHT_SURFACES. Then run prepare.sh."); }
             return (maps.BaseColor! with { Anisotropy = 8 }, maps.MetallicRoughness! with { Anisotropy = 8 });
         });
         return (color, facts, new(of.Wide, of.High));
@@ -71,7 +73,7 @@ internal static class Matter
         var (color, facts, tile) = Pictures(name); var of = All[name];
         var own = factors ?? new PbrMaterial(Vector4.One, 0, 1) { Translucency = wear.Thin, TranslucencyDepth = wear.Thin == default ? 0 : .05f };
         return Files.Surface(surface).CreateMaterial(own, new MaterialState { Blend = MaterialBlend.Opaque, Cull = wear.Both ? MaterialCull.None : MaterialCull.Back }).With("picture", color).With("facts", facts)
-            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(wear.Thin == default ? 0 : 1, 0, of.Metal, wear.Uneven)).With("hue", wear.Tint);
+            .With("weave", new Vector4(tile * scale, wear.Relief, of.Shift ? 1 : 0)).With("state", new Vector4(wear.Dirt, wear.Edges, wear.Moss, wear.Wet)).With("upon", new Vector4(wear.Thin == default ? 0 : 1, wear.Glow, of.Metal, wear.Uneven)).With("hue", wear.Tint);
     }
 
     /// <summary>Linear light of a color as one picks it, 0xrrggbb.</summary>

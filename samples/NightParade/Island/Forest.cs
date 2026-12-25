@@ -114,6 +114,8 @@ internal static class Forest
     {
         var p = new Vector3(x, 0, z); var eye = Isle.Of("ridge").At; float far = Far(p, eye); if (far > 420 || far < 1) return 99; var to = Scale(Flat(p - eye), 1 / far);
         if (Dot(to, Unit(Flat(Isle.Middle - eye))) < .55f) return 99;
-        if (far < 70) return 0; float gap = Smooth(.965f, .985f, Dot(to, Unit(Flat(Isle.Of("momiji").At - eye)))); return Isle.Shape(eye.X, eye.Z) + 1 - far * Mix(.035f, .115f, gap) - Isle.Shape(x, z);
+        if (far < 70) return 0; float gap = Smooth(.965f, .985f, Dot(to, Unit(Flat(Isle.Of("momiji").At - eye)))); float most = Isle.Shape(eye.X, eye.Z) + 1 - far * Mix(.035f, .115f, gap) - Isle.Shape(x, z);
+        // Behind the valley the land itself climbs into the view, and there the wood hides nothing.
+        return most < 9 && far > 190 && gap < .5f ? 99 : most;
     }
 }

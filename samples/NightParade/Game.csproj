@@ -13,6 +13,7 @@
     <Compile Remove="Art/**" />
     <InternalsVisibleTo Include="rounds" />
     <InternalsVisibleTo Include="ahead" />
+    <InternalsVisibleTo Include="listen" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>

@@ -1,0 +1,53 @@
+namespace MantisProject.Tale;
+
+/// <summary>What the scroll asks while something is hunted: what one has found, and which of these names is the right one.</summary>
+/// <param name="Found">What one has seen so far: the drawing that is packed as find_ and this name, and about three words of one's own.</param>
+/// <param name="Written">The name that one has written, or -1.</param>
+/// <param name="Bar">Why nothing can be written now, or empty.</param>
+/// <param name="Write">Write the name with this number.</param>
+internal sealed record Riddle((string Picture, string Words)[] Found, (string Name, string Called, string Book)[] Names, int Written, string Bar, Action<int> Write);
+
+/// <summary>The scroll: a strip of paper with the names first, then the map, then everything whose story you have ended.</summary>
+internal static class Leaves
+{
+    public const int Names = 0, Map = 1, Parade = 2;
+
+    /// <summary>What is asked now, or null while nothing is hunted.</summary>
+    public static Riddle? Riddle(ProjectGame w)
+    {
+        if (w.Chapter == Chapter.Free) return w.Running?.Riddle(w);
+        string bar = !w.Camped ? "No brush yet." : w.Charms < 3 && w.Named >= 0 ? "The ink is dry." : "";
+        return new([.. w.Trail.Signs.Where(s => s.Read && s.Telling).Select(s => (s.Look, Noted(s.Look, s.Text)))], [.. Nature.All.Select(n => (n.Name, n.Called, n.Book + " " + n.Weak))], w.Named, bar, w.Write);
+    }
+
+    /// <summary>What one writes beside the drawing of a thing. The drawing says the rest.</summary>
+    private static string Noted(string look, string text) => look switch
+    {
+        "Hihi0" => "Sat here for hours", "Hihi1" => "Spit above the teeth", "Hihi2" => "Round and round", "Hihi3" => "Only the mouth",
+        "Satori0" => "Round every one", "Satori1" => "Toes towards me", "Satori2" => "Up to the edge", "Satori3" => "Nobody threw it",
+        "Sarugami0" => "Given, not stolen", "Sarugami1" => "Ten steps away", "Sarugami2" => "Seven, in a row", "Sarugami3" => "Aside, for the dog",
+        _ => text
+    };
+
+    /// <summary>What was hunted, in the order in which it is painted: contract, name, picture, and how it ended.</summary>
+    public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
+    {
+        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa")])
+            if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
+    }
+
+    /// <summary>The places that stand on the map: those where one has been.</summary>
+    public static Place[] Seen(ProjectGame w) => [.. Isle.Places.Where(p => w.Fact("seen." + p.Id) != "" || p.Id is "litter" or "den" && w.Fact("hunt.ape") != "" || p.Id == "mill" && w.Fact("mill.terms") != "")];
+
+    /// <summary>What one thinks of a place. It never says what a thing means.</summary>
+    public static string Thought(ProjectGame w, string place) => place switch
+    {
+        "litter" => "Four dents in the stone, one for each foot of the litter.",
+        "den" => w.Fact("hunt.ape") switch { "killed" => "Cold now. Eight bowls, stacked.", "bound" => "Somebody still keeps the fire.", "settled" => "The big bowl is full again.", _ => "" },
+        "ridge" => "The bench looks the wrong way.",
+        "lanterns" => "Seven lanterns, and a stack of stones.",
+        "momiji" => "Far too much smoke for a morning.",
+        "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon." : "The wheel turns a beat too slow.",
+        _ => ""
+    };
+}
