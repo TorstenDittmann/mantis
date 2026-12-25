@@ -32,7 +32,7 @@ internal sealed class Homestead
         House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
         Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
     };
-    internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Pass.Rooms.All]; private static Homestead[]? _all;
+    internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Pass.Rooms.All, Coast.Isa.Home]; private static Homestead[]? _all;
 
     public Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
     /// <summary>Where a fire burns.</summary>
@@ -71,7 +71,7 @@ internal sealed class Homestead
         canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game.Hour);
         foreach (var home in All)
         {
-            float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
+            if (home == Coast.Isa.Home && !Coast.Amagaura.Stands) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;
             if (home.Walls != null && far < home.Near && (home != Kitchen.Home || canvas.Eye.Y < home.On(0, 2.6f, 0).Y)) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)
@@ -82,7 +82,7 @@ internal sealed class Homestead
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
                 if (deep > 0) Shades.Indoors = true;
-                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = Shades.Mirrored & ~(Yokai.LanternShape.Own | (home.Shut ? Shades.Soil : 0)), LodError = 4 }); canvas.Scene.LiveReflectionBudget = 1;
+                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128) { Layers = home.House.Within != 0 ? Shades.Around | Shades.Soil : Shades.Mirrored & ~(Yokai.LanternShape.Own | (home.Shut ? Shades.Soil : 0)), LodError = 4 }); canvas.Scene.LiveReflectionBudget = 1;
             }
             if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
             int k = 0; foreach (var (at, light, full, inside) in home.Lamps) { bool shadows = inside && far < 11; float range = inside && !shadows ? full * .8f : full; float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker, range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }
