@@ -110,6 +110,28 @@ public sealed class ShaderFeatureTests
         Assert.Throws<InvalidOperationException>(() => GpuHost.DissolveVertex(Embedded("legacy.vert")));
     }
 
+    // An iPhone has no slot 15. See FitVaryings.
+    [Fact]
+    public void EveryProgramFitsTheVaryingsOfAnIPhone()
+    {
+        string[] names = [.. typeof(GpuHost).Assembly.GetManifestResourceNames()
+            .Where(name => name.EndsWith(".wgsl", StringComparison.Ordinal) && !name.Contains(".legacy", StringComparison.Ordinal))];
+        Assert.True(names.Length > 60);
+        int moved = 0;
+        foreach (string name in names)
+        {
+            using var reader = new StreamReader(typeof(GpuHost).Assembly.GetManifestResourceStream(name)!);
+            string code = reader.ReadToEnd(), fitted = GpuHost.FitVaryings(code);
+            if (fitted != code) moved++;
+            var output = Regex.Match(fitted, @"struct VertexOutput \{(.*?)\n\}", RegexOptions.Singleline);
+            var slots = Regex.Matches(output.Value, @"@location\((\d+)\)").Select(match => int.Parse(match.Groups[1].Value)).ToArray();
+            Assert.True(slots.All(slot => slot < 15), name);
+            Assert.True(slots.Distinct().Count() == slots.Length, name);
+        }
+        Assert.Equal(4, moved);
+        Assert.Throws<InvalidOperationException>(() => GpuHost.FitVaryings(Embedded("legacy.vert")));
+    }
+
     // Both stages of a card read one block, and the depth program skips what the color program reads before its numbers.
     [Theory]
     [InlineData("impostor")]

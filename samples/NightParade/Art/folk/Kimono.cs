@@ -112,7 +112,7 @@ static class Kimono
         {
             if (!inner(i)) return; var p = c.At[i]; var (x, y, z) = Key(p); float near = .0062f; int best = -1; float high = 0;
             for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int d = -2; d <= 2; d++) if (cells.TryGetValue((x + a, y + b, z + d), out var l)) foreach (int j in l) { if (Vector3.Dot(n[i], n[j]) < .2f && c.Panel[i] < SleeveBack) continue; var way = p - c.At[j]; float up = Vector3.Dot(way, n[j]); if (Abs(up) > .018f) continue; float side = (way - n[j] * up).Length(); if (side < near) (near, best, high) = (side, j, up); }
-            if (best >= 0 && high > -.0022f) move[i] = -n[best] * (high + .0028f);
+            if (best >= 0 && high > -.0036f) move[i] = -n[best] * (high + .0042f);
         });
         for (int round = 0; round < 2; round++) { var sum = (Vector3[])move.Clone(); var count = Enumerable.Repeat(1f, move.Length).ToArray(); foreach (var t in c.Ties) { sum[t.A] += move[t.B]; sum[t.B] += move[t.A]; count[t.A]++; count[t.B]++; } for (int i = 0; i < move.Length; i++) if (move[i] == default && c.Panel[i] != Collar && c.Free[i] > 0) move[i] = sum[i] / count[i]; }
         for (int i = 0; i < move.Length; i++) c.At[i] += move[i];
@@ -152,7 +152,9 @@ static class Kimono
             Run(34, _ => last, .10f, null, 8, 6); Run(10, _ => last, .5f, null, 8, 6); if (talk) Console.WriteLine($"  fine {clock.Elapsed.TotalSeconds:0.0} s, {c.At.Length} points");
         }
         // What lies below another layer and still shows through it is laid back under it.
-        for (int round = 0; round < 3; round++) { Under(c, i => c.Panel[i] == Right, i => c.Panel[i] == Left); }
+        // The first part of the collar belongs to the right front and the last part to the left one.
+        float all = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] == Collar).Max(i => c.Flat[i].X);
+        for (int round = 0; round < 4; round++) Under(c, i => c.Panel[i] == Right || c.Panel[i] == Collar && c.Flat[i].X < .60f, i => c.Panel[i] == Left || c.Panel[i] == Collar && c.Flat[i].X > all - .60f);
         return (c, pose);
         static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y > ObiHigh + .02f && c.Flat[i].Y < ObiLow - .02f || c.Panel[i] == Collar && false)];
         static bool[] Tip(Cloth c, int panel) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] == panel && c.Flat[i].Y > .24f && Abs(c.Flat[i].X * (panel == Left ? 1 : -1) - Edge(c.Flat[i].Y)) < .025f)];

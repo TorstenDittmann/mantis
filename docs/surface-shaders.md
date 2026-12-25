@@ -44,7 +44,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `screen` | This pixel's position on the screen from 0 to 1, counted from the top left, for [scene reads](#read-the-scene-behind) |
 | `data` | `Batch.Data` of this instance, or zero. See [Override per instance](#override-per-instance). |
 
-The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
+The template also provides `hash21(vec2)` and `noise2(vec2)` value noise, `cameraPosition()`, `rainShelter(vec3)` and `snowShelter(vec3)` for [shelter from the weather](weather.md#draw-your-own-drops), `snowTrack(vec3)` for [tracks in snow](weather.md#draw-tracks-in-snow-of-your-own), and `sceneDistance(vec2)` and `sceneColor(vec2)` for [scene reads](#read-the-scene-behind). Do not use `#version`, `#extension`, `#include`, `#line` or `#pragma`. Keep the source ASCII and under 64 KiB. Avoid names that begin with `mantis`. Write code that is valid in both GLSL 4.50 and GLSL ES 3.00. Preparation checks both.
 
 ## Dull the highlight
 

@@ -34,10 +34,14 @@ The tale also keeps the way by itself: after a scene, where a place begins for t
 
 `World.Staged` names the cutscene on screen with its tick and length, or is null. Minds rest, and every fighter gets an ordinary `Intent` from `World.Directions`, with an optional `Acting` pose on top. Set `OATH_STAGE` to a name in `Cutscenes.All`, such as `throne`, to start in one: `look.sh out.png throne@600`.
 
+## Pictures
+
+"Take a picture" in the pause menu opens `Page.Photo`, a page without lines. While it is open, `Photo` flies a camera of its own around the scene. The world stands still under it, and nothing of it is part of a replay. It stays out of walls and near the knight.
+
 ## Two clocks
 
 `World.Tick` starts over whenever the world is laid out again. `World.Time` goes on from the start of the game, in menus too, and is what a picture counts by. Use the first for rules and the second for whatever is drawn for a while, such as sparks. Starting at a place with `OATH_STAGE` makes both the same, so also try such things from the title.
 
 ## Cues of the tale
 
-`gleam` (something unread is near), `voice` (`Who` is the line's id in `Script.Lines` and `Strength` its seconds), `rest`, `page`, `died`, `chisel`, `menu-open`, `menu-close`, `menu-move`, `menu-turn`, `menu-choose`.
+`gleam` (something unread is near), `voice` (`Who` is the line's id in `Script.Lines` and `Strength` its seconds), `rest`, `page`, `died`, `chisel`, `lightning` (it strikes where the cue is, see `Night/Storm.cs`), `menu-open`, `menu-close`, `menu-move`, `menu-turn`, `menu-choose`.

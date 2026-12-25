@@ -9,6 +9,7 @@ on:
       - .github/workflows/phones.yml
       - global.json
       - src/Mantis.Gpu/**
+      - src/Mantis.Graphics/**
       - src/Mantis.Native/**
       - src/Mantis.Platform/**
       - src/Mantis.Cli/Projects/GameProject*.cs
@@ -79,6 +80,8 @@ jobs:
           # The processor draws, so give it fewer pixels.
           "$ANDROID_HOME/platform-tools/adb" shell wm size 720x1280
           "$ANDROID_HOME/platform-tools/adb" shell wm density 280
+          # The home screen can be too slow for Android here, and its message about that would cover the game.
+          "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
           "$ANDROID_HOME/platform-tools/adb" shell settings put secure immersive_mode_confirmations confirmed
       - name: Play a game on Android
         run: dotnet run tests/android-smoke.cs -- --out artifacts/android
@@ -110,7 +113,10 @@ jobs:
           echo "DEVELOPER_DIR=/Applications/Xcode_$version.app/Contents/Developer" >> "$GITHUB_ENV"
       - run: dotnet build src/Mantis.Cli -c Release
       - name: Play a game on iOS
-        run: dotnet run tests/ios-smoke.cs -- --out artifacts/ios
+        run: dotnet run tests/ios-smoke.cs -- --out artifacts/ios --skip-device
+      - name: Build the game for an iPhone
+        if: ${{ !cancelled() }}
+        run: dotnet run tests/ios-smoke.cs -- --skip-simulator
       - uses: actions/upload-artifact@v7
         if: always()
         with:
