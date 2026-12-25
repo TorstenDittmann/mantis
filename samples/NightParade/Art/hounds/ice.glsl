@@ -9,6 +9,8 @@ float seam(vec2 p) {
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = vec2(x, y), d = k + cell(o + k) - f; float l = dot(d, d); if (l < best) { best = l; near = d; } }
     float far = 9.; for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 k = vec2(x, y), d = k + cell(o + k) - f; if (dot(d - near, d - near) > 1e-4) far = min(far, dot(.5 * (d + near), normalize(d - near))); } return far;
 }
+// Which plate a point belongs to.
+vec2 plate(vec2 p) { vec2 o = floor(p), f = p - o, near = o; float best = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = vec2(x, y), d = k + cell(o + k) - f; float l = dot(d, d); if (l < best) { best = l; near = o + k; } } return near; }
 void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.uv; vec3 v = i.view; float away = distance(i.position, cameraPosition()), fine = 1. - smoothstep(5., 18., away); vec2 under = -v.xz / max(v.y, .25);
     vec3 n = vec3(0., 1., 0.); vec2 bend = p + .55 * vec2(noise2(p * 1.3), noise2(p * 1.3 + 9.)) + .10 * vec2(noise2(p * 7.), noise2(p * 7. + 5.));
@@ -31,7 +33,7 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     if (open > .5) {
         float hole = r - 1.05 - .28 * (noise2(d / max(r, .01) * 1.4 + 6.) - .5) - .14 * (noise2(d * 6.) - .5), in_ = smoothstep(.015, -.015, hole), rim = smoothstep(.09, .0, abs(hole + .02));
-        vec2 q = d + .05 * vec2(sin(i.time * .7), cos(i.time * .6)); float plates = seam(q * 1.5 + 2.), floe = smoothstep(.10, .14, plates) * step(.62, noise2(floor(q * 1.5) * 3.1));
+        vec2 q = d + .05 * vec2(sin(i.time * .7), cos(i.time * .6)); float plates = seam(q * 1.5 + 2.), floe = smoothstep(.10, .14, plates) * step(.52, hash21(plate(q * 1.5 + 2.) + 3.1)) * (.75 + .5 * noise2(q * 6.));
         vec2 wave = vec2(noise2(q * 5. + i.time * .8) - .5, noise2(q * 5. - i.time * .7 + 8.) - .5); vec3 water = mix(vec3(.003, .006, .008), vec3(.20, .28, .32), floe);
         c = mix(c, water, in_); rough = mix(rough, mix(.03, .25, floe), in_); n = normalize(mix(n, vec3(wave.x * .35 * (1. - floe), 1., wave.y * .35 * (1. - floe)), in_)); snow *= 1. - max(in_, smoothstep(.55, .10, hole)); c = mix(c, vec3(.66, .75, .80), rim * .7);
     }
