@@ -96,5 +96,6 @@ void surface(inout Surface s, SurfaceInput i) {
         color = mix(color, vec3(.50, .56, .64), lies * .80); rough = mix(rough, .82, lies); s.metallic *= 1. - lies; }
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float drops = smoothstep(.62, .66, cloud3(p * 160.) * .7 + .4 * blood * broad), lies = max(smoothstep(1.02 - blood * .60, 1.08 - blood * .60, broad * .55 + fine * .55), drops * smoothstep(0., .25, blood)); color = mix(color, vec3(.070, .004, .003), lies * .92); rough = mix(rough, .28, lies * .8); s.metallic *= 1. - lies; }
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .28, wet * .6);
+    s.snow = 0.; // Warm hands, and they never keep still.
     s.baseColor = color; s.roughness = clamp(rough, .2, 1.); s.normal = bumped; s.occlusion = mix(.18, 1., smoothstep(0., .85, open)) * mix(.7, 1., height); s.specular = mix(.35, 1., open);
 }
