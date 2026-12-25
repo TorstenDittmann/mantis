@@ -41,7 +41,7 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
 
     // ---- How it looks
 
-    private readonly HoundMotion _motion = new(Seed(id)); private readonly SkinPose?[] _poses = new SkinPose?[4]; private float _blood;
+    private readonly HoundMotion _motion = new(Seed(id), id == "juno" ? 0 : 1 + Seed(id) / 5 % 3); private readonly SkinPose?[] _poses = new SkinPose?[4]; private float _blood;
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {

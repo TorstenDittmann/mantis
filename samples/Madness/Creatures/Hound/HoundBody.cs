@@ -108,6 +108,7 @@ internal static class HoundBody
         }
         if (hairs > 0) body.Sheet(10, 10, true, (u, v) => { var (s, c) = SinCos(u * Tau); float w = Sin(Math.Min(1, v * 1.02f + .04f) * PI * .93f); return new(c * .0135f * (.35f + .65f * w), .7265f + s * .0035f * w + .004f * Sin(v * PI), -.56f - v * .135f); }, (_, _) => new(Jaw, 1), (_, _, _) => new(0, 0, 3, 1.3f), new(.03f, .13f), true);
         if (hairs == 0) { yield return new([body.Part("body", skin, At)], Rest, []); yield break; }
+        // From some steps away nobody sees that a tuft is bent, so it gets half as many triangles.
         var tufts = new List<(Vector3[], float, Vector4, ElderFlesh.Hold)>(hairs);
         IEnumerable<bool> Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false, bool face = false, bool under = false)
         {
@@ -116,14 +117,14 @@ internal static class HoundBody
                 if (sip.Full) yield return true;
                 if (face && (p.Z > -.49f || p.Y < .68f && !under || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || Tip(p) < 1.08f || p.Z < -.56f && p.Y < .742f && (under ? n.Y > .30f : Abs(n.Y) > .35f)) continue; if (Rim(p) < (face ? .0165f : .0172f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
                 var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Math.Min(Fur(p, n), under ? .012f : 1) * (.75f + .5f * (dice * 13 % 1)), lift = face ? .46f : p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
-                var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
+                var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add((hairs > 10000 ? [a, b, b + two * length * .5f] : [a, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
             }
         }
         foreach (var _ in Grow(clay, hide, hairs)) yield return null; foreach (var _ in Grow(clay, hide, hairs * 2, true)) yield return null; foreach (var _ in Grow(chops, chin, hairs / 5, under: true)) yield return null; if (hairs > 20000) foreach (var _ in Grow(clay, hide, hairs * 9, true, true)) yield return null;
         for (int s = 0; s < 2; s++) for (int i = 0; i < hairs / 14; i++)
         {
             float u = (i * .7548777f) % 1, v = (i * .5698403f) % 1, dice = (i * .381966f + v * 7) % 1; int inside = i % 3 == 0 ? 1 : 0; var p = Leaf(s, u, v * .97f, inside); var up = Vector3.Normalize(Leaf(s, u * .8f + .1f, Math.Min(1, v + .12f), inside) - Leaf(s, u, v, inside) + new Vector3(0, .004f, 0));
-            var out_ = new Vector3((u - .5f) * .6f, 0, inside == 1 ? -.55f : .45f); var one = Vector3.Normalize(up + out_ + new Vector3(dice - .5f, 0, dice * 9 % 1 - .5f) * .5f); float length = .008f + .008f * dice + (inside == 1 && v < .4f ? .010f : 0); tufts.Add(([p, p + one * length * .5f, p + one * length * .5f + Vector3.Normalize(up + out_ * .2f) * length * .5f], width * .55f, new(inside == 1 ? .15f : 1, inside == 1 ? 0 : s == 0 ? 1 : .5f, dice, 0), new(Ear + s, 1)));
+            var out_ = new Vector3((u - .5f) * .6f, 0, inside == 1 ? -.55f : .45f); var one = Vector3.Normalize(up + out_ + new Vector3(dice - .5f, 0, dice * 9 % 1 - .5f) * .5f); float length = .008f + .008f * dice + (inside == 1 && v < .4f ? .010f : 0); var bend = p + one * length * .5f; var tip = bend + Vector3.Normalize(up + out_ * .2f) * length * .5f; tufts.Add((hairs > 10000 ? [p, bend, tip] : [p, tip], width * .55f, new(inside == 1 ? .15f : 1, inside == 1 ? 0 : s == 0 ? 1 : .5f, dice, 0), new(Ear + s, 1)));
         }
         for (int i = 0; i < tufts.Count; i += 2000) { coat.Hairs(tufts.Skip(i).Take(2000)); if (sip.Full) yield return null; }
         var one_ = body.Part("body", skin, At); yield return null; var two_ = coat.Part("fur", fur, At); yield return null; yield return new([one_, two_], Rest, []);
