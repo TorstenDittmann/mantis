@@ -57,7 +57,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             {
                 float u = i * Relief.Row / Wide, s = start + u, w = -Foot - k * Relief.Course; var (at, into) = Rim(w); points[i * 2 + k] = new(path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y, path.Right(s), new(.085f, .088f, .084f, 1), new(u, k * Relief.Course)); if (i < Wide && k == 0) { uint a = (uint)i * 2; order.AddRange([a, a + 2, a + 3, a, a + 3, a + 1]); }
             }
-            _carved.Add(new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "carved-" + kind, StaticTransforms = true }); yield return 1;
+            _carved.Add(new(new Mesh([.. points], [.. order]) { Shading = look }.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "carved-" + kind, StaticTransforms = true }); yield return 1;
         }
     }
 
@@ -91,7 +91,7 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
             }
             // The tunnel is seen from inside.
             var (i, j, k) = (points[order[0]], points[order[1]], points[order[2]]); if (Vector3.Dot(Vector3.Cross(j.Position - i.Position, k.Position - i.Position), i.Normal) < 0) for (int t = 0; t < order.Count; t += 3) (order[t + 1], order[t + 2]) = (order[t + 2], order[t + 1]);
-            _parts.Add((new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "bore", StaticTransforms = true }, low, high)); yield return (start + count) / (float)rows;
+            _parts.Add((new(new Mesh([.. points], [.. order]) { Shading = look }.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "bore", StaticTransforms = true }, low, high)); yield return (start + count) / (float)rows;
         }
         foreach (float part in Hang()) yield return part; foreach (float part in Carve()) yield return part;
     }
@@ -146,6 +146,6 @@ internal sealed class Bore(Path path, float from, float to, params (float From, 
         // The walls cast no shadow on each other: the lamp is where the eyes are, and on stone this smooth its shadows would only be specks.
         if (_parts.Count > 0) scene.Reflections ??= new ScreenReflections(1, 9, 0, .5f, .42f);
         if (_threads is { } threads) scene.Batches.Add(threads); foreach (var band in _carved) scene.Batches.Add(band);
-        foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = look } }); }
+        foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = batch.Mesh.WithShading(look) }); }
     }
 }

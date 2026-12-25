@@ -185,8 +185,8 @@ internal sealed class Burrows : Place
 
     public override void Lay(World world, Level level)
     {
-        level.Mist = MantisProject.Forks.Mist; Marks.Lay(level); LastHall.Up.Lay(level); for (int i = 0; i <= Slices; i++) level.Later.Enqueue(Cut); level.Later.Enqueue(() => Carve());
-        level.Later.Enqueue(() => { s_solid ??= new([.. Carve().Points], [.. Carve().Order]); level.Solid([RigidShape.Triangles(s_solid)], default, null, Stuff.Polished); });
+        level.Mist = MantisProject.Forks.Mist; Marks.Lay(level); LastHall.Up.Lay(level); for (int i = 0; i <= Slices; i++) level.Later.Enqueue(() => { if (s_solid == null) Cut(); });
+        level.Later.Enqueue(() => { if (s_solid == null) { s_solid = new([.. Carve().Points], [.. Carve().Order]); if (Work.Light) Stock.Passing(() => (s_solid, s_carved) = (null, null)); } if (Work.Light && _parts.Count > 0) s_carved = null; level.Solid([RigidShape.Triangles(s_solid)], default, null, Stuff.Polished); });
         level.Zones.Add(new("burrows", To(-12, -16, -150), To(118, 8, -11.4f), "tunnel") { Shelter = 1, Warmer = 14 }); level.Zones.Add(new("polished", P - new Vector3(8, 1, 12), P + new Vector3(8, 8, 12), "cave") { Shelter = 1, Warmer = 12 });
         level.Zones.Add(new("tunnel", P + new Vector3(-3, -1, 11.5f), BlindBirds.Mouth + new Vector3(3, 6, 0), "tunnel") { Shelter = 1, Warmer = 10 });
     }
@@ -206,7 +206,7 @@ internal sealed class Burrows : Place
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
-        s_rock = null; _forks.Load(); foreach (float part in _marks.Load()) yield return part * .1f; foreach (float part in LastHall.Up.Load()) yield return .1f + part * .1f; var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
+        s_rock = null; _forks.Load(); foreach (float part in _marks.Load()) yield return part * .1f; foreach (float part in LastHall.Up.Load()) yield return .1f + part * .1f; while (s_carved == null) { Cut(); yield return .2f; } var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
         foreach (var bore in _bores) foreach (float part in bore.Load()) yield return .2f + part * .3f; bool Covered(int i) { foreach (var bore in _bores) if (bore.Covers(rock.Points[rock.Order[i]]) && bore.Covers(rock.Points[rock.Order[i + 1]]) && bore.Covers(rock.Points[rock.Order[i + 2]])) return true; return false; }
         for (int i = 0; i < rock.Order.Count; i += 3) { if (i % 6000 == 0) yield return .5f; if (Covered(i)) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
@@ -218,13 +218,14 @@ internal sealed class Burrows : Place
                 int from = rock.Order[i + k]; if (!place.TryGetValue(from, out uint to)) { place[from] = to = (uint)points.Count; var (p, n) = (rock.Points[from], rock.Normals[from]); middle += p; points.Add(new(p, n, new(1 - (MathF.Abs(p.X - P.X) < 6 ? Math.Clamp((p.Z - P.Z - 12) / 5, 0, 1) : 0), MantisProject.Forks.Warm(p), MathF.Max(MantisProject.Forks.Cold(p), Marks.Cold(p)), 1), MathF.Abs(n.Y) > .6f ? new(p.X, p.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new(p.Z, p.Y) : new(p.X, p.Y))); }
                 order.Add(to);
             }
-            _parts.Add((new(new([.. points], [.. order]) { Shading = Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "burrow" }, middle / points.Count)); yield return .5f + .5f * ++done / pieces.Count;
+            _parts.Add((new(new Mesh([.. points], [.. order]) { Shading = Rock }.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = "burrow" }, middle / points.Count)); yield return .5f + .5f * ++done / pieces.Count;
         }
+        if (Work.Light && s_solid != null) s_carved = null;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // It leaves fresh slime where it is.
         var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); LastHall.Up.Draw(scene, world, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
-        foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = rock }, One) { Id = "burrow" }); }
+        foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(batch.Mesh.WithShading(rock), One) { Id = "burrow" }); }
     }
 }

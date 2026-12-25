@@ -96,6 +96,8 @@ far.DropCpuCopy();
 scene.Add(house.WithTriangles(far), place, Vector4.One);
 ```
 
+`Mesh.WithShading` draws a mesh with another surface shader instance, before and after the drop. Use it when a value of the shader changes with every picture, instead of `new Mesh(house.Vertices, house.Indices)`, which reads the arrays.
+
 It keeps the material, the maps and the skin of the first mesh. Keep the mesh it returns instead of making one per frame. `VertexIdentity` and `IndexIdentity` are keys for tables about geometry that outlive the arrays.
 
 The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
