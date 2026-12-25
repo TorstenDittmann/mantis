@@ -44,7 +44,7 @@ public sealed partial class ProjectGame
     /// <summary>The foe that everybody watches: the closest one that means harm.</summary>
     private void Choose() => Rival = Foes.Where(f => f.Here && (f.Hostile || f == Ape && Chapter is not Chapter.Free)).MinBy(f => Far(f.Feet, Hunter.Feet));
 
-    private JsonObject Spot() => new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)Hunter.Feet.X, ["z"] = (double)Hunter.Feet.Z, ["yaw"] = Hunter.Yaw, ["contract"] = Running?.Id };
+    private JsonObject Spot() => new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)Hunter.Feet.X, ["z"] = (double)Hunter.Feet.Z, ["y"] = (double)Hunter.Feet.Y, ["yaw"] = Hunter.Yaw, ["contract"] = Running?.Id };
 
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
@@ -52,6 +52,8 @@ public sealed partial class ProjectGame
         Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
+        // On an upper floor one comes back to that floor.
+        if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + 1) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Dogs.Heel);
         if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : 1.45f)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
@@ -75,7 +77,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
-        Tale.Wake.Walk(this);
+        Tale.Wake.Walk(this); Tale.Upstairs.Evening(this);
         if (Since % 10 == 0)
         {
             var here = Isle.Places.FirstOrDefault(p => Far(p.At, Hunter.Feet) < p.Radius);
@@ -163,7 +165,7 @@ public sealed partial class ProjectGame
         {
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
-            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
             // read:LEAF opens the scroll, with a few things in it.
@@ -171,6 +173,6 @@ public sealed partial class ProjectGame
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }
-        return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };
+        return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["y"] = (double)at.Y, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };
     }
 }
