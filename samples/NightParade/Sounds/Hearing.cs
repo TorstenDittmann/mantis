@@ -37,7 +37,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); (_line, _voice) = ("", ""); Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -64,9 +64,18 @@ public sealed partial class ProjectGame
         }
     }
 
+    /// <summary>A line that somebody says is heard from where that person stands, and what is around it steps back.</summary>
+    private void Say(string text)
+    {
+        if (text.Length == 0 || Takes.Get(Voices.Family(text)) is not { } clip) return; var mouth = Voices.Mouth(this, text); float wall = mouth is { } at ? _rooms.Between(this, at) : 0;
+        _heard.Add(new SpatialSound(clip, mouth, mouth == null ? .7f : 1, 2.6f, 40, AudioGroup.Dialogue, 1) { Priority = 6, Occlusion = wall, DistanceLowPass = 3500 }); Hushed = MathF.Max(Hushed, .5f); Told.Add("says " + text);
+    }
+    private string _line = "", _voice = "";
+
     /// <summary>Once in every tick, also while a blow stops the world.</summary>
     private void Listen()
     {
+        string line = LineTicks > 0 ? Line : "", voice = VoiceTicks > 0 ? Voice : ""; if (line != _line) Say(_line = line); if (voice != _voice) Say(_voice = voice);
         _ear++; Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
         // A cry that a blow has cut off comes back within half a second, from below.
