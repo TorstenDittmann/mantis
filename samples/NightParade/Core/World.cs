@@ -24,6 +24,8 @@ public sealed partial class ProjectGame
     internal readonly Yokai.Walker Walker = new();
     /// <summary>The monk by the road below the ridge.</summary>
     internal readonly Yokai.Mikoshi Mikoshi = new();
+    /// <summary>Who washes beans beside the road to the mill.</summary>
+    internal readonly Yokai.Beans Beans = new();
     /// <summary>The last place that was new, and when. Only the words on the picture look at it.</summary>
     internal Place? Arrived { get; private set; }
     internal long ArrivedAt { get; private set; }
@@ -87,7 +89,7 @@ public sealed partial class ProjectGame
             if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { (Arrived, ArrivedAt) = (here, Tick); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
-        Walker.Tick(this); Mikoshi.Tick(this);
+        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this);
         Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
@@ -106,7 +108,7 @@ public sealed partial class ProjectGame
         }
         if (Chapter != Chapter.Free) { foreach (var h in Asides.Handles()) Try(h); return best; }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
-        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h);
+        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h); foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
@@ -184,6 +186,7 @@ public sealed partial class ProjectGame
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { Facts["sandals"] = "1"; at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words is [_, _, "morning"]) { Facts["otama.face"] = "1"; Facts["trap.eel"] = "mine"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;
             case "mikoshi": at = Yokai.MikoshiGuide.Start; yaw = Yokai.MikoshiGuide.Yaw; break;
+            case "beans": at = Yokai.BeansGuide.Start; yaw = Yokai.BeansGuide.Yaw; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             // The way home from the pond at night, by somebody who kept the sandals and fed the otter.
             case "back": string how = words.Length > 1 ? words[1] : "settled"; at = Yokai.Walker.At(138); var home = Yokai.Walker.At(134) - at; yaw = Math.Atan2(-home.X, -home.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.mill"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.suzu"]) = ("bound", "Hihi", how, "none", "none", "none"); (Facts["sandals"], Facts["otter"], Facts["walker"]) = ("1", "fed", "let"); break;

@@ -186,6 +186,19 @@ if (args is ["mikoshi"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["beans"])
+{
+    // Somebody washes beans beside the road to the mill: stand still and turn slowly, turn fast, run after the sound, or walk on.
+    int bad = 0;
+    foreach (string how in new[] { "still", "fast", "runs", "by" })
+    {
+        var w = new ProjectGame { Staged = "beans:" + how + "@10" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.BeansGuide(how); int near = 0, out_ = 0; bool rolled = false;
+        for (int i = 1; i < 60 * 120 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); rolled |= w.Beans.Mood == MantisProject.Yokai.BeanMood.Rolls; if (near == 0 && w.Beans.Here) near = i; if (how == "fast" && rolled && w.Beans.Ticks > 340 || w.Fact("beans") == "lifted" || MantisProject.Yokai.Walker.On(w.Hunter.Feet).S > MantisProject.Yokai.Beans.To + 8) out_ = i; }
+        string fact = w.Fact("beans"); bool right = near > 0 && out_ > 0 && out_ - near < 60 * 60 && rolled == (how == "fast") && fact == (how == "still" ? "lifted" : "") && (how != "runs" || guide.Moves >= 3); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-6} over after {(out_ - near) / 60f:F0} s, it moved {guide.Moves} times and was behind you for {guide.Behind / 60f:F0} s, rolled {rolled}, fact '{fact}' {MantisProject.Yokai.Beans.Left(w)?.At:F2}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["vixen"])
 {
     // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.
