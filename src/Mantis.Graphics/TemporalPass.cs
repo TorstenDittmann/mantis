@@ -27,6 +27,8 @@ public partial class GpuHost
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
     private bool _reconstruct;
+    private bool Upscales(Scene scene) => Scaled && scene.Lighting.HasValue && scene.Temporal is { } temporal && (TemporalUpscaling || temporal.Upscale) &&
+        scene.AutoExposure == null && scene.DepthOfField == null;
     // Last frame's motion and history at the old render size, until StretchTemporal copies them to the new one.
     private nint _oldMotion, _oldHistory;
     private int _historyIndex;
@@ -132,8 +134,7 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = (TemporalUpscaling || scene.Temporal is { Upscale: true }) && _temporalActive && Scaled &&
-            scene.AutoExposure == null && scene.DepthOfField == null;
+        _reconstruct = _temporalActive && Upscales(scene);
         if (!_motionActive)
         {
             _temporal.Stop();
@@ -500,6 +501,9 @@ public partial class GpuHost
                     : maps != null ? _mappedMotionPipeline
                     : mesh.Impostor == null ? _motionPipeline
                     : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);
+                nint general = wanted;
+                bool sharp = _sharp && maps != null;
+                if (sharp) wanted = Specialized(wanted, depth: true, sharp: true);
                 if (wanted != bound)
                 {
                     BindGPUGraphicsPipeline(pass, wanted);
@@ -546,7 +550,7 @@ public partial class GpuHost
                     DrawResident(pass, indirect, stage);
                     if (indirect.Blends)
                     {
-                        BindGPUGraphicsPipeline(pass, bound = Specialized(wanted, dissolve: true, depth: true));
+                        BindGPUGraphicsPipeline(pass, bound = Specialized(general, dissolve: true, depth: true, sharp: sharp));
                         bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);

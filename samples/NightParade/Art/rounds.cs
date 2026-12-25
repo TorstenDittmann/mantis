@@ -173,6 +173,32 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["mikoshi"])
+{
+    // The monk below the ridge: look him up and up, look him down to the feet, strike at him, or look only at the road.
+    int bad = 0; Console.WriteLine($"he stands at {MantisProject.Yokai.Mikoshi.At:F2}, his stone at {MantisProject.Yokai.Mikoshi.Stone:F2}");
+    foreach (string how in new[] { "up", "over", "cut", "by" })
+    {
+        var w = new ProjectGame { Staged = "mikoshi:" + how + "@7" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.MikoshiGuide(how); int near = 0, out_ = 0;
+        for (int i = 1; i < 60 * 90 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); float s = Exact.Dot(w.Hunter.Feet - MantisProject.Yokai.Mikoshi.At, MantisProject.Yokai.Mikoshi.On); if (s > -10 && near == 0) near = i; if (s > 20) out_ = i; }
+        string fact = w.Fact("mikoshi"); bool right = out_ > 0 && out_ - near < 60 * 60 && w.Hunter.Health >= 100 && guide.Fell == (how == "up") && fact == (how is "over" or "cut" ? how : "") && (how == "by" ? guide.Peak < 5 : how == "cut" || guide.Peak > 6); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-5} past him after {(out_ - near) / 60f:F0} s, he was {guide.Peak:F1} m high, fell {guide.Fell}, fact '{fact}', health {w.Hunter.Health:F0}, mon {MantisProject.Tale.Town.Mon(w)}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["beans"])
+{
+    // Somebody washes beans beside the road to the mill: stand still and turn slowly, turn fast, run after the sound, or walk on.
+    int bad = 0;
+    foreach (string how in new[] { "still", "fast", "runs", "by" })
+    {
+        var w = new ProjectGame { Staged = "beans:" + how + "@10" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.BeansGuide(how); int near = 0, out_ = 0; bool rolled = false;
+        for (int i = 1; i < 60 * 120 && out_ == 0; i++) { w.StepCommand(guide.Press(w)); rolled |= w.Beans.Mood == MantisProject.Yokai.BeanMood.Rolls; if (near == 0 && w.Beans.Here) near = i; if (how == "fast" && rolled && w.Beans.Ticks > 340 || w.Fact("beans") == "lifted" || MantisProject.Yokai.Walker.On(w.Hunter.Feet).S > MantisProject.Yokai.Beans.To + 8) out_ = i; }
+        string fact = w.Fact("beans"); bool right = near > 0 && out_ > 0 && out_ - near < 60 * 60 && rolled == (how == "fast") && fact == (how == "still" ? "lifted" : "") && (how != "runs" || guide.Moves >= 3); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-6} over after {(out_ - near) / 60f:F0} s, it moved {guide.Moves} times and was behind you for {guide.Behind / 60f:F0} s, rolled {rolled}, fact '{fact}' {MantisProject.Yokai.Beans.Left(w)?.At:F2}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["whiteout"])
 {
     // The storm: who follows the prints comes over dry, who goes straight or after the bark falls, and all four ends can be reached.
@@ -196,6 +222,34 @@ if (args is ["coldfire"])
         for (int i = 0; i < 60 * 60; i++) { w.StepCommand(guide.Press(w)); sat |= w.Hunter.Seated; if (over == 0 && MantisProject.Hounds.Coldfire.Of(w).Now == MantisProject.Hounds.Coldfire.Does.Gone) over = i; }
         string told = w.Fact("fox.told"); bool right = over > 0 && told == (how == "unseen" ? "" : how) && w.Fact("fox.day") == (how == "unseen" ? "" : "1") && sat == (how != "blade") && !w.Hunter.Seated && !w.Dog.Lies && w.Hunter.Health == 100; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} meets {face}, over after {over / 60} s, kept '{told}', sat {sat}, dog {w.Dog.Mood}, {MantisProject.Hounds.Coldfire.Of(w).Now}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["men"])
+{
+    // The morning on which both old men go home: with one or the other, with or without the dog for the one who is alone, and with neither.
+    int bad = 0;
+    for (int pick = 0; pick < 6; pick++)
+    {
+        // Five is somebody who stays for a while and then goes after him.
+        var w = new ProjectGame { Staged = "hunt:roads@6.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(pick, 4); int go = 0, end = 0, lent = 0; string said = "", voices = ""; float away = 0;
+        for (int i = 0; i < 60 * 240; i++)
+        {
+            var n = MantisProject.Tale.Parting.Of(w); n.Pick = pick == 5 ? go > 0 && i > go + 60 * 25 ? 0 : 4 : pick; w.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(w, random, .5f));
+            if (go == 0 && n.Tokuji.Goes) go = i; if (lent == 0 && w.Fact("dog.with") != "") lent = i; if (end == 0 && (w.Fact("roads.first") != "" || go > 0 && w.Running == null)) end = i; if (w.Voice != said && w.VoiceTicks > 0) { said = w.Voice; voices += $"\n      {i / 60,3} s {said}"; } if (end > 0 && i > end + 60 * 20) break; away = Exact.Far(w.Dog.Feet, w.Hunter.Feet);
+        }
+        string first = w.Fact("roads.first"), lost = w.Fact("roads.lost"), with = w.Fact("dog.with"); bool right = pick switch { 0 => first == "tokuji" && lost == "genpachi" && with == "", 1 => first == "genpachi" && lost == "tokuji" && with == "", 2 => first == "tokuji" && lost == "" && with == "genpachi" && w.Dog.Mood.ToString() == "Away", 3 => first == "genpachi" && lost == "" && with == "tokuji" && w.Dog.Mood.ToString() == "Away", 4 => first == "" && lost == "" && w.Fact("hunt.roads") == "", _ => first == "tokuji" }; if (!right || go > 60 * 40) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {pick}: they go after {go / 60} s, over after {end / 60} s, with '{first}', lost '{lost}', dog with '{with}' since {lent / 60} s, {w.Dog.Mood}, {away:F0} m away{voices}");
+    }
+    // Saved in the middle of it, and loaded on another day: the morning begins again on the street, or it is over and stays over.
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
+    foreach (int when in new[] { 3, 14, 25, 40, 52, 66 })
+    {
+        ProjectGame Fresh() { var g = new ProjectGame { Staged = "hunt:roads@6.4" }; g.Reset(); return g; }
+        var w = Fresh(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(2, 4); void Play(ProjectGame g, int pick, int ticks) { for (int i = 0; i < ticks; i++) { MantisProject.Tale.Parting.Of(g).Pick = pick; g.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(g, random, .5f)); } }
+        Play(w, 2, when * 60); string json = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(w, null)!).ToJsonString(), before = w.Fact("roads.first"), with = w.Fact("dog.with"); var later = Fresh(); start.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); later.StepCommand(default); string mood = later.Dog.Mood.ToString(); Play(later, 3, 60 * 120);
+        string first = later.Fact("roads.first"), then = later.Fact("dog.with"); bool right = before == "" ? first == "genpachi" && then == "tokuji" && mood != "Away" : first == before && then == with && mood == "Away"; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} saved after {when} s with '{before}', dog with '{with}'; loaded: dog {mood}, at the end with '{first}', dog with '{then}'");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

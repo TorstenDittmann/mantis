@@ -52,8 +52,11 @@ internal static class Voices
         if (w.Fact("hunt.mill") is "dusk" or "fight" && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault() is { } wet) return w.Fact("hunt.mill") == "dusk" && !text.Contains("it says") && Yokai.MillersDaughter.Bride(w) is { } bride ? Head(bride) - new Vector3(0, .15f, 0) : wet.Head;
         // What Otama says in her sleep she says where her head is.
         if (w.Fact("hunt.otama") != "" && Yokai.Otama.Of(w) is var o) { if (o.Neck is { } neck && o.Goes is not Yokai.Otama.Goes.Done) return neck.Head; if (text.Contains("he reads") && o.Head is { } headman) return Head(headman.Feet); if (o.She is { } she) return Head(she.Feet); }
+        if (text.Contains("beside your foot")) return w.Mikoshi.Feet + new Vector3(0, .15f, 0);
+        if (w.Beans.Mood is Yokai.BeanMood.Counts or Yokai.BeanMood.Seen) return w.Beans.Feet + new Vector3(0, .4f, 0);
         if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
         if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);
+        if (w.Running is Tale.Parting || Tale.Parting.Of(w).Sit) people = people.Concat(Tale.Parting.Of(w).Men.Where(m => !m.Gone).Select(m => (m.Id, Head(m.Body.Feet, m.Body.Sits))));
         var near = people.Where(p => id == "" || p.Id == id).OrderBy(p => Far(p.At, w.Hunter.Feet)).Take(1).ToArray(); return near.Length > 0 && Far(near[0].At, w.Hunter.Feet) < 30 ? near[0].At : null;
     }
 }
