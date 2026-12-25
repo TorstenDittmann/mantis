@@ -17,12 +17,12 @@ internal sealed class Likeness
     /// <summary>What all pictures of one person share.</summary>
     private sealed class Model
     {
-        public readonly Lazy<SkinnedModel>[] Heads; public readonly Lazy<SkinnedModel>[] Bodies; public readonly ShaderMaterial Skin, Strand, Lock, Bristle, Flesh; public readonly string Name, Made;
+        public readonly Lazy<SkinnedModel>[] Heads; public readonly Lazy<SkinnedModel>[] Bodies; public readonly ShaderMaterial Skin, Strand, Lock, Bristle, Flesh, Breast; public readonly string Name, Made;
         public Model(string name)
         {
-            // Small children look alike.
-            Name = name; Made = name == "mei" ? "kichi" : name; var maps = Files.Scene("folk_looks").Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
-            var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(skin, 1)); Skin = Skin.With("flesh", new Vector4(skin, 1));
+            // Small children look alike, and so do some cousins.
+            Name = name; Made = name switch { "mei" => "kichi", "shichi" => "genzo", _ => name }; var maps = Files.Scene("folk_looks").Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
+            var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(skin, 1)); Breast = Palms.With("tone", new Vector4(skin, .12f)); Skin = Skin.With("flesh", new Vector4(skin, 1));
             Heads = [new(() => Dress(this, 0)), new(() => Dress(this, 1)), new(() => Dress(this, 2))]; Bodies = [new(() => Clothed(this, true, false)), new(() => Clothed(this, false, false)), new(() => Clothed(this, true, true)), new(() => Clothed(this, false, true))];
         }
     }
@@ -43,6 +43,7 @@ internal sealed class Likeness
         ["wife"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.465f, .280f, .180f)),
         ["miller"] = (new(.020f, .015f, .012f, .50f), new(.26f, .25f, .23f, -.10f), new(.535f, .352f, .248f)),
         ["suzu"] = (new(.014f, .010f, .008f, .40f), new(.10f, .09f, .08f, -.60f), new(.55f, .355f, .246f)),
+        ["shichi"] = (new(.050f, .046f, .042f, .46f), new(.46f, .45f, .42f, .85f), new(.41f, .232f, .142f)),
         ["mei"] = (new(.016f, .011f, .008f, .44f), new(.10f, .09f, .08f, -.60f), new(.54f, .345f, .235f))
     };
     /// <summary>What somebody wears: a man's cut or not, how tall one is beside a metre and a half, the cloth with its second colour and its pattern (see cloth.glsl), the belt, how wide the shoulders are, and how large the head is beside the body, and how broad and long the skull is.</summary>
@@ -51,7 +52,7 @@ internal sealed class Likeness
     {
         ["oyuki"] = new(false, 1, default, default, default, new(.045f, .050f, .075f, .74f)),
         // The white one that was sewn for the bride of this year, and never worn.
-        ["chiyo"] = new(false, 1.02f, new(.60f, .575f, .53f, .58f), new(.66f, .64f, .60f, 0), new(3, .036f, .10f, 1), new(.52f, .49f, .44f, .60f)),
+        ["chiyo"] = new(false, 1.02f, new(.47f, .435f, .375f, .62f), new(.53f, .50f, .44f, 0), new(3, .036f, .10f, 1), new(.52f, .49f, .44f, .60f)),
         ["tadasuke"] = new(true, 1.10f, new(.030f, .024f, .022f, .66f), new(.060f, .050f, .042f, 0), new(1, .010f, .15f, 0), new(.10f, .085f, .070f, .70f), 1.1f, 1f, 0.985f, 1.05f),
         ["genzo"] = new(true, 1.11f, new(.032f, .045f, .078f, .84f), new(.05f, .065f, .10f, 0), new(0, .02f, 1, 0), new(.050f, .038f, .028f, .80f), 1.15f, 0.97f, 1.035f, 1f),
         ["otama"] = new(false, 1.03f, new(.185f, .075f, .038f, .74f), new(.095f, .042f, .028f, 0), new(2, .026f, .35f, 0), new(.045f, .055f, .040f, .70f), 1.07f, 1f, 1.055f, 0.975f),
@@ -64,6 +65,8 @@ internal sealed class Likeness
         // Flour lies on the shoulders of the miller, and his daughter wears what was her mother's, cut down.
         ["miller"] = new(true, 1.10f, new(.215f, .205f, .185f, .88f), new(.30f, .29f, .265f, 0), new(1, .030f, .9f, 0), new(.060f, .062f, .070f, .84f), .95f, .98f, .95f, 1.05f),
         ["suzu"] = new(false, .77f, new(.075f, .115f, .175f, .84f), new(.36f, .37f, .36f, 0), new(4, .028f, .6f, 0), new(.21f, .10f, .040f, .80f), .96f, 1.20f, 1.02f, .97f),
+        // He has walked with his tea box all his life, and has become thin over it.
+        ["shichi"] = new(true, 1.02f, new(.105f, .125f, .070f, .84f), new(.060f, .070f, .045f, 0), new(2, .024f, .7f, 0), new(.16f, .12f, .07f, .82f), .95f, 1.0f, .93f, 1.06f),
         ["mei"] = new(false, .56f, new(.235f, .050f, .034f, .84f), new(.46f, .30f, .22f, 0), new(4, .034f, .6f, 0), new(.10f, .12f, .07f, .80f), 1f, 1.62f)
     };
     public float Tall => Outfits[_model.Name].Tall;
@@ -89,7 +92,7 @@ internal sealed class Likeness
     private static SkinnedModel Dress(Model who, int level)
     {
         var from = Files.Rig($"folk_{who.Made}_head" + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var parts = new List<SkinPart>();
-        foreach (var part in from.Parts) parts.Add(Wear(from, part, part.Name switch { "skin" => m => new(m.Vertices, Only(m, v => v.UV.Y < .85f)) { Shading = who.Skin }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "bristles" => m => new(Hairy(m), m.Indices) { Shading = who.Bristle }, "throat" => m => new(m.Vertices, Only(m, v => v.Position.Z > -.005f && MathF.Abs(v.Position.X) < .085f || v.Position.Y > 1.25f)) { Shading = who.Flesh }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
+        foreach (var part in from.Parts) parts.Add(Wear(from, part, part.Name switch { "skin" => m => new(m.Vertices, Only(m, v => v.UV.Y < .85f)) { Shading = who.Skin }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "bristles" => m => new(Hairy(m), m.Indices) { Shading = who.Bristle }, "throat" => m => new(m.Vertices, Only(m, v => v.Position.Z > -.005f && MathF.Abs(v.Position.X) < .085f || v.Position.Y > 1.25f)) { Shading = who.Breast }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
         int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); foreach (var (hair, _) in Comb(who, Files.Rig($"folk_{who.Made}_hair").Parts[0], level)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], [])); return new([.. parts], [.. from.Bones], []);
     }
     // The breast below the collar is all that shows of a throat. The shoulders would come through the cloth.
@@ -272,7 +275,7 @@ internal sealed class Likeness
             if (name != "oyuki" || !sits) { var one = new Lazy<Likeness>(() => new(name)); Show.Add(name + (sits ? "-kneels" : "-stands"), c => { Under(c, 1, sits ? -.58f : 0); one.Value.Lift = c.Time > 2 ? .5f - .5f * Cos((c.Time - 2) * PI / 2) : 0; var mien = new Mien(one.Value, name.Length) { Eye = new(0, sits ? .815f : 1.40f, .17f) }; mien.At(c.Time, c.Eye / one.Value.Tall, null, 0); one.Value.Body(c, Matrix4x4.Identity, .5f + .5f * Sin(c.Time * 1.4f), sits); }); }
         // Everybody in a row, for judging whether they are different people.
         var row = new Lazy<Likeness[]>(() => [.. Names.Select(n => new Likeness(n))]);
-        Show.Add("folk-row", c => { Under(c, 2.2f); for (int i = 0; i < row.Value.Length; i++) { var place = Matrix4x4.CreateTranslation((i - 6) * .46f, 0, -.10f * MathF.Abs(i - 6)); var mien = new Mien(row.Value[i], i + 3) { Eye = new(0, 1.40f, .17f) }; mien.At(c.Time, (c.Eye - place.Translation) / row.Value[i].Tall, null, 0); row.Value[i].Body(c, place, .5f, false); } });
+        Show.Add("folk-row", c => { Under(c, 2.2f); for (int i = 0; i < row.Value.Length; i++) { var place = Matrix4x4.CreateTranslation((i - 7) * .44f, 0, -.10f * MathF.Abs(i - 7)); var mien = new Mien(row.Value[i], i + 3) { Eye = new(0, 1.40f, .17f) }; mien.At(c.Time, (c.Eye - place.Translation) / row.Value[i].Tall, null, 0); row.Value[i].Body(c, place, .5f, false); } });
         foreach (string name in (string[])["jawOpen", "eyeBlinkLeft", "mouthSmileLeft", "mouthPucker", "browInnerUp"]) Show.Add("oyuki-" + name, c => { Under(c, 1); she.Value[name] = 1; if (name.EndsWith("Left")) she.Value[name[..^4] + "Right"] = 1; she.Value.Draw(c, Matrix4x4.Identity); });
     }
 }
