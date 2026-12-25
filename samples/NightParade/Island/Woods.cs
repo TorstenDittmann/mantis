@@ -100,12 +100,12 @@ internal sealed class Woods
 
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
-        low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
+        low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Blade.Marsh.Edge(p.X, p.Z) < .5f ? Blade.Marsh.Sedge(p.X, p.Z) : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
             { Reach = 64, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
 
         // The reeds of the ferry stand in the water, higher than whoever sits in the boat.
         var cane = leaf.With("bend", new Vector4(.20f, .035f, .012f, .30f)).With("stem", new Vector4(2.8f, 1.7f, 0, 0));
-        trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Lagoon.Reeds(p.X, p.Z)) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)))
+        trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Max(Lagoon.Reeds(p.X, p.Z), Blade.Marsh.Reeds(p.X, p.Z))) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)))
             { Reach = 260, Dense = .6f, Tilt = 0, Sway = 1.4f * WindField.Reach(.20f, .035f, .012f, .30f, Gale), Tint = static p => Vector3.Lerp(new(.16f, .21f, .075f), new(.27f, .27f, .11f), p.Rank) });
 
         // The fields of Momiji after the harvest: stubble in rows, sheaves on racks, stacks of straw.
@@ -179,11 +179,12 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => (1 - Blade.Marsh.Mud(x, z)) * Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)
     {
+        if (Blade.Marsh.Mud(x, z) is > 0 and var mud) return .72f * mud;
         if (Fields.In(x, z) is > 0 and var field) return .62f * field; if (Path(x, z) > 3) return 0; var p = new Vector3(x, 0, z); float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = .60f * Math.Clamp(1 - Town(p) / 3, 0, 1);
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
@@ -203,7 +204,7 @@ internal sealed class Woods
     private static float Room(Vector3 p)
     {
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Winter.Stands(p.X, p.Z, .35f) || Pass.Wolves.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
-        if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f) return 0;
+        if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
         foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) ? 0 : 1;
     }

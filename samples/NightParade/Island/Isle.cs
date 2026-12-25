@@ -60,7 +60,7 @@ internal static class Isle
         new("reeds", "The reed ferry", Region.Rain, -180, 330, 14, "hut"),
         new("umbrellas", "The umbrella maker", Region.Rain, -430, 540, 14, "hut"),
         new("whale", "The whale shrine", Region.Rain, -380, 640, 14, "shrine"),
-        new("fireflies", "Firefly marsh", Region.Rain, -330, 430, 16, "stones"),
+        new("fireflies", "Firefly marsh", Region.Rain, -281, 440, 40, "view"),
         new("wreck", "The guest from far away", Region.Rain, -420, 760, 14, "camp"),
         new("ropeway", "The two roofs", Region.Rain, -600, 560, 14, "hut"),
         // White valley, spring.
@@ -235,7 +235,7 @@ internal static class Isle
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Lagoon.Dig(x, z, Built(x, z))))));
+    public static float Shape(float x, float z) => Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, Built(x, z)))))));
     private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;
