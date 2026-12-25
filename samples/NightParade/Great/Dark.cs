@@ -20,7 +20,7 @@ internal sealed partial class Ape
     /// <summary>It looks at you out of the tree, just before it comes or throws.</summary>
     internal bool Wakes => Lift > 1.2f && (Hunts && Mood == Mood.Perch && Hunter.Lamp is { Lit: true, Yours: true } && Far(Feet, Hunter.Feet) < (Holds ? 26 : 13) && (_comes > 0 || _stare > 6 || Ticks % 150 is > 20 and < 105) || Dark && Lift > 2 && (Mood == Mood.Attack && Ticks < Wind(Blow!) || Mood == Mood.Perch && (_game.Fire ? Ticks % 104 is > 20 and < 76 : _moves == 0 && Ticks > _sit - 40)));
     private bool _carries;
-    private int _sit, _moves, _ground;
+    private int _sit, _moves, _ground, _hurled;
     /// <summary>What it has lost since it came down. A few good cuts, and it goes up again.</summary>
     private float _bled;
     /// <summary>You brought it down. That is worth more than waiting for it.</summary>
@@ -38,7 +38,7 @@ internal sealed partial class Ape
     /// <summary>The fire is out. It takes the dog, unless it fears dogs, and is gone.</summary>
     public void IntoTheTrees()
     {
-        (Turned, Dark, _moves, _nest) = (true, true, 1, default);
+        (Turned, Dark, _moves, _nest, _hurled) = (true, true, 1, default, 0);
         if (!_nature.FearsDog && _game.Dog.Mood != Dogs.Away) { _carries = true; Prey = Hand(false); _game.Dog.Go(Dogs.Taken); _game.Cue("yelp", _game.Dog.Feet, 1.2f); }
         _game.Cue("roar", Head, 1.2f); Shift();
     }
@@ -74,7 +74,9 @@ internal sealed partial class Ape
         {
             // In the light it does not come down by itself. It throws, and after three it looks for another tree.
             if (Ticks % 104 == 22) { _game.Cue("grunt", Head); _game.Teach("throw"); }
-            if (Ticks % 104 == 70) { Blows++; Hurl(1); _thrown++; }
+            if (Ticks % 104 == 70) { Blows++; Hurl(1); _thrown++; _hurled++; }
+            // Whoever only steps aside would stand there all night. After nine stones it throws the last one into the fire, and comes down in the dark.
+            if (_hurled >= 9 && Ticks % 104 == 100) { (_hurled, _thrown, _moves, _sit) = (0, 0, 0, Ticks + 90); _game.Fire = false; _game.Cue("burn", Ground.On(ProjectGame.Embers, .3f), 1.3f); _game.Cue("stone", Ground.On(ProjectGame.Embers, .3f), 1); return; }
             if (_thrown >= 3 && Ticks % 104 == 100) { _thrown = 0; Shift(); }
             return;
         }
