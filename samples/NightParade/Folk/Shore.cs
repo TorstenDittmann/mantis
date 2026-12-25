@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 /// <summary>What people wear on the rain coast: the cloth is hitched up to the calf and the sleeves are tied back, since everybody stands in water or in wet nets, and a cotton cloth keeps the rain and the hair out of the eyes.</summary>
 internal sealed partial class Likeness
 {
-    private static bool OfShore(string name) => Outfits[name].Straw == "shore";
+    private static bool OfShore(string name) => Outfits[name].Straw is "shore" or "ferry";
 
     /// <summary>The sleeves end in the middle of the forearm and lie closer to the arm, as if a cord held them, and below the hem are bare legs in straw sandals.</summary>
     private static void Shore(List<SkinPart> parts, SkinnedModel from, Model who, bool sits)
