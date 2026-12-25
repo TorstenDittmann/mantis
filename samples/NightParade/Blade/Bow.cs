@@ -147,7 +147,7 @@ internal sealed class Bow(ProjectGame game)
         if (first <= 1) { a.At = Mix(a.Before, next, first); a.Sticks = true; game.Cue("arrow-wood", a.At, 1); }
         else if (Coast.Skiff.Of(game) is var boat && boat.Under(next) is { } boards) { (a.Aboard, a.Sticks) = (boards, true); game.Cue("arrow-wood", a.At, 1); }
         // The sea keeps it.
-        else if (next.Y < Isle.Sea && a.Before.Y >= Isle.Sea && Ground.Height(next.X, next.Z) < Isle.Sea - .3f) { a.Broken = true; game.Cue("splash", a.At, .3f); }
+        else if (next.Y < Isle.Sea && boat.Inside(next) == null && Ground.Height(next.X, next.Z) < Isle.Sea - .3f) { a.Broken = true; game.Cue("splash", a.At, .3f); }
         else if (Ground.Floor(next with { Y = next.Y + .1f }) is var floor && next.Y <= floor) { a.At = next with { Y = floor + .02f }; a.Sticks = true; game.Cue("foot", a.At, .7f); }
         else if (a.Ticks > 400) a.Broken = true;
     }

@@ -74,7 +74,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 114, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 119, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {

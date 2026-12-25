@@ -167,10 +167,12 @@ internal sealed class Skiff
         for (uint j = 0; j < 6; j++) for (uint i = 0; i < 7; i++) { uint q = j * 8 + i; ix.AddRange([q, q + 1, q + 9, q, q + 9, q + 8]); } return new([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .9f) };
     });
     /// <summary>A point in the numbers of the boat when it is at or under its boards, or nothing. An arrow asks.</summary>
-    internal Vector3? Under(Vector3 at)
+    internal Vector3? Under(Vector3 at) => Inside(at) is { } p && p.Y <= Deck(p.Z) ? p : null;
+    /// <summary>A point in the numbers of the boat when it is between its sides, or nothing. In there one can be lower than the sea and dry.</summary>
+    internal Vector3? Inside(Vector3 at)
     {
         if (_world == null) return null; var b = _world[_body]; var p = Vector3.Transform(at - b.Position, Quaternion.Conjugate(b.Orientation)); float t = (p.Z / Boat.Half + 1) / 2;
-        return t is > .02f and < .98f && p.Y > -.3f && p.Y <= Deck(p.Z) && MathF.Abs(p.X) < Boat.Line(t, 1).X ? p : null;
+        return t is > .02f and < .98f && p.Y is > -.3f and < 1.2f && MathF.Abs(p.X) < Boat.Line(t, 1).X ? p : null;
     }
     internal static Mesh Twine => Strand.Value;
     /// <summary>The ring in the bow in the picture, and the side over which water is thrown.</summary>
