@@ -18,11 +18,12 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         }
     }
 
-    public void Draw(Canvas canvas, Matrix4x4 at)
+    /// <param name="copy">Tells several of one kind apart.</param>
+    public void Draw(Canvas canvas, Matrix4x4 at, RenderPass passes = RenderPass.Both, bool moves = false, int copy = 0)
     {
         var middle = at.Translation; if (!canvas.Sees(middle, radius * 1.5f, 1400)) return;
         float far = Vector3.Distance(canvas.Eye, middle); Instance[] here = [new(at, Vector4.One)]; var (shell, fine, inside) = Made;
-        void Add(Mesh[] meshes, string part, RenderPass passes) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = true, Passes = passes, Id = $"home-{id}-{part}{i}" }); }
+        void Add(Mesh[] meshes, string part, RenderPass own) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, Id = $"home-{id}-{copy}-{part}{i}" }); }
         Add(shell, "shell", RenderPass.Both);
         if (far < radius + 45) Add(fine, "fine", far < radius + 15 ? RenderPass.Both : RenderPass.Color);
         if (far < radius + 28) Add(inside, "inside", RenderPass.Both);

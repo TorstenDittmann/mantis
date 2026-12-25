@@ -53,6 +53,9 @@ internal static class Doctor
             && Has("src/Mantis.Graphics/Mantis.Graphics.csproj") && Has("src/Mantis.Gpu/Browser/gpu.js");
         bool desktop = core && Has("templates/hosts/desktop/Desktop.csproj") && Has("templates/hosts/desktop/Program.cs")
             && Has("src/Mantis.Native/Mantis.Native.csproj");
+        bool phone = core && Has("src/Mantis.Platform/Mobile/Phone.cs") && Has("src/Mantis.Gpu/Mantis.Gpu.Phone.targets");
+        bool android = phone && Has("templates/hosts/android/Android.csproj") && Has("templates/hosts/android/MainActivity.cs");
+        bool ios = phone && Has("templates/hosts/ios/iOS.csproj") && Has("templates/hosts/ios/App.cs") && Has("templates/hosts/ios/Info.plist");
         string os = OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsWindows() ? "windows" :
             OperatingSystem.IsMacOS() ? "macos" : "other";
         string arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
@@ -64,7 +67,7 @@ internal static class Doctor
             system = new { os, arch },
             dotnet = new { sdk, runtime = Environment.Version.ToString() },
             project = new { selection, found },
-            targets = new { headless = core, web, desktop },
+            targets = new { headless = core, web, desktop, android, ios },
             optional = new
             {
                 browser = Browser, graphics = $"Native rendering needs {graphics}. Device access was not tested.",
@@ -77,7 +80,7 @@ internal static class Doctor
         {
             output.WriteLine($"Mantis {report.version} ({engine}) on {os} {arch}");
             output.WriteLine($".NET SDK {sdk ?? "unavailable"} · runtime {report.dotnet.runtime} · project {selection}");
-            output.WriteLine($"Host files present · headless {core} · web {web} · desktop {desktop}");
+            output.WriteLine($"Host files present · headless {core} · web {web} · desktop {desktop} · android {android} · ios {ios}");
             foreach (var issue in issues) output.WriteLine($"{issue.Code} · {issue.Action}");
             output.WriteLine(ready ? "Headless prerequisites passed." : "Fix the issues above and run mantis doctor again.");
             output.WriteLine($"{Browser} {report.optional.graphics}");

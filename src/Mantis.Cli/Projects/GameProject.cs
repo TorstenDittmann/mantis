@@ -200,8 +200,9 @@ internal sealed partial class GameProject
         if (args is ["export", ..])
         {
             var export = ParseExport(args, aot);
-            AssetPrep.CheckExport(path, export.Platform, token);
-            Finishes.Ensure(path, export.Platform, token);
+            string assets = Phones.Is(export.Platform) ? "phone" : export.Platform;
+            AssetPrep.CheckExport(path, assets, token);
+            Finishes.Ensure(path, assets, token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
             return project.Export(export, output, error, token);
@@ -273,7 +274,7 @@ internal sealed partial class GameProject
         bool? aot = Hosts.AotOption(ref args);
         var export = ParseExport(args, aot);
         if (export.Platform != "desktop")
-            throw new ArgumentException("A game-owned host exports to desktop only. Its loop runs on Mantis.Native.");
+            throw new ArgumentException("A game-owned host exports to desktop only. A phone needs a Game.csproj project. Its loop runs on Mantis.Native.");
         string source = FindEngine(path);
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source, owned);
@@ -309,7 +310,7 @@ internal sealed partial class GameProject
         string? project = null;
         foreach (string file in Directory.GetFiles(Path.Combine(_root, "templates", "hosts", target)))
         {
-            if (Path.GetExtension(file) is not (".csproj" or ".cs")) continue;
+            if (Path.GetExtension(file) is not (".csproj" or ".cs" or ".plist")) continue;
             string dest = Path.Combine(folder, Path.GetFileName(file));
             if (!File.Exists(dest) || File.ReadAllText(dest) != File.ReadAllText(file))
                 File.Copy(file, dest, overwrite: true);

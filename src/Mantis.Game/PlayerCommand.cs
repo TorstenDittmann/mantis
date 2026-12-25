@@ -133,6 +133,16 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// it between frames. A browser fills the screen only through its own page.
     /// </summary>
     public virtual bool Fullscreen => false;
+    /// <summary>
+    /// Whether <see cref="PlayerButtons.Pause"/> would stop play now. A phone then presses it when the player leaves the
+    /// app, so they come back to the menu. Return false while the menu is already open.
+    /// </summary>
+    public virtual bool CanPause => false;
+    /// <summary>
+    /// The buttons a phone shows, the most used one first. The stick, looking around and pausing are there without them.
+    /// Return the list of what works now to change them during play, such as another set in a vehicle.
+    /// </summary>
+    public virtual IReadOnlyList<TouchButton> TouchButtons => TouchButton.Default;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>

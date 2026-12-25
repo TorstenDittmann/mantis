@@ -40,6 +40,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     public override bool IsComplete => _quit;
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
+    public override bool CanPause => Stage == Stage.Play;
     public override bool Fullscreen => _fullscreen;
     public override CommandBindings Bindings { get; } = CommandBindings.Create(new Dictionary<string, string>(CommandBindings.Default.Map)
     {

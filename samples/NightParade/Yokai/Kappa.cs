@@ -69,10 +69,10 @@ internal sealed class Kappa : Foe
                 if (Ticks > 52 && !_hit) { _hit = true; Motion.Jolt(Scale(_way, .15f)); Go(KappaMood.Stumble); } else if (Ticks > 70) Rest(20);
                 break;
             case KappaMood.Swipe: if (Ticks == 3) Teach("swipe"); if (Ticks is > 14 and < 30 && far > 1) speed = 4.8f; if (Ticks > 52) { if (Second && far < 2.4f && _last == "swipe") { _last = "again"; Go(_dice.Chance(.5f) ? KappaMood.Swipe : KappaMood.Push); _way = toward; } else Rest(14 + (int)(_dice.Value() * 34)); } break;
-            case KappaMood.Reach: if (Ticks == 3) Teach("reach"); if (Ticks is > 29 and < 42 && far > 1.15f) speed = 4.2f; face = Ticks < 32; if (Ticks > 84) Rest(26); break;
+            case KappaMood.Reach: if (Ticks == 3) Teach("reach"); if (Ticks is > 27 and < 42 && far > 1.15f) speed = far > 3 ? 9 : 4.2f; face = Ticks < 32; if (Ticks > 84) Rest(26); break;
             case KappaMood.Drag:
-                var back = Unit(Flat(MillPond.Middle - Feet)); bool in_ = Far(MillPond.Middle, Feet) < 2; way = back; speed = in_ ? 0 : 1.5f; face = false; if (!in_) Ahead = Turn(Ahead, Scale(back, -1), .1f);
-                h.Shove(Flat(Feet + Scale(Ahead, 1.0f) - h.Feet)); if (Depth(h.Feet) > .35f && Ticks % 45 == 0) { h.Bitten(9, Feet); _w.Cue("splash", h.Feet, 1); } if (Ticks > 330) Release(true);
+                var back = Unit(Flat(MillPond.Middle - Feet)); bool in_ = Far(MillPond.Middle, Feet) < 2; way = back; speed = in_ ? 0 : 2.4f; face = false; if (!in_) Ahead = Turn(Ahead, Scale(back, -1), .1f);
+                h.Shove(Flat(Feet + Scale(Ahead, 1.0f) - h.Feet)); if (Depth(h.Feet) > .35f && Ticks % 36 == 0) { h.Bitten(10, Feet); _w.Cue("splash", h.Feet, 1); } if (Ticks > 330) Release(true);
                 if (h.Act != Act.Held) Rest(50);
                 break;
             case KappaMood.Leap: if (Ticks == 3) Teach("leap"); face = Ticks < 24; if (Ticks == 24) _way = Scale(Unit(to), Math.Min(far - .3f, 5.2f) / 27 * 60); if (Ticks is > 25 and <= 52) { way = Unit(_way); speed = Length(_way); } if (Ticks == 53) { _w.Cue("tread", Feet, 1); Motion.Jolt(Scale(Ahead, .07f)); } if (Ticks > 84) Rest(20); break;
@@ -116,7 +116,7 @@ internal sealed class Kappa : Foe
     private void Choose(float far)
     {
         // Never the same thing twice in a row, and what fits the distance.
-        bool wet = Far(Feet, MillPond.Middle) < MillPond.Wide + (Second ? 14 : 5); string next = far > 6.5f ? "" : far > 3.6f ? _dice.Chance(.55f) ? "leap" : "sumo" : _dice.Value() is var k && k < .36f ? "swipe" : k < .66f && wet ? "reach" : k < .86f ? "sumo" : "leap";
+        bool wet = Far(Feet, MillPond.Middle) < MillPond.Wide + (Second ? 14 : 5); string next = far > 6.5f ? "" : far > 3.6f ? _dice.Value() is var f && f < .40f && wet && far < 4.6f ? "reach" : f < .72f ? "leap" : "sumo" : _dice.Value() is var k && k < .30f ? "swipe" : k < .70f && wet ? "reach" : k < .88f ? "sumo" : "leap";
         if (next == _last) next = next == "swipe" ? "sumo" : "swipe"; if (next == "swipe" && far > 3.2f) next = "leap"; if (next == "") { _wait = 20; return; }
         _last = next; Go(next switch { "leap" => KappaMood.Leap, "sumo" => KappaMood.Sumo, "reach" => KappaMood.Reach, _ => KappaMood.Swipe }); _w.Cue(next == "sumo" ? "growl" : "breath", Head, .8f);
     }
@@ -143,7 +143,7 @@ internal sealed class Kappa : Foe
 
     public override void Touch()
     {
-        var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held) return; var (from, to, damage, parry) = Mood switch { KappaMood.Swipe => (20, 32, 15f, true), KappaMood.Push => (28, 50, 24f, false), KappaMood.Reach => (31, 42, 0f, true), KappaMood.Leap => (38, 56, 26f, false), _ => (0, 0, 0f, false) }; if (Ticks < from || Ticks > to || to == 0) return;
+        var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held) return; var (from, to, damage, parry) = Mood switch { KappaMood.Swipe => (20, 32, 18f, true), KappaMood.Push => (28, 50, 28f, false), KappaMood.Reach => (31, 42, 0f, true), KappaMood.Leap => (38, 56, 30f, false), _ => (0, 0, 0f, false) }; if (Ticks < from || Ticks > to || to == 0) return;
         bool Near(in Bone b, float room) => Closest(b.A, b.B, h.Feet + new Vector3(0, .15f, 0), h.Eyes).Distance < b.Radius + room; if (!(Near(Body[ForeR], .26f) || Near(Body[ForeL], .26f) || Mood is KappaMood.Leap or KappaMood.Push && Near(Body[Chest], .35f))) return;
         if (Mood == KappaMood.Reach)
         {
