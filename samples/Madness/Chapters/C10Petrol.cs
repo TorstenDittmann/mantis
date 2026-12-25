@@ -27,7 +27,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     }
     private static IEnumerable<Func<bool>> Hall(World w)
     {
-        w.Blow(w.Air with { Deep = .3f, SunHeight = 14 }, 3); w.Play("city", .4f); w.Speak(Lines10.Sledges); w.Aim("Cross the floor of the tower", new(-31, 0, -116)); yield return w.Near(new(-31, 0, -116), 3); w.Level.Add(new("tarpaulin", new(-30.5f, .8f, -119.4f), "Lift the tarpaulin") { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush();
+        w.Blow(w.Air with { Deep = .3f, SunHeight = 14 }, 3); w.Play("city", .4f); w.Speak(Lines10.Sledges); w.Aim("Cross the floor of the tower", new(-31, 0, -116)); yield return w.Near(new(-31, 0, -116), 3); w.Level.Add(new("tarpaulin", new(-30.5f, .8f, -119.4f), "Lift the tarpaulin") { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
         // The last two who are not below. They come down the ramp to what they have packed.
         w.Play("fight", 1); w.Bring(new OldOne("keeper-0", new(-26, 0, -136), 3).Attack(3)); w.Bring(new OldOne("keeper-1", new(-16, 0, -128), 3).Attack(3)); w.Arms.Give(Weapon.Dynamite, 4); w.Aim("Fight them off"); yield return w.Won(); w.Rest(); w.Play("grief", .6f); w.Speak(Lines10.Down); yield return w.Hush();
     }
