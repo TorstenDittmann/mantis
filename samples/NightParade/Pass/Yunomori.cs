@@ -25,7 +25,7 @@ internal static class Yunomori
     /// <summary>What the steam that comes through the roof has left of the snow around the vent.</summary>
     private static float Warm(float x, float z) { float d = Sqrt(Pow(Max(0, Abs(x) - 1.3f), 2) + z * z * .7f); return Snow.Smooth(.75f, 2.1f, d + .30f * Maker.Wave(x * 1.6f, z * 1.6f, 991)); }
 
-    private static readonly Lazy<Cottage> Bath = new(() => new(new(61, [Bars, Bars, Door, Door, Bars, Bars]) { Tall = true, Wall = Looks.Lime, Boards = Looks.Sootboard, Deep = 4 }, Place.At + Hall, 0, Front, Warm));
+    private static readonly Lazy<Cottage> Bath = new(() => new(new(61, [Bars, Bars, Door, Door, Bars, Bars]) { Tall = true, Wall = Looks.Lime, Boards = Looks.Sootboard, Deep = 4, Opens = true }, Place.At + Hall, 0, Front, Warm));
     private static void Front(Maker m, Maker fine)
     {
         float z = 3.6f, end = z + Reach; var wood = new Vector3(.72f, .64f, .56f);
@@ -94,11 +94,13 @@ internal static class Yunomori
         House(62, [Bars, Door, Bars, Wall], 17, -23, 0), House(63, [Wall, Bars, Door], 28, -30, .1f, tall: false), House(64, [Bars, Door, Bars], 14, 24, PI), House(65, [Door, Bars, Bars, Wall], 28, 37, PI + .3f), House(66, [Bars, Bars, Door], -27, 9, PI / 2),
         House(67, [Wall, Door, Bars, Bars], -30, 24, PI / 2 + .3f, tall: true), House(68, [Bars, Door, Bars], 36, 3, -PI / 2), House(69, [Bars, Door, Wall], -29, -9, PI / 2), House(70, [Bars, Bars, Door, Bars], 7, -35, .05f, tall: true), House(71, [Door, Bars, Bars], 2, 33, PI - .2f)
     ]);
-    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
+    /// <summary>The two houses that one can enter: the bath, and the first one in the street.</summary>
+    public static Cottage Hall_ => Bath.Value; public static Cottage Fishers => Village.Value[0];
+    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
 
     public static void Solids(Plan plan)
     {
-        foreach (var c in Village.Value.Prepend(Bath.Value)) c.House.Solids(c.At, plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan);
+        foreach (var c in Village.Value.Skip(1)) c.House.Solids(c.At, plan); Rooms.Solids(plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan);
     }
 
     // ---------------------------------------------------------------- drawing
@@ -120,8 +122,18 @@ internal static class Yunomori
         Bath.Value.Draw(canvas, lit, lit ? glow * .62f : glow); // On a dark day of snow three houses have lit their lamps at noon.
         bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
-        for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, maps: 0b0011); if (far < 60) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, maps: 0b0001); Add(snow, "loads", maps: 0b0011); Add(floor, "floor", RenderPass.Color); Add(street, "street", RenderPass.Color); Add(water, "water", RenderPass.Color); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
-        Lights(canvas, lit, glow); Steams(canvas); People(canvas, game);
+        for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, maps: Rooms.Within(canvas) ? 0b0001 : 0b0011); bool within = Rooms.Within(canvas); if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, maps: 0b0001); Add(snow, "loads", maps: 0b0011); Add(floor, "floor", RenderPass.Color); Add(street, "street", RenderPass.Color); Add(water, "water", RenderPass.Color); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
+        Lights(canvas, lit, glow); if (!within) Steams(canvas); People(canvas, game); Rooms.Draw(canvas, game);
+    }
+
+    /// <summary>Whether one stands here where the hands get warm: by the hot water, at the stove, or under a window in which a lamp burns.</summary>
+    public static bool Warm(ProjectGame game, Vector3 at)
+    {
+        var p = at - On(0, 0); if (p.X * p.X + p.Z * p.Z > 70 * 70) return false;
+        if (BathYard.FromPool(p.X, p.Z) < 1.4f || Vector2.Distance(new(p.X, p.Z), BathYard.Stove) < 3.2f || Abs(p.X - Hall.X) < 6.5f && p.Z < Hall.Z + 7 && p.Z > Hall.Z - 5) return true;
+        bool lit = game.Hour is > 15.8f or < 7.2f, dull = Skies.Air.Over(game, On(0, 0)).Snow > .30f;
+        for (int i = 0; i < Village.Value.Length; i++) if ((lit || dull && i is 0 or 1 or 8) && Vector3.Distance(Village.Value[i].At.At with { Y = at.Y }, at) < 6.2f) return true;
+        return false;
     }
 
     private static void Lights(Canvas canvas, bool lit, float glow)
@@ -140,7 +152,7 @@ internal static class Yunomori
         // Light through the paper of the hall lies on the snow before it.
         if (lit) foreach (float x in (float[])[-3.6f, 3.6f]) canvas.Lights.Add(LocalLight.Point(hall.On(x, 1.5f, 4.3f), new Vector3(1, .60f, .28f) * .07f * strong, 7, false) with { Scatter = .1f, Falloff = 1.4f, Specular = .2f });
         if (lit) { BathYard.Flame.Draw(canvas, Matrix4x4.CreateTranslation(BathYard.Light), RenderPass.Color, light: glow * .5f); canvas.Lights.Add(LocalLight.Point(BathYard.Light + new Vector3(0, .15f, 0), new Vector3(1, .54f, .22f) * .16f * strong * (1 + .06f * Sin(t * 8.3f) + .04f * Sin(t * 19)), 9, false) with { Scatter = .35f, Falloff = 1.2f }); }
-        var fire = BathYard.Fire; canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.02f * Sin(t * 7), .16f, .42f), new Vector3(1, .40f, .12f) * .30f * strong * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 7, Vector3.Distance(canvas.Eye, fire) < 7) with { Scatter = .3f, Falloff = 1.4f });
+        var fire = BathYard.Fire; canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.02f * Sin(t * 7), .16f, .42f), new Vector3(1, .40f, .12f) * float.Lerp(.045f, .30f, Easing.Smooth(Math.Clamp((Vector3.Distance(canvas.Eye, fire) - 2) / 9, 0, 1))) * strong * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 7, Vector3.Distance(canvas.Eye, fire) < 7) with { Scatter = .3f, Falloff = 1.4f });
         if (Vector3.Distance(canvas.Eye, fire) < 40) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.13f), 3, fire, 0), new(EffectLibrary.Embers(.12f), 5, fire, 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
     }
 
