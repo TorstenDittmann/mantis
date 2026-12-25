@@ -22,6 +22,15 @@ internal sealed class Bearers
         Now.Clear(); if (_since < 0) { if (w.Chapter != Chapter.Litter || !w.Told.Any(t => t.StartsWith("says") && t.Contains("a bearer"))) return; _since = 0; _from = w.Hunter.Feet; _way = Unit(Flat(_from - w.Ape.Feet)); }
         if (++_since > Last || w.Chapter != Chapter.Litter) return;
         if (_since == Down) { Now.Add(("litter-down", w.Hunter.Eyes - new Vector3(0, .8f, 0) + Scale(w.Hunter.Ahead, .5f), 1)); for (int i = 0; i < 4; i++) (_next[i], _steps[i], _far[i]) = (Down + 14 + i * 7, 0, 1.4f); }
+        // Before that it is dark for a second and a half, and one learns the whole way with the ears: four men lift, and walk under it.
+        if (_since == 1) Now.Add(("litter-up", w.Hunter.Eyes + new Vector3(0, .5f, 0), 1));
+        if (_since < Down) for (int i = 0; i < 4; i++)
+        {
+            var at = Ground.On(_from + Scale(_way, i < 2 ? 1.7f : -1.7f) + Scale(Right(_way), i % 2 == 0 ? .45f : -.45f), .05f);
+            if (_since == 9 + i * 2) Now.Add(("heave", at + new Vector3(0, 1.4f, 0), _dice.Range(.6f, 1)));
+            // Who carries in front and who carries behind do not walk in step, or it would swing.
+            int beat = _since - 30 - (i switch { 0 => 0, 3 => 3, 1 => 13, _ => 16 }); if (beat >= 0 && beat % 26 == 0) { Now.Add(("carry", at, _dice.Range(.75f, 1.05f))); if (i == 0 && beat > 0) Now.Add(("pole", w.Hunter.Eyes + new Vector3(0, .6f, 0), .7f)); }
+        }
         if (_since <= Down) return;
         for (int i = 0; i < 4; i++)
         {

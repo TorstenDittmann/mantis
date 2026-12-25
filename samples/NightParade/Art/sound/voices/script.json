@@ -61,6 +61,12 @@
   "how": "content, solemn"
  },
  {
+  "id": "d4c3f8fc",
+  "who": "suma",
+  "says": "I have made eight combs for brides. None of them came back to be mended.",
+  "text": "“I have made eight combs for brides,” says Granny Suma. “None of them came back to be mended.”"
+ },
+ {
   "id": "5c6a8523",
   "who": "suma",
   "says": "She talks all night. Forty-nine years of it.",
@@ -71,6 +77,12 @@
   "who": "suma",
   "says": "You have no hair to comb. So you want to ask something.",
   "text": "“You have no hair to comb,” she says. “So you want to ask something.”"
+ },
+ {
+  "id": "bf7decb9",
+  "who": "otama",
+  "says": "Read the board today. It is only paper until somebody takes it down.",
+  "text": "“Read the board today,” says Otama. “It is only paper until somebody takes it down.”"
  },
  {
   "id": "1f0cb9b7",
@@ -125,6 +137,18 @@
   "text": "“You owe me nothing yet,” she says. “I keep an eye on it.”"
  },
  {
+  "id": "4d663e6d",
+  "who": "headman",
+  "says": "You are not what it expects. Wear the hood.",
+  "text": "“You are not what it expects,” says the headman. “Wear the hood.”"
+ },
+ {
+  "id": "c74175d6",
+  "who": "headman",
+  "says": "One bride every seven years. For that the forest leaves us alone. It stands in the book.",
+  "text": "“One bride every seven years,” says the headman. “For that the forest leaves us alone. It stands in the book.”"
+ },
+ {
   "id": "ea67fba9",
   "who": "headman",
   "says": "She corrects my sums. She is right, too.",
@@ -141,6 +165,18 @@
   "who": "headman",
   "says": "If you need anything.",
   "text": "“If you need anything,” says the headman, and does not say from whom."
+ },
+ {
+  "id": "db010b23",
+  "who": "chiyo",
+  "says": "Then sit on the left side. On the right there is a nail.",
+  "text": "“Then sit on the left side,” says Chiyo. “On the right there is a nail.”"
+ },
+ {
+  "id": "a0c6a267",
+  "who": "chiyo",
+  "says": "It is me this year. They have already washed my hair.",
+  "text": "“It is me this year,” says Chiyo. “They have already washed my hair.”"
  },
  {
   "id": "523cbe71",
@@ -171,6 +207,12 @@
   "how": "very quiet, hurt"
  },
  {
+  "id": "74bfecf1",
+  "who": "kichi",
+  "says": "Chiyo gets to ride in the litter. I never do.",
+  "text": "“Chiyo gets to ride in the litter,” says Kichi. “I never do.”"
+ },
+ {
   "id": "bbfd4c48",
   "who": "kichi",
   "says": "It had no feet. It smelled of tea.",
@@ -197,6 +239,12 @@
   "says": "Does it bite?",
   "text": "“Does it bite?” asks Kichi, and has his hand in its fur already.",
   "how": "excited, curious"
+ },
+ {
+  "id": "5abd5216",
+  "who": "jinbei",
+  "says": "We carry it as far as the stone. Then we run. My father ran too.",
+  "text": "“We carry it as far as the stone,” says Jinbei. “Then we run. My father ran too.”"
  },
  {
   "id": "acef7145",
@@ -619,6 +667,198 @@
   "text": "Three signs, cut very neatly where nobody looks: “59 more”. Below them the wood is smooth, as if a thumb had gone over it many times."
  },
  {
+  "id": "9869536c",
+  "who": "oyuki",
+  "says": "Sit. One does not ask at a fire who made it.",
+  "text": "“Sit,” somebody says. “One does not ask at a fire who made it.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "fa079dcb",
+  "who": "jinbei",
+  "says": "Sit. One does not ask at a fire who made it.",
+  "text": "jinbei: “Sit,” somebody says. “One does not ask at a fire who made it.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "ee270c86",
+  "who": "oyuki",
+  "says": "You have cold hands. Go home.",
+  "text": "“You have cold hands. Go home.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "b22d6651",
+  "who": "jinbei",
+  "says": "You have cold hands. Go home.",
+  "text": "jinbei: “You have cold hands. Go home.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "3f541882",
+  "who": "oyuki",
+  "says": "Your sleeves are still wet from the lake.",
+  "text": "“Your sleeves are still wet from the lake.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "dbaffd7d",
+  "who": "jinbei",
+  "says": "Your sleeves are still wet from the lake.",
+  "text": "jinbei: “Your sleeves are still wet from the lake.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "55c85235",
+  "who": "oyuki",
+  "says": "You draw quickly. That is what one hears on the road.",
+  "text": "“You draw quickly. That is what one hears on the road.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "49342e36",
+  "who": "jinbei",
+  "says": "You draw quickly. That is what one hears on the road.",
+  "text": "jinbei: “You draw quickly. That is what one hears on the road.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "3609d17c",
+  "who": "oyuki",
+  "says": "You are somebody who looks at the ground.",
+  "text": "“You are somebody who looks at the ground.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "d9d4bf1b",
+  "who": "jinbei",
+  "says": "You are somebody who looks at the ground.",
+  "text": "jinbei: “You are somebody who looks at the ground.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "30d60cf5",
+  "who": "oyuki",
+  "says": "You have been on this road before.",
+  "text": "“You have been on this road before.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "f91d5d6c",
+  "who": "jinbei",
+  "says": "You have been on this road before.",
+  "text": "jinbei: “You have been on this road before.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "4e0baf04",
+  "who": "oyuki",
+  "says": "It does not get any warmer. It is the wood.",
+  "text": "“It does not get any warmer. It is the wood.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "cc532727",
+  "who": "jinbei",
+  "says": "It does not get any warmer. It is the wood.",
+  "text": "jinbei: “It does not get any warmer. It is the wood.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "5ab42a7a",
+  "who": "oyuki",
+  "says": "You were up there. What was in the den?",
+  "text": "“You were up there. What was in the den?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "725f86c9",
+  "who": "jinbei",
+  "says": "You were up there. What was in the den?",
+  "text": "jinbei: “You were up there. What was in the den?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "13b4dbc7",
+  "who": "oyuki",
+  "says": "Silk. Then somebody sewed for her.",
+  "text": "“Silk,” says the face across the fire, and for a while nothing else. “Then somebody sewed for her.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "071d1cc8",
+  "who": "jinbei",
+  "says": "Silk. Then somebody sewed for her.",
+  "text": "jinbei: “Silk,” says the face across the fire, and for a while nothing else. “Then somebody sewed for her.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "8e157dfb",
+  "who": "oyuki",
+  "says": "Eight. And nobody had set out a ninth, a small one?",
+  "text": "“Eight,” says the voice slowly. “And nobody had set out a ninth, a small one?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "77950e16",
+  "who": "jinbei",
+  "says": "Eight. And nobody had set out a ninth, a small one?",
+  "text": "jinbei: “Eight,” says the voice slowly. “And nobody had set out a ninth, a small one?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "8bd0f202",
+  "who": "oyuki",
+  "says": "Then look. I can wait. I have practice.",
+  "text": "“Then look,” says the voice. “I can wait. I have practice.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "f3e0c0dd",
+  "who": "jinbei",
+  "says": "Then look. I can wait. I have practice.",
+  "text": "jinbei: “Then look,” says the voice. “I can wait. I have practice.”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "70187f6f",
+  "who": "oyuki",
+  "says": "Bones. Small ones?",
+  "text": "“Bones,” says the face across the fire. “Small ones?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "5fe91a7c",
+  "who": "jinbei",
+  "says": "Bones. Small ones?",
+  "text": "jinbei: “Bones,” says the face across the fire. “Small ones?”",
+  "how": "quietly, a little slowly, friendly, sitting at a fire"
+ },
+ {
+  "id": "cd4603c0",
+  "who": "-",
+  "says": "A sling of silk. For something small.",
+  "text": "“A sling of silk. For something small.”"
+ },
+ {
+  "id": "4b00c167",
+  "who": "-",
+  "says": "I did not look closely.",
+  "text": "“I did not look closely.”"
+ },
+ {
+  "id": "94f4133a",
+  "who": "-",
+  "says": "Eight bowls.",
+  "text": "“Eight bowls.”"
+ },
+ {
+  "id": "71a50f8b",
+  "who": "-",
+  "says": "Only bones.",
+  "text": "“Only bones.”"
+ },
+ {
   "id": "dafd3aef",
   "who": "kuzuha",
   "says": "You have come far up.",
@@ -714,6 +954,18 @@
   "who": "daughter",
   "says": "You do not go to a pond with empty hands.",
   "text": "She counts, and gives you one. “You do not go to a pond with empty hands.”"
+ },
+ {
+  "id": "a43ce43d",
+  "who": "-",
+  "says": "For tonight: a blade, to sit where the bride sits.",
+  "text": "Take it: “For tonight: a blade, to sit where the bride sits.”"
+ },
+ {
+  "id": "131a6d61",
+  "who": "guest-1",
+  "says": "The litter is over there.",
+  "text": "Behind you the street has gone quiet. “The litter is over there,” says somebody."
  },
  {
   "id": "44a877e8",

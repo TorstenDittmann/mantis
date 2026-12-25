@@ -121,6 +121,8 @@ internal static class Layers
         On("tit", new Layer("tit", .8f, 9, 70) { Vary = .03f }); On("bulbul", new Layer("bulbul", .85f, 13, 120) { Vary = .03f, Dull = 5000 }); On("acorn", new Layer("acorn", .7f, 3, 24) { Vary = .12f });
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
+        On("litter-up", new Layer("curtain", .9f) { Close = true, Priority = 4 }, new Layer("pole", .95f, 2, 20) { After = .26f, Priority = 4 }, new Layer("cloth", .4f) { Close = true, After = .3f });
+        On("heave", new Layer("heave", .7f, 2, 20)); On("carry", new Layer("foot_leaves", .9f, 2.2f, 30) { Pitch = .84f, Vary = .1f }); On("pole", new Layer("pole", .55f, 2, 20) { Vary = .08f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
 // It is heard over nothing, with an edge that says from where. See Winds in Hearing.
         // Something heavy leaves a tree: wood that springs back, then what falls out of it. For a second nothing, and then it is somewhere else.
