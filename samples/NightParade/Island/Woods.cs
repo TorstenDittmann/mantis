@@ -33,7 +33,7 @@ internal sealed class Woods
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
-        Sway = new(TreeBend.X, tree.Height, Rate(tree)), Columns = 12, Rows = 3, Elevation = .8f, Samples = 2, Size = tree.Young ? 128 : 256,
+        Sway = new(TreeBend.X, tree.Height, Rate(tree)), Columns = 12, Rows = 2, Elevation = .8f, Samples = 2, Size = tree.Young ? 128 : 256,
         // The bake cannot run the functions of the surfaces, so it repeats them here.
         Shade = static (Mesh mesh, ref ImpostorSample s) =>
         {
@@ -44,7 +44,7 @@ internal sealed class Woods
     });
     private static ImpostorBake Far(Broadleaf tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
-        Sway = new(BroadBend.X, tree.Height, 1.5f), Columns = 12, Rows = 3, Elevation = .8f, Samples = 2, Size = 256,
+        Sway = new(BroadBend.X, tree.Height, 1.5f), Columns = 12, Rows = 2, Elevation = .8f, Samples = 2, Size = 256,
         Shade = static (Mesh mesh, ref ImpostorSample s) =>
         {
             float open = Max(s.VertexColor.X, .05f);
@@ -62,12 +62,12 @@ internal sealed class Woods
         Beyond = assets.Surface("island_far").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("rock", Picture(assets, "riverstone"));
         _bark = Bark(assets); var maps = Maps(assets); var leaf = Leaf(assets, _leafy); var trees = new List<FoliageLayer>(); var low = new List<FoliageLayer>();
         var stone = assets.Surface("island_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "riverstone")).With("facts", Facts(assets, "riverstone"));
-        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Forest.Of(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }), leaf, maps, Horizon)); }
+        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }), leaf, maps, Horizon)); }
         var broad = Maps(assets, "boughs");
-        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; trees.Add(Broad(assets, b, Forest.Of(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }), leaf, broad)); }
+        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }), leaf, broad)); }
         // Trees that somebody placed by hand.
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).ToArray();
-        var planted = own.Where(p => p.Kind == Pillar.Trunk).Select(p => { var c = Cedar.All[2]; float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray();
+        var planted = own.Where(p => p.Kind == Pillar.Trunk).Select(p => { var c = Cedar.All[2]; float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray();
         trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, maps, 900));
 
         for (int k = 0; k < 3; k++)
@@ -75,8 +75,8 @@ internal sealed class Woods
             uint seed = 5 + 7 * (uint)k; int me = k; Mesh[] levels = [Undergrowth.Stone(stone, seed, 34), Undergrowth.Stone(stone, seed, 17), Undergrowth.Stone(stone, seed, 9)];
             // A stone sinks into the ground, so its shape is larger than the part that stops you.
             FoliageLayer Rock(ScatterSource places) => new(places, new FoliageLevel(0, levels[0]), new FoliageLevel(.02f, levels[1]), new FoliageLevel(.07f, levels[2])) { Reach = 420, Dense = .8f, Shadow = levels[2], ShadowReach = 90 };
-            trees.Add(Rock(Forest.Of(Forest.Boulders + k, .86f, .92f, static p => p with { Stretch = Max(p.Stretch, .6f), Tint = Vector3.One * (.85f + .3f * p.Rank) })));
-            var set = own.Where(p => p.Kind == Pillar.Boulder).Where((_, i) => i % 3 == me).Select(p => new PlacedPlant(p.Foot.X, p.Foot.Z) { Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = p.Radius * 1.16f, Stretch = Max(p.Height / p.Radius * .92f, .6f) }).ToArray();
+            trees.Add(Rock(Ahead.Places(Forest.Boulders + k, .86f, .92f, static p => p with { Stretch = Max(p.Stretch, .6f), Tint = Vector3.One * (.85f + .3f * p.Rank) }, true)));
+            var set = own.Where(p => p.Kind == Pillar.Boulder).Where((_, i) => i % 3 == me).Select(p => new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = p.Radius * 1.16f, Stretch = Max(p.Height / p.Radius * .92f, .6f) }).ToArray();
             trees.Add(Rock(new PlacedPlants(set)));
             // Small ones along the stream and here and there in the wood.
             low.Add(new(new TerrainScatter(90 + (ulong)k, 1.15f, (p, _) => { float water = Valley.Water(p.X, p.Z); return Path(p.X, p.Z) < .9f && water > 2 ? 0 : Room(p) * Math.Clamp(.50f * (1 - Smooth(.4f, 2.4f, water)) + .035f, 0, 1); }) { MinScale = .09f, MaxScale = .42f, Adjust = p => p with { Scale = p.Scale * (.5f + .5f * p.Rank), Stretch = .7f } },
@@ -102,14 +102,18 @@ internal sealed class Woods
         }
 
         _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
-        Trees = new(Heights.At, 64, [.. trees]) { Background = true };
+        Trees = new(Heights.At, 128, [.. trees]) { Background = true };
         Undergrowths = new(near, [.. low]) { Background = true };
         Floor = new(near, season)
         {
+            WeightDetail = 1,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: static (x, z) => Math.Clamp(Smooth(.50f, .70f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))), 0, 1) * Smooth(.6f, 1.7f, Path(x, z))),
                 new TerrainMaterial("path", Mask: static (x, z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f))), new TerrainMaterial("shingle", Mask: static (x, z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)))),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("litter", Picture(assets, "litter")).With("shingle", Picture(assets, "shingle")).With("rock", Picture(assets, "riverstone")),
         };
+        // Edges of ways and water need finer weights than moss does.
+        foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))))
+            for (int dz = -6; dz <= 6; dz += 12) for (int dx = -6; dx <= 6; dx += 12) Floor.SetWeightDetail(new((int)MathF.Floor((p.X + dx) / 32), (int)MathF.Floor((p.Z + dz) / 32)), 2);
     }
 
     private FoliageLayer Tree(Assets assets, Cedar tree, ScatterSource places, ShaderMaterial leaf, SurfaceMaps maps, float reach)
@@ -130,6 +134,9 @@ internal sealed class Woods
         return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Mesh)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = far.Shadow, ShadowReach = 120 };
     }
 
+    /// <summary>The colour of a wild tree, from its place alone.</summary>
+    public static Vector3 Wear(int kind, ScatterPoint p) => kind < Forest.Maple ? Hue(p) : Dress(kind, p);
+
     /// <summary>What a tree with broad leaves wears. Neighbors turn at nearly the same time, but no two are the same.</summary>
     private static Vector3 Dress(int kind, ScatterPoint p)
     {
@@ -140,7 +147,9 @@ internal sealed class Woods
     }
 
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
-    private static float Path(float x, float z) => Min(x is > -120 and < 150 && z is > -260 and < 110 ? Valley.Near(new(x, 0, z)).Off : 99, Max(0, Isle.RoadOff(x, z) - 1.2f));
+    private static float Path(float x, float z) => Ahead.Off(x, z);
+    /// <summary>The same, measured and not looked up.</summary>
+    public static float Free(float x, float z) => Min(x is > -120 and < 150 && z is > -260 and < 110 ? Valley.Near(new(x, 0, z)).Off : 99, Max(0, Isle.RoadOff(x, z) - 1.2f));
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
     private static float Room(Vector3 p)
@@ -163,9 +172,13 @@ internal sealed class Woods
     private static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
     private static TextureMap Facts(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 };
 
-    public void Append(Scene scene, int width, int height)
+    /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
+    public void Append(Scene scene, int width, int height, bool sudden)
     {
-        scene.Globals = _shared; int land = Floor.AppendVisible(scene, width, height); Trees.Append(scene, 4); Undergrowths.Append(scene, 2); Cost.Tell(scene, _near, _all, land);
+        scene.Globals = _shared; int land = Floor.AppendVisible(scene, width, height);
+        // Without workers the calls place plants themselves, the nearest first. A browser has none.
+        var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
+        Trees.Append(scene, sudden ? 40 : 4); Undergrowths.Append(scene, sudden ? 30 : 2); scene.Details = details; Cost.Tell(scene, _near, _all, land);
     }
 
     /// <summary>
@@ -182,11 +195,11 @@ internal sealed class Woods
             Squares[at] = made; return made;
         }
         /// <summary>Make all of them, those next to a point first.</summary>
-        public static void Ahead(Vector3 eye) => Task.Run(() =>
+        public static void Begin(Vector3 eye) { if (!Island.Ahead.Ready) Task.Run(() =>
         {
             var all = from x in Enumerable.Range(-32, 40) from z in Enumerable.Range(-18, 38) let far = Exact.Far(new((x + .5f) * 64, 0, (z + .5f) * 64), eye) where Exact.Far(new((x + .5f) * 64, 0, (z + .5f) * 64), Isle.Middle) < 1330 orderby far select (x, z);
             Parallel.ForEach(Partitioner.Create(all, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = Math.Max(Environment.ProcessorCount - 1, 1) }, at => Of(at));
-        });
-        public static float At(float x, float z) { int i = (int)Floor(x / 2), k = (int)Floor(z / 2); return Of((i >> 5, k >> 5))[(k & 31) * Cells + (i & 31)]; }
+        }); }
+        public static float At(float x, float z) { if (Island.Ahead.Ready) return Island.Ahead.Height(x, z); int i = (int)Floor(x / 2), k = (int)Floor(z / 2); return Of((i >> 5, k >> 5))[(k & 31) * Cells + (i & 31)]; }
     }
 }

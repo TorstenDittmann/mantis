@@ -41,8 +41,8 @@ internal sealed class Land
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
     private static float Low(float x, float z)
     {
-        float h = Isle.Shape(x, z);
-        foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-7, 0), (7, 0), (0, -7), (0, 7)]) h = MathF.Min(h, Isle.Shape(x + a, z + b));
+        float h = Woods.Heights.At(x, z);
+        foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-8, 0), (8, 0), (0, -8), (0, 8)]) h = MathF.Min(h, Woods.Heights.At(x + a, z + b));
         return h - 1;
     }
 
@@ -58,7 +58,7 @@ internal sealed class Land
 
     private static Vector4 Tint(Vector3 p, Vector3 n)
     {
-        float road = Math.Clamp((MathF.Min(Isle.RoadOff(p.X, p.Z), p.X > -140 && p.Z > -380 ? Valley.Near(p).Off + .6f : 99) - 1.4f) / 1.6f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9);
+        float road = Math.Clamp((Ahead.Off(p.X, p.Z) - .3f) / 1.6f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9);
         var c = Of(Grass, p);
         c = Vector3.Lerp(new(.16f, .16f, .165f), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
         c = Vector3.Lerp(new(.36f, .33f, .27f), c, Math.Clamp((p.Y - Isle.Sea - 1.2f) / 1.4f, 0, 1));
@@ -73,15 +73,18 @@ internal sealed class Land
     {
         var scene = canvas.Scene; var eye = canvas.Eye;
         // After a jump everything close has to be there at once. While one walks, a little comes in every picture.
-        bool jump = Vector3.Distance(eye, _was) > 60; if (_was.X > 1e5f) Woods.Heights.Ahead(eye); _was = eye;
-        _near.Stream(new(eye.X, eye.Z), Close, jump ? int.MaxValue : 1);
+        bool jump = Vector3.Distance(eye, _was) > 60; if (_was.X > 1e5f) Woods.Heights.Begin(eye); _was = eye;
+        // A picture for looking at waits for everything. In play the closest is there at once, and the far land shows until the rest has come.
+        bool whole = canvas.Blend == 1; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
+        else _near.Stream(at, Close, whole ? int.MaxValue : 1);
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
         _farShape.AppendVisible(scene, 1280, 720);
+       
         // Leaves move with the wind, and their motion is written where their depth is, so that nothing is drawn twice for it.
         scene.Wind ??= WindField.Steady(new(3, 1.5f), .7f, canvas.Time);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;
-        _details.Wait = jump || canvas.Blend == 1;
-        _woods.Append(scene, 1280, 720);
+        _details.Wait = whole;
+        _woods.Append(scene, 1280, 720, jump && !whole);
         if (Far(eye, Valley.Camp) < 420) scene.Batches.AddRange(_grey);
 
         foreach (var place in Isle.Places)
