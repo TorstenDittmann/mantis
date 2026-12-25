@@ -116,7 +116,7 @@ internal static class Shed
     /// <summary>The paper of the lamp. It is drawn by itself, because its light leaves it out.</summary>
     public static readonly House Paper = new("coast-lamp", (m, _, _) => { foreach (int s in (int[])[-1, 1]) { m.Sheet(Looks.Lit, (u, v) => new((u - .5f) * .19f, (v - .5f) * .30f, s * .098f), 4, 8, new(0, 0, s), (u, v) => new(u * .2f, v * .3f), Flame); m.Sheet(Looks.Lit, (u, v) => new(s * .098f, (v - .5f) * .30f, (u - .5f) * .19f), 4, 8, new(s, 0, 0), (u, v) => new(u * .2f, v * .3f), Flame); } }, .3f) { Layers = 1 << 5 };
     // Brightest a little below the middle, where the wick is, and brown toward the frame.
-    private static readonly Func<float, float, Vector4> Flame = (u, v) => { float near = Exp(-Pow((v - .40f) * 2.6f, 2) - Pow((u - .5f) * 1.5f, 2)); return new(Vector3.Lerp(new(.30f, .19f, .095f), new(.95f, .74f, .48f), near), 1); };
+    private static readonly Func<float, float, Vector4> Flame = (u, v) => { float near = Exp(-Pow((v - .40f) * 2.6f, 2) - Pow((u - .5f) * 1.5f, 2)); return new(Vector3.Lerp(new(.46f, .29f, .14f), new(1.75f, 1.30f, .80f), near), 1); };
 
     /// <summary>What lies about where boats come and go. In the kept place there is none of it.</summary>
     private static void Things_(Maker m, Maker fine, Func<float, float, float> ground)
