@@ -188,7 +188,7 @@ internal static class Flights
         }
         fly.Air.More = null; w.Beings.Remove(it);
         fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .2f : .09f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); w.Aim("Bring the plane through the pass", gap); w.Speak(Lines14.Tower); yield return fly.There();
-        w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(0, 130, 0), gap + new Vector3(0, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;
+        w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(-330, 165, -500), gap + new Vector3(-350, 160, 350), gap + new Vector3(-60, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;
         fly.Rock = at => Cliffs.Within(at - gap); fly.Sun = .3f; while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
     }
 }

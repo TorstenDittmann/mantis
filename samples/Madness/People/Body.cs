@@ -118,7 +118,7 @@ internal sealed class Body
         if (feet && wind > .1f) s.Push += new Vector3(at.Wind.X, 0, at.Wind.Z) is var blow && s.Moving < .5f ? new Vector3(Vector3.Dot(blow, new(ahead.Z, 0, -ahead.X)), 0, Vector3.Dot(blow, ahead)) * ((.5f * Sin(s.Time * 1.31f + _own * 50) + .5f * Sin(s.Time * 2.17f + _own * 90)) * .055f * World.Dt) : default;
         s.Gale += (wind - s.Gale) * (_fresh ? 1 : .012f);
         // On a wheel his hands stay until the clip takes them off.
-        bool wheel = Reach != null && act?.StartsWith("fly") == true, late = _now != null && s.ActTime > Clips[_now.Clip].Duration * .78f; s.GripL += ((wheel && (act != "fly-grab" || late) ? 1 : 0) - s.GripL) * .14f; s.GripR += ((wheel && (act is not ("fly-grab" or "fly-point") || late) ? 1 : 0) - s.GripR) * .14f;
+        bool wheel = Reach != null && act?.StartsWith("fly") == true, late = _now != null && s.ActTime > Clips[_now.Clip].Duration * .78f; s.GripL += ((wheel && (act != "fly-grab" || late || Hauls) ? 1 : 0) - s.GripL) * .14f; s.GripR += ((wheel && (act is not ("fly-grab" or "fly-point") || late) ? 1 : 0) - s.GripR) * .14f;
         // His head and eyes. Eyes jump there first, and the head comes after them.
         float yaw = 0, pitch = 0; if (at.Look is { } look) { var way = look - (at.Feet + new Vector3(0, 1.66f, 0)); float flat = Sqrt(way.X * way.X + way.Z * way.Z); yaw = Atan2(way.X, -way.Z) - at.Yaw; yaw -= Round(yaw / Tau) * Tau; if (Abs(yaw) > 2.3f) yaw = 0; else pitch = Atan2(way.Y, Max(.05f, flat)); }
         float free = _now?.Gaze ?? 1; float headYaw = Math.Clamp(yaw * .85f, -1.5f, 1.5f) * free, headPitch = Math.Clamp(pitch * .75f, -.65f, .55f) * free; s.Yaw += (headYaw - s.Yaw) * .09f; s.Pitch += (headPitch - s.Pitch) * .09f;
@@ -186,6 +186,8 @@ internal sealed class Body
 
     /// <summary>What his hands hold while he flies, in the space of the rig: a point on the bar, X along it, +Y to the back of the hand and +Z to the wrist, as Mitts has it.</summary>
     public (Matrix4x4 Left, Matrix4x4 Right)? Reach { get; set; }
+    /// <summary>His left hand has hold of what it reaches for, also while he fights for it.</summary>
+    public bool Hauls { get; set; }
 
     // The trunk goes out of the upright by some radians to his left (x) and ahead (z), or down by some metres (y). The hips give way, and the feet stay where they stand.
     private static readonly int[] Back = [Pelvis, Wardrobe.Bone("spine_01"), Wardrobe.Bone("spine_02")]; private static readonly (int Thigh, int Calf, int Foot)[] Legs = [(Wardrobe.Bone("thigh_l"), Wardrobe.Bone("calf_l"), Wardrobe.Bone("foot_l")), (Wardrobe.Bone("thigh_r"), Wardrobe.Bone("calf_r"), Wardrobe.Bone("foot_r"))];
