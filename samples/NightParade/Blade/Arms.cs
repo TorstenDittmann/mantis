@@ -35,9 +35,10 @@ internal static class Arms
         Limbs.Wring = h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
         Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
-        Limbs.Inside = h.Inside;
+        Limbs.Inside = h.Inside; Limbs.Sticks = h.Act == Act.Stuck;
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
-        Limbs.Draw(canvas.Scene, c, eyes);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; Limbs.Hand = CharmShape.Hand(thrown);
+        Limbs.Draw(canvas.Scene, c, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
