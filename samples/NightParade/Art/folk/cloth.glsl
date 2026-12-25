@@ -129,6 +129,31 @@ void surface(inout Surface s, SurfaceInput i) {
     c *= .90 + .20 * mid;
     c = mix(c, vec3(.19, .135, .085), .75 * smoothstep(.55, .95, low + .7 * (big - .4)));
 #endif
+#if defined(MATERIAL_ROBE) || defined(MATERIAL_SILK)
+    // Creases that stay where an arm bends, deep on the sleeves and faint elsewhere.
+    float crease = panel > 2.5 && panel < 4.5 ? 1. : panel > 4.5 ? 0. : .35;
+    if (crease > 0.) {
+        const float e = .0025;
+        vec3 h;
+        for (int k = 0; k < 3; k++) {
+            vec2 q = uv + vec2(k == 1 ? e : 0., k == 2 ? e : 0.);
+            q += .05 * vec2(noise2(q * 7. + panel), noise2(q * 7. + 5.));
+            float f = noise2(vec2(q.x * 26., q.y * 8.) + panel * 3.) * .7 + .3 * noise2(vec2(q.x * 55. + 3., q.y * 17.));
+            f = 1. - abs(2. * f - 1.);
+            h[k] = f * f * f;
+        }
+        crease *= smoothstep(.35, .62, cloud(uv * 6. + panel * 7.));
+        slope += (h.yz - h.x) / e * .0042 * crease;
+        c *= 1. - .16 * crease * (1. - h.x) * .8;
+    }
+    // The collar is a band of its own: a seam along both edges, and doubled cloth between them.
+    if (panel > 4.5) {
+        float run = fract(uv.y) * 1.;
+        float seam = smoothstep(.0035, .0010, abs(run - .0075));
+        c *= 1. - .30 * seam;
+        slope += vec2(0., .35 * seam * near);
+    }
+#endif
     // Light goes in between the folds and comes out warmer.
     s.baseColor = c * mix(vec3(.60, .50, .42), vec3(1.), smoothstep(0., .7, open));
     // One sees both sides of cloth.
