@@ -26,7 +26,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     public override void Set(World world)
     {
-        (_answer, _seals, _saved, _deep) = (0, null, false, 0);
+        (_answer, _seals, _saved, _deep) = (0, null, false, 0); (_boat, _other, _row, _keep, _lost) = (null, null, null, null, null);
         world.Bring(new Person("pabodie", South.Brig + new Vector3(-4, 3.2f, -3), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", South.Brig + new Vector3(i - 8, 3.2f, -2)));
         for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(Sled.X + (i == 0 ? 0 : i % 2 == 1 ? -.48f : .48f), Sled.Z - SledgeLook.Lead + (i + 1) / 2 * SledgeLook.Pair))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
