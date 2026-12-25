@@ -52,6 +52,11 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     public float Against { get; set; }
     /// <summary>What rock has done to the left and the right end of the wing, from 0 to 1. It stays.</summary>
     public float[] Scars { get; } = [0, 0];
+    /// <summary>What hard snow has done to the left and the right ski, from 0 to 1. A bent ski brakes and pulls to its side. It stays.</summary>
+    public float[] Skis { get; } = [0, 0];
+    /// <summary>The height of the snow where it is known better than the ground of the level knows it.</summary>
+    public Func<float, float, float>? Snow { get; set; }
+    public float High(Terrain ground, float x, float z) => Snow?.Invoke(x, z) ?? ground.Height(x, z);
     /// <summary>What the pilot asks for: bank to the right and pull, each from -1 to 1.</summary>
     public float Bank { get; set; } public float Pull { get; set; }
 
@@ -118,14 +123,14 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         Knock = 0; bool touched = Grounded; Grounded = false; var before = force;
         if (ground != null)
         {
-            Over = At.Y - ground.Height(At.X, At.Z);
+            Over = At.Y - High(ground, At.X, At.Z);
             if (Over < 14) for (int i = 0; i < 3; i++)
             {
-                var arm = Exact.Rotate(Feet[i], Turn); var foot = At + arm; float deep = ground.Height(foot.X, foot.Z) - foot.Y; if (deep <= 0) continue;
-                var turn = Exact.Rotate(Spin, Turn); var moves = Velocity + Cross(turn, arm); float dx = (ground.Height(foot.X + 1, foot.Z) - ground.Height(foot.X - 1, foot.Z)) / 2, dz = (ground.Height(foot.X, foot.Z + 1) - ground.Height(foot.X, foot.Z - 1)) / 2, n = 1 / MathF.Sqrt(1 + dx * dx + dz * dz); var normal = new Vector3(-dx * n, n, -dz * n);
-                float into = -Exact.Dot(moves, normal); if (!touched) Knock = MathF.Max(Knock, into); float share = i == 2 ? .16f : .42f, press1 = Math.Clamp(share * G * deep / .22f + share * 11 * into, 0, share * G * 14); Grounded = true;
+                var arm = Exact.Rotate(Feet[i], Turn); var foot = At + arm; float deep = High(ground, foot.X, foot.Z) - foot.Y; if (deep <= 0) continue;
+                var turn = Exact.Rotate(Spin, Turn); var moves = Velocity + Cross(turn, arm); float dx = (High(ground, foot.X + 1, foot.Z) - High(ground, foot.X - 1, foot.Z)) / 2, dz = (High(ground, foot.X, foot.Z + 1) - High(ground, foot.X, foot.Z - 1)) / 2, n = 1 / MathF.Sqrt(1 + dx * dx + dz * dz); var normal = new Vector3(-dx * n, n, -dz * n);
+                float into = -Exact.Dot(moves, normal); if (!touched) Knock = MathF.Max(Knock, into); float share = i == 2 ? .16f : .42f, press1 = Math.Clamp(share * G * deep / .22f + share * 11 * into, 0, share * G * 14); Grounded = true; if (i < 2) Skis[i] = MathF.Min(1, Skis[i] + MathF.Max(0, press1 / (share * G) - 2.4f) * .9f * dt);
                 // Skis glide forward and hold sideways. Without power the snow brakes.
-                float along = Exact.Dot(moves, ahead), side = Exact.Dot(moves, right), rub = (Throttle < .08f ? .24f : .07f) * press1; var push = Exact.Scale(normal, press1) + Exact.Scale(ahead, -Math.Clamp(along * 3, -rub, rub)) + Exact.Scale(right, -Math.Clamp(side * 3, -.7f * press1, .7f * press1));
+                float along = Exact.Dot(moves, ahead), side = Exact.Dot(moves, right), rub = (Throttle < .08f ? .24f : .07f) * (i < 2 ? 1 + 1.2f * Skis[i] : 1) * press1; var push = Exact.Scale(normal, press1) + Exact.Scale(ahead, -Math.Clamp(along * 3, -rub, rub)) + Exact.Scale(right, -Math.Clamp(side * 3, -.7f * press1, .7f * press1));
                 force += push; var lever = Exact.Rotate(Cross(arm, push), Exact.Back(Turn)); spin += new Vector3(lever.X / 19, lever.Y / 30, lever.Z / 22) * dt;
             }
             if (Grounded) { spin = new(spin.X * .97f, spin.Y * .97f, spin.Z * .95f); spin.Y -= Bank * Math.Clamp(Exact.Length(Velocity) / 12, 0, 1) * 1.1f * dt + Bank * Give * .35f * dt; }
@@ -134,7 +139,7 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         Load += (Exact.Rotate(Exact.Scale(force, 1 / G), Exact.Back(Turn)) - Load) * .35f;
         Velocity += new Vector3(force.X, force.Y - G, force.Z) * dt; At += Velocity * dt; Spin = new(Math.Clamp(spin.X, -2.5f, 2.5f), Math.Clamp(spin.Y, -2, 2), Math.Clamp(spin.Z, -2.5f, 2.5f));
         var half = Exact.Scale(Spin, dt / 2); var q = Exact.Mul(Turn, new(half.X, half.Y, half.Z, 1)); float norm = 1 / MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W); Turn = new(q.X * norm, q.Y * norm, q.Z * norm, q.W * norm); Look();
-        if (ground != null && safe) { float least = ground.Height(At.X, At.Z) + 1.2f; if (At.Y < least) (At, Velocity) = (At with { Y = least }, Velocity with { Y = MathF.Max(0, Velocity.Y) }); }
+        if (ground != null && safe) { float least = High(ground, At.X, At.Z) + 1.2f; if (At.Y < least) (At, Velocity) = (At with { Y = least }, Velocity with { Y = MathF.Max(0, Velocity.Y) }); }
     }
 
     private void Run(float dt)

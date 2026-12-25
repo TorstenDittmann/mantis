@@ -163,7 +163,7 @@ internal sealed class Leaflet
 
     private ShaderMaterial Look(in Quaternion turn, float damp, float frost, float snow, float seconds, float written = 1e6f)
     {
-        if (_look == null) { var marks = new Atlas(Sheet.Wide, Sheet.Tall, new byte[Sheet.Wide * Sheet.Tall * 4]); _sheet.GetAwaiter().GetResult().Pixels.CopyTo(marks.Pixels, 0); marks.MarkPixelsChanged(); _look = Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("marks", new TextureMap(marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
+        if (_look == null) { var marks = new Atlas(Sheet.Wide, Sheet.Tall, _sheet.GetAwaiter().GetResult().Pixels); _look = Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("marks", new TextureMap(marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
         var q = turn.W < 0 ? -turn : turn; return _look.With("leaf", new Vector4(11 + _paper.Id.GetHashCodeStable() % 80 + 1000 * (1 + (int)_paper.Stock), Math.Clamp(damp, 0, .99f) + Floor(Math.Clamp(snow, 0, 1) * 10), frost, 1)).With("written", written > 1e5f ? new Vector4(1.1f, 1, 0, 0) : Progress(written)).With("pick", default(Vector4)).With("lies", new Vector4(q.X, q.Y, q.Z, seconds % 600));
     }
 

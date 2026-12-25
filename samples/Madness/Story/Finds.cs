@@ -78,7 +78,8 @@ internal sealed class Finds(params Finds.Left[] lies) : Place
     }
 
     /// <summary>A tin of pemmican. Somebody who had never seen one has opened it from the side, with one clean cut, and has bent the piece away like a door.</summary>
-    private static IEnumerable<Mesh> Tin()
+    /// <summary>A tin that was opened through its side. Its door looks along +Z.</summary>
+    internal static IEnumerable<Mesh> Tin()
     {
         const float r = .041f, high = .098f; yield return Keepsakes.Turned(null, [new(.0001f, .0030f), new(.034f, .0030f), new(.0375f, .0012f), new(.0415f, 0), new(.0428f, .0010f), new(.0428f, .0030f), new(r, .0044f)], 72); yield return Keepsakes.Turned(null, [new(r, high - .0044f), new(.0428f, high - .0030f), new(.0428f, high - .0010f), new(.0415f, high), new(.0375f, high - .0012f), new(.034f, high - .0030f), new(.0001f, high - .0030f)], 72);
         yield return Keepsakes.Turned(null, [new(r - .0008f, .0046f), new(.0001f, .0040f)], 72);
