@@ -65,6 +65,8 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         public Vector3 At = at, Before = at, Push, Lash; public float Size = size, Yaw = yaw, Tall = size * 1.5f; public Mood Mood = Mood.Come; public int Since, Wait = 80, Chain, Last = -999, Called, Seed; public readonly List<Eye> Eyes = [];
         public Vector3 Of(in Eye eye) { var (s, c) = SinCos(Yaw + eye.Side); return At + new Vector3(s * Size * .9f, eye.High * Tall, -c * Size * .9f); }
         public void Be(Mood mood) => (Mood, Since) = (mood, 0);
+        /// <summary>How far it has grown, as in <see cref="Growth"/>, how long it has lived, how far it is a block, and all that one tick before. Only the picture reads it.</summary>
+        public (float Stage, float Lived, float Block) Form = (-1, 0, 0), FormBefore;
     }
     private sealed class Friend(string id, Vector3 at, float yaw) { public string Id = id; public Vector3 At = at; public float Yaw = yaw; public bool Dead; public int Held; }
 
@@ -150,7 +152,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     private void Live(World world, Mass mass, Vector3 hero)
     {
-        mass.Since++; mass.Before = mass.At; if (mass.Called > 0) mass.Called--; if (mass.Wait > 0) mass.Wait--; var way = hero - mass.At; way.Y = 0; float far = Length(way);
+        mass.Since++; mass.Before = mass.At; Grow(mass); if (mass.Called > 0) mass.Called--; if (mass.Wait > 0) mass.Wait--; var way = hero - mass.At; way.Y = 0; float far = Length(way);
         for (int i = mass.Eyes.Count - 1; i >= 0; i--) { var eye = mass.Eyes[i]; if (++eye.Age > eye.Lasts + 10) mass.Eyes.RemoveAt(i); else mass.Eyes[i] = eye; }
         if (Length(mass.Push) > .2f) { Shift(mass, Scale(mass.Push, World.Dt)); mass.Push = Scale(mass.Push, .93f); }
         switch (mass.Mood)
@@ -179,13 +181,22 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     // The first minute: it lifts a stone and puts it down as the overseer tells it. It lifts it again, and puts it down though nobody has told it to. It looks,
     // and then there is no head. Half of this is seen while the wall still opens.
-    private const int Serves = 330; private static readonly Vector3 Laid = new(-2 + 2.5f * .6755f, .4f, -11 + 2.5f * .7374f);
+    private const int Serves = 410; private static readonly Vector3 Laid = new(-2 + 2.5f * .6755f, .4f, -11 + 2.5f * .7374f);
     private void Gone(World world) { if (_stone is { } body) world.Level.Rigid.Remove(body); _stone = null; }
-    private static float Lifted(float t) => t < 260 ? Even((t - 20) / 90) * (1 - Even((t - 175) / 70)) : Even((t - 285) / 80) * (1 - Even((t - Serves - 60) / 60));
+    private static float Lifted(float t) => t < 340 ? Even((t - 100) / 90) * (1 - Even((t - 255) / 70)) : Even((t - 385) / 60) * (1 - Even((t - Serves - 60) / 60));
+    // It takes the shape of what it is told to make before it makes it: first it is a block itself, and then it lays one. The last time nobody has told it.
+    private static float Shaped(float t) => t < 340 ? Even((t - 14) / 62) * (1 - .8f * Even((t - 120) / 60)) * (1 - Even((t - 262) / 60)) : .8f * Even((t - 345) / 40) * (1 - Even((t - Serves - 10) / 50));
+    private void Grow(Mass mass)
+    {
+        float obeys = Math.Clamp(_done / 100f, 0, 1), raised = Even(_raise * 2.2f), to = Stage switch { 0 => mass.Mood == Mood.Work ? 1.7f * Even((mass.Since - Serves - 55) / 120f) : 2.1f, 1 => 2.3f, 2 => _again > 0 ? 3.2f : mass.Mood is Mood.Work or Mood.Lure || _turned ? 2.8f : 2.4f, 3 => _split ? 3.3f : 4, _ => 2.8f - 2.7f * obeys };
+        // Light that cuts it takes some of its shape away.
+        if (mass.Mood is Mood.Reel or Mood.Held) to -= .9f; var form = mass.Form; if (form.Stage < 0) form.Stage = to; mass.FormBefore = form; form.Stage += Math.Clamp(to - form.Stage, -.03f, .02f); form.Lived += (1 - _still) * World.Dt * Growth.Pace(form.Stage) * (mass.Mood is Mood.Rear or Mood.Lash ? 2.2f : 1);
+        form.Block += Math.Clamp((Stage == 0 && mass.Mood == Mood.Work ? Shaped(mass.Since) : Stage == 4 && form.Stage < .15f ? raised : 0) - form.Block, -.03f, .03f); mass.Form = form;
+    }
     private static float Even(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     private void Turn(World world, Mass mass, Vector3 hero)
     {
-        var friend = _friends[0]; int since = mass.Since - Serves; if (mass.Since is 12 or 168 or 275) world.Say("call", O + friend.At + new Vector3(0, 2, 0), default, .8f, friend.Id); if (mass.Since == 245 || since == 118) world.Say("impact", O + mass.At, Vector3.UnitY, .5f, "stone", "stone"); if (since == 90) { Open(world, mass, 0, .6f, .5f, 90); world.Say("burst-open", O + mass.At, default, 1, "shoggoth"); } if (since == 40) world.Play("", 0); if (since == 230) { world.Play("danger", .7f); world.Aim("Drive it back into its den"); } if (since == 170) { friend.Dead = true; world.Say("headless", O + friend.At + new Vector3(0, 2, 0), Vector3.UnitY, 1, friend.Id); } if (since > 170) Face(mass, hero - mass.At, .06f); if (since == 118) _stone = world.Level.Box(O + Laid - new Vector3(.7f, .4f, .7f), O + Laid + new Vector3(.7f, .4f, .7f)); if (since > 240) { mass.Be(Mood.Come); mass.Wait = 90; }
+        var friend = _friends[0]; int since = mass.Since - Serves; if (mass.Since is 12 or 248 or 355) world.Say("call", O + friend.At + new Vector3(0, 2, 0), default, .8f, friend.Id); if (mass.Since == 325 || since == 118) world.Say("impact", O + mass.At, Vector3.UnitY, .5f, "stone", "stone"); if (since == 90) { Open(world, mass, 0, .6f, .5f, 90); world.Say("burst-open", O + mass.At, default, 1, "shoggoth"); } if (since == 40) world.Play("", 0); if (since == 230) { world.Play("danger", .7f); world.Aim("Drive it back into its den"); } if (since == 170) { friend.Dead = true; world.Say("headless", O + friend.At + new Vector3(0, 2, 0), Vector3.UnitY, 1, friend.Id); } if (since > 170) Face(mass, hero - mass.At, .06f); if (since == 118) _stone = world.Level.Box(O + Laid - new Vector3(.7f, .4f, .7f), O + Laid + new Vector3(.7f, .4f, .7f)); if (since > 240) { mass.Be(Mood.Come); mass.Wait = 90; }
     }
 
     private void Banish(World world, Mass mass, Vector3 hero)
@@ -342,8 +353,8 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         foreach (var mass in _masses)
         {
             if (!_numbers.TryGetValue(mass, out int number)) _numbers[mass] = number = _numbers.Count + 1; var at = O + Vector3.Lerp(mass.Before, mass.At, blend); var (s, c) = MathF.SinCos(mass.Yaw); Vector3 ahead = new(s, 0, -c), side = new(c, 0, s), up = Vector3.UnitY; float w = mass.Size; bool rears = mass.Mood is Mood.Rear or Mood.Lash;
-            _flesh.Add(at, mass.Yaw, w * .92f, mass.Tall, .42f, rears ? .35f : .1f, live * (rears ? 2.2f : 1), number);
-            foreach (var eye in mass.Eyes) { float open = Math.Clamp(eye.Age / 16f, 0, 1) * Math.Clamp((eye.Lasts + 10 - eye.Age) / 10f, 0, 1), up2 = MathF.Min(eye.High, .92f), shut = MathF.Sqrt(1 - up2 * up2); var (es, ec) = MathF.SinCos(mass.Yaw + eye.Side); var way = new Vector3(es, 0, -ec); var spot = at + (mass.Of(eye) - mass.At) - way * w * .9f * (1 - MathF.Max(.62f, shut)); _flesh.Eye(spot, Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(hero.Eye - spot), .6f)), eye.Size * (.55f + .45f * open), open, 1, eye.Side * 9 + number, alive); }
+            var form = Vector3.Lerp(new(mass.FormBefore.Stage, mass.FormBefore.Lived, mass.FormBefore.Block), new(mass.Form.Stage, mass.Form.Lived, mass.Form.Block), blend); if (mass.Form.Stage < 0) form = default; var (wide, tall) = Growth.Size(form.X); Growth.Draw(_flesh, form.X, at, mass.Yaw, w * .92f / wide, mass.Tall / tall, form.Y / Growth.Pace(form.X), number, hero.Eye, false, form.Z);
+            foreach (var eye in mass.Eyes) { float open = Math.Clamp(eye.Age / 16f, 0, 1) * Math.Clamp((eye.Lasts + 10 - eye.Age) / 10f, 0, 1), up2 = MathF.Min(eye.High, .92f), shut = MathF.Sqrt(1 - up2 * up2); var (es, ec) = MathF.SinCos(mass.Yaw + eye.Side); var way = new Vector3(es, 0, -ec); var spot = at + (mass.Of(eye) - mass.At) + way * w * .9f * (float.Lerp(MathF.Max(.62f, shut), .94f * MathF.Pow(MathF.Pow(MathF.Abs(MathF.Sin(eye.Side)), 9) + MathF.Pow(MathF.Abs(MathF.Cos(eye.Side)), 9), -1 / 9f), form.Z) - 1); _flesh.Eye(spot, Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(hero.Eye - spot), .6f)), eye.Size * (.55f + .45f * open), open, 1, eye.Side * 9 + number, alive); }
             if (mass.Mood == Mood.Tame)
             {
                 var (hold, look) = Stone(mass, raised); hold += O + at - O - mass.At; var x = Vector3.Normalize(Vector3.Cross(up, look)); var y = Vector3.Cross(look, x); var turn = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, look.X, look.Y, look.Z, 0, hold.X, hold.Y, hold.Z, 1); scene.Batches.Add(Living.Thing(Slab, [new(turn, Vector4.One)], alive, "rebellion-stone") with { Passes = RenderPass.Color });
