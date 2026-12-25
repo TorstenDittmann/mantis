@@ -10,6 +10,7 @@ void surface(inout Surface s, SurfaceInput i) {
         s.baseColor = tone.rgb * .55;
         s.roughness = .95;
         s.occlusion = .35;
+        s.specular = 0.;
         return;
     }
     // A lock of many hairs. They cross a little on their way, and each has a round side to the light.
@@ -47,6 +48,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float rim = smoothstep(.45, .95, abs(i.uv.x * 2. - 1.));
     s.occlusion *= 1. - .8 * rim;
     s.baseColor *= 1. - .6 * rim;
+    // Many hairs at many angles leave little of the white that one hair would throw back.
+    s.specular = mix(.10, .45, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
 #endif
 }
