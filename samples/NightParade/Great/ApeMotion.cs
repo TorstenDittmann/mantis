@@ -146,6 +146,7 @@ internal sealed class ApeMotion
             case Mood.Stuck: open = .7f + .2f * Sin(t * .5f); brow = 1; snarl = 1; lid = .9f; curl = .55f + .3f * Sin(t * .4f); break;
             case Mood.Harried: open = .8f; brow = .8f; snarl = .9f; lid = .4f; curl = .2f; break;
             case Mood.Kneel: lift = .8f; lid = .42f; open = .10f + .06f * breath; brow = 0; snarl = 0; curl = .35f; glow = .1f; break;
+            case Mood.Washes: float aches = Grain.Smooth(70, 84, t % 170) * Grain.Smooth(140, 112, t % 170); lid = .55f - .45f * aches; brow = 0; snarl = 0; lift = .35f + .65f * aches; grin = .35f * aches; pout = .3f * (1 - aches); open = .06f + .10f * aches; curl = .42f; palm = t % 170 < 50 ? new(-.2f, 1, 0) : new(-.3f, .1f, -1); break;
             case Mood.Dead: lid = .12f; open = .4f; curl = .4f; glow = 0; brow = snarl = 0; break;
             case Mood.Laugh:
                 // First it grins, then the lip rolls up over the eyes, and it stays blind until the laugh is out of it.

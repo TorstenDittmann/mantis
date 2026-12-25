@@ -43,6 +43,10 @@ public override CommandBindings Bindings { get; } = CommandBindings.Default
 
 `BindingId` defaults to `Title`. Give each project a distinct, stable ID to retain preferences across title changes. Both hosts use the key returned by `CommandBindings.StorageKey(BindingId, player)`, where the first player is 0. The desktop host saves the map as a JSON file in `Mantis/Bindings` under the user's local application data directory. Browser and desktop storage are independent. The saved layout takes precedence until reset. Hosts fall back to project defaults for unreadable or invalid maps. Bindings are independent of [save profiles](saves.md).
 
+## Show the right buttons
+
+`CommandGame.OnController` tells whether the last input came from a controller. Both live hosts set it before each tick, so a hint can change from a key to a button while somebody plays. It isn't recorded: use it for what is drawn, never for what happens. [Night Parade](../samples/NightParade/Tale/Ink.cs) draws its keys and buttons this way.
+
 ## Physical codes
 
 Codes are case-sensitive. Keyboard positions use the browser's physical key names, regardless of the active text layout. Keyboard and mouse share one control group. A controller assignment can move to another controller button, including a trigger.

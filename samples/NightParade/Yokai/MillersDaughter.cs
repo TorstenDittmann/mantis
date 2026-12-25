@@ -101,7 +101,8 @@ internal sealed class MillersDaughter : Hunt
 
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k); k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
+        var n = Of(w); w.Hour = Math.Max(w.Hour, 20.05f); var k = n.Kappa = new Kappa(w, 5 + w.Falls * 29); w.Foes.Add(k);
+        int tries = (int.TryParse(w.Fact("mill.tries"), out int before) ? before : 0) + 1; w.Facts["mill.tries"] = $"{tries}"; k.Mercy = tries < 3 ? 0 : tries == 3 ? 2 : 3; k.Place(n.Left ?? Shallow, w.Hunter.Feet - (n.Left ?? Shallow), KappaMood.Stalk); if (n.Left != null && n.Pick > 0) { k.Bows = 1; k.Motion.Full = .04f; } n.Left = null;
         if (w.Dog.Mood != Dogs.Hurt) w.Dog.Go(Dogs.Fight); yield return () => k.Mood == KappaMood.Kneel; w.Dog.Go(Dogs.Sit);
         int t = 0; yield return () => ++t > 45; w.Speak(k.Insulted ? "“Do it. You cut a bowed neck once. The second time is easier.”" : "“I kept my word all summer,” it says. “What has he done with his?”", 420); n.Told = true;
         yield return () => false;

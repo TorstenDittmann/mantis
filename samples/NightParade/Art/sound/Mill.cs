@@ -46,6 +46,11 @@ static class Mill
         double[] rake = [.28, .68, 1.07, .28, .68, 1.07], drag = [1.9, 2.42, 6.35, 7.0, 8.1, 9.3], paws = [.48, .87, 1.18, 1.62, 1.98, 2.36];
         book.Takes("claws", 6, (k, d) => Dsp.New(.62).Mix(T(584652, rake[k], .4).Speed(k < 3 ? 1.02 : .88).High(180).Low(8500).Fade(.004, .1).Even(), 0, 1).Mix(T(611116, drag[k], .46).High(700).Low(7500).Fade(.02, .14).Even(), .015, .3), -24);
         book.Takes("claws_bark", 6, (k, d) => Dsp.New(.62).Mix(T(625281, paws[k], .36).Speed(.8).High(170).Low(6000).Fade(.008, .12).Even(), 0, 1).Mix(T(497921, 2.5 + .33 * k, .42).Speed(d.Between(.75, .9)).High(300).Low(5000).Fade(.05, .2).Even(), 0, .55), -22);
+        // The cats of Momiji: one that asks, in six ways, one that hisses, and one that purrs with every breath, in and out. "purr" may be called all the time, a new breath begins when the last one ends.
+        (int Tape, double At, double Long)[] asks = [(476485, .13, .82), (476489, .18, .84), (476488, .24, .82), (476484, .12, 1), (476483, .30, .84), (476482, .23, .98)];
+        book.Takes("meow", 6, (k, d) => T(asks[k].Tape, asks[k].At, asks[k].Long).High(280).Low(8500).Fade(.012, .09), -23);
+        book.Takes("hiss", 3, (k, d) => (k == 1 ? T(532226, 7.36, .75) : T(532225, 2.24, .68)).Speed(k == 2 ? .9 : 1).High(350).Low(9000).Fade(.01, .18), -21);
+        double[] breaths = [6.05, 9.75, 19.5]; book.Takes("purr", 3, (k, d) => T(624162, breaths[k], 3.9).High(28).Low(2600).Bell(140, .8, 3).Fade(.25, .45), -27);
         // A thick little cup falls from a hand on old boards. One dull crack, and a piece of it rocks until it lies.
         book.Takes("cup_break", 2, (k, d) => Dsp.New(2.3).Mix(T(507807, 48.85, .75).Speed(.80 + .05 * k).High(110).Low(4600).Fade(.002, .3).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.7).Low(1500).Fade(.002, .2).Even(), .02, .5)
             .Mix(T(104670, 15.35 + .2 * k, 1.7).Speed(.85).High(260).Low(4200).Fade(.12, .9).Even(), .42, .16), -21);
