@@ -98,7 +98,7 @@ internal sealed class Hollow : Place
         {
             n++; var p = new Vector2(x + Hash(n, 1) * .62f, z + Hash(n, 2) * .62f); float edge = Edge(p); if (edge > -.25f || Hash(n, 3) > .22f + .9f * Ease((Wave(p, .33f, 77) - .42f) / .3f) || p.X * p.X + p.Y * p.Y < 1.6f) continue; float way = MathF.Min(Off(p, In), MathF.Min(Off(p, Across), Off(p, Out))); if (Ceiling(p.X, p.Y) is not { } roof) continue;
             bool low = roof < 1.4f; float pick = Hash(n, 4), most = MathF.Min(low ? .12f : way < .7f ? roof - 1.95f : roof * .42f, 1.1f); if (most < .05f) continue; float long_ = most * (.3f + .7f * Hash(n, 5));
-            var kind = pick < .30f ? Drips.Kind.Straw : pick < .62f ? Drips.Kind.Cluster : pick < .90f ? Drips.Kind.Icicle : Drips.Kind.Curtain; if (kind == Drips.Kind.Curtain) long_ = MathF.Max(long_, most * .8f); float wide = kind switch { Drips.Kind.Straw => .8f, Drips.Kind.Curtain => long_ * 1.6f, _ => MathF.Max(long_ * .95f, .16f) };
+            var kind = pick < .30f ? Drips.Kind.Straw : pick < .62f ? Drips.Kind.Cluster : pick < .90f ? Drips.Kind.Icicle : Drips.Kind.Curtain; if (kind == Drips.Kind.Curtain) long_ = MathF.Max(long_, most * .8f); float wide = kind switch { Drips.Kind.Straw => .8f, Drips.Kind.Curtain => long_ * 1.25f, _ => MathF.Max(long_ * .95f, .16f) };
             Drips.Put(kind, At(p.X, roof + .03f, p.Y), Hash(n, 6) * 6.28f, long_, wide, .75f + .35f * Hash(n, 7));
             // Where a drop has fallen on the same place for long enough, a candle stands.
             if (kind == Drips.Kind.Icicle && !low && way > .6f) Drips.Put(Drips.Kind.Candle, At(p.X, Floor(p.X, p.Y) - .05f, p.Y), Hash(n, 8) * 6.28f, .14f + .6f * Hash(n, 9) * Hash(n, 10), .32f + .35f * Hash(n, 11), .8f + .3f * Hash(n, 12));
