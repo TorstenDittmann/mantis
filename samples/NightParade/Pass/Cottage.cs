@@ -9,7 +9,7 @@ namespace MantisProject.Pass;
 internal sealed class Cottage
 {
     public readonly Townhouse House; public readonly Homestead At; public readonly Vector3 Middle; private readonly float _round;
-    private readonly House _near, _far, _day, _night, _dayFar, _nightFar, _shade; private readonly Lazy<Mesh> _snow;
+    private readonly House _near, _far, _day, _night, _dayFar, _nightFar, _shade; private readonly Lazy<Mesh> _snow; private readonly Func<Maker> _plain; private readonly Func<float, float, float>? _warm;
 
     /// <param name="dress">What stands before it and on it, besides the house itself.</param>
     /// <param name="warm">What a warm place leaves of the snow on its roof, from 0 to 1.</param>
@@ -26,19 +26,56 @@ internal sealed class Cottage
         });
         var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"yunomori-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, _round);
         _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker(); h.Shade(m); return (m, new()); });
-        _snow = new(() =>
-        {
-            var snow = new Snow(); uint seed = 900 + (uint)name * 7; float over = .10f; float Ridge(float z) => Roof(Sqrt(z * z + .10f)); snow.Load(-side - over, side + over, -eave - over, eave + over, (_, z) => Ridge(z), .46f, seed, warm);
-            // On the small roof over the doors lies what has slid down from the large one.
-            snow.Load(-h.X - .40f, h.X + .40f, h.Z + .06f, h.Z + 1.20f, (_, z) => Townhouse.First + .33f - .23f * (z - h.Z), .30f, seed + 4); return snow.Done();
-        });
+        _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(); });
+        if (Row.Of(name) is { } row) { row.Houses.Add(this); Row.All.Houses.Add(this); }
     }
+
+    private Matrix4x4 Turned => At.Place * Matrix4x4.CreateTranslation(-At.Place.Translation);
+    /// <summary>The snow on its two roofs. It is turned while it is made, since its shader reads the slope in the directions of the world.</summary>
+    private void Lie(Snow snow, Matrix4x4 at)
+    {
+        var h = House; snow.At = at; uint seed = 900 + (uint)h.Seed * 7; const float over = .10f; float eave = h.Z + 1.02f, side = h.X + .62f; float Ridge(float z) => Roof(Sqrt(z * z + .10f)); snow.Load(-side - over, side + over, -eave - over, eave + over, (_, z) => Ridge(z), .46f, seed, _warm);
+        // On the small roof over the doors lies what has slid down from the large one.
+        snow.Load(-h.X - .40f, h.X + .40f, h.Z + .06f, h.Z + 1.20f, (_, z) => Townhouse.First + .33f - .23f * (z - h.Z), .30f, seed + 4);
+    }
+
+    /// <summary>Houses that stand together are one thing from afar: one mesh for each material, one for their snow, and one for their shadow.</summary>
+    private sealed class Row(string id)
+    {
+        public readonly List<Cottage> Houses = []; private House? _walls, _shades; private Mesh? _load; private Vector3 _middle; private float _reach;
+        private static readonly Row Fields = new("fields"), Upper = new("upper"), Lower = new("lower"), End = new("end"); public static readonly Row All = new("all");
+        public static Row? Of(int seed) => seed switch { 66 or 67 or 69 => Fields, 62 or 70 => Upper, 64 or 65 => Lower, 63 or 68 => End, _ => null };
+        public static Row? Drawn(Cottage house, Vector3 eye) => Of(house.House.Seed) is not { } row ? null : All.Far(eye) ? All : row.Far(eye) ? row : null;
+        private bool Far(Vector3 eye) { foreach (var h in Houses) if (h.Close(eye)) return false; return true; }
+
+        public void Draw(Canvas canvas, Cottage asks)
+        {
+            if (asks != Houses[0]) return;
+            if (_walls == null)
+            {
+                foreach (var h in Houses) _middle += h.At.Place.Translation / Houses.Count; foreach (var h in Houses) _reach = Max(_reach, Vector3.Distance(h.Middle, _middle) + h._round);
+                Matrix4x4 In(Cottage h) => h.At.Place * Matrix4x4.CreateTranslation(-_middle); var snow = new Snow(); foreach (var h in Houses) h.Lie(snow, In(h)); _load = snow.Done();
+                _walls = new($"yunomori-row-{id}", (shell, _, _) => { foreach (var h in Houses) shell.Join(h._plain(), In(h)); }, _reach); _shades = new($"yunomori-row-shade-{id}", (shell, _, _) => { foreach (var h in Houses) { var m = new Maker(); h.House.Shade(m); shell.Join(m, In(h)); } }, _reach);
+            }
+            if (!canvas.Sees(_middle, _reach * 1.5f, 700)) return; var at = Matrix4x4.CreateTranslation(_middle); _walls.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow);
+            canvas.Scene.Batches.Add(new(_load!, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + id, Passes = RenderPass.Color, Layers = Shades.Fine });
+        }
+    }
+    private bool Close(Vector3 eye) => Vector3.Distance(eye, Middle) < _round + 10;
+
     /// <summary>How high the roof is, some way from the ridge.</summary>
     public float Roof(float z) => House.Plate + .17f + (House.Z - Abs(z)) * .40f;
 
+    /// <summary>Everything of this house that takes long to make, one part after the other.</summary>
+    public IEnumerable<Action> Parts()
+    {
+        foreach (var part in (House[])[_far, _near, _day, _night, _dayFar, _nightFar, _shade]) yield return () => { while (part.Ahead()) { } }; yield return () => _ = _snow.Value;
+    }
+
     public void Draw(Canvas canvas, bool lit, float glow)
     {
-        if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Vector3.Distance(canvas.Eye, Middle) < _round + 10; (close ? _near : _far).Draw(canvas, at, RenderPass.Color);
-        (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); _shade.Draw(canvas, at, RenderPass.Shadow); canvas.Scene.Batches.Add(new(_snow.Value, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + House.Seed, ShadowCascades = close ? 0b0011 : 0, Layers = Shades.Fine });
+        var row = Row.Drawn(this, canvas.Eye); row?.Draw(canvas, this); if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Close(canvas.Eye);
+        (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); if (row != null) return;
+        (close ? _near : _far).Draw(canvas, at, RenderPass.Color); _shade.Draw(canvas, at, RenderPass.Shadow); canvas.Scene.Batches.Add(new(_snow.Value, [new(Matrix4x4.CreateTranslation(at.Translation), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + House.Seed, Passes = close ? RenderPass.Both : RenderPass.Color, ShadowCascades = close ? 0b0011 : 0, Layers = Shades.Fine });
     }
 }

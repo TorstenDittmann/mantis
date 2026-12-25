@@ -423,6 +423,14 @@
     "split": "test",
     "row": 1205
   },
+  "159645": {
+    "title": "CHAIR, WOODEN SQUEAKS2.",
+    "by": "rightpurdy",
+    "license": "CC0-1.0",
+    "sha256": "88881e53521d32a5aa040c92d058ef2eed7c03226266a8daf95d919848de5054",
+    "split": "test",
+    "row": 17643
+  },
   "159661": {
     "title": "Watermelon Splat5.",
     "by": "lolamadeus",
@@ -871,6 +879,14 @@
     "split": "train",
     "row": 102935
   },
+  "272230": {
+    "title": "plastic packet lentils shake open close.",
+    "by": "spanrucker",
+    "license": "CC0-1.0",
+    "sha256": "54cf084778680ab13562aec5e44cfec413424083f9aeaec67e20a64a039cad3d",
+    "split": "train",
+    "row": 48107
+  },
   "273360": {
     "title": "wood 01a barefeet walk.",
     "by": "sturmankin",
@@ -902,6 +918,14 @@
     "sha256": "7ef9158f9d10c0ed5fd0488b7e3974adbb1389fc4caaae809761fa18fe990dad",
     "split": "train",
     "row": 187355
+  },
+  "288940": {
+    "title": "suitcase-down-1.",
+    "by": "toefur",
+    "license": "CC0-1.0",
+    "sha256": "be959f2b28a9285f285d70dc00521ff876f6aa6adde7ff090a47e1d0049d447c",
+    "split": "test",
+    "row": 495
   },
   "325252": {
     "title": "Ding 4.",
@@ -1031,6 +1055,14 @@
     "split": "train",
     "row": 261029
   },
+  "364687": {
+    "title": "Gravel being distrubed.",
+    "by": "alegemaate",
+    "license": "CC0-1.0",
+    "sha256": "59533d440aab064e4adbf6bd329c7fbe54319a758aa1502301b8ff4501d96255",
+    "split": "train",
+    "row": 158363
+  },
   "368614": {
     "title": "cup 01.",
     "by": "Nightflame",
@@ -1142,6 +1174,14 @@
     "sha256": "d6bf98927f4ad9d7f0cf07c1e197cba3a0c636961cd4d7be562fdae8133de835",
     "split": "train",
     "row": 204994
+  },
+  "398893": {
+    "title": "jelly beans 02.",
+    "by": "Anthousai",
+    "license": "CC0-1.0",
+    "sha256": "25e042a71a24bf45b34d09b3e096fdd842e56755c5f0af97bf3f7d386ab74955",
+    "split": "train",
+    "row": 78138
   },
   "399674": {
     "title": "Hug02.",
@@ -1327,6 +1367,14 @@
     "split": "train",
     "row": 198348
   },
+  "444726": {
+    "title": "Male Breathing Exhale Grunts.",
+    "by": "gtrempe",
+    "license": "CC0-1.0",
+    "sha256": "cfdde09af5886a4433076f70ddf5ce24d106f94d184ddac4812cb7be696b4f51",
+    "split": "train",
+    "row": 10095
+  },
   "446493": {
     "title": "Chewing.",
     "by": "obooth3",
@@ -1335,6 +1383,14 @@
     "split": "train",
     "row": 123260
   },
+  "450848": {
+    "title": "snow block of snow igloo brick put down crunch or hit or pat (works at low level).",
+    "by": "kyles",
+    "license": "CC0-1.0",
+    "sha256": "c1639188bd2d1bb999161b6ff7eee285e417c7bbf0b0f6f35dc57ca8858646c8",
+    "split": "test",
+    "row": 15744
+  },
   "451907": {
     "title": "moving junk debris to open blocked apartment back door wood.",
     "by": "kyles",
@@ -1342,6 +1398,14 @@
     "sha256": "d81e6ae6a566aa6ea7b088ba82da567229c529b7001443638da62eb7726738f0",
     "split": "train",
     "row": 26134
+  },
+  "451980": {
+    "title": "footsteps heavy rubber boots forest deep packed snow falls.",
+    "by": "kyles",
+    "license": "CC0-1.0",
+    "sha256": "029bbb20618ef3ffb7a01b6041d233f20f0eeee8290481345f807b43ed56348a",
+    "split": "train",
+    "row": 32006
   },
   "452109": {
     "title": "branch break snap crunch nice.",
@@ -1511,6 +1575,14 @@
     "split": "test",
     "row": 11842
   },
+  "481148": {
+    "title": "R27-28-Big Cold Winter Wind.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "59fac02a1408fdc2fb3f7e89d84023d4a9f817f873244710dd42ca71665dd60a",
+    "split": "train",
+    "row": 76622
+  },
   "481861": {
     "title": "R18-33-Drag Wood Box on Wood Floor.",
     "by": "craigsmith",
@@ -1518,6 +1590,14 @@
     "sha256": "29a6107cb9fc563157bc08832b74b9685e591a67c60b2bcdf83e744cec1fd2dd",
     "split": "train",
     "row": 259893
+  },
+  "481905": {
+    "title": "R26-10-Shaking Heavy Cloth.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "6aa2a76a96f2793cb521a3113ccf415cde782fdbbddd07077ead9eacb1b8c856",
+    "split": "test",
+    "row": 8242
   },
   "485250": {
     "title": "Swing 1 5.",
@@ -1654,6 +1734,14 @@
     "sha256": "86f35fb138db3d47e258979f601d8ca1b06edfb3bf6855207d8241a478eedcc0",
     "split": "test",
     "row": 20834
+  },
+  "495400": {
+    "title": "Quickly pulling a plastic tarp off something.",
+    "by": "DrDufus",
+    "license": "CC0-1.0",
+    "sha256": "a9cdd2acf11dde4098d650b84093efb6ef5bb4daa5a871d3b9aa25738acf8f29",
+    "split": "test",
+    "row": 27913
   },
   "497048": {
     "title": "Frozen boing in Alaska.",
@@ -1806,6 +1894,14 @@
     "sha256": "f0dd0d6259fc9ab3a864aa35e27779a47e885bc6ef9b19b026c51103455b59ce",
     "split": "train",
     "row": 261570
+  },
+  "519200": {
+    "title": "Man struggles to carry things (animation).",
+    "by": "sandralaughs",
+    "license": "CC0-1.0",
+    "sha256": "85d848fd40a9edcbe50b356e851b18b1b6ea217dc779a1d944ac491390b20149",
+    "split": "train",
+    "row": 36613
   },
   "519518": {
     "title": "yell-YELLGrizzlyBearVocalizations.",
@@ -2031,6 +2127,22 @@
     "split": "train",
     "row": 189320
   },
+  "567105": {
+    "title": "200227 Winter wind in coniferous tree, slow sweeping STRATFORD.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "e0d08370f3313358294f6894757065eb4a26ade5c8b625881799918730ecb35c",
+    "split": "test",
+    "row": 29259
+  },
+  "567296": {
+    "title": "200421 Wind snow pellets, omni, 11am.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "97b2ceda6bf03fd3d2795ae1ea6010eebd5724f3f97a1724d59f1539440cfc00",
+    "split": "test",
+    "row": 30333
+  },
   "567536": {
     "title": "creaks.",
     "by": "Tnext54",
@@ -2111,6 +2223,22 @@
     "split": "train",
     "row": 201504
   },
+  "578414": {
+    "title": "Coffee Shaking Beans.",
+    "by": "connorgrail",
+    "license": "CC0-1.0",
+    "sha256": "56fcbd1bb2a01d4540107fc182dd5b91ca8417f5abba5506c21dd747987886ea",
+    "split": "train",
+    "row": 212397
+  },
+  "583286": {
+    "title": "FX SaSc Wood Chair Periodic Creaking Squeak Movement.",
+    "by": "Profispiesser",
+    "license": "CC0-1.0",
+    "sha256": "d267a1b392a082d847de66eec1192d41c7b9c052274a7c2dc39a2f7ee3250670",
+    "split": "test",
+    "row": 14629
+  },
   "584414": {
     "title": "body falls.",
     "by": "AApolo",
@@ -2182,6 +2310,14 @@
     "sha256": "4e041f32242389a59878b8453f6184d9e929ba35b54bd91067c8be223343b59a",
     "split": "test",
     "row": 20917
+  },
+  "595722": {
+    "title": "Curtains Close.",
+    "by": "myfreesoundaccount1998",
+    "license": "CC0-1.0",
+    "sha256": "4e92e00dee866f913aa4ad3bd3e594045da6a52d1a5edb680d2c642d1efbdfe0",
+    "split": "train",
+    "row": 29525
   },
   "596513": {
     "title": "Rope Tightening.",
@@ -2262,6 +2398,14 @@
     "sha256": "f59ea31c8887fc732bd8a1931f969a763763456261695e06681f3bd2e3f1f651",
     "split": "train",
     "row": 103720
+  },
+  "620195": {
+    "title": "avalanche.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "715b2412731e3ff3f01a0aa8b9d9933f4fe6f029fe793a0d53da1ee6a55bf4c4",
+    "split": "test",
+    "row": 4441
   },
   "624162": {
     "title": "purr.",

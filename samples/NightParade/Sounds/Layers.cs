@@ -121,6 +121,8 @@ internal static class Layers
         On("tit", new Layer("tit", .8f, 9, 70) { Vary = .03f }); On("bulbul", new Layer("bulbul", .85f, 13, 120) { Vary = .03f, Dull = 5000 }); On("acorn", new Layer("acorn", .7f, 3, 24) { Vary = .12f });
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
+        On("litter-up", new Layer("curtain", .9f) { Close = true, Priority = 4 }, new Layer("pole", .95f, 2, 20) { After = .26f, Priority = 4 }, new Layer("cloth", .4f) { Close = true, After = .3f });
+        On("heave", new Layer("heave", .7f, 2, 20)); On("carry", new Layer("foot_leaves", .9f, 2.2f, 30) { Pitch = .84f, Vary = .1f }); On("pole", new Layer("pole", .55f, 2, 20) { Vary = .08f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
 // It is heard over nothing, with an edge that says from where. See Winds in Hearing.
         // Something heavy leaves a tree: wood that springs back, then what falls out of it. For a second nothing, and then it is somewhere else.
@@ -166,6 +168,10 @@ internal static class Layers
         // The lake warns three times, each time nearer. Then it opens, and for as long as one is under it there is no world.
         On("ice-crack", new Layer("ice_sing", 1, 12, 160) { Priority = 4, Vary = .08f, Clear = true, Hush = .7f }, new Layer("ice_crack", 1, 6, 60) { Priority = 5, After = .05f, Vary = .1f, Clear = true }, new Layer("ice_crack", .8f, 6, 60) { Priority = 5, Least = .8f, After = .34f, Pitch = .82f }, new Layer("sub", .35f) { Close = true, Dry = true, Least = 1, Priority = 4, After = .05f });
         On("ice-break", new Layer("ice_break", 1) { Close = true, Hush = 1, Dry = true, Priority = 5, Alone = .9f }, new Layer("under", 1) { Close = true, Dry = true, Priority = 5, After = .16f, Alone = .9f }, new Layer("sub", .9f) { Close = true, Dry = true, Priority = 5, Alone = .9f }, new Layer("splash", .7f) { Close = true, After = .9f, Pitch = 1.1f, Wakes = true });
+        On("bowl-far", new Layer("bowl_far", .9f, 11, 70) { Vary = .02f, Dull = 3000, Priority = 4, Clear = true, Hush = .35f });
+        On("beans", new Layer("beans", .9f, 4.5f, 42) { Vary = .05f, Dull = 4200, Priority = 3, Clear = true }, new Layer("beans_near", .9f, 1.2f, 7) { Vary = .05f, Until = 7, Priority = 3 });
+        On("monk-grows", new Layer("grows", .9f, 6, 80) { Vary = .06f, Dull = 2200, Priority = 3, Hush = .4f }, new Layer("sub", .5f, 5, 40) { Dry = true, Least = 1, After = .3f });
+        On("bark-far", new Layer("bark_far", .8f, 30, 260) { Vary = .03f, Dull = 2200, Priority = 4, Clear = true }); On("snow-gives", new Layer("snow_gives", 1, 4, 60) { Priority = 5, Hush = .6f, Vary = .05f }, new Layer("sub", .45f, 3, 30) { Dry = true, After = .04f });
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
         On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });
@@ -174,6 +180,8 @@ internal static class Layers
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });
         // It walks on the hour of the night when nothing else walks. One must be able to count its steps.
+        // Beans in a basket, one wash of the hands. Until they are recorded it is many acorns at once.
+        On("beans", new Layer("acorn", .75f, 3.5f, 32) { Pitch = 1.7f, Vary = .15f, Clear = true }, new Layer("acorn", .6f, 3.5f, 32) { Pitch = 2.1f, Vary = .15f, After = .07f }, new Layer("acorn", .65f, 3.5f, 32) { Pitch = 1.5f, Vary = .15f, After = .15f }, new Layer("acorn", .5f, 3.5f, 32) { Pitch = 1.9f, Vary = .15f, After = .22f }, new Layer("rub", .5f, 2.5f, 22) { Pitch = 1.4f });
         On("geta", new Layer("geta", .95f, 4, 46) { Vary = .035f, Priority = 3, Dull = 3600 }); On("walker-gasp", new Layer("walker_gasp", .8f, 3, 40) { Priority = 3 });
     }
 }

@@ -101,7 +101,7 @@ public sealed partial class ProjectGame : MenuGame
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         // Versions before the 25th of December wrote the litter for whoever stopped at the painted page. The first hunt is behind them all the same.
-        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
+        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 5.9f);
         Set(check ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
@@ -126,7 +126,7 @@ public sealed partial class ProjectGame : MenuGame
     protected override JsonObject Keep() => new()
     {
         ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["falls"] = Falls, ["clock"] = Clock,
-        ["hour"] = Chapter == Chapter.Page && !Again ? 6.1 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
+        ["hour"] = Chapter == Chapter.Page && !Again ? 5.9 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
         // Whoever stops at the painted page has the first hunt behind them, and goes on where the island lies open.
         ["check"] = Chapter == Chapter.Free ? Spot() : Chapter != Chapter.Page ? _check.DeepClone() : Again ? new JsonObject { ["chapter"] = 0 } : Ridge()
     };
@@ -153,7 +153,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         _grip.Loose();
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
+        Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Beans.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;

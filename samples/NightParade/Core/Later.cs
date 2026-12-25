@@ -10,8 +10,8 @@ namespace MantisProject;
 internal static class Later
 {
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
-    // First what everybody wears, then the bearer who sits in the cedar during the first hunt, the village, the pond, and last those who live in the winter.
-    private static readonly string[] First = ["folk_looks", "folk_wear", "folk_jinbei"], Last = ["yokai", "folk_winter", "folk_isaku", "folk_tokuji", "folk_koyuki", "folk_yasu", "folk_shino", "folk_kanbei", "folk_dokai", "folk_roku", "folk_toyo", "folk_yuki", "folk_genpachi", "folk_isa", "folk_nami", "folk_haru", "folk_heita", "folk_kuzuha"];
+    // First what everybody wears, then the face of the monk on the road, the bearer who sits in the cedar during the first hunt, the washer of beans, the village, the pond, and last those who live in the winter.
+    private static readonly string[] First = ["folk_looks", "folk_wear", "folk_winter", "folk_isaku", "folk_jinbei", "folk_tokuji"], Last = ["yokai", "folk_koyuki", "folk_yasu", "folk_shino", "folk_kanbei", "folk_dokai", "folk_roku", "folk_toyo", "folk_yuki", "folk_genpachi", "folk_isa", "folk_nami", "folk_haru", "folk_heita", "folk_kuzuha"];
     private static readonly string[] Order = [.. Files.Groups.OrderBy(g => Array.FindIndex(First, g.StartsWith) is >= 0 and var i ? i : First.Length + 1 + Array.FindIndex(Last, g.StartsWith)).ThenBy(g => g, StringComparer.Ordinal)];
     private static readonly List<string> Open = [.. Order]; private static readonly List<AssetLoad> Coming = []; private static long _rest;
 

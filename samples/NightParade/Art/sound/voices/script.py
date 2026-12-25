@@ -10,7 +10,7 @@ import glob, json, os, re
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..", ".."); old = {}
 path = os.path.join(here, "script.json")
 if os.path.exists(path): old = {l["id"]: l for l in json.load(open(path, encoding="utf-8"))}
-names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "headman"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("bearer", "jinbei"), ("the smith", "smith")]
+names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "headman"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("bearer", "jinbei"), ("the smith", "smith"), ("Tokuji", "tokuji"), ("always this hot", "tokuji"), ("Genpachi", "genpachi"), ("old man with the net", "genpachi")]
 
 def joined(says):
     """A comma in front of "she says" is a full stop, unless the sentence goes on in small letters."""
@@ -35,5 +35,8 @@ for file in sorted(glob.glob(os.path.join(root, "**", "*.cs"), recursive=True)):
         for more in ("how", "gap"):
             if more in old.get(id, {}): line[more] = old[id][more]
         script.append(line)
+        # The vixen speaks with the voice of the one whose face she wears. Sounds/Voices.cs puts the name in front of the line when it is the bearer.
+        if file.endswith("Coldfire.cs") and line["who"] != "-":
+            worn = "jinbei: " + text; more = old.get(number(worn), {}); script.append({**line, "id": number(worn), "who": "jinbei", "text": worn, **{k: more[k] for k in ("how",) if k in more}})
         if not who: missing.append(f'{id} {os.path.basename(file)[:-3]} {text}')
 json.dump(script, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False); print(len(script), "lines"); print("\n".join(missing))
