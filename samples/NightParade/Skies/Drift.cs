@@ -10,10 +10,14 @@ namespace MantisProject.Skies;
 /// </summary>
 internal sealed class Drift
 {
-    private const float Wide = 34, Tall = 13;
-    private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.55f, .75f, .12f));
+    private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.42f, .75f, .07f));
     private readonly Mesh _maple = Maple(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
-    private readonly List<Instance> _leaves = [], _petals = [], _flies = [], _bursts = [];
+    // Every leaf keeps its place in the array from picture to picture, or the renderer takes one for another and smears it over the sky. Those one does not see are nothing in size.
+    private const int Near = 1000, Far = 3600, Flies = 900, Drops = 260;
+    private static Vector4[] Dice(int count, int seed) => [.. Enumerable.Range(0, count).Select(i => new Vector4(SeededNoise.At(i, 1, seed), SeededNoise.At(i, 2, seed), SeededNoise.At(i, 3, seed), SeededNoise.At(i, 4, seed)))];
+    private static readonly Vector4[] Close = Dice(Near, 71), Away = Dice(Far, 80), Swarm = Dice(Flies, 77);
+    private Instance[]? _leaves, _petals, _flies, _bursts;
+    private static void Set(ref Instance[]? all, int count, int i, in Instance one) { if (all == null) { all = new Instance[count]; Array.Fill(all, new(Matrix4x4.CreateScale(1e-5f) * Matrix4x4.CreateTranslation(one.Model.Translation), Vector4.One)); } all[i] = one; }
 
     // Five fingers of a maple leaf, a little cupped, seen from both sides.
     private static Mesh Maple()
@@ -48,7 +52,7 @@ internal sealed class Drift
     /// <summary>Drops burst on what lies around, each one a fifth of a second long and then somewhere else.</summary>
     private void Rain(Canvas canvas, float rain)
     {
-        const float long_ = .2f; float time = canvas.Time; var eye = canvas.Eye; int count = (int)(260 * rain);
+        const float long_ = .2f; float time = canvas.Time; var eye = canvas.Eye; int count = Math.Min(Drops, (int)(Drops * rain));
         for (int i = 0; i < count; i++)
         {
             float clock = time / long_ + SeededNoise.At(i, 1, 83); int turn = (int)MathF.Floor(clock); float age = clock - turn;
@@ -57,7 +61,7 @@ internal sealed class Drift
             var p = new Vector3(eye.X + MathF.Sin(a) * far, 0, eye.Z + MathF.Cos(a) * far); if (!canvas.Sees(p with { Y = eye.Y - 1.5f }, .5f, 14)) continue;
             p.Y = MathF.Max(Ground.Height(p.X, p.Z), Isle.Sea); if (MathF.Abs(p.Y - eye.Y) > 6 || Under(p)) continue;
             float wide = .03f + .07f * age, high = .11f * 4 * age * (1 - age) * (.6f + .7f * SeededNoise.At(i, turn, 86));
-            _bursts.Add(new(Matrix4x4.CreateScale(wide, high + .004f, wide) * Matrix4x4.CreateTranslation(p), Vector4.One));
+            Set(ref _bursts, Drops, i, new(Matrix4x4.CreateScale(wide, high + .004f, wide) * Matrix4x4.CreateTranslation(p), Vector4.One));
         }
     }
 
@@ -77,36 +81,56 @@ internal sealed class Drift
 
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
-        _leaves.Clear(); _petals.Clear(); _flies.Clear(); _bursts.Clear(); if (air.Rain > .02f) Rain(canvas, air.Rain);
-        float time = canvas.Time; var eye = canvas.Eye; bool dark = w.Hour is < 5.4f or > 18.6f;
-        for (int i = 0; i < 460; i++)
-        {
-            float a = SeededNoise.At(i, 1, 71), b = SeededNoise.At(i, 2, 71), c = SeededNoise.At(i, 3, 71), d = SeededNoise.At(i, 4, 71);
-            float sink = .55f + .5f * d, sway = 1.1f + b;
-            var p = new Vector3(
-                Around(a * Wide + air.Wind.X * time * (.8f + .4f * c) + .55f * MathF.Sin(time * sway + a * 40), eye.X, Wide), 0,
-                Around(b * Wide + air.Wind.Y * time * (.8f + .4f * a) + .55f * MathF.Cos(time * sway * .83f + c * 40), eye.Z, Wide));
-            var season = Turned(Isle.At(p), w.Season); float land = MathF.Max(Ground.Height(p.X, p.Z), Isle.Sea);
-            if (season == Region.Rain)
-            {
-                // Fireflies rise from the grass, rest, and shine in turns.
-                if (!dark || i > 110 || air.Rain > .2f || land <= Isle.Sea) continue;
-                var at = new Vector3(Around(a * Wide + 1.3f * MathF.Sin(time * .23f + b * 50), eye.X, Wide), 0, Around(b * Wide + 1.3f * MathF.Cos(time * .19f + a * 50), eye.Z, Wide)); at.Y = Ground.Height(at.X, at.Z) + .25f + 1.7f * c * c + .3f * MathF.Sin(time * .7f + d * 30);
-                float shine = Easing.Smooth((MathF.Sin(time * 1.9f + 6.3f * (d + .35f * MathF.Sin(at.X * .3f))) - .1f) / .6f); if (shine < .04f || Under(at)) continue;
-                float far = Vector3.Distance(at, eye); if (far < 1.1f) continue;
-                _flies.Add(new(Matrix4x4.CreateScale((.011f + .0011f * far) * (.35f + .65f * shine)) * Matrix4x4.CreateTranslation(at), Vector4.One)); continue;
-            }
-            bool petal = season == Region.White; if (!petal && season != Region.Red || i > (petal ? 460 : 260)) continue;
-            p.Y = Around(c * Tall - sink * (petal ? .8f : 1) * time - .16f * MathF.Sin(2 * (time * sway + a * 40)), eye.Y + 2.5f, Tall);
-            float above = p.Y - land; if (above < .04f || above > 15 || Vector3.DistanceSquared(p, eye) < 2.3f || !canvas.Sees(p, .3f, Wide) || Under(p)) continue;
-            var turn = Matrix4x4.CreateFromYawPitchRoll(a * 6 + time * (.6f + b), .45f * MathF.Sin(time * sway + a * 40) + (d > .8f ? 3 * time * (.6f + b) : 0), .5f * MathF.Cos(time * sway * 1.3f + c * 40));
-            // It grows out of nothing at the edge of the box, so that none appears.
-            float edge = Easing.Smooth((Vector3.Distance(p, eye) - 1.5f) / 1.3f) * Easing.Smooth((Wide / 2 - MathF.Max(MathF.Abs(p.X - eye.X), MathF.Abs(p.Z - eye.Z))) / 3) * Easing.Smooth((Tall / 2 - MathF.Abs(p.Y - eye.Y - 2.5f)) / 1.5f), size = (petal ? .016f : .028f) * (.75f + .5f * d) * edge;
-            var at2 = new Instance(Matrix4x4.CreateScale(size) * turn * Matrix4x4.CreateTranslation(p), new(petal ? new Vector3(.82f, .62f, .66f) : Vector3.Lerp(new(.55f, .06f, .015f), new(.62f, .26f, .03f), b), 1));
-            (petal ? _petals : _leaves).Add(at2);
-        }
-        void Put(Mesh mesh, List<Instance> all, string id) { if (all.Count > 0) canvas.Scene.Batches.Add(new(mesh, [.. all]) { Passes = RenderPass.Color, Id = id }); }
+        _leaves = _petals = _flies = _bursts = null; if (air.Rain > .02f) Rain(canvas, air.Rain);
+        float time = canvas.Time; bool dark = w.Hour is < 5.4f or > 18.6f;
+        if (dark && air.Rain < .2f) Glow(canvas, w, time);
+        // A near box with single leaves that one can follow, and a far one that shows the gusts between the trees.
+        Fall(canvas, w, air, time, Close, 32, 7, 0); Fall(canvas, w, air, time, Away, 96, 24, 1);
+        void Put(Mesh mesh, Instance[]? all, string id) { if (all != null) canvas.Scene.Batches.Add(new(mesh, all) { Passes = RenderPass.Color, Id = id }); }
         Put(_maple, _leaves, "leaves"); Put(_petal, _petals, "petals"); Put(_fly, _flies, "fireflies"); Put(_burst, _bursts, "bursts");
+    }
+
+    /// <summary>What the wind carries. Gusts travel with it: in one the air is full, behind it hardly anything falls.</summary>
+    private void Fall(Canvas canvas, ProjectGame w, in Spell air, float time, Vector4[] dice, float wide, float tall, int far)
+    {
+        var eye = canvas.Eye;
+        for (int i = 0; i < dice.Length; i++)
+        {
+            var (a, b, c, d) = (dice[i].X, dice[i].Y, dice[i].Z, dice[i].W); float sink = .55f + .5f * d, sway = 1.1f + b;
+            var p = new Vector3(
+                Around(a * wide + air.Wind.X * time * (.8f + .4f * c) + .55f * MathF.Sin(time * sway + a * 40), eye.X, wide), Around(c * tall - sink * .9f * time - .16f * MathF.Sin(2 * (time * sway + a * 40)), eye.Y + tall * .2f, tall),
+                Around(b * wide + air.Wind.Y * time * (.8f + .4f * a) + .55f * MathF.Cos(time * sway * .83f + c * 40), eye.Z, wide));
+            float away = Vector3.Distance(p, eye); if (away < 1.5f || far == 1 && away < 11 || !canvas.Sees(p, .3f, wide)) continue;
+            var season = Turned(Isle.At(p), w.Season); bool petal = season == Region.White; if (!petal && (season != Region.Red || i > dice.Length * .6f)) continue;
+            float gust = Easing.Smooth((Wave(p.X - air.Wind.X * time, p.Z - air.Wind.Y * time) - .16f - .5f * d) / .12f); if (gust <= 0) continue;
+            float above = p.Y - MathF.Max(Ground.Height(p.X, p.Z), Isle.Sea); if (above < .04f || above > 17 || Under(p)) continue;
+            var turn = Matrix4x4.CreateFromYawPitchRoll(a * 6 + time * (.6f + b), .45f * MathF.Sin(time * sway + a * 40) + (d > .8f ? 3 * time * (.6f + b) : 0), .5f * MathF.Cos(time * sway * 1.3f + c * 40));
+            // It grows out of nothing at the edge of the box, so that none appears. Far away it is drawn larger, or it would be smaller than a pixel.
+            float edge = gust * Easing.Smooth((away - 1.5f) / 1.3f) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(p.X - eye.X), MathF.Abs(p.Z - eye.Z))) / (wide * .1f)) * Easing.Smooth((tall / 2 - MathF.Abs(p.Y - eye.Y - tall * .2f)) / 1.5f) * (far == 1 ? Easing.Smooth((away - 11) / 4) : 1);
+            float size = (petal ? .019f : .028f) * (.75f + .5f * d) * edge * (1 + MathF.Max(0, away - 4) * (petal ? .22f : .30f)); if (size < .002f) continue;
+            var one = new Instance(Matrix4x4.CreateScale(size) * turn * Matrix4x4.CreateTranslation(p), new(petal ? Vector3.Lerp(new(.90f, .50f, .60f), new(.92f, .74f, .78f), b) : Vector3.Lerp(new(.55f, .06f, .015f), new(.62f, .26f, .03f), b), 1));
+            if (petal) Set(ref _petals, Near + Far, far * Near + i, one); else Set(ref _leaves, Near + Far, far * Near + i, one);
+        }
+    }
+
+    // From 0 to 1, with hills about fifteen metres wide.
+    private static float Wave(float x, float z) => .5f + .25f * MathF.Sin(x * .19f + 1.7f * MathF.Sin(z * .11f)) + .25f * MathF.Sin(z * .23f + 1.3f * MathF.Sin(x * .13f + 2));
+
+    /// <summary>Fireflies rise from the grass and rest. They shine together, about every four seconds, and the light runs over the marsh in a wave.</summary>
+    private void Glow(Canvas canvas, ProjectGame w, float time)
+    {
+        const float wide = 72; var eye = canvas.Eye;
+        for (int i = 0; i < Flies; i++)
+        {
+            var (a, b, c, d) = (Swarm[i].X, Swarm[i].Y, Swarm[i].Z, Swarm[i].W);
+            var at = new Vector3(Around(a * wide + 1.3f * MathF.Sin(time * .23f + b * 50) + .4f * MathF.Sin(time * .9f + d * 40), eye.X, wide), 0, Around(b * wide + 1.3f * MathF.Cos(time * .19f + a * 50) + .4f * MathF.Cos(time * .8f + c * 40), eye.Z, wide));
+            if (!canvas.Sees(at with { Y = eye.Y }, 3, wide) || Turned(Isle.At(at), w.Season) != Region.Rain) continue;
+            // They keep to swarms, and a few of them fly alone.
+            if (Wave(at.X * 1.6f, at.Z * 1.6f) < .42f && d < .85f) continue; float land = Ground.Height(at.X, at.Z); if (land <= Isle.Sea) continue;
+            at.Y = land + .25f + 2.3f * c * c + .3f * MathF.Sin(time * .7f + d * 30); float beat = Part(time / 4 + .10f * d + .035f * (at.X + at.Z * .6f) / 4), shine = Easing.Smooth(beat / .10f) * (1 - Easing.Smooth((beat - .22f) / .33f));
+            if (d > .85f) shine = Easing.Smooth((MathF.Sin(time * 1.3f + d * 90) - .1f) / .6f); float far = Vector3.Distance(at, eye); if (shine < .04f || far < 1.1f || Under(at)) continue;
+            Set(ref _flies, Flies, i, new(Matrix4x4.CreateScale((.010f + .0014f * far) * (.35f + .65f * shine) * Easing.Smooth((wide / 2 - MathF.Max(MathF.Abs(at.X - eye.X), MathF.Abs(at.Z - eye.Z))) / 5)) * Matrix4x4.CreateTranslation(at), Vector4.One));
+        }
     }
 
     /// <summary>The season that lies on a region. Each great hunt that ends moves all of them on by one: autumn, winter, spring, summer.</summary>
