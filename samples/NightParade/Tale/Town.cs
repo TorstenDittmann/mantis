@@ -41,6 +41,8 @@ internal static class Town
             yield return new("board.mill", Board(0, 1.50f), "Take it: “The mill pond. Dead, forty mon.”", g => { g.Facts["mill.terms"] = "dead"; g.Cue("paper", Board(), .9f); g.Tell("The nail stays in the wood. It is the same nail as in all the others.", 240); }) { Reach = 2.2f };
             yield return new("board.word", Board(.02f, 1.12f), "Strike out “dead”, write “quiet”", g => { g.Facts["mill.terms"] = "quiet"; g.Cue("brush", Board(), .9f); g.Tell("Behind you somebody reads along. “For quiet he pays twenty,” says the woman with the jug.", 260); }) { Reach = 2.2f };
         }
+        // It hangs there as soon as the contract with the id "otama" can be played.
+        if (w.Fact("otama") == "" && Hunt.Of("otama") != null) yield return new("board.face", Board(-.10f, 1.80f), "Take it: “A face at the windows. Thirty mon for a name.”", g => { g.Facts["otama"] = "asked"; g.Cue("paper", Board(), .9f); }) { Reach = 2.2f };
         if (w.Fact("ground") == "" && w.Hour is > 5.5f and < 20) yield return new("smith.grind", Ground.On(Smith, .7f), Mon(w) >= 30 ? "Have the blade ground, thirty mon" : "The stone is wet. It costs thirty mon", g =>
         {
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
@@ -161,6 +163,7 @@ internal static class TownPicture
         foreach (int s in (int[])[-1, 1]) canvas.Scene.Batches.Add(new(Make("roof", () => Matter.Dress(Solid.RoundedBox(new(2.4f, .035f, .42f), .008f, 2).Mesh, Matter.Of("cedar", new Wear(.7f, .9f, .6f)), 12)), [new(Matrix4x4.CreateRotationX(s * .42f) * Matrix4x4.CreateRotationY(MathF.Atan2(-u.Z, u.X)) * Matrix4x4.CreateTranslation(foot + new Vector3(0, 2.18f, 0) + back * (.10f + s * .175f)), Vector4.One)]));
         float wind = canvas.Time; (float X, float Up, int Age)[] papers = [(-.62f, 1.62f, 2), (-.36f, 1.30f, 1), (.40f, 1.58f, 0), (.66f, 1.28f, 0), (-.10f, 1.66f, 2), (.16f, 1.18f, 2)];
         foreach (var (x, up, age) in papers) Paper(x, up, age); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(0, 1.46f, 0);
+        if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(-.10f, 1.80f, 0);
         void Paper(float x, float up, int age)
         {
             var sheet = Make("paper" + age, () => Matter.Dress(Solid.RoundedBox(new(age == 2 ? .10f : .135f, age == 2 ? .20f : .30f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.2f + .3f * age, .4f) { Tint = age == 2 ? new(.80f, .80f, .78f, .8f) : new(.92f, .84f, .66f, .9f) }), age)); float turn = .05f * MathF.Sin(x * 37) + .012f * MathF.Sin(wind * 2.1f + x * 9);
