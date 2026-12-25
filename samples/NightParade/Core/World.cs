@@ -117,7 +117,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null)
         {
-            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; Open(next.Steps[0].Name); }
+            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; string from = Fact("rest." + next.Id); Facts.Remove("rest." + next.Id); Open(from == "" ? next.Steps[0].Name : from); }
             return;
         }
         Running.Tick(this);
@@ -141,6 +141,15 @@ public sealed partial class ProjectGame
         _story = Running.Steps[_stage].Tell(this).GetEnumerator();
         _check = Spot();
         if (Profile.Enabled && Stage == Stage.Play) Save();
+    }
+
+    /// <summary>A contract makes room for another and lies down until it is ready again. Then it goes on with this step.</summary>
+    internal void Rest(string step)
+    {
+        if (Running == null) return;
+        Facts.Remove("hunt." + Running.Id); Facts["rest." + Running.Id] = step;
+        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        if (Profile.Enabled) Save();
     }
 
     /// <summary>A contract ends. What was done stays known on the whole island.</summary>

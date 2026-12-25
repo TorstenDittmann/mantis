@@ -22,7 +22,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float full = smoothstep(.0, .55, edge + .25 * (mine - .5)) * smoothstep(1.02, .86, along + .12 * mine) * smoothstep(-.01, .035, along - .03 * mine);
     // Across a room a hair is thinner than a dot of the picture, so there a lock is one calm piece.
     float fine = 1. - smoothstep(.22, .75, length(vec2(dFdx(x), dFdy(x))) * Hairs);
-    if (mix(.40, mine * .92 + .06 * abs(at), fine) > full) discard;
+    // Where no hair is painted one looks at the dark below. A hole would not do: the first pass for depth does not know it, and the sky would shine through.
+    float gap = smoothstep(-.02, .10, mix(.40, mine * .92 + .06 * abs(at), fine) - full);
     one = mix(fract(one * 5.3), fract(mine * 7.31 + one), fine);
     vec3 a = dFdx(i.position), b = dFdy(i.position);
     vec2 c0 = dFdx(i.uv), d0 = dFdy(i.uv);
@@ -51,5 +52,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Many hairs at many angles leave little of the white that one hair would throw back.
     s.specular = mix(.10, .45, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
+    s.baseColor *= 1. - .72 * gap;
+    s.occlusion *= 1. - .6 * gap;
+    s.specular *= 1. - gap;
 #endif
 }
