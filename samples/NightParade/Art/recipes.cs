@@ -50,6 +50,8 @@ void Make(string made, string tool)
     {
         ran.Add(tool); foreach (string kept in Directory.GetFiles(store, "*", SearchOption.AllDirectories)) { string to = Path.Combine(folder, Path.GetRelativePath(store, kept)); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(kept, to, true); }
     }
+    // What is kept may be from another version that keeps it in another way. Then it is made here after all.
+    if (!File.Exists(file)) ran.Remove(tool);
     if (ran.Add(tool))
     {
         var start = DateTime.UtcNow.AddSeconds(-1); using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed.");
