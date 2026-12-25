@@ -14,6 +14,10 @@ internal sealed class Barrier : Place
     public override void Lay(World world, Level level)
     {
         _level = level; Array.Fill(_left, -999); Array.Fill(_right, 999); level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -92 ? Stuff.Gravel : Stuff.Snow);
+        // The brink where the camp looks out over the sea hangs twelve metres before the line of the coast. One can stand on it.
+        for (float x = 40; x < 100; x += 2) { float edge = South.Edge(x + 1), high = South.Plateau(x + 1, edge - 6) + .2f; level.Box(new(x, high - 3, edge - 3), new(x + 2, high, edge + Brink(x + 1) - .4f), Stuff.Snow); Rail(x, edge + Brink(x + 1) - .9f, x + 2); }
+        // Nobody takes the last step by mistake: at the brink, beside it and along the gully something as high as a belt holds him.
+        void Rail(float from, float z, float to) => level.Box(new(from, South.Top - 3, z), new(to, South.Top + 1.9f, z + .4f), Stuff.Snow); Rail(24, South.Front - 3, 40); Rail(100, South.Front - 3, 150); level.Box(new(39.6f, South.Top - 3, South.Front - 3), new(40, South.Top + 1.9f, South.Front + 12), Stuff.Snow); level.Box(new(100, South.Top - 3, South.Front - 3), new(100.4f, South.Top + 1.9f, South.Front + 12), Stuff.Snow); level.Box(new(24, South.Top - 3, -270), new(24.4f, South.Top + 1.9f, South.Front - 3), Stuff.Snow);
         // In the gully the ice stands out of the land behind it. Boxes follow what can be touched of it.
         var line = Line(); float mouth = South.Gully(South.Front).Middle; for (int i = 0; i < line.Count - 3; i += 3)
         {
@@ -23,6 +27,7 @@ internal sealed class Barrier : Place
         }
     }
 
+    private static float Brink(float x) { var p = new Vector2(x, South.Edge(x)); return Stands(Of(p, Vector2.UnitY, false, South.Gully(South.Front).Middle), South.Top - 1.5f, true, out _); }
     // How far the wall is drawn before its line, so many metres above its foot.
     private readonly float[] _left = new float[430], _right = new float[430];
     /// <summary>Between which places on X the gully is free from wall to wall.</summary>
@@ -36,8 +41,18 @@ internal sealed class Barrier : Place
     }
     /// <summary>The middle of the mouth of the round hole, on the ice.</summary>
     public Vector3 Hole => _hole ??= Even(South.HoleZ, South.Slope(South.HoleZ) + South.HoleHigh); private Vector3? _hole;
-    // The west wall there without its small steps.
-    private Vector3 Even(float z, float y) { float x = 0; for (int i = -2; i <= 2; i++) for (int j = -1; j <= 1; j++) x += Skin(z + i * .5f, true, y + j * .6f).At.X / 15; return new(x, y, z); }
+    // The west wall there without its small steps, on a net of points a quarter of a metre apart that is made once.
+    private float[,]? _even; private const int Broad = 53, Tall = 53;
+    private float[,] Net()
+    {
+        var raw = new float[Broad + 4, Tall + 4]; float low = South.Slope(South.HoleZ) + South.HoleHigh - 6.5f; var line = _line ??= Line(); var near = new List<(Vector2 At, Vector2 Out)>(); for (int i = 0; i < line.Count / 2; i++) if (MathF.Abs(line[i].At.Y - South.HoleZ) < 9 && line[i].At.X is > -200 and < 200) near.Add(line[i]); float mouth = South.Gully(South.Front).Middle;
+        Parallel.For(0, Broad + 4, i => { float z = South.HoleZ + (i - 28) * .25f; var (p, o) = near.MinBy(l => MathF.Abs(l.At.Y - z)); var c = Of(p, o, true, mouth); for (int j = 0; j < Tall + 4; j++) raw[i, j] = p.X + o.X * Stands(c, low + (j - 2) * .25f, true, out _); });
+        var net = new float[Broad, Tall]; for (int i = 0; i < Broad; i++) for (int j = 0; j < Tall; j++) { float x = 0; for (int a = 0; a < 5; a++) for (int b = 0; b < 5; b++) x += raw[i + a, j + b] / 25; net[i, j] = x; } return net;
+    }
+    private Vector3 Even(float z, float y)
+    {
+        var net = _even ??= Net(); float a = Math.Clamp((z - South.HoleZ) * 4 + 26, 0, Broad - 1.001f), b = Math.Clamp((y - South.Slope(South.HoleZ) - South.HoleHigh + 6.5f) * 4, 0, Tall - 1.001f); int i = (int)a, j = (int)b; (a, b) = (a - i, b - j); return new(float.Lerp(float.Lerp(net[i, j], net[i + 1, j], a), float.Lerp(net[i, j + 1], net[i + 1, j + 1], a), b), y, z);
+    }
     private static float Beside(Vector3 at, Vector3 hole) { var off = at - hole; return (off - South.HoleWay * Vector3.Dot(off, South.HoleWay)).Length(); }
     /// <summary>The hole itself: a lip of ice that melted and froze again, and behind it a smooth way that bends off into the dark.</summary>
     private Mesh Bore()
@@ -52,7 +67,7 @@ internal sealed class Barrier : Place
         }
         var rim = new Vector3[around + 1]; for (int i = 0; i <= around; i++) rim[i] = Lip(i / (float)around, 0); Vector3 Start(float u) { float k = u * around; int i = Math.Min((int)k, around - 1); return Vector3.Lerp(rim[i], rim[i + 1], k - i); }
         s.Sheet((u, v) => Lip(u, v), around, 8, (u, v) => new(u * 15, v * 1.2f), (_, v) => new(0, .66f - .3f * v, 0, 1 - .25f * (1 - v)));
-        s.Sheet((u, v) => { float deep = v * 13; var bend = hole + way * deep + new Vector3(0, -.012f * deep * deep, -.030f * deep * deep); var on = bend + Ring(u, Wide(u, v)); return Vector3.Lerp(Start(u), on, South.Smooth(0, .22f, v)); }, around, 26, (u, v) => new(u * 15, 7 + v * 13), (_, v) => new(0, .86f, South.Smooth(.05f, .62f, v), 1 - .6f * v)); return s.Build(Looks.Cliff).Drawn();
+        s.Sheet((u, v) => { float deep = v * 13; var bend = hole + way * deep + new Vector3(0, -.012f * deep * deep, -.030f * deep * deep); var on = bend + Ring(u, Wide(u, v) * (1 - South.Smooth(.86f, 1, v))); return Vector3.Lerp(Start(u), on, South.Smooth(0, .22f, v)); }, around, 26, (u, v) => new(u * 15, 7 + v * 13), (_, v) => new(0, .86f, South.Smooth(.05f, .62f, v), 1 - .6f * v)); return s.Build(Looks.Cliff).Drawn();
     }
     private Mesh? _bore;
     private readonly record struct Column(float Along, float Foot, float Top, float Whole, float Inner, float Calm, float Lift);
@@ -81,18 +96,18 @@ internal sealed class Barrier : Place
         _wall.Clear(); var line = Line(); const int part = 128; float mouth = South.Gully(South.Front).Middle; var hole = Hole; yield return .01f; foreach (float done in Looks.Prepare()) yield return .01f + .09f * done;
         for (int start = 0; start < line.Count - 1; start += part)
         {
-            int count = Math.Min(part, line.Count - 1 - start), first = start; bool near = Enumerable.Range(start, count + 1).Any(k => MathF.Abs(line[k].At.X) < 245); int up = near ? 112 : 56; var at = new Vector3[count + 1, up + 3]; var tone = new Vector4[count + 1, up + 3]; var uv = new Vector2[count + 1, up + 3];
+            int count = Math.Min(part, line.Count - 1 - start), first = start; bool near = Enumerable.Range(start, count + 1).Any(k => MathF.Abs(line[k].At.X) < 245); int up = near ? 112 : 56; var at = new Vector3[count + 1, up + 3]; var tone = new Vector4[count + 1, up + 3]; var uv = new Vector2[count + 1, up + 3]; var open = new bool[count + 1, up + 3];
             Parallel.For(0, count + 1, i =>
             {
                 var (p, o) = line[first + i]; var c = Of(p, o, first + i < line.Count / 2, mouth); var (along, foot, top, whole) = (c.Along, c.Foot, c.Top, c.Whole);
                 for (int j = 0; j < up + 3; j++)
                 {
-                    float v = MathF.Min(1, j / (float)up), y = foot + whole * v; float r = Stands(c, y, near, out var here); if (j > up) { r = r * .7f - (j == up + 1 ? 2.5f : 8); y = top + .15f; }
-                    at[i, j] = new(p.X + o.X * r, y, p.Y + o.Y * r); if (first + i < line.Count / 2 && MathF.Abs(p.Y - hole.Z) < 9 && Beside(at[i, j], hole) < South.HoleWide + .45f) at[i, j] = new(p.X - 3, y, p.Y); if (j == up) at[i, j].Y -= .25f; tone[i, j] = new(j >= up ? 1 : MathF.Max(.8f * South.Smooth(.975f, 1, v), .5f * here.Ledge * South.Smooth(.35f, .8f, v)), here.Blue, 0, j > up ? 1 : here.Shade); uv[i, j] = j <= up ? new(along, y) : new(p.X + o.X * r, p.Y + o.Y * r);
+                    float v = MathF.Min(1, j / (float)up), y = foot + whole * v; float r = Stands(c, y, near, out var here); if (j > up) { r = j == up + 1 ? r * .7f - 2.5f : MathF.Min(r * .7f - 8, -5); y = top + (j == up + 1 ? .15f : -.3f); }
+                    at[i, j] = new(p.X + o.X * r, y, p.Y + o.Y * r); if (first + i < line.Count / 2 && MathF.Abs(p.Y - hole.Z) < 9 && Beside(at[i, j], hole) < South.HoleWide + .3f) open[i, j] = true; if (j == up) at[i, j].Y -= .25f; tone[i, j] = new(j >= up ? 1 : MathF.Max(.8f * South.Smooth(.975f, 1, v), .5f * here.Ledge * South.Smooth(.35f, .8f, v)), here.Blue, 0, j > up ? 1 : here.Shade); uv[i, j] = j <= up ? new(along, y) : new(p.X + o.X * r, p.Y + o.Y * r);
                 }
             });
             var points = new Vertex[(count + 1) * (up + 3)]; var corners = new List<uint>(); for (int i = 0; i <= count; i++) for (int j = 0; j < up + 3; j++) { var du = at[Math.Min(count, i + 1), j] - at[Math.Max(0, i - 1), j]; var dv = at[i, Math.Min(up + 2, j + 1)] - at[i, Math.Max(0, j - 1)]; var n = Vector3.Cross(du, dv); points[i * (up + 3) + j] = new(at[i, j], n.LengthSquared() > 1e-9f ? Vector3.Normalize(n) : new(line[start + i].Out.X, 0, line[start + i].Out.Y), tone[i, j], uv[i, j]); }
-            for (int i = 0; i < count; i++) for (int j = 0; j < up + 2; j++) { uint a = (uint)(i * (up + 3) + j), b = a + (uint)up + 3; corners.Add(a); corners.Add(b); corners.Add(b + 1); corners.Add(a); corners.Add(b + 1); corners.Add(a + 1); } _wall.Add(new Mesh(points, [.. corners]) { Shading = Looks.Cliff }.Drawn()); yield return .1f + .6f * start / line.Count;
+            for (int i = 0; i < count; i++) for (int j = 0; j < up + 2; j++) { if (open[i, j] || open[i + 1, j] || open[i, j + 1] || open[i + 1, j + 1]) continue; uint a = (uint)(i * (up + 3) + j), b = a + (uint)up + 3; corners.Add(a); corners.Add(b); corners.Add(b + 1); corners.Add(a); corners.Add(b + 1); corners.Add(a + 1); } _wall.Add(new Mesh(points, [.. corners]) { Shading = Looks.Cliff }.Drawn()); yield return .1f + .6f * start / line.Count;
         }
         _ground = new(_level.Ground!, (at, n) => { float shore = South.Smooth(1.1f, 2.2f, at.Y + 1.4f * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 13, 3, 51) - .5f)), inland = South.Smooth(-70, -100, at.Z + 14 * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 17, 3, 52) - .5f)); float drift = South.Smooth(.52f, .72f, SeededNoise.Fractal(new Vector2(at.X / 15, at.Z / 6), 3, 53)); return new(MathF.Max(inland, shore * drift * South.Smooth(.62f, .82f, n.Y)), South.Slick(at.X, at.Z), 0, 1); }) { Shading = Looks.Land }; _level.GroundDrawn = true; yield return .8f; _bore = Bore(); yield return .8f;
         // The volcano: a wide shield, a steeper cone on it, and ridges that the snow leaves bare.

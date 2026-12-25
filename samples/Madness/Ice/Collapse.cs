@@ -27,7 +27,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Stars.Clear(); _breath = null; Towers.Clear(); Front = float.NaN; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17 && MathF.Abs(z - South.HoleZ) > 13) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
+        _level = level; Stars.Clear(); _breath = null; Towers.Clear(); Front = float.NaN; _closed = false; _powder = null; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17 && MathF.Abs(z - South.HoleZ) > 13) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
         foreach (var tower in Towers)
         {
             // It stands half out of the wall, where one can see it, before it breaks.
@@ -65,20 +65,14 @@ internal sealed class Collapse(Barrier barrier) : Place
         }
         tower.Crack = [.. list];
     }
-    private Mesh? _gap;
+    private Mesh? _gap; private bool _closed;
     private static readonly Vector3[]?[] _hulls = new Vector3[4][];
     private static Vector3[] Hull(uint kind) => _hulls[kind] ??= FloeShape.Corners(new(.86f, 1, .86f), kind * 41 + 40);
     public void Begin(float z) => Front = z;
-    /// <summary>The head of the gully after all has come down: broken ice from wall to wall, as high as a man's belt. One looks over it and does not go down again.</summary>
-    public void Close()
-    {
-        const float line = -411; if (Towers.Exists(t => t.At.Z < line + 3)) return; var (middle, half) = South.Gully(line); int n = (int)(half * 2 / 1.7f) + 2;
-        for (int i = 0; i < n; i++)
-        {
-            float x = middle - half - 1 + i * 1.7f, z = line + 1.4f * (SeededNoise.At(i, 5, 0, 401) - .5f); var tower = new Tower { At = new(x, South.Height(x, z), z), Size = 1.18f + .34f * SeededNoise.At(i, 6, 0, 401), Seed = (uint)i + 60, Turn = i * 2.3f, Lies = true }; tower.From = tower.At; Towers.Add(tower);
-            var pose = Pose(tower, Bed(tower), 1.2f); _level.Solid([RigidShape.Convex(ConvexHull.FromPoints([.. Hull(tower.Seed % 4).Select(p => Vector3.Transform(p, pose) - tower.At)]))], tower.At, null, Stuff.Ice);
-        }
-    }
+    /// <summary>It is over. What has not fallen lies too, and the powder still stands over the gully for a while.</summary>
+    public void Close(World world) { if (_closed) return; (_closed, Front) = (true, float.NaN); foreach (var t in Towers) if (!t.Lies) (t.Lies, t.Age, t.Fell) = (true, Warning + Falling + 1, world.Tick - 9000); }
+    private static readonly ParticleEffect Powder = new() { Capacity = 260, Rate = 9, Duration = 70, Lifetime = new(14, 26), Shape = ParticleShape.Box, ShapeSize = new(16, 6, 110), Direction = Vector3.UnitY, Spread = .5f, Speed = new(1.2f, 3.4f), Drag = .1f, Size = new(12, 22), SizeCurve = new(.5f, 1, 1.6f, 2.2f), Opacity = new(0, .5f, .3f, 0), StartColor = new(.86f, .90f, .95f), EndColor = new(.88f, .91f, .95f), Look = ParticleLook.Puff };
+    private ParticleEmitter? _powder;
     /// <summary>Begin again after a fall of the player. What lay across the way is there from the start then.</summary>
     public override void Tick(World world)
     {
@@ -133,6 +127,7 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (_closed) { _powder ??= new(Powder, 5, new(-3, South.Top - 4, -255), sight.Seconds - 20); _powder.Wind = new(world.Air.Wind.X, 0, world.Air.Wind.Y); _powder.Advance(sight.Seconds); _powder.Draw(scene); }
         if (_ice.Length == 0 || sight.Eye.Z > -20 && float.IsNaN(Front)) return; var list = new List<Instance>[] { [], [], [], [] }; float floor = South.Height(Island.X, Island.Z);
         if (_island != null) scene.Batches.Add(new(_island, [new(Matrix4x4.CreateTranslation(Island.X, floor + 3.6f, Island.Z), Piece)]) { StaticTransforms = true, Id = "ice_tower" });
         foreach (var tower in Towers)

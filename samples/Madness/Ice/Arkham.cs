@@ -32,6 +32,8 @@ internal sealed class Arkham(Vector3 at) : Place
     public Vector3 Now { get; private set; }
     private float _turn, _pace; private Vector3 _was; private float _wasTurn; private bool _sails; private int _puffs; private ParticleEmitter? _smoke, _steam;
     private static Vector3 Funnel(Vector3 now, float turn) { var (s, c) = Exact.SinCos(turn); return now + new Vector3(12.85f * c, Deck + 8, -12.85f * s); }
+    /// <summary>She has come in to the edge of the ice and waits.</summary>
+    public void Wait(Vector3 where) => Now = _was = where;
     /// <summary>She turns her bow to the open sea and goes.</summary>
     public void Sail() => _sails = true;
     /// <summary>One blast of her horn. Whoever is far away sees the steam before the sound arrives.</summary>
@@ -41,7 +43,7 @@ internal sealed class Arkham(Vector3 at) : Place
         (_was, _wasTurn) = (Now, _turn); if (!_sails) return; _pace = MathF.Min(3.4f, _pace + .10f * World.Dt); _turn = MathF.Min(1.75f, _turn + _pace * .0135f * World.Dt); var (s, c) = Exact.SinCos(_turn); Now += Exact.Scale(new Vector3(-c, 0, s), _pace * World.Dt);
     }
     private static readonly ParticleEffect Coal = new() { Capacity = 220, Rate = 5.5f, Lifetime = new(18, 30), Shape = ParticleShape.Sphere, ShapeSize = new(.5f), Direction = Vector3.UnitY, Spread = .22f, Speed = new(1.6f, 2.6f), Gravity = new(0, -.02f, 0), Drag = .12f, Size = new(1.7f, 2.6f), SizeCurve = new(.5f, 1.6f, 3.4f, 6.0f), Opacity = new(.75f, .42f, .20f, 0), StartColor = new(.10f, .095f, .09f), EndColor = new(.36f, .36f, .37f), Look = ParticleLook.Puff };
-    private static readonly ParticleEffect Steam = new() { Capacity = 120, Rate = 34, Duration = 1.9f, Lifetime = new(3, 6.5f), Shape = ParticleShape.Sphere, ShapeSize = new(.35f), Direction = Vector3.UnitY, Spread = .3f, Speed = new(5, 9), Drag = .9f, Size = new(1.6f, 2.8f), SizeCurve = new(.4f, 1.3f, 2.2f, 3.2f), Opacity = new(.9f, .7f, .35f, 0), StartColor = new(.95f, .95f, .95f), EndColor = new(.9f, .92f, .95f), Look = ParticleLook.Puff };
+    private static readonly ParticleEffect Steam = new() { Capacity = 120, Rate = 34, Duration = 1.9f, Lifetime = new(3, 6.5f), Shape = ParticleShape.Sphere, ShapeSize = new(.35f), Direction = Vector3.UnitY, Spread = .3f, Speed = new(11, 19), Drag = .8f, Size = new(3.4f, 6), SizeCurve = new(.4f, 1.4f, 2.3f, 3.2f), Opacity = new(1, .85f, .5f, 0), StartColor = new(.95f, .95f, .95f), EndColor = new(.9f, .92f, .95f), Look = ParticleLook.Puff };
 
     public override void Lay(World world, Level level)
     {

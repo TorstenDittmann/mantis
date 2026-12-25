@@ -73,6 +73,8 @@ internal static class South
         // The snow already rises toward the entrance of the gully, so that there is no step in front of it.
         if (z < -108) low = MathF.Max(low, float.Lerp(low, Slope(z) + .1f, Smooth(half + 14, half + 3, MathF.Abs(x - middle)))); if (z > edge + 13) return low; if (z > edge - 1.5f + (MathF.Max(.3f, float.Lerp(1, .42f, Inner(x, Front)) * (WallShape.Foot(x) - 3 * Inner(x, Front))) - .3f) * Smooth(half + 1, half + 9, MathF.Abs(x - middle))) return low;
         float inside = 1 - Smooth(half - 1, half + 1.5f, MathF.Abs(x - middle)), top = Plateau(x, z);
+        // Behind the round hole the land is hollow, else a sheet of snow would stand in it. The wall and its top hide that from every place where one can stand.
+        if (x < middle - half - .2f && x > middle - half - 24 && MathF.Abs(z - HoleZ + 5) < 13) return Slope(z) - 9;
         return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + Kick(z + .12f * x, -186) + Kick(z - .10f * x, -248) + Kick(z + .05f * x, -346) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
     }
     /// <summary>The top of the barrier: a plain of wind-packed snow that rises slowly inland.</summary>
