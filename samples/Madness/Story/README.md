@@ -85,7 +85,7 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 Three small things that only he has. They come back later, and nobody says what they mean. Please do not add a line to them.
 
-- **The red scarf** (`Knitted.cs`). His mother has knitted it, and Juno wears it: `Knitted.On` hangs it on the bone of her neck wherever a dog with the id `juno` is drawn. In chapter 10 it lies around his own neck (`Knitted.Laid`). A chapter in which she runs needs `Knitted.Pack`.
+- **The red scarf** (`Knitted.cs`). His mother has knitted it, and Juno wears it: `Knitted.On` hangs it on the bone of her neck wherever a dog with the id `juno` is drawn. In chapter 10 it lies around his own neck (`Knitted.Laid`): it falls once, as cloth, onto the coat that he really wears, while the chapter loads. A chapter in which she runs needs `Knitted.Pack`.
 - **The biscuit** (`Biscuit.cs`). In chapter 4 one breaks it in two for her, and she does not take it. One half lies at the wall of the dogs in chapter 6, the other before her nose in chapter 10.
 - **The pencil** (`Desk.Pencil(bitten: true)`). It is chewed and has a thread of the scarf around it. It lies beside the book as long as the book is his, then in his pockets, and from then on beside Dyer's.
 

@@ -61,7 +61,9 @@ internal sealed class Wrapped(Matrix4x4 pose)
             }
             _plaster = strips.Build(Looks.Canvas);
             // The scarf that the dog has worn, and before her nose the half of a biscuit that was in his pocket.
-            _scarf = Knitted.Laid(from, axis, up, .165f, .30f); var nose = _dog.Bones[HoundBody.Skull].Translation; var dog = Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At); _half = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(Vector3.Transform(nose + Vector3.Transform(new Vector3(0, .30f, 0), _dog.Bones[HoundBody.Skull].Rotation), dog));
+            Matrix4x4.Invert(pose, out var within); float Below(Vector3 p) { var q = Vector3.Transform(p, within); return Abs(q.X) < .315f && Abs(q.Z) < 1.2f ? pose.M42 + Deck : pose.M42; }
+            foreach (var made in Knitted.Laid(from, axis, up, limbs, Below, Vector3.Cross(up, axis).X > 0 ? 1 : -1)) { _scarf = made; yield return .95f; }
+            var nose = _dog.Bones[HoundBody.Skull].Translation; var dog = Matrix4x4.CreateRotationY(-_dog.Place.Turn) * Matrix4x4.CreateTranslation(_dog.Place.At); _half = Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(Vector3.Transform(nose + Vector3.Transform(new Vector3(0, .30f, 0), _dog.Bones[HoundBody.Skull].Rotation), dog));
         }
         // Whoever comes back later finds it as it was left.
         for (int i = 0; i < 240 && _share == 1; i++) { Tick(1); if (i % 3 == 2) yield return .99f; }
