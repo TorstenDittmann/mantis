@@ -10,7 +10,13 @@
     "../Assets/Great/saru-middle.cast": "great/saru.cs",
     "../Assets/Great/saru-far.cast": "great/saru.cs",
     "../Assets/Great/troop-near.cast": "great/saru.cs",
-    "../Assets/Great/troop-middle.cast": "great/saru.cs"
+    "../Assets/Great/troop-middle.cast": "great/saru.cs",
+    "../Assets/Great/wings-near.cast": "great/tengu.cs",
+    "../Assets/Great/wings-middle.cast": "great/tengu.cs",
+    "../Assets/Great/wings-far.cast": "great/tengu.cs",
+    "../Assets/Great/tengu-near.cast": "great/tengu.cs",
+    "../Assets/Great/tengu-middle.cast": "great/tengu.cs",
+    "../Assets/Great/tengu-far.cast": "great/tengu.cs"
   },
   "surfaces": {
     "great_skin": {
@@ -30,6 +36,12 @@
     },
     "great_robe": {
       "source": "great/robe.glsl"
+    },
+    "great_feather": {
+      "source": "great/feather.glsl"
+    },
+    "great_crow": {
+      "source": "great/crow.glsl"
     }
   }
 }
