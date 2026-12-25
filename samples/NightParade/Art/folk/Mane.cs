@@ -169,10 +169,10 @@ static class Mane
                 float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = 13.4f + 5.2f * Sin(t * 2.25f) - 2.5f * t, tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
                 var way = Vector3.Normalize(new Vector3(s * (.35f + .9f * t), .85f - 1.15f * t - .35f * off, .22f) + new Vector3(R(-.25f, .25f), R(-.25f, .25f), 0)); float l = R(.0070f, .0110f) * (1 - .3f * t); var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; var q = p + way * (l * u) + new Vector3(s * .25f, -.3f, 0) * (l * u * u * .6f); float e = d(q); line[k] = k == 0 ? p - n * .0004f : q + n * (Max(.0003f + .0006f * u, e) - e); } Tube(line, R(.00026f, .00036f) * MathF.Sqrt(Who.Is.BrowThick), p, false, dice.NextSingle());
             }
-            foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 62 : 34); i++)
+            foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 84 : 34); i++)
             {
                 float x = R(-10.5f, 12.4f), y = upper ? Head.Upper(x) : Head.Lower(x); var e = Head.Eye with { X = Head.Eye.X * s }; float r = Head.Ball + .75f; var q = new Vector3(s * x, y + (upper ? .1f : -.1f), 0); q.Z = Sqrt(Max(4, r * r - x * x - y * y)); var p = (e + q) / 1000; float l = (upper ? R(.0042f, .0062f) : R(.0022f, .0034f)) * (.7f + .3f * Smooth(-10, 6, x)); var forward = Vector3.Normalize(q with { Y = 0 });
-                var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; line[k] = p + (forward * (u - .15f * u * u) + new Vector3(s * (x * .035f + R(-.03f, .03f)), upper ? -.55f + .55f * u : -.35f * u, 0) * u) * l; } Tube(line, .00008f, p, true, dice.NextSingle());
+                var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; line[k] = p + (forward * (u - .15f * u * u) + new Vector3(s * (x * .035f + R(-.03f, .03f)), upper ? -.55f + .55f * u : -.35f * u, 0) * u) * l; } Tube(line, upper ? .00013f : .00008f, p, true, dice.NextSingle());
             }
         });
         var part = new Part("bristles", new() { At = [.. pos.Select(p => p + lift)], Normal = [.. normal], Uv = [.. uv], Index = [.. ix] }).On(bone); for (int i = 0; i < pos.Count; i++) part.Paint[i] = new(lash[i] ? 1 : 0, 0, 0, 1);

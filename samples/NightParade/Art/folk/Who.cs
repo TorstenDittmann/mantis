@@ -56,12 +56,12 @@ sealed record Who
     }
 
     /// <summary>The first bride. She is the measure, so nothing is moved.</summary>
-    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f };
+    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f, Folds = .72f, Lines = .7f, Spots = .4f };
 
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
     public static Who Chiyo => new()
     {
-        Name = "chiyo", Seed = 17, Hair = Cut.Nape, Brow = 3, Loose = 1.6f, Brows = 620, BrowThick = 1.15f,
+        Name = "chiyo", Seed = 17, Hair = Cut.Bun, Brow = 2, Loose = 2.6f, Brows = 620, BrowThick = 1.15f,
         Bone =
         [
             (new(0, -104, 4), 26, new(0, 4.5f, -.5f)), (new(30, -98, -22), 24, new(-1.5f, 4, 1)), (new(48, -82, -50), 24, new(-1.5f, 3, 0)), // a short chin and a small jaw
@@ -209,7 +209,7 @@ sealed record Who
     /// <summary>His daughter Suzu, 8. Polite and stubborn: a broad brow, full cheeks, a mouth that is kept shut.</summary>
     public static Who Suzu => new()
     {
-        Name = "suzu", Seed = 8, Hair = Cut.Nape, Hairs = 11000, Brow = -2, Loose = 2.0f, Brows = 380, BrowThick = .9f,
+        Name = "suzu", Seed = 8, Hair = Cut.Short, Hairs = 11000, Brow = -4, Loose = 2.0f, Brows = 380, BrowThick = .9f,
         Bone =
         [
             (new(0, -104, 4), 30, new(0, 15, -1)), (new(30, -98, -22), 26, new(-2, 13, 1)), (new(48, -82, -50), 28, new(-4, 9, 3)), (new(42, -48, -12), 22, new(4.5f, 1, 5)), (new(48, -64, -26), 18, new(3.5f, 2, 3)), (new(55, -20, -26), 18, new(-1, 0, 1)), // cheeks from ear to ear
