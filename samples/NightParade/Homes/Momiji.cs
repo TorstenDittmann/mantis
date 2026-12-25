@@ -22,7 +22,7 @@ internal static class Momiji
     /// <summary>How far the fronts stand from the middle of the road. The channel lies before the northern ones.</summary>
     public const float Northern = 3.25f, Southern = 2.75f;
     private sealed record Lot(Townhouse House, Homestead At);
-    private static Lot North(float s, Townhouse h) => new(h, Stand(s, -Northern - h.Z, 1)); private static Lot South(float s, Townhouse h) => new(h, Stand(s, Southern + h.Z, 3));
+    private static Lot North(float s, Townhouse h) { h.Channel = true; return new(h, Stand(s, -Northern - h.Z, 1)); } private static Lot South(float s, Townhouse h) => new(h, Stand(s, Southern + h.Z, 3));
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = On(s, l) with { Y = 0 }, Turn = Toward(quarters) };
     private static readonly Homestead Forge = Stand(52.9f, Southern + 1.6f, 3);
 
@@ -49,19 +49,27 @@ internal static class Momiji
             var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"house-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, round);
             if (h.Opens)
             {
-                int bay = Array.IndexOf(h.Front, Door); _hinge = Vector3.TransformNormal(Vector3.UnitX, at); _gap = lot.At.On(-h.X + bay * Townhouse.Ken + .16f, 0, h.Z); _fact = "door." + name;
+                int bay = Array.IndexOf(h.Front, Door); _seed = name; _hinge = Vector3.TransformNormal(Vector3.UnitX, at); _gap = lot.At.On(-h.X + bay * Townhouse.Ken + .16f, 0, h.Z); _fact = "door." + name;
                 Lazy<(Maker Shell, Maker Day, Maker Night)> leaf = new(() => { Maker shell = new() { At = at }, day = new() { At = at }, night = new() { At = at }; h.Coarse = false; h.Leaf(shell, day, night, bay, 0); return (shell, day, night); });
                 _leaf = Of("leaf", () => (leaf.Value.Shell, new())); _leafDay = Of("leaf-day", () => (leaf.Value.Day, new())); _leafNight = Of("leaf-night", () => (leaf.Value.Night, new())); _hall = Of("hall", () => { var m = new Maker { At = at }; Behind.Hall(m, -h.X + bay * Townhouse.Ken, h.Z); return (m, new()); }); _behind = Of("behind", () => { var m = new Maker { At = at }; Behind.Shape(m, -h.X + bay * Townhouse.Ken, h.Z, h.Seed); return (m, new()); });
             }
             _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker { At = at }; h.Shade(m); return (m, new()); });
         }
-        private readonly float Round; private readonly House? _leaf, _leafDay, _leafNight, _behind, _hall; private readonly Vector3 _hinge, _gap; private readonly string _fact = ""; private float _open, _seen;
+        private readonly float Round; private readonly House? _leaf, _leafDay, _leafNight, _behind, _hall; private readonly Vector3 _hinge, _gap; private readonly string _fact = ""; private float _open, _seen; private int _seed;
         /// <summary>The door that somebody opens by a hand's breadth when one knocks: the fact "door.HOUSE" = "ajar". "open" pushes it wide.</summary>
         private void Ajar(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
             float wish = game.Fact(_fact) switch { "ajar" => .15f, "open" => .78f, _ => 0 }; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
             _leaf!.Draw(canvas, at, RenderPass.Color, true); (lit ? _leafNight : _leafDay)!.Draw(canvas, at, RenderPass.Color, true, light: lit ? glow : 1); if (_open == 0) return;
-            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f) _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * -.72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
+            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f) { _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); Somebody(canvas, game); } canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * .72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
+        }
+        private static readonly string[] Neighbours = ["sada", "gonta", "wife", "jinbei", "otama"]; private string _voice = ""; private float _said;
+        /// <summary>Whoever is not somewhere else just now looks through the gap.</summary>
+        private void Somebody(Canvas canvas, ProjectGame game)
+        {
+            var guests = game.Running is Tale.Wake ? Tale.Wake.Of(game).Guests : []; string? who = null; for (int i = 0; i < Neighbours.Length && who == null; i++) { string id = Neighbours[(i + _seed) % Neighbours.Length]; if (Folk.People.Has(id) && !guests.Any(g => g.Id == id) && !game.Souls.Any(s => s.Here && s.Id == id)) who = id; }
+            if (who == null) return; if (game.Voice != _voice) (_voice, _said) = (game.Voice, canvas.Time); var inside = -Vector3.Cross(_hinge, Vector3.UnitY); var feet = _gap + _hinge * .015f + inside * .30f; var ahead = Vector3.Normalize(canvas.Eye - feet with { Y = canvas.Eye.Y }); if (Vector3.Dot(ahead, -inside) < .5f) ahead = -inside;
+            Folk.People.Draw(canvas, new(who, feet, Vector3.Normalize(ahead - inside), canvas.Eye, false, game.VoiceTicks > 0 ? _voice : null, canvas.Time - _said, .10f));
         }
         public void Draw(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
@@ -101,7 +109,7 @@ internal static class Momiji
         if (mourns) { Feast.Draw(canvas, wake); if (game.Fact("wake.board") == "") Named.Draw(canvas, wake); if (Vector3.Distance(canvas.Eye, wake.Translation) < 40) { Bowl[game.Fact("wake.rice") == "" ? 0 : 1].Draw(canvas, wake); Candle[burnt].Draw(canvas, wake); } }
         if (mourns && Vector3.Distance(canvas.Eye, wake.Translation) < 60)
         {
-            for (int i = 0; i < Street.Lanterns.Length; i++) { bool white = Street.Lanterns[i].White; var p = Vector3.Transform(Street.Hang(i), Along) + Zero; float t = canvas.Time + i * 1.7f; (white ? Paper : Burning).Draw(canvas, Matrix4x4.CreateTranslation(0, -.4f, 0) * Matrix4x4.CreateRotationZ(.03f * Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(p + new Vector3(0, .4f, 0)), RenderPass.Color, true, 60 + i, hour is > 8 and < 16.5f ? .02f : glow); if (hour is < 8 or > 16.5f) canvas.Lights.Add(LocalLight.Point(p, (white ? new Vector3(1, .72f, .44f) : new Vector3(1, .56f, .24f)) * .30f * (1 + .05f * Sin(t * 9)), 6, i < 1) with { Scatter = .3f, Falloff = 1.4f }); }
+            for (int i = 0; i < Street.Lanterns.Length; i++) { bool white = Street.Lanterns[i].White; var p = Vector3.Transform(Street.Hang(i), Along) + Zero; float t = canvas.Time + i * 1.7f; (white ? Paper : Burning).Draw(canvas, Matrix4x4.CreateTranslation(0, -.4f, 0) * Matrix4x4.CreateRotationZ(.03f * Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(p + new Vector3(0, .4f, 0)), RenderPass.Color, true, 60 + i, hour < 16.5f && hour > (white ? 8 : 6.7f) ? .02f : glow); if (hour is > 16.5f || hour < (white ? 8 : 6.7f)) canvas.Lights.Add(LocalLight.Point(p, (white ? new Vector3(1, .72f, .44f) : new Vector3(1, .56f, .24f)) * .30f * (1 + .05f * Sin(t * 9)), 6, i < 1) with { Scatter = .3f, Falloff = 1.4f }); }
             if (Vector3.Distance(canvas.Eye, wake.Translation) < 24) { if (_burnt != burnt) { _burnt = burnt; _smoke = null; } var incense = Vector3.Transform(Street.Smoke, Along) + Zero; foreach (var one in _smoke ??= [new(EffectLibrary.Smoke(.030f, .6f).Layers[0].Effect, 21, incense, 0), new(EffectLibrary.Flames(.035f), 23, Vector3.Transform(Street.Wick, Along) + Zero - new Vector3(0, .0125f * burnt, 0), 0)]) { one.Advance(canvas.Time); one.Draw(canvas.Scene); } }
         }
         foreach (var (what, s, l) in Parts) what.Draw(canvas, Along * Matrix4x4.CreateTranslation(On(s, l))); Smithy.Draw(canvas, Forge.Place);

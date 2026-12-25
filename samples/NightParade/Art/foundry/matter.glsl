@@ -69,6 +69,6 @@ void surface(inout Surface s, SurfaceInput i) {
     float turns = min(.5 * (dot(nx, nx) + dot(ny, ny)), .22); rough = sqrt(sqrt(rough * rough * rough * rough + turns));
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z); s.alpha = 1.;
     // Thick clouds and long fibres of paper let less light through.
-    if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.2, .45, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
+    if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.03, .68, smoothstep(.15, .95, high)) * mix(1., .55, dirt);
     if (upon.x > .5) s.translucency *= mix(1.25, .30, smoothstep(.15, .95, high)) * mix(1., .8, dirt);
 }
