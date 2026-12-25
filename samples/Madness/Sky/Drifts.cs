@@ -14,7 +14,7 @@ internal sealed class Drifts
     private static readonly RigidFilter Still = new() { Dynamic = false, Kinematic = false };
     private static readonly RigidShape Finger = RigidShape.Sphere(.07f);
     private sealed class Tile { public readonly float[] Stands = new float[Side * Side]; public float[]? Lies, Wanted; public Mesh? Mesh; public bool Any, Stale = true; public Vector3 Low, High; }
-    private readonly Dictionary<(int, int), Tile> _tiles = []; private readonly List<(int, int)> _near = []; private Level? _level; private Vector2 _way; private int _turn, _seen; private (int, int) _middle = (int.MinValue, 0);
+    private readonly Dictionary<(int, int), Tile> _tiles = []; private readonly List<(int, int)> _near = []; private Level? _level; private Vector2 _way; private int _turn, _seen; private (int, int) _middle = (int.MinValue, 0); private int _wide = 1; private float _long = 1;
 
     /// <summary>Goes up whenever snow piles up or blows away somewhere.</summary>
     public int Changes { get; private set; }
@@ -29,19 +29,19 @@ internal sealed class Drifts
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {
         if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
-        if (_level != world.Level) { if (_level == null) Stock.Passing(() => { _tiles.Clear(); _near.Clear(); _level = null; }); _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; }
+        if (_level != world.Level) { _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = world.Level.Storm is { } storm ? Vector2.Normalize(storm.Way) : speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; _wide = world.Level.Storm != null ? 2 : 1; _long = world.Level.Storm?.Long ?? 1; }
         const float wide = Side * Cell; var here = ((int)MathF.Floor(eye.X / wide), (int)MathF.Floor(eye.Z / wide)); _seen++;
         if (here != _middle)
         {
-            _middle = here; _near.Clear(); for (int j = -reach - 1; j <= reach + 1; j++) for (int i = -reach - 1; i <= reach + 1; i++) _near.Add((here.Item1 + i, here.Item2 + j));
-            _near.Sort((a, b) => Far(a).CompareTo(Far(b))); foreach (var key in _tiles.Keys.Where(k => Far(k) > (reach + 3) * (reach + 3) * 2).ToArray()) _tiles.Remove(key);
+            _middle = here; _near.Clear(); for (int j = -reach - _wide; j <= reach + _wide; j++) for (int i = -reach - _wide; i <= reach + _wide; i++) _near.Add((here.Item1 + i, here.Item2 + j));
+            _near.Sort((a, b) => Far(a).CompareTo(Far(b))); foreach (var key in _tiles.Keys.Where(k => Far(k) > (reach + 2 + _wide) * (reach + 2 + _wide) * 2).ToArray()) _tiles.Remove(key);
             int Far((int X, int Z) t) => (t.X - here.Item1) * (t.X - here.Item1) + (t.Z - here.Item2) * (t.Z - here.Item2);
         }
         // New tiles a few at a time, the closest first, and one old tile a frame to see what was built or broken since.
         int budget = now ? int.MaxValue : _seen < 20 ? 24 : 2;
         foreach (var key in _near) { if (budget <= 0) break; if (_tiles.ContainsKey(key)) continue; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); budget--; }
         if (!now && _near.Count > 0 && _tiles.TryGetValue(_near[_turn++ % _near.Count], out var old) && Feel(land, world.Level, _near[(_turn - 1) % _near.Count], old))
-            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
+            for (int j = -_wide; j <= _wide; j++) for (int i = -_wide; i <= _wide; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
         int works = now ? int.MaxValue : _seen < 20 ? 24 : 2;
         foreach (var key in _near)
         {
@@ -65,10 +65,10 @@ internal sealed class Drifts
         return changed;
     }
 
-    // The nine tiles whose solids reach into this one.
+    // The tiles whose solids reach into this one: nine, or twenty-five after a storm.
     private Tile[]? Around((int X, int Z) key)
     {
-        var all = new Tile[9]; for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { if (!_tiles.TryGetValue((key.X + i - 1, key.Z + j - 1), out var t)) return null; all[j * 3 + i] = t; } return all;
+        int n = _wide * 2 + 1; var all = new Tile[n * n]; for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { if (!_tiles.TryGetValue((key.X + i - _wide, key.Z + j - _wide), out var t)) return null; all[j * n + i] = t; } return all;
     }
 
     private void Pile(Level level, (int X, int Z) key, Tile[] around, Tile tile)
@@ -76,16 +76,17 @@ internal sealed class Drifts
         tile.Stale = false; const int across = Side + 1; var lies = new float[across * across]; tile.Wanted = lies; bool any = false; foreach (var t in around) foreach (float h in t.Stands) if (h > 0) { any = true; break; }
         if (any)
         {
-            float Stands(float x, float z) { int i = Math.Clamp((int)MathF.Floor(x + .5f) + Side, 0, Side * 3 - 1), j = Math.Clamp((int)MathF.Floor(z + .5f) + Side, 0, Side * 3 - 1); return around[j / Side * 3 + i / Side].Stands[j % Side * Side + i % Side]; }
+            int n = _wide * 2 + 1, reach = _wide == 1 ? 21 : 45;
+            float Stands(float x, float z) { int i = Math.Clamp((int)MathF.Floor(x + .5f) + Side * _wide, 0, Side * n - 1), j = Math.Clamp((int)MathF.Floor(z + .5f) + Side * _wide, 0, Side * n - 1); return around[j / Side * n + i / Side].Stands[j % Side * Side + i % Side]; }
             var (wx, wz) = (_way.X, _way.Y); var raw = new float[(across + 2) * (across + 2)];
             for (int j = -1; j <= across; j++) for (int i = -1; i <= across; i++)
             {
                 float most = 0;
                 // Upwind of this point something keeps the wind off: the tail, which grows narrower the further it reaches.
-                for (int s = 0; s < 21; s++)
+                for (int s = 0; s < reach; s++)
                 {
-                    float x = i - wx * s, z = j - wz * s, off = .8f + s * .13f, h = Stands(x, z) * .4f + (Stands(x - wz * off, z + wx * off) + Stands(x + wz * off, z - wx * off)) * .3f; if (h <= 0) continue;
-                    float t = s * Cell / (h * 3.4f + .3f); if (t < 1) most = MathF.Max(most, h * .42f * MathF.Pow(1 - t, 1.4f) * (.6f + .4f * MathF.Min(1, t * 5)));
+                    float x = i - wx * s, z = j - wz * s, off = .8f + s * .13f / _long, h = Stands(x, z) * .4f + (Stands(x - wz * off, z + wx * off) + Stands(x + wz * off, z - wx * off)) * .3f; if (h <= 0) continue;
+                    float t = s * Cell / MathF.Min((h * 3.4f + .3f) * _long, (reach + 2) * Cell); if (t < 1) most = MathF.Max(most, h * .42f * MathF.Pow(1 - t, 1.4f) * (.6f + .4f * MathF.Min(1, t * 5)));
                 }
                 // Downwind of it something stops the snow: the bank, with a gap that the eddy keeps clean.
                 for (int s = 1; s < 9; s++)

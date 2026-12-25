@@ -10,7 +10,7 @@ internal sealed class Drips
 {
     internal enum Kind { Pillar, Slim, Twins, Icicle, Cluster, Curtain, Straw, Candle, Block }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone, int Id);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly Dictionary<Kind, Mesh[]> Meshes = Stock.Passing(new Dictionary<Kind, Mesh[]>());
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
 
     /// <summary>Place one. Pillars and candles stand on their foot, and everything else hangs from its root. Models are one metre high, and a pillar is .2 metres wide at its waist.</summary>
     public void Put(Kind kind, Vector3 at, float turn, float high, float wide, float pale = 1, int id = -1)
@@ -40,14 +40,15 @@ internal sealed class Drips
             case Kind.Twins: return Body(t => Spread(t, .075f, .10f, .13f), 0, 1, .32f, 31, 1, .02f).Join(Body(t => Spread(t, .05f, .09f, .10f), 0, 1, .28f, 32, .8f, .03f).Move(new(.15f, 0, .04f)), .03f).Join(Body(t => Spread(t, .038f, .07f, .08f), 0, 1, .24f, 33, .8f, .03f).Move(new(-.09f, 0, .13f)), .03f);
             case Kind.Icicle: return Spike(Vector3.Zero, .96f, .10f, 71);
             case Kind.Cluster: { Sculpture? some = null; for (int i = 0; i < 11; i++) { var (s, c) = SinCos(i * 2.4f + 1); float off = .055f * MathF.Sqrt(i) * 1.5f, l = (.96f - .06f * i) * (.45f + .55f * Maker.Hash(i, 14)); var next = Spike(new(c * off, 0, s * off), i == 0 ? .96f : l, .030f + .03f * Maker.Hash(i, 15), (uint)(80 + i)); some = some == null ? next : some.Join(next, .035f); } return some!; }
-            case Kind.Curtain: return Sculpture.Of(p => { float t = -p.Y, hem = .55f + .30f * Noise(p.X * 1.5f, 0, 3, 91) + .10f * Noise(p.X * 7, 0, 5, 92), fold = .085f * SinCos(p.X * 15 + 2 * Noise(p.X * 2, p.Y * .6f, 0, 93)).Sin * (.35f + .65f * MathF.Min(1, t * 1.6f)); return MathF.Max(MathF.Max(MathF.Abs(p.Z - fold) * .55f - (.011f + .010f * MathF.Max(0, .3f - t) + .006f * Noise(p.X * 3, p.Y * 30, 0, 94)), t - hem), MathF.Max(MathF.Abs(p.X) - .48f * (1 - .5f * t * t), p.Y - .03f)); }, new(-.5f, -1, -.16f), new(.5f, .04f, .16f), 1.5f);
+            // A curtain grows along the way that water runs down the roof: nothing at its ends, longest near one of them, and each fold ends in a tip of its own.
+            case Kind.Curtain: return Sculpture.Of(p => { float t = -p.Y, side = Math.Clamp((p.X + .48f) / .96f, 0, 1), hem = MathF.Pow(side, .8f) * MathF.Pow(1 - side, 1.5f) * 2.9f * (.72f + .30f * Noise(p.X * 3, 0, 3, 91)) + .13f * MathF.Pow(MathF.Abs(SinCos(p.X * 7.5f + Noise(p.X * 2, 0, 0, 93)).Sin), 5) * MathF.Min(1, side * (1 - side) * 9), fold = .105f * SinCos(p.X * 15 + 2 * Noise(p.X * 2, p.Y * .6f, 0, 93)).Sin * (.35f + .65f * MathF.Min(1, t * 1.6f)); return MathF.Max(MathF.Max(MathF.Abs(p.Z - fold) * .55f - (.011f + .010f * MathF.Max(0, .3f - t) + .006f * Noise(p.X * 3, p.Y * 30, 0, 94)), t - hem), MathF.Max(MathF.Abs(p.X) - .48f, p.Y - .30f)); }, new(-.5f, -1, -.18f), new(.5f, .33f, .18f), 1.5f);
             case Kind.Straw: { Sculpture? some = null; for (int i = 0; i < 9; i++) { var (s, c) = SinCos(i * 2.4f); float off = .10f * MathF.Sqrt(i), l = .30f + .66f * Maker.Hash(i, 17); var next = Sculpture.Capsule(new(c * off, .02f, s * off), new(c * off, -l, s * off), .0085f, .0065f); some = some == null ? next : some.Join(next); } return some!; }
             // A piece of the roof, with a stump of dripstone on it.
             case Kind.Block: return Sculpture.Box(new(1, .62f, .84f), .10f).Rough(.16f, .5f, 3, 5).Join(Spike(new(.12f, -.24f, .05f), .30f, .10f, 64), .06f);
             default: return Body(t => t > .7f ? .13f * MathF.Sqrt(MathF.Max(0, 1 - (t - .7f) * (t - .7f) * 11)) : .13f + .16f * MathF.Pow(1 - t / .7f, 2.2f), 0, 1, .34f, 51, .35f, .02f);
         }
     }
-    private static int Cells(Kind kind) => kind switch { Kind.Pillar or Kind.Slim or Kind.Twins => 150, Kind.Curtain => 96, Kind.Cluster => 90, Kind.Straw => 110, _ => 80 };
+    private static int Cells(Kind kind) => kind switch { Kind.Pillar or Kind.Slim or Kind.Twins => 150, Kind.Curtain => 150, Kind.Cluster => 90, Kind.Straw => 110, _ => 80 };
 
     /// <summary>Model the kinds that are here, one at a time.</summary>
     public IEnumerable<int> Model(ShaderMaterial look)
