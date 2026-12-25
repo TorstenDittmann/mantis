@@ -15,7 +15,7 @@ internal sealed class Onward(ProjectGame game)
     private const float Ahead = 11, Near = 5.5f;
     /// <summary>Whether it stands there and asks you to come.</summary>
     public bool Asks => _leads;
-    private Vector3 _from, _to; private int _lost, _waits; private bool _leads;
+    private Vector3 _from, _to; private int _lost, _waits; private bool _leads, _rang;
 
     /// <summary>Where the story goes on. Null where it goes on by itself, or where one should find it alone.</summary>
     public static Vector3? Goal(ProjectGame w)
@@ -57,7 +57,7 @@ internal sealed class Onward(ProjectGame game)
         if (_leads || Goal(game) is not { } to) return false;
         _leads = true; _lost = _waits = 0; Send(to); game.Cue("bark", game.Dog.Feet, .7f); return true;
     }
-    private void Send(Vector3 to) { _to = Ground.On(Next(game.Hunter.Feet, to)); _waits = 0; game.Dog.Visit(_to, game.Hunter.Feet); }
+    private void Send(Vector3 to) { _to = Ground.On(Next(game.Hunter.Feet, to)); _waits = 0; _rang = false; game.Dog.Visit(_to, game.Hunter.Feet); }
     public void End() { _leads = false; _lost = 0; _from = game.Hunter.Feet; }
 
     public void Tick()
@@ -69,6 +69,8 @@ internal sealed class Onward(ProjectGame game)
             if (dog.Goes is not { } goes || Far(goes, _to) > .1f) { End(); return; }
             if (Goal(game) is not { } to || ++_waits > 60 * 40 || Far(h.Feet, _to) > 26) { dog.Leave(); End(); return; }
             if (Far(h.Feet, _to) < Near) Send(to); else dog.Visit(_to, h.Feet);
+            // It shakes its head as it looks back, and the bell on its collar says where it is, in fog and in the dark.
+            if (!_rang && Far(dog.Feet, _to) < .5f) { _rang = true; game.Cue("bell", dog.Feet + new Vector3(0, .5f, 0), .30f); }
             if (_waits % 480 == 300) game.Cue("bark", dog.Feet, .6f);
             return;
         }

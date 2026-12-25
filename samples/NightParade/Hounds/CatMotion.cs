@@ -51,7 +51,7 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
     public void Tick(Vector3 feet, float yaw, CatAct act, int ticks, Vector3? watch = null, float dark = 0, float slope = 0)
     {
         _tick++; Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; bool jumped = !_started || Vector3.Distance(feet, Place.At) > 1.5f; _started = true; void To(ref float x, float want, float share) => x = jumped ? want : x + (want - x) * share;
-        var moved = jumped ? default : feet - Place.At; float turned = jumped ? 0 : Turned(yaw - Place.Turn), pace = new Vector2(moved.X, moved.Z).Length() * 60, time = _tick / 60f + seed * 7.3f; Place = (feet, yaw, jumped ? slope : Place.Slope + (slope - Place.Slope) * .2f); if (jumped) PlaceBefore = Place;
+        var moved = jumped ? default : feet - Place.At; float turned = jumped ? 0 : Turned(yaw - Place.Turn), pace = new Vector2(moved.X, moved.Z).Length() * 60 / Size, time = _tick / 60f + seed * 7.3f; Place = (feet, yaw, jumped ? slope : Place.Slope + (slope - Place.Slope) * .2f); if (jumped) PlaceBefore = Place;
         var want = act switch { CatAct.Sleeps or CatAct.Rests => Loaf, CatAct.Goes => Stand, CatAct.Eats => Crouch, CatAct.Arches => Arch, _ => Sit };
         if (act != _act) { _from = _pose; _since = 0; _act = act; } _since++; float over = act == CatAct.Arches ? 12 : act == CatAct.Goes ? 16 : 34; _pose = jumped ? want : Pose.Mix(_from, want, Smooth(0, over, _since));
         To(ref _speed, pace, .2f); To(ref _go, pace > .06f ? 1 : 0, .16f); To(ref _turning, turned * 60, .12f); To(ref _coil, act is CatAct.Goes or CatAct.Arches ? 0 : 1, .07f); To(ref _bush, act == CatAct.Arches ? 1 : 0, act == CatAct.Arches ? .25f : .03f);
@@ -133,8 +133,10 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
         }
     }
 
+    /// <summary>They have been fed well. The bones were built for a small one.</summary>
+    private const float Size = 1.12f;
     /// <summary>The way from the cat's own space into the world, between two ticks.</summary>
-    public Matrix4x4 Set_(float blend) { var (a, b) = (PlaceBefore, Place); return Matrix4x4.CreateRotationX(float.Lerp(a.Slope, b.Slope, blend)) * Matrix4x4.CreateRotationY(-(a.Turn + Turned(b.Turn - a.Turn) * blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(a.At, b.At, blend)); }
+    public Matrix4x4 Set_(float blend) { var (a, b) = (PlaceBefore, Place); return Matrix4x4.CreateScale(Size) * Matrix4x4.CreateRotationX(float.Lerp(a.Slope, b.Slope, blend)) * Matrix4x4.CreateRotationY(-(a.Turn + Turned(b.Turn - a.Turn) * blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(a.At, b.At, blend)); }
 }
 
 /// <summary>Draws a cat between two ticks.</summary>
