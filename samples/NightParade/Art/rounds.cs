@@ -730,9 +730,24 @@ if (args is ["parade", "breath"] or ["parade", "all"])
         {
             var w = new ProjectGame { Staged = "hunt:parade:row" + (every ? "" : ":breath") + has + "@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int behind = 0, i = 0, looked = 0, from = -1;
             for (; i < 60 * 400 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.In && from < 0) from = i; behind = Math.Max(behind, n.Lost); looked = Math.Max(looked, n.Seen); if (Environment.GetEnvironmentVariable("TELL") != null && seed == 0 && skill == 1 && n.Row == 2 && i % 60 == 0) Console.WriteLine($"{i / 60} s: S {n.S:0.0}, {n.S - MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0.0} behind, beside {MantisProject.Tale.Parade.Find(w.Hunter.Feet).Side:0.0}, V {n.V:0.0}, doubt {n.Doubt:0.00}, in {n.In}, off {n.Off}, held {MantisProject.Pass.Breath.Held(w)}, breaths {n.Breaths}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
-            string end = every ? $"{w.Fact("parade.row")}, {w.Fact("parade.wet")}, {w.Fact("parade.breath")}" : w.Fact("parade.breath"); row += $" {end} {(i - from) / 60}s seen {looked} left behind {behind};"; lost += behind; all += (i - from) / 60f; if (w.Fact("parade.breath") == "passed") passed++; if (w.Running != null) bad++;
+            string end = every ? $"{w.Fact("parade.row")}, {w.Fact("parade.wet")}, {w.Fact("parade.breath")}, {w.Fact("parade.dolls")}" : w.Fact("parade.breath"); row += $" {end} {(i - from) / 60}s seen {looked} left behind {behind};"; lost += behind; all += (i - from) / 60f; if (w.Fact("parade.breath") == "passed") passed++; if (w.Running != null) bad++;
         }
         bool right = skill > .5f ? passed == 4 && lost == 0 : skill > 0 || has == "" && lost > 0 && passed == 0 || has != ""; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {(has == "" ? ":nothing" : has)}, skill {skill}: passed {passed} of 4, {all / 4:0} s:{row}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "dolls"])
+{
+    // The small ones, with the coat and without: how often the dog came to the wrong whistle.
+    int bad = 0; foreach (string has in new[] { ":coat", "" }) foreach (float skill in new[] { 1, .55f, .35f, 0 })
+    {
+        string row = ""; int passed = 0, lost = 0; float all = 0; for (int seed = 0; seed < 4; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:row:dolls" + has + "@23.4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(seed + 3, 4); int behind = 0, i = 0, from = -1, whistles = 0; bool dressed = false;
+            for (; i < 60 * 300 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.In && from < 0) from = i; behind = Math.Max(behind, n.Lost); whistles = Math.Max(whistles, n.Whistles); dressed |= n.Dressed; if (Environment.GetEnvironmentVariable("TELL") != null && seed == 0 && skill == .35f && i % 60 == 0) Console.WriteLine($"{i / 60} s: {n.S - MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0.0} behind, V {n.V:0.0}, doubt {n.Doubt:0.00}, calls {n.Calls}, pull {n.Pull:0.00}, lured {n.Lured}, dog {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0.0} m away, wants {MantisProject.Exact.Far(w.Dog.Feet, n.Dog):0.0}, offer {w.Offer?.Id}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+            row += $" {w.Fact("parade.dolls")} {(i - from) / 60}s whistles {whistles} lured {w.Fact("parade.lured")}{(dressed ? " dressed" : "")} left behind {behind};"; lost += behind; all += (i - from) / 60f; if (w.Fact("parade.dolls") == "passed") passed++; if (w.Running != null) bad++;
+        }
+        bool right = skill > .5f ? passed == 4 && lost == 0 : skill > 0 || passed == 0 && lost > 0; if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {(has == "" ? ":nothing" : has)}, skill {skill}: passed {passed} of 4, {all / 4:0} s:{row}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

@@ -13,20 +13,22 @@ namespace MantisProject.Tale;
 /// The second row is wet. Their arms hang down to the road, and one of them lays itself across the way with an open hand. It opens and closes, as slowly as somebody asleep breathes. A fist holds nothing:
 /// then one goes past. Whoever walks into the open hand is held for a while. Who gives it a ladle without a bottom has peace, because it has something to do until the morning.
 /// The third row makes no sound at all. All of them wear baskets, and none of them breathes. While they walk, straw rubs on straw and nobody notices a breath. While they stand, it hangs in the light, and they turn to it.
-/// Nothing in it needs fast fingers. Facts: "parade.asked" is what one answered: board, name or nobody. "parade.row", "parade.wet" and "parade.breath" are passed, or late when they were further down before one was at their front. "parade.held" is how often a hand held one, "parade.gave" the ladle that it got.
+/// The fourth row reaches to one's knee. All of them are dolls, and what they would like to have is the dog. It runs along outside in the dark, and one hears its bell. While they stand, somebody among them whistles, exactly as one whistles oneself. Then it comes, unless it hears the right one.
+/// Who has the small coat puts it on the dog, and then it is one of theirs.
+/// Nothing in it needs fast fingers. Facts: "parade.asked" is what one answered: board, name or nobody. "parade.row", "parade.wet" and "parade.breath" are passed, or late when they were further down before one was at their front. "parade.held" is how often a hand held one, "parade.gave" the ladle that it got. "parade.dolls" is the fourth row, and "parade.lured" how often the dog came to the wrong whistle.
 /// </summary>
 internal sealed class Parade : Hunt
 {
     public override string Id => "parade";
     public override string Title => "The last night";
     public override Place Where => Isle.Of("hermit");
-    public override Step[] Steps { get; } = [new("row", w => Row(w, 0)), new("wet", w => Row(w, 1)), new("breath", w => Row(w, 2))];
+    public override Step[] Steps { get; } = [new("row", w => Row(w, 0)), new("wet", w => Row(w, 1)), new("breath", w => Row(w, 2)), new("dolls", w => Row(w, 3))];
     /// <summary>Only from the studio, until there is more of it than one row.</summary>
     public override bool Ready(ProjectGame w) => false;
 
     // ---------------------------------------------------------------- who walks
 
-    internal enum Kind { Lamp, Kasa, Kappa, Armour, Neck, Person, Wet }
+    internal enum Kind { Lamp, Kasa, Kappa, Armour, Neck, Person, Wet, Doll }
     internal sealed class Walker(Kind kind, float side, float back, int seed, string id = "")
     {
         public readonly Kind Kind = kind; public readonly float Side = side, Back = back; public readonly int Seed = seed; public readonly string Id = id;
@@ -41,7 +43,7 @@ internal sealed class Parade : Hunt
         /// <summary>Which row this is, from the end of the parade: 0 is the last.</summary>
         public int Row; public float From = First; public Walker[] All = Last();
         /// <summary>They go so many ticks and stand so many. Each row has its own beat.</summary>
-        public int Goes => Row switch { 0 => 250, 1 => 210, _ => 230 }; public int Stands => Row switch { 0 => 130, 1 => 170, _ => 270 };
+        public int Goes => Row switch { 0 => 250, 1 => 210, 2 => 230, _ => 200 }; public int Stands => Row switch { 0 => 130, 1 => 170, 2 => 270, _ => 250 };
         public static Walker[] Last() =>
         [
             new(Kind.Lamp, -.80f, 0, 1), new(Kind.Armour, 1.15f, .5f, 12), new(Kind.Kasa, -.85f, 1.5f, 5), new(Kind.Person, 1.10f, 1.9f, 4, "umeno/row"), new(Kind.Lamp, 1.12f, 3.1f, 7), new(Kind.Kappa, -.85f, 3.0f, 6), new(Kind.Person, -.80f, 4.5f, 8, "monk/row"), new(Kind.Neck, 1.12f, 4.7f, 9, "otama/row"),
@@ -59,6 +61,10 @@ internal sealed class Parade : Hunt
             new(Kind.Person, -.86f, 0, 31, "monk/quiet1"), new(Kind.Person, .92f, .7f, 32, "umeno/quiet2"), new(Kind.Lamp, -.95f, 1.7f, 1), new(Kind.Person, .90f, 2.4f, 33, "monk/quiet3"), new(Kind.Person, -.88f, 3.2f, 34, "suma/quiet4"), new(Kind.Person, .94f, 4.2f, 35, "monk/quiet5"),
             new(Kind.Person, -.86f, 5.0f, 36, "monk/quiet6"), new(Kind.Lamp, .98f, 5.9f, 7), new(Kind.Person, -.90f, 6.6f, 37, "umeno/quiet7"), new(Kind.Person, .90f, 7.5f, 38, "monk/quiet8"), new(Kind.Person, -.85f, 8.4f, 39, "aged/quiet9"), new(Kind.Person, .55f, 9.6f, 15, "monk/quiet10"),
         ];
+        /// <summary>The small ones: two files of ten, a lantern that is held no higher than their heads, and one that walks at your sleeve.</summary>
+        public static Walker[] Small() => [new(Kind.Lamp, -.98f, 1.6f, 1), new(Kind.Lamp, 1.0f, 6.4f, 7), .. Enumerable.Range(0, 22).Select(i => new Walker(Kind.Doll, (i % 2 == 0 ? -1 : 1) * (.62f + .10f * (i * 5 % 4)), .42f * i + .12f * (i * 7 % 3), 41 + i)), new(Kind.Doll, .45f, 9.6f, 15)];
+        /// <summary>The dog out in the dark: where it is, and how far it has come in to the wrong whistle, from 0 to 1. Calls counts since that whistle, Answered since yours. Lured is while it sits in the middle of them, Dressed when it wears the small coat.</summary>
+        public Vector3 Dog; public float Pull, DogS; public int Calls, Answered = 999, Whistles, Lures; public bool Lured, Dressed;
         /// <summary>How many breaths they have seen, how many of them while they stood, and where the last one hangs, for as long as they look at it.</summary>
         public int Breaths, Seen, Looking; public Vector3 Cloud; public bool Towel;
         /// <summary>The arm across the way: which of the three, how far it is out, how far it is closed, where in its breath it is, how long it still holds you, and how long you have pushed against it. Gave is what it got instead of you.</summary>
@@ -130,7 +136,7 @@ internal sealed class Parade : Hunt
             float to = a.Stares ? 1 : 0; a.Looks += (to - a.Looks) * .045f; a.Bows += ((n.Glance > 0 && a.Kind != Kind.Neck && Far(a.Feet, n.Head) < 4.6f ? 1 : 0) - a.Bows) * .06f;
         }
         // One hears the row as one foot: iron on this side, wood on that, and something wet.
-        if (falls && n.Row != 2) foreach (var a in n.All) if ((a.Seed + k / Beat) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, a.Kind == Kind.Lamp ? .15f : .45f);
+        if (falls && n.Row != 2 || n.Row == 3 && goes && n.V > .4f && k % 14 == 0) foreach (var a in n.All) if ((a.Seed + k / Beat) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Doll => "cloth", Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, a.Kind == Kind.Lamp ? .15f : .45f);
     }
 
     /// <summary>The head on the long neck goes along with the row. Now and then it comes back over all of them, and looks.</summary>
@@ -162,7 +168,7 @@ internal sealed class Parade : Hunt
             bool stand = n.V < .12f, go = n.V > Pace * .8f; bool off = stand && speed > .12f || go && speed < .2f; n.Off = off ? n.Off + 1 : Math.Max(0, n.Off - 3);
             // The first moments of it cost nothing. Everybody is late once.
             if (stand && speed > .12f && n.Off > 46) gain = .0085f; else if (go && speed < .2f && n.Off > 80) gain = .0032f;
-            n.Tall = Watched(w, n) && !h.Crouched ? n.Tall + 1 : 0; if (n.Tall > 50) gain = MathF.Max(gain, .0060f); if (h.Guarding || h.Act is Act.Draw or Act.Cut || h.Bow.Drawn > 0) gain = .03f;
+            n.Tall = Watched(w, n) && !h.Crouched ? n.Tall + 1 : 0; if (n.Tall > 50) gain = MathF.Max(gain, .0060f); if (h.Guarding || h.Act is Act.Draw or Act.Cut || h.Bow.Drawn > 0) gain = .03f; if (n.Lured) gain = MathF.Max(gain, .0012f);
             // One's own feet, alone.
             if (stand && speed > .12f && ++n.Alone % 24 == 1 && n.Off > 8) { w.Cue("sandal", h.Feet, 1); w.Cue("cloth", h.Eyes + Scale(Right(h.Ahead), n.Alone % 48 == 1 ? .4f : -.4f) - new Vector3(0, .4f, 0), .8f); }
         }
@@ -175,7 +181,7 @@ internal sealed class Parade : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; if (n.S == 0) return; Walks(w, n); Reaches(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
+        var n = Of(w); n.Ticks++; if (n.S == 0) return; Walks(w, n); Reaches(w, n); Strays(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
     }
 
     // ---------------------------------------------------------------- the hand
@@ -214,6 +220,14 @@ internal sealed class Parade : Hunt
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (n.Row == 2 && n.In && !n.Towel && w.Fact("water.towel") == "mine") yield return new("parade.towel", w.Hunter.Eyes + Scale(w.Hunter.Sight, .8f), "Hold the frozen towel to your mouth", g => { n.Towel = true; n.Looking = 0; n.Doubt = 0; g.Cue("cloth", g.Hunter.Eyes, .7f); g.Tell("It is as cold as on the first day. What you breathe out stays in it.", 280); }) { Reach = 2 };
+        if (n.Row == 3 && !n.Dressed && !n.Held && n.Pull > .8f && w.Dog.Mood == Hounds.Dogs.Sit && Far(w.Dog.Feet, w.Hunter.Feet) < 2.4f)
+        {
+            bool coat = w.Fact("dolls.coat") == "hand"; yield return new("parade.dog", w.Dog.Feet + new Vector3(0, .45f, 0), coat ? "Put the small coat on your dog" : "Turn its head back to the dark", g =>
+            {
+                n.Lured = false; n.Calls = 0; g.Cue("cloth", g.Dog.Feet, .7f); if (!coat) { n.Answered = 0; return; }
+                g.Facts["dolls.coat"] = "dog"; n.Dressed = true; n.Doubt = 0; g.Tell("The sleeves hang down over its paws. They move up for it.", 260);
+            }) { Reach = 2.6f };
+        }
         string has = w.Fact("coast.ladle"); if (!Bars(n) || n.Holds > 0 || has is not ("open" or "whole") || Fists(n)) yield break;
         yield return new("parade.ladle", Palm(n), "Lay the ladle into the hand", g =>
         {
@@ -237,16 +251,44 @@ internal sealed class Parade : Hunt
         n.Cloud = cloud; n.Looking = 150; n.Doubt = Math.Min(1, n.Doubt + (stand ? .40f : .20f) * MathF.Min(1.6f, much)); if (stand && ++n.Seen == 2 && Pass.Breath.Held(w) == 0) w.Once("[low] Hold your breath", 260);
     }
 
+    // ---------------------------------------------------------------- the wrong whistle
+
+    /// <summary>The dog hears a whistle from the row so many ticks later, and needs so many to come in. That is five seconds and a half for whoever wants to say something against it.</summary>
+    private const int Hears = 50, Comes = 280; internal const float Outside = 6.4f;
+    /// <summary>Your own whistle. In the night parade it is never free, except as an answer.</summary>
+    public static bool Called(ProjectGame w)
+    {
+        if (w.Running is not Parade) return false; var n = Of(w); w.Cue("whistle", w.Hunter.Eyes, .8f); if (n.Row != 3) { if (n.In) n.Doubt = Math.Min(1, n.Doubt + .30f); return true; } if (n.Dressed || n.Lured) return true;
+        if (n.Calls > 0) { n.Calls = 0; n.Answered = 0; w.Cue("bell", n.Dog, .35f); foreach (var a in n.All) a.Stares = false; return true; }
+        // Nobody else has whistled. While they walk it is one sound among many.
+        if (n.In) n.Doubt = Math.Min(1, n.Doubt + (n.V < Pace * .4f ? .45f : .12f)); return true;
+    }
+    private static void Strays(ProjectGame w, Now n)
+    {
+        if (n.Row != 3) return; var h = w.Hunter; var (s, side) = Find(h.Feet); int cycle = n.Goes + n.Stands, k = n.Clock % cycle, turn = n.Clock / cycle; n.Answered++; float into = Math.Max(n.S - Long + 1.2f, Math.Min(n.S - .8f, s + 1.1f));
+        if (n.Dressed) { n.Pull = Math.Max(0, n.Pull - 1 / 90f); n.Dog = On(Math.Min(n.S - .2f, s + .9f), Math.Clamp(side + .55f, -.4f, .6f)); w.Dog.Visit(n.Dog, On(s + 6, side)); return; }
+        if (!n.Lured && n.In && !n.Held && k == n.Goes + 55 && turn % 2 == 1 && n.Calls == 0 && n.Pull < .1f)
+        {
+            // First from the front, then from behind, and then from right beside you.
+            var from = n.Whistles switch { 0 => n.All[2].Feet, 1 => On(MathF.Max(n.S - Long, s - 2.5f)), _ => n.All.First(a => a.Beside).Feet } + new Vector3(0, .5f, 0); n.Whistles++; n.Calls = 1; w.Cue("whistle", from, .8f);
+        }
+        if (n.Calls > 0 && !n.Lured && !n.Held) { n.Calls++; if (n.Calls > Hears) n.Pull = Math.Min(1, n.Pull + 1f / Comes); if (n.Calls == Hears + 60 && n.Lures > 0) w.Once("[dog] Whistle", 200); }
+        else if (!n.Lured) n.Pull = Math.Max(0, n.Pull - 1 / 110f);
+        if (n.Pull >= 1 && !n.Lured) { n.Lured = true; n.Lures++; n.Calls = 0; n.DogS = n.S - into; w.Facts["parade.lured"] = n.Lures.ToString(); w.Cue("cloth", n.Dog, .8f); }
+        n.Dog = n.Lured ? On(n.S - n.DogS, .05f) : On(s + 1.4f + .6f * n.Pull, float.Lerp(Outside, .05f, n.Pull)); if (n.V > .4f && n.Ticks % 96 == 0) w.Cue("bell", w.Dog.Feet + new Vector3(0, .5f, 0), .20f);
+        w.Dog.Visit(n.Dog, n.Calls > 0 ? On(n.S) : h.Feet);
+    }
+
     // ---------------------------------------------------------------- the row
 
     private static Func<bool> For(int ticks) { int t = 0; return () => ++t > ticks; }
     private const float First = 27, Down = 96, Shows = 13;
 
-    private static readonly string[] Rows = ["row", "wet", "breath"];
+    private static readonly string[] Rows = ["row", "wet", "breath", "dolls"];
 
     private static IEnumerable<Func<bool>> Row(ProjectGame w, int row)
     {
-        var n = Of(w); string name = Rows[row]; w.Facts.Remove("parade.asked"); w.Facts.Remove("parade." + name); if (row == 1 || n.Row != row) { Games.Remove(w); n = Of(w); (n.Row, n.All) = (row, row switch { 0 => Now.Last(), 1 => Now.Wet(), _ => Now.Quiet() }); } n.From = row == 0 || w.Fact("parade." + Rows[row - 1]) != "passed" ? First : Math.Max(First, Find(w.Hunter.Feet).S + 13); if (row > 0) n.Lid = n.LidBefore = 1; if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = n.From + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20));
+        var n = Of(w); string name = Rows[row]; w.Facts.Remove("parade.asked"); w.Facts.Remove("parade." + name); if (row == 1 || n.Row != row) { Games.Remove(w); n = Of(w); (n.Row, n.All) = (row, row switch { 0 => Now.Last(), 1 => Now.Wet(), 2 => Now.Quiet(), _ => Now.Small() }); } n.From = row == 0 || w.Fact("parade." + Rows[row - 1]) != "passed" ? First : Math.Max(First, Find(w.Hunter.Feet).S + 13); if (row > 0) n.Lid = n.LidBefore = 1; if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = n.From + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20)); if (row == 3) { var from = On(Find(w.Hunter.Feet).S - 7, Outside + 3); w.Dog.Place(from, Hounds.Dogs.Sit); w.Dog.Visit(from, w.Hunter.Feet); }
         foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; }
         while (true)
         {
@@ -274,10 +316,10 @@ internal sealed class Parade : Hunt
     {
         n.Held = true; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, 1); foreach (var a in n.All) a.Stares = false; yield return For(40);
         for (int k = 0; k < 9; k++) { var at = w.Hunter.Feet + Scale(Right(w.Hunter.Ahead), k % 2 == 0 ? .8f : -.8f) + Scale(w.Hunter.Ahead, -2 + k * .5f); w.Cue(k % 3 == 0 ? "geta" : k % 3 == 1 ? "cloth" : "kappa-step", at, .9f); yield return For(17); }
-        n.S = Math.Min(n.From + Long + Down - 8, MathF.Max(n.S, Find(w.Hunter.Feet).S + Long + 17)); n.Clock = 0; n.V = 0; n.Doubt = 0; foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; a.Looks = a.LooksBefore = 0; } n.Head = default; n.Sees = default; n.Shown = 0; n.Used.Clear(); n.Lost++; (n.Hand, n.Out, n.OutBefore, n.Holds, n.Pushes) = (2, 0, 0, 0, 0);
+        n.S = Math.Min(n.From + Long + Down - 8, MathF.Max(n.S, Find(w.Hunter.Feet).S + Long + 17)); n.Clock = 0; n.V = 0; n.Doubt = 0; foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; a.Looks = a.LooksBefore = 0; } n.Head = default; n.Sees = default; n.Shown = 0; n.Used.Clear(); n.Lost++; (n.Hand, n.Out, n.OutBefore, n.Holds, n.Pushes) = (2, 0, 0, 0, 0); (n.Pull, n.Calls, n.Lured) = (0, 0, false);
         n.Held = false; n.Shuts = false; n.Said = "";
     }
-    private static bool Passed(ProjectGame w, Now n) => n.S > n.From + Long + 1 && Find(w.Hunter.Feet).S > n.S + 1.8f;
+    private static bool Passed(ProjectGame w, Now n) => !n.Lured && n.S > n.From + Long + 1 && Find(w.Hunter.Feet).S > n.S + 1.8f;
 
     // ---------------------------------------------------------------- the answer
 
@@ -319,6 +361,12 @@ internal sealed class Parade : Hunt
         }
         // Where nobody breathes one goes low while they stand. Whoever is no good at it does it too late.
         if (n.Row == 2 && n.In && skill >= .1f) { if (w.Offer?.Id == "parade.towel" && n.Ticks % 20 == 0) return new(Held: Interact, Pressed: Interact); if (!n.Towel && (k >= n.Goes - (skill > .7f ? 30 : 0) || n.V < Pace * .6f)) low = true; }
-        return Look(to with { Y = h.Eyes.Y - .1f }, new(MoveY: goes || first ? 1 : 0, Held: low ? Crouch : default));
+        // Where somebody whistles one whistles as well. Whoever is late fetches the dog out of the row.
+        if (n.Row == 3 && skill >= .1f)
+        {
+            if (w.Offer?.Id == "parade.dog" && n.Ticks % 20 == 0) return new(Held: Interact, Pressed: Interact); if (w.Fact("dolls.coat") != "hand" && n.Calls == 25 + (int)(220 * (1 - skill)) + (skill < .5f ? 200 : 0)) return new(Held: Vault, Pressed: Vault);
+            if (n.Lured) { bool there = Far(w.Dog.Feet, h.Feet) < 1.5f; return Look(w.Dog.Feet + new Vector3(0, .45f, 0), new(MoveY: goes && !there ? 1 : 0)); }
+        }
+        if (n.Row == 3) to = n.V < .2f && n.Ticks % 500 < 260 && (n.Dressed || n.Pull > .3f) ? w.Dog.Feet + new Vector3(0, .5f, 0) : to with { Y = h.Eyes.Y - .75f }; return Look(n.Row == 3 ? to : to with { Y = h.Eyes.Y - .1f }, new(MoveY: goes || first ? 1 : 0, Held: low ? Crouch : default));
     }
 }
