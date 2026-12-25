@@ -13,7 +13,7 @@ internal sealed class KappaShape
 {
     private readonly Joint[] _bones = (Joint[])Rest.Clone();
     private SkinPose? _near, _middle, _far;
-    private readonly HairMesh _mesh = KappaLook.Hair();
+    private readonly HairMesh?[] _mesh = new HairMesh?[3];
     private readonly Hair _hair = new(KappaLook.Style, new() { Stiffness = .09f, Hold = .10f, Settling = 9, Gravity = 15, Room = .003f, Drag = .4f });
     private bool _combed; private Vector3 _was;
 
@@ -31,7 +31,7 @@ internal sealed class KappaShape
         var j = KappaJoints.Between(before, now, blend); Set(j); float far = Vector3.Distance(eye, j.Heart);
         var pose = far < 3.2f ? _near ??= KappaLook.Near.CreatePose(SkinningMode.Gpu) : far < 14 ? _middle ??= KappaLook.Middle.CreatePose(SkinningMode.Gpu) : _far ??= KappaLook.Far.CreatePose(SkinningMode.Gpu);
         pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(wet, Math.Clamp(j.Full * 1.4f, 0, 1), .8f, own));
-        var head = HeadAt(j); Falling(scene, blend); if (far < 26) scene.Batches.Add(_mesh.Draw(_hair, blend));
+        var head = HeadAt(j); Falling(scene, blend); if (far < 26) { int level = far < 3.2f ? 0 : far < 14 ? 1 : 2; scene.Batches.Add((_mesh[level] ??= KappaLook.Hair(level)).Draw(_hair, blend)); }
         if (j.Full < .03f || far > 40) return;
         Water(scene, j, head, own);
     }

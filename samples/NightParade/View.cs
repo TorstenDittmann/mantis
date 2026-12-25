@@ -73,6 +73,7 @@ public sealed partial class ProjectGame
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
+            if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
             _air.Cover(_canvas); Weight.Of("cover", Scene);

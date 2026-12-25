@@ -43,8 +43,13 @@ internal static class Kit
 
     public static (string Name, Mesh Mesh)[] Katana { get; } = Things("blade_katana");
     public static (string Name, Mesh Mesh)[] Scabbard { get; } = Things("blade_scabbard");
-    /// <summary>The katana as it sticks in something: what is inside is not there.</summary>
-    public static (string Name, Mesh Mesh)[] Sunk { get; } = [.. Katana.Select(k => k.Name != "steel" ? k : (k.Name, new Mesh([.. k.Mesh.Vertices.Select(v => v.Position.Y <= Strokes.Long - Strokes.Deep ? v : v with { Position = v.Position with { Y = Strokes.Long - Strokes.Deep } })], k.Mesh.Indices) { Shading = k.Mesh.Shading }))];
+    private static readonly Dictionary<int, (string Name, Mesh Mesh)[]> Ends = [];
+    /// <summary>The katana as it is in something: what lies further from the hand than this is not there. In steps of two centimetres.</summary>
+    public static (string Name, Mesh Mesh)[] Sunk(float seen)
+    {
+        int step = Math.Clamp((int)MathF.Round(seen * 50), 6, 43); if (Ends.TryGetValue(step, out var known)) return known; float end = step / 50f;
+        return Ends[step] = [.. Katana.Select(k => k.Name != "steel" ? k : (k.Name, new Mesh([.. k.Mesh.Vertices.Select(v => v.Position.Y <= end ? v : v with { Position = v.Position with { Y = end } })], k.Mesh.Indices) { Shading = k.Mesh.Shading }))];
+    }
     private static (string, Mesh)[] Things(string rig) =>
         [.. Stuff.Rig(rig).Parts.Select(p => { string name = p.Name.Split('.')[0]; return (name, new Mesh(p.Mesh.Vertices, p.Mesh.Indices) { Shading = Surface(name == "cord" ? "blade_cord" : "blade_" + (name == "iron" ? "tsuba" : name), name is "steel" or "brass" or "iron" ? Metal : Plain) }); })];
 }
