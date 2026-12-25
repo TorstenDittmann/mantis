@@ -207,7 +207,7 @@ internal sealed class Chasm : Place
     }
     private static Mesh Mesh(Vector3[] at, Vector4[] tone, int wide, int tall, bool turn, ShaderMaterial look)
     {
-        var points = new Vertex[at.Length]; Parallel.For(0, wide, i => { for (int j = 0; j < tall; j++) { var du = at[Math.Min(wide - 1, i + 1) * tall + j] - at[Math.Max(0, i - 1) * tall + j]; var dv = at[i * tall + Math.Min(tall - 1, j + 1)] - at[i * tall + Math.Max(0, j - 1)]; var n = Vector3.Normalize(Vector3.Cross(du, dv)); int k = i * tall + j; points[k] = new(at[k], turn ? -n : n, tone[k], new(at[k].X, at[k].Y)); } }); return new(points, [.. Weave(wide, tall, turn).Select(c => (uint)c)]) { Shading = look };
+        var points = new Vertex[at.Length]; Parallel.For(0, wide, i => { for (int j = 0; j < tall; j++) { var du = at[Math.Min(wide - 1, i + 1) * tall + j] - at[Math.Max(0, i - 1) * tall + j]; var dv = at[i * tall + Math.Min(tall - 1, j + 1)] - at[i * tall + Math.Max(0, j - 1)]; var n = Vector3.Normalize(Vector3.Cross(du, dv)); int k = i * tall + j; points[k] = new(at[k], turn ? -n : n, tone[k], new(at[k].X, at[k].Y)); } }); return new Mantis.Rendering.Mesh(points, [.. Weave(wide, tall, turn).Select(c => (uint)c)]) { Shading = look }.Drawn();
     }
 
     // Fine snow that sifts down from the edge and glitters where the day reaches it.
