@@ -25,6 +25,8 @@ internal sealed class Knocks
     public int Side { get; private set; } = 1;
     /// <summary>What they have in their hands: nothing, a whole ladle, or one without a bottom.</summary>
     public string With { get; private set; } = "";
+    /// <summary>What the boat hook has done: until when each of them stays away, and how many have had enough. After the last one they go.</summary>
+    private readonly int[] _away = new int[5]; public int Taken { get; private set; } public const int All = 10;
     private int _still, _asked, _rap; private bool _over;
     private const int Cycle = 96, Most = 5, Raising = 4 * 60, Ends = 10 * Cycle;
 
@@ -41,11 +43,11 @@ internal sealed class Knocks
     // Each begins with a cup that is under water, and with a ladle without a bottom nobody begins what he cannot finish.
     private int Begins(int i) => (i * (With == "open" ? 200 : Raising) + Cycle - 1) / Cycle * Cycle + Seat(i).Late;
     /// <summary>Whether one of them scoops and pours at this tick.</summary>
-    internal bool Works(int i, int since) { int begins = Begins(i); return i < (With == "open" ? 2 : With == "whole" ? Most : 3) && since >= begins && (With != "open" || since + Cycle - (since - begins) % Cycle <= Ends); }
+    internal bool Works(int i, int since) { int begins = Begins(i); return i < (With == "open" ? 2 : With == "whole" ? Most : 3) && since >= begins && since >= _away[i] && (With != "open" || since + Cycle - (since - begins) % Cycle <= Ends); }
     private static (float Side, float Z, int Late) Place(int i) => i switch { 0 => (1, -.35f, 0), 1 => (-1, .55f, 41), 2 => (1, 1.05f, 67), 3 => (-1, -1.10f, 18), _ => (1, -1.75f, 82) };
 
     public void Reset() { (Now, Since, _still, _asked, _over, With) = (Part.None, 0, 0, 0, false, ""); }
-    private void Go(Part part) { (Now, Since) = (part, 0); }
+    private void Go(Part part) { (Now, Since) = (part, 0); if (part == Part.Pours) { Array.Clear(_away); Taken = 0; } }
 
     public void Tick(ProjectGame w, Skiff boat)
     {
@@ -103,6 +105,27 @@ internal sealed class Knocks
     {
         With = which; w.Facts.Remove("coast.ladle"); Go(Part.Pours); w.Cue("wood", w.Hunter.Eyes, .4f);
         w.Speak(which == "whole" ? "A hand takes it, cold as a fish and quite careful. “Thank you,” says somebody. Then the first ladle comes back over the rail, and it is full." : "A hand takes it. For a while one hears only drops.", 300);
+    }
+
+    /// <summary>What of each of them is up over the rail so many ticks from now, in the numbers of the boat. Only that can be hooked.</summary>
+    private Vector3? High(int i, int ahead)
+    {
+        if (Now != Part.Pours || !Works(i, Since + ahead) || Goes(i, Since + ahead) is { Up: < .8f } or { Over: < .4f }) return null; if (With != "") return Vector3.Transform(new(0, -.12f, 0), Held(i, Since + ahead)); var (side, z, _) = Seat(i); return new(side * .62f, .74f, z);
+    }
+    internal IEnumerable<Vector3> Up(int ahead = 0) { for (int i = 0; i < Most; i++) if (High(i, ahead) is { } at) yield return at; }
+    /// <summary>How far away the one is that somebody looks at, so many ticks from now, or nothing.</summary>
+    internal float? Aimed(Skiff boat, Vector3 eyes, Vector3 sight, int ahead)
+    {
+        float best = .90f; float? far = null; foreach (var p in Up(ahead)) { var d = boat.To(p) - eyes; float l = Length(d), on = Dot(d, sight) / l; if (on > best) (best, far) = (on, l * on); } return far;
+    }
+    /// <summary>The boat hook reaches over the rail. It pulls a ladle out of a hand, or thrusts a hand off the rail, but only what is up out of the water. Another one comes in its place after a while.</summary>
+    internal bool Met(ProjectGame w, Skiff boat, Vector3 from, Vector3 tip, bool pulls)
+    {
+        if (Now != Part.Pours || With == "open" || pulls != (With == "whole")) return false; float best = .24f; int met = -1; var near = Mix(from, tip, .55f);
+        for (int i = 0; i < Most; i++) { if (High(i, 0) is not { } p) continue; var at = boat.To(p); var (_, _, far) = Closest(near, tip, at, at + new Vector3(0, .02f, 0)); if (far < best) (best, met) = (far, i); }
+        if (met < 0) return false; Taken++; var (side, z, late) = Seat(met); int back = Since + 4 * 60; _away[met] = back + (Cycle - (back + Cycle * 9 - late) % Cycle) % Cycle; w.Cue("splash", boat.To(new(side * 1.2f, .1f, z)), .6f);
+        if (Taken >= All) { With = "hook"; Gone(w); Go(Part.Leaves); w.Speak("“Keep it, then,” says the voice, and now it is tired. For a long time something moves away through the water.", 330); }
+        return true;
     }
 
     // ---------------------------------------------------------------- what the hands can do

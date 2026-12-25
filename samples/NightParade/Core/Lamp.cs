@@ -37,12 +37,16 @@ internal sealed class HandLamp(ProjectGame game)
     private bool Hour() => game.Hour is > 6 and < 18.2f;
     public Vector3 Flame => At - new Vector3(0, Hangs * .83f, 0);
 
-    public void Reset() { Lifts = 0; (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
+    public void Reset() { Lifts = 0; Hung = false; (Where, Lit, Taken, Held, Burns, Winds, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
     public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, Hangs, 0); _made = true; }
     /// <summary>It is broken. In the dark one sees little until somebody gives you another.</summary>
     public void Lose() { game.Facts["lamp.lost"] = "1"; Where = LampAt.Lost; Lit = Taken = false; Burns = 0; }
     public void Find() { game.Facts.Remove("lamp.lost"); Lit = true; Take(); }
+    /// <summary>It hangs from something, such as the bow of a boat, because both hands are needed. <see cref="Unhook"/> gives it back.</summary>
+    public void Hang(Vector3 hook) { if (!Yours || Taken) return; Hung = true; Where = LampAt.Ground; At = Before = hook; _made = true; Held = Winds = Lifts = 0; game.Cue("wood", hook, .3f); }
+    public void Unhook() { if (!Hung) return; Hung = false; Take(); }
+    public bool Hung { get; private set; }
     /// <summary>It walks by itself.</summary>
     public void Carry(Vector3 grip) { if (Where == LampAt.Ground) At = grip; }
     public void Take() { if (Yours) return; Where = LampAt.Hip; _made = false; _since = 0; game.Cue("wood", game.Hunter.Feet, .4f); }
@@ -95,5 +99,5 @@ internal sealed class HandLamp(ProjectGame game)
     }
 
     /// <summary>It lies there, and you are close enough to take it up.</summary>
-    public bool Near => Where == LampAt.Ground && _since > 30 && !Taken && game.Chapter != Chapter.Litter && Far(At, game.Hunter.Feet) < 1.6f;
+    public bool Near => Where == LampAt.Ground && !Hung && _since > 30 && !Taken && game.Chapter != Chapter.Litter && Far(At, game.Hunter.Feet) < 1.6f;
 }
