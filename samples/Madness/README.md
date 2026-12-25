@@ -58,6 +58,8 @@ The page for players has its own curtain in [Web](Web). After the same preparati
 | `dotnet run samples/Madness/Art/cost.cs -c Release` | What each place and being costs the processor in a picture |
 | `dotnet run samples/Madness/Art/weight.cs -c Release` | What each thing in a view costs the graphics card, in triangles |
 | `dotnet run samples/Madness/Art/steps.cs -c Release` | How long each step of loading a chapter takes |
+| `MAD_LIGHT=1 dotnet run samples/Madness/Art/memory.cs -c Release` | How much memory each chapter holds, and how much of it is from the ones before |
+| `dotnet run samples/Madness/Art/rehearse.cs -c Release` | Whether each chapter names all assets that it shows |
 | `dotnet run samples/Madness/Art/listen.cs -- OUT.wav night` | Records what a stretch of the game sounds like |
 
 `MAD_STAGE=night:storm` begins the measuring tools and the game itself in a chapter or one of its beats. `MAD_RUN=1` lets the game play itself.
