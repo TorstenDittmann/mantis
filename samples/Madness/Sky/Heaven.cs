@@ -74,7 +74,7 @@ internal sealed class Heaven
         // For everybody's surface functions.
         var shared = Tools.Shared; scene.Globals = shared; float speed = Gale.Speed(air); var way = speed > .01f ? air.Wind / speed : new Vector2(1, 0);
         shared["sunward"] = new(toSun, sky.Open * (1 - deep)); shared["sunshine"] = new(sky.Sun * day, deep); shared["skylight"] = new(mean * day, Math.Clamp((-air.Cold - 2) / 30, 0, 1));
-        shared["windborne"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
+        shared["windborne"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye, sight.Blend == 1); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
 
         if (deep < .999f)
         {
