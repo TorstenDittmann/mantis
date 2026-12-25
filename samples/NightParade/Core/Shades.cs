@@ -51,9 +51,9 @@ internal static class Shades
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
             bool house = b.StaticTransforms && (b.Id?.StartsWith("home-") == true || b.Id?.StartsWith("yunomori-") == true); bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
-            if (b.Layers == 1 && house && (b.ShadowCascades is > 0 and < 4 || !stands) && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { Layers = Fine };
+            if (b.Layers == 1 && house && (b.ShadowCascades is > 0 and < 4 || !stands) && b.Mesh.IndexCount > 36_000) scene.Batches[i] = b = b with { Layers = Fine };
             // On what is carried, worn lacquer and gold lie on posts and boards that throw the same shadow.
-            if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
+            if (house && !stands && b.Mesh.IndexCount > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
             if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
             // Cords and fittings lie on cloth and wood that throw the same shadow.
             if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true || b.Id is "katana-wrap" or "katana-iron"))

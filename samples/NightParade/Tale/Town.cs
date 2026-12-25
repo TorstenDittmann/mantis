@@ -61,7 +61,7 @@ internal static class Town
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Lights.Stray(w, canvas); Bride.Draw(w, canvas); Parting.Picture(w, canvas); Evening.Stays(w, canvas); Remains.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
+    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Lights.Stray(w, canvas); Bride.Draw(w, canvas); Parting.Picture(w, canvas); Evening.Stays(w, canvas); Remains.Draw(w, canvas); Tablet.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
 }
 
 /// <summary>

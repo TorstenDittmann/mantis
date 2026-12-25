@@ -197,6 +197,40 @@ if (args is ["nobody"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+if (args is ["count", ..])
+{
+    // The town counts the bell: as many as always, one more that nobody says, one more that you say, and one less. The bell itself is only two facts here.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    var g = new ProjectGame { Staged = "place:momiji@20.9" }; g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(i == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); foreach (string f in (string[])["hunt.ape", "hunt.mill", "hunt.night"]) g.Facts[f] = "settled"; g.Facts["hunt.wake"] = g.Facts["hunt.home"] = "none"; g.Hunter.Place(MantisProject.Tale.Wake.On(8, 0), new(1, 0, 0));
+    Console.WriteLine("doors " + string.Join(" ", MantisProject.Homes.Momiji.Doors.Select(d => d.House)));
+    string Ring(int strokes, int say)
+    {
+        g.Hour = 21; string heard = "", was = ""; int offered = 0; for (int i = 0; i < strokes * 400 + 1400; i++)
+        {
+            if (i % 400 == 0 && i / 400 < strokes) { g.Facts["bell.rang"] = g.Tick.ToString(); g.Facts["bell.left"] = (strokes - 1 - i / 400).ToString(); heard += "o "; } bool may = g.Offer?.Id == "bell.count"; if (may) offered++;
+            g.StepCommand(may && say > 0 && offered == 60 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default); string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != was && now != "") heard += now + " "; was = now;
+        }
+        string dark = string.Join(",", new[] { 14, 24, 22, 13, 11, 23, 31, 25 }.Where(h => MantisProject.Tale.Count.Dark(g, h))); Console.WriteLine($"    {heard}| dark {dark} | known {MantisProject.Tale.Count.Known(g)}, {g.Fact("bell.morning")}, offered for {offered} ticks"); return heard.Trim() + "|" + dark;
+    }
+    string Boy(float hour) { g.Hour = hour; for (int i = 0; i < 5; i++) g.StepCommand(default); var kichi = g.Souls.First(s => s.Id == "kichi"); string says = kichi.Says(g); Console.WriteLine($"    {says}"); return says; }
+    Is("four as always", Ring(4, 0) == "o “One.” o “Two.” o “Three.” o “Four.”|14,24,22,13"); Is("he has nothing to say", !Boy(9).Contains("count")); Is("the lamps burn again", !MantisProject.Tale.Count.Dark(g, 14));
+    Is("nobody says the fifth", Ring(5, 0) == "o “One.” o “Two.” o “Three.” o “Four.” o|14,24,22,13"); Is("the boy does", Boy(9).Contains("further")); Is("once", !Boy(9).Contains("further"));
+    Is("you say it", Ring(5, 1) == "o “One.” o “Two.” o “Three.” o “Four.” o “... five.”|14,24,22,13,25"); Is("it is true", Boy(9).Contains("true")); Is("then they say it", Ring(5, 0).StartsWith("o “One.” o “Two.” o “Three.” o “Four.” o “Five.”|")); Boy(9);
+    Is("one less", Ring(4, 0) == "o “One.” o “Two.” o “Three.” o “Four.” “Five.”|14,24,22,13,11"); Is("one is missing", Boy(9).Contains("missing")); Is("and then it is four", Ring(4, 0) == "o “One.” o “Two.” o “Three.” o “Four.”|14,24,22,13");
+    g.Hunter.Place(MantisProject.Ground.On(MantisProject.Tale.Wake.On(8, 0) + new System.Numerics.Vector3(300, 0, 0)), new(1, 0, 0)); Is("far away one hears nobody", !Ring(5, 1).Contains("One"));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+if (args is ["tablet", ..])
+{
+    // The tablet with the headman's seal, given back to him, and hung on the board until the next morning.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
+    ProjectGame Stands(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); for (int i = 0; i < 200; i++) g.StepCommand(i == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return g; }
+    void Use(ProjectGame g, string id) { if (MantisProject.Tale.Tablet.Handles(g).FirstOrDefault(h => h.Id == id) is not { } h) { Is($"{id} is there", false); return; } g.Hunter.Face(h.At); var to = h.At - g.Hunter.Eyes; g.Hunter.Pitch = Math.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)); g.StepCommand(default); Is($"{id}: {g.Offer?.Text}", g.Offer?.Id == id); g.StepCommand(new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact)); Console.WriteLine($"      {(g.VoiceTicks > 0 ? g.Voice : g.LineTicks > 0 ? g.Line : "")}"); for (int i = 0; i < 340; i++) g.StepCommand(default); }
+    string Asks(ProjectGame g, string id) { string says = g.Souls.First(s => s.Id == id).Says(g); Console.WriteLine($"      {says}"); return says; }
+    var w = Stands("tablet:taken@11"); int mon = MantisProject.Tale.Town.Mon(w); Use(w, "seal.show"); Use(w, "seal.give"); Is("forty mon", MantisProject.Tale.Town.Mon(w) == mon + 40); Is("which tablet", Asks(w, "tadasuke").Contains("Which")); Is("once", !Asks(w, "tadasuke").Contains("Which")); Is("it is gone", !MantisProject.Tale.Tablet.Handles(w).Any());
+    var b = Stands("tablet:hung@11"); Use(b, "seal.back"); Use(b, "seal.hang"); Is("Chiyo has read it", Asks(b, "chiyo").Contains("short")); Is("he says nothing yet", !Asks(b, "tadasuke").Contains("good morning")); b.Hour = 22; for (int i = 0; i < 9; i++) b.StepCommand(default); b.Hour = 9; for (int i = 0; i < 90; i++) b.StepCommand(default); Is("one night", MantisProject.Tale.Tablet.Nights(b) == 1); Use(b, "seal.second"); Is("nobody greets him", Asks(b, "tadasuke").Contains("good morning"));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["left", ..])
 {
     // What is left of the man who walked alone: both capes, torn and thawed, the peg in the bath, and what the villages do with it.
