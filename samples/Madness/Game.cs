@@ -100,9 +100,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
     private bool _live, _waiting;
     // When the last picture was begun. A share of the time between two pictures goes into the chapter, so that a slow graphics card does not make the wait at the notebook long as well.
-    private long _drawn;
-    /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture.</summary>
-    public override bool Waiting => _live && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
+    private long _drawn, _black;
+    /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture. But the ground itself is laid by ticks, see <see cref="World.Advance"/>.</summary>
+    public override bool Waiting => _live && _world.Level.Ready && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     /// <summary>What the chapter behind the title will show, beat by beat, so that the hosts build its shaders behind their curtain.</summary>
@@ -140,6 +140,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
         _live = blend < 1 || OperatingSystem.IsBrowser(); long now = Environment.TickCount64; float took = Math.Clamp(now - _drawn, 0, 1000); _drawn = now;
         _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, Math.Max(60, .6f * took)));
+        if (!_waiting) _black = now;
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
@@ -163,7 +164,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
         float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
-        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend, _waiting ? (now - _black) / 1000f : 0);
         Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
         Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); return scene;
     }

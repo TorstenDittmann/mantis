@@ -31,11 +31,13 @@ internal sealed class Overlay
     /// <summary>Only a veil over the picture.</summary>
     public void Dim(Scene scene, float aspect, float dark) { _hud.Begin(aspect); if (dark > .004f) _hud.Fill(new(0, 0, _hud.Width, _hud.Height), Black with { W = dark }); _hud.AppendTo(scene); }
 
-    public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend)
+    /// <param name="waited">How many seconds the picture has been black because another ground is laid.</param>
+    public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend, float waited = 0)
     {
         _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
-        if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
+        if (waited > .5f && world.Chapter.Meanwhile(world.Beat.Name) is { Length: > 0 } text) { var words = Set(text, 7.2f, Pages.Slant, 200, TextAlign.Center); _hud.Text(words, (w - words.Width) / 2, h * .46f, Pale with { W = .9f * Math.Clamp((waited - .5f) / 1.2f, 0, 1) }); }
+        else if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
         _hud.AppendTo(scene);
     }
 
