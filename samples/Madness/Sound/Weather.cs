@@ -42,7 +42,7 @@ internal sealed class Weather(Takes takes)
         foreach (var cue in world.Cues) if (cue.Name == "dark" && cue.Who == "tent") (_hush, _hold) = (Math.Max(_hush, 130), .1f);
         if (_hush > 0) _hush--; float rests = world.Role is OnTable ? .3f : 1; _hold += ((_hush > 0 ? .06f : rests) - _hold) * (_hush > 0 ? .04f : world.Role is StormRope ? .06f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.
-        float mean = air.Wind.Length(), lull = Math.Clamp((mean - 8) / 12, 0, 1), swell = .5f + .5f * MathF.Sin(t * .52f + 1.9f * MathF.Sin(t * .137f)); foreach (var cue in world.Cues) if (cue.Name == "gust" && cue.Who != "pass") _push = 60 * 5; if (_push > 0) { _push--; swell = 1; }
+        float mean = air.Wind.Length(), lull = Math.Clamp((mean - 8) / 12, 0, 1), swell = .5f + .5f * MathF.Sin(t * .52f + 1.9f * MathF.Sin(t * .137f)); foreach (var cue in world.Cues) if (cue.Name == "gust" && cue.Who is not ("pass" or "ridge")) _push = 60 * 5; if (_push > 0) { _push--; swell = 1; }
         float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); // In the lee of a wall it blows over one's head.
         if (world.Tick % 10 == 0) _lee += ((world.Level.Room(world.Hero.Eye) == null ? Gale.Lee(world, world.Hero.Feet) : 0) - _lee) * .25f; breath *= 1 - .65f * _lee;
         _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
