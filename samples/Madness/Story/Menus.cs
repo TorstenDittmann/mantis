@@ -69,7 +69,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
 
     /// <summary>Open the book in the middle of play. Older leaves lie before this one: turn them with left and right.</summary>
     public void Pause() { Calls = false; _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; if (_fresh) book.Write(); }
-    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), .. (Pick[])(journey.Survey.Any(world) ? [new("The way so far", () => Into(Way))] : []), .. (Pick[])(Crew.Known(world) ? [new("With Lake", () => { (_man, _mounds) = (-1, null); Into(Men); })] : []), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
+    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), .. (Pick[])(journey.Survey.Any(world) ? [new("The way so far", () => Into(Way))] : []), .. (Pick[])(Crew.Known(world) ? [new("With Lake", () => { (_man, _mounds) = (-1, null); Into(Men); })] : []), .. (Pick[])(world.Chapter.Number > 5 && Album.Took(world) ? [new("The photographs", () => Into(Prints))] : []), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
     // ---- The men who went with Lake, see Crew
 
     private string? _mounds; private int _man = -1; private bool _gedney; private int _crossed;
@@ -84,6 +84,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
         if (Crew.Out(world, man) || (man == Crew.Gedney) != _gedney) return; world.Facts.Add($"men.{man}"); (_man, _crossed) = (man, journey.Age); world.Say("scratch", world.Hero.Eye, who: "book");
         int next = man; if (!Crew.Done(world, _gedney)) for (int i = 1; i < Crew.Men.Length; i++) if ((man + i) % Crew.Men.Length is var n && n != Crew.Gedney && !Crew.Out(world, n)) { next = n; break; } Show(Men, 0, next); book.Write(); book.Leave = null;
     }
+    private Side Prints() { var (left, right) = Album.Camp(world); return new(left, null, [new("", Back)], right); }
     private Side Way() => new(pages.Set("way", journey.Survey.Draw(world)), "The way so far", [new("Back", Back)]);
     private Side Leaving() => new(_left, "Leave?", [new("No", Back), new("Yes, it is all written down", journey.ToTitle)]);
     // Entries that the player has already seen being written.
