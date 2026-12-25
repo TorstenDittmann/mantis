@@ -143,7 +143,7 @@ internal sealed class Cavern : Place
         {
             var face = s.Floor ? new Face(s.At, s.Right, s.Up) : new Face(s.At + s.Right * s.Wide, -s.Right, s.Up); (s.Floor ? floor : walls).Stone(face, [new(0, 0), new(s.Wide, 0), new(s.Wide, s.High), new(0, s.High)], tone, s.Sunk, s.Floor ? 2.2f : 1.3f, s.Floor ? .006f : .016f, .05f);
         }
-        Hall.Load(); yield return .1f;
+        foreach (float part in Hall.Load()) yield return part * .1f;
         foreach (float z in Arches) for (int i = 0; i < Ring; i++)
         {
             var (a, b, c, d) = Wedge(z, i); var deep = new Vector3(0, 0, -.9f); float slip = walls.Next(-.02f, .02f); Side(b, a, a + deep, b + deep); Side(a, b, c, d); Side(b + deep, a + deep, d + deep, c + deep);

@@ -194,7 +194,7 @@ internal sealed class Burrows : Place
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
-        s_rock = null; _forks.Load(); _marks.Load(); LastHall.Up.Load(); var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
+        s_rock = null; _forks.Load(); foreach (float part in _marks.Load()) yield return part * .1f; foreach (float part in LastHall.Up.Load()) yield return .1f + part * .1f; var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
         foreach (var bore in _bores) foreach (float part in bore.Load()) yield return part * .5f; bool Covered(int i) { foreach (var bore in _bores) if (bore.Covers(rock.Points[rock.Order[i]]) && bore.Covers(rock.Points[rock.Order[i + 1]]) && bore.Covers(rock.Points[rock.Order[i + 2]])) return true; return false; }
         for (int i = 0; i < rock.Order.Count; i += 3) { if (Covered(i)) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
