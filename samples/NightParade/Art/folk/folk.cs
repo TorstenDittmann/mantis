@@ -64,7 +64,7 @@ else
     // Clothes that several people wear.
     foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) 
     {
-        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) Fetch(Path.Combine(store, f), Path.Combine(here, f)); continue; }
+        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb", name + "_far.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) Fetch(Path.Combine(store, f), Path.Combine(here, f)); continue; }
         Kimono.Is = wear; var made = Dress.Seat(out var stands); if (!wear.Man) made.Add(Dress.Tail(made, stands)); Dress.Write(Path.Combine(here, name), stands.Joints, made);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in files) { string kept = Path.Combine(store, f); File.Copy(Path.Combine(here, f), kept + ".part", true); File.Move(kept + ".part", kept, true); } } catch (IOException) { }
     }
@@ -72,11 +72,11 @@ else
     foreach (string one in whom)
     {
         Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) Fetch(f, Path.Combine(here, Path.GetFileName(f))); continue; }
-        var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = first ? 4096 : 2048;
+        var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = 1024;
         if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
         if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));
         if (Wanted("seat") && first) { var worn = Dress.Seat(out var pose); Dress.Write(Path.Combine(here, one + "_seat"), pose.Joints, worn); Glb.Write(Path.Combine(here, one + "_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
-        if (Wanted("skin")) Oven.Pictures(here, one + "_face", clay, wide, wide); else if (args.Contains("small")) Oven.Pictures(here, one + "_face", clay, 2048, 2048);
+        if (Wanted("skin")) Oven.Pictures(here, one + "_face", clay, wide, wide); else if (args.Contains("small")) Oven.Pictures(here, one + "_face", clay, 512, 512);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in Directory.GetFiles(here, one + "_*").Where(f => !f.EndsWith(".stamp"))) { string to = Path.Combine(store, Path.GetFileName(f)); File.Copy(f, to + ".part", true); File.Move(to + ".part", to, true); } File.WriteAllText(Path.Combine(store, one + ".done"), ""); } catch (IOException e) { Console.WriteLine($"  not kept: {e.Message}"); }
     }
     Oven.Card(here, [.. Who.All.Select(n => n + "_face")]);

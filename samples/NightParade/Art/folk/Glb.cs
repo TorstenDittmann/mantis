@@ -31,7 +31,8 @@ static class Glb
         // A shape of the face moves few corners, so only those are written.
         int Few(Vector3[] by)
         {
-            var moved = Enumerable.Range(0, by.Length).Where(i => by[i].LengthSquared() > 2.5e-10f).ToArray(); if (moved.Length == 0) moved = [0]; if (moved.Length * 16 > by.Length * 12) return Store(by, 5126, "VEC3", by.Length, false, true);
+            by = Even(by, 32768);
+            var moved = Enumerable.Range(0, by.Length).Where(i => by[i].LengthSquared() > 1.6e-9f).ToArray(); if (moved.Length == 0) moved = [0]; if (moved.Length * 16 > by.Length * 12) return Store(by, 5126, "VEC3", by.Length, false, true);
             int at = Store(moved.Select(i => (uint)i).ToArray(), 5125, "SCALAR", moved.Length), to = Store(moved.Select(i => by[i]).ToArray(), 5126, "VEC3", moved.Length); int indices = (int)accessors[at]!["bufferView"]!, values = (int)accessors[to]!["bufferView"]!; accessors.RemoveAt(to); accessors.RemoveAt(at);
             var lo = moved.Select(i => by[i]).Aggregate(Vector3.Zero, Vector3.Min); var hi = moved.Select(i => by[i]).Aggregate(Vector3.Zero, Vector3.Max);
             accessors.Add(new JsonObject { ["componentType"] = 5126, ["count"] = by.Length, ["type"] = "VEC3", ["min"] = new JsonArray(lo.X, lo.Y, lo.Z), ["max"] = new JsonArray(hi.X, hi.Y, hi.Z), ["sparse"] = new JsonObject { ["count"] = moved.Length, ["indices"] = new JsonObject { ["bufferView"] = indices, ["componentType"] = 5125 }, ["values"] = new JsonObject { ["bufferView"] = values } } }); return accessors.Count - 1;
@@ -44,14 +45,14 @@ static class Glb
         int inverse = Store(joints.Select(j => Matrix4x4.CreateTranslation(-j.At)).ToArray(), 5126, "MAT4", joints.Length);
         foreach (var p in parts)
         {
-            var h = p.Hide; int n = h.At.Length; triangles += h.Triangles; var paint = new ushort[n * 4]; for (int i = 0; i < n; i++) for (int c = 0; c < 4; c++) paint[i * 4 + c] = c < 3 ? Linear(p.Paint[i][c]) : (ushort)Round(65535 * Forms.Clamp01(p.Paint[i][c]));
+            var h = p.Hide; int n = h.At.Length; triangles += h.Triangles; var paint = new ushort[n * 4]; for (int i = 0; i < n; i++) for (int c = 0; c < 4; c++) { float held = Round(255 * Forms.Clamp01(p.Paint[i][c])) / 255; paint[i * 4 + c] = c < 3 ? Linear(held) : (ushort)Round(65535 * held); }
             var joint = new byte[n * 4]; var weight = new byte[n * 4]; for (int i = 0; i < n; i++) { var (a, b, c, d) = p.Joint[i]; (joint[i * 4], joint[i * 4 + 1], joint[i * 4 + 2], joint[i * 4 + 3]) = ((byte)a, (byte)b, (byte)c, (byte)d); var w = p.Weight[i] * 255; int y = (int)Round(w.Y), z = (int)Round(w.Z), v = (int)Round(w.W); (weight[i * 4], weight[i * 4 + 1], weight[i * 4 + 2], weight[i * 4 + 3]) = ((byte)Math.Clamp(255 - y - z - v, 0, 255), (byte)y, (byte)z, (byte)v); }
             var attributes = new JsonObject
             {
-                ["POSITION"] = Store(h.At, 5126, "VEC3", n, false, true), ["NORMAL"] = Store(h.Normal, 5126, "VEC3", n), ["COLOR_0"] = Store(paint, 5123, "VEC4", n, true),
-                ["TEXCOORD_0"] = Store(h.Uv.Length == n ? h.Uv : new Vector2[n], 5126, "VEC2", n), ["JOINTS_0"] = Store(joint, 5121, "VEC4", n), ["WEIGHTS_0"] = Store(weight, 5121, "VEC4", n, true),
+                ["POSITION"] = Store(Even(h.At, 65536), 5126, "VEC3", n, false, true), ["NORMAL"] = Store(Even(h.Normal, 256), 5126, "VEC3", n), ["COLOR_0"] = Store(paint, 5123, "VEC4", n, true),
+                ["TEXCOORD_0"] = Store(h.Uv.Length == n ? [.. h.Uv.Select(u => new Vector2(Round(u.X * 8192), Round(u.Y * 8192)) / 8192)] : new Vector2[n], 5126, "VEC2", n), ["JOINTS_0"] = Store(joint, 5121, "VEC4", n), ["WEIGHTS_0"] = Store(weight, 5121, "VEC4", n, true),
             };
-            var primitive = new JsonObject { ["attributes"] = attributes, ["indices"] = Store(h.Index.Select(i => (uint)i).ToArray(), 5125, "SCALAR", h.Index.Length) }; var mesh = new JsonObject { ["name"] = p.Name, ["primitives"] = new JsonArray(primitive) };
+            var primitive = new JsonObject { ["attributes"] = attributes, ["indices"] = n < 65535 ? Store(h.Index.Select(i => (ushort)i).ToArray(), 5123, "SCALAR", h.Index.Length) : Store(h.Index.Select(i => (uint)i).ToArray(), 5125, "SCALAR", h.Index.Length) }; var mesh = new JsonObject { ["name"] = p.Name, ["primitives"] = new JsonArray(primitive) };
             if (p.Shapes.Count > 0) { primitive["targets"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)new JsonObject { ["POSITION"] = Few(s.By) })]); mesh["extras"] = new JsonObject { ["targetNames"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)s.Name)]) }; }
             meshes.Add(mesh); nodes.Add(new JsonObject { ["name"] = p.Name, ["mesh"] = meshes.Count - 1, ["skin"] = 0 });
         }
@@ -64,6 +65,8 @@ static class Glb
         file.Write(0x46546C67u); file.Write(2u); file.Write((uint)(28 + padded + binary.Length)); file.Write((uint)padded); file.Write(0x4E4F534Au); file.Write(json); for (int i = json.Length; i < padded; i++) file.Write((byte)' ');
         file.Write((uint)binary.Length); file.Write(0x004E4942u); file.Write(binary.ToArray()); Console.WriteLine($"{Path.GetFileName(path)}: {meshes.Count} parts, {triangles / 1000}k triangles, {(28 + padded + binary.Length) / 1024} KB");
     }
+    // Sixty steps in a millimetre for places: nobody sees more, and numbers with short tails pack to half the size.
+    static Vector3[] Even(Vector3[] v, float steps) => [.. v.Select(p => new Vector3(Round(p.X * steps), Round(p.Y * steps), Round(p.Z * steps)) / steps)];
     // The loader reads vertex colours as linear light and encodes them, so undo that here.
     static ushort Linear(float x) { x = Forms.Clamp01(x); return (ushort)Round(65535 * (x <= .04045f ? x / 12.92f : Pow((x + .055f) / 1.055f, 2.4f))); }
 }

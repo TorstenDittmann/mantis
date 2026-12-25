@@ -102,7 +102,23 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public void Leaf(Maker m, Maker day, Maker night, int i, int s)
     {
         const float lintel = Lintel; var b = Farmhouse.Front(-X + i * Ken, Z); var wood = new Vector3(.50f, .42f, .36f) * (.85f + .3f * Dice(7));
-        float q = .07f + s * .82f, w = .85f, t = s == 0 ? .02f : -.02f; m.Timber(Looks.Hinoki, b.On(q + .02f, .36f, t), b.On(q + .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w - .02f, .36f, t), b.On(q + w - .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); foreach (float y in (float[])[.39f, .86f, 1.52f, lintel - .02f]) m.Timber(Looks.Hinoki, b.On(q, y, t), b.On(q + w, y, t), .05f, .028f, Vector3.UnitY, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w / 2, .40f, t), b.On(q + w / 2, .86f, t), w - .06f, .012f, b.Along, wood * 1.5f, .001f); for (float r = .095f; r < w - .05f; r += .092f) m.Timber(Looks.Hinoki, b.On(q + r, .86f, t + .004f), b.On(q + r, lintel, t + .004f), .016f, .02f, b.Along, wood * 1.8f, .0005f); Glow(day, night, b, q + .03f, .88f, w - .06f, lintel - .92f, t - .012f, .9f); m.Turned(Looks.Iron, b.On(s == 0 ? q + w - .10f : q + .10f, 1.12f, t + .02f), [new(0, .0005f), new(.020f, .0005f), new(.025f, .003f), new(.027f, 0)], null, 14, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
+        float q = .07f + s * .82f, w = .85f, t = s == 0 ? .02f : -.02f; m.Timber(Looks.Hinoki, b.On(q + .02f, .36f, t), b.On(q + .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w - .02f, .36f, t), b.On(q + w - .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); foreach (float y in (float[])[.39f, .86f, 1.52f, lintel - .02f]) m.Timber(Looks.Hinoki, b.On(q, y, t), b.On(q + w, y, t), .05f, .028f, Vector3.UnitY, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w / 2, .40f, t), b.On(q + w / 2, .86f, t), w - .06f, .012f, b.Along, wood * 1.5f, .001f); for (float r = .095f; r < w - .05f; r += .092f) m.Timber(Looks.Hinoki, b.On(q + r, .86f, t + .004f), b.On(q + r, lintel, t + .004f), .016f, .02f, b.Along, wood * 1.8f, .0005f); Glow(day, night, b, q + .03f, .88f, w - .06f, lintel - .92f, t - .012f, Lamp); m.Turned(Looks.Iron, b.On(s == 0 ? q + w - .10f : q + .10f, 1.12f, t + .02f), [new(0, .0005f), new(.020f, .0005f), new(.025f, .003f), new(.027f, 0)], null, 14, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
+    }
+
+    private const float Lamp = .74f;
+    /// <summary>The shadow of somebody who sits behind the shut leaf of the door, larger than he is because the lamp stands low.</summary>
+    public void Sitter(Maker night, int i)
+    {
+        var b = Farmhouse.Front(-X + i * Ken, Z); const float x0 = .92f, y0 = .88f, wide = .79f, high = Lintel - .92f, middle = 1.38f, top = 1.66f;
+        // From the shoulders up: how wide he is at each height, bent a little over what he does.
+        ReadOnlySpan<Vector3> way = [new(y0 + .004f, .27f, 0), new(1.02f, .262f, 0), new(1.12f, .20f, .005f), new(1.19f, .085f, .018f), new(1.23f, .066f, .028f), new(1.29f, .095f, .036f), new(1.37f, .118f, .040f), new(1.46f, .108f, .036f), new(1.53f, .070f, .028f), new(1.56f, .034f, .012f), new(1.60f, .046f, .002f), new(top - .02f, .030f, -.008f), new(top, .004f, -.010f)]; var line = way.ToArray();
+        Vector3 Row(float y) { int k = 0; while (k < line.Length - 2 && y > line[k + 1].X) k++; float t = Math.Clamp((y - line[k].X) / (line[k + 1].X - line[k].X), 0, 1); t = t * t * (3 - 2 * t); return Vector3.Lerp(line[k], line[k + 1], t); }
+        // At its rim it is as bright as the paper, so that it has no edge.
+        night.Sheet(Looks.Lit, (u, v) => { float y = float.Lerp(line[0].X, top, v); var r = Row(y); return b.On(middle + r.Z + (u * 2 - 1) * (r.Y + .022f), y, -.0295f); }, 24, 44, b.Out, (u, v) => new(u * .5f, v * .8f), (u, v) =>
+        {
+            float y = float.Lerp(line[0].X, top, v); var r = Row(y); float x = middle + r.Z + (u * 2 - 1) * (r.Y + .022f), p = (x - x0) / wide - .5f, q = (y - y0) / high - .35f, paper = Lamp * Lamp * (.30f + .75f * Exp(-(p * p * 2.2f + q * q * 1.6f) * 3)), inside = Math.Clamp((r.Y + .022f - Abs(u * 2 - 1) * (r.Y + .022f)) / .030f, 0, 1) * Math.Clamp((1 - v) * 30, 0, 1); inside = inside * inside * (3 - 2 * inside);
+            return new(new Vector3(1, .92f, .84f) * paper * (1 - .84f * inside), 1);
+        });
     }
 
     /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
@@ -110,7 +126,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
-        bright = Dark(b) ? .045f : bright < .30f ? .035f : bright * bright;
+        bright = Dark(b) && !(Opens && bright == Lamp) ? .045f : bright < .30f ? .035f : bright * bright;
         day.Flat(Looks.Pane, b.On(x, y, z), b.Along * wide, new(0, high, 0), b.Out, new(.82f, .77f, .68f), 2, 3, .001f);
         // A lamp stands low in the room: brighter in the middle, darker at the edge.
         night.Sheet(Looks.Lit, (u, v) => b.On(x + u * wide, y + v * high, z), 6, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 2.2f + (v - .35f) * (v - .35f) * 1.6f; return new(new Vector3(1, .92f, .84f) * bright * (.30f + .75f * Exp(-d * 3)), 1); });
