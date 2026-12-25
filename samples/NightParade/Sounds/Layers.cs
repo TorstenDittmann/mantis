@@ -112,6 +112,10 @@ internal static class Layers
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
+        // ---- The lantern
+        On("ring-flap", new Layer("ring_flap", .8f, 2.5f, 34)); On("ring-stretch", new Layer("ring_stretch", .9f, 3, 40)); On("ring-laugh", new Layer("ring_laugh", 1, 5, 80) { Vary = .1f, Hush = .4f, Priority = 3 });
+        On("ring-snap", new Layer("ring_snap", 1, 3, 50) { Priority = 4 }, new Layer("arm_swing", .4f, 2, 24)); On("ring-fall", new Layer("ring_fall", 1, 3, 40) { Priority = 3, Hush = .5f });
+        On("gasp", new Layer("walker_gasp", .8f, 2, 22) { Pitch = .92f, Vary = .12f });
         // ---- A town by day
         On("anvil", new Layer("anvil", 1, 16, 190) { Dull = 2600, Vary = .015f }); On("broom", new Layer("broom", 1, 7, 60)); On("chop", new Layer("chop", .9f, 7, 60)); On("hen", new Layer("hen", .7f, 7, 80)); On("cock", new Layer("cock", .9f, 14, 260) { Dull = 2200 });
         // ---- Music

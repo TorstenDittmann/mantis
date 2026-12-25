@@ -24,6 +24,8 @@ internal sealed class Teahouse : Hunt
 
     private sealed class Now { public Spirit? Spirit; public int Wait, Pick = -1, Answer, Stuck, Aside, Plan = -1; public Verdict Wish; public SpiritMood Last; public Vector3 Was; public bool Thrown; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    /// <summary>The lantern of this hunt, while there is one.</summary>
+    internal static Spirit? Living(ProjectGame w) => Games.TryGetValue(w, out var n) ? n.Spirit : null;
     public static Spirit? Now_(ProjectGame w) => Of(w).Spirit;
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Spirit = null; n.Thrown = false; w.Bound = 0; var lamp = w.Hunter.Lamp; lamp.Taken = false; if (lamp.Where != LampAt.Lost) lamp.Take(); }
 

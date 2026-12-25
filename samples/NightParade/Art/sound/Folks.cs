@@ -41,6 +41,14 @@ static class Folks
         book.Takes("hen", 5, (k, d) => { var (from, length) = new[] { (0.0, .8), (1.1, 1.4), (9.0, .7), (10.8, .7), (13.3, 1.0) }[k]; return Out(T(609832, from, length).High(250).Fade(.02, .08), .3); }, -24);
         book.Takes("cock", 2, (k, d) => Out(T(21711).Speed(k == 0 ? .97 : .9).High(300).Low(3800), .9, .5), -24);
         book.Bed("bed_children", 1, d => { var x = T(35237, .5, 34).High(350).Low(2600); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -28, 2);
+
+        // A lantern that lives: a paper fan that somebody beats, paper that unfolds, and a candle that cannot decide.
+        book.Takes("ring_flap", 7, (k, d) => T(508674, new[] { 4.35, 4.9, 5.5, 8.7, 9.6, 10.9, 12.4 }[k], .34).Speed(d.Between(.72, .84)).High(140).Fade(.01, .16).Even(), -21);
+        book.Takes("ring_stretch", 5, (k, d) => T(344369, new[] { 1.6, 10.2, 18.6, 26, 34.6 }[k], 1.3).Speed(d.Between(.6, .7)).High(110).Fade(.06, .4).Even(), -20);
+        book.Takes("ring_laugh", 3, (k, d) => { double beat = 7.5; return Stack((T(508674, new[] { 7.2, 9.2, 11.2 }[k], 1.9).Speed(.86).High(130).Shape(t => (.35 + .65 * Pow(Abs(Sin(PI * beat * t * (1 - .12 * t))), 3)) * (1 - Dsp.Ease((t - 1.5) / .7))).Even(), 1, 0), (T(344369, 19.4, 1.2).Speed(.55).Low(2600).Even(), .5, .05)); }, -18);
+        book.Takes("ring_snap", 4, (k, d) => Stack((T(13843, 5.3, .5).Speed(d.Between(.62, .75)).Even(), 1, .04), (T(508674, 4.4 + .3 * k, .4).Speed(.6).Fade(.02, .1).Even(), .8, 0)), -15);
+        book.Takes("ring_fall", 2, (k, d) => Stack((T(13852, k == 0 ? 3.4 : 1.8, 2).Speed(.7).Fade(.02, .6).Even(), 1, 0), (T(13843, 5.3, .5).Speed(.5).Low(1800).Even(), .7, .05)), -18);
+        book.Bed("bed_flame", 1, d => { var x = Dsp.New(17).Mix(T(185418, 14.3, 5.4).High(70).Low(3200).Fade(1, 1.2)).Mix(T(185418, 24.4, 5.6).High(70).Low(3200).Fade(1, 1.2), 4.6).Mix(T(185418, 5, 5).High(70).Low(3200).Fade(1, 1.2), 9.4); return new Stereo(x, (double[])x.Clone()).Loop(13.4).L; }, -24, 2);
     }
 
     /// <summary>A small cup of fired clay, put down on a board.</summary>

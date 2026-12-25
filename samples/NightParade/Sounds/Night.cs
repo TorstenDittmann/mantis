@@ -61,6 +61,8 @@ internal sealed class Night
         if (Far(w.Hunter.Feet, Valley.Camp) < 200) At("stream", Ground.On(new(Math.Clamp(w.Hunter.Feet.X, -30, 40), 0, Valley.StreamZ)), .8f, 3, 40);
         if (w.Fire) At("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);
         if (w.Ape.Mood == Mood.Rest) At("asleep", w.Ape.Head, 1, 3, 30);
+        // Its flame is quieter when it burns low. One hears how much it still has.
+        if (Yokai.Teahouse.Living(w) is { Mood: not (Yokai.SpiritMood.Out or Yokai.SpiritMood.Gone or Yokai.SpiritMood.Fallen) } spirit) At("bed_flame", spirit.Heart, .15f + .8f * spirit.Glow, 1.8f, 30);
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
         Bed("self_breath", .5f * _self);
         bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
