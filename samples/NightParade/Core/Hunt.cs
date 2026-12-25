@@ -52,9 +52,11 @@ internal abstract class Hunt
         new Tale.Parting(),
         new Tale.Evening(),
         new Tale.Seat(),
+        new Tale.Parade(),
         new Yokai.Teahouse(),
         new Yokai.Otama(),
         new Great.Fireside(),
+        new Great.Offering(),
         new Pass.ColdWater(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
