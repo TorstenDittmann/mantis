@@ -74,7 +74,7 @@ internal sealed class Lives
         // The thin air takes the voice from all of it.
         float thin = .72f + .28f * Math.Clamp(plane.Thick / .62f, 0, 1), still = 1 - .35f * _calm;
         // One stops hearing an engine that does the same for long, and hears it at once when it does something else. The three swell and fall against each other.
-        _steady += (strong * runs - _steady) * .006f; float news = MathF.Min(1, MathF.Abs(strong * runs - _steady) * 3.5f + (_tick - _boarded < 240 ? 1 : 0)); _news += (news - _news) * (news > _news ? .06f : .005f); thin *= .46f + .54f * _news; float Swell(int i) => .72f + .28f * MathF.Sin(_tick * (.0105f + .0031f * i) + 2.1f * i);
+        _steady += (strong * runs - _steady) * .006f; float news = MathF.Min(1, MathF.Abs(strong * runs - _steady) * 3.5f + (_tick - _boarded < 240 ? 1 : 0)); _news += (news - _news) * (news > _news ? .06f : .005f); thin *= .36f + .64f * _news; float Swell(int i) => .72f + .28f * MathF.Sin(_tick * (.0105f + .0031f * i) + 2.1f * i);
          Loop("engine", "engine_in", null, share * (.16f + .46f * strong) * thin * still, .70f + .32f * rate);
         for (int i = 0; i < 3; i++) { var e = plane.Engines[i]; var at = plane.At + Vector3.Transform(i == 0 ? new(0, 0, -7.5f) : new(i == 1 ? -4.2f : 4.2f, -.2f, -3.6f), plane.Turn); Loop("engine-" + i, "engine_out", at, _engine && e.Runs ? (.12f + .52f * e.Power) * Swell(i) * thin * still : 0, .66f + .012f * e.Rate + .013f * (i - 1), 5, 60); }
         float fast = Math.Clamp(plane.Speed / 75, 0, 1.3f), uneven = MathF.Abs(plane.Load.Y - 1) + MathF.Abs(plane.Load.X); _pushed += (uneven - _pushed) * (uneven > _pushed ? .12f : .02f);
