@@ -42,7 +42,11 @@ internal sealed class Aftermath
                 // The cue comes from a hand's length before the eyes. The muzzle is as far ahead as the barrel is long.
                 bool big = cue.What == "rifle"; Set(time, cue.At + cue.Direction * (big ? .62f : .26f), cue.Direction, Fire(big ? 1 : cue.What == "flare" ? .8f : .7f)); break;
             case "sever": var low = world.Level.Floor(cue.At, .2f, 8).Y; _limbs.Cut(world, cue.At, cue.Direction, time); Set(time, cue.At, cue.Direction + new Vector3(0, .5f, 0), Bleed(true, 1.3f, low)); for (int i = 1; i < 5; i++) Set(time + i * .16f, cue.At - cue.Direction * .25f, new Vector3(0, .4f, 0) - cue.Direction, Bleed(true, .8f - i * .13f, low)); break;
-            case "impact": Hit(world, cue, time); break;
+            case "impact": if (cue.Who?.StartsWith("bridge") == true) { float down = world.Level.Floor(cue.At, .5f, 6).Y; for (int i = 0; i < 5; i++) Set(time + .02f * i, new(cue.At.X + (i - 2) * 1.5f, down + .1f, cue.At.Z + Hash(_next) * 2 - 1), Vector3.UnitY, Crumble(down, 1.7f)); } Hit(world, cue, time); break;
+            // What lay on the edge of the roof comes down in front of it, a moment before it does.
+            case "sift": var out_ = cue.Direction.LengthSquared() > .01f ? Vector3.Normalize(cue.Direction with { Y = 0 }) : Vector3.UnitX; var along = new Vector3(-out_.Z, 0, out_.X); float deep = world.Level.Floor(cue.At + out_ * 1.2f, 0, 14).Y; for (int i = 0; i < 26; i++) Set(time + i * .026f, cue.At + out_ * (.75f + .5f * Hash(_next * 7 + (ulong)i)) + along * ((Hash(_next * 3 + (ulong)i) - .5f) * 2.4f), -Vector3.UnitY, Sift(deep)); break;
+            // Stones as long as a tram come down: dust from the joints first, then snow and dust thrown up all along where they land.
+            case "blast" when cue.Who == "bridge": for (int i = -7; i <= 7; i++) Set(time + .05f * Math.Abs(i), cue.At + new Vector3(i * 2.2f, 3.1f, 1.5f), -Vector3.UnitY, Crumble(cue.At.Y - 3, .8f)); break;
             case "blast" when cue.Who != "bridge" && cue.Strength > 1: Burst(world, cue, time); break;
             case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
                 bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
@@ -77,6 +81,8 @@ internal sealed class Aftermath
     private void Burst(World world, in Cue cue, float time)
     {
         var floor = world.Level.Floor(cue.At + new Vector3(0, .3f, 0), .1f, 6); bool ground = cue.At.Y - floor.Y < 1.6f, pale = world.Level.Rigid.CastRay(cue.At + new Vector3(0, .3f, 0), cue.At - new Vector3(0, 2, 0), out var hit, Still) && world.Level.Of(hit.Body, hit.Point) is Stuff.Snow or Stuff.Packed or Stuff.Ice;
+        // The ball of fire is metres wide and lights around whoever stands close to it, so a part of the light has no shadow.
+        Set(time, cue.At, Vector3.UnitY, Around);
         Set(time, cue.At + new Vector3(0, .12f, 0), Vector3.UnitY, Boom(floor.Y, pale)); if (!ground) return;
         // A wave of dust runs out over the ground on all sides.
         for (int i = 0; i < 14; i++) { float a = (i + .7f * Hash(_next * 5 + (ulong)i)) * MathF.Tau / 14; Set(time + .012f, floor + new Vector3(MathF.Cos(a) * .5f, .15f, MathF.Sin(a) * .5f), new(MathF.Cos(a), .10f, MathF.Sin(a)), Wave(pale)); }
@@ -204,6 +210,7 @@ internal sealed class Aftermath
     /// Dynamite in the cold. It is no ball of fire: a white blink, a crack that bends the air, and then everything that lay there goes up and comes down again.
     /// The smoke is grey and stays.
     /// </summary>
+    private static readonly ImpactEffect Around = new() { Light = new(new Vector3(230, 138, 66), 15, .24f, 2.6f) };
     private static ImpactEffect Boom(float floor, bool pale)
     {
         var dust = pale ? new Vector3(.74f, .78f, .84f) : new Vector3(.36f, .35f, .33f); var chips = pale ? (Vector4[])[new(.62f, .76f, .84f, 1), new(.80f, .88f, .93f, 1), new(.45f, .58f, .66f, 1), new(.12f, .12f, .12f, 1)] : [new(.17f, .165f, .16f, 1), new(.27f, .26f, .25f, 1), new(.09f, .09f, .095f, 1)];
@@ -220,7 +227,7 @@ internal sealed class Aftermath
                 new(new() { Capacity = 60, Bursts = [new(0, 60)], Lifetime = new(.15f, .7f), Spread = 1.35f, Speed = new(8, 36), Drag = 2.4f, Size = new(.008f, .020f), Opacity = new(1, 1, .6f, 0), StartColor = new(30, 15, 5), EndColor = new(7, 1.3f, .2f), Stretch = .016f }),
             ],
             Ribbons = new() { Count = 26, Lifetime = new(.5f, 1.5f), Speed = new(7, 21), Spread = 1.15f, Drag = .7f, Length = .13f, Width = .11f, HeadColor = dust * .45f, TailColor = dust * .8f, Opacity = .75f, Look = ImpactLook.Smoke },
-            Debris = Bits(Chip, 54, .17f, 15, floor, chips), Distortion = new() { Duration = .30f, Radius = 9, Width = .16f, Strength = .03f }, Light = new(new Vector3(900, 560, 280), 60, .16f, .9f, true)
+            Debris = Bits(Chip, 54, .17f, 15, floor, chips), Distortion = new() { Duration = .30f, Radius = 9, Width = .16f, Strength = .03f }, Light = new(new Vector3(680, 423, 212), 60, .16f, 1.5f, true)
         };
     }
     /// <summary>A piece of the wave that runs out over the ground.</summary>
@@ -243,6 +250,8 @@ internal sealed class Aftermath
         return new([.. v], [.. i]) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
     }
     private static ImpactDebris Bits(Mesh mesh, int count, float size, float speed, float floor, params Vector4[] colors) => new(mesh) { Count = count, Size = new(size * .35f, size), Speed = new(speed * .3f, speed), Spread = .9f, Lifetime = new(3, 6), Fade = .5f, Floor = floor, Restitution = .25f, Friction = .5f, Spin = new(6, 26), Colors = colors };
+    private static ImpactEffect Crumble(float floor, float size) => new() { Particles = [new(Gas(13, 1.05f * size, 3.0f, new(.62f, .64f, .68f), 4.2f, 9 * size, 1.4f, .85f)), new(Grains(90, .05f, new(.72f, .76f, .84f), 6 * size, .9f, floor, 1.8f))], Debris = Bits(Chip, 9, .10f * size, 4.5f * size, floor, new(.16f, .155f, .15f, 1), new(.22f, .21f, .20f, 1), new(.10f, .10f, .105f, 1)) };
+    private static ImpactEffect Sift(float floor) => new() { Particles = [new(Grains(60, .017f, new(.80f, .84f, .92f), .55f, 1.5f, floor, 1.9f)), new(Gas(4, .26f, 1.6f, new(.80f, .84f, .92f), 1.3f, 1.2f, 1.5f, .4f) with { Gravity = new(0, -2.6f, 0) })] };
     private static ImpactEffect Chips(float floor) => EffectLibrary.Sparks(.45f, floor) with
     {
         Particles = [new(Gas(12, .11f, 5, new(.40f, .39f, .38f), 1.6f, 5, .5f, .55f)), new(Grains(46, .012f, new(.20f, .19f, .19f), 6, .9f, floor)), .. EffectLibrary.Sparks(.4f, floor).Particles], Debris = Bits(Chip, 14, .030f, 6, floor, new(.16f, .155f, .15f, 1), new(.26f, .25f, .24f, 1), new(.10f, .10f, .105f, 1))
