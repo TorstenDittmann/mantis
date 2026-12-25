@@ -30,6 +30,7 @@ internal sealed class Kennel : Place
     }
     /// <summary>The lamp of whoever looked after the dogs. It still burns on the snow in chapter 4, and nobody holds it.</summary>
     public bool Lamp { get; set; }
+    public Vector3 Lies { get { var at = Gap + Out * 1.35f + Across * -.35f; return _level.On(at.X, at.Z) + new Vector3(0, .42f, 0); } }
     public static Kennel Of(World world) => world.Level.Places.OfType<Kennel>().First();
     private void Make()
     {
@@ -54,5 +55,5 @@ internal sealed class Kennel : Place
     }
     public override IEnumerable<float> Load(World world) { Make(); yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight) { if (!CampGround.Of(world).Burst || Vector3.DistanceSquared(sight.Eye, _level.On(Gap.X, Gap.Z)) > 60 * 60) return; if (!_made) Make(); _standing.AppendTo(scene);
-        if (!Lamp) return; float beat = 1 + .10f * Sin(sight.Seconds * 13) + .08f * Sin(sight.Seconds * 29); var lies = Gap + Out * 1.35f + Across * -.35f; lies = _level.On(lies.X, lies.Z) + new Vector3(0, .42f, 0); Lantern.Draw(scene, lies, beat, .8f, new(.10f, .05f), 0, false); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lies), new Vector3(1, .60f, .27f) * (8 * beat), 8, shadows: true)); }
+        if (!Lamp) return; float beat = 1 + .10f * Sin(sight.Seconds * 13) + .08f * Sin(sight.Seconds * 29); var lies = Lies; Lantern.Draw(scene, lies, beat, .8f, new(.10f, .05f), 0, false); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lies), new Vector3(1, .60f, .27f) * (13 * beat), 11, shadows: true)); }
 }

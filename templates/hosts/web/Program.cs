@@ -68,6 +68,9 @@ internal static partial class Program
         [JSImport("release", "assets")]
         private static partial void ReleaseGroup(string group);
 
+        [JSImport("ahead", "assets")]
+        private static partial void FetchAhead(string group);
+
         [JSImport("added", "assets")]
         internal static partial void Added();
 
@@ -84,6 +87,7 @@ internal static partial class Program
 
         public byte[]? Read(string file) => ReadFile(file);
         public void Release(string group) => ReleaseGroup(group);
+        public void Ahead(string group) => FetchAhead(group);
     }
 
     private static readonly List<TextureDetail> Details = [];
@@ -401,6 +405,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             bool editing = WantsTextInput();
             if (!_session.StepParty(controls.Take(game, editing)))
             {
@@ -479,6 +484,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             if (!_session.Step(action < 0 ? null : (GameInput)action))
             {
                 AudioHold();
@@ -507,6 +513,8 @@ internal static partial class Program
         };
         for (int i = 0; i < ticks; i++)
         {
+            // A tick can begin a level that is not there yet. The ones after it wait for the next frame.
+            if (i > 0 && _session.Game.Waiting) break;
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
             if (!_session.StepCommand(command))
             {

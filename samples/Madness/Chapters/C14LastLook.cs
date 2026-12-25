@@ -12,7 +12,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist; private int _looms; private readonly LongStreet _street = new([new(-10, 0, 244), new(27, 0, 186), new(17, 0, 155), new(22, 0, 121), new(12, 0, 90), new(4, 0, 40), new(1, 0, 14)]);
-    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out), new("street", new(8, 5.7f, 70), 3.14f, Out), new("star", new(14, 7.3f, 136), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
+    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out), new("street", new(8, 5.7f, 70), 3.14f, Out), new("star", new(14, 7.3f, 136), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("heap", Plane + new Vector3(4, 0, -6), 0, Heap), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
     public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Sticks("sticks"), new Looming(() => _mist, () => _looms), new Speck()];
     private void Lay(Level level)
     {
@@ -31,7 +31,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     }
     private static readonly Vector3[] Way = [new(4, 0, 40), new(12, 0, 90), new(22, 0, 121), new(17, 0, 155), new(27, 0, 186)];
     private static void Back(World w, Vector3 plane) => w.Aim("Back to the plane", plane, way: [.. Way.Where(p => p.Z > w.Hero.Feet.Z + 2).Select(p => w.Level.On(p.X, p.Z))]);
-    public override void Set(World world) { (_mist, _looms) = (null, 0); _parked.Cover(); _street.Set(); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
+    public override void Set(World world) { (_mist, _looms) = (null, 0); _parked.Cover(); if (world.Beat.Name is "heap" or "flight" or "after") _parked.Open(); _street.Set(); world.Bring(new Person("danforth", world.Level.On(world.Beat.Feet.X + 2, world.Beat.Feet.Z + 1))).Follow(() => world.Hero.Feet, 2.4f); }
     /// <summary>Where Danforth stops to look at the mountains, and the mist behind them that comes out of the ground.</summary>
     private static readonly Vector2[] Stops = [new(8, 44), new(20, 124)];
     private static IEnumerable<Func<bool>> Out(World w)
@@ -41,7 +41,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
         Back(w, plane); yield return () =>
         {
             // Whoever was caught before gets a slower one, and while he drags or fights it creeps, near enough to feel it. What was below comes up behind them. It is as fast as a man who walks, and while Danforth looks at it, it rolls up to thirty metres and waits there.
-            bool busy = held; foreach (var being in w.Beings) busy |= being is Shed { Foe: true, Dead: false }; float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + (looks == 0 ? (busy ? back - mist < 14 ? 0 : back - mist < 20 ? .4f : 2.4f : 2.4f - .3f * Math.Min(w.Again, 4)) : back - mist > 30 ? 4.5f : 0) * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
+            bool busy = held; foreach (var being in w.Beings) busy |= being is Shed { Foe: true, Dead: false }; float back = MathF.Min(w.Hero.Feet.Z, friend.Feet.Z); mist = MathF.Max(mist + (looks == 0 ? (busy ? back - mist < (held ? 24 : 18) ? 0 : back - mist < 24 ? .4f : 2.4f : (back - mist < 20 ? 1.2f : 2.4f) - .3f * Math.Min(w.Again, 4)) : back - mist > 30 ? 4.5f : 0) * World.Dt, back - 46); if (w.Tick % 50 == 0) w.Say("mist", w.Level.On(friend.Feet.X, mist), Vector3.UnitZ, Math.Clamp(1.4f - (back - mist) / 40, .2f, 1.4f), "mist");
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
             var side = ((LastLook)w.Chapter)._street; if (!side.Shook && w.Hero.Feet.Z > 27) side.Shake(w); if (!side.Came && stop == 1 && !held && w.Hero.Feet.Z > 66) side.Come(w);
             // As long as it lies up there he cannot look anywhere else. Farther on he goes backwards, so that nothing comes from behind.
@@ -58,7 +58,12 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             void Stands()
             {
                 int now = stop; friend.Face(() => new(-3000, 900, friend.Feet.Z)); if (now == 0) w.Speak(Lines14.West);
-                w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x => { held = false; stop++; friend.Face(null).Follow(() => x.Hero.Feet, 1.4f, 4.4f); x.Say("tear", friend.Head, default, .6f, "danforth"); Back(x, plane); }) { Hold = .7f + now * .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
+                w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x =>
+                {
+                    // He goes backwards, his eyes on the mountains, until they are out of his mind.
+                    x.Say("tear", friend.Head, default, .6f, "danforth"); x.Aim("Drag Danforth away from it", plane, way: [.. Way.Where(p => p.Z > x.Hero.Feet.Z + 2).Select(p => x.Level.On(p.X, p.Z))]);
+                    Walk.Pull(x, friend, "drag-on", "Drag him on", 7 + now, y => { held = false; stop++; friend.Face(null).Follow(() => y.Hero.Feet, 1.4f, 4.4f); Back(y, plane); });
+                }) { Hold = .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
                 // Something small is always faster than the rest.
                 if (now > 0) for (int i = 0; i < 2; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f - .3f * Math.Min(w.Again, 3), .15f - .025f * Math.Min(w.Again, 3))); }
             }
@@ -79,9 +84,14 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             if (off.Count == 0) { int next = Enumerable.Range(0, 3).Where(i => !parked.Bare(i)).MinBy(i => w.Hero.Flat(parked.Hem(w, i))); w.Aim("Pull the covers off the engines", handle: $"cover-{next}"); }
             yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0 && w.Again < 2) Come(bare == 2 ? -40 : 2);
         }
-        w.Aim("Keep them away from the plane");
+        w.Aim("Keep them away from the plane"); yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2;
+    }
+    // The engines are free, and whoever falls from now on does not have to pull the covers off again.
+    private static IEnumerable<Func<bool>> Heap(World w)
+    {
+        var parked = ((LastLook)w.Chapter)._parked; if (w.Arms.Count(Weapon.Dynamite) < 2) w.Arms.Give(Weapon.Dynamite, 2); if (w.Arms.Count(Weapon.Rifle) < 10) w.Arms.Give(Weapon.Rifle, 10);
         // When only a few are left they turn away from him, and more come from both sides that do not look at him either. All of them creep to one place and become one heap.
-        yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2; w.Rest(); w.Play("dread", 1); var heap = w.Level.On(Plane.X + 3, Plane.Z - 27); foreach (float x in (float[])[-26, -17, 19, 28]) w.Bring(new Shed($"late-{x}", w.Level.On(Plane.X + x, Plane.Z - 38 + MathF.Abs(x) * .3f)));
+        w.Rest(); w.Play("dread", 1); var heap = w.Level.On(Plane.X + 3, Plane.Z - 27); foreach (float x in (float[])[-26, -17, 19, 28]) w.Bring(new Shed($"late-{x}", w.Level.On(Plane.X + x, Plane.Z - 38 + MathF.Abs(x) * .3f)));
         foreach (var it in w.Beings) if (it is Shed && !it.Dead) { it.Foe = false; it.Go(4.6f, heap); } int since = w.Tick; yield return () => w.Beings.All(b => b is not Shed || b.Dead || Exact.Length(b.Feet - heap) < 1.6f) || w.Tick - since > 60 * 10;
         w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim(w.Arms.Count(Weapon.Dynamite) > 0 ? "Stop it. You still have dynamite" : "Stop it. Shoot when it shows a head");
         // Whoever has thrown his last stick gets two more, beside the plane. The way there is what they cost.
@@ -100,7 +110,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static IEnumerable<Func<bool>> After(World w)
     {
         w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
-        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise)])
+        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise), (6, Lines14.Poem)])
         {
             silence = (int)(wait * 60); yield return () =>
             {

@@ -42,7 +42,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         _thinWas = _thin; _thin += (Thin - _thin) * .12f; base.Tick(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
         else { double part = Math.Tau / 5, off = Yaw - Turned; off -= Math.Round(off / part) * part; Turned += Math.Round(Math.Clamp(off * .03, -.02, .02), 5); }
         Move(world);
-        if (Dead && Doing == "dead" && Since == (int)(ElderActs.Falls * 60)) world.Say("slam", Feet, Vector3.UnitY, 1, Id, "body");
+        if (Dead && Doing == "dead" && !_motion.Laid && Since == (int)(ElderActs.Falls * 60)) world.Say("slam", Feet, Vector3.UnitY, 1, Id, "body");
         // It got up behind the table. From now on it is there for the rules too.
         if (Doing == "rise" && Since >= (int)(ElderActs.Rising * 60) && !Dead) { var (s, c) = SinCos(Turned); var at = Feet - Scale(new((float)s, 0, -(float)c), ElderActs.Behind); Put(new(at.X, Feet.Y, at.Z), Yaw); Act("listen"); _motion.Rebase(Feet); }
     }

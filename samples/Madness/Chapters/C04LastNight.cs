@@ -17,7 +17,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Biscuit(new Biscuit.Left(Plan.Trail[0] + new Vector3(-1.70f, .012f, 1.22f), .8f, false, Biscuit.Broken)), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
@@ -27,7 +27,9 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static void Row(World w) { for (int i = 0; i < 8; i++) if (w.Find<OldOne>($"old-{i}") == null && (i != 4 || !w.Facts.Contains("night.seven"))) w.Bring(new OldOne($"old-{i}", w.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen")); }
     private static IEnumerable<Func<bool>> Drag(World w)
     {
-        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
+        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); yield return w.Hush();
+        // He breaks his biscuit with her, as on every day. Today she looks past it at the sledge.
+        var juno = w.Find<Dog>("juno"); if (juno != null) { w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Break your biscuit with Juno", x => x.Know(Biscuit.Broken)) { Hold = .8f, Reach = 2.6f, Grip = "take" }); w.Aim("Get Juno to pull", handle: "juno"); yield return w.Done("juno"); juno.Act("sniff"); yield return w.After(1.6f); juno.Watch = w.Hero.Feet; juno.Act("fear"); } w.Speak(Lines04.Smell); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
         w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(new LastLoad(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
     }
     private static IEnumerable<Func<bool>> Knife(World w)
@@ -42,20 +44,31 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(Gale.Nightfall(w.Coming, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); // Moulton stands at the end of it with his lamp. One more gust, and only the lamp is there.
-        Kennel.Of(w).Lamp = true; var moulton = w.Find<Person>("moulton"); int gone = 0; yield return () => { if (moulton != null && (gone > 0 || w.Hero.Flat(moulton.Feet) < 6)) { gone++; if (gone == 1) Gale.Strike(w, w.Hero.Feet, .1f, 2.2f); if (gone == 70) { w.Beings.Remove(moulton); w.Say("piping", w.Level.On(27, 14), default, .5f, "far"); } } return w.Role is Walk; }; if (moulton != null) w.Beings.Remove(moulton);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; w.Be(rope);
+        // The walls were built all over the camp. Now everybody but Moulton is in the tents, and he is back with the dogs.
+        w.Beings.RemoveAll(b => b.Id is "carroll" or "atwood"); if (w.Find<Person>("moulton") is { } back) back.Put(w.Level.On(28, 8), 2);
+        // Moulton stands at the end of it with his lamp. One more gust, the thickest of all. Something goes past between him and the light, and then only the light is there.
+        Kennel.Of(w).Lamp = true; var moulton = w.Find<Person>("moulton"); Vector3 from = default; yield return () =>
+        {
+            // It does not hurry, and it does not look at him. It comes nearer on its way, and where it has passed nobody stands any more.
+            int last = rope.Last; if (last == 200) from = w.Hero.Feet; if (last is >= 200 and < 345)
+            {
+                float t = (last - 200) / 145f; var way = Vector3.Normalize((light - from) with { Y = 0 }); var across = new Vector3(-way.Z, 0, way.X); var at = from + way * (3.7f - 2.2f * t) + across * (3.2f - 5.6f * t); walker.Put(w.Level.On(at.X, at.Z), MathF.Atan2(-across.X, across.Z)); if (last == 200) walker.Act("pass"); walker.Target = w.Hero.Eye;
+                if (moulton != null && t > .5f) { var seen = moulton.Feet - from; if (Vector3.Dot(seen, across) / Vector3.Dot(seen, way) >= (3.2f - 5.6f * t) / (3.7f - 2.2f * t)) { w.Beings.Remove(moulton); moulton = null; } }
+            }
+            if (last == 345) walker.Put(w.Level.On(-60, -60), 0); if (last == 450) { w.Say("piping", w.Level.On(20, 14), default, .5f, "far"); rope.Free = true; } return w.Role is Walk;
+        }; if (moulton != null) w.Beings.Remove(moulton); w.Beings.Remove(walker);
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
-        w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
+        w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(7); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }
     private static IEnumerable<Func<bool>> Storm(World w)
     {
-        w.Blow(Gale.Nightfall(w.Coming, 1), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
+        w.Blow(Gale.Nightfall(w.Coming, .8f), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
         w.Speak(Lines04.Empty); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var door = lab + new Vector3(0, 0, 3.7f); w.Aim("Get back to the light in Lake's tent", door);
         // Lake sleeps where he works. What lies on the table has stopped dripping.
         var camp = CampGround.Of(w); camp.Break(); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
-        // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
-        yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
-        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Coming; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
+        // There is no rope on this way, only the lamps, and between him and them the wind.
+        var home = new Astray(door, w.Find<OldOne>("old-7")); if (w.Hero.Flat(door) > 20) w.Be(home); yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); w.Blow(Gale.Nightfall(w.Coming, 1), 4); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Coming; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
         yield return () => body.Doing != "rise" || body.Dead;
         w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); w.Say("tear", lab + new Vector3(2.3f, 1, -1.5f), default, 1, body.Id, "cloth"); stand.Calls = lab + new Vector3(2.3f, .95f, -1.5f); yield return w.After(1.2f);
         // When it is light again neither of them is there, and the wall is open.

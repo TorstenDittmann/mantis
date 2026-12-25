@@ -50,7 +50,8 @@ internal sealed class TalkingWalls(Vector3 from, params Vector3[] ways) : Place
         {
             float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .015f) continue; var (at, face) = _spots[i]; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face));
             for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5, runs = .6f + .4f * MathF.Sin(sight.Seconds * 2.4f - k * 1.25f); OwnBody.Stars(scene, at + side * (.46f * MathF.Sin(a)) + new Vector3(0, .40f * MathF.Cos(a), 0) + face * .03f, sight, light * runs, sight.Seconds + k * 3 + i, .10f); }
-            sight.Lights.Add(LocalLight.Point(at + face * .55f, new Vector3(.45f, 1, .72f) * (1.9f * light), 7) with { Scatter = .4f });
+            // From near it must not blind anybody.
+            float near = Math.Clamp(Vector3.Distance(sight.Eye, at) / 5, .25f, 1); sight.Lights.Add(LocalLight.Point(at + face * .95f, new Vector3(.45f, 1, .72f) * (1.9f * light * near), 7) with { Scatter = .4f * near, Specular = .3f });
         }
     }
 }

@@ -97,6 +97,8 @@ public sealed class AssetFileTests : IDisposable
 
         public byte[]? Read(string file) => Groups.Contains((string?)_entries[file]["group"] ?? AssetGroups.Core) ? Content(file) : null;
         public void Release(string group) => Groups.Remove(group);
+        public readonly List<string> Early = [];
+        public void Ahead(string group) => Early.Add(group);
     }
 
     // An assembly without embedded assets, as in an export.
@@ -244,6 +246,24 @@ public sealed class AssetFileTests : IDisposable
     }
 
     [Fact]
+    public void AGroupCanBeFetchedAheadWithoutLoadingIt()
+    {
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        AssetFiles.Mount(folder.Index, folder);
+        // No other test loads the assets of this assembly, and loading one twice gives the same object.
+        var core = Assets.Load(typeof(Assert).Assembly);
+        core.FetchAhead("town");
+        Assert.Equal(["town"], folder.Early);
+        Assert.DoesNotContain("town", folder.Groups);
+        Assert.Throws<ArgumentException>(() => core.FetchAhead("city"));
+        // A group that is loaded or on its way needs nothing.
+        core.LoadGroup("town").Wait();
+        core.FetchAhead("town");
+        Assert.Single(folder.Early);
+    }
+
+    [Fact]
     public void ShadersShareTheirLinesAndNameTheirVariablesAlike()
     {
         static string Module(string extra, int from) => $$"""
@@ -264,7 +284,7 @@ public sealed class AssetFileTests : IDisposable
                 return _e{{from}};
             }
 
-            """;
+            """.ReplaceLineEndings("\n");
         string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
         string Write(string name, string wgsl)
         {

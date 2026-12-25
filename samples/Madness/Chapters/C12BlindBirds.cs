@@ -6,23 +6,26 @@ namespace MantisProject;
 internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .4f };
-    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "carvings", "c12"];
+    public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "carvings", "newest", "c12"];
 
     // A round vault a hundred feet wide and fifty high, a tunnel fifteen feet each way, and the polished cave of 75 by 50 feet.
     public static readonly Vector3 Vault = new(0, -8, -58), Mouth = new(0, -8, -73), Polished = new(0, -20, -165);
     public override Beat[] Beats { get; } = [new("bird", new(0, 0, 0), 0, Bird, "birds.met"), new("vault", new(0, -8, -46), 0, Rotunda, "birds.vault"), new("tunnel", Mouth + new Vector3(0, -.5f, -6), 0, Tunnel, "birds.polished"), new("near", Polished + new Vector3(0, 0, 9), 0, Near, "birds.near")];
-    public override Place[] Places() => [new DeepWay(), new Crack(broken: true), new Speck(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
-    private Harken _harken = new(); private float _glow;
+    public override Place[] Places() => [new DeepWay(), new Crack(broken: true), new Fresh(), new Speck(), new Menagerie("bird"), new Finds(new Finds.Left(Laid.Stone, new(-2.7f, -3.5f, -24.4f), .5f)), new Papers(new Papers.Left(Paper.Names, new(-2.7f, -3.5f + Finds.High, -24.4f), 1.3f))];
+    private Harken _harken = new(); private Watched _watched = new(); private float _glow;
+    /// <summary>What goes on at the newest carvings.</summary>
+    public Watched Watched => _watched;
     /// <summary>Something that shines goes by at the end of the tunnel: from 1, when it comes, to 0, when it is gone.</summary>
     public float Glow => _glow;
     /// <summary>The sheet of paper on the landing.</summary>
     public override void Rehearse(World world) { if (world.Beat.Name == "bird") world.Hero.Place(world, new(-2.4f, -3.4f, -22.6f), 0); }
     public override void Set(World world)
     {
-        (_harken, _glow) = (new(), 0);
+        (_harken, _watched, _glow) = (new(), new(), 0);
         world.Arms.Give(Weapon.Revolver, 30); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 6); world.Arms.Give(Weapon.Dynamite, 3); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.2f, .5f, 1.4f)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true;
         world.Bring(new Penguin("bird-0", world.Level.Floor(new(1, -3, -24)), 3, true)); ((Flock)world.Bring(new Flock("flock", world.Level.Floor(Vault + new Vector3(0, .5f, 1)), 16))).Gather(world); ((Flock)world.Bring(new Flock("cave", world.Level.Floor(Polished + new Vector3(0, .5f, 1.4f)), 13))).Gather(world);
     }
+    public override void Tick(World world) => _watched.Tick(world, _harken);
     private static IEnumerable<Func<bool>> Bird(World w)
     {
         w.Play("dread", .3f); yield return w.After(2); w.Say("squawk", new(1, -3, -24), default, 1, "bird-0"); w.Speak(Lines12.Sound); var bird = w.Find<Penguin>("bird-0")!; w.Aim("Go toward the sound", bird.Feet); yield return w.Beside(bird, 4); w.Speak(Lines12.Penguin); bird.Go(.8f, w.Level.Floor(new(0, -8, -50))); w.Aim("Follow the bird", Vault + new Vector3(0, 0, 11)); yield return w.Near(Vault + new Vector3(0, 0, 11), 3);
@@ -60,8 +63,8 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         // Whoever was heard on the way down has less time, and it is surer of him.
         var me = (BlindBirds)w.Chapter; var flock = w.Find<Flock>("cave")!; var from = Polished + new Vector3(24, 0, -4); flock.Dread = from; w.Speak(Lines12.Quiet, Lines12.Smell); var friend = w.Find<Person>("danforth")!;
         w.Level.Add(new("among", flock.Home + new Vector3(0, 1.3f, 0), "Stand among them, and put out the light", x => x.Hero.Lit = false) { Hold = .4f, Reach = 2.4f }); w.Aim("Hide among the birds, and put out the light", handle: "among"); int since = w.Tick; yield return () => w.Done("among")() || w.Tick - since > 60 * (me._harken.Heard > 1 ? 9 : 16);
-        friend.Lit = false; w.Rest(); w.Blow(w.Coming with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Lantern = .014f; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int sure = Math.Min(2, me._harken.Heard) * 25;
-        bool Hears() { bool finds = Exact.Length(it.Feet - w.Hero.Feet) < (w.Hero.Lit ? 20 : 11) && (w.Hero.Lit || w.Hero.Speed > .9f || w.Hero.Noise > 4 || flock.Cover < .1f || flock.Angry); sure = Math.Clamp(sure + (finds ? 2 : -1), 0, 200); it.Act(sure > 60 ? "hunt" : "search"); if (sure > 130 && w.Role is not Taken) w.Be(new Taken(it)); return sure < 60; }
+        friend.Lit = false; w.Rest(); w.Blow(w.Coming with { Dark = 1 }, 5); w.Play("shoggoth", .8f); var it = (Shoggoth)w.Bring(new Shoggoth("it", from)); it.Eyes = 1; it.Lantern = .014f; it.Act("search").Go(2.6f, Polished + new Vector3(1.5f, 0, -4)); w.Say("piping", it.Feet, default, 1, "it"); int again = Math.Min(w.Again, 4), sure = Math.Max(0, Math.Min(2, me._harken.Heard) - again) * 25; // Each time it takes a little longer to be sure.
+        bool Hears() { bool finds = Exact.Length(it.Feet - w.Hero.Feet) < (w.Hero.Lit ? 20 : 11) && (w.Hero.Lit || w.Hero.Speed > .9f || w.Hero.Noise > 4 || flock.Cover < .1f || flock.Angry); sure = Math.Clamp(sure + (finds ? 2 : -1), 0, 200); it.Act(sure > 60 ? "hunt" : "search"); if (sure > 130 + 15 * again && w.Role is not Taken) w.Be(new Taken(it)); return sure < 60; }
         // It stops before them and feels for what does not belong there. Whoever holds still while an eye opens before his face is a bird.
         yield return () => Hears() && it.Arrived; w.Say("piping", it.Feet, default, .6f, "it"); int stood = w.Tick; yield return () => Hears() && w.Tick - stood > 50; it.Feel(w); yield return () => Hears() && !it.Feels; stood = w.Tick; yield return () => Hears() && w.Tick - stood > 40; it.Go(2.6f, Polished + new Vector3(-24, 0, -4)); yield return () => Hears() && it.Arrived;
         // They begin to talk again, and that is how one knows.

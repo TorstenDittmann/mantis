@@ -57,8 +57,17 @@ internal sealed class Hollow : Place
     /// <summary>How deep the bones lie at a place, in metres. They are heaped along the walls and between the pillars.</summary>
     private static float Bed(Vector2 p, float edge)
     {
-        float far = MathF.Min(Off(p, In), MathF.Min(Off(p, Across), Off(p, Out))), clean = Ease((Line(p, Parts[4].From, Parts[4].To) - 1.7f) / 1.4f) * Ease((Line(p, Parts[6].From, Parts[6].To) - 3) / 1.5f), heap = Ease((far - .7f) / 2.2f), wall = Ease((edge + 2.2f) / 2.4f);
-        return clean * (.05f + heap * (.20f + .30f * wall) * (.5f + .9f * Wave(p, .55f, 5)) + .08f * Wave(p, 1.7f, 9));
+        ref readonly var here = ref Over(p); float wall = Ease((edge + 2.2f) / 2.4f); return here.Clean * (.05f + here.Heap * (.20f + .30f * wall) * (.5f + .9f * here.Wide) + .08f * here.Small);
+    }
+    // What is the same for all heights above a place on the plan. A sculpture asks for thirty heights one after the other, and working this out is most of the work.
+    private struct Column { public Vector2 At; public bool Known; public float Edge, Roof, Clean, Heap, Wide, Small, Out, Drip; public Pillar[] Near; }
+    [ThreadStatic] private static Column[]? _columns;
+    private static ref readonly Column Over(Vector2 p)
+    {
+        _columns ??= new Column[1 << 13]; ref var c = ref _columns[(int)((uint)BitConverter.SingleToInt32Bits(p.X * 1.37f + 611) * 2654435761u + (uint)BitConverter.SingleToInt32Bits(p.Y + 823) * 2246822519u >> 19)]; if (c.Known && c.At == p) return ref c;
+        c.Known = true; c.At = p; c.Edge = Edge(p); c.Roof = Roof(p); c.Out = Off(p, Out); float far = MathF.Min(Off(p, In), MathF.Min(Off(p, Across), c.Out)); c.Clean = Ease((Line(p, Parts[4].From, Parts[4].To) - 1.7f) / 1.4f) * Ease((Line(p, Parts[6].From, Parts[6].To) - 3) / 1.5f); c.Heap = Ease((far - .7f) / 2.2f); c.Wide = Wave(p, .55f, 5); c.Small = Wave(p, 1.7f, 9);
+        int near = 0; c.Drip = 99; foreach (var pillar in Pillars) { float x = p.X - pillar.At.X, z = p.Y - pillar.At.Y, flat = x * x + z * z; c.Drip = MathF.Min(c.Drip, MathF.Sqrt(flat) - pillar.Waist - .42f); if (flat <= 4) near++; }
+        c.Near = near == 0 ? [] : new Pillar[near]; if (near > 0) { near = 0; foreach (var pillar in Pillars) { float x = p.X - pillar.At.X, z = p.Y - pillar.At.Y; if (x * x + z * z <= 4) c.Near[near++] = pillar; } } return ref c;
     }
     private static float Wave(Vector2 p, float size, int seed) => .5f + .5f * SeededNoise.Fractal(new Vector3(p.X * size, 0, p.Y * size), 2, (uint)seed);
     /// <summary>The height of the floor at a place, without its small stones.</summary>
@@ -67,21 +76,23 @@ internal sealed class Hollow : Place
     private static float Rock(Vector3 world)
     {
         var p = world - Foot; var on = new Vector2(p.X, p.Z); float shaft = MathF.Sqrt(p.X * p.X + p.Z * p.Z) - .78f; if (p.Y > 4.5f) return -MathF.Max(shaft - (p.Y > 5 ? .10f * SeededNoise.Fractal(Scale(p, 1.6f), 2, 3) : 0), p.Y - 8.2f);
-        float edge = Edge(on); if (edge > 2.5f || p.Y < -1.5f) return MathF.Max(MathF.Min(edge, 9) - 1, p.Y < -1.5f ? -p.Y - .6f : 0);
-        float roof = Roof(on), rough = SeededNoise.Fractal(Scale(p, .55f), 3, 91), fine = SeededNoise.Fractal(Scale(p, 2.3f), 2, 17); float low = roof < 1.3f ? .3f : 1; edge -= rough * .85f * low;
+        ref readonly var here = ref Over(on); float edge = here.Edge; 
+        // Deep in the rock nobody needs to know how rough its surface is.
+        if (edge > 1.7f || p.Y < -.75f || p.Y > here.Roof + 1.1f && shaft > 1.6f) return -MathF.Max(MathF.Min(edge, 9) - 1, MathF.Max(-p.Y - .35f, p.Y - here.Roof - .6f));
+        float roof = here.Roof, rough = SeededNoise.Fractal(Scale(p, .55f), 3, 91), fine = SeededNoise.Fractal(Scale(p, 2.3f), 2, 17); float low = roof < 1.3f ? .3f : 1; edge -= rough * .85f * low;
         float floor = p.Y - Bed(on, edge) - fine * .05f * low, over = roof + rough * .35f * low + fine * .07f;
         // Nobody may knock his head on the way out, where he runs.
-        if (roof > 1.6f && over < 2.2f) over += (2.2f - over) * Ease((1.5f - Off(on, Out)) / .7f); float top = over - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
+        if (roof > 1.6f && over < 2.2f) over += (2.2f - over) * Ease((1.5f - here.Out) / .7f); float top = over - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
         open = Soft(open, MathF.Max(shaft, 1 - p.Y), .5f);
         // Pillars are thin in the middle, and spread where they meet the floor and the roof.
-        foreach (var pillar in Pillars) { float x = on.X - pillar.At.X, z = on.Y - pillar.At.Y, flat = x * x + z * z; if (flat > 4) continue; float t = (p.Y - roof * .45f) / roof * 2, wide = pillar.Waist * .8f * (1 + .25f * SeededNoise.Fractal(new Vector3(pillar.Seed, p.Y * 2.2f, 0), 2, 7)) + .10f * t * t * t * t; open = -Soft(-open, MathF.Sqrt(flat) - wide - fine * .03f, .38f); }
+        foreach (var pillar in here.Near) { float x = on.X - pillar.At.X, z = on.Y - pillar.At.Y, flat = x * x + z * z; float t = (p.Y - roof * .45f) / roof * 2, wide = pillar.Waist * .8f * (1 + .25f * SeededNoise.Fractal(new Vector3(pillar.Seed, p.Y * 2.2f, 0), 2, 7)) + .10f * t * t * t * t; open = -Soft(-open, MathF.Sqrt(flat) - wide - fine * .03f, .38f); }
         return -open;
     }
     // What a point of the surface is: 0 rock, 1 dripstone, 2 bones, 3 a clean floor.
     private static float Dripped(Vector3 world)
     {
-        var p = world - Foot; var on = new Vector2(p.X, p.Z); float best = 99; foreach (var pillar in Pillars) { float x = on.X - pillar.At.X, z = on.Y - pillar.At.Y; best = MathF.Min(best, MathF.Sqrt(x * x + z * z) - pillar.Waist - .42f); }
-        return MathF.Min(best, .75f - (SeededNoise.Fractal(Scale(p, .37f), 2, 41) + .5f) - (p.Y > 1.3f ? .12f : 0));
+        var p = world - Foot; var on = new Vector2(p.X, p.Z); 
+        return MathF.Min(Over(on).Drip, .75f - (SeededNoise.Fractal(Scale(p, .37f), 2, 41) + .5f) - (p.Y > 1.3f ? .12f : 0));
     }
 
     // ---- What lies in it
@@ -117,6 +128,8 @@ internal sealed class Hollow : Place
     public bool StarLies { get; set; } = true; public bool CutLies { get; set; } = true;
     /// <summary>A lantern that the men have brought, or null.</summary>
     public Vector3? Lamp { get; set; }
+    /// <summary>How far his eyes have got used to the dark, from 0 to 1. Then he sees the little daylight that comes from the hole through the low passage.</summary>
+    public float Used { get; set; }
     /// <summary>What a later part of the chapter finds already done.</summary>
     public void Ready(World world, string beat)
     {
@@ -203,7 +216,7 @@ internal sealed class Hollow : Place
     }
 
     private SculptedGround _rock = null!; private SculptedGeometry? _look; private static Mesh? _sky; private const float Cell = .125f;
-    private static SculptedGround Sculpt() => new(Sculpture.Of(Rock, steepness: 1.5f).Paint(Sculpture.Of(Dripped, steepness: 2), 1).Paint(Sculpture.Of(p => { var q = p - Foot; var on = new Vector2(q.X, q.Z); float edge = Edge(on), bed = Bed(on, edge); return MathF.Max(MathF.Abs(q.Y - bed) - .16f, .07f - bed); }, steepness: 2), 2), Cell, 8192);
+    private static SculptedGround Sculpt() => new(Sculpture.Of(Rock, steepness: 1.5f).Paint(Sculpture.Of(Dripped, steepness: 2), 1).Paint(Sculpture.Of(p => { var q = p - Foot; var on = new Vector2(q.X, q.Z); float bed = Bed(on, Over(on).Edge); return MathF.Max(MathF.Abs(q.Y - bed) - .16f, .07f - bed); }, steepness: 2), 2), Cell, 8192);
 
     public override void Lay(World world, Level level)
     {
@@ -220,7 +233,7 @@ internal sealed class Hollow : Place
     public override IEnumerable<float> Load(World world)
     {
         float size = _rock.ChunkSize; var near = new List<GroundChunk>();
-        for (float z = -52; z < 6; z += size) for (float x = -20; x < 26; x += size) { float edge = Edge(new(x + size / 2, z + size / 2)); if (edge > size + .8f) continue; for (float y = -1; y < (x * x + z * z < 9 ? 9 : 4); y += size) near.Add(_rock.ChunkAt(At(x, y, z))); }
+        for (float z = -52; z < 6; z += size) for (float x = -20; x < 26; x += size) { float edge = Edge(new(x + size / 2, z + size / 2)); if (edge > size * .7072f + .6f) continue; for (float y = -1; y < (x * x + z * z < 9 ? 9 : 4); y += size) near.Add(_rock.ChunkAt(At(x, y, z))); }
         yield return .05f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; _rock.Load(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .05f + .9f * done / near.Count; clock.Restart(); } }
         var lime = Lime(); foreach (int _ in Bones.Model()) yield return .96f; foreach (int _ in Drips.Model(lime)) yield return .98f; _ = Treasure.Star; yield return .985f; _ = Treasure.Slab; yield return .99f;
         _look = new(_rock, m => m switch { 1 => new(1, 0, 0, 1), 2 => new(0, 1, 0, 1), 3 => new(0, 0, 1, 1), _ => new(0, 0, 0, 1) }) { Shading = lime };
@@ -243,6 +256,7 @@ internal sealed class Hollow : Place
         if (eye.X > Foot.X + 4) Frozen.Wall(scene, At(21.6f, 1.2f, -45.6f), false); if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .66f, .36f) * (26 * flame), 13, shadows: true)); sight.Lights.Add(LocalLight.Point(At(20.6f, 1.6f, -45.4f), new Vector3(.55f, .80f, .82f) * (5 * flame), 7, shadows: false)); }
         // He has laid the lamp down beside him to have both hands free.
         if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .84f, .64f) * 2.4f, 2.6f, shadows: false) with { Specular = 0 }); }
+        if (Used > 0) { sight.Lights.Add(LocalLight.Point(At(-13.0f, .75f, -35.6f), new Vector3(.42f, .62f, .90f) * (110 * Used), 16, shadows: true) with { Specular = .4f }); sight.Lights.Add(LocalLight.Point(eye + new Vector3(0, .5f, 0), new Vector3(.42f, .62f, .90f) * (.05f * Used), 3, shadows: false) with { Specular = 0 }); }
         Halls.Bounce(world, sight, .7f);
         // Daylight falls through the hole.
         _sky ??= Solid.Cylinder(.80f, .02f, 24).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new Vector3(.62f, .80f, 1) * 5)); scene.Batches.Add(new(_sky, [new(Matrix4x4.CreateTranslation(At(0, 7.9f, 0)), Vector4.One)]) { Id = "daylight", Passes = RenderPass.Color });

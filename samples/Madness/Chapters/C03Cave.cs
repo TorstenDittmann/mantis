@@ -56,9 +56,8 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         Below(w); var hollow = Hollow.Of(w); w.Play("wonder", .5f); w.Aim("See how far it goes", Hollow.At(-12.8f, 0, -37.6f), null, Hollow.In[4], Hollow.In[5], Hollow.In[6]); yield return w.Near(Hollow.At(-12.8f, 0, -37.6f), 1.8f);
         // The floor is clean here. Everything that ever died lies around it, and nothing on it.
         w.Play("wrong", .5f); w.Speak(Lines03.Echo); w.Aim("Look at what lies in the middle", Hollow.Star); yield return () => w.Talk.Now?.Id == "c03.echo.2" || w.Talk.Hushed; w.Rest(); yield return w.After(1);
-        // What answers him is heard in the dark. Each knock on the torch gives him a glimpse, and the third brings it back.
-        w.Say("click", w.Hero.Eye, who: "hero"); int from = w.Tick, knocks = 0, glimpse = 0; bool mine = false; yield return () => { int age = w.Tick - from; if (w.Hero.Lit && !mine && age > 20) { knocks++; glimpse = 6; } if (age == 200) w.Aim("Get the light back"); if (age is 330 or 372 or 400) { glimpse = 5; w.Say("click", w.Hero.Eye, who: "hero"); } w.Hero.Lit = mine = glimpse-- > 0 || age is > 4 and < 8 or > 13 and < 15; return knocks > 2 && age > 150 || age > 420; };
-        w.Say("click", w.Hero.Eye, who: "hero"); w.Hero.Lit = true; w.Rest(); yield return w.Hush();
+        // What answers him is heard in the dark.
+        var knocks = new Knocks(hollow); w.Be(knocks); yield return () => knocks.Over; w.Be(new Walk()); yield return w.Hush();
         w.Level.Add(new("star", Hollow.Star, "Lift the green stone", x => { hollow.StarLies = false; x.Be(new Examine(Hollow.Star, (scene, at) => Treasure.Draw(scene, Treasure.Star, Matrix4x4.CreateRotationX(-.5f) * at, true), new(0, .88f, -.48f), y => y.Speak(Lines03.Star), .13f, "Look at it")); }) { Hold = .6f, Grip = "take", Fine = true }); w.Aim("Look at what lies in the middle", handle: "star"); yield return w.Done("star"); yield return () => w.Role is Walk; yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> InIce(World w)

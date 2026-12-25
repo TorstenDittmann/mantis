@@ -9,6 +9,7 @@ internal static class Lines07
 
     public static readonly Line
         Start = Of("c07.start", ("danforth", "Nineteen thousand. She climbs like an elevator."), ("danforth", "[a thin laugh] Nothing left to throw out but us.")),
+        Poem = Of("c07.poem", ("danforth", "[trying to be light] That groan as they roll down... down..."), ("dyer", "Mount Yaanek."), ("danforth", "[after a pause] I knew that.")),
         Cubes = Of("c07.cubes", ("dyer", "Those cubes on the slope."), ("danforth", "You're the geologist."), ("dyer", "[after a pause] Yes.")),
         Windows = Of("c07.windows", ("dyer", "It's wind and rock."), ("danforth", "With windows?")),
         Caves = Of("c07.caves", ("danforth", "Hear that? In the caves?"), ("danforth", "Up and down. That's Gedney's tune."), ("dyer", "Fly the plane.")),
@@ -17,6 +18,6 @@ internal static class Lines07
         Weight = Of("c07.weight", ("danforth", "[shouting] We're too heavy! Throw it out!"), ("dyer", "Throw what out?"), ("danforth", "Anything! The food!")),
         Piping = Of("c07.piping", ("dyer", "Don't listen to it. Nose up.")),
         City = Of("c07.city", ("dyer", "[barely a voice] Oh, God.")),
-        City2 = Of("c07.city2", ("danforth", "[after a long while] 'Of what,' I said."), ("danforth", "It goes on for ever.")),
+        City2 = Of("c07.city2", ("danforth", "[after a long while] 'Of what,' I said.")),
         River = Of("c07.river", ("dyer", "There was a river here. Through the middle."), ("danforth", "Where did it go?"), ("dyer", "Down."));
 }

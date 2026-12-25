@@ -35,6 +35,18 @@
     "license": "CC0-1.0",
     "sha256": "067856f96793e2bfcb6f31b9c4deed294bfae58aac783040c08083688c9c3aad"
   },
+  "70876": {
+    "title": "chisel2.",
+    "by": "spukkin",
+    "license": "CC0-1.0",
+    "sha256": "8dcecf296a9e34d345f71a58f37c00e86621995f368bd1fef1e3e563cf220cd3"
+  },
+  "70877": {
+    "title": "chisel3.",
+    "by": "spukkin",
+    "license": "CC0-1.0",
+    "sha256": "b31c32ba80c53ee5658d44d3de8ceddd4bb9b9c41858d0598d0de3a505a522fb"
+  },
   "98155": {
     "title": "washcloth.",
     "by": "sagetyrtle",

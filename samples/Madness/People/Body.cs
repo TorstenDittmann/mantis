@@ -66,7 +66,7 @@ internal sealed class Body
         ["blink"] = new(Both("eyeBlink", 1)), ["cold"] = new([.. Both("eyeSquint", .45f), .. Both("browDown", .25f), .. Both("cheekSquint", .25f), .. Both("mouthPress", .3f)]), ["wind"] = new([.. Both("eyeSquint", .9f), .. Both("eyeBlink", .25f), .. Both("browDown", .55f), .. Both("cheekSquint", .5f), .. Both("mouthPress", .5f), .. Both("noseSneer", .2f)]),
         ["effort"] = new([.. Both("browDown", .65f), .. Both("eyeSquint", .55f), .. Both("noseSneer", .3f), .. Both("mouthPress", .4f), .. Both("mouthStretch", .3f), .. Both("cheekSquint", .3f)]), ["pain"] = new([.. Both("browDown", .5f), ("browInnerUp", .5f), .. Both("eyeSquint", .85f), .. Both("eyeBlink", .25f), .. Both("mouthStretch", .6f), .. Both("noseSneer", .45f), ("jawOpen", .16f)]),
         ["fear"] = new([("browInnerUp", .85f), .. Both("browOuterUp", .35f), .. Both("eyeWide", .75f), .. Both("mouthStretch", .45f), ("jawOpen", .16f)]), ["dread"] = new([("browInnerUp", .8f), .. Both("eyeBlink", .9f), .. Both("eyeSquint", .8f), .. Both("mouthStretch", .6f), ("jawOpen", .08f)]), ["stare"] = new([.. Both("eyeWide", .55f), ("browInnerUp", .25f), ("jawOpen", .10f)]),
-        ["scream"] = new([("jawOpen", .85f), ("browInnerUp", .8f), .. Both("eyeWide", .8f), .. Both("mouthStretch", .5f), .. Both("mouthLowerDown", .6f)]), ["shout"] = new([("jawOpen", .50f), .. Both("browDown", .4f), .. Both("eyeSquint", .3f), .. Both("mouthLowerDown", .4f), .. Both("mouthUpperUp", .3f)]), ["dead"] = new([.. Both("eyeBlink", .55f), ("jawOpen", .16f)]), ["sleep"] = new(Both("eyeBlink", 1)),
+        ["scream"] = new([("jawOpen", .85f), ("browInnerUp", .8f), .. Both("eyeWide", .8f), .. Both("mouthStretch", .5f), .. Both("mouthLowerDown", .6f), .. Both("mouthUpperUp", .65f), .. Both("noseSneer", .3f)]), ["shout"] = new([("jawOpen", .50f), .. Both("browDown", .4f), .. Both("eyeSquint", .3f), .. Both("mouthLowerDown", .4f), .. Both("mouthUpperUp", .3f)]), ["dead"] = new([.. Both("eyeBlink", .55f), ("jawOpen", .16f)]), ["sleep"] = new(Both("eyeBlink", 1)),
         ["breath"] = new([("jawOpen", .22f), .. Both("mouthLowerDown", .15f), ("browInnerUp", .3f)]), ["smile"] = new([.. Both("mouthSmile", .6f), .. Both("cheekSquint", .5f), .. Both("eyeSquint", .35f), .. Both("mouthDimple", .2f), ("browInnerUp", .15f)]), ["aim"] = new([("eyeBlinkLeft", .85f), ("eyeSquintLeft", .8f), ("eyeSquintRight", .25f), .. Both("browDown", .35f), .. Both("mouthPress", .4f)]),
         ["work"] = new([.. Both("browDown", .50f), .. Both("eyeSquint", .18f), .. Both("mouthPress", .35f), .. Both("eyeLookDown", .22f), ("mouthShrugLower", .25f)]), ["wonder"] = new([("browInnerUp", .55f), .. Both("browOuterUp", .45f), .. Both("eyeWide", .45f), .. Both("eyeLookDown", .2f), ("jawOpen", .09f), .. Both("mouthSmile", .10f)]),
         ["tired"] = new([.. Both("eyeBlink", .55f), .. Both("eyeSquint", .5f), .. Both("browDown", .25f), .. Both("mouthStretch", .25f), ("jawOpen", .06f)]), ["alarm"] = new([.. Both("eyeWide", .45f), ("browInnerUp", .40f), .. Both("browDown", .25f), .. Both("eyeLookDown", .35f), ("jawOpen", .07f), .. Both("mouthPress", .2f)]),
@@ -78,7 +78,7 @@ internal sealed class Body
     public string Id { get; }
     private readonly SkinPose?[] _poses = new SkinPose?[4]; private readonly SkinnedModel?[] _models = new SkinnedModel?[4]; private int _alone; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
-    private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow; private readonly int[] _load;
+    private (Vector3 L, Vector3 R)? _eyes; private readonly int _brow; private readonly int[] _load;
     // What changes from tick to tick, as it was and as it is.
     /// <summary>His feet go backwards.</summary>
     public bool Backs { get; set; }
@@ -87,8 +87,7 @@ internal sealed class Body
 
     public Body(string id)
     {
-        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
-        _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
+        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")];
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
 
@@ -130,7 +129,7 @@ internal sealed class Body
         s.EyeYaw += (Math.Clamp((yaw - s.Yaw) * (free > 0 ? 1 : 0) + dx, -.52f, .52f) - s.EyeYaw) * .35f; s.EyePitch += (Math.Clamp((pitch - s.Pitch) * (free > 0 ? 1 : 0) + dy, -.35f, .35f) - s.EyePitch) * .35f;
         // His face. Words move the mouth, and the rest shows how he is.
         if (at.Says != _line) { _line = at.Says; _lips = _line == null ? null : new(_line); _mouth = _lips == null ? null : _rig.Speak(_line!.Id, _lips.Cues); } _mouthTime = at.SaysSince * World.Dt; s.Voice += ((_lips?.At(_mouthTime) ?? 0) - s.Voice) * .16f;
-        string mood = _now?.Face ?? (at.Act == "whistle" ? "whistle" : s.Dread > .5f ? "fear" : s.Trudge > .4f ? "wind" : run > .5f ? "breath" : "cold"); _face.Express(mood, mood == "aim" ? .8f : 1, .25f); _face.Update(World.Dt);
+        string mood = Mood ?? _now?.Face ?? (at.Act == "whistle" ? "whistle" : s.Dread > .5f ? "fear" : s.Trudge > .4f ? "wind" : run > .5f ? "breath" : "cold"); _face.Express(mood, mood == "aim" ? .8f : 1, .25f); _face.Update(World.Dt);
         _is = s; if (_fresh) (_was, _fresh) = (s, false);
     }
     private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -180,7 +179,7 @@ internal sealed class Body
         float yaw = L(_was.Yaw, _is.Yaw), pitch = L(_was.Pitch, _is.Pitch) - .13f * Max(0, L(_was.Voice, _is.Voice) - .3f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -(yaw - Max(0, Abs(yaw) - 1.15f) * Math.Sign(yaw)) * .42f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pitch * .4f); Spin(Neck, turn); Spin(Head, turn);
         // Whoever looks behind him turns his shoulders too.
         float back = Max(0, Abs(yaw) - .75f) * Math.Sign(yaw); if (back != 0) foreach (int bone in Back) Spin(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -back * .30f));
-        var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); _bones[EyeL] = _bones[EyeL] with { Translation = _eyes.L }; _bones[EyeR] = _bones[EyeR] with { Translation = _eyes.R }; Look(EyeL, eye); Look(EyeR, eye);
+        var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); if ((_eyes ??= Wardrobe.Eyes(Id)) is { } own) { _bones[EyeL] = _bones[EyeL] with { Translation = own.L }; _bones[EyeR] = _bones[EyeR] with { Translation = own.R }; } Look(EyeL, eye); Look(EyeR, eye);
         Wardrobe.Worlds(_bones, _world); if (Reach is { } bar) { Hold(true, bar.Left, L(_was.GripL, _is.GripL)); Hold(false, bar.Right, L(_was.GripR, _is.GripR)); } return _bones;
         // Eyes turn against the head, not against the world.
         void Look(int bone, Quaternion by) { var bind = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Bind[Head])); _bones[bone] = _bones[bone] with { Rotation = Quaternion.Normalize(Quaternion.Conjugate(bind) * by * bind * Wardrobe.Rest[bone].Rotation) }; }
@@ -265,6 +264,8 @@ internal sealed class Body
 
     /// <summary>Somebody else counts his steps: whole numbers are heels on the ground, even ones on the right.</summary>
     public float? March { get; set; }
+    /// <summary>What his face shows whatever he does, by the names of <see cref="Faces"/>, or null.</summary>
+    public string? Mood { get; set; }
     // Where in the walk the right heel comes down: the foot is ahead as far as it goes.
     private static float Heel => _heel ??= Enumerable.Range(0, 48).Select(i => i / 48f).MaxBy(t => { var bones = (Bone[])Wardrobe.Rest.Clone(); var walk = Clips["walk"]; walk.Sample(bones, t * walk.Duration, true); return Wardrobe.Worlds(bones)[Wardrobe.Bone("foot_r")].Translation.Z; });
     private static float? _heel; private SkinPose? _own2;
@@ -273,7 +274,7 @@ internal sealed class Body
     /// <param name="seen">Whether he can look down at it.</param>
     public void DrawOwn(Scene scene, in Matrix4x4 place, float blend, bool seen)
     {
-        var pose = _poses[2] ?? Pose(2, Wardrobe.Cut(Id, 2)); var model = _models[2]!; Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
+        if (!Wardrobe.Here(Id)) return; var pose = _poses[2] ?? Pose(2, Wardrobe.Cut(Id, 2)); var model = _models[2]!; Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
         for (int i = 0; i < pose.Meshes.Count; i++) if (pose.Meshes[i].Maps is not { Translucent: true } && model.Parts[i].Name != "frame") scene.Batches.Add(new(pose.Meshes[i], own) { Id = "self-shadow", Passes = RenderPass.Shadow });
         if (!seen) return; var below = _own2 ??= Wardrobe.Below(Id).CreatePose(SkinningMode.Gpu); below.SetLocal(_bones); foreach (var mesh in below.Meshes) scene.Batches.Add(new(mesh, own) { Id = "self", Passes = RenderPass.Color });
     }
@@ -284,6 +285,7 @@ internal sealed class Body
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
         int level = far < 1.7f ? Wardrobe.Closest : far < 2.1f ? 1 : far < 18 ? 2 : 3; bool Has(int l) => _poses[l] != null || Wardrobe.Ask(Id, l) is { } made && Pose(l, made) != null; if (far < 4) _alone = 0;
+        if (!Wardrobe.Here(Id)) return;
         // Whoever comes closer is made in more detail before one sees it, and until that is done he stays as he is. Whom nobody has seen yet, or only from afar, is made at once.
         if (_poses[level] == null) { int coarse = level; while (coarse < 4 && _poses[coarse] == null) coarse++; if (coarse == 4 || level < 2 && coarse == 3) Pose(level, Wardrobe.Cut(Id, level)); else if (!Has(level)) level = coarse; }
         if (far < 22 && Has(2) && far < 4 && Has(1)) Has(Wardrobe.Closest); var pose = _poses[level]!; var model = _models[level]!; Solve(blend); Grasp(place);
@@ -335,6 +337,12 @@ internal sealed class Body
         // Many at once in front of a camera at +Z: six faces in two rows, and the gestures six at a time.
         string[] heads = ["dyer", "danforth", "lake", "gedney", "pabodie", "boudreau"];
         Show.Add("faces", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, heads[i], t => Calm("idle", t, look: new(0, 1.6f, 3)), Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation((2.5f - i) * .46f, -1.2f, 0), 1); }, 1.2f);
+        // A face from near: he speaks, he is afraid, he screams.
+        var said = new Line("show", "danforth", "It was alive. I saw the eyes, all of them, before the light went out.");
+        foreach (var (name, face, says) in ((string, string?, bool)[])[("speaks", null, true), ("afraid", "fear", false), ("screams", "scream", false)]) foreach (string id in Outfit.Names)
+        {
+            string key = $"{id}@{name}"; Show.Add($"{name}-{id}", (scene, tick) => { if (!men.TryGetValue(key, out var man)) men[key] = man = (new(id) { Mood = face }, -1); Stand(scene, tick, key, t => Calm("idle", t, look: new(0, 1.7f, 3)) with { Says = says ? said : null, SaysSince = t }, Matrix4x4.CreateTranslation(0, -1.52f, 0), 1); }, .42f);
+        }
         // One face in six moods: he calls, sees what cannot be, gasps, aims, smiles, and it hurts.
         string[] moods = ["shout", "frozen", "pant", "aim", "wave", "hurt"]; Show.Add("moods", (scene, tick) => { for (int i = 0; i < 6; i++) Stand(scene, tick, "danforth@" + moods[i], t => Calm(moods[i], t, look: new(0, 1.6f, 3)) with { Frost = 0 }, Matrix4x4.CreateTranslation((i - 2.5f) * .9f, -1.2f, 0), 1); }, 1.2f);
         string[] all = [.. Acts]; for (int page = 0; page * 6 < all.Length; page++)

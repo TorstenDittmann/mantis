@@ -81,6 +81,16 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 `Papers.cs` holds loose sheets that somebody left lying: Lake's list, the dog book, Atwood's page. A chapter lays them out with `new Papers(new(Paper.List, where, turn, "night.hauled"))` among its places. Each lies on whatever is below its spot. Whoever takes it holds it before the eyes in the light, wind and snow of the place, says one line, and the fact `read.list` is known. Keep a sheet shorter than what one reads in half a minute, and let its last line be the one that hurts. `MAD_READ=list@60` opens one.
 
+### What is Gedney's
+
+Three small things that only he has. They come back later, and nobody says what they mean. Please do not add a line to them.
+
+- **The red scarf** (`Knitted.cs`). His mother has knitted it, and Juno wears it: `Knitted.On` hangs it on the bone of her neck wherever a dog with the id `juno` is drawn. In chapter 10 it lies around his own neck (`Knitted.Laid`). A chapter in which she runs needs `Knitted.Pack`.
+- **The biscuit** (`Biscuit.cs`). In chapter 4 one breaks it in two for her, and she does not take it. One half lies at the wall of the dogs in chapter 6, the other before her nose in chapter 10.
+- **The pencil** (`Desk.Pencil(bitten: true)`). It is chewed and has a thread of the scarf around it. It lies beside the book as long as the book is his, then in his pockets, and from then on beside Dyer's.
+
+Danforth has one poem, "Ulalume". He loses it piece by piece: the `Poem` of `Lines05`, `Lines07` and `Lines14`.
+
 ### What lies in the city
 
 `Finds.cs` sets the five-sided stones of the Old Ones, and on them what they carried from the camp: `new Finds(new Finds.Left(Laid.Tin, foot, turn))` among the places. `Laid.Stone` is a stone alone, for something else to lie on. Chapter 9 has the tin, chapter 10 what Gedney had in his pockets, and chapter 12 Lake's list (`Paper.Names`), on which the numbers are crossed out and names stand in their place. A name is a row of signs, and each sign one to five dots.
@@ -89,7 +99,7 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 `Journey` ends in the phase `Over`: the last page is written, and after nine seconds Dyer closes the book with his own old hand, which lost two fingertips to the frost. It rests on the cover, then the lamp goes out (`Desk.End`). Nothing stands over it. `MAD_STAGE=end` starts there, with `MAD_FACTS=graves.honest` for the other wording and `plate.0.7,plate.2.4` for the photographs.
 
-`Album.cs` keeps the photographs. When the shutter falls in chapter 7, the world is drawn once more through that camera with a `CameraView`, and its picture stays for as long as the game runs. The fact `plate.N.Q` says in a save that plate N came out with quality Q from 0 to 9. After a restart the prints of `Art/story/prints` take their place, which `Art/story/print.cs` makes from pictures of the game.
+`Album.cs` keeps the photographs. When the shutter falls in chapter 7, the world is drawn once more through that camera with a `CameraView`, and its picture stays for as long as the game runs. The fact `plate.N.Q` says in a save that plate N came out with quality Q from 0 to 9. After a restart the prints of `Art/story/prints` take their place, which `Art/story/print.cs` makes from pictures of the game. The six pictures that Dyer takes in the camp in chapter 6 are kept the same way. They have two pages of their own, which open from the pause menu with "The photographs". After a restart the prints in `Art/story/prints` take their place.
 
 ### The names
 

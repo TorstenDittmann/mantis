@@ -185,6 +185,25 @@ public sealed class MeshMemoryTests
     }
 
     [Fact]
+    public void ADroppedMeshCanDrawTheTrianglesOfAnotherOneOverItsVertices()
+    {
+        var cube = Cube();
+        var material = new PbrMaterial(new(1, .5f, .2f, 1), 0, .5f);
+        var mesh = new Mesh(cube.Vertices, cube.Indices) { Material = material };
+        var coarse = new Mesh(cube.Vertices, cube.Indices[..6]);
+        var other = new Mesh([.. cube.Vertices], [0, 1, 2]);
+        mesh.DropCpuCopy();
+        coarse.DropCpuCopy();
+        var drawn = mesh.WithTriangles(coarse);
+        Assert.Equal((mesh.VertexCount, 6, material), (drawn.VertexCount, drawn.IndexCount, drawn.Material));
+        Assert.Same(mesh.VertexIdentity, drawn.VertexIdentity);
+        Assert.Same(coarse.IndexIdentity, drawn.IndexIdentity);
+        Assert.NotSame(mesh.IndexIdentity, drawn.IndexIdentity);
+        Assert.Equal(InstanceBlocks.LocalBounds(mesh), InstanceBlocks.LocalBounds(drawn));
+        Assert.Throws<ArgumentException>(() => mesh.WithTriangles(other));
+    }
+
+    [Fact]
     public void ADroppedMeshStillDrawsAndExplainsWhatItCannotDo()
     {
         var mesh = Cube();
@@ -218,6 +237,40 @@ public sealed class MeshMemoryTests
             Assert.Contains("Mesh.DropCpuCopy", error.Message);
         }
         Assert.Contains("cannot change", Assert.Throws<InvalidOperationException>(mesh.MarkVerticesChanged).Message);
+    }
+
+    [Fact]
+    public void ADroppedRigStillPosesOnTheGpu()
+    {
+        var cube = Cube();
+        var weights = cube.Vertices.Select(_ => new SkinWeights(0, 0, 0, 0, Vector4.UnitX)).ToArray();
+        var part = new SkinPart("coat", cube, [0], [Matrix4x4.Identity], weights,
+            new MorphTarget("wide", [.. cube.Vertices.Select(v => new Vector3(v.Position.X, 0, 0))]));
+        Bone[] bones = [new("root", -1, Vector3.Zero, Quaternion.Identity, Vector3.One)];
+        var model = new SkinnedModel([part], bones, []);
+        var before = model.CreatePose(SkinningMode.Gpu);
+        before.SetMorphs([1]);
+        var (min, max) = (before.Min, before.Max);
+
+        model.DropCpuCopy();
+        // What the renderer does once the buffers are on the GPU.
+        part.Mesh.VertexStore.Release();
+        part.Mesh.IndexStore.Release();
+        part.WeightStore.Release();
+        part.Shapes!.Store.Release();
+
+        // New poses, bounds and another look need none of it.
+        var after = model.CreatePose(SkinningMode.Gpu);
+        after.SetMorphs([1]);
+        Assert.Equal((min, max), (after.Min, after.Max));
+        Assert.Same(before.Mesh.VertexStore, after.Mesh.VertexStore);
+        Assert.Equal(["wide"], part.Morphs);
+        foreach (Action use in new Action[]
+        {
+            () => model.CreatePose(), () => after.Mesh.Skin!.Deformed(), () => _ = part.Influences,
+            () => _ = after.Mesh.Skin!.Weights, () => _ = after.Mesh.Skin!.MorphTable, () => _ = after.Mesh.Vertices
+        }) Assert.Contains("DropCpuCopy", Assert.Throws<InvalidOperationException>(use).Message);
+        Assert.Contains("SkinnedModel.DropCpuCopy", Assert.Throws<InvalidOperationException>(() => after.Mesh.DropCpuCopy()).Message);
     }
 
     [Fact]

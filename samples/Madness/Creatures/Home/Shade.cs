@@ -18,7 +18,7 @@ internal sealed class Shade(string id, Vector3 feet, float yaw = 0) : Being(id, 
     private static SkinnedModel? _model;
     private static ShaderMaterial Light => field ??= Stock.Core.Surface("creatures_shade").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.Back, DepthWrite = false, Order = 3 });
     /// <summary>Builds the body a little at a time.</summary>
-    public static IEnumerable<float> Load() { if (_model == null) foreach (var step in ElderSkin.Steps(Light, Light, .3f)) { if (step != null) { _model = step; Stock.Passing(() => _model = null); } yield return .5f; } }
+    public static IEnumerable<float> Load() { if (_model == null) foreach (var step in ElderSkin.Steps(Light, Light, .3f)) { if (step != null) { _model = step.Drawn(); Stock.Passing(() => _model = null); } yield return .5f; } }
 
     public override void Tick(World world) { base.Tick(world); _was = _now; _now += (There - _now) * .05f; if (_now < .004f && There == 0) return; _motion.Tick(new(Feet, Yaw, Doing, Since, "none", 0, Target, null, false, false), at => world.Level.Floor(at, 1, 1.6f)); }
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -41,7 +41,9 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
 
     public override void Lay(World world, Level level) { _feet = [.. _feet.Select(f => level.Floor(f, 1.5f, 4))]; foreach (var foot in _feet) level.Solid([RigidShape.Box(new(.30f, High / 2, .30f))], foot + new Vector3(0, High / 2, 0), null, Stuff.Stone); }
     public override IEnumerable<float> Load(World world) => Shade.Load();
-    public override void Tick(World world) { for (int i = 0; i < _light.Length; i++) { _was[i] = _light[i]; if (_left[i] > 0) _left[i]--; _light[i] += ((_left[i] > 0 ? _full[i] : 0) - _light[i]) * (_left[i] > 0 ? .035f : .028f); } }
+    // How far through the city the windows wake with a lamp, in metres. The third wakes none.
+    private float _reach, _reached, _share;
+    public override void Tick(World world) { _reached = _reach; int wakes = Array.FindIndex(_left, l => l > 0); if (wakes >= 0 && _full[wakes] > .3f && _left[wakes] > 170) { (float most, _share) = _full[wakes] > .8f ? (4200f, .42f) : (420f, .16f); _reach = MathF.Min(most, _reach * 1.028f + .25f); } else _reach = MathF.Max(0, _reach * .978f - .2f); for (int i = 0; i < _light.Length; i++) { _was[i] = _light[i]; if (_left[i] > 0) _left[i]--; _light[i] += ((_left[i] > 0 ? _full[i] : 0) - _light[i]) * (_left[i] > 0 ? .035f : .028f); } }
 
     private static Mesh Column(ShaderMaterial look)
     {
@@ -54,10 +56,11 @@ internal sealed class OldLamps(params Vector3[] feet) : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         _stones ??= [new(Column(Matter.Of("sandstone", new Wear(Dirt: .6f, Edges: .8f, Frost: .35f) { Uneven = .9f }, .55f)), [.. _feet.Select((f, i) => new Instance(Matrix4x4.CreateRotationY(i * 1.1f) * Matrix4x4.CreateTranslation(f), Vector4.One))]) { Id = "old-lamps" }]; foreach (var stone in _stones) scene.Batches.Add(stone);
+        float reach = float.Lerp(_reached, _reach, sight.Blend); if (reach > 1) { Heaven.Windows = new(1, reach, _share); foreach (var walls in world.Level.Places.OfType<Cyclopean>()) if (walls.Lights() is { } lights) scene.Batches.Add(new(lights, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "windows" }); }
         for (int i = 0; i < _light.Length; i++)
         {
-            float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .01f) continue; float t = sight.Seconds, beat = 1 + .07f * MathF.Sin(t * 2.3f + i) + .05f * MathF.Sin(t * 5.1f); var at = Dish(i) + new Vector3(0, .16f, 0); OwnBody.Stars(scene, at, sight, light * beat, t + i * 3, .34f);
-            sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .15f, 0), new Vector3(.62f, 1, .72f) * (46 * light * beat), 30, shadows: true) with { Scatter = .6f });
+            float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .01f) continue; float t = sight.Seconds, beat = 1 + .07f * MathF.Sin(t * 2.3f + i) + .05f * MathF.Sin(t * 5.1f); var at = Dish(i) + new Vector3(0, .16f, 0); OwnBody.Stars(scene, at, sight, .30f * light * beat, t + i * 3, .30f);
+            sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .15f, 0), new Vector3(.62f, 1, .72f) * (11 * light * beat), 30, shadows: true) with { Scatter = .6f });
         }
     }
 }

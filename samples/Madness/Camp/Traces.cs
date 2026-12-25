@@ -25,6 +25,8 @@ internal sealed class Traces : Place
     public float Lifted { get; set; }
     /// <summary>Where the one that stayed behind holds a tin out, or null.</summary>
     public Vector3? Offered { get; set; }
+    /// <summary>It has let the tin fall, and there it lies.</summary>
+    public bool Fell { get; set; }
     /// <summary>What it has laid beside the dead while everybody was at the graves.</summary>
     public List<Vector3> Given { get; } = [];
     public static Traces Of(World world) => world.Level.Places.OfType<Traces>().First();
@@ -118,7 +120,7 @@ internal sealed class Traces : Place
         return m;
     }
 
-    private (Finish Finish, Mesh Mesh)[] Made(string thing) { if (!_made.TryGetValue(thing, out var made)) _made[thing] = made = (thing switch { "plane" => Cover(), "furs" => Coat(), _ => Ink() }).Done(false, inside: true); return made; }
+    private (Finish Finish, Mesh Mesh)[] Made(string thing) { if (!_made.TryGetValue(thing, out var made)) _made[thing] = made = (thing switch { "plane" => Cover(), "furs" => Coat(), _ => Ink() }).Done(false, inside: true); foreach (var (_, mesh) in made) mesh.Drawn(); return made; }
     private Mesh[] Tin => _tin ??= [.. Finds.Tin().Select(part => Matter.Dress(part, Matter.Of("tin", new Wear(Dirt: .55f, Edges: .5f) { Uneven = .45f, Relief = .4f, Tint = new(.40f, .39f, .37f, 1) }, .16f), 11))];
     /// <summary>One of them, turned so that its plain side looks along +Z.</summary>
     private void Show(Scene scene, string thing, Matrix4x4 at, bool near = true)
@@ -132,7 +134,7 @@ internal sealed class Traces : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        Made("plane"); yield return .1f; var coat = new Maker(); foreach (float part in Coat(coat, false)) yield return .1f + part * .2f; _made.TryAdd("furs", coat.Done(false, inside: true)); yield return .3f; Made("book"); yield return .35f; _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .85f; _plain ??= Coat(true).Done(false, inside: true); yield return .9f; if (_parcels == null) { var wrapped = new Maker(); foreach (float part in Parcels(wrapped)) yield return .9f + part * .09f; _parcels = wrapped.Done(false, inside: true); } yield return 1;
+        Made("plane"); yield return .1f; var coat = new Maker(); foreach (float part in Coat(coat, false)) yield return .1f + part * .2f; _made.TryAdd("furs", coat.Done(false, inside: true)); foreach (var (_, mesh) in _made["furs"]) mesh.Drawn(); yield return .3f; Made("book"); yield return .35f; _ = Tin; yield return .4f; _ = Treasure.Star; yield return .5f; Strew(); yield return .8f; Sheet(0); yield return .85f; _plain ??= Coat(true).Done(false, inside: true); yield return .9f; if (_parcels == null) { var wrapped = new Maker(); foreach (float part in Parcels(wrapped)) yield return .9f + part * .09f; _parcels = wrapped.Done(false, inside: true); } yield return 1;
     }
     private void Strew()
     {
@@ -179,7 +181,7 @@ internal sealed class Traces : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (Given.Count > 0 && Close(Given[0], 60)) foreach (var part in Tin) scene.Batches.Add(new(part, [.. Given.Select((at, i) => new Instance(Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateTranslation(at), Vector4.One))]) { Id = "trace-given" });
-        if (Offered is { } held) foreach (var part in Tin) scene.Batches.Add(new(part, [new(Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(held + new Vector3(0, .012f * SinCos(world.Tick * .03f).Item1, 0)), Vector4.One)]) { Id = "trace-offered" });
+        if (Offered is { } held) foreach (var part in Tin) scene.Batches.Add(new(part, [new(Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(held + new Vector3(0, Fell ? 0 : .012f * SinCos(world.Tick * .03f).Item1, 0)), Vector4.One)]) { Id = "trace-offered" });
         Strew(); _standing.AppendTo(scene); bool Close(Vector3 at, float far) => Vector3.DistanceSquared(at, _eye) < far * far; _eye = sight.Eye;
         if (Close(On(Table), 14)) foreach (var (finish, mesh) in Sheet(MathF.Round(Lifted * 40) / 40)) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "trace-sheet" }); if (Lifted > 0) foreach (var (finish, mesh) in _parcels ??= Parcels().Done(false, inside: true)) scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(On(Table) + new Vector3(0, .004f, 0)), Vector4.One)]) { Id = "trace-parcels" });
         if (Close(On(Mess), 24)) { var tins = new List<Instance>(); foreach (var (heap, piece, x, z) in Laid(.094f, .235f)) if (heap != 4 || piece != 7 || !_held.Contains("tins")) tins.Add(new(Matrix4x4.CreateRotationY(MathF.PI * .5f + (Hash(heap, piece) - .5f) * .5f) * Matrix4x4.CreateTranslation(On(Mess) + new Vector3(x, .004f, z)), Vector4.One)); foreach (var part in Tin) scene.Batches.Add(new(part, [.. tins]) { Id = "trace-tins" }); }

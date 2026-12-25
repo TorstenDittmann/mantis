@@ -51,8 +51,11 @@ internal sealed class Heaven
     public void Light(Scene scene, World world, in Sight sight)
     {
         var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60;
+        // When the sun goes under it is gone from the ground first. The towers keep it for a while, see Art/city/wall.glsl.
+        float sunk = Range.Smooth(0, .12f, air.Dusk) * (1 - deep), over = Range.Smooth(.45f, 1, air.Dusk) * (1 - deep); var last = sky.Sun * day * new Vector3(1.35f, .66f, .42f) * (2.2f * sunk * (1 - Range.Smooth(.93f, 1, air.Dusk)));
+        if (sunk > 0) sky = sky with { Sun = sky.Sun * (1 - sunk), Glow = sky.Glow * (1 - .80f * over), Horizon = Vector3.Lerp(sky.Horizon, sky.Horizon * new Vector3(.42f, .40f, .54f), over), Zenith = Vector3.Lerp(sky.Zenith, sky.Zenith * new Vector3(.32f, .37f, .46f), over) };
         // At night a squall takes the last light with it, and only what burns is left.
-        day *= 1 - .62f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
+        day *= 1 - .52f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
@@ -69,7 +72,9 @@ internal sealed class Heaven
         scene.SunShadows = stays ? null : new SunShadows { Cascades = !below && shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = below ? 2 : shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
         scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
 
-        float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
+        // Under a roof the snow stays outside. The eye goes through a door in a quarter of a second, and not from one picture to the next.
+        float under = world.Level.Room(sight.Eye)?.Shelter ?? 0, step = sight.Seconds - _entered; _entered = sight.Seconds; _roof = Still || MathF.Abs(step) > .5f ? under : _roof + (under - _roof) * (1 - MathF.Exp(-Math.Clamp(step, 0, .1f) * 9)); Tools.Flurry.Open = 1 - .85f * Range.Smooth(.8f, .92f, _roof);
+        float thick = Gale.Thick(air, gust) * Tools.Flurry.Open; var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
         scene.Atmosphere = new Atmosphere
         {
             Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 1300, Distance = curtains ? Math.Clamp(.35f / thick, 6, 4000) : Math.Clamp((storm || deep > .5f ? 5 : 2.2f) / thick, 40, 22000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 160 : detail == 0 ? 12 : 0,
@@ -83,6 +88,7 @@ internal sealed class Heaven
         // For everybody's surface functions.
         var shared = Tools.Shared; scene.Globals = shared; float speed = Gale.Speed(air); var way = speed > .01f ? air.Wind / speed : new Vector2(1, 0);
         shared["sunward"] = new(toSun, sky.Open * (1 - deep)); shared["sunshine"] = new(sky.Sun * day, deep); shared["skylight"] = new(mean * day, Math.Clamp((-air.Cold - 2) / 30, 0, 1));
+        shared["dusk"] = new(last, float.Lerp(-103, 260, air.Dusk)); shared["starlit"] = new(over, 0, 0, 0);
         shared["windborne"] = new(gone.X, air.Drift * (1 - deep), gone.Z, air.Snow * (1 - deep)); shared["breeze"] = new(way.X, way.Y, speed, gust); Tracks.Update(sight.Eye, sight.Blend == 1); shared["treadat"] = new(1 / Tracks.Span, 1, sight.Eye.X, sight.Eye.Z);
 
         if (deep < .999f)
@@ -113,6 +119,8 @@ internal sealed class Heaven
     /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
+        // The places have said by now which windows burn.
+        if (Windows != default) { var stars = Tools.Shared["starlit"]; Tools.Shared["starlit"] = new(stars.X, Windows.X, Windows.Y, Windows.Z); Windows = default; }
         var air = world.Air; float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
         if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight, _dim, _spares);
         Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
@@ -135,8 +143,10 @@ internal sealed class Heaven
         sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .87f, .70f) * (.24f * beat), 6, Vector3.Normalize(sight.Forward * .24f + Right(sight) * .17f + up * .08f), .25f, 1.25f) with { Scatter = .1f }); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .6f - up * .5f, new Vector3(1, .82f, .60f) * (.10f * beat), 7) with { Scatter = 0, Specular = 0 });
     }
 
+    /// <summary>Lit windows in the stones of the city, for this picture: how bright, how many metres far, and which share of them. Whoever wants them says so in every picture.</summary>
+    public static Vector3 Windows { get; set; }
     // How bright the lamp makes what lies before it, over the middle of the view, for a wall of middling grey.
-    private float _narrow, _dim = 1;
+    private float _narrow, _dim = 1, _roof, _entered;
     private static float Glare(World world, in Sight sight)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;
