@@ -354,6 +354,6 @@ internal sealed class CampGround : Place
             }
         }
         if (!_after && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 40) LabTent.Light(sight.Lights, On(Plan.Lab), sight.Seconds, Glow);
-        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
+        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); Halo.Draw(scene, world, sight, at, new(1, .62f, .28f), (i == 0 ? 5 : 3) * beat); }
     }
 }

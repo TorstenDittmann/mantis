@@ -90,7 +90,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         row.Reach = null; row.Course = null; if (handle.Used) { w.Speak(Lines01.Saved); w.Beings.Remove(_lost!); } yield return w.After(3);
 
         // They are gone, all in the same moment. Whatever comes now is not an orca.
-        first.Leave(); second.Leave(); w.Play("", 0); w.Speak(Lines01.Gone); yield return w.After(4); w.Aim("Rest on the oars. Not a sound", boat.At); row.Course = boat.At + boat.Ahead * 40; _deep = 1; w.Say("deep", boat.At - new Vector3(0, 8, 0), strength: 2); yield return () => _deep == 0;
+        first.Leave(); second.Leave(); w.Play("", 0); w.Speak(Lines01.Gone); yield return w.After(4); w.Aim("Rest on the oars. Not a sound", boat.At); _deep = 1; w.Say("deep", boat.At - new Vector3(0, 8, 0), strength: 2); yield return () => _deep == 0;
         w.Speak(Lines01.Deep); yield return w.After(2.5f);
 
         // The barrier answers.

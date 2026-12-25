@@ -1,6 +1,7 @@
 #!/usr/bin/env dotnet
 // Play a chapter without a picture and report the shaders that are only built in the middle of it. Each of them stops the picture for a moment.
-// Usage: dotnet run samples/Madness/Art/shaders.cs -c Release [-- --names] [--every TICKS]     It plays from the title to the end of the chapter behind it.
+// Usage: dotnet run samples/Madness/Art/shaders.cs -c Release [-- --names] [--every TICKS] [--chapter N]     It plays from the title to the end of the chapter behind it.
+// Do not set MAD_STAGE: then nothing is built behind the curtain, and the numbers say nothing about what a player sees.
 // Needs a graphics card, or VK_ICD_FILENAMES with a software one. Nothing is built, only counted.
 #:property PublishAot=false
 #:property AssemblyName=play
@@ -11,7 +12,10 @@ using Mantis.Game; using Mantis.Native;
 using MantisProject;
 
 bool names = args.Contains("--names"); int every = Array.IndexOf(args, "--every") is >= 0 and var at ? int.Parse(args[at + 1]) : 60;
-var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); using var host = new NativeHost(320, 180, true, "Madness", "auto"); game.Output = new(320, 180);
+var game = new ProjectGame { Alone = true };
+// A save that stands at the start of a chapter puts this chapter behind the title.
+if (Array.IndexOf(args, "--chapter") is >= 0 and var c) { game.Profile.OpenFiles(Directory.CreateTempSubdirectory("madness").FullName); int number = int.Parse(args[c + 1]); game.Profile.Save(new() { ["reached"] = number, ["chapter"] = number, ["beat"] = "", ["facts"] = new System.Text.Json.Nodes.JsonArray([.. Journey.Known(Book.Open(number), null).Select(f => System.Text.Json.Nodes.JsonValue.Create(f))]) }); game.Reset(); }
+var session = new GameSession(game, 0); using var host = new NativeHost(320, 180, true, "Madness", "auto"); game.Output = new(320, 180);
 const float Aspect = 16f / 9; var watch = Stopwatch.StartNew(); int known = 0, told = 0, late = 0; foreach (float _ in game.Loading()) { }
 foreach (var scene in session.Opening(true, Aspect)) { known = host.Prepare(scene); if (names) Tell(); }
 Console.WriteLine($"{known} shaders behind the curtain, {watch.Elapsed.TotalSeconds:0} s"); int first = game.World.Chapter.Number;
