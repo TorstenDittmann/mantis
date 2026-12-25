@@ -24,6 +24,8 @@ public sealed partial class ProjectGame
         ("at:-85,-376,0@9", false, [20]),
         ("at:2,-284,90@9", false, [20]),
         ("at:90,-290,90@9", false, [20]),
+        ("mikoshi:up@6.6", true, [520, 690]),
+        ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
@@ -32,7 +34,7 @@ public sealed partial class ProjectGame
     ];
 
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
-    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("coldfire:truth@21", false, [20])];
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("coldfire:truth@21", false, [20]), ("place:yunomori@17.4", false, [20]), ("at:-1146,-309,250@8", false, [20])];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
     private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
@@ -71,7 +73,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 111, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 114, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {

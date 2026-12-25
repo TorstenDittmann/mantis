@@ -10,7 +10,7 @@ import glob, json, os, re
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..", ".."); old = {}
 path = os.path.join(here, "script.json")
 if os.path.exists(path): old = {l["id"]: l for l in json.load(open(path, encoding="utf-8"))}
-names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "headman"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("bearer", "jinbei"), ("the smith", "smith")]
+names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "headman"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("bearer", "jinbei"), ("the smith", "smith"), ("Tokuji", "tokuji"), ("always this hot", "tokuji"), ("Genpachi", "genpachi"), ("old man with the net", "genpachi")]
 
 def joined(says):
     """A comma in front of "she says" is a full stop, unless the sentence goes on in small letters."""
