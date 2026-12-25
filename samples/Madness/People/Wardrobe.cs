@@ -72,10 +72,10 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
     // Who appears in a chapter. Heads and their skins are in memory only where somebody has them, and Art/play.cs and Art/rehearse.cs say when a name is missing.
     private static readonly string[][] Casts =
     [
-        ["dyer", "pabodie", "lake", "gedney", "danforth", "sailor-0", "sailor-1", "sailor-2", "sailor-3", "sailor-4", "sailor-5"], ["dyer", "pabodie", "lake", "atwood", "moulton", "larsen"], ["gedney", "lake", "moulton", "atwood", "fowler", "carroll", "orrendorf", "mills", "danforth"],
-        ["gedney", "lake-table", "lake", "atwood", "moulton", "carroll", "pabodie"], ["dyer", "danforth", "pabodie", "ropes", "mctighe", "sherman", "lake", "atwood"],
+        ["dyer", "pabodie", "lake", "gedney", "danforth", "sailor-0", "sailor-1", "sailor-2", "sailor-3", "sailor-4", "sailor-5"], ["dyer", "pabodie", "lake", "atwood", "moulton"], ["gedney", "lake", "moulton", "atwood", "fowler", "carroll", "orrendorf", "mills", "danforth"],
+        ["gedney", "lake-table", "lake", "atwood", "moulton", "carroll"], ["dyer", "danforth", "pabodie", "ropes", "mctighe", "sherman"],
         ["dyer", "danforth", "ropes", "mctighe", "atwood", "mills", "boudreau", "orrendorf", "carroll", "fowler", "watkins", "moulton", "mechanic-2", "mechanic-3"],
-        ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth", "gedney", "boudreau"], ["lake", "gedney", "pabodie", "danforth", "dyer"], ["dyer", "danforth", "lake", "gedney"], ["dyer", "danforth"], ["dyer", "danforth"],
+        ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth", "gedney"], ["lake", "gedney"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"],
     ];
     /// <summary>The groups of assets that the men of a chapter need.</summary>
     public static IEnumerable<string> Packs(int chapter) => chapter < 1 || chapter > Casts.Length ? [] : Casts[chapter - 1].SelectMany(Groups).Distinct();
@@ -470,11 +470,11 @@ internal static class Wardrobe
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); Making.Add(new(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator())); }
-        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
+        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); var order = new Order(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator()); Making.Add(order); Stock.Passing(() => { order.Gone = true; order.Run?.Wait(); Making.Remove(order); }); /* Nobody of the last chapter is finished in the next one, where his head is not loaded. */ }
+        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (!first.Gone && first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
         Making.RemoveAt(0); var made = Done(first.Id, first.Hairs, first.Parts); return first.Id == id && first.Hairs == hairs ? made : null;
     }
-    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; }
+    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; public volatile bool Gone; }
     private static readonly List<Order> Making = [];
     private static SkinnedModel Done(string id, int hairs, List<SkinPart> parts)
     {
