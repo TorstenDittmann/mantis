@@ -30,7 +30,7 @@ internal sealed class Land
         [
             // The den: a black mouth between two rocks. What stands in the camp is in Hounds/Finds.cs.
             new(_box, [
-                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1)), new(Box(new(9, 1.6f, 4), Ground.On(Valley.Cave, 5.1f)), new(.25f, .255f, .27f, 1))
+                new(Box(new(6, 4.5f, .5f), Ground.On(Valley.Cave, 2) + new Vector3(0, 0, -.9f)), new(.01f, .01f, .012f, 1))
             ]) { StaticTransforms = true }
         ];
     }
