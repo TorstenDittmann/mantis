@@ -187,9 +187,12 @@ try
         CommandGame project => new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses),
         _ => null
     };
+    // MANTIS_GPU_TIMES=1 writes into the receipt of a windowed run what each stage cost the graphics card on average.
+    bool measured = windowed && Environment.GetEnvironmentVariable("MANTIS_GPU_TIMES") == "1";
+    var stageTimes = new Dictionary<FrameStage, (double Sum, int Frames)>();
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0,
+        ProfileFrames = mode == "benchmark" && !windowed || measured, Debug = debug, KeepPixels = pixelX >= 0,
         EveryPad = game is PartyGame
     };
     crashes?.Attach(host);
@@ -326,6 +329,9 @@ try
         host.Trace.Enter(FramePhase.Scene);
         var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
+        if (measured)
+            foreach (var stage in Enum.GetValues<FrameStage>())
+                if (host.GpuStageMs(stage) is { } ms) { var (sum, frames) = stageTimes.GetValueOrDefault(stage); stageTimes[stage] = (sum + ms, frames + 1); }
         if (keepOpening) host.UploadCacheLimit = 0;
         keepOpening = false;
     }
@@ -467,6 +473,7 @@ try
         ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
         ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
+        ["gpuStages"] = measured ? new JsonObject(stageTimes.Select(t => KeyValuePair.Create(t.Key.ToString(), (JsonNode?)Math.Round(t.Value.Sum / t.Value.Frames, 3)))) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
         ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }

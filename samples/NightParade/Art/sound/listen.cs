@@ -53,6 +53,28 @@ else if (what.StartsWith("whiteout:"))
     while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); }
 }
 else if (what == "litter") { var game = new ProjectGame { Staged = "litter" }; game.Reset(); game.StepCommand(begin); while (game.Tick < last) { game.StepCommand(default); Hear(game); } }
+else if (what.StartsWith("mikoshi:")) { var game = new ProjectGame { Staged = what + "@7" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.MikoshiGuide(what[8..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
+else if (what.StartsWith("find:"))
+{
+    // find:x,z,yaw@hour;Words of the handle: stands there for three seconds and does it. What follows from it follows.
+    var ask = what[5..].Split(';'); var game = new ProjectGame { Staged = "at:" + ask[0] }; game.Reset(); game.StepCommand(begin); foreach (string fact in ask.Skip(2)) game.Facts[fact.Split('=')[0]] = fact.Split('=')[1];
+    bool done = false; while (game.Tick < last)
+    {
+        PlayerCommand c = default; if (!done && game.Tick > 120 && ask.Length > 1 && MantisProject.Island.Finds.Handles(game).FirstOrDefault(h => h.Text == ask[1]) is { } it)
+        {
+            var to = it.At - game.Hunter.Eyes; var sight = game.Hunter.Sight; double side = Math.Atan2(to.X * sight.Z - to.Z * sight.X, to.X * sight.X + to.Z * sight.Z), up = Math.Asin(to.Y / to.Length()) - Math.Asin(sight.Y);
+            c = game.Offer?.Id == it.Id && game.Tick > 180 ? new(Pressed: PlayerButtons.Interact, Held: PlayerButtons.Interact) : new(LookX: -side * .1, LookY: up * .1); done = game.Offer?.Id == it.Id && game.Tick > 180;
+        }
+        game.StepCommand(c); Hear(game); if (game.Tick == 400 && !done) Console.WriteLine($"nobody can do that here: {game.Hunter.Feet:F1}");
+    }
+}
+else if (what.StartsWith("roads:"))
+{
+    // Two men go home on two roads. roads:0 goes with the one who laughs, roads:1 with the one who does not hear.
+    var game = new ProjectGame { Staged = "hunt:roads@6.4" }; game.Reset(); game.StepCommand(begin); var random = new Mantis.Core.SeededRandom(3, 4); int pick = int.Parse(what[6..]);
+    while (game.Tick < last) { MantisProject.Tale.Parting.Of(game).Pick = pick; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); Hear(game); }
+}
+else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))
 {
     // At the fire that warms nobody. coldfire:truth is asked by Oyuki, coldfire:bowls by the bearer.

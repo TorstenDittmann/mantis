@@ -67,7 +67,7 @@ internal sealed class Homestead
     public static float Glow(Canvas canvas) => Math.Clamp(1.9f * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .04f, 1.6f);
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Coming.Come(canvas); Pass.Yunomori.Draw(canvas, game); Pass.Fishing.Draw(canvas, game); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game);
+        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Coming.Come(canvas); Pass.Yunomori.Draw(canvas, game); Pass.Fishing.Draw(canvas, game); Pass.Forty.Draw(canvas, game); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game);
         canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game);
         foreach (var home in All)
         {
