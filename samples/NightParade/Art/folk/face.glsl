@@ -24,7 +24,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The head below the hair is dark with roots.
     // Single roots, where the hair is parted.
     float root = smoothstep(.55, .35, length(fract(i.uv * vec2(420., 330.) + .4 * noise2(i.uv * 900.)) - .5) * 1.3);
-    color = mix(color, scalp.rgb, scalp.w * clamp(smoothstep(.25, .95, hair) + .6 * root * smoothstep(.05, .2, hair), 0., 1.));
+    color = mix(color, scalp.rgb, scalp.w * clamp(smoothstep(.12, .72, hair + .16 * (noise2(i.uv * vec2(700., 160.)) - .5)) + .6 * root * smoothstep(.05, .2, hair), 0., 1.));
     float near = 1. - smoothstep(.3, 1.1, distance(i.position, cameraPosition()));
     const float e = .00022;
     float h = noise2(i.uv * 2100.) + .5 * noise2(i.uv * 4300. + 3.);

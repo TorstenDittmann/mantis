@@ -56,8 +56,11 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion *= 1. - .55 * rim;
     s.baseColor *= 1. - .35 * rim;
     // Many hairs at many angles leave little of the white that one hair would throw back.
-    s.specular = mix(.07, .34, fine) * (1. - rim);
+    s.specular = mix(.20, .34, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
+    // Black hair has a band of blue light round the crown.
+    float black = 1. - smoothstep(.012, .03, tone.g), band = i.normal.y - .60 + .10 * sin(lock_ * 2.) + .08 * (third - .5);
+    s.baseColor += black * vec3(.040, .054, .085) * exp(-band * band * 22.) * (1. - rim);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
     s.specular *= 1. - gap;
