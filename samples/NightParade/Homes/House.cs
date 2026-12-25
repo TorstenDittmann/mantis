@@ -46,7 +46,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     }
 
     /// <summary>Many of it at once, each with its own light, for lanterns and other small things. They throw no shadow.</summary>
-    public void Many(Canvas canvas, Instance[] at, string name) { if (at.Length > 0) foreach (var (mesh, i) in Made.Shell.Select((m, i) => (m, i))) canvas.Scene.Batches.Add(new(mesh, at) { Passes = RenderPass.Color, Layers = Layers, Id = $"home-{id}-{name}-shell{i}" }); }
+    public void Many(Canvas canvas, Instance[] at, string name, RenderPass passes = RenderPass.Color) { if (at.Length > 0) foreach (var (mesh, i) in Made.Shell.Select((m, i) => (m, i))) canvas.Scene.Batches.Add(new(mesh, at) { Passes = passes, Layers = Layers, Id = $"home-{id}-{name}-shell{i}" }); }
 
     private Task? _coming;
     /// <summary>Has all of it made beside the game, so that no picture waits for it. True while something is missing. A browser has no second thread and makes one part in each picture.</summary>

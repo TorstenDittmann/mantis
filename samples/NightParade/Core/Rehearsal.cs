@@ -53,6 +53,8 @@ public sealed partial class ProjectGame
         ("skiff:wet@15", false, [20]),
         ("ferry:deep@19.8", false, [20]),
         ("salt:day@20", false, [20]),
+        ("umbrellas:shake@12.6", false, [20]),
+        ("umbrellas:see@14.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
         ("coldfire:truth@21", false, [20]),
         ("place:yunomori@17.4", false, [20]),
