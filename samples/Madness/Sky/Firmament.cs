@@ -29,6 +29,8 @@ internal readonly record struct Firmament(Vector3 Sun, Vector3 Zenith, Vector3 H
         var zenith = Vector3.Lerp(new(.046f, .100f, .215f), new(.095f, .205f, .430f), day); var horizon = Vector3.Lerp(new(.46f, .415f, .36f), new(.50f, .635f, .78f), Smooth(2, 18, height));
         var glow = Vector3.Lerp(new(1.15f, .62f, .26f), new(1.0f, .80f, .55f), Smooth(3, 16, height)) * (.55f + .45f * low);
         // Under a closed cover everything is one grey, brightest overhead.
+        // High up less air lies between the eye and the dark, and the sun has lost less of its light on the way.
+        zenith = Vector3.Lerp(zenith, new(.010f, .024f, .080f), air.Thin); horizon = Vector3.Lerp(horizon, new(.24f, .33f, .50f), air.Thin); glow *= 1 - .45f * air.Thin; sun = Vector3.Lerp(sun, new(3.35f, 2.75f, 1.95f), air.Thin);
         // Under a roof that is open only at its far edge the light is slate from above and copper from the side.
         zenith = Vector3.Lerp(zenith, new(.034f, .041f, .054f), air.Lid); horizon = Vector3.Lerp(horizon, new(.175f, .128f, .105f), air.Lid); glow = Vector3.Lerp(glow, new(.80f, .29f, .075f), air.Lid);
         float closed = 1 - open; var grey = new Vector3(.425f, .44f, .458f) * (.45f + .55f * day);
