@@ -9,16 +9,18 @@ namespace MantisProject;
 /// The five things that Danforth lays out beside the plane at the edge of the city, half in the snow, of which three fit in the bag. What was taken is gone,
 /// and what was left behind lies there still in the evening, with more snow on it.
 /// </summary>
-/// <param name="ski">Where the plane stands.</param>
+/// <param name="laid">The place from which <see cref="Things"/> counts.</param>
 /// <param name="evening">Hours later, in chapter 14.</param>
-internal sealed class Bagfuls(Vector2 ski, bool evening = false) : Place
+internal sealed class Bagfuls(Vector2 laid, bool evening = false) : Place
 {
-    /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when they lie there.</summary>
-    public static string[] Packs => ["c03", .. ((string[])["blanket", "rope", "pine", "gunsteel", "leather", "brass", "canvas"]).Select(Matter.Pack)];
-    /// <summary>What it is called in the facts of the story, where it lies from the plane, and how high the hand takes it.</summary>
+    /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when they lie there. Their pictures are small, because a page is nearly full in chapter 14.</summary>
+    public static string[] Packs => ["c03", "bag"];
+    /// <summary>From the plane to the things, in the morning and in the evening: the two stand there when chapter 8 begins.</summary>
+    public static readonly Vector2 Off = new(11.3f, -8.6f);
+    /// <summary>What it is called in the facts of the story, where it lies, and how high the hand takes it.</summary>
     public static readonly (string Id, Vector3 At)[] Things = [("rifle", new(3.80f, .42f, 2.5f)), ("rounds", new(4.60f, .10f, 2.95f)), ("flares", new(5.30f, .10f, 3.35f)), ("dynamite", new(5.95f, .20f, 4)), ("furs", new(2.80f, .20f, 3.05f))];
     /// <summary>Where one takes hold of a thing.</summary>
-    public static Vector3 Spot(Level level, Vector2 ski, string id) { var at = Things.First(t => t.Id == id).At; return level.On(ski.X + at.X, ski.Y + at.Z) + new Vector3(0, at.Y, 0); }
+    public static Vector3 Spot(Level level, Vector2 laid, string id) { var at = Things.First(t => t.Id == id).At; return level.On(laid.X + at.X, laid.Y + at.Z) + new Vector3(0, at.Y, 0); }
 
     private static readonly Vector3 Hide = Maker.Tone(0x6b4c33), Pale = Maker.Tone(0xa8977c), Belt = Maker.Tone(0x5a3820), Loop = Maker.Tone(0x4a2d1a), Roll = Maker.Tone(0xb9a87c), Deal = Maker.Tone(0xb09a78), Dust = Maker.Tone(0xc9ab78), Hemp = Maker.Tone(0xb8a888);
     private readonly Dictionary<string, Standing> _lies = []; private readonly Dictionary<string, Matrix4x4[]> _bits = []; private bool _up;
@@ -28,7 +30,7 @@ internal sealed class Bagfuls(Vector2 ski, bool evening = false) : Place
     /// <summary>Everything lies in a hollow of its own in the soft snow, and whoever laid it there has walked from one to the next.</summary>
     public override void Lay(World world, Level level)
     {
-        Vector2 On(float x, float z) => new(ski.X + x, ski.Y + z); foreach (var (id, at) in Things)
+        Vector2 On(float x, float z) => new(laid.X + x, laid.Y + z); foreach (var (id, at) in Things)
         {
             var (half, turn, wide) = id switch { "rifle" => (.06f, .4f, .09f), "rounds" => (.24f, -.18f, .13f), "flares" => (.17f, .22f, .20f), "dynamite" => (.12f, .45f, .28f), _ => (.12f, -.35f, .30f) }; var (s, c) = SinCos(turn);
             level.Pressed.Add(new(On(at.X - c * half, at.Z - s * half), On(at.X + c * half, at.Z + s * half), wide, evening ? .7f : .95f, Press.Kind.Body, at.X));
@@ -40,7 +42,7 @@ internal sealed class Bagfuls(Vector2 ski, bool evening = false) : Place
         _lies.Clear(); _bits.Clear(); _up = false; int done = 0;
         foreach (var (id, spot) in Things)
         {
-            var ground = world.Level.On(ski.X + spot.X, ski.Y + spot.Z); var (maker, lie) = id switch { "rifle" => Rifle(), "rounds" => Rounds(), "flares" => Flares(), "dynamite" => Dynamite(), _ => Furs() };
+            var ground = world.Level.On(laid.X + spot.X, laid.Y + spot.Z); var (maker, lie) = id switch { "rifle" => Rifle(), "rounds" => Rounds(), "flares" => Flares(), "dynamite" => Dynamite(), _ => Furs() };
             var at = lie * Matrix4x4.CreateTranslation(ground - new Vector3(0, Sunk, 0)); var all = new Maker().Join(maker, at); if (_bits.TryGetValue(id, out var bits)) for (int i = 0; i < bits.Length; i++) bits[i] *= at;
             var one = _lies[id] = new(); one.Add("bag-" + id, all, false, inside: id is not ("rifle" or "dynamite")); yield return ++done / (float)Things.Length;
         }
@@ -145,7 +147,7 @@ internal sealed class Bagfuls(Vector2 ski, bool evening = false) : Place
     public override void Tick(World world) => _up |= evening && world.Arms.Count(Weapon.Rifle) > 0;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), ski) > 70) return; float frost = evening ? .85f : .4f;
+        if (Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), laid) > 70) return; float frost = evening ? .85f : .4f;
         foreach (var (id, lies) in _lies)
         {
             // The boxes stay where they are, and only what was in them is gone.

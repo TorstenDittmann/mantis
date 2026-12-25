@@ -20,6 +20,12 @@ internal static class CampLook
     /// <summary>One over the mean colour of a shared surface, so that the tint of a thing decides its colour, and how much its contrast grows.</summary>
     private static Vector4 Even(string name) => name switch { "canvas" => new(1 / .532f, 1 / .462f, 1 / .321f, 2), "blanket" => new(1 / .136f, 1 / .117f, 1 / .087f, 1.6f), "rope" => new(1 / .283f, 1 / .197f, 1 / .087f, 1.3f), "pine" => new(.70f / .301f, .74f / .229f, .84f / .151f, 1.35f), "tin" => new(1 / .381f, 1 / .395f, 1 / .399f, 2.5f), "gunsteel" => new(1 / .068f, 1 / .073f, 1 / .084f, 1.6f), "brass" => new(1 / .405f, 1 / .25f, 1 / .065f, 1.5f), "paint" => new(1 / .659f, 1 / .632f, 1 / .569f, 1.8f), "leather" => new(1 / .053f, 1 / .021f, 1 / .008f, 1.4f), _ => new(1 / .655f, 1 / .569f, 1 / .413f, 2) };
 
+    // Where a chapter does not name the shared surface, the few things that lie there take its small picture, see Art/camp/small.cs.
+    private static (TextureMap Color, TextureMap Facts, Vector2 Tile) Pictures(string name)
+    {
+        if (Stock.Named(Matter.Pack(name)) || !Stock.Named("bag")) return Matter.Pictures(name); var maps = Stock.Of("bag").Scene("camp_small_" + name).Primitives[0].Mesh.Maps!; return (maps.BaseColor! with { Anisotropy = 8 }, maps.MetallicRoughness! with { Anisotropy = 8 }, Matter.Tile(name));
+    }
+
     /// <summary>Forget the pictures when a chapter without them begins, so that their memory is free.</summary>
     public static void Forget() { Made.Clear(); }
 
@@ -29,10 +35,10 @@ internal static class CampLook
     {
         if (Made.TryGetValue((finish, after, inside), out var ready)) return ready; var gale = new Vector4(.3f, .954f, after ? 1 : 0, 0);
         var cull = new MaterialState { Blend = MaterialBlend.Opaque };
-        ShaderMaterial Cloth(string name, Vector3 thin, float light, float snow, float dirt) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }, cull).With("weave", color).With("weavedata", facts).With("even", Even(name)).With("look", new Vector4(light, inside ? 0 : snow, dirt, 1 / tile.X)); }
+        ShaderMaterial Cloth(string name, Vector3 thin, float light, float snow, float dirt) { var (color, facts, tile) = Pictures(name); return Stock.Of("c03").Surface("camp_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }, cull).With("weave", color).With("weavedata", facts).With("even", Even(name)).With("look", new Vector4(light, inside ? 0 : snow, dirt, 1 / tile.X)); }
         ShaderMaterial Snow() { return Stock.Of("c03").Surface("camp_block").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }, cull); }
         // The grain of our beams runs along V, and that of the picture along U.
-        ShaderMaterial Hard(string name, float metal, float rough, float shows, float snow, bool turned = false, float scale = 1) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_solid").CreateMaterial(new PbrMaterial(Vector4.One, metal, rough), cull).With("skin", color).With("skindata", facts).With("even", Even(name)).With("span", new Vector4(tile * scale, turned ? 1 : 0, 0)).With("coat", new Vector4(1, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale); }
+        ShaderMaterial Hard(string name, float metal, float rough, float shows, float snow, bool turned = false, float scale = 1) { var (color, facts, tile) = Pictures(name); return Stock.Of("c03").Surface("camp_solid").CreateMaterial(new PbrMaterial(Vector4.One, metal, rough), cull).With("skin", color).With("skindata", facts).With("even", Even(name)).With("span", new Vector4(tile * scale, turned ? 1 : 0, 0)).With("coat", new Vector4(1, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale); }
         return Made[(finish, after, inside)] = finish switch
         {
             Finish.Canvas => Cloth("canvas", new(.5f), .55f, after ? 1.25f : .8f, after ? 1.2f : .8f), Finish.Tarp => Cloth("canvas", new(.05f), .04f, after ? 1.25f : .8f, 1.2f), Finish.Fur => Cloth("blanket", Vector3.Zero, 0, .5f, 1),

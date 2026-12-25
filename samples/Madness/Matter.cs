@@ -49,6 +49,9 @@ internal static class Matter
         var maps = Stock.Of(Pack(name)).Scene("matter_" + name).Primitives[0].Mesh.Maps!; var of = All[name]; return (maps.BaseColor! with { Anisotropy = 8 }, maps.MetallicRoughness! with { Anisotropy = 8 }, new(of.Wide, of.High));
     }
 
+    /// <summary>How many metres one picture of a surface covers.</summary>
+    public static Vector2 Tile(string name) => new(All[name].Wide, All[name].High);
+
     /// <summary>A material for shapes whose UV is in metres. Make it once and keep it while its group is in memory.</summary>
     /// <param name="scale">Makes the picture larger or smaller.</param>
     public static ShaderMaterial Of(string name, Wear wear, float scale = 1, PbrMaterial? factors = null) => Make(name, wear, scale, false, factors);

@@ -201,19 +201,29 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
             _sessions[slot] = session = new(_room.Join(slot));
         }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var sending = SendAsync(socket, session, stop.Token, token);
+        using var slow = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var sending = SendAsync(socket, session, stop.Token, slow);
+        // The token is set a moment before the sources that are linked to it.
+        bool gone = false;
+        bool Late() => token.IsCancellationRequested || slow.IsCancellationRequested;
         try
         {
             var receiving = ReceiveAsync(socket, session, buffer, limit, token);
             // A failed send means that the peer is gone or too slow. Free its slot without waiting for a command.
             if (await Task.WhenAny(receiving, sending).ConfigureAwait(false) == sending)
             {
+                gone = !Late();
                 limit.Cancel();
                 try { await receiving.ConfigureAwait(false); }
                 catch (Exception e) when (e is OperationCanceledException or WebSocketException or IOException) { }
                 await sending.ConfigureAwait(false);
             }
             return await receiving.ConfigureAwait(false);
+        }
+        // A deadline breaks the socket, and whichever half notices first may name that as a fault of the stream.
+        catch (Exception e) when (!gone && Late() && (e is WebSocketException or IOException))
+        {
+            throw new OperationCanceledException("The player was too slow.", e, token);
         }
         finally
         {
@@ -262,11 +272,10 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
         }
     }
 
-    // Stop ends the wait between states. Token also ends a send, which breaks the socket.
-    private async Task SendAsync(WebSocket socket, Session session, CancellationToken stop, CancellationToken token)
+    // Stop ends the wait between states. The limit also ends a send, which breaks the socket.
+    private async Task SendAsync(WebSocket socket, Session session, CancellationToken stop, CancellationTokenSource limit)
     {
         var buffer = new byte[WebFrames.Header + _policy.MaxStateBytes];
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         while (true)
         {
             await session.Due.WaitAsync(stop).ConfigureAwait(false);
