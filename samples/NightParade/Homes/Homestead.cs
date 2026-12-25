@@ -30,7 +30,7 @@ internal sealed class Homestead
     };
     private static readonly Homestead[] All = [Mill];
 
-    private Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
+    public Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
     /// <summary>Where a fire burns.</summary>
     public Vector3? Hearth;
     private ParticleEmitter[]? _fire;
@@ -52,6 +52,7 @@ internal sealed class Homestead
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     public static void Draw(Canvas canvas, ProjectGame game)
     {
+        Momiji.Draw(canvas, game);
         canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512;
         foreach (var home in All)
         {

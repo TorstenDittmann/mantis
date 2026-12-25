@@ -17,15 +17,15 @@ internal static partial class Farmhouse
     public static readonly ThatchRoof Roof = new() { Long = X + 1.18f, Deep = Z + 1.22f, Eave = 2.98f, Ridge = 8.05f, Gable = 6.25f, Top = 4.75f };
 
     /// <summary>One bay of a wall, with a frame of its own: X along it from its left post, Y up, Z outward.</summary>
-    private readonly struct Bay(Vector3 left, Vector3 along, Vector3 outward)
+    internal readonly struct Bay(Vector3 left, Vector3 along, Vector3 outward)
     {
         public Vector3 On(float x, float y, float z = 0) => left + along * x + new Vector3(0, y, 0) + outward * z;
         public Vector3 Along => along; public Vector3 Out => outward;
     }
-    private static Bay Front(float x, float z = Z) => new(new(x, 0, z), Vector3.UnitX, Vector3.UnitZ);
-    private static Bay Back(float x, float z = -Z) => new(new(x, 0, z), -Vector3.UnitX, -Vector3.UnitZ);
-    private static Bay Right(float z, float x = X) => new(new(x, 0, z), -Vector3.UnitZ, Vector3.UnitX);
-    private static Bay Left(float z, float x = -X) => new(new(x, 0, z), Vector3.UnitZ, -Vector3.UnitX);
+    internal static Bay Front(float x, float z = Z) => new(new(x, 0, z), Vector3.UnitX, Vector3.UnitZ);
+    internal static Bay Back(float x, float z = -Z) => new(new(x, 0, z), -Vector3.UnitX, -Vector3.UnitZ);
+    internal static Bay Right(float z, float x = X) => new(new(x, 0, z), -Vector3.UnitZ, Vector3.UnitX);
+    internal static Bay Left(float z, float x = -X) => new(new(x, 0, z), Vector3.UnitZ, -Vector3.UnitX);
 
     /// <summary>Splashes of rain and mud at the foot of a wall, soot under the eaves.</summary>
     /// <summary>Forty winters of smoke hang under the roof and in the corners.</summary>
@@ -83,10 +83,21 @@ internal static partial class Farmhouse
     private static float Easing(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
     /// <summary>Loam between the posts from one height to another, on both sides, with a rail across it.</summary>
-    private static void Fill(Maker m, Bay b, float low, float high, bool lime = false, bool rail = true)
+    internal static void Fill(Maker m, Bay b, float low, float high, bool lime = false, bool rail = true, bool inside = true)
     {
-        int rows = Math.Max(2, (int)((high - low) / .22f)); m.Flat(lime ? Looks.Lime : Looks.Clay, b.On(.05f, low, .028f), b.Along * (Ken - .1f), new(0, high - low, 0), b.Out, null, 9, rows, .008f, Splashed); m.Flat(Looks.Sooty, b.On(.05f, low, -.028f), b.Along * (Ken - .1f), new(0, high - low, 0), -b.Out, null, 5, rows, .008f, Smoke);
+        int rows = Math.Max(2, (int)((high - low) / .22f)); m.Flat(lime ? Looks.Lime : Looks.Clay, b.On(.05f, low, .028f), b.Along * (Ken - .1f), new(0, high - low, 0), b.Out, null, inside ? 9 : 5, inside ? rows : Math.Max(2, rows / 2), .008f, Splashed); if (inside) m.Flat(Looks.Sooty, b.On(.05f, low, -.028f), b.Along * (Ken - .1f), new(0, high - low, 0), -b.Out, null, 5, rows, .008f, Smoke);
         if (rail && low < 2.2f && high > 2.4f) m.Timber(Looks.Cedar, b.On(.06f, 2.27f, .035f), b.On(Ken - .06f, 2.27f, .035f), .11f, .035f, Vector3.UnitY, new(.7f, .65f, .6f), .003f);
+    }
+
+    /// <summary>The same for a town, where walls are seen from a street: fewer nails.</summary>
+    internal static void Boarding(Maker m, Bay b, float high, Look look)
+    {
+        float x = .06f; int i = 0; while (x < Ken - .07f)
+        {
+            int seed = (int)(b.On(x, 0).X * 71 + b.On(x, 0).Z * 37) + (int)(high * 10); float w = Min(.17f + .10f * Maker.Dice(seed, 6), Ken - .06f - x), gap = .003f + .004f * Maker.Dice(seed, 7);
+            m.Timber(look, b.On(x + w / 2, .30f, .052f + i % 2 * .008f), b.On(x + w / 2, high - .01f, .052f + i % 2 * .006f), w - gap, .016f, b.Along, null, .0008f); x += w; i++;
+        }
+        m.Timber(Looks.Cedar, b.On(.05f, high, .062f), b.On(Ken - .05f, high, .062f), .06f, .055f, Vector3.UnitY, new(.7f, .64f, .58f), .002f); if (high > .8f) m.Timber(look, b.On(.06f, .62f, .078f), b.On(Ken - .06f, .62f, .078f), .045f, .022f, Vector3.UnitY, null, .002f);
     }
 
     /// <summary>Upright boards that keep the rain off the foot of a wall.</summary>

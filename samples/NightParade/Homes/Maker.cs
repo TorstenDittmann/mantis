@@ -153,6 +153,12 @@ internal sealed class Maker
 
     // ---------------------------------------------------------------- sheets, stones, ware
 
+    /// <summary>One flat piece with four corners, for things of which there are thousands.</summary>
+    public Maker Quad(Look look, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 toward, Vector4 color, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
+    {
+        var (points, corners) = Part(look); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, toward) < 0) n = -n; uint f = Put(points, a, n, color, ua); Put(points, b, n, color, ub); Put(points, c, n, color, uc); Put(points, d, n, color, ud); Face(points, corners, f, f + 1, f + 2); Face(points, corners, f, f + 2, f + 3); return this;
+    }
+
     /// <summary>A surface from a function of two numbers from 0 to 1. Its normals come from its shape and look toward <paramref name="toward"/>.</summary>
     public Maker Sheet(Look look, Func<float, float, Vector3> at, int columns, int rows, Vector3 toward, Func<float, float, Vector2> uv, Func<float, float, Vector4>? color = null, Func<float, float, Vector3, Vector3>? normal = null, Func<float, float, bool>? gone = null)
     {
@@ -228,6 +234,8 @@ internal sealed class Maker
         foreach (var (look, (from, corners)) in other._parts) { var (points, all) = Part(look); uint first = (uint)points.Count; foreach (var v in from) Put(points, Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), v.Color, v.UV); foreach (uint i in corners) all.Add(first + i); }
         return this;
     }
+
+    public Maker Take(Maker other) => Join(other, Matrix4x4.Identity);
 
     public int Triangles => _parts.Values.Sum(p => p.Corners.Count) / 3;
     public Mesh[] Done() => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => p.Key.On([.. p.Value.Points], [.. p.Value.Corners]))];
