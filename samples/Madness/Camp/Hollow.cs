@@ -155,7 +155,7 @@ internal sealed class Hollow : Place
     {
         for (int g = 0; g < Gates.Length; g++)
         {
-            var gate = Gates[g]; level.Add(new("gate-" + gate.Name, gate.Foot(gate.Count / 2) + new Vector3(0, 1.3f, 0) - Scale(gate.Way, Gate.Thick + .04f), "Knock on the pillars", w => w.Be(new Sounding(this, gate))) { Again = true, Stays = true, Reach = 2.2f, Grip = "strike", When = _ => !gate.Open });
+            var gate = Gates[g]; level.Add(new("gate-" + gate.Name, gate.Foot(gate.Count / 2) + new Vector3(0, 1.3f, 0) - Scale(gate.Way, Gate.Thick + .04f), "Knock on the pillars", w => w.Be(new Sounding(this, gate))) { Again = true, Stays = true, Reach = 2.2f, Grip = "strike", When = w => !gate.Open && (gate.Name != "back" || w.Beat.Name == "roof") });
             for (int i = 0; i < gate.Count; i++)
             {
                 var foot = gate.Foot(i); float x = foot.X - Foot.X, z = foot.Z - Foot.Z, roof = Ceiling(x, z) ?? 2.2f, floor = Floor(x, z); bool free = i == gate.Free;
