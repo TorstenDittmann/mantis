@@ -13,6 +13,31 @@ internal static class Flights
     private static float Bell(float x) => 1 / (1 + x * x * (1 + x * x));
     private static Vector3 Above(World w, float x, float z, float up) => new(x, (w.Level.Ground?.Height(x, z) ?? 0) + up, z);
 
+    // ---- Chapter 3: what no map has
+
+    /// <summary>
+    /// Forty seconds. Clear air, and mountains in it that are black and higher than anything should be. Then an engine coughs, the plane goes down into the drift,
+    /// and the ground comes out of the white far too late. The right ski breaks and slides on alone. When the snow settles the mountains stand over them.
+    /// The guest can pump one engine back to life, and then the blow is softer.
+    /// </summary>
+    public static IEnumerable<Func<bool>> West(World w)
+    {
+        var fine = w.Air with { Wind = new(6, 2), Gusts = .2f, Drift = .03f, Snow = 0, Cloud = .18f, Mist = 0, Dark = 0, SunHeight = 11, SunWay = 50 }; w.Blow(fine, 0); var down = Downed.Of(w);
+        var fly = new Fly([new(90, 290, 2640), new(-60, 285, 1420), new(-128, 45, 250), w.Level.On(-130, -110) + new Vector3(0, 1.7f, 0)], Pace, pilot: false) { Helps = true, Rime = .2f, Cloud = 0, Mate = "moulton", Stays = true, Drops = 5.2f }; w.Be(fly, cut: true); w.Rest(); w.Play("awe", .8f); yield return w.After(.8f); w.Speak(Lines03.Range);
+        yield return () => fly.At.Z < 1440; fly.Fail(w, 2); w.Hero.Shake = .25f; w.Play("storm", .8f); w.Blow(fine with { Wind = new(21, 8), Gusts = 1, Drift = .12f, Snow = .02f, Cloud = .45f }, 6); yield return w.After(1.2f); w.Speak(Lines03.Down); bool saved = false, dies = false, broke = false;
+        // The drift is as deep as a church tower. From above it is a white river. In it there is no up and down.
+        while (true)
+        {
+            var plane = fly.Plane; saved |= fly.Dead < 0; if (!dies && plane.Over < 105) { dies = true; fly.Fail(w, 0, 0); w.Hero.Shake = .3f; } float deep = Range.Smooth(92, 48, plane.Over); if (!broke && w.Tick % 15 == 0) w.Blow(w.Air with { Snow = .02f + .54f * deep, Drift = .12f + .8f * deep, Mist = .17f * deep, Cloud = .45f + .52f * deep, Dark = .10f * deep }, .35f);
+            if (!broke && plane.Grounded) { broke = true; down.Snap(w, plane); w.Hero.Shake = saved ? .8f : 1.2f; w.Blow(w.Air with { Snow = .05f, Drift = .16f, Mist = 0, Cloud = .45f, Dark = 0 }, 1.6f); }
+            if (broke && Exact.Length(plane.Velocity) < 1.2f) break; int now = w.Tick; yield return () => w.Tick > now;
+        }
+        w.Hero.Shake = .5f; w.Say("crash", w.Hero.Eye, Vector3.UnitY, .6f, "plane"); w.Wound(saved ? .12f : .3f, w.Hero.Eye - w.Hero.Forward); if (saved) w.Know("cave.engines"); for (int i = 0; i < 3; i++) fly.Fail(w, i, 0); yield return w.After(2.2f);
+        // Outside, a few steps behind the tail, with the plane on its one ski and the mountains over it.
+        down.Rest(fly); var way = fly.Plane.Ahead with { Y = 0 }; way = Exact.Scale(way, 1 / Exact.Length(way)); var stands = fly.At + Exact.Scale(way, -18) + new Vector3(way.Z, 0, -way.X) * 8; w.Be(new Walk(), cut: true); w.Hero.Place(w, w.Level.On(stands.X, stands.Z), .30f); w.Hero.Pitch = .06f; w.Cut = true;
+        w.Blow(w.Air with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
+    }
+
     // ---- Chapter 5: seven hundred miles in two gales
 
     private const float Sea5 = 60;

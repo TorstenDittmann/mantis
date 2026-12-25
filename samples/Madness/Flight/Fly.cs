@@ -142,6 +142,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public Func<bool> There() => () => _over;
     /// <summary>Metres of the field on which it lands, if it begins with an edge, or zero.</summary>
     public float Strip { get; set; }
+    /// <summary>Whoever flies by himself has to come down, does not see the ground, and falls onto it at this speed, in metres per second.</summary>
+    public float Drops { get; set; }
     /// <summary>Go on along another route with the same plane, as it is.</summary>
     public void Send(World world, params Vector3[] way) { _route = way; (_along, _done, _over, _still) = (0, 0, false, 0); Measure(world); }
     private void Measure(World world) { _long = 0; for (int i = 1; i < _route.Length; i++) _long += Exact.Length(_route[i] - _route[i - 1]); var ground = world.Level.Ground; _lands = ground != null && _route[^1].Y - ground.Height(_route[^1].X, _route[^1].Z) < 12; }
@@ -327,7 +329,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         float slow = plane.Slowest; if (starts) return (bank, plane.Speed > slow * 1.12f ? .3f : 0, hot ? .8f : 1);
         // Slower toward a landing. A climb never costs more speed than there is to spare.
         float cruise = _lands ? float.Lerp(MathF.Min(speed, slow * 1.35f), speed, Math.Clamp((left - pace * 26) / (pace * 20), 0, 1)) : speed, wish = Math.Clamp(high / flat * pace, -.22f * pace, MathF.Max(0, (plane.Speed - slow * 1.25f) * .8f)), power = .6f + (cruise - plane.Speed) / speed * 1.8f + (high > 0 ? Math.Clamp(high / flat * pace, 0, 9) * .05f : high / flat * 1.5f);
-        if (down) { float rises = ground == null ? 0 : plane.High(ground, plane.At.X + v.X, plane.At.Z + v.Z) - plane.High(ground, plane.At.X, plane.At.Z); wish = rises - .6f - (Strip > 0 ? .17f : .11f) * MathF.Max(0, plane.Over - 3); power = plane.Grounded ? 0 : plane.Speed < slow * 1.12f ? .5f : 0; if (left < pace * 2) bank = Math.Clamp(-plane.Roll, -.2f, .2f); if (plane.Grounded) return (bank * .5f, .3f, 0); }
+        if (Drops > 0 && _lands && !starts && !plane.Grounded && Share > .43f) (wish, power) = (plane.Over > 22 ? -14 : -Drops, 0);
+        else if (down) { float rises = ground == null ? 0 : plane.High(ground, plane.At.X + v.X, plane.At.Z + v.Z) - plane.High(ground, plane.At.X, plane.At.Z); wish = rises - .6f - (Strip > 0 ? .17f : .11f) * MathF.Max(0, plane.Over - 3); power = plane.Grounded ? 0 : plane.Speed < slow * 1.12f ? .5f : 0; if (left < pace * 2) bank = Math.Clamp(-plane.Roll, -.2f, .2f); if (plane.Grounded) return (bank * .5f, .3f, 0); }
         // Never lower than the ground ahead allows.
         else if (ground != null) for (int i = 1; i <= 3; i++) { float x = plane.At.X + v.X * i * 2.5f, z = plane.At.Z + v.Z * i * 2.5f, least = MathF.Min(70, _lands ? left * .08f : 70) * (_lands && Strip > 0 && left < Strip + 1400 ? .25f : 1) + plane.High(ground, x, z); if (plane.At.Y + v.Y * i * 2.5f < least) { wish = MathF.Max(wish, (least - plane.At.Y) / (i * 2.5f) + 2); power = 1; } }
         float pull = Math.Clamp((wish - v.Y) / pace * 4.2f, -.8f, .9f); if (plane.Speed < slow * 1.12f && !down) (pull, power) = (MathF.Min(pull, -.25f), 1); else if (!down) pull = MathF.Min(pull, (plane.Speed / slow - 1.05f) * 2.2f); return (bank, pull, Math.Clamp(power, 0, hot ? .8f : 1));
