@@ -229,7 +229,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
             case Dogs.Hang: act = "hang"; break;
-            case Dogs.Taken: act = "lie"; watch = face; break;
+            case Dogs.Taken: act = "caught"; watch = Ticks % 140 is > 40 and < 95 ? face : null; break;
             case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
         }
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);

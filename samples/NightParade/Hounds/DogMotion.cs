@@ -42,6 +42,8 @@ internal struct DogPose
             case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
             case "sleep": p.Heart = -.308f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .03f; p.Curl = .22f; p.Neck = -.16f; p.Nose = -.10f; p.Tilt = .22f; p.Look = .25f; p.Shut = 1; p.Ears = .35f; p.Tail = .85f; p.Wag = 0; break;
+            // Hung up in the fork of a tree: flat on its belly, the head low, the ears laid back, and it trembles.
+            case "caught": { float cry = Smooth(.55f, .8f, Sin(t * 2.69f - 1.2f)); p = Of("lie", t, own); p.Heart = -.315f; p.Neck = -.30f + .34f * cry; p.Nose = -.34f + .30f * cry; p.Look = .10f * Sin(beat * .7f); p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = .30f; p.Jaw = .10f * cry; p.Shut = .30f * (1 - cry); break; }
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":
                 p.Heart = -.045f; p.Rise = -.26f; p.Loin = .02f; p.Neck = -.74f + .05f * Sin(beat * 2.3f); p.Nose = -.92f + .07f * Sin(beat * 13) * Smooth(-.2f, .5f, Sin(beat * 2.1f));
@@ -128,7 +130,7 @@ internal sealed class DogMotion(int seed = 0)
         _speed += (pace - _speed) * (jumped ? 1 : .18f); _pull += (Math.Clamp((_speed - was) * 60, -14, 14) - _pull) * .15f; if (jumped) _pull = 0;
         _turn += (Math.Clamp(turned * 60, -5, 5) - _turn) * .15f; _go += ((pace > .08f ? 1 : 0) - _go) * .16f;
 
-        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
+        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl" or "caught"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
         var want = DogPose.Of(act, it.Since / 60f, _own);
         if (act is null or "sit" or "lie" or "listen")
         {
@@ -284,7 +286,9 @@ internal sealed class DogMotion(int seed = 0)
             // A knee never rises to the hip of a dog that stands on it. The shin gives a little instead.
             if (!fore && flat < .3f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); knee = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); } }
             if (flat > .3f) knee.Y = Max(knee.Y, ground + .035f);
-            int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
+            // Lying, the thigh spreads on the ground beside the belly, with the knee outside.
+            float lies = fore ? 0 : flat * Smooth(-.18f, -.29f, p.Heart); if (lies > 0) knee = Vector3.Lerp(knee, new(knee.X + outward * .035f, Min(knee.Y, ground + .115f), knee.Z), lies);
+            int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1 + .25f * lies, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
             var toes = Vector3.Transform(j[4] - j[3], Quaternion.CreateFromAxisAngle(Vector3.UnitX, -air * (fore ? 1.0f : .8f) - push * .5f)); toes = Vector3.Transform(toes, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)); Set(b + 3, Frame(paw, paw + toes, x));
         }
         if (p.Roll > .01f) for (int i = 0; i < DogBody.Bones; i++) Put(i, Vector3.Transform(Bones[i].Translation, roll), roll * Bones[i].Rotation, Bones[i].Scale);

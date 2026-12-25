@@ -23,8 +23,8 @@ void surface(inout Surface s, SurfaceInput i) {
     c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
 #endif
 #ifndef MATERIAL_SHELL
-    // The single hairs of a deer stand in the light above the coat and must not glitter there.
-    c *= mix(1., .66, i.instance.x);
+    // Single hairs stand in the light above the coat. As bright as the coat they would glitter there like salt.
+    c *= mix(.52, .66, i.instance.x);
 #endif
     float wet = i.instance.y; c *= mix(1., .42, wet);
     c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
