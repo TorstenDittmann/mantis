@@ -94,6 +94,11 @@ internal sealed class Knocks
     /// <summary>For the studio: skiff:out:pours shows them at work, and raps, asks, late, bare and leaves the rest of it.</summary>
     internal static bool Staged(ProjectGame w) => Ladle(w) is "raps" or "asks" or "late" or "pours" or "bare" or "leaves";
     internal void Shown(ProjectGame w) { string what = Ladle(w); w.Facts.Remove("coast.ladle"); (With, Now, Since) = what switch { "raps" => ("", Part.Raps, 1), "asks" => ("", Part.Asks, 1), "late" => ("", Part.Asks, 720), "bare" => ("", Part.Pours, 1), "leaves" => ("open", Part.Pours, Ends - 100), _ => ("whole", Part.Pours, 5 * Raising + Cycle) }; Yokai.Drowned.Of(w).Settle(this); }
+    /// <summary>Where the voice comes from: close over the water, beside the place where it knocked.</summary>
+    internal static Vector3? Voice(ProjectGame w, string text)
+    {
+        var n = Of(w); return n.Now != Part.None && (text.Contains("beside the boat") || text.Contains("says the voice") || text.Contains("the first ladle comes back")) && Skiff.Of(w) is { } boat ? boat.To(new Vector3(n.Side * (text.Contains("further away") ? 5 : 1.05f), .15f, -.35f)) : null;
+    }
     private void Ask(ProjectGame w) => w.Speak(_asked++ switch
     {
         0 => "“Good evening,” says somebody beside the boat, close to the water. “Would you lend us a ladle?”",

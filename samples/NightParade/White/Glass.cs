@@ -75,7 +75,7 @@ internal static class Glass
         (m.At, fine.At) = was;
     }
 
-    private static readonly House Disc = new("tokowa-mirror", (m, _, _) => { Back(m, R); m.Sheet(Yard.Mirror, (u, v) => new(Cos(u * Tau) * R * v, Sin(u * Tau) * R * v, -.006f), 60, 6, -Vector3.UnitZ, (u, v) => new(Cos(u * Tau) * v * .2f, Sin(u * Tau) * v * .2f)); }, .4f) { Joined = float.PositiveInfinity },
+    private static readonly House Disc = new("tokowa-mirror", (m, _, _) => { Back(m, R, m.Coarse ? 60 : 150); m.Sheet(Yard.Mirror, (u, v) => new(Cos(u * Tau) * R * v, Sin(u * Tau) * R * v, -.006f), 60, 6, -Vector3.UnitZ, (u, v) => new(Cos(u * Tau) * v * .2f, Sin(u * Tau) * v * .2f)); }, .4f) { Plain = 5, Joined = float.PositiveInfinity },
         Ring = new("tokowa-mirror-ring", (m, _, _) => m.Sheet(Yard.Bronze, (u, v) => { float a = u * Tau, b = v * Tau; float r = R - .004f + .010f * Cos(b); return new(Cos(a) * r, Sin(a) * r, .008f * Sin(b)); }, 72, 12, Vector3.UnitZ, (u, v) => new(u, v * .06f), (_, _) => new(1.3f, 1.2f, 1, 1), (u, v, n) => { var o = new Vector3(Cos(u * Tau) * Cos(v * Tau), Sin(u * Tau) * Cos(v * Tau), Sin(v * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; }), .4f) { Joined = float.PositiveInfinity },
         Plug = new("tokowa-mirror-shut", (m, _, _) => m.Sheet(Looks.Room, (u, v) => new(Cos(u * Tau) * (R + .012f) * v, Sin(u * Tau) * (R + .012f) * v, 0), 40, 2, Vector3.UnitZ, (u, v) => new(Cos(u * Tau) * v * .2f, Sin(u * Tau) * v * .2f), (_, _) => new(.55f, .52f, .5f, 1)), .4f) { Joined = float.PositiveInfinity };
     /// <summary>The small ones that hang beside the other doors.</summary>
@@ -86,7 +86,7 @@ internal static class Glass
     {
         if (!canvas.Sees(Mouth, 2.5f, 30)) return; var s = Of(w); bool over = Over(w), shows = Shows(w); float way = Smooth(0, 1, Math.Clamp((s.Way + (s.Way is > 0 and < Turns ? s.Turned ? canvas.Blend : -canvas.Blend : 0)) / Turns, 0, 1)); var (sin, cos) = MathF.SinCos(Home.Turn);
         Matrix4x4 On(float z, float turn) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateRotationY(Home.Turn) * Matrix4x4.CreateTranslation(In(0, High, z)); var ahead = new Vector3(sin, 0, cos);
-        if (shows) Ring.Draw(canvas, On(Wall + .072f, 0)); else { Plug.Draw(canvas, On(Wall - .004f, 0)); Disc.Draw(canvas, On(Wall + .072f, PI * way), moves: true); }
+        if (shows) Ring.Draw(canvas, On(Wall + .072f, 0), RenderPass.Color); else { Plug.Draw(canvas, On(Wall - .004f, 0)); Disc.Draw(canvas, On(Wall + .072f, PI * way), RenderPass.Color, moves: true); }
         // Sen herself. After the hunt the mirror and she agree.
         var eyes = In(0, High, Wall); var (says, since) = Neighbours.Says(w, "sen"); bool turned = s.Turned && s.Way > 10; var look = says != null ? canvas.Eye : Tokowa.Startled(w) ?? (turned ? In(.10f, Townhouse.Raised + .10f, Wall + .35f) : eyes + new Vector3(.18f, -.42f, 0)); Folk.People.Draw(canvas, new(over ? "aged/sen" : "sen", In(0, Townhouse.Raised + .055f, Before), -ahead, look, true, says, since, Years: .8f));
         float t = canvas.Time, flicker = 1 + .05f * Sin(t * 7.7f) + .04f * Sin(t * 19.1f), strong = lit ? Math.Clamp(glow * 1.6f, .30f, 1) : .55f;
