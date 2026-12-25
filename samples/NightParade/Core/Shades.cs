@@ -46,7 +46,7 @@ internal static class Shades
         for (int i = 0, end = scene.Batches.Count; i < end; i++)
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
-            bool house = b.StaticTransforms && b.Id?.StartsWith("home-") == true; bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
+            bool house = b.StaticTransforms && (b.Id?.StartsWith("home-") == true || b.Id?.StartsWith("yunomori-") == true); bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
             if (b.Layers == 1 && house && (b.ShadowCascades is > 0 and < 4 || !stands) && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { Layers = Fine };
             // On what is carried, worn lacquer and gold lie on posts and boards that throw the same shadow.
             if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };

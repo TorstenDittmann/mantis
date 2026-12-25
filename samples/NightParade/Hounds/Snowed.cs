@@ -20,8 +20,8 @@ internal sealed class Snowed
     private SnowTracks? _all; private float _went, _ran; private int _steps, _paws, _last;
     private static SnowTracks Fresh() => new(new WeatherTimeline(7, null, new WeatherKey(0) { Snow = .12f, Temperature = -2 }), 1024, .025f) { Thickness = .10f };
 
-    /// <summary>Whether there is enough snow at a place to take a print.</summary>
-    public static bool Lies(ProjectGame w, Vector3 at) => Air.Over(w, at).White > .3f;
+    /// <summary>Whether there is enough snow at a place to take a print. The ice of the lake takes none.</summary>
+    public static bool Lies(ProjectGame w, Vector3 at) => Tarn.Shore(at) > -.2f && Air.Over(w, at).White > .3f;
     private void Press(ProjectGame w, Vector3 from, Vector3 to, float wide, float deep)
     {
         int now = (int)Math.Min(int.MaxValue, w.Tick); if (_all == null || now < _last) _all = Fresh(); _last = now; _all.Press(new(now, Ground.On(from), Ground.On(to), wide, deep));

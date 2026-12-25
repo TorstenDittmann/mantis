@@ -15,6 +15,14 @@
     "split": "train",
     "row": 30831
   },
+  "21065": {
+    "title": "in sauna 1.",
+    "by": "elonen",
+    "license": "CC0-1.0",
+    "sha256": "f5d5b11bfe090d5e1b7057f719394d4596593e7dc1d29bf5982e23b76fce0321",
+    "split": "train",
+    "row": 69191
+  },
   "21711": {
     "title": "galo.",
     "by": "matiasromero",
@@ -391,6 +399,30 @@
     "split": "train",
     "row": 9153
   },
+  "151458": {
+    "title": "Machete far 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "a9c3960811443d33c03c022a3a761a4a5bd8eb1957d182f9762d886bcae8d2df",
+    "split": "train",
+    "row": 2834
+  },
+  "151462": {
+    "title": "Machetes hit 2.",
+    "by": "bellick",
+    "license": "CC0-1.0",
+    "sha256": "314e3c9cb6fc25e01cf88f55705d27112d85c1cca10bc878e9ee1ffbf4ce447b",
+    "split": "train",
+    "row": 47844
+  },
+  "155660": {
+    "title": "cig extinguish.",
+    "by": "the_semen_incident",
+    "license": "CC0-1.0",
+    "sha256": "f06742bc93da6eb74ba5f5fe3245f130e646f0969d0e1fba19b4fe60336a743b",
+    "split": "test",
+    "row": 1205
+  },
   "159661": {
     "title": "Watermelon Splat5.",
     "by": "lolamadeus",
@@ -574,6 +606,14 @@
     "sha256": "2c650ae52ce904e9c7afac1d734cde36a3471ec4f096666f0450bf0381c48084",
     "split": "train",
     "row": 26841
+  },
+  "191555": {
+    "title": "Drowning.",
+    "by": "qubodup",
+    "license": "CC0-1.0",
+    "sha256": "458fcc60b0a87ec9ca5d5bf18a3c2e685fa3fb103add1c47b9aa0c80313058ff",
+    "split": "train",
+    "row": 129353
   },
   "194678": {
     "title": "a buzzard call.",
@@ -799,6 +839,14 @@
     "split": "train",
     "row": 237614
   },
+  "264205": {
+    "title": "Smaller Horn dropped on Stone floor.",
+    "by": "kessir",
+    "license": "CC0-1.0",
+    "sha256": "912557efa5b701b2b6c3bb9af9cef80ecc53148ce6ebabf297f7b7a13d911ad1",
+    "split": "train",
+    "row": 291098
+  },
   "265582": {
     "title": "Footsteps Water 01.",
     "by": "aglinder",
@@ -806,6 +854,22 @@
     "sha256": "44158c6b5e59fd6fecd0bebb304157b25e9427ff8ea2247f90c1ce73d3dca5d4",
     "split": "train",
     "row": 23793
+  },
+  "267922": {
+    "title": "bike seat.",
+    "by": "ChemiCatz",
+    "license": "CC0-1.0",
+    "sha256": "72eba4edaae2df7b1b432f2a857332c1ef565825589ee5f8884a058920f57409",
+    "split": "train",
+    "row": 127823
+  },
+  "268862": {
+    "title": "Slow Cracking Ice.",
+    "by": "PhilllChabbb",
+    "license": "CC0-1.0",
+    "sha256": "48bfdb8cff461fa5d2691a62387e6f88982fb14be70384f65dda9874901dfb96",
+    "split": "train",
+    "row": 102935
   },
   "273360": {
     "title": "wood 01a barefeet walk.",
@@ -1151,6 +1215,14 @@
     "split": "train",
     "row": 173796
   },
+  "411617": {
+    "title": "Submerge.",
+    "by": "Daleonfire",
+    "license": "CC0-1.0",
+    "sha256": "b9f7bce6dc52902945dd2670005b84801037b3799474d8eee3864dee9abbe6d8",
+    "split": "train",
+    "row": 252517
+  },
   "411742": {
     "title": "Knife Stab Pull.",
     "by": "neilsher",
@@ -1231,13 +1303,13 @@
     "split": "test",
     "row": 29859
   },
-  "431221": {
-    "title": "Sword Sounds 02.",
-    "by": "Tabook",
+  "434978": {
+    "title": "Water Splash.",
+    "by": "felix.blume",
     "license": "CC0-1.0",
-    "sha256": "12b3898c9e73e0d6e94d61f31fb09356ddf7e95d1acf03ba1433949e0b4cc5c9",
-    "split": "test",
-    "row": 11134
+    "sha256": "cb7621be1d72e9740f483336a10dcf17c579bb5dc0bd2a2fc2f7d7fc5056d48e",
+    "split": "train",
+    "row": 165624
   },
   "442773": {
     "title": "Big Water Splash.",
@@ -1575,6 +1647,14 @@
     "split": "test",
     "row": 20834
   },
+  "497048": {
+    "title": "Frozen boing in Alaska.",
+    "by": "angel4audio",
+    "license": "CC0-1.0",
+    "sha256": "7db630d38344cdb6606986f2c70dfe6fa61603a8617b07229a19a4853f29ab4d",
+    "split": "train",
+    "row": 185752
+  },
   "497921": {
     "title": "13) Wood.",
     "by": "16FPanskaLipovska_Katerina",
@@ -1734,6 +1814,14 @@
     "sha256": "04c1c78bdabfe4aefc508ba279136d4c12acc6deba9d2e2232e4b7ae3096de8e",
     "split": "train",
     "row": 80487
+  },
+  "521530": {
+    "title": "nieve.",
+    "by": "Podcapocalipsis",
+    "license": "CC0-1.0",
+    "sha256": "c7881b2f5a846978cb7feb2571352f806d40991217f9589c20bad9b684b6d0cc",
+    "split": "train",
+    "row": 114685
   },
   "528894": {
     "title": "Bowl Put Down On Table.",
@@ -1910,6 +1998,14 @@
     "sha256": "bafe2a1847d9a323cee16b4ca8647d43a88576d2220cbae1d02228236baf33e0",
     "split": "train",
     "row": 284100
+  },
+  "554856": {
+    "title": "Breaking ice on frozen pond.",
+    "by": "snds_good",
+    "license": "CC0-1.0",
+    "sha256": "b5c8533b66cb1d8e0278500ce59c86a8fa1970a9faab2e6672b9b6f786cfdefb",
+    "split": "train",
+    "row": 163588
   },
   "560772": {
     "title": "Rana.",
@@ -2127,6 +2223,38 @@
     "split": "train",
     "row": 101045
   },
+  "619225": {
+    "title": "tiger sword 23.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "41eb1195b0deebd8d534cc8cafad2b2667a5da38c77ebaec750f680d125a894c",
+    "split": "train",
+    "row": 97722
+  },
+  "619226": {
+    "title": "tiger sword 24.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "b94b013c39f59d69e3156df656255c4f74ffbb21dcd335a0ece6ef601daba21b",
+    "split": "test",
+    "row": 35423
+  },
+  "619238": {
+    "title": "tiger sword 20.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "892ae038fc953ab007b4ca81e7473f40b1dbd8afdc6e68c838d8856d3db41194",
+    "split": "train",
+    "row": 67628
+  },
+  "619239": {
+    "title": "tiger sword 19.",
+    "by": "strangehorizon",
+    "license": "CC0-1.0",
+    "sha256": "f59ea31c8887fc732bd8a1931f969a763763456261695e06681f3bd2e3f1f651",
+    "split": "train",
+    "row": 103720
+  },
   "624162": {
     "title": "purr.",
     "by": "atakantrcn",
@@ -2142,6 +2270,14 @@
     "sha256": "01bcd38a3975b9e57dfcf13ad4af79b71a46b20c39b85f124b6ca84a9407532d",
     "split": "train",
     "row": 177054
+  },
+  "625740": {
+    "title": "Foley Natural Ice Breaking Sequence Stereo.",
+    "by": "Nox_Sound",
+    "license": "CC0-1.0",
+    "sha256": "46588ff2ca567ae8e2d4159818bbaf85a0070bcce0b8f9ac3cada8c19ba8d755",
+    "split": "train",
+    "row": 217951
   },
   "626405": {
     "title": "Heavy, wet impact.",

@@ -97,7 +97,7 @@ internal static class Forest
     {
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
-        if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f) return 0;
+        if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
         if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
         // Old trees keep the young ones away, so a thicket is dense and an old wood is open.

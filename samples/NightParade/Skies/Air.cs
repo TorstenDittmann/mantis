@@ -80,5 +80,5 @@ internal sealed class Air
     }
 
     /// <summary>Called last: roofs keep rain and snow off.</summary>
-    public void Cover(Canvas canvas) { if (canvas.Scene.Weather != null) _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); }
+    public void Cover(Canvas canvas) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); } }
 }

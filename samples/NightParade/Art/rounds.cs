@@ -173,6 +173,19 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["vixen"])
+{
+    // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.
+    int bad = 0;
+    foreach (string how in new[] { "believes", "blade", "reads", "asks", "leaves" })
+    {
+        var w = new ProjectGame { Staged = "vixen:" + how + "@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Hounds.KuzuhaGuide(how); int over = 0;
+        for (int i = 0; i < 60 * 150; i++) { w.StepCommand(guide.Press(w)); if (over == 0 && w.Fact("fox.first") != "") over = i; }
+        string fact = w.Fact("fox.first"); bool wet = how == "believes", right = fact == how switch { "believes" => "ice", "blade" => "drawn", "reads" => "read", "asks" => "asked", _ => "left" } && guide.Wet > 0 == wet && w.Hunter.Health == 100 && (!wet || MantisProject.Hounds.Tarn.Shore(w.Hunter.Feet) > 0) && !w.Hunter.Seated && !w.Dog.Lies; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-9} ends '{fact}' after {over / 60} s, {guide.Wet / 60f:F1} s in the water, furthest out {guide.Out:F1} m, now {MantisProject.Hounds.Tarn.Shore(w.Hunter.Feet):F1} m from the shore, dog {w.Dog.Mood}, health {w.Hunter.Health:F0}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["further"])
 {
     // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.

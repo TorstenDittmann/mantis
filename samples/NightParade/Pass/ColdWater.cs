@@ -33,6 +33,8 @@ internal sealed class ColdWater : Hunt
 
     /// <summary>Where she stands: some steps beyond the gate, in the snow that nobody has trodden.</summary>
     public static Vector3 Her => BathYard.Stand(.95f, 2.6f);
+    /// <summary>Where her mouth is, for whoever hears her ask.</summary>
+    public static Vector3? Voice(ProjectGame w, string text) => w.Running is ColdWater && text.Contains("cold water") ? Her + new Vector3(0, 1.5f, 0) : null;
     private static readonly Vector2 Seat = new(-6.05f, -8.3f), Gate = new(-1.7f, -1.45f);
 
     private static IEnumerable<Func<bool>> Knock(ProjectGame w)

@@ -41,7 +41,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = c * mix(vec3(.80, .67, .61), vec3(1.), smoothstep(0., .75, open));
     s.normal = bent(i.normal, i.position, uv, slope);
     s.roughness = mix(.56 - .10 * red + .10 * (mid - .5), .30, nail);
-    s.metallic = 0.;
+    s.metallic = 0.; s.snow = 0.; // It melts on them.
     s.occlusion = mix(.12, 1., open) * smoothstep(.02, .45, open);
     s.roughness = mix(.95, s.roughness, smoothstep(.02, .30, open));
 }

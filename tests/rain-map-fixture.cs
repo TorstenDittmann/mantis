@@ -18,16 +18,17 @@ internal static partial class Program
 {
     // Frame fields. State: 0 dry, 1 wet or snowy without a map, 2 with the map, 3 the room from inside without rain,
     // 4 the same with rain, 5 the village from outside, 6 without the map, 7 the ground in the colors of rainShelter and snowShelter,
-    // 8 the ground under puddles, 9 the same with a surface that takes none in the west and half in the middle. Then snow, wind in tenths of a unit, camera, open roof, wait.
-    private const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Bare = 6, Asked = 7, Pools = 8, Drained = 9;
+    // 8 the ground under puddles, 9 the same with a surface that takes none in the west and half in the middle,
+    // 10 wet ground without puddles whose surface stays dry in the west and gets half as wet in the middle. Then snow, wind in tenths of a unit, camera, open roof, wait.
+    private const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Bare = 6, Asked = 7, Pools = 8, Drained = 9, Dried = 10;
 
-    // A surface that shows what the shader functions say, and one that sets how much water stands on it. See rain-map-smoke.cs.
-    private static SurfaceShader? _asked, _drained;
+    // A surface that shows what the shader functions say, one that sets how much water stands on it, and one that sets how wet it gets. See rain-map-smoke.cs.
+    private static SurfaceShader? _asked, _drained, _dried;
     private static void LoadSurfaces(string surfaces)
     {
         if (_asked != null) return;
         var loaded = surfaces.Split(',').Select(s => SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(s)))).ToArray();
-        (_asked, _drained) = (loaded[0], loaded[1]);
+        (_asked, _drained, _dried) = (loaded[0], loaded[1], loaded[2]);
     }
 
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
@@ -119,14 +120,14 @@ internal static partial class Program
                 Pools or Drained => weather with { Puddles = .5f }, _ => weather
             };
             if (!plan) scene.Atmosphere = new Atmosphere { Density = 0, Ambient = new(.3f, .33f, .36f), Steps = 4, LocalLights = 0 };
-            var shader = state == Asked ? _asked : state == Drained ? _drained : null;
+            var shader = state == Asked ? _asked : state == Drained ? _drained : state == Dried ? _dried : null;
             var ground = shader != null ? new Mesh(Stone.Vertices, Stone.Indices) { Shading = shader.CreateMaterial(Stone.Material!.Value) } : Stone;
             scene.Add(ground, [Box(new(0, -.5f, 0), new(300, 1, 300))]);
             scene.Batches.Add(plan ? _still with { Passes = RenderPass.Shadow } : _still);
             _groups.Update(scene, wait: true);
             _roofs.AppendTo(scene);
             if (plan) scene.Batches.RemoveAll(b => b.Passes == RenderPass.Color);
-            if (state is not (Open or Bare or Pools or Drained)) Map.Update(scene, wait: f[5] != 0);
+            if (state is not (Open or Bare or Pools or Drained or Dried)) Map.Update(scene, wait: f[5] != 0);
             return scene;
         }
 

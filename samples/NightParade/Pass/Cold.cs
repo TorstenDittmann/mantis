@@ -49,6 +49,7 @@ internal static class Cold
     {
         n.FreeBefore = n.Free; var h = w.Hunter; bool idle = w.Rival == null && h.Act == Blade.Act.Ready && !h.Guarding && !h.Dodging && !h.Seated && !h.Bow.Out && h.Lifts <= 0 && !w.Reading;
         if (n.Blows >= 0 && ++n.Blows > Breathes) (n.Blows, n.Rests) = (-1, Pause);
+        if (n.Blows is 42 or 90) w.Cue("blow-hands", h.Eyes, .5f);
         if (n.Rests > 0) n.Rests--;
         if (!idle) { if (n.Blows >= 0) (n.Blows, n.Rests) = (-1, 600); n.Free = MathF.Max(0, n.Free - .12f); return; }
         n.Holds = n.Warm && n.Much > (n.Holds ? .05f : .25f);
@@ -82,7 +83,7 @@ internal static class Cold
 
     private static bool Near(ProjectGame w, Vector3 at)
     {
-        if (Yunomori.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
+        if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
         // Under a roof where a lamp burns, and right before the door.
         return Homestead.All.Any(h => { var p = h.At - at; return Length(p with { Y = 0 }) < MathF.Max(h.Room.X, h.Room.Z) + 1.2f && MathF.Abs(p.Y) < 4; });
     }
