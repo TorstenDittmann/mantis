@@ -24,6 +24,8 @@ sealed class Through
             for (int r = c + 1; r < m; r++) { double f = a[r, c] / a[c, c]; if (f == 0) continue; for (int k = c; k <= m; k++) a[r, k] -= f * a[c, k]; }
         }
         var w = new double[m]; for (int r = m - 1; r >= 0; r--) { double s = a[r, m]; for (int k = r + 1; k < m; k++) s -= a[r, k] * w[k]; w[r] = s / a[r, r]; }
+        // Two points in one place that pull apart give forces too large for these numbers, and the skin gets grain. Then it may pass by a little further.
+        if (slack < .01f && w.Take(n).Max(Math.Abs) > 40) { var softer = new Through(rough, points, slack * 4); (_x, _y, _z, _w, _a, _b, _c, _d) = (softer._x, softer._y, softer._z, softer._w, softer._a, softer._b, softer._c, softer._d); return; }
         int wide = Vector<float>.Count, full = (n + wide - 1) / wide * wide; _x = new float[full]; _y = new float[full]; _z = new float[full]; _w = new float[full];
         for (int i = 0; i < n; i++) (_x[i], _y[i], _z[i], _w[i]) = (p[i].X / Unit, p[i].Y / Unit, p[i].Z / Unit, (float)w[i]); (_a, _b, _c, _d) = ((float)w[n], (float)w[n + 1], (float)w[n + 2], (float)w[n + 3]);
     }
