@@ -8,7 +8,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     public override Air Air => new() { SunHeight = 24, SunWay = 20, Wind = new(5, 1), Drift = .25f, Cold = -22 };
 
     private static readonly Vector3 Crack = new(30, 0, -520), Pit = new(60, 0, -900);
-    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new();
+    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new();
 
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
@@ -19,12 +19,12 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         new("chasm", Upland.Way(36.6f, -512.6f), 0, Below, "print.up"),
         new("slab", Upland.Way(54, -876), 0, Slab, "print.found"),
     ];
-    public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), .. CampLook.Packs];
+    public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs];
     public override Place[] Places() => [new Rough((world, level) =>
     {
-        level.Land(Upland.Height, new(20, -450), 640, 2); foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(55, -905), (63, -908), (58, -912)]) { var at = level.On(x, z); level.Stub(at - new Vector3(2, 1, 1.5f), at + new Vector3(2, 1.4f, 1.5f), Stuff.Rock, x); }
+        level.Land(Upland.Height, new(20, -450), 640, 2);
         level.Stub(level.On(-12, 6) - new Vector3(3, .5f, 2), level.On(-12, 6) + new Vector3(3, 2.4f, 2), Stuff.Cloth);
-    }), _chasm, _rig, new Menagerie("dog")];
+    }), _chasm, _rig, _slates, new Menagerie("dog")];
     public override void Set(World world)
     {
         _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
@@ -118,9 +118,13 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         static float SeededNoise_(float t) => Mantis.Core.SeededNoise.Gradient(t, 882);
     }
     private bool _gave; private static readonly Vector3 _chasm_ = new(36, Upland.High - 8, Upland.Bridge.Y - 3);
-    private static IEnumerable<Func<bool>> Slab(World w)
+    /// <summary>The quiet end. Lake has not said a word since noon. Three pieces of slate lie on a tray, and what is in them only shows when the light goes flat over it.</summary>
+    private IEnumerable<Func<bool>> Slab(World w)
     {
-        var slab = w.Level.On(Pit.X - 3, Pit.Z) + new Vector3(0, .7f, 0); w.Level.Stub(slab - new Vector3(.5f, .7f, .3f), slab + new Vector3(.5f, 0, .3f), Stuff.Rock); w.Level.Add(new("slab", slab, "Brush the slate clean") { Hold = 3, Grip = "wipe" }); w.Aim("Find Lake at his boring", handle: "slab"); yield return w.Done("slab");
-        w.Play("wrong", .5f); w.Speak(Lines02.Print, Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
+        _slates.Lay(w, w.Level); var at = _slates.At - new Vector3(0, Slates.High, 0); var lake = w.Find<Person>("lake")!; var atwood = w.Find<Person>("atwood")!; lake.Put(at + new Vector3(-.98f, 0, -.22f), 1.75f); atwood.Put(at + new Vector3(-3.6f, 0, 6.4f), .5f); if (w.Find<Person>("pabodie") is { } pab) { pab.Put(at + new Vector3(-6.5f, 0, 14), .4f); pab.Go(1.3f, at + new Vector3(-1.9f, 0, 3.2f)); }
+        w.Play("", 0); w.Aim("Find Lake at his boring", at + new Vector3(0, .8f, .8f)); yield return () => w.Hero.Flat(at) < 17; w.Speak(Lines02.Lake); yield return w.Near(at + new Vector3(0, 0, .85f), 1.2f);
+        var work = new Imprint(_slates); w.Be(work); w.Aim("Wipe the slate clean"); yield return () => work.Now >= Imprint.Step.Fit; w.Speak(Lines02.Fits); w.Aim("Put the third piece to the others");
+        yield return () => work.Now >= Imprint.Step.Light; w.Speak(Lines02.Ripple); w.Aim("Tilt it against the light"); yield return () => work.Now >= Imprint.Step.Hand; w.Play("wrong", .5f); w.Speak(Lines02.Print, Lines02.InStep); w.Aim("Lay your hand into it");
+        yield return w.Walking(); atwood.Go(1.1f, at + new Vector3(1.2f, 0, 1.5f)); w.Aim(""); w.Speak(Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
     }
 }

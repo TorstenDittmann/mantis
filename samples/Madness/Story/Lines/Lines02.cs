@@ -24,7 +24,10 @@ internal static class Lines02
         Gone = Of("c02.gone", ("dyer", "[quietly] He's gone.")),
         Lost = Of("c02.lost", ("pabodie", "[very quietly] They're still alive down there."), ("dyer", "I know."), ("dyer", "Cut the trace.")) with { Or = ("print.saved", Of("c02.saved", ("pabodie", "[a long breath] All of them. By God, all of them."), ("dyer", "[hoarse] Give them something to eat."))) },
         Lake = Of("c02.lake", ("atwood", "[puzzled] He hasn't said a word since noon."), ("pabodie", "Lake?"), ("atwood", "That's what I mean.")),
-        Print = Of("c02.print", ("lake", "[hushed] Three pieces. Look how they fit."), ("lake", "A foot across. And it has ribs."), ("dyer", "It's a ripple. Pressure does that."), ("lake", "The same ripple three times? In step?")),
+        Fits = Of("c02.print", ("lake", "[hushed] Three pieces. Look how they fit.")),
+        Ripple = Of("c02.print.3", ("dyer", "It's a ripple. Pressure does that.")),
+        Print = Of("c02.print.2", ("lake", "A foot across. And it has ribs.")),
+        InStep = Of("c02.print.4", ("lake", "The same ripple three times? In step?")),
         West = Of("c02.west", ("lake", "[with growing heat] Something walked here, Dyer. Before there was anything to walk."), ("lake", "I want the planes. All four.")),
         Doubt = Of("c02.doubt", ("dyer", "[tired] There was nothing alive then that you could see."), ("lake", "Then come and prove it."), ("dyer", "I'll stay with the drill."), ("lake", "[kindly] You'll kick yourself."));
 }
