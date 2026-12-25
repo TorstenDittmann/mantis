@@ -1,0 +1,30 @@
+using System.Numerics;
+using Mantis.Game;
+using static MantisProject.Exact;
+
+namespace MantisProject.Sounds;
+
+/// <summary>
+/// Lines on the screen that somebody really says. A recording belongs to the exact text of its line, so whoever changes a line makes it silent until
+/// it is recorded again, and no mouth ever says something else than what one reads. Art/sound/voices tells how they are made.
+/// </summary>
+internal static class Voices
+{
+    /// <summary>The family of a line: say_x and the number of its text, the same as in Art/sound/voices/script.py.</summary>
+    internal static string Family(string text) { uint h = 2166136261; foreach (char c in text) h = (h ^ c) * 16777619; return $"say_x{h:x8}"; }
+
+    private static readonly (string Name, string Id)[] Names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "tadasuke"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("smith", "genzo")];
+
+    /// <summary>Whose mouth it comes from. Without anybody near it is somebody close by whom one does not see.</summary>
+    internal static Vector3? Mouth(ProjectGame w, string text)
+    {
+        Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
+        string id = Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
+        IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
+        if (w.Running is Tale.Wake) { var n = Tale.Wake.Of(w); people = n.Guests.Select(g => (g.Id, Head(g.Feet, g.Sits))); if (n.Chiyo is { } c) people = people.Append(("chiyo", Head(c.Feet, c.Sits))); }
+        if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
+        if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
+        if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);
+        var near = people.Where(p => id == "" || p.Id == id).OrderBy(p => Far(p.At, w.Hunter.Feet)).Take(1).ToArray(); return near.Length > 0 && Far(near[0].At, w.Hunter.Feet) < 30 ? near[0].At : null;
+    }
+}

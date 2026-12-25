@@ -53,7 +53,8 @@ public sealed partial class ProjectGame
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Dogs.Heel);
-        if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, 1.45f)) });
+        if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : 1.45f)) });
+        if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
         Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
         if (Running != null) Open(Fact("hunt." + Running.Id));
     }

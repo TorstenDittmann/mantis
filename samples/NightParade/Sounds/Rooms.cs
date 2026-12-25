@@ -26,6 +26,7 @@ internal sealed class Rooms
     }
 
     public string Bus => _bus.Name;
+    public void World(float left) => _bus.Volume = left * left;
     /// <summary>How much of the night is kept out, from 0 to 1.</summary>
     public float Shelter => _now.Shelter;
 
