@@ -12,11 +12,13 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist; private int _looms; private readonly LongStreet _street = new([new(-10, 0, 244), new(27, 0, 186), new(17, 0, 155), new(22, 0, 121), new(12, 0, 90), new(4, 0, 40), new(1, 0, 14)]);
-    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out), new("street", new(8, 5.7f, 70), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
+    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out), new("street", new(8, 5.7f, 70), 3.14f, Out), new("star", new(14, 7.3f, 136), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
     public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Looming(() => _mist, () => _looms), new Speck()];
     private void Lay(Level level)
     {
-        level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); DeadCity.Star(level, _walls, Rampart);
+        level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); 
+        // Something has pushed over two more of its walls since the morning. Whoever runs from the mist runs straight through the star, and not into a corner of it.
+        DeadCity.Star(level, _walls, Rampart, thrown: true);
         // What is left of the tower: a broken ring with one gap, and behind it the head of the ramp.
         for (int i = 1; i < 12; i++) { float a = .30f + i * .4731f, b = a + .4731f; Vector2 P(float t) => new(17 * Exact.SinCos(t).Sin, 17 * Exact.SinCos(t).Cos - 7); _walls.Wall(level, level.On, P(a), P(b), 5 + 9 * Masonry.Hash(i, 14, 1), 2.4f, 140 + i, .6f); }
         // Houses to both sides of the way, broken down to their foundations or higher than one can see from below.
@@ -34,8 +36,8 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static readonly Vector2[] Stops = [new(9, 62), new(20, 126), new(24, 190)];
     private static IEnumerable<Func<bool>> Out(World w)
     {
-        // The way is two beats long, so that nobody walks it twice. Whoever comes from the first into the second only goes on.
-        var last = (LastLook)w.Chapter; bool later = w.Beat.Name == "street"; if (!later) w.Speak(Lines14.Out); if (last._mist == null) { w.Play("city", .5f); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); } var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = last._mist ?? w.Hero.Feet.Z - 34; int stop = later ? 1 : 0, born = 0, until = 0, looks = 0; Vector3 shape = default; bool held = false;
+        // The way is three beats long, so that nobody walks it twice. Whoever comes from one into the next only goes on.
+        var last = (LastLook)w.Chapter; int part = w.Beat.Name switch { "rim" => 0, "street" => 1, _ => 2 }; if (part == 0) w.Speak(Lines14.Out); if (last._mist == null) { w.Play("city", .5f); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Flare, 3); } var friend = w.Find<Person>("danforth")!; var plane = w.Level.On(Plane.X + 4, Plane.Z - 6); float mist = last._mist ?? w.Hero.Feet.Z - 34; int stop = part, born = 0, until = 0, looks = 0; Vector3 shape = default; bool held = false;
         Back(w, plane); yield return () =>
         {
             // Whoever was caught before gets a slower one, and while he drags or fights it creeps, near enough to feel it. What was below comes up behind them. It is as fast as a man who walks, and while Danforth looks at it, it rolls up to thirty metres and waits there.
@@ -58,24 +60,24 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
                 int now = stop; friend.Face(() => new(-3000, 900, friend.Feet.Z)); if (now == 0) w.Speak(Lines14.West);
                 w.Level.Add(new($"drag-{now}", friend.Feet + new Vector3(0, 1.2f, 0), "Drag him on", x => { held = false; stop++; friend.Face(null).Follow(() => x.Hero.Feet, 1.4f, 4.4f); x.Say("tear", friend.Head, default, .6f, "danforth"); Back(x, plane); }) { Hold = .7f + now * .5f, Grip = "pull" }); w.Aim("Drag Danforth away from it", handle: $"drag-{now}");
                 // Something small is always faster than the rest.
-                if (now > 0) for (int i = 0; i < now + 1; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f, .15f)); }
+                if (now > 0) for (int i = 0; i < now + 1; i++) { var shed = w.Bring(new Shed($"stray-{born++}", w.Level.On(friend.Feet.X - 9 + i * 13, friend.Feet.Z - 24))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (3.4f - .3f * Math.Min(w.Again, 3), .15f - .025f * Math.Min(w.Again, 3))); }
             }
-            if (!later) return !held && stop == 1 && w.Hero.Feet.Z > 66;
+            if (part < 2) return !held && stop == part + 1 && w.Hero.Feet.Z > (part == 0 ? 66 : 132) && w.Beings.TrueForAll(b => b is not Shed { Foe: true, Dead: false });
             return !held && stop == Stops.Length && w.Hero.Flat(plane) < 4;
         };
-        if (!later && w.Lost == null) yield break; friend.Backs = false; last._mist = null; w.Rest();
+        if (part < 2 && w.Lost == null) yield break; friend.Backs = false; last._mist = null; w.Rest();
     }
     // The engines are cold and covered. Whoever pulls a cover off has no hand free, and each time Danforth tries an engine more of them hear it.
     private static IEnumerable<Func<bool>> Engine(World w)
     {
         w.Arms.Give(Weapon.Rifle, 25); w.Arms.Give(Weapon.Flare, 6); w.Arms.Give(Weapon.Dynamite, 4); w.Play("fight", 1); w.Speak(Lines14.Engine); var parked = ((LastLook)w.Chapter)._parked; int born = 0; string[] names = ["the nose", "the left engine", "the right engine"];
-        void Come(float x) { var shed = w.Bring(new Shed($"shed-{born++}", w.Level.On(x, Plane.Z - 46))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (4, .12f)); }
+        void Come(float x) { var shed = w.Bring(new Shed($"shed-{born++}", w.Level.On(x, Plane.Z - 46))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (4 - .4f * Math.Min(w.Again, 3), .12f - .02f * Math.Min(w.Again, 3))); }
         var off = new Queue<int>(); for (int i = 0; i < 3; i++) { int e = i; w.Level.Add(new($"cover-{i}", parked.Hem(w, i), $"Pull the cover off {names[i]}", x => { parked.Pull(x, e); off.Enqueue(e); }) { Hold = 1.5f, Reach = 2.6f, Grip = "pull" }); }
         for (int i = 0; i < 3; i++) { Come(-44 + i * 21); if (i < 2) yield return w.After(2); }
         for (int done = 0; done < 3; done++)
         {
             if (off.Count == 0) { int next = Enumerable.Range(0, 3).Where(i => !parked.Bare(i)).MinBy(i => w.Hero.Flat(parked.Hem(w, i))); w.Aim("Pull the covers off the engines", handle: $"cover-{next}"); }
-            yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0) Come(bare == 2 ? -40 : 2);
+            yield return () => off.Count > 0; int bare = off.Dequeue(); yield return w.After(1.4f); parked.Try(w, bare); Come(bare == 2 ? 8 : -48); yield return w.After(1.2f); if (done > 0 && w.Again < 2) Come(bare == 2 ? -40 : 2);
         }
         w.Aim("Keep them away from the plane"); yield return w.Won(); parked.Try(w, 0); w.Rest(); yield return w.Hush();
     }
