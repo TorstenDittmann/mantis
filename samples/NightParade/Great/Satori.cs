@@ -28,7 +28,7 @@ internal sealed class Satori : Foe
     public int Evades { get; private set; } public int Known { get; private set; }
 
     /// <summary>Something that will happen, and nobody knows when. Eyes is how long you have looked at it.</summary>
-    internal sealed class Trap(string kind, Vector3 at) { public readonly string Kind = kind; public readonly Vector3 At = at; public int Fuse = -1, Set, Fell = -1; public float Eyes; public bool Known; }
+    internal sealed class Trap(string kind, Vector3 at) { public readonly string Kind = kind; public readonly Vector3 At = at; public Vector3 Onto = at; public int Fuse = -1, Set, Fell = -1; public float Eyes; public bool Known; }
     /// <summary>The bamboo that lies in the fire now.</summary>
     public Trap? Bamboo { get; private set; } public int Stock { get; private set; } = 5;
     /// <summary>Trees with a load of wet snow on them.</summary>
@@ -65,7 +65,7 @@ internal sealed class Satori : Foe
 
     private void Listen()
     {
-        var h = _w.Hunter;
+        var h = _w.Hunter; Evening();
         if (Bamboo is { } b)
         {
             // Whoever has just laid it there may look at it for a moment.
@@ -76,7 +76,7 @@ internal sealed class Satori : Foe
         {
             if (bough.Fell >= 0) { bough.Fell++; if (bough.Fell == 46) { _w.Cue("thud", bough.At, 1); _w.Cue("brush", bough.At, 1.2f); Accident(bough, 3.0f, 9); } continue; }
             if (!bough.Known && Far(bough.At, h.Feet) < 14) { bough.Eyes = MathF.Max(0, bough.Eyes + (Rests(bough.At + new Vector3(0, 4.0f, 0), .966f) ? 1 : -.25f)); if (bough.Eyes > 50) { bough.Known = true; Known++; _saidAt = -999; Says("“The bough. You look up.”"); } }
-            if (bough.Fuse > 0 && --bough.Fuse == 0) { bough.Fell = 0; _w.Cue("branch", bough.At + new Vector3(0, 3, 0), .8f); }
+            if (bough.Fuse > 0 && --bough.Fuse == 0) { bough.Fell = 0; bough.Onto = Far(Feet, bough.At) < 3.4f ? Feet : bough.At; _w.Cue("branch", bough.At + new Vector3(0, 3, 0), .8f); }
         }
         // A cut that ends in a trunk, as if it had missed.
         if (h.Act == Act.Cut && _act != Act.Cut)
@@ -88,13 +88,18 @@ internal sealed class Satori : Foe
                 break;
             }
         // Wet snow does not ask anybody. Sooner or later a bough lets go, and the longer it takes the nearer it is.
-        if (--_drop <= 0) { _drop = 2300 + _dice.Next(0, 900); if (Boughs.Where(t => t.Fuse < 0 && t.Fell < 0).OrderBy(t => Far(t.At, Feet)).FirstOrDefault() is { } next && Far(next.At, Feet) < 9) { next.Fuse = 1; next.Known = false; } }
+        if (--_drop <= 0 && Boughs.Where(t => t.Fuse < 0 && t.Fell < 0).OrderBy(t => Far(t.At, Feet)).FirstOrDefault() is { } next && Far(next.At, Feet) < (_drop < -600 ? 9 : 2.4f)) { _drop = 2300 + _dice.Next(0, 900); next.Fuse = 1; next.Known = false; }
         // The first accident may be one that nobody has laid.
         if (!Dark && --_log == 0) { _w.Cue("branch", Charcoal.Fire, .9f); Burst = _w.Tick; if (Accidents == 0) Accident(new("log", Charcoal.Fire), 5, 14); }
         // Your lantern, thrown or left behind, makes a noise where nobody stands.
         if (h.Lamp.Where != _lamp) { _lamp = h.Lamp.Where; if (_lamp == LampAt.Ground && Far(h.Lamp.At, h.Feet) > 2.5f) Hark(h.Lamp.At); }
         Dogs_(h); _act = h.Act;
     }
+    /// <summary>Whoever puts out a fire in the woods lets the evening in.</summary>
+    private void Evening() { if (!Dark || ++_night > 1500) return; if (_night == 1) _dusk = _w.Hour; if (_w.Hour is > 12 and < 19.1f) _w.Hour = MathF.Max(_w.Hour, _dusk + (19.1f - _dusk) * Easing.Smooth(_night / 1500f)); }
+    private int _night; private float _dusk;
+    /// <summary>How far the evening has come, from 0 to 1.</summary>
+    public float Late => Easing.Smooth(MathF.Min(1, _night / 1500f));
     /// <summary>The tick in which something burst in the fire, for the picture.</summary>
     public long Burst { get; private set; } = -9999;
 

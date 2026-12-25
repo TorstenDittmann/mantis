@@ -125,7 +125,7 @@ internal sealed class Drift
     /// <summary>Fireflies rise from the grass and rest. They shine together, about every four seconds, and the light runs over the marsh in a wave.</summary>
     private void Glow(Canvas canvas, ProjectGame w, float time)
     {
-        const float wide = 72; var eye = canvas.Eye;
+        if (canvas.Scene.Weather is { SnowCover: > .15f }) return; const float wide = 72; var eye = canvas.Eye;
         for (int i = 0; i < Flies; i++)
         {
             var (a, b, c, d) = (Swarm[i].X, Swarm[i].Y, Swarm[i].Z, Swarm[i].W);
