@@ -12,7 +12,7 @@ internal sealed class SeaLook(Sea sea)
 
     public IEnumerable<float> Load(World world)
     {
-        _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
+        foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
         int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 2 == 0) yield return .3f * n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
@@ -30,7 +30,7 @@ internal sealed class SeaLook(Sea sea)
                 var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
             }
         }
-        yield return .58f; (_swell, _foam) = Breaker(); yield return .59f;
+        yield return .58f; foreach (var made in Breaker()) { (_swell, _foam) = made; yield return .585f; }
         var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
@@ -109,7 +109,7 @@ internal sealed class SeaLook(Sea sea)
 
     private Mesh? _swell, _foam;
     // A wave that is about to break, seventy metres wide and one metre high: dark water, and the white that slides down from its lip.
-    private static (Mesh, Mesh) Breaker()
+    private static IEnumerable<(Mesh?, Mesh?)> Breaker()
     {
         static Vector3 At(float u, float v, float off)
         {
@@ -122,8 +122,8 @@ internal sealed class SeaLook(Sea sea)
         {
             float x = (u - .5f) * 78, t = v * 2 - 1, streak = FloeShape.Murk(new Vector2(x * 2.3f, t * 2.6f), 4, 99, .62f), broken = FloeShape.Murk(new Vector2(x / 6, 9), 2, 100), cut = float.Lerp(.95f, .40f, South.Smooth(-1, -.12f, t)) - .30f * (broken - .5f); float over = streak - cut; return Math.Clamp(over * .7f, -.09f, .06f) + (over > 0 ? .11f * FloeShape.Murk(new Vector2(x * 4, t * 9), 3, 101) : 0);
         }
-        var swell = new Shape(); swell.Sheet((u, v) => At(u, v, .07f * (FloeShape.Murk(new Vector2(u * 90, v * 14), 3, 102) - .5f)), 560, 40, (u, v) => new(u * 78, v * 5)); var foam = new Shape(); foam.Sheet((u, v) => At(u, v, White(u, v)), 1200, 52, (u, v) => new(u * 78, v * 5));
-        static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new(made.Vertices, made.Indices) { Material = skin }; } return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
+        const int parts = 12; var swell = new Shape(); var foam = new Shape(); for (int k = 0; k < parts; k++) { int part = k; float Part(float u) => (part + u) / parts; swell.Sheet((w, v) => { float u = Part(w); return At(u, v, .07f * (FloeShape.Murk(new Vector2(u * 90, v * 14), 3, 102) - .5f)); }, 46, 40, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); foam.Sheet((u, v) => At(Part(u), v, White(Part(u), v)), 100, 52, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); }
+        static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new(made.Vertices, made.Indices) { Material = skin }; } yield return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
     }
     private readonly List<ParticleEmitter> _spray = []; private ParticleEmitter? _shore;
     private static readonly ParticleEffect Crest = new() { Capacity = 900, Rate = 520, Lifetime = new(.7f, 1.7f), Shape = ParticleShape.Box, ShapeSize = new(36, .12f, .5f), Direction = Vector3.Normalize(new(0, .9f, .45f)), Spread = .5f, Speed = new(.8f, 3.2f), Gravity = new(0, -4.4f, 0), Drag = .8f, Size = new(.5f, 1.5f), SizeCurve = new(.5f, 1, 1.5f, 2.1f), Opacity = new(.9f, .65f, .3f, 0), StartColor = new(.80f, .85f, .90f), EndColor = new(.74f, .80f, .86f), Look = ParticleLook.Puff, SoftDistance = .3f };
@@ -149,7 +149,7 @@ internal sealed class SeaLook(Sea sea)
         scene.Batches.Add(new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
         _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); foreach (var floe in sea.Floes) if (known.Add(floe)) _cakes.Add(new(floe)); }
-        foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
+        foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe", Passes = gap < 48 ? RenderPass.Both : RenderPass.Color }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
         var plates = new List<Instance>[] { [], [], [], [] }; foreach (var cake in _cakes) if (cake.Plates.Length > 0 && Vector3.DistanceSquared(cake.Floe.At, sight.Eye) < 110 * 110) { var pose = cake.Floe.Pose(sight.Blend); foreach (var (at, kind) in cake.Plates) plates[kind].Add(new(at * pose, Loose)); }
         for (int k = 0; k < 4; k++) if (plates[k].Count > 0) scene.Batches.Add(new(_plates[k], [.. plates[k]]) { Id = "ice_plates" });
         Spray(scene, sight);
