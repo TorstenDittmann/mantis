@@ -62,13 +62,13 @@ static class Yuki
         {
             int n = i; var g = glasses[n]; book.Takes("harp_" + (char)('a' + n), 2, (k, d) => Dsp.New(4.2)
                 .Mix(T(g.Struck, 0, 4).Speed(g.Note / g.Its).High(g.Note * .5).Low(k == 0 ? 9000 : 7000).Drive(1.6).Even(), 0, 1)
-                .Mix(Sings(n, 4 + 5.5 * k, 4).Shape(t => Dsp.Ease(t / .05) * Exp(-t * (.75 + .06 * n))), .012, .34)
+                .Mix(Sings(n, 4 + 5.5 * k, 4).Shape(t => Dsp.Ease(t / .05) * Exp(-t * (.75 + .06 * n))), .012, .55)
                 .Mix(Blow(n + 3 * k, .07).Speed(d.Between(1.5, 1.9)).High(1500).Low(9000).Fade(.0005, .05).Even(), 0, .30)
-                .Mix(T(264420, 5.0 + .13 * n + .6 * k, .5).High(2400).Fade(.02, .4).Even(), .05, .07).Fade(0, 1.2), -19);
+                .Mix(T(264420, 5.0 + .13 * n + .6 * k, .5).High(2400).Fade(.02, .4).Even(), .05, .07).Fade(0, 1.2), -13.5);
         }
         // The last string is hair. A string of silk, two octaves below the others, and somebody who seems to sing in it.
         book.Takes("harp_hair", 2, (k, d) => Dsp.New(6.5).Mix(T(24565, .02, 6.4).High(50).Low(2600).Fade(.004, 2).Even(), 0, 1).Mix(T(24566, .02, 6).High(90).Low(1500).Fade(.05, 2).Even(), .02, .45)
-            .Mix(Still(T(256226, 6 + 5 * k, 3.2).Speed(.5 * 329.63 / 292.5).Low(1300).Even()).Even(0, .3).Swell(1.3, 2.6), .35, .30).Fade(0, 1.6), -17);
+            .Mix(Still(T(256226, 6 + 5 * k, 3.2).Speed(.5 * 329.63 / 292.5).Low(1300).Even()).Even(0, .3).Swell(1.3, 2.6), .35, .30).Fade(0, 1.6), -12.5);
         // When nobody moves, the wind plays it: no stroke, only the glasses, one after the other and never quite awake.
         book.Takes("harp_wind", 2, (k, d) =>
         {
@@ -81,8 +81,8 @@ static class Yuki
             var y = Dsp.New(6.5).Mix(T(135446, great[1], .42).Speed(.9).High(70).Fade(.002, .3).Even(), 0, .6);
             for (int i = 0; i < 16; i++) { double u = i / 15.0; y.Mix(T(glasses[9 - i * 7 % 10].Struck, 0, 1.2).Speed(d.Between(.7, 1.5)).High(300).Drive(1.6).Fade(0, .8).Even(), .25 + 2.2 * Pow(u, .7) + d.Between(0, .08), .10 + .16 * u); y.Mix(Blow(i * 3, .4).Speed(1.15 - .55 * u + d.Between(-.08, .08)).High(140).Fade(.001, .25).Even(), .3 + 2.2 * Pow(u, .7) + d.Between(0, .06), .25 + .45 * u); }
             y.Mix(T(264420, 3.85, 3).Speed(.9).High(700).Fade(.05, 1.2).Even(), .5, .4).Mix(T(135446, great[3], .5).Speed(.42).High(35).Low(900).Fade(.002, .35).Even(), 2.42, 1).Mix(T(135446, great[4], .42).Speed(.7).High(60).Fade(.002, .3).Even(), 2.5, .9);
-            return y.Mix(T(264420, 7.75, 2.2).Speed(.8).High(500).Fade(.02, 1.4).Even(), 2.5, .5).Mix(T(434978, .05, 1.8).Speed(.8).High(60).Low(6500).Fade(.01, 1).Even(), 2.55, .6);
-        }, -14);
+            return y.Mix(T(264420, 7.75, 2.2).Speed(.8).High(500).Fade(.02, 1.4).Even(), 2.5, .5).Mix(T(434978, .05, 1.8).Speed(.8).High(60).Low(6500).Fade(.01, 1).Even(), 2.55, .6).Even().Drive(.7);
+        }, -10);
         // A cord round a village, with a hundred little bells of brass, so that they hear when something small comes in. A stretch of it shakes at once, and two or three of them are late.
         double[] shaken = [2.9, 3.53, 4.78, 5.5, 7.74, 9.19, 11.17, 12.3, 13.53, 14.64, 15.98, 17.92], muffled = [.8, 1.66, 2.85, 3.58, 4.78, 5.46, 6.5, 7.82, 8.82, 9.5];
         book.Takes("cord_bells", 6, (k, d) =>

@@ -1,5 +1,47 @@
 [
  {
+  "id": "0715bd6d",
+  "who": "boat",
+  "says": "Thank you. It will be empty soon.",
+  "text": "“Thank you,” says the voice, already further away. “It will be empty soon.”",
+  "how": "friendly, relieved, soft"
+ },
+ {
+  "id": "9f31f963",
+  "who": "boat",
+  "says": "Good evening. Would you lend us a ladle?",
+  "text": "“Good evening,” says somebody beside the boat, close to the water. “Would you lend us a ladle?”",
+  "how": "very friendly, polite, quiet"
+ },
+ {
+  "id": "c12a6c05",
+  "who": "boat",
+  "says": "Only a ladle. We are nearly done.",
+  "text": "“Only a ladle,” says the voice, just as friendly. “We are nearly done.”",
+  "how": "very friendly, patient, quiet"
+ },
+ {
+  "id": "49add356",
+  "who": "boat",
+  "says": "Thank you.",
+  "text": "A hand takes it, cold as a fish and quite careful. “Thank you,” says somebody. Then the first ladle comes back over the rail, and it is full.",
+  "how": "friendly, soft, close"
+ },
+ {
+  "id": "1212ace0",
+  "who": "boat",
+  "says": "Keep it, then.",
+  "text": "“Keep it, then,” says the voice, and now it is tired. For a long time something moves away through the water.",
+  "how": "very tired, quiet, without anger"
+ },
+ {
+  "id": "14c5e670",
+  "who": "nami",
+  "says": "Take the small one. It was my father’s spare. Tie the long rope. Nobody goes further than the rope.",
+  "text": "“Take the small one,” says Nami. “It was my father’s spare. Tie the long rope. Nobody goes further than the rope.”",
+  "how": "serious, exact, looking at the sea"
+ },
+ {
   "id": "41212e10",
   "who": "oyuki",
   "says": "They paid me with a comb.",
@@ -1082,6 +1124,244 @@
   "how": "very soft, very close, cool and even, without any breath, almost no voice, remembering, slow"
  },
  {
+  "id": "2c98b780",
+  "who": "setsu",
+  "says": "Stand still. It hears you.",
+  "text": "“Stand still,” says the player. “It hears you.”",
+  "how": "quiet, warning"
+ },
+ {
+  "id": "23363760",
+  "who": "setsu",
+  "says": "You have boots. The wind does not play for boots.",
+  "text": "“You have boots,” she says. “The wind does not play for boots.”",
+  "how": "dry, a little amused"
+ },
+ {
+  "id": "1b6e0cf5",
+  "who": "setsu",
+  "says": "It was just going to.",
+  "text": "“It was just going to,” she says.",
+  "how": "quiet, disappointed"
+ },
+ {
+  "id": "47356ee4",
+  "who": "setsu",
+  "says": "There. You have eyes. Which ones were they?",
+  "text": "“There,” says the player. “You have eyes. Which ones were they?”",
+  "how": "asking, eager"
+ },
+ {
+  "id": "c52ce87e",
+  "who": "setsu",
+  "says": "Four. I have counted them. I only find six.",
+  "text": "“Four,” she says. “I have counted them. I only find six.”",
+  "how": "thinking, calm"
+ },
+ {
+  "id": "2763398c",
+  "who": "setsu",
+  "says": "Every winter it tells me. And every winter I ask: which ones?",
+  "text": "“Every winter it tells me,” she says. “And every winter I ask: which ones?”",
+  "how": "slow, telling"
+ },
+ {
+  "id": "3c9c3cb0",
+  "who": "setsu",
+  "says": "There.",
+  "text": "“There,” she says.",
+  "how": "very quiet"
+ },
+ {
+  "id": "3e6185ef",
+  "who": "setsu",
+  "says": "That is not how it goes.",
+  "text": "“That is not how it goes,” says the player.",
+  "how": "dry, not unkind"
+ },
+ {
+  "id": "bb2a4739",
+  "who": "setsu",
+  "says": "Listen first.",
+  "text": "“Listen first,” she says.",
+  "how": "short, not unkind"
+ },
+ {
+  "id": "6dbe3620",
+  "who": "setsu",
+  "says": "No. But so it begins.",
+  "text": "“No,” she says. “But so it begins.”",
+  "how": "surprised, warm"
+ },
+ {
+  "id": "bd93070f",
+  "who": "setsu",
+  "says": "No.",
+  "text": "“No,” she says.",
+  "how": "short, calm"
+ },
+ {
+  "id": "88a2de26",
+  "who": "setsu",
+  "says": "Further away from me. I would have found that one.",
+  "text": "“Further away from me,” she says. “I would have found that one.”",
+  "how": "patient, a little amused"
+ },
+ {
+  "id": "1c29ada1",
+  "who": "setsu",
+  "says": "No. Wait until it plays again.",
+  "text": "“No,” she says. “Wait until it plays again.”",
+  "how": "short, calm"
+ },
+ {
+  "id": "4fd428c3",
+  "who": "setsu",
+  "says": "Yes.",
+  "text": "“Yes,” she says, and does not breathe.",
+  "how": "holding her breath, almost a whisper"
+ },
+ {
+  "id": "3c7a12e6",
+  "who": "setsu",
+  "says": "And one more. I have felt along the ice from one side to the other. There are ten.",
+  "text": "“And one more,” says the player. “I have felt along the ice from one side to the other. There are ten.”",
+  "how": "quiet, searching, certain"
+ },
+ {
+  "id": "54883d5c",
+  "who": "setsu",
+  "says": "So low. I have always looked for it above.",
+  "text": "“So low,” says the player. “I have always looked for it above.”",
+  "how": "astonished, very quiet"
+ },
+ {
+  "id": "4e4da3a8",
+  "who": "setsu",
+  "says": "Water. In the middle of the winter.",
+  "text": "“Water,” says the player. “In the middle of the winter.”",
+  "how": "astonished, soft"
+ },
+ {
+  "id": "28c428f5",
+  "who": "setsu",
+  "says": "Then I can go on. Thank you for your eyes.",
+  "text": "“Then I can go on,” she says. “Thank you for your eyes.”",
+  "how": "relieved, warm"
+ },
+ {
+  "id": "2b9c71e6",
+  "who": "setsu",
+  "says": "Hair.",
+  "text": "“Hair,” says the player.",
+  "how": "barely a whisper"
+ },
+ {
+  "id": "2aaa2be5",
+  "who": "setsu",
+  "says": "My sister went ahead, to see whether the road was free. She always sang the end.",
+  "text": "“My sister went ahead, to see whether the road was free,” says the player. “She always sang the end.”",
+  "how": "very quiet, holding it in"
+ },
+ {
+  "id": "00245759",
+  "who": "setsu",
+  "says": "I thought that the wind had learned it from somebody.",
+  "text": "“I thought that the wind had learned it from somebody,” she says.",
+  "how": "very quiet, slow"
+ },
+ {
+  "id": "1809c630",
+  "who": "setsu",
+  "says": "It is not cold. Come and feel.",
+  "text": "“It is not cold,” says the player. “Come and feel.”",
+  "how": "soft, warm"
+ },
+ {
+  "id": "390f5db9",
+  "who": "setsu",
+  "says": "It does not need an end. It needs somebody who holds it.",
+  "text": "“It does not need an end,” she says. “It needs somebody who holds it.”",
+  "how": "calm, sure"
+ },
+ {
+  "id": "04223919",
+  "who": "setsu",
+  "says": "When it thaws, I will comb it.",
+  "text": "“When it thaws, I will comb it,” she says.",
+  "how": "soft, tender"
+ },
+ {
+  "id": "ba459de8",
+  "who": "setsu",
+  "says": "There must be one more. I do not find it. Do you see it?",
+  "text": "“There must be one more,” she says. “I do not find it. Do you see it?”",
+  "how": "searching, asking"
+ },
+ {
+  "id": "c19dd346",
+  "who": "setsu",
+  "says": "Do not tell me that there is none.",
+  "text": "“Do not tell me that there is none,” she says.",
+  "how": "calm, a little stubborn"
+ },
+ {
+  "id": "3f7fba34",
+  "who": "setsu",
+  "says": "Which ones? You only have to strike them.",
+  "text": "“Which ones?” she says. “You only have to strike them.”",
+  "how": "asking, eager"
+ },
+ {
+  "id": "5ad551a6",
+  "who": "setsu",
+  "says": "I do not see them move. I do not see anything.",
+  "text": "“I do not see them move,” she says. “I do not see anything.”",
+  "how": "dry, friendly"
+ },
+ {
+  "id": "e91421f3",
+  "who": "setsu",
+  "says": "Stand still, and it plays them again.",
+  "text": "“Stand still, and it plays them again,” she says.",
+  "how": "calm, quiet"
+ },
+ {
+  "id": "d26ef15c",
+  "who": "setsu",
+  "says": "Do you hear that it stops? It does not stop there.",
+  "text": "“Do you hear that it stops?” says the player. “It does not stop there.”",
+  "how": "listening, quiet"
+ },
+ {
+  "id": "235d28c1",
+  "who": "setsu",
+  "says": "I have it from the wind. It plays the end only when nobody makes a noise.",
+  "text": "“I have it from the wind,” she says. “It plays the end only when nobody makes a noise.”",
+  "how": "calm, telling a secret"
+ },
+ {
+  "id": "0a1f4603",
+  "who": "setsu",
+  "says": "Stand still. Then listen.",
+  "text": "“Stand still,” she says. “Then listen.”",
+  "how": "very quiet"
+ },
+ {
+  "id": "1b153dd1",
+  "who": "hunter",
+  "says": "It is hair.",
+  "text": "“It is hair,” you say.",
+  "how": "quiet, sure, sorry for her"
+ },
+ {
+  "id": "5c632eb5",
+  "who": "setsu",
+  "says": "What was that?",
+  "text": "“What was that?” says the player.",
+  "how": "startled, quiet"
+ },
+ {
   "id": "befe7442",
   "who": "-",
   "says": "Sixty mon for a dead woman of the snow. She knocks at night. No questions. Shino, in the bath.",
@@ -1338,6 +1618,149 @@
   "says": "Your dog does not like me.",
   "text": "“Your dog does not like me,” says Koyuki.",
   "how": "quiet, a little sad about it"
+ },
+ {
+  "id": "f3aae704",
+  "who": "beside",
+  "says": "Who is there?",
+  "text": "“Who is there?” asks somebody right beside you.",
+  "how": "very close, quiet, curious"
+ },
+ {
+  "id": "8b08e549",
+  "who": "tall",
+  "says": "It is full. It was not full last time.",
+  "text": "“It is full,” says a deep voice. “It was not full last time.”",
+  "how": "slow, noticing something"
+ },
+ {
+  "id": "149f4497",
+  "who": "hunter",
+  "says": "A hunter.",
+  "text": "“A hunter,” you say.",
+  "how": "quiet, plain"
+ },
+ {
+  "id": "6f6c9516",
+  "who": "tall",
+  "says": "That is somebody.",
+  "text": "“That is somebody,” says the deep voice.",
+  "how": "slow, disappointed, cold"
+ },
+ {
+  "id": "8343ae21",
+  "who": "hunter",
+  "says": "Nobody.",
+  "text": "“Nobody.”",
+  "how": "quiet, calm, eyes closed"
+ },
+ {
+  "id": "3070a7ea",
+  "who": "tall",
+  "says": "Good. For nobody it is always hot.",
+  "text": "“Good,” says the deep voice. “For nobody it is always hot.”",
+  "how": "slow, content"
+ },
+ {
+  "id": "d7ef2172",
+  "who": "tall",
+  "says": "Nobody answers. Good. For nobody it is always hot.",
+  "text": "“Nobody answers,” says the deep voice. “Good. For nobody it is always hot.”",
+  "how": "slow, content"
+ },
+ {
+  "id": "689c39dd",
+  "who": "small",
+  "says": "It has ten. Ten toes.",
+  "text": "“It has ten,” says a small voice under the water. “Ten toes.”",
+  "how": "astonished"
+ },
+ {
+  "id": "fa3c63e6",
+  "who": "tall",
+  "says": "Hush. In the bath one does not count.",
+  "text": "“Hush,” says the deep one. “In the bath one does not count.”",
+  "how": "slow, gently strict"
+ },
+ {
+  "id": "463b4c63",
+  "who": "beside",
+  "says": "So that it does not have to look for one.",
+  "text": "“So that it does not have to look for one,” says somebody at the wall.",
+  "how": "dry, explaining, quiet"
+ },
+ {
+  "id": "fa66554b",
+  "who": "tall",
+  "says": "Good evening, Nobody.",
+  "text": "“Good evening, Nobody,” says the deep voice.",
+  "how": "slow, polite, pleased"
+ },
+ {
+  "id": "b2da72a4",
+  "who": "tall",
+  "says": "Nobody is here already.",
+  "text": "“Nobody is here already,” says the deep voice, and is content.",
+  "how": "slow, content"
+ },
+ {
+  "id": "b5441546",
+  "who": "tall",
+  "says": "Move over, Nobody. It snows outside.",
+  "text": "“Move over, Nobody,” says the deep voice. “It snows outside.”",
+  "how": "slow, comfortable"
+ },
+ {
+  "id": "50694eed",
+  "who": "small",
+  "says": "Still ten.",
+  "text": "“Still ten,” says the small voice under the water.",
+  "how": "satisfied, counting"
+ },
+ {
+  "id": "330f929c",
+  "who": "small",
+  "says": "I have three. Three is enough.",
+  "text": "“I have three,” says the small voice. “Three is enough.”",
+  "how": "proud"
+ },
+ {
+  "id": "dd5a4a31",
+  "who": "small",
+  "says": "Nobody has cold knees.",
+  "text": "“Nobody has cold knees,” says the small voice.",
+  "how": "amused"
+ },
+ {
+  "id": "dd133c69",
+  "who": "small",
+  "says": "It looks.",
+  "text": "“It looks,” says a small voice.",
+  "how": "shocked, a frightened whisper"
+ },
+ {
+  "id": "e69f1a3a",
+  "who": "-",
+  "says": "Nobody.",
+  "text": "[look] “Nobody.”"
+ },
+ {
+  "id": "c0f48d3c",
+  "who": "-",
+  "says": "A hunter.",
+  "text": "[scroll] “A hunter.”"
+ },
+ {
+  "id": "21a92822",
+  "who": "-",
+  "says": "On odd nights for whoever comes. On even nights for nobody. Nobody looks.",
+  "text": "“On odd nights for whoever comes. On even nights for nobody. Nobody looks.” A small tag hangs under it: even."
+ },
+ {
+  "id": "5f271b95",
+  "who": "-",
+  "says": "On odd nights for whoever comes. On even nights for nobody. Nobody looks.",
+  "text": "“On odd nights for whoever comes. On even nights for nobody. Nobody looks.” A small tag hangs under it: odd."
  },
  {
   "id": "0f313993",
@@ -2023,6 +2446,96 @@
   "who": "-",
   "says": "Twice.",
   "text": "“Twice.”"
+ },
+ {
+  "id": "e3a28626",
+  "who": "isa",
+  "says": "Come in as long as it rains.",
+  "text": "“Come in as long as it rains,” says Isa.",
+  "how": "short, firm, an order that is meant kindly"
+ },
+ {
+  "id": "08f0a1a7",
+  "who": "umi",
+  "says": "But that is—",
+  "text": "“But that is—” says Umi.",
+  "how": "surprised, stops in the middle"
+ },
+ {
+  "id": "b3a39b63",
+  "who": "isa",
+  "says": "Eat.",
+  "text": "“Eat,” says Isa.",
+  "how": "short, firm"
+ },
+ {
+  "id": "82cfc1b2",
+  "who": "sango",
+  "says": "There is a place by the fire.",
+  "text": "“There is a place by the fire,” says Sango.",
+  "how": "friendly, inviting"
+ },
+ {
+  "id": "47173dea",
+  "who": "isa",
+  "says": "No. There is not.",
+  "text": "“No,” says Isa. “There is not.”",
+  "how": "flat, sharp, too quick"
+ },
+ {
+  "id": "61c3f569",
+  "who": "isa",
+  "says": "Clap.",
+  "text": "“Clap,” says Isa, and does not look at you.",
+  "how": "sharp, low, an order, frightened underneath"
+ },
+ {
+  "id": "45bf8801",
+  "who": "nami",
+  "says": "Can you hold the light?",
+  "text": "“Can you hold the light?” says Nami.",
+  "how": "serious, busy"
+ },
+ {
+  "id": "49b73af2",
+  "who": "nami",
+  "says": "This one is good. It took me nine evenings.",
+  "text": "“This one is good,” says Nami. “It took me nine evenings.”",
+  "how": "serious, proud"
+ },
+ {
+  "id": "1910b657",
+  "who": "nami",
+  "says": "Then I make another one. I have wood.",
+  "text": "“Then I make another one,” says Nami. “I have wood.”",
+  "how": "quiet, stubborn, does not cry"
+ },
+ {
+  "id": "3933825f",
+  "who": "nami",
+  "says": "When it rains.",
+  "text": "“When it rains,” says Nami.",
+  "how": "quiet, serious"
+ },
+ {
+  "id": "946e51e1",
+  "who": "nami",
+  "says": "Now.",
+  "text": "“Now,” says Nami.",
+  "how": "quiet, tense, whispered"
+ },
+ {
+  "id": "761866c4",
+  "who": "isa",
+  "says": "It has rained in.",
+  "text": "“It has rained in,” says Isa.",
+  "how": "flat, knows that it is not true"
+ },
+ {
+  "id": "aa00131c",
+  "who": "-",
+  "says": "Come in with me.",
+  "text": "[charm] “Come in with me.”"
  },
  {
   "id": "7f140ddc",
