@@ -141,6 +141,22 @@ internal sealed class Likeness
         {
             if (!tail && Way(lines[s]) < .035f) continue; // a lock as wide as it is long is a plate
             int count = 0; float tint = rows[s * Points].UV.X, slim = tail || crop ? 1 : Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim;
+            if (!tail && level == 0)
+            {
+                // Each lock falls apart into thin ones. Short hair is cut with a knife, and there none ends where its neighbour ends.
+                int Thin = crop ? 5 : 4, Rows = crop ? 6 : 8; for (int b = 0; b < Thin; b++)
+                {
+                    float mine = SeededNoise.At(s * 7 + b, 31), length = crop ? .72f + .30f * mine : 1, aside = (b + .5f) / Thin * 2 - 1;
+                    for (int r = 0; r <= Rows; r++)
+                    {
+                        float t = r / (float)Rows, f = MathF.Min(t * length, 1) * (Points - 1); int k = Math.Min((int)f, Points - 2); var way = Vector3.Normalize(lines[s][k + 1] - lines[s][k]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way);
+                        float all_ = wide * slim * (.8f + .4f * tint) * (r == 0 ? .5f : 1), w = all_ / Thin * 1.25f * (1 - (crop ? .80f : .45f) * t * t); var p = Vector3.Lerp(lines[s][k], lines[s][k + 1], f - k) + side * (aside * all_ / 2 * (1 + .5f * t * (mine - .3f) * (crop ? 1 : .4f))) + up * (.0022f * (1 - t) + (crop ? .0016f : .0011f) * (mine - .5f) - aside * aside * all_ * .16f);
+                        for (int a = 0; a < 2; a++) { float u = a * 2 - 1; at.Add(new(p + side * (u * w / 2), Vector3.Normalize(up + side * (aside * .14f + u * .3f)), new((tint + mine * .61f) % 1, Age(lines[s][0]), 0, 1), new((b + a) / (float)Thin, t * .9f))); from.Add(s * Points + k); }
+                        if (r > 0) { uint q = (uint)at.Count - 4; ix.AddRange([q, q + 1, q + 3, q, q + 3, q + 2]); }
+                    }
+                }
+                continue;
+            }
             for (int k = 0; k < Points; k += k + step < Points || k == Points - 1 ? step : Points - 1 - k)
             {
                 var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float t = k / (Points - 1f), w = wide * slim * (.8f + .4f * tint) * (1 - .55f * t) * (k == 0 && !tail ? .22f : 1) * (t > .99f ? .18f : 1);
