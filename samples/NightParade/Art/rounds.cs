@@ -7,6 +7,8 @@
 #:property AssemblyName=rounds
 using System.Diagnostics;
 using MantisProject;
+using Mantis.Game;
+using MantisProject.Blade;
 using MantisProject.Great;
 using MantisProject.Island;
 
@@ -30,6 +32,38 @@ if (args is ["roads"])
     foreach (var q in Isle.Places) if (Ground.Height(q.At.X, q.At.Z) < Isle.Sea + 1) { bad++; Console.WriteLine($"{q.Id} is under water"); }
     Console.WriteLine($"{Isle.Beds.Count()} roads, {Isle.Places.Length} places, lowest {lowest:F1}, {bad} mistakes");
     return bad > 0 ? 1 : 0;
+}
+if (args is ["lamp"])
+{
+    // Your lantern: out, on, raised, thrown, taken up, set down, and carried back by the dog.
+    int bad = 0; var w = new ProjectGame { Staged = "at:-300,-250,90@22" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) w.StepCommand(default); var lamp = w.Hunter.Lamp;
+    void Go(int ticks, PlayerButtons held = 0, PlayerButtons pressed = 0, double y = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(MoveX: 0, MoveY: y, Held: held | (i == 0 ? pressed : 0), Pressed: i == 0 ? pressed : 0)); }
+    void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what} | {lamp.Where} lit {lamp.Lit} at {lamp.At:F2}, you {w.Hunter.Feet:F2}, seen {lamp.Seen:F2}"); }
+    Go(30); Is("it burns at your hip", lamp.Where == LampAt.Hip && lamp.Lit && lamp.Seen == 1);
+    Go(5, HandLamp.Key, HandLamp.Key); Go(5); Is("a tap puts it out, and you are seen later", !lamp.Lit && lamp.Seen < 1);
+    Go(5, HandLamp.Key, HandLamp.Key); Go(5); Is("a tap lights it", lamp.Lit);
+    Go(40, HandLamp.Key, HandLamp.Key); Is("held down it is raised above the hip", lamp.Where == LampAt.Hand && lamp.At.Y > w.Hunter.Feet.Y + 1.3f);
+    Go(5, HandLamp.Key, PlayerButtons.Fire); Is("fire throws it and cuts nothing", lamp.Where == LampAt.Thrown && w.Hunter.Act is Act.Ready);
+    Go(200); Is("it lies on the ground some metres on", lamp.Where == LampAt.Ground && Exact.Far(lamp.At, w.Hunter.Feet) is > 3 and < 16);
+    for (int i = 0; i < 900 && !lamp.Near; i++) Go(1, 0, 0, 1);
+    Go(1, PlayerButtons.Interact, PlayerButtons.Interact); Go(30); Is("you take it up on the way", lamp.Where == LampAt.Hip);
+    Go(40, HandLamp.Key, HandLamp.Key); Go(2, HandLamp.Key | PlayerButtons.Interact, PlayerButtons.Interact); Go(60); Is("set down it stays where it is, and burns", lamp.Where == LampAt.Ground && lamp.Lit && Exact.Far(lamp.At, w.Hunter.Feet) < 1.2f);
+    for (int i = 0; i < 1500 && !lamp.Yours; i++) Go(1, 0, 0, -1);
+    Is("left behind, the dog brings it", lamp.Where == LampAt.Hip);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["walker"])
+{
+    // Somebody behind you on the mill road: let it pass, bow to it, strike at it, or take no notice.
+    int bad = 0;
+    foreach (string how in new[] { "let", "bow", "chased", "" })
+    {
+        var w = new ProjectGame { Staged = "walker:" + how + "@22" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.WalkerGuide(how);
+        for (int i = 0; i < 60 * 80; i++) w.StepCommand(guide.Press(w));
+        string fact = w.Fact("walker"); bool right = guide.Came > 300 && guide.Late is 1 or 2 && guide.Nearest > 1.5f && fact == (how == "bow" ? "let" : how) && guide.Passed == (how is "let" or "bow"); if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {(how == "" ? "take no notice" : how),-15} behind you for {guide.Came / 60} s, never nearer than {guide.Nearest:F1} m, {guide.Late} steps after you stopped, passed {guide.Passed}, fact '{fact}' at {MantisProject.Yokai.Walker.Left(w)?.At:F2}, health {w.Hunter.Health:F0}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["contract", var id, ..])
 {

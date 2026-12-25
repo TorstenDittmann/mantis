@@ -169,7 +169,11 @@ internal static class Litter
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
-        Stone.Draw(canvas, Matrix4x4.CreateTranslation(at)); at.Y += .035f; var lamp = Ground.On(new(.6f, 0, -4.2f), .148f); Lantern.Draw(canvas, Matrix4x4.CreateRotationZ(PI / 2 - .12f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color);
+        Stone.Draw(canvas, Matrix4x4.CreateTranslation(at)); at.Y += .035f; 
+        // Two bearers carried a lamp. This one is crushed. The other stands on its foot across the road (Core/Lamp.cs), and one can take it up.
+        var lamp = Ground.On(new(-1.5f, 0, -5.1f), .148f); Lantern.Draw(canvas, Matrix4x4.CreateRotationZ(PI / 2 - .12f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color);
+        // The lamp that was dropped goes on burning.
+        if (Vector3.Distance(canvas.Eye, lamp) < 40) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * .3f * (1 + .08f * Sin(canvas.Time * 11) + .05f * Sin(canvas.Time * 23)), 12) with { Scatter = .35f });
         if (game.Chapter == Chapter.Litter || game.Stage == Stage.Title)
         {
             // It creaks and gives when a fist takes hold of it.
@@ -186,8 +190,6 @@ internal static class Litter
                 }
             return;
         }
-        // The lamp that was dropped goes on burning.
-        if (Vector3.Distance(canvas.Eye, lamp) < 40) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * .5f * (1 + .08f * Sin(canvas.Time * 11) + .05f * Sin(canvas.Time * 23)), 12, shadows: true) with { Scatter = .35f });
         // What is left of it. Every piece flies its own way, turns over, and lies.
         float since = game.Chapter == Chapter.Clearing ? (game.Since + canvas.Blend) / 60 : 9; Stump.Draw(canvas, Matrix4x4.CreateTranslation(at));
         void Fly(House piece, int seed, float angle, float far, float high, float lie, float turn, Quaternion rest)

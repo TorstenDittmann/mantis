@@ -13,7 +13,7 @@ internal static class KappaLook
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     public static ShaderMaterial Hide => field ??= Files.Surface("yokai_kappa").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Scatter = new(.3f, .2f, .1f), ScatterDepth = .007f, Translucency = new(.3f), TranslucencyDepth = .02f }, new MaterialState { Blend = MaterialBlend.Opaque }).With("hide", new TextureMap(ToadSkin.Draw(1024), Anisotropy: 4));
     private static ShaderMaterial Pool => field ??= Files.Surface("yokai_kappawater").CreateMaterial(new PbrMaterial(Vector4.One, 0, .04f), new MaterialState { Blend = MaterialBlend.Opaque });
-    private static readonly PbrMaterial Wet = new(new(.55f, .55f, .5f, 1), 0, .42f) { Hair = new HairShading(Depth: .010f, Backlight: .35f) };
+    private static readonly PbrMaterial Wet = new(new(.30f, .29f, .24f, 1), 0, .33f) { Hair = new HairShading(Depth: .007f, Backlight: .15f) };
 
     /// <summary>For a face at arm's length, for a fight, and for the other bank.</summary>
     public static SkinnedModel Near => field ??= Baked("near");
@@ -57,7 +57,7 @@ internal static class KappaLook
 
     // ---- The hair: a wreath around the dish, wet and in strings, as a monk would wear it who has drowned
 
-    public static readonly HairStrand[] Wreath = Comb(5200);
+    public static readonly HairStrand[] Wreath = Comb(5800);
     public static readonly HairDesign Style = new(HairStrands.Guides(Wreath, 84, 9));
     private static HairMesh? _hair;
     /// <summary>A head of hair for one more kappa. All share the strands.</summary>
@@ -83,7 +83,7 @@ internal static class KappaLook
                 for (int g = 0; g < 2; g++) { float d = Scalp(p) - .0025f - Dice(8) * .007f; if (d < 0) { const float e = .002f; var n = new Vector3(Scalp(p + new Vector3(e, 0, 0)) - Scalp(p - new Vector3(e, 0, 0)), Scalp(p + new Vector3(0, e, 0)) - Scalp(p - new Vector3(0, e, 0)), Scalp(p + new Vector3(0, 0, e)) - Scalp(p - new Vector3(0, 0, e))); if (n.LengthSquared() > 1e-12f) p -= Vector3.Normalize(n) * d; } }
                 line[k] = p;
             }
-            all.Add(new(line, .00115f) { Root = new Vector3(.006f, .006f, .005f), Tip = new Vector3(.016f, .016f, .012f) * (.6f + Dice(9)) });
+            all.Add(new(line, .00082f) { Root = new Vector3(.006f, .006f, .005f), Tip = new Vector3(.016f, .016f, .012f) * (.6f + Dice(9)) });
         }
         return [.. all];
     }

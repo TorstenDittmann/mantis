@@ -47,23 +47,26 @@ internal sealed class KappaShape
 
     // What runs over the rim: drops that fall one behind the other, drawn as one string while they are close.
     private readonly List<Drop> _drops = []; private uint _dice = 1;
-    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int String, Age, Bead; public bool Lies; }
+    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int String, Age, Bead; public bool Lies, Heavy; }
     private int _string, _bead; private readonly List<(Vector3 At, float Wet)> _patches = [];
     private float Any() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
     /// <param name="floor">How high the ground is.</param>
     public void Pour(in KappaJoints before, in KappaJoints now, Func<Vector3, float> floor)
     {
-        foreach (var d in _drops) { d.Was = d.At; d.Age++; if (d.Lies) continue; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y < h + .004f) { d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Age = 0; if (d.String >= 0) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); } if (d.Size > .004f) for (int i = 0; i < 5; i++) { float turn = Any() * Tau, fast = .35f + .75f * Any(); _splash.Add(new() { At = d.At, Was = d.At, Go = new(Sin(turn) * fast, .6f + Any() * 1.5f, Cos(turn) * fast), Size = .0014f + Any() * Any() * .0045f, String = -1 }); } } }
+        foreach (var d in _drops) { d.Was = d.At; d.Age++; if (d.Lies) continue; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y < h + .004f) { d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Age = 0; if (d.String >= 0 || d.Heavy) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); } if (d.Size > .004f) for (int i = 0; i < 5; i++) { float turn = Any() * Tau, fast = .35f + .75f * Any(); _splash.Add(new() { At = d.At, Was = d.At, Go = new(Sin(turn) * fast, .6f + Any() * 1.5f, Cos(turn) * fast), Size = .0014f + Any() * Any() * .0045f, String = -1 }); } } }
+        // Below the knee the string has torn: what was next to each other gathers in single drops that wobble down on their own.
+        foreach (var d in _drops) if (d.String >= 0 && !d.Lies && d.Age > 13 + 7 * Noise.Dice(d.Bead / 5, 3, 9)) { d.String = -1; if (d.Bead % 5 == 3) { d.Heavy = true; d.Size *= .42f + .34f * Any(); d.Go += new Vector3(Any() - .5f, (Any() - .5f) * .5f, Any() - .5f) * .22f; } else if (Any() < .14f) { d.Size *= .16f; d.Go += new Vector3(Any() - .5f, Any() * .4f, Any() - .5f) * .5f; } else { d.Lies = true; d.Age = 99; } }
         _drops.AddRange(_splash); _splash.Clear(); _drops.RemoveAll(d => d.Lies && d.Age > (d.String < 0 ? 1 : 3)); if (now.Spill <= .0004f) { _string++; return; }
         var pace = now.Lip - before.Lip; var out_ = now.Lip - now.Skull; out_.Y = 0; if (out_.LengthSquared() > 1e-6f) out_ = Vector3.Normalize(out_); float size = .003f + .0165f * Sqrt(Math.Min(1, now.Spill / .02f));
         for (int i = 1; i >= 0; i--) { var go = pace * 24 + out_ * (.10f + .30f * size / .0165f) + new Vector3(Any() - .5f, 0, Any() - .5f) * .004f; _drops.Add(new() { At = now.Lip + go * (i * .5f / 60), Was = now.Lip - pace * (1 - i * .5f), Go = go - new Vector3(0, i * .5f * 9.81f / 60, 0), Side = new(-out_.Z, 0, out_.X), Size = size, String = _string, Bead = _bead++ }); }
         if (Any() < .5f) _drops.Add(new() { At = now.Lip, Was = now.Lip, Go = pace * 20 + out_ * .3f + new Vector3(Any() - .5f, Any() * .5f, Any() - .5f) * .7f, Size = .002f + .003f * Any(), String = -1 });
     }
     private readonly List<Drop> _splash = [];
+    private static float Wobble(Drop d) => Sin(d.Age * .9f + d.Bead);
     private void Falling(Scene scene, float blend)
     {
         if (_patches.Count > 0) scene.Batches.Add(new(KappaLook.Patch, [.. _patches.Select(p => new Instance(Matrix4x4.CreateScale(.34f, 1, .34f) * Matrix4x4.CreateTranslation(p.At + new Vector3(0, .002f, 0)), new(0, 1, .25f + .6f * p.Wet, 0)))]));
-        if (_drops.Count == 0) return; Vector3 At(Drop d) => Vector3.Lerp(d.Was, d.At, blend); var balls = _drops.Where(d => d.String < 0 && !d.Lies).Select(d => new Instance(Matrix4x4.CreateScale(d.Size) * Matrix4x4.CreateTranslation(At(d)), Vector4.Zero)).ToArray(); if (balls.Length > 0) scene.Batches.Add(new(KappaLook.Bead, balls));
+        if (_drops.Count == 0) return; Vector3 At(Drop d) => Vector3.Lerp(d.Was, d.At, blend); var balls = _drops.Where(d => d.String < 0 && !d.Lies).Select(d => new Instance(Matrix4x4.CreateScale(d.Size * (1 - .16f * Wobble(d)), d.Size * (1.10f + .30f * Wobble(d)), d.Size * (1 - .16f * Wobble(d))) * Matrix4x4.CreateTranslation(At(d)), Vector4.Zero)).ToArray(); if (balls.Length > 0) scene.Batches.Add(new(KappaLook.Bead, balls));
         // Each string is one long skin over its drops. It gets thinner the faster it falls, and it leaves the rim as a sheet.
         int used = 0; foreach (var string_ in _drops.Where(d => d.String >= 0).GroupBy(d => d.String))
         {

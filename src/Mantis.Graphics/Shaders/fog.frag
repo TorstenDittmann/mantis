@@ -546,7 +546,7 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
 vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 tile, bool clouds,
                    float clearing, float limit, float pixelAngle, out vec3 glow) {
     glow = vec3(0.);
-    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y;
+    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = WEATHER_DRAWN.z, varied = WEATHER_DRAWN.w;
     float flat2 = dot(ray.xz, ray.xz);
     if (rain + snow <= 0. || flat2 < 1e-4) return vec4(0.);
     float flatLength = sqrt(flat2);
@@ -569,8 +569,9 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         // Rain: one thin streak per cell. Cells widen with distance, and a whole number of them goes
         // around the cylinder so that the sheet has no seam.
         if (rain > 0.) {
-            const float fall = 9., height = 1.2, streak = .5;
-            float around = floor(2. * pi * radius / (.09 + .02 * radius));
+            const float fall = 9., height = 1.2;
+            float streak = .5 + .55 * heavy;
+            float around = floor(2. * pi * radius / ((.09 + .02 * radius) / (1. + .8 * heavy)));
             float width = 2. * pi * radius / around;
             float x = (u + lean / fall) / width;
             float column = mod(floor(x), around);
@@ -578,7 +579,7 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
             vec2 cell = vec2(column, floor(y)) + seed;
             if (hash21(cell) < rain) {
                 // A streak never gets narrower than the pixels can show. It fades by as much instead.
-                float real = .0015 + .0005 * radius;
+                float real = (.0015 + .0005 * radius) * (1. + .5 * heavy);
                 float drawn = min(max(real, pixelAngle * t), .2 * width);
                 float across = abs(fract(x) - .2 - .6 * hash21(cell + 3.1)) * width / drawn;
                 float along = (fract(y) - hash21(cell + 7.7) * (1. - streak / height)) * height / streak;
@@ -591,16 +592,21 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
             }
         }
         // Snow: soft flakes a third of a unit apart that drift and sway as they fall.
-        if (snow > 0. && layer < 4) {
+        if (snow > 0. && layer < (varied > 0. ? 6 : 4)) {
             float fall = 1.4;
             float x = u + lean / fall;
             float y = p.y + fall * time;
+            // Eddies carry whole swarms aside.
+            x += varied * (.32 * sin(.9 * y - .5 * time + seed) + .18 * sin(1.7 * u + .8 * time + 2. * seed));
             vec2 cell = floor(vec2(x, y) / .35) + seed + 41.;
             if (hash21(cell) < snow) {
                 vec2 center = (floor(vec2(x, y) / .35) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * .35;
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
-                float r = length(vec2(x, y) - center) / (.012 + .004 * radius);
-                float a = (1. - smoothstep(.5, 1., r)) * .85 * smoothstep(.1, .4, abs(1. - turn / fall));
+                // Most are small and a few large. Those before the eyes are out of focus.
+                float other = hash21(cell + 6.2), near = layer < 2 ? 1. : 0.;
+                float size = max((.012 + .004 * radius) * mix(1., .3 + 1.1 * other * other + .35 * near, varied), .7 * varied * pixelAngle * t);
+                float r = length(vec2(x, y) - center) / size;
+                float a = (1. - smoothstep(mix(.5, .35 - .35 * near, varied), 1., r)) * mix(.85, .8 - .4 * near, varied) * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);

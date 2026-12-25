@@ -29,6 +29,8 @@ internal sealed class Hunter(ProjectGame game)
     public Vector3 Point => Sword.Point;
     /// <summary>What only the picture shows: how the body moves under the sword.</summary>
     public readonly Gait Gait = new();
+    /// <summary>Your lantern, see <see cref="MantisProject.HandLamp"/>.</summary>
+    public readonly HandLamp Lamp = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
@@ -67,7 +69,7 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; Stand(); Lamp.Reset();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -225,7 +227,7 @@ internal sealed class Hunter(ProjectGame game)
         {
             // Two hands' width of the blade are in it. The arms go with it as far as they reach, and the hands shake.
             var d = _sticks - Eyes; var r = Right(Ahead); var f = Sight; var u = Cross(r, f); var at = new Vector3(Dot(d, r), Dot(d, u), Dot(d, f));
-            var arm = new Vector3(.16f, -.24f, 0); var point = Unit(at - new Vector3(.45f, -.42f, .12f)); var hilt = at - Scale(point, Edge - .24f); float reach = Length(hilt - arm); if (reach > .70f) hilt = arm + Scale(hilt - arm, .70f / reach); point = Unit(at - hilt);
+            var arm = new Vector3(.24f, -.32f, 0); var point = Unit(at - new Vector3(.52f, -.50f, .10f)); var hilt = at - Scale(point, Edge - Strokes.Deep); float reach = Length(hilt - arm); if (reach > .70f) hilt = arm + Scale(hilt - arm, .70f / reach); hilt.Y = MathF.Min(hilt.Y, -.20f); point = Unit(at - hilt);
             Sword = Carry.Between(Sword, Carry.Upright(new(hilt, point, new(0, -1, .2f))), .55f); _speed = default; return;
         }
         if (Act is Act.Draw)
