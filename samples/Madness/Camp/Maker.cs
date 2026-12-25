@@ -16,7 +16,7 @@ internal static class CampLook
     /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when it shows the camp.</summary>
     /// <summary>What the mountains above the camp need as well.</summary>
     public static string[] Wide => [.. Packs, "land", Matter.Pack("slate"), Matter.Pack("glacier")];
-    public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper"), Matter.Pack("glacier")];
+    public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper"), Matter.Pack("glacier"), Knitted.Pack];
     /// <summary>One over the mean colour of a shared surface, so that the tint of a thing decides its colour, and how much its contrast grows.</summary>
     private static Vector4 Even(string name) => name switch { "canvas" => new(1 / .532f, 1 / .462f, 1 / .321f, 2), "blanket" => new(1 / .136f, 1 / .117f, 1 / .087f, 1.6f), "rope" => new(1 / .283f, 1 / .197f, 1 / .087f, 1.3f), "pine" => new(.70f / .301f, .74f / .229f, .84f / .151f, 1.35f), "tin" => new(1 / .381f, 1 / .395f, 1 / .399f, 2.5f), "gunsteel" => new(1 / .068f, 1 / .073f, 1 / .084f, 1.6f), "brass" => new(1 / .405f, 1 / .25f, 1 / .065f, 1.5f), "paint" => new(1 / .659f, 1 / .632f, 1 / .569f, 1.8f), "leather" => new(1 / .053f, 1 / .021f, 1 / .008f, 1.4f), _ => new(1 / .655f, 1 / .569f, 1 / .413f, 2) };
 
