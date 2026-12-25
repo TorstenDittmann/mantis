@@ -982,6 +982,525 @@
   "how": "quiet and friendly, close to a wooden door at night, polite"
  },
  {
+  "id": "e44fbb8d",
+  "who": "guest",
+  "says": "You wrote about fire. They also came with fire.",
+  "text": "“You wrote about fire,” she says. “They also came with fire.”",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, a quiet reproach"
+ },
+ {
+  "id": "f1c00a3a",
+  "who": "guest",
+  "says": "How warm it is where you are.",
+  "text": "“How warm it is where you are,” she says.",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, longing"
+ },
+ {
+  "id": "fe351301",
+  "who": "guest",
+  "says": "Forgive me. A cup of cold water. That was all.",
+  "text": "“Forgive me,” she says. “A cup of cold water. That was all.”",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, exhausted, on her knees"
+ },
+ {
+  "id": "9e030e99",
+  "who": "guest",
+  "says": "That is what he called me.",
+  "text": "“That is what he called me,” she says, and stands still.",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, surprised, remembering"
+ },
+ {
+  "id": "e56a6599",
+  "who": "guest",
+  "says": "Ask him who heated the water.",
+  "text": "“Ask him who heated the water,” she says. You have nothing in your hand that he would know.",
+  "parts": [
+   [
+    "guest",
+    "Ask him ... who heated the water."
+   ]
+  ],
+  "how": "very soft, close, cool, bitter and calm, every word clear"
+ },
+ {
+  "id": "4523c1a7",
+  "who": "yasu",
+  "says": "You were always so cold. We carried you in, all of us. We sang.",
+  "text": "“You were always so cold,” says Yasu. “We carried you in, all of us. We sang.”",
+  "how": "quiet, the voice nearly breaks, confessing after eight years, slowly"
+ },
+ {
+  "id": "385144ba",
+  "who": "yasu",
+  "says": "We sang so loud. We only wanted you to be warm.",
+  "text": "“We sang so loud. We only wanted you to be warm.”",
+  "how": "close to tears, very quiet, ashamed"
+ },
+ {
+  "id": "9c7f4757",
+  "who": "guest",
+  "says": "She is not cold. At night leave a window open for her.",
+  "text": "“She is not cold,” she says. “At night leave a window open for her.”",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, gentle, looking at a child"
+ },
+ {
+  "id": "478105c3",
+  "who": "yasu",
+  "says": "Where do you go? Up. Somebody up there does not know how to send me home.",
+  "text": "“Where do you go?” says Yasu. “Up,” she says. “Somebody up there does not know how to send me home.”",
+  "parts": [
+   [
+    "yasu",
+    "Where do you go?"
+   ],
+   [
+    "guest",
+    "Up. ... Somebody up there does not know how to send me home."
+   ]
+  ],
+  "how": "very quiet, close, calm, a farewell"
+ },
+ {
+  "id": "c7207c6e",
+  "who": "yasu",
+  "says": "Is she cold in there?",
+  "text": "“Is she cold in there?” says Yasu.",
+  "how": "quiet, afraid of the answer"
+ },
+ {
+  "id": "5b085177",
+  "who": "koyuki",
+  "says": "Who was it?",
+  "text": "“Who was it?” asks Koyuki.",
+  "how": "quiet, curious, not sad"
+ },
+ {
+  "id": "9f058e16",
+  "who": "guest",
+  "says": "They carried me in, singing. It was so warm.",
+  "text": "“They carried me in, singing,” she says. “It was so warm.”",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, remembering, slow"
+ },
+ {
+  "id": "befe7442",
+  "who": "-",
+  "says": "Sixty mon for a dead woman of the snow. She knocks at night. No questions. Shino, in the bath.",
+  "text": "“Sixty mon for a dead woman of the snow. She knocks at night. No questions. Shino, in the bath.”"
+ },
+ {
+  "id": "851b62fc",
+  "who": "shino",
+  "says": "I ask you nothing either.",
+  "text": "Shino counts sixty mon onto the mat. “I ask you nothing either,” she says.",
+  "how": "flat, counting coins, not looking up"
+ },
+ {
+  "id": "8e0e8314",
+  "who": "shino",
+  "says": "It said dead.",
+  "text": "“It said dead,” says Shino, and counts out thirty.",
+  "how": "dry, cold, businesslike"
+ },
+ {
+  "id": "99439839",
+  "who": "shino",
+  "says": "Then I owe you nothing.",
+  "text": "“Then I owe you nothing,” says Shino. She pours you a cup of cold water.",
+  "how": "dry, a little softer than usual"
+ },
+ {
+  "id": "3f556baf",
+  "who": "yasu",
+  "says": "It has never been so hot. I put no more wood on it, and it does not get colder.",
+  "text": "“It has never been so hot,” says Yasu. “I put no more wood on it, and it does not get colder.”",
+  "how": "quiet, frightened, puzzled"
+ },
+ {
+  "id": "a06cfc6a",
+  "who": "yasu",
+  "says": "May I see the paper? No. Leave it rolled up. She does not like the light.",
+  "text": "“May I see the paper?” says Yasu. “No. Leave it rolled up. She does not like the light.”",
+  "how": "asking shyly, then hastily taking it back, low"
+ },
+ {
+  "id": "4f61a7be",
+  "who": "yasu",
+  "says": "I sleep with the window open. One gets used to it.",
+  "text": "“I sleep with the window open,” says Yasu. “One gets used to it.”",
+  "how": "calm, tired, at peace"
+ },
+ {
+  "id": "dc47312d",
+  "who": "shino",
+  "says": "Good for business.",
+  "text": "“Good for business,” says Shino, and does not look at the towels.",
+  "how": "short, dry, not proud of it"
+ },
+ {
+  "id": "2a9cfaa6",
+  "who": "shino",
+  "says": "Lukewarm. For lukewarm nobody walks over a pass.",
+  "text": "“Lukewarm,” says Shino. “For lukewarm nobody walks over a pass.”",
+  "how": "contemptuous, dry"
+ },
+ {
+  "id": "feeb78f5",
+  "who": "shino",
+  "says": "I have taken the bar off the gate. It made good firewood.",
+  "text": "“I have taken the bar off the gate,” says Shino. “It made good firewood.”",
+  "how": "gruff, hiding that she is ashamed"
+ },
+ {
+  "id": "e32af6dc",
+  "who": "isaku",
+  "says": "The fish have gone. Too warm for them.",
+  "text": "“The fish have gone,” says Isaku. “Too warm for them.”",
+  "how": "slow, quiet, resigned"
+ },
+ {
+  "id": "008cb169",
+  "who": "isaku",
+  "says": "Half the houses are dark. I count them every evening. It does not take long any more.",
+  "text": "“Half the houses are dark,” says Isaku. “I count them every evening. It does not take long any more.”",
+  "how": "slow, quiet, tired"
+ },
+ {
+  "id": "077063fa",
+  "who": "isaku",
+  "says": "She asked me how the fishing is. After eight winters.",
+  "text": "“She asked me how the fishing is,” says Isaku. “After eight winters.”",
+  "how": "slow, wondering, moved, very quiet"
+ },
+ {
+  "id": "6d19ef13",
+  "who": "koyuki",
+  "says": "Father says it was nobody.",
+  "text": "“Father says it was nobody,” says Koyuki.",
+  "how": "matter of fact, does not quite believe it"
+ },
+ {
+  "id": "295c38d6",
+  "who": "koyuki",
+  "says": "I can hear her. She sings the wrong song.",
+  "text": "“I can hear her,” says Koyuki. “She sings the wrong song.”",
+  "how": "quiet, listening, serious"
+ },
+ {
+  "id": "c8627428",
+  "who": "koyuki",
+  "says": "She showed me how one does it.",
+  "text": "“She showed me how one does it,” says Koyuki. She blows on her soup, and it has a skin of ice.",
+  "how": "happy, proud, quiet"
+ },
+ {
+  "id": "b11f3f12",
+  "who": "shino",
+  "says": "Three are dead. Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.",
+  "text": "“Three are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”",
+  "how": "low, flat, a bargain, no pity"
+ },
+ {
+  "id": "0b900844",
+  "who": "shino",
+  "says": "Four are dead. Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.",
+  "text": "“Four are dead,” says Shino. “Two gave her tea and froze with the pot in their hands. Sixty mon, and no questions.”",
+  "how": "low, flat, a bargain, no pity"
+ },
+ {
+  "id": "8d796fe8",
+  "who": "shino",
+  "says": "You are asking questions.",
+  "text": "“You are asking questions,” says Shino.",
+  "how": "low, a warning"
+ },
+ {
+  "id": "16875524",
+  "who": "shino",
+  "says": "She knocks after dark. Sit by the rail. Everybody hears it there.",
+  "text": "“She knocks after dark,” says Shino. “Sit by the rail. Everybody hears it there.”",
+  "how": "low, short, giving instructions"
+ },
+ {
+  "id": "33bac74a",
+  "who": "shino",
+  "says": "Sixty mon.",
+  "text": "“Sixty mon,” says Shino.",
+  "how": "flat, ending the talk"
+ },
+ {
+  "id": "3cabc7dd",
+  "who": "yasu",
+  "says": "Where was that?",
+  "text": "“Where was that?” says Yasu. He holds the comb as if it were hot.",
+  "how": "startled, almost without voice"
+ },
+ {
+  "id": "28a543cd",
+  "who": "yasu",
+  "says": "She was always cold. Everybody meant well.",
+  "text": "“She was always cold,” says Yasu. “Everybody meant well.”",
+  "how": "evasive, quiet"
+ },
+ {
+  "id": "21792406",
+  "who": "yasu",
+  "says": "They sang. I sang loudest.",
+  "text": "“They sang,” says Yasu. “I sang loudest.”",
+  "how": "very quiet, ashamed"
+ },
+ {
+  "id": "5d3637eb",
+  "who": "yasu",
+  "says": "That is the draught. It comes through there.",
+  "text": "“That is the draught,” says Yasu. “It comes through there.”",
+  "how": "too quick, friendly, a rehearsed excuse"
+ },
+ {
+  "id": "86ee8134",
+  "who": "yasu",
+  "says": "She left me. Eight winters ago. I keep it for her in case.",
+  "text": "“She left me,” says Yasu. “Eight winters ago. I keep it for her in case.”",
+  "how": "quiet, a story he has told often"
+ },
+ {
+  "id": "e8a51f4d",
+  "who": "yasu",
+  "says": "It is the draught.",
+  "text": "“It is the draught,” says Yasu.",
+  "how": "short, quiet, does not want to talk"
+ },
+ {
+  "id": "1ecaaecb",
+  "who": "yasu",
+  "says": "The water is hot. It is always hot. I see to that.",
+  "text": "“The water is hot,” says Yasu. “It is always hot. I see to that.”",
+  "how": "friendly, tired, a little proud"
+ },
+ {
+  "id": "91bf0642",
+  "who": "yasu",
+  "says": "My wife left me.",
+  "text": "“My wife left me,” says Yasu, though nobody has asked.",
+  "how": "quiet, all of a sudden, to himself"
+ },
+ {
+  "id": "5f8191ec",
+  "who": "isaku",
+  "says": "That is a big one. There are big ones under the ice in the last month.",
+  "text": "“That is a big one,” says Isaku, and looks past the comb. “There are big ones under the ice in the last month.”",
+  "how": "hesitates, looks away, then talks quickly about fish"
+ },
+ {
+  "id": "c8f86548",
+  "who": "isaku",
+  "says": "They bite best when it is quiet.",
+  "text": "“They bite best when it is quiet,” says Isaku.",
+  "how": "slow, quiet, content"
+ },
+ {
+  "id": "298aea23",
+  "who": "isaku",
+  "says": "The child eats well. She eats it cold. Children are like that.",
+  "text": "“The child eats well,” says Isaku. “She eats it cold. Children are like that.”",
+  "how": "slow, casual, hiding a worry"
+ },
+ {
+  "id": "40a54dfb",
+  "who": "isaku",
+  "says": "Ask me about fish.",
+  "text": "“Ask me about fish,” says Isaku.",
+  "how": "dry, closing the subject"
+ },
+ {
+  "id": "df7d2912",
+  "who": "koyuki",
+  "says": "That is Mother's. She has long hair. I have only short hair.",
+  "text": "“That is Mother's,” says Koyuki. “She has long hair. I have only short hair.”",
+  "how": "simple, clear, a little wistful"
+ },
+ {
+  "id": "e2442a9e",
+  "who": "koyuki",
+  "says": "That one is hers. I bring it soup. It does not want any.",
+  "text": "“That one is hers,” says Koyuki. “I bring it soup. It does not want any.”",
+  "how": "simple, clear, explaining"
+ },
+ {
+  "id": "568c36a9",
+  "who": "koyuki",
+  "says": "I am never cold. Grandfather says that is lucky.",
+  "text": "“I am never cold,” says Koyuki. “Grandfather says that is lucky.”",
+  "how": "cheerful, simple"
+ },
+ {
+  "id": "7b65365c",
+  "who": "koyuki",
+  "says": "Your dog does not like me.",
+  "text": "“Your dog does not like me,” says Koyuki.",
+  "how": "quiet, a little sad about it"
+ },
+ {
+  "id": "0f313993",
+  "who": "guard",
+  "says": "Halt. The word.",
+  "text": "“Halt,” says the guard. “The word.”",
+  "how": "firm, dry, an order he has given ten thousand times"
+ },
+ {
+  "id": "9a09c057",
+  "who": "guard",
+  "says": "That is not a way. That is a hole in the wall.",
+  "text": "“That is not a way,” the guard calls after you. “That is a hole in the wall.”",
+  "how": "loud, calling, dry, indignant"
+ },
+ {
+  "id": "62f6437b",
+  "who": "guard",
+  "says": "I have not seen you.",
+  "text": "“I have not seen you,” calls the guard.",
+  "how": "loud, calling, dry, giving up"
+ },
+ {
+  "id": "dc3877dd",
+  "who": "guard",
+  "says": "It snows. That is what comes of it.",
+  "text": "“It snows,” he says to the fire. “That is what comes of it.”",
+  "how": "low, dry, to himself, over a dead fire"
+ },
+ {
+  "id": "4c2e300d",
+  "who": "guard",
+  "says": "I know what stands there. I wound the thread on so that nobody has to read it.",
+  "text": "“I know what stands there,” he says. “I wound the thread on so that nobody has to read it.”",
+  "how": "quiet, a confession, slowly"
+ },
+ {
+  "id": "32f22c94",
+  "who": "guard",
+  "says": "They said that. The first of them said it. I thought he meant the weather.",
+  "text": "“They said that,” says the guard. “The first of them said it. I thought he meant the weather.”",
+  "how": "very quiet, slowly, remembering, hoarse"
+ },
+ {
+  "id": "6e4a14ca",
+  "who": "guard",
+  "says": "Half a day they stood here. Then I let them through without it.",
+  "text": "“Half a day they stood here,” he says. “Then I let them through without it.”",
+  "how": "very quiet, ashamed, hoarse"
+ },
+ {
+  "id": "a1511026",
+  "who": "guard",
+  "says": "Come in. You are half a day late.",
+  "text": "“Come in,” he says to the road. “You are half a day late.”",
+  "how": "quiet, gentle, his voice nearly breaks, to somebody on the road"
+ },
+ {
+  "id": "a8c9a030",
+  "who": "guard",
+  "says": "I tell them that they had it right. One after the other. It takes until morning.",
+  "text": "“I tell them that they had it right,” says the guard. “One after the other. It takes until morning.”",
+  "how": "quiet, patient, at peace"
+ },
+ {
+  "id": "765ed260",
+  "who": "guard",
+  "says": "That one is not mine. He has no thread. I kept forty waiting.",
+  "text": "“That one is not mine,” he says, and holds the lantern to the last of them. “He has no thread. I kept forty waiting.”",
+  "how": "quiet, holding a lantern, puzzled, then sad"
+ },
+ {
+  "id": "3d1cee1d",
+  "who": "guard",
+  "says": "Go on. I am at the third row.",
+  "text": "“Go on,” he says. “I am at the third row.”",
+  "how": "quiet, busy, friendly"
+ },
+ {
+  "id": "bae6e681",
+  "who": "guard",
+  "says": "It draws. I had forgotten that a gate draws.",
+  "text": "“It draws,” says the guard. “I had forgotten that a gate draws.”",
+  "how": "dry, astonished"
+ },
+ {
+  "id": "fae18b3a",
+  "who": "guard",
+  "says": "Everybody still goes round. Look at the tracks.",
+  "text": "“Everybody still goes round,” he says. “Look at the tracks.”",
+  "how": "dry, almost amused"
+ },
+ {
+  "id": "1b3de7a3",
+  "who": "guard",
+  "says": "The word is Thaw. Pass it on.",
+  "text": "“The word is Thaw,” he says to you, as if you were new. “Pass it on.”",
+  "how": "dry, official, proud"
+ },
+ {
+  "id": "b3cbfb8c",
+  "who": "guard",
+  "says": "They knocked. One gets used to it.",
+  "text": "“They knocked,” says the guard. “One gets used to it.”",
+  "how": "low, dry, looks away"
+ },
+ {
+  "id": "b6f60b44",
+  "who": "guard",
+  "says": "You can go round. Everybody goes round.",
+  "text": "“You can go round,” he says. “Everybody goes round.”",
+  "how": "dry, tired"
+ },
+ {
+  "id": "fd2d7be9",
+  "who": "guard",
+  "says": "Somebody has to say it to me. I cannot say it to myself.",
+  "text": "“Somebody has to say it to me,” he says. “I cannot say it to myself.”",
+  "how": "quiet, slow, a plea he hides"
+ },
+ {
+  "id": "c22f1eb6",
+  "who": "guard",
+  "says": "I ask, and you answer. That is how a gate works.",
+  "text": "“I ask, and you answer,” says the guard. “That is how a gate works.”",
+  "how": "dry, exact, explaining"
+ },
+ {
+  "id": "04252705",
+  "who": "guard",
+  "says": "Nobody has known it for forty winters. Not even I. It is a good word.",
+  "text": "“Nobody has known it for forty winters,” he says. “Not even I. It is a good word.”",
+  "how": "dry, a little proud"
+ },
+ {
+  "id": "9e253798",
+  "who": "guard",
+  "says": "Plum. No. Not plum.",
+  "text": "“Plum,” he says to the gate, and waits. “No. Not plum.”",
+  "how": "trying a word, waiting, then disappointed"
+ },
+ {
+  "id": "3bd76eba",
+  "who": "guard",
+  "says": "Forty came once. I kept to the rule.",
+  "text": "“Forty came once,” he says. “I kept to the rule.”",
+  "how": "low, short, does not want to say more"
+ },
+ {
+  "id": "68826a63",
+  "who": "guard",
+  "says": "Pine.",
+  "text": "“Pine,” he says to the gate. It stays shut.",
+  "how": "trying a word, hopeful, low"
+ },
+ {
+  "id": "382da062",
+  "who": "hunter",
+  "says": "Thaw.",
+  "text": "“Thaw.”",
+  "how": "quiet, clear, one word said to an old man who waits for it"
+ },
+ {
   "id": "c6bfeffb",
   "who": "tokuji",
   "says": "It was as long as my arm, and it looked at me.",
@@ -1113,6 +1632,13 @@
   "how": "half whispered, calling carefully over quiet water, nobody answers"
  },
  {
+  "id": "cbc8016b",
+  "who": "hunter",
+  "says": "Genpachi.",
+  "text": "“Genpachi.”",
+  "how": "almost a whisper, saying the name of a man standing close"
+ },
+ {
   "id": "ab4446d0",
   "who": "daughter",
   "says": "It may have the ends. The middles are promised.",
@@ -1159,6 +1685,100 @@
   "text": "Behind you the street has gone quiet. “The litter is over there,” says somebody."
  },
  {
+  "id": "4b038879",
+  "who": "toyo",
+  "says": "How many were there today?",
+  "text": "“How many were there today?” says Toyo, and does not mean him.",
+  "how": "dry and kind, slowly, not looking at anybody"
+ },
+ {
+  "id": "9a302a16",
+  "who": "toyo",
+  "says": "Nobody is missing here.",
+  "text": "“Nobody is missing here,” says Toyo.",
+  "how": "dry, calm, sure of it"
+ },
+ {
+  "id": "82cfd4c3",
+  "who": "toyo",
+  "says": "There you are.",
+  "text": "“There you are,” says Toyo, and looks at him for a long time.",
+  "how": "quiet, kind, as if she had waited a long time"
+ },
+ {
+  "id": "1ca178ef",
+  "who": "toyo",
+  "says": "They never say it.",
+  "text": "“They never say it,” says Toyo.",
+  "how": "dry, kind, a little sad"
+ },
+ {
+  "id": "e7456c2b",
+  "who": "dokai",
+  "says": "Three knocks. Never four.",
+  "text": "“Three knocks,” says the pilgrim, with his eyes shut. “Never four.”",
+  "how": "almost asleep, mumbling, low"
+ },
+ {
+  "id": "4cf4484d",
+  "who": "guest",
+  "says": "It is still warm.",
+  "text": "“It is still warm,” she says, and thanks you.",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, wondering"
+ },
+ {
+  "id": "0b4ad044",
+  "who": "-",
+  "says": "There is none here.",
+  "text": "“There is none here,” you say."
+ },
+ {
+  "id": "dd0af367",
+  "who": "guest",
+  "says": "Then I ask next door. Forgive me.",
+  "text": "“Then I ask next door,” she says. “Forgive me.”",
+  "how": "very soft, very close, cool and even, without any breath, almost no voice, polite, turning away"
+ },
+ {
+  "id": "3475b0b2",
+  "who": "isaku",
+  "says": "There is room by the fire.",
+  "text": "“There is room by the fire,” says Isaku.",
+  "how": "slow, quiet, inviting"
+ },
+ {
+  "id": "86e9b71b",
+  "who": "isaku",
+  "says": "There is room by the fire.",
+  "text": "“There is room by the fire,” says Isaku. He does not ask who knocked.",
+  "how": "slow, quiet, not asking anything"
+ },
+ {
+  "id": "9492bba3",
+  "who": "isaku",
+  "says": "Shino is awake already.",
+  "text": "“Shino is awake already,” says Isaku.",
+  "how": "slow, quiet, a hint"
+ },
+ {
+  "id": "377189d4",
+  "who": "-",
+  "says": "Forty-one.",
+  "text": "[look] “Forty-one.”"
+ },
+ {
+  "id": "6e4aecff",
+  "who": "-",
+  "says": "Forty.",
+  "text": "[scroll] “Forty.”"
+ },
+ {
+  "id": "3920817d",
+  "who": "-",
+  "says": "There is none here.",
+  "text": "[scroll] “There is none here.”"
+ },
+ {
   "id": "44a877e8",
   "who": "otter",
   "says": "Not me.",
@@ -1203,26 +1823,26 @@
   "who": "tokuji",
   "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
   "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
-  "how": "chuckling, telling a joke on himself, warm",
   "parts": [
    [
     "tokuji",
     "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
    ]
-  ]
+  ],
+  "how": "chuckling, telling a joke on himself, warm"
  },
  {
   "id": "63a73c71",
   "who": "tokuji",
   "says": "Now the hill.",
   "text": "“Now the hill,” says Tokuji, and laughs at it.",
-  "how": "loud, laughing at the hill, out of breath already",
   "parts": [
    [
     "tokuji",
     "Now the hill! Ha ha."
    ]
-  ]
+  ],
+  "how": "loud, laughing at the hill, out of breath already"
  },
  {
   "id": "d4775681",
@@ -1243,13 +1863,13 @@
   "who": "tokuji",
   "says": "Good. Good.",
   "text": "“Good,” says Tokuji. “Good.”",
-  "how": "soft, relieved, the second word smaller than the first",
   "parts": [
    [
     "tokuji",
     "Good. ... Good."
    ]
-  ]
+  ],
+  "how": "soft, relieved, the second word smaller than the first"
  },
  {
   "id": "8e74ff09",
@@ -1277,26 +1897,39 @@
   "who": "genpachi",
   "says": "My wife talks all day. I hear nothing!",
   "text": "“My wife talks all day,” says Genpachi, much too loudly. “I hear nothing!”",
-  "how": "loud, much too loud, pleased with himself",
   "parts": [
    [
     "genpachi",
     "My wife talks all day! I hear nothing!"
    ]
-  ]
+  ],
+  "how": "loud, much too loud, pleased with himself"
+ },
+ {
+  "id": "8d5f4425",
+  "who": "genpachi",
+  "says": "They do not hear me either!",
+  "text": "“They do not hear me either!” says Genpachi.",
+  "parts": [
+   [
+    "genpachi",
+    "They do not hear me either!"
+   ]
+  ],
+  "how": "loud, much too loud, joking, pleased"
  },
  {
   "id": "6e061585",
   "who": "genpachi",
   "says": "There it is.",
   "text": "“There it is,” says Genpachi, and is glad.",
-  "how": "loud, glad, looking up at the first drop of rain",
   "parts": [
    [
     "genpachi",
     "There it is!"
    ]
-  ]
+  ],
+  "how": "loud, glad, looking up at the first drop of rain"
  },
  {
   "id": "16d4ff67",
@@ -1318,6 +1951,13 @@
   "says": "What?",
   "text": "“What?” says Genpachi, and looks at the empty place.",
   "how": "loud, flat"
+ },
+ {
+  "id": "6cb334ee",
+  "who": "genpachi",
+  "says": "You did ask. On the road. I heard you.",
+  "text": "“You did ask,” says Genpachi, quite softly. “On the road. I heard you.”",
+  "how": "softly, gentle, slow, close"
  },
  {
   "id": "ca1925c0",
@@ -1343,6 +1983,13 @@
   "who": "-",
   "says": "You hear it too.",
   "text": "“You hear it too.”"
+ },
+ {
+  "id": "ad9deeb0",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” shouts Genpachi. Nobody has said anything.",
+  "how": "loud, shouting through rain"
  },
  {
   "id": "be68bd71",
@@ -2221,39 +2868,5 @@
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
- },
- {
-  "id": "8d5f4425",
-  "who": "genpachi",
-  "says": "They do not hear me either!",
-  "text": "“They do not hear me either!” says Genpachi.",
-  "how": "loud, much too loud, joking, pleased",
-  "parts": [
-   [
-    "genpachi",
-    "They do not hear me either!"
-   ]
-  ]
- },
- {
-  "id": "cbc8016b",
-  "who": "hunter",
-  "says": "Genpachi.",
-  "text": "“Genpachi.”",
-  "how": "almost a whisper, saying the name of a man standing close"
- },
- {
-  "id": "6cb334ee",
-  "who": "genpachi",
-  "says": "You did ask. On the road. I heard you.",
-  "text": "“You did ask,” says Genpachi, quite softly. “On the road. I heard you.”",
-  "how": "softly, gentle, slow, close"
- },
- {
-  "id": "ad9deeb0",
-  "who": "genpachi",
-  "says": "What?",
-  "text": "“What?” shouts Genpachi. Nobody has said anything.",
-  "how": "loud, shouting through rain"
  }
 ]

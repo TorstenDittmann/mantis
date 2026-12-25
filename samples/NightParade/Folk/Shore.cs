@@ -72,7 +72,7 @@ internal sealed partial class Likeness
     /// <summary>What is on the head: a cloth over the hair, tied in the nape, or a towel twisted into a band.</summary>
     private static IEnumerable<SkinPart> Tied(Model who, SkinnedModel from, int head, Matrix4x4 undo, int level)
     {
-        bool cloth = who.Name is "isa" or "haru" or "tome", band = who.Name is "heita"; if (!cloth && !band) yield break;
+        bool cloth = who.Name is "isa" or "haru" or "tome" or "fuki", band = who.Name is "heita"; if (!cloth && !band) yield break;
         var form = new Shell(from.Parts.Single(p => p.Name == "skin").Mesh.Vertices.ToArray().Concat(Rig($"folk_{who.Made}_hair").Parts[0].Mesh.Vertices.ToArray()).Select(v => v.Position)); var at = new List<Vertex>(); var ix = new List<uint>(); int fine = level switch { 0 => 1, 1 => 2, _ => 4 };
         void Sheet(int across, int along, Func<float, float, Vector3> f, Func<float, float, Vector2> uv, Func<float, float, Vector3> tint)
         {

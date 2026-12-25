@@ -42,7 +42,7 @@ internal sealed class Air
         if (Drill.Rains) return new(1, .8f, .75f, 0, 0, new(2.4f, 1.1f)) { Wet = 1 };
         var out_ = at - Isle.Middle; float wave = Easing.Smooth((SeededNoise.Value(new Vector2(w.Hour * .55f, 3), 17) - .35f) / .3f);
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
-        float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-out_.Z / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
+        float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-Pass.Tunnel.South_(at) / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
         Spell Of(Region region) => Drift.Turned(region, w.Season) switch
         {
             Region.Red => Spell.Clear,
@@ -57,6 +57,8 @@ internal sealed class Air
         // At the marsh the rain stops, and a deaf man hears it.
         if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
+        // In Amagaura it rains while one sits down, and then it stops.
+        if (Tale.Seat.Weather(w) is { Over: > 0 } own) { here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, own.Over); here = Spell.Mix(here, here with { Rain = 0 }, own.Dry); }
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         // Two armies stand in the marsh by night, and nothing falls on them.
         if (Blade.Truce.Dry(w, at) is > 0 and var dry) here = Spell.Mix(here, here with { Rain = 0, Clouds = MathF.Min(here.Clouds, .45f) }, dry);

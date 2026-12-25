@@ -76,6 +76,9 @@ static class Mill
         // A bronze bell that lies half in the sand: the sand takes the edge and half of the ring, and what is left hums in the ground.
         double[] Bronze(double speed, double long_) => T(118849, 24, 7.6).Speed(speed)[..(int)(long_ * Dsp.Rate)];
         book.Takes("sand_bell", 1, (k, d) => Dsp.New(7.4).Mix(Bronze(.70, 7).High(45).Low(2400).Shape(s => .60 + .40 * Exp(-1.4 * s)).Fade(.002, 2.8).Even(), 0, 1).Mix(T(134915, 2.24, .3).Speed(.5).Low(500).Fade(.002, .3).Even(), 0, .5), -15);
+        // Small bells on the rope over the mountain: the same bronze, as light as a plum. The strip of paper makes them strike twice.
+        double[] tones = [6.0, 6.75, 7.5, 8.0, 9.0, 10.1]; double[] Plum(double speed) { var x = T(118849, 24, 7.6).Speed(speed); return x.Fade(.001, .8 * x.Length / Dsp.Rate).High(700).Even(); }
+        book.Takes("chime", 6, (k, d) => Dsp.New(2.2).Mix(Plum(tones[k]), 0, 1).Mix(Plum(tones[k] * 1.006), .09 + .05 * (k % 3), .35), -24);
         // What answers lies under the water: no stroke, only the hum, which comes and goes with the swell.
         book.Takes("sea_bell", 2, (k, d) => Dsp.New(9.6).Mix(Bronze(.70 - .035 * k, 9.4).High(40).Low(620).Low(900).Shape(s => .72 + .28 * Sin(2 * PI * .43 * s + k)).Fade(.28, 4.5).Even(), 0, 1).Mix(Bronze(.70 - .035 * k, 8).High(300).Low(800).Fade(.5, 5).Even(), .55, .25), -17);
         // The gong of an army, hung on a rope: a soft hammer, the low hum at once, and the shimmer of a thin disc that swells after the stroke. Two hands' breadths of mud have not harmed it.

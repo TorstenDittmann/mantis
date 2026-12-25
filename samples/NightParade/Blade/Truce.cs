@@ -72,6 +72,20 @@ internal sealed class Truce
         if (End(side) != "" || this[side].Order == Orders.Broken) return; this[side].Home(); _w.Facts["marsh." + Name(side)] = "called"; _w.Hush(); Closes(side);
         _w.Tell(End(-side) == "" ? "They turn round. The others still stand, and nobody has told them." : End(-side) == "called" ? "Now the others put down their spears as well. There is nobody left who has to stay." : "They turn round. Nobody goes home from the other side.", 330); if (_w.Fact("marsh.end") == "called") _w.Charms += 2;
     }
+    /// <summary>The last of the women who come here. By day she is at the stone. When everybody has been called home, she stays for an evening.</summary>
+    public static Vector3? Mourns(ProjectGame w) => w.Hour is > 7.5f and < 17.6f || w.Fact("marsh.end") == "called" && w.Hour is >= 17.6f and < 23 ? Ground.On(Marsh.Mound + new Vector3(.75f, 0, 1.15f)) : null;
+    public static string Fuki(ProjectGame w) => w.Fact("marsh.end") switch
+    {
+        "called" when Air.Dark(w) => "“They fly all mixed up,” says Fuki. “I cannot tell which ones are ours.” She does not try for long.",
+        "called" => "“I stayed last night,” says Fuki. “For the first time I did not have to count them.”",
+        "broken" => "“It was dark here last night,” says Fuki. “Forty years I have asked for them to rest. I did not ask for that.”",
+        "half" => "“One side is gone,” says Fuki. “Which one? No. Do not tell me.”",
+        _ when w.Fact("marsh.north") != "" || w.Fact("marsh.south") != "" => "“Now one side stands there alone,” says Fuki. “Somebody has to tell them too.”",
+        _ when w.Fact("marsh.gong.north") is "held" or "used" || w.Fact("marsh.gong.south") is "held" or "used" => "“So that is where it was,” says Fuki. “Hang it up. But wait for the night. By day there is nobody here who could hear it.”",
+        _ when w.Fact("marsh.seen") != "" => "“Both generals did the same thing on the same morning,” says Fuki. “They cut the gong down and sank it. A man who cannot be called back fights better.”",
+        _ when w.Fact("met.fuki") != "" => "“Walk slowly when it is dark,” says Fuki. “They look at your hand, not at your face.”",
+        _ => "“Five here and three there,” says Fuki. “We used to come on two different days. Now I set up the lanterns for both sides.”"
+    };
     /// <summary>The middle of the gong when it hangs.</summary>
     public static Vector3 Bell(int side) => Ground.On(Marsh.Frame(side), 1.12f);
 
