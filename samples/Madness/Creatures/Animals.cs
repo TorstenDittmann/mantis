@@ -30,9 +30,18 @@ internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind
     {
         _age++; if (Doing != null && Doing != _mood) return; var hero = world.Hero.Feet; float far = Length(hero - Feet); int seed = Seed(Id), beat = _age + seed * 37;
         if (far < 1.4f) { Act(_mood = null); var away = Feet - hero; away.Y = 0; float long_ = MathF.Max(.05f, Length(away)); Go(1.1f, Shore(world, Feet + Scale(away, 1.6f / long_))); return; }
+        if (far > 4.5f && _file >= 0 && (world.Tick / 2100 + _file / Row) % 3 == 1) { March(world); return; }
         if (beat % 240 != 0 || !Arrived) return; int what = (seed + beat / 240 * 7) % 10;
         if (far < 12 && what < 7) { if (far > 3.4f + seed % 5 * .35f) { Act(_mood = null); var toward = hero - Feet; toward.Y = 0; Go(.42f, Shore(world, Feet + Scale(toward, MathF.Min(2.2f, far - 2.8f) / far))); } else Act(_mood = what == 3 ? "call" : null); return; }
         if (what < 4) { Act(_mood = null); var (s, c) = SinCos(beat / 240 * 2.4f + seed); Go(.35f, Shore(world, _home + new Vector3(s * 2.4f, 0, c * 2.4f))); } else Act(_mood = what switch { 4 or 5 => "preen", 6 => "call", 7 => "peck", 8 => "sleep", _ => null });
+    }
+    // Now and then four of them have somewhere to go. They walk one behind the other, and nobody knows why it is there.
+    private const int Row = 4; private readonly int _file = int.TryParse(id[(id.LastIndexOf('-') + 1)..], out int n) ? n : -1;
+    private void March(World world)
+    {
+        if (world.Tick % 12 != 0) return; if (Doing != null) Act(_mood = null);
+        if (_file % Row == 0) { if (!Arrived) return; var (s, c) = SinCos(world.Tick / 540 * 2.1f + _file); Go(.46f, Shore(world, _home + new Vector3(s * 9, 0, c * 6))); return; }
+        if (world.Find<Penguin>($"penguin-{_file - 1}") is not { Dead: false } ahead) return; var (hs, hc) = SinCos(ahead.Yaw); var place = ahead.Feet - new Vector3(hs, 0, -hc) * .62f; float off = Length((place - Feet) with { Y = 0 }); if (off > .12f) Go(MathF.Min(.95f, .30f + off * .4f), Shore(world, place)); else Stop();
     }
     private Vector3 Shore(World world, Vector3 at) { var floor = world.Level.Floor(at, .6f, 1); return floor.Y < .2f ? Feet : floor; }
     public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Jolt(hit.Way); _blood = MathF.Min(1, _blood + .4f); return felt; }
