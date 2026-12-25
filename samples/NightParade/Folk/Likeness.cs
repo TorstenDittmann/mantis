@@ -191,6 +191,8 @@ internal sealed class Likeness
     public bool One { get; set; }
     /// <summary>How far the arms hang down at the sides, from 0 to 1, for whoever stands and holds nothing.</summary>
     public float Hang { get; set; }
+    /// <summary>Nobody wears straw on a mat: in a house the sandals stay at the door.</summary>
+    public bool Barefoot { get; set; }
     /// <summary>How far the knees are drawn up, from 0 to 1, for whoever lies on the side.</summary>
     public float Curl { get; set; }
     /// <summary>How far the back leans over to the left, in radians.</summary>
@@ -204,7 +206,7 @@ internal sealed class Likeness
     /// </summary>
     public void Body(Canvas canvas, in Matrix4x4 at, float breath, bool sits, float stride = 0, float far = 0, float bow = 0)
     {
-        var own = Outfits[_model.Name]; var place = Matrix4x4.CreateScale(Tall * own.Wide, Tall, Tall * (1 + own.Wide) / 2) * Matrix4x4.CreateTranslation(0, sits ? 0 : -Sandals.Sinks * Tall, 0) * at; if (sits) far = 0; float off = Vector3.Distance(canvas.Eye, at.Translation + new Vector3(0, 1, 0)); int which = (sits ? 0 : 1) + (off < 2.4f ? 0 : off < 10 ? 2 : 4); var model = _model.Bodies[which].Value; Bone[] bones = [.. model.Bones]; int B(string name) => model.FindBone(name); int neck = B("neck"), head = B("head"), chest = B("chest"), spine = B("spine");
+        var own = Outfits[_model.Name]; var place = Matrix4x4.CreateScale(Tall * own.Wide, Tall, Tall * (1 + own.Wide) / 2) * Matrix4x4.CreateTranslation(0, sits ? 0 : -(Sandals.Sinks + (Barefoot ? Sandals.Thick : 0)) * Tall, 0) * at; if (sits) far = 0; float off = Vector3.Distance(canvas.Eye, at.Translation + new Vector3(0, 1, 0)); int which = (sits ? 0 : 1) + (off < 2.4f ? 0 : off < 10 ? 2 : 4); var model = _model.Bodies[which].Value; Bone[] bones = [.. model.Bones]; int B(string name) => model.FindBone(name); int neck = B("neck"), head = B("head"), chest = B("chest"), spine = B("spine");
         bones[chest] = bones[chest] with { Translation = bones[chest].Translation + new Vector3(0, .0016f, .0010f) * breath, Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), -.012f * breath + bow * .5f, 0) }; bones[spine] = bones[spine] with { Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), .004f * breath + bow * .5f, 0) };
         if (!sits) foreach (string side in (string[])[".L", ".R"]) { int foot = B("foot" + side); bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat) }; }
         if (far > 0)
@@ -247,7 +249,7 @@ internal sealed class Likeness
             }
         }
         var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn }; var now = Worlds(bones);
-        var pose = _bodies[which] ??= model.CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); for (int i = 0; i < pose.Meshes.Count; i++) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, Vector4.One)]) { Passes = model.Parts[i].Name switch { "shade" => RenderPass.Shadow, "left" or "right" or "tail" => RenderPass.Both, _ => RenderPass.Color } });
+        var pose = _bodies[which] ??= model.CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); for (int i = 0; i < pose.Meshes.Count; i++) if (!Barefoot || model.Parts[i].Name != "sandal") canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, Vector4.One)]) { Passes = model.Parts[i].Name switch { "shade" => RenderPass.Shadow, "left" or "right" or "tail" => RenderPass.Both, _ => RenderPass.Color } });
         // The palms lie in each other in front of the belt. What somebody holds stands on them.
         var palms = (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + Vector3.Lerp(new(0, .012f, .062f), new(0, .072f, .024f), Lift); Held = Matrix4x4.CreateRotationX(-.75f * Math.Clamp(Lift * 5 - 4, 0, 1)) * Matrix4x4.CreateTranslation(palms) * place;
         // The head was made on a standing body, so it is moved to where the neck is now.
