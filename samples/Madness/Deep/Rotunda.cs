@@ -55,34 +55,41 @@ internal sealed class DeepWay : Place
         }
         yield return Put(0, 5.72f, .62f, .10f, 7.9f, 1.05f, 1.60f, .8f); yield return Put(0, 6.52f, .72f, .16f, 6.6f, .62f, 1.60f, .6f); yield return Put(0, 7.10f, .74f, .2f, 4.4f, .60f, 1.40f, .9f);
     }
-    // A head of the makers as those saw it who came last and were afraid: five arms around a mouth with slits, a lidded eye on each, and the lower ones hang down like roots.
-    private static void Face(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float bow = 0)
+    // A head of the makers as those saw it who came last and were afraid: five arms around a mouth with teeth, a lidded eye on each. It is cut with a flat
+    // iron, so everything on it is a plane with an edge. A bow turns it down, one of less than nothing lays it on its back. Lost ones are only a scar.
+    private static void Face(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float bow = 0, bool lost = false)
     {
-        const int Rings = 72, Turns = 240; int first = points.Count; float lean = SeededNoise.Fractal(new Vector2(seed * 3.3f, 1), 2, 61) * .35f; static float Hill(float x, float wide) => MathF.Exp(-x * x / (wide * wide)); static float Step(float x) => Math.Clamp(x, 0, 1);
+        const int Rings = 96, Turns = 300; int first = points.Count; float lean = SeededNoise.Fractal(new Vector2(seed * 3.3f, 1), 2, 61) * .30f; static float Step(float x) => Math.Clamp(x, 0, 1); static float Own(float part, int seed) => 1 + .20f * SeededNoise.Fractal(new Vector2((part % 5 + 5) % 5 * 5.1f, seed * 1.7f), 2, 62);
+        // Where pieces have been knocked off its edges.
+        var chips = new (Vector2 At, float Wide)[9]; for (int k = 0; k < chips.Length; k++) { float a = SeededNoise.At(k, seed, 5) * MathF.Tau, r = .45f + .55f * SeededNoise.At(k, seed, 6); chips[k] = (new Vector2(MathF.Sin(a), MathF.Cos(a)) * r, .05f + .13f * MathF.Pow(SeededNoise.At(k, seed, 7), 2)); }
         for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
         {
-            float a = t % Turns / (float)Turns * MathF.Tau, q = r / (float)Rings, wave = MathF.Cos(5 * (a - lean)), part = MathF.Round((a - lean) / (MathF.Tau / 5)), arm = part * MathF.Tau / 5 + lean, own = 1 + .24f * SeededNoise.Fractal(new Vector2((part % 5 + 5) % 5 * 5.1f, seed * 1.7f), 2, 62);
-            float d = q * (.50f + .50f * MathF.Pow(.5f + .5f * wave, 1.5f)) * own; var (s, c) = MathF.SinCos(a); var (es, ec) = MathF.SinCos(arm); float x = s * d, y = c * d, along = (x * es + y * ec) / own, across = (x * ec - y * es) / own, out_ = along - .66f, eye = MathF.Sqrt(out_ * out_ + across * across);
-            // An arm with a keel and folds, then a mouth with lips, slits and teeth, then an eye in its socket with a lid half down.
-            float high = .13f + .17f * MathF.Sqrt(MathF.Max(0, 1 - q * q)) + .10f * Hill(across, .07f) * Step((along - .30f) * 10) * Step((.60f - along) * 10) - (MathF.Sin(along * 75) > .35f ? .035f * Step((along - .36f) * 20) * Step((.52f - along) * 25) : 0);
-            high += .12f * Hill(d - .245f, .05f); float pit = 1 / (1 + MathF.Exp((d - .16f) / .012f)); high = high * (1 - pit) + .02f * pit; high -= .10f * Hill(MathF.Sin(2.5f * (a - lean + MathF.PI / 5)) * d, .016f) * Hill(d - .27f, .08f);
-            if (d is < .19f and > .06f) high = MathF.Max(high, .02f + .24f * Step(1 - MathF.Abs(across) / (.05f * Step((d - .06f) / .12f) + 1e-4f)));
-            float socket = 1 / (1 + MathF.Exp((eye - .155f) / .008f)); high = high * (1 - socket) + socket * (eye < .125f ? .12f + .155f * MathF.Sqrt(1 - eye * eye / .015625f) + (out_ > .015f ? .03f : 0) : .10f) + .06f * Hill(eye - .185f, .02f) + .05f * Hill(out_ - .13f, .03f) * Hill(across, .12f) + .02f * SeededNoise.Fractal(new Vector2(x * 6 + seed, y * 6), 3, 63);
-            // Some arms broke off long ago, and a rough scar shows where they were.
-            int limb = (int)((part % 5 + 5) % 5); if (((limb * 7 + seed * 5) % 11) < 2 && bow == 0) { float rough = SeededNoise.Fractal(new Vector2(x * 9 + seed * 3, y * 9), 3, 64), gone = Step((along - .40f - rough * .10f) * 22); high = high * (1 - gone) + gone * (.11f + .08f * rough); }
-            if (r == Rings) high = bow == 0 ? -.12f : -.75f; if (y < 0) y *= 1.2f; points.Add(new(at + new Vector3(x, y - .06f, high) * size, Vector3.UnitZ, Vector4.One, new(x * size + seed, y * size)));
+            float a = t % Turns / (float)Turns * MathF.Tau, q = r / (float)Rings, part = MathF.Round((a - lean) / (MathF.Tau / 5)), arm = part * MathF.Tau / 5 + lean, own = Own(part, seed), off = a - arm; var (so, co) = MathF.SinCos(MathF.Abs(off));
+            // Straight sides that come closer toward a tip that is cut off.
+            float reach = MathF.Min(.44f / (so + .27f * co), own / co), d = q * reach; var (s, c) = MathF.SinCos(a); float x = s * d, y = c * d, along = d * co, across = d * so, side = (.44f - .27f * along - across) * .965f, rim = MathF.Min(side, own - along), high = .07f + MathF.Min(rim * 2.4f, .13f + rim * .42f);
+            foreach (float cut in (ReadOnlySpan<float>)[.36f, .435f]) high -= MathF.Max(0, .022f - MathF.Abs(along - cut * own)) * 1.9f;
+            // The mouth: a raised rim with five sides, a step, a pit, and teeth.
+            if (along < .285f) high = MathF.Max(high, .37f - MathF.Max(0, along - .265f) * 6); if (along < .235f) high = MathF.Max(.26f, .37f - (.235f - along) * 6); if (along < .165f) high = MathF.Max(.26f - (.165f - along) * 7, .02f); if (along is < .185f and > .05f) high = MathF.Max(high, .30f - MathF.Abs(across) * 6.5f / (.15f + along * 5) * .30f - (.185f - along) * .5f);
+            // The eye: six sides, deep in its socket, with half a lid.
+            float out_ = along / own - .70f, eye = MathF.Max(MathF.Abs(out_), MathF.Abs(out_) * .5f + across * .866f); if (eye < .185f) high = MathF.Max(high, .30f); if (eye < .165f) high = MathF.Max(.13f, .30f - (.165f - eye) * 6); if (eye < .118f) high = .17f + MathF.Min(.085f, (.118f - eye) * 1.9f) + (out_ > .012f ? .035f : 0);
+            // The strokes of the iron, the chips, and a little weather.
+            high += .008f * MathF.Abs((along * 21 + across * 7 + part * .37f) % 1 - .5f) + .012f * SeededNoise.Fractal(new Vector2(x * 7 + seed, y * 7), 3, 63);
+            foreach (var chip in chips) { var to = new Vector2(x, y) - chip.At; float near = MathF.Max(MathF.Abs(to.X * .8f + to.Y * .6f), MathF.Abs(to.Y * .8f - to.X * .6f)); high = MathF.Min(high, .07f + near * 1.1f + to.X * .5f + MathF.Max(0, near - chip.Wide * .6f) * 5); }
+            // Some arms broke off long ago, and a rough scar shows where they were. Of two heads nothing else is left.
+            int limb = (int)((part % 5 + 5) % 5); if (lost || ((limb * 7 + seed * 5) % 11) < 2 && bow == 0) { float rough = SeededNoise.Fractal(new Vector2(x * 5 + seed * 3, y * 5), 2, 64), gone = lost ? 1 : Step((along - .40f - rough * .10f) * 40); high = high * (1 - gone) + gone * (.07f + .05f * MathF.Floor(rough * 5) * .5f + .02f * rough); }
+            if (r == Rings) high = bow == 0 ? -.12f : bow < 0 ? -.34f : -.75f; if (y < 0) y *= 1.15f; points.Add(new(at + new Vector3(x, y - .06f, high) * size, Vector3.UnitZ, Vector4.One, new(x * size + seed, y * size)));
         }
         for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
         {
             Vector3 On(int i, int j) => points[first + Math.Clamp(i, 0, Rings) * (Turns + 1) + (j + Turns) % Turns].Position; int k = first + r * (Turns + 1) + t; var n = r == 0 ? Vector3.UnitZ : Vector3.Cross(On(r, t + 1) - On(r, t - 1), On(r + 1, t) - On(r - 1, t)); n = n.LengthSquared() > 1e-14f ? Vector3.Normalize(n) : Vector3.UnitZ; if (n.Z < 0) n = -n;
-            float deep = Math.Clamp((points[k].Position.Z - at.Z) / size * 3.6f, .05f, 1); points[k] = points[k] with { Normal = n, Color = new(.60f * deep, .62f * deep, .59f * deep, 1) };
+            float deep = Math.Clamp(.20f + (points[k].Position.Z - at.Z) / size * 2.9f, .10f, 1); points[k] = points[k] with { Normal = n, Color = new(.50f * deep, .53f * deep, .52f * deep, 1) };
         }
         for (int r = 0; r < Rings; r++) for (int t = 0; t < Turns; t++) { uint a = (uint)(first + r * (Turns + 1) + t), b = a + Turns + 1; order.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
-        // The head bows, so that it looks at whoever stands below it.
-        if (bow != 0) { var turn = Matrix4x4.CreateRotationX(bow); for (int k = first; k < points.Count; k++) points[k] = points[k] with { Position = at + Vector3.Transform(points[k].Position - at, turn) + new Vector3(0, 0, MathF.Sin(bow) * size * .55f), Normal = Vector3.TransformNormal(points[k].Normal, turn) }; }
+        // The head bows, so that it looks at whoever stands below it, or it lies on its back.
+        if (bow != 0) { var turn = Matrix4x4.CreateRotationX(bow) * Matrix4x4.CreateRotationY(bow < 0 ? .5f : 0); for (int k = first; k < points.Count; k++) points[k] = points[k] with { Position = at + Vector3.Transform(points[k].Position - at, turn) + (bow > 0 ? new Vector3(0, 0, MathF.Sin(bow) * size * .55f) : default), Normal = Vector3.TransformNormal(points[k].Normal, turn) }; }
     }
     // Where the broken arms lie: across, away from the wall of the mouth, and how they are turned.
-    private static readonly (float X, float Z, float Yaw)[] Fallen = [(-3.05f, 2.55f, .7f), (-1.75f, 3.3f, 2.3f), (2.6f, 2.7f, -1.1f), (3.4f, 3.5f, 3.6f)];
+    private static readonly (float X, float Z, float Yaw)[] Fallen = [(-3.05f, 2.55f, .7f), (-1.75f, 3.3f, 2.3f), (2.2f, 3.3f, -1.1f), (4.6f, 3.6f, 3.6f)];
     // An arm that broke off and lies on the floor, eye up, round below and rough where it broke.
     private static void Arm(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float yaw)
     {
@@ -91,7 +98,7 @@ internal sealed class DeepWay : Place
         {
             // The first six rings close the broken end, the others run to the tip.
             float a = (t + Turns) % Turns / (float)Turns * MathF.Tau; r = Math.Clamp(r, 0, Rings); float grow = MathF.Min(1, r / 6f), q = MathF.Max(0, r - 6) / (Rings - 6f), along = q * .72f; var (s, c) = MathF.SinCos(a);
-            float wide = (.19f + .05f * Hill(q - .52f, .28f)) * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(q, 3.4f))) * grow, x = c * wide, y = s * wide * (s > 0 ? .95f : .62f);
+            float six = .93f / MathF.Cos((a + MathF.PI / 6) % (MathF.PI / 3) - MathF.PI / 6), wide = six * (.19f + .05f * Hill(q - .52f, .28f)) * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(q, 3.4f))) * grow, x = c * wide, y = s * wide * (s > 0 ? .95f : .62f);
             float out_ = along - .36f, eye = MathF.Sqrt(out_ * out_ + x * x); if (s > 0 && r > 6)
             {
                 y -= .022f * (MathF.Sin(along * 75) > .35f ? 1 : 0) * Math.Clamp((.17f - along) * 20, 0, 1); float socket = 1 / (1 + MathF.Exp((eye - .145f) / .008f)); y = y * (1 - socket) + socket * (eye < .118f ? .11f + .14f * MathF.Sqrt(1 - eye * eye / .013924f) + (out_ > .015f ? .025f : 0) : .10f) + .04f * Hill(eye - .175f, .02f) * s;
@@ -114,6 +121,7 @@ internal sealed class DeepWay : Place
         // Warm air comes up the great tunnel and creeps out over the floor of the vault.
         level.Mist ??= p => p.Z < BlindBirds.Mouth.Z + 1 ? 1.95f : Math.Clamp(1.95f - (Exact.Length(p - BlindBirds.Mouth) - 1) / 7, .12f, 1.95f);
         foreach (var (x, z, yaw) in Fallen) { var turn = Exact.Turn(Vector3.UnitY, yaw); level.Solid([RigidShape.Box(new(.12f, .09f, .21f))], V + new Vector3(x, .10f, -Wide + z) + Exact.Rotate(new(0, 0, .20f), turn), turn, Stuff.Stone); }
+        level.Solid([RigidShape.Box(new(.40f, .12f, .40f))], V + new Vector3(3.35f, .12f, -Wide + 2.75f), Exact.Turn(Vector3.UnitY, .5f), Stuff.Stone);
         foreach (var b in Frame()) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
         _halls.Lay(world, level); Cavern.Lay(world, level);
         level.Later.Enqueue(() => { var shape = new Halls.Hull(); foreach (var s in _dome) for (int i = 1; i + 1 < s.Length; i++) shape.Add(s[0], s[i], s[i + 1]); foreach (var s in _rim) shape.Quad(s[0], s[1], s[2], s[3]); shape.Lay(level, Stuff.Stone); });
@@ -130,7 +138,8 @@ internal sealed class DeepWay : Place
         foreach (var s in _dome) { uint first = (uint)dark.Count; foreach (var p in s) { var out_ = Vector3.Normalize(p - V - new Vector3(0, Drum, 0)); dark.Add(new(p + out_ * .12f, -out_, new(.1f, .1f, .1f, .2f), new(p.X, p.Z))); } for (uint i = 1; i + 1 < s.Length; i++) faces.AddRange([first, first + i, first + i + 1]); } _behind = Batch(new([.. dark], [.. faces]) { Shading = DeepFinish.Stone(Warm.Look, 0) }, "behind-dome"); yield return .55f;
         _sky.Load();
         var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1));
-        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
+        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++, 0, (side, i) is (-1, 2) or (1, 0)); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
+        Face(points, order, V + new Vector3(3.35f, .10f, -Wide + 2.75f), .60f, seed++, -1.42f);
         foreach (var (x, z, yaw) in Fallen) Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw);
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;

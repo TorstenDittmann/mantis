@@ -174,8 +174,6 @@ internal static class Living
     private static ShaderMaterial? _bed, _globe;
     /// <summary>One stroke at a place, as long as its way.</summary>
     public static Instance Line(Vector3 at, Vector3 way, float wide) { float far = way.Length(); var y = way / far; var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(y.X) > .9f ? Vector3.UnitY : Vector3.UnitX, y)); var z = Vector3.Cross(x, y); x *= wide; z *= wide; y *= far / .34f; return new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), Vector4.One); }
-    /// <summary>A block with slanted edges, as a mesh of its own, so that its stone moves with it.</summary>
-    public static (Vertex[], uint[]) Chunk(Vector3 size) { var h = size / 2; Shape Face(Shape s, float x, float y, float z) => s.Plate(Shape.Box(new(-x, -y), new(x, y)), default, z - .12f, z, .06f, Bare); var shape = new Shape(); for (int k = 0; k < 4; k++) shape.Turned(Matrix4x4.CreateRotationY(k * MathF.PI / 2), s => Face(s, k % 2 == 0 ? h.X : h.Z, h.Y, k % 2 == 0 ? h.Z : h.X)); foreach (int k in (int[])[-1, 1]) shape.Turned(Matrix4x4.CreateRotationX(k * MathF.PI / 2), s => Face(s, h.X, h.Z, h.Y)); return shape.Done(); }
     /// <summary>A shape that is not really there: a black hole in the picture.</summary>
     public static Batch Shade((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _shade ??= Of("carving_hall").With("alive", new Vector4(-1, 0, -1000, 0)) }, at) { Id = id, Passes = RenderPass.Color };
     /// <summary>The vault behind a picture, around the eye: a sky with a low sun, that goes out with the air, or a sea.</summary>

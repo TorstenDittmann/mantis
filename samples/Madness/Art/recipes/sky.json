@@ -12,10 +12,11 @@
     "sky_breath": { "source": "sky/breath.glsl", "lighting": "unlit", "parameters": { "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0] } },
     "sky_cover": { "source": "sky/cover.generated.glsl", "vertex": "sky/cover.vert.generated.glsl", "parameters": { "plot": [0, 0, 32, 0], "span": [0, 1, 10, 0] }, "textures": { "lies": "2d" } },
     "sky_clod": { "source": "sky/clod.glsl", "vertex": "sky/clod.vert.generated.glsl", "parameters": { "plot": [0, 0, 32, 0], "span": [0, 1, 10, 0] }, "textures": { "lies": "2d" } },
+    "sky_shallows": { "source": "sky/shallows.glsl", "lighting": "unlit", "parameters": { "sea": [20, 0, 1, 0.03], "hue": [0.6, 0.9, 1, 0] } },
     "sky_banner": { "source": "sky/banner.glsl", "lighting": "unlit" },
     "sky_mist": { "source": "sky/mist.glsl", "lighting": "unlit", "parameters": { "body": [0.4, 1, 0, 51.2], "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0], "friend": [0, 0, 0, 0] }, "textures": { "still": "2d" } }
   },
   "screens": {
-    "sky_film": { "source": "sky/film.glsl", "parameters": { "look": [0.02, 0.3, 0, 0] } }
+    "sky_film": { "source": "sky/film.glsl", "parameters": { "look": [0.02, 0.3, 0, 0], "body": [0, 0, 0, 0] } }
   }
 }

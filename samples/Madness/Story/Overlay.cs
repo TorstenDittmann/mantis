@@ -12,7 +12,7 @@ internal sealed class Overlay
 {
     private static readonly Vector4 Bone = new(.95f, .92f, .85f, 1), Pale = new(.80f, .77f, .69f, 1), Lead = new(.10f, .095f, .10f, 1), Black = new(.012f, .013f, .016f, 1);
     private readonly Hud _hud = new(); private readonly Dictionary<(string, float, int, float), TextLayout> _words = [];
-    private readonly UiTexture _slip = Slip(), _shade = Shade(), _wound = Edge(new(.16f, .004f, .004f), .52f, 1.12f, 0), _frost = Frost(), _dark = Edge(new(.0f, .002f, .006f), .60f, 1.35f, 0), _round = Round();
+    private readonly UiTexture _slip = Slip(), _shade = Shade(), _round = Round();
 
     /// <summary>Who speaks, as it stands before what they say.</summary>
     public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
@@ -33,13 +33,7 @@ internal sealed class Overlay
 
     public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend)
     {
-        _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h); var needs = world.Needs;
-        if (world.Role is Walk && journey.Phase == Phase.Play)
-        {
-            float cold = Math.Clamp((.62f - needs.Warmth) / .55f, 0, 1), hurt = 1 - Math.Clamp(needs.Life, 0, 1), tired = Math.Clamp((.30f - needs.Breath) / .3f, 0, 1);
-            if (cold > .01f) { float grow = 1.45f - .45f * cold; _hud.Image(new(w * (1 - grow) / 2, h * (1 - grow) / 2, w * grow, h * grow), _frost, tint: new(1, 1, 1, Min(1, cold * 1.5f))); } if (tired > .01f) _hud.Image(all, _dark, tint: new(1, 1, 1, tired * .7f));
-            if (hurt > .01f) { float beat = .82f + .18f * Pow(Abs(Sin((world.Tick + blend) / 60 * 3.6f)), 6); _hud.Image(all, _wound, tint: new(1, 1, 1, Min(1, hurt * 1.35f) * beat)); }
-        }
+        _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
         if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
         _hud.AppendTo(scene);

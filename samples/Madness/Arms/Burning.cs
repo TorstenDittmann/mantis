@@ -1,0 +1,56 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>What flies and burns in a fight: the red star of the flare pistol and its light over the whole storm, flares on the ground, and thrown blocks of ice.</summary>
+internal sealed class Burning
+{
+    private static readonly Mesh Core = Round(new PbrMaterial(Vector4.One, 0, .8f, Emissive: new(60, 13, 7)));
+    private static readonly Mesh Ice = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .25f) };
+    private static readonly Vector3 Red = new(1, .085f, .035f);
+
+    public void Draw(Scene scene, World world, in Sight sight)
+    {
+        float s = sight.Seconds;
+        foreach (var it in world.Fray.Missiles)
+        {
+            var at = Vector3.Lerp(it.Before, it.At, sight.Blend); float beat = .86f + .09f * MathF.Sin(s * 31) + .08f * MathF.Sin(s * 47.3f + it.Age * .01f) * MathF.Sin(s * 11.1f);
+            void Put(Mesh mesh, Vector3 half, Vector4 color, float turn = 0) => scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(half * 2) * Matrix4x4.CreateFromYawPitchRoll(turn, turn * .7f, turn * .3f) * Matrix4x4.CreateTranslation(at), color)]) { Id = "arms-" + it.Kind, Passes = mesh == Core ? RenderPass.Color : RenderPass.Color | RenderPass.Shadow });
+            switch (it.Kind)
+            {
+                case "star" when it.Lies:
+                    // The light comes from one point, so every shadow points away from it and turns while it drifts.
+                    float how = world.Fray.Lit * beat; Put(Core, new(.16f + .10f * how), Vector4.One);
+                    sight.Lights.Add(LocalLight.Point(at, Red * (520 * how), 120) with { Shadows = true, Scatter = 1.0f, Specular = .6f }); break;
+                case "star": Put(Core, new(.07f), Vector4.One); sight.Lights.Add(LocalLight.Point(at, Red * (30 * beat), 22)); break;
+                case "flare":
+                    float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .85f, 0), new Vector3(1, .055f, .035f) * (12 * beat * left), 18) with { Shadows = it.Lies, Scatter = 0 });
+                    sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .10f, 0), Red * (1.2f * beat * left), 5) with { Scatter = 3 }); break;
+                case "lamp": case "bottle": if (it.Kind == "lamp") Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
+                case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
+            }
+        }
+        // Lamplight falls through the canvas onto the snow around a tent. It jumps while somebody pulls at the lamp, and goes out with it.
+        foreach (var lamp in world.Fray.Beacons)
+        {
+            float age = (lamp.Since + sight.Blend) / 60f, how = lamp.Lit ? MathF.Min(1, age * 2) : MathF.Max(0, 1 - age * 5); if (how <= 0) continue; how *= 1 + .04f * MathF.Sin(s * 9 + lamp.At.X) + .03f * MathF.Sin(s * 23);
+            if (lamp.Shaken) how *= .45f + .35f * MathF.Sin(s * 19) * MathF.Sin(s * 7.3f) + .15f * MathF.Sin(s * 41);
+            foreach (float side in (ReadOnlySpan<float>)[-1, 1]) sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(side * lamp.Round * .75f, 3.3f, lamp.Round * .35f * side), new Vector3(1, .60f, .27f) * (13 * MathF.Max(0, how)), lamp.Round + 7) with { Scatter = 0 });
+        }
+        // Fires throw a light that never stands still.
+        foreach (var fire in world.Fray.Flames)
+        {
+            float age = (world.Tick - fire.Since) / 60f, left = (fire.Until - world.Tick) / 60f, how = MathF.Min(1, age * 4) * Math.Clamp(left / 2, 0, 1), a = s + fire.Id * 3.7f, beat = .82f + .12f * MathF.Sin(a * 13) + .10f * MathF.Sin(a * 21.7f) * MathF.Sin(a * 5.3f); if (how <= 0) continue;
+            sight.Lights.Add(LocalLight.Point(fire.At + new Vector3(.12f * MathF.Sin(a * 9), .75f + .08f * MathF.Sin(a * 15), .12f * MathF.Sin(a * 11 + 1)), new Vector3(1, .44f, .13f) * (26 * how * beat * MathF.Min(1.5f, fire.Wide)), 17) with { Shadows = true });
+        }
+    }
+    /// <summary>A ball half a metre in radius, so that it scales like the cube.</summary>
+    private static Mesh Round(PbrMaterial material)
+    {
+        const int Up = 10, Around = 16; var v = new List<Vertex>(); var i = new List<uint>();
+        for (int y = 0; y <= Up; y++) for (int x = 0; x <= Around; x++) { float a = MathF.PI * y / Up, b = MathF.Tau * x / Around; var n = new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Cos(a), MathF.Sin(a) * MathF.Sin(b)); v.Add(new(n * .5f, n, Vector4.One, default)); }
+        for (uint y = 0; y < Up; y++) for (uint x = 0; x < Around; x++) { uint a = y * (Around + 1) + x, b = a + Around + 1; i.AddRange([a, a + 1, b, a + 1, b + 1, b]); }
+        return new([.. v], [.. i]) { Material = material };
+    }
+}

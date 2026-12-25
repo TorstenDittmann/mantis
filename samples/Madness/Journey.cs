@@ -48,7 +48,11 @@ internal sealed class Journey
             var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : parts[0] == "yard" ? Book.Open(Book.Yard) : parts[0] == "gym" ? Book.Open(Book.Gym) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
         }
-        else { Recall(); world.Enter(Book.Open(1), Book.Open(1).Beats[0], true); _menus.Title(false); }
+        else
+        {
+            // The chapter that comes next waits behind the title.
+            Recall(); var next = Book.Open(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true); _menus.Title(false);
+        }
     }
 
     /// <summary>The facts that somebody has who played up to here.</summary>
@@ -68,6 +72,13 @@ internal sealed class Journey
     }
     /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
     public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }
+
+    /// <summary>Begin every beat of this chapter in turn, so that the hosts can see what it needs. Reset the game afterwards.</summary>
+    public IEnumerable<Beat> Rehearse()
+    {
+        var chapter = Chapter; _stage = "rehearsal";
+        foreach (var beat in chapter.Beats) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
+    }
 
     // ---- What is kept
 
@@ -142,15 +153,15 @@ internal sealed class Journey
     // ---- The end
 
     private int _writes;
-    /// <summary>Seconds since the last page was written to its end. The book has been on its way since then, and lies in the cold.</summary>
+    /// <summary>Seconds since the last page was written to its end.</summary>
     public float Gone(float blend) => Phase == Phase.Over ? Math.Max(0, (Age - 1 + blend - _writes) / 60) : 0;
     /// <summary>When a hand closes the book, in seconds after that, and when the game is over.</summary>
-    public const float Shuts = 11, Ends = Shuts + 12;
+    public const float Shuts = 9, Ends = Shuts + Desk.LampOut + 6;
     private void End(bool yes)
     {
         // A press lets the hand finish. Nothing can be pressed after that. A clap comes a moment after its cue, and so does the breath that puts out the lamp.
         if (Age < _writes) { if (yes && Age > Least) { Notes.Finish(); _writes = Age; } else if (Age > 60 && Age % 84 == 0) Say("write"); return; } int gone = Age - _writes, shut = gone - (int)(Shuts * 60);
-        if (gone == 150) Say("frost"); if (shut == 72) Say("shut"); if (shut == 228) Say("lamp-out"); if (shut == 432) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
+        if (shut == 72) Say("shut"); if (shut == (int)(Desk.LampOut * 60)) Say("lamp-out"); if (shut == (int)(Desk.LampOut * 60) + 130) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
     }
 
     /// <summary>What presses the buttons when the game plays by itself.</summary>

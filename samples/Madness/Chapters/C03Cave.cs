@@ -30,7 +30,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
     private static IEnumerable<Func<bool>> West(World w)
     {
         // Frost has grown over the glass, and what he sees first he has to rub free.
-        var fly = new Fly([new(500, 1000, 10500), new(300, 1100, 6400), new(-200, 800, 2600), new(-40, 60, 520), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false) { Helps = true, Rime = .98f }; w.Be(fly, cut: true); w.Rest(); float since = 0;
+        var fly = new Fly([new(500, 1000, 10500), new(300, 1100, 6400), new(-200, 800, 2600), new(-40, 60, 520), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false) { Helps = true, Rime = .98f, Mate = "moulton" }; w.Be(fly, cut: true); w.Rest(); float since = 0;
         yield return () => fly.Hole > .75f || (since += World.Dt) > 16; w.Play("awe", .8f); w.Speak(Lines03.Range); yield return fly.Past(.30f); w.Speak(Lines03.Peaks); yield return fly.Past(.46f);
         // The weather of the mountains comes to meet them. The engines breathe ice, one after the other, and he has the pump.
         w.Blow(w.Air with { Wind = new(21, 8), Gusts = 1, Drift = .9f, Snow = .8f, Cloud = 1, Dark = .25f }, 9); fly.Icing = .022f; w.Play("storm", .8f); yield return fly.Past(.54f); w.Speak(Lines03.Down); fly.Fail(w, 2); w.Hero.Shake = .3f; int saved = 0;

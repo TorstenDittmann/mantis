@@ -76,19 +76,47 @@ def around(ring, t):
 
 # ---- Trousers: wool, wide, and tucked into the boots
 
-for o in (trousers,):
-    if o.data.shape_keys: activate(o); bpy.ops.object.shape_key_remove(all=True, apply_mix=True)
-    for m in list(o.modifiers): o.modifiers.remove(m)
 SHAFT = joint['calf_l'].z - .085
-bm = bmesh.new(); bm.from_mesh(trousers.data); bm.normal_update()
-for v in bm.verts:
-    v.co += v.normal * .012 * ease(.0, .10, v.co.z - .1)
-bm.to_mesh(trousers.data); bm.free()
-for v in trousers.data.vertices:
-    s = 'l' if v.co.x > 0 else 'r'
-    a, b = joint[f'calf_{s}'], joint[f'foot_{s}']
-    t = max(0, min(1, (v.co - a).dot(b - a) / (b - a).length_squared)); axis = a.lerp(b, t)
-    v.co = axis + (v.co - axis) * (1 - .42 * ease(SHAFT + .06, SHAFT - .06, v.co.z))
+
+
+def breeches(half=26, seat=8):
+    """Two wide legs that grow out of one seat. Rings around the hips part between the legs, and each half goes on around its own bone."""
+    skin = tree_of(under); fork = joint['thigh_l'].z - .105
+    def around_hips(z, out):
+        ways = [Vector((math.sin(math.pi * i / half), -math.cos(math.pi * i / half), 0)) for i in range(half * 2)]; far = []
+        for d in ways:
+            # The outermost skin that belongs to the hips and not to a hand.
+            r = 0
+            while (hit := skin.ray_cast(Vector((0, MIDDLE, z)) + d * (r + .0005), d, .24 - r)[0]) is not None: r = (hit - Vector((0, MIDDLE, z))).length
+            far.append(r)
+        # Between the legs the cloth spans from thigh to thigh.
+        spots = [d * max(r, .001) for d, r in zip(ways, far)]; ring = []
+        for d in ways: reach = max(q.dot(d) for q in spots); ring.append(reach)
+        return even([Vector((0, MIDDLE, z)) + d * ((.35 * r + .65 * f if f > .6 * r else .93 * r) + out) for d, r, f in zip(ways, ring, far)], 3)
+    hips = [around_hips(WAIST - .02 + (fork - WAIST + .02) * j / 9, .014 + .010 * j / 9) for j in range(10)]
+    points = [p for row in hips for p in row]; faces = []; n = half * 2
+    for j in range(9): faces += [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for i in range(n)]
+    base = 9 * n; middle = []
+    for k in range(1, seat + 1):
+        t = k / (seat + 1); p = points[base].lerp(points[base + half], t); middle.append(len(points)); points.append(Vector((0, p.y, p.z - .022 * math.sin(math.pi * t))))
+    for s, loop in (('l', [base + i for i in range(half + 1)] + middle[::-1]), ('r', [base + i % n for i in range(half, n + 1)] + middle)):
+        bones = [joint[f'{b}_{s}'] for b in ('thigh', 'calf', 'foot')]; last = loop; m = len(loop); first = [points[i] for i in loop]; rows = 30
+        def axis(z): a, b = (bones[0], bones[1]) if z > bones[1].z else (bones[1], bones[2]); return a.lerp(b, (a.z - z) / (a.z - b.z))
+        c = axis(fork); turn = [math.atan2(p.x - c.x, -(p.y - c.y)) for p in first]; way = math.copysign(1, sum(((turn[(i + 1) % m] - turn[i] + math.pi) % TAU) - math.pi for i in range(m)))
+        for j in range(1, rows + 1):
+            z = fork - .008 - (fork - SHAFT + .07) * j / rows; c = axis(z); mix = ease(0, 7, j); ring = []
+            for i in range(m):
+                even_ = turn[0] + way * TAU * i / m; a = turn[i] + ((even_ - turn[i] + math.pi) % TAU - math.pi) * mix; d = Vector((math.sin(a), -math.cos(a), 0)); hit = skin.ray_cast(c, d, .3)[0]
+                p = (hit if hit is not None else c + d * .08) + d * (.004 + .022 * ease(SHAFT - .03, SHAFT + .10, z))
+                # At the fork the two legs share one seam and part from there.
+                if j < 7: q = first[i].copy(); q.z = z; p = q.lerp(p, mix)
+                if p.x * bones[0].x < 0: p.x = 0
+                ring.append(len(points)); points.append(p)
+            faces += [(last[i], last[(i + 1) % m], ring[(i + 1) % m], ring[i]) for i in range(m)]; last = ring
+    o = make('trousers', points, faces); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return o
+
+
+trousers = breeches()
 s = trousers.modifiers.new('s', 'SUBSURF'); s.levels = 1
 apply(trousers, {'SUBSURF'})
 under.collision.thickness_outer = .008
@@ -140,6 +168,9 @@ unwrap(skirt)
 for p in skirt.data.polygons: p.use_smooth = True
 
 
+HANG = (WAIST - joint['thigh_l'].z) / length  # How far down the skirt the legs begin.
+
+
 def hang(o):
     """The skirt goes with the hips, and each side a little with its leg."""
     for g in list(o.vertex_groups): o.vertex_groups.remove(g)
@@ -147,7 +178,7 @@ def hang(o):
     for v in o.data.vertices:
         t = max(0, min(1, (WAIST - v.co.z) / length))
         x = v.co.x
-        leg = ease(.12, .95, t) * .86
+        leg = ease(HANG - .22, HANG + .16, t) * (.94 + .06 * ease(HANG, HANG + .22, t))  # Any share of the hips pulls the cloth into a raised thigh.
         up = max(0, .5 - 3 * t)
         left = ease(-.075, .075, x)
         o.vertex_groups['spine_01'].add([v.index], up, 'REPLACE')
@@ -158,8 +189,12 @@ def hang(o):
 
 
 hang(skirt)
+# Below the coat the trousers lie closer, so that a knee that comes up takes the coat along and does not come through it.
+inward = [v.normal.copy() for v in trousers.data.vertices]
+for v, n in zip(trousers.data.vertices, inward): v.co -= n * .017 * ease(HEM + .015, HEM + .10, v.co.z)
 kind(parka, 'canvas')
-kind(skirt, 'canvas', lambda p: ease(.25, 1, (WAIST - p.z) / length))
+loose = lambda p: ease(.25, 1, (WAIST - p.z) / length)
+kind(skirt, 'canvas', loose)
 
 # ---- Seams, pockets and the belt
 
@@ -613,7 +648,7 @@ for o in trim:
         low = max(v.co.z for v in o.data.vertices) < WAIST
         if low: hang(o)
         else: weights_from(parka, o, 1)
-        kind(o, 'canvas', .25 if low else 0)
+        kind(o, 'canvas', loose if low else 0)
 for o in leather:
     if o.name.startswith('wriststrap'): kind(o, 'leather'); continue
     weights_from(parka, o, 1); kind(o, 'leather')

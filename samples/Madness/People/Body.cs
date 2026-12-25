@@ -33,6 +33,8 @@ internal sealed class Body
         ["crawl"] = new("crawl", Gaze: .5f, Face: "effort"), ["grabbed"] = new("grabbed", Gaze: 0, Fade: .12f, Face: "scream"), ["hurt"] = new("hurt", Gaze: .7f, Fade: .45f, Face: "pain"), ["dead"] = new("dies", false, Gaze: 0, Fade: .15f, Face: "dead"), ["fall"] = new("dies", false, Gaze: 0, Fade: .12f, Face: "pain"), ["still"] = new("dead", Gaze: 0, Fade: 0, Face: "dead"),
         ["photograph"] = new("photograph", Gaze: .3f), ["write"] = new("write", Gaze: .1f), ["drink"] = new("drink", Upper: true, Gaze: .4f), ["smoke"] = new("smoke", Upper: true, Gaze: .8f), ["pray"] = new("pray", Gaze: 0, Face: "sleep"), ["wave"] = new("wave", Upper: true, Face: "smile"), ["pant"] = new("pant", Gaze: .3f, Face: "breath"),
         ["frozen"] = new("dread", Gaze: 1, Fade: .5f, Face: "stare"), ["raised"] = new("rise", false, Gaze: .3f, Fade: .2f, Face: "pain"), ["flinch"] = new("flinch", false, Gaze: .3f, Fade: .08f, Face: "pain"), ["take"] = new("take", false, Gaze: .6f), ["crouch"] = new("crouch"),
+        // In the second seat of a plane. Reach says where the wheel is.
+        ["fly"] = new("fly", Gaze: .9f), ["fly-flinch"] = new("fly-flinch", false, Gaze: .4f, Fade: .08f, Face: "fear"), ["fly-point"] = new("fly-point", false, Gaze: .7f, Fade: .15f, Face: "stare"), ["fly-grab"] = new("fly-grab", false, Gaze: .3f, Fade: .12f, Face: "scream"),
         // Lake at the dissecting table. All but the first and the looks run once and stay at their end.
         ["lake-cut"] = new("lake-cut", Gaze: 0, Fade: .5f, Face: "work"), ["lake-lamp"] = new("lake-lamp", false, Gaze: .3f, Fade: .35f, Face: "work"), ["lake-tug"] = new("lake-tug", false, Gaze: 0, Fade: .35f, Face: "effort"), ["lake-marvel"] = new("lake-marvel", Gaze: 0, Fade: .7f, Face: "wonder"),
         ["lake-look"] = new("lake-look", Gaze: .9f, Fade: .6f), ["lake-wipe"] = new("lake-wipe", false, Gaze: 0, Fade: .35f, Face: "tired"), ["lake-still"] = new("lake-still", false, Gaze: 0, Fade: .4f, Face: "alarm"),
@@ -75,12 +77,12 @@ internal sealed class Body
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
     private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow;
     // What changes from tick to tick, as it was and as it is.
-    private record struct State(float Time, float Phase, float Speed, float Trudge, float Hug, float Dread, float Mix, float ActTime, float LastTime, float Moving, float Yaw, float Pitch, float EyeYaw, float EyePitch, float Turn, Vector3 Wind, float Frost, float Voice);
+    private record struct State(float Time, float Phase, float Speed, float Trudge, float Hug, float Dread, float Mix, float ActTime, float LastTime, float Moving, float Yaw, float Pitch, float EyeYaw, float EyePitch, float Turn, Vector3 Wind, float Frost, float Voice, Vector3 Sway, Vector3 Push, float Gale, float GripL, float GripR, float Side, float Fold);
     private State _was, _is; private Move? _now, _last; private string? _act; private bool _fresh = true; private float _yaw; private Line? _line; private MotionClip? _mouth; private Lips? _lips; private float _mouthTime; private Bearing _at;
 
     public Body(string id)
     {
-        Id = id; _full = Wardrobe.Cut(id, 0); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); var head = Stock.Core.Rig("people_head_" + Outfit.Of(id).Face);
+        Id = id; _full = Wardrobe.Cut(id, 0); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
         _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
@@ -96,8 +98,21 @@ internal sealed class Body
         // His legs.
         float wind = at.Wind.Length(); var ahead = new Vector3(Sin(at.Yaw), 0, -Cos(at.Yaw)); float against = wind < .1f ? 0 : -Vector3.Dot(at.Wind / wind, ahead); s.Speed += (at.Speed - s.Speed) * .16f; if (s.Speed < .01f) s.Speed = 0;
         s.Trudge += (Math.Clamp((wind - 7) / 9, 0, 1) * Math.Clamp(.45f + .75f * against, 0, 1) - s.Trudge) * .03f; float run = Smooth((s.Speed - 1.9f) / 1.1f), stride = float.Lerp(float.Lerp(WalkStride, TrudgeStride, s.Trudge), RunStride, run); float slow = Math.Clamp(s.Speed / 1.1f, .55f, 1);
-        s.Phase += s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); s.Moving = Smooth(s.Speed / .55f);
-        s.Hug += ((at.Cold ? .55f + .45f * Smooth((wind - 3) / 8) : 0) - s.Hug) * .02f; s.Dread += (Smooth((.55f - at.Nerve) / .4f) - s.Dread) * .03f; float turn = at.Yaw - _yaw; turn -= Round(turn / Tau) * Tau; _yaw = at.Yaw; s.Turn += (Math.Clamp(turn * 60, -3, 3) - s.Turn) * .1f; s.Wind = Vector3.Lerp(s.Wind, at.Wind, _fresh ? 1 : .08f); s.Frost = at.Frost;
+        s.Phase += s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); if (March is { } march) { s.Phase = march / 2 + Heel; if (Abs(s.Phase - _was.Phase) > 1) _was.Phase = s.Phase; } s.Moving = Smooth(s.Speed / .55f);
+        float chill = Smooth((wind - 3) / 8), habit = Hash($"{Id}~{Floor((s.Time + _own * 47) / (13 + 8 * _own))}"); bool hugs = at.Cold && habit < .3f + .65f * chill;
+        // In the cold one beats his arms around himself, one folds them, and one lets them hang, until each has enough of that.
+        s.Hug += ((hugs ? 1 : 0) - s.Hug) * (_fresh ? 1 : .03f); s.Fold += ((at.Cold && !hugs && habit > .68f && s.Moving < .1f ? 1 : 0) - s.Fold) * (_fresh ? 1 : .035f); s.Dread += (Smooth((.55f - at.Nerve) / .4f) - s.Dread) * .03f; float turn = at.Yaw - _yaw; turn -= Round(turn / Tau) * Tau; _yaw = at.Yaw; s.Turn += (Math.Clamp(turn * 60, -3, 3) - s.Turn) * .1f; s.Wind = Vector3.Lerp(s.Wind, at.Wind, _fresh ? 1 : .08f); s.Frost = at.Frost;
+        // His weight. He falls into a start and hangs back in a stop, a gust throws him and he comes back from it, and in deep snow he misses a step now and then.
+        bool feet = _now == null || _now.Upper; if (!_fresh) { float gain = (s.Speed - _was.Speed) / World.Dt, gust = wind - s.Gale, stumble = Floor(s.Time / 2.6f); var across = new Vector3(ahead.Z, 0, -ahead.X); var with = wind < .1f ? default : new Vector3(Vector3.Dot(at.Wind, across), 0, Vector3.Dot(at.Wind, ahead)) / wind;
+            var rest = new Vector3(-s.Turn * s.Speed * .040f, 0, Math.Clamp(gain * .030f, -.17f, .20f)) - with * Math.Clamp(wind * .0035f, 0, .09f) * (1 - s.Moving * .5f); s.Push += ((rest - s.Sway) * 62 - s.Push * 9.5f) * World.Dt; s.Push += with * Math.Clamp(gust, 0, 9) * .22f * World.Dt;
+            if (stumble != Floor(_was.Time / 2.6f) && s.Trudge * s.Moving > .4f && Hash($"{Id}{stumble}") is var luck && luck < .45f) s.Push += new Vector3(luck < .22f ? 1.0f : -1.0f, -.75f, .9f) * (.6f + luck);
+            if (!feet) s.Push -= s.Sway * 3; s.Sway = Vector3.Clamp(s.Sway + s.Push * World.Dt, new(-.24f, -.13f, -.22f), new(.24f, .02f, .30f)); }
+        // Nobody stands on both legs for long. Each has a side he likes, and changes it when that leg is tired.
+        float turnover = (s.Time + _own * 31) / (9 + 9 * _own), like = Hash($"{Id}:{Floor(turnover)}"); float on = feet && s.Moving < .1f ? like < .42f ? -1 : like < .84f ? 1 : 0 : 0; s.Side = _fresh ? on : s.Side + Math.Clamp((on - s.Side) * 4, -1, 1) * World.Dt * (s.Moving < .1f ? .9f : 4); if (Abs(s.Side - on) < .004f) s.Side = on;
+        if (feet && wind > .1f) s.Push += new Vector3(at.Wind.X, 0, at.Wind.Z) is var blow && s.Moving < .5f ? new Vector3(Vector3.Dot(blow, new(ahead.Z, 0, -ahead.X)), 0, Vector3.Dot(blow, ahead)) * ((.5f * Sin(s.Time * 1.31f + _own * 50) + .5f * Sin(s.Time * 2.17f + _own * 90)) * .055f * World.Dt) : default;
+        s.Gale += (wind - s.Gale) * (_fresh ? 1 : .012f);
+        // On a wheel his hands stay until the clip takes them off.
+        bool wheel = Reach != null && act?.StartsWith("fly") == true, late = _now != null && s.ActTime > Clips[_now.Clip].Duration * .78f; s.GripL += ((wheel && (act != "fly-grab" || late) ? 1 : 0) - s.GripL) * .14f; s.GripR += ((wheel && (act is not ("fly-grab" or "fly-point") || late) ? 1 : 0) - s.GripR) * .14f;
         // His head and eyes. Eyes jump there first, and the head comes after them.
         float yaw = 0, pitch = 0; if (at.Look is { } look) { var way = look - (at.Feet + new Vector3(0, 1.66f, 0)); float flat = Sqrt(way.X * way.X + way.Z * way.Z); yaw = Atan2(way.X, -way.Z) - at.Yaw; yaw -= Round(yaw / Tau) * Tau; if (Abs(yaw) > 2.3f) yaw = 0; else pitch = Atan2(way.Y, Max(.05f, flat)); }
         float free = _now?.Gaze ?? 1; float headYaw = Math.Clamp(yaw * .85f, -1.15f, 1.15f) * free, headPitch = Math.Clamp(pitch * .75f, -.65f, .55f) * free; s.Yaw += (headYaw - s.Yaw) * .09f; s.Pitch += (headPitch - s.Pitch) * .09f;
@@ -143,7 +158,7 @@ internal sealed class Body
     public ReadOnlySpan<Bone> Solve(float blend)
     {
         float L(float a, float b) => a + (b - a) * blend; float time = L(_was.Time, _is.Time), speed = L(_was.Speed, _is.Speed), moving = L(_was.Moving, _is.Moving), trudge = L(_was.Trudge, _is.Trudge), dread = L(_was.Dread, _is.Dread), hug = L(_was.Hug, _is.Hug), phase = L(_was.Phase, _is.Phase), run = Smooth((speed - 1.9f) / 1.1f);
-        Wardrobe.Rest.CopyTo(_bones, 0); Clips["idle"].Sample(_bones, time); Lay(Clips["hug"], time, true, hug * (1 - dread)); Lay(Clips["dread"], time, true, dread);
+        Wardrobe.Rest.CopyTo(_bones, 0); Clips["idle"].Sample(_bones, time); Lay(Clips["hug"], time, true, hug * (1 - dread)); Lay(Clips["fold"], time, true, L(_was.Fold, _is.Fold) * (1 - dread), Above); Lay(Clips["dread"], time, true, dread);
         if (moving > 0)
         {
             float cycle = Frac(phase); var walk = Clips["walk"]; Lay(walk, cycle * walk.Duration, true, moving); var heavy = Clips["trudge"]; Lay(heavy, cycle * heavy.Duration, true, moving * trudge * (1 - run)); var fast = Clips["run"]; Lay(fast, cycle * fast.Duration, true, moving * run);
@@ -152,21 +167,59 @@ internal sealed class Body
         }
         float mix = Smooth(_is.Mix < _was.Mix ? 0 : L(_was.Mix, _is.Mix)), act = _is.ActTime < _was.ActTime ? _is.ActTime : L(_was.ActTime, _is.ActTime), last = _is.LastTime < _was.LastTime ? _is.LastTime : L(_was.LastTime, _is.LastTime);
         if (_last != null && mix < 1) Lay(_last, last, 1 - mix, moving); if (_now != null) Lay(_now, act, _last != null && mix < 1 ? mix : mix, moving);
-        // He leans into a turn and into the wind.
-        float lean = Math.Clamp(L(_was.Turn, _is.Turn) * speed * .035f, -.16f, .16f); if (lean != 0) Spin(Pelvis, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, lean));
+        Lean(Vector3.Lerp(_was.Sway, _is.Sway, blend), L(_was.Side, _is.Side));
         float yaw = L(_was.Yaw, _is.Yaw), pitch = L(_was.Pitch, _is.Pitch) - .13f * Max(0, L(_was.Voice, _is.Voice) - .3f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw * .42f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pitch * .4f); Spin(Neck, turn); Spin(Head, turn);
         var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); _bones[EyeL] = _bones[EyeL] with { Translation = _eyes.L }; _bones[EyeR] = _bones[EyeR] with { Translation = _eyes.R }; Look(EyeL, eye); Look(EyeR, eye);
-        Wardrobe.Worlds(_bones, _world); return _bones;
+        Wardrobe.Worlds(_bones, _world); if (Reach is { } bar) { Hold(true, bar.Left, L(_was.GripL, _is.GripL)); Hold(false, bar.Right, L(_was.GripR, _is.GripR)); } return _bones;
         // Eyes turn against the head, not against the world.
         void Look(int bone, Quaternion by) { var bind = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Bind[Head])); _bones[bone] = _bones[bone] with { Rotation = Quaternion.Normalize(Quaternion.Conjugate(bind) * by * bind * Wardrobe.Rest[bone].Rotation) }; }
     }
     private static readonly Matrix4x4[] Bind = Wardrobe.Worlds(Wardrobe.Rest);
 
+    /// <summary>What his hands hold while he flies, in the space of the rig: a point on the bar, X along it, +Y to the back of the hand and +Z to the wrist, as Mitts has it.</summary>
+    public (Matrix4x4 Left, Matrix4x4 Right)? Reach { get; set; }
+
+    // The trunk goes out of the upright by some radians to his left (x) and ahead (z), or down by some metres (y). The hips give way, and the feet stay where they stand.
+    private static readonly int[] Back = [Pelvis, Wardrobe.Bone("spine_01"), Wardrobe.Bone("spine_02")]; private static readonly (int Thigh, int Calf, int Foot)[] Legs = [(Wardrobe.Bone("thigh_l"), Wardrobe.Bone("calf_l"), Wardrobe.Bone("foot_l")), (Wardrobe.Bone("thigh_r"), Wardrobe.Bone("calf_r"), Wardrobe.Bone("foot_r"))];
+    private void Lean(Vector3 sway, float side)
+    {
+        if (sway.LengthSquared() < 1e-6f && side == 0) return; Wardrobe.Worlds(_bones, _world); Matrix4x4 left = _world[Legs[0].Foot], right = _world[Legs[1].Foot];
+        if (side != 0)
+        {
+            // The hip goes over the leg that carries him, the other hip drops, the back bends against it, and the free foot rests ahead and turned out.
+            float much = Smooth(Abs(side)) * Math.Sign(side); Spin(Pelvis, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, much * .085f) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -much * .10f)); Spin(Back[1], Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -much * .075f)); Spin(Back[2], Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -much * .060f) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, much * .07f));
+            _bones[Pelvis] = _bones[Pelvis] with { Translation = _bones[Pelvis].Translation + Vector3.Transform(new Vector3(much * .052f, -.012f * Abs(much), 0), Quaternion.Conjugate(Turned(_bones[Pelvis].Parent))) };
+            float w = Abs(much), lift = 4 * w * (1 - w) * .035f; ref var free = ref side > 0 ? ref right : ref left; free = free * Matrix4x4.CreateFromAxisAngle(Vector3.UnitY, -Math.Sign(side) * (.12f + .30f * _own) * w) with { Translation = default }; var from = side > 0 ? _world[Legs[1].Foot].Translation : _world[Legs[0].Foot].Translation; free.Translation = from + new Vector3(-Math.Sign(side) * (.015f + .05f * _own) * w, lift, (.03f + .08f * _own) * w);
+        }
+        var by = Quaternion.CreateFromAxisAngle(Vector3.UnitX, sway.Z * .34f) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -sway.X * .34f); foreach (int bone in Back) Spin(bone, by);
+        _bones[Pelvis] = _bones[Pelvis] with { Translation = _bones[Pelvis].Translation + Vector3.Transform(new Vector3(sway.X * .30f, sway.Y - .05f * (Abs(sway.X) + Abs(sway.Z)), sway.Z * .22f), Quaternion.Conjugate(Turned(_bones[Pelvis].Parent))) };
+        Limb(Legs[0].Thigh, Legs[0].Calf, Legs[0].Foot, left.Translation, Turned(left)); Limb(Legs[1].Thigh, Legs[1].Calf, Legs[1].Foot, right.Translation, Turned(right));
+    }
+    private static Quaternion Turned(in Matrix4x4 m) => Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
+    private Quaternion Turned(int bone) { var q = Quaternion.Identity; for (; bone >= 0; bone = _bones[bone].Parent) q = _bones[bone].Rotation * q; return Quaternion.Normalize(q); }
+    private static Quaternion Between(Vector3 a, Vector3 b) { a = Vector3.Normalize(a); b = Vector3.Normalize(b); float d = Vector3.Dot(a, b); return d < -.9999f ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI) : Quaternion.Normalize(new Quaternion(Vector3.Cross(a, b), 1 + d)); }
+    // Two bones bring the third to a place. The joint between them keeps bending the way it bends.
+    private void Limb(int upper, int lower, int end, Vector3 to, Quaternion turn, Vector3? elbow = null)
+    {
+        Wardrobe.Worlds(_bones, _world); Vector3 a = _world[upper].Translation, b = _world[lower].Translation, c = _world[end].Translation, way = to - a; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, c), far = Math.Clamp(way.Length(), Abs(one - two) + .01f, (one + two) * .998f); way = Vector3.Normalize(way);
+        var bend = elbow ?? b - a - Vector3.Normalize(c - a) * Vector3.Dot(b - a, Vector3.Normalize(c - a)); bend -= way * Vector3.Dot(bend, way); if (bend.LengthSquared() < 1e-8f) bend = Vector3.UnitZ - way * way.Z; bend = Vector3.Normalize(bend);
+        float cos = (one * one + far * far - two * two) / (2 * one * far); var joint = a + way * (one * cos) + bend * (one * Sqrt(Max(0, 1 - cos * cos))); Set(upper, Between(b - a, joint - a) * Turned(upper)); Wardrobe.Worlds(_bones, _world);
+        Set(lower, Between(_world[end].Translation - _world[lower].Translation, a + way * far - joint) * Turned(lower)); Set(end, turn); void Set(int bone, Quaternion world) => _bones[bone] = _bones[bone] with { Rotation = Quaternion.Normalize(Quaternion.Conjugate(Turned(_bones[bone].Parent)) * world) };
+    }
+    private void Hold(bool left, in Matrix4x4 bar, float grip)
+    {
+        if (grip < .01f) return; string s = left ? "_l" : "_r"; int hand = left ? HandL : HandR; Vector3 At(string bone) => Bind[Wardrobe.Bone(bone + s)].Translation; var along = Vector3.Normalize(At("middle_01") - At("hand")); var back = Vector3.Normalize(Vector3.Cross(At("pinky_01") - At("index_01"), along)); if (back.X * (left ? 1 : -1) < 0) back = -back;
+        // The frame of the hand at rest goes over into the frame of the bar.
+        Quaternion Frame(Vector3 z, Vector3 y) { y = Vector3.Normalize(y - z * Vector3.Dot(y, z)); var x = Vector3.Cross(y, z); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))); }
+        Vector3 up = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, bar)), wrist = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, bar)); var turn = Frame(wrist, up) * Quaternion.Conjugate(Frame(-along, back)) * Turned(Bind[hand]); var to = bar.Translation + wrist * .088f + up * .026f; float k = Smooth(grip);
+        Limb(Wardrobe.Bone("upperarm" + s), Wardrobe.Bone("lowerarm" + s), hand, Vector3.Lerp(_world[hand].Translation, to, k), Quaternion.Slerp(Turned(hand), turn, k), new Vector3(left ? .35f : -.35f, -1, -.25f)); Wardrobe.Worlds(_bones, _world);
+    }
+
     /// <summary>What his left and right fist must close around, in the world, or null.</summary>
     public (Vector3 Left, Vector3 Right)? Grips { get; set; }
     private static readonly int[] ArmL = [.. new[] { "upperarm_l", "lowerarm_l", "hand_l", "middle_01_l", "middle_03_l" }.Select(Wardrobe.Bone)], ArmR = [.. new[] { "upperarm_r", "lowerarm_r", "hand_r", "middle_01_r", "middle_03_r" }.Select(Wardrobe.Bone)];
     // Bend the arms until the fists are there. The hands keep the turn that the clip gave them.
-    private void Reach(in Matrix4x4 place)
+    private void Grasp(in Matrix4x4 place)
     {
         if (Grips is not { } grips || !Matrix4x4.Invert(place, out var back)) return; Arm(ArmL, Vector3.Transform(grips.Left, back)); Arm(ArmR, Vector3.Transform(grips.Right, back)); Wardrobe.Worlds(_bones, _world);
         void Arm(int[] arm, Vector3 to)
@@ -188,11 +241,26 @@ internal sealed class Body
     public Matrix4x4 Hand(bool right = true) => _world[right ? HandR : HandL];
     public Matrix4x4 Crown => _world[Head];
 
+    /// <summary>Somebody else counts his steps: whole numbers are heels on the ground, even ones on the right.</summary>
+    public float? March { get; set; }
+    // Where in the walk the right heel comes down: the foot is ahead as far as it goes.
+    private static float Heel => _heel ??= Enumerable.Range(0, 48).Select(i => i / 48f).MaxBy(t => { var bones = (Bone[])Wardrobe.Rest.Clone(); var walk = Clips["walk"]; walk.Sample(bones, t * walk.Duration, true); return Wardrobe.Worlds(bones)[Wardrobe.Bone("foot_r")].Translation.Z; });
+    private static float? _heel; private SkinPose? _own2;
+
+    /// <summary>The body of somebody who looks out of it: coat and legs below the eyes, and a shadow with all of him.</summary>
+    /// <param name="seen">Whether he can look down at it.</param>
+    public void DrawOwn(Scene scene, in Matrix4x4 place, float blend, bool seen)
+    {
+        var model = Wardrobe.Cut(Id, 2); var pose = _poses[2] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
+        for (int i = 0; i < pose.Meshes.Count; i++) if (pose.Meshes[i].Maps is not { Translucent: true } && model.Parts[i].Name != "frame") scene.Batches.Add(new(pose.Meshes[i], own) { Id = "self-shadow", Passes = RenderPass.Shadow });
+        if (!seen) return; var below = _own2 ??= Wardrobe.Below(Id).CreatePose(SkinningMode.Gpu); below.SetLocal(_bones); foreach (var mesh in below.Meshes) scene.Batches.Add(new(mesh, own) { Id = "self", Passes = RenderPass.Color });
+    }
+
     /// <summary>Add him to the picture.</summary>
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Reach(place);
+        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Grasp(place);
         if (level < 3)
         {
             for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); if (level < 2) pose.SetLocal(_bones, _shape);
@@ -202,7 +270,7 @@ internal sealed class Body
         // The instance carries the wind and the frost to the shaders. Eyes, teeth and brows have plain materials, which it would tint.
         Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))], plain = [new(place, Vector4.One)];
         // The wire of spectacles is too thin for the shadow of a lamp.
-        for (int i = 0; i < pose.Meshes.Count; i++) { var mesh = pose.Meshes[i]; scene.Batches.Add(new(mesh, mesh.Shading != null ? own : plain) { Id = name ?? Id, Passes = mesh.Maps is { Translucent: true } ? RenderPass.Transparent : model.Parts[i].Name == "frame" ? RenderPass.Color : RenderPass.Both }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { var mesh = pose.Meshes[i]; scene.Batches.Add(new(mesh, mesh.Shading != null ? own : plain) { Id = name ?? Id, Passes = mesh.Maps is { Translucent: true } ? RenderPass.Transparent : model.Parts[i].Name switch { "shade" => RenderPass.Shadow, "frame" or "beard" or "whiskers" or "bristles" or "down" => RenderPass.Color, "mane" or "fur" when level < 3 => RenderPass.Color, _ => RenderPass.Both } }); }
     }
 
     // ---- Under lamps: MAD_STAGE=show:man-lake, show:act-row, show:face-lake
@@ -227,6 +295,9 @@ internal sealed class Body
         Show.Add("act-walk", (scene, tick) => Stand(scene, tick, "atwood@walk", t => Calm(null, t, 1.4f), Matrix4x4.Identity, 1), 2.1f); Show.Add("act-run", (scene, tick) => Stand(scene, tick, "atwood@run", t => Calm(null, t, 3.4f), Matrix4x4.Identity, 1), 2.1f);
         Show.Add("act-trudge", (scene, tick) => Stand(scene, tick, "atwood@trudge", t => Calm(null, t, .95f, new(0, 0, -20)), Matrix4x4.Identity, 1), 2.1f); Show.Add("act-dread", (scene, tick) => Stand(scene, tick, "atwood@dread", t => Calm() with { Nerve = 0 }, Matrix4x4.Identity, 1), 2.1f);
         string[] crew = ["dyer", "danforth", "lake", "gedney", "pabodie", "atwood", "carroll", "mctighe", "larsen", "moulton", "mills", "boudreau"];
+        // One man at ten moments, a sixth of a second apart: he starts to run, stops, is hit by a gust, and goes on against the storm.
+        static Bearing Weather(int t) => Calm(null, t, t < 60 ? 0 : t < 170 ? 3.3f : t < 330 ? 0 : 1, t is > 250 and < 300 ? new(-9, 0, -21) : t >= 330 ? new(4 * Sin(t / 40f), 0, -20 - 5 * Sin(t / 27f)) : new(0, 0, -2));
+        Show.Add("weight", (scene, tick) => { for (int i = 0; i < 10; i++) Stand(scene, tick + i * 10, "atwood@w" + i, Weather, Matrix4x4.CreateRotationY(-PI / 2 + .35f) * Matrix4x4.CreateTranslation((i % 5 - 2) * 1.25f, 0, -(i / 5) * 2.4f), 1); }, 6f);
         Show.Add("crew", (scene, tick) => { for (int i = 0; i < crew.Length; i++) Stand(scene, tick, crew[i], t => Calm(), Matrix4x4.CreateTranslation((i % 6 - 2.5f) * 1.0f, 0, i / 6 * -1.3f), 1); }, 5f);
         // Many at once in front of a camera at +Z: six faces in two rows, and the gestures six at a time.
         string[] heads = ["dyer", "danforth", "lake", "gedney", "pabodie", "boudreau"];

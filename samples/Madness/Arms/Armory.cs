@@ -18,6 +18,12 @@ internal static class Armory
         if (Stuffs.TryGetValue(name, out var made)) return made; var wear = name switch { "steel" => new Vector4(.62f, .5f, 0, 0), "worn" => new(.8f, .45f, 0, 0), "bright" => new(.8f, .25f, 0, 0), "brass" => new(.62f, .6f, 0, 0), _ => new(.6f, .5f, 0, 0) };
         return Stuffs[name] = Stock.Core.Surface("arms_" + name).CreateMaterial(new PbrMaterial(Vector4.One, name is "wood" or "stock" or "paper" ? 0 : 1, .4f), new MaterialState { Blend = MaterialBlend.Opaque }).With("wear", wear);
     }
+    /// <summary>What weapons, lamps and axes are made of. Whoever shows all of it once has its shaders.</summary>
+    public static IEnumerable<ShaderMaterial> Everything() =>
+    [
+        .. ((string[])["wood", "stock", "steel", "worn", "bright", "brass", "copper", "paper"]).Select(Stuff),
+        .. ((string[])["metal", "wood"]).Select(name => Stock.Core.Surface("hands_" + name).CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }))
+    ];
     private static Dictionary<string, Piece> Kit(string weapon)
     {
         if (Kits.TryGetValue(weapon, out var kit)) return kit; kit = [];

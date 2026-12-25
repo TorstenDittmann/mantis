@@ -298,12 +298,12 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
             }
             sight.Lights.Add(LocalLight.Point(at + new Vector3(0, 5, 0) + to * 7 - side * 5, new Vector3(1, .88f, .60f) * 330, 24)); _flesh.Foreign(scene, 1 - s.Life / s.Full, $"wars-spawn{number}");
         }
-        for (int i = 0; i < _slabs.Count; i++) { var s = _slabs[i]; if (MathF.Abs(s.At.Y - hero.Y) > 60) continue; if (!_chunks.TryGetValue(i, out var chunk)) _chunks[i] = chunk = Living.Chunk(s.Size); scene.Batches.Add(Living.Thing(chunk, [new(Matrix4x4.CreateTranslation(O + s.At - new Vector3(0, s.Fall * (1 - blend) / -60, 0)), Vector4.One)], 1, "wars-slab")); }
+        for (int i = 0; i < _slabs.Count; i++) { var s = _slabs[i]; if (MathF.Abs(s.At.Y - hero.Y) > 60) continue; if (!_chunks.TryGetValue(i, out var chunk)) _chunks[i] = chunk = new Houses().Torn(s.Size, i + 5).Done(); scene.Batches.Add(Living.Thing(chunk, [new(Matrix4x4.CreateTranslation(O + s.At - new Vector3(0, s.Fall * (1 - blend) / -60, 0)), Vector4.One)], 1, "wars-slab")); }
         if (Stage == 1)
         {
             // What pulls the land down reaches after them.
             for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * 2.4); var root = O + new Vector3(c * 11, _below - 14, s * 11); float a = time * .02f + k; _flesh.Reach(root, root + new Vector3(MathF.Sin(a) * 2, 6, MathF.Cos(a) * 2), root + new Vector3(MathF.Sin(a + 1.4f) * 4, 12, MathF.Cos(a * 1.1f + 2) * 4), root + new Vector3(MathF.Sin(a + 2.6f) * 5, 17, MathF.Cos(a * 1.1f + 3) * 5), 2.3f, .35f, time / 60, k); } foreach (int k in (int[])[-1, 1]) _flesh.Eye(O + new Vector3(k * 5, _below - 13, 0), Vector3.Normalize(sight.Eye - O - new Vector3(k * 5, _below - 13, 0)), 2.6f, 1, 1.4f, k + 5); _flesh.Foreign(scene, 0, "wars-deep");
-            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 1100, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, _below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 46, 26));
+            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 800, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, _below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 2 - Vector3.UnitX * 4, new Vector3(1, .72f, .42f) * 190, 46)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 40, 12));
         }
         foreach (var w in _winged)
         {
@@ -321,5 +321,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (shades.Count > 0) { scene.Batches.Add(Living.Shade(Husk, [.. shades], "wars-shades")); scene.Batches.Add(Living.Shade(Vane, [.. folds], "wars-folds")); }
         Living.Cuts(scene, Rays, time, _ => -9999); foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 40 * (1 - gone), 9)); }
         Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "wars-gold"));
+        // Above the city the sea is not deep. The land sinks far down, and on the way up the light comes back.
+        if (sea) Shallows.Draw(scene, sight, O.Y + (Stage == 0 ? 46 : Top + 2), time, .5f, 1, new(.62f, 1, .80f));
     }
 }
