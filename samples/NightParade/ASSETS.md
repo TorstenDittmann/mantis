@@ -29,9 +29,12 @@ Every sound and every note is a recording of something real, cut, pitched and la
 | The kappa | A water bird, frogs, somebody who gurgles, wet cloth on stone, knuckles that crack, drops in a clay bowl, a crate dragged over boards |
 | The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
 | Drums | A low tom and a bass drum, played by the forge |
+| The red forest by day: `crow`, `bulbul`, `tit`, `woodpecker`, `kite`, `acorn`, `bed_leaves`, `bed_hoppers` | A crow in a park in Japan, birds in Kashiwa, tits, a woodpecker on a trunk, a buzzard for the kite, acorns and leaves that fall, grasshoppers |
 | The island by region: `bed_cicadas`, `bed_frogs`, `bed_katydids`, `bed_birds`, `nightingale`, `bed_frost`, `bed_rain`, `bed_eaves`, `bed_shore`, `bed_bamboo` | Cicadas, frogs, insects at night, a forest at dawn, a nightingale, wind that howls round edges, rain, drops, waves, bamboo that knocks |
 | The mill: `wheel_blade`, `wheel_axle`, `wheel_water`, `bed_wheel` | Knocks on wood and a low tom, slowed creaks of boards, a running watermill |
 | The end of the wake: `bench`, `last_broom` | Chairs on boards, a broom |
+| The den in the dark: `bough`, `blow`, `embers` | Branches that break, a fallen tree that one steps on, somebody who blows on a candle, embers |
+| The room above the teahouse: `foot_small`, `stair`, `lap`, `parade_far` | Bare feet on boards, a wooden stair, a dog that drinks, a procession of floats at a festival in Japan, through a hall |
 | Music: `tune_dawn`, `tune_town`, `tune_night`, `tune_page`, `tune_title` | Seventeen single strings of a kayageum, two long notes of a shakuhachi, a gong. `Art/sound/Music.cs` holds the scores and plays them |
 | The town: `door`, `drawer`, `page`, `old_laugh`, `anvil`, `broom`, `chop`, `hen`, `cock`, `bed_children` | A blacksmith, a broom, a knife on a board, hens, a cock, children in a yard. A drawer that runs on wood, twice, once slow and heavy as a sliding door. Leaves of a book. Two laughs, slowed until they are old |
 

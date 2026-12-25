@@ -41,6 +41,8 @@ internal struct DogPose
         {
             case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
+            // It lies in the fork of a tree: the forelegs and the head hang down, the ears are flat, the tail is under the belly, and it trembles. When it whines, the nose comes up.
+            case "taken": { float cry = Smooth(.9f, 1.15f, t) * (1 - Smooth(1.7f, 2.2f, t)); p.Heart = -.295f; p.Loin = .02f; p.Rump = .10f; p.Fore = .13f + .02f * Sin(beat * 1.1f); p.Hind = .19f; p.HindFlat = 1; p.Apart = .025f; p.Neck = -.42f + .75f * cry; p.Nose = -.95f + 1.0f * cry; p.Tilt = .16f * (1 - cry); p.Look = .30f * Sin(own * 9) * (1 - cry); p.Jaw = .10f * cry; p.Ears = 1.1f; p.Tail = -.6f; p.Wag = 0; p.Shake = .7f; break; }
             case "sleep": p.Heart = -.308f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .03f; p.Curl = .22f; p.Neck = -.16f; p.Nose = -.10f; p.Tilt = .22f; p.Look = .25f; p.Shut = 1; p.Ears = .35f; p.Tail = .85f; p.Wag = 0; break;
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":

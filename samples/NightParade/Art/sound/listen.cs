@@ -31,7 +31,9 @@ void Hear(ProjectGame game)
 var begin = new PlayerCommand(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump);
 if (what == "wake") what = "contract:wake";
 if (what == "title") { var game = new ProjectGame(); game.Reset(); while (game.Tick < last) { game.StepCommand(default); Hear(game); } }
-else if (what is "play" or "hour" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what is "play" or "hour" ? null : what[9..], further: what == "hour");
+// The first hour as somebody plays it who has never seen it, the same that rounds.cs measures.
+else if (what == "hour") Newcomer.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".55"), CultureInfo.InvariantCulture), (Verdict)int.Parse(Flag("--verdict", "3")), (g, _) => Hear(g));
+else if (what == "play" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what == "play" ? null : what[9..]);
 else if (what.StartsWith("walker"))
 {
     // Down the mill road, with somebody behind you. walker:let steps aside, walker:bow bows, walker:chased strikes.

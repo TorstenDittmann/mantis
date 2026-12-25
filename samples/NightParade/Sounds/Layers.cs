@@ -19,6 +19,8 @@ internal sealed record Layer(string Family, float Volume = 1, float Near = 3, fl
     public int Priority { get; init; }
     /// <summary>In the head or the hands of the player, wherever the cue comes from.</summary>
     public bool Close { get; init; }
+    /// <summary>Nothing stands in its way. For a warning that one has to hear.</summary>
+    public bool Clear { get; init; }
     /// <summary>It leaves no echo.</summary>
     public bool Dry { get; init; }
     /// <summary>Only for cues at least, or at most, this strong. A scratch and a blow to the bone are not the same recording at two volumes.</summary>
@@ -81,9 +83,7 @@ internal static class Layers
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
         On("knock", new Layer("bar_knock", .7f, 2, 40), new Layer("bar_knock", .55f, 2, 40) { After = .34f }, new Layer("bar_knock", .75f, 2, 40) { After = .72f });
-        // ---- Somebody small comes up a stair at night. Until there are sounds of their own these are made of others.
-        On("foot-small", new Layer("foot_board", .30f, 2, 14) { Pitch = 1.32f, Vary = .06f }); On("stair", new Layer("foot_board", .35f, 2, 16) { Pitch = 1.2f }, new Layer("litter_creak", .5f, 2, 16) { After = .03f });
-        On("cloth", new Layer("cloth", .7f, 1.5f, 10)); On("lap", new Layer("spill", .3f, 1.5f, 10) { Pitch = 1.3f }); On("parade-far", new Layer("bell", .30f, 40, 600) { Pitch = .62f, Vary = 0, Dull = 1500 });
+        On("cloth", new Layer("cloth", .7f, 1.5f, 10));
         On("old-laugh", new Layer("old_laugh", .8f, 2, 18) { Dull = 1200, Vary = .02f, Hush = .5f });
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
@@ -115,10 +115,19 @@ internal static class Layers
         On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26));
 
         // ---- The night, see Night
+        // The red forest by day. See Day.
+        On("crow", new Layer("crow", 1, 26, 300) { Vary = .025f, Dull = 3200 }); On("woodpecker", new Layer("woodpecker", 1, 26, 190) { Vary = .02f, Dull = 3600 }); On("kite", new Layer("kite", 1, 46, 340) { Vary = .03f, Dull = 5000 });
+        On("tit", new Layer("tit", .8f, 9, 70) { Vary = .03f }); On("bulbul", new Layer("bulbul", .85f, 13, 120) { Vary = .03f, Dull = 5000 }); On("acorn", new Layer("acorn", .7f, 3, 24) { Vary = .12f });
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
-        On("branch", new Layer("bar_give", .9f, 4, 60) { Priority = 4, Vary = .1f }, new Layer("splinters", .3f, 3, 30) { After = .12f });
+// It is heard over nothing, with an edge that says from where. See Winds in Hearing.
+        // Something heavy leaves a tree: wood that springs back, then what falls out of it. For a second nothing, and then it is somewhere else.
+        On("leaves", new Layer("trunk", .5f, 5, 60) { Pitch = 1.15f }, new Layer("leaves", .9f, 4, 46) { After = .05f, Vary = .12f }, new Layer("leaves", .5f, 3, 34) { After = .55f, Pitch = 1.25f });
+        On("branch", new Layer("bough", 1, 26, 90) { Priority = 5, Vary = .04f, Dry = true, Clear = true, Dull = 9000 });
+        On("foot-small", new Layer("foot_small", .8f, 1.8f, 16) { Vary = .05f }); On("stair", new Layer("stair", .9f, 2, 22) { Vary = .03f }); On("lap", new Layer("lap", .8f, 1.6f, 14) { Vary = .03f });
+        On("parade-far", new Layer("parade_far", .9f, 40, 600) { Vary = 0, Priority = 4, Hush = .5f });
+        On("blow", new Layer("blow", .7f, 1.2f, 14)); On("kindle", new Layer("blow", .7f) { Close = true }, new Layer("embers", .6f, 1.5f, 16) { After = .25f });
         // ---- The lantern
         On("ring-flap", new Layer("ring_flap", .8f, 2.5f, 34) { Rest = .28f }); On("ring-stretch", new Layer("ring_stretch", .9f, 3, 40)); On("ring-laugh", new Layer("ring_laugh", 1, 5, 80) { Vary = .1f, Hush = .4f, Priority = 3 });
         On("ring-snap", new Layer("ring_snap", 1, 3, 50) { Priority = 4 }, new Layer("arm_swing", .4f, 2, 24)); On("ring-fall", new Layer("ring_fall", 1, 3, 40) { Priority = 3, Hush = .5f });
