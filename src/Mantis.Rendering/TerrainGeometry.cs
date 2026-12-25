@@ -36,6 +36,9 @@ public sealed class TerrainGeometry : IDisposable
     {
         public Batch Batch;
         public long Key = -1;
+        /// <summary>The moved vertices of the batch and their grid, while only the scene of this owner has them.</summary>
+        public Vertex[]? Moved;
+        public int Level, Owner = -1;
     }
 
     private readonly Terrain _terrain;
@@ -43,6 +46,12 @@ public sealed class TerrainGeometry : IDisposable
     private readonly Dictionary<TerrainTile, Entry> _tiles = [];
     // Tiles with the same level and neighbors share their indices.
     private readonly Dictionary<int, uint[]> _indices = [];
+    // Moved vertices that no scene shows any more, for each grid. While the camera walks, tiles move in every frame.
+    private readonly Stack<Vertex[]>[] _spare = [.. Enumerable.Range(0, Levels).Select(static _ => new Stack<Vertex[]>())];
+    // Where the last call put its first tile, to know if the scene still holds what that call appended.
+    private (WeakReference<Scene> Scene, int At, Mesh Mesh)? _last;
+    // Counts up when a call cannot know that nothing shows the vertices of the calls before it.
+    private int _owner;
     private bool _disposed;
 
     /// <summary>Draw with <see cref="Shading"/> or <see cref="Material"/> and no tint.</summary>
@@ -176,7 +185,11 @@ public sealed class TerrainGeometry : IDisposable
     public int CachedTiles => _tiles.Count;
 
     /// <summary>Drop all cached meshes and weights, for example after changing what the color function or a mask returns.</summary>
-    public void Clear() => _tiles.Clear();
+    public void Clear()
+    {
+        _tiles.Clear();
+        foreach (var spare in _spare) spare.Clear();
+    }
 
     public void Dispose()
     {
@@ -215,20 +228,26 @@ public sealed class TerrainGeometry : IDisposable
         ArgumentNullException.ThrowIfNull(scene);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
-        int triangles = 0;
+        int triangles = 0, start = scene.Batches.Count;
+        // A scene that was filled again shows none of the vertices it had before, so they can move in place.
+        bool filled = _last is { } last && last.Scene.TryGetTarget(out var before) && before == scene &&
+            !(last.At < start && scene.Batches[last.At].Mesh == last.Mesh);
+        if (!filled) _owner++;
         foreach (var tile in _terrain.Tiles)
         {
             if (without?.Contains(tile) == true) continue;
             var entry = Get(tile);
             if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max))
             {
-                var batch = Build(tile, entry, entry.Color, projection);
+                var batch = Build(tile, entry, entry.Color, projection, _owner);
                 scene.Batches.Add(batch with { Passes = RenderPass.Color });
                 triangles += batch.Mesh.IndexCount / 3;
             }
             if (scene.VisibleToLight(entry.Min, entry.Max))
                 scene.Batches.Add(Build(tile, entry, entry.Shadow, null) with { Passes = RenderPass.Shadow });
         }
+        if (scene.Batches.Count > start) _last = (filled ? _last!.Value.Scene : new(scene), start, scene.Batches[start].Mesh);
+        else if (!filled) _last = null;
         return triangles;
     }
 
@@ -272,7 +291,7 @@ public sealed class TerrainGeometry : IDisposable
         return Build(tile, entry, entry.Color, projection);
     }
 
-    private Batch Build(TerrainTile tile, Entry entry, Drawn drawn, in LodProjection? projection)
+    private Batch Build(TerrainTile tile, Entry entry, Drawn drawn, in LodProjection? projection, int owner = -1)
     {
         int step = Step(tile, projection), level = step / Steps, shape = level;
         long key = step;
@@ -289,11 +308,17 @@ public sealed class TerrainGeometry : IDisposable
             shape = shape * Levels + other / Steps;
             moved |= other % Steps != 0;
         }
+        // Vertices that a second scene shows, or the caller of Get has, must stay as they are.
+        if (drawn.Owner != owner || owner < 0) drawn.Moved = null;
         if (drawn.Key == key) return drawn.Batch;
         if (!_indices.TryGetValue(shape, out var indices)) _indices.Add(shape, indices = Index(shape));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
         var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
-        var mesh = new Mesh(moved ? Move(vertices, step, sides) : vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
+        if (drawn.Moved is { } old) _spare[drawn.Level].Push(old);
+        drawn.Moved = moved ? _spare[level].TryPop(out var spare) ? spare : new Vertex[vertices.Length] : null;
+        (drawn.Owner, drawn.Level) = (owner, level);
+        if (moved) Move(vertices, drawn.Moved!, step, sides);
+        var mesh = new Mesh(drawn.Moved ?? vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
         mesh.VertexStore.Morphs = true;
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
@@ -318,11 +343,10 @@ public sealed class TerrainGeometry : IDisposable
 
     // Move the vertices that the next grid does not have onto its surface. On an edge they slide along it to the vertex
     // where Index joins them once the edge changes its grid, and both tiles do the same there.
-    private static Vertex[] Move(Vertex[] grid, int step, ReadOnlySpan<int> sides)
+    private static void Move(Vertex[] grid, Vertex[] moved, int step, ReadOnlySpan<int> sides)
     {
         int level = step / Steps, quads = Size >> level;
         float part = (float)(step % Steps) / Steps;
-        var moved = new Vertex[grid.Length];
         for (int z = 0; z <= quads; z++)
             for (int x = 0; x <= quads; x++)
             {
@@ -332,7 +356,6 @@ public sealed class TerrainGeometry : IDisposable
                     vertex = Mix(vertex, Mix(Edge(x & -2, z & -2, sides), Edge(x + 1 & -2, z + 1 & -2, sides), .5f), part);
                 moved[z * (quads + 1) + x] = vertex;
             }
-        return moved;
 
         Vertex Edge(int x, int z, ReadOnlySpan<int> sides)
         {
