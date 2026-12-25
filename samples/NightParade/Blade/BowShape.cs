@@ -117,24 +117,24 @@ internal static class BowShape
     private static Mesh Torn()
     {
         var v = new List<Vertex>(); var n = new List<uint>(); float Any(int i) { float x = MathF.Sin(i * 127.1f + 3.7f) * 43758.547f; return x - MathF.Floor(x); }
-        const int Round = 14; (float Y, float R)[] rows = [(-.085f, .021f), (-.115f, .017f), (-.140f, .0105f), (-.165f, .0060f), (-.195f, .0046f), (-.225f, .0042f)];
+        const int Round = 14; (float Y, float R)[] rows = [(-.092f, .0115f), (-.112f, .0098f), (-.132f, .0078f), (-.158f, .0056f), (-.195f, .0046f), (-.225f, .0042f)];
         for (int r = 0; r < rows.Length; r++) for (int i = 0; i <= Round; i++)
             {
-                var (sin, cos) = MathF.SinCos(i % Round * MathF.Tau / Round); float rough = 1 + (r < 4 ? .45f : .10f) * (Any(i % Round + r * 20) - .5f), run = r > 2 ? .022f * (Any(i % Round) - .5f) : 0;
-                v.Add(new(new(cos * rows[r].R * rough, rows[r].Y + run, sin * rows[r].R * rough), Vector3.Normalize(new(cos, -.35f, sin)), Vector4.Lerp(new(.030f, .003f, .0025f, 1), new(.115f, .007f, .004f, 1), r / 5f), default));
+                var (sin, cos) = MathF.SinCos(i % Round * MathF.Tau / Round); float rough = 1 + (r < 4 ? .75f : .10f) * (Any(i % Round + r * 20) - .5f), run = r > 2 ? .022f * (Any(i % Round) - .5f) : 0;
+                v.Add(new(new(cos * rows[r].R * rough, rows[r].Y + run, sin * rows[r].R * rough), Vector3.Normalize(new(cos, -.35f, sin)), Vector4.Lerp(new(.012f, .0015f, .0012f, 1), new(.060f, .004f, .0025f, 1), r / 5f), default));
             }
         for (uint r = 0; r < rows.Length - 1; r++) for (uint i = 0; i < Round; i++) { uint a = r * (Round + 1) + i, b = a + Round + 1; n.AddRange([a, b, a + 1, a + 1, b, b + 1, a, a + 1, b, a + 1, b + 1, b]); }
-        for (int t = 0; t < 70; t++)
+        for (int t = 0; t < 90; t++)
         {
-            float turn = t * 2.399f, long_ = .055f + .065f * Any(t), wide = .0009f + .0011f * Any(t + 70), from = .020f + .014f * Any(t + 140), twist = .7f * (Any(t + 210) - .5f); uint first = (uint)v.Count; var tone = Vector4.Lerp(new(.030f, .010f, .008f, 1), new(.105f, .040f, .028f, 1), Any(t + 280));
+            int lock_ = t / 5; float turn = lock_ * 2.399f + .34f * (Any(t + 420) - .5f), end = lock_ * 2.399f + .9f * (Any(lock_ + 500) - .5f), long_ = .050f + .080f * Any(lock_) + .008f * Any(t), wide = .0008f + .0008f * Any(t + 70), from = .021f + .013f * Any(lock_ + 140) + .004f * Any(t + 140); uint first = (uint)v.Count; var tone = Vector4.Lerp(new(.008f, .003f, .0025f, 1), new(.040f, .015f, .010f, 1), Any(t + 280));
             for (int i = 0; i <= 5; i++)
             {
-                float u = i / 5f, y = -.085f - long_ * u, r = .0062f + (from - .0062f) * (1 - u) * (1 - u) + .004f * u * u * Any(t + 350); var (sin, cos) = MathF.SinCos(turn + twist * u); var out_ = new Vector3(cos, 0, sin); var side = new Vector3(-sin, 0, cos) * (wide * (1 - u * u)); var at = out_ * r + new Vector3(0, y, 0);
+                float u = i / 5f, y = -.085f - long_ * u, r = .0062f + (from - .0062f) * (1 - u) * (1 - u) + .003f * u * u * Any(lock_ + 350); var (sin, cos) = MathF.SinCos(float.Lerp(turn, end, u)); var out_ = new Vector3(cos, 0, sin); var side = new Vector3(-sin, 0, cos) * (wide * (1 - u * u)); var at = out_ * r + new Vector3(0, y, 0);
                 v.Add(new(at - side, out_, tone with { W = 1 }, default)); v.Add(new(at + side, out_, tone with { W = 1 }, default));
             }
             for (uint i = 0; i < 5; i++) { uint a = first + i * 2; n.AddRange([a, a + 1, a + 2, a + 1, a + 3, a + 2, a, a + 2, a + 1, a + 1, a + 2, a + 3]); }
         }
-        return new([.. v], [.. n]) { Material = new PbrMaterial(Vector4.One, 0, .30f) };
+        return new([.. v], [.. n]) { Material = new PbrMaterial(Vector4.One, 0, .24f) };
     }
 
     // ---- In your hands. Everything in the space of the eyes, X to the right and -Z ahead.
