@@ -68,8 +68,15 @@ internal sealed class Ink
     /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
     private static readonly Dictionary<string, string[]> Keys = new()
     {
-        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"]
+        ["fire"] = ["<"], ["guard"] = [">"], ["guard-key"] = ["X"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
     };
+    /// <summary>The same for a controller: o is the stick, ^ pushes it, v presses it in, and + is the cross with one arm inked.</summary>
+    private static readonly Dictionary<string, string[]> Buttons = new()
+    {
+        ["fire"] = ["RT"], ["guard"] = ["LT"], ["step"] = ["o", "A"], ["thrust"] = ["^", "RT"], ["dog"] = ["RB"], ["rope"] = ["LB"], ["lamp"] = ["LB"], ["look"] = ["Y"], ["scroll"] = ["X"], ["bow"] = ["+r"], ["charm"] = ["+d"], ["low"] = ["B"], ["run"] = ["v"], ["move"] = ["o"]
+    };
+    /// <summary>Whether the player holds a controller now.</summary>
+    public static bool Pad;
     private readonly record struct Piece(string Word, string Key, float Width, bool Glued);
 
     private static List<List<Piece>> Break(string text, float size, float width)
@@ -79,7 +86,7 @@ internal sealed class Ink
         {
             var pieces = new List<Piece>();
             if (word == "~") { rows[^1].Add(new("", "", size * 1.5f, true)); x += size * 1.5f; continue; }
-            if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && Keys.TryGetValue(word[1..end], out var keys))
+            if (word.StartsWith('[') && word.IndexOf(']') is > 0 and var end && (Pad ? Buttons : Keys).TryGetValue(word[1..end], out var keys))
             {
                 foreach (string key in keys) pieces.Add(new("", key, KeyWidth(key, size), false));
                 if (end + 1 < word.Length) pieces.Add(new(word[(end + 1)..], "", Lay(word[(end + 1)..], size).Width, true));
@@ -123,7 +130,7 @@ internal sealed class Ink
         }
     }
 
-    private static float KeyWidth(string key, float size) => key is "<" or ">" ? size * .86f : MathF.Max(size * 1.18f, Lay(key, size * .78f).Width + size * .62f);
+    private static float KeyWidth(string key, float size) => key is "<" or ">" ? size * .86f : key is "o" or "^" or "v" or "+r" or "+d" ? size * 1.18f : MathF.Max(size * 1.18f, Lay(key, size * .78f).Width + size * .62f);
 
     /// <summary>A key as a stamp: vermilion, a little worn, the letter in paper.</summary>
     public void Key(string key, float x, float y, float size, float strength)
@@ -137,6 +144,20 @@ internal sealed class Ink
             Hud.Panel(new(x, y, wide, high), new(default, Paper with { W = .92f * strength }, size * .075f, wide / 2));
             Hud.Fill(new(x + wide / 2 - size * .035f, y, size * .07f, high * .46f), Paper with { W = .92f * strength });
             return;
+        }
+        if (key is "o" or "^" or "v")
+        {
+            // A stick from above: the ring that it moves in, and the head.
+            float r = wide / 2, head = wide * (key == "v" ? .40f : .30f), up = key == "^" ? wide * .24f : 0; var ring = Paper with { W = .92f * strength };
+            Hud.Panel(new(x + .3f, y + .4f, wide, wide), new(new(0, 0, 0, .35f * strength), Radius: r)); Hud.Panel(new(x, y, wide, wide), new(default, ring, size * .075f, r));
+            Hud.Panel(new(x + r - head, y + r - head - up, head * 2, head * 2), new(Vermilion with { W = strength }, Radius: head)); return;
+        }
+        if (key is "+r" or "+d")
+        {
+            float arm = wide / 3; var pale = Paper with { W = .92f * strength }; var red = Vermilion with { W = strength };
+            Hud.Fill(new(x + .4f, y + arm + .5f, wide, arm), new(0, 0, 0, .35f * strength)); Hud.Fill(new(x + arm + .4f, y + .5f, arm, wide), new(0, 0, 0, .35f * strength));
+            Hud.Fill(new(x, y + arm, wide, arm), pale); Hud.Fill(new(x + arm, y, arm, arm), pale); Hud.Fill(new(x + arm, y + arm * 2, arm, arm), pale);
+            Hud.Fill(key == "+r" ? new(x + arm * 2, y + arm, arm, arm) : new(x + arm, y + arm * 2, arm, arm), red); return;
         }
         Hud.Image(new(x - .4f, y - .2f, wide + 1.4f, high + 1.4f), Strokes.Stamp, tint: new(0, 0, 0, .4f * strength));
         Hud.Image(new(x, y, wide, high), Strokes.Stamp, tint: Vermilion with { W = strength });

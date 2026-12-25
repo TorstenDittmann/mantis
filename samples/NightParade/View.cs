@@ -38,7 +38,7 @@ public sealed partial class ProjectGame
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), blend);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), blend);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
             if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
             if (h.Act == Act.Thrown)
@@ -57,7 +57,7 @@ public sealed partial class ProjectGame
             Scene.Batches.Clear(); Weight.Begin();
             var front = Vector3.Normalize(pose.Target - pose.Eye); var right = Vector3.Normalize(Vector3.Cross(front, Vector3.UnitY)); var up = Vector3.Cross(right, front);
             _canvas.Begin(pose.Eye, front, blend, time);
-            _air.Draw(_canvas, game); Weight.Of("air", Scene);
+            Later.Come(game); _air.Draw(_canvas, game); Weight.Of("air", Scene);
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
@@ -77,13 +77,13 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
-            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
+            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) Cats.Draw(game, _canvas); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
-            _air.Cover(_canvas); Weight.Of("cover", Scene);
+            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("arms and words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;
@@ -123,7 +123,7 @@ public sealed partial class ProjectGame
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(ape.Heart + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); Weight.Of("ape", Scene);
+            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }

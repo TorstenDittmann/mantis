@@ -34,6 +34,8 @@ internal sealed class Basket : Hunt
 
     internal sealed class Now { public Wake.Guest? Girl; public readonly Kawauso Thief = new(); public bool Caught; public bool Mine, Hers; public int In = 7, Run, Wait, Ticks, Pick = -1, Stuck, Aside, Tries, Laid = -1; public Vector3 Was; public readonly List<Vector3> Lost = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>Whether the hunter has the basket in both arms.</summary>
     public static bool Carries(ProjectGame w) => w.Running is Basket && Of(w).Mine;

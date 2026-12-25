@@ -25,7 +25,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         _shelf.Follow(game);
         Scroll.Aspect = aspect;
         var h = game.Hunter; long now = game.Tick; var hud = _ink.Hud;
-        hud.Begin(aspect);
+        Ink.Pad = game.OnController || Show.Pad; hud.Begin(aspect);
         float w = hud.Width, l = hud.Height, pass = Math.Clamp(now - _was, 0, 30) / 60f; _was = now;
         _ink.Axis = w / 2;
         if (now < _lineAt || now < _voiceAt) (_line, _voice, _ask) = ("", "", "");
