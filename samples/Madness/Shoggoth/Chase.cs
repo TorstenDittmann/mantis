@@ -49,12 +49,14 @@ internal sealed class Chase : Place
     // ---- The roof
 
     private readonly int[] _fuse = [-1, -1, -1]; public readonly int[] Fell = [-1, -1, -1];
-    public const float Fuse = 2.4f;
+    /// <summary>Seconds until a charge goes off. Whoever was buried or caught here gets a longer one.</summary>
+    public float Fuse { get; private set; } = 2.8f;
     public static Vector3 Arch(int i) => Burrows.Out.At(Burrows.Arches[i]);
     /// <summary>The number of the arch that shut the tunnel behind the player, or -1.</summary>
     public int Shut { get; set; } = -1;
     public void Offer(World world)
     {
+        Fuse = 2.8f + .4f * Math.Min(world.Again, 4);
         for (int k = 0; k < 3; k++) { int i = k; world.Level.Add(new($"arch-{i}", Arch(i) + Scale(Burrows.Out.Right(Burrows.Arches[i]), 1.9f) + new Vector3(0, 1.4f, 0), "Push dynamite into the crack", w => { _fuse[i] = (int)(Fuse * 60); w.Say("fuse", Arch(i), who: $"arch-{i}"); }) { Hold = .6f, Grip = "strike", Reach = 2.6f }); }
     }
     private void Charges(World world)
@@ -134,7 +136,7 @@ internal sealed class Chase : Place
         // A torch that comes from the side draws every edge of what is cut into them.
         if (world.Hero.Lit) foreach (var sign in _signs) { var at = sign.Model.Translation; var to = at - sight.Eye; float far = to.Length(); if (far > 17 || Vector3.Dot(to, sight.Forward) < 0) continue; Vector3 x = Vector3.Normalize(new(sign.Model.M11, sign.Model.M12, sign.Model.M13)), face = new(sign.Model.M31, sign.Model.M32, sign.Model.M33); if (Vector3.Dot(face, to) > 0) continue; sight.Lights.Add(LocalLight.Point(at + x * (Vector3.Dot(x, to) > 0 ? -1.25f : 1.25f) + face * .42f + new Vector3(0, .9f, 0), new Vector3(1, .82f, .60f) * (1.5f * Math.Clamp((17 - far) / 4, 0, 1)), 3.2f) with { Scatter = 0, Specular = .4f }); }
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
-        _roof.Draw(scene, sight, Fell, _fuse, Shut, Broke);
+        _roof.Draw(scene, sight, Fell, _fuse, Shut, Fuse, Broke);
     }
 }
 

@@ -61,10 +61,10 @@ internal static class Flights
             // The thin wet cloud gets into the engines of whoever flies in it, first in the nose, then on the left.
             if (high && starved == 0 && z < -2750) { starved = 1; fly.Fail(w, 0, 1); } else if (high && starved == 1 && !calls && z < -3050) { starved = 2; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); }
             // Where it is darkest it is still for a moment, and he calls once more. Somebody answers, and it is not Lake. After that nobody says anything.
-            if (!calls && z < -3340) { calls = true; w.Speak(LinesFly.Answer); }
+            if (!calls && z < -3340) { calls = fly.Quiet = true; w.Speak(LinesFly.Answer); }
             yield return w.After(.25f);
         }
-        (fly.Icing, fly.Cloud, fly.Sun, fly.Rock, fly.Air.More) = (0, 0, .6f, null, null); w.Blow(Opened(fine), 3.5f);
+        (fly.Icing, fly.Cloud, fly.Sun, fly.Rock, fly.Air.More) = (0, 0, .6f, null, null); w.Blow(Opened(fine), 3.5f); fly.Quiet = false;
     }
     private static Air Opened(Air air) => air with { Wind = new(5, 2), Gusts = .15f, Cloud = .22f, Snow = 0, Drift = .06f, Mist = 0, Dark = .28f, Lid = 0, SunHeight = 5 };
 
@@ -77,10 +77,10 @@ internal static class Flights
     }
     private static void Weather(World w, Fly fly, Air fine)
     {
-        float inside = Tempest.Inside(fly.At), still = Tempest.Still(fly.At), night = Tempest.Night(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick); (fly.Icing, fly.Sun) = (.050f * MathF.Max(0, thick - .42f), 0);
+        float inside = Tempest.Inside(fly.At), still = Tempest.Still(fly.At), night = Tempest.Night(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick), late = Range.Smooth(-3300, -3450, fly.At.Z); (fly.Icing, fly.Sun) = (.050f * MathF.Max(0, thick - .42f), 0);
         // The frost on the glass grows with the dark, and not with the core in which one happens to be. The same is true for the light: it goes out once.
         fly.Cloud = inside * (.16f + .34f * night) * (1 - .4f * low);
-        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = (.3f + .6f * inside) * (1 - .7f * still), Cloud = .28f, Snow = .22f * inside + .30f * core * night * night, Drift = .03f + .07f * inside + .7f * low * (1 - .5f * night), Mist = .045f * low + .06f * inside * night, Lid = Range.Smooth(0, .4f, night), Dark = MathF.Min(1, 1.05f * night), SunHeight = fine.SunHeight + (6 - fine.SunHeight) * night }, .6f);
+        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = (.3f + .6f * inside) * (1 - .7f * still), Cloud = .28f, Snow = .22f * MathF.Max(inside, night) + .30f * MathF.Max(core, late) * night * night, Drift = .03f + .07f * inside + .7f * low * (1 - .5f * night), Mist = .045f * low + .06f * inside * night, Lid = Range.Smooth(0, .4f, night), Dark = MathF.Min(1, 1.05f * night), SunHeight = fine.SunHeight + (6 - fine.SunHeight) * night }, .6f);
     }
 
     // ---- Chapter 7: over the pass
