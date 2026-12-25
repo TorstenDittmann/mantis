@@ -9,7 +9,7 @@ namespace MantisProject;
 /// <summary>What grows on a man's face.</summary>
 internal enum Beard { None, Stubble, Moustache, Walrus, Short, Full }
 
-/// <summary>Who wears what. Faces are in Art/people/faces.py.</summary>
+/// <summary>Who wears what. Faces are in Art/people/heads.py.</summary>
 /// <param name="Coat">Colour of the canvas, in linear light.</param>
 internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
 {

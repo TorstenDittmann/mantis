@@ -24,11 +24,12 @@ Everything is made by us: the shapes and the inside of the ice in `Ice/`, the sh
 
 ## People
 
-The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their heads are our own from the skull to the teeth: [form.py](Art/people/form.py) holds them as numbers, and `faces.py` says which numbers make which man. Their clothes, hair, loads, tools, skins, eyes and every movement are our own too, and their cloth comes from [the foundry](Art/foundry/README.md). One source lies underneath, CC0.
+The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their clothes, hair, lashes, loads, tools, skins, eyes, every movement, and the folds of every face are our own, and their cloth comes from [the foundry](Art/foundry/README.md). These sources lie underneath, all CC0.
 
 | Source | In the game |
 | --- | --- |
-| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body below the clothes, Lake's bare arms, and the skeleton |
+| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body, skeleton, and the shape of the teeth and the eyeballs |
+| [Face units](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) | how a face moves |
 
 ## Story
 
