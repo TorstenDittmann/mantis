@@ -9,6 +9,9 @@ using static System.MathF;
 
 namespace MantisProject.Tale;
 
+using Bone = Mantis.Rendering.Bone;
+using Limbs = MantisProject.Blade.Limbs;
+
 /// <summary>Everybody who walks in the last row: lanterns that nobody carries, umbrellas on one leg, somebody from the pond, two from the marsh, old people, and her with the neck.</summary>
 internal sealed class ParadePicture
 {
@@ -56,12 +59,43 @@ internal sealed class ParadePicture
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
                     float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, (1.31f - .16f * bows) * tall, 0) + a.Ahead * (.035f + .34f * bows)), Vector4.One)); break;
                 case Parade.Kind.Neck: Long(n, a, feet, canvas); break;
+                case Parade.Kind.Wet: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, looks > .3f ? canvas.Eye : null, Bow: .22f + .2f * bows, Holds: true, Ragged: true, Years: .4f)); Arms(n, a, feet, went, canvas); break;
             }
         }
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));
     }
     /// <summary>How far somebody has to turn the head to see the hunter, in radians to the left.</summary>
     private static float Behind(Canvas canvas, Vector3 feet, Vector3 ahead) { var to = canvas.Eye - feet; return IEEERemainder(Atan2(to.X, to.Z) - Atan2(ahead.X, ahead.Z), Tau); }
+
+    // ---------------------------------------------------------------- those with the arms
+
+    /// <summary>A wet sleeve along +Z, one long: closed over the shoulder, wide at its hem, and its lower edge hangs.</summary>
+    private static readonly Homes.House Sleeve = new("parade-sleeve", (m, _, _) => m.Sheet(Homes.Looks.Indigo, (u, v) =>
+    {
+        float a = u * Tau, z = -.17f + 1.09f * v, r = (.088f + .036f * v * v) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
+    }, 30, 14, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)), .4f);
+    private readonly Dictionary<int, (Bone[] Bones, SkinPose Pose)> _arms = []; private static readonly float[] Slack = Blade.Curls.Of("loose"), Spread = Blade.Curls.Of("flat"), Fist = Blade.Curls.Of("wring");
+    /// <summary>Their arms are so long that the fingers drag along the road. One of them lies across the way: the palm is up, and it opens and closes.</summary>
+    private void Arms(Parade.Now n, Parade.Walker a, Vector3 feet, float went, Canvas canvas)
+    {
+        var place = Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z)) * Matrix4x4.CreateTranslation(feet); float step = went / Parade.Pace * 60 / Parade.Beat * PI + a.Seed; bool bars = n.Row == 1 && n.Hand >= 0 && MathF.Abs(Parade.Waits[n.Hand] - a.Back) < .1f && a.Side < 0;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            // X points away from the body here, on both sides. One of the two arms is mirrored.
+            var hangs = new Vector3(.25f, .26f + .03f * Sin(step + side), -.12f + .13f * Sin(step + side)); var turn = Limbs.Facing(new(0, -1, -.25f), new(1, 0, .15f)); var curl = Slack; float size = 1.30f; var shoulder = new Vector3(.125f, 1.245f, -.015f);
+            if (side < 0 && bars)
+            {
+                float t = Mantis.Core.Easing.Smooth(float.Lerp(n.OutBefore, n.Out, canvas.Blend)), fist = Mantis.Core.Easing.Smooth(float.Lerp(n.FistBefore, n.Fist, canvas.Blend)), high = float.Lerp(n.LevelBefore, n.Level, canvas.Blend); var over = new Vector3(.93f, high + .012f * Sin(canvas.Time * 1.1f), .06f);
+                hangs = Vector3.Lerp(hangs, over, t) + new Vector3(0, 0, .28f * Sin(t * PI)); turn = Quaternion.Slerp(turn, Limbs.Facing(new(1, .05f + .22f * fist, .04f), new(0, -1, .1f)), t); curl = new float[Blade.Curls.Size]; for (int i = 0; i < curl.Length; i++) curl[i] = float.Lerp(Slack[i], float.Lerp(Spread[i], Fist[i], fist), t);
+            }
+            int key = a.Seed * 2 + (side > 0 ? 1 : 0); if (!_arms.TryGetValue(key, out var arm)) _arms[key] = arm = ([.. Yokai.Drowned.Arm.Bones], Yokai.Drowned.Arm.CreatePose(SkinningMode.Gpu)); var flip = Matrix4x4.CreateScale(side, 1, 1);
+            Yokai.Drowned.Bend(arm.Bones, hangs, turn, shoulder, curl, size); arm.Pose.SetLocal(arm.Bones); arm.Pose.AddTo(canvas.Scene, flip * place, new(a.Seed % 5, 1, 0, 0));
+            // The sleeve ends above the elbow, because it was made for somebody with other arms.
+            var top = arm.Bones[0]; var elbow = top.Translation + Vector3.Transform(arm.Bones[1].Translation * size, top.Rotation); var way = elbow - top.Translation; float far = way.Length(); way /= far; var back = Vector3.Normalize(new Vector3(0, .2f, -1) - way * Vector3.Dot(new(0, .2f, -1), way));
+            Sleeve.Draw(canvas, Matrix4x4.CreateScale(1, 1, far * 1.02f) * Matrix4x4.CreateWorld(top.Translation, -way, back) * flip * place, moves: true, light: .30f);
+        }
+        if (bars && n.Gave == "open" || n.Gave != "" && a.Seed == 23) { var dip = Matrix4x4.CreateRotationZ(2.6f + .5f * Sin(canvas.Time * 2.2f)) * Matrix4x4.CreateTranslation(-.34f, .32f, .1f) * place; if (n.Gave == "open") Coast.Pier.Open.Draw(canvas, dip, moves: true); else Coast.Pier.Whole.Draw(canvas, dip, moves: true); }
+    }
 
     // ---------------------------------------------------------------- her with the neck
 
@@ -74,7 +108,7 @@ internal sealed class ParadePicture
         float far = Vector3.Distance(collar, head); var up = collar + new Vector3(0, .10f + .34f * Min(1.6f, far * .5f), 0); var down = head - look * (.35f + .10f * far) + new Vector3(0, -.10f + .12f * far, 0); var side = Exact.Right(a.Ahead);
         for (int i = 1; i <= 7; i++) { float t = i / 8f, s = 1 - t; var p = collar * (s * s * s) + up * (3 * s * s * t) + down * (3 * s * t * t) + head * (t * t * t); way.Add(p + side * (.13f * far * Sin(t * Tau) * Sin(canvas.Time * .5f + a.Seed))); }
         way.Add(head); var crown = Vector3.Normalize(Vector3.UnitY - look * Vector3.Dot(Vector3.UnitY, look) + new Vector3(0, .25f, 0)); if (far < .9f) way.RemoveRange(2, 7);
-        _neck.Draw(canvas, way, crown, look, [], 1, 1); LongNeckShow.Head(canvas, _neck.Top, true, n.In || n.Asks);
+        _neck.Draw(canvas, way, crown, look, [], 1, 1); LongNeckShow.Head(canvas, _neck.Top, true, n.In || n.Asks, true);
     }
 
     /// <summary>The basket that begging monks once wore over the whole head, with a window in front. Its rim is at 0.</summary>
