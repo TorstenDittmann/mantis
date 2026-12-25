@@ -63,7 +63,7 @@ internal sealed class Likeness
         ["sada"] = new(false, 1.04f, new(.028f, .036f, .070f, .72f), new(.32f, .33f, .36f, 0), new(3, .030f, .2f, 0), new(.115f, .030f, .024f, .66f), 0.93f, 1f, 0.93f, 1.04f),
         ["wife"] = new(false, 1.01f, new(.075f, .090f, .070f, .86f), new(.155f, .155f, .120f, 0), new(1, .018f, .9f, 0), new(.14f, .085f, .035f, .80f), 1f, 1f, 1.03f, 0.97f),
         // Flour lies on the shoulders of the miller, and his daughter wears what was her mother's, cut down.
-        ["miller"] = new(true, 1.10f, new(.215f, .205f, .185f, .88f), new(.30f, .29f, .265f, 0), new(1, .030f, .9f, 0), new(.060f, .062f, .070f, .84f), .95f, .98f, .95f, 1.05f),
+        ["miller"] = new(true, 1.10f, new(.082f, .086f, .092f, .88f), new(.165f, .158f, .142f, 0), new(1, .030f, .9f, 0), new(.060f, .062f, .070f, .84f), .95f, .98f, .95f, 1.05f),
         ["suzu"] = new(false, .77f, new(.075f, .115f, .175f, .84f), new(.36f, .37f, .36f, 0), new(4, .028f, .6f, 0), new(.21f, .10f, .040f, .80f), .96f, 1.20f, 1.02f, .97f),
         // He has walked with his tea box all his life, and has become thin over it.
         ["shichi"] = new(true, 1.02f, new(.105f, .125f, .070f, .84f), new(.060f, .070f, .045f, 0), new(2, .024f, .7f, 0), new(.16f, .12f, .07f, .82f), .95f, 1.0f, .93f, 1.06f),
@@ -101,7 +101,7 @@ internal sealed class Likeness
         return new([.. parts], [.. from.Bones], []);
     }
     // Beside the neck the skin goes down under the cloth, so that it closes the collar from within and never comes through.
-    private static Vertex[] Sunk(Mesh m) => [.. m.Vertices.Select(v => { float x = Math.Clamp((MathF.Abs(v.Position.X) - .040f) / .045f, 0, 1); return v with { Position = v.Position - v.Normal * (.003f + .013f * x * x * (3 - 2 * x)) }; })];
+    private static Vertex[] Sunk(Mesh m) => [.. m.Vertices.Select(v => { float x = Math.Clamp((MathF.Abs(v.Position.X) - .022f) / .040f, 0, 1); return v with { Position = v.Position - v.Normal * (.003f + .013f * x * x * (3 - 2 * x)) }; })];
     // The breast below the collar is all that shows of a throat. The shoulders would come through the cloth.
     private static uint[] Only(Mesh m, Func<Vertex, bool> keep) => [.. m.Indices.ToArray().Chunk(3).Where(t => t.All(i => keep(m.Vertices[(int)i]))).SelectMany(t => t)];
     // Red says how open a place is, which plain materials take as their tint.
@@ -143,17 +143,17 @@ internal sealed class Likeness
             {
                 var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float t = k / (Points - 1f), w = wide * slim * (.8f + .4f * tint) * (1 - .55f * t) * (k == 0 && !tail ? .22f : 1) * (t > .99f ? .18f : 1);
                 // A lock is bent like a gutter turned over, so that light runs along its middle.
-                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (u * u * w * .16f - (tail ? -.0006f : .0022f * (1 - t))), Vector3.Normalize(up + side * (u * .26f)), new(tint, Age(lines[s][0]), 0, 1), new(a / (Across - 1f), t))); from.Add(s * Points + k); }
+                for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) - up * (u * u * w * .16f - (tail ? -.0006f : .0022f * (1 - t))), Vector3.Normalize(up + side * (u * .14f)), new(tint, Age(lines[s][0]), 0, 1), new(a / (Across - 1f), t))); from.Add(s * Points + k); }
                 if (count++ > 0) for (int a = 0; a + 1 < Across; a++) { uint q = (uint)(at.Count - 2 * Across + a), r = q + Across; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
             }
         }
         // Below them lies a dark cap of wide smooth bands, so that no light and no skin comes through.
         if (!tail) for (int s = 0; s < order.Count(); s++)
         {
-            if (Way(lines[s]) < .035f) continue; int count = 0; float tint = rows[s * Points].UV.X;
+            if (Way(lines[s]) < .035f) continue; int count = 0; float tint = rows[s * Points].UV.X; float slim = Math.Clamp(Way(lines[s]) / .13f, .28f, 1); slim *= slim > .9f ? 1 : slim;
             for (int k = 0; k < Points - 2; k += k == 0 ? 2 : 3)
             {
-                var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float w = wide * 1.9f * (1 - .5f * k / Points) * (k == 0 ? .35f : 1);
+                var p = lines[s][k]; var way = Vector3.Normalize(lines[s][Math.Min(k + 1, Points - 1)] - lines[s][Math.Max(k - 1, 0)]); var up = rows[s * Points + k].Normal; up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var side = Vector3.Cross(up, way); float w = wide * slim * 1.9f * (1 - .5f * k / Points) * (k == 0 ? .35f : 1);
                 for (int a = 0; a < Across; a++) { float u = a - 1; at.Add(new(p + side * (u * w / 2) + up * (.0002f - u * u * w * .06f), up, new(tint, Age(lines[s][0]), 1, 1), new(a / (Across - 1f), k / (Points - 1f)))); from.Add(s * Points + k); }
                 if (count++ > 0) for (int a = 0; a + 1 < Across; a++) { uint q = (uint)(at.Count - 2 * Across + a), r = q + Across; ix.AddRange([q, q + 1, r + 1, q, r + 1, r]); }
             }
@@ -199,7 +199,7 @@ internal sealed class Likeness
     public void Body(Canvas canvas, in Matrix4x4 at, float breath, bool sits, float stride = 0, float far = 0, float bow = 0)
     {
         var own = Outfits[_model.Name]; var place = Matrix4x4.CreateScale(Tall * own.Wide, Tall, Tall * (1 + own.Wide) / 2) * at; int which = (sits ? 0 : 1) + (Vector3.Distance(canvas.Eye, at.Translation + new Vector3(0, 1, 0)) < 2.4f ? 0 : 2); var model = _model.Bodies[which].Value; Bone[] bones = [.. model.Bones]; int B(string name) => model.FindBone(name); int neck = B("neck"), head = B("head"), chest = B("chest"), spine = B("spine");
-        bones[chest] = bones[chest] with { Translation = bones[chest].Translation + new Vector3(0, .0016f, .0010f) * breath, Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * .04f, -.012f * breath + bow * .5f, 0) }; bones[spine] = bones[spine] with { Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * .04f, .004f * breath + bow * .5f, 0) };
+        bones[chest] = bones[chest] with { Translation = bones[chest].Translation + new Vector3(0, .0016f, .0010f) * breath, Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), -.012f * breath + bow * .5f, 0) }; bones[spine] = bones[spine] with { Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), .004f * breath + bow * .5f, 0) };
         if (far > 0)
         {
             float a = stride * Tau; foreach (var (side, s) in new[] { (".L", 1f), (".R", -1f) }) { float swing = Sin(a) * s, lift = MathF.Max(0, Cos(a) * s); int thigh = B("thigh" + side), knee = B("knee" + side), foot = B("foot" + side); bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -far * (.24f * swing + .10f * lift)) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, far * (.40f * lift + .06f)) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, far * (.14f * swing - .16f * lift)) }; }
@@ -227,7 +227,7 @@ internal sealed class Likeness
             }
         }
         var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn }; var now = Worlds(bones);
-        var pose = _bodies[which] ??= model.CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); for (int i = 0; i < pose.Meshes.Count; i++) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, Vector4.One)]) { Passes = model.Parts[i].Name switch { "silk" => RenderPass.Color, "shade" => RenderPass.Shadow, _ => RenderPass.Both } });
+        var pose = _bodies[which] ??= model.CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); for (int i = 0; i < pose.Meshes.Count; i++) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, Vector4.One)]) { Passes = model.Parts[i].Name switch { "shade" => RenderPass.Shadow, "left" or "right" or "tail" => RenderPass.Both, _ => RenderPass.Color } });
         // The palms lie in each other in front of the belt. What somebody holds stands on them.
         var palms = (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + Vector3.Lerp(new(0, .012f, .062f), new(0, .072f, .024f), Lift); Held = Matrix4x4.CreateRotationX(-.75f * Math.Clamp(Lift * 5 - 4, 0, 1)) * Matrix4x4.CreateTranslation(palms) * place;
         // The head was made on a standing body, so it is moved to where the neck is now.
@@ -258,7 +258,7 @@ internal sealed class Likeness
         var bones = _bones[level] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
-        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "bristles" => RenderPass.Color, _ => RenderPass.Both } });
+        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "skin" or "hair" => RenderPass.Both, _ => RenderPass.Color } });
     }
 
     public static void Shows()

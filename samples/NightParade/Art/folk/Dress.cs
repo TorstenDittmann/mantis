@@ -48,7 +48,7 @@ static class Dress
     /// <summary>The clothes with hands and feet, as they are in a talk, and light ones for people at a table or in a street.</summary>
     public static void Write(string path, (string, int, Vector3)[] joints, List<Part> parts)
     {
-        Glb.Write(path + ".glb", joints, parts); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 9000, "left" or "right" => 1500, "sock" or "tabi" => 400, "belt" => 1500, "knot" => 700, "cord" => 800, "comb" => 900, _ => 100_000 })));
+        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 22000, "left" or "right" => 7500, "sock" or "tabi" => 1400, "belt" => 8000, "knot" => 4000, "cord" => 3000, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 9000, "left" or "right" => 1500, "sock" or "tabi" => 400, "belt" => 1500, "knot" => 700, "cord" => 800, "comb" => 900, _ => 100_000 })));
     }
 
     /// <summary>Her hair behind the tie: it hangs over the collar and down her back, thin at the end. Rows of points, as in Mane.</summary>
