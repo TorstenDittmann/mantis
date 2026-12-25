@@ -74,7 +74,7 @@ public sealed partial class ProjectGame
             _land.Pour(_canvas, game);
             _air.Finish(_canvas, game);
             _canvas.End();
-            if (game.Chapter == Chapter.Free) Yokai.MillersDaughter.DrawPond(game, _canvas);
+            if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); }
             _air.Cover(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); }
             return Scene;

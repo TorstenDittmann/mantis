@@ -31,13 +31,18 @@ internal sealed class MillersDaughter : Hunt
     {
         string now = w.Fact("hunt.mill");
         if (now == "asked") w.Facts["mill.asked"] = "1";
+        if (now is "killed" or "bound" or "settled" && w.Fact("mill.paid") == "")
+        {
+            int mon = Tale.Town.Owed(w); w.Facts["mill.paid"] = "1"; if (mon > 0) Tale.Town.Pay(w, mon);
+            return mon switch { 0 => "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.", 40 => "He counts forty mon into your hand, and does not look at the water.", _ => "He counts twenty mon into your hand, and then he counts them again." };
+        }
         return now switch
         {
             "killed" => "“It is quiet now. Yes. The wheel? The wheel stands. It will rain some day.”",
             "bound" => "“You carry it about with you? Good. Far away, I hope.”",
             "settled" => "“It turns. She brings it cucumbers, and I ... I count the bags.”",
             _ when w.Fact("mill.sign.wheel") != "" => "“So you have read my tallies. A dry summer. One says a great deal in a dry summer, to anybody who asks.”",
-            _ => "“Something in the pond bows to my girl. Every evening, like to a lady. I pay forty mon, and I do not want to hear what it says.”"
+            _ => "“Something in the pond bows to my girl. Every evening, like to a lady. I will pay, and I do not want to hear what it says.”"
         };
     }
     public static string Suzu(ProjectGame w)
