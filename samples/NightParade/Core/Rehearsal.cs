@@ -73,6 +73,8 @@ public sealed partial class ProjectGame
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),
         ("umbrellas:see@14.5", false, [20]),
+        ("temple:down@20.5", false, [20]),
+        ("temple:sing@20.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
