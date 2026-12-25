@@ -16,7 +16,7 @@ internal sealed class Cottage
     public Cottage(Townhouse house, Vector3 at, float turn, Action<Maker, Maker>? dress = null, Func<float, float, float>? warm = null)
     {
         var h = House = house; At = new() { House = null!, At = at with { Y = 0 }, Turn = turn }; Middle = At.On(0, 0, 0); _round = Sqrt(h.X * h.X + h.Z * h.Z) + 1; int name = h.Seed; float eave = h.Z + 1.02f, side = h.X + .62f;
-        Lazy<(Maker Shell, Maker Fine, Maker Day, Maker Night)> Build(bool coarse) => new(() =>
+        Draft<(Maker Shell, Maker Fine, Maker Day, Maker Night)> Build(bool coarse) => new(() =>
         {
             Maker shell = new(), fine = new(), day = new(), night = new(); h.Coarse = coarse; h.Build(shell, fine, day, night);
             // The leaf that is open has been pushed behind the other one.
