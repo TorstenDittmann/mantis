@@ -10,20 +10,22 @@ namespace MantisProject.Tale;
 /// <summary>
 /// The last row of the night parade. One walks in the middle of it, between two files, down the road before the teacher's hut. There is one rule, and nobody says it: walk as those beside you walk.
 /// They go some steps and stand, and before they stand every lantern is lifted. Whoever moves while they stand hears first only their own feet. Then a head turns, then all of them, and then one is asked.
-/// Nothing in it needs fast fingers. Facts: "parade.asked" is what one answered: board, name or nobody. "parade.row" is passed, or late when they were further down before one was at their front.
+/// The second row is wet. Their arms hang down to the road, and one of them lays itself across the way with an open hand. It opens and closes, as slowly as somebody asleep breathes. A fist holds nothing:
+/// then one goes past. Whoever walks into the open hand is held for a while. Who gives it a ladle without a bottom has peace, because it has something to do until the morning.
+/// Nothing in it needs fast fingers. Facts: "parade.asked" is what one answered: board, name or nobody. "parade.row" and "parade.wet" are passed, or late when they were further down before one was at their front. "parade.held" is how often a hand held one, "parade.gave" the ladle that it got.
 /// </summary>
 internal sealed class Parade : Hunt
 {
     public override string Id => "parade";
     public override string Title => "The last night";
     public override Place Where => Isle.Of("hermit");
-    public override Step[] Steps { get; } = [new("row", Row)];
+    public override Step[] Steps { get; } = [new("row", w => Row(w, 0)), new("wet", w => Row(w, 1))];
     /// <summary>Only from the studio, until there is more of it than one row.</summary>
     public override bool Ready(ProjectGame w) => false;
 
     // ---------------------------------------------------------------- who walks
 
-    internal enum Kind { Lamp, Kasa, Kappa, Armour, Neck, Person }
+    internal enum Kind { Lamp, Kasa, Kappa, Armour, Neck, Person, Wet }
     internal sealed class Walker(Kind kind, float side, float back, int seed, string id = "")
     {
         public readonly Kind Kind = kind; public readonly float Side = side, Back = back; public readonly int Seed = seed; public readonly string Id = id;
@@ -35,11 +37,23 @@ internal sealed class Parade : Hunt
 
     internal sealed class Now
     {
-        public readonly Walker[] All =
+        /// <summary>Which row this is, from the end of the parade: 0 is the last.</summary>
+        public int Row; public float From = First; public Walker[] All = Last();
+        /// <summary>They go so many ticks and stand so many. Each row has its own beat.</summary>
+        public int Goes => Row == 0 ? 250 : 210; public int Stands => Row == 0 ? 130 : 170;
+        public static Walker[] Last() =>
         [
             new(Kind.Lamp, -.80f, 0, 1), new(Kind.Armour, 1.15f, .5f, 12), new(Kind.Kasa, -.85f, 1.5f, 5), new(Kind.Person, 1.10f, 1.9f, 4, "umeno/row"), new(Kind.Lamp, 1.12f, 3.1f, 7), new(Kind.Kappa, -.85f, 3.0f, 6), new(Kind.Person, -.80f, 4.5f, 8, "monk/row"), new(Kind.Neck, 1.12f, 4.7f, 9, "otama/row"),
             new(Kind.Lamp, -.86f, 5.9f, 11), new(Kind.Armour, 1.20f, 6.2f, 2), new(Kind.Kasa, -.88f, 7.3f, 10), new(Kind.Person, 1.10f, 7.6f, 13, "suma/row"), new(Kind.Lamp, -.82f, 8.7f, 14), new(Kind.Person, .55f, 9.6f, 15, "aged/row"),
         ];
+        /// <summary>The wet ones. Whoever stands at one of the three hands is on the left.</summary>
+        public static Walker[] Wet() =>
+        [
+            new(Kind.Lamp, .95f, 0, 1), new(Kind.Wet, -1.02f, 1.1f, 21, "drowned/wet1"), new(Kind.Kappa, 1.05f, 1.6f, 6), new(Kind.Wet, 1.10f, 2.9f, 22, "drowned/wet2"), new(Kind.Lamp, -.98f, 3.0f, 11), new(Kind.Wet, -1.02f, 4.1f, 23, "drowned/wet3"),
+            new(Kind.Lamp, 1.02f, 5.2f, 7), new(Kind.Wet, 1.08f, 6.3f, 24, "drowned/wet4"), new(Kind.Wet, -1.02f, 7.0f, 25, "drowned/wet5"), new(Kind.Lamp, -.95f, 8.6f, 14), new(Kind.Wet, 1.05f, 8.9f, 26, "drowned/wet6"), new(Kind.Wet, .55f, 9.6f, 15, "drowned/wet7"),
+        ];
+        /// <summary>The arm across the way: which of the three, how far it is out, how far it is closed, where in its breath it is, how long it still holds you, and how long you have pushed against it. Gave is what it got instead of you.</summary>
+        public int Hand = 2, Breath, Holds, Pushes, Caught; public float Out, OutBefore, Fist, FistBefore, Level = .98f, LevelBefore = .98f; public string Gave = "";
         /// <summary>How far the first of them is along the road, how fast, and where they are in their step. Lift is how high the lanterns are held.</summary>
         public float S, V; public int Clock, Ticks; public float Lift, Doubt, DoubtBefore; public bool In, Asks, Held; public int Heard, Off, Tall, Alone, Lost, Shown, Glance = -1, Since; public string Said = ""; public readonly HashSet<string> Used = [];
         /// <summary>Where the head on the long neck is, and where it wants to be.</summary>
@@ -85,15 +99,15 @@ internal sealed class Parade : Hunt
     // ---------------------------------------------------------------- how they go
 
     /// <summary>They go so many ticks and stand so many. The lanterns rise so long before they stand, and sink so long before they go.</summary>
-    internal const int Goes = 250, Stands = 130, Tells = 46; internal const float Pace = 1.05f, Long = 9.6f;
+    internal const int Tells = 46; internal const float Pace = 1.05f, Long = 9.6f;
     /// <summary>A step of theirs, in ticks. All of them put their feet down together.</summary>
     internal const int Beat = 42;
 
     private static void Walks(ProjectGame w, Now n)
     {
         foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows);
-        if (!n.Held) n.Clock++; int k = n.Clock % (Goes + Stands); bool goes = k < Goes && !n.Held; n.V += Math.Clamp((goes ? Pace : 0) - n.V, -.035f, .035f); n.S += n.V / 60;
-        bool up = k > Goes - Tells && k < Goes + Stands - Tells; if (!n.Held && k == Goes - Tells) w.Cue("paper", n.All[0].Feet + new Vector3(0, 1.4f, 0), .5f); n.Lift += ((up ? 1 : 0) - n.Lift) * .07f;
+        if (!n.Held) n.Clock++; int k = n.Clock % (n.Goes + n.Stands); bool goes = k < n.Goes && !n.Held; n.V += Math.Clamp((goes ? Pace : 0) - n.V, -.035f, .035f); n.S += n.V / 60;
+        bool up = k > n.Goes - Tells && k < n.Goes + n.Stands - Tells; if (!n.Held && k == n.Goes - Tells) w.Cue("paper", n.All[0].Feet + new Vector3(0, 1.4f, 0), .5f); n.Lift += ((n.Asks ? -1.9f : up ? 1 : 0) - n.Lift) * .07f; // for the question they hold the lanterns low, and she is lit from below
         bool falls = goes && k % Beat == Beat / 2 && n.V > .4f; float air = goes ? (k + Beat / 2) % Beat / (float)Beat : 0;
         foreach (var a in n.All)
         {
@@ -107,14 +121,14 @@ internal sealed class Parade : Hunt
             float to = a.Stares ? 1 : 0; a.Looks += (to - a.Looks) * .045f; a.Bows += ((n.Glance > 0 && a.Kind != Kind.Neck && Far(a.Feet, n.Head) < 4.6f ? 1 : 0) - a.Bows) * .06f;
         }
         // One hears the row as one foot: iron on this side, wood on that, and something wet.
-        if (falls) foreach (var a in n.All) if ((a.Seed + k / Beat) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, a.Kind == Kind.Lamp ? .15f : .45f);
+        if (falls) foreach (var a in n.All) if ((a.Seed + k / Beat) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, a.Kind == Kind.Lamp ? .15f : .45f);
     }
 
     /// <summary>The head on the long neck goes along with the row. Now and then it comes back over all of them, and looks.</summary>
     private static void Looks(ProjectGame w, Now n)
     {
-        var her = n.All.First(a => a.Kind == Kind.Neck); n.HeadBefore = n.Head; var h = w.Hunter; float s = n.S - her.Back;
-        var home = her.Feet + new Vector3(0, 1.475f, 0) + Scale(her.Ahead, .035f); if (n.S < First + Long + Shows && !n.Asks) { n.Head = n.HeadBefore = home; n.Sees = home + Scale(her.Ahead, 5); n.Glance = -1; return; } if (n.Shown == 0) n.Shown = n.Ticks; var goal = home; var sees = home + Scale(her.Ahead, 5);
+        if (n.All.FirstOrDefault(a => a.Kind == Kind.Neck) is not { } her) return; n.HeadBefore = n.Head; var h = w.Hunter; float s = n.S - her.Back;
+        var home = her.Feet + new Vector3(0, 1.475f, 0) + Scale(her.Ahead, .035f); if (n.S < n.From + Long + Shows && !n.Asks) { n.Head = n.HeadBefore = home; n.Sees = home + Scale(her.Ahead, 5); n.Glance = -1; return; } if (n.Shown == 0) n.Shown = n.Ticks; var goal = home; var sees = home + Scale(her.Ahead, 5);
         int k = (n.Ticks - n.Shown + 500) % 1020; n.Glance = -1; if (n.Asks || n.Said != "" && n.Since < 200) { goal = h.Eyes + Scale(Flat(h.Ahead), .95f) + new Vector3(0, .02f, 0); sees = h.Eyes; }
         else if (k > 560 && k < 1010) { float t = (k - 560) / 460f; n.Glance = k - 560; goal = On(n.S - her.Back - (Long - her.Back) * (.5f - .5f * SinCos(t * Math.Tau).Cos), .25f) + new Vector3(0, 1.95f + .35f * SinCos(t * Math.PI).Sin, 0); sees = n.In && Far(goal, h.Feet) < 6 ? h.Eyes : goal + Scale(her.Ahead, -4) - new Vector3(0, 1.6f, 0); }
         if (n.Head == default) n.Head = n.HeadBefore = home; var way = goal - n.Head; float far = Length(way), most = n.Asks ? 3.6f : 2.6f; n.Head += Scale(way, Math.Min(.05f, most / 60 / Math.Max(.01f, far))) + Scale(her.Ahead, n.V / 60 * .8f); n.Sees = n.Sees == default ? sees : Mix(n.Sees, sees, .06f);
@@ -122,9 +136,9 @@ internal sealed class Parade : Hunt
     /// <summary>How far every light around one has gone out.</summary>
     internal static float Lid(ProjectGame w, float blend) => w.Running is Parade ? Easing.Smooth(float.Lerp(Of(w).LidBefore, Of(w).Lid, blend)) : 0;
     /// <summary>Between two files one makes small steps, and whoever runs only runs into a back. While they stand there is no way through: one pushes against sleeves. And where they have begun to stare they close up.</summary>
-    internal static float Close(ProjectGame w, bool run) => w.Running is not Parade || Of(w) is not { In: true } n ? 1 : n.V < Pace * .5f ? .05f : (run ? .26f : w.Hunter.Crouched ? .62f : .43f) * (n.Doubt > .26f ? .8f : 1);
+    internal static float Close(ProjectGame w, bool run) => w.Running is not Parade || Of(w) is not { In: true } n ? 1 : n.V < Pace * .5f ? .05f : (run ? .26f : w.Hunter.Crouched ? .62f : n.Row == 1 ? .52f : .43f) * (n.Doubt > .26f ? .8f : 1);
     /// <summary>Whether her head is not where a head belongs.</summary>
-    internal static bool Out(Now n) => Length(n.Head - n.All.First(a => a.Kind == Kind.Neck).Feet - new Vector3(0, 1.475f, 0)) > .09f;
+    internal static bool Out(Now n) => n.All.FirstOrDefault(a => a.Kind == Kind.Neck) is { } her && Length(n.Head - her.Feet - new Vector3(0, 1.475f, 0)) > .09f;
     /// <summary>Whether that head sees the hunter just now. Then all of them bow, and whoever does not is seen.</summary>
     internal static bool Watched(ProjectGame w, Now n) => n.Glance > 40 && Length(n.Head - w.Hunter.Eyes) < 5.5f;
 
@@ -152,7 +166,53 @@ internal sealed class Parade : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; if (n.S == 0) return; Walks(w, n); if (!n.Asks) Judges(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
+        var n = Of(w); n.Ticks++; if (n.S == 0) return; Walks(w, n); Reaches(w, n); if (!n.Asks) Judges(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
+    }
+
+    // ---------------------------------------------------------------- the hand
+
+    /// <summary>Where the three hands wait, in metres behind the first of the row, and how long one of them is open and how long it is a fist.</summary>
+    internal static readonly float[] Waits = [1.1f, 4.1f, 7.0f]; private const int Opens = 140, Shut = 190, Curls = 34, Kept = 190;
+    /// <summary>Whether the hand lies across the way of the hunter now.</summary>
+    internal static bool Bars(Now n) => n.Row == 1 && n.Hand >= 0 && n.Gave != "open" && n.Out > .8f;
+    /// <summary>A fist holds nothing. There is time enough to see it and to go.</summary>
+    internal static bool Fists(Now n) => n.Fist > .85f;
+    private static void Reaches(ProjectGame w, Now n)
+    {
+        (n.OutBefore, n.FistBefore, n.LevelBefore) = (n.Out, n.Fist, n.Level); if (n.Row != 1) return; var h = w.Hunter; var (s, side) = Find(h.Feet); float at = n.Hand < 0 ? 0 : n.S - Waits[n.Hand];
+        bool near = n.Hand >= 0 && n.In && !n.Shuts && n.Gave != "open" && s > at - 3.4f && s < at + .5f; n.Out = Math.Clamp(n.Out + (near ? 1 / 70f : -1 / 80f), 0, 1);
+        // Whoever goes low finds it lower.
+        n.Level += Math.Clamp((h.Crouched ? .55f : .98f) - n.Level, -.012f, .012f);
+        if (n.Out < .05f && n.Hand >= 0 && s > at + .5f) { n.Hand--; n.Breath = 0; }
+        // While they stand, it waits as well.
+        if (n.V > Pace * .3f || n.Out < .9f && !Fists(n)) n.Breath = (n.Breath + 1) % (Opens + Shut); bool shut = n.Breath >= Opens || n.Holds > 0; n.Fist = Math.Clamp(n.Fist + (shut ? 1f : -1f) / Curls, 0, 1);
+        // The street behind you has something to do: it scoops, and the road does not become any drier.
+        if (n.Gave == "open" && n.Ticks % 170 == 0) w.Cue("wade", On(n.S - Waits[1], -.7f), .5f);
+        if (!Bars(n)) { n.Pushes = 0; n.Holds = 0; return; }
+        if (n.Holds > 0)
+        {
+            // It takes you along, exactly as fast as they go. Nobody is in a hurry.
+            n.Holds--; h.Feet = On(at - .30f, Math.Clamp(side, -.35f, .35f)); if (n.Holds == 0) { n.Breath = Opens - 1; n.Fist = 1; w.Cue("cloth", h.Eyes - new Vector3(0, .5f, 0), .5f); } return;
+        }
+        float ahead = s - (at - .34f); if (ahead <= 0 || ahead > .3f || Fists(n) && n.Breath < Opens + Shut - 12) { if (ahead <= 0) n.Pushes = Math.Max(0, n.Pushes - 1); return; }
+        // Up to the open hand and no further. Who only bumps into it feels wet fingers. Who pushes is taken by the wrist.
+        if (n.Pushes == 0) w.Cue("drip", h.Eyes - new Vector3(0, .5f, 0), 1); bool pushes = Dot(h.Feet - h.FeetBefore, Along(s).Ahead) > .004f; h.Feet = On(at - .34f, side); if (!pushes || ++n.Pushes < 40) return;
+        n.Pushes = 0; n.Holds = Kept; n.Caught++; n.Doubt = Math.Min(1, n.Doubt + .34f); h.Shake = MathF.Max(h.Shake, 1.4f); w.Cue("wade", h.Eyes - new Vector3(0, .5f, 0), .9f); w.Facts["parade.held"] = n.Caught.ToString();
+    }
+    /// <summary>Where the palm of that hand is.</summary>
+    internal static Vector3 Palm(Now n) => n.Hand < 0 ? default : On(n.S - Waits[n.Hand], .02f) + new Vector3(0, n.Level, 0);
+
+    public override IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        var n = Of(w); string has = w.Fact("coast.ladle"); if (!Bars(n) || n.Holds > 0 || has is not ("open" or "whole") || Fists(n)) yield break;
+        yield return new("parade.ladle", Palm(n), "Lay the ladle into the hand", g =>
+        {
+            n.Gave = has; w.Facts["parade.gave"] = has; w.Cue("wood", Palm(n), .7f);
+            if (has == "open") { w.Facts.Remove("coast.ladle"); n.Doubt = 0; w.Tell("The fingers close. The hand goes down to the road with it, and begins to scoop.", 300); return; }
+            // One that holds water is full at once, and they all know what to do with it.
+            n.Doubt = Math.Min(1, n.Doubt + .45f); w.Facts["coast.ladle"] = "wet"; w.Cue("splash", h_(w), 1); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, 1.2f); w.Tell("It is full at once. It is poured out over your feet, and it is full again.", 300);
+        }) { Reach = 2.4f };
+        static Vector3 h_(ProjectGame w) => w.Hunter.Feet;
     }
 
     // ---------------------------------------------------------------- the row
@@ -160,32 +220,40 @@ internal sealed class Parade : Hunt
     private static Func<bool> For(int ticks) { int t = 0; return () => ++t > ticks; }
     private const float First = 27, Down = 96, Shows = 13;
 
-    private static IEnumerable<Func<bool>> Row(ProjectGame w)
+    private static IEnumerable<Func<bool>> Row(ProjectGame w, int row)
     {
-        var n = Of(w); w.Facts.Remove("parade.asked"); w.Facts.Remove("parade.row"); if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = First + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20));
+        var n = Of(w); string name = row == 0 ? "row" : "wet"; w.Facts.Remove("parade.asked"); w.Facts.Remove("parade." + name); if (row == 1 || n.Row != row) { Games.Remove(w); n = Of(w); (n.Row, n.All) = (row, row == 0 ? Now.Last() : Now.Wet()); } n.From = row == 0 || w.Fact("parade.row") != "passed" ? First : Math.Max(First, Find(w.Hunter.Feet).S + 13); if (row > 0) n.Lid = n.LidBefore = 1; if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = n.From + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20));
         foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; }
         while (true)
         {
-            yield return () => n.Doubt >= 1 || n.S > First + Long + Down || Passed(w, n); if (n.Doubt < 1) break;
+            yield return () => n.Doubt >= 1 || n.S > n.From + Long + Down || Passed(w, n); if (n.Doubt < 1) break;
+            // The wet ones ask nothing. All their hands close, and it is dark.
+            if (n.Row == 1) { foreach (var x in Dims(w, n)) yield return x; continue; }
             // Everybody stands. The head comes down to where yours is.
             n.Held = n.Asks = true; n.Said = ""; n.Heard = 0; foreach (var a in n.All) a.Stares = true; w.Cue("bar-knock", w.Hunter.Feet, .8f); yield return For(70); w.Speak("“What do they call you?”", 100000);
             int t = 0; yield return () => n.Said != "" || ++t > 900; string said = n.Said == "" ? "nobody" : n.Said; w.Facts["parade.asked"] = said; n.Asks = false; n.Said = said; n.Since = 0;
             if (!n.Used.Add(said))
             {
                 // The same answer is good once. Then every light goes out, and they walk past on both sides, and not one of them touches you. When one sees again they are far down the road, and nearer to the town.
-                w.Speak("“We have had that one,” she says.", 170); yield return For(150); n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, 1); foreach (var a in n.All) a.Stares = false; yield return For(40);
-                for (int k = 0; k < 9; k++) { var at = w.Hunter.Feet + Scale(Right(w.Hunter.Ahead), k % 2 == 0 ? .8f : -.8f) + Scale(w.Hunter.Ahead, -2 + k * .5f); w.Cue(k % 3 == 0 ? "geta" : k % 3 == 1 ? "cloth" : "kappa-step", at, .9f); yield return For(17); }
-                n.S = Math.Min(First + Long + Down - 8, MathF.Max(n.S, Find(w.Hunter.Feet).S + Long + 17)); n.Clock = 0; n.V = 0; n.Doubt = 0; foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; a.Looks = a.LooksBefore = 0; } n.Head = default; n.Sees = default; n.Shown = 0; n.Used.Clear(); n.Lost++;
-                n.Held = false; n.Shuts = false; n.Said = ""; continue;
+                w.Speak("“We have had that one,” she says.", 170); yield return For(150); foreach (var x in Dims(w, n)) yield return x; continue;
             }
             w.Speak(said == "board" ? "“Buried,” she says to the others." : said == "name" ? "“That one is here,” she says." : "“Nobody,” she says, and looks for him.", 210);
             // Whoever is nobody is looked for once more, and sooner.
             n.Doubt = said == "nobody" ? .50f : 0; yield return For(150); foreach (var a in n.All) a.Stares = false; n.Held = false; yield return For(120); n.Said = "";
         }
         // Whoever comes out at the front has only the dark before them, and the next lights further down.
-        w.Facts["parade.row"] = Passed(w, n) ? "passed" : "late"; w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
+        bool passed = Passed(w, n); w.Facts["parade." + name] = passed ? "passed" : "late"; if (passed && row == 0) { w.Hunter.Lamp.Lit = false; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, .8f); yield return For(40); yield break; }
+        w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
-    private static bool Passed(ProjectGame w, Now n) => n.S > First + Long + 1 && Find(w.Hunter.Feet).S > n.S + 3.5f;
+    /// <summary>Every light goes out, they walk past on both sides, and one stands further behind.</summary>
+    private static IEnumerable<Func<bool>> Dims(ProjectGame w, Now n)
+    {
+        n.Held = true; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, 1); foreach (var a in n.All) a.Stares = false; yield return For(40);
+        for (int k = 0; k < 9; k++) { var at = w.Hunter.Feet + Scale(Right(w.Hunter.Ahead), k % 2 == 0 ? .8f : -.8f) + Scale(w.Hunter.Ahead, -2 + k * .5f); w.Cue(k % 3 == 0 ? "geta" : k % 3 == 1 ? "cloth" : "kappa-step", at, .9f); yield return For(17); }
+        n.S = Math.Min(n.From + Long + Down - 8, MathF.Max(n.S, Find(w.Hunter.Feet).S + Long + 17)); n.Clock = 0; n.V = 0; n.Doubt = 0; foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; a.Looks = a.LooksBefore = 0; } n.Head = default; n.Sees = default; n.Shown = 0; n.Used.Clear(); n.Lost++; (n.Hand, n.Out, n.OutBefore, n.Holds, n.Pushes) = (2, 0, 0, 0, 0);
+        n.Held = false; n.Shuts = false; n.Said = "";
+    }
+    private static bool Passed(ProjectGame w, Now n) => n.S > n.From + Long + 1 && Find(w.Hunter.Feet).S > n.S + 3.5f;
 
     // ---------------------------------------------------------------- the answer
 
@@ -217,8 +285,14 @@ internal sealed class Parade : Hunt
         var n = Of(w); var h = w.Hunter; if (n.Pick < 0) n.Pick = Environment.GetEnvironmentVariable("NIGHT_PICK") is { Length: 1 } own ? own[0] - (char)48 : (int)(random.Value() * 2.999f);
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .10, -.05, .05), LookY = Math.Clamp((pitch - h.Pitch) * .10, -.05, .05) }; }
         if (n.S == 0) return default; if (n.Asks) { var press = Sayings(w).ElementAt(n.Pick % Sayings(w).Count()).Press & (Interact | Reload | Use); return Look(n.Head, n.Heard > 130 && n.Ticks % 30 == 0 ? new(Held: press, Pressed: press) : default); }
-        var (s, _) = Find(h.Feet); int late = (int)(8 + 60 * (1 - skill)), k = (n.Clock - late + Goes + Stands) % (Goes + Stands); bool goes = k < Goes - 6 && n.Clock > late, first = s < n.S - Long - 1.5f; var to = On(s + 2.6f); bool low = false;
+        var (s, _) = Find(h.Feet); int late = (int)(8 + 60 * (1 - skill)), k = (n.Clock - late + n.Goes + n.Stands) % (n.Goes + n.Stands); bool goes = k < n.Goes - 6 && n.Clock > late, first = s < n.S - Long - 1.5f; var to = On(s + 2.6f); bool low = false;
         if (skill < .1f) goes = true; else if (!first) { low = Watched(w, n) && skill > .5f || n.Glance > 0 && skill > .9f && Far(n.Head, h.Feet) < 6.5f; }
+        // At the hand one waits for the fist, and stands as near as a good step behind it. Who has the ladle gives it.
+        if (n.Row == 1 && Bars(n) && skill >= .1f)
+        {
+            float gap = n.S - Waits[n.Hand] - s; if (w.Offer?.Id == "parade.ladle" && gap < 1.6f) return new(Held: Interact, Pressed: Interact); if (gap is > 0 and < 2.2f && w.Fact("coast.ladle") == "open") return Look(Palm(n), new(MoveY: goes ? 1 : 0));
+            bool safe = n.Fist > (skill > .5f ? .86f : .6f) && n.Breath < Opens + Shut - (skill > .7f ? 60 : 30); if (gap is > -.1f and < .75f && !safe) goes = goes && gap > .62f;
+        }
         return Look(to with { Y = h.Eyes.Y - .1f }, new(MoveY: goes || first ? 1 : 0, Held: low ? Crouch : default));
     }
 }

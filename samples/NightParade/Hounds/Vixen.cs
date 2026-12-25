@@ -105,6 +105,6 @@ internal sealed class Vixen
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); if (!n._begun || n.Now == Does.Gone || !canvas.Sees(n.Feet, 1.2f, 90)) return; (n._sight ??= new(n.Body)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        var n = Of(w); if (n._begun) FoxSight.Ready(FoxCoat.White); if (!n._begun || n.Now == Does.Gone || !canvas.Sees(n.Feet, 1.2f, 90)) return; (n._sight ??= new(n.Body)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
     }
 }

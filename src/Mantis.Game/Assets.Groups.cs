@@ -13,7 +13,7 @@ public sealed class AssetGroups
 {
     public const string Core = "core";
     public const string FileName = "packs.json";
-    public const int MaxGroups = 256;
+    public const int MaxGroups = 1024;
     private readonly (string Group, string Pattern)[] _rules;
 
     public static AssetGroups None { get; } = new([], []);
