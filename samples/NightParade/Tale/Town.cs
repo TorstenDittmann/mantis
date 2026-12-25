@@ -78,6 +78,8 @@ internal sealed class Homecoming : Hunt
 
     internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Well, Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Facts.Remove("door.23"); w.Facts.Remove("door.31"); }
 

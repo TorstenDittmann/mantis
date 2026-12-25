@@ -41,6 +41,12 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         }
     }
 
+    /// <summary>Somebody who sits down again at a game that was saved and goes on with it.</summary>
+    public static void Go(ProjectGame game, int most, int seed, float skill, Verdict wish, Func<ProjectGame, bool> until)
+    {
+        var who = new Newcomer(game, seed, skill, wish); for (int i = 0; i < most && !who.Done && !until(game); i++) game.StepCommand(who.Think());
+    }
+
     private PlayerCommand Think()
     {
         if (game.Stage == Stage.Title) return game.Tick == 480 ? new(Held: Jump, Pressed: Jump) : default;
