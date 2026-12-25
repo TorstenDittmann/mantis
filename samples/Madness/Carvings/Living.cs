@@ -19,8 +19,8 @@ internal static class Living
 
     // ---- The Old Ones
 
-    private static SkinnedModel Near => s_near ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f);
-    private static SkinnedModel Far => s_far ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
+    private static SkinnedModel Near => s_near ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f).Drawn();
+    private static SkinnedModel Far => s_far ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f).Drawn();
 
     public static void Forget() => s_near = s_far = null;
     /// <summary>Builds both behind the page, a little at a time. A page is trimmed, so each history must stand here by its name.</summary>

@@ -10,10 +10,12 @@ namespace MantisProject;
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 internal sealed class Crags(Vector3 origin = default) : Place
 {
-    private const int Shapes = 14; private static readonly float[] Error = [0, .012f, .05f];
+    private const int Shapes = 14; private static readonly float[] Error = [0, .0019f, .012f, .026f];
+    // Smaller than this share of a pixel for its size nobody finds a piece in the slope any more. It is eighteen pixels high then.
+    private const float Lost = .055f;
     private ResidentScene? _rocks;
 
-    /// <summary>One buttress, one metre high and about as wide, with its foot at -.5. The front looks along +Z. Level 0 has every bed, 2 only the outline, and 3 is what throws the shadow.</summary>
+    /// <summary>One buttress, one metre high and about as wide, with its foot at -.5. The front looks along +Z. Level 0 has every bed, 2 only the outline and 3 the least of it.</summary>
     internal static (Vertex[] Vertices, uint[] Order) Rock(int shape, int level)
     {
         float H(int a, int b) => Masonry.Hash(shape * 131 + a, b, 2600); var vertices = new List<Vertex>(); var order = new List<uint>(); int sides = 7 + (int)(H(0, 1) * 4), beds = 13 + (int)(H(0, 2) * 7);
@@ -21,13 +23,13 @@ internal sealed class Crags(Vector3 origin = default) : Place
         var corner = new float[sides]; for (int s = 0; s < sides; s++) corner[s] = (s + .75f * (H(s, 3) - .5f)) / sides * MathF.Tau; float lean = .10f + .22f * H(0, 4), back = 0; var tops = new List<float> { -.5f }; for (int k = 0; k < beds; k++) tops.Add(tops[^1] + .35f + H(k, 5) * H(k, 5) * 2); float full = tops[^1] + .5f; for (int k = 0; k <= beds; k++) tops[k] = (tops[k] + .5f) / full - .5f;
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float open) { var n = Vector3.Cross(b - a, d - a); if (n.LengthSquared() < 1e-12f) n = Vector3.Cross(c - b, a - b); if (n.LengthSquared() < 1e-12f) return; n = Vector3.Normalize(n); uint at = (uint)vertices.Count; foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c, d]) vertices.Add(new(p, n, new(0, 0, 0, open), new(open, n.Y > .5f ? .6f : 0))); order.AddRange([at, at + 1, at + 2, at, at + 2, at + 3]); }
         Vector3[] Ring(int k, float y, float extra) { var ring = new Vector3[sides]; for (int s = 0; s < sides; s++) { float r = .50f + .16f * (H(s, 7) - .5f) - lean * (y + .5f) - back - extra + .10f * (H(s + k * 40, 8) - .5f) * (level >= 2 ? 0 : 1); r *= y > .25f ? 1 - 1.1f * (y - .25f) * H(s, 9) : 1; ring[s] = new(MathF.Sin(corner[s]) * r, y + (H(s, 10) - .5f) * .05f, MathF.Cos(corner[s]) * r); } return ring; }
-        int step = level == 3 ? 10 : level == 2 ? 4 : 1; Vector3[]? below = null;
+        int step = level switch { 3 => 9, 2 => 4, _ => 1 }; Vector3[]? below = null;
         for (int k = 0; k < beds; k += step)
         {
             int end = Math.Min(beds, k + step); if (k > 0 && H(k, 11) < .30f) back += .05f * H(k, 12); var foot = Ring(k, tops[k], 0); var head = Ring(k, tops[end], .012f); bool last = end == beds;
             for (int s = 0; s < sides; s++)
             {
-                int t = (s + 1) % sides; if (below != null) Quad(below[s], below[t], foot[t], foot[s], .72f);
+                int t = (s + 1) % sides; if (below != null && level < 3) Quad(below[s], below[t], foot[t], foot[s], .72f);
                 // Close by a bed splits along upright cracks into blocks that stand out by a hand or an arm.
                 int parts = level == 0 ? 2 + (int)(H(s + k * 40, 13) * 4) : 1; var way = Vector3.Normalize(new Vector3(foot[s].X + foot[t].X, 0, foot[s].Z + foot[t].Z)); float Cut(int q) => q == 0 ? 0 : q == parts ? 1 : (q + .5f * (H(s * 9 + q, k + 700) - .5f)) / parts;
                 for (int q = 0; q < parts; q++)
@@ -71,11 +73,11 @@ internal sealed class Crags(Vector3 origin = default) : Place
         Instance[] all = [.. group.Select(p => new Instance(p.At * Matrix4x4.CreateTranslation(-origin), new(5, 0, 0, 1)))]; var box = new BatchBounds(new(-.75f, -.56f, -.75f), new(.75f, .56f, .75f));
         for (int l = 0; l < Error.Length; l++)
         {
-            var (vertices, order) = Rock(shape, l); var mesh = new Mesh(vertices, order) { Shading = look }; rocks.Add(new Batch(mesh, all) { Passes = RenderPass.Color, Id = "crags" }, [ResidentRange.Detail(box, Error[l], l + 1 < Error.Length ? Error[l + 1] : float.PositiveInfinity, perInstance: true)]);
+            var (vertices, order) = Rock(shape, l); var mesh = new Mesh(vertices, order) { Shading = look }; rocks.Add(new Batch(mesh, all) { Passes = RenderPass.Color, Id = "crags" }, [ResidentRange.Detail(box, Error[l], l + 1 < Error.Length ? Error[l + 1] : Lost, perInstance: true) with { Blend = true }]);
         }
         // The sun sees them in squares of a kilometre and a half, so that each part of its map draws only what falls into it, and without a shader of their own what stands still is drawn once and kept. A range would undo that, because it asks where the eye is.
         var (points, faces) = Rock(shape, 3); var plain = new Mesh(points, faces) { Material = new PbrMaterial(Vector4.One, 0, 1) };
         foreach (var tile in all.GroupBy(a => ((int)MathF.Floor(a.Model.M41 / 1500), (int)MathF.Floor(a.Model.M43 / 1500)))) rocks.Add(new Batch(plain, [.. tile]) { Passes = RenderPass.Shadow, Id = "crag shadow" });
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _rocks!.AppendTo(scene); Thrift.Keep(scene, first); }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (_rocks == null) foreach (float _ in Raise()) ; int first = scene.Batches.Count; _rocks!.AppendTo(scene); Thrift.Keep(scene, first); /* Most of them stand behind a ridge or behind the board of the cockpit. */ scene.HierarchicalDepth = true; }
 }

@@ -52,7 +52,7 @@ internal sealed class Heaven
     {
         var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60;
         // At night a squall takes the last light with it, and only what burns is left.
-        day *= 1 - .62f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
+        day *= 1 - .52f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
@@ -69,7 +69,9 @@ internal sealed class Heaven
         scene.SunShadows = stays ? null : new SunShadows { Cascades = !below && shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = below ? 2 : shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
         scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
 
-        float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
+        // Under a roof the snow stays outside. The eye goes through a door in a quarter of a second, and not from one picture to the next.
+        float under = world.Level.Room(sight.Eye)?.Shelter ?? 0, step = sight.Seconds - _entered; _entered = sight.Seconds; _roof = Still || MathF.Abs(step) > .5f ? under : _roof + (under - _roof) * (1 - MathF.Exp(-Math.Clamp(step, 0, .1f) * 9)); Tools.Flurry.Open = 1 - .85f * _roof;
+        float thick = Gale.Thick(air, gust) * Tools.Flurry.Open; var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
         scene.Atmosphere = new Atmosphere
         {
             Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 1300, Distance = curtains ? Math.Clamp(.35f / thick, 6, 4000) : Math.Clamp((storm || deep > .5f ? 5 : 2.2f) / thick, 40, 22000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 160 : detail == 0 ? 12 : 0,
@@ -136,7 +138,7 @@ internal sealed class Heaven
     }
 
     // How bright the lamp makes what lies before it, over the middle of the view, for a wall of middling grey.
-    private float _narrow, _dim = 1;
+    private float _narrow, _dim = 1, _roof, _entered;
     private static float Glare(World world, in Sight sight)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;

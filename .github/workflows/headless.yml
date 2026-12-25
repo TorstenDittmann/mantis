@@ -108,19 +108,24 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
-    # Every sample adds to the 13 minutes this takes.
-    timeout-minutes: 25
+    # Every sample adds to the 20 minutes this takes.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: dotnet python
+          install_args: dotnet python rust cargo:naga-cli
       # GitHub is slow with these archives when many jobs ask for them at once.
       - uses: actions/cache@v5
         with:
           path: ~/.nuget/packages/mantis.wgpu-native
           key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
           enableCrossOsArchive: true
+      # Night Parade prepares its own surface shaders, because its assets stay out of Git.
+      - name: Install glslang for the surface shaders of Night Parade
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y glslang-tools
       - run: dotnet build -c Release
       # Two samples have pictures that the CLI can only convert with it.
       - name: Install Pillow for the CLI's PNG and JPEG conversion

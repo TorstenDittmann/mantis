@@ -14,18 +14,18 @@ internal static class HoundLook
     /// <summary>Builds all four behind the page, a little at a time.</summary>
     public static IEnumerable<bool> Load()
     {
-        if (_speck == null) foreach (var step in HoundBody.Build(Skin, Fur, .046f, 0, 0)) { _speck = step ?? _speck; yield return true; }
-        if (_far == null) foreach (var step in HoundBody.Build(Skin, Fur, .022f, 1200, .018f)) { _far = step ?? _far; yield return true; }
-        if (_middle == null) foreach (var step in HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)) { _middle = step ?? _middle; yield return true; }
-        if (_near == null) foreach (var step in HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)) { _near = step ?? _near; yield return true; }
+        if (_speck == null) foreach (var step in HoundBody.Build(Skin, Fur, .046f, 0, 0)) { _speck = step?.Drawn() ?? _speck; yield return true; }
+        if (_far == null) foreach (var step in HoundBody.Build(Skin, Fur, .022f, 1200, .018f)) { _far = step?.Drawn() ?? _far; yield return true; }
+        if (_middle == null) foreach (var step in HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)) { _middle = step?.Drawn() ?? _middle; yield return true; }
+        if (_near == null) foreach (var step in HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)) { _near = step?.Drawn() ?? _near; yield return true; }
     }
     public static void Forget() => _near = _middle = _far = null;
-    public static SkinnedModel Near => _near ??= Sip.Whole(HoundBody.Build(Skin, Fur, .008f, 30000, .0034f));
-    public static SkinnedModel Middle => _middle ??= Sip.Whole(HoundBody.Build(Skin, Fur, .015f, 4200, .0098f));
-    public static SkinnedModel Far => _far ??= Sip.Whole(HoundBody.Build(Skin, Fur, .022f, 1200, .018f));
+    public static SkinnedModel Near => _near ??= Sip.Whole(HoundBody.Build(Skin, Fur, .008f, 30000, .0034f)).Drawn();
+    public static SkinnedModel Middle => _middle ??= Sip.Whole(HoundBody.Build(Skin, Fur, .015f, 4200, .0098f)).Drawn();
+    public static SkinnedModel Far => _far ??= Sip.Whole(HoundBody.Build(Skin, Fur, .022f, 1200, .018f)).Drawn();
 
     /// <summary>For a dog that is only a few points of the picture: no hair, no teeth, no lids.</summary>
-    public static SkinnedModel Speck => _speck ??= Sip.Whole(HoundBody.Build(Skin, Fur, .046f, 0, 0));
+    public static SkinnedModel Speck => _speck ??= Sip.Whole(HoundBody.Build(Skin, Fur, .046f, 0, 0)).Drawn();
 
     [ModuleInitializer]
     internal static void Turntable()

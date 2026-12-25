@@ -225,9 +225,9 @@ internal static class ArmLook
             string name = part.Name.Split('.')[0]; var shading = name switch { "sleeve" => Made("hands_cloth", "twill", plain), "knit" => Made("hands_knit", "knit", plain), "thread" or "hems" => Made("hands_thread", "twill", plain), "bare" => Made("hands_skin", "skin", plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }).With("years", new Vector4(old ? 1 : 0, 0, 0, 0)), _ => Made("hands_leather", "leather", plain) };
             // The wrist stays inside the cuff.
             uint[] order = bare.Indices!; if (old && name == "bare") order = [.. order.Chunk(3).Where(t => t.Any(i => bare.Vertices[i].Position.Z < -.534f)).SelectMany(t => t)];
-            parts.Add(new(name, new Mesh(bare.Vertices, order) { Shading = shading }, joints, inverse, weights));
+            parts.Add(new(name, new Mesh([.. bare.Vertices], [.. order]) { Shading = shading }, joints, inverse, weights));
         }
-        return new([.. parts], Rest, []);
+        return new SkinnedModel([.. parts], Rest, []).Drawn();
     }
 
     /// <summary>From the torch to the space of the hand that holds it. It lies across the palm and shines past the thumb.</summary>

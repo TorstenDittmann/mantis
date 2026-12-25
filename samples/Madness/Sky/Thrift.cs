@@ -5,18 +5,21 @@ namespace MantisProject;
 /// The last look at a picture before it is drawn, which leaves out what nobody can see. It changes no thing, only what is sent for it:
 /// a large net is sent in pieces, so that every lamp and the eye get only those before them. Points closer together than a pixel become one, and for shadows
 /// those closer than a shadow is sharp. What is smaller than a pixel casts none. The nets keep their points and only get other triangles over them,
-/// so bones, shaders and materials work as before. MAD_THRIFT=0 switches it off, to compare.
+/// so bones, shaders and materials work as before. What leaves the memory of a page (<see cref="Stock.Drawn(Mesh)"/>) gets a few coarser nets before it goes. MAD_THRIFT=0 switches it off, to compare.
 /// </summary>
 internal static class Thrift
 {
-    internal static bool Off { get; set; } = Environment.GetEnvironmentVariable("MAD_THRIFT") == "0";
+    private static readonly bool Never = Environment.GetEnvironmentVariable("MAD_THRIFT") == "0"; internal static bool Off { get; set; } = Never;
     private const int Worth = 1500, Whole = 24000, Levels = 17; private const float Finest = .00125f;
-    private sealed class Net { public required uint[] Order; public int Seen; public float Size; public Piece[]? Pieces; public Job<Piece[]>? Cutting; }
-    private sealed class Piece { public required uint[] Order; public Vector3 Low, High; public readonly uint[]?[] Plain = new uint[Levels][], Dark = new uint[Levels][]; public readonly Job<uint[]>?[] Making = new Job<uint[]>[Levels * 2]; public readonly (Mesh? From, Mesh? Made)[] Last = new (Mesh?, Mesh?)[2]; }
-    private sealed class Nets { public readonly List<Net> All = []; public volatile Joint? Points; }
+    // Order is null once the net has left the memory. Its pieces then have all they will ever have.
+    private sealed class Net { public required object Of; public uint[]? Order; public int Seen; public float Size; public bool Leaves; public Joint? Points; public Piece[]? Pieces; public Job<Piece[]>? Cutting; }
+    // Own is the net of a piece alone, and null for a piece that is the whole. A level that saves nothing is None.
+    private sealed class Piece { public uint[]? Order; public int Count; public Mesh? Own; public Vector3 Low, High; public readonly Mesh?[] Plain = new Mesh[Levels], Dark = new Mesh[Levels]; public readonly Job<uint[]>?[] Making = new Job<uint[]>[Levels * 2]; public readonly (Mesh? From, Mesh? Over, Mesh? Made)[] Last = new (Mesh?, Mesh?, Mesh?)[2]; }
+    private static readonly Mesh None = new([new()], []);
+    private sealed class Nets { public readonly List<Net> All = []; }
     private sealed record Joint(int[] Same, bool[] Edge, bool[] Border, float[] Loose);
-    private sealed class Herd { public int Seen; public Vector4[]? Data; public Vertex[]? Of; public (Instance[] At, Vector4[]? Data)[]? Groups; }
-    private static readonly ConditionalWeakTable<Vertex[], Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new();
+    private sealed class Herd { public int Seen; public Vector4[]? Data; public object? Of; public (Instance[] At, Vector4[]? Data)[]? Groups; }
+    private static readonly ConditionalWeakTable<object, Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new();
     private static readonly List<Batch> Out = []; private static readonly List<(Vector3 At, float Range)> Lamps = []; private static bool _waits; private static object? _busy; private static readonly Stopwatch Clock = new();
     /// <summary>Is the game behind its curtain, where nobody minds waiting?</summary>
     public static bool Curtain { get; set; }
@@ -64,14 +67,15 @@ internal static class Thrift
     /// <summary>Leave alone what has been added since the scene had this many batches.</summary>
     public static void Keep(Scene scene, int first) { for (int i = first; i < scene.Batches.Count; i++) Kept.Add(scene.Batches[i].Instances); }
 
-    private static bool Fits(in Batch batch) => batch.Instances.Length > 0 && (Kept.Count == 0 || !Kept.Contains(batch.Instances)) && (batch.Passes & ~RenderPass.Both) == 0 && batch.Mesh is { Stored: null, CpuCopyDropped: false, Ui: null, Impostor: null, VertexRevision: 0 } mesh && mesh.Surface is not (Surface.Foliage or Surface.Water or Surface.Sky or Surface.Smoke) && mesh.IndexCount >= 3;
+    private static bool Fits(in Batch batch) => batch.Instances.Length > 0 && (Kept.Count == 0 || !Kept.Contains(batch.Instances)) && (batch.Passes & ~RenderPass.Both) == 0 && batch.Mesh is { Stored: null, Ui: null, Impostor: null, VertexRevision: 0 } mesh && mesh.Surface is not (Surface.Foliage or Surface.Water or Surface.Sky or Surface.Smoke) && mesh.IndexCount >= 3 && (!mesh.CpuCopyDropped || Find(mesh) != null);
+    private static Net? Find(Mesh mesh) { if (Known.TryGetValue(mesh.VertexIdentity, out var nets)) foreach (var net in nets.All) if (net.Of == mesh.IndexIdentity) return net; return null; }
 
     // Many heavy things that stand far apart go in groups of neighbours. Arrays that are new in every picture stay as they are.
     private static (Instance[] At, Vector4[]? Data)[]? Parted(in Batch batch)
     {
         if (batch.Instances.Length < 2 || batch.Bounds != null || (long)batch.Mesh.IndexCount / 3 * batch.Instances.Length < Whole) return null;
-        var herd = Herds.GetOrCreateValue(batch.Instances); if (herd.Of != null && herd.Of != batch.Mesh.Vertices || herd.Seen > 0 && herd.Data != batch.Data) return null;
-        (herd.Of, herd.Data) = (batch.Mesh.Vertices, batch.Data); if (herd.Seen++ == 0 && !_waits) return null;
+        var herd = Herds.GetOrCreateValue(batch.Instances); if (herd.Of != null && herd.Of != batch.Mesh.VertexIdentity || herd.Seen > 0 && herd.Data != batch.Data) return null;
+        (herd.Of, herd.Data) = (batch.Mesh.VertexIdentity, batch.Data); if (herd.Seen++ == 0 && !_waits) return null;
         herd.Groups ??= Neighbours(batch.Instances, batch.Data, batch.Mesh.IndexCount / 3f); return herd.Groups.Length == 1 ? null : herd.Groups;
     }
     private static (Instance[], Vector4[]?)[] Neighbours(Instance[] them, Vector4[]? data, float each)
@@ -93,60 +97,89 @@ internal static class Thrift
         var blocks = InstanceBlocks.Of(batch); Vector3 low = blocks.Min(0), high = blocks.Max(0); for (int i = 1; i < blocks.Count; i++) (low, high) = (Vector3.Min(low, blocks.Min(i)), Vector3.Max(high, blocks.Max(i)));
         float far = Vector3.Distance(eye, Vector3.Clamp(eye, low, high)), scale = 0; foreach (ref readonly var at in batch.Instances.AsSpan()) scale = MathF.Max(scale, MathF.Max(Row(at.Model.M11, at.Model.M12, at.Model.M13), MathF.Max(Row(at.Model.M21, at.Model.M22, at.Model.M23), Row(at.Model.M31, at.Model.M32, at.Model.M33))));
         if (!(far < 1e6f) || scale <= 0) { Out.Add(batch); return; }
-        var nets = Known.GetOrCreateValue(mesh.Vertices); Net? net = null; foreach (var one in nets.All) if (one.Order == mesh.Indices) net = one;
-        if (net == null) { if (nets.All.Count > 12) { Out.Add(batch); return; } nets.All.Add(net = new() { Order = mesh.Indices, Size = Extent(mesh.Vertices) }); }
+        var net = Find(mesh); if (net == null) { net = Meet(mesh, 12); if (net == null) { Out.Add(batch); return; } }
         // The host still draws what is dropped here into the picture. Close to a lamp even a cord throws a large shadow.
         if (darkens && net.Size * scale * 12 < Lamp(low, high) && net.Size * scale < far * pixel * 1.5f) { if (batch.Passes == RenderPass.Shadow) return; Out.Add(batch with { Passes = RenderPass.Color }); return; }
         if (mesh.IndexCount / 3 < Worth || net.Seen++ < 2 && !_waits || mesh.Maps is { Alpha: not AlphaMode.Opaque } or { DoubleSided: true }) { Out.Add(batch); return; }
 
         // Whatever bends in a shader of its own may leave its box, so it goes as one piece.
         bool cuts = batch.Instances.Length == 1 && batch.Bounds == null && mesh.Skin == null && mesh.Shading?.Shader.Vertex == null && mesh.IndexCount / 3 >= Whole && net.Size * scale > 6;
-        if (cuts && net.Pieces is not { Length: > 0 }) { net.Cutting ??= new(Cut(mesh.Vertices, mesh.Indices)); if (net.Cutting.Look() is { } cut) (net.Pieces, net.Cutting) = (cut, null); }
-        if (!cuts || net.Pieces == null) { net.Pieces ??= cuts ? null : [new Piece { Order = mesh.Indices }]; if (net.Pieces == null) { Out.Add(batch); return; } }
+        if (cuts && !net.Leaves && !mesh.CpuCopyDropped && net.Pieces is not { Length: > 0 }) { net.Cutting ??= new(Cut(mesh.Vertices, mesh.Indices)); if (net.Cutting.Look() is { } cut) (net.Pieces, net.Cutting) = (cut, null); }
+        if (!cuts || net.Pieces == null) { net.Pieces ??= cuts || net.Leaves ? null : [new Piece { Order = mesh.Indices, Count = mesh.IndexCount }]; if (net.Pieces == null) { Out.Add(batch); return; } }
         foreach (var piece in net.Pieces)
         {
             var part = batch; float away = far; var order = piece.Order; var (a, b) = (low, high);
             if (cuts && net.Pieces.Length > 1) { (a, b) = Box(piece.Low, piece.High, batch.Instances[0].Model); part = batch with { Bounds = new(a, b) }; away = Vector3.Distance(eye, Vector3.Clamp(eye, a, b)); }
-            uint[] plain = (batch.Passes & RenderPass.Color) == 0 ? order : Fewer(nets, piece, mesh.Vertices, away * pixel / scale, net.Size, false), dark = darkens ? Fewer(nets, piece, mesh.Vertices, (Math.Clamp(Lamp(a, b) * .03f, .002f, .02f) + away * pixel * 4) / scale, net.Size, true) : order;
-            if (dark.Length == 0) { if ((batch.Passes & RenderPass.Color) != 0) Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); }
-            else if (darkens && dark.Length < plain.Length * .7f && (batch.Passes & RenderPass.Color) != 0) { Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); Out.Add(part with { Mesh = Over(piece, mesh, dark, 1), Passes = RenderPass.Shadow }); }
-            else Out.Add(part with { Mesh = Over(piece, mesh, (batch.Passes & RenderPass.Color) != 0 ? plain : dark, 0) });
+            bool shows = (batch.Passes & RenderPass.Color) != 0; Mesh plain = shows ? Fewer(net, piece, mesh, away * pixel / scale, false) : mesh, dark = darkens ? Fewer(net, piece, mesh, (Math.Clamp(Lamp(a, b) * .03f, .002f, .02f) + away * pixel * 4) / scale, true) : mesh;
+            if (dark.IndexCount == 0) { if (shows) Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); }
+            else if (darkens && dark.IndexCount < plain.IndexCount * .7f && shows) { Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); Out.Add(part with { Mesh = Over(piece, mesh, dark, 1), Passes = RenderPass.Shadow }); }
+            else Out.Add(part with { Mesh = Over(piece, mesh, shows ? plain : dark, 0) });
         }
     }
+    private static Net? Meet(Mesh mesh, int most) { var nets = Known.GetOrCreateValue(mesh.VertexIdentity); if (nets.All.Count >= most) return null; var net = new Net { Of = mesh.IndexIdentity!, Order = mesh.Indices, Size = Extent(mesh.Vertices) }; nets.All.Add(net); return net; }
 
+    // What a net gets that leaves: how coarse its nets for the eye and for shadows are, from .4 cm to 32.
+    private static readonly int[] Eye = [3, 8, 12, 16], Lamplight = [5, 8, 12, 16];
+    /// <summary>Makes the coarser nets of a mesh that is about to leave the memory, in small steps. Nothing can be made afterwards.</summary>
+    /// <param name="coarser">The new nets, which can leave the memory too.</param>
+    /// <param name="drawn">The same with the skin and the material of this mesh, as they are drawn.</param>
+    public static IEnumerable<bool> Leave(Mesh mesh, List<Mesh> coarser, List<Mesh> drawn)
+    {
+        if (Never || mesh is not { Stored: null, CpuCopyDropped: false, VertexRevision: 0, IndexCount: >= 3 }) yield break; var net = Find(mesh) ?? Meet(mesh, 64); if (net == null || net.Leaves) yield break; net.Leaves = true;
+        if (mesh.IndexCount / 3 >= Worth && mesh.Maps is not ({ Alpha: not AlphaMode.Opaque } or { DoubleSided: true }))
+        {
+            var all = mesh.Vertices; var order = mesh.Indices; Piece[]? pieces = null;
+            if (mesh.Skin == null && mesh.Shading?.Shader.Vertex == null && order.Length / 3 >= Whole && net.Size > 6) foreach (var cut in Cut(all, order)) { pieces = cut; yield return true; }
+            pieces ??= [new Piece { Order = order, Count = order.Length }]; net.Pieces = pieces; Joint? points = null; foreach (var step in Joined(all, net)) { points = step; yield return true; }
+            foreach (var piece in pieces)
+            {
+                if (piece.Count / 3 >= Worth / 2) foreach (bool dark in (bool[])[false, true])
+                {
+                    var from = piece.Order!; foreach (int level in dark ? Lamplight : Eye)
+                    {
+                        float cell = Finest * MathF.Pow(2, level * .5f); if (cell > net.Size / 14 * 1.5f) break; uint[] few = from; foreach (var step in Gather(all, from, cell, points!, dark)) { if (step != null) few = step; else yield return true; }
+                        // The next one begins with these, which is much less work.
+                        if (few == from) continue; from = few; (dark ? piece.Dark : piece.Plain)[level] = few.Length == 0 ? None : new Mesh(all, few); if (few.Length == 0) break;
+                    }
+                }
+                foreach (var made in (Mesh?[])[piece.Own, .. piece.Plain, .. piece.Dark]) if (made != null && made != None) { coarser.Add(made); drawn.Add(mesh.WithTriangles(made)); }
+                piece.Order = null;
+            }
+        }
+        net.Order = null;
+    }
     // How near is the nearest lamp that reaches it?
     private static float Lamp(Vector3 low, Vector3 high) { float least = 1000; foreach (var (at, range) in Lamps) { float d = Vector3.Distance(at, Vector3.Clamp(at, low, high)); if (d < range) least = MathF.Min(least, d); } return least; }
     private static float Row(float x, float y, float z) => MathF.Sqrt(x * x + y * y + z * z);
-    private static Mesh Over(Piece piece, Mesh mesh, uint[] order, int kind)
+    private static Mesh Over(Piece piece, Mesh mesh, Mesh shape, int kind)
     {
-        if (order == mesh.Indices) return mesh; ref var last = ref piece.Last[kind]; if (last.From == mesh && last.Made!.Indices == order) return last.Made; last = (mesh, new(mesh.Vertices, order) { Surface = mesh.Surface, Material = mesh.Shading == null ? mesh.Material : null, Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1, Skin = mesh.Skin }); return last.Made;
+        if (shape == mesh) return mesh; ref var last = ref piece.Last[kind]; if (last.From == mesh && last.Over == shape) return last.Made!; last = (mesh, shape, mesh.WithTriangles(shape)); return last.Made!;
     }
     private static float Extent(Vertex[] all) { Vector3 low = new(float.MaxValue), high = new(float.MinValue); foreach (ref readonly var v in all.AsSpan()) (low, high) = (Vector3.Min(low, v.Position), Vector3.Max(high, v.Position)); return (high - low).Length(); }
     private static (Vector3, Vector3) Box(Vector3 low, Vector3 high, in Matrix4x4 at) { Vector3 a = new(float.MaxValue), b = new(float.MinValue); for (int i = 0; i < 8; i++) { var p = Vector3.Transform(new((i & 1) == 0 ? low.X : high.X, (i & 2) == 0 ? low.Y : high.Y, (i & 4) == 0 ? low.Z : high.Z), at); (a, b) = (Vector3.Min(a, p), Vector3.Max(b, p)); } return (a, b); }
 
     // The triangles that are left when points nearer to each other than this become one.
-    private static uint[] Fewer(Nets nets, Piece piece, Vertex[] all, float cell, float size, bool dark)
+    private static Mesh Fewer(Net net, Piece piece, Mesh mesh, float cell, bool dark)
     {
-        cell = MathF.Min(cell, size / 14); int level = (int)MathF.Floor(MathF.Log2(cell / Finest) * 2); if (level < 0 || piece.Order.Length / 3 < Worth / 2) return piece.Order; level = Math.Min(level, Levels - 1);
-        var made = dark ? piece.Dark : piece.Plain;
-        if (made[level] == null)
+        var whole = piece.Own ?? mesh; int level = (int)MathF.Floor(MathF.Log2(MathF.Min(cell, net.Size / 14) / Finest) * 2); if (level < 0 || piece.Count / 3 < Worth / 2) return whole; level = Math.Min(level, Levels - 1); var made = dark ? piece.Dark : piece.Plain;
+        if (made[level] == null && !net.Leaves && !mesh.CpuCopyDropped)
         {
-            ref var job = ref piece.Making[level + (dark ? Levels : 0)]; job ??= new(Few(nets, all, piece.Order, Finest * MathF.Pow(2, level * .5f), [.. nets.All], dark)); if (job.Look() is { } few) { made[level] = few; job = null; }
+            ref var job = ref piece.Making[level + (dark ? Levels : 0)]; job ??= new(Few(net, mesh.Vertices, piece.Order!, Finest * MathF.Pow(2, level * .5f), dark)); if (job.Look() is { } few) { made[level] = few == piece.Order ? whole : few.Length == 0 ? None : new Mesh(mesh.Vertices, few); job = null; }
         }
         // While it is being made, a finer one does.
-        for (int l = level; l >= 0; l--) if (made[l] is { } ready) return ready; return piece.Order;
+        for (int l = level; l >= 0; l--) if (made[l] is { } ready) return ready; return whole;
     }
 
-    private static IEnumerable<uint[]?> Few(Nets nets, Vertex[] all, uint[] order, float cell, Net[] nearby, bool dark)
+    private static IEnumerable<uint[]?> Few(Net net, Vertex[] all, uint[] order, float cell, bool dark)
     {
-        if (nets.Points == null) foreach (var points in Joined(all, nearby)) { if (points != null) nets.Points = points; else yield return null; }
-        foreach (var few in Gather(all, order, cell, nets.Points!, dark)) yield return few;
+        if (net.Points == null) foreach (var points in Joined(all, net)) { if (points != null) net.Points = points; else yield return null; }
+        foreach (var few in Gather(all, order, cell, net.Points!, dark)) yield return few;
     }
 
     // Points at one place are one for a shadow. For the picture those with another normal or another place on the cloth are an edge, and edges stay.
-    private static IEnumerable<Joint?> Joined(Vertex[] all, Net[] nets)
+    private static IEnumerable<Joint?> Joined(Vertex[] all, Net net)
     {
-        int count = all.Length, size = 1024; while (size < count * 2) size *= 2; var same = new int[count]; var edge = new bool[count]; var border = new bool[count]; var table = ArrayPool<int>.Shared.Rent(size);
+        var order = net.Order!; int count = all.Length, size = 1024; while (size < count * 2) size *= 2; var same = new int[count]; var edge = new bool[count]; var border = new bool[count]; var table = ArrayPool<int>.Shared.Rent(size);
         for (int i = 0; i < size; i += 65536) { yield return null; Array.Fill(table, -1, i, Math.Min(65536, size - i)); }
         for (int i = 0; i < count; i++) { if (i % 4096 == 0) yield return null; Same(i); }
         void Same(int i)
@@ -155,20 +188,20 @@ internal static class Thrift
             int f = same[i] = table[at]; if (Vector3.Dot(v.Normal, all[f].Normal) < .97f || Vector2.DistanceSquared(v.UV, all[f].UV) > 1e-6f || v.Color != all[f].Color) edge[f] = true;
         }
         // So do the borders between pieces.
-        foreach (var net in nets) if (net.Pieces is { Length: > 1 } pieces)
+        if (net.Pieces is { Length: > 1 } pieces)
         {
             Array.Clear(table, 0, count);
-            for (int p = 0; p < pieces.Length; p++) { yield return null; foreach (uint i in pieces[p].Order) { int f = same[i]; if (table[f] == 0) table[f] = p + 1; else if (table[f] != p + 1) edge[f] = border[f] = true; } }
+            for (int p = 0; p < pieces.Length; p++) { yield return null; foreach (uint i in pieces[p].Order!) { int f = same[i]; if (table[f] == 0) table[f] = p + 1; else if (table[f] != p + 1) edge[f] = border[f] = true; } }
         }
         // And so does the rim of a cloth or a plot of snow, or a gap opens to the next one. Round a point in the middle of a net every neighbour is met once on the way out and once on the way in.
         Array.Clear(table, 0, count); void Meet(int a, int b) { table[a] += b * 1640531527 ^ 0x5bd1e995; table[b] -= a * 1640531527 ^ 0x5bd1e995; }
-        foreach (var net in nets) for (int t = 0; t + 2 < net.Order.Length; t += 3) { if (t % 12288 == 0) yield return null; int a = same[net.Order[t]], b = same[net.Order[t + 1]], c = same[net.Order[t + 2]]; if (a == b || b == c || a == c) continue; Meet(a, b); Meet(b, c); Meet(c, a); }
+        for (int t = 0; t + 2 < order.Length; t += 3) { if (t % 12288 == 0) yield return null; int a = same[order[t]], b = same[order[t + 1]], c = same[order[t + 2]]; if (a == b || b == c || a == c) continue; Meet(a, b); Meet(b, c); Meet(c, a); }
         for (int i = 0; i < count; i++) if (table[i] != 0) edge[i] = border[i] = true; yield return null;
         // How large is what hangs together with a point? A hair or a feather is a little thing of its own, and a shadow can do without it.
         var head = table; Array.Copy(same, head, count); int Head(int i) { while (head[i] != i) i = head[i] = head[head[i]]; return i; }
-        foreach (var net in nets) for (int t = 0; t + 2 < net.Order.Length; t += 3) { if (t % 12288 == 0) yield return null; int a = Head((int)net.Order[t]), b = Head((int)net.Order[t + 1]), c = Head((int)net.Order[t + 2]); head[b] = a; head[Head(c)] = a; }
+        for (int t = 0; t + 2 < order.Length; t += 3) { if (t % 12288 == 0) yield return null; int a = Head((int)order[t]), b = Head((int)order[t + 1]), c = Head((int)order[t + 2]); head[b] = a; head[Head(c)] = a; }
         yield return null; var parts = ArrayPool<int>.Shared.Rent(count); Array.Clear(parts, 0, count); var skin = ArrayPool<float>.Shared.Rent(count); Array.Clear(skin, 0, count); var low = ArrayPool<Vector3>.Shared.Rent(count); var high = ArrayPool<Vector3>.Shared.Rent(count);
-        foreach (var net in nets) for (int t = 0; t + 2 < net.Order.Length; t += 3) { if (t % 12288 == 0) yield return null; int h = Head((int)net.Order[t]); parts[h]++; skin[h] += Vector3.Cross(all[net.Order[t + 1]].Position - all[net.Order[t]].Position, all[net.Order[t + 2]].Position - all[net.Order[t]].Position).Length() / 2; }
+        for (int t = 0; t + 2 < order.Length; t += 3) { if (t % 12288 == 0) yield return null; int h = Head((int)order[t]); parts[h]++; skin[h] += Vector3.Cross(all[order[t + 1]].Position - all[order[t]].Position, all[order[t + 2]].Position - all[order[t]].Position).Length() / 2; }
         yield return null; Array.Fill(low, new(float.MaxValue), 0, count); Array.Fill(high, new(float.MinValue), 0, count);
         for (int i = 0; i < count; i++) { if (i % 8192 == 0) yield return null; int h = Head(i); low[h] = Vector3.Min(low[h], all[i].Position); high[h] = Vector3.Max(high[h], all[i].Position); }
         var loose = new float[count]; for (int i = 0; i < count; i++) { if (i % 8192 == 0) yield return null; int h = Head(i); float wide = Vector3.Distance(low[h], high[h]); loose[i] = parts[h] <= 40 && wide > 0 ? MathF.Min(wide, skin[h] / wide * 4) : wide; }
@@ -217,7 +250,7 @@ internal static class Thrift
             }
             var own = new uint[part.Count * 3]; Vector3 a = new(float.MaxValue), b = new(float.MinValue); int k = 0;
             for (int n = part.From; n < end; n++) { if (n % 4096 == 0) yield return null; for (int c = 0; c < 3; c++) { uint i = own[k++] = order[these[n] * 3 + c]; a = Vector3.Min(a, all[i].Position); b = Vector3.Max(b, all[i].Position); } }
-            made.Add(new() { Order = own, Low = a, High = b });
+            made.Add(new() { Order = own, Count = own.Length, Own = new Mesh(all, own), Low = a, High = b });
         }
         yield return [.. made];
     }

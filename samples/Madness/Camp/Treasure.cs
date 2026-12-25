@@ -38,7 +38,7 @@ internal static class Treasure
         var tone = Vector3.Lerp(new(.050f, .088f, .062f), new(.165f, .215f, .160f), cloud); tone = Vector3.Lerp(tone, new(.30f, .34f, .25f), vein * .55f); tone = Vector3.Lerp(tone, new(.030f, .040f, .032f), spot * .6f); tone = Vector3.Lerp(tone, new(.24f, .29f, .22f), worn * .45f); return new(Vector3.Lerp(tone * 1.5f, new(.030f, .024f, .016f), dirt * .85f), 1);
     }
     private static Mesh Make(string name, Func<Mesh> shape, PbrMaterial? plain) { var mesh = Casts.Of("treasure-" + name, shape); return plain is { } p ? new([.. mesh.Vertices.Select(v => v with { Color = Soapstone(v.Position, v.Normal) })], mesh.Indices) { Material = p } : new([.. mesh.Vertices.Select(v => v with { Color = new(0, 0, .25f, 1) })], mesh.Indices) { Shading = Hollow.Lime() }; }
-    public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) => scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near });
+    public static void Draw(Scene scene, Mesh mesh, Matrix4x4 at, bool near = false) { if (near || scene.Lighting is not { } light || Vector3.Distance(at.Translation, new(light.EyeTime.X, light.EyeTime.Y, light.EyeTime.Z)) < 200) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = "treasure", FirstPerson = near }); }
 }
 
 /// <summary>The roof comes down from behind. It waits at the last row of pillars for as long as the roof is sound, and a player who has broken the wrong ones has less time.</summary>

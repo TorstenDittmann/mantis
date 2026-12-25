@@ -120,8 +120,8 @@ internal static class Looks
     /// <summary>Makes the picture of the inside of the ice in small steps, so that a chapter can load while something moves on the screen.</summary>
     public static IEnumerable<float> Prepare()
     {
-        if (_inside != null) yield break; const int size = 1024, rows = 16; var pixels = new byte[size * size * 4];
-        for (int y = 0; y < size; y += rows) { FloeShape.Inside(pixels, size, y, y + rows); yield return y / (float)size; } _inside ??= new(new Atlas(size, size, pixels), Anisotropy: 8);
+        if (_inside != null) yield break; const int size = 1024; var pixels = new byte[size * size * 4];
+        foreach (float done in FloeShape.Inside(pixels, size)) yield return done; _inside ??= new(new Atlas(size, size, pixels), Anisotropy: 8);
     }
     /// <summary>The barrier: larger patterns, and layers that can be counted from the ship.</summary>
     public static ShaderMaterial Cliff => Of("cliff", () => Stock.Of("c01").Surface("ice_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.04f, .07f, .10f), ScatterDepth = .05f }).With("grain", Matter.Pictures("glacier").Color).With("within", Within));

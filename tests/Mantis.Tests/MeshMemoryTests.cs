@@ -221,6 +221,40 @@ public sealed class MeshMemoryTests
     }
 
     [Fact]
+    public void ADroppedRigStillPosesOnTheGpu()
+    {
+        var cube = Cube();
+        var weights = cube.Vertices.Select(_ => new SkinWeights(0, 0, 0, 0, Vector4.UnitX)).ToArray();
+        var part = new SkinPart("coat", cube, [0], [Matrix4x4.Identity], weights,
+            new MorphTarget("wide", [.. cube.Vertices.Select(v => new Vector3(v.Position.X, 0, 0))]));
+        Bone[] bones = [new("root", -1, Vector3.Zero, Quaternion.Identity, Vector3.One)];
+        var model = new SkinnedModel([part], bones, []);
+        var before = model.CreatePose(SkinningMode.Gpu);
+        before.SetMorphs([1]);
+        var (min, max) = (before.Min, before.Max);
+
+        model.DropCpuCopy();
+        // What the renderer does once the buffers are on the GPU.
+        part.Mesh.VertexStore.Release();
+        part.Mesh.IndexStore.Release();
+        part.WeightStore.Release();
+        part.Shapes!.Store.Release();
+
+        // New poses, bounds and another look need none of it.
+        var after = model.CreatePose(SkinningMode.Gpu);
+        after.SetMorphs([1]);
+        Assert.Equal((min, max), (after.Min, after.Max));
+        Assert.Same(before.Mesh.VertexStore, after.Mesh.VertexStore);
+        Assert.Equal(["wide"], part.Morphs);
+        foreach (Action use in new Action[]
+        {
+            () => model.CreatePose(), () => after.Mesh.Skin!.Deformed(), () => _ = part.Influences,
+            () => _ = after.Mesh.Skin!.Weights, () => _ = after.Mesh.Skin!.MorphTable, () => _ = after.Mesh.Vertices
+        }) Assert.Contains("DropCpuCopy", Assert.Throws<InvalidOperationException>(use).Message);
+        Assert.Contains("SkinnedModel.DropCpuCopy", Assert.Throws<InvalidOperationException>(() => after.Mesh.DropCpuCopy()).Message);
+    }
+
+    [Fact]
     public void AReloadFunctionServesEveryReaderAndIsChecked()
     {
         var mesh = Cube();

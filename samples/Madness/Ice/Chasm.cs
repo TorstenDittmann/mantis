@@ -26,6 +26,8 @@ internal sealed class Chasm : Place
     private float _was; private readonly int[] _thinFell = [-1, -1, -1]; private int _gave = -1;
     /// <summary>The lower end of the rope that hangs from the south edge, or null while somebody is on it or before it is there.</summary>
     public Vector3? Line { get; set; }
+    /// <summary>Nobody is on the rope, so it swings. And where it runs over the edge, on X.</summary>
+    public bool Swings { get; set; } public float Over { get; set; } = RopeX;
     /// <summary>Where that rope runs over the edge.</summary>
     public static Vector3 Knot => Lip(RopeX) + new Vector3(0, 0, -.12f);
     /// <summary>Where somebody stands who comes down on it.</summary>
@@ -188,9 +190,9 @@ internal sealed class Chasm : Place
         {
             float top = Upland.High - Shelf; float Lies(Vector2 p) { float off = p.Y - Upland.Middle(p.X), bank = Smooth(1.9f, 3.3f, off + .5f * SeededNoise.Fractal(p * .8f, 2, 866)) + Smooth(-1.9f, -3.3f, off + .5f * SeededNoise.Fractal(p * .8f, 2, 867)); return top + .03f + .05f * SeededNoise.Fractal(p * .7f, 3, 862) + .55f * bank * bank * (1 - .8f * Climbed(p.X) * (off > 0 ? 1 : 0)); } var outline = Outline(33.3f, Tongue, x => Upland.Middle(x) - 4.2f, x => Upland.Middle(x) + 4, 863, 3); Vector2[] seeds = [new(34.4f, -522), new(35.6f, -518.4f), new(37.4f, -521.2f), new(38.6f, -518.2f), new(39.9f, -520.9f), new(40.6f, -518.6f)]; uint n = 890; foreach (var cell in Cells(outline, seeds)) { _old.Add(Make(cell, Lies, p => 1.5f + 1.3f * FloeShape.Murk(p * .45f, 2, 864), n++, .42f, .20f)); yield return .92f; }
             float part = (End - Tongue) / 3; outline = Outline(Tongue - .1f, End, x => Upland.Middle(x) - Narrow(x), x => Upland.Middle(x) + Narrow(x), 865, 1.5f); foreach (var cell in Cells(outline, [new(Tongue + part * .5f, -520), new(Tongue + part * 1.5f, -520), new(Tongue + part * 2.5f, -520)])) { _thin.Add(Make(cell, p => Lies(p) - .035f * Smooth(.5f, 0, p.X - Tongue + .1f), _ => .34f, n++, .3f, .16f)); yield return .96f; }
-            float North(float x) => Skin(false, x, .5f).At.Z; outline = Outline(32.9f, 38.6f, x => North(x) - .6f, x => North(x) + 1.0f + .35f * SeededNoise.Gradient(x * .9f, 891), 892, .6f); foreach (var cell in Cells(outline, [new(33.6f, -523), new(35.4f, -522.6f), new(37.5f, -523)])) { _eaves.Add(Make(cell, p => Upland.Snow(p.X, p.Y) + .06f - .22f * Smooth(North(p.X), North(p.X) + 1.2f, p.Y), p => .95f - .4f * Smooth(North(p.X), North(p.X) + 1.2f, p.Y), n++, .2f)); yield return .97f; }
+            var north = new float[201]; for (int i = 0; i <= 200; i++) north[i] = Skin(false, 32 + i * .04f, .5f).At.Z; yield return .96f; float North(float x) { float t = Math.Clamp((x - 32) / .04f, 0, 199.9f); int i = (int)t; return float.Lerp(north[i], north[i + 1], t - i); } outline = Outline(32.9f, 38.6f, x => North(x) - .6f, x => North(x) + 1.0f + .35f * SeededNoise.Gradient(x * .9f, 891), 892, .6f); foreach (var cell in Cells(outline, [new(33.6f, -523), new(35.4f, -522.6f), new(37.5f, -523)])) { _eaves.Add(Make(cell, p => Upland.Snow(p.X, p.Y) + .06f - .22f * Smooth(North(p.X), North(p.X) + 1.2f, p.Y), p => .95f - .4f * Smooth(North(p.X), North(p.X) + 1.2f, p.Y), n++, .2f)); yield return .97f; }
             float face = Lip(WallX).Z + .15f; outline = Outline(WallX - 2.2f, WallX + .38f, _ => face - .72f, _ => face + .5f, 893, .5f); _ledge.Add(Make(outline, p => Upland.High - Shelf + Hangs + .72f + .06f * SeededNoise.Fractal(p * 1.3f, 2, 894) + .16f * Smooth(face - .6f, face, p.Y), p => .30f + .42f * Smooth(face - .7f, face, p.Y), 895, .42f, .06f));
-            foreach (var (cell, tall, pose, seed) in Rubble()) { var piece = Make(cell, p => .03f * SeededNoise.Fractal(p * 2.1f, 3, seed), _ => tall, seed, .46f, .17f); piece.Lies = Matrix4x4.CreateTranslation(piece.At) * pose; piece.At = default; _rubble.Add(piece); } yield return .98f;
+            foreach (var (cell, tall, pose, seed) in Rubble()) { var piece = Make(cell, p => .03f * SeededNoise.Fractal(p * 2.1f, 3, seed), _ => tall, seed, .46f, .17f); piece.Lies = Matrix4x4.CreateTranslation(piece.At) * pose; piece.At = default; _rubble.Add(piece); yield return .98f; }
         }
         yield return 1;
     }
@@ -205,7 +207,7 @@ internal sealed class Chasm : Place
     }
     private static Mesh Mesh(Vector3[] at, Vector4[] tone, int wide, int tall, bool turn, ShaderMaterial look)
     {
-        var points = new Vertex[at.Length]; Parallel.For(0, wide, i => { for (int j = 0; j < tall; j++) { var du = at[Math.Min(wide - 1, i + 1) * tall + j] - at[Math.Max(0, i - 1) * tall + j]; var dv = at[i * tall + Math.Min(tall - 1, j + 1)] - at[i * tall + Math.Max(0, j - 1)]; var n = Vector3.Normalize(Vector3.Cross(du, dv)); int k = i * tall + j; points[k] = new(at[k], turn ? -n : n, tone[k], new(at[k].X, at[k].Y)); } }); return new(points, [.. Weave(wide, tall, turn).Select(c => (uint)c)]) { Shading = look };
+        var points = new Vertex[at.Length]; Parallel.For(0, wide, i => { for (int j = 0; j < tall; j++) { var du = at[Math.Min(wide - 1, i + 1) * tall + j] - at[Math.Max(0, i - 1) * tall + j]; var dv = at[i * tall + Math.Min(tall - 1, j + 1)] - at[i * tall + Math.Max(0, j - 1)]; var n = Vector3.Normalize(Vector3.Cross(du, dv)); int k = i * tall + j; points[k] = new(at[k], turn ? -n : n, tone[k], new(at[k].X, at[k].Y)); } }); return new Mantis.Rendering.Mesh(points, [.. Weave(wide, tall, turn).Select(c => (uint)c)]) { Shading = look }.Drawn();
     }
 
     // Fine snow that sifts down from the edge and glitters where the day reaches it.
@@ -225,7 +227,9 @@ internal sealed class Chasm : Place
         }
         // Down there the day is a strip far above. It gives everybody a soft shadow under the feet.
         float under = Smooth(3, 11, Upland.High - sight.Eye.Y); if (under > 0) { float x = Math.Clamp(sight.Eye.X + 2.6f, 35, 43.5f); sight.Lights.Add(LocalLight.Point(new(x, Upland.High - 5.2f, Upland.Middle(x) + .4f), new Vector3(.62f, .82f, 1) * (Daylight * under), 19) with { Shadows = true, Specular = .5f }); }
-        if (Line is { } end) { var knot = Knot; Cord.Draw(scene, [Upland.Way(RopeX - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0), end], .0085f, end.Y); }
+        if (Line is { } end) { var knot = Lip(Over) + new Vector3(0, 0, -.12f); // As long as nobody is on it, it swings in the draught of the crack, and the loop at its end turns.
+            var line = new List<Vector3> { Upland.Way(Over - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0) }; if (!Swings) line.Add(end); else { float clock = sight.Seconds; Vector3 Hang(float t) => Vector3.Lerp(knot, end, t) + new Vector3(.62f * t * MathF.Sin(clock * 1.05f - 1.1f * t) + .10f * t * MathF.Sin(clock * 2.7f - 4 * t), .05f * t * t, .16f * t * (MathF.Sin(clock * .8f + 1 - t) - .6f)); for (int i = 1; i <= 14; i++) line.Add(Hang(i / 14f)); var low = line[^1]; float spin = .9f * MathF.Sin(clock * .6f); for (int i = 1; i <= 12; i++) { var (sin, cos) = MathF.SinCos(i * MathF.Tau / 12); line.Add(low + new Vector3(sin * .15f * MathF.Cos(spin), (cos - 1) * .20f, sin * .15f * MathF.Sin(spin))); } }
+            Cord.Draw(scene, line, .0105f, end.Y); }
         for (int i = _puffs.Count - 1; i >= 0; i--) { var (effect, at, tick) = _puffs[i]; float age = now - tick; if (age < 0) continue; if (age < 200) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds - age / 60)); _puffs.RemoveAt(i); } foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
     }
 }

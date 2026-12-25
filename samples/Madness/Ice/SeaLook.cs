@@ -12,8 +12,8 @@ internal sealed class SeaLook(Sea sea)
 
     public IEnumerable<float> Load(World world)
     {
-        foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
-        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 2 == 0) yield return .3f * n / sea.Floes.Count; }
+        foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); foreach (float part in BoatLook.Load()) yield return .02f + .08f * part;
+        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); yield return .1f + .2f * n / sea.Floes.Count; cake.Made[1] = Make(floe, 1); _cakes.Add(cake); yield return .1f + .2f * ++n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
@@ -31,7 +31,7 @@ internal sealed class SeaLook(Sea sea)
             }
         }
         yield return .58f; foreach (var made in Breaker()) { (_swell, _foam) = made; yield return .585f; }
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
@@ -123,7 +123,7 @@ internal sealed class SeaLook(Sea sea)
             float x = (u - .5f) * 78, t = v * 2 - 1, streak = FloeShape.Murk(new Vector2(x * 2.3f, t * 2.6f), 4, 99, .62f), broken = FloeShape.Murk(new Vector2(x / 6, 9), 2, 100), cut = float.Lerp(.95f, .40f, South.Smooth(-1, -.12f, t)) - .30f * (broken - .5f); float over = streak - cut; return Math.Clamp(over * .7f, -.09f, .06f) + (over > 0 ? .11f * FloeShape.Murk(new Vector2(x * 4, t * 9), 3, 101) : 0);
         }
         const int parts = 12; var swell = new Shape(); var foam = new Shape(); for (int k = 0; k < parts; k++) { int part = k; float Part(float u) => (part + u) / parts; swell.Sheet((w, v) => { float u = Part(w); return At(u, v, .07f * (FloeShape.Murk(new Vector2(u * 90, v * 14), 3, 102) - .5f)); }, 46, 40, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); foam.Sheet((u, v) => At(Part(u), v, White(Part(u), v)), 100, 52, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); }
-        static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new(made.Vertices, made.Indices) { Material = skin }; } yield return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
+        static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new Mesh(made.Vertices, made.Indices) { Material = skin }.Drawn(); } yield return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
     }
     private readonly List<ParticleEmitter> _spray = []; private ParticleEmitter? _shore;
     private static readonly ParticleEffect Crest = new() { Capacity = 900, Rate = 520, Lifetime = new(.7f, 1.7f), Shape = ParticleShape.Box, ShapeSize = new(36, .12f, .5f), Direction = Vector3.Normalize(new(0, .9f, .45f)), Spread = .5f, Speed = new(.8f, 3.2f), Gravity = new(0, -4.4f, 0), Drag = .8f, Size = new(.5f, 1.5f), SizeCurve = new(.5f, 1, 1.5f, 2.1f), Opacity = new(.9f, .65f, .3f, 0), StartColor = new(.80f, .85f, .90f), EndColor = new(.74f, .80f, .86f), Look = ParticleLook.Puff, SoftDistance = .3f };

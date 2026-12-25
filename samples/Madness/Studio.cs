@@ -10,6 +10,7 @@ namespace MantisProject;
 ///   MAD_STAGE=camp                start in a chapter, by its name or number. "camp:graves" starts at a beat of it, and "end" at the last page
 ///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
+///   MAD_HOP=20                    leave each chapter after so many seconds for the next one, to see in some minutes what one session keeps in memory
 ///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick
 ///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep, dark
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
@@ -51,6 +52,8 @@ internal static class Studio
     }
 
     private static readonly int s_back = int.TryParse(Read("BACK"), out int back) ? back : int.MaxValue;
+    /// <summary>After how many ticks a chapter gives way to the next one, or -1.</summary>
+    public static readonly int Hop = int.TryParse(Read("HOP"), out int hop) ? hop * 60 : -1;
     /// <summary>Whether whoever plays by itself looks over the shoulder now.</summary>
     public static bool Glances(int tick) => tick >= s_back && tick < s_back + 60;
 
@@ -91,7 +94,7 @@ internal static class Studio
     // How many instances of a batch the camera sees. The renderer leaves out the others by itself.
     private static int Seen(Batch b, in Matrix4x4 view)
     {
-        if (b.Mesh.Vertices.Length == 0) return b.Instances.Length;
+        if (b.Mesh.VertexCount == 0 || b.Mesh.CpuCopyDropped) return b.Instances.Length;
         if (!Boxes.TryGetValue(b.Mesh, out var box)) { Vector3 a = new(float.MaxValue), c = new(float.MinValue); foreach (var v in b.Mesh.Vertices) (a, c) = (Vector3.Min(a, v.Position), Vector3.Max(c, v.Position)); Boxes.Add(b.Mesh, box = new(a, c)); }
         int seen = 0; foreach (var i in b.Instances) if (Geometry.Visible(box.Item1, box.Item2, i.Model * view)) seen++; return seen;
     }

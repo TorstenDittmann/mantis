@@ -62,7 +62,7 @@ internal sealed class Cavern : Place
     private float Space(Vector3 p, float up, float uneven)
     {
         float space = 99;
-        if (p.Z > End - 3) { var way = Way(p.Z); float raw = Ease((Lined + 5 - p.Z) / 7); space = Arch(p.X - way.X, up) - (raw < 1e-4f ? .14f : .14f + raw * (.10f + uneven * .55f)); space = MathF.Max(space, End - 2.5f - p.Z); if (MathF.Abs(p.Z - HallAt) < 9) space = MathF.Min(space, Hall.Field(p) - uneven * .25f); }
+        if (p.Z > End - 3) { var way = Way(p.Z); float raw = Ease((Lined + 5 - p.Z) / 7); space = Arch(p.X - way.X, up) - Fresh.Bed(raw < 1e-4f ? .14f : .14f + raw * (.10f + uneven * .55f), p.X - way.X, up, p.Z); space = MathF.Max(space, End - 2.5f - p.Z); if (MathF.Abs(p.Z - HallAt) < 9) space = MathF.Min(space, Hall.Field(p) - uneven * .25f); }
         if (p.Z < End + 9)
         {
             var q = new Vector3(p.X - P.X, p.Y - P.Y - 1.5f, p.Z - P.Z); var a = new Vector3(q.X / 8, q.Y / 5.6f, q.Z / 11.8f); var b = new Vector3(q.X / 64, q.Y / 31.36f, q.Z / 139.24f); float k = Exact.Length(a), cave = k < .05f ? -5 : k * (k - 1) / Exact.Length(b); space = Soft(space, cave - uneven * .7f, 1.6f);
