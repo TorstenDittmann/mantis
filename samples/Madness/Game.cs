@@ -75,12 +75,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Burning _burning = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
     // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
-    private Place[]? _built; private IEnumerator<float>? _work; private bool _builds;
+    private Place[]? _built; private int _chapter; private IEnumerator<float>? _work; private bool _builds;
 
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
-        if (_built != _world.Level.Places) { _built = _world.Level.Places; _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
+        if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
         if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs, .. Shelves.For(_world.Chapter.Number)], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;

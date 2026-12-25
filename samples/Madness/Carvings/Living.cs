@@ -14,17 +14,18 @@ internal static class Living
 {
     private static ShaderMaterial Of(string surface, MaterialState? state = null) => Stock.Core.Surface(surface).CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f), state ?? new MaterialState { Blend = MaterialBlend.Opaque });
     /// <summary>How much paint has come back into the stone, from 0 to 1. The materials are few, so it goes in steps.</summary>
-    private static readonly Dictionary<(string, int), ShaderMaterial> Dyed = [];
+    private static readonly Dictionary<(string, int), ShaderMaterial> Dyed = Stock.Passing(new Dictionary<(string, int), ShaderMaterial>());
     private static ShaderMaterial Dye(string surface, float alive, float wet = 0, float tide = -100) { int step = (int)MathF.Round(Math.Clamp(alive, 0, 1) * 40); return Dyed.TryGetValue((surface, step), out var made) ? made : Dyed[(surface, step)] = Of(surface).With("alive", new Vector4(step / 40f, wet, tide, 0)); }
 
     // ---- The Old Ones
 
     private static SkinnedModel Near => s_near ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .8f);
-    private static SkinnedModel Far => field ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
+    private static SkinnedModel Far => s_far ??= ElderSkin.Build(Of("carving_figure"), Of("carving_figure"), .3f);
 
-    /// <summary>Builds both behind the page, a little at a time.</summary>
-    public static IEnumerable<bool> Load() { yield return Far != null; foreach (var history in (Type[])[typeof(Coming), typeof(Rebellion), typeof(Wars), typeof(Cold)]) { System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(history.TypeHandle); yield return true; } if (s_near == null) foreach (var step in ElderSkin.Steps(Of("carving_figure"), Of("carving_figure"), .8f)) { s_near = step ?? s_near; yield return true; } }
-    private static SkinnedModel? s_near;
+    public static void Forget() => s_near = s_far = null;
+    /// <summary>Builds both behind the page, a little at a time. A page is trimmed, so each history must stand here by its name.</summary>
+    public static IEnumerable<bool> Load() { yield return Far != null; RuntimeHelpers.RunClassConstructor(typeof(Coming).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Rebellion).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Wars).TypeHandle); yield return true; RuntimeHelpers.RunClassConstructor(typeof(Cold).TypeHandle); yield return true; if (s_near == null) foreach (var step in ElderSkin.Steps(Of("carving_figure"), Of("carving_figure"), .8f)) { s_near = step ?? s_near; yield return true; } }
+    private static SkinnedModel? s_near, s_far;
 
     /// <summary>One Old One in a history. It moves by the ticks of the history and only for the picture.</summary>
     internal sealed class Figure(int seed)
@@ -73,7 +74,7 @@ internal static class Living
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
         /// <summary>What came from outside: the same matter, but green and dark, with gold in its wounds.</summary>
         public void Foreign(Scene scene, float hurt, string id) { int step = (int)(Math.Clamp(hurt, 0, 1) * 8); if (!Wounds.TryGetValue(step, out var skin)) Wounds[step] = skin = Of("carving_mass").With("alive", new Vector4(1, 1, step / 8f, 0)); Draw(scene, 1, id, skin); }
-        private static readonly Dictionary<int, ShaderMaterial> Wounds = [];
+        private static readonly Dictionary<int, ShaderMaterial> Wounds = Stock.Passing(new Dictionary<int, ShaderMaterial>());
         public void Young(Scene scene, string id) => Draw(scene, 1, id, Pale ??= Of("carving_mass").With("alive", new Vector4(1, 0, 0, 1))); private static ShaderMaterial? Pale;
         public void Draw(Scene scene, float alive, string id, ShaderMaterial? own = null)
         {
@@ -182,7 +183,7 @@ internal static class Living
     public static Batch Shade((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _shade ??= Of("carving_hall").With("alive", new Vector4(-1, 0, -1000, 0)) }, at) { Id = id, Passes = RenderPass.Color };
     /// <summary>The vault behind a picture, around the eye: a sky with a low sun, that goes out with the air, or a sea.</summary>
     public static Batch Vault(Vector3 eye, float air, bool sea) { int step = sea ? -1 : (int)(Math.Clamp(air, 0, 1) * 24); if (!Airs.TryGetValue(step, out var made)) Airs[step] = made = Of("carving_vault").With("alive", new Vector4(step / 24f, sea ? 1 : 0, 0, 0)); return new(new Mesh(Around.Item1, Around.Item2) { Shading = made }, [new(Matrix4x4.CreateScale(600) * Matrix4x4.CreateTranslation(eye), Vector4.One)]) { Id = "history-vault", Passes = RenderPass.Color }; }
-    private static readonly Dictionary<int, ShaderMaterial> Airs = []; private static ShaderMaterial? _shade;
+    private static readonly Dictionary<int, ShaderMaterial> Airs = Stock.Passing(new Dictionary<int, ShaderMaterial>()); private static ShaderMaterial? _shade;
     private static readonly (Vertex[], uint[]) Around = Ring(); private static (Vertex[], uint[]) Ring()
     {
         var points = new List<Vertex>(); var order = new List<uint>(); for (uint i = 0; i <= 24; i++) for (uint j = 0; j <= 48; j++) { var (s, c) = MathF.SinCos(j * MathF.Tau / 48); var (r, up) = MathF.SinCos(i * MathF.PI / 24); var way = new Vector3(c * r, up, s * r); points.Add(new(way, -way, new(way * .5f + new Vector3(.5f), 1), default)); if (i == 24 || j == 48) continue; uint a = i * 49 + j, b = a + 49; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } return ([.. points], [.. order]);

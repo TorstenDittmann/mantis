@@ -3,7 +3,7 @@
 //   color.b  how much of the light is lost on its way down into a crack, 0 for none
 //   pictures are laid on in metres of the world
 //   grain   a height in A, cups that the wind has cut         within   broken planes, clouds of air, cups, bubbles, see FloeShape.Inside
-//   instance.x  0 for a piece that moves, which has pictures of its own coordinates, 1 for the wall
+//   instance.x  0 for a piece that moves, which has pictures of its own coordinates, 1 for the wall    instance.y  how much snow lies on such a piece
 //   glow.x  strength of the light from within
 #define CALMED(t, p, dx, dy) (textureGrad(t, p, dx, dy) * .6 + textureGrad(t, (p).yx * .37 + .31, (dx).yx * .37, (dy).yx * .37) * .4)
 
@@ -30,6 +30,8 @@ void surface(inout Surface s, SurfaceInput i) {
     ice = mix(ice, vec3(.64, .71, .75), broken * .55 * smoothstep(.15, .6, old)); ice *= 1. - .16 * line - .16 * broken * (1. - smoothstep(.2, .6, old)); ice *= .93 + .12 * mix(.5, cup, near);
 
     float up = smoothstep(.30, .62, n.y + (some.g - .5) * .3 + (cup - .5) * .25 * near), snow = clamp(smoothstep(.45, .75, i.color.r + (some.b - .5) * .3) + up * smoothstep(.05, .4, i.color.r + .15), 0., 1.);
+    // On a piece that has come to rest the snow lies on whatever looks up, thick on the flat and in streaks where it leans.
+    if (i.instance.x < .5 && i.instance.y > 0.) snow = max(snow, i.instance.y * smoothstep(.34, .62, n.y + (some.g - .5) * .34 + (large.g - .5) * .22 + (cup - .5) * .2 * near));
     vec3 white = vec3(.76, .785, .82) * mix(1., .92 + .16 * texture(crust, uv * .8).b, near);
     // Snow that nobody walks on, out of the wind: grains, and a crust that sank here and there.
     if (i.color.b > 0. && i.color.b < .5) { vec2 g = vec2(.004, 0.); vec2 soft = vec2(texture(crust, uv * .8 + g.xy).b - texture(crust, uv * .8 - g.xy).b, texture(crust, uv * .8 + g.yx).b - texture(crust, uv * .8 - g.yx).b); slope = mix(slope, slope * .8 + soft * 3.2 * near, snow); white *= .86 + .24 * texture(crust, uv * 2.7).b; }

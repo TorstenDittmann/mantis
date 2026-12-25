@@ -11,7 +11,7 @@ internal sealed class OldBones
     internal enum Kind { Thigh, Rib, Joint, Coil, Shell, Plate, Jaw, Skull, Hoop, Cut }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone);
     private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
-    private static readonly Dictionary<Kind, Mesh[]> Meshes = [];
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
     public int Count => _pieces.Count;
 
     /// <summary>Lay one down. The size is its longest side in metres.</summary>

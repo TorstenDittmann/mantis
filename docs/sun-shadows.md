@@ -45,6 +45,7 @@ With the default `CacheStatic` settings the hosts split the casters into two gro
 
 - A caster is static when `Batch.StaticShadow` is true (immutable instance array, vertices never marked changed, no vertex sway and no [vertex function](surface-shaders.md)) and the same vertex, index and instance arrays were also submitted in the previous frame. A pose submitted as a new array every frame therefore stays moving.
 - Static casters are drawn into a second depth atlas. A changed map redraws its tile. Any change to the static set, such as a culled cluster entering or leaving, redraws every tile.
+- A caster normally joins the static set in the second frame that it stands still. One with `StaticTransforms`, as every page of a [resident scene](visibility.md#resident-scenes) has, joins at once when it replaces a caster that left in the same frame and touches no other tiles. So a pane that breaks costs one redraw. Casters that change in every frame wait in the moving pass until they settle.
 - Frames that use the cache copy that atlas into the sampled atlas and draw the moving casters on top.
 
 Shadows read geometry, instances and cutout inputs, so changing a colour-only program on the same arrays keeps the cache. A cutout using a live render texture stays in the moving pass.

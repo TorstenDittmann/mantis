@@ -176,6 +176,8 @@ public static unsafe partial class Api
 
             var limits = N.Limits.Init;
             W.AdapterGetLimits(device.Adapter, &limits);
+            if (Environment.GetEnvironmentVariable("MANTIS_GPU_LIMITS") == "iphone") LikeAPhone(ref limits);
+            device.Varyings = limits.MaxInterStageShaderVariables;
             device.UniformAlignment = Math.Max(limits.MinUniformBufferOffsetAlignment, 16);
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
@@ -246,6 +248,24 @@ public static unsafe partial class Api
         }
     }
 
+    // What wgpu reports for an iPhone with an A8 to A10, the smallest that runs iOS 15. With MANTIS_GPU_LIMITS=iphone the
+    // checks of wgpu find on any computer what would only fail on the phone.
+    private static void LikeAPhone(ref N.Limits limits)
+    {
+        limits.MaxInterStageShaderVariables = Math.Min(limits.MaxInterStageShaderVariables, 15);
+        limits.MaxTextureDimension2D = Math.Min(limits.MaxTextureDimension2D, 8192);
+        limits.MaxSampledTexturesPerShaderStage = Math.Min(limits.MaxSampledTexturesPerShaderStage, 31);
+        limits.MaxSamplersPerShaderStage = Math.Min(limits.MaxSamplersPerShaderStage, 16);
+        limits.MaxStorageBuffersPerShaderStage = Math.Min(limits.MaxStorageBuffersPerShaderStage, 31);
+        limits.MaxUniformBuffersPerShaderStage = Math.Min(limits.MaxUniformBuffersPerShaderStage, 31);
+        limits.MaxColorAttachmentBytesPerSample = Math.Min(limits.MaxColorAttachmentBytesPerSample, 32);
+        limits.MaxComputeWorkgroupStorageSize = Math.Min(limits.MaxComputeWorkgroupStorageSize, 16 << 10);
+        limits.MaxComputeInvocationsPerWorkgroup = Math.Min(limits.MaxComputeInvocationsPerWorkgroup, 512);
+        limits.MaxComputeWorkgroupSizeX = Math.Min(limits.MaxComputeWorkgroupSizeX, 512);
+        limits.MaxComputeWorkgroupSizeY = Math.Min(limits.MaxComputeWorkgroupSizeY, 512);
+        limits.MaxComputeWorkgroupSizeZ = Math.Min(limits.MaxComputeWorkgroupSizeZ, 512);
+    }
+
     // Sizes and offsets are 32-bit in this API.
     private static long StorageBinding(double binding, double buffer) => (long)Math.Min(Math.Min(binding, buffer), uint.MaxValue - 255);
 
@@ -263,6 +283,8 @@ public static unsafe partial class Api
         device.UniformAlignment = Math.Max((uint)N.Browser.Limit("minUniformBufferOffsetAlignment"), 16);
         device.MaxUniformBinding = (ulong)N.Browser.Limit("maxUniformBufferBindingSize");
         device.MaxTextureSize = (uint)N.Browser.Limit("maxTextureDimension2D");
+        // Every browser has at least 16.
+        device.Varyings = 16;
         device.MaxStorageBinding = StorageBinding(N.Browser.Limit("maxStorageBufferBindingSize"), N.Browser.Limit("maxBufferSize"));
         device.Bc = N.Browser.HasFeature("texture-compression-bc");
         device.Astc = N.Browser.HasFeature("texture-compression-astc");
@@ -272,6 +294,9 @@ public static unsafe partial class Api
 
     /// <summary>Whether a compute pass may write a first instance into the arguments of an indirect draw.</summary>
     public static bool GPUIndirectFirstInstance(nint device) => Get<Device>(device).IndirectFirstInstance;
+
+    /// <summary>How many values a vertex program can pass to a fragment program: at least 16, but 15 on an iPhone.</summary>
+    public static uint GPUVaryings(nint device) => Get<Device>(device).Varyings;
 
     /// <summary>The adapter's backend, such as vulkan or metal.</summary>
     public static string GetGPUDeviceDriver(nint device) => Get<Device>(device).Backend;

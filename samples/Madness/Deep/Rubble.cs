@@ -50,7 +50,7 @@ internal sealed class Rubble
     }
 
     /// <summary>One of the nine large broken blocks, about a metre, for somebody who moves them himself.</summary>
-    public static Mesh Bare(int kind, ShaderMaterial look) => Copy(Shapes.Value[kind].Bare, look);
+    public static Mesh Bare(int kind, ShaderMaterial look, bool small = false) => Copy(small ? Shapes.Value[kind].Small : Shapes.Value[kind].Bare, look);
     private static Mesh Copy(Mesh m, ShaderMaterial look) => new(m.Vertices, m.Indices) { Shading = look };
     private static (Vector3[], Mesh, Mesh) Break(int seed)
     {

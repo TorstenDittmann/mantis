@@ -7,8 +7,8 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
 {
     public override Air Air => new() { SunHeight = 24, SunWay = 20, Wind = new(5, 1), Drift = .25f, Cold = -22 };
 
-    private static readonly Vector3 Drill = new(0, 0, -14), Plunger = new(9, 0, 10), Crack = new(30, 0, -520), Pit = new(60, 0, -900);
-    private readonly Chasm _chasm = new();
+    private static readonly Vector3 Crack = new(30, 0, -520), Pit = new(60, 0, -900);
+    private readonly Chasm _chasm = new(); private readonly Derrick _rig = new(); private readonly Slates _slates = new(); private readonly Pressure _ridges = new(); private readonly Station _base = new();
 
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
@@ -19,23 +19,69 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         new("chasm", Upland.Way(36.6f, -512.6f), 0, Below, "print.up"),
         new("slab", Upland.Way(54, -876), 0, Slab, "print.found"),
     ];
-    public override string[] Packs => ["c01", "c02", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("glacier")];
+    public override string[] Packs => [.. ((string[])["c01", "c02", "climb", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("slate"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
     public override Place[] Places() => [new Rough((world, level) =>
     {
-        level.Land(Upland.Height, new(20, -450), 640, 2); foreach (var (x, z) in (ReadOnlySpan<(float, float)>)[(-3, -18), (4, -17), (0, -21), (55, -905), (63, -908), (58, -912)]) { var at = level.On(x, z); level.Stub(at - new Vector3(2, 1, 1.5f), at + new Vector3(2, 1.4f, 1.5f), Stuff.Rock, x); }
-        level.Stub(level.On(9, 10) - new Vector3(.2f, .5f, .2f), level.On(9, 10) + new Vector3(.2f, .5f, .2f), Stuff.Wood); level.Stub(level.On(-12, 6) - new Vector3(3, .5f, 2), level.On(-12, 6) + new Vector3(3, 2.4f, 2), Stuff.Cloth);
-    }), _chasm, new Menagerie("dog")];
+        level.Land(Upland.Height, new(20, -450), 640, 2);
+    }), _chasm, _rig, _base, _ridges, _slates, new Menagerie("dog")];
     public override void Set(World world)
     {
         _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));
     }
-    private static IEnumerable<Func<bool>> Drilling(World w)
+    /// <summary>Pabodie's pride: swing the engine on, lean on the bar, screw on rods, lay the cores into their box. Then the charge. In between, for the length of a few breaths, the open bore is heard.</summary>
+    private IEnumerable<Func<bool>> Drilling(World w)
     {
-        var drill = w.Level.Floor(Drill with { Y = Upland.High + 4 }); w.Aim("Help Pabodie with the drill", drill); yield return w.Near(drill, 2.4f); w.Speak(Lines02.Drill); w.Be(new Job("Drill", drill, 12, "drill")); yield return w.Walking();
-        w.Level.Add(new("charge", drill + new Vector3(0, .3f, 0), "Lower the dynamite") { Hold = 1.5f, Grip = "take" }); w.Aim("Lower the dynamite into the hole", handle: "charge"); yield return w.Done("charge");
-        w.Level.Add(new("plunger", w.Level.Floor(Plunger with { Y = Upland.High + 4 }), "Push the plunger") { Hold = .4f, Grip = "pull" }); w.Aim("Get back to the plunger", handle: "plunger"); yield return w.Done("plunger"); w.Say("blast", drill, Vector3.UnitY, 3); w.Speak(Lines02.Blast); yield return w.Hush();
+        var rig = _rig; var pab = w.Find<Person>("pabodie")!; var atw = w.Find<Person>("atwood")!; pab.Put(rig.At(-1.55f, 0, 1.0f), 2.6f); atw.Put(rig.At(3.6f, 0, 4.5f), .4f); atw.Act("write");
+        w.Aim("Help Pabodie start the engine", rig.Hub + new Vector3(0, .5f, .9f)); yield return w.Near(rig.Hub + new Vector3(0, 0, .9f), 1.5f); w.Be(new Crank(rig)); yield return w.Walking(); w.Play("awe", .25f);
+        w.Aim("Take the bar of the drill", rig.Stand + new Vector3(0, .9f, 0)); pab.Go(1.2f, rig.At(-1.2f, .1f, .58f)); yield return w.Near(rig.Stand, 1.2f); w.Speak(Lines02.Drill); var bore = new Boring(rig); w.Be(bore); w.Aim("Drill to the rock"); bool sung = false, rods = false;
+        yield return () => { if (bore.Sings && !sung) { sung = true; w.Speak(Lines02.Sings); } if (bore.Now == Boring.Phase.Take && !rods) { rods = true; } else if (bore.Now == Boring.Phase.Down && rods) { rods = false; } if (bore.Now == Boring.Phase.Take && rig.Next <= 1) pab.Hold(w, _ => (rig.At(-.62f, 1.42f, .18f), rig.At(-.62f, 1.02f, .18f))); return bore.Fell || w.Role is Walk; };
+        // It fell into nothing. The engine dies, and what is left is a very low note out of the ground. Nobody speaks about it.
+        w.Play("", 0); w.Rest(); int fell = w.Tick; bool Pipes() { float t = (w.Tick - fell) / 60f - 3.2f; if (t > 0 && w.Tick % 6 == 0 && !rig.Open) w.Say("pipe", rig.Hole, Vector3.UnitY, (.16f + .10f * Mantis.Core.SeededNoise.Gradient(t * .23f, 883)) * MathF.Min(1, t / 3), "bore"); return t > 0; }
+        yield return Then(w.Walking(), () => Pipes()); foreach (var man in (Person[])[pab, atw]) man.Act("listen"); int quiet = w.Tick; yield return Then(() => w.Tick - quiet > 60 * 4, () => Pipes()); pab.Act(null); atw.Act(null);
+
+        // The men draw the tower aside while the cores are laid away.
+        rig.Cores = [1, 2, 0]; rig.Leave(); w.Speak(Lines02.Core); w.Aim("Lay the cores into their box", rig.Bench + new Vector3(0, .7f, .9f)); int leaves = w.Tick; pab.Go(1.2f, rig.At(-2.2f, 0, 2.2f)); void Drawn() { Pipes(); if (rig.Aside >= 1) return; float t = Math.Clamp((w.Tick - leaves) / 60f / 17, 0, 1); rig.Aside = MathF.Min(.999f, t); if (w.Tick % 40 == 0) w.Say("runners", rig.At(-13 * t, 0, -6 * t), new(-1, 0, 0), .8f, "drill", "snow"); if (w.Tick % 97 == 0) w.Say("creak", rig.At(-13 * t, 4, -6 * t), Vector3.UnitY, .8f, "drill", "wood"); if (t >= 1) rig.Arrive(); }
+        yield return Then(w.Near(rig.Bench + new Vector3(0, 0, .95f), 1.2f), Drawn); var cores = new Cores(rig); w.Be(cores); yield return Then(w.Walking(), Drawn); if (cores.Flaws == 0) w.Know("print.cores"); w.Aim("Take the charge to the bore", rig.At(0, .5f, .9f)); yield return Then(() => rig.Aside >= 1 && w.Hero.Flat(rig.At(0, 0, .8f)) < 1.2f, Drawn);
+
+        // The charge, the wire, the plunger.
+        w.Speak(Lines02.Charge); w.Be(new Lower(rig)); yield return Then(w.Walking(), () => Pipes()); rig.Wire.Add(rig.At(0, .04f, 0)); rig.Wire.Add(rig.At(.2f, .03f, .5f)); var box = Upland.Way(Derrick.Plunger.X, Derrick.Plunger.Y); w.Aim("Lay the wire to the plunger", box + new Vector3(0, .4f, .7f)); pab.Go(2.4f, box + new Vector3(-1.2f, 0, .4f));
+        // Atwood brings the cores behind the wall of snow, and he does not hurry for anybody.
+        rig.Cores = null; atw.Go(1.0f, rig.At(3.2f, 0, 1.2f), rig.At(6.5f, 0, 9), box + new Vector3(3.2f, 0, -2.4f), box + new Vector3(1.6f, 0, .8f)); yield return Then(() => w.Hero.Flat(box) < 1.5f, () => { Pipes(); rig.End = Hand(w); }); rig.End = rig.Pusher + new Vector3(.12f, -.36f, .1f);
+        w.Level.Add(new("plunger", rig.Pusher, "Push the plunger") { Hold = .7f, Grip = "pull" }); w.Aim("Look whether they are all behind the wall", handle: "plunger"); yield return Then(() => w.Level.Handle("plunger") is { Used: true }, () => { Pipes(); rig.Plunge = MathF.Max(rig.Plunge, 0); });
+        bool safe = atw.Feet.Z > box.Z - 1.2f; w.Speak(Lines02.Blast); int down = w.Tick; w.Aim("Keep your head down", box + new Vector3(0, .4f, .7f));
+        // The eyes go to the hole by themselves. The fuse takes as long as one needs to hope that it has gone out.
+        yield return () => { int t = w.Tick - down; rig.Plunge = MathF.Min(1, t / 9f); Look(rig.At(0, 2.2f, 0), t < 62 ? .10 : 0); return t > 66; }; rig.Blast(w); w.Hero.Feel.Push(new(0, -.05f, .05f), new(.05f, .02f, .03f)); w.Hero.Stumble(.9f, .8f); w.Rest(); if (!safe) { w.Know("print.careless"); w.Facts.Remove("print.cores"); atw.Act("hurt"); }
+
+        // Blocks come down for a while. Then the hole takes up its note again, deeper than before.
+        int blown = w.Tick; yield return () => { float t = (w.Tick - blown) / 60f; if (t < .8f) Look(rig.At(0, 5 + 14 * t, 0), .05); if (t is > 1.1f and < 4 && w.Tick % 13 == 0) w.Say("thud", rig.At(6 * MathF.Sin(w.Tick), 0, 6 * MathF.Cos(w.Tick)), Vector3.UnitY, .7f, "ice"); if (t > 6 && w.Tick % 6 == 0) w.Say("pipe", rig.Hole, Vector3.UnitY, .05f * MathF.Min(1, (t - 6) / 3), "bore"); if (!safe && t is > 5 and < 5.03f) atw.Act(null); return t > 10; };
+        void Look(Vector3 at, double quick) { var hero = w.Hero; var way = at - hero.Eye; double yaw = Math.Atan2(way.X, -way.Z) - hero.Yaw, pitch = Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)); yaw -= Math.Round(yaw / Math.Tau) * Math.Tau; hero.Yaw += yaw * quick; hero.Pitch += (pitch - hero.Pitch) * quick; }
     }
-    private static IEnumerable<Func<bool>> Ridges(World w) { var crack = w.Level.On(Crack.X, Crack.Z); w.Be(new Sledge(crack, 7)); w.Aim("Take the dogs to Lake, through the ridges", crack); yield return w.Walking(); }
+    private static Vector3 Hand(World w) { var hero = w.Hero; return hero.Eye + Exact.Direction(hero.Yaw, 0) * .25f + new Vector3(0, -.75f, 0); }
+    // Something that goes on while a condition is waited for.
+    private static Func<bool> Then(Func<bool> done, Action always) => () => { always(); return done(); };
+    /// <summary>Through the pressure ridges. The way forks three times, and the wind knows it. In the middle the ice moves. At the last fork the dogs hear something out of a hole and will not go on.</summary>
+    private IEnumerable<Func<bool>> Ridges(World w)
+    {
+        var crack = w.Level.On(Crack.X, Crack.Z + 26); var ice = _ridges; bool told = false, sees = false; int balks = -1; var sledge = new Sledge(crack, 7) { Soft = Lanes.Soft, Course = at => Course(at) }; w.Be(sledge); w.Aim("Take the dogs to Lake, through the ridges", crack); ice.Team = sledge.Team;
+        yield return Then(() =>
+        {
+            var at = sledge.Team.At; ice.Blow(w, at); if (!told && at.Z < Lanes.South_ + 14) { told = true; w.Speak(Lines02.Wind); }
+            if (ice.Began < 0 && sledge.Team.Lead.Z < -281 && sledge.Team.Lead.X > 20 && sledge.Team.Lead.Z > -300) { ice.Move(w); w.Speak(Lines02.Heave); w.Play("danger", .8f); } else if (ice.Began > 0 && w.Tick - ice.Began == 60 * 14) w.Play("", 0);
+            // The hole lies low in the wall, where the way forks for the last time. No wind goes into it, and none comes out.
+            if (balks < 0 && sledge.Team.Lead.Z < -357) { balks = w.Tick; sledge.Team.Stop(210); } if (balks > 0) { int since = w.Tick - balks; if (since < 420 && since % 6 == 0) w.Say("pipe", Upland.Way(Mouth.X, Mouth.Y) + new Vector3(0, .4f, 0), Vector3.UnitY, .15f * MathF.Min(1, since / 90f) * MathF.Min(1, (420 - since) / 120f), "ridge"); }
+            return w.Role is Walk || w.Hero.Flat(crack) < 9 && sledge.Team.At.Z < crack.Z + 9;
+        }, () => { }); yield return w.Walking();
+
+        // The one who plays by himself follows the wind, and goes around when the ice has closed the way.
+        Vector3 Course(Vector3 at)
+        {
+            bool shut = ice.Began >= 0 && w.Tick - ice.Began > 60 * 2 && !(at.X > 20 && at.Z < -313); Vector2[] way = shut || sees ? [.. Lanes.All[0].Points, .. Lanes.All[1].Points, .. Lanes.All[3].Points.Take(3), .. Lanes.All[4].Points, .. Lanes.All[5].Points.Skip(3), .. Lanes.All[6].Points, .. Lanes.All[8].Points] : [.. Lanes.All[0].Points, .. Lanes.All[1].Points, .. Lanes.All[3].Points, .. Lanes.All[6].Points, .. Lanes.All[8].Points]; if (shut) sees = true;
+            float best = 1e9f; int on = 1; float share = 0; for (int i = 1; i < way.Length; i++) { var d = way[i] - way[i - 1]; float ll = d.X * d.X + d.Y * d.Y; if (ll < .01f) continue; float t = Math.Clamp(((at.X - way[i - 1].X) * d.X + (at.Z - way[i - 1].Y) * d.Y) / ll, 0, 1); var p = way[i - 1] + d * t; float far = (p.X - at.X) * (p.X - at.X) + (p.Y - at.Z) * (p.Y - at.Z); if (far < best) (best, on, share) = (far, i, t); }
+            float go = 8; var here = way[on - 1] + (way[on] - way[on - 1]) * share; while (go > 0) { var d = way[on] - here; float l = MathF.Sqrt(d.X * d.X + d.Y * d.Y); if (l > go) { here += d * (go / l); break; } go -= l; here = way[on]; if (on == way.Length - 1) break; on++; } return new(here.X, 0, here.Y);
+        }
+    }
+    /// <summary>A gap under a slab, at the last fork.</summary>
+    private static readonly Vector2 Mouth = new(6, -372);
     /// <summary>Over the bridge of snow that looks like firm ground. Pabodie went ahead with a pole, and he does not like what he hears.</summary>
     private IEnumerable<Func<bool>> Dogs(World w)
     {
@@ -74,11 +120,11 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         if (both)
         {
             // He goes up, and there is no rope any more for the one who stays.
-            far.Stop(); Hoist(far); w.Know("print.both"); _chasm.Want = 1.5f; w.Say("crack", _chasm_, Vector3.UnitY, 2, "wall", "ice"); w.Speak(Lines02.Run2); w.Play("danger", 1); var wall = _chasm.Climb(w.Level); w.Aim("Out! Climb where the ice is blue", handle: "chasm"); int left = w.Tick; yield return Then(() => { Lift(); if (w.Tick - left > 60 * 15) _chasm.Give(w); if (w.Role is Climb && (w.Tick - left) % 190 == 0) _chasm.Spill(w, wall.Point(1.4f * MathF.Sign(w.Tick % 3 - .5f), wall.Tall - 1)); return w.Role is Climb && w.Tick - left > 240 || w.Hero.Feet.Y > Upland.High - 1.5f; }, Deep); _chasm.Give(w); yield return Then(() => { Lift(); return w.Role is Walk && w.Hero.Feet.Y > Upland.High - 1.5f; }, Deep);
+            far.Stop(); Hoist(far); w.Know("print.both"); _chasm.Want = 1.5f; w.Say("crack", _chasm_, Vector3.UnitY, 2, "wall", "ice"); w.Speak(Lines02.Run2); w.Play("danger", 1); var wall = _chasm.Climb(w.Level); w.Aim("Out! Climb where the ice is blue", handle: "chasm"); int left = w.Tick; yield return Then(() => { Lift(); if (w.Tick - left > 60 * 15) _chasm.Give(w); if (w.Role is Climb && w.Hero.Eye.Y > Upland.High - 5) _chasm.Shed(w); if (w.Role is Climb && (w.Tick - left) % 190 == 0) _chasm.Spill(w, wall.Point(1.4f * MathF.Sign(w.Tick % 3 - .5f), wall.Tall - 1)); return w.Role is Climb && w.Tick - left > 240 || w.Hero.Feet.Y > Upland.High - 1.5f; }, Deep); _chasm.Give(w); yield return Then(() => { Lift(); if (w.Hero.Eye.Y > Upland.High - 5) _chasm.Shed(w); return w.Role is Walk && w.Hero.Feet.Y > Upland.High - 1.5f; }, Deep);
         }
         else { _chasm.Line = null; bool left = w.Beings.Contains(far); w.Be(new Drawn(foot, knot, Upland.Way(Chasm.RopeX, knot.Z + 1.4f))); w.Rest(); if (left) { far.Stop(); far.Act("howl"); far.Watch = null; } int since = w.Tick; yield return Then(() => { if (w.Tick - since > 60 * 5) _chasm.Give(w); if (_chasm.Given && w.Beings.Contains(far)) { far.Act("hang"); far.Put(far.Feet - new Vector3(0, .05f + (w.Tick - since - 300) * .0027f, 0), far.Yaw); if (far.Feet.Y < Upland.High - 40) w.Beings.Remove(far); } return w.Role is Walk; }, Deep); w.Know("print.lost.dog-0"); }
         if (w.Find<Person>("pabodie") is { } stands) stands.Act(null); bool all = !Kennel.Any(id => w.Facts.Contains($"print.lost.{id}")); if (all) w.Know("print.saved"); w.Play("awe", .2f); w.Rest(); yield return w.After(1.5f); w.Speak(Lines02.Lost); yield return w.Hush();
-        var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -545), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
+        var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -712), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
 
         void Hoist(Dog dog) { on = dog; share = 0; up = w.Tick; dog.Stop(); _chasm.Line = null; w.Say("rope", foot, Vector3.UnitY, 1, "hero", "creak"); }
         void Lift()
@@ -96,9 +142,13 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         static float SeededNoise_(float t) => Mantis.Core.SeededNoise.Gradient(t, 882);
     }
     private bool _gave; private static readonly Vector3 _chasm_ = new(36, Upland.High - 8, Upland.Bridge.Y - 3);
-    private static IEnumerable<Func<bool>> Slab(World w)
+    /// <summary>The quiet end. Lake has not said a word since noon. Three pieces of slate lie on a tray, and what is in them only shows when the light goes flat over it.</summary>
+    private IEnumerable<Func<bool>> Slab(World w)
     {
-        var slab = w.Level.On(Pit.X - 3, Pit.Z) + new Vector3(0, .7f, 0); w.Level.Stub(slab - new Vector3(.5f, .7f, .3f), slab + new Vector3(.5f, 0, .3f), Stuff.Rock); w.Level.Add(new("slab", slab, "Brush the slate clean") { Hold = 3, Grip = "wipe" }); w.Aim("Find Lake at his boring", handle: "slab"); yield return w.Done("slab");
-        w.Play("wrong", .5f); w.Speak(Lines02.Print, Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
+        _slates.Lay(w, w.Level); var at = _slates.At - new Vector3(0, Slates.High, 0); var lake = w.Find<Person>("lake")!; var atwood = w.Find<Person>("atwood")!; lake.Put(at + new Vector3(-1.02f, 0, -.16f), 1.62f); lake.Act("kneel"); void Rests() => lake.Hold(w, _ => (_slates.On(new(-.50f, -.26f), .03f), _slates.On(new(-.50f, -.05f), .03f))); atwood.Put(at + new Vector3(-3.6f, 0, 6.4f), .5f); if (w.Find<Person>("pabodie") is { } pab) { pab.Put(at + new Vector3(-6.5f, 0, 14), .4f); pab.Go(1.3f, at + new Vector3(-1.9f, 0, 3.2f)); }
+        w.Play("", 0); w.Aim("Find Lake at his boring", at + new Vector3(0, .8f, .8f)); yield return Then(() => w.Hero.Flat(at) < 17, Rests); w.Speak(Lines02.Lake); yield return Then(w.Near(at + new Vector3(0, 0, .85f), 1.2f), Rests);
+        var work = new Imprint(_slates); w.Be(work); w.Aim("Wipe the slate clean"); yield return Then(() => work.Now >= Imprint.Step.Fit, Rests); w.Speak(Lines02.Fits); w.Aim("Put the third piece to the others");
+        yield return () => work.Now >= Imprint.Step.Light; w.Speak(Lines02.Ripple); w.Aim("Tilt it against the light"); yield return () => work.Now >= Imprint.Step.Hand; w.Play("wrong", .5f); w.Speak(Lines02.Print, Lines02.InStep); w.Aim("Lay your hand into it");
+        yield return w.Walking(); lake.Act(null); lake.Put(at + new Vector3(-1.02f, 0, -.16f), 1.9f); atwood.Go(1.1f, at + new Vector3(1.2f, 0, 1.5f)); w.Aim(""); w.Speak(Lines02.West, Lines02.Doubt); w.Rest(); yield return w.Hush();
     }
 }

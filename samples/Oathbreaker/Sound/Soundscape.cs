@@ -12,7 +12,7 @@ namespace MantisProject;
 /// <list type="bullet">
 /// <item>swing (its air is led by the move itself, see Coil), clash (a guard holds), block, clang, thud and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
 /// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
-/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, timber, dishes, tear, glass, flame, burn, ash, howl, bat, wind, draw, chisel</item>
+/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, timber, dishes, tear, glass, flame, burn, ash, howl, lightning (its thunder follows), bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
 /// Set OATH_SOUND=audition to hear every cue one after another, OATH_SOUND=log to read what the music does, or OATH_SOUND=dry to leave the music out.
@@ -299,6 +299,9 @@ internal sealed class Soundscape
             case "flame": Play("ignite", at, .8f, 5, 60, priority: 2); break;
             case "burn": (_burnTick, _burnAt) = (_clock, at); if (Chance(.04f, 2)) Play("radu_burning", at, .8f, 8, 90, priority: 4); break;
             case "howl": Play("howl", at + new Vector3(60, 40, -70), .9f, 50, 420, dull: 1400); break;
+            // The flash is there at once, and the thunder needs its time. It is heard from as far as the ear can follow it.
+            case "lightning":
+                var toward = at - _ear; float away = toward.Length(); Play("thunder", _ear + toward * (Min(away, 60) / Max(away, 1)), 1, 80, 400, 1, .05f, 7, 1 + (int)(away / Storm.Thunder), 20000); break;
             case "bat": Play("bat", at, .8f, 4, 40); break;
             // Birds fly up, often several at once. They do not all start on the same beat, and only one has something to say about it.
             case "flutter":
