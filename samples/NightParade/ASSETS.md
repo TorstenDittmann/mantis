@@ -26,6 +26,7 @@ Nothing here is computed. Every sound is a recording of something real, cut, pit
 | The night | Night insects of Kashiwa, crickets at Kegon Falls, wind in trees, owls, an elk far away, two trees that rub |
 | Crows, water, stone, fire, paper | A raven, a cloth for wings, splashes, small stone avalanches, cardboard that catches fire, a singing bowl |
 | The kappa | A water bird, a frog, somebody who gurgles |
+| The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
 | Drums | A low tom and a bass drum, played by the forge |
 
 [Art/sound/cut.cs](Art/sound/cut.cs) cuts `Art/sound/ogg`. These recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.

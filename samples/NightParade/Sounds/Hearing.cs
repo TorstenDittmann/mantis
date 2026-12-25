@@ -16,6 +16,8 @@ public sealed partial class ProjectGame
     private readonly Dictionary<string, int> _rested = [];
     private readonly Takes _takes = new();
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
+    /// <summary>People who talk at a table, until they do not.</summary>
+    internal readonly Crowd Table = new();
     private int _ear, _breath, _voiced; private float _parted; private Chapter _heardChapter; private readonly AudioBus _throat;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
@@ -33,7 +35,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, Hushed) = (0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Table.Reset(); Told.Clear(); (_ear, _breath, _voiced, _parted, Hushed) = (0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -67,7 +69,7 @@ public sealed partial class ProjectGame
         // A cry that a blow has cut off comes back within half a second, from below.
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
-        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this);
+        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this);
         for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
     }
 
@@ -83,6 +85,6 @@ public sealed partial class ProjectGame
     public override void Loops(AudioLoops loops)
     {
         if (Stage == Stage.Pause) return;
-        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops);
+        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms);
     }
 }
