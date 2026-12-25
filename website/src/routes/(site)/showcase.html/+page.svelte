@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { games, playUrl, type Work } from "$lib/site";
-  import Acts from "$lib/site/Acts.svelte";
-  import Clip from "$lib/site/Clip.svelte";
-  import Cta from "$lib/site/Cta.svelte";
-  import Head from "$lib/site/Head.svelte";
-  import Media from "$lib/site/Media.svelte";
-  import { picture } from "$lib/site/media";
+  import { games, playUrl, type Work } from "#lib/site.ts";
+  import Acts from "#lib/site/Acts.svelte";
+  import Clip from "#lib/site/Clip.svelte";
+  import Cta from "#lib/site/Cta.svelte";
+  import Head from "#lib/site/Head.svelte";
+  import Media from "#lib/site/Media.svelte";
+  import { picture } from "#lib/site/media.ts";
 
   const [first, ...rest] = games;
   const kinds: ("All" | Work["kind"])[] = [
@@ -23,6 +23,7 @@
 </script>
 
 <Head
+  name="showcase"
   title="Made with Mantis"
   lead="Games, films, scenes and samples. Each one comes with its source."
 />

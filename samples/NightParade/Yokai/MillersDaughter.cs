@@ -95,7 +95,7 @@ internal sealed class MillersDaughter : Hunt
         t = 0; yield return () => ++t > 300 || Late(); if (!Late()) w.Speak("“He said: when the maple is red, you may have what stands at my door in the morning.” She laughs. “That was me.”", 360);
         // Whoever stands between them has made up his mind. Whoever does nothing watches her walk in.
         t = 0; yield return () => ++t > 340 || Late() || Far(w.Hunter.Feet, k.Feet) < 3.2f;
-        if (!Late()) { w.Speak(t > 340 ? "She takes off her sandals and puts them side by side." : "“You are not in this bargain,” it says. “Go home, bride-hunter.”", 260); k.Eyes = null; k.Go(KappaMood.Stalk); }
+        if (!Late()) { w.Speak(t > 340 ? "She takes off her sandals and puts them side by side." : Tale.Bride.Waits(w) ? "“You are not in this bargain,” it says. “Go home, hunter.”" : "“You are not in this bargain,” it says. “Go home, bride-hunter.”", 260); k.Eyes = null; k.Go(KappaMood.Stalk); }
         k.Eyes = null; yield return () => k.Mood is not (KappaMood.Rise or KappaMood.Lurk); n.Left = k.Feet; n.Pick = k.Bows; if (k.Bows > 0) yield return () => k.Mood is not KappaMood.Bow; n.Left = k.Feet;
     }
 

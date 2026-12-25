@@ -120,7 +120,7 @@ public sealed partial class ProjectGame : MenuGame
     internal void Ride()
     {
         Hour = 22.2f; Here = null; Set(new JsonObject { ["chapter"] = 0 }); Silence(); (LineTicks, VoiceTicks) = (0, 0);
-        Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260); if (Profile.Enabled) Save();
+        Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260); Cue("cloth", Hunter.Eyes, 1); if (Profile.Enabled) Save();
     }
 
     protected override JsonObject Keep() => new()

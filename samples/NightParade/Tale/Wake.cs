@@ -113,7 +113,7 @@ internal sealed class Wake : Hunt
     /// <summary>What people say to each other as long as they do not know. Who comes close enough hears it, each thing once.</summary>
     private static readonly (string By, string Fact, string Text)[] Talk =
     [
-        ("gonta", "", "“Did anybody ask for the name?” “It was dark. One does not ask in the dark.”"),
+        ("gonta", "", "“Did anybody ask for the name?” “I thought that you had.”"),
         ("sada", "", "“A brave hunter.” “Yes. And a very good soup.”"),
         ("genzo", "pay", "“All forty mon went into this?” “The headman says that the dead do not count money.”"),
         ("jinbei", "ran", "“We only put it down for a moment,” says one of the bearers in his sleep."),
@@ -199,9 +199,10 @@ internal sealed class Wake : Hunt
             yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
             t = 0; yield return () => ++t > 420; if (n.Answer == "eighth") { foreach (var g in n.Guests) g.Look = Table(g); n.Guests.First(g => g.Id == "suma").Look = w.Hunter.Feet; }
         }
-        t = 0; yield return () => ++t > 160; bool near = Far(w.Hunter.Feet, On(0, 0)) < 16; if (near) w.Speak("“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”", 340);
+        t = 0; yield return () => ++t > 160; bool near = Far(w.Hunter.Feet, On(0, 0)) < 16; bool open = w.Fact("hunt.mill") is "" or "asked"; if (near) w.Speak(open ? "“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”" : "“The miller sat here all night,” says the woman with the jug. “He told nobody that he knew you.”", 340);
         // They want to go home, and nobody gets up first. Until then one can ask them, and four answers are all that one gets.
-        if (near)
+        // Whoever has been at the pond before knows more about it than they do.
+        if (near && open)
         {
             t = 0; yield return () => ++t > 200; foreach (var g in n.Guests) { g.Goal = null; g.Look = Table(g); } n.Asking = n.Last = n.Ticks;
             yield return () => Far(w.Hunter.Feet, On(0, 0)) > 17 || n.Ticks - n.Last > (n.Left > 0 ? 1000 : Both(w) ? 900 : 260); n.Asking = -1;
