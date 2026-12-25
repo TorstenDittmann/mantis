@@ -41,9 +41,9 @@ internal static class Flask
     }
 
     /// <summary>The light of the burning cloth: soft and yellow, and it flutters.</summary>
-    public static void Glow(in Sight sight, Vector3 at, float strong)
+    public static void Glow(in Sight sight, Vector3 at, float strong, float far = 9)
     {
-        float s = sight.Seconds, beat = .84f + .09f * MathF.Sin(s * 14) + .08f * MathF.Sin(s * 23.7f) * MathF.Sin(s * 5.1f) + .05f * MathF.Sin(s * 41); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .50f, .17f) * (strong * beat), 9));
+        float s = sight.Seconds, beat = .84f + .09f * MathF.Sin(s * 14) + .08f * MathF.Sin(s * 23.7f) * MathF.Sin(s * 5.1f) + .05f * MathF.Sin(s * 41); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .50f, .17f) * (strong * beat), far));
     }
     /// <summary>Where a bottle is that flies: it turns over, neck behind.</summary>
     public static Matrix4x4 Thrown(Missile it, float blend)

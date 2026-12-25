@@ -47,6 +47,8 @@ internal sealed class Lives
         if (_passes > 0 && _tick - _passes is >= 0 and < 285 and var gone) { float way = gone / 285f; Loop("pass-by", "it_passes", _pastAt + _pastWay * (way * 13 - 6.5f), .5f * MathF.Pow(MathF.Sin(way * MathF.PI), .8f), .95f + .08f * way, 7, 50); }
         if (shed != null) Loop("shed", "shed_crawls", shed.Head, shed.Speed > .2f ? .8f : .25f, 1, 3, 30);
 
+        Fires(world, ear);
+
         // The engines run as long as the plane says so. Only a crash ends them all at once, until the next plane.
         if (world.Role is Fly now && now != _flown) (_flown, _engine, _boarded) = (now, true, _tick); foreach (var cue in world.Cues) if (cue.Who == "plane" && cue.Name == "crash") _engine = false;
         // What lasts and is said again and again while it does: the pipes and the blow in the pass, and a wing on the rock. They come from their side, however far the wall is.
@@ -141,6 +143,23 @@ internal sealed class Lives
     }
 
     private static SoundClip? Clip(string family) => family.IndexOf(':') is > 0 and var i ? Takes.Get(family[..i], family[i + 1] - '0') : Takes.Get(family);
+    // What burns is heard for as long as it burns: the fuse in the hand and on the ground, a flare, a cloth in the wind, and the nearest pools of petrol.
+    private void Fires(World world, Vector3 ear)
+    {
+        var arms = world.Arms; bool lit = arms.Act == Act.Lit; float left = Math.Clamp(arms.Burnt / (float)Arms.Fuse, 0, 1); var hand = world.Hero.Eye + world.Hero.Forward * .5f + new Vector3(0, -.15f, 0);
+        if (lit && arms.Now?.Id == "dynamite") Loop("fuse", "fizz", hand, .85f + .15f * left, .95f + .35f * left, 1, 20); else if (lit && arms.Now?.Id == "bottle") Loop("cloth", "flare_burns", hand, .8f, .55f, 1, 15);
+        Missile? stick = null, star = null; foreach (var m in world.Fray.Missiles)
+        {
+            if (m.Kind == "dynamite" && (stick == null || Vector3.DistanceSquared(m.At, ear) < Vector3.DistanceSquared(stick.At, ear))) stick = m; if (m.Kind == "flare" && (star == null || Vector3.DistanceSquared(m.At, ear) < Vector3.DistanceSquared(star.At, ear))) star = m;
+            if (m.Kind == "bottle") Loop("cloth", "flare_burns", m.At, 1, .6f, 3, 40);
+        }
+        // Whoever hears it higher and higher should be somewhere else.
+        if (stick != null) { float burnt = 1 - Math.Clamp(stick.Left / (float)Arms.Fuse, 0, 1); Loop("stick", "fizz", stick.At, .75f + .25f * burnt, .95f + .4f * burnt, 5, 50); }
+        if (star != null) Loop("flare", "flare_burns", star.At, .6f * Math.Clamp(star.Left / 90f, 0, 1), 1, 2.5f, 45);
+        int n = 0; foreach (var fire in world.Fray.Flames.OrderBy(f => Vector3.DistanceSquared(f.At, ear)).Take(2)) { float ends = Math.Clamp((fire.Until - world.Tick) / 120f, 0, 1), wide = Math.Clamp(fire.Wide / 1.9f, .3f, 1); Loop($"fire-{n}", "stove", fire.At, MathF.Min(1, 1.1f * wide) * ends, .85f - .15f * n, 3 * wide, 50); Loop($"flames-{n++}", "flare_burns", fire.At, .5f * wide * ends, .5f + .06f * n, 2.5f * wide, 45); }
+        // The heap at the plane drags all its weight over the snow, and it is never quite still.
+        if (world.Beings.Find(b => b is Risen { Dead: false }) is { } heap) { Loop("heap", "it_wet", heap.Head, heap.Speed > .2f ? .75f : .4f, .8f + .1f * heap.Speed, 3, 45); Loop("heap-drags", "shed_crawls", heap.Feet, heap.Speed > .2f ? .9f : .1f, .6f, 3, 45); }
+    }
     private void Loop(string key, string family, Vector3? at, float goal, float pitch = 1, float near = 5, float far = 60)
     {
         var l = _loops.GetValueOrDefault(key); _loops[key] = (family, at, l.Level, Math.Clamp(goal, 0, 1), Math.Clamp(pitch, .5f, 2), near, far);
