@@ -9,5 +9,7 @@ void vertex(inout Vertex v, VertexInput i) {
     float seen = pow(real / wide, 1.35) * wide / (wide + streak * mix(.22, .11, gust.w)) * smoothstep(.30 + mote.y, .9 + mote.y, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
     // Straight into the wind only a third of them is left, or it would look like a flight through stars.
     float axis = abs(dot(view, normalize(vec3(gust.x, 0., gust.z) + vec3(1e-4)))), some = gust.w * mix(1., .30, smoothstep(.62, .94, axis) * smoothstep(8., 20., length(gust.xz)));
+    // By the light of a torch dust shows only in its beam. mote.w is how much that holds.
+    seen *= mix(1., mix(.04, 1., smoothstep(.84, .97, -dot(view, gaze.xyz))), mote.w);
     float keep = step(i.color.z, some); seen *= clamp((some - i.color.z) * 14., 0., 1.); v.position = at + (cross(view, along) * i.uv.x * wide + along * i.uv.y * (wide + streak)) * keep; v.normal = view; v.color = vec4(seen * keep, mote.x, mote.z, 1.);
 }

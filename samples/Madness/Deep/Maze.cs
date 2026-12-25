@@ -21,7 +21,7 @@ internal sealed class Maze : Place
     public static Vector3[] Long => [Crossing, Far, Turn, Behind];
     public static Vector3[] Short => [Crossing, Rotten, Behind];
 
-    private readonly Loose _slabs = new(); private readonly List<(Vector3 At, Vector3 Out, int Number)> _signs = []; private readonly List<Vector3> _left = []; private int _stood; private bool _taken; private Vector3? _laid; private int _count;
+    private readonly Loose _slabs = new(); private readonly Room[] _low; private readonly List<(Vector3 At, Vector3 Out, int Number)> _signs = []; private readonly List<Vector3> _left = []; private int _stood; private bool _taken; private Vector3? _laid; private int _count;
 
     public Maze(Halls halls, Room from, Room to)
     {
@@ -39,6 +39,7 @@ internal sealed class Maze : Place
         var deep = mood with { Damp = .9f, Dust = .1f, Frost = .5f, Ice = .35f, Grit = .9f, Tone = new(.40f, .42f, .43f), Courses = ["plain"] }; var shaft = halls.Box("maze-shaft", new(16.7f, Low, -26.0f), new(20.3f, 0, -23.5f), deep, seed++, 0, roofed: false); var low = halls.Passage("maze-low", new(18.5f, Low, -26.5f), new(18.5f, Low, -43), 2.2f, 2.9f, deep, seed++); halls.Door(shaft, low, new(18.5f, Low, -26.25f), 2.0f, 3.0f);
         var den = halls.Box("maze-den", new(7.5f, Low, -52.5f), new(21, Low + 4.9f, -43.5f), deep with { Courses = ["plain", "story", "story", "plain"], History = "rebellion" }, seed++, .7f); halls.Door(low, den, new(18.5f, Low, -43.25f), 2.0f, 3.0f); var up = halls.Passage("maze-up", new(10, Low, -43), new(10, 0, -32), 2.2f, 2.9f, deep, seed++); halls.Door(den, up, new(10, Low, -43.25f), 2.0f, 3.0f); halls.Door(up, rooms[Out], new(10, 0, -31.75f), 2.0f, 3.0f);
         // One slab of four has gone already, and half of the next, so whoever looks down sees what is below. The others have broken in the middle and lean on each other.
+        _low = [shaft, low, den, up];
         for (int i = 1; i < 4; i++) for (int k = 0; k < 2; k++) if ((i, k) != (1, 0)) _slabs.Add($"slab-{i}-{k}", new(16.73f + i * .9f, -.42f, -26.02f + k * 1.28f), new(17.57f + i * .9f, 0, -24.76f + k * 1.28f)); halls.Rubble.Heap(new(17.3f, Low, -25.2f), .8f, .5f, 14, .5f, seed++);
         halls.Rubble.Scatter(new(17.5f, Low, -27), new(17.5f, Low, -42.5f), -.7f, 60, .24f, seed++).Heap(new(19.3f, Low, -33.4f), .8f, .8f, 18, .6f, seed++).Heap(new(17.7f, Low, -38.6f), .7f, .5f, 14, .5f, seed++).Heap(new(20, Low, -51.4f), 1.5f, 1.3f, 26, .7f, seed++).Heap(new(8.3f, Low, -51.6f), 1.2f, .8f, 20, .6f, seed++);
         foreach (var m in Rooms) halls.Rubble.Scatter(m + new Vector3(-2.4f, 0, 2.4f), m + new Vector3(-2.4f, 0, -2.4f), -1.2f, 16, .2f, seed++); halls.Rubble.Heap(Side + new Vector3(-1.5f, 0, 1.6f), 1.3f, 1.0f, 22, .6f, seed++);
@@ -63,6 +64,9 @@ internal sealed class Maze : Place
     /// <summary>Somebody has picked them up and laid them here, as many as there were. Two if there were none, one for each of the men.</summary>
     public void Count(Vector3 at) { if (_laid != null) return; _count = Left == 0 ? 2 : Math.Min(5, Left); _laid = at; _left.Clear(); }
 
+    /// <summary>He has picked up what was laid down.</summary>
+    public void Gather() => _count = 0;
+
     public override void Tick(World world)
     {
         _slabs.Tick(world); var feet = world.Hero.Feet; if (!Broken && feet.Y is < -1 and > Low - 1 && Abs(feet.X - Rotten.X) < 1.8f && Abs(feet.Z - Rotten.Z) < 1.3f) { Broken = true; return; }
@@ -76,10 +80,11 @@ internal sealed class Maze : Place
 
     // ---- How it looks
 
-    private Mesh? _round, _slab, _sign, _dot, _scrap;
+    private Batch? _hoar; private Mesh? _round, _slab, _sign, _dot, _scrap;
     public override IEnumerable<float> Load(World world)
     {
-        var stone = DeepFinish.Stone(new(.1f, .2f, .5f, 0), .3f); _slab = Matter.Dress(Solid.RoundedBox(new(.84f, .42f, 1.26f), .05f, 2).Mesh, stone, 3); yield return .3f; _sign = Matter.Dress(Keepsakes.Turned(null, [new(.44f, 0), new(.44f, .045f), new(.41f, .062f), new(.0001f, .062f)], 5), stone, 5); yield return .6f; _dot = Matter.Dress(Solid.Sphere(.068f, 18, 12).Mesh, stone, 7); yield return .8f;
+        _hoar = Hoar.Of(_low); yield return .1f;
+                var stone = DeepFinish.Stone(new(.1f, .2f, .5f, 0), .3f); _slab = Matter.Dress(Solid.RoundedBox(new(.84f, .42f, 1.26f), .05f, 2).Mesh, stone, 3); yield return .3f; _sign = Matter.Dress(Keepsakes.Turned(null, [new(.44f, 0), new(.44f, .045f), new(.41f, .062f), new(.0001f, .062f)], 5), stone, 5); yield return .6f; _dot = Matter.Dress(Solid.Sphere(.068f, 18, 12).Mesh, stone, 7); yield return .8f;
         var brass = Keepsakes.Turned(null, [new(.0066f, 0), new(.0069f, .0012f), new(.0060f, .0022f), new(.0060f, .0205f), new(.0056f, .0212f), new(.0055f, .0290f), new(.0036f, .0345f), new(.0001f, .0362f)], 16); _round = new(brass.Vertices, brass.Indices) { Material = new PbrMaterial(new(.80f, .52f, .19f, 1), .3f, .38f) }; yield return .9f;
         // A piece torn out of the notebook: no edge of it is straight, and it does not lie flat.
         var v = new List<Vertex>(); var ids = new List<uint>(); const int n = 10; for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float a = i / (float)n - .5f, b = j / (float)n - .5f, rag = 1 + .16f * Sin(a * 17 + b * 5) * (Abs(b) * 2) + .12f * Sin(b * 23 + 1) * (Abs(a) * 2); v.Add(new(new(a * .15f * rag, .004f + .016f * a * a * 4 + .010f * Sin(b * 7 + a * 3), b * .11f * rag), Vector3.Normalize(new(-a * .5f, 1, -.4f * Cos(b * 7 + a * 3))), Vector4.One, new(a, b))); if (i < n && j < n) { uint o = (uint)(j * (n + 1) + i); ids.AddRange([o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2]); } }
@@ -89,7 +94,7 @@ internal sealed class Maze : Place
     {
         if (_slab == null || Vector3.Distance(sight.Eye, new(16, 0, -30)) > 60) return; var tone = new Vector4(.56f, .59f, .60f, 1); float blend = sight.Blend; var rigid = world.Level.Rigid;
         scene.Batches.Add(new(_slab, [.. _slabs.Pieces.Select(p => { var body = rigid[p.Body]; if (!p.Falls) return new Instance(Matrix4x4.CreateRotationX((p.At.Z > Rotten.Z ? -1 : 1) * .034f) * Matrix4x4.CreateRotationZ(.012f * Sin(p.At.X * 9 + p.At.Z)) * Matrix4x4.CreateTranslation(p.At - new Vector3(0, .012f + _stood / 44f * .05f, 0)), tone); return new Instance(Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(p.Last.Turn, body.Orientation, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(p.Last.At, body.Position, blend)), tone); })]) { Id = "maze-slabs" });
-        var plates = new List<Instance>(); var dots = new List<Instance>(); foreach (var (at, out_, number) in _signs)
+        if (sight.Eye.Y < -1 && _hoar is { } hoar) scene.Batches.Add(hoar); var plates = new List<Instance>(); var dots = new List<Instance>(); foreach (var (at, out_, number) in _signs)
         {
             // Turned stands on +Y, so it is laid against the wall with a corner upward.
             var side = Vector3.Cross(Vector3.UnitY, out_); Matrix4x4 On(Vector3 p) => new(side.X, side.Y, side.Z, 0, out_.X, out_.Y, out_.Z, 0, 0, -1, 0, 0, p.X, p.Y, p.Z, 1); plates.Add(new(Matrix4x4.CreateRotationY(PI) * On(at), tone * 1.25f));

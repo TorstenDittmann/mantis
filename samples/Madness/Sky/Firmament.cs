@@ -34,9 +34,10 @@ internal readonly record struct Firmament(Vector3 Sun, Vector3 Zenith, Vector3 H
         // High up less air lies between the eye and the dark, and the sun has lost less of its light on the way.
         zenith = Vector3.Lerp(zenith, new(.010f, .024f, .080f), air.Thin); horizon = Vector3.Lerp(horizon, new(.24f, .33f, .50f), air.Thin); glow *= 1 - .45f * air.Thin; sun = Vector3.Lerp(sun, new(3.35f, 2.75f, 1.95f), air.Thin);
         // Under a roof that is open only at its far edge the light is slate from above and copper from the side.
-        zenith = Vector3.Lerp(zenith, new(.034f, .041f, .054f), air.Lid); horizon = Vector3.Lerp(horizon, new(.175f, .128f, .105f), air.Lid); glow = Vector3.Lerp(glow, new(.80f, .29f, .075f), air.Lid);
-        float closed = 1 - open; var grey = new Vector3(.425f, .44f, .458f) * (.45f + .55f * day);
-        sun = Vector3.Lerp(sun, new(1.75f, .74f, .30f), air.Lid); return new(sun * open, Vector3.Lerp(zenith, grey * 1.12f, closed), Vector3.Lerp(horizon, grey * .92f, closed), glow * open, open, height);
+        // When the sun stands a little higher in that gap, its light is yellow.
+        float gold = Smooth(4.6f, 6, height); zenith = Vector3.Lerp(zenith, Vector3.Lerp(new(.034f, .041f, .054f), new(.036f, .045f, .052f), gold), air.Lid); horizon = Vector3.Lerp(horizon, Vector3.Lerp(new(.175f, .128f, .105f), new(.175f, .160f, .125f), gold), air.Lid); glow = Vector3.Lerp(glow, Vector3.Lerp(new(.80f, .29f, .075f), new(.90f, .52f, .18f), gold), air.Lid);
+        float closed = 1 - open; var grey = new Vector3(.425f, .44f, .458f) * (.45f + .55f * day) * Vector3.Lerp(Vector3.One, new(.30f, .345f, .375f), air.Lid); // A closed roof of slate is darker than a cover of cloud.
+        sun = Vector3.Lerp(sun, Vector3.Lerp(new(1.75f, .74f, .30f), new(2.10f, 1.32f, .56f), gold), air.Lid); return new(sun * open, Vector3.Lerp(zenith, grey * 1.12f, closed), Vector3.Lerp(horizon, grey * .92f, closed), glow * open, open, height);
     }
 
     /// <summary>The radiance of the sky without clouds and without the sun's disc, for the sun at an azimuth of zero (+X).</summary>

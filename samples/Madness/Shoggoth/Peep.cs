@@ -50,3 +50,35 @@ internal sealed class Speck : Place
     public override void Lay(World world, Level level) { }
     public override void Draw(Scene scene, World world, in Sight sight) { var at = sight.Eye + sight.Forward - new Vector3(0, 3 + .01f * MathF.Sin(sight.Seconds * 5), 0); _flesh.Begin(); _flesh.Limb(new(at, Vector3.UnitY, default, .002f, .001f, .001f), true, .001f); _flesh.Draw(scene, "speck"); }
 }
+
+/// <summary>
+/// What is in the mist of the last evening. A green light goes along behind the white wall, and every few seconds a shadow as high as a house stands up
+/// in that light, comes a little nearer, looks, and is lost again. It never comes out of the white. It does no harm, the mist does.
+/// </summary>
+/// <param name="edge">Where the mist ends, in metres along the way, or null when there is none.</param>
+internal sealed class Looming(Func<float?> edge) : Place
+{
+    /// <summary>Seconds from one time to the next, and how long the shadow stands.</summary>
+    private const float Every = 7.5f, Out = 3.8f;
+    private readonly ShoggothFlesh _flesh = new() { Shape = new(5.8f, 6.2f, 1.9f, 0) }; private int _heard = -1;
+    // Never straight behind them, and not twice at the same side.
+    private static float Aside(int turn) => (turn % 2 == 0 ? 1 : -1) * (4.5f + 7 * Masonry.Hash(turn, 3, 1914));
+    private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+    public override void Lay(World world, Level level) { }
+    public override void Tick(World world)
+    {
+        if (edge() is not { } z) { _heard = -1; return; }
+        int turn = world.Tick / (int)(Every * 60); if (turn == _heard || world.Tick % (int)(Every * 60) < 20) return; _heard = turn; world.Say("looms", world.Level.On(world.Hero.Feet.X + Aside(turn), z), Vector3.UnitZ, Math.Clamp(1.3f - (world.Hero.Feet.Z - z) / 45, .2f, 1), "it");
+    }
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (edge() is not { } z) return; float time = (world.Tick - 1 + sight.Blend) / 60; int turn = (int)(time / Every); float t = time - turn * Every, last = Aside(turn - 1), here = Aside(turn), goes = Ease(t / 1.6f);
+        // The light swims from where it was to where it looks out next, and swells before the shadow stands in it.
+        float x = world.Hero.Feet.X + last + (here - last) * goes, swell = Ease((t - .6f) / 1.2f) * (1 - Ease((t - Out - .4f) / 1.2f)), beat = (.42f + .58f * swell) * (.85f + .15f * MathF.Sin(time * 2.3f)); var level = world.Level;
+        for (int i = 0; i < 3; i++) { var (s, c) = MathF.SinCos(time * (.5f + .2f * i) + i * 2.1f); sight.Lights.Add(LocalLight.Point(level.On(x + s * 3.4f + (i - 1) * 2.5f, z - 6 - i * 4) + new Vector3(0, 4.2f + i * 1.6f + c, 0), new Vector3(.34f, .78f, .32f) * (150 - 25 * i) * beat, 24) with { Scatter = 1, Specular = 0 }); }
+        float lean = Ease((t - 1) / 1.3f) * (1 - Ease((t - Out) / 1.4f)); if (lean < .02f) return;
+        // Half of the balls of mist hang before it even when it is nearest, so that only its outline and the brightest of its eyes come through.
+        float front = z - 21 + 10.5f * lean, side = world.Hero.Feet.X + here, swing = 1.4f * MathF.Sin(time * .7f + turn);
+        _flesh.Flow = time * .5f; _flesh.Look = new(.6f, 1.2f + 5 * lean); _flesh.Gaze = new(world.Hero.Eye, lean); _flesh.Begin(); _flesh.Pose(d => level.On(side + swing * Math.Clamp(1 + d / 9, 0, 1), front + d) - new Vector3(0, 1.7f, 0), time * .35f, 1.1f, time, 7, 2.5f * lean); _flesh.Draw(scene, "looming");
+    }
+}

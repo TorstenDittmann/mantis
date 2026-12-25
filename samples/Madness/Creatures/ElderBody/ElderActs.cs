@@ -89,7 +89,7 @@ internal static class ElderActs
             case "drop" when phase == "windup":
             {
                 // At the edge of a roof. It folds itself small, the hands hang over, and the points of the head look down.
-                float low = Soft(0, .7f, share), out_ = Soft(.6f, 1, share); p.Shift += -Up * .20f * low + way * (.10f * low + .20f * out_); p.Long *= 1 - .10f * low; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * (.42f * low + .35f * out_)) * p.Lean); p.Bend += new Vector2(way.Z, -way.X) * .45f * low; p.Points -= .5f * low; p.Stand();
+                float low = Soft(0, .7f, share), out_ = Soft(.6f, 1, share); p.Shift += -Up * .20f * low + way * (.10f * low + .20f * out_); p.Long *= 1 - .10f * low; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * (.42f * low + .35f * out_)) * p.Lean); p.Bend += new Vector2(way.Z, -way.X) * .45f * low; p.Points += 1.25f * out_ - .5f * low; p.Stand();
                 for (int s = 0; s < Sides; s++) { float ahead = Vector3.Dot(Out(Way(s)), way); if (ahead > -.2f) Reach(s, p.Shoulder(s) + way * .55f + Out(Way(s)) * .30f - Up * (.55f - .75f * out_), .45f + .5f * out_, .55f - .9f * out_, low, .25f, 1.15f); p.Wings[s] = new(.28f * out_, 0, .2f, .9f); } break;
             }
             case "drop" when phase == "recover":

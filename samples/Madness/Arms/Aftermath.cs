@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -18,17 +19,17 @@ internal sealed class Aftermath
     public void Draw(Scene scene, World world, in Sight sight)
     {
         // Another chapter, or the beat again from its start: the air is clean.
-        if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); _limbs.Clear(); }
+        if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); _limbs.Clear(); _burns.Clear(); }
         float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
         foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
-        Feed(world, start, _seen); Spits(world, start, _seen); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
+        Feed(world, start, _seen); Spits(world, start, _seen); Fizz(world, start, _seen, sight); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
     }
 
     /// <summary>All that a shot can leave, at one place, so that its shaders are there before the first shot. See Game.Looks.</summary>
     public static void Every(Scene scene, Vector3 at, float now)
     {
-        var all = new ImpactEffects(1); ulong id = 0; foreach (var effect in (ImpactEffect[])[Fire(1), Powder(1), Chips(at.Y), Bleed(true, 1, at.Y)]) all.Record(new(++id, now - .02f, at, Vector3.UnitY, Seed: (uint)id), effect);
-        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" });
+        var all = new ImpactEffects(1); ulong id = 0; foreach (var effect in (ImpactEffect[])[Fire(1), Powder(1), Chips(at.Y), Bleed(true, 1, at.Y), Boom(at.Y, true), Fizzle(1, true)]) all.Record(new(++id, now - .02f, at, Vector3.UnitY, Seed: (uint)id), effect);
+        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" }); Charge.Every(scene, here);
     }
 
     private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
@@ -41,7 +42,12 @@ internal sealed class Aftermath
                 // The cue comes from a hand's length before the eyes. The muzzle is as far ahead as the barrel is long.
                 bool big = cue.What == "rifle"; Set(time, cue.At + cue.Direction * (big ? .62f : .26f), cue.Direction, Fire(big ? 1 : cue.What == "flare" ? .8f : .7f)); break;
             case "sever": var low = world.Level.Floor(cue.At, .2f, 8).Y; _limbs.Cut(world, cue.At, cue.Direction, time); Set(time, cue.At, cue.Direction + new Vector3(0, .5f, 0), Bleed(true, 1.3f, low)); for (int i = 1; i < 5; i++) Set(time + i * .16f, cue.At - cue.Direction * .25f, new Vector3(0, .4f, 0) - cue.Direction, Bleed(true, .8f - i * .13f, low)); break;
-            case "impact": Hit(world, cue, time); break;
+            case "impact": if (cue.Who?.StartsWith("bridge") == true) { float down = world.Level.Floor(cue.At, .5f, 6).Y; for (int i = 0; i < 5; i++) Set(time + .02f * i, new(cue.At.X + (i - 2) * 1.5f, down + .1f, cue.At.Z + Hash(_next) * 2 - 1), Vector3.UnitY, Crumble(down, 1.7f)); } Hit(world, cue, time); break;
+            // What lay on the edge of the roof comes down in front of it, a moment before it does.
+            case "sift": var out_ = cue.Direction.LengthSquared() > .01f ? Vector3.Normalize(cue.Direction with { Y = 0 }) : Vector3.UnitX; var along = new Vector3(-out_.Z, 0, out_.X); float deep = world.Level.Floor(cue.At + out_ * 1.2f, 0, 14).Y; for (int i = 0; i < 26; i++) Set(time + i * .026f, cue.At + out_ * (.75f + .5f * Hash(_next * 7 + (ulong)i)) + along * ((Hash(_next * 3 + (ulong)i) - .5f) * 2.4f), -Vector3.UnitY, Sift(deep)); break;
+            // Stones as long as a tram come down: dust from the joints first, then snow and dust thrown up all along where they land.
+            case "blast" when cue.Who == "bridge": for (int i = -7; i <= 7; i++) Set(time + .05f * Math.Abs(i), cue.At + new Vector3(i * 2.2f, 3.1f, 1.5f), -Vector3.UnitY, Crumble(cue.At.Y - 3, .8f)); break;
+            case "blast" when cue.Who != "bridge" && cue.Strength > 1: Burst(world, cue, time); break;
             case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
                 bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
                 Set(time, cue.At, -cue.Direction, Bleed(elder, .55f * strong, floor)); Set(time, cue.At + cue.Direction * .25f, cue.Direction + new Vector3(0, .25f, 0), Bleed(elder, strong, floor)); break;
@@ -70,8 +76,26 @@ internal sealed class Aftermath
     private static Mesh Mark => _mark ??= new([new(new(-.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(0, 0)), new(new(.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(1, 0)), new(new(.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(0, 1))], [0, 1, 2, 0, 2, 3])
     { Shading = Stock.Core.Surface("arms_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), new MaterialState { Blend = MaterialBlend.Mix, DepthWrite = false }) };
 
+    // What an explosion does to the ground: soot in rays, and a hollow in the middle. The mark lies on the floor however uneven it is.
+    private readonly List<(Mesh Mesh, Vector4 Kind)> _burns = [];
+    private void Burst(World world, in Cue cue, float time)
+    {
+        var floor = world.Level.Floor(cue.At + new Vector3(0, .3f, 0), .1f, 6); bool ground = cue.At.Y - floor.Y < 1.6f, pale = world.Level.Rigid.CastRay(cue.At + new Vector3(0, .3f, 0), cue.At - new Vector3(0, 2, 0), out var hit, Still) && world.Level.Of(hit.Body, hit.Point) is Stuff.Snow or Stuff.Packed or Stuff.Ice;
+        // The ball of fire is metres wide and lights around whoever stands close to it, so a part of the light has no shadow.
+        Set(time, cue.At, Vector3.UnitY, Around);
+        Set(time, cue.At + new Vector3(0, .12f, 0), Vector3.UnitY, Boom(floor.Y, pale)); if (!ground) return;
+        // A wave of dust runs out over the ground on all sides.
+        for (int i = 0; i < 14; i++) { float a = (i + .7f * Hash(_next * 5 + (ulong)i)) * MathF.Tau / 14; Set(time + .012f, floor + new Vector3(MathF.Cos(a) * .5f, .15f, MathF.Sin(a) * .5f), new(MathF.Cos(a), .10f, MathF.Sin(a)), Wave(pale)); }
+        const int N = 18; const float Wide = 2.9f; var v = new List<Vertex>(); var o = new List<uint>();
+        for (int z = 0; z <= N; z++) for (int x = 0; x <= N; x++) { float dx = (x / (float)N * 2 - 1) * Wide, dz = (z / (float)N * 2 - 1) * Wide; var p = world.Level.Floor(new(floor.X + dx, floor.Y, floor.Z + dz), .7f, 1.2f); if (MathF.Abs(p.Y - floor.Y) > .75f) p.Y = floor.Y - 1; v.Add(new(p + new Vector3(0, .018f, 0), Vector3.UnitY, Vector4.One, new(x / (float)N, z / (float)N))); }
+        for (uint z = 0; z < N; z++) for (uint x = 0; x < N; x++) { uint a = z * (N + 1) + x, b = a + N + 1; if (v[(int)a].Position.Y < floor.Y - .9f || v[(int)b + 1].Position.Y < floor.Y - .9f || v[(int)a + 1].Position.Y < floor.Y - .9f || v[(int)b].Position.Y < floor.Y - .9f) continue; o.AddRange([a, b, b + 1, a, b + 1, a + 1]); }
+        if (o.Count > 0) _burns.Add((new([.. v], [.. o]) { Shading = Mark.Shading }, new(pale ? 5 : 4, Hash(_next), 0, 1))); if (_burns.Count > 8) _burns.RemoveAt(0);
+    }
+    private static readonly RigidFilter Still = new() { Dynamic = false };
+
     private void Lie(Scene scene, float now)
     {
+        foreach (var (mesh, kind) in _burns) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, kind)]) { Id = "arms-burnt", Passes = RenderPass.Transparent });
         if (_holes.Count > 0) scene.Batches.Add(new(Mark, [.. _holes.Select(h => new Instance(h.At, h.Kind))]) { Id = "arms-holes", Passes = RenderPass.Transparent });
         foreach (var shell in _shells)
         {
@@ -157,6 +181,58 @@ internal sealed class Aftermath
         }
     }
 
+    /// <summary>A few hundredths of a second of a burning fuse: white needles in all directions, and a thread of grey smoke.</summary>
+    private static ImpactEffect Fizzle(float size, bool smokes) => new()
+    {
+        Particles =
+        [
+            new(new() { Capacity = 7, Bursts = [new(0, 7)], Lifetime = new(.05f, .17f), Spread = 1.5f, Speed = new(.5f * size, 2.6f * size), Drag = 6, Gravity = new(0, -3, 0), Size = new(.0011f * size, .0026f * size), Opacity = new(1, 1, .8f, 0), StartColor = new(34, 22, 11), EndColor = new(14, 4.5f, .9f), Stretch = .020f }),
+            new(new() { Capacity = 2, Bursts = [new(0, 2)], Lifetime = new(.03f, .06f), Spread = 1, Speed = new(.02f, .25f), Drag = 4, Gravity = default, Size = new(.010f * size, .022f * size), Opacity = new(.9f, .7f, .3f, 0), StartColor = new(26, 15, 6), EndColor = new(12, 4, 1) }),
+            .. smokes ? (ImpactParticles[])[new(new() { Capacity = 1, Bursts = [new(0, 1)], Lifetime = new(.7f, 1.5f), Spread = .5f, Speed = new(.12f, .38f), Drag = 1, Gravity = new(0, .45f, 0), Size = new(.016f * size, .030f * size), SizeCurve = new(.5f, 1.8f, 3.4f, 5.2f), Opacity = new(0, .20f, .11f, 0), StartColor = new(.26f), EndColor = new(.50f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.5f, Translucency = .8f, SoftDistance = .02f })] : [],
+        ]
+    };
+    // The fuse in the hand and those that fly or lie. A picture of any tick shows the sparks that the ticks before it have thrown.
+    private void Fizz(World world, float start, int seen, in Sight sight)
+    {
+        var arms = world.Arms; int back = Math.Min(world.Time - seen - 1, 70);
+        if (arms.Now?.Id == "dynamite" && arms.Act == Act.Lit && arms.Hold is { } hold && world.Hero.Carries == null)
+        {
+            var at = Vector3.Transform(Charge.Tip(1 - arms.Burnt / (float)Arms.Fuse), Matrix4x4.CreateTranslation(Charge.InHand) * hold.Weapon(sight.Blend) * world.Hero.Sway(sight)); for (int t = Math.Max(world.Tick - back, world.Tick - arms.Burnt); t <= world.Tick; t++) Set(start - (world.Tick - t) / 60f, at, Vector3.UnitY, Fizzle(1, t % 4 == 0));
+        }
+        foreach (var it in world.Fray.Missiles)
+        {
+            if (it.Kind != "dynamite") continue; var tip = Vector3.Transform(Charge.Tip(it.Left / (float)Arms.Fuse), Charge.Thrown(it, sight.Blend));
+            for (int t = world.Tick - Math.Min(back, it.Age); t <= world.Tick; t++) { float ago = (world.Tick - t) / 60f; Set(start - ago, it.Lies ? tip : tip - it.Speed * ago, Vector3.UnitY, Fizzle(1.9f, t % 3 == 0)); }
+        }
+    }
+
+    /// <summary>
+    /// Dynamite in the cold. It is no ball of fire: a white blink, a crack that bends the air, and then everything that lay there goes up and comes down again.
+    /// The smoke is grey and stays.
+    /// </summary>
+    private static readonly ImpactEffect Around = new() { Light = new(new Vector3(230, 138, 66), 15, .24f, 2.6f) };
+    private static ImpactEffect Boom(float floor, bool pale)
+    {
+        var dust = pale ? new Vector3(.74f, .78f, .84f) : new Vector3(.36f, .35f, .33f); var chips = pale ? (Vector4[])[new(.62f, .76f, .84f, 1), new(.80f, .88f, .93f, 1), new(.45f, .58f, .66f, 1), new(.12f, .12f, .12f, 1)] : [new(.17f, .165f, .16f, 1), new(.27f, .26f, .25f, 1), new(.09f, .09f, .095f, 1)];
+        return new()
+        {
+            Particles =
+            [
+                new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.035f, .075f), Shape = ParticleShape.Sphere, ShapeSize = new(.25f), Spread = 3.1f, Speed = new(2, 22), Drag = 9, Gravity = default, Size = new(.5f, 1.3f), SizeCurve = new(.5f, 1.4f, 1.7f, 1.2f), Opacity = new(1, .8f, .3f, 0), StartColor = new(48, 34, 20), EndColor = new(15, 7, 2.4f), SoftDistance = .4f }),
+                new(new() { Capacity = 34, Bursts = [new(0, 34)], Lifetime = new(.28f, .80f), Shape = ParticleShape.Sphere, ShapeSize = new(.2f), Spread = 1.7f, Speed = new(2, 17), Drag = 7, Gravity = new(0, 2, 0), Size = new(.35f, .95f), SizeCurve = new(.5f, 1.4f, 1.9f, 2.4f), Opacity = new(1, .9f, .5f, 0), StartColor = new(.07f, .066f, .062f), EndColor = new(.17f, .165f, .16f), Look = ParticleLook.Puff, Heat = new(1, 0, 0, 0), HeatColor = new(40, 31, 22), Erosion = .85f, Billows = 2.6f, Translucency = .25f, SoftDistance = .4f }),
+                // What stood on the ground is thrown up in a column, and the smoke hangs there.
+                new(new() { Capacity = 110, Bursts = [new(0, 110)], Lifetime = new(1.2f, 4.2f), Shape = ParticleShape.Disc, ShapeSize = new(.5f), Spread = .50f, Speed = new(1, 19), Drag = 3.0f, Gravity = new(0, -1.5f, 0), Size = new(.40f, 1.25f), SizeCurve = new(.35f, 1.5f, 2.3f, 3.0f), Opacity = new(.85f, .55f, .24f, 0), StartColor = dust * .55f, EndColor = dust * .9f, Look = ParticleLook.Puff, Erosion = .95f, Billows = 2.3f, Translucency = .55f, SoftDistance = .5f }),
+                new(new() { Capacity = 26, Bursts = [new(0, 26)], Lifetime = new(4, 9), Shape = ParticleShape.Sphere, ShapeSize = new(.7f), Spread = 1.2f, Speed = new(.5f, 5), Drag = 1.8f, Gravity = new(0, .16f, 0), Size = new(.7f, 1.5f), SizeCurve = new(.4f, 1.5f, 2.2f, 2.9f), Opacity = new(.62f, .42f, .20f, 0), StartColor = new(.17f, .165f, .16f), EndColor = new(.42f, .42f, .43f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.8f, Translucency = .5f, SoftDistance = .8f }, .05f),
+                new(Grains(420, .030f, dust, 23, .85f, floor, 2.4f) with { Gravity = new(0, -9.81f, 0), Stretch = .012f }),
+                new(new() { Capacity = 60, Bursts = [new(0, 60)], Lifetime = new(.15f, .7f), Spread = 1.35f, Speed = new(8, 36), Drag = 2.4f, Size = new(.008f, .020f), Opacity = new(1, 1, .6f, 0), StartColor = new(30, 15, 5), EndColor = new(7, 1.3f, .2f), Stretch = .016f }),
+            ],
+            Ribbons = new() { Count = 26, Lifetime = new(.5f, 1.5f), Speed = new(7, 21), Spread = 1.15f, Drag = .7f, Length = .13f, Width = .11f, HeadColor = dust * .45f, TailColor = dust * .8f, Opacity = .75f, Look = ImpactLook.Smoke },
+            Debris = Bits(Chip, 54, .17f, 15, floor, chips), Distortion = new() { Duration = .30f, Radius = 9, Width = .16f, Strength = .03f }, Light = new(new Vector3(680, 423, 212), 60, .16f, 1.5f, true)
+        };
+    }
+    /// <summary>A piece of the wave that runs out over the ground.</summary>
+    private static ImpactEffect Wave(bool pale) => new() { Particles = [new(Gas(4, .42f, 5, pale ? White * .92f : new(.40f, .39f, .37f), 2.6f, 19, .16f, .60f) with { SoftDistance = .5f, Gravity = new(0, .05f, 0), Drag = 3.4f })] };
+
     /// <summary>A jet of snow, a cloud that the wind takes and lumps that fall back.</summary>
     private static ImpactEffect Powder(float size) => new()
     {
@@ -174,6 +250,8 @@ internal sealed class Aftermath
         return new([.. v], [.. i]) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
     }
     private static ImpactDebris Bits(Mesh mesh, int count, float size, float speed, float floor, params Vector4[] colors) => new(mesh) { Count = count, Size = new(size * .35f, size), Speed = new(speed * .3f, speed), Spread = .9f, Lifetime = new(3, 6), Fade = .5f, Floor = floor, Restitution = .25f, Friction = .5f, Spin = new(6, 26), Colors = colors };
+    private static ImpactEffect Crumble(float floor, float size) => new() { Particles = [new(Gas(13, 1.05f * size, 3.0f, new(.62f, .64f, .68f), 4.2f, 9 * size, 1.4f, .85f)), new(Grains(90, .05f, new(.72f, .76f, .84f), 6 * size, .9f, floor, 1.8f))], Debris = Bits(Chip, 9, .10f * size, 4.5f * size, floor, new(.16f, .155f, .15f, 1), new(.22f, .21f, .20f, 1), new(.10f, .10f, .105f, 1)) };
+    private static ImpactEffect Sift(float floor) => new() { Particles = [new(Grains(60, .017f, new(.80f, .84f, .92f), .55f, 1.5f, floor, 1.9f)), new(Gas(4, .26f, 1.6f, new(.80f, .84f, .92f), 1.3f, 1.2f, 1.5f, .4f) with { Gravity = new(0, -2.6f, 0) })] };
     private static ImpactEffect Chips(float floor) => EffectLibrary.Sparks(.45f, floor) with
     {
         Particles = [new(Gas(12, .11f, 5, new(.40f, .39f, .38f), 1.6f, 5, .5f, .55f)), new(Grains(46, .012f, new(.20f, .19f, .19f), 6, .9f, floor)), .. EffectLibrary.Sparks(.4f, floor).Particles], Debris = Bits(Chip, 14, .030f, 6, floor, new(.16f, .155f, .15f, 1), new(.26f, .25f, .24f, 1), new(.10f, .10f, .105f, 1))
@@ -208,7 +286,7 @@ internal sealed class Aftermath
                 burst.Advance(tick / 60f); burst.Draw(scene); scene.LocalLights = [.. burst.Lights()]; scene.SortTransparent(new(0, 1, 5));
             }, size);
         }
-        Play("arms-shot", .9f, (new(-.5f, .5f, 0), Vector3.UnitX, () => Fire(1)));
+        Play("arms-blast", 7, (new(0, .1f, 0), Vector3.UnitY, () => Boom(0, true))); Play("arms-shot", .9f, (new(-.5f, .5f, 0), Vector3.UnitX, () => Fire(1)));
         Play("arms-bleeds", .8f, (new(0, .7f, 0), new(1, .3f, 0), () => Bleed(true, 1, 0)), (new(0, .7f, 0), -Vector3.UnitX, () => Bleed(true, .55f, 0)), (new(0, .7f, .8f), new(1, .3f, 0), () => Bleed(false, 1, 0)));
         Play("arms-hits", 1.6f, (new(-1.5f, .02f, 0), Vector3.UnitY, () => Powder(1)), (new(-.9f, .02f, 0), Vector3.UnitY, () => Chips(0)), (new(-.3f, .02f, 0), Vector3.UnitY, () => Splinters(0)), (new(.3f, .02f, 0), Vector3.UnitY, () => Splitter(0)), (new(.9f, .02f, 0), Vector3.UnitY, () => Spark(0)));
     }

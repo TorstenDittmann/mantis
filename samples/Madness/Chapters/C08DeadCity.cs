@@ -194,7 +194,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
             {
                 foreach (var cue in w.Cues) { float far = Exact.Length(cue.At - (Pillar + new Vector3(0, 2.5f, 0))); if (cue.Name == "impact" && cue.Who == "hero" && far < 3.2f) strength -= MathF.Max(.4f, cue.Strength); else if (cue.Name == "blast" && far < 6) strength = 0; }
                 // Wounded, it goes up, and the old stones have carried enough.
-                if (!half && hunter.Life < 3.4f) { half = true; strength = MathF.Min(strength, .5f); when = w.Tick; } else if (half && w.Tick - when > 60 * 30) strength = 0;
+                if (!half && hunter.Life < 3.4f) { half = true; strength = MathF.Min(strength, .5f); when = w.Tick; w.Say("sift", Pillar + new Vector3(0, 6, 0), Vector3.UnitX, 1, "bridge", "snow"); w.Say("creak", Pillar + new Vector3(0, 5, 0), Vector3.UnitY, 1, "bridge", "stone"); } else if (half && w.Tick - when > 60 * 5) strength = 0;
                 if (strength <= 0 && warned == 0) { warned = w.Tick; w.Say("crack", Pillar + new Vector3(0, 5, 0), Vector3.UnitY, 3, "bridge", "stone"); w.Speak(Lines08.Bridge); }
                 if (warned > 0 && w.Tick - warned > 75) { me._loose.Drop(w, "bridge"); w.Fray.Perches.Clear(); w.Say("blast", Pillar + new Vector3(0, 3, 0), -Vector3.UnitY, 1.5f, "bridge", "stone"); }
             }
