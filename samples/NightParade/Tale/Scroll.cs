@@ -90,9 +90,10 @@ internal sealed class Scroll
     }
 
     /// <summary>At night one reads by the lantern, which is lifted a little for it. Its light falls on the paper and the hands alone.</summary>
-    public void Light(Canvas canvas, Vector3 eye, Vector3 right, Vector3 up, Vector3 front, bool reading)
+    public void Light(Canvas canvas, Vector3 eye, Vector3 right, Vector3 up, Vector3 front, bool reading, float hour)
     {
-        float t = canvas.Time, beat = 1 + .05f * MathF.Sin(t * 11) + .03f * MathF.Sin(t * 23);
+        // The eyes still see by the last daylight at dusk, and then the same flame would be far too bright.
+        float late = Math.Clamp((hour > 12 ? hour - 18 : 6.1f - hour) / 1.8f, 0, 1), t = canvas.Time, beat = float.Lerp(.14f, 1, late * late) * (1 + .05f * MathF.Sin(t * 11) + .03f * MathF.Sin(t * 23));
         canvas.Lights.Add(LocalLight.Point(eye - right * .20f + up * .13f - front * .16f, new Vector3(1, .62f, .32f) * .088f * beat * (reading ? 1 : Ease(Open)), 1.8f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 }

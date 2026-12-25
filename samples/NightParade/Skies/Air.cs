@@ -28,7 +28,7 @@ internal sealed class Air
         };
     }
 
-    private readonly Drift _drift = new(); private readonly RainMap _shelter = new();
+    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new();
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
@@ -68,7 +68,7 @@ internal sealed class Air
     /// <summary>Called when everything else is in the picture and all lamps are lit.</summary>
     public void Finish(Canvas canvas, ProjectGame w)
     {
-        _drift.Draw(canvas, w, _spell);
+        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell);
         Heaven.Adapt(canvas.Scene, canvas.Eye, canvas.Front, canvas.Lights);
     }
 

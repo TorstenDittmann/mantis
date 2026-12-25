@@ -97,7 +97,7 @@ internal static class Forest
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
-        if (Outlook(x, z) < 7) return 0;
+        if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
         // Old trees keep the young ones away, so a thicket is dense and an old wood is open.
         float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), room = Mix(1, .52f, Smooth(.35f, .75f, age));
         if (Valley.Near(p).Off < 60) return .97f * room;
@@ -107,6 +107,25 @@ internal static class Forest
             Region.Red => MathF.Max(Math.Clamp((grove - .30f) * 4, .06f, .95f), Outlook(x, z) < 99 ? .9f : Far(p, Isle.Middle) < 520 ? .8f : 0) * room, Region.Rain => Math.Clamp((grove - .55f) * 4, .03f, .7f), Region.White => Math.Clamp((grove - .5f) * 4, .06f, .7f),
             Region.Shut => Math.Clamp((grove - .42f) * 4, .03f, .7f), _ => high > 130 ? 0 : Math.Clamp((grove - .2f) * 4, .25f, .95f) * Smooth(130, 95, high)
         };
+    }
+
+    // Where the moon stands during the first hunt, along the ground, and how far its light climbs for each metre. It comes from Skies/Heaven.cs at 22.2.
+    private static readonly Vector3 Moon = new(.367f, 0, -.930f); private const float Climbs = .960f;
+    /// <summary>The way of the hunt has a spot of moonlight every eight metres or so.</summary>
+    private static readonly Lazy<Vector3[]> Spots = new(() => [.. Enumerable.Range(0, 34).Select(i => Valley.At(6 + i * 7.6f) + new Vector3(SeededNoise.At(i, 1, 91) - .5f, 0, SeededNoise.At(i, 2, 91) - .5f) * 2.4f)]);
+
+    /// <summary>No tree holds its crown between the moon and one of those spots. Close to the way trunks stay, since the light comes in under the branches.</summary>
+    private static bool Moonlit(Vector3 p, float high)
+    {
+        if (Valley.Near(p).Off > 40) return false; float tall = Size(p.X, p.Z).Height; bool broad = Dice(p.X, p.Z, 9) < Broad(p.X, p.Z) && !Stone(p.X, p.Z);
+        foreach (var spot in Spots.Value)
+        {
+            var to = Flat(p - spot); float ahead = Dot(to, Moon); if (ahead < 0 || ahead > 40) continue;
+            // How high the light passes here, as a part of the tree, and how wide the tree is there.
+            float at = (ahead * Climbs + Isle.Shape(spot.X, spot.Z) - high) / tall, bare = broad ? .25f : .36f; if (at < bare - .05f || at > 1) continue;
+            float wide = (broad ? 3.6f : 2.7f) * (1 - .8f * (at - bare)); if (MathF.Abs(to.X * Moon.Z - to.Z * Moon.X) < wide + .7f) return true;
+        }
+        return false;
     }
 
     /// <summary>From the ridge one sees the whole island: over the tops of the wood, and in one gap down to the streets of Momiji. How tall a tree may be here.</summary>

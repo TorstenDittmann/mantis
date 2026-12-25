@@ -23,12 +23,14 @@ internal sealed class LampPicture
         if (!canvas.Sees(lamp.At, 1, 60)) { if (burning == 0) return; }
         var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = near ? now.Shade : 0;
         _shape.Draw(canvas, before, now, .37f, !kept, Size, light: false, bright: w.Chapter == Chapter.Litter ? 7 : 2.2f);
-        float time = canvas.Time, flicker = 1 + .08f * Sin(time * 11) + .05f * Sin(time * 23);
+        float time = canvas.Time, flicker = Skies.Candle.Flicker(time);
         if (burning > 0 && w.Chapter != Chapter.Litter)
         {
             var at = canvas.Between(lamp.Before, lamp.At); bool up = lamp.Where == LampAt.Hand;
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
-            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); canvas.Lights.Add(LocalLight.Point(lamp.Where != LampAt.Hip ? at - new Vector3(0, .27f, 0) : at - new Vector3(0, .11f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f, new Vector3(1, .54f, .2f) * (up ? .80f : lamp.Where == LampAt.Thrown ? 2.4f : 1.05f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
+            var ahead = Vector3.Normalize(new(w.Hunter.Ahead.X, 0, w.Hunter.Ahead.Z)); var flame = (lamp.Where != LampAt.Hip ? at - new Vector3(0, .27f, 0) : at - new Vector3(0, .11f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f);
+            Skies.Candle.Cage(canvas, flame, Vector3.Lerp(before.Hoop[0].Up, now.Hoop[0].Up, canvas.Blend), now.Hoop[0].Right);
+            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .85f : lamp.Where == LampAt.Thrown ? 2.4f : 1.15f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.

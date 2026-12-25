@@ -113,10 +113,14 @@ internal static class Street
         var to = PI / 2; Put(m, At(6.1f, 0), to, q =>
         {
             q.Box(Looks.Hinoki, new(1.66f, .40f, .50f), new Vector3(0, .27f, 0), new(.8f, .7f, .6f)); q.Sheet(Looks.Linen, (u, v) => { float x = (u - .5f) * 1.86f, d = (v - .5f) * 1.50f, over = Max(0, Abs(d) - .30f), end = Max(0, Abs(x) - .87f); return new(x, .474f - over * .98f - end * 1.2f + .004f * Sin(x * 9 + d * 7), Math.Clamp(d, -.30f, .30f) + Sign(d) * (.012f + .022f * Sin(x * 13) * over * 2.4f)); }, 60, 28, Vector3.UnitY, (u, v) => new(u * 1.8f, v * 1.5f), (_, v) => new(Vector3.One * (1 - .25f * Abs(v * 2 - 1)), 1), (u, v, n) => Abs(v - .5f) > .21f ? Vector3.Dot(n, new(0, .2f, v - .5f)) < 0 ? -n : n : n);
-        }); Put(fine, At(6.1f, 0, .478f), to, q => { Put(q, new(0, 0, .06f), 0, w => Rice(w, true)); Put(q, new(-.44f, 0, .05f), 0, w => Candle(w)); Put(q, new(.42f, 0, .10f), 0, Incense); Put(q, new(-.20f, 0, -.10f), 0, w => Flask(w, .15f, Looks.Celadon)); Put(q, new(.22f, 0, .16f), .3f, w => Dress.Five(w)); Put(q, new(-.18f, 0, .17f), 0, w => Cup(w)); });
-        Put(m, At(6.75f, .0f), to, q => Board(q, "狩人", 1.62f)); Put(m, At(7.3f, 1.55f), to - .5f, Bier); foreach (int s in (int[])[-1, 1]) { m.Bamboo(Looks.Bamboo, At(6.6f, s * 1.12f), At(6.6f, s * 1.12f, 2.05f), .022f, null, 8); m.Timber(Looks.Cedar, At(6.72f, s * 1.12f, 1.98f), At(6.2f, s * 1.12f, 2.02f), .03f, .03f); }
+        }); Put(fine, At(6.1f, 0, .478f), to, q => { Put(q, new(.42f, 0, .10f), 0, Incense); Put(q, new(-.20f, 0, -.10f), 0, w => Flask(w, .15f, Looks.Celadon)); Put(q, new(.22f, 0, .16f), .3f, w => Dress.Five(w)); Put(q, new(-.18f, 0, .17f), 0, w => Cup(w)); });
+        Put(m, At(7.3f, 1.55f), to - .5f, Bier); foreach (int s in (int[])[-1, 1]) { m.Bamboo(Looks.Bamboo, At(6.6f, s * 1.12f), At(6.6f, s * 1.12f, 2.05f), .022f, null, 8); m.Timber(Looks.Cedar, At(6.72f, s * 1.12f, 1.98f), At(6.2f, s * 1.12f, 2.02f), .03f, .03f); }
         m.Slab(Looks.Field, At(6.6f, -1.12f, .03f), new(.34f, .20f, .30f)); m.Slab(Looks.Field, At(6.6f, 1.12f, .03f), new(.30f, .20f, .34f)); _ = turn;
     }
+    /// <summary>What the guest of honour can change: the board that one can take away, the rice that one can eat, and the candle, which burns down.</summary>
+    public static void Named(Maker m) => Put(m, At(6.75f, 0), PI / 2, q => Board(q, "狩人", 1.62f));
+    public static void RiceBowl(Maker m, bool eaten) => Put(m, At(6.1f, 0, .478f), PI / 2, q => Put(q, new(0, 0, .06f), 0, w => { if (eaten) Eaten(w); else Rice(w, true); }));
+    public static void Light(Maker m, float burnt) => Put(m, At(6.1f, 0, .478f), PI / 2, q => Put(q, new(-.44f, 0, .05f), 0, w => Candle(w, .34f, burnt)));
     /// <summary>Where the lanterns of the wake hang.</summary>
     public static readonly (float U, float V, float Up, bool White)[] Lanterns = [(6.22f, 1.12f, 1.62f, true), (6.22f, -1.12f, 1.62f, true), (-2.6f, 1.2f, 2.46f, false), (.9f, -1.3f, 2.46f, false), (3.6f, 1.4f, 2.46f, false)];
     public static Vector3 Hang(int i) { var (u, v, up, _) = Lanterns[i]; return At(u, v, up); }
