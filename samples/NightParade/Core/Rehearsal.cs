@@ -51,6 +51,8 @@ public sealed partial class ProjectGame
         ("hunt:roads:forty@8", true, [700]),
         ("hunt:roads:marsh@17.6", true, [20]),
         ("hunt:bath:pool@17.6", true, [120, 200]),
+        ("roots:half:hall@12", false, [20]),
+        ("roots:mouth@12", false, [20]),
         ("tablet:second@10", false, [20]),
         ("left:gate@17", false, [20]),
         ("left:shed@15", false, [20]),
