@@ -159,6 +159,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
             if (w.Tick % 30 == 0) shut = _cargo.Open() || _sea.Under(w.Hero.Feet) != null || w.Hero.Feet.Z > -30 ? 0 : shut + 1; any = shut < 12; // A swell opens a gap for a moment and closes it again.
             // Whoever picks up the first of them hears whose it is.
             if (!told && _cargo.Loads.Any(l => l.Now == Cargo.State.Hands)) { told = true; w.Speak(Lines01.Load); }
+            if (w.Tick == start + 60 * 11 && w.Find<Person>("lake") is { } lake) { lake.Act("stand"); lake.Face(() => w.Hero.Eye); }
             // Gedney runs along the edge to be where the player is, Lake stays.
             if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
