@@ -41,13 +41,13 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         w.Speak(Lines10.Camp); foreach (var (name, at, text) in (ReadOnlySpan<(string, Vector3, string)>)[("cans", CubeCamp.Tins + new Vector3(0, .25f, 0), "Pick up the tin"), ("fire", CubeCamp.Burnt + new Vector3(0, .2f, 0), "Look at the burnt patch")]) w.Level.Add(new(name, at, text) { Hold = .8f });
         foreach (string name in (string[])["cans", "fire", "paper-way"]) { w.Aim("Look at what lies in the room", handle: name); yield return w.Done(name); } yield return w.After(1); yield return w.Hush();
         int full = w.Facts.Contains("petrol.fled") ? 2 : 4; for (int i = 0; i < full; i++) { string name = $"bottle-{i}"; w.Level.Add(new(name, CubeCamp.Can + new Vector3(.5f, .35f, -.35f), "Fill a bottle with petrol", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take" }); w.Aim(i == 0 ? "Fill the bottles from the can" : $"Fill the bottles from the can. {(full - i == 1 ? "One" : full - i == 2 ? "Two" : "Three")} more", handle: name); yield return w.Done(name); }
-        w.Play("wrong", .7f); w.Speak(Lines10.Tower); w.Blow(w.Air with { Deep = .62f, SunHeight = 5 }, 6); w.Aim("Go on to the round tower", new(-26, 0, -78), way: [new(-26, 0, -42), new(-26, 0, -46)]); yield return w.Near(new(-26, 0, -78), 2);
+        w.Play("wrong", .7f); w.Speak(Lines10.Tower); w.Blow(w.Coming with { Deep = .62f, SunHeight = 5 }, 6); w.Aim("Go on to the round tower", new(-26, 0, -78), way: [new(-26, 0, -42), new(-26, 0, -46)]); yield return w.Near(new(-26, 0, -78), 2);
     }
     // Where one stands beside the third sledge.
     private static Vector3 Yard => RoundTower.Stand(2) + new Vector3(1.0f, 0, .95f);
     private static IEnumerable<Func<bool>> Hall(World w)
     {
-        w.Blow(w.Air with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false; // There is daylight here, and the battery is precious.
+        w.Blow(w.Coming with { Deep = .15f, SunHeight = 5 }, 2.5f); w.Play("city", .4f); w.Aim("Follow the tracks", RoundTower.Bend); yield return w.Near(RoundTower.Bend, 3); w.Hero.Lit = false; if (w.Find<Person>("danforth") is { } friend) friend.Lit = false; // There is daylight here, and the battery is precious.
         // The heap of stones has hidden them until now.
         w.Speak(Lines10.Sledges); w.Aim("Look at the sledges", Yard); yield return w.Near(Yard, 1.6f); w.Level.Add(new("tarpaulin", RoundTower.Stand(2) + new Vector3(.42f, .72f, -.38f), "Lift the tarpaulin", x => x.Know(RoundTower.Bare)) { Hold = 2.5f, Grip = "pull" }); w.Aim("Look at the sledges", handle: "tarpaulin"); yield return w.Done("tarpaulin"); w.Play("grief", .9f); w.Speak(Lines10.Gedney, Lines10.Diary); yield return w.Hush(); w.Say("names", w.Hero.Eye, what: "gedney"); yield return () => w.Facts.Contains(Crew.Found);
         // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.

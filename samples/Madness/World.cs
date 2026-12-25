@@ -168,7 +168,10 @@ internal sealed class World
 
     /// <summary>The wall of snow that runs over the land, see <see cref="Gale.Strike"/>.</summary>
     public Squall? Squall { get; set; }
-    /// <summary>The weather that is on its way, or the one that is here.</summary>
+    /// <summary>
+    /// The weather that is on its way, or the one that is here. Whoever changes a part of the weather, or keeps it for later, starts from this and not from
+    /// <see cref="Air"/>. In the middle of a change <see cref="Air"/> is something between two weathers, and that would then stay for ever.
+    /// </summary>
     public Air Coming => _since < _length ? _to : Air;
     /// <summary>Let the weather change to another one within some seconds.</summary>
     public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }
