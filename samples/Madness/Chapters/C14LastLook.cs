@@ -7,13 +7,13 @@ namespace MantisProject;
 internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The city, the pass, the camp. 26 January 1931")
 {
     public override Air Air => new() { SunHeight = 1, SunWay = 203, Dark = .25f, Wind = new(9, 4), Gusts = .5f, Drift = .3f, Cloud = .12f, Cold = -36 };
-    public override string[] Packs => [.. DeepFinish.Packs, "c08", "land", Matter.Pack("glacier"), Matter.Pack("clearice"), .. Cockpit.Packs];
+    public override string[] Packs => [.. DeepFinish.Packs, "c08", "land", Matter.Pack("glacier"), Matter.Pack("clearice"), .. Cockpit.Packs, .. CampLook.Packs];
 
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private readonly Parked _parked = new(new(Plane.X, Plane.Z)); private float? _mist; private int _looms; private readonly LongStreet _street = new([new(-10, 0, 244), new(27, 0, 186), new(17, 0, 155), new(22, 0, 121), new(12, 0, 90), new(4, 0, 40), new(1, 0, 14)]);
     public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out), new("street", new(8, 5.7f, 70), 3.14f, Out), new("star", new(14, 7.3f, 136), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("heap", Plane + new Vector3(4, 0, -6), 0, Heap), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
-    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Sticks("sticks"), new Looming(() => _mist, () => _looms), new Speck()];
+    public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), _parked, new Bagfuls(new(Plane.X, Plane.Z), evening: true), _street, new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Cliffs(Gap), new Mouths(Middle), new Follower(() => _mist), new Sticks("sticks"), new Looming(() => _mist, () => _looms), new Speck()];
     private void Lay(Level level)
     {
         level.Land((x, z) => Range.Height(x + Middle.X, z + Middle.Z) - Middle.Y, new(0, 110), 420, 2); Planes.Lay(level, level.On(Plane.X, Plane.Z), 0, PlaneLook.Light); 

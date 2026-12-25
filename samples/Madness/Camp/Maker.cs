@@ -65,6 +65,9 @@ internal sealed class Maker
         foreach (var (finish, (from, corners)) in other._parts) { var (points, all) = Part(finish); uint first = (uint)points.Count; foreach (var v in from) points.Add(v with { Position = Vector3.Transform(v.Position, at), Normal = Vector3.TransformNormal(v.Normal, at) }); foreach (uint i in corners) all.Add(first + i); } return this;
     }
 
+    /// <summary>A shape that brings its own colours.</summary>
+    public Maker Join(Mesh mesh, Finish finish) { var (points, corners) = Part(finish); uint first = (uint)points.Count; points.AddRange(mesh.Vertices); foreach (uint i in mesh.Indices) corners.Add(first + i); return this; }
+
     /// <summary>A beam with worn edges between two points.</summary>
     public Maker Beam(Finish finish, Vector3 from, Vector3 to, float wide, float thick, Vector3 tone, float turn = 0)
     {
