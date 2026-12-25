@@ -88,7 +88,7 @@ internal sealed class Kappa : Foe
                 if (Mood == KappaMood.Fetch && far < 1.3f && Dot(toward, pond) > .6f && _steady == 0) { _steady = 60; Go(KappaMood.Swipe); }
                 if (Mood == KappaMood.Fetch && Ticks == 1) _w.Once("It wants to go to the water.", 100);
                 break;
-            case KappaMood.Dip: face = false; if (Ticks is > 34 and < 72) { Motion.Full = Math.Min(1, Motion.Full + 1 / 38f); if (Ticks == 36) _w.Cue("splash", Feet, .8f); } if (Ticks > 98) { Motion.Full = 1; _w.Tell("The dish is full again."); if (far < 2.2f) { _last = "swipe"; for (int i = 0; i < 5; i++) h.Shove(Scale(toward, .16f)); _w.Cue("splash", Feet, 1); Go(KappaMood.Swipe); } else Rest(8); } break;
+            case KappaMood.Dip: face = false; if (Ticks is > 34 and < 72) { Motion.Full = Math.Min(1, Motion.Full + 1 / 38f); if (Ticks == 36) _w.Cue("kappa-fill", Feet, 1); } if (Ticks > 98) { Motion.Full = 1; _w.Tell("The dish is full again."); if (far < 2.2f) { _last = "swipe"; for (int i = 0; i < 5; i++) h.Shove(Scale(toward, .16f)); _w.Cue("splash", Feet, 1); Go(KappaMood.Swipe); } else Rest(8); } break;
             case KappaMood.Hurt: if (Ticks > 30) After(); break;
             case KappaMood.Stumble: face = false; if (Ticks > 58) After(); break;
             case KappaMood.Bitten: if (Ticks > 110) After(); break;
@@ -106,7 +106,8 @@ internal sealed class Kappa : Foe
         // Two bodies do not stand in one place. The heavier one stays: full it is a rock, empty it is a child.
         if (Mood != KappaMood.Drag && Far(Feet, h.Feet) is < .8f and var near) { var apart = near > .01f ? Scale(Flat(Feet - h.Feet), 1 / near) : Ahead; float mine = Open ? .7f : .25f; Feet = Ground.Walk(Feet, Scale(apart, (.8f - near) * mine), .28f); h.Shove(Scale(apart, (near - .8f) * (1 - mine))); }
         if (Depth(Feet) > .08f && speed > .5f && ++_wet % 18 == 0) _w.Cue("splash", Feet, .4f);
-        Stand(); if (Motion.Trod >= 0) _w.Cue("foot", Feet, speed > 2 ? .7f : .35f);
+        Stand(); if (Motion.Trod >= 0) { _w.Cue("kappa-foot", Feet, speed > 2 ? 1 : .6f); if (Motion.Full > .12f && !Open) _w.Cue("dish", Head, .3f + .7f * Motion.Full); }
+        if ((Mood is KappaMood.Crawl or KappaMood.Dry) && Ticks % 46 == 8) _w.Cue("kappa-drag", Heart, Mood == KappaMood.Crawl ? 1 : .6f);
     }
 
     private void Rest(int ticks) { Go(KappaMood.Stalk); _wait = (int)(ticks * (Second ? .7f : 1)); }
@@ -118,7 +119,7 @@ internal sealed class Kappa : Foe
         // Never the same thing twice in a row, and what fits the distance.
         bool wet = Far(Feet, MillPond.Middle) < MillPond.Wide + (Second ? 14 : 5); string next = far > 6.5f ? "" : far > 3.6f ? _dice.Value() is var f && f < .40f && wet && far < 4.6f ? "reach" : f < .72f ? "leap" : "sumo" : _dice.Value() is var k && k < .30f ? "swipe" : k < .70f && wet ? "reach" : k < .88f ? "sumo" : "leap";
         if (next == _last) next = next == "swipe" ? "sumo" : "swipe"; if (next == "swipe" && far > 3.2f) next = "leap"; if (next == "") { _wait = 20; return; }
-        _last = next; Go(next switch { "leap" => KappaMood.Leap, "sumo" => KappaMood.Sumo, "reach" => KappaMood.Reach, _ => KappaMood.Swipe }); _w.Cue(next == "sumo" ? "growl" : "breath", Head, .8f);
+        _last = next; Go(next switch { "leap" => KappaMood.Leap, "sumo" => KappaMood.Sumo, "reach" => KappaMood.Reach, _ => KappaMood.Swipe }); _w.Cue("kappa-" + next, Head, 1);
     }
 
     private (string Act, int Since) Pose() => Mood switch

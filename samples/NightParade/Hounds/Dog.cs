@@ -3,7 +3,7 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Hounds;
 
-internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Hang, Hurt, Sit }
+internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Hang, Hurt, Sit, Taken }
 
 /// <summary>
 /// Your dog. On the trail it runs ahead and waits, so nothing on the screen has to point the way. In a fight it circles,
@@ -31,6 +31,8 @@ internal sealed class Dog(ProjectGame game)
     public void Place(Vector3 at, Dogs mood) { Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
 
     private (Vector3 At, Vector3 Face, bool Stroked)? _visit;
+    /// <summary>Whether it lies down and sleeps where it visits.</summary>
+    public bool Naps;
     /// <summary>Whether it has reached whom it went to.</summary>
     public bool Visits => _visit is { } v && Far(Feet, v.At) < .5f;
     /// <summary>It runs to somebody by itself, sits down before them and waits there, until you whistle or <see cref="Leave"/> is called.</summary>
@@ -42,6 +44,8 @@ internal sealed class Dog(ProjectGame game)
     public void Call()
     {
         game.Cue("whistle", game.Hunter.Eyes, .8f);
+        // It hears you up there. From right below it dares to jump.
+        if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
         if (Mood == Dogs.Hurt) { game.Once("Not now. It licks its paw."); return; }
         if (game.Rival != null && Mood == Dogs.Fight)
         {
@@ -149,6 +153,11 @@ internal sealed class Dog(ProjectGame game)
                 if (Ticks % 40 == 20) foe.Gnaw();
                 if (!foe.Bitten) Shaken();
                 break;
+            case Dogs.Taken:
+                // The beast has it by the neck, or has left it in the fork of a tree.
+                if (game.Ape.Prey is { } held) { Feet = held; Eye = hunter.Feet; if (Ticks % 140 == 60) game.Cue("whine", Feet, 1); Show(); return; }
+                Feet = Ground.On(Feet); Go(Dogs.Fight);
+                break;
             case Dogs.Hurt:
                 goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && foe == null ? 2.2f : 0;
                 if (foe != null && Far(Feet, foe.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - foe.Feet)), 3); want = 3; }
@@ -192,15 +201,16 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
-            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
+            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
             case Dogs.Hang: act = "hang"; break;
+            case Dogs.Taken: act = "lie"; watch = face; break;
             case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
         }
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
-        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Ground.On(p));
+        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Mood == Dogs.Taken ? p with { Y = Feet.Y } : Ground.On(p));
     }
 
     /// <summary>The beast shakes it off. A god shakes harder.</summary>

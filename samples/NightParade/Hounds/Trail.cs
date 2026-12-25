@@ -25,16 +25,16 @@ internal sealed class Trail
             Signs.Add(sign);
             return sign;
         }
-        Add(4.5f, -19, "blood", "Still warm. It runs on two legs and one hand.");
-        Add(-5, -34.5f, "branch", "Snapped by a shoulder, higher than your head.");
+        Add(4.5f, -19, "blood", "Still warm.");
+        Add(-5, -34.5f, "branch", "A shoulder did this.");
         Add(-2, -45.5f, nature.Name + 0, nature.Signs[0], true);
-        Add(3.5f, -54.5f, "ford", "The blood ends at the water. Up the stream, or down?");
-        Add(17, -60, "stones", "Wet stones, above the waterline.", scent: false);
+        Add(3.5f, -54.5f, "ford", "The blood ends here.");
+        Add(17, -60, "stones", "Wet, above the water.", scent: false);
         Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
-        Add(24, -91.5f, "jar", "Sake for the mountain. The jar is full.", true);
-        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The same prints again, backwards. It walked in its own steps, and");
+        Add(24, -91.5f, "jar", "The jar is still full.", true);
+        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The same prints, backwards. It walked in its own steps, and");
         Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
-        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "On the post, with a knife: WE GAVE IT THE WRONG NAME.");
+        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "Cut with a knife: WE GAVE IT THE WRONG NAME.");
         Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
 
         // Drops of blood, dense where it stood and none in the water. The false trail is the bloodiest.
