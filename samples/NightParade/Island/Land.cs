@@ -89,7 +89,7 @@ internal sealed class Land
         _details.Wait = whole;
         _woods.Append(scene, 1280, 720, jump && !whole);
         if (Far(eye, Valley.Camp) < 420) scene.Batches.AddRange(_grey);
-        Square.Draw(canvas);
+        Square.Draw(canvas); Wayside.Draw(w, canvas);
 
         foreach (var place in Isle.Places)
         {

@@ -96,7 +96,7 @@ internal sealed class Whiteout
         // She keeps just inside what you can see, and she waits. A little of the way at a time.
         if (_in < 0 && far < 6.2f && Far(d.Feet, Point(_s)) < 1.6f) _s += 1.9f / 60; d.Visit(Point(_s + 1.2f), far < 3 ? Point(_s + 6) : h.Feet);
         // The one that is really yours, a long way back and to the side. It has never learned what a crack is.
-        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), .32f);
+        if (!_heard && Vixen.Along(h.Feet) > 236) { _heard = true; _broke = _since; } if (_heard && (_since - _broke) % 260 is 30 or 52 or 74) w.Cue("bark-far", h.Feet + Scale(Unit(Flat(Vixen.On(222, 26) - h.Feet)), 34), 1);
         if (_s >= Whole.Value - 1 && far < 8) Faces(w);
     }
     private void Faces(ProjectGame w)
@@ -127,7 +127,7 @@ internal sealed class Whiteout
         var h = w.Hunter; var (which, along, side) = Under(h.Feet); if (which < 0) { _thin = 0; if (_open.Any(o => o is > 0 and < 1)) for (int i = 0; i < 3; i++) if (_open[i] > 0) _open[i] = 1; return; }
         if (_thin++ == 0) { w.Cue("cloth", h.Feet, .6f); _back = Scale(Lines.Value[which].Across, side < 0 ? -1 : 1); } if (_thin < 9) return;
         // The road breathes in, and one stands on nothing.
-        (_in, _pulls, _hole[which], _open[which]) = (0, 0, along, .4f); Falls++; _at = Ground.On(Lines.Value[which].A + Scale(Lines.Value[which].Dir, along) + Scale(_back, .30f)); h.Seated = true; w.Cue("ice-crack", h.Feet, 1.2f); w.Cue("twig", h.Feet, 1); w.Quake(h.Feet, .7f); _broke = _heard ? _broke : _since; _which = which;
+        (_in, _pulls, _hole[which], _open[which]) = (0, 0, along, .4f); Falls++; _at = Ground.On(Lines.Value[which].A + Scale(Lines.Value[which].Dir, along) + Scale(_back, .30f)); h.Seated = true; w.Cue("snow-gives", h.Feet, 1); w.Cue("twig", h.Feet, 1); w.Quake(h.Feet, .7f); _broke = _heard ? _broke : _since; _which = which;
     }
     private int _which;
     private void Hangs(ProjectGame w)

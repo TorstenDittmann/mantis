@@ -76,7 +76,8 @@ internal static class Isa
         int n = 0; for (float x = -X; x < X - .02f; n++) { float w = Min(.21f + .10f * Dice(n + 100), X - x); float hole = Abs(x + w / 2 - Fire.X) < Pit - .08f + w / 2 ? Pit - .05f : 0;
             // Where the hearth is, a board ends at its frame. Those beside it are cut narrower.
             if (hole > 0 && x < Fire.X - hole) w = Fire.X - hole - x; else if (hole > 0 && x < Fire.X + hole) w = Min(w, Fire.X + hole - x); else hole = 0; hole = x + w / 2 > Fire.X - Pit + .05f && x + w / 2 < Fire.X + Pit - .05f ? Pit - .05f : 0;
-            void Laid(float a, float b) => m.Timber(Looks.Floor, new(x + w / 2, F - .02f, a), new(x + w / 2, F - .02f, b), w - .0015f, .04f, Vector3.UnitX, Vector3.One * (.80f + .35f * Dice(n + 140)), .0012f, default, .003f);
+            // Boards this old have no gaps left, and an edge that catches the fire would sparkle at a distance.
+            void Laid(float a, float b) { m.Flat(Looks.Floor, new(x, F, b), new(0, 0, a - b), new(w, 0, 0), Vector3.UnitY, Vector3.One * (.66f + .50f * Dice(n + 140)), 6); m.Flat(Tar, new(x, F - .04f, b), new(0, 0, a - b), new(w, 0, 0), -Vector3.UnitY); }
             if (hole > 0) { Laid(-Z, Fire.Z - hole); Laid(Fire.Z + hole, Z); } else Laid(-Z, Z); x += w;
         }
         for (int r = 0; r < 5; r++) { float z = Z + .12f + r * .205f; m.Timber(Board, new(-X - .12f, F - .055f, z), new(X + .12f, F - .055f, z), .196f, .045f, Vector3.UnitZ, new Vector3(1.55f, 1.45f, 1.32f) * (.8f + .35f * Dice(r + 180)), .003f, default, .006f); }
@@ -239,6 +240,9 @@ internal static class Isa
     });
     /// <summary>Before the children wake somebody turns it over.</summary>
     private static readonly House Turned = Made("turned", m => { Put(m, new(0, .045f, 0), 1.1f, Seat, PI - .02f); Put(m, Bowled, .05f, q => Water(q, false)); });
+
+    /// <summary>Makes one part that is missing.</summary>
+    public static bool Ahead() => Home.House.Beside() || Panes.Beside() || Waits.Beside() || Wet.Beside() || Turned.Beside();
 
     public static void Draw(Canvas canvas, float hour)
     {

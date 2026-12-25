@@ -40,6 +40,16 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     /// <summary>Makes one of its parts that is still missing, so that a place can be made in steps while one is far away. False when nothing is missing.</summary>
     public bool Ahead() { if (Plain < float.PositiveInfinity && _plain == null) { _ = Simple; return true; } if (_made == null) { _ = Made; return true; } return false; }
 
+    private Task<(Maker[] Plain, Maker[] Whole)>? _coming;
+    /// <summary>The same, but the shapes are worked out beside the game, so that no picture waits for them. A browser has no second thread and makes them in steps.</summary>
+    public bool Beside()
+    {
+        if (OperatingSystem.IsBrowser()) return Ahead(); bool copied = Plain < float.PositiveInfinity; if (_made != null && (_plain != null || !copied)) return false;
+        Maker[] Work(bool coarse) { Maker[] all = [new() { Coarse = coarse }, new() { Coarse = coarse }, new() { Coarse = coarse }]; build(all[0], all[1], all[2]); return all; }
+        _coming ??= Task.Run(() => (copied ? Work(true) : [], Work(false))); if (!_coming.IsCompleted) return true; var (plain, whole) = _coming.GetAwaiter().GetResult();
+        if (copied && _plain == null) { _plain = (plain[0].Done(), plain[1].Done(), plain[2].Done()); return true; } _made ??= (whole[0].Done(), whole[1].Done(), whole[2].Done()); _coming = null; return false;
+    }
+
     /// <param name="copy">Tells several of one kind apart.</param>
     /// <param name="light">How bright its lit paper is.</param>
     public void Draw(Canvas canvas, Matrix4x4 at, RenderPass passes = RenderPass.Both, bool moves = false, int copy = 0, float light = 1)

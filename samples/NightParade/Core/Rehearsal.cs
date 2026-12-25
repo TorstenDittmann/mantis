@@ -15,16 +15,19 @@ public sealed partial class ProjectGame
     /// <summary>A stage as in <see cref="Show.Stage"/>, whether the hands of the recorded player move in it, and at which of its ticks a picture is taken.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Firsts =
     [
-        ("at:-80,-295,-100@6.1", false, [20]),
+        ("at:-80,-295,-100@5.9", false, [20]),
+        ("at:-101,-70,-45@7.5", false, [20]),
+        ("at:-498,-362,180@9", false, [20]),
+        ("at:-433,8,-145@6.2", false, [20]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
-        ("at:-268,598,146@20", false, [20]),
-        ("at:-262.8,582.5,20@20", false, [20]),
-        ("at:-265.2,576.4,20@13", false, [20]),
     ];
+
+    /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [("coldfire:truth@21", false, [20]), ("at:-268,598,146@20", false, [20]), ("at:-262.8,582.5,20@20", false, [20]), ("at:-265.2,576.4,20@13", false, [20])];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
     private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
@@ -63,7 +66,8 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 98, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 106, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        foreach (int _ in Ready.Make()) yield return Done();
         try
         {
             foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
@@ -83,11 +87,11 @@ public sealed partial class ProjectGame
         if (!Rehearses) yield break; var view = _view ??= new(this); _looks = true;
         try
         {
-            foreach (var (stage, plays, ticks) in Firsts)
+            foreach (var (stage, plays, ticks) in Firsts.Concat(Afterwards))
             {
                 var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
                 foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return view.Draw(aspect, 1, scout.Tick / 60f); }
-                if (stage == Firsts[0].Stage) { foreach (var g in Hunts()) { view.Turn(g); yield return view.Draw(aspect, 1, g.Tick / 60f); } view.Turn(scout); }
+                if (stage == Firsts[0].Stage) { var scene = view.Draw(aspect, 1, scout.Tick / 60f); Ready.Show(scene, scout.Hunter.Eyes); yield return scene; foreach (var g in Hunts()) { view.Turn(g); yield return view.Draw(aspect, 1, g.Tick / 60f); } view.Turn(scout); }
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }
