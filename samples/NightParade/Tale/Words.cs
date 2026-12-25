@@ -37,7 +37,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
 
-        bool free = h.Act != Act.Down && !h.Seated, choice = free && game.Choosing;
+        bool free = h.Act != Act.Down && (!h.Seated || game.Chapter == Chapter.Free), choice = free && game.Choosing;
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
         float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
         // Never two things at a time: what somebody says goes before what one sees, unless that is newer, and both go before what the hands could do.
@@ -54,7 +54,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (says) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, room);
 
         Bars(l, pass);
-        if (free && !choice) Tools(w, l);
+        if (free && !choice && !h.Seated) Tools(w, l);
         if (game.Bound > 0) _ink.Stroke(w / 2 - 60, l * .56f, 120, 9, game.Bound, Ink.Vermilion);
         if (game.Arrived is { } place && now - game.ArrivedAt is >= 0 and < 300 and var since) Arrival(place, since);
         hud.AppendTo(scene);

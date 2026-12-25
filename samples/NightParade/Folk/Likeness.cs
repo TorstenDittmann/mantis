@@ -98,6 +98,19 @@ internal sealed class Likeness
         int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); foreach (var (hair, _) in Comb(who, Files.Rig($"folk_{who.Made}_hair").Parts[0], level)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
         // A comb, a pin and a cord, whose colours lie in the model.
         foreach (var worn in Files.Rig($"folk_{who.Made}_hair").Parts.Skip(1)) { int on = worn.Name == "scarf" ? from.FindBone("neck") : head; Matrix4x4.Invert(Worlds([.. from.Bones])[on], out var still); parts.Add(new(worn.Name, new Mesh(worn.Mesh.Vertices, worn.Mesh.Indices) { Material = worn.Name == "scarf" ? Wool : Lacquer }, [on], [still], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), worn.Mesh.Vertices.Length)], [])); }
+        // What the cloth is for: a line round the neck, as thin as a thread.
+        if (level < 2 && Files.Rig($"folk_{who.Made}_hair").Parts.FirstOrDefault(p => p.Name == "scarf") is { } cloth)
+        {
+            var wool = cloth.Mesh.Vertices; float top = wool.Max(v => v.Position.Y) - .012f; var axis = new Vector2(wool.Average(v => v.Position.X), wool.Average(v => v.Position.Z)); var skin = from.Parts.First(p => p.Name == "skin").Mesh; const int Around = 72; var ring = new Vector3[Around + 1]; var ix = skin.Indices; var at = skin.Vertices;
+            for (int i = 0; i <= Around; i++)
+            {
+                // Where a ray from the outside meets the skin.
+                float a = i * Tau / Around, y = top + .0022f * Sin(a * 2 + .4f); var o = new Vector3(axis.X + .2f * Sin(a), y, axis.Y + .2f * Cos(a)); var d = new Vector3(-Sin(a), 0, -Cos(a)); float near = .16f;
+                for (int k = 0; k < ix.Length; k += 3) { Vector3 p = at[(int)ix[k]].Position, e = at[(int)ix[k + 1]].Position - p, f = at[(int)ix[k + 2]].Position - p, h = Vector3.Cross(d, f); float det = Vector3.Dot(e, h); if (Abs(det) < 1e-12f) continue; var s = o - p; float u = Vector3.Dot(s, h) / det; if (u is < 0 or > 1) continue; var q = Vector3.Cross(s, e); float v = Vector3.Dot(d, q) / det; if (v < 0 || u + v > 1) continue; float t = Vector3.Dot(f, q) / det; if (t > 0 && t < near) near = t; }
+                ring[i] = o + d * near;
+            }
+            var line = new Homes.Maker(); line.Tube(Homes.Looks.Red, ring, t => .0008f + .0003f * Sin(t * 40), new(.55f, .30f, .30f), 6); int neck = from.FindBone("neck"); Matrix4x4.Invert(Worlds([.. from.Bones])[neck], out var rests); foreach (var mesh in line.Done()) parts.Add(new("line", mesh, [neck], [rests], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), mesh.Vertices.Length)], []));
+        }
         return new([.. parts], [.. from.Bones], []);
     }
     // Beside the neck the skin goes down under the cloth, so that it closes the collar from within and never comes through.
@@ -272,6 +285,8 @@ internal sealed class Likeness
     public Vector2 Gaze { get; set; }
     /// <summary>How the head is turned on the neck: to the left, up, and to the side.</summary>
     public Vector3 Turn { get; set; }
+    /// <summary>How far a cloth has slipped from the neck, from 0 to 1.</summary>
+    public float Slip { get; set; }
 
     public void Draw(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default);
     /// <summary>The head alone. Its skin goes on about three centimetres below the jaw and ends there grain by grain.</summary>
@@ -284,7 +299,7 @@ internal sealed class Likeness
         var bones = _bones[level] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
-        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "skin" or "hair" => RenderPass.Both, _ => RenderPass.Color } });
+        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf" or "line")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(Slip > 0 && model.Parts[i].Name == "scarf" ? Matrix4x4.CreateTranslation(0, -.034f * Slip, .005f * Slip) * place : place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "skin" or "hair" => RenderPass.Both, _ => RenderPass.Color } });
     }
 
     public static void Shows()
