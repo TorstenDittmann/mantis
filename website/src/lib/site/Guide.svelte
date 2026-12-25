@@ -1,5 +1,7 @@
 <script lang="ts">
-  import type { Section } from "$lib/server/guides";
+  import Meta from "#lib/Meta.svelte";
+  import { article, trail } from "#lib/pages.ts";
+  import type { Section } from "#lib/server/guides.ts";
   interface Link {
     slug: string;
     title: string;
@@ -10,6 +12,7 @@
     data: {
       slug: string;
       title: string;
+      description: string;
       html: string;
       toc: { id: string; text: string }[];
       sections: Section[];
@@ -30,13 +33,18 @@
   );
 </script>
 
-<svelte:head>
-  <title>{data.title} · Mantis guides</title>
-  <meta
-    name="description"
-    content="{data.title}. One of the guides to Mantis, an open-source game engine in C#."
-  />
-</svelte:head>
+<Meta
+  title="{data.title} · Mantis guides"
+  headline={data.title}
+  description={data.description}
+  path="guide-{data.slug}.html"
+  card="guide-{data.slug}"
+  type="article"
+  data={[
+    article(data),
+    trail(["Guides", "guides.html"], [data.title, `guide-${data.slug}.html`]),
+  ]}
+/>
 <main class="reading">
   <div class="w docs">
     <aside>

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Game from "$lib/Game.svelte";
-  import type { Scene } from "$lib/scenes";
+  import Game from "#lib/Game.svelte";
+  import type { Scene } from "#lib/scenes.ts";
   let { scene }: { scene: Extract<Scene, { controls: unknown }> } = $props();
 </script>
 

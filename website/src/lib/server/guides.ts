@@ -1,8 +1,8 @@
 // The guides are the Markdown files in docs/. This turns them into pages when the site is built.
 import { existsSync, readFileSync } from "node:fs";
 import { Marked, Renderer } from "marked";
-import { highlight } from "$lib/site/highlight";
-import { REPO } from "$lib/site";
+import { highlight } from "#lib/site/highlight.ts";
+import { REPO } from "#lib/site.ts";
 
 const docs = "../docs/";
 const read = (slug: string) => readFileSync(`${docs}${slug}.md`, "utf8");
@@ -206,9 +206,79 @@ const heading = (slug: string) =>
     .match(/^# (.+)$/m)?.[1]
     .replace(/`/g, "");
 
+// Guides whose opening sentences do not say what they are about.
+const summaries: Record<string, string> = {
+  agents:
+    "Connect a coding agent to the Mantis game engine through MCP, so that it can build, run, inspect and compare your C# game.",
+  "beta-start":
+    "Install the Mantis beta and build a first C# game with a coding agent. It needs the .NET 11 SDK and no graphics card.",
+  "beta-feedback":
+    "Known problems in the Mantis beta, and what to put in a bug report so that someone else can reproduce the failure.",
+  "baked-light":
+    "Bake indirect light into a scene that does not change, so that rooms get soft bounced light at a low cost while the game runs.",
+  clusters:
+    "Draw photo scans with millions of triangles as small clusters that each pick their own level of detail. This feature is experimental.",
+  commands:
+    "Give a Mantis game continuous input such as walking, looking and jumping, and record long routes that replay on the same ticks.",
+  "environment-lighting":
+    "Light a scene with an HDR picture of its surroundings, so that polished metal and enamel show what is around them.",
+  hdr: "Render bright windows and dim rooms in one frame with HDR, tone mapping, exposure and bloom in the Mantis game engine.",
+  "local-lights":
+    "Add point lights and spotlights with shadows to a Mantis scene, such as a swinging lantern in a dark courtyard.",
+  materials:
+    "Set up PBR materials with color, roughness, metal and normal maps in the Mantis game engine, shown on nine spheres under a moving sun.",
+  "mesh-details":
+    "Prepare lighter versions of a detailed model for several distances, and a simple collision shape that gameplay can query without rendering.",
+  physics:
+    "Move characters and rigid bodies through a Mantis world: moving platforms, stairs, ramps, climbing and collisions at a fixed 60 ticks per second.",
+  projects:
+    "Create your own C# game with Mantis in its own repository, then run it without a window, play it on the desktop and export it to the browser.",
+  "sun-shadows":
+    "Cast sun shadows over large outdoor scenes in the Mantis game engine, sharp near the camera and stable as it moves.",
+  "surface-maps":
+    "Use separate color, normal, roughness and metal textures on the materials of a Mantis game.",
+  testing:
+    "The checks behind the Mantis game engine: headless simulation, the installed SDK, pictures without a graphics card, and performance.",
+  visibility:
+    "Keep large scenes fast with levels of detail and culling, which leave out what is far away, off screen or behind something else.",
+  voxels:
+    "Build worlds from voxels that players can dig into and build on. Chunks stream in around the player, and edits are saved.",
+};
+/** The opening sentences of a guide, as far as a search result shows them. */
+function summary(slug: string) {
+  if (summaries[slug]) return summaries[slug];
+  const opening = read(slug)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\r/g, "")
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    // Skip the heading, pictures, tables, lists, code and lines of links.
+    .find(
+      (block) =>
+        /^[A-Z`"[*]/.test(block) &&
+        !/^(\[[^\]]+\]\([^)]+\)( · )?)+$|^\*\s|^\[!/.test(block),
+    );
+  const text = (opening ?? "")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[`*]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/:$/, ".");
+  let short = "";
+  for (const sentence of text.split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    if (short && short.length + sentence.length > 155) break;
+    short += (short && " ") + sentence;
+  }
+  if (short.length > 160)
+    short = short.slice(0, 158).replace(/[\s,;:(]+\S*$/, "") + "…";
+  return short.length < 80
+    ? `${short} A guide to Mantis, the open-source C# game engine.`.trim()
+    : short;
+}
+
 export function guide(slug: string) {
   const index = order.findIndex((item) => item.slug === slug);
   if (index < 0) return undefined;
+  const title = heading(slug) ?? order[index].title;
   const markdown = read(slug)
     .replace(/^# .+\n/m, "")
     .replace(/^!?\[!?\[.*$/gm, "")
@@ -248,7 +318,8 @@ export function guide(slug: string) {
     .replace(/<\/table>/g, "</table></div>");
   return {
     slug,
-    title: heading(slug) ?? order[index].title,
+    title,
+    description: summary(slug),
     html,
     toc,
     sections,
