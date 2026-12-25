@@ -1,8 +1,9 @@
 // The face of the barrier: old ice that broke off in planes. WallShape.cs gives the slabs, this gives what is smaller than half a metre and the colours.
 //   color.r  snow that stays on ledges and lies on the rim    color.g  how old and clear the ice is    color.a  how much of the sky a place sees
+//   color.b  how much of the light is lost on its way down into a crack, 0 for none
 //   pictures are laid on in metres of the world
 //   grain   a height in A, cups that the wind has cut         within   broken planes, clouds of air, cups, bubbles, see FloeShape.Inside
-//   instance.x  0 for a piece that moves, which has pictures of its own coordinates, 1 for the wall
+//   instance.x  0 for a piece that moves, which has pictures of its own coordinates, 1 for the wall    instance.y  how much snow lies on such a piece
 //   glow.x  strength of the light from within
 #define CALMED(t, p, dx, dy) (textureGrad(t, p, dx, dy) * .6 + textureGrad(t, (p).yx * .37 + .31, (dx).yx * .37, (dy).yx * .37) * .4)
 
@@ -29,11 +30,18 @@ void surface(inout Surface s, SurfaceInput i) {
     ice = mix(ice, vec3(.64, .71, .75), broken * .55 * smoothstep(.15, .6, old)); ice *= 1. - .16 * line - .16 * broken * (1. - smoothstep(.2, .6, old)); ice *= .93 + .12 * mix(.5, cup, near);
 
     float up = smoothstep(.30, .62, n.y + (some.g - .5) * .3 + (cup - .5) * .25 * near), snow = clamp(smoothstep(.45, .75, i.color.r + (some.b - .5) * .3) + up * smoothstep(.05, .4, i.color.r + .15), 0., 1.);
+    // On a piece that has come to rest the snow lies on whatever looks up, thick on the flat and in streaks where it leans.
+    if (i.instance.x < .5 && i.instance.y > 0.) snow = max(snow, i.instance.y * smoothstep(.34, .62, n.y + (some.g - .5) * .34 + (large.g - .5) * .22 + (cup - .5) * .2 * near));
     vec3 white = vec3(.76, .785, .82) * mix(1., .92 + .16 * texture(crust, uv * .8).b, near);
-    s.baseColor = mix(ice, white, snow); s.normal = normalize(n - (T * slope.x + B * slope.y) * mix(2.6, .5, snow)); s.roughness = mix(mix(.62, .24, smoothstep(.3, .8, old)), .9, snow); s.specular = .5; s.metallic = 0.; s.alpha = 1.;
+    // Snow that nobody walks on, out of the wind: grains, and a crust that sank here and there.
+    if (i.color.b > 0. && i.color.b < .5) { vec2 g = vec2(.004, 0.); vec2 soft = vec2(texture(crust, uv * .8 + g.xy).b - texture(crust, uv * .8 - g.xy).b, texture(crust, uv * .8 + g.yx).b - texture(crust, uv * .8 - g.yx).b); slope = mix(slope, slope * .8 + soft * 3.2 * near, snow); white *= .86 + .24 * texture(crust, uv * 2.7).b; }
+    s.baseColor = mix(ice, white, snow); s.normal = normalize(n - (T * slope.x + B * slope.y) * mix(2.6, i.color.b > 0. ? 1.2 : .5, snow)); s.roughness = mix(mix(.62, .24, smoothstep(.3, .8, old)), .9, snow); s.specular = .5; s.metallic = 0.; s.alpha = 1.;
     // The sea throws a wet edge and spray at the foot, which freeze.
     float wet = smoothstep(1.6, .2, p.y + (some.g - .5) * 1.2); s.roughness = mix(s.roughness, .16, wet * (1. - snow)); s.baseColor *= mix(1., .72, wet);
     s.occlusion = i.color.a * (1. - .35 * some.r * mid);
     // Deep in a cleft or a cave the light comes through the ice itself, and only the blue of it arrives.
     float lost = 1. - i.color.a; s.emissive = (sunshine.rgb * sunward.w * .05 + skylight.rgb * .30) * vec3(.03, .20, .34) * glow.x * lost * smoothstep(.3, .8, old);
+    float day = (1. - i.color.b) * (1. - i.color.b); s.emissive *= day; s.baseColor *= day; s.specular *= day; s.occlusion *= day;
+    // Snow down there is lit by the walls more than by the strip of sky, so it stays pale.
+    if (i.color.b > 0.) { float lies = dot(s.normal, normalize(vec3(.35, 1., .25))) * .5 + .5; s.emissive += (sunshine.rgb * sunward.w * .045) * vec3(.68, .84, 1.) * white * snow * day * i.color.a * i.color.a * lies * lies * mix(1., .55 + .9 * cup, near); }
 }

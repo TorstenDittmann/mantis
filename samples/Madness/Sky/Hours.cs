@@ -17,11 +17,17 @@ internal static class Hours
 
     private static readonly Dictionary<int, Moment[]> Chapters = new()
     {
-        // The day everybody remembers later. The sun hardly moves, only the land gets nearer and the wind from it colder.
+        // Before the weather: a steel sky and black water. Between the floes the sea smokes, and the barrier comes out of it all at once (the chapter does that, by
+        // the way they have rowed). It closes and tears again while they are hunted. On the beach the sun gets in under the clouds once and shows the smoking
+        // mountain. In the ice there is only blue shadow and a strip of cold light, and on top the wind has swept everything clear.
         [1] =
         [
-            new("hunt", 0, 60, a => a with { SunHeight = 9, SunWay = 118 }), new("barrier", 0, 40, a => a with { Wind = new(4, 5), Gusts = .4f, Drift = .15f, Cold = -13 }),
-            new("camp", 0, 60, a => a with { SunHeight = 6, SunWay = 140, Cloud = .22f, Drift = .2f, Cold = -16 }),
+            new("floes", 0, 22, a => a with { Mist = .50f, Dark = .46f, Lid = .85f, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
+            new("hunt", 0, 4, _ => Crown), new("hunt", 14, 9, a => a with { Mist = .50f, Low = .45f }), new("hunt", 30, 7, a => a with { Mist = .34f, Low = .7f }), new("hunt", 44, 8, a => a with { Mist = .52f, Low = .4f }),
+            // First the smoke lies down, then the light comes in under the clouds for as long as one needs to look up and see it.
+            new("beach", 0, 5, a => a with { Mist = .16f, Low = .8f, Cloud = .88f, Lid = 1, Snow = 0, Dark = 0, SunHeight = 6.5f, SunWay = 118 }), new("beach", 5.1f, 12, a => a with { Mist = .12f, Cloud = .30f }), new("beach", 75, 30, a => a with { Dark = .30f, SunHeight = 5 }),
+            new("barrier", 0, 10, a => a with { SunHeight = 10, SunWay = 128, Mist = 0, Low = 0, Lid = 0, Cloud = .62f, Dark = .22f, Wind = new(4, 5), Gusts = .4f, Drift = .15f, Cold = -18 }),
+            new("camp", 0, 12, a => a with { SunHeight = 5, SunWay = 140, Lid = 0, Cloud = .18f, Dark = 0, Wind = new(9, 6), Gusts = .6f, Drift = .42f, Cold = -24 }),
         ],
         // White noon without a cloud. Then a haze of ice comes from the west, where the dogs do not want to go.
         [2] = [new("ridges", 10, 90, a => a with { Drift = .35f, Cloud = .12f, Wind = new(7, 2) }), new("slab", 0, 60, a => a with { SunHeight = 17, SunWay = 48, Cloud = .35f, Gusts = .5f })],
@@ -54,6 +60,8 @@ internal static class Hours
         ],
     };
 
+    /// <summary>The smoke of the sea sinks, and the barrier stands over it.</summary>
+    public static Air Crown => new() { SunHeight = 7, SunWay = 112, Wind = new(1.6f, .8f), Cold = -14, Cloud = 1, Lid = 1, Dark = .10f, Mist = .27f, Low = .94f };
     /// <summary>The morning after the storm in Lake's camp: bright, blue and without a breath of wind.</summary>
     public static Air Hush => new() { SunHeight = 14, SunWay = 66, Wind = new(.25f, .1f), Gusts = 0, Drift = 0, Snow = .05f, Cloud = .02f, Cold = -29 };
 

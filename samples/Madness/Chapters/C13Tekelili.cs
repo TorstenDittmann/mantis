@@ -18,7 +18,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         new("four", P + new Vector3(0, 0, -5), 0, Four, "chase.four"), new("run", Down.At(Dead - 3), North, Run, "chase.run"), new("signs", Round.At(Round.Length - 7), -.8f, Signs, "chase.signs"),
         new("birds", Home.At(Home.Length - 5), North, Birds, "chase.birds"), new("roof", Out.At(3), North, Roof, "chase.roof"), new("light", Out.At(LastHall.Middle + 1.5f), 0, Light, "chase.away"),
     ];
-    public override Place[] Places() => [new Burrows(), new Chase()];
+    public override Place[] Places() => [new Burrows(), new Chase(), new Menagerie("bird")];
 
     public override void Set(World world)
     {
@@ -138,7 +138,9 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         if (chase.Shut is int kept and >= 0)
         {
             // Quiet. Then something throws itself against the stones, and the second time it looks through. Who does not wait for that may run on.
-            float at = Burrows.Arches[kept]; var heap = Chase.Arch(kept) + new Vector3(0, CrackedRoof.GapHigh, 0); var friend = Danforth(w); me._lead = null; friend.Stop().Face(() => heap); w.Play("dread", 1); w.Aim("Listen", heap);
+            float at = Burrows.Arches[kept]; var heap = Chase.Arch(kept) + new Vector3(0, CrackedRoof.GapHigh, 0); var friend = Danforth(w); me._lead = null; friend.Stop().Face(() => heap); w.Play("dread", 1);
+            // He holds the light on the stones from where the dust ends. Nearer than that one sees nothing.
+            w.Level.Add(new("heap", heap, "Hold the light on the stones") { Hold = 2, Reach = 8.5f }); w.Aim("Listen", handle: "heap");
             yield return () => w.Tick - chase.Down[kept] > (CrackedRoof.Pushes[1] + 1.5f) * 60 || Out.Near(w.Hero.Feet).S > at + 19; me._lead = Out; w.Play("shoggoth", .5f);
         }
         w.Aim("On, up to the vault", Out.At(LastHall.Middle + 2), way: Chase.Along(Out, Out.Near(w.Hero.Feet).S, LastHall.Middle + 1)); yield return () => Out.Near(w.Hero.Feet).S > LastHall.Middle;

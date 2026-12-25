@@ -13,9 +13,15 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     public override Beat[] Beats { get; } = [new("smell", new(0, 0, -18), 0, Smell, "petrol.smell"), new("room", new(-20, 0, -40), -MathF.PI / 2, Room, "petrol.room"), new("tower", new(-26, 0, -72), 0, Hall, "petrol.found")];
     public override Place[] Places() { var tower = new RoundTower(); return [_camp = new(tower), tower, new Finds(new Finds.Left(Laid.Pockets, new(-23.7f, 0, -37.7f), -.6f)), new Papers(new Papers.Left(Paper.Way, CubeCamp.Sketch, .5f))]; }
     private CubeCamp _camp = null!; private Dweller? _home; private static Petrol Me(World w) => (Petrol)w.Chapter;
+    /// <summary>The dog under the cloth and one of its keepers, by the light that falls into the tower.</summary>
+    public override void Rehearse(World world)
+    {
+        if (world.Beat.Name != "tower") return; world.Hero.Place(world, Tower + new Vector3(0, .1f, 12), 0); var at = Tower + new Vector3(0, .5f, 8);
+        world.Bring(new Dog("rehearsed", world.Level.Floor(at))); ((OldOne)world.Bring(new OldOne("rehearsed-too", world.Level.Floor(at + new Vector3(2, 0, 0))))).Act("frozen");
+    }
     public override void Set(World world)
     {
-        _home = null; _keepers.Clear(); _mourns = null; world.Arms.Give(Weapon.Revolver, 24); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 3); world.Hero.Lit = true; world.Hero.Held = "torch";
+        _home = null; _keepers.Clear(); _mourns = null; world.Arms.Give(Weapon.Revolver, 16); world.Arms.Give(Weapon.Axe, 0); world.Arms.Give(Weapon.Flare, 3); world.Hero.Lit = true; world.Hero.Held = "torch";
         ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1, .5f, 1.4f)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true;
         // The lamp still burns only if nobody was frightened away from it.
         if (world.Facts.Contains("petrol.fled")) _camp.Bright = 0;
@@ -47,7 +53,8 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         // What the hands do until they are here is up to the player: fill bottles, take the dynamite, or cover him again.
         w.Level.Add(new("cover", RoundTower.Stand(2) + new Vector3(-.5f, .8f, .5f), "Cover him again", x => { x.Facts.Remove(RoundTower.Bare); x.Know("petrol.covered"); }) { Hold = 1.4f, Grip = "pull", Reach = 2.8f });
         for (int i = 0; i < 2; i++) w.Level.Add(new($"more-{i}", RoundTower.Stand(1) + new Vector3(-.15f + i * .3f, 1.05f, .5f), "Fill a bottle from the can on the sledge", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
-        w.Level.Add(new("sticks", RoundTower.Stand(1) + new Vector3(.45f, .75f, -.45f), "Take two sticks of dynamite", x => x.Arms.Give(Weapon.Dynamite, 2)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
+        w.Level.Add(new("sticks", RoundTower.Stand(1) + new Vector3(.45f, .75f, -.45f), "Take four sticks of dynamite", x => x.Arms.Give(Weapon.Dynamite, 4)) { Hold = 1.3f, Grip = "take", Reach = 2.8f });
+        w.Fray.Tinders.Add(new("fuel", RoundTower.Stand(0) + new Vector3(0, .4f, 0), 1.3f, 40));
         // They come over the rim with the last light behind them and glide down to the ramp, one after the other.
         var me = Me(w); w.Play("dread", .8f); w.Say("pipe", Glide(0, 0), Vector3.UnitY, 1, "keeper-0"); yield return w.After(.9f); w.Aim("Something is coming over the wall. Get ready", handle: "more-0"); for (int i = 0; i < 2; i++) { var it = (OldOne)w.Bring(new OldOne($"keeper-{i}", Glide(i, 0), 3)); it.Act("fly"); me._keepers.Add(new(it) { Air = 1 - i * 50 }); }
         yield return () => me._keepers[0].Air == Flight; w.Speak(Lines10.Ramp); w.Play("fight", .7f); yield return () => me._keepers.All(k => k.Air >= Flight);
@@ -82,7 +89,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
             if (k.Air < Flight)
             {
                 if (++k.Air < 1) continue; var at = Glide(k.It.Id == "keeper-0" ? 0 : 1, k.Air / (float)Flight); var way = at - k.It.Feet; k.It.Put(at, way.X * way.X + way.Z * way.Z > 1e-6f ? (float)Math.Atan2(way.X, -way.Z) : k.It.Yaw); if (k.Air < Flight) continue;
-                world.Say("slam", at, Vector3.UnitY, .7f, k.It.Id, "body"); k.It.Attack(4.5f); Down(world, k.It, k.It.Id == "keeper-0" ? Top : Top - .16f);
+                world.Say("slam", at, Vector3.UnitY, .7f, k.It.Id, "body"); k.It.Attack(4.5f); k.It.Fight.Lair(Yards, 32).Hunts = true; Down(world, k.It, k.It.Id == "keeper-0" ? Top : Top - .16f);
             }
             // Where the ramp comes over the heads of the men they let go of it and sail down into the yard.
             if (k.Hop is > 0 and < Leap)

@@ -5,8 +5,8 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>
-/// A penguin: a small one at the shore, or one of the six-foot blind white ones in the deep. Acts: "call", "fear", "sleep", "peck", "bite", "preen" and
-/// "dead". It waddles by itself, as fast as it is moved, and turns its head toward what it hears.
+/// A penguin: a small one at the shore, or one of the six-foot blind white ones in the deep. Acts: "call", "fear", "sleep", "peck", "bite", "preen",
+/// "slip" (it falls on its belly and slides), "bow" (two of them greet each other) and "dead". It waddles by itself, as fast as it is moved, and turns its head toward what it hears.
 /// </summary>
 internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind = false) : Being(id, feet, yaw)
 {
@@ -28,12 +28,26 @@ internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind
     private Vector3 _home = feet; private int _age; private string? _mood;
     private void Stroll(World world)
     {
-        _age++; if (Doing != null && Doing != _mood) return; var hero = world.Hero.Feet; float far = Length(hero - Feet); int seed = Seed(Id), beat = _age + seed * 37;
+        _age++; if (_rises > 0) { if (--_rises == 0) { Face(null); Act(_mood = null); } return; } if (Doing != null && Doing != _mood) return; var hero = world.Hero.Feet; float far = Length(hero - Feet); int seed = Seed(Id), beat = _age + seed * 37;
         if (far < 1.4f) { Act(_mood = null); var away = Feet - hero; away.Y = 0; float long_ = MathF.Max(.05f, Length(away)); Go(1.1f, Shore(world, Feet + Scale(away, 1.6f / long_))); return; }
         if (far > 4.5f && _file >= 0 && (world.Tick / 2100 + _file / Row) % 3 == 1) { March(world); return; }
+        if (!Arrived && Speed > .3f && (_age + seed * 131) % 2600 == 0) { Slip(world); return; }
         if (beat % 240 != 0 || !Arrived) return; int what = (seed + beat / 240 * 7) % 10;
         if (far < 12 && what < 7) { if (far > 3.4f + seed % 5 * .35f) { Act(_mood = null); var toward = hero - Feet; toward.Y = 0; Go(.42f, Shore(world, Feet + Scale(toward, MathF.Min(2.2f, far - 2.8f) / far))); } else Act(_mood = what == 3 ? "call" : null); return; }
-        if (what < 4) { Act(_mood = null); var (s, c) = SinCos(beat / 240 * 2.4f + seed); Go(.35f, Shore(world, _home + new Vector3(s * 2.4f, 0, c * 2.4f))); } else Act(_mood = what switch { 4 or 5 => "preen", 6 => "call", 7 => "peck", 8 => "sleep", _ => null });
+        if (what < 4) { Act(_mood = null); var (s, c) = SinCos(beat / 240 * 2.4f + seed); Go(.35f, Shore(world, _home + new Vector3(s * 2.4f, 0, c * 2.4f))); } else if (what is 8 or 9 && Greet(world)) { } else Act(_mood = what switch { 4 or 5 => "preen", 6 => "call", 7 => "peck", 8 => "sleep", _ => null });
+    }
+    private int _rises;
+    // It slides on for half a second in the way it went, and whoever stands near looks at it.
+    private void Slip(World world)
+    {
+        var (s, c) = SinCos(Yaw); _rises = 200; Act(_mood = "slip"); Go(.75f, Shore(world, Feet + new Vector3(s * .7f, 0, -c * .7f))); world.Say("squawk", Head, default, .5f, Id);
+        foreach (var being in world.Beings) if (being is Penguin { _rises: 0, Arrived: true, Dead: false } other && other != this && Length(other.Feet - Feet) < 4) { other._rises = 130; other.Act(other._mood = null); other.Face(() => Feet); }
+    }
+    // Two that stand near each other and have nothing to do.
+    private bool Greet(World world)
+    {
+        foreach (var being in world.Beings) if (being is Penguin { _rises: 0, Arrived: true, Dead: false } other && other != this && other.Tall == Tall && Length(other.Feet - Feet) is > .3f and < 1.5f) { foreach (var (one, two) in ((Penguin, Penguin)[])[(this, other), (other, this)]) { one._rises = 336; one.Stop(); one.Face(() => two.Feet); one.Act(one._mood = "bow"); } return true; }
+        return false;
     }
     // Now and then four of them have somewhere to go. They walk one behind the other, and nobody knows why it is there.
     private const int Row = 4; private readonly int _file = int.TryParse(id[(id.LastIndexOf('-') + 1)..], out int n) ? n : -1;

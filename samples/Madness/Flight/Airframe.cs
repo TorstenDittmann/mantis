@@ -55,6 +55,28 @@ internal static class Airframe
     }
     private static float Around(float s, float z) => s <= 1 ? s : s <= 2 ? 1 + (s - 1) * .2f : s <= 3 ? 1.2f + (s - 2) * 1.87f : s <= 4 ? 3.07f + (s - 3) * .25f : 3.32f + (s - 4);
 
+    /// <summary>What one sees through the door and the windows of a plane that stands: felt on the walls, boards, ribs, a bench, and what is left of the freight.</summary>
+    /// <param name="full">With the drill's boxes in it, or stripped for the pass.</param>
+    /// <param name="seed">After a storm: how everything has been thrown about. Zero is in order.</param>
+    public static void Hold(Smith s, bool full, int seed)
+    {
+        Body(s, Metal.Felt, .05f, .4f, .35f); for (int i = 0; i < 7; i++) s.Slab(Metal.Wood, new(-.84f + i * .28f, -.955f, .35f), new(.268f, .03f, 6.4f), Quaternion.Identity, .004f, .75f, .1f + .25f * Aloft.Noise(i * 1.7f, 3, 1));
+        foreach (float z in (float[])[-2.75f, -1.25f, .05f, 1.4f, 2.95f]) { foreach (float x in (float[])[-1, 1]) if (x > 0 || z is < 1.3f or > 2.9f) s.Slab(Metal.Smooth, new(x * 1.01f, .02f, z), new(.05f, 1.9f, .05f), Quaternion.Identity, .008f, .3f, 2); s.Slab(Metal.Smooth, new(0, 1.0f, z), new(1.98f, .05f, .05f), Quaternion.Identity, .008f, .3f, 2); }
+        // The bulkhead before the tail, with a net on it.
+        s.Slab(Metal.Wood, new(0, 0, 3.55f), new(2.02f, 1.98f, .02f), Quaternion.Identity, .003f, .3f, .4f); for (int i = 0; i < 9; i++) { s.Rod(Metal.Web, new(-.8f + i * .2f, -.6f, 3.50f), new(-.8f + i * .2f, .7f, 3.50f), .006f, 5); if (i < 7) s.Rod(Metal.Web, new(-.8f, -.55f + i * .2f, 3.50f), new(.8f, -.55f + i * .2f, 3.50f), .006f, 5); }
+        // A bench of canvas on tubes along the right side.
+        s.Slab(Metal.Leather, new(.76f, -.50f, -1.0f), new(.44f, .05f, 2.6f), Quaternion.Identity, .02f, .8f, .1f); foreach (float z in (float[])[-2.2f, -1.0f, .2f]) { s.Rod(Metal.Iron, new(.56f, -.94f, z), new(.56f, -.5f, z), .014f, 8, .5f); s.Rod(Metal.Iron, new(.56f, -.53f, z), new(.98f, -.53f, z), .012f, 8, .5f); }
+        float H(int k) => Aloft.Noise(k * 7.31f, seed * 3.7f, 5); void Crate(int k, Vector3 at, Vector3 size, float turn)
+        {
+            var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn); if (seed != 0) { q = Quaternion.CreateFromYawPitchRoll(turn + 2 * H(k), .5f * H(k + 20), .9f * H(k + 40)); at += new Vector3(.35f * H(k + 60), .06f, .5f * H(k + 80)); } Vector3 P(float x, float y, float z) => at + Vector3.Transform(new(x * size.X, y * size.Y, z * size.Z), q);
+            s.Slab(Metal.Wood, at, size, q, .006f, .5f, .15f + .2f * H(k)); foreach (float x in (float[])[-.42f, .42f]) foreach (float z in (float[])[-.505f, .505f]) s.Slab(Metal.Wood, P(x, 0, z), new(size.X * .12f, size.Y * .98f, .018f), q, .004f, .7f, .3f); foreach (float x in (float[])[-.3f, .3f]) s.Slab(Metal.Wood, P(x, .51f, 0), new(size.X * .1f, .018f, size.Z), q, .004f, .7f, .3f);
+        }
+        if (full) { Crate(1, new(.45f, -.64f, 2.95f), new(.95f, .58f, .7f), .03f); Crate(2, new(.50f, -.13f, 3.0f), new(.7f, .42f, .55f), -.12f); Crate(3, new(-.55f, -.70f, 3.15f), new(.6f, .46f, .5f), .08f); Crate(4, new(-.70f, -.68f, .75f), new(.5f, .5f, .8f), 0); Crate(5, new(-.72f, -.72f, -.4f), new(.46f, .42f, .9f), .05f); }
+        else { Crate(1, new(.62f, -.72f, 3.05f), new(.6f, .42f, .6f), .1f); foreach (var (x, z) in ((float, float)[])[(-.72f, 3.2f), (-.40f, 3.24f), (-.70f, .9f)]) { s.Slab(Metal.Enamel, new(x, -.70f, z), new(.26f, .46f, .18f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, x), .03f, .5f, .6f); s.Lathe(Metal.Brass, new(x + .06f, -.47f, z), Vector3.UnitY, [new(.03f, 0), new(.03f, .03f), new(0, .032f)], 12, .5f); } }
+        // Rope on a peg, and two sleeping bags rolled up.
+        for (int k = 0; k < 4; k++) s.Pipe(Metal.Web, [.. Enumerable.Range(0, 20).Select(i => new Vector3(.96f - .015f * k, .12f + (.21f + .012f * k) * MathF.Cos(i * MathF.Tau / 20), 1.62f + (.12f + .01f * k) * MathF.Sin(i * MathF.Tau / 20)))], .012f, 6, .3f, 0, true);
+        for (int k = 0; k < 2; k++) { var at = new Vector3(.70f, -.33f, -.1f - k * .5f); s.Lathe(Metal.Wool, at - new Vector3(.30f, 0, 0), Vector3.UnitX, [new(0, 0), new(.10f, .01f), new(.145f, .04f), new(.15f, .16f), new(.13f, .20f), new(.15f, .24f), new(.15f, .42f), new(.13f, .46f), new(.145f, .56f), new(.10f, .59f), new(0, .60f)], 18, .4f, .3f + .5f * k); }
+    }
     /// <summary>What lies before the cabin: the tub with the cockpit in it, the deck over the instruments, the frames of the glass and the roof.</summary>
     public static void Nose(Smith smith)
     {
@@ -153,13 +175,13 @@ internal static class Airframe
         foreach (float s in (float[])[-1, 1]) smith.Sheet(Metal.Smooth, Smith.Steps(.06f, 1.45f, 26), Smith.Steps(0, 2, 14), (r, a) => { float f = r / 1.45f, c = .10f + .13f * MathF.Sin(MathF.Min(1, f * 1.25f) * 2.2f) * MathF.Sqrt(MathF.Max(.0f, 1 - MathF.Pow(f, 9))), pitch = 1.15f - .85f * f, thick = .045f * (1 - f) + .007f, x = (a <= 1 ? a * 2 - 1 : 3 - 2 * a) * c / 2, y = (a <= 1 ? 1 : -.25f) * thick * (1 - MathF.Pow(MathF.Abs(a <= 1 ? a * 2 - 1 : 3 - 2 * a), 2)); if (f < .12f) (x, y) = (x * .5f, y + (a <= 1 ? 1 : -1) * .02f); return new(r * s, (x * MathF.Cos(pitch) - y * MathF.Sin(pitch)) * s, -(x * MathF.Sin(pitch) + y * MathF.Cos(pitch))); }, (r, a) => new(r, a), p => new(0, -MathF.Sin(1.15f - .85f * MathF.Abs(p.X) / 1.45f) * 0, 0), .4f, .6f);
     }
     /// <summary>Small things that make it a machine: steps, rails, a mast with its wire, the tube that feels the speed, and a name on the side.</summary>
-    public static void Fittings(Smith smith, Font font)
+    public static IEnumerable<float> Fittings(Smith smith, Font font)
     {
         smith.Rod(Metal.Iron, new(0, 1.5f, -.6f), new(0, 2.15f, -.5f), .02f, 8); smith.Rod(Metal.Iron, new(0, 2.12f, -.5f), new(0, 3.0f, 9.3f), .004f, 4); smith.Rod(Metal.Iron, new(-8.2f, 1.36f, -2.6f), new(-8.2f, 1.30f, -3.5f), .014f, 8); smith.Rod(Metal.Brass, new(-8.2f, 1.30f, -3.5f), new(-8.2f, 1.30f, -3.68f), .010f, 8);
         foreach (float s in (float[])[-1, 1]) { smith.Pipe(Metal.Iron, [new(s * 1.1f, .92f, -2.6f), new(s * 1.16f, .92f, -2.4f), new(s * 1.16f, .92f, 1.2f), new(s * 1.1f, .92f, 1.4f)], .011f, 6); foreach (float y in (float[])[-.55f, -.05f]) smith.Pipe(Metal.Iron, [new(s * 1.06f, y, -3.5f), new(s * 1.16f, y - .03f, -3.5f), new(s * 1.16f, y - .03f, -3.25f), new(s * 1.08f, y, -3.25f)], .012f, 6); }
         smith.Box(Metal.Iron, new(-1.45f, -1.28f, 1.85f), new(-1.08f, -1.24f, 2.55f), .01f, .7f); foreach (float z in (float[])[1.9f, 2.5f]) smith.Rod(Metal.Iron, new(-1.4f, -1.26f, z), new(-1.02f, -.95f, z), .012f, 6);
         void Name(string text, float size, float y, float z, float side) => smith.Letters(Metal.Chalk, text, font, size, .004f, Matrix4x4.CreateRotationY(side * MathF.PI / 2) * Matrix4x4.CreateTranslation(side * 1.106f, y, z), .6f, 1);
-        foreach (float s in (float[])[-1, 1]) { Name("MISKATONIC UNIVERSITY", .20f, .74f, s > 0 ? -.05f : -.6f, s); Name("ANTARCTIC EXPEDITION 1930-31", .15f, -.19f, -.6f, s); }
+        foreach (float s in (float[])[-1, 1]) { Name("MISKATONIC UNIVERSITY", .20f, .74f, s > 0 ? -.05f : -.6f, s); yield return .5f + s * .3f; Name("ANTARCTIC EXPEDITION 1930-31", .15f, -.19f, -.6f, s); yield return .7f + s * .3f; }
     }
     /// <summary>The door of the cabin, hinged in front. An angle of zero is shut.</summary>
     public static void Hatch(Smith smith, float angle)

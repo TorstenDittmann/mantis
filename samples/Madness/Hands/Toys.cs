@@ -84,6 +84,14 @@ internal sealed record Handrail(string Id, Vector3[] Points)
 /// <param name="Rot">How bad the ice is, from 0 to 1, by metres to the right of the middle and metres above the foot. Above .5 it breaks out.</param>
 internal sealed record IceWall(string Id, Vector3 Foot, Vector3 Top, Vector3 Out, float Wide, Vector3 Over, Func<float, float, float> Rot)
 {
+    /// <summary>Metres from the top in which most of the daylight is lost, for a wall deep in a crack. 0 for one in the open.</summary>
+    public float Dark { get; init; }
+    /// <summary>Metres above the foot from which on one plate of ice, that looked good, comes out under the axe. It happens once. Infinite for a wall that does not.</summary>
+    public float Plate { get; set; } = float.PositiveInfinity;
+    /// <summary>Where a plate of ice came out, so that nothing holds there any more.</summary>
+    public List<(Vector2 At, float Wide)> Gone { get; } = [];
+    /// <summary>How bad the ice is now, with what has come out.</summary>
+    public float Bad(float u, float v) { foreach (var (at, wide) in Gone) if ((new Vector2(u, v) - at).Length() < wide) return 1; return Rot(u, v); }
     /// <summary>Where axes have struck it.</summary>
     public List<Bite> Bites { get; } = [];
     public float Tall { get; } = Length(Top - Foot);
@@ -141,9 +149,9 @@ internal sealed class Toys(Level level)
     public Handrail Line(string id, params Vector3[] points) { var line = new Handrail(id, points); Lines.RemoveAll(l => l.Id == id); Lines.Add(line); return line; }
 
     /// <summary>A wall of ice to climb with two axes. Fire strikes with the right one, aim with the left one.</summary>
-    public IceWall Wall(string id, Vector3 foot, Vector3 top, Vector3 facing, float wide, Vector3 over, Func<float, float, float>? rot = null, string text = "Climb the ice")
+    public IceWall Wall(string id, Vector3 foot, Vector3 top, Vector3 facing, float wide, Vector3 over, Func<float, float, float>? rot = null, string text = "Climb the ice", float dark = 0)
     {
-        facing.Y = 0; var wall = new IceWall(id, foot, top, Scale(facing, 1 / Length(facing)), wide, over, rot ?? ((_, _) => 0)); Walls.Add(wall); level.Add(new(id, wall.Point(0, 1.4f), text, w => w.Be(new Climb(wall))) { Grip = "strike", Reach = 2.6f, Again = true, Stays = true }); return wall;
+        facing.Y = 0; var wall = new IceWall(id, foot, top, Scale(facing, 1 / Length(facing)), wide, over, rot ?? ((_, _) => 0)) { Dark = dark }; Walls.Add(wall); level.Add(new(id, wall.Point(0, 1.4f), text, w => w.Be(new Climb(wall))) { Grip = "strike", Reach = 2.6f, Again = true, Stays = true }); return wall;
     }
     /// <summary>A crack from 45 centimetres on, in which the body turns sideways. The box holds the crack and half a metre before and behind it.</summary>
     public void Crack(Vector3 low, Vector3 high) => _cracks.Add((low, high));

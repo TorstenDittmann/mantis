@@ -38,6 +38,7 @@ internal sealed class Weather(Takes takes)
         bool black = phase == Phase.Play && world.Role is Shut; if (black) _hold = 0; if (black || world.Cues.Exists(c => c.Name == "first")) _silent = -1;
         if (_silent >= 0 && ++_silent == 60 * 7 && phase == Phase.Play) { _silent = -1; Now.Add(("first_step", _behind, .6f, 1)); }
         foreach (var cue in world.Cues) if (cue.Name == "hush" && cue.Who == null) _hush = (int)(60 * MathF.Max(1, cue.Strength)); // The lamps go out, and for two seconds the canvas does not move either.
+        if (world.Cues.Exists(c => c.Name == "feel")) _hush = Math.Max(_hush, 60 * 6);
         foreach (var cue in world.Cues) if (cue.Name == "dark" && cue.Who == "tent") (_hush, _hold) = (Math.Max(_hush, 130), .1f);
         if (_hush > 0) _hush--; float rests = world.Role is OnTable ? .3f : 1; _hold += ((_hush > 0 ? .06f : rests) - _hold) * (_hush > 0 ? .04f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.
@@ -45,7 +46,7 @@ internal sealed class Weather(Takes takes)
         float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); // In the lee of a wall it blows over one's head.
         if (world.Tick % 10 == 0) _lee += ((world.Level.Room(world.Hero.Eye) == null ? Gale.Lee(world, world.Hero.Feet) : 0) - _lee) * .25f; breath *= 1 - .65f * _lee;
         _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
-        float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath, closed = rooms.Shelter, open = 1 - closed;
+        float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath * (world.Role is Fly ? .3f : 1), closed = rooms.Shelter, open = 1 - closed;
         // Two of the four strengths are heard at a time.
         for (int i = 0; i < Winds.Length; i++)
         {
@@ -54,7 +55,7 @@ internal sealed class Weather(Takes takes)
             Go(Winds[i], share * strong * outside * (.22f + .78f * open * open), .94f + .012f * MathF.Min(12, MathF.Max(0, Speed - Speeds[i])) + .02f * _gust, 450 + 19000 * open * open * open);
         }
         Go("bed_drift", outside * open * Math.Clamp(air.Drift * .6f + air.Snow * .9f, 0, 1) * Math.Clamp(Speed / 14, .15f, 1), 1 + .05f * _gust);
-        Go("bed_whistle", outside * (.35f + .65f * open) * Math.Clamp((Speed - 9) / 14, 0, 1) * .8f, .62f + .016f * MathF.Min(Speed, 34) + .05f * _gust, 900 + 9000 * open);
+        Go("bed_whistle", outside * (.35f + .65f * open) * Math.Clamp((Speed - 9) / 14, 0, 1) * (world.Role is Fly ? .15f : .8f), .62f + .016f * MathF.Min(Speed, 34) + .05f * _gust, 900 + 9000 * open);
         bool tent = rooms.Kind == "tent"; Go("bed_tent", tent ? master * _breath * Math.Clamp((Speed - 7) / 17, 0, 1) : 0, .95f + .1f * Math.Clamp(Speed / 30, 0, 1)); Go("bed_tent_calm", tent ? .6f * master * Math.Clamp(1.2f - Speed / 14, .1f, 1) : 0, 1);
         Go("bed_walls", outside * closed * (tent ? .2f : 1) * Math.Clamp(Speed / 16, .1f, 1), .9f + .1f * _gust); Go("bed_chimney", outside * (rooms.Kind is "tower" or "alley" ? 1 : 0) * Math.Clamp(Speed / 8, .3f, 1), .9f);
         bool wet = rooms.Kind == "cave"; Go("bed_cave", wet ? master : 0, 1); Go("bed_deep", rooms.Kind is "hall" or "vault" or "tunnel" ? master * .9f * (1 - .85f * Carved) : 0, rooms.Kind == "tunnel" ? .84f : 1);

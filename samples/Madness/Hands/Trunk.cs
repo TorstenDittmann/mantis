@@ -19,12 +19,18 @@ internal sealed class Trunk
         // He sees through his own eyes, so the body stands a little behind them. It bows when he looks at his boots.
         _bow = Math.Clamp(((float)-hero.Pitch - .2f) * 1.8f, 0, 1); var (n, m) = MathF.SinCos(_yaw); _at = new Vector3(hero.Eye.X, hero.Feet.Y, hero.Eye.Z) - new Vector3(n, 0, -m) * (.16f + .22f * _bow); if (world.Cut) (_wasYaw, _wasAt, _wasBow) = (_yaw, _at, _bow);
         if (!_shown) return; _seen = hero.Stoop < .02f && hero.Posture is (Posture.Stand or Posture.Crouch); string? act = hero.Posture switch { Posture.Crawl or Posture.Squeeze => "crawl", Posture.Crouch when speed < .3f => "crouch", _ => null };
-        _body ??= new(who); _body.March = hero.Feel.Stride; var wind = hero.Feel.Wind; _body.Tick(new(_at, _yaw, hero.Grounded ? hero.Speed : 0, act, 0, null, new(wind.X * c + wind.Y * s, 0, wind.X * s - wind.Y * c), 1, 0, null, 0, 0, null, 0, .22f * Math.Clamp((-world.Air.Cold - 6) / 14, 0, 1) * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), false));
+        // The first time it takes long, so it waits until somebody draws him. The rules do not need it.
+        _act = act; if (_body != null) Pose(world);
+    }
+    private string? _act;
+    private void Pose(World world)
+    {
+        var hero = world.Hero; var (s, c) = MathF.SinCos((float)hero.Yaw); _body!.March = hero.Feel.Stride; var wind = hero.Feel.Wind; _body.Tick(new(_at, _yaw, hero.Grounded ? hero.Speed : 0, _act, 0, null, new(wind.X * c + wind.Y * s, 0, wind.X * s - wind.Y * c), 1, 0, null, 0, 0, null, 0, .22f * Math.Clamp((-world.Air.Cold - 6) / 14, 0, 1) * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), false));
     }
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        if (!_shown || _body == null || Studio.Grey) return; float yaw = _wasYaw + (float)Math.IEEERemainder(_yaw - _wasYaw, Math.Tau) * sight.Blend;
+        if (!_shown || _who == null || Studio.Grey) return; if (_body == null) { _body = new(_who); Pose(world); Pose(world); } float yaw = _wasYaw + (float)Math.IEEERemainder(_yaw - _wasYaw, Math.Tau) * sight.Blend;
         _body.DrawOwn(scene, _body.Place(Vector3.Lerp(_wasAt, _at, sight.Blend), yaw), sight.Blend, _seen && sight.Forward.Y < -.33f);
     }
 

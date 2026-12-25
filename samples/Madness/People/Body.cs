@@ -80,6 +80,8 @@ internal sealed class Body
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
     private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow; private readonly int[] _load;
     // What changes from tick to tick, as it was and as it is.
+    /// <summary>His feet go backwards.</summary>
+    public bool Backs { get; set; }
     private record struct State(float Time, float Phase, float Speed, float Trudge, float Hug, float Dread, float Mix, float ActTime, float LastTime, float Moving, float Yaw, float Pitch, float EyeYaw, float EyePitch, float Turn, Vector3 Wind, float Frost, float Voice, Vector3 Sway, Vector3 Push, float Gale, float GripL, float GripR, float Side, float Fold, Vector3 Load, Vector3 Tug);
     private State _was, _is; private Move? _now, _last; private string? _act; private bool _fresh = true; private float _yaw; private Line? _line; private MotionClip? _mouth; private Lips? _lips; private float _mouthTime; private Bearing _at;
 
@@ -102,7 +104,7 @@ internal sealed class Body
         // His legs.
         float wind = at.Wind.Length(); var ahead = new Vector3(Sin(at.Yaw), 0, -Cos(at.Yaw)); float against = wind < .1f ? 0 : -Vector3.Dot(at.Wind / wind, ahead); s.Speed += (at.Speed - s.Speed) * .16f; if (s.Speed < .01f) s.Speed = 0;
         s.Trudge += (Math.Clamp((wind - 7) / 9, 0, 1) * Math.Clamp(.45f + .75f * against, 0, 1) - s.Trudge) * .03f; float run = Smooth((s.Speed - 1.9f) / 1.1f), stride = float.Lerp(float.Lerp(WalkStride, TrudgeStride, s.Trudge), RunStride, run); float slow = Math.Clamp(s.Speed / 1.1f, .55f, 1);
-        s.Phase += s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); if (March is { } march) { s.Phase = march / 2 + Heel; if (Abs(s.Phase - _was.Phase) > 1) _was.Phase = s.Phase; } s.Moving = Smooth(s.Speed / .55f);
+        s.Phase += (Backs ? -1 : 1) * s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); if (s.Phase < 0) { s.Phase += 64; _was.Phase += 64; } if (March is { } march) { s.Phase = march / 2 + Heel; if (Abs(s.Phase - _was.Phase) > 1) _was.Phase = s.Phase; } s.Moving = Smooth(s.Speed / .55f);
         float chill = Smooth((wind - 3) / 8), habit = Hash($"{Id}~{Floor((s.Time + _own * 47) / (13 + 8 * _own))}"); bool hugs = at.Cold && habit < .3f + .65f * chill;
         // In the cold one beats his arms around himself, one folds them, and one lets them hang, until each has enough of that.
         s.Hug += ((hugs ? 1 : 0) - s.Hug) * (_fresh ? 1 : .03f); s.Fold += ((at.Cold && !hugs && habit > .68f && s.Moving < .1f ? 1 : 0) - s.Fold) * (_fresh ? 1 : .035f); s.Dread += (Smooth((.55f - at.Nerve) / .4f) - s.Dread) * .03f; float turn = at.Yaw - _yaw; turn -= Round(turn / Tau) * Tau; _yaw = at.Yaw; s.Turn += (Math.Clamp(turn * 60, -3, 3) - s.Turn) * .1f; s.Wind = Vector3.Lerp(s.Wind, at.Wind - ahead * at.Speed, _fresh ? 1 : .08f); s.Frost = _now is { Stop: not null } or { Clip: "dead" } && at.Frost > .3f ? at.Frost + 1 : at.Frost;

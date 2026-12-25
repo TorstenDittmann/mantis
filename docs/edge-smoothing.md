@@ -8,7 +8,7 @@ Some players dislike the softness of temporal anti-aliasing (TAA), and multisamp
 host.Renderer.SmoothEdges = true;
 ```
 
-It belongs to the host, so a settings page can change it between frames. A page passes `smoothEdges: true` to `createRenderer`, and exported pages accept `?smooth-edges=1`. `MANTIS_SMOOTH_EDGES=1` turns it on for any desktop game.
+A game that has its own settings menu overrides [`CommandGame.SmoothEdges`](playability.md#keep-menus-responsive-during-pause) instead. The setting itself belongs to the host, so a settings page can change it between frames. A page passes `smoothEdges: true` to `createRenderer`, and exported pages accept `?smooth-edges=1`. `MANTIS_SMOOTH_EDGES=1` turns it on for any desktop game.
 
 ## Choose between the three
 

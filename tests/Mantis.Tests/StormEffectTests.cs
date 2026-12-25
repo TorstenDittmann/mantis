@@ -232,4 +232,23 @@ public sealed class StormEffectTests
         // New snow after the thaw starts without the old track.
         Assert.Equal(0, tracks.Depth(default, 10000));
     }
+
+    // A surface function may paint snow of its own and read the tracks there.
+    [Fact]
+    public void TracksReachTheShadersWithoutACoverOfSnow()
+    {
+        var tracks = new SnowTracks(Snowy());
+        tracks.Press(new(10, default, new(0, 0, .2f), .12f));
+        var scene = new Scene
+        {
+            Weather = new Weather(),
+            Lighting = new(Matrix4x4.Identity, new(0, 1.7f, 0, 0), new(0, 1, 0, 1), default, default)
+        };
+        var buffer = new WeatherBuffer();
+        buffer.Update(scene);
+        Assert.Null(buffer.Tracks);
+        tracks.Update(scene, 20);
+        buffer.Update(scene);
+        Assert.Same(tracks, buffer.Tracks);
+    }
 }
