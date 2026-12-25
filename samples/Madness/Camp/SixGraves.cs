@@ -10,7 +10,7 @@ namespace MantisProject;
 /// Six graves behind the camp: stars of snow, pressed smooth, with dots in groups. The numbers are always the same and stand in another order on each, because
 /// they are names. One of them is on the green stone that lay beside Lake's knives.
 /// </summary>
-internal sealed class Mounds : Place
+internal sealed class SixGraves : Place
 {
     /// <summary>The dots on the five points of each, going around the way that the stone in the hand goes. The one that lay on the table has the order of <see cref="Treasure.Star"/>.</summary>
     private static readonly int[][] Names = [[1, 3, 2, 8, 5], [1, 2, 8, 3, 5], [1, 5, 2, 8, 3], [1, 8, 3, 5, 2], [1, 2, 3, 5, 8], [1, 3, 8, 2, 5]];
@@ -18,7 +18,7 @@ internal sealed class Mounds : Place
     public const int His = 4;
     private const float Tip = 1.5f, Notch = .72f, High = .76f;
     private Level _level = null!; private readonly float[] _dug = new float[6]; private readonly bool[] _bare = new bool[6]; private readonly int[] _solid = new int[6]; private Mesh[]? _stars; private Mesh? _cap, _lumps, _bands;
-    public static Mounds Of(World world) => world.Level.Places.OfType<Mounds>().First();
+    public static SixGraves Of(World world) => world.Level.Places.OfType<SixGraves>().First();
     public Vector3 At(int i) { var at = Plan.Grave(i); return _level.On(at.X, at.Z); }
     private static float Turned(int i) => i * 1.9f + .4f;
 
@@ -51,18 +51,20 @@ internal sealed class Mounds : Place
     // What blew over them since: soft, without an edge, and with the five points still showing through.
     private static Mesh Cap() => new Maker().Sheet(Finish.Snow, (u, v) => { float a = u * MathF.Tau, r = v * 1.80f, five = .5f + .5f * MathF.Cos(a * 5); var (s, c) = SinCos(a); float t = v * v; return new(s * r, High * 1.13f * MathF.Exp(-t * (3.6f - 1.3f * five)) + .035f * SeededNoise.Fractal(new Vector3(s * r * 2, 0, c * r * 2), 3, 8) * (1 - t) - .06f * t, c * r); }, new(4, 1.8f), 96, 30, Vector3.One).Done(true, looks: false)[0].Mesh is var plain ? new(plain.Vertices, plain.Indices) { Shading = Look() } : throw new InvalidOperationException();
     // What the spade has thrown out, all around the hole.
-    private static Mesh Lumps() { var m = new Maker(); var kinds = Enumerable.Range(0, 5).Select(k => { var mesh = Solid.Sculpted(Sculpture.Box(new(1.3f, .8f, 1), .16f).Rough(.42f, .75f, 3, (uint)k + 2).Rough(.07f, .16f, 2, (uint)k), 26, parts: 1).Mesh; return new Mesh([.. mesh.Vertices.Select(v => v with { UV = new(v.Position.X * .2f + v.Position.Y * .1f, v.Position.Z * .2f + v.Position.Y * .1f) })], mesh.Indices); }).ToArray(); for (int i = 0; i < 120; i++) { float a = i * 2.4f, r = .74f + .62f * Maker.Hash(i, 3), size = .05f + .24f * Maker.Hash(i, 4) * Maker.Hash(i, 5) * Maker.Hash(i, 6) + .03f; var (s, c) = SinCos(a); m.Add(Finish.Snow, kinds[i % 5], Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(i * 1.7f, i * .9f, i * 2.3f) * Matrix4x4.CreateTranslation(s * r, size * .25f + .20f * MathF.Max(0, 1 - MathF.Abs(r - 1.02f) * 3), c * r), Vector3.One); } m.Sheet(Finish.Snow, (u, v) => { float a = u * MathF.Tau, r = .46f + v * 1.05f; var (s, c) = SinCos(a); float t = (v - .42f) / .5f; return new(s * r, .30f * MathF.Exp(-t * t * 3) * (.8f + .4f * SeededNoise.Fractal(new Vector3(s * 2, v * 3, c * 2), 2, 4)) - .10f + (v < .1f ? -.5f * (.1f - v) * 10 : 0), c * r); }, new(5, 1), 80, 18, Vector3.One); var all = m.Done(true, looks: false)[0].Mesh; return new(all.Vertices, all.Indices) { Shading = Look() }; }
+    private static Mesh Lump(int k) { var mesh = Casts.Of($"snow-{k}", () => Solid.Sculpted(Sculpture.Box(new(1.3f, .8f, 1), .16f).Rough(.42f, .75f, 3, (uint)k + 2).Rough(.07f, .16f, 2, (uint)k), 26, parts: 1).Mesh); return new Mesh([.. mesh.Vertices.Select(v => v with { UV = new(v.Position.X * .2f + v.Position.Y * .1f, v.Position.Z * .2f + v.Position.Y * .1f) })], mesh.Indices); }
+    private static Mesh Lumps(Mesh[] kinds) { var m = new Maker(); for (int i = 0; i < 120; i++) { float a = i * 2.4f, r = .74f + .62f * Maker.Hash(i, 3), size = .05f + .24f * Maker.Hash(i, 4) * Maker.Hash(i, 5) * Maker.Hash(i, 6) + .03f; var (s, c) = SinCos(a); m.Add(Finish.Snow, kinds[i % 5], Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(i * 1.7f, i * .9f, i * 2.3f) * Matrix4x4.CreateTranslation(s * r, size * .25f + .20f * MathF.Max(0, 1 - MathF.Abs(r - 1.02f) * 3), c * r), Vector3.One); } m.Sheet(Finish.Snow, (u, v) => { float a = u * MathF.Tau, r = .46f + v * 1.05f; var (s, c) = SinCos(a); float t = (v - .42f) / .5f; return new(s * r, .30f * MathF.Exp(-t * t * 3) * (.8f + .4f * SeededNoise.Fractal(new Vector3(s * 2, v * 3, c * 2), 2, 4)) - .10f + (v < .1f ? -.5f * (.1f - v) * 10 : 0), c * r); }, new(5, 1), 80, 18, Vector3.One); var all = m.Done(true, looks: false)[0].Mesh; return new(all.Vertices, all.Indices) { Shading = Look() }; }
     /// <summary>What Lake had taken out is back in its place, and strips of a tent hold it there.</summary>
     private static Mesh Bands() { var m = new Maker(); for (int i = 0; i < 4; i++) { float y = i * .105f; m.Sheet(Finish.Canvas, (u, v) => { float a = u * MathF.Tau; var (s, c) = SinCos(a); float r = .305f + .012f * MathF.Sin(a * 5 + i) + .010f * MathF.Sin(v * MathF.PI) + .02f * i; return new(s * r, y + (v - .5f) * .062f + .022f * MathF.Sin(a + i * 1.3f), c * r); }, new(1.9f, .062f), 60, 4, Maker.Tone(0xa89c7c)); } return m.Done(false, inside: true)[0].Mesh; }
 
-    public override IEnumerable<float> Load(World world) { _stars = new Mesh[6]; for (int i = 0; i < 6; i++) { _stars[i] = Star(Names[i]); yield return i / 8f; } _cap = Cap(); yield return .8f; _lumps = Lumps(); yield return .9f; _bands = Bands(); yield return 1; }
+    public override IEnumerable<float> Load(World world) { _stars = new Mesh[6]; for (int i = 0; i < 6; i++) { _stars[i] = Star(Names[i]); yield return i / 8f; } _cap = Cap(); yield return .8f; var kinds = new Mesh[5]; for (int k = 0; k < 5; k++) { kinds[k] = Lump(k); yield return .8f + k * .02f; } _lumps = Lumps(kinds); yield return .92f; _bands = Bands(); yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (Vector3.DistanceSquared(sight.Eye, At(1)) > 160 * 160) return; if (_bands == null) foreach (float _ in Load(world)) { }
         for (int i = 0; i < 6; i++)
         {
             var at = Matrix4x4.CreateRotationY(Turned(i)) * Matrix4x4.CreateTranslation(At(i)); float gone = _dug[i];
-            if (gone < 1) scene.Batches.Add(new(_stars![i], [new(Matrix4x4.CreateScale(1, 1 - gone, 1) * at, Vector4.One)]) { Id = "mound" }); if (!_bare[i]) scene.Batches.Add(new(_cap!, [new(at, Vector4.One)]) { Id = "mound-cap" });
+            // Snow hides the star until somebody wipes it away.
+            if (gone < 1 && (_bare[i] || Vector3.DistanceSquared(sight.Eye, At(i)) < 20 * 20)) scene.Batches.Add(new(_stars![i], [new(Matrix4x4.CreateScale(1, 1 - gone, 1) * at, Vector4.One)]) { Id = "mound" }); if (!_bare[i]) scene.Batches.Add(new(_cap!, [new(at, Vector4.One)]) { Id = "mound-cap" });
             if (gone > 0) scene.Batches.Add(new(_lumps!, [new(Matrix4x4.CreateScale(1, .2f + .8f * gone, 1) * at, Vector4.One)]) { Id = "mound-lumps" }); if (i == His && gone > .6f) scene.Batches.Add(new(_bands!, [new(Matrix4x4.CreateTranslation(At(i) + new Vector3(0, -.22f, 0)), Vector4.One)]) { Id = "mound-bands" });
         }
     }
@@ -85,7 +87,7 @@ internal sealed class Compare(int mound, Vector3 at, Action<World, bool> says) :
     }
     protected override void Arms(World world, Limbs limbs) { float roll = Math.Clamp((float)_spin * 6, -.3f, .3f); limbs.Reach(false, new(.285f, -.115f + roll * .02f, -.33f), new(-.55f, .55f, -.65f), new(.75f, -.45f, .35f), "pinch", 1.8f); }
     public override IEnumerable<(string, string)> Prompts(World world) => [("look", "Turn the stone"), ("fire", "The same. Dig here"), ("interact", "Not the same")];
-    public override PlayerCommand Guide(World world) => Age < 70 ? new(LookX: Age > 40 ? .02 : 0) : new(Pressed: Age % 10 == 0 ? mound == Mounds.His ? PlayerButtons.Fire : PlayerButtons.Interact : 0);
+    public override PlayerCommand Guide(World world) => Age < 70 ? new(LookX: Age > 40 ? .02 : 0) : new(Pressed: Age % 10 == 0 ? mound == SixGraves.His ? PlayerButtons.Fire : PlayerButtons.Interact : 0);
 }
 
 /// <summary>Dig with a spade. Hold fire to drive it in with the boot, let go to throw. Snow that was stroked smooth is hard, so half a drive brings little.</summary>
