@@ -135,7 +135,7 @@ internal static class Yunomori
         var hook = BathYard.Hook; (lit ? Lamp : Out).Draw(canvas, Matrix4x4.CreateScale(.62f) * Matrix4x4.CreateRotationZ(.05f * Sin(t * 1.3f)) * Matrix4x4.CreateTranslation(hook - new Vector3(0, .34f, 0)), RenderPass.Color, light: lit ? glow * .45f : 1);
         if (lit) canvas.Lights.Add(LocalLight.Point(hook + new Vector3(-.05f, -.34f, .16f), new Vector3(1, .55f, .24f) * .058f * strong * (1 + .05f * Sin(t * 7.7f)), 5, false) with { Scatter = .1f, Falloff = 1.3f });
         // The lamps of the hall shine up through the vent into its steam.
-        if (lit) canvas.Lights.Add(LocalLight.Point(hall.On(0, Bath.Value.Roof(0) + .55f, 1.0f), new Vector3(1, .58f, .28f) * .20f * strong, 13, false) with { Scatter = .05f, Falloff = .9f, Specular = 0 });
+        if (lit) canvas.Lights.Add(LocalLight.Point(hall.On(0, Bath.Value.Roof(0) + .55f, 1.0f), new Vector3(1, .58f, .28f) * .12f * strong, 13, false) with { Scatter = .05f, Falloff = .9f, Specular = 0 });
         // Light through the paper of the hall lies on the snow before it.
         if (lit) foreach (float x in (float[])[-3.6f, 3.6f]) canvas.Lights.Add(LocalLight.Point(hall.On(x, 1.5f, 4.3f), new Vector3(1, .60f, .28f) * .07f * strong, 7, false) with { Scatter = .1f, Falloff = 1.4f, Specular = .2f });
         if (lit) { BathYard.Flame.Draw(canvas, Matrix4x4.CreateTranslation(BathYard.Light), RenderPass.Color, light: glow * .5f); canvas.Lights.Add(LocalLight.Point(BathYard.Light + new Vector3(0, .15f, 0), new Vector3(1, .54f, .22f) * .16f * strong * (1 + .06f * Sin(t * 8.3f) + .04f * Sin(t * 19)), 9, false) with { Scatter = .35f, Falloff = 1.2f }); }
