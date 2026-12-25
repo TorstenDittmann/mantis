@@ -15,7 +15,7 @@ internal static class DogShape
     public static void Shows()
     {
         Marks.Shows(); Finds.Shows(); Crow.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
-        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
+        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act);
 
         HindMotion? hind = null; HindSight? she = null; int steps = 0;
