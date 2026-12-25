@@ -114,7 +114,7 @@ internal sealed class Wake : Hunt
     private static Guest[] Everybody() =>
     [
         new("gonta", -4.0f, 2.75f, true, .25f), new("sada", -2.6f, 2.75f, true, .35f), new("otama", -.5f, 2.95f, false), new("genzo", 1.1f, 2.75f, true), new("jinbei", -1.4f, -2.75f, true, 1), new("suma", .6f, -2.75f, true),
-        new("kichi", 2.6f, -1.2f, true), new("wife", 2.4f, 2.75f, true, .15f), new("tadasuke", 4.7f, 1.0f, false, .3f), new("oyuki", -6.6f, 4.3f, false)
+        new("kichi", 1.9f, -1.2f, true), new("wife", 2.4f, 2.75f, true, .15f), new("tadasuke", 4.7f, 1.0f, false, .3f), new("oyuki", -6.6f, 4.3f, false)
     ];
 
     private static IEnumerable<Func<bool>> Feast(ProjectGame w)
