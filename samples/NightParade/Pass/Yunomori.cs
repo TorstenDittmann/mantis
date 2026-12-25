@@ -99,7 +99,7 @@ internal static class Yunomori
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
-    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; yield return Rooms.Ahead; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; }
+    internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame]) while (thing.Ahead()) { } }; }
 
     public static void Solids(Plan plan)
     {
@@ -183,6 +183,13 @@ internal static class Yunomori
     }
 
     private static readonly House Soup = new("yunomori-soup", (m, _, _) => { m.Slab(Looks.Black, default, new(.25f, .012f, .18f), 0); Put(m, new(-.035f, .008f, 0), 0, q => { Bowl(q, Looks.Red, .062f, .060f); q.Turned(Looks.Clay, new(0, .046f, 0), [new(.054f, 0), new(0, .001f)], new(.75f, .55f, .30f), 20); }); }, 1);
+    /// <summary>Who is met here, and how: first those in the yard and the pool in the evening, then those in the rooms.</summary>
+    internal static readonly (string, Likeness.Kind, bool)[] Folk_ =
+    [
+        ("isaku", Likeness.Kind.Out, false), ("koyuki", Likeness.Kind.Out, false), ("yasu", Likeness.Kind.Out, false), ("tokuji", Likeness.Kind.Out, false), .. Bathers.Names.Select(n => (n, Likeness.Kind.Bathing, n == "toyo")),
+        ("shino", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Within, true), ("tokuji", Likeness.Kind.Within, true), ("koyuki", Likeness.Kind.Within, true), ("isaku", Likeness.Kind.Out, true)
+    ];
+
     /// <summary>Koyuki stands before the towel of her mother, and Isaku watches her from the porch. His breath smokes in the cold. Hers does not.</summary>
     /// <summary>Where the old man stands in the yard.</summary>
     public static Vector3 Isaku => BathYard.Stand(-9.15f, -15.2f);
