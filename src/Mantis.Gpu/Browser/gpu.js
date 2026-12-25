@@ -11,7 +11,7 @@ const objects = [null];
 const free = [];
 const errors = [];
 // A lost device takes every object with it. The page opens another one, and C# then builds a new renderer on it.
-const loss = { options: {}, lost: false, generation: 0, times: [], restored: [] };
+const loss = { options: {}, lost: false, gone: false, generation: 0, times: [], restored: [] };
 // Buffers and textures released while a command buffer may still use them are destroyed after the next submit.
 let retired = [];
 // Staging buffers whose mapping lives only in wasm memory (see deviceCreateBuffer).
@@ -897,7 +897,10 @@ async function recover(info) {
         if (cache.key !== adapterKey()) cache.enabled = false;
         compiling.skipped = compiling.held = false;
         loss.generation++;
-    } else errors.push(`The graphics device was lost and could not be opened again. Reload the page. ${info.message}`);
+    } else {
+        loss.gone = true;
+        errors.push(`The graphics device was lost and could not be opened again. Reload the page. ${info.message}`);
+    }
     loss.lost = false;
     for (const done of loss.restored.splice(0)) done();
 }
@@ -906,6 +909,8 @@ async function recover(info) {
 export const deviceLost = () => loss.lost;
 /** How often another device replaced a lost one. */
 export const deviceGeneration = () => loss.generation;
+/** Whether a lost device was given up. Nothing draws any more on this page. */
+export const deviceGone = () => loss.gone;
 /** Resolves once a lost device is replaced or given up. The next submit reports the latter. */
 export const restored = () => loss.lost ? new Promise(resolve => loss.restored.push(resolve)) : Promise.resolve();
 /** The device in use. A lost one is replaced, so do not keep it. */

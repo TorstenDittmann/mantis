@@ -33,6 +33,30 @@
     <None Include="$(MantisNativeDir)/$(MantisNativeRid)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <!-- Microsoft's shader compiler for games that run on Direct3D 12 and set MantisDirectXCompiler. wgpu-native uses it
+       when it finds it and otherwise the old compiler of Windows, which is many times slower. The package is fetched
+       once into the package cache, like wgpu-native. dxcompiler.dll validates by itself, so dxil.dll stays out. -->
+  <PropertyGroup>
+    <_DxcVersion>1.9.2609.5</_DxcVersion>
+    <_DxcCache>$(NuGetPackageRoot)mantis.dxc/$(_DxcVersion)/</_DxcCache>
+    <_DxcCache Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)$(HOME)/.nuget/packages/mantis.dxc/$(_DxcVersion)/</_DxcCache>
+    <_DxcFile>$(_DxcCache)build/native/bin/$(MantisNativeRid.Replace('win-', ''))/dxcompiler.dll</_DxcFile>
+  </PropertyGroup>
+  <Target Name="FetchDirectXCompiler" BeforeTargets="AssignTargetPaths"
+          Condition="'$(MantisDirectXCompiler)' == 'true' and $(MantisNativeRid.StartsWith('win-'))">
+    <DownloadFile Condition="!Exists('$(_DxcFile)')" SourceUrl="https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.dxc/$(_DxcVersion)/microsoft.direct3d.dxc.$(_DxcVersion).nupkg"
+                  DestinationFolder="$(_DxcCache)" DestinationFileName="dxc.zip" Retries="3" Timeout="600000" />
+    <VerifyFileHash Condition="Exists('$(_DxcCache)dxc.zip')" File="$(_DxcCache)dxc.zip" Hash="73CFA082245918C2CC1EC6740250EB7377E83A757B3B3A3E16E0D71535BFBFC3" />
+    <Unzip Condition="Exists('$(_DxcCache)dxc.zip')" SourceFiles="$(_DxcCache)dxc.zip" DestinationFolder="$(_DxcCache)"
+           Include="build/native/bin/x64/dxcompiler.dll;build/native/bin/arm64/dxcompiler.dll;LICENSE-LLVM.txt" />
+    <Delete Files="$(_DxcCache)dxc.zip" />
+    <ItemGroup>
+      <None Include="$(_DxcFile)" Link="dxcompiler.dll"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+      <None Include="$(_DxcCache)LICENSE-LLVM.txt" Link="licenses/directx-shader-compiler.txt"
+            CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
   <!-- A universal macOS app has one folder per architecture and a launcher for each, which mantis export
        joins into one executable. The launcher is an apphost that runs MantisLauncher, such as arm64/Desktop.dll. -->
   <Target Name="MantisLauncher" AfterTargets="Publish" Condition="'$(MantisLauncher)' != ''">

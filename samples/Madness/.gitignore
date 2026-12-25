@@ -1,0 +1,10 @@
+# While several branches build this game, everything generated stays out of Git. Run Art/recipes.cs and `mantis prepare`.
+Art/prepare.json
+Assets/
+*.generated.*
+Art/carvings/*.glb
+*.stamp
+# Packed from the JPEGs beside it by Art/recipes.cs.
+Art/*/surfaces.glb
+Art/foundry/made/
+Art/camp/small/

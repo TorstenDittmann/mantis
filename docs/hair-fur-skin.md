@@ -23,6 +23,7 @@ var skin = new PbrMaterial(new(.72f, .48f, .38f, 1), 0, .45f)
 - Light wraps around the edge of the lit side, red the furthest, so the edge turns warm instead of gray.
 - Red light follows the smooth shape of the mesh, and blue light the normal map. Pores stay visible without looking like stone.
 - A shadow ends in a red rim, and something that stands closer than the depth hardly casts one.
+- The edge of a shadow stays even where light only grazes the skin, because the depth it is compared with follows the smooth normal and not each flat facet.
 
 The diffuse light that leaves never exceeds what arrives. Wax, marble and leaves of a succulent work the same way with other colors. For ears and nostrils, where light shines all the way through, add [`Translucency`](materials.md#let-light-through-leaves-and-cloth).
 

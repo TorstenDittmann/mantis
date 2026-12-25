@@ -43,7 +43,7 @@ internal static class Arms
         Limbs.Wring = poise.Wring;
         Limbs.Time = time;
         // Who went under is wet to the shoulders, and hemp needs a minute and a half to dry.
-        float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); Limbs.Wet = _soaked.Wet;
+        float since_ = time - _soaked.At; if (since_ is < 0 or > 1) since_ = 0; _soaked = (MathF.Max(0, h.Wet > .5f && h.Act is Act.Down or Act.Held or Act.Thrown ? 1 : _soaked.Wet - since_ / 90), time); if (h.Slippery > 0 && _soaked.Wet < .7f) _soaked.Wet = MathF.Min(.7f, _soaked.Wet + since_ / 20); Limbs.Wet = _soaked.Wet;
         Limbs.Cold = Pass.Cold.Seen(game, blend); Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
         // Somebody who reads has both hands on the scroll.
@@ -58,6 +58,8 @@ internal static class Arms
         }
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
+        // Who pulls on a rope or throws out water has no hand left for a sword.
+        if (Haul.Draw(canvas, game, Limbs, eye, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;

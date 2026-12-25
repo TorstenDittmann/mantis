@@ -1,0 +1,9 @@
+{
+  "surfaces": {
+    "shoggoth_flesh": {
+      "source": "shoggoth/flesh.generated.glsl", "vertex": "shoggoth/body.generated.glsl",
+      "parameters": { "gaze": [0, 1.6, 6, 0], "bulk": [2.3, 2.3, 4, 0.9], "look": [0.35, 1, 0, 0], "slip": [0, 0, 0, 0] }
+    },
+    "burrow_rock": { "source": "shoggoth/rock.glsl", "parameters": { "dots": [0, 0, 0, 0], "trail": [0, 0, 0, 0] }, "textures": { "stone": "color", "stonedata": "2d", "worn": "2d" } }
+  }
+}

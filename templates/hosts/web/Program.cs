@@ -68,6 +68,9 @@ internal static partial class Program
         [JSImport("release", "assets")]
         private static partial void ReleaseGroup(string group);
 
+        [JSImport("ahead", "assets")]
+        private static partial void FetchAhead(string group);
+
         [JSImport("added", "assets")]
         internal static partial void Added();
 
@@ -84,6 +87,7 @@ internal static partial class Program
 
         public byte[]? Read(string file) => ReadFile(file);
         public void Release(string group) => ReleaseGroup(group);
+        public void Ahead(string group) => FetchAhead(group);
     }
 
     private static readonly List<TextureDetail> Details = [];
@@ -105,16 +109,23 @@ internal static partial class Program
             list.Add((JsonNode)new JsonArray(Details.Count, detail.File(Encoding(detail))));
             Details.Add(detail);
         }
+        foreach (var image in Renderer.Host.TakeLostRefinements())
+            if (Details.FindIndex(detail => ReferenceEquals(detail.Image, image)) is >= 0 and var id)
+                list.Add((JsonNode)new JsonArray(id, Details[id].File(Encoding(Details[id]))));
         return list.ToJsonString();
     }
 
-    /// <summary>Add the levels from a downloaded file. The next frame that uses the texture draws them.</summary>
+    /// <summary>
+    /// Add the levels from a downloaded file. The next frame that uses the texture draws them. A page that plays has
+    /// little memory and can load the file again, so its renderer keeps them only until they are on the GPU.
+    /// </summary>
     [JSExport]
-    public static void RefineTexture(int id, byte[] content)
+    public static void RefineTexture(int id, byte[] content, bool playing)
     {
         var detail = Details[id];
         if (detail.Image is not { } image) return;
         var format = Encoding(detail);
+        Renderer.Host.ReleaseRefinements = playing;
         Renderer.Host.RefineImage(image, format, detail.Width, detail.Height, detail.Levels(format, content));
     }
 
@@ -394,6 +405,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             bool editing = WantsTextInput();
             if (!_session.StepParty(controls.Take(game, editing)))
             {
@@ -472,6 +484,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             if (!_session.Step(action < 0 ? null : (GameInput)action))
             {
                 AudioHold();
@@ -506,6 +519,8 @@ internal static partial class Program
         };
         for (int i = 0; i < ticks; i++)
         {
+            // A tick can begin a level that is not there yet. The ones after it wait for the next frame.
+            if (i > 0 && _session.Game.Waiting) break;
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
             if (!_session.StepCommand(command))
             {
@@ -677,6 +692,10 @@ internal static partial class Program
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
 
+    /// <summary>Whether the page has to hold the simulation until the picture is complete.</summary>
+    [JSExport]
+    public static bool Waiting() => _session.Game.Waiting;
+
     private static IEnumerator<float>? _loading;
 
     /// <summary>Run the game's next loading step. Returns the share that is done, or -1 after the last step.</summary>
@@ -736,6 +755,9 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Scene);
         SetPicture();
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
+#if MANTIS_ASSET_FILES
+        if (Renderer.Host.LostRefinements) Downloads.Added();
+#endif
     }
 
     // The picture as the player set it in the game. Until the game asks, the choice of the page stays.

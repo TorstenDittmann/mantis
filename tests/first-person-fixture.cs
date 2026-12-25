@@ -34,6 +34,7 @@ internal static partial class Program
     // Words of a shot: "own" gives the hand its own depth, "close" puts the wall between the eye and the hand,
     // "bare" takes the wall away, "sun" adds shadow maps, "full" adds every pass that reads depth, and "contact" adds contact shadows.
     // "thin" and "leaf" let light through the hand, "roof" shades it from behind the camera, and "open" leaves the sun's shadow out.
+    // "near" puts the wall right behind a thin hand.
     // Fused shares the camera depth with the motion pass.
     private static Scene Frame(string shot, int frame)
     {
@@ -60,6 +61,7 @@ internal static partial class Program
             scene.Temporal = new TemporalAntialiasing(.85f) { ShareDepth = Has("fused") };
         }
         Matrix4x4[] wall = Has("close") ? [Box(new(6, 4, .5f), new(0, 0, -.55f))]
+            : Has("near") ? [Box(new(6, 4, .1f), new(0, 0, -1.15f))]
             : [Box(new(16, 10, .5f), new(0, 0, -7)), Box(new(.5f, 6, .5f), new(-1.6f, 0, -4)), Box(new(16, .2f, 8), new(0, -1.5f, -5))];
         if (!Has("bare")) scene.Batches.Add(new(Wall, [.. wall.Select(m => new Instance(m, Vector4.One))]));
         if (_hand.Length == 0 || !Has("full"))
@@ -67,6 +69,7 @@ internal static partial class Program
         else _hand = [.. _hand];
         _hand[0] = new(Box(new(.12f, .1f, .6f), new(.16f + swing, -.14f, -.75f)), Vector4.One);
         _hand[1] = new(Box(new(.05f, .1f, .05f), new(.1f + swing, -.04f, -.62f)), Vector4.One);
+        if (Has("near")) (_hand[0], _hand[1]) = (new(Box(new(.5f, .06f, .02f), new(0, .1f, -.95f)), Vector4.One), new(Box(new(.06f, .5f, .02f), new(.1f, 0, -.95f)), Vector4.One));
         if (Has("roof"))
             scene.Batches.Add(new(Wall, [new(Box(new(1.5f, .1f, 1.5f), new(-.7f, 1.05f, .6f)), Vector4.One)]));
         scene.Batches.Add(new Batch(Has("leaf") ? Leaf : Has("thin") ? Thin : Hand, _hand)
