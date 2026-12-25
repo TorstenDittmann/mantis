@@ -32,11 +32,12 @@ internal sealed class Clue
         _lost = 0; _given++; Toward = Next(world, goal, end); Words = Where(world, Toward, end); Show(world); return true;
     }
 
-    // The way there, a dozen steps ahead. Where the search finds none, the points that the chapter knows, and else straight on.
+    // The way there, a dozen steps ahead: by the points that the chapter knows, or by a search that is short enough for one tick, and else straight on.
     private static Vector3 Next(World world, Goal goal, Vector3 end)
     {
-        var hero = world.Hero; if (hero.Flat(end) < 9 && world.Level.Sees(hero.Eye, end)) return end; var way = Paths.Find(world.Level, hero.Feet, end, 1.6f, false, 1900);
-        if (way.Length == 0 && goal.Way is { } known) foreach (var point in known) if (hero.Flat(point) > 2.5f && (way = Paths.Find(world.Level, hero.Feet, point, 1.6f, false, 1900)).Length > 0) break;
+        var hero = world.Hero; if (hero.Flat(end) < 9 && world.Level.Sees(hero.Eye, end)) return end; Vector3[] way = [];
+        if (goal.Way is { } known) { int near = 0; for (int i = 1; i < known.Length; i++) if (Length(known[i] - hero.Feet) < Length(known[near] - hero.Feet)) near = i; if (near + 1 < known.Length && Length(known[near + 1] - hero.Feet) < Length(known[near + 1] - known[near]) + 2) near++; way = [.. known.AsSpan(near), end]; }
+        else way = Paths.Find(world.Level, hero.Feet, end, 1.6f, false, 300);
         if (way.Length == 0) return end; var at = hero.Feet; float far = 0; foreach (var point in way) { far += Length(point - at); at = point; if (far > 9) break; } return at;
     }
 

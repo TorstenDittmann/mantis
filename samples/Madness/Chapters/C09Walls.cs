@@ -98,7 +98,16 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
         w.Play("wonder", .3f + i * .15f); w.Speak(Lines09.Before[i]); var wall = Wall(i); var stand = Before(i); w.Aim(i < 3 ? "Look at the picture on the wall" : "Go down into the great hall", stand, way: i < 3 ? [Middle(i) + new Vector3(0, 0, 3)] : [Middle(3) + new Vector3(0, 0, 20)]);
-        yield return w.Near(stand, 2); w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return w.Done("carving"); w.Be(new Remember(Histories[i], wall)); yield return w.Walking(); w.Speak(Lines09.After[i]); yield return w.Hush();
+        // Danforth does not leave a picture that nobody has looked at. He stays before it and calls, and who goes on all the same, into the maze or down the ramp, has left it out.
+        var friend = w.Find<Person>("danforth"); bool here = false, stays = false; bool Past() => i < 2 ? w.Hero.Flat(Maze.First) < 2.5f && MathF.Abs(w.Hero.Feet.Y) < 1 : i == 2 && w.Hero.Feet.Y < -5;
+        Func<bool> Or(Func<bool> done) => () =>
+        {
+            float far = w.Hero.Flat(Middle(i)); here |= far < 4.5f; if (i < 3 && here && !stays && far > 7.5f && friend != null) { stays = true; friend.Stop(); friend.Go(2.2f, Middle(i), stand + new Vector3(0, 0, 1.3f)); friend.Call(w, "way", true); }
+            if (stays && far < 4) { stays = false; friend!.Stop(); friend.Follow(() => w.Hero.Feet, 2.4f); } return done() || Past();
+        };
+        yield return Or(w.Near(stand, 2)); if (Past()) { friend?.Stop(); friend?.Follow(() => w.Hero.Feet, 2.4f); yield break; }
+        w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return Or(w.Done("carving")); if (!w.Done("carving")()) { friend?.Stop(); friend?.Follow(() => w.Hero.Feet, 2.4f); yield break; }
+        w.Be(new Remember(Histories[i], wall)); yield return w.Walking(); w.Speak(Lines09.After[i]); yield return w.Hush();
         if (i == 1) { w.Aim("Follow the door with three dots", Maze.First, way: [new(3.6f, 0, Maze.First.Z)]); yield return w.Near(Maze.First + new Vector3(-1.4f, 0, 0), 1.6f); }
         if (i == 0) { var next = Middle(i + 1) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the second picture", next, way: [Middle(i) + new Vector3(0, 0, -3)]); yield return w.Near(next, 1.4f); }
         if (i == 2) { var down = new Vector3(0, -9, -80); w.Aim("Follow the ramp down", down, way: [Middle(2) + new Vector3(0, 0, -3), new(0, 0, -42)]); yield return w.Near(down, 2); }

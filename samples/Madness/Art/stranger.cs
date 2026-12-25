@@ -258,7 +258,7 @@ internal sealed class Stranger
             // No way for somebody who stands: then through the low hole that he sees before him.
             if (_way.Length == 0 && goal.Way is { } low) { int near = 0; for (int i = 0; i < low.Length; i++) if (hero.Flat(low[i]) < hero.Flat(low[near])) near = i; if (near < low.Length - 1 && hero.Flat(low[near + 1]) < Vector3.Distance(low[near], low[near + 1])) near++; _way = hero.Flat(low[near]) > 7 ? Back(low[0]) : [.. low[near..], end]; }
             if (_way.Length == 0 && goal.Way is null or { Length: 0 }) _way = Back(end);
-            _wayAt = _tick + (_way.Length == 0 ? 240 : 600 + 30 * _way.Length);
+            _vain = _way.Length == 0 ? Math.Min(_vain + 1, 5) : 0; _wayAt = _tick + (_way.Length == 0 ? 240 << _vain : 600 + 30 * _way.Length);
         }
         while (_step < _way.Length && hero.Flat(_way[_step]) < .5f) { _step++; if (_step == _way.Length) _wayAt = Math.Min(_wayAt, _tick + 10); }
         var at = _step < _way.Length ? _way[_step] : end; if (Snagged(2400)) Trapped(goal); bool pushed = _tick - _snag > 100; var look = Toward(at with { Y = hero.Eye.Y }); double turn = Math.Abs(look.LookX);
@@ -266,7 +266,7 @@ internal sealed class Stranger
         bool crawls = !hero.Crouched && (goal.Text.StartsWith("Crawl") && _goes > _slow * 3 || pushed && Clear(.5f) && !Clear(1.45f)); if (crawls) _crawled = hero.Feet; if (goal.Text.StartsWith("Crawl") && hero.Crouched) _crawled = hero.Feet; if (crawls && _tick % 40 == 0) return look with { Pressed = PlayerButtons.Crouch, Held = PlayerButtons.Crouch };
         return look with { MoveY = turn > .055 ? .25 : 1, MoveX = pushed ? (_tick / 70 % 2 == 0 ? .8 : -.8) : 0, Held = hero.Flat(end) > 12 && !pushed ? PlayerButtons.Sprint : 0, Pressed = pushed && _tick % 60 == 0 ? PlayerButtons.Jump : pushed && _tick % 400 == 30 ? PlayerButtons.Crouch : 0 };
     }
-    private int _step; private bool _shut; // Bars are thinner than what the search sees: where it led him against them he tries the other way.
+    private int _step, _vain; private bool _shut; // Bars are thinner than what the search sees: where it led him against them he tries the other way.
 
     // Along his own steps, with the short cuts between them, to the one that is nearest to where he wants to be.
     private Vector3[] Back(Vector3 end)
