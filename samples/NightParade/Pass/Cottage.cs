@@ -26,7 +26,7 @@ internal sealed class Cottage
         });
         var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"yunomori-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, _round);
         _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker(); h.Shade(m); return (m, new()); });
-        _near.Joined = float.PositiveInfinity; _far.Joined = _dayFar.Joined = _shade.Joined = 0; _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(); });
+        _near.Joined = _day.Joined = _night.Joined = float.PositiveInfinity; _far.Joined = _dayFar.Joined = _nightFar.Joined = _shade.Joined = 0; _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(); });
         if (Row.Of(name) is { } row) { row.Houses.Add(this); Row.All.Houses.Add(this); }
     }
 
