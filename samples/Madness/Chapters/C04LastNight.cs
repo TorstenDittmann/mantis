@@ -59,13 +59,12 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     }
     private static IEnumerable<Func<bool>> Storm(World w)
     {
-        w.Blow(Gale.Nightfall(w.Coming, 1), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
+        w.Blow(Gale.Nightfall(w.Coming, .8f), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
         w.Speak(Lines04.Empty); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var door = lab + new Vector3(0, 0, 3.7f); w.Aim("Get back to the light in Lake's tent", door);
         // Lake sleeps where he works. What lies on the table has stopped dripping.
         var camp = CampGround.Of(w); camp.Break(); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
-        // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
-        yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
-        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Coming; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
+        // There is no rope on this way, only the lamps, and between him and them the wind.
+        var home = new Astray(door, w.Find<OldOne>("old-7")); if (w.Hero.Flat(door) > 20) w.Be(home); yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); w.Blow(Gale.Nightfall(w.Coming, 1), 4); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Coming; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
         yield return () => body.Doing != "rise" || body.Dead;
         w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); w.Say("tear", lab + new Vector3(2.3f, 1, -1.5f), default, 1, body.Id, "cloth"); stand.Calls = lab + new Vector3(2.3f, .95f, -1.5f); yield return w.After(1.2f);
         // When it is light again neither of them is there, and the wall is open.
