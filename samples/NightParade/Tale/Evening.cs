@@ -147,7 +147,7 @@ internal sealed class Evening : Hunt
     private static IEnumerable<Func<bool>> Fire(ProjectGame w)
     {
         var n = Of(w); int t = 0; if (w.Hour is > 5 and < 20) w.Hour = 20.9f; w.Dog.Naps = false; w.Dog.Visit(Sill, Mat); bool said = false;
-        yield return () => { if (!said && Far(w.Hunter.Feet, Sill) < 6) { said = true; w.Dog.Visit(Home.On(1.5f, .60f, .75f), Mat); Speak(w, "isaku", "“There is room by the fire,” says Isaku." + (w.Fact("water.first") == "slept" ? "" : " He does not ask who knocked."), 280); } return n.Bed || Away(w, 90); };
+        yield return () => { if (!said && Far(w.Hunter.Feet, Sill) < 6) { said = true; w.Dog.Visit(Home.On(1.5f, .60f, .75f), Mat); Speak(w, "isaku", w.Fact("water.first") == "slept" ? "“There is room by the fire,” says Isaku." : "“There is room by the fire,” says Isaku. He does not ask who knocked.", 280); } return n.Bed || Away(w, 90); };
         if (!n.Bed) yield break;
         w.Dog.Naps = true; bool slept = w.Fact("water.first") is "" or "slept"; foreach (var part in Shut(w, () => { Down(w, Mat, .34f, Home.On(.75f, .9f, -.55f)); w.Hour = 2; }, 60)) yield return part; t = 0; yield return () => ++t > 200;
         if (slept)
