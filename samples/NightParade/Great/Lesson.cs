@@ -120,12 +120,12 @@ internal sealed class Lesson : Hunt
 
     public override void Draw(ProjectGame w, Canvas canvas)
     {
-        var n = Of(w); n.Leaves.Draw(canvas); if (n.Veil is >= 0 and < 100) LessonLeaves.Veil(canvas, w, n.Veil + canvas.Blend); if (n.It != null || !n.Hung) return; Abbot.Show(canvas, n.Body, canvas.Between(n.Was, n.At), Vector3.Normalize(Vector3.Lerp(n.Faced, n.Ahead, canvas.Blend)), float.Lerp(n.PitchWas, n.Pitch, canvas.Blend), 0);
+        var n = Of(w); n.Leaves.Draw(canvas); if (n.Veil is >= 0 and < 100) LessonLeaves.Veil(canvas, w, n.Veil + canvas.Blend); if (n.It != null || !n.Hung) return; if (n.T > Lands - 60) Abbot.Moon(canvas, canvas.Between(n.Was, n.At)); Abbot.Show(canvas, n.Body, canvas.Between(n.Was, n.At), Vector3.Normalize(Vector3.Lerp(n.Faced, n.Ahead, canvas.Blend)), float.Lerp(n.PitchWas, n.Pitch, canvas.Blend), 0);
     }
     /// <summary>What moves, the flag or the wind? You close your eyes once, and now it is the moon. It climbs over your head and stops behind him, and there it stays until it is decided.</summary>
     public static (float Hour, float Compass, float Bright)? Sky(ProjectGame w)
     {
-        if (w.Running is not Lesson) return null; var n = Of(w); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return (float.Lerp(21, 27.5f, t) % 24, Compass, 1.0f);
+        if (w.Running is not Lesson) return null; var n = Of(w); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return (float.Lerp(21, 27.5f, t) % 24, Compass, .75f);
     }
     private const int Shut = 14; private const float Compass = .50f;
     public static float Lid(ProjectGame w, float blend) { if (w.Running is not Lesson || Of(w) is not { It: null } n) return 0; float t = n.T + blend; return Easing.Smooth(t / 11) * (1 - Easing.Smooth((t - Shut - 5) / 14)); }

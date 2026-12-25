@@ -214,7 +214,7 @@ internal sealed class Abbot : Foe
             // Every step is too long, and the wings help.
             case Sermon.Walks: p.Spine = new(.05f * _soles.Arms, 1, -.55f); p.Hips.X += .035f * _soles.Arms; p.Tilt = .16f * _soles.Arms; l = WingPose.Folded with { Open = .16f + .08f * _soles.Arms, Lift = .05f }; r = WingPose.Folded with { Open = .16f - .08f * _soles.Arms, Lift = .05f }; same = false; p.WristL = new(-.22f, .72f, -.02f); p.WristR = new(.22f, .72f, -.02f); p.AlongL = new(-.1f, -.8f, -.5f); p.AlongR = new(.1f, -.8f, -.5f); break;
             case Sermon.Pecks or Sermon.Stuck:
-                float back = Mood == Sermon.Pecks ? S(t / 28) : 0, hit = Mood == Sermon.Stuck ? 1 : S((t - 32) / 6); p.Waist = Vector3.Lerp(new(0, 1, .16f * back), new(0, .45f, -1), hit); p.Spine = Vector3.Lerp(new(0, 1, -.42f + .55f * back), new(0, -.05f, -1), hit); p.Hips += new Vector3(0, -.12f * hit, .10f * hit - .05f * back); p.Front = Vector3.Lerp(new(0, .10f, -1), new(0, -1.2f, -.55f), hit); p.Mouth = Mood == Sermon.Pecks ? .7f * back * (1 - hit) : 0; p.Lids = 1; quick = hit > 0 ? .55f : .16f;
+                float back = Mood == Sermon.Pecks ? S(t / 28) : 0, hit = Mood == Sermon.Stuck ? 1 : S((t - 32) / 6); p.Waist = Vector3.Lerp(new(0, 1, .16f * back), new(0, .06f, -1), hit); p.Spine = Vector3.Lerp(new(0, 1, -.42f + .55f * back), new(0, -.62f, -1), hit); p.Hips += new Vector3(0, -.27f * hit, .22f * hit - .05f * back); p.Front = Vector3.Lerp(new(0, .10f, -1), new(0, -1.2f, -.55f), hit); p.Mouth = Mood == Sermon.Pecks ? .7f * back * (1 - hit) : 0; p.Lids = 1; quick = hit > 0 ? .55f : .16f;
                 l = WingPose.Folded with { Open = .35f * back + .3f * hit, Lift = .35f * back - .1f * hit }; if (Mood == Sermon.Stuck) { float tug = MathF.Sin(t * .22f) * (t < 60 ? 1 : 0); p.Hips += new Vector3(.02f * tug, .03f * MathF.Abs(tug), .05f * MathF.Abs(tug)); p.WristL = new(-.22f, .28f, -.40f); p.WristR = new(.22f, .28f, -.40f); p.AlongL = p.AlongR = new(0, -.7f, -.7f); l = WingPose.Folded with { Open = .5f, Lift = .5f + .25f * MathF.Sin(t * .35f) }; wing = .3f; Face("worry", .8f); } break;
             case Sermon.Buffets: float wide = S(t / 28), clap = S((t - 29) / 8), home = S((t - 52) / 28); p.Spine = new(0, 1, -.30f + .30f * wide - .55f * clap * (1 - home)); p.Mouth = .5f * wide * (1 - home); l = WingPose.Mix(WingPose.Folded with { Open = wide, Lift = .85f * wide, Hand = .3f * wide, Load = .3f }, new() { Open = 1, Lift = -.25f, Hand = .25f, Back = -.95f, Pitch = .5f, Load = 1 }, clap); l = WingPose.Mix(l, WingPose.Folded, home); wing = clap is > 0 and < 1 ? .6f : .2f; quick = .2f; break;
             case Sermon.Crouches: float sink = S(t / 14); p.Hips.Y -= .20f * sink; p.Spine = new(0, 1, -.85f); l = WingPose.Folded with { Open = sink, Lift = .95f * sink, Hand = .2f * sink }; _flap = MathF.PI / 2; wing = .25f; quick = .2f; break;
@@ -242,7 +242,13 @@ internal sealed class Abbot : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet)); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+    }
+    /// <summary>The moon goes with him wherever he is. It stands behind him and above, as seen by whoever looks, so that one never loses a black bird in a black sky.</summary>
+    public static void Moon(Canvas canvas, Vector3 feet)
+    {
+        var middle = feet + new Vector3(0, 1.5f, 0); var from = middle - canvas.Eye; float far = from.Length(); if (far > 60) return; from.Y = 0; from = Vector3.Normalize(from + new Vector3(0, 0, .001f)); var side = Vector3.Cross(from, Vector3.UnitY);
+        canvas.Lights.Add(LocalLight.Point(middle + from * 1.9f + new Vector3(0, 2.4f, 0), new Vector3(.50f, .72f, 1) * .62f, 6.5f, false) with { Falloff = 1.2f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(middle - from * 2.2f + side * 1.6f + new Vector3(0, 1.1f, 0), new Vector3(.66f, .74f, .86f) * .16f, 6, false) with { Falloff = 1.2f, Scatter = 0 });
     }
     /// <summary>He is turned round his middle and not round his feet.</summary>
     public static void Show(Canvas canvas, TenguMotion motion, Vector3 feet, Vector3 ahead, float pitch, float roll)
