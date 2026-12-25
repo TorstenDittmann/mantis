@@ -71,6 +71,7 @@ internal static class Leaves
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         "gatehouse" => Pass.ShutGate.Thought(w),
+        "bathhouse" => Pass.Nobody.Thought(w),
         _ => ""
     };
 

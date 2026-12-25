@@ -263,6 +263,8 @@ internal sealed class Maker
         return this;
     }
 
+    /// <summary>Every point moved, for what is painted on something that is not flat.</summary>
+    public Maker Bend(Func<Vector3, Vector3> by) { foreach (var (points, _) in _parts.Values) for (int i = 0; i < points.Count; i++) points[i] = points[i] with { Position = by(points[i].Position) }; return this; }
     /// <summary>Darkens or tints all that it has made so far by a function of the place, as soot does above a fire.</summary>
     public Maker Tone(Func<Vector3, Vector3> by) { foreach (var (points, _) in _parts.Values) for (int i = 0; i < points.Count; i++) { var v = points[i]; points[i] = v with { Color = v.Color * new Vector4(by(v.Position), 1) }; } return this; }
 

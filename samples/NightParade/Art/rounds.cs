@@ -81,6 +81,29 @@ if (args is ["yunomori"])
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["nobody"])
+{
+    Console.WriteLine($"middle {MantisProject.Pass.Nobody.On(0, 0)}, row {MantisProject.Pass.Nobody.On(0, 2.74f)}, before it {MantisProject.Pass.Nobody.On(.6f, 4.2f)}");
+    // The bathhouse for nobody, played through: four evenings, each with another answer, and the night after.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var B = (float x, float z) => MantisProject.Pass.Nobody.On(x, z, .5f); string said = "";
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); Hear(g); } }
+    void Hear(ProjectGame g) { string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; }
+    ProjectGame Stands(string at) { var o = MantisProject.Pass.Nobody.On(0, 1.4f); var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{o.X:0.0},{o.Z:0.0},-143@{at}") }; g.Reset(); Step(g, 150); return g; }
+    void Use(ProjectGame g, string id) { var h = MantisProject.Pass.Nobody.Handles(g).FirstOrDefault(h => h.Id == id); Is($"{id}: {h?.Text}", h != null); if (h == null) return; h.Use(g); Step(g, 130); }
+    void Until(ProjectGame g, Func<bool> what, int most = 6000) { int t = 0; while (!what() && t++ < most) Step(g, 1); Is($"after {t / 60f:0} s", t < most); }
+    foreach (string answer in (string[])["nobody", "name", "silent", "looks", "stares", "leaves"])
+    {
+        Console.WriteLine($"-- {answer}"); var g = Stands("20.5"); Use(g, "nobody.board"); Use(g, "nobody.pegs"); Use(g, "nobody.in"); Is("one sits in the water", g.Hunter.Seated);
+        if (answer == "stares") { Until(g, () => g.Fact("nobody.cold") != ""); Step(g, 600); Use(g, "nobody.out"); Is("one is out again", !g.Hunter.Seated); Is("no sandals", !MantisProject.Pass.Nobody.Handles(g).Any(h => h.Id == "nobody.row")); continue; }
+        if (answer == "leaves") { Step(g, 1500 + 700); Use(g, "nobody.out"); Is("whoever runs away is somebody", g.Fact("nobody.cold") != "" && !g.Hunter.Seated); continue; }
+        Use(g, "nobody.close"); Until(g, () => g.Choosing); if (answer == "looks") { Is("while one is asked one cannot look", !MantisProject.Pass.Nobody.Handles(g).Any()); g.StepCommand(default); Step(g, 60); g.StepCommand(new(Pressed: PlayerButtons.Interact, Held: PlayerButtons.Interact)); Step(g, 300); Use(g, "nobody.open"); Until(g, () => g.Fact("nobody.cold") != ""); Step(g, 500); continue; }
+        Step(g, 60); var press = answer switch { "nobody" => PlayerButtons.Interact, "name" => PlayerButtons.Reload, _ => PlayerButtons.Use }; g.StepCommand(new(Pressed: press, Held: press)); Is($"one says {g.Fact("nobody.said")}", true); Step(g, 5); Is($"the answer is {g.Fact("nobody.said")}", g.Fact("nobody.said") == answer);
+        if (answer == "name") { Until(g, () => g.Fact("nobody.cold") != ""); Step(g, 700); Use(g, "nobody.out"); g.Hour = 11.5f; Step(g, 40); Is($"the next night is odd ({g.Fact("nobody.nights")})", g.Fact("nobody.nights") == "1"); g.Hour = 20; Step(g, 40); Use(g, "nobody.in"); Use(g, "nobody.close"); Step(g, 200); Use(g, "nobody.out"); continue; }
+        Until(g, () => g.Fact("nobody.end") == "peg"); Step(g, 600); Use(g, "nobody.open"); Step(g, 60); Use(g, "nobody.out"); Step(g, 20); Is("the hands stay warm", MantisProject.Pass.Nobody.Keeps(g)); Use(g, "nobody.mine");
+        g.Hour = 11.5f; Step(g, 40); g.Hour = 14.5f; Step(g, 40); g.Hour = 11.5f; Step(g, 40); g.Hour = 20.5f; Is($"two nights later ({g.Fact("nobody.nights")})", g.Fact("nobody.nights") == "2"); Use(g, "nobody.in"); Use(g, "nobody.close"); Step(g, 2600); Use(g, "nobody.open"); Is("and it is still hot", g.Fact("nobody.cold") != "2");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["gate"])
 {
     Console.WriteLine($"front of the forty {MantisProject.Pass.Forty.Men[38].Feet}, last {MantisProject.Pass.Forty.New.Feet}");
