@@ -38,8 +38,8 @@ internal static class SealBody
 
     private static ShaderMaterial Look => field ??= Stock.Core.Surface("creatures_seal").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), new MaterialState { Blend = MaterialBlend.Opaque });
     private static SkinnedModel? _near, _far; public static void Forget() => _near = _far = null;
-    public static SkinnedModel Near => _near ??= Build(96, 170, true);
-    public static SkinnedModel Far => _far ??= Build(28, 44, false);
+    public static SkinnedModel Near => _near ??= Build(96, 170, true).Drawn();
+    public static SkinnedModel Far => _far ??= Build(28, 44, false).Drawn();
 
     public static IEnumerable<bool> Load() { _ = Far; yield return true; _ = Near; yield return true; }
 

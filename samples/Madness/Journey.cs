@@ -134,6 +134,7 @@ internal sealed class Journey
                 if (world.Cues.Any(c => c.Name == "names")) { Reading = null; Go(Phase.Book); _menus.Call(world.Cues.Any(c => c is { Name: "names", What: "gedney" })); return; }
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
                 else if (world.Over) Next();
+                else if (Age == Studio.Hop) { world.Facts.UnionWith(Known(Book.Open(Math.Min(Chapter.Number + 1, Book.Count)), null)); Next(); }
                 else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
                 break;
             case Phase.Book when Reading is { } read:
