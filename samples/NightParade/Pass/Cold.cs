@@ -37,7 +37,7 @@ internal static class Cold
         var n = Of(w); n.Before = n.Much; var at = w.Hunter.Feet;
         if (w.Since % 15 == 0) n.Warm = Near(w, at);
         var sky = Skies.Air.Over(w, at); float white = Math.Clamp((sky.White - .4f) / .4f, 0, 1);
-        if (n.Warm) n.Much -= 1 / (Thaws * 60);
+        if (n.Warm || Nobody.Keeps(w)) n.Much -= 1 / (Thaws * 60);
         else if (white <= 0) n.Much -= 1 / (Fades * 60);
         // Falling snow and wet feet hurry it on. Whoever walks fast stays warm longer than somebody who lies in wait.
         else n.Much += white * (.8f + .5f * sky.Snow + 2 * w.Hunter.Wet) * (Far(w.Hunter.FeetBefore, at) > .05f ? .75f : 1) / (Freezes * 60);
@@ -86,7 +86,7 @@ internal static class Cold
 
     private static bool Near(ProjectGame w, Vector3 at)
     {
-        if (ColdWater.Iced(w) > .5f && Far(at, Isle.Of("yunomori").At) < 60) return false; if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || ShutGate.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
+        if (ColdWater.Iced(w) > .5f && Far(at, Isle.Of("yunomori").At) < 60) return false; if (Yunomori.Warm(w, at) || Fishing.Warm(w, at) || Winter.Warm(w, at) || w.Running is Great.Fireside && Far(at, Isle.Of("charcoal").At) < 6) return true;
         // Under a roof where a lamp burns, and right before the door.
         return Homestead.All.Any(h => { var p = h.At - at; return Length(p with { Y = 0 }) < MathF.Max(h.Room.X, h.Room.Z) + 1.2f && MathF.Abs(p.Y) < 4; });
     }
