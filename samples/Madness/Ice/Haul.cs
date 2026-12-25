@@ -220,24 +220,27 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
         }
         // The others go with the call: they reach along the rope, and then all their weight goes away from the mast.
         (_wasDrawn, _drawnMen) = (_drawnMen, _drawnMen + ((pulls ? 1 : 0) - _drawnMen) * (pulls ? .15f : .06f));
-        foreach (var m in Crew(world)) { m.Lean = new(0, 0, .10f + .30f * _drawnMen + (pulls ? .012f * SinCos(world.Tick * 1.1 + m.Feet.Z).Sin : 0)); m.Hold(world, blend => Fists(m, blend)); }
+        foreach (var m in Crew(world)) { _stood.TryAdd(m.Id, m.Yaw); if (m.Facing == null) m.Put(m.Feet, m.Yaw + (_stood[m.Id] - m.Yaw) * .08f, world); m.Lean = new(0, 0, .10f + .30f * _drawnMen + (pulls ? .012f * SinCos(world.Tick * 1.1 + m.Feet.Z).Sin : 0)); m.Hold(world, blend => Fists(m, blend)); }
         rig.Hands = blend => Rope(world, blend); rig.Runs = -.36f * _drawnMen;
     }
     private float _drawnMen, _wasDrawn;
     private IEnumerable<Person> Crew(World world) { foreach (string who in (string[])["lake", "gedney"]) if (world.Find<Person>(who) is { } man && Length(man.Feet - at) < 14) yield return man; }
     /// <summary>Where a man beside the rope has it in front of him.</summary>
-    private Vector3 Mark(Person man) => man.Feet + new Vector3((float)SinCos(man.Yaw).Sin * .33f, 1.18f, -(float)SinCos(man.Yaw).Cos * .33f);
+    private static Vector3 Mark(Person man, float blend = 1) { var (s, c) = SinCos(man.Heading(blend)); return man.At(blend) + new Vector3((float)s * .33f, 1.18f, -(float)c * .33f); }
+    // How each man stood when the work began. Whoever has turned to listen turns back to the rope, and the rope stays on his side.
+    private readonly Dictionary<string, float> _stood = [];
+    private bool Leads(Person man) => _stood.GetValueOrDefault(man.Id, man.Yaw) > 0;
     private (Vector3 Left, Vector3 Right) Fists(Person man, float blend)
     {
         // The hand on the side of the mast goes ahead. While he takes new rope, one hand follows the other.
-        float drawn = _wasDrawn + (_drawnMen - _wasDrawn) * blend; var mark = Mark(man); Vector3 Fist(float ahead, float late) { float t = Math.Clamp(drawn * 1.25f - late, 0, 1); return mark + new Vector3(0, -.12f * t, -ahead + .52f * t); }
-        var lead = Fist(.34f, 0); var rear = Fist(.04f, .25f); return man.Yaw > 0 ? (lead, rear) : (rear, lead);
+        float drawn = _wasDrawn + (_drawnMen - _wasDrawn) * blend; var mark = Mark(man, blend); Vector3 Fist(float ahead, float late) { float t = Math.Clamp(drawn * 1.25f - late, 0, 1); return mark + new Vector3(0, -.12f * t, -ahead + .52f * t); }
+        var lead = Fist(.34f, 0); var rear = Fist(.04f, .25f); return Leads(man) ? (lead, rear) : (rear, lead);
     }
     private static Vector3 Unit(Vector3 way) => Scale(way, 1 / MathF.Max(.001f, Length(way)));
     private IEnumerable<Vector3> Rope(World world, float blend)
     {
         // Through the hands of each man to the next one.
-        foreach (var man in Crew(world)) { var (left, right) = Fists(man, blend); yield return man.Yaw > 0 ? left : right; yield return man.Yaw > 0 ? right : left; }
+        foreach (var man in Crew(world)) { var (left, right) = Fists(man, blend); yield return Leads(man) ? left : right; yield return Leads(man) ? right : left; }
         for (int i = 0; i < 2; i++) yield return Vector3.Lerp(_wasGrip[i], _grip[i], blend);
     }
     public override void End(World world) { if (rig == null) return; rig.Hands = null; foreach (var man in Crew(world)) man.Lean = default; world.Hero.Roll = 0; if (_stand is { } eye) world.Hero.Eye = eye; }
