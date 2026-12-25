@@ -51,6 +51,12 @@ static class Mill
         book.Takes("meow", 6, (k, d) => T(asks[k].Tape, asks[k].At, asks[k].Long).High(280).Low(8500).Fade(.012, .09), -23);
         book.Takes("hiss", 3, (k, d) => (k == 1 ? T(532226, 7.36, .75) : T(532225, 2.24, .68)).Speed(k == 2 ? .9 : 1).High(350).Low(9000).Fade(.01, .18), -21);
         double[] breaths = [6.05, 9.75, 19.5]; book.Takes("purr", 3, (k, d) => T(624162, breaths[k], 3.9).High(28).Low(2600).Bell(140, .8, 3).Fade(.25, .45), -27);
+        // A soup bowl breaks on stone somewhere behind two people on the road. No edge comes that far, only the clack, three or four shards, and the wall of a house that says it again.
+        book.Takes("bowl_far", 2, (k, d) =>
+        {
+            var one = Dsp.New(1.6).Mix(T(507807, 48.85, .75).Speed(.70 + .07 * k).High(260).Low(3000).Fade(.002, .35).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.62).Low(1100).Fade(.002, .2).Even(), .01, .4);
+            return Dsp.New(2.2).Mix(((double[])one.Clone()), 0, 1).Mix(((double[])one.Clone()).Low(1500), .087, .3).Mix(((double[])one.Clone()).Low(1000), .21, .16);
+        }, -20);
         // Somebody washes small hard beans in a basket: "sho", a long rub with the flat of the hand, and "ki", a short one back. Far off one hears the basket, close behind the ear each bean.
         double[] rubs = [2.62, 5.62, 8.42, 13.0], backs = [3.92, 6.5, 9.62, 11.72]; double[] turns = [1.55, 3.05, 4.6, 6.15, 7.65];
         book.Takes("beans", 8, (k, d) => Dsp.New(.62).Mix(T(272230, rubs[k % 3], .34).Speed(d.Between(1.05, 1.2)).High(500).Fade(.03, .1).Even(), 0, .8).Mix(T(578414, turns[k % 5], .4).Speed(d.Between(1.1, 1.3)).High(350).Fade(.05, .12).Even(), .01, .8).Mix(T(272230, backs[(k + k / 4) % 3], .3).Speed(d.Between(1.45, 1.6)).High(700).Fade(.015, .08).Even(), .3, .75).Mix(T(578414, turns[(k + 2) % 5] + .1, .22).Speed(1.5).High(600).Fade(.015, .08).Even(), .3, .5), -20);
