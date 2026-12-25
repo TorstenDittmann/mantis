@@ -2,10 +2,12 @@
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
 //   A cat has x 2 for three colors, 3 for bars and 4 for black, and a fox 5, z how wide its pupils are. Its colors are x from white to the coat and y black.
 void surface(inout Surface s, SurfaceInput i) {
+    float wild = i.instance.x; if (wild > 5.5) i.instance.x = wild > 6.5 ? 1. : 0.; // A wolf has 6 and a serow 7.
     float cat = i.instance.x; bool feline = cat > 1.5; if (feline) i.instance.x = 0.;
     float t = floor(i.color.z + .5); vec3 n = normalize(i.normal);
     if (dot(n, i.view) < 0.) n = -n;
     vec3 c = mix(vec3(.46, .405, .325), mix(vec3(.28, .125, .046), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
+    if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
     if (feline) c = mix(mix(vec3(.60, .54, .47), cat > 2.5 ? vec3(.150, .095, .054) : vec3(.34, .150, .050), smoothstep(.3, .7, i.color.x)), vec3(.010, .008, .008), smoothstep(.3, .7, i.color.y));
     // A fox has x 5: from white to red, and dark skin around eyes and lips.
     bool fox = cat > 4.5; if (fox) c = mix(mix(vec3(.80, .80, .80), vec3(.36, .150, .046), i.color.x), vec3(.016, .013, .012), i.color.y);
@@ -43,6 +45,8 @@ void surface(inout Surface s, SurfaceInput i) {
             c = mix(fox ? vec3(.20, .080, .012) : vec3(.10, .15, .040), amber, smoothstep(.35, .78, r)) * fiber; c = mix(c, vec3(.010, .007, .005), smoothstep(.84, .96, r));
             vec3 shine = vec3(.07, .24, .11) * smoothstep(.55, .95, i.instance.z) * pow(clamp(dot(n, i.view), 0., 1.), 5.); c = mix(shine + vec3(.0015), c, smoothstep(.90, 1.06, slit));
         }
+        // The eyes of a wolf are light, and that is what one remembers.
+        if (wild > 5.5 && wild < 6.5) { c = mix(vec3(.0015), vec3(.33, .19, .040) * (.65 + .7 * noise2(vec2(way * 12., r * 3.))), smoothstep(.27, .32, r)); c = mix(c, vec3(.007, .005, .004), smoothstep(.76, .84, r)); }
         if (i.color.w < .5) c = vec3(.1, .02, .02);
         rough = .045;
     }

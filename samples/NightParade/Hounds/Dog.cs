@@ -51,6 +51,8 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>What it does about something in the wood beside the road, for tests: "point", "track", "wait" or null.</summary>
     internal string? Notices => _amble.Act;
     private readonly Onward _onward = new(game);
+    /// <summary>It sits down where it is, lifts its nose, and answers somebody far away.</summary>
+    public void Sing(int ticks) { if (Mood == Dogs.Heel && _visit == null && Lent == null) _sings = ticks; } private int _sings;
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
@@ -97,7 +99,7 @@ internal sealed class Dog(ProjectGame game)
                 return;
             case Dogs.Bars: (goal, want) = Bars(); break;
             case Dogs.Heel:
-                (goal, want) = _amble.Tick(Feet, _pace);
+                (goal, want) = _amble.Tick(Feet, _pace); if (_sings > 0) { want = 0; if (_sings-- == 190) game.Cue("howl-dog", Feet + new Vector3(0, .6f, 0), 1); }
                 if (_amble.Act != null) Eye = _amble.Watch;
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
                 else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
@@ -314,6 +316,7 @@ internal sealed class Dog(ProjectGame game)
         switch (Mood)
         {
             // It glances up at you now and then, and sits down when you stay.
+            case Dogs.Heel when _sings > 0: act = stands ? "howl" : null; since = 230 - _sings; break;
             case Dogs.Heel when _amble.Act is { } does: act = stands || does == "track" ? does : null; watch = does == "track" ? null : _amble.Watch; break;
             case Dogs.Heel when _amble.Smells && stands: act = "track"; break;
             case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; 

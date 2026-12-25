@@ -205,8 +205,5 @@ internal static class Wolves
         var here = Matrix4x4.CreateTranslation(Middle); var (all, meal, snow, caps, coat) = Made.Value; if (!canvas.Sees(Middle + At(On(7, 0)), 11, 190)) return; all.Draw(canvas, here);
         canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-snow", ShadowCascades = 0b0011, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(caps, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-caps", ShadowCascades = 0b0011, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(coat, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-coat", ShadowCascades = 1, Layers = Shades.Fine });
         if (Laid(w) && far < 40) meal.Draw(canvas, Matrix4x4.CreateTranslation(.22f, .345f, .02f) * Facing(Bowls) * here);
-        // At night two eyes stand between the trees behind the rock. They blink, and are gone when somebody comes close.
-        if (w.Hour is > 5.2f and < 18.8f) return; var eyes = Middle + At(On(Way + 5.5f, -3.4f), .78f); float near = Vector3.Distance(canvas.Eye, eyes); if (near < 11 || near > 60) return; float t = canvas.Time + 3; if (t % 5.3f < .13f || t % 23 > 17) return;
-        var side = Vector3.Normalize(Vector3.Cross(eyes - canvas.Eye, Vector3.UnitY)); foreach (int s in (int[])[-1, 1]) canvas.Glow(eyes + side * (.040f * s), .0085f);
     }
 }
