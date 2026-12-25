@@ -109,7 +109,7 @@ internal sealed partial class Likeness
                 // The left hand carries the string, and with every turn the thumb of the right one draws a bead towards it.
                 float pull = Smooth(.15f, .55f, turn) * (1 - Smooth(.70f, 1, turn)); Hold(true, new(.075f, 1.045f, .245f), new(-.55f, .55f, .62f), new(-.55f, -.10f, .80f), .85f, .5f); Hold(false, new Vector3(-.045f, 1.030f, .255f) + new Vector3(-.026f, -.016f, .004f) * pull, new(.55f, .55f, .62f), new(.55f, -.10f, .80f), .85f, .5f); break;
             }
-            case Work.Hush: _right = .30f; Reach(false, new(-.040f, 1.175f, .150f), new(.20f, .97f, -.06f), new(.80f, -.10f, -.62f), .35f); break;
+            case Work.Hush: _right = .10f; Reach(false, new(.012f, 1.216f, .160f), new(.05f, .97f, -.10f), new(1, 0, -.10f), .35f); break;
             // One hand on the other, at the end of a staff that carries more than it did.
             case Work.Rakes: { var (_, up, grip) = Strokes.Rake(turn); Hold(true, grip - up * .17f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip + up * .17f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Stirs: { var (_, up, grip) = Strokes.Stir(turn); Hold(true, grip + up * .13f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .13f, up, new(.30f, 0, .95f), 1, .75f); break; }
@@ -349,14 +349,14 @@ internal static class Works
                 Put(Net, body); Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
-            case Work.Broom: Put(Broom, Matrix4x4.CreateScale(1.08f, 1.08f, 1.20f) * Along(Strokes.At(beat - Floor(beat))) * body); break;
+            case Work.Broom: Put(Broom, Matrix4x4.CreateScale(1.08f, 1.08f, 1.04f) * Along(Strokes.At(beat - Floor(beat))) * body); break;
             case Work.Beads: Beads(canvas, left, right, body, beat); break;
             case Work.Wets:
             {
                 float turn = beat - Floor(beat); var (grip, tip) = Strokes.Ladle(turn); Put(Scoop, Matrix4x4.CreateRotationZ(PI) * right); var hang = Vector3.Transform(Strokes.Pail, body); float swing = .06f * Sin(beat * Tau * 2) * (turn is > .1f and < .4f ? 1 : .4f); Put(Bucket, Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation));
                 // What was thrown opens into a fan and falls as drops. A turn takes a little more than three seconds.
                 float since = (turn < Strokes.Leaves ? turn + 1 : turn) - Strokes.Leaves; since *= 3.3f; if (since > 1.15f) break; var from_ = Vector3.Transform(Cup(Strokes.Leaves), body); var drops = new List<Instance>();
-                for (int i = 0; i < 46; i++) { float a = Dice(i, 41) - .5f, b = Dice(i, 42), late = .05f * Dice(i, 43), t = since - late; if (t < 0) continue; var go = Vector3.TransformNormal(V(-.15f + 1.15f * a, 2.9f + 1.5f * b, 1.35f + .9f * Dice(i, 44)), body); var p = from_ + go * t - V(0, 4.9f, 0) * t * t; if (p.Y < body.M42 - .02f) continue; var v = go - V(0, 9.8f, 0) * t; float r = (.0035f + .0055f * Dice(i, 45)) * (1 - .3f * t), speed = v.Length(); var z = v / speed; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY + V(.01f, 0, .013f), z)); var y = Vector3.Cross(z, x); float l = r * (1 + speed * .55f); drops.Add(new(new Matrix4x4(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, p.X, p.Y, p.Z, 1), Vector4.One)); }
+                for (int i = 0; i < 110; i++) { float a = Dice(i, 41) - .5f, b = Dice(i, 42), late = .05f * Dice(i, 43), t = since - late; if (t < 0) continue; var go = Vector3.TransformNormal(V(-.12f + .85f * a * (.5f + b), 2.3f + 1.5f * b, .95f + .75f * Dice(i, 44)), body); var p = from_ + go * t - V(0, 4.9f, 0) * t * t; if (p.Y < body.M42 - .02f) continue; var v = go - V(0, 9.8f, 0) * t; float r = (.0045f + .0095f * Pow(Dice(i, 45), 2)) * (1 - .3f * t), speed = v.Length(); var z = v / speed; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY + V(.01f, 0, .013f), z)); var y = Vector3.Cross(z, x); float l = r * (1 + speed * .55f); drops.Add(new(new Matrix4x4(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, p.X, p.Y, p.Z, 1), Vector4.One)); }
                 if (drops.Count > 0) canvas.Scene.Batches.Add(new(Drop.Value, [.. drops]) { Passes = RenderPass.Color, Id = "folk-drops" }); break;
             }
             case Work.Sweeps: Put(Broom, Along(Strokes.At(beat - Floor(beat))) * body); break;

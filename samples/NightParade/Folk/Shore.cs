@@ -18,6 +18,10 @@ internal sealed partial class Likeness
     private static SkinPart Hitched(SkinPart silk, SkinnedModel from)
     {
         var rest = Worlds([.. from.Bones]); var at = silk.Mesh.Vertices.ToArray(); var along = new float[at.Length]; var held = silk.Influences.ToArray();
+        Unsewn(silk, from, at, held); return Tied_(silk, from, rest, at, along, held);
+    }
+    private static void Unsewn(SkinPart silk, SkinnedModel from, Vertex[] at, SkinWeights[] held)
+    {
         // The sleeve is a bag that is sewn on only at the shoulder. What of it lies at the side goes with the arm alone, or a raised arm would pull a web out of the belt. The colour says which panel it was cut from, and UV where in it.
         for (int k = 0; k < at.Length; k++)
         {
@@ -26,6 +30,9 @@ internal sealed partial class Likeness
             float rest_ = 0; for (int i = 0; i < 4; i++) if (!Of(on[i])) rest_ += by[i] *= sewn; for (int i = 0; i < 4; i++) if (Of(on[i])) by[i] *= (1 - rest_) / arms; held[k] = new(on[0], on[1], on[2], on[3], new(by[0], by[1], by[2], by[3]));
         }
         bool Of(int j) => from.Bones[silk.Palette[j]].Name is var n && (n.StartsWith("arm") || n.StartsWith("elbow") || n.StartsWith("hand"));
+    }
+    private static SkinPart Tied_(SkinPart silk, SkinnedModel from, Matrix4x4[] rest, Vertex[] at, float[] along, SkinWeights[] held)
+    {
         foreach (string side in (string[])[".L", ".R"])
         {
             int e = silk.Palette.ToArray().ToList().IndexOf(from.FindBone("elbow" + side)); if (e < 0) continue; var elbow = rest[from.FindBone("elbow" + side)].Translation; var hand = rest[from.FindBone("hand" + side)].Translation; var fore = Vector3.Normalize(hand - elbow); float l = Vector3.Distance(hand, elbow);

@@ -63,7 +63,7 @@ internal static class People
         var now = given; if (now.Bathes && Has(now.Id)) now = now with { Feet = now.Feet - new Vector3(0, Likeness.Deep(Whose(now.Id)), 0), Barefoot = true };
         if (!Has(now.Id)) return Likeness.Names.Contains(Whose(now.Id)); if (!canvas.Sees(now.Feet, 2, 120)) return true;
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
-        var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = true, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
+        var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = now.Does != Work.Hush, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
         // The end of one tick and the start of the next are the same moment, however the two are rounded.
         if (Abs(dt) < 1e-3f) dt = 0;

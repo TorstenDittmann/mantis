@@ -11,6 +11,9 @@ internal sealed partial class Likeness
     private static bool Shorn(string name) => name is "dokai" || Monk(name);
     private static bool Monk(string name) => name is "donen" or "tenzo" or "rosen" or "shoan" or "eko" or "gyoku";
 
+    /// <summary>For whoever sits on an edge: how high the lower side of the thighs is when somebody stands, and how far behind the edge the hips are.</summary>
+    internal static readonly (float Down, float Back) Edged = (.665f, .285f);
+
     /// <summary>A head that is shaved has no parting: what grows beside the line in the middle grows on it as well.</summary>
     private static Vertex[] Unparted(Mesh skin)
     {
@@ -34,9 +37,24 @@ internal sealed partial class Likeness
         parts.Add(new(name, new Mesh([.. at.Select(v => v with { Position = On(v) })], kept) { Shading = Worn("folk_robe", true).With("tone", tone).With("other", other).With("cut", cut) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
     }
 
+    /// <summary>Below the knees the skirt goes with the lower leg, so that it hangs down when somebody sits on an edge. And the bag of a sleeve goes with its arm.</summary>
+    private static void Kneed(List<SkinPart> parts, SkinnedModel from, bool loose)
+    {
+        int i = parts.FindIndex(p => p.Name == "silk"); var silk = parts[i]; var at = silk.Mesh.Vertices.ToArray(); var held = silk.Influences.ToArray(); if (loose) Unsewn(silk, from, at, held); var rest = Worlds([.. from.Bones]); int[] knees = [from.FindBone("knee.L"), from.FindBone("knee.R")], thighs = [from.FindBone("thigh.L"), from.FindBone("thigh.R")]; float high = rest[knees[0]].Translation.Y;
+        var undo = Undo(from, silk).ToList(); var palette = silk.Palette.ToArray().ToList(); foreach (int k in knees) if (!palette.Contains(k)) { palette.Add(k); Matrix4x4.Invert(rest[k], out var back); undo.Add(back); }
+        for (int k = 0; k < at.Length; k++)
+        {
+            float t = Math.Clamp((high + .07f - at[k].Position.Y) / .14f, 0, 1); if (t <= 0 || at[k].Color.Z is >= .5f and <= .9f) continue; t = t * t * (3 - 2 * t); var w = held[k]; var by = new Dictionary<int, float>(); void Add(int j, float x) { if (x > 0) by[j] = by.GetValueOrDefault(j) + x; }
+            foreach (var (j, x) in new[] { (w.A, w.Weights.X), (w.B, w.Weights.Y), (w.C, w.Weights.Z), (w.D, w.Weights.W) }) { int side = Array.IndexOf(thighs, palette[j]); if (side < 0) { if (palette[j] == knees[0] || palette[j] == knees[1]) Add(j, x); else { float l = Math.Clamp(.5f + at[k].Position.X / .12f, 0, 1); Add(j, x * (1 - t)); Add(palette.IndexOf(knees[0]), x * t * l); Add(palette.IndexOf(knees[1]), x * t * (1 - l)); } } else { Add(j, x * (1 - t)); Add(palette.IndexOf(knees[side]), x * t); } }
+            var most = by.OrderByDescending(b => b.Value).Take(4).ToList(); while (most.Count < 4) most.Add(new(most[0].Key, 0)); float all = most.Sum(b => b.Value); held[k] = new(most[0].Key, most[1].Key, most[2].Key, most[3].Key, new Vector4(most[0].Value, most[1].Value, most[2].Value, most[3].Value) / all);
+        }
+        parts[i] = new(silk.Name, new Mesh(at, [.. silk.Mesh.Indices]) { Shading = silk.Mesh.Shading }, [.. palette], [.. undo], held, []);
+    }
+
     /// <summary>A brown habit that has been given on from one to the next. Everybody has put a patch where he wore it through, and on the breast lies the small square of many pieces that each of them has sewn himself.</summary>
     private static void Habit(List<SkinPart> parts, SkinnedModel from, Model who, bool sits)
     {
+        if (!sits) Kneed(parts, from, !OfShore(who.Name));
         float down = sits ? Worlds([.. from.Bones])[from.FindBone("neck")].Translation.Y - 1.225f : 0; var tone = Outfits[who.Name].Tone; int seed = who.Name.Sum(c => c); float Dice(int k) => Mantis.Core.SeededNoise.At(seed + k, 921);
         Vector4 Brown(int k) => new(Vector3.Lerp(tone.AsVector3() * (1.35f + .7f * Dice(k)), new(.085f, .088f, .098f), Dice(k + 40) > .6f ? .75f : .1f), .90f); var thread = new Vector4(.24f, .21f, .16f, 0); var plain = new Vector4(0, .02f, .9f, 0);
         if (!sits)

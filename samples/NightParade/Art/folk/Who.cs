@@ -682,13 +682,13 @@ sealed record Who
     /// <summary>The youngest monk, 14. Large ears under a head that was shaved this morning, clear wide eyes, and a mouth that counts without a sound.</summary>
     public static Who Shoan => new()
     {
-        Name = "shoan", Seed = 14, Hair = Cut.Bare, Hairs = 9000, Brow = -3, Loose = 0, Thick = .7f, Brows = 440, BrowThick = .95f,
+        Name = "shoan", Seed = 14, Hair = Cut.Bare, Hairs = 9000, Brow = -3, Loose = 0, Thick = .7f, Brows = 330, BrowThick = .85f,
         Bone =
         [
-            (new(0, -104, 4), 28, new(0, 8, -2)), (new(30, -98, -22), 26, new(-4.5f, 8, 0)), (new(48, -82, -50), 28, new(-6, 6, 1)), (new(45, -52, -18), 20, new(-1.5f, 1, .5f)), (new(55, -20, -26), 18, new(-1.0f, 0, .5f)),
+            (new(0, -104, 4), 30, new(0, 13, -3)), (new(30, -98, -22), 26, new(-4, 12, 0)), (new(48, -82, -50), 28, new(-6, 9, 2)), (new(45, -52, -18), 20, new(1.6f, 3, 3.6f)), (new(55, -20, -26), 18, new(-2.6f, 0, -.6f)),
             (new(0, 50, 5), 36, new(0, 1, 1.8f)), (new(30, 24, 4), 14, new(0, 0, -2.0f)), (new(0, -30, 6), 12, new(0, 1, -.4f)), (new(0, 95, -70), 40, new(0, 4, -2))
         ],
-        NoseWide = .90f, Bridge = -.2f, Tip = .88f, Lift = 1.0f, Open = 1.20f, Under = 1.08f, Hood = .75f, Slant = -.4f, MouthWide = .88f, Corner = -.2f, Parted = .3f, UpperLip = 1.05f, LowerLip = 1.02f, Folds = .05f, Lines = .02f, Cords = .1f, Neck = .78f, Ears = 1.30f, Tired = .3f,
+        NoseWide = .90f, Bridge = -1.0f, Tip = .88f, Lift = 1.0f, Open = 1.22f, Under = 1.08f, Hood = .75f, Slant = -.4f, MouthWide = .84f, Corner = .6f, Parted = .5f, UpperLip = 1.05f, LowerLip = 1.02f, Folds = .05f, Lines = .02f, Cords = .1f, Neck = .76f, Ears = 1.30f, Tired = 0,
         Tone = new(.575f, .372f, .258f), Blood = new(.590f, .225f, .165f), Flush = 1.3f, Spots = .10f, Rough = .35f, Lips = new(.500f, .220f, .180f)
     };
     /// <summary>One of the five who sweep, 34: long, broad in the jaw, with a nose that was broken before he came here.</summary>
