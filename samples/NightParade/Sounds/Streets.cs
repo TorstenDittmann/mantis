@@ -12,17 +12,21 @@ namespace MantisProject.Sounds;
 /// </summary>
 internal sealed class Streets
 {
+    private const int Pause = 90 * 60;
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
-    private SeededRandom _dice = new(29, 1); private int _tick, _iron, _left, _sweep, _sweeps, _hen, _chop, _chops, _cock; private Place? _town; private Vector3 _smith, _broom, _yard, _kitchen, _play;
+    private bool _wake; private int _still; private SeededRandom _dice = new(29, 1); private int _tick, _iron, _left, _sweep, _sweeps, _hen, _chop, _chops, _cock; private Place? _town; private Vector3 _smith, _broom, _yard, _kitchen, _play;
 
-    public void Reset() { Now.Clear(); _dice = new(29, 1); (_tick, _iron, _left, _sweep, _sweeps, _hen, _chop, _chops, _cock) = (0, 200, 0, 90, 0, 400, 500, 0, 300); _town = null; }
+    public void Reset() { Now.Clear(); _dice = new(29, 1); (_tick, _iron, _left, _sweep, _sweeps, _hen, _chop, _chops, _cock) = (0, 200, 0, 90, 0, 400, 500, 0, 300); _town = null; (_wake, _still) = (false, 0); }
 
     /// <summary>People work from first light until they light the lamps.</summary>
     private static bool Works(float hour, float from, float to) => hour > from && hour < to;
 
     public void Tick(ProjectGame w)
     {
-        Now.Clear(); if (_tick++ % 60 == 0) Find(w); if (_town == null || w.Rival != null) return; float h = w.Hour; bool quiet = w.Fact("hunt.wake") == "wake";
+        Now.Clear(); if (_tick++ % 60 == 0) Find(w); if (_town == null || w.Rival != null) return; float h = w.Hour; bool wake = w.Fact("hunt.wake") == "wake";
+        // When they have all gone home somebody sweeps, once. Then nobody begins with anything for a minute and a half, not even a hen.
+        if (w.Told.Any(t => t.StartsWith("last-broom"))) _still = Pause; else if (_wake && !wake && _still == 0) { _still = Pause; Now.Add(("last-broom", Homes.Momiji.On(Homes.Street.Wake, 0) + new Vector3(0, .5f, 0), 1)); }
+        _wake = wake; if (_still > 0) _still--; bool quiet = wake || _still > 0;
         // Nine strokes and a pause, in which the iron goes back into the coals.
         if (!quiet && Works(h, 7, 18) && --_iron <= 0) { if (_left <= 0) _left = _dice.Next(5, 11); bool last = --_left == 0; _iron = last ? _dice.Next(600, 1500) : _dice.Next(36, 41); Now.Add(("anvil", _smith, last ? .5f : _dice.Range(.75f, 1))); }
         if (!quiet && Works(h, 5.5f, 9.5f) && --_sweep <= 0) { if (_sweeps <= 0) _sweeps = _dice.Next(7, 16); bool last = --_sweeps == 0; _sweep = last ? _dice.Next(300, 900) : _dice.Next(62, 84); Now.Add(("broom", _broom, _dice.Range(.7f, 1))); }
@@ -33,7 +37,7 @@ internal sealed class Streets
 
     public void Loops(ProjectGame w, Action<string, Vector3, float, float, float> at)
     {
-        if (_town == null || w.Rival != null || w.Fact("hunt.wake") == "wake" || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
+        if (_town == null || w.Rival != null || w.Fact("hunt.wake") == "wake" || _still > 0 || !Works(w.Hour, 9, 17.5f)) return; at("bed_children", _play, .5f, 10, 90);
     }
 
     private void Find(ProjectGame w)

@@ -123,12 +123,17 @@ internal static class Watermill
         Spot.Solid(plan, HutX, HutZ, Hut.X * 2 + .1f, Hut.Z * 2 + .1f, -.4f, Hut.Plate); Spot.Solid(plan, Trough, 0, 1.15f, 3.3f, -.4f, Axle + Radius); Spot.Solid(plan, Trough, -.3f, 1.35f, 6.3f, -.4f, Floor + .5f); Spot.Solid(plan, HutX - 2.35f, HutZ + Hut.Z + .95f, .9f, .9f, -.4f, .26f); Spot.Solid(plan, HutX + 2.35f, HutZ + Hut.Z + .6f, .75f, 1.05f, -.4f, .8f); Spot.Solid(plan, 0, 0, .26f, .28f, -.4f, Axle + .3f); Spot.Solid(plan, Trough, -2.55f, 1.2f, .3f, -.4f, 1.9f);
     }
 
+    /// <summary>The middle of the wheel, how far it turns in a second, and whether one sees it turn.</summary>
+    internal static Vector3 Hub => Spot.On(Trough, Axle, 0);
+    internal const float Speed = .42f; internal const int Blades = 16;
+    internal static bool Turns(ProjectGame game) => game.Fact("hunt.mill") is var how && how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && game.Foes.All(f => f is not Kappa { Second: true });
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas));
         if (far < 50 && (game.Hour is > 17.2f or < 6)) canvas.Lights.Add(LocalLight.Point(Spot.On(HutX - .5f, 1.35f, HutZ + Hut.Z + .55f), new Vector3(1, .56f, .24f) * .26f * Math.Clamp(Homestead.Glow(canvas) * 1.6f, .45f, 1), 6, false) with { Scatter = .25f, Falloff = 1.4f }); string how = game.Fact("hunt.mill");
         // By day it does not turn while the stream is dry. At dusk it turns, and one asks oneself who does it.
-        bool turns = how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && game.Foes.All(f => f is not Kappa { Second: true }); float angle = turns ? canvas.Time * .42f : .19f; if (how == "settled") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);
+        bool turns = Turns(game); float angle = turns ? (game.Clock + canvas.Blend) / 60 * Speed : .19f; if (how == "settled") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);
         if (how == "bound") Lock.Draw(canvas, Matrix4x4.CreateTranslation(HutX + Townhouse.Ken * .5f - .02f, 1.02f + HutY, HutZ + Hut.Z + .06f) * at); if (far > 60 || how != "signs") return;
         Prints.Draw(canvas, Matrix4x4.CreateTranslation(MillPond.Middle));
         for (int i = 0; i < 3; i++) if (game.Fact("mill.name") != ((string[])["kappa", "kawauso", "suiko"])[i]) Papers[i].Draw(canvas, Matrix4x4.CreateRotationX(.05f * Sin(canvas.Time * 1.2f + i)) * Matrix4x4.CreateRotationY(PI / 2) * Matrix4x4.CreateTranslation(Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.32f)));
