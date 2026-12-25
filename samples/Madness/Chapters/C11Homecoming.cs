@@ -25,7 +25,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     ];
     public override Place[] Places() => Here switch
     {
-        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)) { Nobody = City(49.2f, 143.6f, -9) }, new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
+        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)) { Nobody = City(49.2f, 143.6f, -9) }, new Toy(City(49.2f, 143.6f)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
         "deep" => [new DeepWay(), new Crack(), new Fresh(1), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new IceMirror(Slab, SlabWay), new Menagerie("oldone", "dog")],
     };
@@ -172,6 +172,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
             if (i == 0) { yield return w.After(1.5f); var risen = new AboveRoofs(w.Hero.Feet, 46); w.Be(risen, cut: false); w.Aim("Rise and look"); yield return w.After(14.5f); risen.Falls = true; yield return Until(() => risen.Landed, () => { }); } else yield return w.After(4);
             foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); if (w.Role is Elder looked) looked.Gazes = null; w.Beings.RemoveAll(b => b is Shade);
         }
+        // One small thing is as it was. The others come to hear it.
+        foreach (var part in Toy.Of(w).Play(w)) yield return part; w.Say("piping", Kin(w, 1).Head, default, .35f, "kin-1"); yield return w.After(2.5f);
         w.Speak(Lines11.House); w.Aim("Someone must be here", Arch); yield return w.Near(Arch, 9); w.Say("piping", w.Hero.Eye, default, 1, "hero"); yield return w.Hush(); yield return w.Near(Arch, 3.5f); w.Rest();
     }
 
