@@ -132,6 +132,7 @@ internal sealed class Cyclopean : Place
         }
         /// <summary>Put another pile on top of this one.</summary>
         public void Take(Pile other) { uint first = (uint)_points.Count; _points.AddRange(other._points); foreach (uint i in other._order) _order.Add(first + i); }
+        public int Points => _points.Count;
         public Mesh? Mesh(ShaderMaterial look) => _points.Count == 0 ? null : new([.. _points], [.. _order]) { Shading = look };
     }
 
@@ -331,20 +332,22 @@ internal sealed class Cyclopean : Place
     public override IEnumerable<float> Load(World world) { foreach (float done in Raise()) yield return done; }
     private IEnumerable<float> Raise()
     {
+        var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var black = Matter.Round("sandstone", new Wear(.10f, .15f, .10f, .9f) { Snow = .5f, Hard = .4f, Uneven = .6f, Relief = .25f, Tint = new(.24f, .225f, .22f, .25f) }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
+        // A finished net goes to the graphics card before the next one is made. All of them at once are more than a page can hold.
+        var all = new List<Mesh>(); void Put(Pile pile, ShaderMaterial look) { if (pile.Mesh(look) is { } mesh) all.Add(mesh.Drawn()); }
+        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) { Slope(flat, sides, from, to, wide); yield return .05f; }
+        foreach (var piece in _stretches) { Piece(flat, sides, piece); if (sides.Points > 40000) { Put(sides, rock); sides = new(); } yield return .1f; } Put(flat, level); Put(sides, rock);
         // A house is made in steps, its sides in two halves each and its roof, and put together from them.
-        var steps = _houses.SelectMany(h => Enumerable.Range(0, h.Sides * 2 + 1).Select(k => (House: h, Part: k))).ToArray(); var parts = new (Pile stone, Pile ice, Pile snow, List<Instance> hang, Pile roof)[steps.Length]; foreach (float done in Work.Steps(steps, step =>
+        var steps = _houses.SelectMany(h => Enumerable.Range(0, h.Sides * 2 + 1).Select(k => (House: h, Part: k))).ToArray(); var hung = new List<Instance>(); (Pile stone, Pile ice, Pile snow, List<Instance> hang, Pile roof) whole = (new(), new(), new(), [], new()); foreach (float done in Work.Stream(steps, step =>
         {
             var (h, part) = step; var (stone, ice, snow, hang, roof) = (new Pile(), new Pile(), new Pile(), new List<Instance>(), new Pile());
             if (part == h.Sides * 2) { if (h.Plan == null) Roof(roof, h); else Cap(roof, h); } else Side(stone, ice, snow, hang, h, part / 2, h.Corner(part / 2), h.Corner(part / 2 + 1), part & 1); return (stone, ice, snow, hang, roof);
-        }, parts)) yield return .7f * done;
-        var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var black = Matter.Round("sandstone", new Wear(.10f, .15f, .10f, .9f) { Snow = .5f, Hard = .4f, Uneven = .6f, Relief = .25f, Tint = new(.24f, .225f, .22f, .25f) }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
-        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) { Slope(flat, sides, from, to, wide); yield return .7f; } foreach (var piece in _stretches) { Piece(flat, sides, piece); yield return .72f; }
-        var all = new List<Mesh>(((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>()); for (int n = 0, own = 0; n < parts.Length; own++)
+        }, (i, p) =>
         {
-            var house = _houses[own]; int count = house.Sides * 2 + 1; var whole = parts[n]; for (int k = 1; k < count; k++) { var p = parts[n + k]; whole.stone.Take(p.stone); whole.ice.Take(p.ice); whole.snow.Take(p.snow); whole.roof.Take(p.roof); } n += count;
-            all.AddRange(((Mesh?[])[whole.stone.Mesh(house.Cut.Black ? black : rock), whole.roof.Mesh(level), whole.ice.Mesh(clear), whole.snow.Mesh(white)]).OfType<Mesh>()); yield return .75f;
-        }
-        _parts = [.. all.Select(m => m.Drawn())]; _hang = [.. parts.SelectMany(m => m.hang)]; var bound = new Mesh[Left.Length]; var sheaf = Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }); foreach (float done in Work.Steps([.. Enumerable.Range(0, Left.Length)], k => Bound(sheaf, k), bound)) yield return .8f + .2f * done; _sheaf = bound; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = Matter.Round("clearice", new Wear(.1f, .3f, .75f) { Snow = .5f, Tint = new(1.05f, 1, .97f, .35f) }) }; yield return 1;
+            var (house, part) = steps[i]; hung.AddRange(p.hang); if (part == 0) whole = p; else { whole.stone.Take(p.stone); whole.ice.Take(p.ice); whole.snow.Take(p.snow); whole.roof.Take(p.roof); }
+            if (part == house.Sides * 2) { Put(whole.stone, house.Cut.Black ? black : rock); Put(whole.roof, level); Put(whole.ice, clear); Put(whole.snow, white); }
+        })) yield return .1f + .65f * done;
+        _parts = [.. all]; _hang = [.. hung]; var bound = new Mesh[Left.Length]; var sheaf = Matter.Round("sandstone", new Wear(.35f, .7f, .42f) { Snow = .55f, Hard = .4f, Uneven = 1, Relief = 1.5f, Tint = new(1.16f, 1.13f, 1.06f, .5f) }); foreach (float done in Work.Steps([.. Enumerable.Range(0, Left.Length)], k => Bound(sheaf, k), bound)) yield return .8f + .2f * done; _sheaf = bound; _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = Matter.Round("clearice", new Wear(.1f, .3f, .75f) { Snow = .5f, Tint = new(1.05f, 1, .97f, .35f) }) }; yield return 1;
     }
     private Mesh[] _parts = [];
     private readonly System.Collections.Concurrent.ConcurrentBag<(int, int, Vertex[] Points)> _panes = [];
