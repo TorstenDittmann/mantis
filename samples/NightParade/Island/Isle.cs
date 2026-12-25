@@ -56,9 +56,9 @@ internal static class Isle
         // Rain coast, summer.
         new("amagaura", "Amagaura", Region.Rain, -282, 577, 52, "village"),
         new("temple", "The drowned temple", Region.Rain, -577, 718, 40, "great"),
-        new("salt", "The salt pans", Region.Rain, -160, 420, 16, "camp"),
+        new("salt", "The salt pans", Region.Rain, -226, 566, 16, "hut"),
         new("reeds", "The reed ferry", Region.Rain, -180, 330, 14, "hut"),
-        new("umbrellas", "The umbrella maker", Region.Rain, -430, 540, 14, "hut"),
+        new("umbrellas", "The umbrella maker", Region.Rain, -430, 530, 15, "hut"),
         new("whale", "The whale shrine", Region.Rain, -380, 640, 14, "shrine"),
         new("fireflies", "Firefly marsh", Region.Rain, -281, 440, 40, "view"),
         new("wreck", "The guest from far away", Region.Rain, -420, 760, 14, "camp"),
