@@ -25,6 +25,8 @@ internal abstract class Foe(int bones)
     public virtual bool Dry => false;
     /// <summary>Its feet pack the snow down. False for what floats or weighs nothing.</summary>
     public virtual bool Treads => true;
+    /// <summary>What it leaves in wet earth: which print, how deep from 0 to 1, and how far from one to the next. Null for what leaves none. See <see cref="Prints"/>.</summary>
+    public virtual (Hounds.Mark Mark, float Weighs, float Stride)? Steps => null;
     /// <summary>It wants to fight. Dog, music and the blade's rest position follow this.</summary>
     public virtual bool Hostile => Here;
     public virtual Vector3 Head => Body[0].B;

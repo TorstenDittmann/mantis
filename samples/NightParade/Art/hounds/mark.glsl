@@ -84,7 +84,7 @@ float high(vec2 p, float kind, float own) {
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), p = i.uv, ground = i.position.xz;
-    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., clear = i.color.z, damp = 1. - i.color.w, det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
+    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., heavy = max(i.color.z - 1., 0.), clear = min(i.color.z, 1.), damp = 1. - i.color.w, det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
     vec3 across = (px * uy.y - py * ux.y) / det, along = (py * ux.x - px * uy.x) / det, up = normalize(i.normal);
     float path = fract(what), moss = fract(mine) * (1. - path); vec3 share = vec3(max(0., 1. - path - moss), moss, path); float e = max(.0010, .5 * max(length(ux), length(uy))), near = smoothstep(.02, .003, e), grain = noise2(p * 300. + own * 50.);
     vec4 here; FLOOR(ground, here);
@@ -99,6 +99,8 @@ void surface(inout Surface s, SurfaceInput i) {
         s.alpha = max(soak * .92, film); s.occlusion = mix(mix(.55, 1., here.a), 1., film); s.metallic = 0.; return;
     }
     float h = high(p, kind, own); vec2 slope = vec2(high(p + vec2(e, 0.), kind, own) - h, high(p + vec2(0., e), kind, own) - h) / e;
+    // Whoever carries something heavy goes in deeper, and more earth comes up beside it.
+    h *= 1. + 1.3 * heavy; slope *= 1. + 1.3 * heavy;
     float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : .7, deep = smoothstep(.003 * big, -.011 * big, d), rim = smoothstep(.040 * big, .004 * big, d) * (1. - deep), scuffed = step(4.5, kind) * step(kind, 5.5);
     // The needles went aside with the foot, so the picture is drawn out over the rim and lies on its side there.
     vec2 pushed = ground - (across.xz * slope.x + along.xz * slope.y) * .012 * rim * near; vec4 beside; FLOOR(pushed, beside);
