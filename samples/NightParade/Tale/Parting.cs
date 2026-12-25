@@ -19,7 +19,7 @@ internal sealed class Parting : Hunt
     public override string Id => "roads";
     public override string Title => "Two roads";
     public override Place Where => Isle.Of("momiji");
-    public override Step[] Steps { get; } = [new("street", Street), new("hill", Hill), new("snow", First), new("forty", Forty), new("down", Down)];
+    public override Step[] Steps { get; } = [new("street", Street), new("hill", Hill), new("snow", First), new("forty", Forty), new("down", Down), new("rain", Rain), new("marsh", Marsh), new("shed", Home)];
 
     /// <summary>What comes after the last house is not built yet, so the game does not offer it. The studio does: "hunt:roads" is the morning, "men" the day before.</summary>
     private static bool Offered(ProjectGame w) => (w.Staged ?? Show.Stage) is { } stage && (stage.StartsWith("hunt:roads", StringComparison.Ordinal) || stage.StartsWith("men", StringComparison.Ordinal));
@@ -34,7 +34,9 @@ internal sealed class Parting : Hunt
         public readonly string Id = id; public readonly Wake.Guest Body = new(id, 0, 0, true) { Holds = true }; public readonly IReadOnlyList<Vector3> Road = Way(road);
         // In Yunomori it goes on along the street that people have trodden, up to the gate of the bath.
         private static readonly Lazy<Vector3[]> Pass_ = new(() => { var lane = Pass.BathYard.Lane.ToArray(); return [.. Isle.Beds.ElementAt(4).TakeWhile(p => Far(p, lane[0]) > 9), .. lane]; });
-        private static IReadOnlyList<Vector3> Way(int road) => road == 4 ? Pass_.Value : Isle.Beds.ElementAt(road);
+        // In Amagaura he does not go to the houses. He goes to the shed, where a sixth place is swept.
+        private static readonly Lazy<Vector3[]> Coast_ = new(() => { float kept = Coast.Shed.Middle(Coast.Shed.Kept), side = Coast.Shed.Half + 1.7f; return [.. Isle.Beds.ElementAt(3), Coast.Amagaura.In(side, 0, -Coast.Shed.Deep - 2), Coast.Amagaura.In(side, 0, 4.7f), Coast.Amagaura.In(kept, 0, 4.7f), Coast.Amagaura.In(kept, 0, 1.6f)]; });
+        private static IReadOnlyList<Vector3> Way(int road) => road == 4 ? Pass_.Value : road == 3 ? Coast_.Value : Isle.Beds.ElementAt(road);
         public float Long { get { float s = 0; for (int i = 1; i < Road.Count; i++) s += Far(Road[i - 1], Road[i]); return s; } }
         /// <summary>Metres along his road, how long he has stood and waited, and how long somebody has walked beside him.</summary>
         public float S; public int Waited, Beside, Behind; public bool Goes, Gone; public float Pace = 1.45f;
@@ -50,7 +52,7 @@ internal sealed class Parting : Hunt
     }
     internal sealed class Now
     {
-        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
+        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask, Quiet; public float Hush; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
         public Man[] Men => [Tokuji, Genpachi]; public Man Other(Man m) => m == Tokuji ? Genpachi : Tokuji;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -98,19 +100,20 @@ internal sealed class Parting : Hunt
         }
         yield return () => with.S > Last;
         w.Facts["roads.first"] = with.Id; if (w.Dog.Lent != null && w.Fact("dog.with") == other.Id) { } else w.Facts["roads.lost"] = other.Id;
-        // The road to the coast has no end yet.
-        if (with == g) w.Finish(Verdict.None);
     }
 
     // ---------------------------------------------------------------- the road over the pass
 
     /// <summary>Metres along the road to the pass: the smithy, the first snow, the gate, the crest by the wolf shrine, and the first houses.</summary>
     private const float Smithy = 272, Snows = 452, Gate = 640, Crest = 905; private static readonly Lazy<float> Ends = new(() => new Man("tokuji", 4, 1, 0, 0).Long - 4); private static float End => Ends.Value;
+    /// <summary>The same on the way to the coast: his bad joke, the first drops, the place where the dog whines, the marsh, and the shed with room for six boats.</summary>
+    private const float Loud = 118, Drops = 352, Whines = 596, Still = 772; private static readonly Lazy<float> Shore = new(() => new Man("genpachi", 3, 2, 0, 0).Long - 1);
+    private static float Arrives(Man m) => m.Id == "tokuji" ? End : Shore.Value; private static float Dusk(Man m) => m.Id == "tokuji" ? 17.2f : 19.4f;
 
     /// <summary>He walks, from here or from where the hunter stands. Whoever loads a game finds him two steps ahead.</summary>
-    private static Man Sets(ProjectGame w, float from, float to)
+    private static Man Sets(ProjectGame w, float from, float to, bool coast = false)
     {
-        var n = Of(w); var m = n.Tokuji; n.With = m.Id; n.Genpachi.Gone |= n.Genpachi.S == 0;
+        var n = Of(w); var m = coast ? n.Genpachi : n.Tokuji; n.With = m.Id; n.Other(m).Gone |= n.Other(m).S == 0;
         if (m.S < from - 20 || Far(m.Body.Feet, w.Hunter.Feet) > 200) { m.S = Math.Clamp(m.Of(w.Hunter.Feet) + 3, from, to); m.Body.Feet = m.Body.Before = m.Along(m.S); m.Body.Ahead = Unit(Flat(m.Along(m.S + 2) - m.Body.Feet)); }
         m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Body.Bow = 0; return m;
     }
@@ -129,6 +132,7 @@ internal sealed class Parting : Hunt
 
     private static IEnumerable<Func<bool>> First(ProjectGame w)
     {
+        if (w.Fact("roads.first") != "tokuji") yield break;
         var m = Sets(w, Snows, Gate); if (w.VoiceTicks > 0) w.VoiceTicks = 0;
         // The first snow. He stops laughing, and nobody says so.
         yield return Stands(m, () => m.Body.Feet + Scale(m.Body.Ahead, 6) + new Vector3(0, 7, 0), 130); yield return Stands(m, () => w.Hunter.Feet, 80); m.Pace = 2.6f;
@@ -140,10 +144,14 @@ internal sealed class Parting : Hunt
     private static Vector3 Newest => Ground.On(new(-1086, 0, -427)); private static readonly Lazy<float> Counted = new(() => new Man("tokuji", 4, 1, 0, 0).Of(Newest)); private static float Counts => Counted.Value;
     internal static (Vector3 At, Vector3 To) At(float s) { var m = new Man("tokuji", 4, 1, 0, 0); return (m.Along(s), m.Along(s + 5)); }
     /// <summary>For the studio: where on the road a step begins.</summary>
-    internal static (Vector3 At, Vector3 To) From(string step) { var m = new Man("tokuji", 4, 1, 0, 0); float at = step switch { "snow" => Snows - 4, "forty" => Counts - 44, "down" => Crest - 40, "end" => End - 40, _ => Last }; return (m.Along(at), m.Along(at + 5)); }
+    internal static (Vector3 At, Vector3 To) From(string step)
+    {
+        bool coast = step is "rain" or "marsh" or "shed"; var m = coast ? new Man("genpachi", 3, 2, 0, 0) : new Man("tokuji", 4, 1, 0, 0); float at = step switch { "snow" => Snows - 4, "forty" => Counts - 44, "down" => Crest - 40, "end" => End - 40, "rain" => Drops - 30, "marsh" => Still - 4, "shed" => Shore.Value - 60, _ => Last }; return (m.Along(at), m.Along(at + 5));
+    }
 
     private static IEnumerable<Func<bool>> Forty(ProjectGame w)
     {
+        if (w.Fact("roads.first") != "tokuji") yield break;
         var n = Of(w); var m = Sets(w, Counts - 40, Counts - 3); m.Pace = 1.5f; w.Facts.Remove("roads.count"); n.Ask = false; w.Dog.Visit(m.Along(Counts - 6), Newest);
         yield return () => m.S > Counts - 11; w.Speak("“Thirty-eight. Thirty-nine. Forty,” says Tokuji, and does not stop counting.", 270);
         yield return () => m.S > Counts - 2.5f; m.Goes = false; int t = 0;
@@ -159,6 +167,7 @@ internal sealed class Parting : Hunt
 
     private static IEnumerable<Func<bool>> Down(ProjectGame w)
     {
+        if (w.Fact("roads.first") != "tokuji") yield break;
         w.Dog.Leave(); var m = Sets(w, Counts, End - 12); m.Pace = w.Fact("roads.count") == "forty" ? 3.1f : 2.7f;
         // From the crest one sees as far as the other road. He looks for a long time, and waits until somebody else has looked.
         yield return () => m.S > Crest; if (m.S < Crest + 25) { yield return Stands(m, () => Sign + new Vector3(0, 30, 0), 330); m.Pace = 2.9f; }
@@ -172,16 +181,71 @@ internal sealed class Parting : Hunt
         t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 260; }; m.Body.Bow = 0; w.Facts["roads.end"] = "yunomori"; w.Finish(Verdict.None); m.Goes = true;
     }
 
+    // ---------------------------------------------------------------- the road to the coast
+
+    private static IEnumerable<Func<bool>> Rain(ProjectGame w)
+    {
+        if (w.Fact("roads.first") != "genpachi") yield break; var m = Sets(w, Last, Still - 80, true);
+        yield return () => m.S > Loud; if (m.S < Loud + 40) w.Speak("“My wife talks all day,” says Genpachi, much too loudly. “I hear nothing!”", 300);
+        // He holds out his hand for the first drops, and is glad about them. Why, one learns at the marsh.
+        yield return () => m.S > Drops; if (m.S < Drops + 40) { yield return Stands(m, () => m.Body.Feet + Scale(m.Body.Ahead, 5) + new Vector3(0, 8, 0), 150); w.Speak("“There it is,” says Genpachi, and is glad.", 220); }
+        // A dog whines behind a deaf man, and he turns his head. Then he looks at the sky for a long time.
+        yield return () => m.S > Whines; if (m.S < Whines + 40)
+        {
+            var from = w.Dog.Mood == Dogs.Away ? m.Along(m.S - 9) + new Vector3(3, .5f, 2) : w.Dog.Feet; int t = 0; w.Cue(w.Dog.Mood == Dogs.Away ? "branch" : "whine", from, .9f); yield return () => ++t > 14;
+            yield return Stands(m, () => from, 80); yield return Stands(m, () => w.Hunter.Feet, 70); yield return Stands(m, () => m.Body.Feet + Scale(m.Body.Ahead, 5) + new Vector3(0, 9, 0), 120);
+        }
+        yield return () => m.S > Still;
+    }
+
+    /// <summary>How much of the rain has stopped, from 0 to 1. It is quiet for as long as the two of them stand there, and a little longer.</summary>
+    internal static float Hushed(ProjectGame w) => Offered(w) && Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Hush) : 0;
+    /// <summary>From where it knocks: out on the water, and nearer each time.</summary>
+    private static Vector3 Out(ProjectGame w, float far) => w.Hunter.Feet + Scale(Unit(Flat(Coast.Amagaura.On(0, 0, 60) - w.Hunter.Feet)), far) + new Vector3(0, .5f, 0);
+
+    private static IEnumerable<Func<bool>> Marsh(ProjectGame w)
+    {
+        if (w.Fact("roads.first") != "genpachi") yield break; var n = Of(w); var m = Sets(w, Still, Still + 4, true); w.Facts.Remove("roads.hears"); n.Ask = false; n.Hush = 0; m.Goes = false; m.Body.Goal = null; int t = 0;
+        // The rain stops, and a deaf man stands still because it has become quiet.
+        n.Quiet = true; yield return () => { m.Body.Goal = null; m.Body.Look = m.Body.Feet + Scale(m.Body.Ahead, 6); return ++t > 420; };
+        for (int k = 0; k < 3; k++) { t = 0; w.Cue("hull-knock", Out(w, 55), 1); if (k == 0) m.Body.Look = Out(w, 55); yield return () => ++t > 41; }
+        t = 0; yield return () => { m.Body.Look = Out(w, 55); return ++t > 100; }; t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 90; };
+        n.Ask = true; t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return w.Fact("roads.hears") != "" || Far(w.Hunter.Feet, m.Body.Feet) > 16 || ++t > 1200; };
+        n.Ask = false; string how = w.Fact("roads.hears"); if (how == "") w.Facts["roads.hears"] = how = "kept"; t = 0;
+        if (how == "called")
+        {
+            // Out there it stops. Then it knocks once more, and it is no longer out there.
+            w.Speak("“Hello?”", 120); yield return () => { m.Body.Look = Out(w, 40); return ++t > 260; }; w.Cue("hull-knock", Out(w, 9), 1.5f); w.Cue("whine", w.Dog.Mood == Dogs.Away ? Out(w, 9) : w.Dog.Feet, w.Dog.Mood == Dogs.Away ? 0 : .9f); t = 0; yield return () => { m.Body.Look = Out(w, 9); return ++t > 80; };
+        }
+        else { if (how == "said") w.Speak("“What?” says Genpachi, and this time he whispers it.", 240); else m.Body.Bow = .22f; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 170; }; m.Body.Bow = 0; }
+        m.Goes = true; m.Pace = how == "called" ? 3.6f : 2.9f; yield return () => m.S > Still + 24;
+    }
+
+    private static IEnumerable<Func<bool>> Home(ProjectGame w)
+    {
+        if (w.Fact("roads.first") != "genpachi") yield break; var m = Sets(w, Still + 20, Shore.Value - 14, true); Of(w).Quiet = false; string how = w.Fact("roads.hears"); if (how == "called") m.Pace = 3.6f;
+        yield return () => m.S >= Shore.Value - 1; m.Goes = false; m.Body.Goal = null; int t = 0; yield return () => { m.Body.Look = Coast.Amagaura.In(Coast.Shed.Middle(Coast.Shed.Kept), 0, -3); return Far(w.Hunter.Feet, m.Body.Feet) < 7 && ++t > 90; };
+        w.Speak(how switch
+        {
+            "called" => "“Now it knows your voice,” says Genpachi, not loudly at all.",
+            "said" => "“What?” says Genpachi, and looks at the empty place.",
+            _ => "“Nine years,” says Genpachi, quite softly. “You are the first who does not ask.”"
+        }, 340);
+        t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 280; }; w.Facts["roads.end"] = "amagaura"; w.Finish(Verdict.None);
+    }
+
     /// <summary>One of the lights of the mountain has left its line, and stands over the road of the man who walked alone, just so high that one sees it over the woods from the pass. If the dog is with him it keeps away from the road.</summary>
     internal static Vector3 Sign { get { var road = Isle.Beds.ElementAt(3); float s = 0; int i = 1; while (i < road.Count - 1 && (s += Far(road[i - 1], road[i])) < 118) i++; return Ground.On(road[i]) + new Vector3(0, 172, 0); } }
     internal static bool Strays(ProjectGame w) => w.Fact("roads.first") == "tokuji" && w.Fact("roads.night") == "";
 
     public override bool Asks(ProjectGame w) => Of(w).Ask;
     private static readonly (PlayerButtons Press, string Key, string Says, string Does)[] Answers = [(Interact, "[look]", "“Forty.”", "forty"), (Reload | Inventory, "[scroll]", "“Forty-one.”", "more"), (Use, "[charm]", "Say nothing.", "silent")];
-    public override (string Do, string Then)[]? Choices(ProjectGame w) => [.. Answers.Select(s => ($"{s.Key} {s.Says}", ""))];
+    private static readonly (PlayerButtons Press, string Key, string Says, string Does)[] Heard = [(Interact, "[look]", "“You hear it too.”", "said"), (Reload | Inventory, "[scroll]", "Call out to it.", "called"), (Use, "[charm]", "Say nothing.", "kept")];
+    private static (PlayerButtons Press, string Key, string Says, string Does)[] Sayings(ProjectGame w) => w.Fact("hunt.roads") == "marsh" ? Heard : Answers;
+    public override (string Do, string Then)[]? Choices(ProjectGame w) => [.. Sayings(w).Select(s => ($"{s.Key} {s.Says}", ""))];
     public override bool Hands(ProjectGame w, PlayerCommand input)
     {
-        if (!Of(w).Ask) return false; foreach (var (press, _, _, does) in Answers) if ((input.Pressed & press) != 0) { w.Facts["roads.count"] = does; return true; }
+        if (!Of(w).Ask) return false; foreach (var (press, _, _, does) in Sayings(w)) if ((input.Pressed & press) != 0) { w.Facts[w.Fact("hunt.roads") == "marsh" ? "roads.hears" : "roads.count"] = does; return true; }
         return true;
     }
 
@@ -202,7 +266,7 @@ internal sealed class Parting : Hunt
     /// <summary>One tick for both, also when nothing runs: they sit in the shop by day, and on the road they go on when the story has ended.</summary>
     internal static void Walk(ProjectGame w)
     {
-        Returns(w); if (!Offered(w) || w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter;
+        Returns(w); if (!Offered(w) || w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter; n.Hush = Math.Clamp(n.Hush + (n.Quiet && w.Running is Parting ? 1 : -1) / 300f, 0, 1);
         if (w.Fact("roads.sat") == "" && w.Hour > 18.6f && w.Fact("hunt.home") == "none") w.Facts["roads.sat"] = "1";
         bool sits = w.Running is not Parting && Sits(w);
         if (sits) foreach (var m in n.Men) { var b = m.Body; b.Sits = true; b.Feet = b.Before = m.Seat; b.Ahead = Wake.Across; b.Look = m == n.Tokuji ? Far(h.Feet, b.Feet) < 7 ? h.Feet : Wake.On(3, 0) : n.Ticks % 900 > 760 ? b.Feet + Scale(b.Ahead, 9) + new Vector3(0, 9, 0) : default; b.Does = m == n.Genpachi ? Folk.Work.Mends : Folk.Work.None; }
@@ -218,14 +282,14 @@ internal sealed class Parting : Hunt
                 else { if (Far(b.Feet, m.Along(m.S)) < 1.4f) {
                         // Together one walks at the pace of whoever is in front. The day goes with the road: whoever sets out in the morning arrives when it gets dark.
                         float pace = out_ && w.Running == null ? 1.45f : out_ && near < 30 && m.Of(h.Feet) > m.S + 2.5f ? MathF.Max(m.Pace, 3.5f) : out_ ? m.Pace : 1.45f, step = pace / 60; m.S += step; b.Hurry = pace / 1.25f * 1.06f;
-                        if (out_ && w.Running is Parting && w.Hour < 17.2f) w.Hour += step * (17.2f - w.Hour) / MathF.Max(20, End - m.S);
+                        if (out_ && w.Running is Parting && w.Hour < Dusk(m)) w.Hour += step * (Dusk(m) - w.Hour) / MathF.Max(20, Arrives(m) - m.S);
                     }
                     b.Goal = m.Along(m.S + .8f); b.Look = m.Along(m.S + 6);
                 }
                 // Whoever is left standing goes home alone. Nothing holds a player to the road.
                 m.Behind = holds && out_ ? m.Behind + 1 : 0; if (m.Behind > 60 * 25 && w.Running is Parting) { w.Facts["roads.left"] = m.Id; w.Finish(Verdict.None); }
             }
-            b.Tick(); if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S > End + 3)) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
+            b.Tick(); if (alone ? m.S > Lost || near > 95 : w.Running == null && w.Fact("roads.first") != "" && (near > 60 || m.S > Arrives(m) - 1)) m.Gone = true; if (n.With == "" && (m.S > Lost || near > 95)) m.Gone = true;
             m.Beside = near < 8 && m.Of(h.Feet) > 20 ? m.Beside + 1 : 0; if (n.With == "" && m.Beside > 100) { n.With = m.Id; if (w.Fact("dog.with") == m.Id) { w.Dog.Lent = null; w.Facts.Remove("dog.with"); w.Dog.Go(Dogs.Heel); } }
         }
     }
