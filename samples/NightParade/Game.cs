@@ -246,13 +246,28 @@ public sealed partial class ProjectGame : MenuGame
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
     internal const int Screams = 16, Comes = 30, Tears = 52;
+    /// <summary>How far the head jerks back in the first four ticks, a hand's width.</summary>
+    private const float Flinch = .09f;
+    /// <summary>
+    /// How its left hand takes the blade that is in it: from its own side and from below, with the steel across the palm just outside the bars.
+    /// The place of the wrist, where the fingers point, and where the palm looks.
+    /// </summary>
+    internal (Vector3 Wrist, Vector3 Along, Vector3 Palm) Grip
+    {
+        get
+        {
+            var at = Ape.Body[_deep.Part].A + _deep.At; var steel = Unit(Hunter.Blade(Hunter.Hilt, Hunter.Point).Hilt - at);
+            var side = Right(Ape.Ahead); side = Unit(side - Scale(steel, Dot(side, steel))); var up = new Vector3(0, 1, 0); up = Unit(up - Scale(steel, Dot(up, steel)) - Scale(side, Dot(up, side)));
+            var along = Unit(Scale(side, .90f) + Scale(up, .42f)); var palm = Unit(up - Scale(along, Dot(up, along))); return (at + Scale(steel, .33f) - Scale(along, .075f) - Scale(palm, .075f), along, palm);
+        }
+    }
     // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
     private void Pierced()
     {
         Deep++;
         if (Deep == Screams) { Ape.Go(Mood.Reel, 200); Cue("scream", Ape.Head, 1.2f); Jolt(Hard, .9f, Scale(Unit(Flat(Ape.Feet)), .06f)); }
         if (Deep == Comes) { Cue("litter-jerk", Valley.Litter + new Vector3(0, 1, 0)); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
-        float back = Deep < Screams ? .004f * (Deep % 2) : Deep < Comes ? .30f * Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams)) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
+        float back = Deep < Screams ? Flinch * Easing.OutQuad(Math.Min(1, Deep / 4f)) + .004f * (Deep % 2) : Deep < Comes ? Mix(Flinch, .30f, Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams))) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
         var way = Unit(Flat(Ape.Feet)); var at = Ground.On(Scale(way, _deep.Far + back));
         Ape.Feet = at; Ape.Tick(); Ape.Feet = at; Ape.Ahead = Scale(way, -1);
         Hunter.Stick(Ape.Body[_deep.Part].A + _deep.At);

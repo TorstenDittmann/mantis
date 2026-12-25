@@ -100,6 +100,8 @@ public sealed partial class ProjectGame
                 // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
                 var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
                 if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
+                // What falls through the gap from your side shows the hand that takes the blade.
+                if (it.Grasps) _canvas.Lights.Add(LocalLight.Point(it.Hold.Wrist - it.Hold.Along * .1f + it.Ahead * .30f + new Vector3(0, .28f, 0), new Vector3(1, .60f, .32f) * .022f, 1.2f) with { Layers = 2 });
             }
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)

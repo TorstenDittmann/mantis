@@ -534,6 +534,9 @@ internal sealed class Ape : Foe
     internal int Deep => _game.Deep;
     /// <summary>Both feet under it at once, after a jump that nobody sees.</summary>
     internal void Plant() { for (int i = 0; i < 2; i++) (_foot[i], _step[i]) = (Hip(i), 0); }
+    /// <summary>Its left hand has the blade: from the middle of the scream until it has torn itself off.</summary>
+    internal bool Grasps => Deep >= ProjectGame.Screams + 5;
+    internal (Vector3 Wrist, Vector3 Along, Vector3 Palm) Hold => _game.Grip;
     private int _hurtSide = 1;
     /// <summary>Ticks in which it still carries the last cut: one heavy step, before it is quick again.</summary>
     private int _ache;
@@ -571,6 +574,8 @@ internal sealed class Ape : Foe
                 if (Deep < ProjectGame.Comes) { (crouch, lean, chin, twist) = (.55f, .55f, 1.75f + .15f * rip, .12f * rip); (right, left) = (new(.95f, 1.55f, .75f), new(-.95f, 1.35f, .85f)); quick = .42f; }
                 else if (Deep < ProjectGame.Comes + 12) { (crouch, lean, chin) = (1, 1.15f, .30f); (right, left) = (new(.46f, 1.25f, 1.62f), new(-.40f, 1.05f, 1.62f)); quick = .5f; }
                 else { (crouch, lean, chin, twist, sway) = (.60f, .45f, .9f + .2f * rip, .30f * rip, .07f * rip); (right, left) = (new(.46f, 1.25f, 1.55f), new(-.40f, 1.05f, 1.55f)); quick = .45f; }
+                // The left hand finds the steel and closes round it.
+                if (Grasps) { var fore = Body[(int)Part.ForeL]; var grip = _game.Grip.Wrist + Scale(Unit(fore.B - fore.A), .16f) - Feet; left = new(Dot(grip, Right(Ahead)), grip.Y - Lift, Dot(grip, Ahead)); }
                 torso = .34f; break;
             case Mood.Reel:
                 float h = _hurtSide; var face = new Vector3(.10f, 1.50f, .92f); var prop = new Vector3(.62f, .10f, .80f);

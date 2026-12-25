@@ -57,6 +57,8 @@ internal sealed class ApeMotion
 
     private static Vector3 Unit(Vector3 v, Vector3 or) => v.LengthSquared() < 1e-9f ? or : Vector3.Normalize(v);
     private static float To(float a, float b, float t) => a + (b - a) * t;
+    /// <summary>How far its left hand has closed round the blade.</summary>
+    private float _grasp;
     private void Set(int bone, (Vector3 At, Quaternion Turn) f, float size = 1) => Now[bone] = Now[bone] with { Translation = f.At, Rotation = f.Turn, Scale = new(size) };
     /// <summary>A bone that rides on another one as it was built, turned by a little more.</summary>
     private void Ride(int bone, int on, Quaternion? more = null, float size = 1)
@@ -99,11 +101,12 @@ internal sealed class ApeMotion
             // The elbow says how the arm is turned.
             Quaternion Bent(Vector3 from, Vector3 to, Vector3 hinge, Vector3 bf, Vector3 bt, Vector3 bh, int bone) => Quaternion.Normalize(Frame(from, to, hinge).Turn * Quaternion.Conjugate(Frame(bf, bt, bh).Turn) * Bind[bone].Turn);
             var hinge = Unit(Vector3.Cross(a.B - a.A, f.B - f.A), right * sign); var bound = Vector3.Normalize(Vector3.Cross(bindB - bindA, bindC - bindB)); Set(Arm + s, (a.A, Bent(a.A, a.B, hinge, bindA, bindB, bound, Arm + s)));
-            var way = Unit(f.B - f.A, -Vector3.UnitY); var want = palm; if (want == default) want = -ahead - right * sign * .35f; else want = ahead * want.Z + right * (sign * want.X) + new Vector3(0, want.Y, 0); _palm[s] = Unit(Vector3.Lerp(_palm[s], want, .25f), want);
+            var way = Unit(f.B - f.A, -Vector3.UnitY); var want = palm; bool grasps = s == 0 && ape.Grasps; if (s == 0) _grasp = To(_grasp, grasps ? 1 : 0, .35f); if (want == default) want = -ahead - right * sign * .35f; else want = ahead * want.Z + right * (sign * want.X) + new Vector3(0, want.Y, 0); _palm[s] = Unit(Vector3.Lerp(_palm[s], want, .25f), want);
             // On its knuckles the hand stands under the arm, otherwise it goes on along it.
             var wrist = f.A + way * .64f; var along = flat ? Unit(way + new Vector3(0, -.6f, 0), way) : way; var zed = _palm[s] - along * Vector3.Dot(_palm[s], along); zed = Unit(zed, right) * sign; var x = Unit(Vector3.Cross(along, zed), right);
+            if (grasps) { var (at, to, inside) = ape.Hold; wrist = Vector3.Lerp(wrist, at, _grasp); along = Unit(Vector3.Lerp(along, to, _grasp), to); x = Unit(Vector3.Lerp(x, Vector3.Cross(to, inside * sign), _grasp), x); x = Unit(x - along * Vector3.Dot(x, along), x); }
             Set(Hand + s, Frame(wrist, wrist + along, x)); var turned = Bent(f.A, f.B, hinge, bindB, bindC, bound, Fore + s); var own = Vector3.Transform(Vector3.UnitX, turned); var half = Unit(own + x * (Vector3.Dot(own, x) > -.8f ? 1 : .2f), own); Set(Fore + s, Frame(f.A, wrist, half));
-            _curl[s] = To(_curl[s], curl, .28f); float c = _curl[s];
+            _curl[s] = To(_curl[s], grasps ? _grasp > .8f ? .92f : .15f : curl, grasps ? .4f : .28f); float c = _curl[s];
             for (int i = 0; i < 4; i++) { int b = Finger + s * 8 + i * 2; float spread = (1 - c) * (i - 1.5f) * -.10f * sign, bend = c * (1.35f + .08f * i) - .12f; Ride(b, Hand + s, Spin(Vector3.UnitZ, spread) * Spin(Vector3.UnitX, bend * sign)); Ride(b + 1, b, Spin(Vector3.UnitX, (c * 1.55f - .05f) * sign)); }
             int t = Thumb + s * 2; Ride(t, Hand + s, Spin(Vector3.UnitX, c * .55f * sign)); Ride(t + 1, t, Spin(Vector3.UnitX, c * .75f * sign));
 
@@ -126,7 +129,7 @@ internal sealed class ApeMotion
         if (ape.Rage || ape.Fury > 0) { brow = .7f; snarl = .45f; lid = .8f; }
         switch (ape.Mood)
         {
-            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; if (ape.Deep >= 0) { pout = snarl = brow = 0; lift = 1; lid = 1; open = 0; curl = .3f; quick = .6f; } } break;
+            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; if (ape.Deep >= 0) { pout = snarl = brow = 0; lift = 1; lid = 1; open = ape.Deep is > 1 and < 8 ? .22f : 0; pout = ape.Deep < 6 ? .7f : 0; curl = .3f; quick = .6f; } } break;
             case Mood.Approach or Mood.Flee: flat = true; curl = .95f; brow = .8f; snarl = .6f; open = .35f; lid = .85f; break;
             case Mood.Rest: lid = .05f; open = .10f + .08f * breath; curl = .35f; glow = 0; brow = 0; break;
             case Mood.Climb or Mood.Evade: brow = .8f; snarl = .5f; open = .2f; curl = .3f; break;
