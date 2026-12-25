@@ -57,7 +57,7 @@ internal sealed class Risen(string id, Vector3 feet, float yaw = 0) : Being(id, 
         if (_blow < -1) _blow++; Look(way, .05); if (_in.Count > 0 || _halt > 0 || far < .1f) return;
         if (far < 3.5f && _blow >= -1) { _blow = 0; Blows++; world.Say("windup", Head, default, 1, Id, "slam"); return; } if (far < 2.4f) return;
         // It drags itself on, around what stands in the way.
-        float pace = Fierce.Pace * (Burning > 0 ? .45f : Life < Whole * .5f ? 1.5f : 1); var ahead = Scale(way, 1 / far); var from = Feet + new Vector3(0, .8f, 0); if (Fires(world, ahead)) pace = 0;
+        float pace = Fierce.Pace * (Burning > 0 ? .45f : Life < Whole * .5f ? 1.35f : 1); var ahead = Scale(way, 1 / far); var from = Feet + new Vector3(0, .8f, 0); if (Fires(world, ahead)) pace = 0;
         for (int i = 0; i < 7; i++) { var (s, c) = SinCos((i + 1) / 2 * .4f * (i % 2 == 0 ? _side : -_side)); var to = new Vector3(ahead.X * c - ahead.Z * s, 0, ahead.X * s + ahead.Z * c); if (i < 6 && world.Level.Rigid.CastRay(from, from + Scale(to, 2.1f), out _, Still)) continue; if (i > 0) _side = i % 2 == 0 ? _side : -_side; ahead = to; break; }
         float before = _went; Feet = Settle(world, Feet + Scale(ahead, pace * World.Dt)); Speed = pace; _went += pace * World.Dt; if ((int)(before / Stride) != (int)(_went / Stride)) world.Say("scrape", Feet, Vector3.UnitY, .5f, Id);
     }

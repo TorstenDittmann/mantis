@@ -11,7 +11,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     // The round tower is 200 feet wide and open to the sky. Its ramp winds up 60 feet to the ice.
     public static readonly Vector3 Tower = new(-26, 0, -110); public const float Round = 30.5f;
     public override Beat[] Beats { get; } = [new("smell", new(0, 0, -18), 0, Smell, "petrol.smell"), new("room", new(-20, 0, -40), -MathF.PI / 2, Room, "petrol.room"), new("tower", new(-26, 0, -72), 0, Hall, "petrol.found")];
-    public override Place[] Places() { var tower = new RoundTower(); return [_camp = new(tower), tower, new Finds(new Finds.Left(Laid.Pockets, new(-23.7f, 0, -37.7f), -.6f)), new Papers(new Papers.Left(Paper.Way, CubeCamp.Sketch, .5f))]; }
+    public override Place[] Places() { var tower = new RoundTower(); return [_camp = new(tower), tower, new Finds(new Finds.Left(Laid.Pockets, new(-23.7f, 0, -37.7f), -.6f)), new Papers(new Papers.Left(Paper.Way, CubeCamp.Sketch, .5f)), new Bottles([.. Enumerable.Range(0, 4).Select(i => ($"bottle-{i}", CubeCamp.Can + new Vector3(.52f + .10f * i, 0, .20f - .07f * i + .06f * (i % 2)))), .. Enumerable.Range(0, 2).Select(i => ($"more-{i}", RoundTower.Shelf(-.06f + .13f * i)))])]; }
     private CubeCamp _camp = null!; private Dweller? _home; private static Petrol Me(World w) => (Petrol)w.Chapter;
     /// <summary>The dog under the cloth and one of its keepers, by the light that falls into the tower.</summary>
     public override void Rehearse(World world)
