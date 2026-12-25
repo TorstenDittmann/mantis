@@ -34,16 +34,16 @@ internal static class Hedges
 
     private const float High = .92f, Deep = .30f;
     private static readonly Look Leaf = new("washi", new Wear(.2f, 0) { Uneven = .5f, Both = true, Tint = new(.115f, .19f, .045f, .25f), Thin = new(.10f, .19f, .03f) });
-    public static void Make(Maker m)
+    public static void Make(Maker m, Maker leaves)
     {
         var runs = Runs.Value; foreach (var group in runs.GroupBy(r => r.Row))
         {
-            var line = group.Select(r => r.A).Append(group.Last().B).ToArray(); if (group.First().Green) Hedge(m, line, group.Key); else Fence(m, line);
+            var line = group.Select(r => r.A).Append(group.Last().B).ToArray(); if (group.First().Green) Hedge(m, leaves, line, group.Key); else Fence(m, line);
         }
     }
 
     /// <summary>A dark box, and on it leaves that have all been cut at the same height.</summary>
-    private static void Hedge(Maker m, Vector2[] line, int seed)
+    private static void Hedge(Maker m, Maker leaves, Vector2[] line, int seed)
     {
         float all = 0; for (int i = 0; i + 1 < line.Length; i++) all += Vector2.Distance(line[i], line[i + 1]);
         (Vector2 P, Vector2 Side) At(float d) { int i = 0; while (i < line.Length - 2 && d > Vector2.Distance(line[i], line[i + 1])) { d -= Vector2.Distance(line[i], line[i + 1]); i++; } var w = Vector2.Normalize(line[i + 1] - line[i]); return (line[i] + w * d, new(w.Y, -w.X)); }
@@ -56,7 +56,7 @@ internal static class Hedges
         {
             int k = seed * 5003 + i * 7; float d = Dice(k) * all, pick = Dice(k + 1); var (_, s) = At(d); Vector3 o, at; if (pick < .32f) { o = Vector3.UnitY; at = On(d, (Dice(k + 2) * 2 - 1) * Deep, High); } else { float side = pick < .66f ? -1 : 1; o = new(s.X * side, 0, s.Y * side); at = On(d, side * Deep, .05f + (High - .06f) * Dice(k + 2)); }
             var tilt = Vector3.Normalize(o + new Vector3(Dice(k + 3) - .5f, Dice(k + 4) - .3f, Dice(k + 5) - .5f) * .9f); float turn = Dice(k + 6) * Tau, size = .050f + .030f * Dice(k + 8); var x = Vector3.Normalize(Vector3.Cross(tilt, new(Cos(turn), .3f, Sin(turn)))); var y = Vector3.Cross(tilt, x); at += o * (.030f * (Dice(k + 9) - .75f)); bool flower = Dice(k + 10) > .985f;
-            var tone = flower ? new Vector3(6.5f, 3.4f, 14) : Vector3.Lerp(new(.42f, .52f, .40f), new(1.35f, 1.20f, 1.0f), Dice(k + 11) * (.45f + .55f * Math.Clamp(at.Y / High, 0, 1))); if (flower) size *= .8f; m.Quad(Leaf, at - x * size, at - y * size * .58f, at + x * size, at + y * size * .58f, tilt, new(tone, 1), default, new(.02f, 0), new(.02f, .02f), new(0, .02f));
+            var tone = flower ? new Vector3(6.5f, 3.4f, 14) : Vector3.Lerp(new(.42f, .52f, .40f), new(1.35f, 1.20f, 1.0f), Dice(k + 11) * (.45f + .55f * Math.Clamp(at.Y / High, 0, 1))); if (flower) size *= .8f; leaves.Quad(Leaf, at - x * size, at - y * size * .58f, at + x * size, at + y * size * .58f, tilt, new(tone, 1), default, new(.02f, 0), new(.02f, .02f), new(0, .02f));
         }
     }
 

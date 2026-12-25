@@ -92,7 +92,7 @@ internal static class Tokowa
 
     private static readonly Lazy<(Mesh[] Near, Mesh[] Fine, Mesh Casts)> Yard_ = new(() =>
     {
-        Maker m = new() { Spare = true }, fine = new() { Spare = true }, ground = new() { Spare = true }; Yard.Ground_(ground, Village); Yard.Prints(ground); Yard.Petals(m, fine); Yard.Props(m); Yard.Beds(m, fine); Hedges.Make(m);
+        Maker m = new() { Spare = true }, fine = new() { Spare = true }, ground = new() { Spare = true }; Yard.Ground_(ground, Village); Yard.Prints(ground); Yard.Petals(m, fine); Yard.Props(m); Yard.Beds(m, fine); Hedges.Make(m, ground);
         var casts = Lean.Shadow(m.Shapes(), .16f, .02f); ground.Take(m); return (ground.Done(casts: false), fine.Done(casts: false), casts);
     });
 
