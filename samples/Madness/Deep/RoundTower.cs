@@ -24,9 +24,9 @@ internal sealed class RoundTower : Place
     private static float Inner(int i) => R - Wide + Lost(i) * Wide / Across;
     /// <summary>The archways: two that are open, and those that are choked.</summary>
     private static readonly float[] Open = [0, MathF.PI], Choked = [.62f, 1.25f, 2.52f, 3.80f, 4.45f, 5.12f, 5.72f];
-    private const float Arch = 1.75f, Tall = 3.6f;
+    private const float Arch = 1.75f, Tall = 3.6f, Low = 3.4f;
     private static float Off(float a, float b) { float d = MathF.Abs(a - b) % MathF.Tau; return MathF.Min(d, MathF.Tau - d) * R; }
-    private static bool Hole(float a, float y, float more = 0) { foreach (float b in Open) if (Off(a, b) < Arch + more && y < Tall + more) return true; foreach (float b in Choked) if (Off(a, b) < Arch + more && y < Tall - .6f + more) return true; return false; }
+    private static bool Hole(float a, float y, float more = 0) { foreach (float b in Open) if (Off(a, b) < Arch + more && y < Tall + more) return true; foreach (float b in Choked) if (Off(a, b) < Arch + more && y < Low + more) return true; return false; }
 
     /// <summary>The floor is ice, and in the middle lies the snow that fell through the open top.</summary>
     public static float Floor(float x, float z)
@@ -36,10 +36,12 @@ internal sealed class RoundTower : Place
         static float Drift(float a, float r) { float free = 9; foreach (float b in Open) free = MathF.Min(free, Off(a + MathF.Tau, b + MathF.Tau)); foreach (float b in Choked) free = MathF.Min(free, Off(a + MathF.Tau, b)); float up = Math.Clamp((r - R + 5) / 5, 0, 1); return .75f * up * up * Math.Clamp((free - 2.2f) / 3, 0, 1) * (.5f + Mason.Noise(new Vector2(a * 5, 3))); }
     }
 
-    private readonly Rubble _rubble = new();
+    private readonly Rubble _rubble = new(); private readonly Halls _ways = new();
     public RoundTower()
     {
-        int seed = 600; foreach (float a in Choked) _rubble.Heap(At(a, R - .5f, 0), 2.3f, 1.9f, 40, .95f, seed++);
+        // The way in from the city, and the way on that goes down to the dark.
+        var mood = new RoomMood(.45f, .05f, .5f, .3f); var south = _ways.Passage("tower-in", T + new Vector3(0, 0, 50), T + new Vector3(0, 0, R - .15f), 3.3f, 3.7f, mood, 611); _ways.Open(south, T + new Vector3(0, 0, R - .15f)); var north = _ways.Passage("tower-out", T - new Vector3(0, 0, R - .15f), T - new Vector3(0, 0, 48), 3.3f, 3.7f, mood, 612); _ways.Open(north, T - new Vector3(0, 0, R - .15f));
+        int seed = 600; foreach (float a in Choked) { _rubble.Heap(At(a, R + .9f, 0), 2.0f, 3.2f, 46, 1.15f, seed++); _rubble.Heap(At(a, R - .9f, 0), 2.6f, 1.5f, 34, .9f, seed++); }
         for (int i = 0; i < 9; i++) { float a = Hash(i, 91) * MathF.Tau, r = 9 + 15 * Hash(i, 92); if (Off(a, 0) < 5 || Off(a, MathF.PI) < 5) continue; _rubble.Heap(At(a, r, Floor(MathF.Sin(a) * r, MathF.Cos(a) * r)), 1.2f + Hash(i, 93), .5f + .6f * Hash(i, 94), 22, 1.1f, 640 + i); }
     }
 
@@ -63,7 +65,7 @@ internal sealed class RoundTower : Place
             for (int k = 0; k < n; k++) yield return new(At(a, R - Wide + .95f, -.3f + each * (k + .5f)), Exact.Scale(side, Exact.SinCos(k * .05f).Cos) + Exact.Scale(way, Exact.SinCos(k * .05f).Sin), Vector3.UnitY, Exact.Scale(way, Exact.SinCos(k * .05f).Cos) - Exact.Scale(side, Exact.SinCos(k * .05f).Sin), new(k == n - 1 ? 1.0f : .78f - .02f * (k % 3), each / 2 - .012f, k == n - 1 ? .95f : .74f), k % 3 == 1 ? 1.4f : .5f);
         }
         // The frames of the archways.
-        foreach (float a in (float[])[.. Open, .. Choked]) { bool open = Open.Contains(a); float tall = open ? Tall : Tall - .6f; var way = Way(a); var side = new Vector3(way.Z, 0, -way.X); for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 3; j++) yield return new(At(a, R + .12f, tall / 3 * (j + .5f)) + Exact.Scale(side, k * (Arch + .42f)), side, Vector3.UnitY, way, new(.46f, tall / 6 - .012f, .55f), .4f + .4f * Hash(j, (int)(a * 10) + k)); yield return new(At(a, R + .05f, tall + .48f), side, Vector3.UnitY, way, new(Arch + 1.1f, .48f, .62f), 1.1f); }
+        foreach (float a in (float[])[.. Open, .. Choked]) { bool open = Open.Contains(a); float tall = open ? Tall : Low; var way = Way(a); var side = new Vector3(way.Z, 0, -way.X); for (int k = -1; k <= 1; k += 2) for (int j = 0; j < 3; j++) yield return new(At(a, R + .12f, tall / 3 * (j + .5f)) + Exact.Scale(side, k * (Arch + .42f)), side, Vector3.UnitY, way, new(.46f, tall / 6 - .012f, .55f), .4f + .4f * Hash(j, (int)(a * 10) + k)); yield return new(At(a, R + .05f, tall + .48f), side, Vector3.UnitY, way, new(Arch + 1.1f, .48f, .62f), 1.1f); }
     }
 
     // What came down from the rim, half sunk in the ice.
@@ -76,8 +78,32 @@ internal sealed class RoundTower : Place
         }
     }
 
+    // What still stands on the rim, and the higher ruins behind it that kept the wind off. Nobody can touch them.
+    private static IEnumerable<Marks.Block> Rim()
+    {
+        for (int i = 0; i < 84; i++)
+        {
+            if (Hash(i, 71) < .30f) continue; float a = (i + .6f * Hash(i, 72)) * MathF.Tau / 84, tall = .55f + .75f * Hash(i, 73); var way = Way(a); var side = new Vector3(way.Z, 0, -way.X); var lean = Exact.Turn(way, .30f * (Hash(i, 74) - .5f) * (Hash(i, 75) < .5f ? 1 : .2f)); var tip = Exact.Turn(side, .16f * (Hash(i, 76) - .5f)); Vector3 On(Vector3 v) => Exact.Rotate(Exact.Rotate(v, tip), lean);
+            yield return new(At(a, R + .75f, Crown(a) - .35f + tall), On(side), On(Vector3.UnitY), On(way), new(.8f + .9f * Hash(i, 77), tall, .8f), 1.2f + Hash(i, 78)); if (Hash(i, 79) < .35f) yield return new(At(a, R + .9f, Crown(a) + tall * 2 + .1f), On(side), On(Vector3.UnitY), On(way), new(.6f + .5f * Hash(i, 80), .5f, .7f), 1.8f);
+        }
+        foreach (var (a, far, wide, high) in ((float, float, float, float)[])[(1.0f, 12, 9, 34), (1.55f, 17, 7, 41), (2.05f, 13, 10, 31), (4.1f, 15, 8, 37), (4.75f, 12, 11, 30), (5.5f, 20, 7, 44)])
+        {
+            // Each pile ends somewhere, and nothing lies on a stone that is not there.
+            var way = Way(a); var side = new Vector3(way.Z, 0, -way.X); int seed = (int)(a * 100); const int N = 6; float each = wide * 2 / N; for (int k = 0; k < N; k++) { float middle = 1 - MathF.Abs(k - 2.5f - 1.5f * (Hash(seed, 3) - .5f)) / 3.6f, top = 16 + (high - 16) * Math.Clamp(middle * 1.25f + .35f * (Hash(k, seed) - .5f), 0, 1); for (int row = 0; 13 + row * 2.4f < top; row++) yield return new(At(a, R + far + .5f * Hash(row * 3 + k, seed + 1), 14.2f + row * 2.4f) + Exact.Scale(side, (k - (N - 1) / 2f) * each), side, Vector3.UnitY, way, new(each / 2 - .02f, 1.18f, 2.2f), 14.2f + row * 2.4f + 2.4f > top ? 1.5f : 0); }
+        }
+    }
+    // Snow on top of what is level enough: how it lies, wide, high and deep.
+    private static Mesh Cap()
+    {
+        const int N = 26, M = 9; var v = new List<Vertex>(); var o = new List<uint>(); for (int r = 0; r <= M; r++) for (int k = 0; k <= N; k++) { float q = r / (float)M, a = k % N * MathF.Tau / N; var (s, c) = MathF.SinCos(a); float square = 1 / MathF.Pow(MathF.Pow(MathF.Abs(s), 6) + MathF.Pow(MathF.Abs(c), 6), 1 / 6f), soft = .9f + .16f * Mason.Noise(new Vector2(s, c) * 2.3f + new Vector2(7, 7)); v.Add(new(new(s * square * q * soft, MathF.Pow(MathF.Max(0, 1 - q * q * q), .6f) * (.75f + .5f * Mason.Noise(new Vector2(s, c) * q * 2 + new Vector2(3, 3))) - .08f, c * square * q * soft), default, Vector4.One, new(s * q, c * q))); }
+        for (int r = 0; r < M; r++) for (int k = 0; k < N; k++) { uint a = (uint)(r * (N + 1) + k), b = a + N + 1; o.AddRange([a, b, b + 1, a, b + 1, a + 1]); }
+        for (int r = 0; r <= M; r++) for (int k = 0; k <= N; k++) { Vector3 On(int i, int j) => v[Math.Clamp(i, 0, M) * (N + 1) + (j + N) % N].Position; var n = r == 0 ? Vector3.UnitY : Vector3.Cross(On(r + 1, k) - On(r - 1, k), On(r, k + 1) - On(r, k - 1)); if (n.Y < 0) n = -n; int at = r * (N + 1) + k; v[at] = v[at] with { Normal = Vector3.Normalize(n + new Vector3(0, 1e-5f, 0)) }; }
+        return new([.. v], [.. o]) { Shading = Snow.Block };
+    }
+
     public override void Lay(World world, Level level)
     {
+        _ways.Lay(world, level);
         level.Later.Enqueue(() =>
         {
             var wall = new Halls.Hull(); const int N = 180; for (int i = 0; i < N; i++) { float a = i * MathF.Tau / N, b = (i + 1) * MathF.Tau / N, low = 0; foreach (float open in Open) if (Off((a + b) / 2, open) < Arch) low = Tall; wall.Quad(At(b, R, low), At(a, R, low), At(a, R, High + 5), At(b, R, High + 5)); } wall.Lay(level, Stuff.Stone);
@@ -85,7 +111,7 @@ internal sealed class RoundTower : Place
         });
         level.Later.Enqueue(() => { var floor = new Halls.Hull(); foreach (var (a, b, c, d) in Ground()) floor.Quad(a, b, c, d); floor.Lay(level, Stuff.Ice); });
         foreach (var b in (Marks.Block[])[.. Bearers(), .. Fallen()]) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
-        for (int i = 0; i < 3; i++) level.Solid([RigidShape.Box(new(.36f, .34f, 1.0f))], Stand(i) + new Vector3(0, .36f, 0), null, Stuff.Wood); level.Later.Enqueue(() => _rubble.Lay(level)); level.Zones.Add(new("tower", T - new Vector3(31, 1, 31), T + new Vector3(31, 40, 31), "tower") { Shelter = .8f });
+        for (int i = 0; i < 3; i++) level.Solid([RigidShape.Box(new(.36f, .34f, 1.0f))], Stand(i) + new Vector3(0, .36f, 0), null, Stuff.Wood); level.Later.Enqueue(() => _rubble.Lay(level)); level.Zones.Add(new("tower-in", T + new Vector3(-2, -1, R), T + new Vector3(2, 5, 51), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower-out", T - new Vector3(2, 1, 49), T + new Vector3(2, 5, -R), "tunnel") { Shelter = 1 }); level.Zones.Add(new("tower", T - new Vector3(31, 1, 31), T + new Vector3(31, 40, 31), "tower") { Shelter = .8f });
     }
     private const int Rings = 44, Parts = 150;
     private static Vector3 Lies(int ring, int part) { float r = (R + .3f) * ring / Rings; var p = Exact.Scale(Way(part % Parts * MathF.Tau / Parts), r); return T + p + new Vector3(0, Floor(p.X, p.Z), 0); }
@@ -109,6 +135,7 @@ internal sealed class RoundTower : Place
 
     public override IEnumerable<float> Load(World world)
     {
+        foreach (float part in _ways.Load(world)) yield return part * .1f;
         _drawn.Clear(); var look = DeepFinish.Stone(new(.35f, .10f, .45f, 0), .25f); var tone = new Vector3(.58f, .60f, .61f);
         // The wall, in quarters, so that what lies behind is left out. Its stones are larger than a man.
         const float Row = 1.95f; int rows = (int)((High + 5) / Row); const int Long = 64, Quarter = 16; float done = 0;
@@ -127,13 +154,13 @@ internal sealed class RoundTower : Place
         }
         // Behind the joints and in the choked archways it is dark.
         {
-            var v = new List<Vertex>(); var o = new List<uint>(); for (int i = 0; i <= 96; i++) { float a = i * MathF.Tau / 96; var n = -Way(a); foreach (float y in (float[])[-1, High - .6f]) v.Add(new(At(a, R + .14f, y), n, new(.08f, .08f, .08f, .2f), new(a * R, y))); } for (uint i = 0; i < 96; i++) if (!Open.Any(b => Off((i + .5f) * MathF.Tau / 96, b) < 2)) { uint a = i * 2; o.AddRange([a, a + 1, a + 3, a, a + 3, a + 2]); }
+            var v = new List<Vertex>(); var o = new List<uint>(); for (int i = 0; i <= 96; i++) { float a = i * MathF.Tau / 96; var n = -Way(a); foreach (float y in (float[])[-1, High - .6f]) v.Add(new(At(a, R + (Choked.Any(c => Off(a, c) < 3) ? 2.6f : .14f), y), n, new(.08f, .08f, .08f, .2f), new(a * R, y))); } for (uint i = 0; i < 96; i++) if (!Open.Any(b => Off((i + .5f) * MathF.Tau / 96, b) < 2)) { uint a = i * 2; o.AddRange([a, a + 1, a + 3, a, a + 3, a + 2]); }
             _drawn.Add(Still(new([.. v], [.. o]) { Shading = DeepFinish.Stone(new(0, 0, 0, 0), 0) }, "tower-dark"));
         }
         // The ramp: slabs above, blocks at its open side, and what one sees of it from below.
         var top = new Mason(5201); var edge = new Mason(5202); for (int i = 0; i < Cells; i++)
         {
-            var (a, b, y, z) = (Turn(i), Turn(i + 1), Rise(i), Rise(i + 1)); float r = Inner(i); for (int k = Lost(i); k < Across; k++) { float p = R - Wide + k * Wide / Across, q = p + Wide / Across; Set(top, [At(b, p, z), At(b, q, z), At(a, q, y), At(a, p, y)], tone * 1.25f, top.Next(-.012f, .012f), 2.6f, .02f); }
+            var (a, b, y, z) = (Turn(i), Turn(i + 1), Rise(i), Rise(i + 1)); float r = Inner(i); for (int k = Lost(i); k < Across; k++) { float p = R - Wide + k * Wide / Across, q = p + Wide / Across; Set(top, [At(a, p, y), At(a, q, y), At(b, q, z), At(b, p, z)], tone * 1.25f, top.Next(-.012f, .012f), 2.6f, .02f); }
             Set(edge, [At(b, r, z - Thick), At(a, r, y - Thick), At(a, r, y - .38f), At(b, r, z - .38f)], tone * 1.0f, -.03f, 3.2f, .035f); Set(edge, [At(b, r, z - .38f), At(a, r, y - .38f), At(a, r, y), At(b, r, z)], tone * 1.22f, .03f, 2.4f, .02f); if (i % 2 == 0) { var (c, x) = (Turn(i + 2), Rise(i + 2)); float inner = MathF.Max(r, Inner(Math.Min(Cells - 1, i + 1))); Set(edge, [At(a, inner, y - Thick), At(a, R, y - Thick), At(c, R, x - Thick), At(c, inner, x - Thick)], tone * .42f, 0, 1.6f, .03f); }
             if (Lost(i) > 0) { if (Lost(i - 1) == 0) Set(edge, [At(a, R - Wide, y - Thick), At(a, r, y - Thick), At(a, r, y), At(a, R - Wide, y)], tone * .9f, 0, 3, .05f); if (Lost(i + 1) == 0) Set(edge, [At(b, r, z - Thick), At(b, R - Wide, z - Thick), At(b, R - Wide, z), At(b, r, z)], tone * .9f, 0, 3, .05f); }
             if (i % 12 == 11) yield return done += .012f;
@@ -141,6 +168,18 @@ internal sealed class RoundTower : Place
         _drawn.Add(Still(top.Mesh(DeepFinish.Stone(new(.95f, 0, .5f, .5f), .4f))!, "tower-ramp")); _drawn.Add(Still(edge.Mesh(look)!, "tower-edge")); yield return done;
         {
             var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1500; foreach (var b in (Marks.Block[])[.. Bearers(), .. Fallen()]) { Marks.Hew(points, order, b, seed++, new Vector4(tone * .92f, 1)); if (seed % 3 == 0) yield return done += .001f; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-bearers"));
+        }
+        {
+            // The ruins of the rim in four parts, and snow on whatever is flat.
+            var caps = new List<Instance>(); var all = Rim().ToArray(); int seed = 1700; for (int part = 0; part < 4; part++)
+            {
+                var points = new List<Vertex>(); var order = new List<uint>(); for (int i = part * all.Length / 4; i < (part + 1) * all.Length / 4; i++) { Marks.Hew(points, order, all[i], seed++, new Vector4(tone * (all[i].Raw > 0 ? .95f : .72f), 1)); if (i % 3 == 0) yield return done; } _drawn.Add(Still(new([.. points], [.. order]) { Shading = look }, "tower-rim"));
+            }
+            foreach (var b in (Marks.Block[])[.. all, .. Fallen()])
+            {
+                if (b.Y.Y < .97f) continue; float thick = .14f + .16f * Hash(caps.Count, 61); var at = b.At + b.Y * (b.Half.Y - .04f); caps.Add(new(new(b.X.X * b.Half.X * .97f, b.X.Y * b.Half.X * .97f, b.X.Z * b.Half.X * .97f, 0, b.Y.X * thick, b.Y.Y * thick, b.Y.Z * thick, 0, b.Z.X * b.Half.Z * .97f, b.Z.Y * b.Half.Z * .97f, b.Z.Z * b.Half.Z * .97f, 0, at.X, at.Y, at.Z, 1), new(.3f, 0, 0, 1)));
+            }
+            _drawn.Add(new(Cap(), [.. caps]) { Id = "tower-caps", StaticTransforms = true });
         }
         // The one band of carvings. It climbs with the ramp, as high as two men, and what stands on it is larger than life.
         if (Relief.Band("story", 2, 210 / 3.4f, "coming") is { } carved)
@@ -169,6 +208,6 @@ internal sealed class RoundTower : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Vector3.Distance(sight.Eye, T) > 90) return; foreach (var batch in _drawn) scene.Batches.Add(batch); for (int i = 0; i < 3; i++) SledgeLook.Still(scene, Matrix4x4.CreateRotationY(.06f * (i - 1)) * Matrix4x4.CreateTranslation(Stand(i)), Loads[i]); _rubble.Draw(scene, () => DeepFinish.Stone(new(.5f, 0, .4f, 0), .2f, 0, "slate"));
+        if (Vector3.Distance(sight.Eye, T) > 75) return; _ways.Draw(scene, world, sight); foreach (var batch in _drawn) scene.Batches.Add(batch); for (int i = 0; i < 3; i++) SledgeLook.Still(scene, Matrix4x4.CreateRotationY(.06f * (i - 1)) * Matrix4x4.CreateTranslation(Stand(i)), Loads[i]); _rubble.Draw(scene, () => DeepFinish.Stone(new(.5f, 0, .4f, 0), .2f, 0, "slate"));
     }
 }
