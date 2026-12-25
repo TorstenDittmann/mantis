@@ -16,7 +16,7 @@ A clean checkout has every still and clip on the home page. The game pages and t
 
 ## Pages
 
-The pages under `src/routes/(site)` share the light design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
+The pages under `src/routes/(site)` share the dark design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
 
 ## Generate the full site
 
@@ -31,6 +31,19 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
 The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+
+## Deploy with orch
+
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it when a push to main changes files in `website/`. Changes to the guides in `docs/`, the samples or the engine go out with the next deploy. Run the workflow by hand to publish them sooner. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
+
+To deploy from your own computer, generate the full site first. Then run these commands in `website/`. `orch deploy` uploads whatever is in `build/` to your current orch target.
+
+```sh
+orch validate
+orch deploy --wait
+```
+
+`orch app history mantis-site` lists the deployed revisions and `orch rollback mantis-site REVISION` returns to one.
 
 ## The Bridge Wakes
 
@@ -81,27 +94,23 @@ The first command tests the actual controls, clock, audio, replay, shot studies 
 
 The home page uses stills and short clips of the samples, drawn by the native renderer. Scale them down and save them as WebP in `static/images/` or as MP4 in `static/previews/`.
 
+[clips.cs](clips.cs) records every clip except `tornado.mp4` at 1080p and encodes it. It holds the sample, seed, ticks and camera of each one. On a computer with a graphics card, build the CLI and name the clips to record, for example `dotnet run website/clips.cs -- castle race`.
+
 | Files | Sample | Seed and ticks | Preset and size |
 | --- | --- | --- | --- |
 | `knight`, `knight-small` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=pass`, `OATH_EYE=0.14,-14.55,167.6:-1.51,-13.15,157.9:42`, tick 60 | cinematic, 3360 × 1440 |
 | `knight-tall` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=pass`, `OATH_EYE=0,-14.5,168.2:1.04,-15.2,158.3:62`, tick 60 | cinematic, 1080 × 1620 |
 | `square-daylight`, `square-sunset`, `square-rain` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, tick 1700 | standard, 2560 × 1440 |
 | `fire` | [Tinderbox](../samples/Tinderbox) | Seed 0, tick 344 | cinematic, 960 × 600 |
-| `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 823, stride 2 | cinematic, 1920 × 1080 |
 | `water` | [Tidewater](../samples/Tidewater) | Seed 0, tick 2260 | standard, 960 × 600 |
-| `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2739, stride 2 | cinematic, 1920 × 1080 |
 | `physics` | [Overland](../samples/Overland) | Seed 0, tick 1010 | standard, 960 × 600 |
-| `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1489, stride 2 | cinematic, 1920 × 1080 |
-| `Pelagic.mp4`, `Ornithopter.mp4` | [Pelagic](../samples/Pelagic), [Ornithopter](../samples/Ornithopter) | Seed 0, ticks 0 to 599 | cinematic, 1920 × 1080 |
-| `day.mp4`, `sunset.mp4`, `rain.mp4` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, ticks 1500 to 1979, stride 2 | cinematic, 1920 × 1080 |
-| `Cloth.mp4` | [First Light](../samples/FirstLight) | Seed 0, ticks 640 to 1119, stride 2 | cinematic, 1920 × 1080 |
-| `tornado.mp4` | [Touchdown](../samples/Touchdown) | The 1080p film from 0.7 to 29 seconds, without its fades | 1920 × 1080 at 60 frames |
+| `tornado.mp4` | [Touchdown](../samples/Touchdown) | The 1080p film from 0.7 to 29 seconds, without its fades, encoded from the original file at up to 14 Mbit/s | 1920 × 1080 at 60 frames |
 | `destruction` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=hall`, `OATH_BREAK=2,4`, `OATH_EYE=3,3.4,-52:-5,7,-70:54`, tick 210 | cinematic, 1280 × 800 |
 | `oathbreaker`, `oathbreaker-side` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=throne`, tick 1310, without the black bars and the subtitle | cinematic, 2560 × 1440 |
 | `spanbreaker` | [Spanbreaker](../samples/Spanbreaker) | Seed 0, tick 9160 | cinematic, 1920 × 1080 |
 | `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |
 
-`voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips in the table are frames from `mantis sequence`, drawn on software Vulkan and encoded with x264.
+`voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. `ob-castle` is a frame of `castle.mp4`.
 
 ## Credits
 
