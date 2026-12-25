@@ -69,6 +69,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
                 if (eats > .12f && _tick % 6 == 0) rig.Chips(world, Rod == 0 ? Share > .5f ? 1 : 0 : Rod == 1 ? 1 : 2, eats); if (_tick % 21 == 0 && Bind > .3f) world.Say("creak", bar, Vector3.UnitY, Bind, "drill", "steel");
                 if (Bind >= 1) { Stalls++; Weight = 0; rig.Rev = 0; rig.Shakes = 2.4f; world.Say("stall", bar, Vector3.UnitY, 1, "hero", "drill"); world.Say("engine-off", rig.Engine, Vector3.UnitY, 1, "drill"); world.Say("wrench", bar, Vector3.UnitY, 1, "hero", "bar"); rig.Rattle(world); hero.Stumble(.7f, .9f); hero.Feel.Push(new(.06f, -.03f, .03f), new(.03f, -.16f, .16f)); _give = 0; Go(Phase.Stuck); break; }
                 if (Rod == rods - 1 && Share > .88f) { rig.Rev = 1.7f; rig.Shakes = 1.6f; world.Say("drop", rig.At(0, .1f, 0), -Vector3.UnitY, 1.4f, "drill", "hollow"); world.Say("clatter", rig.At(0, .2f, 0), Vector3.UnitY, 1, "drill", "steel"); hero.Feel.Push(new(0, -.12f, -.05f), new(-.16f, .02f, .03f)); hero.Stumble(.5f, .6f); Go(Phase.Through); break; }
+                if (Weight > .05f && _tick % 6 == 0) world.Say("bores", rig.At(0, .2f, 0), Vector3.UnitY, Weight, "drill");
                 if (Share >= 1) { Rod++; Weight = Bind = 0; world.Say("click", bar, Vector3.UnitY, 1, "hero", "clutch"); Go(Phase.Raise); }
                 break;
             case Phase.Stuck:

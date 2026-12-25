@@ -163,6 +163,7 @@ internal sealed class Derrick : Place
     public override void Tick(World world)
     {
         (_wasYoke, _wasTurned, _wasWheel, _wasAside) = (Yoke, Turned, Wheel, Aside); Turned += Rev * .16f; Wheel += Rev * .21f; Shakes *= .93f; if (_puffs.Count > 30) _puffs.RemoveRange(0, 10);
+        if (Rev > .06f && world.Tick % 6 == 0) world.Say("chug", Engine + Shift(Aside) + new Vector3(0, .6f, 0), Vector3.UnitY, Rev * .5f, "drill");
         if (Rev > .3f && world.Tick % 9 == 0) Puff(world, Smoke, Engine + Shift(Aside) + new Vector3(.54f, 1.05f, .02f));
         if (Wire.Count > 0 && End is { } end && Length(end - Wire[^1]) > .45f && Wire.Count < 120) Wire.Add(_level.Floor(end + new Vector3(0, .5f, 0)) + new Vector3(0, .015f, 0));
     }
