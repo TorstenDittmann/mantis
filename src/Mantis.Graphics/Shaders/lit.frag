@@ -165,6 +165,7 @@ VARY(3) flat in vec4 turn0;
 VARY(4) flat in vec4 turn1;
 VARY(5) flat in vec4 turn2;
 float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 point);
+float impostorFront();
 vec4 albedo;
 vec2 coord;
 vec3 world, surfaceNormal;
@@ -2032,8 +2033,12 @@ void main() {
 #elif defined(MAPPED) || defined(CUSTOM) || defined(IMPOSTOR)
 #ifdef IMPOSTOR
     vec3 local, facing;
+    // A program that writes its depth is tested after it ran. So look here for what the depth prepass found, or every
+    // tree behind a hill or another tree lights all its pixels.
+    float nearest = reflectionData[3].z > .5 ? texelFetch(sceneDepth, ivec2(gl_FragCoord.xy), 0).r : 0.;
+    if (impostorFront() < nearest) discard;
     // The depth prepass keeps pixels from .5. Never leave out one of those here.
-    if (impostorAt(albedo.rgb, facing, bakedMaterial, local) < .49) discard;
+    if (impostorAt(albedo.rgb, facing, bakedMaterial, local) < .49 || gl_FragDepth < nearest) discard;
     albedo = vec4(albedo.rgb * instanceTint, 1.);
     mat3 turn = mat3(turn0.xyz, turn1.xyz, turn2.xyz);
     world = vec3(turn0.w, turn1.w, turn2.w) + turn * (impostorCenter.xyz + local) + swayed;

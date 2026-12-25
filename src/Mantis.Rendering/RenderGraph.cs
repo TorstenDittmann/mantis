@@ -147,15 +147,17 @@ public static class RenderGraph
     public static bool DepthCoversOpaque(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        // Occlusion and reflections need every opaque surface too.
-        if (scene.HierarchicalDepth || scene.Atmosphere != null || scene.DepthOfField != null || scene.AmbientOcclusion != null
-            || scene.Reflections != null || scene.Resolve != null) return true;
+        if (SettingsCoverOpaque(scene)) return true;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
             if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
                 && (batch.Passes & RenderPass.Transparent) != 0 &&
                 batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0) return true;
         return false;
     }
+
+    // Those reasons that do not come and go with a batch. Occlusion and reflections need every opaque surface too.
+    internal static bool SettingsCoverOpaque(Scene scene) => scene.HierarchicalDepth || scene.Atmosphere != null
+        || scene.DepthOfField != null || scene.AmbientOcclusion != null || scene.Reflections != null || scene.Resolve != null;
 
     public static RenderPlan ForScene(Scene scene)
     {

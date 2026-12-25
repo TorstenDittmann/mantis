@@ -77,6 +77,24 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
 // How far from the card towards the eye the point of this pixel lies. 0 is the card and 1 the eye.
 float cardLift;
 float impostorLift() { return cardLift; }
+float impostorDepth(float lift) {
+    // Depth is far + near / w, and w shrinks evenly on the way to the eye.
+    return cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + (gl_FragCoord.z - cardEye.w) / (1. - lift), 0., 1.);
+}
+// A depth that no point of this pixel is nearer than, found without reading a view. No view shows a point nearer than
+// the front of its drawing, and impostorAt takes an average of them.
+float impostorFront() {
+    vec3 ray = cardEye.xyz - cardPoint;
+    float range = length(ray), reach = -1e9;
+    for (int i = 0; i < 3; i++) {
+        vec4 view = i == 0 ? view0 : i == 1 ? view1 : view2;
+        if (view.w <= 0.) continue;
+        float deep = impostorCenter.w * length(view.xz) + impostorShape.x * view.y;
+        reach = max(reach, (deep - dot(cardPoint, view.xyz)) / max(dot(ray / range, view.xyz), .3));
+    }
+    // The rest is for rounding.
+    return min(impostorDepth(min(reach / range, .95)) * 1.0001, 1.);
+}
 // Returns the coverage. The point is relative to the center of the box, before the instance's transform. Writes the
 // depth of that point, so that neighbors meet where their leaves do and not along the line where their cards cross.
 float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 point) {
@@ -98,8 +116,7 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     material = sum.material * share;
     point = cardPoint + toward * (sum.reach * share);
     cardLift = min(sum.reach * share / range, .95);
-    // Depth is far + near / w, and w shrinks evenly on the way to the eye.
-    gl_FragDepth = cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + (gl_FragCoord.z - cardEye.w) / (1. - cardLift), 0., 1.);
+    gl_FragDepth = impostorDepth(cardLift);
 #ifdef IMPOSTOR
     // The camera depth holds the same point. Rounding in another program must not hide it.
     gl_FragDepth = min(gl_FragDepth * 1.000001, 1.);

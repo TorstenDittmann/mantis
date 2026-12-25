@@ -36,7 +36,8 @@ internal enum UnusedFeatures
 public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
-    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false)
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false,
+        bool KeepsDepth = false)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -64,6 +65,7 @@ public partial class GpuHost
         if (variant.LayeredSun) names = names.Append("MovingSunShadows");
         if (variant.Lightmap) names = names.Append("Lightmap");
         if (variant.Dissolve) names = names.Append("Dissolve");
+        if (variant.KeepsDepth) names = names.Append("DepthDrawnBefore");
         string kept = string.Join(" + ", names);
         return kept.Length == 0 ? "no features" : kept;
     }
@@ -156,16 +158,24 @@ public partial class GpuHost
         : m.Hair != null ? UnusedFeatures.Fiber : m.Scatter != default ? UnusedFeatures.Scatter : UnusedFeatures.None;
 
     // Remember how to rebuild a program with another feature set or sun texture layout.
-    private void RegisterSpecializable(nint pipeline, Func<ShaderVariant, nint> create) =>
+    private void RegisterSpecializable(nint pipeline, Func<ShaderVariant, nint> create, bool cutsOut = false)
+    {
         _specializable[pipeline] = create;
+        if (cutsOut) _pool.CutsOut.Add(pipeline);
+    }
 
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
     // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
     // Depth and motion programs only have a copy for instances that dissolve.
+    // A program that leaves pixels out and writes depth is tested after it ran, at least on some graphics cards. Drawn
+    // says that the prepass has the depth of this draw, so its copy only compares and hidden pixels cost no light.
     private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false,
-        UnusedFeatures keep = UnusedFeatures.None)
+        UnusedFeatures keep = UnusedFeatures.None, bool drawn = false)
     {
-        var variant = (depth ? default : _variant) with { Lightmap = lightmap, Dissolve = dissolve };
+        var variant = (depth ? default : _variant) with
+        {
+            Lightmap = lightmap, Dissolve = dissolve, KeepsDepth = drawn && (dissolve || _pool.CutsOut.Contains(pipeline))
+        };
         variant = variant with { Unused = variant.Unused & ~keep };
         if (variant == default) return pipeline;
         if (!_specializable.TryGetValue(pipeline, out var create))
@@ -218,6 +228,7 @@ public partial class GpuHost
     {
         if (_specializable.Remove(pipeline))
         {
+            _pool.CutsOut.Remove(pipeline);
             foreach (var key in _specialized.Keys.Where(k => k.Pipeline == pipeline).ToList())
             {
                 ReleaseGPUGraphicsPipeline(_device, _specialized[key]);
