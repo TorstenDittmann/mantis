@@ -14,7 +14,7 @@ namespace MantisProject.Island;
 internal static class Ahead
 {
     public const string File = "Baked/island.ahead";
-    private const int Version = 14, Left = -1152, Back = -704, Columns = 1536, Rows = 1504, Low = -48;
+    private const int Version = 16, Left = -1152, Back = -704, Columns = 1536, Rows = 1504, Low = -48;
     private const float Fine = 128;
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private readonly record struct Tree(float X, float Z, ushort Foot, Half Radius, Half Height, Half Red, Half Green, Half Blue, ushort Turn, ushort Rank);
