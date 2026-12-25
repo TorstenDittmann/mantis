@@ -24,7 +24,7 @@ internal static class BirdLook
     [ModuleInitializer]
     internal static void Turntable()
     {
-        Add("bird", null, 0, true); Add("bird-walk", null, .8f, true); Add("bird-run", null, 2.4f, true); foreach (string act in (string[])["call", "fear", "sleep", "peck", "bite", "preen", "dead"]) Add("bird-" + act, act, 0, true); Add("penguin", null, 0, false); Add("penguin-walk", null, 1.0f, false);
+        Add("bird", null, 0, true); Add("bird-walk", null, .8f, true); Add("bird-run", null, 2.4f, true); foreach (string act in (string[])["call", "fear", "sleep", "peck", "bite", "preen", "dead"]) Add("bird-" + act, act, 0, true); Add("penguin", null, 0, false); Add("penguin-slip", "slip", 0, false); Add("penguin-bow", "bow", 0, false); Add("penguin-walk", null, 1.0f, false);
         static void Add(string name, string? act, float pace, bool blind)
         {
             BirdMotion? motion = null; SkinPose? pose = null; int done = 0; Show.Add(name, (scene, tick) =>
