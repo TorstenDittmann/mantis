@@ -34,7 +34,7 @@ internal sealed class SledgeLook
         Make(); if (Goods.TryGetValue(name, out var old)) return old; Shape wood = new(), iron = new(), cloth = new(), dark = new(), cord = new(), tin = new(); uint seed = (uint)name.Sum(c => c);
         switch (name)
         {
-            case "dynamite": Arkham.Crate(wood, iron, new(0, .15f, 0), new(.52f, .30f, .44f), Quaternion.Identity, seed); wood.Tone = new(1.6f, .35f, .2f, 1); foreach (int s in (ReadOnlySpan<int>)[-1, 1]) wood.Box(new(0, .15f, s * .222f), new(.36f, .07f, .006f)); break;
+            case "dynamite": Arkham.Crate(wood, iron, new(0, .15f, 0), new(.52f, .30f, .44f), Quaternion.Identity, seed); break;
             case "fuel": for (int k = 0; k < 2; k++) { tin.Tone = new(1.5f, .55f, .3f, 1); var m = new Vector3((k - .5f) * .27f, .17f, 0); tin.Box(m, new(.25f, .34f, .36f)); tin.Box(m + new Vector3(0, .18f, 0), new(.21f, .015f, .32f)); iron.Tube([m + new Vector3(0, .17f, -.1f), m + new Vector3(0, .23f, -.08f), m + new Vector3(0, .23f, .08f), m + new Vector3(0, .17f, .1f)], _ => .008f, 6); iron.Tube(m + new Vector3(.07f, .17f, .12f), m + new Vector3(.07f, .21f, .12f), .022f, 10); } break;
             case "rifle": Arkham.Crate(wood, iron, new(0, .10f, 0), new(.30f, .20f, 1.15f), Quaternion.Identity, seed); break;
             case "food": Bag(cloth, cord); break;
@@ -61,7 +61,8 @@ internal sealed class SledgeLook
     private static (string Text, float Size, Matrix4x4 At)[] Marks(string name)
     {
         static Matrix4x4 Side(float x, float y, float z, float turn = 0) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, y, z);
-        return name switch { "dynamite" => [("DYNAMITE", .062f, Side(0, .165f, .2235f)), ("HANDLE WITH CARE", .026f, Side(0, .115f, .2235f)), ("DYNAMITE", .062f, Side(0, .165f, -.2235f, MathF.PI))], "rifle" => [("M.U.A.E.", .055f, Side(.1535f, .105f, .22f, MathF.PI / 2)), ("ARKHAM MASS.", .034f, Side(.1535f, .085f, -.22f, MathF.PI / 2)), ("M.U.A.E.", .055f, Side(-.1535f, .105f, 0, -MathF.PI / 2))], "wireless" => [("WIRELESS", .058f, Side(0, .235f, .2135f)), ("THIS SIDE UP", .032f, Side(0, .175f, .2135f)), ("WIRELESS", .058f, Side(0, .235f, -.2135f, MathF.PI))], _ => [] };
+        static Matrix4x4 Top(float x, float y, float z, float turn = 0) => Matrix4x4.CreateRotationX(-MathF.PI / 2) * Side(x, y, z, turn);
+        return name switch { "dynamite" => [("DYNAMITE", .066f, Top(0, .2965f, .03f)), ("M.U.A.E.", .040f, Top(0, .2965f, .12f)), ("DYNAMITE", .062f, Side(0, .165f, .2262f)), ("HANDLE WITH CARE", .026f, Side(0, .115f, .2262f)), ("DYNAMITE", .062f, Side(0, .165f, -.2262f, MathF.PI))], "rifle" => [("M.U.A.E.", .070f, Top(.02f, .1965f, .37f, MathF.PI / 2)), ("RIFLES", .070f, Top(.02f, .1965f, -.37f, MathF.PI / 2)), ("M.U.A.E.", .055f, Side(.1562f, .105f, .22f, MathF.PI / 2)), ("ARKHAM MASS.", .034f, Side(.1562f, .085f, -.22f, MathF.PI / 2)), ("M.U.A.E.", .055f, Side(-.1562f, .105f, 0, -MathF.PI / 2))], "wireless" => [("WIRELESS", .058f, Side(0, .235f, .2162f)), ("THIS SIDE UP", .032f, Side(0, .175f, .2162f)), ("WIRELESS", .058f, Side(0, .235f, -.2162f, MathF.PI))], _ => [] };
     }
     private static Mesh Stencil(string text, float size, Matrix4x4 at) { var flat = Solid.Text(text, Stock.Core.Font("story_text"), size, .0005f, centered: true, curveSteps: 2).With(new PbrMaterial(new(.012f, .012f, .014f, 1), 0, .85f)); return new([.. flat.Vertices.Select(v => v with { Position = Vector3.Transform(v.Position, at), Normal = Vector3.TransformNormal(v.Normal, at) })], flat.Indices) { Material = flat.Material }; }
     public static void Good(Scene scene, string name, Matrix4x4 at) { foreach (var part in Good(name)) scene.Batches.Add(new(part, [new(at, Vector4.One)]) { Id = "load" }); }
