@@ -26,7 +26,7 @@ internal sealed partial class Likeness
             // Small children look alike, and so do some cousins.
             Name = name; Made = Face_(name); string card = Card(name); var maps = Later.Of(card).Scene(card).Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
             var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); var soaked = new Vector4(hair.AsVector3() * .62f, .23f); var dull = new Vector4(grey.AsVector3() * .62f, grey.W); Drenched = (Locks_.With("tone", soaked).With("grey", dull), Hair.With("tone", soaked).With("grey", dull)); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(skin, Years(name))); Breast = Palms.With("tone", new Vector4(skin * new Vector3(.99f, 1.08f, 1.17f), .12f)); Skin = Skin.With("flesh", new Vector4(skin, 1));
-            if (name == "dokai") Skin = Skin.With("scalp", new Vector4(.150f, .135f, .125f, .42f)); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
+            if (name == "frozen") Skin = Skin.With("look", new Vector4(1.10f, 1.50f, 2.05f, 1)); if (name == "dokai") Skin = Skin.With("scalp", new Vector4(.150f, .135f, .125f, .42f)); Heads = [.. Enumerable.Range(0, 9).Select(i => Made_(i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
         }
     }
     private static readonly Dictionary<string, Model> Models = [];
@@ -66,6 +66,8 @@ internal sealed partial class Likeness
         ["tome"] = (new(.085f, .080f, .075f, .48f), new(.64f, .63f, .60f, 1.20f), new(.480f, .300f, .200f)),
         ["sango"] = (new(.026f, .016f, .010f, .46f), new(.10f, .09f, .08f, -.60f), new(.48f, .295f, .192f)),
         ["umi"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.46f, .275f, .176f)),
+        // One who froze on the pass road. Only his head is made here.
+        ["frozen"] = (new(.020f, .017f, .015f, .50f), new(.60f, .64f, .68f, .35f), new(.36f, .33f, .34f)),
         ["yuki"] = (new(.0075f, .0085f, .0125f, .28f), new(.10f, .09f, .08f, -.60f), new(.66f, .61f, .62f)),
         ["koyuki"] = (new(.013f, .010f, .009f, .42f), new(.10f, .09f, .08f, -.60f), new(.56f, .362f, .255f)),
         ["kuzuha"] = (new(.012f, .010f, .010f, .32f), new(.40f, .39f, .38f, -.20f), new(.640f, .470f, .370f))
@@ -117,6 +119,7 @@ internal sealed partial class Likeness
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
+        ["frozen"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
         // The guest who asks for cold water. Her robe has no pattern, and its hem lies on the snow.
         ["yuki"] = new(false, 1.10f, new(.60f, .63f, .68f, .55f), new(.62f, .65f, .70f, 0), new(3, .040f, .10f, .2f), new(.55f, .58f, .64f, .60f), .94f, .95f, .96f, 1.03f),
         ["koyuki"] = new(false, .73f, new(.200f, .042f, .034f, .86f), new(.44f, .30f, .25f, 0), new(4, .026f, .6f, 0), new(.07f, .10f, .15f, .80f), 1.0f, 1.26f, 1.03f, .97f, "hood"),
@@ -127,7 +130,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "shichi" => "genzo", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "shichi" => "genzo", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";

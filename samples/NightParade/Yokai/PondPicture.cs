@@ -48,7 +48,7 @@ internal sealed class PondPicture
             canvas.Lights.Add(LocalLight.Point(shell - toward * .9f + new Vector3(0, 1.5f, 0), pale * .55f, 3.8f, false) with { Falloff = 1.3f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(Ground.On(MillPond.Knoll) + new Vector3(-.7f, 2.4f, -.8f), pale * .26f, 5, false) with { Falloff = 1.3f, Scatter = 0 });
         }
         var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
-        _drift.Things(canvas, _water, risen); _drift.Draw(canvas);
+        _drift.Things(canvas, _water, risen, w.Tick); _drift.Draw(canvas);
         // Only the flood churns. By day the pond is still, and foam on it would look like spilt milk.
         var look = risen > .05f ? Stirred : Brown; if (_drawn.Sea != look) _drawn.Sea = _drawn.Rivers = look;
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];

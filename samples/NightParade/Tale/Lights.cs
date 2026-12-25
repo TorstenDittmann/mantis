@@ -47,6 +47,15 @@ internal static class Lights
         }
         if (all.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. all]));
     }
+    /// <summary>The one that has left the line. It is seen from much further, and it does not go anywhere.</summary>
+    public static void Stray(ProjectGame w, Canvas canvas)
+    {
+        if (!Parting.Strays(w)) return; float dark = Math.Clamp(MathF.Max((w.Hour - 14.6f) * .7f, (6 - w.Hour) * 2), 0, 1); if (dark <= 0) return;
+        var at = Parting.Sign; float t = canvas.Time; at.Y += .5f * MathF.Sin(t * .9f); var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(.7f, far * .026f); var out_ = to / far; var side = Unit(Vector3.Cross(Vector3.UnitY, out_)); var up = Vector3.Cross(out_, side);
+        canvas.Scene.Batches.Add(new(Flame, [new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, out_.X, out_.Y, out_.Z, 0, at.X, at.Y, at.Z, 1), new(dark * Strength(canvas), .37f, 0, 1))]));
+    }
+    /// <summary>Eyes that are used to the dusk see a flame weaker than at night, so it burns brighter then.</summary>
+    private static float Strength(Canvas canvas) { return Math.Clamp(26 * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .8f, 40); }
     private static Mesh Flame => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X - .5f, q.Y - .5f, 0), Vector3.UnitZ, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
         { Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("tale_ember").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Add, Fog = false }) };
 }

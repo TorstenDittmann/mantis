@@ -3,6 +3,16 @@
 vec2 turned(vec2 p) { return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
 // A second, turned and larger copy takes over with distance and hides that a picture repeats. A macro, because a function cannot take a texture on every backend.
 #define TILE(map, p, size) mix(texture(map, (p) / size), texture(map, turned(p) / (size * 3.7)), .22 + .5 * far)
+vec3 chance(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+// What lies on the floor, one piece in each cell: the slope of its surface, how much it covers, and its own number.
+vec4 needle(vec2 p, float cell, float blur) {
+    vec2 q = p / cell, id = floor(q); vec3 own = chance(id); vec2 f = q - id - .5 - .16 * (own.yz - .5); float turn = own.x * 6.283; vec2 to = vec2(cos(turn), sin(turn)); float along = dot(f, to), off = dot(f, vec2(-to.y, to.x)) + (own.y - .5) * 1.3 * along * along, wide = .030 + blur / cell;
+    float cover = (1. - smoothstep(wide * .55, wide, abs(off))) * (1. - smoothstep(.36, .42, abs(along))) * step(.22, own.z) * min(1., .030 / wide * 1.4); return vec4(vec2(-to.y, to.x) * clamp(off / wide, -1., 1.) * .9, cover, own.y);
+}
+vec4 leaf(vec2 p, float cell, float blur) {
+    vec2 q = p / cell, id = floor(q); vec3 own = chance(id + 71.); vec2 f = q - id - .5 - .24 * (own.yz - .5); float turn = atan(f.y, f.x) + own.x * 6.283, r = length(f), lobe = .21 * (.45 + .55 * abs(cos(turn * 2.5))) * (1. + .28 * cos(turn)) * mix(.8, 1.25, own.z), soft = .012 + blur / cell;
+    float vein = 1. - smoothstep(.0, .10, abs(sin(turn * 2.5))) , cover = (1. - smoothstep(lobe - soft, lobe + soft, r)) * step(.45, own.y); return vec4((own.xz - .5) * .9 + f * 1.6 + .25 * vein * vec2(-f.y, f.x), cover, own.z);
+}
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), far = smoothstep(6., 45., away); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
@@ -24,16 +34,31 @@ void surface(inout Surface s, SurfaceInput i) {
     b.rgb *= mix(vec3(.62, .72, .55), vec3(1.10, 1.05, .72), fine);
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
     float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
+    vec3 laid = vec3(0.); float hides = 0.;
     // The slope of the heights bends the light. A few steps beside the place are smoother than the difference between two pixels.
     if (far < .99) {
         const float q = .0045; vec2 x = vec2(q, 0.), z = vec2(0., q);
         vec3 at = vec3(texture(litter, p.xz / 1.25).a, texture(mossy, p.xz / 1.1).a, texture(shingle, p.xz / 1.8).a), ax = vec3(texture(litter, (p.xz + x) / 1.25).a, texture(mossy, (p.xz + x) / 1.1).a, texture(shingle, (p.xz + x) / 1.8).a), az = vec3(texture(litter, (p.xz + z) / 1.25).a, texture(mossy, (p.xz + z) / 1.1).a, texture(shingle, (p.xz + z) / 1.8).a);
-        vec3 deep = vec3(.013 * (blend.x + .3 * blend.z), .028 * blend.y, .045 * blend.w) / q; vec2 dent = vec2(0.);
+        vec3 deep = vec3(.0045 * (blend.x + .3 * blend.z), .009 * blend.y, .045 * blend.w) / q; vec2 dent = vec2(0.);
         if (way > .6) {
             vec2 st = i.instance.zw + p.xz * i.instance.xy; const float r = .30; vec4 sx = texture(weights, st + vec2(r, 0.) * i.instance.xy), sz = texture(weights, st + vec2(0., r) * i.instance.xy);
             dent = .055 * 2. * side / .050 * rut * vec2(sx.z - way, sz.z - way) / r;
         }
-        s.normal = normalize(i.normal - (1. - far) * vec3(dot(ax - at, deep) + dent.x * blend.z, 0., dot(az - at, deep) + dent.y * blend.z));
+        // The floor rises and sinks a hand high from step to step. That is what the low sun finds, and not every crumb.
+        float bare = (1. - blend.w) * (1. - .7 * blend.z), lies = cloud(p.xz * 1.15 + 31.); vec2 swell = .062 * bare * vec2(cloud((p.xz + vec2(.12, 0.)) * 1.15 + 31.) - lies, cloud((p.xz + vec2(0., .12)) * 1.15 + 31.) - lies) / .12;
+        vec2 lean = vec2(dot(ax - at, deep), dot(az - at, deep)); high = mix(high, .35 + .9 * lies, .35 * bare);
+        float close_ = 1. - smoothstep(6., 15., away), floor_ = smoothstep(.10, .45, blend.x + .45 * blend.z + .42 * blend.y) * (1. - blend.w) * close_ * (1. - smoothstep(.22, .45, dot(i.color.rgb, vec3(.33))));
+        if (floor_ > .01) {
+            float blur = away * .0011, heap = smoothstep(.30, .62, cloud(p.xz * .9 + 41.) + .25 * (fine - .5)); vec2 g = p.xz, k = turned(g) + 3.7;
+            // Needles in three layers, the lower ones darker, and here and there a leaf of last year over them.
+            vec4 n1 = needle(g, .058, blur), n2 = needle(k, .047, blur), n3 = needle(turned(k) + 9.1, .066, blur), l1 = leaf(k * 1. + 1.3, .155, blur), l2 = leaf(turned(k) + 5.2, .21, blur);
+            float thick = floor_ * mix(.55, 1., heap); vec3 old = mix(vec3(.105, .050, .022), vec3(.36, .185, .078), n1.w);
+            float c3 = n3.z * thick * .75, c2 = n2.z * thick * .9, c1 = n1.z * thick; laid = mix(vec3(.060, .030, .015), mix(vec3(.12, .055, .022), vec3(.27, .135, .055), n2.w), c2); laid = mix(laid, old, c1); hides = 1. - (1. - c3) * (1. - c2) * (1. - c1);
+            lean = mix(mix(lean, n2.xy * .5, c2), n1.xy * .6, c1);
+            float o = l1.z * floor_ * smoothstep(.42, .60, cloud(p.xz * .7 + 13.)), u = l2.z * floor_ * smoothstep(.46, .62, cloud(p.xz * .55 + 29.)); laid = mix(laid, mix(vec3(.085, .032, .014), vec3(.30, .105, .035), l1.w) * (.8 + .4 * grain), o); laid = mix(laid, mix(vec3(.11, .060, .030), vec3(.22, .115, .045), l2.w) * (.8 + .4 * grain), u); hides = 1. - (1. - hides) * (1. - o) * (1. - u);
+            lean = mix(mix(lean, l1.xy * .55, o), l2.xy * .55, u); high = mix(high, .85, max(max(c1, o), u) * .7);
+        }
+        s.normal = normalize(i.normal - (1. - far) * vec3(lean.x + swell.x + dent.x * blend.z, 0., lean.y + swell.y + dent.y * blend.z));
     }
     // Steep ground is bare rock, with moss in its hollows.
     float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));
@@ -43,8 +68,8 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
-    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
-    s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
+    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); s.baseColor = mix(s.baseColor, laid, hides * (1. - steep)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
+    s.occlusion *= mix(mix(.58, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
     // Water runs off a slope. It stands only where the ground is almost level.
     s.puddles *= smoothstep(.975, .997, normalize(i.normal).y);
     // Seen from a distance the grass stands in front of the water between it. Only a trodden way shows it still.

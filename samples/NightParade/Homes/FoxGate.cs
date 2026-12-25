@@ -229,7 +229,7 @@ internal static class FoxGate
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 300) return; var at = Matrix4x4.CreateTranslation(Middle); // One part for each picture, from far away, so that nobody feels it.
-        if (far > 70 && (Built.Value.Any(h => h.Ahead()) || Left.Ahead() || Right.Ahead())) return;
+        if (far > 70 && (Built.Value.Any(h => h.Beside()) || Left.Beside() || Right.Beside())) return;
         foreach (var h in Built.Value) h.Draw(canvas, at);
         if (far < 60 && w.Fact("fox.end") != "killed") { bool back = Back(w); (back ? Home : Prints).Value.Draw(canvas); if (far < 32) (back ? HomeToes : Toes).Draw(canvas, at, RenderPass.Color); } if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
         // At night flames without lamps stand in the small gates, and each goes out when somebody is five steps away.
