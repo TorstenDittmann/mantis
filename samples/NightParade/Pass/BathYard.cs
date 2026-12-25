@@ -175,8 +175,11 @@ internal static class BathYard
             foreach (int k in (int[])[-1, 1]) m.Timber(Looks.Damp, foot + out_ * (.36f * k) + new Vector3(0, .10f, 0), foot + out_ * (.04f * k) + new Vector3(0, .62f, 0), .05f, .05f, along, new(.7f, .65f, .6f), .002f); fine.Lash(Looks.Rope, end + new Vector3(0, .02f, 0), Vector3.Normalize(along + new Vector3(0, .4f, 0)), .070f, .007f, 5); snow.Cap(end + new Vector3(0, .19f, 0), .085f, .10f, 20 + s);
         }
         m.Bamboo(Looks.Bamboo, a - along * .22f, b + along * .22f, .024f); m.Bamboo(Looks.Bamboo, a - along * .16f - new Vector3(0, .92f, 0), b + along * .16f - new Vector3(0, .92f, 0), .018f);
-        for (int i = 0; i < Towels; i++) if (i == Frozen) Board(m, fine, i); else Hanging(m, i);
+        for (int i = 0; i < Towels; i++) if (i != Frozen) Hanging(m, i);
     }
+
+    /// <summary>The eleventh towel: a board of ice, or when nobody comes any more who used it, a towel as the others.</summary>
+    internal static readonly House Eleventh = new("yunomori-eleventh", (m, fine, _) => Board(m, fine, Frozen), 14) { Casts = 0b0011 }, Dry = new("yunomori-dry", (m, _, _) => Hanging(m, Frozen), 14) { Casts = 0b0011 };
 
     /// <summary>Cotton, still warm. It hangs in soft folds over the rail, one end longer than the other, and each house has its own pattern.</summary>
     private static void Hanging(Maker m, int i)
