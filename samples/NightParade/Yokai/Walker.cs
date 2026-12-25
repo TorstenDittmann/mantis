@@ -22,6 +22,8 @@ internal sealed class Walker
     public readonly List<Print> Prints = [];
     /// <summary>You have stepped off the road and stand still, so there is room.</summary>
     public bool Room { get; private set; }
+    /// <summary>For how long nobody has been behind you.</summary>
+    public int Quiet { get; private set; } = 9999;
     public bool Here => Mood != WalkerMood.None;
 
     private readonly List<Vector3> _trail = []; private readonly float[] _pace = new float[Late];
@@ -44,7 +46,7 @@ internal sealed class Walker
     public void Tick(ProjectGame w)
     {
         var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore); if (moved > 2) { Reset(); return; }
-        if (_rest > 0) _rest--; if (Mood == WalkerMood.None && (w.Fact("walker") != "" || !Air.Dark(w) || w.Rival != null || _rest > 0)) { _walked = 0; return; }
+        Quiet = Here ? 0 : Quiet + 1; if (_rest > 0) _rest--; if (Mood == WalkerMood.None && (w.Fact("walker") != "" || !Air.Dark(w) || w.Rival != null || w.Running != null || _rest > 0)) { _walked = 0; return; }
         Ticks++; float late = _pace[_tick % Late]; _pace[_tick++ % Late] = moved; _still = moved < .004f ? _still + 1 : 0;
         if (_trail.Count == 0 || Far(_trail[^1], h.Feet) > .25f) { _trail.Add(h.Feet); if (_trail.Count > 100) _trail.RemoveAt(0); }
         var (s, off) = On(h.Feet); Room = Mood == WalkerMood.Behind && off is > 1.8f and < 7 && _still > 30;
