@@ -42,7 +42,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnCommand(PlayerCommand command)
     {
-        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
+        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.ByHand ? Studio.Hand((int)Tick) : Studio.Press(command, (int)Tick);
         _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); Look(_journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
@@ -67,6 +67,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private static readonly Lazy<Replay<PlayerCommand>> Tape = new(() =>
     {
         var game = new ProjectGame { Alone = false }; game.Reset(); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        if (Studio.ByHand) inputs.AddRange(Enumerable.Range(1, 3600).Select(i => new ScheduledInput<PlayerCommand>(i, default)));
         while (inputs.Count < 3600) { var command = Studio.Hands ? default : game._journey.Guide(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
         return new([.. inputs]);
     });

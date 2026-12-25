@@ -22,7 +22,7 @@ internal static class Hours
         // mountain. In the ice there is only blue shadow and a strip of cold light, and on top the wind has swept everything clear.
         [1] =
         [
-            new("floes", 0, 22, a => a with { Mist = .50f, Dark = .46f, Lid = .85f, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
+            new("floes", 0, 22, a => a with { Mist = .50f, Dark = .46f, Lid = .85f, Low = 0, Cloud = 1, SunHeight = 7, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
             new("hunt", 0, 4, _ => Crown), new("hunt", 14, 9, a => a with { Mist = .50f, Low = .45f }), new("hunt", 30, 7, a => a with { Mist = .34f, Low = .7f }), new("hunt", 44, 8, a => a with { Mist = .52f, Low = .4f }),
             // First the smoke lies down, then the light comes in under the clouds for as long as one needs to look up and see it.
             new("beach", 0, 5, a => a with { Mist = .16f, Low = .8f, Cloud = .88f, Lid = 1, Snow = 0, Dark = 0, SunHeight = 6.5f, SunWay = 118 }), new("beach", 5.1f, 12, a => a with { Mist = .12f, Cloud = .30f }), new("beach", 75, 30, a => a with { Dark = .30f, SunHeight = 5 }),

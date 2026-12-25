@@ -7,7 +7,7 @@ namespace MantisProject;
 /// <summary>The land of chapter 1: the black beach, the wall of ice two hundred feet high with the gully through it, and Mount Erebus smoking behind.</summary>
 internal sealed class Barrier : Place
 {
-    private TerrainGeometry? _ground; private readonly List<Mesh> _wall = []; private Mesh? _peak; private ParticleEmitter? _smoke; private Level _level = null!;
+    private TerrainGeometry? _ground; private readonly List<Mesh> _wall = []; private Mesh? _peak; private ParticleEmitter? _smoke, _plume; private Level _level = null!;
     /// <summary>The top of the volcano. It is 3800 metres high and sixteen kilometres away.</summary>
     public static readonly Vector3 Crater = new(6400, 3790, -15200);
 
@@ -122,12 +122,14 @@ internal sealed class Barrier : Place
             yield return .8f + .1f * strip / strips;
         }
         _peak = peak.Build(Looks.Land.With("span", new Vector4(700, 900, 260, 8)).With("tone", new Vector4(.30f, .28f, .28f, 0))).Drawn(); yield return .9f;
-        _smoke = new(new ParticleEffect { Capacity = 160, Rate = .55f, Lifetime = 230, Shape = ParticleShape.Sphere, ShapeSize = new(120), Direction = Vector3.Normalize(new(.35f, 1, .1f)), Spread = .16f, Speed = new(9, 14), Gravity = new(.012f, 0, .006f), Drag = .004f, Size = new(330, 460), SizeCurve = new(.35f, 1.0f, 1.9f, 3.0f), Opacity = new(.0f, .75f, .42f, 0), StartColor = new(.52f, .50f, .49f), EndColor = new(.80f, .80f, .82f), Look = ParticleLook.Puff }, 11, Crater - new Vector3(0, 60, 0), -300); yield return 1;
+        _plume = null; _smoke = new(new ParticleEffect { Capacity = 160, Rate = .55f, Lifetime = 230, Shape = ParticleShape.Sphere, ShapeSize = new(120), Direction = Vector3.Normalize(new(.35f, 1, .1f)), Spread = .16f, Speed = new(9, 14), Gravity = new(.012f, 0, .006f), Drag = .004f, Size = new(330, 460), SizeCurve = new(.35f, 1.0f, 1.9f, 3.0f), Opacity = new(.0f, .75f, .42f, 0), StartColor = new(.52f, .50f, .49f), EndColor = new(.80f, .80f, .82f), Look = ParticleLook.Puff }, 11, Crater - new Vector3(0, 60, 0), -300); yield return 1;
     }
 
+    // From the ship the ice hides all but its tip, and it should be the first thing that anybody sees of this land. So it stands taller there.
+    private const float Higher = 1.45f; private static float Rises(float z) => 1 + (Higher - 1) * South.Smooth(60, 150, z);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (_ground == null) return; _ground.AppendVisible(scene, 1920, 1080); var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) }; foreach (var wall in _wall) scene.Batches.Add(new(wall, still) { StaticTransforms = true, Id = "barrier" });
-        if (_bore != null) scene.Batches.Add(new(_bore, still) { StaticTransforms = true, Id = "barrier" }); if (_peak != null) scene.Batches.Add(new(_peak, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "erebus" }); if (_smoke != null) { _smoke.Advance(sight.Seconds); _smoke.Draw(scene); }
+        if (_bore != null) scene.Batches.Add(new(_bore, still) { StaticTransforms = true, Id = "barrier" }); if (_peak != null) { float tall = Rises(sight.Eye.Z); scene.Batches.Add(new(_peak, tall == 1 ? still : [new(Matrix4x4.CreateScale(1, tall, 1), Vector4.One)]) { StaticTransforms = tall == 1, Passes = RenderPass.Color, Id = "erebus" }); } if (_smoke != null) { var smoke = _smoke; if (Rises(sight.Eye.Z) > 1.3f) smoke = _plume ??= new(_smoke.Effect, 11, Crater * new Vector3(1, Higher, 1) - new Vector3(0, 60, 0), sight.Seconds - 300); smoke.Advance(sight.Seconds); smoke.Draw(scene); }
     }
 }

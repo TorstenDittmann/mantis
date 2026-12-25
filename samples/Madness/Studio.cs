@@ -20,6 +20,7 @@ namespace MantisProject;
 ///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
 ///   MAD_READ=list@60            read a loose paper from this tick on, see Story/Papers.cs
 ///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
+///   MAD_HAND=file                 play by hand from a terminal, see <see cref="Hand"/>
 ///   MAD_BACK=1200                with MAD_RUN, whoever flees looks over the shoulder for a second from this tick of the beat
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, and how much is in view, into a file when the picture is taken
 /// </summary>
@@ -81,6 +82,26 @@ internal static class Studio
         foreach (var (name, at) in Keys) if (tick >= at && tick < at + 4) command = name switch { "up" => command with { MoveY = 1 }, "down" => command with { MoveY = -1 }, "left" => command with { MoveX = -1 }, "right" => command with { MoveX = 1 }, _ => Button(command, Enum.Parse<PlayerButtons>(name, true), tick == at) };
         return command;
         static PlayerCommand Button(PlayerCommand c, PlayerButtons b, bool first) => c with { Held = c.Held | b, Pressed = first ? c.Pressed | b : c.Pressed };
+    }
+
+    /// <summary>
+    /// MAD_HAND=file plays what stands in the file, and waits for more lines at its end, so that one can look at the pictures and then decide. "end" stops it.
+    /// A line is SECONDS and then what the hands do for so long: w a s d, names of buttons such as interact or sprint, "look=30,-5" for degrees to the right and up. "1.5 w sprint look=20,0"
+    /// </summary>
+    public static bool ByHand => s_script != null;
+    private static readonly string? s_script = Read("HAND"); private static readonly List<PlayerCommand> Script = []; private static int s_lines;
+    public static PlayerCommand Hand(int tick)
+    {
+        while (Script.Count <= tick)
+        {
+            // Only whole lines count. Somebody may be writing just now.
+            string text = File.Exists(s_script!) ? File.ReadAllText(s_script!) : ""; string[] lines = text[..(text.LastIndexOf('\n') + 1)].Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            if (s_lines >= lines.Length) { Thread.Sleep(100); continue; } if (lines[s_lines] == "end") return default;
+            var words = lines[s_lines++].Split(' ', StringSplitOptions.RemoveEmptyEntries); int ticks = Math.Max(1, (int)(Number(words[0]) * 60)); var all = new PlayerCommand();
+            foreach (string word in words[1..]) if (word.StartsWith("look=")) { var turn = word[5..].Split(','); all = all with { LookX = Number(turn[0]) * Math.PI / 180 / ticks, LookY = Number(turn[1]) * Math.PI / 180 / ticks }; } else all = word switch { "w" => all with { MoveY = 1 }, "s" => all with { MoveY = -1 }, "a" => all with { MoveX = -1 }, "d" => all with { MoveX = 1 }, _ => all with { Held = all.Held | Enum.Parse<PlayerButtons>(word, true) } };
+            var before = Script.Count > 0 ? Script[^1].Held : 0; for (int i = 0; i < ticks; i++) Script.Add(i > 0 ? all : all with { Pressed = all.Held & ~before, Released = before & ~all.Held });
+        }
+        return Script[tick];
     }
 
     /// <summary>Say the cues of MAD_CUE, to see and hear an effect before anyone causes it.</summary>

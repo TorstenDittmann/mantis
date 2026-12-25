@@ -31,7 +31,7 @@ internal sealed class SeaLook(Sea sea)
             }
         }
         yield return .58f; foreach (var made in Breaker()) { (_swell, _foam) = made; yield return .585f; }
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar).Drawn(); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar).Drawn(); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar).Drawn(); yield return .59f; _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar).Drawn(); _bowl = Bowl().Drawn(); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
@@ -125,6 +125,14 @@ internal sealed class SeaLook(Sea sea)
         const int parts = 12; var swell = new Shape(); var foam = new Shape(); for (int k = 0; k < parts; k++) { int part = k; float Part(float u) => (part + u) / parts; swell.Sheet((w, v) => { float u = Part(w); return At(u, v, .07f * (FloeShape.Murk(new Vector2(u * 90, v * 14), 3, 102) - .5f)); }, 46, 40, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); foam.Sheet((u, v) => At(Part(u), v, White(Part(u), v)), 100, 52, (u, v) => new(Part(u) * 78, v * 5)); yield return (null, null); }
         static Mesh Skin(Shape shape, PbrMaterial skin) { var made = shape.Build(Looks.Tar); return new Mesh(made.Vertices, made.Indices) { Material = skin }.Drawn(); } yield return (Skin(swell, new PbrMaterial(new(.085f, .135f, .155f, 1), 0, .34f)), Skin(foam, new PbrMaterial(new(.66f, .71f, .75f, 1), 0, .95f)));
     }
+    private Mesh? _bowl;
+    // Deep below the eye, and close under the water far away.
+    private static Mesh Bowl()
+    {
+        (float Far, float Deep)[] rings = [(0, 5), (13, 5), (18, 3.6f), (26, 2.4f), (40, 1.7f), (80, 1.3f), (400, 1.3f), (9000, 1.3f)]; const int around = 48; var made = new Shape();
+        Vector3 At(int ring, int k) { var (s, c) = MathF.SinCos(k * MathF.Tau / around); return new(rings[ring].Far * c, -rings[ring].Deep, rings[ring].Far * s); }
+        for (int r = 1; r < rings.Length; r++) for (int k = 0; k < around; k++) made.Quad(At(r, k), At(r, k + 1), At(r - 1, k + 1), At(r - 1, k)); return made.Build(Looks.Tar);
+    }
     private readonly List<ParticleEmitter> _spray = []; private ParticleEmitter? _shore;
     private static readonly ParticleEffect Crest = new() { Capacity = 900, Rate = 520, Lifetime = new(.7f, 1.7f), Shape = ParticleShape.Box, ShapeSize = new(36, .12f, .5f), Direction = Vector3.Normalize(new(0, .9f, .45f)), Spread = .5f, Speed = new(.8f, 3.2f), Gravity = new(0, -4.4f, 0), Drag = .8f, Size = new(.5f, 1.5f), SizeCurve = new(.5f, 1, 1.5f, 2.1f), Opacity = new(.9f, .65f, .3f, 0), StartColor = new(.80f, .85f, .90f), EndColor = new(.74f, .80f, .86f), Look = ParticleLook.Puff, SoftDistance = .3f };
     private static readonly ParticleEffect Beach = Crest with { Rate = 330, ShapeSize = new(60, .15f, 1.2f), Speed = new(.6f, 2.6f), Size = new(.6f, 1.7f) };
@@ -147,7 +155,8 @@ internal sealed class SeaLook(Sea sea)
     {
         _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
         // The land ends some hundred metres out. Without ground below it the sea would take on the colour of the sky, because fog looks for what stands behind.
-        scene.Batches.Add(new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" });
+        // Mist does the same: it lies over the water as thick as over what stands behind it. So near the water the bed comes up to it, or whoever swims would stand out as a dark hole in white.
+        scene.Batches.Add(sight.Eye.Y > 14 ? new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" } : new(_bowl!, [new(Matrix4x4.CreateTranslation(sight.Eye.X, 0, sight.Eye.Z), Vector4.One)]) { Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
         _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); foreach (var floe in sea.Floes) if (known.Add(floe)) _cakes.Add(new(floe)); }
         foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe", Passes = gap < 48 ? RenderPass.Both : RenderPass.Color }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
