@@ -85,6 +85,14 @@ internal sealed class Fighter(Being me, Style style)
     /// <summary>It fights alone and to the end: when little is left of it, it does not run any more, and when it is beaten it drags itself away. One can let it go.</summary>
     public bool Duel { get => _duel; set { _duel = value; if (value) _calm = 400; } }
     private bool _duel;
+    /// <summary>The white is its cover. Hurt, it goes away in a gust. Then one hears it, and the next gust brings it back from that side.</summary>
+    public bool White { get => _hidden; set { _hidden = value; if (value) Be(Mood.Flee); } }
+    private bool _hidden;
+    private int _omen; private void Clatter(World world, float loud) => world.Say("knock", Me.Head, default, loud, Me.Id, "rings");
+    /// <summary>What it crawls to when it is beaten, instead of away. It lies down beside it and does nothing to anybody.</summary>
+    public Func<Vector3>? Wish { get; set; }
+    /// <summary>It has come to what it wanted.</summary>
+    public bool There { get; private set; }
     /// <summary>It is beaten and crawls. It dies if it is hit again.</summary>
     public bool Beaten { get; private set; }
     private bool Last => Duel && Me.Life < Me.Whole * .4f; private bool _feinted, _grabbed; private int _rounds;
@@ -148,7 +156,7 @@ internal sealed class Fighter(Being me, Style style)
                 if (Dazzled > 0 || !fray.Aimed(Me.Head, .95f) && _since > 40 || _since > 300) { _shielded = world.Tick + 420; Be(Mood.Stalk); _calm = 25; } else if (far < 4 && fray.Ask(this)) Choose(world, far, up); break;
             case Mood.Close: Close(world, way, far, up); break;
             case Mood.Blow: Strike(world, prey, at, way, far); break;
-            case Mood.Stagger: Walk(world, default, 0); if (_since >= _stagger) { if (Beaten) Be(Mood.Crawl); else if ((Enough || Duel && ++_rounds % 2 == 1) && !Last) { _lost = 0; Be(Mood.Flee); world.Say("flees", Me.Head, default, 1, Me.Id); } else if (Duel && Dazzled <= 0 && prey == null && fray.Dice.Chance(.75f) && fray.Ask(this)) { _turnBegan = world.Tick; _side = fray.Dice.Chance(.5f) ? 1 : -1; _after = Mood.Close; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); } else { Be(Mood.Stalk); _calm = Last ? 8 : 40; } } break;
+            case Mood.Stagger: Walk(world, default, 0); if (_since >= _stagger) { if (Beaten) Be(Mood.Crawl); else if ((Enough || Duel && (White || ++_rounds % 2 == 1)) && !Last) { _lost = 0; Be(Mood.Flee); world.Say("flees", Me.Head, default, 1, Me.Id); } else if (Duel && Dazzled <= 0 && prey == null && fray.Dice.Chance(.75f) && fray.Ask(this)) { _turnBegan = world.Tick; _side = fray.Dice.Chance(.5f) ? 1 : -1; _after = Mood.Close; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); } else { Be(Mood.Stalk); _calm = Last ? 8 : 40; } } break;
             case Mood.Flee: Flee(world, way, far); break;
             case Mood.Holds: Hold(world, prey, way, far); break;
         }
@@ -164,6 +172,11 @@ internal sealed class Fighter(Being me, Style style)
     // Slowly, with a trail behind it. Whoever steps close is taken by the arm once more.
     private void Crawl(World world, Vector3 way, float far)
     {
+        if (Wish?.Invoke() is { } wish)
+        {
+            var to = (wish - Me.Feet) with { Y = 0 }; float left = Length(to); There |= left < 1.25f || _since > 60 * 9; Me.Look(to, .05); bool pulls = !There && _since > 50 && _since % 110 < 85; Walk(world, pulls ? Scale(to, 1 / left) : default, 1.15f);
+            if (pulls && _since % 26 == 0) world.Say("smear", Me.Feet, to, .5f, Me.Id); if (_since % 130 == 60) world.Say("piping", Me.Head, default, .3f, Me.Id, Style.Name); return;
+        }
         if (_since % 100 == 30) world.Say("piping", Me.Head, default, .35f, Me.Id, Style.Name); if (_since > 70 && far < 2.1f && !_grabbed && Arms() > 0 && Style.Blows.FirstOrDefault(b => b.Name == "grasp") is { } grasp) { _grabbed = true; Begin(world, grasp, 1.1f); return; }
         bool rests = _since % 150 > 105 || _since < 50; Walk(world, rests || far < .1f ? default : Scale(way, -1 / far), .62f); if (!rests && _since % 26 == 0) world.Say("smear", Me.Feet, Scale(way, -1 / MathF.Max(.1f, far)), .5f, Me.Id);
         if (_since < 60 * 20 && !(far > world.Fray.View * 1.1f && _since > 300)) return; Me.Foe = false; world.Fray.Done(this, 1); world.Facts.Add("spared"); world.Say("gone", Me.Feet, who: Me.Id);
@@ -173,20 +186,20 @@ internal sealed class Fighter(Being me, Style style)
     private Being? Prey(World world)
     {
         if (_prey is { Dead: true } or Person { Up: false }) _prey = null; if (_mood is Mood.Blow or Mood.Holds || _marked && _prey != null) return _prey; if (_want is { Dead: false } want) return _prey = want; if (_since % 90 != 1 && _prey != null) return _prey;
-        _prey = null; if (Style == Style.Shed || Style == Style.Dog) return null; float best = world.Hero.Flat(Me.Feet) * .75f; foreach (var being in world.Beings) if (being.Fair) { var way = being.Feet - Me.Feet; way.Y = 0; float far = Length(way); if (far < best && world.Fray.Dice.Chance(.5f)) (best, _prey) = (far, being); }
+        _prey = null; if (White || Style == Style.Shed || Style == Style.Dog) return null; float best = world.Hero.Flat(Me.Feet) * .75f; foreach (var being in world.Beings) if (being.Fair) { var way = being.Feet - Me.Feet; way.Y = 0; float far = Length(way); if (far < best && world.Fray.Dice.Chance(.5f)) (best, _prey) = (far, being); }
         return _prey;
     }
 
     private void Stalk(World world, Vector3 at, Vector3 way, float far)
     {
         if (_wait) { Be(Mood.Wait); return; }
-        var fray = world.Fray; bool mine = _calm <= 0 && Dazzled <= 0 && _brave <= world.Tick && fray.Ask(this); if (mine) { _turnBegan = world.Tick; _marked = false; Pick(world, far); Be(Mood.Close); if (!fray.Faces(Me.Feet)) Warn(world); return; }
+        var fray = world.Fray; if (White && Comes(world, at, way, far)) return; bool mine = _calm <= 0 && Dazzled <= 0 && _brave <= world.Tick && fray.Ask(this); if (mine) { _turnBegan = world.Tick; _marked = false; Pick(world, far); Be(Mood.Close); if (!fray.Faces(Me.Feet)) Warn(world); return; }
         if (Hunts && (far > 7 || _since < 3) && Dazzled <= 0 && world.Level.Sees(Me.Head, world.Hero.Eye) && fray.Ask(this)) { _turnBegan = world.Tick; _marked = false; Be(Mood.Close); return; }
         if (Style.Clever && !(Hunts && far < 9) && world.Tick > _shielded && Knows("bullet") >= 3 && fray.Aimed(Me.Head, .992f) && far < 25 && Dazzled <= 0) { Be(Mood.Shield); world.Say("shield", Me.Head, way, 1, Me.Id); return; }
         if (Style.Climbs && _climbed == 0 && _since > 90 && _want == null && Roof(world, at) is { } roof) { _perch = roof; Be(Mood.Climb); return; }
-        if (Duel && _calm > 0 && Cross(world, at, far)) return;
+        if (Duel && !White && _calm > 0 && Cross(world, at, far)) return;
         // Just beyond what one can see, around to where the player does not look.
-        float ring = Math.Clamp(fray.View * 1.08f, Style.Apart * .7f, Style.Apart * 1.7f); double yaw = world.Hero.Yaw, mineAt = Math.Atan2(-way.X, way.Z), turn = mineAt - yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; if (Math.Abs(turn) > .4) _side = turn > 0 ? 1 : -1;
+        float ring = White ? 23 : Math.Clamp(fray.View * 1.08f, Style.Apart * .7f, Style.Apart * 1.7f); double yaw = world.Hero.Yaw, mineAt = Math.Atan2(-way.X, way.Z), turn = mineAt - yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; if (Math.Abs(turn) > .4) _side = turn > 0 ? 1 : -1;
         double goal = mineAt + (Math.Abs(turn) < 2.5 ? _side * .5 : 0); var spot = at + Scale(Direction(goal, 0), ring); if (_lair is { } lair) { var off = spot - lair; off.Y = 0; if (Length(off) > _leash) spot = lair + Shorten(off, _leash); }
         // Whoever runs against a wall for a second goes back towards the open middle of its lair and comes another way.
         if (_lair is { } open) { if (_since % 30 == 0) { _stuck = Length(Me.Feet - _stood) < .25f && _flick == 0 && far > 4 ? _stuck + 1 : 0; _stood = Me.Feet; if (_stuck >= 2) (_stuck, _back, _side) = (0, world.Tick + 100, -_side); } if (_back > world.Tick) spot = open; }
@@ -196,6 +209,26 @@ internal sealed class Fighter(Being me, Style style)
         if (left < 1 || _since % 150 == 149) { _flick = fray.Dice.Next(30, 80); return; }
         Walk(world, Scale(to, 1 / left), seen || far > ring * 1.6f ? Style.Run * .75f : Style.Walk); if (far < ring * 1.3f) Me.Look(way, .08);
     }
+    // Out in the white one hears it: the tins on its strings. Then the gust comes from where it was heard, and it comes with it.
+    private bool Comes(World world, Vector3 at, Vector3 way, float far)
+    {
+        if (_omen > 0)
+        {
+            Me.Look(way, .1); Walk(world, default, 0); if (--_omen == 60) world.Say("knock", _white, default, 1, Me.Id, "rings"); if (_omen > 0) return true; if (!world.Fray.Ask(this)) { _omen = 20; return true; }
+            // While nobody sees his own hands it comes nearer than it could have walked.
+            if (Gale.Within(world, world.Tick / 60.0, world.Hero.Feet) > .5f && Length(_white - Me.Feet) > 1) { Me.Put(_white, (float)Math.Atan2(at.X - _white.X, _white.Z - at.Z)); _body = null; }
+            _turnBegan = world.Tick; _marked = false; Be(Mood.Close); return true;
+        }
+        if (_since % 75 == 40 && far > 7) Clatter(world, .7f); if (_calm > 0 || Dazzled > 0 || far < 11) return false;
+        double from = Math.Atan2(-way.X, way.Z); _white = Me.Feet;
+        for (int i = 0; i < 16; i++)
+        {
+            double turn = (i + 1) / 2 * .4 * (i % 2 == 0 ? _side : -_side); var spot = at + Scale(Direction(from + turn, 0), 10); spot = world.Level.On(spot.X, spot.Z);
+            if (MathF.Abs(spot.Y - at.Y) < 1.5f && world.Level.Sees(world.Hero.Eye, spot + new Vector3(0, .8f, 0)) && world.Level.Sees(world.Hero.Eye, spot + new Vector3(0, 2.2f, 0))) { _white = spot; break; }
+        }
+        _omen = 125; world.Say("knock", _white, default, 1, Me.Id, "rings"); Gale.Strike(world, at, 1.5f, 1.7f, 1, at - _white); return true;
+    }
+    private Vector3 _white;
     // It passes between the player and a light, there and back, stops in front of it and looks.
     private bool Cross(World world, Vector3 at, float far)
     {
@@ -209,7 +242,7 @@ internal sealed class Fighter(Being me, Style style)
     // Now and then it goes for a friend. Three in ten times, and never twice in a row while one is held.
     private void Pick(World world, float far)
     {
-        if (Style != Style.Elder || Arms() < 2 || !world.Fray.Dice.Chance(.35f)) return; Being? pick = null; float best = far * 1.7f;
+        if (Style != Style.Elder || White || Arms() < 2 || !world.Fray.Dice.Chance(.35f)) return; Being? pick = null; float best = far * 1.7f;
         foreach (var being in world.Beings) { if (being.Ally is not { } ally || being.Dead) continue; if (ally.Held != null) return; if (!being.Fair) continue; var way = being.Feet - Me.Feet; way.Y = 0; float to = Length(way); if (to < best) (best, pick) = (to, being); }
         if (pick != null) (_prey, _marked) = (pick, true);
     }
@@ -237,7 +270,7 @@ internal sealed class Fighter(Being me, Style style)
     private bool Choose(World world, float far, float up)
     {
         Span<float> often = stackalloc float[Style.Blows.Length]; float sum = 0; int arms = Arms();
-        for (int i = 0; i < often.Length; i++) { var b = Style.Blows[i]; bool fits = far >= b.Near && far <= b.Far && arms >= b.Arms && (b.Name != "grasp" || world.Fray.Step > 0 || _prey != null); if (b.Name == "throw" && (world.Tick - _turnBegan < 50 || world.Air.Deep > .5f || Duel && far > world.Fray.View)) fits = false; if (b.Name == "rush" && world.Tick - _turnBegan < 20) fits = false; often[i] = !fits ? 0 : _marked && b.Name == "grasp" ? 12 : _marked && b.Name == "throw" ? 0 : b.Often; sum += often[i]; }
+        for (int i = 0; i < often.Length; i++) { var b = Style.Blows[i]; bool fits = far >= b.Near && far <= b.Far && arms >= b.Arms && (b.Name != "grasp" || world.Fray.Step > 0 || _prey != null); if (b.Name == "throw" && (world.Tick - _turnBegan < 50 || world.Air.Deep > .5f || Duel && far > world.Fray.View || White)) fits = false; if (b.Name == "rush" && world.Tick - _turnBegan < 20) fits = false; often[i] = !fits ? 0 : _marked && b.Name == "grasp" ? 12 : _marked && b.Name == "throw" ? 0 : b.Often; sum += often[i]; }
         // Whoever can still come closer waits for the better blow.
         if (sum <= 0) return false; if (far > 3 && !world.Fray.Dice.Chance(.06f)) return false;
         Begin(world, Style.Blows[world.Fray.Dice.PickWeighted(often)], 1); return true;
@@ -309,13 +342,13 @@ internal sealed class Fighter(Being me, Style style)
     /// <summary>What it held got away.</summary>
     public void Lost() { if (_mood == Mood.Holds) { Be(Mood.Stagger); _stagger = 55; } }
 
-    private void Finish(World world, float pause) { world.Fray.Done(this, pause); if (world.Fray.Held == this) world.Fray.Free(); _marked = _feinted = false; if (Beaten) { Be(Mood.Crawl); return; } _calm = Last || Hunts ? 12 : world.Fray.Dice.Next(50, 130); _side = world.Fray.Dice.Chance(.5f) ? 1 : -1; Be(Mood.Stalk); }
+    private void Finish(World world, float pause) { world.Fray.Done(this, pause); if (world.Fray.Held == this) world.Fray.Free(); _marked = _feinted = false; if (Beaten) { Be(Mood.Crawl); return; } _calm = Last || Hunts ? 12 : world.Fray.Dice.Next(50, 130); _side = world.Fray.Dice.Chance(.5f) ? 1 : -1; Be(White && !Last && pause > 0 ? Mood.Flee : Mood.Stalk); }
 
     private void Flee(World world, Vector3 way, float far)
     {
-        if (_since == 1) { world.Fray.Done(this, 1.2f); if (_leave == null && Up(world)) return; } var to = _leave is { } end ? end - Me.Feet : Scale(way, -1); to.Y = 0; float n = Length(to); Walk(world, n < .1f ? default : Scale(to, 1 / n), Style.Run);
+        if (_since == 1) { if (White && _leave == null) Gale.Strike(world, world.Hero.Feet, .35f, 2.4f, 1, -way); world.Fray.Done(this, 1.2f); if (_leave == null && Up(world)) return; } var to = _leave is { } end ? end - Me.Feet : Scale(way, -1); to.Y = 0; float n = Length(to); Walk(world, n < .1f ? default : Scale(to, 1 / n), Style.Run);
         if (_leave != null) { if (n < 2 || far > world.Fray.View * 1.6f && _since > 120) { Me.Foe = false; world.Say("gone", Me.Feet, who: Me.Id); } return; }
-        if (_since > 60 && far > MathF.Min(22, world.Fray.View * 1.4f) || _since > 260) { Call(world); _calm = Duel ? world.Fray.Dice.Next(200, 380) : 120; if (Duel) _side = -_side; Be(Mood.Stalk); }
+        if (_since > 60 && far > (White ? 21 : MathF.Min(22, world.Fray.View * 1.4f)) || _since > 260) { Call(world); _calm = White ? world.Fray.Dice.Next(110, 210) : Duel ? world.Fray.Dice.Next(200, 380) : 120; if (Duel) _side = -_side; Be(Mood.Stalk); }
     }
 
     // ---- Roofs and canvas
@@ -445,7 +478,7 @@ internal sealed class Fighter(Being me, Style style)
             float now = Me.Harms.GetValueOrDefault(hit.Part); bool into = hit.Kind == "axe" && hit.Part == $"arm{Arm}" && Phase is "windup" or "strike"; if (into && now < Being.ArmLife) Me.Harms[hit.Part] = Being.ArmLife;
             if (now - harm < Being.ArmLife && Me.Harms[hit.Part] >= Being.ArmLife) { world.Say("sever", hit.At, way, 1, Me.Id, hit.Part); if (into && !Beaten) { _lost += harm; Reel(world, 96); return; } }
         }
-        if (Beaten) return; if (Duel) _calm = Math.Min(_calm, 10);
+        if (Beaten) return; if (Duel && !White) _calm = Math.Min(_calm, 10);
         if (hit.Kind is "fire" or "light" && Style.Fears) Dazzled = Math.Max(Dazzled, Knows("fire") < 4 ? 110 : 50); if (hit.Part.StartsWith("eye")) Dazzled = Math.Max(Dazzled, 80);
         if (_mood is Mood.Climb or Mood.Lurk) { _hides = _strikes = false; _lost += harm; if (hit.Weight >= .3f && (!Hunts || _lost > .9f)) { _up = false; _body = null; Down(); Reel(world, 100); world.Say("falls", Me.Feet, way, 1, Me.Id); } return; }
         if (_mood == Mood.Holds) { if (hit.Kind is "axe" or "fire" or "blast" || (_poise += hit.Weight) > .55f) Reel(world, 70); return; }

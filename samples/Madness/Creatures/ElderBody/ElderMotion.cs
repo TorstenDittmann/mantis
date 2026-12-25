@@ -22,6 +22,8 @@ internal sealed class ElderMotion(int seed)
     private readonly ElderPose _want = new(), _now = new(), _from = new();
     public Bone[] Bones { get; } = new Bone[Elderly.Bones]; public Bone[] Before { get; } = new Bone[Elderly.Bones];
     public (Vector3 At, float Turn) Place { get; private set; } public (Vector3 At, float Turn) PlaceBefore { get; private set; }
+    /// <summary>It died on the ground, while it crawled, so it does not fall any more. It only lets go.</summary>
+    public bool Laid { get; private set; }
     private bool _started; private string? _was; private float _fade = 1, _fadeFor = 1, _run, _hit; private Vector3 _speed, _shove, _fall, _drag; private float _pulls, _pulling; private int _tick = seed * 977;
     private readonly (Vector3 At, Vector3 From, Vector3 To, float Step)[] _feet = new (Vector3, Vector3, Vector3, float)[Sides], _hands = new (Vector3, Vector3, Vector3, float)[Sides];
     private readonly Vector3[] _gaze = new Vector3[Sides], _idea = new Vector3[Sides]; private readonly int[] _until = new int[Sides]; private readonly float[] _lids = [.8f, .8f, .8f, .8f, .8f];
@@ -53,7 +55,7 @@ internal sealed class ElderMotion(int seed)
         _speed = jumped ? default : Vector3.Lerp(_speed, moved, .12f); _shove *= .90f; _hit *= .93f; Glow += ((it.Angry ? 1 : 0) - Glow) * .04f; float time = _tick / 60f; var speed = Vector3.TransformNormal(_speed, Matrix4x4.CreateRotationY(Place.Turn)); float flat = Sqrt(speed.X * speed.X + speed.Z * speed.Z);
         bool flies = it.Doing == "fly" || it.Doing == "drop" && it.Phase is not ("windup" or "recover"), crawls = it.Doing == "crawl" && !it.Dead, rises = it.Doing == "rise", lies = rises || crawls || it.Dead || it.Doing is "dead" or "headless" or "cut" or "lying" or "frozen"; _run += ((flat > 2.9f && !flies && !lies ? Grain.Smooth(2.7f, 4.2f, flat) : 0) - _run) * .08f;
         // ---- What the act asks for
-        _want.Calm(time + seed * 13.7f); if (!lies) { if (!flies) Walk(speed, flat); Arms(speed, flat); Gaze(it, jumped); } else if (rises || crawls) Gaze(it, jumped); string? act = it.Phase != "none" ? it.Doing + "." + it.Phase : it.Dead ? "dead" : it.Doing; float t = it.Since / 60f; ElderActs.Play(_want, it.Dead ? "dead" : it.Doing, it.Phase, it.Share, t, time + seed * 5.1f, it.Target is { } target ? In(target) : null, speed, Vector3.TransformNormal(_fall, Matrix4x4.CreateRotationY(Place.Turn)), Bench);
+        _want.Calm(time + seed * 13.7f); if (!lies) { if (!flies) Walk(speed, flat); Arms(speed, flat); Gaze(it, jumped); } else if (rises || crawls) Gaze(it, jumped); string? act = it.Phase != "none" ? it.Doing + "." + it.Phase : it.Dead ? "dead" : it.Doing; float t = it.Since / 60f; if (!it.Dead) Laid = false; else if (_was == "crawl") Laid = true; if (Laid) t += 6; ElderActs.Play(_want, it.Dead ? "dead" : it.Doing, it.Phase, it.Share, t, time + seed * 5.1f, it.Target is { } target ? In(target) : null, speed, Laid ? _drag : Vector3.TransformNormal(_fall, Matrix4x4.CreateRotationY(Place.Turn)), Bench);
         if (crawls)
         {
             // The pulls follow the way over the snow, so that no hand slides.
@@ -68,7 +70,7 @@ internal sealed class ElderMotion(int seed)
         if (!lies) { var push = Vector3.TransformNormal(_shove, Matrix4x4.CreateRotationY(Place.Turn)); _want.Lean = Quaternion.Normalize(Tilt(push * .35f) * _want.Lean); _want.Bend += new Vector2(-push.Z, push.X) * -.5f; _want.Points -= _hit * 1.4f; for (int s = 0; s < Sides; s++) { _want.Lids[s] *= 1 - .8f * _hit; _want.Arms[s] = _want.Arms[s] with { Curl = _want.Arms[s].Curl + .9f * _hit }; } }
         _want.Head = Head; for (int s = 0; s < Sides; s++) { _want.ArmLeft[s] = ArmLeft[s]; _want.EyeLeft[s] = EyeLeft[s]; if (EyeLeft[s] < .5f) _want.Lids[s] = .1f; }
         // ---- From one act to the next without a jump
-        if (act != _was) { _from.Copy(_now); (_fade, _fadeFor, _was) = (0, ElderActs.Fade(it.Doing, it.Phase, it.Dead) * 60, act); } if (jumped) _fade = 1; _fade = Math.Min(1, _fade + 1 / Math.Max(1, _fadeFor)); if (_fade < 1) { _from.Time = _want.Time; _now.Mix(_from, _want, Soft(_fade)); } else _now.Copy(_want);
+        if (act != _was) { _from.Copy(_now); (_fade, _fadeFor, _was) = (0, (Laid ? 1.8f : ElderActs.Fade(it.Doing, it.Phase, it.Dead)) * 60, act); } if (jumped) _fade = 1; _fade = Math.Min(1, _fade + 1 / Math.Max(1, _fadeFor)); if (_fade < 1) { _from.Time = _want.Time; _now.Mix(_from, _want, Soft(_fade)); } else _now.Copy(_want);
         _now.Ground = flies || it.Doing is "climb" or "lying" or "frozen" ? float.NegativeInfinity : 0; _now.Board = rises || it.Doing == "cut" ? Bench : 0;
         if (!_started) { ElderSkin.Rest.CopyTo(Bones, 0); _started = true; } _now.Solve(Bones); if (jumped) Bones.CopyTo(Before.AsSpan());
     }

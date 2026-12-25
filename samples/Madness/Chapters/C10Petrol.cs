@@ -76,7 +76,18 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         float turn = 7.9f + who * .25f, t = share * share * (3 - 2 * share); var from = Exact.SinCos(turn); var a = Tower + new Vector3(31.5f * from.Sin, 21.5f, 31.5f * from.Cos); var b = RoundTower.Ramp(Top - who * .16f); var low = Tower + new Vector3(-24 + who * 6, 11.5f, 3 - who * 7);
         return Exact.Scale(a, (1 - t) * (1 - t)) + Exact.Scale(low, 2 * t * (1 - t)) + Exact.Scale(b, t * t);
     }
-    private sealed class Keeper(OldOne it) { public OldOne It { get; } = it; public float Life; public int Stood, Air, Hop; public Vector3 From; public bool Up => !It.Dead && !It.Fight.Beaten; }
+    private sealed class Keeper(OldOne it) { public OldOne It { get; } = it; public float Life; public int Stood, Air, Hop; public Vector3 From, Lands; public bool Up => !It.Dead && !It.Fight.Beaten; }
+    // They come down where he sees them, in the open and not behind the heap: one before him and one on his other side.
+    private static Vector3 Before(World world, int who)
+    {
+        var hero = world.Hero; var at = hero.Feet; var mid = Tower - at; double to = Math.Atan2(mid.X, -mid.Z); if (at.Y - Tower.Y > 1.5f || Exact.Length(mid with { Y = 0 }) < 6) return Yards + new Vector3(who * 4.5f, 0, 0);
+        foreach (float far in (float[])[9, 7.5f, 11]) for (int i = 0; i < 9; i++)
+        {
+            double turn = to + (who == 0 ? -1 : 1) * (.55 - (i + 1) / 2 * .22 * (i % 2 == 0 ? 1 : -1)); var way = Exact.Direction(turn, 0); var spot = at + new Vector3(way.X * far, .4f, way.Z * far); spot = world.Level.Floor(spot);
+            if (MathF.Abs(spot.Y - Tower.Y) < .8f && world.Level.Sees(hero.Eye, spot + new Vector3(0, .7f, 0)) && world.Level.Sees(hero.Eye, spot + new Vector3(0, 2.2f, 0))) return spot;
+        }
+        return Yards + new Vector3(who * 4.5f, 0, 0);
+    }
     private readonly List<Keeper> _keepers = []; private Keeper? _mourns;
     // Along the ramp from a turn around the middle, and over the floor to the sledges.
     private static List<Vector3> Way(float from) { var way = new List<Vector3>(); for (float a = from - .16f; a > RoundTower.From; a -= .16f) way.Add(RoundTower.Ramp(a)); if (way.Count > 0) way.Add(RoundTower.Ramp(RoundTower.From) + new Vector3(2.5f, 0, 2)); way.Add(RoundTower.Stand(2) + new Vector3(4, 0, 0)); return way; }
@@ -94,11 +105,11 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
             // Where the ramp comes over the heads of the men they let go of it and sail down into the yard.
             if (k.Hop is > 0 and < Leap)
             {
-                float t = ++k.Hop / (float)Leap; var to = Yards + new Vector3(k.It.Id == "keeper-0" ? 0 : 4.5f, 0, 0); var at = Exact.Scale(k.From, 1 - t) + Exact.Scale(to, t) + new Vector3(0, 5.5f * t * (1 - t), 0); var way = at - k.It.Feet; k.It.Put(at, (float)Math.Atan2(way.X, -way.Z)); if (k.Hop < Leap) continue;
+                float t = ++k.Hop / (float)Leap; var to = k.Lands; var at = Exact.Scale(k.From, 1 - t) + Exact.Scale(to, t) + new Vector3(0, 5.5f * t * (1 - t), 0); var way = at - k.It.Feet; k.It.Put(at, (float)Math.Atan2(way.X, -way.Z)); if (k.Hop < Leap) continue;
                 k.It.Put(world.Level.Floor(to), k.It.Yaw); k.It.Attack(k.It.Life); world.Say("slam", to, Vector3.UnitY, .8f, k.It.Id, "body");
             }
             if (!k.Up || k == _mourns) continue; var fight = k.It.Fight; float up = k.It.Feet.Y - Tower.Y; if (up < 1.2f && !fight.Sent && k.Stood == 0) continue; bool burns = world.Fray.Fire(k.It.Feet, 3.4f) != null;
-            if (up > 1.2f && up < Edge && k.Hop == 0 && !k.It.Fight.Works) { k.Hop = 1; k.From = k.It.Feet; k.It.Foe = false; k.It.Act("fly"); world.Say("piping", k.It.Head, default, 1, k.It.Id, "elder"); continue; }
+            if (up > 1.2f && up < Edge && k.Hop == 0 && !k.It.Fight.Works) { k.Hop = 1; k.From = k.It.Feet; k.Lands = Before(world, k.It.Id == "keeper-0" ? 0 : 1); k.It.Foe = false; k.It.Act("fly"); world.Say("piping", k.It.Head, default, 1, k.It.Id, "elder"); continue; }
             if (burns && (fight.Sent || k.Stood > 0)) { if (k.Stood++ == 0) { fight.Stance = "recoil"; fight.Wait(true); world.Say("piping", k.It.Head, default, 1, k.It.Id, "elder"); } }
             else if (k.Stood > 0) { k.Stood = 0; fight.Wait(false); Down(world, k.It, RoundTower.From + up / RoundTower.High * RoundTower.Turns); }
             // A shot or a long way makes it forget where it was going, but up there it has nothing else to do.
