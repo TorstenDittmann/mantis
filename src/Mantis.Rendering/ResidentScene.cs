@@ -489,7 +489,7 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal readonly bool Refine = refine;
     internal readonly float Slack = slack;
     internal readonly bool PerInstance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError);
-    internal int MaxRuns => PerInstance ? (packed.Instances.Length + 1) / 2 : BlockCount;
+    internal int MaxRuns => PerInstance || Refine ? Math.Max(BlockCount, (packed.Instances.Length + 1) / 2) : BlockCount;
 
     // A record copy with different buffers would reuse stale culling bounds and GPU bindings.
     internal void Validate(in Batch batch, Scene scene)
@@ -582,18 +582,31 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         in LodProjection lod = default)
     {
         int n = 0;
+        // A block of plants can be far larger than the volume, so a block that reaches into it tests each instance.
+        bool refine = cull && Refine;
+        var (center, radius) = refine ? InstanceBlocks.LocalBounds(packed.Mesh) : default;
         foreach (ref readonly var block in Blocks.AsSpan(0, BlockCount))
         {
             if (cull && !Geometry.Visible(block.Min, block.Max, volume)) continue;
-            int step = PerInstance ? 1 : block.Count;
+            int step = PerInstance || refine ? 1 : block.Count;
             for (int first = block.First; first < block.First + block.Count; first += step)
             {
                 if (Ranged && !InRange(block, eye, lod, first)) continue;
+                if (refine && !InVolume(volume, packed.Instances[first].Model, center, radius)) continue;
                 if (n != 0 && runs[n - 1].First + runs[n - 1].Count == first)
                     runs[n - 1].Count += step;
                 else runs[n++] = (first, step);
             }
         }
         return n;
+    }
+
+    // The same box around one instance as resident.comp.wgsl.
+    private bool InVolume(in Matrix4x4 volume, in Matrix4x4 m, Vector3 center, Vector3 radius)
+    {
+        Vector3 x = new(m.M11, m.M12, m.M13), y = new(m.M21, m.M22, m.M23), z = new(m.M31, m.M32, m.M33);
+        var middle = x * center.X + y * center.Y + z * center.Z + m.Translation;
+        var extent = Vector3.Abs(x) * radius.X + Vector3.Abs(y) * radius.Y + Vector3.Abs(z) * radius.Z + new Vector3(Slack);
+        return Geometry.Visible(middle - extent, middle + extent, volume);
     }
 }
