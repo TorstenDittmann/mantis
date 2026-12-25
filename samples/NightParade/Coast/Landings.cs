@@ -55,7 +55,7 @@ internal static class Landings
     {
         float z = From; for (int k = seed; z < To - .02f; k++)
         {
-            float w = Min(.14f + .13f * Dice(k), To - z), at = z + w / 2; z += w + .010f + .014f * Dice(k + 900); if (k == seed + 37) continue; float a = Near - .10f * Dice(k + 1000), b = Near + Wide + .12f * Dice(k + 1100);
+            float w = Min(.14f + .13f * Dice(k), To - z), at = z + w / 2; z += w + .010f + .014f * Dice(k + 900); if (k == seed + 58) continue; float a = Near - .10f * Dice(k + 1000), b = Near + Wide + .12f * Dice(k + 1100);
             m.Timber(Trodden, new(a, High - .026f + .014f * (Dice(k + 1200) - .5f), at), new(b, High - .026f + .014f * (Dice(k + 1300) - .5f), at + .02f * (Dice(k + 1400) - .5f)), w, .046f, Vector3.UnitZ, new Vector3(1, .97f, .92f) * (.68f + .5f * Dice(k + 1500)), .0035f, default, .009f);
         }
         foreach (float x in (float[])[Near + .20f, Near + Wide - .20f]) m.Log(Pile, new(x, High - .125f, From + .1f), new(x, High - .125f, To - .1f), .065f, .058f, default, new(1.1f, 1.02f, .94f), .06f, 10);
