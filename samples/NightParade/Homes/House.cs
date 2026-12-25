@@ -41,14 +41,12 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     /// <summary>Makes one of its parts that is still missing, so that a place can be made in steps while one is far away. False when nothing is missing.</summary>
     public bool Ahead() { if (Plain < float.PositiveInfinity && _plain == null) { _ = Simple; return true; } if (_made == null) { _ = Made; return true; } return false; }
 
-    private Task<(Maker[] Plain, Maker[] Whole)>? _coming;
-    /// <summary>The same, but the shapes are worked out beside the game, so that no picture waits for them. A browser has no second thread and makes them in steps.</summary>
+    private Task? _coming;
+    /// <summary>Has all of it made beside the game, so that no picture waits for it. True while something is missing. A browser has no second thread and makes one part in each picture.</summary>
     public bool Beside()
     {
-        if (OperatingSystem.IsBrowser()) return Ahead(); bool copied = Plain < float.PositiveInfinity; if (_made != null && (_plain != null || !copied)) return false;
-        Maker[] Work(bool coarse) { Maker[] all = [new() { Coarse = coarse }, new() { Coarse = coarse }, new() { Coarse = coarse }]; build(all[0], all[1], all[2]); return all; }
-        _coming ??= Task.Run(() => (copied ? Work(true) : [], Work(false))); if (!_coming.IsCompleted) return true; var (plain, whole) = _coming.GetAwaiter().GetResult();
-        if (copied && _plain == null) { _plain = (plain[0].Done(), plain[1].Done(), plain[2].Done()); return true; } _made ??= (whole[0].Done(), whole[1].Done(), whole[2].Done()); _coming = null; return false;
+        if (OperatingSystem.IsBrowser()) return Ahead(); if (_made != null && (_plain != null || Plain == float.PositiveInfinity)) return false;
+        _coming ??= Task.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return true;
     }
 
     /// <param name="copy">Tells several of one kind apart.</param>
