@@ -46,6 +46,8 @@ public sealed partial class ProjectGame
         ("place:terraces@9", false, [20]),
         ("place:bamboo@9", false, [20]),
         ("place:graves@9", false, [20]),
+        ("ropeway:landing@13", false, [20]),
+        ("ropeway:one@21", false, [20]),
         ("wreck:ship@13", false, [20]),
         ("wreck:shop@20.5", false, [20]),
         ("hermit:tidy@16", false, [20]),
