@@ -8,7 +8,9 @@ internal static class Lines04
     public static readonly Line Page = new("c04.page", "diary", "Jan. 24, two in the morning, broad daylight.\n\nFourteen of them. Six are broken, eight haven't a scratch. Lake calls them the Elder Ones, for a joke. The dogs won't pull them, so nine of us will.\n\nJuno sat down in the snow and looked at the sledge, and then at me, as if I had done something.\n\nWind getting up.");
 
     public static readonly Line
-        Dogs = Of("c04.dogs", ("gedney", "Juno! Come on, girl. Pull."), ("moulton", "None of them will. It's the smell."), ("lake", "[cheerful] Then we pull.")),
+        Dogs = Of("c04.dogs", ("gedney", "Juno! Come on, girl. Pull.")),
+        /// <summary>After she has not taken her half of his biscuit.</summary>
+        Smell = new("c04.dogs.2", "moulton", "None of them will. It's the smell.") { Then = [new("c04.dogs.3", "lake", "Then we pull.") { How = "cheerful" }] },
         Heavy = Of("c04.heavy", ("carroll", "[panting] Forty million years dead. You'd think they'd dry out.")),
         Moved = Of("c04.moved", ("moulton", "[stopping] Did you lash that arm down?"), ("gedney", "Yes."), ("moulton", "[after a moment] Do it again.")),
         Knife = Of("c04.knife", ("lake", "[absorbed] Nearer with the lamp."), ("gedney", "You'll want the saw."), ("lake", "I've broken the saw.")),
