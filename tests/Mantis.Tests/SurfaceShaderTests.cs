@@ -193,6 +193,8 @@ public sealed class SurfaceShaderTests
         Assert.Equal(shader.Glsl, loaded.Glsl);
         Assert.True(loaded.HasMappedVariant);
         Assert.Equal(shader.MappedWgsl, loaded.MappedWgsl);
+        // Pipelines read the compressed copy.
+        Assert.Equal(shader.Wgsl, System.Text.Encoding.UTF8.GetString(loaded.Program.Utf8()));
 
         // Files prepared before the mapped variant still load and draw without maps.
         using var legacy = new MemoryStream();
