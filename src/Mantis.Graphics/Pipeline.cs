@@ -153,7 +153,7 @@ public partial class GpuHost
             var pass = transparent ? RenderPass.Transparent : RenderPass.Color;
             var blend = material?.BlendIn(pass);
             bool depthTest = !post && (material?.DepthTest ?? true);
-            bool depthWrite = !post && (material?.WritesDepth(pass) ?? !transparent);
+            bool depthWrite = !post && !variant.KeepsDepth && (material?.WritesDepth(pass) ?? !transparent);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
@@ -240,7 +240,8 @@ public partial class GpuHost
             if (variant == default && screen == null &&
                 program is "scene" or "lit" or "mapped" or "custom" or "impostor" or "fog" or "shadow" or "cutout" or "impostordepth")
                 RegisterSpecializable(pipeline, features => BuildPipeline(program, samplers, depthOnly, samples,
-                    transparent, post, surface, format, fog, screen, vertexCode, cull, features, material, camera));
+                    transparent, post, surface, format, fog, screen, vertexCode, cull, features, material, camera),
+                    program == "mapped" || program == "custom" && surface!.CutsOut);
             return pipeline;
         }
         finally

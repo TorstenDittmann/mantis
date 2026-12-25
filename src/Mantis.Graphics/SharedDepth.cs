@@ -117,6 +117,13 @@ public partial class GpuHost
         }
     }
 
+    // Whether the prepass draws this opaque batch, by the rules of DrawBatches and DrawMotion. A batch that casts no
+    // shadow counts only if the scene's settings put it there. A puff of smoke does too, but it comes and goes, and
+    // programs should not change with it.
+    private static bool InCameraDepth(in Batch batch, MaterialState state, bool coversWorld) =>
+        state.DepthTest && state.WritesDepth(RenderPass.Color) && batch.Mesh.Surface is not (Surface.Smoke or Surface.Sky)
+        && (coversWorld || (batch.Passes & RenderPass.Shadow) != 0 && batch.Mesh.Surface != Surface.Water);
+
     private static bool HasMappedWorld(Scene scene)
     {
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
