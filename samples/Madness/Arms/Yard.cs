@@ -27,6 +27,7 @@ internal sealed class Yard() : Chapter(Book.Yard, "yard", "The Yard", "Nowhere")
         Fight("lamp", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Rifle, 0); w.Arms.Give(Weapon.Lamp, 6); w.Arms.Take(Weapon.Lamp); w.Fray.Breathe(1); Elder(w, "a", 0, -14, 4); Elder(w, "b", 7, -13, 4); }),
         // The first one comes to look at what hisses there, the others throw it back.
         Fight("dynamite", w => { w.Arms.Give(Weapon.Dynamite, 9); w.Arms.Give(Weapon.Revolver, 12); w.Arms.Give(Weapon.Axe, 0); w.Fray.Breathe(2); Elder(w, "a", 0, -13, 4); Elder(w, "b", 9, -22, 4); }),
+        Fight("risen", w => { Guns(w, 12, 0, 6); w.Arms.Give(Weapon.Dynamite, 4); var it = w.Bring(new Risen("risen", w.Level.On(0, -20), 3.14f)); (it.Life, it.Foe, it.Fierce) = (5, true, (1.6f, .27f)); }),
         Fight("shed", w => { Guns(w, 30, 0, 6); w.Arms.Give(Weapon.Axe, 0); w.Arms.Give(Weapon.Bottle, 3); for (int i = 0; i < 5; i++) w.Bring(new Shed($"shed-{i}", w.Level.On(-6 + i * 3, -12 - i % 2 * 3)) { Foe = true, Life = 1 }); }),
         Fight("dogs", w => { w.Arms.Give(Weapon.Disturber, 24); w.Arms.Give(Weapon.Axe, 0); for (int i = 0; i < 6; i++) w.Bring(new Dog($"dog-{i}", w.Level.On(-6 + i * 3, -14 - i % 2 * 3)) { Foe = true, Life = .5f }); }),
         Fight("men", w => { w.Arms.Give(Weapon.Disturber, 24); for (int i = 0; i < 3; i++) w.Bring(new Person($"man-{i}", w.Level.On(-6 + i * 6, -14)) { Foe = true }); }),

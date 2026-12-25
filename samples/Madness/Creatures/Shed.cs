@@ -95,7 +95,7 @@ var end = root + (out_ + new Vector3(0, .12f - .34f * curl, 0)) * length; _flesh
         scene.Batches.Add(new(Shade, [new(Lump(a, r * .95f, r * .9f), Vector4.One), new(Lump((b + c) * .5f, r, r * .9f), Vector4.One), new(Lump(d, r * .75f, r * .7f), Vector4.One)]) { Passes = RenderPass.Shadow, Id = id + "-shade" });
         return dead > .8f ? null : LocalLight.Point(a + ahead * .3f + new Vector3(0, .25f, 0), new Vector3(.25f, .8f, .22f) * .34f * (1 - dead) * (.8f + .2f * MathF.Sin(seconds * 3 + _own * 8)), 3) with { Specular = .4f };
     }
-    private static readonly Mesh Shade = Ball();
+    internal static readonly Mesh Shade = Ball();
     private static Mesh Ball() { const int n = 10, m = 6; var v = new Vertex[(n + 1) * (m + 1)]; var o = new List<uint>(); for (int j = 0; j <= m; j++) for (int i = 0; i <= n; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / n); var (b, a) = MathF.SinCos(j * MathF.PI / m); var p = new Vector3(b * c, a, b * s); v[j * (n + 1) + i] = new(p, p, Vector4.One, default); if (i < n && j < m) { uint k = (uint)(j * (n + 1) + i); o.AddRange([k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1]); } } return new(v, [.. o]) { Material = new PbrMaterial(Vector4.One, 0, 1) }; }
 
     [ModuleInitializer]

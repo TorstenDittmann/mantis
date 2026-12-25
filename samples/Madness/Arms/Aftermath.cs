@@ -49,7 +49,7 @@ internal sealed class Aftermath
             case "blast" when cue.Who == "bridge": for (int i = -7; i <= 7; i++) Set(time + .05f * Math.Abs(i), cue.At + new Vector3(i * 2.2f, 3.1f, 1.5f), -Vector3.UnitY, Crumble(cue.At.Y - 3, .8f)); break;
             case "blast" when cue.Who != "bridge" && cue.Strength > 1: Burst(world, cue, time); break;
             case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
-                bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
+                bool elder = world.Find<Being>(cue.Who ?? "") is OldOne or Shed or Risen; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
                 Set(time, cue.At, -cue.Direction, Bleed(elder, .55f * strong, floor)); Set(time, cue.At + cue.Direction * .25f, cue.Direction + new Vector3(0, .25f, 0), Bleed(elder, strong, floor)); break;
             case "case" or "eject":
                 for (int i = 0; i < (cue.Name == "case" ? 1 : (int)cue.Strength); i++)
