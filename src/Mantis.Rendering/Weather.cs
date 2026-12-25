@@ -206,7 +206,8 @@ public sealed class WeatherBuffer
         }
         Write(Floats - 8, new(w.DropColor, w.Ripples ?? w.Rain));
         Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, w.StreakWeight, w.FlakeVariety));
-        if (w.Tracks is { Version: > 0 } tracks && w.SnowCover + w.ShelteredSnow > 0)
+        // A surface function may draw them in snow of its own, so they do not need a cover.
+        if (w.Tracks is { Version: > 0 } tracks)
         {
             Tracks = tracks;
             new Vector4(tracks.Corner.X, tracks.Corner.Z, tracks.Spacing, tracks.Texels).CopyTo(Snow, 0);

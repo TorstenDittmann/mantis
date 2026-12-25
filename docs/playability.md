@@ -12,6 +12,13 @@ Escape closes a desktop window by default. Override `CommandGame.EscapePauses` t
 
 To offer full screen in a settings menu, override `CommandGame.Fullscreen` with the player's choice. The desktop host changes the window when the value changes. In a browser, the page fills the screen, for example with `requestFullscreen` on a click, so leave the entry out when `OperatingSystem.IsBrowser()`.
 
+Two more choices of a settings page work the same way on the desktop and in a browser. `CommandGame.HdrOutput` shows [highlights brighter than white](hdr.md#show-highlights-on-an-hdr-screen) where the screen can, and `CommandGame.SmoothEdges` [smooths edges](edge-smoothing.md) in one pass. The host follows each change with the next frame. As long as both stay false, what the environment or the page turned on remains.
+
+```csharp
+public override bool HdrOutput => _settings.Hdr;
+public override bool SmoothEdges => _settings.Edges == "FXAA";
+```
+
 ## Edit one line
 
 Override `CommandGame.WantsTextInput` to return true while an in-game field is active. Render the draft and edit it in `OnCommand`. Include the draft, editing flag, menu focus and any navigation latch in checkpoints if your game uses them. An example with `System.Text` and a draft stored as `List<Rune>` follows.

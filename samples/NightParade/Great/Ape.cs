@@ -104,9 +104,11 @@ internal sealed partial class Ape : Foe
     /// <summary>The share of the windup that has passed, or 0. A person sees it in the arms.</summary>
     public float Threat => Mood == Mood.Attack && Blow is { } b && Ticks <= Wind(b) + b.Strike ? Math.Clamp(Ticks / (float)Wind(b), .01f, 1) : 0;
 
+    // A blow that somebody sees for the first time is drawn up slowly, long enough to read what answers it.
+    private const int Lesson = 40; private int _lesson;
     public int Wind(Blow b)
     {
-        float t = b.Windup + (_combo > 0 ? -12 : 0);
+        float t = b.Windup + (_combo > 0 && _lesson == 0 ? -12 : 0) + _lesson;
         if (Rage) t *= .84f;
         if (Fury > 0) t *= .8f;
         if (b.Right && Maimed(true) || b.Left && Maimed(false)) t += 9;
@@ -245,7 +247,7 @@ internal sealed partial class Ape : Foe
     public void Begin(Blow blow)
     {
         Blows++;
-        _game.Teach(blow.Name);
+        _lesson = _game.Teach(blow.Name) ? Lesson : 0;
         Go(Mood.Attack);
         (Blow, _landed) = (blow, false);
         _game.Cue(blow == Blow.Slam || blow == Blow.Leap ? "roar" : "grunt", Head, blow.Damage > 30 ? 1 : .8f);
@@ -652,6 +654,8 @@ internal sealed partial class Ape : Foe
                     if (b == Blow.Grab) (crouch, lean, chin) = (.5f, .2f, .35f);
                     if (b.Name == "leap") (crouch, lean, chin) = (1.15f, 1.1f, .3f);
                     if (b == Blow.Throw) { if (Ticks < 18) { hand = new(.7f, .1f, .7f); (crouch, lean, twist) = (.85f, 1.05f, -.2f); } else (crouch, lean, twist) = (.2f, .0f, .8f); }
+                    // In a lesson it does not stand like a statue. It goes on drawing back until the arm shakes.
+                    if (_lesson > 0 && b.Name is not ("leap" or "throw")) { float drawn = Math.Clamp((Ticks - 14) / (float)(wind - 14), 0, 1), shakes = (Ticks % 8 < 4 ? .075f : -.075f) * drawn * drawn; hand += new Vector3(.10f * drawn + shakes, .20f * drawn, -.26f * drawn + shakes); twist += .30f * drawn * to; crouch += .22f * drawn; lean -= .22f * drawn; }
                     float edge = Easing.InQuad((Ticks - wind + 9) / 9f);
                     hand += Scale(new Vector3(.08f, .1f, -.12f), edge); twist += .18f * edge * to;
                 }

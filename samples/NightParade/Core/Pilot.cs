@@ -68,7 +68,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
     private Yokai.WalkerGuide? _road;
@@ -76,6 +76,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
