@@ -120,7 +120,7 @@ internal sealed class Traces : Place
     {
         if (thing == "stone") { Treasure.Draw(scene, Treasure.Star, Matrix4x4.CreateRotationX(near ? -.5f : 0) * at, near); return; }
         if (thing == "tins") { var turned = Matrix4x4.CreateTranslation(0, -.049f, 0) * Matrix4x4.CreateRotationY(MathF.PI) * at; foreach (var part in Tin) scene.Batches.Add(new(part, [new(turned, Vector4.One)]) { Id = "trace-tin", FirstPerson = near }); return; }
-        foreach (var (finish, mesh) in Made(thing)) scene.Batches.Add(new(mesh, [new((thing == "furs" ? Matrix4x4.CreateScale(near ? 1 : 1.35f) : Matrix4x4.Identity) * at, Vector4.One)]) { Id = "trace-" + thing, FirstPerson = near });
+        foreach (var (finish, mesh) in thing == "furs" && !near && Vector3.DistanceSquared(at.Translation, _eye) > 20 ? _plain ??= [.. Made(thing).Select(m => (m.Finish, Drips.Less(m.Mesh, 14)))] : Made(thing)) scene.Batches.Add(new(mesh, [new((thing == "furs" ? Matrix4x4.CreateScale(near ? 1 : 1.35f) : Matrix4x4.Identity) * at, Vector4.One)]) { Id = "trace-" + thing, FirstPerson = near });
     }
 
     // ---- What only lies there
@@ -179,5 +179,5 @@ internal sealed class Traces : Place
         if (!_held.Contains("plane")) Lies("plane", Matrix4x4.CreateRotationX(MathF.PI / 2) * At(0, 0, -.12f, .4f)); if (!_held.Contains("furs")) Lies("furs", Matrix4x4.CreateRotationX(-MathF.PI / 2) * At(0, .035f, 0, .5f)); if (!_held.Contains("book")) Lies("book", Matrix4x4.CreateRotationX(-MathF.PI / 2) * At(0, 0, 0, .5f)); if (!_held.Contains("stone")) Lies("stone", At(0, 0, 0, .3f));
         void Lies(string thing, Matrix4x4 how) { var at = Spot(thing) - new Vector3(0, thing == "plane" ? .045f : thing == "furs" ? .005f : thing == "stone" ? .005f : 0, 0); if (Close(at, 30)) Show(scene, thing, how * Matrix4x4.CreateTranslation(at), false); }
     }
-    private Vector3 _eye; private (Finish Finish, Mesh Mesh)[]? _parcels;
+    private Vector3 _eye; private (Finish Finish, Mesh Mesh)[]? _plain; private (Finish Finish, Mesh Mesh)[]? _parcels;
 }

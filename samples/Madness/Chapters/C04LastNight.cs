@@ -42,7 +42,8 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(Gale.Nightfall(w.Air, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(28.2f, 0, 6.7f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); // Moulton stands at the end of it with his lamp. One more gust, and only the lamp is there.
+        Kennel.Of(w).Lamp = true; var moulton = w.Find<Person>("moulton"); int gone = 0; yield return () => { if (moulton != null && (gone > 0 || w.Hero.Flat(moulton.Feet) < 6)) { gone++; if (gone == 1) Gale.Strike(w, w.Hero.Feet, .1f, 2.2f); if (gone == 70) { w.Beings.Remove(moulton); w.Say("piping", w.Level.On(27, 14), default, .5f, "far"); } } return w.Role is Walk; }; if (moulton != null) w.Beings.Remove(moulton);
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
         w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }

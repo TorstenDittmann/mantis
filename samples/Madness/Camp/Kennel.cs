@@ -28,6 +28,9 @@ internal sealed class Kennel : Place
         for (int i = 0; i < 44; i++) Mark(-.4f + 9 * Maker.Hash(i, 1), 2.6f * (Maker.Hash(i, 2) - .5f) * (1 + Maker.Hash(i, 1)), "print", "paw", Out + Across * (Maker.Hash(i, 3) - .5f) * .7f);
         void Mark(float o, float a, string name, string what, Vector3 way, float much = 1) { var at = Gap + Out * o + Across * a; world.Say(name, _level.On(at.X, at.Z), Vector3.Normalize(way), much, "dogs", what); }
     }
+    /// <summary>The lamp of whoever looked after the dogs. It still burns on the snow in chapter 4, and nobody holds it.</summary>
+    public bool Lamp { get; set; }
+    public static Kennel Of(World world) => world.Level.Places.OfType<Kennel>().First();
     private void Make()
     {
         _made = true; var m = new Maker(); var iron = Maker.Tone(0x4a4644); var hide = Maker.Tone(0x4a2f1e); var brass = Maker.Tone(0xa8823c); var link = Solid.Torus(.017f, .0042f, 12, 6); Vector3 On(float o, float a, float y) { var at = Gap + Out * o + Across * a; return _level.On(at.X, at.Z) + new Vector3(0, y, 0); }
@@ -50,5 +53,6 @@ internal sealed class Kennel : Place
         }
     }
     public override IEnumerable<float> Load(World world) { Make(); yield return 1; }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (!CampGround.Of(world).Burst || Vector3.DistanceSquared(sight.Eye, _level.On(Gap.X, Gap.Z)) > 60 * 60) return; if (!_made) Make(); _standing.AppendTo(scene); }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (!CampGround.Of(world).Burst || Vector3.DistanceSquared(sight.Eye, _level.On(Gap.X, Gap.Z)) > 60 * 60) return; if (!_made) Make(); _standing.AppendTo(scene);
+        if (!Lamp) return; float beat = 1 + .10f * Sin(sight.Seconds * 13) + .08f * Sin(sight.Seconds * 29); var lies = Gap + Out * 1.35f + Across * -.35f; lies = _level.On(lies.X, lies.Z) + new Vector3(0, .42f, 0); Lantern.Draw(scene, lies, beat, .8f, new(.10f, .05f), 0, false); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lies), new Vector3(1, .60f, .27f) * (8 * beat), 8, shadows: true)); }
 }

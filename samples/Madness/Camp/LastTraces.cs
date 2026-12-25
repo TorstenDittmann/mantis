@@ -59,7 +59,7 @@ internal sealed class LastTraces : Place
             {
                 // A pan that has melted down to the hard ground: soot, thinner toward its rim, and what is left of the flare.
                 float wide = .26f + .08f * Maker.Hash(n, 1);
-                for (int k = 0; k < 240; k++) { float a = Maker.Hash(k, n) * Tau, r = wide * 1.15f * Pow(Maker.Hash(k, n + 40), .8f), size = .004f + .013f * Pow(Maker.Hash(k, n + 80), 3) * (1.3f - r / wide); m.Add(Finish.Timber, speck, Matrix4x4.CreateScale(size * 1.5f, size * .5f, size) * Matrix4x4.CreateRotationY(a * 5) * Matrix4x4.CreateTranslation(at + new Vector3(Sin(a) * r, .012f, Cos(a) * r)), soot * .5f); }
+                for (int k = 0; k < 420; k++) { float a = Maker.Hash(k, n) * Tau, r = wide * 1.15f * Pow(Maker.Hash(k, n + 40), .8f), size = .0025f + .006f * Pow(Maker.Hash(k, n + 80), 3) * (1.3f - r / wide); m.Add(Finish.Timber, speck, Matrix4x4.CreateScale(size * 1.5f, size * .5f, size) * Matrix4x4.CreateRotationY(a * 5) * Matrix4x4.CreateTranslation(at + new Vector3(Sin(a) * r, .012f, Cos(a) * r)), soot * .5f); }
                 m.Add(Finish.Paper, Solid.Cylinder(.019f, .085f, 18), Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), red * .5f); m.Add(Finish.Brass, Solid.Cylinder(.0205f, .022f, 18), Matrix4x4.CreateTranslation(0, .052f, 0) * Matrix4x4.CreateRotationZ(1.5f) * Matrix4x4.CreateRotationY(Maker.Hash(n, 3) * 6) * Matrix4x4.CreateTranslation(at + new Vector3(.05f, .054f, .02f)), Maker.Tone(0x7a6334));
             }
             _standing = new(); _standing.Add("burnt", m, false, shadows: false, inside: true);
