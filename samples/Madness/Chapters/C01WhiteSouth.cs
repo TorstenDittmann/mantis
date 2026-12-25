@@ -185,7 +185,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     // Something inland blows as she did, and then one blast too many. Everybody stands still and looks that way, and Danforth says what he sees.
     private void Answer(World w)
     {
-        int since = w.Tick - _answer; if (since is 0 or 380 or 760 or 1290) w.Say("horn", Inland, Vector3.UnitZ, 1, "inland"); if (since is 66 or 1350) Turned(w, Inland); if (since == 1200) w.Say("hush", w.Hero.Eye, strength: 9);
+        int since = w.Tick - _answer; if (since is 0 or 380 or 760 or 1290) w.Say("horn", Inland, Vector3.UnitZ, 1, "inland"); if (since is 66 or 1310) Turned(w, Inland); if (since == 300) Turned(w, null); if (since == 1290) (w.Role as Heave)?.Hush(310); if (since == 1200) w.Say("hush", w.Hero.Eye, strength: 9);
         if (since == 1610) w.Speak(Lines01.Top); if (since > 1700) { _answer = 0; Turned(w, null); w.Play("awe", .4f); }
     }
 
