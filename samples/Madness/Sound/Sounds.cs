@@ -137,6 +137,7 @@ internal static class Sounds
         On("bolt", new Sound("bolt", .8f, 4, 60) { Priority = 8 }); On("cloth", new Sound("tarpaulin", .3f, 3, 25) { Pitch = 1.25f }); On("pull", new Sound("pull", .6f, 3, 25), new Sound("grabs", .5f, 3, 25) { After = .1f }); On("lamp-out", new Sound("lamp_out", .8f, 4, 40)); On("mitts-on", new Sound("touch", .9f) { Close = true, Pitch = .85f }); On("claw:boat", new Sound("hull_slams", 1, 6, 80) { Priority = 13 }, new Sound("hull_creaks", .8f, 5, 60) { After = .2f });
         On("looms", new Sound("it_looms", 1, 16, 260) { Through = true, Priority = 15, Vary = .05f });
         On("chug-starts", new Sound("chug_starts", 1, 5, 120) { Priority = 12 }); On("chug-dies", new Sound("chug_dies", 1, 5, 120) { Priority = 12 });
+        On("sift", new Sound("snow_falls", .9f, 7, 90) { Priority = 12 }); On("creak@bridge", new Sound("stone_grinds", .8f, 7, 90) { Pitch = .7f, Priority = 14, Through = true }, new Sound("stone_far", .9f, 7, 90) { Pitch = .7f, After = .4f, Priority = 13, Through = true });
         On("whine", new Sound("dog_whines", .8f, 4, 60) { Priority = 9 }); On("snowfall", new Sound("snow_falls", .9f, 6, 80) { Priority = 8 }); On("creak:ice", new Sound("chip", .5f, 3, 40) { Pitch = .7f, Rest = .3f }, new Sound("ice_far", .5f, 4, 60) { Pitch = 1.5f, Rest = .6f, Through = true });
         On("whizz", new Sound("whizz", 1) { Close = true, Dry = true, Priority = 15 }); On("snow", new Sound("wipe", .8f, 3, 30)); On("splash@hero", new Sound("splash", .8f) { Close = true });
 
