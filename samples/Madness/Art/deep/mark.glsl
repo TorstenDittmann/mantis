@@ -1,7 +1,13 @@
 // What somebody has left on the floor: instance.x is the kind, 0 for the scrapes of two runners, 1 for a place where something burnt, 2 for spilt petrol, 3 for
-// the soot of a lamp that has long burnt before a wall,
+// the soot of a lamp that has long burnt before a wall, 4 for frost that grows out of a corner, with V as the way from it,
 // and instance.y tells one mark from the next. UV is in metres from the middle, or from the start of the way along V. The vertex colour says how strong it is.
 float cloudy(vec2 p) { return .6 * noise2(p) + .28 * noise2(p * 2.3 + 9.1) + .12 * noise2(p * 5.1 + 3.7); }
+// How thick the frost is: closed in the corner, then feathers that reach out from it, each a little to one side.
+float hoar(vec2 p, float seed) {
+    float reach = .16 + .80 * smoothstep(.28, .8, cloudy(vec2(p.x * .9 + seed, seed)));
+    float feather = noise2(vec2(p.x * 26. + 5. * noise2(p * 7.) + seed, p.y * 6.)) * .6 + noise2(vec2((p.x + p.y * .6) * 74., (p.y - p.x * .4) * 21.)) * .4;
+    return clamp(1.15 - p.y / reach + 1.1 * (feather - .5), 0., 1.) * (.55 + .45 * noise2(p * 120.));
+}
 void surface(inout Surface s, SurfaceInput i) {
     float kind = i.instance.x, seed = i.instance.y * 37.3; vec2 p = i.uv; vec3 color; float alpha, rough;
     if (kind < .5) {
@@ -19,6 +25,11 @@ void surface(inout Surface s, SurfaceInput i) {
         float r = length(p) + .16 * (cloudy(p * 5. + seed) - .5), ash = smoothstep(.17, .05, r + .10 * (noise2(p * 31.) - .5)), fleck = smoothstep(.72, .80, noise2(p * 95. + seed));
         color = mix(vec3(.010, .009, .009), vec3(.30, .29, .28) * (.55 + .7 * noise2(p * 60.)), ash * .8); color = mix(color, vec3(.42, .41, .40), fleck * smoothstep(.5, .15, r) * .7);
         alpha = (1. - smoothstep(.16, .58, r)) * (.80 + .3 * noise2(p * 24.)); rough = .97;
+    } else if (kind > 3.5) {
+        float h = hoar(p, seed); alpha = smoothstep(.10, .42, h) * .94; color = mix(vec3(.17, .195, .215), vec3(.42, .455, .48), h); rough = .88;
+        // It stands up from the stone, so the light catches one side of every feather.
+        vec3 n = normalize(i.normal), px = dFdx(i.position), py = dFdy(i.position), r1 = cross(py, n), r2 = cross(n, px); float area = dot(px, r1);
+        if (abs(area) > 1e-9) s.normal = normalize(n - .012 * sign(area) * (dFdx(h) * r1 + dFdy(h) * r2) / max(abs(area), 1e-7));
     } else if (kind > 2.5) {
         // It rises from the lamp, widens, and ends in wisps. V is the height.
         float h = p.y + .9, wide = .10 + .24 * h, side = p.x + .05 * sin(h * 3.1 + seed) + .10 * (cloudy(vec2(p.x * 3., h * 1.1) + seed) - .5);
