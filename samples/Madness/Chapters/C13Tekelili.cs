@@ -132,6 +132,12 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
             w.Aim("Away from it!", Out.At(s + 14), way: Chase.Along(Out, s, s + 12)); int since = w.Tick; yield return () => chase.Shut >= 0 || w.Tick - since > Chase.Fuse * 60 + 30 || Out.Near(w.Hero.Feet).S > s + 15;
         }
+        if (chase.Shut is int kept and >= 0)
+        {
+            // Quiet. Then something throws itself against the stones, and the second time it looks through. Who does not wait for that may run on.
+            float at = Burrows.Arches[kept]; var heap = Chase.Arch(kept) + new Vector3(0, CrackedRoof.GapHigh, 0); var friend = Danforth(w); me._lead = null; friend.Stop().Face(() => heap); w.Play("dread", 1); w.Aim("Listen", heap);
+            yield return () => w.Tick - chase.Down[kept] > (CrackedRoof.Pushes[1] + 1.5f) * 60 || Out.Near(w.Hero.Feet).S > at + 19; me._lead = Out; w.Play("shoggoth", .5f);
+        }
         w.Aim("On, up to the vault", Out.At(LastHall.Middle + 2), way: Chase.Along(Out, Out.Near(w.Hero.Feet).S, LastHall.Middle + 1)); yield return () => Out.Near(w.Hero.Feet).S > LastHall.Middle;
     }
 
@@ -143,8 +149,8 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         yield return () => !chase.Burns(2); bool shut = chase.Down[2] >= 0; if (shut) chase.Shut = 2; int came = w.Tick; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, shut ? Burrows.Arches[2] - 6 : s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
         w.Level.Add(new("friend", he.Head, "Make him look", x => he.Act("shine").Face(() => it.Feet)) { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Both torches on it", handle: "friend"); int since = w.Tick; yield return () => w.Done("friend")() || w.Tick - since > 420; bool both = w.Done("friend")(); w.Level.Handles.RemoveAll(h => h.Id == "friend");
         if (shut) { yield return () => w.Tick - came > 330 && w.Tick - chase.Down[2] >= 456; chase.Break(w); it.Act("hunt"); it.Go(6, Out.At(s - 3)); yield return w.After(.8f); }
-        w.Speak(Lines13.Torches); it.Stop(); it.Eyes = .7f; var dazzle = new Dazzle(it, both ? he : null); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;
-        w.Say("burst", it.Head, default, 3, "it"); it.Act("burst"); yield return w.After(1.1f); it.Glare = 0; w.Be(new Flee()); w.Speak(Lines13.Look, Lines13.Subway); w.Aim("Run", BlindBirds.Mouth + new Vector3(0, 0, 9), way: Chase.Along(Out, s + 4, Out.Length - 6)); (me._lead, me._ahead) = (Out, 4); it.Chase(Out.At(s)); it.Paces = (3.4f, 4.2f, 5.5f); it.Hold(w, 3.5f, "light");
-        yield return w.Near(BlindBirds.Mouth, 3); w.Beings.Remove(it); me._lead = null; w.Rest(); w.Play("grief", .3f); yield return w.Hush();
+        w.Speak(Lines13.Torches); it.Stop(); it.Eyes = .7f; var dazzle = new Dazzle(it, both ? he : null); w.Be(dazzle); w.Aim("Keep the light on its eyes"); LastHall.Up.Mend(); yield return () => { LastHall.Up.Step(w, it); return dazzle.Blind >= 1; };
+        w.Say("burst", it.Head, default, 3, "it"); it.Act("burst"); yield return w.After(1.1f); it.Glare = 0; w.Be(new Flee()); w.Speak(Lines13.Look, Lines13.Subway); w.Aim("Run", Out.At(Out.Length - 8), way: Chase.Along(Out, s + 4, Out.Length - 6)); (me._lead, me._ahead) = (Out, 4); it.Chase(Out.At(s)); it.Paces = (3.4f, 4.2f, 5.5f); it.Hold(w, 3.5f, "light");
+        yield return w.Near(Out.At(Out.Length - 8), 2.5f); w.Beings.Remove(it); me._lead = null; w.Rest(); w.Play("grief", .3f); yield return w.Hush();
     }
 }
