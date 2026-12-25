@@ -5,7 +5,7 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>Where your lantern is.</summary>
-internal enum LampAt { Hip, Hand, Thrown, Ground }
+internal enum LampAt { Hip, Hand, Thrown, Ground, Lost }
 
 /// <summary>
 /// The one lantern that you own. A tap of the key lights it or puts it out, held down it is raised. While it is raised, fire throws it and interact sets it down.
@@ -29,9 +29,14 @@ internal sealed class HandLamp(ProjectGame game)
     private bool Hour() => game.Hour is > 6 and < 18.2f;
     public Vector3 Flame => At - new Vector3(0, .35f, 0);
 
-    public void Reset() { (Where, Lit, Taken, Held, Burns, _go, _made) = (LampAt.Hip, true, false, 0, 0, default, false); }
+    public void Reset() { (Where, Lit, Taken, Held, Burns, _go, _made) = (game.Fact("lamp.lost") != "" ? LampAt.Lost : LampAt.Hip, true, false, 0, 0, default, false); }
     /// <summary>It stands somewhere and burns, as the bearers dropped it.</summary>
     public void Leave(Vector3 floor) { Where = LampAt.Ground; Lit = true; At = Before = floor + new Vector3(0, .42f, 0); _made = true; }
+    /// <summary>It is broken. In the dark one sees little until somebody gives you another.</summary>
+    public void Lose() { game.Facts["lamp.lost"] = "1"; Where = LampAt.Lost; Lit = Taken = false; Burns = 0; }
+    public void Find() { game.Facts.Remove("lamp.lost"); Lit = true; Take(); }
+    /// <summary>It walks by itself.</summary>
+    public void Carry(Vector3 grip) { if (Where == LampAt.Ground) At = grip; }
     public void Take() { if (Yours) return; Where = LampAt.Hip; _made = false; _since = 0; game.Cue("wood", game.Hunter.Feet, .4f); }
 
     /// <summary>Takes from the buttons what belongs to the lantern, and gives back the rest for the sword.</summary>
