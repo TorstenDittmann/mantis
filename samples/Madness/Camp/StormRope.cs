@@ -36,7 +36,15 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private void Blow(World world, Vector3 ahead, Vector3 right)
     {
-        int beat = _tick % Round; var eye = world.Hero.Eye; (Gust, Sings, Great) = (0, 0, false);
+        var eye = world.Hero.Eye; (Gust, Sings, Great) = (0, 0, false);
+        // While somebody else is on the rope the wind does not breathe. It is one standing white, and only the rope and what the lantern reaches are left.
+        if (Other != null) { if (_white++ == 0) Gale.Strike(world, eye, .9f, 60, .9f, right - Scale(ahead, .8f)); Gust = .45f * Ease(_white / 70f); Sings = .3f * Ease(_white / 70f); }
+        // It lets go when he has passed, and the round begins again.
+        else if (_white > 0) { (_white, _beat) = (0, 60); if (world.Squall is { } q) world.Squall = q with { Deep = MathF.Max(1, q.Front(world.Tick / 60.0) - q.Along(eye) + 4) }; }
+        else if (Light != null && Holds && Along > Whole - .6f && (Last > 0 || Gale.Within(world, world.Tick / 60.0, eye) < .02f)) { End(world, ahead, right); if (Sings > .02f && _tick % 20 == 0) world.Say("sings", eye, strength: Sings, who: "rope"); return; }
+        // At the end of the rope no new gust begins.
+        else if (Along < Whole - 6 || Array.Exists(Beats, b => _beat % Round > b.At - 170 && _beat % Round < b.At + b.Lasts + 50)) _beat++;
+        int beat = Other != null ? -1000 : _beat % Round;
         foreach (var (at, strong, lasts) in Beats)
         {
             int since = beat - at; if (since == -170) Gale.Strike(world, eye, 170 / 60f, lasts / 60f, strong, right - Scale(ahead, .8f));
@@ -45,7 +53,18 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         }
         if (Sings > .02f && _tick % 20 == 0) world.Say("sings", eye, strength: Sings, who: "rope");
     }
-    private int _slips, _torn; private int _tick, _silent, _lost, _still; private float _pace, _drift, _was, _leans; private bool _braced, _hurt; private Vector3 _eye;
+    /// <summary>A light at the end of the rope. Who has one to look at stays there with both hands on the rope, until <see cref="Free"/>.</summary>
+    public Vector3? Light { get; init; }
+    /// <summary>Ticks since he came to the end, from the moment the air was clear.</summary>
+    public int Last { get; private set; }
+    public bool Free { get; set; }
+    // The last gust: it is here after 102 ticks, stays for about four seconds, and blows the lantern out.
+    private void End(World world, Vector3 ahead, Vector3 right)
+    {
+        if (Last++ == 0) { world.Say("hush", world.Hero.Eye, strength: 1.5f); Gale.Strike(world, world.Hero.Eye, 1.7f, 4.2f, 1, right - Scale(ahead, .5f)); } if (Last == 40) world.Say("gust", world.Hero.Eye - Scale(right, 6), right, 1);
+        Gust = Ease((Last - 96) / 30f) * (1 - Ease((Last - 370) / 60f)); Sings = Ease((Last - 20) / 90f) * (1 - Ease((Last - 360) / 60f)); Great = Last is > 15 and < 370; if (Last == 112) world.Say("out", world.Hero.Eye, who: "lamp");
+    }
+    private int _slips, _torn, _beat, _white; private int _tick, _silent, _lost, _still; private float _pace, _drift, _was, _leans; private bool _braced, _hurt; private Vector3 _eye;
 
     private (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = way[i + 1] - way[i]; step.Y = 0; float far = Length(step); if (along <= far || i + 2 >= way.Length) { var ahead = Scale(step, 1 / far); return (way[i] + Scale(ahead, along), ahead); } along -= far; } }
     public override void Begin(World world) { Whole = 0; for (int i = 0; i + 1 < way.Length; i++) { var s = way[i + 1] - way[i]; s.Y = 0; Whole += Length(s); } var (_, ahead) = On(0); world.Hero.Yaw = Math.Atan2(ahead.X, -ahead.Z); _eye = world.Hero.Eye; }
@@ -58,11 +77,11 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         if (Gust < .9f || _braced) _torn = 0;
         if (Holds)
         {
-            Aside += -Aside * .1f; bool runs = (command.Held & PlayerButtons.Sprint) != 0; float want = _braced || _slips > 0 ? 0 : forth * (runs ? 2.7f : 1.6f) * (1 - .75f * Gust); if (_slips > 0) _slips--;
+            Aside += -Aside * .1f; bool runs = (command.Held & PlayerButtons.Sprint) != 0; float want = _braced || _slips > 0 ? 0 : forth * (runs ? 2.7f : 1.6f) * (1 - .75f * Gust); if (_slips > 0) _slips--; if (Last > 0) want = 0;
             // Whoever runs into a gust loses his feet, but not the rope.
             if (runs && _pace > 1.7f && Gust > .3f && !_braced) { _slips = 55; hero.Stumble(.8f, .8f); world.Say("slip", hero.Feet, right, .8f, "hero", "snow"); }
              _pace += (want - _pace) * .12f; Along = Math.Clamp(Along + _pace * dt, 0, Whole); if (MathF.Abs(_pace) > .3f && _tick % 34 == 0) world.Say("rope", at + new Vector3(0, High, 0), ahead, .5f, "hero", "rope");
-            if (Gust >= .98f && !_braced && (_torn += 1) > 24) { Holds = false; _drift = 15; world.Wound(.12f, hero.Eye - right); world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = _torn = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
+            if (Last == 0 && Gust >= .98f && !_braced && (_torn += 1) > 24) { Holds = false; _drift = 15; world.Wound(.12f, hero.Eye - right); world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = _torn = 0; } else if (Last == 0 && !_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
         }
         else
         {
@@ -75,7 +94,7 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         // The body leans against it, and is let go again when it stops.
         _leans += (Gust - _leans) * .07f; hero.Roll = -.065f * _leans + Gust * .03f * SinCos(_tick * .13).Sin;
         Hands(world);
-        if (Along > Whole - .6f && Holds) { hero.Roll = 0; world.Be(new Walk()); }
+        if (Along > Whole - .6f && Holds && (Light == null || Free)) { hero.Roll = 0; world.Be(new Walk()); }
     }
 
     // Hand over hand. One hand always holds, and in a gust both do, with the weight of the body on them.
@@ -103,23 +122,23 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     private void Come(World world)
     {
         if (other == null || _hurt) return;
-        if (Other == null && !Met && Along > Whole * .46f) { Other = MathF.Min(Whole, Along + 13); world.Say("thrum", world.Hero.Eye, who: other.Id, what: "rope"); }
+        if (Other == null && !Met && Along > Whole * .46f && Gust < .02f && Sings < .02f) { Other = MathF.Min(Whole, Along + 13); world.Say("thrum", world.Hero.Eye, who: other.Id, what: "rope"); return; }
         if (Other is not { } o) return; float far = MathF.Abs(o - Along), beside = MathF.Abs(Aside); bool seen = far < 1.7f && beside < 1.25f, heard = far < 3 && _pace > .5f && beside < 3; _was = o;
-        o -= (far < 4 && !Holds && _still > 30 ? .75f : 1.05f) * World.Dt * (_tick % 70 < 45 ? 1.4f : .1f); if (_tick % 70 == 0) world.Say("thrum", On(MathF.Max(0, o)).At + new Vector3(0, High, 0), who: other.Id, what: "rope", strength: Math.Clamp(1.3f - far / 13, .2f, 1));
+        o -= (far < 4 && !Holds && _still > 30 ? 1.15f : 1.05f) * World.Dt * (_tick % 70 < 45 ? 1.4f : .1f); if (_tick % 70 == 0) world.Say("thrum", On(MathF.Max(0, o)).At + new Vector3(0, High, 0), who: other.Id, what: "rope", strength: Math.Clamp(1.3f - far / 13, .2f, 1));
         var (at, ahead) = On(MathF.Max(0, o)); 
         // First only the rope moves. Then something dark stands on it that could be a man. Its arms open when it is close, and it is never quite seen before it lets go and passes.
-        if (o - Along > 6.5f) other.Put(world.Level.On(-60, -60), 0); else { other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); other.Act(MathF.Abs(o - Along) < 3 ? "examine" : "stand"); other.Target = at - Scale(ahead, .55f * MathF.Sign(o - Along)) + new Vector3(0, High, 0); }
+        if (o - Along > 4.6f) other.Put(world.Level.On(-60, -60), 0); else { other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); other.Act(MathF.Abs(o - Along) < 3 ? "examine" : "stand"); other.Target = at - Scale(ahead, .55f * MathF.Sign(o - Along)) + new Vector3(0, High, 0); }
         if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.6f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 16; Along = MathF.Max(0, Along - 2); }
         Other = o; if (o < Along - 7 || o <= 0 || _hurt) { Other = null; Met = true; other.Target = null; other.Act("frozen"); other.Put(world.Level.On(-60, -60), 0); if (!_hurt) world.Know("night.passed"); }
     }
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (Holds && Great) yield return ("interact", "Both hands on the rope"); else if (!Holds && _lost > 60) yield return ("move", "Find the rope"); else if (_tick < 300) yield return ("move", "Follow the rope");
+        if (Holds && Great && !_braced && Last < 200) yield return ("interact", "Both hands on the rope"); else if (!Holds && _lost > 60 && Other == null) yield return ("move", "Find the rope"); else if (_tick < 300) yield return ("move", "Follow the rope");
     }
     public override PlayerCommand Guide(World world)
     {
-        var (at, ahead) = On(Along); var look = Walk.Toward(world, world.Hero.Eye + Scale(ahead, 5)); if (Math.Abs(look.LookX) > .05) return look; bool near = Other is { } o && o - Along is < 5 and > -3;
+        var (at, ahead) = On(Along); var look = Walk.Toward(world, Last > 0 && Light is { } light ? light : world.Hero.Eye + Scale(ahead, 5)); if (Math.Abs(look.LookX) > .05) return look; bool near = Other is { } o && o - Along is < 5 and > -3;
         if (near) return look with { MoveX = Holds ? 1 : Aside < 2.4f && Other - Along > 3.2f ? 1 : 0 }; if (!Holds) return look with { MoveX = Aside > 0 ? -1 : 1 }; return look with { MoveY = 1, Held = Great || Gust > .6f ? PlayerButtons.Interact : 0 };
     }
 
@@ -130,9 +149,9 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         foreach (var (finish, mesh) in maker.Done(true)) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = $"rope-{finish}" });
         world.Hero.Limbs.Draw(scene, world, sight);
         // A lantern at the belt is all the warmth there is. The wind throws it about, and in a gust the flame sinks.
-        var ahead = Vector3.Normalize(sight.Forward with { Y = 0 }); var right = new Vector3(-ahead.Z, 0, ahead.X); float throws = .10f + .30f * Gust, flame = (1 + .07f * MathF.Sin(time * 11) + .06f * MathF.Sin(time * 27)) * (1 - .45f * MathF.Min(1, Gust));
+        var ahead = Vector3.Normalize(sight.Forward with { Y = 0 }); var right = new Vector3(-ahead.Z, 0, ahead.X); float throws = .10f + .30f * Gust, flame = (1 + .07f * MathF.Sin(time * 11) + .06f * MathF.Sin(time * 27)) * (1 - .45f * MathF.Min(1, Gust)) * (1 - Ease((Last - 104) / 12f));
         var ring = sight.Eye - new Vector3(0, .62f, 0) + ahead * (.40f + .02f * MathF.Sin(time * 3.1f)) + right * (.27f + .03f * MathF.Sin(time * 2.3f)); Lantern.Draw(scene, ring, flame, (float)world.Hero.Yaw, new(throws * MathF.Sin(time * 4.1f), throws * MathF.Sin(time * 5.3f + 1)), .5f);
-        sight.Lights.Add(LocalLight.Point(Lantern.Mantle(ring) + ahead * .12f, new Vector3(1, .60f, .27f) * (7 * flame), 7, shadows: false));
+        if (flame > .01f) sight.Lights.Add(LocalLight.Point(Lantern.Mantle(ring) + ahead * .12f, new Vector3(1, .60f, .27f) * (7 * flame), 7, shadows: false));
         Vector3 Point(float along) => Line(world, along, time);
     }
 }

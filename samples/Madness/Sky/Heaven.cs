@@ -52,7 +52,7 @@ internal sealed class Heaven
     {
         var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60;
         // At night a squall takes the last light with it, and only what burns is left.
-        day *= 1 - .62f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
+        day *= 1 - .52f * MathF.Min(1, dark * 1.4f) * Gale.Within(world, seconds, sight.Eye); float gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
