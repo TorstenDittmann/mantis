@@ -13,8 +13,10 @@ namespace MantisProject.Blade;
 internal static class Drill
 {
     public const int First = 40, Each = 40;
-    private static readonly string[] Moves = Show.Stage?.StartsWith("drill:") == true ? [.. Show.Stage[6..].Split('@')[0].Split(',').Where(m => m != "rain")] : [];
+    private static readonly string[] Moves = Show.Stage?.StartsWith("drill:") == true ? [.. Show.Stage[6..].Split('@')[0].Split(',').Where(m => m is not ("rain" or "snow"))] : [];
     /// <summary>With "rain" among the moves it rains, and the ground is wet.</summary>
+    /// <summary>The word "snow": fresh snow lies on the meadow.</summary>
+    public static bool Snows { get; set; } = Show.Stage?.StartsWith("drill:") == true && Show.Stage[6..].Split('@')[0].Split(',').Contains("snow");
     public static bool Rains { get; set; } = Show.Stage?.StartsWith("drill:") == true && Show.Stage[6..].Split('@')[0].Split(',').Contains("rain");
     /// <summary>How far away the mat stands: after a run one is there.</summary>
     public static float Far => 1.45f + 3.9f * Moves.Count(m => m == "run") + (Moves.Contains("run") ? .75f : 0);
