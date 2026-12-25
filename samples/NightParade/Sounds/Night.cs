@@ -46,7 +46,7 @@ internal sealed class Night
         if (dark && calm && autumn && --_stag <= 0) { _stag = _dice.Next(3000, 6000); Now.Add(("stag", Around(w, 120, 190, 10), 1)); }
         // In the litter: the boards answer to every breath one takes, and one hears oneself.
         if (w.Hunter.Seated && w.Chapter == Chapter.Litter && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }
-        bool held = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Looks;
+        bool held = w.Hunter.Seated && (w.Smell == ProjectGame.Nose.Looks || w.Dog.Holds);
         To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
     }

@@ -13,7 +13,7 @@ namespace MantisProject.Folk;
 internal static class People
 {
     /// <summary>One person at one moment. Look is where the eyes go, in the world, or null when they rest. Says is what is being said, begun Since seconds ago. Bow leans the back forward, in radians.</summary>
-    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0, float Still = 0, bool Asleep = false, float Lift = 0, float Lean = 0, bool One = false, float Nod = 0, bool Holds = false, bool Barefoot = false, float Speed = 0);
+    internal readonly record struct Moment(string Id, Vector3 Feet, Vector3 Ahead, Vector3? Look = null, bool Sits = false, string? Says = null, float Since = 0, float Bow = 0, float Still = 0, bool Asleep = false, float Lift = 0, float Lean = 0, bool One = false, float Nod = 0, bool Holds = false, bool Barefoot = false, float Speed = 0, float Grip = 0);
 
     private sealed class Seen(string id)
     {
@@ -43,7 +43,7 @@ internal static class People
             seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
         }
         if (dt is > 0 and <= .5f) { float up_ = 1.1f * dt; seen.Lift += Math.Clamp(now.Lift - seen.Lift, -up_, up_); seen.Hang = Math.Clamp(seen.Hang + (now.Holds || now.Sits ? -dt : dt) / 1.1f, 0, 1); seen.Lean += (now.Lean - seen.Lean) * (1 - Exp(-dt * 2.6f)); }
-        seen.At = canvas.Time; (body.Lift, body.Lean, body.One, body.Hang, body.Barefoot) = (seen.Lift, seen.Lean, now.One, seen.Hang, now.Barefoot);
+        seen.At = canvas.Time; (body.Lift, body.Lean, body.One, body.Hang, body.Barefoot) = (seen.Lift, seen.Lean, now.One, seen.Hang, now.Barefoot); body.Grip = now.Grip;
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
         float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
@@ -52,7 +52,8 @@ internal static class People
         var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); var goal = now.Look is { } seenAt ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }
         Matrix4x4.Invert(place, out var back); Vector3? faced = Vector3.Transform(eyes + seen.Faced * 3, back) / body.Tall;
         Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(to, back) / body.Tall; if (look.Value.Z < -.2f && Abs(look.Value.X) < 1.5f * -look.Value.Z) look = null; }
-        (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, 0); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); return true;
+        (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, 0);
+        Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); return true;
     }
 
     // Who says what is written on the screen, by the words around it.
@@ -84,14 +85,16 @@ internal static class People
                 else if (!first && at is > 1.4f and < 5) { float n = at - 1.4f; nod = .17f * MathF.Max(0, Sin(n * 8.5f)) * (n < .75f || n is > 2.2f and < 2.58f ? 1 : 0); } }
             }
             // And everybody eats or drinks in between.
-            float sip = (t + seed * 1.7f) % (6.4f + seed % 3); if (!one && who.Id != "otama" && sip < 2.5f) lift = 1;
+            float sip = (t + seed * 1.7f) % (6.4f + seed % 3); if (!one && Grips(who.Id) > 0 && sip < 2.5f) lift = 1;
             // Alone with a cup one also looks up from it now and then, and nods to nobody.
             if (other == null && who.Id != "otama" && sip is > 3.6f and < 4.3f) nod = .15f * MathF.Max(0, Sin((sip - 3.6f) * 9));
         }
         // What two of them mutter is not heard, but one sees the lips.
         bool mutters = says && !(game.VoiceTicks > 0 && _voice.Contains('“'));
-        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60));
+        if (who.Id == "otama") { if (seen == null) Known[who.Id] = seen = new(who.Id); seen.Body.Slip = who.Slip; } return Draw(canvas, new(who.Id, canvas.Between(who.Before, who.Feet), who.Ahead, look, who.Sits, says ? mutters ? "“And the soup is good, and nobody asked what it cost.”" : _voice : null, mutters ? canvas.Time % 12.5f % 4.2f : canvas.Time - _voiceAt, who.Bow, who.Knows ? 1 : Math.Clamp(who.Doubt * 1.4f - .6f, 0, .7f), sleeps, lift, lean, one, nod, who.Holds || who.Id == "otama" && game.Running is Tale.Wake || who.Id == "suzu" && game.Running is Tale.Upstairs && game.Fact("hunt.mill") == "settled", game.Running is Tale.Upstairs, Exact.Far(who.Before, who.Feet) * 60, who.Sits && !sleeps && game.Running is Tale.Wake ? Grips(who.Id) : 0));
     }
+    // Cups and bowls of the wake, see WakePicture.Body: how wide each is from its middle to its side.
+    private static float Grips(string id) => id switch { "suma" or "sada" or "genzo" => .028f, "gonta" or "wife" => .058f, _ => 0 };
     private static readonly Dictionary<string, string> Beside = new() { ["gonta"] = "sada", ["sada"] = "gonta", ["genzo"] = "wife", ["wife"] = "genzo" };
 
     private static float _up; private static float _upAt;

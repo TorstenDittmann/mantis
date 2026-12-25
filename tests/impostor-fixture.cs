@@ -199,9 +199,19 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge and the hedge in fog.</summary>
-    private const int Shots = 15;
-    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12) : Hedge(mode, i == 14);
+    // Wet trees without the ground, before and after puddles fill.
+    private static Scene Soaked(string mode, float puddles)
+    {
+        var scene = Look(mode, 2, 0);
+        scene.Batches.RemoveAt(0);
+        scene.Weather = new() { Wetness = .6f, Puddles = puddles };
+        return scene;
+    }
+
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog and two in the rain.</summary>
+    private const int Shots = 17;
+    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
+        : i < 15 ? Hedge(mode, i == 14) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }

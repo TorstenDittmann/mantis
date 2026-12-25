@@ -10,8 +10,9 @@ namespace MantisProject;
 internal static class Later
 {
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
-    // What everybody wears comes first, then the people, and the pond last.
-    private static readonly string[] Order = [.. Files.Groups.OrderBy(g => g is "folk_looks" ? 0 : g.StartsWith("folk_wear") ? 1 : g.StartsWith("folk") ? 2 : 3).ThenBy(g => g, StringComparer.Ordinal)];
+    // First what everybody wears, then the bearer who sits in the cedar during the first hunt, the village, the pond, and last those who live in the winter.
+    private static readonly string[] First = ["folk_looks", "folk_wear", "folk_jinbei"], Last = ["yokai", "folk_isaku", "folk_tokuji", "folk_koyuki"];
+    private static readonly string[] Order = [.. Files.Groups.OrderBy(g => Array.FindIndex(First, g.StartsWith) is >= 0 and var i ? i : First.Length + 1 + Array.FindIndex(Last, g.StartsWith)).ThenBy(g => g, StringComparer.Ordinal)];
     private static readonly List<string> Open = [.. Order]; private static readonly List<AssetLoad> Coming = []; private static long _rest;
 
     /// <summary>Once in each picture: take in what has arrived, and ask for the next. What did not arrive is asked for again after a while.</summary>

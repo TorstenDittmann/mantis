@@ -36,7 +36,7 @@ internal static class Shades
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);
         // The arms stand so close to your own lantern that they would fill its maps.
         scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Blade.Limbs.Layer) } : l)];
-        for (int i = 0; i < scene.Batches.Count; i++)
+        for (int i = 0, end = scene.Batches.Count; i < end; i++)
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
             bool house = b.StaticTransforms && b.Id?.StartsWith("home-") == true; bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
@@ -45,6 +45,11 @@ internal static class Shades
             if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
             if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
             // Cords and fittings lie on cloth and wood that throw the same shadow.
+            if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true))
+            {
+                // Your arms throw a shadow by the moon, and none by lamps, whose light they catch from close by. So their shadow is a batch of its own.
+                scene.Batches.Add(b with { ShadowCascades = 1, Passes = RenderPass.Shadow, Layers = Blade.Limbs.Layer }); scene.Batches[i] = b with { Passes = b.Passes & ~RenderPass.Shadow }; continue;
+            }
             if (b.FirstPerson) { scene.Batches[i] = b with { ShadowCascades = 1, Passes = b.Id is "arm-cord" or "arm-iron" or "katana-brass" ? b.Passes & ~RenderPass.Shadow : b.Passes }; continue; }
             float size = Wide.GetValue(b.Mesh, Measure).Value, last = 0; if (size > 6) continue;
             foreach (ref readonly var at in b.Instances.AsSpan())

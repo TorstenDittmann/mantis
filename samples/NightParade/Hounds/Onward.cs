@@ -13,6 +13,8 @@ internal sealed class Onward(ProjectGame game)
     private const int Patience = 40 * 60; private const float Round = 14;
     /// <summary>How far it runs ahead, and how close one has to come before it runs on.</summary>
     private const float Ahead = 11, Near = 5.5f;
+    /// <summary>Whether it stands there and asks you to come.</summary>
+    public bool Asks => _leads;
     private Vector3 _from, _to; private int _lost, _waits; private bool _leads;
 
     /// <summary>Where the story goes on. Null where it goes on by itself, or where one should find it alone.</summary>
@@ -21,7 +23,7 @@ internal sealed class Onward(ProjectGame game)
         if (w.Chapter != Chapter.Free || w.Rival != null || w.Reading || w.Hunter.Act == Act.Down || w.Hunter.Seated || Tale.WayBack.LightAt(w) != null) return null;
         string mill = w.Fact("hunt.mill"); bool day = w.Hour is > 5 and < 18; Vector3 to;
         if (w.Fact("hunt.wake") != "none") { to = w.Running == null || w.Fact("hunt.wake") == "road" ? Tale.Wake.Lantern : Tale.Wake.On(1, 0); if (w.Running != null && Far(to, w.Hunter.Feet) < 24) return null; }
-        else if (w.Running is not (null or Tale.Basket)) return null;
+        else if (w.Running is not (null or Tale.Basket or Tale.Upstairs)) return null;
         else if (w.Fact("hunt.home") != "none") to = Tale.Wake.On(14, 0);
         else if (mill == "") to = w.Fact("mill.terms") == "" ? Tale.Town.Board(0, 1.5f) : Isle.Of("mill").At;
         else if (mill is "killed" or "bound" or "settled" && !day && w.Fact("hunt.night") != "none") to = Homes.Loft.Foot;
