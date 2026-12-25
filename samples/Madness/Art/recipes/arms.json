@@ -56,6 +56,9 @@
         ]
       }
     },
+    "arms_lump": {
+      "source": "arms/lump.glsl"
+    },
     "arms_paper": {
       "source": "arms/gun.glsl",
       "defines": [
