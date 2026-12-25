@@ -22,6 +22,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public int Casts { get; init; } = Batch.AllCascades;
     /// <summary>For what glows by itself: the lamps that stand for its light leave this layer out, or they would burn it white from close by.</summary>
     public int Layers { get; init; } = 1;
+    /// <summary>A layer of its own for small things and for the room, for a house that stands before a mirror.</summary>
+    public int Within { get; init; }
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made
     {
         get
@@ -48,10 +50,10 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;
         if (copied) { Add(Simple.Shell, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow, layers: radius > 8 && far > radius + 4 && Layers == 1 ? Shades.Walls : 0); if (far > Plain && Plain > radius + 10) return; if (far < radius + 15) Add(Simple.Fine, "plain-fine", RenderPass.Shadow, 0b0001, still); if (far < radius + 10) Add(Simple.Inside, "plain-inside", RenderPass.Shadow, 0b0001, still); }
-        var (shell, fine, inside) = Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both);
+        var (shell, fine, inside) = Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both, layers: Within != 0 && far < radius ? Shades.Around : 0);
         // From some steps away the plain copy of small things and of the room looks the same, for a quarter of the triangles.
-        if (copied && far >= radius + 3 && far < radius + 45) Add(Simple.Fine, "far-fine", RenderPass.Color); if (copied && far >= radius + 2 && far < radius + 28) Add(Simple.Inside, "far-inside", RenderPass.Color);
-        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011);
-        if (far < radius + (copied ? 2 : 28)) Add(inside, "inside", copied ? RenderPass.Color : RenderPass.Both, 0b0011);
+        if (copied && far >= radius + 3 && far < radius + 45) Add(Simple.Fine, "far-fine", RenderPass.Color, layers: Within); if (copied && far >= radius + 2 && far < radius + 28) Add(Simple.Inside, "far-inside", RenderPass.Color, layers: Within);
+        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011, Within);
+        if (far < radius + (copied ? 2 : 28)) Add(inside, "inside", copied ? RenderPass.Color : RenderPass.Both, 0b0011, Within);
     }
 }

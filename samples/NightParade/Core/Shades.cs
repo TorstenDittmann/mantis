@@ -21,8 +21,12 @@ internal static class Shades
     public const int Soil = 1 << 14;
     /// <summary>Walls and roof of a house that one sees from some way off. Mirrors show them, and no lamp draws them into its maps.</summary>
     public const int Walls = 1 << 15;
+    /// <summary>What stands in a room. The sea before its door does not show it, and neither does the mirror in the room.</summary>
+    public const int Rooms = 1 << 11;
+    /// <summary>The walls of a house with such a room, while the eye is in it. The sea does not show them, and the mirror in the room shows little else.</summary>
+    public const int Around = 1 << 8;
     /// <summary>What the mirror inside a room shows.</summary>
-    public const int Mirrored = LiveReflection.AllLayers & ~(Plants | Fine | Blade.Limbs.Layer);
+    public const int Mirrored = LiveReflection.AllLayers & ~(Plants | Fine | Rooms | Blade.Limbs.Layer);
 
     // Whoever draws a house makes a new array for it in every picture. The renderer keeps the shadow of a thing only while it gets the same array again, so it gets the one from before.
     private static readonly Dictionary<(Mesh, Matrix4x4), Instance[]> Kept = [];
