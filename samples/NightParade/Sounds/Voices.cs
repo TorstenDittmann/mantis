@@ -23,8 +23,8 @@ internal static class Voices
     /// <summary>Whose mouth it comes from. Without anybody near it is somebody close by whom one does not see.</summary>
     internal static Vector3? Mouth(ProjectGame w, string text)
     {
-        // The two words that the hunter ever says aloud are in his own ears, not in front of him.
-        if (text is "“Hello?”" or "“Genpachi.”") return null;
+        // The three words that the hunter ever says aloud are in his own ears, not in front of him.
+        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”") return null;
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
         string id = (w.Running is Tale.Wake ? Tale.Wake.Teller(text) : null) ?? Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
