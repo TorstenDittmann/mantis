@@ -55,6 +55,7 @@ internal sealed partial class Likeness
         ["washer"] = (new(.055f, .050f, .045f, .50f), new(.54f, .53f, .50f, .90f), new(.37f, .235f, .165f)),
         ["yasu"] = (new(.017f, .013f, .010f, .48f), new(.24f, .23f, .22f, -.12f), new(.480f, .292f, .190f)),
         ["shino"] = (new(.014f, .012f, .012f, .30f), new(.40f, .39f, .38f, .02f), new(.555f, .378f, .278f)),
+        ["setsu"] = (new(.016f, .013f, .012f, .40f), new(.42f, .41f, .39f, .18f), new(.500f, .318f, .218f)),
         ["kurobei"] = (new(.050f, .046f, .042f, .50f), new(.62f, .61f, .58f, 1.10f), new(.400f, .222f, .135f)),
         ["kanbei"] = (new(.018f, .014f, .011f, .50f), new(.28f, .27f, .25f, .08f), new(.430f, .250f, .157f)),
         ["dokai"] = (new(.040f, .038f, .036f, .55f), new(.40f, .39f, .37f, .60f), new(.455f, .278f, .180f)),
@@ -126,6 +127,8 @@ internal sealed partial class Likeness
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
         ["frozen"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
         // He has stood at a gate for forty winters, in the coat of a lord who is ice.
+        // She goes from village to village with a song, in indigo that was mended by others.
+        ["setsu"] = new(false, 1.02f, new(.034f, .046f, .078f, .88f), new(.11f, .125f, .155f, 0), new(1, .024f, 1, 0), new(.17f, .060f, .036f, .84f), .95f, .99f, .97f, 1.02f, "hat"),
         ["kurobei"] = new(true, 1.06f, new(.060f, .034f, .030f, .88f), new(.13f, .10f, .08f, 0), new(1, .026f, 1, 0), new(.05f, .045f, .04f, .86f), 1.04f, .97f, .94f, 1.07f, "hat"),
         // The guest who asks for cold water. Her robe has no pattern, and its hem lies on the snow.
         ["yuki"] = new(false, 1.10f, new(.60f, .63f, .68f, .55f), new(.62f, .65f, .70f, 0), new(3, .040f, .10f, .2f), new(.55f, .58f, .64f, .60f), .94f, .95f, .96f, 1.03f),
@@ -139,7 +142,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "kurobei" => "kanbei", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "kurobei" => "kanbei", "setsu" => "shino", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";

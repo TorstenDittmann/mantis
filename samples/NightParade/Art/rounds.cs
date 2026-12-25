@@ -81,6 +81,24 @@ if (args is ["yunomori"])
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["harp"])
+{
+    // The harp of ice, played through: she is disturbed, then one is quiet, strikes the wrong strings and the right ones, and the last one once and once not.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } string said = "";
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    void Use(ProjectGame g, string id) { var h = MantisProject.Pass.Harp.Handles(g).FirstOrDefault(h => h.Id == id); Is($"{id}: {h?.Text}", h != null); if (h == null) return; h.Use(g); Step(g, 70); }
+    void Until(ProjectGame g, Func<bool> what, int most) { int t = 0; while (!what() && t++ < most) Step(g, 1); Is($"after {t / 60f:0} s", t < most); }
+    { var mid = MantisProject.Pass.Harp.On(0, 0); for (int i = -1; i <= 1; i++) for (int k = -2; k <= 1; k++) foreach (var p in MantisProject.Ground.Around(mid + new System.Numerics.Vector3(i * 8, 0, k * 8)).Distinct()) if (p.Kind == MantisProject.Pillar.Trunk && MantisProject.Pass.Harp.Stands(p.Foot.X, p.Foot.Z, 0)) Is($"nothing grows in it, but {p.Foot - mid} {p.Radius}", false); }
+    foreach (string end in (string[])["heard", "hair"])
+    {
+        Console.WriteLine($"-- {end}"); var at = MantisProject.Pass.Harp.On(1.35f, 1.5f); var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:0.0},{at.Z:0.0},0@10") }; g.Reset(); Step(g, 150); Use(g, "talk.harp"); Use(g, "harp.string5");
+        if (end == "heard") { for (int i = 0; i < 25 && g.Fact("said.harp.loud") == ""; i++) { Step(g, 30, new(0, 1)); Step(g, 30, new(0, -1)); } Is("whoever walks about is told", g.Fact("said.harp.loud") != ""); g.Hunter.Place(at, new(0, 0, -1)); }
+        Until(g, () => g.Fact("harp.wind") != "", 3000); Step(g, 400); Use(g, "harp.string0"); Step(g, 200); Use(g, "harp.string8"); Use(g, "harp.string7"); Use(g, "harp.string1"); Step(g, 300); Use(g, "harp.string8"); Use(g, "harp.string7"); Use(g, "harp.string9"); Until(g, () => g.Fact("harp.three") != "", 900); Use(g, "talk.harp"); Use(g, "harp.look");
+        if (end == "hair") { Use(g, "harp.tell"); Step(g, 2400); Use(g, "talk.harp"); Use(g, "talk.harp"); Is("she holds it", g.Fact("harp.end") == "hair"); }
+        else { Use(g, "harp.last"); Step(g, 3600); Is("she has gone on", MantisProject.Pass.Harp.Handles(g).FirstOrDefault()?.Id is null or "harp.gone"); Until(g, () => MantisProject.Pass.Harp.Handles(g).Any(h => h.Id == "harp.gone"), 4000); Use(g, "harp.gone"); }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["nobody"])
 {
     Console.WriteLine($"middle {MantisProject.Pass.Nobody.On(0, 0)}, row {MantisProject.Pass.Nobody.On(0, 2.74f)}, before it {MantisProject.Pass.Nobody.On(.6f, 4.2f)}");
@@ -460,6 +478,32 @@ if (args is ["evening"])
         }
         string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["seat"])
+{
+    // The evening in Amagaura in four ways, see Tale.Seat.Guide. Then each step once more from a saved game.
+    int bad = 0;
+    foreach (int pick in Environment.GetEnvironmentVariable("PICK") is { } only ? new[] { int.Parse(only) } : new[] { 0, 1, 2, 3, 10, 11, 12, 13 })
+    {
+        var w = new ProjectGame { Staged = "hunt:seat@17.8" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(2, 4); string step = "", said = "", tells = ""; int end = 0, i = 0; const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        for (; i < 60 * 500 && end == 0; i++)
+        {
+            MantisProject.Tale.Seat.Of(w).Pick = pick % 10; w.StepCommand(MantisProject.Hunt.Of("seat")!.Guide(w, random, .5f)); string now = w.Fact("hunt.seat");
+            if (now != step) { step = now; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h step {step} at {w.Hunter.Feet:F1}, {w.Facts.GetValueOrDefault("coast.seat")} {w.Facts.GetValueOrDefault("coast.clap")} {w.Facts.GetValueOrDefault("coast.nami")}"; }
+            if (w.VoiceTicks > 0 && w.Voice != said) { said = w.Voice; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h {said}"; }
+            if (Environment.GetEnvironmentVariable("EACH") == "way" && i % 120 == 0 && step != "") tells += $" {w.Hunter.Feet:F1}";
+            if (step == "none") end = i;
+            // Whoever stops and goes on later begins the step again.
+            if (pick >= 10 && now == new[] { "calm", "light", "night", "night" }[pick % 10] && w.Facts.TryAdd("test.saved", "1"))
+            {
+                string json = ((System.Text.Json.Nodes.JsonObject)typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!.Invoke(w, null)!).ToJsonString(); var later = new ProjectGame { Staged = "hunt:seat@17.8" }; later.Reset(); later.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+                typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); w = later; tells += $"\n      {i / 60,4} s loaded in step {w.Fact("hunt.seat")}, facts {w.Facts.Count}"; step = "";
+            }
+        }
+        string first = new[] { "sat clapped held", "door still took", "sat still in", "door clapped" }[pick % 10], came = $"{w.Fact("coast.seat")} {w.Fact("coast.clap")} {w.Fact("coast.nami")}".Trim(); bool right = end > 0 && came == first && w.Fact("seat.seen") == "1" && !w.Hunter.Seated; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, came {came}{tells}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
