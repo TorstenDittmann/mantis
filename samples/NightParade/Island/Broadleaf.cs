@@ -16,8 +16,12 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
     private static readonly Vector4 First = new(.004f, .2335f, .020f, .4925f), Second = new(.2515f, .4575f, .017f, .4925f), Leathery = new(.029f, .240f, .5155f, .9925f), Bloom = new(.2875f, .486f, .5495f, .9925f);
     public static readonly Broadleaf[] All =
     [
-        new("maple", 4, .30f, 10.5f, .42f, 1.0f, First, Second), new("maple-old", 17, .42f, 12.5f, .30f, 1.05f, First, Second), new("oak", 29, .36f, 13.5f, .62f, 1.05f, Leathery), new("cherry", 41, .34f, 10, .34f, 1.0f, Bloom)
+        new("maple", 4, .30f, 10.5f, .42f, 1.0f, First, Second), new("maple-old", 17, .42f, 12.5f, .30f, 1.05f, First, Second), new("oak", 29, .36f, 13.5f, .62f, 1.05f, Leathery), new("cherry", 41, .34f, 10, .34f, 1.0f, Bloom),
+        // The one in the middle of Momiji. People sit on its roots.
+        new("maple-ancient", 23, .70f, 14, .16f, 1.15f, First, Second)
     ];
+
+    private bool Ancient => Radius > .6f;
 
     private readonly record struct Limb(Vector3[] Line, float Wide, float Thin, int Depth, uint Seed);
     private List<Limb>? _limbs;
@@ -35,7 +39,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
                 float lift = depth == 0 ? .10f : depth == 1 ? .10f + .25f * Lift : .02f; way = Vector3.Normalize(way + turn * (depth == 0 ? .10f : .20f) * Sin(j * 2.1f + dice.Next()) + new Vector3(0, lift, 0)); if (depth >= 2) way = Vector3.Normalize(way with { Y = way.Y * .72f }); line[j] = line[j - 1] + way * length / Bits;
             }
             float end = wide * (depth == 0 ? .78f : .45f); all.Add(new(line, wide, end, depth, Seed * 977 + (uint)all.Count)); if (depth == 3) return;
-            int forks = depth switch { 0 => 4, 1 => 4, _ => 4 }; float first = dice.Next() * Tau;
+            int forks = depth == 0 && Ancient ? 6 : 4; float first = dice.Next() * Tau;
             for (int k = 0; k < forks; k++)
             {
                 bool tip = k == forks - 1 && depth > 0; float s = depth == 0 ? .74f + .26f * k / (forks - 1) : tip ? 1 : .34f + .56f * k / (forks - 1); int i = Math.Min((int)(s * Bits), Bits - 1); var at = Vector3.Lerp(line[i], line[i + 1], s * Bits - i);
@@ -45,7 +49,18 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
                 Grow(at, next, length * (depth == 0 ? .92f : dice.Between(.56f, .74f)), wide * (depth == 0 ? .40f : .52f), depth + 1);
             }
         }
-        Grow(new(0, -.35f, 0), Vector3.Normalize(new(.10f * dice.Around(), 1, .10f * dice.Around())), Height * .30f, Radius * 1.05f, 0); return _limbs = all;
+        Grow(new(0, -.35f, 0), Vector3.Normalize(new(.10f * dice.Around(), 1, .10f * dice.Around())), Height * (Ancient ? .25f : .30f), Radius * 1.05f, 0); if (Ancient) Roots(all, dice); return _limbs = all;
+    }
+
+    /// <summary>Roots as thick as a thigh that lie on the ground, bend and dive into it.</summary>
+    private void Roots(List<Limb> all, Dice dice)
+    {
+        for (int k = 0; k < 9; k++)
+        {
+            float a = k * Tau / 9 + .35f * dice.Around(), l = dice.Between(1.9f, 3.6f), turn = .5f * dice.Around(), w = dice.Between(.17f, .27f); var line = new Vector3[5];
+            for (int j = 0; j < 5; j++) { float t = j / 4f, b = a + turn * t; line[j] = new Vector3(Cos(b), 0, Sin(b)) * (Radius * .55f + l * t) + new Vector3(0, float.Lerp(.42f, -.24f, Pow(t, .8f)) + .07f * Sin(t * 7 + k), 0); }
+            all.Add(new(line, w * 1.5f, w * .55f, -1, Seed * 31 + (uint)k));
+        }
     }
 
     public Mesh Trunk(ShaderMaterial bark, int level)
@@ -53,13 +68,13 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         var shape = new Shape(); float turns = Max(Round(Tau * Radius / .9f), 1);
         foreach (var limb in Limbs())
         {
-            int sides = level switch { 0 => (int[])[16, 9, 5, 3], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0; int bits = limb.Line.Length - 1, rows = low && level == 0 ? bits * 3 : level == 2 ? 2 : bits;
+            int sides = level switch { 0 => (int[])[16, 9, 5, 3], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0; int bits = limb.Line.Length - 1, rows = low && level == 0 ? bits * 3 : level == 2 ? 2 : bits;
             Vector3 At(float t) { float s = t * bits; int i = Math.Min((int)s, bits - 1); return Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s - i); }
             shape.Grid(sides, rows, true, (i, j) =>
             {
                 float t = (float)j / rows, a = -(i % sides) * Tau / sides; var at = At(t); var way = Vector3.Normalize(At(Min(t + .12f, 1)) - At(Max(t - .12f, 0))); var side = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
                 float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * 1.1f)) * (.30f + .75f * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
-                return (at + (side * Cos(a) + up * Sin(a)) * wide, new Vector4(low ? Math.Clamp(.4f + y * 1.4f, .4f, 1) : .75f, low ? .8f * Exp(-y / 1.6f) + .25f : .30f * (1 - t) * (limb.Depth == 1 ? 1 : 0), Math.Clamp(y / Height, 0, 1), 1), new Vector2((float)i / sides * Max(Round(turns * limb.Wide / Radius), .34f), -t * Vector3.Distance(limb.Line[0], limb.Line[^1]) / 1.8f));
+                return (at + (side * Cos(a) + up * Sin(a)) * wide, new Vector4(low || root ? Math.Clamp(.4f + y * 1.4f, .4f, 1) : .75f, root ? .55f : low ? .8f * Exp(-y / 1.6f) + .25f : .30f * (1 - t) * (limb.Depth == 1 ? 1 : 0), Math.Clamp(y / Height, 0, 1), 1), new Vector2((float)i / sides * Max(Round(turns * limb.Wide / Radius), .34f), -t * Vector3.Distance(limb.Line[0], limb.Line[^1]) / 1.8f));
             });
         }
         return shape.Done(bark);
@@ -70,7 +85,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
         foreach (var limb in Limbs().Where(l => l.Depth >= 2))
         {
-            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 5, 1 => 3, _ => 1 } : level switch { 0 => 8, 1 => 4, _ => 2 }; float size = Size * level switch { 0 => 1, 1 => 1.35f, _ => 1.9f }; int bits = limb.Line.Length - 1;
+            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 5, 1 => 3, _ => 1 } : level switch { 0 => 8, 1 => 4, _ => 2 }; float size = Size * level switch { 0 => 1, 1 => 1.35f, _ => 1.9f }; if (Ancient) { count = count * 8 / 5; size *= 1.12f; } int bits = limb.Line.Length - 1;
             for (int q = 0; q < count; q++)
             {
                 float s = count == 1 ? .75f : .25f + .75f * q / (count - 1); int i = Math.Min((int)(s * bits), bits - 1); var at = Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s * bits - i); var ahead = Vector3.Normalize(limb.Line[i + 1] - limb.Line[i]); var flat = Vector3.Normalize(ahead with { Y = .02f }); var right = new Vector3(-flat.Z, 0, flat.X);

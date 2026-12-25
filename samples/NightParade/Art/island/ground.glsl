@@ -6,17 +6,28 @@ vec2 turned(vec2 p) { return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), far = smoothstep(6., 45., away); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
-    // The path is trodden earth with what the wind has blown on it.
-    float crumbs = texture(shingle, p.zx / .9).a; vec4 e = vec4(mix(vec3(.050, .034, .022), vec3(.095, .068, .045), fine) * (.75 + .5 * crumbs), .30 + .25 * crumbs); e = mix(e, vec4(a.rgb * .8, a.a), smoothstep(.55, .85, a.a + .5 * (wide - .5)) * .8);
+    // The weight of the path is a ramp up to the middle of the way, so the shader knows where the wheels went. The edge frays where needles and moss lie high.
+    float way = share.z / max(1. - share.w, .02), grain = mix(.5 * (noise2(p.xz * 34.) + noise2(p.xz * 91.)), .5, far), damp = smoothstep(.35, .70, cloud(p.xz * .31 + 5.));
+    float trod = smoothstep(.10, .46, way + .34 * (cloud(p.xz * .8) - .5) + .16 * (fine - .5) - .22 * (a.a - .4)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
+    float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .050, rut = exp(-side * side) * smoothstep(.15, .45, cloud(p.xz * .17 + 9.) + .2), ridge = smoothstep(.87, .96, way);
+    float pebble = smoothstep(.62, .78, d.a) * smoothstep(.50, .72, cloud(p.xz * 1.9 + 3.)) * (1. - rut), wet = damp * (.35 + .65 * rut);
+    vec4 e = vec4(mix(vec3(.128, .092, .062), vec3(.225, .170, .118), .45 * wide + .55 * grain) * (.82 + .36 * fine), .38 + .22 * grain - .20 * rut); e.rgb = mix(e.rgb, d.rgb * vec3(1., .92, .80), .8 * pebble); e.a += .25 * pebble; e.rgb *= (1. - .52 * wet) * mix(.52, 1., i.color.a);
+    // What the wind has blown on it, most of all between the wheels and at the edges.
+    e = mix(e, vec4(a.rgb * .85, a.a), smoothstep(.52, .80, a.a + .5 * (wide - .5) + .22 * ridge - .3 * rut + .2 * (1. - trod)) * .75);
     vec4 rise = (vec4(a.a, b.a * .9 + .1, e.a, d.a) * .6 + share) * step(.004, share); float top = max(max(rise.x, rise.y), max(rise.z, rise.w)); vec4 blend = max(rise - top + mix(.16, .5, far), 0.); blend /= blend.x + blend.y + blend.z + blend.w;
     a.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine);
     s.baseColor = a.rgb * blend.x + b.rgb * blend.y + e.rgb * blend.z + d.rgb * blend.w;
-    float high = dot(blend, vec4(a.a, b.a, e.a, d.a));
+    float high = dot(blend, vec4(a.a, b.a, .55 + e.a, d.a));
     // The slope of the heights bends the light. A few steps beside the place are smoother than the difference between two pixels.
     if (far < .99) {
         const float q = .0045; vec2 x = vec2(q, 0.), z = vec2(0., q);
         vec3 at = vec3(texture(litter, p.xz / 1.25).a, texture(mossy, p.xz / 1.1).a, texture(shingle, p.xz / 1.8).a), ax = vec3(texture(litter, (p.xz + x) / 1.25).a, texture(mossy, (p.xz + x) / 1.1).a, texture(shingle, (p.xz + x) / 1.8).a), az = vec3(texture(litter, (p.xz + z) / 1.25).a, texture(mossy, (p.xz + z) / 1.1).a, texture(shingle, (p.xz + z) / 1.8).a);
-        vec3 deep = vec3(.022 * (blend.x + .3 * blend.z), .028 * blend.y, .045 * blend.w) / q; s.normal = normalize(i.normal - (1. - far) * vec3(dot(ax - at, deep), 0., dot(az - at, deep)));
+        vec3 deep = vec3(.022 * (blend.x + .3 * blend.z), .028 * blend.y, .045 * blend.w) / q; vec2 dent = vec2(0.);
+        if (way > .6) {
+            vec2 st = i.instance.zw + p.xz * i.instance.xy; const float r = .30; vec4 sx = texture(weights, st + vec2(r, 0.) * i.instance.xy), sz = texture(weights, st + vec2(0., r) * i.instance.xy);
+            dent = .055 * 2. * side / .050 * rut * vec2(sx.z - way, sz.z - way) / r;
+        }
+        s.normal = normalize(i.normal - (1. - far) * vec3(dot(ax - at, deep) + dent.x * blend.z, 0., dot(az - at, deep) + dent.y * blend.z));
     }
     // Steep ground is bare rock, with moss in its hollows.
     float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));
@@ -27,5 +38,5 @@ void surface(inout Surface s, SurfaceInput i) {
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
     s.baseColor = mix(s.baseColor, one * clamp(light / .06, .35, 1.8), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
-    s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, .92, .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
+    s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .42, wet * wet), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
 }
