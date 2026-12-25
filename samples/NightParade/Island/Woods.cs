@@ -68,7 +68,7 @@ internal sealed class Woods
         for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : null), leaf, maps, Horizon)); }
         if (!Ahead.Ready) trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, maps, 900));
         var broad = Maps(assets, "boughs");
-        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }), leaf, broad)); }
+        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad));
 
         for (int k = 0; k < 3; k++)
@@ -174,7 +174,7 @@ internal sealed class Woods
     }
 
     /// <summary>How much of the ground is moss, trodden earth or shingle. Hounds presses prints into the same ground.</summary>
-    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
+    internal static float Moss(float x, float z) => Math.Clamp(Smooth(.44f, .62f, Patch(new(x, 0, z), 6.5f, 31)) + .8f * (1 - Smooth(1, 4.5f, Valley.Water(x, z))) + 1.3f * Fields.Meadow(x, z) + White.Yard.Lawn(x, z), 0, 1) * Smooth(.6f, 1.7f, Path(x, z));
     internal static float Trodden(float x, float z) => 1 - Smooth(.35f, 1.35f, Path(x, z) + .9f * (Patch(new(x, 0, z), 1.6f, 37) - .5f));
     /// <summary>How near the middle of the way is, for the picture: 1 there, 0 where nobody walks any more. Wheels run at .8, and only on roads.</summary>
     private static float Worn(float x, float z)
@@ -192,7 +192,7 @@ internal sealed class Woods
     /// <summary>Leaves gather where wheels do not go: along both edges of a way, below maples.</summary>
     private static float Drift(Vector3 p) { float path = Path(p.X, p.Z); return path > 1.1f ? 0 : Math.Clamp(1.6f * Forest.Broad(p.X, p.Z), 0, 1) * (.22f + .78f * Smooth(.05f, .30f, path)) * Smooth(.30f, .55f, Patch(p, 3.5f, 71)); }
     // Streets, yards and the square of a town are beaten earth.
-    private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return best; }
+    private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Id == "tokowa" ? White.Yard.Bare(p.X - place.At.X, p.Z - place.At.Z) : place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return best; }
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
     private static float Room(Vector3 p)
