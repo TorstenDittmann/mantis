@@ -10,9 +10,9 @@ namespace MantisProject;
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 internal sealed class Crags(Vector3 origin = default) : Place
 {
-    private const int Shapes = 14; private static readonly float[] Error = [0, .0019f, .012f, .026f];
-    // Smaller than this share of a pixel for its size nobody finds a piece in the slope any more. It is eighteen pixels high then.
-    private const float Lost = .055f;
+    private const int Shapes = 14; private static readonly float[] Error = [0, .0011f, .007f, .016f];
+    // Smaller than this share of a pixel for its size nobody finds a piece in the slope any more. It is twenty-four pixels high then.
+    private const float Lost = .042f;
     private ResidentScene? _rocks;
 
     /// <summary>One buttress, one metre high and about as wide, with its foot at -.5. The front looks along +Z. Level 0 has every bed, 2 only the outline and 3 the least of it.</summary>

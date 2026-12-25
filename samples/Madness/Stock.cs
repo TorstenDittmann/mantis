@@ -16,7 +16,7 @@ internal static class Stock
     public static Assets Of(string group)
     {
         if (!Core.Groups.Contains(group)) return Core;
-        if (s_named is { } named && !named.Contains(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
+        if (s_named is { } named && !named.Contains(group) && !Late(group) && Unnamed.Add(group)) Console.Error.WriteLine($"This chapter shows something from '{group}' and does not name it in its Packs. A browser cannot wait for it and stops here.");
         var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : Work.Alone ? throw new InvalidOperationException($"The assets '{group}' are not loaded. Name them in the Packs of the chapter.") : load.Wait();
     }
     /// <summary>What was shown although the chapter did not name it. Art/rehearse.cs fails when there is any.</summary>
@@ -30,7 +30,7 @@ internal static class Stock
     /// <summary>Another chapter begins. Let go of everything that belonged to the one before.</summary>
     public static void Leave()
     {
-        lock (s_ahead) s_ahead.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
+        lock (s_ahead) s_ahead.Clear(); lock (s_late) s_late.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
         // The next chapter must find the room of this one, because the memory of a page only ever grows.
         if (Work.Alone) GC.Collect();
     }
@@ -53,11 +53,47 @@ internal static class Stock
         lock (s_ahead) for (long room = 12 << 20; room > 0 && s_ahead.TryDequeue(out var mesh);) { room -= mesh.VertexCount * 80L; scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
     }
 
-    /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
-    public static bool Fetch(string[] groups, bool wait)
+    /// <summary>Every group that a chapter needs before its first picture.</summary>
+    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number)]).Distinct()];
+
+    private static readonly HashSet<string> s_late = [];
+    /// <summary>
+    /// Is a group there? If not, it begins to load and stays until the chapter ends. This is for what can come a moment late, such as a man whom the chapter
+    /// does not name: ask again with the next picture. Tools on a desktop wait for it.
+    /// </summary>
+    public static bool Here(string group)
     {
-        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
+        if (!Core.Groups.Contains(group)) return true; if (s_named?.Contains(group) != true) { Delayed.Add(group); lock (s_late) s_late.Add(group); }
+        var load = Core.LoadGroup(group); if (!load.IsCompleted && !Work.Alone) load.Wait(); return load.IsCompleted;
+    }
+
+    /// <summary>What came late because no list names it for its chapter. Art/rehearse.cs writes it down.</summary>
+    public static HashSet<string> Delayed { get; } = [];
+
+    /// <summary>A raw file of a group, such as a cast, or null when there is none.</summary>
+    public static Stream? Open(string group, string path) { Of(group); return Assets.Open(typeof(ProjectGame).Assembly, path); }
+
+    /// <summary>
+    /// The chapter is ready. What it needs only after its first minutes loads now, and after that a page downloads what the next chapter needs, so that
+    /// nobody waits at a page of the book.
+    /// </summary>
+    public static void Next(Chapter now)
+    {
+        string[] later = [.. Shelves.Later(now.Number).Where(Core.Groups.Contains)], have = [.. For(now), .. later]; foreach (string group in later) Core.LoadGroup(group);
+        if (now.Number < Book.Count) foreach (string group in For(Book.Open(now.Number + 1)).Concat(Shelves.Later(now.Number + 1)).Except(have)) if (Core.Groups.Contains(group)) Core.FetchAhead(group);
+    }
+
+    /// <summary>Begin to load what a chapter needs, and forget the rest, but not what it needs later. Returns whether all of it is there.</summary>
+    public static bool Fetch(Chapter chapter, bool wait)
+    {
+        if (s_chapter != chapter) (s_chapter, s_first, s_later) = (chapter, For(chapter), [.. Shelves.Later(chapter.Number)]); bool ready = Fetch(s_first, wait); if (wait) foreach (string group in s_later) if (Core.Groups.Contains(group)) Core.LoadGroup(group).Wait(); if (wait) Takes.Gather(); return ready;
+    }
+    private static Chapter? s_chapter; private static string[] s_first = [], s_later = [];
+    private static bool Fetch(string[] groups, bool wait)
+    {
+        s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old) && !s_later.Contains(old) && !Late(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
         if (ready) Takes.Gather(); return ready;
     }
+    private static bool Late(string group) { lock (s_late) return s_late.Contains(group); }
 }

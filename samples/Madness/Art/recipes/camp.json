@@ -83,6 +83,12 @@
       "source": "camp/shaft.glsl"
     }
   },
+  "carry": {
+    "casts": [
+      "camp/casts/*.cast",
+      "c03"
+    ]
+  },
   "packs": {
     "c03": [
       "camp_"

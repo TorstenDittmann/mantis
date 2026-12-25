@@ -82,7 +82,7 @@ internal sealed partial class Person
         if (go < .02f) { (_speed, Speed) = (default, 0); Drop(world, paths); return; }
         float x = _speed.X * World.Dt, z = _speed.Y * World.Dt; var was = Feet;
         if (Step(x, z) || Step(x, 0) || Step(0, z) || Step(z * .7f, -x * .7f) || Step(-z * .7f, x * .7f)) { } else if (!paths.Stand(Feet.X, Feet.Z, Feet.Y, out _)) Feet = new(Feet.X + x, Feet.Y, Feet.Z + z); // He began inside of something, so let him out.
-        float mx = Feet.X - was.X, mz = Feet.Z - was.Z; Speed = MathF.Sqrt(mx * mx + mz * mz) / World.Dt; if (Speed < go * .5f) _speed *= .8f; if (!looks || Speed > 1.2f) Turn(new(_speed.X, 0, _speed.Y)); Drop(world, paths);
+        float mx = Feet.X - was.X, mz = Feet.Z - was.Z; Speed = MathF.Sqrt(mx * mx + mz * mz) / World.Dt; if (Speed < go * .5f) _speed *= .8f; if (!looks || Speed > 1.2f) Turn(Backs ? new(-_speed.X, 0, -_speed.Y) : new(_speed.X, 0, _speed.Y)); Drop(world, paths);
         bool Step(float sx, float sz) { if (sx * sx + sz * sz < 1e-9f || !paths.Stand(Feet.X + sx, Feet.Z + sz, Feet.Y, out float y) || MathF.Abs(y - Feet.Y) > .75f) return false; Feet = new(Feet.X + sx, Feet.Y, Feet.Z + sz); return true; }
     }
     private void Drop(World world, Footing paths)

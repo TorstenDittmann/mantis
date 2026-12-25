@@ -81,13 +81,15 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs, .. Shelves.For(_world.Chapter.Number), .. Outfit.Packs(_world.Chapter.Number)], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
-        while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch(_world.Chapter, all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; Stock.Next(_world.Chapter); return true; }
         return false;
     }
 
-    private bool _waiting;
-    public override bool Waiting => _waiting;
+    // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
+    private bool _live, _waiting;
+    /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture.</summary>
+    public override bool Waiting => _live && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     /// <summary>What the chapter behind the title will show, beat by beat, so that the hosts build its shaders behind their curtain.</summary>
@@ -122,7 +124,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
-        _waiting = _journey.Phase is Phase.Play or Phase.Fallen && (blend < 1 || OperatingSystem.IsBrowser()) && !Furnish(false, 60);
+        _live = blend < 1 || OperatingSystem.IsBrowser(); _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && !Furnish(false, 60);
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.

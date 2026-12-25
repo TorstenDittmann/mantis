@@ -35,6 +35,8 @@ internal sealed partial class Person : Being
     public bool Bait { get; set; } = true;
     /// <summary>He keeps to his place and his act, whatever happens around him. For whoever a chapter leads by hand.</summary>
     public bool Led { get; set; }
+    /// <summary>The player has him by the arm. He goes where he is pulled and does not fight.</summary>
+    public bool Pulled { get; set; }
 
     public override bool Fair => base.Fair && Up && Bait;
     /// <summary>He is on his feet.</summary>
@@ -64,7 +66,7 @@ internal sealed partial class Person : Being
         Mark(); if (_first) { _first = false; Begin(world); } if (Burning > 0) Burn(world); if (Dead) return; if (Down) { Lie(world); return; } if (_dazed > 0) _dazed--; Nerve += Math.Clamp(Calm - Nerve, -.0004f, .0004f); Watch(world);
         if (Ally is { Held: not null } ally) { Speed = 0; _foe = ally.Held.Me; Gaze = _foe.Head; Nerve = MathF.Max(0, Nerve - .002f); Act("grabbed"); ally.Tick(world); if (ally.Held == null) Act(null); return; }
         if (Led) { Speed = 0; return; }
-        if (!Battle(world)) Wander(world); Shine(world);
+        if (Pulled || !Battle(world)) Wander(world); Shine(world);
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

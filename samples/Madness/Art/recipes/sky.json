@@ -1,6 +1,6 @@
 {
   "globals": {
-    "sunward": [0, 1, 0, 1], "sunshine": [1, 1, 1, 0], "skylight": [0.4, 0.5, 0.6, 0.5], "windborne": [0, 0, 0, 0], "breeze": [1, 0, 2, 1], "treadat": [0.039, 0, 0, 0],
+    "sunward": [0, 1, 0, 1], "sunshine": [1, 1, 1, 0], "skylight": [0.4, 0.5, 0.6, 0.5], "windborne": [0, 0, 0, 0], "breeze": [1, 0, 2, 1], "treadat": [0.039, 0, 0, 0], "dusk": [0, 0, 0, 0], "starlit": [0, 0, 0, 0],
     "crust": "2d", "tread": "2d"
   },
   "surfaces": {
@@ -15,6 +15,7 @@
     "sky_shallows": { "source": "sky/shallows.glsl", "lighting": "unlit", "parameters": { "sea": [20, 0, 1, 0.03], "hue": [0.6, 0.9, 1, 0] } },
     "sky_banner": { "source": "sky/banner.glsl", "lighting": "unlit" },
     "sky_glitter": { "source": "sky/glitter.glsl", "lighting": "unlit", "parameters": { "boata": [9999, 9999, 1, 0], "boatb": [9999, 9999, 1, 0] } },
+    "sky_pane": { "source": "sky/pane.glsl", "lighting": "unlit" },
     "sky_halo": { "source": "sky/halo.glsl", "lighting": "unlit" },
     "sky_mist": { "source": "sky/mist.glsl", "lighting": "unlit", "parameters": { "body": [0.4, 1, 0, 51.2], "lampat": [0, 0, 0, 0], "lampway": [0, 0, -1, 0], "friend": [0, 0, 0, 0] }, "textures": { "still": "2d" } }
   },

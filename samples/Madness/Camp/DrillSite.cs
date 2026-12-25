@@ -37,7 +37,7 @@ internal sealed class DrillSite : Place
 
     private static Mesh? _shut, _torn, _stone, _lip; private static Mesh? _shaft; private readonly Standing _things = new(); private bool _made; private readonly List<ParticleEmitter> _clouds = []; private Instance[] _strewn = [];
     private static readonly Vector4 Sand = Vector4.One;
-    private static Mesh Rock(string name, Func<Sculpture> shape, int cells) { var mesh = Casts.Of("drill-" + name, () => Solid.Sculpted(shape(), cells, parts: 1).Mesh); return new([.. mesh.Vertices.Select(v => v with { Color = Damp(v.Position) })], mesh.Indices) { Shading = Matter.Round("sandstone", new Wear(Dirt: .30f, Edges: .45f, Frost: .04f) { Uneven = .8f, Tint = new(1.0f, .80f, .60f, 1) }) }; }
+    private static Mesh Rock(string name, Func<Sculpture> shape, int cells) { var mesh = Casts.Of("drill-" + name, () => Solid.Sculpted(shape(), cells, parts: 1).Mesh); return new Mesh([.. mesh.Vertices.Select(v => v with { Color = Damp(v.Position) })], mesh.Indices) { Shading = Matter.Round("sandstone", new Wear(Dirt: .30f, Edges: .45f, Frost: .04f) { Uneven = .8f, Tint = new(1.0f, .80f, .60f, 1) }) }.Drawn(); }
     // Where they have bored since the morning the rock is dark: meltwater and oil, in a pool with tongues.
     private static Vector4 Damp(Vector3 p) { float far = MathF.Sqrt(p.X * p.X + p.Z * p.Z), a = MathF.Atan2(p.Z, p.X), edge = .52f + .16f * MathF.Sin(a * 3 + .7f) + .09f * MathF.Sin(a * 7 + 2) + .30f * MathF.Pow(MathF.Max(0, MathF.Cos(a - 2.4f)), 9), wet = Math.Clamp((edge - far) / .16f, 0, 1); return new(new Vector3(1 - .66f * wet), 1); }
     internal static void Shapes()

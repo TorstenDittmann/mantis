@@ -589,7 +589,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (session.Finished) break;
+                if (session.Finished || game.Waiting) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? controls.Step(session, editing)
