@@ -15,7 +15,7 @@ public partial class GpuHost
     // Two 1 x 1 exposure targets swap each frame: the previous exposure and this frame's.
     private readonly nint[] _exposure = new nint[2];
     private int _exposureIndex;
-    private (int Width, int Height) _effectsSize;
+    private (int Width, int Height) _effectsSize, _blurTileShape;
     private bool _autoActive;
 
     /// <summary>
@@ -37,7 +37,7 @@ public partial class GpuHost
     private long EffectBytes =>
         (_meterBlocks != 0 ? 8L * Blocks(RenderWidth, AutoExposure.Block) * Blocks(RenderHeight, AutoExposure.Block) + 16 : 0)
         + (_focusColor != 0 ? 8L * RenderWidth * RenderHeight : 0)
-        + (_blurColor != 0 ? 8L * RenderWidth * RenderHeight + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * Blocks(RenderHeight, MotionBlur.MaxPixels) : 0);
+        + (_blurColor != 0 ? 8L * _effectsSize.Width * _effectsSize.Height + 8L * Blocks(RenderWidth, MotionBlur.MaxPixels) * Blocks(RenderHeight, MotionBlur.MaxPixels) : 0);
 
     // The effects read exposed linear light, so like bloom they run only on an RGBA16F world.
     private void PrepareEffects(RenderPlan plan, Scene scene)
@@ -46,9 +46,11 @@ public partial class GpuHost
         bool auto = active && scene.AutoExposure.HasValue;
         bool focus = active && scene.DepthOfField.HasValue && _sceneDepth != 0;
         bool blur = active && scene.MotionBlur.HasValue && plan.Has(FrameStage.Motion);
-        if (_effectsSize != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
+        // Motion blur runs on the picture that temporal anti-aliasing drew larger.
+        (int w, int h) = _reconstruct ? (Width, Height) : (RenderWidth, RenderHeight);
+        if (_effectsSize != (w, h) || _blurColor != 0 && _blurTileShape != (RenderWidth, RenderHeight)) ReleaseEffects(keepExposure: true);
         if (_outputResized) _exposureHistory.Invalidate();
-        _effectsSize = (RenderWidth, RenderHeight);
+        _effectsSize = (w, h);
         if (!auto && _exposure[0] != 0)
         {
             ReleaseTarget(_meterBlocks);
@@ -88,7 +90,8 @@ public partial class GpuHost
             if (blur && _blurColor == 0)
             {
                 _blurTiles = Target(Blocks(RenderWidth, MotionBlur.MaxPixels), Blocks(RenderHeight, MotionBlur.MaxPixels), FloatColor, SampledColor);
-                _blurColor = Target(RenderWidth, RenderHeight, FloatColor, SampledColor);
+                _blurColor = Target(w, h, FloatColor, SampledColor);
+                _blurTileShape = (RenderWidth, RenderHeight);
             }
         }
         catch (InvalidOperationException)

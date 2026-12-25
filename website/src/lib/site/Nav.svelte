@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { REPO } from "$lib/site";
+  import { REPO } from "#lib/site.ts";
   import Mark from "./Mark.svelte";
   const links = [
     ["features.html", "Features"],

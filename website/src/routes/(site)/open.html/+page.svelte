@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { modules, releases, roadmap, ROADMAP } from "$lib/site";
-  import Cta from "$lib/site/Cta.svelte";
-  import Head from "$lib/site/Head.svelte";
-  import { picture } from "$lib/site/media";
+  import { modules, releases, roadmap, ROADMAP } from "#lib/site.ts";
+  import Cta from "#lib/site/Cta.svelte";
+  import Head from "#lib/site/Head.svelte";
+  import { picture } from "#lib/site/media.ts";
 
   // One picture for each release, of something it added.
   const pictures: Record<string, [string, string]> = {
@@ -18,6 +18,7 @@
 </script>
 
 <Head
+  name="open"
   title="Open source"
   lead="The engine, its samples and its roadmap are public on GitHub under the MIT license."
 />
