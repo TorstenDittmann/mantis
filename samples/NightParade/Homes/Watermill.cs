@@ -23,8 +23,8 @@ internal static class Watermill
 
     private static readonly House Walls = new("watermill", (shell, fine, _) =>
     {
-        Hut.Coarse = false; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
-    }, 6), Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2), Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
+        Hut.Coarse = shell.Coarse; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
+    }, 6) { Plain = 45 }, Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2) { Plain = 25 }, Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
 
     /// <summary>The wheel: two rings, eight arms on each side, sixteen blades. Water has polished the lower side of a blade, and something with small hands the upper.</summary>
     private static void Round(Maker m)
@@ -67,7 +67,7 @@ internal static class Watermill
         var gift = In(MillersDaughter.Mound.X, MillersDaughter.Mound.Y); m.Slab(Looks.Granite, gift + new Vector3(0, .10f, 0), new(.95f, .34f, .62f), .4f); for (int i = 0; i < 7; i++) Put(fine, gift + new Vector3(-.33f + i * .105f, .285f, .02f * (Dice(i) - .5f)), .4f + .1f * (Dice(i + 5) - .5f), q => Cucumber(q, .13f + .018f * i, i is 2 or 5)); Put(fine, gift + new Vector3(.0f, .270f, -.20f), .9f, Fish);
         // A brother lies here. Nobody says so.
         var mound = In(MillersDaughter.Mound.X - 1.1f, MillersDaughter.Mound.Y + 1.2f); m.Sheet(Looks.Loam, (u, v) => { float a = u * Tau; return mound + new Vector3(Cos(a) * v * .52f, .24f * (1 - v * v) - .05f + .02f * Maker.Wave(Cos(a) * v * 4, Sin(a) * v * 4, 481), Sin(a) * v * .78f); }, 26, 8, Vector3.UnitY, (_, _) => default, (_, _) => new(.8f, .74f, .66f, .8f)); m.Stone(Looks.Field, mound + new Vector3(0, .20f, -.62f), new(.24f, .40f, .18f), .2f, .4f); Put(fine, mound + new Vector3(0, .215f, .05f), 1.2f, q => Cucumber(q, .19f, false));
-    }, 2.5f), Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9);
+    }, 2.5f), Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9) { Plain = 45 };
     private static void Apart(Canvas canvas)
     {
         foreach (var (what, at) in ((House, Vector2)[])[(Grave, MillersDaughter.Mound), (Dry, MillersDaughter.Sluice)]) what.Draw(canvas, Matrix4x4.CreateTranslation(Ground.On(MillPond.Middle + new Vector3(at.X, 0, at.Y))));
