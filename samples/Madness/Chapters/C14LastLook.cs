@@ -42,7 +42,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             ((LastLook)w.Chapter)._mist = mist; if (back < mist) { w.Lose("mist"); return true; }
             var side = ((LastLook)w.Chapter)._street; if (!side.Shook && w.Hero.Feet.Z > 27) side.Shake(w); if (!side.Came && stop == 1 && !held && w.Hero.Feet.Z > 66) side.Come(w);
             // As long as it lies up there he cannot look anywhere else. Farther on he goes backwards, so that nothing comes from behind.
-            foreach (var cue in w.Cues) if (cue.Name == "looms") (shape, until) = (cue.At + new Vector3(0, 9, 0), w.Tick + 170);
+            foreach (var cue in w.Heard) if (cue.Name == "looms") (shape, until) = (cue.At + new Vector3(0, 9, 0), w.Tick + 170);
             // Whenever something stands up in the mist he has seen it first, and runs backwards until it is gone.
             bool sees = w.Tick < until; if (!held) { friend.Backs = sees || friend.Feet.Z is > 140 and < 187; friend.Face(side.Visitor is { } there ? () => there : sees ? () => shape : null); }
             if (!held && stop < Stops.Length && friend.Feet.Z > Stops[stop].Y)
