@@ -105,8 +105,10 @@ internal sealed class Townhouse(int seed, Opening[] front)
         float q = .07f + s * .82f, w = .85f, t = s == 0 ? .02f : -.02f; m.Timber(Looks.Hinoki, b.On(q + .02f, .36f, t), b.On(q + .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w - .02f, .36f, t), b.On(q + w - .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); foreach (float y in (float[])[.39f, .86f, 1.52f, lintel - .02f]) m.Timber(Looks.Hinoki, b.On(q, y, t), b.On(q + w, y, t), .05f, .028f, Vector3.UnitY, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w / 2, .40f, t), b.On(q + w / 2, .86f, t), w - .06f, .012f, b.Along, wood * 1.5f, .001f); for (float r = .095f; r < w - .05f; r += .092f) m.Timber(Looks.Hinoki, b.On(q + r, .86f, t + .004f), b.On(q + r, lintel, t + .004f), .016f, .02f, b.Along, wood * 1.8f, .0005f); Glow(day, night, b, q + .03f, .88f, w - .06f, lintel - .92f, t - .012f, .9f); m.Turned(Looks.Iron, b.On(s == 0 ? q + w - .10f : q + .10f, 1.12f, t + .02f), [new(0, .0005f), new(.020f, .0005f), new(.025f, .003f), new(.027f, 0)], null, 14, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
     }
 
+    /// <summary>The bay behind which somebody always sits up late, or none.</summary>
+    public int Awake = -1;
     /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
-    private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); return Dice((int)Round(at.X * 10) + 57) < .36f; }
+    private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); if (Awake >= 0 && Abs(at.X + X - Awake * Ken) < .3f) return false; return Dice((int)Round(at.X * 10) + 57) < .36f; }
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {

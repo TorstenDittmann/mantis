@@ -33,7 +33,7 @@ internal static class Momiji
         South(44.1f, new(22, [Shop, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Boards = Looks.Sootboard, Curtain = Looks.Indigo, Mark = 0, Trade = Trade.Dye }),
         North(26.2f, new(14, [Bars, Bars, Door, Wall]) { Opens = true, Boards = Looks.Sootboard }), North(15, new(15, [Bars, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Curtain = Looks.Persimmon, Mark = 2, Wall = Looks.Lime, Trade = Trade.Tea, Loft = true }),
         South(29.1f, new(24, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Deep = 5 }), South(22.1f, new(23, [Shop, Door, Bars]) { Opens = true, Curtain = Looks.Plum, Mark = 3, Deep = 3, Trade = Trade.Combs }), South(14.2f, new(25, [Bars, Door, Bars, Bars]) { Tall = true }),
-        new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Opens = true, Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
+        new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Opens = true, Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true, Awake = 4 }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]), Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]), Stand(-14, 16.5f, -.35f)),
     ]);
 
     /// <summary>The teahouse, with the room above it that is yours.</summary>

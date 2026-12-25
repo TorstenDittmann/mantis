@@ -160,8 +160,8 @@ internal sealed class Otama : Hunt
         // The lamp behind the headman's paper lights what stands before it.
         Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f });
         if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .30f); LongNeckShow.Head(canvas, n.Picture.Top, true, n.Goes == Goes.Look);
-        // Paper, planks and a yellow road throw a little of the lamp back into a face.
-        var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * 1.05f + new Vector3(0, .25f, 0), new Vector3(1, .66f, .42f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .085f : .022f), 2.6f) with { Falloff = 1.2f, Scatter = 0 });
+        // Paper and planks throw the lamp back from one side, so that chin and sinews have a shadow.
+        var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * .55f + Right(neck.Ahead) * .80f + new Vector3(0, .42f, 0), new Vector3(1, .62f, .36f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .080f : .020f), 2.6f, true) with { Falloff = 1.2f, Scatter = 0 });
     }
 
     /// <summary>The headman on his own paper: he sits, and lays one grain of rice after another from the left to the right.</summary>
