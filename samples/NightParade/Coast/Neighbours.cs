@@ -121,7 +121,7 @@ internal sealed class Neighbours
     // ---------------------------------------------------------------- the picture
 
     /// <summary>Somebody put a lamp on a pole into the stones, so that they see each other.</summary>
-    private static readonly Vector3 Beside = Hall(1.22f, 3.0f) + new Vector3(0, .15f, 0);
+    private static readonly Vector3 Beside = Hall(1.22f, 3.0f) + new Vector3(0, .15f, 0), Eave = H(1.95f, F + 1.62f, 3.62f);
     private static readonly Vector3 Pole = Ring(1.15f, 1.55f); private const float Hangs = 1.72f;
     public static readonly House Stake = new("coast-stake", (m, _, _) =>
     {
@@ -145,11 +145,12 @@ internal sealed class Neighbours
             canvas.Lights.Add(LocalLight.Point(Vector3.Transform(hung - new Vector3(0, .05f, 0), at), new Vector3(1, .56f, .24f) * .34f * flicker, 9, Vector3.Distance(canvas.Eye, Pole) < 20) with { Scatter = .22f, Falloff = 1.4f });
         }
         bool late = w.Hour is > 21.5f or < 6.9f;
-        if (w.Hour is < 5.6f or > 17.6f && canvas.Sees(Beside, 5, 90))
+        // Nami has a small lamp of her own on the ground, because one cannot carve in one's own shadow. She leaves it burning when she goes. Another one hangs over those who sit on the porch.
+        Small(Beside, .4f, .085f); if (Now is Hours.Rain or Hours.Calm) Small(Eave, Isa.Home.Turn, .13f);
+        void Small(Vector3 place, float turn, float strong)
         {
-            // Nami has a small one of her own on the ground, because one cannot carve in one's own shadow. She leaves it burning when she goes.
-            float low = 1 + .06f * MathF.Sin(canvas.Time * 5.9f) + .03f * MathF.Sin(canvas.Time * 13.7f); Shed.Paper.Draw(canvas, Matrix4x4.CreateScale(.85f) * Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Beside), RenderPass.Color, light: Homestead.Glow(canvas) * low);
-            canvas.Lights.Add(LocalLight.Point(Beside + new Vector3(0, .16f, 0), new Vector3(1, .56f, .24f) * .085f * low, 4.5f, false) with { Scatter = .1f, Falloff = 1.4f });
+            if (w.Hour is >= 5.6f and <= 17.6f || !canvas.Sees(place, 5, 90)) return; float low = 1 + .06f * MathF.Sin(canvas.Time * 5.9f + place.X) + .03f * MathF.Sin(canvas.Time * 13.7f); Shed.Paper.Draw(canvas, Matrix4x4.CreateScale(.85f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(place), RenderPass.Color, light: Homestead.Glow(canvas) * low);
+            canvas.Lights.Add(LocalLight.Point(place + new Vector3(0, place == Beside ? .16f : -.1f, 0), new Vector3(1, .56f, .24f) * strong * low, 4.5f, false) with { Scatter = .1f, Falloff = 1.4f });
         }
         // The net and the drum stay where they are when nobody is there who works with them.
         if (this["isa"] is not { Settled: true, At.Does: Work.Mends } && canvas.Sees(Isa.Home.On(-1.6f, F, 1), 1, 24)) Isa.Heap.Draw(canvas, Isa.Home.Place);

@@ -50,7 +50,7 @@ internal sealed class Calm
             // One old man takes no pot. He hums the song that the rowers had, four lines and a rest, and breaks off when it knocks.
             if (_beat == 0 && _mute <= 0) { _line = (_line + 1) % 6; if (_line < 4) Now.Add(("coast-hum" + (_line + 1), Mouth(1), 1)); }
         }
-        all.Hits("heita", _struck, _pots[0].Due, 22); all.Hits("haru", _hit, _drum, 27); if (_mute > 0) _mute--;
+        all.Hits("heita", _struck, _pots[0].Due, 17); all.Hits("haru", _hit, _drum, 27); if (_mute > 0) _mute--;
 
         if (--_knock > 0) return;
         // Three knocks, as evenly as one bails.
