@@ -151,6 +151,7 @@ static class Kimono
             var thin = Sew(fine).Cloth; Over(c, thin); var old = c; c = thin; band = Band(c); for (int i = 0; i < c.At.Length; i++) if (band[i]) c.Free[i] = 0; tied = [.. c.At]; tiedAt = pose; c.Thick = .0034f; var last = pose;
             Run(34, _ => last, .10f, null, 8, 6); Run(10, _ => last, .5f, null, 8, 6); if (talk) Console.WriteLine($"  fine {clock.Elapsed.TotalSeconds:0.0} s, {c.At.Length} points");
         }
+        c.Calm(24);
         // What lies below another layer and still shows through it is laid back under it.
         // The first part of the collar belongs to the right front and the last part to the left one.
         float all = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] == Collar).Max(i => c.Flat[i].X);

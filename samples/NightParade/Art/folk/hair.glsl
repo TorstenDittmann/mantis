@@ -7,14 +7,14 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_LOCK
     // The cap below the locks: dark, dull, and closed.
     if (i.color.b > .5) {
-        s.baseColor = tone.rgb * .55;
+        s.baseColor = tone.rgb * .26;
         s.roughness = .95;
         s.occlusion = .35;
         s.specular = 0.;
         return;
     }
     // A lock of many hairs. They cross a little on their way, and each has a round side to the light.
-    const float Hairs = 26.;
+    const float Hairs = 34.;
     float lock_ = one * 311., x = i.uv.x + .035 * sin(along * 9. + lock_) * along + .012 * sin(along * 31. + lock_ * 3.);
     float cell = floor(x * Hairs), mine = hash1(cell + lock_), at = fract(x * Hairs) * 2. - 1.;
     // The edge is ragged, the end thins out, and at the root the first hairs come one by one.
@@ -24,7 +24,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float fine = 1. - smoothstep(.22, .75, length(vec2(dFdx(x), dFdy(x))) * Hairs);
     // Where no hair is painted one looks at the dark below. A hole would not do: the first pass for depth does not know it, and the sky would shine through.
     float gap = smoothstep(-.02, .10, mix(.40, mine * .92 + .06 * abs(at), fine) - full);
-    one = mix(fract(one * 5.3), fract(mine * 7.31 + one), fine);
+    float plate = fract(one * 5.3);
+    one = fract(mine * 7.31 + one);
     vec3 a = dFdx(i.position), b = dFdy(i.position);
     vec2 c0 = dFdx(i.uv), d0 = dFdy(i.uv);
     vec3 across = cross(b, i.normal) * c0.x + cross(i.normal, a) * d0.x;
@@ -35,10 +36,19 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     // From a few steps on a head of hair is one shape with one light on it, and no lock is seen for itself.
     float whole = smoothstep(1.2, 3.6, distance(i.position, cameraPosition()));
-    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(mix(.58, 1.05, fract(one * 7.7)), .72, .85 * whole);
+    float own = mix(.58, 1.05, fract(one * 7.7));
+#ifdef MATERIAL_LOCK
+    // Where single hairs are finer than the picture one sees their mean, and never a lock in one colour of its own.
+    own = mix(.80 + .10 * (plate - .5), own, fine);
+#endif
+    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(own, .72, .85 * whole);
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
-    old = mix(old, .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5), .7 * whole);
+    float mean = .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5);
+#ifdef MATERIAL_LOCK
+    old = mix(mean * (.66 + .34 * plate), old, .85 * fine);
+#endif
+    old = mix(old, mean, .7 * whole);
     old *= mix(1., .45, smoothstep(.1, .8, along) * step(.5, fract(one * 13.1)));
     c = mix(c, grey.rgb * mix(.7, 1.25, fract(one * 31.1)), old);
     s.baseColor = c;
@@ -51,13 +61,16 @@ void surface(inout Surface s, SurfaceInput i) {
     // The edge of a lock lies under its neighbour, and no sky shines there.
     // And each lock is three thin ones, that cross a little.
     float third = fract(i.uv.x * 3. + .22 * sin(along * 7. + lock_) + .1 * sin(along * 17. + lock_ * 2.));
-    float rim = max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .35 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
+    float rim = .6 * max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .35 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
     rim *= 1. - .85 * whole; gap *= 1. - .8 * whole;
     s.occlusion *= 1. - .55 * rim;
     s.baseColor *= 1. - .35 * rim;
     // Many hairs at many angles leave little of the white that one hair would throw back.
-    s.specular = mix(.07, .34, fine) * (1. - rim);
+    s.specular = mix(.20, .34, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
+    // Black hair has a band of blue light round the crown.
+    float black = 1. - smoothstep(.012, .03, tone.g), band = i.normal.y - .60 + .10 * sin(lock_ * 2.) + .08 * (third - .5);
+    s.baseColor += black * vec3(.040, .054, .085) * exp(-band * band * 22.) * (1. - rim);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
     s.specular *= 1. - gap;
