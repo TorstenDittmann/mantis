@@ -180,7 +180,7 @@ var end = root + (out_ + new Vector3(0, .12f - .34f * curl, 0)) * length; _flesh
     }
     /// <summary>A little light from behind it, seen from the player, that lies on the wet rim of its back and on nothing else that one would notice.</summary>
     public LocalLight Edge(Vector3 eye, Vector3? over = null) { var back = Seen(_is.B); var away = back - eye; away.Y = 0; away = Vector3.Normalize(away); return LocalLight.Point(back + (over ?? away * .75f + new Vector3(0, .75f, 0)), new Vector3(.42f, .62f, .50f) * .55f, 1.9f) with { Specular = 2.2f, Scatter = 0 }; }
-    private static readonly Mesh Shade = Ball();
+    internal static readonly Mesh Shade = Ball();
     private static Mesh Ball() { const int n = 10, m = 6; var v = new Vertex[(n + 1) * (m + 1)]; var o = new List<uint>(); for (int j = 0; j <= m; j++) for (int i = 0; i <= n; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / n); var (b, a) = MathF.SinCos(j * MathF.PI / m); var p = new Vector3(b * c, a, b * s); v[j * (n + 1) + i] = new(p, p, Vector4.One, default); if (i < n && j < m) { uint k = (uint)(j * (n + 1) + i); o.AddRange([k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1]); } } return new(v, [.. o]) { Material = new PbrMaterial(Vector4.One, 0, 1) }; }
 
     [ModuleInitializer]

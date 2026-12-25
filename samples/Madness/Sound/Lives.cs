@@ -50,18 +50,23 @@ internal sealed class Lives
         // The engines run as long as the plane says so. Only a crash ends them all at once, until the next plane.
         if (world.Role is Fly now && now != _flown) (_flown, _engine, _boarded) = (now, true, _tick); foreach (var cue in world.Cues) if (cue.Who == "plane" && cue.Name == "crash") _engine = false;
         // What lasts and is said again and again while it does: the pipes and the blow in the pass, and a wing on the rock. They come from their side, however far the wall is.
-        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" or "chug" or "bores" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || !_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
+        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" or "sings" or "chug" or "bores" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || cue.Name is "pipe" or "scrape" && (!_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9)) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
         foreach (var (name, l) in _lasts)
         {
-            int since = _tick - l.Tick; if (name == "gust" && since == 9) _calm = 1; if (since > 8) continue; var way = l.At - ear; var at = way.LengthSquared() > .01f ? ear + Vector3.Normalize(way) * 5 : ear; float s = Math.Clamp(l.Strength, 0, 1);
+            int since = _tick - l.Tick; if (name == "gust" && since == 9) _calm = 1; if (since > (name == "sings" ? 26 : 8)) continue; var way = l.At - ear; var at = way.LengthSquared() > .01f ? ear + Vector3.Normalize(way) * 5 : ear; float s = Math.Clamp(l.Strength, 0, 1);
+            // The rope under the hands: it begins low, before the blow is there, and climbs with it.
+            if (name == "sings") { Loop("pass-sings", "wires", null, .10f + .75f * s, .52f + .60f * s); continue; }
             // The petrol engine of the drill, and the bit in the ice. They stand where they are.
-            if (name == "chug") { Loop("pass-chug", "chug", l.At, .45f + .5f * s, .7f + .6f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "bores", l.At, .15f + .85f * s, .85f + .3f * s, 3, 50); continue; }
+            if (name == "chug") { Loop("pass-chug", "chug", l.At, .30f + .36f * s, .7f + .6f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "bores", l.At, .12f + .62f * s, .85f + .3f * s, 3, 50); continue; }
             if (name == "pipe" && world.Chapter.Number == 2) Loop("pass-pipe", "bore_breath", at, MathF.Min(1, .1f + 3.2f * s), .85f + .5f * s, 2.5f, 30); else if (name == "pipe") Loop("pass-pipe", "cave_pipes", at, .12f + .88f * s * s, .72f + .62f * s, 6, 60); else if (name == "gust") Loop("pass-gust", "gust_frame", at, .5f + .5f * s, .85f + .2f * s, 6, 60); else Loop("pass-scrape", "scrape_metal", at, .6f + .4f * s, 1, 6, 60);
         }
         // After a blow the air stands still, and the engines alone go on.
         _calm *= .99f;
         string role = world.Role.GetType().Name; if (role != "Fly") _flown = null; if (world.Role is Shut) _loops.Clear(); _ground = world.Level.Ground; if (world.Role is Fly fly) Flies(fly);
-        if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); if (role == "Sledge") Loop("sledge", "sledge", null, Math.Clamp(_speed / 5, 0, 1), .75f + .05f * MathF.Min(_speed, 9)); if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, 1) * (.14f + .38f * MathF.Pow(MathF.Abs(MathF.Sin(_tick * .038f)), 1.5f)), .6f + .05f * MathF.Min(_speed, 5));
+        if (role == "Soar") Loop("wing", "wing_wind", null, Math.Clamp(_speed / 28, 0, .8f), .7f + .5f * Math.Clamp(_speed / 30, 0, 1)); 
+        // Under the runners the snow changes with the way: soft and nearly silent, then packed by the wind and hard.
+        if (role == "Sledge") { _way += _speed / 60; float hard = .5f + .5f * MathF.Sin(_way * .043f + 1.7f * MathF.Sin(_way * .0171f)); hard = hard * hard * (3 - 2 * hard); Loop("sledge", "sledge", null, Math.Clamp(_speed / 8, 0, 1) * (.16f + .62f * hard), .66f + .035f * MathF.Min(_speed, 11) + .16f * hard); }
+         if (role == "Haul") Loop("sledge", "sledge", null, Math.Clamp(_speed / 3, 0, 1) * (.14f + .38f * MathF.Pow(MathF.Abs(MathF.Sin(_tick * .038f)), 1.5f)), .6f + .05f * MathF.Min(_speed, 5));
         // The nearest tents beat in the wind.
         if (world.Air.Deep < .5f && wind > 6) { int n = 0; bool inside = world.Level.Room(ear)?.Echo == "tent"; foreach (var tent in world.Level.Zones.Where(z => z.Echo == "tent" && !z.Holds(ear)).OrderBy(z => Vector3.DistanceSquared((z.Low + z.High) / 2, ear)).Take(2)) if (Vector3.Distance((tent.Low + tent.High) / 2, ear) < 45) Loop($"canvas-{tent.Name}", $"canvas:{n++}", (tent.Low + tent.High) / 2 + new Vector3(0, 1, 0), Math.Clamp((wind - 6) / 20, 0, 1) * (inside ? .3f : 1), .85f + .012f * MathF.Min(wind, 30) + .06f * n, 5, 60); }
         foreach (var cue in world.Cues) if (cue.Name == "dark") _dark = 1; else if (cue.Name == "light") _dark = 0; if (cut) _dark = 0;
@@ -73,7 +78,7 @@ internal sealed class Lives
     }
 
     // What one hears in the cabin: three engines that are never quite together, each where it hangs, the wind on the canvas, and a frame that takes every push. A pilot flies by it.
-    private Vector3 _pastAt, _pastWay; private int _passes; private float _pushed, _steady, _news; private int _groans, _boarded; private float _rises, _rock; private Vector3 _rockAt; private Terrain? _ground; private Fly? _flown;
+    private Vector3 _pastAt, _pastWay; private int _passes; private float _pushed, _steady, _news; private int _groans, _boarded; private float _rises, _rock, _way; private Vector3 _rockAt; private Terrain? _ground; private Fly? _flown;
     private void Flies(Fly fly)
     {
         var plane = fly.Plane; float strong = 0, turns = 0; int runs = 0; foreach (var e in plane.Engines) { strong += e.Power / 3; if (e.Runs) { turns += e.Rate; runs++; } } float share = _engine ? runs / 3f : 0, rate = runs > 0 ? turns / runs / 28 : .5f;

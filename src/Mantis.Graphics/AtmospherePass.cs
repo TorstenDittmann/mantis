@@ -36,7 +36,7 @@ public partial class GpuHost
         _weather.Update(scene);
         new Vector4(scene.SunLight, 0).CopyTo(_skyLight);
         new Vector4(scene.LiveLight != null ? Vector3.One : scene.BakedLightTint, 0).CopyTo(_skyLight, 4);
-        new Vector4(scene.HazeAway, 0).CopyTo(_skyLight, 8);
+        new Vector4(scene.HazeAway, 1 - (scene.Environment?.Reflections ?? 1)).CopyTo(_skyLight, 8);
         new Vector4(scene.HazeGlow, 0).CopyTo(_skyLight, 12);
     }
 
@@ -90,6 +90,7 @@ public partial class GpuHost
             var lighting = FragmentUniforms();
             PushGPUFragmentUniformData(commands, 0, lighting, (uint)lighting.Length);
             _atmosphere.Data[AtmosphereBuffer.PassOffset] = step + (_temporalActive ? AtmosphereBuffer.PhaseOf(_temporal.Frame) : 0);
+            _atmosphere.Data[AtmosphereBuffer.MistOffset + 3] = MistColumn;
             var fog = MemoryMarshal.AsBytes(_atmosphere.Data.AsSpan());
             PushGPUFragmentUniformData(commands, 1, fog, (uint)fog.Length);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);

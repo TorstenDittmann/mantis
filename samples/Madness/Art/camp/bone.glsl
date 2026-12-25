@@ -8,7 +8,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Cracks run along it, and dark earth sits in them.
     float crack = smoothstep(.05, .0, abs(cloud(uv * vec2(4., 22.)) - .5)) * smoothstep(.4, .7, macro + .15);
     vec3 color = mix(vec3(.13, .085, .045), vec3(.36, .30, .21), clamp(pale * .8 + .5 * (macro - .4) + .12 * fine, 0., 1.));
-    color = mix(color, vec3(.03, .02, .012), crack * .8);
+    color = mix(color, vec3(.05, .035, .02), crack * .5);
     color *= mix(1., .75 + .4 * pore, close);
     // Lime has dripped on what looks up, and earth clings to what looks down.
     float lies = dust * smoothstep(.25, .9, n.y + .5 * (macro - .5)), below = smoothstep(-.1, -.8, n.y + .3 * (macro - .5));
