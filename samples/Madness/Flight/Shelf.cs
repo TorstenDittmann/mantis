@@ -67,7 +67,7 @@ internal sealed class Shelf(Vector3 origin) : Place
 
     // ---- The picture
 
-    private sealed record Piece(Mesh Near, Mesh Far, Mesh Dark, Vector3 Corner, Vector3 Low, Vector3 High); private readonly List<Piece> _pieces = []; private const float Long = 60;
+    private sealed record Piece(Mesh Near, Mesh Far, Mesh Dark, Vector3 Corner, Vector3 Low, Vector3 High) { public readonly Instance[] Shade = [new(Matrix4x4.CreateTranslation(Corner), Vector4.One)]; } private readonly List<Piece> _pieces = []; private const float Long = 60;
     public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world)
     {
@@ -101,9 +101,9 @@ internal sealed class Shelf(Vector3 origin) : Place
         foreach (var p in _pieces)
         {
             float far = Vector3.Distance(Vector3.Clamp(sight.Eye, p.Low, p.High), sight.Eye); var at = Matrix4x4.CreateTranslation(p.Corner); scene.Batches.Add(new(far < 110 ? p.Near : p.Far, [new(at, new(1, 0, 0, 0))]) { Passes = RenderPass.Color, Id = "shelf", Bounds = new(p.Low, p.High) });
-            if (far < 700) scene.Batches.Add(new(p.Dark, [new(at, Vector4.One)]) { Passes = RenderPass.Shadow, Id = "shelf shadow", Bounds = new(p.Low, p.High) });
+            if (far < 700) scene.Batches.Add(new(p.Dark, p.Shade) { Passes = RenderPass.Shadow, Id = "shelf shadow", Bounds = new(p.Low, p.High) });
         }
         // The first shadows are finer here, so that a low sun draws every ridge.
-        if (scene.SunShadows is { } sun) scene.SunShadows = sun with { SplitBlend = .8f + .16f * Range.Smooth(3200, 1500, MathF.Abs(along)) };
+        if (scene.SunShadows is { } sun) scene.SunShadows = sun with { SplitBlend = .8f + .01f * MathF.Round(16 * Range.Smooth(3200, 1500, MathF.Abs(along))) };
     }
 }

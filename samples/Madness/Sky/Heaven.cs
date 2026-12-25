@@ -64,10 +64,12 @@ internal sealed class Heaven
         var chill = Vector3.Lerp(Vector3.One, new(.80f, .95f, 1.14f), dark); sky = sky with { Sun = sky.Sun * chill, Zenith = sky.Zenith * chill, Horizon = sky.Horizon * chill };
         // What is left of the day stands low in the sky, and gives every stone one light edge.
         scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; var toLight = toSun; if (over > 0) { toLight = Vector3.Normalize(toSun with { Y = .38f }); scene.SunLight = sky.Horizon * new Vector3(1.5f, .85f, .95f) * (1.3f * day * over); }
+        // The light follows the sun in steps nobody sees. Shadows of what stands still are kept in between, and a sun that moves in every tick would have them all drawn anew for every picture.
+        toLight = Firmament.Stepped(toLight, world.Chapter.Number == 7 ? .08f : .02f);
         scene.ClearColor = new(sky.Horizon * day, 1);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toLight, 60), new(sight.Eye, sight.Seconds), new(toLight, 1), default, default);
         // No sun reaches the deep, and in a storm nobody sees a shadow beyond the snow in the air. Those casters were more than half of all triangles.
-        float shows = Gale.Thick(air, 1) > .01f ? Math.Clamp(2.2f / Gale.Thick(air, .5f), 24, 160) : 160;
+        float shows = Gale.Thick(air, 1) > .01f ? MathF.Floor(Math.Clamp(2.2f / Gale.Thick(air, .5f), 24, 160) / 4) * 4 : 160;
         // Without them every surface needs another shader, and building those takes seconds. So only chapters that stay below do without. Where one goes in and
         // out, the shadows stay and have nothing to draw.
         bool below = deep > .995f, stays = below && world.Chapter is { Air.Deep: > .995f, Number: not 10 }; if (below) shows = 2;
