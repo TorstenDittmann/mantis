@@ -60,14 +60,20 @@ internal sealed class PondDrift
 
     // Where each lies while the yard is dry, how it is turned, how deep it swims, and what it is.
     private static readonly (House What, Vector2 At, float Turn, float Draught)[] Things_ = [(Plank, new(9.6f, -6.0f), .4f, .012f), (Plank, new(-4.5f, 11.2f), 2.1f, .012f), (Pail, new(11.8f, 1.8f), 0, .11f), (Hat, new(3.4f, 11.6f), 1, .02f), (Reeds, new(-11.0f, -4.4f), 1.1f, .04f), (Reeds, new(7.2f, -10.4f), 2.6f, .04f), (Creel, new(-9.4f, 3.0f), 0, .07f), (Plank, new(-7.4f, -9.6f), 1.2f, .012f)];
-    public void Things(Canvas canvas, Water water, float risen)
+    // The water moves once per tick, so what swims on it lies between where it lay a tick ago and where it lies now.
+    private readonly (float Y, Vector3 Up, float Lift)[] _was = new (float, Vector3, float)[8], _lies = new (float, Vector3, float)[8]; private long _tick = -1;
+    /// <param name="risen">How high the water stands above its level of a dry day.</param>
+    /// <param name="tick">The tick of the world that the water has reached.</param>
+    public void Things(Canvas canvas, Water water, float risen, long tick)
     {
+        bool moved = tick != _tick, anew = _tick < 0 || Math.Abs(tick - _tick) > 4; if (moved) _lies.CopyTo(_was, 0); _tick = tick;
         var m = MillPond.Middle; Canes.Draw(canvas, Matrix4x4.CreateTranslation(m.X + Net.X, MillPond.Level, m.Z + Net.Y));
         for (int i = 0; i < Things_.Length; i++)
         {
             var (what, at, turn, draught) = Things_[i]; float x = m.X + at.X, z = m.Z + at.Y, ground = Ground.Height(x, z), lift = Math.Clamp((MillPond.Level + risen - draught - ground) / .06f, 0, 1), time = canvas.Time * .11f + i * 1.7f;
             x += .32f * Sin(time) * lift; z += .28f * Sin(time * .83f + 2) * lift; float H(float a, float b) => Ground.Height(a, b); var up = Vector3.Normalize(new(H(x - .3f, z) - H(x + .3f, z), .6f, H(x, z - .3f) - H(x, z + .3f))); float y = Ground.Height(x, z) + .02f;
             if (lift > 0 && water.Sample(x, z, out var s) && s.Depth > 0) { y = Math.Max(y, s.Height - draught); up = Vector3.Normalize(Vector3.Lerp(up, s.Normal + new Vector3(.05f * Sin(time * 7), 0, .05f * Cos(time * 6)), lift)); }
+            if (moved) _lies[i] = (y, up, lift); if (anew) _was[i] = _lies[i]; y = float.Lerp(_was[i].Y, _lies[i].Y, canvas.Blend); up = Vector3.Normalize(Vector3.Lerp(_was[i].Up, _lies[i].Up, canvas.Blend)); lift = float.Lerp(_was[i].Lift, _lies[i].Lift, canvas.Blend);
             float a = turn + lift * .5f * Sin(time * .6f); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(a), 0, Cos(a)))); var front = Vector3.Cross(side, up);
             what.Draw(canvas, new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, front.X, front.Y, front.Z, 0, x, y, z, 1), RenderPass.Both, true, i);
         }
