@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "b6b56650e62a2fd08a8bfd2d0ec35cc0fe285d2537d3d05df9ac3dfc9850d072",
+  "fingerprint": "f4ad3439cc481162b57f4027834f44309df3906ea9e7b5f25476baefcb147075",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
@@ -32,12 +32,12 @@
     }
   },
   "files": {
-    "Prepared/0267e1366d69a96763dbb2355d3aa572241c2549fcc433546dcb3a4a8190216e.surface": "517b0a9b6b107123e56a07d5cbf4e78ca60e8ec2c6abca3eec56d5b2c65a7ce8",
     "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
-    "Prepared/41c75762f14a546cd99e410c182eed40ef2993fec846d8435345717268c8e0d8.surface": "bbe02848cc8bc9843c7f74c69effd3a9e995944103c00e4921f375754bb7d119",
-    "Prepared/919e2b0a9795cea6f6049a17581d44e455e23634f526ef99f620fad61c23f5b3.surface": "ca1a5afa6110003d11c046c102c8c94efc7ebd97c607aaf381f3528c0b9cf639",
-    "Prepared/dd965b0455169db8084898dbcb2837656e1af6f9234cdfc71697d8d58db6f93b.surface": "4914cd44b1186fee342622276a0ab1041fe0daad0df29f097054d78cc017c159",
-    "manifest.json": "239252ba1e0b25dd7e42df1e202e7278bce8e939eeb457308f79472a6b259f19"
+    "Prepared/099c4aeee485e8973500aff1e558c76e0f4d5f9defae3b25db33c4058714e01f.surface": "f02bf1addd240ffaaf28f4e4d194984fe23ad4f24e660e20ca87da8c251ea7e6",
+    "Prepared/62740faf1b168b63c103f1564a5588bc88523b3b11049b15b9f3f12780324cb3.surface": "f68a9ed874100815b17f5a75b187b3f1d2b4b935e3a4de7fab02cd38ce4c0978",
+    "Prepared/80aad7cc3819c7e77e61f1b2ef049f4422090f10216429997ab13fede6a705d2.surface": "6b2add3d3547f48ff2ab6d0b81eaf3475a21dd914fac8e7ff83b4f96919b798e",
+    "Prepared/8d1c065a1555e2424060e4ed4665c7fecb2b8352f4e7fc70b2254207d66e49de.surface": "817e28e6e54c4e57e267d7d8a51ff15baf44f7baa8d0c44eade082ac8a2c044d",
+    "manifest.json": "7d4d78006ae812fee0bce8bafeb7a121136ffe21f02c7fa6463793c02beef012"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"
