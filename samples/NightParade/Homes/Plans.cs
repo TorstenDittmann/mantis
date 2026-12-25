@@ -30,6 +30,7 @@ internal static class Plans
         ["reeds"] = Coast.Landings.Solids,
         ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
+        ["fireflies"] = Blade.Truce.Solids,
         ["terraces"] = Island.Terraces.Solids,
         ["bamboo"] = Island.Hushed.Solids,
         ["graves"] = Island.Graves.Solids,
