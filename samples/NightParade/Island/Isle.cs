@@ -228,11 +228,14 @@ internal static class Isle
         return h;
     }
 
+    /// <summary>The land before there were fields and roads.</summary>
+    public static float Before(float x, float z) => Flatted(x, z);
+
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
     public static float Shape(float x, float z) => Yokai.MillPond.Dig(x, z, Built(x, z));
     private static float Built(float x, float z)
     {
-        float h = Flatted(x, z), sum = 0, all = 0;
+        float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;
         foreach (var road in Roads.Value)
         {
             var (off, high) = road.Near(x, z);
