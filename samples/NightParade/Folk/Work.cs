@@ -6,8 +6,8 @@ namespace MantisProject.Folk;
 
 using Bone = Mantis.Rendering.Bone;
 
-/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes }
+/// <summary>What hands do besides lying in the lap. Mends, Carves and Forges are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Wets throws water upwards from a bucket, once for each whole number. Broom is a slow stroke with a long broom. Heels, on the heels with a straight back, and Beads, sitting or standing, are for monks. Straps holds the bands of what is on the back, and Shoulders with the right hand a pole that lies on the shoulder: both walk. Edge sits on the edge of a veranda, with Feet on the edge of the boards, and does not take Sits. Hush lays a finger on the lips. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Rakes, Stirs, Clappers, Forges, Whisks, Sips, Pastes, Wets, Broom, Heels, Edge, Beads, Hush, Straps, Shoulders }
 
 internal sealed partial class Likeness
 {
@@ -39,9 +39,9 @@ internal sealed partial class Likeness
             bones[hips] = bones[hips] with { Translation = bones[hips].Translation + new Vector3(-.012f, -.014f - .012f * lean, -.015f + .045f * lean) }; foreach (var (side, step) in new[] { (".L", -.15f), (".R", .13f) }) { int thigh = model.FindBone("thigh" + side), knee = model.FindBone("knee" + side), foot = model.FindBone("foot" + side); float bent = side == ".L" ? .16f + .12f * lean : .12f; bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, step - .05f * lean - bent * .4f) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, bent) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat - step + .05f * lean - bent * .6f) }; }
             Turn += new Vector3(.26f + .24f * lean, .10f + .34f * lean, 0); Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
-        if (Does is Work.Sweeps or Work.Leans or Work.Rakes or Work.Stirs && !sits)
+        if (Does is Work.Sweeps or Work.Broom or Work.Wets or Work.Leans or Work.Rakes or Work.Stirs && !sits)
         {
-            int spine = model.FindBone("spine"), chest = model.FindBone("chest"); if (Does == Work.Sweeps) { var way = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .13f * Strokes.Side(turn)); bones[spine] = bones[spine] with { Rotation = way * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = way * bones[chest].Rotation }; }
+            int spine = model.FindBone("spine"), chest = model.FindBone("chest"); if (Does is Work.Sweeps or Work.Broom) { var way = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .13f * Strokes.Side(turn)); bones[spine] = bones[spine] with { Rotation = way * bones[spine].Rotation }; bones[chest] = bones[chest] with { Rotation = way * bones[chest].Rotation }; }
             if (Does == Work.Rakes) { var over = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .13f - .19f * Strokes.Drawn(turn)); bones[spine] = bones[spine] with { Rotation = bones[spine].Rotation * over }; bones[chest] = bones[chest] with { Rotation = bones[chest].Rotation * over }; }
             Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
@@ -97,7 +97,21 @@ internal sealed partial class Likeness
                 // Both hands go round the pole, the left one above. While it falls through them they hold it loosely.
                 var (foot, up, grip) = Stroke.At(turn); float loose = Stroke.Loose(turn); Hold(true, grip + up * .17f, up, new(-.35f, 0, .94f), 1 - .35f * loose, .8f); Hold(false, grip - up * .15f, up, new(.30f, 0, .95f), 1 - .35f * loose, .7f); break;
             }
-            case Work.Sweeps: { var (_, up, grip) = Strokes.At(turn); Hold(true, grip + up * .16f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .16f, up, new(.30f, 0, .95f), 1, .75f); break; }
+            case Work.Sweeps or Work.Broom: { var (_, up, grip) = Strokes.At(turn); Hold(true, grip + up * .16f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .16f, up, new(.30f, 0, .95f), 1, .75f); break; }
+            case Work.Wets:
+            {
+                // The bucket hangs from the left hand. The right one dips, and throws from the elbow.
+                var (grip, tip) = Strokes.Ladle(turn); Hold(true, Strokes.Pail, new(-.25f, .10f, .96f), new(-.10f, -.98f, .10f), 1, .4f); Hold(false, grip, tip, Vector3.Lerp(new(.55f, -.25f, .80f), new(.30f, .55f, .75f), Strokes.Thrown(turn)), 1, .7f); break;
+            }
+            case Work.Edge: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1; if (left) _left = .18f; else _right = .18f; Reach(left, new(s * .115f, .872f, .215f), new(-s * .30f, -.08f, .95f), new(0, -1, -.05f), .6f); } break;
+            case Work.Beads:
+            {
+                // The left hand carries the string, and with every turn the thumb of the right one draws a bead towards it.
+                float pull = Smooth(.15f, .55f, turn) * (1 - Smooth(.70f, 1, turn)); Hold(true, new(.075f, 1.045f, .245f), new(-.55f, .55f, .62f), new(-.55f, -.10f, .80f), .85f, .5f); Hold(false, new Vector3(-.045f, 1.030f, .255f) + new Vector3(-.026f, -.016f, .004f) * pull, new(.55f, .55f, .62f), new(.55f, -.10f, .80f), .85f, .5f); break;
+            }
+            case Work.Hush: _right = .10f; Reach(false, new(.012f, 1.216f, .160f), new(.05f, .97f, -.10f), new(1, 0, -.10f), .35f); break;
+            case Work.Straps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1; Hold(left, new(s * .108f, 1.135f, .158f), new(s * .10f, .98f, .02f), new(-s * .55f, -.05f, -.80f), .95f, .55f); } break;
+            case Work.Shoulders: Hold(false, new(-.128f, 1.215f, .235f), new(.03f, -.20f, .97f), new(.80f, .55f, .10f), 1, .55f); break;
             // One hand on the other, at the end of a staff that carries more than it did.
             case Work.Rakes: { var (_, up, grip) = Strokes.Rake(turn); Hold(true, grip - up * .17f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip + up * .17f, up, new(.30f, 0, .95f), 1, .75f); break; }
             case Work.Stirs: { var (_, up, grip) = Strokes.Stir(turn); Hold(true, grip + up * .13f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .13f, up, new(.30f, 0, .95f), 1, .75f); break; }
@@ -131,6 +145,18 @@ internal static class Strokes
     public static (Vector3 Foot, Vector3 Up, Vector3 Grip) At(float turn)
     {
         float s = Side(turn), air = turn > .56f ? Sin(Ease(.56f, .98f, turn) * PI) : 0; var foot = new Vector3(-.12f + .34f * s, .055f * air, .56f - .07f * s * s + .04f * air); var grip = new Vector3(-.035f + .055f * s, .945f + .02f * air, .285f); return (foot, Vector3.Normalize(grip - foot), grip);
+    }
+    /// <summary>Where the left hand has the handle of a bucket.</summary>
+    public static readonly Vector3 Pail = new(.215f, .800f, .175f);
+    /// <summary>How far the arm with the ladle has gone up.</summary>
+    public static float Thrown(float turn) => Ease(.42f, .58f, turn) * (1 - Ease(.74f, .98f, turn));
+    /// <summary>When the water leaves the ladle, in a turn.</summary>
+    public const float Leaves = .54f;
+    /// <summary>A ladle with a long handle: it goes down into the bucket, comes up full and level, and throws at .54. Where the hand is, and where the cup is from there.</summary>
+    public static (Vector3 Grip, Vector3 Tip) Ladle(float turn)
+    {
+        (float T, Vector3 Grip, Vector3 Tip)[] keys = [(0, new(.030f, .985f, .300f), new(.40f, -.88f, -.26f)), (.14f, new(.035f, .930f, .295f), new(.42f, -.87f, -.26f)), (.30f, new(-.020f, 1.070f, .305f), new(.30f, -.50f, .55f)), (.44f, new(-.120f, .990f, .300f), new(-.25f, -.22f, .94f)), (.58f, new(-.165f, 1.180f, .345f), new(-.18f, .78f, .60f)), (.74f, new(-.160f, 1.150f, .335f), new(-.15f, .60f, .75f)), (1, new(.030f, .985f, .300f), new(.40f, -.88f, -.26f))];
+        int k = 0; while (k < keys.Length - 2 && turn > keys[k + 1].T) k++; float t = Ease(keys[k].T, keys[k + 1].T, turn); return (Vector3.Lerp(keys[k].Grip, keys[k + 1].Grip, t), Vector3.Normalize(Vector3.Lerp(keys[k].Tip, keys[k + 1].Tip, t)));
     }
     /// <summary>How near a rake has been drawn, from 0 to 1.</summary>
     public static float Drawn(float turn) => Ease(.04f, .62f, turn) * (1 - Ease(.66f, .98f, turn));
@@ -280,6 +306,26 @@ internal static class Works
         Thread = new(() => new Shape().Rod(default, Vector3.UnitZ, _ => .0011f, (_, _) => V(.14f, .09f, .055f), 4, 1).Done(.9f));
     /// <summary>One of two pieces of hard wood that a night watchman strikes against each other.</summary>
     private static readonly Lazy<Mesh> Block = new(() => new Shape().Rod(V(0, -.004f, -.085f), V(0, -.004f, .125f), v => .0175f * (v is < .01f or > .99f ? 0 : 1), (u, v) => V(.20f, .105f, .058f) * (.75f + .35f * Sin(v * 40 + u * 5) * .3f), 14, 24).Done(.7f));
+    /// <summary>Where the cup of the long ladle is.</summary>
+    private static Vector3 Cup(float turn) { var (grip, tip) = Strokes.Ladle(turn); return grip + tip * .40f; }
+    // The hand holds the end of the handle, and +Z goes to the cup, which is open to the side of the back of the hand when it is turned round.
+    private static readonly Lazy<Mesh> Scoop = new(() => new Shape().Rod(V(0, 0, -.10f), V(0, 0, .385f), v => (v is < .004f or > .996f ? 0 : 1) * .0085f, (u, v) => Grain(V(.34f, .24f, .13f), u, v, 24), 8, 18).Sheet(20, 7, (u, v) => { float r = v < .4f ? .040f * v / .4f : .040f, h = v < .4f ? 0 : (v - .4f) / .6f * .070f; return V(Sin(Tau * u) * r, -h + .035f, .420f + Cos(Tau * u) * r); }, (u, v) => Grain(V(.40f, .29f, .16f), u, v, 18)).Done(.6f, true)),
+        // A bucket of cedar with two rings of bamboo, wet on the inside. The hand is at its middle, and it hangs down from there.
+        Bucket = new(() =>
+        {
+            float R(float h) => .098f + .022f * h; var s = new Shape(); Vector3 Stave_(float u, float v) => Grain(V(.33f, .23f, .13f) * (.75f + .5f * Dice((int)(u * 14), 51)), u, v, 14) * (Abs(u * 14 - Round(u * 14)) < .05f ? .45f : 1); s.Sheet(56, 8, (u, v) => V(Sin(Tau * u) * R(v), -.395f + .22f * v, Cos(Tau * u) * R(v)), Stave_).Sheet(56, 6, (u, v) => V(Sin(Tau * u) * (R(v) - .010f), -.395f + .22f * v, Cos(Tau * u) * (R(v) - .010f)), (u, v) => Stave_(u, v) * .45f).Sheet(56, 1, (u, v) => V(Sin(Tau * u) * (R(1) - .010f * v), -.175f, Cos(Tau * u) * (R(1) - .010f * v)), Stave_);
+            foreach (float h in (float[])[.16f, .78f]) s.Sheet(56, 6, (u, v) => { float a = Tau * v, r = R(h) + .002f + .0045f * Cos(a); return V(Sin(Tau * u) * r, -.395f + .22f * h + .0075f * Sin(a), Cos(Tau * u) * r); }, (u, v) => V(.30f, .25f, .12f) * (.75f + .35f * Sin(u * 260 + v * 6)));
+            s.Sheet(40, 3, (u, v) => V(Sin(Tau * u) * R(.72f) * .92f * v, -.395f + .22f * .72f, Cos(Tau * u) * R(.72f) * .92f * v), (_, _) => V(.020f, .026f, .028f)).Sheet(40, 3, (u, v) => V(Sin(Tau * u) * R(0) * v, -.390f, Cos(Tau * u) * R(0) * v), (_, _) => V(.10f, .07f, .04f)); foreach (int k in (int[])[-1, 1]) s.Rod(V(0, -.26f, k * .118f), V(0, -.012f, k * .100f), v => (v is < .004f or > .996f ? 0 : 1) * .011f, (u, v) => Grain(V(.30f, .21f, .12f), u, v, 16), 8, 6, .5f); return s.Rod(V(0, -.010f, -.112f), V(0, -.010f, .112f), v => (v is < .004f or > .996f ? 0 : 1) * .0125f, (u, v) => Grain(V(.30f, .20f, .11f), u, v, 16) * (Abs(v - .5f) < .25f ? 1.2f : .9f), 10, 10).Done(.5f, true);
+        }),
+        Drop = new(() => new Mesh([.. new Shape().Rod(V(0, 0, -1), V(0, 0, 1), v => Sqrt(MathF.Max(0, 1 - (v * 2 - 1) * (v * 2 - 1))), (_, _) => V(.55f, .62f, .66f), 6, 5).Done(.05f).Vertices], [.. new Shape().Rod(V(0, 0, -1), V(0, 0, 1), v => Sqrt(MathF.Max(0, 1 - (v * 2 - 1) * (v * 2 - 1))), (_, _) => V(.55f, .62f, .66f), 6, 5).Done(.05f).Indices]) { Material = new PbrMaterial(Vector4.One, 0, .05f) }),
+        Bead = new(() => new Shape().Rod(V(0, 0, -1), V(0, 0, 1), v => Sqrt(MathF.Max(0, 1 - (v * 2 - 1) * (v * 2 - 1))), (u, v) => Grain(V(.20f, .085f, .040f), u, v, 6), 10, 8).Done(.30f));
+    /// <summary>A string of beads that lies over both hands and hangs below them in two bows, the near one short and the far one long.</summary>
+    private static void Beads(Canvas canvas, in Matrix4x4 left, in Matrix4x4 right, in Matrix4x4 body, float beat)
+    {
+        Vector3 a = left.Translation, b = right.Translation; var ahead = Vector3.Normalize(new Vector3(body.M31, 0, body.M33)); float tall = new Vector3(body.M21, body.M22, body.M23).Length(), step = Floor(beat) + Math.Clamp((beat - Floor(beat) - .15f) / .4f, 0, 1); var beads = new List<Instance>();
+        void Bow(float sag, float forward, int n, int from) { for (int i = 0; i < n; i++) { float t = (i + step % 1) / n; var p = Vector3.Lerp(a, b, t) + ahead * (forward * tall) + new Vector3(0, .012f - sag * 4 * t * (1 - t), 0) * tall; float r = ((from + i - (int)step) % 12 == 0 ? .0078f : .0056f) * tall; beads.Add(new(Matrix4x4.CreateScale(r) * Matrix4x4.CreateTranslation(p), Vector4.One)); } }
+        Bow(.215f, .022f, 40, 0); Bow(.030f, -.012f, 13, 6); canvas.Scene.Batches.Add(new(Bead.Value, [.. beads]) { Passes = RenderPass.Color, Id = "folk-beads" });
+    }
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
@@ -305,6 +351,16 @@ internal static class Works
                 Put(Net, body); Put(Needle, right); var from = Vector3.Transform(V(0, 0, -.05f), right); var to = Vector3.Transform(V(.02f, .372f, .285f), body); var way = to - from; float long_ = way.Length(); way /= long_; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); var up = Vector3.Cross(way, side);
                 canvas.Scene.Batches.Add(new(Thread.Value, [new(new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X * long_, way.Y * long_, way.Z * long_, 0, from.X, from.Y, from.Z, 1), Vector4.One)]) { Passes = RenderPass.Color }); break;
             case Work.Poles: Put(Pole, Poled(beat) * body); break;
+            case Work.Broom: Put(Broom, Matrix4x4.CreateScale(1.08f, 1.08f, 1.04f) * Along(Strokes.At(beat - Floor(beat))) * body); break;
+            case Work.Beads: Beads(canvas, left, right, body, beat); break;
+            case Work.Wets:
+            {
+                float turn = beat - Floor(beat); var (grip, tip) = Strokes.Ladle(turn); Put(Scoop, Matrix4x4.CreateRotationZ(PI) * right); var hang = Vector3.Transform(Strokes.Pail, body); float swing = .06f * Sin(beat * Tau * 2) * (turn is > .1f and < .4f ? 1 : .4f); Put(Bucket, Matrix4x4.CreateRotationX(swing) * Matrix4x4.CreateRotationY(Atan2(body.M31, body.M33)) * Matrix4x4.CreateTranslation(left.Translation));
+                // What was thrown opens into a fan and falls as drops. A turn takes a little more than three seconds.
+                float since = (turn < Strokes.Leaves ? turn + 1 : turn) - Strokes.Leaves; since *= 3.3f; if (since > 1.15f) break; var from_ = Vector3.Transform(Cup(Strokes.Leaves), body); var drops = new List<Instance>();
+                for (int i = 0; i < 110; i++) { float a = Dice(i, 41) - .5f, b = Dice(i, 42), late = .05f * Dice(i, 43), t = since - late; if (t < 0) continue; var go = Vector3.TransformNormal(V(-.12f + .85f * a * (.5f + b), 2.3f + 1.5f * b, .95f + .75f * Dice(i, 44)), body); var p = from_ + go * t - V(0, 4.9f, 0) * t * t; if (p.Y < body.M42 - .02f) continue; var v = go - V(0, 9.8f, 0) * t; float r = (.0045f + .0095f * Pow(Dice(i, 45), 2)) * (1 - .3f * t), speed = v.Length(); var z = v / speed; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY + V(.01f, 0, .013f), z)); var y = Vector3.Cross(z, x); float l = r * (1 + speed * .55f); drops.Add(new(new Matrix4x4(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, p.X, p.Y, p.Z, 1), Vector4.One)); }
+                if (drops.Count > 0) canvas.Scene.Batches.Add(new(Drop.Value, [.. drops]) { Passes = RenderPass.Color, Id = "folk-drops" }); break;
+            }
             case Work.Sweeps: Put(Broom, Along(Strokes.At(beat - Floor(beat))) * body); break;
             case Work.Rakes: Put(Rake, Along(Strokes.Rake(beat - Floor(beat))) * body); break;
             case Work.Stirs: Put(Paddle, Along(Strokes.Stir(beat - Floor(beat))) * body); break;

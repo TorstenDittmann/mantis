@@ -11,6 +11,8 @@ namespace MantisProject;
 internal static class Show
 {
     public static readonly string? Stage = Environment.GetEnvironmentVariable("NIGHT_STAGE");
+    /// <summary>One picture is asked for, so whatever belongs into it is made at once, however long it takes. In the game nothing waits.</summary>
+    public static bool Still => Stage != null || Eye != null;
     /// <summary>NIGHT_PAD=1 shows the buttons of a controller in every hint, for pictures.</summary>
     public static readonly bool Pad = Environment.GetEnvironmentVariable("NIGHT_PAD") == "1";
     /// <summary>NIGHT_MENU=controls or settings opens the title at that page, and NIGHT_LIGHT=0 to 10 sets the bar for brightness.</summary>
@@ -29,8 +31,8 @@ internal static class Show
     static Show()
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
-        Folk.Likeness.Shows();
-        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add(); Yokai.MikoshiPicture.Add(); Yokai.Drowned.Shows(); Pass.Frost.Shows();
+        Folk.Likeness.Shows(); Folk.Travellers.Shows();
+        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Tale.ParadePicture.Shows(); Yokai.LongNeckShow.Add(); Yokai.MikoshiPicture.Add(); Yokai.Drowned.Shows(); Pass.Frost.Shows();
         Homes.Matter.Shown();
         DogShape.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));

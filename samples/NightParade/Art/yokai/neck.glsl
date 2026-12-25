@@ -1,5 +1,5 @@
 // Skin of a neck that has grown far too long. Vertex color: x the angle from the throat in turns, y metres along the piece, z how much of a tendon it is.
-//   instance: x where the piece begins, in metres from the head, y how long the whole neck is, z how far it is stretched, w how cold it is
+//   instance: x where the piece begins, in metres from the head, y how long the whole neck is, z how far it is stretched, w how cold it is, and above 1 how little blood is left in it
 float cloud(vec2 p) { return .5 * noise2(p) + .27 * noise2(p * 2.1 + 7.) + .15 * noise2(p * 4.3 + 19.) + .08 * noise2(p * 8.9 + 31.); }
 // Fine lines run round a neck, never quite to the end, and a few deep ones between them.
 float lines(vec2 p, float far) {
@@ -12,7 +12,7 @@ float high(vec2 p, float stretch, float cold, float ring) {
     return .55 * goose * cold - 1.5 * lines(p, 1. - .45 * stretch) + ring + .16 * noise2(p * 900.) + .22 * noise2(p * 210.);
 }
 void surface(inout Surface s, SurfaceInput i) {
-    float a = i.color.x * 6.2831853, along = i.instance.x + i.color.y, total = i.instance.y, stretch = i.instance.z, cold = i.instance.w; vec2 p = vec2(a * .05, along);
+    float a = i.color.x * 6.2831853, along = i.instance.x + i.color.y, total = i.instance.y, stretch = i.instance.z, cold = min(1., i.instance.w), pale = clamp(i.instance.w - 1., 0., 1.); vec2 p = vec2(a * .05, along);
     float end = min(along, total - along), middle = smoothstep(.10, 1.2, end), pull = stretch * middle;
     float front = smoothstep(.55, .15, abs(a)), big = cloud(p * 16.), mid = cloud(p * 70. + 3.);
     // The windpipe shows its rings where the skin is drawn tight.
@@ -26,6 +26,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), px = dFdx(i.position), py = dFdy(i.position); float size = max(length(px), length(py)), near = smoothstep(.0060, .0010, size), h = high(p, stretch, cold, ring) * near; vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
     vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .00085; s.normal = normalize(abs(det) * n - g);
     c *= mix(vec3(.46, .37, .33), vec3(.84, .75, .70), smoothstep(1.3, .0, along)); // the moon bleaches skin, and what is far from the face has not been washed and powdered
+    c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.02, .98, .90) * 1.15 * (1. - .30 * vein), .78 * pale);
     c.b += .33 * max(0., c.g - c.b); // as folk_face
     s.baseColor = c; s.metallic = 0.; s.roughness = clamp(.62 + .10 * (mid - .5) - .08 * pull + .1 * clamp(deep, 0., 1.), .3, .8); s.alpha = 1.; s.occlusion = 1. - .35 * clamp(deep, 0., 1.);
 }

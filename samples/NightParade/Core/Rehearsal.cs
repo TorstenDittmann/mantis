@@ -39,12 +39,17 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
+        ("prints:rain@15", false, [30]),
         ("silk:six@20", true, [30]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
         ("place:terraces@9", false, [20]),
         ("place:bamboo@9", false, [20]),
         ("place:graves@9", false, [20]),
+        ("ropeway:landing@13", false, [20]),
+        ("ropeway:one@21", false, [20]),
+        ("wreck:ship@13", false, [20]),
+        ("wreck:shop@20.5", false, [20]),
         ("hermit:tidy@16", false, [20]),
         ("hermit:door@21", false, [20]),
         ("at:-745,363,280@16", false, [20]),
@@ -54,6 +59,10 @@ public sealed partial class ProjectGame
         ("roots:half:hall@12", false, [20]),
         ("roots:mouth@12", false, [20]),
         ("tablet:second@10", false, [20]),
+        ("hunt:parade:row@23.4", true, [150]),
+        ("hunt:parade:row:wet@23.4", true, [200]),
+        ("hunt:parade:row:breath@23.4", true, [200]),
+        ("hunt:parade:row:dolls@23.4", true, [200]),
         ("left:gate@17", false, [20]),
         ("left:shed@15", false, [20]),
         ("hunt:bath:knock@21.8", true, [60, 330]),
@@ -61,10 +70,14 @@ public sealed partial class ProjectGame
          ("place:amagaura@15", false, [20]),
         ("skiff:wet@15", false, [20]),
         ("ferry:deep@19.8", false, [20]),
+        ("salt:day@20", false, [20]),
+        ("umbrellas:shake@12.6", false, [20]),
+        ("umbrellas:see@14.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
         ("at:-446,-198,45:bell.stand=in+bell.name.ape=1+bell.name.mill=1+bell.name.lantern=1+bell.name.water=1@12", false, [20]),
+        ("at:-497.1,-141.1,215@12", false, [20]), ("at:-507,-127,215:wind.stage=sits@20.5", false, [20]), ("at:-511,-133,250@17.9", false, [20]),
         ("place:yunomori@17.4", false, [20]),
         ("at:-890,-483,-85@9.5", false, [20]),
         ("at:-1375.5,-206.8,-143@17.5", false, [20]),
@@ -85,6 +98,9 @@ public sealed partial class ProjectGame
         ("at:-268,598,146@20", false, [20]),
         ("at:-262.8,582.5,20@20", false, [20]),
         ("at:-265.2,576.4,20@13", false, [20]),
+        ("at:-374,648,150@10", false, [20]),
+        ("at:-268,687,90:whale-near@22", false, [60, 420]),
+        ("at:-268,687,90:whale-sea@17.3", false, [60, 420]),
     ];
 
     /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
