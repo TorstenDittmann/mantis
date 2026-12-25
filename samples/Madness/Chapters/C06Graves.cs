@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 25 January 1931")
 {
     public override Air Air => new() { SunHeight = 10, SunWay = 70, Wind = new(8, 2), Gusts = .4f, Drift = .5f, Cloud = .5f, Cold = -27 };
-    public override string[] Packs => [.. CampLook.Wide, .. Finds.Packs];
+    public override string[] Packs => [.. CampLook.Wide, "casts-graves", .. Finds.Packs];
 
     public override Beat[] Beats { get; } =
     [

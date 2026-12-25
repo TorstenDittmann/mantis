@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Rendering;
+using System.Runtime.CompilerServices;
 using static System.MathF;
 
 namespace MantisProject;
@@ -21,14 +22,20 @@ internal sealed class Sculpt
         _limbs.Add(new(bone, a, b, ra, rb, wide, soft, flow)); var r = new Vector3(Max(ra, rb)) * new Vector3(Max(1, wide), 1, 1) + new Vector3(.03f + soft * .25f); _low = Vector3.Min(_low, Vector3.Min(a, b) - r); _high = Vector3.Max(_high, Vector3.Max(a, b) + r); return this;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Far(in Limb l, Vector3 p)
     {
         var way = l.B - l.A; var q = p - l.A; float t = Math.Clamp(Vector3.Dot(q, way) / Max(1e-9f, way.LengthSquared()), 0, 1); var off = q - way * t; off.X /= l.Wide; float r = l.Ra + (l.Rb - l.Ra) * t, d = off.Length(); return (d - r) * Math.Min(1, l.Wide);
     }
-    public float Distance(Vector3 p) { float d = 1e9f; foreach (var l in _limbs) { float e = Far(l, p), k = l.Soft, h = Max(0, k - Abs(d - e)) / k; d = Math.Min(d, e) - h * h * k * .25f; } return d; }
-    public Vector3 Normal(Vector3 p) { const float e = .0015f; var n = new Vector3(Distance(p + new Vector3(e, 0, 0)) - Distance(p - new Vector3(e, 0, 0)), Distance(p + new Vector3(0, e, 0)) - Distance(p - new Vector3(0, e, 0)), Distance(p + new Vector3(0, 0, e)) - Distance(p - new Vector3(0, 0, e))); return n.LengthSquared() < 1e-14f ? Vector3.UnitY : Vector3.Normalize(n); }
+    public float Distance(Vector3 p) => Distance(p, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_limbs));
+    // It runs a million times before anybody has seen a picture, so it is compiled well from the start.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static float Distance(Vector3 p, ReadOnlySpan<Limb> limbs) { float d = 1e9f; foreach (ref readonly var l in limbs) { float e = Far(l, p), k = l.Soft, h = Max(0, k - Abs(d - e)) / k; d = Math.Min(d, e) - h * h * k * .25f; } return d; }
+    public Vector3 Normal(Vector3 p) => Normal(p, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_limbs));
+    private static Vector3 Normal(Vector3 p, ReadOnlySpan<Limb> l) { const float e = .0015f; var n = new Vector3(Distance(p + new Vector3(e, 0, 0), l) - Distance(p - new Vector3(e, 0, 0), l), Distance(p + new Vector3(0, e, 0), l) - Distance(p - new Vector3(0, e, 0), l), Distance(p + new Vector3(0, 0, e), l) - Distance(p - new Vector3(0, 0, e), l)); return n.LengthSquared() < 1e-14f ? Vector3.UnitY : Vector3.Normalize(n); }
 
     /// <summary>The bones that hold a point of the skin, and the way its hair lies.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public (ElderFlesh.Hold Hold, Vector3 Flow) At(Vector3 p, float spread = .022f)
     {
         Span<(int Bone, float Much)> best = stackalloc (int, float)[4]; best.Fill((0, 0)); float near = 1e9f; foreach (var l in _limbs) near = Math.Min(near, Far(l, p)); var flow = Vector3.Zero;
@@ -47,15 +54,30 @@ internal sealed class Sculpt
     public IEnumerable<bool> Skin(float cell, Sip sip, Action<(Vector3[] At, Vector3[] Normal, uint[] Faces)> done)
     {
         var size = (_high - _low) / cell; int nx = (int)size.X + 2, ny = (int)size.Y + 2, nz = (int)size.Z + 2; var far = new float[nx * ny * nz]; int I(int x, int y, int z) => x + nx * (y + ny * z);
-        for (int from = 0, many = 4; from < nz; from += many) { Parallel.For(from, Math.Min(nz, from + many), z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(_low + new Vector3(x, y, z) * cell); }); if (sip.Full) yield return true; }
-        var cells = new int[far.Length]; Array.Fill(cells, -1); var at = new List<Vector3>(); var faces = new List<uint>();
+        // Most of the room is far from the skin, and elsewhere only a few limbs reach a point. So the room is cut into blocks: one that is far away needs one
+        // question instead of 216, and the others know their limbs. What comes out is the same to the last bit.
+        const int Block = 6; int bx = (nx + Block - 1) / Block, by = (ny + Block - 1) / Block, bz = (nz + Block - 1) / Block; var near = new Limb[bx * by * bz][]; int Of(int x, int y, int z) => x / Block + bx * (y / Block + by * (z / Block));
+        float steep = 1, soft = 0; foreach (var l in _limbs) { float s = (l.Rb - l.Ra) / Max(1e-4f, (l.B - l.A).Length()); steep = Max(steep, Sqrt(1 + s * s)); soft = Max(soft, l.Soft); } float reach = ((Block - 1) * .5f * 1.7321f + 3) * cell * steep;
+        for (int b = 0; b < bz; b++)
+        {
+            int layer = b; Parallel.For(0, by, j =>
+            {
+                var few = new List<Limb>(); for (int i = 0; i < bx; i++)
+                {
+                    var middle = _low + (new Vector3(i, j, layer) * Block + new Vector3((Block - 1) * .5f)) * cell; float d = Distance(middle); int x1 = Math.Min(nx, (i + 1) * Block), y1 = Math.Min(ny, (j + 1) * Block), z1 = Math.Min(nz, (layer + 1) * Block); bool empty = Abs(d) > reach;
+                    if (!empty) { few.Clear(); foreach (var l in _limbs) if (Far(l, middle) <= d + 2 * reach + soft) few.Add(l); near[i + bx * (j + by * layer)] = [.. few]; }
+                    for (int z = layer * Block; z < z1; z++) for (int y = j * Block; y < y1; y++) for (int x = i * Block; x < x1; x++) far[I(x, y, z)] = empty ? d : Distance(_low + new Vector3(x, y, z) * cell, near[i + bx * (j + by * layer)]);
+                }
+            }); if (sip.Full) yield return true;
+        }
+        var cells = new int[far.Length]; Array.Fill(cells, -1); var at = new List<Vector3>(); var homes = new List<int>(); var faces = new List<uint>();
         for (int z = 0; z < nz - 1; z++) { if (sip.Full) yield return true; for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
         {
-            int inside = 0; for (int c = 0; c < 8; c++) if (far[I(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))] < 0) inside++; if (inside is 0 or 8) continue; cells[I(x, y, z)] = at.Count; at.Add(_low + new Vector3(x + .5f, y + .5f, z + .5f) * cell);
+            int inside = 0; for (int c = 0; c < 8; c++) if (far[I(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))] < 0) inside++; if (inside is 0 or 8) continue; cells[I(x, y, z)] = at.Count; homes.Add(Of(x, y, z)); at.Add(_low + new Vector3(x + .5f, y + .5f, z + .5f) * cell);
         } }
         var skin = at.ToArray(); var normal = new Vector3[skin.Length];
         // Each point falls onto the skin along the steepest way.
-        for (int start = 0; start < skin.Length; start += 1500) { Parallel.For(start, Math.Min(skin.Length, start + 1500), i => { var p = skin[i]; for (int k = 0; k < 4; k++) p -= Normal(p) * Distance(p); var from = skin[i]; var off = p - from; float most = cell * .75f; if (off.Length() > most) off *= most / off.Length(); skin[i] = from + off; normal[i] = Normal(skin[i]); }); if (sip.Full) yield return true; }
+        for (int start = 0; start < skin.Length; start += 1500) { Parallel.For(start, Math.Min(skin.Length, start + 1500), i => { var p = skin[i]; var limbs = near[homes[i]] ?? [.. _limbs]; for (int k = 0; k < 4; k++) p -= Normal(p, limbs) * Distance(p, limbs); var from = skin[i]; var off = p - from; float most = cell * .75f; if (off.Length() > most) off *= most / off.Length(); skin[i] = from + off; normal[i] = Normal(skin[i], limbs); }); if (sip.Full) yield return true; }
         for (int z = 1; z < nz - 1; z++) { if (sip.Full) yield return true; for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
         {
             bool here = far[I(x, y, z)] < 0;
