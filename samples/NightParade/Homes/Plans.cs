@@ -13,6 +13,7 @@ internal static class Plans
         ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); },
         ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); },
         ["teahouse"] = Ruin.Solids,
+        ["silk"] = Yokai.SilkHouse.Solids,
         ["lanterns"] = Seven.Solids,
         ["ridge"] = Ridge.Solids,
         ["wolves"] = Pass.Wolves.Solids,
