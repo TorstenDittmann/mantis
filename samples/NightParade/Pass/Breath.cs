@@ -47,6 +47,7 @@ internal static class Breath
         }
         // The old man breathes every four seconds. The child beside him does not, and nobody tells you.
         if (w.Hour is > 15 and < 21.5f) Other(canvas, Yunomori.Isaku + new Vector3(0, 1.42f, 0), Vector3.Normalize(new Vector3(.6f, -.1f, .75f)), 0);
+        if (Fishing.Here(w)) Other(canvas, Fishing.Mouth, Fishing.Out, 40);
         if (Puffs.Count > 0) Puffs.Draw(canvas.Scene);
     }
     private static void Other(Canvas canvas, Vector3 mouth, Vector3 way, int seed)

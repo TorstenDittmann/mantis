@@ -22,6 +22,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public int Casts { get; init; } = Batch.AllCascades;
     /// <summary>For what glows by itself: the lamps that stand for its light leave this layer out, or they would burn it white from close by.</summary>
     public int Layers { get; init; } = 1;
+    /// <summary>The layer of its fine things, when they shall stay out of the mirror inside the room. Zero for the layer of the house.</summary>
+    public int FineLayer { get; init; }
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made
     {
         get
@@ -51,7 +53,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         var (shell, fine, inside) = Made; if (far <= Plain) Add(shell, "shell", copied ? RenderPass.Color : RenderPass.Both);
         // From some steps away the plain copy of small things and of the room looks the same, for a quarter of the triangles.
         if (copied && far >= radius + 3 && far < radius + 45) Add(Simple.Fine, "far-fine", RenderPass.Color); if (copied && far >= radius + 2 && far < radius + 28) Add(Simple.Inside, "far-inside", RenderPass.Color);
-        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011);
+        if (far < radius + (copied ? 3 : 45)) Add(fine, "fine", far < radius + 15 && !copied ? RenderPass.Both : RenderPass.Color, 0b0011, FineLayer);
         if (far < radius + (copied ? 2 : 28)) Add(inside, "inside", copied ? RenderPass.Color : RenderPass.Both, 0b0011);
     }
 }
