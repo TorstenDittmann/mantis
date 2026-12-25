@@ -13,6 +13,11 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     private static Vector3 Middle(int room) => room < 3 ? new(0, 0, -8 - room * 14) : new(0, -9, -106);
     private static Vector3 Wall(int room) => room < 3 ? Middle(room) + new Vector3(room % 2 == 0 ? Wide / 2 : -Wide / 2, 1.7f, 0) : new(0, -7.3f, -136.4f);
 
+    // It comes down the west wall of the school, goes past behind whoever stands at the map, and up the east wall.
+    private static readonly Vector3 East = Vector3.UnitX, Up = Vector3.UnitY; private const float Floor = -8.99f;
+    private readonly Passed _passed = new([new(-30.4f, 6, -116), new(-30.4f, Floor + .5f, -117), new(-29.7f, Floor, -117.2f), new(-22, Floor, -119), new(-8, Floor, -126.5f), new(4, Floor, -128.2f), new(13, Floor, -127.4f), new(22, Floor, -121), new(29.7f, Floor, -118), new(30.4f, Floor + .5f, -117.8f), new(30.4f, 6, -116.5f)],
+        [East, East, Up, Up, Up, Up, Up, Up, Up, -East, -East], 3.1f);
+
     public override Beat[] Beats { get; } =
     [
         new("coming", new(0, 0, -1.6f), 0, w => Room(w, 0), "walls.coming"), new("rebellion", Middle(1) + new Vector3(0, 0, 5.4f), 0, w => Room(w, 1), "walls.rebellion"), new("wars", Middle(2) + new Vector3(0, 0, 5.4f), 0, w => Room(w, 2), "walls.wars"),
@@ -34,9 +39,9 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         {
             foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
-        }), new Memory(), new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
+        }), new Memory(), _passed, new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
     }
-    public override void Set(World world) { world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
+    public override void Set(World world) { _passed.Since = null; world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
         w.Play("wonder", .3f + i * .15f); w.Speak(Lines09.Before[i]); var wall = Wall(i); var stand = wall + (i < 3 ? new Vector3(i % 2 == 0 ? -2.4f : 2.4f, 0, 0) : new(0, 0, 3)); w.Aim(i < 3 ? "Go on, and leave paper behind you" : "Go down into the great hall", stand with { Y = Middle(i).Y }, way: i < 3 ? [Middle(i) + new Vector3(0, 0, 3)] : [Middle(3) + new Vector3(0, 0, 20)]);
@@ -46,6 +51,10 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     }
     private static IEnumerable<Func<bool>> Map(World w)
     {
-        var wall = new Vector3(12, -7.3f, -136.4f); w.Level.Add(new("map", wall, "Copy the map into the notebook") { Hold = 4, Grip = "write", Reach = 4 }); w.Speak(Lines09.Map); w.Aim("Find the way to the abyss on the walls", handle: "map"); yield return w.Done("map"); w.Speak(Lines09.Abyss); w.Rest(); yield return w.Hush();
+        var wall = new Vector3(12, -7.3f, -136.4f); w.Level.Add(new("map", wall, "Copy the map into the notebook") { Hold = 4, Grip = "write", Reach = 4 }); w.Speak(Lines09.Map); w.Aim("Find the way to the abyss on the walls", handle: "map"); int since = w.Tick; bool went = false;
+        // While he writes with his back to the hall, something goes through it. He hears it, if he listens.
+        yield return () => { if (!went && w.Hero.Flat(wall) < 4.5f && w.Tick - since > 60) { went = true; w.Say("passes", new(4, -8, -124), East, 1, "it"); } return w.Done("map")(); };
+        ((Walls)w.Chapter)._passed.Since = w.Tick; var friend = w.Find<Person>("danforth"); friend?.Stop().Go(1.3f, new Vector3(6.6f, -9, -131.8f)); w.Speak(Lines09.Abyss); w.Rest(); yield return w.Hush();
+        var track = new Vector3(10, -8.8f, -128); w.Speak(Lines09.Floor); friend?.Face(() => track); w.Level.Add(new("track", track, "Touch the floor") { Hold = 1.2f, Grip = "touch", Reach = 2.6f }); w.Aim("Look at the floor behind you", handle: "track"); yield return w.Done("track"); w.Say("slime", track, Up, .5f, "track"); w.Speak(Lines09.Warm); yield return w.Hush();
     }
 }

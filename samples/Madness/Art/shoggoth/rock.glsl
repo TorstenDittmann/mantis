@@ -27,7 +27,24 @@ float carved(vec2 p, vec4 sign) {
     float line = 1. - smoothstep(.0, .105, star(p / .50, sign.x) - .012), part = 6.28319 / sign.x, a = mod(atan(p.x, p.y) + part * .5, part) - part * .5; vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., .60);
     vec2 e = abs(p) - vec2(.665, .725); float frame = .35 * (1. - smoothstep(.0, .026, abs(max(e.x, e.y)))); return max(max(line, 1. - smoothstep(.022, .056, length(q))), frame);
 }
+// Slime that was pushed together: long folds, bent and turned so that no two run alike, with small ones across them.
+float folds(vec3 p) {
+    vec3 w = p * .8 + 1.1 * vec3(lumps(p * .7 + 3.), lumps(p * .8 + 17.), lumps(p * .75 + 29.)); mat3 t = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60);
+    // The ridges are round, or a hair of light would run along each of them.
+    float a = 2. * lumps(t * w * 2.1) - 1., b = 2. * lumps(t * t * w * 4.7 + 5.) - 1., c = lumps(t * w * 13. + 9.); a = 1.05 - sqrt(a * a + .02); b = 1.05 - sqrt(b * b + .03); return a * a * .58 + b * .27 * (.4 + a) + c * .10;
+}
 void surface(inout Surface s, SurfaceInput i) {
+    if (i.data.x > 2.5) {
+        // The band that a whole one leaves where it has gone, see Passed.cs: x across from -1 to 1, y metres along. Thick in ropes that were drawn out along its way, thin enough between them to see the wet stone.
+        vec2 u = i.uv; vec3 a = i.position, n = normalize(i.normal), along = normalize(cross(n, vec3(.31, .2, .93))), over = cross(n, along); float near = 1. - smoothstep(4., 14., distance(a, cameraPosition()));
+        const float e = .012; float h = folds(a), hx = folds(a + along * e), hy = folds(a + over * e); vec3 slope = (along * (hx - h) + over * (hy - h)) / e; float thick = smoothstep(.24, .46, h + .30 * smoothstep(.62, .92, abs(u.x)));
+        // Bubbles that came up while it cooled, some of them burst.
+        float cell = lumps(a * 22. + 3.), pop = smoothstep(.66, .74, cell) * near * thick; vec3 up = normalize(n - slope * (.05 + .17 * thick)); float edge = 1. - max(dot(up, i.view), 0.);
+        vec3 slab0 = vec3(.040, .038, .030) * (.4 + 1.1 * lumps(a * 5.) * lumps(a * 17.) * 2.), jelly = mix(vec3(.009, .014, .008), vec3(.020, .013, .009), lumps(a * 1.7 + 31.)); s.baseColor = mix(slab0, jelly, thick) * (1. - .25 * pop) + thin(.5 + edge * 1.4 + h * 1.6) * .009 * edge * thick;
+        s.metallic = .10; s.roughness = mix(.26, .13, thick) + .06 * lumps(a * 31.); s.specular = 1.; s.normal = up; s.occlusion = mix(.7, 1., smoothstep(.3, .6, h));
+        // It is still alive in places. The light runs through its veins, and gets less.
+        float vein = smoothstep(.10, .0, abs(lumps(a * 3.1 + vec3(0., i.time * .05, 0.)) - .5)) * thick; s.emissive = vec3(.10, .34, .12) * vein * i.data.y * (.6 + .4 * sin(i.time * 1.3 + u.y * 2.)); return;
+    }
     if (i.data.x > 1.5) {
         // Black slime with a skin of colours, still running.
         vec3 a = i.position, up = normalize(i.normal); vec3 wave = vec3(lumps(a * 9. + vec3(0., i.time * .12, 0.)), lumps(a * 11. + 7.), lumps(a * 10. + 13.)) - .5; up = normalize(up + wave * .5); float edge = 1. - max(dot(up, i.view), 0.);
