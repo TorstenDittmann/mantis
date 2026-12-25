@@ -122,7 +122,7 @@ if (args is ["hour", ..])
             (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
         }
         See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
-        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
+        See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
