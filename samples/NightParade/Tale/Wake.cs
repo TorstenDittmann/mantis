@@ -226,7 +226,7 @@ internal sealed class Wake : Hunt
                 "paid" => "His hat goes round. Everybody puts a coin in it, and nobody looks at you.",
                 "kept" => "He takes out his book and writes it down. He writes everything down.",
                 _ => "Nobody answers. Everybody looks at the table, and nobody looks at Chiyo."
-            }, 330); if (does == "paid") w.Cue("bell", On(0, 0), .15f); return true;
+            }, 330); if (does == "paid") Town.Pay(w, 40); return true;
         }
         // Steel at a table is heard by everybody.
         if ((input.Pressed & (Fire | Vault)) != 0 && n.Guests.Length > 0 && Far(w.Hunter.Feet, On(0, 0)) < 11) Hush(w);

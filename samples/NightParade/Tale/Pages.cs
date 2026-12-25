@@ -68,6 +68,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         float span = on.Length == 0 ? 1 : Math.Clamp(MathF.Max(high.X - low.X, high.Y - low.Y) + .20f, .36f, 1); var corner = on.Length == 0 ? default : Vector2.Clamp((low + high) / 2 - new Vector2(span / 2), Vector2.Zero, new(1 - span));
         // The picture goes on to the right under the words as far as it is painted. There is nearly always sea, or nothing yet.
         var map = Painted.Map(on); float over = MathF.Min(1 - corner.X, span * (_wide * 2 + 12) / side); Hud.Image(new(x, y, over / span * side, side), map, new(corner.X * map.Width, corner.Y * map.Height, over * map.Width, span * map.Height), new(1, 1, 1, _strong));
+        if (Town.Mon(game) is not 0 and var mon) { string purse = mon > 0 ? $"{mon} mon" : $"{-mon} mon owed"; ink.Write(purse, mx + _wide - Ink.Lay(purse, 9.5f).Width - 4, my + _high - 13, 9.5f, In(mon > 0 ? Pale : Red)); }
         if (seen.Length == 0) return;
         int focus = Math.Clamp(game.Spotted, 0, seen.Length - 1); var stand = game.Here is { } here && seen.Contains(here) ? here : seen.MinBy(p => Exact.Far(p.At, game.Hunter.Feet))!;
         Vector2 At(Vector2 p) => new(x + (p.X - corner.X) / span * side, y + (p.Y - corner.Y) / span * side);
