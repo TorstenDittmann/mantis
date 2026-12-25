@@ -47,6 +47,8 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     float old = clamp(hard * .7 + .5 * (loose.a - .5) + .5 * t.x, 0., 1.);
     vec3 c = mix(vec3(.90, .915, .935), vec3(.785, .82, .86), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
     c *= mix(vec3(1.), vec3(.76, .84, .92), .8 * t.x); c = mix(c, c * vec3(.50, .58, .70), shade * sunward.w * .8);
+    // Under a closed sky no sun shapes the snow. What stands up then catches a little more of the grey, and what lies low or turns from the wind gets less.
+    float shut = (1. - sunward.w) * (1. - sunshine.w), rise_ = .55 * broad.b + .45 * steps.b, lee = dot(slope, breeze.xy); c *= mix(1., clamp(.52 + .80 * smoothstep(.25, .75, rise_) - .55 * lee, .38, 1.12), shut * .85);
     // Loose snow creeps over the hard crust in threads.
     float creep = windborne.y * smoothstep(.52, .8, texture(crust, vec2(w.x * .06 - dot(windborne.xz, breeze.xy) * .06, w.y * .34)).a) * mid; c = mix(c, vec3(.90, .92, .945), creep * .6); n = normalize(mix(n, i.normal, creep * .5));
     float rough = mix(.92, .58, hard * (1. - creep)), gleam = mix(.35, .8, hard);

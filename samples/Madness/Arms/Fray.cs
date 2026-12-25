@@ -120,7 +120,7 @@ internal sealed class Fray
 
     /// <summary>How far a man can see through the snow and the mist.</summary>
     public float View { get { var air = _world.Air; float thick = Math.Clamp(MathF.Max(air.Snow, air.Mist * 1.4f) * .75f + air.Drift * .3f, 0, 1); return 60 + (8.5f - 60) * MathF.Sqrt(thick); } }
-    public bool Close(float reach) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && _world.Hero.Flat(being.Feet) < reach) return true; return false; }
+    public bool Close(float reach) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && !being.Fight.Hides && _world.Hero.Flat(being.Feet) < reach) return true; return false; }
     /// <summary>Whether the player looks toward a point.</summary>
     public bool Faces(Vector3 at, float cosine = .55f) { var way = at - _world.Hero.Eye; way.Y = 0; float far = Length(way); return far < .1f || Dot(way, Direction(_world.Hero.Yaw, 0)) > cosine * far; }
     /// <summary>Whether a point is close to the line along which the player aims.</summary>
@@ -250,7 +250,7 @@ internal sealed class Fray
         }
         if (Held is { } holder) { Grip = MathF.Min(1, Grip + .0035f + .0015f * Step); if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
         bool any = false; foreach (var being in world.Beings) any |= being.Foe && !being.Dead; Quiet = any ? 0 : Quiet + 1;
-        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce" or "star" or "fizzle") Log.Add((world.Time, cue));
+        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce" or "star" or "fizzle" or "sever") Log.Add((world.Time, cue));
         if (Log.Count > 160) Log.RemoveRange(0, Log.Count - 128);
     }
     public static double Turns(double yaw, Vector3 way) { double turn = Math.Atan2(way.X, -way.Z) - yaw; return Math.Round(turn - Math.Round(turn / Math.Tau) * Math.Tau, 5); }

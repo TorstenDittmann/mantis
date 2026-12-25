@@ -51,6 +51,8 @@ internal sealed class Hero
     public Tie? Tie { get; set; }
     /// <summary>How much the hands shake, from 0 to 1: from cold, wounds and no breath.</summary>
     public float Shake { get; set; }
+    /// <summary>From 0 to 1, how far he bends down to a man whom he pulls up. The torch leans aside then, so that it blinds nobody.</summary>
+    public float Stoop { get; set; }
     /// <summary>What the body adds to the view: steps, breath, wind, landing. Only the picture reads it.</summary>
     public Feel Feel { get; } = new();
     /// <summary>The arms that the player sees.</summary>

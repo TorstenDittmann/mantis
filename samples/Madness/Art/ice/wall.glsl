@@ -25,7 +25,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 on = vec2(p.x + p.z, p.y); float bend = p.y + 2.2 * noise2(on * vec2(.017, .03)) + .3 * noise2(on * vec2(.19, .4)), high = smoothstep(18., 52., p.y), year = noise2(vec2(bend * 1.25, on.x * .011)) * .6 + noise2(vec2(bend * 4.1, on.x * .04)) * .4, line = smoothstep(.56, .74, year) * mix(.25, 1., high);
 
     float old = clamp(i.color.g + (some.g - .5) * .30 + (large.g - .5) * .34 + line * .10, 0., 1.), broken = clamp(some.r * .55 + large.r * .5 + tiny.r * .5 * near, 0., 1.);
-    vec3 ice = mix(vec3(.55, .595, .635), vec3(.44, .555, .63), smoothstep(.10, .45, old)); ice = mix(ice, vec3(.19, .335, .47), smoothstep(.42, .78, old)); ice = mix(ice, vec3(.07, .18, .30), smoothstep(.75, 1., old));
+    vec3 ice = mix(vec3(.44, .49, .535), vec3(.37, .485, .56), smoothstep(.10, .45, old)); ice = mix(ice, vec3(.19, .335, .47), smoothstep(.42, .78, old)); ice = mix(ice, vec3(.07, .18, .30), smoothstep(.75, 1., old));
     ice = mix(ice, vec3(.64, .71, .75), broken * .55 * smoothstep(.15, .6, old)); ice *= 1. - .16 * line - .16 * broken * (1. - smoothstep(.2, .6, old)); ice *= .93 + .12 * mix(.5, cup, near);
 
     float up = smoothstep(.30, .62, n.y + (some.g - .5) * .3 + (cup - .5) * .25 * near), snow = clamp(smoothstep(.45, .75, i.color.r + (some.b - .5) * .3) + up * smoothstep(.05, .4, i.color.r + .15), 0., 1.);

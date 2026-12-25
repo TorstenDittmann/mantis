@@ -14,13 +14,15 @@ internal sealed class Yard() : Chapter(Book.Yard, "yard", "The Yard", "Nowhere")
     public override Beat[] Beats { get; } =
     [
         Fight("one", w => { Guns(w, 24, 10, 3); w.Fray.Breathe(1); Elder(w, "a", 0, -22, 5); }), Fight("two", w => { Guns(w, 24, 15, 4); Elder(w, "a", -9, -20, 4); Elder(w, "b", 14, -14, 4); }),
-        Fight("axe", w => { w.Arms.Give(Weapon.Axe, 0); Elder(w, "a", 0, -16, 4); }), Fight("rifle", w => { w.Arms.Give(Weapon.Rifle, 30); Elder(w, "a", 0, -22, 5); }),
+        Fight("axe", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Fray.Glows.Add(w.Level.On(-2.2f, -3.4f)); w.Arms.Give(Weapon.Axe, 0); Elder(w, "a", 0, -16, 4); }), Fight("rifle", w => { w.Arms.Give(Weapon.Rifle, 30); Elder(w, "a", 0, -22, 5); }),
         // One man, one rifle, one lamp and one of them, in the storm of the last night.
         Fight("duel", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Rifle, 15); w.Fray.Breathe(1); Elder(w, "a", 3, -20, 6); w.Beings[^1].Fight.Duel = true; w.Fray.Glows.Add(w.Level.On(-2.2f, -3.4f)); }), Fight("revolver", w => { w.Arms.Give(Weapon.Revolver, 60); Elder(w, "a", 0, -22, 5); }),
         Fight("friends", w => { Guns(w, 24, 15, 4); w.Arms.Give(Weapon.Axe, 0); Friend(w, "carroll", 3, 1); Friend(w, "moulton", -3, 1.5f); Elder(w, "a", -9, -20, 4); Elder(w, "b", 14, -14, 4); Elder(w, "c", 2, 22, 4); }),
         Fight("tent", w => { w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3); w.Arms.Give(Weapon.Axe, 0); Tent(w); Friend(w, "carroll", 1.2f, .8f); Friend(w, "moulton", -1.4f, .6f); Elder(w, "a", -9, -20, 6); Elder(w, "b", 14, -14, 6); Elder(w, "c", 3, 19, 5); }),
         // One star over the storm: who is out there, and how near.
         Fight("star", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Flare, 6); w.Fray.Breathe(6); (float X, float Z)[] where = [(-3, -9), (4, -11), (9, -15), (-9, -14), (1, -18), (-14, -8), (13, -7)]; for (int i = 0; i < where.Length; i++) { Elder(w, $"elder-{i}", where[i].X, where[i].Z, 4); w.Beings[^1].Fight.Wait(true); w.Beings[^1].Fight.Wait(false); } w.Fray.Shoot(w.Hero.Eye, Exact.Direction(w.Hero.Yaw, 1.15), "hero"); }),
+        // A flare as fire: one lies in the snow already, the rest are for him.
+        Fight("flare", w => { w.Blow(Gale.Nightfall(w.Air, .5f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Flare, 6); w.Fray.Breathe(4); Elder(w, "a", 2.5f, -12, 4); w.Fray.Send("flare", w.Level.On(-1.2f, -4.2f) + new Vector3(0, .3f, 0), new(0, -1, 0), "hero", 0); }),
         // The lamp as the last weapon: fire between him and them.
         Fight("lamp", w => { w.Blow(Gale.Nightfall(w.Air, .9f) with { Cold = -34 }, 0); w.Arms.Give(Weapon.Rifle, 0); w.Arms.Give(Weapon.Lamp, 6); w.Arms.Take(Weapon.Lamp); w.Fray.Breathe(1); Elder(w, "a", 0, -14, 4); Elder(w, "b", 7, -13, 4); }),
         Fight("shed", w => { Guns(w, 30, 0, 6); w.Arms.Give(Weapon.Axe, 0); w.Arms.Give(Weapon.Bottle, 3); for (int i = 0; i < 5; i++) w.Bring(new Shed($"shed-{i}", w.Level.On(-6 + i * 3, -12 - i % 2 * 3)) { Foe = true, Life = 1 }); }),

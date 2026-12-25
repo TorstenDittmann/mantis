@@ -25,7 +25,8 @@ internal sealed class Burning
                     sight.Lights.Add(LocalLight.Point(at, Red * (520 * how), 120) with { Shadows = true, Scatter = 1.0f, Specular = .6f }); break;
                 case "star": Put(Core, new(.07f), Vector4.One); sight.Lights.Add(LocalLight.Point(at, Red * (30 * beat), 22)); break;
                 case "flare":
-                    float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .12f, 0), Red * (26 * beat * left), 18) with { Shadows = it.Lies }); break;
+                    float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .85f, 0), new Vector3(1, .055f, .035f) * (12 * beat * left), 18) with { Shadows = it.Lies, Scatter = 0 });
+                    sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .10f, 0), Red * (1.2f * beat * left), 5) with { Scatter = 3 }); break;
                 case "lamp": case "bottle": if (it.Kind == "lamp") Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
                 case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
             }
@@ -35,6 +36,8 @@ internal sealed class Burning
         {
             float age = (lamp.Since + sight.Blend) / 60f, how = lamp.Lit ? MathF.Min(1, age * 2) : MathF.Max(0, 1 - age * 5); if (how <= 0) continue; how *= 1 + .04f * MathF.Sin(s * 9 + lamp.At.X) + .03f * MathF.Sin(s * 23);
             if (lamp.Shaken) how *= .45f + .35f * MathF.Sin(s * 19) * MathF.Sin(s * 7.3f) + .15f * MathF.Sin(s * 41);
+            // A haze of light over the ridge. Snow swallows it, so the further away it is, the stronger it burns: from every lamp one finds the next.
+            float far = Vector3.Distance(lamp.At, sight.Eye); sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(0, 3.4f, 0), new Vector3(1, .52f, .16f) * (.24f * MathF.Exp(MathF.Min(far, 30) * .085f) * MathF.Max(0, how)), 3.2f) with { Scatter = 6, Specular = 0 });
             foreach (float side in (ReadOnlySpan<float>)[-1, 1]) sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(side * lamp.Round * .75f, 3.3f, lamp.Round * .35f * side), new Vector3(1, .60f, .27f) * (13 * MathF.Max(0, how)), lamp.Round + 7) with { Scatter = 0 });
         }
         // Fires throw a light that never stands still.

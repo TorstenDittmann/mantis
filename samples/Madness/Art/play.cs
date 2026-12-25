@@ -5,6 +5,7 @@
 #:property AssemblyName=play
 #:project ../Game.csproj
 using System.Diagnostics;
+using System.Numerics;
 using MantisProject;
 
 double most = 40; var stages = new List<string>();
@@ -15,10 +16,10 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
 {
     var watch = Stopwatch.StartNew(); var world = new World(); var journey = new Journey(world); var lines = new List<string>(); string? wrong = null;
     try { journey.Reset(stage); } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
-    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0; string dullAt = ""; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; lines.Add($"{number,2} {world.Chapter.Title}");
+    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0, stood = 0; string dullAt = ""; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; var place = was; lines.Add($"{number,2} {world.Chapter.Title}");
     try
     {
-        for (; journey.Phase is Phase.Play or Phase.Fallen && world.Chapter.Number == number && tick < most * 3600; tick++)
+        for (; journey.Phase is Phase.Play or Phase.Fallen or Phase.Book && world.Chapter.Number == number && tick < most * 3600; tick++)
         {
             world.Cues.Clear(); journey.Tick(journey.Guide());
             // Walking and listening are not play. Anything else that happens is, and so is a foe who is awake.
@@ -26,7 +27,10 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
             if (world.Cues.Any(c => c.Name is not ("step" or "land" or "line" or "goal" or "beat" or "fact" or "engine")) || world.Beings.Any(b => b.Foe && b.Life > 0) || world.Role is not Walk) last = tick;
             if (world.Beat.Name != beat || world.Chapter.Number != number || journey.Phase == Phase.Over) { lines.Add($"     {beat,-12}{Time(tick - since)}{(dull > 1200 ? $"   only walking for {dull / 60} s {dullAt}" : "")}"); (beat, since, moved, last, dull) = (world.Beat.Name, tick, tick, tick, 0); }
             // Something must change: the place, the goal, a job or a voice.
-            string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}"; if (System.Numerics.Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
+            string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}"; if (Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
+            // Nor may he stand in one place while he is asked to be in another, even when somebody talks.
+            if (Vector3.Distance(place, world.Hero.Eye) > 1 || world.Role is not Walk || world.Goal?.At is not { } asked || world.Hero.Flat(asked) < 4 || world.Beings.Any(b => b.Foe && b.Life > 0)) (place, stood) = (world.Hero.Eye, tick);
+            if (tick - stood > 2400) { wrong = $"stands in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for forty seconds and does not go to {world.Goal}"; break; }
             if (tick - moved > 3600) { wrong = $"stuck in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for a minute. Goal: {world.Goal}"; break; }
             if (journey.Falls > 8) { wrong = $"fell {journey.Falls} times in '{world.Beat.Name}': {world.Lost}"; break; }
         }

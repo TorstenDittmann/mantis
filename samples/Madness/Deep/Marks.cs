@@ -64,19 +64,21 @@ internal sealed class Marks
 
     // ---- The picture
 
-    private Batch? _stones, _ice, _bones; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
-    public void Load()
+    private Batch? _stones, _ice, _bones; private Mesh? _splinter; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
+    /// <summary>Every step is a short one, so that a browser goes on drawing.</summary>
+    public IEnumerable<float> Load()
     {
-        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 0; foreach (var b in Blocks) Hew(points, order, b, seed++);
+        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 0; foreach (var b in Blocks) { Hew(points, order, b, seed++); yield return .3f * seed / Blocks.Length; }
         _stones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks" };
-        points = []; order = []; var random = new Mason(417);
+        yield return .32f; points = []; order = []; var random = new Mason(417);
         // Water has run down the wall and frozen: columns that reach the floor, and many that do not.
-        foreach (float along in s_columns) Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random);
-        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); }
+        foreach (float along in s_columns) { Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random); yield return .36f; }
+        for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); if (i % 10 == 9) yield return .4f; }
         _ice = new(new Mesh([.. points], [.. order]) { Shading = Matter.Round("clearice", new Wear(.2f, 0, .35f), .5f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ice" };
         // The gate and the ribs are the same stone as the tunnel, and only their edges are pale.
-        points = []; order = []; foreach (var b in Beams()) Hew(points, order, b, seed++);
-        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Grow(points, order, Rib(i), k, Gone(i, k), i); Spine(points, order);
+        points = []; order = []; yield return .45f; foreach (var b in Beams()) { Hew(points, order, b, seed++); yield return .5f; }
+        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) { Grow(points, order, Rib(i), k, Gone(i, k), i); yield return .55f + .4f * i / Pairs; }
+        Spine(points, order);
         _bones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ribs" };
     }
 
@@ -153,6 +155,8 @@ internal sealed class Marks
     {
         var eye = sight.Eye; var (s, off) = Way.Near(eye); if (off > 12) return; if (_stones is { } stones) scene.Batches.Add(new(new Mesh(stones.Mesh.Vertices, stones.Mesh.Indices) { Shading = rock }, stones.Instances) { Id = "marks" });
         if (MathF.Abs(s - Ice) < 35) { if (_ice is { } ice) scene.Batches.Add(ice); sight.Lights.Add(LocalLight.Point(Out(Ice, 1.75f, 2.2f), new Vector3(.45f, .70f, .85f) * 9, 8) with { Scatter = 0, Specular = .15f }); }
+        // A splinter below the floor keeps the shader of the ice ready, or the picture would stop for it in the middle of the run.
+        else if (_ice is { } far) scene.Batches.Add(new(_splinter ??= new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = far.Mesh.Shading }, [new(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(eye + sight.Forward - new Vector3(0, 3, 0)), Vector4.One)]) { Id = "marks-ice" });
         if (_bones is { } pale && (MathF.Abs(s - Bones) < 45 || MathF.Abs(s - Gate) < 45)) scene.Batches.Add(new(new Mesh(pale.Mesh.Vertices, pale.Mesh.Indices) { Shading = rock }, pale.Instances) { Id = "marks-ribs" });
         if (MathF.Abs(s - Shaft) > 35) return;
         // Snow comes down the shaft, from far above, and turns in the draught.

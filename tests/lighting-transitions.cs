@@ -56,6 +56,38 @@ foreach (int mask in new[] { 0, 1, 2, 3, 2, 0 })
 }
 Console.WriteLine($"All lighting subsets matched within 1/255. Specialized pipeline count stayed at {initial}.");
 
+// Clouds that leave the sky and come back keep the program that shades the ground with them.
+Scene Day(bool cloudy)
+{
+    var high = Vector3.Normalize(new Vector3(.2f, 1, .8f));
+    var next = new Scene
+    {
+        ViewProjection = scene.ViewProjection, ClearColor = scene.ClearColor, SunShadows = scene.SunShadows,
+        Lighting = new Lighting(Lighting.DirectionalShadow(Vector3.Zero, high, 10, 512), new(eye, 0), new(high, 1), default, default),
+        Atmosphere = new() { Density = .001f, Clouds = cloudy ? new() { Coverage = .95f, Base = 60, Thickness = 40, Density = .3f, FeatureSize = 60 } : null }
+    };
+    next.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]));
+    return next;
+}
+var skies = new byte[2][];
+for (int cloudy = 0; cloudy < 2; cloudy++)
+    using (var cold = new NativeHost(128, 128, true, "Sky", "standard")) skies[cloudy] = cold.Read(Day(cloudy == 1)).ToArray();
+int Middle(byte[] pixels) => pixels[(64 * 128 + 64) * 4 + 1];
+if (Middle(skies[0]) - Middle(skies[1]) < 8) throw new Exception($"The clouds take no light from the ground: {Middle(skies[0])} and {Middle(skies[1])}");
+using (var sky = new NativeHost(128, 128, true, "Sky reuse", "standard"))
+{
+    int kept = 0;
+    foreach (int cloudy in new[] { 1, 0, 1, 0 })
+    {
+        var pixels = sky.Read(Day(cloudy == 1)).ToArray();
+        for (int i = 0; i < pixels.Length; i++)
+            if (Math.Abs(pixels[i] - skies[cloudy][i]) > 1) throw new Exception($"Sky mismatch at byte {i}, {(cloudy == 1 ? "with" : "without")} clouds");
+        if (kept == 0) kept = sky.SpecializedPipelines;
+        if (sky.SpecializedPipelines != kept) throw new Exception("Compiled an unnecessary variant for a sky without clouds");
+    }
+    Console.WriteLine($"Clouds came and went with {kept} specialized pipelines.");
+}
+
 // Reflections read the last frame. A start and a cut have none, but they draw with the program of the frames that do.
 Scene Shot(int shot, bool rich)
 {
