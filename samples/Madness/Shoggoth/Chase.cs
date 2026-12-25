@@ -145,7 +145,7 @@ internal sealed class Chase : Place
 internal sealed class Taken(Shoggoth it) : Role
 {
     public const int Turned = 16, Looks = 62, Over = 88; private int _age; private Vector3 _from, _eye;
-    public override void Begin(World world) { if (_age > 0) return; _from = it.Feet; _eye = world.Hero.Eye; it.Rest(); it.Act("hunt"); it.Eyes = .62f; if (world.Find<Person>("danforth") is { } friend && world.Hero.Flat(friend.Feet) < 4) { var back = Direction(it.Yaw, 0); friend.Put(world.Hero.Feet + Scale(back, 1.6f), it.Yaw); } world.Say("catch", it.Head, world.Hero.Eye - it.Head, 2, it.Id); world.Say("stumble", world.Hero.Feet, Vector3.UnitY, 1, "hero"); }
+    public override void Begin(World world) { if (_age > 0) return; _from = it.Feet; _eye = world.Hero.Eye; it.Rest(); it.Act("hunt"); it.Eyes = .62f; if (world.Find<Person>("danforth") is { } friend && world.Hero.Flat(friend.Feet) < 4) { var back = Direction(it.Yaw, 0); var side = new Vector3(-back.Z, 0, back.X); var hero = world.Hero.Feet; if (Vector3.Dot(friend.Feet - hero, side) < 0) side = -side; /* He stumbles round us, so that nobody stands before it. */ if (Vector3.Dot(friend.Feet - hero, back) > .8f) friend.Go(4.2f, hero + Scale(back, 1.6f)); else friend.Go(4.2f, hero + Scale(side, 1.2f), hero + Scale(back, 1.6f)); } world.Say("catch", it.Head, world.Hero.Eye - it.Head, 2, it.Id); world.Say("stumble", world.Hero.Feet, Vector3.UnitY, 1, "hero"); }
     public override void Tick(World world, in PlayerCommand command)
     {
         var hero = world.Hero; _age++; var way = _eye - _from; way.Y = 0; float far = MathF.Max(.1f, Length(way)); way = Scale(way, 1 / far);
