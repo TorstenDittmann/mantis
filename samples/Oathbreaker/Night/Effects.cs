@@ -210,9 +210,11 @@ internal sealed class Effects
         foreach (var m in _marks.Concat(Handwriting.Hands))
         {
             float far = m.Kind > 5 ? 20 : 55; if (time < m.Start || Vector3.DistanceSquared(m.At, eye) > far * far) continue;
+            // Near the eye the snow itself is pressed in, see Prints.
+            float shown = m.Opacity; if (m.Kind is > 0 and < 4 && (shown *= Skies.Smooth(Prints.From, Prints.To, Vector3.Distance(m.At, eye))) < .01f) continue;
             var side = Vector3.Normalize(Vector3.Cross(m.Up, m.Ahead)); var ahead = Vector3.Cross(side, m.Up); float wide = m.Long * m.Wide, deep = m.Depth * 2;
             places.Add(new(new(side.X * wide, side.Y * wide, side.Z * wide, 0, m.Up.X * deep, m.Up.Y * deep, m.Up.Z * deep, 0, ahead.X * m.Long, ahead.Y * m.Long, ahead.Z * m.Long, 0, m.At.X, m.At.Y, m.At.Z, 1),
-                new(m.Kind + Math.Clamp(m.Seed, .001f, .998f), m.Opacity, m.Start, m.Wide)));
+                new(m.Kind + Math.Clamp(m.Seed, .001f, .998f), shown, m.Start, m.Wide)));
             data.Add(new(m.At, m.Depth)); low = Vector3.Min(low, m.At - new Vector3(m.Long + .5f)); high = Vector3.Max(high, m.At + new Vector3(m.Long + .5f));
         }
         // Boot prints read the picture behind them, and every lit shader has another version for frames that can be read. One mark that nobody sees keeps it to that one.
