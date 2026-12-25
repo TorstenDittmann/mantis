@@ -220,7 +220,12 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
+        if (Chapter == Chapter.Litter && which != (int)Part.Head)
+        {
+            // Its face is in the gap in front of its chest. Who looks at the face stabs the face.
+            var near = Closest(Hunter.Eyes, Hunter.Eyes + Scale(Hunter.Sight, 1.6f), Ape.Body[0].A, Ape.Body[0].B); if (near.Distance < .17f) (which, part, at) = (0, Part.Head, Hunter.Eyes + Scale(Hunter.Sight, 1.6f * near.S - .2f));
+        }
+        if (Chapter == Chapter.Litter) { Stabbed = true; LineTicks = 0; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         if (asleep) Tell("It never heard you.");
@@ -253,7 +258,7 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Shake.Blast, .8f);
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
-        Ape.Floor = Ape.Runs;
+        Ape.Floor = Ape.Runs; Ape.Plant();
         if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);

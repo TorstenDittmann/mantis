@@ -90,8 +90,9 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
 
     private PlayerCommand Sit()
     {
-        Aim(game.Ape.Head, .12);
-        return Press(game.MayStab && game.Stared > ProjectGame.Stare + 10 + seed % 5 * 24 && Dot(Unit(game.Ape.Head - game.Hunter.Eyes), game.Hunter.Sight) > .97f && game.Hunter.Act == Act.Ready ? Fire : None);
+        // The throat, just below the jaw.
+        var goal = game.Ape.Head - new Vector3(0, .27f, 0); Aim(game.MayStab ? goal : game.Ape.Head, .12);
+        return Press(game.MayStab && game.Stared > ProjectGame.Stare + 10 + seed % 5 * 24 && Dot(Unit(goal - game.Hunter.Eyes), game.Hunter.Sight) > .995f && game.Hunter.Act == Act.Ready ? Fire : None);
     }
 
     private PlayerCommand Leaf()
