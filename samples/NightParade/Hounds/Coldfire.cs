@@ -66,8 +66,8 @@ internal sealed class Coldfire
     private void Come(ProjectGame w)
     {
         Reset(); To(Does.Sits); _ahead = Away * -1; var h = w.Hunter;
-        // Whoever goes round the fire finds how somebody came to it: out of the wood, on four feet.
-        var side = Right(Away); for (float d = 21; d > 1.7f; d -= FoxMotion.Stride) { Vector3 P(float q) => Fire + Scale(Away, q) + Scale(side, .9f * MathF.Sin(q * .21f) * (q - 1.7f) * .16f); Snowed.Of(w).Paw(w, P(d), Unit(P(d - .3f) - P(d)), .088f, .70f); }
+        // Whoever goes round the fire finds how somebody came to it: from the road, on four feet.
+        var her = Her; var way = Unit(Scale(Away, -.62f) + Right(Away)); var side = Right(way); for (float d = 24; d > .5f; d -= FoxMotion.Stride) { Vector3 P(float q) => her + Scale(way, q) + Scale(side, .10f * MathF.Sin(q * .23f) * q); Snowed.Of(w).Paw(w, P(d), Unit(P(d - .3f) - P(d)), .088f, .70f); }
     }
     private void Answer(ProjectGame w, string what)
     {
@@ -122,7 +122,7 @@ internal sealed class Coldfire
         }
         if (n.Now is Does.Gone) return; var her = Her; bool looks = n._greeted;
         Folk.People.Draw(canvas, new(Face(w), her, Unit(Flat(Seat - her)), looks ? canvas.Eye : fire + new Vector3(0, .3f, 0), true, w.VoiceTicks > 0 && w.Voice == n._says ? n._says : null, (w.Tick - n._saysAt) / 60f, Still: n.Now == Does.Hears ? .8f : 0));
-        Slips.Breath(canvas, her, Unit(Flat(Seat - her)), .34f);
+        Slips.Breath(canvas, her, Unit(Flat(Seat - her)), .34f, .22f);
     }
 }
 

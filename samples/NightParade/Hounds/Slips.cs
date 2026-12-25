@@ -28,13 +28,13 @@ internal sealed class Slips
 
     private static readonly PuffField Air = new(24, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
     /// <summary>Her breath stands where the mouth of a fox is, whatever face is above it.</summary>
-    public static void Breath(Canvas canvas, Vector3 feet, Vector3 ahead, float high)
+    public static void Breath(Canvas canvas, Vector3 feet, Vector3 ahead, float high, float before = 0)
     {
         Air.Clear(); float beat = canvas.Time % 2.7f; static float Soft(float t) => Mantis.Core.Easing.Smooth(Math.Clamp(t, 0, 1));
         for (int i = 0; i < 9; i++)
         {
             float age = (beat - i * .05f) / 1.5f; if (age is <= 0 or >= 1) continue; float side = Homes.Maker.Dice(i + 40) - .5f, out_ = 1 - (1 - age) * (1 - age);
-            Air.Add(new Puff(feet + ahead * (.24f + .42f * out_) + Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)) * side * .16f * out_ + new Vector3(0, high + .13f * age * age, 0), .04f + .17f * out_, new(.86f, .90f, .96f), .50f * Soft(age * 6) * Soft((1 - age) * 1.4f), side + .5f, 0, .2f + .7f * age, canvas.Time - age * 1.5f, .3f));
+            Air.Add(new Puff(feet + ahead * (.24f + before + .42f * out_) + Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)) * side * .16f * out_ + new Vector3(0, high + .13f * age * age, 0), .04f + .17f * out_, new(.86f, .90f, .96f), .50f * Soft(age * 6) * Soft((1 - age) * 1.4f), side + .5f, 0, .2f + .7f * age, canvas.Time - age * 1.5f, .3f));
         }
         if (Air.Count > 0) Air.Draw(canvas.Scene);
     }
