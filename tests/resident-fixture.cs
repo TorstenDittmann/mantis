@@ -100,6 +100,7 @@ public static partial class Program
         }
         OutOfReach(args[0] == "gpu");
         ReplacedPage(args[0] == "gpu");
+        OutOfView(args[0] == "gpu");
     }
 
     // A page that takes the place of another, as when a pane breaks, redraws the sun's maps once. A page that changes in
@@ -144,6 +145,41 @@ public static partial class Program
             if (Drawn(5, 9) != 1 || Drawn(11, 16) != 1 || Drawn(16, 22) > 2 || Drawn(22, 26) != 1)
                 throw new InvalidOperationException($"A changed page redrew the sun's maps too often: {string.Join(' ', redraws)}.");
         }
+    }
+
+    // A page beside the camera's view costs no draw, and turning to it and back uploads nothing again.
+    private static void OutOfView(bool gpu)
+    {
+        using var host = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = gpu, KeepPixels = true, CaptureResidentCounts = true };
+        ResidentScene left = new(), right = new();
+        left.Add(new Batch(Cube, [Tower(-20, 0, 6, Vector4.One)]) { Passes = RenderPass.Color });
+        right.Add(new Batch(Cube, [Tower(20, 0, 6, Vector4.One)]) { Passes = RenderPass.Color });
+        var pictures = new byte[4][];
+        long scratch = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            // Left, right, left, right, then both and neither.
+            float side = i < 4 ? i % 2 * 2 - 1 : 0;
+            var scene = new Scene
+            {
+                ViewProjection = Matrix4x4.CreateLookAt(new(0, 2, i == 4 ? 40 : 0), new(side, 2, i == 4 ? 39 : side == 0 ? -1 : 0), Vector3.UnitY)
+                    * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 90),
+                Lighting = new(Matrix4x4.Identity, new(0, 2, 0, 0), new(Vector3.UnitY, 1.5f), default, default)
+            };
+            left.AppendTo(scene);
+            right.AppendTo(scene);
+            host.Draw(scene);
+            if (i < 4) pictures[i] = [.. host.Pixels!];
+            int pages = i < 4 ? 1 : i == 4 ? 2 : 0;
+            if (gpu && host.IndirectDrawCalls != pages) throw new InvalidOperationException($"{host.IndirectDrawCalls} indirect draws for {pages} pages in view in frame {i}.");
+            if (gpu && host.ResidentVisible.GetValueOrDefault() != pages) throw new InvalidOperationException($"{host.ResidentVisible} instances for {pages} in view in frame {i}.");
+            if (gpu && i == 1) scratch = host.ResidentScratchBytes;
+            if (gpu && i > 1 && host.ResidentScratchBytes != scratch) throw new InvalidOperationException($"A page out of view lost its list in frame {i}.");
+        }
+        if (!pictures[0].AsSpan().SequenceEqual(pictures[2]) || !pictures[1].AsSpan().SequenceEqual(pictures[3]))
+            throw new InvalidOperationException("Turning away and back changed the picture.");
+        // The tower stands in the middle, in front of the background.
+        if (pictures[0].AsSpan(0, 4).SequenceEqual(pictures[0].AsSpan((64 * 192 + 96) * 4, 4))) throw new InvalidOperationException("The page in view did not draw.");
     }
 
     // Casters outside every cascade that follow the eye: the same picture, no draw, and no pass for moving casters.
