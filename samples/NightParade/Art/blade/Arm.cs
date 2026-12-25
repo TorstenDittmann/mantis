@@ -12,13 +12,13 @@ static class Arm
     public static void Fire(string folder)
     {
         var kiln = new Kiln("arm", Joints(), Bones());
-        kiln.Clay("skin", "skin", _hand, .0009f, 30000, All, .013f, care: p => p.Z < Wrist - .06f ? 2.5f : 1, paint: Nails);
-        kiln.Clay("sleeve", "cloth", _sleeve, .0013f, 22000, ["upper", "fore", "twist", "hand"], .06f, paint: (_, _) => .2f);
-        kiln.Clay("back", "cloth", Back(), .0008f, 12000, ["twist", "hand"], .016f, paint: (_, _) => .6f);
-        kiln.Clay("wrap", "cloth", Wrap(), .0009f, 7000, ["twist", "hand"], .013f, paint: (_, _) => .12f);
+        kiln.Clay("skin", "skin", _hand, .0009f, 17000, All, .013f, care: p => p.Z < Wrist - .06f ? 2.5f : 1, paint: Nails);
+        kiln.Clay("sleeve", "cloth", _sleeve, .0013f, 11000, ["upper", "fore", "twist", "hand"], .06f, paint: (_, _) => .2f);
+        kiln.Clay("back", "cloth", Back(), .0008f, 6500, ["twist", "hand"], .016f, paint: (_, _) => .6f);
+        kiln.Clay("wrap", "cloth", Wrap(), .0009f, 4000, ["twist", "hand"], .013f, paint: (_, _) => .12f);
         // The iron of the left arm, and the beads of the right one.
-        kiln.Clay("splints", "iron", Splints(), .0007f, 15000, ["fore", "twist"], .05f, paint: (_, _) => .2f);
-        kiln.Clay("plate", "iron", Plate(), .0006f, 9000, ["hand"], paint: (_, _) => .8f);
+        kiln.Clay("splints", "iron", Splints(), .0007f, 6000, ["fore", "twist"], .05f, paint: (_, _) => .2f);
+        kiln.Clay("plate", "iron", Plate(), .0006f, 3600, ["hand"], paint: (_, _) => .8f);
         kiln.Add("beads", "beads", Beads(), ["twist"]);
         kiln.Add("cords", "cord", Cords(), Wristed, .045f); kiln.Add("loop", "cord", Loop(), ["f20"]);
         kiln.Fire(folder);
@@ -112,7 +112,7 @@ static class Arm
     {
         var p = path.Select(q => { var s = On(on, q); return new Vector4(s + Normal(on, s) * (r * lift), r); }).ToArray(); return Braid(p, r, 2);
     }
-    static Hide Braid(Vector4[] p, float r, int smooth) { float long_ = 0; for (int i = 1; i < p.Length; i++) long_ += Vector3.Distance(p[i].AsVector3(), p[i - 1].AsVector3()); return Sheet.Rope(p, 8, smooth, (u, v) => .13f * Sin(u * Tau * 2 + v * long_ / r * 1.6f) * Sin(u * Tau * 2 - v * long_ / r * 1.6f)); }
+    static Hide Braid(Vector4[] p, float r, int smooth) { float long_ = 0; for (int i = 1; i < p.Length; i++) long_ += Vector3.Distance(p[i].AsVector3(), p[i - 1].AsVector3()); return Sheet.Rope(p, 6, smooth, (u, v) => .13f * Sin(u * Tau * 2 + v * long_ / r * 1.6f) * Sin(u * Tau * 2 - v * long_ / r * 1.6f)); }
     static IEnumerable<Vector3> Turns(float r, float z, float turns, float climb, float start) => Enumerable.Range(0, (int)(turns * 26) + 1).Select(i => { float t = i / 26f, a = start + t * Tau; return V(Sin(a) * r, Cos(a) * r * .87f, z + climb * t + .0010f * Sin(a * 1.7f)); });
     static Hide Cords()
     {
@@ -144,7 +144,7 @@ static class Arm
         var parts = new List<Hide>(); const int N = 23; for (int i = 0; i < N; i++)
         {
             float a = i * Tau / N + .3f, low = .5f - .5f * Cos(a - 2.4f); var p = On(_backed, V(Sin(a) * .036f, Cos(a) * .031f, -.523f - .007f * low)); bool big = i is 0; float r = big ? .0066f : .0049f; p += Normal(_backed, p) * (r * .97f + .0012f * low);
-            parts.Add(Sheet.Loft(14, 9, (u, v) => { float t = v * PI, k = Sin(t); return p + V(Sin(u * Tau) * k, Cos(u * Tau) * k, Cos(t) * .92f) * r; }, .2f, true, true));
+            parts.Add(Sheet.Loft(10, 6, (u, v) => { float t = v * PI, k = Sin(t); return p + V(Sin(u * Tau) * k, Cos(u * Tau) * k, Cos(t) * .92f) * r; }, .2f, true, true));
         }
         return Sheet.Join([.. parts]);
     }

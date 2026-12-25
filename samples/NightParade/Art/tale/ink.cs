@@ -14,6 +14,9 @@ int W = albedo.Width, H = albedo.Height, N = W * H; float A(int i, int k) => alb
 
 // What belongs to the figure: neither the empty sky nor the grey board that it stands on.
 var body = new float[N]; for (int i = 0; i < N; i++) { bool sky = normals.Pixels[i * normals.Channels + 2] < 4 && Math.Abs(M(i, 0)) < .02f && Math.Abs(M(i, 1)) < .02f, board = M(i, 1) > .985f && Math.Abs(A(i, 0) - .50f) < .06f && Math.Abs(A(i, 2) - .52f) < .06f; body[i] = sky || board ? 0 : 1; }
+// Whatever runs out of the picture to the left or right stood there by accident.
+var stack = new Stack<int>(); for (int y = 0; y < H; y++) foreach (int x in new[] { 0, W - 1 }) stack.Push(y * W + x);
+while (stack.TryPop(out int i)) { if (body[i] == 0) continue; body[i] = 0; int x = i % W, y = i / W; if (x > 0) stack.Push(i - 1); if (x < W - 1) stack.Push(i + 1); if (y > 0) stack.Push(i - W); if (y < H - 1) stack.Push(i + W); }
 int left = W, right = 0, top = H, low = 0; for (int i = 0; i < N; i++) if (body[i] > 0) { int x = i % W, y = i / W; left = Math.Min(left, x); right = Math.Max(right, x); top = Math.Min(top, y); low = Math.Max(low, y); }
 
 float Hash(int x, int y, int s) { uint h = (uint)(x * 374761393 + y * 668265263 + s * 1274126177); h = (h ^ h >> 13) * 1274126177; return ((h ^ h >> 16) & 0xffffff) / 16777216f; }
