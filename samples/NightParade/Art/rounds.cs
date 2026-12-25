@@ -80,7 +80,37 @@ if (args is ["yunomori"])
     snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
     Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
 }
+// Tokowa on foot: into the open room, the mirror round and back, over the cord, past everything one can look at, and where everybody is at each hour.
+if (args is ["tokowa"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = Isle.Of("tokowa").At; Vector3 At(float x, float z) => Ground.On(o + new Vector3(x, 0, z));
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    bool Goes(params Vector3[] way) { var p = Ground.On(way[0]); foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 1500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 1500) { Console.WriteLine($"stuck at {p - o:F2} on the way to {to - o:F2}"); return false; } } return true; }
+    var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{o.X - 15.4f},{o.Z + 2.2f},270@10") }; g.Reset(); Step(g, 200); Handle? Hand(string id) => MantisProject.White.Neighbours.Handles(g).FirstOrDefault(h => h.Id == id);
+    Is($"the mirror is in reach, {Hand("tokowa.mirror")?.Text}", Hand("tokowa.mirror") is { } h && Vector3.Distance(h.At, g.Hunter.Eyes) < h.Reach + .6f); Hand("tokowa.mirror")!.Use(g); Step(g, 100); Is("she looks out of it", MantisProject.White.Glass.Shows(g) && g.Fact("tokowa.saw") == "1"); Hand("talk.sen")!.Use(g); Is(g.Voice, g.Voice != "");
+    g.Hunter.Feet = g.Hunter.FeetBefore = At(0, 20); Step(g, 400); Is("Sen has turned it back", !MantisProject.White.Glass.Shows(g)); g.Hunter.Feet = g.Hunter.FeetBefore = At(-14, -41); Step(g, 5); g.Hunter.Feet = g.Hunter.FeetBefore = At(-14.6f, -44.5f); Step(g, 5); Is("the bells ring when one steps over the cord", MantisProject.White.Cords.Rang(g).Since < 12);
+    Is("in by the north road and out by the others", Goes(At(-18, -56), At(-14, -42), At(-2, -5), At(1, 0), At(48, 6.2f)) && Goes(At(1, 0), At(38, 32))); foreach (string who in MantisProject.White.Tokowa.Folk_) Is($"one gets to {who}", Goes(At(1, -1), At(-4, -5), At(-12, -4), MantisProject.White.Neighbours.Handles(g).First(x => x.Id == "talk." + who).At is var m ? who is "sen" ? At(-15.6f, 3) : who is "umeno" ? At(7.6f, -15) : who is "kyubei" ? At(-18.5f, -13) : Ground.On(m) + new Vector3(1.2f, 0, 0) : default));
+    return bad;
+}
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+if (args is ["harp"])
+{
+    // The harp of ice, played through: she is disturbed, then one is quiet, strikes the wrong strings and the right ones, and the last one once and once not.
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } string said = "";
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    void Use(ProjectGame g, string id) { var h = MantisProject.Pass.Harp.Handles(g).FirstOrDefault(h => h.Id == id); Is($"{id}: {h?.Text}", h != null); if (h == null) return; h.Use(g); Step(g, 70); }
+    void Until(ProjectGame g, Func<bool> what, int most) { int t = 0; while (!what() && t++ < most) Step(g, 1); Is($"after {t / 60f:0} s", t < most); }
+    { var mid = MantisProject.Pass.Harp.On(0, 0); for (int i = -1; i <= 1; i++) for (int k = -2; k <= 1; k++) foreach (var p in MantisProject.Ground.Around(mid + new System.Numerics.Vector3(i * 8, 0, k * 8)).Distinct()) if (p.Kind == MantisProject.Pillar.Trunk && MantisProject.Pass.Harp.Stands(p.Foot.X, p.Foot.Z, 0)) Is($"nothing grows in it, but {p.Foot - mid} {p.Radius}", false); }
+    foreach (string end in (string[])["heard", "hair"])
+    {
+        Console.WriteLine($"-- {end}"); var at = MantisProject.Pass.Harp.On(1.35f, 1.5f); var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X:0.0},{at.Z:0.0},0@10") }; g.Reset(); Step(g, 150); Use(g, "talk.harp"); Use(g, "harp.string5");
+        if (end == "heard") { for (int i = 0; i < 25 && g.Fact("said.harp.loud") == ""; i++) { Step(g, 30, new(0, 1)); Step(g, 30, new(0, -1)); } Is("whoever walks about is told", g.Fact("said.harp.loud") != ""); g.Hunter.Place(at, new(0, 0, -1)); }
+        Until(g, () => g.Fact("harp.wind") != "", 3000); Step(g, 400); Use(g, "harp.string0"); Step(g, 200); Use(g, "harp.string8"); Use(g, "harp.string7"); Use(g, "harp.string1"); Step(g, 300); Use(g, "harp.string8"); Use(g, "harp.string7"); Use(g, "harp.string9"); Until(g, () => g.Fact("harp.three") != "", 900); Use(g, "talk.harp"); Use(g, "harp.look");
+        if (end == "hair") { Use(g, "harp.tell"); Step(g, 2400); Use(g, "talk.harp"); Use(g, "talk.harp"); Is("she holds it", g.Fact("harp.end") == "hair"); }
+        else { Use(g, "harp.last"); Step(g, 3600); Is("she has gone on", MantisProject.Pass.Harp.Handles(g).FirstOrDefault()?.Id is null or "harp.gone"); Until(g, () => MantisProject.Pass.Harp.Handles(g).Any(h => h.Id == "harp.gone"), 4000); Use(g, "harp.gone"); }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["nobody"])
 {
     Console.WriteLine($"middle {MantisProject.Pass.Nobody.On(0, 0)}, row {MantisProject.Pass.Nobody.On(0, 2.74f)}, before it {MantisProject.Pass.Nobody.On(.6f, 4.2f)}");

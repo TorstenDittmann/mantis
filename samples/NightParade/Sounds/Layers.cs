@@ -191,6 +191,7 @@ internal static class Layers
         // Off the roads: see Island/Finds.
         On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });
         On("little-knock", new Layer("little_knock", .9f, 1.6f, 14), new Layer("walker_gasp", .7f, 1.8f, 12) { After = .75f, Pitch = 1.75f }, new Layer("lamp_out", .9f, 2, 12) { After = 1.15f, Pitch = 1.6f }); On("straw-turn", new Layer("straw_turn", 1, 6, 55) { Vary = .06f, Hush = .3f }); On("straw", new Layer("straw", .8f) { Close = true, Vary = .06f });
+        On("chime", new Layer("chime", .8f, 3, 70) { Vary = .03f, Dull = 5200 });
         On("rope-down", new Layer("rope_down", .9f, 2, 20), new Layer("pole", .5f, 4, 24) { Pitch = .75f, After = .1f }); On("stone-feet", new Layer("stone_feet", 1, 24, 90) { Clear = true, Hush = .8f, Dull = 2200, Priority = 5 });
         On("bowl-far", new Layer("bowl_far", .9f, 11, 70) { Vary = .02f, Dull = 3000, Priority = 4, Clear = true, Hush = .35f });
         On("beans", new Layer("beans", .9f, 4.5f, 42) { Vary = .05f, Dull = 4200, Priority = 3, Clear = true }, new Layer("beans_near", .9f, 1.2f, 7) { Vary = .05f, Until = 7, Priority = 3 });
@@ -198,6 +199,9 @@ internal static class Layers
         On("howl", new Layer("howl", 1, 70, 700) { Vary = .02f, Dull = 2200, Priority = 4, Clear = true, Hush = .35f }); On("howl-answer", new Layer("howl_answer", 1, 70, 700) { Vary = .01f, Dull = 1800, Priority = 4, Clear = true }); On("howl-dog", new Layer("howl_dog", .9f, 3.5f, 60) { Vary = .02f, Priority = 3 });
         On("bark-far", new Layer("bark_far", .8f, 30, 260) { Vary = .03f, Dull = 2200, Priority = 4, Clear = true }); On("snow-gives", new Layer("snow_gives", 1, 4, 60) { Priority = 5, Hush = .6f, Vary = .05f }, new Layer("sub", .45f, 3, 30) { Dry = true, After = .04f });
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
+        // The harp of ice: a small bell and the edge of a cup, on ten notes. The last string is no ice, and it is heard in the chest. Recordings of its own may replace them.
+        for (int i = 0; i < 10; i++) { float note = .62f * MathF.Pow(2, (float)((int[])[0, 1, 5, 7, 8, 12, 13, 17, 19, 20])[i] / 12); On("harp-" + i, new Layer("bell", .62f, 5, 70) { Pitch = note, Vary = 0, Clear = true }, new Layer("cup", .30f, 3, 30) { Pitch = note * 1.1f, Vary = .01f }); }
+        On("harp-10", new Layer("string", .8f, 5, 60) { Pitch = .42f, Vary = 0, Clear = true }, new Layer("ice_sing", .5f, 6, 60) { Pitch = .5f, Vary = 0, After = .05f, Clear = true }); On("harp-wind", new Layer("bough", .7f, 8, 60), new Layer("ice_sing", .25f, 8, 60) { After = .4f });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
         On("kappa-breath", new Layer("kappa_breath", .8f, 1.6f, 24) { Throat = true }); On("kappa-cry", new Layer("kappa_cry", .9f, 5, 110) { Throat = true, Priority = 3 }); On("kappa-scream", new Layer("kappa_scream", .95f, 5, 130) { Throat = true, Priority = 4, Hush = .4f });
         On("kappa-foot", new Layer("kappa_foot", .75f, 2.2f, 30) { Vary = .08f, Rest = .17f }); On("dish", new Layer("dish", .7f, 1.8f, 20) { Vary = .06f, Rest = .55f }); On("kappa-drag", new Layer("kappa_drag", .7f, 2, 28)); On("kappa-fill", new Layer("kappa_fill", .9f, 2.5f, 40) { Priority = 2 });
