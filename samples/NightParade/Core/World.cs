@@ -85,7 +85,7 @@ public sealed partial class ProjectGame
             Here = here;
         }
         Walker.Tick(this);
-        Offer = Rival != null ? null : Reach() ?? Walker.Offer(this);
+        Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
@@ -96,7 +96,7 @@ public sealed partial class ProjectGame
         Handle? best = null; float near = .8f;
         void Try(Handle h)
         {
-            var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);
