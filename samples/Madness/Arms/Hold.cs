@@ -69,12 +69,13 @@ internal sealed class Hold
     /// <summary>How far the gun hangs down, from 0 to 1.</summary>
     public float Rests => _low;
     /// <summary>Called once a tick by the hands. It is only for the picture.</summary>
-    public void Tick(World world)
+    /// <param name="taken">The right hand does something else now, so the weapon hangs beside the leg until it comes back.</param>
+    public void Tick(World world, bool taken = false)
     {
         _wasLow = _low; _wasAside = _aside; _wasAim = _aim; _aim = _arms.Aimed; if (world.Cut) _calm = Patience; bool busy = _arms.Act != Act.Ready || _arms.Aiming || _arms.Aimed > 0;
         bool alarm = busy && _arms.Act != Act.Draw || world.Fray.Held != null || world.Score.Theme is "fight" or "danger" or "shoggoth" || world.Fray.Close(45);
         if (!alarm) foreach (var cue in world.Cues) if (cue.Who != "hero" && cue.Strength > .15f && Alarms.Contains(cue.Name) && Vector3.DistanceSquared(cue.At, world.Hero.Eye) < 70 * 70) { alarm = true; break; }
-        _aside = Math.Clamp(_aside + (Spares(world) && !alarm ? .05f : -.12f), 0, 1); if (world.Cut) _wasAside = _aside = Spares(world) && !alarm ? 1 : 0;
+        _aside = Math.Clamp(_aside + (taken ? .16f : Spares(world) && !alarm ? .05f : -.12f), 0, 1); if (world.Cut) _wasAside = _aside = taken || Spares(world) && !alarm ? 1 : 0;
         _calm = alarm ? 0 : _calm + 1; if (_arms.Act == Act.Fire) _low = MathF.Min(_low, .2f); _low = world.Cut ? alarm ? 0 : 1 : Math.Clamp(_low + (_calm > Patience ? .022f : -.10f), 0, 1); if (world.Cut) _wasLow = _low;
     }
     // No gun points at a friend or at a dead man: while the player bends down to one or stands over him, it hangs beside the leg, out of the picture.
