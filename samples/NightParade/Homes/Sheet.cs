@@ -66,6 +66,14 @@ internal static class Sheet
         return [.. done];
     }
 
+    // Cloth that others hang up by itself has the material of its look, as before.
+    private static readonly Lazy<Mesh[]> Samples = new(() => { lock (Known) return [.. ((ShaderMaterial[])[Material("", false), Material("", true), Material("cedar", false), Material("cedar", true), Matter.Of("straw", new Wear(0, 0) { Both = true })]).Select(m => new Mesh([new(Vector3.Zero, Vector3.UnitY, Vector4.One, default), new(Vector3.UnitZ, Vector3.UnitY, Vector4.One, default), new(Vector3.UnitX, Vector3.UnitY, Vector4.One, default)], [0, 1, 2]) { Shading = m })]; });
+    /// <summary>A crumb of each of its surfaces, so that a picture that is drawn behind the loading bar asks for them in its own light, wherever houses may come into view later.</summary>
+    public static void Ready(Canvas canvas)
+    {
+        var at = Matrix4x4.CreateTranslation(canvas.Eye - Vector3.UnitY * 3); foreach (var (mesh, i) in Samples.Value.Select((m, i) => (m, i))) canvas.Scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Id = $"home-sheet-{i}" });
+    }
+
     private static void Join((Look Look, List<Vertex> Points, List<uint> Corners)[] parts, ShaderMaterial material, bool open, int wide, int most, List<Mesh> done)
     {
         List<Vertex> points = []; List<uint> corners = []; void Close() { if (corners.Count > 0) done.Add(new([.. points], [.. corners]) { Shading = material }); points = []; corners = []; }
