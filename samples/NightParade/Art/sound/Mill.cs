@@ -16,14 +16,14 @@ static class Mill
         book.Takes("wheel_axle", 4, (k, d) => Rows(3.2, (T(509536, new[] { 11.4, 12.6, 5.1, 9.9 }[k], 1.9).Speed(d.Between(.5, .56)).High(90).Low(3200).Fade(.15, .5).Even(), 1, 0), (T(567536, new[] { 7.5, 9.0, 4.2, 13.7 }[k], 1).Speed(.6).High(150).Low(2600).Fade(.05, .3).Even(), .4, .5)), -19);
         // What a blade lifts, and what it lets fall again.
         var slaps = Hits(207371, 12, 0, 28.5, 1.4, .7); book.Takes("wheel_water", 7, (k, d) => Rows(1.7, (slaps[(k * 3 + 1) % slaps.Length].Speed(d.Between(.5, .6)).Low(3800).Even(), .8, 0), (T(263583, 3 + 9.3 * k, 1.6).High(180).Low(7000).Swell(.25, .8).Even(), .55, .1)), -24);
-        book.Bed("bed_wheel", 1, d => { var x = T(263583, 12, 58).High(120).Low(7500); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -26, 2);
+        book.Bed("bed_wheel", 1, d => { var x = T(263583, 12, 33).High(120).Low(7500); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -26, 2);
 
         // The wrong way round. The arms bend against their grain, and the axle climbs in its bed: slower and deeper than it ever sounds by itself.
         var rope = T(596513); book.Takes("wheel_back", 6, (k, d) => Rows(2.4, (T(509536, arms[(k * 2 + 1) % arms.Length], .95).Speed(d.Between(.4, .46)).High(60).Low(3000).Swell(.35, .8).Even(), 1, 0), (T(567536, new[] { 7.5, 9.0, 4.2, 13.7 }[k % 4], 1).Speed(.44).High(80).Low(2200).Swell(.4, .9).Even(), .7, .12),
             (((double[])knock[(k * 2 + 1) % knock.Length].Clone()).Speed(.32).High(45).Low(1200).Shape(t => Exp(-5 * t)).Even(), .8, .05), (((double[])rope.Clone())[..Min(rope.Length, Dsp.Rate)].Speed(.7).High(200).Low(4000).Even(), .3, .3)), -15, 5);
         // A pond that has been held up all summer and is let go.
         book.Takes("flood", 2, (k, d) => Rows(4, (T(442773, 0, 1.6).Speed(.5 + .05 * k).High(40).Low(2600).Even(), 1, .1), (((double[])drum[k].Clone()).Strike(.12).Speed(.4).Low(220).Even(), .9, .08), (T(263583, 24 + 11 * k, 2.3).Speed(.7).High(50).Low(1400).Swell(.4, 2.2).Even(), .4, .3), (slaps[(k * 5 + 2) % slaps.Length].Speed(.42).Low(2200).Even(), .5, .9)), -16, 5);
-        book.Bed("bed_flood", 1, d => { var x = T(263583, 2, 44).Speed(.7).High(60).Low(2600); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -22, 2);
+        book.Bed("bed_flood", 1, d => { var x = T(263583, 2, 23).Speed(.7).High(60).Low(2600); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -22, 2);
         // Oak into oak: the head of the wedge, the post that carries it down to the stones, and what it has split. Then the wheel wants to go on and can not.
         book.Takes("wedge", 4, (k, d) => Rows(1.5, (((double[])knock[(k * 3 + 2) % knock.Length].Clone()).Speed(d.Between(.55, .62)).High(70).Fade(.004, .1).Even(), .8, 0), (((double[])drum[(k * 2 + 1) % drum.Length].Clone()).Strike(.12).Speed(.6).Low(420).Shape(t => Exp(-5 * t)).Even(), .8, 0), (T(109359, new[] { .0, .3, .52, .78 }[k], .2).Speed(.6).Even(), .45, .02), (slaps[k].Speed(.7).Even(), .3, .06)), -15, 5);
         book.Takes("wheel_jam", 2, (k, d) => Rows(3.6, (T(509536, arms[k + 3], .8).Speed(.62).High(90).Low(4500).Shape(t => .4 + 1.8 * t).Fade(.05, .02).Even(), .8, 0), (T(569687 + k, 0, 1.4).Speed(.7).Even(), .9, .42), (((double[])drum[k + 4].Clone()).Strike(.12).Speed(.42).Low(300).Even(), 1, .44), (((double[])knock[k + 5].Clone()).Speed(.33).High(45).Even(), 1, .44), (T(263583, 40, 2.6).High(150).Low(6000).Swell(.1, 2).Even(), .5, .6)), -13, 5);
@@ -42,6 +42,12 @@ static class Mill
         // The kappa in a fight. Bare wet feet, a bowl of water on its head that answers to every step, and before each of its blows a sound of its own.
         (int, double)[] soles = [(166975, .01), (166977, .01), (166970, .02), (166976, .07), (570787, .54)]; double[] Sole(int k, double speed) => T(soles[k % 5].Item1, soles[k % 5].Item2, .5).Speed(speed).High(90).Even();
         book.Takes("kappa_foot", 8, (k, d) => Rows(.6, (Sole(k, d.Between(.72, .86)), 1, 0), (((double[])drum[k % drum.Length].Clone()).Strike(.05).Speed(1.1).Low(300).Shape(t => Exp(-16 * t)).Even(), .3, 0)), -20);
+        // A thick little cup falls from a hand on old boards. One dull crack, and a piece of it rocks until it lies.
+        book.Takes("cup_break", 2, (k, d) => Dsp.New(2.3).Mix(T(507807, 48.85, .75).Speed(.80 + .05 * k).High(110).Low(4600).Fade(.002, .3).Even(), 0, 1).Mix(T(632337, 1.17, .3).Speed(.7).Low(1500).Fade(.002, .2).Even(), .02, .5)
+            .Mix(T(104670, 15.35 + .2 * k, 1.7).Speed(.85).High(260).Low(4200).Fade(.12, .9).Even(), .42, .16), -21);
+        // A tray on the floor: first the wood, then the bowls on it find their places.
+        double[] bowls = [1.83, 4.9, 7.97], cereal = [2.38, 7.9, 12.42]; book.Takes("tray", 4, (k, d) => Dsp.New(1.1).Mix(T(377051, .97, .22).Speed(.78 + .04 * k).Low(3200).Fade(.002, .1).Even(), 0, 1).Mix(T(528894, bowls[k % 3], .3).Speed(d.Between(.9, 1.05)).High(200).Low(5000).Fade(.003, .15).Even(), d.Between(.05, .09), .35)
+            .Mix(T(218335, cereal[(k + 1) % 3], .35).Speed(d.Between(.95, 1.15)).High(300).Low(5200).Fade(.003, .2).Even(), d.Between(.13, .2), .26), -25);
         double[] drops = [.45, 1.7, 3.3, 4.55, 7.65, 9.15, 10.0, 11.0]; book.Takes("dish", 8, (k, d) => T(104670, drops[k], .7).Speed(d.Between(.6, .72)).High(160).Low(5200).Fade(.02, .25).Even(), -25);
         // Something turns over at the bottom of the pond and lets one breath go. Low, once, and there is nothing to see.
         book.Takes("gulp", 5, (k, d) => Rows(1.9, (T(119908, .62 + .07 * k, .75).Speed(d.Between(.36, .44)).High(45).Low(900).Fade(.03, .5).Even(), 1, 0), (T(104670, drops[(k * 3 + 1) % 8], .6).Speed(d.Between(.5, .6)).Low(2600).Fade(.02, .25).Even(), .4, 1.0 + .1 * k)), -21);
