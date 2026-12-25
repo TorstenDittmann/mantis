@@ -28,6 +28,10 @@ internal sealed record Line(string Id, string Who, string Text)
     }
     /// <summary>The line with all its answers.</summary>
     public IEnumerable<Line> All => [this, .. Then];
+    /// <summary>Only the first parts of an exchange, when something has to happen before the others are said.</summary>
+    public Line First(int parts) => this with { Then = Then[..(parts - 1)] };
+    /// <summary>The exchange from this part on. The first is number 1, as in the names of the recordings.</summary>
+    public Line From(int part) => Then[part - 2] with { Then = Then[(part - 1)..] };
 }
 
 /// <summary>
