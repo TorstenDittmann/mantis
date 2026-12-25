@@ -23,7 +23,7 @@ for file in sorted(glob.glob(os.path.join(root, "**", "*.cs"), recursive=True)):
     code = open(file, encoding="utf-8").read()
     for m in re.finditer(r'"((?:[^"\\\n]|\\.)*“(?:[^"\\\n]|\\.)*)"', code):
         text = m[1]; says = [s.strip() for s in re.findall("“([^”]*)”", text)]
-        if len(says[0]) < 3: continue
+        if not says or len(says[0]) < 3: continue
         id = number(text); who = old.get(id, {}).get("who") or next((w for n, w in names if n in re.sub("“[^”]*”", "", text)), None)
         if any(l["id"] == id for l in script): continue
         line = {"id": id, "who": who or "?", "says": " ".join(says), "text": text}
