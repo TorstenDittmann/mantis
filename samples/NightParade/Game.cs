@@ -163,7 +163,8 @@ public sealed partial class ProjectGame : MenuGame
             return;
         }
         Falls++; _down = 1;
-        Tell("The village pays less for a hunter that it has to carry.", 170);
+        // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
+        string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" && Chapter != Chapter.Free ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
 
     // ---------------------------------------------------------------- one tick
@@ -203,15 +204,23 @@ public sealed partial class ProjectGame : MenuGame
     internal void Stop(int ticks) => _stop = Math.Max(_stop, ticks);
     internal void Tell(string text, int ticks = 0) => (Line, LineTicks) = (text, ticks > 0 ? ticks : 110 + text.Length * 3);
     private readonly HashSet<string> _taught = [];
-    /// <summary>The first time that a blow comes, and only then, a line says what answers it.</summary>
-    internal void Teach(string blow)
-    {
-        string text = blow switch
+    private readonly Dictionary<string, (int Times, long Last)> _lessons = [];
+    /// <summary>What answers a blow of the ape, or nothing.</summary>
+    private static string Answer(string blow) => blow switch
         {
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
-            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" => "[guard] At the right moment a stone goes back", _ => Yokai.KappaShow.Teach(blow)
+            "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands", _ => ""
         };
-        if (text != "" && _taught.Add(blow)) Tell(text, 200);
+    /// <summary>
+    /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
+    /// True as long as it is a lesson: then the beast takes its time.
+    /// </summary>
+    internal bool Teach(string blow)
+    {
+        string text = Answer(blow); if (blow == "backhand") return false;
+        if (text == "") { text = Yokai.KappaShow.Teach(blow); if (text != "" && _taught.Add(blow)) Tell(text, 200); return false; }
+        var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow) || times > 0 && Tick - last < 300) return false;
+        _lessons[blow] = (times + 1, Tick); Tell(text, 200); return true;
     }
 
     /// <summary>Says it only the first time. After that the eyes know it.</summary>

@@ -1,5 +1,7 @@
 using System.Numerics;
 using Mantis.Game;
+using MantisProject.Island;
+using MantisProject.Great;
 using static MantisProject.Exact;
 
 namespace MantisProject.Sounds;
@@ -21,6 +23,13 @@ internal static class Voices
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
         string id = (w.Running is Tale.Wake ? Tale.Wake.Teller(text) : null) ?? Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
         IEnumerable<(string Id, Vector3 At)> people = w.Souls.Where(s => s.Here).Select(s => (s.Id, Head(s.Feet)));
+        // The first words of the game come through the wall of the litter, from the one who carries its front corner.
+        if (w.Hunter.Seated && text.Contains("says a bearer")) return w.Hunter.Eyes + Scale(w.Hunter.Ahead, .9f) + Scale(Right(w.Hunter.Ahead), .8f) + new Vector3(0, .35f, 0);
+        // She who has been with it longest stands next to it when it kneels.
+        if (w.Chapter is Chapter.Judge or Chapter.Page && text.Contains("oldest bride")) return Head(Ground.On(w.Knelt + Scale(w.KneltTo, .3f) - Scale(Right(w.KneltTo), 1.9f)));
+        // What speaks between the trees before one has seen it is nearer than one would like, and one learns only the direction.
+        if (w.Rival == null && (text.Contains("between the trees") || text.Contains("in the dark. It does"))) { var to = w.Ape.Head - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(to, MathF.Min(1, 13 / MathF.Max(1, Length(to)))); }
+        if (w.Running is Tale.Basket && Tale.Basket.Of(w) is var road) { if (text.Contains("it says")) return road.Thief.Feet + new Vector3(0, .3f, 0); if (road.Girl is { } carrier) return Head(carrier.Feet, carrier.Sits) - new Vector3(0, .1f, 0); }
         if (w.Running is Tale.Wake) { var n = Tale.Wake.Of(w); people = n.Guests.Select(g => (g.Id, Head(g.Feet, g.Sits))); if (n.Chiyo is { } c) people = people.Append(("chiyo", Head(c.Feet, c.Sits))); }
         if (w.Running is Tale.Homecoming && Tale.Homecoming.Behind(w, text) is { } door) return door;
         if (w.Running is Tale.Upstairs && Tale.Upstairs.Of(w).Girl is { } girl) return Head(girl.Feet) - new Vector3(0, .25f, 0);
