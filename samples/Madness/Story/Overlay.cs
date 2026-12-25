@@ -12,7 +12,7 @@ internal sealed class Overlay
 {
     private static readonly Vector4 Bone = new(.95f, .92f, .85f, 1), Pale = new(.80f, .77f, .69f, 1), Lead = new(.10f, .095f, .10f, 1), Black = new(.012f, .013f, .016f, 1);
     private readonly Hud _hud = new(); private readonly Dictionary<(string, float, int, float), TextLayout> _words = [];
-    private readonly UiTexture _slip = Slip(), _shade = Shade(), _round = Round();
+    private readonly UiTexture _slip = Slip(), _shade = Shade(); private readonly Dictionary<string, UiTexture> _rounds = [];
 
     /// <summary>Who speaks, as it stands before what they say.</summary>
     public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
@@ -57,7 +57,7 @@ internal sealed class Overlay
         // Rounds, one by one, for as long as they matter.
         float arm = journey.Hints.Arm(blend); if (world.Role is Walk && world.Arms.Now is { } held && arm > .01f)
         {
-            var (inside, spare) = world.Arms.Rounds; float x = w - 9, y = h - 21; if (held.Holds > 0) { for (int i = 0; i < held.Holds; i++) _hud.Image(new(x - 3.6f * (i + 1), y, 3.2f, 12), _round, tint: i < inside ? new(1, 1, 1, arm) : new(.25f, .25f, .27f, arm * .55f)); var more = Set($"{spare}", 5.4f, Pages.Hand, 40); Bright(more, x - 3.6f * held.Holds - 5 - more.Width, y + 4, Pale with { W = arm }); }
+            var (inside, spare) = world.Arms.Rounds; float x = w - 9, y = h - 21; if (held.Holds > 0) { if (!_rounds.TryGetValue(held.Id, out var round)) _rounds[held.Id] = round = Round(held.Id); float wide = held.Id is "rifle" or "disturber" ? 3.2f : held.Id == "revolver" ? 3.8f : 6.4f; for (int i = 0; i < held.Holds; i++) _hud.Image(new(x - (wide + .4f) * (i + 1), y, wide, 12), round, tint: i < inside ? new(1, 1, 1, arm) : new(.25f, .25f, .27f, arm * .55f)); var more = Set($"{spare}", 5.4f, Pages.Hand, 40); Bright(more, x - (wide + .4f) * held.Holds - 5 - more.Width, y + 4, Pale with { W = arm }); }
         }
         if (world.Role is Walk) { float aim = .30f; _hud.Panel(new(w / 2 - aim, h / 2 - aim, 2 * aim, 2 * aim), new(Bone with { W = .55f }, new(0, 0, 0, .25f), .14f, aim)); }
     }
@@ -126,9 +126,24 @@ internal sealed class Overlay
         for (int k = 0; k < 260; k++) { float t = random.NextSingle() * 2 * (w + h); var (at, way) = t < w ? (new Vector2(t, 0), PI / 2) : t < 2 * w ? (new(t - w, h), -PI / 2) : t < 2 * w + h ? (new(0, t - 2 * w), 0f) : (new Vector2(w, t - 2 * w - h), PI); float corner = Abs(at.X / w - .5f) + Abs(at.Y / h - .5f); Grow(at, way + (random.NextSingle() - .5f) * 1.5f, 40 + 150 * random.NextSingle() * corner, 1.7f, 0); }
         return Make(w, h, (x, y) => { float rim = Min(Min(x, w - x) * 1.1f, Min(y, h - y)) / h, haze = Math.Clamp(1 - rim / (.10f + .12f * N(x * .02f, y * .02f)), 0, 1); haze *= haze * (.55f + .35f * N(x * .3f, y * .3f)); return new(.86f, .93f, 1, Math.Clamp(ice[y * w + x] * .62f + haze * .75f, 0, .93f)); });
     }
-    private static UiTexture Round() => Make(32, 120, (x, y) =>
+    // What is in the weapon, 120 pixels high: a cartridge for a gun, a paper shell for the flares, and the thing itself when it is thrown.
+    private static UiTexture Round(string kind)
     {
-        // A cartridge: a copper nose, a brass case with a neck, a rim.
-        float half = y < 34 ? 6.5f * Sqrt(Math.Clamp(1 - (34 - y) * (34 - y) / 1160f, 0, 1)) : y < 42 ? 6.6f : y < 50 ? 6.6f + (y - 42) * .55f : y < 110 ? 11 : y < 113 ? 9 : 11.5f; float u = (x - 15.5f) / Max(half, .1f), a = Math.Clamp(half + .5f - Abs(x - 15.5f), 0, 1); if (y > 118) a = 0; float light = .30f + .75f * Exp(-(u + .35f) * (u + .35f) * 7) + .18f * Exp(-(u - .7f) * (u - .7f) * 18); var tone = y < 40 ? new Vector3(.78f, .42f, .26f) : new(.86f, .66f, .30f); return new(tone * light, a);
-    });
+        int wide = kind switch { "rifle" or "disturber" => 32, "revolver" => 38, _ => 64 }; float mid = (wide - 1) / 2f; Vector3 brass = new(.86f, .66f, .30f), copper = new(.78f, .42f, .26f), lead = new(.46f, .47f, .50f), red = new(.62f, .13f, .09f), paper = new(.72f, .56f, .38f), glass = new(.20f, .34f, .24f), tin = new(.50f, .47f, .40f);
+        float Dome(float y, float top, float high, float half) => half * Sqrt(Math.Clamp(1 - (top + high - y) * (top + high - y) / (high * high), 0, 1));
+        (float Half, Vector3 Tone) Shape(int x, float y) => kind switch
+        {
+            "revolver" => y < 38 ? (0, lead) : y < 60 ? (Dome(y, 38, 22, 13), lead) : y < 110 ? (14.5f, brass) : y < 113 ? (12.5f, brass) : (16.5f, brass),
+            "flare" => y < 22 ? (0, red) : y < 26 ? (20 + (y - 22), paper) : y < 88 ? (24, y is > 40 and < 44 ? paper : red) : y < 112 ? (25, brass) : (29, brass),
+            "dynamite" => y < 26 ? (Abs(x - mid - 5 * Sin(y * .16f)) < 2 ? 32 : 0, tin * .5f) : (15, y is > 60 and < 74 ? paper : red),
+            "bottle" => y < 22 ? (7 + 3 * Sin(y * .5f), paper) : y < 48 ? (8, glass) : y < 64 ? (8 + (y - 48) * .95f, glass) : (23, y is > 78 and < 102 ? paper : glass),
+            "lamp" => y < 18 ? (Abs(Abs(x - mid) - 16 * Sqrt(Math.Clamp(1 - (18 - y) * (18 - y) / 324, 0, 1))) < 2 ? 32 : 0, tin) : y < 34 ? (10 + (y - 18) * .6f, tin) : y < 78 ? (17 + 5 * Sin((y - 34) / 44 * PI), new(1, .72f, .36f)) : y < 84 ? (18, tin) : (25, tin),
+            // A copper nose, a brass case with a neck, a rim.
+            _ => y < 34 ? (6.5f * Sqrt(Math.Clamp(1 - (34 - y) * (34 - y) / 1160f, 0, 1)), copper) : y < 42 ? (6.6f, y < 40 ? copper : brass) : y < 50 ? (6.6f + (y - 42) * .55f, brass) : y < 110 ? (11, brass) : y < 113 ? (9, brass) : (11.5f, brass),
+        };
+        return Make(wide, 120, (x, y) =>
+        {
+            var (half, tone) = Shape(x, y); if (half <= 0 || y > 118) return default; float u = (x - mid) / Max(half, .1f), a = Math.Clamp(half + .5f - Abs(x - mid), 0, 1); float light = .30f + .75f * Exp(-(u + .35f) * (u + .35f) * 7) + .18f * Exp(-(u - .7f) * (u - .7f) * 18); return new(tone * light, a);
+        });
+    }
 }

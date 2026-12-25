@@ -28,10 +28,10 @@ void surface(inout Surface s, SurfaceInput i) {
         // Under the wind it is polished, and dull where it has begun to turn into snow.
         float dull = smoothstep(.55, .80, noise2(p.xz / 5.1 + 20.) * .6 + noise2(p.xz / 1.3) * .4); deep = mix(deep, vec3(.52, .64, .70), dull * .45); rock = mix(rock, deep, ice);
         s.normal = normalize(mix(s.normal, normalize(i.normal - vec3(stone.r - .5, 0., stone.g - .5) * .22 - vec3(noise2(p.xz / 1.9) - .5, 0., noise2(p.zx / 1.7 + 6.) - .5) * .07), ice)); s.roughness = mix(s.roughness, .13 + .10 * stone.a + .35 * dull, ice);
-        // Snow stays in the hollows, in drifts along the wind.
+        // Snow stays in the hollows, in drifts along the wind. On a bank it would only be stripes.
         float lies = noise2(vec2(dot(p.xz, vec2(.8, .6)) / 9., dot(p.xz, vec2(-.6, .8)) / 2.6) + 8.) * .75 + noise2(p.xz / 1.1) * .25;
         // Its edge runs out in thin veils along the wind and in single grains.
-        float veil = noise2(vec2(dot(p.xz, vec2(.8, .6)) / 1.6, dot(p.xz, vec2(-.6, .8)) / .16)) * .6 + noise2(p.xz / .045) * .4 * (1. - smoothstep(4., 14., away)) + .2 * smoothstep(4., 14., away); hollows = ice * smoothstep(.55, .84, lies + (veil - .5) * .20);
+        float veil = noise2(vec2(dot(p.xz, vec2(.8, .6)) / 1.6, dot(p.xz, vec2(-.6, .8)) / .16)) * .6 + noise2(p.xz / .045) * .4 * (1. - smoothstep(4., 14., away)) + .2 * smoothstep(4., 14., away); hollows = ice * smoothstep(.55, .84, lies + (veil - .5) * .20) * smoothstep(.90, .97, i.normal.y);
     }
     s.baseColor = rock; float steep = smoothstep(.52, .70, i.normal.y + (stone.b - .5) * .2);
     // Between stones some snow always stays.

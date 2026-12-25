@@ -26,6 +26,13 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         if (Inside(x, v, -70, 130, 0, 230)) height = Sheet + Floor; if (Inside(x, v, 36.5f, 43.5f, 97, 110)) height = Sheet + Floor - 9; return height;
     }
 
+    // Where the wind has swept the ice. On the banks the snow lies in one piece: at their foot, and high up on the side away from the wind.
+    private static bool Bare(float x, float z)
+    {
+        float up = MathF.Abs(x - 30) - 13; if (up < 0) return Range.Noise(x / 8 + 3, z / 19) + .35f * Range.Noise(x / 2.3f, z / 4) > .46f;
+        float broad = Range.Noise(x / 34 + 3, z / 52) * .75f + Range.Noise(x / 9, z / 13) * .25f; return broad - .30f * Smooth(6, 0, up) + (x > 30 ? .10f : -.10f) * Smooth(3, 14, up) > .45f;
+    }
+
     public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice")];
     public override Beat[] Beats { get; } =
     [
@@ -58,7 +65,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 
     private void Lay(Level level)
     {
-        level.Land(Height, new(20, -400), 660, 2, (x, z) => z is < -150 and > Lip && Range.Noise(x / 8 + 3, z / 19) + .35f * Range.Noise(x / 2.3f, z / 4) > .46f ? Stuff.Ice : Stuff.Snow); Planes.Lay(level, level.On(0, 0), 0, PlaneLook.Light);
+        level.Land(Height, new(20, -400), 660, 2, (x, z) => z is < -150 and > Lip && Bare(x, z) ? Stuff.Ice : Stuff.Snow); Planes.Lay(level, level.On(0, 0), 0, PlaneLook.Light);
         // Five points, three hundred feet from tip to tip, with walls five feet thick and eleven feet high. One gap to the south, one to the north.
         Star(level, _walls, Rampart);
         // A row of great columns stood along the slope. The ice has broken them off.
