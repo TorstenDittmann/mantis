@@ -50,6 +50,8 @@ internal static class People
         if (!Known.TryGetValue(now.Id, out var seen)) Known[now.Id] = seen = new(Whose(now.Id));
         var (on, over, pace) = Busy(now.Does); if (now.Does != Work.None) { now = now with { Bow = now.Bow + over, Holds = true, Grip = 0, Look = now.Look ?? (on == default ? null : now.Feet + Vector3.Transform(on * seen.Body.Tall, Matrix4x4.CreateRotationY(Atan2(now.Ahead.X, now.Ahead.Z)))) }; }
         var body = seen.Body; float turn = Atan2(now.Ahead.X, now.Ahead.Z), dt = canvas.Time - seen.At;
+        // The end of one tick and the start of the next are the same moment, however the two are rounded.
+        if (Abs(dt) < 1e-3f) dt = 0;
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean, seen.Hang) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean, now.Holds || now.Sits ? 0 : 1); if (dt != 0 && now.Speed > .1f) { float quick = now.Speed / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); (seen.Far, seen.Step) = (Math.Clamp(quick, 0, 1) * (1 + longer), canvas.Time * now.Speed / (.82f * (1 + longer) * body.Tall) % 1); } }
         else
         {
@@ -65,9 +67,12 @@ internal static class People
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
         var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f), Mood = Whose(now.Id) == "yuki" ? Calm : Usual };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.
-        var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); var goal = now.Look is { } seenAt ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }
-        Matrix4x4.Invert(place, out var back); Vector3? faced = Vector3.Transform(eyes + seen.Faced * 3, back) / body.Tall;
-        Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(to, back) / body.Tall; if (look.Value.Z < -.2f && Abs(look.Value.X) < 1.5f * -look.Value.Z) look = null; }
+        var eyes = now.Feet + new Vector3(0, (sits ? .815f : 1.40f) * body.Tall, 0); Matrix4x4.Invert(place, out var back);
+        // Nobody sees what is behind their back. The head goes to the front then, at its own pace, and does not snap.
+        bool behind = false; if (now.Look is { } there) { var at = Vector3.Transform(there, back) / body.Tall; behind = at.Z < -.2f && Abs(at.X) < 1.5f * -at.Z; }
+        var goal = now.Look is { } seenAt && !behind ? Vector3.Normalize(seenAt - eyes + new Vector3(0, 0, 1e-5f)) : now.Ahead; if (dt is <= 0 or > .5f) { if (dt != 0) seen.Faced = seen.Pull = goal; } else { seen.Pull += (goal - seen.Pull) * (1 - Exp(-dt * 4.5f)); seen.Faced += (seen.Pull - seen.Faced) * (1 - Exp(-dt * 4.5f)); }
+        Vector3? faced = Vector3.Transform(eyes + seen.Faced * 3, back) / body.Tall;
+        Vector3? look = null; if (now.Look is { } to) { look = Vector3.Transform(behind ? eyes + now.Ahead * 5 : to, back) / body.Tall; }
         (mien.Still, mien.Asleep) = (seen.Still, seen.Sleep); mien.At(canvas.Time, look, now.Says, now.Since, look == null ? null : faced); body.Turn += new Vector3(0, -now.Nod, now.Id.StartsWith("genpachi") ? .15f : 0); if (now.Clings > 0 && now.Look is { } sees) body.Press(Vector3.Transform(sees, back) / body.Tall, now.Cheek, canvas.Time);
         if (now.Twist != 0) body.Wring(now.Twist, now.Look is { } wants ? Vector3.Transform(wants, back) / body.Tall : null); body.Takes = now.Takes is { } takes && now.Took > 0 ? Vector3.Transform(takes, back) / body.Tall : null; body.Took = now.Took; body.Lamp = now.Lamp; body.Does = now.Does; body.Beat = now.Beat ?? canvas.Time * pace + seen.Seed * .37f % 1; if (now.Bathes && !now.Sits) { Weight.Of("beside people", canvas.Scene); body.Bathe(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 5.2f + seen.Seed)); Weight.Of("people in the water", canvas.Scene); return true; }
         Weight.Of("beside people", canvas.Scene); body.Body(canvas, place, .5f + .5f * Sin(canvas.Time * Tau / 4.4f + seen.Seed), sits, seen.Step, seen.Far, bow); Weight.Of(Vector3.Distance(canvas.Eye, now.Feet + new Vector3(0, 1, 0)) switch { < 2.4f => "people in a talk", < 10 => "people in the room", _ => "people far away" }, canvas.Scene); if (now.Lamp && !sits) Winter.Lamp(canvas, body.Hand); if (now.Does != Work.None) Works.Draw(canvas, now.Does, body.Tools.Left, body.Tools.Right, body.Place); return true;

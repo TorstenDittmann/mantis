@@ -26,15 +26,17 @@ internal static class Sandals
             const float Top = -.0365f, Long = .118f, Row = Tau / .0095f;
             Vector3 Sole(float u, float v)
             {
-                float z = -Cos(PI * v), a = Tau * u, x = Sin(a), y = Cos(a), wide = Pow(Max(0, 1 - Pow(Abs(z), 2.8f)), 1 / 2.8f) * (.040f + .004f * z), along = .058f + z * Long, thick = Thick / 2 * Min(1, wide / .012f);
+                float z = -Cos(PI * v), a = Round_(u), x = Sin(a), y = Cos(a), wide = Pow(Max(0, 1 - Pow(Abs(z), 2.8f)), 1 / 2.8f) * (.040f + .004f * z), along = .058f + z * Long, thick = Thick / 2 * Min(1, wide / .012f);
                 return new(wide * MathF.Sign(x) * Pow(Abs(x), .55f), Top - Thick / 2 + thick * MathF.Sign(y) * Pow(Abs(y), .45f) + (fine && y > 0 ? .0012f * Sin(along * Row) * Min(1, wide / .02f) : 0), along);
             }
-            Sheet(fine ? 20 : 10, fine ? 150 : 10, Sole, (u, v) => { var p = Sole(u, v); float line = fine ? .5f + .5f * Sin(p.Z * Row) : .6f, thread = fine ? .5f + .5f * Sin(p.X * 900 + MathF.Floor(p.Z * Row / Tau - .25f) * PI) : .5f, trodden = Max(Exp(-(p.X * p.X * 1500 + (p.Z - .115f) * (p.Z - .115f) * 900)), Exp(-(p.X * p.X * 1500 + (p.Z + .005f) * (p.Z + .005f) * 1400))); return new Vector3(.34f, .26f, .15f) * (.45f + .55f * line) * (.82f + .18f * thread) * (1 - .4f * trodden); });
+            // Three of four corners lie above, for nobody sees a sole from below.
+            static float Round_(float u) { float t = 2 * (u - .5f), far = Abs(t); return MathF.Sign(t) * PI * (far <= .75f ? far / 1.5f : .5f + (far - .75f) * 2); }
+            Sheet(fine ? 16 : 8, fine ? 100 : 10, Sole, (u, v) => { var p = Sole(u, v); float line = fine ? .5f + .5f * Sin(p.Z * Row) : .6f, thread = fine ? .5f + .5f * Sin(p.X * 900 + MathF.Floor(p.Z * Row / Tau - .25f) * PI) : .5f, trodden = Max(Exp(-(p.X * p.X * 1500 + (p.Z - .115f) * (p.Z - .115f) * 900)), Exp(-(p.X * p.X * 1500 + (p.Z + .005f) * (p.Z + .005f) * 1400))); return new Vector3(.34f, .26f, .15f) * (.45f + .55f * line) * (.82f + .18f * thread) * (1 - .4f * trodden); });
             foreach (float t in (float[])[-1, 1])
             {
                 Vector3[] way = [new(-s * .010f, -.034f, .138f), new(-s * .010f, .010f, .134f), new(-s * .006f + t * .012f, .0165f, .112f), new(t * .031f, .010f, .078f), new(t * .039f, -.014f, .045f), new(t * .0385f, -.040f, .026f)];
                 Vector3 On(float v) { v = Math.Clamp(v, 0, 1) * (way.Length - 1); int k = Math.Min((int)v, way.Length - 2); return Curve(way[Math.Max(0, k - 1)], way[k], way[k + 1], way[Math.Min(way.Length - 1, k + 2)], v - k); }
-                Sheet(fine ? 8 : 5, fine ? 24 : 10, (u, v) => { var g = Vector3.Normalize(On(v + .01f) - On(v - .01f)); var x = Vector3.Normalize(Vector3.Cross(g, new(.2f, 1, .1f))); var y = Vector3.Cross(g, x); return On(v) + (x * Cos(Tau * u) + y * Sin(Tau * u)) * (.0050f - .0012f * Sin(PI * v)); }, (_, _) => strap);
+                Sheet(fine ? 6 : 5, fine ? 16 : 10, (u, v) => { var g = Vector3.Normalize(On(v + .01f) - On(v - .01f)); var x = Vector3.Normalize(Vector3.Cross(g, new(.2f, 1, .1f))); var y = Vector3.Cross(g, x); return On(v) + (x * Cos(Tau * u) + y * Sin(Tau * u)) * (.0050f - .0012f * Sin(PI * v)); }, (_, _) => strap);
             }
             yield return new("sandal", new Mesh([.. at], [.. ix]) { Material = Straw }, [foot], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []);
         }

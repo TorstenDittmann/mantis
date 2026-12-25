@@ -32,21 +32,21 @@ static class Mane
         }
         var made = new Strand[seeds.Count]; Parallel.For(0, seeds.Count, i =>
         {
-            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool shorn = cut == Cut.Bare, brief = cut == Cut.Short || shorn, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
-            float left = shorn ? .0016f + .0016f * c : brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
+            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool shorn = cut == Cut.Bare, fringe = Who.Is.Fringe && p.Z > -.062f - .010f * a && Abs(p.X) < .046f + .006f * b, brief = cut == Cut.Short || shorn || fringe, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
+            float left = fringe ? .16f : shorn ? .0016f + .0016f * c : brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
             // Combed up over a pad: high above the brow, wide over the ears, and a little loose at the nape.
             float whole = Vector3.Distance(p, tie) * 1.35f + .001f, pad = cut == Cut.Crown && !loose ? (.017f * Smooth(-.09f, -.03f, p.Z) + .012f * Smooth(.03f, .07f, Abs(p.X)) + .007f * Smooth(-.13f, -.17f, p.Z)) * (.75f + .25f * b) : 0;
             for (int k = 0; k < 90; k++)
             {
-                var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else if (brief) { var whorl = Head.Mm(8, 91, -124); var away = at - whorl; to = at + Vector3.Normalize(away) + new Vector3(0, -.55f, 0) + .8f * new Vector3(Noise(p * 45) - .5f, 0, Noise(p * 45 + new Vector3(3)) - .5f); } else if (!parted) to = tie + new Vector3(0, .004f, .004f); else
+                var n = Out(at); Vector3 to; if (loose) to = at + new Vector3(s * .10f, -1, .12f); else if (brief) { var whorl = fringe ? Head.Mm(0, 96, -150) : Head.Mm(8, 91, -124); var away = at - whorl; to = at + Vector3.Normalize(away) + new Vector3(0, -.55f, 0) + .8f * new Vector3(Noise(p * 45) - .5f, 0, Noise(p * 45 + new Vector3(3)) - .5f); } else if (!parted) to = tie + new Vector3(0, .004f, .004f); else
                 {
                     // From the parting it falls to the side, over the ear, and then back to the cord.
                     float ahead = Smooth(-.112f, -.060f, at.Z); var over = new Vector3(s * .074f, Math.Clamp(at.Y - .035f, .016f, .06f), -.108f); to = Vector3.Lerp(tie, over, ahead * Smooth(-.02f, .02f, at.Y + .025f));
                 }
-                var want = Vector3.Normalize(to - at); want += .22f * (new Vector3(Noise(at * 60 + wave * .02f), Noise(at * 60 + new Vector3(7)), Noise(at * 60 + new Vector3(13))) - new Vector3(.5f)) + (stray || brief ? .3f : .10f) * (new Vector3(Noise(at * 150 + wave), Noise(at * 150 + wave + new Vector3(5)), Noise(at * 150 + wave + new Vector3(9))) - new Vector3(.5f));
+                var want = Vector3.Normalize(to - at); want += .22f * (new Vector3(Noise(at * 60 + wave * .02f), Noise(at * 60 + new Vector3(7)), Noise(at * 60 + new Vector3(13))) - new Vector3(.5f)) + (fringe ? .16f : stray || brief ? .3f : .10f) * (new Vector3(Noise(at * 150 + wave), Noise(at * 150 + wave + new Vector3(5)), Noise(at * 150 + wave + new Vector3(9))) - new Vector3(.5f));
                 float height = d(at); if (!loose || height < .004f) want -= n * Vector3.Dot(want, n); want = Vector3.Normalize(want); go = go == default ? want : Vector3.Normalize(go * .55f + want * .45f); float Step = shorn ? .0006f : .006f; at += go * Step; gone += Step;
-                float hold = layer * (brief ? 1.6f + 1.4f * gone / left : 1) * Smooth(0, .012f, gone) + pad * Pow(Max(0, Sin(PI * Pow(Min(1, gone / whole), .62f))), .8f) + (stray ? .0012f * Sin(Min(1, gone / .12f) * PI) : 0); height = d(at); if (!loose || height < .0015f) at += Out(at) * (Max(hold, .0010f) - height) * (loose ? 1 : .8f); line.Add(at);
-                if ((loose || brief) && gone > left || Vector3.Distance(at, tie) < .020f && !brief) break;
+                float hold = layer * (fringe ? .8f : brief ? 1.6f + 1.4f * gone / left : 1) * Smooth(0, .012f, gone) + pad * Pow(Max(0, Sin(PI * Pow(Min(1, gone / whole), .62f))), .8f) + (stray ? .0012f * Sin(Min(1, gone / .12f) * PI) : 0); height = d(at); if (!loose || height < .0015f) at += Out(at) * (Max(hold, .0010f) - height) * (loose ? 1 : .8f); line.Add(at);
+                if ((loose || brief) && gone > left || fringe && at.Y < .027f + .010f * c || Vector3.Distance(at, tie) < .020f && !brief) break;
             }
             if (!loose && !brief) { var last = line[^1]; var spread = (last - tie) * .30f; line.Add(tie + spread * 1.2f + (cut == Cut.Nape ? new Vector3(0, -.004f, -.002f) : new Vector3(0, .001f, -.004f))); line.Add(tie + spread + (cut switch { Cut.Nape => new Vector3(0, -.014f, -.001f), Cut.Bun => new(0, 0, -.012f), Cut.Crown => new(0, .012f, 0), _ => new(0, .010f, -.006f) })); }
             made[i] = new(Even(line), e, .00017f * Who.Is.Thick * (.7f + .7f * c));
@@ -60,10 +60,10 @@ static class Mane
         bool AtEdge(int i) => i < grown && Thick(all[i].Line[0]) < .93f && all[i].Line[0].Z > -.11f;
         // Only some are kept: first the wide locks, each the one that is farthest from all before it, and then the single hairs that are drawn over them.
         var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : Singles / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
-        var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
+        var pos = new List<Vector3>(); var uv = new List<Vector2>(); foreach (var h in all) for (int k = 0; k < Points; k++) { pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
         // Each point also knows which way is out of the skull, for the wide locks.
         Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { if (turned[i] != default) { n[i] = turned[i]; return; } var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }
-        return new Part("hair", new() { At = [.. pos], Normal = Outward(), Uv = [.. uv], Index = [.. ix] }).On(bone);
+        return new Part("hair", new() { At = [.. pos], Normal = Outward(), Uv = [.. uv], Index = [0, 1, 2] }).On(bone);
     }
     /// <summary>What becomes of the hair behind the cord. Each strand also says which way is out of the bundle.</summary>
     static void Tied(List<Strand> all, List<Vector3> out_, Vector3 tie, Random dice)
@@ -155,14 +155,13 @@ static class Mane
         }
     }
 
-    /// <summary>Brows and lashes: few hairs that move with the skin they grow on.</summary>
+    /// <summary>Brows and lashes: few hairs that move with the skin they grow on. They go into the model as rows of four points, and the game makes them round.</summary>
     public static Part Bristles(Clay clay, Vector3 lift, int bone)
     {
-        var dice = new Random(11); float R(float a, float b) => a + (b - a) * dice.NextSingle(); var d = Oven.Quick(clay); var pos = new List<Vector3>(); var normal = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var root = new List<Vector3>(); var lash = new List<bool>();
+        var dice = new Random(11); float R(float a, float b) => a + (b - a) * dice.NextSingle(); var d = Oven.Quick(clay); var pos = new List<Vector3>(); var uv = new List<Vector2>(); var root = new List<Vector3>(); var lash = new List<bool>();
         void Tube(Vector3[] line, float wide, Vector3 at, bool isLash, float tint)
         {
-            int start = pos.Count; var side = Vector3.Zero; for (int k = 0; k < line.Length; k++) { float t = k / (line.Length - 1f); var way = Vector3.Normalize(line[Math.Min(k + 1, line.Length - 1)] - line[Math.Max(k - 1, 0)]); side -= way * Vector3.Dot(side, way); if (side.LengthSquared() < 1e-6f) side = Vector3.Cross(way, Abs(way.Y) < .9f ? Vector3.UnitY : Vector3.UnitX); side = Vector3.Normalize(side); var up = Vector3.Cross(way, side); for (int j = 0; j < 3; j++) { var n = side * Cos(Tau * j / 3) + up * Sin(Tau * j / 3); pos.Add(line[k] + n * (wide * .5f * (1 - .8f * t * t))); normal.Add(n); uv.Add(new(tint, t)); root.Add(at); lash.Add(isLash); } }
-            for (int k = 0; k + 1 < line.Length; k++) for (int j = 0; j < 3; j++) { int a = start + k * 3 + j, b = start + k * 3 + (j + 1) % 3; ix.AddRange([a, b, b + 3, a, b + 3, a + 3]); }
+            foreach (var p in line) { pos.Add(p); uv.Add(new(tint, wide * 1000)); root.Add(at); lash.Add(isLash); }
         }
         Head.Both(s =>
         {
@@ -178,7 +177,7 @@ static class Mane
                 var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; line[k] = p + (forward * (u - .15f * u * u) + new Vector3(s * (x * .035f + R(-.03f, .03f)), upper ? -.55f + .55f * u : -.35f * u, 0) * u) * l; } Tube(line, upper ? .00013f : .00008f, p, true, dice.NextSingle());
             }
         });
-        var part = new Part("bristles", new() { At = [.. pos.Select(p => p + lift)], Normal = [.. normal], Uv = [.. uv], Index = [.. ix] }).On(bone); for (int i = 0; i < pos.Count; i++) part.Paint[i] = new(lash[i] ? 1 : 0, 0, 0, 1);
+        var part = new Part("bristles", new() { At = [.. pos.Select(p => p + lift)], Normal = [.. pos.Select(_ => Vector3.UnitZ)], Uv = [.. uv], Index = [0, 1, 2] }).On(bone);
         foreach (var (name, by) in Moves.All()) { bool lid = name.StartsWith("eye"); float side = name.EndsWith("Left") ? 1 : -1; var way = new Vector3[pos.Count]; float most = 0; for (int i = 0; i < way.Length; i++) { way[i] = (lash[i] && lid ? Moves.Lash(name, root[i] * 1000, pos[i] * 1000, side) : by(root[i] * 1000)) / 1000; if (way[i].LengthSquared() < 1e-10f) way[i] = default; most = Max(most, way[i].LengthSquared()); } if (most > 1e-7f) part.Shapes.Add((name, way)); }
         return part;
     }

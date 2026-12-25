@@ -47,9 +47,10 @@ internal static class Bathers
         float sway = .04f * Sin(canvas.Time * 1.2f), glow = Homestead.Glow(canvas), strong = Math.Clamp(glow * 1.6f, .30f, 1); Paper.Draw(canvas, Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(Hangs), RenderPass.Color, true, 0, glow * .45f);
         canvas.Lights.Add(LocalLight.Point(Hangs - new Vector3(0, .02f, 0), new Vector3(1, .56f, .25f) * .070f * strong * (1 + .05f * Sin(canvas.Time * 7.1f) + .03f * Sin(canvas.Time * 17)), 6, false) with { Scatter = .14f, Falloff = 1.2f });
         // They stop when one comes close, and it takes them a while to begin again. What they say, and when, is in Sounds/Pool.cs, so that one hears what the lips say.
-        float t = canvas.Time; bool hush = w.Pool.Hush;
+        float t = canvas.Time; bool alone = Tale.Parting.Abroad(w), hush = w.Pool.Hush || alone;
         foreach (var s in Seats)
         {
+            if (s.Id == "tokuji" && alone) continue; // He is still on the road, or he never arrived, and nobody sits in his place.
             var (at, to) = Place(s); var feet = BathYard.On(at.X, at.Y, BathYard.Level + .012f * Sin(t * .9f + s.Edge * 5) * .3f); var way = new Vector3(to.X, 0, to.Y); Vector3? look = null; string? says = null; float since = 0, nod = 0;
             if (s.Id is "toyo" or "tokuji")
             {

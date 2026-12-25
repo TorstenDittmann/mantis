@@ -74,6 +74,17 @@ Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` late
 - Picking, geometry audits and `GpuSkin.Deformed()` use a CPU copy computed only on request. Temporal antialiasing keeps the previous deformed buffer for motion vectors.
 - The CPU mode is the reference. Use it when a game reads deformed vertices every frame.
 
+### Share parts between characters
+
+`part.With(mesh)` returns the same part with another mesh, and shares joints, weights and shapes. Wrap the same arrays to give a second character the same robe in another color without a second copy in memory or on the GPU:
+
+```csharp
+var robe = rig.Parts[0];
+var red = robe.With(new Mesh(robe.Mesh.Vertices, robe.Mesh.Indices) { Material = redCotton });
+```
+
+The mesh can have vertices of its own, such as a shorter hem, as long as there is one for each vertex of the part. What hangs on a single bone, such as a hat or tied hair, needs no skin at all: draw it as an ordinary mesh at the inverse bind matrix times `pose.BoneWorld(bone)` times the placement. That saves its weights and the deformed copies.
+
 ### Skin a crowd in one draw
 
 A pose per person means a draw per person. For hundreds or thousands of people in clips that nobody has to control, skin them in a surface's [vertex function](surface-shaders.md#move-vertices) instead. `SkinPart.Influences` gives the joints and weights of each vertex, as indices into `SkinPart.Palette`.
