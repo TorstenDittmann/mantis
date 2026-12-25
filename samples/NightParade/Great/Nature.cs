@@ -85,4 +85,9 @@ internal sealed class Sign(System.Numerics.Vector3 at, string look, string text,
     public bool Read;
     /// <summary>The dog finds it. Where the scent ends, only eyes help.</summary>
     public bool Scent = true;
+    /// <summary>It says something in words when one looks closer. The others are only there to be seen, and <see cref="Seen"/> counts for how long somebody did.</summary>
+    public bool Spoken => Text != "";
+    public int Seen;
+    /// <summary>Where one looks at it.</summary>
+    public System.Numerics.Vector3 Face => At + new System.Numerics.Vector3(0, Look == "branch" ? 1.6f : .2f, 0);
 }

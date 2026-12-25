@@ -12,12 +12,12 @@ internal sealed class Drums
 
     public void Tick(ProjectGame w)
     {
-        bool fight = w.Rival is { Hostile: true } && w.Chapter is not (Chapter.Litter or Chapter.Judge or Chapter.Page) && w.Hunter.Act != Act.Down && w.Ape.Mood is not (Mood.Flee or Mood.Kneel or Mood.Rest or Mood.Dead);
+        bool fight = w.Rival is { Hostile: true } && w.Chapter is not (Chapter.Litter or Chapter.Judge or Chapter.Page) && w.Hunter.Act != Act.Down && !(w.Ape.Dark && w.Ape.Lift > 1) && w.Ape.Mood is not (Mood.Flee or Mood.Kneel or Mood.Rest or Mood.Dead);
         _since = fight ? _since + 1 : 0; float near = w.Rival is { } foe ? Math.Clamp((11 - Far(foe.Feet, w.Hunter.Feet)) / 7, 0, 1) : 0;
         // A fight has air in the beginning: one hears feet, cloth and breath. They come when it gets close for one of the two.
         bool late = w.Rival != w.Ape || w.Ape.Health - w.Ape.Floor < (Ape.Full - w.Ape.Floor) * .45f || w.Hunter.Health < 45;
         float low = fight && late && _since > 150 ? 1 : 0, high = low * MathF.Max(near, w.Hunter.Health < 45 ? 1 : 0);
-        _low += Math.Clamp(low - _low, -.012f, .02f); _high += Math.Clamp(high - _high, -.006f, .012f);
+        float fall = w.Ape.Dark ? -.05f : -.012f; _low += Math.Clamp(low - _low, fall, .02f); _high += Math.Clamp(high - _high, fall / 2, .012f);
     }
 
     public void Loops(ProjectGame w, AudioLoops loops)

@@ -132,7 +132,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         for (int i = 0; i < Ape.Hurt.Length; i++) Ape.Hurt[i] = (float)(double)from["hurt"]![i]!;
         Ape.Health = (float)(double)from["health"]!;
-        for (int i = 0; i < Trail.Signs.Count; i++) Trail.Signs[i].Read = (bool)from["read"]![i]!;
+        for (int i = 0; i < Trail.Signs.Count; i++) Trail.Signs[i].Read = i < from["read"]!.AsArray().Count && (bool)from["read"]![i]!;
         (Named, Charms, Carried, Camped) = ((int)from["named"]!, (int)from["charms"]!, (int)from["ropes"]!, (bool)from["camped"]!);
         _sprung = Trail.Trick.Read;
         (Spoken, Called, Helped, Stabbed) = ((bool)from["spoken"]!, (int)from["called"]!, (int)from["helped"]!, (bool)from["stabbed"]!);
@@ -310,7 +310,7 @@ public sealed partial class ProjectGame : MenuGame
 
     // ---------------------------------------------------------------- the hands
 
-    internal Sign? Near => Ape.Here || Chapter == Chapter.Free ? null : Trail.Signs.Where(s => !s.Read && Far(s.At, Hunter.Feet) < 2.7f).MinBy(s => Far(s.At, Hunter.Feet));
+    internal Sign? Near => Ape.Here || Chapter == Chapter.Free ? null : Trail.Signs.Where(s => !s.Read && s.Spoken && Far(s.At, Hunter.Feet) < 2.7f).MinBy(s => Far(s.At, Hunter.Feet));
     internal bool Petting => Rival == null && Offer == null && Far(Dog.Feet, Hunter.Feet) < 1.7f && Near == null;
 
     private void Hands(PlayerCommand input)
@@ -359,7 +359,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         sign.Read = true;
         Cue(sign.Look is "camp" or "jar" ? "wood" : "brush", sign.At, .5f);
-        Tell(sign == Trail.Trick ? sign.Text + " ..." : sign.Text, 260);
+        Tell(sign.Text, 260);
         if (sign == Trail.Camp && !Camped)
         {
             Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
@@ -449,6 +449,7 @@ public sealed partial class ProjectGame : MenuGame
                     Dog.Eye = Valley.DeadEnd + new Vector3(12, 0, 3); Dog.Go(Dogs.Warn);
                     // Nobody says what the dog sees. One has to look at it.
                 }
+                if (Trail.Lies.Turned && !_sprung) { Outwitted(); break; }
                 if (Trail.Trick.Read && !_sprung) { _sprung = true; _spring = 70; }
                 if (_spring > 0 && --_spring == 0) { Ape.Floor = Ape.Health - 30; Enter(Chapter.Ambush); Spring(); }
                 if (!Spoken && Far(Hunter.Feet, Valley.Way[12]) < 7)
@@ -483,6 +484,14 @@ public sealed partial class ProjectGame : MenuGame
         Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
     }
 
+    /// <summary>Somebody walked past its trap. It leans too far out of its tree to see where he goes, and comes down with the bough.</summary>
+    private void Outwitted()
+    {
+        _sprung = true; Ape.Floor = Ape.Health - 30; Enter(Chapter.Ambush);
+        var back = Unit(Flat(Valley.DeadEnd - Hunter.Feet)); Ape.Calm(); Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 6.5f), default, Ape.Radius), Scale(back, -1), Mood.Fall); Ape.Down(190);
+        Cue("trunk", Ape.Feet, 1.4f); Cue("bar-break", Ape.Feet, 1.2f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.1f); Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
+    }
+
     private void Sleep()
     {
         Ape.Calm(); Ape.Floor = Ape.Turns;
@@ -515,7 +524,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Embers, 1.3f);
+            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Ground.On(Embers, .3f), 1.3f);
             Ape.IntoTheTrees(); Mark();
         }
         else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }

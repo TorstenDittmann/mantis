@@ -43,7 +43,7 @@ internal sealed class Wake : Hunt
     /// <summary>What one game remembers of a step that runs.</summary>
     internal sealed class Now
     {
-        public Guest? Chiyo; public Guest[] Guests = []; public readonly HashSet<string> Heard = []; public int Quiet = -1, Ticks, Ate = -9999, Ask = -1, Wait, Pick = -1, Stuck, Aside; public bool Lit, Asked, Done; public string Answer = ""; public Vector3 Was;
+        public Guest? Chiyo; public Guest[] Guests = []; public readonly HashSet<string> Heard = []; public int Quiet = -1, Ticks, Ate = -9999, Ask = -1, Wait, Asking = -1, Last, Left = 4, Pick = -1, Stuck, Aside; public int Boy = -1; public bool Lit, Asked, Done; public string Answer = ""; public Vector3 Was;
         public int Eyes => Guests.Count(g => g.Knows && g.Id is not ("kichi" or "suma"));
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -80,7 +80,7 @@ internal sealed class Wake : Hunt
         t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 300; }; c.Sits = false; w.Speak("“Is it dead?”", 100000); n.Asked = true;
         // Whoever goes on without a word has answered too.
         yield return () => { c.Look = w.Hunter.Feet; if (n.Answer == "" && Far(w.Hunter.Feet, spot) > 15) Answer(w, "silent"); return n.Answer != ""; };
-        t = 0; yield return () => ++t > 330; c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("breath", at, .7f); w.Dog.Leave();
+        t = 0; yield return () => ++t > 330; c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("blow", at, 1); w.Dog.Leave();
         t = 0; yield return () => ++t > 80; c.Look = w.Hunter.Feet; if (Far(w.Hunter.Feet, spot) < 12) w.Speak("“I can not come in with you,” she says. “I am supposed to be crying.”", 300);
         t = 0; yield return () => { if (Far(w.Hunter.Feet, spot) < 8) c.Look = w.Hunter.Feet; return Far(w.Hunter.Feet, spot) > 22; };
     }
@@ -112,12 +112,34 @@ internal sealed class Wake : Hunt
         ("tadasuke", "speech", "“... a person of few words,” the headman tries, under his breath. “No. A person of great courage.”"),
         ("gonta", "", "“And if it did not work?” “Eat.”")
     ];
+    /// <summary>What everybody knows about the miller. Two of them can not both be right.</summary>
+    private static readonly (string By, string Whom, string Text)[] Known =
+    [
+        ("genzo", "the smith", "“His wheel turned all summer,” says the smith. “I heard it every night.”"),
+        ("tadasuke", "the headman", "“The stream was dry all summer,” says the headman. “It stands in the book.”"),
+        ("kichi", "the boy", "“It bowed to me,” whispers the boy. “I bowed too. Then it had to go home.”"),
+        ("gonta", "the man at the end", "“He buys cucumbers. He does not like cucumbers.”"),
+        ("sada", "his neighbour", "“His girl says good evening to the water.”"),
+        ("wife", "the mother", "“We fetch our water up here now.”"),
+        ("suma", "Granny Suma", "“His father promised things as well,” says Granny Suma."),
+        ("otama", "the woman with the jug", "“Twice,” says the woman with the jug.")
+    ];
+    private const string Paid = "“You have been paid,” says the headman.", Together = "“It turned,” says the smith. “It was dry,” says the headman.", Boy = "“Then who turned it?” asks the boy.";
+    /// <summary>Whether one has heard both and can now let them hear each other.</summary>
+    private static bool Both(ProjectGame w) => w.Fact("asked.genzo") != "" && w.Fact("asked.tadasuke") == "1" && w.Fact("heard.wheel") == "";
+    private static void Ask(ProjectGame w, string id)
+    {
+        var n = Of(w); n.Last = n.Ticks; var who = n.Guests.First(g => g.Id == id); who.Look = w.Hunter.Feet; w.Cue("cup", who.Feet + new Vector3(0, .5f, 0), .4f);
+        if (Both(w) && id is "genzo" or "tadasuke" && w.Fact("asked." + id) != "") { w.Facts["heard.wheel"] = "1"; n.Boy = n.Ticks + 300; w.Speak(Together, 280); n.Guests.First(g => g.Id == "genzo").Look = n.Guests.First(g => g.Id == "tadasuke").Feet; n.Guests.First(g => g.Id == "tadasuke").Look = n.Guests.First(g => g.Id == "genzo").Feet; return; }
+        // Who took the money has had what there was to have from the headman.
+        bool closed = id == "tadasuke" && w.Fact("wake.pay") == "paid"; n.Left--; w.Facts["asked." + id] = closed ? "paid" : "1"; string text = closed ? Paid : Known.First(k => k.By == id).Text; w.Speak(text, 170 + text.Length * 2);
+    }
     /// <summary>Who says a line at the tables, for the picture of the mouth.</summary>
-    internal static string? Teller(string text) => Talk.FirstOrDefault(t => t.Text == text).By;
+    internal static string? Teller(string text) => text == Paid ? "tadasuke" : text == Boy ? "kichi" : Talk.FirstOrDefault(t => t.Text == text).By ?? Known.FirstOrDefault(t => t.Text == text).By;
     private static Guest[] Everybody() =>
     [
         new("gonta", -4.0f, 2.75f, true, .25f), new("sada", -2.6f, 2.75f, true, .35f), new("otama", -.5f, 2.95f, false), new("genzo", 1.1f, 2.75f, true), new("jinbei", -1.4f, -2.75f, true, 1), new("suma", .6f, -2.75f, true),
-        new("kichi", 2.6f, -1.2f, true), new("wife", 2.4f, 2.75f, true, .15f), new("tadasuke", 4.7f, 1.0f, false, .3f), new("oyuki", -6.6f, 4.3f, false)
+        new("kichi", 1.9f, -1.2f, true), new("wife", 2.4f, 2.75f, true, .15f), new("tadasuke", 4.7f, 1.0f, false, .3f), new("oyuki", -6.6f, 4.3f, false)
     ];
 
     private static IEnumerable<Func<bool>> Feast(ProjectGame w)
@@ -138,7 +160,14 @@ internal sealed class Wake : Hunt
         head.Look = w.Hunter.Feet; w.Speak("“We have already eaten,” says the headman. “All forty mon of it.”", 100000); n.Ask = n.Ticks;
         yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
         t = 0; yield return () => ++t > 420; if (n.Answer == "eighth") { foreach (var g in n.Guests) g.Look = Table(g); n.Guests.First(g => g.Id == "suma").Look = w.Hunter.Feet; }
-        t = 0; yield return () => ++t > 160; w.Dog.Leave(); n.Done = true; if (Far(w.Hunter.Feet, On(0, 0)) < 18) w.Speak("“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”", 340);
+        t = 0; yield return () => ++t > 160; bool near = Far(w.Hunter.Feet, On(0, 0)) < 16; if (near) w.Speak("“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”", 340);
+        // They want to go home, and nobody gets up first. Until then one can ask them, and four answers are all that one gets.
+        if (near)
+        {
+            t = 0; yield return () => ++t > 200; foreach (var g in n.Guests) { g.Goal = null; g.Look = Table(g); } n.Asking = n.Last = n.Ticks;
+            yield return () => Far(w.Hunter.Feet, On(0, 0)) > 17 || n.Ticks - n.Last > (n.Left > 0 ? 1000 : Both(w) ? 900 : 260); n.Asking = -1;
+        }
+        w.Dog.Leave(); n.Done = true;
         t = 0; yield return () => ++t > 260 || Far(w.Hunter.Feet, On(0, 0)) > 40;
         // It is over. One after the other gets up and goes through a door, and in the end somebody stands there who has none.
         var rest = Leaving(w); rest.Clear(); foreach (var g in n.Guests) { g.Goal = null; Leave(g); rest.Add(g); } if (n.Chiyo is { } girl) { girl.Goal = null; Leave(girl); rest.Add(girl); } n.Guests = []; n.Chiyo = null;
@@ -195,8 +224,8 @@ internal sealed class Wake : Hunt
     {
         // Who goes to the mill instead has missed it. They did not wait.
         if (w.Hunter.Feet is var here && Far(here, Isle.Of("mill").At) < 40) { w.Finish(Verdict.None); return; }
-        var n = Of(w); n.Ticks++; n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); Murmur(w, n); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
-        var h = w.Hunter; float eats = n.Ticks - n.Ate < 1100 ? .30f : 1, moves = h.Crouched ? .4f : h.Noise > .7f ? 2.6f : h.Noise > .3f ? 1.25f : .8f;
+        var n = Of(w); n.Ticks++; if (n.Ticks == n.Boy) { w.Speak(Boy, 230); foreach (var g in n.Guests) g.Look = g.Id == "kichi" ? w.Hunter.Feet : n.Guests.First(k => k.Id == "kichi").Feet; n.Last = n.Ticks; } n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); Murmur(w, n); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
+        var h = w.Hunter; float eats = n.Ticks - n.Ate < 1100 ? .30f : 1, moves = (h.Crouched ? .4f : h.Noise > .7f ? 2.6f : h.Noise > .3f ? 1.25f : .8f) * (w.Fact("sandals") != "" ? .6f : 1);
         foreach (var g in n.Guests)
         {
             if (g.Knows) { g.Look = h.Feet; continue; }
@@ -236,6 +265,15 @@ internal sealed class Wake : Hunt
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (n.Guests.Length == 0 || n.Ask >= 0) yield break;
+        if (n.Asking >= 0)
+        {
+            foreach (var (by, whom, _) in Known)
+            {
+                var g = n.Guests.First(x => x.Id == by); bool both = by is "genzo" or "tadasuke" && Both(w); if (Far(g.Feet, w.Hunter.Feet) > 3 || !both && (n.Left <= 0 || w.Fact("asked." + by) != "")) continue;
+                yield return new("wake.ask." + by, g.Feet + new Vector3(0, g.Sits ? .95f : 1.45f, 0), both ? by == "genzo" ? "“The headman says that it was dry.”" : "“The smith says that it turned.”" : "Ask " + whom + " about the miller", x => Ask(x, by)) { Reach = 2.5f };
+            }
+            if (Name(w) != "") yield break;
+        }
         if (n.Quiet < 0 && n.Ate < 0) yield return new("wake.eat", Seat, "Sit down and eat", g => { Of(g).Ate = Of(g).Ticks; g.Facts["wake.ate"] = "1"; g.Hunter.Health = MathF.Min(100, g.Hunter.Health + 40); g.Cue("wood", Seat, .4f); g.Tell("It is still warm.", 140); }) { Reach = 2.3f };
         if (Name(w) == "") yield return new("wake.name", Board, "Write your name on it", g => { g.Unroll(); g.Focus = 0; }) { Reach = 2.4f };
         else if (w.Fact("wake.board") == "") yield return new("wake.board", Board, "Take it along", g => { g.Facts["wake.board"] = "1"; g.Cue("wood", Board, .8f); Hush(g); }) { Reach = 2.4f };
@@ -291,6 +329,14 @@ internal sealed class Wake : Hunt
         if (n.Pick < 0) n.Pick = (int)(random.Value() * 3.999f);
         if (Asks(w)) { var says = Sayings(w); if (n.Asked && n.Pick == 3) return Go(On(0, 0), true); return Press(says[n.Pick % says.Length].Press & (Interact | Reload | Use)); }
         if (w.Fact("hunt.wake") == "road") return n.Answer != "" || w.Fact("wake.told") != "" ? n.Lit && n.Answer != "silent" ? default : Go(On(0, 0), true) : Far(h.Feet, n.Chiyo?.Feet ?? Lantern) > 4 ? Go(n.Chiyo?.Feet ?? Lantern, true) : Look((n.Chiyo?.Feet ?? Lantern) + new Vector3(0, 1.2f, 0), default);
+        if (n.Asking >= 0 && !n.Done)
+        {
+            // Whoever listens well asks the boy and the two who can not both be right. Others ask whom they stand beside, and go.
+            if (w.VoiceTicks > 40) return default; bool Open(string id) => n.Left > 0 && w.Fact("asked." + id) == "" && n.Guests.Any(g => g.Id == id && Far(g.Feet, On(0, 0)) < 11);
+            string? next = Both(w) ? Far(h.Feet, n.Guests.First(g => g.Id == "genzo").Feet) < Far(h.Feet, n.Guests.First(g => g.Id == "tadasuke").Feet) ? "genzo" : "tadasuke" : skill < .5f && n.Left < 3 ? null : skill < .5f ? n.Guests.Where(g => Known.Any(k => k.By == g.Id) && Open(g.Id)).MinBy(g => Far(g.Feet, h.Feet))?.Id : ((string[])["kichi", "genzo", "tadasuke", "suma", "gonta", "otama"]).FirstOrDefault(Open);
+            return next == null ? default : Use_("wake.ask." + next, n.Guests.First(g => g.Id == next) is var who ? who.Feet + new Vector3(0, who.Sits ? .95f : 1.45f, 0) : default);
+        }
+        if (n.Quiet < 0 && w.Fact("sandals") == "" && Far(h.Feet, On(0, 0)) > 15) return Use_("road.sandals", Offering.At + new Vector3(0, .12f, 0));
         if (n.Done) return default; if (n.Quiet >= 0 || n.Guests.Length == 0) return Far(h.Feet, On(0, 0)) > 12 ? Go(On(0, 0), true) : default;
         // A careful guest eats, listens, writes a name and only then thanks the headman. A careless one runs in.
         if (skill < .5f) return Use_("wake.headman", n.Guests.First(g => g.Id == "tadasuke").Feet + new Vector3(0, 1.45f, 0));
