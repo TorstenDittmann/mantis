@@ -1,5 +1,5 @@
 // The skin, eyes, nose and mouth of a dog. Vertex color: x dark of a common coat, y Juno's patches, z what it is, w 0 at the rim of an eye.
-//   instance: x the coat (0 is Juno), y how wet with blood, z how much snow lies in the fur, w a number of its own
+//   instance: x the coat (0 is Juno), y how wet with blood below the point and before it how frightened in eighths, z how much snow lies in the fur, w a number of its own
 vec3 coat(float k, vec2 m) {
     vec3 pale, dark;
     if (k < .5) return mix(mix(vec3(.56, .52, .455), vec3(.25, .105, .040), smoothstep(.40, .46, m.y)), vec3(.030, .024, .021), smoothstep(.54, .60, m.y));
@@ -9,16 +9,19 @@ vec3 coat(float k, vec2 m) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     s.alpha = 1.;
-    float t = floor(i.color.z + .5), k = i.instance.x; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 c = coat(k, i.color.xy) * .72; c = mix(vec3(.008, .007, .007), c, clamp(i.color.w, 0., 1.)); float gum = smoothstep(.0, .5, -i.color.x); c = mix(c, vec3(.10, .032, .030), gum); float rough = mix(mix(.35, .85, clamp(i.color.w, 0., 1.)), .28, gum); s.scatter = vec3(0.);
+    float dread = floor(i.instance.y) / 8., blood = fract(i.instance.y); float t = floor(i.color.z + .5), k = i.instance.x; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 c = coat(k, i.color.xy) * .72; c = mix(vec3(.008, .007, .007), c, clamp(i.color.w, 0., 1.)); float gum = smoothstep(.0, .5, -i.color.x); c = mix(c, vec3(.040, .015, .014), gum); float rough = mix(mix(.35, .85, clamp(i.color.w, 0., 1.)), .28, gum); s.scatter = vec3(0.);
     if (t > 3.5) { c = vec3(.62, .57, .46); rough = .25; }
-    else if (t > 2.5) { c = i.color.w > 1.2 ? vec3(.42, .115, .105) : vec3(.10, .032, .030); rough = .28; }
+    else if (t > 2.5) { c = i.color.w > 1.2 ? vec3(.30, .095, .088) : vec3(.055, .020, .019); rough = .28; }
     else if (t > 1.5) {
-        // The eye looks ahead and a little out. Juno's right one is pale blue, and so are both of some others.
-        vec2 e = i.color.xy * 2. - 1.; float side = i.color.w > .5 ? 1. : -1.; float r = length(e - vec2(side * .34, .05)); vec3 iris = k < .5 ? (side > 0. ? vec3(.30, .52, .66) : vec3(.20, .075, .018)) : i.instance.w > .7 ? vec3(.30, .50, .62) : vec3(.19, .080, .020);
-        iris *= .75 + .8 * noise2(vec2(atan(e.y, e.x) * 9., r * 5.)); c = mix(iris, vec3(.09, .075, .065), smoothstep(.76, .86, r)); c = mix(c, vec3(.003), 1. - smoothstep(.29, .35, r)); c = mix(c, vec3(.006), smoothstep(.62, .76, r) * (1. - smoothstep(.82, .92, r)) * .8); rough = .045;
+        // One sees an almond of it between dark lids. x runs to the outer corner, which stands higher. Juno's right eye is pale blue, and so are both of some others.
+        vec2 e = i.color.xy * 2. - 1.; vec2 q = vec2(e.x * .966 + e.y * .259, e.y * .966 - e.x * .259); float w = clamp(1. - q.x * q.x / .74, 0., 1.); float open = min((.60 + .08 * dread) * pow(w, .75) - q.y, q.y + .46 * pow(w, .85));
+        float r = length(e - vec2(mix(-.10, -.20, dread), mix(.05, .0, dread))) / .60; vec3 iris = k < .5 ? (i.color.w > .5 ? vec3(.26, .44, .55) : vec3(.070, .028, .010)) : i.instance.w > .7 ? vec3(.25, .42, .52) : vec3(.072, .033, .012);
+        iris *= (.70 + .7 * noise2(vec2(atan(e.y, e.x) * 9., r * 5.))) * mix(1.25, .55, smoothstep(.45, .95, r)); float wide = mix(.44, .60, dread); c = mix(iris, vec3(.002), 1. - smoothstep(wide - .05, wide + .04, r));
+        c = mix(c, mix(vec3(.055, .038, .030), vec3(.20, .165, .145), dread * smoothstep(1.05, 1.25, r)), smoothstep(.92, 1.06, r)); c = mix(c, vec3(.10, .035, .028), smoothstep(-.62, -.74, q.x)); rough = .05;
+        float lid = 1. - smoothstep(-.015, .035, open); c = mix(c * smoothstep(-.02, .30, open + .12), vec3(.012, .010, .009), lid); rough = mix(rough, .55, lid);
     }
-    else if (t > .5) { c = vec3(.013, .011, .011) * (.7 + .6 * noise2(i.uv * 900.)); rough = .33; if (i.color.w > 1.5) { vec2 e = i.color.xy * 2. - 1.; float hole = smoothstep(1., .55, length((vec2(abs(e.x) - .47 + .25 * e.y, e.y + .12)) / vec2(.20, .34))) + smoothstep(.07, .02, abs(e.x)) * smoothstep(.15, -.2, e.y); c = mix(vec3(.016, .013, .013) * (.55 + .8 * noise2(i.uv * 1500.)), vec3(.001), clamp(hole, 0., 1.)); rough = mix(.36, .9, clamp(hole, 0., 1.)); } }
+    else if (t > .5) { c = vec3(.013, .011, .011) * (.7 + .6 * noise2(i.uv * 900.)); rough = .66; if (i.color.w > 1.5) { vec2 e = i.color.xy * 2. - 1.; float hole = smoothstep(1., .55, length((vec2(abs(e.x) - .47 + .25 * e.y, e.y + .12)) / vec2(.20, .34))) + smoothstep(.16, .05, abs(e.y - .02 - .30 * (abs(e.x) - .5))) * smoothstep(.40, .52, abs(e.x)) + smoothstep(.07, .02, abs(e.x)) * smoothstep(.25, -.1, e.y); c = mix(vec3(.016, .013, .013) * (.55 + .8 * noise2(i.uv * 1500.)), vec3(.001), clamp(hole, 0., 1.)); rough = mix(.62, .95, clamp(hole, 0., 1.)); } }
     else { float snow = i.instance.z * smoothstep(-.1, .7, n.y); c = mix(c, vec3(.75, .78, .82), snow); }
-    c = mix(c, vec3(.10, .006, .004), t < .5 ? i.instance.y * smoothstep(.45, .6, noise2(i.uv * 14.)) : 0.);
-    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; bool eye = t > 1.5 && t < 2.5; s.occlusion = eye ? mix(.8, .15, smoothstep(.45, .85, i.color.y)) : 1.; s.specular = eye ? mix(1., .35, smoothstep(.35, .75, i.color.y)) : 1.; s.alpha = 1.;
+    c = mix(c, vec3(.10, .006, .004), t < .5 ? blood * smoothstep(.45, .6, noise2(i.uv * 14.)) : 0.);
+    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; bool eye = t > 1.5 && t < 2.5; s.occlusion = eye ? mix(.8, .15, smoothstep(.45, .85, i.color.y)) : 1.; s.specular = eye ? mix(1., .35, smoothstep(.35, .75, i.color.y)) : t > .5 && t < 1.5 ? .45 : 1.; s.alpha = 1.;
 }
