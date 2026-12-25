@@ -146,7 +146,7 @@ internal sealed class Ferry
 
     // ---------------------------------------------------------------- what the hands can do
 
-    private static bool Soaked(ProjectGame w) => w.Hunter.Wet > .1f || Air.Over(w, w.Hunter.Feet).Rain > .12f;
+    private static bool Soaked(ProjectGame w) => w.Hunter.Wet > .1f || Air.Over(w, w.Hunter.Feet).Rain > .12f && Umbrellas.Shelter(w) < .9f;
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (n._world == null || n._steps > 0) yield break; var eyes = w.Hunter.Feet; var man = n.To(new(n._x, 1.45f, n._z)); int j = n.East ? -1 : 1;
