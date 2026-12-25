@@ -27,6 +27,7 @@ internal static class BathYard
     private static float Edge(float a) => 1 + .10f * Sin(a * 2 + .7f) + .07f * Sin(a * 3 + 2) + .04f * Sin(a * 5);
     private const float Wide = 3.7f, Deep = 2.7f;
     private static Vector2 Rim(float a, float out_ = 0) => Pool + new Vector2(Cos(a) * (Wide * Edge(a) + out_), Sin(a) * (Deep * Edge(a) + out_));
+    internal static Vector2 Edge_(float a) => Rim(a);
     /// <summary>Metres from the water of the pool. Below zero in it.</summary>
     public static float FromPool(float x, float z) { var d = new Vector2(x, z) - Pool; float a = Atan2(d.Y / Deep, d.X / Wide), r = Sqrt(d.X * d.X / Wide / Wide + d.Y * d.Y / Deep / Deep); return (r - Edge(a)) * (Wide + Deep) / 2; }
 

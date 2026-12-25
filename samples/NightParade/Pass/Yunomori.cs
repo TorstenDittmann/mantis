@@ -110,7 +110,7 @@ internal static class Yunomori
 
     private static readonly Lazy<(Mesh[] Near, Mesh[] Fine, Mesh Snow, Mesh Floor, Mesh Street, Mesh Water, Mesh Thaw)> Yard = new(() =>
     {
-        Maker m = new(), fine = new(); var snow = new Snow(); BathYard.Stones(m, fine, snow); BathYard.Rail(m, fine, snow); BathYard.Fence(m, snow); BathYard.Fireplace(m, fine, snow); BathYard.Prints(snow); Street.Make(m, fine, snow);
+        Maker m = new(), fine = new(); var snow = new Snow(); BathYard.Stones(m, fine, snow); BathYard.Rail(m, fine, snow); BathYard.Fence(m, snow); BathYard.Fireplace(m, fine, snow); Bathers.Logs(m); Bathers.Cane(m); BathYard.Prints(snow); Street.Make(m, fine, snow);
         // The porch and the vent carry snow as well.
         snow.At = Bath.Value.At.Place * Matrix4x4.CreateTranslation(-On(0, 0)); const float z = 3.6f; float under(float x, float _) => Top + .02f - Sqrt(x * x + .06f) * (Top - Eave) / Half; snow.Load(-Half - .10f, Half + .10f, z - .1f, z + Reach + .55f, under, .40f, 1010); float y = Bath.Value.Roof(0) + 1.16f; snow.Load(-1.72f, 1.72f, -1.02f, 1.02f, (_, q) => y - Sqrt(q * q + .02f) * .47f, .26f, 1020);
         return (m.Done(), fine.Done(), snow.Done(), BathYard.Floor(), BathYard.Street(), BathYard.Water(), BathYard.Thaw());
@@ -184,7 +184,7 @@ internal static class Yunomori
     public static Vector3 Isaku => BathYard.Stand(-9.15f, -15.2f);
     private static void People(Canvas canvas, ProjectGame game)
     {
-        if (game.Hour is < 15 or > 21.5f) return; var old = Isaku; var child = BathYard.Stand(-5.62f, -10.2f); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), child + new Vector3(0, 1.0f, 0))); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), towel + new Vector3(0, .1f, .55f), Holds: true));
+        Bathers.Draw(canvas, game); if (game.Hour is < 15 or > 21.5f) return; var old = Isaku; var child = BathYard.Stand(-5.62f, -10.2f); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), child + new Vector3(0, 1.0f, 0))); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), towel + new Vector3(0, .1f, .55f), Holds: true));
         if (Folk.People.Has("koyuki") && canvas.Sees(child, 2, 60)) Soup.Draw(canvas, Matrix4x4.CreateTranslation(0, .006f, .05f) * Folk.People.Held("koyuki"), RenderPass.Color);
     }
 }

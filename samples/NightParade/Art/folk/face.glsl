@@ -34,6 +34,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Deep in the folds light has been red several times.
     s.baseColor = color * mix(vec3(.84, .73, .68), vec3(1.), smoothstep(.0, .75, open)) * mix(.06, 1., smoothstep(.02, .30, open));
     s.roughness = clamp(shape.b + .05 * h - .03 + hair * .2, .14, 1.);
+    // Steam settles on a face, most on brow, nose and cheeks.
+    s.roughness = mix(s.roughness, .33 + .16 * noise2(i.uv * 60.), moist.x * smoothstep(.2, .7, open) * (1. - .7 * hair));
     s.metallic = 0.;
     // Behind the teeth it is dark: no sky shines there.
     float deep = smoothstep(.22, .04, open);
