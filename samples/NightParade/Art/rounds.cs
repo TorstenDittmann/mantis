@@ -173,6 +173,19 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["coldfire"])
+{
+    // The fire without smoke: what each of six players says, and what is kept of it.
+    int bad = 0;
+    foreach (string how in new[] { "truth", "unseen", "bowls", "lie", "silent", "blade" })
+    {
+        var w = new ProjectGame { Staged = "coldfire:" + how + "@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Hounds.ColdfireGuide(how); int over = 0; bool sat = false; string face = MantisProject.Hounds.Coldfire.Face(w);
+        for (int i = 0; i < 60 * 60; i++) { w.StepCommand(guide.Press(w)); sat |= w.Hunter.Seated; if (over == 0 && MantisProject.Hounds.Coldfire.Of(w).Now == MantisProject.Hounds.Coldfire.Does.Gone) over = i; }
+        string told = w.Fact("fox.told"); bool right = over > 0 && told == (how == "unseen" ? "" : how) && w.Fact("fox.day") == (how == "unseen" ? "" : "1") && sat == (how != "blade") && !w.Hunter.Seated && !w.Dog.Lies && w.Hunter.Health == 100; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} meets {face}, over after {over / 60} s, kept '{told}', sat {sat}, dog {w.Dog.Mood}, {MantisProject.Hounds.Coldfire.Of(w).Now}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["vixen"])
 {
     // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.
