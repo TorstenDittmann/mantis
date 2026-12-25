@@ -34,7 +34,7 @@ internal sealed class PondPicture
             _water.Step();
         }
         // Still water is a mirror of what stands around it: without the trees in it, it would only be a hole full of sky.
-        if (Vector3.Distance(canvas.Eye, MillPond.Middle) < 48 && canvas.Scene.LiveReflections.Count == 0 && (k?.Risen ?? 0) is var up_ && (up_ < .08f ? Mirror : up_ > .34f ? High : null) is { } mirror) canvas.Scene.LiveReflections.Add(mirror);
+        if (Vector3.Distance(canvas.Eye, MillPond.Middle) < 48 && canvas.Scene.LiveReflections.Count == 0) canvas.Scene.LiveReflections.Add((k?.Risen ?? 0) < .20f ? Mirror : High);
         var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
         for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : MillPond.Level) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
@@ -71,8 +71,8 @@ internal sealed class PondPicture
     }
 
     private static LiveReflection Mirror => field ??= LiveReflection.Floor(MillPond.Middle, new(14, .45f, 14), 1, 512);
-    // A mirror stands at one height. While the water climbs, it has waves and shows nothing.
-    private static LiveReflection High => field ??= LiveReflection.Floor(MillPond.Middle + new Vector3(0, MillPond.Flood, 0), new(18, .2f, 18), 1, 512);
+    // A mirror stands at one height. While the water climbs, the nearer one of two serves: it is a hand too high or too low, and waves hide that.
+    private static LiveReflection High => field ??= LiveReflection.Floor(MillPond.Middle + new Vector3(0, MillPond.Flood, 0), new(18, .28f, 18), 1, 512);
     /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
     private static Mesh Wet => field ??= Soaked(0);
     private static Mesh WetHigh => field ??= Soaked(MillPond.Flood);

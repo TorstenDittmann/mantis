@@ -27,7 +27,7 @@ internal static class Show
         Folk.Likeness.Shows();
         Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add();
         Homes.Matter.Shown();
-        DogShape.Shows();
+        DogShape.Shows(); Tale.Kawauso.Shows_();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
         Great.ApeShow.Show();
     }

@@ -128,6 +128,6 @@ internal static class Valley
     {
         float off = Near(p).Off;
         return off < 1.9f || Far(p, Litter) < 12 || Far(p, Den) < DenRadius + 4 || Far(p, Camp) < 5 || Far(p, Cave) < 9
-            || off < 60 && MathF.Abs(p.Z - StreamZ) < 4 || Far(p, DeadEnd) < 3.6f || Hounds.Flocks.Clear(p) || Ground.SegmentFar(p, Way[8], DeadEnd) < 1.8f;
+            || off < 60 && MathF.Abs(p.Z - StreamZ) < 4 || Far(p, DeadEnd) < 3.6f || Hounds.Flocks.Clear(p) || Hounds.Trail.Aside(p) < 1.9f || Ground.SegmentFar(p, Way[8], DeadEnd) < 1.8f;
     }
 }
