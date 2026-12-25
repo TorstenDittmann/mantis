@@ -25,18 +25,21 @@ internal static partial class Travellers
         /// <summary>There and back on one day.</summary>
         public bool Round { get; init; }
         public float Late { get; init; } = 1.2f;
+        /// <summary>Where the way ends if not in the middle of the place, as before a gate.</summary>
+        public Vector3? End { get; init; }
         /// <summary>Who walks behind somebody else, how far, and on which side.</summary>
         public string? Behind { get; init; }
-        private readonly Lazy<(Vector3[] Points, float[] Along)> _way = new(() => Lay(Beds, Isle.Of(From).At, Isle.Of(To).At));
-        public float Length => _way.Value.Along[^1];
+        private (Vector3[] Points, float[] Along)? _laid;
+        private (Vector3[] Points, float[] Along) Laid => _laid ??= Lay(Beds, Isle.Of(From).At, End ?? Isle.Of(To).At);
+        public float Length => Laid.Along[^1];
         public Vector3 On(float s)
         {
-            var (points, along) = _way.Value; s = Math.Clamp(s, 0, along[^1]); int i = Array.BinarySearch(along, s); if (i < 0) i = ~i; i = Math.Clamp(i, 1, along.Length - 1);
+            var (points, along) = Laid; s = Math.Clamp(s, 0, along[^1]); int i = Array.BinarySearch(along, s); if (i < 0) i = ~i; i = Math.Clamp(i, 1, along.Length - 1);
             float l = along[i] - along[i - 1]; return l < 1e-4f ? points[i] : Mix(points[i - 1], points[i], (s - along[i - 1]) / l);
         }
         /// <summary>Which way the road goes there. Over a few metres, so that nobody turns on the spot at a corner.</summary>
         public Vector3 Way(float s) => Unit(Flat(On(s + 1.6f) - On(s - 1.6f)));
-        public float Near(Vector3 p) => Onward.On(_way.Value.Points, p).S;
+        public float Near(Vector3 p) => Onward.On(Laid.Points, p).S;
 
         // The hours of a day as a line with corners: when, and how far then.
         private (float Hour, float S)[]? _day;
@@ -71,14 +74,17 @@ internal static partial class Travellers
         }
     }
 
+    /// <summary>Before the gate of the monastery, two steps from the threshold.</summary>
+    private static readonly Vector3 Gate = new(-489.3f, 0, -144.7f);
+
     // The roads of the island, see Isle: 1 den to Momiji, 2 to the monastery, 3 to the mill, 4 Momiji to Amagaura, 5 to the pass, 6 to the drowned temple, 7 Amagaura to Tokowa, 8 to the roots, 9 to Yunomori, 10 to the castle, 11 up the dark mountain.
     internal static readonly Goer[] All =
     [
         new("tazu", "Tazu", [-4], "salt", "momiji", 7, 1.10f, [("foxgate", .5f)], true),
         new("jiro", "Jiro", [-4], "salt", "momiji", 7, 1.10f, [("foxgate", .5f)], true) { Behind = "tazu" },
         new("kinu", "Kinu", [-7], "tokowa", "amagaura", 6.5f, 1.20f, [("tea", .6f), ("umbrellas", .3f)], true),
-        new("doan", "Doan", [-4, 2], "amagaura", "monastery", 6, 1.0f, [("fireflies", .3f), ("momiji", .5f)], true),
-        new("ine", "Ine", [-4, 2], "amagaura", "monastery", 6, 1.0f, [("fireflies", .3f), ("momiji", .5f)], true) { Behind = "doan" },
+        new("doan", "Doan", [-4, 2], "amagaura", "monastery", 6, 1.0f, [("fireflies", .3f), ("momiji", .5f)], true) { End = Gate },
+        new("ine", "Ine", [-4, 2], "amagaura", "monastery", 6, 1.0f, [("fireflies", .3f), ("momiji", .5f)], true) { Behind = "doan", End = Gate },
         // The hunter walks at 3.3 metres in a second and runs at 5.9, so whoever runs for a living must be faster than a walk.
         new("matahachi", "Matahachi", [4, 7], "momiji", "tokowa", 9, 4.4f, []) { Round = true, Late = .3f },
         new("sakubei", "Sakubei", [-11, 7], "firstgate", "terraces", 12.5f, .82f, []) { Late = .6f },
