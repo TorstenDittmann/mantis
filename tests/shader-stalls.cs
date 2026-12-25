@@ -211,7 +211,17 @@ foreach (bool startsMoving in new[] { false, true })
         return scene;
     }
     host.Prepare(Walk(startsMoving, 0));
-    host.BuildPrepared(wait: true);
+    // Change the number of threads while they build. Every pipeline still comes out once.
+    int usual = host.PipelineThreads, planned = host.PendingPipelines, turn = 0;
+    Expect(usual == Math.Clamp(Environment.ProcessorCount / 2, 1, 4), $"{usual} threads build by default.");
+    while (host.BuildPrepared() > 0)
+    {
+        host.PipelineThreads = turn++ % 3 == 0 ? 8 : 1;
+        Thread.Sleep(20);
+    }
+    host.PipelineThreads = 0;
+    Expect(host.PipelineThreads == usual && host.BuiltPipelines.Count(b => b.Prepared) == planned,
+        $"{host.BuiltPipelines.Count(b => b.Prepared)} of {planned} pipelines built, {host.PipelineThreads} threads.");
     host.Draw(menu);
     Quiet(host, $"Terrain that {(startsMoving ? "stops" : "starts")} changing its grids", () =>
     {

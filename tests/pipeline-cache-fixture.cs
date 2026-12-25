@@ -186,7 +186,7 @@ internal static partial class Program
 #else
     // Arguments: width, height, the cache folder or "off", and the sessions an unused entry survives. Prints one
     // line when the host opens, one per step and the totals. Each step draws its first frame timed, then a second
-    // frame saved as <step>.png. A fifth argument prepares every step first.
+    // frame saved as <step>.png. Further arguments: "prepare" prepares every step first and "compact" packs the vertices.
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]);
@@ -198,7 +198,8 @@ internal static partial class Program
         var p = host.Pipelines;
         Console.WriteLine(JsonSerializer.Serialize(new Opened(Stopwatch.GetElapsedTime(open).TotalMilliseconds, p.Enabled,
             p.Loaded, p.Pruned, p.Warmed, p.WarmMs, p.Invalidated, p.Directory), ProbeJson.Default.Opened));
-        if (args.Length > 4)
+        host.CompactGeometry = args.Contains("compact");
+        if (args.Contains("prepare"))
         {
             for (int step = 0; step < _fixture.Effects.Length; step++) host.Prepare(Build(step, 0));
             if (host.BuildPrepared(wait: true) != 0) throw new InvalidOperationException("Pipelines are left to build.");
