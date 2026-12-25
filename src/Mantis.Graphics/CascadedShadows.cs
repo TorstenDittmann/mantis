@@ -90,7 +90,9 @@ public partial class GpuHost
         _weather.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8);
         bool main = view == null && _reflectionHistory != 0;
         bool traces = main && pass is RenderPass.Color or RenderPass.Transparent;
-        _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color, traces);
+        _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color, traces,
+            // A resolved depth holds the nearest sample, and the others may still show what is behind it.
+            view == null && pass == RenderPass.Color && _worldDepthReady && _sceneDepth != 0 && _multisampleDepth == 0);
         _awaitsHistory = traces && _reflections is { Requested: true, Tracing: false };
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
         int live = _fragmentData.Length - LiveReflection.Floats, snow = live - WeatherBuffer.SnowFloats, smoke = snow - SmokeShadowBuffer.Floats;

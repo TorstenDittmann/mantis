@@ -130,7 +130,34 @@ if (args is ["tokowa"])
     Is("in by the north road and out by the others", Goes(At(-18, -56), At(-14, -42), At(-2, -5), At(1, 0), At(48, 6.2f)) && Goes(At(1, 0), At(38, 32))); foreach (string who in MantisProject.White.Tokowa.Folk_) Is($"one gets to {who}", Goes(At(1, -1), At(-4, -5), At(-12, -4), MantisProject.White.Neighbours.Handles(g).First(x => x.Id == "talk." + who).At is var m ? who is "sen" ? At(-15.6f, 3) : who is "umeno" ? At(7.6f, -15) : who is "kyubei" ? At(-18.5f, -13) : Ground.On(m) + new Vector3(1.2f, 0, 0) : default));
     return bad;
 }
+// The doll bridge on foot: over it and back, down to the water and up again, the coat on the doll or beside it, and the head that turns behind one's back.
+if (args is ["dolls"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = Isle.Of("dolls").At; Vector3 At(float x, float z) => Ground.On(o + new Vector3(x, 0, z));
+    void Step(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+    (bool There, float High) Goes(params Vector3[] way) { var p = Ground.On(way[0]); float high = -99; foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 1500) { p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (MathF.Abs(p.Z - o.Z) < 1) high = MathF.Max(high, p.Y); } if (n >= 1500) { Console.WriteLine($"stuck at {p - o:F2} on the way to {to - o:F2}"); return (false, high); } } return (true, high); }
+    var over = Goes(At(0, 22), At(0, 0), At(0, -22)); Is($"over the bridge to the north, {over.High:F2} m high in the middle, the water at {MantisProject.White.Brook.Level(o.X, o.Z):F2}", over.There && over.High > MantisProject.White.Brook.Level(o.X, o.Z) + 2); var back = Goes(At(0, -22), At(0, 0), At(0, 22)); Is("and back", back.There && back.High > over.High - .1f);
+    Is("nobody walks through the rail", !Goes(At(0, 22), At(0, 0) , At(6, 0)).There); Is("beside the bridge down to the water and up on the other side", Goes(At(9, 14), At(9, 0), At(9, -14)).There);
+    foreach (bool worn in (bool[])[true, false])
+    {
+        var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{o.X},{o.Z + 24},0@10") }; g.Reset(); Step(g, 200); void Go(float x, float z) { g.Hunter.Feet = g.Hunter.FeetBefore = At(x, z); Step(g, 12); } Handle? Hand(string id) => MantisProject.White.Dolls.Handles(g).FirstOrDefault(h => h.Id == id);
+        Go(1.6f, 9.6f); Is("the coat is in reach", Hand("dolls.take") is { } h && Vector3.Distance(h.At, g.Hunter.Eyes) < h.Reach); Hand("dolls.take")!.Use(g); g.Hunter.Feet = g.Hunter.FeetBefore = At(-.6f, -4.3f) with { Y = over.High }; Step(g, 40); Console.WriteLine($"stands at {g.Hunter.Feet - o:F2}"); foreach (string own in (string[])["dolls.wear", "dolls.lay"]) Is($"{Hand(own)?.Text}", Hand(own) is { } b && Vector3.Distance(b.At, g.Hunter.Eyes) < b.Reach);
+        Hand(worn ? "dolls.wear" : "dolls.lay")!.Use(g); Step(g, 5); Is($"the coat is {g.Fact("dolls.coat")}: {g.Line}", g.Fact("dolls.coat") == (worn ? "worn" : "laid") && !MantisProject.White.Dolls.Handles(g).Any() && g.Line != "" == worn); Is("on the bridge it still looks at the water", g.Fact("dolls.turned") == ""); Go(0, -30); Is("from the other side it looks back", g.Fact("dolls.turned") == "1" && g.Fact("dolls.from") == "s");
+    }
+    return bad;
+}
 // The night of the guest who asks for cold water, by three kinds of players: nobody holds his breath (.2), somebody only holds it (.5), it is bait (.9). From the search on (signs) or only the fight.
+// The lord's hall behind it, before the hunt: every way between the posts, each basin, and what can be read and heard.
+if (args is ["hall"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } var o = MantisProject.Pass.Castle.Hall; Vector3 At(float x, float z) => o + new Vector3(x, 0, z);
+    void Goes(string what, params Vector3[] way) { var p = way[0]; foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 2500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 2500) { Is($"{what}: stuck at {p - o:F2} on the way to {to - o:F2}", false); return; } } Is($"{what}, at height {p.Y - o.Y:F2}", MathF.Abs(p.Y - o.Y) < .05f); }
+    Goes("up the middle", At(0, 15), At(0, -9)); Goes("behind the posts and round all of it", At(0, 11), At(-10, 11), At(-10, -14.5f), At(-6, -15.5f), At(-5.4f, -8), At(5.4f, -8), At(6, -15), At(10.5f, -14), At(10, 11), At(0, 11)); foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 4; i++) Goes($"between two posts, {s} {i}", At(s * 4, -10.2f + 6.8f * i + 1.4f), At(s * 10, -10.2f + 6.8f * i + 1.4f));
+    var g = new ProjectGame { Staged = "place:castle@12" }; g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default);
+    void Use(string id, Vector3 from) { g.Hunter.Feet = g.Hunter.FeetBefore = from; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = MantisProject.Pass.Castle.Handles(g).FirstOrDefault(h => h.Id == id); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"{id} from {far:0.0} m: {h?.Text}", h != null && far < h.Reach); if (h == null) return; h.Use(g); for (int i = 0; i < 90; i++) g.StepCommand(default); if (g.LineTicks > 0) Console.WriteLine("    " + g.Line); }
+    var basins = MantisProject.Pass.Castle.Basins; for (int i = 0; i < basins.Length; i++) Use("castle.basin" + i, o + basins[i] + new Vector3(basins[i].X < 0 ? 1.1f : -1.1f, 0, 0)); Is("all of them burn", g.Fact("castle.fires").Length == 6); Use("castle.letter", At(2.9f, -11.2f)); Use("castle.small", At(11.7f, -11)); Use("castle.small", At(11.7f, -11));
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 // The castle in the ice on foot: over the dam, through the gate, to each of the four and up to the door. What one takes out of the air, and who sits at the fire afterwards.
 if (args is ["castle"])
 {

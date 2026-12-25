@@ -197,6 +197,8 @@ internal static class Layers
         // Off the roads: see Island/Finds.
         On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });
         On("little-knock", new Layer("little_knock", .9f, 1.6f, 14), new Layer("walker_gasp", .7f, 1.8f, 12) { After = .75f, Pitch = 1.75f }, new Layer("lamp_out", .9f, 2, 12) { After = 1.15f, Pitch = 1.6f }); On("straw-turn", new Layer("straw_turn", 1, 6, 55) { Vary = .06f, Hush = .3f }); On("straw", new Layer("straw", .8f) { Close = true, Vary = .06f });
+        // It is heard down in Momiji. Only its hum comes that far.
+        On("lone-bell", new Layer("lone_bell", 1, 34, 620) { Priority = 6, Clear = true, Hush = .3f, Dull = 1500 }); On("scratch-bronze", new Layer("scratch_bronze", 1, 2, 14));
         On("chime", new Layer("chime", .8f, 3, 70) { Vary = .03f, Dull = 5200 });
         On("rope-down", new Layer("rope_down", .9f, 2, 20), new Layer("pole", .5f, 4, 24) { Pitch = .75f, After = .1f }); On("stone-feet", new Layer("stone_feet", 1, 24, 90) { Clear = true, Hush = .8f, Dull = 2200, Priority = 5 });
         On("bowl-far", new Layer("bowl_far", .9f, 11, 70) { Vary = .02f, Dull = 3000, Priority = 4, Clear = true, Hush = .35f });
