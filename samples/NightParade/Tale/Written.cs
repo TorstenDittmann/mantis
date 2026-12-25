@@ -15,5 +15,7 @@ internal static class Written
     private static readonly Dictionary<string, string> People = new() { ["Nagi"] = "凪", ["Sora"] = "空", ["Rin"] = "凛", ["Akira"] = "明", ["Kaoru"] = "薫", ["Haru"] = "春" };
     public static string Person(string name) => People.GetValueOrDefault(name, "");
     public static string Place(string id) => Places.GetValueOrDefault(id, "");
+    /// <summary>All beasts that can stand on a paper.</summary>
+    public static IEnumerable<string> Names => Beasts.Keys;
     public static string Beast(string name) => Beasts.GetValueOrDefault(name) ?? Person(name);
 }

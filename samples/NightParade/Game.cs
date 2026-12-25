@@ -94,14 +94,14 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         // Versions before the 25th of December wrote the litter for whoever stopped at the painted page. The first hunt is behind them all the same.
-        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
+        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 5.9f);
         Set(check ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
@@ -126,7 +126,7 @@ public sealed partial class ProjectGame : MenuGame
     protected override JsonObject Keep() => new()
     {
         ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["falls"] = Falls, ["clock"] = Clock,
-        ["hour"] = Chapter == Chapter.Page && !Again ? 6.1 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
+        ["hour"] = Chapter == Chapter.Page && !Again ? 5.9 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
         // Whoever stops at the painted page has the first hunt behind them, and goes on where the island lies open.
         ["check"] = Chapter == Chapter.Free ? Spot() : Chapter != Chapter.Page ? _check.DeepClone() : Again ? new JsonObject { ["chapter"] = 0 } : Ridge()
     };
@@ -153,7 +153,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         _grip.Loose();
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
+        Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Beans.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;

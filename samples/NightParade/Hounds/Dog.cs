@@ -45,6 +45,8 @@ internal sealed class Dog(ProjectGame game)
     public void Visit(Vector3 at, Vector3 face, bool stroked = false) { if (_visit == null) Go(Dogs.Sit); _visit = (Ground.On(at), face, stroked); }
     /// <summary>Where it visits, or is on its way to.</summary>
     public Vector3? Goes => _visit?.At;
+    /// <summary>It goes with somebody else, as it goes with you. Nobody there any more means that it is out of sight, and gone with them.</summary>
+    public Func<(Vector3 Feet, Vector3 Ahead)?>? Lent;
     private readonly Onward _onward = new(game);
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
@@ -62,6 +64,7 @@ internal sealed class Dog(ProjectGame game)
             return;
         }
         if (_visit != null) { Leave(); return; }
+        if (Lent != null) { if (Mood != Dogs.Away && Far(Feet, game.Hunter.Feet) < 45) { Lent = null; game.Facts.Remove("dog.with"); Go(Dogs.Heel); game.Cue("bark", Feet, .8f); } return; }
         // Behind the valley there is no scent. It runs ahead to where people are.
         if (_onward.Begin()) return;
         if (Mood is Dogs.Heel or Dogs.Point or Dogs.Sit) Go(Dogs.Lead);
@@ -79,7 +82,12 @@ internal sealed class Dog(ProjectGame game)
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0;
-        switch (Mood)
+        if (Lent != null && Mood != Dogs.Away)
+        {
+            if (Lent() is { } friend) { goal = friend.Feet + Scale(Right(friend.Ahead), 1.1f) + Scale(friend.Ahead, .9f); want = Far(goal, Feet) is > .7f and var to ? MathF.Min(6.5f, 1.2f + to * 1.3f) : 0; Eye = want == 0 ? hunter.Feet : goal; if (Mood != Dogs.Heel) Go(Dogs.Heel); }
+            else { Go(Dogs.Away); return; }
+        }
+        else switch (Mood)
         {
             case Dogs.Away:
                 if (game.Chapter == Chapter.Litter && game.Smell == ProjectGame.Nose.Leaves && game.SmellTicks == Finds) Found();
@@ -88,7 +96,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Heel:
                 goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.25f) + Scale(hunter.Ahead, 1.5f + MathF.Min(1.6f, _pace * .4f));
                 want = Far(goal, Feet) is > .8f and var f ? MathF.Min(8.6f, 1.5f + f * 1.6f) : 0;
-                if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.

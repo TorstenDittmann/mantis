@@ -63,6 +63,12 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         }
     }
 
+    /// <summary>The middle of the trunk at a height and how thick it is there, for what somebody ties around it.</summary>
+    public (Vector3 Middle, float Radius) Girth(float y)
+    {
+        var trunk = Limbs()[0]; var line = trunk.Line; int i = 0; while (i < line.Length - 2 && line[i + 1].Y < y) i++; float s = Clamp01((y - line[i].Y) / (line[i + 1].Y - line[i].Y));
+        return (Vector3.Lerp(line[i], line[i + 1], s), float.Lerp(trunk.Wide, trunk.Thin, (i + s) / (line.Length - 1)) * (1 + .55f * Exp(-y / (Radius * 1.1f))) + .06f);
+    }
     private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     public Mesh Trunk(ShaderMaterial bark, int level)
     {

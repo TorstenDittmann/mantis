@@ -40,6 +40,8 @@ internal sealed class Hunter(ProjectGame game)
     public readonly List<Landed> Blows = [];
     /// <summary>How far the left hand has let go of the grip. Only the picture shows it.</summary>
     public float Loose, LooseBefore;
+    /// <summary>What only the picture knows of the hands, now and a tick ago. See <see cref="Blade.Poise"/>.</summary>
+    public Poise Poise = Poise.Rests, PoiseBefore = Poise.Rests;
     /// <summary>How far the left hand is at the lantern instead. Only the picture shows it.</summary>
     public float Lifts, LiftsBefore;
     /// <summary>The blood you last shook off the steel.</summary>
@@ -158,7 +160,7 @@ internal sealed class Hunter(ProjectGame game)
     }
 
     /// <summary>Nothing moves in this tick.</summary>
-    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore, LiftsBefore) = (Feet, Eye, Sword, Loose, Lifts); Gait.Stand(); }
+    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore, LiftsBefore, PoiseBefore) = (Feet, Eye, Sword, Loose, Lifts, Poise); Gait.Stand(); }
 
     /// <summary>Turn to a point, for the few moments that take the view.</summary>
     internal void Face(Vector3 at)
@@ -185,7 +187,13 @@ internal sealed class Hunter(ProjectGame game)
 
     public void Tick(PlayerCommand input)
     {
-        Stand(); Soak();
+        Stand(); Move(input); Poise = Poise.After(this);
+        if (Act != Act.Ready || Guarding) Loose = MathF.Max(0, Loose - .25f);
+    }
+
+    private void Move(PlayerCommand input)
+    {
+        Soak();
         Ticks++; SinceHurt++; SinceParry++;
         if (_dodge > 0) _dodge--;
         if (_broken > 0) _broken--; _spent++;

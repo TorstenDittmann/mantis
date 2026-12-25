@@ -17,18 +17,8 @@
     "blade_scabbard": "blade/scabbard.glb"
   },
   "surfaces": {
-    "blade_skin": {"source": "blade/arm.glsl", "defines": ["SKIN"], "textures": {"weave": "color", "relief": "2d"}},
-    "blade_cloth": {"source": "blade/arm.glsl", "defines": ["CLOTH"], "textures": {"weave": "color", "relief": "2d"}},
-    "blade_coat": {"source": "blade/arm.glsl", "defines": ["CLOTH", "COAT"], "textures": {"weave": "color", "relief": "2d"}},
-    "blade_cord": {"source": "blade/arm.glsl", "defines": ["CORD"]},
-    "blade_beads": {"source": "blade/arm.glsl", "defines": ["BEADS"]},
-    "blade_iron": {"source": "blade/arm.glsl", "defines": ["IRON"]},
-    "blade_steel": {"source": "blade/katana.glsl", "defines": ["STEEL"]},
-    "blade_brass": {"source": "blade/katana.glsl", "defines": ["BRASS"]},
-    "blade_tsuba": {"source": "blade/katana.glsl", "defines": ["IRON"]},
-    "blade_wrap": {"source": "blade/katana.glsl", "defines": ["WRAP"]},
-    "blade_lacquer": {"source": "blade/katana.glsl", "defines": ["LACQUER"]},
-    "blade_horn": {"source": "blade/katana.glsl", "defines": ["HORN"]},
+    "blade_arm_look": {"source": "blade/arm.glsl", "parameters": {"stuff": [0]}, "textures": {"weave": "color", "relief": "2d"}},
+    "blade_katana_look": {"source": "blade/katana.glsl", "parameters": {"stuff": [0]}},
     "blade_paper": {"source": "blade/paper.glsl"}
   },
   "licenses": {

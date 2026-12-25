@@ -879,6 +879,14 @@
     "split": "train",
     "row": 102935
   },
+  "272230": {
+    "title": "plastic packet lentils shake open close.",
+    "by": "spanrucker",
+    "license": "CC0-1.0",
+    "sha256": "54cf084778680ab13562aec5e44cfec413424083f9aeaec67e20a64a039cad3d",
+    "split": "train",
+    "row": 48107
+  },
   "273360": {
     "title": "wood 01a barefeet walk.",
     "by": "sturmankin",
@@ -1047,6 +1055,14 @@
     "split": "train",
     "row": 261029
   },
+  "364687": {
+    "title": "Gravel being distrubed.",
+    "by": "alegemaate",
+    "license": "CC0-1.0",
+    "sha256": "59533d440aab064e4adbf6bd329c7fbe54319a758aa1502301b8ff4501d96255",
+    "split": "train",
+    "row": 158363
+  },
   "368614": {
     "title": "cup 01.",
     "by": "Nightflame",
@@ -1158,6 +1174,14 @@
     "sha256": "d6bf98927f4ad9d7f0cf07c1e197cba3a0c636961cd4d7be562fdae8133de835",
     "split": "train",
     "row": 204994
+  },
+  "398893": {
+    "title": "jelly beans 02.",
+    "by": "Anthousai",
+    "license": "CC0-1.0",
+    "sha256": "25e042a71a24bf45b34d09b3e096fdd842e56755c5f0af97bf3f7d386ab74955",
+    "split": "train",
+    "row": 78138
   },
   "399674": {
     "title": "Hug02.",
@@ -1567,6 +1591,14 @@
     "split": "train",
     "row": 259893
   },
+  "481905": {
+    "title": "R26-10-Shaking Heavy Cloth.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "6aa2a76a96f2793cb521a3113ccf415cde782fdbbddd07077ead9eacb1b8c856",
+    "split": "test",
+    "row": 8242
+  },
   "485250": {
     "title": "Swing 1 5.",
     "by": "Joao_Janz",
@@ -1702,6 +1734,14 @@
     "sha256": "86f35fb138db3d47e258979f601d8ca1b06edfb3bf6855207d8241a478eedcc0",
     "split": "test",
     "row": 20834
+  },
+  "495400": {
+    "title": "Quickly pulling a plastic tarp off something.",
+    "by": "DrDufus",
+    "license": "CC0-1.0",
+    "sha256": "a9cdd2acf11dde4098d650b84093efb6ef5bb4daa5a871d3b9aa25738acf8f29",
+    "split": "test",
+    "row": 27913
   },
   "497048": {
     "title": "Frozen boing in Alaska.",
@@ -2182,6 +2222,14 @@
     "sha256": "404a334fb1bbf9daa86646ae0230473753f97ae11f05699ed5a01e37c4acbc0d",
     "split": "train",
     "row": 201504
+  },
+  "578414": {
+    "title": "Coffee Shaking Beans.",
+    "by": "connorgrail",
+    "license": "CC0-1.0",
+    "sha256": "56fcbd1bb2a01d4540107fc182dd5b91ca8417f5abba5506c21dd747987886ea",
+    "split": "train",
+    "row": 212397
   },
   "583286": {
     "title": "FX SaSc Wood Chair Periodic Creaking Squeak Movement.",
