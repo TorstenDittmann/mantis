@@ -864,7 +864,7 @@ public partial class GpuHost : IDisposable
             var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters,
                 active != null || residentView >= SunShadows.MaxCascades || shadow && !camera && cascade < 0 ? ElsewhereView : residentView);
             int runs = batch.Clusters != null ? clusters is { Indices: > 0 } ? 1 : 0
-                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+                : indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : indirect.Empty ? 0 : 1;
             if (runs == 0 && _preparing)
             {
                 // Detail for another distance, or a page this view does not see. The program is what counts.
