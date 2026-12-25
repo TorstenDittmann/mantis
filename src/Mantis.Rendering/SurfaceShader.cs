@@ -97,6 +97,7 @@ public sealed partial class SurfaceShader
         ReadsLiveReflections = wgsl.Contains("liveProbes", StringComparison.Ordinal);
         ReadsSmoke = wgsl.Contains("smokeMap", StringComparison.Ordinal);
         ReadsCloudMap = wgsl.Contains("cloudMap", StringComparison.Ordinal);
+        CutsOut = wgsl.Contains("discard", StringComparison.Ordinal);
         Glsl = glsl;
         if (mappedWgsl != null)
         {
@@ -150,6 +151,8 @@ public sealed partial class SurfaceShader
     /// <summary>True when the prepared code includes the variant that starts from SurfaceMaps samples.</summary>
     public bool HasMappedVariant => MappedProgram != null;
     public string? MappedWgsl => MappedProgram?.ToString();
+    /// <summary>Whether the function leaves pixels out. The variant for SurfaceMaps always can.</summary>
+    internal bool CutsOut { get; }
     internal PackedText Program { get; }
     internal PackedText? MappedProgram { get; }
     /// <summary>Whether the program reads the constants of a draw from its block. Those of an early engine got them from the vertex stage.</summary>

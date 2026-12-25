@@ -57,6 +57,8 @@ internal static class Hushed
         if (int.TryParse(w.Fact("hush.bows"), out int left)) { if (left <= 1) w.Facts.Remove("hush.bows"); else w.Facts["hush.bows"] = (left - 1).ToString(); if (left is 200 or 120 or 60) w.Cue("leaves", Ear.Value + new Vector3(left == 120 ? 4 : -3, 5, left == 60 ? 3 : -2), .8f); }
     }
 
+    /// <summary>What comes out of the bamboo comes out of the stem at which one listens.</summary>
+    internal static Vector3? Voice(ProjectGame w, string text) => text.Contains("It is your voice") || text.Contains("your teacher's voice") ? Ear.Value + new Vector3(0, 1.36f, 0) : text.Contains("as small as this stem") ? Ear.Value + Low + new Vector3(0, .52f, 0) : null;
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (!By(w, Middle, 44)) yield break; string said = w.Fact("hush.said"); bool kept = w.Fact("hush.kept") != "", heard = w.Fact("hush.heard") != "";
@@ -66,7 +68,7 @@ internal static class Hushed
         {
             g.Facts["hush.heard"] = kept ? "2" : "1"; g.Cue("leaves", ear, .5f);
             if (!kept) g.Speak("“Go on ahead. I am only resting.” It is your teacher's voice, and it is young. Nobody ever told you who went on ahead.", 460);
-            else { bool first = g.Fact("hush.thanks") == ""; g.Facts["hush.thanks"] = "1"; if (first) g.Charms++; g.Speak((said == "where" ? "“Where are you?” It is your voice, and it is old." : "“I am still here.” It is your voice, and it is old.") + (first ? " Something slides down inside the stem: a charm, brown with age. You have not folded it yet." : ""), 500); }
+            else { bool first = g.Fact("hush.thanks") == ""; g.Facts["hush.thanks"] = "1"; if (first) g.Charms++; g.Speak((said == "where", first) switch { (true, true) => "“Where are you?” It is your voice, and it is old. Something slides down inside the stem: a charm, brown with age. You have not folded it yet.", (true, _) => "“Where are you?” It is your voice, and it is old.", (_, true) => "“I am still here.” It is your voice, and it is old. Something slides down inside the stem: a charm, brown with age. You have not folded it yet.", _ => "“I am still here.” It is your voice, and it is old." }, 500); }
         }) { Reach = 2.7f };
         if (heard && !kept && said == "")
         {

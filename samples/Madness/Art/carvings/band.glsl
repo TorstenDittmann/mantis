@@ -92,4 +92,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float all = a.x + b.x; if (all > 0.) { float lit = (a.y + b.y + all * mix(.015, .055 * open, fine)) / all; tone *= lit; s.specular *= lit; }
 
     s.baseColor = tone; s.roughness = mix(.92, .74, smoothstep(.55, .95, data.r) * open); if (fine > .5) s.roughness = mix(.88, .36, sheen); s.occlusion = open; s.specular *= mix(.6, 1.3, sheen);
+
+    // The alpha of the vertex says how much light comes down into the joint around a stone. It is not a hole: without the last line the sky shone through.
+    float joint = smoothstep(.15, .95, i.color.a); s.baseColor *= mix(.25, 1., joint); s.specular *= joint; s.occlusion *= joint;
+    s.alpha = 1.;
 }

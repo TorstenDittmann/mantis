@@ -31,7 +31,7 @@ internal sealed class Mason(int seed)
     /// <param name="rough">How uneven its face is, in metres.</param>
     /// <param name="joint">How deep the joint around it is.</param>
     /// <param name="flat">Texture coordinates are metres on the face, for a carving that runs on from stone to stone.</param>
-    public void Stone(in Face face, ReadOnlySpan<Vector2> outline, Vector3 tone, float proud = 0, float wear = 1, float rough = .012f, float joint = .035f, bool flat = false, float step = .28f, Vector2 shift = default)
+    public void Stone(in Face face, ReadOnlySpan<Vector2> outline, Vector3 tone, float proud = 0, float wear = 1, float rough = .012f, float joint = .035f, bool flat = false, float step = .38f, Vector2 shift = default)
     {
         int corners = outline.Length; if (corners < 3) return; float area = 0; var middle = Vector2.Zero;
         for (int i = 0; i < corners; i++) { var (a, b) = (outline[i], outline[(i + 1) % corners]); float c = a.X * b.Y - a.Y * b.X; area += c; middle += (a + b) * c; }
@@ -45,7 +45,8 @@ internal sealed class Mason(int seed)
         }
         float number = Next() * 90, most = MathF.Max(.004f, least * .7f), shade = Next(.84f, 1.14f); tone *= shade * new Vector3(Next(.97f, 1.03f), 1, Next(.96f, 1.05f)); var tilt = flat ? default : new Vector2(Next(-1, 1), Next(-1, 1)) * rough * .5f; var lay = flat ? shift : new Vector2(Next() * 7, Next() * 7); bool turned = !flat && Next() < .5f;
         uint first = (uint)_vertices.Count; int around = 0; Span<int> parts = stackalloc int[corners]; for (int i = 0; i < corners; i++) around += parts[i] = Math.Clamp((int)MathF.Ceiling(Vector2.Distance(outline[i], outline[(i + 1) % corners]) / step), 1, 24);
-        const int Rings = 6; ReadOnlySpan<float> dark = [.22f, .6f, .88f, 1, 1, 1];
+        // A stone that is flat needs nothing between its edge and its middle, and one ring there is enough for all others.
+        int Rings = flat ? 4 : 5; ReadOnlySpan<float> dark = [.22f, .6f, .88f, 1, 1];
         for (int ring = 0; ring < Rings; ring++)
             for (int i = 0; i < corners; i++)
                 for (int k = 0; k < parts[i]; k++)
@@ -53,7 +54,7 @@ internal sealed class Mason(int seed)
                     int next = (i + 1) % corners; float t = k / (float)parts[i]; var rim = Vector2.Lerp(outline[i], outline[next], t);
                     // The edge is chipped here and there, most at the corners.
                     float chip = Noise(rim * 3.1f + new Vector2(number)), round = MathF.Min(most, wear * (.010f + .055f * chip * chip * chip * chip + (k == 0 ? .008f : 0))); float inset = round * (ring switch { 0 => 0, 1 => .3f, 2 => .65f, _ => 1 });
-                    var at = Vector2.Lerp(outline[i] + inward[i] * inset, outline[next] + inward[next] * inset, t); if (ring > 3) at = Vector2.Lerp(at, middle, ring == 4 ? .3f : .66f);
+                    var at = Vector2.Lerp(outline[i] + inward[i] * inset, outline[next] + inward[next] * inset, t); if (ring > 3) at = Vector2.Lerp(at, middle, .45f);
                     float fall = ring switch { 0 => joint + proud, 1 => .36f * MathF.Min(joint, round), 2 => .09f * MathF.Min(joint, round), _ => 0 }; Add(face, at, ring == 0 ? -joint : proud - fall + Uneven(at), dark[ring]);
                 }
         uint last = (uint)_vertices.Count; Add(face, middle, proud + Uneven(middle), 1);

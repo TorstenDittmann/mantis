@@ -92,10 +92,13 @@ internal static class Isle
     private static readonly Dictionary<string, Place> Names = Places.ToDictionary(p => p.Id);
     public static Place Of(string id) => Names[id];
 
+    /// <summary>Where the wood of the dark mountain begins.</summary>
+    public static readonly Vector3 Foot = new(-797, 0, 462);
     /// <summary>The season that a point belongs to. The regions meet like slices around the mountain.</summary>
     public static Region At(Vector3 p)
     {
-        if (Far(p, Middle) < 300) return Region.Dark;
+        // It reaches down to the first gate.
+        if (Far(p, Middle) < 300 || Far(p, Foot) < 105) return Region.Dark;
         return p.X > Middle.X ? p.Z < Middle.Z ? Region.Red : Region.Rain : p.Z < Middle.Z ? Region.Shut : Region.White;
     }
 
@@ -247,11 +250,10 @@ internal static class Isle
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Graves.Dig(x, z, Whole(x, z));
+    public static float Shape(float x, float z) => Graves.Dig(x, z, Great.Shrine.Level(x, z, Whole(x, z)));
     /// <summary>The same before anybody dug graves into it.</summary>
-    internal static float Whole(float x, float z) => Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, Terraces.Raise(x, z, Built(x, z)))))))));
-    private static float Built(float x, float z) => Great.Shrine.Level(x, z, Laid(x, z));
-    private static float Laid(float x, float z)
+    internal static float Whole(float x, float z) => Pass.Castle.Dig(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Blade.Marsh.Dig(x, z, Lagoon.Dig(x, z, White.Brook.Dig(x, z, Terraces.Raise(x, z, Built(x, z))))))))));
+    private static float Built(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;
         foreach (var road in Roads.Value)
