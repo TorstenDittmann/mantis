@@ -36,6 +36,8 @@ internal static class Fishing
         return (new House("yunomori-ice", (m, fine, _) => Build(m, fine), 2.4f), snow.Done());
     });
 
+    public static void Ahead() { while (Made.Value.House.Ahead()) { } }
+
     /// <summary>What he has cut out and scooped away lies round the hole as a wall of wet snow, which has frozen again and again.</summary>
     private static void Pile(Snow snow, Vector3 at, float r, int seed)
     {
