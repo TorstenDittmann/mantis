@@ -55,8 +55,8 @@ internal static class Arms
         }
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
-        // Who lies in a bed has the sword beside it.
-        if (h.Seated && h.Low < .6f) return;
+        // Who lies in a bed has the sword beside it, and nobody kneels with it before a god.
+        if (h.Seated && (h.Low < .6f || game.Running is Great.Offering)) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
         // The hunt knows a head only as a capsule. The steel is seen where the skin of the face really is, a little way in.
         if (h.Inside && Limbs.Goes > 0 && Skin(game, h, blend) is { } skin)
