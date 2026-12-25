@@ -35,7 +35,16 @@ public enum EventKind
     PadRemoved,
     PadButtonDown,
     PadButtonUp,
-    PadAxisMotion
+    PadAxisMotion,
+    /// <summary>
+    /// A finger touched the screen, at <see cref="Event.X"/> and <see cref="Event.Y"/> as fractions of the window from
+    /// the top left. <see cref="Event.Finger"/> tells fingers apart until they lift.
+    /// </summary>
+    TouchDown,
+    TouchMotion,
+    TouchUp,
+    /// <summary>The system took the touch over, for example for a gesture of its own.</summary>
+    TouchCancelled
 }
 
 /// <summary>One platform event. Fields that do not apply to <see cref="Kind"/> are default.</summary>
@@ -61,6 +70,9 @@ public readonly record struct Event
     public PadAxis PadAxis { get; init; }
     /// <summary>The raw axis value, -32768 to 32767 for sticks and 0 to 32767 for triggers.</summary>
     public short AxisValue { get; init; }
+
+    /// <summary>The finger of touch events.</summary>
+    public long Finger { get; init; }
 
     public static Event Of(EventKind kind) => new() { Kind = kind };
     public static Event KeyDown(Key key, bool repeat = false) =>

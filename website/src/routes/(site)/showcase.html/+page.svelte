@@ -29,7 +29,7 @@
 <main>
   <div class="w">
     <article class="feat2" id={first.id}>
-      <div class="fv"><Clip name="duel" poster="ob-duel" /></div>
+      <div class="fv"><Clip name="castle" poster="ob-castle" /></div>
       <div class="fi2">
         <p class="kind">{first.kind}</p>
         <h2>{first.name}</h2>

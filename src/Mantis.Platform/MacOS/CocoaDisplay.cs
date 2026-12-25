@@ -6,7 +6,6 @@ namespace Mantis.Platform.MacOS;
 // Screens, fullscreen modes, the Dock icon, the pointer and the pasteboard.
 internal sealed unsafe partial class CocoaWindow
 {
-    private const string Graphics = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
     private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const string PasteboardText = "public.utf8-plain-text";
     private static readonly Dictionary<nint, CocoaWindow> Views = [];
@@ -26,16 +25,16 @@ internal sealed unsafe partial class CocoaWindow
     private nuint _behavior;
     private bool _changingSpace;
 
-    [LibraryImport(Graphics)] private static partial nint CGDisplayCopyAllDisplayModes(uint display, nint options);
-    [LibraryImport(Graphics)] private static partial nint CGDisplayCopyDisplayMode(uint display);
-    [LibraryImport(Graphics)] private static partial int CGDisplaySetDisplayMode(uint display, nint mode, nint options);
-    [LibraryImport(Graphics)] private static partial nuint CGDisplayModeGetPixelWidth(nint mode);
-    [LibraryImport(Graphics)] private static partial nuint CGDisplayModeGetPixelHeight(nint mode);
-    [LibraryImport(Graphics)] private static partial double CGDisplayModeGetRefreshRate(nint mode);
-    [LibraryImport(Graphics)] private static partial void CGDisplayModeRelease(nint mode);
-    [LibraryImport(Graphics)] private static partial nint CGDisplayModeRetain(nint mode);
-    [LibraryImport(Graphics)] private static partial int CGWarpMouseCursorPosition(CGPoint point);
-    [LibraryImport(Graphics)] private static partial nint CGColorSpaceCreateWithName(nint name);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nint CGDisplayCopyAllDisplayModes(uint display, nint options);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nint CGDisplayCopyDisplayMode(uint display);
+    [LibraryImport(MacLibraries.Graphics)] private static partial int CGDisplaySetDisplayMode(uint display, nint mode, nint options);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nuint CGDisplayModeGetPixelWidth(nint mode);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nuint CGDisplayModeGetPixelHeight(nint mode);
+    [LibraryImport(MacLibraries.Graphics)] private static partial double CGDisplayModeGetRefreshRate(nint mode);
+    [LibraryImport(MacLibraries.Graphics)] private static partial void CGDisplayModeRelease(nint mode);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nint CGDisplayModeRetain(nint mode);
+    [LibraryImport(MacLibraries.Graphics)] private static partial int CGWarpMouseCursorPosition(CGPoint point);
+    [LibraryImport(MacLibraries.Graphics)] private static partial nint CGColorSpaceCreateWithName(nint name);
     [LibraryImport(CoreFoundation)] private static partial nint CFArrayGetCount(nint array);
     [LibraryImport(CoreFoundation)] private static partial nint CFArrayGetValueAtIndex(nint array, nint index);
     [LibraryImport(CoreFoundation)] private static partial void CFRelease(nint value);
