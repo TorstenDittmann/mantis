@@ -110,7 +110,9 @@ internal sealed class Upstairs : Hunt
             {
                 if (n.Answer == "show") { w.Unroll(); w.Leafed = Leaves.Parade; t = 0; yield return () => !w.Reading || ++t > 900; }
                 if (end == "settled") { w.Facts["night.bowl"] = "room"; w.Cue("wood", Loft.Bowl, .3f); }
-                girl.Hurry = .7f; girl.Goal = Loft.Home.On(-.95f, 0, .55f); t = 0; yield return () => Far(girl.Feet, girl.Goal!.Value) < .4f || ++t > 500;
+                // Straight through the door first, or she goes past it and down again.
+                girl.Hurry = .7f; girl.Goal = Loft.Doorway + Scale(Unit(Flat(Loft.Doorway - Loft.Landing)), .85f); t = 0; yield return () => Far(girl.Feet, girl.Goal!.Value) < .3f || ++t > 300;
+                girl.Goal = Loft.Home.On(-.95f, 0, .55f); t = 0; yield return () => Far(girl.Feet, girl.Goal!.Value) < .4f || ++t > 500;
                 // She has seen it at once. You have had it before your eyes all evening.
                 girl.Goal = null; girl.Look = Loft.Window; t = 0; yield return () => ++t > 260; w.Speak("“There are more than yesterday,” she says.", 260); w.Cue("parade-far", Loft.Window, .6f); t = 0; yield return () => ++t > 330;
                 girl.Goal = Mat; t = 0; yield return () => Far(girl.Feet, Mat) < .4f || ++t > 300; girl.Goal = null; girl.Look = Loft.Window; girl.Sits = true; w.Dog.Naps = true; w.Dog.Visit(Mat + Scale(Unit(Loft.West), .7f), Mat);
@@ -166,6 +168,7 @@ internal sealed class Upstairs : Hunt
     }, 1);
     public static void Hang(ProjectGame w, Canvas canvas)
     {
+        if (w.Fact("night.bowl") is { Length: > 0 } where && Vector3.Distance(canvas.Eye, Loft.Middle) < 14) WakePicture.Brimful(canvas, Matrix4x4.CreateTranslation(where == "room" ? Loft.Home.On(-1.14f, .006f, -.14f) : Loft.Landing + new Vector3(0, .012f, 0)));
         if (w.Fact("night.scroll") == "" || Vector3.Distance(canvas.Eye, Loft.Nail) > 14) return; var out_ = Unit(Flat(Loft.Middle - Loft.Home.On(0, 0, -1)));
         Hung.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(Loft.Nail - new Vector3(0, .09f, 0) - Scale(out_, .05f)));
     }
@@ -173,7 +176,13 @@ internal sealed class Upstairs : Hunt
     {
         // The moon stands in the window and draws an edge on the blanket and on the back of the dog.
         if (w.Hunter.Seated && Late(w) && Inside(w)) canvas.Lights.Add(LocalLight.Point(Loft.Window + Scale(Unit(Flat(Loft.Middle - Loft.Window)), .75f) + new Vector3(0, .02f, 0), new Vector3(.46f, .64f, 1) * .11f, 2.6f) with { Scatter = 0 });
-        if (Of(w).Girl is { } g) WakePicture.Body(canvas, g, w);
+        // She has not spilled a drop on the stair. Who stands before her sees by what the room gives back of the moon.
+        bool bowl = w.Fact("hunt.mill") == "settled" && w.Fact("night.bowl") == "";
+        if (Of(w).Girl is { } g)
+        {
+            WakePicture.Body(canvas, g, w); if (bowl && !g.Sits && Folk.People.Has("suzu") && canvas.Sees(g.Feet, 2, 120)) WakePicture.Brimful(canvas, Folk.People.Held("suzu"));
+            if (Of(w).Opened) canvas.Lights.Add(LocalLight.Point(canvas.Between(g.Before, g.Feet) + Scale(Unit(Flat(canvas.Eye - g.Feet)), .60f) + new Vector3(0, 1.25f, 0), new Vector3(.66f, .74f, 1) * .026f, 1.25f) with { Scatter = 0 });
+        }
     }
 
     // ---------------------------------------------------------------- the pilot
