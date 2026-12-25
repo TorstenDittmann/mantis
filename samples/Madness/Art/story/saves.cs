@@ -28,7 +28,7 @@ try
             var now = (world.Chapter.Number, world.Beat.Name); journey.Keep(); journey.Profile.Close(); var (again, later) = Open(folder); again.Start(true); if ((later.Chapter.Number, later.Beat.Name) != now) Bad($"{name}: was at {now}, and comes back at {later.Chapter.Number}:{later.Beat.Name}");
             if (again.Reached < at.Number) Bad($"{name}: reached chapter {again.Reached}"); again.Profile.Close(); Interlocked.Increment(ref count);
         }
-        catch (Exception e) { Bad($"{name}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0]}"); }
+        catch (Exception e) { Bad($"{name}: {e.GetType().Name} {e.Message} {string.Join(" ", (e.StackTrace ?? "").Split('\n').Take(5))}"); }
     });
     foreach (string broken in (string[])["{\"chapter\":99,\"beat\":\"x\",\"facts\":[]}", "{\"chapter\":6,\"beat\":\"gone\",\"facts\":[\"a\"]}", "{\"settings\":{\"music\":\"loud\",\"detail\":9}}", "{}"])
     {

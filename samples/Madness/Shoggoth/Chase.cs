@@ -67,7 +67,8 @@ internal sealed class Chase : Place
     {
         Fell[i] = world.Time; Down[i] = world.Tick; var at = Arch(i); float s = Burrows.Arches[i], me = Burrows.Out.Near(world.Hero.Feet).S; world.Say("collapse", at, Vector3.UnitY, 3, $"arch-{i}"); if (MathF.Abs(me - s) < 3) world.Lose("buried");
         foreach (var being in world.Beings.ToArray()) if (being is Shoggoth it && it.Foe) { float there = Burrows.Out.Near(it.Feet).S; if (there < s + 3.5f && me > s) { it.Hold(world, 60, "rock"); Shut = i; } else it.Hold(world, 1.5f, "rock"); }
-        _heap = world.Level.Solid([RigidShape.Box(new(2.6f, 2.65f, 1.6f))], at + new Vector3(0, 2.25f, 0), Quaternion.Identity, Stuff.Rock);
+        // As deep as its stones lie, and a hand more for the pushes: nobody gets his eye into one of them.
+        _heap = world.Level.Solid([RigidShape.Box(new(2.6f, 2.65f, 2.9f))], at + new Vector3(0, 2.25f, 0), Quaternion.Identity, Stuff.Rock);
     }
     private int _heap = -1;
     /// <summary>The same moments as <see cref="Fell"/> for the rules. Only the picture may use a clock that goes on in menus.</summary>

@@ -74,7 +74,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= 1. - .4 * storm.w;
     vec3 to = normalize(frame(n, p, i.uv) * vec3(-bump.x, -bump.y, 1.));
     float rime = cold.x * smoothstep(.42, .95, .55 * fine + .45 * hollow + .5 * cloud(uv * vec2(5., 1.6)) + .3 * cold.x * cold.x - .25 * worn) * (1. - sand); if (kind == 8 || kind == 9) rime *= .25;
-    float lies = smoothstep(.45, .75, n.y + .4 * (cloud(uv * 2.3) - .5) + .25 * hollow) * smoothstep(0., .15, cold.y) * step(.35 - .35 * cold.y, n.y + .3 * lump); lies = max(lies, rime * .75);
+    float lies = smoothstep(.45, .75, n.y + .4 * (cloud(uv * 2.3) - .5) + .25 * hollow) * smoothstep(0., .15, cold.y) * step(.35 - .35 * cold.y, n.y + .3 * lump); if (kind == 5 && cold.y < .5) lies *= .25; lies = max(lies, rime * .75);
     color = mix(color, vec3(.80, .84, .90), lies); rough = mix(rough, .8, lies); metal *= 1. - lies;
     s.baseColor = color; s.roughness = clamp(rough, .08, 1.); s.metallic = metal; s.normal = normalize(mix(to, n, lies * .6)); s.emissive = vec3(.36, .55, .30) * glow * cold.w; s.alpha = 1.;
 }
