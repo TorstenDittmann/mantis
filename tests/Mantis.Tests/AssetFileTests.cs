@@ -264,7 +264,7 @@ public sealed class AssetFileTests : IDisposable
                 return _e{{from}};
             }
 
-            """;
+            """.ReplaceLineEndings("\n");
         string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
         string Write(string name, string wgsl)
         {
