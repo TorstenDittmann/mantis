@@ -161,7 +161,7 @@ internal sealed class DogMotion(int seed = 0)
         if (it.Watch is { } what && !nose)
         {
             var way = what - it.Feet - new Vector3(0, .64f + want.Heart, 0); float side = Turned(Atan2(way.X, -way.Z) - it.Yaw);
-            if (Abs(side) < 2.5f) { peer = Math.Clamp(side, -1.45f, 1.45f); up = Math.Clamp(Atan2(way.Y, new Vector2(way.X, way.Z).Length()), -.6f, .8f); want.Look *= .15f; want.Nose *= .4f; want.Bend += Math.Clamp(peer, -1, 1) * .10f * still; }
+            if (Abs(side) < 2.5f) { peer = act == "come" ? Math.Clamp(side, -1.75f, 1.75f) : Math.Clamp(side, -1.45f, 1.45f); up = Math.Clamp(Atan2(way.Y, new Vector2(way.X, way.Z).Length()), -.6f, .8f); want.Look *= .15f; want.Nose *= .4f; want.Bend += Math.Clamp(peer, -1, 1) * .10f * still; }
         }
         _look += (peer - _look) * .13f; _peer += (up - _peer) * .13f; want.Look += _look; want.Nose += _peer * .75f; want.Neck += _peer * .15f;
 

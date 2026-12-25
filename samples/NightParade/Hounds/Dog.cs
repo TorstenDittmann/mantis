@@ -149,7 +149,7 @@ internal sealed class Dog(ProjectGame game)
             // After a pat it stays until you go on, and then it goes back to work by itself.
             case Dogs.Sit when _visit is { } v:
                 // Where it wants you to come along, it stays turned to the way and looks back over its shoulder.
-                Eye = v.Face; if (_onward.Asks) { var on = Unit(Flat(v.At - v.Face)); Eye = v.At + Scale(on, 4) + Scale(Right(on), 5); }
+                Eye = v.Face; if (_onward.Asks) { var on = Unit(Flat(v.At - v.Face)); Eye = v.At + Scale(on, 1.6f) + Scale(Right(on), 6); }
                 goal = v.At; want = Far(Feet, v.At) is > .25f and var rest ? MathF.Min(6.5f, 1.2f + rest * 1.4f) : 0; break;
             case Dogs.Sit:
                 Eye = hunter.Feet;
