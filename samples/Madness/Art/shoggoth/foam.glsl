@@ -12,7 +12,7 @@ const float sinew = .20;
 // The flesh between the bubbles: strands that the flow draws out from the middle of the front. Metres above the hull.
 float tissue(vec3 p, vec3 focus, float front, float flow, vec3 stick) {
     vec3 to = p - focus; float r = length(to) + .01, along = log2(r) - flow, high = 0.; const vec3 k = vec3(.79, .41, .45), l = vec3(-.38, .87, -.31);
-    if (front > .01) { vec2 a = vec2(dot(to, k), dot(to, l)) / r; float u = 1. - abs(2. * noise2(a * 7. + along * vec2(.9, .5)) - 1.), v = 1. - abs(2. * noise2(a * 17. + along * vec2(1.9, 1.3) + 9.) - 1.); high += front * (u * u * .65 + v * v * .35); }
+    if (front > .01) { vec2 a = vec2(dot(to, k), dot(to, l)) / r; float u = 1. - abs(2. * noise2(a * 4.6 + along * vec2(.9, .5)) - 1.), v = 1. - abs(2. * noise2(a * 17. + along * vec2(1.9, 1.3) + 9.) - 1.); high += front * (u * u * .86 + v * v * .14); }
     if (front < .99) { vec3 q = p - stick; vec2 b = vec2(dot(q, k), dot(q, l)); float u = 1. - abs(2. * noise2(b * vec2(2.3, 1.6)) - 1.), v = 1. - abs(2. * noise2(b * vec2(6.1, 4.7) + 5.) - 1.); high += (1. - front) * (u * u * .6 + v * v * .4); }
     return high;
 }
@@ -47,7 +47,7 @@ Foam foam(vec3 q, vec3 n, float high, float base, vec3 focus, float flow, float 
     if (front < .99) { float w = 1. - front; layer(f, q, n, high, stick, .74 * scale, 3., w, soft, time, heights); layer(f, q, n, high, stick, .31 * scale, 17., w, soft, time, heights); }
     if (front > .01) {
         float turn = floor(flow), part = flow - turn;
-        for (int k = 0; k < 3; k++) { float full = k == 0 ? smoothstep(0., .8, part) : k == 2 ? 1. - smoothstep(.35, 1., part) : 1.; layer(f, q, n, high, focus, .2 * scale * exp2(part + float(k)), mod(turn - float(k), 97.) * 7. + 31., full * front, soft, time, heights); }
+        for (int k = 0; k < 3; k++) { float full = k == 0 ? smoothstep(0., .8, part) : k == 2 ? 1. - smoothstep(.35, 1., part) : 1.; layer(f, q, n, high, focus, .29 * scale * exp2(part + float(k)), mod(turn - float(k), 97.) * 7. + 31., full * front, soft, time, heights); }
     }
     return f;
 }

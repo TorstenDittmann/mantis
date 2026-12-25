@@ -86,9 +86,6 @@ for k, name in enumerate(('weaves.jpg', 'reliefs.jpg')):
         # Rows count from the top in the game, and from the bottom here.
         x, y = i % 4 * 1024, (1 - i // 4) * 1024; sheet[y:y + 1024, x:x + 1024] = np.tile(cell[k], (2, 2, 1))
     save(name, sheet, 88)
-save('teeth.jpg', load(f'{DATA}/teeth/teeth_base/teeth.png', (512, 512))[..., :3])
-save('lashes.png', load(glob.glob(f'{DATA}/eyelashes/eyelashes01/*.png')[0], (512, 512)))
-
 # ---- Name them for `mantis prepare`: one tiny triangle for each material, because a scene keeps only what it draws.
 materials, images, textures = [], [], []
 
@@ -110,7 +107,6 @@ material('weaves', 'weaves.jpg', 'reliefs.jpg')
 for s in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/face_*.jpg')): material(f'face_{s}', f'face_{s}.jpg', f'relief_{s}.jpg')
 for e in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/eyes_*.jpg')): material(f'eyes_{e}', f'eyes_{e}.jpg')
 material('teeth', 'teeth.jpg')
-material('lashes', 'lashes.png', blend=True)
 import base64
 data = np.array([0, 0, 0, .001, 0, 0, 0, .001, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], np.float32).tobytes() + np.array([0, 1, 2], np.uint16).tobytes()
 json.dump(dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name='looks')],

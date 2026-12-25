@@ -47,6 +47,8 @@ internal static class Fencer
         bool runs = fight.Move is "rush" or "leap" or "drop", late = runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = fight.Phase is "windup" or "strike" && (fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
         foreach (var it in fray.Missiles) if (it.By != "hero" && it.Kind == "block" && !it.Lies && Length(it.At - hero.Eye) < 3.2f && fight.Clock * 37 % 100 < 20 + skill * 75) { pressed |= PlayerButtons.Jump; x = 1; }
         bool guards = arms.Now == Weapon.Axe && skill > .7f && fight.Clock % 3 == 0 && !runs && fight.Move != "grasp"; if (sees && fight.Move is not ("throw" or "shoot")) { if (guards) { if (fight.Share > .7f || fight.Phase == "strike") held |= PlayerButtons.Aim; } else if (late) { pressed |= PlayerButtons.Jump; x = tick / 200 % 2 == 0 ? 1 : -1; y = -.4; } } sees &= guards || late;
+        // Whoever dares strikes into the blow, early enough, and takes the arm.
+        if (skill > .5f && arms.Now == Weapon.Axe && near < 2.5f && fight.Move is "lash" or "slam" or "grasp" && fight.Phase == "windup" && fight.Share < .5f && (fight.Clock * 53 + foe.Id.Length * 11) % 100 < skill * 70) { sees = false; held &= ~PlayerButtons.Aim; if (arms.Act == Act.Ready) { pressed = PlayerButtons.Fire; } }
         if (arms.Now != best && best != null && arms.Act is Act.Ready && tick % 30 == 0) pressed |= PlayerButtons.Vault;
         if (arms.Now is not { } weapon) return command;
         double wide = Math.Max(.011, foe.Girth * .5 / Math.Max(1, near)); bool on = Math.Abs(command.LookX) < wide && Math.Abs(command.LookY) < wide;
