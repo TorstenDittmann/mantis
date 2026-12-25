@@ -10,7 +10,7 @@ namespace MantisProject;
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 internal sealed class Mouths(Vector3 origin) : Place
 {
-    private const int Shapes = 6; private const float Course = 3.3f, Long = 6.4f;
+    private const int Shapes = 6; private const float Course = 7.6f, Long = 16;
     private Mesh[]? _meshes; private Instance[][] _all = [];
     /// <summary>The middle of each mouth in the coordinates of the chapter, and the way out of it.</summary>
     public (Vector3 At, Vector3 Out, float Wide)[] All { get => field ??= [.. Plan().Select(p => (p.At - origin + new Vector3(0, 13 * p.Size, 0), p.Out, 15 * p.Size))]; }
@@ -46,11 +46,9 @@ internal sealed class Mouths(Vector3 origin) : Place
         // A block of a wall from its four corners, with worn edges that run back into the joint.
         void Block(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 front, int seed, float stands = 0)
         {
-            var uv = new Vector2(seed % 97, seed / 97); float push = stands + .5f * (H(seed, shape, 40) - .5f), back = 1.0f; var mid = (a + b + c + d) / 4; Vector3 In(Vector3 p) => p + Vector3.Normalize(mid - p) * (.22f + .25f * H(seed, shape, 41)) + front * push; Vector3 Bk(Vector3 p) => p - front * back; float shade = .72f + .25f * H(seed, shape, 42);
+            var uv = new Vector2(seed % 97, seed / 97); float push = stands + .5f * (H(seed, shape, 40) - .5f), back = 1.05f; var mid = (a + b + c + d) / 4; Vector3 In(Vector3 p) => p + Vector3.Normalize(mid - p) * (.22f + .25f * H(seed, shape, 41)) + front * push; Vector3 Bk(Vector3 p) => p - front * back; float shade = .72f + .25f * H(seed, shape, 42);
             Vector3 A = In(a), B = In(b), C = In(c), D = In(d); Quad(A, B, C, D, shade, 0, uv); Quad(Bk(a), Bk(b), B, A, .4f, 0, uv); Quad(D, C, Bk(c), Bk(d), .8f, stands > .4f ? 1 : .5f, uv); Quad(Bk(d), Bk(a), A, D, .55f, 0, uv); Quad(B, Bk(b), Bk(c), C, .55f, 0, uv);
         }
-        // Is a point of the front inside the mouth?
-        bool Open(float x, float y) => round ? y < high ? MathF.Abs(x) < half : new Vector2(x, y - high).Length() < half : MathF.Abs(x) < half && y < high;
         // A wall of blocks from one corner along a way, with whatever is left out.
         void Wall(Vector3 from, Vector3 way, float length, float y0, float y1, int salt, Func<float, float, bool>? gone = null, float ruin = 0)
         {
@@ -58,13 +56,23 @@ internal sealed class Mouths(Vector3 origin) : Place
             {
                 float a = 0; int j = 0; while (a < length - .1f)
                 {
-                    int seed = salt * 4001 + k * 61 + j++; float b = MathF.Min(length, a + Long * (.6f + .8f * H(seed, shape, 43))); if (length - b < 2) b = length; float low = y0 + (y1 - y0) * k / rows, up = y0 + (y1 - y0) * (k + 1) / rows, m = (a + b) / 2; bool lost = k > rows * (1 - ruin * Range.Noise(m / 13 + salt * 7, shape * 3.3f) * 1.6f); if (H(seed, shape, 44) < .022f || Range.Noise(m / 9 + salt * 3.1f, (low + up) / 16 + shape * 7) > .80f) lost = true; if (!lost && gone?.Invoke(m, (low + up) / 2) != true) { Vector3 P(float s, float y) => from + way * s + new Vector3(0, y, 0); Block(P(a, low), P(b, low), P(b, up), P(a, up), front, seed); }
+                    int seed = salt * 4001 + k * 61 + j++; float b = MathF.Min(length, a + Long * (.6f + .8f * H(seed, shape, 43))); if (length - b < 6) b = length; float low = y0 + (y1 - y0) * k / rows, up = y0 + (y1 - y0) * (k + 1) / rows, m = (a + b) / 2; bool lost = k > rows * (1 - ruin * Range.Noise(m / 13 + salt * 7, shape * 3.3f) * 1.6f); if (!lost && gone?.Invoke(m, (low + up) / 2) != true) { Vector3 P(float s, float y) => from + way * s + new Vector3(0, y, 0); Block(P(a, low), P(b, low), P(b, up), P(a, up), front, seed); }
                     a = b;
                 }
             }
         }
-        // The front, its two sides and what lies on top.
-        Wall(new(-wide, 0, Out), Vector3.UnitX, wide * 2, 0, top, 1, (s, y) => Open(s - wide, y), .36f); Wall(new(wide, 0, Out), -Vector3.UnitZ, Deep, 0, top, 2, null, .36f); Wall(new(-wide, 0, Out - Deep), Vector3.UnitZ, Deep, 0, top, 3, null, .36f);
+        // The front. Its blocks are cut to the opening, and above it they reach from one side to the other.
+        float Inner(float y) { float r = half + 1.5f; return round ? y <= high ? r : MathF.Sqrt(MathF.Max(0, r * r - (y - high) * (y - high))) : y < high + 2 ? r : 0; }
+        int courses = Math.Max(1, (int)MathF.Round(top / Course)); for (int k = 0; k < courses; k++) foreach (int side in (int[])[-1, 1])
+        {
+            float low = top * k / courses, up = top * (k + 1) / courses, a = Inner(low), c = !round && low < high ? a : Inner(up), far = wide; bool last = false; for (int j = 0; !last; j++)
+            {
+                int seed = 4001 + k * 61 + j + (side > 0 ? 30 : 0); float next = far - Long * (.7f + .7f * H(seed, shape, 43)); last = next < MathF.Max(a, c) + 6; float p = last ? a : next, q = last ? c : next; Vector3 P(float x, float y) => new(x * side, y, Out);
+                if (k <= courses * (1 - .58f * Range.Noise((far * side + wide) / 13 + 7, shape * 3.3f))) { if (side > 0) Block(P(p, low), P(far, low), P(far, up), P(q, up), Vector3.UnitZ, seed); else Block(P(far, low), P(p, low), P(q, up), P(far, up), Vector3.UnitZ, seed); } far = next;
+            }
+        }
+        // Its two sides and what lies on top.
+        Wall(new(wide, 0, Out), -Vector3.UnitZ, Deep, 0, top, 2, null, .36f); Wall(new(-wide, 0, Out - Deep), Vector3.UnitZ, Deep, 0, top, 3, null, .36f);
         float roof = top * .74f; Quad(new(-wide, roof, Out - 1.2f), new(wide, roof, Out - 1.2f), new(wide, roof, Out - Deep), new(-wide, roof, Out - Deep), .9f, 1, new(3, 3)); Quad(new(-wide, 0, Out - 1.1f), new(-half, 0, Out - 1.1f), new(-half, top * .5f, Out - 1.1f), new(-wide, top * .5f, Out - 1.1f), .1f, .5f, default); Quad(new(half, 0, Out - 1.1f), new(wide, 0, Out - 1.1f), new(wide, top * .5f, Out - 1.1f), new(half, top * .5f, Out - 1.1f), .1f, .5f, default);
         // The mouth has a frame of great stones, and the passage behind it is as regular as its frame, until one no longer sees it.
         var line = new List<Vector2> { new(half, 0) }; if (round) { line.Add(new(half, high)); for (int i = 1; i <= 12; i++) { float a = MathF.PI * i / 12; line.Add(new(half * MathF.Cos(a), high + half * MathF.Sin(a))); } } else { line.Add(new(half, high)); line.Add(new(-half, high)); } line.Add(new(-half, 0));
@@ -89,7 +97,7 @@ internal sealed class Mouths(Vector3 origin) : Place
         for (int i = 0; i < 7; i++)
         {
             float size = 9 + 14 * H(i, shape, 50), x = (i % 2 == 0 ? 1 : -1) * (wide + size * .4f + 34 * H(i, shape, 51)), y = -20 + 62 * H(i, shape, 52), z = Out - 6 - 18 * H(i, shape, 53); float h = size * (1.1f + .9f * H(i, shape, 54));
-            Wall(new(x - size, 0, z), Vector3.UnitX, size * 2, y, y + h, 20 + i * 3, (s, at) => MathF.Abs(s - size) < 3.4f && at - y is > 3 and < 10, .2f); Wall(new(x + size, 0, z), -Vector3.UnitZ, 80, y, y + h, 21 + i * 3, null, .2f); Wall(new(x - size, 0, z - 80), Vector3.UnitZ, 80, y, y + h, 22 + i * 3, null, .2f); Quad(new(x - size, y + h * .85f, z - 1), new(x + size, y + h * .85f, z - 1), new(x + size, y + h * .85f, z - 80), new(x - size, y + h * .85f, z - 80), 1, 1, new(9, 9)); Quad(new(x - size, y, z - 1.1f), new(x + size, y, z - 1.1f), new(x + size, y + h * .84f, z - 1.1f), new(x - size, y + h * .84f, z - 1.1f), .04f, .5f, default);
+            Wall(new(x - size, 0, z), Vector3.UnitX, size * 2, y, y + h, 20 + i * 3, null, .2f); Wall(new(x + size, 0, z), -Vector3.UnitZ, 80, y, y + h, 21 + i * 3, null, .2f); Wall(new(x - size, 0, z - 80), Vector3.UnitZ, 80, y, y + h, 22 + i * 3, null, .2f); Quad(new(x - size, y + h * .85f, z - 1), new(x + size, y + h * .85f, z - 1), new(x + size, y + h * .85f, z - 80), new(x - size, y + h * .85f, z - 80), 1, 1, new(9, 9)); Quad(new(x - size, y, z - 1.1f), new(x + size, y, z - 1.1f), new(x + size, y + h * .84f, z - 1.1f), new(x - size, y + h * .84f, z - 1.1f), .04f, .5f, default);
         }
         return ([.. v], [.. o]);
     }

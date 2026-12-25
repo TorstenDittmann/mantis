@@ -80,7 +80,7 @@ internal sealed class Ascent
             {
                 // Torn off at the front, new at the back, and never as wide as it is long.
                 float t = (H(i, number) + time * .006f) % 1, round = H(i, number + 20) * MathF.Tau, r = c.Wide * (.25f + .75f * MathF.Sqrt(H(i, number + 40))); var at = c.From + way * (t * 1.5f - .25f) + new Vector3(MathF.Cos(round) * r * 1.35f - 70 * H(i, number + 60), MathF.Sin(round) * r * .62f - 30, 0); float size = c.Wide * (.42f + .75f * H(i, number + 80)), near = Vector3.Distance(at, eye);
-                float cover = .5f * MathF.Min(1, MathF.Min(t, 1 - t) * 6) * Math.Clamp((near - size * .7f) / size, 0, 1); if (cover > .01f) _puffs.Add(new(at, size, new(.86f, .90f, .96f), cover, H(i, number + 100), Wear: .3f + .3f * H(i, number + 120), Start: now - 40 - 30 * H(i, number + 140), Height: size * .6f));
+                float cover = .36f * MathF.Min(1, MathF.Min(t, 1 - t) * 6) * Math.Clamp((near - size * .7f) / size, 0, 1); if (cover > .01f) _puffs.Add(new(at, size, new(.86f, .90f, .96f), cover, H(i, number + 100), Wear: .3f + .3f * H(i, number + 120), Start: now - 40 - 30 * H(i, number + 140), Height: size * .6f));
             }
         }
         _puffs.Draw(scene);
