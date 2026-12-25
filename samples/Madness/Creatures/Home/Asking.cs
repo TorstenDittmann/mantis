@@ -49,8 +49,8 @@ internal sealed class TalkingWalls(Vector3 from, params Vector3[] ways) : Place
         if (!_laid) return; for (int i = 0; i < ways.Length; i++)
         {
             float light = float.Lerp(_was[i], _light[i], sight.Blend); if (light < .015f) continue; var (at, face) = _spots[i]; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face));
-            for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5, runs = .6f + .4f * MathF.Sin(sight.Seconds * 2.4f - k * 1.25f); OwnBody.Stars(scene, at + side * (.24f * MathF.Sin(a)) + new Vector3(0, .24f * MathF.Cos(a), 0) + face * .03f, sight, light * runs, sight.Seconds + k * 3 + i, .075f); }
-            sight.Lights.Add(LocalLight.Point(at + face * .55f, new Vector3(.45f, 1, .72f) * (7 * light), 6) with { Scatter = .4f });
+            for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5, runs = .6f + .4f * MathF.Sin(sight.Seconds * 2.4f - k * 1.25f); OwnBody.Stars(scene, at + side * (.46f * MathF.Sin(a)) + new Vector3(0, .40f * MathF.Cos(a), 0) + face * .03f, sight, light * runs, sight.Seconds + k * 3 + i, .10f); }
+            sight.Lights.Add(LocalLight.Point(at + face * .55f, new Vector3(.45f, 1, .72f) * (1.9f * light), 7) with { Scatter = .4f });
         }
     }
 }

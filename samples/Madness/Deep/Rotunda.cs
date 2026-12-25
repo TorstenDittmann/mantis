@@ -119,7 +119,8 @@ internal sealed class DeepWay : Place
     public override void Lay(World world, Level level)
     {
         // Warm air comes up the great tunnel and creeps out over the floor of the vault.
-        level.Mist ??= p => p.Z < BlindBirds.Mouth.Z + 1 ? 1.95f : Math.Clamp(1.95f - (Exact.Length(p - BlindBirds.Mouth) - 1) / 7, .12f, 1.95f);
+        // It lies thick in the mouth, where warm air meets cold, and in the cave. Between them there are only rags of it.
+        level.Mist ??= p => p.Z < BlindBirds.Mouth.Z - 1 ? MathF.Max(MathF.Max(1.95f - (BlindBirds.Mouth.Z - 1 - p.Z) / 5, MathF.Min(1.95f, 1.95f - (p.Z - Cavern.End) / 5)), .16f + .55f * MathF.Max(0, SeededNoise.Fractal(Exact.Scale(p, .16f), 2, 47))) : p.Z < BlindBirds.Mouth.Z + 1 ? 1.95f : Math.Clamp(1.95f - (Exact.Length(p - BlindBirds.Mouth) - 1) / 7, .12f, 1.95f);
         foreach (var (x, z, yaw) in Fallen) { var turn = Exact.Turn(Vector3.UnitY, yaw); level.Solid([RigidShape.Box(new(.12f, .09f, .21f))], V + new Vector3(x, .10f, -Wide + z) + Exact.Rotate(new(0, 0, .20f), turn), turn, Stuff.Stone); }
         level.Solid([RigidShape.Box(new(.40f, .12f, .40f))], V + new Vector3(3.35f, .12f, -Wide + 2.75f), Exact.Turn(Vector3.UnitY, .5f), Stuff.Stone);
         foreach (var b in Frame()) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
@@ -148,8 +149,15 @@ internal sealed class DeepWay : Place
     // Corners in order as seen from below.
     private static void Set(Mason mason, Vector3[] s, Vector3 tone) { var right = Vector3.Normalize(s[1] - s[0]); var middle = Vector3.Zero; foreach (var p in s) middle += p / s.Length; var up = middle - s[0]; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); mason.Stone(new Face(s[0], right, up), [.. s.Select(p => new Vector2(Vector3.Dot(p - s[0], right), Vector3.Dot(p - s[0], up)))], tone, mason.Next(-.01f, .02f), 1.5f, .02f, .05f); }
 
-    public override void Draw(Scene scene, World world, in Sight sight) { _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); if (_frame is { } frame) scene.Batches.Add(frame); _sky.Draw(scene, world, sight); Cavern.Draw(scene, world, sight);
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); if (_frame is { } frame) scene.Batches.Add(frame); _sky.Draw(scene, world, sight); Cavern.Draw(scene, world, sight);
         // Something with a light of its own goes by at the end of the tunnel, and one sees only what it shines on.
-        if (world.Chapter is BlindBirds { Glow: > 0 and var left }) sight.Lights.Add(LocalLight.Point(BlindBirds.Polished + new Vector3(9 - 18 * (1 - left), 1.6f, -3), new Vector3(.42f, 1, .72f) * (26 * MathF.Min(1, MathF.Min(left, 1 - left) * 5) * (.85f + .15f * MathF.Sin(sight.Seconds * 5.3f))), 34) with { Shadows = true, Scatter = .8f, Specular = 1 });
+        if (world.Chapter is BlindBirds { Glow: > 0 and var left })
+        {
+            // It comes, stands for two seconds as if it looked up the tunnel, and goes on.
+            float gone = 1 - left, way = gone < .38f ? gone / .38f * .5f : gone < .68f ? .5f : .5f + (gone - .68f) / .32f * .5f;
+            sight.Lights.Add(LocalLight.Point(BlindBirds.Polished + new Vector3(7 - 14 * way, 2.1f, 7.5f), new Vector3(.42f, 1, .72f) * (340 * MathF.Min(1, MathF.Min(left, 1 - left) * 5) * (.85f + .15f * MathF.Sin(sight.Seconds * 5.3f))), 34) with { Shadows = true, Scatter = .8f, Specular = 1 });
+        }
     }
 }
