@@ -1,6 +1,6 @@
 // Rain and snow in a village without shelter boxes: a room whose roof opens, an archway, a turned roof and 56 more.
 // Looking straight down, each pixel of the ground must be as wet as Weather.Cover says there, in the native and browser
-// hosts. No drop falls in the closed room, and frames repeat after others. A surface function decides how much water stands on it.
+// hosts. No drop falls in the closed room, and frames repeat after others. A surface function decides how much water stands on it, and one how wet it gets.
 // Usage: dotnet run tests/rain-map-smoke.cs -- [--out NEW_DIRECTORY | --measure]
 // CI weather: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
 #:project Support/Mantis.TestSupport.csproj
@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 360, Height = 288;
-const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Asked = 7, Pools = 8, Drained = 9;
+const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Asked = 7, Pools = 8, Drained = 9, Dried = 10;
 // state, snow, wind in tenths, camera (0 near, 1 the whole village), open roof, wait
 List<int[]> frames = [];
 int Add(params int[] frame)
@@ -32,6 +32,8 @@ int again = Add(Mapped, 0, 60, 0, 1, 1), outside = Add(Outside, 0, 20, 0, 1, 1);
 int wetGround = plans[0].Open, pools = Add(Pools, 0, 0, 0, 0, 1), drained = Add(Drained, 0, 0, 0, 0, 1);
 // Snow on both: the same surface function keeps it off in the west and halves it in the middle.
 int bareGround = Add(Dry, 1, 0, 0, 0, 1), snowed = Add(Pools, 1, 0, 0, 0, 1), swept = Add(Drained, 1, 0, 0, 0, 1);
+// Wet ground that its surface function keeps dry in the west and half as wet in the middle.
+int dryGround = plans[0].Dry, dried = Add(Dried, 0, 0, 0, 0, 1);
 
 return await Check.Run(async () =>
 {
@@ -125,6 +127,20 @@ Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
         }
     Check.That(white.Min() > 5000, (platform, "no snow", string.Join(",", white)));
     Console.WriteLine($"{platform}: a surface keeps {white[0]} pixels of snow off, takes less on {white[1]} and all on {white[2]}");
+    // Wetness in the same three bands.
+    var damp = new int[3];
+    for (int y = 0; y < Height; y++)
+        for (int x = 0; x < Width; x++)
+        {
+            double east = ((x + .5) / Width * 2 - 1) * 12 * Width / Height;
+            if (Math.Min(Math.Abs(east + 5), Math.Abs(east - 5)) < .2) continue;
+            int band = east < -5 ? 0 : east < 5 ? 1 : 2, p = (y * Width + x) * 3;
+            int Off(int frame) => Enumerable.Range(0, 3).Max(c => Math.Abs(images[frame].Pixels[p + c] - images[dried].Pixels[p + c]));
+            if (band != 1) Check.That(Off(band == 0 ? dryGround : wetGround) <= 1, (platform, "wet", x, y, band, Off(dryGround), Off(wetGround)));
+            if (band == 0 ? Off(wetGround) > 8 : band == 1 ? Off(dryGround) > 2 && Off(wetGround) > 2 : Off(dryGround) > 8) damp[band]++;
+        }
+    Check.That(damp.Min() > 5000, (platform, "no wetness", string.Join(",", damp)));
+    Console.WriteLine($"{platform}: a surface keeps {damp[0]} pixels dry, wets {damp[1]} by half and {damp[2]} fully");
     // The hole itself: the middle of the room is dry before and wet after.
     char Middle(int index) => ((string)results[index]["cover"]!)[Height / 2 * Width + Width / 2];
     Check.Equal(('1', '0'), (Middle(plans[0].Map), Middle(plans[1].Map)));
@@ -144,10 +160,12 @@ byte[][] Prepare(string root)
         "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(rainShelter(i.position), snowShelter(i.position), 0.); }");
     File.WriteAllText(Path.Combine(folder, "Art", "drained.glsl"),
         "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; float keeps = i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; s.puddles *= keeps; s.snow *= keeps; }");
+    File.WriteAllText(Path.Combine(folder, "Art", "dried.glsl"),
+        "void surface(inout Surface s, SurfaceInput i) { s.baseColor *= i.instance.rgb; s.wet *= i.position.x < -5. ? 0. : i.position.x < 5. ? .5 : 1.; }");
     File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
     File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"),
-        """{ "surfaces": { "asked": { "source": "asked.glsl", "lighting": "unlit" }, "drained": { "source": "drained.glsl" } }, "license": "Test fixture" }""");
+        """{ "surfaces": { "asked": { "source": "asked.glsl", "lighting": "unlit" }, "drained": { "source": "drained.glsl" }, "dried": { "source": "dried.glsl" } }, "license": "Test fixture" }""");
     Check.Equal("prepared", (string?)Cli.Json("prepare", "--project", folder)["status"]);
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
-    return [.. new[] { "asked", "drained" }.Select(name => File.ReadAllBytes(Path.Combine(folder, "Assets", (string)manifest["surfaces"]![name]!)))];
+    return [.. new[] { "asked", "drained", "dried" }.Select(name => File.ReadAllBytes(Path.Combine(folder, "Assets", (string)manifest["surfaces"]![name]!)))];
 }

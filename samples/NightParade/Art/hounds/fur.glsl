@@ -50,4 +50,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (feline) s.occlusion = mix(.72, 1., smoothstep(0., .7, along));
     // White hair passes light on from one to the next, so there is hardly any dark in it.
     if (cat > 4.5) s.occlusion = mix(.92, 1., along);
+    s.snow = 0.; // It is warm.
+    // Light from behind comes through the rim of a white coat, and through nothing else of it.
+    if (cat > 4.5) s.translucency = vec3(.34, .25, .19) * smoothstep(.3, 1., along);
 }

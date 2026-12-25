@@ -32,7 +32,7 @@ internal sealed class Vixen
     {
         var (bed, from, to) = Way.Value; float way = to < from ? -1 : 1; var a = Onward.Point(bed, from + way * far); var b = Onward.Point(bed, from + way * (far + 1)); return Ground.On(a + Scale(Right(Unit(Flat(b - a))), side));
     }
-    private static float Along(Vector3 at) { var (bed, from, to) = Way.Value; return (Onward.On(bed, at).S - from) * (to < from ? -1 : 1); }
+    internal static float Along(Vector3 at) { var (bed, from, to) = Way.Value; return (Onward.On(bed, at).S - from) * (to < from ? -1 : 1); }
     private const float Starts = 44, Leaves = 118;
 
     private void Do(FoxAct act) { if (Act != act) (Act, Ticks) = (act, 0); }
@@ -101,7 +101,7 @@ internal sealed class Vixen
         if (_still < 24 || Now == Does.Leads && _since > 400) return; _lay = Ground.On(h.Feet + Scale(Unit(Flat(Feet - h.Feet)), .55f)); d.Lies = true; d.Visit(_lay, Feet);
     }
     private void Up(ProjectGame w) { if (!w.Dog.Lies) return; w.Dog.Lies = false; w.Dog.Leave(); }
-    private void Ends(ProjectGame w, string how) { To(Does.Gone); w.Facts["fox"] = how; Up(w); }
+    private void Ends(ProjectGame w, string how) { To(Does.Gone); w.Facts["fox"] = how; w.Facts["fox.hour"] = w.Hour.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); Up(w); }
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {

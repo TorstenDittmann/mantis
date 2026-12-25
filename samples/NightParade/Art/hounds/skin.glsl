@@ -54,4 +54,5 @@ void surface(inout Surface s, SurfaceInput i) {
         n = normalize(n + vec3(-way.x, -way.y, 0.) * .30 * smoothstep(.1, .5, near));
     }
     s.alpha = 1.; s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = mix(1., mix(.25, 1., rim), i.instance.x * i.instance.y * step(t, .5));
+    s.snow = 0.; // It is warm.
 }

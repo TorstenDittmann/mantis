@@ -245,6 +245,82 @@
   "how": "amused, bored"
  },
  {
+  "id": "b7081a52",
+  "who": "jinbei",
+  "says": "I ran the wrong way.",
+  "text": "“I ran the wrong way,” says the tree.",
+  "how": "out of a tree, ashamed, after a pause"
+ },
+ {
+  "id": "df3fc2e8",
+  "who": "jinbei",
+  "says": "It is at the brook. It washes itself. Like somebody.",
+  "text": "“It is at the brook,” says the tree. “It washes itself. Like somebody.”",
+  "how": "confiding, still afraid"
+ },
+ {
+  "id": "c13b93ad",
+  "who": "jinbei",
+  "says": "Nobody lives here.",
+  "text": "“Nobody lives here,” says the tree.",
+  "how": "in a loud whisper, pretending, frightened"
+ },
+ {
+  "id": "0622848e",
+  "who": "jinbei",
+  "says": "Still nobody.",
+  "text": "“Still nobody,” says the tree.",
+  "how": "in a loud whisper, pretending again, offended"
+ },
+ {
+  "id": "6d5ac0fe",
+  "who": "jinbei",
+  "says": "I was a tree. A hunter spoke to me.",
+  "text": "“I was a tree,” says one of the bearers in his sleep. “A hunter spoke to me.”",
+  "how": "talking in his sleep, slurred and slow, very quiet"
+ },
+ {
+  "id": "04d3b7ae",
+  "who": "jinbei",
+  "says": "Nobody lives here.",
+  "text": "“Nobody lives here,” says one of the bearers in his sleep.",
+  "how": "talking in his sleep, slurred and slow, very quiet"
+ },
+ {
+  "id": "670b2111",
+  "who": "satori",
+  "says": "Stand up. You want to.",
+  "text": "“Stand up. You want to.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "3e70666b",
+  "who": "satori",
+  "says": "You thought of my bowl.",
+  "text": "“You thought of my bowl,” it says. It was a kind thought. Then nobody says what you think.",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "beb83c6b",
+  "who": "satori",
+  "says": "You will look up now.",
+  "text": "“You will look up now.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "7ecc0375",
+  "who": "-",
+  "says": "No.",
+  "text": "“No.”"
+ },
+ {
+  "id": "e281468f",
+  "who": "satori",
+  "says": "It is afraid. You are too.",
+  "text": "“It is afraid. You are too.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
   "id": "87c57b3d",
   "who": "oyuki",
   "says": "It never hurt us. It wanted somebody to laugh with.",
@@ -315,6 +391,216 @@
   "how": "calm, without blame, dry"
  },
  {
+  "id": "fac572fc",
+  "who": "satori",
+  "says": "The fire. You think of it.",
+  "text": "“The fire. You think of it.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "40630f31",
+  "who": "satori",
+  "says": "The bough. You look up.",
+  "text": "“The bough. You look up.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "186c5829",
+  "who": "satori",
+  "says": "You cut a tree. Why?",
+  "text": "“You cut a tree. Why?”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "d5a1188f",
+  "who": "satori",
+  "says": "You hope for the dog.",
+  "text": "“You hope for the dog.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "39e5bde7",
+  "who": "satori",
+  "says": "You whistled. I heard you.",
+  "text": "“You whistled. I heard you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2b9cd5a1",
+  "who": "satori",
+  "says": "What was that?",
+  "text": "“What was that?”",
+  "how": "suddenly afraid, not knowing something for the first time, very quiet"
+ },
+ {
+  "id": "446f9f63",
+  "who": "satori",
+  "says": "Nobody thought that.",
+  "text": "“Nobody thought that.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "cf3fc24d",
+  "who": "satori",
+  "says": "Who did that?",
+  "text": "“Who did that?”",
+  "how": "suddenly afraid, not knowing something for the first time, very quiet"
+ },
+ {
+  "id": "2ea6ae90",
+  "who": "satori",
+  "says": "That was not you.",
+  "text": "“That was not you.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "f21fa785",
+  "who": "satori",
+  "says": "Even she did not know.",
+  "text": "“Even she did not know.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2874153a",
+  "who": "satori",
+  "says": "Now nothing cracks.",
+  "text": "“Now nothing cracks.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "f0859dfc",
+  "who": "satori",
+  "says": "You take so long.",
+  "text": "“You take so long.”",
+  "how": "almost tender, a little impatient"
+ },
+ {
+  "id": "f619d8a4",
+  "who": "satori",
+  "says": "From the left.",
+  "text": "“From the left.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "33a81697",
+  "who": "satori",
+  "says": "From the right.",
+  "text": "“From the right.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "962f8bdc",
+  "who": "satori",
+  "says": "From above, you think.",
+  "text": "“From above, you think.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8be1685e",
+  "who": "satori",
+  "says": "Straight ahead. As always.",
+  "text": "“Straight ahead. As always.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "3e400917",
+  "who": "satori",
+  "says": "You cut. I know already.",
+  "text": "“You cut. I know already.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2f4e2f0a",
+  "who": "satori",
+  "says": "Only the fire surprised me.",
+  "text": "“Only the fire surprised me.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "fb8752fb",
+  "who": "satori",
+  "says": "You are cold.",
+  "text": "“You are cold.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8a293f49",
+  "who": "satori",
+  "says": "You think I am lonely.",
+  "text": "“You think I am lonely.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "7c4aab12",
+  "who": "satori",
+  "says": "You count your breaths.",
+  "text": "“You count your breaths.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "fc696001",
+  "who": "satori",
+  "says": "You want to go home.",
+  "text": "“You want to go home.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "16fdeb41",
+  "who": "satori",
+  "says": "Nobody taught you this.",
+  "text": "“Nobody taught you this.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "8fc86b36",
+  "who": "satori",
+  "says": "You wonder who I was.",
+  "text": "“You wonder who I was.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "6b53af40",
+  "who": "satori",
+  "says": "It is quiet in here.",
+  "text": "“It is quiet in here.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "33e87110",
+  "who": "satori",
+  "says": "Do not think so loud.",
+  "text": "“Do not think so loud.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "80c0b023",
+  "who": "satori",
+  "says": "You listen for the bell.",
+  "text": "“You listen for the bell.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "63e5c89f",
+  "who": "satori",
+  "says": "You are afraid of nothing. Nearly.",
+  "text": "“You are afraid of nothing. Nearly.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "2a750da9",
+  "who": "satori",
+  "says": "You do not want this.",
+  "text": "“You do not want this.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "d3036497",
+  "who": "satori",
+  "says": "That is nobody's name.",
+  "text": "“That is nobody's name.”",
+  "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
   "id": "c3e435dc",
   "who": "-",
   "says": "In thanks. They have called up her son, and not mine.",
@@ -331,6 +617,69 @@
   "who": "-",
   "says": "59 more",
   "text": "Three signs, cut very neatly where nobody looks: “59 more”. Below them the wood is smooth, as if a thumb had gone over it many times."
+ },
+ {
+  "id": "dafd3aef",
+  "who": "kuzuha",
+  "says": "You have come far up.",
+  "text": "“You have come far up.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "4df213cc",
+  "who": "kuzuha",
+  "says": "The road is gone. Walk where I walk.",
+  "text": "“The road is gone. Walk where I walk.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "ffa9e851",
+  "who": "kuzuha",
+  "says": "Come. It is not far now.",
+  "text": "“Come. It is not far now.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "0e54b4a0",
+  "who": "kuzuha",
+  "says": "Somebody small. She had a sling of silk.",
+  "text": "“Somebody small. She had a sling of silk.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "1646bf45",
+  "who": "kuzuha",
+  "says": "You look at the ground.",
+  "text": "“You look at the ground.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "9290dda3",
+  "who": "kuzuha",
+  "says": "You smell of a warm house.",
+  "text": "“You smell of a warm house.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "7ff6ea99",
+  "who": "kuzuha",
+  "says": "Do not look down. It makes one dizzy.",
+  "text": "“Do not look down. It makes one dizzy.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "86d83b0e",
+  "who": "kuzuha",
+  "says": "They all said that they knew the way.",
+  "text": "“They all said that they knew the way.”",
+  "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "1b92216b",
+  "who": "guest",
+  "says": "Forgive me. A cup of cold water.",
+  "text": "“Forgive me. A cup of cold water.”",
+  "how": "quiet and friendly, close to a wooden door at night, polite"
  },
  {
   "id": "ab4446d0",
@@ -629,12 +978,6 @@
   "who": "-",
   "says": "It is in here.",
   "text": "“It is in here.”"
- },
- {
-  "id": "7ecc0375",
-  "who": "-",
-  "says": "No.",
-  "text": "“No.”"
  },
  {
   "id": "a3500199",

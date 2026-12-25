@@ -203,8 +203,13 @@ internal static class Litter
         Lie(Hat, -.4f, 4.3f, .22f, 1.2f, 2.75f, .05f, 1.30f); Lie(Hat, 2.0f, 1.5f, .75f, .3f, 1.15f, .1f, 0.73f); Lie(Pole, -.6f, 3.3f, .30f, .8f, 0, .13f, 1.30f); Lie(Pole, 1.7f, 2.4f, .8f, 1.9f, 0, .42f, 0.91f);
     }
 
+    /// <summary>It stands somewhere and waits, whole.</summary>
+    public static void Stand(Canvas canvas, Matrix4x4 at) { Whole.Draw(canvas, at); for (int side = 0; side < 4; side++) Fourth.Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * at); }
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
+        // Before that night it still stands in the town, and nothing lies here.
+        if (game.Chapter == Chapter.Free && Tale.Bride.Waits(game)) return;
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
         Trodden.Draw(canvas, Matrix4x4.CreateTranslation(at - new Vector3(0, .054f, 0)));
         if (game.Stage != Stage.Title)

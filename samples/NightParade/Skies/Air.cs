@@ -49,6 +49,9 @@ internal sealed class Air
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
         here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
+        // Around the woman who asks for cold water nothing falls any more, and the sky opens.
+        if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
+        if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }
 
@@ -63,7 +66,7 @@ internal sealed class Air
         Part(w.Hunter.FeetBefore, w.Hunter.Feet, 3.2f);
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
-        _spell = Over(w, canvas.Eye);
+        _spell = Over(w, canvas.Eye); if (w.Wetted) _spell = _spell with { Rain = MathF.Max(_spell.Rain, .1f), Wet = MathF.Max(_spell.Wet, .3f) };
         Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
@@ -78,5 +81,5 @@ internal sealed class Air
     }
 
     /// <summary>Called last: roofs keep rain and snow off.</summary>
-    public void Cover(Canvas canvas) { if (canvas.Scene.Weather != null) _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); }
+    public void Cover(Canvas canvas) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); } }
 }

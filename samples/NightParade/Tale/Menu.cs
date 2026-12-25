@@ -21,6 +21,8 @@ public abstract class MenuGame : CommandGame, IProfileGame
     protected abstract string[] Controls { get; }
     /// <summary>Set up the world. Saved is what <see cref="Keep"/> returned if the player continues, else null.</summary>
     protected abstract void Begin(JsonObject? saved);
+    /// <summary>Somebody begins a new game. The title before it shows a place of its own.</summary>
+    protected virtual void Anew() { }
     /// <summary>One tick of play. It does not run in menus, so the world stands still there.</summary>
     protected abstract void Play(PlayerCommand input);
     /// <summary>What to save. It runs at every pause and every ten seconds of play.</summary>
@@ -125,7 +127,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     private void Start(JsonObject? saved)
     {
         PlayTicks = 0;
-        Begin(saved);
+        Begin(saved); if (saved == null) Anew();
         Go(Stage.Play);
     }
 

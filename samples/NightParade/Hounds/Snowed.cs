@@ -20,8 +20,8 @@ internal sealed class Snowed
     private SnowTracks? _all; private float _went, _ran; private int _steps, _paws, _last;
     private static SnowTracks Fresh() => new(new WeatherTimeline(7, null, new WeatherKey(0) { Snow = .12f, Temperature = -2 }), 1024, .025f) { Thickness = .10f };
 
-    /// <summary>Whether there is enough snow at a place to take a print.</summary>
-    public static bool Lies(ProjectGame w, Vector3 at) => Air.Over(w, at).White > .3f;
+    /// <summary>Whether there is enough snow at a place to take a print. The ice of the lake takes none.</summary>
+    public static bool Lies(ProjectGame w, Vector3 at) => Tarn.Shore(at) > -.2f && Air.Over(w, at).White > .3f;
     private void Press(ProjectGame w, Vector3 from, Vector3 to, float wide, float deep)
     {
         int now = (int)Math.Min(int.MaxValue, w.Tick); if (_all == null || now < _last) _all = Fresh(); _last = now; _all.Press(new(now, Ground.On(from), Ground.On(to), wide, deep));
@@ -45,8 +45,8 @@ internal sealed class Snowed
     {
         var h = w.Hunter; var way = Flat(h.Feet - h.FeetBefore); float went = Length(way);
         if (went is > .002f and < 1) { _went += went; if (_went > .70f) { _went = 0; Foot(w, h.Feet, h.Ahead, _steps++ % 2 == 0); } }
-        var d = w.Dog; if (d.Mood == Dogs.Away) return; way = Flat(d.Feet - d.Before); went = Length(way);
-        if (went is > .002f and < 1) { _ran += went; if (_ran > .31f) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.055f : .055f), d.Ahead, .075f); } }
+        var d = w.Dog; if (d.Mood == Dogs.Away) return; bool wears = Whiteout.Wears(w); way = Flat(d.Feet - d.Before); went = Length(way);
+        if (went is > .002f and < 1) { _ran += went; if (wears && _ran > FoxMotion.Stride) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.012f : .012f), d.Ahead, .088f, .70f); } else if (!wears && _ran > .31f) { _ran = 0; Paw(w, d.Feet + Scale(Right(d.Ahead), _paws++ % 2 == 0 ? -.055f : .055f), d.Ahead, .075f); } }
     }
 
     /// <summary>Called when the weather is in the picture.</summary>

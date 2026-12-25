@@ -173,6 +173,45 @@ if (args is ["walker"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["whiteout"])
+{
+    // The storm: who follows the prints comes over dry, who goes straight or after the bark falls, and all four ends can be reached.
+    int bad = 0;
+    foreach (string how in new[] { "settled", "bound", "killed", "gone", "nobody", "bark" })
+    {
+        var w = new ProjectGame { Staged = "whiteout:" + how + "@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Hounds.WhiteoutGuide(how); var n = MantisProject.Hounds.Whiteout.Of(w); int over = 0; string last = "";
+        for (int i = 0; i < 60 * 170; i++) { w.StepCommand(guide.Press(w)); if (over == 0 && n.Ends != "") over = i; if (args.Length > 1 || Environment.GetEnvironmentVariable("SAY") != null) { string now = $"{n.Now} falls {n.Falls}"; if (now != last) Console.WriteLine($"   {i} {now} along {MantisProject.Hounds.Vixen.Along(w.Hunter.Feet):F0} dog {Exact.Far(w.Dog.Feet, w.Hunter.Feet):F0} m {w.Dog.Mood}"); last = now; } }
+        string end = w.Fact("fox.end"); bool dry = how is not ("nobody" or "bark"), right = end == (dry ? how : "settled") && n.Falls == 0 == dry && !w.Hunter.Seated && !w.Dog.Lies && w.Dog.Mood != MantisProject.Hounds.Dogs.Away && w.Hunter.Health == 100; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} ends '{end}' after {over / 60} s, {n.Falls} falls, along {MantisProject.Hounds.Vixen.Along(w.Hunter.Feet):F0}, dog {w.Dog.Mood} {Exact.Far(w.Dog.Feet, w.Hunter.Feet):F0} m away, {n.Now}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["coldfire"])
+{
+    // The fire without smoke: what each of six players says, and what is kept of it.
+    int bad = 0;
+    foreach (string how in new[] { "truth", "unseen", "bowls", "lie", "silent", "blade" })
+    {
+        var w = new ProjectGame { Staged = "coldfire:" + how + "@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Hounds.ColdfireGuide(how); int over = 0; bool sat = false; string face = MantisProject.Hounds.Coldfire.Face(w);
+        for (int i = 0; i < 60 * 60; i++) { w.StepCommand(guide.Press(w)); sat |= w.Hunter.Seated; if (over == 0 && MantisProject.Hounds.Coldfire.Of(w).Now == MantisProject.Hounds.Coldfire.Does.Gone) over = i; }
+        string told = w.Fact("fox.told"); bool right = over > 0 && told == (how == "unseen" ? "" : how) && w.Fact("fox.day") == (how == "unseen" ? "" : "1") && sat == (how != "blade") && !w.Hunter.Seated && !w.Dog.Lies && w.Hunter.Health == 100; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-7} meets {face}, over after {over / 60} s, kept '{told}', sat {sat}, dog {w.Dog.Mood}, {MantisProject.Hounds.Coldfire.Of(w).Now}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["vixen"])
+{
+    // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.
+    int bad = 0;
+    foreach (string how in new[] { "believes", "blade", "reads", "asks", "leaves" })
+    {
+        var w = new ProjectGame { Staged = "vixen:" + how + "@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Hounds.KuzuhaGuide(how); int over = 0;
+        for (int i = 0; i < 60 * 150; i++) { w.StepCommand(guide.Press(w)); if (over == 0 && w.Fact("fox.first") != "") over = i; }
+        string fact = w.Fact("fox.first"); bool wet = how == "believes", right = fact == how switch { "believes" => "ice", "blade" => "drawn", "reads" => "read", "asks" => "asked", _ => "left" } && guide.Wet > 0 == wet && w.Hunter.Health == 100 && (!wet || MantisProject.Hounds.Tarn.Shore(w.Hunter.Feet) > 0) && !w.Hunter.Seated && !w.Dog.Lies; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {how,-9} ends '{fact}' after {over / 60} s, {guide.Wet / 60f:F1} s in the water, furthest out {guide.Out:F1} m, now {MantisProject.Hounds.Tarn.Shore(w.Hunter.Feet):F1} m from the shore, dog {w.Dog.Mood}, health {w.Hunter.Health:F0}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["further"])
 {
     // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.
@@ -380,7 +419,7 @@ if (args is ["novice", ..])
     int runs = args.Length > 1 ? int.Parse(args[1]) : 40; var lines = new string[runs]; var sums = new System.Collections.Concurrent.ConcurrentBag<(float Hands, int Falls, int Unread, int Parries, float First, float Seconds, bool Learned, bool Done)>();
     Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
     {
-        float hands = .2f + .2f * (k % 4); var dice = new Mantis.Core.SeededRandom(k * 13 + 5, 7); var w = new ProjectGame(); w.Reset(); var pilot = new Pilot(w, k + 1, .5f, Verdict.Killed); var read = new HashSet<string>(); var tried = new Dictionary<string, int>();
+        float hands = .2f + .2f * (k % 4); var dice = new Mantis.Core.SeededRandom(k * 13 + 5, 7); var w = new ProjectGame { Staged = "litter" }; w.Reset(); var pilot = new Pilot(w, k + 1, .5f, Verdict.Killed); var read = new HashSet<string>(); var tried = new Dictionary<string, int>();
         string line = ""; int shown = 0, unread = 0, parries = 0, falls = 0, wait = 0, fought = 0, wasParry = 999; float first = -1, off = 0; var told = new List<string>(); Blow? blow = null; int press = 0, last = 0; float panic = 0; bool done = false; string hurt = ""; int dens = 0, lit = 0, above = 0, below = 0, idle = 0; bool kindled = false, flying = false;
         while (w.Tick < 60 * 60 * 14 && !done)
         {

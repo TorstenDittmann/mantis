@@ -10,6 +10,7 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 }
 
 void surface(inout Surface s, SurfaceInput i) {
+    s.snow = 0.; // Skin is warm. Hers is not, but on a face it would only look like dirt.
     vec2 w = i.uv * 2. - 1.;
     // The axes of the head, found from how the coordinates run over the ball.
     vec3 pa = dFdx(i.position), pb = dFdy(i.position), n = normalize(i.normal);

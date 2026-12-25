@@ -1,11 +1,11 @@
 <script lang="ts">
-  import Head from "$lib/site/Head.svelte";
+  import Head from "#lib/site/Head.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   const [start, ...rest] = $derived(data.sections);
 </script>
 
-<Head title="Guides" lead="Every guide to the engine, by subject." />
+<Head name="guides" title="Guides" lead="Every guide to the engine, by subject." />
 <main>
   <div class="w">
     <div class="gstart">

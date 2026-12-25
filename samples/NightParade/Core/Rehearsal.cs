@@ -1,0 +1,93 @@
+using System.Numerics;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Behind the loading bar somebody else runs ahead over the island. First every shape is made that the first hour shows, and then the graphics card gets its programs,
+/// meshes and images. Without it every new place, person, beast and effect stops the picture. Art/hitches.cs names what is still made too late, and Art/looks.cs the programs.
+/// Whoever adds a contract or a beast adds a stage here.
+/// </summary>
+public sealed partial class ProjectGame
+{
+    /// <summary>A stage as in <see cref="Show.Stage"/>, whether the hands of the recorded player move in it, and at which of its ticks a picture is taken.</summary>
+    private static readonly (string Stage, bool Plays, int[] Ticks)[] Firsts =
+    [
+        ("at:-80,-295,-100@6.1", false, [20]),
+        ("place:momiji@9", false, [20]),
+        ("place:northshore@9", false, [20]),
+        ("hunt:mill:fight@20.6", true, [60, 400]),
+        ("back@20.9", true, [120]),
+        ("hunt:wake@7", true, [60, 300, 460, 600]),
+    ];
+
+    /// <summary>The first hunt from the litter to the page, played by the recorded hands: a chapter, and at which of its ticks a picture is taken.</summary>
+    private static readonly Dictionary<Chapter, int[]> Hunted = new() { [Chapter.Litter] = [60], [Chapter.Clearing] = [5, 90, 300], [Chapter.Trail] = [30, 240, 480, 900], [Chapter.Ambush] = [60, 300], [Chapter.Den] = [30, 400, 1000, 1800, 2600, 2700, 3600], [Chapter.Judge] = [60], [Chapter.Page] = [40] };
+    private IEnumerable<ProjectGame> Hunts()
+    {
+        var scout = Scout("litter"); var hands = new Pilot(scout, 11, .8f);
+        while (scout.Tick < 60 * 60 * 12 && (scout.Chapter != Chapter.Page || scout.Since < 45)) { scout.StepCommand(hands.Think()); if (scout.Since > 0 && !scout.Frozen && Hunted.GetValueOrDefault(scout.Chapter)?.Contains(scout.Since) == true || scout.Deep == 12) yield return scout; }
+    }
+
+    private bool _ahead;
+    /// <summary>True while the graphics card gets its programs. Every picture has some rain then: a program that knows weather also draws a dry day, and not the other way round.</summary>
+    internal bool Wetted => _ahead && _looks; private static bool _looks;
+    private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
+    // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
+    private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;
+
+    /// <summary>Everybody who stands in the town by day, from as close as in a talk.</summary>
+    private static IEnumerable<string> Meet(ProjectGame scout)
+    {
+        foreach (var soul in scout.Souls.Where(s => s.Here && Far(s.Feet, Isle.Of("momiji").At) < 80).ToArray())
+            foreach (float far in (float[])[1.7f, 6]) { var h = scout.Hunter; h.Feet = h.FeetBefore = Ground.On(soul.Feet + Scale(soul.Ahead, far)); h.Face(soul.Feet); scout.StepCommand(default); yield return soul.Id; }
+    }
+
+    /// <summary>The road from the ridge to the town, the street by day and by night, and the people in it.</summary>
+    private IEnumerable<ProjectGame> Walk()
+    {
+        var day = Scout("at:-80,-295,-100@9"); var road = Isle.Beds.First(); Vector3 last = new(1e6f);
+        IEnumerable<ProjectGame> Along(IEnumerable<Vector3> way)
+        {
+            foreach (var p in way) { if (Far(p, last) < 9) continue; var h = day.Hunter; h.Feet = h.FeetBefore = Ground.On(p); if (last.X < 1e5f) h.Face(p + p - last); last = p; day.StepCommand(default); yield return day; }
+        }
+        foreach (var g in Along(road.Where(p => p.X < -78))) yield return g; foreach (var g in Along(Enumerable.Range(0, 9).Select(i => Tale.Wake.On(-30 + i * 9.5f, 0)))) yield return g;
+        for (int i = 0; i < 60; i++) day.StepCommand(default); foreach (string _ in Meet(day)) yield return day;
+        day.Hour = 20.5f; last = new(1e6f); foreach (var g in Along(Enumerable.Range(0, 9).Select(i => Tale.Wake.On(46 - i * 9.5f, 0)))) yield return g;
+    }
+
+    public override IEnumerable<float> Loading()
+    {
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 95, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        try
+        {
+            foreach (var g in Walk()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
+            foreach (var g in Hunts()) { view.Turn(g); view.Draw(16 / 9f, 1, g.Tick / 60f); yield return Done(); }
+            foreach (var (stage, plays, ticks) in Firsts)
+            {
+                var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
+                foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); view.Draw(16 / 9f, 1, scout.Tick / 60f); yield return Done(); }
+            }
+        }
+        finally { view.Turn(this); }
+        yield return 1;
+    }
+
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        if (!Rehearses) yield break; var view = _view ??= new(this); _looks = true;
+        try
+        {
+            foreach (var (stage, plays, ticks) in Firsts)
+            {
+                var scout = Scout(stage); var hands = new Pilot(scout, 11, .8f); view.Turn(scout);
+                foreach (int tick in ticks) { while (scout.Tick < 32 + tick) scout.StepCommand(plays ? hands.Think() : default); yield return view.Draw(aspect, 1, scout.Tick / 60f); }
+                if (stage == Firsts[0].Stage) { foreach (var g in Hunts()) { view.Turn(g); yield return view.Draw(aspect, 1, g.Tick / 60f); } view.Turn(scout); }
+                if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
+            }
+        }
+        finally { _looks = false; view.Turn(this); }
+    }
+}
