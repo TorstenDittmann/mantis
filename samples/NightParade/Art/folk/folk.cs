@@ -64,7 +64,7 @@ else
     // Clothes that several people wear.
     foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) 
     {
-        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) Fetch(Path.Combine(store, f), Path.Combine(here, f)); continue; }
+        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb", name + "_far.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) Fetch(Path.Combine(store, f), Path.Combine(here, f)); continue; }
         Kimono.Is = wear; var made = Dress.Seat(out var stands); if (!wear.Man) made.Add(Dress.Tail(made, stands)); Dress.Write(Path.Combine(here, name), stands.Joints, made);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in files) { string kept = Path.Combine(store, f); File.Copy(Path.Combine(here, f), kept + ".part", true); File.Move(kept + ".part", kept, true); } } catch (IOException) { }
     }

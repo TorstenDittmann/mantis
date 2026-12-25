@@ -133,10 +133,10 @@ sealed record Who
         Name = "jinbei", Seed = 33, Hair = Cut.High, Brow = 4, Loose = 2.4f, Brows = 760, BrowThick = 1.5f,
         Bone =
         [
-            (new(0, -38, 14), 15, new(0, 5.5f, -1.0f)), // the nose is his own
+            (new(0, -38, 14), 15, new(0, 2.6f, -1.0f)), // the nose is his own
             (new(0, -104, 4), 24, new(0, -1, 2.5f)), (new(32, -98, -20), 22, new(5, 0, 2)), (new(48, -82, -50), 24, new(6, 0, 0)), (new(45, -52, -18), 16, new(-.8f, 0, -1.5f)), (new(26, 24, 4), 13, new(0, 0, 2.6f)), (new(50, 24, -14), 14, new(1.5f, 0, 2)), (new(55, -20, -26), 16, new(2.5f, 0, 1)), (new(0, 60, -2), 26, new(0, -3, 0))
         ],
-        NoseWide = 1.30f, Bridge = -1.8f, Tip = 1.20f, Lift = 2.4f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
+        NoseWide = 1.30f, Bridge = -1.8f, Tip = 1.24f, Lift = .6f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
         Tone = new(.470f, .278f, .175f), Blood = new(.460f, .170f, .110f), Flush = 1.2f, Spots = .35f, Rough = 1.1f, Beard = .75f, Lips = new(.400f, .180f, .145f)
     };
 
@@ -198,11 +198,11 @@ sealed record Who
         Name = "miller", Seed = 38, Hair = Cut.High, Hairs = 8000, Brow = 9, Loose = 2.6f, Brows = 560, BrowThick = 1.25f,
         Bone =
         [
-            (new(0, -38, 14), 15, new(0, 4.5f, -1.6f)), // the nose is his own
+            (new(0, -38, 14), 15, new(0, 2.0f, -1.2f)), // the nose is his own
             (new(0, -104, 4), 24, new(0, -7, -1.5f)), (new(32, -98, -20), 24, new(-3.5f, -4, 0)), (new(48, -82, -50), 26, new(-4, 0, 0)), (new(45, -52, -18), 18, new(-5.5f, 0, -5.5f)), (new(54, -18, -23), 14, new(2.5f, 1, 2.5f)), // long and hollow below the cheekbones
             (new(26, 24, 4), 13, new(0, 1.5f, 1.6f)), (new(57, 27, -36), 20, new(-3.5f, 0, -1.5f)), (new(0, 58, 0), 30, new(0, 3, 1.6f))
         ],
-        NoseWide = 1.06f, Bridge = .4f, Tip = 1.0f, Lift = 1.6f, Open = 1.10f, Under = 1.12f, Hood = .75f, Slant = -1.6f, MouthWide = 1.02f, Corner = -1.4f, Parted = .9f, Tired = 1, Uneven = 1.5f, UpperLip = .80f, LowerLip = .95f, Folds = .55f, Lines = .50f, Cords = .95f, Neck = 1.02f, Throat = 3.2f, Ears = 1.14f,
+        NoseWide = 1.06f, Bridge = .6f, Tip = 1.0f, Lift = .2f, Open = 1.10f, Under = 1.12f, Hood = .75f, Slant = -1.6f, MouthWide = 1.02f, Corner = -1.4f, Parted = .9f, Tired = 1, Uneven = 1.5f, UpperLip = .80f, LowerLip = .95f, Folds = .55f, Lines = .50f, Cords = .95f, Neck = 1.02f, Throat = 3.2f, Ears = 1.14f,
         Tone = new(.560f, .372f, .262f), Blood = new(.500f, .205f, .150f), Flush = .7f, Spots = .25f, Rough = .95f, Beard = .85f, Lips = new(.400f, .185f, .150f)
     };
 
