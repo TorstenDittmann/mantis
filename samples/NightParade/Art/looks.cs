@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Which programs of the graphics card the game still builds while somebody plays, because ProjectGame.Looks (Core/Rehearsal.cs) does not show them behind the loading bar. Each one stops the picture, on a Mac for up to a second.
-// Usage: dotnet run -c Release samples/NightParade/Art/looks.cs -- [every so many ticks] [to tick] [stage of a contract instead of the first hour]
+// Usage: dotnet run -c Release samples/NightParade/Art/looks.cs -- [every so many ticks] [to tick] [stage of a contract, or any stage with a colon such as whiteout:nobody@21, instead of the first hour]
 #:project ../Game.csproj
 #:project ../../../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
@@ -21,5 +21,6 @@ void Watch(ProjectGame g)
     if (g.Stage != Stage.Play || g.Tick < from || g.Tick % every != 0) return; int now = host.Prepare(g.DrawFrame(true, 16f / 9, 0)); if (now <= known) { known = Math.Min(now, known); return; }
     Console.WriteLine($"{g.Tick,6} {now - known} more | {g.Chapter} {g.Running?.Id} {g.Hour:F1} h at {g.Hunter.Feet:F0} {g.Here?.Id} {g.Weather}"); late += now - known; known = now;
 }
-if (args.Length > 2 && !args[2].StartsWith("--")) Pilot.Record(to, contract: args[2], watch: (g, _) => Watch(g)); else Newcomer.Record(to, watch: (g, _) => Watch(g));
+if (args.Length > 2 && args[2].Contains(':')) { var g = new ProjectGame { Staged = args[2], Output = new(160, 90) }; g.Reset(); var hands = new Pilot(g, 11, .8f); while (g.Tick < to) { g.StepCommand(hands.Think()); Watch(g); } }
+else if (args.Length > 2 && !args[2].StartsWith("--")) Pilot.Record(to, contract: args[2], watch: (g, _) => Watch(g)); else Newcomer.Record(to, watch: (g, _) => Watch(g));
 Console.WriteLine($"{late} programs are built during play, {clock.Elapsed.TotalSeconds:F0} s"); return late == 0 ? 0 : 1;
