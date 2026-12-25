@@ -50,12 +50,14 @@ internal sealed class Lives
         // The engines run as long as the plane says so. Only a crash ends them all at once, until the next plane.
         if (world.Role is Fly now && now != _flown) (_flown, _engine, _boarded) = (now, true, _tick); foreach (var cue in world.Cues) if (cue.Who == "plane" && cue.Name == "crash") _engine = false;
         // What lasts and is said again and again while it does: the pipes and the blow in the pass, and a wing on the rock. They come from their side, however far the wall is.
-        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" or "sings" or "chug" or "bores" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || cue.Name is "pipe" or "scrape" && (!_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9)) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
+        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" or "sings" or "squeezes" or "chug" or "bores" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || cue.Name is "pipe" or "scrape" && (!_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9)) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
         foreach (var (name, l) in _lasts)
         {
             int since = _tick - l.Tick; if (name == "gust" && since == 9) _calm = 1; if (since > (name == "sings" ? 26 : 8)) continue; var way = l.At - ear; var at = way.LengthSquared() > .01f ? ear + Vector3.Normalize(way) * 5 : ear; float s = Math.Clamp(l.Strength, 0, 1);
             // The rope under the hands: it begins low, before the blow is there, and climbs with it.
             if (name == "sings") { Loop("pass-sings", "wires", null, .10f + .75f * s, .52f + .60f * s); continue; }
+            // The hide on the stone, as loud and as high as one pushes.
+            if (name == "squeezes") { Loop("pass-squeezes", "squeezes", null, MathF.Pow(s, .7f), .82f + .3f * s); continue; }
             // The petrol engine of the drill, and the bit in the ice. They stand where they are.
             if (name == "chug") { Loop("pass-chug", "chug", l.At, .30f + .36f * s, .7f + .6f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "bores", l.At, .12f + .62f * s, .85f + .3f * s, 3, 50); continue; }
             if (name == "pipe" && world.Chapter.Number == 2) Loop("pass-pipe", "bore_breath", at, MathF.Min(1, .1f + 3.2f * s), .85f + .5f * s, 2.5f, 30); else if (name == "pipe") Loop("pass-pipe", "cave_pipes", at, .12f + .88f * s * s, .72f + .62f * s, 6, 60); else if (name == "gust") Loop("pass-gust", "gust_frame", at, .5f + .5f * s, .85f + .2f * s, 6, 60); else Loop("pass-scrape", "scrape_metal", at, .6f + .4f * s, 1, 6, 60);
