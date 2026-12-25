@@ -33,6 +33,8 @@ internal sealed class Maker
     private uint Put(List<Vertex> points, Vector3 p, Vector3 n, Vector4 color, Vector2 uv)
     {
         if (At != Matrix4x4.Identity) { p = Vector3.Transform(p, At); n = Vector3.TransformNormal(n, At); }
+        // The plain copy throws the shadows, so it lies a little inside of what one sees. Else a lamp close by draws its flat faces as spots on every uneven one.
+        if (Coarse && n.LengthSquared() > 0) p -= Vector3.Normalize(n) * .007f;
         points.Add(new(p, Vector3.Normalize(n), color, uv)); return (uint)points.Count - 1;
     }
     /// <summary>A triangle that faces the way its normals point.</summary>
@@ -59,8 +61,7 @@ internal sealed class Maker
         float e = edge > 0 ? edge : MathF.Min(.012f, MathF.Min(wide, thick) * .13f), w = wide / 2, t = thick / 2, tone = .86f + .28f * Dice(seed, 1); var color = (tint ?? Vector3.One) * tone; var shift = new Vector2(Dice(seed, 2) * 7, Dice(seed, 3) * 7);
         if (Coarse)
         {
-            // It throws the shadow, so it lies a little inside of the hewn one. Else a lamp close by draws its flat face as spots on the uneven wood.
-            float inside = hewn * 1.8f + .0015f; w -= MathF.Min(inside, w * .3f); t -= MathF.Min(inside, t * .3f);
+            float inside = hewn * 1.8f; w -= MathF.Min(inside, w * .3f); t -= MathF.Min(inside, t * .3f);
             foreach (var (o, s, half, wideSide) in ((Vector3, Vector3, float, float)[])[(x * w, y * t, t, thick), (-x * w, y * t, t, thick), (y * t, x * w, w, wide), (-y * t, x * w, w, wide)]) Quad(look, a + o - s, a + o + s, b + o + s, b + o - s, o, new(color, 1), shift, shift + new Vector2(0, wideSide), shift + new Vector2(length, wideSide), shift + new Vector2(length, 0)); return this;
         }
         var (points, corners) = Part(look);

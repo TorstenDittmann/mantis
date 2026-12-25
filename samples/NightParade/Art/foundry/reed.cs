@@ -7,8 +7,8 @@ static class ReedWorks
 {
     public static readonly Recipe[] All =
     [
-        new("thatch", "reed.cs", 1.2f, 1.2f, 1024, Thatch), new("reedends", "reed.cs", .5f, .5f, 1024, Ends), new("tatami", "reed.cs", .30f, .30f, 1024, Tatami), new("mat", "reed.cs", .40f, .40f, 1024, Mat),
-        new("washi", "reed.cs", .60f, .60f, 1024, Washi), new("straw", "reed.cs", .24f, .12f, 1024, Bundle),
+        new("thatch", "reed.cs", 1.2f, 1.2f, 1024, Thatch), new("reedends", "reed.cs", .5f, .5f, 512, Ends), new("tatami", "reed.cs", .30f, .30f, 1024, Tatami), new("mat", "reed.cs", .40f, .40f, 1024, Mat),
+        new("washi", "reed.cs", .60f, .60f, 512, Washi), new("straw", "reed.cs", .24f, .12f, 1024, Bundle),
     ];
 
     /// <summary>One layer of stalks that run down along v and lean a little: how high, which stalk, and how far along it is.</summary>
