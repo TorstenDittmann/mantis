@@ -1,5 +1,6 @@
 // The face of the barrier: old ice that broke off in planes. WallShape.cs gives the slabs, this gives what is smaller than half a metre and the colours.
 //   color.r  snow that stays on ledges and lies on the rim    color.g  how old and clear the ice is    color.a  how much of the sky a place sees
+//   color.b  how much of the light is lost on its way down into a crack, 0 for none
 //   pictures are laid on in metres of the world
 //   grain   a height in A, cups that the wind has cut         within   broken planes, clouds of air, cups, bubbles, see FloeShape.Inside
 //   instance.x  0 for a piece that moves, which has pictures of its own coordinates, 1 for the wall
@@ -36,4 +37,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.occlusion = i.color.a * (1. - .35 * some.r * mid);
     // Deep in a cleft or a cave the light comes through the ice itself, and only the blue of it arrives.
     float lost = 1. - i.color.a; s.emissive = (sunshine.rgb * sunward.w * .05 + skylight.rgb * .30) * vec3(.03, .20, .34) * glow.x * lost * smoothstep(.3, .8, old);
+    float day = (1. - i.color.b) * (1. - i.color.b); s.emissive *= day; s.baseColor *= day; s.specular *= day; s.occlusion *= day;
 }

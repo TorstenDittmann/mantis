@@ -1,0 +1,195 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// The great crack of chapter 2: two walls of old ice that fall sixty metres into the dark, a bridge of snow over it that looks like firm ground, and
+/// thirteen metres down what is left of an older bridge, jammed between the walls. The bridge breaks, the old one breaks later, and the crack opens.
+/// </summary>
+internal sealed class Chasm : Place
+{
+    /// <summary>How deep the old bridge lies, where the rope hangs, and the middle and the width of the ice that can be climbed. All of it is at the south wall.</summary>
+    public const float Shelf = 13.5f, RopeX = 39.4f, WallX = 35.6f, WallWide = 3.6f, Deep = 58;
+    /// <summary>From where to where on X the bridge of snow reaches, and the tongue of the old one, over which nothing but thin snow lies.</summary>
+    public const float West = 26.2f, East = 33.8f, Tongue = 41.2f, End = 45.4f;
+    private Level _level = null!; private int _over = -1; private int[] _shelf = [], _tongue = []; private readonly List<Piece> _bridge = [], _old = [], _thin = [];
+    private readonly List<Mesh> _south = [], _north = []; private readonly List<Mesh> _caps = [], _farCaps = []; private readonly List<(ParticleEffect Effect, Vector3 At, int Tick)> _puffs = []; private readonly List<ParticleEmitter> _dust = [];
+
+    /// <summary>The tick in which the bridge gave way, or -1.</summary>
+    public int Broke { get; private set; } = -1;
+    /// <summary>How far the north wall has gone, in metres, and how far it wants to go.</summary>
+    public float Gap { get; private set; }
+    public float Want { get; set; }
+    private float _was;
+    /// <summary>The lower end of the rope that hangs from the south edge, or null while somebody is on it or before it is there.</summary>
+    public Vector3? Line { get; set; }
+    /// <summary>Where that rope runs over the edge.</summary>
+    public static Vector3 Knot => Lip(RopeX) + new Vector3(0, 0, -.12f);
+    /// <summary>Where somebody stands who comes down on it.</summary>
+    public static Vector3 Foot => new(RopeX, Upland.High - Shelf + .03f, Knot.Z - .62f);
+
+    private static float Smooth(float a, float b, float x) => South.Smooth(a, b, x);
+    /// <summary>The edge of the south wall.</summary>
+    public static Vector3 Lip(float x) { float z = Upland.Middle(x) + Upland.Half(x); return new(x, Upland.Snow(x, z), z); }
+    /// <summary>A place on the old bridge.</summary>
+    public static Vector3 OnShelf(float x, float off) => new(x, Upland.High - Shelf, Upland.Middle(x) + off);
+
+    // ---- The walls
+
+    private static float Climbed(float x) => 1 - Smooth(WallWide / 2 + .1f, WallWide / 2 + 1.3f, MathF.Abs(x - WallX));
+    /// <summary>A place on a wall, so many metres below the rim, and how the ice looks there: snow, age, dark and shade.</summary>
+    public static (Vector3 At, Vector4 Tone) Skin(bool south, float x, float d)
+    {
+        float s = south ? 1 : -1, c = south ? Climbed(x) : 0, half = Upland.Half(x), middle = Upland.Middle(x); var here = WallShape.At(x + (south ? 1400 : 2300), MathF.Max(0, Deep - d));
+        float wide = 1 + .17f * Smooth(.8f, 4.5f, d) - .28f * Smooth(7, 24, d) - .42f * Smooth(20, Deep, d), stands = Math.Clamp((here.Out - 7.2f) * .18f, -1.2f, 1) * Smooth(.3f, 2.6f, d) * MathF.Min(1, half / 2.4f), z = half * wide - stands;
+        // Behind the wall that is climbed the ice keeps out of the way.
+        if (south) stands = MathF.Min(stands, float.Lerp(2, .1f, Smooth(1.8f, .8f, MathF.Abs(x - RopeX)))); z = half * wide - stands; z = float.Lerp(z, half * (1 - .012f * d) + .32f * Smooth(.3f, 1.2f, d), c); float rough = SeededNoise.Fractal(new Vector2(x / 2.3f, d / 1.1f + (south ? 40 : 0)), 3, 841);
+        float firn = 1 - Smooth(.7f, 2.6f, d + rough * 1.6f), blue = Math.Clamp(.10f + .66f * Smooth(1.2f, 11, d) + (here.Blue - .42f) * .55f, 0, 1), dark = Smooth(13, 40, d), shade = Math.Clamp((.25f + .75f * here.Shade) * float.Lerp(1, .30f, Smooth(.4f, 9, d)), .05f, 1);
+        return (new(x, Upland.Snow(x, middle + s * half) - d, middle + s * z), new(MathF.Max(firn, here.Ledge * .75f * Smooth(16, 3, d)), blue, dark, shade));
+    }
+    /// <summary>The ice that can be climbed out of here. Where it is white it breaks.</summary>
+    public static float Rot(float u, float v)
+    {
+        // A way of good ice winds upward, a little wider than an arm, and forks once.
+        float way = .85f * SeededNoise.Gradient(v / 3.1f, 846) + .15f * SeededNoise.Gradient(v / .9f, 847), other = -.9f + 1.1f * SeededNoise.Gradient(v / 2.3f + 7, 848), off = MathF.Min(MathF.Abs(u - way) / .62f, MathF.Abs(u - other) / .42f), patch = FloeShape.Murk(new Vector2(u, v) * 1.5f, 3, 849);
+        return Math.Clamp(.10f + .75f * Smooth(.75f, 1.35f, off + (patch - .5f) * .9f) - .1f * Smooth(1.2f, .4f, v), 0, 1);
+    }
+    public IceWall Climb(Level level)
+    {
+        var top = Lip(WallX); float half = Upland.Half(WallX), middle = Upland.Middle(WallX); return level.Toys.Wall("chasm", new(WallX, top.Y - Shelf + .02f, middle + half * (1 - .012f * Shelf)), new(WallX, top.Y - .04f, middle + half), new(0, 0, -1), WallWide, new(WallX, Upland.Snow(WallX, top.Z + 1.3f), top.Z + 1.3f), Rot);
+    }
+
+    /// <summary>What the wind has left of the snow at the edge: 0 for blue ice that holds an axe, 1 for snow that does not.</summary>
+    public static float Loose(float x, float z) { float rim = Upland.Middle(x) + Upland.Half(x), patch = FloeShape.Murk(new Vector2(x * 1.15f, z * .8f), 3, 843); return Smooth(.44f, .56f, patch + .35f * Smooth(.30f, .08f, z - rim) + .4f * Smooth(1.5f, 2.6f, MathF.Abs(z - rim))); }
+
+    // ---- Solids
+
+    public override void Lay(World world, Level level)
+    {
+        _level = level; Broke = -1; (Gap, _was, Want, Line) = (0, 0, 0, null); _puffs.Clear(); _dust.Clear(); foreach (var list in (List<Piece>[])[_bridge, _old, _thin]) foreach (var piece in list) piece.Fell = -1;
+        // The rim and what can be touched of the walls.
+        for (int side = 0; side < 2; side++) { bool south = side == 0; var (points, corners) = Cap(south, Range(-116, 182, 1.5f), true); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Snow); (points, corners) = Face(south, Range(14, 54, .5f), Range(.35f, 24, .55f)); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Ice); }
+        { var p = new List<Vector3>(); var c = new List<int>(); const int n = 14; for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float x = West + (East - West) * i / n, z = Upland.Middle(x) + (j / (float)n * 2 - 1) * (Upland.Half(x) + .7f); p.Add(new(x, Crown(new(x, z)), z)); } for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; c.AddRange([a, d, e, a, e, b]); } _over = level.Solid([RigidShape.Triangles(new TriangleMesh([.. p], [.. c]))], default, null, Stuff.Snow); }
+        float top = Upland.High - Shelf; int Block(float x0, float x1, float z0, float z1) { var low = new Vector3(x0, top - 1, Upland.Bridge.Y + z0); return level.Box(low, new(x1, top, Upland.Bridge.Y + z1), Stuff.Snow); }
+        _shelf = [Block(33.4f, Tongue, -4.4f, 4.2f)]; float part = (End - Tongue) / 3; _tongue = [.. Enumerable.Range(0, 3).Select(i => Block(Tongue + part * i, Tongue + part * (i + 1), -1.5f, 1.4f))];
+        level.Zones.Add(new("chasm", new(-120, 0, Upland.Bridge.Y - 14), new(184, Upland.High - 2.2f, Upland.Bridge.Y + 14), "cave") { Shelter = .9f, Warmer = 6 });
+    }
+    private static float[] Range(float from, float to, float step) { var list = new float[(int)MathF.Ceiling((to - from) / step) + 1]; for (int i = 0; i < list.Length; i++) list[i] = MathF.Min(to, from + i * step); return list; }
+    private static (Vector3[] Points, int[] Corners) Face(bool south, float[] xs, float[] ds) { var points = new Vector3[xs.Length * ds.Length]; for (int i = 0; i < xs.Length; i++) for (int j = 0; j < ds.Length; j++) points[i * ds.Length + j] = Skin(south, xs[i], ds[j]).At; return (points, Weave(xs.Length, ds.Length, !south)); }
+    private static int[] Weave(int wide, int tall, bool turn) { var c = new List<int>(); for (int i = 0; i + 1 < wide; i++) for (int j = 0; j + 1 < tall; j++) { int a = i * tall + j, b = a + tall; if (turn) c.AddRange([a, b + 1, b, a, a + 1, b + 1]); else c.AddRange([a, b, b + 1, a, b + 1, a + 1]); } return [.. c]; }
+    // From the face over the round edge and back over the gap in the land.
+    private static readonly float[] Coarse = [0, .5f, 1.4f, 2.6f, 4.2f, 5.9f];
+    private static (Vector3[] Points, int[] Corners) Cap(bool south, float[] xs, bool rough, float[]? back = null)
+    {
+        back ??= Coarse; int bend = rough ? 2 : 3, tall = bend + back.Length; var points = new Vector3[xs.Length * tall]; float s = south ? 1 : -1; Parallel.For(0, xs.Length, i =>
+        {
+            float x = xs[i], rim = Skin(south, x, .35f).At.Z, high = Upland.Snow(x, Upland.Middle(x) + s * Upland.Half(x)); for (int j = 0; j < tall; j++)
+            {
+                if (j < bend) { var (sn, c) = SinCos(rough ? j / (float)bend * Math.PI / 2 : 1.1 + j / (float)bend * (Math.PI / 2 - 1.1)); points[i * tall + j] = new(x, high - .35f + .35f * sn, rim + s * .35f * (1 - c)); continue; }
+                float o = back[j - bend], z = rim + s * (.35f + o), lift = o < 4 ? .03f : .03f - .16f * Smooth(4.6f, 5.9f, o); points[i * tall + j] = new(x, float.Lerp(high, Upland.Snow(x, z), Smooth(0, 1.4f, o)) + lift, z);
+            }
+        });
+        return (points, Weave(xs.Length, tall, south));
+    }
+
+    // ---- What breaks
+
+    private sealed class Piece { public Vector3 At; public Mesh Top = null!, Side = null!; public int Fell = -1; public float Wait; public Vector3 Spin, Drift; public bool Stays; }
+    /// <summary>The top of the bridge. It sags a little, which is the only sign.</summary>
+    public static float Crown(Vector2 p) { float middle = Upland.Middle(p.X), half = Upland.Half(p.X), u = MathF.Min(1, MathF.Abs(p.Y - middle) / half); return float.Lerp(Upland.Snow(p.X, middle - half), Upland.Snow(p.X, middle + half), Math.Clamp((p.Y - middle) / half * .5f + .5f, 0, 1)) + .045f - .24f * (1 - u * u * u); }
+    private static List<Vector2[]> Cells(Vector2[] outline, Vector2[] seeds)
+    {
+        var cells = new List<Vector2[]>(); foreach (var own in seeds) { var cell = outline.ToList(); foreach (var other in seeds) { if (other == own) continue; var n = other - own; float w = Vector2.Dot(n, (own + other) / 2); var next = new List<Vector2>(); for (int i = 0; i < cell.Count; i++) { var a = cell[i]; var b = cell[(i + 1) % cell.Count]; float da = Vector2.Dot(n, a) - w, db = Vector2.Dot(n, b) - w; if (da <= 0) next.Add(a); if (da < 0 != db < 0) next.Add(a + (b - a) * (da / (da - db))); } cell = next; if (cell.Count < 3) break; } if (cell.Count >= 3) cells.Add([.. cell]); } return cells;
+    }
+    private static Vector2[] Outline(float x0, float x1, Func<float, float> z0, Func<float, float> z1, uint seed)
+    {
+        var list = new List<Vector2>(); const float step = .28f; float R(float t) => .22f * SeededNoise.Fractal(new Vector2(t * 1.3f, seed), 3, seed); for (float x = x0; x < x1; x += step) list.Add(new(x, z1(x) + R(x))); for (float z = z1(x1); z > z0(x1); z -= step) list.Add(new(x1 + 1.6f * R(z + 31), z)); for (float x = x1; x > x0; x -= step) list.Add(new(x, z0(x) + R(x + 57))); for (float z = z0(x0); z < z1(x0); z += step) list.Add(new(x0 + 1.6f * R(z + 93), z)); return [.. list];
+    }
+    // One piece: snow on its top, broken ice at its sides and below.
+    private static Piece Make(Vector2[] cell, Func<Vector2, float> top, Func<Vector2, float> thick, uint seed, float old)
+    {
+        var middle = Vector2.Zero; float area = 0; for (int i = 0; i < cell.Length; i++) { middle += cell[i] / cell.Length; var a = cell[i]; var b = cell[(i + 1) % cell.Length]; area += a.X * b.Y - b.X * a.Y; } if (area > 0) Array.Reverse(cell);
+        var along = new float[cell.Length + 1]; for (int i = 0; i < cell.Length; i++) along[i + 1] = along[i] + Vector2.Distance(cell[i], cell[(i + 1) % cell.Length]); float round = along[^1]; Vector2 Edge(float u) { float t = u * round; int i = 0; while (i + 1 < cell.Length && along[i + 1] < t) i++; return Vector2.Lerp(cell[i], cell[(i + 1) % cell.Length], Math.Clamp((t - along[i]) / MathF.Max(.0001f, along[i + 1] - along[i]), 0, 1)); }
+        var at = new Vector3(middle.X, top(middle), middle.Y); int around = Math.Clamp((int)(round / .13f), 24, 110); var white = new Shape(); var broken = new Shape();
+        white.Sheet((u, v) => { var p = Vector2.Lerp(Edge(u), middle, v); return new(p.X - at.X, top(p) - at.Y, p.Y - at.Z); }, around, 7, tone: (_, _) => new(1, .45f, 0, 1));
+        broken.Sheet((u, v) => { var e = Edge(u); float down = 1 - v, deep = thick(e) * down; var q = new Vector3(e.X, -deep, e.Y); float eat = (.10f + .30f * down) * FloeShape.Murk(q * 1.9f, 3, seed + 5) * Smooth(0, .25f, down) + .35f * down * down; var p = Vector2.Lerp(e, middle, MathF.Min(.8f, eat / MathF.Max(.4f, Vector2.Distance(e, middle)))); return new(p.X - at.X, top(e) - deep - at.Y, p.Y - at.Z); }, around, 9, (u, v) => new(u * round + seed % 53, 30 + v * 2.2f), (_, v) => new(.85f * Smooth(.55f, .95f, v), old + .25f * (1 - v), 0, .55f + .45f * v));
+        broken.Sheet((u, v) => { var e = Edge(u); float eat = .40f * FloeShape.Murk(new Vector3(e.X, -thick(e), e.Y) * 1.9f, 3, seed + 5) + .35f; var rim = Vector2.Lerp(e, middle, MathF.Min(.8f, eat / MathF.Max(.4f, Vector2.Distance(e, middle)))); var p = Vector2.Lerp(middle, rim, v); float deep = float.Lerp(thick(middle) * 1.12f, thick(e), v * v) + (1 - v) * .3f * (FloeShape.Murk(p * 1.7f, 3, seed) - .5f); return new(p.X - at.X, (v > .99f ? top(e) : top(p)) - deep - at.Y, p.Y - at.Z); }, around, 6, (u, v) => { var p = Vector2.Lerp(middle, Edge(u), v); return p + new Vector2(0, 560); }, (_, _) => new(.12f, old + .3f, 0, .6f));
+        float H(int k) => SeededNoise.At((int)(seed % 9973), k, 0, 851); return new() { At = at, Top = white.Build(MantisProject.Snow.Ground), Side = broken.Build(Looks.Cliff), Wait = .75f * H(1), Spin = new(1.6f * H(2) - .8f, H(3) - .5f, 1.6f * H(4) - .8f), Drift = new(.6f * H(5) - .3f, 0, .6f * H(6) - .3f) };
+    }
+
+    private void Puff(World world, ParticleEffect effect, Vector3 at) => _puffs.Add((effect, at, world.Tick));
+    /// <summary>The bridge gives way. It begins under the first dog and runs back to the south.</summary>
+    public void Break(World world)
+    {
+        if (Broke >= 0) return; Broke = world.Tick; _level.Rigid.SetEnabled(_over, false); foreach (var piece in _bridge) piece.Fell = world.Tick; var at = new Vector3(30, Upland.High, Upland.Bridge.Y); world.Say("collapse", at, -Vector3.UnitY, 1.5f, "bridge"); world.Say("crack", at, Vector3.UnitY, 1.6f, "bridge", "ice"); for (int i = -1; i <= 1; i++) Puff(world, Powder, at + new Vector3(i * 2.4f, -1, i * .8f));
+    }
+    /// <summary>It gave way before this beat began.</summary>
+    public void Open() { if (Broke >= 0) return; Broke = -999; _level.Rigid.SetEnabled(_over, false); foreach (var piece in _bridge) piece.Fell = -999; }
+    /// <summary>Snow that comes down the wall.</summary>
+    public void Spill(World world, Vector3 at) { Puff(world, Powder with { Bursts = [new(0, 16)] }, at); world.Say("snowfall", at, -Vector3.UnitY, .8f, "wall"); }
+    /// <summary>One part of the thin tongue falls, the outermost first.</summary>
+    public bool Thin(World world, int part) { if (part < 0 || part >= 3 || _thin.Count == 0 || _thin[part].Fell >= 0) return false; for (int i = 2; i >= part; i--) if (_thin[i].Fell < 0) { _thin[i].Fell = world.Tick; _thin[i].Wait = (2 - i) * .1f; _level.Rigid.SetEnabled(_tongue[i], false); Puff(world, Powder, _thin[i].At); } world.Say("collapse", _thin[part].At, -Vector3.UnitY, .8f, "tongue"); return true; }
+    public bool Holds(int part) => part < 3 && _thin.Count > 0 && _thin[part].Fell < 0;
+    /// <summary>The old bridge has nothing to rest on any more.</summary>
+    public void Give(World world) { if (_old.Count == 0 || _old[0].Fell >= 0) return; Thin(world, 0); foreach (var piece in _old) piece.Fell = world.Tick; foreach (int id in _shelf) _level.Rigid.SetEnabled(id, false); var at = OnShelf(37, 0); world.Say("collapse", at, -Vector3.UnitY, 1.6f, "shelf"); for (int i = -1; i <= 1; i++) Puff(world, Powder, at + new Vector3(i * 2.6f, 0, 0)); }
+    public bool Given => _old.Count > 0 && _old[0].Fell >= 0;
+
+    public override void Tick(World world) { _was = Gap; if (Gap < Want) { Gap = MathF.Min(Want, Gap + .32f * World.Dt); if (world.Tick % 16 == 0) world.Say("rumble", new(world.Hero.Feet.X, Upland.High - 20, Upland.Bridge.Y - 3), Vector3.UnitY, 1.2f, "ice"); } if (_puffs.Count > 24) _puffs.RemoveRange(0, 8); }
+
+    // ---- The picture
+
+    public override IEnumerable<float> Load(World world)
+    {
+        foreach (float done in Looks.Prepare()) yield return .3f * done; if (_south.Count == 0)
+        {
+            var ds = new List<float>(); for (float d = .35f; d < Deep; d += d < 17 ? .24f : .24f + (d - 17) * .06f) ds.Add(d); ds.Add(Deep); float[] far = [-118, -60, 0, 64, 124, 184], deep = [.. ds], coarse = [.. ds.Where((_, i) => i % 4 == 0)];
+            for (int side = 0; side < 2; side++)
+            {
+                var list = side == 0 ? _south : _north; for (float x = 8; x < 56; x += 8) { list.Add(Wall(side == 0, Range(x, x + 8, .2f), deep)); yield return .3f + .2f * side + .2f * (x - 8) / 48; } for (int i = 0; i + 1 < far.Length; i++) { float a = i == 2 ? 0 : far[i], b = i == 2 ? 8 : i == 3 ? far[4] : far[i + 1]; if (i == 3) a = 56; if (i == 4) (a, b) = (124, 184); list.Add(Wall(side == 0, Range(a, b, 1), coarse)); yield return .5f + .2f * side; }
+                for (float x = 24; x < 48; x += 6) { _caps.Add(Top(side == 0, Range(x, x + 6, .1f), Range(0, 5.9f, .1f))); yield return .72f; } _caps.Add(Top(side == 0, Range(-118, 24, 1), Coarse)); _caps.Add(Top(side == 0, Range(48, 184, 1), Coarse)); yield return .75f;
+            }
+        }
+        if (_bridge.Count == 0)
+        {
+            float Edge(float x, int s) => Upland.Middle(x) + s * (Upland.Half(x) + .45f); var outline = Outline(West, East, x => Edge(x, -1), x => Edge(x, 1), 860); var seeds = new Vector2[17]; for (int i = 0; i < 17; i++) { int a = i % 4, b = i / 4; seeds[i] = new(West + (East - West) * (a + .15f + .7f * SeededNoise.At(i, 1, 0, 861)) / 4, Upland.Bridge.Y - 3.8f + 7.6f * (b + .15f + .7f * SeededNoise.At(i, 2, 0, 861)) / 4.25f); }
+            uint n = 870; foreach (var cell in Cells(outline, seeds)) { var piece = Make(cell, Crown, p => .42f + 1.35f * MathF.Pow(MathF.Min(1, MathF.Abs(p.Y - Upland.Middle(p.X)) / Upland.Half(p.X)), 2.4f), n++, .18f); piece.Wait = .28f * MathF.Max(0, piece.At.Z - (Upland.Bridge.Y - 2.4f)) * .55f + .2f * piece.Wait; float edge = MathF.Abs(piece.At.Z - Upland.Bridge.Y); piece.Stays = edge > 2.7f && MathF.Abs(piece.At.X - 30) > 2.4f; _bridge.Add(piece); yield return .8f; }
+        }
+        if (_old.Count == 0)
+        {
+            float top = Upland.High - Shelf; float Lies(Vector2 p) => top + .03f + .05f * SeededNoise.Fractal(p * .7f, 3, 862); var outline = Outline(33.3f, Tongue, x => Upland.Middle(x) - 4.2f, x => Upland.Middle(x) + 4, 863); Vector2[] seeds = [new(34.4f, -522), new(35.6f, -518.4f), new(37.4f, -521.2f), new(38.6f, -518.2f), new(39.9f, -520.9f), new(40.6f, -518.6f)]; uint n = 890; foreach (var cell in Cells(outline, seeds)) { _old.Add(Make(cell, Lies, p => 1.5f + 1.3f * FloeShape.Murk(p * .45f, 2, 864), n++, .30f)); yield return .92f; }
+            float part = (End - Tongue) / 3; outline = Outline(Tongue - .1f, End, x => Upland.Middle(x) - 1.5f + .12f * (x - Tongue), x => Upland.Middle(x) + 1.4f - .15f * (x - Tongue), 865); foreach (var cell in Cells(outline, [new(Tongue + part * .5f, -520), new(Tongue + part * 1.5f, -520), new(Tongue + part * 2.5f, -520)])) { _thin.Add(Make(cell, Lies, _ => .34f, n++, .2f)); yield return .96f; }
+        }
+        yield return 1;
+    }
+    private static Mesh Wall(bool south, float[] xs, float[] ds)
+    {
+        // The upper rows go round the edge, where the snow of the land takes over.
+        const int bend = 5; int tall = ds.Length + bend; float s = south ? 1 : -1; var at = new Vector3[xs.Length * tall]; var tone = new Vector4[at.Length]; Parallel.For(0, xs.Length, i => { for (int j = 0; j < ds.Length; j++) (at[i * tall + j + bend], tone[i * tall + j + bend]) = Skin(south, xs[i], ds[j]); for (int j = 0; j < bend; j++) { var (sn, c) = SinCos((bend - j) / (float)bend * 1.25); at[i * tall + j] = at[i * tall + bend] + new Vector3(0, .35f * sn, s * .35f * (1 - c)); tone[i * tall + j] = new(1, 0, 0, 1); } }); return Mesh(at, tone, xs.Length, tall, !south, Looks.Cliff);
+    }
+    private static Mesh Top(bool south, float[] xs, float[] back)
+    {
+        var (points, _) = Cap(south, xs, false, back); int tall = points.Length / xs.Length; return Mesh(points, [.. points.Select(p => { float ice = 0; if (south && p.X is > 24 and < 46) ice = 1 - Loose(p.X, p.Z); return Vector4.Lerp(new(1, .45f, 0, 1), new(.10f, 1, 1, 1), ice); })], xs.Length, tall, south, MantisProject.Snow.Ground);
+    }
+    private static Mesh Mesh(Vector3[] at, Vector4[] tone, int wide, int tall, bool turn, ShaderMaterial look)
+    {
+        var points = new Vertex[at.Length]; Parallel.For(0, wide, i => { for (int j = 0; j < tall; j++) { var du = at[Math.Min(wide - 1, i + 1) * tall + j] - at[Math.Max(0, i - 1) * tall + j]; var dv = at[i * tall + Math.Min(tall - 1, j + 1)] - at[i * tall + Math.Max(0, j - 1)]; var n = Vector3.Normalize(Vector3.Cross(du, dv)); int k = i * tall + j; points[k] = new(at[k], turn ? -n : n, tone[k], new(at[k].X, at[k].Y)); } }); return new(points, [.. Weave(wide, tall, turn).Select(c => (uint)c)]) { Shading = look };
+    }
+
+    private static readonly ParticleEffect Powder = new() { Capacity = 90, Bursts = [new(0, 34), new(.25f, 20), new(.6f, 14)], Lifetime = new(1.6f, 4.5f), Shape = ParticleShape.Sphere, ShapeSize = new(1.5f), Direction = Vector3.UnitY, Spread = 1, Speed = new(.6f, 3.4f), Gravity = new(0, -.5f, 0), Drag = 1.4f, Size = new(.7f, 2.0f), SizeCurve = new(.5f, 1.1f, 1.9f, 2.6f), Opacity = new(.0f, .5f, .22f, 0), StartColor = new(.80f, .84f, .90f), EndColor = new(.80f, .84f, .90f), Look = ParticleLook.Lit, SoftDistance = .8f };
+    private static readonly Instance[] Still = [new(Matrix4x4.Identity, Vector4.One)];
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (_south.Count == 0 || Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), Upland.Bridge) > 420) return; float now = world.Tick - 1 + sight.Blend, gap = float.Lerp(_was, Gap, sight.Blend); foreach (var wall in _south) scene.Batches.Add(new(wall, Still) { StaticTransforms = true, Id = "chasm" });
+        Instance[] gone = [new(Matrix4x4.CreateTranslation(0, 0, -gap), Vector4.One)]; foreach (var wall in _north) scene.Batches.Add(new(wall, gone) { Id = "chasm" }); for (int i = 0; i < _caps.Count; i++) scene.Batches.Add(new(_caps[i], i * 2 < _caps.Count ? Still : gone) { Id = "chasm_rim" });
+        foreach (var list in (List<Piece>[])[_bridge, _old, _thin]) foreach (var piece in list)
+        {
+            var pose = Matrix4x4.CreateTranslation(piece.At); if (piece.Fell >= 0 && !piece.Stays) { float t = (now - piece.Fell) / 60 - piece.Wait; if (t > 4.5f) continue; if (t < 0) pose.M42 -= .05f * MathF.Max(0, 1 + t * 3); else { float tip = MathF.Min(t, 2) + .25f * t; pose = Matrix4x4.CreateFromYawPitchRoll(piece.Spin.Y * tip, piece.Spin.X * tip, piece.Spin.Z * tip) * Matrix4x4.CreateTranslation(piece.At + piece.Drift * t - new Vector3(0, .05f + 4.9f * t * t, 0)); } }
+            Instance[] one = [new(pose, new(0, 0, 0, 1))]; scene.Batches.Add(new(piece.Top, [new(pose, Vector4.One)]) { Id = "chasm_snow" }); scene.Batches.Add(new(piece.Side, one) { Id = "chasm_piece" });
+        }
+        if (Line is { } end) { var knot = Knot; Cord.Draw(scene, [Upland.Way(RopeX - .3f, knot.Z + 3), knot + new Vector3(-.02f, .05f, .25f), knot + new Vector3(0, .01f, 0), end], .0085f, end.Y); }
+        foreach (var (effect, at, tick) in _puffs) if (now - tick is >= 0 and < 3 && !_dust.Any(d => d.Position == at)) _dust.Add(new(effect, (uint)(tick + at.X * 7), at, sight.Seconds)); foreach (var dust in _dust) { dust.Advance(sight.Seconds); dust.Draw(scene); } float seconds = sight.Seconds; _dust.RemoveAll(d => d.Finished(seconds));
+    }
+}

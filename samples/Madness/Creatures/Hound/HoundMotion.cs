@@ -18,6 +18,8 @@ internal struct HoundPose
     public float Fore, ForeFlat, Hind, HindFlat, Apart;
     /// <summary>Curled up to the right, rolled onto its left side, breath, and trembling.</summary>
     public float Curl, Roll, Pant, Shake;
+    /// <summary>Hanging in its harness with nothing under its paws, 0 to 1. The legs reach down and paddle.</summary>
+    public float Hang;
 
     public static HoundPose Stand => new() { Neck = .82f, Nose = -.05f, Tail = .85f, Jaw = .02f, Wag = .04f };
     public static HoundPose Mix(in HoundPose a, in HoundPose b, float t)
@@ -41,6 +43,7 @@ internal struct HoundPose
             case "eat": p.Heart = -.07f; p.Rise = -.42f; p.Neck = -.86f + .06f * Sin(beat * 7); p.Nose = -1.0f; p.Jaw = .12f + .12f * Sin(beat * 14); p.Tail = .5f; p.Wag = .3f; p.Apart = .02f; break;
             case "sniff": p.Heart = -.06f; p.Rise = -.35f; p.Neck = -.80f; p.Nose = -.85f + .05f * Sin(beat * 9); p.Look = .3f * Sin(beat * 1.1f); p.Tail = .6f; break;
             case "pull": p.Heart = -.035f; p.Rise = -.16f; p.Loin = -.08f; p.Rump = .10f; p.Neck = .22f; p.Nose = -.10f; p.Tail = .55f; p.Pant = 1; p.Fore = -.03f; p.Hind = -.05f; break;
+            case "hang": { float fits = Grain.Smooth(.35f, .8f, Sin(t * .9f + own * 6) * .5f + .5f); p.Rise = .62f + .08f * Sin(beat * 2.3f); p.Loin = .85f + .10f * Sin(beat * 1.7f); p.Rump = .55f + .12f * Sin(beat * 2.9f); p.Neck = .55f + .20f * Sin(beat * .8f); p.Nose = .10f; p.Look = .6f * Sin(beat * .63f); p.Ears = .9f; p.Tail = -.6f; p.Wag = 0; p.Hang = .55f + .45f * fits; p.Pant = .5f; p.Jaw = .05f + .12f * fits; break; }
             case "listen": p.Neck = 1.0f; p.Nose = .08f; p.Tilt = .42f * Grain.Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.25f; p.Tail = .7f; p.Wag = 0; break;
             case "greet": p.Heart = -.02f; p.Neck = .85f; p.Nose = .28f; p.Ears = .55f; p.Tail = .75f; p.Wag = 1; p.Pant = .8f; break;
             case "play": p.Heart = -.24f; p.Loin = -.62f; p.Rump = -.25f; p.Rise = -.05f; p.Fore = .16f; p.ForeFlat = .85f; p.Neck = 1.05f; p.Nose = .2f; p.Tail = .95f; p.Wag = 1; p.Pant = .6f; p.Apart = .04f; break;
@@ -132,6 +135,7 @@ internal sealed class HoundMotion(int seed)
             float when = (_phase + walk * Sixth[l] + trot * Pairs[l] + run * Leaps[l]) % 1, swing = 0, step; if (when < duty) step = .5f - when / duty; else { float u = (when - duty) / (1 - duty); step = -.5f + u * u * (3 - 2 * u); swing = Sin(PI * u); } float reach = step * stride * duty * go; swing *= go;
             float flat = fore ? p.ForeFlat : p.HindFlat, along = fore ? p.Fore : p.Hind; var paw = Side(j[3], s) + new Vector3(outward * p.Apart, 0, -along - reach); paw.X *= 1 - .45f * go * (trot * .6f + run); paw.Y += swing * (.05f * walk + .085f * trot + .13f * run) + (fore ? _fore : _hind); if (curl > .01f) { var pivot = heart with { Y = 0 }; var turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, fore ? curl * -.55f : curl * 1.1f); paw = pivot + Vector3.Transform(paw - pivot, turned); }
             if (p.Roll > .01f) { var lies = from + new Vector3(0, -.40f, fore ? -.12f : .06f) + new Vector3(0, .02f * l, -.03f * l); paw = Vector3.Lerp(paw, lies, p.Roll); }
+            if (p.Hang > .01f) { float beat = time * (4.5f + 5 * p.Hang) + l * 2.1f + _own * 9, kick = Sin(beat) * .13f * p.Hang; paw = Vector3.Lerp(paw, from + new Vector3(outward * .02f, (fore ? -.37f : -.42f) + .06f * Cos(beat) * p.Hang, (fore ? -.12f : .02f) - kick), Math.Min(1, p.Hang * 2)); }
             // The hock and the wrist fold while the paw is in the air, and lie down with a dog that rests.
             var bone = Side(j[2] - j[3], s); float fold = fore ? swing * (.75f + .75f * run) * (step < 0 ? 1 : .55f) - reach * .55f * (1 - swing) : swing * .55f - reach * .9f; fold = fore ? fold + flat * 1.45f : fold * .8f + flat * 1.22f; var tip = Quaternion.CreateFromAxisAngle(Right(fore ? chestYaw : rumpYaw), fore ? fold : fold);
             var wrist = paw + Vector3.Transform(bone, tip); var pole = fore ? Way(chestYaw, 0) * -1 + new Vector3(outward * .15f, -.2f, 0) : Way(rumpYaw, .25f) + new Vector3(outward * (.12f + .5f * flat), 0, 0); float one = Vector3.Distance(j[0], j[1]), two = Vector3.Distance(j[1], j[2]); var knee = Knee(from, wrist, one, two, pole);
