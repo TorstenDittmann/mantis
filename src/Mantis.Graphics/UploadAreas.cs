@@ -382,7 +382,7 @@ public partial class GpuHost
         }
         var image = key.Image;
         var prepared = image.Prepared;
-        if (prepared != null && _refinements != null && _refinements.TryGetValue(image, out var refined)) prepared = refined;
+        if (prepared != null && _refinements != null && _refinements.TryGetValue(image, out var refined)) prepared = refined.Image ?? prepared;
         var (chain, format) = item.Chain != null ? (item.Chain, item.Format) : prepared != null ? ChooseEncoding(prepared, key.Srgb)
             : (null, key.Srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba);
         int mips = item.Mips ? 1 + BitOperations.Log2((uint)Math.Max(image.Width, image.Height)) : 1;

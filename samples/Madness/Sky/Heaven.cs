@@ -39,12 +39,12 @@ internal sealed class Heaven
 
     private EnvironmentMap Around(in Air air)
     {
-        var state = ((int)MathF.Round(Math.Clamp(air.SunHeight, 0, 60)), (int)MathF.Round(air.Cloud * 10), (int)MathF.Round(air.Snow * 10), (int)MathF.Round(air.Lid * 10)); if (_around != null && state == _state) return _around;
+        var state = ((int)MathF.Round(Math.Clamp(air.SunHeight, 0, 60)), (int)MathF.Round(air.Cloud * 10), (int)MathF.Round(air.Snow * 10), (int)MathF.Round(air.Lid * 10) + 11 * (int)MathF.Round(air.Thin * 10)); if (_around != null && state == _state) return _around;
         if (_around == null || Still) { (_state, _next) = (state, null); return _around = Make(state); }
         if (_next is { IsCompleted: true }) { (_around, _state, _next) = (_next.Result, _wanted, null); if (state == _state) return _around; }
         if (_next == null) { _wanted = state; if (OperatingSystem.IsBrowser()) (_around, _state) = (Make(state), state); else _next = Task.Run(() => Make(state)); }
         return _around;
-        static EnvironmentMap Make((int Height, int Cloud, int Snow, int Lid) s) => Firmament.At(new Air { SunHeight = s.Height, Cloud = s.Cloud / 10f, Snow = s.Snow / 10f, Lid = s.Lid / 10f }).Bake();
+        static EnvironmentMap Make((int Height, int Cloud, int Snow, int Lid) s) => Firmament.At(new Air { SunHeight = s.Height, Cloud = s.Cloud / 10f, Snow = s.Snow / 10f, Lid = s.Lid % 11 / 10f, Thin = s.Lid / 11 / 10f }).Bake();
     }
 
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
@@ -54,7 +54,7 @@ internal sealed class Heaven
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
-        var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - .85f * air.Lid * (1 - deep) - 1.15f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
+        var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - (.85f * air.Lid + .22f * air.Thin) * (1 - deep) - 1.15f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
         // A storm at night is blue and dark, and the eye does not brighten it again.
         var chill = Vector3.Lerp(Vector3.One, new(.80f, .95f, 1.14f), dark); sky = sky with { Sun = sky.Sun * chill, Zenith = sky.Zenith * chill, Horizon = sky.Horizon * chill };
         scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; scene.ClearColor = new(sky.Horizon * day, 1);
@@ -110,7 +110,7 @@ internal sealed class Heaven
         var air = world.Air; float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
         if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight, _dim, _spares);
         Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
-        Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
+        Glitter.Draw(scene, world, sight); Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0, world.Role is Fly ? 1.4f : 0, Still ? 1 : MathF.Min(2.6f, .8f / (1 - Kept(air)))); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
         if (world.Air.Deep > .5f) Lamps.Few(world, sight, world.Settings.Detail == 0 ? 4 : 8); scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);
         static float detailShare(int detail) => detail == 0 ? .5f : 1;

@@ -82,7 +82,7 @@ internal sealed class Burrows : Place
     private readonly record struct Bit(Vector3 A, Vector3 B, int Path);
     private readonly record struct Triangle(int A, int B, int C);
     private sealed class Carved { public readonly List<Vector3> Points = []; public readonly List<Vector3> Normals = []; public readonly List<int> Order = []; }
-    private static Carved? s_carved; private static TriangleMesh? s_solid;
+    private static Carved? s_carved; private static TriangleMesh? s_solid; private static readonly object s_one = new();
     // It is carved in slices from north to south, so that a browser with its one thread never stands still for long. s_cutting goes on with the next one.
     private static IEnumerator<Carved>? s_cutting; private const int Slices = 24;
 
@@ -137,7 +137,8 @@ internal sealed class Burrows : Place
     private static Carved Carve() { while (s_carved == null) Cut(); return s_carved; }
     private static void Cut()
     {
-        if (s_carved != null) return; s_cutting ??= Cutting().GetEnumerator(); var so_far = s_cutting.Current; if (!s_cutting.MoveNext()) { s_carved = so_far; s_cutting = null; }
+        // The checks play several worlds at once, and all of them cut the same rock.
+        lock (s_one) { if (s_carved != null) return; s_cutting ??= Cutting().GetEnumerator(); var so_far = s_cutting.Current; if (!s_cutting.MoveNext()) { s_carved = so_far; s_cutting = null; } }
     }
     private static IEnumerable<Carved> Cutting()
     {
