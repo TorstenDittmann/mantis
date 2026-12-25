@@ -144,6 +144,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         _asked = 0;
         // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
         var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.At).Along > game.Trail.Reached - 14);
+        // What has no words it only looks at.
+        if (next is { Spoken: false } && next != game.Trail.Trick && Far(h.Feet, next.At) < 3.4f) { Aim(next.Face); return default; }
         var to = next == null ? Valley.Den : next.At;
         var step = Far(h.Feet, to) < 7 ? to : game.Trail.Toward(h.Feet, to);
         return Walk(step, true);

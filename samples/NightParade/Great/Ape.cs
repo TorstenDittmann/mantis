@@ -120,6 +120,7 @@ internal sealed class Ape : Foe
     }
 
     /// <summary>Rest after a fall of the hunter: the same wounds, a fresh start.</summary>
+    public void Heal(float by) => Health = MathF.Min(Full, Health + by);
     public void Calm() { (Balance, _combo, Fury, Marked, _thrown) = (0, 0, 0, 0, 0); Stones.Clear(); }
 
     // ---------------------------------------------------------------- the mind

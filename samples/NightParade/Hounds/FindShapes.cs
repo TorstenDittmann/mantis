@@ -94,6 +94,9 @@ internal static partial class Finds
         c.Place = Matrix4x4.Identity;
     }
 
+    /// <summary>A stone as large as a head, torn out of a bank.</summary>
+    public static Mesh Boulder() { var c = new Craft(); c.Carve(new Clay().Egg(0, default, V(.21f, .17f, .19f), .05f).Egg(0, V(.07f, .05f, -.04f), V(.13f, .13f, .15f), .06f), .022f, (_, n) => (Stuff.Stone, .3f, n.Y < -.2f ? .4f : 1)); return c.Done(); }
+
     private static void Jar(Craft c)
     {
         // A tray of cedar on four feet, the full jar with a cord around its neck, and two cups turned over.

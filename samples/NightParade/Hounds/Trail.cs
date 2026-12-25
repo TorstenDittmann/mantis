@@ -13,26 +13,28 @@ internal sealed class Trail
     public readonly Sign Trick, Camp;
     public readonly Flocks Crows = new();
     public readonly Hind Hind;
+    public readonly Lies Lies;
     /// <summary>The farthest point of the way that the hunter has seen.</summary>
     public float Reached;
+    private bool _parted;
 
     public Trail(ProjectGame game, Nature nature)
     {
-        Hind = new(game);
+        (Hind, Lies) = (new(game), new(game, this));
         Sign Add(float x, float z, string look, string text, bool telling = false, bool scent = true)
         {
             var sign = new Sign(Ground.On(new(x, 0, z)), look, text, telling) { Scent = scent };
             Signs.Add(sign);
             return sign;
         }
-        Add(4.5f, -19, "blood", "Still warm. It runs on two legs and one hand.");
-        Add(-5, -34.5f, "branch", "Snapped by a shoulder, higher than your head.");
+        Add(4.5f, -19, "blood", "");
+        Add(-5, -34.5f, "branch", "");
         Add(-2, -45.5f, nature.Name + 0, nature.Signs[0], true);
-        Add(3.5f, -54.5f, "ford", "The blood ends at the water. Up the stream, or down?");
-        Add(17, -60, "stones", "Wet stones, above the waterline.", scent: false);
+        Add(3.5f, -54.5f, "ford", "");
+        Add(17, -60, "stones", "", scent: false);
         Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
         Add(24, -91.5f, "jar", "Sake for the mountain. The jar is full.", true);
-        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The same prints again, backwards. It walked in its own steps, and");
+        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "", scent: false);
         Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
         Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "On the post, with a knife: WE GAVE IT THE WRONG NAME.");
         Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
@@ -59,7 +61,12 @@ internal sealed class Trail
     {
         Reached = MathF.Max(Reached, Valley.Near(hunter).Along);
         foreach (var s in Signs)
-            if (!s.Read && Valley.Near(s.At).Along > Reached - (s == Trick ? 14 : 9)) return s.Scent ? (s.At, false) : (null, true);
+            if (!s.Read && Valley.Near(s.At).Along > Reached - (s == Trick ? 6 : 9))
+            {
+                // Two trails smell the same. It leads you to where they part, and there it only looks at you.
+                if (s == Trick && !_parted) { if (Far(dog, Valley.Way[8]) > 2) return (Valley.Way[8], false); _parted = true; }
+                return s.Scent ? (s.At, false) : (null, true);
+            }
         return (null, false);
     }
 
