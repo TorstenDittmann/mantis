@@ -92,6 +92,9 @@ void surface(inout Surface s, SurfaceInput i) {
     if (cut.x > 1.5 && cut.x < 2.5) { vec2 w = step(.5, fract(at_ / cut.y)); much = .5 * (w.x + w.y); }
     if (cut.x > 2.5 && cut.x < 3.5) much = leaf(at_ / cut.y);
     if (cut.x > 3.5) { vec2 q = at_ / cut.y; q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q) - .5; f *= 1. + .8 * (noise2(floor(q) * 7.3) - .5); much = max(smoothstep(.16, .06, abs(f.x)) * smoothstep(.34, .22, abs(f.y)), smoothstep(.16, .06, abs(f.y)) * smoothstep(.34, .22, abs(f.x))) * (.6 + .5 * noise2(uv * 900.)); }
+    // A pattern finer than the dots of the picture becomes one colour.
+    float foot = (length(dFdx(at_)) + length(dFdy(at_))) / max(cut.y, .001);
+    much = mix(much, cut.x < 1.5 ? .30 : cut.x < 2.5 ? .5 : .22, smoothstep(.30, .95, foot) * step(.5, cut.x));
     c = mix(c, other.rgb, much * (1. - cut.w));
     rough = mix(rough, rough - .17, much * cut.w);
     c *= .84 + .32 * mid;

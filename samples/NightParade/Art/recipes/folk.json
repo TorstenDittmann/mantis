@@ -6,6 +6,7 @@
     "folk/oyuki_hair.glb": "folk/folk.cs",
     "folk/oyuki_face_color.png": "folk/folk.cs",
     "folk/oyuki_face_facts.png": "folk/folk.cs",
+    "folk/oyuki_seat_mid.glb": "folk/folk.cs",
     "folk/oyuki_seat.glb": "folk/folk.cs",
     "folk/oyuki_tail.glb": "folk/folk.cs",
     "folk/chiyo_head.glb": "folk/folk.cs",
@@ -68,9 +69,13 @@
     "folk/wife_hair.glb": "folk/folk.cs",
     "folk/wife_face_color.png": "folk/folk.cs",
     "folk/wife_face_facts.png": "folk/folk.cs",
+    "folk/wear_woman_sits_mid.glb": "folk/folk.cs",
     "folk/wear_woman_sits.glb": "folk/folk.cs",
+    "folk/wear_woman_stands_mid.glb": "folk/folk.cs",
     "folk/wear_woman_stands.glb": "folk/folk.cs",
+    "folk/wear_man_sits_mid.glb": "folk/folk.cs",
     "folk/wear_man_sits.glb": "folk/folk.cs",
+    "folk/wear_man_stands_mid.glb": "folk/folk.cs",
     "folk/wear_man_stands.glb": "folk/folk.cs"
   },
   "rigs": {
@@ -78,6 +83,7 @@
     "folk_oyuki_head_mid": "folk/oyuki_head_mid.glb",
     "folk_oyuki_head_far": "folk/oyuki_head_far.glb",
     "folk_oyuki_hair": "folk/oyuki_hair.glb",
+    "folk_oyuki_seat_mid": "folk/oyuki_seat_mid.glb",
     "folk_oyuki_seat": "folk/oyuki_seat.glb",
     "folk_oyuki_tail": "folk/oyuki_tail.glb",
     "folk_chiyo_head": "folk/chiyo_head.glb",
@@ -120,9 +126,13 @@
     "folk_wife_head_mid": "folk/wife_head_mid.glb",
     "folk_wife_head_far": "folk/wife_head_far.glb",
     "folk_wife_hair": "folk/wife_hair.glb",
+    "folk_wear_woman_sits_mid": "folk/wear_woman_sits_mid.glb",
     "folk_wear_woman_sits": "folk/wear_woman_sits.glb",
+    "folk_wear_woman_stands_mid": "folk/wear_woman_stands_mid.glb",
     "folk_wear_woman_stands": "folk/wear_woman_stands.glb",
+    "folk_wear_man_sits_mid": "folk/wear_man_sits_mid.glb",
     "folk_wear_man_sits": "folk/wear_man_sits.glb",
+    "folk_wear_man_stands_mid": "folk/wear_man_stands_mid.glb",
     "folk_wear_man_stands": "folk/wear_man_stands.glb"
   },
   "scenes": {

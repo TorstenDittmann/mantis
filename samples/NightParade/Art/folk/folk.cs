@@ -41,11 +41,11 @@ if (args is ["look", var file, ..])
 }
 else if (args is ["wear", var which, var shown, ..])
 {
-    Kimono.Is = Dress.Shared.First(w => w.Name == which); var parts = Dress.Seat(out var pose); Kimono.Picture(shown, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), [(0, 8), (40, 15), (180, 10)], new(0, Kimono.Is.Kneel > .5f ? .36f : .62f, .04f), Kimono.Is.Kneel > .5f ? .82f : 1.4f, 420, 620); if (!Kimono.Is.Man) parts.Add(Dress.Tail(parts, pose)); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, "wear_" + which + ".glb"), pose.Joints, parts);
+    Kimono.Is = Dress.Shared.First(w => w.Name == which); var parts = Dress.Seat(out var pose); Kimono.Picture(shown, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), [(0, 8), (40, 15), (180, 10)], new(0, Kimono.Is.Kneel > .5f ? .36f : .62f, .04f), Kimono.Is.Kneel > .5f ? .82f : 1.4f, 420, 620); if (!Kimono.Is.Man) parts.Add(Dress.Tail(parts, pose)); Dress.Write(Path.Combine(Path.GetDirectoryName(Here())!, "wear_" + which), pose.Joints, parts);
 }
 else if (args is ["seat", var seen, ..])
 {
-    var parts = Dress.Seat(out var pose); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_seat.glb"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
+    var parts = Dress.Seat(out var pose); Dress.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_seat"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
         Kimono.Picture(paper, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "comb" => new(.55f, .33f, .13f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), view, at, high, 600, 620);
 }
 else if (args is ["drape", var sheet, ..])
@@ -60,7 +60,12 @@ else
     // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
     string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
     // Clothes that several people wear.
-    foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) { string to = Path.Combine(here, "wear_" + wear.Name + ".glb"), kept = store == null ? "" : Path.Combine(store, "wear_" + wear.Name + ".glb"); if (File.Exists(kept)) { File.Copy(kept, to, true); continue; } Kimono.Is = wear; var made = Dress.Seat(out var stands); if (!wear.Man) made.Add(Dress.Tail(made, stands)); Glb.Write(to, stands.Joints, made); if (kept != "") try { Directory.CreateDirectory(store!); File.Copy(to, kept + ".part", true); File.Move(kept + ".part", kept, true); } catch (IOException) { } }
+    foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) 
+    {
+        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) File.Copy(Path.Combine(store, f), Path.Combine(here, f), true); continue; }
+        Kimono.Is = wear; var made = Dress.Seat(out var stands); if (!wear.Man) made.Add(Dress.Tail(made, stands)); Dress.Write(Path.Combine(here, name), stands.Joints, made);
+        if (store != null) try { Directory.CreateDirectory(store); foreach (string f in files) { string kept = Path.Combine(store, f); File.Copy(Path.Combine(here, f), kept + ".part", true); File.Move(kept + ".part", kept, true); } } catch (IOException) { }
+    }
     Kimono.Is = new("oyuki");
     foreach (string one in whom)
     {
@@ -68,7 +73,7 @@ else
         var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = first ? 4096 : 2048;
         if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
         if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));
-        if (Wanted("seat") && first) { var worn = Dress.Seat(out var pose); Glb.Write(Path.Combine(here, one + "_seat.glb"), pose.Joints, worn); Glb.Write(Path.Combine(here, one + "_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
+        if (Wanted("seat") && first) { var worn = Dress.Seat(out var pose); Dress.Write(Path.Combine(here, one + "_seat"), pose.Joints, worn); Glb.Write(Path.Combine(here, one + "_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
         if (Wanted("skin")) Oven.Pictures(here, one + "_face", clay, wide, wide); else if (args.Contains("small")) Oven.Pictures(here, one + "_face", clay, 2048, 2048);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in Directory.GetFiles(here, one + "_*").Where(f => !f.EndsWith(".stamp"))) { string to = Path.Combine(store, Path.GetFileName(f)); File.Copy(f, to + ".part", true); File.Move(to + ".part", to, true); } File.WriteAllText(Path.Combine(store, one + ".done"), ""); } catch (IOException e) { Console.WriteLine($"  not kept: {e.Message}"); }
     }

@@ -73,7 +73,7 @@ internal sealed class Mien
     /// <summary>
     /// Bring the face to a moment. Look is a point in the space of the body, or null when nobody is there. Text is what is said, begun so many seconds ago.
     /// </summary>
-    public void At(float time, Vector3? look, string? text = null, float since = 0)
+    public void At(float time, Vector3? look, string? text = null, float since = 0, Vector3? faced = null)
     {
         Array.Clear(_shapes); foreach (var (shape, much) in Mood) Add(shape, much); float breath = Sin(time * Tau / 4.6f), loud = 0;
         if (text != null)
@@ -100,9 +100,12 @@ internal sealed class Mien
         int turn = (int)Floor(time / 2.7f); bool away = Still < .5f && Asleep < .5f && Chance(turn, 3) > (text != null ? .66f : .72f); float aside = away && !playing ? Ease((time / 2.7f - turn) * 9) * Ease((turn + 1 - time / 2.7f) * 9) : 0;
         float left = 0, up = 0; var eye = Eye;
         if (look is { } to) { var way = to - eye; left = Atan2(way.X, Max(way.Z, .05f)); up = Atan2(way.Y, new Vector2(way.X, way.Z).Length()); }
+        // The eyes are there at once. The head is still where it looked before, and comes after them.
+        float across = left, high = up; if (faced is { } old) { var way = old - eye; across = Atan2(way.X, Max(way.Z, .05f)); high = Atan2(way.Y, new Vector2(way.X, way.Z).Length()); }
+        across += aside * (Chance(turn, 4) > .5f ? .30f : -.26f); high += aside * (Chance(turn, 5) * .30f - .24f);
         left += aside * (Chance(turn, 4) > .5f ? .30f : -.26f); up += aside * (Chance(turn, 5) * .30f - .24f);
         // The head goes most of the way, slower than the eyes, and never lies still.
-        float over = Math.Clamp(left * .62f, -.95f, .95f) + .035f * Drift(time * .45f, 6), nod = Math.Clamp(up * .55f, -.4f, .35f) + .028f * Drift(time * .6f, 7) - .05f * loud * (.5f + Chance((int)(time * 1.7f), 8)) + .006f * breath;
+        float over = Math.Clamp(across * .62f, -.95f, .95f) + .035f * Drift(time * .45f, 6), nod = Math.Clamp(high * .55f, -.4f, .35f) + .028f * Drift(time * .6f, 7) - .05f * loud * (.5f + Chance((int)(time * 1.7f), 8)) + .006f * breath;
         over += now.Head.X; nod += now.Head.Y; left += now.Eyes.X; up += now.Eyes.Y;
         _body.Turn = new(over, nod, .05f * Drift(time * .35f, 9) + .06f * aside + now.Head.Z);
         // Eyes jump, and hold.

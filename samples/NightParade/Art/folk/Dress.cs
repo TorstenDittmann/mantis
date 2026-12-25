@@ -45,6 +45,12 @@ static class Dress
         int Bone(string name) => Array.FindIndex(pose.Joints, j => j.Name == name);
     }
 
+    /// <summary>The clothes with hands and feet, as they are in a talk, and light ones for people at a table or in a street.</summary>
+    public static void Write(string path, (string, int, Vector3)[] joints, List<Part> parts)
+    {
+        Glb.Write(path + ".glb", joints, parts); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 9000, "left" or "right" => 1500, "sock" or "tabi" => 400, "belt" => 1500, "knot" => 700, "cord" => 800, "comb" => 900, _ => 100_000 })));
+    }
+
     /// <summary>Her hair behind the tie: it hangs over the collar and down her back, thin at the end. Rows of points, as in Mane.</summary>
     public static Part Tail(IReadOnlyList<Part> worn, Pose pose)
     {
@@ -104,7 +110,7 @@ static class Dress
         var pose = Pose.Of(1, 0); float wide = Who.Is.Neck; var c = pose.Body(.031f * wide); var neck = pose["neck"]; var up = Frame.Joints[Frame.Bone("neck")].At - neck; foreach (int s in (int[])[1, -1]) { c.Line(.0050f, .009f, neck + V(s * .012f, -.030f, .062f), neck + V(s * .034f, -.024f, .060f), neck + V(s * .058f, -.017f, .050f)); c.Line(-.004f, .014f, neck + V(s * .050f, .004f, .048f), neck + V(s * .085f, .016f, .022f)); }
         // The neck itself is the one that carries the head, so that one skin runs into the other.
         c.Add(new Joined(Head.Sculpt(), Matrix4x4.CreateTranslation(Frame.Head + neck - Frame.Joints[Frame.Bone("neck")].At)), .012f);
-        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var h = Mesher.Cast(c, .0022f, 60000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .040f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
+        c.Line(-.004f, .010f, neck + V(0, -.032f, .070f), neck + V(0, -.10f, .085f)); var near = Oven.Quick(c, .02f); var only = new Clay(); only.Add(new Free(neck + V(0, -.04f, 0), .15f, p => Max(near(p), Vector3.Distance(p, neck + V(0, -.04f, 0)) - .145f)), 0); var h = Mesher.Cast(only, .0022f, 26000); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3 - neck; if (m.Y > -.12f && m.Y < .040f && Abs(m.X) < .105f && m.Z > -.075f) keep.AddRange(t); }
         var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part("throat", new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => new Vector2(h.At[i].X, h.At[i].Y))], Index = [.. keep.Select(i => to[i])] }); for (int i = 0; i < used.Length; i++) { part.Paint[i] = new(.75f, .02f, 0, 1); 
             // Where the skin of the head still lies over it, it stays below, and it bends with it.
             var m = (part.Hide.At[i] + up - Frame.Head) * 1000; part.Hide.At[i] -= part.Hide.Normal[i] * .0018f * Smooth(-172, -150, m.Y); float w = Smooth(-165, -85, m.Y - .25f * (m.Z + 70)), low = Smooth(-165, -205, m.Y); part.Joint[i] = (Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"), 0); part.Weight[i] = new(w, (1 - w) * (1 - low), (1 - w) * low, 0); part.Hide.At[i] += up;
