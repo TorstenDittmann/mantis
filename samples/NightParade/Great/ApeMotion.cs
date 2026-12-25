@@ -31,10 +31,23 @@ internal sealed class ApeMotion
 
     public void Open(Part part, Vector3 at, float force)
     {
-        int bone = On(part); var local = Vector3.Transform(at - Now[bone].Translation, Quaternion.Conjugate(Now[bone].Rotation)); float wide = .035f + force * .0042f;
+        int bone = On(part); var local = Vector3.Transform(at - Now[bone].Translation, Quaternion.Conjugate(Now[bone].Rotation)); if (bone == Skull) local = OnSkin(bone, local); float wide = .035f + force * .0042f;
         // A second cut in the same place makes the first one worse.
         if (Cuts.Find(c => c.Bone == bone && Vector3.Distance(c.Place, local) < .09f) is { } old) { old.Wide = Min(.17f, old.Wide + wide * .5f); old.Age /= 2; return; }
         Cuts.Add(new(bone, local, wide)); if (Cuts.Count > 14) Cuts.Remove(Cuts.MinBy(c => c.Wide)!);
+    }
+
+    private static readonly Lazy<Clay> Shape = new(() => ApeClay.HeadClay(false));
+    // The hunt knows only capsules. On the bare face the wound belongs where the skin really is, elsewhere the coat is as thick as the capsule.
+    private static Vector3 OnSkin(int bone, Vector3 local)
+    {
+        const float size = HeadSize; var clay = Shape.Value; var p = Bind[bone].At + Vector3.Transform(local / size, Bind[bone].Turn);
+        for (int i = 0; i < 5; i++)
+        {
+            float d = clay.Distance(p); const float e = .004f; if (Abs(d) < .002f) break;
+            p -= Unit(new(clay.Distance(p + new Vector3(e, 0, 0)) - d, clay.Distance(p + new Vector3(0, e, 0)) - d, clay.Distance(p + new Vector3(0, 0, e)) - d), default) * Math.Clamp(d, -.12f, .12f);
+        }
+        return Vector3.Transform(p - Bind[bone].At, Quaternion.Conjugate(Bind[bone].Turn)) * size;
     }
 
     /// <summary>Begin anew after a jump to another place, so that no hair flies across the forest.</summary>
@@ -111,12 +124,14 @@ internal sealed class ApeMotion
         if (ape.Rage || ape.Fury > 0) { brow = .7f; snarl = .45f; lid = .8f; }
         switch (ape.Mood)
         {
-            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; } break;
+            case Mood.Prowl or Mood.Stalk: brow = Max(brow, .45f); snarl = Max(snarl, .18f + .15f * breath); if (ape.Mood == Mood.Prowl) { pout = .5f + .5f * Sin(_age * .11f); flat = true; curl = .95f; if (ape.Deep >= 0) { pout = snarl = brow = 0; lift = 1; lid = 1; open = 0; curl = .3f; quick = .6f; } } break;
             case Mood.Approach or Mood.Flee: flat = true; curl = .95f; brow = .8f; snarl = .6f; open = .35f; lid = .85f; break;
             case Mood.Rest: lid = .05f; open = .10f + .08f * breath; curl = .35f; glow = 0; brow = 0; break;
             case Mood.Climb or Mood.Evade: brow = .8f; snarl = .5f; open = .2f; curl = .3f; break;
             case Mood.Perch: brow = .9f; snarl = .7f; open = .4f; curl = t % 92 is > 14 and < 63 ? .75f : .3f; break;
             case Mood.Hold: open = t % 42 is > 12 and < 31 ? 1 : .45f; snarl = 1; brow = 1; curl = .72f; palm = new(-1, 0, .2f); lid = 1; quick = .4f; break;
+            case Mood.Reel when ape.Deep >= 0:
+                bool comes = ape.Deep is >= ProjectGame.Comes and < ProjectGame.Comes + 12; open = comes ? .75f : 1; snarl = 1; brow = comes ? 1 : .3f; lift = comes ? 0 : .8f; grin = .3f; lid = comes ? 1 : ape.Deep < ProjectGame.Comes ? .12f : .5f; curl = ape.Deep < ProjectGame.Comes ? .15f : .85f; quick = .5f; break;
             case Mood.Reel: open = .8f; lift = .9f; grin = .4f; lid = t < 12 ? 0 : .5f; curl = .15f; quick = .4f; break;
             case Mood.Fall: open = .55f; lift = .5f; grin = .3f; lid = .2f; curl = .4f; flat = false; break;
             case Mood.Stuck: open = .7f + .2f * Sin(t * .5f); brow = 1; snarl = 1; lid = .9f; curl = .55f + .3f * Sin(t * .4f); break;
