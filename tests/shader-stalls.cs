@@ -328,6 +328,15 @@ try
         var pixels = host.Read(Street("clear", .3f));
         Expect(pixels.Zip(reference["clear"], (a, b) => Math.Abs(a - b)).Max() <= 1, "Drawing during the warm-up changes no pixel.");
     }
+    // A loading screen that prepares scenes while the warm-up still has most of its pipelines ahead builds each one once.
+    using (var host = Open())
+    {
+        foreach (string sky in skies) host.Prepare(Street(sky));
+        while (host.BuildPrepared() > 0 || host.Pipelines.Pending > 0) host.Draw(menu);
+        var once = host.Pipelines;
+        Expect(once.Prepared > 5 && once.Warmed + once.Prepared + once.Compiled == once.Loaded,
+            $"{once.Warmed} warmed, {once.Prepared} prepared and {once.Compiled} compiled of {once.Loaded} recorded pipelines.");
+    }
 }
 finally { if (Directory.Exists(cache)) Directory.Delete(cache, true); }
 Console.WriteLine("Menus, prepared weather, camera turns and antialiasing changes built no shaders in play.");
