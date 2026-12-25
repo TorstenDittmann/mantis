@@ -90,7 +90,7 @@ public sealed partial class ProjectGame : MenuGame
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         // Versions before the 25th of December wrote the litter for whoever stopped at the painted page. The first hunt is behind them all the same.
-        var check = saved?["check"] as JsonObject; if ((int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
+        var check = saved?["check"] as JsonObject; if (!Again && (int?)check?["chapter"] == 0 && Fact("hunt.ape") != "") (check, Hour) = (Ridge(), 6.1f);
         Set(check ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
