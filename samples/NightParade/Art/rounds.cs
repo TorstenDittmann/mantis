@@ -242,13 +242,13 @@ if (args is ["nobody"])
 }
 if (args is ["count", ..])
 {
-    // The town counts the bell: as many as always, one more that nobody says, one more that you say, and one less. The bell itself is only two facts here.
+    // The town counts the bell: as many as always, one more that nobody says, one more that you say, and one less. The bell itself is only two facts here, and the real one keeps still until the end.
     int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; }
     var g = new ProjectGame { Staged = "place:momiji@20.9" }; g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(i == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); foreach (string f in (string[])["hunt.ape", "hunt.mill", "hunt.night"]) g.Facts[f] = "settled"; g.Facts["hunt.wake"] = g.Facts["hunt.home"] = "none"; g.Hunter.Place(MantisProject.Tale.Wake.On(8, 0), new(1, 0, 0));
     Console.WriteLine("doors " + string.Join(" ", MantisProject.Homes.Momiji.Doors.Select(d => d.House)));
     string Ring(int strokes, int say)
     {
-        g.Hour = 21; string heard = "", was = ""; int offered = 0; for (int i = 0; i < strokes * 400 + 1400; i++)
+        g.Hour = 21; g.Facts["bell.eve"] = g.Tick.ToString(); g.Facts["bell.next"] = "999999999"; string heard = "", was = ""; int offered = 0; for (int i = 0; i < strokes * 400 + 1400; i++)
         {
             if (i % 400 == 0 && i / 400 < strokes) { g.Facts["bell.rang"] = g.Tick.ToString(); g.Facts["bell.left"] = (strokes - 1 - i / 400).ToString(); heard += "o "; } bool may = g.Offer?.Id == "bell.count"; if (may) offered++;
             g.StepCommand(may && say > 0 && offered == 60 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default); string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != was && now != "") heard += now + " "; was = now;
@@ -260,6 +260,10 @@ if (args is ["count", ..])
     Is("nobody says the fifth", Ring(5, 0) == "o “One.” o “Two.” o “Three.” o “Four.” o|14,24,22,13"); Is("the boy does", Boy(9).Contains("further")); Is("once", !Boy(9).Contains("further"));
     Is("you say it", Ring(5, 1) == "o “One.” o “Two.” o “Three.” o “Four.” o “... five.”|14,24,22,13,25"); Is("it is true", Boy(9).Contains("true")); Is("then they say it", Ring(5, 0).StartsWith("o “One.” o “Two.” o “Three.” o “Four.” o “Five.”|")); Boy(9);
     Is("one less", Ring(4, 0) == "o “One.” o “Two.” o “Three.” o “Four.” “Five.”|14,24,22,13,11"); Is("one is missing", Boy(9).Contains("missing")); Is("and then it is four", Ring(4, 0) == "o “One.” o “Two.” o “Three.” o “Four.”|14,24,22,13");
+    Is("one stroke by itself is no evening", Ring(1, 0) == "o “One.”|" && MantisProject.Tale.Count.Known(g) == 4);
+    // The bell on the mountain itself, heard in the street at nine: the ape has died without a name.
+    g.Reset(); for (int i = 0; i < 100; i++) g.StepCommand(i == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); foreach (string f in (string[])["hunt.ape", "hunt.mill", "hunt.night"]) g.Facts[f] = "settled"; g.Facts["hunt.wake"] = g.Facts["hunt.home"] = "none"; g.Facts["hunt.ape"] = "killed"; g.Hunter.Place(MantisProject.Tale.Wake.On(8, 0), new(1, 0, 0)); g.Hour = 20.7f;
+    string rung = "", before = ""; string? stroke = g.Fact("bell.rang"); for (int i = 0; i < 9000; i++) { g.StepCommand(default); if (g.Fact("bell.rang") != stroke) { stroke = g.Fact("bell.rang"); rung += $"o({g.Hour:0.00}) "; } string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != before && now != "") rung += now + " "; before = now; } Console.WriteLine($"    {rung}| {g.Fact("bell.morning")}"); Is("the real bell is counted, and one stroke more", rung.Contains("“Four.” o") && g.Fact("bell.morning") == "more");
     g.Hunter.Place(MantisProject.Ground.On(MantisProject.Tale.Wake.On(8, 0) + new System.Numerics.Vector3(300, 0, 0)), new(1, 0, 0)); Is("far away one hears nobody", !Ring(5, 1).Contains("One"));
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
