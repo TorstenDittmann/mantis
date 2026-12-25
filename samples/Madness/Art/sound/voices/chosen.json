@@ -165,7 +165,6 @@
  "c01.shelf.2": 5,
  "c01.kept": 6,
  "c13.page": 2,
- "c13.four.3": 1,
  "c13.slime": 3,
  "c13.slime.3": 2,
  "c13.voice.3": 3,
@@ -314,5 +313,6 @@
  "call.man.empty.0": 2,
  "call.man.killed.0": 2,
  "call.man.help.0": 1,
- "call.man.thanks.0": 2
+ "call.man.thanks.0": 2,
+ "c13.four.2": 1
 }
