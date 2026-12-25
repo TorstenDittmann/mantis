@@ -29,17 +29,18 @@ internal sealed class Banners
     public void Draw(Scene scene, World world, in Sight sight, Vector2 wind)
     {
         // Only where the range itself stands, and not in a storm that hides it.
-        if (world.Level.Ground is not { CellSize: >= 32 } || world.Air.Deep > .1f || world.Air.Snow > .4f) return; float speed = wind.Length(); if (speed < 1) return; wind /= speed;
+        if (world.Level.Places.OfType<Mountains>().FirstOrDefault() is not { } range || world.Air.Deep > .1f || world.Air.Snow > .4f) return; float speed = wind.Length(); if (speed < 1) return; wind /= speed;
         if (_indices == null)
         {
             var all = new List<uint>(); for (int j = 0; j <= High; j++) for (int i = 0; i <= Long; i++) { var uv = new Vector2(i / (float)Long, j / (float)High); _vertices[j * (Long + 1) + i] = new(new(uv.X, uv.Y * 2 - 1, 0), Vector3.UnitZ, Vector4.One, uv); if (i == Long || j == High) continue; uint a = (uint)(j * (Long + 1) + i), b = a + 1, c = a + Long + 2, d = a + Long + 1; all.AddRange([a, b, c, a, c, d]); }
             _indices = [.. all];
         }
+        // One that blows toward the eye or away from it would be a white ball in the sky, so it gets short.
         var flags = new List<(float Far, Instance I)>(Peaks.Length * 2);
         foreach (var p in Peaks) for (int k = 0; k < 2; k++)
         {
-            var at = new Vector3(p.X, p.Y - 60, p.Z); var to = sight.Eye - at; float far = to.Length(); if (far < 900) continue; to /= far; var along = Vector3.Normalize(new Vector3(wind.X, .10f + .08f * k, wind.Y)); var up = Vector3.Cross(along, to); if (up.LengthSquared() < .02f) continue; up = Vector3.Normalize(up); if (up.Y < 0) up = -up;
-            float length = (1500 + 2100 * p.W) * (k == 0 ? 1 : .55f) * Math.Clamp(speed / 12, .5f, 1.6f), wide = length * (k == 0 ? .15f : .22f); var a = along * length; var b = up * wide; var n = to * 1f;
+            var at = range.Seen(p.X, p.Z) - new Vector3(0, 60, 0); var to = sight.Eye - at; float far = to.Length(); if (far < 900) continue; to /= far; var along = Vector3.Normalize(new Vector3(wind.X, .10f + .08f * k, wind.Y)); var up = Vector3.Cross(along, to); float aside = up.Length(); if (aside < .3f) continue; up = Vector3.Normalize(up); if (up.Y < 0) up = -up;
+            float length = (1500 + 2100 * p.W) * (k == 0 ? 1 : .55f) * Math.Clamp(speed / 12, .5f, 1.6f) * Range.Smooth(.3f, .75f, aside), wide = length * (k == 0 ? .15f : .22f); var a = along * length; var b = up * wide; var n = to * 1f;
             flags.Add((far, new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, n.X, n.Y, n.Z, 0, at.X, at.Y, at.Z, 1), new(p.W + k * .37f, length, speed, k))));
         }
         if (flags.Count == 0) return; flags.Sort((x, y) => y.Far.CompareTo(x.Far));

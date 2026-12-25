@@ -24,6 +24,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
     private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
 
+    /// <summary>A place of the range, as the chapter sees it.</summary>
+    public Vector3 Seen(float x, float z) => new(x - origin.X, High(x, z), z - origin.Z);
+
     private float High(float x, float z)
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
