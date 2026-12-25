@@ -55,10 +55,10 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     private static IEnumerable<Func<bool>> Engine(World w)
     {
         w.Arms.Give(Weapon.Rifle, 25); w.Arms.Give(Weapon.Flare, 6); w.Arms.Give(Weapon.Dynamite, 4); w.Play("fight", 1); w.Speak(Lines14.Engine); w.Aim("Keep them away from the plane"); for (int i = 0; i < 8; i++) { var shed = w.Bring(new Shed($"shed-{i}", w.Level.On(-44 + i * 11 % 60, Plane.Z - 46))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (4, .12f)); yield return w.After(2.5f); }
-        // When only a few are left they turn away from him, and more come from both sides that do not look at him either. All of them creep to one place.
+        // When only a few are left they turn away from him, and more come from both sides that do not look at him either. All of them creep to one place and become one heap.
         yield return () => w.Beings.Count(b => b is Shed { Foe: true }) <= 2; w.Rest(); w.Play("dread", 1); var heap = w.Level.On(Plane.X + 3, Plane.Z - 27); foreach (float x in (float[])[-26, -17, 19, 28]) w.Bring(new Shed($"late-{x}", w.Level.On(Plane.X + x, Plane.Z - 38 + MathF.Abs(x) * .3f)));
         foreach (var it in w.Beings) if (it is Shed && !it.Dead) { it.Foe = false; it.Go(4.6f, heap); } int since = w.Tick; yield return () => w.Beings.All(b => b is not Shed || b.Dead || Exact.Length(b.Feet - heap) < 1.6f) || w.Tick - since > 60 * 10;
-        w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim("Bring it down. You still have dynamite");
+        w.Beings.RemoveAll(b => b is Shed && !b.Dead); var risen = (Risen)w.Bring(new Risen("risen", heap, 3.14f)); (risen.Life, risen.Foe, risen.Fierce) = (5, true, (1.6f, .27f)); yield return () => risen.Up || risen.Dead; w.Play("fight", 1); w.Aim(w.Arms.Count(Weapon.Dynamite) > 0 ? "Stop it. You still have dynamite" : "Stop it. Shoot when it shows a head");
         yield return w.Won(); w.Rest(); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Flight(World w)
