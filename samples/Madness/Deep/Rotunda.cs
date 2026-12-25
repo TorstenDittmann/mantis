@@ -145,7 +145,7 @@ internal sealed class DeepWay : Place
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }
-    private static Batch Batch(Mesh mesh, string id) => new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
+    private static Batch Batch(Mesh mesh, string id) => new(mesh.Drawn(), [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
     // Corners in order as seen from below.
     private static void Set(Mason mason, Vector3[] s, Vector3 tone) { var right = Vector3.Normalize(s[1] - s[0]); var middle = Vector3.Zero; foreach (var p in s) middle += p / s.Length; var up = middle - s[0]; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); mason.Stone(new Face(s[0], right, up), [.. s.Select(p => new Vector2(Vector3.Dot(p - s[0], right), Vector3.Dot(p - s[0], up)))], tone, mason.Next(-.01f, .02f), 1.5f, .02f, .05f); }
 

@@ -35,13 +35,13 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         var school = halls.Box("school", new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), mood with { History = "cold", Frost = .1f }, 40, 2.4f); halls.Door(ramp, school, new(0, -9, -75)); halls.History(school, new(0, -9, -136.5f), "cold", 10.97f, 5.49f);
         // The roof has come down in a corner of every room, and small stuff lies along the walls.
         for (int i = 0; i < 3; i++) { var m = Middle(i); float x = i % 2 == 0 ? -1 : 1; halls.Rubble.Heap(m + new Vector3(x * 3.4f, 0, -3.2f), 1.9f, 1.1f, 42, .9f, 5 + i).Scatter(m + new Vector3(-4.5f, 0, 4.2f), m + new Vector3(-4.5f, 0, -4.2f), -2.4f, 60, .22f, 9 + i).Scatter(m + new Vector3(4.5f, 0, -4.2f), m + new Vector3(4.5f, 0, 4.2f), -2.4f, 60, .22f, 19 + i); }
-        return [halls, _maze, _ice, new Menagerie("living"), new Rough((world, level) =>
+        return [halls, _maze, _ice, _rows, new Menagerie("living"), new Rough((world, level) =>
         {
             foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
         }), new Memory(), _passed, new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
     }
-    private readonly IceCurtain _ice = new((new(5.35f, 0, Maze.First.Z), Vector3.UnitZ, 2.5f, 3.68f), (new(0, 0, -41), Vector3.UnitX, 2.4f, 3.7f)); private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
+    private readonly IceCurtain _ice = new((new(5.35f, 0, Maze.First.Z), Vector3.UnitZ, 2.5f, 3.68f), (new(0, 0, -41), Vector3.UnitX, 2.4f, 3.7f)); private Maze _maze = null!; private readonly Rows _rows = new(); private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
     // Above each picture stands its number.
     private static Vector3 Out(int room) => room % 2 == 0 ? -Vector3.UnitX : Vector3.UnitX;
     private static Vector3 Plate(int room) => Wall(room) with { Y = 3.95f } + Exact.Scale(Out(room), .02f);
@@ -82,7 +82,13 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         if (In(Maze.Crossing)) { me._guest = (OldOne)w.Bring(new OldOne("guest", Maze.Far + new Vector3(0, 0, 2.2f), 2)); me._guest.Go(2.5f, Maze.Far + new Vector3(0, 0, -2), Maze.Turn + new Vector3(0, 0, 1.5f)); w.Say("scrape", Maze.Far, Vector3.UnitZ, .8f, "guest", "stone"); yield return w.After(1.6f); w.Play("dread", .7f); w.Speak(Lines09.Went); }
         // What lies in the rooms behind them is gone, and lies before them.
         yield return () => In(Maze.Behind) || In(Maze.Out) || w.Hero.Feet.Y < -3; if (w.Hero.Feet.Y > -3) me._maze.Count(Maze.Out + new Vector3(.2f, .02f, .2f)); yield return () => In(Maze.Out); bool below = me._dead.Count > 0; w.Rest(); if (!below) { w.Speak(Lines09.Counted); w.Aim("Look at the paper", Maze.Out); yield return w.After(2); } yield return w.Hush();
-        var next = Middle(2) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the third picture", next, way: [Maze.Out, new(2, 0, Maze.Out.Z)]); yield return w.Near(next, 1.4f);
+        // The last room before the picture. Nobody says a word in it, and Danforth does not come further than its door.
+        var rows = me._rows; for (int k = 0; k < 3; k++) w.Level.Add(rows.Take(k)); var friend = w.Find<Person>("danforth"); w.Aim("Go on to the third picture", Rows.Aisle + new Vector3(5.2f, 0, 0), way: [Maze.Out]); yield return () => w.Hero.Feet.X < 6.2f && MathF.Abs(w.Hero.Feet.Z - Rows.Aisle.Z) < 2.3f && MathF.Abs(w.Hero.Feet.Y) < 1;
+        friend?.Stop(); friend?.Go(1.6f, Rows.Aisle + new Vector3(6.2f, 0, .2f)); w.Play("dread", .35f); w.Rest(); yield return w.After(2.5f); w.Aim("Look at the paper", handle: "leaf-0"); yield return w.Done("leaf-0"); rows.Turn(1); yield return w.Walking();
+        // One of them lies the other way round now. For a moment he has to find that out by himself.
+        w.Rest(); int since = w.Tick; yield return () => w.Done("leaf-1")() || w.Tick - since > 60 * 7; w.Aim("One of them was turned round", handle: "leaf-1"); yield return w.Done("leaf-1"); rows.Turn(2); yield return w.Walking(); w.Play("dread", .7f); w.Rest(); w.Say("scrape", Rows.Aisle + new Vector3(-16, 0, 0), Vector3.UnitX, .6f, "rows", "stone");
+        since = w.Tick; yield return () => w.Done("leaf-2")() || w.Tick - since > 60 * 7; w.Aim("Another one, further in", handle: "leaf-2"); yield return w.Done("leaf-2"); rows.Turn(3); yield return w.Walking(); w.Play("dread", 1); w.Rest(); yield return () => rows.Turned(3) || w.Hero.Feet.X > -2.5f; yield return w.After(1.5f); friend?.Follow(() => w.Hero.Feet, 2.4f);
+        var next = Middle(2) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the third picture", next, way: [Rows.Aisle]); yield return w.Near(next, 1.4f);
         bool In(Vector3 room) => MathF.Abs(w.Hero.Feet.X - room.X) < 2.5f && MathF.Abs(w.Hero.Feet.Z - room.Z) < 2.5f && MathF.Abs(w.Hero.Feet.Y) < 1;
     }
     /// <summary>The history of each wall as it opens, one of those who only come later, by the light of the torch, and the room below the maze with everything that waits in it.</summary>
