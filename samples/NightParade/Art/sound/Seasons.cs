@@ -80,6 +80,10 @@ static class Seasons
         book.Takes("howl", 5, (k, d) => Valley(Cry(k, d.Between(.98, 1.03)), .55), -15, 3);
         // Another one, older, a third below. It waits until the first is nearly done.
         book.Takes("howl_answer", 3, (k, d) => Valley(Cry(new[] { 1, 4, 0 }[k], .80).Low(1900), .7), -17, 3);
+        // The same three from thirty steps away: the breath in the throat is there, and the valley answers only softly.
+        book.Takes("howl_near", 3, (k, d) => { var c = cries[new[] { 1, 0, 2 }[k]]; var x = Bend(T(c.Tape, c.At, c.Long).High(140).High(140).Low(7500).Fade(.3, .3), c.Speed * .84, c.Low, .85, .22).Even(); double s = (double)x.Length / Dsp.Rate; return Heard(Dsp.New(s + 2).Mix(x, 0, 1).Mix(((double[])x.Clone()).Low(1100), .31, .12).Mix(((double[])x.Clone()).Low(700), 1.05, .07).Fade(.01, 1), .12); }, -16, 3);
+        // Two sticks of hard wood, struck against each other by the last watchman. Nothing carries further through falling snow.
+        double[] rods = [2.6, 3.85, 5.05, 6.17, 7.35, 8.52], claves = [.49, 2.14, 3.78, 5.2]; book.Takes("clappers", 5, (k, d) => Heard(Dsp.New(1.6).Mix(T(275467, rods[k] - .03, .3).Strike().Speed(.80).High(350).Low(8500).Fade(0, .15).Even(), 0, 1).Mix(T(517609, claves[k % 4], .3).Strike().Speed(.55).High(500).Low(6000).Fade(0, .12).Even(), .001, .6).Fade(0, .8), .16), -15);
         // And the own dog, which has never done this before.
         (int Tape, double At, double Long, double Speed)[] tried = [(539161, 5.68, 3.1, 1.22), (155317, .36, 2.2, .96), (539161, 30.95, 2.9, 1.24)]; book.Takes("howl_dog", 3, (k, d) => Dsp.New(3.2).Mix(Bend(T(tried[k].Tape, tried[k].At, tried[k].Long).High(210).Low(6500).Fade(.05, .4), tried[k].Speed, .74, .3, .15).Even(), 0, 1).Walls(d, .12, .02, .09, 7, 2400), -18);
         // Snow over a crack gives way: no edge and no ring, only a breath of the whole slope, and then it falls for a long time.

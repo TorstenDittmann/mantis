@@ -195,7 +195,7 @@ internal static class Layers
         On("bowl-far", new Layer("bowl_far", .9f, 11, 70) { Vary = .02f, Dull = 3000, Priority = 4, Clear = true, Hush = .35f });
         On("beans", new Layer("beans", .9f, 4.5f, 42) { Vary = .05f, Dull = 4200, Priority = 3, Clear = true }, new Layer("beans_near", .9f, 1.2f, 7) { Vary = .05f, Until = 7, Priority = 3 });
         On("monk-grows", new Layer("grows", .9f, 6, 80) { Vary = .06f, Dull = 2200, Priority = 3, Hush = .4f }, new Layer("sub", .5f, 5, 40) { Dry = true, Least = 1, After = .3f });
-        On("howl", new Layer("howl", 1, 70, 700) { Vary = .02f, Dull = 2200, Priority = 4, Clear = true, Hush = .35f }); On("howl-answer", new Layer("howl_answer", 1, 70, 700) { Vary = .01f, Dull = 1800, Priority = 4, Clear = true }); On("howl-dog", new Layer("howl_dog", .9f, 3.5f, 60) { Vary = .02f, Priority = 3 });
+        On("howl", new Layer("howl", 1, 110, 800) { Vary = .02f, Dull = 2200, Priority = 4, Clear = true, Hush = .35f }); On("howl-answer", new Layer("howl_answer", 1, 110, 800) { From = 60, Vary = .01f, Dull = 1800, Priority = 4, Clear = true }, new Layer("howl_near", 1, 34, 220) { Until = 60, Vary = .01f, Priority = 4, Hush = .35f }); On("howl-dog", new Layer("howl_dog", .9f, 3.5f, 60) { Vary = .02f, Priority = 3 });
         On("bark-far", new Layer("bark_far", .8f, 30, 260) { Vary = .03f, Dull = 2200, Priority = 4, Clear = true }); On("snow-gives", new Layer("snow_gives", 1, 4, 60) { Priority = 5, Hush = .6f, Vary = .05f }, new Layer("sub", .45f, 3, 30) { Dry = true, After = .04f });
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         On("splash", new Layer("splash", .9f, 3, 70) { Priority = 2, Vary = .1f });
