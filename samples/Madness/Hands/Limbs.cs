@@ -240,7 +240,7 @@ internal static class ArmLook
     {
         if (_metal == null)
         {
-            var model = Stock.Core.Rig("hands_torch"); Mesh Part(string name) => model.Parts.First(p => p.Name.StartsWith(name)).Mesh; var metal = Part("metal"); _metal = new(metal.Vertices, metal.Indices) { Shading = Stock.Core.Surface("hands_metal").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }) };
+            var model = Stock.Of("tools").Rig("hands_torch"); Mesh Part(string name) => model.Parts.First(p => p.Name.StartsWith(name)).Mesh; var metal = Part("metal"); _metal = new(metal.Vertices, metal.Indices) { Shading = Stock.Core.Surface("hands_metal").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }) };
             Mesh Plain(string name, PbrMaterial m) { var p = Part(name); return new([.. p.Vertices.Select(v => v with { Color = Vector4.One })], p.Indices) { Material = m }; }
             _mirror = Plain("mirror", new(new(.85f, .84f, .80f, 1), 1, .12f)); _bulb = Plain("bulb", new(new(1, .9f, .7f, 1), 0, .2f, new Vector3(1, .78f, .46f))); _glass = Plain("glass", new(new(.8f, .85f, .88f, .16f), 0, .05f));
         }

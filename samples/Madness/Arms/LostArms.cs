@@ -30,7 +30,7 @@ internal sealed class LostArms
         }
     }
 
-    private static SkinnedModel Model => _model ??= new([ElderLook.Near.Parts.First(p => p.Name == "arm0")], ElderSkin.Rest, []);
+    private static SkinnedModel Model { get { if (_model == null) { _model = new([ElderLook.Near.Parts.First(p => p.Name == "arm0")], ElderSkin.Rest, []); Stock.Passing(() => _model = null); } return _model; } }
     private void Draw(Scene scene, SkinPose pose, Matrix4x4 place, float t, float rest, float seed, float cold)
     {
         // It writhes, then only the tips feel around, then nothing.
