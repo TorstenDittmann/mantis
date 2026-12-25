@@ -141,7 +141,7 @@ internal sealed class Parting : Hunt
     }
 
     /// <summary>Where the newest of the men in the snow stands, and how far along the road that is.</summary>
-    private static Vector3 Newest => Ground.On(new(-1086, 0, -427)); private static readonly Lazy<float> Counted = new(() => new Man("tokuji", 4, 1, 0, 0).Of(Newest)); private static float Counts => Counted.Value;
+    private static Vector3 Newest => Pass.Forty.New.Feet; private static readonly Lazy<float> Counted = new(() => new Man("tokuji", 4, 1, 0, 0).Of(Newest)); private static float Counts => Counted.Value;
     internal static (Vector3 At, Vector3 To) At(float s) { var m = new Man("tokuji", 4, 1, 0, 0); return (m.Along(s), m.Along(s + 5)); }
     /// <summary>For the studio: where on the road a step begins.</summary>
     internal static (Vector3 At, Vector3 To) From(string step)
@@ -305,7 +305,7 @@ internal sealed class Parting : Hunt
             yield return new("men.tokuji", t.Seat + new Vector3(0, .85f, 0), "Talk to the old man who laughs", x => { bool first = x.Facts.TryAdd("met.tokuji", "1"); x.Speak(first ? "“Is it always this hot here?” he asks, and laughs about it for a long time." : "He laughs before you have said anything.", 280); }) { Reach = 3.4f };
             yield return new("men.genpachi", g.Seat + new Vector3(0, .85f, 0), "Talk to the old man with the net", x => { bool first = x.Facts.TryAdd("met.genpachi", "1"); x.Speak(first ? "“What?” says the old man with the net, and looks at the sky." : "“What?” says the old man with the net.", 240); }) { Reach = 3.4f };
         }
-        else if (w.Running is Parting && w.Fact("hunt.roads") == "forty" && w.Fact("forty.off") == "" && !n.Ask) yield return new("forty.hat", (Newest + new Vector3(0, 1.62f, 0)), "Wipe the snow from his hat", x => { x.Facts["forty.off"] = "1"; x.Cue("cloth", (Newest + new Vector3(0, 1.62f, 0)), .8f); }) { Reach = 2.4f };
+        else if (w.Running is Parting && w.Fact("hunt.roads") == "forty" && w.Fact("forty.off") == "" && !n.Ask) yield return new("forty.hat", Pass.Forty.Hat, "Wipe the snow from his hat", x => { x.Facts["forty.off"] = "1"; x.Cue("cloth", Pass.Forty.Hat, .8f); }) { Reach = 2.4f };
         else if (w.Running is Parting && w.Fact("roads.first") == "" && t.Goes && w.Dog.Lent == null && n.Men.All(m => !m.Gone)) foreach (var m in n.Men) if (m.S < 60) yield return new("roads.dog." + m.Id, m.Body.Feet + new Vector3(0, 1.25f, 0), "Send the dog with him", x => Lend(x, m)) { Reach = 3 };
     }
 
@@ -372,7 +372,7 @@ internal sealed class Parting : Hunt
         PlayerCommand Go(Vector3 to, float until) { if (Far(to, h.Feet) < until) { n.Stuck = 0; return Look(to + new Vector3(0, 1.2f, 0), default); } n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 40 : -40; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .2f }, new(MoveX: side, MoveY: 1)); }
         // Zero and one go with a man, two and three send the dog with the other one first, and four stays where it is.
         if (n.Ask) return w.Tick % 40 == 0 ? new(Held: Answers[n.Pick % 3].Press & (Interact | Reload | Use), Pressed: Answers[n.Pick % 3].Press & (Interact | Reload | Use)) : default;
-        if (w.Fact("hunt.roads") == "forty" && !n.Tokuji.Goes && n.Pick != 0 && w.Fact("forty.off") == "") return Far(Flat((Newest + new Vector3(0, 1.62f, 0))), Flat(h.Eyes)) > 1.9f ? Go(Ground.On((Newest + new Vector3(0, 1.62f, 0))), 1.6f) : Look((Newest + new Vector3(0, 1.62f, 0)), w.Offer?.Id == "forty.hat" && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
+        if (w.Fact("hunt.roads") == "forty" && !n.Tokuji.Goes && n.Pick != 0 && w.Fact("forty.off") == "") return Far(Flat(Pass.Forty.Hat), Flat(h.Eyes)) > 1.9f ? Go(Ground.On(Newest), 1.6f) : Look(Pass.Forty.Hat, w.Offer?.Id == "forty.hat" && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         if (!n.Tokuji.Goes && n.With == "") return Go(Middle, 5); if (n.Pick == 4 && n.With == "") return default; var with = n.Men.FirstOrDefault(m => m.Id == n.With) ?? n.Men[n.Pick % 2]; var other = n.Other(with);
         if (n.Pick > 1 && n.With == "" && w.Fact("dog.with") == "" && !other.Gone && other.S < 58) return Far(other.Body.Feet, h.Feet) > 2 ? Go(other.Body.Feet, 1.6f) : Look(other.Body.Feet + new Vector3(0, 1.25f, 0), w.Offer?.Id == "roads.dog." + other.Id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         return Go(with.Body.Feet, 3);
