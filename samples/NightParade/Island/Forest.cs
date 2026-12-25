@@ -99,6 +99,7 @@ internal static class Forest
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;
         if (Fields.Taken(x, z) || Yokai.DryBed.Outside(x, z) < 4 || Tale.Bed.Outside(x, z) < 1.2f || Hounds.Tarn.Outside(x, z) < 1.3f || Pass.Forty.Stands(x, z, 1.6f) || Hounds.Coldfire.Outside(x, z) < 4.8f) return 0;
+        if (Crested(x, z)) return 0;
         float high = Isle.Shape(x, z); if (high < Isle.Sea + 1.5f) return 0;
         if (Outlook(x, z) < 7 || Moonlit(p, high)) return 0;
         // Old trees keep the young ones away, so a thicket is dense and an old wood is open.
@@ -129,6 +130,12 @@ internal static class Forest
             float wide = (broad ? 3.6f : 2.7f) * (1 - .8f * (at - bare)); if (MathF.Abs(to.X * Moon.Z - to.Z * Moon.X) < wide + .7f) return true;
         }
         return false;
+    }
+
+    /// <summary>From the crest of the pass road one sees over the woods to the hills behind Momiji, where Tale.Parting.Sign stands. The wood leaves a window for it.</summary>
+    private static bool Crested(float x, float z)
+    {
+        const float X = -1190.2f, Z = -382.2f, Dx = .9758f, Dz = .2188f; float far = (x - X) * Dx + (z - Z) * Dz, off = MathF.Abs((x - X) * Dz - (z - Z) * Dx); return far is > -3 and < 190 && off < 7 + far * .045f;
     }
 
     /// <summary>From the ridge one sees the whole island: over the tops of the wood, and in one gap down to the streets of Momiji. How tall a tree may be here.</summary>
