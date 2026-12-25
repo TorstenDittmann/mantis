@@ -49,10 +49,12 @@ internal sealed class Lives
         // The engines run as long as the plane says so. Only a crash ends them all at once, until the next plane.
         if (world.Role is Fly now && now != _flown) (_flown, _engine, _boarded) = (now, true, _tick); foreach (var cue in world.Cues) if (cue.Who == "plane" && cue.Name == "crash") _engine = false;
         // What lasts and is said again and again while it does: the pipes and the blow in the pass, and a wing on the rock. They come from their side, however far the wall is.
-        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || !_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
+        foreach (var cue in world.Cues) if (cue.Name is "pipe" or "scrape" or "chug" or "bores" || cue.Name == "gust" && cue.Who == "pass") { if (cue.Name == "gust" || !_lasts.TryGetValue("gust", out var blow) || _tick - blow.Tick > 9) _calm = 0; _lasts[cue.Name] = (_tick, cue.At, cue.Strength); }
         foreach (var (name, l) in _lasts)
         {
             int since = _tick - l.Tick; if (name == "gust" && since == 9) _calm = 1; if (since > 8) continue; var way = l.At - ear; var at = way.LengthSquared() > .01f ? ear + Vector3.Normalize(way) * 5 : ear; float s = Math.Clamp(l.Strength, 0, 1);
+            // The petrol engine of the drill, and the bit in the ice. They stand where they are.
+            if (name == "chug") { Loop("pass-chug", "engine_out", l.At, .35f + .5f * s, .42f + .60f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "drill", l.At, .15f + .85f * s, .80f + .45f * s, 3, 50); continue; }
             if (name == "pipe") Loop("pass-pipe", "cave_pipes", at, .12f + .88f * s * s, .72f + .62f * s, 6, 60); else if (name == "gust") Loop("pass-gust", "gust_frame", at, .5f + .5f * s, .85f + .2f * s, 6, 60); else Loop("pass-scrape", "scrape_metal", at, .6f + .4f * s, 1, 6, 60);
         }
         // After a blow the air stands still, and the engines alone go on.

@@ -61,10 +61,11 @@ internal static class Planes
     }
 
     /// <summary>Make both bodies of a plane now, in steps, before somebody sees it.</summary>
-    public static IEnumerable<float> Ready(PlaneLook look) 
+    /// <param name="afar">Also the simpler body that <see cref="Draw"/> shows far away. Leave it out for a plane that is drawn without an eye.</param>
+    public static IEnumerable<float> Ready(PlaneLook look, bool afar = true)
     {
         if (!Built.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, false)) yield return part * .5f; Built[look] = Finished(smith, look); yield return .6f; }
-        if (!Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
+        if (afar && !Distant.ContainsKey(look)) { var smith = new Smith(); foreach (float part in Join(smith, look, true)) yield return .6f + part * .2f; var near = Finished(smith, look).Body; yield return .85f; Distant[look] = Less(near); }
         yield return 1;
     }
     private static Mesh Less(Mesh near) { var small = MeshReducer.Simplify(near, near.Indices.Length / 9); return new(small.Vertices, small.Indices) { Shading = near.Shading }; }
