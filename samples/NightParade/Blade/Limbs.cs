@@ -17,7 +17,7 @@ internal sealed class Limbs
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
 
     /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
-    private sealed class Side { public SkinPose? Pose; public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Curls.Size]; }
+    private sealed class Side { public SkinPose? Pose; public readonly Sleeve Sleeve = new(); public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Curls.Size]; }
     private readonly Side _right = new(), _left = new();
 
     /// <summary>How much blood is on the blade and on the arms, how wet they are, and how bright a charm on the steel glows.</summary>
@@ -134,8 +134,15 @@ internal sealed class Limbs
     }
     private static Quaternion Between(Vector3 a, Vector3 b) { var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + Vector3.Dot(a, b))); }
 
+    /// <summary>The moment that is drawn, in seconds. The sleeves live by it.</summary>
+    public float Time = float.NaN;
     private void Add(Scene scene, Side side, in Matrix4x4 at, bool left, bool near)
     {
+        if (!float.IsNaN(Time) && Matrix4x4.Invert(at, out var back))
+        {
+            side.Sleeve.Follow(side.Bones, Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, back)), Time);
+            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, 0, left ? 1 : 0))]) { Id = left ? "sleeve-left" : "sleeve-right", FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
+        }
         var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
         for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
     }

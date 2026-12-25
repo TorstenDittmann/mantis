@@ -23,8 +23,18 @@ internal static class Street
     {
         foreach (int s in (int[])[-1, 1]) for (float x = From; x < To;) { float l = MathF.Min(.75f + .8f * Dice((int)(x * 9) + s), To - x), high = .17f + .03f * Dice((int)(x * 13)); m.Timber(Looks.Curb, G(x + .012f, Channel + s * (Wide + .09f), high / 2 - .08f), G(x + l - .012f, Channel + s * (Wide + .09f), high / 2 - .08f), .18f, high + .16f, Vector3.UnitZ, Vector3.One * (.7f + .5f * Dice((int)(x * 17) + s)), .012f, default, .028f); x += l; }
         foreach (float x in Bridges) for (int i = 0; i < 3; i++) m.Timber(i == 1 || x is > 30 and < 32 ? Looks.Curb : Looks.Cedar, G(x - .42f + i * .42f, Channel - .72f, .215f), G(x - .42f + i * .42f, Channel + .62f, .215f), .40f, .075f, Vector3.UnitX, new Vector3(1.0f, .9f, .8f) * (.8f + .3f * Dice((int)x + i)), .006f, default, .012f);
-        // At the upper end the water comes in a hollowed trunk from under the teahouse, at the lower end it goes under the gate.
-        m.Timber(Looks.Damp, G(From + .10f, Channel - .95f, .42f), G(From + .16f, Channel - .10f, .30f), .30f, .22f, Vector3.UnitX, new(.7f, .66f, .6f), .01f); m.Slab(Looks.Granite, G(To + .2f, Channel, .10f), new(.7f, .36f, 1.1f)); for (int i = 0; i < 9; i++) m.Stone(Looks.Field, G(From + .1f + .3f * Dice(i), Channel + (i % 2 * 2 - 1) * (.5f + .3f * Dice(i + 20)), .03f), new Vector3(.3f, .2f, .26f) * (.7f + .7f * Dice(i + 30)), i, .5f, null, 9);
+        // At the upper end the water comes out of the ground through a hollowed trunk between stones, at the lower end it goes under the gate.
+Trunk(m, G(From - .62f, Channel, .30f), G(From + .30f, Channel, .235f)); m.Slab(Looks.Granite, G(From - .50f, Channel, .40f), new(.50f, .12f, .72f), 0, new(.85f, .82f, .76f)); foreach (int s in (int[])[-1, 1]) m.Stone(Looks.Field, G(From - .48f, Channel + s * .29f, .16f), new Vector3(.40f, .42f, .24f), s + 7, .5f, null, 11); m.Stone(Looks.Field, G(From - .80f, Channel, .13f), new Vector3(.30f, .40f, .62f), 12, .5f, null, 12);
+        m.Slab(Looks.Granite, G(To + .2f, Channel, .10f), new(.7f, .36f, 1.1f)); for (int i = 0; i < 9; i++) m.Stone(Looks.Field, G(From + .1f + .3f * Dice(i), Channel + (i % 2 * 2 - 1) * (.5f + .3f * Dice(i + 20)), .03f), new Vector3(.3f, .2f, .26f) * (.7f + .7f * Dice(i + 30)), i, .5f, null, 9);
+    }
+    /// <summary>Half a trunk, hollowed with an adze: open above, wet inside and with bark below.</summary>
+    private static void Trunk(Maker m, Vector3 from, Vector3 to)
+    {
+        const float wide = .150f, deep = .115f; Vector3 along = to - from; Vector3 At(float u, float turn, float r) => from + along * u + new Vector3(0, -Sin(turn) * r, -Cos(turn) * r);
+        m.Sheet(Looks.Damp, (u, v) => At(u, v * PI, wide * (1 + .035f * Maker.Wave(u * 5, v * 6, 71))), 14, 14, -Vector3.UnitY, (u, v) => new(v * 2, u * 1.6f), (_, _) => new(.62f, .56f, .48f, 1));
+        m.Sheet(Looks.Damp, (u, v) => At(u, v * PI, deep * (1 + .05f * Maker.Wave(u * 9, v * 9, 72))), 18, 14, Vector3.UnitY, (u, v) => new(v * 2, u * 1.6f), (_, v) => new(new Vector3(.75f, .72f, .62f) * (1 - .55f * Sin(v * PI)), 1));
+        foreach (int s in (int[])[0, 1]) m.Sheet(Looks.Pillar, (u, v) => At(u, s * PI, float.Lerp(deep, wide, v)), 14, 1, Vector3.UnitY, (u, v) => new(v * .1f, u), (_, _) => new(.95f, .9f, .8f, 1));
+        m.Sheet(Looks.Pillar, (u, v) => At(1, u * PI, float.Lerp(deep * .98f, wide, v)), 16, 1, Vector3.UnitX, (u, v) => new(u, v * .1f), (_, _) => new(.9f, .82f, .7f, 1));
     }
     /// <summary>Its surface, for a function of its own.</summary>
     public static (Vector3[] At, Vector2[] UV, uint[] Corners) Surface()

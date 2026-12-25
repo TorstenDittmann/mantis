@@ -145,10 +145,15 @@ internal static class Thrown
         foreach (var b in ape.Breaks) Fall(canvas, b, game.Tick - b.Tick + canvas.Blend);
         foreach (var d in ape.Decoys)
         {
-            float t = game.Tick - d.Tick + canvas.Blend; if (t > 3600) continue; float lies = Math.Clamp(t / Decoy.Flies, 0, 1); var at = d.At(t) + new Vector3(0, d.Hat ? .20f * Math.Clamp(t / Decoy.Flies, 0, 1) + .03f : .05f, 0);
-            if (d.Hat) Straw.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, -.02f) * Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationZ(.7f * (1 - lies)) * Matrix4x4.CreateRotationY(Min(t, Decoy.Flies) * .34f) * Matrix4x4.CreateTranslation(at));
-            else canvas.Scene.Batches.Add(new(Rocks[1], [new(Matrix4x4.CreateScale(.17f) * Matrix4x4.CreateFromYawPitchRoll(Min(t, Decoy.Flies) * .1f, Min(t, Decoy.Flies) * .2f, .4f) * Matrix4x4.CreateTranslation(at + new Vector3(0, .04f, 0)), Vector4.One)]));
-            Needles(canvas, d.To + new Vector3(0, 3, 0), t - Decoy.Flies);
+            float t = game.Tick - d.Tick + canvas.Blend; if (t > 3600) continue; float lies = Math.Clamp(t / d.Flies, 0, 1); var at = d.At(t) + new Vector3(0, d.Hat ? .20f * Math.Clamp(t / d.Flies, 0, 1) + .03f : .05f, 0);
+            if (d.Hat) Straw.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, -.02f) * Matrix4x4.CreateRotationX(-1.45f) * Matrix4x4.CreateRotationZ(.7f * (1 - lies)) * Matrix4x4.CreateRotationY(Min(t, d.Flies) * .34f) * Matrix4x4.CreateTranslation(at));
+            else canvas.Scene.Batches.Add(new(Rocks[1], [new(Matrix4x4.CreateScale(.17f) * Matrix4x4.CreateFromYawPitchRoll(Min(t, d.Flies) * .1f, Min(t, d.Flies) * .2f, .4f) * Matrix4x4.CreateTranslation(at + new Vector3(0, .04f, 0)), Vector4.One)]));
+            Needles(canvas, d.To + new Vector3(0, 3, 0), t - d.Flies);
+        }
+        if (ape.Hunts && ape.Lift > 1)
+        {
+            // The moon stands behind it and draws the edge of its mane. This light is for the ape alone.
+            var back = Vector3.Normalize((ape.Heart - canvas.Eye) with { Y = 0 }); canvas.Lights.Add(LocalLight.Point(ape.Heart + back * 1.5f + new Vector3(back.Z * .9f, 1.5f, -back.X * .9f), new Vector3(.52f, .70f, 1) * .85f, 4.2f) with { Layers = 2, Scatter = 0 });
         }
         if (ape.Shed is { } sheds) Needles(canvas, sheds.At, game.Tick - sheds.Tick + canvas.Blend);
         // Just before it comes, and while it looks at your light, two eyes open up there.
@@ -158,7 +163,7 @@ internal static class Thrown
         if (ape.Nest is { } dog && ape.Prey != null)
         {
             var open = Vector3.Normalize((Valley.Den - dog) with { Y = 0 }) * 4.5f + new Vector3(1.5f, 4.2f, 0);
-            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(.80f, .82f, .96f) * .62f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
+            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(1, .84f, .74f) * .20f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
         }
         if (ape.Nest is { } nest) { var way = Vector3.Normalize((Valley.Den - nest) with { Y = 0 }); canvas.Scene.Batches.Add(new(Forked, [new(Matrix4x4.CreateRotationY(Atan2(-way.X, -way.Z)) * Matrix4x4.CreateTranslation(nest - way * .5f), Vector4.One)])); }
         if (game.Fire) return;
