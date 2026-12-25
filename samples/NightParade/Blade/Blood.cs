@@ -5,7 +5,7 @@ using Mantis.Rendering;
 namespace MantisProject.Blade;
 
 /// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
-internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy);
+internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false);
 
 /// <summary>What a blow throws: drops that fly with the steel, fall, and lie where they fell until the hunt has moved on.</summary>
 internal static class Blood
@@ -39,7 +39,7 @@ internal static class Blood
         var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.075f, .0035f, .003f, 1);
         foreach (var b in game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows)
         {
-            float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
+            if (b.Dry) continue; float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
             if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b); }
             foreach (var d in all)
                 if (t < d.Lands)

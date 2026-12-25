@@ -354,7 +354,7 @@ export const games: Work[] = [
     {
       play: "oathbreaker.html",
       src: "Oathbreaker",
-      clip: "duel",
+      clip: "castle",
       shots: [
         "ob-pass",
         "ob-ward",
