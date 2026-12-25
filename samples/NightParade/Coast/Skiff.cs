@@ -81,7 +81,7 @@ internal sealed class Skiff
     /// <summary>The boat moves first, and whoever stands in it afterwards.</summary>
     public void Tick(ProjectGame w)
     {
-        _w = w; Morning(w); Knocks.Of(w).Tick(w, this); var h = w.Hunter; if (!Lent(w) || w.Chapter != Chapter.Free || Far(h.Feet, Post) > 130) { if (_world != null) Leave(w); return; }
+        _w = w; Morning(w); Knocks.Of(w).Tick(w, this); Yokai.Drowned.Of(w).Tick(Knocks.Of(w)); var h = w.Hunter; if (!Lent(w) || w.Chapter != Chapter.Free || Far(h.Feet, Post) > 130) { if (_world != null) Leave(w); return; }
         if (_world == null) { Launch(); Staged(w); }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); float heads = Heading; var ring = To(Ring);
         if (Aboard) world.ApplyForce(_body, new(0, -Hunter * G, 0), Stands);
@@ -168,7 +168,7 @@ internal sealed class Skiff
     private void Staged(ProjectGame w)
     {
         if (w.Fact("coast.boat") is not ("out" or "wet" or "pull" or "bail" or "hook" or "thrust" or "reach") || w.Hunter.Deck != null) return; _shows = w.Fact("coast.boat") is "pull" or "bail" or "hook" or "thrust" or "reach" ? w.Fact("coast.boat") : ""; bool wet = w.Fact("coast.boat") is "wet" or "bail"; w.Facts["coast.boat"] = "lent"; Tied = false; float heads = Amagaura.Turn + MathF.PI + .5f;
-        _world!.SetPose(_body, Amagaura.On(2.6f, -Pier.High - .16f, 14), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); if (wet) _hull!.Pour(0, _hull.Capacity * .30f); if (Knocks.Ladle(w) == "pours") Knocks.Of(w).Shown(w); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Face(Post); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation);
+        _world!.SetPose(_body, Amagaura.On(2.6f, -Pier.High - .16f, 14), Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads)); if (wet) _hull!.Pour(0, _hull.Capacity * .30f); if (Knocks.Staged(w)) Knocks.Of(w).Shown(w); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Face(Post); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation);
     }
 
     // ---------------------------------------------------------------- what the hands can do
