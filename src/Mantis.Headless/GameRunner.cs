@@ -110,7 +110,7 @@ public static class GameRunner
                             temperature = grade.Temperature, tint = grade.Tint, contrast = grade.Contrast,
                             saturation = grade.Saturation, lift = new[] { grade.Lift.X, grade.Lift.Y, grade.Lift.Z },
                             gamma = new[] { grade.Gamma.X, grade.Gamma.Y, grade.Gamma.Z },
-                            gain = new[] { grade.Gain.X, grade.Gain.Y, grade.Gain.Z }
+                            gain = new[] { grade.Gain.X, grade.Gain.Y, grade.Gain.Z }, darkHue = grade.DarkHue
                         } : null,
                         depthOfField = scene.DepthOfField is { } focus ? new
                         {

@@ -64,6 +64,7 @@ Automatic exposure keeps a scene readable when the camera walks from sunlight in
 | `Lift` | (0, 0, 0) | −1–1 | Moves black toward the value per channel. |
 | `Gamma` | (1, 1, 1) | 0.1–10 | Midtone power. Above one brightens midtones. |
 | `Gain` | (1, 1, 1) | 0–4 | Multiplies the highlights per channel. |
+| `DarkHue` | 0 | 0–1 | Keeps the hue of dark colors. Raise it for night scenes where brown steam or wood turns pure red or yellow. |
 
 ```csharp
 scene.Grading = new ColorGrading(Temperature: -.3f, Contrast: 1.2f, Saturation: .7f)
