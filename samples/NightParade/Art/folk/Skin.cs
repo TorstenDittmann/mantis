@@ -105,7 +105,13 @@ sealed class Skin
         if (who.Beard > 0) c = Vector3.Lerp(c, new(.17f, .150f, .140f), who.Beard * .55f * (1 - r.Lips) * Clamp01(Exp(-Pow((m.Y + 78) / 30, 4)) * Smooth(-75, -35, m.Z)) * (.6f + .8f * Noise(m * 2.3f)) * (1 - .6f * r.Cheek));
         // Lines keep dirt and shade.
         float low = Clamp01(-height / .00026f); c *= 1 - .26f * low; c = Vector3.Lerp(c, new(.30f, .125f, .08f), low * .16f);
-        float rough = .52f - .10f * r.Nose - .05f * Smooth(25, 40, m.Y) * Smooth(35, 10, Abs(m.X)) + .05f * r.Eye + .16f * spot + .12f * fine + .07f * low - .06f * r.Lips - .30f * near;
+        // The holes of the nose are dark from their edge on.
+        float hole = 1; if (m.Z > -4 && Abs(m.X) < 16 && m.Y is < -28 and > -54)
+        {
+            float up = Head.Short, w = who.NoseWide; var q = m with { X = Abs(m.X) }; Vector3 a = new(w * 6, -48 + up, 8), b = new(w * 6.2f, -43.6f + up, 8), to = new(w * 5, -37 + up, 4.4f);
+            static float Off(Vector3 p, Vector3 a, Vector3 b) { var ab = b - a; return Vector3.Distance(p, a + ab * Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared())); } float off = Min(Off(q, a, b), Off(q, b, to)); hole = Smooth(2.2f, 3.3f, off); c = Vector3.Lerp(new(.030f, .010f, .007f), c, hole);
+        }
+        float rough = .52f - .10f * r.Nose - .05f * Smooth(25, 40, m.Y) * Smooth(35, 10, Abs(m.X)) + .05f * r.Eye + .16f * spot + .12f * fine + .07f * low - .06f * r.Lips - .30f * near + .4f * (1 - hole);
         return (Vector3.Clamp(c, new(.01f), Vector3.One), Math.Clamp(rough, .16f, .85f));
     }
     public (Vector3, float, Vector3) Shade(Vector3 p, Vector3 n)
