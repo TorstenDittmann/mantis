@@ -101,7 +101,7 @@ internal sealed class Likeness
         // What the cloth is for: a line round the neck, as thin as a thread.
         if (level < 2 && Files.Rig($"folk_{who.Made}_hair").Parts.FirstOrDefault(p => p.Name == "scarf") is { } cloth)
         {
-            var wool = cloth.Mesh.Vertices; float top = wool.Max(v => v.Position.Y) - .012f; var axis = new Vector2(wool.Average(v => v.Position.X), wool.Average(v => v.Position.Z)); var skin = from.Parts.First(p => p.Name == "skin").Mesh; const int Around = 72; var ring = new Vector3[Around + 1]; var ix = skin.Indices; var at = skin.Vertices;
+            var wool = cloth.Mesh.Vertices; float top = wool.Max(v => v.Position.Y) - .030f; var axis = new Vector2(wool.Average(v => v.Position.X), wool.Average(v => v.Position.Z)); var skin = from.Parts.First(p => p.Name == "skin").Mesh; const int Around = 72; var ring = new Vector3[Around + 1]; var ix = skin.Indices; var at = skin.Vertices;
             for (int i = 0; i <= Around; i++)
             {
                 // Where a ray from the outside meets the skin.
@@ -287,6 +287,9 @@ internal sealed class Likeness
     public Vector3 Turn { get; set; }
     /// <summary>How far a cloth has slipped from the neck, from 0 to 1.</summary>
     public float Slip { get; set; }
+    // It opens, sinks together and lies on the collar, lower in front than behind.
+    private Matrix4x4 Loose() { var m = _loose ??= Files.Rig($"folk_{_model.Made}_hair").Parts.First(p => p.Name == "scarf").Mesh.Vertices is var v ? new Vector3(v.Average(a => a.Position.X), v.Average(a => a.Position.Y), v.Average(a => a.Position.Z)) : default; float s = Slip; return Matrix4x4.CreateTranslation(-m) * Matrix4x4.CreateScale(1 + .30f * s, 1 - .32f * s, 1 + .30f * s) * Matrix4x4.CreateRotationX(.20f * s) * Matrix4x4.CreateTranslation(m + new Vector3(0, -.046f * s, .010f * s)); }
+    private Vector3? _loose;
 
     public void Draw(Canvas canvas, in Matrix4x4 place) => Draw(canvas, place, default);
     /// <summary>The head alone. Its skin goes on about three centimetres below the jaw and ends there grain by grain.</summary>
@@ -299,7 +302,7 @@ internal sealed class Likeness
         var bones = _bones[level] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
-        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf" or "line")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(Slip > 0 && model.Parts[i].Name == "scarf" ? Matrix4x4.CreateTranslation(0, -.034f * Slip, .005f * Slip) * place : place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "skin" or "hair" => RenderPass.Both, _ => RenderPass.Color } });
+        for (int i = 0; i < pose.Meshes.Count; i++) if (!alone || model.Parts[i].Name is not ("throat" or "scarf" or "line")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(Slip > 0 && model.Parts[i].Name == "scarf" ? Loose() * place : place, model.Parts[i].Name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : Vector4.One)]) { Passes = model.Parts[i].Name switch { "skin" or "hair" => RenderPass.Both, _ => RenderPass.Color } });
     }
 
     public static void Shows()
