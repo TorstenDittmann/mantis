@@ -9,7 +9,9 @@ internal sealed class Words(ProjectGame game, Scene scene)
 {
     /// <summary>NIGHT_SAY="line|voice" shows words in pictures of any stage, to look at how they sit.</summary>
     private static readonly string[]? Said = Environment.GetEnvironmentVariable("NIGHT_SAY")?.Split('|');
-    private readonly Ink _ink = new();
+    /// <summary>The scroll in the hands. The arms draw it, and the words lie on it.</summary>
+    public static readonly Scroll Scroll = new();
+    private readonly Ink _ink = new(); private Pages? _pages;
     private float _health = 1, _guard = 1, _lost = 1, _bars;
     private string _line = "", _voice = "", _ask = "";
     private long _lineAt, _voiceAt, _askAt, _was;
@@ -17,11 +19,13 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>Words come in within an eighth of a second and leave slowly.</summary>
     private static float Shown(long since, int left) => Math.Clamp(since / 8f, 0, 1) * Math.Clamp(left / 24f, 0, 1);
 
-    public void Draw(float aspect, float hurt)
+    public void Draw(float aspect, float hurt, float time)
     {
+        Scroll.Aspect = aspect;
         var h = game.Hunter; long now = game.Tick; var hud = _ink.Hud;
         hud.Begin(aspect);
         float w = hud.Width, l = hud.Height, pass = Math.Clamp(now - _was, 0, 30) / 60f; _was = now;
+        _ink.Axis = w / 2;
         if (now < _lineAt || now < _voiceAt) (_line, _voice, _ask) = ("", "", "");
         if (game.Line != _line) (_line, _lineAt) = (game.Line, now);
         if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, now);
@@ -31,22 +35,24 @@ internal sealed class Words(ProjectGame game, Scene scene)
         _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .75f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         if (game.Chapter == Chapter.Page && game.Since > 110) { End(w, l); hud.AppendTo(scene); return; }
-        if (game.Reading) { Scroll(w, l); hud.AppendTo(scene); return; }
+        if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
 
         bool free = h.Act != Act.Down && !h.Seated, choice = free && game.Choosing;
         // Everything in the middle stands in the lowest fifth and grows upward: what one can do, what one sees, what somebody says.
-        float bottom = l - 13;
+        float bottom = l - 13, room = _bars > 0 ? 235 : 300; _ink.Axis = choice ? w / 2 : w / 2 - 58;
+        // Never two things at a time: what somebody says goes before what one sees, unless that is newer, and both go before what the hands could do.
+        bool says = game.VoiceTicks > 0 && (game.LineTicks <= 0 || _voiceAt >= _lineAt), sees = game.LineTicks > 0 && !says;
         if (choice) bottom = Ends(w, l) - 5;
         else if (free)
         {
             string ask = game.Near is { Look: "camp" } ? "[look] Search the camp" : game.Near != null ? "[look] Look closer" : h.Lamp.Near && game.Chapter != Chapter.Clearing ? "[look] Take up the lantern" : game.Offer is { } offer ? "[look] " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "[look] Pet the dog" : "";
             if (ask != _ask) (_ask, _askAt) = (ask, now);
-            if (ask != "") bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
+            if (ask != "" && !says && !sees) bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
         }
         if (Said is [var line, var voice]) { bottom = _ink.Middle(line, bottom, 9.5f, Ink.Paper) - 5; _ink.Middle(voice, bottom, 10.5f, Ink.Warm, 340); }
-        if (game.LineTicks > 0) bottom = _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }) - 5;
-        if (game.VoiceTicks > 0) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, 340);
+        if (sees) _ink.Middle(game.Line, bottom, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }, room);
+        if (says) _ink.Middle(game.Voice, bottom, 10.5f, Ink.Warm with { W = Shown(now - _voiceAt, game.VoiceTicks) }, room);
 
         Bars(l, pass);
         if (free && !choice) Tools(w, l);
@@ -86,12 +92,12 @@ internal sealed class Words(ProjectGame game, Scene scene)
     /// <summary>The three endings, side by side, and none of them first.</summary>
     private float Ends(float w, float l)
     {
-        (string Do, string Then)[] all = [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
-        float each = 118, top = l - 37, x = w / 2 - each * 1.5f; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
+        (string Do, string Then)[] all = game.Running?.Choices(game) ?? [("[fire] End it", "Its bone goes into your blade."), ("[scroll] Hold: bind it", "It will fight for you once."), ("[look] Ask what it wants", "It will remember you.")];
+        bool small_ = all.All(a => a.Then == ""); float each = 118, top = l - (small_ ? 25 : 37), x = w / 2 - each * all.Length / 2; _ink.Pool(w / 2, top + 11, each * 1.9f, 34, .5f);
         foreach (var (act, then) in all)
         {
             _ink.Line(act, x + (each - _ink.Line(act, 0, 0, 9.5f, default, true)) / 2, top, 9.5f, Ink.Paper);
-            var small = Ink.Lay(then, 7.2f); _ink.Say(small, x + (each - small.Width) / 2, top + 14.5f, Ink.Faint with { W = .85f }); x += each;
+            if (then != "") { var small = Ink.Lay(then, 7.2f); _ink.Say(small, x + (each - small.Width) / 2, top + 14.5f, Ink.Faint with { W = .85f }); } x += each;
         }
         return top;
     }
@@ -107,29 +113,13 @@ internal sealed class Words(ProjectGame game, Scene scene)
         _ink.Say(said, MathF.Max(20, x - said.Width / 2), y + down + 18, Ink.Paper with { W = name });
     }
 
-    private void Scroll(float w, float l)
+    /// <summary>What the hands can do with the open scroll. The scroll itself is in <see cref="Pages"/>.</summary>
+    private void Reads(float w, float l, float time)
     {
-        Vector4 ink = Ink.Black, pale = new(.36f, .30f, .24f, 1), red = new(.62f, .11f, .06f, 1); var hud = _ink.Hud;
-        hud.Fill(new(0, 0, w, l), new(0, 0, 0, .5f));
-        float x = w / 2 - 290, y = 26, wide = 580, high = l - 52;
-        hud.Fill(new(x - 8, y - 5, 8, high + 10), new(.2f, .12f, .08f, 1)); hud.Fill(new(x + wide, y - 5, 8, high + 10), new(.2f, .12f, .08f, 1));
-        hud.Fill(new(x, y, wide, high), new(.83f, .77f, .64f, 1));
-        _ink.Write("What it left", x + 20, y + 12, 15, red);
-        float line = y + 38;
-        var signs = game.Trail.Signs.Where(s => s.Read && s.Telling).ToArray();
-        foreach (var s in signs) line += _ink.Write(s.Text, x + 20, line, 9.5f, ink, 235) + 7;
-        if (signs.Length == 0) _ink.Write("Nothing yet that says what it is.", x + 20, line, 9.5f, pale);
-        _ink.Write("What the old books know", x + 285, y + 12, 15, red);
-        line = y + 38;
-        for (int i = 0; i < Nature.All.Length; i++)
-        {
-            var n = Nature.All[i]; float from = line; string body = n.Book + " " + n.Weak; float tall = Ink.Lay(body, 9, 262, false, 1.3f).Height;
-            if (i == game.Focus) hud.Fill(new(x + 279, from - 3, 284, tall + 24), new(.72f, .62f, .44f, 1));
-            _ink.Write($"{n.Name}, {n.Called}", x + 285, line, 11.5f, i == game.Named ? red : ink); line += 17;
-            line += _ink.Write(body, x + 285, line, 9, ink, 262) + 9;
-        }
-        string foot = !game.Camped ? "You need paper and a brush to write a name. ~ [scroll] Close" : game.Charms < 3 && game.Named >= 0 ? "The ink is dry. ~ [scroll] Close" : "[look] Write this name on your three papers ~ [scroll] Close";
-        _ink.Line(foot, x + 20, l - 19, 8.5f, Ink.Paper);
+        _pages ??= new(game, _ink); _pages.Draw(Scroll, time); if (!game.Reading || Scroll.Open < .9f) return;
+        string first = "";
+        if (game.Leafed == Leaves.Names && Leaves.Riddle(game) is { } riddle) first = riddle.Bar != "" ? riddle.Bar + " ~ " : riddle.Written == game.Focus ? "" : "[look] Write this name ~ ";
+        _ink.Middle(first + "[scroll] Roll it up", l - 13, 8.5f, Ink.Paper);
     }
 
     private void End(float w, float l)

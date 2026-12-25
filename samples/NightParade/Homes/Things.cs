@@ -5,7 +5,7 @@ using static System.MathF;
 namespace MantisProject.Homes;
 
 /// <summary>Things that people own. Each stands on the point (0, 0, 0) of its maker, and <see cref="Put"/> moves it to its place.</summary>
-internal static class Things
+internal static partial class Things
 {
     /// <summary>Make something at a place, turned and leaning.</summary>
     public static void Put(Maker m, Vector3 at, float turn, Action<Maker> make, float lean = 0, float roll = 0, float scale = 1)
@@ -18,10 +18,10 @@ internal static class Things
     public static void Bale(Maker m)
     {
         const float r = .235f, half = .36f; Vector3 At(float u, float v) { float a = v * Tau, x = (u * 2 - 1) * half, tie = 0; for (int i = -2; i <= 2; i++) tie = Max(tie, Exp(-Pow((x - i * .155f) / .022f, 2))); float rr = r * (1 - .09f * tie - .14f * Pow(Abs(u * 2 - 1), 6) + .025f * Maker.Wave(x * 9, Cos(a) * 2 + Sin(a) * 3, 101)); return new(x, r * .93f + rr * Cos(a) * .93f, rr * Sin(a)); }
-        m.Sheet(Looks.Mat, At, 44, 26, Vector3.UnitY, (u, v) => new(u * half * 2, v * r * Tau), (u, v) => new(new Vector3(.95f, .9f, .8f) * (.86f + .2f * Maker.Wave(u * 6, v * 9, 102)), 1), (u, v, n) => { var o = At(u, v) - new Vector3(At(u, v).X, r * .93f, 0); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        m.Sheet(Looks.Mat, At, 30, 18, Vector3.UnitY, (u, v) => new(u * half * 2, v * r * Tau), (u, v) => new(new Vector3(.95f, .9f, .8f) * (.86f + .2f * Maker.Wave(u * 6, v * 9, 102)), 1), (u, v, n) => { var o = At(u, v) - new Vector3(At(u, v).X, r * .93f, 0); return Vector3.Dot(n, o) < 0 ? -n : n; });
         for (int i = -2; i <= 2; i++) m.Lash(Looks.Rope, new(i * .155f, r * .93f, 0), Vector3.UnitX, r * .905f, .0075f, i == 0 ? 3 : 2, i == 0);
         foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau; return new(s * (half + .012f - .035f * (1 - v) * (1 - v) + .006f * Sin(a * 14 + v * 9)), r * .93f + v * r * .86f * Cos(a), v * r * .88f * Sin(a)); }, 40, 6, new(s, 0, 0), (u, v) => new(v * .24f + u * 2, u * .5f), (u, v) => new(Vector3.One * (.55f + .4f * v), 1));
-        for (int i = 0; i < 60; i++) { float a = Maker.Dice(i, 103) * Tau; int s = i % 2 * 2 - 1; var p = new Vector3(s * half * .97f, r * .93f + r * .85f * Cos(a), r * .85f * Sin(a)); m.Stalk(Looks.Straw, p, p + new Vector3(s * .05f, Cos(a) * .03f + .03f * (Maker.Dice(i, 104) - .5f), Sin(a) * .05f), .0022f, new(1, .92f, .75f)); }
+        for (int i = 0; i < 40; i++) { float a = Maker.Dice(i, 103) * Tau; int s = i % 2 * 2 - 1; var p = new Vector3(s * half * .97f, r * .93f + r * .85f * Cos(a), r * .85f * Sin(a)); m.Stalk(Looks.Straw, p, p + new Vector3(s * .05f, Cos(a) * .03f + .03f * (Maker.Dice(i, 104) - .5f), Sin(a) * .05f), .0022f, new(1, .92f, .75f)); }
     }
 
     /// <summary>A tub or a bucket of staves with hoops of plaited bamboo. High handles make it a well bucket.</summary>
@@ -71,7 +71,7 @@ internal static class Things
     }
 
     /// <summary>A round seat of plaited straw.</summary>
-    public static void Seat(Maker m) => m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau, r = .235f * Min(1, v * 1.12f), ring = r / .235f * 11 % 1, edge = v > .9f ? (v - .9f) * 10 : 0; return new(Cos(a) * (r + .014f * Sin(edge * PI)), (.030f + .006f * Abs(Sin(PI * ring)) + .0025f * Sin(a * 46 + r * 160)) * (1 - edge) - .008f * Exp(-r * r * 90), Sin(a) * (r + .014f * Sin(edge * PI))); }, 120, 60, Vector3.UnitY, (u, v) => new(u * 1.4f, v * 1.3f), (u, v) => new(new Vector3(.92f, .84f, .7f) * (.7f + .3f * Abs(Sin(PI * v * 12.3f))), 1), (u, v, n) => v < .9f && n.Y < 0 ? -n : v >= .9f && n.X * Cos(u * Tau) + n.Z * Sin(u * Tau) < 0 ? -n : n);
+    public static void Seat(Maker m) => m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau, r = .235f * Min(1, v * 1.12f), ring = r / .235f * 11 % 1, edge = v > .9f ? (v - .9f) * 10 : 0; return new(Cos(a) * (r + .014f * Sin(edge * PI)), (.030f + .006f * Abs(Sin(PI * ring)) + .0025f * Sin(a * 46 + r * 160)) * (1 - edge) - .008f * Exp(-r * r * 90), Sin(a) * (r + .014f * Sin(edge * PI))); }, 72, 30, Vector3.UnitY, (u, v) => new(u * 1.4f, v * 1.3f), (u, v) => new(new Vector3(.92f, .84f, .7f) * (.7f + .3f * Abs(Sin(PI * v * 12.3f))), 1), (u, v, n) => v < .9f && n.Y < 0 ? -n : v >= .9f && n.X * Cos(u * Tau) + n.Z * Sin(u * Tau) < 0 ? -n : n);
 
     /// <summary>A flat or deep basket: canes woven over and under ribs.</summary>
     public static void Basket(Maker m, float r, float high, Look? look = null)
@@ -107,15 +107,15 @@ internal static class Things
         int seed = 0; for (float y = .05f; y < high; y += .088f) for (float x = .05f + .04f * ((int)(y / .088f) % 2); x < wide - .04f; x += .094f)
         {
             seed++; if (y > high - .2f && Maker.Dice(seed, 121) > .72f) continue; float r = .044f + .012f * Maker.Dice(seed, 122), z = deep * (.03f * (Maker.Dice(seed, 123) - .5f)), a = Maker.Dice(seed, 124) * Tau; var bark = Maker.Dice(seed, 125) > .5f;
-            m.Tube(Looks.Cedar, [new(x, y, -deep / 2 + z), new(x + .006f, y + .004f, z), new(x, y, deep / 2 + z)], _ => r, bark ? new(.42f, .34f, .28f) : new(.95f, .80f, .62f), 9, (t, turn) => { float c = Cos(turn - a); return c > .35f ? .35f / c * 1.05f : 1; }, seed + 300, true);
+            m.Tube(Looks.Cedar, [new(x, y, -deep / 2 + z), new(x + .006f, y + .004f, deep / 2 + z)], _ => r, bark ? new(.42f, .34f, .28f) : new(.95f, .80f, .62f), 8, (t, turn) => { float c = Cos(turn - a); return c > .35f ? .35f / c * 1.05f : 1; }, seed + 300, true);
         }
     }
 
     /// <summary>Persimmons that dry on strings under the eaves, peeled, their skin wrinkled and dusted with sugar.</summary>
     public static void Persimmons(Maker m, float length, int seed)
     {
-        m.Cord(Looks.Rope, .0028f, new Vector3(0, 0, 0), new Vector3(.004f, -length / 2, .003f), new Vector3(0, -length, 0)); int n = (int)(length / .092f);
-        for (int i = 0; i < n; i++) { float dry = Maker.Dice(seed * 31 + i, 131), s = .031f - .006f * dry, side = i % 2 * 2 - 1; var at = new Vector3(side * .020f, -.09f - i * .092f, .012f * (Maker.Dice(seed + i, 132) - .5f)); var tint = Vector3.Lerp(new(.82f, .235f, .025f), new(.30f, .075f, .025f), dry); Vector3 P(float u, float v) { float a = u * Tau, b = v * PI; float r = s * (1 - .10f * dry * Abs(Sin(a * 4 + v * 3)) + .05f * Maker.Wave(Cos(a) * 2 + i, v * 5 + Sin(a) * 2, 133)); return at + new Vector3(r * Sin(b) * Cos(a), r * 1.12f * Cos(b), r * Sin(b) * Sin(a)); } m.Sheet(Looks.Fruit, P, 18, 12, Vector3.UnitY, (u, v) => new(u * .2f, v * .1f), (u, v) => new(Vector3.Lerp(tint, new(.7f, .6f, .5f), .22f * dry * Max(0, Maker.Wave(u * 9, v * 6 + i, 134))), 1), (u, v, q) => Vector3.Normalize(P(u, v) - at + q * .001f)); for (int k = 0; k < 4; k++) { float a = k * PI / 2 + i; m.Stalk(Looks.Straw, at + new Vector3(0, s * 1.05f, 0), at + new Vector3(Cos(a) * s * .75f, s * .98f, Sin(a) * s * .75f), .0035f, new(.35f, .28f, .15f)); } m.Tube(Looks.Rope, [at + new Vector3(0, s, 0), at + new Vector3(-side * .012f, s + .018f, 0)], _ => .0022f, null, 5); }
+        m.Tube(Looks.Rope, [new(0, 0, 0), new(.004f, -length / 2, .003f), new(0, -length, 0)], _ => .0028f, null, 5); int n = (int)(length / .092f);
+        for (int i = 0; i < n; i++) { float dry = Maker.Dice(seed * 31 + i, 131), s = .031f - .006f * dry, side = i % 2 * 2 - 1; var at = new Vector3(side * .020f, -.09f - i * .092f, .012f * (Maker.Dice(seed + i, 132) - .5f)); var tint = Vector3.Lerp(new(.82f, .235f, .025f), new(.30f, .075f, .025f), dry); Vector3 P(float u, float v) { float a = u * Tau, b = v * PI; float r = s * (1 - .10f * dry * Abs(Sin(a * 4 + v * 3)) + .05f * Maker.Wave(Cos(a) * 2 + i, v * 5 + Sin(a) * 2, 133)); return at + new Vector3(r * Sin(b) * Cos(a), r * 1.12f * Cos(b), r * Sin(b) * Sin(a)); } m.Sheet(Looks.Fruit, P, 8, 6, Vector3.UnitY, (u, v) => new(u * .2f, v * .1f), (u, v) => new(Vector3.Lerp(tint, new(.7f, .6f, .5f), .22f * dry * Max(0, Maker.Wave(u * 9, v * 6 + i, 134))), 1), (u, v, q) => Vector3.Normalize(P(u, v) - at + q * .001f)); for (int k = 0; k < 3; k++) { float a = k * Tau / 3 + i; m.Stalk(Looks.Straw, at + new Vector3(0, s * 1.05f, 0), at + new Vector3(Cos(a) * s * .75f, s * .98f, Sin(a) * s * .75f), .0035f, new(.35f, .28f, .15f)); } }
     }
 
     /// <summary>A gourd on a cord. Things from the water do not like them, people say.</summary>

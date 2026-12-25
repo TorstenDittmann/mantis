@@ -12,6 +12,8 @@ internal static class Written
         ["firstgate"] = "一門", ["hermit"] = "師匠庵", ["hall"] = "神殿"
     };
     private static readonly Dictionary<string, string> Beasts = new() { ["Hihi"] = "狒々", ["Satori"] = "覚", ["Sarugami"] = "猿神", ["Shojo"] = "猩々", ["Kappa"] = "河童", ["Kawauso"] = "川獺", ["Suiko"] = "水虎" };
+    private static readonly Dictionary<string, string> People = new() { ["Nagi"] = "凪", ["Sora"] = "空", ["Rin"] = "凛", ["Akira"] = "明", ["Kaoru"] = "薫", ["Haru"] = "春" };
+    public static string Person(string name) => People.GetValueOrDefault(name, "");
     public static string Place(string id) => Places.GetValueOrDefault(id, "");
-    public static string Beast(string name) => Beasts.GetValueOrDefault(name, "");
+    public static string Beast(string name) => Beasts.GetValueOrDefault(name) ?? Person(name);
 }

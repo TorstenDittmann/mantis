@@ -1,0 +1,42 @@
+using System.Numerics;
+using static System.MathF;
+
+namespace MantisProject.Homes;
+
+/// <summary>Words that somebody wrote with a brush, stroke after stroke in the right order. Each sign stands in a square from 0 to 1, Y down.</summary>
+internal static class Brushed
+{
+    private static readonly Dictionary<char, float[][]> Known = new()
+    {
+        ['狩'] = [[.36f, .06f, .24f, .20f, .06f, .32f], [.10f, .12f, .28f, .30f, .34f, .60f, .29f, .90f, .18f, .82f], [.31f, .42f, .20f, .60f, .04f, .76f], [.68f, .03f, .70f, .13f], [.47f, .17f, .44f, .32f], [.47f, .20f, .92f, .17f, .87f, .30f], [.44f, .49f, .97f, .45f], [.76f, .32f, .77f, .90f, .66f, .84f], [.54f, .60f, .62f, .72f]],
+        ['人'] = [[.50f, .06f, .42f, .50f, .06f, .92f], [.46f, .34f, .64f, .66f, .96f, .90f]], ['一'] = [[.08f, .52f, .92f, .48f]], ['二'] = [[.20f, .28f, .80f, .25f], [.06f, .80f, .94f, .76f]], ['三'] = [[.16f, .18f, .84f, .15f], [.22f, .48f, .78f, .46f], [.06f, .84f, .94f, .80f]],
+        ['四'] = [[.14f, .20f, .18f, .86f], [.14f, .22f, .88f, .19f, .82f, .84f], [.40f, .24f, .36f, .46f, .26f, .60f], [.60f, .24f, .60f, .50f, .76f, .54f], [.18f, .80f, .82f, .78f]], ['五'] = [[.12f, .14f, .88f, .12f], [.46f, .14f, .34f, .84f], [.20f, .46f, .74f, .44f, .70f, .84f], [.05f, .87f, .95f, .84f]],
+        ['七'] = [[.06f, .46f, .94f, .34f], [.42f, .08f, .44f, .78f, .62f, .90f, .90f, .80f]], ['八'] = [[.36f, .22f, .28f, .58f, .06f, .86f], [.54f, .14f, .70f, .56f, .96f, .84f]], ['九'] = [[.40f, .06f, .34f, .56f, .08f, .92f], [.10f, .36f, .66f, .30f, .64f, .80f, .92f, .84f, .93f, .68f]], ['十'] = [[.06f, .46f, .94f, .43f], [.50f, .06f, .50f, .96f]],
+        ['年'] = [[.30f, .04f, .22f, .20f, .10f, .32f], [.26f, .20f, .86f, .18f], [.28f, .44f, .80f, .42f], [.28f, .44f, .28f, .66f], [.04f, .68f, .96f, .65f], [.55f, .20f, .55f, .98f]], ['千'] = [[.76f, .08f, .52f, .20f, .22f, .25f], [.06f, .50f, .94f, .47f], [.50f, .20f, .50f, .96f]], ['代'] = [[.32f, .06f, .22f, .34f, .04f, .56f], [.22f, .34f, .22f, .96f], [.36f, .40f, .94f, .32f], [.58f, .06f, .64f, .60f, .82f, .92f, .94f, .76f], [.76f, .10f, .84f, .20f]],
+        ['酒'] = [[.10f, .10f, .20f, .20f], [.05f, .36f, .16f, .45f], [.04f, .90f, .13f, .76f, .24f, .58f], [.32f, .14f, .97f, .11f], [.38f, .34f, .40f, .93f], [.38f, .35f, .92f, .33f, .90f, .93f], [.56f, .14f, .54f, .46f, .46f, .58f], [.74f, .14f, .74f, .50f, .86f, .54f], [.42f, .68f, .88f, .67f], [.40f, .88f, .90f, .87f]],
+        ['櫛'] = [[.03f, .32f, .36f, .28f], [.20f, .05f, .20f, .95f], [.19f, .34f, .03f, .68f], [.22f, .40f, .34f, .54f], [.50f, .04f, .40f, .20f], [.48f, .12f, .64f, .11f], [.80f, .04f, .70f, .18f], [.76f, .12f, .97f, .10f], [.46f, .30f, .47f, .88f], [.46f, .30f, .66f, .29f, .65f, .58f], [.47f, .44f, .64f, .43f], [.47f, .58f, .64f, .57f], [.47f, .88f, .66f, .74f], [.76f, .30f, .95f, .28f, .93f, .66f, .85f, .62f], [.76f, .30f, .76f, .98f]],
+        ['頼'] = [[.04f, .20f, .46f, .17f], [.10f, .32f, .42f, .30f, .40f, .50f], [.10f, .32f, .11f, .52f], [.11f, .50f, .40f, .49f], [.25f, .04f, .25f, .96f], [.24f, .52f, .03f, .80f], [.27f, .54f, .46f, .70f], [.52f, .12f, .97f, .09f], [.72f, .12f, .66f, .24f], [.58f, .26f, .58f, .72f], [.58f, .26f, .91f, .25f, .90f, .72f], [.59f, .41f, .89f, .40f], [.59f, .56f, .89f, .55f], [.59f, .71f, .89f, .70f], [.66f, .76f, .50f, .93f], [.80f, .76f, .96f, .92f]],
+    };
+
+    /// <summary>Write signs one below the other. <paramref name="at"/> is the upper left corner, <paramref name="right"/> and <paramref name="down"/> are as long as one sign.</summary>
+    public static void Write(Maker m, string text, Vector3 at, Vector3 right, Vector3 down, float brush = .10f, Look? ink = null, float gap = 1.12f)
+    {
+        var out_ = Vector3.Normalize(Vector3.Cross(down, right)); float size = right.Length();
+        for (int k = 0; k < text.Length; k++) foreach (var way in Known[text[k]]) Stroke(m, at + down * k * gap, right, down, out_ * .0012f, brush, way, ink ?? Looks.Brush, size);
+    }
+    /// <summary>Lines of writing that nobody can read from here: small marks under each other.</summary>
+    public static void Scrawl(Maker m, Vector3 at, Vector3 right, Vector3 down, int seed, int marks, float brush = .16f)
+    {
+        var out_ = Vector3.Normalize(Vector3.Cross(down, right)) * .0010f; string all = "人一二三四五七八九十年千代酒"; for (int i = 0; i < marks; i++) foreach (var way in Known[all[(int)(Maker.Dice(seed * 7 + i, 430) * all.Length) % all.Length]]) Stroke(m, at + down * i * 1.2f + right * .15f * (Maker.Dice(seed + i, 431) - .5f), right, down, out_, brush, way, Looks.Brush, right.Length(), 4);
+    }
+    private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 12)
+    {
+        int n = way.Length / 2; Vector2 P(int i) { i = Math.Clamp(i, 0, n - 1); return new(way[i * 2], way[i * 2 + 1]); }
+        m.Sheet(ink, (u, v) =>
+        {
+            float t = v * (n - 1); int i = Math.Min((int)t, n - 2); float f = t - i; Vector2 a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2), q = .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f), to = Vector2.Normalize(c - b + .3f * (d - a));
+            // The brush sets down broad, runs thin and leaves in a point or a stop.
+            float wide = brush * (.62f + .55f * Exp(-Pow(v * 5.5f, 2)) + .25f * Exp(-Pow((v - .86f) * 6, 2))) * (v > .94f ? (1 - v) * 14 + .12f : 1); q += new Vector2(-to.Y, to.X) * (u - .5f) * wide; return at + right * q.X + down * q.Y + off;
+        }, 1, rows, off, (u, v) => new(u * .02f, v * size), (_, v) => new(Vector3.One * (.7f + 1.1f * v), 1));
+    }
+}
