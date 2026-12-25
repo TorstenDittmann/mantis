@@ -33,13 +33,16 @@ internal static class Shades
         stands = false; if (Kept.Count > 6000) Kept.Clear(); return Kept[key] = b.Instances;
     }
 
+    /// <summary>The eye is in a room. Lamps in other houses throw no shadows then, since one sees at most their light.</summary>
+    public static bool Indoors;
+
     public static void Choose(Scene scene, Vector3 eye)
     {
         if (scene.SunShadows is not { } maps || scene.Lighting is not { } light) return;
         Span<ShadowCascade> all = stackalloc ShadowCascade[SunShadows.MaxCascades]; var sun = Vector3.Normalize(light.SunExposure.AsVector3());
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);
         // The arms stand so close to your own lantern that they would fill its maps.
-        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Soil | Walls | Blade.Limbs.Layer) } : l)];
+        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows && Indoors && Vector3.Distance(l.Position, eye) > 12 ? l with { Shadows = false, Range = l.Range * .7f } : l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Soil | Walls | Blade.Limbs.Layer) } : l)];
         for (int i = 0, end = scene.Batches.Count; i < end; i++)
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
@@ -49,9 +52,9 @@ internal static class Shades
             if (house && !stands && b.Mesh.Indices.Length > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
             if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
             // Cords and fittings lie on cloth and wood that throw the same shadow.
-            if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true))
+            if (b.FirstPerson && b.Layers != Blade.Limbs.Layer && b.Id is not ("arm-cord" or "arm-iron") && (b.Id?.StartsWith("arm-") == true || b.Id?.StartsWith("sleeve-") == true || b.Id is "katana-wrap" or "katana-iron"))
             {
-                // Your arms throw a shadow by the moon, and none by lamps, whose light they catch from close by. So their shadow is a batch of its own.
+                // Your arms and the hilt in them throw a shadow by the moon, and none by lamps, whose light they catch from close by. So their shadow is a batch of its own.
                 scene.Batches.Add(b with { ShadowCascades = 1, Passes = RenderPass.Shadow, Layers = Blade.Limbs.Layer }); scene.Batches[i] = b with { Passes = b.Passes & ~RenderPass.Shadow }; continue;
             }
             if (b.FirstPerson) { scene.Batches[i] = b with { ShadowCascades = 1, Passes = b.Id is "arm-cord" or "arm-iron" or "katana-brass" ? b.Passes & ~RenderPass.Shadow : b.Passes }; continue; }

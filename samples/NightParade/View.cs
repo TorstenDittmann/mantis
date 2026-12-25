@@ -77,13 +77,13 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
-            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); Weight.Of("dog", Scene);
+            if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) Cats.Draw(game, _canvas); Weight.Of("dog", Scene);
             _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
-            _air.Cover(_canvas); Weight.Of("cover", Scene);
+            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("arms and words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;

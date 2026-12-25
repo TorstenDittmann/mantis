@@ -16,7 +16,7 @@ internal static class SatoriLook
         var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
         var skin = stock.Surface("great_pale").CreateMaterial(new PbrMaterial(Vector4.One, 0, .55f) { Scatter = new(.45f, .22f, .16f), ScatterDepth = .0045f }, solid);
         var hair = stock.Surface("great_rime").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .02f, Backlight: .9f) }, solid);
-        var tufts = new SurfaceMaps(new TextureMap(ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
+        var tufts = new SurfaceMaps(new TextureMap(SatoriCoat.Locks(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/satori-{Names[level]}.cast") ?? throw new InvalidDataException("Satori is missing under Assets/Great. Run Art/recipes.cs.");
         return Models[level] = new([.. Cast.Load(file).Select(p => p.Name == "shade" ? p.Part(SatoriBones.At, null, null) : p.Name == "coat" ? p.Part(SatoriBones.At, hair, tufts) : p.Part(SatoriBones.At, skin, null))], SatoriBones.Rest, []);
     }
