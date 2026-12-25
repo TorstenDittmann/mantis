@@ -34,7 +34,7 @@ internal sealed class Heaven
     private const float Glade = 2.7f;
     // One moon for all nights, a little past full. It stands in the east when it gets dark and in the west at dawn.
     private static readonly float[] Days = [300, 20, 100, 195];
-    private readonly DaySky?[] _skies = new DaySky?[4];
+    private readonly DaySky?[] _skies = new DaySky?[16];
 
     public GroundMist Mist { get; }
 
@@ -57,7 +57,8 @@ internal sealed class Heaven
         });
     }
 
-    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, Ground = new(.30f, .235f, .165f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+    /// <param name="white">How much snow lies, from 0 to 3. The ground throws the light of the sky back from below: soil hardly any and brown, snow nearly all of it.</param>
+    private DaySky Of(int season, int white) => _skies[season + 4 * white] ??= new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = Turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
@@ -100,7 +101,7 @@ internal sealed class Heaven
         // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
         float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 4.6f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(4.6f, 6.84f, (sight.Hour - 4.6f) / 1.4f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);
         double hour = Math.Floor((slow - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
-        var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
+        var sky = Of((int)MathF.Round(sight.Season) % 4, (int)MathF.Round(Math.Clamp(air.White * 1.1f, 0, 1) * 3)).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? float.Lerp(.25f, .06f, Easing.Smooth((sight.Hour - 14.5f) / 2)) * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
