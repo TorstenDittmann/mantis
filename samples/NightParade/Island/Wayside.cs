@@ -128,7 +128,7 @@ internal static class Wayside
         m.Tube(Looks.Bamboo, [new(0, .07f, 0), new(.003f, .6f, 0), new(0, High - .02f, 0)], _ => .0135f, null, 12, null, 0, true); m.Turned(Looks.Black, new(0, High - .35f, 0), [new(.014f, 0), new(.034f, .004f), new(.034f, .03f), new(.014f, .034f)], null, 14); for (int k = 0; k < 9; k++) fine.Tube(Looks.Thread, [new(-.015f, .26f + k * .012f, .004f), new(0, .264f + k * .012f, .016f), new(.015f, .26f + k * .012f, .004f)], _ => .005f, null, 5);
         Geta(m);
     }, 1) { Plain = 50, Casts = 0b0111 };
-    private static void Geta(Maker m)
+    internal static void Geta(Maker m)
     {
         m.Box(Looks.Hinoki, new(.095f, .022f, .235f), new Vector3(0, .062f, 0), new(.85f, .72f, .58f), .009f); foreach (float z in (float[])[-.052f, .052f]) m.Box(Looks.Hinoki, new(.092f, .052f, .020f), new Vector3(0, .026f, z), new(.62f, .52f, .42f), .003f); foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Red, [new(0, .072f, -.062f), new(s * .020f, .104f, -.02f), new(s * .040f, .094f, .035f), new(s * .042f, .070f, .066f)], _ => .0065f, null, 7);
     }
@@ -222,15 +222,19 @@ internal static class Wayside
     private static Mesh Flame => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X - .5f, q.Y - .5f, 0), Vector3.UnitZ, Vector4.One, q))], [0, 1, 2, 0, 2, 3])
         { Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("tale_ember").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Add, Fog = false }) };
 
+    /// <summary>One flame that looks at the eye. From far away it is drawn as large as one still sees it.</summary>
+    internal static Instance? Burning(Canvas canvas, Vector3 at, float size, float least, float strong, int own)
+    {
+        var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(size, far * least); if (far < .1f) return null; to /= far; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); at += to * MathF.Min(size * .5f, far * .2f);
+        return new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(strong, own * .37f, 0, 1));
+    }
+    internal static void Flames(Canvas canvas, List<Instance> lit, string id) { if (lit.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. lit]) { Id = id }); }
+
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (!There(w)) return; float hour = w.Hour, t = canvas.Time; var lit = new List<Instance>();
         // A flame far away is drawn as large as one still sees it.
-        void Burn(Vector3 at, float size, float least, float strong, int own)
-        {
-            var to = canvas.Eye - at; float far = to.Length(), wide = MathF.Max(size, far * least); if (far < .1f) return; to /= far; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); at += to * MathF.Min(size * .5f, far * .2f);
-            lit.Add(new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(strong, own * .37f, 0, 1)));
-        }
+        void Burn(Vector3 at, float size, float least, float strong, int own) { if (Burning(canvas, at, size, least, strong, own) is { } one) lit.Add(one); }
         if (canvas.Sees(Road(46).At, 60, 330))
         {
             float on = Math.Clamp(MathF.Max(8.4f - hour, hour - 17.6f) * 3, 0, 1);
@@ -245,7 +249,7 @@ internal static class Wayside
         var lamp = Ledge.Value + new Vector3(0, 1.30f, 0); float away = Vector3.Distance(canvas.Eye, lamp); if (away < 900) { if (away < 260) Tall.Draw(canvas, Set(Ledge.Value, .88f)); Burn(lamp, .42f, .030f, 3.6f - 2.0f * day, 3); if (away < 30) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .52f, .20f) * .35f * (1 + .08f * MathF.Sin(t * 8.3f)), 7, false)); }
         if (canvas.Sees(Tower.Value + new Vector3(0, 5, 0), 7, 700)) Watch.Draw(canvas, Set(Tower.Value, Momiji.Toward(1)));
         Walks(w, canvas, t); Steams(canvas, Burn); Hangs(w, canvas); Finds.Draw(w, canvas, Burn); Driftwood.Draw(w, canvas, Burn); Handrail.Draw(w, canvas); Terraces.Draw(w, canvas, Burn); Hushed.Draw(w, canvas, Burn); Graves.Draw(w, canvas, Burn);
-        if (lit.Count > 0) canvas.Scene.Batches.Add(new(Flame, [.. lit]) { Id = "wayside-flames" });
+        Flames(canvas, lit, "wayside-flames");
     }
 
     private static void Walks(ProjectGame w, Canvas canvas, float t)
