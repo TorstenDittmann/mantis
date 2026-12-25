@@ -15,6 +15,10 @@ internal sealed partial class Ape
     public bool Dark;
     /// <summary>Where your dog is held, or nothing.</summary>
     public Vector3? Prey { get; private set; }
+    /// <summary>When it last moved up there, and where needles fall now.</summary>
+    internal (long Tick, Vector3 At)? Shed { get; private set; }
+    /// <summary>It looks at you out of the tree, just before it comes or throws.</summary>
+    internal bool Wakes => Dark && Lift > 2 && (Mood == Mood.Attack && Ticks < Wind(Blow!) || Mood == Mood.Perch && (_game.Fire ? Ticks % 104 is > 20 and < 76 : _moves == 0 && Ticks > _sit - 40));
     private bool _carries;
     private int _sit, _moves, _ground;
     /// <summary>What it has lost since it came down. A few good cuts, and it goes up again.</summary>
@@ -22,6 +26,8 @@ internal sealed partial class Ape
     /// <summary>You brought it down. That is worth more than waiting for it.</summary>
     private bool _fell;
     private Vector3 _nest;
+    /// <summary>The bough on which it laid your dog. It stays when the dog has gone.</summary>
+    internal Vector3? Nest => Turned && _nest != default ? _nest : null;
 
     /// <summary>Where it can sit: high at the trunks that stand round the den, on the side of the fire.</summary>
     internal static Vector3[] Seats => _seats ??= [.. Enumerable.Range(-2, 5).SelectMany(i => Enumerable.Range(-2, 5).SelectMany(k => Ground.In((int)MathF.Floor(Valley.Den.X / 16) + i, (int)MathF.Floor(Valley.Den.Z / 16) + k).Pillars))
@@ -47,7 +53,10 @@ internal sealed partial class Ape
             // It likes to sit where you do not look, and not too far.
             float good = _random.Value() * .9f - .8f * Dot(Unit(Flat(seat - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - 13) * .09f; if (good > most) (most, best) = (good, seat);
         }
-        (_leapFrom, _perch) = (from, best); _game.Cue("leaves", from, .9f); Go(Mood.Climb);
+        (_leapFrom, _perch) = (from, best); _game.Cue("leaves", from, .9f); if (Lift > .5f) Shed = (_game.Tick, from);
+        // From the ground it goes through the fire. There is always work for you.
+        else if (_game.Fire && Dark) { _game.Fire = false; _game.Cue("burn", ProjectGame.Embers, 1.2f); }
+        Go(Mood.Climb);
     }
 
     private void Lurk(Vector3 toward)
@@ -55,7 +64,7 @@ internal sealed partial class Ape
         Face(toward, .08f);
         if (Ticks == 1)
         {
-            _game.Cue("leaves", Head, 1); _sit = _random.Next(110, 220);
+            _game.Cue("leaves", Head, 1); Shed = (_game.Tick, Feet + new Vector3(0, Lift, 0)); _sit = _random.Next(110, 220);
             // The first tree is where the dog stays.
             if (_carries) { _carries = false; _nest = Feet + new Vector3(0, Lift - .9f, 0) + Scale(Ahead, .1f); Prey = _nest; _moves = 1; _sit = 60; }
         }
@@ -68,7 +77,7 @@ internal sealed partial class Ape
             return;
         }
         // A branch gives before it leaps. That is all the warning there is.
-        if (_moves == 0 && Ticks == _sit - 34) { _game.Cue("branch", Head, 1.2f); _game.Cue("leaves", Head, 1.2f); }
+        if (_moves == 0 && Ticks == _sit - 34) { Shed = (_game.Tick, Feet + new Vector3(0, Lift, 0)); _game.Cue("branch", Head, 1.2f); _game.Cue("leaves", Head, 1.2f); }
         if (Ticks < _sit) return;
         if (_moves > 0) { _moves--; Shift(); return; }
         _moves = _random.Next(0, 3); Go(Mood.Attack); (Blow, _landed) = (Blow.Drop, false); Blows++; _game.Teach("drop");

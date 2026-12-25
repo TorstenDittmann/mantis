@@ -29,7 +29,7 @@ public sealed partial class ProjectGame
     internal int BreathsFrom => Smell switch { Nose.Comes or Nose.Tries => Since - 400, Nose.Leaves or Nose.Above => -1, Nose.Turns => SmellTicks - 20, _ => SmellTicks + Breathes };
     internal int SinceBreath => BreathsFrom < 0 ? 0 : BreathsFrom % Breathes;
     /// <summary>For so long after its last step there is nothing, and one begins to think that it has gone. Then the roof takes its weight, so high.</summary>
-    private const int Quiet = 760; internal const float Roof = 1.98f;
+    private const int Quiet = 1010; internal const float Roof = 1.98f;
     internal bool MayStab => Smell == Nose.Looks && Stared >= Stare;
     /// <summary>From the middle of the litter out through the gap.</summary>
     internal Vector3 Through { get { var n = Out(Gap); return Unit(Scale(n, Wall) + Scale(new Vector3(n.Z, 0, -n.X), GapAt)); } }

@@ -10,7 +10,7 @@ public sealed partial class ProjectGame
     internal static readonly Vector3 Embers = Valley.Den + new Vector3(2.6f, 0, 1.6f);
     /// <summary>How long you have blown on the embers.</summary>
     internal int Kindled;
-    internal const int Kindles = 110;
+    internal const int Kindles = 170;
 
     private void Kindle(bool held)
     {
