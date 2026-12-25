@@ -131,15 +131,27 @@ internal static class Pier
         var out_ = Vector3.Normalize(new(1, .22f, 0)); m.Tube(Looks.Steel, [nail - out_ * .05f, nail, nail + out_ * .098f], _ => .0062f, new(1.2f, 1.2f, 1.2f), 8, null, 0, true); m.Turned(Looks.Steel, nail + out_ * .095f, [new(0, 0), new(.013f, 0), new(.014f, .004f), new(0, .007f)], new(1.2f, 1.2f, 1.2f), 10, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -PI / 2));
         // What is left of the cords before: knots, bleached by salt, two loops of each.
         for (int i = 0; i < 9; i++) { float y = .016f * (Dice(i + 160) - .5f), a = -.9f + 1.8f * Dice(i + 170); var from = nail + out_ * (.006f + .0032f * i) + new Vector3(0, y * .2f, 0); fine.Tube(i < 6 ? Bleached : Red, [from + new Vector3(0, .008f, 0), from + new Vector3(.004f, -.01f, .012f * a), from + new Vector3(.006f, -.05f - .07f * Dice(i + 180), .03f * a), from + new Vector3(.005f, -.08f - .10f * Dice(i + 180), .035f * a)], t => .0032f * (1 - .3f * t), i < 6 ? new Vector3(1, 1, 1) * (.7f + .4f * Dice(i + 190)) : new(.75f), 6, null, 0, true); }
+    }
+
+    /// <summary>The ladle that hangs there now, apart from its post, because somebody may take it.</summary>
+    public static readonly House Fresh = new("coast-ladle-new", (_, fine, _) => Newest(fine), 3) { Plain = 60 };
+    private static void Newest(Maker fine)
+    {
         // The new one: a cord that is tied twice, and a cup as wide as two hands, pale as bread.
-        var at = nail + out_ * .080f; fine.Lash(Red, at, out_, .008f, .0062f, 2, false); var knot = at + new Vector3(.004f, -.050f, 0); foreach (float d in (float[])[0, -.060f]) { fine.Lash(Red, knot + new Vector3(0, d, 0), new(.2f, 1, .1f), .0085f, .0070f, 2, false); foreach (int s in (int[])[-1, 1]) Soft(fine, knot + new Vector3(0, d, 0), knot + new Vector3(.010f, d + .014f, s * .030f), knot + new Vector3(.014f, d - .004f, s * .058f), knot + new Vector3(.013f, d - .040f, s * .056f), knot + new Vector3(.008f, d - .030f, s * .026f), knot + new Vector3(.002f, d - .004f, 0)); }
+        var m = fine; Vector3 nail = Ladle + new Vector3(.085f, 1.42f, -.02f), out_ = Vector3.Normalize(new(1, .22f, 0)); var at = nail + out_ * .080f; fine.Lash(Red, at, out_, .008f, .0062f, 2, false); var knot = at + new Vector3(.004f, -.050f, 0); foreach (float d in (float[])[0, -.060f]) { fine.Lash(Red, knot + new Vector3(0, d, 0), new(.2f, 1, .1f), .0085f, .0070f, 2, false); foreach (int s in (int[])[-1, 1]) Soft(fine, knot + new Vector3(0, d, 0), knot + new Vector3(.010f, d + .014f, s * .030f), knot + new Vector3(.014f, d - .004f, s * .058f), knot + new Vector3(.013f, d - .040f, s * .056f), knot + new Vector3(.008f, d - .030f, s * .026f), knot + new Vector3(.002f, d - .004f, 0)); }
         var ring = knot + new Vector3(.004f, -.175f, 0); foreach (int s in (int[])[-1, 1]) { Soft(fine, at + new Vector3(0, -.008f, s * .007f), knot + new Vector3(0, .002f, s * .003f), knot + new Vector3(.002f, -.09f, s * .010f), ring + new Vector3(0, .006f, s * .011f)); Soft(fine, knot + new Vector3(0, -.03f, 0), knot + new Vector3(.014f, -.115f, s * .034f), knot + new Vector3(.012f, -.225f, s * .044f)); }
         // It hangs by the end of its handle, with the cup below, and turns a little to the sea.
-        Things.Put(m, ring, -1.05f, q =>
-        {
-            const float l = .54f, r = .092f; q.Tube(New, [new(0, .026f, 0), new(0, -.02f, 0), new(.002f, -l * .5f, 0), new(0, -l - .11f, 0)], t => .0115f + .0025f * t, null, 10, (t, a) => 1 + .02f * Sin(a * 3 + t * 9), 0, true);
-            // A cup of bent wood, sewn with bark where its ends meet. The handle goes through its wall.
-            var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI / 2 + .10f); q.Turned(New, new(.085f, -l - .055f, 0), [new(0, 0), new(r - .004f, 0), new(r, .004f), new(r * 1.03f, .142f), new(r * 1.03f - .004f, .146f), new(r * 1.03f - .008f, .143f), new(r - .008f, .012f), new(0, .010f)], new(1.04f, 1, .95f), 40, tip); foreach (float h in (float[])[.028f, .118f]) q.Turned(New, new(.085f - h, -l - .055f + .1f * h, 0), [new(r, 0), new(r + .0045f, .001f), new(r + .0045f, .010f), new(r, .011f)], new(.62f, .42f, .26f), 40, tip);
-        });
+        Things.Put(m, ring, -1.05f, q => Dip(q, false));
     }
+
+    /// <summary>A ladle with its handle upward. An open one has no bottom.</summary>
+    private static void Dip(Maker q, bool open)
+    {
+        const float l = .54f, r = .092f; q.Tube(New, [new(0, .026f, 0), new(0, -.02f, 0), new(.002f, -l * .5f, 0), new(0, -l - .11f, 0)], t => .0115f + .0025f * t, null, 10, (t, a) => 1 + .02f * Sin(a * 3 + t * 9), 0, true);
+            // A cup of bent wood, sewn with bark where its ends meet. The handle goes through its wall.
+            var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI / 2 + .10f); q.Turned(New, new(.085f, -l - .055f, 0), [open ? new(r - .009f, .001f) : new(0, 0), new(r - .004f, 0), new(r, .004f), new(r * 1.03f, .142f), new(r * 1.03f - .004f, .146f), new(r * 1.03f - .008f, .143f), new(r - .008f, .012f), open ? new(r - .009f, .001f) : new(0, .010f)], new(1.04f, 1, .95f), 40, tip); foreach (float h in (float[])[.028f, .118f]) q.Turned(New, new(.085f - h, -l - .055f + .1f * h, 0), [new(r, 0), new(r + .0045f, .001f), new(r + .0045f, .010f), new(r, .011f)], new(.62f, .42f, .26f), 40, tip);
+    }
+    /// <summary>From the end of its handle down to the middle of its cup.</summary>
+    public const float Grip = .595f;
+    public static readonly House Whole = new("coast-ladle", (m, _, _) => Dip(m, false), .8f), Open = new("coast-ladle-open", (m, _, _) => Dip(m, true), .8f);
 }

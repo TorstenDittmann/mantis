@@ -103,6 +103,7 @@ internal static class Layers
 
         // ---- The hunter
         On("foot", new Layer("foot_leaves", .4f) { Close = true, Vary = .1f });
+        On("foot-snow", new Layer("foot_snow", .6f) { Close = true, Vary = .1f, Pitch = .82f }); On("foot-packed", new Layer("foot_snow", .42f) { Close = true, Vary = .1f, Pitch = 1.12f });
         On("foot-dirt", new Layer("foot_dirt", .42f) { Close = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f) { Close = true, Vary = .1f });
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });

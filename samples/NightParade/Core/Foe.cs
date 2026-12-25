@@ -23,6 +23,8 @@ internal abstract class Foe(int bones)
     public virtual bool Hard(int part) => false;
     /// <summary>There is no blood in it: paper, wood, bones. What flies from a cut is drawn by the foe itself, see <see cref="Blade.Landed.Dry"/>.</summary>
     public virtual bool Dry => false;
+    /// <summary>Its feet pack the snow down. False for what floats or weighs nothing.</summary>
+    public virtual bool Treads => true;
     /// <summary>It wants to fight. Dog, music and the blade's rest position follow this.</summary>
     public virtual bool Hostile => Here;
     public virtual Vector3 Head => Body[0].B;

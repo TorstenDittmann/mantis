@@ -157,7 +157,7 @@ internal sealed class Satori : Foe
                 if (_slip > 0 && Ticks == _slip + 26) { Dark = true; Bamboo = null; Doused = _w.Tick; _w.Cue("blow", fire, 1.3f); _w.Cue("breath", fire, 1); _saidAt = -999; Says("“Now nothing cracks.”"); } if (_slip > 0 && Ticks > _slip + 60) { Rest(); _wait = 170; } break;
             case Hears.Kneels: face = far < 6; break;
         }
-        if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60), .26f);
+        if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .26f);
         if (Hostile && far < .65f) Feet = Ground.Walk(Feet, Scale(far > .01f ? Scale(toward, -1) : Ahead, (.7f - far) * .5f), .26f);
         if (Mood == Hears.Listens && Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; Went = Far(old, Feet); Stand(); Shape();
     }

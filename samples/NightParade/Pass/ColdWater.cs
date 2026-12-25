@@ -77,7 +77,7 @@ internal sealed class ColdWater : Hunt
     /// <summary>Where a mouth is, for whoever hears it say this.</summary>
     public static Vector3? Voice(ProjectGame w, string text)
     {
-        if ((Neighbours.Mouth(w, text) ?? ShutGate.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
+        if ((Neighbours.Mouth(w, text) ?? Winter.Mouth(w, text)) is { } known) return known; if (!Night(w)) return null; var n = Of(w); if (text.Contains("says Yasu") || text.Contains("sang")) return n.Yasu + new Vector3(0, 1.45f, 0); if (text.Contains("Koyuki")) return n.Child + new Vector3(0, 1.05f, 0);
         if (!text.Contains('“')) return null;
         // She does not raise her voice, and yet it is always as if she stood five steps away.
         var her = (n.Guest?.Head ?? Her + new Vector3(0, 1.5f, 0)) - w.Hunter.Eyes; return w.Hunter.Eyes + Scale(her, MathF.Min(1, 4.5f / MathF.Max(1, Length(her))));
