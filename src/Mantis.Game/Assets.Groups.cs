@@ -205,6 +205,20 @@ public sealed partial class Assets
     }
 
     /// <summary>
+    /// Say that a group is needed soon, such as the next level. A browser then downloads its files and the sharper
+    /// levels of its textures into its own cache while the game runs, so that <see cref="LoadGroup"/> hardly waits for
+    /// the network. Nothing is decoded or kept in memory. Hosts that have the files already do nothing.
+    /// </summary>
+    public void FetchAhead(string group)
+    {
+        if (Parent != null) { Parent.FetchAhead(group); return; }
+        if (!_groups.Names.Contains(group))
+            throw new ArgumentException($"Unknown asset group '{group}'. Expected {string.Join(", ", _groups.Names)}.");
+        lock (_loads) if (_loads.ContainsKey(group)) return;
+        _source.Ahead(group);
+    }
+
+    /// <summary>
     /// Forget a group, cancelling it if it is still loading. Its meshes, textures and GPU buffers are freed
     /// once nothing draws or holds them. Returns false if the group was not loaded.
     /// </summary>
@@ -297,6 +311,7 @@ internal abstract class AssetSource
     public virtual bool Remote => false;
     public virtual Task FetchAsync(string group, Action<double> progress, CancellationToken token) => Task.CompletedTask;
     public virtual void Release(string group) { }
+    public virtual void Ahead(string group) { }
 }
 
 internal sealed class CallbackSource(byte[] manifest, Func<string, Stream?> open) : AssetSource

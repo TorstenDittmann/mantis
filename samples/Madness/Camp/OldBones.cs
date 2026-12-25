@@ -65,7 +65,7 @@ internal sealed class OldBones
     /// <summary>Model the kinds that lie here, one at a time.</summary>
     public IEnumerable<int> Model()
     {
-        var look = Look(); foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Cut).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); string name = $"bone-{kind}-".ToLowerInvariant(); var near = Casts.Of(name + 0, () => Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh); yield return 0; var plain = Casts.Of(name + 1, () => Solid.Sculpted(shape, Cells(kind) / 3, parts: 1).Mesh); yield return 0; var some = new Mesh(plain.Vertices, plain.Indices) { Shading = look }; Meshes[kind] = [new(near.Vertices, near.Indices) { Shading = look }, some, new(Casts.Of(name + 2, () => Drips.Less(some, 4)) is var far ? far.Vertices : [], far.Indices) { Shading = look }]; yield return 0; }
+        var look = Look(); foreach (var kind in _pieces.Select(p => p.Kind).Append(Kind.Cut).Distinct().ToArray()) if (!Meshes.ContainsKey(kind)) { var shape = Shape(kind); string name = $"bone-{kind}-".ToLowerInvariant(); var near = Casts.Of(name + 0, () => Solid.Sculpted(shape, Cells(kind), parts: 1).Mesh); yield return 0; var plain = Casts.Of(name + 1, () => Solid.Sculpted(shape, Cells(kind) / 3, parts: 1).Mesh); yield return 0; var some = new Mesh(plain.Vertices, plain.Indices) { Shading = look }; Meshes[kind] = [new(near.Vertices, near.Indices) { Shading = look }, some, new(Casts.Of(name + 2, () => Drips.Less(some, 4)) is var far ? far.Vertices : [], far.Indices) { Shading = look }]; foreach (var mesh in Meshes[kind]) mesh.Drawn(); yield return 0; }
     }
 
     /// <summary>One bone for itself, such as in a hand.</summary>

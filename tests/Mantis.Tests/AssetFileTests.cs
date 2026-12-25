@@ -97,6 +97,8 @@ public sealed class AssetFileTests : IDisposable
 
         public byte[]? Read(string file) => Groups.Contains((string?)_entries[file]["group"] ?? AssetGroups.Core) ? Content(file) : null;
         public void Release(string group) => Groups.Remove(group);
+        public readonly List<string> Early = [];
+        public void Ahead(string group) => Early.Add(group);
     }
 
     // An assembly without embedded assets, as in an export.
@@ -241,6 +243,24 @@ public sealed class AssetFileTests : IDisposable
         // Only the BC blocks have another form. A phone still downloads its own.
         Assert.Equal([true, null], encodings.Select(e => (bool?)e!["pressed"]));
         Assert.Equal(pressed, folder.Content((string)encodings[0]!["file"]!));
+    }
+
+    [Fact]
+    public void AGroupCanBeFetchedAheadWithoutLoadingIt()
+    {
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        AssetFiles.Mount(folder.Index, folder);
+        // No other test loads the assets of this assembly, and loading one twice gives the same object.
+        var core = Assets.Load(typeof(Assert).Assembly);
+        core.FetchAhead("town");
+        Assert.Equal(["town"], folder.Early);
+        Assert.DoesNotContain("town", folder.Groups);
+        Assert.Throws<ArgumentException>(() => core.FetchAhead("city"));
+        // A group that is loaded or on its way needs nothing.
+        core.LoadGroup("town").Wait();
+        core.FetchAhead("town");
+        Assert.Single(folder.Early);
     }
 
     [Fact]
