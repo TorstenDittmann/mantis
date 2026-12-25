@@ -6,6 +6,7 @@
 #:property PublishAot=false
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Mantis.TestSupport;
 
 return await Check.Run(() =>
@@ -106,7 +107,7 @@ return await Check.Run(() =>
             Console.WriteLine($"{file.Length / 1e6,8:0.0} MB {file.Name}");
     }
 
-    // An iPhone that the newest installed iOS runs on, and that iOS.
+    // An iPhone that the newest installed iOS runs on, and that iOS. One that folds has two screens, and simctl would ask which.
     string[] Phone()
     {
         var runtime = JsonNode.Parse(Run("xcrun", "simctl", "list", "runtimes", "-j"))!["runtimes"]!.AsArray()
@@ -115,6 +116,6 @@ return await Check.Run(() =>
         return [(string)Phones(runtime).First()!["identifier"]!, (string)runtime["identifier"]!];
 
         static IEnumerable<JsonNode?> Phones(JsonNode runtime) => (runtime["supportedDeviceTypes"]?.AsArray() ?? [])
-            .Where(type => (string?)type!["productFamily"] == "iPhone");
+            .Where(type => Regex.IsMatch((string?)type!["name"] ?? "", @"^iPhone \d+( Pro)?$"));
     }
 });
