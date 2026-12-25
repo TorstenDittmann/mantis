@@ -27,8 +27,8 @@ void surface(inout Surface s, SurfaceInput i) {
 | `vec3 normal` | World normal, perturbed by a packed or surface normal map | Normalized. Zero keeps the input normal. |
 | `float metallic`, `float roughness` | Factors × packed ORM map or surface metallic-roughness map | Clamped. Roughness has a 0.045 floor. |
 | `float specular` | 1 | Clamped to [0, 1]. Scales the white highlight of a surface that is not metal. See [Dull the highlight](#dull-the-highlight). |
-| `float puddles` | 1 | Clamped to [0, 1]. Scales the standing water that [weather](weather.md#keep-puddles-off-leaves) puts on level faces. |
-| `float snow` | 1 | Clamped to [0, 1]. Scales the snow cover that [weather](weather.md) puts on upward faces. Set 0 on skin and other things that are warm. |
+| `float puddles` | 1 | Clamped to [0, 1]. Scales the standing water that [weather](weather.md#keep-water-and-snow-off-a-surface) puts on level faces. |
+| `float snow` | 1 | Clamped to [0, 1]. Scales the snow that [weather](weather.md#keep-water-and-snow-off-a-surface) lays on upward faces. Skin sets 0. |
 | `float wet` | 1 | Clamped to [0, 1]. Scales how much [weather](weather.md) darkens and glosses the surface. Lower it on slopes far away, which would mirror the sky like glass. Puddles have their own share. |
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
