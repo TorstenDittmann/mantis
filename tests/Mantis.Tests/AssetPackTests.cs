@@ -291,6 +291,13 @@ public sealed class AssetPackTests : IDisposable
             Assert.Equal([200, 0, 0, 255], logo.Pixels[..4]);
             Assert.Equal(0, logo.Pixels[^1]);
         }
+        using (var stream = File.OpenRead(Path.Combine(target, "game", "logos", "SplashScreenImage.png")))
+        {
+            var splash = Mantis.Game.Assets.ReadPng(stream);
+            Assert.Equal((1920, 1080), (splash.Width, splash.Height));
+            Assert.Equal([0, 0, 0, 255], splash.Pixels[..4]);
+            Assert.Equal([200, 0, 0, 255], splash.Pixels.AsSpan((540 * 1920 + 800) * 4, 4).ToArray());
+        }
         Assert.DoesNotContain("\n", File.ReadAllText(Path.Combine(target, "package.cmd")).Replace("\r\n", ""));
 
         const string identity = "<MantisXboxName>12Studio.Tom</MantisXboxName><MantisXboxPublisher>CN=ABCD-12</MantisXboxPublisher>" +
