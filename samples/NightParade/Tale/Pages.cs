@@ -85,7 +85,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         var me = At(Chart.On(stand.At)); Hud.Image(new(me.X + 6, me.Y - 14, 10, 10), Strokes.Stamp, tint: In(Ink.Vermilion)); var i_ = Ink.Lay("我", 8, brush: true); Hud.Text(i_, me.X + 11 - i_.Width / 2, me.Y - 14.4f, In(new(1, .95f, .86f, 1)));
         var place = seen[focus]; string big = Written.Place(place.Id); float right = x + side + 20, wide = mx + _wide - right, size = big.Length > 3 ? 27 : 34;
         ink.Column(big, right + size / 2, y + 12, size, In(Ink.Black), 1, false);
-        float text = right + size + 14; float line = y + 14 + ink.Write(place.Name, text, y + 14, 12.5f, In(Red), wide - size - 14, lines: 1.2f) + 6;
+        float text = right + size + 14; float down = y + 14 + MathF.Max(0, big.Length * size * .5f - 34), line = down + ink.Write(place.Name, text, down, 12.5f, In(Red), wide - size - 14, lines: 1.2f) + 6;
         if (Leaves.Thought(game, place.Id) is { Length: > 0 } thought) ink.Write(thought, text, line, 9.2f, In(Ink.Black), wide - size - 14, lines: 1.4f);
     }
 

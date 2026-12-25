@@ -71,6 +71,7 @@ internal sealed class Marks
         m.Walk(Vector3.Lerp(Valley.Way[5], Valley.Way[6], .4f), Valley.Way[6], 91, 0);
         // The false trail: it went in, and came back in its own steps. Every print has two heels.
         m.Walk(Valley.Way[8], Valley.DeadEnd, 47, 0, true);
+        for (int i = 0; i < Trail.Strays.Length; i++) m.Walk(Trail.Strays[i].From, Trail.Strays[i].At, 113 + i, .06f);
         for (int i = 0; i < trail.Blood.Count; i++)
         {
             var (at, size) = trail.Blood[i]; var way = Unit(Valley.At(Valley.Near(at).Along + 1) - Valley.At(Valley.Near(at).Along - 1)); if (Far(at, Valley.DeadEnd) + Far(at, Valley.Way[8]) < Far(Valley.DeadEnd, Valley.Way[8]) + .8f) way = Unit(Valley.DeadEnd - Valley.Way[8]);

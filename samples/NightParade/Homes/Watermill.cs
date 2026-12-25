@@ -23,8 +23,8 @@ internal static class Watermill
 
     private static readonly House Walls = new("watermill", (shell, fine, _) =>
     {
-        Hut.Coarse = false; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
-    }, 6), Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2), Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
+        Hut.Coarse = shell.Coarse; shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ); var night = new Maker(); Hut.Build(shell, fine, shell, night); shell.At = Matrix4x4.Identity; Race(shell); Stones(shell, fine); Yard(shell, fine);
+    }, 6) { Plain = 45 }, Lit = new("watermill-lit", (shell, _, _) => { shell.At = Matrix4x4.CreateTranslation(HutX, HutY, HutZ + .002f); Hut.Coarse = false; Hut.Build(new(), new(), new(), shell); }, 6), Turning = new("wheel", (shell, _, _) => Round(shell), 2) { Plain = 25 }, Lock = new("lock", (shell, _, _) => { shell.Box(Looks.Iron, new(.09f, .12f, .04f), new Vector3(0, 0, 0), new(1.2f), .008f); shell.Tube(Looks.Iron, [new(-.03f, .05f, 0), new(-.03f, .11f, 0), new(0, .135f, 0), new(.03f, .11f, 0), new(.03f, .05f, 0)], _ => .007f, null, 7); }, 1);
 
     /// <summary>The wheel: two rings, eight arms on each side, sixteen blades. Water has polished the lower side of a blade, and something with small hands the upper.</summary>
     private static void Round(Maker m)
@@ -61,7 +61,7 @@ internal static class Watermill
 
     /// <summary>What stands away from the mill is drawn at its own place, or it would be gone as soon as the mill is out of view.</summary>
     private static Func<float, float, float, Vector3> From(Vector2 own) { var o = Ground.On(MillPond.Middle + new Vector3(own.X, 0, own.Y)); return (x, z, up) => Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - o; }
-    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9);
+    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9) { Plain = 45 };
     // A lantern hangs where one reads the tally. When the wheel runs the wrong way, it swings, and one sees from everywhere what shakes there.
     private static readonly House Arm = new("mill-lamp-arm", (m, _, _) => { m.Timber(Looks.Grime, new(0, 0, 0), new(-.52f, .10f, 0), .045f, .040f, Vector3.UnitZ); m.Cord(Looks.Rope, .005f, new Vector3(-.05f, .09f, 0), new Vector3(-.48f, .12f, 0)); }, 1), Hangs = new("mill-lamp", (m, _, _) => Dress.Lantern(m, new(0, -.42f, 0), .13f, Looks.Pane, .22f), 1), Burns = new("mill-lamp-lit", (m, _, _) => Dress.Lantern(m, new(0, -.42f, 0), .13f, Looks.Lit, .22f), 1);
     private static void Swinging(Canvas canvas, ProjectGame game)
