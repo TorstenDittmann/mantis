@@ -638,5 +638,10 @@
  "c10.knots": { "how": "low, slow, unwilling respect", "says": "Look at the knots. ... They're better than ours." },
  "c12.unfinished": { "how": "very low, almost a breath, he has just understood it", "says": "It isn't finished." },
  "c14.poem": { "how": "slow, very gentle, offering it like a hand to a child, afraid of the answer", "says": "The lavas... that restlessly roll..." },
- "c14.poem.2": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "I don't know that one, sir." }
+ "c14.poem.2": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "I don't know that one, sir." },
+ "c01.horn": { "how": "cheerful, a little out of breath, calling over the wind, pleased as a boy", "says": "That's the Arkham blowing for us. Show her we're up, Dyer." },
+  "c01.foot": { "how": "a sailor to a gentleman, low, dry, careful, over cold water", "says": "Not too near her, sir. ... She pulls." },
+  "c02.marks": { "how": "low, puzzled, turning a stone in his hands", "says": "There's something in it." },
+  "c02.marks.2": { "how": "flat, friendly, quite sure, a mechanic who has seen it a hundred times", "says": "The bit does that, sir. They all come up scratched." },
+  "c13.slime.4": { "how": "screaming, a young man in pure terror, no words, his voice breaking", "says": "Aaaah! ... Aaaaaah!" }
 }
