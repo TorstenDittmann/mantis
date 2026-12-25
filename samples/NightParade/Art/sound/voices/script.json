@@ -274,6 +274,12 @@
   "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”"
  },
  {
+  "id": "e028093f",
+  "who": "-",
+  "says": "59 more",
+  "text": "Three signs, cut very neatly where nobody looks: “59 more”. Below them the wood is smooth, as if a thumb had gone over it many times."
+ },
+ {
   "id": "ab4446d0",
   "who": "daughter",
   "says": "It may have the ends. The middles are promised.",
@@ -406,6 +412,13 @@
   "says": "Page one.",
   "text": "“Page one,” says Oyuki.",
   "how": "calm, very clear, slow"
+ },
+ {
+  "id": "52f369ac",
+  "who": "oyuki",
+  "says": "There was a well here.",
+  "text": "“There was a well here,” she says.",
+  "how": "slow, looking for something that is gone"
  },
  {
   "id": "3073f74b",
@@ -601,7 +614,7 @@
   "text": "“All forty mon went into this?” “The headman says that the dead do not count money.”",
   "parts": [
    [
-    "guest-1",
+    "smith",
     "All forty mon went into this?"
    ],
    [
@@ -648,6 +661,87 @@
   ]
  },
  {
+  "id": "9d6b1f4d",
+  "who": "smith",
+  "says": "His wheel turned all summer. I heard it every night.",
+  "text": "“His wheel turned all summer,” says the smith. “I heard it every night.”"
+ },
+ {
+  "id": "0fbfac22",
+  "who": "headman",
+  "says": "The stream was dry all summer. It stands in the book.",
+  "text": "“The stream was dry all summer,” says the headman. “It stands in the book.”"
+ },
+ {
+  "id": "255e8fff",
+  "who": "kichi",
+  "says": "It bowed to me. I bowed too. Then it had to go home.",
+  "text": "“It bowed to me,” whispers the boy. “I bowed too. Then it had to go home.”",
+  "how": "whispering, proud of a secret"
+ },
+ {
+  "id": "39e5b7ce",
+  "who": "guest-1",
+  "says": "He buys cucumbers. He does not like cucumbers.",
+  "text": "“He buys cucumbers. He does not like cucumbers.”"
+ },
+ {
+  "id": "44796450",
+  "who": "guest-2",
+  "says": "His girl says good evening to the water.",
+  "text": "“His girl says good evening to the water.”"
+ },
+ {
+  "id": "3f9105fa",
+  "who": "mother",
+  "says": "We fetch our water up here now.",
+  "text": "“We fetch our water up here now.”"
+ },
+ {
+  "id": "61aeacc1",
+  "who": "suma",
+  "says": "His father promised things as well.",
+  "text": "“His father promised things as well,” says Granny Suma."
+ },
+ {
+  "id": "0bab32f6",
+  "who": "otama",
+  "says": "Twice.",
+  "text": "“Twice,” says the woman with the jug.",
+  "how": "dry, amused, very short"
+ },
+ {
+  "id": "8e7daa26",
+  "who": "headman",
+  "says": "You have been paid.",
+  "text": "“You have been paid,” says the headman.",
+  "how": "smooth and cold, closing the matter"
+ },
+ {
+  "id": "25d33912",
+  "who": "smith",
+  "says": "It turned. It was dry.",
+  "text": "“It turned,” says the smith. “It was dry,” says the headman.",
+  "parts": [
+   [
+    "smith",
+    "It turned."
+   ],
+   [
+    "headman",
+    "It was dry."
+   ]
+  ],
+  "gap": 0.06
+ },
+ {
+  "id": "989ce550",
+  "who": "kichi",
+  "says": "Then who turned it?",
+  "text": "“Then who turned it?” asks the boy.",
+  "how": "aloud and clear, he really wants to know"
+ },
+ {
   "id": "da07768b",
   "who": "chiyo",
   "says": "It is dead. I asked.",
@@ -689,6 +783,18 @@
   "who": "otama",
   "says": "The miller sat here all night. He asked me twice what you cost.",
   "text": "“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”"
+ },
+ {
+  "id": "eb9e85e3",
+  "who": "-",
+  "says": "The headman says that it was dry.",
+  "text": "“The headman says that it was dry.”"
+ },
+ {
+  "id": "b5325354",
+  "who": "-",
+  "says": "The smith says that it turned.",
+  "text": "“The smith says that it turned.”"
  },
  {
   "id": "99ab18d1",
