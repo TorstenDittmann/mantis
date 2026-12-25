@@ -14,6 +14,8 @@ internal static class Lines02
         Charge = Of("c02.charge", ("atwood", "[calm] Gently. It doesn't like the cold any more than you do.")),
         Blast = Of("c02.blast", ("atwood", "[bellowing] Ears!")) with { Loud = true },
         Seals = Of("c02.seals", ("pabodie", "[low] Clean, if you can. The dogs don't care, but I do.")),
+        Wind = Of("c02.wind", ("pabodie", "[calling] Watch the snow! Where it smokes, it goes through!")) with { Loud = true },
+        Heave = Of("c02.heave", ("pabodie", "[shouting] The ice is moving! Go, or go around!")) with { Loud = true },
         Bridge = Of("c02.bridge", ("pabodie", "[slowly] Hear that? It's hollow under us.")),
         Crevasse = Of("c02.crevasse", ("dyer", "[shouting] The bridge is going! Hold them!")) with { Loud = true },
         Run = Of("c02.run", ("pabodie", "[shouting] It's opening! Go, go!")) with { Loud = true },
@@ -24,7 +26,10 @@ internal static class Lines02
         Gone = Of("c02.gone", ("dyer", "[quietly] He's gone.")),
         Lost = Of("c02.lost", ("pabodie", "[very quietly] They're still alive down there."), ("dyer", "I know."), ("dyer", "Cut the trace.")) with { Or = ("print.saved", Of("c02.saved", ("pabodie", "[a long breath] All of them. By God, all of them."), ("dyer", "[hoarse] Give them something to eat."))) },
         Lake = Of("c02.lake", ("atwood", "[puzzled] He hasn't said a word since noon."), ("pabodie", "Lake?"), ("atwood", "That's what I mean.")),
-        Print = Of("c02.print", ("lake", "[hushed] Three pieces. Look how they fit."), ("lake", "A foot across. And it has ribs."), ("dyer", "It's a ripple. Pressure does that."), ("lake", "The same ripple three times? In step?")),
+        Fits = Of("c02.print", ("lake", "[hushed] Three pieces. Look how they fit.")),
+        Ripple = Of("c02.print.3", ("dyer", "It's a ripple. Pressure does that.")),
+        Print = Of("c02.print.2", ("lake", "A foot across. And it has ribs.")),
+        InStep = Of("c02.print.4", ("lake", "The same ripple three times? In step?")),
         West = Of("c02.west", ("lake", "[with growing heat] Something walked here, Dyer. Before there was anything to walk."), ("lake", "I want the planes. All four.")),
         Doubt = Of("c02.doubt", ("dyer", "[tired] There was nothing alive then that you could see."), ("lake", "Then come and prove it."), ("dyer", "I'll stay with the drill."), ("lake", "[kindly] You'll kick yourself."));
 }

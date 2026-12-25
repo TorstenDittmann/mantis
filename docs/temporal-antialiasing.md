@@ -62,7 +62,9 @@ The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere st
 2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Pixels that no surface covers, such as a sky that skips depth, store the motion of a point infinitely far away, which follows the camera's rotation alone. An orthographic camera leaves them without motion.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 
-At native resolution the resolve checks current motion first. If it already reaches a quarter pixel, history is fully clipped. If clipping did not change history, the weight has no effect. In either case the shader skips nine previous-frame motion samples and up to 96 more samples on rings of radius 3, 6 and 12 pixels. Otherwise it checks the previous 3 × 3 neighborhood and stops the ring search as soon as it finds motion that requires full clipping. The [upscaling path](#reconstruct-at-output-resolution) uses a separate filter.
+At native resolution the resolve checks current motion first. If it already reaches a quarter pixel, history is fully clipped. If clipping did not change history, the weight has no effect. In either case the shader skips nine previous-frame motion samples and up to 96 more samples on rings of radius 3, 6 and 12 pixels. Otherwise it checks the previous 3 × 3 neighborhood and stops the ring search as soon as it finds motion that requires full clipping.
+
+Where nothing moves, that search would never stop early. A small step before the resolve therefore stores the fastest motion in each tile of 32 × 32 render pixels, for this frame and the previous one. A pixel reads the tiles around it and leaves out the searches that cannot find anything, so a player who stands still pays for them only near things that move. The picture is the same. The step reads each motion vector of both frames once. The [upscaling path](#reconstruct-at-output-resolution) uses a separate filter.
 
 [Motion blur](post-effects.md#motion-blur) reads the same motion vectors. With `Scene.MotionBlur` and no `Scene.Temporal`, the motion stage runs without jitter or history targets.
 
@@ -82,7 +84,7 @@ Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sk
 
 ## Cost
 
-The motion pass draws the opaque geometry once more with a small shader. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include it.
+The motion pass draws the opaque geometry once more with a small shader. Memory per pixel is two RGBA16F motion targets, a 32-bit depth and two history targets in the world format: 36 bytes with HDR and 28 bytes without. A 1920 × 1080 HDR frame adds about 75 MB. The motion tiles add 16 KB to that. `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include it.
 
 ## Verify
 

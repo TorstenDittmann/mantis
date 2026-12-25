@@ -18,7 +18,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         new("four", P + new Vector3(0, 0, -5), 0, Four, "chase.four"), new("run", Down.At(Dead - 3), North, Run, "chase.run"), new("signs", Round.At(Round.Length - 7), -.8f, Signs, "chase.signs"),
         new("birds", Home.At(Home.Length - 5), North, Birds, "chase.birds"), new("roof", Out.At(3), North, Roof, "chase.roof"), new("light", Out.At(LastHall.Middle + 1.5f), 0, Light, "chase.away"),
     ];
-    public override Place[] Places() => [new Burrows(), new Chase()];
+    public override Place[] Places() => [new Burrows(), new Chase(), new Menagerie("bird")];
 
     public override void Set(World world)
     {

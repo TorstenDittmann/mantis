@@ -72,6 +72,8 @@ internal sealed class Team
     /// <summary>Where a dog runs: the leader alone, the others in pairs on both sides of the trace.</summary>
     public Vector3 Post(int dog) { if (dog == 0) return Lead; int pair = (dog + 1) / 2, side = dog % 2 == 1 ? -1 : 1; float back = pair * 2.35f; var at = Along(back); var way = Along(back - .4f) - Along(back + .4f); float n = MathF.Max(.01f, MathF.Sqrt(way.X * way.X + way.Z * way.Z)); return at + new Vector3(-way.Z / n, 0, way.X / n) * (side * .48f); }
 
+    /// <summary>They stop and will not go on for so many ticks, whatever anybody calls.</summary>
+    public void Stop(int ticks) => _balk = ticks;
     public void Whip(World world)
     {
         if (_spur > 150 || _balk > 0 || Down) return; world.Say("whip", Lead, Way(LeadYaw), 1, "hero"); Will -= .27f; if (Will < 0) { _balk = 150; Will = .35f; world.Say("tangle", Lead, who: "dogs"); foreach (var dog in _dogs) dog.Act("bark"); return; } _spur = 260;

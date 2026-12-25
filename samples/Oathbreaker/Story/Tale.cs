@@ -212,7 +212,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     {
         if (Cutscene is { } scene)
         {
-            foreach (var cue in _player.Cues) { if (!cue.Cosmetic) world.Facts.Add(cue.Name); world.Say(cue.Name, cue.Name == "ash" && _hand.Find("radu") is { } lord ? lord.Feet : world.Hero.Feet); }
+            foreach (var cue in _player.Cues) { if (!cue.Cosmetic) world.Facts.Add(cue.Name); world.Say(cue.Name, cue.Name == "ash" && _hand.Find("radu") is { } lord ? lord.Feet : cue.Name == "lightning" ? Storm.Over(scene.Name) : world.Hero.Feet); }
             Speak(scene);
             if (_player.Playing) return;
             // Bodies jump to where the scene leaves them. The tick itself already happened.
@@ -270,7 +270,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         {
             (Stage, StageSince) = (here, Clock); Task = Doing();
             if (here is not ("pass" or "ward") && Once("way-" + here)) _keep = here;
-            if (here == "walls" && Once("said-walls")) Speak("walls-1");
+            if (here == "walls" && Once("said-walls")) { Speak("walls-1"); world.Say("lightning", Storm.Over(here)); }
             if (here == "crypt" && Once("said-crypt")) Speak("crypt-1");
         }
         bool Reached(string fact, bool when) => when && !world.Facts.Contains(fact);
@@ -462,6 +462,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Menu(PlayerCommand input, PlayerCommand last)
     {
+        // There is no line to choose while the player flies the camera. See Photo.
+        if (Page == Page.Photo) { if ((input.Pressed & Hold) != 0) { world.Say("menu-choose", world.Hero.Feet); Back(); } return; }
         // The title waits until its first picture stands.
         if (Phase == Phase.Title && Page == Page.Title && Clock < 50) return;
         int steer = input.MoveY > .55 ? -1 : input.MoveY < -.55 ? 1 : 0, turn = input.MoveX > .55 ? 1 : input.MoveX < -.55 ? -1 : 0, held = steer != 0 ? steer : 2 * turn, go = 0;
@@ -501,7 +503,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Back()
     {
-        if (Page == Page.Options || Page == Page.Controls || Page == Page.Anew) { string came = Page == Page.Anew ? "Begin" : Page.Name; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == came)); Save(); }
+        if (Page == Page.Options || Page == Page.Controls || Page == Page.Anew || Page == Page.Photo) { string came = Page == Page.Anew ? "Begin" : Page.Name; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == came)); Save(); }
         else if (Page == Page.Title || Page == Page.End) { int leave = Rows.Length - 1; if (Focus == leave) Leave(); else Focus = leave; }
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }
