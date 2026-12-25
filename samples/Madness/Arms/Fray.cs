@@ -76,6 +76,8 @@ internal sealed class Fray
     public List<(int Tick, Cue Cue)> Log { get; } = [];
     /// <summary>The signal star that hangs in the sky, or null, how bright it is from 0 to 1, and how many there were in this fight.</summary>
     public Missile? Star { get; private set; }
+    /// <summary>How many explosions there were. Before the first one nobody down here knows what a hissing stick is.</summary>
+    public int Blasts { get; private set; }
     public float Lit { get; private set; }
     public int Stars { get; private set; }
     /// <summary>Seconds that a star burns.</summary>
@@ -94,7 +96,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars, Blasts) = (null, 0, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
@@ -171,7 +173,7 @@ internal sealed class Fray
     /// <summary>What it does at the end: an explosion, a pool of fire, splinters.</summary>
     public void Burst(World world, string kind, Vector3 at, string by)
     {
-        if (kind == "dynamite") world.Blast(at, 7, 5.5f, by);
+        if (kind == "dynamite") { Blasts++; world.Blast(at, 7, 5.5f, by); }
         else if (kind is "bottle" or "lamp") { world.Say("shatter", at, Vector3.UnitY, 1, by, "glass"); Burn(at, 1.9f, 13); foreach (var being in world.Beings) if (!being.Dead && Length(being.Feet - at) < 2.4f + being.Girth) being.Ignite(world, 5, by); }
     }
 

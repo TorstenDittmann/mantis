@@ -51,8 +51,10 @@ internal sealed class RoundTower : Place
 
     private static void Slab(Halls.Hull shape, int i)
     {
-        var (a, b, r, y, z) = (Turn(i), Turn(i + 1), Inner(i), Rise(i), Rise(i + 1)); shape.Quad(At(a, r, y), At(b, r, z), At(b, R, z), At(a, R, y)); shape.Quad(At(a, r, y - Thick), At(b, r, z - Thick), At(b, r, z), At(a, r, y));
-        shape.Quad(At(a, R, y - Thick), At(b, R, z - Thick), At(b, r, z - Thick), At(a, r, y - Thick)); if (i > 0 && Inner(i - 1) < r) shape.Quad(At(a, Inner(i - 1), y - Thick), At(a, r, y - Thick), At(a, r, y), At(a, Inner(i - 1), y)); if (i + 1 < Cells && Inner(i + 1) < r) shape.Quad(At(b, Inner(i + 1), z - Thick), At(b, r, z - Thick), At(b, r, z), At(b, Inner(i + 1), z));
+        // Every face looks out of the stone, or whoever walks on the ramp sinks into it.
+        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d) => shape.Quad(d, c, b, a);
+        var (a, b, r, y, z) = (Turn(i), Turn(i + 1), Inner(i), Rise(i), Rise(i + 1)); Quad(At(a, r, y), At(b, r, z), At(b, R, z), At(a, R, y)); Quad(At(a, r, y - Thick), At(b, r, z - Thick), At(b, r, z), At(a, r, y));
+        Quad(At(a, R, y - Thick), At(b, R, z - Thick), At(b, r, z - Thick), At(a, r, y - Thick)); if (i > 0 && Inner(i - 1) < r) Quad(At(a, Inner(i - 1), y - Thick), At(a, r, y - Thick), At(a, r, y), At(a, Inner(i - 1), y)); if (i + 1 < Cells && Inner(i + 1) < r) Quad(At(b, Inner(i + 1), z - Thick), At(b, r, z - Thick), At(b, r, z), At(b, Inner(i + 1), z));
     }
     // What holds the ramp: stones that stick out of the wall below it, and piles of them where it is not too high.
     private static IEnumerable<Marks.Block> Bearers()
@@ -124,6 +126,8 @@ internal sealed class RoundTower : Place
     private readonly List<Batch> _drawn = [];
     /// <summary>Where the three sledges stand, side by side.</summary>
     public static Vector3 Stand(int i) { var side = Vector3.TransformNormal(Vector3.UnitX, Matrix4x4.CreateRotationY(Heads)); var at = new Vector3(-20.5f, 0, -8.6f) + side * ((i - 1) * 1.22f) + new Vector3(0, 0, .3f * (Hash(i, 33) - .5f)); return T + at with { Y = Floor(at.X, at.Z) }; }
+    /// <summary>The middle of the ramp at a piece of it, 0 at the bottom and 132 at the ice above, and as far as one likes toward the open side.</summary>
+    public static Vector3 Ramp(int i, float aside = 0) => At(Turn(i), R - Wide * .45f - aside, Rise(i) + .25f);
     // Their fronts point at the way down.
     private const float Heads = -.76f;
     private static Matrix4x4 Pose(int i) => Matrix4x4.CreateRotationY(Heads + .05f * (Hash(i, 34) - .5f)) * Matrix4x4.CreateTranslation(Stand(i));
