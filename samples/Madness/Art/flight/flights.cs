@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Fly a beat of the game without a picture and write down what the plane does, one line every few seconds.
-// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle|deck|clumsy20]     "none" lets go of the stick, "ridges" lands beside the smooth way, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does.
+// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle|deck|clumsy20]     "none" lets go of the stick, "ridges" lands beside the smooth way, "lazy" never pushes Danforth away and "slack" does not steer against him, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does.
 #:property PublishAot=false
 #:property AssemblyName=flights
 #:project ../../Game.csproj
@@ -27,16 +27,18 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
     // Beside the smooth way, over the ridges.
     if (args.Length > 2 && args[2] == "ridges" && world.Beat.Name == "shelf" && world.Role is Fly low3 && world.Tick % 60 == 0 && low3.Strip > 0 && !low3.Rests && low3.Left < 1500 && low3.Left > 1300) { var shelf = (Shelf)world.Level.Places.First(p => p is Shelf); System.Numerics.Vector3 On(float along, float over) => shelf.At(along, Shelf.Way(along) - 48, over); low3.Send(world, low3.At, On(1200, 14), On(950, 2), On(500, 2), On(30, 2)); }
     world.Cues.Clear(); var fly = world.Role as Fly; var command = journey.Guide();
+    // Whoever leaves the other man at the wheel, or lets go of it himself while they fight.
+    if (args.Contains("lazy") && fly is { Grab: > 0 }) command = command with { Held = command.Held & ~Mantis.Game.PlayerButtons.Interact }; if (args.Contains("slack") && fly is { Grab: > 0 }) command = command with { MoveX = 0, MoveY = 0 };
     // A clumsy pilot answers late and too much, wanders, and forgets that he has engines.
     if (clumsy > 0 && fly != null) { late.Enqueue(command); command = late.Count > clumsy ? late.Dequeue() : default; command = command with { MoveX = Math.Clamp(command.MoveX * 1.3 + .18 * Math.Sin(tick / 97.0 + clumsy), -1, 1), MoveY = Math.Clamp(command.MoveY + .12 * Math.Sin(tick / 131.0 + clumsy), -1, 1), Held = fly.Plane.Soft > .3f ? command.Held & ~Mantis.Game.PlayerButtons.Sprint : command.Held }; }
     journey.Tick(none && fly != null ? default : command);
-    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name is "plate" or "rub" || cue.Who == "pass" && world.Tick % 30 == 0) Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
+    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step" or "grip" or "breath") || cue.Name is "plate" or "rub" || cue.Who == "pass" && world.Tick % 30 == 0) Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost} {(fly == null ? "" : $"over {fly.Plane.Over:0.0} nose {fly.Plane.Nose:0.00} roll {fly.Plane.Roll:0.00}")}"); if (falls > 3) break; }
     if (world.Beat.Name != beat) Console.WriteLine($"{beat = world.Beat.Name}: {world.Role.GetType().Name}"); if ((fly = world.Role as Fly) == null) continue;
     var p = fly.Plane; least = Math.Min(least, p.Load.Y); most = Math.Max(most, p.Load.Y); low = Math.Min(low, p.Over); knock = Math.Max(knock, p.Knock);
     if (tick % (int)(every * 60) == 0)
     {
-        Console.WriteLine($"{tick / 60.0,6:0} {fly.Share,4:0.00} at {p.At.X,6:0} {p.At.Y,5:0} {p.At.Z,6:0} over {p.Over,5:0} v {p.Speed,4:0} up {p.Velocity.Y,5:0.0} nose {p.Nose * 57.3,4:0} roll {p.Roll * 57.3,4:0} a {p.Angle * 57.3,4:0.0} load {least,4:0.0}..{most,3:0.0} low {low,5:0} thr {p.Throttle:0.00} heat {p.Engines[0].Heat:0.00} ice {p.Ice:0.00} skis {p.Skis[0]:0.00} {p.Skis[1]:0.00} fuel {p.Fuel:0.00} wind {p.Wind.X,4:0} {p.Wind.Y,4:0.0} {p.Wind.Z,4:0} {(p.Stalled ? "STALL" : "")}{(p.Grounded ? "ground" : "")} bank {p.Bank:0.0} pull {p.Pull:0.0}");
+        Console.WriteLine($"{tick / 60.0,6:0} {fly.Share,4:0.00} at {p.At.X,6:0} {p.At.Y,5:0} {p.At.Z,6:0} over {p.Over,5:0} v {p.Speed,4:0} up {p.Velocity.Y,5:0.0} nose {p.Nose * 57.3,4:0} roll {p.Roll * 57.3,4:0} a {p.Angle * 57.3,4:0.0} load {least,4:0.0}..{most,3:0.0} low {low,5:0} thr {p.Throttle:0.00} heat {p.Engines[0].Heat:0.00} ice {p.Ice:0.00} skis {p.Skis[0]:0.00} {p.Skis[1]:0.00} fuel {p.Fuel:0.00} wind {p.Wind.X,4:0} {p.Wind.Y,4:0.0} {p.Wind.Z,4:0} {(p.Stalled ? "STALL" : "")}{(p.Grounded ? "ground" : "")} bank {p.Bank:0.0} pull {p.Pull:0.0}{(world.Find<Shoggoth>("ramp") is { } it ? $" it {Exact.Length(it.Feet - p.At),4:0} m, {fly.Racer?.Holds}" : "")}");
         (least, most, low, knock) = (9, -9, 9999, 0);
     }
 }
