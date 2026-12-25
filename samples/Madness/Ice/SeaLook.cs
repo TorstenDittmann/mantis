@@ -132,8 +132,9 @@ internal sealed class SeaLook(Sea sea)
     {
         if (!sea.Surf && sea.Crests.Count == 0) { _spray.Clear(); _shore = null; return; }
         _spray.RemoveAll(s => !sea.Crests.Any(z => MathF.Abs(z - s.Position.Z) < 2)); float x = sight.Eye.X;
-        float ours = sea.Boats.Count > 0 ? sea.Boats[0].At.Z : 0; foreach (float z in sea.Crests)
+        float ours = sea.Boats.Count > 0 ? sea.Boats[0].At.Z : 0; foreach (float crest in sea.Crests)
         {
+            float z = crest + Sea.Runs * World.Dt * (1 - sight.Blend);
             // Near the boat the water itself rises. Farther off this stands for it, up to the beach.
             float full = MathF.Max(South.Smooth(5, 11, ours - z), South.Smooth(9, 14, z - ours)) * South.Smooth(10, -8, z) * South.Smooth(Sea.Shore - .5f, Sea.Shore + 5, z); if (full > .02f) { Instance[] here = [new(Matrix4x4.CreateScale(1, full, .4f + .6f * full) * Matrix4x4.CreateTranslation(4, 0, z), Vector4.One)]; scene.Batches.Add(new(_swell!, here) { Passes = RenderPass.Color, Id = "surf" }); scene.Batches.Add(new(_foam!, here) { Passes = RenderPass.Color, Id = "surf_foam" }); }
             var spray = _spray.Find(s => MathF.Abs(s.Position.Z - z) < 2); if (spray == null) { if (z > 7) continue; _spray.Add(spray = new(Crest, (uint)_spray.Count + 81, new(x, .6f, z), sight.Seconds)); }
@@ -154,20 +155,21 @@ internal sealed class SeaLook(Sea sea)
         for (int k = 0; k < 4; k++) if (plates[k].Count > 0) scene.Batches.Add(new(_plates[k], [.. plates[k]]) { Id = "ice_plates" });
         Spray(scene, sight);
         // Crumbs of ice swim along every edge that is near.
-        var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float Level(Vector3 p) { var key = ((int)MathF.Floor(p.X * .8f), (int)MathF.Floor(p.Z * .8f)); if (!levels.TryGetValue(key, out float h)) levels[key] = h = sea.Height(new((key.Item1 + .5f) / .8f, 0, (key.Item2 + .5f) / .8f)); return h; }
+        var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float blend = sight.Blend; float Post(int i, int j) { if (!levels.TryGetValue((i, j), out float h)) levels[(i, j)] = h = sea.Height(new(i / .8f, 0, j / .8f), blend); return h; }
+        float Level(Vector3 p) { float u = p.X * .8f, v = p.Z * .8f; int i = (int)MathF.Floor(u), j = (int)MathF.Floor(v); return float.Lerp(float.Lerp(Post(i, j), Post(i + 1, j), u - i), float.Lerp(Post(i, j + 1), Post(i + 1, j + 1), u - i), v - j); }
         foreach (var cake in _cakes)
         {
             var (at, turned) = cake.Floe.Place(sight.Blend); if (Vector3.Distance(at, sight.Eye) - cake.Floe.Radius > 16) continue; var x = Vector3.Transform(Vector3.UnitX, turned); float yaw = MathF.Atan2(-x.Z, x.X); var (sin, cos) = MathF.SinCos(yaw);
             foreach (var (p, size, turn, kind) in cake.Crumbs) { var q = new Vector3(at.X + p.X * cos + p.Y * sin, 0, at.Z - p.X * sin + p.Y * cos); float far = Vector2.Distance(new(q.X, q.Z), new(sight.Eye.X, sight.Eye.Z)); if (far > 16 || far > 7 && size < .035f || Inside(q)) continue; q.Y = Level(q) - size * .12f; crumbs[kind].Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(turn * 5) * Matrix4x4.CreateRotationY(turn + yaw) * Matrix4x4.CreateTranslation(q), Loose)); }
         }
         for (int k = 0; k < 4; k++) if (crumbs[k].Count > 0) scene.Batches.Add(new(_crumb[k], [.. crumbs[k]]) { Passes = RenderPass.Color, Id = "ice_crumb" });
-        bool Inside(Vector3 p) { foreach (var boat in sea.Boats) { var l = boat.In(p with { Y = boat.At.Y }); if (MathF.Abs(l.Z) < Whaleboat.Long / 2 && MathF.Abs(l.X) < Whaleboat.Beam(l.Z / Whaleboat.Long * 2) + .05f) return true; } return false; }
+        bool Inside(Vector3 p) { foreach (var boat in sea.Boats) { var l = boat.In(p with { Y = boat.At.Y }, blend); if (MathF.Abs(l.Z) < Whaleboat.Long / 2 && MathF.Abs(l.X) < Whaleboat.Beam(l.Z / Whaleboat.Long * 2) + .05f) return true; } return false; }
         // Brash bobs, and makes way for a hull.
         var bits = new List<Instance>[] { [], [], [], [], [], [], [], [] };
         foreach (var (at, size, turn, kind) in _brash)
         {
-            var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 40 * 40 || far < 60 * 60 && size > .5f) { p.Y = sea.Height(p); if (far < 16 * 16) tilt = (sea.Height(p + new Vector3(.4f, 0, 0)) - p.Y) * 2; }
-            foreach (var boat in sea.Boats) { var local = boat.In(p with { Y = boat.At.Y }); float l = local.Z / (Whaleboat.Long / 2 + size), w = Whaleboat.Beam(Math.Clamp(l, -1, 1)) + size * .5f + .04f; if (MathF.Abs(l) > 1 || MathF.Abs(local.X) > w) continue; var side = boat.Out(new(local.X < 0 ? -w : w, 0, local.Z)); (p.X, p.Z) = (side.X, side.Z); }
+            var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 40 * 40 || far < 60 * 60 && size > .5f) { p.Y = sea.Height(p, blend); if (far < 16 * 16) tilt = (sea.Height(p + new Vector3(.4f, 0, 0), blend) - p.Y) * 2; }
+            foreach (var boat in sea.Boats) { var local = boat.In(p with { Y = boat.At.Y }, blend); float l = local.Z / (Whaleboat.Long / 2 + size), w = Whaleboat.Beam(Math.Clamp(l, -1, 1)) + size * .5f + .04f; if (MathF.Abs(l) > 1 || MathF.Abs(local.X) > w) continue; var side = boat.Out(new(local.X < 0 ? -w : w, 0, local.Z), blend); (p.X, p.Z) = (side.X, side.Z); }
             bits[far < 14 * 14 ? kind + 4 : kind].Add(new(Matrix4x4.CreateScale(size, size * .8f, size) * Matrix4x4.CreateRotationZ(tilt + .3f * MathF.Sin(turn * 7)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(p + new Vector3(0, -.03f * size, 0)), Loose));
         }
         for (int k = 0; k < 8; k++) if (bits[k].Count > 0) scene.Batches.Add(new(k < 4 ? _bits[k] : _close[k - 4], [.. bits[k]]) { Id = "ice_brash" });
