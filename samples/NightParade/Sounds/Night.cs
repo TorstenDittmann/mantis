@@ -34,16 +34,20 @@ internal sealed class Night
         void To(ref float now, float want) => now += (want - now) * (want < now ? .03f : .0022f);
         // Whoever cannot be seen on the mill road is noticed by the crickets.
         if (w.Walker.Here) far = MathF.Min(far, 11);
-        To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
-        _wilds.Tick(w, _insects); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
+        // They know before you do that it has not gone. A second and a half before the roof takes its weight they stop.
+        if (w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && w.SmellTicks > 915) far = 0;
+        // In the litter they come back sooner and closer than anywhere else, so that one believes them.
+        bool gone = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && far > 9; if (gone) { _insects += (2.4f - _insects) * .006f; _bells += (2.2f - _bells) * .005f; }
+        else { To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); } To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
+        _wilds.Tick(w, MathF.Min(1, _insects)); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }
         if (calm && wild && --_tree <= 0) { _tree = _dice.Next(900, 2100); Now.Add(("trunk", Around(w, 14, 34, 9), _dice.Range(.5f, 1))); }
         if (wild && --_twig <= 0) { _twig = _dice.Next(500, 1300); if (calm || w.Hunter.Seated) Now.Add(("twig", Around(w, 7, 18, 0), _dice.Range(.4f, 1))); }
         if (dark && calm && autumn && --_stag <= 0) { _stag = _dice.Next(3000, 6000); Now.Add(("stag", Around(w, 120, 190, 10), 1)); }
         // In the litter: the boards answer to every breath one takes, and one hears oneself.
-        if (w.Hunter.Seated && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }
+        if (w.Hunter.Seated && w.Chapter == Chapter.Litter && --_creak <= 0) { _creak = _dice.Next(170, 420); if (w.Smell != ProjectGame.Nose.Looks) Now.Add(("litter-creak", Around(w, .7f, 1, _dice.Range(-.6f, .4f)), _dice.Range(.3f, .8f))); }
         bool held = w.Hunter.Seated && w.Smell == ProjectGame.Nose.Looks;
-        To2(ref _self, !w.Hunter.Seated ? 0 : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
+        To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
     }
 
@@ -65,7 +69,7 @@ internal sealed class Night
         if (Yokai.Teahouse.Living(w) is { Mood: not (Yokai.SpiritMood.Out or Yokai.SpiritMood.Gone or Yokai.SpiritMood.Fallen) } spirit) At("bed_flame", spirit.Heart, .15f + .8f * spirit.Glow, 1.8f, 30);
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
         Bed("self_breath", .5f * _self);
-        bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
+        bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated && w.Chapter == Chapter.Litter) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
         if (w.Hunter.Health < 40 && w.Hunter.Act != Act.Down) Bed("self_hurt", .5f);
     }
 }

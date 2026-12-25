@@ -515,7 +515,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Embers, 1.3f);
+            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Ground.On(Embers, .3f), 1.3f);
             Ape.IntoTheTrees(); Mark();
         }
         else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }

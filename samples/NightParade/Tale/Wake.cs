@@ -80,7 +80,7 @@ internal sealed class Wake : Hunt
         t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 300; }; c.Sits = false; w.Speak("“Is it dead?”", 100000); n.Asked = true;
         // Whoever goes on without a word has answered too.
         yield return () => { c.Look = w.Hunter.Feet; if (n.Answer == "" && Far(w.Hunter.Feet, spot) > 15) Answer(w, "silent"); return n.Answer != ""; };
-        t = 0; yield return () => ++t > 330; c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("breath", at, .7f); w.Dog.Leave();
+        t = 0; yield return () => ++t > 330; c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("blow", at, 1); w.Dog.Leave();
         t = 0; yield return () => ++t > 80; c.Look = w.Hunter.Feet; if (Far(w.Hunter.Feet, spot) < 12) w.Speak("“I can not come in with you,” she says. “I am supposed to be crying.”", 300);
         t = 0; yield return () => { if (Far(w.Hunter.Feet, spot) < 8) c.Look = w.Hunter.Feet; return Far(w.Hunter.Feet, spot) > 22; };
     }
