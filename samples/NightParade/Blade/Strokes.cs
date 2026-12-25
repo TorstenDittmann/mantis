@@ -129,6 +129,31 @@ internal static class Strokes
     }
 }
 
+/// <summary>
+/// What only the picture adds to the sword and the hands. A movement that begins must not take it away from one tick to the next, or arms and steel jump, so each of these goes there in a few ticks.
+/// </summary>
+/// <param name="Free">How much of breath, steps and turns is seen in the sword: nothing while it cuts.</param>
+/// <param name="Falls">The hands come down from above the head.</param>
+/// <param name="Wring">How hard the fingers hold.</param>
+/// <param name="Flesh">How much the sword lies where the skin of a face really is.</param>
+/// <param name="Roll">How far the head goes with a blow, positive to the right.</param>
+internal readonly record struct Poise(float Free, float Falls, float Wring, float Flesh, float Roll)
+{
+    public static readonly Poise Rests = new(1, 0, .25f, 0, 0);
+    public static Poise Between(in Poise a, in Poise b, float t) => new(Mix(a.Free, b.Free, t), Mix(a.Falls, b.Falls, t), Mix(a.Wring, b.Wring, t), Mix(a.Flesh, b.Flesh, t), Mix(a.Roll, b.Roll, t));
+    private static float To(float at, float to, float step) => at < to ? MathF.Min(to, at + step) : MathF.Max(to, at - step);
+
+    /// <summary>One tick later.</summary>
+    public Poise After(Hunter h)
+    {
+        bool still = h.Act is Act.Draw or Act.Cut or Act.Down or Act.Stuck, falls = h.Way == Way.Down && (h.Act == Act.Cut || h.Act == Act.Draw && h.Ticks > 5 && !h.Heavy);
+        float side = h.Way switch { Way.Right => 1, Way.Left => -1, _ => 0 } * (h.Heavy ? 1.6f : 1);
+        return new(To(Free, still ? 0 : 1, still ? 1 / 6f : 1 / 16f), To(Falls, falls ? 1 : 0, falls ? .40f : .12f),
+            To(Wring, h.Act is Act.Cut or Act.Stuck || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f, .20f), h.Inside ? 1 : MathF.Max(0, Flesh - .25f),
+            h.Act switch { Act.Draw => Mix(Roll, -.35f * side, .28f), Act.Cut => To(Roll, side, .20f * (h.Heavy ? 1.6f : 1)), _ => Roll * .82f });
+    }
+}
+
 /// <summary>How the body moves under the sword: steps, a lean, and a sword that comes a little late when you turn. The rules never read it.</summary>
 internal sealed class Gait
 {

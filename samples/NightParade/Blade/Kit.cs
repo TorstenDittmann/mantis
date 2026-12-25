@@ -43,17 +43,19 @@ internal static class Kit
 
     public static (string Name, Mesh Mesh)[] Katana { get; } = Things("blade_katana");
     public static (string Name, Mesh Mesh)[] Scabbard { get; } = Things("blade_scabbard");
+    /// <summary>The first and the last of the steps in which a blade is shortened, two centimetres each.</summary>
+    public const int Least = 6, Most = 43;
     private static readonly Dictionary<int, (string Name, Mesh Mesh)[]> Ends = [];
     /// <summary>The katana as it is in something: what lies further from the hand than this is not there. In steps of two centimetres.</summary>
     public static (string Name, Mesh Mesh)[] Sunk(float seen)
     {
-        int step = Math.Clamp((int)MathF.Round(seen * 50), 6, 43); if (Ends.TryGetValue(step, out var known)) return known; float end = step / 50f;
+        int step = Math.Clamp((int)MathF.Round(seen * 50), Least, Most); if (Ends.TryGetValue(step, out var known)) return known; float end = step / 50f;
         return Ends[step] = [.. Katana.Select(k => k.Name != "steel" ? k : (k.Name, new Mesh([.. k.Mesh.Vertices.Select(v => v.Position.Y <= end ? v : v with { Position = v.Position with { Y = end } })], k.Mesh.Indices) { Shading = k.Mesh.Shading }))];
     }
     /// <summary>The wound around a blade that is seen as far as this: wet lips drawn up along both sides of it, and blood on the steel. It begins inside the body, so it closes with the skin wherever that lies.</summary>
     public static Mesh Gash(float seen)
     {
-        int step = Math.Clamp((int)MathF.Round(seen * 50), 6, 43); if (Gashes.TryGetValue(step, out var known)) return known; float end = step / 50f;
+        int step = Math.Clamp((int)MathF.Round(seen * 50), Least, Most); if (Gashes.TryGetValue(step, out var known)) return known; float end = step / 50f;
         var at = Katana.First(k => k.Name == "steel").Mesh.Vertices.Select(v => v.Position).Where(p => MathF.Abs(p.Y - end) < .03f).ToList(); float back = at.Min(p => p.Z), edge = at.Max(p => p.Z), mid = (back + edge) / 2, half = (edge - back) / 2;
         var v = new List<Vertex>(); var n = new List<uint>(); float Any(int i) { float x = MathF.Sin(i * 127.1f + 9.1f) * 43758.547f; return x - MathF.Floor(x); }
         const int Round = 28; (float Y, float X, float Z)[] rows = [(-.012f, .0085f, .0060f), (-.034f, .0072f, .0050f), (-.047f, .0056f, .0034f), (-.056f, .0044f, .0022f), (-.066f, .0036f, .0014f), (-.105f, .0032f, .0008f)];
