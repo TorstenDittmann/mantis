@@ -25,7 +25,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     ];
     public override Place[] Places() => Here switch
     {
-        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
+        "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new Toy(City(49.2f, 143.6f)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
         "deep" => [new DeepWay(), new Crack(), new Fresh(1), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new IceMirror(Slab, SlabWay), new Menagerie("oldone", "dog")],
     };
@@ -154,6 +154,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
             w.Level.Add(new($"lamp-{i}", lamps.Dish(i), "Wake the lamp") { Hold = 1.2f, Reach = 3, Grip = "touch" }); w.Aim("Wake the lamps", handle: $"lamp-{i}"); yield return w.Done($"lamp-{i}"); if (i == 2) { lamps.Wake(w, 2, .5f, .22f); w.Play("grief", .5f); yield return w.After(4); break; }
             lamps.Wake(w, i, i == 0 ? 13 : 6, i == 0 ? 1 : .55f); var shades = lived[i].Select((l, k) => (Shade)w.Bring(new Shade($"shade-{i}-{k}", w.Level.Floor(City(l.X, l.V, -13)), l.Turn) { There = 1 }).Act(l.Does)).ToArray(); foreach (var shade in shades) if (shade.Doing == null) shade.Go(.8f, w.Level.Floor(shade.Feet + new Vector3(shade.Yaw > 2 ? -7 : 5, .5f, -5))); w.Say("piping", shades[^1].Head, default, .5f, "shade"); yield return w.After(2); w.Say("piping", shades[0].Head, default, .4f, "shade"); yield return w.After(i == 0 ? 11 : 4); foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); w.Beings.RemoveAll(b => b is Shade);
         }
+        // One small thing is as it was. The others come to hear it.
+        foreach (var part in Toy.Of(w).Play(w)) yield return part; w.Say("piping", Kin(w, 1).Head, default, .35f, "kin-1"); yield return w.After(2.5f);
         w.Speak(Lines11.House); w.Aim("Someone must be here", Arch); yield return w.Near(Arch, 9); w.Say("piping", w.Hero.Eye, default, 1, "hero"); yield return w.Hush(); yield return w.Near(Arch, 3.5f); w.Rest();
     }
 
