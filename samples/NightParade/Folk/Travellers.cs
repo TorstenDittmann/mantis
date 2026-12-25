@@ -75,7 +75,7 @@ internal static partial class Travellers
     }
 
     /// <summary>Before the gate of the monastery, two steps from the threshold.</summary>
-    private static readonly Vector3 Gate = new(-489.3f, 0, -144.7f);
+    private static readonly Vector3 Gate = new(-490.8f, 0, -146.2f);
 
     // The roads of the island, see Isle: 1 den to Momiji, 2 to the monastery, 3 to the mill, 4 Momiji to Amagaura, 5 to the pass, 6 to the drowned temple, 7 Amagaura to Tokowa, 8 to the roots, 9 to Yunomori, 10 to the castle, 11 up the dark mountain.
     internal static readonly Goer[] All =
