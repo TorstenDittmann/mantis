@@ -120,7 +120,7 @@ internal sealed class Fray
 
     /// <summary>How far a man can see through the snow and the mist.</summary>
     public float View { get { var air = _world.Air; float thick = Math.Clamp(MathF.Max(air.Snow, air.Mist * 1.4f) * .75f + air.Drift * .3f, 0, 1); return 60 + (8.5f - 60) * MathF.Sqrt(thick); } }
-    public bool Close(float reach) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && _world.Hero.Flat(being.Feet) < reach) return true; return false; }
+    public bool Close(float reach) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && !being.Fight.Hides && _world.Hero.Flat(being.Feet) < reach) return true; return false; }
     /// <summary>Whether the player looks toward a point.</summary>
     public bool Faces(Vector3 at, float cosine = .55f) { var way = at - _world.Hero.Eye; way.Y = 0; float far = Length(way); return far < .1f || Dot(way, Direction(_world.Hero.Yaw, 0)) > cosine * far; }
     /// <summary>Whether a point is close to the line along which the player aims.</summary>
