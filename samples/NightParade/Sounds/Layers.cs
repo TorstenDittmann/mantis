@@ -215,6 +215,9 @@ internal static class Layers
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         // The court of the castle: one takes things out of a moment that has stood still.
         On("still-arrow", new Layer("still_lets_go", .8f, 1.5f, 24) { Vary = .06f, Priority = 4 }); On("still-fingers", new Layer("still_fingers", .8f, 1.5f, 24) { Priority = 4 }); On("still-stone", new Layer("still_stone", .95f, 2, 40) { Priority = 4 }); On("stone-lands", new Layer("stone_lands", 1, 3, 60) { Priority = 5 }, new Layer("sub", .45f, 3, 24) { Dry = true });
+        // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
+        On("temple-voice", new Layer("temple_voice", .8f, 6, 90) { Clear = true, Priority = 4, Vary = .02f }); On("temple-breath", new Layer("temple_breath", 1, 7, 110) { Priority = 5, Clear = true, Hush = .35f });
+        On("temple-drum", new Layer("temple_drum", .85f, 3, 60) { Vary = .02f, Priority = 4 }); On("temple-drum-under", new Layer("temple_drum_under", .9f, 5, 80) { Vary = .02f, Priority = 4 });
         // The whale of Amagaura. Her breath goes over the whole bay, her call through the rock one stands on.
         On("whale-breath", new Layer("whale_breath", 1, 42, 620) { Dull = 1900, Vary = .03f, Priority = 4, Clear = true }); On("whale-breath-small", new Layer("whale_breath_small", 1, 34, 480) { Dull = 2300, Vary = .04f, Priority = 4, Clear = true }); On("whale-bones", new Layer("whale_bones", 1, 7, 90) { Vary = .05f });
         On("whale-call", new Layer("whale_call", 1, 34, 420) { Vary = .02f, Priority = 4, Clear = true, Hush = .45f }); On("whale-answer", new Layer("whale_answer", 1, 34, 420) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f }); On("ear-hum", new Layer("ear_hum", 1, 1.6f, 14) { Vary = 0, Clear = true });
