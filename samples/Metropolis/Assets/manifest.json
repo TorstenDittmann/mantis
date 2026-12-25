@@ -1,15 +1,15 @@
 {
   "surfaces": {
-    "bay": "Prepared/70196e85d23ed8a5cbb2521425e03369eab464607cfda5dbd2c2679f227e37bf.surface",
-    "cars": "Prepared/551711afe4611a9bf6e7fe036bd4e652ceaf2a607f0d40a18e36d15cb23b0903.surface",
-    "city": "Prepared/6befad9f870d5d2235dcdabf09febc12253d8fedf8cb3c79187206917885d95e.surface",
-    "glass": "Prepared/15a6fa1a277db1b7d3b60e632cbfa15437522b594758f9b23144451edf864e7b.surface",
-    "ground": "Prepared/32b6e5014a211c387567c8421c40eab56b6c66b191130cb7bfcedf26d43f7c3f.surface",
-    "people": "Prepared/c2dde9fb77d6c354247ce1c21d93ce4deada45087824df53128c6c1a4b95c506.surface",
-    "plain": "Prepared/07769803a64c2eb4ee2c0130acc0fd06b7365a29943d1cc413fad26258b061b3.surface",
-    "signs": "Prepared/a540e5698089e63b28b0b69233633d18c5d7962b7d8b020e271a560000536dad.surface",
-    "tower": "Prepared/b6846966e94c306918eb55702ed53ad8a927fc48e72f6c303eef420d30ace15d.surface",
-    "wall": "Prepared/ebb279d722fa1e7db73747fbd3e6a6220cb2e6bfa420d4adffdf38e134011e73.surface"
+    "bay": "Prepared/a5d6f3f6c15f6c8df01a88ab0953d6e6d7b999d06889b48e47258ab8dd5fc5f3.surface",
+    "cars": "Prepared/a8241cbfbafcd8e15b87e1756224f63c14f79e5ee487c0fc73d74dee08a62b7a.surface",
+    "city": "Prepared/284205df7c45d02f51e2b219dd58c839e9effc17f86594a0206c42ff95d164ae.surface",
+    "glass": "Prepared/d01b978a3b11f8b3cb50bb91b668584cffb4b2f93e05bdd616afdacb4254689b.surface",
+    "ground": "Prepared/d9ceeea4c9b2d92008b0c37ef811476b1de9acfe39d747fc4b52e398df6ea174.surface",
+    "people": "Prepared/c184fdc17c31e46b7311fb3983730fc77fa20b88feb18b732d11fa2e80d42990.surface",
+    "plain": "Prepared/168f24a867e1e0265d5da928dd234c5c3954a0f55323cfbc7689d9c2523c5385.surface",
+    "signs": "Prepared/401f998096495541fff8a7a47b83e9a61ff75072b251c428b48e2f247208b4ca.surface",
+    "tower": "Prepared/6663c106219accfa71df65350d7c810c91e7f30e1acfa9d31421569822afbc7a.surface",
+    "wall": "Prepared/2d9edb19d156e939b21f4242d67c265adf98a3a2ae6ea7c8f1350b9b7c347abb.surface"
   },
   "globals": {
     "dusk": [

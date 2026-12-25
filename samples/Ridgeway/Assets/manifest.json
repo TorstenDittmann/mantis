@@ -1,9 +1,9 @@
 {
   "surfaces": {
-    "ground": "Prepared/dd5785d847be38bba997135562d23d505c9aa0d22cfc2d4082f8c1b49f7fb0a5.surface",
-    "land": "Prepared/cda7bf53303947009ef40207c28aa71596c8695b4415035702f5d23fb8dec76a.surface",
-    "plant": "Prepared/92ab22c7b0fc26de80d55ffc96ba9e35643768c58b519bc7c465d9f2f89145d0.surface",
-    "shed": "Prepared/efee54326457fe706f3c14361b0a28a1875edfc04a75697466871905ef4423cc.surface"
+    "ground": "Prepared/bcb5fee0d6cf869ecf1698b5c8560d4d41c141374a890d3bc9ff239fd81cf994.surface",
+    "land": "Prepared/5460baa52b4ccbeb36fffba7c90f2c6737a5bfb75b98c71d228653188cb8a7a0.surface",
+    "plant": "Prepared/5efbf0b91b9fa4ee902801239382147e70f06da2caaee55ff90e6364e6a45b22.surface",
+    "shed": "Prepared/83d5707733887469936543fb7b569075bc7f460dfce84fe0a1e122ea45d51f26.surface"
   },
   "globals": {
     "turf": [
