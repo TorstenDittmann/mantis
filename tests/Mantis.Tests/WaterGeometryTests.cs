@@ -204,6 +204,7 @@ public sealed class WaterGeometryTests
         var geometry = new WaterGeometry(new Water(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Distance = 1);
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Sea = WaterLook.Sea with { Foam = 2 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Sea = WaterLook.Sea with { Ripple = -.1f });
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Sea = WaterLook.Sea with { Absorption = new(-1, 0, 0) });
         Assert.Throws<ArgumentOutOfRangeException>(() => geometry.Append(Look(Vector3.UnitY), 2));
     }

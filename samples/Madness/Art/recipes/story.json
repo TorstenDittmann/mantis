@@ -1,0 +1,52 @@
+{
+  "fonts": {
+    "story_text": "story/fell.woff2",
+    "story_italic": "story/fell-italic.woff2",
+    "story_hand": "story/hand.ttf",
+    "story_quick": "story/quick.ttf",
+    "story_typed": "story/typed.ttf"
+  },
+  "surfaces": {
+    "story_paper": {
+      "source": "story/paper.glsl",
+      "parameters": {
+        "leaf": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "written": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "pick": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "lies": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "textures": {
+        "marks": "2d"
+      }
+    },
+    "story_photo": { "source": "story/photo.glsl", "parameters": { "tone": [0, 0, 0, 0] }, "textures": { "plate": "color" } },
+    "story_leather": { "source": "story/leather.glsl", "parameters": { "lies": [0, 0, 0, 1] } }
+  },
+  "licenses": {
+    "story/hand.ttf": "Homemade Apple by Font Diner, Apache-2.0",
+    "story/typed.ttf": "Special Elite by Astigmatic, Apache-2.0",
+    "story/quick.ttf": "La Belle Aurore by Kimberly Geswein, OFL-1.1",
+    "story/fell.woff2": "IM Fell DW Pica by Igino Marini, OFL-1.1",
+    "story/fell-italic.woff2": "IM Fell DW Pica Italic by Igino Marini, OFL-1.1"
+  }
+}
