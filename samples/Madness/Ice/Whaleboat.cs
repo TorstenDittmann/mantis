@@ -101,6 +101,9 @@ internal sealed class Whaleboat : Adrift
             }
             if (!pulls || _jam[i] > 0 || Stroke > Drive) continue; float push = MathF.Sin(Stroke / Drive * MathF.PI) * (Hard && Wind > .02f && Pull > 0 ? 1.75f : 1.0f) * Pull * (Pull < 0 ? .7f : 1); _rigid.ApplyForce(Body, ahead * (push * mass * .74f), state.CenterOfMass + right * (side * .5f));
         }
+        // With the oars in, the men fend off with their hands and the looms, as long as there is ice beside them to push at.
+        if (Spread < .3f && MathF.Abs(Pull) > .1f && speed * Pull < 1.5f && (Side_(1) || Side_(-1))) { _rigid.ApplyForce(Body, ahead * (mass * .52f * Pull)); if (world.Tick % 52 == 0) world.Say("shove", Out3(new(world.Tick % 104 == 0 ? 1.1f : -1.1f, .4f, -1)), -ahead, .5f, Name, "ice"); }
+        bool Side_(int s) { foreach (float z in (ReadOnlySpan<float>)[-2.4f, 0, 2.4f]) { var at = Out3(new(s * 2.1f, 0, z)); foreach (var floe in _sea.Floes) if (Sea.Gap(floe, at) < .3f) return true; } return false; }
         // What was pulled out swings up and down a few times, and each time a ring runs out from it.
         for (int i = _whirls.Count - 1; i >= 0; i--) { var (at, age) = _whirls[i]; if (age % 9 == 0) _sea.Water.Ripples!.Splash(at, .55f, (age / 9 % 2 == 0 ? .30f : -.30f) * (1 - age / 54f)); if (age >= 45) _whirls.RemoveAt(i); else _whirls[i] = (at, age + 1); }
         _dipped = Stroke; _swung = Swung; Swung += (Steer - Swung) * .075f;
@@ -121,11 +124,16 @@ internal sealed class Whaleboat : Adrift
     private bool Spare(int oar) { for (int i = 0; i < 4; i++) if (i != oar && Side(i) == Side(oar) && Oars[i] && Men[i]) return true; return false; }
     public int Rowing { get { int n = 0; for (int i = 0; i < 4; i++) if (Oars[i] && Men[i]) n++; return n; } }
 
+    /// <summary>Whether ice lies where the blades would go, here or a few metres further on.</summary>
+    public bool Tight(float early = 3)
+    {
+        for (int s = -1; s <= 1; s += 2) for (float z = 1.5f; z > -2.2f - early; z -= 1.2f) { var at = Out(new(s * 3.45f, 0, z)); foreach (var floe in _sea.Floes) if (Sea.Gap(floe, at) < .25f) return true; } return false;
+    }
+
     /// <summary>Steer along the lead, as somebody who knows it.</summary>
-    public (float Pull, float Steer, bool Ship) Pilot(Vector3 toward, float early = 5)
+    public (float Pull, float Steer, bool Ship) Pilot(Vector3 toward, float early = 3)
     {
         var way = toward - At; float turn = MathF.Atan2(way.X, -way.Z) - Yaw; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float spin = -_rigid[Body].AngularVelocity.Y;
-        var here = South.Find(At.X, At.Z); var next = South.Ahead(At, early); float half = MathF.Min(here.Half, MathF.Min(South.Find(next.X, next.Z).Half, South.Find(South.Ahead(At, 2).X, South.Ahead(At, 2).Z).Half));
-        return (MathF.Abs(turn) > 1.2f ? .3f : 1, Math.Clamp(turn * 2.2f - spin * 1.4f, -1, 1), half < 3.6f && Speed > 1.1f);
+        return (MathF.Abs(turn) > 1.2f ? .3f : 1, Math.Clamp(turn * 2.2f - spin * 1.4f, -1, 1), Tight(early));
     }
 }

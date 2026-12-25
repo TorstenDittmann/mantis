@@ -28,6 +28,9 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     public float Bench { get => _motion.Bench; set => _motion.Bench = value; }
     /// <summary>How much frost lies on it, from 0 to 1. A specimen in the ice begins with it.</summary>
     public float Frost { get; set; } = -1;
+    /// <summary>From 0 to 1, how far it has folded itself together from east to west, to get through something narrow.</summary>
+    public float Thin { get; set; }
+    private float _thin, _thinWas;
     /// <summary>The way of side 0, in radians clockwise from north. Its eyes and arms are numbered from there, clockwise from above.</summary>
     public double Turned { get; private set; } = yaw;
 
@@ -36,7 +39,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
 
     public override void Tick(World world)
     {
-        base.Tick(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
+        _thinWas = _thin; _thin += (Thin - _thin) * .12f; base.Tick(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
         else { double part = Math.Tau / 5, off = Yaw - Turned; off -= Math.Round(off / part) * part; Turned += Math.Round(Math.Clamp(off * .03, -.02, .02), 5); }
         Move(world);
         if (Dead && Doing == "dead" && Since == (int)(ElderActs.Falls * 60)) world.Say("slam", Feet, Vector3.UnitY, 1, Id, "body");
@@ -67,12 +70,15 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     private readonly float[] _wounds = new float[4]; private int _wound;
     private static float Mark(Vector2 at) => 1 + MathF.Floor(at.X * 254) + Math.Clamp(at.Y / 2, .01f, .98f);
 
+    // What it loses in width it gains ahead and above, in waves that run through it.
+    private static Matrix4x4 Pressed(float thin, float seconds) => thin < .001f ? Matrix4x4.Identity : Matrix4x4.CreateScale(1 - .76f * thin, 1 + thin * (.10f + .05f * MathF.Sin(seconds * 5.1f)), 1 + thin * (.45f - .12f * MathF.Sin(seconds * 5.1f)));
+
     /// <summary>Metres within which it is drawn with all its folds. Where nine lie in a heap, only the nearest need them.</summary>
     public float Fine { get; init; } = 11;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); if (_motion.Bones[0].Name == null) return; float far = Vector3.Distance(at, sight.Eye); if (far > 900) return;
         bool near = far < Fine; var pose = near ? _near ??= ElderLook.Near.CreatePose(SkinningMode.Gpu) : _far ??= ElderLook.Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count; Vector4[] data = [new(_wounds[0], _wounds[1], _wounds[2], _wounds[3])];
-        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1 + _snow)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id, Data = data };
+        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Pressed(float.Lerp(_thinWas, _thin, sight.Blend), sight.Seconds) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1 + _snow)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id, Data = data };
     }
 }

@@ -20,7 +20,7 @@ internal static class Script
     public static readonly Aside[] Passing =
     [
         new("south:floes", 9, Lines01.Bump), new("south:beach", 14, Lines01.Juno), new("south:beach", 40, Lines01.Load), new("south:barrier", 14, Lines01.Edge), new("south:camp", 3, Lines01.Top),
-        new("print:drill", 20, Lines02.Core), new("print:drill", 3, Lines02.Charge, "charge"), new("print:ridges", 25, Lines02.Bridge), new("print:slab", 3, Lines02.Lake),
+        new("print:drill", 3, Lines02.Charge, "charge"), new("print:ridges", 25, Lines02.Bridge), new("print:slab", 3, Lines02.Lake),
         new("cave:boring", 4, Lines03.Whistle),
         new("night:haul", 16, Lines04.Heavy), new("night:haul", 34, Lines04.Moved), new("night:walls", 14, Lines04.Looking), new("night:storm", 4, Lines04.Fewer),
         new("graves:traces", 30, Lines06.Prints), new("pass:climb", 12, Lines07.Poem), new("pass:gap", 16, Lines07.Weight), new("pass:city", 30, Lines07.River),
