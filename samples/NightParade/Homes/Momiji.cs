@@ -82,6 +82,7 @@ internal static class Momiji
     {
         foreach (var lot in Rows.Value) { lot.House.Solids(lot.At, plan); if (lot.House.Loft) Loft.Solids(lot.House, lot.At, plan); }
         foreach (int s in (int[])[-1, 1]) { plan.Box(On(Street.Gate, s * 2.65f), new(.34f, 4, .34f), Toward(0), Unseen); plan.Box(On(Street.Gate, s * 3.95f), new(2.2f, 1.9f, .2f), Toward(0), Unseen); }
+        plan.Box(On(Street.From - .50f, Street.Channel - .05f, -.1f), new(.55f, .50f, .62f), Toward(1), Unseen);
         foreach (float s in Street.Bridges) plan.Box(On(s, Street.Channel, -.1f), new(1.35f, .35f, 1.3f), Toward(1), Unseen); foreach (var (s, a, b) in Street.Rails) foreach (float l in (float[])[a, (a + b) / 2, b]) plan.Box(On(s, l), new(.2f, 4, .2f), Toward(0), Unseen);
         Forge.Solid(plan, 0, -1.95f, 5.5f, .2f, -.2f, 3.5f); foreach (int s in (int[])[-1, 1]) Forge.Solid(plan, s * 2.72f, -.4f, .2f, 3.1f, -.2f, 3); Forge.Solid(plan, Street.Fire.X, -1.05f, 1.35f, .95f, -.2f, 1); Forge.Solid(plan, .10f, .20f, .5f, .5f, -.2f, .64f); Forge.Solid(plan, -.72f, .1f, .95f, .3f, -.2f, .34f); Forge.Solid(plan, -.62f, 1.9f, .2f, .2f, -.2f, 3);
     }

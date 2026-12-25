@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read, _look; private int _down; private bool _ran; private Vector3 _was, _crow;
+    private int _idle, _stuck, _aside, _read, _look, _kitchen; private int _down; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -57,6 +57,8 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private PlayerCommand? Errand()
     {
         Wish = ""; if (game.Chapter != Chapter.Free || game.Reading || game.Rival != null) return null;
+        // A door stands open on the way home, and there is light in it.
+        if (Homes.Kitchen.Next(game, seed % 2 == 1) is { } door && ++_kitchen < 3000) return Far(Flat(game.Hunter.Feet), Flat(door.Stand)) > .5f ? Walk(door.Stand) : Look(door.Look, door.Id != "" && game.Offer?.Id == door.Id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         // Down the stair again, when something in the street has woken it.
         if (game.Running is not Tale.Upstairs && game.Hunter.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(game.Hunter.Feet, Homes.Loft.Foot) < 6.5f)
         {
