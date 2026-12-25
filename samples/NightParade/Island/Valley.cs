@@ -87,6 +87,17 @@ internal static class Valley
         return h;
     }
 
+    /// <summary>Stones that stand in the stream, a few together and then none for a while. The ford stays free.</summary>
+    public static IEnumerable<(Vector3 At, float Radius)> Rocks()
+    {
+        for (int i = 0; i < 46; i++)
+        {
+            float x = 41 - i * 2.05f + (SeededNoise.At(i, 1, 93) - .5f) * 1.6f; if (SeededNoise.At(i, 5, 93) < .42f) continue;
+            float side = SeededNoise.At(i, 2, 93) * 2 - 1, r = .34f + .62f * SeededNoise.At(i, 3, 93) * SeededNoise.At(i, 4, 93); var at = P(x, Stream(x) + side * (1.5f + Wide(x)));
+            if (Near(at).Off > 1.5f + r) yield return (at, r);
+        }
+    }
+
     private static Pillar[] Set()
     {
         var all = new List<Pillar>();
@@ -105,6 +116,8 @@ internal static class Valley
         foreach (var (x, z, r, tall) in ((float, float, float, float)[])[(-57, 0, 2.4f, 3.4f), (-54.5f, -2.6f, 1.6f, 2.2f), (-54, 2.4f, 1.8f, 2.6f), (-51.5f, .6f, 1.1f, 1.3f), (-60, 1.5f, 2.8f, 5),
                      // Beside the ledge.
                      (46.8f, -3.7f, 1.7f, 2.5f), (47.2f, 3.9f, 1.9f, 3.1f), (44.6f, -4.3f, 1.1f, 1.4f), (43.4f, 4.6f, 1.2f, 1.3f), (45.6f, 1.1f, .6f, .9f), (49.6f, -2.9f, 1.3f, 2.2f), (45.4f, 2.5f, .7f, .8f)]) Add(x, Stream(x) + z, r, tall, Pillar.Boulder);
+        // Those that the water has to go round.
+        foreach (var (at, r) in Rocks()) all.Add(new(at with { Y = Shape(at.X, at.Z) }, r, MathF.Max(.3f, Level(at.X) - Shape(at.X, at.Z) + .12f + r * .8f), Pillar.Boulder));
         Add(DeadEnd.X - 1.4f, DeadEnd.Z - .8f, .8f, 24, Pillar.Trunk);
         Add(Camp.X + 2.5f, Camp.Z - 1.5f, .12f, 2, Pillar.Post); Add(Camp.X - .5f, Camp.Z - 2.6f, .12f, 2, Pillar.Post);
         return [.. all];

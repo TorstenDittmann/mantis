@@ -23,7 +23,7 @@ internal static class Offering
         yield return new("road.sandals", At + new Vector3(0, .12f, 0), "Take the sandals", g => { g.Facts["sandals"] = "1"; g.Cue("cloth", At, .7f); g.Tell("They fit.", 170); }) { Reach = 2.4f };
     }
 
-    private static void Sandal(Maker m, float side) => m.Sheet(Looks.Rope, (u, v) => { float a = v * Tau_, z = (u - .5f) * .245f, w = .047f * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(u * 2 - 1), 3.5f))) * (1 + .15f * u); return new(MathF.Cos(a) * w, .011f + MathF.Sin(a) * .010f + .0022f * MathF.Sin(u * 120), z); }, 60, 14, Vector3.UnitY, (u, v) => new(u * .9f, v * .4f), (_, _) => new(1.0f, .88f, .62f, 1), (u, v, n) => Vector3.Dot(n, new(MathF.Cos(v * Tau_), MathF.Sin(v * Tau_), 0)) < 0 ? -n : n);
+    internal static void Sandal(Maker m, float side) => m.Sheet(Looks.Rope, (u, v) => { float a = v * Tau_, z = (u - .5f) * .245f, w = .047f * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(u * 2 - 1), 3.5f))) * (1 + .15f * u); return new(MathF.Cos(a) * w, .011f + MathF.Sin(a) * .010f + .0022f * MathF.Sin(u * 120), z); }, 60, 14, Vector3.UnitY, (u, v) => new(u * .9f, v * .4f), (_, _) => new(1.0f, .88f, .62f, 1), (u, v, n) => Vector3.Dot(n, new(MathF.Cos(v * Tau_), MathF.Sin(v * Tau_), 0)) < 0 ? -n : n);
     private const float Tau_ = MathF.Tau;
     private static readonly House Goods = new("offering", (m, fine, _) =>
     {

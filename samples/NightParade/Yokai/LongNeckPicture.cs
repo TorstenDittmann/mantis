@@ -12,22 +12,26 @@ internal sealed class LongNeckPicture
 {
     private const int Rings = 65, Around = 28; private const float Gap = .05f;
     /// <summary>Half of its width and of its depth where it meets the head.</summary>
-    public const float Wide = .054f, Deep = .050f;
+    public const float Wide = .054f, Deep = .055f;
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
-    private static ShaderMaterial Skin => field ??= Files.Surface("yokai_neck").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.38f, .21f, .15f), ScatterDepth = .0030f }, new MaterialState { Blend = MaterialBlend.Opaque });
-    private static SkinnedModel Piece => field ??= Build(2); private static SkinnedModel Plain => field ??= Build(1);
+    private static ShaderMaterial Skin => field ??= Files.Surface("yokai_neck").CreateMaterial(new PbrMaterial(Vector4.One, 0, .62f) { Scatter = new(.16f, .07f, .045f), ScatterDepth = .0022f }, new MaterialState { Blend = MaterialBlend.Opaque });
+    private static SkinnedModel Piece => field ??= Build(2, false); private static SkinnedModel Plain => field ??= Build(1, false);
+    // The first piece comes out of the skin of the head, near and far.
+    private static SkinnedModel Nape => field ??= Build(2, true); private static SkinnedModel NapePlain => field ??= Build(1, true);
     private readonly List<SkinPose> _near = [], _far = []; private readonly Joint[] _bones = new Joint[Rings];
 
     // The throat is in front. Two tendons run from behind the ears down to the pit of the throat, and between them stands the windpipe.
-    private static (Vector3 At, float Tendon) Skin_(float a, float y)
+    private static (Vector3 At, float Tendon) Skin_(float a, float y, bool top)
     {
         var (s, c) = SinCos(a); float turn = Tau * y / ((Rings - 1) * Gap), side = Abs(a), at = 1.02f + .34f * Sin(turn) + .10f * Sin(3 * turn), tendon = Exp(-Pow((side - at) / .20f, 2)), pipe = Exp(-Pow(a / .34f, 2)), pit = Exp(-Pow((side - at + .42f) / .20f, 2)), nape = Exp(-Pow((side - 2.75f) / .30f, 2));
-        float r = 1 + .12f * tendon + .10f * pipe - .09f * pit + .09f * nape; return (new(s * Wide * r, y, c * Deep * r), tendon);
+        float r = 1 + .17f * tendon + .14f * pipe - .13f * pit + .10f * nape; var at_ = new Vector3(s * Wide * r, y, c * Deep * r); if (!top) return (at_, tendon);
+        // The skin of the head ends in a ring of eight centimetres, two and a half below this point. The neck begins inside it and comes through it.
+        float ring = .0395f * (.90f + .125f * Smooth(.004f, .021f, y)), grown = Smooth(.020f, .17f, y); return (Vector3.Lerp(new(s * ring, y, c * ring), at_, grown), tendon * grown);
     }
-    private static SkinnedModel Build(int fine)
+    private static SkinnedModel Build(int fine, bool top)
     {
-        var flesh = new Flesh(); const float all = (Rings - 1) * Gap;
-        flesh.Sheet(Around * fine, (Rings - 1) * fine, (u, v) => Skin_((u - .5f) * Tau, v * all).At, (_, v) => { float t = v * (Rings - 1); int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (u, v, _) => new(u - .5f, v * all, Skin_((u - .5f) * Tau, v * all).Tendon, 1), (u, v) => new(u, v));
+        var flesh = new Flesh(); const float all = (Rings - 1) * Gap; float Y(float v) => top ? all * MathF.Pow(v, 1.6f) : all * v;
+        flesh.Sheet(Around * fine, (Rings - 1) * fine, (u, v) => Skin_((u - .5f) * Tau, Y(v), top).At, (_, v) => { float t = Y(v) / Gap; int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (u, v, _) => new(u - .5f, Y(v), Skin_((u - .5f) * Tau, Y(v), top).Tendon, 1), (u, v) => new(u, v));
         (Vector3 At, Quaternion Turn)[] bind = [.. Enumerable.Range(0, Rings).Select(i => (new Vector3(0, i * Gap, 0), Quaternion.Identity))];
         return new([flesh.Part("neck", Skin, bind)], [.. bind.Select((b, i) => new Joint($"n{i}", -1, b.At, b.Turn, Vector3.One))], []);
     }
@@ -57,10 +61,10 @@ internal sealed class LongNeckPicture
         int piece = 0;
         for (int from = 0; from < n - 1; from += Rings - 1, piece++)
         {
-            var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
+            var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((poses.Count == 0 ? near ? Nape : NapePlain : near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .58f + .24f * Smooth(0, .075f, s) + .18f * Smooth(.06f, .30f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
             poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));

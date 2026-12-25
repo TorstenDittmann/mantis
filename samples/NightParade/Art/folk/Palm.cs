@@ -10,7 +10,7 @@ sealed class Palm
 {
     static readonly (Vector3 At, float Fan, float Drop, float A, float B, float C, float Thick)[] Fingers =
     [
-        (V(-.021f, -.010f, -.024f), -38, -18, .044f, .034f, .027f, .0112f), (V(-.0275f, .003f, -.092f), -6, 0, .045f, .027f, .0215f, .0090f), (V(-.0060f, .006f, -.0955f), -1, 0, .050f, .031f, .0225f, .0092f), (V(.0150f, .004f, -.0895f), 4, 0, .046f, .029f, .0225f, .0087f), (V(.0335f, -.001f, -.0800f), 11, 0, .036f, .021f, .0200f, .0077f),
+        (V(-.021f, -.010f, -.024f), -38, -18, .044f, .034f, .027f, .0099f), (V(-.0275f, .003f, -.092f), -6, 0, .045f, .027f, .0225f, .0077f), (V(-.0060f, .006f, -.0955f), -1, 0, .050f, .031f, .0235f, .0079f), (V(.0150f, .004f, -.0895f), 4, 0, .046f, .029f, .0235f, .0075f), (V(.0335f, -.001f, -.0800f), 11, 0, .036f, .021f, .0205f, .0066f),
     ];
     readonly Vector3[][] _p = new Vector3[5][]; readonly Vector3[][] _way = new Vector3[5][], _up = new Vector3[5][]; readonly Vector3 _elbow;
 
@@ -35,8 +35,8 @@ sealed class Palm
         for (int f = 0; f < 5; f++)
         {
             var p = _p[f]; var w = _way[f]; var u = _up[f]; float r = Fingers[f].Thick, soft = f == 0 ? .008f : .005f;
-            c.Ball(p[0] + u[0] * .0018f, r * 1.14f, .006f); c.Cone(p[0], p[1], r * .98f, r * .90f, soft); c.Muscle(p[0] - u[0] * r * .30f, p[1] - u[0] * r * .22f, r * .82f, .004f, ends: .5f); c.Ball(p[1] + u[0] * .0008f, r * 1.08f, .004f); c.Cone(p[1], p[2], r * .92f, r * .84f, .003f); c.Muscle(p[1] - u[1] * r * .28f, p[2] - u[1] * r * .20f, r * .74f, .003f, ends: .5f); c.Ball(p[2] + u[1] * .0005f, r * .97f, .003f);
-            c.Cone(p[2], p[3] - w[2] * r * .74f, r * .86f, r * .76f, .003f); c.Add(new Egg(Vector3.Lerp(p[2], p[3], .60f) - u[2] * r * .22f, V(r * .80f, r * .66f, r * 1.25f), Look(w[2], u[2])), .004f);
+            c.Ball(p[0] + u[0] * .0018f, r * 1.14f, .006f); c.Cone(p[0], p[1], r * .98f, r * .90f, soft); c.Muscle(p[0] - u[0] * r * .30f, p[1] - u[0] * r * .22f, r * .82f, .004f, ends: .5f); c.Ball(p[1] + u[0] * .0008f, r * 1.08f, .004f); c.Cone(p[1], p[2], r * .90f, r * .80f, .003f); c.Muscle(p[1] - u[1] * r * .28f, p[2] - u[1] * r * .20f, r * .74f, .003f, ends: .5f); c.Ball(p[2] + u[1] * .0005f, r * .97f, .003f);
+            c.Cone(p[2], p[3] - w[2] * r * .62f, r * .80f, r * .60f, .003f); c.Add(new Egg(Vector3.Lerp(p[2], p[3], .60f) - u[2] * r * .22f, V(r * .66f, r * .55f, r * 1.30f), Look(w[2], u[2])), .004f);
             var bed = Vector3.Lerp(p[2], p[3], .66f) + u[2] * r * .60f; var at = Look(Vector3.Normalize(w[2] - u[2] * .10f), u[2]); c.Cut(new Egg(bed + u[2] * .0008f, V(r * .72f, .0006f, r * .84f), at), .0018f); c.Add(new Egg(bed + w[2] * r * .04f - u[2] * .0007f, V(r * .66f, .0011f, r * .84f), at), .0007f);
             for (int k = 1; k < 3; k++) { if (f == 0 && k == 2) continue; var side = Vector3.Normalize(Vector3.Cross(w[k], u[k])); var mid = Vector3.Normalize(u[k - 1] + u[k]); for (int j = -2; j <= 2; j++) { var m = p[k] + w[k] * (j * .0019f) + mid * r * 1.02f; c.Line(-.0009f, .0012f, m - side * r * .6f - mid * r * .20f, m + w[k] * .0005f * j, m + side * r * .6f - mid * r * .20f); } var l = p[k] - mid * r * .86f; c.Line(-.0011f, .0020f, l - side * r * .75f + mid * r * .3f, l, l + side * r * .75f + mid * r * .3f); }
             // Sinews from the wrist to the knuckles.

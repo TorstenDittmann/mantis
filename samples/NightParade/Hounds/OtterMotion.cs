@@ -121,6 +121,9 @@ internal sealed class OtterMotion
     public Matrix4x4 Hand(int side, float blend) => At(Arm + side * 4 + 2, new(0, .020f, -.010f), blend);
     /// <summary>The top of its head, for a hat. Y goes up, -Z ahead.</summary>
     public Matrix4x4 Crown(float blend) => At(Skull, default, blend, new Vector3(0, .5895f, -.030f));
+    /// <summary>The piece it eats, with its own Z along the piece. It gets shorter from the end that is in the mouth.</summary>
+    /// <param name="length">How long the piece was, and <paramref name="left"/> how much of it is left.</param>
+    public Matrix4x4 Food(float blend, float length, float left = 1) => Matrix4x4.CreateScale(1, 1, left) * Matrix4x4.CreateTranslation(0, 0, -length * left * .5f) * Matrix4x4.CreateRotationX(-.42f) * At(Skull, default, blend, new Vector3(0, .5235f, -.1130f));
     private Matrix4x4 At(int bone, Vector3 off, float blend, Vector3? bind = null)
     {
         var (a, b) = (Before[bone], Bones[bone]); var turn = Quaternion.Slerp(a.Rotation, b.Rotation, blend); var at = Vector3.Lerp(a.Translation, b.Translation, blend);

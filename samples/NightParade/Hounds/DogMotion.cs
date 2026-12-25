@@ -41,9 +41,9 @@ internal struct DogPose
         {
             case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
+            // It lies in the fork of a tree: the forelegs and the head hang down, the ears are flat, the tail is under the belly, and it trembles. When it whines, the nose comes up.
+            case "taken": { float cry = Smooth(.9f, 1.15f, t) * (1 - Smooth(1.7f, 2.2f, t)); p.Heart = -.295f; p.Loin = .02f; p.Rump = .10f; p.Fore = .13f + .02f * Sin(beat * 1.1f); p.Hind = .19f; p.HindFlat = 1; p.Apart = .025f; p.Neck = -.42f + .75f * cry; p.Nose = -.95f + 1.0f * cry; p.Tilt = .16f * (1 - cry); p.Look = .30f * Sin(own * 9) * (1 - cry); p.Jaw = .10f * cry; p.Ears = 1.1f; p.Tail = -.6f; p.Wag = 0; p.Shake = .7f; break; }
             case "sleep": p.Heart = -.308f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .03f; p.Curl = .22f; p.Neck = -.16f; p.Nose = -.10f; p.Tilt = .22f; p.Look = .25f; p.Shut = 1; p.Ears = .35f; p.Tail = .85f; p.Wag = 0; break;
-            // Hung up in the fork of a tree: flat on its belly, the head low, the ears laid back, and it trembles.
-            case "caught": { float cry = Smooth(.55f, .8f, Sin(t * 2.69f - 1.2f)); p = Of("lie", t, own); p.Heart = -.315f; p.Neck = -.30f + .34f * cry; p.Nose = -.34f + .30f * cry; p.Look = .10f * Sin(beat * .7f); p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = .30f; p.Jaw = .10f * cry; p.Shut = .30f * (1 - cry); break; }
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":
                 p.Heart = -.045f; p.Rise = -.26f; p.Loin = .02f; p.Neck = -.74f + .05f * Sin(beat * 2.3f); p.Nose = -.92f + .07f * Sin(beat * 13) * Smooth(-.2f, .5f, Sin(beat * 2.1f));
@@ -130,7 +130,7 @@ internal sealed class DogMotion(int seed = 0)
         _speed += (pace - _speed) * (jumped ? 1 : .18f); _pull += (Math.Clamp((_speed - was) * 60, -14, 14) - _pull) * .15f; if (jumped) _pull = 0;
         _turn += (Math.Clamp(turned * 60, -5, 5) - _turn) * .15f; _go += ((pace > .08f ? 1 : 0) - _go) * .16f;
 
-        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl" or "caught"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
+        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
         var want = DogPose.Of(act, it.Since / 60f, _own);
         if (act is null or "sit" or "lie" or "listen")
         {

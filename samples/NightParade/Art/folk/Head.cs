@@ -93,23 +93,25 @@ static class Head
 
     public static void Both(Action<float> side) { side(1); side(-1); }
 
+    /// <summary>How much further up the holes of a short nose are.</summary>
+    public static float Short => Who.Is.Moved(new(0, -38, 14)).Y + 38 + .7f * Max(0, Who.Is.Lift);
     static void Nose(Clay c)
     {
-        var who = Who.Is; float w = who.NoseWide, t = who.Tip, l = who.Lift, b = who.Bridge;
-        c.Add(new Tube([K(0, 10, -3.2f + b * .6f, 4.8f), K(0, 0, -2.4f + b, 4.4f), K(0, -12, 1 + b, 4.5f), K(0, -24 + l * .5f, 5.2f + b * .6f, 4.9f), K(0, -34 + l, 8.6f + b * .2f, 5.2f * t)], 12), .014f);
-        c.Add(E(0, -37.6f + l, 11, 6 * t, 5.4f * t, 6), .010f);
+        var who = Who.Is; float w = who.NoseWide, t = who.Tip, l = who.Lift, b = who.Bridge, u = Short; // a short nose has its holes further up
+        c.Add(new Tube([K(0, 10, -3.2f + b * .6f, 4.8f), K(0, 0, -2.4f + b, 4.4f), K(0, -12, 1 + b, 4.5f), K(0, -24 + l * .5f, 5.2f + b * .6f, 4.9f), K(0, -34 + u * .5f + l, 8.6f + b * .2f, 5.2f * t)], 12), .014f);
+        c.Add(E(0, -37.6f + u * .7f + l * .6f, 11, 6 * t, 5.4f * t, 6), .010f);
         Both(s =>
         {
-            c.Add(E(s * 3 * t, -38 + l, 11.4f, 4 * t, 4 * t, 4.4f), .006f);
+            c.Add(E(s * 3 * t, -38 + u * .8f + l * .5f, 11.4f, 4 * t, 4 * t, 4.4f), .006f);
             // The wing is a lip of flesh that curls around the hole.
-            c.Add(new Tube([K(s * w * 5.6f, -37.4f, 10, 3.1f), K(s * w * 10.4f, -38, 7, 3.3f), K(s * w * 12.8f, -41.2f, 4.6f, 3.3f), K(s * w * 11, -44.8f, 5, 2.5f), K(s * w * 7.8f, -46, 6.6f, 1.7f)], 4), .0060f);
+            c.Add(new Tube([K(s * w * 5.6f, -37.4f + u, 10, 3.1f), K(s * w * 10.4f, -38 + u, 7, 3.3f), K(s * w * 12.8f, -41.2f + u, 4.6f, 3.3f), K(s * w * 11, -44.8f + u, 5, 2.5f), K(s * w * 7.8f, -46 + u, 6.6f, 1.7f)], 4), .0060f);
         });
-        c.Add(new Tube([K(0, -42 + l * .8f, 12.8f, 2.4f), K(0, -45.4f, 9.4f, 2.3f), K(0, -47.8f, 6.8f, 3.2f)], 3), .0045f);
+        c.Add(new Tube([K(0, -42 + u + l * .2f, 12.8f, 2.4f), K(0, -45.4f + u, 9.4f, 2.3f), K(0, -47.8f + u, 6.8f, 3.2f)], 3), .0045f);
         Both(s =>
         {
             // It sets itself off from the cheek.
-            Fold(c, .9f, 2.2f, 0, Vector3.UnitY, [Front(c, s * w * 10, -32), Front(c, s * w * 14.4f, -35.5f), Front(c, s * w * 16.8f, -41), Front(c, s * w * 15.2f, -46)]);
-            c.Cut(new Tube([K(s * w * 6, -48, 8, 1.9f), K(s * w * 6.2f, -43.6f, 8, 2.3f), K(s * w * 5, -37, 4.4f, 2.5f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .8f), .0024f);
+            Fold(c, .9f, 2.2f, 0, Vector3.UnitY, [Front(c, s * w * 10, -32 + u), Front(c, s * w * 14.4f, -35.5f + u), Front(c, s * w * 16.8f, -41 + u), Front(c, s * w * 15.2f, -46 + u)]);
+            c.Cut(new Tube([K(s * w * 6, -48 + u, 8, 1.9f), K(s * w * 6.2f, -43.6f + u, 8, 2.3f), K(s * w * 5, -37 + u, 4.4f, 2.5f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .8f), .0024f);
         });
     }
 

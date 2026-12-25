@@ -37,6 +37,7 @@ void surface(inout Surface s, SurfaceInput i) {
     horn = mix(horn, vec3(.075, .048, .030), smoothstep(.955, .985, mark) * .8);
     c = mix(c, horn, nail);
     slope += vec2(ridge * .06 * near * nail, 0.);
+    c.b += .33 * max(0., c.g - c.b); // the bake is too yellow in the sun
     s.baseColor = c * mix(vec3(.72, .52, .45), vec3(1.), smoothstep(0., .75, open));
     s.normal = bent(i.normal, i.position, uv, slope);
     s.roughness = mix(.56 - .10 * red + .10 * (mid - .5), .30, nail);

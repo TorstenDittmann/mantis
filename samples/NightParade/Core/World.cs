@@ -85,7 +85,7 @@ public sealed partial class ProjectGame
             Here = here;
         }
         Walker.Tick(this);
-        Offer = Rival != null ? null : Reach() ?? Walker.Offer(this);
+        Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
@@ -96,13 +96,13 @@ public sealed partial class ProjectGame
         Handle? best = null; float near = .8f;
         void Try(Handle h)
         {
-            var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);
         }
         if (Here != null) foreach (var h in Here.Plan.Handles) Try(h);
-        foreach (var h in Tale.Offering.Handles(this)) Try(h);
+        foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h);
         if (Here?.Id == "momiji") foreach (var h in Tale.Town.Handles(this)) Try(h);
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
@@ -117,7 +117,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null)
         {
-            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; Open(next.Steps[0].Name); }
+            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; string from = Fact("rest." + next.Id); Facts.Remove("rest." + next.Id); Open(from == "" ? next.Steps[0].Name : from); }
             return;
         }
         Running.Tick(this);
@@ -143,6 +143,15 @@ public sealed partial class ProjectGame
         if (Profile.Enabled && Stage == Stage.Play) Save();
     }
 
+    /// <summary>A contract makes room for another and lies down until it is ready again. Then it goes on with this step.</summary>
+    internal void Rest(string step)
+    {
+        if (Running == null) return;
+        Facts.Remove("hunt." + Running.Id); Facts["rest." + Running.Id] = step;
+        Running.Clear(this); Running = null; _story = null; _check = Spot();
+        if (Profile.Enabled) Save();
+    }
+
     /// <summary>A contract ends. What was done stays known on the whole island.</summary>
     internal void Finish(Verdict verdict)
     {
@@ -166,11 +175,11 @@ public sealed partial class ProjectGame
         {
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
-            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
             // read:LEAF opens the scroll, with a few things in it.
-            case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.sign.wheel"], Facts["mill.name"]) = ("signs", "1", "1", "1", "kappa"); } else Facts["hunt.mill"] = "settled"; break;
+            case "read": at = Isle.Of("momiji").At + new Vector3(30, 0, 60); foreach (string id in new[] { "litter", "den", "ridge", "lanterns", "momiji", "mill" }) Facts["seen." + id] = "1"; (Facts["hunt.ape"], Facts["ape.name"]) = ("bound", "Hihi"); if (words[1] == "1") (Facts["mill.terms"], Facts["asked.genzo"], Facts["asked.tadasuke"], Facts["asked.kichi"], Facts["asked.gonta"]) = ("quiet", "1", "1", "1", "1");  else if (words[1] == "0") { contract = "mill"; (Facts["hunt.mill"], Facts["mill.sign.steps"], Facts["mill.sign.gift"], Facts["mill.sign.wheel"], Facts["mill.name"]) = ("signs", "1", "1", "1", "kappa"); } else if (words[1] != "1") Facts["hunt.mill"] = "settled"; break;
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }

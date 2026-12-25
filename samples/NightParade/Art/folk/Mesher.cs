@@ -19,9 +19,18 @@ static class Mesher
     /// <param name="care">How much a place matters, 1 by default. Faces and hands keep more triangles.</param>
     public static Hide Cast(Clay clay, float cell, int budget, Func<Vector3, float>? care = null)
     {
-        var net = Net(clay, cell); int before = net.Triangles;
-        var small = Reducer.Reduce(net, budget, care); var was = (Vector3[])small.At.Clone(); Settle(clay, small, cell); Unfold(small, was);
+        var net = Filled(Net(clay, cell)); int before = net.Triangles;
+        var small = Reducer.Reduce(net, budget, care); for (int again = 0; again < 5 && small.Triangles > budget * 1.02f; again++) { Console.WriteLine($"    again from {small.Triangles / 1000}k"); small = Reducer.Reduce(small, budget, care); } var was = (Vector3[])small.At.Clone(); Settle(clay, small, cell); Unfold(small, was);
         Console.WriteLine($"    net {before / 1000}k, kept {small.Triangles / 1000}k"); return small;
+    }
+
+    /// <summary>A hollow in the clay has a skin of its own that nobody sees. Its volume is below nothing, and by that one knows it.</summary>
+    static Hide Filled(Hide h)
+    {
+        var root = Enumerable.Range(0, h.At.Length).ToArray(); int Root(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; } for (int t = 0; t < h.Index.Length; t += 3) { root[Root(h.Index[t + 1])] = Root(h.Index[t]); root[Root(h.Index[t + 2])] = Root(h.Index[t]); }
+        var volume = new double[h.At.Length]; for (int t = 0; t < h.Index.Length; t += 3) volume[Root(h.Index[t])] += Vector3.Dot(h.At[h.Index[t]], Vector3.Cross(h.At[h.Index[t + 1]], h.At[h.Index[t + 2]]));
+        if (volume.Sum() < 0) return h; var index = h.Index.Chunk(3).Where(t => volume[Root(t[0])] > 0).SelectMany(t => t).ToArray(); if (index.Length == h.Index.Length) return h; Console.WriteLine($"    {(h.Index.Length - index.Length) / 3} triangles of hollows left out");
+        var to = new int[h.At.Length]; Array.Fill(to, -1); var from = new List<int>(); foreach (int i in index) if (to[i] < 0) { to[i] = from.Count; from.Add(i); } return new() { At = [.. from.Select(i => h.At[i])], Normal = h.Normal.Length == h.At.Length ? [.. from.Select(i => h.Normal[i])] : h.Normal, Index = [.. index.Select(i => to[i])] };
     }
 
     /// <summary>Where a triangle was turned over when its corners were laid on the surface, they go back to where they were, or to the middle between their neighbours.</summary>
@@ -160,7 +169,8 @@ static class Reducer
             var sum = q[a] + q[b]; var middle = (at[a] + at[b]) / 2; float length = Vector3.Distance(at[a], at[b]);
             if (still) { bool first = sum.Cost(at[a]) <= sum.Cost(at[b]); heap.Enqueue((first ? a : b, first ? b : a, age[first ? a : b], age[first ? b : a], first ? at[a] : at[b]), Math.Max(0, first ? sum.Cost(at[a]) : sum.Cost(at[b])) + 1e-9 * length * length); return; }
             if (!sum.Best(out var to) || Vector3.Distance(to, middle) > length) { double x = sum.Cost(at[a]), y = sum.Cost(at[b]), z = sum.Cost(middle); to = z <= x && z <= y ? middle : x < y ? at[a] : at[b]; }
-            heap.Enqueue((a, b, age[a], age[b], to), Math.Max(0, sum.Cost(to)) + 1e-9 * length * length);
+            double cost = Math.Max(0, sum.Cost(to)); if (!double.IsFinite(cost)) (to, cost) = (middle, 0); // one that is not a number would spoil the order of all
+            heap.Enqueue((a, b, age[a], age[b], to), cost + 1e-9 * length * length);
         }
         for (int t = 0; t < tri.Length; t += 3) for (int k = 0; k < 3; k++) { int a = tri[t + k], b = tri[t + (k + 1) % 3]; if (a < b) Offer(a, b); }
         var ring = new HashSet<int>(); var other = new HashSet<int>();

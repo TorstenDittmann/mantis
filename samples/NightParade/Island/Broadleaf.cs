@@ -85,7 +85,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
         var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
         foreach (var limb in Limbs().Where(l => l.Depth >= 2))
         {
-            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 5, 1 => 3, _ => 1 } : level switch { 0 => 8, 1 => 4, _ => 2 }; float size = Size * level switch { 0 => 1, 1 => 1.35f, _ => 1.9f }; if (Ancient) { count = count * 8 / 5; size *= 1.12f; } int bits = limb.Line.Length - 1;
+            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 5, 1 => 3, _ => 1 } : level switch { 0 => 8, 1 => 4, _ => 2 }; float size = Size * level switch { 0 => 1, 1 => 1.35f, _ => 1.9f }; if (Ancient) { count = count * 16 / 5; size *= .98f; } int bits = limb.Line.Length - 1;
             for (int q = 0; q < count; q++)
             {
                 float s = count == 1 ? .75f : .25f + .75f * q / (count - 1); int i = Math.Min((int)(s * bits), bits - 1); var at = Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s * bits - i); var ahead = Vector3.Normalize(limb.Line[i + 1] - limb.Line[i]); var flat = Vector3.Normalize(ahead with { Y = .02f }); var right = new Vector3(-flat.Z, 0, flat.X);
