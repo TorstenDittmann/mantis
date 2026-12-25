@@ -337,7 +337,7 @@ internal sealed class Fighter(Being me, Style style)
             return;
         }
         if (prey.Ally?.Held != this) { Finish(world, 1.5f); return; } var away = Me.Feet - world.Hero.Feet; away.Y = 0; float n = Length(away); Walk(world, n < .1f ? default : Scale(away, 1 / n), 1.1f);
-        prey.Put(Me.Feet + Scale(Direction(Me.Yaw, 0), Me.Girth + .35f), Me.Yaw + MathF.PI); if (_since % 60 == 0) world.Say("help", prey.Head, default, 1, prey.Id); if (_since > 60 * 11 * world.Fray.Patience) { prey.Ally.Drop(world); prey.Hurt(world, new(Me.Head, way, 5, "claw", Me.Id) { At = prey.Head }); Finish(world, 3); }
+        prey.Put(Me.Feet + Scale(Direction(Me.Yaw, 0), Me.Girth + .35f), Me.Yaw + MathF.PI, world); if (_since % 60 == 0) world.Say("help", prey.Head, default, 1, prey.Id); if (_since > 60 * 11 * world.Fray.Patience) { prey.Ally.Drop(world); prey.Hurt(world, new(Me.Head, way, 5, "claw", Me.Id) { At = prey.Head }); Finish(world, 3); }
     }
     /// <summary>What it held got away.</summary>
     public void Lost() { if (_mood == Mood.Holds) { Be(Mood.Stagger); _stagger = 55; } }
