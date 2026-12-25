@@ -45,6 +45,16 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(.55, 1.1, high);
     float rough = .92 - .12 * high, level = smoothstep(.6, .88, n.y);
 
+    // It is not the same stone everywhere. In places it has split along one smooth sheet, elsewhere it is crushed and rusty, and a white vein crosses both.
+    float sort = cloud3(p * .19 + 70.), sheet = smoothstep(.53, .60, sort + .05 * (fine - .5)), rust = smoothstep(.46, .38, sort) * smoothstep(.35, .65, fine);
+    color = mix(color, vec3(.040, .046, .050) * mix(.8, 1.35, macro) * (.8 + .4 * high), sheet * .75);
+    bump *= 1. - .72 * sheet;
+    rough = mix(rough, .50 + .1 * fine, sheet);
+    color = mix(color, color * vec3(1.25, .80, .52), rust * .7);
+    bump *= 1. + .5 * rust;
+    float seam = abs(noise2(vec2(p.y * .55 + p.x * .22, p.z * .27 + p.x * .11) + .10 * fine) - .5), vein = smoothstep(.016, .004, seam) * smoothstep(.42, .60, cloud3(p * .31 + 9.));
+    color = mix(color, vec3(.27, .265, .245) * mix(.65, 1.1, high), vein * .8);
+
     // Litter: grit and splinters.
     float lies = level * smoothstep(.35, .65, litter + .35 * (fine - .5));
     if (lies > .01) {
