@@ -56,7 +56,7 @@ public static class AssetFiles
         // Shaders share a file with all their lines, which the page loads at the start.
         string[] shaders = [.. paths.Where(AssetLines.Holds)];
         Dictionary<string, byte[]> parts = [];
-                if (shaders.Length > 1)
+        if (shaders.Length > 1)
         {
             var (shared, files) = AssetLines.Split([.. shaders.AsParallel().AsOrdered().Select(path => AssetLines.Tidy(File.ReadAllBytes(Path.Combine(root, path))))]);
             for (int i = 0; i < files.Length; i++) parts.Add(shaders[i], files[i]);
