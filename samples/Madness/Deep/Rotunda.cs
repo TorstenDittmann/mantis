@@ -59,7 +59,7 @@ internal sealed class DeepWay : Place
     // iron, so everything on it is a plane with an edge. A bow turns it down, one of less than nothing lays it on its back. Lost ones are only a scar.
     private static void Face(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float bow = 0, bool lost = false)
     {
-        const int Rings = 96, Turns = 300; int first = points.Count, corner = order.Count; float lean = SeededNoise.Fractal(new Vector2(seed * 3.3f, 1), 2, 61) * .30f; static float Step(float x) => Math.Clamp(x, 0, 1); static float Own(float part, int seed) => 1 + .20f * SeededNoise.Fractal(new Vector2((part % 5 + 5) % 5 * 5.1f, seed * 1.7f), 2, 62);
+        const int Rings = 72, Turns = 220; int first = points.Count, corner = order.Count; float lean = SeededNoise.Fractal(new Vector2(seed * 3.3f, 1), 2, 61) * .30f; static float Step(float x) => Math.Clamp(x, 0, 1); static float Own(float part, int seed) => 1 + .20f * SeededNoise.Fractal(new Vector2((part % 5 + 5) % 5 * 5.1f, seed * 1.7f), 2, 62);
         // Where pieces have been knocked off its edges.
         var chips = new (Vector2 At, float Wide)[9]; for (int k = 0; k < chips.Length; k++) { float a = SeededNoise.At(k, seed, 5) * MathF.Tau, r = .45f + .55f * SeededNoise.At(k, seed, 6); chips[k] = (new Vector2(MathF.Sin(a), MathF.Cos(a)) * r, .05f + .13f * MathF.Pow(SeededNoise.At(k, seed, 7), 2)); }
         for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
@@ -139,7 +139,7 @@ internal sealed class DeepWay : Place
         if (mason.Mesh(DeepFinish.Stone(Warm.Look, 0)) is { } mesh) _cap = Batch(mesh, "dome"); var dark = new List<Vertex>(); var faces = new List<uint>();
         foreach (var s in _dome) { uint first = (uint)dark.Count; foreach (var p in s) { var out_ = Vector3.Normalize(p - V - new Vector3(0, Drum, 0)); dark.Add(new(p + out_ * .12f, -out_, new(.1f, .1f, .1f, .2f), new(p.X, p.Z))); } for (uint i = 1; i + 1 < s.Length; i++) faces.AddRange([first, first + i, first + i + 1]); } _behind = Batch(new([.. dark], [.. faces]) { Shading = DeepFinish.Stone(Warm.Look, 0) }, "behind-dome"); yield return .55f;
         _sky.Load(); yield return .55f;
-        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) { Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1)); if (seed % 2 == 0) yield return .55f; }
+        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) { Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1), .07f); if (seed % 2 == 0) yield return .55f; }
         for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) { Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++, 0, (side, i) is (-1, 2) or (1, 0)); yield return .55f; } Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
         Face(points, order, V + new Vector3(3.35f, .10f, -Wide + 2.75f), .60f, seed++, -1.42f); yield return .55f;
         foreach (var (x, z, yaw) in Fallen) { Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw); yield return .55f; }
