@@ -9,6 +9,9 @@ internal sealed class CampGround : Place
 {
     public static readonly Vector3 Table = Plan.Lab, Corral = Plan.Corral, Tents = new(-8, 0, -14), Planes = new(10, 0, 44), Wireless = Plan.Wireless;
 
+    /// <summary>It is the night of chapter 4 again, whatever has happened since, and the camp still stands.</summary>
+    public bool Tonight { get; init; }
+
     /// <summary>What one wall of a tent is: whole, torn open from top to bottom, or gone with the wind.</summary>
     internal enum Cloth { Whole, Torn, Gone }
     private sealed class Sheet { public int Body; public Cloth State; public Vector3 From, To; public Mesh[]? Looks; }
@@ -22,9 +25,9 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
-        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
+        if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e", "lab-b0"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
         foreach (var wall in WallPlan.All) LayWall(level, wall, wall.Courses(world.Facts));
         for (int i = 0; i < 4; i++) MantisProject.Planes.Lay(level, Stands(i), 0, Looks(i));
@@ -156,7 +159,7 @@ internal sealed class CampGround : Place
         foreach (var wall in WallPlan.All) { _blocks[wall.Name] = Blocks(wall); yield return done += .02f; } _loads = [.. _blocks[WallPlan.All[0].Name].Select(b => b.Mesh)];
         var drums = Drum().Done(_after); _standing.Add("drums", drums, [.. Stacks().Where(s => s.Thing == "drum").Select(s => new Instance(Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(On(s.At)), Vector4.One))]); yield return done += .01f;
         var stores = new Maker(); int number = 0; foreach (var (thing, at, half, turn) in Stacks()) if (thing != "drum") { stores.Join(Wares.Of(thing, half, ++number * 13), Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at))); yield return done += .003f; } _standing.Add("stores", stores, _after); yield return done += .01f;
-        foreach (float part in Furnish()) yield return .82f + part * .1f; _standing.Add("poles", Signs(), _after); yield return 1;
+        foreach (float part in Furnish()) yield return .82f + part * .1f; _standing.Add("poles", Signs(), _after); yield return .93f; for (int i = 0; i < 4; i++) foreach (float part in MantisProject.Planes.Ready(Looks(i))) yield return .93f + (i + part) * .017f;
     }
     private Mesh Wall(TentPlan tent, string name, bool torn)
     {
@@ -329,7 +332,7 @@ internal sealed class CampGround : Place
     {
         if (Hollow.Within(world, sight.Eye)) return;
         if (_lantern.Length > 0 && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 60) { Instance[] at = [new(LabTent.Swing(sight.Seconds) * Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; Instance[] still = [new(Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; foreach (var (finish, mesh) in _lamps) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, still) { Id = $"camp-lamps-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); foreach (var (finish, mesh) in _lantern) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, at) { Id = $"camp-lantern-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); }
-        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Stands(i), 0), Looks(i));
+        for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(Stands(i), 0), Looks(i), eye: sight.Eye);
         if (Shut) LabTent.Steam(scene, On(Plan.Lab), sight);
         if (Taken)
         {

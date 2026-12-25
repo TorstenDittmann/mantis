@@ -14,7 +14,7 @@ internal sealed class OnTable : Role
 {
     public const float Whole = 27;
     /// <summary>What the lamp looks for: the chest, the head, the arm, and what he is lying on.</summary>
-    private static readonly Vector3[] Places = [new(.05f, 1.02f, .30f), new(.10f, 1.10f, -.62f), new(.50f, .98f, -.05f), new(.46f, .72f, .25f)];
+    internal static readonly Vector3[] Places = [new(.05f, 1.02f, .30f), new(.10f, 1.10f, -.62f), new(.50f, .98f, -.05f), new(.46f, .72f, .25f)];
     private Vector3 _table, _light; private OldOne? _holds, _cuts; private int _tick, _place = -1;
     /// <summary>From 1 down to 0 while the lamp goes out.</summary>
     public float Burns => Math.Clamp((Whole - 1.6f - _tick / 60f) / .5f, 0, 1);
@@ -40,7 +40,7 @@ internal sealed class OnTable : Role
     }
     private (Finish Finish, Mesh Mesh)[]? _cover, _lamp;
     // His own body under a blanket, with two ropes around it. It is long, and the feet stand up at the end.
-    private static (Finish, Mesh)[] Cover()
+    internal static (Finish, Mesh)[] Cover()
     {
         const float top = .636f; var m = new Maker(); float High(float x, float z)
         {

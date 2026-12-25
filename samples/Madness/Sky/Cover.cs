@@ -63,7 +63,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     {
         var vertices = new List<Vertex>(); var random = new Random(5); var cuts = new List<Vector4>(); for (int k = 0; k < 13; k++) { var n = Vector3.Normalize(new(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f)); cuts.Add(new(n, .62f + .3f * random.NextSingle())); }
         for (int j = 0; j <= up; j++) for (int i = 0; i <= around; i++) { var (s, c) = MathF.SinCos(i % around * MathF.Tau / around); var (a, b) = MathF.SinCos(j * MathF.PI / up); var way = new Vector3(c * a, b, s * a); float far = 1; Vector3 flat = way; foreach (var cut in cuts) { float d = Vector3.Dot(way, new(cut.X, cut.Y, cut.Z)); if (d > .05f && cut.W / d < far) { far = cut.W / d; flat = new(cut.X, cut.Y, cut.Z); } } vertices.Add(new(way * far, Vector3.Normalize(flat + way * .5f), Vector4.One, new(i, j))); }
-        var indices = new List<uint>(); for (int j = 0; j < up; j++) for (int i = 0; i < around; i++) { uint o = (uint)(j * (around + 1) + i), n = o + around + 1; if (j > 0) indices.AddRange([o, o + 1, n + 1]); if (j < up - 1) indices.AddRange([o, n + 1, n]); }
+        var indices = new List<uint>(); for (int j = 0; j < up; j++) for (int i = 0; i < around; i++) { uint o = (uint)(j * (around + 1) + i), n = o + (uint)around + 1; if (j > 0) indices.AddRange([o, o + 1, n + 1]); if (j < up - 1) indices.AddRange([o, n + 1, n]); }
         return new([.. vertices], [.. indices]);
     }
 

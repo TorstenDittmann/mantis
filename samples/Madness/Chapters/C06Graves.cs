@@ -17,7 +17,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("left", new(-30, 0, -24), 2.6f, Left, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new Mounds()];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new SixGraves()];
     public override void Set(World world)
     {
         world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(-4.4f, 39.2f), 1)).Act("frozen"); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world);
@@ -76,16 +76,16 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     // The stone has a name on it, and so has one of the graves.
     private static IEnumerable<Func<bool>> Dots(World w)
     {
-        w.Play("dread", .4f); var mounds = MantisProject.Mounds.Of(w); w.Speak(Lines06.Mounds); var before = w.Level.On(-36.4f, -30); w.Aim("Look behind the camp", before, way: [.. (w.Hero.Flat(w.Level.On(Plan.Lab.X, Plan.Lab.Z)) < 3.4f ? new[] { w.Level.On(Plan.Lab.X, Plan.Lab.Z + 1.7f), w.Level.On(Plan.Lab.X, Plan.Lab.Z + 4.4f) } : []), w.Level.On(-22, -13), w.Level.On(-27.5f, -21)]); yield return w.Near(before, 4); w.Speak(Lines06.Dots); var tried = new HashSet<int>(); int digs = -1; bool found = false;
+        w.Play("dread", .4f); var mounds = SixGraves.Of(w); w.Speak(Lines06.Mounds); var before = w.Level.On(-36.4f, -30); w.Aim("Look behind the camp", before, way: [.. (w.Hero.Flat(w.Level.On(Plan.Lab.X, Plan.Lab.Z)) < 3.4f ? new[] { w.Level.On(Plan.Lab.X, Plan.Lab.Z + 1.7f), w.Level.On(Plan.Lab.X, Plan.Lab.Z + 4.4f) } : []), w.Level.On(-22, -13), w.Level.On(-27.5f, -21)]); yield return w.Near(before, 4); w.Speak(Lines06.Dots); var tried = new HashSet<int>(); int digs = -1; bool found = false;
         for (int i = 0; i < 6; i++) Offer(i);
         while (!found)
         {
             // The nearest that he has not compared yet. It does not say which one is right.
-            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(MantisProject.Mounds.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
-            if (digs < 0) continue; int grave = digs; digs = -1; w.Rest(); w.Level.Handles.RemoveAll(h => h.Id == $"mound-{grave}"); w.Be(new Dig(mounds.At(grave), share => mounds.Dig(w, grave, share), grave == MantisProject.Mounds.His ? 7 : 5)); OldOne? body = null; yield return () => { if (body == null && w.Role is Dig { Share: > .5f }) body = Rise(grave); return w.Role is Walk; }; body ??= Rise(grave); w.Hero.Feel.Push(new(0, 0, .04f), new(.03f, 0, 0));
-            found = grave == MantisProject.Mounds.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
+            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(SixGraves.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
+            if (digs < 0) continue; int grave = digs; digs = -1; w.Rest(); w.Level.Handles.RemoveAll(h => h.Id == $"mound-{grave}"); w.Be(new Dig(mounds.At(grave), share => mounds.Dig(w, grave, share), grave == SixGraves.His ? 7 : 5)); OldOne? body = null; yield return () => { if (body == null && w.Role is Dig { Share: > .5f }) body = Rise(grave); return w.Role is Walk; }; body ??= Rise(grave); w.Hero.Feel.Push(new(0, 0, .04f), new(.03f, 0, 0));
+            found = grave == SixGraves.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
         }
-        w.Rest(); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Named); yield return w.Hush(); var his = mounds.At(MantisProject.Mounds.His); Plate(w, "grave", "the grave", w.Hero.Feet + new Vector3(0, 1.1f, 0) + Exact.Scale(his - w.Hero.Feet, .3f), his + new Vector3(0, .25f, 0), 1.6f); w.Aim("Photograph the grave", handle: "plate-grave"); yield return w.Done("plate-grave"); yield return w.Walking();
+        w.Rest(); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Named); yield return w.Hush(); var his = mounds.At(SixGraves.His); Plate(w, "grave", "the grave", w.Hero.Feet + new Vector3(0, 1.1f, 0) + Exact.Scale(his - w.Hero.Feet, .3f), his + new Vector3(0, .25f, 0), 1.6f); w.Aim("Photograph the grave", handle: "plate-grave"); yield return w.Done("plate-grave"); yield return w.Walking();
         w.Rest(); w.Speak(Lines06.Missing); yield return w.Hush(); w.Say("names", w.Hero.Eye); yield return () => w.Facts.Contains(Crew.Counted);
 
         // Upright, with the star of the head just above what was the ground.

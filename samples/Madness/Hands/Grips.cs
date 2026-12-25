@@ -6,7 +6,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>What the arms do on foot: they reach for what they use, carry, throw, and hold on to a rope. Only for the eye.</summary>
-internal sealed partial class Walk
+internal partial class Walk
 {
     /// <summary>Where a hand holds the <see cref="Rail"/>.</summary>
     public Vector3 Lifts { get; private set; }

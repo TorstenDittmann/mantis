@@ -10,7 +10,7 @@ namespace MantisProject;
 /// Six graves behind the camp: stars of snow, pressed smooth, with dots in groups. The numbers are always the same and stand in another order on each, because
 /// they are names. One of them is on the green stone that lay beside Lake's knives.
 /// </summary>
-internal sealed class Mounds : Place
+internal sealed class SixGraves : Place
 {
     /// <summary>The dots on the five points of each, going around the way that the stone in the hand goes. The one that lay on the table has the order of <see cref="Treasure.Star"/>.</summary>
     private static readonly int[][] Names = [[1, 3, 2, 8, 5], [1, 2, 8, 3, 5], [1, 5, 2, 8, 3], [1, 8, 3, 5, 2], [1, 2, 3, 5, 8], [1, 3, 8, 2, 5]];
@@ -18,7 +18,7 @@ internal sealed class Mounds : Place
     public const int His = 4;
     private const float Tip = 1.5f, Notch = .72f, High = .76f;
     private Level _level = null!; private readonly float[] _dug = new float[6]; private readonly bool[] _bare = new bool[6]; private readonly int[] _solid = new int[6]; private Mesh[]? _stars; private Mesh? _cap, _lumps, _bands;
-    public static Mounds Of(World world) => world.Level.Places.OfType<Mounds>().First();
+    public static SixGraves Of(World world) => world.Level.Places.OfType<SixGraves>().First();
     public Vector3 At(int i) { var at = Plan.Grave(i); return _level.On(at.X, at.Z); }
     private static float Turned(int i) => i * 1.9f + .4f;
 
@@ -87,7 +87,7 @@ internal sealed class Compare(int mound, Vector3 at, Action<World, bool> says) :
     }
     protected override void Arms(World world, Limbs limbs) { float roll = Math.Clamp((float)_spin * 6, -.3f, .3f); limbs.Reach(false, new(.285f, -.115f + roll * .02f, -.33f), new(-.55f, .55f, -.65f), new(.75f, -.45f, .35f), "pinch", 1.8f); }
     public override IEnumerable<(string, string)> Prompts(World world) => [("look", "Turn the stone"), ("fire", "The same. Dig here"), ("interact", "Not the same")];
-    public override PlayerCommand Guide(World world) => Age < 70 ? new(LookX: Age > 40 ? .02 : 0) : new(Pressed: Age % 10 == 0 ? mound == Mounds.His ? PlayerButtons.Fire : PlayerButtons.Interact : 0);
+    public override PlayerCommand Guide(World world) => Age < 70 ? new(LookX: Age > 40 ? .02 : 0) : new(Pressed: Age % 10 == 0 ? mound == SixGraves.His ? PlayerButtons.Fire : PlayerButtons.Interact : 0);
 }
 
 /// <summary>Dig with a spade. Hold fire to drive it in with the boot, let go to throw. Snow that was stroked smooth is hard, so half a drive brings little.</summary>
