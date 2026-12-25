@@ -18,7 +18,7 @@ public sealed partial class ProjectGame
     private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
     /// <summary>People who talk at a table, until they do not.</summary>
     internal readonly Crowd Table = new(); private readonly Score _score = new();
-    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat;
+    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat, _tune;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
     /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
@@ -33,7 +33,7 @@ public sealed partial class ProjectGame
         _rooms = new(Audio); _night = new(); _drums = new(); Audio.VoiceLimit = 80;
         // The loudest moment passes, and what comes with it makes room.
         Audio.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -8, Ratio = 2.4f, Attack = .014f, Release = .2f, Knee = 8 });
-        _throat = Audio.AddBus("throat", Audio.Bus(_rooms.Bus)); Audio[AudioGroup.Music] = .8f;
+        _throat = Audio.AddBus("throat", Audio.Bus(_rooms.Bus)); _tune = Audio.AddBus("tune", Audio.Bus(AudioGroup.Music)); Audio[AudioGroup.Music] = .8f;
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
@@ -54,7 +54,7 @@ public sealed partial class ProjectGame
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
             if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
@@ -79,6 +79,8 @@ public sealed partial class ProjectGame
         _ear++; Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
         // A cry that a blow has cut off comes back within half a second, from below.
+        // Whoever plays stops when something comes, and does not go on where it left off.
+        _tune.Volume = Math.Clamp(_tune.Volume + (Rival != null || Walker.Here ? -.016f : .003f), 0, 1);
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
         float still = _hold > 0 ? 1 : Rival is Ape foe && foe.Threat is > .76f and < 1 ? .92f : 0; if (_hold > 0) _hold--;

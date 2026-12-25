@@ -113,7 +113,7 @@ internal static class Layers
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
         // ---- The lantern
-        On("ring-flap", new Layer("ring_flap", .8f, 2.5f, 34)); On("ring-stretch", new Layer("ring_stretch", .9f, 3, 40)); On("ring-laugh", new Layer("ring_laugh", 1, 5, 80) { Vary = .1f, Hush = .4f, Priority = 3 });
+        On("ring-flap", new Layer("ring_flap", .8f, 2.5f, 34) { Rest = .28f }); On("ring-stretch", new Layer("ring_stretch", .9f, 3, 40)); On("ring-laugh", new Layer("ring_laugh", 1, 5, 80) { Vary = .1f, Hush = .4f, Priority = 3 });
         On("ring-snap", new Layer("ring_snap", 1, 3, 50) { Priority = 4 }, new Layer("arm_swing", .4f, 2, 24)); On("ring-fall", new Layer("ring_fall", 1, 3, 40) { Priority = 3, Hush = .5f });
         On("gasp", new Layer("walker_gasp", .8f, 2, 22) { Pitch = .92f, Vary = .12f });
         // ---- A town by day
