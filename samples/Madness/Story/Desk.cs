@@ -30,14 +30,14 @@ internal sealed class Desk
     }
     private readonly Pages _pages; private readonly SurfaceShader _paper = Stock.Core.Surface("story_paper");
     private readonly Dictionary<string, Leaf> _leaves = []; private readonly List<string> _used = [];
-    private readonly Mesh _cover, _leftStack, _rightStack, _pencil; private readonly (Mesh Board, Matrix4x4 At)[] _table; private readonly Vertex[] _leftFace = Face(), _rightFace = Face(), _frontFace = Face(), _backFace = Face(); private readonly uint[] _faceUp = Weave(false);
+    private readonly Mesh _cover, _leftStack, _rightStack, _whole, _bitten; private Mesh _pencil => _pages.Bitten ? _bitten : _whole; private readonly (Mesh Board, Matrix4x4 At)[] _table; private readonly Vertex[] _leftFace = Face(), _rightFace = Face(), _frontFace = Face(), _backFace = Face(); private readonly uint[] _faceUp = Weave(false);
     private readonly Batch[] _props; private readonly ShaderMaterial _leather;
 
-    public Desk(Pages pages)
+    public Desk(Pages pages, Album? album = null)
     {
-        _pages = pages; Lay(_leftFace, true, 1); Lay(_rightFace, false, 0);
+        (_pages, _album) = (pages, album); Lay(_leftFace, true, 1); Lay(_rightFace, false, 0);
         _leather = Stock.Core.Surface("story_leather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)); _cover = Cover(_leather); (_leftStack, _rightStack) = (Stack(true), Stack(false));
-        _table = Boards(); _pencil = Pencil();
+        _table = Boards(); _whole = Pencil(); _bitten = Pencil(bitten: true);
         Matrix4x4 On(float x, float z, float turn) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, -.0032f, z); var brass = Matter.Of("brass", new Wear(Dirt: .8f, Edges: .85f) { Uneven = .9f, Relief = .6f, Tint = new(.86f, .80f, .74f, 1) }, .6f);
         _props = [.. Keepsakes.Compass(On(.169f, -.040f, -.5f), brass), .. Keepsakes.Watch(On(-.161f, .048f, .4f), brass), .. Keepsakes.Glasses(On(-.200f, -.082f, .5f))];
     }
@@ -113,7 +113,8 @@ internal sealed class Desk
     public static readonly string[] Packs = [Matter.Pack("walnut"), Matter.Pack("brass")]; private const string Wood = "walnut";
 
     /// <summary>A pencil that points at the origin and lies along +Z from it.</summary>
-    internal static Mesh Pencil()
+    /// <param name="bitten">It is Gedney's: chewed down to the wood, with a thread of red wool around its end. He writes with it in chapters 3 and 4, in chapter 10 it lies among what he had in his pockets, and from then on Dyer writes with it.</param>
+    internal static Mesh Pencil(bool bitten = false)
     {
         var v = new List<Vertex>(); var ids = new List<uint>(); const float r = .0037f;
         Vector4 lead = new(.05f, .05f, .055f, 1), cut = new(.56f, .36f, .19f, 1), paint = new(.155f, .030f, .016f, 1), brass = new(.55f, .40f, .16f, 1), rubber = new(.45f, .16f, .13f, 1);
@@ -125,12 +126,19 @@ internal sealed class Desk
             float slope = k is > 0 and <= 3 ? .24f : 0; if (tone == paint)
             {
                 // Paint chips off at the ridges and where teeth have been, and time has made it uneven.
-                float ridge = 1 - Abs(part) * 2, chew = Exp(-Pow((z - .047f) / .009f, 2)); ridge = 1 - ridge; float chip = Sheet.Noise(a * 5.3f + 3, z * 330) * .6f + Sheet.Noise(a * 11, z * 810) * .4f + .10f * ridge + .17f * chew; tone = Vector4.Lerp(paint * (.8f + .4f * Sheet.Noise(a * 3, z * 90)), cut * new Vector4(.72f, .72f, .72f, 1), Math.Clamp((chip - .88f) * 9, 0, 1)); tone.W = 1; rad -= .00035f * chew * Sheet.Noise(a * 5, z * 420);
+                float ridge = 1 - Abs(part) * 2, chew = Exp(-Pow((z - (bitten ? .043f : .047f)) / (bitten ? .012f : .009f), 2)); ridge = 1 - ridge; float chip = Sheet.Noise(a * 5.3f + 3, z * 330) * .6f + Sheet.Noise(a * 11, z * 810) * .4f + .10f * ridge + (bitten ? .42f : .17f) * chew; tone = Vector4.Lerp(paint * (.8f + .4f * Sheet.Noise(a * 3, z * 90)), cut * new Vector4(.72f, .72f, .72f, 1), Math.Clamp((chip - .88f) * 9, 0, 1)); tone.W = 1; rad -= .00035f * chew * Sheet.Noise(a * 5, z * 420); if (bitten) rad -= .0011f * chew * Pow(Sheet.Noise(a * 2.2f + 7, z * 520), 2);
             }
             float scallop = k == 4 ? .0016f * Cos(a * 6) : 0; v.Add(new(new(Cos(a) * rad * shape, Sin(a) * rad * shape + r, z + scallop), Vector3.Normalize(new(Cos(facet), Sin(facet), -slope)), tone, default));
         }
         for (int k = 0; k < rings.Length - 1; k++) for (int i = 0; i < n; i++) { uint a = (uint)(k * (n + 1) + i), b = a + 1, c = a + n + 1, d = c + 1; ids.AddRange([a, b, c, b, d, c]); }
-        return new([.. v], [.. ids]) { Material = new PbrMaterial(Vector4.One, 0, .38f) };
+        if (bitten)
+        {
+            // Four turns of wool below the brass, and the two ends of the knot.
+            var red = new Vector4(.42f, .035f, .022f, 1); void Yarn(Vector3[] way) { var yarn = Keepsakes.Wire(null, null, way, t => .00062f, false, 8); uint at = (uint)v.Count; foreach (var p in yarn.Vertices) v.Add(p with { Color = red * new Vector4(new Vector3(.8f + .4f * Sheet.Noise(p.Position.Z * 4000, p.Position.X * 3000)), 1), UV = default }); foreach (uint q in yarn.Indices!) ids.Add(at + q); }
+            Yarn([.. Enumerable.Range(0, 97).Select(k => { var (s, c) = SinCos(k / 24f * Tau); return new Vector3(c * (r + .0006f), s * (r + .0006f) + r, .0492f + k * .0046f / 96); })]);
+            foreach (float side in (float[])[-1, 1]) Yarn([.. Enumerable.Range(0, 9).Select(k => { float t = k / 8f; return new Vector3(side * (.0012f + .0085f * t), r * 2 + .0009f + .0024f * Sin(t * PI) - (r * 2) * t * t, .0514f + side * .0022f * t - .003f * t * t); })]);
+        }
+        return new([.. v], [.. ids]) { Material = new PbrMaterial(Vector4.One, 0, bitten ? .55f : .38f) };
     }
 
     // ---- The pages
@@ -180,7 +188,7 @@ internal sealed class Desk
 
     // ---- The end
 
-    private Album? _album; private void Prints(Scene scene, in OpenPages spread, in Matrix4x4 at, float frost) { if (spread.Left.StartsWith("plates:")) _album?.Lie(scene, spread.Left, at, new(Wide, Tall), Rise, frost); }
+    private Album? _album; private void Prints(Scene scene, in OpenPages spread, in Matrix4x4 at, float frost) { if (spread.Turn < .92f) return; if (spread.Left.StartsWith("plates:")) _album?.Lie(scene, spread.Left, at, new(Wide, Tall), Rise, frost); if (spread.Right.StartsWith("plates:")) _album?.Lie(scene, spread.Right, at, new(Wide, Tall), Rise, frost, true); }
     private readonly Mitts _old = new(left: false, dye: new(.36f, .34f, .36f), old: true); private Mesh? _leftBoard, _rightBoard, _spine;
     /// <summary>Half the thickness of the closed book, and with it the height at which one half turns over onto the other.</summary>
     private static readonly float Hinge = Enumerable.Range(0, 41).Max(i => Rise(i / 40f)) + .0004f;
