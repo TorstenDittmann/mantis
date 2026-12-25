@@ -155,7 +155,7 @@ internal sealed partial class Wars
     // ---- The picture. Night: what burns, one light, and black behind it.
 
     private static readonly EnvironmentMap Dark = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => Vector3.Lerp(new(.030f, .036f, .050f), new(.050f, .026f, .012f), i / 16 / 7f))]);
-    private static readonly (Vertex[], uint[]) Wall = Gatehouse(), Rubble = Broken(), Leaf = new Living.Shape().Turned(Matrix4x4.Identity, s => { s.Plate(Living.Shape.Box(new(-5, 0), new(5, Tallness)), new(0, 4), -.5f, .5f, .12f, Living.Bare); foreach (int k in (int[])[0, 1]) s.Turned(Matrix4x4.CreateTranslation(0, -4, 0) * Matrix4x4.CreateRotationY(k * MathF.PI) * Matrix4x4.CreateTranslation(0, 4, 0), t => { t.Plate(Living.Shape.Box(new(-4.6f, .4f), new(4.6f, 7.6f)), new(0, 4), .4f, .62f, .10f, Living.Ochre * new Vector4(.6f, .6f, .6f, 1)); t.Plate(Living.Shape.Star(new(0, 4), 3.3f, 1.42f), new(0, 4), .55f, 1.0f, .28f, Living.Ochre); }); }).Done();
+    private static readonly (Vertex[], uint[]) Wall = Gatehouse(), Leaf = new Living.Shape().Turned(Matrix4x4.Identity, s => { s.Plate(Living.Shape.Box(new(-5, 0), new(5, Tallness)), new(0, 4), -.5f, .5f, .12f, Living.Bare); foreach (int k in (int[])[0, 1]) s.Turned(Matrix4x4.CreateTranslation(0, -4, 0) * Matrix4x4.CreateRotationY(k * MathF.PI) * Matrix4x4.CreateTranslation(0, 4, 0), t => { t.Plate(Living.Shape.Box(new(-4.6f, .4f), new(4.6f, 7.6f)), new(0, 4), .4f, .62f, .10f, Living.Ochre * new Vector4(.6f, .6f, .6f, 1)); t.Plate(Living.Shape.Star(new(0, 4), 3.3f, 1.42f), new(0, 4), .55f, 1.0f, .28f, Living.Ochre); }); }).Done();
     private static (Vertex[], uint[]) Gatehouse()
     {
         var all = new List<(Vector3, Vector3)>(); foreach (int k in (int[])[-1, 1])
@@ -165,6 +165,8 @@ internal sealed partial class Wars
         }
         for (int i = 0; i < 5; i++) all.Add((new(-7 - i * 1.6f, 8 + i * 3.4f, -3.2f + i * .3f), new(7 + i * 1.6f, 11.6f + i * 3.4f, 2))); all.Add((new(-11, 11, 1), new(11, 13, 21))); all.Add((new(-11, 0, 19.5f), new(-2.4f, 12, 22))); all.Add((new(2.4f, 0, 19.5f), new(11, 12, 22))); all.Add((new(-3, 5, 19.5f), new(3, 12, 22))); all.Add((new(-3, 0, 27), new(3, 6, 28))); all.Add((new(-4, 0, 21.9f), new(-2.4f, 6, 28))); all.Add((new(2.4f, 0, 21.9f), new(4, 6, 28))); all.Add((new(-4, 5, 21.9f), new(4, 6, 28))); for (int i = 0; i < 4; i++) all.Add((new(-11, 9.6f, 4 + i * 4.4f), new(11, 11.2f, 5.2f + i * 4.4f))); return Living.Blocks(all);
     }
+    // Made with the history while the chapter loads: at the gate itself it would stop the picture.
+    private readonly (Vertex[], uint[]) _rubble = Living.Kept("wars-rubble", Broken);
     // Houses that have been torn, and behind them what still stands.
     private static (Vertex[], uint[]) Broken()
     {
@@ -176,7 +178,7 @@ internal sealed partial class Wars
     {
         var gold = new List<Instance>(); var fires = new List<(Vector3 At, float Size, float Hot, float Bend)>(); float blend = sight.Blend, time = Clock - 1 + blend, slow = time / 60; var hero = sight.Eye - O; var whole = Matrix4x4.CreateTranslation(O); var eye = sight.Eye;
         scene.Environment = new EnvironmentLighting(Dark) { Intensity = .5f }; scene.ClearColor = new(.010f, .008f, .008f, 1); scene.Batches.Add(Living.Vault(eye, .16f, false));
-        scene.Batches.Add(Living.Thing(Wall, [new(whole, Vector4.One)], 1, "wars-gatehouse")); scene.Batches.Add(Living.Thing(Rubble, [new(whole, Vector4.One)], 1, "wars-rubble")); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "wars-bed"));
+        scene.Batches.Add(Living.Thing(Wall, [new(whole, Vector4.One)], 1, "wars-gatehouse")); scene.Batches.Add(Living.Thing(_rubble, [new(whole, Vector4.One)], 1, "wars-rubble")); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "wars-bed"));
         float shake = _shut is > 0 and < 30 ? MathF.Sin(_shut * 2.1f) * .03f * (1 - _shut / 30f) : 0; scene.Batches.Add(Living.Thing(Leaf, [new(Matrix4x4.CreateTranslation(O + new Vector3(shake, Tallness * (1 - float.Lerp(_gateBefore, _gate, blend)), 0)), Vector4.One)], 1, "wars-leaf"));
         foreach (var s in _souls)
         {
