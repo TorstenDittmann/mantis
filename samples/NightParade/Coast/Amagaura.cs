@@ -63,7 +63,7 @@ internal static class Amagaura
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas);
+        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game);
     }
 
     private static void Beach(Canvas canvas, float t, float hour)
