@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What hands do besides lying in the lap. Mends and Carves are done sitting, Drums, Beats and Poles standing, Claps and Blows both ways. Sews is done sitting, with a very small garment. Sweeps has a broom, and Leans both hands on a staff. Poles is somebody at the stern of a boat, who looks ahead: at each whole number the pole goes down to the ground of the lake.</summary>
-internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans }
+internal enum Work { None, Mends, Carves, Drums, Beats, Claps, Blows, Poles, Sews, Sweeps, Leans, Whisks, Sips }
 
 internal sealed partial class Likeness
 {
@@ -87,6 +87,9 @@ internal sealed partial class Likeness
             case Work.Sweeps: { var (_, up, grip) = Strokes.At(turn); Hold(true, grip + up * .16f, up, new(-.35f, 0, .94f), 1, .8f); Hold(false, grip - up * .16f, up, new(.30f, 0, .95f), 1, .75f); break; }
             // One hand on the other, at the end of a staff that carries more than it did.
             case Work.Leans: { var (_, up, grip) = Strokes.Staff; Hold(true, grip + up * .048f, up, new(-.35f, 0, .94f), 1, .75f); Hold(false, grip - up * .048f, up, new(.30f, 0, .95f), 1, .75f); break; }
+            // Tea: the left hand keeps the cup, the right one beats what is in it. And both hands round a cup, from the lap at 0 to the mouth at 1.
+            case Work.Whisks: { float beat = Sin(Beat * Tau); Hold(true, Works.Bowl_ + new Vector3(.066f, .036f, -.004f), new(.10f, .95f, .05f), new(-.45f, 0, .89f), .45f, .6f); Hold(false, Works.Bowl_ + new Vector3(.004f + .013f * beat, .100f, -.006f), new(.10f * beat, 1, .10f), new(.40f, -.05f, .90f), .95f, .7f); break; }
+            case Work.Sips: { float up = Math.Clamp(Beat, 0, 1); up = up * up * (3 - 2 * up); var mid = Vector3.Lerp(new(0, .925f, .285f), new(0, 1.262f, .205f), up); foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1; Hold(left, mid + new Vector3(s * .062f, 0, 0), new(0, .97f, .10f - .5f * up), new(-s * .42f, .05f + .3f * up, .90f), .45f, .75f); } break; }
             case Work.Claps: foreach (bool left in (bool[])[true, false]) { float s = left ? 1 : -1, open = Raised(turn); Reach(left, new(s * (.030f + .115f * open), 1.010f, .235f), new(-s * (.10f - .25f * open), .62f, .75f), new(-s, .10f * s, .15f), .8f); } break;
             // The right palm lies against the side of the shell, the left one carries it from below.
             case Work.Blows: (_left, _right) = (.45f, .40f); Reach(false, new(-.022f, 1.262f, .150f), new(.35f, .32f, .85f), new(.85f, .30f, -.25f), .9f); Reach(true, new(.118f, 1.207f, .195f), new(-.55f, .12f, .80f), new(-.25f, .95f, .10f), .9f); break;
@@ -240,6 +243,8 @@ internal static class Works
     internal static void Alone(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Drum.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The pole of a boat beside whoever stands there: its foot is the middle, and +Z goes up along it.</summary>
+    /// <summary>Where the cup is that somebody whisks who sits, as a place for the arms and in the space of the body.</summary>
+    internal static readonly Vector3 Bowl_ = new(.020f, .845f, .290f), Bowl = Bowl_ - new Vector3(0, .585f, 0);
     internal static Matrix4x4 Poled(float beat) => Along(Stroke.At(beat - Floor(beat)));
     private static Matrix4x4 Along((Vector3 Foot, Vector3 Up, Vector3 Grip) at) { var (foot, up, _) = at; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitZ, up)); var y = Vector3.Cross(up, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, up.X, up.Y, up.Z, 0, foot.X, foot.Y, foot.Z, 1); }
 
