@@ -14,9 +14,9 @@ internal static class DryBed
 {
     public static readonly Vector2 Spring = new(-19, -34);
     /// <summary>The bed, from the spring down to the gate.</summary>
-    private static readonly Vector2[] Way = [Spring, new(-21.2f, -30.5f), new(-19.6f, -26.5f), new(-16.4f, -23.2f), new(-15.8f, -19.6f), new(-13.6f, -15.9f)];
+    internal static readonly Vector2[] Way = [Spring, new(-21.2f, -30.5f), new(-19.6f, -26.5f), new(-16.4f, -23.2f), new(-15.8f, -19.6f), new(-13.6f, -15.9f)];
     /// <summary>Where the small feet went: from the spring to the grave.</summary>
-    private static readonly Vector2[] Feet = [Spring + new Vector2(-1.2f, 1.6f), new(-24.5f, -24), new(-26, -10), new(-24.6f, 4), new(-20.8f, 13.4f)];
+    internal static readonly Vector2[] Feet = [Spring + new Vector2(-1.2f, 1.6f), new(-24.5f, -24), new(-26, -10), new(-24.6f, 4), new(-20.8f, 13.4f)];
     private const float Hole = 1.7f, Deep = .55f;
 
     /// <summary>The ground with the hole in it, which the pond asks for.</summary>
