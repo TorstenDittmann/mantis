@@ -11,7 +11,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float trod = smoothstep(.10, .46, way + .34 * (cloud(p.xz * .8) - .5) + .16 * (fine - .5) - .22 * (a.a - .4)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
     float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .050, rut = exp(-side * side) * smoothstep(.15, .45, cloud(p.xz * .17 + 9.) + .2), ridge = smoothstep(.87, .96, way);
     float pebble = smoothstep(.62, .78, d.a) * smoothstep(.50, .72, cloud(p.xz * 1.9 + 3.)) * (1. - rut), wet = damp * (.35 + .65 * rut);
-    vec4 e = vec4(mix(vec3(.128, .092, .062), vec3(.225, .170, .118), .45 * wide + .55 * grain) * (.82 + .36 * fine), .38 + .22 * grain - .20 * rut); e.rgb = mix(e.rgb, d.rgb * vec3(1., .92, .80), .8 * pebble); e.a += .25 * pebble; e.rgb *= (1. - .52 * wet) * mix(.52, 1., i.color.a);
+    vec4 e = vec4(mix(vec3(.138, .086, .048), vec3(.240, .166, .102), .45 * wide + .55 * grain) * (.82 + .36 * fine), .38 + .22 * grain - .20 * rut); e.rgb = mix(e.rgb, d.rgb * vec3(1., .92, .80), .8 * pebble); e.a += .25 * pebble; e.rgb *= (1. - .52 * wet) * mix(.40, 1., i.color.a);
     // What the wind has blown on it, most of all between the wheels and at the edges.
     e = mix(e, vec4(a.rgb * .85, a.a), smoothstep(.52, .80, a.a + .5 * (wide - .5) + .22 * ridge - .3 * rut + .2 * (1. - trod)) * .75);
     vec4 rise = (vec4(a.a, b.a * .9 + .1, e.a, d.a) * .6 + share) * step(.004, share); float top = max(max(rise.x, rise.y), max(rise.z, rise.w)); vec4 blend = max(rise - top + mix(.16, .5, far), 0.); blend /= blend.x + blend.y + blend.z + blend.w;
@@ -22,7 +22,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (far < .99) {
         const float q = .0045; vec2 x = vec2(q, 0.), z = vec2(0., q);
         vec3 at = vec3(texture(litter, p.xz / 1.25).a, texture(mossy, p.xz / 1.1).a, texture(shingle, p.xz / 1.8).a), ax = vec3(texture(litter, (p.xz + x) / 1.25).a, texture(mossy, (p.xz + x) / 1.1).a, texture(shingle, (p.xz + x) / 1.8).a), az = vec3(texture(litter, (p.xz + z) / 1.25).a, texture(mossy, (p.xz + z) / 1.1).a, texture(shingle, (p.xz + z) / 1.8).a);
-        vec3 deep = vec3(.022 * (blend.x + .3 * blend.z), .028 * blend.y, .045 * blend.w) / q; vec2 dent = vec2(0.);
+        vec3 deep = vec3(.013 * (blend.x + .3 * blend.z), .028 * blend.y, .045 * blend.w) / q; vec2 dent = vec2(0.);
         if (way > .6) {
             vec2 st = i.instance.zw + p.xz * i.instance.xy; const float r = .30; vec4 sx = texture(weights, st + vec2(r, 0.) * i.instance.xy), sz = texture(weights, st + vec2(0., r) * i.instance.xy);
             dent = .055 * 2. * side / .050 * rut * vec2(sx.z - way, sz.z - way) / r;

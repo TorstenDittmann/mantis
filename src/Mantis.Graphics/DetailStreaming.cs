@@ -120,7 +120,7 @@ public partial class GpuHost
         if (batch.Resident is not { } page) return stand;
         var pages = StandInPages.GetOrCreateValue(page);
         if (!pages.TryGetValue(mesh, out var copy))
-            pages.Add(mesh, copy = new(page.Owner, stand with { Resident = null }, page.Blocks, page.BlockCount, page.Bounds, page.Occluder, page.Refine, page.Reaches));
+            pages.Add(mesh, copy = new(page.Owner, stand with { Resident = null }, page.Blocks, page.BlockCount, page.Bounds, page.Occluder, page.Refine, page.Slack, page.Reaches));
         return stand with { Resident = copy };
     }
 
