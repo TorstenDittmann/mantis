@@ -136,6 +136,8 @@ public static partial class Program
     // simplest mesh, or with cards.
     private static Scene Wood(string mode, int step)
     {
+        bool early = mode.EndsWith("-early");
+        if (early) mode = mode[..^6];
         const int across = 60, deep = 40;
         var random = new Random(5);
         var trees = new Instance[across * deep];
@@ -157,6 +159,7 @@ public static partial class Program
         scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
         Mesh[] meshes = mode switch { "wood-mesh" => [Trunk, Crown], "wood-simple" => [Trunk, Simple], _ => [Card.Mesh] };
         foreach (var mesh in meshes) scene.Batches.Add(new(mesh, trees) { Passes = RenderPass.Color, StaticTransforms = true });
+        if (early) DepthFirst(scene);
         return scene;
     }
     private static readonly Mesh Simple = MakeCrown(Leaf, 80);
@@ -164,9 +167,10 @@ public static partial class Program
     // Trees so close that their crowns grow into each other, red and blue by turns, without shadows.
     private static readonly Instance[] Row = [.. Enumerable.Range(0, 9).Select(i => new Instance(
         Matrix4x4.CreateRotationY(1.7f * i) * Matrix4x4.CreateTranslation(1.3f * (i - 4), 0, .5f * (i % 3 - 1)), i % 2 == 0 ? new(3, .1f, .1f, 1) : new(.1f, .1f, 6, 1)))];
-    private static Scene Hedge(string mode, bool fog = false)
+    private static Scene Hedge(string mode, bool fog = false, bool early = false)
     {
         var scene = Look("empty", 0, 0);
+        if (early) DepthFirst(scene);
         // The fog ends where the camera depth says, which cards draw with a program of their own.
         // Occlusion needs that depth before the color pass, whose own depth would do for the fog.
         if (fog)
@@ -180,6 +184,13 @@ public static partial class Program
         Mesh[] meshes = mode switch { "mesh" => [Trunk, Crown], "impostor" => [Card.Mesh], _ => [] };
         foreach (var mesh in meshes) scene.Batches.Add(new(mesh, Row) { Passes = RenderPass.Color });
         return scene;
+    }
+
+    // Draw the camera depth before the colors. Nothing in these scenes reads it: a contact shadow this short is none.
+    private static void DepthFirst(Scene scene)
+    {
+        scene.HierarchicalDepth = true;
+        scene.SunShadows = scene.SunShadows! with { ContactLength = .00001f };
     }
 
     // Two sheets that face the camera: one passes light and one does not. The sun shines from the camera or from behind.
@@ -208,10 +219,10 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog and two in the rain.</summary>
-    private const int Shots = 17;
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain and the hedge with its depth drawn first.</summary>
+    private const int Shots = 18;
     private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
-        : i < 15 ? Hedge(mode, i == 14) : Soaked(mode, i == 16 ? .8f : 0);
+        : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
@@ -251,6 +262,7 @@ public static partial class Program
             wide.Draw(scenes[0], $"{mode}.png");
             var result = JsonNode.Parse(wide.ProfileJson())!;
             result["ms"] = times[times.Count / 2];
+            result["compares"] = wide.BuiltPipelines.Count(p => p.Name.Contains("DepthDrawnBefore"));
             Console.WriteLine(result.ToJsonString());
         }
     }

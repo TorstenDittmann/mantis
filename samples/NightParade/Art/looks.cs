@@ -14,6 +14,7 @@ var clock = Stopwatch.StartNew(); var first = new ProjectGame { Output = new(160
 if (!args.Contains("--cold")) { foreach (float _ in first.Loading()) { } Console.WriteLine($"loaded in {clock.Elapsed.TotalSeconds:F1} s"); }
 int known = host.Prepare(first.DrawFrame(true, 16f / 9, 0)), look = 0; Console.WriteLine($"title: {known} programs, {clock.Elapsed.TotalSeconds:F1} s");
 foreach (var scene in first.Looks(true, 16f / 9)) { double at = clock.Elapsed.TotalSeconds; int now = host.Prepare(scene); Console.WriteLine($"look {look++}: {now - known} new, {at:F1} s and {clock.Elapsed.TotalSeconds - at:F1} s"); known = now; }
+Console.WriteLine($"{MantisProject.Homes.Sheet.Room.Used} of {MantisProject.Homes.Sheet.Room.Most} looks in the table of houses{(MantisProject.Homes.Sheet.Room.Used * 4 > MantisProject.Homes.Sheet.Room.Most * 3 ? ". WARNING: over three quarters full, make it larger in Homes/Sheet.cs" : "")}");
 if (first.Tick != 0 || first.State.ToJsonString() != before) { Console.WriteLine("The looks left the game changed."); return 1; }
 int built = 0, late = 0; if (args.Contains("--build")) { host.BuildPrepared(wait: true); built = host.BuiltPipelines.Count; Console.WriteLine($"built {built}, {clock.Elapsed.TotalSeconds:F0} s"); }
 void Watch(ProjectGame g)

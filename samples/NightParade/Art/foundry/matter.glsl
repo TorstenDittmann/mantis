@@ -1,5 +1,5 @@
 // Any surface of the foundry. MATERIAL_ROUND lays the picture from three sides of the world, for things that stand still and have no UV. Otherwise UV is in metres.
-// MATERIAL_TABLE is for many looks in one mesh: "looks" holds the four values below for each of them, and UV is in tiles, with 64 more for the next look and 16 looks in a row.
+// MATERIAL_TABLE is for many looks in one mesh: "looks" holds the four values below for each of them, and UV is in tiles, with 64 more for the next look and 32 looks in a row, in 32 rows.
 // With MATERIAL_SHEET all surfaces lie on one picture as well, and each look has room for 512 tiles. See Homes/Sheet.cs.
 // The vertex colour tints, and its alpha is how open the place is: 0 deep in a joint, 1 on the face.
 //   weave  metres of one tile along U and V, relief, and 1 to hide that the picture repeats
@@ -54,7 +54,8 @@ void surface(inout Surface s, SurfaceInput i) {
 #else
     const float room = 64.;
 #endif
-    vec2 id = floor(i.uv / room + .5), uv = i.uv - id * room; int look = int(id.x + 8. + (id.y + 8.) * 16. + .5); vec4 more = texelFetch(looks, ivec2(look, 3), 0);
+    vec2 id = floor(i.uv / room + .5), uv = i.uv - id * room; int look = int(id.x + 16. + (id.y + 16.) * 32. + .5); // see Most in Homes/Sheet.cs
+    vec4 more = texelFetch(looks, ivec2(look, 3), 0);
     state = texelFetch(looks, ivec2(look, 0), 0); upon = texelFetch(looks, ivec2(look, 1), 0); hue = texelFetch(looks, ivec2(look, 2), 0); hue.rgb *= hue.rgb * 4.; thin = texelFetch(looks, ivec2(look, 5), 0).rgb; thin *= thin * 4.;
     weave = vec4(texelFetch(looks, ivec2(look, 4), 0).xy * 4., upon.w * 2., more.y); upon = vec4(upon.x * 3. - 1., more.w, upon.y, upon.z);
 #ifdef MATERIAL_SHEET

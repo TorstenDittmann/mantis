@@ -81,10 +81,12 @@ internal sealed class ThatchRoof
         bool sparing = maker.Across; maker.Across = false; if (sparing) steps = (steps * 3 + 4) / 5;
         maker.Sheet(Looks.Ends, (u, v) =>
         {
-            // The first row lies under the straw, or one would see the sky between the two at a corner.
-            var p = line(u); bool under = v <= 0; v = Max(0, (v * 8 - 1) / 7); if (under) return p - out_ * .14f - Vector3.UnitY * .01f; float t = Abs(u * 2 - 1), turn = v * v; var side = new Vector3(out_.Z, 0, out_.X) * (Sign(u * 2 - 1) * Exp(-(1 - t) * length / 2 / .3f) * In * .7f);
-            return p + new Vector3(0, -Thick * Sin(v * PI / 2) - .01f, 0) - out_ * (In * turn - .035f * Sin(PI * v)) - new Vector3(Abs(side.X) * Sign(p.X), 0, Abs(side.Z) * Sign(p.Z)) * turn + out_ * .012f * Maker.Wave(u * length * 4, v * 3, 12);
-        }, steps, 8, out_ - Vector3.UnitY * .3f, (u, v) => new(u * length, v * (Thick + .1f)), (u, v) => new(new Vector3(1.05f, 1, .92f) * (v < .1f ? .62f : 1 - .35f * v), 1));
+            // The first row is tucked in under the straw, the last one in over the reed, and at the corners both faces end in the same line: no sky between them.
+            bool tucked = v < .01f, under = v > .99f; v = Math.Clamp((v * 9 - 1) / 7, 0, 1);
+            var p = line(u); float corner = Exp(-(1 - Abs(u * 2 - 1)) * length / 2 / .3f), back = In * v * v - .035f * Sin(PI * v) + (tucked ? .07f : under ? .16f : 0);
+            if (under) p.Y = Eave + .10f;
+            return p + new Vector3(0, tucked ? .025f : -Thick * Sin(v * PI / 2), 0) - out_ * back - new Vector3(Abs(out_.Z) * Sign(p.X), 0, Abs(out_.X) * Sign(p.Z)) * (corner * back) + out_ * (.012f * (1 - corner) * Maker.Wave(u * length * 4, v * 3, 12));
+        }, steps, 9, out_ - Vector3.UnitY * .3f, (u, v) => new(u * length, v * (Thick + .1f)), (u, v) => new(new Vector3(1.05f, 1, .92f) * (v < .2f ? .62f : v > .99f ? .3f : 1 - .35f * v), 1));
         maker.Across = sparing;
     }
 

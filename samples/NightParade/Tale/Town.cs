@@ -61,7 +61,7 @@ internal static class Town
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Lights.Stray(w, canvas); Bride.Draw(w, canvas); Parting.Picture(w, canvas); Evening.Stays(w, canvas); Remains.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
+    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Lights.Stray(w, canvas); Bride.Draw(w, canvas); Parting.Picture(w, canvas); Evening.Stays(w, canvas); Remains.Draw(w, canvas); Tablet.Draw(w, canvas); Offering.Draw(w, canvas); Byway.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
 }
 
 /// <summary>
@@ -187,6 +187,8 @@ internal static class TownPicture
             _ink ??= [.. "水車".Select(c => Solid.Text(c.ToString(), Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .078f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f)))];
             var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
             Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); if (lean > 0) for (int i = 0; i < 2; i++) Put(_ink[i], Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .065f - .088f * i, -.0014f));
+            // The headman has put his seal on it.
+            foreach (var part in Mountain.Gate.Stamp) Put(part, Matrix4x4.CreateTranslation(-.042f, -.132f, -.0014f));
         }
     }
 }

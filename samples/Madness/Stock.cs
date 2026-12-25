@@ -57,11 +57,12 @@ internal static class Stock
     /// while its first page is being read, and nothing has to go there when a dog comes close. Before it goes it gets the coarser nets that <see cref="Thrift"/> draws from afar.
     /// </summary>
     /// <param name="spare">How many milliseconds this may take. A page that is read has more of them than a picture in which somebody runs.</param>
-    public static void Ahead(Scene scene, float spare)
+    /// <param name="megabytes">How much may go with this picture.</param>
+    public static void Ahead(Scene scene, float spare, int megabytes = 12)
     {
         long end = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(spare / 1000 * System.Diagnostics.Stopwatch.Frequency);
         do { if (s_leaving == null) { lock (s_ahead) { if (!s_ahead.TryDequeue(out var next)) break; s_leaving = Go(next.Meshes, next.Gone).GetEnumerator(); } } if (!s_leaving.MoveNext()) s_leaving = null; } while (System.Diagnostics.Stopwatch.GetTimestamp() < end);
-        for (long room = 12 << 20; room > 0 && s_send.TryDequeue(out var next);) { room -= next.Weight; lock (s_ahead) s_heavy -= next.Gone; scene.Batches.Add(new(next.Mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
+        for (long room = (long)megabytes << 20; room > 0 && s_send.TryDequeue(out var next);) { room -= next.Weight; lock (s_ahead) s_heavy -= next.Gone; scene.Batches.Add(new(next.Mesh, [new(Matrix4x4.CreateTranslation(0, -400, 0), Vector4.One)]) { Passes = RenderPass.None }); }
         static IEnumerable<bool> Go(IReadOnlyList<Mesh> meshes, Action gone) 
         {
             var (coarser, drawn) = (new List<Mesh>(), new List<Mesh>()); var send = new List<(Mesh, long, long)>();
