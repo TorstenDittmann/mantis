@@ -26,8 +26,8 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
             if (tick - last > dull) (dull, dullAt) = (tick - last, $"until {world.Hero.Feet:0}");
             if (world.Cues.Any(c => c.Name is not ("step" or "land" or "line" or "goal" or "beat" or "fact" or "engine")) || world.Beings.Any(b => b.Foe && b.Life > 0) || world.Role is not Walk) last = tick;
             if (world.Beat.Name != beat || world.Chapter.Number != number || journey.Phase == Phase.Over) { lines.Add($"     {beat,-12}{Time(tick - since)}{(dull > 1200 ? $"   only walking for {dull / 60} s {dullAt}" : "")}"); (beat, since, moved, last, dull) = (world.Beat.Name, tick, tick, tick, 0); }
-            // Something must change: the place, the goal, a job or a voice.
-            string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}"; if (Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
+            // Something must change: the place, the goal, a job, a voice, or in a fight the shots and the lamps that are left.
+            string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}{world.Arms.Count(Weapon.Rifle)}/{world.Arms.Count(Weapon.Flare)}/{world.Fray.Glows.Count}"; if (Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
             // Nor may he stand in one place while he is asked to be in another, even when somebody talks.
             if (Vector3.Distance(place, world.Hero.Eye) > 1 || world.Role is not Walk || world.Goal?.At is not { } asked || world.Hero.Flat(asked) < 4 || world.Beings.Any(b => b.Foe && b.Life > 0)) (place, stood) = (world.Hero.Eye, tick);
             if (tick - stood > 2400) { wrong = $"stands in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for forty seconds and does not go to {world.Goal}"; break; }

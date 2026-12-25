@@ -42,7 +42,9 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(Gale.Nightfall(w.Coming, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); if (w.Find<Person>("carroll") is { } carroll) w.Beings.Remove(carroll); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; w.Be(rope);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; w.Be(rope);
+        // The walls were built all over the camp. Now everybody but Moulton is in the tents, and he is back with the dogs.
+        w.Beings.RemoveAll(b => b.Id is "carroll" or "atwood"); if (w.Find<Person>("moulton") is { } back) back.Put(w.Level.On(28, 8), 2);
         // Moulton stands at the end of it with his lamp. One more gust, the thickest of all. Something goes past between him and the light, and then only the light is there.
         Kennel.Of(w).Lamp = true; var moulton = w.Find<Person>("moulton"); Vector3 from = default; yield return () =>
         {
