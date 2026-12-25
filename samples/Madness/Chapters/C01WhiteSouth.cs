@@ -68,7 +68,11 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // All the seals go at once. Nobody has frightened them.
         yield return () => Along() > 4.0f; w.Say("flee", South.At(6), what: "seals"); foreach (var being in w.Beings) if (being is Seal) being.Act("flee"); w.Speak(Lines01.Seals);
         // Where the channel ends one of them stands up in the water beside an oar, looks at the man who holds it, and goes.
-        yield return () => Along() > 5.05f; w.Play("", 0); int oar = Clear(boat); var a = Swim(w, "orca-1", boat.Out(new(Whaleboat.Side(oar) * 2.5f, 0, 5)) with { Y = -5 }).Peer(boat, oar); int began = w.Tick; yield return () => a.Now != Orca.Aim.Look || w.Tick - began > 60 * 12; w.Speak(Lines01.Orcas); yield return () => Along() > 6.2f || w.Tick - began > 60 * 20;
+        yield return () => Along() > 5.05f; w.Play("", 0); int oar = Clear(boat); var a = Swim(w, "orca-1", boat.Out(new(Whaleboat.Side(oar) * 2.5f, 0, 5)) with { Y = -5 }).Peer(boat, oar); int began = w.Tick; yield return () => a.Looking || w.Tick - began > 60 * 8;
+        // Nobody says a word. The two who sit nearest stop, look round, and go on looking at the place where it was.
+        var place = a.Head; int turned = w.Tick; var beside = Enumerable.Range(0, 4).Where(i => boat.Men[i] && Whaleboat.Side(i) == Whaleboat.Side(oar)).Select(i => w.Find<Person>($"sailor-{i}")).ToArray();
+        yield return () => { if (a.Looking) place = a.Head with { Y = MathF.Max(.3f, a.Head.Y) }; if (w.Tick - turned == 130) foreach (var man in beside) man?.Face(() => place); return a.Now != Orca.Aim.Look || w.Tick - began > 60 * 12; };
+        yield return w.After(1.2f); foreach (var man in beside) man?.Face(null); w.Speak(Lines01.Orcas); yield return () => Along() > 6.2f || w.Tick - began > 60 * 20;
     }
     // The oar with the most room beside it.
     private int Clear(Whaleboat boat) => Enumerable.Range(0, 4).Where(i => boat.Men[i]).OrderByDescending(i => _sea.Floes.Min(f => Sea.Gap(f, boat.Out(new(Whaleboat.Side(i) * 2.6f, 0, Whaleboat.Thwarts[i]))))).First();
