@@ -13,9 +13,9 @@ internal static class ApeBody
     public const int InHead = 0, InChest = 1, InBelly = 2, InArm = 3, InLeg = 5;
 
     /// <param name="fine">1 up close, 2 across a clearing and 4 far away.</param>
-    public static SkinnedModel Build(ShaderMaterial skin, ShaderMaterial hair, SurfaceMaps tufts, float fine)
+    public static Cast[] Build(float fine)
     {
-        var parts = new List<SkinPart>(); var head = ApeClay.HeadClay(false); var body = ApeClay.BodyClay();
+        var parts = new List<Cast>(); int Few(int near, int middle, int far) => fine > 3 ? far : fine > 1.5f ? middle : near; var head = ApeClay.HeadClay(false); var body = ApeClay.BodyClay();
         // Deep under the mane nobody looks at skin.
         var face = head.Skin(.0046f * fine, p => p.Y > Head.Y - .36f + .30f * Math.Max(0, p.Z - Head.Z));
         var flesh = new Flesh(); flesh.Add(face, p => head.At(p, .020f).Hold, (p, n) =>
@@ -23,9 +23,9 @@ internal static class ApeBody
             var q = p - Head; var mouth = Math.Clamp(Smooth(-.150f, -.160f, q.Y) * Smooth(.100f, .080f, Abs(q.X)) * Smooth(-.02f, -.05f, q.Z), 0, 1); var gum = ApeClay.LipShare(q); bool wet = Inside(q, n) || gum is > .22f and < 1.6f && Abs(q.X) < .11f && q.Z < -.10f && q.Y > -.19f;
             return new(ApeFace.Red(q), Light(head, p, n, .014f) * .6f + .4f * Light(head, p, n, .035f), ApeFace.Skin, wet ? -1 : ApeFace.Hairy(q));
         }, (p, n) => { var q = p - Head; return new(Atan2(q.X, -q.Z) * .20f, q.Y); });
-        parts.Add(flesh.Part("face", skin, At, null, ApeFace.Bend(face, "brow", "lift", "snarl", "grin", "pout")));
-        var lip = new Flesh(); var shapes = ApeFace.Lip(lip); parts.Add(lip.Part("lip", skin, At, null, shapes));
-        var rest = new Flesh(); ApeFace.Parts(rest); parts.Add(rest.Part("mouth", skin, At));
+        parts.Add(flesh.Part("face", ApeFace.Bend(face, "brow", "lift", "snarl", "grin", "pout")).Less(Few(46000, 9000, 2400)));
+        var lip = new Flesh(); var shapes = ApeFace.Lip(lip); parts.Add(lip.Part("lip", shapes).Less(Few(5400, 2000, 700)));
+        var rest = new Flesh(); ApeFace.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(9000, 3400, 1500)));
 
         var trunk = body.Skin(.021f * fine); var limbs = new Flesh();
         limbs.Add(trunk, p => body.At(p, .035f).Hold, (p, n) => { float bare = 1 - Smooth(.15f, .75f, ApeCoat.Bare(p)); return new(.85f * bare, .8f, ApeFace.Skin, 1 - bare); }, (p, n) => new(p.X + p.Z, p.Y));
@@ -37,9 +37,21 @@ internal static class ApeBody
             Nails(limbs, side);
         }
         var resting = new List<(Vector3, Vector3, Vector3, Hold, float)>(); var coat = ApeCoat.Grow(head, face, body, trunk, fine, resting); if (fine < 3) ApeFinds.Add(limbs, resting);
-        parts.Add(limbs.Part("limbs", skin, At)); for (int i = 0; i < coat.Length; i++) parts.Add(coat[i].Part("coat" + i, hair, At, tufts));
-        return new([.. parts], Rest, []);
+        parts.Add(limbs.Part("limbs").Less(Few(50000, 14000, 4200))); for (int i = 0; i < coat.Length; i++) parts.Add(coat[i].Part("coat" + i)); parts.Add(Shade(head, body).Less(Few(7000, 5000, 2600)));
+        return [.. parts];
+    }
 
+    /// <summary>
+    /// What throws the shadow: the whole body as one closed skin, a third of the way out in the hair. The roots lie in its shade and the tips in the
+    /// light, as in a real coat, and no strand is drawn a second time for any lamp.
+    /// </summary>
+    private static Cast Shade(Clay head, Clay body)
+    {
+        var flesh = new Flesh(); Vector4 none = default;
+        void Put(Clay clay, Hide skin, float wide, Func<Vector3, float> thick) => flesh.Add(new Hide([.. skin.At.Select((p, i) => p + skin.Normal[i] * thick(p))], skin.Normal, skin.Faces), p => clay.At(p, wide).Hold, (_, _) => none, (_, _) => default);
+        Put(body, body.Skin(.030f), .05f, p => ApeCoat.Bare(p) * (.035f + .07f * Smooth(1.60f, 1.80f, p.Y)) - .006f); Put(head, head.Skin(.016f, p => p.Y > Head.Y - .30f + .30f * Math.Max(0, p.Z - Head.Z)), .03f, p => .055f * ApeFace.Hairy(p - Head) * Smooth(-.12f, .05f, p.Z - Head.Z) - .006f);
+        for (int s = 0; s < 2; s++) { var hand = ApeClay.HandClay(s); var foot = ApeClay.FootClay(s); Put(hand, hand.Skin(.014f), .012f, _ => -.004f); Put(foot, foot.Skin(.018f), .016f, _ => -.004f); }
+        return flesh.Part("shade");
     }
 
     /// <summary>How open a place is to the light, from what stands around it.</summary>

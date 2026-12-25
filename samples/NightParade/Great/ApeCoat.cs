@@ -75,10 +75,11 @@ internal static class ApeCoat
 
     public static Flesh[] Grow(Clay head, Hide face, Clay body, Hide trunk, float fine, List<(Vector3 At, Vector3 Out, Vector3 Way, Hold Hold, float Dice)> resting)
     {
-        var regions = Enumerable.Range(0, Regions).Select(_ => new Flesh()).ToArray(); var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Root, Hold Tip, int Kind)>();
-        float keep = 1 / (fine * fine), more = Sqrt(fine); int steps = fine > 3 ? 2 : fine > 1.5f ? 3 : 5;
+        var regions = Enumerable.Range(0, Regions).Select(_ => new Flesh()).ToArray(); var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Root, Hold Tip, int Kind, bool Flat)>();
+        float keep = 1 / (fine * fine), thick = fine > 3 ? .15f : fine > 1.5f ? .42f : 1, more = fine > 3 ? 2.6f : fine > 1.5f ? 1.75f : 1; // Fewer hairs are wider, and the pale mane, which one knows it by, keeps more of its own.
+        int steps = fine > 3 ? 2 : fine > 1.5f ? 3 : 5;
 
-        void Card(Vector3 p, Vector3 n, Vector3 lie, float lift, float length, float width, float tone, int part, float dice, Hold root, Hold tip, float fall, int pieces, float open, (Vector3 At, Vector3 Way)? tied = null)
+        void Card(Vector3 p, Vector3 n, Vector3 lie, float lift, float length, float width, float tone, int part, float dice, Hold root, Hold tip, float fall, int pieces, float open, (Vector3 At, Vector3 Way)? tied = null, bool flat = true)
         {
             lie -= n * Vector3.Dot(lie, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.Normalize(Vector3.Cross(n, Vector3.UnitX)) : Vector3.Normalize(lie);
             // Neighbours lean the same way, which gathers the hair into locks.
@@ -87,11 +88,11 @@ internal static class ApeCoat
             for (int k = 0; k <= pieces; k++) { points[k] = at; float t = k / (float)pieces; var way = lie * (1 - fall * t) + n * lift * (1 - .75f * t) + stray * (.22f + .35f * t) + new Vector3(0, -fall * t * 1.1f, 0); at += Vector3.Normalize(way) * length / pieces; }
             // A cord gathers the hair that comes near it.
             if (tied is { } cord) for (int k = 1; k <= pieces; k++) { var d = points[k] - cord.At; float along = Vector3.Dot(d, cord.Way); var off = d - cord.Way * along; float r = off.Length(), pull = Smooth(.17f, .09f, r) * (Hill(along, .085f) + .35f * Smooth(0, .1f, along) * Smooth(.3f, .1f, along)); points[k] -= off * Math.Min(1, pull) * (1 - Math.Min(1, .024f / Max(r, .001f))); }
-            lock (cards) cards.Add((points, side, width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, part + .02f + .88f * Math.Clamp(open, 0, 1), 0), root, tip, (int)(dice * 977) % Kinds));
+            lock (cards) cards.Add((points, side, width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, part + .02f + .88f * Math.Clamp(open, 0, 1), 0), root, tip, (int)(dice * 977) % Kinds, flat));
         }
 
         // ---- The body
-        int count = (int)(27000 * keep); var spots = trunk.Scatter(count).ToArray();
+        int count = (int)(22500 * keep); var spots = trunk.Scatter(count).ToArray();
         Parallel.ForEach(spots, spot =>
         {
             var (p, n, dice) = spot; var (hold, flow) = body.At(p, .035f); int part = hold.A is >= Arm and < Thigh ? ApeBody.InArm + hold.A % 2 : hold.A is >= Thigh and < Thumb ? ApeBody.InLeg + hold.A % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
@@ -99,11 +100,11 @@ internal static class ApeCoat
             // The bone with the largest share decides.
             float best = hold.a; foreach (var (b, w) in ((int, float)[])[(hold.B, hold.b), (hold.C, hold.c), (hold.D, hold.d)]) if (w > best) { best = w; part = b is >= Arm and < Thigh ? ApeBody.InArm + b % 2 : b is >= Thigh and < Thumb ? ApeBody.InLeg + b % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly; }
             if (p.Y < .19f || Bare(p) < dice * .9f + .05f) return; if (part >= ApeBody.InArm && part < ApeBody.InLeg && Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - Wrist, Along) > .01f) return;
-            float rub = Rubbed(p); if (rub > .25f + .8f * (dice * 29 % 1)) return; float length = BodyLength(p, part) * (.50f + 1.0f * Smooth(.25f, .75f, Cloud(p * 4.2f))) * (1 - .55f * rub) * (.60f + .75f * (dice * 13 % 1)) * (.45f + .55f * Smooth(.2f, 1, Bare(p))); Card(p, n, flow, .46f, length, .026f + .19f * length, BodyTone(p, n), part, dice, hold, hold, .25f, Math.Max(2, steps - 2), ApeBody.Light(body, p, n, .10f));
+            float rub = Rubbed(p); if (rub > .25f + .8f * (dice * 29 % 1)) return; float length = BodyLength(p, part) * (.50f + 1.0f * Smooth(.25f, .75f, Cloud(p * 4.2f))) * (1 - .55f * rub) * (.60f + .75f * (dice * 13 % 1)) * (.45f + .55f * Smooth(.2f, 1, Bare(p))); Card(p, n, flow, .46f, length, .029f + .215f * length, BodyTone(p, n), part, dice, hold, hold, .25f, Math.Max(2, steps - 2), ApeBody.Light(body, p, n, .10f));
         });
 
         // ---- Short hair on the skull, the brow tufts and the beard
-        foreach (var (p, n, dice) in face.Scatter((int)(9000 * keep), 191))
+        foreach (var (p, n, dice) in face.Scatter((int)(9000 * thick), 191))
         {
             var q = p - Head; float hairy = ApeFace.Hairy(q); if (hairy < .25f + .5f * dice || q.Y < -.20f && q.Z < -.05f && n.Y > .1f || ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float x = Abs(q.X); var hold = OnFace(q, head.At(p, .02f).Hold); float s = q.X < 0 ? -1 : 1;
             float crown = Smooth(.02f, .12f, q.Y), chin = Smooth(-.20f, -.24f, q.Y) * Smooth(.02f, -.08f, q.Z);
@@ -117,13 +118,13 @@ internal static class ApeCoat
             var q = p - Head; if (q.Z > .03f || ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float x = Abs(q.X), far = ApeFace.Down(q); if (far < .06f + .94f * dice || far > .985f && ApeFace.Hairy(q) > .8f) continue;
             // It lies away from the nose, and down along the cheeks.
             float s = q.X < 0 ? -1 : 1; var flow = Vector3.Normalize(new Vector3(s * (.35f + 2.2f * x), Smooth(.05f, .12f, q.Y) - 1.1f * Smooth(.04f, -.08f, q.Y), .75f)); float length = float.Lerp(.007f, .046f, far * far) * (.7f + .6f * (dice * 13 % 1)); var hold = head.At(p, .02f).Hold;
-            Card(p + n * .004f, n, flow, .30f, length, .0050f + .17f * length, float.Lerp(.05f, .72f, Smooth(.35f, .95f, far)) + .16f * (At(p * 30) - .5f), ApeBody.InHead, dice * 7 % 1, OnFace(q, hold), OnFace(q, hold), .12f, 2, .95f);
+            Card(p + n * .004f, n, flow, .30f, length, .0050f + .17f * length, float.Lerp(.05f, .72f, Smooth(.35f, .95f, far)) + .16f * (At(p * 30) - .5f), ApeBody.InHead, dice * 7 % 1, OnFace(q, hold), OnFace(q, hold), .12f, 1, .95f);
         }
 
         // ---- The mane: from behind the cheeks over the crown, and from neck and shoulders down
         var mane = new List<(Vector3 P, Vector3 N, float Dice, bool OnHead)>();
-        foreach (var (p, n, dice) in face.Scatter((int)(7600 * keep), 733)) { var q = p - Head; if (ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float ring = Smooth(-.070f, -.010f, q.Z + .09f * Smooth(.05f, .16f, q.Y)) * (.45f + .55f * Smooth(.16f, .02f, q.Z)); if (q.Y > -.17f && ring > dice) mane.Add((p, n, dice, true)); }
-        foreach (var (p, n, dice) in trunk.Scatter((int)(21000 * keep), 377))
+        foreach (var (p, n, dice) in face.Scatter((int)(7600 * thick), 733)) { var q = p - Head; if (ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float ring = Smooth(-.070f, -.010f, q.Z + .09f * Smooth(.05f, .16f, q.Y)) * (.45f + .55f * Smooth(.16f, .02f, q.Z)); if (q.Y > -.17f && ring > dice) mane.Add((p, n, dice, true)); }
+        foreach (var (p, n, dice) in trunk.Scatter((int)(21000 * thick), 377))
         {
             // A cape over neck and shoulders, longer behind.
             float edge = 1.69f - .11f * Smooth(.0f, .2f, p.Z) + .30f * Smooth(.26f, .52f, Abs(p.X)) + .16f * Smooth(-.12f, -.34f, p.Z) + .05f * (At(p * 8) - .5f); if (p.Y < edge || Abs(p.X) > .52f || head.Distance(p) < .01f || p.Y > Head.Y - .24f && p.Z < Head.Z + .06f) continue; mane.Add((p, n, dice, false));
@@ -135,21 +136,21 @@ internal static class ApeCoat
             float length = (onHead ? float.Lerp(.24f, .34f, dice * 17 % 1) : float.Lerp(.30f, .56f, back)) * (.70f + .45f * (dice * 13 % 1)); var root = onHead ? OnFace(p - Head, head.At(p, .03f).Hold) : body.At(p, .05f).Hold;
             // The two nearest locks carry the tip.
             float place = Math.Clamp(a / 2.55f, -1, 1) * ((ManeChains - 1) / 2f) + (ManeChains - 1) / 2f; int l = Math.Min((int)place, ManeChains - 2); float mix = place - l; var tip = onHead ? new Hold(Skull, .82f - .30f * Smooth(.02f, .12f, p.Z - Head.Z), Chest, .18f + .10f * Smooth(.02f, .12f, p.Z - Head.Z), Mane + l * 2, .20f * Smooth(.02f, .12f, p.Z - Head.Z) * (1 - mix), Mane + l * 2 + 2, .20f * Smooth(.02f, .12f, p.Z - Head.Z) * mix) : new Hold(Mane + l * 2 + 1, 1 - mix, Mane + l * 2 + 3, mix);
-            float shoulder = onHead ? 0 : Smooth(.20f, .36f, Abs(p.X)); Card(p, n, way, onHead ? .60f : .42f - .30f * shoulder, length, .040f + .055f * length, .80f - .30f * Smooth(.45f, .75f, Cloud(p * 6)) + .15f * (dice * 5 % 1) - (onHead ? 0 : .10f), onHead ? ApeBody.InHead : ApeBody.InChest, dice, root, tip, onHead ? .55f : .45f + .45f * shoulder, steps, .45f + .55f * Cloud(p * 11), onHead ? null : ApeFinds.Tied(mix < .5f ? l : l + 1));
+            float shoulder = onHead ? 0 : Smooth(.20f, .36f, Abs(p.X)); Card(p, n, way, onHead ? .60f : .42f - .30f * shoulder, length, .040f + .055f * length, .80f - .30f * Smooth(.45f, .75f, Cloud(p * 6)) + .15f * (dice * 5 % 1) - (onHead ? 0 : .10f), onHead ? ApeBody.InHead : ApeBody.InChest, dice, root, tip, onHead ? .55f : .45f + .45f * shoulder, Math.Min(steps, 4), .45f + .55f * Cloud(p * 11), onHead ? null : ApeFinds.Tied(mix < .5f ? l : l + 1), fine > 1.5f || dice * 41 % 1 < .5f);
         }
 
         // The furthest cards of the mane are the ones that catch leaves.
-        foreach (var c in cards.Where(c => c.Points.Length > steps && c.Color.Y * 613 % 1 < .02f).OrderByDescending(c => c.Color.Y * 331 % 1).Take(46)) { int k = c.Points.Length * 3 / 5; var way = Vector3.Normalize(c.Points[k] - c.Points[k - 1]); var up = Vector3.Normalize(Vector3.Cross(c.Side, way)); resting.Add((c.Points[k] + up * .012f, up, way, Mix(c.Root, c.Tip, .5f), c.Color.Y)); }
+        foreach (var c in cards.Where(c => c.Points.Length > Math.Min(steps, 4) && c.Color.Y * 613 % 1 < .02f).OrderByDescending(c => c.Color.Y * 331 % 1).Take(46)) { int k = c.Points.Length * 3 / 5; var way = Vector3.Normalize(c.Points[k] - c.Points[k - 1]); var up = Vector3.Normalize(Vector3.Cross(c.Side, way)); resting.Add((c.Points[k] + up * .012f, up, way, Mix(c.Root, c.Tip, .5f), c.Color.Y)); }
 
-        // ---- One mesh of all cards. A card is bent across, so that it never vanishes edge on.
-        foreach (var (points, side0, width, color, root, tip, kind) in cards.OrderBy(c => c.Color.Y))
+        // ---- One mesh of all cards. The long ones of the mane are bent across, so that they never vanish edge on.
+        foreach (var (points, side0, width, color, root, tip, kind, flat) in cards.OrderBy(c => c.Color.Y))
         {
             var flesh = regions[(int)color.Z]; int first = flesh.Vertices.Count, n = points.Length - 1; var side = side0; float left = kind / (float)Kinds + .004f, right = (kind + 1) / (float)Kinds - .004f; if (color.Y * 53 % 1 > .5f) (left, right) = (right, left);
             for (int k = 0; k <= n; k++)
             {
                 var way = Vector3.Normalize(points[Math.Min(k + 1, n)] - points[Math.Max(k - 1, 0)]); side = Vector3.Normalize(side - way * Vector3.Dot(side, way)); var up = Vector3.Cross(side, way); float t = k / (float)n, half = width * .5f * (.34f + 1.5f * t - 1.05f * t * t); var hold = Mix(root, tip, Smooth(.12f, .85f, t));
-                for (int c = -1; c <= 1; c++) flesh.Put(new(points[k] + side * c * half - up * (c * c * half * .38f), Vector3.Normalize(up + side * c * .55f), color with { W = t }, new(float.Lerp(left, right, c * .5f + .5f), t)), hold);
-                if (k == 0) continue; for (int c = 0; c < 2; c++) { uint a = (uint)(first + (k - 1) * 3 + c), b = a + 1, d = a + 3, e = a + 4; flesh.Indices.AddRange([a, b, e, a, e, d]); }
+                for (int c = -1; c <= 1; c += flat ? 2 : 1) flesh.Put(new(points[k] + side * c * half - up * (c * c * half * .38f), Vector3.Normalize(up + side * c * .55f), color with { W = t }, new(float.Lerp(left, right, c * .5f + .5f), t)), hold);
+                if (k == 0) continue; int across = flat ? 2 : 3; for (int c = 0; c < across - 1; c++) { uint a = (uint)(first + (k - 1) * across + c), b = a + 1, d = a + (uint)across, e = d + 1; flesh.Indices.AddRange([a, b, e, a, e, d]); }
             }
         }
         return regions;

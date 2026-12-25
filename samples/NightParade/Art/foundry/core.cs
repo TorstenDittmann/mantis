@@ -145,7 +145,19 @@ sealed class Matter(Recipe recipe)
     {
         int n = Size * Size; byte[] color = new byte[n * 4], facts = new byte[n * 4]; var nor = Normals(); var ao = Occlusion(); static byte B(float v) => (byte)(Math.Clamp(v, 0, 1) * 255 + .5f); var order = Height.V.Where((_, i) => i % 97 == 0).Order().ToArray(); float low = order[order.Length / 100], high = Max(order[^(order.Length / 100 + 1)], low + 1e-7f);
         Parallel.For(0, n, i => { var c = Color[i]; int k = i * 4; color[k] = Srgb(c.X); color[k + 1] = Srgb(c.Y); color[k + 2] = Srgb(c.Z); color[k + 3] = B((Height.V[i] - low) / (high - low)); var m = nor[i]; facts[k] = B(m.X * .5f + .5f); facts[k + 1] = B(m.Y * .5f + .5f); facts[k + 2] = B(Rough.V[i]); facts[k + 3] = B(ao.V[i]); });
-        Parallel.Invoke(() => Png.Write(path + "-color.png", color, Size, Size, 4), () => Png.Write(path + "-facts.png", facts, Size, Size, 4));
+        int w = Pixels(Recipe.Wide, 512), h = Pixels(Recipe.High, 256); Parallel.Invoke(() => Png.Write(path + "-color.png", Shrink(color, w, h, 3), w, h, 4), () => Png.Write(path + "-facts.png", Shrink(facts, w, h, 0), w, h, 4));
+    }
+
+    /// <summary>
+    /// How many pixels are kept of a side. A surface grows with fine detail, but the picture needs only what an eye 40 cm away can see: about a pixel per millimetre, and more for small things in the hand.
+    /// Grain is long and narrow, so timbers need far fewer pixels across than along.
+    /// </summary>
+    private int Pixels(float metres, int least) => Math.Clamp(1 << (int)Round(Log2(metres * (Recipe.Wide >= 1 ? 1000 : 1600))), least, Size);
+    /// <summary>The mean of the pixels that fall together. The first <paramref name="bright"/> channels are averaged as light.</summary>
+    private byte[] Shrink(byte[] from, int w, int h, int bright)
+    {
+        if (w == Size && h == Size) return from; int a = Size / w, b = Size / h; var to = new byte[w * h * 4];
+        Parallel.For(0, h, y => { for (int x = 0; x < w; x++) for (int c = 0; c < 4; c++) { float sum = 0; for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { float v = from[((y * b + j) * Size + x * a + i) * 4 + c] / 255f; sum += c < bright ? Light(v) : v; } sum /= a * b; to[(y * w + x) * 4 + c] = c < bright ? Srgb(sum) : (byte)(sum * 255 + .5f); } }); return to;
     }
 }
 
