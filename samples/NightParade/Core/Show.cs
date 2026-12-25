@@ -29,6 +29,6 @@ internal static class Show
         Homes.Matter.Shown();
         DogShape.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
-        Great.ApeShow.Show();
+        Great.ApeShow.Show(); Great.SatoriLook.Show();
     }
 }
