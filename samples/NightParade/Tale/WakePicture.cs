@@ -14,7 +14,7 @@ internal static class WakePicture
     private static ShaderMaterial Stuff(string name, float dirt = .3f, float edges = .5f, Vector4 tint = default, float moss = 0)
     {
         var wear = tint == default ? new Wear(dirt, edges, moss) : new Wear(dirt, edges, moss) { Tint = tint };
-        return name switch { "cedar" => Matter.Of("cedar", wear), "hinoki" => Matter.Of("hinoki", wear), "mat" => Matter.Of("mat", wear), "canvas" => Matter.Of("canvas", wear), "fieldstone" => Matter.Of("fieldstone", wear), "stoneware" => Matter.Of("stoneware", wear), "lacquer" => Matter.Of("lacquer", wear), "glaze" => Matter.Of("glaze", wear), "lime" => Matter.Of("lime", wear), "straw" => Matter.Of("straw", wear), _ => throw new ArgumentException(name) };
+        return name switch { "cedar" => Matter.Of("cedar", wear), "hinoki" => Matter.Of("hinoki", wear), "washi" => Matter.Of("washi", wear), "mat" => Matter.Of("mat", wear), "canvas" => Matter.Of("canvas", wear), "fieldstone" => Matter.Of("fieldstone", wear), "stoneware" => Matter.Of("stoneware", wear), "lacquer" => Matter.Of("lacquer", wear), "glaze" => Matter.Of("glaze", wear), "lime" => Matter.Of("lime", wear), "straw" => Matter.Of("straw", wear), _ => throw new ArgumentException(name) };
     }
     private static Mesh Wood(Vector3 size, float round, string stuff, int seed, bool turn = false) => Matter.Dress(Solid.RoundedBox(size, round, 2).Mesh, Stuff(stuff), seed, turn);
     private static Mesh Pot(string stuff, Vector4 tint, params ReadOnlySpan<Vector2> profile) => Matter.Dress(Solid.Turned(profile, 28).Mesh, Stuff(stuff, .2f, .4f, tint));
