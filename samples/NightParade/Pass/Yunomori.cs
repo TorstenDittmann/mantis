@@ -15,7 +15,7 @@ namespace MantisProject.Pass;
 internal static class Yunomori
 {
     private static Place Place => Isle.Of("yunomori");
-    private static Vector3 On(float x, float z, float up = 0) => BathYard.On(x, z, up);
+    internal static Vector3 On(float x, float z, float up = 0) => BathYard.On(x, z, up);
     private static float Dice(int k) => Maker.Dice(k, 990);
 
     // ---------------------------------------------------------------- the great bath
@@ -91,8 +91,8 @@ internal static class Yunomori
 
     private static readonly Lazy<Cottage[]> Village = new(() =>
     [
-        House(62, [Bars, Door, Bars, Wall], 17, -23, 0), House(63, [Wall, Bars, Door], 28, -30, .1f, tall: false), House(64, [Bars, Door, Bars], 14, 24, PI), House(65, [Door, Bars, Bars, Wall], 28, 37, PI + .3f), House(66, [Bars, Bars, Door], -27, 9, PI / 2),
-        House(67, [Wall, Door, Bars, Bars], -30, 24, PI / 2 + .3f, tall: true), House(68, [Bars, Door, Bars], 36, 3, -PI / 2), House(69, [Bars, Door, Wall], -29, -9, PI / 2), House(70, [Bars, Bars, Door, Bars], 7, -35, .05f, tall: true), House(71, [Door, Bars, Bars], 2, 33, PI - .2f)
+        House(62, [Bars, Door, Bars, Wall], 17, -23, 0), House(63, [Wall, Bars, Door], 29.5f, -27.5f, .25f, tall: false), House(64, [Bars, Door, Bars], 14.6f, -.2f, PI + Street.Turn), House(65, [Door, Bars, Bars, Wall], 23.6f, -4.6f, PI + Street.Turn), House(66, [Bars, Bars, Door], -27, 9, PI / 2),
+        House(67, [Wall, Door, Bars, Bars], -30, 24, PI / 2 + .3f, tall: true), House(68, [Bars, Door, Bars], 32.4f, -8.9f, PI + .42f), House(69, [Bars, Door, Wall], -29, -9, PI / 2), House(70, [Bars, Bars, Door, Bars], 7, -35, .05f, tall: true), House(71, [Door, Bars, Bars], 2, 33, PI - .2f)
     ]);
     /// <summary>The two houses that one can enter: the bath, and the first one in the street.</summary>
     public static Cottage Hall_ => Bath.Value; public static Cottage Fishers => Village.Value[0];
@@ -100,14 +100,14 @@ internal static class Yunomori
 
     public static void Solids(Plan plan)
     {
-        foreach (var c in Village.Value.Skip(1)) c.House.Solids(c.At, plan); Rooms.Solids(plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan);
+        foreach (var c in Village.Value.Skip(1)) c.House.Solids(c.At, plan); Rooms.Solids(plan); var hall = Bath.Value.At; foreach (int s in (int[])[-1, 1]) hall.Solid(plan, s * Porch, 3.6f + Reach - .25f, .22f, .22f, -.2f, Eave); hall.Solid(plan, 0, 4.55f, 3.3f, .85f, -.2f, .25f); BathYard.Solids(plan); Street.Solids(plan);
     }
 
     // ---------------------------------------------------------------- drawing
 
     private static readonly Lazy<(Mesh[] Near, Mesh[] Fine, Mesh Snow, Mesh Floor, Mesh Street, Mesh Water, Mesh Thaw)> Yard = new(() =>
     {
-        Maker m = new(), fine = new(); var snow = new Snow(); BathYard.Stones(m, fine, snow); BathYard.Rail(m, fine, snow); BathYard.Fence(m, snow); BathYard.Fireplace(m, fine, snow); BathYard.Prints(snow);
+        Maker m = new(), fine = new(); var snow = new Snow(); BathYard.Stones(m, fine, snow); BathYard.Rail(m, fine, snow); BathYard.Fence(m, snow); BathYard.Fireplace(m, fine, snow); BathYard.Prints(snow); Street.Make(m, fine, snow);
         // The porch and the vent carry snow as well.
         snow.At = Bath.Value.At.Place * Matrix4x4.CreateTranslation(-On(0, 0)); const float z = 3.6f; float under(float x, float _) => Top + .02f - Sqrt(x * x + .06f) * (Top - Eave) / Half; snow.Load(-Half - .10f, Half + .10f, z - .1f, z + Reach + .55f, under, .40f, 1010); float y = Bath.Value.Roof(0) + 1.16f; snow.Load(-1.72f, 1.72f, -1.02f, 1.02f, (_, q) => y - Sqrt(q * q + .02f) * .47f, .26f, 1020);
         return (m.Done(), fine.Done(), snow.Done(), BathYard.Floor(), BathYard.Street(), BathYard.Water(), BathYard.Thaw());
@@ -123,7 +123,7 @@ internal static class Yunomori
         bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, maps: Rooms.Within(canvas) ? 0b0001 : 0b0011); bool within = Rooms.Within(canvas); if (far < 60 && !within) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, maps: 0b0001); Add(snow, "loads", maps: 0b0011); Add(floor, "floor", RenderPass.Color); Add(street, "street", RenderPass.Color); Add(water, "water", RenderPass.Color); canvas.Scene.Batches.Add(new(thaw, [new(here, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None }); canvas.Scene.Batches.Add(new(Breath.Value, [new(Bath.Value.At.Place, Vector4.One)]) { StaticTransforms = true, Id = Skies.Air.WarmGround, Passes = RenderPass.None });
-        Lights(canvas, lit, glow); if (!within) Steams(canvas); People(canvas, game); Rooms.Draw(canvas, game);
+        Lights(canvas, lit, glow); if (!within) Steams(canvas, ColdWater.Still(game)); People(canvas, game); Rooms.Draw(canvas, game);
     }
 
     /// <summary>Whether one stands here where the hands get warm: by the hot water, at the stove, or under a window in which a lamp burns.</summary>
@@ -159,13 +159,13 @@ internal static class Yunomori
     }
 
     /// <summary>Everything that breathes in the cold. Where each puff is follows from the time alone.</summary>
-    private static void Steams(Canvas canvas)
+    private static void Steams(Canvas canvas, float still)
     {
         Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); int id = 0;
         void Rise(Vector3 from, float life, float high, float from_, float to, float cover, Vector3 blow, int own)
         {
-            float clock = time / life + Dice(own * 7 + 1); int turn = (int)Floor(clock); float age = clock - turn, a = Dice(own * 31 + turn * 17), b = Dice(own * 37 + turn * 13); var p = from + new Vector3(0, high * (1 - Pow(1 - age, 1.6f)), 0) + blow * (age * age * life) + new Vector3(a - .5f, 0, b - .5f) * (.5f * from_ + age * to * .5f);
-            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            float clock = time / life + Dice(own * 7 + 1); int turn = (int)Floor(clock); float age = clock - turn, a = Dice(own * 31 + turn * 17), b = Dice(own * 37 + turn * 13); var p = from + new Vector3(0, high * (1 - Pow(1 - age, 1.6f)) * (1 - .94f * still), 0) + blow * (age * age * life * (1 - still)) + new Vector3(a - .5f, 0, b - .5f) * (.5f * from_ + age * to * .5f);
+            float size = float.Lerp(from_, to, Pow(age, .7f)), seen = cover * (1 - .45f * still) * Easing.Smooth(age * 5) * Easing.Smooth((1 - age) * 1.7f) * Easing.Smooth((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.4f); id++; if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, a, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         var wind = new Vector3(.16f, 0, .06f);
         for (int i = 0; i < 150; i++) { float a = Dice(i + 100) * Tau, r = Sqrt(Dice(i + 200)); Rise(On(BathYard.Pool.X + Cos(a) * r * 3.3f, BathYard.Pool.Y + Sin(a) * r * 2.4f, .25f), 6 + 4 * Dice(i + 300), 1.1f + 2.3f * Pow(Dice(i + 400), 2), .55f, 1.9f, .20f + .14f * Dice(i + 450), wind, i); }
@@ -177,9 +177,11 @@ internal static class Yunomori
 
     private static readonly House Soup = new("yunomori-soup", (m, _, _) => { m.Slab(Looks.Black, default, new(.25f, .012f, .18f), 0); Put(m, new(-.035f, .008f, 0), 0, q => { Bowl(q, Looks.Red, .062f, .060f); q.Turned(Looks.Clay, new(0, .046f, 0), [new(.054f, 0), new(0, .001f)], new(.75f, .55f, .30f), 20); }); }, 1);
     /// <summary>Koyuki stands before the towel of her mother, and Isaku watches her from the porch. His breath smokes in the cold. Hers does not.</summary>
+    /// <summary>Where the old man stands in the yard.</summary>
+    public static Vector3 Isaku => BathYard.Stand(-9.15f, -15.2f);
     private static void People(Canvas canvas, ProjectGame game)
     {
-        if (game.Hour is < 15 or > 21.5f) return; var old = BathYard.Stand(-9.15f, -15.2f); var child = BathYard.Stand(-5.62f, -10.2f); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), child + new Vector3(0, 1.0f, 0))); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), towel + new Vector3(0, .1f, .55f), Holds: true));
+        if (game.Hour is < 15 or > 21.5f) return; var old = Isaku; var child = BathYard.Stand(-5.62f, -10.2f); var towel = BathYard.Steams(BathYard.Frozen); Folk.People.Draw(canvas, new("isaku", old, Vector3.Normalize(new Vector3(.6f, 0, .75f)), child + new Vector3(0, 1.0f, 0))); Folk.People.Draw(canvas, new("koyuki", child, Vector3.Normalize(new Vector3(.86f, 0, .5f)), towel + new Vector3(0, .1f, .55f), Holds: true));
         if (Folk.People.Has("koyuki") && canvas.Sees(child, 2, 60)) Soup.Draw(canvas, Matrix4x4.CreateTranslation(0, .006f, .05f) * Folk.People.Held("koyuki"), RenderPass.Color);
     }
 }
