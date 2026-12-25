@@ -33,7 +33,9 @@ public sealed partial class ProjectGame
             float eye = float.Lerp(h.EyeBefore, h.Eye, blend), yaw = (float)double.Lerp(h.YawBefore, h.Yaw, turns), pitch = (float)double.Lerp(h.PitchBefore, h.Pitch, turns);
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
-            if (h.Act == Act.Held) { var to = (game.Rival ?? game.Ape).Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
+            // Between two ticks both ends count: where the eyes and the beast were, and where they are. With only one of them the view shakes.
+            var grip = game.Gripped; float share = Easing.Smooth(float.Lerp(grip.ShareBefore, grip.Share, blend));
+            if (share > 0) { var to = Vector3.Lerp(grip.Before, grip.At, blend) - eyes; float side = MathF.Atan2(-to.X, -to.Z) - yaw; side -= MathF.Round(side / MathF.Tau) * MathF.Tau; yaw += side * share; pitch = float.Lerp(pitch, MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f, share); }
             if (title) { eyes = Ground.On(new(4.0f + .10f * MathF.Sin(time * .11f), 0, 4.3f), .96f); yaw = 1.045f + .012f * MathF.Sin(time * .2f); pitch = .035f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
