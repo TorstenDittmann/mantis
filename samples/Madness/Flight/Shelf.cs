@@ -76,7 +76,7 @@ internal sealed class Shelf(Vector3 origin) : Place
         {
             float along = First - 20 + i * Long, aside = half == 0 ? -Wide - 8 : 0; var corner = At(along, aside); var near = Build(corner, along, aside, .75f, .4f); yield return (i + .4f) / many; var far = Build(corner, along, aside, 1.5f, .9f); if (near.Order.Length == 0 || far.Order.Length == 0) continue;
             var (low, high) = (near.Points[0].Position, near.Points[0].Position); foreach (var p in near.Points) (low, high) = (Vector3.Min(low, p.Position), Vector3.Max(high, p.Position));
-            _pieces.Add(new(new(near.Points, near.Order) { Shading = look }, new(far.Points, far.Order) { Shading = look }, new(far.Points, far.Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, corner, low + corner, high + corner)); yield return (i + 1f) / many;
+            _pieces.Add(new(new Mesh(near.Points, near.Order) { Shading = look }.Drawn(), new Mesh(far.Points, far.Order) { Shading = look }.Drawn(), new Mesh(far.Points, far.Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }.Drawn(), corner, low + corner, high + corner)); yield return (i + 1f) / many;
         }
     }
     // Only the ridges themselves, a little sunk into the snow of the mountains.

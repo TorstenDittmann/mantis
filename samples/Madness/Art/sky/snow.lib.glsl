@@ -62,12 +62,17 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     }
     // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
     // Men and beasts bleed red. An Old One bleeds dark green, and thick.
-    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.), ichor = textureLod(tread, p.xz * treadat.x, 0.).a; c = mix(c, c * mix(vec3(.80, .16, .13), vec3(.30, .52, .34), ichor), smoothstep(0., .35, soak)); c = mix(c, mix(vec3(.17, .010, .010), vec3(.010, .042, .016), ichor), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
+    // What is thin lets the snow shine through it, pink first and then red. Where it is thick it is nearly brown, and no grain of snow is seen in it.
+    if (t.z > .004) {
+        float ichor = smoothstep(.2, .8, textureLod(tread, p.xz * treadat.x, 0.).a), wick = clamp(t.z * mix(1., .62 + .76 * fine.a, near) * (.80 + .4 * loose.a), 0., 1.), deep = wick * wick * 8.5 + wick * .35;
+        vec3 red = c * exp(-deep * vec3(.60, 1.30, 1.22)) + vec3(.040, .016, .011) * smoothstep(.45, .9, wick), green = c * exp(-deep * vec3(1.30, .92, 1.22)) + vec3(.009, .017, .011) * smoothstep(.45, .9, wick);
+        c = mix(red, green, ichor); rough = mix(rough, mix(.74, .42, ichor), smoothstep(.4, .9, wick)); gleam = mix(gleam, .22, smoothstep(.3, .8, wick) * (1. - ichor));
+    }
 
     // Where little lies, it lies in the hollows of what is below.
     float cover = amount >= .995 ? 1. : smoothstep(.42, .60, amount + (loose.a - .5) * .34 + (fine.a - .5) * .22 * near + (hollow - .5) * .2);
     s.baseColor = mix(s.baseColor, c, cover); s.normal = normalize(mix(s.normal, n, cover)); s.roughness = mix(s.roughness, rough, cover); s.metallic *= 1. - cover; s.specular = mix(s.specular, gleam, cover);
-    s.occlusion = mix(s.occlusion, mix(1., .42, t.x) * mix(.86, 1., steps.b), cover); s.scatter *= cover * (1. - .8 * clamp(t.z * 2., 0., 1.)); s.emissive *= 1. - cover;
+    s.occlusion = mix(s.occlusion, mix(1., .42, t.x) * mix(.86, 1., steps.b), cover); s.scatter *= cover * (1. - .8 * smoothstep(.1, .6, t.z)); s.emissive *= 1. - cover;
 }
 // Old snow that a storm has swept and polished: blue-grey and glazed, cut into low steps along the wind, with thin veils of new snow behind each. swept: 0 to 1.
 void snowGlaze(inout Surface s, SurfaceInput i, float swept) {

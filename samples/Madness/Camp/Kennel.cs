@@ -24,7 +24,16 @@ internal sealed class Kennel : Place
     {
         // A dark trail leads away from the gap, and paws beside it, all one way.
         if (_pressed || !CampGround.Of(world).Burst || world.Hero.Flat(_level.On(Gap.X, Gap.Z)) > 42) return; _pressed = true;
-        for (int i = 0; i < 26; i++) Mark(.5f + i * .42f, .22f * Sin(i * .5f) + .10f * (Maker.Hash(i, 5) - .5f), "smear", "blood", Out + Across * (.5f * Sin(i * 2.1f)), i < 3 ? .5f : .04f + .30f * Maker.Hash(i, 6) * Maker.Hash(i, 7) * (1 - i / 34f));
+        // One bled where the ring burst. Two were pulled along, and the second was lifted, let go and lifted again.
+        float old = world.Chapter.Number == 6 ? .50f : .12f; Vector2 P(float o, float a) { var at = Gap + Out * o + Across * a; return new(at.X, at.Z); } var press = _level.Pressed; void Wet(Vector2 a, Vector2 b, float wide, float deep, int k, Press.Kind kind = Press.Kind.Drag) => press.Add(new(a, b, wide, deep, kind, Maker.Hash(k, 9), -1, old));
+        float First(float o) => .22f * Sin(o * .9f) - .05f * o; float Second(float o) => 1.05f - .16f * o + .14f * Sin(o * 1.7f);
+        for (int i = 0; i < 24; i++) { float o = .3f + i * .45f, thin = 1 - i / 30f; press.Add(new(P(o, First(o)), P(o + .45f, First(o + .45f)), .15f, .20f, Press.Kind.Body, i * .31f)); }
+        Wet(P(.15f, First(.15f)), P(.42f, First(.42f) + .05f), .21f, 1, 1); Wet(P(.3f, .24f), P(.5f, .30f), .10f, .9f, 2);
+        for (int i = 0; i < 24; i++) { float o = .3f + i * .45f, much = 1 - i / 27f; Wet(P(o, First(o)), P(o + .47f, First(o + .47f)), .045f + .085f * much * (.6f + .5f * Maker.Hash(i, 4)), .45f + .5f * much * (.6f + .5f * Maker.Hash(i, 6)), 10 + i); }
+        foreach (var (from, to) in ((float, float)[])[(1.6f, 2.7f), (3.6f, 4.3f), (5.6f, 6.9f)]) for (float o = from; o < to; o += .4f) Wet(P(o, Second(o)), P(o + .4f, Second(o + .4f)), .055f, .74f - .04f * o, (int)(o * 100));
+        // Drops beside both, and one throw of them to the side, wider apart the farther they flew.
+        for (int i = 0; i < 90; i++) { float o = 9 * Maker.Hash(i, 1) * Maker.Hash(i, 2), a = (Maker.Hash(i, 3) - .5f) * 1.3f * (.35f + Maker.Hash(i, 4)); var at = P(o, (i % 4 == 0 ? Second(o) : First(o)) + a); Wet(at, at, .004f + .014f * Maker.Hash(i, 5) * Maker.Hash(i, 6), 1, 200 + i, Press.Kind.Drop); }
+        for (int i = 0; i < 17; i++) { float far = .25f + .010f * i * i; var at = P(.4f + far * .55f, .2f + far * .83f + .05f * (Maker.Hash(i, 7) - .5f)); Wet(at, at, .016f - .0006f * i, 1, 400 + i, Press.Kind.Drop); }
         for (int i = 0; i < 44; i++) Mark(-.4f + 9 * Maker.Hash(i, 1), 2.6f * (Maker.Hash(i, 2) - .5f) * (1 + Maker.Hash(i, 1)), "print", "paw", Out + Across * (Maker.Hash(i, 3) - .5f) * .7f);
         void Mark(float o, float a, string name, string what, Vector3 way, float much = 1) { var at = Gap + Out * o + Across * a; world.Say(name, _level.On(at.X, at.Z), Vector3.Normalize(way), much, "dogs", what); }
     }

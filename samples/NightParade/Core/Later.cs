@@ -1,0 +1,39 @@
+using Mantis.Game;
+
+namespace MantisProject;
+
+/// <summary>
+/// What a player does not need before the village: everybody who lives there, and the Kappa. In a browser these files come while the first hunt is played,
+/// one file after the other, so that no single picture has to unpack them all. The recipes name them under "packs", each file as a group of its own
+/// with the name of the asset. Only pictures may ask here, never a tick. A game on a computer waits for a file the moment it needs it, a browser can not.
+/// </summary>
+internal static class Later
+{
+    private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
+    // First what everybody wears, then the bearer who sits in the cedar during the first hunt, the village, the pond, and last those who live in the winter.
+    private static readonly string[] First = ["folk_looks", "folk_wear", "folk_jinbei"], Last = ["yokai", "folk_isaku", "folk_tokuji", "folk_koyuki"];
+    private static readonly string[] Order = [.. Files.Groups.OrderBy(g => Array.FindIndex(First, g.StartsWith) is >= 0 and var i ? i : First.Length + 1 + Array.FindIndex(Last, g.StartsWith)).ThenBy(g => g, StringComparer.Ordinal)];
+    private static readonly List<string> Open = [.. Order]; private static readonly List<AssetLoad> Coming = []; private static long _rest;
+
+    /// <summary>Once in each picture: take in what has arrived, and ask for the next. What did not arrive is asked for again after a while.</summary>
+    public static void Come(ProjectGame game)
+    {
+        if (Open.Count == 0) return;
+        // Nothing is unpacked in a fight of the first hunt. Whoever goes on from a saved game needs the people at once.
+        bool free = game.Chapter == Chapter.Free; if (game.Rival != null && !free && game.Chapter is not (Chapter.Litter or Chapter.Trail)) return;
+        long now = Environment.TickCount64;
+        foreach (var load in Coming.Where(l => l.Task.IsCompleted).ToArray()) { Coming.Remove(load); if (load.IsCompleted) { Open.Remove(load.Group); _rest = free ? 0 : now + 600; } else _rest = now + 5000; }
+        if (now < _rest) return;
+        foreach (string group in Open.Where(g => Coming.All(l => l.Group != g)).Take((free ? 4 : 1) - Coming.Count).ToArray()) Coming.Add(Files.LoadGroup(group));
+    }
+
+    private static string? Group(string asset) => Order.Where(g => asset == g || asset.StartsWith(g + "_", StringComparison.Ordinal)).MaxBy(g => g.Length);
+    /// <summary>Whether all assets whose names begin like this can be used now. On a computer always.</summary>
+    public static bool Here(string begin) => !OperatingSystem.IsBrowser() || !Open.Any(g => g.StartsWith(begin, StringComparison.Ordinal));
+    /// <summary>The files among which an asset is.</summary>
+    public static Assets Of(string asset)
+    {
+        if (Group(asset) is not { } group) return Files; var load = Files.LoadGroup(group);
+        return load.IsCompleted || OperatingSystem.IsBrowser() ? load.Assets : load.Wait();
+    }
+}

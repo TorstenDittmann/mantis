@@ -26,6 +26,7 @@ export function bindCommands(canvas, game, host) {
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
     let x = 0, y = 0, yaw = 0, pitch = 0;
+    let controller = false;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
     // What each connected controller last reported, for a game with several players. C# decides who uses it.
@@ -36,8 +37,15 @@ export function bindCommands(canvas, game, host) {
     const enter = code => code === 'Enter' || code === 'NumpadEnter';
     const bound = code => party ? game.PartyKnows(code) : current[code] ?? (enter(code) ? 'Jump' : undefined);
 
+    // The game may show the buttons of what the player holds.
+    function use(pad) {
+        if (pad === controller || party) return;
+        game.UseController(controller = pad);
+    }
+
     function hold(code) {
         if (keys.has(code)) return;
+        use(false);
         keys.add(code);
         if (party) game.PartyControl(keyboard, code, 1);
         else merge();
@@ -158,6 +166,7 @@ export function bindCommands(canvas, game, host) {
         padDown.clear();
         for (let i = 0; i < padKeys.length; i++)
             if (active(i) && current[padKeys[i]]) padDown.add(padKeys[i]);
+        if (padDown.size || x || y || yaw || pitch) use(true);
         merge();
     }
 
@@ -192,8 +201,16 @@ export function bindCommands(canvas, game, host) {
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
         if (bound(code)) {
-            if (!e.repeat && host.activate()) hold(code);
-        } else if (player) return;
+            if (!e.repeat && host.activate()) {
+                hold(code);
+                // Someone who plays on with a key expects the mouse to look around again, too.
+                if (player && matchMedia('(pointer: fine)').matches) capture();
+            }
+        } else if (player) {
+            // Firefox opens its search with these.
+            if (e.key === "'" || e.key === '/') e.preventDefault();
+            return;
+        }
         else if (code === 'KeyP') {
             if (!e.repeat) host.pause();
         } else if (code === 'Backspace') {
@@ -203,7 +220,19 @@ export function bindCommands(canvas, game, host) {
         else return;
         e.preventDefault();
     });
-    document.addEventListener('keyup', e => letGo(e.code));
+    document.addEventListener('keyup', e => {
+        letGo(e.code);
+        // macOS does not report the release of a key while Command is down.
+        if (e.key === 'Meta') for (const code of [...keys]) if (!code.startsWith('Mouse')) letGo(code);
+    });
+    if (player) {
+        // Ctrl is a key of many games, and Ctrl+W closes the page. No page can stop that outside of fullscreen, so ask.
+        window.addEventListener('beforeunload', e => { if (locked()) e.preventDefault(); });
+        document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) navigator.keyboard?.lock?.(Object.keys(current).filter(code => code.startsWith('Key'))).catch(() => {});
+            else navigator.keyboard?.unlock?.();
+        });
+    }
     window.addEventListener('blur', () => {
         focused = false;
         clear();
@@ -214,11 +243,19 @@ export function bindCommands(canvas, game, host) {
 
     function look(dx, dy) {
         if (party) return game.PartyMotion(dx, dy);
+        if (dx || dy) use(false);
         mouseX += dx * .002;
         mouseY -= dy * .002;
     }
 
     const locked = () => document.pointerLockElement === canvas;
+    function capture() {
+        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
+        if (!canvas.requestPointerLock) return denied();
+        requesting = true;
+        try { canvas.requestPointerLock()?.catch(denied); }
+        catch { denied(); }
+    }
     function denied() {
         requesting = false;
         hint.textContent = 'Drag to look';
@@ -245,11 +282,7 @@ export function bindCommands(canvas, game, host) {
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
         if (bound('Mouse' + e.button)) hold('Mouse' + e.button);
-        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
-        if (!canvas.requestPointerLock) return denied();
-        requesting = true;
-        try { canvas.requestPointerLock()?.catch(denied); }
-        catch { denied(); }
+        capture();
     };
     window.addEventListener('mouseup', e => letGo('Mouse' + e.button));
     window.addEventListener('mousemove', e => {

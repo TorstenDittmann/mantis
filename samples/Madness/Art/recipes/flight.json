@@ -6,5 +6,6 @@
     "flight_mirror": { "source": "flight/mirror.glsl", "lighting": "unlit", "parameters": { "hind": [0, 1, 0, 0], "stand": [0, 0, 0, 0] } },
     "flight_blur": "flight/blur.glsl",
     "flight_glass": { "source": "flight/glass.glsl", "parameters": { "frost": [0.3, 0, 1, 0] } }
-  }
+  },
+  "carry": { "letters": ["flight/letters/*.cast"] }
 }

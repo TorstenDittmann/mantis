@@ -44,7 +44,7 @@ internal static class Byway
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!There(w)) yield break; var h = w.Hunter;
+        if (!There(w)) yield break; var h = w.Hunter; foreach (var eel in Trap.Handles(w)) yield return eel;
         var (at, on) = Stone.Value;
         if (Far(h.Feet, at) < 5)
         {
@@ -107,6 +107,8 @@ internal static class Byway
 
     private static readonly Look Soaked = new("granite", new Wear(.35f, .3f, .2f, .75f), 1, true);
     private static readonly House Marker = Border_(false), Wet = Border_(true);
+    // By night only the sky lights the face that one sees, and the stone would be a black block. In steps, since every new colour is a new picture of it.
+    private static float Pale(float hour) => 1 + 2.4f * MathF.Round(8 * Math.Clamp((MathF.Abs(hour - 12) - 6.9f) / 1.2f, 0, 1)) / 8;
     private static House Border_(bool wet) => new(wet ? "border-stone-wet" : "border-stone", (m, fine, _) =>
     {
         // A post of granite, hewn on four sides, its head rounded by the hands of everybody who has rested here.
@@ -115,15 +117,20 @@ internal static class Byway
             float a = u * MathF.Tau, c = MathF.Cos(a), s = MathF.Sin(a), k = MathF.Pow(MathF.Pow(MathF.Abs(c), 7) + MathF.Pow(MathF.Abs(s), 7), -1 / 7f), top = Math.Clamp((v - .82f) / .18f, 0, 1), y = v < .82f ? float.Lerp(-.25f, 1.06f, v / .82f) : 1.06f + .10f * MathF.Sin(top * MathF.PI / 2), in_ = MathF.Cos(top * MathF.PI / 2), taper = 1 - .07f * Math.Clamp(y, 0, 1);
             float chip = MathF.Max(0, MathF.Cos(a - .72f)) * MathF.Exp(-MathF.Pow((y - .98f) / .09f, 2)); float rough = 1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2) - .16f * MathF.Pow(chip, 6) + .012f * (Mantis.Core.SeededNoise.Value(new Vector2(c * 9 + s * 3, y * 14), 5) - .5f); return new(c * k * .165f * taper * in_ * rough, y, s * k * .120f * taper * in_ * rough);
         }
-        static Vector4 Stained(float v) => new(new Vector3(.30f, .33f, .36f) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+        // Hands and sleeves have worn the head and the four edges pale, so that the stone keeps its form by moonlight.
+        static Vector4 Stained(float u, float v)
+        {
+            float a = u * MathF.Tau, edge = MathF.Exp(-MathF.Pow((MathF.Abs(MathF.Cos(a)) - MathF.Abs(MathF.Sin(a))) / .13f, 2)), worn = MathF.Max(edge * .7f, Math.Clamp((v - .78f) / .1f, 0, 1)) * Math.Clamp(v * 2 - .2f, 0, 1);
+            return new((new Vector3(.50f, .53f, .54f) + new Vector3(.75f, .75f, .70f) * worn) * (.55f + .45f * Math.Clamp(v * 2.4f, 0, 1)) + new Vector3(-.02f, .02f, -.05f) * MathF.Max(0, .4f - v), 1);
+        }
         // Tonight the water has stood at it, up to the highest line on either side.
         if (wet)
         {
             static bool Dry(float u, float v) => -.25f + 1.31f * v / .82f > .955f + .014f * MathF.Sin(u * 31) + .010f * MathF.Sin(u * 77);
             Vector3 Film(float u, float v) { var p = Skin(u, v); return p + Vector3.Normalize(p with { Y = 0 }) * .0012f; }
-            m.Sheet(Soaked, Film, 144, 220, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (_, v) => Stained(v) * new Vector4(.62f, .64f, .68f, 1), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; }, Dry);
+            m.Sheet(Soaked, Film, 144, 220, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v) * new Vector4(.62f, .64f, .68f, 1), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; }, Dry);
         }
-        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (_, v) => Stained(v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
+        m.Sheet(Looks.Granite, Skin, 144, 96, Vector3.UnitZ, (u, v) => new(u * 1.6f, v * 2.1f), (u, v) => Stained(u, v), (u, v, n) => { var o = Skin(u, v) - new Vector3(0, .5f, 0); o.Y = v > .85f ? .4f : 0; return Vector3.Dot(n, o) < 0 ? -n : n; });
         foreach (int side in (int[])[-1, 1])
         {
             var marks = side < 0 ? Town_ : Wheel; Vector3 Face(float x, float y) { float t = 1 - .07f * y, z = .120f * t * MathF.Pow(MathF.Max(0, 1 - MathF.Pow(MathF.Abs(x) / (.165f * t), 7)), 1 / 7f), a = side * MathF.PI / 2; return new(x, y, side * (z * (1 + .010f * MathF.Sin(a * 7 + y * 9) + .008f * MathF.Sin(y * 23 + a * 2)) + .0014f)); }
@@ -141,7 +148,7 @@ internal static class Byway
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (!There(w)) return; WayBack.Draw(w, canvas); var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { (WayBack.Dark(w) ? Wet : Marker).Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
+        if (!There(w)) return; WayBack.Draw(w, canvas); var (at, on) = Stone.Value; if (canvas.Sees(at, 2, 90)) { (WayBack.Dark(w) ? Wet : Marker).Draw(canvas, Matrix4x4.CreateRotationZ(.045f) * Matrix4x4.CreateRotationX(-.03f) * Set(at, on), light: Pale(w.Hour)); if (Gift(w)) Paper.Draw(canvas, Set(at, on)); }
         var (crow, face) = Crow(w); if (!canvas.Sees(crow, 2.5f, 160)) return;
         float wind = .012f * MathF.Sin(canvas.Time * 1.1f) + .006f * MathF.Sin(canvas.Time * 2.7f); var place = Matrix4x4.CreateRotationX(wind) * Matrix4x4.CreateRotationZ(-.035f + wind) * Set(crow, face); Figure.Draw(canvas, place);
         Brim.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .16f) * Matrix4x4.CreateRotationZ(.10f) * Matrix4x4.CreateTranslation(-.012f, 1.485f, .012f) * place); if (w.Fact("sandals") == "back") Hung.Draw(canvas, place);

@@ -27,6 +27,8 @@ internal sealed class DogSight(DogMotion motion)
     private readonly SkinPose?[] _poses = new SkinPose?[DogBody.Levels.Length];
     /// <summary>How wet it is, and how much blood is on it, from 0 to 1.</summary>
     public float Wet, Blood;
+    /// <summary>Lights with this layer fall on the dog and on nothing else.</summary>
+    public const int Own = 1 << 10;
 
     public void Draw(Scene scene, Vector3 eye, float blend, string id = "dog", int level = -1)
     {
@@ -39,7 +41,7 @@ internal sealed class DogSight(DogMotion motion)
         {
             var pose = _poses[model] ??= DogLook.Model(model).CreatePose(SkinningMode.Gpu); pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count;
             pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * Matrix4x4.CreateTranslation(at), new(0, Wet, Blood, motion.Bristle));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = only ? id + "-shade" : id, Passes = only ? scene.Batches[i].Passes & shadow : scene.Batches[i].Passes & ~shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = only ? id + "-shade" : id, Layers = only ? scene.Batches[i].Layers : scene.Batches[i].Layers | Own, Passes = only ? scene.Batches[i].Passes & shadow : scene.Batches[i].Passes & ~shadow };
         }
     }
 }

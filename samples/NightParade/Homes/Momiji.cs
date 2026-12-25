@@ -73,7 +73,7 @@ internal static class Momiji
         }
         public void Draw(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
-            var at = Matrix4x4.CreateTranslation(Middle); bool close = Vector3.Distance(canvas.Eye, Middle) < Round + 17; (close ? _near : _far).Draw(canvas, at, RenderPass.Color); (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); _shade.Draw(canvas, at, RenderPass.Shadow); if (close && _leaf != null) Ajar(canvas, game, lit, glow);
+            var at = Matrix4x4.CreateTranslation(Middle); bool close = Vector3.Distance(canvas.Eye, Middle) < Round + (Shades.Indoors ? 5 : 17); (close ? _near : _far).Draw(canvas, at, RenderPass.Color); (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); _shade.Draw(canvas, at, RenderPass.Shadow); if (close && _leaf != null) Ajar(canvas, game, lit, glow);
         }
     }
     private static readonly Lazy<Row[]> All = new(() => [.. Rows.Value.Select(lot => new Row(lot))]);
