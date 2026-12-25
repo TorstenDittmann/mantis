@@ -323,7 +323,8 @@ public sealed partial class ProjectGame : MenuGame
     // ---------------------------------------------------------------- the hands
 
     internal Sign? Near => Ape.Here || Chapter == Chapter.Free ? null : Trail.Signs.Where(s => !s.Read && s.Spoken && Far(s.At, Hunter.Feet) < 2.7f).MinBy(s => Far(s.At, Hunter.Feet));
-    internal bool Petting => Rival == null && Offer == null && Far(Dog.Feet, Hunter.Feet) < 1.7f && Near == null;
+    /// <summary>One looks at the dog and it is in reach. Nobody is told about it who only looks at the valley.</summary>
+    internal bool Petting => Rival == null && Offer == null && Far(Dog.Feet, Hunter.Feet) < 1.7f && Near == null && Dot(Unit(Dog.Feet + new Vector3(0, .5f, 0) - Hunter.Eyes), Hunter.Sight) > .88f;
 
     private void Hands(PlayerCommand input)
     {

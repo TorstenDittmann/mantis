@@ -26,7 +26,7 @@ internal static class DogCoat
         frame ??= new(DogBody.Rest, DogBody.At, DogBody.Stand, DogBody.Mould);
         var parts = new List<SkinPart>(); var body = cast.First(p => p.Name == "body");
         // The material's number was put between 0 and 1 to be stored.
-        parts.Add(Hold(frame, "body", new Mesh([.. body.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = Round(v.Color.Z * 80) / 10 } })], body.Mesh.Indices) { Shading = skin }, [.. Enumerable.Range(0, body.Influences.Count).Select(i => On(body, i))]));
+        parts.Add(Hold(frame, "body", new Mesh([.. body.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = Round(v.Color.Z * 160) / 10 } })], body.Mesh.Indices) { Shading = skin }, [.. Enumerable.Range(0, body.Influences.Count).Select(i => On(body, i))]));
         if (cast.Where(p => p.Name is not ("body" or "hairs")).ToArray() is { Length: > 0 } hides) parts.Add(Shells(frame, hides, shells, fur));
         if (cast.FirstOrDefault(p => p.Name == "hairs") is { } hairs) parts.Add(Hairs(frame, hairs, hair));
         return new([.. parts], frame.Rest, []);

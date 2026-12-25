@@ -28,7 +28,7 @@ internal sealed record Nature(string Name, string Called, string Book, string We
             Laughs = true,
             Signs =
             [
-                "It sat here for hours.",
+                "It sat here.",
                 "Teeth marks. Spit, far above them.",
                 "Round and round a hat.",
                 "Licked clean. Only the laughing mouth."

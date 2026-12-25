@@ -45,8 +45,8 @@ void Make(string made, string tool)
 {
     string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. Sources(Path.Combine(here, tool)).SelectMany(File.ReadAllBytes)])); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
     // What a tool made once is kept in MANTIS_FOUNDRY_CACHE, so that a fresh clone does not make it again.
-    string? store = Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } dir ? Path.Combine(dir, "made", $"{tool.Replace('/', '-')}-{now[..16]}") : null, folder = Path.Combine(here, Path.GetDirectoryName(tool)!), beside = Path.GetFullPath(Path.Combine(here, "..", "Assets"));
-    // A tool may also write straight into Assets/NAME. In the store that lies under "assets~".
+    string? store = Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } dir ? Path.Combine(dir, made.StartsWith("../Assets/", StringComparison.Ordinal) ? "made2" : "made", $"{tool.Replace('/', '-')}-{now[..16]}") : null, folder = Path.Combine(here, Path.GetDirectoryName(tool)!), beside = Path.GetFullPath(Path.Combine(here, "..", "Assets"));
+    // A tool may also write straight into Assets/NAME. In the store that lies under "assets~", and in a folder of its own, because older versions of this file look into "made" and do not know it.
     string? apart = made.StartsWith("../Assets/", StringComparison.Ordinal) ? Path.GetFullPath(Path.GetDirectoryName(file)!) : null;
     if (store != null && Directory.Exists(store) && !ran.Contains(tool))
     {
