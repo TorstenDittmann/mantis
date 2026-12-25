@@ -54,7 +54,7 @@ internal static class Candle
         }
         // The foot is a wooden plate, the lid a ring that is open for the smoke, and between them run the bamboo hoops.
         Ring(-.125f, .0005f, .050f, .004f); Ring(.135f, .034f, .062f, .004f);
-        for (int i = 1; i < 7; i++) { float y = -.125f + .26f * i / 7, r = .060f + .042f * Sin(PI * i / 7); Ring(y, r - .0006f, r + .0006f, .0007f); }
+
         return new([.. v], [.. ix]);
     }
 }
