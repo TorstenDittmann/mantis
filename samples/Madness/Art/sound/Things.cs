@@ -4,6 +4,10 @@ using static Tapes;
 /// <summary>All that hands, weapons, weather and engines do to things.</summary>
 static class Things
 {
+    /// <summary>One shot of an old petrol engine, from a recording in which each can be told from the next.</summary>
+    private static double[] Shot(Dice d, double speed) => T(407396, new[] { 1.13, 1.47, 1.81, 2.14, 2.83, 3.18, 3.52, 3.87, 4.38, 5.06, 5.40, 6.24, 6.57, 6.91, 7.26, 7.77 }[d.Pick(16)], .2).Speed(speed).Even().Shape(t => Exp(-Max(0, t - .035) * 13)).Fade(.005, .06);
+    private static double[] Rattle(double seconds, Dice d) { var y = Dsp.New(seconds); for (double at = 0; at < seconds - .2; at += d.Between(.05, .12)) y.Mix(T(340499, .28, .12).Speed(d.Between(.7, 1.3)).Fade(.002, .06).Even(), at, d.Between(.1, 1)); return y; }
+
     private static double[] T(int id, double from, double length) => Tapes.Mono(id, from, length);
     private static double[] Swell(this double[] x, double up, double down) { double end = (double)x.Length / Dsp.Rate; return x.Shape(t => Dsp.Ease(t / up) * Dsp.Ease((end - t) / down)); }
     private static double[] Loop(double[] x, double blend) => new Stereo(x, new double[x.Length]).Weave(blend).L;
@@ -104,6 +108,14 @@ static class Things
             const double Long = 13; var y = Dsp.New(Long); foreach (var (step, gain, seed) in new[] { (0.0, 1.0, 0), (7.2, .8, 1), (4.8, .5, 2), (-4.8, .6, 3), (12.0, .35, 4) }) { var tone = seed % 2 == 0 ? T(447750, 1.2, 2.8) : Pipes.Bamboo.Read(); double own = seed % 2 == 0 ? 79.8 : 59.9; var drift = Dsp.Drift(Long + 1, .7, d); double note = Pipes.Home + 12 + step; y.Mix(Pipes.Play(tone, own, Long, t => note + .3 * drift[(int)(t * Dsp.Rate)], d.Unit()).Even(), 0, gain * (seed % 2 == 0 ? .6 : 1)); }
             var breath = Dsp.Drift(Long, 2.2, d); y = y.Shape(t => 1 + .35 * breath[Min(breath.Length - 1, (int)(t * Dsp.Rate))]); return Loop(y.Mix(T(45642, .3, 10.8).High(300).Even(), 0, .9).Mix(T(45642, .3, 10.8).Speed(.83).High(260).Even(), 0, .7), 1.5);
         }, -17, 4);
+        // The hole they have drilled, a hand wide and very deep: more breath than tone.
+        book.Bed("bore_breath", 1, d => { var y = T(414146, 36, 9).Speed(.5).High(45).Even(0, .5).Mix(T(414146, 104, 8).Speed(.42).High(45).Even(0, .5), 0, .7).Mix(T(45642, .3, 10.8).Speed(.7).Band(700, .5).Even(0, .5), 0, .3); var pull = Dsp.Drift(19, .22, d); return Loop(Slice(y, 0, 17).Shape(t => .35 + 1.1 * Abs(pull[(int)(t * Dsp.Rate)])), 1.5); }, -21, 4);
+        // The engine of the drill has one cylinder. Every shot stands alone, none comes when one waits for it, some fail, and the one after that is louder.
+        book.Bed("chug", 1, d => { var y = Dsp.New(17); double at = 0; bool failed = false; for (int i = 0; at < 16.4; i++) { bool fails = !failed && d.Unit() < .11; y.Mix(Shot(d, d.Between(.80, .88)), at, fails ? .22 : failed ? 1.35 : d.Between(.8, 1.05)); failed = fails; at += .205 * (1 + .10 * Sin(at * 1.7)) * d.Between(.95, 1.06); } return Loop(y.Mix(Rattle(17, d), 0, .3), 1.5); }, -15, 4);
+        book.Takes("chug_starts", 3, (k, d) => { var y = Dsp.New(4.6); double at = .1, gap = .52; for (int i = 0; at < 4.2; i++) { y.Mix(Shot(d, .55 + .3 * Min(1, i / 9.0)), at, i % 4 == 1 ? .35 : Min(1, .5 + .07 * i)); at += gap * d.Between(.85, 1.2); gap = Max(.205, gap * .87); } return y.Fade(.01, .5); }, -15);
+        book.Takes("chug_dies", 3, (k, d) => { var y = Dsp.New(4.4); double at = 0, gap = .21; for (int i = 0; i < 11 + k; i++) { y.Mix(Shot(d, Max(.38, .84 - .042 * i)), at, i is 6 or 9 ? 1.4 : 1 - .05 * i); at += gap * d.Between(.9, 1.15); gap *= 1.13; } return y.Mix(Rattle(4.4, d).Shape(t => Max(0, 1 - t / 2.6)), 0, .35).Fade(.01, .6); }, -15);
+        // The bit in old ice: it grinds, it catches, it lets go.
+        book.Bed("bores", 1, d => { var y = Dsp.New(17); for (int i = 0; i < 5; i++) y.Mix(Slice(T(450858, new[] { 2.9, 6.6, 13.2, 9.8, 4.4 }[i], 2.6).Speed(.55), 0, 4.4).High(140).Low(5200).Fade(.6, .7).Even(0, .5), i * 3.5, d.Between(.7, 1)); for (int i = 0; i < 15; i++) y.Mix(T(620195, .3 * (i % 8), .5).Speed(d.Between(.8, 1.3)).Fade(.005, .2).Even(), d.Between(0, 16), d.Between(.15, .5)); return Loop(y.Shape(t => 1 + .28 * Sin(Tau * 2.45 * t)), 1.5); }, -17, 4);
         // The blow, with the frame that takes it, and the end of a wing that goes along the rock.
         book.Bed("gust_frame", 1, d => Loop(T(146914, 4, 15).Low(700).Even().Mix(T(500008, .8, 14).Speed(1.05).High(70).Even(), 0, .8).Mix(T(360656, 6.2, 7.6).High(200).Even(), 0, .3).Mix(T(360656, 6.2, 7.6).Speed(.9).High(200).Even(), 7, .3), 2), -13, 4);
         book.Bed("scrape_metal", 1, d => { var y = T(552026, 6.4, 2.2).Speed(.42).Even(); y.Mix(T(552026, 2.1, 1.3).Speed(.5).Even(), .6, .8).Mix(T(552026, .1, 1.5).Speed(.45).Even(), 2.4, .7); for (int k = 0; k < 8; k++) y.Mix(T(340499, .28, .3).Speed(d.Between(.5, .8)).Even(), k * .6 + d.Between(0, .25), d.Between(.5, .9)); return Loop(y.Mix(T(569743, 0, 4.2).Even(), .3, .4), .8); }, -13, 4);
