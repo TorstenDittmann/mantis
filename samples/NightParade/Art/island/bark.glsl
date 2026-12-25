@@ -3,8 +3,14 @@
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); float who = fract(dot(i.instance.rgb, vec3(7.3, 3.1, 5.7))); vec2 at = i.uv + vec2(0., who * 7.); vec4 c = texture(picture, at), d = texture(facts, at); mat3 to = frame(n, dFdx(p), dFdy(p), dFdx(i.uv), dFdy(i.uv));
     vec2 slope = d.xy * 2. - 1.; vec3 tilt = to[0] * slope.x - to[1] * slope.y; 
+    // Whoever stands close sees single fibres. They are the same picture, five times as fine, and lie across the grain of the large one a little.
+    float away = distance(p, cameraPosition()), near = 1. - smoothstep(1.2, 5., away), ply = .5;
+    if (near > 0.) {
+        vec2 fibre = vec2(at.x * 5.3 + at.y * .31, at.y * 2.3); vec4 e = textureLod(facts, fibre, log2(max(away, .3)) * 1.1 + .4); vec2 thin = e.xy * 2. - 1.; float open = smoothstep(.25, .75, d.a);
+        tilt += near * open * .85 * (to[0] * thin.x - to[1] * thin.y); ply = mix(.5, textureLod(picture, fibre, log2(max(away, .3)) * 1.1 + .4).a, near * open);
+    }
     float wide = cloud(vec2(i.uv.x * 1.7 + who * 9., i.uv.y * .8)), high = i.color.b;
-    vec3 color = c.rgb * mix(.70, 1.30, wide) * mix(vec3(1.), vec3(1.12, .96, .86), who); color = mix(color, vec3(dot(color, vec3(.35, .5, .15))) * vec3(1., .98, .95), .35 * smoothstep(.35, .75, wide));
+    vec3 color = c.rgb * mix(.62, 1.38, ply) * mix(.70, 1.30, wide) * mix(vec3(1.), vec3(1.12, .96, .86), who); color = mix(color, vec3(dot(color, vec3(.35, .5, .15))) * vec3(1., .98, .95), .35 * smoothstep(.35, .75, wide));
     // The weather comes from the west and bleaches that side, in long streaks.
     float worn = smoothstep(.35, .95, .5 - .5 * n.x + .7 * (cloud(vec2(at.x * 5., at.y * .5)) - .5)); color = mix(color, vec3(dot(color, vec3(.4, .5, .3))) * vec3(1.12, 1.10, 1.06), .62 * worn);
     color = mix(color, vec3(dot(color, vec3(.35, .5, .3))), wood.w) * wood.rgb;

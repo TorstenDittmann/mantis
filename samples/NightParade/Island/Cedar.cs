@@ -101,7 +101,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     public Mesh Shade()
     {
         var shape = new Shape(); shape.Grid(3, 1, true, (i, j) => { float a = i % 3 * Tau / 3, y = j == 0 ? -.3f : Height * .97f; return (Core(Max(y, 0)) with { Y = y } + new Vector3(Cos(a), 0, Sin(a)) * Radius * (j == 0 ? 1.15f : .08f), Vector4.One, default); });
-        foreach (var b in Limbs()) { var side = new Vector3(-b.Way.Z, 0, b.Way.X); float wide = b.Length * .42f + .12f; Wedge(shape, b.At(.12f), b.At(.62f), side * wide); Wedge(shape, b.At(.48f), b.At(1.04f), side * -wide * .85f); }
+        int k = 0; foreach (var b in Limbs()) { float wide = b.Length * .46f + .12f; Wedge(shape, b.At(.14f), b.At(1.03f), new Vector3(-b.Way.Z, 0, b.Way.X) * (k++ % 2 == 0 ? wide : -wide)); }
         return shape.Plain();
     }
 
