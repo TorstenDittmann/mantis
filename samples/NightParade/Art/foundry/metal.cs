@@ -7,7 +7,7 @@ static class MetalWorks
     public static readonly Recipe[] All =
     [
         new("steel", "metal.cs", .20f, .20f, 1024, m => Sheet(m, new(0x4b4e54, 0x9a9a98, 0x54331f, .34f, .45f, .10f, 0, 1))),
-        new("brass", "metal.cs", .16f, .16f, 1024, m => Sheet(m, new(0xb08d4c, 0xe0c07c, 0x3c3320, .30f, .55f, .42f, .0001f, 3))), new("rust", "metal.cs", .80f, .80f, 1024, Rust), new("paint", "metal.cs", .90f, .90f, 1024, Paint),
+        new("brass", "metal.cs", .16f, .16f, 1024, m => Sheet(m, new(0xb08d4c, 0xe0c07c, 0x3c3320, .30f, .55f, .42f, .0001f, 3))), new("rust", "metal.cs", .80f, .80f, 512, Rust), new("paint", "metal.cs", .90f, .90f, 1024, Paint),
     ];
 
     /// <summary>The metal, the bare metal of a scratch, the tarnish, how rough, how scratched, how tarnished, how dented in metres.</summary>

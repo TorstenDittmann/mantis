@@ -88,7 +88,7 @@ public sealed partial class ProjectGame
     private void Listen()
     {
         string line = LineTicks > 0 ? Line : "", voice = VoiceTicks > 0 ? Voice : ""; if (line != _line) Say(_line = line); if (voice != _voice) Say(_voice = voice);
-        _ear++; Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
+        _ear++; if (Ape.Hushed) Hushed = MathF.Min(1, MathF.Max(Hushed, .2f) + .012f); Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
         // A cry that a blow has cut off comes back within half a second, from below.
         // Whoever plays stops when something comes, and does not go on where it left off.

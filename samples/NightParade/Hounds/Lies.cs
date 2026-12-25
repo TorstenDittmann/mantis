@@ -23,6 +23,8 @@ internal sealed class Lies(ProjectGame game, Trail trail)
     private Vector3 _at, _before;
     /// <summary>Whether somebody saw through the false trail and walked on.</summary>
     public bool Turned { get; private set; }
+    /// <summary>Whether somebody followed the blood down the stream, and has heard from where it laughs.</summary>
+    public bool Paid => _paid;
 
     public void Tick()
     {

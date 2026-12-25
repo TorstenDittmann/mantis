@@ -11,6 +11,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float trod = smoothstep(.10, .46, way + .34 * (cloud(p.xz * .8) - .5) + .16 * (fine - .5) - .22 * (a.a - .4)), rest = (1. - trod) * (1. - share.w) / max(share.x + share.y, .001); share.xy *= rest; share.z = trod * (1. - share.w);
     float side = (way - .80 + .012 * (cloud(p.xz * .5) - .5)) / .050, rut = exp(-side * side) * smoothstep(.15, .45, cloud(p.xz * .17 + 9.) + .2), ridge = smoothstep(.87, .96, way);
     float pebble = smoothstep(.62, .78, d.a) * smoothstep(.50, .72, cloud(p.xz * 1.9 + 3.)) * (1. - rut), wet = damp * (.35 + .65 * rut);
+    // Water stands only in the bottom of a rut, and grit breaks it into short pieces. Everything around it is damp and dull.
+    float film = exp(-3. * side * side) * smoothstep(.40, .56, cloud(p.xz * 1.7 + 17.)) * smoothstep(.32, .52, cloud(p.xz * 6.3 + 29.));
     // Moss creeps out of its beds in small tongues, and climbs where the litter lies low.
     float creep = smoothstep(.42, .60, cloud(p.xz * 1.15 + 3.7) + .20 * (fine - .5) - .30 * (a.a - .4)) * smoothstep(.26, .50, cloud(p.xz * .19 + 2.1)); creep *= .85 * share.x; share.x -= creep; share.y += creep;
     vec4 e = vec4(mix(vec3(.138, .086, .048), vec3(.240, .166, .102), .45 * wide + .55 * grain) * (.82 + .36 * fine), .38 + .22 * grain - .20 * rut); e.rgb = mix(e.rgb, d.rgb * vec3(1., .92, .80), .8 * pebble); e.a += .25 * pebble; e.rgb *= (1. - .52 * wet) * mix(.40, 1., i.color.a);
@@ -42,5 +44,5 @@ void surface(inout Surface s, SurfaceInput i) {
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
     s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
-    s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .42, wet * wet), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
+    s.occlusion *= mix(mix(.35, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
 }

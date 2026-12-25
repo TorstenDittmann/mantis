@@ -142,7 +142,7 @@ public sealed partial class ProjectGame : MenuGame
         Trail.Reached = Valley.Near(at).Along;
         Dog.Place(at + Scale(Hunter.Ahead, -2), Dogs.Heel);
         if (Chapter == Chapter.Clearing) { Ape.Floor = Ape.Runs; Ape.Place(at + Scale(Hunter.Ahead, 5), Scale(Hunter.Ahead, -1), Mood.Stalk); Dog.Go(Dogs.Fight); }
-        else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(); }
+        else if (Chapter == Chapter.Ambush) { Ape.Floor = Ape.Health - 30; Spring(true); }
         else if (Chapter == Chapter.Den)
         {
             // Who falls in the dark begins again in the dark.
@@ -472,11 +472,13 @@ public sealed partial class ProjectGame : MenuGame
                 break;
             case Chapter.Ambush:
                 _sprung = true;
-                if (Ape.Mood != Mood.Flee && Ape.Mood is not (Mood.Hold or Mood.Gone) && (Ape.Health <= Ape.Floor || Since > 1500 && Ape.Mood == Mood.Stalk))
+                if (Since == 260) Once("It is above you. Look where the dog looks.", 200);
+                if (Ape.Leaves)
                 {
+                    // It loses more blood on the way than you see it bleed here.
                     Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
                 }
-                if (Ape.Mood == Mood.Gone) { Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
+                if (Ape.Mood == Mood.Gone) { Ape.Health = Ape.Floor; Ape.Calm(); Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
             case Chapter.Den: Lair(); break;
         }
@@ -485,20 +487,14 @@ public sealed partial class ProjectGame : MenuGame
     private bool _sprung;
     private int _spring;
 
-    private void Spring()
-    {
-        var back = Unit(Flat(new Vector3(4, 0, 6)));
-        Ape.Calm();
-        Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 8), default, Ape.Radius), Scale(back, -1), Mood.Attack);
-        Ape.Begin(Blow.Leap);
-        Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
-    }
+    /// <summary>It is no longer where its trail ends. It is above you. See Great/Hunts.cs.</summary>
+    private void Spring(bool again = false) { Ape.Hunt(again); if (Dog.Mood != Dogs.Away) { Dog.Place(Dog.Feet, Dogs.Above); Cue("growl", Dog.Feet, 1.2f); } }
 
     /// <summary>Somebody walked past its trap. It leans too far out of its tree to see where he goes, and comes down with the bough.</summary>
     private void Outwitted()
     {
         _sprung = true; Ape.Floor = Ape.Health - 30; Enter(Chapter.Ambush);
-        var back = Unit(Flat(Valley.DeadEnd - Hunter.Feet)); Ape.Calm(); Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 6.5f), default, Ape.Radius), Scale(back, -1), Mood.Fall); Ape.Down(190);
+        var back = Unit(Flat(Valley.DeadEnd - Hunter.Feet)); Ape.Calm(); Ape.Place(Ground.Walk(Hunter.Feet + Scale(back, 6.5f), default, Ape.Radius), Scale(back, -1), Mood.Fall); Ape.Falls(190);
         Cue("trunk", Ape.Feet, 1.4f); Cue("bar-break", Ape.Feet, 1.2f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.1f); Dog.Place(Dog.Feet, Dogs.Fight); Cue("bark", Dog.Feet, 1.2f);
     }
 

@@ -104,7 +104,7 @@ internal sealed class HindMotion
             var toe = Vector3.Transform(DogBody.Side(j[4] - j[3], s), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -air * .9f)); Set(b + 3, DogBody.Frame(foot, foot + toe, Vector3.UnitX));
         }
     }
-    private static Vector3 Knee(Vector3 from, Vector3 to, float one, float two, Vector3 pole)
+    internal static Vector3 Knee(Vector3 from, Vector3 to, float one, float two, Vector3 pole)
     {
         var way = to - from; float far = Math.Clamp(way.Length(), Abs(one - two) + .002f, one + two - .0005f); way = Vector3.Normalize(way); float a = (one * one - two * two + far * far) / (2 * far), h = Sqrt(Max(0, one * one - a * a)); pole -= way * Vector3.Dot(pole, way); return from + way * a + Vector3.Normalize(pole) * h;
     }
