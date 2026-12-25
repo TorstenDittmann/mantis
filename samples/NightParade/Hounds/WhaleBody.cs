@@ -19,7 +19,7 @@ internal static class WhaleBody
     private static readonly Lazy<ShaderMaterial> Look = new(() => Paint(new() { Blend = MaterialBlend.Opaque })),
         // The rain on a back that is not there. It comes after the water, and ends where the water begins.
         Thin = new(() => Paint(new() { Blend = MaterialBlend.Mix, Cull = MaterialCull.Back, Order = 8 }));
-    private static readonly Lazy<(Mesh Skin, Mesh Film, Mesh Bones, Mesh Eyes)> Near = new(() => Make(.055f, 1)), Afar = new(() => Make(.20f, .4f));
+    private static readonly Lazy<(Mesh Skin, Mesh Film, Mesh Bones, Mesh Eyes)> Near = new(() => Make(.060f, 1)), Afar = new(() => Make(.20f, .4f));
     private static Task? _coming;
     /// <summary>It is made beside the game. True when it is there.</summary>
     public static bool Ahead() { if (OperatingSystem.IsBrowser()) return true; _coming ??= Task.Run(() => { _ = Near.Value; _ = Afar.Value; }); if (Show.Stage != null) _coming.Wait(); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return _coming.IsCompleted; }
@@ -40,13 +40,15 @@ internal static class WhaleBody
         var c = new Clay();
         c.Rod(0, V(0, 0, -3.3f), V(0, -.05f, -1.0f), 1.46f, 1.70f, 1, .5f).Rod(0, V(0, -.05f, -1.0f), V(0, .05f, 2.2f), 1.70f, 1.18f, 1, .6f).Rod(0, V(0, .05f, 2.2f), V(0, .22f, 4.6f), 1.18f, .56f, .86f, .6f).Rod(0, V(0, .22f, 4.6f), V(0, .26f, 6.2f), .56f, .20f, .62f, .5f);
         for (int i = 0; i + 1 < Bow.Length; i++) c.Rod(0, Bow[i], Bow[i + 1], .50f - .075f * i, .50f - .075f * (i + 1), .88f, .16f);
+        // The mouth is closed: what lies between the lips is as dark as they are.
+        for (int i = 0; i + 1 < Bow.Length; i++) c.Rod(0, Bow[i] - V(0, .62f, 0), Bow[i + 1] - V(0, .42f, 0), .74f - .115f * i, .74f - .115f * (i + 1), 1.15f, .10f);
         c.Rod(0, V(0, -.95f, -3.4f), V(0, -.98f, -5.4f), .82f, .70f, 1.25f, .5f).Rod(0, V(0, -.98f, -5.4f), V(0, -.62f, -6.75f), .70f, .30f, 1.25f, .4f);
         foreach (int s in (int[])[-1, 1])
         {
             c.Egg(0, V(s * .86f, -.12f, -4.75f), V(.36f, .92f, 1.60f), .30f).Egg(0, V(s * .62f, -.42f, -6.02f), V(.28f, .52f, .92f), .25f);
             // The end of the lip, and the bulge in which the eye lies.
             c.Egg(0, V(s * 1.18f, -.46f, -3.42f), V(.24f, .27f, .36f), .22f);
-            for (int k = 0; k < 9; k++) c.Cut(Lip(k / 9f, s) + V(-s * .05f, .05f, 0), Lip((k + 1) / 9f, s) + V(-s * .05f, .05f, 0), .055f, .055f, .06f);
+            for (int k = 2; k < 9; k++) c.Cut(Lip(k / 9f, s) + V(-s * .05f, .05f, 0), Lip((k + 1) / 9f, s) + V(-s * .05f, .05f, 0), Min(.055f, .012f * (k - 1)), Min(.055f, .012f * k), .06f);
             // Two slits, and round them a rim like that of a well.
             c.Rod(0, V(s * .13f, 1.70f, -3.75f), V(s * .27f, 1.66f, -3.35f), .13f, .15f, 1, .20f).Cut(V(s * .10f, 1.88f, -3.78f), V(s * .25f, 1.84f, -3.40f), .055f, .045f, .06f);
         }
@@ -198,21 +200,23 @@ internal static class WhaleBody
         return heap.Done();
     }
 
-    private static (Mesh, Mesh, Mesh, Mesh) Make(float cell, float detail) { var skin = Skin(cell, detail); return (skin, new Mesh(skin.Vertices, skin.Indices) { Shading = Thin.Value }, Bones(cell, detail), Eyes(detail)); }
+    private static (Mesh, Mesh, Mesh, Mesh) Make(float cell, float detail) { var skin = Skin(cell, detail); var film = Skin(Max(cell, .11f), Min(detail, .7f)); return (skin, new Mesh(film.Vertices, film.Indices) { Shading = Thin.Value }, Bones(cell, detail), Eyes(detail)); }
 
     // ---------------------------------------------------------------- the picture
 
+    /// <summary>A small one needs its details only from close by.</summary>
+    private static bool Close(Matrix4x4 at, Vector3 eye) => Vector3.Distance(at.Translation, eye) < 45 * at.GetDeterminant() + 11;
     /// <summary>One whale in the scene. Beat is how often the tail has gone up and down, bend how it arches its back, flesh from 0 (bones in the rain) to 1.</summary>
     public static void Draw(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id)
     {
-        var (skin, _, bones, eyes) = Vector3.Distance(at.Translation, eye) < 45 ? Near.Value : Afar.Value; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh);
+        var (skin, _, bones, eyes) = Close(at, eye) ? Near.Value : Afar.Value; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh);
         bool whole = flesh >= .995f; if (!whole) scene.Batches.Add(new(bones, [new(at, own)]) { Id = id + "-bones", ShadowCascades = 1 }); scene.Batches.Add(new(eyes, [new(at, own)]) { Id = id + "-eyes", Passes = RenderPass.Color });
         if (flesh > .01f) scene.Batches.Add(new(skin, [new(at, own)]) { Id = id + "-skin", ShadowCascades = 1 });
     }
     /// <summary>The rain on a back that is not there. It belongs into the scene after the water, which would hide it.</summary>
     public static void Rain(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id, float rain)
     {
-        if (rain < .02f || flesh >= .995f) return; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh); var film = (Vector3.Distance(at.Translation, eye) < 45 ? Near.Value : Afar.Value).Film;
+        if (rain < .02f || flesh >= .995f) return; var own = new Vector4((beat - Floor(beat)) * Tau, force, bend, flesh); var film = (Close(at, eye) ? Near.Value : Afar.Value).Film;
         scene.Batches.Add(new(film, [new(at, own with { W = 2 + rain * (1 - flesh) })]) { Id = id + "-film", Passes = RenderPass.Transparent });
     }
 

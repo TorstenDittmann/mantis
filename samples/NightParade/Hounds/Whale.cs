@@ -37,9 +37,9 @@ internal sealed class Whale
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
     /// <summary>Where she lies when she visits somebody on the rock: with one eye at its middle.</summary>
-    private static readonly Vector3 Beside = new(-257.35f, 0, 685.1f), Bay = new(-215, 0, 675);
-    private static readonly Vector3[] Round = [new(-222, 0, 660), new(-207, 0, 688), new(-186, 0, 712), new(-166, 0, 722), new(-168, 0, 704), new(-190, 0, 668), new(-210, 0, 648)], Wide = [new(-196, 0, 690), new(-160, 0, 730), new(-132, 0, 752), new(-128, 0, 738), new(-158, 0, 706), new(-186, 0, 672)],
-        In = [new(-238, 0, 650), new(-251, 0, 662), new(-257.2f, 0, 673)], Off = [new(-257, 0, 702), new(-247, 0, 715), new(-226, 0, 712)], Out = [new(-256, 0, 704), new(-240, 0, 722), new(-196, 0, 716), new(-150, 0, 752)];
+    private static readonly Vector3 Beside = new(-257.8f, 0, 685.1f), Bay = new(-215, 0, 675);
+    private static readonly Vector3[] Round = [new(-231, 0, 650), new(-216, 0, 672), new(-204, 0, 694), new(-190, 0, 700), new(-190, 0, 682), new(-202, 0, 660), new(-216, 0, 642)], Wide = [new(-196, 0, 690), new(-160, 0, 730), new(-132, 0, 752), new(-128, 0, 738), new(-158, 0, 706), new(-186, 0, 672)],
+        In = [new(-238, 0, 650), new(-251, 0, 662), new(-257.6f, 0, 673)], Off = [new(-257, 0, 702), new(-247, 0, 715), new(-226, 0, 712)], Out = [new(-256, 0, 704), new(-240, 0, 722), new(-196, 0, 716), new(-150, 0, 752)];
 
     public readonly Beast Mother = new(), Calf = new(); public Does Now { get; private set; } = Does.Far; public int Ticks { get; private set; } public int Rests; private int _still, _alone, _heard, _next = 300, _call = 900; private bool _here;
     public bool Paired; public long Touched = -1;
@@ -48,7 +48,7 @@ internal sealed class Whale
 
     private Whale(ProjectGame w)
     {
-        bool Is(string word) => Show.Stage?.Contains(word, StringComparison.Ordinal) == true;
+        bool Is(string word) => (w.Staged ?? Show.Stage)?.Contains(word, StringComparison.Ordinal) == true;
         if (Is(":whale-sea")) { w.Facts["whale.end"] = "sea"; Lay(); To(Does.Meets); } else if (Is(":whale-after")) { w.Facts["whale.end"] = "sea"; Paired = true; } else if (Is(":whale-grave")) { w.Facts["whale.end"] = "grave"; Lay(); } else if (Is(":whale-near")) { w.Hunter.Lamp.Lit = false; Lay(); }
         else (Mother.At, Mother.Ahead) = (Round[0], new(0, 0, 1));
         Mother.Keep(); Calf.Keep();
@@ -82,7 +82,7 @@ internal sealed class Whale
         switch (Now)
         {
             case Does.Far:
-                Follow(Mother, Paired ? Wide : Round, true, Paired ? 1.7f : 2.0f, .0055f); if (Paired) Beside_(1); Swell(w, Paired ? 3 : 2);
+                Follow(Mother, Paired ? Wide : Round, true, Paired ? 1.7f : 2.0f, .0055f); if (Paired) Beside_(1); Swell(w, 3);
                 if (end == "grave" ? Night(w) && Rests == 0 : end == "" && _still > 240 && Rests == 0) To(Does.Comes); break;
             case Does.Comes:
                 float left = Far(Mother.At, Beside); if (Mother.Next < In.Length && Far(Mother.At, In[Mother.Next]) < 5) Mother.Next++; bool last = Mother.Next >= In.Length;
@@ -109,7 +109,7 @@ internal sealed class Whale
     private int _breaths; private void Swell(ProjectGame w, int many)
     {
         _next--; bool up = (_next < 100 || _breaths > 0) && Far(Coast.Skiff.At(Coast.Skiff.Of(w), 0).Translation, Mother.At) > 13; Mother.Rise(up ? -1.05f : -3.6f, .02f); if (_next > 0) return; if (!up || Mother.Up < -1.5f) { _next = 1; return; }
-        Mother.Blow(w.Tick); _heard = 1 + (int)(Far(w.Hunter.Feet, Mother.At) / 5.7f); _breaths = (_breaths + 1) % many; _next = _breaths == 0 ? 60 * 13 : 60 * 5;
+        Mother.Blow(w.Tick); _heard = 1 + (int)(Far(w.Hunter.Feet, Mother.At) / 5.7f); _breaths = (_breaths + 1) % many; _next = _breaths == 0 ? 60 * 11 : 60 * 5;
     }
     /// <summary>She lies in the water, sinks a little with each breath out and comes up again with the next one.</summary>
     private void Ride(ProjectGame w)
@@ -131,7 +131,7 @@ internal sealed class Whale
     {
         if (Ticks == 1) { (Calf.At, Calf.Ahead, Calf.Up, Calf.Flesh, Calf.Force) = (Meets + new Vector3(3.5f, 0, 5), Unit(new(-.4f, 0, -1)), -3.6f, 0, .4f); Calf.Keep(); _next = 700; }
         if (Ticks == Answers) w.Cue("whale-answer", Calf.At with { Y = Isle.Sea }, 1); if (Ticks == Answers + 200) w.Cue("whale-call", Mother.Hole(1), 1.2f); if (Ticks == Answers + 330) w.Cue("whale-answer", Calf.Hole(.38f), 1);
-        if (Ticks < 1500) { var way = Meets - Calf.At; way.Y = 0; Calf.At += Scale(way, .006f); Calf.Ahead = Turn(Calf.Ahead, Unit(Flat(Mother.At + Scale(Mother.Ahead, 6.5f) - Calf.At)), .010f); Calf.Beat += .32f / 60; Calf.Force += (.30f - Calf.Force) * .02f; Calf.Rise(-.45f - .05f * SinCos(Ticks * .02).Sin, .02f); }
+        if (Ticks < 1500) { var way = Meets - Calf.At; way.Y = 0; Calf.At += Scale(way, .006f); Calf.Ahead = Turn(Calf.Ahead, Unit(Flat(Mother.At + Scale(Mother.Ahead, 6.5f) - Calf.At)), .010f); Calf.Beat += .32f / 60; Calf.Force += (.30f - Calf.Force) * .02f; Calf.Rise(-.22f - .05f * SinCos(Ticks * .02).Sin, .02f); }
         else Beside_(.2f);
         // Flesh comes from the tail to the head, on the small one first.
         Calf.Flesh = Ease((Ticks - Grows) / 420f); Mother.Flesh = Ease((Ticks - Grows - 180) / 600f); Ride(w); Mother.Force += .0012f;
@@ -149,7 +149,7 @@ internal sealed class Whale
     {
         foreach (var (tick, at, ahead) in b.Breaths)
         {
-            float since = (w.Tick - tick + canvas.Blend) / 60; if (tick == 0 || since is < 0 or > 6.5f) continue; var side = Right(ahead); float far = Vector3.Distance(canvas.Eye, at), more = 1 + .7f * Easing.Smooth((far - 40) / 90);
+            float since = (w.Tick - tick + canvas.Blend) / 60; if (tick == 0 || since is < 0 or > 6.5f) continue; var side = Right(ahead); float far = Vector3.Distance(canvas.Eye, at), more = 1 + 1.2f * Easing.Smooth((far - 40) / 90);
             for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 15; k++)
             {
                 float t = since - k * .055f; if (t <= 0) continue; float own = SeededNoise.At(k, s + 3 + (int)(tick % 97)), top = (1.6f + 3.9f * (k / 14f) * (.75f + .5f * own)) * size * more, up = top * (1 - MathF.Exp(-3.1f * t)) - .16f * t * t, life = MathF.Min(1, t / (3.2f + 2.6f * own)); if (life >= 1) continue;
