@@ -693,10 +693,10 @@ public partial class GpuHost : IDisposable
         try
         {
             // Lit programs leave out the features this pass's fragment block turns off.
+            // Live reflections draw with the programs that the main camera needs anyway. Ask first, since both fill one block.
+            var shared = _liveBit != 0 ? MainUnused(required) : ~UnusedFeatures.None;
             var uniforms = lit && !shadow ? FragmentUniforms(view, required) : default;
-            var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) : default;
-            // Live reflections draw with the programs that the main camera needs anyway.
-            if (_liveBit != 0) unused &= MainUnused(required);
+            var unused = lit && !shadow ? Unused(MemoryMarshal.Cast<byte, float>(uniforms)) & shared : default;
             _variant = lit && !shadow ? new(unused, MovingSunDepth) : default;
             var pipeline = Specialized(required switch
             {
