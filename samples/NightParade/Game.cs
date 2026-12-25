@@ -126,7 +126,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Litter)
         {
             Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true; Hunter.Lamp.Leave(Dropped);
-            Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
+            Ape.Place(new(-5.6f, 0, -15.6f), Unit(new Vector3(5.6f, 0, 15.6f)), Mood.Prowl);
             _sprung = false; Settle();
             return;
         }

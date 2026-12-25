@@ -61,7 +61,7 @@ internal static class Town
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) => TownPicture.Draw(w, canvas);
+    public static void Draw(ProjectGame w, Canvas canvas) { if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); }
 }
 
 /// <summary>
@@ -76,14 +76,14 @@ internal sealed class Homecoming : Hunt
     public override Step[] Steps { get; } = [new("street", Street)];
     public override bool Ready(ProjectGame w) => w.Fact("hunt.wake") == "none" && w.Hour is > 5.4f and < 19.5f && Far(w.Hunter.Feet, Wake.On(14, 0)) < 26;
 
-    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Knocked = -1, Wait, Pick = -1, Stuck, Aside, Ticks; public string Door = ""; public Vector3 Was; public readonly List<Vector3> Trail = []; }
+    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); }
 
     private static IEnumerable<Func<bool>> Street(ProjectGame w)
     {
-        var n = Of(w); var old = n.Old = new("oyuki", 0, 0, false); old.Feet = old.Before = Wake.On(12, -1.2f); old.Look = Town.Suma; old.Ahead = Unit(Flat(Town.Suma - old.Feet)); int t = 0;
+        var n = Of(w); var old = n.Old = new("oyuki", 0, 0, false); old.Feet = old.Before = Wake.Leaving(w).FirstOrDefault(g => g.Id == "oyuki")?.Feet ?? Wake.Alone; Wake.Leaving(w).RemoveAll(g => g.Id == "oyuki"); if (Far(old.Feet, Wake.Alone) > .6f) old.Goal = Wake.Alone; old.Look = Wake.On(0, 0); old.Ahead = Unit(Flat(old.Look - old.Feet)); int t = 0;
         yield return () => n.With; n.Trail.Clear(); w.Facts["met.oyuki"] = "1"; w.Speak("“They paid me with a comb,” she says. “Where does one go with a comb?”", 280);
         // On the way she says one thing. It depends on how the night ended.
         yield return () => n.Door != "" || ++t > 420 && Far(old.Feet, w.Hunter.Feet) < 5;
@@ -102,7 +102,7 @@ internal sealed class Homecoming : Hunt
             // Two old women look at each other. Then the door closes, and what comes after that needs its time.
             t = 0; yield return () => { o.Look = old.Feet; return ++t > 260; }; n.Other = null; n.Shut = true; w.Cue("door", door, 1); t = 0; yield return () => { if (++t == 310) w.Cue("drawer", door, 1); return t > 560; };
             n.Shut = false; n.Other = o; w.Cue("door", door, .6f); t = 0; yield return () => ++t > 80; w.Speak("“You are late,” says Granny Suma.", 260); t = 0; yield return () => ++t > 240; old.Goal = door; t = 0; yield return () => ++t > 120; n.Old = n.Other = null; w.Cue("door", door, .6f);
-            w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) { w.Cue("old-laugh", door, .8f); w.Speak("Behind the door somebody laughs. It has not been used for a long time, that laugh.", 300); }
+            w.Facts["oyuki.home"] = "suma"; t = 0; yield return () => ++t > 300; if (Far(w.Hunter.Feet, door) < 9) w.Cue("old-laugh", door, .8f);
         }
         else
         {
@@ -115,7 +115,7 @@ internal sealed class Homecoming : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; if (n.Old is not { } old) return;
+        var n = Of(w); n.Ticks++; Answer(w, n); if (n.Old is not { } old) return;
         if (n.With)
         {
             // She walks where the hunter walked. So no corner of a house can come between them.
@@ -130,12 +130,26 @@ internal sealed class Homecoming : Hunt
     {
         var n = Of(w); if (n.Old is not { } old || n.Door != "") yield break;
         if (!n.With) { yield return new("home.with", old.Feet + new Vector3(0, 1.35f, 0), "Walk with her", g => Of(g).With = true) { Reach = 2.8f }; yield break; }
+        if (n.Wait > 0) yield break;
+        foreach (var (house, _) in Voices) if (!n.Shuts.Contains(house) && Homes.Momiji.Doors.FirstOrDefault(d => d.House == house) is { House: > 0 } d && Far(old.Feet, d.At) < 6) yield return new("home.door." + house, d.At + new Vector3(0, 1.3f, 0) - Scale(d.Out, .2f), "Knock for her", g => { var m = Of(g); m.Shuts.Add(house); m.House = house; m.Wait = 300; g.Cue("knock", d.At + new Vector3(0, 1.3f, 0), .9f); }) { Reach = 2.6f };
         if (Far(old.Feet, Town.Suma) < 5) yield return new("home.suma", Town.Knock(true), "Knock for her", g => Knock(g, "suma")) { Reach = 2.6f };
         if (Far(old.Feet, Town.Head) < 5) yield return new("home.head", Town.Knock(false), "Knock for her", g => Knock(g, "head")) { Reach = 2.6f };
     }
+    /// <summary>What comes through a gap as wide as a hand. Behind the last of these doors nobody says anything.</summary>
+    private static readonly (int House, string Text)[] Voices =
+    [
+        (15, "“Upstairs is let,” says the woman with the jug. “To the hunter.”"), (14, "“The soup is finished.”"), (24, "“Mother says that we are not at home.”"),
+        (22, "“My grandfather may have known you,” says the dyer. “He would have shut the door as well.”"), (13, "“We gave the paper. Nobody gives the paper and a bed.”"), (11, "“Is the hunter with you? ... Then no.”"), (25, "")
+    ];
+    private static void Answer(ProjectGame w, Now n)
+    {
+        if (n.Door == "" && n.Shuts.Count >= 3 && n.Wait == 0 && n.With && n.Old is { } old && Far(old.Feet, Town.Suma) < 14) { n.Door = "suma"; return; }
+        if (n.Wait == 0) return; n.Wait--; int house = n.House; if (Homes.Momiji.Doors.FirstOrDefault(d => d.House == house) is not { House: > 0 } door) return; string text = Voices.First(v => v.House == house).Text;
+        if (n.Wait == 240) { if (text == "") { w.Cue("wood", door.At, .9f); n.Wait = 90; } else { w.Cue("door", door.At, .5f); w.Facts["door." + house] = "ajar"; } } if (n.Wait == 215) w.Speak(text, 200); if (n.Wait == 20 && text != "") { w.Cue("door", door.At, .9f); w.Facts.Remove("door." + house); }
+    }
     private static void Knock(ProjectGame w, string door) { Of(w).Door = door; w.Cue("knock", door == "suma" ? Town.Suma : Town.Head, .9f); }
 
-    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.Old is { } a) WakePicture.Body(canvas, a, w); if (n.Other is { } b) WakePicture.Body(canvas, b, w); }
+    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w);  if (n.Old is { } a) WakePicture.Body(canvas, a, w); if (n.Other is { } b) WakePicture.Body(canvas, b, w); }
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
     {
@@ -148,7 +162,7 @@ internal sealed class Homecoming : Hunt
         }
         PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(at) : Look(at, w.Offer?.Id == id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         if (n.Old is not { } old || n.Door != "") return default; if (!n.With) return Use_("home.with", old.Feet + new Vector3(0, 1.35f, 0));
-        if (Far(old.Feet, h.Feet) > 6) return default; return n.Pick switch { 0 => Use_("home.suma", Town.Knock(true)), 1 => Use_("home.head", Town.Knock(false)), _ => Walk(Wake.On(-26, 0)) };
+        if (Far(old.Feet, h.Feet) > 6) return default; if (n.Wait > 0) return default; if (n.Pick < 2 && n.Shuts.Count < (skill < .5f ? 3 : 2) && Homes.Momiji.Doors.Where(d => !n.Shuts.Contains(d.House) && Voices.Any(v => v.House == d.House)).OrderBy(d => Far(d.At, h.Feet)).FirstOrDefault() is { House: > 0 } near && Far(near.At, Wake.On(6, 0)) < 24) return Use_("home.door." + near.House, near.At + new Vector3(0, 1.3f, 0) - Scale(near.Out, .2f)); return n.Pick switch { 0 => Use_("home.suma", Town.Knock(true)), 1 => Use_("home.head", Town.Knock(false)), _ => Walk(Wake.On(-26, 0)) };
     }
 }
 
