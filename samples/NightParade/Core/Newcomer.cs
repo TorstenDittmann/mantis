@@ -76,7 +76,10 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
 
     private PlayerCommand Road(Vector3 to)
     {
-        float s = Yokai.Walker.On(game.Hunter.Feet).S, end = Yokai.Walker.On(to).S;
+        // Out from under the eaves first.
+        var street = game.Hunter.Feet - Tale.Wake.On(0, 0); float u = Dot(street, Tale.Wake.Along), v = Dot(street, Right(Tale.Wake.Along)); if (u is > 0 and < 24 && Math.Abs(v) is > 2 and < 8 && _aside == 0) return Walk(Tale.Wake.On(u, 0));
+        var on = Yokai.Walker.On(game.Hunter.Feet); if (on.Off > 3 && Far(to, game.Hunter.Feet) > 20) return Walk(Yokai.Walker.At(on.S));
+        float s = on.S, end = Yokai.Walker.On(to).S;
         return Walk(Math.Abs(end - s) < 6 ? to : Yokai.Walker.At(s + 4 * Math.Sign(end - s)));
     }
     private PlayerCommand Look(Vector3 at, PlayerCommand c)
@@ -87,7 +90,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private PlayerCommand Walk(Vector3 to)
     {
         var h = game.Hunter; _stuck = Far(_was, h.Feet) < .012f ? _stuck + 1 : Math.Max(0, _stuck - 1); _was = h.Feet;
-        if (_stuck > 25) { _stuck = 0; _aside = _random.Chance(.5f) ? 45 : -45; }
+        if (_stuck > 25) { _stuck = 0; _aside = (int)((_random.Value() - .5f) * 300); }
         double side = Math.Sign(_aside); _aside -= Math.Sign(_aside);
         return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: Sprint));
     }

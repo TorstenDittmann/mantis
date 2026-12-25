@@ -31,11 +31,11 @@ internal sealed class Wake : Hunt
         public float Doubt; public int Saw = -1, Told = -1; public bool Sits = sits;
         public bool Knows => Saw >= 0;
         /// <summary>The way home, point by point, and how long until one gets up for it. Behind its last point is a door.</summary>
-        public readonly Queue<Vector3> Home = []; public int Stays; public bool Gone; private int _way;
+        public readonly Queue<Vector3> Home = []; public float Hurry = 1; public int Stays; public bool Gone; private int _way;
         public void Tick()
         {
             if (Home.Count > 0 && --Stays < 0) { if (Goal is not { } g || Far(g, Feet) < .5f || ++_way > 1300) { if (Goal == Home.Peek()) { _way = 0; Home.Dequeue(); if (Home.Count == 0) { Gone = true; return; } } Goal = Home.Peek(); } }
-            Before = Feet; if (Goal is { } to && Flat(to - Feet) is var way && Length(way) > .25f) { Sits = false; Ahead = Turn(Ahead, Unit(way), .12f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.25f / 60), .22f); return; }
+            Before = Feet; if (Goal is { } to && Flat(to - Feet) is var way && Length(way) > .25f) { Sits = false; Ahead = Turn(Ahead, Unit(way), .12f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.25f * Hurry / 60), .22f); return; }
             if (Far(Look, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Look - Feet)), Knows ? .035f : .06f);
         }
     }
@@ -156,7 +156,7 @@ internal sealed class Wake : Hunt
         if (House != 31) g.Home.Enqueue(On(to, MathF.Sign(across) * 3.15f)); g.Home.Enqueue(Ground.On(door.At + Scale(door.Out, .1f)));
     }
     /// <summary>One tick for those who go home. Each door is heard.</summary>
-    internal static void Walk(ProjectGame w) { var rest = Leaving(w); foreach (var g in rest) { g.Tick(); if (g.Gone && g.Id != "oyuki") w.Cue("door", g.Feet, .7f); } rest.RemoveAll(g => g.Gone && g.Id != "oyuki"); }
+    internal static void Walk(ProjectGame w) { var rest = Leaving(w); foreach (var g in rest) { if (g.Stays == 0 && g.Sits) w.Cue("bench", g.Feet, .6f); g.Tick(); if (g.Gone && g.Id != "oyuki") w.Cue("door", g.Feet, .7f); } if (rest.RemoveAll(g => g.Gone && g.Id != "oyuki") > 0 && rest.Count(g => g.Id != "oyuki") == 0) w.Cue("last-broom", On(3, 1.5f), .8f); }
 
     /// <summary>From six to eight the sun stands behind whoever comes in from the ridge. The own shadow is there first: this long, and this way.</summary>
     private const float Shade = 8; private static Vector3 Falls => Unit(Along + Scale(Right(Along), .25f));

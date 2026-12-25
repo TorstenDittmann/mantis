@@ -145,7 +145,7 @@ internal sealed class Homecoming : Hunt
     {
         if (n.Door == "" && n.Shuts.Count >= 3 && n.Wait == 0 && n.With && n.Old is { } old && Far(old.Feet, Town.Suma) < 14) { n.Door = "suma"; return; }
         if (n.Wait == 0) return; n.Wait--; int house = n.House; if (Homes.Momiji.Doors.FirstOrDefault(d => d.House == house) is not { House: > 0 } door) return; string text = Voices.First(v => v.House == house).Text;
-        if (n.Wait == 240) { if (text == "") { w.Cue("wood", door.At, .9f); n.Wait = 90; } else w.Cue("door", door.At, .5f); } if (n.Wait == 215) w.Speak(text, 200); if (n.Wait == 20 && text != "") w.Cue("door", door.At, .9f);
+        if (n.Wait == 240) { if (text == "") { w.Cue("wood", door.At, .9f); n.Wait = 90; } else { w.Cue("door", door.At, .5f); w.Facts["door." + house] = "ajar"; } } if (n.Wait == 215) w.Speak(text, 200); if (n.Wait == 20 && text != "") { w.Cue("door", door.At, .9f); w.Facts.Remove("door." + house); }
     }
     private static void Knock(ProjectGame w, string door) { Of(w).Door = door; w.Cue("wood", door == "suma" ? Town.Suma : Town.Head, .9f); }
 

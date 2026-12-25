@@ -21,7 +21,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         Before = Feet;
         var goal = Stands != null ? Stands(w) : Where(w.Hour);
         // Whoever has a name in this town sits at the wake as long as it lasts.
-        if (goal is not { } to || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming) { Here = false; return; }
+        if (goal is not { } to || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket) { Here = false; return; }
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
         var way = Flat(to - Feet);
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }

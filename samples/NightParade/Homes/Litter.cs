@@ -72,7 +72,7 @@ internal static class Litter
         for (int i = 0; i < 7; i++) m.Timber(Looks.Floor, new(-.60f + (i + .5f) * .1715f, .112f, -.61f), new(-.60f + (i + .5f) * .1715f, .112f, .61f), .170f, .022f, Vector3.UnitX, null, .001f);
         // The pole on which it hangs, longer than two men in front and two behind. Shoulders have polished it.
         // They dropped it, and it slid a little in its hooks.
-        static Vector3 Along(float z) => new(.020f * z, 1.93f + .016f * z, z);
+        static Vector3 Along(float z) => new(.020f * z, 1.93f + .016f * z, z - .45f);
         m.Log(Looks.Pole, Along(-2.7f), Along(2.7f), .062f, .058f, new(0, .05f, 0), null, .01f, 16); foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Brass, [Along(s * 2.62f), Along(s * 2.74f)], _ => .066f, Gold, 18, null, 0, true); foreach (float z in (float[])[1.65f, 2.1f]) m.Lash(Looks.Rope, Along(s * z), Vector3.UnitZ, .062f, .007f, 5, false); }
         foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Iron, [new(0, 1.56f, s * .60f), new(0, 1.72f, s * .66f), new(0, 1.87f, s * .66f)], _ => .017f, null, 10, null, 0, true); m.Tube(Looks.Iron, [new(0, 1.965f, s * .63f), new(0, 1.965f, s * .69f)], _ => .078f, null, 18, null, 0, true); }
     }
@@ -92,7 +92,7 @@ internal static class Litter
         foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Ebony, new(-.62f, 1.505f, s * .62f), new(.62f, 1.505f, s * .62f), .09f, .06f, Vector3.UnitY, null, .001f); m.Timber(Looks.Ebony, new(s * .62f, 1.505f, -.62f), new(s * .62f, 1.505f, .62f), .09f, .06f, Vector3.UnitY, null, .001f); }
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { int k = x * 5 + z; for (int p = 0; p < 5; p++) { float a = p * Tau / 5 + k; Vector3 c = new(x * .24f, 1.5405f, z * .24f), d = new(Cos(a), 0, Sin(a)); fine.Sheet(Looks.Flower, (u, v) => c + d * (.012f + v * .062f) + new Vector3(-d.Z, 0, d.X) * (u - .5f) * .055f * Sin(PI * Clamp01(v * .8f + .15f)) - new Vector3(0, .0008f, 0), 4, 5, -Vector3.UnitY, (u, v) => new(u * .05f, v * .06f), (u, v) => new(Vector3.One * (.65f + .5f * v), 1)); } }
         foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) Put(fine, Top(x * .84f, z * .84f) + new Vector3(0, .005f, 0), 0, q => Tassel(q, .20f));
-        for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), 0, q => Strip(q, .13f));
+        for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), i == 3 ? .5f : 0, q => Strip(q, .13f), i == 3 ? .35f : 0, i == 3 ? .55f : 0);
     }
     private static float Clamp01(float t) => Math.Clamp(t, 0, 1);
 
