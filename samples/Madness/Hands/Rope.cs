@@ -77,7 +77,8 @@ internal sealed class Rope(Vector3 anchor, float length, Vector3? goal, Vector3 
     {
         var hands = Vector3.Lerp(_was, Hands, sight.Blend); Toys.Rope(scene, Anchor, hands); if (length > Out) Toys.Rope(scene, hands, hands - new Vector3(0, length - Out, 0)); world.Hero.Limbs.Draw(scene, world, sight);
     }
-    public override IEnumerable<(string, string)> Prompts(World world) => Wall != null ? [("move", "Walk on the wall"), ("jump", "Kick off")] : [("move", "Swing"), ("sprint", "Climb"), ("crouch", "Slide down"), ("jump", "Let go")];
+    /// <summary>What the hands can do is said for eight seconds, and then the place is there to be looked at.</summary>
+    public override IEnumerable<(string, string)> Prompts(World world) => _age > 480 ? [] : Wall != null ? [("move", "Walk on the wall"), ("jump", "Kick off")] : [("move", "Swing"), ("sprint", "Climb"), ("crouch", "Slide down"), ("jump", "Let go")];
 
     public override PlayerCommand Guide(World world)
     {

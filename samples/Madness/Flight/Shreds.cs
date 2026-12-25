@@ -9,7 +9,7 @@ internal sealed class Shreds
 {
     private struct Bit { public Vector3 At, Was, Way, Axis; public float Age, Life, Size, Spin; public int Kind; }
     private const int Most = 260; private const float Drag = 2.6f;
-    private readonly Bit[] _bits = new Bit[Most]; private readonly PuffField _snow = new(90, new() { Erosion = .8f, Translucency = .6f, Billows = 3 }); private int _next, _seed;
+    private readonly Bit[] _bits = new Bit[Most]; private readonly PuffField _snow = new(90, new() { Erosion = .8f, Translucency = .6f, Billows = 3 }); private int _next, _seed, _shown;
 
     private float Roll() { uint h = (uint)(++_seed * 374761393 + 668265263); h = (h ^ h >> 13) * 1274126177; return (h ^ h >> 16) / 4294967295f; }
     private Vector3 Ball() => new(Roll() * 2 - 1, Roll() * 2 - 1, Roll() * 2 - 1);
@@ -42,6 +42,8 @@ internal sealed class Shreds
     public void Draw(Scene scene, in Sight sight)
     {
         if (scene.Lighting is not { } light) return; float now = light.EyeTime.W; List<Instance> skin = [], stone = [], sparks = []; _snow.Clear();
+        // What a touch needs is made ready with the first picture of the flight, a grain of each far below, so that the first touch does not stop the picture.
+        if (_shown < 3) { _shown++; var grain = new Instance(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(sight.Eye - Vector3.UnitY * 40), Vector4.One); skin.Add(grain); stone.Add(grain); sparks.Add(grain); _snow.Add(new(sight.Eye - Vector3.UnitY * 40, .01f, Vector3.One, .02f)); }
         foreach (var b in _bits)
         {
             if (b.Life <= 0 || b.Age >= b.Life) continue; var at = Vector3.Lerp(b.Was, b.At, sight.Blend); float left = 1 - b.Age / b.Life, small = b.Size * MathF.Min(1, left * 4);
@@ -51,7 +53,7 @@ internal sealed class Shreds
             else if (b.Kind == 2)
             {
                 // A spark is a line as long as its way in a sixtieth of a second, seen from the plane that flies along.
-                var z = Vector3.Normalize(b.Way + b.Axis * 6); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .9f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); float thin = .012f * left, runs = small * (.4f + .6f * left);
+                var z = Vector3.Normalize(b.Way + b.Axis * 6); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .9f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); float thin = .020f * left, runs = small * (.4f + .6f * left);
                 sparks.Add(new(new Matrix4x4(x.X * thin, x.Y * thin, x.Z * thin, 0, y.X * thin, y.Y * thin, y.Z * thin, 0, z.X * runs, z.Y * runs, z.Z * runs, 0, at.X, at.Y, at.Z, 1), Vector4.One));
             }
             else { float grown = b.Size * (1 + 3.5f * (1 - left)); _snow.Add(new(at, grown, new(.84f, .88f, .95f), .42f * left * MathF.Min(1, b.Age * 14), b.Spin / 34, Wear: .3f + .5f * (1 - left), Start: now - b.Age - b.Spin, Height: grown * .8f)); }
@@ -71,5 +73,5 @@ internal sealed class Shreds
         return new([.. v], [.. n]) { Material = new PbrMaterial(new(.50f, .52f, .54f, 1), .85f, .42f) };
     }
     private static readonly Mesh Strip = Bent(), Chip = Geometry.Hull(ConvexHull.FromPoints([new(-.6f, 0, -.2f), new(.1f, .5f, -.4f), new(.6f, .1f, .1f), new(0, -.5f, .1f), new(-.2f, .2f, .6f), new(.3f, -.2f, -.6f), new(.2f, .3f, .4f)]), new PbrMaterial(new(.09f, .09f, .10f, 1), 0, .9f)),
-        Spark = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(1, .6f, .25f, 1), 0, 1, Emissive: new(10, 3.4f, .55f)) };
+        Spark = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(1, .6f, .25f, 1), 0, 1, Emissive: new(20, 7, 1.1f)) };
 }
