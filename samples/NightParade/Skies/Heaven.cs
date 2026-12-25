@@ -140,7 +140,7 @@ internal sealed class Heaven
         {
             DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), new(.88f, .97f, 1.13f), MathF.Min(1, 1.7f * air.Snow)), white)
         };
-        scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
+        scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - 1.15f * over - .7f * plain - .45f * wet - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow)));
@@ -155,7 +155,21 @@ internal sealed class Heaven
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
+        Try(scene);
         return sky;
+    }
+
+    private static readonly string[] Tries = (Environment.GetEnvironmentVariable("NIGHT_TRY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>For measuring: NIGHT_TRY=s20,lamps leaves parts of the air and of the picture out, so that a benchmark tells what each one costs.</summary>
+    private static void Try(Scene scene)
+    {
+        foreach (string t in Tries)
+        {
+            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s20" => air with { Steps = 20 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
+            if (t == "upscale") scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
+            if (t == "temporal") scene.Temporal = null;
+            if (t == "blur") scene.MotionBlur = null; if (t == "bloom") scene.Bloom = null; if (t == "mirror") scene.Reflections = null; if (t == "corners") scene.AmbientOcclusion = null;
+        }
     }
 
     /// <summary>

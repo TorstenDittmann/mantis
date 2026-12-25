@@ -156,7 +156,10 @@ float cylinder(float gap, float speed) { return 1. - smoothstep(.95 * speed, 1.0
 vec4 blurGather() {
     ivec2 size = textureSize(effectSource, 0);
     ivec2 p = topDown(size.y);
-    ivec2 tile = p / BLUR_TILE;
+    // A world that temporal anti-aliasing drew larger has motion vectors at the size it was rendered.
+    ivec2 world = textureSize(effectAux, 0);
+    vec2 grow = vec2(size) / vec2(world);
+    ivec2 tile = ivec2(vec2(p) / grow) / BLUR_TILE;
     vec2 dominant = vec2(0.);
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++) {
@@ -166,18 +169,19 @@ vec4 blurGather() {
             if (dot(v, v) > dot(dominant, dominant)) dominant = v;
         }
     vec4 center = fetch(effectSource, p);
+    dominant *= grow;
     float reach = length(dominant);
     if (reach < .5) return center;
-    vec4 motion = fetch(effectAux, p);
-    float speed = max(length(streak(motion, size)), .5);
+    vec4 motion = fetch(effectAux, ivec2((vec2(p) + .5) / grow));
+    float speed = max(length(streak(motion, world) * grow), .5);
     float depth = motion.w > 0. ? motion.z : 0.;
     float total = 1. / speed;
     vec3 sum = center.rgb * total;
     for (int i = 0; i < BLUR_TAPS; i++) {
         float t = -1. + (2. * float(i) + 1.) / float(BLUR_TAPS);
         ivec2 q = clamp(p + ivec2(floor(dominant * t + .5)), ivec2(0), size - 1);
-        vec4 m = fetch(effectAux, q);
-        float s = max(length(streak(m, size)), .5);
+        vec4 m = fetch(effectAux, ivec2((vec2(q) + .5) / grow));
+        float s = max(length(streak(m, world) * grow), .5);
         float d = m.w > 0. ? m.z : 0.;
         float gap = abs(t) * reach;
         float front = d > depth ? 1. : 0., back = d < depth ? 1. : 0.;

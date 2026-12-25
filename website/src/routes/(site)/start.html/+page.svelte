@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { agentConfig, agentPrompt, install } from "$lib/site";
-  import Code from "$lib/site/Code.svelte";
-  import Head from "$lib/site/Head.svelte";
-  import Starter from "$lib/site/Starter.svelte";
+  import { agentConfig, agentPrompt, install } from "#lib/site.ts";
+  import Code from "#lib/site/Code.svelte";
+  import Head from "#lib/site/Head.svelte";
+  import Starter from "#lib/site/Starter.svelte";
 </script>
 
 <Head
+  name="start"
   title="Get started"
   lead="Mantis is in beta and free. You need a terminal and the .NET 11 SDK."
 />
