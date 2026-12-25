@@ -31,6 +31,7 @@ internal sealed class Heaven
     // The compass of the sky is turned, so that the moon of the first hunt stands ahead of whoever follows the trail north, the sun
     // rises behind the ridge above the den, and the moon goes down over the dark mountain.
     private const float Turn = 1.3f;
+    private const float Glade = 2.7f;
     // One moon for all nights, a little past full. It stands in the east when it gets dark and in the west at dawn.
     private static readonly float[] Days = [300, 20, 100, 195];
     private readonly DaySky?[] _skies = new DaySky?[4];
@@ -65,7 +66,8 @@ internal sealed class Heaven
     [
         new(0,     .25f, .0170f, .030f, 90, 2.9f, .45f, .16f, 0, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
         new(4.6f,  .35f, .0070f, .030f, 170, 2.4f, .70f, .100f, 1.3f, -.10f, 1.06f, .90f, new(.003f, .006f, .012f), new(.98f, 1, 1.03f)),
-        new(6.4f,  -.45f, .0022f, .020f, 500, 1.5f, .74f, .060f, 3f, .06f, 1.10f, 1.04f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
+        new(6.1f,  -.35f, .0022f, .020f, 330, 1.25f, .74f, .060f, 3f, .10f, 1.10f, .94f, new(.001f, .002f, .004f), new(1.06f, 1, .90f)),
+        new(7.6f,  -.15f, .0022f, .018f, 420, 1.25f, .72f, .055f, 1.4f, .10f, 1.09f, .98f, new(.001f, .002f, .004f), new(1.05f, 1, .92f)),
         new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
         new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
@@ -93,8 +95,9 @@ internal sealed class Heaven
     {
         var air = sight.Spell; var tone = At(sight.Hour);
         // The sun moves in steps, so that shadows are not drawn again for every frame.
-        // The sun of autumn comes early to the ridge, so that a hunt ends in its first light, and stays for the evening on the road.
-        float early = sight.Hour - 6.4f, late = (sight.Hour - 17.2f) / .8f; double hour = Math.Floor((sight.Hour + .5f * MathF.Exp(-early * early) - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
+        // The sun of autumn is up when a hunt ends, and then it takes its time: the ridge, the road of lanterns and the town lie in one light.
+        float late = (sight.Hour - 17.2f) / .8f, slow = sight.Hour is < 4.6f or > 9.5f ? sight.Hour : sight.Hour < 6 ? float.Lerp(4.6f, 6.84f, (sight.Hour - 4.6f) / 1.4f) : sight.Hour < 7.8f ? float.Lerp(6.84f, 7.36f, (sight.Hour - 6) / 1.8f) : float.Lerp(7.36f, 9.5f, (sight.Hour - 7.8f) / 1.7f);
+        double hour = Math.Floor((slow - .5f * MathF.Exp(-late * late)) * 120.0) / 120;
         var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? .25f * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
@@ -122,6 +125,8 @@ internal sealed class Heaven
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - .45f * wet - .85f * white);
+        // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
+        if (sky.Moonlit) { scene.SunLight *= Glade * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2.9f : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White))) };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };

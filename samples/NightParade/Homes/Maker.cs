@@ -89,7 +89,7 @@ internal sealed class Maker
     /// <summary>A trunk as it grew: round, bent and lumpy, thinner at one end.</summary>
     public Maker Log(Look look, Vector3 a, Vector3 b, float thick, float thin, Vector3 bend = default, Vector3? tint = null, float lumps = .05f, int sides = 12)
     {
-        int seed = ++_count * 13; float length = Vector3.Distance(a, b); int steps = Math.Clamp((int)(length / .22f), 2, 40);
+        int seed = ++_count * 13; float length = Vector3.Distance(a, b); int steps = Math.Clamp((int)(length / (Coarse ? 1.2f : .22f)), 2, 40);
         var path = new Vector3[steps + 1]; for (int s = 0; s <= steps; s++) { float t = s / (float)steps; path[s] = Vector3.Lerp(a, b, t) + bend * MathF.Sin(MathF.PI * t) + new Vector3(Wave(t * length * .8f, seed, 1), Wave(t * length * .8f, seed, 2), Wave(t * length * .8f, seed, 3)) * thick * .16f * MathF.Sin(MathF.PI * t); }
         return Tube(look, path, t => float.Lerp(thick, thin, t), tint, sides, (t, turn) => 1 + lumps * Wave(MathF.Cos(turn) * 1.3f + t * length * 1.7f, MathF.Sin(turn) * 1.3f + seed, 4), seed, true);
     }
@@ -124,6 +124,7 @@ internal sealed class Maker
     /// <summary>A bamboo cane with its knots.</summary>
     public Maker Bamboo(Look look, Vector3 a, Vector3 b, float radius, Vector3? tint = null, int sides = 10)
     {
+        if (Coarse) return Tube(look, [a, b], _ => radius, tint, 5, null, ++_count * 17, false, .125f);
         int seed = ++_count * 17; float length = Vector3.Distance(a, b), joint = .20f + radius * 3.2f, off = Dice(seed, 8) * joint; var at = new List<float> { 0 };
         for (float s = off; s < length - .012f; s += joint) if (s > .02f) { at.Add(s - .012f); at.Add(s - .003f); at.Add(s + .003f); at.Add(s + .012f); } at.Add(length);
         var swell = at.Select((s, i) => i == 0 || i == at.Count - 1 ? 1 : (i % 4) is 2 or 3 ? 1.09f : .985f).ToArray(); var path = at.Select(s => Vector3.Lerp(a, b, s / length) + new Vector3(0, -.002f * length * length * MathF.Sin(MathF.PI * s / length), 0)).ToArray(); int n = path.Length;
@@ -135,13 +136,14 @@ internal sealed class Maker
     /// <summary>A cord that hangs between points.</summary>
     public Maker Cord(Look look, float radius, params ReadOnlySpan<Vector3> through)
     {
-        var path = Curve.Through(through); int n = Math.Max(4, (int)(path.Length / .04f)); var points = new Vector3[n + 1]; for (int i = 0; i <= n; i++) points[i] = path.At(i * path.Length / n).Position;
+        var path = Curve.Through(through); int n = Math.Max(4, (int)(path.Length / (Coarse ? .2f : .04f))); var points = new Vector3[n + 1]; for (int i = 0; i <= n; i++) points[i] = path.At(i * path.Length / n).Position;
         return Tube(look, points, _ => radius, null, 7, null, 0, true, .06f);
     }
 
     /// <summary>Cord wound around something, a few turns side by side with a knot and two ends.</summary>
     public Maker Lash(Look look, Vector3 at, Vector3 axis, float radius, float cord, int turns = 4, bool ends = true)
     {
+        if (Coarse) return this;
         int seed = ++_count * 19; axis = Vector3.Normalize(axis); var x = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(axis, x); int n = turns * 12; var path = new Vector3[n + 1];
         for (int i = 0; i <= n; i++) { float a = i * MathF.Tau / 12 + seed; path[i] = at + axis * ((i / 12f - turns / 2f) * cord * 1.75f + .3f * cord * Wave(i * .4f, seed, 1)) + (x * MathF.Cos(a) + y * MathF.Sin(a)) * (radius + cord * (.75f + .3f * Dice(i / 12 + seed, 2))); }
         Tube(look, path, _ => cord, null, 6, null, 0, true, .06f); if (!ends) return this;

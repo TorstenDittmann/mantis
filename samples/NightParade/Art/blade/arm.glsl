@@ -38,7 +38,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_CLOTH
     float size = 15., deep = .95;
 #else
-    float size = 26., deep = .85;
+    float size = 26., deep = 1.30;
 #endif
     vec2 ua = p.xz * size, ub = p.yz * size, uc = p.xy * size; vec3 fa = texture(relief, ua).rgb, fb = texture(relief, ub).rgb, fc = texture(relief, uc).rgb, form = fa * w.y + fb * w.x + fc * w.z;
     vec3 thread = texture(weave, ua).rgb * w.y + texture(weave, ub).rgb * w.x + texture(weave, uc).rgb * w.z; float light = dot(thread, vec3(.33)) / .32;
@@ -63,9 +63,21 @@ void surface(inout Surface s, SurfaceInput i) {
     bumped = normalize(n + (vec3(noise2(p.xz * 900.), noise2(p.yz * 900. + 3.), noise2(p.xy * 900. + 7.)) - .5) * (.06 + .35 * under)); 
 #else
     // Skin: red knuckles, pale hollows, dirt in the lines of a hand that sleeps outside.
-    hollow *= .95; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.330, .196, .124), warm = vec3(.265, .078, .050);
-    color = mix(pale, warm, clamp(red * (1.15 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.90, 1.06, form.b);
-    float vein = 1. - abs(2. * noise2(p.xz * vec2(95., 34.) + 1.6 * noise2(p.xz * 60.)) - 1.); color = mix(color, color * vec3(.74, .86, .92), smoothstep(.80, 1., vein) * smoothstep(.2, .8, n.y) * step(-.65, p.z) * .55); float cut1 = length(vec2(dot(p.xz - vec2(.006, -.590), vec2(.86, .51)) * step(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))), .017), max(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))) - .012, 0.) * 2.)) + step(.017, abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86)))), cut2 = length(vec2(dot(p.xz - vec2(-.020, -.655), vec2(.30, .95)), max(abs(dot(p.xz - vec2(-.020, -.655), vec2(-.95, .30))) - .007, 0.) * 2.)); float scar = smoothstep(.0014, .0005, min(cut1, cut2)) * step(0., n.y); color = mix(color, vec3(.43, .27, .20), scar * .8); color *= mix(1., .62, smoothstep(.06, .30, hollow)); float freckle = smoothstep(.80, .88, noise2(p.xz * 420.)) * smoothstep(.45, .7, broad); color *= mix(vec3(1.), vec3(.70, .58, .50), freckle * .6); float dirt = smoothstep(.55, .80, fine * .5 + broad * .3 + hollow * .6); color = mix(color, color * vec3(.40, .33, .28), dirt * .7); color *= .80 + .42 * cloud(p.xz * 46.); rough = .52 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.034, .024, .020); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
+    hollow *= .95; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.290, .180, .118), warm = vec3(.235, .082, .056);
+    color = mix(pale, warm, clamp(red * (1.15 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.70, 1.10, form.b);
+    float vein = 1. - abs(2. * noise2(p.xz * vec2(95., 34.) + 1.6 * noise2(p.xz * 60.)) - 1.); color = mix(color, color * vec3(.74, .86, .92), smoothstep(.80, 1., vein) * smoothstep(.2, .8, n.y) * step(-.65, p.z) * .85); float cut1 = length(vec2(dot(p.xz - vec2(.006, -.590), vec2(.86, .51)) * step(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))), .017), max(abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86))) - .012, 0.) * 2.)) + step(.017, abs(dot(p.xz - vec2(.006, -.590), vec2(-.51, .86)))), cut2 = length(vec2(dot(p.xz - vec2(-.020, -.655), vec2(.30, .95)), max(abs(dot(p.xz - vec2(-.020, -.655), vec2(-.95, .30))) - .007, 0.) * 2.)); float scar = smoothstep(.0014, .0005, min(cut1, cut2)) * step(0., n.y); color = mix(color, vec3(.43, .27, .20), scar * .8); color *= mix(1., .62, smoothstep(.06, .30, hollow)); float freckle = smoothstep(.80, .88, noise2(p.xz * 420.)) * smoothstep(.45, .7, broad); color *= mix(vec3(1.), vec3(.70, .58, .50), freckle * .6); float dirt = smoothstep(.55, .80, fine * .5 + broad * .3 + hollow * .6); color = mix(color, color * vec3(.40, .33, .28), dirt * .85); color *= .80 + .42 * cloud(p.xz * 46.); // The skin over a joint is creased across the finger, dry in the creases and shiny on the folds between them.
+    float joint_ = smoothstep(.12, .40, paint) * step(paint, .5) * smoothstep(.0, .5, n.y), fold = noise2(vec2(p.x * 70. + 9., p.z * 620. + 1.6 * noise2(p.xz * 130.))) * .65 + noise2(vec2(p.x * 160., p.z * 1500.)) * .35, crease = smoothstep(.46, .30, fold) * joint_;
+    color *= 1. - .52 * crease; 
+    // The lines that every hand has, crossing each other at a slant. Dirt of the road stays in them.
+    vec2 q = p.xz * mat2(.80, .60, -.60, .80); float net = max(1. - abs(2. * noise2(q * vec2(150., 420.) + 1.3 * noise2(p.xz * 90.)) - 1.), 1. - abs(2. * noise2(q.yx * vec2(130., 390.) + 7. + 1.3 * noise2(p.zx * 90.)) - 1.)), line_ = smoothstep(.62, .99, net) * smoothstep(.0, .4, n.y + .3) * (.45 + .55 * broad);
+    color *= mix(vec3(1.), vec3(.66, .58, .52), line_ * .34); crease = max(crease, line_ * .22);
+    // Tendons and veins stand out on the back of the hand.
+    float raised = smoothstep(.72, 1., vein) * smoothstep(.2, .8, n.y) * step(-.65, p.z); color *= 1. + .10 * raised;
+    // Blood under it, uneven, and a little blue at the wrist.
+    float mottled = cloud3(p * 38. + 2.); color *= mix(vec3(1.10, .95, .92), vec3(.90, 1.02, 1.05), smoothstep(.30, .70, mottled));
+    bumped = normalize(bumped - (dFdx(crease) * cross(dFdy(i.position), n) + dFdy(crease) * cross(n, dFdx(i.position))) * .00045 / max(abs(dot(cross(dFdx(i.position), dFdy(i.position)), n)), 1e-12) * -sign(dot(cross(dFdx(i.position), dFdy(i.position)), n)));
+    // Dry, with sweat only on what stands out.
+    rough = .66 - .20 * smoothstep(.35, .75, fine * .5 + edge * .6 + .2 * form.b) + .12 * (1. - form.b) + .10 * crease - .10 * i.instance.y; s.scatter = vec3(.018, .010, .008); s.translucency = vec3(.005, .0018, .0012) * (.3 + .7 * edge);
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.40, .215, .165), vec3(.44, .36, .28), smoothstep(.80, .92, t)); color *= mix(.72, 1., fine) * mix(1., .55, smoothstep(.90, .99, t)); rough = .32; bumped = normalize(mix(bumped, n, .8)); }
 #endif
     float blood = clamp(i.instance.x, 0., 1.); if (blood > 0.) { float drops = smoothstep(.62, .66, cloud3(p * 160.) * .7 + .4 * blood * broad), lies = max(smoothstep(1.02 - blood * .60, 1.08 - blood * .60, broad * .55 + fine * .55), drops * smoothstep(0., .25, blood)); color = mix(color, vec3(.070, .004, .003), lies * .92); rough = mix(rough, .28, lies * .8); s.metallic *= 1. - lies; }

@@ -34,12 +34,12 @@ static class Wild
             double s = d.Between(1.35, 1.95), v = d.Between(.7, .8); var throat = T(123042, howl[k], s * v).Speed(v).High(90).Swell(.06, .6).Low(6500).Even(); var rasp = T(479825, new[] { .3, 3.3, 7.0 }[k % 3], Min(1.5, s * .74)).Speed(.74).Swell(.04, .6).Even();
             var start = T(397054, .17, .6).Speed(d.Between(.62, .72)).Even(); return Rows(s + .3, (throat, 1, .04), (rasp, .6, .05), (start, .75, 0), (Chest(k, s, .8), .9, .03)).Shape(t => Min(1, Exp(-1.15 * (t - .35)))).Drive(1.15);
         }, -11, 5);
-        // The scream climbs over its own voice and breaks. Four are enough, one hears it only when something went right.
+        // Nothing before it, at once at the top, then the voice breaks, and it has no air left for more.
         book.Takes("ape_scream", 4, (k, d) =>
         {
-            double v = d.Between(.76, .86); var ape = T(67361, .75 + .12 * k, 2.35).Speed(v).Shape(t => .5 + .5 * Dsp.Ease(t / .25)).Swell(.012, .8).Even(); var goat = T(186921, 3.12, 2.4).Speed(d.Between(.8, .95)).High(200).Swell(.02, .9).Even();
-            var burst = T(397054, .17, .8).Speed(.8).Even(); return Rows(3.1, (burst, .9, 0), (ape, 1, .06), (goat, .5, .1), (Chest(k + 2, 2.3, .95), .6, .05), (T(332724, .8, 2.2).Speed(.8).Swell(.3, .8).Even(), .3, .2)).Shape(t => Min(1, Exp(-1.6 * (t - .8)))).Fade(0, .8).Drive(1.25)[..(int)(2.3 * Dsp.Rate)];
-        }, -8, 5);
+            double v = d.Between(.8, .9), snap = d.Between(.34, .42); var ape = T(67361, 1.85 + .1 * k, .5).Speed(v).Fade(.002, .02).Even(); var high = T(400085, 5.95 + .12 * k, .34).Speed(d.Between(.85, .95)).Fade(.012, .12).Even(); var goat = T(186921, 3.3, .7).Speed(d.Between(.95, 1.05)).High(260).Fade(.003, .2).Even();
+            return Rows(.95, (T(397054, .19, .5).Speed(.85).Strike().Even(), 1, 0), (ape, 1, 0), (goat, .45, .01), (high, .95, snap), (Chest(k + 2, .6, .95).Fade(.004, .2), .5, 0)).Shape(t => t < .55 ? 1 : Exp(-9 * (t - .55))).Drive(1.25);
+        }, -10, 5);
         book.Takes("ape_pain", 6, (k, d) =>
         {
             var (id, at, s) = new[] { (186921, .1, 1.1), (67361, 1.9, .9), (400084, 7.85, .34), (186921, 1.42, .2), (67361, 1.2, .8), (400084, 8.75, .5) }[k]; double v = d.Between(.6, .7); var cry = T(id, at, s).Speed(v).Swell(.01, .2).Even();
