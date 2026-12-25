@@ -26,7 +26,7 @@ internal static class Weight
             long seen = 0, cast = 0; int draws = to - i;
             for (; i < to; i++)
             {
-                var b = scene.Batches[i]; long all = b.Mesh.Indices.Length / 3L * b.Instances.Length;
+                var b = scene.Batches[i]; long all = b.Mesh.IndexCount / 3L * b.Instances.Length;
                 if ((b.Passes & ~RenderPass.Shadow) != 0) seen += all;
                 if ((b.Passes & RenderPass.Shadow) != 0) cast += all * System.Numerics.BitOperations.PopCount((uint)(b.ShadowCascades & (1 << most) - 1));
             }
