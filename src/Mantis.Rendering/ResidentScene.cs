@@ -51,6 +51,12 @@ public sealed class ResidentScene
     /// vertex outside that instance's transformed mesh bounds. Explicit Batch.Bounds still wins.</summary>
     public bool RefineVertexBounds { get; init; }
 
+    /// <summary>
+    /// How far vertex programs move a vertex out of its instance's transformed mesh bounds, in world units. Above zero, instances are
+    /// tested one by one even with explicit Batch.Bounds, which then only bound the blocks. Needs RefineVertexBounds.
+    /// </summary>
+    internal float Slack { get; init; }
+
     /// <summary>Instances that share a page. Only a single registration may hold more. Fewer make an edit cheaper, more save draws.</summary>
     internal int PageLimit { get; init; } = PageCapacity;
 
@@ -399,8 +405,8 @@ public sealed class ResidentScene
         return packed with
         {
             Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
-                !key.Bounded && key.Mesh.Surface != Surface.Foliage
-                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), reaches)
+                (!key.Bounded || Slack > 0) && key.Mesh.Surface != Surface.Foliage
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), Slack, reaches)
         };
     }
 }
@@ -462,7 +468,7 @@ internal sealed record ResidentVisibility(BatchBounds Box, float From, float Unt
 }
 
 internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
-    bool occluder, bool refine, Vector4[]? reaches)
+    bool occluder, bool refine, float slack, Vector4[]? reaches)
 {
     internal readonly ResidentScene Owner = owner;
     internal readonly ResidentBlock[] Blocks = blocks;
@@ -481,6 +487,7 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal readonly bool UsesError = Array.Exists(blocks, static b => b.Metric != RangeMetric.Distance);
     internal bool Ranged => UsesDistance || UsesError;
     internal readonly bool Refine = refine;
+    internal readonly float Slack = slack;
     internal readonly bool PerInstance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError);
     internal int MaxRuns => PerInstance ? (packed.Instances.Length + 1) / 2 : BlockCount;
 
@@ -501,6 +508,59 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
         ReferenceEquals(a.Lightmap, b.Lightmap) && a.StaticTransforms == b.StaticTransforms && a.ShadowMotion == b.ShadowMotion &&
         a.SoftDistance == b.SoftDistance && a.Bounds == b.Bounds && a.FirstPerson == b.FirstPerson && a.ReceiveSunShadow == b.ReceiveSunShadow && a.FreeValue == b.FreeValue &&
         a.HeightError == b.HeightError && ReferenceEquals(a.Shown, b.Shown) && ReferenceEquals(a.Clusters, b.Clusters);
+
+    // What the ranges of a block's instances can depend on: the box around their detail boxes and origins, the smallest and
+    // largest stretch, and the largest distance at which one disappears.
+    private readonly record struct Span(Vector3 Center, Vector3 Radius, Vector3 Low, Vector3 High, float Least, float Most, float Reach);
+    private Span[]? _spans;
+
+    private Span[] Spans()
+    {
+        var spans = new Span[BlockCount];
+        for (int i = 0; i < spans.Length; i++)
+        {
+            ref readonly var block = ref Blocks[i];
+            Vector3 center = (block.Low + block.High) * .5f, radius = (block.High - block.Low) * .5f;
+            Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity), low = min, high = max;
+            float least = float.PositiveInfinity, most = 0, reach = Reaches == null ? float.PositiveInfinity : 0;
+            for (int n = block.First; n < block.First + block.Count; n++)
+            {
+                var m = packed.Instances[n].Model;
+                Vector3 x = new(m.M11, m.M12, m.M13), y = new(m.M21, m.M22, m.M23), z = new(m.M31, m.M32, m.M33), at = new(m.M41, m.M42, m.M43);
+                var middle = x * center.X + y * center.Y + z * center.Z + at;
+                var extent = Vector3.Abs(x) * radius.X + Vector3.Abs(y) * radius.Y + Vector3.Abs(z) * radius.Z;
+                (min, max) = (Vector3.Min(min, middle - extent), Vector3.Max(max, middle + extent));
+                (low, high) = (Vector3.Min(low, at), Vector3.Max(high, at));
+                float stretch = LodProjection.Stretch(x, y, z);
+                (least, most) = (MathF.Min(least, stretch), MathF.Max(most, stretch));
+                if (Reaches != null) reach = MathF.Max(reach, Reaches[n >> 2][n & 3]);
+            }
+            spans[i] = new((min + max) * .5f, (max - min) * .5f, low, high, least, most, reach);
+        }
+        return spans;
+    }
+
+    /// <summary>False when no instance can be in the volume, in its range and in its reach. True says nothing.</summary>
+    internal bool MayShow(in Matrix4x4 volume, Vector3 eye, in LodProjection lod)
+    {
+        if (!Intersects(volume)) return false;
+        if (PerInstance) _spans ??= Spans();
+        for (int i = 0; i < BlockCount; i++)
+        {
+            ref readonly var block = ref Blocks[i];
+            if (_spans != null)
+            {
+                ref readonly var span = ref _spans[i];
+                if (Vector3.Distance(eye, Vector3.Clamp(eye, span.Low, span.High)) > span.Reach) continue;
+                // Leave room for rounding, because the GPU computes the same with other instructions.
+                if (block.Metric == RangeMetric.LocalError && span.Least > 0 &&
+                    (block.Until < float.MaxValue && lod.Limit(span.Center, span.Radius) / span.Most * .999f > block.BlendUntil ||
+                     lod.Most(span.Center, span.Radius) / span.Least * 1.001f < block.From)) continue;
+            }
+            if (Geometry.Visible(block.Min, block.Max, volume)) return true;
+        }
+        return false;
+    }
 
     /// <summary>What the scene used when RenderGraph.ForScene last found nothing wrong with this page.</summary>
     internal RenderGraph.BatchChecks Passed;
