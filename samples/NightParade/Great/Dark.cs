@@ -55,14 +55,16 @@ internal sealed partial class Ape
             // It likes to sit where you do not look, and not too far.
             float good = _random.Value() * .9f - .8f * Dot(Unit(Flat(seat - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - 13) * .09f; if (good > most) (most, best) = (good, seat);
         }
-        (_leapFrom, _perch) = (from, best); _game.Cue("leaves", from, .9f); if (Lift > .5f) Shed = (_game.Tick, from);
+        _through = false; (_leapFrom, _perch) = (from, best); _game.Cue("leaves", from, .9f); if (Lift > .5f) Shed = (_game.Tick, from);
         // From the ground it goes through the fire. There is always work for you.
-        else if (_game.Fire && Dark) { _game.Fire = false; _game.Cue("burn", Ground.On(ProjectGame.Embers, .3f), 1.2f); }
+        else _through = _game.Fire && Dark;
         Go(Mood.Climb);
     }
 
     private void Lurk(Vector3 toward)
     {
+        // Whoever only steps aside would stand there all night. So the ninth stone is not for you. It looks at the fire first, and whoever stands in the way with a sword may keep it burning.
+        bool fire = _game.Fire && _hurled >= 8 && !_carries; if (fire) toward = Unit(Flat(ProjectGame.Embers - Feet));
         Face(toward, .08f);
         if (Ticks == 1)
         {
@@ -73,11 +75,10 @@ internal sealed partial class Ape
         if (_game.Fire)
         {
             // In the light it does not come down by itself. It throws, and after three it looks for another tree.
-            if (Ticks % 104 == 22) { _game.Cue("grunt", Head); _game.Teach("throw"); }
-            if (Ticks % 104 == 70) { Blows++; Hurl(1); _thrown++; _hurled++; }
-            // Whoever only steps aside would stand there all night. After nine stones it throws the last one into the fire, and comes down in the dark.
-            if (_hurled >= 9 && Ticks % 104 == 100) { (_hurled, _thrown, _moves, _sit) = (0, 0, 0, Ticks + 90); _game.Fire = false; _game.Cue("burn", Ground.On(ProjectGame.Embers, .3f), 1.3f); _game.Cue("stone", Ground.On(ProjectGame.Embers, .3f), 1); return; }
-            if (_thrown >= 3 && Ticks % 104 == 100) { _thrown = 0; Shift(); }
+            if (_hurled >= 9 && Ticks % 104 == 21) { (_hurled, _thrown) = (0, 0); Shift(); return; }
+            if (Ticks % 104 == 22) { _game.Cue("grunt", Head); _game.Teach("throw"); if (fire) _game.Once("It looks at the fire.", 120); }
+            if (Ticks % 104 == 70) { Blows++; Hurl(1, fire ? Ground.On(ProjectGame.Embers, .1f) : null); _thrown++; _hurled++; }
+            if (_thrown >= 3 && _hurled < 9 && Ticks % 104 == 100) { _thrown = 0; Shift(); }
             return;
         }
         // A branch gives before it leaps. That is all the warning there is.
@@ -85,6 +86,15 @@ internal sealed partial class Ape
         if (Ticks < _sit) return;
         if (_moves > 0) { _moves--; Shift(); return; }
         _moves = _random.Next(0, 3); Go(Mood.Attack); (Blow, _landed) = (Blow.Drop, false); Blows++; _game.Teach("drop");
+    }
+
+    /// <summary>When your fire was struck apart, and which way the logs went.</summary>
+    internal (long Tick, Vector3 Way)? Doused;
+
+    internal void Douse(Vector3 way)
+    {
+        _game.Fire = false; Doused = (_game.Tick, Unit(Flat(way))); (_hurled, _thrown) = (0, 0);
+        _game.Cue("burn", Ground.On(ProjectGame.Embers, .3f), 1.3f); _game.Cue("branch", Ground.On(ProjectGame.Embers, .3f), .8f);
     }
 
     /// <summary>It lets the dog fall, because it fell itself, or because you called from below.</summary>

@@ -35,6 +35,8 @@ internal static class Kitchen
     /// <summary>What the room remembers while somebody is in it.</summary>
     private sealed class Now { public int In; public float Long, Before; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     /// <summary>From the pond road until somebody has gone up to bed.</summary>

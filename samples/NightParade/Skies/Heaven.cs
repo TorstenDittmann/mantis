@@ -115,9 +115,11 @@ internal sealed class Heaven
         float wood = 1 - Easing.Smooth((new Vector2(sight.Eye.X, sight.Eye.Z + 115).Length() - 150) / 60) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f) * .82f;
         // On the plain between the wood and the village no lamp burns but one's own. The night there is as dark as from the ridge, so that it counts.
         float dark = Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f) / 1.2f), plain = dark * (1 - wood) / .82f * (1 - over) * (.35f + .65f * Easing.Smooth((new Vector2(sight.Eye.X + 331, sight.Eye.Z + 300).Length() - 30) / 45));
+        // The den is open to the moon, and its mist would stand there like a white wall with black trunks cut out of it.
+        float den = 1 - Easing.Smooth((Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), new(Valley.Den.X, Valley.Den.Z)) - 30) / 30);
         scene.Atmosphere = new Atmosphere
         {
-            Density = tone.Fog * wood * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
+            Density = tone.Fog * wood * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
             Mist = new MistLayer(Mist) { Density = (tone.Mist + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain), Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };

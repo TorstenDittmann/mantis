@@ -35,6 +35,8 @@ internal sealed class Otama : Hunt
         public int Plan = -1, Pick = -1, Wait, Stuck, Aside; public Vector3 Was;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).Meal is { } meal) meal.Up(w); Games.Remove(w); }
     /// <summary>The town sleeps: from late in the evening only one window has light.</summary>

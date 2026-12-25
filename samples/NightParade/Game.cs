@@ -81,10 +81,14 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        // Whoever begins anew may be somebody else, who has not been told anything yet.
+        if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
         Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
+        if (Chapter == Chapter.Free) Charms = (int?)saved?["charms"] ?? Charms;
         Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
@@ -93,8 +97,9 @@ public sealed partial class ProjectGame : MenuGame
     protected override JsonObject Keep() => new()
     {
         ["hunt"] = Hunt, ["bones"] = Bones, ["pictures"] = Pictures, ["friends"] = Friends, ["falls"] = Falls, ["clock"] = Clock,
-        ["hour"] = (double)Hour, ["facts"] = Remembered(),
-        ["check"] = Chapter == Chapter.Free ? Spot() : Verdict == Verdict.None ? _check.DeepClone() : new JsonObject { ["chapter"] = 0 }
+        ["hour"] = Chapter == Chapter.Page && !Again ? 6.1 : (double)Hour, ["facts"] = Remembered(), ["charms"] = Charms,
+        // Whoever stops at the painted page has the first hunt behind them, and goes on where the island lies open.
+        ["check"] = Chapter == Chapter.Free ? Spot() : Chapter != Chapter.Page ? _check.DeepClone() : Again ? new JsonObject { ["chapter"] = 0 } : Ridge()
     };
 
     /// <summary>Remember this moment. A fall comes back to it.</summary>
@@ -375,7 +380,7 @@ public sealed partial class ProjectGame : MenuGame
     {
         sign.Read = true;
         Cue(sign.Look is "camp" or "jar" ? "wood" : "brush", sign.At, .5f);
-        Tell(sign.Text, 260);
+        Tell(sign.Text, sign == Trail.Camp ? 380 : 260);
         if (sign == Trail.Camp && !Camped)
         {
             Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
@@ -387,13 +392,15 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
     internal int Leafed, Spotted;
     /// <summary>The contract that has just ended and is painted on the scroll now, and for how long. See <see cref="Tale.Pages"/>.</summary>
-    internal string Fresh = ""; internal int FreshTicks;
+    internal string Fresh = ""; internal int FreshTicks; private int _waits;
     /// <summary>A played recording hunts again and again. Whoever really plays goes out into the world.</summary>
     internal bool Again;
     private void Paint()
     {
         if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
-        FreshTicks++;
+        // The scroll waits until the last words have been read, but not for ever.
+        if (FreshTicks == Pages.Lifts - 1 && (VoiceTicks > 0 || LineTicks > 0) && ++_waits < 300) return;
+        FreshTicks++; _waits = 0;
         if (FreshTicks == Pages.Lifts) { (Reading, Leafed) = (true, Leaves.Parade); Cue("paper", Hunter.Eyes, .9f); }
         if (FreshTicks <= Pages.Lifts) return;
         if (!Reading) { Fresh = ""; return; }
@@ -482,7 +489,7 @@ public sealed partial class ProjectGame : MenuGame
                 if (Ape.Leaves)
                 {
                     // It loses more blood on the way than you see it bleed here.
-                    Ape.Goal = new(20, 0, -150); Ape.Go(Mood.Flee); Cue("scream", Ape.Head);
+                    Ape.Away(new(20, 0, -150)); Cue("scream", Ape.Head);
                 }
                 if (Ape.Mood == Mood.Gone) { Ape.Health = Ape.Floor; Ape.Calm(); Enter(Chapter.Trail); Dog.Go(Dogs.Lead); }
                 break;
@@ -536,7 +543,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (!Ape.Turned && Ape.Health <= Ape.Turns && Ape.Mood is not (Mood.Hold or Mood.Harried))
         {
-            Fire = false; Ape.Floor = Ape.Last; Cue("burn", Ground.On(Embers, .3f), 1.3f);
+            Ape.Floor = Ape.Last;
             Ape.IntoTheTrees(); Mark();
         }
         else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }
