@@ -305,13 +305,13 @@ internal sealed class Hunter(ProjectGame game)
         {
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
-            Streak++; Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
+            Streak++; if (!foe.Dry) Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
             float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
             _drag = foe.Hard(hit.Part) ? 7 : Heavy ? 3 : 2; if (Blows.Count >= 12) Blows.RemoveAt(0);
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
             if (Way != Way.Thrust) { _lies = (foe, hit.Part, hit.At - bone.A); _lie = 1; Sword = Lying(Sword, hit.At, 1); }
-            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy));
+            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }

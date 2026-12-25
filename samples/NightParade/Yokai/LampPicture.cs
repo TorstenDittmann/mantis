@@ -16,11 +16,13 @@ internal sealed class LampPicture
 
     private void Show(Canvas canvas, ProjectGame w, bool dark)
     {
-        var lamp = w.Hunter.Lamp; if (_tick < 0 || w.Tick < _tick || w.Tick - _tick > 20) _tick = w.Tick - 20; float burning = lamp.Lit && (dark || !lamp.Yours) ? 1 : 0;
-        for (; _tick < w.Tick; _tick++) { _taken = lamp.Taken ? _taken + 1 : 0; _motion.Tick(lamp.At, w.Hunter.Ahead, lamp.Taken ? _taken < 100 ? "still" : "gape" : "carried", _taken < 100 ? _taken : _taken - 100, w.Hunter.Eyes, -99); }
+        var lamp = w.Hunter.Lamp; if (lamp.Where == LampAt.Lost || Teahouse.Now_(w) is { Lodged: true }) return;
+        // Whoever told it that the last guest is home carries it on. It opens its eyes when something is near.
+        bool kept = w.Fact("hunt.lantern") == "settled", near = kept && w.Foes.Any(f => f.Here && f.Hostile && Exact.Far(f.Feet, w.Hunter.Feet) < 30); if (_tick < 0 || w.Tick < _tick || w.Tick - _tick > 20) _tick = w.Tick - 20; float burning = lamp.Lit && (dark || !lamp.Yours) ? 1 : 0;
+        for (; _tick < w.Tick; _tick++) { _taken = near ? _taken + 1 : 0; _motion.Tick(lamp.At, w.Hunter.Ahead, near ? "still" : "carried", _taken, w.Hunter.Eyes, -99); }
         if (!canvas.Sees(lamp.At, 1, 60)) { if (burning == 0) return; }
-        var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = lamp.Taken ? now.Shade : 0;
-        _shape.Draw(canvas, before, now, .37f, !lamp.Taken, Size, light: false, bright: w.Chapter == Chapter.Litter ? 7 : 2.2f);
+        var before = _motion.Before; var now = _motion.Now; before.Flame *= burning; now.Flame *= burning; before.Shade = now.Shade = near ? now.Shade : 0;
+        _shape.Draw(canvas, before, now, .37f, !kept, Size, light: false, bright: w.Chapter == Chapter.Litter ? 7 : 2.2f);
         float time = canvas.Time, flicker = 1 + .08f * Sin(time * 11) + .05f * Sin(time * 23);
         if (burning > 0 && w.Chapter != Chapter.Litter)
         {
@@ -37,6 +39,6 @@ internal sealed class LampPicture
         for (int i = 0; i < 22; i++) { float a = i * 2.4f + A(i, 1), far = i < 9 ? .04f * i : .22f + .75f * A(i, 2) * A(i, 3), dies = i < 9 ? 1 : Math.Clamp(1.5f - age * (.5f + A(i, 4)), 0, 1); float tall = (i < 9 ? .46f - .03f * i : .10f + .18f * A(i, 5)) * left * dies * (1 + 1.3f * burst) * (.8f + .3f * Sin(time * 9 + i * 2)); if (tall > .02f) Flame(Ground.On(floor + new Vector3(Sin(a) * far, 0, Cos(a) * far) * spread), tall, i * .37f, .25f * Sin(time * 5 + i)); }
         // Burning drops fly out of it and go out where they land.
         for (int i = 0; i < 18 && age < .9f; i++) { float a = i * 2.4f + 2 * A(i, 6), quick = 1.2f + 2.6f * A(i, 7), up = 1.4f + 2.2f * A(i, 8); var p = floor + new Vector3(Sin(a) * quick * age, .12f + up * age - 4.9f * age * age, Cos(a) * quick * age); if (p.Y > Ground.Height(p.X, p.Z)) Flame(p, (.05f + .07f * A(i, 9)) * (1 - age), i * .61f, .4f * Sin(i * 3f)); }
-        canvas.Scene.Batches.Add(new(LanternLook.Flame, [.. cards])); canvas.Lights.Add(LocalLight.Point(floor + new Vector3(0, .45f, 0), new Vector3(1, .46f, .14f) * (1.1f + 2.4f * burst) * left * flicker, 12, shadows: true) with { Scatter = .5f });
+        canvas.Scene.Batches.Add(new(LanternLook.Flame, [.. cards]) { Passes = RenderPass.Transparent }); canvas.Lights.Add(LocalLight.Point(floor + new Vector3(0, .45f, 0), new Vector3(1, .46f, .14f) * (1.1f + 2.4f * burst) * left * flicker, 12, shadows: true) with { Scatter = .5f });
     }
 }

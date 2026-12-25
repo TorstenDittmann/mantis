@@ -37,6 +37,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         }),
         new("genzo", "Genzo the smith", "momiji", -6, 5, w => w.Bones > 0 ? "“Bone. Good. Steel remembers what it is made of.”" : "“That blade is honest. It is also dull.”"),
         new("miller", "The miller", "mill", 6, 8, Yokai.MillersDaughter.Miller),
+        new("shichi", "Shichi the tea seller", "momiji", 9, -3, Yokai.Teahouse.Seller),
         new("suzu", "Suzu", "mill", 3.4f, 6.5f, Yokai.MillersDaughter.Suzu)
     ];
 }
