@@ -156,6 +156,8 @@ internal static class Layers
         On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
         // The marsh. One drum for a whole army, and what they have waited for.
         On("marsh-drum", new Layer("coast_drum", 1, 12, 190) { Pitch = .66f, Vary = .01f, Dull = 1300, Priority = 5 }, new Layer("sub", .35f, 8, 60)); On("marsh-gong", new Layer("marsh_gong", 1, 16, 420) { Vary = .01f, Dull = 2600, Priority = 5, Hush = .4f, Clear = true }); On("marsh-dull", new Layer("marsh_dull", .8f, 4, 40) { Vary = .04f, Dull = 1500, Priority = 3 });
+        // One armour alone on a road. The foot of its spear on hard ground is heard from far away, and its step beside your own.
+        On("spear-foot", new Layer("coast_drum", .55f, 9, 130) { Pitch = 1.25f, Vary = .02f, Dull = 1900, Priority = 4 }, new Layer("wood_tap", .9f, 7, 90) { Pitch = .62f, Vary = .03f, Dull = 2600, Priority = 4 }); On("spear-step", new Layer("foot_dirt", .7f, 3, 34) { Vary = .10f, Priority = 2 }, new Layer("wood_tap", .22f, 2, 24) { Pitch = 1.5f, Vary = .12f });
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });

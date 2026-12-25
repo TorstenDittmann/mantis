@@ -466,7 +466,7 @@ internal sealed class Hunter(ProjectGame game)
                 Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
+                if (how == "drill") { } else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
             Guard -= parry ? damage * 1.35f : 100;

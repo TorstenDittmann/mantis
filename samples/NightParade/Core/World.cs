@@ -82,7 +82,7 @@ public sealed partial class ProjectGame
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
+        Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Blade.Nights.Of(this).Tick(); Island.Orchard.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
         Tale.Parting.Walk(this);
@@ -204,6 +204,8 @@ public sealed partial class ProjectGame
             // hunt:bath:yard, pool, knock, fire or ice: the evening in Yunomori. Its hour is 17.6, or 6.7 for the ice.
             case "hunt" when words[1] == "bath": (at, var bath) = Tale.Evening.From(words.Length > 2 ? words[2] : "yard"); yaw = Math.Atan2(at.X - bath.X, at.Z - bath.Z); contract = "bath"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"], Facts["roads.count"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "tokuji", "genpachi", "yunomori", "more");
                 if (words.Length > 2) { Facts["hunt.bath"] = words[2]; if (words[2] is "ice" or "fire") Facts["water.first"] = words.Length > 3 ? words[3] : "silent"; if (words.Length > 3 && words[3] == "cup") Facts["water.cup"] = "ice"; } break;
+            // road:drill, road:follow, road:post or road:fight: the armour without an army on the road to the coast, and road:home: it is back at the marsh. road:walk stands there before it has come.
+            case "road": at = Hounds.Roadside.On(Hounds.Roadside.Coast, Blade.Nights.Piece()); var along = Hounds.Roadside.On(Hounds.Roadside.Coast, Blade.Nights.Piece() + 5) - at; yaw = Math.Atan2(-along.X, -along.Z); (Facts["seen.ridge"], Facts["seen.momiji"], Facts["seen.mill"]) = ("1", "1", "1"); if (words[1] != "walk") Facts["road.stage"] = words[1]; if (words[1] == "home") { at = Blade.Marsh.Middle + new Vector3(41, 0, 3); yaw = Math.PI / 2; } break;
             // marsh:day on the dike, marsh:ranks between the armies, marsh:fight:north or south with one of them awake, marsh:gong with both gongs hung up, marsh:home after both were struck.
             case "marsh": at = Blade.Marsh.Middle + (words[1] == "road" ? new Vector3(44, 0, 0) : words[1] == "gong" ? new Vector3(-6, 0, Blade.Marsh.Behind - 2) : new Vector3(8, 0, words[1] == "fight" && words.Length > 2 && words[2] == "south" ? 1 : 0)); yaw = words[1] == "fight" ? words.Length > 2 && words[2] == "south" ? Math.PI : 0 : words[1] == "gong" ? Math.PI : Math.PI / 2;
                 if (words[1] is "gong" or "home") foreach (string side in new[] { "north", "south" }) { (Facts["marsh.gong." + side], Facts["marsh.frame." + side]) = ("used", "1"); if (words[1] == "home") (Facts["marsh." + side], Facts["marsh.end"]) = ("called", "called"); } break;
