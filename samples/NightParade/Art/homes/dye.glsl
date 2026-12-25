@@ -7,6 +7,6 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(vec3((h - hx) * .55, 1., (h - hy) * .20));
     // The dye runs in threads that wind and fray.
     float wind = q.y * 11. + 1.6 * noise2(vec2(q.x * .55 + t * .28, q.y * 1.5)) + .7 * noise2(vec2(q.x * 1.9 + t * .7, q.y * 5.)), thread = smoothstep(.25, .85, noise2(vec2(wind, q.x * .23 + t * .10)) + .30 * noise2(vec2(wind * 3.1, q.x * .8 + t * .4)));
-    float stone = .55 + .75 * noise2(q * 7.) * noise2(q * 19. + 3.); vec3 bed = vec3(.055, .030, .022) * stone;
-    s.baseColor = mix(bed + vec3(.10, .006, .004) * .6, vec3(.20, .006, .004), thread * .9); s.metallic = 0.; s.roughness = .10; s.specular = .55; s.occlusion = mix(.45, 1., smoothstep(0., .16, edge)); s.normal = n; s.alpha = 1.;
+    float stone = .55 + .75 * noise2(q * 7.) * noise2(q * 19. + 3.); vec3 bed = vec3(.020, .013, .010) * stone;
+    s.baseColor = mix(bed + vec3(.012, .001, .001), vec3(.075, .002, .002), thread * .8); s.metallic = 0.; s.roughness = .10; s.specular = .16; s.occlusion = .30 * mix(.45, 1., smoothstep(0., .16, edge)); s.normal = n; s.alpha = 1.;
 }
