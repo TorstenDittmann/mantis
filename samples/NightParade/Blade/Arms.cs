@@ -50,7 +50,7 @@ internal static class Arms
     /// <summary>At night the moon draws the edge of sleeve and steel, and the lantern shines back from the ground. Both are for your arms alone.</summary>
     public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
-        if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading); return; }
+        if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading, game.Hour); return; }
         var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });

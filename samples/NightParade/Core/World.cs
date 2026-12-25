@@ -71,7 +71,7 @@ public sealed partial class ProjectGame
 
     private void Wander()
     {
-        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; }
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         if (Since % 10 == 0)
@@ -142,7 +142,7 @@ public sealed partial class ProjectGame
     internal void Finish(Verdict verdict)
     {
         if (Running == null) return;
-        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant();
+        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
         Running.Clear(this); Running = null; _story = null; _check = Spot();
         if (Profile.Enabled) Save();
     }

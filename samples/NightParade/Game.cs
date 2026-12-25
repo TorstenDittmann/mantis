@@ -83,7 +83,7 @@ public sealed partial class ProjectGame : MenuGame
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
-        (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
+        Fresh = ""; (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         _heard.Clear(); _takes.Reset();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
@@ -170,6 +170,7 @@ public sealed partial class ProjectGame : MenuGame
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
         var look = Look(input);
+        Paint();
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
         if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
@@ -335,6 +336,20 @@ public sealed partial class ProjectGame : MenuGame
 
     /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
     internal int Leafed, Spotted;
+    /// <summary>The contract that has just ended and is painted on the scroll now, and for how long. See <see cref="Tale.Pages"/>.</summary>
+    internal string Fresh = ""; internal int FreshTicks;
+    /// <summary>A played recording hunts again and again. Whoever really plays goes out into the world.</summary>
+    internal bool Again;
+    private void Paint()
+    {
+        if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
+        FreshTicks++;
+        if (FreshTicks == Pages.Lifts) { (Reading, Leafed) = (true, Leaves.Parade); Cue("paper", Hunter.Eyes, .9f); }
+        if (FreshTicks <= Pages.Lifts) return;
+        if (!Reading) { Fresh = ""; return; }
+        if (FreshTicks is >= Pages.Paints and < Pages.Signs && (FreshTicks - Pages.Paints) % 38 == 0) Cue("brush", Hunter.Eyes, .55f);
+        if (FreshTicks == Pages.Stamps) { Cue("block", Hunter.Eyes, .8f); Jolt(Hard, .35f); }
+    }
     private double _leaf;
     internal void Unroll()
     {
@@ -519,7 +534,7 @@ public sealed partial class ProjectGame : MenuGame
             case Verdict.Bound: Pictures++; Ape.Go(Mood.Gone); Cue("bound", Ape.Heart, 1.2f); break;
             case Verdict.Settled: Friends++; Ape.Go(Mood.Stalk); Ape.Goal = new(Valley.Cave.X + 9, 0, Valley.Cave.Z); Ape.Go(Mood.Flee); break;
         }
-        Facts["ape.name"] = Nature.Name;
+        Facts["ape.name"] = Nature.Name; (Fresh, FreshTicks) = ("ape", 0);
         Facts["hunt.ape"] = verdict.ToString().ToLowerInvariant();
         Hunt++; Enter(Chapter.Page, false);
         if (Profile.Enabled) Save();
@@ -531,9 +546,10 @@ public sealed partial class ProjectGame : MenuGame
         Hunter.Tick(Since < 150 ? input with { Pressed = None, Held = None } : default);
         Dog.Tick();
         if (Since <= 200) return;
-        // Out into the world, or once more with another beast.
+        // The first press lets the brush hurry, the next one leads out into the world.
+        if (Fresh != "" && FreshTicks < Pages.Stamps && !Again) { if (input.Pressed != None) FreshTicks = Pages.Stamps - 1; return; }
         if ((input.Pressed & (Jump | Mantis.Game.PlayerButtons.Fire | Interact | Use)) != 0) GoOut();
-        else if ((input.Pressed & (Reload | Inventory)) != 0) { var kept = Keep(); kept["falls"] = 0; kept["clock"] = 0; Begin(kept); }
+        else if (Again && (input.Pressed & (Reload | Inventory)) != 0) { var kept = Keep(); kept["falls"] = 0; kept["clock"] = 0; Begin(kept); }
     }
 
     protected override JsonObject World => new()
