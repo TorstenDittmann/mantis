@@ -107,13 +107,14 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Point:
                 Low = .6f;
                 if (Ticks % 170 == 169) game.Cue("bark", Feet, .6f);
-                if (game.Trail.Scent(Feet, hunter.Feet).Next is not { } s || Far(s, Feet) > 2.4f) Go(Dogs.Lead);
+                if ((game.Trail.Scent(Feet, hunter.Feet).Next ?? game.Trail.Sought?.At) is not { } s || Far(s, Feet) > 2.4f) Go(Dogs.Lead);
                 break;
             case Dogs.Lost:
                 Low = .8f;
                 goal = Feet + Scale(Right(Ahead), 2); want = Ticks % 120 < 60 ? 1.1f : 0;
                 if (Ticks % 200 == 100) game.Cue("whine", Feet, .7f);
                 if (!game.Trail.Scent(Feet, hunter.Feet).Lost) Go(Dogs.Lead);
+                else if (game.Trail.Sought is { } sought) (goal, want) = Search(sought);
                 // It does not know the way either. Whichever one you choose, it comes along at your side.
                 else if (Far(Feet, hunter.Feet) is > 3.5f and var behind) { Eye = goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.3f); want = MathF.Min(8.6f, _pace + (behind - 2.5f) * .8f); }
                 break;
@@ -192,6 +193,27 @@ internal sealed class Dog(ProjectGame game)
         Show();
     }
 
+    /// <summary>
+    /// It smells that something is near, but not where. You choose the way, and it shows what it thinks of it: it runs ahead with its nose down
+    /// when you are right, and stays behind and looks at you when you are wrong. Close to it, it finds the place by itself.
+    /// </summary>
+    private (Vector3 Goal, float Want) Search(Sign sought)
+    {
+        var hunter = game.Hunter; var to = Flat(sought.At - hunter.Feet); float far = Length(to), mine = Far(Feet, sought.At), behind = Far(Feet, hunter.Feet);
+        var walk = Flat(hunter.Feet - hunter.FeetBefore); if (Length(walk) > .006f) _warm = Math.Clamp(_warm + (Dot(Unit(walk), Unit(to)) > .74f ? 1 : -2), 0, 40);
+        if (far < 5.5f || mine < 3)
+        {
+            Eye = sought.At; Low = 1; if (mine < 1.3f) { Go(Dogs.Point); game.Cue("bark", Feet, .8f); } return (sought.At, 3.4f);
+        }
+        if (_warm > 14) { Low = 1; if (Ticks % 50 == 20) game.Cue("sniff", Feet, .6f); var goal = hunter.Feet + Scale(Unit(to), 3.4f); Eye = goal; return (goal, Far(Feet, goal) > .5f ? _pace + 1.9f : 0); }
+        // For a while it circles where the scent ended. Then it waits for you, and does not come unless you really leave.
+        if (_pace < .4f && behind < 6) return (Feet + Scale(Right(Ahead), 2), Ticks % 120 < 60 ? 1.1f : 0);
+        Eye = hunter.Feet; return behind > 8 ? (hunter.Feet, MathF.Min(8.6f, _pace + 1)) : (Feet, 0);
+    }
+    private int _warm;
+    /// <summary>Whether it runs ahead because you go the right way, as everybody can see.</summary>
+    public bool Warm => Mood == Dogs.Lost && game.Trail.Sought != null && _warm > 14;
+
     /// <summary>A tick in which the world stands still.</summary>
     public void Hold() { (Before, AheadBefore) = (Feet, Ahead); Motion.Hold(); }
 
@@ -211,6 +233,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Lead: if (_waits && !_fetches) { act = stands ? "wait" : null; watch = face; } else if (pace < 3.7f) act = "track"; break;
             // First it stares at the find, then it asks with its eyes whether you have seen it.
             case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
+            case Dogs.Lost when game.Trail.Sought != null && _pace > .4f: act = _warm > 14 ? pace < 3.7f ? "track" : null : stands ? "wait" : null; watch = _warm > 14 ? null : face; break;
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Above: act = stands && Knows ? "growl" : null; watch = Knows ? Eye : null; break;
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;

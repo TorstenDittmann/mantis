@@ -145,12 +145,23 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         }
         _asked = 0;
         // Along the trail to the next sign, the way the dog shows, and by the stones where it cannot.
-        var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.At).Along > game.Trail.Reached - 14);
+        var next = game.Trail.Signs.FirstOrDefault(s => !s.Read && Valley.Near(s.From ?? s.At).Along > game.Trail.Reached - 14);
         // What has no words it only looks at.
         if (next is { Spoken: false } && next != game.Trail.Trick && Far(h.Feet, next.At) < 3.4f) { Aim(next.Face); return default; }
-        var to = next == null ? Valley.Den : next.At;
-        var step = Far(h.Feet, to) < 7 ? to : game.Trail.Toward(h.Feet, to);
+        if (next?.From is { } aside && next == game.Trail.Sought && Far(h.Feet, next.At) > 4.5f && _searched < 60 * 60) return Search(aside);
+        _searched = 0;
+        var step = next != null ? game.Trail.Step(h.Feet, next) : Far(h.Feet, Valley.Den) < 7 ? Valley.Den : game.Trail.Toward(h.Feet, Valley.Den);
         return Walk(step, true);
+    }
+
+    private int _searched; private float _heading;
+    /// <summary>It does not know where the sign is. It walks some steps, looks at the dog, and turns when the dog stays behind. When the dog runs ahead it follows the dog.</summary>
+    private PlayerCommand Search(Vector3 aside)
+    {
+        var h = game.Hunter; if (_searched++ == 0) _heading = _random.Range(0f, 6.28f);
+        if (game.Dog.Mood == Dogs.Point || game.Dog.Warm) return Walk(game.Dog.Feet, true);
+        if (_searched % 170 == 0) _heading += 2.4f; var (sin, cos) = Exact.SinCos(_heading);
+        return Walk(Far(h.Feet, aside) > 13 ? aside : h.Feet + new Vector3((float)sin * 5, 0, (float)cos * 5), true);
     }
 
     private PlayerButtons Reset(PlayerButtons b) { _asked = 0; return b; }

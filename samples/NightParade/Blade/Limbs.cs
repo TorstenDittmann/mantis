@@ -61,7 +61,7 @@ internal sealed class Limbs
         if (Off >= 1 && Hand == null) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near); if (Bare) return;
         // Drawn a little smaller and nearer it stands at the same place in the picture, and a thick coat closes only over what is really in it.
-        Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.88f) : Matrix4x4.Identity) * eyes, near && !Inside);
+        Steel(scene, sword * (Inside && !Flesh ? Matrix4x4.CreateScale(.88f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
     /// <summary>The scabbard, where the sword is when it is home.</summary>
     public static void Scabbard(Scene scene, in Carry home, in Matrix4x4 eyes) { Instance[] one = [new(Sword(home) * eyes, Vector4.Zero)]; foreach (var (name, mesh) in Kit.Scabbard) scene.Batches.Add(new(mesh, one) { FirstPerson = true, Layers = 1 | Layer, Id = "scabbard-" + name }); }
@@ -73,7 +73,9 @@ internal sealed class Limbs
     public bool Sticks;
     /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
     public const int Layer = 1 << 9;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    /// <summary>It is in bare skin, which no coat hides, so it is drawn exactly where it is, with its wound.</summary>
+    public bool Flesh;
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash" }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.

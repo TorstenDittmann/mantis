@@ -192,6 +192,7 @@ public sealed partial class ProjectGame : MenuGame
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
+        if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();
         Fly();
         if (Chapter == Chapter.Free) Wander(); else Story();
@@ -387,7 +388,7 @@ public sealed partial class ProjectGame : MenuGame
     private double _leaf;
     internal void Unroll()
     {
-        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, seen.MinBy(p => Far(p.At, Hunter.Feet))));
+        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, Leaves.Bound(this, seen) ?? seen.MinBy(p => Far(p.At, Hunter.Feet))));
         if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;
         Cue("paper", Hunter.Eyes, .8f);
     }

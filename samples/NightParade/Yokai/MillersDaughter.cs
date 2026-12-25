@@ -20,10 +20,12 @@ internal sealed class MillersDaughter : Hunt
     public override Step[] Steps { get; } = [new("asked", Asked), new("signs", Signs), new("dusk", Dusk), new("fight", Fight)];
 
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
-    private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside; public Vector3 Was; }
+    private sealed class Now { public Vector3? Left; public Kappa? Kappa; public Vector3 Girl, GirlBefore, GirlAhead; public bool Thrown, Told; public int Wait, Pick = -1, Answer = -1; public Verdict Wish; public KappaMood Last; public int Stuck, Aside, Wedge, Slips, Plan = -1; public Vector3 Was; public List<Vector2>? Trail; public int Leg, Since, Glance, Lost, Had; public string Nosed = ""; public readonly HashSet<string> Saw = [], Led = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>Where the girl stands, while she is at the pond.</summary>
+    internal static Vector3? Bride(ProjectGame w) => Of(w).Girl is var at && at != default ? at : null;
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Kappa = null; n.Thrown = n.Told = false; n.Girl = default; n.Last = default; w.Bound = 0; }
+    public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Kappa = null; n.Thrown = n.Told = false; n.Girl = default; n.Last = default; n.Wedge = 0; n.Plan = -1; n.Trail = null; if (n.Nosed != "") w.Dog.Leave(); n.Nosed = ""; n.Lost = n.Had = 0; n.Saw.Clear(); n.Led.Clear(); w.Bound = 0; }
 
     // ---------------------------------------------------------------- the people
 
@@ -71,8 +73,12 @@ internal sealed class MillersDaughter : Hunt
         yield return () => w.VoiceTicks < 60;
         w.Tell("It comes when the light goes.", 260);
         yield return () => w.Fact("mill.dusk") != "" || w.Fact("mill.ink") != "" && w.LineTicks < 20; if (w.Fact("mill.dusk") == "" && w.Fact("mill.name") == "") w.Tell("[scroll] Write down what it is", 240);
-        yield return () => w.Fact("mill.dusk") != "";
-        w.Hour = 20.05f;
+        // Whoever sits sees the day go: the shadows turn, the miller closes his shutter, and at dusk the wheel begins, without any water. Whoever gets up has his time back.
+        yield return () =>
+        {
+            if (w.Fact("mill.dusk") == "") return false; if (Far(w.Hunter.Feet, Seat) > 5) { w.Facts["mill.dusk"] = ""; return false; }
+            float before = w.Hour; w.Hour += w.Hour is > 16.5f ? .0052f : .0135f; if (before < 18.4f && w.Hour >= 18.4f) w.Cue("wood", Door, .8f); return w.Hour >= 20.05f;
+        };
     }
 
     private static IEnumerable<Func<bool>> Dusk(ProjectGame w)
@@ -100,21 +106,36 @@ internal sealed class MillersDaughter : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); if (n.Kappa is not { } k || n.Girl == default) return; n.GirlBefore = n.Girl;
+        var n = Of(w); if (w.Fact("hunt.mill") == "signs") Nose(w, n); if (n.Slips > 0) n.Slips--; if (n.Kappa is not { } k || n.Girl == default) return; n.GirlBefore = n.Girl;
         // As soon as blades are out she runs to the mill.
         var goal = k.Hostile ? Where.At + new Vector3(5.2f, 0, 5.6f) : n.Girl; var way = Flat(goal - n.Girl); if (Length(way) > .4f) { n.GirlAhead = Turn(n.GirlAhead, Unit(way), .2f); n.Girl = Ground.Walk(n.Girl, Scale(n.GirlAhead, 3.2f / 60), .22f); }
     }
 
+    /// <summary>Whoever has found nothing for a while sees the dog go ahead, sit down somewhere and wait there. It never says what lies before it.</summary>
+    private static void Nose(ProjectGame w, Now n)
+    {
+        int found = Found(w); if (found != n.Had || w.Fact("mill.dusk") != "") { n.Had = found; n.Lost = 0; if (n.Nosed != "") w.Dog.Leave(); n.Nosed = ""; return; }
+        if (found >= 4 || Far(w.Hunter.Feet, MillPond.Middle) > 48) return; n.Lost++;
+        if (n.Nosed != "") { if (Waits(w, n) && n.Lost % 420 == 0) w.Cue("bark", w.Dog.Feet, .7f); return; }
+        if (n.Lost < 60 * (found < 2 ? 45 : 75)) return; var next = Clues.Where(c => w.Fact("mill.sign." + c.Id) == "").MinBy(c => Far(Spot(c.X, c.Z), w.Hunter.Feet)); n.Nosed = next.Id; n.Lost = 0;
+        var at = Spot(next.X, next.Z); w.Dog.Visit(at + Scale(Unit(Flat(w.Hunter.Feet - at)), 1.1f), at); w.Cue("whine", w.Dog.Feet, .6f);
+    }
+    /// <summary>It has come as near as posts and beams let it.</summary>
+    private static bool Waits(ProjectGame w, Now n) { var c = Clues.First(c => c.Id == n.Nosed); return Far(w.Dog.Feet, Spot(c.X, c.Z)) < 3.2f; }
+    private static Vector3 Spot(float x, float z) => Ground.On(MillPond.Middle + new Vector3(x, 0, z));
+
     // ---------------------------------------------------------------- the hands
 
-    /// <summary>From the middle of the pond: the gate through which the water should come, and a small grave under the trees. From the prints to the grave one walks sixty metres.</summary>
+    /// <summary>From the middle of the pond: the gate through which the water should come, and a small grave under the trees. The spring lies above them, see DryBed.cs. From the prints over the spring to the grave one walks a hundred metres.</summary>
     internal static readonly Vector2 Sluice = new(-12.6f, -14.6f), Mound = new(-21, 15);
+    private static Vector3 Wheel => Ground.On(MillPond.Middle + new Vector3(14.2f, 0, 9.2f), .8f);
     private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("mill.sign." + c.Id) != "");
     private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
     [
         ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them."),
         ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "Forty bags in the seventh month."),
-        ("sluice", Sluice.X, Sluice.Y, "Look into the channel", "Cracked since the summer. A snail has walled up its door."),
+        ("sluice", Sluice.X, Sluice.Y, "Look into the channel", "Dry since the summer."),
+        ("spring", DryBed.Spring.X, DryBed.Spring.Y, "Look into the hole", "Dug by hand, as deep as an arm."),
         ("gift", Mound.X, Mound.Y, "Look at what lies on the stone", "Cucumbers, each cut through in one bite. Nobody touched the fish.")
     ];
     private static readonly (string Id, string Name, string Called, string Book)[] Names =
@@ -128,15 +149,19 @@ internal sealed class MillersDaughter : Hunt
     {
         // At night he only speaks through the shutter.
         if (w.Fact("hunt.mill") == "asked" && !w.Souls.Any(s => s.Id == "miller" && s.Here)) yield return new("mill.knock", Door, "Knock at the shutter", g => { g.Cue("wood", Door, .8f); g.Speak(Miller(g) + " The shutter stays closed.", 330); });
+        if (Of(w).Slips <= 0 && Of(w).Kappa is { Second: true, Stopped: false } && w.Fact("hunt.mill") == "fight") yield return new("mill.wedge", Wheel, Of(w).Wedge switch { 0 => "Ram the wedge under the wheel", 1 => "Again", _ => "Once more" }, g =>
+        {
+            var n = Of(g); n.Slips = 75; g.Cue("wedge", Wheel, .8f + .2f * n.Wedge); g.Quake(Wheel, .3f); if (++n.Wedge >= 3) { n.Kappa?.Stop(); g.Cue("wheel-jam", Wheel, 1); } // Each blow takes a moment, and it does not wait.
+        }) { Reach = 2.6f, Fights = true };
         if (w.Fact("hunt.mill") != "signs") yield break; var m = MillPond.Middle;
-        foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 260); if (Found(g) == 2) g.Facts["mill.ink"] = "1"; g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
-        yield return new("mill.wait", Seat, "Sit down and wait for the dusk", g => { g.Facts["mill.dusk"] = "1"; g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.6f };
+        foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 260); if (Found(g) == 2) g.Facts["mill.ink"] = "1"; g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 3.0f };
+        if (w.Fact("mill.dusk") == "") yield return new("mill.wait", Seat, "Sit down and wait for the dusk", g => { g.Facts["mill.dusk"] = "1"; g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.6f };
     }
     private static Vector3 Door => Ground.On(Isle.Of("mill").At + new Vector3(6.8f, 0, 2.2f), 1.4f);
     private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
 
     /// <summary>The scroll shows what one has found. Two things make a name, one is only a guess, and one writes it oneself.</summary>
-    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", "wheel" => "Forty bags", _ => "Long dry" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), Found(w) < 2 ? "One thing is not yet a name." : Of(w).Thrown ? "The ink is dry." : "", i => { w.Facts["mill.name"] = Names[i].Id; w.Reading = false; w.Cue("brush", w.Hunter.Eyes, .8f); });
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", "wheel" => "Forty bags", "spring" => "It dug for water", _ => "Long dry" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), Found(w) < 2 ? "One thing is not yet a name." : Of(w).Thrown ? "The ink is dry." : "", i => { w.Facts["mill.name"] = Names[i].Id; w.Reading = false; w.Cue("brush", w.Hunter.Eyes, .8f); });
 
     private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
 
@@ -201,12 +226,30 @@ internal sealed class MillersDaughter : Hunt
         // The wheel, its trough and the hut stand in one line. From the pond one goes round their western end.
         Vector3 Round(string id, Vector3 at) { var clear = Isle.Of("mill").At + new Vector3(.5f, 0, 1.2f); return id == "mill.wheel" ? h.Feet.X < clear.X - .6f && h.Feet.Z < clear.Z - .6f ? clear : at : (id.StartsWith("mill.name", StringComparison.Ordinal) && h.Feet.Z < clear.Z - .5f) || at.X < clear.X && at.Z < clear.Z && h.Feet.X > clear.X + .5f ? clear : at; }
         PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(Round(id, at), Far(at, h.Feet) > 4) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
+        // It knows of nothing that it has not seen. It walks round the pond, looks about, goes to what it sees, and follows a dry bed or prints if it notices where they lead.
+        PlayerCommand? Search()
+        {
+            foreach (var c in Clues)
+            {
+                if (w.Fact("mill.sign." + c.Id) != "") continue; var at = Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f); float sees = c.Id switch { "gift" => 11, "sluice" or "spring" => 8, "steps" => 5.5f, _ => 5 } * (.6f + .5f * skill);
+                if (n.Saw.Contains(c.Id)) return Use_("mill." + c.Id, at); if (Far(at, h.Feet) < sees && Dot(h.Sight, Unit(at - h.Eyes)) > .80f && random.Chance(.02f + .05f * skill)) n.Saw.Add(c.Id);
+            }
+            // A dog that sits somewhere and barks is a sign too, for whoever minds his dog.
+            if (n.Nosed != "" && Waits(w, n) && Far(w.Dog.Feet, h.Feet) < 45 && random.Chance(.002f + .006f * skill)) n.Saw.Add(n.Nosed);
+            foreach (string id in (string[])["sluice", "spring"]) if (w.Fact("mill.sign." + id) != "" && n.Led.Add(id) && random.Value() < .35f + .65f * skill) { n.Trail = id == "sluice" ? [.. DryBed.Way.Reverse()] : [.. DryBed.Feet]; n.Leg = n.Since = 0; }
+            if (n.Trail == null) { double from = Math.Atan2(h.Feet.Z - MillPond.Middle.Z, h.Feet.X - MillPond.Middle.X), way = random.Chance(.5f) ? 1 : -1; n.Trail = [.. Enumerable.Range(1, skill > .5f ? 8 : 6).Select(i => { var (s, c) = SinCos(from + way * i * Math.Tau / 8); return new Vector2(c * 13.5f, s * 13.5f); })]; n.Leg = n.Since = 0; }
+            if (n.Leg >= n.Trail.Count) { if (Found(w) >= 2) return null; n.Trail = null; return default(PlayerCommand); }
+            var goal = Ground.On(MillPond.Middle + new Vector3(n.Trail[n.Leg].X, 0, n.Trail[n.Leg].Y)); if (n.Glance > 0) { n.Glance--; return new(LookX: Math.Round(.022 * Math.Cos(n.Glance / 14.0), 5)); }
+            if (Far(goal, h.Feet) < 1.6f || ++n.Since > 420) { n.Leg++; n.Since = 0; n.Glance = 70; }
+            return Walk(goal, false);
+        }
         switch (w.Fact("hunt.mill"))
         {
             case "asked": var miller = w.Souls.First(s => s.Id == "miller"); if (!miller.Here) return Use_("mill.knock", Door); return Use_("soul.miller", miller.Feet + new Vector3(0, 1.45f, 0));
             case "signs":
                 if (n.Pick < 0) n.Pick = random.Value() < .3f + skill * .7f ? 0 : random.Chance(.5f) ? 1 : 2;
-                foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "" && (skill > .5f || Found(w) < 2)) return Use_("mill." + c.Id, Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f));
+                if (w.Fact("mill.dusk") == "" && Search() is { } search) return search;
+                if (w.Fact("mill.dusk") != "") return Look(MillPond.Middle, default, .03);
                 if (w.Fact("mill.name") != Names[Wants(w)].Id) return n.Wait == 0 ? Press(Reload) : default;
                 return Use_("mill.wait", Seat);
         }
@@ -228,9 +271,15 @@ internal sealed class MillersDaughter : Hunt
             case KappaMood.Push: return t == 24 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
             case KappaMood.Leap: return t == 38 && n.Answer > 0 ? Look(k.Head, new(MoveX: 1, Held: Jump, Pressed: Jump)) : Look(k.Head, default);
             case KappaMood.Flood: return Look(k.Head, new(MoveY: far < 8 ? -1 : 0));
+            case KappaMood.Under or KappaMood.Stalk when k.Second && !k.Stopped:
+                // The wheel runs backwards, and beside it the ground is dry. Who sees one of the two, uses it. Others stay in the water and wait.
+                if (n.Plan < 0) n.Plan = random.Value() < .25f + .6f * skill ? random.Chance(.6f) ? 0 : 1 : 2;
+                if (n.Plan == 0) return Use_("mill.wedge", Wheel);
+                var rim = MillPond.Middle + Scale(Unit(Flat(h.Feet - MillPond.Middle)), MillPond.Yard + 2.5f); if (n.Plan == 1 && k.Mood == KappaMood.Under) return Far(rim, h.Feet) > .8f ? Walk(rim) : Look(k.Head, default);
+                if (k.Mood == KappaMood.Under) return Look(k.Head, default, .10); break;
             case KappaMood.Bow when !k.Insulted && skill > .5f: return Look(k.Head, new(MoveY: far > 1.6f ? .5 : 0));
         }
-        if (k.Open || k.Mood is KappaMood.Dip or KappaMood.Fetch) return Swing(k.Heart);
+        if (k.Open || k.Mood is KappaMood.Dip or KappaMood.Fetch or KappaMood.Crawl) return Swing(k.Heart);
         // It stands and watches. Greet it, if one knows its manners. Or call it by its name.
         if ((k.Mood == KappaMood.Stalk || k.Mood == KappaMood.Sumo && t < 45) && k.Bows < 2 && !k.Insulted && skill > .5f && far is > 2.2f and < 7) { bool turned = Dot(h.Ahead, Unit(Flat(k.Feet - h.Feet))) > .9f; var c = Look(turned ? h.Eyes + h.Ahead + new Vector3(0, -1.2f, 0) : k.Head, new(Held: turned ? Crouch : None), .2); return c; }
         if (k.Mood == KappaMood.Stalk && !n.Thrown && k.Bows >= 2 && far < 7 && w.Fact("mill.name") != "" && Dot(Unit(k.Heart - h.Eyes), h.Sight) > .93f) return Press(Use);
