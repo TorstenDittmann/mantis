@@ -1106,6 +1106,13 @@
   "how": "quiet and serious"
  },
  {
+  "id": "67cad20d",
+  "who": "hunter",
+  "says": "Hello?",
+  "text": "“Hello?”",
+  "how": "half whispered, calling carefully over quiet water, nobody answers"
+ },
+ {
   "id": "ab4446d0",
   "who": "daughter",
   "says": "It may have the ends. The middles are promised.",
@@ -1190,6 +1197,152 @@
    ]
   ],
   "how": "walking, laughing until he is out of breath"
+ },
+ {
+  "id": "564942ad",
+  "who": "tokuji",
+  "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
+  "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
+  "how": "chuckling, telling a joke on himself, warm",
+  "parts": [
+   [
+    "tokuji",
+    "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
+   ]
+  ]
+ },
+ {
+  "id": "63a73c71",
+  "who": "tokuji",
+  "says": "Now the hill.",
+  "text": "“Now the hill,” says Tokuji, and laughs at it.",
+  "how": "loud, laughing at the hill, out of breath already",
+  "parts": [
+   [
+    "tokuji",
+    "Now the hill! Ha ha."
+   ]
+  ]
+ },
+ {
+  "id": "d4775681",
+  "who": "tokuji",
+  "says": "Thirty-eight. Thirty-nine. Forty.",
+  "text": "“Thirty-eight. Thirty-nine. Forty,” says Tokuji, and does not stop counting.",
+  "how": "counting to himself under his breath while he walks, slow and serious"
+ },
+ {
+  "id": "81f59887",
+  "who": "tokuji",
+  "says": "How many did you count?",
+  "text": "“How many did you count?” says Tokuji, and does not look at you.",
+  "how": "very quiet, afraid of the answer, without any laugh"
+ },
+ {
+  "id": "c69f5dd9",
+  "who": "tokuji",
+  "says": "Good. Good.",
+  "text": "“Good,” says Tokuji. “Good.”",
+  "how": "soft, relieved, the second word smaller than the first",
+  "parts": [
+   [
+    "tokuji",
+    "Good. ... Good."
+   ]
+  ]
+ },
+ {
+  "id": "8e74ff09",
+  "who": "tokuji",
+  "says": "It was forty in the spring.",
+  "text": "“It was forty in the spring,” says Tokuji.",
+  "how": "quiet, flat, frightened"
+ },
+ {
+  "id": "4c495b78",
+  "who": "tokuji",
+  "says": "Nobody here asks how many. That is why I asked you.",
+  "text": "“Nobody here asks how many,” says Tokuji. “That is why I asked you.”",
+  "how": "quiet and serious, grateful"
+ },
+ {
+  "id": "38106074",
+  "who": "tokuji",
+  "says": "Say it in the bath. They do not believe me.",
+  "text": "“Say it in the bath,” says Tokuji. “They do not believe me.”",
+  "how": "quiet, bitter, tired"
+ },
+ {
+  "id": "7e2861fc",
+  "who": "genpachi",
+  "says": "My wife talks all day. I hear nothing!",
+  "text": "“My wife talks all day,” says Genpachi, much too loudly. “I hear nothing!”",
+  "how": "loud, much too loud, pleased with himself",
+  "parts": [
+   [
+    "genpachi",
+    "My wife talks all day! I hear nothing!"
+   ]
+  ]
+ },
+ {
+  "id": "6e061585",
+  "who": "genpachi",
+  "says": "There it is.",
+  "text": "“There it is,” says Genpachi, and is glad.",
+  "how": "loud, glad, looking up at the first drop of rain",
+  "parts": [
+   [
+    "genpachi",
+    "There it is!"
+   ]
+  ]
+ },
+ {
+  "id": "16d4ff67",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says Genpachi, and this time he whispers it.",
+  "how": "whispering, frightened"
+ },
+ {
+  "id": "339c66c1",
+  "who": "genpachi",
+  "says": "Now it knows your voice.",
+  "text": "“Now it knows your voice,” says Genpachi, not loudly at all.",
+  "how": "softly, slowly, serious"
+ },
+ {
+  "id": "a760f8e7",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says Genpachi, and looks at the empty place.",
+  "how": "loud, flat"
+ },
+ {
+  "id": "ca1925c0",
+  "who": "genpachi",
+  "says": "Nine years. You are the first who does not ask.",
+  "text": "“Nine years,” says Genpachi, quite softly. “You are the first who does not ask.”",
+  "how": "softly, gentle, tired, close"
+ },
+ {
+  "id": "546a6a24",
+  "who": "-",
+  "says": "Forty.",
+  "text": "“Forty.”"
+ },
+ {
+  "id": "316524c1",
+  "who": "-",
+  "says": "Forty-one.",
+  "text": "“Forty-one.”"
+ },
+ {
+  "id": "6a09b6f4",
+  "who": "-",
+  "says": "You hear it too.",
+  "text": "“You hear it too.”"
  },
  {
   "id": "be68bd71",

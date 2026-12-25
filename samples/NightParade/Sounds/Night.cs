@@ -17,7 +17,10 @@ internal sealed class Night
 
     private readonly Wilds _wilds = new(); private readonly Streets _streets = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
 
-    public void Reset() { _wilds.Reset(); _streets.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    /// <summary>At the marsh the rain stops, and nothing takes its place: no wind, no bird, no water. One hears oneself, and what knocks.</summary>
+    private float _marsh;
+
+    public void Reset() { _marsh = 0; _wilds.Reset(); _streets.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -27,7 +30,7 @@ internal sealed class Night
 
     public void Tick(ProjectGame w, Rooms rooms)
     {
-        Now.Clear(); _tick++; bool dark = Air.Dark(w); _dark = _dark < 0 ? dark ? 1 : 0 : Math.Clamp(_dark + (dark ? .0006f : -.0006f), 0, 1);
+        _marsh = Tale.Parting.Hushed(w); Now.Clear(); _tick++; bool dark = Air.Dark(w); _dark = _dark < 0 ? dark ? 1 : 0 : Math.Clamp(_dark + (dark ? .0006f : -.0006f), 0, 1);
         var foe = w.Ape.Mood is not (Mood.Gone or Mood.Rest or Mood.Dead or Mood.Kneel) ? w.Ape : null; if (w.Rival is { } rival && w.Rival != w.Ape) foe = null;
         float far = foe != null ? Far(foe.Feet, w.Hunter.Feet) : w.Rival is { } other ? Far(other.Feet, w.Hunter.Feet) : 99;
         // They stop at once and begin again one after another, much later.
@@ -50,12 +53,13 @@ internal sealed class Night
         bool held = w.Hunter.Seated && (w.Smell == ProjectGame.Nose.Looks || w.Dog.Holds);
         To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
+        if (_marsh > .04f) Now.Clear();
     }
 
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
         float open = 1 - rooms.Shelter, quiet = 1 - .85f * w.Hushed; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
-        float world = w.Aloud * w.Aloud * (1 - w.Table.Held);
+        float world = w.Aloud * w.Aloud * (1 - w.Table.Held) * (1 - _marsh);
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);
@@ -70,7 +74,7 @@ internal sealed class Night
         // Its flame is quieter when it burns low. One hears how much it still has.
         if (Yokai.Teahouse.Living(w) is { Mood: not (Yokai.SpiritMood.Out or Yokai.SpiritMood.Gone or Yokai.SpiritMood.Fallen) } spirit) At("bed_flame", spirit.Heart, .15f + .8f * spirit.Glow, 1.8f, 30);
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
-        Bed("self_breath", .5f * _self);
+        if (_marsh > .04f && Takes.Get("self_breath") is { } own) loops.Add("self_breath", new(own, null, .5f * _marsh, Group: AudioGroup.Ambience)); else Bed("self_breath", .5f * _self);
         bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated && w.Chapter == Chapter.Litter) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
         if (w.Hunter.Health < 40 && w.Hunter.Act != Act.Down) Bed("self_hurt", .5f);
     }
