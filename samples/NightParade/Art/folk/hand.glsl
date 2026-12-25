@@ -37,6 +37,9 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, vec3(.235, .118, .060), .55 * spot * tone.w);
     // Veins shine through bluish.
     c = mix(c, vec3(.32, .25, .23), mix(.10, .35, tone.w) * smoothstep(.05, .0, abs(noise2(uv * vec2(75., 30.) + 2.) - .5)) * (1. - red));
+    // Whoever stands in peat water for fifty years is brown to the knee, with an edge where it mostly stood: what is missing from the last number of the vertex.
+    float stain = clamp((1. - i.color.a) * (.80 + .55 * (big - .5)) + .5 * (mid - .5) * i.color.a * (1. - i.color.a) * 4., 0., 1.);
+    c = mix(c, vec3(.040, .024, .014) + c * .06, .95 * stain);
     const float e = .00009;
     float h = net(uv * 900.), hx = net((uv + vec2(e, 0.)) * 900.), hy = net((uv + vec2(0., e)) * 900.);
     c *= mix(1., .86 + .14 * h, near);

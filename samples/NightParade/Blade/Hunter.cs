@@ -88,6 +88,9 @@ internal sealed class Hunter(ProjectGame game)
     private void Spend(float much) { if (game.Rival == null) return; Guard = MathF.Max(0, Guard - much); _spent = 0; }
 
     // ---- Water. From the ankle to the knee it takes your legs: steps are slow, whoever swings with the whole body has no footing, and nobody gets his breath back. A thrust needs only the arms.
+    /// <summary>What carries the feet instead of the ground, such as a boat: it takes a step in the world and says where the feet are then. Without it they are on the ground.</summary>
+    public Func<Vector3, Vector3>? Deck;
+    private Vector3 Go(Vector3 by) => Deck?.Invoke(by) ?? Ground.Walk(Feet, by, .34f);
     private const float Ankle = .08f, Knee = .26f; private float _depth;
     /// <summary>How much the water holds you, from 0 on dry ground to 1 at the knee.</summary>
     public float Wet { get; private set; }
@@ -126,7 +129,7 @@ internal sealed class Hunter(ProjectGame game)
     {
         if (Ticks <= Flies)
         {
-            float s = Ticks / (float)Flies; Feet = Ground.Walk(Feet, _fly, .34f); Eye = MathF.Max(.34f, Tall + (.36f - Tall) * s * s + _high * 4 * s * (1 - s));
+            float s = Ticks / (float)Flies; Feet = Go(_fly); Eye = MathF.Max(.34f, Tall + (.36f - Tall) * s * s + _high * 4 * s * (1 - s));
             if (Ticks == Flies) { Shake = 2; Guard = MathF.Max(0, Guard - 20); _spent = 0; game.Cue("thud", Feet, 1); if (Wet > .3f) game.Cue("splash", Feet, 1.2f); }
             Settle(); return;
         }
@@ -318,13 +321,14 @@ internal sealed class Hunter(ProjectGame game)
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);
         var old = Feet;
-        Feet = Ground.Walk(Feet, by, .34f);
+        Feet = Go(by);
         float went = Far(old, Feet);
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
+        if (Deck != null) return;
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
     }
@@ -489,7 +493,7 @@ internal sealed class Hunter(ProjectGame game)
         const float Room = .72f; if (Act is Act.Held or Act.Down or Act.Thrown || Seated || head.Y > Eyes.Y + .75f || head.Y < Eyes.Y - .75f) return; float near = Far(head, Eyes); if (near >= Room) return;
         Shove(Scale(near > .02f ? Scale(Flat(Eyes - head), 1 / near) : Scale(Ahead, -1), MathF.Min(.07f, Room - near)));
     }
-    public void Shove(Vector3 by) => Feet = Ground.Walk(Feet, by, .34f);
+    public void Shove(Vector3 by) => Feet = Go(by);
 
     private void Struggle(PlayerCommand input)
     {
