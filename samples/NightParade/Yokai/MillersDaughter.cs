@@ -70,6 +70,7 @@ internal sealed class MillersDaughter : Hunt
     {
         yield return () => w.VoiceTicks < 60;
         w.Tell("It comes when the light goes.", 260);
+        yield return () => w.Fact("mill.dusk") != "" || w.Fact("mill.ink") != "" && w.LineTicks < 20; if (w.Fact("mill.dusk") == "" && w.Fact("mill.name") == "") w.Tell("[scroll] Write down what it is", 240);
         yield return () => w.Fact("mill.dusk") != "";
         w.Hour = 20.05f;
     }
@@ -106,11 +107,15 @@ internal sealed class MillersDaughter : Hunt
 
     // ---------------------------------------------------------------- the hands
 
+    /// <summary>From the middle of the pond: the gate through which the water should come, and a small grave under the trees. From the prints to the grave one walks sixty metres.</summary>
+    internal static readonly Vector2 Sluice = new(-12.6f, -14.6f), Mound = new(-21, 15);
+    private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("mill.sign." + c.Id) != "");
     private static readonly (string Id, float X, float Z, string Look, string Text)[] Clues =
     [
-        ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them. It walked slowly, and it did not turn round once."),
-        ("gift", 4.2f, 9.3f, "Look at the stone with the offerings", "Cucumbers, cut through by a beak in one bite. Nobody touched the fish."),
-        ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "Forty bags in the seventh month. In the seventh month the stream was dry.")
+        ("steps", 9.6f, 3.4f, "Look at the mud", "Four toes, and skin between them."),
+        ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "Forty bags in the seventh month."),
+        ("sluice", Sluice.X, Sluice.Y, "Look into the channel", "Cracked since the summer. A snail has walled up its door."),
+        ("gift", Mound.X, Mound.Y, "Look at what lies on the stone", "Cucumbers, each cut through in one bite. Nobody touched the fish.")
     ];
     private static readonly (string Id, string Name, string Called, string Book)[] Names =
     [
@@ -124,17 +129,14 @@ internal sealed class MillersDaughter : Hunt
         // At night he only speaks through the shutter.
         if (w.Fact("hunt.mill") == "asked" && !w.Souls.Any(s => s.Id == "miller" && s.Here)) yield return new("mill.knock", Door, "Knock at the shutter", g => { g.Cue("wood", Door, .8f); g.Speak(Miller(g) + " The shutter stays closed.", 330); });
         if (w.Fact("hunt.mill") != "signs") yield break; var m = MillPond.Middle;
-        foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 420); g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
-        // Three strips of paper hang at the door. One of them can be taken along.
-        for (int i = 0; i < Names.Length; i++) { var name = Names[i]; if (w.Fact("mill.name") != name.Id) yield return new("mill.name." + name.Id, Strip(i), "Take the paper: " + name.Name, g => { g.Facts["mill.name"] = name.Id; g.Tell($"{name.Name}, {name.Called}. {name.Book}", 420); g.Cue("paper", g.Hunter.Eyes, .8f); }); }
+        foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 260); if (Found(g) == 2) g.Facts["mill.ink"] = "1"; g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
         yield return new("mill.wait", Seat, "Sit down and wait for the dusk", g => { g.Facts["mill.dusk"] = "1"; g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.6f };
     }
-    private static Vector3 Strip(int i) => Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.35f);
     private static Vector3 Door => Ground.On(Isle.Of("mill").At + new Vector3(6.8f, 0, 2.2f), 1.4f);
     private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
 
-    /// <summary>The scroll shows what one has found. The names themselves hang at the door of the mill.</summary>
-    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", _ => "A dry month" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
+    /// <summary>The scroll shows what one has found. Two things make a name, one is only a guess, and one writes it oneself.</summary>
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => (c.Id, c.Id switch { "steps" => "Skin between them", "gift" => "Not the fish", "wheel" => "Forty bags", _ => "Long dry" }))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), Found(w) < 2 ? "One thing is not yet a name." : Of(w).Thrown ? "The ink is dry." : "", i => { w.Facts["mill.name"] = Names[i].Id; w.Reading = false; w.Cue("brush", w.Hunter.Eyes, .8f); });
 
     private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
 
@@ -143,7 +145,7 @@ internal sealed class MillersDaughter : Hunt
         var n = Of(w); if (n.Kappa is not { } k) return false; bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
         if (k.Hostile && Has(Use) && w.Fact("mill.name") is { Length: > 0 } name && !n.Thrown)
         {
-            var to = k.Heart - w.Hunter.Eyes; if (Length(to) > 12 || Dot(Unit(to), w.Hunter.Sight) < .86f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); k.Named(Right_(w)); if (!Right_(w)) { w.Cue("burn", k.Heart, 1); w.Tell($"The paper burns. It is no {Names.First(x => x.Id == name).Name}, and it has never been so insulted.", 220); } else w.Tell("“Kappa.” Called by its name, it has to greet you.", 180); return true;
+            var to = k.Heart - w.Hunter.Eyes; if (Length(to) > 12 || Dot(Unit(to), w.Hunter.Sight) < .86f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); k.Named(Right_(w)); if (!Right_(w)) { w.Cue("burn", k.Heart, 1); k.Say("name", $"The paper burns. It is no {Names.First(x => x.Id == name).Name}.", 220); } else k.Say("name", "“Kappa.” Called by its name, it has to greet you.", 180); return true;
         }
         if (k.Mood != KappaMood.Kneel) return false; if (k.Ticks < 90) return true;
         if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, Verdict.Bound); else w.Tell("The paper stays empty. That is not its name.", 160); } } else w.Bound = 0;
@@ -185,13 +187,15 @@ internal sealed class MillersDaughter : Hunt
 
     // ---------------------------------------------------------------- the pilot
 
+    /// <summary>The name that this player believes in. The first word of a random row decides it, and skill.</summary>
+    public override int Wants(ProjectGame w) => Math.Max(0, Of(w).Pick);
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
     {
         var n = Of(w); var h = w.Hunter; if (n.Wait > 0) n.Wait--; PlayerCommand Press(PlayerButtons b) { n.Wait = 24; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .16) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
         PlayerCommand Walk(Vector3 to, bool run = true)
         {
-            n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = (random.Chance(.5f) ? 1 : -1) * (30 + (int)(random.Value() * 110)); } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside);
+            if (++n.Stuck % 30 == 0) { bool still = Far(n.Was, h.Feet) < .30f; n.Was = h.Feet; if (still) n.Aside = (int)((40 + 90 * random.Value()) * (random.Chance(.5f) ? 1 : -1)); } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); if (Math.Abs(n.Aside) > 40) return new(MoveX: side, MoveY: -.5);
             return Look(to with { Y = h.Eyes.Y - .35f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: run ? Sprint : None));
         }
         // The wheel, its trough and the hut stand in one line. From the pond one goes round their western end.
@@ -201,8 +205,9 @@ internal sealed class MillersDaughter : Hunt
         {
             case "asked": var miller = w.Souls.First(s => s.Id == "miller"); if (!miller.Here) return Use_("mill.knock", Door); return Use_("soul.miller", miller.Feet + new Vector3(0, 1.45f, 0));
             case "signs":
-                foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "" && skill > .5f) return Use_("mill." + c.Id, Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f));
-                if (n.Pick < 0) n.Pick = random.Value() < .3f + skill * .7f ? 0 : random.Chance(.5f) ? 1 : 2; if (w.Fact("mill.name") != Names[n.Pick].Id) return Use_("mill.name." + Names[n.Pick].Id, Strip(n.Pick));
+                if (n.Pick < 0) n.Pick = random.Value() < .3f + skill * .7f ? 0 : random.Chance(.5f) ? 1 : 2;
+                foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "" && (skill > .5f || Found(w) < 2)) return Use_("mill." + c.Id, Ground.On(MillPond.Middle + new Vector3(c.X, 0, c.Z), .5f));
+                if (w.Fact("mill.name") != Names[Wants(w)].Id) return n.Wait == 0 ? Press(Reload) : default;
                 return Use_("mill.wait", Seat);
         }
         if (n.Kappa is not { } k) return default; float far = Far(k.Feet, h.Feet);

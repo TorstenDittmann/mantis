@@ -33,10 +33,10 @@ internal sealed class Trail
         Add(3.5f, -54.5f, "ford", "");
         Add(17, -60, "stones", "", scent: false);
         Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
-        Add(24, -91.5f, "jar", "Sake for the mountain. The jar is full.", true);
+        Add(24, -91.5f, "jar", "The jar is still full.", true);
         Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "", scent: false);
         Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
-        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "On the post, with a knife: WE GAVE IT THE WRONG NAME.");
+        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "Cut with a knife: WE GAVE IT THE WRONG NAME.");
         Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
 
         // Drops of blood, dense where it stood and none in the water. The false trail is the bloodiest.

@@ -95,6 +95,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
 
     /// <summary>Its left leaf slides, and is drawn by itself.</summary>
     public bool Opens;
+    /// <summary>The channel runs along its front.</summary>
+    public bool Channel;
     private const float Lintel = 2.18f;
     /// <summary>One of the two leaves of the door in bay <paramref name="i"/>.</summary>
     public void Leaf(Maker m, Maker day, Maker night, int i, int s)
@@ -103,10 +105,12 @@ internal sealed class Townhouse(int seed, Opening[] front)
         float q = .07f + s * .82f, w = .85f, t = s == 0 ? .02f : -.02f; m.Timber(Looks.Hinoki, b.On(q + .02f, .36f, t), b.On(q + .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w - .02f, .36f, t), b.On(q + w - .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); foreach (float y in (float[])[.39f, .86f, 1.52f, lintel - .02f]) m.Timber(Looks.Hinoki, b.On(q, y, t), b.On(q + w, y, t), .05f, .028f, Vector3.UnitY, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w / 2, .40f, t), b.On(q + w / 2, .86f, t), w - .06f, .012f, b.Along, wood * 1.5f, .001f); for (float r = .095f; r < w - .05f; r += .092f) m.Timber(Looks.Hinoki, b.On(q + r, .86f, t + .004f), b.On(q + r, lintel, t + .004f), .016f, .02f, b.Along, wood * 1.8f, .0005f); Glow(day, night, b, q + .03f, .88f, w - .06f, lintel - .92f, t - .012f, .9f); m.Turned(Looks.Iron, b.On(s == 0 ? q + w - .10f : q + .10f, 1.12f, t + .02f), [new(0, .0005f), new(.020f, .0005f), new(.025f, .003f), new(.027f, 0)], null, 14, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
     }
 
+    /// <summary>In a third of the rooms nobody sits. Lamp oil is dear.</summary>
+    private bool Dark(Farmhouse.Bay b) { var at = b.On(0, 0, 0); return Dice((int)Round(at.X * 10) + 57) < .36f; }
     /// <summary>Paper that has a lamp behind it at night.</summary>
-    private static void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
+    private void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
-        bright = bright < .30f ? .035f : bright * bright;
+        bright = Dark(b) ? .045f : bright < .30f ? .035f : bright * bright;
         day.Flat(Looks.Pane, b.On(x, y, z), b.Along * wide, new(0, high, 0), b.Out, new(.82f, .77f, .68f), 2, 3, .001f);
         // A lamp stands low in the room: brighter in the middle, darker at the edge.
         night.Sheet(Looks.Lit, (u, v) => b.On(x + u * wide, y + v * high, z), 6, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 2.2f + (v - .35f) * (v - .35f) * 1.6f; return new(new Vector3(1, .92f, .84f) * bright * (.30f + .75f * Exp(-d * 3)), 1); });

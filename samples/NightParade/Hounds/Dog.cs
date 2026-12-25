@@ -31,6 +31,8 @@ internal sealed class Dog(ProjectGame game)
     public void Place(Vector3 at, Dogs mood) { Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
 
     private (Vector3 At, Vector3 Face, bool Stroked)? _visit;
+    /// <summary>Whether it lies down and sleeps where it visits.</summary>
+    public bool Naps;
     /// <summary>Whether it has reached whom it went to.</summary>
     public bool Visits => _visit is { } v && Far(Feet, v.At) < .5f;
     /// <summary>It runs to somebody by itself, sits down before them and waits there, until you whistle or <see cref="Leave"/> is called.</summary>
@@ -199,7 +201,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Point: act = stands ? "point" : "track"; watch = Ticks > 130 && Ticks % 150 < 55 ? face : Eye + new Vector3(0, .15f, 0); break;
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
-            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
+            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;

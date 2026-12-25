@@ -25,7 +25,7 @@ internal static class Show
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
         Folk.Likeness.Shows();
-        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add();
+        Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Yokai.LongNeckShow.Add();
         Homes.Matter.Shown();
         DogShape.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));

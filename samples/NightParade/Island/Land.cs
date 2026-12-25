@@ -63,6 +63,8 @@ internal sealed class Land
         c = Vector3.Lerp(new(.16f, .16f, .165f), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
         c = Vector3.Lerp(new(.36f, .33f, .27f), c, Math.Clamp((p.Y - Isle.Sea - 1.2f) / 1.4f, 0, 1));
         c = Vector3.Lerp(new(.24f, .2f, .15f), c, road);
+        c = Vector3.Lerp(c, new(.185f, .185f, .070f), .85f * Fields.Meadow(p.X, p.Z) * road);
+        if (Fields.Taken(p.X, p.Z)) c = Vector3.Lerp(new(.15f, .17f, .06f), new Vector3(.40f, .31f, .155f) * (.75f + .5f * Fields.Kind(p.X, p.Z).Dice), Fields.In(p.X, p.Z));
         return new(c * (.8f + .4f * speck), 1);
     }
 

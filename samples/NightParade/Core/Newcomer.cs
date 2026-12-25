@@ -70,8 +70,8 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
             Wish = "mill"; return Road(Isle.Of("mill").At);
         }
         if (game.Fact("hunt.lantern") is "killed" or "bound" or "settled") { if (++_read > 900) Done = true; return default(PlayerCommand); }
-        Wish = "back"; if (Far(game.Hunter.Feet, Isle.Of("momiji").At) < 26) { Done = true; return default(PlayerCommand); }
-        return Road(Tale.Wake.On(14, 0));
+        Wish = "back"; if (game.Fact("hunt.night") == "none" && ++_read > 600) { Done = true; return default(PlayerCommand); }
+        return game.Fact("hunt.night") == "none" ? default(PlayerCommand) : Road(Tale.Wake.On(14, 0));
     }
 
     private PlayerCommand Road(Vector3 to)

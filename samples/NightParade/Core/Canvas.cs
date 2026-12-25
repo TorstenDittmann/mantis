@@ -28,8 +28,12 @@ internal sealed class Canvas(Scene scene)
         foreach (var list in new[] { _poles, _balls, _boxes, _glows, _lits }) list.Clear();
         Lights.Clear();
     }
+    private int _burnt;
+    /// <summary>The flames that somebody has added after <see cref="End"/>.</summary>
+    public void Late() { if (_glows.Count > _burnt) scene.Batches.Add(new(_glow, [.. _glows.Skip(_burnt)])); _burnt = _glows.Count; }
     public void End()
     {
+        _burnt = _glows.Count;
         foreach (var (mesh, all) in new[] { (_pole, _poles), (_ball, _balls), (_box, _boxes), (_glow, _glows), (_lit, _lits) }) if (all.Count > 0) scene.Batches.Add(new(mesh, [.. all]));
         scene.LocalLights = [.. Lights];
     }
