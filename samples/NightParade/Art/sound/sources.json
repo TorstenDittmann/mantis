@@ -407,6 +407,12 @@
     "split": "test",
     "row": 17591
   },
+  "121584": {
+    "title": "Ghostbreath1.",
+    "by": "slugzilla",
+    "license": "CC0-1.0",
+    "sha256": "3ef2d8e3a40ab989d11ec8fe3cc87ec82b7d61dceb29511199fcafa24f3c87d6"
+  },
   "123042": {
     "title": "howler monkey jungle 2.",
     "by": "itsmrjack",
@@ -438,6 +444,12 @@
     "sha256": "77d284eb2176a2c208dbfa8ea48ad22d066c2455e7050895a74dff994bfc404e",
     "split": "train",
     "row": 6609
+  },
+  "135446": {
+    "title": "ice1.",
+    "by": "jwb4",
+    "license": "CC0-1.0",
+    "sha256": "aa60050e24cba4f691d6be70ba4630cb41274c74826939f61e8e06f5152e1092"
   },
   "151458": {
     "title": "Machete far 2.",
@@ -590,6 +602,18 @@
     "sha256": "df59df85ea22ca6c9d8d18129a2202aad9a5073a64a8bf0705267737d5e65aac",
     "split": "train",
     "row": 244584
+  },
+  "177216": {
+    "title": "Ice Crack 6.",
+    "by": "ecfike",
+    "license": "CC0-1.0",
+    "sha256": "5e323be9e3ea7969895745a506a491684885d9bb447dea40fbb5ce622cb208ba"
+  },
+  "177223": {
+    "title": "Ice Crack 9.",
+    "by": "ecfike",
+    "license": "CC0-1.0",
+    "sha256": "b48f0227a62828c3bbde85e9f4cd4e7f6fd131a910e5a0f86ea5578c47f5117f"
   },
   "183450": {
     "title": "Wood Crack 5.",
@@ -887,6 +911,18 @@
     "split": "train",
     "row": 237614
   },
+  "263906": {
+    "title": "Ice 1 - Slow.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "3affc12e3d105c9258c21d36907781e294d0a28eeec57efe10399441ccf3f091"
+  },
+  "263918": {
+    "title": "Ice 6.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "25e214400fef03dfeea074899fb43c5e9f8d1b452075f4c9db0b0b75cdb259af"
+  },
   "264205": {
     "title": "Smaller Horn dropped on Stone floor.",
     "by": "kessir",
@@ -894,6 +930,18 @@
     "sha256": "912557efa5b701b2b6c3bb9af9cef80ecc53148ce6ebabf297f7b7a13d911ad1",
     "split": "train",
     "row": 291098
+  },
+  "264420": {
+    "title": "ICICLES breaking series.",
+    "by": "RMSound",
+    "license": "CC0-1.0",
+    "sha256": "2f7e32e9bd735b909b0039b4271b8eb1418dd7d8c14e7ba450898e15a9aa3844"
+  },
+  "264991": {
+    "title": "Freezer crackling.",
+    "by": "sethlind",
+    "license": "CC0-1.0",
+    "sha256": "c5df65dea90fee92f46bd7e64c12ecb35372b2f7a9e54ee4f3a53fd28b37006f"
   },
   "265582": {
     "title": "Footsteps Water 01.",
@@ -1151,6 +1199,12 @@
     "split": "train",
     "row": 199147
   },
+  "379331": {
+    "title": "skyiing.",
+    "by": "13FPanska_Marval_Lukas",
+    "license": "CC0-1.0",
+    "sha256": "5ec1fb0d5461f8aeb05eae6e7e220823dcce6cff4695ea211b2960150adb7b1e"
+  },
   "389304": {
     "title": "woodpecker1a.",
     "by": "AlanCat",
@@ -1230,6 +1284,12 @@
     "sha256": "d6bf98927f4ad9d7f0cf07c1e197cba3a0c636961cd4d7be562fdae8133de835",
     "split": "train",
     "row": 204994
+  },
+  "398806": {
+    "title": "Breaking Ice.",
+    "by": "Mrthenoronha",
+    "license": "CC0-1.0",
+    "sha256": "0e560a1eaa7b1440f0052ec3aff563adf66c01ef08be957118e20ffbe258ee43"
   },
   "398893": {
     "title": "jelly beans 02.",
@@ -2063,6 +2123,12 @@
     "split": "train",
     "row": 63756
   },
+  "535017": {
+    "title": "HumanBreeze.",
+    "by": "MieliTietty",
+    "license": "CC0-1.0",
+    "sha256": "083942f8d1ee9a1d7a6c26718fefa23e76670ee7d83433e5b868329bfd00c8ee"
+  },
   "537424": {
     "title": "wood crackling-7.",
     "by": "wavecal22",
@@ -2207,6 +2273,12 @@
     "split": "train",
     "row": 163588
   },
+  "559063": {
+    "title": "snowborder and his dog.",
+    "by": "bruno.auzet",
+    "license": "CC0-1.0",
+    "sha256": "edf3f9264b833af275ccee52179048069b8acb2bc9e052e0a6d1b4dfed9c1159"
+  },
   "560772": {
     "title": "Rana.",
     "by": "Podcapocalipsis",
@@ -2350,6 +2422,12 @@
     "sha256": "56fcbd1bb2a01d4540107fc182dd5b91ca8417f5abba5506c21dd747987886ea",
     "split": "train",
     "row": 212397
+  },
+  "579309": {
+    "title": "Male exhale.",
+    "by": "nuncaconoci",
+    "license": "CC0-1.0",
+    "sha256": "db5f9757c2a4c24a87df42ec6a95286b23ce282a20dfb8df768979b0e7c27b69"
   },
   "583286": {
     "title": "FX SaSc Wood Chair Periodic Creaking Squeak Movement.",
