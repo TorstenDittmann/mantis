@@ -17,8 +17,8 @@ public static class Command
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--template duck-rescue|first-person|third-person|platformer|top-down|driving] [--title NAME]
           mantis docs [GUIDE[#SECTION] | search WORDS] [--all] [--json]
-          mantis prepare --project DIR [--target universal|web|desktop] [--check | --rebuild]
-          mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
+          mantis prepare --project DIR [--target universal|web|desktop|phone] [--check | --rebuild]
+          mantis finishes --project DIR [--target desktop|web|phone] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
@@ -45,6 +45,8 @@ public static class Command
                         [--before-pick FILE --after-pick FILE] [--project DIR]
           mantis export web --project DIR --out DIR [--player] [--aot|--no-aot] [--assets files|embedded|packs]
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
+          mantis export android --project DIR --out DIR [--target android-arm64,android-x64]
+          mantis export ios --project DIR --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64]
           mantis live --project DIR [--port N]
           mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
           mantis mcp --project DIR
@@ -78,7 +80,7 @@ public static class Command
                            --map writes every pixel for review --before-pick and --after-pick.
         bookmark           List, save or delete named cameras in the project's cameras.json.
         --bookmark NAME    Use a saved camera with pick, audit or capture.
-        finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
+        finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web, 1K ASTC for phone.
                            Play, capture and export run it automatically when stale.
         bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
@@ -86,10 +88,11 @@ public static class Command
         playtest           Play the game's replay and report likely faults as JSON: crashes, flicker, black pictures, surfaces
                            facing the wrong way, broken sound, slow spots and a stuck player. Writes a sheet of
                            pictures over time. --web also loads the exported page. Returns 1 when it finds a fault.
-        prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
+        prepare            Pack assets for universal (default), web, desktop or phone. --check returns 1 for stale outputs.
                            --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
+                           Phones default to android-arm64 and ios-arm64. The others are for emulators and simulators.
         live               Serve a page that follows the replay and swaps in each edit at the running tick.
                            --out writes one build for a static host and lists the changed files instead.
         --player           Export the page for players: the game alone, without replay and debug controls. The files in
