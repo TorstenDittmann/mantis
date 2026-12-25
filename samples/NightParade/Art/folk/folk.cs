@@ -59,17 +59,19 @@ else
     var here = Path.GetDirectoryName(Here())!; bool all = args.Length == 0 && !named; string[] whom = all ? Who.All : [Who.Is.Name]; bool Wanted(string part) => args.Length == 0 || args.Contains(part);
     // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
     string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
+    // A copy counts as made now, since recipes.cs keeps what is newer than its start.
+    static void Fetch(string from, string to) { File.Copy(from, to, true); File.SetLastWriteTimeUtc(to, DateTime.UtcNow); }
     // Clothes that several people wear.
     foreach (var wear in Dress.Shared) if (all || args.Contains(wear.Name)) 
     {
-        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) File.Copy(Path.Combine(store, f), Path.Combine(here, f), true); continue; }
+        string name = "wear_" + wear.Name; string[] files = [name + ".glb", name + "_mid.glb"]; if (store != null && files.All(f => File.Exists(Path.Combine(store, f)))) { foreach (string f in files) Fetch(Path.Combine(store, f), Path.Combine(here, f)); continue; }
         Kimono.Is = wear; var made = Dress.Seat(out var stands); if (!wear.Man) made.Add(Dress.Tail(made, stands)); Dress.Write(Path.Combine(here, name), stands.Joints, made);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in files) { string kept = Path.Combine(store, f); File.Copy(Path.Combine(here, f), kept + ".part", true); File.Move(kept + ".part", kept, true); } } catch (IOException) { }
     }
     Kimono.Is = new("oyuki");
     foreach (string one in whom)
     {
-        Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) File.Copy(f, Path.Combine(here, Path.GetFileName(f)), true); continue; }
+        Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) Fetch(f, Path.Combine(here, Path.GetFileName(f))); continue; }
         var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = first ? 4096 : 2048;
         if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
         if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));

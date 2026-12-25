@@ -61,7 +61,7 @@ internal static class Town
     /// <summary>What the miller pays when it is over. He pays for the word on the paper, and not for what one did.</summary>
     public static int Owed(ProjectGame w) => (w.Fact("mill.terms"), w.Fact("hunt.mill")) switch { ("quiet", _) => 20, (_, "killed") => 40, (_, "bound") => 20, _ => 0 };
 
-    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
+    public static void Draw(ProjectGame w, Canvas canvas) { Lights.Draw(w, canvas); Offering.Draw(w, canvas); Upstairs.Hang(w, canvas); if (w.Chapter == Chapter.Free) foreach (var g in Wake.Leaving(w)) WakePicture.Body(canvas, g, w); TownPicture.Draw(w, canvas); canvas.Late(); }
 }
 
 /// <summary>
@@ -76,7 +76,7 @@ internal sealed class Homecoming : Hunt
     public override Step[] Steps { get; } = [new("street", Street)];
     public override bool Ready(ProjectGame w) => w.Fact("hunt.wake") == "none" && w.Hour is > 5.4f and < 19.5f && Far(w.Hunter.Feet, Wake.On(14, 0)) < 26;
 
-    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
+    internal sealed class Now { public Wake.Guest? Old, Other; public bool With, Shut; public int Well, Wait, House, Pick = -1, Stuck, Aside, Ticks; public string Door = "", Asks = ""; public readonly HashSet<int> Shuts = []; public Vector3 Was; public readonly List<Vector3> Trail = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Facts.Remove("door.23"); w.Facts.Remove("door.31"); }
@@ -116,6 +116,8 @@ internal sealed class Homecoming : Hunt
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); n.Ticks++; Answer(w, n); if (n.Old is not { } old) return;
+        // Between two doors she looks at a place where nothing is.
+        if (n.With && n.Door == "" && n.Shuts.Count > 0 && n.Wait == 0 && w.VoiceTicks == 0 && Far(old.Feet, w.Hunter.Feet) < 14 && ++n.Well == 240) w.Speak("“There was a well here,” she says.", 230);
         if (n.With)
         {
             // She walks where the hunter walked. So no corner of a house can come between them.
@@ -141,6 +143,9 @@ internal sealed class Homecoming : Hunt
         (15, "“Upstairs is let,” says the woman with the jug. “To the hunter.”"), (14, "“The soup is finished.”"), (24, "“Mother says that we are not at home.”"),
         (22, "“My grandfather may have known you,” says the dyer. “He would have shut the door as well.”"), (13, "“We gave the paper. Nobody gives the paper and a bed.”"), (11, "“Is the hunter with you? ... Then no.”"), (25, "")
     ];
+    /// <summary>The gap in the door from which this is said, for whoever wants to hear it from there.</summary>
+    internal static Vector3? Behind(ProjectGame w, string text) => Voices.FirstOrDefault(v => v.Text == text) is { House: > 0, Text.Length: > 0 } v && Homes.Momiji.Doors.FirstOrDefault(d => d.House == v.House) is { House: > 0 } d ? d.At + new Vector3(0, 1.2f, 0) - Scale(d.Out, .3f) : null;
+
     private static void Answer(ProjectGame w, Now n)
     {
         if (n.Door == "" && n.Shuts.Count >= 3 && n.Wait == 0 && n.With && n.Old is { } old && Far(old.Feet, Town.Suma) < 14) { n.Door = "suma"; return; }
