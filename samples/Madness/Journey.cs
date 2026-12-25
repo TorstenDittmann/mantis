@@ -51,7 +51,7 @@ internal sealed class Journey
         else
         {
             // The chapter that comes next waits behind the title.
-            Recall(); var next = Book.Open(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true); _menus.Title(false);
+            Recall(); var next = Book.Open(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true); _untouched = _kept == null; _menus.Title(false);
         }
     }
 
@@ -60,7 +60,10 @@ internal sealed class Journey
         Book.All.Take(chapter.Number - 1).SelectMany(c => c.Beats).Concat(chapter.Beats.TakeWhile(b => b.Name != (beat ?? chapter.Beats[0].Name))).SelectMany(b => b.Leaves);
 
     private void Go(Phase phase) => (Phase, Age, _shut) = (phase, 0, -1);
-    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); if (beat == chapter.Beats[0]) _starts[chapter.Number] = known; _reached = Math.Max(_reached, chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
+    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); Mark(beat, known); }
+    private void Mark(Beat beat, string[] known) { _untouched = false; if (beat == Chapter.Beats[0]) _starts[Chapter.Number] = known; _reached = Math.Max(_reached, Chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
+    // The first chapter stands behind the title as a new game begins it. So whoever has no save goes into that one and does not wait for another.
+    private bool _untouched;
     /// <summary>Open the page before the chapter.</summary>
     private void Turn() { if (Chapter.Number == 5) { Leaflet.Of("torn"); Notes.Open("words:5", "torn:5", 1, write: true); world.Say("drawing", world.Hero.Eye, who: "page"); } else Notes.Open($"draw:{Chapter.Number}", $"text:{Chapter.Number}", 1, write: true); Notes.Leave = null; Go(Phase.Page); }
 
@@ -68,7 +71,7 @@ internal sealed class Journey
     public void Start(bool saved)
     {
         world.Talk.Forget(); if (saved && _kept is var (number, name, facts)) { var chapter = Book.Open(number); Begin(chapter, chapter.Find(name), facts, false); }
-        else { _starts.Clear(); var first = Book.Open(1); Begin(first, first.Beats[0], [], false); } Turn();
+        else { _starts.Clear(); if (_untouched) Mark(world.Beat, []); else { var first = Book.Open(1); Begin(first, first.Beats[0], [], false); } } Turn();
     }
     /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
     public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }

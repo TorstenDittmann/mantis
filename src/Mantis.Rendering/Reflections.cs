@@ -320,9 +320,13 @@ public sealed class ReflectionBuffer
         Write(68, new Vector4(ssr.MaxRoughness, ssr.VarySteps && scene.Temporal.HasValue ? Frame % 64 : -1, Tracing ? 1 : 0, 1));
     }
 
-    /// <summary>Set the pass flags before pushing <see cref="Data"/>. Camera views and glass use none or only reflections.</summary>
-    public void SetPass(bool occlusion, bool reflections)
+    /// <summary>
+    /// Set the pass flags before pushing <see cref="Data"/>. Camera views and glass use none or only reflections.
+    /// <paramref name="depth"/> says that the camera depth already holds this frame, one sample per pixel.
+    /// </summary>
+    public void SetPass(bool occlusion, bool reflections, bool depth = false)
     {
+        Data[FlagsOffset + 2] = depth ? 1 : 0;
         Data[FlagsOffset] = occlusion && Occluding ? 1 : 0;
         Data[FlagsOffset + 1] = reflections && Tracing ? 1 : 0;
     }

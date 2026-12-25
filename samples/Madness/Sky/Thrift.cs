@@ -1,4 +1,4 @@
-using System.Buffers; using System.Diagnostics; using System.Numerics; using System.Runtime.CompilerServices; using Mantis.Rendering;
+using System.Buffers; using System.Diagnostics; using System.Numerics; using System.Runtime.CompilerServices; using System.Runtime.InteropServices; using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>
@@ -44,7 +44,7 @@ internal static class Thrift
     {
         if (Off) { Kept.Clear(); return; } _waits = waits || Curtain; Clock.Restart(); Out.Clear(); long used = GC.GetAllocatedBytesForCurrentThread();
         Lamps.Clear(); foreach (ref readonly var lamp in scene.LocalLights.AsSpan()) if (lamp.Shadows) Lamps.Add((lamp.Position, lamp.Range));
-        foreach (var batch in scene.Batches) if (!Fits(batch)) Out.Add(batch); else if (Parted(batch) is { } groups) foreach (var (at, data) in groups) One(batch with { Instances = at, Data = data }, eye, pixel); else One(batch, eye, pixel);
+        _picture++; foreach (ref readonly var given in CollectionsMarshal.AsSpan(scene.Batches)) { var batch = Rests(given); if (!Fits(batch)) Out.Add(batch); else if (Parted(batch) is { } groups) foreach (var (at, data) in groups) One(batch with { Instances = at, Data = data }, eye, pixel); else One(batch, eye, pixel); }
         scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
     }
     /// <summary>How long the last picture took here, in milliseconds.</summary>
@@ -66,6 +66,19 @@ internal static class Thrift
     private static readonly HashSet<Instance[]> Kept = [];
     /// <summary>Leave alone what has been added since the scene had this many batches.</summary>
     public static void Keep(Scene scene, int first) { for (int i = first; i < scene.Batches.Count; i++) Kept.Add(scene.Batches[i].Instances); }
+
+    // Most things that stand still are given with a new array for every picture. The sun would draw their shadows anew each time, so they get the array from before
+    // once they have rested for a while. Things of one shape are told apart by their order.
+    private sealed class Rest { public int Picture, Next; public readonly List<(Instance[] At, int Times)> Places = []; }
+    private static readonly ConditionalWeakTable<object, Rest> Resting = new(); private static int _picture;
+    private static Batch Rests(in Batch batch)
+    {
+        if (batch.Instances.Length is 0 or > 64 || batch.Mesh is not { Stored: null, Skin: null, VertexRevision: 0 } mesh || Kept.Contains(batch.Instances)) return batch;
+        var rest = Resting.GetOrCreateValue(mesh.VertexIdentity); if (rest.Picture != _picture) (rest.Picture, rest.Next) = (_picture, 0); int n = rest.Next++; if (n >= 64) return batch;
+        if (n == rest.Places.Count) { rest.Places.Add((batch.Instances, 0)); return batch; }
+        var (at, times) = rest.Places[n]; if (at == batch.Instances) return batch; if (!at.AsSpan().SequenceEqual(batch.Instances)) { rest.Places[n] = (batch.Instances, 0); return batch; }
+        rest.Places[n] = (at, times + 1); return times < 20 ? batch : batch with { Instances = at };
+    }
 
     private static bool Fits(in Batch batch) => batch.Instances.Length > 0 && (Kept.Count == 0 || !Kept.Contains(batch.Instances)) && (batch.Passes & ~RenderPass.Both) == 0 && batch.Mesh is { Stored: null, Ui: null, Impostor: null, VertexRevision: 0 } mesh && mesh.Surface is not (Surface.Foliage or Surface.Water or Surface.Sky or Surface.Smoke) && mesh.IndexCount >= 3 && (!mesh.CpuCopyDropped || Find(mesh) != null);
     private static Net? Find(Mesh mesh) { if (Known.TryGetValue(mesh.VertexIdentity, out var nets)) foreach (var net in nets.All) if (net.Of == mesh.IndexIdentity) return net; return null; }
@@ -110,7 +123,7 @@ internal static class Thrift
         {
             var part = batch; float away = far; var order = piece.Order; var (a, b) = (low, high);
             if (cuts && net.Pieces.Length > 1) { (a, b) = Box(piece.Low, piece.High, batch.Instances[0].Model); part = batch with { Bounds = new(a, b) }; away = Vector3.Distance(eye, Vector3.Clamp(eye, a, b)); }
-            bool shows = (batch.Passes & RenderPass.Color) != 0; Mesh plain = shows ? Fewer(net, piece, mesh, away * pixel / scale, false) : mesh, dark = darkens ? Fewer(net, piece, mesh, (Math.Clamp(Lamp(a, b) * .045f, .002f, .02f) + away * pixel * 4) / scale, true) : mesh;
+            bool shows = (batch.Passes & RenderPass.Color) != 0; Mesh plain = shows ? Fewer(net, piece, mesh, away * pixel / scale, false) : mesh, dark = darkens ? Fewer(net, piece, mesh, (Math.Clamp(Lamp(a, b) * .045f, .002f, .02f) + away * pixel * 9) / scale, true) : mesh;
             if (dark.IndexCount == 0) { if (shows) Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); }
             else if (darkens && dark.IndexCount < plain.IndexCount * .7f && shows) { Out.Add(part with { Mesh = Over(piece, mesh, plain, 0), Passes = RenderPass.Color }); Out.Add(part with { Mesh = Over(piece, mesh, dark, 1), Passes = RenderPass.Shadow }); }
             else Out.Add(part with { Mesh = Over(piece, mesh, shows ? plain : dark, 0) });
@@ -119,7 +132,7 @@ internal static class Thrift
     private static Net? Meet(Mesh mesh, int most) { var nets = Known.GetOrCreateValue(mesh.VertexIdentity); if (nets.All.Count >= most) return null; var net = new Net { Of = mesh.IndexIdentity!, Order = mesh.Indices, Size = Extent(mesh.Vertices) }; nets.All.Add(net); return net; }
 
     // What a net gets that leaves: how coarse its nets for the eye and for shadows are, from .4 cm to 32.
-    private static readonly int[] Eye = [3, 8, 12, 16], Lamplight = [4, 6, 8, 10, 13, 16];
+    private static readonly int[] Eye = [3, 6, 8, 10, 12, 14, 16], Lamplight = [4, 6, 8, 10, 13, 16];
     /// <summary>Makes the coarser nets of a mesh that is about to leave the memory, in small steps. Nothing can be made afterwards.</summary>
     /// <param name="coarser">The new nets, which can leave the memory too.</param>
     /// <param name="drawn">The same with the skin and the material of this mesh, as they are drawn.</param>
