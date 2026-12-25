@@ -30,6 +30,12 @@ return await Check.Run(() =>
         return output.Trim();
     }
     Mantis("new", game, "--template", "first-person", "--title", "Phone Test");
+    // Nothing can touch the simulator, so here the title starts the game by itself after a while.
+    string menu = Path.Combine(game, "Menu.cs"), source = File.ReadAllText(menu);
+    const string turn = "        if (Stage != Stage.Play) Navigate(input);";
+    Check.That(source.Contains(turn), "the menu of the template changed");
+    File.WriteAllText(menu, source.Replace(turn, "        if (Stage == Stage.Title && ++_waited == 900) Navigate(new(Pressed: PlayerButtons.Jump));\n        else" + turn[7..])
+        .Replace("    private int _focus,", "    private int _waited, _focus,"));
     if (!args.Contains("--skip-device"))
     {
         var device = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "device"));
@@ -70,6 +76,10 @@ return await Check.Run(() =>
             Check.That((int)first["width"]! > (int)first["height"]!, "the game does not lie on its side");
             Check.Json(headless["state"]!.ToJsonString(), first["recorded"]!["state"]);
             Picture("title");
+            // The device opens with the first sound, which is the one of the menu.
+            var play = reports.Until("the game starts", r => (string?)r["state"]!["game"]!["stage"] == "play");
+            Check.That((int)play["pauses"]! == 0 && (string?)play["audio"] == "coreaudio", play);
+            Picture("play");
 
             Run("xcrun", "simctl", "launch", phone, "com.apple.Preferences");
             Thread.Sleep(3000);
@@ -78,7 +88,7 @@ return await Check.Run(() =>
             Check.That((int)reports.Until("the last report", _ => true)["tick"]! == left, "the game played on behind another app");
             // An app that runs comes to the front again.
             Run("xcrun", "simctl", "launch", phone, id);
-            var back = reports.Until("the game comes back", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left);
+            var back = reports.Until("the game comes back with its menu", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left && (string?)r["state"]!["game"]!["stage"] == "pause");
             Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
             Check.That((string?)back["audio"] == "coreaudio", back);
             Picture("back");
