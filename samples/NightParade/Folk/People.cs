@@ -35,15 +35,15 @@ internal static class People
         if (dt is <= 0 or > .5f) { if (dt != 0) (seen.Was, seen.Far, seen.Turn, seen.Low, seen.Still, seen.Sleep, seen.Lift, seen.Lean) = (now.Feet, 0, turn, now.Sits ? 1 : 0, now.Still, now.Asleep ? 1 : 0, now.Lift, now.Lean); }
         else
         {
-            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre.
-            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); seen.Step = (seen.Step + gone / (.82f * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(gone / dt / .9f, 0, 1) - seen.Far) * go;
+            // Small steps, as a kimono asks for: a double step is as long as four fifths of a metre. Whoever hurries takes longer ones, and leans into them.
+            var way = now.Feet - seen.Was; way.Y = 0; float gone = way.Length(); float quick = gone / dt / body.Tall, longer = Math.Clamp((quick - 1.3f) * .5f, 0, .8f); seen.Step = (seen.Step + gone / (.82f * (1 + longer) * body.Tall)) % 1; float go = 1 - Exp(-dt * 8); seen.Far += (Math.Clamp(quick, 0, 1) * (1 + longer) - seen.Far) * go;
             float off = IEEERemainder(turn - seen.Turn, Tau); seen.Turn += off * (1 - Exp(-dt * 10)); seen.Was = now.Feet;
             seen.Low = now.Sits ? MathF.Min(1, seen.Low + dt / 1.3f) : MathF.Max(0, seen.Low - dt / 1.1f); seen.Still += (now.Still - seen.Still) * (1 - Exp(-dt * 5)); seen.Sleep = now.Asleep ? MathF.Min(1, seen.Sleep + dt / 2) : MathF.Max(0, seen.Sleep - dt * 5);
         }
         if (dt is > 0 and <= .5f) { float up_ = 1.1f * dt; seen.Lift += Math.Clamp(now.Lift - seen.Lift, -up_, up_); seen.Lean += (now.Lean - seen.Lean) * (1 - Exp(-dt * 2.6f)); }
         seen.At = canvas.Time; (body.Lift, body.Lean, body.One) = (seen.Lift, seen.Lean, now.One);
         // Whoever gets up leans forward first. The knees come off the ground under the cloth, where nobody sees them.
-        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
+        float low = seen.Low * seen.Low * (3 - 2 * seen.Low); bool sits = low > .55f; float bow = now.Bow + MathF.Max(0, seen.Far - 1) * .22f + (sits ? 1 - low : low) * .95f + seen.Sleep * (sits ? 1.22f : .3f), up = sits ? (1 - low) * .30f : -low * .74f;
         var place = Matrix4x4.CreateRotationY(seen.Turn) * Matrix4x4.CreateTranslation(now.Feet + new Vector3(0, up * body.Tall, 0) + now.Ahead * (seen.Sleep * (sits ? .16f : 0)));
         var mien = sits ? seen.Down ??= new(body, seen.Seed) { Eye = new(0, .815f, .19f) } : seen.Up ??= new(body, seen.Seed) { Eye = new(0, 1.40f, .17f) };
         // Eyes first, then the head, and the body last: the head sets out slowly, and is there after most of a second.

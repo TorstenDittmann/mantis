@@ -15,9 +15,9 @@ void surface(inout Surface s, SurfaceInput i) {
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
     float corner = smoothstep(.016, .004, abs(i.uv.y - .711));
     open = max(open, .7 * max(corner, smoothstep(.705, .725, i.uv.y)));
-    // The neck ends in the collar bones without a line: its last centimetre is given away grain by grain.
-    if (i.uv.y > .800 + .045 * noise2(i.uv * 3400.)) discard;
     color *= look.rgb;
+    // The neck ends in the collar bones without a line: its last centimetre takes on the colour of the throat below.
+    color = mix(color, flesh.rgb, smoothstep(.785, .838, i.uv.y + .02 * (noise2(i.uv * 900.) - .5)));
     // The head below the hair is dark with roots.
     // Single roots, where the hair is parted.
     float root = smoothstep(.55, .35, length(fract(i.uv * vec2(420., 330.) + .4 * noise2(i.uv * 900.)) - .5) * 1.3);
