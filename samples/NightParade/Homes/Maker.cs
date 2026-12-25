@@ -22,6 +22,8 @@ internal sealed class Maker
     private readonly Dictionary<Look, (List<Vertex> Points, List<uint> Corners)> _parts = [];
     /// <summary>Everything added is moved by this first.</summary>
     public Matrix4x4 At = Matrix4x4.Identity;
+    /// <summary>For the copy that is seen from afar: timbers have four plain sides and no ends, stones and logs few corners, sheets half their rows.</summary>
+    public bool Coarse;
     private int _count;
 
     private (List<Vertex> Points, List<uint> Corners) Part(Look look) { if (!_parts.TryGetValue(look, out var part)) _parts[look] = part = ([], []); return part; }
@@ -55,6 +57,10 @@ internal sealed class Maker
         var x = side ?? (MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.Cross(Vector3.UnitY, way)); x = Vector3.Normalize(x - way * Vector3.Dot(x, way)); var y = Vector3.Cross(way, x);
         int steps = Math.Clamp((int)(length / (hewn > .004f ? .16f : .5f)), 1, 40); if (hewn < .001f && bow == default) steps = 1;
         float e = edge > 0 ? edge : MathF.Min(.012f, MathF.Min(wide, thick) * .13f), w = wide / 2, t = thick / 2, tone = .86f + .28f * Dice(seed, 1); var color = (tint ?? Vector3.One) * tone; var shift = new Vector2(Dice(seed, 2) * 7, Dice(seed, 3) * 7);
+        if (Coarse)
+        {
+            foreach (var (o, s, half, wideSide) in ((Vector3, Vector3, float, float)[])[(x * w, y * t, t, thick), (-x * w, y * t, t, thick), (y * t, x * w, w, wide), (-y * t, x * w, w, wide)]) Quad(look, a + o - s, a + o + s, b + o + s, b + o - s, o, new(color, 1), shift, shift + new Vector2(0, wideSide), shift + new Vector2(length, wideSide), shift + new Vector2(length, 0)); return this;
+        }
         var (points, corners) = Part(look);
         Span<(Vector2 P, Vector2 N)> ring = [(new(w, -t + e), Vector2.UnitX), (new(w, t - e), Vector2.UnitX), (new(w - e, t), Vector2.UnitY), (new(-w + e, t), Vector2.UnitY), (new(-w, t - e), -Vector2.UnitX), (new(-w, -t + e), -Vector2.UnitX), (new(-w + e, -t), -Vector2.UnitY), (new(w - e, -t), -Vector2.UnitY), (new(w, -t + e), Vector2.UnitX)];
         uint first = (uint)points.Count;
@@ -69,6 +75,8 @@ internal sealed class Maker
             }
         }
         for (int s = 0; s < steps; s++) for (uint i = 0; i < 8; i++) { uint q = first + (uint)s * 9 + i; Face(points, corners, q, q + 1, q + 9); Face(points, corners, q + 1, q + 10, q + 9); }
+        // The ends of thin bars sit in a rail.
+        if (MathF.Max(wide, thick) < .042f && length > .4f && hewn < .001f) return this;
         // End grain: darker, and the rings are seen from the front.
         foreach (int end in (ReadOnlySpan<int>)[-1, 1])
         {
@@ -89,7 +97,7 @@ internal sealed class Maker
     /// <summary>Anything long and round along a path: cords, poles, branches. V goes around it in metres.</summary>
     public Maker Tube(Look look, ReadOnlySpan<Vector3> path, Func<float, float> radius, Vector3? tint = null, int sides = 8, Func<float, float, float>? shape = null, int seed = 0, bool caps = false, float v = 0)
     {
-        var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
+        if (Coarse) { sides = Math.Min(sides, 5); caps = false; } var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
         var way = Vector3.Normalize(path[1] - path[0]); var x = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY));
         Span<Vector3> frame = stackalloc Vector3[n * 2];
         for (int s = 0; s < n; s++)
@@ -162,7 +170,7 @@ internal sealed class Maker
     /// <summary>A surface from a function of two numbers from 0 to 1. Its normals come from its shape and look toward <paramref name="toward"/>.</summary>
     public Maker Sheet(Look look, Func<float, float, Vector3> at, int columns, int rows, Vector3 toward, Func<float, float, Vector2> uv, Func<float, float, Vector4>? color = null, Func<float, float, Vector3, Vector3>? normal = null, Func<float, float, bool>? gone = null)
     {
-        var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
+        if (Coarse) { columns = (columns + 1) / 2; rows = (rows + 1) / 2; } var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= columns; i++)
         {
             float u = i / (float)columns, v = j / (float)rows; Vector3 a = at(MathF.Max(0, u - e), v), b = at(MathF.Min(1, u + e), v), c = at(u, MathF.Max(0, v - e)), d = at(u, MathF.Min(1, v + e)); var n = Vector3.Cross(b - a, d - c);
@@ -197,16 +205,16 @@ internal sealed class Maker
         return Sheet(look, At, sides, sides / 2, Vector3.UnitY, (u, v) => new(u * size.X * 3, v * size.Y * 2), (u, v) => new((tint ?? Vector3.One) * tone, .45f + .55f * v), (u, v, n) => { var o = At(u, v) - at; return Vector3.Dot(n, o) < 0 ? -n : v is < .001f or > .999f ? new(0, v - .5f, 0) : n; });
     }
 
-    /// <summary>A stone that was split flat above and rounded by feet and rain: nearly a box, with no straight line in it.</summary>
-    public Maker Slab(Look look, Vector3 at, Vector3 size, float turn = 0, Vector3? tint = null, float square = 5)
+    /// <summary>A stone that was split flat above and rounded by feet and rain: nearly a box, with no straight line in it. <paramref name="worn"/> says how deep feet have pressed its top, for a point from -1 to 1.</summary>
+    public Maker Slab(Look look, Vector3 at, Vector3 size, float turn = 0, Vector3? tint = null, float square = 5, Func<Vector3, float>? worn = null)
     {
         int seed = ++_count * 29; var rot = Matrix4x4.CreateRotationY(turn);
         Vector3 At(float u, float v)
         {
             float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(MathF.Cos(b) * MathF.Cos(a), MathF.Sin(b), MathF.Cos(b) * MathF.Sin(a)); float r = MathF.Pow(MathF.Pow(MathF.Abs(d.X), square) + MathF.Pow(MathF.Abs(d.Y), square) + MathF.Pow(MathF.Abs(d.Z), square), -1 / square);
-            var p = d * r; p *= new Vector3(1 + .06f * Wave(p.Z * 1.4f + seed, p.Y, 35), 1 + .05f * Wave(p.X * 1.5f, p.Z * 1.5f + seed, 36), 1 + .10f * Wave(p.X * 1.4f, seed + p.Y, 37)); p *= 1 + .018f * Wave(p.X * 5 + p.Y * 3, p.Z * 5 + seed, 38); return at + Vector3.Transform(p * size / 2, rot);
+            var p = d * r; p *= new Vector3(1 + .06f * Wave(p.Z * 1.4f + seed, p.Y, 35), 1 + .05f * Wave(p.X * 1.5f, p.Z * 1.5f + seed, 36), 1 + .10f * Wave(p.X * 1.4f, seed + p.Y, 37)); p *= 1 + .018f * Wave(p.X * 5 + p.Y * 3, p.Z * 5 + seed, 38); if (worn != null && p.Y > .3f) p.Y -= worn(p); return at + Vector3.Transform(p * size / 2, rot);
         }
-        return Sheet(look, At, 60, 34, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
+        int many = size.X * size.Z > 1.2f || worn != null ? 60 : 36; return Sheet(look, At, many, many * 4 / 7, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
     }
 
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>

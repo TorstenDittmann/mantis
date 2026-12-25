@@ -4,6 +4,8 @@ using static MantisProject.Homes.Things;
 
 namespace MantisProject.Homes;
 
+/// <summary>What a house in the street lives from.</summary>
+internal enum Trade { None, Dye, Paper, Tea, Combs, Pots }
 /// <summary>What a bay of a front is.</summary>
 internal enum Opening { Wall, Bars, Shop, Door }
 
@@ -14,6 +16,8 @@ internal enum Opening { Wall, Bars, Shop, Door }
 internal sealed class Townhouse(int seed, Opening[] front)
 {
     public const float Ken = Farmhouse.Ken, Raised = .45f, First = 2.72f;
+    /// <summary>What they live from. It lies in the open bays and hangs beside the door.</summary>
+    public Trade Trade;
     public int Seed => seed;
     public Opening[] Front => front;
     /// <summary>Bays toward the back, and whether there is a low upper floor.</summary>
@@ -23,11 +27,16 @@ internal sealed class Townhouse(int seed, Opening[] front)
     public float Plate => First + (Tall ? 1.95f : .35f) + .22f * Dice(1);
     private const float Over = 1.02f, Side = .62f, Pitch = .40f;
     public float Ridge => Plate + (Z + Over) * Pitch;
+    /// <summary>From far off: broad shingles, every second bar.</summary>
+    public bool Coarse;
+    /// <summary>The step before the door has been stood on for years, on its left.</summary>
+    public bool Worn;
     private float Dice(int k) => Maker.Dice(seed * 37 + k, 401);
 
     /// <summary>What light does with it: day paper is only paper, by night a lamp is behind it.</summary>
     public void Build(Maker shell, Maker fine, Maker day, Maker night)
     {
+        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse;
         float x = X, z = Z, plate = Plate; int n = front.Length;
         // Stones under a sill, posts, plates.
         for (int i = 0; i <= n; i++) foreach (int s in (int[])[-1, 1]) { float px = -x + i * Ken; shell.Stone(Looks.Field, new(px, .04f, s * z), new(.42f, .34f, .38f), px + s, .7f, null, 12); shell.Timber(Looks.Cedar, new(px, .16f, s * z), new(px, plate, s * z), .135f, .135f, Vector3.UnitX, new(.62f, .56f, .50f), .004f, default, .010f); }
@@ -58,7 +67,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
         if (bay != Opening.Wall)
         {
             // Over the lintel small bars and paper, so that light comes in when the shutters are closed.
-            Glow(day, night, b, .06f, lintel + .11f, Ken - .12f, First - .20f - lintel - .10f, -.02f, .75f); for (float q = .10f; q < Ken - .05f; q += .064f) m.Timber(Looks.Smoked, b.On(q, lintel + .10f, .012f), b.On(q, First - .16f, .012f), .020f, .022f, b.Along, null, .0006f);
+            Glow(day, night, b, .06f, lintel + .11f, Ken - .12f, First - .20f - lintel - .10f, -.02f, .75f); for (float q = .10f; q < Ken - .05f; q += Coarse ? .128f : .064f) m.Timber(Looks.Smoked, b.On(q, lintel + .10f, .012f), b.On(q, First - .16f, .012f), .020f, .022f, b.Along, null, .0006f);
         }
         switch (bay)
         {
@@ -66,10 +75,10 @@ internal sealed class Townhouse(int seed, Opening[] front)
             case Opening.Bars:
                 // The front stands out by a hand: a box of bars, with a sill on which cats sleep.
                 Farmhouse.Boarding(m, b, .62f, Boards); const float o = .13f; foreach (float y in (float[])[.66f, 1.40f, lintel - .04f]) m.Timber(Looks.Smoked, b.On(.02f, y, o), b.On(Ken - .02f, y, o), y < 1 ? .09f : .05f, y < 1 ? .16f : .05f, Vector3.UnitY, wood * 1.5f, .003f);
-                bool pairs = Dice(9) > .5f; int k = 0; for (float q = .075f; q < Ken - .05f; q += .058f, k++) { if (pairs && k % 3 == 2) continue; m.Timber(Looks.Smoked, b.On(q, .68f, o + .026f), b.On(q, lintel - .05f, o + .026f), pairs && k % 3 == 0 ? .034f : .024f, .030f, b.Along, wood * 1.7f, .0008f); }
+                bool pairs = Dice(9) > .5f; int k = 0; for (float q = .075f; q < Ken - .05f; q += Coarse ? .174f : .058f, k += Coarse ? 3 : 1) { if (pairs && k % 3 == 2) continue; m.Timber(Looks.Smoked, b.On(q, .68f, o + .026f), b.On(q, lintel - .05f, o + .026f), Coarse ? .06f : pairs && k % 3 == 0 ? .034f : .024f, .030f, b.Along, wood * 1.7f, .0008f); }
                 Glow(day, night, b, .05f, .68f, Ken - .10f, lintel - .72f, .02f, .55f + .45f * Maker.Dice(own, 402)); foreach (float q in (float[])[.62f, 1.18f]) m.Timber(Looks.Hinoki, b.On(q, .68f, .03f), b.On(q, lintel - .05f, .03f), .035f, .02f, b.Along, null, .0008f); break;
             case Opening.Door:
-                m.Slab(Looks.Granite, b.On(Ken / 2, .06f, .62f), new(1.05f, .34f, .52f), Atan2(b.Along.Z, b.Along.X), new(.95f, .93f, .9f)); m.Timber(Looks.Floor, b.On(.05f, .30f, 0), b.On(Ken - .05f, .30f, 0), .16f, .10f, b.Out, new(1.2f, 1.1f, 1), .003f);
+                m.Slab(Looks.Granite, b.On(Ken / 2, .06f, .62f), new(1.05f, .34f, .52f), Atan2(b.Along.Z, b.Along.X), new(.95f, .93f, .9f), 5, Worn ? p => .42f * Exp(-Pow((p.X + .48f) * 2.4f, 2) - Pow((p.Z - .25f) * 1.7f, 2)) : null); m.Timber(Looks.Floor, b.On(.05f, .30f, 0), b.On(Ken - .05f, .30f, 0), .16f, .10f, b.Out, new(1.2f, 1.1f, 1), .003f);
                 for (int s = 0; s < 2; s++) { float q = .07f + s * .82f, w = .85f, t = s == 0 ? .02f : -.02f; m.Timber(Looks.Hinoki, b.On(q + .02f, .36f, t), b.On(q + .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w - .02f, .36f, t), b.On(q + w - .02f, lintel, t), .045f, .03f, b.Along, wood * 1.8f, .001f); foreach (float y in (float[])[.39f, .86f, 1.52f, lintel - .02f]) m.Timber(Looks.Hinoki, b.On(q, y, t), b.On(q + w, y, t), .05f, .028f, Vector3.UnitY, wood * 1.8f, .001f); m.Timber(Looks.Hinoki, b.On(q + w / 2, .40f, t), b.On(q + w / 2, .86f, t), w - .06f, .012f, b.Along, wood * 1.5f, .001f); for (float r = .095f; r < w - .05f; r += .092f) m.Timber(Looks.Hinoki, b.On(q + r, .86f, t + .004f), b.On(q + r, lintel, t + .004f), .016f, .02f, b.Along, wood * 1.8f, .0005f); Glow(day, night, b, q + .03f, .88f, w - .06f, lintel - .92f, t - .012f, .9f); m.Turned(Looks.Iron, b.On(s == 0 ? q + w - .10f : q + .10f, 1.12f, t + .02f), [new(0, .0005f), new(.020f, .0005f), new(.025f, .003f), new(.027f, 0)], null, 14, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2)); }
                 break;
             case Opening.Shop:
@@ -79,12 +88,13 @@ internal sealed class Townhouse(int seed, Opening[] front)
                 foreach (int s in (int[])[0, 1]) { bool wall = s == 0 ? i == 0 || front[i - 1] != Opening.Shop : i == front.Length - 1 || front[i + 1] != Opening.Shop; if (wall) m.Flat(Looks.Sooty, b.On(s == 0 ? .07f : Ken - .07f, Raised, -1.74f), b.Out * 1.72f, new(0, First - Raised - .08f, 0), s == 0 ? b.Along : -b.Along, new(.9f, .85f, .8f), 6, 6, .008f); }
                 m.Timber(Looks.Smoked, b.On(0, Raised + .015f, .20f), b.On(Ken, Raised + .015f, .20f), .10f, .07f, b.Out, null, .003f); break;
         }
-        if (Curtain != null && bay is Opening.Shop or Opening.Door) Cloth(fine, b, lintel - .02f, bay == Opening.Shop ? .62f : .78f, own);
+        if (Curtain != null && bay is (Opening.Shop or Opening.Door)) Cloth(fine, b, lintel - .02f, bay == Opening.Shop ? .62f : .78f, own);
     }
 
     /// <summary>Paper that has a lamp behind it at night.</summary>
     private static void Glow(Maker day, Maker night, Farmhouse.Bay b, float x, float y, float wide, float high, float z, float bright)
     {
+        bright = bright < .30f ? .035f : bright * bright;
         day.Flat(Looks.Pane, b.On(x, y, z), b.Along * wide, new(0, high, 0), b.Out, new(.82f, .77f, .68f), 2, 3, .001f);
         // A lamp stands low in the room: brighter in the middle, darker at the edge.
         night.Sheet(Looks.Lit, (u, v) => b.On(x + u * wide, y + v * high, z), 6, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 2.2f + (v - .35f) * (v - .35f) * 1.6f; return new(new Vector3(1, .92f, .84f) * bright * (.30f + .75f * Exp(-d * 3)), 1); });
@@ -101,9 +111,9 @@ internal sealed class Townhouse(int seed, Opening[] front)
             {
                 float px = ((k + u) / panels - .5f) * (Ken - .16f), py = (.52f - v) * drop, r = Sqrt(px * px + py * py); bool white = Mark switch
                 {
-                    0 => r is > .135f and < .165f || r < .09f && Abs(px) + Abs(py) < .10f, 1 => r is > .15f and < .175f || Abs(py + .10f - .9f * Abs(px)) < .018f && r < .14f, 2 => Enumerable.Range(0, 5).Any(q => { float a = q * Tau / 5 + PI / 2; return Pow(px - .078f * Cos(a), 2) + Pow(py - .078f * Sin(a), 2) < .0022f; }), 3 => Abs(px) < .15f && py < .085f && py > .045f || Abs(px) < .15f && py <= .045f && py > -.10f && Abs(px * 24 % 1) < .45f, _ => r < .16f && r > .02f && Sin(r * 88) > .1f
+                    0 => r is > .135f and < .165f || r < .09f && Abs(px) + Abs(py) < .10f, 1 => r is > .15f and < .175f || Abs(py + .10f - .9f * Abs(px)) < .018f && r < .14f, 2 => Enumerable.Range(0, 5).Any(q => { float a = q * Tau / 5 + PI / 2; return Pow(px - .078f * Cos(a), 2) + Pow(py - .078f * Sin(a), 2) < .0022f; }), 3 => Abs(px) < .15f && py < .085f && py > .045f || Abs(px) < .15f && py <= .045f && py > -.10f && (Abs(px * 30 % 1) < .5f || Abs(px) > .135f), _ => r < .16f && r > .02f && Sin(r * 88) > .1f
                 };
-                return white ? new(5, 4.6f, 4.0f, 1) : new(CurtainTint * (1.05f - .35f * v), 1);
+                return white ? new(Curtain == Looks.Plum ? new Vector3(3.3f, 8.2f, 4.9f) : Curtain == Looks.Persimmon ? new(1.4f, 4.4f, 15) : new(6.6f, 4.2f, 1.9f), 1) : new(CurtainTint * (1.05f - .35f * v), 1);
             });
         }
     }
@@ -117,7 +127,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
         {
             var b = Farmhouse.Front(-X + i * Ken, Z); Farmhouse.Fill(m, b, First - .02f, low, Wall == Looks.Lime, false, false); Farmhouse.Fill(m, b, high, Plate - .04f, Wall == Looks.Lime, false, false); foreach (float y in (float[])[low, high]) m.Timber(Looks.Cedar, b.On(0, y, .03f), b.On(Ken, y, .03f), .08f, .14f, Vector3.UnitY, new(.55f, .5f, .45f), .002f);
             if (Maker.Dice(seed * 9 + i, 406) < .22f) { for (int k = 0; k < 7; k++) m.Timber(Looks.Cedar, b.On(.19f + k * .238f, low, .03f), b.On(.19f + k * .238f, high, .03f), .232f, .02f, b.Along, new(.7f, .64f, .58f), .001f); continue; }
-            Glow(day, night, b, .06f, low + .03f, Ken - .12f, high - low - .06f, -.01f, Maker.Dice(seed * 9 + i, 407)); for (float q = .11f; q < Ken - .06f; q += .084f) m.Timber(Looks.Cedar, b.On(q, low, .05f), b.On(q, high, .05f), .040f, .036f, b.Along, new(.52f, .46f, .40f), .001f);
+            Glow(day, night, b, .06f, low + .03f, Ken - .12f, high - low - .06f, -.01f, Maker.Dice(seed * 9 + i, 407)); for (float q = .11f; q < Ken - .06f; q += Coarse ? .168f : .084f) m.Timber(Looks.Cedar, b.On(q, low, .05f), b.On(q, high, .05f), Coarse ? .08f : .040f, .036f, b.Along, new(.52f, .46f, .40f), .001f);
         }
     }
 
@@ -135,32 +145,42 @@ internal sealed class Townhouse(int seed, Opening[] front)
         foreach (int s in (int[])[-1, 1])
         {
             // Rafters, then boards, then four layers of split cedar.
-            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), .055f, .075f, Vector3.UnitX, new(.58f, .52f, .46f), .003f);
+            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), .055f, .075f, Vector3.UnitX, new(.58f, .52f, .46f), .0009f);
             m.Flat(Looks.Reed, new(-X - Side, y - .055f, 0), Vector3.UnitX * wide, new(0, -fall, s * run), new(0, -1, 0), new(2.2f, 2.0f, 1.8f), 6, 4);
-            Shingles(m, new(-X - Side, y, 0), Vector3.UnitX * wide, new(0, -fall, s * run), 2);
+            // Nobody walks behind the houses for long: the back of the roof is always laid in broad pieces.
+            bool all = Coarse; Coarse |= s < 0; Shingles(m, new(-X - Side, y, 0), Vector3.UnitX * wide, new(0, -fall, s * run), 2); Coarse = all;
             foreach (int e in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(e * (X + Side), y - .03f, 0), new(e * (X + Side), y - .03f - fall, s * run), .13f, .035f, new(0, 1, s * Pitch), new(.6f, .55f, .5f), .003f);
-            for (int i = 0; i < 4; i++) { float t = .10f + i * .26f; var a = new Vector3(-X - Side + .1f, y - fall * t + .06f, s * run * t); m.Timber(Looks.Cedar, a, a + Vector3.UnitX * (wide - .2f), .05f, .035f, new Vector3(0, -Pitch, s), new(.7f, .66f, .6f), .004f); for (float q = .35f; q < wide - .3f; q += .85f) Rock(m, a + new Vector3(q + .3f * Maker.Dice(seed * 3 + (int)(q * 9) + i * 50 + s, 409), .035f, -s * .10f), seed + (int)(q * 11) + i); }
+            for (int i = 0; i < 4; i++) { float t = .10f + i * .26f; var a = new Vector3(-X - Side + .1f, y - fall * t + .06f, s * run * t); m.Timber(Looks.Cedar, a, a + Vector3.UnitX * (wide - .2f), .05f, .035f, new Vector3(0, -Pitch, s), new(.7f, .66f, .6f), .004f); for (float q = .35f; q < wide - .3f; q += s < 0 ? 1.7f : .85f) Rock(m, a + new Vector3(q + .3f * Maker.Dice(seed * 3 + (int)(q * 9) + i * 50 + s, 409), .035f, -s * .10f), seed + (int)(q * 11) + i); }
         }
         m.Timber(Looks.Cedar, new(-X - Side - .05f, y + .05f, .11f), new(X + Side + .05f, y + .05f, .11f), .24f, .035f, new(0, -.42f, 1), new(.62f, .58f, .54f), .004f); m.Timber(Looks.Cedar, new(-X - Side - .05f, y + .05f, -.11f), new(X + Side + .05f, y + .05f, -.11f), .24f, .035f, new(0, -.42f, -1), new(.62f, .58f, .54f), .004f); m.Log(Looks.Bamboo, new(-X - Side, y + .12f, 0), new(X + Side, y + .12f, 0), .045f, .042f, default, null, .02f, 8);
     }
 
-    private static void Rock(Maker m, Vector3 at, int k) { float r = .10f + .09f * Maker.Dice(k, 410); m.Stone(Looks.Field, at + new Vector3(0, r * .22f, 0), new(r * 1.5f, r * .85f, r * 1.2f), k, .4f, null, 9); }
+    private void Rock(Maker m, Vector3 at, int k) { if (Coarse && k % 2 == 0) return; float r = .10f + .09f * Maker.Dice(k, 410); m.Stone(Looks.Field, at + new Vector3(0, r * .22f, 0), new(r * 1.5f, r * .85f, r * 1.2f), k, .4f, null, Coarse ? 5 : 8); }
 
     /// <summary>Split cedar, each piece by itself: silver, some curled up, a new one here and there.</summary>
-    private void Shingles(Maker m, Vector3 top, Vector3 along, Vector3 down, int part)
+    internal void Shingles(Maker m, Vector3 top, Vector3 along, Vector3 down, int part)
     {
-        float wide = along.Length(), run = down.Length(); var x = along / wide; var d = down / run; var up = Vector3.Normalize(Vector3.Cross(d, x)); if (up.Y < 0) up = -up; const float show = .185f; int rows = (int)(run / show), k = seed * 1000 + part * 377 + (down.Z < 0 ? 191 : 0);
+        float wide = along.Length(), run = down.Length(); var x = along / wide; var d = down / run; var up = Vector3.Normalize(Vector3.Cross(d, x)); if (up.Y < 0) up = -up; float show = Coarse ? .37f : .185f; int rows = (int)(run / show), k = seed * 1000 + part * 377 + (down.Z < 0 ? 191 : 0);
         for (int r = 0; r < rows; r++) for (float q = -.05f * Maker.Dice(k + r, 411); q < wide - .02f;)
         {
-            k++; float w = Min(.10f + .11f * Maker.Dice(k, 412), wide - q), low = (r + 1) * run / rows + .018f * (Maker.Dice(k, 413) - .5f), high = Max(0, low - show * 1.6f), curl = Maker.Dice(k, 414) > .93f ? .028f : .004f * Maker.Dice(k, 415); bool fresh = Maker.Dice(k, 416) > .985f;
+            k++; float w = Min((.10f + .11f * Maker.Dice(k, 412)) * (Coarse ? 5 : 1), wide - q), low = (r + 1) * run / rows + .018f * (Maker.Dice(k, 413) - .5f), high = Max(0, low - show * 1.6f), curl = Maker.Dice(k, 414) > .93f ? .028f : .004f * Maker.Dice(k, 415); bool fresh = Maker.Dice(k, 416) > .985f;
             var tone = fresh ? new(1.7f, 1.25f, .85f) : new Vector3(.86f, .84f, .82f) * (.62f + .62f * Maker.Dice(k, 417)); if (Maker.Dice(k, 418) > .9f) tone *= new Vector3(.75f, .82f, .66f);
             Shingle(m, top + x * Max(q, 0) + d * high + up * .012f, top + x * Max(q, 0) + d * low + up * (.034f + curl), x * (w - .005f - Min(q, 0) * -1), up, tone, k); q += w;
         }
     }
-    private static void Shingle(Maker m, Vector3 a, Vector3 b, Vector3 w, Vector3 up, Vector3 tone, int k)
+    private void Shingle(Maker m, Vector3 a, Vector3 b, Vector3 w, Vector3 up, Vector3 tone, int k)
     {
         float shift = Maker.Dice(k, 419) * 6, side = Maker.Dice(k, 420) * 4, l = Vector3.Distance(a, b), wide = w.Length(); var c = new Vector4(tone, 1); var dark = new Vector4(tone * .5f, 1); var way = Vector3.Normalize(b - a); var lip = -up * .016f;
-        m.Quad(Looks.Shingle, a, a + w, b + w, b, up, c, new(shift, side), new(shift, side + wide), new(shift + l, side + wide), new(shift + l, side)); m.Quad(Looks.Shingle, b, b + w, b + w + lip, b + lip, way, dark, new(shift, side), new(shift, side + wide), new(shift + .016f, side + wide), new(shift + .016f, side));
+        m.Quad(Looks.Shingle, a, a + w, b + w, b, up, c, new(shift, side), new(shift, side + wide), new(shift + l, side + wide), new(shift + l, side)); if (Coarse) return; m.Quad(Looks.Shingle, b, b + w, b + w + lip, b + lip, way, dark, new(shift, side), new(shift, side + wide), new(shift + .016f, side + wide), new(shift + .016f, side));
+    }
+
+    /// <summary>The same house for the shadow it throws: walls, posts and roofs, and nothing that is smaller than a hand.</summary>
+    public void Shade(Maker m)
+    {
+        float x = X, z = Z, low = -.1f, y = Plate + .16f + Z * Pitch, run = Z + Over, fall = run * Pitch, open = front.Contains(Opening.Shop) ? z - 1.72f : z; var up = new Vector3(0, Plate + .1f - low, 0); var all = Looks.Dark;
+        m.Flat(all, new(-x, low, -z), new(x * 2, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) { m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
+        for (int i = 0; i < front.Length; i++) if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
+        for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY);
     }
 
     // ---------------------------------------------------------------- what one bumps into
