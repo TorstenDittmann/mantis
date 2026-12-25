@@ -22,7 +22,7 @@ internal sealed class Aftermath
         if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); _limbs.Clear(); _burns.Clear(); }
         float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
         foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
-        _fires.RemoveWhere(_ => true); Feed(world, start, _seen); Blaze(world, sight); Spits(world, start, _seen); Fizz(world, start, _seen, sight); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); _fires.Advance(now); _fires.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
+        _fires.RemoveWhere(_ => true); Feed(world, start, _seen); Blaze(world, sight); Spits(world, start, _seen); Sheds(world, start, _seen); Fizz(world, start, _seen, sight); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); _fires.Advance(now); _fires.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now); _limbs.Draw(scene, now, Math.Clamp((-world.Air.Cold - 8) / 40, 0, 1));
     }
 
     /// <summary>All that a shot can leave, at one place, so that its shaders are there before the first shot. See Game.Looks.</summary>
@@ -170,6 +170,16 @@ internal sealed class Aftermath
             .. smokes ? (ImpactParticles[])[new(new() { Capacity = 2, Bursts = [new(0, 2)], Lifetime = new(.9f, 2.4f), Spread = .35f, Speed = new(.7f, 1.7f), Drag = .9f, Gravity = new(0, .7f, 0), Size = new(.12f * size, .26f * size), SizeCurve = new(.5f, 1.8f, 3.2f, 4.6f), Opacity = new(.25f, .62f, .30f, 0), StartColor = new(.75f, .62f, .62f), EndColor = new(.7f, .66f, .68f), Look = ParticleLook.Puff, Heat = new(.5f, .16f, .03f, 0), HeatColor = new(9, .6f, .35f), Erosion = 1, Billows = 1.6f, Translucency = .9f, SoftDistance = .2f })] : [],
         ]
     };
+    // A lump of ice loses snow and crumbs while it flies, so that one sees from where it came.
+    private static readonly ImpactEffect Crumbs = new() { Particles = [new(Jet(Gas(1, .07f, 3.5f, White, .8f, 1.6f, .5f, .16f))), new(Grains(3, .009f, new(.7f, .8f, .88f), 1.8f, .8f, float.NaN, .7f))] };
+    private void Sheds(World world, float start, int seen)
+    {
+        foreach (var it in world.Fray.Missiles)
+        {
+            if (it.Kind != "block") continue; int back = Math.Min(world.Time - seen - 1, Math.Min(24, it.Age));
+            for (int t = world.Tick - back; t <= world.Tick; t++) { if (t % 2 != 0) continue; float ago = (world.Tick - t) / 60f; Set(start - ago, it.At - it.Speed * ago - new Vector3(0, 4.9f * ago * ago, 0), it.Speed, Crumbs); }
+        }
+    }
     // Flares spit where they lie or stick, and leave a trail where they fly.
     private void Spits(World world, float start, int seen)
     {
