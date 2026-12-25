@@ -1,5 +1,65 @@
 [
  {
+  "id": "958aa46a",
+  "who": "?",
+  "says": "They fly all mixed up. I cannot tell which ones are ours.",
+  "text": "“They fly all mixed up,” says Fuki. “I cannot tell which ones are ours.” She does not try for long."
+ },
+ {
+  "id": "e0dac12f",
+  "who": "?",
+  "says": "I stayed last night. For the first time I did not have to count them.",
+  "text": "“I stayed last night,” says Fuki. “For the first time I did not have to count them.”"
+ },
+ {
+  "id": "42700be5",
+  "who": "?",
+  "says": "It was dark here last night. Forty years I have asked for them to rest. I did not ask for that.",
+  "text": "“It was dark here last night,” says Fuki. “Forty years I have asked for them to rest. I did not ask for that.”"
+ },
+ {
+  "id": "2d3379ea",
+  "who": "?",
+  "says": "One side is gone. Which one? No. Do not tell me.",
+  "text": "“One side is gone,” says Fuki. “Which one? No. Do not tell me.”"
+ },
+ {
+  "id": "388499a5",
+  "who": "?",
+  "says": "Now one side stands there alone. Somebody has to tell them too.",
+  "text": "“Now one side stands there alone,” says Fuki. “Somebody has to tell them too.”"
+ },
+ {
+  "id": "fb82b746",
+  "who": "?",
+  "says": "So that is where it was. Hang it up. But wait for the night. By day there is nobody here who could hear it.",
+  "text": "“So that is where it was,” says Fuki. “Hang it up. But wait for the night. By day there is nobody here who could hear it.”"
+ },
+ {
+  "id": "55b476f9",
+  "who": "?",
+  "says": "Both generals did the same thing on the same morning. They cut the gong down and sank it. A man who cannot be called back fights better.",
+  "text": "“Both generals did the same thing on the same morning,” says Fuki. “They cut the gong down and sank it. A man who cannot be called back fights better.”"
+ },
+ {
+  "id": "93ba227e",
+  "who": "?",
+  "says": "Walk slowly when it is dark. They look at your hand, not at your face.",
+  "text": "“Walk slowly when it is dark,” says Fuki. “They look at your hand, not at your face.”"
+ },
+ {
+  "id": "b201e7d2",
+  "who": "?",
+  "says": "Five here and three there. We used to come on two different days. Now I set up the lanterns for both sides.",
+  "text": "“Five here and three there,” says Fuki. “We used to come on two different days. Now I set up the lanterns for both sides.”"
+ },
+ {
+  "id": "0aae4310",
+  "who": "?",
+  "says": "A drum means forward. A gong means home. We heard only the drum.",
+  "text": "“A drum means forward. A gong means home. We heard only the drum.”"
+ },
+ {
   "id": "bc88d3b7",
   "who": "ferryman",
   "says": "Thirty years. I thought it was the wood.",
@@ -1177,10 +1237,118 @@
   "text": "“Watch the sea. Never look at us.”"
  },
  {
+  "id": "1f9636cd",
+  "who": "?",
+  "says": "Not yet.",
+  "text": "It is exactly as long as you are. At the bottom lies a charm, and in the earth beside it stands, written with a finger: “Not yet.”"
+ },
+ {
+  "id": "b64631da",
+  "who": "?",
+  "says": "Plant something in them.",
+  "text": "“Plant something in them.”"
+ },
+ {
+  "id": "20d07a3b",
+  "who": "?",
+  "says": "Something that comes up again. They have the right depth.",
+  "text": "“Something that comes up again,” says the gravedigger. He looks down the rows for a long time. “They have the right depth,” he says."
+ },
+ {
+  "id": "1225a413",
+  "who": "?",
+  "says": "Dig one for me too.",
+  "text": "“Dig one for me too.”"
+ },
+ {
+  "id": "de84b7a7",
+  "who": "?",
+  "says": "Come by again.",
+  "text": "He measures you with his eyes, once from top to bottom, as a tailor does. “Come by again,” says the gravedigger."
+ },
+ {
+  "id": "0441e9fc",
+  "who": "?",
+  "says": "Cherries. Or plums. No, cherries.",
+  "text": "“Cherries,” says the gravedigger. “Or plums. No, cherries.”"
+ },
+ {
+  "id": "05b19bbf",
+  "who": "?",
+  "says": "It takes me a day. For you a day and a little.",
+  "text": "“It takes me a day,” he says. “For you a day and a little.”"
+ },
+ {
+  "id": "12d38a40",
+  "who": "?",
+  "says": "Try whether it fits. Then you do not have to come back.",
+  "text": "“Try whether it fits,” says the gravedigger. “Then you do not have to come back.”"
+ },
+ {
+  "id": "24ec687d",
+  "who": "?",
+  "says": "Forty years I dug, and it was all in the wrong order. First the hole. Then the tree. I only never got further than the hole.",
+  "text": "“Forty years I dug, and it was all in the wrong order,” says the gravedigger. “First the hole. Then the tree. I only never got further than the hole.”"
+ },
+ {
+  "id": "ce79a714",
+  "who": "?",
+  "says": "One for everybody in Tokowa. I counted them forty years ago. When it comes again nobody will have time to dig.",
+  "text": "“One for everybody in Tokowa,” says the gravedigger. “I counted them forty years ago. When it comes again nobody will have time to dig.”"
+ },
+ {
+  "id": "e1f687f6",
+  "who": "?",
+  "says": "When a child is born I dig one more. When somebody dies I am told that the family has a place of its own.",
+  "text": "“When a child is born I dig one more. When somebody dies I am told that the family has a place of its own.”"
+ },
+ {
+  "id": "59378e85",
+  "who": "?",
+  "says": "I have not had work in forty years. One can also call that good work.",
+  "text": "“I have not had work in forty years,” he says. “One can also call that good work.”"
+ },
+ {
   "id": "827ee890",
   "who": "-",
   "says": "When it snows, one hand on the rope. Never let go to look who is behind you.",
   "text": "“When it snows, one hand on the rope. Never let go to look who is behind you.”"
+ },
+ {
+  "id": "a26ff836",
+  "who": "?",
+  "says": "Go on ahead. I am only resting.",
+  "text": "“Go on ahead. I am only resting.” It is your teacher's voice, and it is young. Nobody ever told you who went on ahead."
+ },
+ {
+  "id": "a3ae9d12",
+  "who": "?",
+  "says": "Where are you?",
+  "text": "“Where are you?” It is your voice, and it is old."
+ },
+ {
+  "id": "028689b4",
+  "who": "?",
+  "says": "I am still here.",
+  "text": "“I am still here.” It is your voice, and it is old."
+ },
+ {
+  "id": "8e6a08b1",
+  "who": "?",
+  "says": "I am still here.",
+  "text": "“I am still here.”"
+ },
+ {
+  "id": "4a210de3",
+  "who": "?",
+  "says": "Where are you?",
+  "text": "“Where are you?”"
+ },
+ {
+  "id": "0fb4d72d",
+  "who": "?",
+  "says": "Quiet. Now it is listening.",
+  "text": "“Quiet. Now it is listening,” somebody whispers, as small as this stem is low. The stopper is still wet."
  },
  {
   "id": "7c6b0dca",
@@ -1304,6 +1472,66 @@
   "says": "The oldest tree has known him longest. But trees do not talk to priests.",
   "text": "“The oldest tree has known him longest,” he says. “But trees do not talk to priests.”",
   "how": "quiet, friendly, wry"
+ },
+ {
+  "id": "fe916f76",
+  "who": "?",
+  "says": "Finished.",
+  "text": "One word, lower than the first notch and as grey as the wood. “Finished.” It is the same knife."
+ },
+ {
+  "id": "16d6eeec",
+  "who": "?",
+  "says": "You are finished. You cut it yourself.",
+  "text": "“You are finished. You cut it yourself.”"
+ },
+ {
+  "id": "ebbd1c53",
+  "who": "?",
+  "says": "Then I must hurry. It is nearly ripe.",
+  "text": "He straightens up, and that takes a while. He looks at the hill as if somebody had just put it there. “Then I must hurry,” he says. “It is nearly ripe.”"
+ },
+ {
+  "id": "6220876c",
+  "who": "?",
+  "says": "Go home, old man.",
+  "text": "“Go home, old man.”"
+ },
+ {
+  "id": "63e8cbc9",
+  "who": "?",
+  "says": "Home.",
+  "text": "“Home,” he says, like the name of a field that belongs to somebody else. He leaves the seedlings where they are."
+ },
+ {
+  "id": "0317dfdd",
+  "who": "?",
+  "says": "Nearly ripe.",
+  "text": "“Nearly ripe,” says the farmer."
+ },
+ {
+  "id": "da309c9e",
+  "who": "?",
+  "says": "I kept planting. It never occurred to me to look up.",
+  "text": "“I kept planting,” he says. “It never occurred to me to look up.”"
+ },
+ {
+  "id": "f045e8b9",
+  "who": "?",
+  "says": "Only this one. All the others are planted. When this one is done, I can rest.",
+  "text": "“Only this one,” says the farmer. “All the others are planted. When this one is done, I can rest.”"
+ },
+ {
+  "id": "3a0a2924",
+  "who": "?",
+  "says": "Every morning it is empty again. The herons, I think.",
+  "text": "“Every morning it is empty again,” he says. “The herons, I think.”"
+ },
+ {
+  "id": "c936f14c",
+  "who": "?",
+  "says": "I will know when I am finished. I will write it down.",
+  "text": "“I will know when I am finished,” he says. “I will write it down.”"
  },
  {
   "id": "1b92216b",
@@ -4043,6 +4271,60 @@
   "who": "-",
   "says": "The wind",
   "text": "Write on the strip: “The wind”"
+ },
+ {
+  "id": "dcee3c6e",
+  "who": "?",
+  "says": "You walked far. Rest your feet.",
+  "text": "“You walked far,” says a lady behind the paper. “Rest your feet.”"
+ },
+ {
+  "id": "5b3db21e",
+  "who": "?",
+  "says": "So few people come through the valley now.",
+  "text": "“So few people come through the valley now.”"
+ },
+ {
+  "id": "d5407026",
+  "who": "?",
+  "says": "You have strong feet. My girls have such soft hands.",
+  "text": "“You have strong feet. My girls have such soft hands.”"
+ },
+ {
+  "id": "3457336a",
+  "who": "?",
+  "says": "Stay.",
+  "text": "“Stay,” says the lady."
+ },
+ {
+  "id": "dbc9652c",
+  "who": "?",
+  "says": "Is it still spring? I had only seven skeins left.",
+  "text": "“Is it still spring?” asks the girl. “I had only seven skeins left.”"
+ },
+ {
+  "id": "c5f89564",
+  "who": "?",
+  "says": "Do not cut. She feels it when one cuts.",
+  "text": "“Do not cut,” whispers the girl. “She feels it when one cuts.”"
+ },
+ {
+  "id": "add9f1f7",
+  "who": "?",
+  "says": "My sandals. They stand the wrong way round.",
+  "text": "“My sandals,” says the girl. “They stand the wrong way round.”"
+ },
+ {
+  "id": "66cfb233",
+  "who": "?",
+  "says": "Mother, the work is light and the lady is kind. I will write more when my hands are free.",
+  "text": "A sleeping robe, and a letter in its sleeve: “Mother, the work is light and the lady is kind. I will write more when my hands are free.”"
+ },
+ {
+  "id": "c3e2131d",
+  "who": "?",
+  "says": "Mother.",
+  "text": "A sleeping robe, folded. In its sleeve lies a letter that has only a beginning: “Mother,”."
  },
  {
   "id": "c098c8e6",
