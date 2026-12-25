@@ -112,7 +112,9 @@ internal sealed class World
         Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
-        chapter.Set(this); Start(beat);
+        // Places that are laid behind a page come first, and so does what they put off. People and the story need the ground.
+        if (now) { chapter.Set(this); Start(beat); return; } var level = Level; level.Later.Enqueue(Begin);
+        void Begin() { if (level.Later.Count > 0) { level.Later.Enqueue(Begin); return; } Hero.Place(this, beat.Feet, beat.Yaw); chapter.Set(this); Start(beat); }
     }
 
     private int _began;

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -66,9 +67,20 @@ internal sealed class Pages
     }
 
     /// <summary>What stands below the photographs, or where they should be.</summary>
+    // Four corners are glued in for a print that never came.
+    private static void Empty(Sheet sheet)
+    {
+        const float x = 600, y = 760, w = 330, h = 222, side = 92, lean = .03f; Vector2 At(float a, float b) => new(x + a + b * lean, y + b - a * lean);
+        foreach (var (u, v) in ((float, float)[])[(-1, -1), (1, -1), (1, 1), (-1, 1)])
+        {
+            Vector2 tip = At(u * w, v * h), along = At(u * (w - side), v * h), down = At(u * w, v * (h - side)); sheet.Line([tip, along, down, tip], 4, strong: .9f, pace: 0, shake: 1);
+            for (int k = 1; k < 12; k++) sheet.Line([Vector2.Lerp(tip, along, k / 12f), Vector2.Lerp(tip, down, k / 12f)], 5, strong: .55f, pace: 0, shake: 1);
+        }
+        sheet.Write("None of these came out.", Hand, 110, y + h + 50, 50, 980, strong: .9f, pace: 0, align: TextAlign.Center, slope: -.02f);
+    }
     private static void Plates(Sheet sheet, int mask)
     {
-        Head(sheet, true); if (mask == 0) { sheet.Write("None of the plates came out.", Hand, 110, 860, 54, 980, strong: .9f, pace: 0, align: TextAlign.Center, slope: -.006f); return; }
+        Head(sheet, true); if (mask == 0) { Empty(sheet); return; }
         for (int i = 0; i < Album.Plates.Length; i++) if ((mask & 1 << i) != 0) { var (at, _) = Album.Spot(i); sheet.Write(Album.Plates[i].Note, Hand, at.X * Sheet.Wide - 420, at.Y * Sheet.Tall + 240, 40, 840, strong: .9f, pace: 0, align: TextAlign.Center, slope: -.005f); }
     }
 

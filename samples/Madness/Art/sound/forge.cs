@@ -14,6 +14,7 @@
 #:include Radio.cs
 #:include Beasts.cs
 #:include Things.cs
+#:include Boats.cs
 #:include Tongue.cs
 #:include Night.cs
 #:include Walls.cs
@@ -26,7 +27,7 @@ using System.Text.Json.Nodes;
 
 string here = Path.GetDirectoryName(Here())!, folder = Path.Combine(here, "ogg"); if (args.Length == 0) { Console.Error.WriteLine("Name the folder with the recordings."); return 1; }
 Tapes.Folder = args[0]; var book = new Book(folder, args[1..]);
-Ground.Make(book); Air.Make(book); Guns.Make(book); Pipes.Make(book); Beasts.Make(book); Things.Make(book); Night.Make(book); Walls.Make(book); Score.Make(book); Tongue.Make(book); Speech.Make(book, here); Speech.Cries(book, here); book.Run(); if (args.Length == 1) Console.WriteLine($"{Tapes.Used.Count} recordings used."); 
+Ground.Make(book); Air.Make(book); Guns.Make(book); Pipes.Make(book); Beasts.Make(book); Things.Make(book); Boats.Make(book); Night.Make(book); Walls.Make(book); Score.Make(book); Tongue.Make(book); Speech.Make(book, here); Speech.Cries(book, here); book.Run(); if (args.Length == 1) Console.WriteLine($"{Tapes.Used.Count} recordings used."); 
 
 // Everything in the folder goes into the recipe. Long ones are read while they play.
 var sounds = new JsonObject();

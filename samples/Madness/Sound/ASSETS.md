@@ -7,9 +7,11 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [bigbottle2](https://freesound.org/s/31627/) | UncleSigmund |
 | [bigbottle6](https://freesound.org/s/31629/) | UncleSigmund |
 | [whislingwind](https://freesound.org/s/45642/) | stomachache |
+| [MAR FUERTE OMAN](https://freesound.org/s/49301/) | domingus |
 | [stone1](https://freesound.org/s/52603/) | novino |
 | [Lion loud](https://freesound.org/s/69570/) | Bidone |
 | [washcloth](https://freesound.org/s/98155/) | sagetyrtle |
+| [shipcreaks2](https://freesound.org/s/113362/) | deleted\_user\_1371021 |
 | [bicycle pump](https://freesound.org/s/124035/) | Sempoo |
 | [Leather](https://freesound.org/s/127555/) | romulofs |
 | [StormKloud Sled Dogs](https://freesound.org/s/128240/) | be-steele |
@@ -54,8 +56,23 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Didgeridoo](https://freesound.org/s/272165/) | dethrok |
 | [Rope Knots - Nudos Cuerda](https://freesound.org/s/273530/) | Raulitoto |
 | [Sea waves in a cave](https://freesound.org/s/279048/) | Eelke |
+| [Water Paddle heavy 028](https://freesound.org/s/316567/) | EpicWizard |
+| [Water Paddle heavy 027](https://freesound.org/s/316568/) | EpicWizard |
+| [Water Paddle heavy 026](https://freesound.org/s/316569/) | EpicWizard |
+| [Water Paddle impact 001](https://freesound.org/s/316572/) | EpicWizard |
+| [Water Paddle heavy 029](https://freesound.org/s/316574/) | EpicWizard |
+| [Water Paddle soft 021](https://freesound.org/s/316577/) | EpicWizard |
+| [Water Paddle soft 022](https://freesound.org/s/316578/) | EpicWizard |
+| [Water Paddle med 015](https://freesound.org/s/316581/) | EpicWizard |
+| [Water Paddle soft 020](https://freesound.org/s/316584/) | EpicWizard |
+| [Water Paddle med 005](https://freesound.org/s/316588/) | EpicWizard |
+| [Water Paddle med 003](https://freesound.org/s/316590/) | EpicWizard |
+| [Water Paddle med 011](https://freesound.org/s/316592/) | EpicWizard |
+| [Water Paddle med 007](https://freesound.org/s/316594/) | EpicWizard |
+| [Water Paddle soft 024](https://freesound.org/s/316597/) | EpicWizard |
 | [small-shot-glass-breaking](https://freesound.org/s/320167/) | joshs |
 | [Rough Breathing](https://freesound.org/s/320258/) | nicktermer |
+| [jump into water splash sound](https://freesound.org/s/320330/) | NIkhill Kumar |
 | [sandfall4](https://freesound.org/s/326300/) | Wagna |
 | [Cloth Flapping On A Clothesline Thickly](https://freesound.org/s/330638/) | leonelmail |
 | [Hammering rock](https://freesound.org/s/332163/) | ivolipa |
@@ -63,6 +80,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Steel Disk Scraping Concrete Fast 3](https://freesound.org/s/340499/) | mickyman5000 |
 | [Gunshot in a big hallway](https://freesound.org/s/343435/) | simenfo1 |
 | [cat hiss yowl](https://freesound.org/s/346310/) | taure |
+| [JM FX Fireball 02](https://freesound.org/s/346917/) | Julien Matthey |
 | [ROAD FLARE](https://freesound.org/s/348766/) | frankelmedico |
 | [road flare ignite burns](https://freesound.org/s/348767/) | frankelmedico |
 | [Bubbling Mud with Steam](https://freesound.org/s/352904/) | ProductionNow |
@@ -76,8 +94,10 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [kHz V](https://freesound.org/s/387110/) | blackvomit |
 | [PAGES TURNING](https://freesound.org/s/388782/) | ThatMisfit |
 | [Tearing Cotton Cloth](https://freesound.org/s/389805/) | krnash |
+| [Whip Crack Swish](https://freesound.org/s/394099/) | deleted\_user\_6479820 |
 | [Drops in the small cave](https://freesound.org/s/402929/) | Selector |
 | [Dog Growl - Beast / Creature](https://freesound.org/s/404920/) | coldvet |
+| [water - ice - cooler - dropping a chunk of ice into cooler 08](https://freesound.org/s/406074/) | Anthousai |
 | [Fumfumfum whistled](https://freesound.org/s/413381/) | jperezjacome |
 | [Swinging staff whoosh (strong) 10](https://freesound.org/s/422512/) | Nightflame |
 | [Breaking ice](https://freesound.org/s/422621/) | Aurelon |
@@ -94,6 +114,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [G07-06 B-17 4 Engine Prop Ambience](https://freesound.org/s/437850/) | craigsmith |
 | [G07-07 4 Engine Prop Starts](https://freesound.org/s/437851/) | craigsmith |
 | [G12-05-Camel Grunt](https://freesound.org/s/437937/) | craigsmith |
+| [G12-28-Seal Bark](https://freesound.org/s/437960/) | craigsmith |
 | [G35-06-Low Rifle Shots](https://freesound.org/s/438570/) | craigsmith |
 | [G53-16-Water Drip](https://freesound.org/s/438826/) | craigsmith |
 | [G54-27-Oars Rowing](https://freesound.org/s/438846/) | craigsmith |
@@ -110,6 +131,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Opening the sarcophagus](https://freesound.org/s/457529/) | Breviceps |
 | [MaleDeepGrunt2](https://freesound.org/s/464678/) | BranndyBottle |
 | [big stone door suddenly slamming shut](https://freesound.org/s/465807/) | PaceSmith |
+| [Watersplash](https://freesound.org/s/469608/) | Sheyvan |
 | [Male Heavy Breathing](https://freesound.org/s/474647/) | fadyhaddad |
 | [Big dynamite explosion in an open mine (Chile)](https://freesound.org/s/475780/) | felix.blume |
 | [R30-13-Lighting Gas Torch and Rising Hiss](https://freesound.org/s/479301/) | craigsmith |
@@ -149,6 +171,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [wet plastic hit](https://freesound.org/s/532139/) | j1987 |
 | [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA |
 | [GruntF](https://freesound.org/s/536750/) | egomassive |
+| [wood crackling-7](https://freesound.org/s/537424/) | wavecal22 |
 | [Weapon Revolver DryFire Mono](https://freesound.org/s/540066/) | Nox\_Sound |
 | [Handheld Hacksaw](https://freesound.org/s/540143/) | aidansamuel |
 | [Tentacle Slime Sounds](https://freesound.org/s/540301/) | bicyclemark |
@@ -173,11 +196,21 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [scratching a scalpel](https://freesound.org/s/559697/) | juanpabloagredo |
 | [20180315 Rock grinding](https://freesound.org/s/565110/) | cabled\_mess |
 | [20180327 Bellows](https://freesound.org/s/567083/) | cabled\_mess |
+| [Wood Break Planks Single 1](https://freesound.org/s/569458/) | Sheyvan |
+| [Wood Break Planks Single 6](https://freesound.org/s/569463/) | Sheyvan |
 | [Stone Impact Rubble Debris 6](https://freesound.org/s/569502/) | Sheyvan |
 | [Stone Impact Rubble Debris 7](https://freesound.org/s/569503/) | Sheyvan |
 | [Stone Impact Rubble Debris 11](https://freesound.org/s/569507/) | Sheyvan |
 | [Tent Fabric Flapping in Wind Ambient](https://freesound.org/s/569537/) | bmacphail |
 | [Tent Fabric Blow in Heavy Wind](https://freesound.org/s/569539/) | bmacphail |
+| [Wood Break Planks Multiple 2](https://freesound.org/s/569687/) | Sheyvan |
+| [Wood Break Planks Multiple 3](https://freesound.org/s/569688/) | Sheyvan |
+| [Wood Break Planks Multiple 5](https://freesound.org/s/569690/) | Sheyvan |
+| [Wood Break Planks Multiple 6](https://freesound.org/s/569691/) | Sheyvan |
+| [Wood Impact Multiple Planks 1 1](https://freesound.org/s/569706/) | Sheyvan |
+| [Wood Impact Multiple Planks 1 4](https://freesound.org/s/569709/) | Sheyvan |
+| [Wood Impact Multiple Planks 1 8](https://freesound.org/s/569713/) | Sheyvan |
+| [Wood Impact Multiple Planks 1 12](https://freesound.org/s/569717/) | Sheyvan |
 | [Gravel Stone Dirt Debris Falling Small 1 5](https://freesound.org/s/569738/) | Sheyvan |
 | [Gravel Stone Dirt Debris Falling Small 1 6](https://freesound.org/s/569739/) | Sheyvan |
 | [Gravel Stone Dirt Debris Falling Small 1 7](https://freesound.org/s/569740/) | Sheyvan |
