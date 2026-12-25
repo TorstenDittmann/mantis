@@ -75,16 +75,21 @@ internal sealed class Wake : Hunt
     {
         var n = Of(w); var c = n.Chiyo = new("chiyo", 0, 0, true); n.Lit = true; var (at, on) = Eighth.Value; var spot = Ground.On(at + Scale(on, -.9f) - Scale(Right(on), .35f));
         c.Feet = c.Before = spot; c.Look = at; c.Ahead = Unit(Flat(at - spot)); var beside = Ground.On(spot - Scale(Right(on), .85f) - Scale(on, .2f)); int t = 0;
-        // The dog is there first. She has not looked up before it breathes on her hand.
-        yield return () => Far(w.Hunter.Feet, spot) < 27; w.Dog.Visit(beside, spot);
-        yield return () => { if (w.Dog.Visits) return true; w.Dog.Visit(beside, spot); return ++t > 700; };
-        c.Look = beside; t = 0; yield return () => ++t > 40; w.Dog.Visit(beside, spot, true); w.Cue("pant", beside, .6f);
-        t = 0; yield return () => ++t > 80 && Far(w.Hunter.Feet, spot) < 6.5f; c.Look = w.Hunter.Feet; w.Speak("“You have a dog,” she says. “Then you are not one.”", 260);
-        t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 330; }; w.Speak("“They are burying you just now. That is the smoke.”", 260);
-        t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 300; }; c.Sits = false; w.Speak("“Is it dead?”", 100000); n.Asked = true;
-        // Whoever goes on without a word has answered too.
-        yield return () => { c.Look = w.Hunter.Feet; if (n.Answer == "" && Far(w.Hunter.Feet, spot) > 15) Answer(w, "silent"); return n.Answer != ""; };
-        t = 0; yield return () => ++t > 330; c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("blow", at, 1); w.Dog.Leave();
+        // Whoever has answered, stopped there and comes back is not asked a second time.
+        n.Answer = w.Fact("wake.told"); if (n.Answer != "") c.Sits = false; else
+        {
+            // The dog is there first. She has not looked up before it breathes on her hand.
+            yield return () => Far(w.Hunter.Feet, spot) < 27; w.Dog.Visit(beside, spot);
+            yield return () => { if (w.Dog.Visits) return true; w.Dog.Visit(beside, spot); return ++t > 700; };
+            c.Look = beside; t = 0; yield return () => ++t > 40; w.Dog.Visit(beside, spot, true); w.Cue("pant", beside, .6f);
+            t = 0; yield return () => ++t > 80 && Far(w.Hunter.Feet, spot) < 6.5f; c.Look = w.Hunter.Feet; w.Speak("“You have a dog,” she says. “Then you are not one.”", 260);
+            t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 330; }; w.Speak("“They are burying you just now. That is the smoke.”", 260);
+            t = 0; yield return () => { c.Look = w.Hunter.Feet; return ++t > 300; }; c.Sits = false; w.Speak("“Is it dead?”", 100000); n.Asked = true;
+            // Whoever goes on without a word has answered too.
+            yield return () => { c.Look = w.Hunter.Feet; if (n.Answer == "" && Far(w.Hunter.Feet, spot) > 15) Answer(w, "silent"); return n.Answer != ""; };
+            t = 0; yield return () => ++t > 330;
+        }
+        c.Look = at; t = 0; yield return () => ++t > 70; n.Lit = false; w.Cue("blow", at, 1); w.Dog.Leave();
         t = 0; yield return () => ++t > 80; c.Look = w.Hunter.Feet; if (Far(w.Hunter.Feet, spot) < 12) w.Speak("“I can not come in with you,” she says. “I am supposed to be crying.”", 300);
         t = 0; yield return () => { if (Far(w.Hunter.Feet, spot) < 8) c.Look = w.Hunter.Feet; return Far(w.Hunter.Feet, spot) > 22; };
     }
@@ -170,21 +175,30 @@ internal sealed class Wake : Hunt
         var n = Of(w); n.Guests = Everybody(); n.Street = Uninvited(); foreach (var g in n.Street) { g.Feet = g.Before = On(g.U, g.V); g.Look = On(2, 0); g.Ahead = Scale(Along, -1); } foreach (var g in n.Guests) { g.Feet = g.Before = On(g.U, g.V); g.Look = Table(g); g.Ahead = Unit(Flat(g.Look - g.Feet)); }
         // "hunt:wake:wake:home" is for pictures of the end: everybody goes home at once.
         if (Show.Stage?.StartsWith("hunt:wake:wake:home") == true) { foreach (var g in n.Guests.Concat(n.Street)) { Leave(g); Leaving(w).Add(g); } n.Guests = []; n.Street = []; yield return () => false; }
-        yield return () => n.Quiet >= 0 || Far(w.Hunter.Feet, On(0, 0)) < 13;
-        w.Dog.Visit(On(-7.4f, -.6f), On(0, 0));
-        yield return () => n.Quiet >= 0; w.Speak("", 0); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
-        // Nobody says anything, and neither does the game. That is the whole scene.
-        yield return () => n.Ticks > n.Quiet + 430; var c = n.Chiyo = new("chiyo", 0, 0, false); c.Feet = c.Before = On(-15, .4f); c.Goal = On(-5.2f, .3f); int t = 0;
-        yield return () => { c.Look = On(4, 0); return ++t > 720 || Far(c.Feet, c.Goal!.Value) < .5f; };
-        string told = w.Fact("wake.told"); foreach (var g in n.Guests) g.Look = c.Feet;
-        w.Speak(told switch { "killed" => "“It is dead,” says Chiyo. “I asked.”", "bound" => "“It is in there,” says Chiyo. “In the paper, on the back.”", "settled" => "“It is alive,” says Chiyo. “And the hunter came back all the same.”", _ => "“I asked,” says Chiyo. “I got no answer.”" }, 270);
-        t = 0; yield return () => ++t > 300; foreach (var g in n.Guests) g.Look = w.Hunter.Feet; Turned(w, n, told);
-        t = 0; yield return () => ++t > 330; var old = n.Guests.First(g => g.Id == "oyuki");
-        if (w.Fact("wake.lie") != "") { old.Goal = w.Hunter.Feet - Scale(w.Hunter.Ahead, 1.3f); t = 0; yield return () => ++t > 420 || Far(old.Feet, w.Hunter.Feet) < 1.9f; old.Goal = null; old.Look = w.Hunter.Feet; w.Speak("“That is not what I saw,” says Oyuki.", 300); t = 0; yield return () => ++t > 340; }
-        var head = n.Guests.First(g => g.Id == "tadasuke"); if (Far(head.Feet, w.Hunter.Feet) > 3) { head.Goal = w.Hunter.Feet + Scale(Unit(Flat(head.Feet - w.Hunter.Feet)), 1.9f); t = 0; yield return () => ++t > 500 || Far(head.Feet, w.Hunter.Feet) < 2.4f; head.Goal = null; }
-        head.Look = w.Hunter.Feet; w.Speak("“We have already eaten,” says the headman. “All forty mon of it.”", 100000); n.Ask = n.Ticks;
-        yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
-        t = 0; yield return () => ++t > 420; if (n.Answer == "eighth") { foreach (var g in n.Guests) g.Look = Table(g); n.Guests.First(g => g.Id == "suma").Look = w.Hunter.Feet; }
+        // Whoever stopped after the pay comes back to the same tables. Nobody pays twice, and what has been asked stays asked.
+        int t = 0; if (w.Fact("wake.pay") is var pay && pay != "")
+        {
+            n.Answer = pay; n.Quiet = n.Ticks; n.Left = Math.Max(0, 4 - n.Guests.Count(g => w.Fact("asked." + g.Id) != "")); foreach (var g in n.Guests) g.Saw = 0;
+            n.Chiyo = new("chiyo", 0, 0, false) { Feet = On(-5.2f, .3f), Before = On(-5.2f, .3f), Look = On(4, 0) }; yield return () => ++t > 60;
+        }
+        else
+        {
+            yield return () => n.Quiet >= 0 || Far(w.Hunter.Feet, On(0, 0)) < 13;
+            w.Dog.Visit(On(-7.4f, -.6f), On(0, 0));
+            yield return () => n.Quiet >= 0; w.Speak("", 0); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
+            // Nobody says anything, and neither does the game. That is the whole scene.
+            yield return () => n.Ticks > n.Quiet + 430; var c = n.Chiyo = new("chiyo", 0, 0, false); c.Feet = c.Before = On(-15, .4f); c.Goal = On(-5.2f, .3f); t = 0;
+            yield return () => { c.Look = On(4, 0); return ++t > 720 || Far(c.Feet, c.Goal!.Value) < .5f; };
+            string told = w.Fact("wake.told"); foreach (var g in n.Guests) g.Look = c.Feet;
+            w.Speak(told switch { "killed" => "“It is dead,” says Chiyo. “I asked.”", "bound" => "“It is in there,” says Chiyo. “In the paper, on the back.”", "settled" => "“It is alive,” says Chiyo. “And the hunter came back all the same.”", _ => "“I asked,” says Chiyo. “I got no answer.”" }, 270);
+            t = 0; yield return () => ++t > 300; foreach (var g in n.Guests) g.Look = w.Hunter.Feet; Turned(w, n, told);
+            t = 0; yield return () => ++t > 330; var old = n.Guests.First(g => g.Id == "oyuki");
+            if (w.Fact("wake.lie") != "") { old.Goal = w.Hunter.Feet - Scale(w.Hunter.Ahead, 1.3f); t = 0; yield return () => ++t > 420 || Far(old.Feet, w.Hunter.Feet) < 1.9f; old.Goal = null; old.Look = w.Hunter.Feet; w.Speak("“That is not what I saw,” says Oyuki.", 300); t = 0; yield return () => ++t > 340; }
+            var head = n.Guests.First(g => g.Id == "tadasuke"); if (Far(head.Feet, w.Hunter.Feet) > 3) { head.Goal = w.Hunter.Feet + Scale(Unit(Flat(head.Feet - w.Hunter.Feet)), 1.9f); t = 0; yield return () => ++t > 500 || Far(head.Feet, w.Hunter.Feet) < 2.4f; head.Goal = null; }
+            head.Look = w.Hunter.Feet; w.Speak("“We have already eaten,” says the headman. “All forty mon of it.”", 100000); n.Ask = n.Ticks;
+            yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
+            t = 0; yield return () => ++t > 420; if (n.Answer == "eighth") { foreach (var g in n.Guests) g.Look = Table(g); n.Guests.First(g => g.Id == "suma").Look = w.Hunter.Feet; }
+        }
         t = 0; yield return () => ++t > 160; bool near = Far(w.Hunter.Feet, On(0, 0)) < 16; if (near) w.Speak("“The miller sat here all night,” says the woman with the jug. “He asked me twice what you cost.”", 340);
         // They want to go home, and nobody gets up first. Until then one can ask them, and four answers are all that one gets.
         if (near)

@@ -23,7 +23,7 @@ internal sealed class Onward(ProjectGame game)
         if (w.Chapter != Chapter.Free || w.Rival != null || w.Reading || w.Hunter.Act == Act.Down || w.Hunter.Seated || Tale.WayBack.LightAt(w) != null) return null;
         string mill = w.Fact("hunt.mill"); bool day = w.Hour is > 5 and < 18; Vector3 to;
         if (w.Fact("hunt.wake") != "none") { to = w.Running == null || w.Fact("hunt.wake") == "road" ? Tale.Wake.Lantern : Tale.Wake.On(1, 0); if (w.Running != null && Far(to, w.Hunter.Feet) < 24) return null; }
-        else if (w.Running is not (null or Tale.Basket)) return null;
+        else if (w.Running is not (null or Tale.Basket or Tale.Upstairs)) return null;
         else if (w.Fact("hunt.home") != "none") to = Tale.Wake.On(14, 0);
         else if (mill == "") to = w.Fact("mill.terms") == "" ? Tale.Town.Board(0, 1.5f) : Isle.Of("mill").At;
         else if (mill is "killed" or "bound" or "settled" && !day && w.Fact("hunt.night") != "none") to = Homes.Loft.Foot;
