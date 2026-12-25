@@ -9,7 +9,7 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, grey.rgb * mix(.7, 1.2, strand), mix(step(1. - grey.w, fract(strand * 57.3)), smoothstep(.55, .75, noise2(vec2(i.uv.x * 17. + strand * 53., along))) * grey.w * 2., i.color.b));
     // Wolf and wolverine are banded: pale just before the dark tip.
     c = mix(c, tips.rgb, tips.w * smoothstep(.35, .62, along) * (1. - smoothstep(.80, .97, along)) * smoothstep(.2, .6, fract(strand * 7.3)));
-    float ice = i.instance.w * i.color.g; float white = smoothstep(1. - ice, 1.35 - ice, along * .75 + fract(strand * 13.7) * .6);
+    float ice = min(i.instance.w, 1.) * i.color.g; float white = smoothstep(1. - ice, 1.35 - ice, along * .75 + fract(strand * 13.7) * .6);
     s.baseColor = mix(c, vec3(.80, .84, .89), white);
     // Far away a lock is as dull as the many hairs in it are together, or it would sparkle.
     s.roughness = mix(mix(tone.w, .92, i.color.b), .92, white);

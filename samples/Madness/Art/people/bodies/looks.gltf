@@ -172,15 +172,6 @@
      },
      "indices": 3,
      "material": 16
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 17
     }
    ]
   }
@@ -354,15 +345,6 @@
      "index": 27
     }
    }
-  },
-  {
-   "name": "lashes",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 28
-    }
-   },
-   "alphaMode": "BLEND"
   }
  ],
  "textures": [
@@ -477,10 +459,6 @@
   {
    "source": 27,
    "sampler": 0
-  },
-  {
-   "source": 28,
-   "sampler": 0
   }
  ],
  "images": [
@@ -567,9 +545,6 @@
   },
   {
    "uri": "teeth.jpg"
-  },
-  {
-   "uri": "lashes.png"
   }
  ],
  "samplers": [

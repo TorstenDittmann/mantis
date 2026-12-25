@@ -436,7 +436,7 @@ for j in range(26):
         d = Vector((math.sin(a), -math.cos(a), 0))
         # Thick folds lie over each other.
         fat = .010 * math.sin(t * 9.5 + 1.1 * math.sin(a + .7)) + .005 * noise.noise(Vector((d.x * 2.5, d.y * 2.5, t * 5)))
-        z0, z1 = NECK.z - .055 - .045 * ahead, NECK.z + .052 + .020 * ahead
+        z0, z1 = NECK.z - .055 - .045 * ahead, NECK.z + .032 + .008 * ahead  # It ends below the jaw, so that no chin cuts through it.
         c = Vector((0, NECK.y - .006 - .022 * ahead * t, z0 + (z1 - z0) * math.sin(t * math.pi * .56) / math.sin(math.pi * .56)))
         row.append(c + Vector((d.x * (.080 - .004 * t), d.y * (.080 + .000 * t), 0)) + d * (fat + .012 * (1 - t) * ahead - .020 * ease(.90, 1, t)))
     rows.append(row)

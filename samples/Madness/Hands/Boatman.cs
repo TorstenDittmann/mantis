@@ -19,9 +19,9 @@ internal sealed class Boatman
         if (_out > .35f) { var (near, far, along) = Pole(1); var back = Vector3.Normalize(new Vector3(.4f, 1, .1f)); limbs.Grip(false, near + along * .16f, along, back, "stick", 3); limbs.Grip(true, near + along * .50f, along, new(-.55f, .8f, .2f), "stick", 3); return; }
         // Arms alone do not move four metres of ash. The hands stay on it and the shoulders follow.
         var oar = BoatLook.Sweep(boat.Swung, boat.Pose(1)); var inward = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitX, oar)); var up = Vector3.UnitY;
-// One hand steers and leaves the eyes free. The other one helps when the oar has to go over hard.
-        _both = Math.Clamp(_both + (MathF.Abs(boat.Steer) > .55f ? 1 : -1), 0, 40); limbs.GripWorld(world, false, Vector3.Transform(new(-2.03f, 0, 0), oar), inward, up * .8f + Side(world) * .6f, "stick", 2);
-        if (_both > 14) limbs.GripWorld(world, true, Vector3.Transform(new(-1.58f, 0, 0), oar), inward, up * .8f - world.Hero.Forward * .2f - Side(world) * .5f, "stick", 1.2f);
+        // One hand steers and leaves the eyes free. It comes across the body, so that one sees it on the wood. The other one helps when the oar has to go over hard.
+        _both = Math.Clamp(_both + (MathF.Abs(boat.Steer) > .55f ? 1 : -1), 0, 40); limbs.GripWorld(world, true, Vector3.Transform(new(-1.86f, 0, 0), oar), inward, up * .9f - Side(world) * .4f - world.Hero.Forward * .1f, "stick", 2);
+        if (_both > 14) limbs.GripWorld(world, false, Vector3.Transform(new(-1.56f, 0, 0), oar), inward, up * .8f + Side(world) * .6f, "stick", 1.2f);
     }
     private static Vector3 Side(World world) => Vector3.Normalize(Vector3.Cross(world.Hero.Forward, Vector3.UnitY));
 

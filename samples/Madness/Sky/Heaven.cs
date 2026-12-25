@@ -84,7 +84,8 @@ internal sealed class Heaven
         scene.Grading = script.Grade; scene.Temporal = Still ? null : new TemporalAntialiasing(Kept(air)) { ShareDepth = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.85f, 1.3f, detail == 0 ? 6 : 10) { HalfResolution = true }; scene.Bloom = new Bloom(1.25f, .32f, .74f, .5f);
         // The eye rests on what lies before it. Only close things throw the rest out of focus, as when one holds a page or looks into a face.
-        if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f);
+        // The shutter is open equally long for every picture. On a slow machine, or in a film of one picture a second, the world would run together.
+        if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f * Math.Clamp(World.Dt / Math.Max(1e-3f, sight.Seconds - _looked), .001f, 1));
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
         float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = Still ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark)));
@@ -115,7 +116,7 @@ internal sealed class Heaven
     private static Vector3 Right(in Sight sight) => Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY));
     // The left hand holds the lamp, and it shines at what lies nine metres before the eyes.
     private static Vector3 Lamp(World world, in Sight sight) => world.Hero.Limbs.Beam(world, sight).At;
-    private static Vector3 Beam(World world, in Sight sight) => Vector3.Normalize(Vector3.Lerp(world.Hero.Limbs.Beam(world, sight).Way, Vector3.Normalize(sight.Eye + sight.Forward * 9 - Lamp(world, sight)), .8f));
+    private static Vector3 Beam(World world, in Sight sight) => Vector3.Normalize(Vector3.Lerp(world.Hero.Limbs.Beam(world, sight).Way, Vector3.Normalize(sight.Eye + sight.Forward * 9 - Right(sight) * (4.5f * world.Hero.Stoop) - Lamp(world, sight)), .8f));
 
     /// <summary>The notebook is open, so the torch hangs from a buttonhole and lights the page instead of the way.</summary>
     public bool Reading { get; set; }
@@ -143,7 +144,7 @@ internal sealed class Heaven
     private static float Spares(World world, in Sight sight, float bright)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); float most = 0;
-        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 95 / (.6f + along * along) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); }
+        foreach (var being in world.Beings) { var to = Vector3.Lerp(being.Feet, being.Head, .7f) - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .3f and < 14) most = MathF.Max(most, 95 / (.6f + along * along) * Math.Clamp(1.7f - beside / (.5f + .33f * along), 0, 1)); float near = to.Length(); if (being is Person && along > -.1f && near < 2.4f) most = MathF.Max(most, 60 / (.4f + near * near) * Math.Clamp((2.4f - near) / 1.2f, 0, 1)); }
         return 1 / MathF.Max(1, most * bright / .45f);
     }
 
