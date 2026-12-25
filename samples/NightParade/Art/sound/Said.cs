@@ -15,7 +15,7 @@ static class Said
             book.Said("say_x" + id, d =>
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
-                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), _ => x }; return new Stereo(x, x);
+                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), _ => x }; return new Stereo(x, x);
             }, who is "kappa" or "ape" ? -17 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
@@ -25,6 +25,13 @@ static class Said
     {
         x = x.High(85); double floor = x.Loudest(.08) * .03; int step = Dsp.Rate / 100; double Level(int i) { double s = 0; for (int k = i; k < Min(x.Length, i + step); k++) s += x[k] * x[k]; return Sqrt(s / step); }
         int a = 0, b = x.Length - step; while (a < b && Level(a) < floor) a += step; while (b > a && Level(b) < floor) b -= step; return x[Max(0, a - 3 * step)..Min(x.Length, b + 12 * step)].Fade(.01, .08);
+    }
+
+    /// <summary>Called out of a door over wet fields: the air has taken the bottom and the top, and the houses on both sides of the street answer.</summary>
+    private static double[] Street(double[] x)
+    {
+        x = x.High(260).Low(4200); var back = ((double[])x.Clone()).High(400).Low(2200);
+        return Dsp.New((double)x.Length / Dsp.Rate + 1.1).Mix(x).Mix(back, .19, .20).Mix(((double[])back.Clone()).Low(1700), .43, .13).Mix(((double[])back.Clone()).Low(1200), .82, .06);
     }
 
     /// <summary>How much of it has a tone. A whisper has none, and must stay as quiet as a whisper is.</summary>
