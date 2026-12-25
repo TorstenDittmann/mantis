@@ -90,6 +90,9 @@
         "fine": "2d"
       }
     },
+    "deep_mark": {
+      "source": "deep/mark.glsl"
+    },
     "deep_star": {
       "source": "deep/star.glsl"
     }

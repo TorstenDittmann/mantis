@@ -11,10 +11,10 @@ internal sealed class Hut : Place
 {
     private const float Wide = 3, North = -3, South = 5, Floor = .3f, Eaves = 2.35f, Ridge = 3.35f, Door = .6f, DoorHigh = 2.25f, Top = Floor + .765f;
     /// <summary>The knob in the middle of the set, where a hand turns it.</summary>
-    public static readonly Vector3 Dial = new(0, Top + .12f, -2.45f);
+    public static readonly Vector3 Dial = new Vector3(0, Top, -2.55f) + Receiver.Knob; private readonly Receiver _set = new();
     private static readonly Vector3 Lamp = new(-1.25f, 2.02f, -1.5f), Small = new(.80f, Top + .136f, -2.42f), Fire = new(2.2f, .75f, -2.1f);
     private static readonly Vector3 Deal = Maker.Tone(0x8f7552), Weather = Maker.Tone(0x8a7a66), Timber = Maker.Tone(0x7c6040), Paper = Maker.Tone(0xd8c9a4), Ink = Maker.Tone(0x1c1a22), Red = Maker.Tone(0x9c2a20), Wool = Maker.Tone(0x4a3a2c), Grey = Maker.Tone(0x5a5a54);
-    private readonly Standing _inside = new(), _outside = new(); private bool _built; private Vector3 _at;
+    private readonly Standing _inside = new(), _outside = new(); private bool _built; private float _dial = .5f, _signal; private Vector3 _at;
 
     public override void Lay(World world, Level level)
     {
@@ -74,13 +74,13 @@ internal sealed class Hut : Place
 
     // ---- What is in it
 
-    private static IEnumerable<Maker> Furnish()
+    private IEnumerable<Maker> Furnish()
     {
-        var m = new Maker();
+        foreach (var part in _set.Parts()) { var set = new Maker(); set.Join(part, To(0, Top, -2.55f)); yield return set; }
+                var m = new Maker();
         m.Join(Wares.Table(.95f, .42f, .765f), To(0, Floor, -2.52f)).Join(Wares.Stool(), To(-1.35f, Floor, -1.95f, .5f)).Join(Wares.Mug(), To(-.82f, Top, -2.3f, 2)); yield return m; m = new(); LabTent.Hurricane(m, Matrix4x4.CreateTranslation(Lamp), 1); LabTent.Hurricane(m, Matrix4x4.CreateTranslation(Small), .8f); m.Beam(Finish.Iron, Lamp + new Vector3(0, .25f, 0), new(Lamp.X, Eaves, Lamp.Z), .006f, .006f, Grey);
         for (int i = 0; i < 3; i++) LabTent.Book(m, Matrix4x4.CreateFromYawPitchRoll(i * .4f + .2f, MathF.PI / 2, 0) * Matrix4x4.CreateTranslation(-.78f, Top + .02f + .036f * i, -2.72f), .035f, .22f, .15f, Maker.Tone(i % 2 == 0 ? 0x5a3a24 : 0x20304e));
         yield return m; m = new();
-        m.Join(Wares.Wireless(), To(0, Top, -2.55f));
         // The sheets on which he has written the hours, and nothing behind them.
         for (int k = 0; k < 3; k++) { var q = Matrix4x4.CreateRotationY(.3f - .35f * k) * Matrix4x4.CreateTranslation(-.42f + .10f * k, Top + .002f + .0012f * k, -2.24f); m.Sheet(Finish.Paper, (u, v) => Vector3.Transform(new((v - .5f) * .15f, .003f * MathF.Pow(MathF.Abs(v * 2 - 1), 3), (u - .5f) * .21f), q), new(.21f, .15f), 6, 6, Paper); if (k == 2) for (int r = 0; r < 9; r++) m.Beam(Finish.Ink, Vector3.Transform(new(-.06f, .0045f, -.085f + r * .02f), q), Vector3.Transform(new(-.035f, .0045f, -.085f + r * .02f), q), .0012f, .0004f, Ink).Beam(Finish.Ink, Vector3.Transform(new(-.01f, .0045f, -.085f + r * .02f), q), Vector3.Transform(new(.05f - .02f * Maker.Hash(r, 3), .0045f, -.085f + r * .02f), q), .001f, .0004f, Ink); }
         yield return m; m = new();
@@ -137,12 +137,12 @@ internal sealed class Hut : Place
         // A finish at a time, then a part at a time.
         foreach (var finish in Enum.GetValues<Finish>()) if (finish is not (Finish.Ink or Finish.Flesh or Finish.Glass or Finish.Wet or Finish.Dark or Finish.Flame or Finish.Spirit)) { CampLook.Of(finish, false, true); yield return .1f; CampLook.Of(finish, false); yield return .2f; }
         Instance[] here = [new(Matrix4x4.CreateTranslation(_at), Vector4.One)]; int part = 0; foreach (var (a, b) in Shell()) { yield return .4f; _inside.Add($"hut-{++part}", a.Done(false, inside: true), here); yield return .45f; _outside.Add($"walls-{part}", b.Done(false), here); yield return .5f; }
-        foreach (var m in Furnish()) { yield return .6f; _inside.Add($"things-{++part}", m.Done(false, inside: true), here); yield return .65f; } foreach (var m in Yard()) { yield return .8f; _outside.Add($"yard-{++part}", m.Done(false), here); yield return .85f; } _built = true; yield return 1;
+        foreach (var m in Furnish()) { yield return .6f; _inside.Add($"things-{++part}", m.Done(false, inside: true), here); yield return .65f; } foreach (var m in Yard()) { yield return .8f; _outside.Add($"yard-{++part}", m.Done(false), here); yield return .85f; } _set.Make(); _built = true; yield return 1;
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         float far = Vector3.Distance(sight.Eye, _at); if (far > 900) return; if (!_built) foreach (float _ in Load(world)) { }
-        _outside.AppendTo(scene); if (far < 90) _inside.AppendTo(scene); if (far > 45) return;
+        _outside.AppendTo(scene); if (far < 90) _inside.AppendTo(scene); if (far > 45) return; var tune = world.Role as Tune; if (tune != null) (_dial, _signal) = (tune.Dial, tune.Signal); else _signal *= .95f; _set.Draw(scene, _at + new Vector3(0, Top, -2.55f), _dial, _signal, sight.Seconds);
         float t = sight.Seconds, a = 1 + .035f * MathF.Sin(t * 9) + .03f * MathF.Sin(t * 23), b = 1 + .05f * MathF.Sin(t * 7 + 2) + .04f * MathF.Sin(t * 19 + 1), c = 1 + .16f * MathF.Sin(t * 5) + .1f * MathF.Sin(t * 13 + 3);
         sight.Lights.Add(LocalLight.Point(_at + Lamp, new Vector3(1, .60f, .27f) * (6 * a), 9, shadows: true)); sight.Lights.Add(LocalLight.Point(_at + Small + new Vector3(0, .015f, 0), new Vector3(1, .57f, .24f) * (2.2f * b), 5, shadows: true)); sight.Lights.Add(LocalLight.Point(_at + Fire + new Vector3(-.3f, 0, .2f), new Vector3(1, .30f, .08f) * (1.6f * c), 4));
         // The day at the window and in the door, and what the boards send back.

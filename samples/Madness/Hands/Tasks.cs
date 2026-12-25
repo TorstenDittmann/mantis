@@ -276,8 +276,9 @@ internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandag
 }
 
 /// <summary>Turn a dial through the noise with the mouse or left and right, and hold it where a voice comes through. The place wanders a little.</summary>
-/// <param name="station">Where on the dial it is, from 0 to 1, or null when nobody answers. The task then ends when the whole dial has been searched.</param>
-internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string text = "Turn the dial") : Handwork(at, text)
+/// <param name="station">Where on the dial it is, from 0 to 1, or null when nobody answers. The task then ends when the whole dial has been searched and nobody speaks.</param>
+/// <param name="bare">The dial has no scale and no knob of its own, so the task draws them.</param>
+internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string text = "Turn the dial", bool bare = true) : Handwork(at, text)
 {
     /// <summary>From 0 to 1.</summary>
     public float Dial { get; private set; } = .5f;
@@ -288,14 +289,14 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
     protected override void Work(World world, in PlayerCommand command)
     {
         var hero = world.Hero; double x = command.AbsoluteLook ? 0 : command.LookX; hero.Yaw -= x * .95; if (Age > 20) { float was = Dial; Dial = Math.Clamp(Dial + (float)x * .22f + (float)command.MoveX * World.Dt * .12f, 0, 1); if ((int)(was * 48) != (int)(Dial * 48)) world.Say("tick", At, default, .5f, "hero", "dial"); }
-        float t = world.Tick / 60f, ghost = MathF.Max(0, SeededNoise.Gradient(Dial * 9, 41) * .5f); if (station is not { } place) { Signal = ghost; _heard[Math.Min(23, (int)(Dial * 24))] = true; Share = _heard.Count(h => h) / 24f; }
+        float t = world.Tick / 60f, ghost = MathF.Max(0, SeededNoise.Gradient(Dial * 9, 41) * .5f); if (station is not { } place) { Signal = ghost; _heard[Math.Min(23, (int)(Dial * 24))] = true; Share = _heard.Count(h => h) / 24f; if (Share >= 1 && !world.Talk.Hushed) Share = .99f; }
         else { float off = MathF.Abs(Dial - place - .02f * SeededNoise.Gradient(t * .35f, 42)); Signal = MathF.Max(ghost * .5f, MathF.Max(0, 1 - off / .06f)); _held = Signal > .55f ? _held + World.Dt : MathF.Max(0, _held - World.Dt * .5f); Share = MathF.Min(1, _held / seconds); }
         if (world.Tick % 10 == 0) world.Say("static", At, default, 1 - Signal, "hero", "radio");
     }
-    protected override void Arms(World world, Limbs limbs) { var way = At - world.Hero.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); float turn = (Dial - .5f) * 2.4f; var top = up * MathF.Cos(turn) + right * MathF.Sin(turn); limbs.Hold(world, false, At + way * .085f + right * .06f - up * .09f, -way * .75f - right * .35f + top * .25f, top + way * .5f, "pinch", 3); }
-    public override void Draw(Scene scene, World world, in Sight sight) { base.Draw(scene, world, sight); var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); Bar(scene, Wood, At + right * .02f - up * .07f, At + right * .02f - up * .07f + way * .05f, .022f); Box(scene, At + up * .13f + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + up * .13f + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
+    protected override void Arms(World world, Limbs limbs) { var way = At - world.Hero.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); float turn = (Dial - .5f) * 2.4f; var top = up * MathF.Cos(turn) + right * MathF.Sin(turn); limbs.Hold(world, false, At + way * (bare ? .085f : .07f) + right * (bare ? .06f : .05f) - up * (bare ? .09f : .045f), -way * .75f - right * .35f + top * .25f, top + way * .5f, "pinch", 3); }
+    public override void Draw(Scene scene, World world, in Sight sight) { base.Draw(scene, world, sight); if (!bare) return; var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); Bar(scene, Wood, At + right * .02f - up * .07f, At + right * .02f - up * .07f + way * .05f, .022f); Box(scene, At + up * .13f + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + up * .13f + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
     public override IEnumerable<(string, string)> Prompts(World world) => [("move", "Turn the dial")];
-    public override PlayerCommand Guide(World world) => new(MoveX: station is { } place ? Math.Clamp((place - Dial) * 30, -1, 1) : _heard[0] ? 1 : -1);
+    public override PlayerCommand Guide(World world) => new(MoveX: station is { } place ? Math.Clamp((place - Dial) * 30, -1, 1) : _heard[0] && Share < .98f || Dial < .2f && Share > .98f ? 1 : -1);
 }
 
 /// <summary>Hold something close, turn it around and look at every side. When it has a mark, find that. The use button puts it back.</summary>

@@ -34,16 +34,16 @@ internal sealed class DrillSite : Place
 
     private static Mesh? _shut, _torn, _stone; private static Mesh? _shaft; private readonly Standing _things = new(); private bool _made; private readonly List<ParticleEmitter> _clouds = []; private Instance[] _strewn = [];
     private static readonly Vector4 Sand = Vector4.One;
-    private static Mesh Rock(Sculpture shape, int cells) { var mesh = Solid.Sculpted(shape, cells, parts: 1).Mesh; return new([.. mesh.Vertices.Select(v => v with { Color = Vector4.One })], mesh.Indices) { Shading = Matter.Round("sandstone", new Wear(Dirt: .35f, Edges: .5f, Frost: .30f) { Snow = .55f, Uneven = .9f, Tint = new(1.0f, .80f, .60f, 1) }) }; }
-    private static void Shapes()
+    private static Mesh Rock(string name, Func<Sculpture> shape, int cells) { var mesh = Casts.Of("drill-" + name, () => Solid.Sculpted(shape(), cells, parts: 1).Mesh); return new([.. mesh.Vertices.Select(v => v with { Color = Vector4.One })], mesh.Indices) { Shading = Matter.Round("sandstone", new Wear(Dirt: .35f, Edges: .5f, Frost: .30f) { Snow = .55f, Uneven = .9f, Tint = new(1.0f, .80f, .60f, 1) }) }; }
+    internal static void Shapes()
     {
         if (_shut != null) return;
         // Beds of rock that lie on each other like slates, each a little smaller and turned.
         var beds = new List<Sculpture>(); for (int i = 0; i < 9; i++) { float H(int k) => Maker.Hash(i, k + 60); var (s, c) = SinCos(i * 2.4 + H(1)); float far = i == 0 ? 0 : 1.1f + 1.5f * H(2); beds.Add(Sculpture.Box(new(i == 0 ? 4.4f : 1.4f + 1.6f * H(3), .16f + .07f * H(4), i == 0 ? 3.9f : 1.1f + 1.3f * H(5)), .03f).Turn(Mul(Turn(Vector3.UnitY, H(6) * 6), Turn(Vector3.UnitX, (H(7) - .5f) * .10f))).Move(new(s * far, i == 0 ? .06f : far < 1.7f ? .05f : .06f + .16f * H(8), c * far))); }
-        var ledge = Sculpture.Union(.02f, [.. beds]); _shut = Rock(ledge.Rough(.075f, .42f, 5, 5).Carve(Sculpture.Cylinder(.035f, 1.2f), .01f), 230);
+        var ledge = Sculpture.Union(.02f, [.. beds]); _shut = Rock("shut", () => ledge.Rough(.075f, .42f, 5, 5).Carve(Sculpture.Cylinder(.035f, 1.2f), .01f), 230);
         var shards = new List<Sculpture>(); for (int i = 0; i < 34; i++) { float H(int k) => Maker.Hash(i, k + 90); var (s, c) = SinCos(i * 2.39996); float far = 1.22f + 1.0f * H(1) * H(1), size = .22f + .42f * H(2); shards.Add(Sculpture.Box(new(size * 1.5f, size * .42f, size), .02f).Turn(Mul(Turn(Vector3.UnitY, H(3) * 6), Turn(Vector3.UnitX, (H(4) - .5f) * 1.1f))).Move(new(s * far, .12f + .16f * H(5) * (2.2f - far), c * far))); }
-        var hole = Sculpture.Of(p => { float a = MathF.Atan2(p.Z, p.X); return (MathF.Sqrt(p.X * p.X + p.Z * p.Z) - 1.02f - .09f * MathF.Sin(a * 3 + 1) - .06f * MathF.Sin(a * 7)) * .8f; }, new(-1.4f, -2, -1.4f), new(1.4f, 2, 1.4f)); _torn = Rock(ledge.Join(Sculpture.Union(.02f, [.. shards]), .03f).Rough(.075f, .30f, 5, 6).Carve(hole, .03f), 250);
-        _stone = Rock(Sculpture.Box(new(1, .55f, .8f), .06f).Rough(.22f, .5f, 4, 3), 34);
+        var hole = Sculpture.Of(p => { float a = MathF.Atan2(p.Z, p.X); return (MathF.Sqrt(p.X * p.X + p.Z * p.Z) - 1.02f - .09f * MathF.Sin(a * 3 + 1) - .06f * MathF.Sin(a * 7)) * .8f; }, new(-1.4f, -2, -1.4f), new(1.4f, 2, 1.4f)); _torn = Rock("torn", () => ledge.Join(Sculpture.Union(.02f, [.. shards]), .03f).Rough(.075f, .30f, 5, 6).Carve(hole, .03f), 250);
+        _stone = Rock("stone", () => Sculpture.Box(new(1, .55f, .8f), .06f).Rough(.22f, .5f, 4, 3), 34);
         const int N = 40; var points = new List<Vertex>(); var corners = new List<uint>(); for (int r = 0; r <= 1; r++) for (int k = 0; k < N; k++) { var (s, c) = SinCos(k * Math.Tau / N); float far = r * 1.22f; points.Add(new(new(c * far, 0, s * far), Vector3.UnitY, Vector4.One, new(c * far, s * far))); }
         for (uint k = 0; k < N; k++) { uint n = (k + 1) % N; corners.AddRange([k, n + N, k + N]); } _shaft = new([.. points], [.. corners]) { Shading = Stock.Of("c03").Surface("camp_shaft").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }) };
     }

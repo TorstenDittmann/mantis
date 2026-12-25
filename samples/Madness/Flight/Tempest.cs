@@ -75,12 +75,12 @@ internal sealed class Tempest : Place
     }
 
     public static Tempest Of(World world) => (Tempest)world.Level.Places.First(p => p is Tempest);
-    public override void Lay(World world, Level level) => _stones = [.. Stones.Value.Select(s => s with { At = level.On(s.At.X, s.At.Z) - new Vector3(0, s.High * .06f, 0) })];
+    public override void Lay(World world, Level level) { _stones = [.. Stones.Value.Select(s => s with { At = level.On(s.At.X, s.At.Z) - new Vector3(0, s.High * .06f, 0) })]; _lies = [.. Stones.Value.Select(s => Lie(level, s))]; }
 
     // ---- The picture
 
     private const int Shapes = 6; private readonly Mesh?[,] _looks = new Mesh?[Shapes, 2]; private readonly PuffField _cloud = new(3200, new() { Erosion = .18f, Translucency = .35f, Billows = 2.2f });
-    public override IEnumerable<float> Load(World world) { for (int i = 0; i < Shapes * 2; i++) { Look(i / 2, i % 2); yield return (i + 1f) / (Shapes * 2); } }
+    public override IEnumerable<float> Load(World world) { for (int i = 0; i < Shapes * 2; i++) { Look(i / 2, i % 2); yield return (i + 1f) / (Shapes * 2 + 1); } Tail(); yield return 1; }
     private Mesh Look(int shape, int level)
     {
         if (_looks[shape, level] is { } ready) return ready; int n = level == 0 ? 220 : 72; var points = new Vertex[(n + 1) * (n + 1)]; var order = new List<uint>(n * n * 4); var high = new float[n + 1, n + 1]; float At(int k) => (k / (float)n - .5f) * 1.36f;
@@ -95,11 +95,40 @@ internal sealed class Tempest : Place
         }
         return _looks[shape, level] = new(points, [.. order]) { Shading = Cliffs.Look() };
     }
+    // The snow that has settled behind a rock, out of the wind: a long tail with a sharp crest, bright toward the wind and dim on the other side. As a share of the
+    // size of the rock, with the way of the wind along x.
+    private Mesh? _tail; private Matrix4x4[] _lies = []; private static readonly Vector2 Blows = Vector2.Normalize(new(24, 11));
+    private static float Heap(float x, float w)
+    {
+        float t = (x + .25f) / 2.9f; if (t is <= 0 or >= 1) return -.02f; float bend = .10f * Aloft.Noise(x * 1.3f, 4, 2) * x, wide = .40f * MathF.Pow(1 - t, .7f) * MathF.Min(1, t * 6) + .015f, side = (w - bend) / wide, off = MathF.Abs(side); if (off >= 1) return -.02f;
+        float crest = .23f * MathF.Exp(-1.5f * MathF.Max(0, x)) + .034f * (1 - t); crest *= Range.Smooth(0, .22f, t); return crest * MathF.Pow(1 - off, side > 0 ? 1.5f : 1.05f) * (1 + .22f * Aloft.Noise(x * 9, 2, w * 5)) + .006f * Aloft.Noise(x * 5, 8, w * 46) * (1 - off) - .002f;
+    }
+    private Mesh Tail()
+    {
+        if (_tail != null) return _tail; const int N = 150, M = 56; const float Tall = 230, Broad = 220; var points = new Vertex[(N + 1) * (M + 1)]; var order = new List<uint>(); float X(int i) => -.25f + 2.9f * i / N; float W(int j) => (j / (float)M - .5f) * 1.0f;
+        for (int i = 0; i <= N; i++) for (int j = 0; j <= M; j++)
+        {
+            float h = Heap(X(i), W(j)); var normal = Vector3.Normalize(new((Heap(X(i) - .02f, W(j)) - Heap(X(i) + .02f, W(j))) * Tall / (.04f * Broad), 1, (Heap(X(i), W(j) - .018f) - Heap(X(i), W(j) + .018f)) * Tall / (.036f * Broad)));
+            // Behind the crest and close to the rock less of the sky is seen.
+            float open = Math.Clamp(1 - .45f * MathF.Max(0, normal.Z) - .35f * MathF.Exp(-3 * MathF.Max(0, X(i))), .3f, 1); points[i * (M + 1) + j] = new(new(X(i), h, W(j)), normal, new(.5f, 1, open, 1), new((X(i) + W(j)) * Broad, h * Tall)); if (i == N || j == M) continue;
+            uint o = (uint)(i * (M + 1) + j), w = M + 1; if (MathF.Max(MathF.Max(Heap(X(i), W(j)), Heap(X(i + 1), W(j))), MathF.Max(Heap(X(i), W(j + 1)), Heap(X(i + 1), W(j + 1)))) > -.001f) order.AddRange([o, o + 1, o + w + 1, o, o + w + 1, o + w]);
+        }
+        return _tail = new(points, [.. order]) { Shading = Cliffs.Look() };
+    }
+    // Each tail lies on the slope that it finds.
+    private static Matrix4x4 Lie(Level level, Stone s)
+    {
+        var foot = level.On(s.At.X, s.At.Z); float d = s.Wide * 1.4f, gx = (level.On(s.At.X + d, s.At.Z).Y - level.On(s.At.X - d * .2f, s.At.Z).Y) / (d * 1.2f), gz = (level.On(s.At.X, s.At.Z + d).Y - level.On(s.At.X, s.At.Z - d * .2f).Y) / (d * 1.2f);
+        return Matrix4x4.CreateScale(s.Wide, s.High, s.Wide) * Matrix4x4.CreateRotationY(-MathF.Atan2(Blows.Y, Blows.X)) * new Matrix4x4(1, gx, 0, 0, 0, 1, 0, 0, 0, gz, 1, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(foot);
+    }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var eye = sight.Eye; if (eye.Z > First + 3500 || eye.Z < End - 2500) return;
         foreach (var group in _stones.Where(s => Vector2.Distance(new(s.At.X, s.At.Z), new(eye.X, eye.Z)) < 3800).GroupBy(s => (s.Shape, Far: Vector3.Distance(s.At, eye) > 700 ? 1 : 0)))
             scene.Batches.Add(new(Look(group.Key.Shape, group.Key.Far), [.. group.Select(s => new Instance(Matrix4x4.CreateScale(s.Wide, s.High, s.Wide) * Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(s.At), Vector4.One))]) { Id = "tempest rocks" });
+        var tails = new List<Instance>(); for (int i = 0; i < _stones.Length; i++) if (Vector2.Distance(new(_stones[i].At.X, _stones[i].At.Z), new(eye.X, eye.Z)) < 3800) tails.Add(new(_lies[i], Vector4.One)); if (tails.Count > 0) scene.Batches.Add(new(Tail(), [.. tails]) { Id = "tempest tails" });
+        // The shadows of the rocks lie across the snow, as far as one sees from the plane.
+        if (world.Role is Fly && scene.SunShadows is { } sun) scene.SunShadows = sun with { Distance = 4200, CasterReach = 1600, SplitBlend = .95f, ContactLength = 0 };
         if (scene.Lighting is not { } light) return; _cloud.Clear(); float now = light.EyeTime.W; Bank(230, 0, 1900, 4, 1); Bank(560, 1150, 5600, 4, 2.3f);
         // From outside each gale is a wall, black and closed up to the sky. Close to it one sees that it has gaps.
         float Wall(float z, float front) => Range.Smooth(front + 250, front - 250, z) * Range.Smooth(front - 1900, front - 1000, z) * Range.Smooth(front + 250, front + 900, eye.Z);
