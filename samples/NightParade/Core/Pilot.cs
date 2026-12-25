@@ -45,7 +45,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
             watch?.Invoke(game, command);
-            if (contract != null) { if (game.Chapter == Chapter.Free && game.Fact("hunt." + contract) is "killed" or "bound" or "settled") over++; continue; }
+            if (contract != null) { if (game.Chapter == Chapter.Free && game.Fact("hunt." + contract) is "killed" or "bound" or "settled" or "none") over++; continue; }
             if (further ? game.Fact("met.oyuki") != "" : game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
         }
         return new([.. inputs]);
@@ -66,15 +66,17 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && game.Running != null ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
+    private Yokai.WalkerGuide? _road;
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
-        if (game.Reading) return Leaf();
+        if (game.Reading) return Show.Stage?.StartsWith("read:") == true ? default : Leaf();
         if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Further ? Interact : Reload : None);
         if (game.Hunter.Act == Act.Down) return default;
         return game.Chapter switch
@@ -90,14 +92,16 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
 
     private PlayerCommand Sit()
     {
-        Aim(game.Ape.Head, .12);
-        return Press(game.MayStab && game.Stared > ProjectGame.Stare + 10 + seed % 5 * 24 && Dot(Unit(game.Ape.Head - game.Hunter.Eyes), game.Hunter.Sight) > .97f && game.Hunter.Act == Act.Ready ? Fire : None);
+        // The throat, just below the jaw.
+        var goal = game.Ape.Head - new Vector3(0, .27f, 0); Aim(game.MayStab ? goal : game.Ape.Head, .12);
+        return Press(game.MayStab && game.Stared > ProjectGame.Stare + 10 + seed % 5 * 24 && Dot(Unit(goal - game.Hunter.Eyes), game.Hunter.Sight) > .995f && game.Hunter.Act == Act.Ready ? Fire : None);
     }
 
     private PlayerCommand Leaf()
     {
         if (_wait > 0) return default;
         _wait = 24;
+        if (game.Chapter == Chapter.Free) return Press(Leaves.Riddle(game) is { Bar: "" } ? Interact : Reload);
         if (!game.Camped) return Press(Reload);
         int want = wise ? Array.IndexOf(Nature.All, game.Nature) : (Array.IndexOf(Nature.All, game.Nature) + 1) % 4;
         return game.Focus == want ? Press(Interact) : Press(None, 0, -1);
@@ -212,7 +216,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             return Swing(far);
         }
         if (ape.Mood is Mood.Perch or Mood.Climb) return far > 15 ? Walk(ape.Feet, false) : default;
-        if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper == null && _wait == 0) { _wait = 420; return Press(Use); }
+        if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper is null or { Gone: true } && _wait == 0) { _wait = 420; return Press(Use); }
         if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
         if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
         if (ape.Open) return Swing(far);

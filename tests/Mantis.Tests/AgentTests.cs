@@ -30,8 +30,8 @@ public sealed class AgentTests : IDisposable
         Assert.Contains("making-games", (string?)Result("client")["instructions"]);
         Assert.Empty(Result("0").AsObject());
         var tools = Result("1")["tools"]!.AsArray();
-        Assert.Equal(["audit", "bake", "benchmark", "bookmark", "capture", "check", "compare", "docs", "doctor", "export_desktop", "export_web",
-            "inspect", "live", "pick", "playtest", "prepare", "profile", "review", "run", "sequence", "step"],
+        Assert.Equal(["audit", "bake", "benchmark", "bookmark", "capture", "check", "compare", "docs", "doctor", "export_desktop", "export_phone",
+            "export_web", "inspect", "live", "pick", "playtest", "prepare", "profile", "review", "run", "sequence", "step"],
             tools.Select(tool => tool!["name"]!.GetValue<string>()).Order());
         Assert.All(tools, tool => Assert.False(tool!["inputSchema"]!["additionalProperties"]!.GetValue<bool>()));
     }

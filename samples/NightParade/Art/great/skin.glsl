@@ -74,4 +74,6 @@ void surface(inout Surface s, SurfaceInput i) {
     // The slope of a height over the surface, from its change between pixels. What is smaller than a pixel only makes the skin duller.
     float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0008, .0035, length(dx) + length(dy));
     s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.25, 1., open);
+    // The fourth number of the vertex colour is hair here, not coverage. Without this line the page behind a browser shows through.
+    s.alpha = 1.;
 }

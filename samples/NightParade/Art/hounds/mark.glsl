@@ -1,5 +1,5 @@
 // Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is, y a number of its own, z how clear or how wet it is, w 0 beside the water and 1 on dry earth.
-//   0 foot of the great ape, 1 its knuckles, 2 paw of a dog, 3 hoof of a deer, 4 straw sandal, 5 scuffed earth, 6 drops of blood, 7 smeared blood, 8 pool of blood, 9 bare foot
+//   0 foot of the great ape, 1 its knuckles, 2 paw of a dog, 3 hoof of a deer, 4 straw sandal, 5 scuffed earth, 6 drops of blood, 7 smeared blood, 8 pool of blood, 9 bare foot, 10 wooden sandal
 float rod(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * t) - mix(ra, rb, t); }
 float egg(vec2 p, vec2 at, vec2 r) { vec2 q = (p - at) / r; float l = length(q); return l < 1e-4 ? -min(r.x, r.y) : l * (l - 1.) / length(q / r); }
 float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
@@ -8,6 +8,8 @@ float dice(float a, float b) { return hash21(vec2(floor(a * 97.) + b * 3.7, b * 
 // How far a point is outside of the shape.
 float shape(vec2 p, float kind, float own) {
     p += (vec2(noise2(p * 55. + own * 40.), noise2(p * 55. + own * 40. + 31.)) - .5) * .009;
+    // Two teeth of a wooden sandal, the front one deeper.
+    if (kind > 9.5) { vec2 q = abs(p - vec2(0., .050)) - vec2(.043, .0095), r = abs(p - vec2(0., -.052)) - vec2(.041, .0085); return min(max(q.x, q.y), max(r.x, r.y)) - .003; }
     if (kind < .5) {
         // A long flat foot whose great toe stands off like a thumb.
         float d = join(rod(p, vec2(.010, -.165), vec2(.018, -.010), .050, .050), rod(p, vec2(.030, -.02), vec2(.012, .050), .044, .058), .05);

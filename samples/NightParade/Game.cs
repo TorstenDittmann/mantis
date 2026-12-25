@@ -52,7 +52,8 @@ public sealed partial class ProjectGame : MenuGame
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
     internal int Carried;
-    internal (Vector3 From, Vector3 To, int Ticks, bool Right)? Paper;
+    /// <summary>The paper that you throw. Set one, and the hand, the flight and the fire follow.</summary>
+    internal Charm? Paper;
     internal string Line = "", Voice = "";
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
@@ -111,17 +112,20 @@ public sealed partial class ProjectGame : MenuGame
         if (Profile.Enabled) Save();
     }
 
+    /// <summary>Where the bearers dropped their lantern. Whoever takes it up keeps it.</summary>
+    internal static Vector3 Dropped => Ground.On(new(.6f, 0, -4.2f));
+
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
         {
-            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true;
+            Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true; Hunter.Lamp.Leave(Dropped);
             Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
             _sprung = false; Settle();
             return;
@@ -168,13 +172,14 @@ public sealed partial class ProjectGame : MenuGame
         var look = Look(input);
         if (Reading) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
+        input = Hunter.Lamp.Tick(Reading ? default : input);
         Hunter.Tick(Reading ? default : Still(input));
         if (!Reading && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
@@ -209,7 +214,7 @@ public sealed partial class ProjectGame : MenuGame
     private static readonly Shake Hard = Shake.Hit with { Move = Shake.Hit.Move * 2, Turn = Shake.Hit.Turn * 2 };
     private void Jolt(Shake shake, float strength, Vector3 push = default) => Shaking.Add(shake, MathF.Min(1, strength), push);
 
-    private void Enter(Chapter chapter, bool mark = true) { (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
+    private void Enter(Chapter chapter, bool mark = true) { if (Chapter == Chapter.Clearing) Hunter.Lamp.Take(); (Chapter, Since) = (chapter, 0); if (mark) Mark(); }
 
     /// <summary>The hunter's blade met something.</summary>
     internal void Struck(Foe foe, int which, float force, Vector3 at, bool heavy)
@@ -223,7 +228,14 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
+        if (Chapter == Chapter.Litter)
+        {
+            // Who looks at the face stabs the face. Everybody else hits under the collar bone, in the middle of the gap, with both eyes above it.
+            var near = Closest(Hunter.Eyes, Hunter.Eyes + Scale(Hunter.Sight, 1.6f), Ape.Body[0].A, Ape.Body[0].B);
+            if (near.Distance < .17f) (which, part, at) = (0, Part.Head, Hunter.Eyes + Scale(Hunter.Sight, 1.6f * near.S - .2f)); else at = Mix(Ape.Head, Ape.Heart, .80f) + Scale(Unit(Flat(Hunter.Eyes - Ape.Heart)), .16f);
+            Stabbed = true; LineTicks = 0; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f);
+            (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return;
+        }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         Stop(heavy ? 10 : done > 9 ? 8 : 7);
@@ -255,7 +267,7 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Shake.Blast, .8f);
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
-        Ape.Floor = Ape.Runs;
+        Ape.Floor = Ape.Runs; Ape.Plant();
         if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);
@@ -276,12 +288,13 @@ public sealed partial class ProjectGame : MenuGame
         if (Has(Interact))
         {
             if (Near is { } sign) Read(sign);
+            else if (Hunter.Lamp.Near) Hunter.Lamp.Take();
             else if (Offer is { } handle) handle.Use(this);
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
         if (Has(Reload | Inventory))
         {
-            if (!Ape.Here) { Reading = true; Focus = Named < 0 ? 0 : Named; Cue("paper", Hunter.Eyes, .8f); }
+            if (!Ape.Here) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
             {
                 Called = 1; Pictures--;
@@ -290,16 +303,13 @@ public sealed partial class ProjectGame : MenuGame
                 Cue("roar", Ape.Heart, 1.3f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.3f);
             }
         }
-        if (Has(Use) && Charms > 0 && Paper == null && Ape.Here)
+        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here)
         {
             if (Named < 0) Tell("Blank paper. It needs a name first. [scroll]");
             else
             {
-                var to = Ape.Heart - Hunter.Eyes;
-                bool on = Length(to) < 15 && Dot(Unit(to), Hunter.Sight) > .86f;
                 Charms--;
-                Paper = (Hunter.Eyes, on ? Ape.Heart : Hunter.Eyes + Scale(Hunter.Sight, 12), 0, on);
-                Cue("paper", Hunter.Eyes, 1);
+                Paper = new(Ape, Nature.All[Named].Name, Answers);
             }
         }
         if (Has(Prone) && Carried > 0 && Chapter is Chapter.Den)
@@ -318,36 +328,52 @@ public sealed partial class ProjectGame : MenuGame
         if (sign == Trail.Camp && !Camped)
         {
             Camped = true; Charms = 3; Carried = 2;
-            (Reading, Focus) = (true, 0);
-            Cue("paper", Hunter.Eyes, 1);
+            Unroll();
         }
         if (Chapter == Chapter.Trail) Mark();
     }
 
+    /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
+    internal int Leafed, Spotted;
     private double _leaf;
+    internal void Unroll()
+    {
+        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, seen.MinBy(p => Far(p.At, Hunter.Feet))));
+        if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;
+        Cue("paper", Hunter.Eyes, .8f);
+    }
     private void Leaf(PlayerCommand input)
     {
-        int go = input.MoveY > .5 || input.MoveX < -.5 ? -1 : input.MoveY < -.5 || input.MoveX > .5 ? 1 : 0;
-        if (go != 0 && _leaf == 0) { Focus = (Focus + go + Nature.All.Length) % Nature.All.Length; Cue("paper", Hunter.Eyes, .4f); }
+        // Sideways one goes from name to name and then on along the paper. Up and down stays on the same leaf.
+        var riddle = Leaves.Riddle(this); int side = input.MoveX < -.5 ? -1 : input.MoveX > .5 ? 1 : 0, down = input.MoveY > .5 ? -1 : input.MoveY < -.5 ? 1 : 0, go = side != 0 ? side * 2 : down;
+        if (go != 0 && _leaf == 0)
+        {
+            int leaf = Leafed, focus = Focus, spot = Spotted, names = riddle?.Names.Length ?? 0;
+            if (Leafed == Leaves.Names && (side == 0 || Focus + side >= 0 && Focus + side < names)) Focus = (Focus + side + down + names) % Math.Max(1, names);
+            else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.Parade);
+            else if (Leafed == Leaves.Map && Leaves.Seen(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
+            if (leaf != Leafed) Cue("paper", Hunter.Eyes, .8f); else if (focus != Focus || spot != Spotted) Cue("paper", Hunter.Eyes, .3f);
+        }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
-        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) == 0) return;
-        if (!Camped) { Tell("No brush yet. Read what it leaves behind.", 120); return; }
-        if (Charms < 3 && Named >= 0) { Tell("The ink is dry."); return; }
-        Named = Focus; Reading = false;
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
+    }
+    internal void Write(int name)
+    {
+        Named = name; Reading = false;
         Cue("brush", Hunter.Eyes, .8f);
         if (Chapter == Chapter.Trail) Mark();
     }
 
     private void Fly()
     {
-        if (Paper is not { } p) return;
-        p.Ticks++;
-        if (p.Right) p.To = Ape.Heart;
-        Paper = p;
-        if (p.Ticks < 14) return;
-        Paper = null;
-        if (!p.Right || !Ape.Here) return;
+        if (Paper is { } p && !p.Tick(this)) Paper = null;
+    }
+
+    // The paper is on it.
+    private void Answers()
+    {
+        if (Paper is { } p) p.Right = RightName;
         Ape.Named(RightName);
         if (RightName) Tell($"{Nature.Name}.", 120);
         else { Cue("burn", Ape.Heart, 1); Tell($"The paper burns. It is no {Nature.All[Named].Name}.", 170); }
@@ -422,7 +448,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Ape.Mood == Mood.Rest)
         {
             if (Dog.Mood is Dogs.Lead or Dogs.Point) Dog.Go(Dogs.Heel);
-            bool heard = far < (Nature.Hears ? 9 : 3 + Hunter.Noise * 9) && far < 13;
+            bool heard = far < (Nature.Hears ? 9 : 3 * Hunter.Lamp.Seen + Hunter.Noise * 9) && far < 13;
             if (!heard) return;
             Ape.Go(Mood.Stalk); Cue("roar", Ape.Head, 1.3f);
             Dog.Go(Dogs.Fight);
@@ -493,6 +519,7 @@ public sealed partial class ProjectGame : MenuGame
             case Verdict.Bound: Pictures++; Ape.Go(Mood.Gone); Cue("bound", Ape.Heart, 1.2f); break;
             case Verdict.Settled: Friends++; Ape.Go(Mood.Stalk); Ape.Goal = new(Valley.Cave.X + 9, 0, Valley.Cave.Z); Ape.Go(Mood.Flee); break;
         }
+        Facts["ape.name"] = Nature.Name;
         Facts["hunt.ape"] = verdict.ToString().ToLowerInvariant();
         Hunt++; Enter(Chapter.Page, false);
         if (Profile.Enabled) Save();
@@ -514,6 +541,7 @@ public sealed partial class ProjectGame : MenuGame
         ["hunt"] = Hunt, ["chapter"] = Chapter.ToString(), ["verdict"] = Verdict.ToString(), ["falls"] = Falls, ["named"] = Named, ["right"] = RightName, ["hits"] = Hits,
         ["signs"] = Trail.Signs.Count(s => s.Read), ["clock"] = Clock,
         ["hunter"] = new JsonObject { ["x"] = Math.Round(Hunter.Feet.X, 3), ["y"] = Math.Round(Hunter.Feet.Y, 3), ["z"] = Math.Round(Hunter.Feet.Z, 3), ["health"] = Math.Round(Hunter.Health, 2), ["act"] = Hunter.Act.ToString() },
+        ["lamp"] = new JsonObject { ["where"] = Hunter.Lamp.Where.ToString(), ["lit"] = Hunter.Lamp.Lit, ["x"] = Math.Round(Hunter.Lamp.At.X, 3), ["y"] = Math.Round(Hunter.Lamp.At.Y, 3), ["z"] = Math.Round(Hunter.Lamp.At.Z, 3) },
         ["ape"] = new JsonObject { ["x"] = Math.Round(Ape.Feet.X, 3), ["z"] = Math.Round(Ape.Feet.Z, 3), ["health"] = Math.Round(Ape.Health, 2), ["mood"] = Ape.Mood.ToString() },
         ["hour"] = Math.Round(Hour, 3), ["place"] = Here?.Id, ["contract"] = Running?.Id, ["step"] = Running == null ? null : Fact("hunt." + Running.Id),
         ["dog"] = new JsonObject { ["x"] = Math.Round(Dog.Feet.X, 3), ["z"] = Math.Round(Dog.Feet.Z, 3), ["mood"] = Dog.Mood.ToString() }

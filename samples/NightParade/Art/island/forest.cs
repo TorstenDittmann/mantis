@@ -20,7 +20,7 @@ static class ForestWorks
             float b = Bend(u, v), h = 0, open = 0, t = 0;
             for (int k = 0; k < 3; k++)
             {
-                int nx = 13 << k, ny = 2 + 2 * k; var (_, _, border, id, to) = Cells(b, v, nx, ny, 11 + k * 9, .85f); float part = k == 0 ? 1 : k == 1 ? .55f : .28f, lean = Of(id, 1) < .5f ? -1 : 1;
+                int nx = 21 << k, ny = 1 + 2 * k; var (_, _, border, id, to) = Cells(b, v, nx, ny, 11 + k * 9, .85f); float part = k == 0 ? 1 : k == 1 ? .55f : .28f, lean = Of(id, 1) < .5f ? -1 : 1;
                 // The tilt lifts one long edge. The far end curls out.
                 float across = to.X * lean, end = Abs(to.Y); h += part * (.42f * Of(id, 2) + .34f * across + .30f * Smooth(.30f, .55f, end) * Of(id, 3));
                 open += part * (1 - Smooth(.02f, .16f, border)); t += part * (Of(id, 4) - .5f);

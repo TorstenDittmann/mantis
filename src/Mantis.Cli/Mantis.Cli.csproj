@@ -59,12 +59,13 @@
     <None Include="../../src/Mantis.Rendering/Text/*.cs;../../src/Mantis.Rendering/Text/*.gz;../../src/Mantis.Rendering/Text/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Text/" />
     <None Include="../../src/Mantis.Rendering/Splats/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Splats/" />
     <None Include="../../src/Mantis.Rendering/Ui/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Rendering/Ui/" />
-    <None Include="../../src/Mantis.Gpu/*.cs;../../src/Mantis.Gpu/*.csproj;../../src/Mantis.Gpu/*.targets;../../src/Mantis.Gpu/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/" />
+    <None Include="../../src/Mantis.Gpu/*.cs;../../src/Mantis.Gpu/*.csproj;../../src/Mantis.Gpu/*.targets;../../src/Mantis.Gpu/*.props;../../src/Mantis.Gpu/*.txt" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/" />
     <None Include="../../src/Mantis.Gpu/Native/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Native/" />
     <None Include="../../src/Mantis.Native/*.cs;../../src/Mantis.Native/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Native/" />
     <None Include="../../src/Mantis.Platform/*.cs;../../src/Mantis.Platform/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/" />
     <None Include="../../src/Mantis.Platform/Linux/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/Linux/" />
     <None Include="../../src/Mantis.Platform/MacOS/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/MacOS/" />
+    <None Include="../../src/Mantis.Platform/Mobile/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/Mobile/" />
     <None Include="../../src/Mantis.Platform/Windows/*.cs" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Platform/Windows/" />
     <None Include="../../src/Mantis.Gpu/Browser/*.js" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Gpu/Browser/" />
     <None Include="../../src/Mantis.Graphics/*.cs;../../src/Mantis.Graphics/*.csproj" Pack="true" PackagePath="$(SdkFolder)/src/Mantis.Graphics/" />
@@ -81,6 +82,8 @@
     <None Include="../../templates/driving/**/*" Exclude="../../templates/driving/bin/**;../../templates/driving/obj/**;../../templates/driving/Mantis.local.props" Pack="true" PackagePath="$(SdkFolder)/templates/driving/" />
     <None Include="../../templates/hosts/desktop/*.csproj;../../templates/hosts/desktop/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/desktop/" />
     <None Include="../../templates/hosts/headless/*.csproj;../../templates/hosts/headless/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/headless/" />
+    <None Include="../../templates/hosts/android/*.csproj;../../templates/hosts/android/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/android/" />
+    <None Include="../../templates/hosts/ios/*.csproj;../../templates/hosts/ios/*.cs;../../templates/hosts/ios/*.plist" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/ios/" />
     <None Include="../../templates/hosts/web/*.csproj;../../templates/hosts/web/*.cs" Pack="true" PackagePath="$(SdkFolder)/templates/hosts/web/" />
   </ItemGroup>
 </Project>

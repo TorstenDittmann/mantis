@@ -45,18 +45,21 @@ internal sealed class Mien
     /// <summary>What a face says without words, as shapes from 0 to 1. She frowns a little even when she is content.</summary>
     public (string Shape, float Much)[] Mood { get; set; } = [("mouthPressLeft", .18f), ("mouthPressRight", .24f), ("browInnerUp", .12f)];
 
+    /// <summary>From 0 to 1: how much somebody has gone rigid, because they stare at what cannot be there. And how deeply somebody sleeps.</summary>
+    public float Still { get; set; } public float Asleep { get; set; }
+
     /// <summary>Where the eyes are, in the space of the body.</summary>
     public Vector3 Eye { get; init; } = new(0, 1.395f, .16f);
 
     /// <summary>How long one needs to say this, in seconds.</summary>
     public static float Long(string text) => Played.TryGetValue(text, out var scene) ? scene.Long : .35f + Said(text).Sum(c => c is '.' or '?' or '!' ? .42f : c == ',' ? .22f : .080f);
     // Only what stands between quotes is said aloud.
-    private static string Said(string text) { int a = text.IndexOf('“'), b = text.LastIndexOf('”'); return a >= 0 && b > a ? text[(a + 1)..b] : text; }
+    private static string Said(string text) { string said = ""; for (int a = text.IndexOf('“'); a >= 0; a = text.IndexOf('“', a + 1)) { int b = text.IndexOf('”', a); if (b < 0) break; said += text[(a + 1)..b] + " "; } return said == "" ? text : said.TrimEnd(); }
 
     private float Chance(int n, int salt) { uint h = (uint)(n * 374761393 + salt * 668265263 + _seed * 1274126177); h = (h ^ h >> 13) * 1274126177; return ((h ^ h >> 16) & 0xffff) / 65535f; }
     private static float Ease(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     /// <summary>A slow wander between -1 and 1.</summary>
-    private float Drift(float t, int salt) { int i = (int)Floor(t); return float.Lerp(Chance(i, salt), Chance(i + 1, salt), Ease(t - i)) * 2 - 1; }
+    private float Drift(float t, int salt) { int i = (int)Floor(t); return (float.Lerp(Chance(i, salt), Chance(i + 1, salt), Ease(t - i)) * 2 - 1) * (1 - .85f * Still); }
 
     // One blink in each stretch of a few seconds, sometimes two. Down fast, up slowly.
     private float Blink(float time)
@@ -94,7 +97,7 @@ internal sealed class Mien
             now = new(since, [], Vector2.Lerp(beats[k].Eyes, beats[k + 1].Eyes, Ease((since - beats[k].At) / .16f)), Vector3.Lerp(beats[k].Head, beats[k + 1].Head, go));
         }
         // While she thinks of the next word she looks past you, and then back.
-        int turn = (int)Floor(time / 2.7f); bool away = Chance(turn, 3) > (text != null ? .66f : .72f); float aside = away && !playing ? Ease((time / 2.7f - turn) * 9) * Ease((turn + 1 - time / 2.7f) * 9) : 0;
+        int turn = (int)Floor(time / 2.7f); bool away = Still < .5f && Asleep < .5f && Chance(turn, 3) > (text != null ? .66f : .72f); float aside = away && !playing ? Ease((time / 2.7f - turn) * 9) * Ease((turn + 1 - time / 2.7f) * 9) : 0;
         float left = 0, up = 0; var eye = Eye;
         if (look is { } to) { var way = to - eye; left = Atan2(way.X, Max(way.Z, .05f)); up = Atan2(way.Y, new Vector2(way.X, way.Z).Length()); }
         left += aside * (Chance(turn, 4) > .5f ? .30f : -.26f); up += aside * (Chance(turn, 5) * .30f - .24f);
@@ -106,9 +109,11 @@ internal sealed class Mien
         const float Hold = .62f; int jump = (int)Floor(time / Hold); float t = Ease((time / Hold - jump) * Hold / .045f); var a = Small(jump - 1); var b = Small(jump); var small = Vector2.Lerp(a, b, t);
         var gaze = new Vector2(Math.Clamp(left - over + small.X, -.55f, .55f), Math.Clamp(up - nod + small.Y, -.42f, .32f)); _body.Gaze = gaze;
         // The lids go with the eyes.
-        float low = Math.Clamp(-gaze.Y / .42f, 0, 1), blink = Blink(time); Add("eyeLookDownLeft", low * .8f); Add("eyeLookDownRight", low * .8f); Add("eyeWideLeft", Math.Clamp(gaze.Y * 1.6f, 0, .4f)); Add("eyeWideRight", Math.Clamp(gaze.Y * 1.6f, 0, .4f)); Add("eyeBlinkLeft", blink * (1 - .4f * low)); Add("eyeBlinkRight", blink * (1 - .4f * low));
+        float low = Math.Clamp(-gaze.Y / .42f, 0, 1), blink = Blink(time) * (Still > .5f && Chance((int)Floor(time / 3.4f), 21) < .7f ? 0 : 1); Add("eyeLookDownLeft", low * .8f); Add("eyeLookDownRight", low * .8f); Add("eyeWideLeft", Math.Clamp(gaze.Y * 1.6f, 0, .4f)); Add("eyeWideRight", Math.Clamp(gaze.Y * 1.6f, 0, .4f)); Add("eyeBlinkLeft", blink * (1 - .4f * low)); Add("eyeBlinkRight", blink * (1 - .4f * low));
         // Brows and lower lids work along with what is stressed.
         Add("browInnerUp", .30f * loud * Chance(turn, 10) + .05f + .05f * Drift(time * .8f, 11)); Add("browOuterUpLeft", .22f * loud * Chance(turn, 12)); Add("browDownLeft", .16f * loud * Chance(turn, 13)); Add("browDownRight", .16f * loud * Chance(turn, 13)); Add("cheekSquintLeft", .10f * loud); Add("eyeSquintLeft", .10f + .06f * Drift(time * .5f, 14)); Add("eyeSquintRight", .08f + .06f * Drift(time * .5f, 15));
+        if (Still > 0) { Add("eyeWideLeft", .45f * Still); Add("eyeWideRight", .40f * Still); Add("browInnerUp", .45f * Still); Add("browOuterUpLeft", .20f * Still * Chance(1, 22)); Add("jawOpen", .10f * Still * Chance(2, 22)); }
+        if (Asleep > 0) { _body.Gaze = Vector2.Lerp(gaze, new(0, -.3f), Asleep); _body.Turn = Vector3.Lerp(_body.Turn, new(.5f, -.1f, .12f), Asleep); foreach (string s in (string[])["eyeBlinkLeft", "eyeBlinkRight"]) { int i = _body.Full.FindMorph(s); _shapes[i] = float.Lerp(_shapes[i], 1, Asleep); } Add("jawOpen", .16f * Asleep); }
         for (int i = 0; i < _shapes.Length; i++) _body[i] = Math.Clamp(_shapes[i], 0, 1);
         static MouthCue[] Cues(string text, float seconds)
         {
