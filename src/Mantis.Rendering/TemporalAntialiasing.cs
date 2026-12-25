@@ -24,6 +24,12 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     /// </summary>
     public bool ShareDepth { get; init; }
 
+    /// <summary>
+    /// When the world is drawn smaller than the output, build the picture at the output's size from the samples of several
+    /// frames instead of stretching it. See docs/temporal-antialiasing.md#reconstruct-at-output-resolution.
+    /// </summary>
+    public bool Upscale { get; init; }
+
     /// <summary>The largest history weight. One would keep the first frame forever.</summary>
     public const float MaxFeedback = .98f;
     /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>

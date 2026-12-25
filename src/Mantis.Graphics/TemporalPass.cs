@@ -21,7 +21,8 @@ public partial class GpuHost
     private nint _motionTiles;
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
     /// <summary>Resolve jittered samples into output-resolution history when the world is scaled.
-    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.</summary>
+    /// Requires temporal AA. Effects that need matching depth or exposure targets use the spatial fallback.
+    /// A scene asks for the same with <see cref="TemporalAntialiasing.Upscale"/>.</summary>
     public bool TemporalUpscaling { get; set; }
     /// <summary>Whether the last frame reconstructed directly at output resolution.</summary>
     public bool TemporalUpscalingActive { get; private set; }
@@ -131,8 +132,8 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = TemporalUpscaling && _temporalActive && Scaled &&
-            scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
+        _reconstruct = (TemporalUpscaling || scene.Temporal is { Upscale: true }) && _temporalActive && Scaled &&
+            scene.AutoExposure == null && scene.DepthOfField == null;
         if (!_motionActive)
         {
             _temporal.Stop();

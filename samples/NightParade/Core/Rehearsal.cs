@@ -17,6 +17,7 @@ public sealed partial class ProjectGame
     [
         ("at:-80,-295,-100@6.1", false, [20]),
         ("place:momiji@9", false, [20]),
+        ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
@@ -31,6 +32,8 @@ public sealed partial class ProjectGame
     }
 
     private bool _ahead;
+    /// <summary>True while the graphics card gets its programs. Every picture has some rain then: a program that knows weather also draws a dry day, and not the other way round.</summary>
+    internal bool Wetted => _ahead && _looks; private static bool _looks;
     private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
     // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
     private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;
@@ -74,7 +77,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this);
+        if (!Rehearses) yield break; var view = _view ??= new(this); _looks = true;
         try
         {
             foreach (var (stage, plays, ticks) in Firsts)
@@ -85,6 +88,6 @@ public sealed partial class ProjectGame
                 if (stage.StartsWith("place:momiji")) foreach (string _ in Meet(scout)) yield return view.Draw(aspect, 1, scout.Tick / 60f);
             }
         }
-        finally { view.Turn(this); }
+        finally { _looks = false; view.Turn(this); }
     }
 }
