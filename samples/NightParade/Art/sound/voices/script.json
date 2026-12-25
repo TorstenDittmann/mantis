@@ -951,11 +951,159 @@
   "text": "“I do not know where she is.”"
  },
  {
+  "id": "3e5506e9",
+  "who": "-",
+  "says": "From here on it rains. Take one, bring one back.",
+  "text": "“From here on it rains. Take one, bring one back.”"
+ },
+ {
+  "id": "e9a9689b",
+  "who": "-",
+  "says": "One fish for whoever comes by. We stay up here. It will not get us twice.",
+  "text": "“One fish for whoever comes by. We stay up here. It will not get us twice.”"
+ },
+ {
+  "id": "f285ed9d",
+  "who": "-",
+  "says": "The sea came up to here. Build no house below this stone.",
+  "text": "“The sea came up to here. Build no house below this stone.”"
+ },
+ {
+  "id": "023ed4a7",
+  "who": "-",
+  "says": "Watch the sea. Never look at us.",
+  "text": "“Watch the sea. Never look at us.”"
+ },
+ {
   "id": "1b92216b",
   "who": "guest",
   "says": "Forgive me. A cup of cold water.",
   "text": "“Forgive me. A cup of cold water.”",
   "how": "quiet and friendly, close to a wooden door at night, polite"
+ },
+ {
+  "id": "c6bfeffb",
+  "who": "tokuji",
+  "says": "It was as long as my arm, and it looked at me.",
+  "text": "“It was as long as my arm, and it looked at me.”",
+  "how": "proud, telling a story, with a chuckle"
+ },
+ {
+  "id": "bb86257e",
+  "who": "toyo",
+  "says": "You told that one last winter, and it was shorter.",
+  "text": "“You told that one last winter, and it was shorter.”",
+  "how": "dry, bored"
+ },
+ {
+  "id": "9700864f",
+  "who": "tokuji",
+  "says": "A trout does not look at anybody.",
+  "text": "“A trout does not look at anybody.”",
+  "how": "insisting, amused"
+ },
+ {
+  "id": "3ba66369",
+  "who": "toyo",
+  "says": "This one has seen you without your clothes.",
+  "text": "“This one has seen you without your clothes.”",
+  "how": "dry"
+ },
+ {
+  "id": "1d032d26",
+  "who": "tokuji",
+  "says": "My brother came home on the third night. He wanted his pipe.",
+  "text": "“My brother came home on the third night. He wanted his pipe.”",
+  "how": "quiet, not joking for once"
+ },
+ {
+  "id": "d68f0f4b",
+  "who": "toyo",
+  "says": "And did you give it to him?",
+  "text": "“And did you give it to him?”",
+  "how": "interested, calm"
+ },
+ {
+  "id": "1c3429b1",
+  "who": "tokuji",
+  "says": "I gave him mine. His was broken.",
+  "text": "“I gave him mine. His was broken.”",
+  "parts": [
+   [
+    "tokuji",
+    "I gave him mine. His was broken. Ha ha ha."
+   ]
+  ],
+  "how": "a little laugh at the end"
+ },
+ {
+  "id": "62b8833c",
+  "who": "toyo",
+  "says": "Then he will come back for the tobacco.",
+  "text": "“Then he will come back for the tobacco.”",
+  "how": "matter-of-fact"
+ },
+ {
+  "id": "59091933",
+  "who": "tokuji",
+  "says": "Is the water hotter, or am I thinner?",
+  "text": "“Is the water hotter, or am I thinner?”",
+  "how": "comfortable, sighing in hot water"
+ },
+ {
+  "id": "9aa9d514",
+  "who": "toyo",
+  "says": "You are older. It is the same water.",
+  "text": "“You are older. It is the same water.”",
+  "how": "dry"
+ },
+ {
+  "id": "6af26eae",
+  "who": "tokuji",
+  "says": "Last winter there were six of us in here.",
+  "text": "“Last winter there were six of us in here.”",
+  "how": "thinking, a little unsure"
+ },
+ {
+  "id": "140cdcca",
+  "who": "toyo",
+  "says": "There were five. I counted.",
+  "text": "“There were five. I counted.”",
+  "how": "calm, a little too certain"
+ },
+ {
+  "id": "f611d2d3",
+  "who": "tokuji",
+  "says": "I laughed so much at the funeral that they sent me home.",
+  "text": "“I laughed so much at the funeral that they sent me home.”",
+  "parts": [
+   [
+    "tokuji",
+    "I laughed so much at the funeral that they sent me home. Ha ha ha."
+   ]
+  ],
+  "how": "laughing while he speaks"
+ },
+ {
+  "id": "31cdf2b5",
+  "who": "toyo",
+  "says": "You laughed at your wedding, too.",
+  "text": "“You laughed at your wedding, too.”",
+  "how": "dry"
+ },
+ {
+  "id": "f3a78a27",
+  "who": "tokuji",
+  "says": "My goat would not go over the old bridge today.",
+  "text": "“My goat would not go over the old bridge today.”",
+  "how": "puzzled"
+ },
+ {
+  "id": "f869df6a",
+  "who": "toyo",
+  "says": "Then you do not go over it either.",
+  "text": "“Then you do not go over it either.”",
+  "how": "quiet and serious"
  },
  {
   "id": "ab4446d0",
@@ -1009,6 +1157,66 @@
   "says": "Not me.",
   "text": "“Not me,” it says.",
   "how": "caught, mouth full, very quick"
+ },
+ {
+  "id": "b2d8b196",
+  "who": "tokuji",
+  "says": "Three dead at home. I go back tonight.",
+  "text": "“Three dead at home,” says Tokuji. “I go back tonight.”",
+  "how": "plain, serious, quiet, without any laugh"
+ },
+ {
+  "id": "0914134c",
+  "who": "genpachi",
+  "says": "It stops raining tomorrow. Come, or do not.",
+  "text": "“It stops raining tomorrow,” says Genpachi, much too loudly. “Come, or do not.”",
+  "parts": [
+   [
+    "genpachi",
+    "It stops raining tomorrow! Come, or do not."
+   ]
+  ],
+  "how": "loud, much too loud, almost shouting"
+ },
+ {
+  "id": "daadf783",
+  "who": "tokuji",
+  "says": "You walk like somebody who gets paid.",
+  "text": "“You walk like somebody who gets paid,” says Tokuji, and laughs until he has to stand still.",
+  "parts": [
+   [
+    "tokuji",
+    "You walk like somebody who gets paid. Ha ha ha ha! Haaah... hah."
+   ]
+  ],
+  "how": "walking, laughing until he is out of breath"
+ },
+ {
+  "id": "be68bd71",
+  "who": "tokuji",
+  "says": "Is it always this hot here?",
+  "text": "“Is it always this hot here?” he asks, and laughs about it for a long time.",
+  "parts": [
+   [
+    "tokuji",
+    "Is it always this hot here? Ha ha ha ha! Ha ha ha!"
+   ]
+  ],
+  "how": "sitting in hot water, delighted with his own joke, a long real laugh"
+ },
+ {
+  "id": "bc7ac79b",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says the old man with the net, and looks at the sky.",
+  "how": "loud, flat"
+ },
+ {
+  "id": "fcb35c67",
+  "who": "genpachi",
+  "says": "What?",
+  "text": "“What?” says the old man with the net.",
+  "how": "loud, flat, annoyed"
  },
  {
   "id": "3a5a7224",
@@ -1540,6 +1748,20 @@
   "how": "a mother calling loudly across dark fields to her little son, long drawn out, warm, not angry"
  },
  {
+  "id": "ff085c96",
+  "who": "washer",
+  "says": "Two hundred and six. Two hundred and seven.",
+  "text": "“Two hundred and six,” whispers somebody behind you. “Two hundred and seven.”",
+  "how": "whispering, counting under his breath, very close"
+ },
+ {
+  "id": "89eede08",
+  "who": "washer",
+  "says": "Seven went up the mountain. Eight bowls. I have counted them again and again.",
+  "text": "“Seven went up the mountain,” he says. “Eight bowls. I have counted them again and again.”",
+  "how": "quiet and serious, telling a secret, sad about it"
+ },
+ {
   "id": "db0bcb9c",
   "who": "drowned",
   "says": "Here! I am here!",
@@ -1565,6 +1787,20 @@
   "says": "I bowed. You saw that I bowed.",
   "text": "“I bowed,” it says. “You saw that I bowed.”",
   "how": "deeply insulted, still polite, quiet"
+ },
+ {
+  "id": "77c5ddf2",
+  "who": "monk",
+  "says": "Looked over! And I was so tall. Do it to all of them. Head first, then down.",
+  "text": "“Looked over! And I was so tall,” says a voice beside your foot. “Do it to all of them. Head first, then down.”",
+  "how": "defeated and proud at once, giving advice"
+ },
+ {
+  "id": "78380f2e",
+  "who": "monk",
+  "says": "Looked over. You did not even let me begin.",
+  "text": "“Looked over,” says a voice beside your foot. “You did not even let me begin.”",
+  "how": "deeply offended"
  },
  {
   "id": "ebb7f430",
@@ -1832,65 +2068,5 @@
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
- },
- {
-  "id": "b2d8b196",
-  "who": "tokuji",
-  "says": "Three dead at home. I go back tonight.",
-  "text": "“Three dead at home,” says Tokuji. “I go back tonight.”",
-  "how": "plain, serious, quiet, without any laugh"
- },
- {
-  "id": "be68bd71",
-  "who": "tokuji",
-  "says": "Is it always this hot here?",
-  "text": "“Is it always this hot here?” he asks, and laughs about it for a long time.",
-  "how": "sitting in hot water, delighted with his own joke, a long real laugh",
-  "parts": [
-   [
-    "tokuji",
-    "Is it always this hot here? Ha ha ha ha! Ha ha ha!"
-   ]
-  ]
- },
- {
-  "id": "daadf783",
-  "who": "tokuji",
-  "says": "You walk like somebody who gets paid.",
-  "text": "“You walk like somebody who gets paid,” says Tokuji, and laughs until he has to stand still.",
-  "how": "walking, laughing until he is out of breath",
-  "parts": [
-   [
-    "tokuji",
-    "You walk like somebody who gets paid. Ha ha ha ha! Haaah... hah."
-   ]
-  ]
- },
- {
-  "id": "bc7ac79b",
-  "who": "genpachi",
-  "says": "What?",
-  "text": "“What?” says the old man with the net, and looks at the sky.",
-  "how": "loud, flat"
- },
- {
-  "id": "fcb35c67",
-  "who": "genpachi",
-  "says": "What?",
-  "text": "“What?” says the old man with the net.",
-  "how": "loud, flat, annoyed"
- },
- {
-  "id": "0914134c",
-  "who": "genpachi",
-  "says": "It stops raining tomorrow. Come, or do not.",
-  "text": "“It stops raining tomorrow,” says Genpachi, much too loudly. “Come, or do not.”",
-  "how": "loud, much too loud, almost shouting",
-  "parts": [
-   [
-    "genpachi",
-    "It stops raining tomorrow! Come, or do not."
-   ]
-  ]
  }
 ]
