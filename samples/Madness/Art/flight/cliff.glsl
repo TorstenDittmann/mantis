@@ -15,4 +15,6 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 cups = vec3(texture(bank, p.xz / 7.3).rg - .5, 0.), white = mix(vec3(.80, .82, .85), vec3(.90, .89, .87), broad); float ripple = noise2(vec2(at.x / 4., p.y / 3.));
     s.baseColor = mix(mix(rock, white, rime), white * (.9 + .15 * ripple), cover); s.roughness = mix(.80 - .2 * tone, .72, cover); s.metallic = 0.; s.specular = .6;
     s.normal = normalize(n + clifflean(a, b, c, w) * .8 * near * (1. - cover) + vec3(0., (beds - .5) * .5, 0.) * (1. - cover) + vec3(cups.x, 0., cups.y) * .6 * cover * near); s.occlusion = look.b * mix(clamp(tone * 1.5, .4, 1.), 1., max(cover, 1. - near));
+    // In the shade the snow below throws a cold light on whatever stands above it, as on the walls of the city.
+    s.emissive = rock * (1. - cover) * skylight.rgb * vec3(.80, .95, 1.15) * .80 * (.65 - .35 * n.y) * s.occlusion;
 }
