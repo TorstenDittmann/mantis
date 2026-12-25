@@ -4,7 +4,7 @@ using static Noise;
 
 static class HideWorks
 {
-    public static readonly Recipe[] All = [new("leather", "hide.cs", .18f, .18f, 2048, Leather), new("skin", "hide.cs", .06f, .06f, 2048, Skin), new("fur", "hide.cs", .10f, .10f, 1024, Fur), new("paper", "hide.cs", .21f, .21f, 1024, Paper)];
+    public static readonly Recipe[] All = [new("leather", "hide.cs", .18f, .18f, 1024, Leather), new("skin", "hide.cs", .06f, .06f, 1024, Skin), new("fur", "hide.cs", .10f, .10f, 1024, Fur), new("paper", "hide.cs", .21f, .21f, 1024, Paper)];
 
     /// <summary>Boots, straps and gloves: grain in little cushions, folds where it bends, polish on the high places, bare tan where it is worn.</summary>
     private static void Leather(Matter m)

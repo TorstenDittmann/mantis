@@ -104,12 +104,12 @@ internal static class FoxGate
         c.Egg(0, V(0, .583f, .048f), V(.057f, .047f, .060f), .030f).Rod(0, V(0, .566f, .090f), V(0, .5500f, .196f), .0360f, .0160f, .92f, .024f).Egg(0, V(0, .5595f, .2080f), V(.0100f, .0075f, .0080f), .005f);
         // The tail stands up behind the back and ends in a point like a flame.
         c.Rod(0, V(0, .050f, -.185f), V(0, .160f, -.240f), .026f, .050f, .85f, .03f).Rod(0, V(0, .160f, -.240f), V(0, .315f, -.238f), .050f, .058f, .80f, .03f).Rod(0, V(0, .315f, -.238f), V(0, .460f, -.190f), .057f, .038f, .74f, .03f).Rod(0, V(0, .460f, -.190f), V(0, .575f, -.178f), .037f, .016f, .74f, .02f).Rod(0, V(0, .575f, -.178f), V(0, .670f, -.212f), .0155f, .0030f, .8f, .014f);
-        // Hairs as a mason cuts them: long grooves that run up from the root and lean together toward the tip.
-        foreach (int s in (int[])[-1, 1])
+        // Hairs as a mason cuts them: three shallow grooves on each side that run up from the root and lean together toward the tip.
+        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++)
         {
-            for (int k = 0; k < 4; k++) { float a = .35f + .62f * k; Vector3 On(float y, float z, float r) => V(s * r * Sin(a), y, z - r * Cos(a)); c.Cut(On(.13f + .02f * k, -.236f, .056f), On(.26f + .015f * k, -.240f, .060f), .0045f, .0085f, .006f).Cut(On(.26f + .015f * k, -.240f, .060f), On(.40f + .02f * k, -.214f, .050f), .0085f, .0075f, .006f).Cut(On(.40f + .02f * k, -.214f, .050f), On(.545f, -.180f, .024f), .0075f, .0035f, .006f); }
+            float a = .30f + .74f * k; Vector3 On(float y, float z, float r) => V(s * r * Sin(a), y, z - r * Cos(a)); var (p, q, o, e) = (On(.13f + .02f * k, -.234f, .058f), On(.25f + .01f * k, -.240f, .066f), On(.38f + .01f * k, -.216f, .056f), On(.55f, -.180f, .030f));
+            c.Cut(p, q, .0060f, .0125f, .012f).Cut(q, o, .0125f, .0120f, .012f).Cut(o, e, .0120f, .0060f, .010f);
         }
-        c.Cut(V(0, .15f, -.290f), V(0, .33f, -.298f), .0050f, .0090f, .006f).Cut(V(0, .33f, -.298f), V(0, .50f, -.217f), .0090f, .0040f, .006f);
         if (jewel) c.Egg(0, V(0, .5290f, .2060f), V(.0170f, .0170f, .0170f), .002f); else c.Rod(0, V(-.056f, .5330f, .1880f), V(.056f, .5330f, .1880f), .0105f, .0105f, 1, .002f); return c;
     }
     // Carving is slow, so each size of a fox is carved once.
