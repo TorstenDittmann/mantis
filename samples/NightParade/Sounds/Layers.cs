@@ -91,6 +91,8 @@ internal static class Layers
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
         On("steel", new Layer("steel_sheathe", .7f) { Close = true });
+        On("string", new Layer("blade_swing", .55f) { Close = true, Pitch = 1.7f }, new Layer("wood_tap", .6f) { Close = true, Pitch = 1.35f });
+        On("arrow", new Layer("stab_in", .7f, 4, 60) { Priority = 5, Parts = .6f, Pitch = 1.25f }, new Layer("cut_weight", .6f, 4, 50) { Priority = 4, Hush = .3f });
         On("click", new Layer("steel_click", .6f) { Close = true });
 
         // ---- The hunter
