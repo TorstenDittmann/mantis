@@ -57,8 +57,8 @@ internal sealed class Shreds
         if (_shown < 3) { _shown++; var grain = new Instance(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(sight.Eye - Vector3.UnitY * 40), Vector4.One); skin.Add(grain); stone.Add(grain); ice.Add(grain); sparks.Add(grain); _snow.Add(new(sight.Eye - Vector3.UnitY * 40, .01f, Vector3.One, .02f)); }
         foreach (var b in _bits)
         {
-            if (b.Life <= 0 || b.Age >= b.Life) continue; var at = Vector3.Lerp(b.Was, b.At, sight.Blend); float left = 1 - b.Age / b.Life, small = b.Size * MathF.Min(1, left * 4);
-            var turn = Matrix4x4.CreateFromAxisAngle(b.Axis, b.Spin * b.Age);
+            if (b.Life <= 0 || b.Age >= b.Life) continue; var at = Vector3.Lerp(b.Was, b.At, sight.Blend); float age = MathF.Max(0, b.Age - (1 - sight.Blend) * World.Dt), left = 1 - age / b.Life, small = b.Size * MathF.Min(1, left * 4);
+            var turn = Matrix4x4.CreateFromAxisAngle(b.Axis, b.Spin * age);
             if (b.Kind == 0) skin.Add(new(Matrix4x4.CreateScale(small * 2.2f, small * .9f, small) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
             else if (b.Kind == 1) stone.Add(new(Matrix4x4.CreateScale(small, small * .7f, small * 1.2f) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
             else if (b.Kind == 4) ice.Add(new(Matrix4x4.CreateScale(small * 1.5f, small * .32f, small) * turn * Matrix4x4.CreateTranslation(at), Vector4.One));
@@ -68,7 +68,7 @@ internal sealed class Shreds
                 var z = Vector3.Normalize(b.Way + b.Axis * 6); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .9f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); float thin = .020f * left, runs = small * (.4f + .6f * left);
                 sparks.Add(new(new Matrix4x4(x.X * thin, x.Y * thin, x.Z * thin, 0, y.X * thin, y.Y * thin, y.Z * thin, 0, z.X * runs, z.Y * runs, z.Z * runs, 0, at.X, at.Y, at.Z, 1), Vector4.One));
             }
-            else { float grown = b.Size * (1 + 3.5f * (1 - left)); _snow.Add(new(at, grown, new(.84f, .88f, .95f), .42f * left * MathF.Min(1, b.Age * 14), b.Spin / 34, Wear: .3f + .5f * (1 - left), Start: now - b.Age - b.Spin, Height: grown * .8f)); }
+            else { float grown = b.Size * (1 + 3.5f * (1 - left)); _snow.Add(new(at, grown, new(.84f, .88f, .95f), .42f * left * MathF.Min(1, age * 14), b.Spin / 34, Wear: .3f + .5f * (1 - left), Start: now - age - b.Spin, Height: grown * .8f)); }
         }
         if (skin.Count > 0) scene.Batches.Add(new(Strip, [.. skin]) { Id = "shreds" }); if (stone.Count > 0) scene.Batches.Add(new(Chip, [.. stone]) { Id = "shreds" }); if (ice.Count > 0) scene.Batches.Add(new(Plate, [.. ice]) { Id = "shreds" }); if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "shreds", Passes = RenderPass.Color }); if (_snow.Count > 0) _snow.Draw(scene);
     }

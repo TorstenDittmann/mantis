@@ -6,17 +6,20 @@
 #:project ../Game.csproj
 using System.Diagnostics;
 using System.Numerics;
+using Mantis.Game;
 using MantisProject;
 
 double most = 40; var stages = new List<string>();
 for (int i = 0; i < args.Length; i++) if (args[i] == "--minutes") most = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); else stages.Add(args[i]);
 if (stages.Count == 0) stages.AddRange(Book.All.Select(c => c.Name));
 bool failed = false; double total = 0;
+// The recordings there are, by family: "step_snow_0" is a take of "step_snow".
+string folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Source())!, "sound/ogg"); var recorded = Directory.GetFiles(folder, "*.ogg").Select(f => System.IO.Path.GetFileNameWithoutExtension(f)).SelectMany(f => new[] { f, f.LastIndexOf('_') is > 0 and var i && int.TryParse(f[(i + 1)..], out _) ? f[..i] : f }).ToHashSet();
 Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, stage =>
 {
     var watch = Stopwatch.StartNew(); var world = new World(); var journey = new Journey(world); var lines = new List<string>(); string? wrong = null;
     try { journey.Reset(stage); } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
-    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0, stood = 0; string dullAt = ""; var men = new Dictionary<string, string[]>(); var packs = Outfit.Packs(number).ToHashSet(); string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; var place = was; lines.Add($"{number,2} {world.Chapter.Title}");
+    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0, stood = 0; string dullAt = ""; var men = new Dictionary<string, string[]>(); var packs = Outfit.Packs(number).ToHashSet(); var shelves = Shelves.For(number).Concat(Shelves.Later(number)).ToHashSet(); var ear = new Soundscape(new AudioMixer()); var sounds = Takes.Asked = []; var heard = new HashSet<string>(); var amiss = new SortedSet<string>(); string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; var place = was; lines.Add($"{number,2} {world.Chapter.Title}");
     try
     {
         for (; journey.Phase is Phase.Play or Phase.Fallen or Phase.Book && world.Chapter.Number == number && tick < most * 3600; tick++)
@@ -25,6 +28,9 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
             // Whoever comes needs his head, and a browser cannot wait for it.
             foreach (var man in world.Beings.OfType<Person>()) if (world.Chapter.Number == number && man.Dress(world) is var id && !men.ContainsKey(id) && (men[id] = Outfit.Groups(id)).Except(packs).FirstOrDefault() is { } group) wrong = $"'{id}' comes in '{world.Beat.Name}', and his group '{group}' is not in Outfit.Casts for this chapter";
             if (wrong != null) break;
+            // What he hears must be recorded, and lie on a shelf of this chapter. Else it comes too late, and a sound that comes once never comes.
+            sounds.Clear(); if (world.Chapter.Number == number) { ear.Tick(world, journey, world.Hero.Eye); ear.Loops(world, new()); }
+            foreach (string family in sounds) if (heard.Add(family)) if (Shelves.Of(family) is { } shelf ? !shelves.Contains(shelf) : false) amiss.Add($"'{family}' in '{world.Beat.Name}' lies in '{Shelves.Of(family)}'"); else if (!recorded.Contains(family)) amiss.Add($"'{family}' in '{world.Beat.Name}' is not recorded");
             // Walking and listening are not play. Anything else that happens is, and so is a foe who is awake.
             if (tick - last > dull) (dull, dullAt) = (tick - last, $"until {world.Hero.Feet:0}");
             if (world.Cues.Any(c => c.Name is not ("step" or "land" or "line" or "goal" or "beat" or "fact" or "engine")) || world.Beings.Any(b => b.Foe && b.Life > 0) || world.Role is not Walk) last = tick;
@@ -37,6 +43,7 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
             if (tick - moved > 3600) { wrong = $"stuck in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for a minute. Goal: {world.Goal}"; break; }
             if (journey.Falls > 8) { wrong = $"fell {journey.Falls} times in '{world.Beat.Name}': {world.Lost}"; break; }
         }
+        if (wrong == null && amiss.Count > 0) wrong = $"plays sounds that Shelves.All does not give to this chapter: {string.Join(", ", amiss)}";
         if (wrong == null && tick >= most * 3600) wrong = $"not over after {most} minutes, in '{world.Beat.Name}' at {world.Hero.Feet:0.0}. Goal: {world.Goal}";
     }
     catch (Exception e) { wrong = e.ToString(); }
@@ -44,4 +51,5 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
     lock (stages) { Console.WriteLine(string.Join('\n', lines)); failed |= wrong != null; total += tick; }
 });
 Console.WriteLine($"{Time(total)} in all"); return failed ? 1 : 0;
+static string Source([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 static string Time(double ticks) => $"{(int)(ticks / 3600),3}:{(int)(ticks / 60) % 60:00}";

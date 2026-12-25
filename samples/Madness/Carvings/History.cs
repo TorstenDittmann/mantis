@@ -23,6 +23,8 @@ internal abstract class History(Vector3 origin) : Role
     protected int Since { get; private set; }
     public int Down { get; private set; } = -1;
     protected bool Calls { get; private set; }
+    /// <summary>How far the voice has risen, from 0 to 1, for what the picture lifts or lowers with it.</summary>
+    protected float Voice(float blend) { float at = _voiceBefore + (_voice - _voiceBefore) * blend; return at * at * (3 - 2 * at); } private float _voice, _voiceBefore;
     /// <summary>Whether this history gives the player the disturbance.</summary>
     protected virtual bool Armed => true;
     /// <summary>Whether the weapon fills again now.</summary>
@@ -59,7 +61,7 @@ internal abstract class History(Vector3 origin) : Role
     {
         Clock++; Since++; Rays.RemoveAll(r => Clock - r.At > 24); var hero = world.Hero;
         if (Down >= 0) { hero.Eye -= new Vector3(0, .012f, 0); if (++Down > 50) Enter(world, Stage); return; }
-        Turn(world, command); if (_hurt > 0) _hurt--; else if (Clock - _rest > 240) Life = MathF.Min(1, Life + World.Dt / 10); if (_hurt == 79) _rest = Clock;
+        _voiceBefore = _voice; _voice += Math.Clamp((Calls ? 1 : 0) - _voice, -.09f, .09f); Turn(world, command); if (_hurt > 0) _hurt--; else if (Clock - _rest > 240) Life = MathF.Min(1, Life + World.Dt / 10); if (_hurt == 79) _rest = Clock;
         Move(world, command); Weapon(world, command); Play(world);
     }
 

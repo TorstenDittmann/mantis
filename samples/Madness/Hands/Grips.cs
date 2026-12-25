@@ -34,12 +34,13 @@ internal partial class Walk
             else limbs.Reach(false, new(.19f, -.21f, -.43f), new(-.40f, .30f, -.85f), new(.45f, -.80f, -.35f), "cup"); return;
         }
         if (_cast > 0) { limbs.Reach(false, _cast > 17 ? new(.20f, .03f, -.30f) : new(.07f, -.09f, -.60f), _cast > 17 ? new(-.1f, .9f, .1f) : new(-.15f, -.25f, -1), _cast > 17 ? new(.2f, .1f, 1) : new(.1f, 1, -.2f), "open", 3.5f); return; }
-        bool works = Aimed != null && _hold > 0; var held = works ? Aimed : _touch > 0 ? _last : null; if (_friend == null || held == null) _friend = held is { Grip: "pull" } ? Friend(world, held.At) : null; if (works || _touch > 0)
+        // While the right hand holds a gun the left one does what is easy, if it has no torch. For the rest the gun goes down beside the leg.
+        bool gun = world.Arms.Hold != null, spare = gun && !hero.Lit; bool works = Aimed != null && _hold > 0; var held = works ? Aimed : _touch > 0 ? _last : null; if (_friend == null || held == null) _friend = held is { Grip: "pull" } ? Friend(world, held.At) : null; if (works || _touch > 0)
         {
-            var at = works ? Aimed!.At : _spot; Grasps(world, false, at, _last, works ? _hold / 60f : 0); return;
+            var at = works ? Aimed!.At : _spot; if (gun && world.Arms.Act is not (Act.Ready or Act.Draw)) return; Grasps(world, spare && _last is not { Fine: true } and not { Grip: "pull" or "write" or "saw" or "strike" }, at, _last, works ? _hold / 60f : 0); return;
         }
         // A hand comes up a little toward what it could take.
-        if (_strip == 0 && (Aimed != null || Loose != null)) limbs.Reach(false, new(.20f, -.255f, -.36f), new(-.25f, .10f, -1), new(.45f, .85f, 0), "palm", .8f);
+        if (_strip == 0 && (Aimed != null || Loose != null) && (!gun || spare && world.Arms.Act == Act.Ready)) { float m = spare ? -1 : 1; limbs.Reach(spare, new(.20f * m, -.255f, -.36f), new(-.25f * m, .10f, -1), new(.45f * m, .85f, 0), "palm", .8f); }
     }
 
     /// <summary>Put a hand on something that it uses, as far as the arm goes.</summary>
@@ -56,7 +57,10 @@ internal partial class Walk
             case "pull" or "open": way.Z += .06f * MathF.Max(0, MathF.Sin(t)); hero.Limbs.Reach(left, way, new(-.75f * m, .1f, -.65f), new(.35f * m, .55f, -.75f), "shaft", 1.5f); break;
             case "strike": hero.Limbs.Reach(left, way + new Vector3(0, .10f * MathF.Cos(t * 1.6f), 0), new(-.5f * m, .2f, -.8f), new(.8f * m, .5f, 0), "fist", 2); break;
             case "saw": hero.Limbs.Reach(left, way + new Vector3(.06f * m, .16f, .10f) - new Vector3(.40f * m, .30f, .85f) * (.075f * MathF.Sin(t * 1.1f)), new(-.25f * m, -.68f, -.70f), new(.90f * m, .20f, -.46f), "fist", 2.5f); break;
-            case "wipe": way += new Vector3(MathF.Cos(t) * .07f, MathF.Sin(t) * .05f, 0); hero.Limbs.Reach(left, way, new(-.45f * m, .85f, -.25f), new(.1f * m, .25f, 1), "flat", 2); break;
+            case "wipe":
+                // On the line from the eye to the place, as far out as the arm goes, so that one sees it wipe there and not beside it.
+                var look = Limbs.Local(world, at - hero.Eye); float aa = look.LengthSquared(), ab = Vector3.Dot(look, from), root = ab * ab - aa * (from.LengthSquared() - .36f); if (root > 0) way = look * MathF.Min(1, (ab + MathF.Sqrt(root)) / aa) + new Vector3(.03f * m, -.02f, .03f);
+                way += new Vector3(MathF.Cos(t) * .07f, MathF.Sin(t) * .05f, 0); hero.Limbs.Reach(left, way, new(-.45f * m, .85f, -.25f), new(.1f * m, .25f, 1), "flat", 2); break;
             case "write": hero.Limbs.Reach(left, way + new Vector3(MathF.Sin(t * 2.2f) * .015f, MathF.Sin(t * 3.7f) * .006f, 0), new(-.55f * m, -.35f, -.75f), new(.55f * m, .75f, -.2f), "pinch", 2); break;
             case "take": hero.Limbs.Reach(left, way, new(-.35f * m, -.15f, -.9f), new(.75f * m, .6f, 0), "cup", 1.5f); break;
             default: way += new Vector3(MathF.Sin(t) * .008f, MathF.Cos(t * .7f) * .008f, 0); hero.Limbs.Reach(left, way, new(-.25f * m, .15f, -1), new(.45f * m, .85f, .1f), handle?.Fine == true ? "pinch" : "palm", 1.5f); break;

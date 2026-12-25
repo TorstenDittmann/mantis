@@ -74,7 +74,8 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
         // The history is always drawn around its own eye, wherever the picture is taken from.
         // The halls are kilometres away in there, and would only cost time.
         if (inside) { scene.Batches.Clear(); sight.Lights.Clear(); }
-        var eye = inside ? sight : sight with { Eye = _way.Over(sight.Eye), Forward = _way.Over(sight.Eye + sight.Forward) - _way.Over(sight.Eye) }; if (_part != Part.Close || ticks < Closes - 20) _game!.Draw(scene, world, eye); else return; if (rehearsed) Living.Every(scene, eye);
+        // While the player is down, or the wall closes, nothing in there moves any more, and halfway to where it stands already it would tremble.
+        var eye = inside ? sight : sight with { Eye = _way.Over(sight.Eye), Forward = _way.Over(sight.Eye + sight.Forward) - _way.Over(sight.Eye) }; if (_game!.Down >= 0 || _part == Part.Close) eye = eye with { Blend = 1 }; if (_part != Part.Close || ticks < Closes - 20) _game.Draw(scene, world, eye); else return; if (rehearsed) Living.Every(scene, eye);
         if (inside) { if (ticks < Blends) Blend(scene, sight, clear, 1 - ticks / Blends); else Passage.Finish(scene, sight, Cut); return; }
         // The light of the other place comes into the hall as the wall opens.
         var past = scene.ClearColor; float share = Math.Clamp(open / 30, 0, 1); scene.ClearColor = clear; if (scene.Environment is { } bright) scene.Environment = bright with { Intensity = bright.Intensity * share }; if (share <= 0) scene.Environment = air;
