@@ -379,14 +379,18 @@ internal sealed partial class Ape : Foe
         else Go(Mood.Stalk);
     }
 
+    private int _round;
     private void Flee()
     {
         // Along its own trail, and gone between the trunks.
         float along = Valley.Near(Feet).Along;
         var next = Valley.At(along + 5);
-        if (Goal != default) next = Goal;
-        Face(Unit(Flat(next - Feet)), .16f);
-        Move(Ahead, Lame ? 6 : 8.6f);
+        // Behind the place it runs to it goes straight on. It used to run in a ring round it, until somebody had gone far enough away.
+        if (Goal != default) next = Far(Feet, Hunter.Feet) > Far(Goal, Hunter.Feet) - 2.5f ? Feet + Scale(Unit(Flat(Feet - Hunter.Feet)), 5) : Goal;
+        // A rock or a trunk in its way: it turns along it until it gets by.
+        var way = Unit(Flat(next - Feet)); if (Ticks <= 1) _round = 0; if (_round > 0) { var (sin, cos) = SinCos(.05 * _round); way = Scale(way, cos) + Scale(Right(way), sin); }
+        Face(way, .16f); var was = Feet; float fast = Lame ? 6 : 8.6f;
+        Move(Ahead, fast); _round = Far(Feet, was) < fast / 60 * .6f ? _round + 2 : Math.Max(0, _round - (Ticks % 3 == 0 ? 1 : 0));
         if (Ticks % 26 == 0) _game.Cue("tread", Feet, 1.2f);
         if (Ticks > 60 && (Far(Feet, Hunter.Feet) > 34 || Ticks > 600)) Go(Mood.Gone);
     }
@@ -577,11 +581,12 @@ internal sealed partial class Ape : Foe
         // Twist draws the right shoulder back, sway moves the weight to the right.
         float crouch = .30f, lean = .68f, chin = .2f, twist = .16f * step * walk, sway = .07f * step * walk;
         Vector3 right = new(.66f, .44f + breath + .10f * MathF.Max(0, step) * walk, .60f - .20f * step * walk), left = new(-.66f, .44f + breath + .10f * MathF.Max(0, -step) * walk, .60f + .20f * step * walk);
-        float quick = .16f, torso = 0, nose = 0; int beat = 0;
+        float quick = .16f, torso = 0, nose = 0; int beat = 0; _treads = false; _goes = Mix(_goes, MathF.Min(10, Far(Feet, _was) * 60), .3f);
         switch (Mood)
         {
             case Mood.Prowl:
-                float stroll = Wave(_age, 60); (crouch, lean, chin, twist, sway) = (.95f, 1.05f, .3f, .22f * stroll, .06f * stroll); (right, left) = (new(.5f, .08f + .16f * MathF.Max(0, stroll), .8f - .2f * stroll), new(-.5f, .08f + .16f * MathF.Max(0, -stroll), .8f + .2f * stroll));
+                float stroll = Wave(_age, 60);  (crouch, lean, chin, twist, sway) = (.95f, 1.05f, .3f, .22f * stroll, .06f * stroll); (right, left) = (new(.5f, .08f + .16f * MathF.Max(0, stroll), .8f - .2f * stroll), new(-.5f, .08f + .16f * MathF.Max(0, -stroll), .8f + .2f * stroll));
+                if (Lift < .05f && _goes is > .2f and < 7 && Dot(Unit(Feet - _was), Ahead) > .6f && (_game.Chapter != Chapter.Litter || Far(Feet, Valley.Litter) >= 2.6f)) Knuckles(_age, 60, .60f, .50f, .16f, ref right, ref left);
                 if (_game.Chapter == Chapter.Litter && _game.Smell == ProjectGame.Nose.Above)
                 {
                     // It lies on the roof, and one hand comes down over the edge, feels along the bars and goes back.
@@ -643,7 +648,10 @@ internal sealed partial class Ape : Foe
                 float ha = Wave(Ticks, 10), rock = Wave(Ticks, 46);
                 (crouch, lean, chin, twist, sway) = (.28f + .06f * ha, -.14f - .10f * rock, 1, .10f * rock, .05f * rock); (right, left) = (new(.30f, 1.02f + .07f * ha, .62f), new(-.34f, .96f - .07f * ha, .62f)); quick = .35f; break;
             case Mood.Harried:
-                float swat = Wave(Ticks, 26); (crouch, lean, chin, twist, sway) = (.55f, 1, -.35f, .35f + .30f * swat, -.08f); (right, left) = (new(.85f, .55f + .45f * swat, .45f - .35f * swat), new(-.62f, .12f, .75f)); quick = .28f; break;
+                float swat = Wave(Ticks, 26); (crouch, lean, chin, twist, sway) = (.55f, 1, -.35f, .35f + .30f * swat, -.08f); (right, left) = (new(.85f, .66f + .44f * swat, .45f - .35f * swat), new(-.62f, .12f, .75f)); quick = .28f;
+                // One fist swats, and the other carries it along.
+                if (Lift < .05f && _goes > .5f) { var swats = right; Knuckles(Ticks, 26, .55f, .62f, .30f, ref swats, ref left); _bears[0] = false; }
+                break;
             case Mood.Hold:
                 float jolt = Ticks % 42 is > 12 and < 31 ? Wave(Ticks, 9) : 0; (crouch, lean, chin, twist) = (.1f, .45f, .1f, .10f * jolt); (right, left) = (new(.28f, 1.35f, 1.2f), new(-.28f, 1.35f, 1.2f)); quick = .4f; break;
             case Mood.Flee: (crouch, lean) = (.55f, 1.1f); goto case Mood.Approach;
@@ -651,7 +659,7 @@ internal sealed partial class Ape : Foe
                 // Knuckles to the ground in turns when it runs, and the back rolls with them.
                 if (Mood == Mood.Approach) (crouch, lean) = (.45f, .95f);
                 float a = Easing.Smooth(MathF.Abs(Ticks % 26 / 13f - 1)), roll = Wave(Ticks, 26);
-                (right, left) = (new(.5f, .1f + .5f * a, .5f + 1.0f * a), new(-.5f, .6f - .5f * a, 1.5f - 1.0f * a)); quick = .4f; torso = .35f; twist = -.34f * roll; sway = .05f * roll; lean += .10f * Wave(Ticks, 13); crouch += .08f * Wave(Ticks + 4, 13); chin = .45f; break;
+                (right, left) = (new(.5f, .1f + .5f * a, .5f + 1.0f * a), new(-.5f, .6f - .5f * a, 1.5f - 1.0f * a)); if (Lift < .05f) Knuckles(Ticks, 26, .80f, .5f, .42f, ref right, ref left); quick = .4f; torso = .35f; twist = -.34f * roll; sway = .05f * roll; lean += .10f * Wave(Ticks, 13); crouch += .08f * Wave(Ticks + 4, 13); chin = .45f; break;
             case Mood.Climb: (crouch, lean) = Ticks < 34 ? (1, .9f) : (.6f, .5f); quick = .25f; break;
             case Mood.Perch:
                 beat = Hunts ? _trick != Trick.Waits && Ticks - _event + 64 is > 0 and < 74 and var draws ? draws : 0 : Ticks % 92;
@@ -713,7 +721,7 @@ internal sealed partial class Ape : Foe
         {
             float w = torso > 0 ? torso : Math.Clamp(quick * 1.35f, .1f, .5f);
             _crouch.To(crouch, w); _lean.To(lean, w); _chin.To(chin, w); _twist.To(twist, w); _sway.To(sway, w);
-            float low = Lift > 1 ? -2 : .04f; Swing(ref _right, ref _rightSpeed, right, quick, low); Swing(ref _left, ref _leftSpeed, left, quick, low);
+            float low = Lift > 1 ? -2 : .04f; Swing(ref _right, ref _rightSpeed, right, quick, low); Swing(ref _left, ref _leftSpeed, left, quick, low); Stay(0, ref _right, ref _rightSpeed); Stay(1, ref _left, ref _leftSpeed);
         }
 
         float limp = Lame && _speed > .5f ? MathF.Abs(_age % 40 / 20f - 1) * .14f : 0;
@@ -745,6 +753,29 @@ internal sealed partial class Ape : Foe
             if (Hugs) foot = World(Bark(i == 0 ? -.55f : .55f, i == 0 ? -.05f : .22f), Lift);
             Leg(i == 0 ? Part.ThighL : Part.ThighR, hip, foot + new Vector3(0, .1f, 0));
         }
+    }
+
+    /// <summary>Whether it goes on its fists in this tick, which of them bears weight, and where that one stands on the ground.</summary>
+    private bool _treads; private float _goes; private readonly bool[] _bears = new bool[2]; private readonly Vector3?[] _fist = new Vector3?[2];
+    /// <summary>In turns one fist stands while the body goes over it, and the other comes forward. How far it reaches follows from how fast it goes.</summary>
+    private void Knuckles(int t, int ticks, float middle, float wide, float high, ref Vector3 right, ref Vector3 left)
+    {
+        _treads = true; float goes = _goes / 60 * ticks / 4, half = MathF.Min(.62f, goes), stands = goes > .62f ? .62f / goes : 1;
+        for (int i = 0; i < 2; i++)
+        {
+            float u = (t + i * ticks / 2) % ticks / (float)ticks * 2; _bears[i] = u < stands; float k = (u - stands) / (2 - stands), over = k * k * (3 - 2 * k); var at = new Vector3(i == 0 ? wide : -wide, .07f, middle + (u < stands ? half * (1 - 2 * u / stands) : half * (2 * over - 1)));
+            if (u >= stands) at.Y += high * 4 * k * (1 - k) * MathF.Min(1, _goes / .8f); if (i == 0) right = at; else left = at;
+        }
+    }
+    /// <summary>A fist that has come down stays where it is on the ground until it is lifted, also when the body turns or changes its speed.</summary>
+    private void Stay(int i, ref Vector3 at, ref Vector3 speed)
+    {
+        if (!_treads || !_bears[i]) { _fist[i] = null; return; }
+        if (_fist[i] == null) { if (at.Y > .15f) return; _fist[i] = World(at, 0); }
+        var way = _fist[i]!.Value - Feet; var there = new Vector3(Dot(way, Right(Ahead)), 0, Dot(way, Ahead)); there.Y = .07f + Ground.Height(_fist[i]!.Value.X, _fist[i]!.Value.Z) - Feet.Y;
+        // Left too far behind, or it was thrown: the fist lets go.
+        if (Length(there - new Vector3(0, 0, .7f)) > 1.35f) { _fist[i] = null; return; }
+        at = there; speed = default;
     }
 
     private float Lifted(int foot) => _step[foot] > 0 ? 1 - MathF.Abs(_step[foot] / 6f - 1) : 0;
