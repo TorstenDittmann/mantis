@@ -60,7 +60,7 @@ static class Oven
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
 
-    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [Mane.Grow(clay, lift, bone), Mane.Comb(lift, bone)] : [Mane.Grow(clay, lift, bone)]);
+    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, Who.Is.Hair == Cut.Crown ? [Mane.Grow(clay, lift, bone), .. Mane.Comb(lift, bone)] : [Mane.Grow(clay, lift, bone)]);
 
     /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
     static Part Eyes(Vector3 lift, int bone)

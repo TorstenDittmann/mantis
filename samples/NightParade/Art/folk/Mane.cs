@@ -101,7 +101,7 @@ static class Mane
     }
     static readonly Vector3 Knot = Head.Mm(0, 126, -126);
     /// <summary>A comb of boxwood before the knot, a lacquered pin through it with a bead at each end, and a red cord round its foot.</summary>
-    public static Part Comb(Vector3 lift, int bone)
+    public static Part[] Comb(Vector3 lift, int bone)
     {
         var at = new List<Vector3>(); var normal = new List<Vector3>(); var paint = new List<Vector4>(); var ix = new List<int>();
         void Sheet(int a, int b, Func<float, float, Vector3> f, Vector3 color)
@@ -116,7 +116,18 @@ static class Mane
         Rod(Knot + Head.Mm(-74, 5, 4), Knot + Head.Mm(74, -3, 4), v => .0019f, new(.055f, .012f, .010f));
         foreach (float s in (float[])[-1, 1]) { var c = Knot + Head.Mm(s * 74, 1 - s * 4, 4); Rod(c - new Vector3(.0053f, 0, 0), c + new Vector3(.0053f, 0, 0), v => .0054f * Sqrt(Max(0, 1 - (2 * v - 1) * (2 * v - 1))), new(.21f, .020f, .014f)); }
         Sheet(40, 8, (u, v) => Knot + Head.Mm(0, -20, 2) + new Vector3(Cos(Tau * u), 0, -Sin(Tau * u)) * new Vector3(.027f, 1, .023f) * (1 + .16f * Cos(Tau * v)) + new Vector3(0, -.0045f * Sin(Tau * v), 0), new(.33f, .040f, .024f));
-        var part = new Part("comb", new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part;
+        return [Made("comb", bone), Cloth()];
+        // The persimmon cloth that she winds high round her neck, twice, with the end tucked in at the side. She says that she feels the cold there.
+        Part Cloth()
+        {
+            at.Clear(); normal.Clear(); paint.Clear(); ix.Clear(); Sheet(96, 40, (u, v) =>
+            {
+                float a = Tau * u, y = Mix(-112, -176, v) + 7 * Sin(a + .6f) * (1 - v) - 6 * Cos(a) * v, turns = v * 2.6f * Tau + 1.3f * Sin(a * 2 + 1) + .8f * Sin(a * 5), full = Pow(Max(0, 1 - Pow(Abs(2 * v - 1), 6)), .5f); float r = 44 + 13 * full + 9 * v * full + 3.2f * Sin(turns) * full + 1.6f * Sin(turns * 2.3f + a * 3) * full; float z = Head.Axis(-.13f) * 1000 + 2;
+                return Head.Mm(Sin(a) * r * 1.04f, y, z + Cos(a) * r);
+            }, new(.36f, .115f, .030f)); return Made("scarf", bone);
+        }
+        Part Made(string name, int bone) {
+        var part = new Part(name, new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part; }
     }
     public const int Locks = 430, Singles = 420, AtBrow = 620;
     /// <summary>Lines in such an order that each is as far as possible from all before it, judged by the root and the middle.</summary>
