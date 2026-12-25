@@ -55,6 +55,8 @@
  "c07.weight": { "how": "shouting over engines and storm, desperate", "says": "We're too heavy! Throw it out!" },
  "c07.weight.2": { "how": "shouting back, out of breath", "says": "Throw what out?" },
  "c07.weight.3": { "how": "shouting, voice cracking", "says": "Anything! The food!" },
+"c07.left": { "how": "shouting over engines, urgent, pointing", "says": "Left! The caves on the left!" },
+"c07.right": { "how": "shouting over engines, urgent, pointing", "says": "Right! The caves on the right!" },
  "c07.piping": { "how": "raised voice, through his teeth, close to his ear", "says": "Don't listen to it. Nose up. Nose up." },
  "c07.city": { "how": "barely a voice, all breath, slow", "says": "Oh... God." },
  "c07.city2": { "how": "after a long silence, quiet, empty", "says": "\"Of what,\" I said." },
