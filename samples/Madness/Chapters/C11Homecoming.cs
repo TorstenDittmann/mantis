@@ -24,7 +24,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     public override Place[] Places() => Here switch
     {
         "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
-        "deep" => [new DeepWay(), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
+        "deep" => [new DeepWay(), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new Menagerie("oldone", "dog")],
     };
 
@@ -156,7 +156,10 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 
     private static IEnumerable<Func<bool>> Wall(World w)
     {
-        w.Be(new Elder(), cut: true); w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f); var wall = new Vector3(4.7f, 2.0f, .6f); w.Level.Add(new("last", wall, "Feel along the last wall") { Hold = 2.2f, Reach = 3.4f, Grip = "wipe" }); w.Aim("Ask the walls where they went", handle: "last"); yield return w.Done("last"); w.Speak(Lines11.Deep); yield return w.Hush();
+        w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f);
+        // One calls, and three walls answer. What the last of them says is the way down, whichever it is.
+        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).First(i => !walls.Wakes(i)); w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
+        w.Be(new Elder());
         var top = Stone + new Vector3(0, Finds.High, 0); w.Level.Handles.RemoveAll(h => h.Id == "paper-names"); w.Level.Add(new("lay", top, "Lay it down", x => { x.Know("home.laid"); x.Speak(Lines11.Names); }) { Hold = 1.2f, Reach = 3.2f, Grip = "take" }); w.Aim("Follow them down", handle: "lay", way: [new(0, 0, -4), new(0, -3.5f, -21)]); yield return w.Done("lay"); yield return w.Hush(); w.Rest(); yield return w.After(.5f); w.Aim("Follow them down", Vault + new Vector3(0, 0, 11), way: [new(0, -3.5f, -28)]); yield return w.Near(Vault + new Vector3(0, 0, 11), 2.5f);
     }
 

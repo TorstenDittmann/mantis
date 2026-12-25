@@ -19,6 +19,8 @@ internal static class Lines11
         Flight = Of("c11.flight", ("elder", "The stars have moved."), ("elder", "The mountains have not.")),
         Home = Of("c11.home", ("elder", "No lamp."), ("elder", "No voice."), ("elder", "Ice, up to the third floor.")),
         House = Of("c11.house", ("elder", "This was a door. Someone lived here who sang.")),
+        Young = Of("c11.young", ("elder", "They left in order. The young ones first.")),
+        Lights = Of("c11.lights", ("elder", "They took their lamps with them."), ("elder", "They meant to light them again.")),
         Deep = Of("c11.deep", ("elder", "The last wall says where they went."), ("elder", "Down. To the water.")),
         /// <summary>It lays down Lake's list on the way, with their names on it. Dyer finds it there in chapter 12.</summary>
         Names = Of("c11.names", ("elder", "The small ones counted us."), ("elder", "We have names.")),
