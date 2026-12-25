@@ -157,8 +157,8 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Wall(World w)
     {
         w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f);
-        // One calls, and three walls answer. What the last of them says is the way down, whichever it is.
-        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).First(i => !walls.Wakes(i)); w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
+        // One calls, and three walls answer. Whoever calls again while one still speaks may have woken all of them. What the last of them says is the way down, whichever it is.
+        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).Where(i => !walls.Wakes(i)).FirstOrDefault(-1); if (next >= 0) w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
         w.Be(new Elder());
         var top = Stone + new Vector3(0, Finds.High, 0); w.Level.Handles.RemoveAll(h => h.Id == "paper-names"); w.Level.Add(new("lay", top, "Lay it down", x => { x.Know("home.laid"); x.Speak(Lines11.Names); }) { Hold = 1.2f, Reach = 3.2f, Grip = "take" }); w.Aim("Follow them down", handle: "lay", way: [new(0, 0, -4), new(0, -3.5f, -21)]); yield return w.Done("lay"); yield return w.Hush(); w.Rest(); yield return w.After(.5f); w.Aim("Follow them down", Vault + new Vector3(0, 0, 11), way: [new(0, -3.5f, -28)]); yield return w.Near(Vault + new Vector3(0, 0, 11), 2.5f);
     }

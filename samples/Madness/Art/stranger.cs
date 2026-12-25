@@ -254,6 +254,7 @@ internal sealed class Stranger
         if (_tick >= _wayAt)
         {
             float close = handle != null ? MathF.Max(1, handle.Reach * .6f) : .4f; _step = 0; _way = _shut && goal.Way != null ? [] : Paths.Find(level, hero.Feet, end, close, handle != null, 20000);
+            if (_shut && goal.Way is { Length: > 0 } ways && hero.Flat(ways[0]) > 2) { _way = Paths.Find(level, hero.Feet, ways[0], .8f, false, 9000); if (_way.Length == 0) _way = Paths.Find(level, hero.Feet, ways[0], 2.6f, false, 9000); if (_way.Length > 0) _way = [.. _way, .. ways, end]; }
             if (_way.Length == 0 && goal.Way is { } way) for (int i = way.Length - 1; i >= 0 && _way.Length == 0; i--) if (hero.Flat(way[i]) > 1.2f) { _way = Paths.Find(level, hero.Feet, way[i], .8f, false, 9000); if (_way.Length == 0 && hero.Flat(way[i]) > 3) _way = Paths.Find(level, hero.Feet, way[i], 2.6f, false, 9000); if (_way.Length > 0) _way = [.. _way, .. way[i..]]; }
             // No way for somebody who stands: then through the low hole that he sees before him.
             if (_way.Length == 0 && goal.Way is { } low) { int near = 0; for (int i = 0; i < low.Length; i++) if (hero.Flat(low[i]) < hero.Flat(low[near])) near = i; if (near < low.Length - 1 && hero.Flat(low[near + 1]) < Vector3.Distance(low[near], low[near + 1])) near++; _way = hero.Flat(low[near]) > 7 ? Back(low[0]) : [.. low[near..], end]; }
