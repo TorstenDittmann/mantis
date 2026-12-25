@@ -156,7 +156,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // The leader has better things to do. Gedney shows how one calls her, and she takes no notice.
         if (w.Find<Dog>("juno") is { } juno)
         {
-            var post = w.Level.On(6, -70.5f); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
+            var post = w.Level.On(6, -70.5f); var fetch = new Fetch(juno, post, w.Level.On(-7, -40), new(South.Gully(-150).Middle, 14, -150)); juno.Put(w.Level.On(-7, -36.5f), 1.5f); yield return w.Hush(); w.Speak(Lines01.Juno.First(2)); w.Be(fetch); w.Aim("Get Juno back to the sledge", Sled); yield return w.Walking();
             // She runs ahead to her place. He ties her in himself, and the others behind her.
             int called = w.Tick; yield return () => Vector3.Distance(juno.Feet, post) < .8f || w.Tick - called > 60 * 12;
             w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Put Juno into the traces") { Hold = 1.6f, Reach = 2.4f, Grip = "tie", Fine = true }); w.Aim("Put Juno into the traces", handle: "juno"); yield return w.Done("juno");
@@ -185,7 +185,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     // Something inland blows as she did, and then one blast too many. Everybody stands still and looks that way, and Danforth says what he sees.
     private void Answer(World w)
     {
-        int since = w.Tick - _answer; if (since is 0 or 380 or 760 or 1290) w.Say("horn", Inland, Vector3.UnitZ, 1, "inland"); if (since is 66 or 1350) Turned(w, Inland); if (since == 1200) w.Say("hush", w.Hero.Eye, strength: 9);
+        int since = w.Tick - _answer; if (since is 0 or 380 or 760 or 1290) w.Say("horn", Inland, Vector3.UnitZ, 1, "inland"); if (since is 66 or 1310) Turned(w, Inland); if (since == 300) Turned(w, null); if (since == 1290) (w.Role as Heave)?.Hush(310); if (since == 1200) w.Say("hush", w.Hero.Eye, strength: 9);
         if (since == 1610) w.Speak(Lines01.Top); if (since > 1700) { _answer = 0; Turned(w, null); w.Play("awe", .4f); }
     }
 

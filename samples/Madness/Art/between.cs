@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // A screen shows pictures between two ticks, and every other tool draws whole ticks only. This one walks through all chapters and looks between the ticks: whatever moves must be halfway there in the middle, and a tick must begin where the last one ended.
-// Usage: dotnet run samples/Madness/Art/between.cs -- [CHAPTER[:BEAT]] ... [--ticks N]     Without a chapter it looks at every beat of all fourteen.
+// Usage: dotnet run samples/Madness/Art/between.cs -- [CHAPTER[:BEAT]] ... [--ticks N] [--only NAME,NAME]     --only looks at things whose name has one of these words. Without a chapter it looks at every beat of all fourteen.
 #:property PublishAot=false
 #:property AssemblyName=between
 #:project ../Game.csproj
@@ -8,8 +8,8 @@ using System.Numerics;
 using Mantis.Rendering;
 using MantisProject;
 
-int ticks = 240; var stages = new List<string>(); bool failed = false;
-for (int i = 0; i < args.Length; i++) if (args[i] == "--ticks") ticks = int.Parse(args[++i]); else stages.Add(args[i]);
+string[]? only = null; int ticks = 240; var stages = new List<string>(); bool failed = false;
+for (int i = 0; i < args.Length; i++) if (args[i] == "--ticks") ticks = int.Parse(args[++i]); else if (args[i] == "--only") only = args[++i].Split(','); else stages.Add(args[i]);
 if (stages.Count == 0) stages.AddRange(Book.All.SelectMany(c => c.Beats.Select(b => $"{c.Name}:{b.Name}")));
 foreach (string stage in stages)
 {
@@ -24,9 +24,9 @@ foreach (string stage in stages)
         // Every sixth tick the whole picture.
         if (tick < 60 || tick % 6 > 1) { ended = null; continue; }
         var (a, b, c) = (Places(game.Draw(true, 16f / 9, 0, 0)), Places(game.Draw(true, 16f / 9, 0, .5f)), Places(game.Draw(true, 16f / 9, 0, .9999f))); seen++;
-        foreach (var (id, at) in b) if (!cut && a.TryGetValue(id, out var x) && c.TryGetValue(id, out var y))
+        foreach (var (id, at) in b) if ((only == null || only.Any(id.Contains)) && !cut && a.TryGetValue(id, out var x) && c.TryGetValue(id, out var y))
         {
-            float moved = Vector3.Distance(x, y), off = Vector3.Distance(at, (x + y) / 2), near = MathF.Max(1, Vector3.Distance(at, to.Eye));
+            float moved = Vector3.Distance(x, y), off = Vector3.Distance(at, (x + y) / 2), near = MathF.Max(id.StartsWith("joint of arm") ? .35f : 1, Vector3.Distance(at, to.Eye));
             // One that comes into sight takes the number of another, and then it lies exactly where that one was. That is no jump.
             string what = id[..id.LastIndexOf('#')]; if (off > .004f * near && off > moved * .2f && Vector3.Distance(at, x) > .0005f && Vector3.Distance(at, y) > .0005f) Jumps(what + " is not halfway", off, $"tick {tick}, {near:0} m away");
             if (ended != null && ended.TryGetValue(id, out var z) && Vector3.Distance(x, z) is var step && step > .004f * near && step > moved * .3f && !a.Values.Any(v => Vector3.Distance(v, z) < .0005f) && !ended.Values.Any(v => Vector3.Distance(v, x) < .0005f)) Jumps(what + " begins elsewhere", step, $"tick {tick}, {near:0} m away");
@@ -51,6 +51,11 @@ static Dictionary<string, Vector3> Places(Scene scene)
         // A corner of it as well, for what turns on the spot. A picture of two triangles always turns to the eye.
         if (batch.Mesh.Indices.Length <= 6) continue;
         string turned = id.Insert(id.LastIndexOf('#'), " turned"); if (!places.TryAdd(turned, Vector3.Transform(new Vector3(.6f, .5f, .7f), model))) twice.Add(turned);
+    }
+    // The joints of the player's own arms and legs, which bend while the arm itself stays where it is.
+    foreach (var batch in scene.Batches) if (batch.Id is { } own && (own == "self" || own.StartsWith("arm-")) && batch.Mesh.Skin is { } skin) for (int j = 0; j < skin.Palette.Length; j++)
+    {
+        string id = $"joint of {own} {batch.Mesh.VertexCount}#{j}"; if (!places.TryAdd(id, Vector3.Transform(Vector3.Transform(new Vector3(0, 0, -.6f), skin.Palette[j]), batch.Instances[0].Model))) twice.Add(id);
     }
     foreach (string id in twice) places.Remove(id); return places;
 }

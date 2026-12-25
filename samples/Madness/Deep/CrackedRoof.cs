@@ -107,7 +107,7 @@ internal sealed class CrackedRoof
         _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.16f, 0, 0, 0)); return new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }; }).ToArray())];
         for (int i = 0; i < 3; i++)
         {
-            float s = Burrows.Arches[i]; var foot = Way.At(s); if (Vector3.Distance(foot, sight.Eye) > 45) continue; var (right, way) = (Way.Right(s), Way.Way(s)); float age = fell[i] < 0 ? -1 : MathF.Max(0, sight.Tick - fell[i] + sight.Blend) / 60;
+            float s = Burrows.Arches[i]; var foot = Way.At(s); if (Vector3.Distance(foot, sight.Eye) > 45) continue; var (right, way) = (Way.Right(s), Way.Way(s)); float age = fell[i] < 0 ? -1 : MathF.Max(0, sight.Tick - fell[i]) / 60;
             for (int k = 0; k < Stones.Length; k++) scene.Batches.Add(new(_stones[i][k], [new(Down(i, k, age, foot, right, way), Vector4.One)]) { Id = $"cracked-{i}-{k}" });
             if (age < 0)
             {
@@ -120,7 +120,7 @@ internal sealed class CrackedRoof
                 float left = fuse[i] / (length * 60); for (int k = 0; k < 3; k++) scene.Batches.Add(new(new Mesh(Stick.Vertices, Stick.Indices) { Material = new PbrMaterial(new(.30f, .035f, .025f, 1), 0, .75f) }, [new(Matrix4x4.CreateScale(.034f, .24f, .034f) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * new Matrix4x4(right.X, 0, right.Z, 0, 0, 1, 0, 0, way.X, 0, way.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(split + new Vector3(0, k == 2 ? .035f : 0, 0) + way * ((k - .5f) * (k == 2 ? 0 : .04f)) - right * .02f), Vector4.One)]) { Id = "dynamite" });
                 var fire = split - right * (.14f + .12f * left) + new Vector3(0, .03f + .05f * left, 0); _sparks[i] ??= new(Sparks, (uint)(90 + i), fire, sight.Seconds - .3f); _sparks[i]!.Position = fire; _sparks[i]!.Advance(sight.Seconds); _sparks[i]!.Draw(scene); sight.Lights.Add(LocalLight.Point(fire, new Vector3(1, .62f, .26f) * (3 + 1.6f * MathF.Sin(sight.Seconds * 47) * MathF.Sin(sight.Seconds * 31)), 6) with { Scatter = .4f }); continue;
             }
-            float open = i == shut ? Gap(age) : 0, through = i == 2 && broke >= 0 ? MathF.Max(0, sight.Tick - broke + sight.Blend) / 60 : -1;
+            float open = i == shut ? Gap(age) : 0, through = i == 2 && broke >= 0 ? MathF.Max(0, sight.Tick - broke) / 60 : -1;
             if (open > .01f && through < 0) Peep.Draw(scene, sight, Way.At(s + .9f) + way * Pushed(age, GapHigh, .5f) + new Vector3(0, GapHigh, 0), way, GapWide, GapTall, open, sight.Eye);
             if (open > .01f && through < 0)
             {

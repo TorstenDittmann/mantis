@@ -21,7 +21,7 @@ internal sealed class Cold(Vector3 origin) : History(origin)
 
     private const float Ramp = -72, Depth = 15, Shore = -128, Ring = 11.5f; private static readonly Vector3 Mouth = new(0, 0, -62);
     private readonly List<Fire> _fires = []; private readonly List<Walker> _walkers = []; private readonly List<Dark> _dark = [];
-    private float _flame, _warm = 1, _wind; private int _gust, _seed, _saved, _left = 14; private float _chase; private bool _down, _held; private int _lost, _taken, _taught; private Walker? _first;
+    private float _flame, _warm = 1, _wind; private int _gust, _seed, _saved, _left = 14; private float _chase, _chaseBefore; private bool _down, _held; private int _lost, _taken, _taught; private Walker? _first;
 
     /// <summary>The wings are folded around the flame.</summary>
     private bool Folds => Calls;
@@ -136,7 +136,7 @@ internal sealed class Cold(Vector3 origin) : History(origin)
     private void Last(World world)
     {
         // The dark comes down behind you as fast as you are when you do not look after the flame.
-        if (Since > 150) _chase -= (_flame > 0 ? 4.3f : 7) * World.Dt; if (Since == 150) world.Say("dread", O + Mouth, default, 1, "dark"); if (_chase < _feet.Z - 2 && !_down) { Harm(world, 2, O + new Vector3(0, 0, _chase), 0); return; }
+        _chaseBefore = _chase; if (Since > 150) _chase -= (_flame > 0 ? 4.3f : 7) * World.Dt; if (Since == 150) world.Say("dread", O + Mouth, default, 1, "dark"); if (_chase < _feet.Z - 2 && !_down) { Harm(world, 2, O + new Vector3(0, 0, _chase), 0); return; }
         if (_feet.Z < Shore + 3 && !_down) { _down = true; world.Play("grief", .6f); world.Say("shore", O + _feet, default, 1, "water"); world.Aim("Nobody came back to finish this"); _saved = Since; } if (_down && Since - _saved > 420) Next(world);
     }
 
@@ -218,7 +218,7 @@ internal sealed class Cold(Vector3 origin) : History(origin)
         if (_first is { } one) { var figure = Figure(one); var at = Vector3.Lerp(one.Before, one.At, blend); var palm = at + new Vector3(.78f, 1.42f, .30f); figure.Move(Clock, O + one.At, .5f, _firstFolds ? "warm" : "examine", O + palm, O + _fires[1].At); figure.Draw(scene, sight.Eye, blend, 0, "cold-kin", 1, 7); if (_firstFlame > 0) { fires.Add((O + palm, .42f * _firstFlame, _firstFolds ? .7f : 1, _firstFolds ? 0 : _wind)); sight.Lights.Add(LocalLight.Point(O + palm + new Vector3(0, .35f, 0), new Vector3(1, .55f, .22f) * 34 * _firstFlame * (_firstFolds ? .5f : 1), 14, true)); } }
         // Nobody ever carved it. Where it stands, there is only no snow and no light.
         foreach (var d in _dark) { float far = d.Before + (d.Far - d.Before) * blend; var (s, c) = SinCos(d.Way); var at = O + Mouth + new Vector3(s * far, 0, c * far); _flesh.Add(at, 0, 3.0f, 6.8f, .6f, .4f * MathF.Sin(time * .02f), time / 40, 1); for (int k = 0; k < 6; k++) { float a = k * 1.05f + time * .004f; var out_ = new Vector3(MathF.Sin(a), 0, MathF.Cos(a)); _flesh.Reach(at + out_ * 1.6f + new Vector3(0, 3.4f, 0), at + out_ * 3.4f + new Vector3(0, 5 + MathF.Sin(time * .03f + k), 0), at + out_ * 5 + new Vector3(0, 3, 0), at + out_ * (5 + MathF.Sin(time * .04f + k * 2)) + new Vector3(0, .4f + 1.2f * MathF.Sin(time * .025f + k), 0), .6f, .08f, time / 40, k); } }
-        if (Stage == 2 && Since > 150) for (int i = 0; i < 6; i++) _flesh.Add(O + new Vector3((i % 3 - 1) * 3.0f, Floor(new(0, 0, _chase)), _chase + 3.5f + i / 3 * 2.5f), i, 3.2f, 8, .5f, .3f, time / 30, i); _flesh.Draw(scene, -1, "cold-dark");
+        float chase = float.Lerp(_chaseBefore, _chase, blend); if (Stage == 2 && Since > 150) for (int i = 0; i < 6; i++) _flesh.Add(O + new Vector3((i % 3 - 1) * 3.0f, Floor(new(0, 0, chase)), chase + 3.5f + i / 3 * 2.5f), i, 3.2f, 8, .5f, .3f, time / 30, i); _flesh.Draw(scene, -1, "cold-dark");
         // Snow, and every flake shows the wind.
         if (Stage < 2 || hero.Z > Ramp - 6) for (int i = 0; i < 520; i++) { float drift = time * .05f + Wound(time) * .35f; float x = ((i * 7.31f + drift) % 40 + 40) % 40 - 20, y = ((i * 3.77f - time * .035f) % 11 + 11) % 11, z = (i * 5.93f) % 40 - 20; if (x * x + z * z > 2.2f) beams.Add(new(Set(O + new Vector3(hero.X + x, y, hero.Z + z), new(.035f + _wind * .45f, .022f, .022f)), new(.55f, .60f, .66f, 1))); }
         // The flame in the hand, and the wings around it.

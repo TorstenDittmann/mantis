@@ -21,6 +21,8 @@ internal sealed class Weather(Takes takes)
     public float Carved { get; set; }
     /// <summary>The seconds of the silence before it ends, in which not even the own heart is heard.</summary>
     public bool Holds => _silent > 60 * 4.5f;
+    /// <summary>Something has taken the wind away.</summary>
+    public bool Hushed => _hush > 0;
     private int _hush, _silent = -1, _push; private Vector3 _behind;
 
     public void Reset() { Now.Clear(); _level.Clear(); _tone.Clear(); (_dice, _tick, _gust, _hold, _hush, _silent) = (1, 0, .5f, 1, 0, -1); (_breath, _push, _lee) = (1, 0, 0); }

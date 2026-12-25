@@ -43,7 +43,7 @@ static class Boats
             double bend = .56 - .012 * k; var x = T(317386, 13.0 + .12 * k, 6.8).Speed(bend).Even(0, .5); var low = T(353435, 52 + .8 * k, 3.4).Speed(.52).Low(420).Even(0, .5);
             var y = Rows(9, (x.Shape(t => Dsp.Ease(t / .75) * (.86 + .14 * Sin(2 * PI * (3.1 + .5 * t) * t))), 1, 0), (low.Swell(1.4, 2.6), .5, .15), (T(474647, 14.2 + 2.9 * (k % 3), .95).Speed(.30).Low(900).Even(0, .4).Swell(1, 1.4), .24, 3.5)).Low(900).Fade(.02, 1.5);
             return bay.Around(new(y, y), .6, 3.5, .7).L;
-        }, -20, 4);
+        }, -17, 4);
         // Gedney whistles for Juno, dry, as one hears it who does it himself.
         book.Takes("dog_whistle", 4, (k, d) => Pipes.Whistle(d, .92 * d.Between(.96, 1.05)), -20);
         // Sixty metres of ice go into the sea: the blow, everything that follows it down, and the water that was there before.
