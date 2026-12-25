@@ -15,10 +15,10 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (t > 1.5) {
         // The eye looks ahead and a little out. Juno's right one is pale blue, and so are both of some others.
         vec2 e = i.color.xy * 2. - 1.; float side = i.color.w > .5 ? 1. : -1.; float r = length(e - vec2(side * .34, .05)); vec3 iris = k < .5 ? (side > 0. ? vec3(.30, .52, .66) : vec3(.20, .075, .018)) : i.instance.w > .7 ? vec3(.30, .50, .62) : vec3(.19, .080, .020);
-        iris *= .55 + .7 * noise2(vec2(atan(e.y, e.x) * 9., r * 5.)); c = mix(iris, vec3(.09, .075, .065), smoothstep(.76, .86, r)); c = mix(c, vec3(.003), 1. - smoothstep(.36, .42, r)); c = mix(c, vec3(.006), smoothstep(.62, .76, r) * (1. - smoothstep(.82, .92, r)) * .8); rough = .045;
+        iris *= .75 + .8 * noise2(vec2(atan(e.y, e.x) * 9., r * 5.)); c = mix(iris, vec3(.09, .075, .065), smoothstep(.76, .86, r)); c = mix(c, vec3(.003), 1. - smoothstep(.29, .35, r)); c = mix(c, vec3(.006), smoothstep(.62, .76, r) * (1. - smoothstep(.82, .92, r)) * .8); rough = .045;
     }
     else if (t > .5) { c = vec3(.013, .011, .011) * (.7 + .6 * noise2(i.uv * 900.)); rough = .33; if (i.color.w > 1.5) { vec2 e = i.color.xy * 2. - 1.; float hole = smoothstep(1., .55, length((vec2(abs(e.x) - .47 + .25 * e.y, e.y + .12)) / vec2(.20, .34))) + smoothstep(.07, .02, abs(e.x)) * smoothstep(.15, -.2, e.y); c = mix(vec3(.016, .013, .013) * (.55 + .8 * noise2(i.uv * 1500.)), vec3(.001), clamp(hole, 0., 1.)); rough = mix(.36, .9, clamp(hole, 0., 1.)); } }
     else { float snow = i.instance.z * smoothstep(-.1, .7, n.y); c = mix(c, vec3(.75, .78, .82), snow); }
     c = mix(c, vec3(.10, .006, .004), t < .5 ? i.instance.y * smoothstep(.45, .6, noise2(i.uv * 14.)) : 0.);
-    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = 1.;
+    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; bool eye = t > 1.5 && t < 2.5; s.occlusion = eye ? mix(.8, .15, smoothstep(.45, .85, i.color.y)) : 1.; s.specular = eye ? mix(1., .35, smoothstep(.35, .75, i.color.y)) : 1.; s.alpha = 1.;
 }

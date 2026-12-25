@@ -1,0 +1,17 @@
+amends "https://orch.torsten.work/pkl/v1/Application.pkl"
+
+name = "mantis-site"
+
+services {
+  ["site"] {
+    // Build the site first. `orch deploy` uploads whatever is in this folder.
+    static = new Static { dir = "build" }
+    resources {
+      cpu = "50m"
+      memory = "64Mi"
+    }
+    http {
+      domains { "mantis.torsten.work" }
+    }
+  }
+}

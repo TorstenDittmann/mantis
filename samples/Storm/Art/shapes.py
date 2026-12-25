@@ -265,7 +265,10 @@ class Glb:
             # Join corners that are the same, which the building blocks repeat.
             whole = np.c_[p[used], n[used], uv[used], c[used]].astype('f4')
             whole, back = np.unique(whole.round(4), axis=0, return_inverse=True)
-            t = back.ravel()[t.reshape(-1)]
+            t = back.ravel()[t.reshape(-1, 3)]
+            # Triangles that joining made flat.
+            q = whole[t][:, :, :3]
+            t = t[np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) > 0].reshape(-1)
             # A folded scan can leave a corner without a direction.
             whole[np.linalg.norm(whole[:, 3:6], axis=1) < .01, 3:6] = 0, 1, 0
             prims.append({'attributes': {'POSITION': self.accessor(whole[:, :3], 'VEC3', True), 'NORMAL': self.accessor(unit(whole[:, 3:6]), 'VEC3'),

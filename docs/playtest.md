@@ -1,0 +1,68 @@
+# Find faults with a playtest
+
+`mantis playtest` plays your game from start to end and tells you what is probably wrong with it. It needs no test code. An agent can call it after each larger change and look at one picture of the whole run instead of asking for many single captures.
+
+```sh
+mantis playtest --project MyGame
+mantis playtest --project MyGame --web
+```
+
+It plays the replay that is built into the game. `--from run.json` plays a [saved run](replay.md) instead, and `--seed N` changes the seed. A fault can only be found where the replay goes, so record one that visits every place.
+
+The report goes to standard output as JSON. The folder `artifacts/playtest/001`, or the new one named with `--out`, gets `report.json` and `sheet.png`: pictures spread over the run, each with its number, time and tick. A red frame marks an area that flickers. The exit code is 0 without a fault, 1 with at least one, and 2 when the game cannot be played at all.
+
+| Option | Effect |
+| --- | --- |
+| `--from FILE`, `--seed N` | Play a saved run, or the built-in replay with another seed. |
+| `--until N` | Stop at this tick. |
+| `--pictures N` | Pictures on the sheet, 2 to 48. The default is 12. More pictures also find more flicker. |
+| `--width`, `--height`, `--quality` | Size and [preset](projects.md) of the pictures. The default is 640 by 360 and `auto`. |
+| `--budget SECONDS` | Time to look for flicker, 240 by default. After it, the sheet is still completed with single pictures. |
+| `--web` | Also export the page and load it in a browser. |
+| `--page DIR` | Load a page that is already exported. |
+| `--no-build` | Reuse the last build. |
+
+## Read the report
+
+```json
+{"found":{"faults":1,"warnings":0,"notes":0},
+ "faults":[{"code":"soundRestarts","severity":"fault","tick":0,"time":"0:00.0","until":1680,
+   "message":"The loop \"street\" started 1681 times between ticks 0 and 1680, so only its beginning is ever heard, as a buzz.",
+   "fix":"Return the same SoundClip object from Loops on every tick. Load it once and keep it in a field. A new clip under the same key restarts the voice.",
+   "evidence":{"sound":"street","loop":true,"starts":1681,"clipSeconds":60,"times":1}}],
+ "skipped":[{"part":"browser","reason":"Not asked for. ..."}]}
+```
+
+A `fault` is something a player will notice. A `warning` is likely wrong but may be meant. A `note` is worth a look. Use the `tick` with [capture](replay.md), [pick](picking.md), [audit](geometry-audit.md) or `inspect` to look closer. `skipped` names each part that did not run and why, so an empty list of faults is never mistaken for a full check.
+
+| Code | What it means |
+| --- | --- |
+| `crash`, `loadingCrash` | The game threw an error, with its tick and stack. `loadingCrash` is an error in `Loading`, `Looks` or the first scene, which captures never run. |
+| `notCompleted` | The replay does not reach the end. |
+| `replayDiffers`, `drawChangesState` | The same inputs gave two results, or drawing changed the game. |
+| `playerStuck` | The player stays in one place for four seconds or more while the inputs keep moving it. |
+| `nothingHappens` | No event for 20 seconds or more. |
+| `soundRestarts` | A sound starts again on every tick or two, so it buzzes. |
+| `soundClips`, `soundFails` | The mix is too loud and gets cut off, or a sound cannot be played. |
+| `silence`, `noSound` | Nothing sounds for 20 seconds, or at all. |
+| `facesInward`, `normalsInward` | A surface shows its undrawn back to the camera, or is lit from the wrong side. The evidence has its place in the picture as a share of width and height. |
+| `geometry` | An error that an [audit](geometry-audit.md) also reports. |
+| `flicker` | Pixels jump between light and dark from frame to frame. The evidence has the area and the surface in it. |
+| `blackPicture`, `blackFlash`, `emptyPicture`, `frozenPicture` | Pictures are black, black for one frame, one plain color, or do not change while the game does. |
+| `slowTicks`, `slowScenes`, `slowSoundCalls` | Processor time of a tick, of `Draw` and of the sound methods. |
+| `slowFrames`, `lateShaders` | Pictures that take too long, and shaders that are first built during play. |
+| `pageCrash`, `pageStuck`, `pageFrozen`, `pageBlack`, `pageErrors` | The exported page fails, never finishes loading, stops drawing, is black, or reports errors in its console. |
+
+Some findings can be meant. Lightning flickers, a story can be quiet, and a camera can be inside a building with one-sided walls. Read `message` and look at the picture before you change anything.
+
+## What each part needs
+
+The first part needs only the .NET SDK. It runs `Loading` as the hosts do, plays the replay twice, listens to it through the game's own mixer and looks at the surfaces on the processor.
+
+The pictures need a graphics device. In a container without a graphics card, Mesa's software Vulkan driver works. Times from a software renderer say nothing about a real graphics card. The report says so in `measurements.pictures.frameMs.renderer`, and it then only compares the moments of the game with each other.
+
+`--web` needs Chrome, Edge or Chromium. Playtest looks in the usual places. Set `MANTIS_BROWSER` to the program file for any other place. It opens the page headless with a new profile, waits through the loading step as a player does, lets the game run for five seconds and then reads two pictures. `measurements.browser` has the loading time and the size of the files. The files come from this computer, so add the time to download them.
+
+## Use it from an agent
+
+The [MCP server](agents.md) has the tool `playtest`. Its arguments are `runId`, `seed`, `until`, `pictures`, `quality`, `web` and `noBuild`, all optional. The result holds the same report, and the sheet comes back as an image that the agent sees directly. A playtest that finds faults is a successful call. Only a game that cannot be built or played is an error.

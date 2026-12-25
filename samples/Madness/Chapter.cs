@@ -35,6 +35,8 @@ internal abstract class Chapter(int number, string name, string title, string ca
     /// <summary>Who and what is there whichever beat begins. Look at <see cref="World.Facts"/> for what has already happened.</summary>
     public virtual void Set(World world) { }
     public virtual void Tick(World world) { }
+    /// <summary>Behind the title every beat is looked at for a moment, so that nothing is built during play. What a beat only brings later can be put before the player here.</summary>
+    public virtual void Rehearse(World world) { }
     public Beat Find(string beat) => Beats.FirstOrDefault(b => b.Name == beat) ?? throw new ArgumentException($"Chapter {Number} has no beat '{beat}'. It has: {string.Join(", ", Beats.Select(b => b.Name))}.");
 }
 

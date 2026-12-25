@@ -10,6 +10,27 @@ public partial class GpuHost
     /// <summary>Resize the targets to the window's current drawable size, for hosts without resize events.</summary>
     public void FollowWindow() => RefreshWindowSize();
 
+    /// <summary>
+    /// Let go of the window's native surface before the system takes it away, as a phone does when the player leaves
+    /// the app. Everything else stays on the GPU. Frames have nowhere to go until <see cref="RestoreSurface"/>.
+    /// </summary>
+    public void DropSurface()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_claimed) return;
+        CancelProbe();
+        DropGPUSwapchainSurface(_device, _surface);
+    }
+
+    /// <summary>Present to the window's current native surface again and follow its size.</summary>
+    public void RestoreSurface()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!_claimed || _window == null) return;
+        Check(RestoreGPUSwapchainSurface(_device, _surface, _window.Surface()));
+        RefreshWindowSize();
+    }
+
     private bool _fixedOutput;
 
     /// <summary>Keep an exact output raster for benchmarks regardless of window constraints.

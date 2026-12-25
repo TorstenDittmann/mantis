@@ -13,7 +13,7 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 internal sealed record Shot(string Name, float[] Eye, float[] Target, float Tick, bool Live, int Budget, bool Truth,
-    bool Car, bool Walker, bool Post, bool Hdr, bool Seek, bool Screen, bool Temporal);
+    bool Car, bool Walker, bool Post, bool Hdr, bool Seek, bool Screen, bool Temporal, bool Mirror);
 internal sealed record Study(int Width, int Height, Shot[] Shots);
 
 [JsonSerializable(typeof(Study))]
@@ -28,6 +28,7 @@ internal static partial class Program
     private static Scene _scene = null!;
     private static EnvironmentMap _sky = null!;
     private static LiveReflection _probe = null!;
+    private static LiveReflection[] _mirrors = null!;
     private static Mesh _polished = null!, _asphalt = null!, _puddle = null!, _body = null!, _cabin = null!, _post = null!, _wall = null!;
     private static Instance[] _ground = null!, _still = null!;
     private static StaticGeometry _standing = null!;
@@ -49,6 +50,8 @@ internal static partial class Program
             Array.Fill(radiance, y < height / 2 ? new Vector3(.35f, .4f, .5f) : new Vector3(.12f, .11f, .1f), y * width, width);
         _sky = EnvironmentMap.Bake(width, height, radiance, size: 8, samples: 32);
         _probe = new(new(0, 1.2f, -1.5f), new(9, 5, 9), 1);
+        // One for the floor and one for the water, which stands a little higher.
+        _mirrors = [LiveReflection.Floor(new(-5, 0, 0), new(5, .005f, 10), size: 512), LiveReflection.Floor(new(2.4f, .01f, -.6f), new(1.8f, .005f, 1.8f), size: 512)];
         _polished = Box(new(new(.04f, .04f, .045f, 1), 0, .08f));
         _asphalt = Box(new(new(.08f, .08f, .085f, 1), 0, .9f));
         _puddle = Box(new(new(.03f, .03f, .03f, 1), 0, .03f));
@@ -91,7 +94,7 @@ internal static partial class Program
         scene.Reflections = shot.Screen ? new ScreenReflections() : null;
         scene.Temporal = shot.Temporal ? new TemporalAntialiasing() : null;
         scene.LiveReflectionBudget = shot.Budget;
-        if (shot.Live) scene.LiveReflections.Add(_probe);
+        if (shot.Live) scene.LiveReflections.AddRange(shot.Mirror ? _mirrors : [_probe]);
         foreach (var mirror in shot.Truth ? [Matrix4x4.Identity, Matrix4x4.CreateScale(1, -1, 1)] : new[] { Matrix4x4.Identity })
         {
             float s = shot.Tick;
@@ -141,6 +144,8 @@ internal static partial class Program
         using var host = new NativeHost(_study.Width, _study.Height, true, "Live reflections", args[0]);
         for (int i = 0; i < _study.Shots.Length; i++)
         {
+            // Games look for their programs behind a loading screen.
+            if (i == 0) host.Prepare(Frame(Array.FindIndex(_study.Shots, s => s.Mirror)));
             if (_study.Shots[i].Seek) host.ResetHistory();
             host.Draw(Frame(i), $"{i}.png");
             Console.WriteLine(host.ProfileJson());

@@ -1,5 +1,6 @@
 // An orca. The vertex color is where the point lies on the resting body in metres (nose at z = -3.7, tail at 3.8), and what it is:
-//   0 skin, 1 inside the mouth, 2 a tooth (y along it), 3 the eye (x, y, z on a ball of one), 4 a flipper, 5 a fluke. instance.w is a number of its own.
+//   0 skin, 1 inside the mouth, 2 a tooth (y along it), 3 the eye (x, y, z on a ball of one), 4 a flipper, 5 a fluke. instance.w is a number of its own,
+//   instance.y how wet it is and instance.z the seconds that move the water.
 float line2(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.); return length(p - a - d * t); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz; float t = i.color.w, kind = floor(t + .5); vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; float own = i.instance.w;
@@ -25,6 +26,9 @@ void surface(inout Surface s, SurfaceInput i) {
     else {
         // Skin like wet rubber: nearly smooth, with shallow creases across the body and water that runs off.
         vec2 q = vec2(z * 9., p.y * 2.6 + p.x * 2.6); vec3 bump = vec3(noise2(q), noise2(q + 31.), noise2(q.yx * 1.7 + 11.)) - .5; vec3 drops = vec3(noise2(p.zy * 47. + p.x * 31.), noise2(p.yz * 53. + 9.), noise2(p.zy * 41. - p.x * 37.)) - .5; n = normalize(n + bump * .07 + drops * .045 - marks * .05);
+        // Sheets that slide down the flanks, and between them threads that wander.
+        float wet = i.instance.y, down = p.y + i.instance.z * 1.5, bend = z + .05 * sin(down * 5. + z * 3.); float a = noise2(vec2(bend * 15., down * 1.3)), b = noise2(vec2(bend * 38. + 5., down * 2.6 + z)); float run = smoothstep(.70 - .30 * wet, .92 - .25 * wet, a) * .7 + smoothstep(.72 - .2 * wet, .85, b) * .6; run = min(1., run) * wet;
+        n = normalize(n + vec3(0., 0., 1.) * (a - .5) * run * .5 + vec3(1., 0., 0.) * (b - .5) * run * .4); rough = mix(rough, .05, run); c = mix(c, c + vec3(.045, .055, .062), run * smoothstep(.45, .9, b));
     }
     s.baseColor = c; s.roughness = rough; s.specular = 1.; s.normal = n;
 }

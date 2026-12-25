@@ -14,6 +14,8 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     public const float Long = 7.5f;
     /// <summary>Draws one, 7.5 metres long, nose toward -Z. Until somebody sets it a stand-in shows.</summary>
     public static Action<Scene, Orca, Matrix4x4>? Figure;
+    /// <summary>Draws the water that it throws up and that runs off it.</summary>
+    public static Action<Scene, Orca, Matrix4x4, Sight>? Wash;
     public float Pitch { get; private set; }
     public float Roll { get; private set; }
     /// <summary>The beat of the tail in turns, and how far the jaws are open.</summary>
@@ -98,7 +100,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float b = sight.Blend; float L(float from, float to) => from + (to - from) * b; var pose = Matrix4x4.CreateRotationZ(L(_roll0, Roll)) * Matrix4x4.CreateRotationX(L(_pitch0, Pitch)) * Matrix4x4.CreateRotationY(-L(_yaw0, Yaw)) * Matrix4x4.CreateTranslation(Vector3.Lerp(_last, Feet, b)); if (Figure != null) { Figure(scene, this, pose); return; }
+        float b = sight.Blend; float L(float from, float to) => from + (to - from) * b; var pose = Matrix4x4.CreateRotationZ(L(_roll0, Roll)) * Matrix4x4.CreateRotationX(L(_pitch0, Pitch)) * Matrix4x4.CreateRotationY(-L(_yaw0, Yaw)) * Matrix4x4.CreateTranslation(Vector3.Lerp(_last, Feet, b)); Wash?.Invoke(scene, this, pose, sight); if (Figure != null) { Figure(scene, this, pose); return; }
         Vector4 black = new(.012f, .013f, .016f, 1), white = new(.75f, .77f, .78f, 1);
         scene.Batches.Add(new(Ball, [new(Matrix4x4.CreateScale(.85f, .95f, 3.7f) * pose, black), new(Matrix4x4.CreateScale(.62f, .6f, 2.4f) * Matrix4x4.CreateTranslation(0, -.38f, -.6f) * pose, white), new(Matrix4x4.CreateScale(.09f, 1.05f, .45f) * Matrix4x4.CreateRotationX(.35f) * Matrix4x4.CreateTranslation(0, 1.35f, .3f) * pose, black),
             new(Matrix4x4.CreateScale(1.2f, .09f, .4f) * Matrix4x4.CreateTranslation(0, .15f * MathF.Sin(Beat * MathF.Tau), 3.7f) * pose, black), new(Matrix4x4.CreateScale(.12f, .16f, .34f) * Matrix4x4.CreateTranslation(.70f, .28f, -2.1f) * pose, white), new(Matrix4x4.CreateScale(.12f, .16f, .34f) * Matrix4x4.CreateTranslation(-.70f, .28f, -2.1f) * pose, white)]) { Id = Id });

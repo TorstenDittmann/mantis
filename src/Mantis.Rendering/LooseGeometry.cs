@@ -10,7 +10,7 @@ namespace Mantis.Rendering;
 /// </summary>
 public sealed class LooseGeometry : IDisposable
 {
-    private const int Size = TerrainTile.Size, Row = Size + 1, Samples = Size + 3;
+    private const int Size = TerrainTile.Size, Shift = 5, Row = Size + 1, Samples = Size + 3;
     // The grid, and a wall down from each edge, which closes the gap to a neighbor with another number of quads.
     private const int Corners = Row * Row, VertexCount = Corners + 4 * Row;
     private static readonly uint[] Indices = Index();
@@ -24,7 +24,9 @@ public sealed class LooseGeometry : IDisposable
         public Mesh? Mesh;
         public Batch Batch;
         public Vector3 Min, Max;
-        public bool Stale = true;
+        // The vertices to read again, as columns and rows of the grid. None when the last comes before the first.
+        public int X0, Z0, X1 = Size, Z1 = Size;
+        public bool Stale => X1 >= X0;
         // The sides where the terrain's own tile goes on, one bit each.
         public int Open;
         public long Seen;
@@ -60,8 +62,8 @@ public sealed class LooseGeometry : IDisposable
         if (!ReferenceEquals(ground.Terrain, loose.Ground)) throw new ArgumentException("Expected the geometry of the terrain below the loose ground.", nameof(ground));
         (_loose, _ground, _tint) = (loose, ground, tint ?? Darken);
         _levels = BitOperations.Log2((uint)loose.Detail) + 1;
-        foreach (var square in loose.Touched) Touch(square);
-        loose.Changed += Touch;
+        foreach (var (x, z) in loose.Touched) Touch(x * Size, z * Size, x * Size + Size - 1, z * Size + Size - 1);
+        loose.Stirred += Touch;
         ground.Terrain.Changed += Follow;
     }
 
@@ -81,7 +83,7 @@ public sealed class LooseGeometry : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _loose.Changed -= Touch;
+        _loose.Stirred -= Touch;
         _ground.Terrain.Changed -= Follow;
         _patches.Clear();
     }
@@ -95,29 +97,38 @@ public sealed class LooseGeometry : IDisposable
         return new(color.X * share, color.Y * share, color.Z * share, color.W);
     }
 
-    // The first samples of a square are also the last ones of the squares before it, which may belong to another tile.
-    private void Touch(TerrainTile square)
+    // Samples of one square changed, from the first to the last. The first ones of a square are also the last ones of the squares before
+    // it, which may belong to another tile.
+    private void Touch(int x0, int z0, int x1, int z1)
     {
         int shift = _levels - 1;
-        for (int z = square.Z - 1; z <= square.Z; z++)
-            for (int x = square.X - 1; x <= square.X; x++)
+        for (int z = z0 - 1 >> Shift; z <= z1 >> Shift; z++)
+            for (int x = x0 - 1 >> Shift; x <= x1 >> Shift; x++)
             {
                 var tile = new TerrainTile(x >> shift, z >> shift);
                 if (!_touched.TryGetValue(tile, out var squares)) _touched.Add(tile, squares = []);
                 squares.Add(new(x, z));
                 _errors[new(x, z)] = null;
             }
-        Stale(square);
+        // Normals also depend on the samples next to a vertex, and a far grid averages a few more.
+        for (int level = 0; level < _levels; level++)
+        {
+            int step = 1 << level, near = 2 * step, wide = Size << level;
+            for (int z = FloorDiv(z0 - near, wide); z <= FloorDiv(z1 + near, wide); z++)
+                for (int x = FloorDiv(x0 - near, wide); x <= FloorDiv(x1 + near, wide); x++)
+                {
+                    if (!_patches.TryGetValue(new(level, x, z), out var patch)) continue;
+                    int left = x * wide, top = z * wide;
+                    Renew(patch, Math.Max(0, FloorDiv(x0 - near - left, step)), Math.Max(0, FloorDiv(z0 - near - top, step)),
+                        Math.Min(Size, FloorDiv(x1 + near - left, step) + 1), Math.Min(Size, FloorDiv(z1 + near - top, step) + 1));
+                }
+        }
+
+        static int FloorDiv(int a, int powerOfTwo) => a >> BitOperations.Log2((uint)powerOfTwo);
     }
 
-    // Normals also depend on the samples next to a square, and a far grid averages a few more.
-    private void Stale(TerrainTile square)
-    {
-        for (int level = 0; level < _levels; level++)
-            for (int z = square.Z - 1 >> level; z <= square.Z + 1 >> level; z++)
-                for (int x = square.X - 1 >> level; x <= square.X + 1 >> level; x++)
-                    if (_patches.TryGetValue(new(level, x, z), out var patch)) patch.Stale = true;
-    }
+    private static void Renew(Patch patch, int x0, int z0, int x1, int z1) => (patch.X0, patch.Z0, patch.X1, patch.Z1) = patch.Stale
+        ? (Math.Min(patch.X0, x0), Math.Min(patch.Z0, z0), Math.Max(patch.X1, x1), Math.Max(patch.Z1, z1)) : (x0, z0, x1, z1);
 
     // The hard ground changed, and with it the height of all that lies on it.
     private void Follow(TerrainArea area)
@@ -127,7 +138,7 @@ public sealed class LooseGeometry : IDisposable
         {
             // In cells of the terrain.
             float size = (float)(Size << node.Level) / _loose.Detail;
-            if (node.X * size <= area.X1 + 1 && (node.X + 1) * size >= area.X0 - 1 && node.Z * size <= area.Z1 + 1 && (node.Z + 1) * size >= area.Z0 - 1) patch.Stale = true;
+            if (node.X * size <= area.X1 + 1 && (node.X + 1) * size >= area.X0 - 1 && node.Z * size <= area.Z1 + 1 && (node.Z + 1) * size >= area.Z0 - 1) Renew(patch, 0, 0, Size, Size);
         }
     }
 
@@ -158,7 +169,7 @@ public sealed class LooseGeometry : IDisposable
             foreach (var square in squares) most = MathF.Max(most, Errors(square)[_levels]);
             if (most <= allowed) continue;
             _covered.Add(tile);
-            Divide(top, tile, squares, projection);
+            Divide(top, tile, squares, projection, scene.ViewProjection);
         }
         int triangles = _ground.AppendVisible(scene, width, height, _covered);
         Squares = 0;
@@ -177,8 +188,8 @@ public sealed class LooseGeometry : IDisposable
         return triangles;
     }
 
-    // Split a square until its grid is fine enough for the ruts in it.
-    private void Divide(Node node, TerrainTile tile, HashSet<TerrainTile> squares, in LodProjection projection)
+    // Split a square until its grid is fine enough for the ruts in it. What only casts a shadow into the picture stays coarse.
+    private void Divide(Node node, TerrainTile tile, HashSet<TerrainTile> squares, in LodProjection projection, in Matrix4x4 view)
     {
         if (node.Level > 0)
         {
@@ -187,9 +198,9 @@ public sealed class LooseGeometry : IDisposable
             foreach (var square in squares)
                 if (square.X >= x0 && square.Z >= z0 && square.X < x0 + wide && square.Z < z0 + wide) error = MathF.Max(error, Errors(square)[node.Level]);
             var (low, high) = Bounds(node, tile);
-            if (error > projection.AllowedError(new(low, high)))
+            if (error > projection.AllowedError(new(low, high)) && Geometry.Visible(low, high, view))
             {
-                for (int i = 0; i < 4; i++) Divide(new(node.Level - 1, node.X * 2 + (i & 1), node.Z * 2 + (i >> 1)), tile, squares, projection);
+                for (int i = 0; i < 4; i++) Divide(new(node.Level - 1, node.X * 2 + (i & 1), node.Z * 2 + (i >> 1)), tile, squares, projection, view);
                 return;
             }
         }
@@ -246,9 +257,11 @@ public sealed class LooseGeometry : IDisposable
         int open = Open(node, tile);
         if (patch.Stale || patch.Open != open)
         {
+            // Another edge moves vertices anywhere along it.
+            if (patch.Open != open) Renew(patch, 0, 0, Size, Size);
             patch.Open = open;
             Fill(node, tile, patch);
-            patch.Stale = false;
+            (patch.X0, patch.X1) = (0, -1);
         }
         else if (!restyled) return patch;
         if (restyled)
@@ -277,21 +290,21 @@ public sealed class LooseGeometry : IDisposable
     {
         int step = 1 << node.Level, x0 = (node.X << node.Level) * Size, z0 = (node.Z << node.Level) * Size;
         float cell = _loose.CellSize;
-        _loose.Gather(x0 - step, z0 - step, step, Samples, _heights, _rises, _spots);
+        // The vertices to renew with one more sample around them.
+        int left = patch.X0, top = patch.Z0, wide = patch.X1 - left + 3, deep = patch.Z1 - top + 3;
+        _loose.Gather(x0 + (left - 1) * step, z0 + (top - 1) * step, step, wide, deep, _heights, _rises, _spots);
         Slopes(x0, z0, step);
         // Relative to the corner of the terrain tile, as its own vertices are.
         int tx = tile.X * Size * _loose.Detail, tz = tile.Z * Size * _loose.Detail;
-        float low = float.PositiveInfinity, high = float.NegativeInfinity;
-        for (int z = 0; z < Row; z++)
-            for (int x = 0; x < Row; x++)
+        for (int z = top; z <= patch.Z1; z++)
+            for (int x = left; x <= patch.X1; x++)
             {
-                int i = (z + 1) * Samples + x + 1;
+                int i = (z - top + 1) * wide + x - left + 1;
                 // The terrain's tile has no wall below its edge, so take exactly its vertices there and move those between them onto one of them.
                 bool level = x == 0 && (patch.Open & 1) != 0 || x == Size && (patch.Open & 2) != 0 || z == 0 && (patch.Open & 4) != 0 || z == Size && (patch.Open & 8) != 0;
                 float height = level ? _ground.Terrain.Sample((x0 + x * step) / _loose.Detail, (z0 + z * step) / _loose.Detail) : _heights[i];
-                (low, high) = (MathF.Min(low, height), MathF.Max(high, height));
                 // The terrain's own smooth slope, and that of what lies on it.
-                var slope = Slope(x0 + x * step, z0 + z * step) + new Vector2(_rises[i + 1] - _rises[i - 1], _rises[i + Samples] - _rises[i - Samples]) / (2 * step * cell);
+                var slope = Slope(x0 + x * step, z0 + z * step) + new Vector2(_rises[i + 1] - _rises[i - 1], _rises[i + wide] - _rises[i - wide]) / (2 * step * cell);
                 var normal = Vector3.Normalize(new(-slope.X, 1, -slope.Y));
                 var world = new Vector3((x0 + x * step) * cell, height, (z0 + z * step) * cell);
                 patch.Vertices[z * Row + x] = new(new((x0 - tx + x * step) * cell, height, (z0 - tz + z * step) * cell), normal,
@@ -301,6 +314,8 @@ public sealed class LooseGeometry : IDisposable
         for (int side = 0; side < 4 && apart > 1; side++)
             for (int k = 0; k < Row && (patch.Open >> side & 1) != 0; k++)
                 patch.Vertices[Edge(side, k)] = patch.Vertices[Edge(side, k / apart * apart)];
+        float low = float.PositiveInfinity, high = float.NegativeInfinity;
+        foreach (ref readonly var vertex in patch.Vertices.AsSpan(0, Corners)) (low, high) = (MathF.Min(low, vertex.Position.Y), MathF.Max(high, vertex.Position.Y));
         float drop = .02f + .5f * step * cell;
         for (int side = 0; side < 4; side++)
             for (int k = 0; k < Row; k++)
