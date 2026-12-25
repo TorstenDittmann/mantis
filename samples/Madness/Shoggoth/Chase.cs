@@ -164,17 +164,34 @@ internal sealed class Taken(Shoggoth it) : Role
 /// <param name="friend">Who holds the second torch, or null.</param>
 internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
 {
-    private readonly Walk _legs = new(); private int _age;
+    private readonly Walk _legs = new(); private int _age, _aim = -1; private readonly Shoggoth.Stare[] _eyes = it.Stares = [new(), new(), new()];
     /// <summary>How blind it is, from 0 to 1.</summary>
-    public float Blind { get; private set; }
+    public float Blind => (_eyes[0].Blind + _eyes[1].Blind + _eyes[2].Blind) / 3;
     public bool On { get; private set; }
-    public Vector3 Knot { get { var (s, c) = SinCos(_age / 60.0 * 1.15); var (u, _) = SinCos(_age / 60.0 * 1.9 + 1); var ahead = Direction(it.Yaw, 0); return it.Feet + Scale(ahead, .8f) + Scale(new Vector3(-ahead.Z, 0, ahead.X), s * 1.35f) + new Vector3(0, 2.2f + u * 1.1f + c * .2f, 0); } }
-    public override void Begin(World world) => _legs.Begin(world);
+    /// <summary>The eye that the beam is on, or the next one that is still open.</summary>
+    public Vector3 Knot => Eye(Math.Max(0, _aim));
+    private Vector3 Eye(int k) { var spot = ShoggothFlesh.Spot(k, it.Phase); var ahead = Direction(it.Yaw, 0); return it.Feet + Scale(ahead, .55f) + Scale(new Vector3(-ahead.Z, 0, ahead.X), spot.X) + new Vector3(0, 2.3f + spot.Y, 0); }
+    public override void Begin(World world) { it.Phase = it.Flow; _legs.Begin(world); }
     public override void End(World world) => _legs.End(world);
     public override void Tick(World world, in PlayerCommand command)
     {
-        _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; var to = Knot - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward);
-        On = hero.Lit && Length(it.Feet - hero.Feet) < 11 && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); it.Glare = Blind; if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
+        _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; it.Phase += 2.2f * World.Dt;
+        // The beam is on whichever open eye is nearest to its middle. One that it finds starts, burns, and shuts for good. One that it leaves recovers.
+        int found = -1, next = -1; float best = 1e9f, nearest = 1e9f;
+        for (int k = 0; k < 3; k++)
+        {
+            if (_eyes[k].Shut) continue; var to = Eye(k) - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward), off = along > 0 ? Length(to - Scale(hero.Forward, along)) : 99 + far; if (off < nearest) (next, nearest) = (k, off);
+            if (hero.Lit && Length(it.Feet - hero.Feet) < 11 && off < .42f + far * .04f && off < best) (found, best) = (k, off);
+        }
+        // It keeps to one eye for as long as it can.
+        if (_aim >= 0 && !_eyes[_aim].Shut && found >= 0 && found != _aim) { var to = Eye(_aim) - hero.Eye; float along = Dot(to, hero.Forward); if (along > 0 && Length(to - Scale(hero.Forward, along)) < .42f + Length(to) * .04f) found = _aim; }
+        On = found >= 0; _aim = On ? found : _aim < 0 || _eyes[_aim].Shut || !hero.Lit ? next : _aim;
+        for (int k = 0; k < 3; k++)
+        {
+            var eye = _eyes[k]; bool lit = k == found; eye.Bare += ((lit ? 1 : eye.Shut ? .45f : 0) - eye.Bare) * .07f; if (eye.Shut) continue; if (!lit) { eye.Lit = 0; eye.Blind = MathF.Max(0, eye.Blind - World.Dt / 7); continue; }
+            if (++eye.Lit == 1) world.Say("flinch", Eye(k), default, 1, it.Id); if (eye.Lit > 30) eye.Blind = MathF.Min(1, eye.Blind + World.Dt * (friend != null ? 1 / 1.7f : 1 / 2.9f)); if (eye.Lit % 20 == 0) world.Say("sear", Eye(k), default, eye.Blind, it.Id); if (eye.Shut) { eye.Lit = 0; world.Say("shut", Eye(k), default, 1, it.Id); }
+        }
+        it.Glare = Blind;
         // It shrinks from the light and comes on without it.
         var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On && gap < 7.5f ? "recoil" : "hunt"); if (!On || gap < 4.6f || gap > 5.4f) { float step = (On ? gap < 5 ? .9f : -MathF.Min(4.5f, gap - 5) : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
         if (gap < 3.5f) Chase.Of(world).Take(world, it);
