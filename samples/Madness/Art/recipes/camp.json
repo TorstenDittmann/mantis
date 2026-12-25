@@ -1,4 +1,22 @@
 {
+  "make": {
+    "camp/small/blanket.gltf": "camp/small.cs",
+    "camp/small/rope.gltf": "camp/small.cs",
+    "camp/small/pine.gltf": "camp/small.cs",
+    "camp/small/gunsteel.gltf": "camp/small.cs",
+    "camp/small/leather.gltf": "camp/small.cs",
+    "camp/small/brass.gltf": "camp/small.cs",
+    "camp/small/canvas.gltf": "camp/small.cs"
+  },
+  "scenes": {
+    "camp_small_blanket": "camp/small/blanket.gltf",
+    "camp_small_rope": "camp/small/rope.gltf",
+    "camp_small_pine": "camp/small/pine.gltf",
+    "camp_small_gunsteel": "camp/small/gunsteel.gltf",
+    "camp_small_leather": "camp/small/leather.gltf",
+    "camp_small_brass": "camp/small/brass.gltf",
+    "camp_small_canvas": "camp/small/canvas.gltf"
+  },
   "surfaces": {
     "camp_solid": {
       "source": "camp/solid.glsl",
@@ -113,6 +131,9 @@
   "packs": {
     "c03": [
       "camp_"
+    ],
+    "bag": [
+      "camp_small_"
     ]
   }
 }
