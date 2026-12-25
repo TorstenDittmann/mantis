@@ -56,6 +56,10 @@ internal sealed class Level(Place[] places)
     /// <summary>How thick mist wants to lie at a place on the floor, from 0 to 2. Without it, 1 everywhere.</summary>
     public Func<Vector3, float>? Mist { get; set; }
     public List<Handle> Handles { get; } = [];
+    /// <summary>How high snow lies where there is no land, such as in a tower without a roof, or NaN where there is none. Boots leave prints in it.</summary>
+    public Func<float, float, float>? Snowy { get; set; }
+    /// <summary>What was pressed into the snow long before anybody came. <see cref="Tracks"/> takes it.</summary>
+    public List<Press> Pressed { get; } = [];
     /// <summary>Loose things, ropes, ice walls, blocks to push. By Hands.</summary>
     public Toys Toys => field ??= new(this);
     /// <summary>The last loud thing that did not come from the player: where, how many metres it carries, and the tick.</summary>
