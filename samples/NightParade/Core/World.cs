@@ -119,7 +119,7 @@ public sealed partial class ProjectGame
         foreach (var h in White.Neighbours.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
         foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
-        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h);
+        foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h); foreach (var h in Hounds.Roadside.Handles(this)) Try(h); foreach (var h in Hounds.Shoal.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
