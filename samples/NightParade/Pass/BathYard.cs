@@ -30,15 +30,20 @@ internal static class BathYard
     /// <summary>Metres from the water of the pool. Below zero in it.</summary>
     public static float FromPool(float x, float z) { var d = new Vector2(x, z) - Pool; float a = Atan2(d.Y / Deep, d.X / Wide), r = Sqrt(d.X * d.X / Wide / Wide + d.Y * d.Y / Deep / Deep); return (r - Edge(a)) * (Wide + Deep) / 2; }
 
-    private static readonly Vector2[] Channel = [new(-10.1f, -9.0f), new(-8.7f, -7.7f), new(-6.8f, -6.9f), new(-4.4f, -6.5f), new(-1.6f, -5.9f), new(1.6f, -5.6f), new(6, -5.6f)];
+    private static readonly Vector2[] Channel = [new(-10.1f, -9.0f), new(-8.7f, -7.7f), new(-6.8f, -6.9f), new(-4.4f, -6.5f), new(-1.6f, -5.9f), new(1.6f, -5.6f), new(6, -6.0f), new(11, -8.4f), new(17.5f, -12.2f), new(24, -15.3f), new(31, -17.6f), new(39, -20.0f)];
+    private static readonly Curve Run = Curve.Through([.. Channel.Select(c => new Vector3(c.X, 0, c.Y))]);
+    /// <summary>A place in the running water: 0 at the pool, 1 where it leaves the village.</summary>
+    public static Vector3 Stream(float q) { var p = Run.At(q * Run.Length).Position; return On(p.X, p.Z, .20f); }
+    /// <summary>How long it is.</summary>
+    public static float Long => Run.Length;
     private static readonly Vector2[] Way = [new(-1.6f, -1.2f), new(-3.9f, -3.6f), new(-5.4f, -6.7f), new(-6.7f, -9.8f), new(-7.6f, -13), new(-8, -16.6f)];
-    private static readonly Vector2[] Side = [new(-7.7f, -14.4f), new(-5.4f, -16.2f), new(-2.6f, -17.0f), new(-.6f, -17.3f)], Bathers = [new(-7.2f, -12), new(-8.6f, -11.3f), new(-9.7f, -10.9f)], Hang = [new(-6.2f, -9.2f), new(-4.4f, -9.0f), new(-2.4f, -9.6f)];
+    private static readonly Vector2[] Side = [new(-7.7f, -14.4f), new(-5.4f, -16.2f), new(-2.6f, -17.0f), new(-.6f, -17.3f)], Bathers = [new(-7.2f, -12), new(-8.6f, -11.3f), new(-9.7f, -10.9f)], Village = [new(-1.9f, -.6f), new(2.5f, -2.6f), new(8, -4.4f), new(15, -8.6f), new(22, -12.4f), new(30, -15.0f), new(38, -17.4f)], First = [new(16.3f, -9.6f), new(16.9f, -13.4f), new(17, -17.6f)], Second = [new(26.6f, -13.9f), new(27.2f, -18.4f), new(28.6f, -24)], Hang = [new(-6.2f, -9.2f), new(-4.4f, -9.0f), new(-2.4f, -9.6f)];
     private static float Off(Vector2[] line, float x, float z) { float best = 99; for (int i = 0; i + 1 < line.Length; i++) best = Min(best, Ground.SegmentFar(new(x, 0, z), new(line[i].X, 0, line[i].Y), new(line[i + 1].X, 0, line[i + 1].Y))); return best; }
 
     /// <summary>What lies at a point: how deep the snow is, how far it has melted and how much it is trodden.</summary>
     private static (float High, float Melt, float Trod) Lies(float x, float z)
     {
-        float wave = Maker.Wave(x * .9f, z * .9f, 971), small = Maker.Wave(x * 2.7f, z * 2.7f, 972), pool = FromPool(x, z), stream = Off(Channel, x, z), way = Off(Way, x, z), side = Min(Off(Side, x, z), Min(Off(Bathers, x, z), Off(Hang, x, z))), stove = Vector2.Distance(new(x, z), Stove + new Vector2(0, 1.2f));
+        float wave = Maker.Wave(x * .9f, z * .9f, 971), small = Maker.Wave(x * 2.7f, z * 2.7f, 972), pool = FromPool(x, z), stream = Off(Channel, x, z), way = Off(Way, x, z), side = Min(Off(Side, x, z), Min(Off(Bathers, x, z), Min(Off(Hang, x, z), x < -3 ? 99 : Min(Off(Village, x, z) - .35f + .12f * wave, Min(Off(First, x, z), Off(Second, x, z)))))), stove = Vector2.Distance(new(x, z), Stove + new Vector2(0, 1.2f));
         float melt = Max(1 - Smooth(.75f, 1.75f, pool + .30f * wave), Max(1 - Smooth(.42f, .95f, stream + .16f * wave), Max(1 - Smooth(.50f, 1.25f, way + .18f * small), 1 - Smooth(1.0f, 2.1f, stove + .3f * wave))));
         float trod = Max(1 - Smooth(.65f, 1.15f, way + .15f * small), 1 - Smooth(.40f, .75f, side + .14f * small));
         // What has been shovelled lies in a bank along the way.
@@ -62,13 +67,24 @@ internal static class BathYard
         }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }, (u, v) => { var p = At(u, v); return FromPool(p.X, p.Y) < -.5f; }).Done();
     }
 
+    /// <summary>The street along the channel, from the yard to the last house. It sinks below the land on both sides like the yard does.</summary>
+    public static Mesh Street()
+    {
+        const float wide = 3.4f, step = .14f; var snow = new Snow(); var line = Run; float from = 0; while (line.At(from).Position.X < 3.2f) from += .1f; float l = line.Length - from - .3f; int long_ = (int)(l / step), across = (int)(wide * 2 / step);
+        Vector2 At(float u, float v) { float d = from + l * v; var p = line.At(d).Position; var way = Vector3.Normalize(line.At(Min(line.Length, d + .6f)).Position - line.At(Max(0, d - .6f)).Position); return new Vector2(p.X, p.Z) + new Vector2(-way.Z, way.X) * ((u - .5f) * 2 * wide); }
+        return snow.Sheet(across, long_, (u, v) =>
+        {
+            var p = At(u, v); float side = (1 - Abs(u * 2 - 1)) * wide, end = Min(v * l + .4f, (1 - v) * l), fade = Smooth(.05f, 1.7f, side + .5f * Maker.Wave(p.X * .5f, p.Y * .5f, 973)) * Smooth(0, 1.6f, end); return P(p, float.Lerp(-.10f, Lies(p.X, p.Y).High - .012f, fade));
+        }, (u, v) => { var p = At(u, v); var (_, melt, trod) = Lies(p.X, p.Y); return new(melt, trod, 0, 1); }).Done();
+    }
+
     // The flakes come slanting from the west, so the cover reaches further on that side.
     private static bool Warm(float x, float z) { for (float q = 0; q < .9f; q += .22f) if (Lies(x + q, z - q * .4f).Melt > .38f) return true; return false; }
     /// <summary>What hangs unseen over the warm ground, so that the falling snow does not stay on its stones.</summary>
     public static Mesh Thaw()
     {
         const float step = .25f; var v = new List<Vertex>(); var ix = new List<uint>();
-        for (float x = West + 5; x < East; x += step) for (float z = -17.6f; z < South - 1; z += step) if (Warm(x + step / 2, z + step / 2)) { uint n = (uint)v.Count; const float up = .66f; foreach (var (a, b) in ((int, int)[])[(0, 0), (1, 0), (1, 1), (0, 1)]) v.Add(new(P(x + a * step, z + b * step, up), Vector3.UnitY, Vector4.One, default)); ix.AddRange([n, n + 2, n + 1, n, n + 3, n + 2]); }
+        for (float x = West + 5; x < 40; x += step) for (float z = -22; z < South - 1; z += step) if ((x < East || z < -4) && Warm(x + step / 2, z + step / 2)) { uint n = (uint)v.Count; const float up = .66f; foreach (var (a, b) in ((int, int)[])[(0, 0), (1, 0), (1, 1), (0, 1)]) v.Add(new(P(x + a * step, z + b * step, up), Vector3.UnitY, Vector4.One, default)); ix.AddRange([n, n + 2, n + 1, n, n + 3, n + 2]); }
         return new([.. v], [.. ix]);
     }
 
@@ -109,6 +125,8 @@ internal static class BathYard
         // Flat stones from the gate to the door.
         var walk = Curve.Through([.. Way.Select(c => new Vector3(c.X, 0, c.Y))]); for (int i = 0; i < 24; i++) { float d = (i + .5f) * walk.Length / 24; var p = walk.At(d).Position; if (Off(Channel, p.X, p.Z) < .55f) continue; m.Slab(Grey, P(p.X + .14f * (Dice(i + 400) - .5f), p.Z, .055f), new(.70f + .36f * Dice(i + 420), .13f, .48f + .10f * Dice(i + 440)), .3f * (Dice(i + 460) - .5f) - .25f, new Vector3(.8f + .35f * Dice(i + 480)), 5, p2 => .10f * Exp(-p2.X * p2.X * 4), 30); }
         var cross = new Vector2(-5.5f, -6.68f); m.Slab(Grey, P(cross, .27f), new(1.25f, .17f, .95f), -.2f, null, 6, p => .20f * Exp(-p.X * p.X * 3));
+        // Before each door a slab leads over it.
+        foreach (var (x, z, turn) in ((float, float, float)[])[(16.6f, -11.7f, -.50f), (26.9f, -16.3f, -.32f), (9.0f, -7.5f, -.45f)]) m.Slab(Grey, P(x, z, .27f), new(1.30f, .17f, 1.0f), turn, null, 6, p => .18f * Exp(-p.X * p.X * 3));
         StoneLantern(m, snow);
         // Buckets, stacked as they are after the last guest, one still out, and the ladle over the edge.
         void Bucket(float x, float z, float up, float lean = 0) => Put(m, P(x, z, up), x * 7, q => Tub(q, .15f, .17f), lean); for (int row = 0; row < 3; row++) for (int k = 0; k < 3 - row; k++) Bucket(-9.35f + (k + row * .5f) * .335f, -13.55f - .05f * row, .05f + row * .175f); Bucket(-9.55f, -11.75f, .10f, .0f); Put(fine, P(-9.52f, -11.72f, .24f), 1.2f, Ladle);
