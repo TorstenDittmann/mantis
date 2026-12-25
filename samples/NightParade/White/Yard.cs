@@ -170,7 +170,7 @@ internal static class Yard
     private static Vector2 Door(Dwelling h) { int bay = Array.IndexOf(h.House.Front, Opening.Door); var p = h.At.On(-h.House.X + (bay + .5f) * Townhouse.Ken, 0, h.House.Z + 1.15f) - Isle.Of("tokowa").At; return new(p.X, p.Z); }
 
     /// <summary>Petals that have been swept together. They will be carried away in the evening, and in the morning there are as many.</summary>
-    public static readonly (float X, float Z, float R)[] Heaps = [(12.6f, -9.2f, .62f), (1.6f, -10.4f, .48f), (-13.4f, 9.4f, .55f), (3.6f, 13.8f, .66f), (18.2f, -4.2f, .42f), (-15.8f, -7.6f, .50f), (24.6f, 13.6f, .52f)];
+    public static readonly (float X, float Z, float R)[] Heaps = [(12.2f, -10.6f, .62f), (1.6f, -10.4f, .48f), (-12.2f, 10.6f, .55f), (3.6f, 13.8f, .66f), (18.2f, -4.2f, .42f), (-15.8f, -7.6f, .50f), (24.6f, 13.6f, .52f)];
     public static void Petals(Maker m, Maker fine)
     {
         foreach (var ((x, z, r), i) in Heaps.Select((h, i) => (h, i)))
