@@ -36,7 +36,11 @@ internal sealed class Land
     }
 
     /// <summary>Call it last, because water lets one see what is behind it.</summary>
-    public void Pour(Canvas canvas, ProjectGame w) => _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea));
+    public void Pour(Canvas canvas, ProjectGame w) 
+    {
+        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea));
+        Lagoon.Pour(canvas, w.Tick);
+    }
 
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
     private static float Low(float x, float z)
@@ -52,7 +56,7 @@ internal sealed class Land
     private static Vector3 Of(Vector3[] colors, Vector3 p)
     {
         float wave = (SeededNoise.Value(new Vector2(p.X / 40, p.Z / 40), 33) - .5f) * 80;
-        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((Isle.Middle.Z - p.Z + wave) / 120 + .5f, 0, 1), dark = Math.Clamp((430 - Far(p, Isle.Middle) + wave * .9f) / 110, 0, 1);
+        float east = Math.Clamp((p.X - Isle.Middle.X + wave) / 120 + .5f, 0, 1), north = Math.Clamp((-Pass.Tunnel.South_(p) + wave) / 120 + .5f, 0, 1), dark = Math.Clamp((430 - Far(p, Isle.Middle) + wave * .9f) / 110, 0, 1);
         return Vector3.Lerp(Vector3.Lerp(Vector3.Lerp(colors[2], colors[1], east), Vector3.Lerp(colors[3], colors[0], east), north), colors[4], dark);
     }
 

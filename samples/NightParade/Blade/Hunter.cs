@@ -33,7 +33,7 @@ internal sealed class Hunter(ProjectGame game)
     public readonly Gait Gait = new();
     /// <summary>Your lantern, see <see cref="MantisProject.HandLamp"/>.</summary>
     public readonly HandLamp Lamp = new(game);
-    public readonly Bow Bow = new(game);
+    public readonly Bow Bow = new(game); public readonly Hook Hook = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
@@ -57,12 +57,16 @@ internal sealed class Hunter(ProjectGame game)
     private Vector3 _push, _dash;
     // On wet ground a foot that comes out of a run slides on, and the cut with it.
     private const float Slides = .068f, Glides = .085f, Holds = .90f; private Vector3 _slide; private float _rush;
+    /// <summary>The snow that has been trodden, and how deep you stand in fresh snow, from 0 to 1.</summary>
+    public Trodden Snow { get; private set; } = new(); public float Sunk { get; private set; }
     /// <summary>How slippery it is under your feet, from 0 to 1.</summary>
     public float Slippery { get; private set; }
     /// <summary>How fast you slide at the moment, in metres of one tick.</summary>
     public float Sliding => Length(_slide);
     /// <summary>The rain that a cut threw off the blade.</summary>
     public Rinsed? Rinse;
+    /// <summary>The last stroke that threw snow off the blade.</summary>
+    public Rinsed? Dust; private float _white;
     private Carry _from, _speed;
     // How far the hands are through the stroke, and how far the blade is, which a body holds back.
     private float _through, _steel;
@@ -167,9 +171,9 @@ internal sealed class Hunter(ProjectGame game)
     {
         Feet = FeetBefore = Ground.On(at);
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
-        (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null);
+        (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null); (Snow, Sunk, Dust, _white) = (new(), 0, null, 0);
         (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -187,6 +191,8 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Go(Act act) => (Act, Ticks) = (act, 0);
     private Vector3 Turned(Vector3 local) { var f = Sight; var r = Right(Ahead); var u = Cross(r, f); return Scale(r, local.X) + Scale(u, local.Y) + Scale(f, local.Z); }
+    /// <summary>A place before the eyes, with X to the right and Z ahead, in the world.</summary>
+    public Vector3 World(Vector3 local) => Eyes + Turned(local);
     public (Vector3 Hilt, Vector3 Tip) Blade(Vector3 hilt, Vector3 point) => (Eyes + Turned(hilt), Eyes + Turned(hilt + Scale(Unit(point), Edge)));
 
     public void Look(double x, double y)
@@ -308,6 +314,12 @@ internal sealed class Hunter(ProjectGame game)
         // Whoever stands for a third of a second first cuts as on dry ground.
         if (_rush > 0 && Slippery > 0 && !Seated) Slip(Ahead, Slides * _rush * Slippery);
     }
+    // Fresh snow is slow, and where one has gone it carries. Whoever fights beside you treads it down as well.
+    private float Sinks()
+    {
+        Sunk = Deck != null ? 0 : Mix(Sunk, Snow.Deep(game, Feet), .15f); if (Sunk < .001f) Sunk = 0;
+        Snow.Treads(game, this, Feet); foreach (var foe in game.Foes) if (foe.Here && foe.Treads) Snow.Treads(game, foe, foe.Feet); return 1 - .28f * Sunk;
+    }
     private void Slip(Vector3 way, float fast) { _slide = Scale(way, fast); _rush = 0; game.Cue("slide", Feet, MathF.Min(1, fast * 15)); }
 
     private void Moving(PlayerCommand input, Vector3 move)
@@ -316,10 +328,10 @@ internal sealed class Hunter(ProjectGame game)
         Crouched = (input.Held & Crouch) != 0 && _dodge == 0;
         bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready && Wet < .5f;
         _rush = run ? MathF.Min(1, _rush + .08f) : MathF.Max(0, _rush - .05f);
-        if (game.Tick % 12 == 0) Slippery = Slick.At(game, Feet) * (1 - Wet); if (_dodge == 9 && Slippery > 0) Slip(_dash, Glides * Slippery);
+        if (game.Tick % 12 == 0) { Slippery = Slick.At(game, Feet) * (1 - Wet); _white = Skies.Air.Over(game, Feet).White > .5f && !Slick.Covered(game, Feet) ? 1 : 0; } if (_dodge == 9 && Slippery > 0) Slip(_dash, Glides * Slippery);
         float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
         if (_broken > 0) speed = 1.4f;
-        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet;
+        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet; speed *= Sinks();
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);
@@ -327,7 +339,7 @@ internal sealed class Hunter(ProjectGame game)
         Feet = Go(by);
         float went = Far(old, Feet);
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
-        Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
+        Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f); if (Sunk > 0) Noise = MathF.Min(Noise, 1 - .4f * Sunk);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
@@ -359,6 +371,8 @@ internal sealed class Hunter(ProjectGame game)
             Sword = Strokes.Cut(Way, _steel) with { Hilt = Strokes.Cut(Way, _through).Hilt };
             if (_lie > 0) { Sword = Laid(Sword, _lies.Foe.Body[_lies.Part].A + _lies.At, _lie); _lie = held ? _lie : _lie > .08f ? _lie * .42f : 0; }
             // In the middle of the stroke the rain leaves the steel, where one looks.
+            // Snow gathers on the steel for some seconds. Who cuts again at once throws only a little.
+            if (_white > 0 && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Dust = new(game.Tick, h, t, Unit(t - was), Unit(t - h), Dust is { } last ? Math.Clamp((game.Tick - last.Tick) / 300f, .4f, 1) : 1); }
             if (Slippery > .2f && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Rinse = new(game.Tick, h, t, Unit(t - was), Unit(t - h)); }
             Bite();
             return;
@@ -386,7 +400,7 @@ internal sealed class Hunter(ProjectGame game)
             return;
         }
         // Held up against the beast, carried low on the trail and when it is over.
-        bool up = !Bow.Out && Bow.Change == 0 && game.Rival?.Here == true && !(game.Ape is { Hunts: true, Landed: false } ape && ape.Mood is not (Great.Mood.Attack or Great.Mood.Fall) && ape.Stones.Count == 0) && game.Chapter is < Chapter.Judge or Chapter.Free;
+        bool up = !Bow.Out && !Hook.Out && Bow.Change == 0 && game.Rival?.Here == true && !(game.Ape is { Hunts: true, Landed: false } ape && ape.Mood is not (Great.Mood.Attack or Great.Mood.Fall) && ape.Stones.Count == 0) && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)
             : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, Act == Act.Reel && Ticks < 9 ? .15f : .34f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)

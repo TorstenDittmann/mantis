@@ -8,7 +8,7 @@ namespace MantisProject.Blade;
 internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false);
 
 /// <summary>A stroke in the rain: where the blade was in the middle of it, which way it went, and which way it pointed.</summary>
-internal readonly record struct Rinsed(long Tick, Vector3 Hilt, Vector3 Tip, Vector3 Way, Vector3 Out);
+internal readonly record struct Rinsed(long Tick, Vector3 Hilt, Vector3 Tip, Vector3 Way, Vector3 Out, float Much = 1);
 
 /// <summary>What a blow throws: drops that fly with the steel, fall, and lie where they fell until the hunt has moved on.</summary>
 internal static class Blood
