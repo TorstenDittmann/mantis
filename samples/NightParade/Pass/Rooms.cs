@@ -191,9 +191,15 @@ internal static class Rooms
             canvas.Scene.Batches.Add(new(Tub_.Value, [new(bath.Place, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-tub", Passes = RenderPass.Color, Layers = Shades.Fine }); Mist.Clear(); float time = canvas.Time;
             for (int i = 0; i < 60; i++) { float life = 5 + 3 * Dice(i + 700), clock = time / life + Dice(i + 720), age = clock - Floor(clock), a = Dice(i * 31 + (int)clock * 17), size = float.Lerp(.5f, 1.3f, age); bool slips = i % 4 == 0; var p = bath.On((a - .5f) * (slips ? 1.9f : 5), Raised + .55f + (slips ? .45f : 1.1f) * age, slips ? float.Lerp(-1.2f, .35f, age) : float.Lerp(-3.0f, -1.2f, Dice(i + 740))); float seen = (slips ? .16f : .26f) * Sin(age * PI) * Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.2f, 0, 1); if (seen > .01f) Mist.Add(new Puff(p, size, new(.60f, .62f, .64f), seen, a, 0, .3f + .6f * age, time - age * life, size * 1.4f)); }
             if (Mist.Count > 0) Mist.Draw(canvas.Scene);
+            // Shino sits where everybody has to pass, and counts. Whoever comes in with a blade she looks at, all the way to the shelf.
+            if (far < 16 && game.Hour is > 6 and < 22.5f && game.Running is not ColdWater)
+            {
+                var seat = bath.On(Bath.X - .60f, Raised + .985f, 1.46f); var over = Vector3.Normalize(bath.On(-1, 0, -.18f) - bath.On(0, 0, 0)); bool sees = Vector3.Distance(canvas.Eye, seat) < 5.5f && Vector3.Dot(Vector3.Normalize(canvas.Eye - seat), over) > -.2f;
+                Folk.People.Draw(canvas, new("shino", seat, over, sees ? canvas.Eye : bath.On(.2f, Raised + .3f, .9f), true, Within: true));
+            }
         }
         var home = Isaku.House.At; if (Vector3.Distance(canvas.Eye, home.On(0, 1, 0)) > 30) return; Over.Draw(canvas, home.Place, RenderPass.Color); Hare.Draw(canvas, Matrix4x4.CreateRotationY(2.5f) * Matrix4x4.CreateTranslation(Rabbit + new Vector3(0, .023f, 0)) * home.Place);
         if (game.Hour is > 15 and < 21.5f) return; if (game.Hour is > 1 and < 6) return; Vector3 Way(float x, float z) => Vector3.Normalize(home.On(x, 0, z) - home.On(0, 0, 0)); var fire = home.On(Fire.X, Raised + .3f, Fire.Z);
-        Folk.People.Draw(canvas, new("isaku", home.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f), Way(1, 0), fire, true)); if (!Tale.Parting.Abroad(game)) Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true)); Folk.People.Draw(canvas, new("koyuki", home.On(-2.55f, Raised + .028f, Isaku.Edge - .45f), Way(.8f, -.6f), home.On(Rabbit.X, Raised, Rabbit.Z), true));
+        Folk.People.Draw(canvas, new("isaku", home.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f), Way(1, 0), fire, true, Within: true)); if (!Tale.Parting.Abroad(game)) Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true, Within: true)); Folk.People.Draw(canvas, new("koyuki", home.On(-2.55f, Raised + .028f, Isaku.Edge - .45f), Way(.8f, -.6f), home.On(Rabbit.X, Raised, Rabbit.Z), true, Within: true));
     }
 }

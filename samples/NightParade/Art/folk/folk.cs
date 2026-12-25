@@ -20,6 +20,7 @@
 #:include Kimono.cs
 #:include Palm.cs
 #:include Dress.cs
+#:include Bare.cs
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -43,6 +44,11 @@ else if (args is ["wear", var which, var shown, ..])
 {
     Kimono.Is = Dress.Shared.First(w => w.Name == which); var parts = Dress.Seat(out var pose); Kimono.Picture(shown, parts.Select(p => (p.Hide.At, p.Hide.Normal, (IReadOnlyList<int>)p.Hide.Index, p.Name switch { "silk" => new Vector3(.62f, .56f, .45f), "belt" or "knot" => new(.07f, .08f, .13f), "cord" => new(.4f, .08f, .06f), "sock" or "shirt" => new(.8f), _ => new Vector3(.62f, .42f, .32f) })), [(0, 8), (40, 15), (180, 10)], new(0, Kimono.Is.Kneel > .5f ? .36f : .62f, .04f), Kimono.Is.Kneel > .5f ? .82f : 1.4f, 420, 620); if (!Kimono.Is.Man) parts.Add(Dress.Tail(parts, pose)); Dress.Write(Path.Combine(Path.GetDirectoryName(Here())!, "wear_" + which), pose.Joints, parts);
 }
+else if (args is ["bath", var whose, var bathing, ..])
+{
+    var build = Bare.All.First(b => b.Name == whose); var file_ = Path.GetDirectoryName(Here())!; Bare.Write(file_, build);
+    if (bathing != "-") { var near = Bare.Last!; Kimono.Picture(bathing, [(near.Hide.At, near.Hide.Normal, near.Hide.Index, new Vector3(.62f, .42f, .32f))], [(0, 8), (40, 15), (180, 10), (0, 60)], new(0, 1.12f, 0), build.Way == Bare.Way.Rests ? .75f : .42f, build.Way == Bare.Way.Rests ? 900 : 560, build.Way == Bare.Way.Rests ? 460 : 460); }
+}
 else if (args is ["seat", var seen, ..])
 {
     var parts = Dress.Seat(out var pose); Dress.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_seat"), pose.Joints, parts); Glb.Write(Path.Combine(Path.GetDirectoryName(Here())!, Who.Is.Name + "_tail.glb"), pose.Joints, [Dress.Tail(parts, pose)]); if (seen != "-") foreach (var (paper, view, at, high) in new[] { (seen, new (float, float)[] { (0, 8), (35, 15), (180, 10) }, new Vector3(0, .36f, .08f), .82f), (seen.Replace(".png", "-hands.png"), [(0, 35), (0, 10), (60, 60)], (pose["hand.L"] + pose["hand.R"]) / 2 + new Vector3(0, .01f, .02f), .26f) })
@@ -55,7 +61,7 @@ else if (args is ["drape", var sheet, ..])
 }
 else
 {
-    // Everybody, or one who was named, and of them everything or only what is named: head, hair, seat, skin, small (skin at half size, for a first look).
+    // Everybody, or one who was named, and of them everything or only what is named: head, hair, seat, skin, bath, small (skin at half size, for a first look).
     var here = Path.GetDirectoryName(Here())!; bool all = args.Length == 0 && !named; string[] whom = all ? Who.All : [Who.Is.Name]; bool Wanted(string part) => args.Length == 0 || args.Contains(part);
     // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
     string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
@@ -79,6 +85,8 @@ else
         if (Wanted("skin")) Oven.Pictures(here, one + "_face", clay, wide, wide); else if (args.Contains("small")) Oven.Pictures(here, one + "_face", clay, 512, 512);
         if (store != null) try { Directory.CreateDirectory(store); foreach (string f in Directory.GetFiles(here, one + "_*").Where(f => !f.EndsWith(".stamp"))) { string to = Path.Combine(store, Path.GetFileName(f)); File.Copy(f, to + ".part", true); File.Move(to + ".part", to, true); } File.WriteAllText(Path.Combine(store, one + ".done"), ""); } catch (IOException e) { Console.WriteLine($"  not kept: {e.Message}"); }
     }
-    Oven.Card(here, [.. Who.All.Select(n => n + "_face")]);
+    if (all || args.Contains("bath")) foreach (var build in Bare.All) if (all || named && build.Face == whom[0]) Bare.Write(here, build);
+    // Whoever lives in the winter comes later than the village, and brings his own face.
+    Oven.Card(here, "looks", [.. Who.All.Except(Who.Winter).Select(n => n + "_face")]); Oven.Card(here, "winter", [.. Who.Winter.Select(n => n + "_face")]);
 }
 static string Here([CallerFilePath] string path = "") => path;

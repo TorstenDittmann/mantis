@@ -32,8 +32,8 @@ static class Mane
         }
         var made = new Strand[seeds.Count]; Parallel.For(0, seeds.Count, i =>
         {
-            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool brief = cut == Cut.Short, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
-            float left = brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
+            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool shorn = cut == Cut.Bare, brief = cut == Cut.Short || shorn, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
+            float left = shorn ? .0016f + .0016f * c : brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
             // Combed up over a pad: high above the brow, wide over the ears, and a little loose at the nape.
             float whole = Vector3.Distance(p, tie) * 1.35f + .001f, pad = cut == Cut.Crown && !loose ? (.017f * Smooth(-.09f, -.03f, p.Z) + .012f * Smooth(.03f, .07f, Abs(p.X)) + .007f * Smooth(-.13f, -.17f, p.Z)) * (.75f + .25f * b) : 0;
             for (int k = 0; k < 90; k++)
@@ -44,7 +44,7 @@ static class Mane
                     float ahead = Smooth(-.112f, -.060f, at.Z); var over = new Vector3(s * .074f, Math.Clamp(at.Y - .035f, .016f, .06f), -.108f); to = Vector3.Lerp(tie, over, ahead * Smooth(-.02f, .02f, at.Y + .025f));
                 }
                 var want = Vector3.Normalize(to - at); want += .22f * (new Vector3(Noise(at * 60 + wave * .02f), Noise(at * 60 + new Vector3(7)), Noise(at * 60 + new Vector3(13))) - new Vector3(.5f)) + (stray || brief ? .3f : .10f) * (new Vector3(Noise(at * 150 + wave), Noise(at * 150 + wave + new Vector3(5)), Noise(at * 150 + wave + new Vector3(9))) - new Vector3(.5f));
-                float height = d(at); if (!loose || height < .004f) want -= n * Vector3.Dot(want, n); want = Vector3.Normalize(want); go = go == default ? want : Vector3.Normalize(go * .55f + want * .45f); const float Step = .006f; at += go * Step; gone += Step;
+                float height = d(at); if (!loose || height < .004f) want -= n * Vector3.Dot(want, n); want = Vector3.Normalize(want); go = go == default ? want : Vector3.Normalize(go * .55f + want * .45f); float Step = shorn ? .0006f : .006f; at += go * Step; gone += Step;
                 float hold = layer * (brief ? 1.6f + 1.4f * gone / left : 1) * Smooth(0, .012f, gone) + pad * Pow(Max(0, Sin(PI * Pow(Min(1, gone / whole), .62f))), .8f) + (stray ? .0012f * Sin(Min(1, gone / .12f) * PI) : 0); height = d(at); if (!loose || height < .0015f) at += Out(at) * (Max(hold, .0010f) - height) * (loose ? 1 : .8f); line.Add(at);
                 if ((loose || brief) && gone > left || Vector3.Distance(at, tie) < .020f && !brief) break;
             }
@@ -119,7 +119,7 @@ static class Mane
         foreach (float s in (float[])[-1, 1]) { var c = Knot + Head.Mm(s * 74, 1 - s * 4, 4); Rod(c - new Vector3(.0053f, 0, 0), c + new Vector3(.0053f, 0, 0), v => .0054f * Sqrt(Max(0, 1 - (2 * v - 1) * (2 * v - 1))), new(.21f, .020f, .014f)); }
         }
         Sheet(40, 8, (u, v) => Knot + Head.Mm(0, -20, 2) + new Vector3(Cos(Tau * u), 0, -Sin(Tau * u)) * new Vector3(.027f, 1, .023f) * (1 + .16f * Cos(Tau * v)) + new Vector3(0, -.0045f * Sin(Tau * v), 0), new(.33f, .040f, .024f));
-        return Who.Is.Undone ? [Made("comb", bone)] : [Made("comb", bone), Cloth()];
+        return Who.Is.Name != "otama" ? [Made("comb", bone)] : [Made("comb", bone), Cloth()];
         // The persimmon cloth that she winds high round her neck, twice, with the end tucked in at the side. She says that she feels the cold there.
         Part Cloth()
         {
