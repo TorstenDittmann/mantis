@@ -118,7 +118,7 @@ public sealed partial class ProjectGame : MenuGame
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
@@ -174,7 +174,7 @@ public sealed partial class ProjectGame : MenuGame
         // The press that rolls it up belongs to the scroll, or the same press would open it again.
         bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
@@ -182,6 +182,7 @@ public sealed partial class ProjectGame : MenuGame
         Choose();
 
         input = Hunter.Lamp.Tick(read ? default : input);
+        input = Hunter.Bow.Tick(read ? default : input);
         Hunter.Tick(read ? default : Still(input));
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
@@ -244,10 +245,21 @@ public sealed partial class ProjectGame : MenuGame
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
+    /// <summary>An arrow met something. Returns what it cost, or 0 when it did not go in.</summary>
+    internal float Shot(Foe foe, int which, float force, Vector3 at)
+    {
+        Hits++; if (foe != Ape) Cue("arrow", at);
+        if (foe != Ape) { float met = Running?.Met(this, foe, which, force, at) == true ? 1 : foe.Wound(which, force, at, "arrow"); if (met > 0) Stop(2); return met; }
+        if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return 1; }
+        // Who sleeps is hit where it hurts, and who sits in a tree comes down.
+        bool high = Ape.Mood is Mood.Perch or Mood.Climb; float cost = Ape.Wound((Part)which, Ape.Mood == Mood.Rest ? force * 2.4f : force, at, "arrow"); if (high && force > 6) Ape.Tumble(110);
+        Stop(2); return cost;
+    }
+
     // ---------------------------------------------------------------- the litter
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
-    internal const int Screams = 16, Comes = 30, Tears = 52;
+    internal const int Screams = 34, Comes = 48, Tears = 70;
     // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
     private void Pierced()
     {
@@ -294,7 +306,7 @@ public sealed partial class ProjectGame : MenuGame
             else if (Offer is { } handle) handle.Use(this);
             else if (Petting) { Dog.Go(Dogs.Sit); Dog.Ticks = 0; Cue("pant", Dog.Feet, .8f); }
         }
-        if (Has(Reload | Inventory))
+        if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
         {
             if (!Ape.Here) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
@@ -329,7 +341,7 @@ public sealed partial class ProjectGame : MenuGame
         Tell(sign == Trail.Trick ? sign.Text + " ..." : sign.Text, 260);
         if (sign == Trail.Camp && !Camped)
         {
-            Camped = true; Charms = 3; Carried = 2;
+            Camped = true; Charms = 3; Carried = 2; Hunter.Bow.Give();
             Unroll();
         }
         if (Chapter == Chapter.Trail) Mark();

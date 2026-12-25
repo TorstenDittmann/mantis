@@ -9,10 +9,14 @@ using static System.MathF;
 /// </summary>
 static class Kimono
 {
-    const float Half = .285f, Long = 1.150f, Arm = .20f, Side = .27f, Drop = .43f, Reach = .30f, Neck = .085f, Shoulder = 1.245f; public const float ObiHigh = .215f, ObiLow = .345f;
+    const float Half = .285f, Arm = .20f, Side = .27f, Reach = .30f, Neck = .085f, Shoulder = 1.245f;
+    /// <summary>How one is cut and worn: its length from the shoulder, how deep the sleeves hang, and where the belt runs over the flat cloth.</summary>
+    public readonly record struct Wear(string Name, float Long = 1.150f, float Drop = .43f, float ObiHigh = .215f, float ObiLow = .345f, float Kneel = 1, bool Man = false);
+    public static Wear Is = new("oyuki");
+    static float Long => Is.Long; static float Drop => Is.Drop; public static float ObiHigh => Is.ObiHigh; public static float ObiLow => Is.ObiLow;
     const int Back = 0, Right = 1, Left = 2, SleeveBack = 3, SleeveFront = 4, Collar = 5;
     // How far the front edge has come to the middle, and over it, at each height.
-    static readonly Func<float, float> Edge = Curve((0, Neck), (.05f, .083f), (.20f, .042f), (.33f, -.026f), (.52f, -.105f), (.70f, -.118f), (Long, -.118f));
+    static readonly Func<float, float> Edge = Curve((0, Neck), (.05f, .083f), (.20f, .042f), (.33f, -.026f), (.52f, -.105f), (.70f, -.118f), (1.2f, -.118f));
 
     sealed class Cut
     {
@@ -100,6 +104,20 @@ static class Kimono
 
     static float Mix3(float y, ReadOnlySpan<(float Y, float V)> k) { int i = 0; while (i + 2 < k.Length && y > k[i + 1].Y) i++; return Mix(k[i].V, k[i + 1].V, Clamp01((y - k[i].Y) / (k[i + 1].Y - k[i].Y))); }
 
+    static void Under(Cloth c, Func<int, bool> inner, Func<int, bool> outer)
+    {
+        const float Cell = .012f; var n = c.Normals(); var cells = new Dictionary<(int, int, int), List<int>>(); (int, int, int) Key(Vector3 p) => ((int)Floor(p.X / Cell), (int)Floor(p.Y / Cell), (int)Floor(p.Z / Cell)); var move = new Vector3[c.At.Length];
+        for (int i = 0; i < c.At.Length; i++) if (outer(i)) { var k = Key(c.At[i]); if (!cells.TryGetValue(k, out var l)) cells[k] = l = []; l.Add(i); }
+        Parallel.For(0, c.At.Length, i =>
+        {
+            if (!inner(i)) return; var p = c.At[i]; var (x, y, z) = Key(p); float near = .0062f; int best = -1; float high = 0;
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int d = -2; d <= 2; d++) if (cells.TryGetValue((x + a, y + b, z + d), out var l)) foreach (int j in l) { if (Vector3.Dot(n[i], n[j]) < .2f && c.Panel[i] < SleeveBack) continue; var way = p - c.At[j]; float up = Vector3.Dot(way, n[j]); if (Abs(up) > .018f) continue; float side = (way - n[j] * up).Length(); if (side < near) (near, best, high) = (side, j, up); }
+            if (best >= 0 && high > -.0022f) move[i] = -n[best] * (high + .0028f);
+        });
+        for (int round = 0; round < 2; round++) { var sum = (Vector3[])move.Clone(); var count = Enumerable.Repeat(1f, move.Length).ToArray(); foreach (var t in c.Ties) { sum[t.A] += move[t.B]; sum[t.B] += move[t.A]; count[t.A]++; count[t.B]++; } for (int i = 0; i < move.Length; i++) if (move[i] == default && c.Panel[i] != Collar && c.Free[i] > 0) move[i] = sum[i] / count[i]; }
+        for (int i = 0; i < move.Length; i++) c.At[i] += move[i];
+    }
+
     /// <summary>Dress her and let her kneel. Kneel 0 leaves her standing.</summary>
     public static (Cloth Cloth, Pose Pose) Drape(float kneel, float fine, bool talk = true)
     {
@@ -133,8 +151,10 @@ static class Kimono
             var thin = Sew(fine).Cloth; Over(c, thin); var old = c; c = thin; band = Band(c); for (int i = 0; i < c.At.Length; i++) if (band[i]) c.Free[i] = 0; tied = [.. c.At]; tiedAt = pose; c.Thick = .0034f; var last = pose;
             Run(34, _ => last, .10f, null, 8, 6); Run(10, _ => last, .5f, null, 8, 6); if (talk) Console.WriteLine($"  fine {clock.Elapsed.TotalSeconds:0.0} s, {c.At.Length} points");
         }
+        // What lies below another layer and still shows through it is laid back under it.
+        for (int round = 0; round < 3; round++) { Under(c, i => c.Panel[i] == Right, i => c.Panel[i] == Left); }
         return (c, pose);
-        static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y is > ObiHigh + .02f and < ObiLow - .02f || c.Panel[i] == Collar && false)];
+        static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y > ObiHigh + .02f && c.Flat[i].Y < ObiLow - .02f || c.Panel[i] == Collar && false)];
         static bool[] Tip(Cloth c, int panel) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] == panel && c.Flat[i].Y > .24f && Abs(c.Flat[i].X * (panel == Left ? 1 : -1) - Edge(c.Flat[i].Y)) < .025f)];
         static Vector3 Pull(Cloth c, int i, Vector3 to, float much) { var d = to - c.At[i]; d.Y = 0; float l = d.Length(); return l < 1e-4f ? default : d / l * Min(l, .0011f) * Clamp01(much * 2); }
     }

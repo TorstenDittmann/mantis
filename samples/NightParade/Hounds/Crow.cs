@@ -11,17 +11,18 @@ namespace MantisProject.Hounds;
 /// </summary>
 internal static class Crow
 {
-    private static Mesh Sitting => field ??= Body(false);
-    private static Mesh Flying => field ??= Body(true);
-    private static readonly Mesh?[] Heads = new Mesh?[2], Arms = new Mesh?[2], Hands = new Mesh?[2];
-    private static Mesh Quill => field ??= One(c => c.Leaf(Stuff.Feather, V(0, 0, -.06f), V(0, 0, 1), Vector3.UnitY, .011f, .13f, .5f, .8f));
+    /// <summary>The nine shapes of a crow, first for the hand and then for the trees. The light ones cast the shadow of both.</summary>
+    private static readonly Mesh?[] Shapes = new Mesh?[18];
+    private const float Close = 5;
+    private static Mesh Shape(int i, bool light) => Shapes[i + (light ? 9 : 0)] ??= One(i switch { 0 or 1 => Body(i == 1), 2 or 3 => Head(i - 2), 4 or 5 => Arm(i - 4), 6 or 7 => Hand(i - 6), _ => Quill }, light);
+    private static Action<Craft> Quill => (c => c.Leaf(Stuff.Feather, V(0, 0, -.06f), V(0, 0, 1), Vector3.UnitY, .011f, .13f, .5f, .8f));
     private static readonly Vector3 Heart = new(0, .150f, 0), Nape = new(0, .035f, -.088f), Shoulder = new(.036f, .020f, -.045f), Wrist = new(.225f, .004f, -.050f);
     private const float Slope = .42f;
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    private static Mesh One(Action<Craft> make) { var c = new Craft(); make(c); return c.Done(); }
+    private static Mesh One(Action<Craft> make, bool light) { var c = light ? new Craft { Detail = .3f, Least = .05f } : new Craft(); make(c); return c.Done(); }
 
-    private static Mesh Body(bool flies) => One(c =>
+    private static Action<Craft> Body(bool flies) => (c =>
     {
         if (!flies) c.Place = Matrix4x4.CreateRotationX(Slope) * Matrix4x4.CreateTranslation(Heart);
         var clay = new Clay().Egg(0, V(0, 0, 0), V(.054f, .056f, .112f), .03f).Egg(0, V(0, -.012f, -.045f), V(.050f, .050f, .062f), .04f).Rod(0, V(0, .012f, -.060f), V(0, .036f, -.100f), .040f, .030f, 1, .03f).Rod(0, V(0, .004f, .080f), V(0, .006f, .150f), .032f, .012f, .7f, .03f);
@@ -55,7 +56,7 @@ internal static class Crow
     });
 
     /// <summary>The head from the nape on, with its beak closed or open.</summary>
-    private static Mesh Head(int open) => Heads[open] ??= One(c =>
+    private static Action<Craft> Head(int open) => (c =>
     {
         float gape = open * .30f; var clay = new Clay().Egg(0, V(0, .024f, -.034f), V(.0275f, .0285f, .038f), .01f).Rod(0, V(0, -.004f, .010f), V(0, .018f, -.026f), .034f, .026f, 1, .02f).Egg(0, V(0, .036f, -.050f), V(.018f, .012f, .018f), .015f);
         c.Carve(clay, .0052f, (_, _) => (Stuff.Feather, .5f, 1));
@@ -78,7 +79,7 @@ internal static class Crow
     });
 
     /// <summary>The arm of a wing from the shoulder to the wrist, spread to one side.</summary>
-    private static Mesh Arm(int side) => Arms[side] ??= One(c =>
+    private static Action<Craft> Arm(int side) => (c =>
     {
         float to = side == 0 ? -1 : 1; Vector3 S(float x, float y, float z) => V(x * to, y, z); var w = Wrist - Shoulder; Vector3 On(float t) => S(w.X * t, .012f * Sin(PI * t), .040f * Sin(PI * t) + w.Z * t);
         c.Stalk(Stuff.Feather, [On(0), On(.33f), On(.66f), On(1)], .0125f, .0085f, 8, .4f);
@@ -87,7 +88,7 @@ internal static class Crow
     });
 
     /// <summary>The hand of a wing: ten long feathers that spread like fingers.</summary>
-    private static Mesh Hand(int side) => Hands[side] ??= One(c =>
+    private static Action<Craft> Hand(int side) => (c =>
     {
         float to = side == 0 ? -1 : 1; Vector3 S(float x, float y, float z) => V(x * to, y, z); Vector3 On(float t) => S(.105f * t, 0, .014f * t * t); c.Stalk(Stuff.Feather, On(0), On(1), .0085f, .0040f, 7, .4f);
         float[] far = [.165f, .180f, .200f, .222f, .246f, .268f, .282f, .280f, .258f, .205f];
@@ -98,8 +99,10 @@ internal static class Crow
     /// <summary>All crows of one picture. Those that share a shape are drawn together.</summary>
     internal sealed class Many
     {
-        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 9).Select(_ => new List<Instance>())];
-        private void Put(int i, Matrix4x4 at) => _lists[i].Add(new(at, Vector4.One));
+        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 18).Select(_ => new List<Instance>())];
+        /// <summary>Who looks at them. Without it they are all close.</summary>
+        public Vector3? Eye;
+        private void Put(int i, Matrix4x4 at) => _lists[Eye is { } eye && Vector3.Distance(eye, at.Translation) > Close ? i + 9 : i].Add(new(at, Vector4.One));
 
         /// <param name="look">Where the head turns against the body, right and up.</param>
         public void Sit(Vector3 at, float turn, float bow, Vector2 look, bool calls)
@@ -125,13 +128,19 @@ internal static class Crow
 
         public void Draw(Scene scene)
         {
-            for (int i = 0; i < 9; i++) if (_lists[i].Count > 0) { scene.Batches.Add(new(i switch { 0 => Sitting, 1 => Flying, 2 or 3 => Crow.Head(i - 2), 4 or 5 => Arm(i - 4), 6 or 7 => Hand(i - 6), _ => Quill }, [.. _lists[i]]) { Id = "crow" + i }); _lists[i].Clear(); }
+            for (int i = 0; i < 9; i++)
+            {
+                var (close, far) = (_lists[i], _lists[i + 9]);
+                if (far.Count > 0) scene.Batches.Add(new(Shape(i, true), [.. far]) { Id = "crow" + i, ShadowCascades = 1 });
+                if (close.Count > 0) { scene.Batches.Add(new(Shape(i, false), [.. close]) { Id = "crow-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(Shape(i, true), [.. close]) { Id = "crow-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 1 }); }
+                close.Clear(); far.Clear();
+            }
         }
     }
 
     public static void Shows()
     {
-        Show.Add("crow", c => { var m = new Many(); m.Sit(default, .6f, 0, new(-.5f, .1f), false); m.Sit(new(.7f, 0, .1f), -.5f, .5f, new(.1f, .5f), true); m.Sit(new(-.7f, 0, 0), 2.4f, -1.0f, new(0, -.4f), false); m.Draw(c.Scene); });
-        Show.Add("crow-fly", c => { var m = new Many(); for (int i = 0; i < 6; i++) m.Fly(new((i % 3 - 1) * 1.15f, 1.5f - i / 3 * .75f, 0), Vector3.Transform(new(0, .2f, -1), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.8f)), 0, i / 6f + c.Time * 5, 1, i == 2); m.Draw(c.Scene); });
+        Show.Add("crow", c => { var m = new Many { Eye = c.Eye }; m.Sit(default, .6f, 0, new(-.5f, .1f), false); m.Sit(new(.7f, 0, .1f), -.5f, .5f, new(.1f, .5f), true); m.Sit(new(-.7f, 0, 0), 2.4f, -1.0f, new(0, -.4f), false); m.Draw(c.Scene); });
+        Show.Add("crow-fly", c => { var m = new Many { Eye = c.Eye }; for (int i = 0; i < 6; i++) m.Fly(new((i % 3 - 1) * 1.15f, 1.5f - i / 3 * .75f, 0), Vector3.Transform(new(0, .2f, -1), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.8f)), 0, i / 6f + c.Time * 5, 1, i == 2); m.Draw(c.Scene); });
     }
 }

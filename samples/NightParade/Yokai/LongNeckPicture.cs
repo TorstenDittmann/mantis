@@ -60,7 +60,7 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .90f + .10f * Smooth(0, .22f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = .66f + .34f * Smooth(.035f, .24f, s) - .46f * stretch * Smooth(.05f, .9f, end); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
                 _bones[k] = new($"n{k}", -1, line[i], turn[i], new Vector3(thin, 1, thin));
             }
             poses[piece].SetLocal(_bones); poses[piece].AddTo(canvas.Scene, Matrix4x4.Identity, new(from * Gap, total, stretch, cold));
@@ -95,7 +95,7 @@ internal static class LongNeckShow
     /// <summary>The head on the end of the neck. Asleep its eyes are open, and look at nothing.</summary>
     public static void Head(Canvas c, Matrix4x4 top, bool asleep = false, bool sees = false)
     {
-        _she ??= new();
+        _she ??= new("otama");
         if (asleep)
         {
             // The eyes are open and wet, and come after whoever stands there, slowly, like the eyes of somebody who is not sure whether this is still the dream.
@@ -103,7 +103,7 @@ internal static class LongNeckShow
             var want = front ? new Vector2(Math.Clamp(Atan2(to.X, to.Z), -.42f, .42f), Math.Clamp(Atan2(to.Y, to.Z), -.25f, .25f)) : new(0, -.03f); _gaze = Vector2.Lerp(want, _gaze, Exp(-dt * 1.6f)); _wonder = float.Lerp(front ? 1 : 0, _wonder, Exp(-dt * 1.2f));
             float wink = Exp(-Pow((c.Time % 5.3f - 4.1f) / .13f, 2)); _she["eyeBlinkLeft"] = MathF.Max(.26f - .26f * _wonder, wink * .95f); _she["eyeBlinkRight"] = MathF.Max(.33f - .33f * _wonder, wink * .95f); _she["jawOpen"] = .07f + .06f * _wonder; _she["browInnerUp"] = .15f + .55f * _wonder; _she["eyeWideLeft"] = _she["eyeWideRight"] = .30f * _wonder; _she.Gaze = _gaze;
         }
-        var rest = Folk.Likeness.Worlds([.. Folk.Likeness.Full.Bones])[Folk.Likeness.Full.FindBone("neck")].Translation; _she.Draw(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top);
+        var rest = Folk.Likeness.Worlds([.. _she.Full.Bones])[_she.Full.FindBone("neck")].Translation; _she.Alone(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top);
     }
     private static float _then, _wonder; private static Vector2 _gaze;
     public static void Add()

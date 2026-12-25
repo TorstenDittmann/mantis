@@ -11,14 +11,21 @@ internal sealed class Crowd
 {
     private float _left, _right; private int _asked = 99; private (Vector3 Left, Vector3 Right, Vector3? Sleeper, float A, float B) _now;
 
-    public void Reset() => (_left, _right, _asked) = (0, 0, 99);
+    public void Reset() => (_left, _right, _asked, Held, _spoke) = (0, 0, 99, 0, false);
+
+    /// <summary>From 0 to 1: how much the night outside holds its breath with them, after the last one has fallen silent.</summary>
+    public float Held { get; private set; }
+    private bool _spoke; private int _quiet;
 
     /// <summary>Say it once in every tick, as long as they sit there. Of each side, how many of its people still talk, from 0 to 1.</summary>
     public void Talk(Vector3 left, float leftTalks, Vector3 right, float rightTalks, Vector3? sleeper = null) { if (_asked > 90) (_left, _right) = (leftTalks, rightTalks); _now = (left, right, sleeper, leftTalks, rightTalks); _asked = 0; }
 
     public void Tick(ProjectGame w)
     {
-        bool here = ++_asked < 3; if (!here) { (_left, _right) = (MathF.Max(0, _left - .01f), MathF.Max(0, _right - .01f)); return; }
+        bool here = ++_asked < 3; if (_left + _right > .03f) (_spoke, _quiet) = (true, 0); else _quiet++;
+        // Seven seconds in which the wind and the birds are not there either. Then they come back, because somebody has to begin.
+        Held += Math.Clamp((here && _spoke && _quiet < 430 && Vector3.Distance(w.Hunter.Feet, _now.Left) < 16 ? .8f : 0) - Held, -.004f, .04f);
+        if (!here) { (_left, _right) = (MathF.Max(0, _left - .01f), MathF.Max(0, _right - .01f)); return; }
         // Somebody falls silent in the middle of a word. Nobody begins again so quickly.
         float Go(float now, float want) => now + Math.Clamp(want - now, -.045f, .006f);
         float was = _left + _right; (_left, _right) = (Go(_left, _now.A), Go(_right, _now.B));

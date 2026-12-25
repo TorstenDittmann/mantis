@@ -1,20 +1,14 @@
 #!/usr/bin/env dotnet
 // Grow the skins of the arms from nothing but numbers: hemp and human skin. No photographs.
-// Usage: dotnet run -c Release --file skins.cs [-- hemp|skin]     Writes NAME.jpg and NAME-relief.jpg next to this file with ffmpeg, which tile without a seam.
+// Usage: dotnet run -c Release --file skins.cs [-- hemp|skin]     Writes NAME.jpg and NAME-relief.jpg next to this file, which tile without a seam.
 // The first is how light the stuff is, around the middle grey. The second is the normal in red and green and the height in blue.
 #:property PublishAot=false
-#:include ../../../../tools/Support/Png.cs
-#:include ../../../../tools/Support/Zip.cs
+#:include Jpeg.cs
 using System.Runtime.CompilerServices;
-using Mantis.Tools;
 using static System.MathF;
 
 const int N = 1024; var here = Path.GetDirectoryName(Here())!;
-void Save(string name, byte[] pixels)
-{
-    string png = Path.Combine(here, name + ".png"); File.WriteAllBytes(png, Png.Write(new(N, N, 3, pixels)));
-    using var run = System.Diagnostics.Process.Start("ffmpeg", ["-v", "error", "-y", "-i", png, "-q:v", "2", Path.ChangeExtension(png, ".jpg")]); run.WaitForExit(); File.Delete(png); if (run.ExitCode != 0) throw new InvalidDataException("ffmpeg failed.");
-}
+void Save(string name, byte[] pixels) => File.WriteAllBytes(Path.Combine(here, name + ".jpg"), Jpeg.Write(N, N, pixels, 92));
 void Make(string name, float steep, Func<float, float, (float Height, float Light)> stuff)
 {
     if (args.Length > 0 && !args.Contains(name)) return; var h = new float[N * N]; var l = new float[N * N]; Parallel.For(0, N, y => { for (int x = 0; x < N; x++) (h[y * N + x], l[y * N + x]) = stuff((x + .5f) / N, (y + .5f) / N); });

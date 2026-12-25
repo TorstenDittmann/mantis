@@ -42,7 +42,7 @@ internal static class Isle
         // Red forest, autumn.
         new("litter", "The bride's stone", Region.Red, 0, 0, 14, "hunt"),
         new("den", "The den", Region.Red, -2, -230, 18, "hunt"),
-        new("ridge", "The ridge of a hundred lights", Region.Red, -60, -292, 14, "view"),
+        new("ridge", "The ridge of a hundred lights", Region.Red, -80, -295, 14, "view"),
         new("momiji", "Momiji", Region.Red, -352, -282, 62, "town"),
         new("mill", "The mill pond", Region.Red, -262, -416, 24, "mill"),
         new("teahouse", "The Maple Rest", Region.Red, -311, -385, 10, "hunt"),
@@ -104,6 +104,17 @@ internal static class Isle
     private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
     private static float Noise(float x, float z, float wave, uint seed) => SeededNoise.Value(new Vector2(x / wave, z / wave), seed) - .5f;
 
+    /// <summary>What is above zero, without a corner where it begins.</summary>
+    private static float Soft(float v) => v <= 0 ? 0 : v * v / (v + 8);
+
+    /// <summary>How far the plan of the next road is. The road itself follows the land, so the land cannot ask for it.</summary>
+    private static float Planned(Vector3 p)
+    {
+        float best = 99;
+        foreach (var line in Lines) for (int i = 0; i + 1 < line.Length; i++) best = MathF.Min(best, Ground.SegmentFar(p, new(line[i].X, 0, line[i].Y), new(line[i + 1].X, 0, line[i + 1].Y)));
+        return best;
+    }
+
     /// <summary>The land before anybody built on it.</summary>
     private static float Raw(float x, float z)
     {
@@ -118,13 +129,27 @@ internal static class Isle
         // Red hills, a flat wet coast, a gentle white valley, a high pass.
         float hills = Mix(Mix(Mix(8, 34, 1 - west), 11, (1 - west) * (1 - north)), 46, west * north), floor = Mix(Mix(9, 5, 1 - north), 34, west * north);
         float h = floor + Noise(x, z, 210, 23) * hills * 1.5f + Noise(x, z, 74, 24) * hills * .5f + Noise(x, z, 27, 25) * 4 + Noise(x, z, 9, 26);
-        h += Smooth(430, 90, r) * 205 - Smooth(70, 20, r) * 46 + Smooth(480, 200, r) * MathF.Abs(Noise(x, z, 60, 27)) * 60;
+        // The dark mountain climbs faster the higher it gets. Spurs run down from it, with gullies between them, and its top has fallen in.
+        if (r < 520)
+        {
+            float t = Math.Clamp((480 - r) / 410, 0, 1), spur = MathF.Abs(SeededNoise.Value(new Vector2(way.X * 4.2f + 30 + r * .004f, way.Z * 4.2f), 28) - .5f) * 2, jag = 1 - 2 * MathF.Abs(Noise(x, z, 95, 27)), wild = Smooth(24, 80, Planned(p));
+            h += 262 * MathF.Sqrt(t) * t * (.90f + .28f * (spur - .4f) * wild) - Smooth(74, 24, r) * 58 + wild * (74 * jag * t * (1 - t) * 2.2f + MathF.Abs(Noise(x, z, 33, 29)) * 34 * t);
+        }
+        // The ridge of a hundred lights stands over the woods, or nobody would see the town from it. To the west it falls away at once.
+        float rx = x + 60, rz = z + 292, near = rx * rx / (rx < 0 ? 95 * 95 : 60 * 60) + rz * rz / (80 * 80);
+        if (near < 1) h = Mix(h, 34.5f - (rx < 0 ? .34f : .5f) * Soft(MathF.Abs(rx) - 20) - .10f * Soft(MathF.Abs(rz) - 11) + 2 * Noise(x, z, 17, 30), Smooth(1, .35f, near));
         h = Mix(Sea - 16, h, Smooth(-60, 130, inland));
         // The valley of the first hunt has walls of its own.
         if (x is > -140 and < 170 && z is > -380 and < 140)
         {
             float off = Valley.Near(p).Off;
             if (off < 105) h = Mix(Valley.Shape(x, z), h, Smooth(52, 105, off));
+        }
+        // What stood in the view from the ridge to the mountain and the town has slid down.
+        if (rx is > -190 and < 6 && MathF.Abs(rz) < 220)
+        {
+            float down = MathF.Max(0, -rx), aside = Soft(MathF.Abs(rz - 14 - .4f * down) - 22 - .6f * down), most = 32.6f - .34f * Soft(down - 21) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
+            if (over > 0) h = Mix(most + 1.6f * over / (over + 1.6f), h, Smooth(130, 190, down));
         }
         return h;
     }
@@ -204,7 +229,7 @@ internal static class Isle
     }
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Yokai.MillPond.Dig(x, z, Built(x, z));
+    public static float Shape(float x, float z) => Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Built(x, z)));
     private static float Built(float x, float z)
     {
         float h = Flatted(x, z), sum = 0, all = 0;
@@ -221,7 +246,7 @@ internal static class Isle
         foreach (var (at, radius, great) in Flats.Value)
         {
             float far = Far(at, new(x, 0, z));
-            if (great && far < radius * 1.2f) h = Mix(at.Y, h, Smooth(radius * .5f, radius * 1.2f, far));
+            if (great && far < radius * 1.7f) h = Mix(at.Y, h, Smooth(radius * .66f, radius * 1.7f, far));
         }
         return h;
     }

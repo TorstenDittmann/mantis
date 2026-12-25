@@ -28,6 +28,14 @@ static class Glb
             if (range && data is Vector3[] v) { var lo = v.Aggregate(Vector3.Min); var hi = v.Aggregate(Vector3.Max); a["min"] = new JsonArray(lo.X, lo.Y, lo.Z); a["max"] = new JsonArray(hi.X, hi.Y, hi.Z); }
             accessors.Add(a); return accessors.Count - 1;
         }
+        // A shape of the face moves few corners, so only those are written.
+        int Few(Vector3[] by)
+        {
+            var moved = Enumerable.Range(0, by.Length).Where(i => by[i].LengthSquared() > 2.5e-10f).ToArray(); if (moved.Length == 0) moved = [0]; if (moved.Length * 16 > by.Length * 12) return Store(by, 5126, "VEC3", by.Length, false, true);
+            int at = Store(moved.Select(i => (uint)i).ToArray(), 5125, "SCALAR", moved.Length), to = Store(moved.Select(i => by[i]).ToArray(), 5126, "VEC3", moved.Length); int indices = (int)accessors[at]!["bufferView"]!, values = (int)accessors[to]!["bufferView"]!; accessors.RemoveAt(to); accessors.RemoveAt(at);
+            var lo = moved.Select(i => by[i]).Aggregate(Vector3.Zero, Vector3.Min); var hi = moved.Select(i => by[i]).Aggregate(Vector3.Zero, Vector3.Max);
+            accessors.Add(new JsonObject { ["componentType"] = 5126, ["count"] = by.Length, ["type"] = "VEC3", ["min"] = new JsonArray(lo.X, lo.Y, lo.Z), ["max"] = new JsonArray(hi.X, hi.Y, hi.Z), ["sparse"] = new JsonObject { ["count"] = moved.Length, ["indices"] = new JsonObject { ["bufferView"] = indices, ["componentType"] = 5125 }, ["values"] = new JsonObject { ["bufferView"] = values } } }); return accessors.Count - 1;
+        }
         for (int j = 0; j < joints.Length; j++)
         {
             var (bone, parent, at) = joints[j]; var t = at - (parent < 0 ? default : joints[parent].At); var node = new JsonObject { ["name"] = bone, ["translation"] = new JsonArray(t.X, t.Y, t.Z) };
@@ -44,7 +52,7 @@ static class Glb
                 ["TEXCOORD_0"] = Store(h.Uv.Length == n ? h.Uv : new Vector2[n], 5126, "VEC2", n), ["JOINTS_0"] = Store(joint, 5121, "VEC4", n), ["WEIGHTS_0"] = Store(weight, 5121, "VEC4", n, true),
             };
             var primitive = new JsonObject { ["attributes"] = attributes, ["indices"] = Store(h.Index.Select(i => (uint)i).ToArray(), 5125, "SCALAR", h.Index.Length) }; var mesh = new JsonObject { ["name"] = p.Name, ["primitives"] = new JsonArray(primitive) };
-            if (p.Shapes.Count > 0) { primitive["targets"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)new JsonObject { ["POSITION"] = Store(s.By, 5126, "VEC3", n, false, true) })]); mesh["extras"] = new JsonObject { ["targetNames"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)s.Name)]) }; }
+            if (p.Shapes.Count > 0) { primitive["targets"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)new JsonObject { ["POSITION"] = Few(s.By) })]); mesh["extras"] = new JsonObject { ["targetNames"] = new JsonArray([.. p.Shapes.Select(s => (JsonNode)s.Name)]) }; }
             meshes.Add(mesh); nodes.Add(new JsonObject { ["name"] = p.Name, ["mesh"] = meshes.Count - 1, ["skin"] = 0 });
         }
         var document = new JsonObject

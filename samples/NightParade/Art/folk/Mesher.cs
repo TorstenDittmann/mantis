@@ -20,8 +20,20 @@ static class Mesher
     public static Hide Cast(Clay clay, float cell, int budget, Func<Vector3, float>? care = null)
     {
         var net = Net(clay, cell); int before = net.Triangles;
-        var small = Reducer.Reduce(net, budget, care); Settle(clay, small, cell);
+        var small = Reducer.Reduce(net, budget, care); var was = (Vector3[])small.At.Clone(); Settle(clay, small, cell); Unfold(small, was);
         Console.WriteLine($"    net {before / 1000}k, kept {small.Triangles / 1000}k"); return small;
+    }
+
+    /// <summary>Where a triangle was turned over when its corners were laid on the surface, they go back to where they were, or to the middle between their neighbours.</summary>
+    static void Unfold(Hide h, Vector3[] was)
+    {
+        var bad = new HashSet<int>(); for (int round = 0; round < 12; round++)
+        {
+            bad.Clear(); foreach (var t in h.Index.Chunk(3)) { var m = Vector3.Cross(h.At[t[1]] - h.At[t[0]], h.At[t[2]] - h.At[t[0]]); var n = h.Normal[t[0]] + h.Normal[t[1]] + h.Normal[t[2]]; if (Vector3.Dot(m, n) < .15f * m.Length() * n.Length()) { bad.Add(t[0]); bad.Add(t[1]); bad.Add(t[2]); } }
+            if (bad.Count == 0) return; if (round == 0) { foreach (int i in bad) h.At[i] = was[i]; continue; }
+            var sum = bad.ToDictionary(i => i, _ => (At: Vector3.Zero, Normal: Vector3.Zero, Count: 0)); foreach (var t in h.Index.Chunk(3)) for (int k = 0; k < 3; k++) if (sum.TryGetValue(t[k], out var s)) sum[t[k]] = (s.At + h.At[t[(k + 1) % 3]] + h.At[t[(k + 2) % 3]], s.Normal + h.Normal[t[(k + 1) % 3]] + h.Normal[t[(k + 2) % 3]], s.Count + 2);
+            foreach (var (i, s) in sum) { h.At[i] = Vector3.Lerp(h.At[i], s.At / s.Count, .6f); if (s.Normal.LengthSquared() > 1e-6f) h.Normal[i] = Vector3.Normalize(h.Normal[i] + s.Normal / s.Count); }
+        }
     }
 
     static Hide Net(Clay clay, float h)
@@ -32,10 +44,11 @@ static class Mesher
         Parallel.For(0, nx * ny * nz, n =>
         {
             int bx = n % nx, by = n / nx % ny, bz = n / nx / ny; var corner = low + new Vector3(bx, by, bz) * size; var center = corner + new Vector3(size / 2);
-            var near = clay.Near(center, ball); if (near.Length == 0) return;
+            var near = clay.Near(center, ball + .008f); if (near.Length == 0) return;
             if (Abs(clay.At(center, near, false)) > ball * 1.5f + clay.SkinDepth + .004f) return;
             const int E = B + 1; var field = new float[E * E * E]; int inside = 0;
-            for (int z = 0, i = 0; z < E; z++) for (int y = 0; y < E; y++) for (int x = 0; x < E; x++, i++) { field[i] = clay.At(corner + new Vector3(x, y, z) * h, near); if (field[i] < 0) inside++; }
+            for (int z = 0, i = 0; z < E; z++) for (int y = 0; y < E; y++) for (int x = 0; x < E; x++, i++) { field[i] = clay.At(low + new Vector3(bx * B + x, by * B + y, bz * B + z) * h, near); 
+                if (field[i] < 0) inside++; }
             if (inside == 0 || inside == field.Length) return;
             var at = new List<Vector3>(); var cells = new int[B * B * B]; Array.Fill(cells, -1);
             Span<float> v = stackalloc float[8];
@@ -116,7 +129,16 @@ static class Reducer
         }
     }
 
-    public static Hide Reduce(Hide hide, int budget, Func<Vector3, float>? care = null)
+    /// <summary>The same part with fewer triangles, for people across a room. Every corner that stays keeps all that it knew, and open edges stay where they are.</summary>
+    public static Part Thin(Part p, int budget)
+    {
+        if (p.Hide.Triangles <= budget) return p; var h = Reduce(p.Hide, budget, null, true); int[] of = Kept;
+        return new Part(p.Name, new() { At = h.At, Normal = [.. of.Select(i => p.Hide.Normal[i])], Uv = p.Hide.Uv.Length == p.Hide.At.Length ? [.. of.Select(i => p.Hide.Uv[i])] : [], Index = h.Index }) { Paint = [.. of.Select(i => p.Paint[i])], Joint = [.. of.Select(i => p.Joint[i])], Weight = [.. of.Select(i => p.Weight[i])], Shapes = [.. p.Shapes.Select(s => (s.Name, of.Select(i => s.By[i]).ToArray()))] };
+    }
+    /// <summary>Which corners the last thinning kept.</summary>
+    static int[] Kept = [];
+
+    public static Hide Reduce(Hide hide, int budget, Func<Vector3, float>? care = null, bool still = false)
     {
         int n = hide.At.Length, live = hide.Triangles; if (live <= budget) return hide;
         var at = (Vector3[])hide.At.Clone(); var tri = (int[])hide.Index.Clone(); var q = new Q[n]; var fan = new List<int>[n]; var age = new int[n]; var gone = new bool[tri.Length / 3];
@@ -126,10 +148,17 @@ static class Reducer
             var (a, b, c) = (tri[t], tri[t + 1], tri[t + 2]); var m = Vector3.Cross(at[b] - at[a], at[c] - at[a]); float l = m.Length(); fan[a].Add(t / 3); fan[b].Add(t / 3); fan[c].Add(t / 3);
             if (l < 1e-16f) continue; m /= l; var p = Q.Plane(m.X, m.Y, m.Z, -(double)m.X * at[a].X - (double)m.Y * at[a].Y - (double)m.Z * at[a].Z, l * (care?.Invoke(at[a]) ?? 1)); q[a] += p; q[b] += p; q[c] += p;
         }
+        if (still)
+        {
+            // A wall stands on every open edge, so that it is not eaten.
+            var open = new Dictionary<(int, int), int>(); for (int t = 0; t < tri.Length; t += 3) for (int k = 0; k < 3; k++) { int a = tri[t + k], b = tri[t + (k + 1) % 3]; var key = (Math.Min(a, b), Math.Max(a, b)); open[key] = open.TryGetValue(key, out _) ? -1 : t; }
+            foreach (var ((a, b), t) in open) { if (t < 0) continue; var up = Vector3.Cross(at[tri[t + 1]] - at[tri[t]], at[tri[t + 2]] - at[tri[t]]); var wall = Vector3.Cross(at[b] - at[a], up); float l = wall.Length(); if (l < 1e-16f) continue; wall /= l; var p = Q.Plane(wall.X, wall.Y, wall.Z, -(double)Vector3.Dot(wall, at[a]), 6 * Vector3.DistanceSquared(at[a], at[b])); q[a] += p; q[b] += p; }
+        }
         var heap = new PriorityQueue<(int A, int B, int AgeA, int AgeB, Vector3 To), double>(live * 2);
         void Offer(int a, int b)
         {
             var sum = q[a] + q[b]; var middle = (at[a] + at[b]) / 2; float length = Vector3.Distance(at[a], at[b]);
+            if (still) { bool first = sum.Cost(at[a]) <= sum.Cost(at[b]); heap.Enqueue((first ? a : b, first ? b : a, age[first ? a : b], age[first ? b : a], first ? at[a] : at[b]), Math.Max(0, first ? sum.Cost(at[a]) : sum.Cost(at[b])) + 1e-9 * length * length); return; }
             if (!sum.Best(out var to) || Vector3.Distance(to, middle) > length) { double x = sum.Cost(at[a]), y = sum.Cost(at[b]), z = sum.Cost(middle); to = z <= x && z <= y ? middle : x < y ? at[a] : at[b]; }
             heap.Enqueue((a, b, age[a], age[b], to), Math.Max(0, sum.Cost(to)) + 1e-9 * length * length);
         }
@@ -139,7 +168,7 @@ static class Reducer
         {
             var (a, b) = (e.A, e.B); if (age[a] != e.AgeA || age[b] != e.AgeB || age[a] < 0 || age[b] < 0) continue;
             if (Turns(a, b, e.To) || Turns(b, a, e.To)) continue;
-            Ring(a, ring); Ring(b, other); int shared = 0; foreach (int v in ring) if (other.Contains(v)) shared++; if (shared != 2) continue;
+            Ring(a, ring); Ring(b, other); int shared = 0; foreach (int v in ring) if (other.Contains(v)) shared++; if (shared != 2 && !(still && shared == 1)) continue;
             foreach (int t in fan[b])
             {
                 if (gone[t]) continue; if (tri[3 * t] == a || tri[3 * t + 1] == a || tri[3 * t + 2] == a) { gone[t] = true; live--; continue; }
@@ -155,13 +184,14 @@ static class Reducer
             {
                 if (gone[t]) continue; int a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2]; if (a == with || b == with || c == with) continue;
                 var old = Vector3.Cross(at[b] - at[a], at[c] - at[a]); Vector3 A = a == v ? to : at[a], B = b == v ? to : at[b], C = c == v ? to : at[c]; var now = Vector3.Cross(B - A, C - A);
-                float l = now.Length(); if (l < 1e-14f || Vector3.Dot(old, now) < .5f * l * old.Length()) return true;
+                float l = now.Length(); if (l < 1e-14f || Vector3.Dot(old, now) < .5f * l * old.Length()) return true; if (hide.Normal.Length == n) { var up = hide.Normal[a] + hide.Normal[b] + hide.Normal[c]; if (Vector3.Dot(up, now) < .3f * l * up.Length()) return true; }
                 float longest = Max(Vector3.DistanceSquared(A, B), Max(Vector3.DistanceSquared(B, C), Vector3.DistanceSquared(C, A))); if (l < .06f * longest) return true;
             }
             return false;
         }
         var map = new int[n]; Array.Fill(map, -1); var points = new List<Vector3>(); var index = new List<int>();
         for (int t = 0; t < gone.Length; t++) if (!gone[t]) for (int k = 0; k < 3; k++) { int v = tri[3 * t + k]; if (map[v] < 0) { map[v] = points.Count; points.Add(at[v]); } index.Add(map[v]); }
+        if (still) { Kept = new int[points.Count]; for (int v = 0; v < n; v++) if (map[v] >= 0) Kept[map[v]] = v; }
         var result = new Hide { At = [.. points], Index = [.. index], Normal = new Vector3[points.Count] };
         if (hide.Normal.Length == n) for (int v = 0; v < n; v++) if (map[v] >= 0) result.Normal[map[v]] = hide.Normal[v];
         return result;

@@ -54,7 +54,8 @@ internal sealed class HandLamp(ProjectGame game)
         if (game.Chapter == Chapter.Litter || h.Act is Act.Down) return input;
         if (Yours && !(game.Chapter == Chapter.Den && game.Carried > 0))
         {
-            if (Lifts > 0 && --Lifts > 0) Held = Math.Max(Held, 12); bool down = ((input.Held & Key) != 0 || Winds > 0 || Lifts > 0) && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
+            if (Lifts > 0 && --Lifts > 0) Held = Math.Max(Held, 12);
+            bool down = !h.Bow.Out && h.Bow.Change == 0 && ((input.Held & Key) != 0 || Winds > 0 || Lifts > 0) && h.Act is Act.Ready or Act.Recover; int was = Held; Held = down ? Held + 1 : 0;
             if (!down && was is > 0 and <= 12 && !Taken) { Lit = !Lit; game.Cue(Lit ? "paper" : "breath", h.Eyes, .6f); }
             Where = Held > 12 ? LampAt.Hand : LampAt.Hip;
             if (Where != LampAt.Hand) Winds = 0;

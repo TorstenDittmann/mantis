@@ -26,8 +26,8 @@ static class Island
         // Geta: two teeth under a board of paulownia, "kara" and "koro", one a third above the other, and the grit of the road under them.
         int[] dirt = [504350, 504227, 504351, 504231, 504226, 504210]; book.Takes("geta", 8, (k, d) =>
         {
-            double v = (k % 2 == 0 ? 1.55 : 1.3) * d.Between(.98, 1.02); var board = knock[(k * 2 + 1) % knock.Length]; return Rows(.6, (((double[])board.Clone()).Speed(v).High(220).Shape(t => Exp(-16 * t)).Even(), .75, 0), (((double[])knock[(k * 2 + 4) % knock.Length].Clone()).Speed(v * 1.12).High(220).Shape(t => Exp(-14 * t)).Even(), 1, d.Between(.055, .075)), (T(dirt[k % 6], .05, .5).Speed(1.1).Even(), .4, .01));
-        }, -18, 5);
+            double v = (k % 2 == 0 ? 1.55 : 1.3) * d.Between(.98, 1.02); var board = knock[(k * 2 + 1) % knock.Length]; return Rows(.6, (((double[])board.Clone()).Speed(v).High(220).Shape(t => Exp(-30 * t)).Even(), .75, 0), (((double[])knock[(k * 2 + 4) % knock.Length].Clone()).Speed(v * 1.12).High(220).Shape(t => Exp(-26 * t)).Even(), 1, d.Between(.055, .075)), (T(dirt[k % 6], .05, .2).Speed(1.1).Shape(t => Exp(-22 * t)).Even(), .3, .004));
+        }, -14, 5);
         book.Takes("walker_gasp", 3, (k, d) => T(633220, new[] { .93, 2.78, 5.38 }[k], .5).High(170).Fade(.02, .1).Even(), -17);
 
         // The kappa: a beak, a throat full of pond, and the manners of a boy of nine.

@@ -109,6 +109,8 @@ internal sealed class Wake : Hunt
         ("tadasuke", "speech", "“... a person of few words,” the headman tries, under his breath. “No. A person of great courage.”"),
         ("gonta", "", "“And if it did not work?” “Eat.”")
     ];
+    /// <summary>Who says a line at the tables, for the picture of the mouth.</summary>
+    internal static string? Teller(string text) => Talk.FirstOrDefault(t => t.Text == text).By;
     private static Guest[] Everybody() =>
     [
         new("gonta", -4.0f, 2.75f, true, .25f), new("sada", -2.6f, 2.75f, true, .35f), new("otama", -.5f, 2.95f, false), new("genzo", 1.1f, 2.75f, true), new("jinbei", -1.4f, -2.75f, true, 1), new("suma", .6f, -2.75f, true),
@@ -120,7 +122,7 @@ internal sealed class Wake : Hunt
         var n = Of(w); n.Guests = Everybody(); foreach (var g in n.Guests) { g.Feet = g.Before = On(g.U, g.V); g.Look = Table(g); g.Ahead = Unit(Flat(g.Look - g.Feet)); }
         yield return () => n.Quiet >= 0 || Far(w.Hunter.Feet, On(0, 0)) < 13;
         w.Dog.Visit(On(-7.4f, -.6f), On(0, 0));
-        yield return () => n.Quiet >= 0; w.Speak("", 0); w.Cue("wood", On(0, 0), .5f); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
+        yield return () => n.Quiet >= 0; w.Speak("", 0); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
         // Nobody says anything, and neither does the game. That is the whole scene.
         yield return () => n.Ticks > n.Quiet + 430; var c = n.Chiyo = new("chiyo", 0, 0, false); c.Feet = c.Before = On(-15, .4f); c.Goal = On(-5.2f, .3f); int t = 0;
         yield return () => { c.Look = On(4, 0); return ++t > 720 || Far(c.Feet, c.Goal!.Value) < .5f; };
@@ -150,6 +152,13 @@ internal sealed class Wake : Hunt
         }
     }
 
+    /// <summary>How many still talk on each side of the table. Whoever has seen the hunter does not finish the sentence, and Jinbei snores on.</summary>
+    private static void Murmur(ProjectGame w, Now n)
+    {
+        if (n.Guests.Length == 0) return; float Talks(int side) { var there = n.Guests.Where(g => g.V * side > 0 && g.Sleepy < 1).ToArray(); return there.Count(g => !g.Knows) / (float)there.Length; }
+        w.Table.Talk(On(-.5f, 2.5f, 1), Talks(1), On(1.2f, -2, 1), Talks(-1), n.Guests.FirstOrDefault(g => g.Id == "jinbei") is { Sits: true } sleeper ? sleeper.Feet + new Vector3(0, .8f, 0) : null);
+    }
+
     /// <summary>It gets quiet at once, whoever has or has not looked up.</summary>
     private static void Hush(ProjectGame w) { var n = Of(w); if (n.Quiet < 0) { n.Quiet = n.Ticks; w.Facts["wake.come"] = "1"; } }
 
@@ -157,7 +166,7 @@ internal sealed class Wake : Hunt
     {
         // Who goes to the mill instead has missed it. They did not wait.
         if (w.Hunter.Feet is var here && Far(here, Isle.Of("mill").At) < 40) { w.Finish(Verdict.None); return; }
-        var n = Of(w); n.Ticks++; n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
+        var n = Of(w); n.Ticks++; n.Chiyo?.Tick(); foreach (var g in n.Guests) g.Tick(); Murmur(w, n); if (n.Guests.Length == 0 || n.Quiet >= 0) { foreach (var g in n.Guests) if (g.Told == n.Ticks && !g.Knows) { g.Saw = n.Ticks; g.Look = w.Hunter.Feet; } else if (g.Knows && n.Ask < 0 && n.Quiet + 700 > n.Ticks) g.Look = w.Hunter.Feet; return; }
         var h = w.Hunter; float eats = n.Ticks - n.Ate < 1100 ? .30f : 1, moves = h.Crouched ? .4f : h.Noise > .7f ? 2.6f : h.Noise > .3f ? 1.25f : .8f;
         foreach (var g in n.Guests)
         {

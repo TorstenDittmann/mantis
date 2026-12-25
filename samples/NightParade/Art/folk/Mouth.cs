@@ -16,7 +16,9 @@ static class Inside
             {
                 float mid = along + wide[k]; along += wide[k] * 2 + .15f; float t = mid / 47; if (upper && s < 0 && k == 3 || !upper && s > 0 && k == 1) continue; // Two are gone.
                 var at = Arch(s * t, upper); var next = Arch(s * t + .02f, upper) - Arch(s * t - .02f, upper); float turn = Atan2(-next.Z, next.X); float h = Hash(k, s + 5, upper ? 1 : 2), tall = Abs(edge - gum) / 2 + 1 - 1.3f * h, thick = k < 3 ? 1.9f : 3.6f;
-                var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn + .12f * (h - .5f)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .09f * (Hash(k, s + 9, 3) - .5f)); c.Add(new Slab((at + new Vector3(0, gum + (upper ? -tall : tall), 0)) / 1000, new Vector3(wide[k] * .945f, tall, thick) / 1000, .0011f, q), .00005f);
+                var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn + .12f * (h - .5f)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .09f * (Hash(k, s + 9, 3) - .5f)); var mid_ = (at + new Vector3(0, gum + (upper ? -tall : tall), 0)) / 1000; var half = new Vector3(wide[k] * .93f, tall, thick) / 1000; var back = Quaternion.Conjugate(q); float lean = .22f * (Hash(k, s + 2, 8) - .5f), s_ = upper ? -1 : 1;
+                // A tooth is narrow at the gum, round over its face and worn slanting at the edge.
+                c.Add(new Free(mid_, half.Length() * 1.1f, p => { var o = Vector3.Transform(p - mid_, back) / half; float up = o.Y * s_, wide_ = 1 - .20f * Smooth(.2f, -1, up) - .10f * Smooth(.55f, 1, up); float x = o.X / wide_, y = (up + lean * x * .35f) / (1 - .10f * x * x), z = o.Z + .30f * x * x + .10f * y * y; float l = Pow(Pow(Abs(x), 5) + Pow(Abs(y), 5) + Pow(Abs(z), 5), .2f); return (l - 1) * half.X * .55f; }), .00005f);
             }
         }
         return c;

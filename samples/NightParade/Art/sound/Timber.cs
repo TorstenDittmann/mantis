@@ -18,7 +18,7 @@ static class Timber
         book.Takes("bar_snap", 4, (k, d) => { var (id, at, s) = split[k]; return Rows(1.4, (T(id, at, s).Speed(d.Between(.8, .95)).Even(), 1, 0), (T(Single[k % 3]).Speed(.86).Strike().Even(), .9, 0), (T(481105, axe[k % 3], .5).Speed(.62).Low(420).Even(), .6, .002), (T(Crack[k], .1).Even(), .3, .3)); }, -10, 5);
         book.Takes("splinters", 6, (k, d) => { var y = Dsp.New(1.6); for (int i = 0; i < 6; i++) y.Mix(T(Crack[d.Pick(4)], d.Between(0, .5), .5).High(500).Fade(.002, .2).Even(), Pow(d.Unit(), 1.5) * .9, d.Between(.3, 1)); return y; }, -21);
         // Somebody pulls at the frame, with you on the other end of the sword.
-        book.Takes("litter_jerk", 4, (k, d) => Rows(1.1, (T(Crates[k]).Speed(.72).Strike().Even(), 1, 0), (T(214871, .1, .9).Speed(.7).Strike().Even(), .7, 0), (Creak(k + 4, .7, .55), .7, .05), (T(451907, 3.9, .7).Speed(.8).Even(), .5, .06)).Drive(1.3), -11, 5);
+        book.Takes("litter_jerk", 4, (k, d) => Rows(1.1, (T(Crates[k]).Speed(.72).Strike().Even(), 1, 0), (T(214871, .1, .9).Speed(.7).Strike().Even(), .7, 0), (Creak(k + 4, .7, .55), .7, .05), (T(451907, 3.9, .7).Speed(.8).Even(), .5, .06)).Shape(t => Exp(-6.5 * t)).Drive(1.3), -12, 5);
         // It flies apart: first the frame gives, then the walls, then everything that was tied to them, and last the roof comes down behind you.
         book.Takes("litter_burst", 3, (k, d) =>
         {

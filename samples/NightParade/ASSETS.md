@@ -8,6 +8,7 @@ Every shape that is not listed here is still a grey box, cylinder or ball.
 | --- | --- |
 | The hunter's arms, the katana and its scabbard | [Art/blade/sculpt.cs](Art/blade/sculpt.cs), with the clay of [Oathbreaker](../Oathbreaker) and the bare hand of Madness |
 | The shared surfaces: wood, loam, lime, thatch, paper, stone, cloth, metal | [Art/foundry](Art/foundry/README.md), from numbers alone |
+| The people: heads, faces, hair, hands, clothes | [Art/folk](Art/folk), from numbers alone: clay for bone and flesh, cloth that was really draped, and one colour picture of skin for each |
 | Hemp and skin | [Art/blade/skins.cs](Art/blade/skins.cs), from numbers alone |
 
 ## Sound
@@ -28,6 +29,9 @@ Nothing here is computed. Every sound is a recording of something real, cut, pit
 | The kappa | A water bird, a frog, somebody who gurgles |
 | The wake | A full pub and a small hall in stretches over each other, men who laugh, cups, somebody who snores |
 | Drums | A low tom and a bass drum, played by the forge |
+| The island by region: `bed_cicadas`, `bed_frogs`, `bed_katydids`, `bed_birds`, `nightingale`, `bed_frost`, `bed_rain`, `bed_eaves`, `bed_shore`, `bed_bamboo` | Cicadas, frogs, insects at night, a forest at dawn, a nightingale, wind that howls round edges, rain, drops, waves, bamboo that knocks |
+| Music: `tune_dawn`, `tune_town`, `tune_night`, `tune_page`, `tune_title` | Seventeen single strings of a kayageum, two long notes of a shakuhachi, a gong. `Art/sound/Music.cs` holds the scores and plays them |
+| The town: `door`, `drawer`, `page`, `old_laugh`, `anvil`, `broom`, `chop`, `hen`, `cock`, `bed_children` | A blacksmith, a broom, a knife on a board, hens, a cock, children in a yard. A drawer that runs on wood, twice, once slow and heavy as a sliding door. Leaves of a book. Two laughs, slowed until they are old |
 
 [Art/sound/cut.cs](Art/sound/cut.cs) cuts `Art/sound/ogg`. These recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
 

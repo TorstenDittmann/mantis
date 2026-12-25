@@ -443,7 +443,15 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 public readonly record struct BatchBounds(Vector3 Min, Vector3 Max);
 
 /// <summary>Indirect illumination of PBR materials from a prepared radiance map. Rotation is in radians about Y.</summary>
-public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rotation = 0, float Intensity = 1);
+public readonly record struct EnvironmentLighting(EnvironmentMap Map, float Rotation = 0, float Intensity = 1)
+{
+    /// <summary>
+    /// Brightness of the reflections as a share of <see cref="Intensity"/>, from 0 to 1. One by default. When a game raises the intensity to
+    /// fill its shadows, water and polished things would mirror a sky brighter than the drawn one. Set this to one over the
+    /// intensity to keep them alike.
+    /// </summary>
+    public float Reflections { get; init; } = 1;
+}
 
 /// <summary>One ordered draw list with an immutable RGBA8 nearest/clamped atlas.</summary>
 public sealed class Scene

@@ -33,14 +33,16 @@ internal sealed class Limbs
 
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
-    private static float[]? _around;
+    private static readonly Dictionary<float, float[]> _around = [];
+    /// <summary>What the right hand does instead of holding the grip, and whether there is no sword at all.</summary>
+    public (Vector3 At, Quaternion Turn, float[] Curl, float Free)? Right; public bool Bare;
     /// <summary>The left hand around a thin stick, all in its mirror: a point on the stick, where the stick goes beyond the thumb, and about where the back of the hand is.</summary>
-    public static (Vector3 At, Quaternion Turn, float[] Curl) Around(Vector3 on, Vector3 along, Vector3 back)
+    public static (Vector3 At, Quaternion Turn, float[] Curl) Around(Vector3 on, Vector3 along, Vector3 back, float radius = .0084f)
     {
-        const float Off = .0105f, Reach = .012f, Slant = .42f; back = Vector3.Normalize(back - along * Vector3.Dot(back, along)); var edge = Vector3.Cross(along, back); var (sin, cos) = MathF.SinCos(Slant); var fingers = edge * cos + along * sin;
+        float Off = radius + .0021f; const float Reach = .012f, Slant = .42f; back = Vector3.Normalize(back - along * Vector3.Dot(back, along)); var edge = Vector3.Cross(along, back); var (sin, cos) = MathF.SinCos(Slant); var fingers = edge * cos + along * sin;
         // In the axes of the hand it is the same each time, so the fingers close once.
-        _around ??= Grasp.Close(Palm - new Vector3(0, Off, Reach), new(-cos, 0, -sin), new(-sin, 0, cos), new(.0084f), Curls.Of("right"));
-        return (on + back * Off - fingers * Reach, Facing(fingers, back), _around);
+        if (!_around.TryGetValue(radius, out var curl)) _around[radius] = curl = Grasp.Close(Palm - new Vector3(0, Off, Reach), new(-cos, 0, -sin), new(-sin, 0, cos), new(radius), Curls.Of("right"));
+        return (on + back * Off - fingers * Reach, Facing(fingers, back), curl);
     }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 
@@ -57,7 +59,7 @@ internal sealed class Limbs
     {
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
         if (Off >= 1 && Hand == null) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
-        Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
+        Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near); if (Bare) return;
         // Drawn a little smaller and nearer it stands at the same place in the picture, and a thick coat closes only over what is really in it.
         Steel(scene, sword * (Inside ? Matrix4x4.CreateScale(.88f) : Matrix4x4.Identity) * eyes, near && !Inside);
     }
@@ -87,6 +89,7 @@ internal sealed class Limbs
             at = Vector3.Lerp(at, new(.34f, -.66f, -.12f), go) + new Vector3(.05f, 0, 0) * MathF.Sin(MathF.PI * go); turn = Quaternion.Slerp(turn, Facing(new(-.1f, -.75f, -.6f), new(1, 0, 0)), go);
         }
         if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }
+        if (!left && Right is { } other) { at = Vector3.Lerp(at, other.At, other.Free); turn = Quaternion.Slerp(turn, other.Turn, other.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], other.Curl[i], other.Free); }
         var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Text;
 using System.Text.Json.Nodes;
 using static Forms;
 using static System.MathF;
@@ -37,24 +38,29 @@ static class Oven
         // The face carries most of the triangles, and the lids and lips most of those.
         static float Care(Vector3 p) { var m = p * 1000; float x = Abs(m.X); float eye = Exp(-((x - 30) * (x - 30) / 380 + m.Y * m.Y / 200)), lips = Exp(-(x * x / 800 + (m.Y + 66) * (m.Y + 66) / 160)), front = Smooth(-60, 0, m.Z); return .25f + 1.2f * front + 26 * (eye + lips) * front; }
         float Open(Vector3 p, Vector3 n) { float open = 0; for (int i = 1; i <= 6; i++) { float e = .0014f * i * i; var q = p + n * e; float c = d(q); foreach (float s in (float[])[1, -1]) c = Min(c, Vector3.Distance(q, Head.Eye with { X = Head.Eye.X * s } / 1000) - Head.Ball / 1000); open += Clamp01(c / e) / 6; } return open; }
-        Part Finish(string name, Hide h, bool shapes, Func<Vector3, bool>? lower = null)
+        // Between the teeth, and where they stand in the gum, it is dark and brown.
+        static float Near(Func<Vector3, float> d, Vector3 p, Vector3 n) { float open = 0; for (int i = 1; i <= 4; i++) { float e = .00032f * i * i; open += Clamp01(d(p + n * e) / e) / 4; } return Mix(.25f, 1, open); }
+        Part Finish(string name, Hide h, bool shapes, Func<Vector3, bool>? lower = null, Func<Vector3, float>? row = null)
         {
             var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
             {
-                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : row != null ? Near(row, p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
                 // The neck bends over its length and stands on the chest.
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
             if (shapes) foreach (var (called, by) in Moves.All()) { var all = new Vector3[h.At.Length]; float most = 0; for (int i = 0; i < all.Length; i++) { var v = lower == null ? by(h.At[i] * 1000) / 1000 : called == "jawOpen" ? Moves.Whole(h.At[i] * 1000) / 1000 : default; if (v.LengthSquared() > 1e-10f) all[i] = v; most = Max(most, all[i].LengthSquared()); } if (most > 1e-8f) part.Shapes.Add((called, all)); }
-            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift; return part;
+            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) : default); return part;
         }
-        var full = Mesher.Cast(clay, .00055f, 110_000, Care); var mid = Mesher.Cast(clay, .0011f, 22_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 110_000 : 44_000, Care); var mid = Mesher.Cast(clay, .0011f, 13_000, Care); var far = Mesher.Cast(clay, .0022f, 3_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 7000); var under = Mesher.Cast(Inside.Row(false), .0006f, 7000); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 3000);
-        Glb.Write(Path.Combine(folder, "oyuki_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false), Finish("under", under, true, _ => true), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Mane.Bristles(clay, lift, bone)]);
-        Glb.Write(Path.Combine(folder, "oyuki_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Eyes(lift, bone)]); Glb.Write(Path.Combine(folder, "oyuki_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        var throat = Dress.Throat();
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), throat]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true), Reducer.Thin(Eyes(lift, bone), 900), Reducer.Thin(throat, 1600)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
-    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, "oyuki_hair.glb"), joints, [Mane.Grow(clay, lift, bone)]);
+    static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
+
+    public static void Hair(string folder, Clay clay, (string, int, Vector3)[] joints, Vector3 lift, int bone) => Glb.Write(Path.Combine(folder, Who.Is.Name + "_hair.glb"), joints, [Mane.Grow(clay, lift, bone)]);
 
     /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
     static Part Eyes(Vector3 lift, int bone)
@@ -85,9 +91,20 @@ static class Oven
         Png(Path.Combine(folder, name + "_color.png"), color, w, h); Png(Path.Combine(folder, name + "_facts.png"), facts, w, h); Console.WriteLine($"  pictures {clock.Elapsed.TotalSeconds:0.0} s");
     }
     static float Srgb(float x) => x <= .0031308f ? x * 12.92f : 1.055f * Pow(Clamp01(x), 1 / 2.4f) - .055f;
+    static readonly uint[] Table = [.. Enumerable.Range(0, 256).Select(n => { uint c = (uint)n; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ c >> 1 : c >> 1; return c; })];
     public static void Png(string file, byte[] rgb, int w, int h)
     {
-        using var run = Process.Start(new ProcessStartInfo("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", $"{w}x{h}", "-i", "-", "-pix_fmt", "rgb24", file]) { RedirectStandardInput = true })!; run.StandardInput.BaseStream.Write(rgb); run.StandardInput.Close(); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException("ffmpeg could not write " + file);
+        // Written by hand, since the machines that check the game have no tool for pictures.
+        using var raw = new MemoryStream(); using (var z = new System.IO.Compression.ZLibStream(raw, System.IO.Compression.CompressionLevel.Optimal, true))
+        {
+            var line = new byte[w * 3 + 1]; line[0] = 2; for (int y = 0; y < h; y++) { int o = y * w * 3; for (int i = 0; i < w * 3; i++) line[i + 1] = (byte)(rgb[o + i] - (y > 0 ? rgb[o - w * 3 + i] : 0)); z.Write(line); }
+        }
+        using var f = File.Create(file); f.Write([137, 80, 78, 71, 13, 10, 26, 10]); Span<byte> head = stackalloc byte[13]; System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head, w); System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(head[4..], h); head[8] = 8; head[9] = 2; head[10] = head[11] = head[12] = 0; Piece("IHDR", head); Piece("IDAT", raw.GetBuffer().AsSpan(0, (int)raw.Length)); Piece("IEND", []);
+        void Piece(string name, ReadOnlySpan<byte> data)
+        {
+            Span<byte> four = stackalloc byte[4]; System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(four, data.Length); f.Write(four); var called = Encoding.ASCII.GetBytes(name); f.Write(called); f.Write(data);
+            uint sum = 0xffffffff; foreach (byte b in called) sum = Table[(byte)(sum ^ b)] ^ sum >> 8; foreach (byte b in data) sum = Table[(byte)(sum ^ b)] ^ sum >> 8; System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(four, ~sum); f.Write(four);
+        }
     }
 
     /// <summary>A flat card that names every picture, because the engine prepares pictures of scenes.</summary>
