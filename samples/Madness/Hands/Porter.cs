@@ -16,6 +16,8 @@ internal sealed class Porter
     /// <summary>How far the knees are bent, in metres.</summary>
     public float Dip => _dip; private float _dip;
 
+    /// <summary>Where one sees it, in the world.</summary>
+    public Vector3 At => _at;
     /// <summary>It is in these hands now.</summary>
     public void Take(string name, Vector3 from, float turn) { (_name, _age, _from, _start, _gone) = (name, 0, from, turn, 999); (_at, _turn) = (from, turn); }
     /// <summary>It is not any more.</summary>
