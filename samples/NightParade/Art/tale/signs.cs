@@ -89,5 +89,34 @@ Paint("find_Sarugami2", 460, 260, s =>
         for (int k = 0; k < 9; k++) { if (Hash(k, i, 91) < (6 - i) * .13f) continue; float tx = -.84f + k * .21f; Pull(s, At((tx, .14f, .045f), (tx * .98f, .82f - .12f * tx * tx, .030f)), 1.2f, .92f, false, i * 31 + k); }
     }
 });
+// What one finds in the yard of the bath: a towel that is a board of ice among soft ones, a comb with long hair, two bare feet that go to the water, a new bar in an old gate.
+Paint("find_water_towel", 440, 320, s =>
+{
+    Pull(s, [(14, 44, 6), (150, 36, 7), (300, 40, 7), (428, 32, 4)], .8f, .95f, false, 3);
+    foreach (var (x, seed) in new[] { (34, 5), (330, 15) }) { Wash(s, [(x, 44), (x + 74, 42), (x + 80, 120), (x + 68, 176), (x + 76, 226), (x + 40, 218), (x + 6, 232), (x + 14, 170), (x - 6, 110)], .26f, false, seed); Pull(s, [(x, 44, 3), (x - 7, 110, 4), (x + 14, 172, 3), (x + 5, 234, 2)], .8f, .9f, false, seed + 1); Pull(s, [(x + 74, 42, 3), (x + 82, 118, 4), (x + 67, 178, 3), (x + 77, 228, 2)], .7f, .9f, false, seed + 2); Pull(s, [(x + 4, 234, 2), (x + 40, 218, 4), (x + 77, 228, 2)], 1, .85f, false, seed + 3); Pull(s, [(x + 30, 60, 1), (x + 38, 130, 3), (x + 30, 200, 1)], .4f, .5f, false, seed + 4); }
+    Pull(s, [(174, 40, 5), (182, 250, 6)], 1.2f, .95f, false, 31); Pull(s, [(272, 38, 5), (284, 246, 6)], 1.2f, .95f, false, 32); Pull(s, [(182, 250, 5), (232, 252, 6), (284, 246, 5)], 1.2f, .95f, false, 33); Pull(s, [(200, 70, 1), (252, 150, 3), (262, 220, 1)], .3f, .45f, false, 34); Pull(s, [(206, 120, 1), (236, 176, 2), (242, 226, 1)], .3f, .4f, false, 35);
+    for (int i = 0; i < 6; i++) { float x = 190 + i * 17, l = 22 + 34 * Hash(i, 2, 7); Pull(s, [(x, 250, 5), (x + 1, 250 + l * .5f, 3), (x + 2, 250 + l, .5f)], 1.2f, .92f, false, 40 + i); }
+});
+Paint("find_water_comb", 460, 300, s =>
+{
+    for (int i = 0; i < 9; i++) { float a = Hash(i, 1, 5), b = Hash(i, 2, 5), c = Hash(i, 3, 5); Pull(s, [(150 + i * 13, 120 + 8 * a, 1), (170 + 70 * a, 190 + 40 * b, 2.2f), (260 + 60 * b, 236 + 40 * a, 2.6f), (350 + 50 * c, 190 + 80 * b, 1.6f), (440 - 40 * a, 150 + 120 * c, .5f)], .95f, .9f, false, 60 + i); }
+    Wash(s, [(84, 118), (92, 74), (140, 42), (206, 32), (270, 48), (308, 84), (312, 120)], .62f, true, 5); Pull(s, [(82, 122, 5), (94, 70, 7), (200, 28, 9), (300, 70, 7), (314, 124, 5)], 1.2f, .95f, false, 1); Pull(s, [(82, 122, 4), (200, 128, 4), (314, 124, 4)], 1.2f, .95f, false, 2);
+    for (int k = 0; k < 15; k++) { if (k is 5 or 11) continue; float x = 94 + k * 15; Pull(s, [(x, 126, 3.2f), (x + (x - 200) * .02f, 186 - .0011f * (x - 200) * (x - 200), 1.6f)], 1.2f, .92f, false, 10 + k); }
+});
+Paint("find_water_feet", 400, 340, s =>
+{
+    // The water has a round edge, and the feet stop before it.
+    Pull(s, [(12, 74, 3), (110, 40, 8), (240, 34, 9), (388, 66, 3)], .6f, .8f, false, 3); Pull(s, [(60, 30, 1), (180, 12, 4), (320, 20, 1)], .4f, .5f, false, 4); foreach (var (x, side) in new[] { (140f, 1), (262f, -1) })
+    {
+        Pull(s, [(x - 4 * side, 300, 17), (x + 5 * side, 250, 14), (x + 2 * side, 200, 22), (x - 2 * side, 164, 26)], 1.2f, .84f, false, 20 + side); for (int i = 0; i < 5; i++) { float tx = x + (27 - i * 13.5f) * side, ty = 124 + (i == 0 ? 0 : 1.6f * i * i - 2), r = i == 0 ? 9 : 6.4f - i * .5f; Pull(s, [(tx, ty + 3, r), (tx, ty - 4, r * .9f)], 1.2f, .9f, false, 30 + i + side * 7); }
+    }
+    Spray(s, 200, 200, 150, 7, 9);
+});
+Paint("find_water_bar", 420, 330, s =>
+{
+    Pull(s, [(22, 46, 9), (210, 34, 12), (400, 48, 8)], .6f, .95f, false, 3); Pull(s, [(82, 44, 11), (78, 180, 12), (84, 322, 10)], .55f, .92f, false, 4); Pull(s, [(338, 42, 11), (344, 190, 12), (336, 322, 10)], .55f, .92f, false, 5);
+    Wash(s, [(52, 148), (372, 156), (372, 184), (52, 176)], .10f, false, 6); foreach (var (a, b) in new[] { ((50, 146, 4), (374, 154, 4)), ((50, 178, 4), (374, 186, 4)), ((50, 146, 4), (50, 178, 4)), ((374, 154, 4), (374, 186, 4)) }) Pull(s, [a, b], 1.2f, .96f, false, 7 + a.Item1); Pull(s, [(96, 164, 1), (210, 160, 2), (330, 172, 1)], .7f, .5f, false, 9);
+    Pull(s, [(80, 158, 5), (81, 159, 5)], 1.2f, .95f, true, 12); Pull(s, [(342, 168, 5), (343, 169, 5)], 1.2f, .95f, true, 13);
+});
 
 sealed class Sheet(int wide, int high) { public readonly int Wide = wide, High = high; public readonly float[] Ink = new float[wide * high], Red = new float[wide * high]; }

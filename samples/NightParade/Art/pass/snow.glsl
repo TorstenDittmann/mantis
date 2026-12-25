@@ -1,10 +1,14 @@
 // Snow that lies deep, and the ground that a hot spring keeps free of it.
 // The weather paints everything white that looks up. Here the vertex normal looks sideways, so it leaves these surfaces alone, and the real one comes with the UV: its X and Z.
+//   instance w: 1 less how far the night of ice has come, from the end of the street of Yunomori to the pool
 //   color  R how far it has melted, G how much feet have pressed it, B a print, A how open the place is
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 // The same in all directions, so that nothing is drawn out along a steep bank.
 float grain(vec3 p, vec3 n) { vec3 w = n * n; w *= w; w /= w.x + w.y + w.z; return w.x * noise2(p.zy + 3.1) + w.y * noise2(p.xz) + w.z * noise2(p.xy + 8.7); }
 vec2 slope(vec2 p) { const float e = .12; float a = noise2(p); return vec2(noise2(p + vec2(e, 0.)) - a, noise2(p + vec2(0., e)) - a) / e; }
+
+// Feathers of ice: thin lines that branch off to both sides.
+float feather(vec2 p) { vec2 q = p + .35 * vec2(noise2(p * 1.7), noise2(p * 1.7 + 9.)); float a = abs(fract(q.x * 2.3 + .25 * noise2(q * 3.)) - .5), b = abs(fract(q.y * 9. + a * 5.) - .5); return smoothstep(.10, .0, a) + smoothstep(.16, .02, b) * smoothstep(.5, .05, a) * .8; }
 
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()), near = 1. - smoothstep(4., 16., away), close = 1. - smoothstep(1.5, 5., away);
@@ -30,5 +34,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 stone = normalize(n - vec3(rise.x, 0., rise.z)); earth *= 1. - .55 * lies; float gloss = mix(.34, .05, lies); stone = normalize(mix(stone, vec3(0., 1., 0.), lies));
 
     s.baseColor = mix(white, earth, bare); s.normal = normalize(mix(soft, stone, bare)); s.roughness = mix(rough, gloss, bare); s.metallic = 0.; s.alpha = 1.; s.puddles = 0.;
+    // What was black and wet is white with rime. One still sees each pebble.
+    float ice = 1. - i.instance.w; if (ice > .001) {
+        float come = ice * 1.12 - clamp((-1439. - p.x) / 60., 0., 1.) - .10 * (cloud(p.xz * 1.6) - .5) - .035 * feather(p.xz * 1.3), over = smoothstep(0., .012, come) * max(bare, slush), flower = clamp(feather(p.xz * 1.9) * .6 + feather(p.zx * 3.1 + 4.) * .5, 0., 1.);
+        float thick = clamp(.35 + .45 * cloud(p.xz * 2.7) + .35 * flower * near + .30 * (stones.a - .5) + .25 * (noise2(p.xz * 47.) - .5) * near, 0., 1.);
+        s.baseColor = mix(s.baseColor, mix(earth + vec3(.06, .08, .10), vec3(.66, .73, .81), thick), over); s.roughness = mix(s.roughness, .58 - .22 * flower, over); s.normal = normalize(mix(s.normal, normalize(mix(stone, soft, .5)), over)); bare *= 1. - .6 * over;
+    }
     s.occlusion *= i.color.a * mix(1., .55 + .45 * stones.a, bare); s.translucency = vec3(.10, .15, .20) * (1. - bare); s.specular = mix(.6, 1., bare);
 }
