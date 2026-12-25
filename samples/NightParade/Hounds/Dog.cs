@@ -53,6 +53,8 @@ internal sealed class Dog(ProjectGame game)
     private readonly Onward _onward = new(game);
     /// <summary>It sits down where it is, lifts its nose, and answers somebody far away.</summary>
     public void Sing(int ticks) { if (Mood == Dogs.Heel && _visit == null && Lent == null) _sings = ticks; } private int _sings;
+    /// <summary>It eats what somebody holds out. For a quarter of an hour it comes back to a fight sooner.</summary>
+    public void Feed() { (_eats, _fed) = (Meal, 60 * 60 * 15); } private const int Meal = 330; private int _eats, _fed; public bool Eats => _eats > 0;
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
@@ -78,10 +80,10 @@ internal sealed class Dog(ProjectGame game)
 
     public void Tick()
     {
-        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick();
+        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick(); Shoal.Of(game).Tick(game);
         (Before, AheadBefore) = (Feet, Ahead);
         Ticks++; _onward.Tick();
-        if (Rest > 0) Rest--;
+        if (Rest > 0) Rest--; if (_fed > 0 && --_fed % 3 == 0 && Rest > 0) Rest--; // Who has eaten is sooner on its legs again.
         var hunter = game.Hunter;
         var foe = game.Rival;
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
@@ -99,7 +101,7 @@ internal sealed class Dog(ProjectGame game)
                 return;
             case Dogs.Bars: (goal, want) = Bars(); break;
             case Dogs.Heel:
-                (goal, want) = _amble.Tick(Feet, _pace); if (_sings > 0) { want = 0; if (_sings-- == 190) game.Cue("howl-dog", Feet + new Vector3(0, .6f, 0), 1); }
+                (goal, want) = _amble.Tick(Feet, _pace); if (Shoal.Of(game).Hushed) want = 0; if (_eats > 0) { want = 0; if (--_eats % 46 == 12) game.Cue("chew", Feet + Scale(Ahead, .5f), .8f); } if (_sings > 0) { want = 0; if (_sings-- == 190) game.Cue("howl-dog", Feet + new Vector3(0, .6f, 0), 1); }
                 if (_amble.Act != null) Eye = _amble.Watch;
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
                 else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
@@ -316,6 +318,8 @@ internal sealed class Dog(ProjectGame game)
         switch (Mood)
         {
             // It glances up at you now and then, and sits down when you stay.
+            case Dogs.Heel when Shoal.Of(game).Hushed && _eats == 0 && stands: act = "sit"; since = Math.Min(_still, 330); break;
+            case Dogs.Heel when _eats > 0 && stands: act = "drink"; since = Meal - _eats; break;
             case Dogs.Heel when _sings > 0: act = stands ? "howl" : null; since = 230 - _sings; break;
             case Dogs.Heel when _amble.Act is { } does: act = stands || does == "track" ? does : null; watch = does == "track" ? null : _amble.Watch; break;
             case Dogs.Heel when _amble.Smells && stands: act = "track"; break;
