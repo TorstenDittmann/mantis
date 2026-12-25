@@ -42,7 +42,7 @@ internal sealed class Evening : Hunt
 
     internal static string Map => $"gate {Gate:F1} sill {Sill:F1} mat {Mat:F1} door {Home.On(-Yunomori.Fishers.House.X + 1.5f * Townhouse.Ken, 0, Yunomori.Fishers.House.Z):F1} half {Yunomori.Fishers.House.X:F1} {Yunomori.Fishers.House.Z:F1} ice {Door(0, 2):F1} lane {string.Join(" ", BathYard.Lane.Select(p => $"{p:F1}"))}";
     /// <summary>For the studio: where a step begins, and where one looks.</summary>
-    internal static (Vector3 At, Vector3 To) From(string step) => step switch { "fire" => (Gate, Beside), "ice" => (Mat, Sill), _ => (BathYard.Stand(-5.4f, -6.7f), Middle) };
+    internal static (Vector3 At, Vector3 To) From(string step) => step switch { "fire" => (Mat, Home.On(.75f, .9f, -.55f)), "ice" => (Mat, Sill), _ => (BathYard.Stand(-5.4f, -6.7f), Middle) };
 
     // ---------------------------------------------------------------- what one game remembers
 
@@ -143,7 +143,7 @@ internal sealed class Evening : Hunt
     private static IEnumerable<Func<bool>> Fire(ProjectGame w)
     {
         var n = Of(w); int t = 0; if (w.Hour is > 5 and < 20) w.Hour = 20.9f; w.Dog.Naps = false; w.Dog.Visit(Sill, Mat); bool said = false;
-        yield return () => { if (!said && Far(w.Hunter.Feet, Sill) < 6) { said = true; w.Dog.Visit(Home.On(1.5f, .60f, .75f), Mat); Speak(w, "isaku", "“There is room by the fire,” says Isaku. He does not ask who knocked.", 280); } return n.Bed || Away(w, 90); };
+        yield return () => { if (!said && Far(w.Hunter.Feet, Sill) < 6) { said = true; w.Dog.Visit(Home.On(1.5f, .60f, .75f), Mat); Speak(w, "isaku", "“There is room by the fire,” says Isaku." + (w.Fact("water.first") == "slept" ? "" : " He does not ask who knocked."), 280); } return n.Bed || Away(w, 90); };
         if (!n.Bed) yield break;
         w.Dog.Naps = true; bool slept = w.Fact("water.first") is "" or "slept"; foreach (var part in Shut(w, () => { Down(w, Mat, .34f, Home.On(.75f, .9f, -.55f)); w.Hour = 2; }, 60)) yield return part; t = 0; yield return () => ++t > 200;
         if (slept)
