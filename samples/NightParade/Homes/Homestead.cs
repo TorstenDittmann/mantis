@@ -1,0 +1,71 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject.Homes;
+
+/// <summary>A building at its place on the island. X runs to the right of its front, Z out of it, and Y up from the land under its middle.</summary>
+internal sealed class Homestead
+{
+    public required House House;
+    public required Vector3 At;
+    /// <summary>Where the front looks, in radians from +Z toward +X.</summary>
+    public required float Turn;
+    /// <summary>Flat boxes that stand for walls, floors and roof when light is followed through the rooms: the middle, the size, the turn about X and the color.</summary>
+    public Func<IEnumerable<(Vector3 At, Vector3 Size, float Pitch, Vector3 Color)>>? Walls;
+    /// <summary>Half of the box in which light is followed, and the lamps of the house.</summary>
+    public Vector3 Room;
+    public (Vector3 At, Vector3 Light, float Range, bool Shadows)[] Lamps = [];
+
+    public Vector3 On(float x, float y, float z) { var (s, c) = SinCos(Turn); return Ground.On(At) + new Vector3(x * c + z * s, y, -x * s + z * c); }
+    private static readonly Vector4 Unseen = new(1, 1, 1, 0);
+    /// <summary>Something solid that the house itself draws: its middle, how wide and deep it is, and from where to where it stands.</summary>
+    public void Solid(Plan plan, float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen);
+
+    /// <summary>The miller's house stands between the road and the pond. The pond is behind it.</summary>
+    public static readonly Homestead Mill = new()
+    {
+        House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
+        Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
+    };
+    private static readonly Homestead[] All = [Mill];
+
+    private Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
+    /// <summary>Where a fire burns.</summary>
+    public Vector3? Hearth;
+    private ParticleEmitter[]? _fire;
+    private LiveLight? _light;
+    private LiveReflection? _mirror;
+    /// <summary>Light that bounces through the rooms. It follows simple boxes instead of every bowl.</summary>
+    private LiveLight Light
+    {
+        get
+        {
+            if (_light != null) return _light;
+            Vector3 low = new(float.MaxValue), high = new(float.MinValue); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) { var p = On(x * (Room.X + 1.7f), .45f, z * (Room.Z + 1.7f)); low = Vector3.Min(low, p); high = Vector3.Max(high, p with { Y = p.Y + 8.4f }); }
+            _light = new(new(low, high), 1.4f) { Reach = 14 };
+            foreach (var group in Walls!().GroupBy(w => w.Color)) _light.Add(new Batch(Mantis.Rendering.Solid.Box(new(1)).With(new PbrMaterial(new(group.Key, 1), 0, 1)), [.. group.Select(w => new Instance(Matrix4x4.CreateScale(w.Size) * Matrix4x4.CreateRotationX(w.Pitch) * Matrix4x4.CreateTranslation(w.At) * Place, Vector4.One))]) { StaticTransforms = true }, group.Key);
+            return _light;
+        }
+    }
+
+    private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    public static void Draw(Canvas canvas, ProjectGame game)
+    {
+        canvas.Scene.LiveLight = null; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512;
+        foreach (var home in All)
+        {
+            home.House.Draw(canvas, home.Place); float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (far > 40) continue;
+            if (home.Walls != null && far < 26) canvas.Scene.LiveLight = home.Light;
+            // Eyes that come in from the day open to the dark. By night they are open already.
+            if (home.Room != default)
+            {
+                var (s, c) = MathF.SinCos(home.Turn); var to = canvas.Eye - home.On(0, 0, 0); float deep = MathF.Min(home.Room.X + .3f - MathF.Abs(to.X * c - to.Z * s), home.Room.Z + .3f - MathF.Abs(to.X * s + to.Z * c)), day = Smooth(5.2f, 7.5f, game.Hour) * (1 - Smooth(17.2f, 19.4f, game.Hour));
+                if (to.Y is > 0 and < 5) canvas.Scene.HdrExposure += 2.8f * day * Smooth(-1.2f, 1.6f, deep);
+                if (deep > -4) canvas.Scene.LiveReflections.Add(home._mirror ??= new(home.On(.6f, 1.75f, 0), new(home.Room.X * .92f, 2.2f, home.Room.X * .92f), 1.2f, 128));
+            }
+            if (far < 20 && home.Hearth is { } hearth) foreach (var fire in home._fire ??= [new(EffectLibrary.Flames(.17f), 3, home.On(hearth.X, hearth.Y, hearth.Z), 0), new(EffectLibrary.Embers(.16f), 5, home.On(hearth.X, hearth.Y + .04f, hearth.Z), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
+            int k = 0; foreach (var (at, light, range, shadows) in home.Lamps) { float t = canvas.Time + k++ * 7.3f, flicker = 1 + (shadows ? .16f : .04f) * (MathF.Sin(t * 9.1f) * .5f + MathF.Sin(t * 23.7f) * .3f + MathF.Sin(t * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(home.On(at.X, at.Y, at.Z), light * flicker, range, shadows) with { Scatter = .3f, Falloff = 1.3f }); }
+        }
+    }
+}

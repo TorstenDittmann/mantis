@@ -13,7 +13,7 @@ layout(set = 2, binding = 2) uniform sampler2D exposureMap;
 // Bloom intensity, 1 to read the automatic exposure, then how many times brighter than white the output can get.
 // That last value is 1 for a standard display.
 layout(location = 3) flat in vec4 glow;
-// Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
+// Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain and dark hue.
 // WGSL varyings cannot be arrays.
 layout(location = 4) flat in vec4 grade0;
 layout(location = 5) flat in vec4 grade1;
@@ -106,6 +106,12 @@ vec3 mantisGrade(vec3 original, vec2 uv) {
             x = max(vec3(l) + (x - vec3(l)) * grade[1].w, vec3(0.));
         }
         vec3 mapped = toneMap(x);
+        if (graded && grade[3].w > 0.) {
+            // The toe of the curve squares dark light in each channel, which turns brown into red. Map the strongest channel
+            // instead and keep its ratio to the others, less and less toward the middle tones.
+            float strongest = max(max(x.r, x.g), max(x.b, 1e-6));
+            mapped = mix(mapped, x * (toneMap(vec3(strongest)).x / strongest), grade[3].w * (1. - smoothstep(.05, .5, strongest)));
+        }
         if (graded) {
             // Lift fades out at white and gamma keeps it, so both leave brighter values to gain.
             mapped = clamp(mapped * grade[3].rgb + grade[1].rgb * max(1. - mapped, 0.), 0., max(headroom, 1.));
