@@ -96,6 +96,8 @@ return await Check.Run(() =>
         Launch();
         var back = reports.Until("the game comes back with its menu", r => (int)r["pauses"]! == 1 && (int)r["tick"]! > left && (string?)r["state"]!["game"]!["stage"] == "pause");
         Check.That((int)back["tick"]! < left + 400, $"the game caught up from tick {left} to {back["tick"]}");
+        // Android can still show black when the first frame after the return is ready.
+        reports.Until("the game draws on after a pause", r => (int)r["presented"]! > (int)back["presented"]!);
         PhoneReports.HasPicture(Picture("back"), "the game after a pause");
         Swipe(jumpX, jumpY, jumpX, jumpY, 400);
         reports.Until("Jump goes on", r => (string?)r["state"]!["game"]!["stage"] == "play");
