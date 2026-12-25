@@ -17,6 +17,8 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         }
     }
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside)? _made;
+    /// <summary>The maps of the sun that it is drawn into, a bit for each, from the nearest to the furthest. What is low or small is not missed in the far ones.</summary>
+    public int Casts { get; init; } = Batch.AllCascades;
     private (Mesh[] Shell, Mesh[] Fine, Mesh[] Inside) Made
     {
         get
@@ -34,10 +36,10 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     {
         var middle = at.Translation; if (!canvas.Sees(middle, radius * 1.5f, 1400)) return;
         float far = Vector3.Distance(canvas.Eye, middle); Instance[] here = [new(at, new Vector4(light, light, light, 1))];
-        void Add(Mesh[] meshes, string part, RenderPass own) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, Id = $"home-{id}-{copy}-{part}{i}" }); }
+        void Add(Mesh[] meshes, string part, RenderPass own, int maps = Batch.AllCascades) { for (int i = 0; i < meshes.Length; i++) canvas.Scene.Batches.Add(new(meshes[i], here) { StaticTransforms = !moves, Passes = own & passes, ShadowCascades = maps & Casts, Id = $"home-{id}-{copy}-{part}{i}" }); }
         if (Plain < float.PositiveInfinity) { Add(Simple, "plain", far > Plain ? RenderPass.Both : RenderPass.Shadow); if (far > Plain) return; }
         var (shell, fine, inside) = Made; Add(shell, "shell", Plain < float.PositiveInfinity ? RenderPass.Color : RenderPass.Both);
-        if (far < radius + 45) Add(fine, "fine", far < radius + 15 ? RenderPass.Both : RenderPass.Color);
-        if (far < radius + 28) Add(inside, "inside", RenderPass.Both);
+        if (far < radius + 45) Add(fine, "fine", far < radius + 15 ? RenderPass.Both : RenderPass.Color, 0b0011);
+        if (far < radius + 28) Add(inside, "inside", RenderPass.Both, 0b0111);
     }
 }

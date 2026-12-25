@@ -47,6 +47,7 @@ internal abstract class Hunt
         new Yokai.MillersDaughter(),
         new Tale.Wake(),
         new Tale.Homecoming(),
+        new Tale.Basket(),
         new Yokai.Teahouse(),
         new Yokai.Otama(),
     ];

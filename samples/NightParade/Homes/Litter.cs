@@ -71,7 +71,9 @@ internal static class Litter
         foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(s * .42f, .04f, -.80f), new(s * .42f, .04f, .80f), .07f, .08f, Vector3.UnitX, new(.6f, .5f, .42f), .003f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Ebony, new(-.60f, .10f, s * .60f), new(.60f, .10f, s * .60f), .06f, .09f, Vector3.UnitZ, null, .001f);
         for (int i = 0; i < 7; i++) m.Timber(Looks.Floor, new(-.60f + (i + .5f) * .1715f, .112f, -.61f), new(-.60f + (i + .5f) * .1715f, .112f, .61f), .170f, .022f, Vector3.UnitX, null, .001f);
         // The pole on which it hangs, longer than two men in front and two behind. Shoulders have polished it.
-        m.Log(Looks.Pole, new(0, 1.93f, -2.7f), new(0, 1.93f, 2.7f), .062f, .058f, new(0, .05f, 0), null, .01f, 16); foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Brass, [new(0, 1.93f, s * 2.62f), new(0, 1.93f, s * 2.74f)], _ => .066f, Gold, 18, null, 0, true); foreach (float z in (float[])[1.65f, 2.1f]) m.Lash(Looks.Rope, new(0, 1.94f, s * z), Vector3.UnitZ, .062f, .007f, 5, false); }
+        // They dropped it, and it slid a little in its hooks.
+        static Vector3 Along(float z) => new(.020f * z, 1.93f + .016f * z, z - .45f);
+        m.Log(Looks.Pole, Along(-2.7f), Along(2.7f), .062f, .058f, new(0, .05f, 0), null, .01f, 16); foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Brass, [Along(s * 2.62f), Along(s * 2.74f)], _ => .066f, Gold, 18, null, 0, true); foreach (float z in (float[])[1.65f, 2.1f]) m.Lash(Looks.Rope, Along(s * z), Vector3.UnitZ, .062f, .007f, 5, false); }
         foreach (int s in (int[])[-1, 1]) { m.Tube(Looks.Iron, [new(0, 1.56f, s * .60f), new(0, 1.72f, s * .66f), new(0, 1.87f, s * .66f)], _ => .017f, null, 10, null, 0, true); m.Tube(Looks.Iron, [new(0, 1.965f, s * .63f), new(0, 1.965f, s * .69f)], _ => .078f, null, 18, null, 0, true); }
     }
 
@@ -90,7 +92,7 @@ internal static class Litter
         foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Ebony, new(-.62f, 1.505f, s * .62f), new(.62f, 1.505f, s * .62f), .09f, .06f, Vector3.UnitY, null, .001f); m.Timber(Looks.Ebony, new(s * .62f, 1.505f, -.62f), new(s * .62f, 1.505f, .62f), .09f, .06f, Vector3.UnitY, null, .001f); }
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { int k = x * 5 + z; for (int p = 0; p < 5; p++) { float a = p * Tau / 5 + k; Vector3 c = new(x * .24f, 1.5405f, z * .24f), d = new(Cos(a), 0, Sin(a)); fine.Sheet(Looks.Flower, (u, v) => c + d * (.012f + v * .062f) + new Vector3(-d.Z, 0, d.X) * (u - .5f) * .055f * Sin(PI * Clamp01(v * .8f + .15f)) - new Vector3(0, .0008f, 0), 4, 5, -Vector3.UnitY, (u, v) => new(u * .05f, v * .06f), (u, v) => new(Vector3.One * (.65f + .5f * v), 1)); } }
         foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) Put(fine, Top(x * .84f, z * .84f) + new Vector3(0, .005f, 0), 0, q => Tassel(q, .20f));
-        for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), 0, q => Strip(q, .13f));
+        for (int i = 0; i < 5; i++) Put(fine, new(-.4f + i * .2f, 1.555f, .87f), i == 3 ? .5f : 0, q => Strip(q, .13f), i == 3 ? .35f : 0, i == 3 ? .55f : 0);
     }
     private static float Clamp01(float t) => Math.Clamp(t, 0, 1);
 
@@ -128,7 +130,15 @@ internal static class Litter
     /// <summary>The bride's stone. Seven litters have worn four dents into it. In front of it stand rice cakes, put down in a hurry, one with a bite taken out.</summary>
     private static readonly House Stone = new("bride-stone", (shell, fine, inside) =>
     {
-        shell.Slab(Looks.Field, new(0, -.13f, 0), new(2.9f, .36f, 2.7f), .2f, new(.80f, .80f, .78f), 4); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) shell.Sheet(Looks.Field, (u, v) => new(x * .42f + Cos(u * Tau) * v * .10f, .054f - .02f * (1 - v * v), z * .72f + Sin(u * Tau) * v * .14f), 16, 4, Vector3.UnitY, (u, v) => new(u, v), (_, v) => new(Vector3.One * (.45f + .3f * v), 1));
+        shell.Slab(Looks.Field, new(0, -.13f, 0), new(2.9f, .36f, 2.7f), .2f, new(.30f, .31f, .28f), 3);
+        // Nobody sweeps here. Needles lie on it, and the grass leans over its edge, so that one cannot say where the stone begins.
+        for (int i = 0; i < 1500; i++)
+        {
+            float a = Maker.Dice(i, 361) * Tau, tuft = .5f + .5f * Sin(a * 5 + 2 * Sin(a * 2)), r = 1 + (Maker.Dice(i, 362) - .42f) * (.30f + .30f * tuft); var foot = new Vector3(Cos(a) * 1.42f * r, -.02f, Sin(a) * 1.33f * r); float high = (.07f + .17f * Maker.Dice(i, 363)) * (.45f + .8f * tuft);
+            fine.Stalk(Looks.Leafy, foot, foot + new Vector3(-Cos(a) * .07f + .10f * (Maker.Dice(i, 364) - .5f), high + .05f, -Sin(a) * .07f + .10f * (Maker.Dice(i, 365) - .5f)), .0030f, Vector3.Lerp(new(.9f, .85f, .5f), new(.55f, .75f, .4f), Maker.Dice(i, 366)), new(0, -.012f, 0));
+        }
+        for (int i = 0; i < 900; i++) { float a = Maker.Dice(i, 367) * Tau, r = Sqrt(Maker.Dice(i, 368)) * 1.32f, w = Maker.Dice(i, 369) * Tau; var at = new Vector3(Cos(a) * r, .057f, Sin(a) * r * .92f); if (Abs(at.X) < .66f && Abs(at.Z) < .66f) continue; fine.Stalk(Looks.Straw, at, at + new Vector3(Cos(w), .06f, Sin(w)) * (.04f + .05f * Maker.Dice(i, 370)), .0014f, new Vector3(.55f, .34f, .20f) * (.5f + .7f * Maker.Dice(i, 371))); }
+        foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) shell.Sheet(Looks.Field, (u, v) => new(x * .42f + Cos(u * Tau) * v * .10f, .054f - .02f * (1 - v * v), z * .72f + Sin(u * Tau) * v * .14f), 16, 4, Vector3.UnitY, (u, v) => new(u, v), (_, v) => new(Vector3.One * (.45f + .3f * v), 1));
         Put(fine, new(-.75f, .056f, -1.02f), .25f, m =>
         {
             m.Timber(Looks.Hinoki, new(-.24f, .055f, 0), new(.24f, .055f, 0), .17f, .014f, Vector3.UnitZ, null, .0008f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Hinoki, new(s * .17f, .025f, -.08f), new(s * .17f, .025f, .08f), .012f, .05f, Vector3.UnitX, null, .0008f);
@@ -188,7 +198,7 @@ internal static class Litter
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
             var stand = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stand);
             for (int side = 0; side < 4; side++) (game.Chapter == Chapter.Litter && side == game.Gap && game.Smell >= ProjectGame.Nose.Breaks ? Snapped : Fourth).Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * stand);
-            if (game.Chapter == Chapter.Litter && game.Since < 420)
+            if (game.Chapter == Chapter.Litter && game.Since < 420 && game.Stage != Stage.Title)
                 for (int i = 0; i < 4; i++)
                 {
                     // The bearers, running for their lives.

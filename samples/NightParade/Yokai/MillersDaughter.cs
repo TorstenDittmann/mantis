@@ -198,7 +198,9 @@ internal sealed class MillersDaughter : Hunt
             if (++n.Stuck % 30 == 0) { bool still = Far(n.Was, h.Feet) < .30f; n.Was = h.Feet; if (still) n.Aside = (int)((40 + 90 * random.Value()) * (random.Chance(.5f) ? 1 : -1)); } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); if (Math.Abs(n.Aside) > 40) return new(MoveX: side, MoveY: -.5);
             return Look(to with { Y = h.Eyes.Y - .35f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: run ? Sprint : None));
         }
-        PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(at, Far(at, h.Feet) > 4) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
+        // The wheel, its trough and the hut stand in one line. From the pond one goes round their western end.
+        Vector3 Round(string id, Vector3 at) { var clear = Isle.Of("mill").At + new Vector3(.5f, 0, 1.2f); return id == "mill.wheel" ? h.Feet.X < clear.X - .6f && h.Feet.Z < clear.Z - .6f ? clear : at : (id.StartsWith("mill.name", StringComparison.Ordinal) && h.Feet.Z < clear.Z - .5f) || at.X < clear.X && at.Z < clear.Z && h.Feet.X > clear.X + .5f ? clear : at; }
+        PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.9f ? Walk(Round(id, at), Far(at, h.Feet) > 4) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
         switch (w.Fact("hunt.mill"))
         {
             case "asked": var miller = w.Souls.First(s => s.Id == "miller"); if (!miller.Here) return Use_("mill.knock", Door); return Use_("soul.miller", miller.Feet + new Vector3(0, 1.45f, 0));

@@ -34,7 +34,7 @@ public sealed partial class ProjectGame
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
             if (h.Act == Act.Held) { var to = (game.Rival ?? game.Ape).Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
-            if (title) { eyes = Ground.On(new(5.5f, 0, 9), 1.5f); yaw = .55f + .02f * MathF.Sin(time * .2f); pitch = -.02f; }
+            if (title) { eyes = Ground.On(new(4.0f + .10f * MathF.Sin(time * .11f), 0, 4.3f), .96f); yaw = 1.045f + .012f * MathF.Sin(time * .2f); pitch = .035f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             float hurt = MathF.Max(0, 1 - h.SinceHurt / 24f);
             var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, hurt * .05f * MathF.Sin(h.SinceHurt * .7f) + Arms.Roll(h, blend)), blend);

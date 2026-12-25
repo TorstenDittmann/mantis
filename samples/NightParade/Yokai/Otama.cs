@@ -43,14 +43,17 @@ internal sealed class Otama : Hunt
     // ---------------------------------------------------------------- the street
 
     /// <summary>Her door. The gap is narrower than a head and wider than a neck.</summary>
-    public static Vector3 Gap => Momiji.On(16.35f, -5.02f, 1.32f);
-    private static Vector3 Bench => Momiji.On(13.4f, -4.1f, .5f);
+    private const int Teahouse_ = 15; private static readonly string Leaf = "door." + Teahouse_;
+    // The left edge of the leaf, which slides to the right.
+    private static readonly Lazy<Vector3> Gap_ = new(() => { var (_, at, way) = Momiji.Doors.First(d => d.House == Teahouse_); return Ground.On(at + Scale(way, -.5f) - Scale(new(way.Z, 0, -way.X), .74f), 1.32f); });
+    public static Vector3 Gap => Gap_.Value;
+    private static Vector3 Bench => Momiji.On(13.4f, -2.35f, .5f);
     private static readonly Lazy<Stop[]> Round = new(() =>
     [
-        new(Momiji.On(16.3f, -3.7f, 1.55f), Momiji.On(18, 0, 1.6f)), new(Momiji.On(18.5f, -1.2f, 2.3f), Momiji.On(22, 4, 1.7f)), new(Momiji.On(20.6f, 3.75f, 1.62f), Momiji.On(20.6f, 6, 1.6f), 250),
-        new(Momiji.On(22.5f, .5f, 2.4f), Momiji.On(25, -5, 1.7f)), new(Momiji.On(24.0f, -4.25f, 1.60f), Momiji.On(24.0f, -7, 1.5f), 230),
-        new(Momiji.On(27.5f, 0, 2.3f), Momiji.On(29, 4, 1.7f)), new(Momiji.On(30.6f, 3.8f, 1.62f), Momiji.On(30.6f, 6, 1.6f), 220),
-        new(Momiji.On(16.3f, -3.4f, 1.6f), Momiji.On(8, 0, 1.6f), 0, "", true), new(Momiji.On(8, -1.2f, 2.35f), Momiji.On(-14, 0, 1.6f)), new(Momiji.On(-4, -.6f, 2.2f), Momiji.On(-14, 0, 1.6f)),
+        new(Momiji.On(16.3f, -1.95f, 1.55f), Momiji.On(18, 0, 1.6f)), new(Momiji.On(18.5f, -.6f, 2.3f), Momiji.On(22, 4, 1.7f)), new(Momiji.On(20.6f, 1.90f, 1.62f), Momiji.On(20.6f, 4.2f, 1.6f), 250),
+        new(Momiji.On(22.5f, .2f, 2.4f), Momiji.On(25, -5, 1.7f)), new(Momiji.On(24.0f, -2.50f, 1.60f), Momiji.On(24.0f, -5.2f, 1.5f), 230),
+        new(Momiji.On(27.5f, 0, 2.3f), Momiji.On(29, 4, 1.7f)), new(Momiji.On(30.6f, 1.95f, 1.62f), Momiji.On(30.6f, 4.2f, 1.6f), 220),
+        new(Momiji.On(16.3f, -1.65f, 1.6f), Momiji.On(8, 0, 1.6f), 0, "", true), new(Momiji.On(8, -1.2f, 2.35f), Momiji.On(-14, 0, 1.6f)), new(Momiji.On(-4, -.6f, 2.2f), Momiji.On(-14, 0, 1.6f)),
         new(Momiji.On(-13.75f, -.4f, 1.58f), Momiji.On(-16, -.4f, 1.55f), 480, "“He counts the rice again. He counts it every night.”")
     ]);
 
@@ -69,7 +72,7 @@ internal sealed class Otama : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.She?.Tick(); n.Head?.Tick(); if (n.Neck is not { } neck || n.Goes is Goes.In or Goes.Done) return; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
+        var n = Of(w); n.She?.Tick(); n.Head?.Tick(); bool gone = n.Neck == null || n.Goes is Goes.In or Goes.Done; w.Facts[Leaf] = gone ? "" : n.Shut ? "pinched" : "ajar"; if (gone) return; var neck = n.Neck!; n.Ticks++; var h = w.Hunter; var lamp = h.Lamp;
         var eyes = h.Eyes; var to = eyes - neck.Head; float far = Length(to); bool before = Dot(neck.Ahead, Unit(to)) > .25f;
         // One sees whose face it is only from the front, and only close by.
         if (far < 7 && before && Dot(h.Sight, Scale(Unit(to), -1)) > .92f) { if (++n.Seen == 50 && w.Fact("otama.face") == "") { w.Facts["otama.face"] = "1"; w.Tell("You know this face. This morning it asked whether you had eaten.", 260); } }
@@ -155,7 +158,7 @@ internal sealed class Otama : Hunt
     {
         var n = Of(w); if (n.She is { } she) WakePicture.Body(canvas, she, w); if (n.Head is { } head) WakePicture.Body(canvas, head, w); if (n.Neck is not { } neck) return;
         // The lamp behind the headman's paper lights what stands before it.
-        Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f }); var night = new Vector4(.004f, .004f, .005f, 1); var along = MathF.Atan2(-Out.Z, Out.X); if (n.Goes is not (Goes.In or Goes.Done)) canvas.Box(new(.03f, 1.66f, n.Shut ? .085f : .15f), Gap + new Vector3(0, -.02f, 0), night, along);
+        Counting(canvas); if (Sleeps(w)) canvas.Lights.Add(LocalLight.Point(Momiji.On(-14.05f, -.35f, 1.35f), new Vector3(1, .60f, .28f) * .10f * (1 + .04f * MathF.Sin(canvas.Time * 9)), 4.5f, true) with { Falloff = 1.4f });
         if (n.Goes is Goes.In or Goes.Done) return; n.Picture.Draw(canvas, neck, .30f); LongNeckShow.Head(canvas, n.Picture.Top, true, n.Goes == Goes.Look);
         // Paper, planks and a yellow road throw a little of the lamp back into a face.
         var face = canvas.Between(neck.HeadBefore, neck.Head); canvas.Lights.Add(LocalLight.Point(face + neck.Ahead * 1.05f + new Vector3(0, .25f, 0), new Vector3(1, .66f, .42f) * (Far(face, Momiji.On(-14, 0)) < 7 ? .085f : .022f), 2.6f) with { Falloff = 1.2f, Scatter = 0 });
