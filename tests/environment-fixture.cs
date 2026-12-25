@@ -100,7 +100,7 @@ internal static partial class Program
 
     private static Scene SetLight(float rotation, float intensity)
     {
-        Studio.Environment = intensity < 0 ? null : new EnvironmentLighting(_map ??= Bake(), rotation, intensity);
+        Studio.Environment = intensity < 0 ? null : new EnvironmentLighting(_map ??= Bake(), rotation, intensity % 10) { Reflections = intensity < 10 ? 1 : 0 };
         return Studio;
     }
 

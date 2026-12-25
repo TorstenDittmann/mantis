@@ -28,6 +28,8 @@ public sealed class LiveReflectionTests
         var probe = new LiveReflection(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Intensity = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => probe.Layers = 1 << 16);
+        Assert.Equal(1, probe.LodError);
+        foreach (float error in (float[])[.5f, 65, float.NaN]) Assert.Throws<ArgumentOutOfRangeException>(() => probe.LodError = error);
 
         var scene = Lit();
         scene.LiveReflections.Add(probe);

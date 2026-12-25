@@ -1,0 +1,38 @@
+{
+  "make": {
+    "../Assets/Hounds/dog-touch.cast": "hounds/bake.cs",
+    "../Assets/Hounds/dog-near.cast": "hounds/bake.cs",
+    "../Assets/Hounds/dog-middle.cast": "hounds/bake.cs",
+    "../Assets/Hounds/dog-far.cast": "hounds/bake.cs",
+    "../Assets/Hounds/dog-shade.cast": "hounds/bake.cs",
+    "../Assets/Hounds/hind-near.cast": "hounds/bake.cs",
+    "../Assets/Hounds/hind-middle.cast": "hounds/bake.cs",
+    "../Assets/Hounds/hind-shade.cast": "hounds/bake.cs",
+    "../Assets/Hounds/otter-near.cast": "hounds/bake.cs",
+    "../Assets/Hounds/otter-middle.cast": "hounds/bake.cs",
+    "../Assets/Hounds/otter-shade.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-branch.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-stones.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-jar.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-camp.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-cords.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Hihi0.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Hihi1.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Hihi2.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Hihi3.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Satori0.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Satori2.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Satori3.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Sarugami0.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Sarugami1.cast": "hounds/bake.cs",
+    "../Assets/Hounds/find-Sarugami2.cast": "hounds/bake.cs"
+  },
+  "surfaces": {
+    "hounds_find": { "source": "hounds/find.glsl" },
+    "hounds_mark": { "source": "hounds/mark.glsl", "textures": { "litter": "color", "shingle": "color" } },
+    "hounds_drift": { "source": "hounds/drift.glsl" },
+    "hounds_skin": { "source": "hounds/skin.glsl" },
+    "hounds_fur": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["SHELL"] },
+    "hounds_hair": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl" }
+  }
+}
