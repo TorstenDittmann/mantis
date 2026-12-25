@@ -208,7 +208,7 @@ internal sealed class Maker
     }
 
     /// <summary>A stone that was split flat above and rounded by feet and rain: nearly a box, with no straight line in it. <paramref name="worn"/> says how deep feet have pressed its top, for a point from -1 to 1.</summary>
-    public Maker Slab(Look look, Vector3 at, Vector3 size, float turn = 0, Vector3? tint = null, float square = 5, Func<Vector3, float>? worn = null)
+    public Maker Slab(Look look, Vector3 at, Vector3 size, float turn = 0, Vector3? tint = null, float square = 5, Func<Vector3, float>? worn = null, int sides = 0)
     {
         int seed = ++_count * 29; var rot = Matrix4x4.CreateRotationY(turn);
         Vector3 At(float u, float v)
@@ -216,7 +216,7 @@ internal sealed class Maker
             float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(MathF.Cos(b) * MathF.Cos(a), MathF.Sin(b), MathF.Cos(b) * MathF.Sin(a)); float r = MathF.Pow(MathF.Pow(MathF.Abs(d.X), square) + MathF.Pow(MathF.Abs(d.Y), square) + MathF.Pow(MathF.Abs(d.Z), square), -1 / square);
             var p = d * r; p *= new Vector3(1 + .06f * Wave(p.Z * 1.4f + seed, p.Y, 35), 1 + .05f * Wave(p.X * 1.5f, p.Z * 1.5f + seed, 36), 1 + .10f * Wave(p.X * 1.4f, seed + p.Y, 37)); p *= 1 + .018f * Wave(p.X * 5 + p.Y * 3, p.Z * 5 + seed, 38); if (worn != null && p.Y > .3f) p.Y -= worn(p); return at + Vector3.Transform(p * size / 2, rot);
         }
-        int many = size.X * size.Z > 1.2f || worn != null ? 60 : 36; return Sheet(look, At, many, many * 4 / 7, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
+        int many = sides > 0 ? sides : size.X * size.Z > 1.2f || worn != null ? 60 : 36; return Sheet(look, At, many, many * 4 / 7, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(tint ?? Vector3.One, .4f + .6f * v), (u, v, n) => { var o = At(u, v) - at; return v is < .001f or > .999f ? new(0, v - .5f, 0) : Vector3.Dot(n, o) < 0 ? -n : n; });
     }
 
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>

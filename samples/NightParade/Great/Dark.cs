@@ -55,7 +55,7 @@ internal sealed partial class Ape
         }
         (_leapFrom, _perch) = (from, best); _game.Cue("leaves", from, .9f); if (Lift > .5f) Shed = (_game.Tick, from);
         // From the ground it goes through the fire. There is always work for you.
-        else if (_game.Fire && Dark) { _game.Fire = false; _game.Cue("burn", ProjectGame.Embers, 1.2f); }
+        else if (_game.Fire && Dark) { _game.Fire = false; _game.Cue("burn", Ground.On(ProjectGame.Embers, .3f), 1.2f); }
         Go(Mood.Climb);
     }
 

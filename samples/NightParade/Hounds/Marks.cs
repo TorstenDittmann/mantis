@@ -93,7 +93,7 @@ internal sealed class Marks
             // Hard ground takes no print, and it is never clear for long.
             float clear = Math.Clamp((soft - .30f) * 3.2f, 0, 1); if (twice) clear = MathF.Max(clear, .75f);
             var toes = way + Scale(side, (left ? -.16f : .16f) + (dice - .5f) * .1f);
-            if (clear > .12f) { Add(Mark.Foot, at, toes, left, clear, 1.25f); if (twice) Add(Mark.Foot, at + Scale(way, -.035f - .03f * dice) + Scale(side, .02f), toes + Scale(side, .12f), left, .7f, 1.22f); }
+            if (clear > .12f) { Add(Mark.Foot, at, toes, left, clear, 1.25f); if (twice) Add(Mark.Foot, at + Scale(way, -.085f - .035f * dice) + Scale(side, .025f), toes + Scale(side, .12f), left, .7f, 1.22f); }
             if (left && !twice && clear > .1f) Add(Mark.Knuckles, at + Scale(way, .42f + .1f * dice) - Scale(side, .28f), way - Scale(side, .3f), true, clear, 1.3f);
         }
     }

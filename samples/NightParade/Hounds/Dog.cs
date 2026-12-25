@@ -59,7 +59,7 @@ internal sealed class Dog(ProjectGame game)
 
     public void Tick()
     {
-        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick();
+        game.Trail.Crows.Tick(game); game.Trail.Hind.Tick(); game.Trail.Lies.Tick();
         (Before, AheadBefore) = (Feet, Ahead);
         Ticks++;
         if (Rest > 0) Rest--;
@@ -99,7 +99,7 @@ internal sealed class Dog(ProjectGame game)
                     Eye = goal; want = lead < 3.5f ? MathF.Min(8.6f, _pace + 3.4f) : _scent > 0 ? .25f : lead > 9 ? MathF.Max(1.7f, _pace * .8f) : MathF.Max(2.8f, _pace + .5f);
                 }
                 if (Ticks % 50 == 20 && want > 0) game.Cue("sniff", Feet, .5f);
-                if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; game.Cue("bark", Feet, .9f); }
+                if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; if (sign != Valley.Way[8]) game.Cue("bark", Feet, .9f); }
                 break;
             case Dogs.Point:
                 Low = .6f;
