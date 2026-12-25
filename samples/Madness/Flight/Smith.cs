@@ -101,10 +101,12 @@ internal sealed class Smith
     public Smith Rod(Metal metal, Vector3 from, Vector3 to, float radius, int sides = 10, float worn = .1f, float tone = 0) { float l = Vector3.Distance(from, to), b = MathF.Min(radius * .3f, l * .2f); return Lathe(metal, from, to - from, [new(0, 0), new(radius - b, 0), new(radius, b), new(radius, l - b), new(radius - b, l), new(0, l)], sides, worn, tone); }
     /// <summary>A bent tube through points.</summary>
     public Smith Pipe(Metal metal, ReadOnlySpan<Vector3> way, float radius, int sides = 8, float worn = .1f, float tone = 0, bool closed = false) => Add(metal, Solid.Tube(Curve.Through(way, closed), radius, sides: sides), Matrix4x4.Identity, worn, tone);
+    // The same name stands on both sides of four planes, and to cut one takes a twentieth of a second.
+    private static readonly Dictionary<(string, float, float), Mesh> Cut = [];
     /// <summary>Letters of paint: only their front, because an old typeface has a rough edge with hundreds of corners.</summary>
     public Smith Letters(Metal metal, string text, Font font, float size, float depth, Matrix4x4 at, float worn = .1f, float tone = 0)
     {
-        var mesh = Solid.Text(text, font, size, depth, centered: true, curveSteps: 1).Mesh; uint first = (uint)_points.Count; var paint = Paint(metal, worn, tone); foreach (var v in mesh.Vertices) Point(Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), paint, v.UV);
+        if (!Cut.TryGetValue((text, size, depth), out var mesh)) Cut[(text, size, depth)] = mesh = Solid.Text(text, font, size, depth, centered: true, curveSteps: 1).Mesh; uint first = (uint)_points.Count; var paint = Paint(metal, worn, tone); foreach (var v in mesh.Vertices) Point(Vector3.Transform(v.Position, at), Vector3.TransformNormal(v.Normal, at), paint, v.UV);
         for (int t = 0; t < mesh.Indices.Length; t += 3) if (mesh.Vertices[mesh.Indices[t]].Normal.Z > .5f) for (int k = 0; k < 3; k++) _corners.Add(first + mesh.Indices[t + k]); return this;
     }
     /// <summary>A shape of the engine. Its UV should be in metres.</summary>
