@@ -63,8 +63,10 @@ internal static class Stock
         }
     }
 
+    // The names on the planes, which stand or fly in most chapters.
+    private static readonly string[] Lettered = ["casts-letters"];
     /// <summary>Every group that a chapter needs before its first picture.</summary>
-    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number)]).Distinct()];
+    public static string[] For(Chapter chapter) => [.. ((string[])[.. chapter.Packs, .. Desk.Packs, .. Shelves.For(chapter.Number), .. Outfit.Packs(chapter.Number), .. Armory.Packs(chapter.Number), .. chapter.Number > 1 ? Lettered : []]).Distinct()];
 
     private static readonly HashSet<string> s_late = [];
     /// <summary>

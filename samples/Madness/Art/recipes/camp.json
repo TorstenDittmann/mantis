@@ -85,7 +85,6 @@
   },
   "carry": {
     "casts": [
-      "camp/casts/letters-*.cast",
       "camp/casts/mitten.cast",
       "camp/casts/treasure-star.cast",
       "c03"
@@ -97,6 +96,10 @@
       "camp/casts/ice-*.cast",
       "camp/casts/treasure-slab.cast",
       "casts-cave"
+    ],
+    "casts-letters": [
+      "camp/casts/letters-*.cast",
+      "casts-letters"
     ],
     "casts-graves": [
       "camp/casts/coat.cast",

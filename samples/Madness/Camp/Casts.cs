@@ -24,7 +24,7 @@ internal static class Casts
     // Which chapters load a cast. Art/recipes/camp.json puts the files there, so a new kind of shape needs a line in both, unless all of the camp needs it.
     private static string Home(string name) => name == "treasure-slab" ? "casts-cave" : name == "mitten-cuff" ? "casts-graves" : name.Split('-')[0] switch
     {
-        "bone" or "drill" or "drip" or "ice" => "casts-cave", "coat" or "cuff" or "far" or "snow" => "casts-graves", _ => "c03",
+        "bone" or "drill" or "drip" or "ice" => "casts-cave", "coat" or "cuff" or "far" or "snow" => "casts-graves", "letters" => "casts-letters", _ => "c03",
     };
 
     // Places in 16 bits of the box around them, each as the step from the one before it, and the other numbers alike.
