@@ -401,6 +401,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             bool editing = WantsTextInput();
             if (!_session.StepParty(controls.Take(game, editing)))
             {
@@ -479,6 +480,7 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
+            if (i > 0 && _session.Game.Waiting) break;
             if (!_session.Step(action < 0 ? null : (GameInput)action))
             {
                 AudioHold();
@@ -507,6 +509,8 @@ internal static partial class Program
         };
         for (int i = 0; i < ticks; i++)
         {
+            // A tick can begin a level that is not there yet. The ones after it wait for the next frame.
+            if (i > 0 && _session.Game.Waiting) break;
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
             if (!_session.StepCommand(command))
             {
