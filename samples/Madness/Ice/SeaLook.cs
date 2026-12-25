@@ -31,7 +31,7 @@ internal sealed class SeaLook(Sea sea)
             }
         }
         yield return .58f;
-        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .25f, .8f) }; yield return .6f;
+        var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .05f, .8f) }; yield return .6f;
     }
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
@@ -90,7 +90,7 @@ internal sealed class SeaLook(Sea sea)
         // The land ends some hundred metres out. Without ground below it the sea would take on the colour of the sky, because fog looks for what stands behind.
         scene.Batches.Add(new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
-        foreach (var floe in sea.Floes) if (!_cakes.Exists(c => c.Floe == floe)) _cakes.Add(new(floe)); _cakes.RemoveAll(c => c.Floe.Gone);
+        _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); foreach (var floe in sea.Floes) if (known.Add(floe)) _cakes.Add(new(floe)); }
         foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe" }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
         // Crumbs of ice swim along every edge that is near.
         var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float Level(Vector3 p) { var key = ((int)MathF.Floor(p.X * .8f), (int)MathF.Floor(p.Z * .8f)); if (!levels.TryGetValue(key, out float h)) levels[key] = h = sea.Height(new((key.Item1 + .5f) / .8f, 0, (key.Item2 + .5f) / .8f)); return h; }
@@ -105,7 +105,7 @@ internal sealed class SeaLook(Sea sea)
         var bits = new List<Instance>[] { [], [], [], [], [], [], [], [] };
         foreach (var (at, size, turn, kind) in _brash)
         {
-            var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 50 * 50) { float a = sea.Height(p), b = sea.Height(p + new Vector3(.4f, 0, 0)); p.Y = a; tilt = (b - a) * 2; }
+            var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 40 * 40 || far < 60 * 60 && size > .5f) { p.Y = sea.Height(p); if (far < 16 * 16) tilt = (sea.Height(p + new Vector3(.4f, 0, 0)) - p.Y) * 2; }
             foreach (var boat in sea.Boats) { var local = boat.In(p with { Y = boat.At.Y }); float l = local.Z / (Whaleboat.Long / 2 + size), w = Whaleboat.Beam(Math.Clamp(l, -1, 1)) + size * .5f + .04f; if (MathF.Abs(l) > 1 || MathF.Abs(local.X) > w) continue; var side = boat.Out(new(local.X < 0 ? -w : w, 0, local.Z)); (p.X, p.Z) = (side.X, side.Z); }
             bits[far < 14 * 14 ? kind + 4 : kind].Add(new(Matrix4x4.CreateScale(size, size * .8f, size) * Matrix4x4.CreateRotationZ(tilt + .3f * MathF.Sin(turn * 7)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(p + new Vector3(0, -.03f * size, 0)), Loose));
         }

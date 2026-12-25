@@ -42,3 +42,11 @@ internal static class Peep
         var lights = new List<LocalLight> { LocalLight.Spot(eye + new Vector3(-.2f, -.2f, 0), new Vector3(1, .86f, .66f) * 45, 45, Vector3.Normalize(at - eye), .2f, .6f) }; var sight = new Sight(eye, Vector3.Normalize(at - eye), tick, 0, lights); Draw(scene, sight, at + new Vector3(0, 0, .2f), Vector3.UnitZ, .9f, .5f, open, eye); scene.LocalLights = [.. lights];
     }, 6);
 }
+
+/// <summary>A crumb of its flesh under the floor, always there and always moving. A chapter where the thing comes late has its shaders from the start this way, and no picture stops for them.</summary>
+internal sealed class Speck : Place
+{
+    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) };
+    public override void Lay(World world, Level level) { }
+    public override void Draw(Scene scene, World world, in Sight sight) { var at = sight.Eye + sight.Forward - new Vector3(0, 3 + .01f * MathF.Sin(sight.Seconds * 5), 0); _flesh.Begin(); _flesh.Limb(new(at, Vector3.UnitY, default, .002f, .001f, .001f), true, .001f); _flesh.Draw(scene, "speck"); }
+}

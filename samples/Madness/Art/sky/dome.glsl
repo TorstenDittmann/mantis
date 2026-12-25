@@ -25,7 +25,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         // Ice in the air.
         float angle = acos(clamp(dot(d, sun), -1., 1.)) * 57.2958, ice = glow.w * open;
         float ring = smoothstep(21.2, 22.2, angle) * exp(-max(angle - 22.2, 0.) * .32); vec3 hue = mix(vec3(1.15, .72, .45), vec3(.82, .95, 1.1), smoothstep(21.3, 23.6, angle));
-        float level = (asin(clamp(d.y, -1., 1.)) - asin(clamp(sun.y, -1., 1.))) * 57.2958; float dogs = .24 * exp(-pow(level / (1.4 + .16 * max(angle - 22., 0.)), 2.)) * smoothstep(19.8, 23.6, angle) * exp(-max(angle - 23., 0.) * .28) + .16 * exp(-pow(level / .7, 2.)) * smoothstep(19.5, 25., angle) * exp(-(angle - 22.) * .06);
+        float level = (asin(clamp(d.y, -1., 1.)) - asin(clamp(sun.y, -1., 1.))) * 57.2958; float dogs = .24 * exp(-pow(level / (1.4 + .16 * max(angle - 22., 0.)), 2.)) * smoothstep(19.8, 23.6, angle) * exp(-max(angle - 23., 0.) * .28) + .035 * exp(-pow(level / .9, 2.)) * smoothstep(19.5, 25., angle) * exp(-(angle - 22.) * .06);
         float turn = across < .5 ? 9. : acos(clamp(across, -1., 1.)) * 57.2958, pillar = exp(-pow(turn / .55, 2.)) * exp(-abs(level) * .16);
         c += (sunshine.rgb * .5 + glow.rgb * .5) * hue * (ring * .10 + dogs * 2.4) * ice * hide * seen; c += glow.rgb * pillar * .8 * ice * hide;
         // The roof, seen from below: it runs to the horizon behind one's back, and before the sun it breaks off in rags that the sun lights from under.

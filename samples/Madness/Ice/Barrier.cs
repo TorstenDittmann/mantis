@@ -27,6 +27,13 @@ internal sealed class Barrier : Place
     private readonly float[] _left = new float[430], _right = new float[430];
     /// <summary>Between which places on X the gully is free from wall to wall.</summary>
     public (float Left, float Right) Free(float z) { int k = Math.Clamp((int)-z, 0, 429); var (middle, half) = South.Gully(z); return (MathF.Max(_left[k], middle - half), MathF.Min(_right[k], middle + half)); }
+    private List<(Vector2 At, Vector2 Out)>? _line;
+    /// <summary>A place on the ice of the gully's west or east wall, so far inland and so high, and the way out of it.</summary>
+    public (Vector3 At, Vector3 Out) Skin(float z, bool west, float y)
+    {
+        var line = _line ??= Line(); int half = line.Count / 2, low = west ? 0 : half, best = low; float near = 99; for (int i = low; i < (west ? half : line.Count); i++) { float off = MathF.Abs(line[i].At.Y - z); if (off < near && line[i].At.X is > -200 and < 200) (near, best) = (off, i); }
+        var (p, o) = line[best]; float r = Stands(Of(p, o, west, South.Gully(South.Front).Middle), y, true, out _); return (new(p.X + o.X * r, y, z + o.Y * r), new(o.X, 0, o.Y));
+    }
     private readonly record struct Column(float Along, float Foot, float Top, float Whole, float Inner, float Calm, float Lift);
     private static Column Of(Vector2 p, Vector2 o, bool west, float mouth)
     {

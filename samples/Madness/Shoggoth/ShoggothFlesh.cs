@@ -136,6 +136,35 @@ internal sealed class ShoggothFlesh
         return (rim + up, way);
     }
 
+    /// <summary>One thin arm that comes over the heads of whatever stands between, stops before a face, and looks at it, see <see cref="Shoggoth.Feel"/>.</summary>
+    public void Feeler(Vector3 rim, Vector3 face, float floor, float age, float seconds, List<LocalLight> lights)
+    {
+        const float comes = Shoggoth.Comes / 60f, looks = Shoggoth.Looks / 60f, goes = Shoggoth.Goes / 60f; static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+        // It comes in three pulls, each shorter than the one before, and goes in one.
+        float t = Math.Clamp(age / comes, 0, 1), share = age < comes ? .45f * Ease(t / .4f) + .33f * Ease((t - .36f) / .34f) + .22f * Ease((t - .68f) / .32f) : 1 - Ease((age - comes - looks) / goes); if (share < .02f) return;
+        var to = face - rim; to.Y = 0; float far = to.Length(); if (far < 2.2f) return; to /= far; var side = Vector3.Cross(to, Vector3.UnitY); float since = age - comes, open = Ease((since - .25f) / .35f) * (1 - Ease((since - looks + .3f) / .3f));
+        // A last slow half step toward him while it looks, and its head turns as if it listened with it.
+        float near = 1.02f - .26f * Ease((since - 1) / 1.4f), sway = 1 - .75f * open; var root = rim + to * (Shape.X * .55f) + Vector3.UnitY * .5f; var end = face - to * near + new Vector3(0, -.05f + .035f * MathF.Sin(seconds * 1.9f), 0) + side * (.16f * MathF.Sin(seconds * 1.3f) * sway);
+        var over = Vector3.Lerp(root, end, .55f) with { Y = MathF.Max(floor + 2.75f, end.Y + .5f) }; over += side * .35f * MathF.Sin(seconds * .8f + 1); end = Vector3.Lerp(root, end, share) with { Y = float.Lerp(root.Y, end.Y, share) + .5f * MathF.Sin(share * MathF.PI) }; over = Vector3.Lerp(root, over, share);
+        var upper = Arc(root - to * .5f, to + Vector3.UnitY * .5f, over, .30f, .135f, out var leaves); Limb(upper, false, .2f); var lower = Arc(over, leaves, end, .135f, .105f, out var way); Limb(lower, false, .2f, upper.Length);
+        // The tip swells round the eye like a lip, and thin fingers stand about it, feel the air, and bend toward him.
+        var look = Vector3.Normalize(face - end); var ahead = Vector3.Normalize(Vector3.Lerp(way, look, .85f)); Limb(new(end - ahead * .30f, ahead, default, .27f, .10f, .165f), false, .06f, upper.Length + lower.Length); Eye(end - ahead * .075f, look, .122f, .02f + .98f * open);
+        var up = Vector3.Normalize(Vector3.UnitY - ahead * ahead.Y); var right = Vector3.Cross(ahead, up);
+        // Rolls of flesh lie round the eye, no two alike, and draw apart when it opens.
+        for (int l = 0; l < 6; l++)
+        {
+            float a = l * 1.047f + .3f * MathF.Sin(l * 4.7f), wide = .108f + .016f * open + .008f * MathF.Sin(seconds * 2.1f + l * 1.7f), thick = .034f + .014f * MathF.Abs(MathF.Sin(l * 2.9f)); var (s, c) = MathF.SinCos(a); var (s2, c2) = MathF.SinCos(a + 1.35f); var from = up * c + right * s; var to2 = up * c2 + right * s2;
+            Limb(Arc(end + from * wide - ahead * .035f, right * c - up * s + ahead * .5f, end + to2 * wide - ahead * .045f, thick, thick * .8f, out _), false, .035f, l * 5);
+        }
+        for (int f = 0; f < 11; f++)
+        {
+            float a = f * .571f + .35f * MathF.Sin(f * 5.3f), mine = Math.Clamp(share * 1.4f - .4f, 0, 1), long_ = (.12f + .22f * MathF.Abs(MathF.Sin(f * 3.7f))) * mine, sweep = .5f * MathF.Sin(seconds * 1.7f + f * 2.1f), lift = .35f + .3f * MathF.Sin(seconds * 1.1f + f * 1.3f) + .35f * open; if (long_ < .04f) continue;
+            var (s, c) = MathF.SinCos(a); var out_ = up * c + right * s; var (s2, c2) = MathF.SinCos(a + sweep); var bent = up * c2 + right * s2; var foot = end - ahead * .10f + out_ * .150f; var knee = foot + (out_ * lift + ahead * (1 - .5f * lift)) * long_ * .55f;
+            var bone = Arc(foot, out_ * .6f + ahead * .6f, knee, .021f, .013f, out var on); Limb(bone, false, .012f, 3 + f * 7); Limb(Arc(knee, on, knee + (bent * (.35f + .4f * lift) + ahead * (.75f - .5f * lift)) * long_ * .6f, .013f, .004f, out _), true, .012f, 3 + f * 7 + bone.Length);
+        }
+        lights.Add(LocalLight.Point(end + ahead * .20f + up * .16f, new Vector3(.30f, .62f, .24f) * (.03f + .10f * open) * share, 2.0f) with { Specular = .5f, Scatter = 0 }); lights.Add(LocalLight.Point(over + Vector3.UnitY * .7f - to * .3f, new Vector3(.27f, .62f, .24f) * .30f * share, 5) with { Specular = .3f, Scatter = 0 });
+    }
+
     /// <summary>
     /// An arm that bars a tunnel. It waits in a crack, with the tips of its fingers out. They take hold round the crack, then it lashes across and grips the rock on the
     /// other side. Where it bars one half of the way, one comes down from the roof and another from the wall to meet it.
@@ -194,7 +223,7 @@ internal sealed class ShoggothFlesh
         // The whole front shines, not a point in it. A small one inside the rim lights the walls that it touches.
         float beat = Look.Y * (.85f + .15f * MathF.Sin(Flow * 5)) * (1 + Pain.X * .6f + Pain.Y * 6); yield return LocalLight.Area(at + way * 1.6f, new Vector3(.27f, .62f, .26f) * 2 * beat, 11, way, Shape.X * 1.5f, Shape.Y * 1.5f) with { Specular = .6f };
         yield return LocalLight.Point(at + way * .3f, new Vector3(.27f, .62f, .26f) * .85f * beat, 7) with { Specular = 0 };
-        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .6f, .3f) * .33f * beat, 7) with { Specular = .3f };
+        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .6f, .3f) * .33f * beat, 7) with { Specular = .3f, Scatter = 0 };
     }
 
     // Three big eyes, which look for the player. The numbers are those of stare() in body.glsl, where the skin makes room for them.

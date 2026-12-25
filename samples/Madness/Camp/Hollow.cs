@@ -14,6 +14,8 @@ internal sealed class Hollow : Place
     /// <summary>The floor below the hole. For the rules it lies high above the camp, because the land is solid all the way down.</summary>
     public static readonly Vector3 Foot = new(-160, 1500, -240);
     public static Vector3 At(float x, float y, float z) => Foot + new Vector3(x, y, z);
+    /// <summary>Somebody whose eye is here has rock around him, and sees nothing of the camp and of the mountains.</summary>
+    public static bool Within(World world, Vector3 eye) => eye.Y > Foot.Y - 1 && eye.Y < Foot.Y + 8.4f && MathF.Abs(eye.X - Foot.X) < 30 && MathF.Abs(eye.Z - Foot.Z) < 60 && world.Level.Places.Any(p => p is Hollow);
     public static Hollow Of(World world) { foreach (var place in world.Level.Places) if (place is Hollow hollow) return hollow; throw new InvalidOperationException("This chapter has no hollow."); }
 
     // ---- The plan. A room is a line with a width and a height.
@@ -207,7 +209,10 @@ internal sealed class Hollow : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_look == null || sight.Eye.Y > Foot.Y + 8.4f) return; _look.AppendVisible(scene, 1920, 1080); Bones.Draw(scene, sight); Drips.Draw(scene, sight); Fall.Draw(scene, sight, Drips); var lies = Matrix4x4.CreateRotationY(.4f);
+        if (_look == null || sight.Eye.Y > Foot.Y + 8.4f) return; int first = scene.Batches.Count; _look.AppendVisible(scene, 1920, 1080); var eye = sight.Eye;
+        // No sun shines down here, so rock throws a shadow only where a lamp can reach it.
+        for (int i = scene.Batches.Count - 1; i >= first; i--) if (scene.Batches[i].Passes == RenderPass.Shadow && Vector3.Distance(scene.Batches[i].Instances[0].Model.Translation, eye) > 15) scene.Batches.RemoveAt(i);
+        Bones.Draw(scene, sight); Drips.Draw(scene, sight); Fall.Draw(scene, sight, Drips); var lies = Matrix4x4.CreateRotationY(.4f);
         if (StarLies) Treasure.Draw(scene, Treasure.Star, lies * Matrix4x4.CreateTranslation(Star)); Treasure.Draw(scene, Treasure.Slab, Matrix4x4.CreateRotationX(.5f) * Matrix4x4.CreateRotationY(2.6f) * Matrix4x4.CreateTranslation(Slab)); if (CutLies) OldBones.One(scene, OldBones.Kind.Cut, Matrix4x4.CreateScale(.62f) * Matrix4x4.CreateRotationZ(.35f) * Matrix4x4.CreateRotationY(-.6f) * Matrix4x4.CreateTranslation(Cut));
         if (_plug >= 0) { _opened |= world.Role is Chip; Frozen.Wall(scene, Ice, _opened); } if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .62f, .30f) * (9 * flame), 11, shadows: true)); }
         // He has laid the lamp down beside him to have both hands free.
