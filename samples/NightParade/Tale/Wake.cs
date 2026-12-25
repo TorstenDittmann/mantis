@@ -294,7 +294,7 @@ internal sealed class Wake : Hunt
 
     // ---------------------------------------------------------------- the hands
 
-    private static readonly (string Name, string Called, string Book)[] People =
+    internal static readonly (string Name, string Called, string Book)[] People =
     [
         ("Nagi", "the calm", "When the wind lies down and the sea is flat."), ("Sora", "the sky", "Empty, and never the same."), ("Rin", "the cold", "The kind that makes the air ring."),
         ("Akira", "the clear", "Bright, as after rain."), ("Kaoru", "the scent", "Somebody was here just now."), ("Haru", "the spring", "It comes late to this island.")
