@@ -11,7 +11,9 @@ internal static class DogShape
     private static readonly Homes.House Chip = new("bark-chip", (m, _, _) => m.Tube(Homes.Looks.Cedar, [new(-.022f, 0, 0), new(-.006f, .003f, .001f), new(.020f, .001f, 0)], t => .0045f - .002f * t, null, 5, null, 0, true), .05f) { Layers = 1 | DogSight.Own };
     public static void Draw(Canvas canvas, Dog dog)
     {
-        if (!canvas.Sees(dog.Feet, 1, 160)) return; Sights.GetValue(dog.Motion, m => new(m)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        if (!canvas.Sees(dog.Feet, 1, 160)) return;
+        // In the crown of the cedar the moon shines straight on it. Its coat is damp from the mist there, or it would be white like a toy.
+        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = dog.Mood == Dogs.Taken ? .35f : 0; sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
         if (dog.Shows < .01f) return;
         // What it says matters now, so the moon finds it: a rim on its back from behind, and a little of the mist's light on the side one sees. In the litter it is the bearers' lantern that shines through to its face.
         var at = canvas.Between(dog.Before, dog.Feet); var you = canvas.Eye - at; you.Y = 0; you = you.LengthSquared() < .01f ? Vector3.UnitZ : Vector3.Normalize(you); var side = new Vector3(-you.Z, 0, you.X); bool bars = dog.Mood == Dogs.Bars;
@@ -32,7 +34,7 @@ internal static class DogShape
     public static void Shows()
     {
         Marks.Shows(); Finds.Shows(); Crow.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
-        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
+        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act);
 
         HindMotion? hind = null; HindSight? she = null; int steps = 0;

@@ -68,7 +68,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     /// <summary>Keep the progress now.</summary>
     protected void Save() => Write(true);
 
-    private enum Page { Main, Settings, Controls }
+    private enum Page { Main, Settings, Controls, Anew }
     private Page _page;
     private int _focus, _sound, _look;
     private bool _invert, _fullscreen, _quit, _moving, _centered;
@@ -130,8 +130,10 @@ public abstract class MenuGame : CommandGame, IProfileGame
                 ($"Invert look  {(_invert ? "on" : "off")}", _ => _invert = !_invert), ($"Full screen  {(_fullscreen ? "on" : "off")}", _ => _fullscreen = !_fullscreen), back
             ],
             (Page.Controls, _) => [back],
+            // There is one scroll, and a new hunt is painted over the old one.
+            (Page.Anew, _) => [("Keep the old hunt", _ => Open(Page.Main)), ("Begin a new one", _ => Start(null))],
             (_, Stage.Pause) => [("Resume", _ => Go(Stage.Play)), settings, controls, ("Title", _ => { Begin(null); Go(Stage.Title); }), quit],
-            _ when _saved != null => [("Continue", _ => Start(_saved)), ("New game", _ => Start(null)), settings, controls, quit],
+            _ when _saved != null => [("Continue", _ => Start(_saved)), ("New game", _ => Open(Page.Anew)), settings, controls, quit],
             _ => [("Play", _ => Start(null)), settings, controls, quit]
         };
     }
@@ -201,7 +203,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         bool title = Stage == Stage.Title && _page == Page.Main; float x = 112, y;
         _ink.Column("百鬼夜行", 62, 62, 52, Ink.Paper with { W = title ? 1 : .55f });
         if (title) { _ink.Say(Title, x, 66, 34, Ink.Paper); y = 150; }
-        else { _ink.Say(_page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
+        else { _ink.Say(_page == Page.Anew ? "The old hunt would be gone" : _page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
         if (_page == Page.Controls)
         {
             foreach (string line in Controls)

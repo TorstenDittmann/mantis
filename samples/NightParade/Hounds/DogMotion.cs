@@ -53,6 +53,8 @@ internal struct DogPose
             // It has heard something above and does not move: one forefoot up, the nose high, and it turns its ears from tree to tree.
             // It has found you, and there is wood between. The nose comes through, it pushes, and everything behind its ribs wags.
             case "bars": { p.Rake = .5f; float push = Smooth(-.2f, .8f, Sin(beat * 2.3f)); Up(ref p, .02f * push); p.Neck = .70f + .06f * push; p.Nose = -.10f; p.Tilt = .20f * Sin(beat * 1.3f); p.Look = .14f * Sin(beat * 1.9f); p.Ears = .55f; p.Tail = .85f; p.Wag = 1; p.Pant = .45f; p.Bend = .04f * Sin(beat * 5); break; }
+            // Half gone already: it looks back over its shoulder, one foot up, and after a while it hops on the spot, because you are slow.
+            case "come": { float hop = Smooth(.86f, 1, Sin(beat * 1.1f)); p.Heart = .008f - .05f * hop; p.Rise = -.10f * hop; p.Loin = -.10f * hop; p.Fore = .05f * hop; p.Neck = 1.0f - .25f * hop; p.Nose = .02f; p.Bend = -.10f; p.Lift = .9f * (1 - hop); p.Ears = -.15f; p.Tail = 1; p.Wag = .45f + .5f * hop; p.Pant = .5f; break; }
             // Ears up, mouth shut, nothing moves any more.
             case "hears": Up(ref p, .03f); p.Neck = 1.20f; p.Nose = .10f; p.Ears = -.45f; p.Tail = .7f; p.Wag = 0; break;
             case "warns": Up(ref p, 0); p.Neck = 1.05f; p.Nose = .15f; p.Jaw = .11f + .015f * Sin(t * 47); p.Ears = .25f; p.Tail = .45f; p.Wag = 0; p.Shake = .25f; p.Bristle = 1; break;

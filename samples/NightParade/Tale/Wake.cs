@@ -49,6 +49,8 @@ internal sealed class Wake : Hunt
         public int Eyes => Guests.Count(g => g.Knows && g.Id is not ("kichi" or "suma"));
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); Leavers.Remove(w); }
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Dog.Leave(); }
 

@@ -60,6 +60,16 @@ static class Mane
         bool AtEdge(int i) => i < grown && Thick(all[i].Line[0]) < .93f && all[i].Line[0].Z > -.11f;
         // Only some are kept: first the wide locks, each the one that is farthest from all before it, and then the single hairs that are drawn over them.
         var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : Singles / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
+        // Five thin strands have come loose at each temple. They hang before the ear and swing a little inward to the cheek.
+        if (Who.Is.Undone) foreach (float s in (float[])[-1, 1]) for (int g = 0; g < 5; g++)
+        {
+            float from = 30 + g * 7 + dice.NextSingle() * 4, long_ = .070f + .055f * dice.NextSingle(), curl = .5f + dice.NextSingle(), turn = dice.NextSingle() * Tau; for (int j = 0; j < 7; j++)
+            {
+                var p = Head.Mm(s * (62 + 2.2f * g), from - 10 * g, -27 - 5 * g); for (int k = 0; k < 40; k++) { float e = d(p); p -= Out(p) * e; } p += .0030f * new Vector3(0, dice.NextSingle() - .5f, dice.NextSingle() - .5f); var line = new List<Vector3> { p }; var at = p; float own = dice.NextSingle();
+                for (int k = 1; k <= 30; k++) { float t = k / 30f; at += new Vector3(s * .0016f * (1 - 3.2f * t) + s * .0009f * Sin(turn + t * 5) * curl, -1, .28f * (1 - t) + .22f * Sin(turn + t * 4 + own * .4f) * curl) * (long_ * (.85f + .15f * own) / 30) + new Vector3(s * .0003f * (1 - 2 * t), 0, 0); float e = d(at); if (e < .0014f) at += Out(at) * (.0014f - e); else if (g < 3 && e < .022f && at.Y > -.088f) at -= Out(at) * ((e - .0014f) * .75f); line.Add(at + .0006f * t * new Vector3(own - .5f, 0, Sin(own * 40))); }
+                all.Add(new(Even(line), dice.NextSingle() * .9f, .00019f)); for (int k = 0; k < Points; k++) turned.Add(default);
+            }
+        }
         var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
         // Each point also knows which way is out of the skull, for the wide locks.
         Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { if (turned[i] != default) { n[i] = turned[i]; return; } var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }
@@ -72,9 +82,9 @@ static class Mane
         if (Who.Is.Hair == Cut.Crown)
         {
             // A roll of hair that lies across the crown, from the front over the top and under again.
-            var middle = Knot; for (int i = 0; i < 1700; i++)
+            var middle = Knot; var slip = Who.Is.Undone ? Matrix4x4.CreateRotationZ(-.20f) * Matrix4x4.CreateRotationY(.12f) : Matrix4x4.Identity; float slack = Who.Is.Undone ? .0045f : 0; for (int i = 0; i < 1700; i++)
             {
-                float u = R(-1, 1), lat = u * 1.45f, deep = .90f + .10f * Sqrt(dice.NextSingle()), from = R(2.0f, 2.35f), to = R(-2.5f, -1.9f), skew = R(-.10f, .10f); var line = new Vector3[Points]; for (int k = 0; k < Points; k++) { float t = k / (Points - 1f), f = Mix(from, to, t), l = lat + skew * Sin(t * 4), waist = 1 - .16f * Exp(-u * u / .02f); var n = new Vector3(Sin(l), Cos(l) * Cos(f), Cos(l) * Sin(f)); line[k] = middle + n * new Vector3(.043f, .024f * waist, .031f * waist) * deep; out_.Add(Vector3.Normalize(n * new Vector3(.6f, 1.2f, 1))); }
+                float u = R(-1, 1), lat = u * 1.45f, deep = .90f + .10f * Sqrt(dice.NextSingle()), from = R(2.0f, 2.35f), to = R(-2.5f, -1.9f), skew = R(-.10f, .10f); var line = new Vector3[Points]; for (int k = 0; k < Points; k++) { float t = k / (Points - 1f), f = Mix(from, to, t), l = lat + skew * Sin(t * 4), waist = 1 - .16f * Exp(-u * u / .02f); var n = new Vector3(Sin(l), Cos(l) * Cos(f), Cos(l) * Sin(f)); line[k] = middle + Vector3.Transform(n * new Vector3(.043f, .024f * waist, .031f * waist) * deep, slip) + slack * new Vector3(0, Noise(new Vector3(u * 3, t * 2, 4)) - .5f, Noise(new Vector3(u * 3, t * 2, 9)) - .5f); out_.Add(Vector3.Normalize(n * new Vector3(.6f, 1.2f, 1))); }
                 all.Add(new(line, dice.NextSingle(), .00018f * R(.7f, 1.4f)));
             }
         }
@@ -99,7 +109,8 @@ static class Mane
             }
         }
     }
-    static readonly Vector3 Knot = Head.Mm(0, 126, -126);
+    // A bride who has walked through the woods all night no longer has her knot in the middle.
+    static Vector3 Knot => Who.Is.Undone ? Head.Mm(7, 118, -134) : Head.Mm(0, 126, -126);
     /// <summary>A comb of boxwood before the knot, a lacquered pin through it with a bead at each end, and a red cord round its foot.</summary>
     public static Part[] Comb(Vector3 lift, int bone)
     {
@@ -110,13 +121,15 @@ static class Mane
             for (int j = 0; j < b; j++) for (int i = 0; i < a; i++) { int q = start + j * (a + 1) + i; ix.AddRange([q, q + 1, q + a + 2, q, q + a + 2, q + a + 1]); }
         }
         void Rod(Vector3 from, Vector3 to, Func<float, float> thick, Vector3 color) { var way = Vector3.Normalize(to - from); var x = Vector3.Normalize(Vector3.Cross(way, new(.1f, 1, .2f))); var y = Vector3.Cross(way, x); Sheet(12, 24, (u, v) => Vector3.Lerp(from, to, v) + (x * Cos(Tau * u) + y * Sin(Tau * u)) * thick(Math.Clamp(v, 0, 1)), color); }
+        if (!Who.Is.Undone) {
         // The comb is a half moon, thick at the back and thin at the teeth, and leans against the roll.
         var foot = Knot + Head.Mm(0, -6, 33); var up = Vector3.Normalize(new Vector3(0, 1, .22f)); var front = Vector3.Normalize(new Vector3(0, -.22f, 1)); const float W = .027f, H = .019f;
         Sheet(48, 10, (u, v) => { float a = PI * (1 - 2 * Abs(u - .5f)), side = u < .5f ? 1 : -1, r = Sin(PI * v * .5f); float c = Cos(a) * r, h = Sin(a) * r; return foot + Vector3.UnitX * (W * c * (u < .5f ? 1 : 1)) + up * (H * h) + front * (side * .0024f * Sqrt(Max(0, 1 - r * r * .92f))); }, new(.200f, .085f, .026f));
         Rod(Knot + Head.Mm(-74, 5, 4), Knot + Head.Mm(74, -3, 4), v => .0019f, new(.055f, .012f, .010f));
         foreach (float s in (float[])[-1, 1]) { var c = Knot + Head.Mm(s * 74, 1 - s * 4, 4); Rod(c - new Vector3(.0053f, 0, 0), c + new Vector3(.0053f, 0, 0), v => .0054f * Sqrt(Max(0, 1 - (2 * v - 1) * (2 * v - 1))), new(.21f, .020f, .014f)); }
+        }
         Sheet(40, 8, (u, v) => Knot + Head.Mm(0, -20, 2) + new Vector3(Cos(Tau * u), 0, -Sin(Tau * u)) * new Vector3(.027f, 1, .023f) * (1 + .16f * Cos(Tau * v)) + new Vector3(0, -.0045f * Sin(Tau * v), 0), new(.33f, .040f, .024f));
-        return [Made("comb", bone), Cloth()];
+        return Who.Is.Undone ? [Made("comb", bone)] : [Made("comb", bone), Cloth()];
         // The persimmon cloth that she winds high round her neck, twice, with the end tucked in at the side. She says that she feels the cold there.
         Part Cloth()
         {
@@ -169,10 +182,10 @@ static class Mane
                 float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = 13.4f + 5.2f * Sin(t * 2.25f) - 2.5f * t, tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
                 var way = Vector3.Normalize(new Vector3(s * (.35f + .9f * t), .85f - 1.15f * t - .35f * off, .22f) + new Vector3(R(-.25f, .25f), R(-.25f, .25f), 0)); float l = R(.0070f, .0110f) * (1 - .3f * t); var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; var q = p + way * (l * u) + new Vector3(s * .25f, -.3f, 0) * (l * u * u * .6f); float e = d(q); line[k] = k == 0 ? p - n * .0004f : q + n * (Max(.0003f + .0006f * u, e) - e); } Tube(line, R(.00026f, .00036f) * MathF.Sqrt(Who.Is.BrowThick), p, false, dice.NextSingle());
             }
-            foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 62 : 34); i++)
+            foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 84 : 34); i++)
             {
                 float x = R(-10.5f, 12.4f), y = upper ? Head.Upper(x) : Head.Lower(x); var e = Head.Eye with { X = Head.Eye.X * s }; float r = Head.Ball + .75f; var q = new Vector3(s * x, y + (upper ? .1f : -.1f), 0); q.Z = Sqrt(Max(4, r * r - x * x - y * y)); var p = (e + q) / 1000; float l = (upper ? R(.0042f, .0062f) : R(.0022f, .0034f)) * (.7f + .3f * Smooth(-10, 6, x)); var forward = Vector3.Normalize(q with { Y = 0 });
-                var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; line[k] = p + (forward * (u - .15f * u * u) + new Vector3(s * (x * .035f + R(-.03f, .03f)), upper ? -.55f + .55f * u : -.35f * u, 0) * u) * l; } Tube(line, .00008f, p, true, dice.NextSingle());
+                var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; line[k] = p + (forward * (u - .15f * u * u) + new Vector3(s * (x * .035f + R(-.03f, .03f)), upper ? -.55f + .55f * u : -.35f * u, 0) * u) * l; } Tube(line, upper ? .00013f : .00008f, p, true, dice.NextSingle());
             }
         });
         var part = new Part("bristles", new() { At = [.. pos.Select(p => p + lift)], Normal = [.. normal], Uv = [.. uv], Index = [.. ix] }).On(bone); for (int i = 0; i < pos.Count; i++) part.Paint[i] = new(lash[i] ? 1 : 0, 0, 0, 1);
