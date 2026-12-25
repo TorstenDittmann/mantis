@@ -75,7 +75,7 @@ internal sealed class Limbs
     public const int Layer = 1 << 9;
     /// <summary>It is in bare skin, which no coat hides, so it is drawn exactly where it is, with its wound.</summary>
     public bool Flesh;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash" }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash", Passes = RenderPass.Color }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.

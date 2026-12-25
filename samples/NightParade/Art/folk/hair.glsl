@@ -35,7 +35,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     // From a few steps on a head of hair is one shape with one light on it, and no lock is seen for itself.
     float whole = smoothstep(1.2, 3.6, distance(i.position, cameraPosition()));
-    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(mix(.45, 1.15, fract(one * 7.7)), .72, .85 * whole);
+    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(mix(.58, 1.05, fract(one * 7.7)), .72, .85 * whole);
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
     old = mix(old, .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5), .7 * whole);
@@ -51,7 +51,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The edge of a lock lies under its neighbour, and no sky shines there.
     // And each lock is three thin ones, that cross a little.
     float third = fract(i.uv.x * 3. + .22 * sin(along * 7. + lock_) + .1 * sin(along * 17. + lock_ * 2.));
-    float rim = max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .8 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
+    float rim = max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .35 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
     rim *= 1. - .85 * whole; gap *= 1. - .8 * whole;
     s.occlusion *= 1. - .55 * rim;
     s.baseColor *= 1. - .35 * rim;

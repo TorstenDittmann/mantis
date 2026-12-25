@@ -159,6 +159,6 @@ internal static class Arms
                 float thin = .00105f * (1 - t / life) * (1 - .28f * k) + .00018f; all.Add(new(Matrix4x4.CreateScale(thin, l * 1.04f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One));
             }
         }
-        if (all.Count > 0) scene.Batches.Add(new(Spark, [.. all]) { FirstPerson = true });
+        if (all.Count > 0) scene.Batches.Add(new(Spark, [.. all]) { FirstPerson = true, Passes = RenderPass.Color });
     }
 }
