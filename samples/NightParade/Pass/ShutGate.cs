@@ -133,6 +133,9 @@ internal static class ShutGate
     private static string Line(ProjectGame w, Now n)
     {
         if (n.Forty) return Next(w, "guard.forty", "“I tell them that they had it right,” says the guard. “One after the other. It takes until morning.”", "“That one is not mine,” he says, and holds the lantern to the last of them. “He has no thread. I kept forty waiting.”", "“Go on,” he says. “I am at the third row.”");
+        // Somebody kneels before his gate and does not answer. See Tale.Remains.
+        if (Tale.Remains.Who(w) == "tokuji" && w.Fact("left.cape") == "" && w.Fact("said.guard.kneels") == "") return Next(w, "guard.kneels", "“He is still thinking about the word,” says the guard.");
+        if (w.Fact("said.guard.kneels") != "" && w.Fact("left.cape") != "" && w.Fact("said.guard.gone") == "") return Next(w, "guard.gone", "“He has gone round,” says the guard. “I saw nothing.”");
         if (Open(w)) return Next(w, "guard.open", "“It draws,” says the guard. “I had forgotten that a gate draws.”", "“Everybody still goes round,” he says. “Look at the tracks.”", "“The word is Thaw,” he says to you, as if you were new. “Pass it on.”");
         if (w.Fact("gate.dents") != "" && w.Fact("said.guard.dents") == "") return Next(w, "guard.dents", "“They knocked,” says the guard. “One gets used to it.”");
         if (w.Fact("gate.knows") != "") return Next(w, "guard.knows", "“You can go round,” he says. “Everybody goes round.”", "“Somebody has to say it to me,” he says. “I cannot say it to myself.”");
@@ -313,7 +316,7 @@ internal static class ShutGate
         // The way round, trodden by everybody who has come by.
         snow.Sheet(110, 14, (u, v) => { var p = Path.At(u * Path.Length).Position; var q = Path.At(Min(1, u + .01f) * Path.Length).Position; var o = Path.At(Max(0, u - .01f) * Path.Length).Position; var on = Vector3.Normalize(q - o); float side = (v - .5f) * 2.9f, d = Abs(side) + .10f * Maker.Wave(u * 40, side, 2395); float x = p.X - on.Z * side, z = p.Z + on.X * side, ends = Smooth(0, .12f, u) * Smooth(0, .12f, 1 - u), bank = .15f * Exp(-Pow((d - .92f) / .26f, 2)) * (1 + .5f * Maker.Wave(u * 30, v * 3, 2396)); return L(x, z, (.045f + bank + .016f * Maker.Wave(x * 5, z * 5, 2397)) * ends - .06f * Smooth(1.1f, 1.45f, Abs(side)) - .03f * (1 - ends)); }, (u, v) => new(0, 1 - Smooth(.38f, .80f, Abs(v - .5f) * 2.9f), 0, 1));
         // Before the gate it is trodden flat, and gone where the fire stands.
-        snow.Sheet(140, 56, (u, v) => { float x = float.Lerp(-8.6f, 11.5f, u), z = float.Lerp(.05f, 8.2f, v), rim = Smooth(0, .20f, Min(u, 1 - u)) * Smooth(0, .40f, 1 - v), trod = Trod(x, z), wave = Maker.Wave(x * .8f, z * .8f, 2402); return L(x, z, (.045f + .14f * (1 - trod) * (1 + .6f * wave) + .018f * Maker.Wave(x * 4, z * 4, 2403)) * rim * Warm(x, z) - .07f * (1 - rim) - .10f * (1 - Warm(x, z))); }, (u, v) => { float x = float.Lerp(-8.6f, 11.5f, u), z = float.Lerp(.05f, 8.2f, v); return new(.5f * (1 - Warm(x, z)), .85f * Trod(x, z), 0, 1); }, (u, v) => Warm(float.Lerp(-8.6f, 11.5f, u), float.Lerp(.05f, 8.2f, v)) < .05f);
+        snow.Sheet(140, 56, (u, v) => { float x = float.Lerp(-8.6f, 11.5f, u), z = float.Lerp(.05f, 8.2f, v); return L(x, z, Lies(x, z)); }, (u, v) => { float x = float.Lerp(-8.6f, 11.5f, u), z = float.Lerp(.05f, 8.2f, v); return new(.5f * (1 - Warm(x, z)), .85f * Trod(x, z), 0, 1); }, (u, v) => Warm(float.Lerp(-8.6f, 11.5f, u), float.Lerp(.05f, 8.2f, v)) < .05f);
         snow.Sheet(50, 24, (u, v) => { float x = float.Lerp(-6.5f, 6.5f, u), z = -.05f - 5.2f * v, rim = Smooth(0, .12f, Min(u, 1 - u)) * Smooth(0, .25f, 1 - v); return L(x, z, (.06f + .07f * Maker.Wave(x * .7f, z * .7f, 2404) + .015f * Maker.Wave(x * 4, z * 4, 2405)) * rim - .05f * (1 - rim)); });
         // On the mats, on the wood, on the block.
         snow.Load(-6.9f, -3.9f, .30f, 2.62f, (x, z) => L(x, z).Y + 2.70f - .245f * z, .20f, 2398); snow.Load(Pile.X - 1.22f, Pile.X + 1.22f, Pile.Y - .27f, Pile.Y + .27f, (x, _) => L(x, Pile.Y).Y + 1.02f, .17f, 2399, null, .16f); foreach (int s in (int[])[-1, 1]) snow.Cap(new(s * 2.7f, 3.68f, 0), .24f, .12f, 5 + s, .22f);
@@ -321,6 +324,11 @@ internal static class ShutGate
         return (new House("pass-gate", (m, fine, _) => Build(m, fine), 18) { Plain = 26, Casts = 0b0111 }, snow.Done(.55f), drift.Done(.7f));
     });
     /// <summary>How much feet have pressed the snow before the gate, and how much of it the fire has left.</summary>
+    /// <summary>How high the snow lies on the land before the gate, for whatever stands on it.</summary>
+    internal static float Lies(float x, float z)
+    {
+        float u = (x + 8.6f) / 20.1f, v = (z - .05f) / 8.15f, rim = Smooth(0, .20f, Min(u, 1 - u)) * Smooth(0, .40f, 1 - v), wave = Maker.Wave(x * .8f, z * .8f, 2402); return (.045f + .14f * (1 - Trod(x, z)) * (1 + .6f * wave) + .018f * Maker.Wave(x * 4, z * 4, 2403)) * rim * Warm(x, z) - .07f * (1 - rim) - .10f * (1 - Warm(x, z));
+    }
     private static float Trod(float x, float z) { var p = new Vector2(x, z); float D(Vector2 a, Vector2 b) => Ground.SegmentFar(new(p.X, 0, p.Y), new(a.X, 0, a.Y), new(b.X, 0, b.Y)); float d = Min(Min(D(Post, Fire + new Vector2(.7f, .4f)), D(Post, new(1.0f, 9))), Min(D(Post + new Vector2(.3f, .7f), new(2.6f, 2.4f)) , Min(D(new(2.6f, 2.4f), Pile + new Vector2(0, 1.05f)), D(Fire + new Vector2(-.7f, 0), new(-5.3f, 1.55f))))); return 1 - Smooth(.38f, .95f, d + .22f * Maker.Wave(x * 1.7f, z * 1.7f, 2406)); }
     private static float Warm(float x, float z) => Smooth(.25f, 1.0f, Vector2.Distance(new(x, z), Fire) + .22f * Maker.Wave(x * 2.4f, z * 2.4f, 2407));
     public static IEnumerable<Action> Parts() { yield return () => { while (Made.Value.Gate.Ahead()) { } }; yield return () => { foreach (var h in (House[])[LeafSouth, LeafNorth, Seal, Shaft, Wound, Hangs, Bar]) while (h.Ahead()) { } }; foreach (var part in Folk.People.Ahead(("kurobei", Folk.Likeness.Kind.Out, false))) yield return part; }

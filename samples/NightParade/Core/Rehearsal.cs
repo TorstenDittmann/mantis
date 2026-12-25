@@ -30,9 +30,6 @@ public sealed partial class ProjectGame
         ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
-        ("place:terraces@9", false, [20]),
-        ("place:bamboo@9", false, [20]),
-        ("place:graves@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
@@ -42,11 +39,20 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
+        ("place:terraces@9", false, [20]),
+        ("place:bamboo@9", false, [20]),
+        ("place:graves@9", false, [20]),
+        ("hermit:tidy@16", false, [20]),
+        ("hermit:door@21", false, [20]),
+        ("at:-745,363,280@16", false, [20]),
         ("hunt:roads:forty@8", true, [700]),
         ("hunt:roads:marsh@17.6", true, [20]),
         ("hunt:bath:pool@17.6", true, [120, 200]),
+        ("left:gate@17", false, [20]),
+        ("left:shed@15", false, [20]),
         ("hunt:bath:knock@21.8", true, [60, 330]),
-        ("place:amagaura@15", false, [20]),
+        ("at:36,-57.5,90@11", false, [20]),
+         ("place:amagaura@15", false, [20]),
         ("skiff:wet@15", false, [20]),
         ("ferry:deep@19.8", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
@@ -102,7 +108,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 124, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 121, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {
