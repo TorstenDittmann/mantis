@@ -51,12 +51,12 @@ internal sealed class Beans
                 break;
             case BeanMood.Creeps:
                 // A few steps, a wash, a few steps. It stops where the shadow of the hunter would lie if the sun stood before him.
-                Wash(w, 30, far); if (moved > .02f || sees) { Hush(w); break; }
+                Wash(w, 34, far); if (moved > .02f || sees) { Hush(w); break; }
                 var goal = h.Feet + Scale(h.Ahead, -1.25f) + Scale(Right(h.Ahead), .35f); float gap = Far(goal, Feet);
                 if (Ticks % 60 > 18) Feet = Ground.On(Feet + Scale(Unit(Flat(goal - Feet)), MathF.Min(gap, 2.1f / 60))); if (gap < .08f) { Go(BeanMood.Counts); _turned = 0; }
                 break;
             case BeanMood.Counts:
-                Ahead = Unit(Flat(h.Feet - Feet)); Wash(w, 40, far); if (Ticks == 45) w.Speak("“Two hundred and six,” whispers somebody behind you. “Two hundred and seven.”", 260);
+                Ahead = Unit(Flat(h.Feet - Feet)); Wash(w, 34, far); if (Ticks == 45) w.Speak("“Two hundred and six,” whispers somebody behind you. “Two hundred and seven.”", 260);
                 if (_turned > .042f || moved > .03f || h.JustSwung) { _roll = Unit(Flat(Feet - h.Feet)); w.Cue("cloth", Feet, .8f); w.Cue("wood", Feet, .8f); w.Cue("beans-fall", Feet, 1); w.Tell("Too quick.", 150); Go(BeanMood.Rolls); break; }
                 if (Dot(h.Ahead, Unit(to)) > .60f) { w.Facts["beans"] = "seen"; w.Facts["beans.at"] = string.Create(CultureInfo.InvariantCulture, $"{Feet.X:F2},{Feet.Z:F2}"); Go(BeanMood.Seen); }
                 else if (Ticks > 900) Hush(w);

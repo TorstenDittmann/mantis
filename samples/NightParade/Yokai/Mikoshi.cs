@@ -95,7 +95,7 @@ internal sealed class Mikoshi
         if (Gaze > .55f) by = .0078f * MathF.Min(1, (Gaze - .5f) * 3.2f); else if (Gaze is >= 0 and < .34f) by = -.0135f; else if (_away > 50) by = High > Child * 1.02f ? -.006f : 0;
         float high = High; High = Math.Clamp(High * (1 + by), .2f, Most); if (High > Peak) Peak = High; Bends = Mix(Bends, Math.Clamp((High - 3.2f) / 5.5f, 0, 1), .05f);
         // The cloth is heard whenever he is a quarter taller.
-        _step += MathF.Abs(High - high) / High; if (_step > .25f) { _step = 0; w.Cue(by > 0 ? "monk-grows" : "cloth", Feet + new Vector3(0, High * .6f, 0), MathF.Min(1.3f, .45f + High * .09f)); }
+        _step += MathF.Abs(High - high) / High; if (_step > .25f) { _step = 0; w.Cue(by > 0 ? "monk-grows" : "cloth", Feet + new Vector3(0, High * .6f, 0), MathF.Min(1.3f, .45f + High * .09f)); if (High > 4 && by > 0) w.Cue("trunk", Feet + new Vector3(0, High * .5f, 0), .25f + High * .04f); }
         if (High < Lost) { Go(MikoshiMood.Small); w.Facts["mikoshi"] = "over"; return; }
         // So high that the eyes tip over backwards, and you with them.
         _over = High > Most * .93f && Gaze > .5f && far < 10 ? _over + 1 : Math.Max(0, _over - 1);
