@@ -1,6 +1,6 @@
 **Shipping · Games export for the Xbox app on PC, 2026-12-24**
 
-`mantis export desktop --target xbox-pc` writes the Windows x64 build with `MicrosoftGame.config`, four logos made from `MantisIcon` and a script that packs it with Microsoft's `makepkg`. The [shipping guide](../shipping.md#xbox-app-on-pc) has the steps and the identity settings. This is for PCs. A console game needs ID@Xbox, a signed agreement and a drawing backend for the console's own Direct3D 12, which wgpu-native does not have.
+`mantis export desktop --target xbox-pc` writes the Windows x64 build with `MicrosoftGame.config`, four logos and a splash screen made from `MantisIcon`, and a script that packs it with Microsoft's `makepkg`. The [shipping guide](../shipping.md#xbox-app-on-pc) has the steps and the identity settings. This is for PCs. A console game needs ID@Xbox, a signed agreement and a drawing backend for the console's own Direct3D 12, which wgpu-native does not have.
 
 ```sh
 dotnet run tests/xbox-package-smoke.cs

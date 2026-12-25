@@ -1,6 +1,6 @@
 // What the arms of the player are made of: windproof cloth, leather, knitted wool and skin. A vertex keeps the place where it was sculpted, so that
 // patterns stay on it when the arm bends: x and z in the UV, y in the alpha of the color. Red is how open it is, green how it bends, blue what the sculptor painted.
-//   instance: x frost and snow, y wet, z how frozen a bare hand is, w blood
+//   instance: x frost and snow, y wet, z how frozen a bare hand is, or below 0 how much a glove lies in the man's own shadow, w blood
 mat3 frame(vec3 n, vec3 p, vec2 uv) {
     vec3 a = cross(dFdy(p), n), b = cross(n, dFdx(p)); vec2 ux = dFdx(uv), uy = dFdy(uv); float turn = dot(dFdx(p), a) < 0. ? -1. : 1.;
     vec3 t = a * ux.x + b * uy.x, d = a * ux.y + b * uy.y; float size = turn * inversesqrt(max(max(dot(t, t), dot(d, d)), 1e-24)); return mat3(t * size, d * size, n);
@@ -33,7 +33,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color = vec3(.085, .090, .098) * mix(.65, 1.3, light * .5) * mix(.45, 1.1, form.b) * mix(.8, 1.2, broad); rough = .95; color *= 1. + .9 * pow(1. - facing, 3.);
 #elif defined(MATERIAL_THREAD)
     // Waxed linen, dark from hands.
-    color = mix(vec3(.30, .235, .145), vec3(.13, .095, .058), clamp(broad * .9 + (1. - open) * .5, 0., 1.)) * mix(.7, 1.15, fine); rough = .62; bumped = n;
+    color = mix(vec3(.21, .145, .085), vec3(.11, .075, .045), clamp(broad * .9 + (1. - open) * .5, 0., 1.)) * mix(.7, 1.15, fine); rough = .62; bumped = n;
 #elif defined(MATERIAL_SKIN)
     // Red knuckles, pale hollows, and in the cold first red and then white and blue.
     hollow *= .45; float ice = clamp(i.instance.z, 0., 1.), nail = step(.5, paint), red = nail > .5 ? .25 : paint / .45; vec3 pale = vec3(.520, .335, .250), warm = vec3(.500, .225, .165);
@@ -52,10 +52,10 @@ void surface(inout Surface s, SurfaceInput i) {
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.62, .36, .30), vec3(.66, .56, .46), smoothstep(.80, .92, t)); color = mix(color, vec3(.40, .27, .36), ice * .6); color *= mix(.8, 1., fine); rough = .30; bumped = normalize(mix(bumped, n, .8)); }
 #else
     // Oiled leather, black in its folds, worn to the hide on the palm and along the seams.
-    float worn = clamp(paint * (.35 + .9 * smoothstep(.35, .7, fine * .5 + broad * .5)) + smoothstep(.2, .8, edge + (fine - .5) * .6) * .75, 0., 1.); color = mix(vec3(.058, .030, .016), vec3(.118, .062, .030), broad) * mix(.55, 1.25, light * .45); color = mix(color, vec3(.225, .135, .072) * mix(.7, 1.15, form.b), worn * .75); color *= mix(1., .42, hollow) * mix(.70, 1.08, form.b);
-    rough = mix(.60, .80, worn) + .20 * (.5 - form.b) + .14 * (fine - .5);
+    float worn = clamp(paint * (.35 + .9 * smoothstep(.35, .7, fine * .5 + broad * .5)) + smoothstep(.2, .8, edge + (fine - .5) * .6) * .75, 0., 1.); color = mix(vec3(.050, .024, .013), vec3(.096, .045, .023), broad) * mix(.55, 1.25, light * .45); color = mix(color, vec3(.140, .070, .037) * mix(.7, 1.15, form.b), worn * .75); color *= mix(1., .42, hollow) * mix(.70, 1.08, form.b);
+    rough = mix(.68, .84, worn) + .20 * (.5 - form.b) + .14 * (fine - .5);
 #endif
-    color *= dye.rgb;
+    color *= dye.rgb * (1. + clamp(i.instance.z, -1., 0.));
     float blood = clamp(i.instance.w, 0., 1.); if (blood > 0.) { float lies = smoothstep(1.02 - blood * .75, 1.08 - blood * .75, broad * .55 + fine * .55 + .15 * paint); color = mix(color, vec3(.075, .004, .003), lies * .9); rough = mix(rough, .30, lies * .8); }
     float wet = clamp(i.instance.y, 0., 1.); color *= 1. - .4 * wet; rough = mix(rough, .30, wet * .6);
     // Snow sticks to the weave and packs into folds, thickest on what looks up.
