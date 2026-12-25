@@ -33,7 +33,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         float broad = Range.Noise(x / 34 + 3, z / 52) * .75f + Range.Noise(x / 9, z / 13) * .25f; return broad - .30f * Smooth(6, 0, up) + (x > 30 ? .10f : -.10f) * Smooth(3, 14, up) > .45f;
     }
 
-    public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice"), .. CampLook.Packs];
+    public override string[] Packs => ["c08", "land", Matter.Pack("slate"), Matter.Pack("sandstone"), Matter.Pack("glacier"), Matter.Pack("clearice"), .. Bagfuls.Packs];
     public override Beat[] Beats { get; } =
     [
         new("landing", new(Ski.X + 3, 0, Ski.Y + 6), 0, Landing, "city.rampart"),

@@ -7,7 +7,7 @@ namespace MantisProject;
 internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The city, the pass, the camp. 26 January 1931")
 {
     public override Air Air => new() { SunHeight = 1, SunWay = 203, Dark = .25f, Wind = new(9, 4), Gusts = .5f, Drift = .3f, Cloud = .12f, Cold = -36 };
-    public override string[] Packs => [.. DeepFinish.Packs, "c08", "land", Matter.Pack("glacier"), Matter.Pack("clearice"), .. Cockpit.Packs, .. CampLook.Packs];
+    public override string[] Packs => [.. DeepFinish.Packs, "c08", "land", Matter.Pack("glacier"), Matter.Pack("clearice"), .. Cockpit.Packs, .. Bagfuls.Packs];
 
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);

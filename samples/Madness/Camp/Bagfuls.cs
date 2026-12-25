@@ -13,6 +13,8 @@ namespace MantisProject;
 /// <param name="evening">Hours later, in chapter 14.</param>
 internal sealed class Bagfuls(Vector2 ski, bool evening = false) : Place
 {
+    /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when they lie there.</summary>
+    public static string[] Packs => ["c03", .. ((string[])["blanket", "rope", "pine", "gunsteel", "leather", "brass", "canvas"]).Select(Matter.Pack)];
     /// <summary>What it is called in the facts of the story, where it lies from the plane, and how high the hand takes it.</summary>
     public static readonly (string Id, Vector3 At)[] Things = [("rifle", new(3.80f, .42f, 2.5f)), ("rounds", new(4.60f, .10f, 2.95f)), ("flares", new(5.30f, .10f, 3.35f)), ("dynamite", new(5.95f, .20f, 4)), ("furs", new(2.80f, .20f, 3.05f))];
     /// <summary>Where one takes hold of a thing.</summary>
