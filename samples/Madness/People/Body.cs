@@ -87,7 +87,7 @@ internal sealed class Body
 
     public Body(string id)
     {
-        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")]; var head = Stock.Core.Rig("people_own_" + Outfit.Of(id).Face);
+        Id = id; _rig = new(Wardrobe.Sketch, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[Wardrobe.Sketch.Morphs.Count]; _brow = Wardrobe.Sketch.FindMorph("browInnerUp"); _load = Outfit.Of(id).Pack == null ? [] : [Wardrobe.Sketch.FindMorph("swing"), Wardrobe.Sketch.FindMorph("heave"), Wardrobe.Sketch.FindMorph("kick")]; var head = Wardrobe.Skull(Outfit.Of(id).Face);
         _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }

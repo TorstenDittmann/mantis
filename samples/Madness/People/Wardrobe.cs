@@ -69,6 +69,19 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
     };
     public static IEnumerable<string> Names => All.Keys;
 
+    // Who appears in a chapter. Heads and their skins are in memory only where somebody has them, and Art/play.cs and Art/rehearse.cs say when a name is missing.
+    private static readonly string[][] Casts =
+    [
+        ["dyer", "pabodie", "lake", "gedney", "danforth", "sailor-0", "sailor-1", "sailor-2", "sailor-3", "sailor-4", "sailor-5"], ["dyer", "pabodie", "lake", "atwood", "moulton"], ["gedney", "lake", "moulton", "atwood", "fowler", "carroll", "orrendorf", "mills", "danforth"],
+        ["gedney", "lake-table", "lake", "atwood", "moulton", "carroll"], ["dyer", "danforth", "pabodie", "ropes", "mctighe", "sherman"],
+        ["dyer", "danforth", "ropes", "mctighe", "atwood", "mills", "boudreau", "orrendorf", "carroll", "fowler", "watkins", "moulton", "mechanic-2", "mechanic-3"],
+        ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth", "gedney"], ["lake", "gedney"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"],
+    ];
+    /// <summary>The groups of assets that the men of a chapter need.</summary>
+    public static IEnumerable<string> Packs(int chapter) => chapter < 1 || chapter > Casts.Length ? [] : Casts[chapter - 1].SelectMany(Groups).Distinct();
+    /// <summary>The groups that one man needs.</summary>
+    public static string[] Groups(string id) => Of(id) is var man && man.Head == "table" ? ["man-" + man.Face, "man-table"] : ["man-" + man.Face];
+
     /// <summary>What somebody wears. Whoever has no clothes of his own, such as a sailor or a mechanic, gets some that are always the same for his name.</summary>
     public static Outfit Of(string id)
     {
@@ -95,19 +108,10 @@ internal static class Wardrobe
     public static readonly Bone[] Rest = [.. Man.Bones];
     private static readonly Matrix4x4[] Bind = Worlds(Rest);
     private static readonly Dictionary<string, SurfaceMaps> Looks = Stock.Core.Scene("people_looks").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
+    /// <summary>A head from numbers: skin, eyes, teeth and brows on the bones of the neck.</summary>
+    public static SkinnedModel Skull(string face) => Stock.Of("man-" + face).Rig("people_own_" + face);
     // The skin of a face, from the group of that face.
     private static SurfaceMaps Portrait(string face) => Stock.Of("man-" + face).Scene("people_look_" + face).Primitives.First().Mesh.Maps!;
-
-    // Who appears in a chapter. Heads and their skins are in memory only where somebody has them, and Art/rehearse.cs says when a name is missing.
-    private static readonly string[][] Casts =
-    [
-        ["dyer", "pabodie", "lake", "gedney", "danforth", "sailor-0", "sailor-1", "sailor-2", "sailor-3", "sailor-4", "sailor-5"], ["dyer", "pabodie", "lake", "atwood", "moulton"], ["gedney", "lake", "moulton", "atwood", "fowler", "carroll", "orrendorf", "mills", "danforth"],
-        ["gedney", "lake-table", "lake", "atwood", "moulton", "carroll"], ["dyer", "danforth", "pabodie", "ropes", "mctighe", "sherman"],
-        ["dyer", "danforth", "ropes", "mctighe", "atwood", "mills", "boudreau", "orrendorf", "carroll", "fowler", "watkins", "moulton", "mechanic-2", "mechanic-3"],
-        ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"], ["lake", "gedney"], ["dyer", "danforth"], ["dyer", "danforth"], ["dyer", "danforth"],
-    ];
-    /// <summary>The groups of assets that the men of a chapter need.</summary>
-    public static IEnumerable<string> Packs(int chapter) => chapter < 1 || chapter > Casts.Length ? [] : Casts[chapter - 1].Select(Outfit.Of).SelectMany(o => o.Head == "table" ? new[] { "man-" + o.Face, "man-table" } : ["man-" + o.Face]).Distinct();
 
     private static readonly ConcurrentDictionary<string, WeakReference<SkinPart>> Cloths = [], Furs = [];
     // A man's models live as long as somebody shows them, and go with him.
@@ -468,11 +472,11 @@ internal static class Wardrobe
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); Making.Add(new(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator())); }
-        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
+        if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); var order = new Order(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator()); Making.Add(order); Stock.Passing(() => { order.Gone = true; order.Run?.Wait(); Making.Remove(order); }); /* Nobody of the last chapter is finished in the next one, where his head is not loaded. */ }
+        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (!first.Gone && first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
         Making.RemoveAt(0); var made = Done(first.Id, first.Hairs, first.Parts); return first.Id == id && first.Hairs == hairs ? made : null;
     }
-    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; }
+    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; public volatile bool Gone; }
     private static readonly List<Order> Making = [];
     private static SkinnedModel Done(string id, int hairs, List<SkinPart> parts)
     {
@@ -487,7 +491,7 @@ internal static class Wardrobe
     {
         int level = Math.Max(0, hairs - 1); var core = Stock.Core; var opaque = new MaterialState { Blend = MaterialBlend.Opaque };
         var cloth = Dress(man); SkinPart? Same(string name) => twin?.Parts.FirstOrDefault(p => p.Name == name); var fabric = Same("cloth") == null ? Cloth(man, level) : null; yield return 0; var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int step in Fur(man, hairs, furs)) yield return step;
-        var head = Stock.Of("man-" + man.Face).Rig("people_own_" + man.Face); var hair = man.Hair; float shade = man.Beard switch { Beard.None => .06f, Beard.Stubble => .34f, Beard.Moustache => .28f, Beard.Walrus => .34f, _ => .75f };
+        var head = Skull(man.Face); var hair = man.Hair; float shade = man.Beard switch { Beard.None => .06f, Beard.Stubble => .34f, Beard.Moustache => .28f, Beard.Walrus => .34f, _ => .75f };
         var skin = core.Surface("people_face").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.27f, .14f, .10f), ScatterDepth = .0024f }, opaque).With("look", new Vector4(man.Skin, 1)).With("beard", new Vector4(hair * .7f, shade)).With("portrait", Portrait(man.Face).BaseColor!).With("relief", Portrait(man.Face).MetallicRoughness!);
         SkinPart Of(string name) => Join(name, (head, name)); parts.Add(Same("cloth") ?? With(level == 0 ? Around(fabric!, Of("skin").Mesh) : fabric!, cloth)); yield return 0;
         {
