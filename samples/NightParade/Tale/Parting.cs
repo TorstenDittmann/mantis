@@ -37,7 +37,7 @@ internal sealed class Parting : Hunt
         private static IReadOnlyList<Vector3> Way(int road) => road == 4 ? Pass_.Value : road == 3 ? Coast_.Value : Isle.Beds.ElementAt(road);
         public float Long { get { float s = 0; for (int i = 1; i < Road.Count; i++) s += Far(Road[i - 1], Road[i]); return s; } }
         /// <summary>Metres along his road, how long he has stood and waited, and how long somebody has walked beside him.</summary>
-        public float S; public int Waited, Beside, Behind; public bool Goes, Gone, Left; public float Pace = 1.45f, Went;
+        public float S; public int Waited, Beside, Behind; public bool Goes, Gone, Left; public float Pace = 1.45f, Went, Bends; public Vector3 Faced;
         /// <summary>The cushion in the shop: he looks out into the street.</summary>
         public Vector3 Seat { get { var (h, at) = Homes.Momiji.Tea; return at.On(shop * Townhouse.Ken - h.X + seat, Townhouse.Raised + .05f, h.Z - back); } }
         public Vector3 Along(float s)
@@ -113,7 +113,7 @@ internal sealed class Parting : Hunt
     {
         var n = Of(w); var m = coast ? n.Genpachi : n.Tokuji; n.With = m.Id; n.Other(m).Gone |= n.Other(m).S == 0;
         if (m.S < from - 20 || Far(m.Body.Feet, w.Hunter.Feet) > 200) { m.S = Math.Clamp(m.Of(w.Hunter.Feet) + 3, from, to); m.Body.Feet = m.Body.Before = m.Along(m.S); m.Body.Ahead = Unit(Flat(m.Along(m.S + 2) - m.Body.Feet)); }
-        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Body.Bow = 0; if (coast && m.S > Drops + 40) n.Fall = 1; return m;
+        m.Goes = true; m.Gone = false; m.Pace = 2.9f; m.Body.Sits = false; m.Body.Does = Folk.Work.None; m.Bends = m.Body.Bow = 0; if (coast && m.S > Drops + 40) n.Fall = 1; return m;
     }
     /// <summary>He stands still and looks at something, for so many ticks.</summary>
     private static Func<bool> Stands(Man m, Func<Vector3> at, int ticks) { m.Goes = false; int t = 0; return () => { m.Body.Goal = null; m.Body.Look = at(); if (++t < ticks) return false; m.Goes = true; return true; }; }
@@ -159,8 +159,8 @@ internal sealed class Parting : Hunt
         w.Speak("“How many did you count?” says Tokuji, and does not look at you.", 300); n.Ask = true; t = 0;
         yield return () => w.Fact("roads.count") != "" || Far(w.Hunter.Feet, m.Body.Feet) > 16 || ++t > 1500;
         n.Ask = false; string said = w.Fact("roads.count"); if (said == "") w.Facts["roads.count"] = said = "silent"; m.Body.Look = w.Hunter.Feet; t = 0;
-        w.Speak(said switch { "forty" => "“Good,” says Tokuji. “Good.”", "more" => "“It was forty in the spring,” says Tokuji.", _ => "He nods, as if you had said it." }, 240); if (said == "silent") m.Body.Bow = .25f;
-        yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 200; }; m.Body.Bow = 0; w.Dog.Leave(); m.Goes = true;
+        w.Speak(said switch { "forty" => "“Good,” says Tokuji. “Good.”", "more" => "“It was forty in the spring,” says Tokuji.", _ => "He nods, as if you had said it." }, 240); if (said == "silent") m.Bends = .25f;
+        yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 200; }; m.Bends = 0; w.Dog.Leave(); m.Goes = true;
     }
 
     private static IEnumerable<Func<bool>> Down(ProjectGame w)
@@ -175,8 +175,8 @@ internal sealed class Parting : Hunt
             "forty" => "“Nobody here asks how many,” says Tokuji. “That is why I asked you.”",
             "more" => "“Say it in the bath,” says Tokuji. “They do not believe me.”",
             _ => "He bows to you, lower than one bows to a hunter."
-        }, 330); if (w.Fact("roads.count") == "silent") m.Body.Bow = .7f;
-        t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 260; }; m.Body.Bow = 0; w.Facts["roads.end"] = "yunomori"; w.Finish(Verdict.None); m.Goes = true;
+        }, 330); if (w.Fact("roads.count") == "silent") m.Bends = .7f;
+        t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 260; }; m.Bends = 0; w.Facts["roads.end"] = "yunomori"; w.Finish(Verdict.None); m.Goes = true;
     }
 
     // ---------------------------------------------------------------- the road to the coast
@@ -186,7 +186,7 @@ internal sealed class Parting : Hunt
         if (w.Fact("roads.first") != "genpachi") yield break; var m = Sets(w, Last, Still - 80, true);
         yield return () => m.S > Loud; if (m.S < Loud + 40) w.Speak("“My wife talks all day,” says Genpachi, much too loudly. “I hear nothing!”", 300);
         // The gates of the foxes. He bows, and shouts at them as he shouts at everybody.
-        yield return () => m.S > Gates; if (m.S < Gates + 40) { yield return Stands(m, () => Shrine, 60); m.Body.Bow = .45f; yield return Stands(m, () => Shrine, 110); m.Body.Bow = 0; w.Speak("“They do not hear me either!” says Genpachi.", 220); }
+        yield return () => m.S > Gates; if (m.S < Gates + 40) { yield return Stands(m, () => Shrine, 60); m.Bends = .45f; yield return Stands(m, () => Shrine, 110); m.Bends = 0; w.Speak("“They do not hear me either!” says Genpachi.", 220); }
         // He holds out his hand for the first drops, and is glad about them. Why, one learns at the marsh.
         yield return () => m.S > Drops; if (m.S < Drops + 40) { yield return Stands(m, () => m.Body.Feet + Scale(m.Body.Ahead, 5) + new Vector3(0, 8, 0), 150); w.Speak("“There it is,” says Genpachi, and is glad.", 220); }
         // A dog whines behind a deaf man, and he turns his head. Then he looks at the sky for a long time.
@@ -227,7 +227,7 @@ internal sealed class Parting : Hunt
             // Out there it stops. Then it knocks once more, and it is no longer out there.
             w.Speak("“Hello?”", 120); yield return () => { m.Body.Look = Out(w, 40); return ++t > 260; }; w.Cue("hull-knock", Out(w, 9), 1.5f); w.Cue("whine", w.Dog.Mood == Dogs.Away ? Out(w, 9) : w.Dog.Feet, w.Dog.Mood == Dogs.Away ? 0 : .9f); t = 0; yield return () => { m.Body.Look = Out(w, 9); return ++t > 80; };
         }
-        else { if (how == "said") w.Speak("“What?” says Genpachi, and this time he whispers it.", 240); else m.Body.Bow = .22f; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 170; }; m.Body.Bow = 0; }
+        else { if (how == "said") w.Speak("“What?” says Genpachi, and this time he whispers it.", 240); else m.Bends = .22f; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 170; }; m.Bends = 0; }
         m.Goes = true; m.Pace = how == "called" ? 3.6f : 2.9f; yield return () => m.S > Still + 24;
     }
 
@@ -281,6 +281,7 @@ internal sealed class Parting : Hunt
         if (w.Fact("roads.sat") == "" && w.Hour > 18.6f && w.Fact("hunt.home") == "none") w.Facts["roads.sat"] = "1";
         bool sits = w.Running is not Parting && Sits(w);
         if (sits) foreach (var m in n.Men) { var b = m.Body; b.Sits = true; b.Feet = b.Before = m.Seat; b.Ahead = Wake.Across; b.Look = m == n.Tokuji ? Far(h.Feet, b.Feet) < 7 ? h.Feet : Wake.On(3, 0) : n.Ticks % 900 > 760 ? b.Feet + Scale(b.Ahead, 9) + new Vector3(0, 9, 0) : default; b.Does = m == n.Genpachi ? Folk.Work.Mends : Folk.Work.None; }
+        foreach (var m in n.Men) { m.Faced = m.Body.Ahead; m.Body.Bow += Math.Clamp((m.Bends - m.Body.Bow) * .07f, -.02f, .02f); }
         n.Sit = sits; if (sits || !n.Men.Any(m => m.Goes)) { if (w.Running is Parting) foreach (var m in n.Men) m.Body.Tick(); return; }
         foreach (var m in n.Men)
         {
@@ -373,9 +374,9 @@ internal sealed class Parting : Hunt
         var n = Of(w); if (!n.Sit && w.Running is not Parting && w.Fact("roads.first") == "") return;
         foreach (var m in n.Men)
         {
-            if (m.Gone || !n.Sit && !m.Goes && w.Running is not Parting || !canvas.Sees(m.Body.Feet, 2, 120)) continue; WakePicture.Body(canvas, m.Body, w); float turn = MathF.Atan2(m.Body.Ahead.X, m.Body.Ahead.Z); bool parcel = m == n.Tokuji;
+            if (m.Gone || !n.Sit && !m.Goes && w.Running is not Parting || !canvas.Sees(m.Body.Feet, 2, 120)) continue; WakePicture.Body(canvas, m.Body, w); var faces = m.Faced == default ? m.Body.Ahead : Unit(Mix(m.Faced, m.Body.Ahead, canvas.Blend)); float turn = MathF.Atan2(faces.X, faces.Z); bool parcel = m == n.Tokuji;
             if (n.Sit) { if (parcel) Box.Draw(canvas, Matrix4x4.CreateRotationY(turn + .25f) * Matrix4x4.CreateTranslation(Parcel(m) - new Vector3(0, .13f, 0))); }
-            else { var held = Folk.People.Held(m.Id); (parcel ? Box : Bundle).Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(held.Translation - new Vector3(0, parcel ? .10f : 0, 0) + Scale(m.Body.Ahead, .06f)), moves: true); }
+            else { var held = Folk.People.Held(m.Id); (parcel ? Box : Bundle).Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(held.Translation - new Vector3(0, parcel ? .10f : 0, 0) + Scale(faces, .06f)), moves: true); }
         }
     }
 
