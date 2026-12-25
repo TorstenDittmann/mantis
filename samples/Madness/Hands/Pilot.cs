@@ -5,7 +5,7 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>The one who plays by himself on foot. He follows the goals, and the tests of the game follow him.</summary>
-internal sealed partial class Walk
+internal partial class Walk
 {
     /// <summary>Turn the eyes toward a point as fast as a calm player does.</summary>
     public static PlayerCommand Toward(World world, Vector3 at)
