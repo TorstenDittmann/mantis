@@ -499,14 +499,15 @@ internal static class Wardrobe
     /// <summary>Dress everybody whom the chapter begins with as he looks from some metres away, and the player himself, while the chapter loads. Who comes close is made then, see <see cref="Ask"/>.</summary>
     public static IEnumerable<float> Load(World world)
     {
-        _dressed = []; string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
+        // Who begins the same chapter once more, after a fall or from the title, finds the men dressed.
+        if (_for != world.Chapter.Number) (_for, _dressed) = (world.Chapter.Number, []); string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
         var all = men.SelectMany(m => new[] { (Man: m, Level: 2), (Man: m, Level: 3) }).Append((Man: self, Level: Self)).Where(m => m.Man != "elder").ToArray(); var made = new SkinnedModel[all.Length];
         if (!MantisProject.Work.Alone) foreach (float done in MantisProject.Work.Steps(all, m => m.Level == Self ? Below(m.Man) : Cut(m.Man, m.Level), made)) yield return done;
-        else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; while (!Here(id)) yield return (float)i / all.Length; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
+        else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; if (Kept(Heads, (id, level)) is { } known) { made[i] = known; continue; } while (!Here(id)) yield return (float)i / all.Length; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
         _dressed = made;
     }
     // Whom the chapter began with. They stay until the next one.
-    private static SkinnedModel[] _dressed = [];
+    private static SkinnedModel[] _dressed = []; private static int _for;
 
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
