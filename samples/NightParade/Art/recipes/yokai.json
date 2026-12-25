@@ -18,6 +18,7 @@
     },
     "yokai_lantern": { "source": "yokai/lantern.glsl" },
     "yokai_flame": { "source": "yokai/flame.glsl", "lighting": "unlit" },
+    "yokai_neck": { "source": "yokai/neck.glsl", "parameters": { "tone": [0.55, 0.352, 0.24, 1] } },
     "yokai_stream": {
       "source": "yokai/stream.glsl"
     },

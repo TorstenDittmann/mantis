@@ -56,12 +56,12 @@ internal static class Momiji
             _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker { At = at }; h.Shade(m); return (m, new()); });
         }
         private readonly float Round; private readonly House? _leaf, _leafDay, _leafNight, _behind, _hall; private readonly Vector3 _hinge, _gap; private readonly string _fact = ""; private float _open, _seen; private int _seed;
-        /// <summary>The door that somebody opens by a hand's breadth when one knocks: the fact "door.HOUSE" = "ajar". "open" pushes it wide.</summary>
+        /// <summary>The door that somebody opens by a hand's breadth when one knocks: the fact "door.HOUSE" = "ajar". "pinched" is as narrow as the neck in it, and "open" pushes it wide.</summary>
         private void Ajar(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
-            float wish = game.Fact(_fact) switch { "ajar" => .15f, "open" => .78f, _ => 0 }; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
+            float wish = game.Fact(_fact) switch { "ajar" => .15f, "pinched" => .09f, "open" => .78f, _ => 0 }; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
             _leaf!.Draw(canvas, at, RenderPass.Color, true); (lit ? _leafNight : _leafDay)!.Draw(canvas, at, RenderPass.Color, true, light: lit ? glow : 1); if (_open == 0) return;
-            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f) { _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); Somebody(canvas, game); } canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * .72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
+            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f && !Yokai.Otama.Sleeps(game)) { _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); Somebody(canvas, game); } canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * .72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
         }
         private static readonly string[] Neighbours = ["sada", "gonta", "wife", "jinbei", "otama"]; private string _voice = ""; private float _said;
         /// <summary>Whoever is not somewhere else just now looks through the gap.</summary>
@@ -132,8 +132,9 @@ internal static class Momiji
     {
         float far = Vector3.Distance(canvas.Eye, Zero); if (far > 620) return; bool lit = game.Hour is > 17.1f or < 5.7f, burn = game.Hour is > 16.8f or < 6.8f;
         float glow = Homestead.Glow(canvas);
-        foreach (var row in All.Value) row.Draw(canvas, game, lit, glow); Things(canvas, game, glow);
-        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); (burn ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, burn ? glow * .72f : 1); }
-        if (!burn) return; int n = 0; foreach (var p in lamps.OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .24f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1 }); }
+        // Late at night only the headman still has light.
+        bool sleeps = Yokai.Otama.Sleeps(game); foreach (var row in All.Value) row.Draw(canvas, game, lit && (!sleeps || Vector3.Distance(row.Middle, On(-19, 1.5f)) < 3), glow); Things(canvas, game, glow);
+        if (far > 160) return; var lamps = Lamps.Value; for (int i = 0; i < lamps.Length; i++) { float sway = .05f * Sin(canvas.Time * 1.3f + i * 2.1f); bool on = burn && (!sleeps || Vector3.Distance(lamps[i], On(-16, 0)) < 5); (on ? Burning : Lamp).Draw(canvas, Matrix4x4.CreateTranslation(0, -.44f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(Toward(1) + i) * Matrix4x4.CreateTranslation(lamps[i] + new Vector3(0, .44f, 0)), RenderPass.Color, true, i, on ? glow * .72f : 1); }
+        if (!burn) return; int n = 0; foreach (var p in lamps.Where(p => !sleeps || Vector3.Distance(p, On(-16, 0)) < 5).OrderBy(p => Vector3.DistanceSquared(p, canvas.Eye))) { if (n++ >= 9 || Vector3.Distance(p, canvas.Eye) > 60) break; float t = canvas.Time + p.X; canvas.Lights.Add(LocalLight.Point(p, new Vector3(1, .56f, .24f) * .24f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), 9, n <= 2) with { Scatter = .3f, Falloff = 1 }); }
     }
 }
