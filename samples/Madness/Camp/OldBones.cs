@@ -10,7 +10,7 @@ internal sealed class OldBones
 {
     internal enum Kind { Thigh, Rib, Joint, Coil, Shell, Plate, Jaw, Skull, Hoop, Cut }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999), _looks; private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
     public int Count => _pieces.Count;
 
@@ -30,7 +30,7 @@ internal sealed class OldBones
                 // A shaft with a slight bend, a head on a neck, and two rolls at the knee.
                 var bone = Sculpture.Union(.07f, Sculpture.Path([new(-.36f, 0, 0), new(-.05f, .025f, .01f), new(.36f, 0, 0)], [.062f, .044f, .064f], .02f), Ball(new(-.42f, .045f, .075f), .072f), Ball(new(-.40f, -.02f, -.045f), .062f), Ball(new(.42f, -.01f, .055f), .072f), Ball(new(.42f, -.01f, -.055f), .068f)).Rough(.006f, .05f, 2, 5);
                 // One was cut through, as clean as a cheese by a wire.
-                return kind == Kind.Cut ? bone.Carve(Sculpture.Box(new(1, 1, 1)).Turn(Turn(Vector3.UnitZ, .34f)).Move(new(.60f, 0, 0))).Carve(Bar(new(-.2f, 0, 0), new(.4f, 0, 0), .022f)) : bone;
+                return kind == Kind.Cut ? bone.Carve(Sculpture.Box(new(1, 1, 1)).Turn(Turn(Vector3.UnitZ, .34f)).Move(new(.60f, 0, 0))).Carve(Bar(new(-.15f, .020f, .005f), new(.30f, .003f, .004f), .020f)) : bone;
             case Kind.Rib: return Sculpture.Path([new(-.48f, -.10f, 0), new(-.36f, .06f, .01f), new(-.10f, .17f, .02f), new(.20f, .14f, .01f), new(.48f, -.08f, 0)], [.040f, .026f, .024f, .022f, .014f], .03f).Stretch(new(1, 1, 1.5f)).Rough(.004f, .05f, 2, 6);
             case Kind.Joint:
                 var joint = Sculpture.Cylinder(.24f, .30f, .05f).Turn(Turn(Vector3.UnitZ, MathF.PI / 2)).Carve(Sculpture.Torus(.30f, .075f).Turn(Turn(Vector3.UnitZ, MathF.PI / 2)), .06f);
@@ -73,7 +73,7 @@ internal sealed class OldBones
     public void Draw(Scene scene, in Sight sight)
     {
         // What lies close is drawn with all its pores, and what is far away in the dark not at all.
-        if (Vector3.DistanceSquared(_from, sight.Eye) > .6f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Where(p => Meshes.ContainsKey(p.Kind)).Select(p => (p, Far: Vector3.Distance(p.Place, eye) - p.Size)).Where(p => p.Far < 9 + p.p.Size * 45).GroupBy(p => (p.p.Kind, p.Far < 1 + p.p.Size * 2.5f ? 0 : p.Far < 2.5f + p.p.Size * 5 ? 1 : 2))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
-        foreach (var ((kind, level), list) in _shown) scene.Batches.Add(new(Meshes[kind][level], list) { Id = $"bones-{kind}" });
+        if (Vector3.DistanceSquared(_from, sight.Eye) > .6f || Vector3.Dot(_looks, sight.Forward) < .97f) { _from = sight.Eye; _looks = sight.Forward; var eye = sight.Eye; var ahead = _looks; _shown.Clear(); foreach (var group in _pieces.Where(p => Meshes.ContainsKey(p.Kind)).Select(p => (p, Far: Vector3.Distance(p.Place, eye) - p.Size)).Where(p => p.Far < 9 + p.p.Size * 45 && Drips.Shows(p.p.Place - eye, ahead, p.p.Size)).GroupBy(p => (p.p.Kind, (p.Far < 1 + p.p.Size * 2.5f ? 0 : p.Far < 2.5f + p.p.Size * 5 ? 1 : 2) + (p.Far < 1.5f + p.p.Size * 7 ? 0 : 3)))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
+        foreach (var ((kind, level), list) in _shown) scene.Batches.Add(new(Meshes[kind][level % 3], list) { Id = $"bones-{kind}", Passes = level < 3 ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color });
     }
 }

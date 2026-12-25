@@ -47,7 +47,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         Below(w); w.Hero.Feet = Hollow.At(0, 4.4f, 0); w.Be(new Rope(Hollow.At(0, 8.4f, 0), 8.2f, Hollow.Foot, new(.1f, 0, .05f)), cut: true); w.Hero.Pitch = .95f; w.Rest(); w.Play("wonder", .3f); yield return w.Walking(); w.Speak(Lines03.Dark); yield return w.Hush();
         // From here on nobody tells him where to look.
         var hollow = Hollow.Of(w); w.Aim("See how far it goes", handle: "gate-first"); yield return () => hollow.Gates[0].Open; w.Speak(Lines03.Bones);
-        w.Level.Add(new("cut", Hollow.Cut, "Pick it up", x => { hollow.CutLies = false; x.Know("cave.cut"); x.Be(new Examine(Hollow.Cut, (scene, at) => OldBones.One(scene, OldBones.Kind.Cut, Matrix4x4.CreateScale(.34f) * at), Vector3.UnitX, y => y.Speak(Lines03.Cut), .17f, "Look at it")); }) { Hold = .4f, Grip = "take" });
+        w.Level.Add(new("cut", Hollow.Cut, "Pick it up", x => { hollow.CutLies = false; x.Know("cave.cut"); x.Be(new Examine(Hollow.Cut, (scene, at) => OldBones.One(scene, OldBones.Kind.Cut, Matrix4x4.CreateTranslation(.09f, 0, 0) * Matrix4x4.CreateScale(.44f) * at * Matrix4x4.CreateTranslation(0, -.02f, 0)), new(.72f, .10f, .68f), y => y.Speak(Lines03.Cut), .26f, "Look at it")); }) { Hold = .4f, Grip = "take" });
         w.Level.Add(new("prints", Hollow.Slab + new Vector3(0, .1f, 0), "Wipe the slab", x => x.Know("cave.prints")) { Hold = 1.4f, Grip = "wipe" });
         w.Aim("See how far it goes", handle: "cut"); var low = Hollow.At(-11.3f, 0, -23.4f); yield return () => w.Facts.Contains("cave.cut") && w.Role is Walk || w.Near(low, 2.2f)(); w.Aim("See how far it goes", low); yield return () => w.Near(low, 2.2f)() && w.Role is Walk;
     }
@@ -55,8 +55,11 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
     {
         Below(w); var hollow = Hollow.Of(w); w.Play("wonder", .5f); w.Aim("See how far it goes", Hollow.At(-12.8f, 0, -37.6f), null, Hollow.In[4], Hollow.In[5], Hollow.In[6]); yield return w.Near(Hollow.At(-12.8f, 0, -37.6f), 1.8f);
         // The floor is clean here. Everything that ever died lies around it, and nothing on it.
-        w.Play("wrong", .5f); w.Rest(); yield return w.After(3); w.Speak(Lines03.Echo); yield return w.Hush();
-        w.Level.Add(new("star", Hollow.Star, "Lift the green stone", x => { hollow.StarLies = false; x.Be(new Examine(Hollow.Star, (scene, at) => Treasure.Draw(scene, Treasure.Star, Matrix4x4.CreateRotationX(-.5f) * at, true), new(0, -.88f, .48f), y => y.Speak(Lines03.Star), .13f, "Look at it")); }) { Hold = .6f, Grip = "take", Fine = true }); w.Aim("Look at what lies in the middle", handle: "star"); yield return w.Done("star"); yield return () => w.Role is Walk; yield return w.Hush();
+        w.Play("wrong", .5f); w.Speak(Lines03.Echo); w.Aim("Look at what lies in the middle", Hollow.Star); yield return () => w.Talk.Now?.Id == "c03.echo.2" || w.Talk.Hushed; w.Rest(); yield return w.After(1);
+        // What answers him is heard in the dark. Each knock on the torch gives him a glimpse, and the third brings it back.
+        w.Say("click", w.Hero.Eye, who: "hero"); int from = w.Tick, knocks = 0, glimpse = 0; bool mine = false; yield return () => { int age = w.Tick - from; if (w.Hero.Lit && !mine && age > 20) { knocks++; glimpse = 6; } if (age == 200) w.Aim("Get the light back"); if (age is 330 or 372 or 400) { glimpse = 5; w.Say("click", w.Hero.Eye, who: "hero"); } w.Hero.Lit = mine = glimpse-- > 0 || age is > 4 and < 8 or > 13 and < 15; return knocks > 2 && age > 150 || age > 420; };
+        w.Say("click", w.Hero.Eye, who: "hero"); w.Hero.Lit = true; w.Rest(); yield return w.Hush();
+        w.Level.Add(new("star", Hollow.Star, "Lift the green stone", x => { hollow.StarLies = false; x.Be(new Examine(Hollow.Star, (scene, at) => Treasure.Draw(scene, Treasure.Star, Matrix4x4.CreateRotationX(-.5f) * at, true), new(0, .88f, -.48f), y => y.Speak(Lines03.Star), .13f, "Look at it")); }) { Hold = .6f, Grip = "take", Fine = true }); w.Aim("Look at what lies in the middle", handle: "star"); yield return w.Done("star"); yield return () => w.Role is Walk; yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> InIce(World w)
     {

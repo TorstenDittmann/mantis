@@ -10,7 +10,7 @@ internal sealed class Drips
 {
     internal enum Kind { Pillar, Slim, Twins, Icicle, Cluster, Curtain, Straw, Candle, Block }
     private readonly record struct Piece(Kind Kind, Matrix4x4 At, Vector3 Place, float Size, Vector4 Tone, int Id);
-    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999); private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
+    private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999), _looks; private readonly Dictionary<(Kind, int), Instance[]> _shown = []; private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
 
     /// <summary>Place one. Pillars and candles stand on their foot, and everything else hangs from its root. Models are one metre high, and a pillar is .2 metres wide at its waist.</summary>
     public void Put(Kind kind, Vector3 at, float turn, float high, float wide, float pale = 1, int id = -1)
@@ -62,7 +62,10 @@ internal sealed class Drips
     public void Loose(Scene scene, List<Instance> blocks) { if (Meshes.TryGetValue(Kind.Block, out var mesh)) scene.Batches.Add(new(mesh[2], [.. blocks]) { Id = "drips-loose" }); }
     public void Draw(Scene scene, in Sight sight)
     {
-        if (Vector3.DistanceSquared(_from, sight.Eye) > .8f) { _from = sight.Eye; var eye = sight.Eye; _shown.Clear(); foreach (var group in _pieces.Select(p => (p, Far: Vector3.Distance(p.Place, eye))).Where(p => p.Far < 12 + p.p.Size * 14).GroupBy(p => (p.p.Kind, p.Far < .8f + p.p.Size * .9f ? 0 : p.Far < 3 + p.p.Size * 1.5f ? 1 : 2))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
-        foreach (var ((kind, level), list) in _shown) if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(mesh[level], list) { Id = $"drips-{kind}" });
+        // Nothing that is behind him, and only what is close or big throws a shadow into the light of his torch.
+        if (Vector3.DistanceSquared(_from, sight.Eye) > .8f || Vector3.Dot(_looks, sight.Forward) < .97f) { _from = sight.Eye; _looks = sight.Forward; var eye = sight.Eye; var ahead = _looks; _shown.Clear(); foreach (var group in _pieces.Select(p => (p, Far: Vector3.Distance(p.Place, eye))).Where(p => p.Far < 12 + p.p.Size * 14 && Shows(p.p.Place - eye, ahead, p.p.Size)).GroupBy(p => (p.p.Kind, (p.Far < .8f + p.p.Size * .9f ? 0 : p.Far < 3 + p.p.Size * 1.5f ? 1 : 2) + (p.Far < 3 + p.p.Size * 4 ? 0 : 3)))) _shown[group.Key] = [.. group.Select(p => new Instance(p.p.At, p.p.Tone))]; }
+        foreach (var ((kind, level), list) in _shown) if (Meshes.TryGetValue(kind, out var mesh)) scene.Batches.Add(new(mesh[level % 3], list) { Id = $"drips-{kind}", Passes = level < 3 ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color });
     }
+    /// <summary>Whether something this big can still be seen, or throw its shadow into the picture, by whoever looks ahead.</summary>
+    public static bool Shows(Vector3 way, Vector3 ahead, float size) => way.LengthSquared() < (1.5f + size) * (1.5f + size) || Vector3.Dot(way, ahead) > way.Length() * .15f - size;
 }

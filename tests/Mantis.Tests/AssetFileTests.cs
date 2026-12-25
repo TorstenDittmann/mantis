@@ -229,6 +229,74 @@ public sealed class AssetFileTests : IDisposable
     }
 
     [Fact]
+    public void PressedTexturesTravelInPlaceOfTheirBlocks()
+    {
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out"), path = Path.Combine(assets, "Finishes", "brass.color.mtex");
+        PreparedTexture source;
+        using (var stream = File.OpenRead(path)) source = PreparedTexture.Load(stream);
+        byte[] pressed = [.. Enumerable.Range(0, 300).Select(i => (byte)(i * 7))];
+        using (var stream = File.Create(path)) new PreparedTexture(source.Width, source.Height, source.Role, source.Anisotropy, source.Chains) { Pressed = pressed }.Save(stream);
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        var encodings = JsonNode.Parse(folder.Index)!["files"]!.AsArray().Single(f => (string)f!["path"]! == "Finishes/brass.color.mtex")!["detail"]!["encodings"]!.AsArray();
+        // Only the BC blocks have another form. A phone still downloads its own.
+        Assert.Equal([true, null], encodings.Select(e => (bool?)e!["pressed"]));
+        Assert.Equal(pressed, folder.Content((string)encodings[0]!["file"]!));
+    }
+
+    [Fact]
+    public void ShadersShareTheirLinesAndNameTheirVariablesAlike()
+    {
+        static string Module(string extra, int from) => $$"""
+            var<private> shade: vec4<f32>;
+
+            fn light_u0028_vf3_u003b(n_{{from}}: ptr<function, vec3<f32>>, at_{{from}}: vec2<f32>) -> vec3<f32> {
+                var sum_{{from}}: vec3<f32>;
+
+            {{extra}}    let _e{{from + 1}} = (*n_{{from}});
+                let _e{{from + 2}} = at_{{from}};
+                sum_{{from}} = (_e{{from + 1}} * _e{{from + 2}}.x);
+                return sum_{{from}};
+            }
+
+            @fragment 
+            fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+                let _e{{from}} = position;
+                return _e{{from}};
+            }
+
+            """;
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        string Write(string name, string wgsl)
+        {
+            File.WriteAllText(Path.Combine(assets, name), new JsonObject { ["format"] = "test", ["wgsl"] = wgsl, ["glsl"] = "a_1 = 1;\n" }.ToJsonString(new() { WriteIndented = true }));
+            return name;
+        }
+        Write("one.surface", Module("", 10));
+        Write("town/two.surface", Module("", 700));
+        Write("three.screen", Module("    shade = vec4<f32>(1f);\n", 33));
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        AssetFiles.Mount(folder.Index, folder);
+        string Read(string name)
+        {
+            using var stream = Assets.Open(Bare, name)!;
+            return (string)JsonNode.Parse(stream)!["wgsl"]!;
+        }
+        Assert.Null(Assets.Open(Bare, "town/two.surface"));
+        folder.Groups.Add("town");
+        string one = Read("one.surface"), two = Read("town/two.surface"), three = Read("three.screen");
+        Assert.Contains("fn light_u0028_vf3_u003b(_0: ptr<function, vec3<f32>>, _1: vec2<f32>) -> vec3<f32> {\n    var _2: vec3<f32>;", one);
+        Assert.Contains("_2 = (_3 * _4.x);", one);
+        // The entry point keeps its names, and so does everything outside of functions.
+        Assert.Contains("fn main(@builtin(position) position: vec4<f32>)", one);
+        Assert.Equal(one[..one.IndexOf("@fragment")], two[..two.IndexOf("@fragment")]);
+        Assert.Contains("    shade = vec4<f32>(1f);\n", three);
+        Assert.Contains("_e33 = position", three);
+        var entries = JsonNode.Parse(folder.Index)!["files"]!.AsArray();
+        Assert.Single(entries, e => (string)e!["path"]! == AssetFiles.LinesPath);
+        Assert.InRange((int)entries.Single(e => (string)e!["path"]! == "town/two.surface")!["size"]!, 1, 40);
+    }
+
+    [Fact]
     public void AnEditRenamesOnlyTheFilesItChanged()
     {
         string assets = Project("Assets");
