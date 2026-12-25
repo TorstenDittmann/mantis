@@ -1,5 +1,5 @@
 <script lang="ts">
-  import media from "$lib/media.json";
+  import media from "#lib/media.json";
   import type { Report } from "./film";
 
   let { report, replay }: { report?: Report; replay: () => void } = $props();

@@ -6,34 +6,37 @@ namespace MantisProject;
 internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake's camp. 24 January 1931")
 {
     public override string Eyes => "gedney";
-    public override Air Air => new() { SunHeight = 6, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .7f, Cold = -28, Dark = .1f };
+    public override Air Air => new() { SunHeight = 6, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .35f, Cold = -28 };
+    /// <summary>Where Juno stands and does not pull.</summary>
+    private static readonly Vector3 Beside = Plan.Trail[0] + new Vector3(-1.5f, 0, -1.5f);
     public override string[] Packs => CampLook.Wide;
 
     public override Beat[] Beats { get; } =
     [
-        new("haul", Plan.Trail[0], .35f, Drag, "night.hauled"),
+        new("haul", Plan.Trail[0] + new Vector3(-.1f, 0, 2.8f), .12f, Drag, "night.hauled"),
         new("table", new(-13, 0, -13), 0, Knife, "night.cut"),
         new("walls", new(20, 0, -2), 2, Build, "night.walls"),
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Biscuit(new Biscuit.Left(Plan.Trail[0] + new Vector3(-1.70f, .012f, 1.22f), .8f, false, Biscuit.Broken)), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    private LastLoad.Waiting _waiting = new();
+    public override Place[] Places() => [new CampGround(), _waiting = new(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Biscuit(new Biscuit.Left(Beside + new Vector3(.30f, .012f, .78f), .8f, false, Biscuit.Broken)), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     private static Vector3 Cutter(World w) => w.Level.On(Plan.Lab.X - .98f, Plan.Lab.Z - .1f) + new Vector3(0, .3f, 0);
     private static Vector3 Writer(World w) => w.Level.On(Plan.Lab.X - .95f, Plan.Lab.Z + 1.25f);
     public override void Set(World world)
     {
         // Both stand at once where they work, so that nobody has to jump there. Lake stands on his case.
         world.Bring(new Person("lake", Cutter(world), 1.57f)); world.Bring(new Person("atwood", Writer(world), 1.35f)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
-        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(Plan.Trail[0].X - 2, Plan.Trail[0].Z + 2), .35f)); else Row(world);
+        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(Beside.X, Beside.Z), 1.7f)); else Row(world);
     }
     /// <summary>The eight that lie behind the tent. They are there as soon as the last load is home.</summary>
     private static void Row(World w) { for (int i = 0; i < 8; i++) if (w.Find<OldOne>($"old-{i}") == null && (i != 4 || !w.Facts.Contains("night.seven"))) w.Bring(new OldOne($"old-{i}", w.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen")); }
     private static IEnumerable<Func<bool>> Drag(World w)
     {
-        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); yield return w.Hush();
+        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray(); var haul = new LastLoad(way); haul.Ready(w, w.Level.On(Plan.Trail[0].X, Plan.Trail[0].Z)); var waiting = ((LastNight)w.Chapter)._waiting; waiting.Haul = haul; w.Speak(Lines04.Dogs); yield return w.Hush();
         // He breaks his biscuit with her, as on every day. Today she looks past it at the sledge.
-        var juno = w.Find<Dog>("juno"); if (juno != null) { w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Break your biscuit with Juno", x => x.Know(Biscuit.Broken)) { Hold = .8f, Reach = 2.6f, Grip = "take" }); w.Aim("Get Juno to pull", handle: "juno"); yield return w.Done("juno"); juno.Act("sniff"); yield return w.After(1.6f); juno.Watch = w.Hero.Feet; juno.Act("fear"); } w.Speak(Lines04.Smell); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
-        w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(new LastLoad(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
+        var juno = w.Find<Dog>("juno"); if (juno != null) { w.Level.Add(new("juno", juno.Feet + new Vector3(0, .55f, 0), "Break your biscuit with Juno", x => x.Know(Biscuit.Broken)) { Hold = .8f, Reach = 2.6f, Grip = "take" }); w.Aim("Get Juno to pull", handle: "juno"); yield return w.Done("juno"); juno.Act("sniff"); yield return w.After(1.6f); juno.Watch = w.Hero.Feet; juno.Act("fear"); } w.Speak(Lines04.Smell);
+        w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(haul); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking(); waiting.Haul = null;
     }
     private static IEnumerable<Func<bool>> Knife(World w)
     {

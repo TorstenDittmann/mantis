@@ -138,9 +138,9 @@ internal static class Living
     public static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => a * ((1 - t) * (1 - t)) + b * (2 * t * (1 - t)) + c * (t * t);
 
     /// <summary>The weapon in one of the five arms of the player, before the eye. <paramref name="low"/> takes it down, and its points show the charge.</summary>
-    public static void Hold(Scene scene, in Sight sight, float kick, float time, bool low, float charge, float alive)
+    public static void Hold(Scene scene, in Sight sight, float kick, float time, float low, float charge, float alive)
     {
-        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + MathF.Sin(time * .03f) * .006f + (low ? .10f : 0));
+        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + MathF.Sin(time * .03f) * .006f + .10f * low);
         var held = Matrix4x4.CreateRotationZ(-.18f) * Matrix4x4.CreateRotationY(-.38f) * new Matrix4x4(right.X, right.Y, right.Z, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, hand.X, hand.Y, hand.Z, 1); scene.Batches.Add(Thing(Weapon, [new(held, Vector4.One)], alive, "history-weapon") with { Passes = RenderPass.Color });
         var sparks = new List<Instance>(); for (int i = 0; i < 5; i++) if (charge > i + .99f) { var (s, c) = SinCos(i * Math.Tau / 5); sparks.Add(new(Matrix4x4.CreateScale(.0085f) * Matrix4x4.CreateTranslation(Vector3.Transform(new Vector3(-s * .118f, c * .118f, .012f), held)), Vector4.One)); }
         if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "history-sparks", Passes = RenderPass.Color });

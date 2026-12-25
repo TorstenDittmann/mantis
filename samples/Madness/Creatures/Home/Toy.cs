@@ -28,9 +28,12 @@ internal sealed class Toy(Vector3 foot) : Place
     public IEnumerable<Func<bool>> Play(World world)
     {
         Back(); world.Level.Handles.RemoveAll(h => h.Id is "toy" or "toy-back"); world.Level.Add(new("toy", Seat + new Vector3(0, .12f, 0), "Pick it up", _ => _held = true) { Hold = .6f, Reach = 3.2f, Grip = "take" }); world.Aim("Something small is still here", handle: "toy"); yield return world.Done("toy");
-        world.Say("take", Seat, Vector3.UnitY, .5f, "toy", "stone"); if (world.Role is Elder one) one.Cradles = true; world.Rest(); yield return world.After(1.5f); world.Speak(Lines11.Toy); yield return world.Hush();
+        world.Say("take", Seat, Vector3.UnitY, .5f, "toy", "stone"); if (world.Role is Elder one) one.Cradles = true; world.Rest(); yield return world.After(1.5f); world.Speak(Lines11.Toy with { Then = [] }); yield return world.Hush();
         world.Level.Add(new("toy-back", Seat + new Vector3(0, .15f, 0), "Set it spinning", _ => (_held, _spun) = (false, 0)) { Hold = .8f, Reach = 3.4f, Grip = "take" }); world.Aim("Put it back", handle: "toy-back"); yield return world.Done("toy-back");
-        if (world.Role is Elder two) (two.Cradles, two.Sinks) = (false, 1); world.Rest(); world.Say("top-spins", Seat, Vector3.UnitY, 1, "toy", "stone"); yield return () => Rests; world.Say("knock", Seat, Vector3.UnitY, .25f, "toy", "stone"); if (world.Role is Elder three) three.Sinks = 0;
+        if (world.Role is Elder two) (two.Cradles, two.Sinks) = (false, 1); world.Rest();
+        // While it hums, there is only the wind. It says a word, and he knows it when it has been said.
+        var music = world.Score; world.Play("", 0); world.Say("top-spins", Seat, Vector3.UnitY, 1, "toy", "stone"); yield return () => Rests; world.Say("knock", Seat, Vector3.UnitY, .25f, "toy", "stone"); if (world.Role is Elder three) three.Sinks = 0;
+        yield return world.After(2); world.Speak(Lines11.Toy.Then[0]); yield return world.Hush(); world.Play(music.Theme, music.Press);
     }
     public override void Tick(World world)
     {

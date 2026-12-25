@@ -201,7 +201,7 @@ internal sealed class Cold(Vector3 origin) : History(origin)
         for (int k = 0; k < 6; k++) s.Rod([.. Enumerable.Range(0, 21).Select(i => Along(k, i / 20f))], [.. Enumerable.Range(0, 21).Select(i => .021f - .013f * i / 20f)], 6, Living.Bare);
         for (int k = 0; k < 5; k++) for (int j = 0; j < 5; j++) { int from = k; float at = (j + .5f) / 5; s.Rod([.. Enumerable.Range(0, 13).Select(i => i / 12f).Select(t => Vector3.Lerp(Along(from, .15f + .85f * t), Along(from + 1, .15f + .85f * t), at) + new Vector3(0, 0, -.02f * MathF.Sin(at * MathF.PI)))], [.. Enumerable.Range(0, 13).Select(i => .034f - .010f * i / 12f)], 5, Living.Bare * new Vector4(.8f, .8f, .8f, 1)); }
     }).Done();
-    private float _fold; private int _drawn;
+    private float _fold, _foldBefore; private int _drawn;
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
@@ -222,13 +222,13 @@ internal sealed class Cold(Vector3 origin) : History(origin)
         // Snow, and every flake shows the wind.
         if (Stage < 2 || hero.Z > Ramp - 6) for (int i = 0; i < 520; i++) { float drift = time * .05f + Wound(time) * .35f; float x = ((i * 7.31f + drift) % 40 + 40) % 40 - 20, y = ((i * 3.77f - time * .035f) % 11 + 11) % 11, z = (i * 5.93f) % 40 - 20; if (x * x + z * z > 2.2f) beams.Add(new(Set(O + new Vector3(hero.X + x, y, hero.Z + z), new(.035f + _wind * .45f, .022f, .022f)), new(.55f, .60f, .66f, 1))); }
         // The flame in the hand, and the wings around it.
-        if (Clock - _drawn > 60) _drawn = Clock - 60; for (; _drawn < Clock; _drawn++) _fold += ((Folds ? 1 : 0) - _fold) * .13f; float fold = _fold * _fold * (3 - 2 * _fold);
+        if (Clock - _drawn > 60) _drawn = Clock - 60; for (; _drawn < Clock; _drawn++) { _foldBefore = _fold; _fold += ((Folds ? 1 : 0) - _fold) * .13f; } float fold = _foldBefore + (_fold - _foldBefore) * blend; fold *= fold * (3 - 2 * fold);
         var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * .80f - top * (.31f - .05f * fold + MathF.Sin(time * .03f) * .005f) - right * (.24f - .20f * fold); Matrix4x4 Before(Vector3 at, float mirror = 1) => new(right.X * mirror, right.Y * mirror, right.Z * mirror, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, at.X, at.Y, at.Z, 1);
         scene.Batches.Add(Living.Raw(Cradle, [new(Before(hand), Vector4.One)], "cold-cradle") with { Passes = RenderPass.Color });
         if (_flame > 0) { fires.Add((hand - top * .03f, .19f * (.45f + .55f * _flame), .9f, Folds ? 0 : _wind * Vector3.Dot(right, Vector3.UnitX))); sight.Lights.Add(LocalLight.Point(hand + top * .55f - back * .75f, new Vector3(1, .55f, .22f) * 9 * (.3f + .7f * _flame) * (1 - .45f * fold), 13, true) with { ShadowLayers = LocalLight.AllLayers }); }
         if (_fold > .01f) { var at = hand - top * (.55f * (1 - fold)); scene.Batches.Add(Living.Raw(Wing, [new(Matrix4x4.CreateRotationY(.9f * (1 - fold)) * Before(at - right * .02f), Vector4.One)], "cold-wing") with { Passes = RenderPass.Color }); scene.Batches.Add(Living.Raw(OtherWing, [new(Matrix4x4.CreateRotationY(-.9f * (1 - fold)) * Before(at + right * .02f), Vector4.One)], "cold-other") with { Passes = RenderPass.Color }); }
         foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is < 0 or > 1 || Vector3.DistanceSquared(from, to) < .04f) continue; sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 50 * (1 - gone), 12)); } Living.Cuts(scene, Rays, time, at => O.Y + Floor(at - O));
-        if (Stage == 1) Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 0);
+        if (Stage == 1) Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Voice(blend), Charge, 0);
         if (fires.Count > 0) scene.Batches.Add(Living.Fire(fires, "cold-fire")); if (beams.Count > 0) scene.Batches.Add(new(Flake, [.. beams]) { Id = "cold-snow", Passes = RenderPass.Color });
     }
     private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f, new(.010f, .012f, .016f)) };

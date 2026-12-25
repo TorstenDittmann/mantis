@@ -55,11 +55,11 @@ internal sealed class Watcher(World world, OldOne body, Vector3 home) : Place
             Doing = "strike"; world.Say("claw", body.Head, prey - body.Feet, 1, body.Id); if (prey == world.Hero.Feet) world.Wound(.5f, body.Head); else { world.Say("wound", friend!.Head, default, 1, "danforth"); world.Lose("danforth"); return; }
             _away = 300; Flee(world); return;
         }
-        Doing = "stalk"; body.Act("walk"); var way = prey - body.Feet; way.Y = 0; var to = body.Feet + Scale(way, Pace * World.Dt / far); var floor = world.Level.Floor(to + new Vector3(0, 6, 0), 0, 14); to.Y = body.Feet.Y + Math.Clamp(floor.Y - body.Feet.Y, -.12f, .12f); body.Put(to, body.Yaw);
+        Doing = "stalk"; body.Act("walk"); var way = prey - body.Feet; way.Y = 0; var to = body.Feet + Scale(way, Pace * World.Dt / far); var floor = world.Level.Floor(to + new Vector3(0, 6, 0), 0, 14); to.Y = body.Feet.Y + Math.Clamp(floor.Y - body.Feet.Y, -.12f, .12f); body.Put(to, body.Yaw, world);
         if (_tick % 38 == 0) world.Say("scrape", body.Feet, way, 1 - MathF.Min(.8f, far / 40), body.Id, "stone");
     }
     // It lets itself fall behind the roofs and comes up again farther away.
-    private void Flee(World world) { var away = _lair; if (Flat(away) < 18) { var way = body.Feet - world.Hero.Feet; way.Y = 0; away = body.Feet + Scale(way, 22 / MathF.Max(1, Length(way))); } body.Put(world.Level.Floor(away + new Vector3(0, 14, 0), 0, 30), body.Yaw); }
+    private void Flee(World world) { var away = _lair; if (Flat(away) < 18) { var way = body.Feet - world.Hero.Feet; way.Y = 0; away = body.Feet + Scale(way, 22 / MathF.Max(1, Length(way))); } body.Put(world.Level.Floor(away + new Vector3(0, 14, 0), 0, 30), body.Yaw, world); }
     private float Flat(Vector3 at) { float x = at.X - body.Feet.X, z = at.Z - body.Feet.Z; return MathF.Sqrt(x * x + z * z); }
 }
 

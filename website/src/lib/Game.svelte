@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import media from "$lib/media.json";
+  import media from "#lib/media.json";
   let {
     name,
     path,

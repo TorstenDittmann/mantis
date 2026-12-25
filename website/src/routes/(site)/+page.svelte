@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { features, G, games, groups, install, REPO } from "$lib/site";
-  import Code from "$lib/site/Code.svelte";
-  import Cta from "$lib/site/Cta.svelte";
-  import { footage, inView, picture } from "$lib/site/media";
+  import { features, G, games, groups, install, REPO } from "#lib/site.ts";
+  import Meta from "#lib/Meta.svelte";
+  import { pages, project } from "#lib/pages.ts";
+  import Code from "#lib/site/Code.svelte";
+  import Cta from "#lib/site/Cta.svelte";
+  import { footage, inView, picture } from "#lib/site/media.ts";
 
   // Footage under the headline. Each entry is a clip, its poster and the sample it shows.
   const reel = [
@@ -49,13 +51,7 @@
   });
 </script>
 
-<svelte:head>
-  <title>Mantis, an open-source game engine</title>
-  <meta
-    name="description"
-    content="Mantis is an open-source game engine for the agentic era. Write 2D and 3D games in C# for Windows, macOS, Linux and the browser."
-  />
-</svelte:head>
+<Meta {...pages.home} path="" card="home" data={project} />
 
 <main>
   <section class="hero w">

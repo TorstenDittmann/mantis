@@ -13,7 +13,7 @@ internal sealed class Clings
 {
     private sealed class Lump(Vector3 at, Vector3 way, float size, int hold, bool ski)
     {
-        public readonly Vector3 At = at, Way = way; public readonly float Size = size; public readonly bool Ski = ski; public int Hold = hold, Gone = -1; public Vector3 Fell, Speed, Was; public float Tug, Tugs;
+        public readonly Vector3 At = at, Way = way; public readonly float Size = size; public readonly bool Ski = ski; public int Hold = hold, Gone = -1; public Vector3 Fell, Speed, Was; public float Tug, Tugs, Tugged;
     }
     // Seen from the middle of the plane's weight. The one on the left wing sits where the pilot sees it, and it comes nearer.
     private readonly Lump[] _all =
@@ -46,20 +46,20 @@ internal sealed class Clings
     {
         _tick++; plane.Held = Holds; foreach (var l in _all)
         {
-            l.Tugs += (-l.Tug * 190 - l.Tugs * 9) * World.Dt; l.Tug += l.Tugs * World.Dt; if (l.Gone < 0) continue;
+            l.Tugged = l.Tug; l.Tugs += (-l.Tug * 190 - l.Tugs * 9) * World.Dt; l.Tug += l.Tugs * World.Dt; if (l.Gone < 0) continue;
             l.Gone++; l.Was = l.Fell; l.Speed.Y -= 9.8f * World.Dt; l.Fell += l.Speed * World.Dt; float snow = (world.Level.Ground is { } g ? plane.High(g, l.Fell.X, l.Fell.Z) : -9999) + l.Size * .5f; if (l.Fell.Y < snow) { l.Fell.Y = snow; l.Speed = new(l.Speed.X * .93f, 0, l.Speed.Z * .93f); }
         }
     }
 
     public void Draw(Scene scene, Matrix4x4 plane, Vector3 eye, in Sight sight)
     {
-        float t = (_tick + sight.Blend) / 60; _flesh.Begin(); _flesh.Gaze = new(eye, 1); _flesh.Slip = plane.Translation; bool any = false;
+        float t = (_tick - 1 + sight.Blend) / 60; _flesh.Begin(); _flesh.Gaze = new(eye, 1); _flesh.Slip = plane.Translation; bool any = false;
         for (int i = 0; i < _all.Length; i++)
         {
             var l = _all[i]; if (l.Gone > 900) continue; any = true; float s = l.Size * (1 + .06f * MathF.Sin(t * 3.1f + i * 2)); Vector3 To(Vector3 v) => Vector3.Transform(v, plane); Vector3 Way(Vector3 v) => Vector3.TransformNormal(v, plane);
             if (l.Gone >= 0) { var lies = Vector3.Lerp(l.Was, l.Fell, sight.Blend); var over = new Vector3(MathF.Sin(i * 2.3f), .15f, MathF.Cos(i * 2.3f)); foreach (float e in (float[])[-1, 1]) _flesh.Limb(ShoggothFlesh.Arc(lies - over * e * s * .1f, over * e + Vector3.UnitY * .3f, lies + over * e * s * 1.1f, s * .72f, s * .4f, out _), true, .22f, i * 3 + t * .4f); continue; }
             // A thick middle that is pulled long when the plane rocks, and three arms around the leg, or over the front edge of the wing.
-            var up = Vector3.Normalize(l.Way); var side = Vector3.Normalize(Vector3.Cross(up, l.Ski ? Vector3.UnitZ : Vector3.UnitY)); var third = Vector3.Cross(side, up); float stretch = 1 + l.Tug * .55f; float creeps = l.Ski ? 0 : .10f * MathF.Sin(t * .7f + i) + MathF.Min(.35f, t * .02f);
+            var up = Vector3.Normalize(l.Way); var side = Vector3.Normalize(Vector3.Cross(up, l.Ski ? Vector3.UnitZ : Vector3.UnitY)); var third = Vector3.Cross(side, up); float stretch = 1 + float.Lerp(l.Tugged, l.Tug, sight.Blend) * .55f; float creeps = l.Ski ? 0 : .10f * MathF.Sin(t * .7f + i) + MathF.Min(.35f, t * .02f);
             var at = l.At + up * creeps; _flesh.Limb(ShoggothFlesh.Arc(To(at - up * s * .9f * stretch), Way(up + side * .7f), To(at + up * s * stretch), s * .72f, s * .52f, out _), true, .22f, i * 3 + t * .3f);
             for (int a = 0; a < 3; a++)
             {

@@ -60,8 +60,11 @@ internal struct HoundPose
 internal readonly record struct HoundIntent(Vector3 Feet, float Yaw, string? Doing, int Since, Vector3? Watch, bool Dead, float Fond);
 
 /// <summary>Moves the body of one dog. Paws stand still on the ground while they carry it: a walk, a trot and a gallop come from how fast it goes. Nothing here reaches the rules.</summary>
-internal sealed class HoundMotion(int seed)
+internal sealed class HoundMotion(int seed, int head = 0)
 {
+    /// <summary>Heads as wide, as long and as high as the one that was built, times this. The first is Juno's: hers stays as it is. Then the fox, long and narrow, the bear, short and broad, and the old one with a heavy muzzle. The last number is for the ears.</summary>
+    private static readonly Vector4[] Heads = [new(1, 1, 1, 1), new(.90f, 1.09f, .95f, 1.10f), new(1.13f, .92f, 1.05f, .84f), new(1.05f, 1.05f, 1.10f, .94f)];
+    private readonly Vector3 _head = Heads[head % Heads.Length].AsVector3(); private readonly float _ears = Heads[head % Heads.Length].W;
     public Bone[] Bones { get; } = (Bone[])Rest.Clone(); public Bone[] Before { get; } = (Bone[])Rest.Clone();
     public (Vector3 At, float Turn) Place { get; private set; } public (Vector3 At, float Turn) PlaceBefore { get; private set; }
     private readonly float _own = seed * .618034f % 1; private bool _started; private int _tick = seed * 531; private HoundPose _now = HoundPose.Stand; private float _speed, _turn, _phase, _go, _look, _peer, _fore, _hind, _wag, _jolt; private Vector3 _hit;
@@ -119,12 +122,12 @@ internal sealed class HoundMotion(int seed)
         // ---- Neck and head share a look
         float neckYaw = chestYaw + p.Look * .45f + curl * 1.05f, headYaw = neckYaw + p.Look * .55f + curl * .75f; var nape = withers + Way(neckYaw, p.Neck + slope * .3f + p.Rise * .35f) * Vector3.Distance(Withers, Nape); Set(Neck, Frame(withers, nape, Right(neckYaw)));
         // The skull was built with its line to the snout a little down.
-        var nose = Way(headYaw, p.Nose - .0713f); var face = Quaternion.CreateFromAxisAngle(nose, p.Tilt); var skull = Frame(nape, nape + nose, Vector3.Transform(Right(headYaw), face)); Set(Skull, skull); var bind = Bind[Skull]; var turn = Quaternion.Normalize(skull.Turn * Quaternion.Conjugate(bind.Turn)); Vector3 On(Vector3 at) => nape + Vector3.Transform(at - bind.At, turn);
-        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, -p.Jaw); Put(Jaw, On(Hinge), Quaternion.Normalize(open * turn * Bind[Jaw].Turn), Vector3.One);
+        var nose = Way(headYaw, p.Nose - .0713f); var face = Quaternion.CreateFromAxisAngle(nose, p.Tilt); var skull = Frame(nape, nape + nose, Vector3.Transform(Right(headYaw), face)); Put(Skull, skull.At, skull.Turn, _head); var bind = Bind[Skull]; var turn = Quaternion.Normalize(skull.Turn * Quaternion.Conjugate(bind.Turn)); Vector3 On(Vector3 at) => nape + Vector3.Transform(Vector3.Transform(at - bind.At, Quaternion.Conjugate(bind.Turn)) * _head, skull.Turn);
+        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, -p.Jaw); Put(Jaw, On(Hinge), Quaternion.Normalize(open * turn * Bind[Jaw].Turn), _head);
         for (int s = 0; s < 2; s++)
         {
-            float flick = Max(0, Sin(time * 1.7f + s * 2.6f + _own * 20) - .93f) * 6, laid = Math.Clamp(p.Ears, -.4f, 1.2f); var q = Quaternion.CreateFromYawPitchRoll((s == 0 ? 1 : -1) * (laid * .55f + flick * .3f), laid * 1.05f, (s == 0 ? 1 : -1) * (.10f + laid * .25f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), Vector3.One);
-            Put(Lid + s, On(Side(EyeAt, s)), Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .72f - p.Shut * 1.72f)), Vector3.One);
+            float flick = Max(0, Sin(time * 1.7f + s * 2.6f + _own * 20) - .93f) * 6, laid = Math.Clamp(p.Ears, -.4f, 1.2f); var q = Quaternion.CreateFromYawPitchRoll((s == 0 ? 1 : -1) * (laid * .55f + flick * .3f), laid * 1.05f, (s == 0 ? 1 : -1) * (.10f + laid * .25f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), new(_ears));
+            Put(Lid + s, On(Side(EyeAt, s)), Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .72f - p.Shut * 1.72f)), new(_head.X, _head.Z, _head.Y));
         }
         // ---- The tail is a chain that bends over the back, hangs or hides
         var at = root; float tailUp = p.Tail < 0 ? float.Lerp(-1.15f, -1.75f, -p.Tail) : float.Lerp(-1.15f, .55f, p.Tail), curlUp = p.Tail < 0 ? -p.Tail * -.42f : p.Tail * p.Tail * .52f - (1 - p.Tail) * -.12f, tailYaw = rumpYaw + curl * -.35f; for (int k = 0; k < TailCount; k++)

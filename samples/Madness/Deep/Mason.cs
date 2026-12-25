@@ -76,6 +76,8 @@ internal sealed class Mason(int seed)
     }
 
     public Mesh? Mesh(ShaderMaterial shading) => _indices.Count == 0 ? null : new Mesh([.. _vertices], [.. _indices]) { Shading = shading };
+    /// <summary>What was set since the last part, as a net of its own, once it is large. A net asks for several times its size while it is made ready, and a page has no such room for a whole tower.</summary>
+    public Mesh? Part(ShaderMaterial shading) { if (_vertices.Count < 100_000) return null; var part = Mesh(shading); _vertices.Clear(); _indices.Clear(); return part; }
 
     /// <summary>Smooth noise from 0 to 1.</summary>
     public static float Noise(Vector2 p)

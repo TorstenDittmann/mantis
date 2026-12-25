@@ -71,7 +71,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     private sealed class Friend(string id, Vector3 at, float yaw) { public string Id = id; public Vector3 At = at; public float Yaw = yaw; public bool Dead; public int Held; }
 
     private readonly List<Mass> _masses = []; private readonly List<Friend> _friends = []; private readonly Dictionary<string, int> _shut = []; private readonly bool[] _fallen = new bool[4]; private readonly List<(Vector3 At, int Since)> _rubble = [];
-    private bool _split, _turned, _out, _loose; private int? _stone; private int _again; private int _done, _tame; private float _west, _east, _raise, _raised, _still, _age, _aged; private int _kin = 3;
+    private bool _split, _turned, _out, _loose; private int? _stone; private int _again; private int _done, _tame; private float _west, _westBefore, _east, _eastBefore, _raise, _raised, _still, _age, _aged; private int _kin = 3;
     protected override int Stages => 5;
     /// <summary>How many of the player's own kind live through it.</summary>
     public int Spared => _kin;
@@ -100,7 +100,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     protected override void Play(World world)
     {
-        _aged = _age; _age += 1 - _still; var hero = world.Hero.Feet - O; Voices(world, hero);
+        (_aged, _westBefore, _eastBefore) = (_age, _west, _east); _age += 1 - _still; var hero = world.Hero.Feet - O; Voices(world, hero);
         foreach (var friend in _friends) Help(world, friend);
         for (int i = _masses.Count - 1; i >= 0; i--) { Live(world, _masses[i], hero); if (_masses[i].Mood == Mood.Gone) _masses.RemoveAt(i); }
         switch (Stage)
@@ -372,7 +372,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
             // What it takes for an Old One: a stem, arms that are too thick, and a star with one point too many.
             if (mass.Mood == Mood.Lure) { var foot = O + Likeness(mass); _flesh.Add(foot, 0, .42f, 2.0f, .5f, 0, live, number + 50); for (int k = 0; k < 6; k++) { var (es, ec) = MathF.SinCos(k * MathF.Tau / 6 + .3f); var way = new Vector3(es, 0, ec); var crown = foot + up * 1.95f; _flesh.Reach(crown, crown + way * .2f + up * .1f, crown + way * .4f + up * .12f, crown + way * .55f + up * (.02f + .05f * MathF.Sin(live * 3 + k)), .15f, .08f, live, number + 60 + k); if (k < 5) { var arm = foot + up * 1.1f + way * .25f; _flesh.Reach(arm, arm + way * .5f + up * .3f, arm + way * .8f - up * .2f, arm + way * .9f + up * (.3f + .2f * MathF.Sin(live * 2 + k * 1.7f)), .17f, .06f, live, number + 70 + k); } } }
             // It holds the gate from below.
-            if (mass.Mood == Mood.Work && Stage == 2 && _again > 0) { float high = Heaved(blend), t = Math.Clamp((_again - 80) / 50f, 0, 1); if (t > 0) for (int k = -2; k <= 2; k++) { var root = at + ahead * w * .6f + side * k * .55f + up * (.3f + high * .3f); var grip = new Vector3(O.X - 14.0f, O.Y + high + .05f, O.Z - 72 + k * .95f); _flesh.Reach(root, Vector3.Lerp(root, grip + ahead * .3f - up * .2f, t), Vector3.Lerp(root, grip + ahead * .75f + up * .1f, t), Vector3.Lerp(root, grip + ahead * .22f + up * (.75f + .2f * MathF.Sin(k * 2 + live)), t), .30f, .09f, live * 1.5f, number + 80 + k); } }
+            if (mass.Mood == Mood.Work && Stage == 2 && _again > 0) { float high = Heaved(blend), t = Math.Clamp((_again - 81 + blend) / 50f, 0, 1); if (t > 0) for (int k = -2; k <= 2; k++) { var root = at + ahead * w * .6f + side * k * .55f + up * (.3f + high * .3f); var grip = new Vector3(O.X - 14.0f, O.Y + high + .05f, O.Z - 72 + k * .95f); _flesh.Reach(root, Vector3.Lerp(root, grip + ahead * .3f - up * .2f, t), Vector3.Lerp(root, grip + ahead * .75f + up * .1f, t), Vector3.Lerp(root, grip + ahead * .22f + up * (.75f + .2f * MathF.Sin(k * 2 + live)), t), .30f, .09f, live * 1.5f, number + 80 + k); } }
             // Where the light cuts it, it is stone again for a moment.
             float grey = mass.Mood is Mood.Reel or Mood.Held ? Math.Clamp(((mass.Mood == Mood.Held ? 260 : mass.Chain >= 3 ? 130 : 55) - mass.Since - blend) / 22, 0, 1) : 0; _flesh.Draw(scene, alive * (1 - grey), $"rebellion-mass{number}");
             sight.Lights.Add(LocalLight.Point(at + new Vector3(0, high2 * .6f, 0) + ahead * (w + 1.2f), new Vector3(.80f, .55f, .22f) * .7f * mass.Eyes.Count(e => e.Open) * alive * (mass.Mood == Mood.Tame ? 0 : 1), 7) with { Specular = .2f });
@@ -384,9 +384,9 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         foreach (var (at, since) in _rubble) for (int k = 0; k < 7; k++) { float a = k * 2.4f, drop = MathF.Min(1, (time - since) / 14); stones.Add(new(Set(O + at + new Vector3(MathF.Cos(a) * k * .28f, .4f + 5 * (1 - drop * drop), MathF.Sin(a) * k * .28f), new(1.2f - k * .08f), a), Vector4.One)); }
         var leaves = new List<Instance>(); foreach (string door in _shut.Keys) { var (low, high) = Doors[door]; var size = high - low; bool across = size.X < size.Z; leaves.Add(new(Matrix4x4.CreateScale(across ? size.Z : size.X, size.Y, across ? size.X : size.Z) * Matrix4x4.CreateRotationY(across ? MathF.PI / 2 : 0) * Matrix4x4.CreateTranslation(O + (low + high) / 2 + new Vector3(0, door == "west" ? Heaved(blend) : 0, 0)), Vector4.One)); }
         if (leaves.Count > 0) scene.Batches.Add(Living.Thing(Leaf, [.. leaves], alive, "rebellion-gates"));
-        if (Stage == 2) scene.Batches.Add(Living.Thing(Turner, [.. (((Vector3 At, float Turned)[])[(WheelWest, _west), (WheelEast, _east)]).Select(w => new Instance(Matrix4x4.CreateRotationZ(w.Turned * 6) * Matrix4x4.CreateRotationY(w.At.X > 0 ? -MathF.PI / 2 : MathF.PI / 2) * Matrix4x4.CreateTranslation(O + w.At + new Vector3(w.At.X > 0 ? .9f : -.9f, 0, 0)), Vector4.One))], alive, "rebellion-wheels"));
+        if (Stage == 2) scene.Batches.Add(Living.Thing(Turner, [.. (((Vector3 At, float Turned)[])[(WheelWest, float.Lerp(_westBefore, _west, blend)), (WheelEast, float.Lerp(_eastBefore, _east, blend))]).Select(w => new Instance(Matrix4x4.CreateRotationZ(w.Turned * 6) * Matrix4x4.CreateRotationY(w.At.X > 0 ? -MathF.PI / 2 : MathF.PI / 2) * Matrix4x4.CreateTranslation(O + w.At + new Vector3(w.At.X > 0 ? .9f : -.9f, 0, 0)), Vector4.One))], alive, "rebellion-wheels"));
         foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is < 0 or > 1 || Vector3.DistanceSquared(from, to) < .04f) continue; sight.Lights.Add(LocalLight.Point(Vector3.Lerp(from, to, Math.Clamp(gone * 5, .3f, .96f)), new Vector3(1, .66f, .24f) * 40 * (1 - gone), 9)); } Living.Cuts(scene, Rays, time, _ => O.Y);
-        var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls || _still > 0, Charge, alive);
+        var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, MathF.Max(Voice(blend), Math.Clamp(_still * 8, 0, 1)), Charge, alive);
         // Warm lamps on the walls, so that everything throws a shadow aside as a torch would make it. The nearest one that shines on what the player sees has a shadow.
         var here = hero.Feet - O; int shadows = 0; var front = here + Vector3.Normalize(sight.Forward with { Y = 0 }) * 7; foreach (var (at, out_) in Lamps.OrderBy(l => Vector3.DistanceSquared(l.At, front)))
         {

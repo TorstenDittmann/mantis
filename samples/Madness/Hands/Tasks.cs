@@ -287,10 +287,12 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
     protected override float Near => .58f;
     /// <summary>How clear the voice is, from 0 to 1. Sound plays noise for the rest.</summary>
     public float Signal { get; private set; }
+    /// <summary>Dial and signal one tick ago, for a picture between two ticks.</summary>
+    public (float Dial, float Signal) Before { get; private set; } = (.5f, 0);
     private readonly bool[] _heard = new bool[24]; private float _held;
     protected override void Work(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; double x = command.AbsoluteLook ? 0 : command.LookX; hero.Yaw -= x * .95; if (Age > 20) { float was = Dial; Dial = Math.Clamp(Dial + (float)x * .22f + (float)command.MoveX * World.Dt * .12f, 0, 1); if ((int)(was * 48) != (int)(Dial * 48)) world.Say("tick", At, default, .5f, "hero", "dial"); }
+        Before = (Dial, Signal); var hero = world.Hero; double x = command.AbsoluteLook ? 0 : command.LookX; hero.Yaw -= x * .95; if (Age > 20) { float was = Dial; Dial = Math.Clamp(Dial + (float)x * .22f + (float)command.MoveX * World.Dt * .12f, 0, 1); if ((int)(was * 48) != (int)(Dial * 48)) world.Say("tick", At, default, .5f, "hero", "dial"); }
         float t = world.Tick / 60f, ghost = MathF.Max(0, SeededNoise.Gradient(Dial * 9, 41) * .5f); if (station is not { } place) { Signal = ghost; _heard[Math.Min(23, (int)(Dial * 24))] = true; Share = _heard.Count(h => h) / 24f; if (Share >= 1 && !world.Talk.Hushed) Share = .99f; }
         else { float off = MathF.Abs(Dial - place - .02f * SeededNoise.Gradient(t * .35f, 42)); Signal = MathF.Max(ghost * .5f, MathF.Max(0, 1 - off / .06f)); _held = Signal > .55f ? _held + World.Dt : MathF.Max(0, _held - World.Dt * .5f); Share = MathF.Min(1, _held / seconds); }
         if (world.Tick % 10 == 0) world.Say("static", At, default, 1 - Signal, "hero", "radio");

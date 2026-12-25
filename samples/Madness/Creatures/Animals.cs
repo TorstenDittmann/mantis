@@ -20,6 +20,23 @@ internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind
     /// <summary>How wet it is, from 0 to 1.</summary>
     public float Wet { get; set; }
 
+    /// <summary>A step to there, or beside it when a rock or a wall begins there: with such legs nobody climbs. Where no side is free, one of a flock stays, and a bird on its own goes on anyway, because somebody may wait for it.</summary>
+    public Vector3 Tread(World world, Vector3 to)
+    {
+        var way = to - Feet; way.Y = 0; float step = Length(way); if (!blind || step < 1e-4f) return world.Level.Floor(to); way = Scale(way, 1 / step);
+        foreach (float turn in (ReadOnlySpan<float>)[0, .7f, -.7f, 1.4f, -1.4f])
+        {
+            var (s, c) = SinCos(turn); var side = new Vector3(way.X * c - way.Z * s, 0, way.X * s + way.Z * c); var on = world.Level.Floor(Feet + Scale(side, step));
+            if (on.Y < Highest && on.Y < Feet.Y + (Flocks ? .004f + step * .6f : .2f) && world.Level.Floor(Feet + Scale(side, .4f)).Y < Feet.Y + .28f && world.Level.Sees(Feet + new Vector3(0, .9f, 0), Feet + Scale(side, .4f) + new Vector3(0, .9f, 0))) return on;
+        }
+        if (!Flocks) return world.Level.Floor(to); Way.Clear(); return world.Level.Floor(Feet);
+    }
+    /// <summary>Is it one of a flock?</summary>
+    public bool Flocks { get; init; }
+    /// <summary>No step leads higher than this, so that nobody creeps up the foot of a column.</summary>
+    public float Highest { get; set; } = float.MaxValue;
+    protected override Vector3 Settle(World world, Vector3 at) => Tread(world, at);
+
     public override void Tick(World world)
     {
         base.Tick(world); if (!blind && !Dead && !Foe && Whom == null) Stroll(world); var eye = world.Hero.Eye; float far = Length(eye - Head); _motion.Tick(new(Feet, Yaw, Doing, Since, Hark ?? (far < (blind ? 7 : 4) ? eye : null), Dead, blind), at => world.Level.Floor(at, .5f, 1));
