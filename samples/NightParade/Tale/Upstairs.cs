@@ -22,7 +22,7 @@ internal sealed class Upstairs : Hunt
     private static bool Late(ProjectGame w) => w.Hour is > 18.4f or < 4;
     public override bool Ready(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && Late(w) && Far(w.Hunter.Feet, Loft.Foot) < 42;
 
-    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked; public string Answer = ""; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
+    internal sealed class Now { public Wake.Guest? Girl; public bool Lies, Opened, Asked; public string Answer = ""; public int Halt; public int Pick = -1, Stuck, Aside, Wait; public Vector3 Was; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); Games.Remove(w); w.Dog.Leave(); w.Dog.Naps = false; w.Facts.Remove("room.door"); if (w.Hunter.Seated) Up(w); }
@@ -33,6 +33,17 @@ internal sealed class Upstairs : Hunt
     private static Vector3 Mat => Loft.Home.On(.35f, 0, .55f);
 
     // ---------------------------------------------------------------- the evening
+
+    private static readonly Vector3 Halt = Ground.On(new(-311, 0, -372));
+    /// <summary>On the way back from the pond the dog runs ahead, sits down in the road and looks up at the mountain. That is all that tells of the lights.</summary>
+    internal static void Evening(ProjectGame w)
+    {
+        if (w.Running != null || !Late(w) || w.Fact("lights") == "seen" || w.Fact("hunt.mill") is not ("killed" or "bound" or "settled")) return;
+        var n = Of(w); float far = Far(w.Hunter.Feet, Halt); if (n.Halt == 0) { if (far > 62 || w.Rival != null) return; n.Halt = 1; w.Dog.Visit(Halt, Lights.Middle); w.Cue("bark", w.Dog.Feet, .4f); return; }
+        if (far < 7) { w.Facts["lights"] = "dog"; if (++n.Halt == 40) w.Cue("parade-far", w.Hunter.Eyes + Scale(Unit(Flat(Lights.Middle - w.Hunter.Eyes)), 30), 1); if (n.Halt == 170) w.Cue("whine", w.Dog.Feet, .5f); }
+        // It does not wait for ever, and nobody has to stand still for it.
+        if (n.Halt > 330 || far > 16 && Far(w.Hunter.Feet, Loft.Foot) < Far(Halt, Loft.Foot) - 8 || far > 90) { w.Facts["lights"] = "seen"; w.Dog.Leave(); }
+    }
 
     private static IEnumerable<Func<bool>> Stair(ProjectGame w)
     {
@@ -146,7 +157,12 @@ internal sealed class Upstairs : Hunt
         if (w.Fact("night.scroll") == "" || Vector3.Distance(canvas.Eye, Loft.Nail) > 14) return; var out_ = Unit(Flat(Loft.Middle - Loft.Home.On(0, 0, -1)));
         Hung.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(Loft.Nail - new Vector3(0, .09f, 0) - Scale(out_, .05f)));
     }
-    public override void Draw(ProjectGame w, Canvas canvas) { if (Of(w).Girl is { } g) WakePicture.Body(canvas, g, w); }
+    public override void Draw(ProjectGame w, Canvas canvas)
+    {
+        // The moon stands in the window and draws an edge on the blanket and on the back of the dog.
+        if (w.Hunter.Seated && Late(w) && Inside(w)) canvas.Lights.Add(LocalLight.Point(Loft.Window + Scale(Unit(Flat(Loft.Middle - Loft.Window)), .75f) + new Vector3(0, .02f, 0), new Vector3(.46f, .64f, 1) * .11f, 2.6f) with { Scatter = 0 });
+        if (Of(w).Girl is { } g) WakePicture.Body(canvas, g, w);
+    }
 
     // ---------------------------------------------------------------- the pilot
 
