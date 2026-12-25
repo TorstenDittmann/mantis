@@ -29,6 +29,7 @@ internal sealed class Lies(ProjectGame game, Trail trail)
         _before = _at; Look();
         if (_stone > 0) Fly();
         if (game.Chapter != Chapter.Trail) return;
+        if (++_took > 60 * 100 && _took % (60 * 15) == 0 && _rested < 60) Rest();
         var hunter = game.Hunter; var p = hunter.Feet;
         if (!_paid && _stone == 0 && p.X < Down && MathF.Abs(p.Z - Valley.Stream(p.X)) < 10 && trail.Reached < Fork) Lift();
         if (trail.Trick.Read) return;
@@ -47,6 +48,12 @@ internal sealed class Lies(ProjectGame game, Trail trail)
             s.Seen = Dot(Unit(s.Face - hunter.Eyes), hunter.Sight) > .80f ? s.Seen + 1 : Math.Max(0, s.Seen - 1); if (s.Seen > 36) s.Read = true;
         }
     }
+
+    // ---- Time
+
+    private int _took; private float _rested;
+    /// <summary>Whoever searches long learns its name, and lets it rest. One hears it, each time a little stronger.</summary>
+    private void Rest() { _rested += 6; game.Ape.Heal(6); game.Cue(game.Nature.Laughs ? "laugh" : "roar", Ground.On(Valley.Den, 2), .5f + _rested / 80); }
 
     // ---- The stone
 
@@ -85,7 +92,7 @@ internal sealed class Lies(ProjectGame game, Trail trail)
         // Where the trails part, the moon lies on the first of the double prints.
         foreach (float t in (float[])[.16f, .42f])
         {
-            var on = Ground.On(Mix(Valley.Way[8], Valley.DeadEnd, t)); float near = Grain.Smooth(34, 22, Vector3.Distance(on, canvas.Eye)); if (near > 0 && game.Chapter is (Chapter.Trail or Chapter.Ambush)) canvas.Lights.Add(LocalLight.Spot(on + new Vector3(3.2f, 9.5f, -7.5f), new Vector3(.50f, .68f, 1) * (1.05f * near), 20, Vector3.Normalize(new(-3.2f, -9.5f, 7.5f)), .07f, .19f) with { Falloff = 0, Scatter = .5f });
+            var on = Ground.On(Mix(Valley.Way[8], Valley.DeadEnd, t)); float near = Grain.Smooth(34, 22, Vector3.Distance(on, canvas.Eye)); if (near > 0 && game.Chapter is (Chapter.Trail or Chapter.Ambush)) canvas.Lights.Add(LocalLight.Spot(on + new Vector3(2.4f, 4.6f, -4.4f), new Vector3(.50f, .68f, 1) * (1.05f * near), 11, Vector3.Normalize(new(-2.4f, -4.6f, 4.4f)), .13f, .33f) with { Falloff = 0, Scatter = 0 });
         }
         if (_at != default && _stone >= Lifts || _paid) if (canvas.Sees(_at, 1, 60))
         {
