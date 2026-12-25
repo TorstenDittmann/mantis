@@ -9,12 +9,13 @@ public sealed partial class ProjectGame
 {
     internal static readonly Vector3 Embers = Valley.Den + new Vector3(2.6f, 0, 1.6f);
     /// <summary>How long you have blown on the embers.</summary>
-    internal int Kindled;
+    internal int Kindled, KindledBefore;
     internal const int Kindles = 170;
     private int _glows, _blind;
 
     private void Kindle(bool held)
     {
+        KindledBefore = Kindled;
         if (Chapter != Chapter.Den || Fire || !Ape.Dark) { Kindled = 0; return; }
         // Whoever stands in the dark and does not think of the fire is told that it is not quite dead: after a few seconds, and twice more, until it has burned again.
         if (Ape.Lift > 1 && LineTicks <= 0 && _glows < 3 && ++_blind > (_glows == 0 ? 200 : 900)) { (_glows, _blind) = (_glows + 1, 0); Tell("Under the ash something still glows.", 200); }

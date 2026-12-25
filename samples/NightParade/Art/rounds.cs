@@ -59,6 +59,27 @@ if (args is ["roads"])
     Console.WriteLine($"{Isle.Beds.Count()} roads, {Isle.Places.Length} places, lowest {lowest:F1}, {bad} mistakes");
     return bad > 0 ? 1 : 0;
 }
+// Into the two rooms of Yunomori and out again, and how fast the cold comes and goes.
+if (args is ["yunomori"])
+{
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    var (bath, hut) = (MantisProject.Pass.Rooms.All[0], MantisProject.Pass.Rooms.All[1]);
+    bool Goes(params Vector3[] way)
+    {
+        var p = Ground.On(way[0]);
+        foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 900) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 900 || MathF.Abs(p.Y - to.Y) > .25f) { Console.WriteLine($"stuck at {p:F2} on the way to {to:F2}"); return false; } }
+        return true;
+    }
+    float d = -.91f * 1.5f, e = -.91f * 1.5f; Vector3[] into = [bath.On(d, .0f, 8), bath.On(d, .30f, 3.0f), bath.On(d, .60f, 1.4f), bath.On(-2.5f, .60f, 1.0f)];
+    Is("into the bath", Goes(into)); Is("and out", Goes([.. into.Reverse()]));
+    foreach (float x in (float[])[-3.2f, -2.7f, -2.3f, -1.9f, -1.4f, -.9f, -.5f, .5f]) if (Goes(hut.On(x, 0, 5), hut.On(x, .30f, hut.Room.Z - .4f))) { e = x; break; }
+    Vector3[] home = [hut.On(e, 0, 5), hut.On(e, .30f, hut.Room.Z - .4f), hut.On(e, .60f, .6f)]; Is($"into the hut of the fishers at {e}", Goes(home)); Is("and out", Goes([.. home.Reverse()]));
+    ProjectGame Stands(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); return g; }
+    float After(ProjectGame g, int ticks) { for (int i = 0; i < ticks; i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return MantisProject.Pass.Cold.Hands(g); }
+    var snow = Stands("at:-1380,-330,0@13"); float half = After(snow, 60 * 300), all = After(snow, 60 * 500); Is($"five minutes in the snow {half:F2}, thirteen {all:F2}, health {snow.Hunter.Health:F0}", half is > .3f and < .8f && all > .95f && snow.Hunter.Health >= 100);
+    snow.Hunter.Feet = snow.Hunter.FeetBefore = hut.On(e, .60f, .6f); float warm = After(snow, 60 * 12); Is($"twelve seconds at the fire {warm:F2}", warm < .05f);
+    Is("no cold in the autumn", After(Stands("place:momiji@13"), 60 * 60) == 0); return bad;
+}
 if (args is ["pad"])
 {
     // Everything with a controller in the hands, from the first button on: through the menus with the cross and with the stick, and then each thing that the hands can do.
@@ -177,6 +198,40 @@ if (args is ["hour", ..])
         See("brook", g.Asides.Now is MantisProject.Great.Asides.Does.Waits or MantisProject.Great.Asides.Does.Gone ? "" : g.Asides.Now == MantisProject.Great.Asides.Does.Washes && MantisProject.Exact.Far(g.Hunter.Feet, MantisProject.Great.Asides.Bank) > 34 ? "" : g.Asides.Now.ToString());
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
+}
+if (args is ["between", ..])
+{
+    // rounds.cs -- between [seed] [skill] [from] [to]: a screen draws frames between two ticks. The picture just after a tick must be the one just before it, or the view shakes and things tremble.
+    // One line for each kind of jump: what, how far at most, how often, and the first tick.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 3; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .55f; int from = args.Length > 3 ? int.Parse(args[3]) : 0, to = args.Length > 4 ? int.Parse(args[4]) : 60 * 60 * 40;
+    var jumps = new SortedDictionary<string, (float Most, int Times, long First)>(); int all = 0; var spent = Stopwatch.StartNew(); Matrix4x4 view = default; var were = new List<(Mantis.Rendering.Mesh Mesh, Matrix4x4[] At, Matrix4x4[]? Bones)>(); var lamps = new List<Mantis.Rendering.LocalLight>(); int cut = 0; bool have = false; string told = "";
+    void Jump(string what, float far, long tick) { if (Environment.GetEnvironmentVariable("EACH") is { } each && what.Contains(each)) Console.WriteLine($"{tick} {far:0.000} {what} | {told}"); var (most, times, first) = jumps.GetValueOrDefault(what, (0, 0, tick)); jumps[what] = (MathF.Max(most, far), times + 1, first); }
+    static string Beside(ProjectGame g, Vector3 at) => new (string Name, Vector3 At)[] { ("the hands", g.Hunter.Eyes), ("the lantern", g.Hunter.Lamp.At), ("the dog", g.Dog.Feet), ("the beast", (g.Rival ?? g.Ape).Heart), ("nothing", at + new Vector3(3, 0, 0)) }.Concat(g.Souls.Select(s => (s.Id, s.Feet))).MinBy(p => Vector3.Distance(p.Item2, at)).Item1;
+    static float Off(Matrix4x4 a, Matrix4x4 b) => MathF.Max(Vector3.Distance(Vector3.Transform(new(.5f, .5f, .5f), a), Vector3.Transform(new(.5f, .5f, .5f), b)), Vector3.Distance(Vector3.Transform(new(-.5f, .5f, 0), a), Vector3.Transform(new(-.5f, .5f, 0), b)));
+    Newcomer.Record(to, who, can, (Verdict)3, (g, n) =>
+    {
+        if (g.Tick < from) return; all++;
+        { var h = g.Hunter; told = $"at {string.Join(" ", g.Ape.Stones.Select(s => $"{s.At:0.0}"))} {h.Act} {h.Ticks} way {h.Way} inside {h.Inside} hurt {h.SinceHurt} parry {h.SinceParry} frozen {g.Frozen} lamp {h.Lamp.Where} beast {(g.Rival ?? g.Ape).Heart:0.00}"; }
+        var now = g.Draw(true, 1.6f, 0, 0);
+        if (have && now.CameraShot == cut)
+        {
+            // Where a point ten metres ahead lands on the screen, in pixels of a screen 1080 high.
+            Matrix4x4.Invert(view, out var back); float most = 0; foreach (var corner in new[] { new Vector4(0, 0, .99f, 1), new(.7f, .7f, .99f, 1), new(-.7f, -.7f, .99f, 1) }) { var p = Vector4.Transform(corner, back); p /= p.W; var q = Vector4.Transform(p, now.ViewProjection); most = MathF.Max(most, 540 * new Vector2(q.X / q.W - corner.X, q.Y / q.W - corner.Y).Length()); }
+            if (most > 1.5f) Jump($"THE VIEW in {g.Chapter} {g.Hunter.Act}, pixels", most, g.Tick);
+            var byMesh = new Dictionary<Mantis.Rendering.Mesh, int>(ReferenceEqualityComparer.Instance); var before = were.GroupBy(w => w.Mesh, ReferenceEqualityComparer.Instance).ToDictionary(w => w.Key!, w => w.ToList(), ReferenceEqualityComparer.Instance);
+            foreach (var b in now.Batches)
+            {
+                if (b.Instances.Length is 0 or > 400) continue; int k = byMesh.GetValueOrDefault(b.Mesh); byMesh[b.Mesh] = k + 1; if (!before.TryGetValue(b.Mesh, out var list) || k >= list.Count || list[k].At.Length != b.Instances.Length) continue;
+                // Of many things some may begin anew, such as drops that reached the ground, so the middle one counts.
+                var offs = new float[b.Instances.Length]; for (int i = 0; i < offs.Length; i++) offs[i] = Off(list[k].At[i], b.Instances[i].Model); Array.Sort(offs); float far = offs.Length < 8 ? offs[^1] : offs[offs.Length / 2]; if (far > .02f) Jump($"{b.Id ?? b.Mesh.Source?.Asset ?? $"unnamed, {b.Mesh.VertexCount} corners, near {Beside(g, b.Instances[0].Model.Translation)}"} x{b.Instances.Length} in {g.Chapter}, metres", far, g.Tick);
+                // Bones: what a point near them does in the space of the body.
+                if (b.Mesh.Skin?.Palette is { } bones && list[k].Bones is { } old && old.Length == bones.Length) { float bent = 0; for (int i = 0; i < bones.Length; i++) bent = MathF.Max(bent, Off(old[i], bones[i])); if (bent > .02f) Jump($"bones of {b.Id ?? b.Mesh.Source?.Asset ?? $"something near {Beside(g, b.Instances[0].Model.Translation + b.Mesh.Skin!.Palette[0].Translation)}, {b.Mesh.VertexCount} corners,"} in {g.Chapter}, metres", bent, g.Tick); }
+            }
+            if (lamps.Count == now.LocalLights.Length) for (int i = 0; i < lamps.Count; i++) { var (a, b) = (lamps[i], now.LocalLights[i]); string near = Beside(g, b.Position); if (Vector3.Distance(a.Position, b.Position) is > .02f and var gone) Jump($"a light near {near} in {g.Chapter}, metres", gone, g.Tick); float strong = MathF.Max(a.Intensity.Length(), b.Intensity.Length()); if (strong > .02f && (a.Intensity - b.Intensity).Length() / strong is > .12f and var shines) Jump($"brightness of a light near {near} in {g.Chapter}, share", shines, g.Tick); }
+        }
+        var late = g.Draw(true, 1.6f, 0, 1); view = late.ViewProjection; cut = late.CameraShot; were.Clear(); foreach (var b in late.Batches) if (b.Instances.Length is > 0 and <= 400) were.Add((b.Mesh, Array.ConvertAll(b.Instances, i => i.Model), b.Mesh.Skin?.Palette.ToArray())); lamps = [.. late.LocalLights]; have = true;
+    });
+    foreach (var (what, j) in jumps.OrderByDescending(j => j.Value.Times * MathF.Min(j.Value.Most, 50))) Console.WriteLine($"{j.Most,9:0.00} {j.Times,6} times from {j.First,6}  {what}"); Console.WriteLine($"{all} ticks, {jumps.Count} kinds of jumps, {spent.Elapsed.TotalSeconds:F0} s"); return 0;
 }
 if (args is ["saves", ..])
 {

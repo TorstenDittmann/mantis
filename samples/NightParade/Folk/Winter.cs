@@ -61,7 +61,7 @@ internal static class Winter
     {
         const int Ways = 48; int neck = body.FindBone("neck"), chest = body.FindBone("chest"); var root = rest[neck].Translation; float top = root.Y + .005f; var axis = new Vector2(root.X, root.Z + .012f); var bins = new List<Vector2>[Ways]; for (int i = 0; i < Ways; i++) bins[i] = [new(.078f, top)];
         foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
-        const int Steps = 24; float Hem(float a) => .66f + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
+        const int Steps = 24; float Hem(float a) => (name_ == "kuzuha" ? .80f : .66f) + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
         for (int i = 0; i < Ways; i++)
         {
             // The upper hull, from the neck to the widest place, and from there straight down.
@@ -152,6 +152,13 @@ internal static class Winter
             if (level < 2) to.Rope([.. Enumerable.Range(0, 25).Select(k => On(k / 24f, 1))], .007f, new(.30f, .22f, .125f), 6); if (level == 0) to.Rope([.. Enumerable.Range(0, 25).Select(k => { var p = On(k / 24f, .66f); var c = On(0, .66f) * .5f + On(.5f, .66f) * .5f; return p + (p - c) * .06f; })], .0045f, new(.20f, .14f, .075f), 5);
         }
         int[] joints = [.. feet.SelectMany(f => (int[])[f.Foot, f.Knee])]; int split = feet[1].From; int at = 0; yield return Hung("boots", to, joints, rest, v => { int k = at++ < split ? 0 : 2; float w = Math.Clamp((v.Position.Y - rest[joints[k]].Translation.Y - .03f) / .08f, 0, 1); return new(k, k + 1, 0, 0, new(1 - w, w, 0, 0)); });
+    }
+    // A stick of bamboo, held at its thick end, and a cord at the thin one.
+    private static readonly Homes.House Stick = new("snow-stick", (m, _, _) => { m.Tube(Homes.Looks.Bamboo, [new(0, -.02f, -.10f), new(0, 0, 0), new(0, .035f, .20f), new(0, .045f, .36f)], t => .0070f - .0025f * t, null, 8, null, 0, true); m.Cord(Homes.Looks.Hemp, .0016f, new Vector3(0, .044f, .355f), new Vector3(0, -.02f, .356f)); }, 1);
+    /// <summary>The lantern that somebody carries low before the feet. It hangs quite still.</summary>
+    public static void Lamp(Canvas canvas, Matrix4x4 hand)
+    {
+        var ahead = Vector3.Normalize(new Vector3(hand.M31, 0, hand.M33)); var at = hand.Translation + new Vector3(0, -.075f, 0); var place = Matrix4x4.CreateRotationY(Atan2(ahead.X, ahead.Z)) * Matrix4x4.CreateTranslation(at); Stick.Draw(canvas, place); Tale.Kawauso.Lamp(canvas, Vector3.Transform(new Vector3(0, -.15f, .356f), place));
     }
     private static SkinPart Hung(string name, Sheaf to, int[] joints, Matrix4x4[] rest, Func<Vertex, SkinWeights> weigh) => new(name, to.Done(), joints, [.. joints.Select(b => Matrix4x4.Invert(rest[b], out var undo) ? undo : default)], [.. to.At.Select(weigh)], []);
 }

@@ -54,7 +54,7 @@ internal sealed class Heaven
             float x = height(p.X + 3, p.Y) - height(p.X - 3, p.Y), z = height(p.X, p.Y + 3) - height(p.X, p.Y - 3), steep = MathF.Sqrt(x * x + z * z) / 6;
             // Its top stays below the eyes of whoever stands in it, but for a few deep hollows like the den. At dawn it rises over them.
             float deep = pool - land;
-            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), (1 - .8f * Easing.Smooth((steep - .3f) / .4f)) * (1 - .8f * Easing.Smooth((sea - height(p.X, p.Y)) / 1.5f)));
+            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), (1 - .8f * Easing.Smooth((steep - .3f) / .4f)) * (1 - .8f * Easing.Smooth((sea - height(p.X, p.Y)) / 1.5f)) * (.3f + .7f * Easing.Smooth((Coast.Bay.Off(p.X, p.Y) - 20) / 60)));
         });
     }
 
@@ -106,9 +106,11 @@ internal sealed class Heaven
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.LocalShadowSize = 512;
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
+        // Pebbles let the rain through, so hardly a puddle stands on the shore of the bay.
+        float bay = 1 - Easing.Smooth((Coast.Bay.Off(sight.Eye.X, sight.Eye.Z) - 60) / 90);
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
-            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - .85f * bay), SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
@@ -116,7 +118,8 @@ internal sealed class Heaven
         // The thick haze of midnight belongs to the wood of the first hunt. Over open land the night is clear, and one sees from the ridge to the mountain.
         float wood = 1 - Easing.Smooth((new Vector2(sight.Eye.X, sight.Eye.Z + 115).Length() - 150) / 60) * Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7) / 1.5f) * .82f;
         // On the plain between the wood and the village no lamp burns but one's own. The night there is as dark as from the ridge, so that it counts.
-        float dark = Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f) / 1.2f), plain = dark * (1 - wood) / .82f * (1 - over) * (.35f + .65f * Easing.Smooth((new Vector2(sight.Eye.X + 331, sight.Eye.Z + 300).Length() - 30) / 45));
+        // Between the hills of the bay it is dark an hour sooner, because the calm of its nights begins early.
+        float dark = Easing.Smooth((MathF.Abs(sight.Hour - 12) - 7.6f + 1.0f * bay) / 1.2f), plain = dark * (1 - wood) / .82f * (1 - over) * (.35f + .65f * Easing.Smooth((new Vector2(sight.Eye.X + 331, sight.Eye.Z + 300).Length() - 30) / 45));
         // The den is open to the moon, and its mist would stand there like a white wall with black trunks cut out of it.
         float den = 1 - Easing.Smooth((Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), new(Valley.Den.X, Valley.Den.Z)) - 30) / 30);
         scene.Atmosphere = new Atmosphere
@@ -142,7 +145,9 @@ internal sealed class Heaven
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        float fill = sky.Moonlit ? 2.9f - 1.0f * plain : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // Once the last of the day has gone, eyes are used to the dark: the ground in the shade of the moon shows path and slope. Rooms have a light of their own.
+        float gone = Easing.Smooth((sight.Hour < 12 ? 3.4f - sight.Hour : sight.Hour - 19.6f) / .9f);
+        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White), gone) : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
         if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * fill, Reflections = 1 / fill };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };

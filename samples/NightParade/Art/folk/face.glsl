@@ -10,6 +10,7 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 }
 
 void surface(inout Surface s, SurfaceInput i) {
+    s.snow = 0.; // Skin is warm. Hers is not, but on a face it would only look like dirt.
     vec3 color = texture(portrait, i.uv).rgb, shape = texture(facts, i.uv).rgb;
     float open = i.color.r, hair = i.color.g;
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.

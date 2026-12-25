@@ -5,7 +5,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The studio, for pictures of one thing or one place. NIGHT_STAGE chooses it, and a shipped game never sets it:
-/// "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows,
+/// "place:momiji@18.5" stands on a place at an hour, "at:-300,-250,90@6" stands anywhere and looks that many degrees from north, with an eel in the sleeve if ":eel" follows and with frozen hands after ":cold",
 /// "hunt:ID:STEP" begins a step, "walker:let", "walker:bow" and "walker:chased" go down the mill road with somebody behind, "back" is the road from the pond at night, "read:LEAF" opens the scroll, and "show:NAME" or "show:NAME@11" puts one thing on a turntable. NIGHT_EYE="x,y,z:x,y,z:degrees" moves the camera.
 /// </summary>
 internal static class Show
@@ -13,8 +13,9 @@ internal static class Show
     public static readonly string? Stage = Environment.GetEnvironmentVariable("NIGHT_STAGE");
     /// <summary>NIGHT_PAD=1 shows the buttons of a controller in every hint, for pictures.</summary>
     public static readonly bool Pad = Environment.GetEnvironmentVariable("NIGHT_PAD") == "1";
-    /// <summary>NIGHT_MENU=1 opens the title at the page with the keys.</summary>
-    public static readonly bool Menu = Environment.GetEnvironmentVariable("NIGHT_MENU") == "1";
+    /// <summary>NIGHT_MENU=controls or settings opens the title at that page, and NIGHT_LIGHT=0 to 10 sets the bar for brightness.</summary>
+    public static readonly string? Menu = Environment.GetEnvironmentVariable("NIGHT_MENU");
+    public static readonly int? Light = int.TryParse(Environment.GetEnvironmentVariable("NIGHT_LIGHT"), out int light) ? light : null;
     private static readonly Dictionary<string, Action<Canvas>> Things = [];
 
     /// <summary>Put a thing on the turntable at the point (0, 0, 0). It is asked to draw itself in every picture.</summary>
