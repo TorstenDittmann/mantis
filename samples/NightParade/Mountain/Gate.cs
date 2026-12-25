@@ -276,6 +276,8 @@ internal static class Gate
 
     private static readonly House Whole = new("firstgate", (m, fine, _) => { Beams(m, fine); Rooted(fine); Rope(m, fine); Stand(m, fine); Steps(m, fine); Sorted(m, fine); }, 8) { Plain = 26 };
     private static readonly House[] Wishes = [.. Enumerable.Range(0, 4).Select(i => new House("gate-wish-" + i, (m, _, _) => Written(m, i), 1) { Casts = 1 })];
+    /// <summary>The tablet with the seal, for whoever carries it away. It hangs from (0, 0, 0), and its written side looks along -Z.</summary>
+    public static House Sealed => Wishes[2];
     private static readonly House[] Parts = [Whole, More, Strip, .. Wishes]; private static Task? _coming;
     private static bool Stands(Canvas canvas)
     {
