@@ -56,7 +56,7 @@ internal sealed class SixGraves : Place
     /// <summary>What Lake had taken out is back in its place, and strips of a tent hold it there.</summary>
     private static Mesh Bands() { var m = new Maker(); for (int i = 0; i < 4; i++) { float y = i * .105f; m.Sheet(Finish.Canvas, (u, v) => { float a = u * MathF.Tau; var (s, c) = SinCos(a); float r = .305f + .012f * MathF.Sin(a * 5 + i) + .010f * MathF.Sin(v * MathF.PI) + .02f * i; return new(s * r, y + (v - .5f) * .062f + .022f * MathF.Sin(a + i * 1.3f), c * r); }, new(1.9f, .062f), 60, 4, Maker.Tone(0xa89c7c)); } return m.Done(false, inside: true)[0].Mesh; }
 
-    public override IEnumerable<float> Load(World world) { _stars = new Mesh[6]; for (int i = 0; i < 6; i++) { _stars[i] = Star(Names[i]); yield return i / 8f; } _cap = Cap(); yield return .8f; var kinds = new Mesh[5]; for (int k = 0; k < 5; k++) { kinds[k] = Lump(k); yield return .8f + k * .02f; } _lumps = Lumps(kinds); yield return .92f; _bands = Bands(); yield return 1; }
+    public override IEnumerable<float> Load(World world) { _stars = new Mesh[6]; for (int i = 0; i < 6; i++) { _stars[i] = Star(Names[i]).Drawn(); yield return i / 8f; } _cap = Cap().Drawn(); yield return .8f; var kinds = new Mesh[5]; for (int k = 0; k < 5; k++) { kinds[k] = Lump(k); yield return .8f + k * .02f; } _lumps = Lumps(kinds).Drawn(); yield return .92f; _bands = Bands().Drawn(); yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (Vector3.DistanceSquared(sight.Eye, At(1)) > 160 * 160) return; if (_bands == null) foreach (float _ in Load(world)) { }
