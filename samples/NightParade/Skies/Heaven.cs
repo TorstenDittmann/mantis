@@ -23,8 +23,10 @@ internal readonly record struct Spell(float Clouds, float Mist, float Rain, floa
     public float Wet { get; init; } public float White { get; init; } public float Flash { get; init; }
     /// <summary>A storm of snow: one sees a few steps far, the wind carries it under the trees too, and no moon throws a shadow.</summary>
     public float Thick { get; init; }
+    /// <summary>The mist of the parade: it lies knee-high on the road, and what is two rows away is only dark before a light.</summary>
+    public float Row { get; init; }
     public static readonly Spell Clear = new(.25f, .6f, 0, 0, 0, new(.7f, .3f));
-    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t), Thick = float.Lerp(a.Thick, b.Thick, t) };
+    public static Spell Mix(Spell a, Spell b, float t) => new(float.Lerp(a.Clouds, b.Clouds, t), float.Lerp(a.Mist, b.Mist, t), float.Lerp(a.Rain, b.Rain, t), float.Lerp(a.Snow, b.Snow, t), float.Lerp(a.Storm, b.Storm, t), Vector2.Lerp(a.Wind, b.Wind, t)) { Wet = float.Lerp(a.Wet, b.Wet, t), White = float.Lerp(a.White, b.White, t), Flash = float.Lerp(a.Flash, b.Flash, t), Row = float.Lerp(a.Row, b.Row, t), Thick = float.Lerp(a.Thick, b.Thick, t) };
 }
 
 /// <summary>Sun, moon, sky, mist and the finish of the picture, for every hour. One for the whole game.</summary>
@@ -136,6 +138,7 @@ internal sealed class Heaven
         // The dark mountain wears a cloud. One walks into it behind the first gate and climbs out of it before the hut, and then it lies there like a sea.
         float cloud = Mountain.Cloud.Near(sight.Eye), inside = Mountain.Cloud.Inside(sight.Eye), above = Mountain.Cloud.Above(sight.Eye);
         if (cloud > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = MathF.Max(o.Density, Mountain.Cloud.Density(sight.Eye)), Height = float.Lerp(o.Height, Mountain.Cloud.Top, cloud), Falloff = float.Lerp(o.Falloff, Mountain.Cloud.Thins, cloud), Distance = float.Lerp(float.Lerp(o.Distance, 220, inside), MathF.Max(o.Distance, 1100), above), Albedo = Vector3.Lerp(o.Albedo, new(.76f, .92f, .93f), inside), SunIntensity = o.SunIntensity * (1 - .8f * inside), LocalLights = float.Lerp(o.LocalLights, 1, inside) }; }
+        if (air.Row > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .42f, air.Row), Height = float.Lerp(o.Height, sight.Eye.Y - 1.45f, air.Row), Falloff = float.Lerp(o.Falloff, 1.05f, air.Row), Distance = float.Lerp(o.Distance, 60, air.Row), LocalLights = float.Lerp(o.LocalLights, .75f, air.Row), SunIntensity = o.SunIntensity * (1 - .6f * air.Row), Ambient = Vector3.Lerp(o.Ambient, o.Ambient * .5f, air.Row) }; }
         // Long enough for the crowns on the other side of a pond.
         scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
