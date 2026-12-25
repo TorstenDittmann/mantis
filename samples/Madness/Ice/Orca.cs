@@ -24,7 +24,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     public override float Tall => 1.6f; public override float Girth => 1.5f;
     public new Vector3 Head => Feet + Direction(Yaw, Pitch) * (Long * .42f);
 
-    public enum Aim { Circle, Shadow, Strike, Bite, Dive, Gone }
+    public enum Aim { Circle, Shadow, Look, Strike, Bite, Dive, Gone }
     public Aim Now { get; private set; }
     public int Age { get; private set; }
     public bool Biting => Now == Aim.Bite && _held;
@@ -42,6 +42,11 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     public Orca Strike(Whaleboat boat) { (_boat, _floe) = (boat, null); Begin(Aim.Strike); return this; }
     /// <summary>Come up beside a boat and take the man at an oar.</summary>
     public Orca Bite(Whaleboat boat, int oar) { (_boat, Prey, _held) = (boat, oar, false); Begin(Aim.Bite); return this; }
+    /// <summary>Come up beside a boat without a sound, stand in the water, look at the man at an oar, and go. Whoever strikes it now has it at the oar.</summary>
+    public Orca Peer(Whaleboat boat, int oar) { (_boat, Prey, _held) = (boat, oar, false); Begin(Aim.Look); return this; }
+    /// <summary>It stands beside the boat and looks.</summary>
+    public bool Looking => Now == Aim.Look && _held;
+    public Vector3 Eye => Feet + Direction(Yaw, Pitch) * (Long * .33f);
     public Orca Leave() { Begin(Aim.Gone); return this; }
     private void Begin(Aim aim) { if (Now != aim) Age = 0; Now = aim; }
     public float Near(Vector3 at) => MathF.Min(Length(at - Head), Length(at - Feet));
@@ -63,6 +68,12 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
                 _surge += World.Dt; Pitch += (1.25f - Pitch) * .12f; Feet += new Vector3(0, 7.5f * World.Dt, 0); if (Feet.Y < -1.9f) break;
                 if (_floe is { Gone: false } floe) sea.Break(world, floe, target, Yaw, 1.6f); else _boat?.Slam(world, _boat.Out(new(.5f, -.2f, -1.6f)), Vector3.Normalize(new(.35f, 1, 0)), 1.5f);
                 world.Say("breach", Feet, Vector3.UnitY, 1.5f, Id); Dive(); break;
+            case Aim.Look when _boat != null:
+                int at = Whaleboat.Side(Prey); float along = Whaleboat.Thwarts[Prey] - .4f;
+                if (!_held) { var below = _boat.Out(new(at * 2.3f, 0, along)) with { Y = -4.6f }; Swim(world, below, 6.5f); if (Length(Feet - below) < 1.3f || Age > 420) { _held = true; Age = 0; } break; }
+                // It rises upright with its side to the boat, so that one eye is on the man. Then it sinks as it came.
+                float up_ = South.Smooth(0, 90, Age) * South.Smooth(390, 300, Age); var toward = _boat.At - Feet; double side_ = Math.Atan2(toward.X, -toward.Z) + at * 1.25 - Yaw; side_ -= Math.Round(side_ / Math.Tau) * Math.Tau; Yaw += (float)side_ * .06f; Pitch += (1.38f - Pitch) * .08f; Roll *= .94f; var spot = _boat.Out(new(at * (2.15f + .15f * SinCos(Age * .03f).Sin), 0, along)) with { Y = -4.8f + 2.95f * up_ }; Feet += (spot - Feet) * .10f; Speed = 0;
+                if (Age is > 40 and < 330 && Age % 9 == 0) sea.Water.Ripples!.Splash(new(Feet.X, Feet.Z), .9f, .05f); if (Age == 70) world.Say("blow", Head, Vector3.UnitY, .35f, Id); if (Age > 400) { _held = false; Leave(); } break;
             case Aim.Bite when _boat != null:
                 int side = Whaleboat.Side(Prey); var seat = _boat.Out(new(side * 2.0f, .1f, Whaleboat.Thwarts[Prey]));
                 if (!_held) { Swim(world, _boat.Out(new(side * 3.2f, -1.4f, Whaleboat.Thwarts[Prey])), 6.5f); if (Length(Feet - _boat.Out(new(side * 3.2f, -1.4f, Whaleboat.Thwarts[Prey]))) < 1.6f) { _held = true; Age = 0; world.Say("breach", seat, Vector3.UnitY, 1, Id, "bite"); } else if (Age > 720) Dive(); break; }
@@ -95,7 +106,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
 
     public override float Hurt(World world, in Hit hit)
     {
-        world.Say("hurt", hit.At, hit.Way, hit.Harm, Id, hit.Kind); if (Now is Aim.Bite) { _boat!.Hull.Pour(0, .02f); Dive(); } else if (hit.Harm > .9f) Dive(); return hit.Harm;
+        world.Say("hurt", hit.At, hit.Way, hit.Harm, Id, hit.Kind); if (Now is Aim.Bite) { _boat!.Hull.Pour(0, .02f); Dive(); } else if (Now is Aim.Look) Bite(_boat!, Prey); else if (hit.Harm > .9f) Dive(); return hit.Harm;
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

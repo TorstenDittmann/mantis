@@ -63,7 +63,7 @@ internal sealed class Sea : Place
     public override void Lay(World world, Level level)
     {
         // The same sea is laid again when the chapter is rehearsed or begins anew.
-        (_level, _rigid, Press, Wave) = (level, level.Rigid, 0, float.NaN); Floes.Clear(); Boats.Clear();
+        (_level, _rigid, Press, Wave, Surf, _until) = (level, level.Rigid, 0, float.NaN, false, 0); Floes.Clear(); Boats.Clear(); _crests.Clear();
         var bed = new WaterBed(new(-320, -140), 640, level.Ground!.Height, 321);
         Water = new(0, new WaterWaves(new(.25f, -1), 19, .22f, choppiness: .4f), bed) { Ripples = new(192, .25f) { WaveSpeed = 3.4f, Fade = 6 } };
         Floats = new(_rigid, Water) { Drag = 1 }; Freeze();
@@ -76,10 +76,10 @@ internal sealed class Sea : Place
         Vector2 Seed(int i, int j) { if (!cells.TryGetValue((i, j), out var p)) cells[(i, j)] = p = new((i + .12f + .76f * SeededNoise.At(i, j, 0, seed)) * cell, (j + .12f + .76f * SeededNoise.At(i, j, 1, seed)) * cell); return p; }
         for (int j = -3; j < 26; j++) for (int i = -12; i < 12; i++)
         {
-            var middle = Seed(i, j); var (far, half, _) = South.Find(middle.X, middle.Y); float loose = SeededNoise.At(i, j, 2, seed), open = SeededNoise.Value(middle / 60, 31);
-            if (Near(middle, new(South.Brig.X, South.Brig.Z)) || middle.Y < -14 || far > 78) continue;
+            var middle = Seed(i, j); var (far, half, along) = South.Find(middle.X, middle.Y); float loose = SeededNoise.At(i, j, 2, seed), open = SeededNoise.Value(middle / 60, 31);
+            if (Near(middle, new(South.Brig.X, South.Brig.Z)) || middle.Y < -14 || far > 78 || middle.X < -22 && middle.X > -90 && middle.Y is > -4 and < 72 || middle.X < 0 && middle.Y < 2) continue;
             // Cells near the lead keep their shape up to its edge, so the way through is as wide as the map says.
-            if (far < half + 1.6f || open < .20f && loose < .8f) continue;
+            if (far < half + 1.6f || along > 6.3f && open < .20f && loose < .8f) continue;
             var shape = new List<Vector2> { new(-cell, -cell), new(cell, -cell), new(cell, cell), new(-cell, cell) };
             for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) if (a != 0 || b != 0) { var to = Seed(i + a, j + b) - middle; float length = MathF.Sqrt(to.X * to.X + to.Y * to.Y); Cut(shape, to / length, length / 2 - (.22f + .5f * loose)); }
             // The nearest point of the lead cuts too.
@@ -188,10 +188,39 @@ internal sealed class Sea : Place
             // It lifts whatever floats and carries it along.
             foreach (var floe in Floes) if (!floe.Held) Lift(floe.Body, 1.1f); foreach (var boat in Boats) Lift(boat.Body, 1.6f); if (Wave > 280) Wave = float.NaN;
         }
-        Open(world); Pass();
+        Break(world); Open(world); Pass();
         Water.Step(); Floats.Step();
     }
     private void Lift(int body, float strength) { var state = _rigid[body]; float off = state.Position.Z - Wave; if (MathF.Abs(off) > 7) return; float share = 1 - MathF.Abs(off) / 7; _rigid.ApplyForce(body, new(0, state.Mass * 9.81f * .45f * share * strength, state.Mass * 2.6f * share * strength), state.Position + new Vector3(0, 0, -off * .12f)); }
+
+    /// <summary>Move a loose floe toward a place, about so many metres a second.</summary>
+    public void Drive(Floe floe, Vector3 to, float pace) { var state = _rigid[floe.Body]; float x = to.X - state.Position.X, z = to.Z - state.Position.Z, far = MathF.Max(.5f, MathF.Sqrt(x * x + z * z)); _rigid.ApplyForce(floe.Body, new((x / far * pace - state.Velocity.X) * state.Mass * .9f, 0, (z / far * pace - state.Velocity.Z) * state.Mass * .9f)); }
+
+    // ---- The surf
+
+    /// <summary>Whether waves run in on the beach. They come about every seven seconds.</summary>
+    public bool Surf { get; set; }
+    /// <summary>Where the crests are, on Z. They run north.</summary>
+    public IReadOnlyList<float> Crests => _crests;
+    private readonly List<float> _crests = []; private int _until; public const float Shore = -32, Rises = 14, Runs = 4.6f;
+    private void Break(World world)
+    {
+        if (Surf && world.Tick >= _until) { _until = world.Tick + 400; _crests.Add(Rises); }
+        for (int i = _crests.Count - 1; i >= 0; i--)
+        {
+            float was = _crests[i], z = _crests[i] = was - Runs * World.Dt, steep = South.Smooth(Rises, -14, z), focus = Water.Ripples!.Focus.X; if (world.Tick % 2 == 0) for (int k = -6; k <= 6; k++) Water.Ripples.Splash(new(focus + k * 4.4f, z), 2.6f, -.20f * steep);
+            foreach (var boat in Boats)
+            {
+                // Whoever pulls with it is carried along. Whoever lies across it takes it over the side.
+                float off = boat.At.Z - z; if (MathF.Abs(off) > 5) continue; var state = _rigid[boat.Body]; float share = (1 - MathF.Abs(off) / 5) * steep, straight = -boat.Ahead.Z, rides = straight > .75f && boat.Speed > 1.3f && boat.Pull > .1f ? 2.7f : 1.0f;
+                _rigid.ApplyForce(boat.Body, new(0, state.Mass * 9.81f * .34f * share, -state.Mass * rides * share), state.Position + new Vector3(0, 0, .3f * off)); if (off < 0 && boat.At.Z - was >= 0 && straight < .55f) { boat.Slam(world, boat.Out(new(boat.Ahead.X > 0 ? -1 : 1, .3f, 0)), new(0, .4f, -.9f), 1.4f * steep); }
+            }
+            foreach (var floe in Floes) if (!floe.Held && !floe.Flat && MathF.Abs(floe.At.Z - z) < 4) _rigid.ApplyForce(floe.Body, new(0, _rigid[floe.Body].Mass * 9.81f * .16f * steep, 0));
+            if (was > -20 && z <= -20) world.Say("wave", new(focus, 0, -26), -Vector3.UnitZ, .5f, "surf"); if (z < Shore) _crests.RemoveAt(i);
+        }
+        // Between two waves the water runs back.
+        if (Surf) foreach (var boat in Boats) if (boat.At.Z is < 0 and > Shore && !_crests.Exists(c => MathF.Abs(c - boat.At.Z) < 6)) _rigid.ApplyForce(boat.Body, new(0, 0, _rigid[boat.Body].Mass * .62f));
+    }
 
     public float Height(Vector3 at) => Water.Sample(at.X, at.Z, out var here) ? here.Height : 0;
 

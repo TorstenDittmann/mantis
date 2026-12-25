@@ -89,6 +89,10 @@ internal static class Looks
 
     /// <summary>Deal that has seen years of salt water.</summary>
     public static ShaderMaterial Wood => Of("wood", () => Prop("pine", .238f, 1, new(.19f, .145f, .10f), 0, .5f, .88f, .006f, .7f, .5f));
+    /// <summary>Crates that have stood in the rain of three harbours: grey, with the grain washed out.</summary>
+    public static ShaderMaterial Crate => Of("crate", () => Prop("pine", .238f, 1, new(.105f, .088f, .070f), 0, .62f, .93f, .009f, .62f, .32f));
+    /// <summary>Coarse brown sacking.</summary>
+    public static ShaderMaterial Sack => Of("sack", () => Prop("canvas", .463f, 2.2f, new(.145f, .098f, .056f), 0, .88f, .98f, .0024f, .45f, .16f, 0, new(.05f, .035f, .02f)));
     /// <summary>Pine below oil paint that ice and hands have worn away. See Art/ice/boat.glsl.</summary>
     public static ShaderMaterial Boat => Of("boat", () => Hulls(new(0, 1.04f, 0, .55f)));
     /// <summary>The outside of the hull, with rivets, a red bottom and her name.</summary>

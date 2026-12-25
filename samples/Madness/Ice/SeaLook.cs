@@ -70,7 +70,7 @@ internal sealed class SeaLook(Sea sea)
         List<Instance> list = [], horizon = [];
         for (int j = -14; j < 110; j++) for (int i = -80; i < 80; i++)
         {
-            float x = (i + SeededNoise.At(i, j, 1, 41)) * 13, z = (j + SeededNoise.At(i, j, 2, 41)) * 13 - 10; if (SeededNoise.Hash(i, j, 3, 41) % 5 != kind) continue; var (far, _, _) = South.Find(x, z); if (far < 86 && z > -14 || z <= -14 && MathF.Abs(x) < 62 || MathF.Abs(x - 10) < 40 && z is > 232 and < 300 || x * x + (z - 330) * (z - 330) < 70 * 70) continue;
+            float x = (i + SeededNoise.At(i, j, 1, 41)) * 13, z = (j + SeededNoise.At(i, j, 2, 41)) * 13 - 10; if (SeededNoise.Hash(i, j, 3, 41) % 5 != kind) continue; var (far, _, _) = South.Find(x, z); if (far < 86 && z > -14 || z <= -14 && MathF.Abs(x) < 62 || MathF.Abs(x - South.Brig.X) < 40 && MathF.Abs(z - South.Brig.Z - 4) < 34 || x * x + (z - South.Brig.Z - 68) * (z - South.Brig.Z - 68) < 70 * 70 || x < -26 && x > -92 && z is > -8 and < 78) continue;
             float ground = South.Height(x, z); if (ground > -1.2f || z < South.Edge(x) + 14) continue; float open = FloeShape.Murk(new Vector2(x, z) / 160, 3, 43); if (open < .40f + .25f * South.Smooth(250, 900, z) - .06f * SeededNoise.At(i, j, 6, 41)) continue; float s = .75f + 1.0f * SeededNoise.At(i, j, 4, 41);
             (far < 150 ? list : horizon).Add(new(Matrix4x4.CreateScale(s, .9f, s) * Matrix4x4.CreateRotationY(SeededNoise.At(i, j, 5, 41) * MathF.Tau) * Matrix4x4.CreateTranslation(x, .31f - .6f + .02f, z), Lies(Quaternion.CreateFromAxisAngle(Vector3.UnitY, SeededNoise.At(i, j, 5, 41) * MathF.Tau))));
         }
