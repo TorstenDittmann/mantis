@@ -192,7 +192,7 @@ internal sealed class Choir
     private void Water_(Canvas canvas, ProjectGame w, float level, float away, bool below)
     {
         if (away > 260) return; float at = Sunken.Middle.Y + level; _water ??= new(Sunken.Middle.Y + Sunken.Full, new WaterWaves(new(.6f, .4f), 3, .006f), new WaterBed(new(Sunken.Middle.X - 42, Sunken.Middle.Z - 42), 84, Woods.Heights.At, 257).Basin(new(Sunken.Middle.X + 16, Sunken.Middle.Z + 16), Sunken.Middle.Y + Sunken.Full)) { Ripples = new(192, .16f) { Fade = 1.5f } };
-        _drawn ??= new(_water) { Sea = Deep, Rivers = Deep, Distance = 260, Spray = false }; if (_tick < 0 || w.Tick < _tick || w.Tick > _tick + 8) _tick = w.Tick - 1; var h = w.Hunter; for (; _tick < w.Tick; _tick++)
+        _drawn ??= new(_water) { Sea = Deep, Rivers = Deep, Distance = 260, Spray = false }; if (_tick < 0 || w.Tick < _tick || w.Tick > _tick + 8) _tick = w.Tick - 1; var h = w.Hunter; bool calm = away > 80 && Now == Tide.Full; if (calm) (_tick, _water.Level) = (w.Tick, at); for (; _tick < w.Tick; _tick++) // From afar nobody sees a ripple.
         {
             _water.Level = at; var focus = Far(h.Feet, Sunken.Middle) < 30 ? h.Feet : Sunken.On(0, 0, 8); _water.Ripples!.Focus = new(focus.X, focus.Z); void Splash(Vector3 p, float r, float deep) => _water.Ripples!.Splash(new(p.X, p.Z), r, deep); float went = Far(h.Feet, _legs); _legs = h.Feet; if (went is > .006f and < .5f && Sunken.Off(h.Feet) < 32 && at > h.Feet.Y + .03f) Splash(h.Feet, .22f, .12f * MathF.Min(1, went * 18));
             // Bubbles come up over the hall, one for each breath of a voice. With the water gone it is the bell that moves what is left.
