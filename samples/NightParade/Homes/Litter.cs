@@ -195,10 +195,13 @@ internal static class Litter
     {
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
         Trodden.Draw(canvas, Matrix4x4.CreateTranslation(at - new Vector3(0, .054f, 0)));
-        // Two bearers carried a lamp. This one is crushed. The other stands on its foot across the road (Core/Lamp.cs), and one can take it up.
-        var lamp = Ground.On(new(-1.5f, 0, -5.1f), .148f); Lantern.Draw(canvas, Matrix4x4.CreateRotationZ(PI / 2 - .12f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color);
-        // The lamp that was dropped goes on burning.
-        if (Vector3.Distance(canvas.Eye, lamp) < 40) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * .3f * (1 + .08f * Sin(canvas.Time * 11) + .05f * Sin(canvas.Time * 23)), 12) with { Scatter = .35f });
+        if (game.Stage != Stage.Title)
+        {
+            // Two bearers carried a lamp. This one is crushed. The other stands on its foot across the road (Core/Lamp.cs), and one can take it up.
+            var lamp = Ground.On(new(-1.5f, 0, -5.1f), .148f); Lantern.Draw(canvas, Matrix4x4.CreateRotationZ(PI / 2 - .12f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color);
+            // The lamp that was dropped goes on burning.
+            if (Vector3.Distance(canvas.Eye, lamp) < 40) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .62f, .3f) * .3f * (1 + .08f * Sin(canvas.Time * 11) + .05f * Sin(canvas.Time * 23)), 12) with { Scatter = .35f });
+        }
         if (game.Chapter == Chapter.Litter || game.Stage == Stage.Title)
         {
             // It creaks and gives when a fist takes hold of it.
