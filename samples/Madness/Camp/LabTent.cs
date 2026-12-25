@@ -22,7 +22,7 @@ internal static class LabTent
 
     public static IEnumerable<float> Build(Maker m)
     {
-        int done = 0; foreach (var part in (Action<Maker>[])[Ties, Floor, Pinned, Case, Table, Tray, Line]) { part(m); yield return ++done / 10f; } var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); yield return .85f; var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); yield return 1;
+        int done = 1; foreach (int _ in Ties(m)) yield return .1f; foreach (var part in (Action<Maker>[])[Floor, Pinned, Case, Table, Tray, Line]) { part(m); yield return ++done / 10f; } var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); yield return .85f; var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); yield return 1;
     }
 
     /// <summary>Both lamps. They throw no shadow of themselves, because their flame stands in the middle of them.</summary>
@@ -48,7 +48,7 @@ internal static class LabTent
     // ---- The tent itself
 
     // Rope wound around every joint of the poles, with the end hanging down.
-    private static void Ties(Maker m)
+    private static IEnumerable<int> Ties(Maker m)
     {
         void Wind(Vector3 at, Vector3 axis, float wide, int turns, int seed)
         {
@@ -56,12 +56,14 @@ internal static class LabTent
             for (int i = 0; i <= n; i++) { float a = i * MathF.Tau / 8, r = wide * (1 + .05f * MathF.Sin(a * 3.1f + seed)); points.Add(at + axis * ((i / (float)n - .5f) * turns * .0125f + .003f * MathF.Sin(a * 1.7f + seed)) + side * (MathF.Cos(a) * r) + up * (MathF.Sin(a) * r)); }
             var end = points[^1]; points.Add(end + new Vector3(.015f, -.06f, .01f)); points.Add(end + new Vector3(.02f + .02f * Hash(seed), -.15f - .08f * Hash(seed, 2), .02f)); m.Add(Finish.Rope, Solid.Tube(Curve.Through([.. points]), .0062f, sides: 6), Matrix4x4.Identity, Hemp);
         }
-        foreach (float z in (ReadOnlySpan<float>)[-2.88f, 2.88f]) { Wind(new(0, 2.8f, z), Vector3.UnitY, .066f, 7, (int)(z * 3)); Wind(new(0, 2.89f, z * .965f), Vector3.UnitZ, .062f, 5, 5 + (int)z); }
-        foreach (float z in (ReadOnlySpan<float>)[-3, 0, 3]) foreach (float x in (ReadOnlySpan<float>)[-2.25f, 2.25f])
+        foreach (float z in (float[])[-2.88f, 2.88f]) { yield return 0; Wind(new(0, 2.8f, z), Vector3.UnitY, .066f, 7, (int)(z * 3)); Wind(new(0, 2.89f, z * .965f), Vector3.UnitZ, .062f, 5, 5 + (int)z); }
+        foreach (float z in (float[])[-3, 0, 3]) foreach (float x in (float[])[-2.25f, 2.25f])
         {
+            yield return 0;
             // The eaves rope runs along the wall, and every pole is tied to it.
             Wind(new(x, 1.70f, z * .985f), Vector3.UnitY, .046f, 6, (int)(z * 7 + x * 3)); if (z < 3) for (int i = 0; i < 6; i++) { float a = z + i * .5f, b = a + .5f; m.Rope(new(x * .992f, 1.755f + .008f * Hash(i, (int)x), a), new(x * .992f, 1.755f + .008f * Hash(i + 1, (int)x), b), .012f, .006f, 0xb49a6c); m.Add(Finish.Rope, Solid.Torus(.018f, .0045f, 14, 6), Matrix4x4.CreateRotationZ(1.57f) * Matrix4x4.CreateTranslation(x * .995f, 1.755f, a + .02f), Hemp); }
         }
+        yield return 0;
         // Rafters of ash from the ridge to the eaves, bent a little by the snow on the roof.
         foreach (float z in (ReadOnlySpan<float>)[-1.45f, 1.45f]) foreach (float side in (ReadOnlySpan<float>)[-1, 1]) { m.Add(Finish.Timber, Solid.Tube(Curve.Through([new(0, 2.83f, z), new(side * 1.15f, 2.225f, z + .01f), new(side * 2.24f, 1.70f, z)]), .021f, sides: 10), Matrix4x4.Identity, Ash); }
         foreach (float z in (ReadOnlySpan<float>)[-1.45f, 1.45f]) Wind(new(0, 2.84f, z), Vector3.UnitZ, .064f, 8, (int)(z * 11));

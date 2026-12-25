@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mantis.Game;
 using Mantis.Rendering;
 
@@ -15,7 +16,15 @@ internal sealed partial class AssetPrep
     private static readonly string[] TextureFamilies = ["bc", "astc", "etc2", "rgba8"];
 
     /// <summary>Recipe textures section. Formats are families in order of host preference.</summary>
-    internal sealed record TextureSettings(string[] Formats, int Anisotropy, int MaxSize);
+    internal sealed record TextureSettings(string[] Formats, int Anisotropy, int MaxSize)
+    {
+        // Left out when absent, so that the names of textures without it stay the same.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PressSettings? Press { get; init; }
+    }
+
+    /// <summary>Quantizer steps of the pressed form that web exports send, by role.</summary>
+    internal sealed record PressSettings(int Color, int Data, int Normal);
 
     /// <summary>Costs of one prepared texture. Gpu bytes assume that encoding is resident with all levels.</summary>
     internal sealed record TextureFormatCost(string Format, long Bytes, long GpuBytes);
@@ -33,7 +42,7 @@ internal sealed partial class AssetPrep
         if (!spec.TryGetProperty("textures", out var section)) return null;
         if (section.ValueKind != JsonValueKind.Object) throw Error("Expected an object in 'textures'.");
         foreach (var key in section.EnumerateObject())
-            if (key.Name is not ("formats" or "anisotropy" or "maxSize"))
+            if (key.Name is not ("formats" or "anisotropy" or "maxSize" or "press"))
                 throw Error($"Unknown setting 'textures.{key.Name}'.");
         // Desktop GPUs decode BC. Mobile browsers mostly decode ASTC. Others decode from the first format.
         string[] formats = DefaultTextures(target).Formats;
@@ -48,13 +57,23 @@ internal sealed partial class AssetPrep
         int anisotropy = Option("anisotropy", 8, 1, 16);
         int maxSize = Option("maxSize", PreparedTexture.MaxSize, 1, PreparedTexture.MaxSize);
         if (!int.IsPow2(maxSize)) throw Error("Expected a power of two for 'textures.maxSize'.");
-        return new TextureSettings(formats, anisotropy, maxSize);
-
-        int Option(string name, int fallback, int min, int max)
+        PressSettings? press = null;
+        if (section.TryGetProperty("press", out var steps))
         {
-            if (!section.TryGetProperty(name, out var value)) return fallback;
+            if (steps.ValueKind != JsonValueKind.Object || steps.EnumerateObject().Any(s => s.Name is not ("color" or "data" or "normal")))
+                throw Error("Expected 'textures.press' to be an object with 'color', 'data' and 'normal'.");
+            if (!formats.Contains("bc")) throw Error("'textures.press' needs the format bc, because the page turns pressed textures into BC blocks.");
+            press = new(Step("color", 8), Step("data", 16), Step("normal", 10));
+        }
+        return new TextureSettings(formats, anisotropy, maxSize) { Press = press };
+
+        int Step(string name, int fallback) => Integer(steps, "textures.press." + name, name, fallback, 1, TexturePress.MaxStep);
+        int Option(string name, int fallback, int min, int max) => Integer(section, "textures." + name, name, fallback, min, max);
+        static int Integer(JsonElement from, string path, string name, int fallback, int min, int max)
+        {
+            if (!from.TryGetProperty(name, out var value)) return fallback;
             if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int n) || n < min || n > max)
-                throw Error($"Expected integer 'textures.{name}' from {min} to {max}.");
+                throw Error($"Expected integer '{path}' from {min} to {max}.");
             return n;
         }
     }
@@ -112,7 +131,11 @@ internal sealed partial class AssetPrep
                 data.Write(TextureEncoder.Encode(format, pixels, w, h, token));
             chains.Add(new TextureChain(format, width, height, data.ToArray()));
         }
-        var texture = new PreparedTexture(width, height, use.Role, settings.Anisotropy, chains);
+        // Pressed from the pixels, not from blocks that have already lost some of them.
+        var sharp = levels.TakeWhile(l => Math.Max(l.Width, l.Height) > AssetFiles.PreviewSize).Select(l => l.Pixels).ToArray();
+        byte[]? pressed = settings.Press is not { } press || sharp.Length == 0 ? null : TexturePress.Encode(sharp, width, height, use.Role,
+            use.Role switch { TextureRole.Color => press.Color, TextureRole.Normal => press.Normal, _ => press.Data });
+        var texture = new PreparedTexture(width, height, use.Role, settings.Anisotropy, chains) { Pressed = pressed };
         using var output = new MemoryStream();
         texture.Save(output);
         if (output.Length > TextureFileLimit) throw Error($"A prepared texture from Art/{scene} exceeds 1 GiB.");

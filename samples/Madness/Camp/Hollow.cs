@@ -242,7 +242,7 @@ internal sealed class Hollow : Place
         // The far end of the grotto is ice as well, and gives back the light of the lantern.
         if (eye.X > Foot.X + 4) Frozen.Wall(scene, At(21.6f, 1.2f, -45.6f), false); if (Lamp is { } lamp) { float flame = 1 + .05f * MathF.Sin(sight.Seconds * 9) + .04f * MathF.Sin(sight.Seconds * 23); Lantern.Draw(scene, lamp + new Vector3(0, .34f, 0), flame, 0, default, .1f); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(lamp + new Vector3(0, .34f, 0)), new Vector3(1, .66f, .36f) * (26 * flame), 13, shadows: true)); sight.Lights.Add(LocalLight.Point(At(20.6f, 1.6f, -45.4f), new Vector3(.55f, .80f, .82f) * (5 * flame), 7, shadows: false)); }
         // He has laid the lamp down beside him to have both hands free.
-        if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .80f, .55f) * .55f, 2.2f, shadows: false) with { Specular = 0 }); }
+        if (world.Role is Examine) { var over = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Point(sight.Eye - over * .35f + new Vector3(0, .22f, 0) + sight.Forward * .05f, new Vector3(1, .84f, .64f) * 2.4f, 2.6f, shadows: false) with { Specular = 0 }); }
         Halls.Bounce(world, sight, .7f);
         // Daylight falls through the hole.
         _sky ??= Solid.Cylinder(.80f, .02f, 24).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new Vector3(.62f, .80f, 1) * 5)); scene.Batches.Add(new(_sky, [new(Matrix4x4.CreateTranslation(At(0, 7.9f, 0)), Vector4.One)]) { Id = "daylight", Passes = RenderPass.Color });
