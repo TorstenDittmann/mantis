@@ -7,7 +7,7 @@ namespace MantisProject.Folk;
 /// <summary>What people wear on the rain coast: the cloth is hitched up to the calf and the sleeves are tied back, since everybody stands in water or in wet nets, and a cotton cloth keeps the rain and the hair out of the eyes.</summary>
 internal sealed partial class Likeness
 {
-    private static bool OfShore(string name) => Outfits[name].Straw is "shore" or "ferry";
+    private static bool OfShore(string name) => Outfits[name].Straw is "shore" or "ferry" or "salt";
 
     /// <summary>The sleeves end in the middle of the forearm and lie closer to the arm, as if a cord held them, and below the hem are bare legs in straw sandals.</summary>
     private static void Shore(List<SkinPart> parts, SkinnedModel from, Model who, bool sits)
@@ -50,6 +50,29 @@ internal sealed partial class Likeness
         return new(silk.Name, new Mesh(at, kept) { Shading = silk.Mesh.Shading }, [.. silk.Palette], [.. Undo(from, silk)], held, []);
     }
 
+    /// <summary>A priest's trousers: everything of the robe below the belt becomes another cloth, laid in deep folds. Petals have come down on his shoulders.</summary>
+    private static void Robed(List<SkinPart> parts, SkinnedModel from)
+    {
+        int i = parts.FindIndex(p => p.Name == "silk"); var silk = parts[i]; var at = silk.Mesh.Vertices.ToArray(); const float Belt = .84f; bool Skirt(uint k) => at[(int)k].Position.Y < Belt && (at[(int)k].Color.Z is < .5f or > .9f);
+        var tri = silk.Mesh.Indices.ToArray().Chunk(3).ToArray(); uint[] low = [.. tri.Where(t => t.All(Skirt)).SelectMany(t => t)], high = [.. tri.Where(t => !t.All(Skirt)).SelectMany(t => t)];
+        var folded = at.Select(v => { float d = Math.Clamp((Belt - v.Position.Y) / .16f, 0, 1), a = Atan2(v.Position.X, v.Position.Z - .01f), wave = Abs(IEEERemainder(a * 13 / Tau * 2, 2)) * 2 - 1; var o = Vector3.Normalize(new Vector3(v.Position.X, 0, v.Position.Z - .01f) + new Vector3(0, 0, 1e-5f)); float hem = Math.Clamp((.16f - v.Position.Y) / .12f, 0, 1); return v with { Position = v.Position + o * d * (.010f + .011f * wave), Normal = Vector3.Normalize(v.Normal + new Vector3(Cos(a), 0, -Sin(a)) * d * .55f * Sign(Sin(a * 13))) }; }).ToArray();
+        parts[i] = new(silk.Name, new Mesh(at, high) { Shading = silk.Mesh.Shading }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []);
+        parts.Add(new("hakama", new Mesh(folded, low) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.255f, .335f, .400f, .86f)).With("other", new Vector4(.33f, .40f, .45f, 0)).With("cut", new Vector4(0, .02f, .3f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
+        var petals = new List<Vertex>(); var ix = new List<uint>(); var held = new List<SkinWeights>(); float top = at.Max(v => v.Position.Y); int[] on = [.. Enumerable.Range(0, at.Length).Where(k => at[k].Normal.Y > .62f && at[k].Position.Y > top - .16f && Abs(at[k].Position.X) > .07f)];
+        for (int k = 0; k < 17 && on.Length > 0; k++)
+        {
+            int q = on[(int)(Mantis.Core.SeededNoise.At(k, 911) * (on.Length - 1))]; var v = at[q]; float a = Mantis.Core.SeededNoise.At(k, 912) * Tau; var x = Vector3.Normalize(Vector3.Cross(v.Normal, new(Cos(a), 0, Sin(a)))); var z = Vector3.Cross(x, v.Normal); uint start = (uint)petals.Count; var pale = new Vector4(Vector3.Lerp(new(.60f, .42f, .45f), new(.74f, .64f, .65f), Mantis.Core.SeededNoise.At(k, 913)), 1);
+            petals.Add(new(v.Position + v.Normal * .0035f, v.Normal, pale, default)); held.Add(silk.Influences[q]); for (int j = 0; j <= 10; j++) { float b = j / 10f * Tau, r = .0095f * (1 - .28f * Exp(-Pow(IEEERemainder(b, Tau) / .3f, 2))); petals.Add(new(v.Position + v.Normal * (.0045f + .002f * Sin(b * 2)) + x * Sin(b) * r * .74f + z * Cos(b) * r, v.Normal, pale, default)); held.Add(silk.Influences[q]); if (j > 0) ix.AddRange([start, start + (uint)j, start + (uint)j + 1, start, start + (uint)j + 1, start + (uint)j]); }
+        }
+        if (ix.Count > 0) parts.Add(new("petals", new Mesh([.. petals], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .7f) }, [.. silk.Palette], [.. Undo(from, silk)], [.. held], []));
+    }
+    /// <summary>An apron: the front of the skirt once more, a finger further out, in cloth that salt has made stiff and white.</summary>
+    private static void Aproned(List<SkinPart> parts, SkinnedModel from)
+    {
+        var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .86f and > .40f && Abs(v.Position.X) < .150f && v.Position.Z > .02f && v.Normal.Z > .1f; }
+        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front)).SelectMany(t => t)]; parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = v.Position + v.Normal * .008f })], kept) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
+    }
+
     /// <summary>The form of a head with its hair: how far it reaches in each direction from its middle, smoothed, because cloth spans over what is hollow.</summary>
     private sealed class Shell
     {
@@ -72,7 +95,7 @@ internal sealed partial class Likeness
     /// <summary>What is on the head: a cloth over the hair, tied in the nape, or a towel twisted into a band.</summary>
     private static IEnumerable<SkinPart> Tied(Model who, SkinnedModel from, int head, Matrix4x4 undo, int level)
     {
-        bool cloth = who.Name is "isa" or "haru" or "tome", band = who.Name is "heita"; if (!cloth && !band) yield break;
+        bool cloth = who.Name is "isa" or "haru" or "tome" or "suga", band = who.Name is "heita", cap = who.Name == "priest"; if (!cloth && !band && !cap) yield break;
         var form = new Shell(from.Parts.Single(p => p.Name == "skin").Mesh.Vertices.ToArray().Concat(Rig($"folk_{who.Made}_hair").Parts[0].Mesh.Vertices.ToArray()).Select(v => v.Position)); var at = new List<Vertex>(); var ix = new List<uint>(); int fine = level switch { 0 => 1, 1 => 2, _ => 4 };
         void Sheet(int across, int along, Func<float, float, Vector3> f, Func<float, float, Vector2> uv, Func<float, float, Vector3> tint)
         {
@@ -89,8 +112,17 @@ internal sealed partial class Likeness
             Vector3 On(float u, float v) { float a = Tau * u + PI, edge = Edge(a), t = MathF.Min(1, v / .94f), up = PI / 2 + (edge - PI / 2) * t; float fold = Math.Clamp((v - .94f) / .06f, 0, 1); return form.On(a, up + .012f * Sin(fold * PI), Pull(a, up) + .0028f * Sin(fold * PI * .5f + PI * .5f * MathF.Min(1, MathF.Max(0, (t - .97f) / .03f))) - .0050f * fold); }
             Sheet(96 / fine, 40 / fine, On, (u, v) => { var p = On(u, v); return new(p.X + p.Z * .3f, p.Z - p.Y * .8f); }, (_, _) => Vector3.UnitX);
             if (level < 2) { var knot = form.On(PI, -.30f, .010f); Sheet(16 / fine, 10 / fine, (u, v) => knot + new Vector3(Sin(Tau * u) * Sin(PI * v) * .017f, Cos(PI * v) * .012f, Cos(Tau * u) * Sin(PI * v) * .012f) * (1 + .14f * Sin(Tau * u * 3 + v * 5)), (u, v) => new(u * .06f, v * .04f), (_, _) => Vector3.UnitX); End(knot + new Vector3(.006f, -.004f, 0), knot + new Vector3(.034f, -.060f, -.006f), .017f, .9f); End(knot + new Vector3(-.006f, -.004f, 0), knot + new Vector3(-.026f, -.072f, -.004f), .016f, -.7f); }
-            var (tone, other, cut) = who.Name switch { "isa" => (new Vector4(.050f, .080f, .135f, .92f), new Vector4(.42f, .42f, .39f, 0), new Vector4(4, .022f, .4f, 0)), "haru" => (new(.40f, .37f, .32f, .92f), new(.13f, .045f, .035f, 0), new(1, .040f, .5f, 0)), _ => (new Vector4(.33f, .32f, .29f, .92f), new Vector4(.08f, .11f, .15f, 0), new Vector4(2, .028f, .4f, 0)) };
+            var (tone, other, cut) = who.Name switch { "isa" => (new Vector4(.050f, .080f, .135f, .92f), new Vector4(.42f, .42f, .39f, 0), new Vector4(4, .022f, .4f, 0)), "haru" => (new(.40f, .37f, .32f, .92f), new(.13f, .045f, .035f, 0), new(1, .040f, .5f, 0)), "suga" => (new(.36f, .35f, .32f, .92f), new(.10f, .13f, .19f, 0), new(1, .050f, .5f, 0)), _ => (new Vector4(.33f, .32f, .29f, .92f), new Vector4(.08f, .11f, .15f, 0), new Vector4(2, .028f, .4f, 0)) };
             yield return new("cloth", new Mesh([.. at], [.. ix]) { Shading = Worn("folk_robe", true).With("tone", tone).With("other", other).With("cut", cut) }, [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []);
+        }
+        else if (cap)
+        {
+            // The black hat of a priest: silk that has been lacquered, high, pressed flat from both sides and dented in front. It has sat a little crooked for forty years.
+            var tilt = Matrix4x4.CreateRotationZ(-.10f) * Matrix4x4.CreateRotationX(-.06f); var foot = Shell.Middle + new Vector3(0, .07f, 0);
+            Vector3 On(float u, float v) { float a = Tau * u, front = Cos(a), up = .50f - .06f * front; var p = form.On(a, up, .0045f); float t = v, high = .125f + .018f * -front; p.Y += high * (1 - Pow(1 - t, 1.35f)); float thin = 1 - .55f * Pow(t, 1.6f) - .45f * Pow(Math.Clamp((t - .88f) / .12f, 0, 1), 2), deep = 1 - .16f * t - .22f * Pow(t, 5); p.X *= thin; p.Z = Shell.Middle.Z + (p.Z - Shell.Middle.Z) * deep - .020f * t; p.Z -= .012f * MathF.Max(0, front) * Exp(-Pow((t - .52f) / .16f, 2)) * Exp(-Pow(p.X / .035f, 2)); return foot + Vector3.Transform(p - foot, tilt); }
+            Sheet(72 / fine, 32 / fine, On, (u, v) => new(u, v), (u, v) => new Vector3(.020f, .019f, .021f) * (v < .10f ? 1.6f : 1 + .5f * Sin(u * 300) * Sin(v * 90)));
+            if (level < 2) foreach (float s in (float[])[-1, 1]) { Vector3 from_ = form.On(s * 1.35f, .44f, .004f), chin = new(s * .005f, 1.338f, .052f); Sheet(6, 16, (u, v) => { var p = Vector3.Lerp(from_, chin, v) + new Vector3(s * .017f * Sin(v * PI), 0, .010f * Sin(v * PI)); return p + new Vector3(Cos(Tau * u), 0, Sin(Tau * u)) * .0022f; }, (u, v) => new(u, v), (_, _) => new(.44f, .42f, .38f)); }
+            yield return new("cloth", new Mesh([.. at], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .46f), Shading = null }, [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), at.Count)], []);
         }
         else
         {
