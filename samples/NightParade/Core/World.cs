@@ -59,7 +59,7 @@ public sealed partial class ProjectGame
         // On an upper floor one comes back to that floor.
         if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + 1) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Fact("dog.with") != "" && Fact("roads.first") != "" ? Dogs.Away : Dogs.Heel);
-        if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : 1.45f)) });
+        if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : Drill.Far)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
         Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
         if (Running != null) Open(Fact("hunt." + Running.Id));
