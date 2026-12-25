@@ -54,7 +54,7 @@
           0,
           1
         ],
-        "face": [
+        "stand": [
           0,
           1,
           3,
@@ -65,7 +65,7 @@
     "creatures_slab": {
       "source": "creatures/slab.glsl",
       "parameters": {
-        "size": [
+        "extent": [
           1,
           3,
           0,

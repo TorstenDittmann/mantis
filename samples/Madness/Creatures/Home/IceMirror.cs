@@ -12,7 +12,7 @@ namespace MantisProject;
 internal sealed class IceMirror(Vector3 foot, Vector3 way) : Place
 {
     public const float Half = 1.55f, High = 3.3f, Thick = .34f; private Vector3 _at; private Batch? _slab;
-    private static ShaderMaterial Ice => field ??= Stock.Core.Surface("creatures_slab").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.Back, DepthWrite = false }).With("size", new Vector4(Half, High, 0, 0));
+    private static ShaderMaterial Ice => field ??= Stock.Core.Surface("creatures_slab").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.Back, DepthWrite = false }).With("extent", new Vector4(Half, High, 0, 0));
     public override void Lay(World world, Level level) { _at = level.On(foot.X, foot.Z); level.Solid([RigidShape.Box(new(Half, High / 2, Thick / 2))], _at + new Vector3(0, High / 2, 0) - Scale(way, Thick / 2), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(way.X, way.Z)), Stuff.Ice); }
     public override IEnumerable<float> Load(World world) { _at = world.Level.On(foot.X, foot.Z); foreach (float done in Reflected.Load(_at, way)) yield return done; }
     private static Mesh Build()
@@ -49,12 +49,12 @@ internal sealed class Reflected(string id, Vector3 foot, Vector3 way) : Being(id
     /// <summary>It opens its wings and leaves the ground.</summary>
     public bool Opens { get; set; }
     private readonly ElderMotion _motion = new(515); private SkinPose? _pose; private int _open; private static SkinnedModel? _model;
-    private static ShaderMaterial Light => field ??= Stock.Core.Surface("creatures_image").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back });
+    private static ShaderMaterial Light => field ??= Stock.Core.Surface("creatures_image").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
 
     /// <summary>Builds the body a little at a time. Its look knows where the ice stands.</summary>
     public static IEnumerable<float> Load(Vector3 foot, Vector3 way)
     {
-        if (_model != null) yield break; var look = Light.With("pane", new Vector4(foot.X, foot.Z, way.X, way.Z)).With("face", new Vector4(foot.Y, IceMirror.Half - .10f, IceMirror.High - .30f, 1));
+        if (_model != null) yield break; var look = Light.With("pane", new Vector4(foot.X, foot.Z, way.X, way.Z)).With("stand", new Vector4(foot.Y, IceMirror.Half - .17f, IceMirror.High - .30f, 1));
         foreach (var step in ElderSkin.Steps(look, look, .3f)) { if (step != null) { _model = step; Stock.Passing(() => _model = null); } yield return .5f; }
     }
 
