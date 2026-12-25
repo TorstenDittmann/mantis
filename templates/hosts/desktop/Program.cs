@@ -365,8 +365,11 @@ try
             if (!Bar(0)) return false;
         }
         int total = host.PendingPipelines;
+        // Only the bar moves meanwhile, so leave it one thread and build with the rest.
+        host.PipelineThreads = Math.Max(host.PipelineThreads, Environment.ProcessorCount - 1);
         for (int left = total; left > 0; left = host.BuildPrepared())
             if (!Bar(1 - (float)left / total)) return false;
+        host.PipelineThreads = 0;
         // A game without looks keeps its opening only until the next frame shows it.
         keepOpening = looks == 1;
         return true;
@@ -583,7 +586,7 @@ try
                 }
             }
             var now = timer.Elapsed;
-            int steps = clock.Advance(now - previous);
+            int steps = game.Waiting ? 0 : clock.Advance(now - previous);
             previous = now;
             host.Trace.Enter(FramePhase.Simulation);
             int stepped = 0;
@@ -596,7 +599,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (session.Finished) break;
+                if (session.Finished || game.Waiting) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? controls.Step(session, editing)

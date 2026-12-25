@@ -42,6 +42,8 @@ static class Steel
         book.Takes("foot_dirt", 10, (k, d) => Rows(.5, (T(dirt[k % 6], .04, .42).Speed(d.Between(.86, .96)).Even(), 1, 0), (T(490951, grit[k % 5], .4).High(500).Speed(d.Between(.9, 1)).Even(), .3, .005)), -26);
         var floor = Hits(342543, 16, 0, 15, .35, .4); int[] creak = [164520, 164500, 164504, 164508, 164513, 164510];
         book.Takes("foot_board", 10, (k, d) => Rows(.8, (floor[k * 3 % floor.Length].Speed(d.Between(.75, .85)).Low(3000).Even(), 1, 0), (T(creak[k % 6], .1, .6).Speed(d.Between(.7, .85)).Low(3800).Even(), k % 3 == 0 ? .5 : .12, .05)), -25);
+        double[] snow = [0.21, 1.17, 4.71, 5.52, 6.35, 8.9, 10.17, 29.81];
+        book.Takes("foot_snow", 8, (k, d) => T(451980, snow[k], .46).Speed(d.Between(.92, 1)).High(70).Low(6500).Fade(.006, .2).Even(), -26);
         var wade = Hits(265582, 14, 0, 24, .5, .6); book.Takes("foot_wet", 8, (k, d) => wade[k].Speed(d.Between(.85, 1)).High(120).Even(), -22);
         book.Takes("leaves", 7, (k, d) => T(k < 2 ? 106130 : 106129, k < 2 ? .1 : 1.2 * k, .9).Speed(d.Between(.8, .95)).Fade(.03, .4), -23); book.Takes("cloth", 7, (k, d) => T(100413, .8 + 1.6 * k, .7).Fade(.08, .25), -25);
     }

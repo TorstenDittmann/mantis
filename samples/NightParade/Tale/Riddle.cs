@@ -70,6 +70,7 @@ internal static class Leaves
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
+        "gatehouse" or "bathhouse" or "icefall" or "watch" => Pass.Winter.Thought(w, place) ?? "",
         _ => ""
     };
 

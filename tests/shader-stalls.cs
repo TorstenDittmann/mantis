@@ -211,7 +211,17 @@ foreach (bool startsMoving in new[] { false, true })
         return scene;
     }
     host.Prepare(Walk(startsMoving, 0));
-    host.BuildPrepared(wait: true);
+    // Change the number of threads while they build. Every pipeline still comes out once.
+    int usual = host.PipelineThreads, planned = host.PendingPipelines, turn = 0;
+    Expect(usual == Math.Clamp(Environment.ProcessorCount / 2, 1, 4), $"{usual} threads build by default.");
+    while (host.BuildPrepared() > 0)
+    {
+        host.PipelineThreads = turn++ % 3 == 0 ? 8 : 1;
+        Thread.Sleep(20);
+    }
+    host.PipelineThreads = 0;
+    Expect(host.PipelineThreads == usual && host.BuiltPipelines.Count(b => b.Prepared) == planned,
+        $"{host.BuiltPipelines.Count(b => b.Prepared)} of {planned} pipelines built, {host.PipelineThreads} threads.");
     host.Draw(menu);
     Quiet(host, $"Terrain that {(startsMoving ? "stops" : "starts")} changing its grids", () =>
     {
@@ -317,6 +327,15 @@ try
         foreach (float x in new[] { 0, .1f, .2f }) host.Draw(Street("clear", x));
         var pixels = host.Read(Street("clear", .3f));
         Expect(pixels.Zip(reference["clear"], (a, b) => Math.Abs(a - b)).Max() <= 1, "Drawing during the warm-up changes no pixel.");
+    }
+    // A loading screen that prepares scenes while the warm-up still has most of its pipelines ahead builds each one once.
+    using (var host = Open())
+    {
+        foreach (string sky in skies) host.Prepare(Street(sky));
+        while (host.BuildPrepared() > 0 || host.Pipelines.Pending > 0) host.Draw(menu);
+        var once = host.Pipelines;
+        Expect(once.Prepared > 5 && once.Warmed + once.Prepared + once.Compiled == once.Loaded,
+            $"{once.Warmed} warmed, {once.Prepared} prepared and {once.Compiled} compiled of {once.Loaded} recorded pipelines.");
     }
 }
 finally { if (Directory.Exists(cache)) Directory.Delete(cache, true); }

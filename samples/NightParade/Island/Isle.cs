@@ -235,8 +235,9 @@ internal static class Isle
     public static float Before(float x, float z) => Flatted(x, z);
 
     /// <summary>How high the land is. Ground keeps what this returns, so call that one.</summary>
-    public static float Shape(float x, float z) => Great.Shrine.Level(x, z, Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Built(x, z))))));
-    private static float Built(float x, float z)
+    public static float Shape(float x, float z) => Hounds.Coldfire.Level(x, z, Hounds.Tarn.Dig(x, z, Homes.Ruin.Level(x, z, Yokai.MillPond.Dig(x, z, Lagoon.Dig(x, z, Built(x, z))))));
+    private static float Built(float x, float z) => Great.Shrine.Level(x, z, Laid(x, z));
+    private static float Laid(float x, float z)
     {
         float h = Fields.Shape(x, z, Flatted(x, z)), sum = 0, all = 0;
         foreach (var road in Roads.Value)

@@ -30,6 +30,7 @@ public static partial class Program
         public readonly Scene Scene = new();
         public readonly List<Batch> Resident = [];
         private readonly List<Batch> _drawn = [];
+        public SkinPose[] Reeds = [];
 
         public IEnumerable<Batch> All
         {
@@ -58,6 +59,14 @@ public static partial class Program
             Scene.Batches.AddRange(West);
             // The east side leaves for a frame and comes back.
             if (frame is not (2 or 5)) Scene.Batches.AddRange(East);
+            // A renderer never streams a skin, so the reeds come after the frame that shows a streamed yard.
+            if (frame is not (0 or 2 or 5)) for (int i = 0; i < Reeds.Length; i++)
+            {
+                var bones = Bones();
+                for (int b = 1; b < bones.Length; b++) bones[b] = bones[b] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .3f * MathF.Sin(frame + i + b)) };
+                Reeds[i].SetLocal(bones, [.5f + .5f * MathF.Cos(frame + i)]);
+                Reeds[i].AddTo(Scene, Matrix4x4.CreateTranslation(.8f + i * 1.7f, 0, 3.4f), Vector4.One);
+            }
             Bricks.AppendTo(Scene);
             return Scene;
         }
@@ -92,6 +101,41 @@ public static partial class Program
             }
         }
         return ([.. vertices], [.. indices]);
+    }
+
+    private static Bone[] Bones() => [.. Enumerable.Range(0, 4).Select(i => new Bone("b" + i, i - 1, i == 0 ? default : new(0, .5f, 0), Quaternion.Identity, Vector3.One))];
+
+    // A blade on four bones that a shape makes wider. Two models share it.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static SkinPose[] Reeds(string mode)
+    {
+        const int Rows = 9;
+        var vertices = new Vertex[Rows * 2];
+        var weights = new SkinWeights[vertices.Length];
+        var wide = new Vector3[vertices.Length];
+        var indices = new List<uint>();
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            float up = i / 2 * .25f, side = i % 2 * 2 - 1, at = up / .5f;
+            int bone = Math.Min((int)at, 3);
+            vertices[i] = new(new(side * .16f, up, 0), Vector3.UnitZ, new(.3f + .1f * i % .5f, .8f, .3f, 1), new(i % 2, up));
+            weights[i] = new(bone, Math.Min(bone + 1, 3), 0, 0, new(1 - at % 1, at % 1, 0, 0));
+            wide[i] = new(side * .2f * MathF.Sin(up * 1.5f), 0, 0);
+            if (i < 2 || i % 2 == 0) continue;
+            uint a = (uint)i - 3, b = a + 1, c = a + 2, d = a + 3;
+            indices.AddRange([a, b, d, a, d, c]);
+        }
+        var bones = Bones();
+        var inverse = Enumerable.Range(0, 4).Select(i => Matrix4x4.CreateTranslation(0, -.5f * i, 0)).ToArray();
+        uint[] order = [.. indices];
+        var plain = new SkinPart("reed", new Mesh(vertices, order) { Material = new(new(.9f, .9f, .9f, 1), 0, .7f) }, [0, 1, 2, 3], inverse, weights, new MorphTarget("wide", wide));
+        SkinnedModel first = new([plain], bones, []), second = new([plain], bones, []);
+        SkinPose[] poses = [first.CreatePose(SkinningMode.Gpu), second.CreatePose(SkinningMode.Gpu)];
+        var skin = poses[0].Mesh.Skin!;
+        if (mode is "full" or "dropped" or "stream") Arrays.AddRange([new(vertices), new(order), new(skin.Weights), new(skin.MorphTable)]);
+        if (mode is "dropped" or "stream") first.DropCpuCopy();
+        // A pose can still start without the copy.
+        return mode is "dropped" ? [poses[0], second.CreatePose(SkinningMode.Gpu)] : poses;
     }
 
     private static TextureMap Checks(int size, int cell)
@@ -157,6 +201,7 @@ public static partial class Program
         Add(yard.East, 0, 1, 40, round: .2f, mapped: true, tiling: 3);
         Add(yard.East, 1, 1, 8, alpha: .5f, mapped: true, tiling: 2);
         Add(yard.East, 2, 1, 30, round: 1);
+        yard.Reeds = Reeds(mode);
         var brick = new Mesh([.. Geometry.Cube.Vertices], [.. Geometry.Cube.Indices]) { Material = new(new(.8f, .4f, .3f, 1), 0, .8f) };
         if (mode is "dropped" or "stream") brick.DropCpuCopy();
         yard.Bricks.Add(new(brick, [.. Enumerable.Range(0, 400).Select(i => new Instance(Matrix4x4.CreateScale(.2f, .1f, .12f)

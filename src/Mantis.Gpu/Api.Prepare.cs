@@ -22,6 +22,16 @@ public static unsafe partial class Api
         public readonly HashSet<(Pipeline, ulong, ulong)> Queued = [];
     }
 
+    /// <summary>How many threads compile pipelines at once: half of the processor's threads and at most four, unless changed.</summary>
+    public static int GetGPUPipelineThreads(nint device) => Get<Device>(device).Builder.Limit;
+
+    /// <summary>Change how many threads compile pipelines at once, from now on. Zero goes back to the default.</summary>
+    public static void SetGPUPipelineThreads(nint device, int threads)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(threads);
+        if (!W.IsBrowser) Get<Device>(device).Builder.Allow(threads == 0 ? PipelineBuilder.Default : threads);
+    }
+
     // A browser that is told to block compiles where it is asked, so it gets a slice of the queue per call.
     private const double BrowserBuildMs = 8;
 
@@ -64,6 +74,9 @@ public static unsafe partial class Api
         var owner = Get<Device>(device);
         var (plan, builder) = (owner.Plan, owner.Builder);
         long start = Stopwatch.GetTimestamp();
+        int usual = builder.Limit;
+        // Nothing else runs while the caller waits, and it builds too.
+        if (wait && !W.IsBrowser) builder.Allow(Math.Max(usual, Environment.ProcessorCount - 1));
         while (plan.Queue.TryDequeue(out var next))
         {
             plan.Queued.Remove(next);
@@ -77,11 +90,16 @@ public static unsafe partial class Api
                 continue;
             }
             // The warm-up may have finished it since, or be at it now.
-            if (KeyOf(next) is { } key && (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key)))
+            if (KeyOf(next) is { } key)
             {
-                if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
-                else Build(next.Pipeline, next.Fragment, next.Vertex);
-                continue;
+                if (owner.Cache!.Warm.ContainsKey(key) || builder.Warming.ContainsKey(key))
+                {
+                    if (builder.Warming.TryGetValue(key, out var warming) && !warming.Done && !wait) builder.Delayed.Add(next);
+                    else Build(next.Pipeline, next.Fragment, next.Vertex);
+                    continue;
+                }
+                // The warm-up has not come to it. Leave it out there, or it would build a second time.
+                owner.Cache.Served.Add(key);
             }
             var planned = new PipelineJob(next.Pipeline, next.Fragment, next.Vertex, Layouts(next.Pipeline, next.Fragment, next.Vertex));
             builder.Planned.Add(next, planned);
@@ -90,11 +108,13 @@ public static unsafe partial class Api
         foreach (var later in builder.Delayed)
             if (plan.Queued.Add(later)) plan.Queue.Enqueue(later);
         builder.Delayed.Clear();
-        foreach (var job in builder.Planned.Values.ToArray())
+        if (wait && !W.IsBrowser)
         {
-            if (wait) job.Finish();
-            if (job.Done) FinishPlanned(job);
+            foreach (var job in builder.Planned.Values) job.Finish();
+            builder.Allow(usual);
         }
+        foreach (var job in builder.Planned.Values.ToArray())
+            if (job.Done) FinishPlanned(job);
         return GetGPUPlannedPipelines(device);
     }
 

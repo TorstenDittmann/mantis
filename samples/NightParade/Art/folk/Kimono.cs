@@ -9,7 +9,7 @@ using static System.MathF;
 /// </summary>
 static class Kimono
 {
-    const float Half = .285f, Arm = .20f, Side = .27f, Reach = .30f, Neck = .085f, Shoulder = 1.245f;
+    public const float Half = .285f; const float Arm = .20f, Side = .27f, Reach = .30f, Neck = .085f, Shoulder = 1.245f;
     /// <summary>How one is cut and worn: its length from the shoulder, how deep the sleeves hang, and where the belt runs over the flat cloth.</summary>
     public readonly record struct Wear(string Name, float Long = 1.150f, float Drop = .43f, float ObiHigh = .215f, float ObiLow = .345f, float Kneel = 1, bool Man = false);
     public static Wear Is = new("oyuki");
@@ -104,18 +104,40 @@ static class Kimono
 
     static float Mix3(float y, ReadOnlySpan<(float Y, float V)> k) { int i = 0; while (i + 2 < k.Length && y > k[i + 1].Y) i++; return Mix(k[i].V, k[i + 1].V, Clamp01((y - k[i].Y) / (k[i + 1].Y - k[i].Y))); }
 
-    static void Under(Cloth c, Func<int, bool> inner, Func<int, bool> outer)
+    static void Under(Cloth c, Func<int, bool> inner, Func<int, bool> outer, float reach = .0062f)
     {
         const float Cell = .012f; var n = c.Normals(); var cells = new Dictionary<(int, int, int), List<int>>(); (int, int, int) Key(Vector3 p) => ((int)Floor(p.X / Cell), (int)Floor(p.Y / Cell), (int)Floor(p.Z / Cell)); var move = new Vector3[c.At.Length];
         for (int i = 0; i < c.At.Length; i++) if (outer(i)) { var k = Key(c.At[i]); if (!cells.TryGetValue(k, out var l)) cells[k] = l = []; l.Add(i); }
         Parallel.For(0, c.At.Length, i =>
         {
-            if (!inner(i)) return; var p = c.At[i]; var (x, y, z) = Key(p); float near = .0062f; int best = -1; float high = 0;
+            if (!inner(i)) return; var p = c.At[i]; var (x, y, z) = Key(p); float near = reach; int best = -1; float high = 0;
             for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int d = -2; d <= 2; d++) if (cells.TryGetValue((x + a, y + b, z + d), out var l)) foreach (int j in l) { if (Vector3.Dot(n[i], n[j]) < .2f && c.Panel[i] < SleeveBack) continue; var way = p - c.At[j]; float up = Vector3.Dot(way, n[j]); if (Abs(up) > .018f) continue; float side = (way - n[j] * up).Length(); if (side < near) (near, best, high) = (side, j, up); }
             if (best >= 0 && high > -.0036f) move[i] = -n[best] * (high + .0042f);
         });
         for (int round = 0; round < 2; round++) { var sum = (Vector3[])move.Clone(); var count = Enumerable.Repeat(1f, move.Length).ToArray(); foreach (var t in c.Ties) { sum[t.A] += move[t.B]; sum[t.B] += move[t.A]; count[t.A]++; count[t.B]++; } for (int i = 0; i < move.Length; i++) if (move[i] == default && c.Panel[i] != Collar && c.Free[i] > 0) move[i] = sum[i] / count[i]; }
         for (int i = 0; i < move.Length; i++) c.At[i] += move[i];
+    }
+
+    /// <summary>The edge of the right front is seen by nobody, since it lies below the left one, round the side and below the back. While somebody is dressed it comes to lie anywhere, even folded back over the left one. Here it is laid along the inside of what covers it, as a hand would do it. The edge of the left front is laid the same way round the other side, along the outside.</summary>
+    static void Lay(Cloth c, bool left)
+    {
+        var n = c.Normals(); var all = Enumerable.Range(0, c.At.Length); int own = left ? Left : Right, other = left ? Right : Left; float s = left ? -1 : 1, off = left ? .0055f : -.0055f; var mine = all.Where(i => c.Panel[i] == own && c.Flat[i].Y > ObiLow - .02f).ToArray(); var there = all.Where(i => c.Panel[i] == other && c.Flat[i].Y > ObiLow - .04f).ToArray();
+        // How much farther along the other front is than this one at the same place in front, where both lie well.
+        var ahead = mine.Where(i => c.Flat[i].X * s is > -.12f and < -.05f && c.Flat[i].Y > ObiLow + .10f).Select(i => c.Flat[there.MinBy(j => Vector3.DistanceSquared(c.At[i], c.At[j]))].X * s - c.Flat[i].X * s).Order().ToArray(); float more = ahead[ahead.Length / 2], seam = there.Max(j => c.Flat[j].X * s), back = all.Where(j => c.Panel[j] == Back && c.Flat[j].Y > ObiLow).Max(j => c.Flat[j].X * s);
+        var faces = Enumerable.Range(0, c.Index.Count / 3).Select(t => (A: c.Index[t * 3], B: c.Index[t * 3 + 1], C: c.Index[t * 3 + 2])).Where(f => c.Panel[f.A] == c.Panel[f.B] && c.Panel[f.B] == c.Panel[f.C] && (c.Panel[f.A] == Back || c.Panel[f.A] == other)).ToArray(); var at = (Vector3[])c.At.Clone();
+        Parallel.ForEach(mine, i =>
+        {
+            var flat = c.Flat[i]; float much = Smooth(-.06f, .0f, flat.X * s) * Smooth(ObiLow - .02f, ObiLow + .03f, flat.Y); if (much <= 0) return; float along = flat.X * s + more; int panel = along <= seam ? other : Back; var q = new Vector2((along <= seam ? along : back - (along - seam)) * s, flat.Y); float best = 1e9f; Vector3 to = default;
+            foreach (var (a, b, d) in faces)
+            {
+                if (c.Panel[a] != panel) continue; Vector2 p = c.Flat[a], u = c.Flat[b] - p, v = c.Flat[d] - p, w = q - p; if (Abs(w.X) + Abs(w.Y) > .06f) continue; float area = u.X * v.Y - u.Y * v.X; if (Abs(area) < 1e-9f) continue; float k1 = (w.X * v.Y - w.Y * v.X) / area, k2 = (u.X * w.Y - u.Y * w.X) / area, k0 = 1 - k1 - k2, miss = -Min(k0, Min(k1, k2)); if (miss >= best) continue;
+                (k0, k1, k2) = (Max(0, k0), Max(0, k1), Max(0, k2)); best = miss; to = ((c.At[a] + n[a] * off) * k0 + (c.At[b] + n[b] * off) * k1 + (c.At[d] + n[d] * off) * k2) / (k0 + k1 + k2);
+            }
+            if (best < 1.5f) at[i] = Vector3.Lerp(c.At[i], to, much);
+        });
+        // The end of the collar is sewn to that edge and goes along.
+        foreach (int i in all.Where(i => c.Panel[i] == Collar)) { int by = mine.MinBy(j => Vector3.DistanceSquared(c.At[i], c.At[j])); if (Vector3.Distance(c.At[i], c.At[by]) < .05f) at[i] += at[by] - c.At[by]; }
+        for (int i = 0; i < at.Length; i++) c.At[i] = at[i];
     }
 
     /// <summary>Dress her and let her kneel. Kneel 0 leaves her standing.</summary>
@@ -156,6 +178,9 @@ static class Kimono
         // The first part of the collar belongs to the right front and the last part to the left one.
         float all = Enumerable.Range(0, c.At.Length).Where(i => c.Panel[i] == Collar).Max(i => c.Flat[i].X);
         for (int round = 0; round < 4; round++) Under(c, i => c.Panel[i] == Right || c.Panel[i] == Collar && c.Flat[i].X < .60f, i => c.Panel[i] == Left || c.Panel[i] == Collar && c.Flat[i].X > all - .60f);
+        // The right front ends below the left one, and close to its edge below the side of the back as well. The points of what everybody wears lie farther apart, so the next one above is searched for farther away.
+        if (fine > .01f && kneel == 0) { Lay(c, false); Lay(c, true); }
+        if (fine > .01f) for (int round = 0; round < 5; round++) Under(c, i => c.Panel[i] == Right && c.Flat[i].X > -.20f && c.Flat[i].Y > ObiLow || kneel == 0 && c.Panel[i] == Collar && c.Flat[i].X < .60f && c.At[i].Y < .85f, i => c.Panel[i] == Left || c.Panel[i] == Back && c.At[i].X > 0, fine * .8f);
         return (c, pose);
         static bool[] Band(Cloth c) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] <= Left && c.Flat[i].Y > ObiHigh + .02f && c.Flat[i].Y < ObiLow - .02f || c.Panel[i] == Collar && false)];
         static bool[] Tip(Cloth c, int panel) => [.. Enumerable.Range(0, c.At.Length).Select(i => c.Panel[i] == panel && c.Flat[i].Y > .24f && Abs(c.Flat[i].X * (panel == Left ? 1 : -1) - Edge(c.Flat[i].Y)) < .025f)];

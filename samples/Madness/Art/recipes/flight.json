@@ -1,0 +1,10 @@
+{
+  "surfaces": {
+    "flight_skin": { "source": "flight/skin.glsl", "parameters": { "cold": [0, 0, 0, 0], "storm": [0.3, 0.95, 0.4, 0] } },
+    "flight_cliff": { "source": "flight/cliff.glsl", "textures": { "cliff": "2d", "bank": "2d" } },
+    "flight_mirage": { "source": "flight/mirage.glsl", "vertex": "flight/mirage.vert.glsl", "lighting": "unlit", "parameters": { "quake": [0, 0, 0, 1] } },
+    "flight_mirror": { "source": "flight/mirror.glsl", "lighting": "unlit", "parameters": { "hind": [0, 1, 0, 0], "stand": [0, 0, 0, 0] } },
+    "flight_blur": "flight/blur.glsl",
+    "flight_glass": { "source": "flight/glass.glsl", "parameters": { "frost": [0.3, 0, 1, 0] } }
+  }
+}

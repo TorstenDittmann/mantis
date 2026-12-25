@@ -60,6 +60,16 @@ Native/osx-x64/libsteam_api.dylib
 
 They are copied beside the executable of each matching target, including both folders of the universal app, and beside the development host for `mantis play`. A target without a folder ships without the library. Check each vendor's license before redistributing.
 
+## Direct3D 12 on Windows
+
+Mantis opens Vulkan first on Windows and Direct3D 12 where Vulkan is missing, or when `MANTIS_GPU_BACKEND` is `d3d12`. On Direct3D 12, Windows brings only an old shader compiler, which can take minutes for a large game. If your game prefers Direct3D 12, or should also start fast on the few PCs without Vulkan, add Microsoft's current one to its project file:
+
+```xml
+<MantisDirectXCompiler>true</MantisDirectXCompiler>
+```
+
+Windows builds then hold `dxcompiler.dll` and its license, about 22 MB more on disk and 10 MB in the archive. Other targets do not change.
+
 ## Xbox app on PC
 
 The `xbox-pc` target prepares the Windows x64 build for the Xbox app on PC and the Microsoft Store. It does not run on an Xbox console. `all` leaves it out.

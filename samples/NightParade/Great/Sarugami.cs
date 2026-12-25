@@ -153,7 +153,7 @@ internal sealed class Sarugami : Foe
             case Rite.Falls: face = null; if (Ticks == 46) { _w.Cue("slam", Heart, .9f); _w.Quake(Feet, .5f); } break;
             case Rite.Rises: face = toward; turn = .02f; if (Ticks == 20) _w.Cue("cloth", Heart, .8f); break;
         }
-        if (face is { } to) Ahead = Turn(Ahead, to, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60), .55f); if (Hostile && far < .95f && Mood != Rite.Runs) h.Shove(Scale(far > .01f ? toward : Ahead, (.95f - far) * .3f));
+        if (face is { } to) Ahead = Turn(Ahead, to, turn); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .55f); if (Hostile && far < .95f && Mood != Rite.Runs) h.Shove(Scale(far > .01f ? toward : Ahead, (.95f - far) * .3f));
         Stand(); Shape(); Troop.Tick(_w, this);
         if (Holds) Dog.Tick(new(Lap, MathF.Atan2(Ahead.X, -Ahead.Z) + 1.25f, "lie", 400 + Age, Gifts.FirstOrDefault(g => g.Fell < 0)?.At ?? h.Eyes), p => p with { Y = Lap.Y });
     }
