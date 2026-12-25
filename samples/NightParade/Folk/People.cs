@@ -62,7 +62,7 @@ internal static class People
     }
 
     // Who says what is written on the screen, by the words around it.
-    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki")];
+    private static readonly (string Word, string Id)[] Called = [("says Chiyo", "chiyo"), ("Granny Suma", "suma"), ("the headman", "tadasuke"), ("the smith", "genzo"), ("with the jug", "otama"), ("says Oyuki", "oyuki"), ("says Tokuji", "tokuji"), ("says Genpachi", "genpachi"), ("this hot here", "tokuji"), ("with the net", "genpachi")];
     /// <summary>Somebody in a scene that is told. What they look at is a place on the ground, and if somebody stands there it is the face that they look at.</summary>
     public static bool Draw(Canvas canvas, Tale.Wake.Guest who, ProjectGame game)
     {

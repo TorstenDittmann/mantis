@@ -45,6 +45,8 @@ internal sealed class Dog(ProjectGame game)
     public void Visit(Vector3 at, Vector3 face, bool stroked = false) { if (_visit == null) Go(Dogs.Sit); _visit = (Ground.On(at), face, stroked); }
     /// <summary>Where it visits, or is on its way to.</summary>
     public Vector3? Goes => _visit?.At;
+    /// <summary>It goes with somebody else, as it goes with you. Nobody there any more means that it is out of sight, and gone with them.</summary>
+    public Func<(Vector3 Feet, Vector3 Ahead)?>? Lent;
     private readonly Onward _onward = new(game);
     public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
 
@@ -61,6 +63,7 @@ internal sealed class Dog(ProjectGame game)
             return;
         }
         if (_visit != null) { Leave(); return; }
+        if (Lent != null) { if (Mood != Dogs.Away && Far(Feet, game.Hunter.Feet) < 45) { Lent = null; game.Facts.Remove("dog.with"); Go(Dogs.Heel); game.Cue("bark", Feet, .8f); } return; }
         // Behind the valley there is no scent. It runs ahead to where people are.
         if (_onward.Begin()) return;
         if (Mood is Dogs.Heel or Dogs.Point or Dogs.Sit) Go(Dogs.Lead);
@@ -78,7 +81,12 @@ internal sealed class Dog(ProjectGame game)
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0;
-        switch (Mood)
+        if (Lent != null && Mood != Dogs.Away)
+        {
+            if (Lent() is { } friend) { goal = friend.Feet + Scale(Right(friend.Ahead), 1.1f) + Scale(friend.Ahead, .9f); want = Far(goal, Feet) is > .7f and var to ? MathF.Min(6.5f, 1.2f + to * 1.3f) : 0; Eye = want == 0 ? hunter.Feet : goal; if (Mood != Dogs.Heel) Go(Dogs.Heel); }
+            else { Go(Dogs.Away); return; }
+        }
+        else switch (Mood)
         {
             case Dogs.Away:
                 if (game.Chapter == Chapter.Litter && game.Smell == ProjectGame.Nose.Leaves && game.SmellTicks == Finds) Found();

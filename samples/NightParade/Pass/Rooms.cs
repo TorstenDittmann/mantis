@@ -194,6 +194,6 @@ internal static class Rooms
         }
         var home = Isaku.House.At; if (Vector3.Distance(canvas.Eye, home.On(0, 1, 0)) > 30) return; Over.Draw(canvas, home.Place, RenderPass.Color); Hare.Draw(canvas, Matrix4x4.CreateRotationY(2.5f) * Matrix4x4.CreateTranslation(Rabbit + new Vector3(0, .023f, 0)) * home.Place);
         if (game.Hour is > 15 and < 21.5f) return; if (game.Hour is > 1 and < 6) return; Vector3 Way(float x, float z) => Vector3.Normalize(home.On(x, 0, z) - home.On(0, 0, 0)); var fire = home.On(Fire.X, Raised + .3f, Fire.Z);
-        Folk.People.Draw(canvas, new("isaku", home.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f), Way(1, 0), fire, true)); Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true)); Folk.People.Draw(canvas, new("koyuki", home.On(-2.55f, Raised + .028f, Isaku.Edge - .45f), Way(.8f, -.6f), home.On(Rabbit.X, Raised, Rabbit.Z), true));
+        Folk.People.Draw(canvas, new("isaku", home.On(Fire.X - .86f, Raised + .028f, Fire.Z - .05f), Way(1, 0), fire, true)); if (!Tale.Parting.Abroad(game)) Folk.People.Draw(canvas, new("tokuji", home.On(Fire.X, Raised + .028f, Fire.Z - .88f), Way(0, 1), home.On(Fire.X - .86f, Raised + .8f, Fire.Z), true)); Folk.People.Draw(canvas, new("koyuki", home.On(-2.55f, Raised + .028f, Isaku.Edge - .45f), Way(.8f, -.6f), home.On(Rabbit.X, Raised, Rabbit.Z), true));
     }
 }
