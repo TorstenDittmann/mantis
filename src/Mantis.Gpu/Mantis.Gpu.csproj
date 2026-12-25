@@ -4,10 +4,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The browser bindings are reached only behind Gpu.IsBrowser checks. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
-    <WgpuVersion>v29.0.1.1</WgpuVersion>
-    <WgpuCache>$(NuGetPackageRoot)mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
-    <WgpuCache Condition="'$(NuGetPackageRoot)' == ''">$(UserProfile)$(HOME)/.nuget/packages/mantis.wgpu-native/$(WgpuVersion)/</WgpuCache>
   </PropertyGroup>
+  <Import Project="Mantis.Gpu.Version.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Mantis.Graphics" />
     <InternalsVisibleTo Include="Mantis.Native" />
@@ -29,6 +27,13 @@
     <WgpuNative Include="win-arm64" Asset="windows-aarch64-msvc" File="wgpu_native.dll" Hash="4A876421A8C1E5FE72F849B3722214280FE485CB1C56F77F8B0C82414BE5B29F" />
     <WgpuNative Include="osx-arm64" Asset="macos-aarch64" File="libwgpu_native.dylib" Hash="A5797A37B1ADF720BCD5DCFFB291EDBBD5B7B14BE0A3874C28E6393A655A7A3E" />
     <WgpuNative Include="osx-x64" Asset="macos-x86_64" File="libwgpu_native.dylib" Hash="8E2F7378548DDD0E2CF21E7D864DDA46E953F0AF724855A33778B85EAD206D41" />
+    <!-- Phones. Only a build that names them in MantisWgpuRids fetches these. The app of a phone packages its own
+         library from the cache, so they are never copied to an output. See Mantis.Gpu.Phone.targets. -->
+    <WgpuNative Include="android-arm64" Phone="true" Asset="android-aarch64" File="libwgpu_native.so" Hash="721741F1B05A20C1738166BEDF7A5EFB2BA4B382DA689526D3FC33DE22BDD573" />
+    <WgpuNative Include="android-x64" Phone="true" Asset="android-x86_64" File="libwgpu_native.so" Hash="EF16FC0644BF0E308A39AC4516742DA8E22D8C201D3A542CC5BAF533D272C491" />
+    <WgpuNative Include="ios-arm64" Phone="true" Asset="ios-aarch64" File="libwgpu_native.dylib" Hash="E36C9913B9E5095A530FA9121C50B16A4E3DD020E1EEBF601F2F47CE24D56941" />
+    <WgpuNative Include="iossimulator-arm64" Phone="true" Asset="ios-aarch64-simulator" File="libwgpu_native.dylib" Hash="750E706765BEF3744313745194774D095C916FC21D2A0E7D4D7B0BC4D0C92789" />
+    <WgpuNative Include="iossimulator-x64" Phone="true" Asset="ios-x86_64-simulator" File="libwgpu_native.dylib" Hash="94F67E1B268E8DD31B8E59B32F211AC469F09ED7950FCEEE52BD84F0623DA3D9" />
   </ItemGroup>
   <!-- Fetch each release archive once into the package cache, like a NuGet restore, then copy the libraries
        to runtimes/<rid>/native in every consuming output. Set MantisWgpuRids to limit the platforms. -->
@@ -36,10 +41,11 @@
     <PropertyGroup>
       <!-- A runtime-specific publish carries only its own library. -->
       <_WgpuRids>$(MantisWgpuRids)</_WgpuRids>
+      <_WgpuRids Condition="'$(_WgpuRids)' == ''">$(MantisPhoneRids)</_WgpuRids>
       <_WgpuRids Condition="'$(_WgpuRids)' == ''">$(RuntimeIdentifier)</_WgpuRids>
     </PropertyGroup>
     <ItemGroup>
-      <_WgpuWanted Include="@(WgpuNative)" Condition="'$(_WgpuRids)' == '' or $([System.String]::Copy(';$(_WgpuRids);').Contains(';%(Identity);'))" />
+      <_WgpuWanted Include="@(WgpuNative)" Condition="('$(_WgpuRids)' == '' and '%(WgpuNative.Phone)' != 'true') or $([System.String]::Copy(';$(_WgpuRids);').Contains(';%(Identity);'))" />
     </ItemGroup>
     <DownloadFile Condition="!Exists('$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)')"
                   SourceUrl="https://github.com/gfx-rs/wgpu-native/releases/download/$(WgpuVersion)/wgpu-%(_WgpuWanted.Asset)-release.zip"
@@ -55,7 +61,7 @@
           DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" />
     <Delete Files="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip" />
     <ItemGroup>
-      <None Include="$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)"
+      <None Include="$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)" Condition="'%(_WgpuWanted.Phone)' != 'true'"
             Link="runtimes/%(_WgpuWanted.Identity)/native/%(_WgpuWanted.File)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>

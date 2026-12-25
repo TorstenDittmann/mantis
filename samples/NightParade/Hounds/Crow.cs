@@ -1,0 +1,137 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static System.MathF;
+using static MantisProject.Hounds.Grain;
+
+namespace MantisProject.Hounds;
+
+/// <summary>
+/// A crow of the mountains, 55 centimetres long, a metre from tip to tip. Every feather of the wings is a leaf of its own.
+/// It looks north (-Z). Sitting it stands on the point (0, 0, 0), flying that point is its heart.
+/// </summary>
+internal static class Crow
+{
+    private static Mesh Sitting => field ??= Body(false);
+    private static Mesh Flying => field ??= Body(true);
+    private static readonly Mesh?[] Heads = new Mesh?[2], Arms = new Mesh?[2], Hands = new Mesh?[2];
+    private static Mesh Quill => field ??= One(c => c.Leaf(Stuff.Feather, V(0, 0, -.06f), V(0, 0, 1), Vector3.UnitY, .011f, .13f, .5f, .8f));
+    private static readonly Vector3 Heart = new(0, .150f, 0), Nape = new(0, .035f, -.088f), Shoulder = new(.036f, .020f, -.045f), Wrist = new(.225f, .004f, -.050f);
+    private const float Slope = .42f;
+
+    private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    private static Mesh One(Action<Craft> make) { var c = new Craft(); make(c); return c.Done(); }
+
+    private static Mesh Body(bool flies) => One(c =>
+    {
+        if (!flies) c.Place = Matrix4x4.CreateRotationX(Slope) * Matrix4x4.CreateTranslation(Heart);
+        var clay = new Clay().Egg(0, V(0, 0, 0), V(.054f, .056f, .112f), .03f).Egg(0, V(0, -.012f, -.045f), V(.050f, .050f, .062f), .04f).Rod(0, V(0, .012f, -.060f), V(0, .036f, -.100f), .040f, .030f, 1, .03f).Rod(0, V(0, .004f, .080f), V(0, .006f, .150f), .032f, .012f, .7f, .03f);
+        c.Carve(clay, .0085f, (_, _) => (Stuff.Feather, .35f, 1));
+        // The feathers of the body lie over each other like tiles, from the tail to the neck.
+        for (int ring = 11; ring >= 0; ring--) for (int i = 0; i < 13; i++)
+        {
+            float z = -.105f + ring * .0195f, a = (i + ring % 2 * .5f) / 13 * Tau; var (s, q) = SinCos(a); var p = V(s * .2f, q * .2f + .01f, z); for (int k = 0; k < 20; k++) p -= V(s, q, 0) * clay.Distance(p) * .85f;
+            var n = V(s, q, 0); int id = ring * 13 + i; float big = .019f + .009f * Smooth(2, 9, ring); c.Leaf(Stuff.Feather, p + n * .0015f, V(s * .10f + .10f * (Craft.Roll(id, 1) - .5f), q * .10f, 1), n, big * .62f, big * 2.1f, -.35f, .45f + .4f * Craft.Roll(id, 2));
+        }
+        // Tail: twelve feathers, closed when it sits and a fan when it flies.
+        for (int i = 0; i < 12; i++) { float t = (i - 5.5f) / 5.5f, fan = t * (flies ? .42f : .10f); c.Leaf(Stuff.Feather, V(t * .014f, .010f - .0020f * Abs(t) * 6 * (flies ? .3f : 1), .105f), V(Sin(fan), -.02f, Cos(fan)), V(t * .15f, 1, 0), .017f, .175f - .022f * t * t, .12f, .9f); }
+        for (int side = -1; side < 2; side += 2)
+        {
+            Vector3 S(float x, float y, float z) => V(x * side, y, z);
+            if (flies) { c.Stalk(Stuff.Black, S(.018f, -.048f, .05f), S(.016f, -.040f, .115f), .0040f, .0030f, 5); for (int t = 0; t < 3; t++) c.Stalk(Stuff.Black, S(.016f, -.040f, .115f), S(.010f + t * .007f, -.043f, .142f), .0030f, .0014f, 4); }
+            else
+            {
+                // The wing at rest: long hands crossed over the tail, then the arm, then three rows of coverts.
+                for (int i = 0; i < 8; i++) c.Leaf(Stuff.Feather, S(.050f - i * .0012f, .012f - i * .0045f, -.005f + i * .006f), S(-.17f, .02f + i * .012f, 1), S(1, .35f, .1f), .0125f, .235f - i * .013f, -.10f, .95f);
+                for (int i = 0; i < 8; i++) c.Leaf(Stuff.Feather, S(.053f - i * .0015f, .026f - i * .008f, -.035f + i * .008f), S(-.10f, -.02f + i * .008f, 1), S(1, .45f, 0), .0150f, .150f - i * .004f, -.15f, .85f);
+                for (int row = 0; row < 3; row++) for (int i = 0; i < 6; i++) c.Leaf(Stuff.Feather, S(.0560f + row * .0018f, .034f - i * .0115f, -.055f - row * .012f + i * .006f), S(-.05f, -.06f, 1), S(1, .4f, -.1f), .0120f, .075f - row * .016f, -.25f, .6f + .1f * row);
+            }
+        }
+        if (flies) return; c.Place = Matrix4x4.Identity;
+        for (int side = -1; side < 2; side += 2)
+        {
+            var knee = V(side * .024f, .100f, .012f); var hock = V(side * .024f, .052f, .026f); var foot = V(side * .024f, .006f, .004f); c.Stalk(Stuff.Feather, knee + V(0, .035f, 0), hock, .021f, .0055f, 8, .3f); c.Stalk(Stuff.Black, hock, foot, .0042f, .0036f, 6);
+            for (int t = 0; t < 4; t++) { float a = t == 3 ? PI : (t - 1) * .48f; var way = V(Sin(a), 0, -Cos(a)); c.Stalk(Stuff.Black, [foot, foot + way * .018f + V(0, .003f, 0), foot + way * .034f + V(0, -.003f, 0), foot + way * .041f + V(0, -.008f, 0)], .0036f, .0011f, 5, 1, 2); }
+        }
+    });
+
+    /// <summary>The head from the nape on, with its beak closed or open.</summary>
+    private static Mesh Head(int open) => Heads[open] ??= One(c =>
+    {
+        float gape = open * .30f; var clay = new Clay().Egg(0, V(0, .024f, -.034f), V(.0275f, .0285f, .038f), .01f).Rod(0, V(0, -.004f, .010f), V(0, .018f, -.026f), .034f, .026f, 1, .02f).Egg(0, V(0, .036f, -.050f), V(.018f, .012f, .018f), .015f);
+        c.Carve(clay, .0052f, (_, _) => (Stuff.Feather, .5f, 1));
+        for (int i = 0; i < 150; i++) { float a = i * 2.39996f, z = -.058f + .070f * i / 150; var (s, q) = SinCos(a); var p = V(s * .1f, .022f + q * .1f - Max(0, z) * .5f, z); for (int k = 0; k < 16; k++) p -= V(s, q, 0) * clay.Distance(p) * .85f; c.Leaf(Stuff.Feather, p, V(s * .12f, q * .12f - .08f, 1), V(s, q, 0), .0050f, .019f + (q < -.3f ? .010f : 0), -.2f, .5f + .4f * Craft.Roll(i, 3)); }
+        // A beak like a chisel, high and bent, with bristles over the nostrils.
+        void Half(float up, float tall, float bent, float turn, float long_)
+        {
+            var root = V(0, .020f, -.060f); c.Net(12, 10, true, (u, v) =>
+            {
+                var (s, q) = SinCos(u * Tau); float w = .0125f * Pow(1 - v, .62f) + .0004f, h = tall * Pow(1 - v, .55f) + .0004f, y = up > 0 ? Max(0, q) * h : Min(0, q) * h; var p = V(s * w, y - bent * v * v, -v * long_); return root + Vector3.Transform(p, Quaternion.CreateFromAxisAngle(Vector3.UnitX, turn));
+            }, (_, v) => new((int)Stuff.Black / 20f, 1, .2f, 1), (u, v) => new(u * .05f, v * .06f), true, true);
+        }
+        Half(1, .0175f, .0125f, gape * .35f, .062f); Half(-1, .0085f, -.0010f, -gape, .054f);
+        if (open == 1) c.Stalk(Stuff.Lacquer, V(0, .018f, -.056f), V(0, .012f, -.096f), .0045f, .0015f, 6, .7f);
+        for (int side = -1; side < 2; side += 2)
+        {
+            c.Place = Matrix4x4.CreateTranslation(side * .0245f, .0300f, -.0470f); c.Carve(new Clay().Egg(0, default, V(.0050f, .0052f, .0052f), .001f), .0014f, (_, _) => (Stuff.Black, 1, 1)); c.Place = Matrix4x4.Identity;
+            for (int i = 0; i < 7; i++) c.Stalk(Stuff.Feather, V(side * (.004f + .001f * i), .034f - .0015f * i, -.056f), V(side * (.008f + .0006f * i), .031f - .002f * i, -.084f + .002f * i), .0011f, .0003f, 3, .6f);
+        }
+    });
+
+    /// <summary>The arm of a wing from the shoulder to the wrist, spread to one side.</summary>
+    private static Mesh Arm(int side) => Arms[side] ??= One(c =>
+    {
+        float to = side == 0 ? -1 : 1; Vector3 S(float x, float y, float z) => V(x * to, y, z); var w = Wrist - Shoulder; Vector3 On(float t) => S(w.X * t, .012f * Sin(PI * t), .040f * Sin(PI * t) + w.Z * t);
+        c.Stalk(Stuff.Feather, [On(0), On(.33f), On(.66f), On(1)], .0125f, .0085f, 8, .4f);
+        for (int i = 0; i < 12; i++) { float t = -.10f + i / 11f * 1.08f; c.Leaf(Stuff.Feather, On(t) + V(0, .001f + i * .0003f, 0), S(.22f * (t - .3f), -.05f, 1), Vector3.UnitY, .0195f, .185f - .03f * t, .20f, .85f); }
+        for (int row = 0; row < 3; row++) for (int i = 0; i < 14; i++) { float t = -.05f + i / 13f; int id = row * 14 + i; for (int under = 0; under < 2; under++) c.Leaf(Stuff.Feather, On(t) + V(0, (under == 0 ? 1 : -1) * (.006f + row * .0035f), -.004f - row * .003f), S(.15f * (t - .3f), under == 0 ? -.05f : .06f, 1), Vector3.UnitY, .0125f, .100f - row * .026f, .20f, .4f + .4f * Craft.Roll(id, 1)); }
+    });
+
+    /// <summary>The hand of a wing: ten long feathers that spread like fingers.</summary>
+    private static Mesh Hand(int side) => Hands[side] ??= One(c =>
+    {
+        float to = side == 0 ? -1 : 1; Vector3 S(float x, float y, float z) => V(x * to, y, z); Vector3 On(float t) => S(.105f * t, 0, .014f * t * t); c.Stalk(Stuff.Feather, On(0), On(1), .0085f, .0040f, 7, .4f);
+        float[] far = [.165f, .180f, .200f, .222f, .246f, .268f, .282f, .280f, .258f, .205f];
+        for (int i = 0; i < 10; i++) { float t = i / 9f, a = .10f + 1.28f * Pow(t, 1.15f); c.Leaf(Stuff.Feather, On(t) + V(0, .0012f * i, 0), S(Sin(a), .02f + .10f * t, Cos(a)), V(0, 1, 0), .0165f - .0035f * t, far[i], .14f, .95f); }
+        for (int row = 0; row < 2; row++) for (int i = 0; i < 9; i++) { float t = i / 8f, a = .10f + 1.25f * t; for (int under = 0; under < 2; under++) c.Leaf(Stuff.Feather, On(t) + V(0, (under == 0 ? 1 : -1) * (.004f + row * .003f), 0), S(Sin(a), under == 0 ? .01f : .04f, Cos(a)), Vector3.UnitY, .0120f, .088f - row * .030f, .15f, .5f + .1f * row); }
+    });
+
+    /// <summary>All crows of one picture. Those that share a shape are drawn together.</summary>
+    internal sealed class Many
+    {
+        private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 9).Select(_ => new List<Instance>())];
+        private void Put(int i, Matrix4x4 at) => _lists[i].Add(new(at, Vector4.One));
+
+        /// <param name="look">Where the head turns against the body, right and up.</param>
+        public void Sit(Vector3 at, float turn, float bow, Vector2 look, bool calls)
+        {
+            var body = Matrix4x4.CreateTranslation(-Heart) * Matrix4x4.CreateRotationX(-bow) * Matrix4x4.CreateTranslation(Heart - new Vector3(0, .02f * Abs(bow), 0)) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at); Put(0, body);
+            Head(Matrix4x4.CreateRotationX(Slope) * Matrix4x4.CreateTranslation(Heart) * body, look.X, look.Y - Slope * .9f + bow * .3f, calls);
+        }
+        private void Head(Matrix4x4 body, float right, float up, bool calls) => Put(calls ? 3 : 2, Matrix4x4.CreateRotationX(up) * Matrix4x4.CreateRotationY(-right) * Matrix4x4.CreateTranslation(Nape) * body);
+
+        /// <param name="beat">How far the stroke of the wings has gone, in circles.</param>
+        /// <param name="force">1 beats with all its strength, 0 glides.</param>
+        public void Fly(Vector3 at, Vector3 way, float bank, float beat, float force, bool calls)
+        {
+            way = Vector3.Normalize(way); float turn = Atan2(way.X, -way.Z), up = Asin(Math.Clamp(way.Y, -1, 1)); float stroke = Sin(beat * Tau), late = Sin(beat * Tau - 1.0f), arm = .14f + force * (.62f * stroke + .10f), hand = -.10f + force * (.55f * late - .12f), fold = force * Max(0, Cos(beat * Tau)) * .50f;
+            var body = Matrix4x4.CreateRotationZ(-bank) * Matrix4x4.CreateRotationX(up * .7f + force * .12f) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at - new Vector3(0, .035f * force * stroke, 0)); Put(1, body); Head(body, 0, -up * .4f, calls);
+            for (int s = 0; s < 2; s++)
+            {
+                float to = s == 0 ? -1 : 1; var shoulder = Shoulder with { X = Shoulder.X * to }; var wrist = (Wrist - Shoulder) with { X = (Wrist.X - Shoulder.X) * to };
+                var inner = Matrix4x4.CreateRotationX(-.10f * force * Cos(beat * Tau)) * Matrix4x4.CreateRotationY(-to * fold * -.35f) * Matrix4x4.CreateRotationZ(to * arm) * Matrix4x4.CreateTranslation(shoulder) * body; Put(4 + s, inner); Put(6 + s, Matrix4x4.CreateRotationY(-to * fold) * Matrix4x4.CreateRotationZ(to * hand) * Matrix4x4.CreateTranslation(wrist) * inner);
+            }
+        }
+        public void Feather(Matrix4x4 at) => Put(8, at);
+
+        public void Draw(Scene scene)
+        {
+            for (int i = 0; i < 9; i++) if (_lists[i].Count > 0) { scene.Batches.Add(new(i switch { 0 => Sitting, 1 => Flying, 2 or 3 => Crow.Head(i - 2), 4 or 5 => Arm(i - 4), 6 or 7 => Hand(i - 6), _ => Quill }, [.. _lists[i]]) { Id = "crow" + i }); _lists[i].Clear(); }
+        }
+    }
+
+    public static void Shows()
+    {
+        Show.Add("crow", c => { var m = new Many(); m.Sit(default, .6f, 0, new(-.5f, .1f), false); m.Sit(new(.7f, 0, .1f), -.5f, .5f, new(.1f, .5f), true); m.Sit(new(-.7f, 0, 0), 2.4f, -1.0f, new(0, -.4f), false); m.Draw(c.Scene); });
+        Show.Add("crow-fly", c => { var m = new Many(); for (int i = 0; i < 6; i++) m.Fly(new((i % 3 - 1) * 1.15f, 1.5f - i / 3 * .75f, 0), Vector3.Transform(new(0, .2f, -1), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -.8f)), 0, i / 6f + c.Time * 5, 1, i == 2); m.Draw(c.Scene); });
+    }
+}

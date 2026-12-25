@@ -65,8 +65,8 @@ public static unsafe partial class Api
         }
     }
 
-    // macOS paces window frames by their submission and presents on the main thread.
-    private static readonly bool SubmitThread = !W.IsBrowser && !OperatingSystem.IsMacOS() &&
+    // macOS and iOS pace window frames by their submission and present on the thread that draws.
+    private static readonly bool SubmitThread = !W.IsBrowser && !MetalPacing &&
         Environment.GetEnvironmentVariable("MANTIS_SUBMIT_THREAD") == "1";
 
     // Wait until the frame on the submit thread is submitted and presented.

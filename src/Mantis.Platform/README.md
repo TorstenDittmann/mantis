@@ -1,6 +1,8 @@
 # Mantis.Platform
 
-The desktop platform layer: windows, monitors, keyboard, text, mouse, clipboard, gamepads and audio output. It is plain C# over operating system libraries, loaded with `LibraryImport` on first use. It ships no native binaries and has no NuGet dependencies. The [native host](../Mantis.Native/NativeHost.cs) uses it for the window that WebGPU presents to and for player input. [NativeAudio](../Mantis.Native/NativeAudio.cs) mixes into its audio device.
+The platform layer: windows, monitors, keyboard, text, mouse, clipboard, gamepads and audio output. It is plain C# over operating system libraries, loaded with `LibraryImport` on first use. It ships no native binaries and has no NuGet dependencies. The [native host](../Mantis.Native/NativeHost.cs) uses it for the window that WebGPU presents to and for player input. [NativeAudio](../Mantis.Native/NativeAudio.cs) mixes into its audio device.
+
+Phones work the other way round: the app owns the screen and reports to [Phone](Mobile/Phone.cs), and the game polls the same window and events. See the [phone guide](../../docs/phones.md).
 
 Use one thread for windows and events. On macOS that must be the main thread.
 

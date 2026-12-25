@@ -1,0 +1,65 @@
+<Project>
+  <!-- Import into the app of a phone. MantisPhoneRids names the processors to build for, such as android-arm64 or
+       ios-arm64, and must be a global property, because Mantis.Gpu fetches wgpu-native for the same ones. -->
+  <Import Project="Mantis.Gpu.Version.props" />
+  <!-- The notices of what the app contains. The SDK keeps those of the runtime beside dotnet. -->
+  <ItemGroup>
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)wgpu-native-LICENSE.txt" Link="licenses/wgpu-native.txt" />
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)wgpu-native-THIRD-PARTY.txt" Link="licenses/wgpu-native-third-party.txt" />
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)webgpu-headers-LICENSE.txt" Link="licenses/webgpu-headers.txt" />
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)../../LICENSE" Link="licenses/Mantis.txt" />
+    <_MantisNotice Include="$(MSBuildThisFileDirectory)../Mantis.Rendering/Text/brotli-LICENSE.txt" Link="licenses/brotli.txt" />
+    <_MantisNotice Include="$(NetCoreRoot)LICENSE.txt" Link="licenses/DOTNET.txt" Condition="Exists('$(NetCoreRoot)LICENSE.txt')" />
+    <_MantisNotice Include="$(NetCoreRoot)ThirdPartyNotices.txt" Link="licenses/THIRD-PARTY-NOTICES.txt" Condition="Exists('$(NetCoreRoot)ThirdPartyNotices.txt')" />
+  </ItemGroup>
+  <ItemGroup Condition="$(MantisPhoneRids.StartsWith('android'))">
+    <AndroidAsset Include="@(_MantisNotice)" />
+  </ItemGroup>
+  <ItemGroup Condition="$(MantisPhoneRids.StartsWith('ios'))">
+    <BundleResource Include="@(_MantisNotice)" />
+  </ItemGroup>
+  <ItemGroup Condition="$(MantisPhoneRids.Contains('android-arm64'))">
+    <AndroidNativeLibrary Include="$(WgpuCache)android-arm64/libwgpu_native.so" Abi="arm64-v8a" />
+  </ItemGroup>
+  <ItemGroup Condition="$(MantisPhoneRids.Contains('android-x64'))">
+    <AndroidNativeLibrary Include="$(WgpuCache)android-x64/libwgpu_native.so" Abi="x86_64" />
+  </ItemGroup>
+  <!-- iOS accepts libraries only inside a framework, so wrap the released one in it. It needs Apple's tools, and so
+       does the app itself. -->
+  <PropertyGroup Condition="$(MantisPhoneRids.StartsWith('ios'))">
+    <_WgpuFramework>$(MSBuildProjectDirectory)/obj/wgpu/$(MantisPhoneRids)/wgpu_native.framework</_WgpuFramework>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_WgpuFramework)' != ''">
+    <NativeReference Include="$(_WgpuFramework)" Kind="Framework" />
+  </ItemGroup>
+  <Target Name="WrapWgpuNative" Condition="'$(_WgpuFramework)' != ''" AfterTargets="ResolveProjectReferences"
+          BeforeTargets="ResolveNativeReferences;_ExpandNativeReferences"
+          Inputs="$(WgpuCache)$(MantisPhoneRids)/libwgpu_native.dylib" Outputs="$(_WgpuFramework)/wgpu_native">
+    <PropertyGroup>
+      <_WgpuPlatform>iPhoneOS</_WgpuPlatform>
+      <_WgpuPlatform Condition="$(MantisPhoneRids.StartsWith('iossimulator'))">iPhoneSimulator</_WgpuPlatform>
+      <_WgpuPlist><![CDATA[<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleExecutable</key><string>wgpu_native</string>
+  <key>CFBundleIdentifier</key><string>dev.mantis.wgpu-native</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleName</key><string>wgpu_native</string>
+  <key>CFBundlePackageType</key><string>FMWK</string>
+  <key>CFBundleShortVersionString</key><string>29.0.1</string>
+  <key>CFBundleVersion</key><string>29.0.1</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>$(_WgpuPlatform)</string></array>
+  <key>MinimumOSVersion</key><string>$(SupportedOSPlatformVersion)</string>
+</dict>
+</plist>]]></_WgpuPlist>
+    </PropertyGroup>
+    <MakeDir Directories="$(_WgpuFramework)" />
+    <WriteLinesToFile File="$(_WgpuFramework)/Info.plist" Lines="$(_WgpuPlist)" Overwrite="true" />
+    <Copy SourceFiles="$(WgpuCache)$(MantisPhoneRids)/libwgpu_native.dylib" DestinationFiles="$(_WgpuFramework)/wgpu_native" />
+    <Exec Command="install_name_tool -id @rpath/wgpu_native.framework/wgpu_native &quot;$(_WgpuFramework)/wgpu_native&quot;" />
+    <Exec Command="codesign --force --sign - &quot;$(_WgpuFramework)/wgpu_native&quot;" />
+    <Touch Files="$(_WgpuFramework)/wgpu_native" />
+  </Target>
+</Project>

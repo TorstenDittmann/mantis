@@ -13,6 +13,8 @@ public readonly record struct NativeInput(string Name, double Value = 1, double 
     public string? Code { get; init; }
     /// <summary>The controller it came from, or 0 for the keyboard, the mouse and the window.</summary>
     public uint Pad { get; init; }
+    /// <summary>The finger of touchdown, touchmove, touchup and touchcancel, whose values are fractions of the window.</summary>
+    public long Finger { get; init; }
 }
 
 public sealed partial class NativeHost
@@ -66,6 +68,14 @@ public sealed partial class NativeHost
             if (_platformWindow != null && type is EventKind.PixelSizeChanged or EventKind.ScaleChanged)
             {
                 resize = true;
+                continue;
+            }
+            if (type is EventKind.TouchDown or EventKind.TouchMotion or EventKind.TouchUp or EventKind.TouchCancelled)
+            {
+                yield return new(type switch
+                {
+                    EventKind.TouchDown => "touchdown", EventKind.TouchMotion => "touchmove", EventKind.TouchUp => "touchup", _ => "touchcancel"
+                }, e.X, e.Y) { Finger = e.Finger };
                 continue;
             }
             if (!playerInput)

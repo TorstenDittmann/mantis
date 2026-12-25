@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The iPhone and iPad app around the game. mantis export ios passes the name, version, ID, icon and processor. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Calls that newer versions replaced are still the ones that older phones have. -->
+    <NoWarn>$(NoWarn);CA1422</NoWarn>
+    <AssemblyName>MantisApp</AssemblyName>
+    <RootNamespace>MantisApp</RootNamespace>
+    <MantisPhoneRids Condition="'$(MantisPhoneRids)' == ''">iossimulator-arm64</MantisPhoneRids>
+    <RuntimeIdentifier>$(MantisPhoneRids)</RuntimeIdentifier>
+    <ApplicationId Condition="'$(ApplicationId)' == ''">com.example.game</ApplicationId>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">Game</ApplicationTitle>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">1.0</ApplicationDisplayVersion>
+    <!-- mantis export writes Assets.xcassets beside this file for a game with an icon. -->
+    <AppIcon Condition="'$(MantisIcon)' != ''">AppIcon</AppIcon>
+    <DefineConstants Condition="'$(MantisOrientation)' == 'portrait'">$(DefineConstants);MANTIS_PORTRAIT</DefineConstants>
+    <DefineConstants Condition="'$(MantisOrientation)' == 'any'">$(DefineConstants);MANTIS_ANY_ORIENTATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../Game.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Native/Mantis.Native.csproj" />
+    <BundleResource Include="$(MantisNotices)/**/*" Link="licenses/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(MantisNotices)' != ''" />
+  </ItemGroup>
+  <Import Project="$(MantisRoot)/src/Mantis.Gpu/Mantis.Gpu.Phone.targets" />
+</Project>
