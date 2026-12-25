@@ -16,6 +16,8 @@ namespace MantisProject.Tale;
 internal sealed class Trap
 {
     private static readonly ConditionalWeakTable<ProjectGame, Trap> Games = [];
+    /// <summary>A new game begins, and nothing of the last one may be left.</summary>
+    internal static void Forget(ProjectGame w) { Games.Remove(w); }
     public static Trap Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     // ---------------------------------------------------------------- the place

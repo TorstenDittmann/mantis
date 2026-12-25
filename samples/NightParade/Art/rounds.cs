@@ -158,6 +158,48 @@ if (args is ["hour", ..])
     });
     Console.WriteLine($"end at {At(g0.Tick)}, walked {walked / 60} s, stood {still / 60} s, falls {g0.Falls}, facts: {string.Join(", ", g0.Facts.Select(f => f.Key + "=" + f.Value))}"); Console.WriteLine("Nothing new for more than 20 s:"); foreach (string e in empty) Console.WriteLine("  " + e); return 0;
 }
+if (args is ["saves", ..])
+{
+    // rounds.cs -- saves [seed] [skill] [verdict] [seconds]: the first hour is saved again and again, and each time somebody starts the game anew and goes on from there.
+    // The menu is tried first: whoever has an old hunt is asked before it is painted over. What was there before and is not there after, and whoever does not get as far as the one who never stopped, is a line.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 3; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .55f; var end = (Verdict)(args.Length > 3 ? int.Parse(args[3]) : 3); int gap = args.Length > 4 ? int.Parse(args[4]) * 60 : 1500;
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
+    // How far somebody is: the chapter, and the steps of all contracts in the order in which they came.
+    string Far(ProjectGame g) => g.Chapter == Chapter.Free ? string.Join(" ", g.Facts.Where(f => f.Key.StartsWith("hunt.")).Select(f => f.Key[5..] + ":" + f.Value).Order()) : g.Chapter.ToString();
+    string Has(ProjectGame g) => $"charms {g.Charms} | health {g.Hunter.Health:0} | ropes {g.Carried} | bow {g.Fact("bow")} arrows {g.Hunter.Bow.Arrows} | lamp {g.Hunter.Lamp.Where} {g.Hunter.Lamp.Lit} | friends {g.Friends} | at {g.Hunter.Feet.X:0},{g.Hunter.Feet.Y:0},{g.Hunter.Feet.Z:0} | hour {g.Hour:0.0} | sits {g.Hunter.Seated}";
+    var saves = new List<(int Tick, string Json, string Far, string Has, Chapter Chapter)>(); var steps = new List<(int Tick, string Far)>();
+    Newcomer.Record(60 * 60 * 40, who, can, end, (g, n) => { if (g.Stage != Stage.Play) return; string far = Far(g); if (steps.Count == 0 || steps[^1].Far != far) steps.Add(((int)g.Tick, far)); if (g.Tick % gap == 0) saves.Add(((int)g.Tick, ((System.Text.Json.Nodes.JsonObject)keep.Invoke(g, null)!).ToJsonString(), far, Has(g), g.Chapter)); });
+    Console.WriteLine($"{saves.Count} saves, {steps.Count} steps"); var m = new ProjectGame(); m.Reset(); PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), down = new(MoveY: -1);
+    // Play, pause, down to the title, and there down to the new game: two presses begin it, and one alone does not.
+    string Now() => $"{m.Stage} page {typeof(MantisProject.MenuGame).GetField("_page", Hidden)!.GetValue(m)}"; void Do(params PlayerCommand[] all) { foreach (var c in all) { m.StepCommand(c); m.StepCommand(default); } }
+    m.StepCommand(default); Do(ok); string way = Now(); for (int i = 0; i < 300; i++) m.StepCommand(default); Do(new PlayerCommand(Held: PlayerButtons.Pause, Pressed: PlayerButtons.Pause)); way += ", " + Now(); Do(down, down, down, ok); way += ", " + Now(); Do(down, ok); way += ", " + Now(); Do(ok); way += ", " + Now(); Do(down, ok, down, ok); way += ", " + Now(); Console.WriteLine("menu: " + way); var lines = new string[saves.Count];
+    Parallel.For(0, saves.Count, k =>
+    {
+        var s = saves[k]; string at = $"{s.Tick / 3600,2}:{s.Tick / 60 % 60:00}"; var g = new ProjectGame(); g.Reset(); string text = "";
+        try
+        {
+            start.Invoke(g, [System.Text.Json.Nodes.JsonNode.Parse(s.Json)]); string far = Far(g), has = Has(g); if (far != s.Far) text += $"\n      was {s.Far}\n      now {far}";
+            var (was, now) = (s.Has.Split(" | "), has.Split(" | ")); for (int i = 0; i < was.Length; i++) if (was[i] != now[i]) text += $"\n      {was[i]} -> {now[i]}";
+            // The next step that the first one reached, and three minutes more than it needed.
+            var next = steps.FirstOrDefault(x => x.Tick > s.Tick && x.Far != s.Far); if (next.Far != null) { int most = next.Tick - s.Tick + 60 * 300, took = 0, fell = g.Falls; var seen = new HashSet<string> { far }; Newcomer.Go(g, most, who, can, end, q => { took++; return seen.Add(Far(q)) && seen.Count > 1; }); text += seen.Count > 1 ? $"\n      goes on after {took / 60} s, before {(next.Tick - s.Tick) / 60} s" : $"\n      STUCK for {most / 60} s, the next step was {next.Far}, at {g.Hunter.Feet:0.0}, {g.Falls - fell} falls, foe {g.Rival?.GetType().Name} {g.Rival?.Health:0}, {g.Line}"; }
+        }
+        catch (Exception x) { text += "\n      BROKEN " + (x.InnerException ?? x).ToString().Split('\n')[0]; }
+        lines[k] = $"{at} {s.Chapter}{text}";
+    });
+    foreach (string l in lines) Console.WriteLine(l); return 0;
+}
+if (args is ["twice", ..])
+{
+    // rounds.cs -- twice [seed] [skill] [verdict]: the first hour, and then a new game in the same window. Nothing may be left of the first one.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 3; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .55f; var end = (Verdict)(args.Length > 3 ? int.Parse(args[3]) : 3);
+    var start = typeof(MantisProject.MenuGame).GetMethod("Start", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!; var both = new List<string>[2];
+    List<string> Play(ProjectGame g) { start.Invoke(g, [null]); var steps = new List<string>(); string last = ""; Newcomer.Go(g, 60 * 60 * 40, who, can, end, q => { string now = q.Chapter + " " + string.Join(" ", q.Facts.Select(f => f.Key + "=" + f.Value).Order()); if (now != last) { last = now; steps.Add($"{q.PlayTicks,6} {now}"); } return false; }); return steps; }
+    string Shape(ProjectGame g) => g.State.ToJsonString() + $" {g.Ape.Feet} {g.Ape.Mood} {g.Hunter.Feet} {g.Hunter.Act} {g.Line} {g.Voice} {g.LineTicks} {g.VoiceTicks} {g.Dog.Feet} {g.Dog.Mood} {g.Hunter.Yaw} {g.Hunter.Pitch}";
+    // The other one has waited at the title for just as long, for the wind and the frogs go by the clock.
+    var used = new ProjectGame(); used.Reset(); Play(used); long began = used.Tick; if (args.Length > 4) { var other = new ProjectGame(); other.Reset(); while (other.Tick < began) other.StepCommand(default); foreach (var g in new[] { used, other }) start.Invoke(g, [null]); var one = new List<string>(); Newcomer.Go(used, 60 * int.Parse(args[4]), who, can, end, q => { one.Add(Shape(q)); return false; }); int t = 0; Newcomer.Go(other, 60 * int.Parse(args[4]), who, can, end, q => { if (t < one.Count && one[t] != Shape(q)) { Console.WriteLine($"tick {t}\n{one[t]}\n{Shape(q)}"); return true; } t++; return false; }); return 0; } both[0] = Play(used); var fresh = new ProjectGame(); fresh.Reset(); while (fresh.Tick < began) fresh.StepCommand(default); both[1] = Play(fresh);
+    int same = 0; while (same < both[0].Count && same < both[1].Count && both[0][same] == both[1][same]) same++;
+    Console.WriteLine(same == both[0].Count && same == both[1].Count ? $"the same, {same} steps" : $"DIFFERENT after {same} of {both[0].Count} and {both[1].Count} steps"); foreach (var steps in both) if (same < steps.Count) Console.WriteLine(steps[same]); return 0;
+}
 if (args is ["sleeve", ..])
 {
     // rounds.cs -- sleeve: two thousand cuts, turns and jumps of an arm. No thread may tear, and the arm has to stay in its sleeve.
@@ -200,6 +242,29 @@ if (args is ["read", ..])
             Console.WriteLine($"  {g.Least.At / 3600}:{g.Least.At / 60 % 60:00} {g.Least.Where,-8} stood {g.Least.Stood:F1} to {g.Best:F1} s, needs {Need(g.Key):F1} | {g.Short} of {g.Times} | {g.Key}{(g.Least.By == "" ? "" : $"   <- covered by: {g.Least.By}")}");
     }
     Console.WriteLine($"{texts.Select(t => t.Text).Distinct().Count()} texts"); return 0;
+}
+if (args is ["lost", ..])
+{
+    // rounds.cs -- lost [seconds]: at every step of the first hour somebody does not know what to do. It walks up and down within a few metres, looks round and presses nothing. What does the game do to help, and when?
+    int waits = 60 * (args.Length > 1 ? int.Parse(args[1]) : 90); var steps = new List<(int At, string What)>(); string last = "";
+    Newcomer.Record(60 * 60 * 40, 3, .55f, (Verdict)3, (g, n) => { string now = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} | {g.Near?.Text ?? g.Offer?.Text}"; if (now != last && (now.Split('|')[0] != last.Split('|')[0] || now.Split('|')[1].Trim() != "")) steps.Add(((int)g.Tick, now)); last = now; });
+    Console.WriteLine($"{steps.Count} steps"); var told = new string[steps.Count];
+    Parallel.For(0, steps.Count, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        // The same person up to here, and lost a second later.
+        ProjectGame? w = null; long from = 0; var said = new List<string>(); int first = -1, falls = 0; var moods = new List<string>(); var heard = new List<string>(); string where = "", end = ""; int told2 = 0; string line = "", voice = "", hand = "", stage = "";
+        Newcomer.Lost(steps[k].At + 60, waits, 3, .55f, (Verdict)3, (g, t) =>
+        {
+            if (w == null) { told2 = g.Told.Count; (w, from, line, voice, falls) = (g, g.Tick, g.LineTicks > 0 ? g.Line : "", g.VoiceTicks > 0 ? g.Voice : "", g.Falls); stage = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}"; hand = g.Offer?.Text ?? g.Near?.Text ?? ""; }
+            if (t == waits * 60 - 1 || t == waits - 1) end = $"ends {g.Hunter.Feet.X:0},{g.Hunter.Feet.Z:0}"; moods.Add($"{g.Dog.Mood}@{(int)(System.Numerics.Vector3.Distance(g.Dog.Feet, g.Hunter.Feet) / 5) * 5}m"); for (; told2 < g.Told.Count; told2++) if (g.Told[told2] is var c && c.Contains(" at ") && c[0] != ' ' && !c.StartsWith("foot")) { double m = double.Parse(c.Split(" at ")[1].Split(" m")[0]); if (m > 2) heard.Add(c.Split(' ')[0] + "@" + (int)(m / 5) * 5); } if (where == "") where = $"at {g.Hunter.Feet.X:0},{g.Hunter.Feet.Z:0} hour {g.Hour:0.0}";
+            void Say(string what) { if (first < 0) first = (int)(g.Tick - from) / 60; if (said.Count < 6) said.Add($"{(g.Tick - from) / 60}s {what}"); }
+            string l = g.LineTicks > 0 ? g.Line : "", v = g.VoiceTicks > 0 ? g.Voice : "", h = g.Offer?.Text ?? g.Near?.Text ?? "", s = $"{g.Chapter} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}";
+            if (l != line) { line = l; if (l != "") Say(l); } if (v != voice) { voice = v; if (v != "") Say(v); } if (h != hand) { hand = h; if (h != "") Say("hand: " + h); } if (s != stage) { stage = s; Say("goes on: " + s); } if (g.Falls > falls) { falls = g.Falls; Say("falls"); }
+        }, args is [_, _, "dog"]);
+        string dogs = string.Join(",", moods.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(3).Select(x => x.Key + " " + x.Count() / 60 + "s")), cues = string.Join(" ", heard.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(9).Select(x => x.Key + "x" + x.Count()));
+        told[k] = $"{steps[k].At / 3600,2}:{steps[k].At / 60 % 60:00} {steps[k].What}\n        {(first < 0 ? "NOTHING" : $"first after {first} s")}  {string.Join(" / ", said)}\n        {where} DOG {dogs} {end} HEARD {cues}";
+    });
+    foreach (string t in told) Console.WriteLine(t); return 0;
 }
 if (args is ["novice", ..])
 {

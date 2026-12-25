@@ -63,11 +63,11 @@ static class Mane
         // Five thin strands have come loose at each temple. They hang before the ear and swing a little inward to the cheek.
         if (Who.Is.Undone) foreach (float s in (float[])[-1, 1]) for (int g = 0; g < 5; g++)
         {
-            float from = 30 + g * 7 + dice.NextSingle() * 4, long_ = .070f + .055f * dice.NextSingle(), curl = .5f + dice.NextSingle(), turn = dice.NextSingle() * Tau; for (int j = 0; j < 14; j++)
+            float from = 30 + g * 7 + dice.NextSingle() * 4, long_ = .070f + .055f * dice.NextSingle(), curl = .5f + dice.NextSingle(), turn = dice.NextSingle() * Tau; for (int j = 0; j < 7; j++)
             {
-                var p = Head.Mm(s * (56 + 3 * g), from - 10 * g, -14 - 7 * g); for (int k = 0; k < 40; k++) { float e = d(p); p -= Out(p) * e; } p += .0022f * new Vector3(0, dice.NextSingle() - .5f, dice.NextSingle() - .5f); var line = new List<Vector3> { p }; var at = p; float own = dice.NextSingle();
-                for (int k = 1; k <= 30; k++) { float t = k / 30f; at += new Vector3(s * .0016f * (1 - 3.2f * t) + s * .0009f * Sin(turn + t * 5) * curl, -1, .28f * (1 - t) + .22f * Sin(turn + t * 4 + own * .4f) * curl) * (long_ * (.85f + .15f * own) / 30) + new Vector3(s * .0003f * (1 - 2 * t), 0, 0); float e = d(at); if (e < .0022f) at += Out(at) * (.0022f - e); line.Add(at + .0006f * t * new Vector3(own - .5f, 0, Sin(own * 40))); }
-                all.Add(new(Even(line), dice.NextSingle() * .9f, .00036f)); for (int k = 0; k < Points; k++) turned.Add(default);
+                var p = Head.Mm(s * (62 + 2.2f * g), from - 10 * g, -27 - 5 * g); for (int k = 0; k < 40; k++) { float e = d(p); p -= Out(p) * e; } p += .0030f * new Vector3(0, dice.NextSingle() - .5f, dice.NextSingle() - .5f); var line = new List<Vector3> { p }; var at = p; float own = dice.NextSingle();
+                for (int k = 1; k <= 30; k++) { float t = k / 30f; at += new Vector3(s * .0016f * (1 - 3.2f * t) + s * .0009f * Sin(turn + t * 5) * curl, -1, .28f * (1 - t) + .22f * Sin(turn + t * 4 + own * .4f) * curl) * (long_ * (.85f + .15f * own) / 30) + new Vector3(s * .0003f * (1 - 2 * t), 0, 0); float e = d(at); if (e < .0014f) at += Out(at) * (.0014f - e); else if (g < 3 && e < .022f && at.Y > -.088f) at -= Out(at) * ((e - .0014f) * .75f); line.Add(at + .0006f * t * new Vector3(own - .5f, 0, Sin(own * 40))); }
+                all.Add(new(Even(line), dice.NextSingle() * .9f, .00019f)); for (int k = 0; k < Points; k++) turned.Add(default);
             }
         }
         var pos = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); foreach (var h in all) for (int k = 0; k < Points; k++) { if (k + 2 < Points) ix.AddRange([pos.Count, pos.Count + 1, pos.Count + 2]); pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
