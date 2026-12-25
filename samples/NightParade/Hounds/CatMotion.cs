@@ -143,11 +143,11 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
 internal sealed class CatSight(CatMotion motion, CatCoat coat)
 {
     private static readonly SkinnedModel?[,] Models = new SkinnedModel?[Enum.GetValues<CatCoat>().Length, Levels.Length];
-    private static SkinnedModel Model(CatCoat coat, int level) => Models[(int)coat, level] ??= DogCoat.Grow(Painted(coat, Kept.Load("cat-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, CatBody.Frame);
+    private static SkinnedModel Model(CatCoat coat, int level) => Models[(int)coat, level] ??= DogCoat.Grow(Painted(p => Paint(coat, p), Kept.Load("cat-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, CatBody.Frame);
     /// <summary>What is skin or hair gets the color of its place. A hair has the color of its root.</summary>
-    private static SkinPart[] Painted(CatCoat coat, SkinPart[] cast) => [.. cast.Select(part =>
+    internal static SkinPart[] Painted(Func<Vector3, Vector2> paint, SkinPart[] cast) => [.. cast.Select(part =>
     {
-        var v = part.Mesh.Vertices.ToArray(); bool hairs = part.Name == "hairs", body = part.Name == "body"; for (int i = 0; i < v.Length; i++) { if (body && v[i].Color.Z * 16 is > .5f and < 8.5f) continue; if (hairs && v[i].Color.X > .5f) { v[i] = v[i] with { Color = v[i].Color with { X = 0, Y = 0 } }; continue; } var c = Paint(coat, v[hairs ? i - i % 3 : i].Position); v[i] = v[i] with { Color = v[i].Color with { X = c.X, Y = c.Y } }; }
+        var v = part.Mesh.Vertices.ToArray(); bool hairs = part.Name == "hairs", body = part.Name == "body"; for (int i = 0; i < v.Length; i++) { if (body && v[i].Color.Z * 16 is > .5f and < 8.5f) continue; if (hairs && v[i].Color.Y > .5f) continue; if (hairs && v[i].Color.X > .5f) { v[i] = v[i] with { Color = v[i].Color with { X = 0, Y = 0 } }; continue; } var c = paint(v[hairs ? i - i % 3 : i].Position); v[i] = v[i] with { Color = v[i].Color with { X = c.X, Y = c.Y } }; }
         return new SkinPart(part.Name, new Mesh(v, part.Mesh.Indices), [.. part.Palette], [.. part.Palette.Select(_ => Matrix4x4.Identity)], [.. part.Influences]);
     })];
     private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];

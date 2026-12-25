@@ -195,7 +195,7 @@ internal static class Scraps
         var scraps = new List<Instance>(); var sparks = new List<Instance>();
         foreach (var b in w.Hunter.Blows)
         {
-            float t = (w.Tick - b.Tick + canvas.Blend) / 60; if (!b.Dry || t is < 0 or > 40) continue; int seed = (int)(b.Tick % 9973); float R(int i, int k) => Noise.Dice(seed + i, k, 61);
+            float t = (w.Tick - b.Tick + canvas.Turns) / 60; if (!b.Dry || t is < 0 or > 40) continue; int seed = (int)(b.Tick % 9973); float R(int i, int k) => Noise.Dice(seed + i, k, 61);
             for (int i = 0; i < (b.Heavy ? 15 : 9); i++)
             {
                 // The blow throws them, the air stops them at once, and then they sail.

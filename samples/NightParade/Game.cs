@@ -62,6 +62,8 @@ public sealed partial class ProjectGame : MenuGame
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
     private int _stop, _down;
+    /// <summary>A hit holds the world for a few ticks, and only the eyes still turn. Whatever stands still is drawn where it is, never on its way there again.</summary>
+    internal bool Frozen { get; private set; }
     private JsonObject _check = null!;
 
     internal int Fee => Math.Max(20, 100 - 15 * Falls);
@@ -85,7 +87,7 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Hounds.Vixen.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);
@@ -184,7 +186,7 @@ public sealed partial class ProjectGame : MenuGame
     private readonly Grip _grip = new();
     protected override void Play(PlayerCommand input)
     {
-        _heard.Clear(); Told.Clear();
+        _heard.Clear(); Told.Clear(); Frozen = _stop > 0;
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
