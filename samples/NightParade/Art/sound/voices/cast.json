@@ -105,6 +105,14 @@
   "caller": {
    "how": "A woman of thirty calling her son home at night from an open door, clear strong voice, loud, drawn out, carrying far over the fields, warm and not angry, a slight Japanese accent, like an actor in a serious film",
    "says": "It is late! Leave the frogs alone and come home! The soup is getting cold!"
+  },
+  "satori": {
+   "how": "A strange gentle creature that has not spoken with anybody for a hundred years, soft quiet neither male nor female voice, dry, friendly, very calm, without breath, speaking extremely close, like an actor in a serious film",
+   "says": "You heard something and you hoped that it was the wind. It was not the wind. I am sorry. You thought it so loudly."
+  },
+  "guest": {
+   "how": "A young woman of twenty-six, quiet clear cool voice, friendly and polite, perfectly calm, a slight Japanese accent, speaking softly and close to a door, like an actor in a serious film",
+   "says": "It is late, and I do not wish to trouble you. I only need a little water. I can wait here."
   }
  }
 }

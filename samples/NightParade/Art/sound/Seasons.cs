@@ -35,6 +35,24 @@ static class Seasons
         // Rain on leaves and earth, and drops from an eave for whoever stands under one.
         book.Wide("bed_rain", d => Wide(87781, 30, 66, 30, x => x.High(170).Low(8000)).Calm(-28, 2.4, .05, .6).Weave(3), -26, 2);
         book.Bed("bed_eaves", 1, d => { var x = T(240079, .2, 13.4).High(200); return new Stereo(x, (double[])x.Clone()).Weave(1).L; }, -26, 3);
+        // Melt water from three gutters of the bath yard. Each keeps its own pace and falls on something else: on snow that has gone to ice, on a stone, into a full tub.
+        double[] falls = [.806, 2.157, 2.932, 8.339, 9.665, 10.808, 12.306, 13.538, 14.489, 15.486, 17.042, 18.491, 20.517, 23.2, 30.286, 31.67, 34.896, 36.725, 38.633, 40.315]; double[] pace = [1.16, .73, 1.92], pitch = [1.22, .95, .66], rings = [2600, 1500, 620];
+        for (int g = 0; g < 3; g++)
+        {
+            int k = g; book.Wide($"bed_drops_{k}", d =>
+            {
+                int count = (int)Round(21 / pace[k]); double each = 21 / (double)count; var x = Dsp.New(21); void Fall(double at, double gain)
+                {
+                    var one = T(414104, falls[(int)(d.Unit() * 19.99)] - .008, .34).Speed(pitch[k] * d.Between(.93, 1.08)).High(190).Bell(rings[k], 2.2, 7).Low(9000).Fade(.002, .2).Even(); int from = (int)(at * Dsp.Rate); for (int i = 0; i < one.Length; i++) x[(from + i) % x.Length] += one[i] * gain;
+                }
+                for (int i = 0; i < count; i++) { double at = i * each + d.Between(0, .12) * each; Fall(at, d.Between(.55, 1)); if (k == 2 || d.Unit() < .12) Fall(at + d.Between(.16, .3), d.Between(.15, .4)); }
+                return new(x, x);
+            }, -37, 3);
+        }
+        // Somebody hums while she works, behind a wall of cedar. A wall takes the breath and the consonants, and leaves the tune.
+        book.Bed("bed_hum", 1, d => T(183565, .08, 18.6).Speed(.93).High(120).Low(1500).Low(1900).Bell(330, .8, 3).Fade(.05, .7), -29, 3);
+        // Two breaths into a cold fist: no voice in them, near, and a little wet.
+        book.Takes("blow_hands", 4, (k, d) => (k % 2 == 0 ? T(340986, .16, .68) : T(340988, .04, .72)).Speed(k < 2 ? .92 : 1.03).High(140).Low(4200).Bell(420, .9, 4).Fade(.09, .3), -25);
         book.Bed("bed_shore", 1, d => { var x = T(587248, 17, 34).High(60).Low(7000); return new Stereo(x, (double[])x.Clone()).Weave(4).L; }, -22, 2);
         // Bamboo that knocks against bamboo.
         book.Bed("bed_bamboo", 1, d => { var x = T(67046, .3, 24).High(150).Low(6000).Speed(.8); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L; }, -24, 2);
