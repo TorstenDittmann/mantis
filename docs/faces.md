@@ -1,6 +1,6 @@
 # Faces and morph targets
 
-A morph target, also called a blend shape or shape key, moves the vertices of a mesh by stored offsets. Rigs use them for expressions, for the mouth shapes of speech and for customization such as a wider nose. [Footlight](../samples/Footlight) is a puppet that speaks five lines with changing expressions, all built in code.
+A morph target, also called a blend shape or shape key, moves the vertices of a mesh by stored offsets. Rigs use them for expressions, for the mouth shapes of speech and for customization such as a wider nose. [Footlight](../samples/Footlight) is an old seafarer in close-up who speaks five lines with changing expressions.
 
 Shapes are blended before the skeleton bends the mesh, so a smile stays on a turning head. The CPU and GPU [skinning modes](animation.md#skin-on-the-gpu) draw the same face on the desktop and in the browser.
 
@@ -107,6 +107,14 @@ Update the face in the tick and evaluate it anywhere. Add `_face.Capture()` to y
 - **Normals.** Shading follows the blended shape. Exported normal offsets keep the artist's smoothing. Computed ones turn the resting normals with the triangles that each shape moves.
 - **Bounds.** CPU poses measure the deformed mesh. GPU poses extend each joint's box by the reach of the shapes at their current weights, so a stuck-out tongue is not culled.
 - **Cost.** A vertex costs one step per shape that moves it, also at weight zero. The head should be its own mesh, so the body does not pay for it. A pose whose bones and weights did not change is not deformed again.
+
+## A face that looks real
+
+[Footlight](../samples/Footlight) shows how the parts work together:
+
+- **Folds follow the expression.** The skin's surface reads the weights of the brow, frown and smile shapes from the instance color and blends in a second relief map with the lines each of them makes.
+- **Hair moves with the skin.** Each strand is bound to a triangle of the face, and gets morph targets of its own from what the shapes do to that triangle.
+- **A smoother shadow.** The skin casts no shadow. A copy that lies a few millimeters below it does, so that light which grazes the face shows no triangle edges.
 
 ## Check a face
 

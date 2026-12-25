@@ -5,7 +5,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// The storyteller: a clay head with a woollen cap and jumper, modeled in code. Its shapes use the ARKit names, so
+/// A clay head with a jumper and, if asked for, a woollen cap, modeled in code. Oda is one. Its shapes use the ARKit names, so
 /// <see cref="FaceRig"/> finds the expressions and mouth shapes without a table. Skin, teeth, tongue, lids and brows
 /// are separate parts that share those names. Metres, Y up, facing +Z, with the character's left toward +X.
 /// </summary>
