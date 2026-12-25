@@ -143,6 +143,8 @@ internal static class Layers
         On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
         On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
+        // He hums into the net on his knees. One hears him only when one passes his house.
+        for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
         On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });

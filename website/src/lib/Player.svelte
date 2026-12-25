@@ -1,5 +1,5 @@
 <script lang="ts">
-  import media from "$lib/media.json";
+  import media from "#lib/media.json";
   import { watchVisibility } from "./visibility";
   import type { Scene } from "./scenes";
   let { scene }: { scene: Exclude<Scene, { controls: unknown }> } = $props();

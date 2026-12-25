@@ -1,13 +1,31 @@
 <script lang="ts">
-  import GamePage from "$lib/GamePage.svelte";
-  import Header from "$lib/Header.svelte";
-  import Player from "$lib/Player.svelte";
-  import Premiere from "$lib/Premiere.svelte";
+  import Meta from "#lib/Meta.svelte";
+  import { pages, trail, work } from "#lib/pages.ts";
+  import GamePage from "#lib/GamePage.svelte";
+  import Header from "#lib/Header.svelte";
+  import Player from "#lib/Player.svelte";
+  import Premiere from "#lib/Premiere.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  const slug = $derived(data.scene.slug);
+  const kind = $derived(
+    "controls" in data.scene
+      ? "game"
+      : slug === "bridge-wakes"
+        ? "film"
+        : "scene",
+  );
 </script>
 
-<svelte:head><title>{data.scene.name} · Mantis</title></svelte:head>
+<Meta
+  {...pages[slug]}
+  path="{slug}.html"
+  card={slug}
+  data={[
+    work(slug, kind),
+    trail(["Showcase", "showcase.html"], [data.scene.name, slug + ".html"]),
+  ]}
+/>
 {#if data.scene.slug === "bridge-wakes"}
   <Premiere />
 {:else}

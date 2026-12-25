@@ -1,6 +1,6 @@
 # Mantis website
 
-SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders every page into `build/`: the home page, features, the showcase, get started, open source, one page for each guide in `docs/`, two game pages and five scene pages. Existing `.html` links work on a plain file server.
+SvelteKit 3, Svelte 5 and strict TypeScript. The static adapter prerenders every page into `build/`: the home page, features, the showcase, get started, open source, one page for each guide in `docs/`, two game pages and five scene pages. Existing `.html` links work on a plain file server.
 
 ## Develop
 
@@ -17,6 +17,12 @@ A clean checkout has every still and clip on the home page. The game pages and t
 ## Pages
 
 The pages under `src/routes/(site)` share the dark design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
+
+## Search and link previews
+
+[pages.ts](src/lib/pages.ts) holds the title, description and structured data of each page, and the preferred address of the site. [Meta.svelte](src/lib/Meta.svelte) writes them into the page. A guide takes its description from its opening sentences, or from the `summaries` in [guides.ts](src/lib/server/guides.ts) when those do not say what the guide is about.
+
+The build draws a 1200 × 630 picture for every page into `build/og/`, which shows when someone shares a link. [cards.ts](src/lib/server/cards.ts) names the picture behind each one. A new guide gets its own from the picture of its section. A new page under `src/routes/(site)` or a new scene needs an entry in `pages.ts` and in `cards.ts`, and the type check fails without them.
 
 ## Generate the full site
 
@@ -114,4 +120,4 @@ The home page uses stills and short clips of the samples, drawn by the native re
 
 ## Credits
 
-Hanken Grotesk sets the site. The Bridge Wakes page uses DM Sans and Space Grotesk. All are under the SIL Open Font License, with the license files in `static/fonts/`.
+Hanken Grotesk sets the site. The Bridge Wakes page uses DM Sans and Space Grotesk. All are under the SIL Open Font License, with the license files in `static/fonts/`. The files in `src/lib/server/fonts/` are the medium and semibold weights of Onest for the link previews.
