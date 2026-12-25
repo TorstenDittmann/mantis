@@ -15,6 +15,12 @@ string Flag(string name, string other) { int i = Array.IndexOf(args, name); retu
 var plain = args.TakeWhile(a => !a.StartsWith("--")).ToArray();
 string path = plain[0], what = plain.Length > 1 ? plain[1] : "play"; double from = plain.Length > 2 ? double.Parse(plain[2], CultureInfo.InvariantCulture) : 0, seconds = plain.Length > 3 ? double.Parse(plain[3], CultureInfo.InvariantCulture) : 120;
 var only = Flag("--only", ""); bool told = args.Contains("--told"); if (File.Exists(path)) File.Delete(path);
+// --solo coast-clap leaves only these cues, with commas between them, to measure one sound in its place.
+if (Flag("--solo", "") is { Length: > 0 } solo)
+{
+    var of = (IDictionary<string, MantisProject.Sounds.Layer[]>)typeof(MantisProject.Sounds.Layers).GetField("Of", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+    foreach (string cue in of.Keys.Where(k => !solo.Split(',').Contains(k)).ToArray()) of[cue] = [];
+}
 var mixer = new SoundMixer(48000); var player = new AudioPlayer(mixer); var block = new float[1600]; double power = 0, worst = 0; int loud = 0, first = (int)(from * 60), last = first + (int)(seconds * 60); string chapter = "";
 void Hear(ProjectGame game)
 {
@@ -70,9 +76,10 @@ else if (what.StartsWith("find:"))
 }
 else if (what.StartsWith("roads:"))
 {
-    // Two men go home on two roads. roads:0 goes with the one who laughs, roads:1 with the one who does not hear.
-    var game = new ProjectGame { Staged = "hunt:roads@6.4" }; game.Reset(); game.StepCommand(begin); var random = new Mantis.Core.SeededRandom(3, 4); int pick = int.Parse(what[6..]);
-    while (game.Tick < last) { MantisProject.Tale.Parting.Of(game).Pick = pick; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); Hear(game); }
+    // Two men go home on two roads. roads:0 goes with the one who laughs, roads:1 with the one who does not hear; roads:1:marsh:called begins at that step, with that answer.
+    var ask = what[6..].Split(':'); var game = new ProjectGame { Staged = "hunt:roads@6.4" }; game.Reset(); game.StepCommand(begin); var random = new Mantis.Core.SeededRandom(5, 4); int pick = int.Parse(ask[0]);
+    void Step() { MantisProject.Tale.Parting.Of(game).Pick = game.Fact("roads.first") == "" ? pick : ask.ElementAtOrDefault(2) switch { "more" or "called" => 1, "silent" or "kept" => 2, _ => 0 }; game.StepCommand(MantisProject.Hunt.Of("roads")!.Guide(game, random, .5f)); }
+    if (ask.Length > 1) while (game.Fact("hunt.roads") != ask[1] && game.Tick < 60 * 1500) Step(); if (ask.Length > 1) (first, last) = (first + (int)game.Tick, last + (int)game.Tick); while (game.Tick < last) { Step(); Hear(game); }
 }
 else if (what.StartsWith("beans:")) { var game = new ProjectGame { Staged = what + "@10" }; game.Reset(); game.StepCommand(begin); var guide = new MantisProject.Yokai.BeansGuide(what[6..]); while (game.Tick < last) { game.StepCommand(guide.Press(game)); Hear(game); } }
 else if (what.StartsWith("coldfire:"))

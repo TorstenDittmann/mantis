@@ -1,0 +1,38 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject.Homes;
+
+/// <summary>Takes away the triangles that nobody would miss: those that lie flat between others.</summary>
+internal static class Lean
+{
+    /// <summary>Fewer triangles for a surface whose look is laid on. Hard edges and borders stay as they are, so it may keep more than was asked for.</summary>
+    public static (Vertex[] Points, uint[] Corners) Fewer(Vertex[] points, uint[] corners, float keep)
+    {
+        int target = (int)(corners.Length / 3 * keep); if (keep >= 1 || target < 40 || corners.Length / 3 > MeshReducer.MaxTriangles) return (points, corners); var less = MeshReducer.Simplify(new(points, corners), target); return (less.Vertices, less.Indices);
+    }
+
+    /// <summary>
+    /// Fewer triangles for snow. How far it has melted and how much it is trodden count like height while it is made lighter, so that the edges of paths and of warm ground stay where they are.
+    /// The UV of snow is its slope, see Pass/Snow.cs.
+    /// </summary>
+    public static (Vertex[] Points, uint[] Corners) Snow(Vertex[] points, uint[] corners, float keep, bool ground = false)
+    {
+        int target = (int)(corners.Length / 3 * keep); if (keep >= 1 || target < 40 || corners.Length / 3 > MeshReducer.MaxTriangles) return (points, corners); var was = new Dictionary<Vector3, Vertex>(points.Length); var lifted = new Vertex[points.Length];
+        for (int i = 0; i < points.Length; i++) { var p = points[i]; var at = p.Position + new Vector3(0, .22f * p.Color.X + .12f * p.Color.Y, 0); was.TryAdd(at, p); lifted[i] = new(at, Vector3.UnitY, Vector4.One, default); }
+        var less = MeshReducer.Simplify(new(lifted, corners), target); var kept = less.Vertices.Select(v => was[v.Position]).ToArray(); if (!ground) return (kept, less.Indices);
+        // A slope that belonged to a small bump would be spread over a large triangle, so the ground gets the slopes that it has now. And all
+        // of its normals look to one side: between two that look to different sides one looks up, and there the weather lays a streak of its own snow.
+        var up = new Vector3[kept.Length]; for (int i = 0; i < less.Indices.Length; i += 3) { var (a, b, c) = (less.Indices[i], less.Indices[i + 1], less.Indices[i + 2]); var n = Vector3.Cross(kept[b].Position - kept[a].Position, kept[c].Position - kept[a].Position); if (n.Y < 0) n = -n; up[a] += n; up[b] += n; up[c] += n; }
+        for (int i = 0; i < kept.Length; i++) { var n = up[i].LengthSquared() > 0 ? Vector3.Normalize(up[i]) : Vector3.UnitY; kept[i] = kept[i] with { UV = new(n.X, n.Z), Normal = new(.96f, .28f, 0) }; }
+        return (kept, less.Indices);
+    }
+
+    /// <summary>One plain mesh for the shadows of many, that lies nowhere further than <paramref name="off"/> from them.</summary>
+    public static Mesh Shadow(IEnumerable<Mesh> all, float keep, float off)
+    {
+        var points = new List<Vertex>(); var corners = new List<uint>();
+        foreach (var mesh in all) { var less = mesh.Indices.Length < 600 ? mesh : MeshReducer.ShadowProxy(mesh, keep, off); uint first = (uint)points.Count; foreach (var v in less.Vertices) points.Add(new(v.Position, Vector3.UnitY, Vector4.One, default)); foreach (uint i in less.Indices) corners.Add(first + i); }
+        return new([.. points], [.. corners]);
+    }
+}

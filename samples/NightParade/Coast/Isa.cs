@@ -21,14 +21,14 @@ internal static class Isa
     private static readonly Look Post = new("cedar", new Wear(.7f, .5f, .15f, .4f) { Uneven = 1, Relief = 1.3f, Tint = new(.60f, .54f, .47f, 1) }), Tar = new("smoked", new Wear(.5f, .3f, .05f, .7f) { Uneven = 1, Tint = new(.55f, .52f, .50f, 1) }), Board = new("cedar", new Wear(.7f, .35f, .12f, .4f) { Uneven = 1, Tint = new(.56f, .50f, .44f, 1) });
     private static readonly Look Shell = new("glaze", new Wear(.35f, .4f) { Uneven = .8f, Relief = .6f, Tint = new(.95f, .74f, .56f, .5f) }), Fish = new("glaze", new Wear(.2f, .3f) { Uneven = .9f, Tint = new(.40f, .33f, .24f, .4f) }), Squid = new("washi", new Wear(.25f, 0) { Uneven = .7f, Both = true, Thin = new(.62f, .30f, .13f), Tint = new(.70f, .46f, .30f, .5f) });
     private static readonly Look Damp = new("straw", new Wear(.5f, 0, 0, 1) { Uneven = .5f, Both = true, Tint = new(.20f, .17f, .13f, .85f) }), Brim = new("ash", default) { Plain = new(new(.36f, .345f, .31f, 1), .2f, .05f) }, Drop = new("ash", default) { Plain = new(new(.03f, .028f, .025f, 1), 0, .06f) };
-    private static float Dice(int k) => Maker.Dice(k, 970);
+    private static float Dice(int k) => Maker.Dice(k, 970); internal const float Floor = F;
 
     /// <summary>It looks a little toward the end of the pier.</summary>
     public static readonly Homestead Home = new()
     {
         House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 2200); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 12, 300); Around(m, fine); Room(inside); }, 8) { Plain = 19, Within = Shades.Rooms },
         At = Amagaura.On(14.5f, 0, -41.5f), Turn = Amagaura.Turn - .30f, Walls = Boxes, Room = new(X, 0, Z), Hearth = Fire + new Vector3(0, -.10f, 0), Near = 22,
-        Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .92f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
+        Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .48f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
     };
     private static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
 
@@ -177,7 +177,7 @@ internal static class Isa
         for (int i = 0; i < 4; i++) { float s = .58f - .09f * Dice(i + 520); Put(m, new(-X + .38f, F, -.75f + i * .56f), i, q => Jar(q, s, i != 2)); } Put(m, new(-X + .42f, F, 1.75f), .3f, q => Tub(q, .24f, .28f, false, .6f)); Put(m, new(-X + 1.05f, F, 2.15f), 1, q => Tub(q, .19f, .14f));
         Put(m, new(-2.9f, F, -Z + .30f), 0, q => { q.Timber(Looks.Hinoki, new(-.62f, .42f, 0), new(.62f, .42f, 0), .40f, .035f, Vector3.UnitZ, null, .001f); foreach (int s in (int[])[-1, 1]) q.Box(Looks.Hinoki, new(.035f, .41f, .36f), new Vector3(s * .54f, .205f, 0)); q.Box(Looks.Clean, new(.46f, .030f, .24f), new Vector3(-.18f, .452f, .02f)); Broiled(q, new(-.34f, .485f, .03f), new(-.06f, .483f, .0f), Vector3.UnitZ, .030f, 9); q.Box(Looks.Steel, new(.19f, .032f, .003f), Matrix4x4.CreateRotationX(PI / 2) * Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(.22f, .442f, .06f), null, .001f); q.Tube(Looks.Hinoki, [new(.30f, .445f, .025f), new(.41f, .445f, -.02f)], _ => .010f, null, 8, null, 0, true); for (int i = 0; i < 4; i++) { int k = i; Put(q, new(.50f, .44f + i * .020f, -.09f), i, b => Bowl(b, k % 2 == 0 ? Looks.Bowl : Looks.Red, .062f, .052f)); } });
         foreach (float y in (float[])[F + 1.12f, F + 1.50f]) { m.Timber(Looks.Smoked, new(-X + .17f, y, -1.7f), new(-X + .17f, y, .8f), .24f, .024f, Vector3.UnitX, null, .002f); for (int i = 0; i < 8; i++) { int k = i + (int)(y * 40); float s = .10f + .10f * Dice(k + 540); if (Dice(k + 550) > .8f) continue; Put(m, new(-X + .17f, y + .012f, -1.55f + i * .31f), i, q => { if (k % 2 == 0) Jar(q, s, k % 4 == 0); else for (int h = 0; h < 3; h++) { int hh = h; Put(q, new(0, h * .020f, 0), h, b => Bowl(b, k % 3 == 0 ? Looks.Celadon : Looks.Bowl, .060f - .002f * hh, .050f)); } }); } }
-        Mending(m, new(-2.35f, F, 1.25f)); Hung(m, -X + Ken - .02f, -1.55f, .75f);
+        Hung(m, -X + Ken - .02f, -1.55f, .75f);
         // Straw mats round the fire, and what is wet on a line over the bedding: one grown, two small.
         foreach (var (a, b, w, d) in ((float, float, float, float)[])[(-.72f, -.05f, .92f, 1.9f), (2.42f, -.05f, .92f, 1.9f), (Fire.X, 1.14f, 1.9f, .92f), (Fire.X, -1.24f, 1.9f, .92f)]) m.Sheet(Looks.Mat, (u, v) => { float x = (u - .5f) * w, z = (v - .5f) * d, lift = .012f * Pow(Abs(u * 2 - 1), 16) * Maker.Wave(a * 3 + v * 2, b, 980); return new(a + x, F + .006f + .003f * Maker.Wave(x * 5 + a, z * 5, 981) + Max(0, lift), b + z); }, 26, 26, Vector3.UnitY, (u, v) => w > d ? new(v * d, u * w) : new(u * w, v * d), (u, v) => new(Vector3.One * (.80f + .12f * Maker.Wave(u * 3 + a, v * 3 + b, 982)), 1));
         m.Cord(Looks.Rope, .006f, new Vector3(X - .26f, F + 2.12f, -1.75f), new Vector3(X - .26f, F + 1.98f, .1f), new Vector3(X - .26f, F + 2.12f, 2.0f)); Put(m, new(X - .26f, F + 2.01f, -.85f), -PI / 2 + .05f, q => Jacket(q, 1, Looks.Indigo)); Put(m, new(X - .26f, F + 1.985f, .22f), -PI / 2 - .04f, q => Jacket(q, .64f, Looks.Hemp)); Put(m, new(X - .26f, F + 2.03f, 1.12f), -PI / 2 + .06f, q => Jacket(q, .55f, Looks.Indigo));
@@ -218,6 +218,8 @@ internal static class Isa
         for (int s = 0; s < 2; s++) for (int i = 0; i < 26; i++) { var line = new Vector3[34]; float o = -.70f + i * .056f; for (int q = 0; q < 34; q++) { float t = -.75f + q * .0455f, x = s == 0 ? o + t * .55f : o - t * .55f, z = t * .72f; x += .05f * Maker.Wave(t * 4 + i * .4f, s * 7, 977); z += .05f * Maker.Wave(t * 4, i * .5f + s * 5, 978); float over = Sqrt(x * x * .7f + z * z * 1.3f); if (over > .66f) { x *= .66f / over; z *= .66f / over; } line[q] = at + new Vector3(x, High(x, z) + .003f * (q % 2), z); } m.Tube(Looks.Rope, line, _ => .0032f, new(.62f, .48f, .36f), 3, null, i, false, .05f); }
         for (int i = 0; i < 6; i++) { float a = i * .5f; m.Box(Looks.Hinoki, new(.05f, .10f, .035f), Matrix4x4.CreateRotationZ(1.4f) * Matrix4x4.CreateRotationY(a) * Matrix4x4.CreateTranslation(at + new Vector3(.62f * Cos(a), .03f, .50f * Sin(a)))); } m.Box(Looks.Clean, new(.19f, .006f, .022f), Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateRotationZ(.15f) * Matrix4x4.CreateTranslation(at + new Vector3(.12f, .235f, .1f)));
     }
+    /// <summary>The net while nobody works on it.</summary>
+    public static readonly House Heap = new("coast-net", (m, _, _) => Mending(m, new(-1.62f, F, .95f)), 1.2f);
 
     // ---------------------------------------------------------------- the seat too many
 
@@ -242,7 +244,7 @@ internal static class Isa
     private static readonly House Turned = Made("turned", m => { Put(m, new(0, .045f, 0), 1.1f, Seat, PI - .02f); Put(m, Bowled, .05f, q => Water(q, false)); });
 
     /// <summary>Makes one part that is missing.</summary>
-    public static bool Ahead() => Home.House.Beside() || Panes.Beside() || Waits.Beside() || Wet.Beside() || Turned.Beside();
+    public static bool Ahead() => Home.House.Beside() || Panes.Beside() || Waits.Beside() || Wet.Beside() || Turned.Beside() || Heap.Beside();
 
     public static void Draw(Canvas canvas, float hour)
     {
