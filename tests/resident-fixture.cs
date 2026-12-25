@@ -99,6 +99,51 @@ public static partial class Program
             Console.WriteLine(host.ProfileJson());
         }
         OutOfReach(args[0] == "gpu");
+        ReplacedPage(args[0] == "gpu");
+    }
+
+    // A page that takes the place of another, as when a pane breaks, redraws the sun's maps once. A page that changes in
+    // every frame soon draws over them instead. Each picture matches one without the cache.
+    private static void ReplacedPage(bool gpu)
+    {
+        foreach (bool reuse in new[] { true, false })
+        {
+            using var host = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = gpu, GpuDrivenShadows = gpu, KeepPixels = true };
+            using var plain = new NativeHost(192, 128, true, "Resident", "review") { GpuDriven = gpu, GpuDrivenShadows = gpu, KeepPixels = true };
+            var world = new ResidentScene();
+            var ground = new Batch(Cube, [new(Matrix4x4.CreateScale(40, .1f, 40), Vector4.One)]) { Passes = RenderPass.Color };
+            world.Add(ground);
+            world.Add(new Batch(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(1, .5f, .2f, 1), 0, .8f) }, [Tower(.8f, 0, 1.2f, Vector4.One)]));
+            Batch Panes(int broken) => new(Cube, [.. Enumerable.Range(0, 12).Select(k => Tower(k * .3f - 1.8f, k % 2 * -1.5f, k == broken ? .1f : 1, Vector4.One))]);
+            int panes = world.Add(Panes(-1));
+            var redraws = new List<string>();
+            Scene kept = new(), fresh = new();
+            for (int i = 0; i < 26; i++)
+            {
+                // One change alone, one while the eye walks, then one in every frame.
+                if (i is 5 or 11 or >= 16 and < 22) world.Replace(panes, Panes(i % 12));
+                var eye = new Vector3(i is >= 9 and < 13 ? (i - 8) * .002f : i >= 13 ? .008f : 0, 2, 5);
+                Scene View(bool cache)
+                {
+                    // The maps hold still from frame to frame only within one scene.
+                    var scene = cache ? kept : fresh;
+                    scene.Batches.Clear();
+                    scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(0, -.35f, -1), Vector3.UnitY)
+                        * Matrix4x4.CreatePerspectiveFieldOfView(.85f, 1.5f, .1f, 28);
+                    scene.Lighting = new(Matrix4x4.Identity, new(eye, 0), new(Vector3.Normalize(new(-.6f, .8f, .25f)), 1.5f), default, default);
+                    scene.SunShadows = new() { Cascades = 2, Distance = 16, Resolution = 512, CacheMargin = .5f, CacheStatic = cache, ReuseTiles = cache && reuse };
+                    world.AppendTo(scene);
+                    return scene;
+                }
+                host.Draw(View(true));
+                redraws.Add(host.StaticCascadeBypassed ? "b" : host.StaticCascadeRedraws.ToString());
+                plain.Draw(View(false));
+                if (!plain.Pixels.AsSpan().SequenceEqual(host.Pixels)) throw new InvalidOperationException($"The cached shadows of a changed page differ in frame {i}.");
+            }
+            int Drawn(int from, int until) => redraws[from..until].Count(r => r != "0");
+            if (Drawn(5, 9) != 1 || Drawn(11, 16) != 1 || Drawn(16, 22) > 2 || Drawn(22, 26) != 1)
+                throw new InvalidOperationException($"A changed page redrew the sun's maps too often: {string.Join(' ', redraws)}.");
+        }
     }
 
     // Casters outside every cascade that follow the eye: the same picture, no draw, and no pass for moving casters.
