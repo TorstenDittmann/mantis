@@ -31,10 +31,12 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     /// <summary>Follow a trail from where it is. Points can be added at its end with <see cref="Scent"/>.</summary>
     public Shoggoth Chase(params ReadOnlySpan<Vector3> trail) { _trail.Clear(); _trail.AddRange(trail); _next = 0; Foe = true; Act("hunt"); return this; }
     public void Scent(Vector3 at) { if (_trail.Count == 0 || Length(at - _trail[^1]) > .8f) _trail.Add(at); }
+    // What held it back last. Behind fallen rock its arms reach nowhere.
+    private string _by = "";
     /// <summary>Something holds it back for some seconds, and for less each time.</summary>
     public void Hold(World world, float seconds, string by)
     {
-        int times = _known.GetValueOrDefault(by); _known[by] = times + 1; Held = Math.Max(Held, (int)(seconds * 60 * MathF.Pow(.6f, times))); Act("recoil"); world.Say("recoil", Head, default, seconds, Id, by);
+        int times = _known.GetValueOrDefault(by); _known[by] = times + 1; _by = by; Held = Math.Max(Held, (int)(seconds * 60 * MathF.Pow(.6f, times))); Act("recoil"); world.Say("recoil", Head, default, seconds, Id, by);
     }
 
     /// <summary>Something else moves it, and it faces the other way of where it comes from.</summary>
@@ -146,7 +148,7 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     {
         var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
         _flesh.Flow = flow; _flesh.Look = new(Eyes, 1 - .55f * world.Air.Dark); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe || _felt > Comes && _felt < Comes + Looks ? .95f : .3f); _flesh.Phase = Stares != null ? Phase : null; _flesh.Eyes3 = Stares is { } three ? [Seen(three[0]), Seen(three[1]), Seen(three[2])] : null; _flesh.Begin();
-        float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3); if (Open) Shade(scene, d => d < 0 ? Back(front, -d, tail) : front);
+        float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Held > 0 && _by == "rock" ? 0 : Foe ? Gap - 1.2f : 3); if (Open) Shade(scene, d => d < 0 ? Back(front, -d, tail) : front);
         if (_felt > 0) _flesh.Feeler(rim, world.Hero.Eye, Feet.Y, (_felt - 1 + sight.Blend) / 60, sight.Seconds, sight.Lights);
         _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = Foe ? .35f : .14f, Specular = .5f });
         if (!Open && Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
