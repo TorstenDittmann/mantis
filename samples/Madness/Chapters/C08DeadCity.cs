@@ -54,7 +54,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         for (int row = 0; row < 5; row++) for (int c = 0; c < 3; c++) _loose.Add($"pane-{row * 3 + c}", City(36 + c * 2.7f, 96 + row * 3, Floor - .3f), City(38.65f + c * 2.7f, 98.95f + row * 3), Stuff.Ice, Safe[row * 3 + c] == '1' ? 2 : 1);
         for (int i = 0; i < 3; i++) _loose.Add($"roof-{i}", City(Falling[i].X - 1, Falling[i].Y - .8f, 3), City(Falling[i].X + 1, Falling[i].Y + .8f, 4.4f));
         _loose.Add("late", City(38.4f, 93, 3), City(40.2f, 91.4f, 4.3f)); for (int i = 0; i < 5; i++) _loose.Add($"bridge-{i}", City(20 + i * 8, 147.3f, -8.4f), City(28 + i * 8, 144.7f, -7.5f)); for (int i = 0; i < 3; i++) _loose.Add($"bridge-pillar-{i}", City(39.2f, 146.8f, Floor + i * 1.85f), City(40.8f, 145.2f, Floor + 1.85f + i * 1.85f));
-        return [_walls, new Parked(default), new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140)];
+        return [_walls, new Parked(default), new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140), new Menagerie("oldone")];
     }
 
     /// <summary>The star-shaped rampart at the landing place. Its gaps lie to the north and to the south.</summary>
@@ -217,5 +217,6 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
 internal sealed class Parked(Vector2 at) : Place
 {
     public override void Lay(World world, Level level) { }
+    public override IEnumerable<float> Load(World world) => Planes.Ready(PlaneLook.Light);
     public override void Draw(Scene scene, World world, in Sight sight) { if (world.Role is not Fly && Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), at) < 400) Planes.Draw(scene, Planes.Standing(world.Level.On(at.X, at.Y), 0), PlaneLook.Light); }
 }
