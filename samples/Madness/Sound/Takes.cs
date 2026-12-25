@@ -21,9 +21,13 @@ internal sealed class Takes
         _there = all; Fetched.Clear(); Nowhere.Clear(); Families = Sorted([Stock.Core, .. there.Select(g => Stock.Core.LoadGroup(g).Assets)]);
     }
 
+    /// <summary>For <c>Art/play.cs</c>: while this is set, nothing sounds or loads, and it names every family that somebody asks for in this thread.</summary>
+    [ThreadStatic] public static HashSet<string>? Asked;
+
     // A recording of another chapter comes a moment late, once, and stays until the chapter ends.
     private static bool Find(string family, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out SoundClip[]? clips)
     {
+        if (Asked is { } asked) { asked.Add(family); clips = null; return false; }
         if (Families.TryGetValue(family, out clips)) return true; if (Nowhere.Contains(family)) return false; if (Shelves.Of(family) is not { } group || !Stock.Core.Groups.Contains(group)) { Nowhere.Add(family); return false; }
         var load = Stock.Core.LoadGroup(group); if (!load.IsCompleted && Fetched.Add(group) && Environment.GetEnvironmentVariable("MAD_SOUND") == "log") Console.Error.WriteLine($"[sound] {family} is not in a group of this chapter"); if (!load.IsCompleted) return false; Gather(); if (Families.TryGetValue(family, out clips)) return true; Nowhere.Add(family); return false;
     }
