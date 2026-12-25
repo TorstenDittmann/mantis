@@ -154,7 +154,12 @@ internal static class Thrown
         // Just before it comes, and while it looks at your light, two eyes open up there.
         if (ape.Wakes) for (int s = 0; s < 2; s++) { var eye = Vector3.Lerp(ape.Motion.Was[ApeBones.Eye + s].Translation, ape.Motion.Now[ApeBones.Eye + s].Translation, canvas.Blend); canvas.Glow(eye + ape.Ahead * .06f, ape.Hunts ? .020f : .026f); }
         if (game.Chapter != Chapter.Den) return;
-        // Your dog lies in the fork of a tree, too high to jump.
+        // Your dog lies in the fork of a tree, too high to jump. The moon comes through the crown there, so that one sees who it is.
+        if (ape.Nest is { } dog && ape.Prey != null)
+        {
+            var open = Vector3.Normalize((Valley.Den - dog) with { Y = 0 }) * 4.5f + new Vector3(1.5f, 4.2f, 0);
+            canvas.Lights.Add(LocalLight.Spot(dog + open, new Vector3(.80f, .82f, .96f) * .62f, 11, Vector3.Normalize(-open), .04f, .30f) with { Falloff = 0, Scatter = 0 });
+        }
         if (ape.Nest is { } nest) { var way = Vector3.Normalize((Valley.Den - nest) with { Y = 0 }); canvas.Scene.Batches.Add(new(Forked, [new(Matrix4x4.CreateRotationY(Atan2(-way.X, -way.Z)) * Matrix4x4.CreateTranslation(nest - way * .5f), Vector4.One)])); }
         if (game.Fire) return;
         // Embers under the ash. Your breath makes them bright, and at last a flame stands on them.

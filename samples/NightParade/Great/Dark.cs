@@ -31,15 +31,8 @@ internal sealed partial class Ape
 
     /// <summary>Where it can sit: high at the trunks that stand round the den, on the side of the fire.</summary>
     internal static (bool Open, Vector3 At)[] Seats => _seats ??= [.. Enumerable.Range(-2, 5).SelectMany(i => Enumerable.Range(-2, 5).SelectMany(k => Ground.In((int)MathF.Floor(Valley.Den.X / 16) + i, (int)MathF.Floor(Valley.Den.Z / 16) + k).Pillars))
-        .Where(p => p.Kind == Pillar.Trunk && p.Radius > .24f && Far(p.Foot, Valley.Den) is > Valley.DenRadius + 1 and < Valley.DenRadius + 11).OrderBy(p => Far(p.Foot, Valley.Den)).ThenBy(p => p.Foot.X).Take(14)
-        .Select(p => { var at = p.Foot + Scale(Unit(Flat(Valley.Den - p.Foot)), p.Radius + .4f) + new Vector3(0, 4.9f + 1.5f * SeededNoise.At(p.Seed & 1023, 6), 0); return (p.Height > 16 && Clear(at), at); })];
-    // From the middle of the den one sees this bough: no stone, no trunk and no maple's crown is before it.
-    private static bool Clear(Vector3 at)
-    {
-        var eye = Valley.Den + new Vector3(0, 1.6f, 0); if (Ground.Hidden(eye, at)) return false; float far = Far(eye, at);
-        for (float s = 3; s < far; s += 2) foreach (var p in Ground.Around(Mix(eye, at, s / far))) if (p.Kind == Pillar.Trunk && p.Height <= 16 && Ground.SegmentFar(p.Foot, eye, at) < 2.4f) return false;
-        return true;
-    }
+        .Where(p => p.Kind == Pillar.Trunk && p.Radius > .24f && Far(p.Foot, Valley.Den) is > Valley.DenRadius - 1 and < Valley.DenRadius + 11).OrderBy(p => Far(p.Foot, Valley.Den)).ThenBy(p => p.Foot.X).Take(14)
+        .Select(p => { var at = p.Foot + Scale(Unit(Flat(Valley.Den - p.Foot)), p.Radius + .4f) + new Vector3(0, 4.9f + 1.5f * SeededNoise.At(p.Seed & 1023, 6), 0); return (Far(p.Foot, Valley.Gallows) < 1, at); })];
     private static (bool, Vector3)[]? _seats;
 
     /// <summary>The fire is out. It takes the dog, unless it fears dogs, and is gone.</summary>
@@ -54,12 +47,11 @@ internal sealed partial class Ape
     private void Shift()
     {
         (_bled, _fell) = (0, false); var from = Feet + new Vector3(0, Lift, 0); Vector3 best = default; float most = float.MinValue;
-        bool any = Seats.Any(s => s.Open);
         foreach (var (open, seat) in Seats)
         {
             // The dog lies where you can see it, at a trunk and not in the twigs of a maple.
-            if (_carries && any && !open) continue;
-            float away = Far(seat, Hunter.Feet); if (Far(seat, from) < 3 || away < 6) continue;
+            if (_carries && !open) continue;
+            float away = Far(seat, Hunter.Feet); if (!_carries && (Far(seat, from) < 3 || away < 6)) continue;
             // It likes to sit where you do not look, and not too far.
             float good = _random.Value() * .9f - .8f * Dot(Unit(Flat(seat - Hunter.Feet)), Hunter.Ahead) - MathF.Abs(away - 13) * .09f; if (good > most) (most, best) = (good, seat);
         }
