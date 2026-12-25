@@ -235,7 +235,7 @@ internal static class Wayside
             float on = Math.Clamp(MathF.Max(8.4f - hour, hour - 17.6f) * 3, 0, 1);
             for (int i = 0; i < Stones.Value.Length; i++)
             {
-                var (at, turn) = Stones.Value[i]; Small.Draw(canvas, Set(at, turn), copy: i); if (!Filled(i) || on <= 0) continue; var dish = at + new Vector3(0, .425f, 0); Burn(dish, .17f, .011f, 1.7f * on, i);
+                var (at, turn) = Stones.Value[i]; if (Vector3.Distance(canvas.Eye, at) < 55) Small.Draw(canvas, Set(at, turn), copy: i); if (!Filled(i) || on <= 0) continue; var dish = at + new Vector3(0, .425f, 0); Burn(dish, .17f, .011f, 1.7f * on, i);
                 if (Vector3.Distance(canvas.Eye, dish) < 26) canvas.Lights.Add(LocalLight.Point(dish + new Vector3(MathF.Sin(turn) * .16f, .02f, MathF.Cos(turn) * .16f), new Vector3(1, .50f, .18f) * .22f * on * (1 + .10f * MathF.Sin(t * 9 + i * 2)), 4.6f, false));
             }
         }
@@ -260,7 +260,7 @@ internal static class Wayside
 
     private static void Steams(Canvas canvas, Action<Vector3, float, float, float, int> burn)
     {
-        var at = Bath.Value; float far = Vector3.Distance(canvas.Eye, at); if (far > 330) return; Tub.Draw(canvas, Set(at, .7f)); var mouth = at + Vector3.Transform(new(0, .16f, .86f), Matrix4x4.CreateRotationY(.7f)); if (far < 120) burn(mouth, .5f, 0, 1.1f, 7);
+        var at = Bath.Value; float far = Vector3.Distance(canvas.Eye, at); if (far > 330) return; if (far < 110) Tub.Draw(canvas, Set(at, .7f)); var mouth = at + Vector3.Transform(new(0, .16f, .86f), Matrix4x4.CreateRotationY(.7f)); if (far < 120) burn(mouth, .5f, 0, 1.1f, 7);
         if (far < 25) canvas.Lights.Add(LocalLight.Point(mouth + new Vector3(0, .1f, 0), new Vector3(1, .42f, .13f) * .25f * (1 + .12f * MathF.Sin(canvas.Time * 9)), 4, false));
         if (!canvas.Sees(at + new Vector3(0, 6, 0), 9, 330)) return; _steam ??= [new(EffectLibrary.Smoke(.75f, .55f).Layers[0].Effect, 61, at + new Vector3(0, .95f, 0), 0), new(EffectLibrary.Smoke(.40f, .75f).Layers[0].Effect, 67, at + new Vector3(.35f, .95f, .2f), 0)];
         foreach (var one in _steam) { one.Advance(canvas.Time); one.Draw(canvas.Scene); }
