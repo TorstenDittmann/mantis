@@ -54,7 +54,7 @@ internal static class Amagaura
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        float hour = game.Hour, t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside() && !Neighbours.Stake.Beside() && !Neighbours.Mat.Beside());
+        float hour = game.Hour, t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside() && !Neighbours.Stake.Beside() && !Neighbours.Mat.Beside() && !Skiff.Ahead());
         Strand.Draw(canvas); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
         // Whoever sits by these lamps does not see as far into the dark as somebody who has stood in it for an hour.
         if (canvas.Scene.HdrExposure is > Used and var stops) { float dusk = MathF.Max(Easing.Smooth((hour - 17.6f) / .5f), Easing.Smooth((5.6f - hour) / .5f)), near = 1 - Easing.Smooth((away - 45) / 60); canvas.Scene.HdrExposure = float.Lerp(stops, Used, .85f * dusk * near); }
@@ -63,7 +63,7 @@ internal static class Amagaura
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game);
+        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas);
     }
 
     private static void Beach(Canvas canvas, float t, float hour)
