@@ -1,0 +1,37 @@
+#!/usr/bin/env dotnet
+// Hear a stretch of the game without a picture, much faster than it plays: the pilot hunts, and the mixer of the engine writes what a player hears.
+// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|contract:ID|walk:PLACE@HOUR|stand:PLACE@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
+// --told lists every cue with its second, and those that have no recording. Prepare the assets first.
+#:project ../../Game.csproj
+#:property PublishAot=false
+#:property AssemblyName=listen
+using System.Globalization;
+using Mantis.Core;
+using Mantis.Game;
+using MantisProject;
+
+string Flag(string name, string other) { int i = Array.IndexOf(args, name); return i > 0 && i + 1 < args.Length ? args[i + 1] : other; }
+var plain = args.TakeWhile(a => !a.StartsWith("--")).ToArray();
+string path = plain[0], what = plain.Length > 1 ? plain[1] : "play"; double from = plain.Length > 2 ? double.Parse(plain[2], CultureInfo.InvariantCulture) : 0, seconds = plain.Length > 3 ? double.Parse(plain[3], CultureInfo.InvariantCulture) : 120;
+var only = Flag("--only", ""); bool told = args.Contains("--told"); if (File.Exists(path)) File.Delete(path);
+var mixer = new SoundMixer(48000); var player = new AudioPlayer(mixer); var block = new float[1600]; double power = 0, worst = 0; int loud = 0, first = (int)(from * 60), last = first + (int)(seconds * 60); string chapter = "";
+void Hear(ProjectGame game)
+{
+    if (only != "") foreach (var group in Enum.GetValues<AudioGroup>()) if (!only.Split(',').Contains(group.ToString().ToLowerInvariant())) game.Audio[group] = 0;
+    if (told && game.Chapter.ToString() != chapter) Console.WriteLine($"{game.Tick / 60.0,7:F2}  == {chapter = game.Chapter.ToString()}");
+    if (told && game.Tick >= first && game.Tick < last) foreach (string line in game.Told) Console.WriteLine($"{game.Tick / 60.0,7:F2}  {line}");
+    // A second before the beginning, so that the beds are there when it starts.
+    if (game.Tick < first - 60 || game.Tick >= last) return;
+    if (game.Tick == first) mixer.Capture = WaveRecorder.Create(path, 48000);
+    player.Advance(game); mixer.Mix(block); if (game.Tick < first) return;
+    foreach (float v in block) { power += v * v; worst = Math.Max(worst, Math.Abs(v)); if (Math.Abs(v) > .88f) loud++; }
+}
+if (what == "play" || what.StartsWith("contract:")) Pilot.Record(last, int.Parse(Flag("--seed", "3")), float.Parse(Flag("--skill", ".8"), CultureInfo.InvariantCulture), watch: (g, _) => Hear(g), contract: what == "play" ? null : what[9..]);
+else
+{
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = "place:" + place }; game.Reset();
+    while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
+}
+mixer.Capture?.Dispose();
+Console.WriteLine($"{what}: {seconds} s, mean {10 * Math.Log10(power / (seconds * 96000.0) + 1e-12):F1} dB, peak {20 * Math.Log10(worst + 1e-9):F1} dB, at the limit {loud / 96.0:F0} ms, {player.Dropped} dropped, {player.Stolen} replaced, {mixer.DecodeErrors + mixer.Faults} faults");
+return 0;

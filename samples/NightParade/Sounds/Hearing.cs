@@ -5,29 +5,64 @@ using static MantisProject.Exact;
 
 namespace MantisProject;
 
+/// <summary>
+/// Everything that is heard. Whatever happens says a cue, <see cref="Layers"/> knows its recordings, <see cref="Rooms"/> what stands between and what
+/// comes back, and <see cref="Night"/> the place that goes on without anybody. Nothing here changes the game.
+/// </summary>
 public sealed partial class ProjectGame
 {
     private readonly List<SpatialSound> _heard = [];
+    private readonly List<(int Due, SpatialSound Sound)> _later = [];
+    private readonly Dictionary<string, int> _rested = [];
     private readonly Takes _takes = new();
+    private Rooms _rooms = null!; private Night _night = null!; private Drums _drums = null!;
+    private int _ear; private Chapter _heardChapter;
+    /// <summary>The cues of this tick, for the listening tool.</summary>
+    internal readonly List<string> Told = [];
+    /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
+    internal float Hushed { get; private set; }
 
-    /// <summary>Something happened that can be heard. The name is the name of its recordings.</summary>
-    internal void Cue(string name, Vector3 at, float strength = 1)
+    public ProjectGame()
     {
-        if (_heard.Count >= 20 || _takes.Next(name) is not { } take) return;
-        // How far a sound carries through the wood, and how much its pitch may wander.
-        var (near, range, wander, priority) = name switch
-        {
-            "roar" or "scream" or "laugh" => (7f, 160f, .08f, 3), "slam" or "litter" => (5, 90, .08f, 3), "grunt" or "pain" or "whimper" => (4, 60, .1f, 2), "breath" => (1.6f, 24, .08f, 2), "tread" => (2.4f, 40, .2f, 1),
-            "bark" => (5, 110, .08f, 2), "growl" or "snarl" or "whine" or "yelp" => (3, 40, .08f, 2), "whistle" => (3, 60, .04f, 2), "bell" => (5, 90, .03f, 3), "parry" or "block" or "break" => (3, 50, .06f, 4), "flesh" => (2.5f, 40, .12f, 3),
-            _ => (1.6f, 32, .12f, 1)
-        };
-        // Your own body sounds in your ears, not in front of you.
-        bool own = Length(at - Hunter.Eyes) < .5f;
-        float behind = own || name is "roar" or "bark" or "laugh" ? 0 : Ground.Hidden(Hunter.Eyes, at) ? .35f : 0;
-        _heard.Add(new(take.Clip, own ? null : at, Math.Clamp(strength, 0, 1.4f), near, range, Pitch: 1 + (take.Chance - .5f) * wander * 2) { Priority = priority, Occlusion = behind });
+        _rooms = new(Audio); _night = new(); _drums = new(); Audio.VoiceLimit = 80;
+        // The loudest moment passes, and what comes with it makes room.
+        Audio.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 2.4f, Attack = .014f, Release = .2f, Knee = 8 });
+        Audio[AudioGroup.Music] = .8f;
     }
 
-    private void Listen() { for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString())); }
+    /// <summary>A new beginning: nothing of before goes on.</summary>
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); Told.Clear(); (_ear, Hushed) = (0, 0); }
+
+    /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
+    internal void Cue(string name, Vector3 at, float strength = 1)
+    {
+        var layers = Layers.For(name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
+        // Your own body sounds in your ears, not in front of you.
+        float far = Length(at - Hunter.Eyes), wall = -1;
+        foreach (var layer in layers)
+        {
+            if (strength < layer.Least || strength > layer.Most || far < layer.From || far > layer.Until || far > layer.Far && !layer.Close) continue;
+            if (layer.Rest > 0) { if (_rested.TryGetValue(layer.Family, out int last) && _ear - last < layer.Rest * 60) continue; _rested[layer.Family] = _ear; }
+            if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
+            bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
+            float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
+            var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
+                { Priority = layer.Priority, Bus = layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own ? 0 : wall };
+            if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
+            // Something loud and far away is seen before it is heard.
+            int late = (int)(layer.After * 60 + (far > 25 ? far / 343 * 60 : 0)); if (late > 0) _later.Add((_ear + late, sound)); else _heard.Add(sound);
+        }
+    }
+
+    /// <summary>Once in every tick, also while a blow stops the world.</summary>
+    private void Listen()
+    {
+        _ear++; Hushed = MathF.Max(0, Hushed - (Hushed > .4f ? .008f : .004f));
+        for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _ear) { _heard.Add(_later[i].Sound); _later.RemoveAt(i); }
+        _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
+        _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this);
+        for (int i = 0; i < _heard.Count; i++) Emit(new("sound", i.ToString()));
+    }
 
     public override AudioListener Listener => new(Hunter.Eyes, Right(Hunter.Ahead));
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind switch
@@ -40,16 +75,7 @@ public sealed partial class ProjectGame
 
     public override void Loops(AudioLoops loops)
     {
-        void Bed(string name, float volume) { if (volume > 0 && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, volume, Group: AudioGroup.Ambience)); }
-        void Around(string name, Vector3 at, float volume, float near, float range) { if (volume > 0 && Takes.Get(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience)); }
         if (Stage == Stage.Pause) return;
-        // The crickets stop when it is near.
-        float near = Rival is { } foe && Ape.Mood != Mood.Rest ? Math.Clamp((Far(foe.Feet, Hunter.Feet) - 12) / 25, 0, 1) : 1;
-        bool dark = Air.Dark(this);
-        Bed("night", dark ? .8f : .35f); if (dark) Bed("crickets", .6f * near);
-        if (Far(Hunter.Feet, Valley.Camp) < 200) Around("stream", Ground.On(new(Math.Clamp(Hunter.Feet.X, -30, 40), 0, Valley.StreamZ)), .8f, 3, 40);
-        if (Fire) Around("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);
-        if (Ape.Mood == Mood.Rest) Around("asleep", Ape.Head, 1, 3, 30);
-        if (Hunter.Health < 40 && Hunter.Act != Act.Down) Bed("gasp", .5f);
+        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops);
     }
 }

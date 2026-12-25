@@ -84,7 +84,7 @@ public sealed partial class ProjectGame : MenuGame
         Nature = Nature.All[Kind(Hunt)];
         (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
-        _heard.Clear(); _takes.Reset();
+        Silence();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
         if (Chapter == Chapter.Litter) Speak("“Sit still, bride,” says a bearer. Then they put you down and run.", 260);
     }
@@ -161,7 +161,7 @@ public sealed partial class ProjectGame : MenuGame
 
     protected override void Play(PlayerCommand input)
     {
-        _heard.Clear();
+        _heard.Clear(); Told.Clear();
         if (LineTicks > 0) LineTicks--;
         if (VoiceTicks > 0) VoiceTicks--;
         Shaking.Tick();
