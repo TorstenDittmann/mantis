@@ -69,7 +69,9 @@ internal sealed class Hollow : Place
         var p = world - Foot; var on = new Vector2(p.X, p.Z); float shaft = MathF.Sqrt(p.X * p.X + p.Z * p.Z) - .78f; if (p.Y > 4.5f) return -MathF.Max(shaft - (p.Y > 5 ? .10f * SeededNoise.Fractal(Scale(p, 1.6f), 2, 3) : 0), p.Y - 8.2f);
         float edge = Edge(on); if (edge > 2.5f || p.Y < -1.5f) return MathF.Max(MathF.Min(edge, 9) - 1, p.Y < -1.5f ? -p.Y - .6f : 0);
         float roof = Roof(on), rough = SeededNoise.Fractal(Scale(p, .55f), 3, 91), fine = SeededNoise.Fractal(Scale(p, 2.3f), 2, 17); float low = roof < 1.3f ? .3f : 1; edge -= rough * .85f * low;
-        float floor = p.Y - Bed(on, edge) - fine * .05f * low, top = roof + rough * .35f * low + fine * .07f - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
+        float floor = p.Y - Bed(on, edge) - fine * .05f * low, over = roof + rough * .35f * low + fine * .07f;
+        // Nobody may knock his head on the way out, where he runs.
+        if (roof > 1.6f && over < 2.2f) over += (2.2f - over) * Ease((1.5f - Off(on, Out)) / .7f); float top = over - p.Y; float open = -Soft(-edge, Soft(floor, top, .5f), .9f * low);
         open = Soft(open, MathF.Max(shaft, 1 - p.Y), .5f);
         // Pillars are thin in the middle, and spread where they meet the floor and the roof.
         foreach (var pillar in Pillars) { float x = on.X - pillar.At.X, z = on.Y - pillar.At.Y, flat = x * x + z * z; if (flat > 4) continue; float t = (p.Y - roof * .45f) / roof * 2, wide = pillar.Waist * .8f * (1 + .25f * SeededNoise.Fractal(new Vector3(pillar.Seed, p.Y * 2.2f, 0), 2, 7)) + .10f * t * t * t * t; open = -Soft(-open, MathF.Sqrt(flat) - wide - fine * .03f, .38f); }
