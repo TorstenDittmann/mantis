@@ -2205,11 +2205,18 @@
       "sound_gust_frame",
       "sound_wind_calls"
     ],
+    "heard-knocks": [
+      "sound_oar_knocks"
+    ],
+    "heard-flares": [
+      "sound_shot_flare",
+      "sound_flare_burns",
+      "sound_ignites"
+    ],
     "heard-arms": [
       "sound_blast",
       "sound_shot_",
       "sound_tail_",
-      "sound_ignites",
       "sound_draw",
       "sound_drum",
       "sound_bolt",
@@ -2218,7 +2225,6 @@
       "sound_empty_",
       "sound_lamp_out",
       "sound_body_falls",
-      "sound_flare_burns",
       "sound_fizz",
       "sound_drill_far"
     ],
