@@ -21,10 +21,8 @@ internal sealed class Parting : Hunt
     public override Place Where => Isle.Of("momiji");
     public override Step[] Steps { get; } = [new("street", Street), new("hill", Hill), new("snow", First), new("forty", Forty), new("down", Down), new("rain", Rain), new("marsh", Marsh), new("shed", Home)];
 
-    /// <summary>What comes after the last house is not built yet, so the game does not offer it. The studio does: "hunt:roads" is the morning, "men" the day before.</summary>
-    private static bool Offered(ProjectGame w) => (w.Staged ?? Show.Stage) is { } stage && (stage.StartsWith("hunt:roads", StringComparison.Ordinal) || stage.StartsWith("men", StringComparison.Ordinal));
-
-    public override bool Ready(ProjectGame w) => Offered(w) && w.Fact("hunt.ape") is "killed" or "bound" or "settled" && w.Fact("hunt.wake") == "none" && w.Fact("hunt.home") == "none" && w.Fact("roads.sat") != "" && w.Hour is > 5.4f and < 10.5f && Far(w.Hunter.Feet, Middle) < 34;
+    /// <summary>Not before the bride, the pond and the breakfast after the first night are over.</summary>
+    public override bool Ready(ProjectGame w) => w.Fact("hunt.ape") is "killed" or "bound" or "settled" && w.Fact("hunt.wake") == "none" && w.Fact("hunt.home") == "none" && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("rest.otama") == "" && w.Fact("roads.sat") != "" && w.Hour is > 5.4f and < 10.5f && Far(w.Hunter.Feet, Middle) < 34;
 
     // ---------------------------------------------------------------- the two
 
@@ -52,7 +50,7 @@ internal sealed class Parting : Hunt
     }
     internal sealed class Now
     {
-        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask, Quiet; public float Hush, Fall; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
+        public readonly Man Tokuji = new("tokuji", 4, 1, .52f, 1.02f), Genpachi = new("genpachi", 3, 2, 1.47f, 1.34f); public bool Sit, Ask, Quiet; public float Hush, Fall; public int Said = -9999; public string With = ""; public float Clock = -1; public int Pick = -1, Stuck, Aside, Ticks; public Vector3 Was;
         public Man[] Men => [Tokuji, Genpachi]; public Man Other(Man m) => m == Tokuji ? Genpachi : Tokuji;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
@@ -66,10 +64,10 @@ internal sealed class Parting : Hunt
     private const float Begins = 4.5f, Halt = 34, Turns = 46, Last = 74, Lost = 120;
 
     /// <summary>By day both sit in the teahouse, as long as neither has gone home.</summary>
-    private static bool Sits(ProjectGame w) => Offered(w) && w.Chapter == Chapter.Free && w.Hour is > 6.6f and < 19.5f && w.Fact("hunt.roads") == "" && (Bride.Waits(w) || w.Fact("hunt.wake") == "none") && Wake.Leaving(w).Count == 0;
+    private static bool Sits(ProjectGame w) => w.Chapter == Chapter.Free && w.Hour is > 6.6f and < 19.5f && w.Fact("hunt.roads") == "" && (Bride.Waits(w) || w.Fact("hunt.wake") == "none") && Wake.Leaving(w).Count == 0;
 
     /// <summary>Tokuji is not at Isaku's fire while he is in Momiji, and never again when he walked alone.</summary>
-    internal static bool Abroad(ProjectGame w) => Offered(w) && w.Fact("roads.first") == "" || w.Fact("roads.lost") == "tokuji";
+    internal static bool Abroad(ProjectGame w) => w.Fact("roads.first") == "" || w.Fact("roads.lost") == "tokuji";
 
     // ---------------------------------------------------------------- the morning
 
@@ -107,7 +105,7 @@ internal sealed class Parting : Hunt
     /// <summary>Metres along the road to the pass: the smithy, the first snow, the gate, the crest by the wolf shrine, and the first houses.</summary>
     private const float Smithy = 272, Snows = 452, Gate = 640, Crest = 905; private static readonly Lazy<float> Ends = new(() => new Man("tokuji", 4, 1, 0, 0).Long - 4); private static float End => Ends.Value;
     /// <summary>The same on the way to the coast: his bad joke, the first drops, the place where the dog whines, the marsh, and the shed with room for six boats.</summary>
-    private const float Loud = 118, Drops = 352, Whines = 596, Still = 772; private static readonly Lazy<float> Shore = new(() => new Man("genpachi", 3, 2, 0, 0).Long - 1);
+    private const float Loud = 118, Gates = 204, Drops = 352, Whines = 596, Still = 772; private static readonly Lazy<float> Shore = new(() => new Man("genpachi", 3, 2, 0, 0).Long - 1);
     private static float Arrives(Man m) => m.Id == "tokuji" ? End : Shore.Value; private static float Dusk(Man m) => m.Id == "tokuji" ? 17.2f : 19.4f;
 
     /// <summary>He walks, from here or from where the hunter stands. Whoever loads a game finds him two steps ahead.</summary>
@@ -187,6 +185,8 @@ internal sealed class Parting : Hunt
     {
         if (w.Fact("roads.first") != "genpachi") yield break; var m = Sets(w, Last, Still - 80, true);
         yield return () => m.S > Loud; if (m.S < Loud + 40) w.Speak("“My wife talks all day,” says Genpachi, much too loudly. “I hear nothing!”", 300);
+        // The gates of the foxes. He bows, and shouts at them as he shouts at everybody.
+        yield return () => m.S > Gates; if (m.S < Gates + 40) { yield return Stands(m, () => Shrine, 60); m.Body.Bow = .45f; yield return Stands(m, () => Shrine, 110); m.Body.Bow = 0; w.Speak("“They do not hear me either!” says Genpachi.", 220); }
         // He holds out his hand for the first drops, and is glad about them. Why, one learns at the marsh.
         yield return () => m.S > Drops; if (m.S < Drops + 40) { yield return Stands(m, () => m.Body.Feet + Scale(m.Body.Ahead, 5) + new Vector3(0, 8, 0), 150); w.Speak("“There it is,” says Genpachi, and is glad.", 220); }
         // A dog whines behind a deaf man, and he turns his head. Then he looks at the sky for a long time.
@@ -198,10 +198,18 @@ internal sealed class Parting : Hunt
         yield return () => m.S > Still;
     }
 
+    /// <summary>Whoever walks behind a deaf man can find out whether he is one. Nothing comes back at once: the first time his step breaks, the second time he asks what nobody has said.</summary>
+    private static void Softly(ProjectGame w, Now n)
+    {
+        w.Speak("“Genpachi.”", 70); n.Said = n.Ticks; w.Facts["roads.softly"] = w.Fact("roads.softly") == "" ? "1" : "2";
+    }
+    private static bool Soft(ProjectGame w, Now n) => w.Running is Parting && w.Fact("hunt.roads") == "rain" && n.Genpachi.S is > Drops + 40 and < Still - 30 && n.Genpachi.Goes && n.Ticks > n.Said + 1500 && w.Fact("roads.softly") != "2";
+    private static readonly Vector3 Shrine = Isle.Of("foxgate").At;
+
     /// <summary>How much of the rain has stopped, from 0 to 1. It is quiet for as long as the two of them stand there, and a little longer.</summary>
-    internal static float Hushed(ProjectGame w) => Offered(w) && Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Hush) : 0;
+    internal static float Hushed(ProjectGame w) => Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Hush) : 0;
     /// <summary>With him it begins to rain where he holds out his hand, whatever the day had in mind.</summary>
-    internal static float Falls(ProjectGame w) => Offered(w) && Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Fall) : 0;
+    internal static float Falls(ProjectGame w) => Games.TryGetValue(w, out var n) ? Easing.Smooth(n.Fall) : 0;
     /// <summary>From where it knocks: out on the water, and nearer each time.</summary>
     private static Vector3 Out(ProjectGame w, float far) => w.Hunter.Feet + Scale(Unit(Flat(Coast.Amagaura.On(0, 0, 60) - w.Hunter.Feet)), far) + new Vector3(0, .5f, 0);
 
@@ -231,6 +239,7 @@ internal sealed class Parting : Hunt
         {
             "called" => "“Now it knows your voice,” says Genpachi, not loudly at all.",
             "said" => "“What?” says Genpachi, and looks at the empty place.",
+            _ when w.Fact("roads.softly") != "" => "“You did ask,” says Genpachi, quite softly. “On the road. I heard you.”",
             _ => "“Nine years,” says Genpachi, quite softly. “You are the first who does not ask.”"
         }, 340);
         t = 0; yield return () => { m.Body.Look = w.Hunter.Feet; return ++t > 280; }; w.Facts["roads.end"] = "amagaura"; w.Finish(Verdict.None);
@@ -268,7 +277,7 @@ internal sealed class Parting : Hunt
     /// <summary>One tick for both, also when nothing runs: they sit in the shop by day, and on the road they go on when the story has ended.</summary>
     internal static void Walk(ProjectGame w)
     {
-        Returns(w); if (!Offered(w) || w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter; n.Hush = Math.Clamp(n.Hush + (n.Quiet && w.Running is Parting ? 1 / 110f : -1 / 300f), 0, 1); n.Fall = Math.Clamp(n.Fall + (w.Running is Parting && w.Fact("roads.first") == "genpachi" && n.Genpachi.S > Drops - 6 ? 1 : -1) / 900f, 0, 1);
+        Returns(w); if (w.Chapter != Chapter.Free) return; var n = Of(w); n.Ticks++; var h = w.Hunter; n.Hush = Math.Clamp(n.Hush + (n.Quiet && w.Running is Parting ? 1 / 110f : -1 / 300f), 0, 1); if (n.Ticks == n.Said + 330 && w.Fact("roads.softly") == "2") w.Speak("“What?” shouts Genpachi. Nobody has said anything.", 240); n.Fall = Math.Clamp(n.Fall + (w.Running is Parting && w.Fact("roads.first") == "genpachi" && n.Genpachi.S > Drops - 6 ? 1 : -1) / 900f, 0, 1);
         if (w.Fact("roads.sat") == "" && w.Hour > 18.6f && w.Fact("hunt.home") == "none") w.Facts["roads.sat"] = "1";
         bool sits = w.Running is not Parting && Sits(w);
         if (sits) foreach (var m in n.Men) { var b = m.Body; b.Sits = true; b.Feet = b.Before = m.Seat; b.Ahead = Wake.Across; b.Look = m == n.Tokuji ? Far(h.Feet, b.Feet) < 7 ? h.Feet : Wake.On(3, 0) : n.Ticks % 900 > 760 ? b.Feet + Scale(b.Ahead, 9) + new Vector3(0, 9, 0) : default; b.Does = m == n.Genpachi ? Folk.Work.Mends : Folk.Work.None; }
@@ -286,6 +295,7 @@ internal sealed class Parting : Hunt
                         float pace = out_ && w.Running == null ? 1.45f : out_ && near < 30 && m.Of(h.Feet) > m.S + 2.5f ? MathF.Max(m.Pace, 3.5f) : out_ ? m.Pace : 1.45f, step = pace / 60; m.S += step; b.Hurry = pace / 1.25f * 1.06f;
                         if (out_ && w.Running is Parting && w.Hour < Dusk(m)) w.Hour += step * (Dusk(m) - w.Hour) / MathF.Max(20, Arrives(m) - m.S);
                     }
+                    if (m == n.Genpachi && n.Ticks - n.Said is > 24 and < 100) b.Hurry *= .55f;
                     b.Goal = m.Along(m.S + .8f); b.Look = m.Along(m.S + 6);
                     // While he counts he looks at each of them, once on this side and once on that one.
                     if (out_ && w.Running is Parting && w.Fact("hunt.roads") == "forty" && m.S < Counts - 4) { var here = b.Feet + Scale(b.Ahead, 1.6f); int side = n.Ticks / 50 % 2; b.Look = Pass.Forty.Men.Where((_, i) => i % 4 / 2 == side).MinBy(p => Far(p.Feet, here)).Feet is var next && Far(next, here) < 9 ? next : b.Look; }
@@ -303,14 +313,15 @@ internal sealed class Parting : Hunt
 
     public static IEnumerable<Handle> Hands(ProjectGame w)
     {
-        if (!Offered(w)) yield break; var n = Of(w); var (t, g) = (n.Tokuji, n.Genpachi);
+        var n = Of(w); var (t, g) = (n.Tokuji, n.Genpachi);
         if (n.Sit)
         {
             yield return new("men.parcel", Parcel(t), "Look closely", x => x.Tell("Ice on the cord. The mat under it is dry.", 240)) { Reach = 3.2f };
             yield return new("men.tokuji", t.Seat + new Vector3(0, .85f, 0), "Talk to the old man who laughs", x => { bool first = x.Facts.TryAdd("met.tokuji", "1"); x.Speak(first ? "“Is it always this hot here?” he asks, and laughs about it for a long time." : "He laughs before you have said anything.", 280); }) { Reach = 3.4f };
             yield return new("men.genpachi", g.Seat + new Vector3(0, .85f, 0), "Talk to the old man with the net", x => { bool first = x.Facts.TryAdd("met.genpachi", "1"); x.Speak(first ? "“What?” says the old man with the net, and looks at the sky." : "“What?” says the old man with the net.", 240); }) { Reach = 3.4f };
         }
-        else if (w.Running is Parting && w.Fact("hunt.roads") == "forty" && w.Fact("forty.off") == "" && !n.Ask) yield return new("forty.hat", Pass.Forty.Hat, "Wipe the snow from his hat", x => { x.Facts["forty.off"] = "1"; x.Cue("cloth", Pass.Forty.Hat, .8f); }) { Reach = 2.4f };
+        if (Soft(w, n) && Far(g.Body.Feet, w.Hunter.Feet) < 5 && Dot(g.Body.Ahead, Unit(Flat(w.Hunter.Feet - g.Body.Feet))) < 0) yield return new("roads.softly", g.Body.Feet + new Vector3(0, 1.45f, 0), "Say his name, very softly", x => Softly(x, n)) { Reach = 5 };
+        if (w.Running is Parting && w.Fact("hunt.roads") == "forty" && w.Fact("forty.off") == "" && !n.Ask) yield return new("forty.hat", Pass.Forty.Hat, "Wipe the snow from his hat", x => { x.Facts["forty.off"] = "1"; x.Cue("cloth", Pass.Forty.Hat, .8f); }) { Reach = 2.4f };
         else if (w.Running is Parting && w.Fact("roads.first") == "" && t.Goes && w.Dog.Lent == null && n.Men.All(m => !m.Gone)) foreach (var m in n.Men) if (m.S < 60) yield return new("roads.dog." + m.Id, m.Body.Feet + new Vector3(0, 1.25f, 0), "Send the dog with him", x => Lend(x, m)) { Reach = 3 };
     }
 
@@ -359,7 +370,7 @@ internal sealed class Parting : Hunt
 
     public static void Picture(ProjectGame w, Canvas canvas)
     {
-        if (!Offered(w)) return; var n = Of(w); if (!n.Sit && w.Running is not Parting && w.Fact("roads.first") == "") return;
+        var n = Of(w); if (!n.Sit && w.Running is not Parting && w.Fact("roads.first") == "") return;
         foreach (var m in n.Men)
         {
             if (m.Gone || !n.Sit && !m.Goes && w.Running is not Parting || !canvas.Sees(m.Body.Feet, 2, 120)) continue; WakePicture.Body(canvas, m.Body, w); float turn = MathF.Atan2(m.Body.Ahead.X, m.Body.Ahead.Z); bool parcel = m == n.Tokuji;
@@ -380,6 +391,7 @@ internal sealed class Parting : Hunt
         if (w.Fact("hunt.roads") == "forty" && !n.Tokuji.Goes && n.Pick != 0 && w.Fact("forty.off") == "") return Far(Flat(Pass.Forty.Hat), Flat(h.Eyes)) > 1.9f ? Go(Ground.On(Newest), 1.6f) : Look(Pass.Forty.Hat, w.Offer?.Id == "forty.hat" && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
         if (!n.Tokuji.Goes && n.With == "") return Go(Middle, 5); if (n.Pick == 4 && n.With == "") return default; var with = n.Men.FirstOrDefault(m => m.Id == n.With) ?? n.Men[n.Pick % 2]; var other = n.Other(with);
         if (n.Pick > 1 && n.With == "" && w.Fact("dog.with") == "" && !other.Gone && other.S < 58) return Far(other.Body.Feet, h.Feet) > 2 ? Go(other.Body.Feet, 1.6f) : Look(other.Body.Feet + new Vector3(0, 1.25f, 0), w.Offer?.Id == "roads.dog." + other.Id && w.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
+        if (n.Pick == 2 && w.Offer?.Id == "roads.softly" && w.Tick % 24 == 0) return new(Held: Interact, Pressed: Interact);
         return Go(with.Body.Feet, 3);
     }
 }
