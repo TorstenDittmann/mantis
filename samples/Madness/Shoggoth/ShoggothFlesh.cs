@@ -97,7 +97,13 @@ internal sealed class ShoggothFlesh
     private void Crumble(Vector3 at, Vector3 inward, float floor, float since, int seed)
     {
         if (since is <= 0 or > 2.5f) return;
-        for (int i = 0; i < 9; i++) { float a = seed * 3.7f + i * 2.4f, b = MathF.Sin(a * 5.1f); var from = at + new Vector3(MathF.Sin(a), .6f * b, MathF.Cos(a)) * .22f; var p = from + (inward * (.5f + .6f * MathF.Abs(b)) + new Vector3(MathF.Sin(a), .4f * b, MathF.Cos(a)) * .7f) * since; p.Y -= 4.9f * since * since; float size = .03f + .07f * MathF.Abs(MathF.Sin(a * 3.3f)); bool lies = p.Y < floor + size * .4f; if (lies) p.Y = floor + size * .4f; _crumbs.Add(new(Matrix4x4.CreateScale(size, size * .7f, size * 1.2f) * Matrix4x4.CreateFromYawPitchRoll(a * 3 + (lies ? 0 : since * 9), a + (lies ? 0 : since * 7), a * 2) * Matrix4x4.CreateTranslation(p), Vector4.One)); }
+        for (int i = 0; i < 9; i++)
+        {
+            float a = seed * 3.7f + i * 2.4f, b = MathF.Sin(a * 5.1f); var from = at + new Vector3(MathF.Sin(a), .6f * b, MathF.Cos(a)) * .22f; float size = .03f + .07f * MathF.Abs(MathF.Sin(a * 3.3f)), low = floor + size * .4f; var fast = inward * (.5f + .6f * MathF.Abs(b)) + new Vector3(MathF.Sin(a), .4f * b, MathF.Cos(a)) * .7f;
+            // Where it lands it stays, turned as it came.
+            float t = MathF.Min(since, (fast.Y + MathF.Sqrt(fast.Y * fast.Y + 19.6f * MathF.Max(0, from.Y - low))) / 9.8f); var p = from + fast * t; p.Y = MathF.Max(low, p.Y - 4.9f * t * t);
+            _crumbs.Add(new(Matrix4x4.CreateScale(size, size * .7f, size * 1.2f) * Matrix4x4.CreateFromYawPitchRoll(a * 3 + t * 9, a + t * 7, a * 2) * Matrix4x4.CreateTranslation(p), Vector4.One));
+        }
     }
 
     /// <summary>An arc that begins at a point in a direction and ends at another point. Pieces that follow each other this way have no kinks.</summary>
