@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Hear a stretch of the game without a picture, much faster than it plays: the pilot hunts, and the mixer of the engine writes what a player hears.
-// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|contract:ID|walker:HOW|wake|walk:PLACE@HOUR|stand:PLACE@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
+// dotnet run -c Release samples/NightParade/Art/sound/listen.cs -- OUT.wav [play|contract:ID|walker:HOW|wake|walk:PLACE@HOUR|stand:PLACE@HOUR|stand:X,Z,DEGREES@HOUR] [FROM=0] [SECONDS=120] [--skill .8] [--seed 3] [--only effects,ambience,music,dialogue,ui] [--told]
 // --told lists every cue with its second, and those that have no recording. Prepare the assets first.
 #:project ../../Game.csproj
 #:property PublishAot=false
@@ -38,7 +38,7 @@ else if (what.StartsWith("walker"))
 }
 else
 {
-    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = "place:" + place }; game.Reset(); game.StepCommand(begin);
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
     while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
 }
 mixer.Capture?.Dispose();

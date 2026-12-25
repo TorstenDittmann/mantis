@@ -32,7 +32,7 @@ internal sealed class Air
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
-    private static Spell Over(ProjectGame w, Vector3 at)
+    internal static Spell Over(ProjectGame w, Vector3 at)
     {
         var out_ = at - Isle.Middle; float wave = Easing.Smooth((SeededNoise.Value(new Vector2(w.Hour * .55f, 3), 17) - .35f) / .3f);
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
