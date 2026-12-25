@@ -146,6 +146,20 @@ if (args is ["lamp"])
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (Environment.GetEnvironmentVariable("RAIN") == "1") Drill.Rains = true;
+if (args is ["boat"])
+{
+    // Hands and arrows in the boat of the coast.
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    foreach (string does in new[] { "pull", "bail" })
+    {
+        var w = new ProjectGame { Staged = $"skiff:{does}@13" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var boat = MantisProject.Coast.Skiff.Of(w); float most = 0, jump = 0; for (int i = 0; i < 260; i++) { w.StepCommand(default); most = MathF.Max(most, w.Hunter.Hauls); jump = MathF.Max(jump, MathF.Abs(w.Hunter.Hauls - w.Hunter.HaulsBefore)); }
+        Is($"{does}: both hands are at it ({most:F2}), and they come and go softly ({jump:F2} in a tick)", most == 1 && jump < .2f && w.Hunter.Scoops == (does == "bail")); w.StepCommand(new(Pressed: PlayerButtons.Fire, Held: PlayerButtons.Fire)); for (int i = 0; i < 12; i++) w.StepCommand(default); Is($"{does}: the sword comes when it is needed", w.Hunter.Hauls < .1f);
+        if (does == "pull") continue; for (int i = 0; i < 60; i++) w.StepCommand(default); w.Hunter.Bow.Give(); void Go(int ticks, PlayerButtons press = 0, double look = 0) { for (int i = 0; i < ticks; i++) w.StepCommand(new(LookY: look, Held: press, Pressed: i == 0 ? press : 0)); }
+        Go(2, Bow.Key); Go(40); for (int i = 0; i < 40; i++) Go(1, 0, -.04); Go(50, PlayerButtons.Fire); Go(30); var a = w.Hunter.Bow.Flown.FirstOrDefault(); Is($"an arrow into the boards sticks in the boat ({a?.Aboard:F2})", a is { Aboard: not null, Sticks: true }); if (a?.Aboard is { } on) { Go(120); Is("and goes with it", Exact.Far(a.At, boat.To(on)) < .05f); }
+        for (int i = 0; i < 26; i++) Go(1, 0, .04); Go(50, PlayerButtons.Fire); Go(400); Is($"the sea keeps the others ({w.Hunter.Bow.Flown.Count(b => b.Aboard == null && b.Sticks)} left)", w.Hunter.Bow.Flown.All(b => b.Aboard != null || b.Broken));
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["slide"])
 {
     // Wet ground: a cut out of a run slides on and reaches further, a short stand before it takes that away, and a sidestep goes a little further.

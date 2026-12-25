@@ -58,6 +58,8 @@ internal static class Arms
         }
         // Who sits at a meal has other things in the hands.
         if (Yokai.Otama.Of(game).Meal is { } meal && game.Running is Yokai.Otama && meal.Hands(canvas, Limbs, eyes)) return;
+        // Who pulls on a rope or throws out water has no hand left for a sword.
+        if (Haul.Draw(canvas, game, Limbs, eye, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
