@@ -16,7 +16,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
     private readonly SeededRandom _random = new(seed, 91);
     private string _line = "", _voice = "", _place = "", _sign = "";
     private readonly HashSet<string> _known = [];
-    private int _idle, _stuck, _aside, _read, _look, _kitchen; private int _down; private bool _ran; private Vector3 _was, _crow;
+    private int _idle, _stuck, _aside, _read, _look, _kitchen; private bool _ran; private Vector3 _was, _crow;
     public bool Done { get; private set; }
     /// <summary>What it wants now, in a word. Empty while it only follows the road.</summary>
     public string Wish { get; private set; } = "";
@@ -62,8 +62,9 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         // Down the stair again, when something in the street has woken it.
         if (game.Running is not Tale.Upstairs && game.Hunter.Feet.Y > Homes.Loft.Foot.Y + .4f && Far(game.Hunter.Feet, Homes.Loft.Foot) < 6.5f)
         {
-            bool high = game.Hunter.Feet.Y > Homes.Loft.Middle.Y - .5f; _down = high ? Tale.Upstairs.Inside(game) && Far(game.Hunter.Feet, Homes.Loft.Landing) > .5f ? _down : 1 : 2;
-            return Walk(high ? Far(game.Hunter.Feet, Homes.Loft.Landing) < .5f || _down == 1 && !Tale.Upstairs.Inside(game) ? Homes.Loft.Foot : Far(game.Hunter.Feet, Homes.Loft.Doorway) > .4f && Tale.Upstairs.Inside(game) ? Homes.Loft.Doorway : Homes.Loft.Landing : Homes.Loft.Foot);
+            // Through the door first, and down only when the wall of the room is behind it.
+            var h = game.Hunter.Feet; bool high = h.Y > Homes.Loft.Middle.Y - .5f; float past = Dot(Flat(h - Homes.Loft.Doorway), Unit(Flat(Homes.Loft.Landing - Homes.Loft.Doorway)));
+            return Walk(!high || past > .30f ? Homes.Loft.Foot : past > -.2f && Far(h, Homes.Loft.Doorway) < .4f ? Homes.Loft.Landing : Homes.Loft.Doorway);
         }
         if (game.Running != null) { Wish = game.Running.Id; return null; }
         string mill = game.Fact("hunt.mill");

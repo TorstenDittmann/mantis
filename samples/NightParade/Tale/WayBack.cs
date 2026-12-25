@@ -13,7 +13,7 @@ namespace MantisProject.Tale;
 /// </summary>
 internal static class WayBack
 {
-    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home, Trapped; public Kawauso? Lead; public int Leg, Point, Lost, Wait; }
+    private sealed class Now { public int Stand; public Vector3 At, Face; public bool Set, Home, Trapped; public Kawauso? Lead; public int Leg, Point, Lost, Wait, Calls; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
@@ -29,6 +29,11 @@ internal static class WayBack
     public static Kawauso? Leader(ProjectGame w) => Of(w).Lead;
     public static Vector3? LightAt(ProjectGame w) => Of(w).Lead is { Shows: true } l ? l.Feet : null;
 
+    /// <summary>Somewhere in the town a mother counts her children. Whether she sees a light out there depends on whether there is one.</summary>
+    public const string Lit = "“Kichi! Come in, and bring that light with you!”", Unlit = "“Kichi! Come in! Who is still out there?”";
+    /// <summary>From the town, as near as it takes to understand it.</summary>
+    public static Vector3? Caller(ProjectGame w, string text) => text is Lit or Unlit ? w.Hunter.Eyes + Scale(Unit(Flat(Wake.On(14, 0) - w.Hunter.Eyes)), 16) + new Vector3(0, 1, 0) : null;
+
     public static void Tick(ProjectGame w)
     {
         if (!Dark(w)) { if (Games.TryGetValue(w, out _)) Games.Remove(w); return; }
@@ -42,6 +47,8 @@ internal static class WayBack
             else if (n.Stand + 1 < Stands.Length && you < Stands[n.Stand].S - 5 && Yokai.Walker.On(h.Feet).Off < 6) { Put(n.Stand + 1); w.Cue("wood", n.At, .35f); }
         }
         if (n.Lead == null && w.Fact("otter") is "fed" or "even" && w.Fact("otter.led") == "" && you is < 150 and > 60 && w.Rival == null) { n.Lead = new(); n.Lead.Light(Yokai.Walker.At(you - 11), h.Feet); w.Cue("brush", n.Lead.Feet, .5f); }
+        // Some steps after the scroll has been rolled up, while the pond is still behind you.
+        if (w.Fact("evening.call") == "" && w.Fresh == "" && !w.Reading && w.Rival == null && you > 40 && w.LineTicks == 0 && w.VoiceTicks == 0 && ++n.Calls > 420) { w.Facts["evening.call"] = "1"; w.Speak(w.Fact("otter") is "fed" or "even" ? Lit : Unlit, 260); }
         if (n.Lead is not { } lead) return;
         if (lead.Now == Kawauso.Does.Leads && n.Leg < 4 && Aside(w, n, lead, you)) return;
         if (lead.Now == Kawauso.Does.Leads)
