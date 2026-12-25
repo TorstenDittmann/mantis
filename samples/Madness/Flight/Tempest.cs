@@ -79,7 +79,7 @@ internal sealed class Tempest : Place
 
     // ---- The picture
 
-    private const int Shapes = 6; private readonly Mesh?[,] _looks = new Mesh?[Shapes, 2]; private readonly PuffField _cloud = new(1800, new() { Erosion = .18f, Translucency = .55f, Billows = 2.2f });
+    private const int Shapes = 6; private readonly Mesh?[,] _looks = new Mesh?[Shapes, 2]; private readonly PuffField _cloud = new(3200, new() { Erosion = .18f, Translucency = .35f, Billows = 2.2f });
     public override IEnumerable<float> Load(World world) { for (int i = 0; i < Shapes * 2; i++) { Look(i / 2, i % 2); yield return (i + 1f) / (Shapes * 2); } }
     private Mesh Look(int shape, int level)
     {
@@ -100,16 +100,19 @@ internal sealed class Tempest : Place
         var eye = sight.Eye; if (eye.Z > First + 3500 || eye.Z < End - 2500) return;
         foreach (var group in _stones.Where(s => Vector2.Distance(new(s.At.X, s.At.Z), new(eye.X, eye.Z)) < 3800).GroupBy(s => (s.Shape, Far: Vector3.Distance(s.At, eye) > 700 ? 1 : 0)))
             scene.Batches.Add(new(Look(group.Key.Shape, group.Key.Far), [.. group.Select(s => new Instance(Matrix4x4.CreateScale(s.Wide, s.High, s.Wide) * Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(s.At), Vector4.One))]) { Id = "tempest rocks" });
-        if (scene.Lighting is not { } light) return; _cloud.Clear(); float now = light.EyeTime.W; Bank(230, 0, 1700, 4, 1); Bank(560, 1500, 5600, 2, 2.3f);
+        if (scene.Lighting is not { } light) return; _cloud.Clear(); float now = light.EyeTime.W; Bank(230, 0, 1900, 4, 1); Bank(560, 1150, 5600, 4, 2.3f);
+        // From outside each gale is a wall, black and closed up to the sky. Close to it one sees that it has gaps.
+        float Wall(float z, float front) => Range.Smooth(front + 250, front - 250, z) * Range.Smooth(front - 1900, front - 1000, z) * Range.Smooth(front + 250, front + 900, eye.Z);
+        float Shade(float z, float front) => z < front + 900 && z > front - 1900 ? Range.Smooth(front + 250, front + 900, eye.Z) : 0;
         // A puff stands on each place of a grid where the cloud is thick. The grid stays where it is, so nothing swims when the plane moves. Far away larger ones do.
         void Bank(float cell, float from, float to, int layers, float grown)
         {
             int x0 = (int)MathF.Floor((eye.X - to) / cell), z0 = (int)MathF.Floor((eye.Z - to) / cell), many = (int)(2 * to / cell) + 1;
             for (int j = 0; j <= many; j++) for (int i = 0; i <= many; i++) for (int k = 0; k < layers; k++)
             {
-                int cx = x0 + i, cz = z0 + j, id = cx * 7919 + cz * 104729 + k * 31 + layers * 977; var at = new Vector3((cx + Hash(id, 21)) * cell, layers == 4 ? 740 + k * 350 + 220 * Hash(id, 22) : 900 + k * 760 + 300 * Hash(id, 22), (cz + Hash(id, 23)) * cell); float far = Vector3.Distance(at, eye); if (far < from || far > to) continue; float d = Thick(at); if (k == 0) d = MathF.Max(d, .54f * Inside(at)); if (d < .36f) continue;
+                int cx = x0 + i, cz = z0 + j, id = cx * 7919 + cz * 104729 + k * 31 + layers * 977; var at = new Vector3((cx + Hash(id, 21)) * cell, from == 0 ? 740 + k * 350 + 220 * Hash(id, 22) : 820 + k * 480 + 260 * Hash(id, 22), (cz + Hash(id, 23)) * cell); float far = Vector3.Distance(at, eye); if (far < from || far > to) continue; float d = Thick(at); if (k == 0) d = MathF.Max(d, .54f * Inside(at)); float wall = MathF.Max(Wall(at.Z, First), Wall(at.Z, Second)); d = MathF.Max(d, (.80f + .20f * Hash(id, 27)) * wall); if (d < .36f) continue;
                 float size = (430 + 270 * Hash(id, 24)) * grown, cover = Math.Clamp((d - .36f) * 2.8f, 0, .95f) * Math.Clamp((to - far) / (to * .25f), 0, 1) * (from > 0 ? Math.Clamp((far - from) / 300, 0, 1) : Math.Clamp((far - size * .30f) / (size * .4f), 0, 1)); if (cover < .03f) continue;
-                _cloud.Add(new(at, size, Vector3.Lerp(new(.62f, .67f, .74f), new(.045f, .055f, .075f), Math.Clamp((d - .42f) * 2.7f, 0, 1)), cover, Hash(id, 25), Wear: .15f, Start: now - 20 - 9 * Hash(id, 26), Height: size * .8f));
+                _cloud.Add(new(at, size, Vector3.Lerp(new(.62f, .67f, .74f), new(.020f, .026f, .038f), Math.Clamp(MathF.Max((d - .42f) * 2.7f, (.72f + .28f * Hash(id, 28)) * MathF.Max(Shade(at.Z, First), Shade(at.Z, Second))), 0, 1)), cover, Hash(id, 25), Wear: .15f, Start: now - 20 - 9 * Hash(id, 26), Height: size * .8f));
             }
         }
         _cloud.Draw(scene);

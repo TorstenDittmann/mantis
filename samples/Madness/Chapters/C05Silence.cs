@@ -5,7 +5,7 @@ namespace MantisProject;
 /// <summary>Chapter 5, by Ice, with Flight. No word from Lake. Dyer turns the dial all morning, and then flies seven hundred miles toward a city that hangs in the air.</summary>
 internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern base, 86° 7' South. 25 January 1931")
 {
-    public override Air Air => new() { SunHeight = 11, SunWay = 30, Wind = new(7, 3), Drift = .4f, Cloud = .4f, Cold = -18 };
+    public override Air Air => new() { SunHeight = 11, SunWay = -80, Wind = new(7, 3), Drift = .4f, Cloud = .4f, Cold = -18 };
     public override string[] Packs => [.. ((string[])["c01", "c05", Matter.Pack("slate"), Matter.Pack("glacier"), .. CampLook.Packs, .. Cockpit.Packs]).Distinct()];
 
     public override Beat[] Beats { get; } = [new("wireless", new(0, 0, 3), 0, Wireless, "silence.none"), new("northwest", new(30, 0, 0), 0, Flights.Northwest, "silence.up"), new("gale", new(-250, 640, -4300), 0, Flights.Gale, "silence.gale"), new("second", new(-500, 1200, -11150), 0, Flights.Second, "silence.flown")];

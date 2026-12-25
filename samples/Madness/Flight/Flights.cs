@@ -43,7 +43,7 @@ internal static class Flights
         w.Play("danger", .8f); w.Aim("Through the second one"); var fine = w.Air; var fly = Storm(w, new(-500, 1200, -11150), new(-420, 1250, -13000), new(-200, 1300, -15600)); bool dead = false; var there = fly.There();
         while (!there() && fly.At.Z > Tempest.End + 400) { Weather(w, fly, fine); if (!dead && fly.At.Z < Tempest.Second - 420) { dead = true; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); } yield return w.After(.25f); }
         // Out of the cloud, into copper light, and the mirage.
-        (fly.Icing, fly.Rock, fly.Air.More) = (0, null, null); w.Blow(fine with { Wind = new(5, 2), Gusts = .15f, Cloud = .45f, Snow = 0, Drift = .1f, Mist = 0, Dark = 0 }, 8); w.Aim("Fly northwest"); w.Play("awe", .7f); w.Speak(Lines05.Larsen, Lines05.Mirage, Lines05.Mirage2);
+        (fly.Icing, fly.Sun, fly.Rock, fly.Air.More) = (0, .6f, null, null); w.Blow(fine with { Wind = new(5, 2), Gusts = .15f, Cloud = .45f, Snow = 0, Drift = .1f, Mist = 0, Dark = 0 }, 8); w.Aim("Fly northwest"); w.Play("awe", .7f); w.Speak(Lines05.Larsen, Lines05.Mirage, Lines05.Mirage2);
         fly.Send(w, fly.At, new(-200, 1500, -18200), new(0, 1500, -20000)); (fly.Near, fly.Low) = (700, 1500); yield return fly.There(); w.Be(new Walk(), cut: true);
     }
     // Whoever comes low or far to the side has come through as well.
@@ -53,8 +53,8 @@ internal static class Flights
     }
     private static void Weather(World w, Fly fly, Air fine)
     {
-        float inside = Tempest.Inside(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick); fly.Icing = .050f * MathF.Max(0, thick - .42f);
-        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = .3f + .6f * inside, Cloud = .55f + .40f * inside, Snow = .22f * inside + .5f * core, Drift = .1f + .8f * low, Mist = .045f * low + .08f * core, Dark = .10f * inside + .30f * core }, .6f);
+        float inside = Tempest.Inside(fly.At), thick = Tempest.Thick(fly.At), low = inside * Range.Smooth(420, 200, fly.Plane.Over), core = Range.Smooth(.45f, .9f, thick); (fly.Icing, fly.Sun) = (.050f * MathF.Max(0, thick - .42f), .6f * Range.Smooth(.2f, 0, inside));
+        w.Blow(fine with { Wind = Vector2.Lerp(new(8, 4), new(24, 11), inside), Gusts = .3f + .6f * inside, Cloud = .55f + .40f * inside, Snow = .22f * inside + .5f * core, Drift = .03f + .07f * inside + .8f * low, Mist = .045f * low + .08f * core, Dark = .10f * inside + .30f * core + .22f * (1 - inside) * MathF.Max(Range.Smooth(Tempest.Second + 1500, Tempest.Second + 200, fly.At.Z), Range.Smooth(Tempest.First + 900, Tempest.First + 200, fly.At.Z) * Range.Smooth(Tempest.Lull, Tempest.First, fly.At.Z)) }, .6f);
     }
 
     // ---- Chapter 7: over the pass
