@@ -51,10 +51,10 @@ internal static class Matter
         var of = All[name];
         var (color, facts) = Loaded.GetOrAdd(name, _ =>
         {
-            string group = "matter-" + name;
-            if (!Files.Groups.Contains(group)) throw new InvalidOperationException($"The surface '{name}' is not made. A file of the game must name it as \"{name}\", or NIGHT_SURFACES. Then run prepare.sh.");
-            var load = Files.LoadGroup(group);
-            var maps = (load.IsCompleted ? load.Assets : load.Wait()).Scene("matter_" + name).Primitives[0].Mesh.Maps!;
+            // They are not a group of their own: a browser cannot wait for one, but it loads what is always there before the game starts, small first and sharp later.
+            SurfaceMaps maps;
+            try { maps = Files.Scene("matter_" + name).Primitives[0].Mesh.Maps!; }
+            catch (InvalidDataException) { throw new InvalidOperationException($"The surface '{name}' is not made. A file of the game must name it as \"{name}\", or NIGHT_SURFACES. Then run prepare.sh."); }
             return (maps.BaseColor! with { Anisotropy = 8 }, maps.MetallicRoughness! with { Anisotropy = 8 });
         });
         return (color, facts, new(of.Wide, of.High));
