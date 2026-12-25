@@ -188,7 +188,9 @@ public sealed partial class ProjectGame
             // The street of Momiji by day, where two old men sit in the teahouse.
             case "men": at = Tale.Wake.On(11, -.4f); var shop = Tale.Parting.Of(this).Tokuji.Seat - at; yaw = Math.Atan2(-shop.X, -shop.Z); break;
             // The morning on which two old men go home.
-            case "hunt" when words[1] == "roads": at = Tale.Wake.On(8, 0); var maple = Tale.Parting.Middle - at; yaw = Math.Atan2(-maple.X, -maple.Z); contract = "roads"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["oyuki.home"], Facts["roads.sat"]) = ("settled", "Hihi", "none", "none", "suma", "1"); break;
+            case "hunt" when words[1] == "roads": at = Tale.Wake.On(8, 0); var maple = Tale.Parting.Middle - at; yaw = Math.Atan2(-maple.X, -maple.Z); contract = "roads"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["oyuki.home"], Facts["roads.sat"]) = ("settled", "Hihi", "none", "none", "suma", "1");
+                // hunt:roads:hill, snow, forty, down or end: further along the road with Tokuji.
+                if (words.Length > 2) { (Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"]) = (words[2] == "end" ? "down" : words[2], "tokuji", "genpachi"); (at, maple) = Tale.Parting.From(words[2]); yaw = Math.Atan2(at.X - maple.X, at.Z - maple.Z); } break;
             // The first hunt from its beginning.
             case "litter": Hour = 22.2f; return null;
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
