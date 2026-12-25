@@ -90,7 +90,7 @@ internal static class HoundBody
         var sip = new Sip(); (Vector3[] At, Vector3[] Normal, uint[] Faces) hide = default, chin = default;
         static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At); var clay = Clay(); var chops = Chops(); foreach (var _ in clay.Skin(cell, sip, s => hide = s)) yield return null; foreach (var _ in chops.Skin(cell * .6f, sip, s => chin = s)) yield return null; if (hairs == 0) for (int i = 0; i < hide.At!.Length; i++) hide.At[i] += hide.Normal![i] * Fur(hide.At[i], hide.Normal[i]) * (hide.At[i].Z > .40f && hide.At[i].Y > .52f ? .12f : .32f); var body = new ElderFlesh(); var coat = new ElderFlesh();
         // z of the color is what it is: 0 skin under fur, 1 nose and pads, 2 eye, 3 tongue, 4 teeth. x below 0 is the inside of the mouth, w at 0 the dark rim of an eye.
-        foreach (var _ in body.Clay(clay, hide, (p, n) => { bool nose = p.Z < -.735f && p.Y > .750f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0165f, .0205f, Rim(p))); }, null, sip)) yield return null;
+        foreach (var _ in body.Clay(clay, hide, (p, n) => { bool nose = Tip(p) < 1.15f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0165f, .0205f, Rim(p))); }, null, sip)) yield return null;
         body.Clay(chops, chin, (p, n) => { return new(p.Z < -.56f && n.Y > .45f ? -1 : 0, 0, 0, 1); });
         for (int s = 0; s < 2; s++)
         {
@@ -114,7 +114,7 @@ internal static class HoundBody
             foreach (var (p, n, dice) in Sculpt.Scatter(on, count))
             {
                 if (sip.Full) yield return true;
-                if (face && (p.Z > -.49f || p.Y < .68f && !under || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.733f || p.Z < -.56f && p.Y < .742f && (under ? n.Y > .30f : Abs(n.Y) > .35f)) continue; if (Rim(p) < (face ? .0165f : .0172f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
+                if (face && (p.Z > -.49f || p.Y < .68f && !under || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || Tip(p) < 1.08f || p.Z < -.56f && p.Y < .742f && (under ? n.Y > .30f : Abs(n.Y) > .35f)) continue; if (Rim(p) < (face ? .0165f : .0172f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
                 var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Math.Min(Fur(p, n), under ? .012f : 1) * (.75f + .5f * (dice * 13 % 1)), lift = face ? .46f : p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
                 var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
             }
@@ -140,6 +140,8 @@ internal static class HoundBody
         var way = Corner(p.X); var d = p - Side(EyeAt, p.X > 0 ? 1 : 0); float along = Vector3.Dot(d, way), rise = d.Y - .26f * along; var deep = d - way * along; deep.Y = 0;
         return Sqrt(along * along * .72f + rise * rise * 1.45f + deep.LengthSquared());
     }
+    /// <summary>Below 1 on the nose.</summary>
+    private static float Tip(Vector3 p) => new Vector3(p.X / .021f, (p.Y - .762f) / .0155f, (p.Z + .744f) / .015f).Length();
     private static Vector3 Leaf(int side, float u, float v, int inside)
     {
         float x = u * 2 - 1, half = .034f * Pow(1 - v, .75f) * (1 + .25f * v), cup = (1 - x * x) * .014f * (1 - v * .7f) - (inside == 1 ? .003f * (1 - x * x) : 0); return Side(EarAt + new Vector3(x * half + v * .008f, -.012f + v * .074f, cup + v * .006f), side);

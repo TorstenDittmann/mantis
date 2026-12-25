@@ -15,7 +15,7 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (t > 1.5) {
         // One sees an almond of it between dark lids. x runs to the outer corner, which stands higher. Juno's right eye is pale blue, and so are both of some others.
         vec2 e = i.color.xy * 2. - 1.; vec2 q = vec2(e.x * .966 + e.y * .259, e.y * .966 - e.x * .259); float w = clamp(1. - q.x * q.x / .74, 0., 1.); float open = min((.60 + .08 * dread) * pow(w, .75) - q.y, q.y + .46 * pow(w, .85));
-        float r = length(e - vec2(mix(-.10, -.20, dread), mix(.05, .0, dread))) / .60; vec3 iris = k < .5 ? (i.color.w > .5 ? vec3(.26, .44, .55) : vec3(.105, .042, .013)) : i.instance.w > .7 ? vec3(.25, .42, .52) : vec3(.110, .050, .016);
+        float r = length(e - vec2(mix(-.10, -.20, dread), mix(.05, .0, dread))) / .60; vec3 iris = k < .5 ? (i.color.w > .5 ? vec3(.26, .44, .55) : vec3(.070, .028, .010)) : i.instance.w > .7 ? vec3(.25, .42, .52) : vec3(.072, .033, .012);
         iris *= (.70 + .7 * noise2(vec2(atan(e.y, e.x) * 9., r * 5.))) * mix(1.25, .55, smoothstep(.45, .95, r)); float wide = mix(.44, .60, dread); c = mix(iris, vec3(.002), 1. - smoothstep(wide - .05, wide + .04, r));
         c = mix(c, mix(vec3(.055, .038, .030), vec3(.20, .165, .145), dread * smoothstep(1.05, 1.25, r)), smoothstep(.92, 1.06, r)); c = mix(c, vec3(.10, .035, .028), smoothstep(-.62, -.74, q.x)); rough = .05;
         float lid = 1. - smoothstep(-.015, .035, open); c = mix(c * smoothstep(-.02, .30, open + .12), vec3(.012, .010, .009), lid); rough = mix(rough, .55, lid);
