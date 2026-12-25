@@ -22,13 +22,14 @@ internal static class DogShape
         Falls(-you * .7f - side * .9f + new Vector3(0, 1.30f, 0), new Vector3(.52f, .70f, 1) * (bars ? .025f : .04f), 3.2f);
         if (bars) Falls(you * .95f + side * .30f + new Vector3(0, 1.05f, 0), new Vector3(1, .60f, .30f) * .017f, 2.2f); else Falls(you * 1.5f + side * .4f + new Vector3(0, .8f, 0), new Vector3(1, .80f, .62f) * .022f, 3.2f);
         // Pieces of bark fly from its claws and fall.
-        if (!dog.Treed || Vector3.DistanceSquared(at, canvas.Eye) > 400) return; var on = dog.Ahead; var out_ = new Vector3(-on.Z, 0, on.X);
+        if (!dog.Treed || Vector3.DistanceSquared(at, canvas.Eye) > 400) return; var on = dog.Ahead; var out_ = new Vector3(-on.Z, 0, on.X); var chips = new List<Instance>(14);
         for (int i = 0; i < 14; i++)
         {
             float t = canvas.Time * 1.55f + i / 14f; int turn = (int)MathF.Floor(t); t = (t - turn) * .64f; float A(int n) => Homes.Maker.Dice(i * 31 + turn, (uint)n) - .5f; if (A(660) > .2f) continue;
             var from = at + on * (DogPose.Trunk - .04f) + out_ * (.16f * MathF.Sign(A(661)) * .5f) + new Vector3(0, .95f + .12f * A(662), 0); var go = -on * (.9f + A(663)) + out_ * 1.5f * A(664) + new Vector3(0, .7f + 1.3f * A(665), 0);
-            Chip.Draw(canvas, Matrix4x4.CreateScale(1.3f + 1.2f * A(666)) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(new(A(667), .3f, A(668))), t * (14 + 16 * A(669))) * Matrix4x4.CreateTranslation(from + go * t - new Vector3(0, 4.9f * t * t, 0)), RenderPass.Color, true, i);
+            chips.Add(new(Matrix4x4.CreateScale(1.3f + 1.2f * A(666)) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(new(A(667), .3f, A(668))), t * (14 + 16 * A(669))) * Matrix4x4.CreateTranslation(from + go * t - new Vector3(0, 4.9f * t * t, 0)), Vector4.One));
         }
+        Chip.Many(canvas, [.. chips], "treed");
     }
 
     public static void Shows()
@@ -38,6 +39,18 @@ internal static class DogShape
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
         foreach (var act in Enum.GetValues<FoxAct>()) foreach (var coat in Enum.GetValues<FoxCoat>()) Fox(act, coat, act == FoxAct.Goes ? .8f : 0); Fox(FoxAct.Goes, FoxCoat.White, 2.4f, "trots"); Fox(FoxAct.Goes, FoxCoat.Red, 6, "runs");
+        Turns("cat-turns", cat: true); Turns("fox-turns", cat: false);
+        // On the spot, to and fro: whose feet slide is seen here first.
+        static void Turns(string name, bool cat)
+        {
+            CatMotion? one = null; CatSight? of = null; FoxMotion? two = null; FoxSight? sight = null; int done = 0;
+            Show.Add(name, canvas =>
+            {
+                one ??= new(); of ??= new(one, CatCoat.Three); two ??= new(); sight ??= new(two, FoxCoat.Red);
+                for (; done <= canvas.Time * 60; done++) { float turn = 1.4f * MathF.Sin(done / 70f); one.Tick(default, turn, CatAct.Goes, done); two.Tick(default, turn, FoxAct.Stands, done); }
+                if (cat) of.Draw(canvas.Scene, canvas.Eye, 1); else sight.Draw(canvas.Scene, canvas.Eye, 1);
+            });
+        }
         HindMotion? hind = null; HindSight? she = null; int steps = 0;
         Show.Add("hind", canvas => { hind ??= new(); she ??= new(hind); for (; steps <= canvas.Time * 60; steps++) hind.Tick(new(default, 0, 0, 1, 0, null), p => p with { Y = 0 }); she.Draw(canvas.Scene, canvas.Eye, 1); });
         static void Cat(CatAct act, CatCoat coat, float pace, string? name = null)

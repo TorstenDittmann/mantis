@@ -31,7 +31,8 @@ internal sealed class Air
     private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps };
     /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
     public const string WarmGround = "warm-ground";
-    private static bool Keeps(Batch b) => b.Id == WarmGround || (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
+    // What somebody carries keeps nothing dry: it would drag a hole through the snow behind them.
+    private static bool Keeps(Batch b) => b.Id == WarmGround || !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
@@ -51,6 +52,9 @@ internal sealed class Air
         here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
         // Around the woman who asks for cold water nothing falls any more, and the sky opens.
         if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
+        // At the marsh the rain stops, and a deaf man hears it.
+        if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
+        if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
     }

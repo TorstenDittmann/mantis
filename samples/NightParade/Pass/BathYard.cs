@@ -39,6 +39,8 @@ internal static class BathYard
     public static float Long => Run.Length;
     private static readonly Vector2[] Way = [new(-1.6f, -1.2f), new(-3.9f, -3.6f), new(-5.4f, -6.7f), new(-6.7f, -9.8f), new(-7.6f, -13), new(-8, -16.6f)];
     private static readonly Vector2[] Side = [new(-7.7f, -14.4f), new(-5.4f, -16.2f), new(-2.6f, -17.0f), new(-.6f, -17.3f)], Bathers = [new(-7.2f, -12), new(-8.6f, -11.3f), new(-9.7f, -10.9f)], Village = [new(-1.9f, -.6f), new(2.5f, -2.6f), new(8, -4.4f), new(15, -8.6f), new(22, -12.4f), new(30, -15.0f), new(38, -17.4f)], First = [new(16.3f, -9.6f), new(16.9f, -13.4f), new(17, -17.6f)], Second = [new(26.6f, -13.9f), new(27.2f, -18.4f), new(28.6f, -24)], Hang = [new(-6.2f, -9.2f), new(-4.4f, -9.0f), new(-2.4f, -9.6f)];
+    /// <summary>The trodden street from the last house to the gate of the yard, for whoever walks on it.</summary>
+    internal static IEnumerable<Vector3> Lane => Village.Reverse().Select(p => On(p.X, p.Y));
     private static float Off(Vector2[] line, float x, float z) { float best = 99; for (int i = 0; i + 1 < line.Length; i++) best = Min(best, Ground.SegmentFar(new(x, 0, z), new(line[i].X, 0, line[i].Y), new(line[i + 1].X, 0, line[i + 1].Y))); return best; }
 
     /// <summary>What lies at a point: how deep the snow is, how far it has melted and how much it is trodden.</summary>

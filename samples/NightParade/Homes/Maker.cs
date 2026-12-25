@@ -11,6 +11,7 @@ internal sealed class Look(string name, Wear wear, float scale = 1, bool round =
     public PbrMaterial? Plain { get; init; }
     /// <summary>A surface function of a piece's own, for what the foundry does not make: ice, hot water.</summary>
     public Func<ShaderMaterial>? Own { get; init; }
+    public string Name => name; public Wear Wear => wear; public float Scale => scale; public bool Round => round;
     private ShaderMaterial? _made;
     private ShaderMaterial Shading { get { lock (this) return _made ??= Own != null ? Own() : round ? Matter.Round(name, wear, scale) : Matter.Of(name, wear, scale); } }
     public Mesh On(Vertex[] points, uint[] corners) => Plain is { } plain ? new(points, corners) { Material = plain } : new(points, corners) { Shading = Shading };
@@ -29,6 +30,8 @@ internal sealed class Maker
     public bool Coarse;
     /// <summary>For places that are looked at from some steps away: the same shapes, with fewer steps along beams and around stones and cords.</summary>
     public bool Spare;
+    /// <summary>For the copy that is seen from across a street: everything is there, but timbers are plain boxes, and round things have fewer sides.</summary>
+    public bool Across;
     private int _count;
 
     private (List<Vertex> Points, List<uint> Corners) Part(Look look) { if (!_parts.TryGetValue(look, out var part)) _parts[look] = part = ([], []); return part; }
@@ -69,6 +72,12 @@ internal sealed class Maker
             float inside = hewn * 1.8f; w -= MathF.Min(inside, w * .3f); t -= MathF.Min(inside, t * .3f);
             foreach (var (o, s, half, wideSide) in ((Vector3, Vector3, float, float)[])[(x * w, y * t, t, thick), (-x * w, y * t, t, thick), (y * t, x * w, w, wide), (-y * t, x * w, w, wide)]) Quad(look, a + o - s, a + o + s, b + o + s, b + o - s, o, new(color, 1), shift, shift + new Vector2(0, wideSide), shift + new Vector2(length, wideSide), shift + new Vector2(length, 0)); return this;
         }
+        if (Across && bow == default)
+        {
+            foreach (var (o, s, half, wideSide) in ((Vector3, Vector3, float, float)[])[(x * w, y * t, t, thick), (-x * w, y * t, t, thick), (y * t, x * w, w, wide), (-y * t, x * w, w, wide)]) Quad(look, a + o - s, a + o + s, b + o + s, b + o - s, o, new(color, 1), shift, shift + new Vector2(0, wideSide), shift + new Vector2(length, wideSide), shift + new Vector2(length, 0));
+            if (MathF.Max(wide, thick) >= .042f || length <= .4f || hewn >= .001f) foreach (int end in (ReadOnlySpan<int>)[-1, 1]) { var at = end < 0 ? a : b; Vector2 p = new(w * .35f, t); Quad(look, at - x * w - y * t, at - x * w + y * t, at + x * w + y * t, at + x * w - y * t, way * end, new(color * .62f, .8f), shift - p, shift + new Vector2(-p.X, p.Y), shift + p, shift + new Vector2(p.X, -p.Y)); }
+            return this;
+        }
         var (points, corners) = Part(look);
         Span<(Vector2 P, Vector2 N)> ring = [(new(w, -t + e), Vector2.UnitX), (new(w, t - e), Vector2.UnitX), (new(w - e, t), Vector2.UnitY), (new(-w + e, t), Vector2.UnitY), (new(-w, t - e), -Vector2.UnitX), (new(-w, -t + e), -Vector2.UnitX), (new(-w + e, -t), -Vector2.UnitY), (new(w - e, -t), -Vector2.UnitY), (new(w, -t + e), Vector2.UnitX)];
         uint first = (uint)points.Count;
@@ -105,7 +114,7 @@ internal sealed class Maker
     /// <summary>Anything long and round along a path: cords, poles, branches. V goes around it in metres.</summary>
     public Maker Tube(Look look, ReadOnlySpan<Vector3> path, Func<float, float> radius, Vector3? tint = null, int sides = 8, Func<float, float, float>? shape = null, int seed = 0, bool caps = false, float v = 0)
     {
-        if (Coarse) { sides = Math.Min(sides, radius(.5f) < .012f ? 3 : 5); caps = false; } else if (Spare && sides > 5) sides = Math.Max(5, sides * 3 / 4); var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
+        if (Coarse) { sides = Math.Min(sides, radius(.5f) < .012f ? 3 : 5); caps = false; } else if (Across) sides = Math.Min(sides, radius(.5f) < .012f ? 4 : 7); else if (Spare && sides > 5) sides = Math.Max(5, sides * 3 / 4); var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
         var way = Vector3.Normalize(path[1] - path[0]); var x = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY));
         Span<Vector3> frame = stackalloc Vector3[n * 2];
         for (int s = 0; s < n; s++)
@@ -181,7 +190,7 @@ internal sealed class Maker
     /// <summary>A surface from a function of two numbers from 0 to 1. Its normals come from its shape and look toward <paramref name="toward"/>.</summary>
     public Maker Sheet(Look look, Func<float, float, Vector3> at, int columns, int rows, Vector3 toward, Func<float, float, Vector2> uv, Func<float, float, Vector4>? color = null, Func<float, float, Vector3, Vector3>? normal = null, Func<float, float, bool>? gone = null)
     {
-        if (Coarse) { columns = (columns + 2) / 3; rows = (rows + 2) / 3; } var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
+        if (Coarse) { columns = (columns + 2) / 3; rows = (rows + 2) / 3; } else if (Across && columns * rows > 60) { columns = (columns * 3 + 4) / 5; rows = (rows * 3 + 4) / 5; } var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= columns; i++)
         {
             float u = i / (float)columns, v = j / (float)rows; Vector3 a = at(MathF.Max(0, u - e), v), b = at(MathF.Min(1, u + e), v), c = at(u, MathF.Max(0, v - e)), d = at(u, MathF.Min(1, v + e)); var n = Vector3.Cross(b - a, d - c);
@@ -231,7 +240,7 @@ internal sealed class Maker
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>
     public Maker Turned(Look look, Vector3 at, ReadOnlySpan<Vector2> profile, Vector3? tint = null, int sides = 28, Quaternion? lean = null, float wobble = 0)
     {
-        var mesh = Solid.Turned(profile, Coarse ? Math.Min(sides, 9) : sides, 40, false).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
+        var mesh = Solid.Turned(profile, Coarse ? Math.Min(sides, 9) : Across ? Math.Min(sides, 14) : sides, 40, false).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
     }
 
     /// <summary>Any mesh. Its UV is kept if it is in metres, otherwise laid on from the sides.</summary>
@@ -260,8 +269,13 @@ internal sealed class Maker
     public Maker Take(Maker other) => Join(other, Matrix4x4.Identity);
 
     public int Triangles => _parts.Values.Sum(p => p.Corners.Count) / 3;
-    /// <param name="keep">How many of the triangles stay, for something that is looked at from a few steps away.</param>
+    /// <summary>Takes away what lies flat between others, for something that is looked at from a few steps away.</summary>
+    /// <param name="keep">How many of the triangles stay.</param>
     /// <param name="whole">What keeps all of its own.</param>
-    public Mesh[] Done(float keep, Look? whole = null) => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => { var (points, corners) = Lean.Fewer([.. p.Value.Points], [.. p.Value.Corners], p.Key == whole ? 1 : keep); return p.Key.On(points, corners); })];
-    public Mesh[] Done() => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => p.Key.On([.. p.Value.Points], [.. p.Value.Corners]))];
+    public Maker Less(float keep, Look? whole = null) { foreach (var (look, (points, corners)) in _parts.ToArray()) if (look != whole && corners.Count > 0) { var (a, b) = Lean.Fewer([.. points], [.. corners], keep); _parts[look] = ([.. a], [.. b]); } return this; }
+    /// <summary>The bare shape of each look by itself, for shadows.</summary>
+    public Mesh[] Shapes() => [.. _parts.Values.Where(p => p.Corners.Count > 0).Select(p => new Mesh([.. p.Points], [.. p.Corners]))];
+    /// <param name="far">For some steps away, all in one mesh.</param>
+    /// <param name="casts">Whether it throws shadows. Then no mesh gets larger than a lamp may draw into its maps.</param>
+    public Mesh[] Done(bool far = false, bool casts = true) => Homes.Sheet.Of(_parts.Select(p => (p.Key, p.Value.Points, p.Value.Corners)), far, casts ? 36_000 : int.MaxValue);
 }

@@ -16,7 +16,7 @@ internal sealed class Cottage
     public Cottage(Townhouse house, Vector3 at, float turn, Action<Maker, Maker>? dress = null, Func<float, float, float>? warm = null)
     {
         var h = House = house; At = new() { House = null!, At = at with { Y = 0 }, Turn = turn }; Middle = At.On(0, 0, 0); _round = Sqrt(h.X * h.X + h.Z * h.Z) + 1; int name = h.Seed; float eave = h.Z + 1.02f, side = h.X + .62f;
-        Lazy<(Maker Shell, Maker Fine, Maker Day, Maker Night)> Build(bool coarse) => new(() =>
+        Draft<(Maker Shell, Maker Fine, Maker Day, Maker Night)> Build(bool coarse) => new(() =>
         {
             Maker shell = new(), fine = new(), day = new(), night = new(); h.Coarse = coarse; h.Build(shell, fine, day, night);
             // The leaf that is open has been pushed behind the other one.
@@ -26,7 +26,7 @@ internal sealed class Cottage
         });
         var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"yunomori-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, _round);
         _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker(); h.Shade(m); return (m, new()); });
-        _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(.45f); });
+        _near.Joined = _day.Joined = _night.Joined = float.PositiveInfinity; _far.Joined = _dayFar.Joined = _nightFar.Joined = _shade.Joined = 0; _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(.45f); });
         if (Row.Of(name) is { } row) { row.Houses.Add(this); Row.All.Houses.Add(this); }
     }
 

@@ -43,7 +43,7 @@ internal sealed class HindMotion
         To(ref _look, look, .085f); To(ref _up, up, .10f);
 
         // ---- Hooves: a slow walk in four beats, or bounds in which all four leave the ground
-        float run = Smooth(2.4f, 3.6f, _speed), stride = float.Lerp(.55f + .42f * Min(1.6f, _speed), 1.15f + .25f * _speed, run), duty = float.Lerp(.66f, .26f, run), beat = pace / 60 / stride; _phase = (_phase + beat) % 1;
+        float run = Smooth(2.4f, 3.6f, _speed), stride = float.Lerp(.55f + .42f * Min(1.6f, _speed), 1.15f + .25f * _speed, run), duty = Min(float.Lerp(.66f, .26f, run), float.Lerp(1, .50f / stride, run)), beat = pace / 60 / stride; _phase = (_phase + beat) % 1;
         // One foreleg is lifted now and then while she looks, and comes down hard: that is how deer ask who you are.
         float turn_ = time % 5.2f; _stamp = _alert > .8f && _go < .1f ? turn_ < 1.1f ? Smooth(0, .8f, turn_) : turn_ < 1.2f ? 1 - (turn_ - 1.1f) * 10 : 0 : _stamp * .8f;
         for (int l = 0; l < 4; l++)
