@@ -20,7 +20,7 @@ namespace MantisProject;
 ///   MAD_READ=list@60            read a loose paper from this tick on, see Story/Papers.cs
 ///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
 ///   MAD_BACK=1200                with MAD_RUN, whoever flees looks over the shoulder for a second from this tick of the beat
-///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
+///   MAD_COUNT=file                write what the scene submits, heaviest first, and how much is in view, into a file when the picture is taken
 /// </summary>
 internal static class Studio
 {
@@ -87,13 +87,23 @@ internal static class Studio
         var ahead = Exact.Direction(world.Hero.Yaw, 0); world.Say(Cues[(world.Tick - 20) / 60 % Cues.Length], world.Hero.Feet + ahead * 2, Vector3.UnitY, 1, "studio");
     }
 
-    /// <summary>Write the triangles of every batch, before anything is culled, and the lamps.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Mesh, Tuple<Vector3, Vector3>> Boxes = [];
+    // How many instances of a batch the camera sees. The renderer leaves out the others by itself.
+    private static int Seen(Batch b, in Matrix4x4 view)
+    {
+        if (b.Mesh.Vertices.Length == 0) return b.Instances.Length;
+        if (!Boxes.TryGetValue(b.Mesh, out var box)) { Vector3 a = new(float.MaxValue), c = new(float.MinValue); foreach (var v in b.Mesh.Vertices) (a, c) = (Vector3.Min(a, v.Position), Vector3.Max(c, v.Position)); Boxes.Add(b.Mesh, box = new(a, c)); }
+        int seen = 0; foreach (var i in b.Instances) if (Geometry.Visible(box.Item1, box.Item2, i.Model * view)) seen++; return seen;
+    }
+
+    /// <summary>Write the triangles of every batch before anything is culled, how many are in view, and the lamps.</summary>
     public static void Count(Scene scene)
     {
         if (Tally == null) return;
         static long Size(Batch b) => (long)b.Mesh.IndexCount / 3 * b.Instances.Length; static bool Casts(Batch b) => (b.Passes & RenderPass.Shadow) != 0;
+        var view = scene.ViewProjection; var seen = scene.Batches.Where(b => (b.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0).Select(b => (Batch: b, Seen: Seen(b, view))).ToList();
         var rows = scene.Batches.OrderByDescending(Size).Take(40).Select(b => $"{Size(b),9} = {b.Instances.Length} x {b.Mesh.IndexCount / 3}, {b.Passes}, {b.Id}");
-        File.WriteAllText(Tally, $"{scene.Batches.Count} batches, {scene.Batches.Sum(Size)} triangles, {scene.Batches.Where(Casts).Sum(Size)} cast shadows, {scene.LocalLights.Length} lamps\n{string.Join('\n', rows)}\n");
+        File.WriteAllText(Tally, $"{scene.Batches.Count} batches, {scene.Batches.Sum(Size)} triangles, {scene.Batches.Where(Casts).Sum(Size)} cast shadows, {scene.LocalLights.Length} lamps\n{seen.Count(s => s.Seen > 0)} batches, {seen.Sum(s => s.Seen * (long)s.Batch.Mesh.IndexCount / 3)} triangles in view\n{string.Join('\n', rows)}\n");
     }
 }
 

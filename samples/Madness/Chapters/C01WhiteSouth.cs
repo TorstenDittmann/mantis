@@ -117,10 +117,11 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     {
         foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.5f, -34), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
         var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
-        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0;
+        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0; bool any = true;
         yield return () =>
         {
-            float t = (w.Tick - start) / 60f; bool any = false; foreach (var load in _cargo.Loads) any |= load.Now is not (Cargo.State.Saved or Cargo.State.Sunk);
+            float t = (w.Tick - start) / 60f; // The ice drifts apart. When no way leads to a load any more, nobody has to wait for it.
+            if (w.Tick % 30 == 0) any = _cargo.Open() || _sea.Under(w.Hero.Feet) != null || w.Hero.Feet.Z > -30;
             // Gedney runs along the edge to be where the player is, Lake stays.
             if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
