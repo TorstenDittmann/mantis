@@ -31,7 +31,17 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public override void Begin(World world)
     {
         var hero = world.Hero; var (at, yaw) = From ?? (hero.Feet + Direction(hero.Yaw, 0) * 1.2f, (float)hero.Yaw); var dogs = world.Beings.OfType<Dog>().Where(d => !d.Dead).Take(7).ToArray();
-        Team = new(world, at, yaw, dogs) { Soft = Soft, Fell = w => { if (Team.Loads.Count > 1) Drop(w); } }; Team.Loads.AddRange(Loads); hero.Yaw = yaw; hero.Pitch = -.06; _last = yaw; Stand(world); _high = hero.Eye.Y; world.Cut = true;
+        Harness(world, at, yaw, dogs, Loads); _came.Clear(); _jam = _heave = 0; hero.Yaw = yaw; hero.Pitch = -.06; _last = yaw; Stand(world); _high = hero.Eye.Y; world.Cut = true;
+    }
+    private void Harness(World world, Vector3 at, float yaw, Dog[] dogs, string[] loads) { Team = new(world, at, yaw, dogs) { Soft = Soft, Fell = w => { if (Team.Loads.Count > 1) Drop(w); } }; Team.Loads.AddRange(loads); }
+    // Whoever has run her into a corner gets off, takes the leader by the collar and brings them all round, a few lengths back on their own tracks.
+    private readonly List<Vector3> _came = []; private int _jam, _heave; private const int Jammed = 60 * 4;
+    private void Free(World world, bool holds)
+    {
+        if (Team.Speed > 1.2f) { _jam = 0; if (_came.Count == 0 || Length(_came[^1] - Team.At) > 1.5f) _came.Add(Team.At); if (_came.Count > 30) _came.RemoveAt(0); } else if (Team.Drive > .5f && !Team.Balks && !Team.Flies && Team.Speed < .4f) _jam++;
+        if (_jam < Jammed) { _heave = 0; return; } _heave = holds ? _heave + 1 : Math.Max(0, _heave - 2); if (_heave % 25 == 1) world.Say("haul", Team.At, Vector3.UnitY, _heave / 80f, "hero"); if (_heave < 80) return;
+        var at = _came.Count > 7 ? _came[^7] : _came.Count > 0 ? _came[0] : Team.At; var back = _came.Count > 7 ? at - _came[^3] : Scale(Team.Way(Team.Yaw), -1); Harness(world, at, MathF.Atan2(back.X, -back.Z), [.. world.Beings.OfType<Dog>().Where(d => !d.Dead).Take(7)], [.. Team.Loads]);
+        (_jam, _heave) = (0, 0); _came.Clear(); world.Hero.Yaw = _last = Team.Yaw; world.Cut = true; world.Say("lift", Team.At, who: "sledge");
     }
     private void Drop(World world) { if (Team.Loads.Count == 0) return; string load = Team.Loads[^1]; Team.Loads.RemoveAt(Team.Loads.Count - 1); _look.Fallen.Add((Team.At, Team.Yaw + 1.1f, load)); world.Say("drop", Team.At, who: "sledge", what: load); Lost?.Invoke(world, load); }
 
@@ -53,7 +63,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
             if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45 && _cut > 45) _whip = 0; if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0 && _cut > 45 && _whip > 45) _cut = 0;
             if (_whip == Musher.Crack) Team.Whip(world); if (_cut == Musher.Through) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
         }
-        _brakes += ((Team.Brake && !Team.Down && Team.Speed > .5f ? 1 : 0) - _brakes) * .12f; bool flew = Team.Flies; float fall = Team.Move.Y; Team.Tick(world); if (flew && !Team.Flies) _dip = MathF.Min(.45f, -fall * .06f);
+        _brakes += ((Team.Brake && !Team.Down && Team.Speed > .5f ? 1 : 0) - _brakes) * .12f; bool flew = Team.Flies; float fall = Team.Move.Y; Team.Tick(world); Free(world, (command.Held & PlayerButtons.Interact) != 0); if (flew && !Team.Flies) _dip = MathF.Min(.45f, -fall * .06f);
         // The head goes with the sledge.
         double turned = Team.Yaw - _last; _last = Team.Yaw; if (!Team.Down) { if (!command.AbsoluteLook) hero.Yaw += turned; Turn(world, command); } Stand(world); _hands.Tick(world, Team.Pose(1), _whip, _cut, Team.Down ? _lift / 80f : -1, _brakes); _whip++; _cut++; if (hero.Flat(end) < 6) { hero.Feet = world.Level.Floor(hero.Feet, 3, 6); world.Be(new Walk()); }
     }
@@ -61,12 +71,13 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public override IEnumerable<(string, string)> Prompts(World world)
     {
         if (Team.Down) { yield return ("interact", _lift > 0 ? $"Lift the sledge  {_lift * 100 / 80} %" : "Lift the sledge"); yield break; }
+        if (_jam >= Jammed) { yield return ("interact", _heave > 0 ? $"Bring them round  {_heave * 100 / 80} %" : "Bring the dogs round"); yield break; }
         if (world.Tick < 60 * 9) yield return ("move", "Call left and right"); else if (world.Tick < 60 * 17) yield return ("sprint", "Let them run"); if (Team.Balks) yield return ("move", "They will not go. Wait"); else if (Team.Effort.Sum() < 5.0f && Team.Pace > .5f) yield return ("fire", "Whip"); if (Team.Pace < 1.6f && Team.Drive > .5f && Team.Loads.Count > 1 && Team.Pitch > .2f) yield return ("crouch", $"Cut the {Team.Loads[^1]} loose");
     }
 
     public override PlayerCommand Guide(World world)
     {
-        if (Team.Down) return new(Held: PlayerButtons.Interact); var to = Course?.Invoke(Team.Lead) ?? end; var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); float cross = lead.X * way.Z - lead.Z * way.X, dot = lead.X * way.X + lead.Z * way.Z, turn = MathF.Atan2(cross, dot); var command = Walk.Toward(world, Team.Lead + Scale(lead, 6) + new Vector3(0, .8f, 0));
+        if (Team.Down || _jam >= Jammed) return new(MoveY: 1, Held: PlayerButtons.Interact); var to = Course?.Invoke(Team.Lead) ?? end; var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); float cross = lead.X * way.Z - lead.Z * way.X, dot = lead.X * way.X + lead.Z * way.Z, turn = MathF.Atan2(cross, dot); var command = Walk.Toward(world, Team.Lead + Scale(lead, 6) + new Vector3(0, .8f, 0));
         PlayerButtons hold = 0, press = 0; if (Team.Wind > (_sprints ? .06f : .6f) && MathF.Abs(turn) < .5f && Team.Pace < speed + 2) { hold |= PlayerButtons.Sprint; _sprints = true; } else _sprints = false; if (Team.Speed > speed + 5 || MathF.Abs(turn) > 1.0f && Team.Speed > 5) hold |= PlayerButtons.Jump; if (Team.Effort.Sum() < 4.8f && Team.Will > .5f && _whip > 200 && Team.Pace > .2f) press |= PlayerButtons.Fire;
         return command with { MoveX = Math.Round(Math.Clamp(turn * 1.7f, -1, 1), 3), MoveY = 1, Held = hold, Pressed = press };
     }
