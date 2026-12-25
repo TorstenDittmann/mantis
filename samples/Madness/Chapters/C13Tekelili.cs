@@ -22,7 +22,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     public override void Set(World world)
     {
-        world.Hero.Lit = true; world.Hero.Held = "torch"; world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Flare, 4);
+        (_down, _paces, _lead, _each) = (0, null, null, null); world.Hero.Lit = true; world.Hero.Held = "torch"; world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Flare, 4);
         ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(.9f, .5f, 0))))).Lit = true;
         for (int i = 0; i < 4; i++) { var at = Down.At(Dead + 1.5f + i * 1.7f) + Down.Right(Dead) * (i % 2 * 2.2f - 1.1f); world.Bring(new OldOne($"dead-{i}", world.Level.Floor(at + new Vector3(0, .5f, 0)), i * 1.9f).Act("headless")); }
     }
