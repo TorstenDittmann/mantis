@@ -26,6 +26,6 @@ internal static class Stock
     {
         s_named = groups; foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
-        return ready;
+        if (ready) Takes.Gather(); return ready;
     }
 }

@@ -28,11 +28,52 @@ static class Speech
     {
         string list = Path.Combine(here, "voices", "chosen.json"), takes = Path.Combine(Tapes.Folder, "..", "voice"); if (!File.Exists(list)) return;
         var told = JsonDocument.Parse(File.ReadAllText(Path.Combine(here, "voices", "directions.json"))).RootElement;
-        foreach (var (id, take) in JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(list))!)
+        var chosen = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(list))!; Aped(book, takes, chosen);
+        foreach (var (id, take) in chosen)
         {
             string path = Path.Combine(takes, $"{id}.{take}.wav"); if (!File.Exists(path)) continue; string scene = id; while (!Ways.ContainsKey(scene) && scene.Contains('.')) scene = scene[..scene.LastIndexOf('.')];
             var way = Ways.GetValueOrDefault(scene, new(Place.Open, -20)); book.Said($"say_{id}", d => Put(Trim(Tapes.File(path)), id.EndsWith(".page") ? Place.Page : way.Place, d), way.Loud != 0 ? way.Loud : Loudness(id, told), 5, 32000);
         }
+    }
+
+    /// <summary>What the thing has shed says with voices that it has heard: the same recording as in chapter 4, so that every word is right, and the tune is that of the four notes.</summary>
+    private static void Aped(Book book, string takes, Dictionary<string, int> chosen)
+    {
+        foreach (var (id, of) in new[] { ("c12.false", "c04.knife"), ("c12.false.4", "c04.knife"), ("c12.false2", "c04.last") })
+        {
+            string path = Path.Combine(takes, $"{of}.{chosen.GetValueOrDefault(of)}.wav"); if (!File.Exists(path)) continue;
+            // Both times exactly the same, down to the last bubble. No man does that.
+            book.Said($"say_{id}", _ =>
+            {
+                var d = new Dice(Dice.Seed(of)); var x = Trim(Tapes.File(path)); var y = Turned(x, .8, 1.12); var under = Turned(x, 0, .56).Low(900); double s = (double)y.Length / Dsp.Rate; var film = Dsp.Drift(s + .1, 24, d);
+                y = Dsp.New(s + .4).Mix(y.Even().Shape(t => .8 + .35 * Abs(film[(int)(t * Dsp.Rate)])).Bell(700, 1.4, 3), .12).Mix(under.Even(), .12, .28).Mix(Beasts.Wet(d, .3, .9).Fade(.05, .15), 0, .16).Mix(Beasts.Wet(d, .4, .7).Fade(.1, .3), s, .13); return Put(y, Place.Tunnel, d);
+            }, -20, 5, 32000);
+        }
+    }
+
+    /// <summary>The same words at the same pace with another tune: the four notes, one after the other. Whole periods of the voice are moved, so the mouth stays that of the man.</summary>
+    /// <param name="turn">How far the four notes lie apart: 1 as they are piped, 0 is a single one.</param>
+    private static double[] Turned(double[] x, double turn, double shift)
+    {
+        const int Hop = Dsp.Rate / 100; int frames = x.Length / Hop + 1; var period = new double[frames]; var low = ((double[])x.Clone()).Low(900); double top = low.Loudest(.05);
+        for (int f = 0; f < frames; f++)
+        {
+            int from = f * Hop - 720, best = 0; double most = 0, power = 0; if (from < 0 || from + 1440 + 800 >= x.Length) continue; for (int i = 0; i < 1440; i++) power += low[from + i] * low[from + i]; if (Sqrt(power / 1440) < top * .06) continue;
+            for (int lag = 200; lag <= 780; lag += 2) { double a = 0, b = 0; for (int i = 0; i < 1440; i += 2) { a += low[from + i] * low[from + i + lag]; b += low[from + i + lag] * low[from + i + lag]; } a = 2 * a / Sqrt(power * 2 * b + 1e-12) * (1 - lag * .00006); if (a > most) (most, best) = (a, lag); }
+            if (most > .55) period[f] = best;
+        }
+        var voiced = period.Where(p => p > 0).Order().ToArray(); if (voiced.Length == 0) return x; double middle = voiced[voiced.Length / 2]; for (int f = 1; f < frames - 1; f++) if (period[f] > 0 && (period[f] > middle * 1.7 || period[f] < middle * .59)) period[f] = middle;
+        // Where nothing is sung, pieces of ten milliseconds stay where they are.
+        double Period(double at) { double p = period[Clamp((int)(at / Hop), 0, frames - 1)]; return p > 0 ? p : 480; } double Wanted(double at) { double p = period[Clamp((int)(at / Hop), 0, frames - 1)]; return p > 0 ? middle * Pow(middle / p, .3) / shift / Pow(2, turn * Tune(at) / 12) : 480; }
+        var sung = new double[frames]; for (int f = 1; f < frames; f++) sung[f] = sung[f - 1] + (period[f] > 0 ? 1.0 / voiced.Length : 0); double Tune(double at) { double where = Min(sung[Clamp((int)(at / Hop), 0, frames - 1)], .999) * 4; int note = (int)where; return note == 0 ? Pipes.Old[0] : Pipes.Old[note - 1] + (Pipes.Old[note] - Pipes.Old[note - 1]) * Dsp.Ease((where - note) / .3); }
+        var marks = new List<int>(); for (double at = 0; at < x.Length;) { double p = Period(at); int peak = (int)at; if (period[Clamp((int)(at / Hop), 0, frames - 1)] > 0) for (int i = (int)(at - p * .25); i < at + p * .25; i++) if (i >= 0 && i < x.Length && low[i] > low[Min(peak, x.Length - 1)]) peak = i; if (marks.Count == 0 || peak > marks[^1] + p * .4) marks.Add(peak); at = peak + p; }
+        var y = new double[x.Length]; var sum = new double[x.Length]; int near = 0;
+        for (double at = 0; at < x.Length; at += Wanted(at))
+        {
+            while (near + 1 < marks.Count && Abs(marks[near + 1] - at) <= Abs(marks[near] - at)) near++; int half = (int)Min(Period(marks[near]), Wanted(at)), to = (int)at;
+            for (int i = -half; i <= half; i++) { int a = marks[near] + i, b = to + i; if (a < 0 || a >= x.Length || b < 0 || b >= y.Length) continue; double w = .5 + .5 * Cos(PI * i / half); y[b] += x[a] * w; sum[b] += w; }
+        }
+        for (int i = 0; i < y.Length; i++) y[i] /= Max(sum[i], .5); return y;
     }
 
     /// <summary>The direction given to the actor says how loud he spoke.</summary>
