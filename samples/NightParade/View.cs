@@ -38,7 +38,7 @@ public sealed partial class ProjectGame
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), blend);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), blend);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
             if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
             if (h.Act == Act.Thrown)
