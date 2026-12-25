@@ -17,7 +17,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("left", new(-30, 0, -24), 2.6f, Left, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new Mounds()];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Traces(), new LastTraces(), new Kennel(), new Mounds()];
     public override void Set(World world)
     {
         world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(-4.4f, 39.2f), 1)).Act("frozen"); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); Dead(world);
@@ -104,20 +104,29 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     {
         w.Arms.Give(Weapon.Revolver, 24); w.Arms.Give(Weapon.Rifle, 10); w.Blow(w.Air with { Drift = .9f, Snow = .5f, Wind = new(17, 6), Gusts = .9f }, 20); w.Play("dread", .7f); var ropes = w.Find<Person>("ropes"); ropes?.Act(null); ropes?.Follow(() => w.Hero.Feet, 4); w.Speak(Lines06.Noise); Vector3 On(float x, float z) => w.Level.On(x, z);
         w.Say("knock", On(12, 44), default, 1, "left", "far"); var gate = On(23, 34); w.Aim("Something moves at the planes", gate, way: On(12, 8)); yield return w.Near(gate, 14);
-        // First on the wing, against the light, for as long as the gust takes to breathe in.
-        var it = (OldOne)w.Bring(new OldOne("left", On(15.5f, 52.5f), 0).Act("listen")); w.Say("piping", it.Head, default, .8f, it.Id); int since = 0; yield return () => ++since > 200 || w.Hero.Flat(it.Feet) < 13; Gale.Strike(w, it.Feet, .2f, 3.2f); yield return w.After(1.2f); it.Put(On(-1, 77), 0);
+        // First against the light, for as long as the gust takes to breathe in. It stands where he looks, and it is gone before he is there.
+        var it = (OldOne)w.Bring(new OldOne("left", Ahead(w, 15), (float)w.Hero.Yaw + MathF.PI).Act("listen")); w.Say("piping", it.Head, default, .8f, it.Id); int since = 0; yield return () => ++since > 200 || w.Hero.Flat(it.Feet) < 13; Gale.Strike(w, it.Feet, .2f, 3.2f); yield return w.After(1.2f); it.Put(On(-1, 77), 0);
         // A tin rolls out from under the tail of the other one.
-        var second = On(17, 58.5f); w.Aim("Follow it between the planes", second, way: [On(29.6f, 40), On(30, 53)]); yield return w.Near(second, 5); w.Say("knock", On(5, 61), default, .8f, "left", "rings"); it.Put(On(3, 60.5f), 1.4f); it.Act("listen"); w.Say("piping", it.Head, default, .7f, it.Id); since = 0; yield return () => ++since > 130 || w.Hero.Flat(it.Feet) < 9; Gale.Strike(w, it.Feet, .1f, 2.6f); yield return w.After(1); it.Put(On(8, 82), 0);
+        var second = On(17, 58.5f); w.Aim("Follow it between the planes", second, way: [On(29.6f, 40), On(30, 53)]); yield return w.Near(second, 5); w.Say("knock", On(5, 61), default, .8f, "left", "rings"); it.Put(Ahead(w, 10), (float)w.Hero.Yaw + 1.2f); it.Act("listen"); w.Say("piping", it.Head, default, .7f, it.Id); since = 0; yield return () => ++since > 130 || w.Hero.Flat(it.Feet) < 9; Gale.Strike(w, it.Feet, .1f, 2.6f); yield return w.After(1); it.Put(On(8, 82), 0);
         // Then it stands there, closer than it could have come. It holds something out.
-        yield return w.After(1.6f); var ahead = Exact.Direction(w.Hero.Yaw, 0); var here = On(w.Hero.Feet.X + ahead.X * 6.2f, w.Hero.Feet.Z + ahead.Z * 6.2f); if (!w.Level.Sees(w.Hero.Eye, here + new Vector3(0, 1.6f, 0))) here = On(w.Hero.Feet.X - ahead.X * 6.2f, w.Hero.Feet.Z - ahead.Z * 6.2f); it.Put(here, (float)w.Hero.Yaw + MathF.PI); it.Act("examine"); it.Face(() => w.Hero.Feet);
-        w.Rest(); w.Speak(Lines06.Offers); float life = it.Life; int shots = w.Arms.Tally.Fired; since = 0; yield return () => it.Life < life || w.Arms.Tally.Fired != shots || ++since > 60 * 7; bool waited = since > 60 * 7; if (waited) { w.Know("graves.waited"); w.Say("shot", w.Hero.Eye - ahead * 4, it.Head - w.Hero.Eye, 1, "ropes", "rifle"); it.Act("recoil"); yield return w.After(.8f); }
+        yield return w.After(1.6f); var ahead = Exact.Direction(w.Hero.Yaw, 0); var here = On(w.Hero.Feet.X + ahead.X * 6.2f, w.Hero.Feet.Z + ahead.Z * 6.2f); if (!w.Level.Sees(w.Hero.Eye, here + new Vector3(0, 1.6f, 0))) here = On(w.Hero.Feet.X - ahead.X * 6.2f, w.Hero.Feet.Z - ahead.Z * 6.2f); it.Put(here, (float)w.Hero.Yaw + MathF.PI); it.Act("lamp"); it.Face(() => w.Hero.Feet); w.Say("piping", it.Head, default, .4f, it.Id);
+        // Shoot, stand still, or go there and take it.
+        var traces = Traces.Of(w); var toward = w.Hero.Feet - here; toward.Y = 0; var tin = here + Exact.Scale(toward, .86f / MathF.Max(.1f, Exact.Length(toward))) + new Vector3(0, 1.22f, 0); it.Target = tin; traces.Offered = tin; bool took = false; w.Level.Add(new("offer", tin, "Take what it holds out", x => { took = true; traces.Offered = null; x.Know("graves.took"); x.Say("take", tin, default, .6f, "hero", "tin"); }) { Hold = .9f, Reach = 2.1f, Grip = "take" });
+        w.Aim("It holds something out", handle: "offer"); w.Speak(Lines06.Offers); float life = it.Life; int shots = w.Arms.Tally.Fired; since = 0; yield return () => it.Life < life || w.Arms.Tally.Fired != shots || took || ++since > 60 * 14; bool waited = took || since > 60 * 14; if (took) yield return w.After(1.1f); traces.Offered = null; it.Target = null; w.Level.Handles.RemoveAll(h => h.Id == "offer"); w.Rest(); if (waited) { w.Know("graves.waited"); w.Say("shot", w.Hero.Eye - ahead * 4, it.Head - w.Hero.Eye, 1, "ropes", "rifle"); it.Act("recoil"); yield return w.After(.8f); }
         // Whoever fired, it does not hold anything out any more.
         it.Face(null); it.Act(null); it.Attack(5); it.Fight.Duel = true; w.Play("fight", 1); w.Aim("Live"); w.Fray.Glows.Add(On(14, 58)); int gust = w.Tick + 500; yield return () => { if (w.Tick > gust && !it.Dead) { gust = w.Tick + 700; Gale.Strike(w, w.Hero.Feet, 1.5f, 3); } return it.Dead || it.Fight.Beaten; };
         w.Rest(); w.Play("dread", .4f); w.Speak(waited ? Lines06.Waited : Lines06.Killed); yield return w.Hush(); var lies = it.Feet + new Vector3(0, .5f, 0); Plate(w, "left", "what had waited", lies + new Vector3(0, .5f, 0), lies, 2.4f); w.Aim("The last plate", handle: "plate-left"); yield return w.Done("plate-left"); yield return w.Walking(); w.Rest(); w.Blow(w.Air with { Drift = .6f, Snow = .1f, Wind = new(11, 4), Gusts = .5f }, 15);
     }
+    // Before his eyes, so far away, wherever nothing stands between.
+    private static Vector3 Ahead(World w, float far)
+    {
+        foreach (float more in (float[])[0, 2, -2, -4]) foreach (float aside in (float[])[.12f, -.12f, .3f, -.3f, .55f, -.55f]) { var way = Exact.Direction(w.Hero.Yaw + aside, 0); var at = w.Level.On(w.Hero.Feet.X + way.X * (far + more), w.Hero.Feet.Z + way.Z * (far + more)); if (w.Level.Sees(w.Hero.Eye, at + new Vector3(0, .8f, 0)) && w.Level.Sees(w.Hero.Eye, at + new Vector3(0, 2.2f, 0))) return at; }
+        var last = Exact.Direction(w.Hero.Yaw, 0); return w.Level.On(w.Hero.Feet.X + last.X * far, w.Hero.Feet.Z + last.Z * far);
+    }
     private static IEnumerable<Func<bool>> Report(World w)
     {
         var set = w.Level.On(-20, -6) + new Vector3(-1.05f, .80f, 0); w.Level.Add(new("lie", set + new Vector3(.12f, .02f, .30f), "Send: it was the wind", x => { x.Know("graves.lied"); x.Level.Handle("truth")!.Used = true; }) { Grip = "touch", Hold = 1 }); w.Level.Add(new("truth", set + new Vector3(.12f, .02f, -.42f), "Send what the plates show", x => { x.Know("graves.honest"); x.Level.Handle("lie")!.Used = true; }) { Grip = "touch", Hold = 1 });
-        w.Play("grief", .5f); w.Speak(Lines06.World); w.Aim("Tell the world", handle: "lie"); yield return w.Done("lie"); w.Speak(Lines06.Told); w.Rest(); yield return w.Hush();
+        w.Play("grief", .5f); w.Speak(Lines06.World); // The way back leads past the place where the night has ended for Gedney.
+        var lost = w.Level.Places.OfType<LastTraces>().First().Mitten; var past = w.Level.On(lost.X + 1.6f, lost.Z + 1.2f); w.Aim("Tell the world", handle: "lie", way: past.Z > -12 && past.Z < 26 && MathF.Abs(past.X) < 24 && w.Hero.Feet.Z > 20 ? [past] : []); yield return w.Done("lie"); w.Speak(Lines06.Told); w.Rest(); yield return w.Hush();
     }
 }

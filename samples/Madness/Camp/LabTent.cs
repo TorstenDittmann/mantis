@@ -282,5 +282,5 @@ internal static class LabTent
         // His furs, on the pole beside the door.
         m.Rope(new(1.95f, 1.74f, 2.7f), new(1.95f, 1.4f, 2.6f), .06f, .008f);
     }
-    private static Sculpture Mitten() => Sculpture.Sphere(1).Stretch(new(.05f, .085f, .024f)).Move(new(0, -.1f, 0)).Join(Sculpture.Capsule(new(.03f, -.1f, 0), new(.075f, -.06f, 0), .015f), .02f).Join(Sculpture.Sphere(1).Stretch(new(.04f, .04f, .024f)).Move(new(0, -.02f, 0)), .02f);
+    internal static Sculpture Mitten() => Sculpture.Sphere(1).Stretch(new(.05f, .085f, .024f)).Move(new(0, -.1f, 0)).Join(Sculpture.Capsule(new(.03f, -.1f, 0), new(.075f, -.06f, 0), .015f), .02f).Join(Sculpture.Sphere(1).Stretch(new(.04f, .04f, .024f)).Move(new(0, -.02f, 0)), .02f);
 }

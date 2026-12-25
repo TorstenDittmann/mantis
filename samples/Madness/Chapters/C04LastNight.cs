@@ -17,7 +17,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), CampGround.Range, new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Kennel(), new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
@@ -41,8 +41,8 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     }
     private static IEnumerable<Func<bool>> Line(World w)
     {
-        w.Blow(Gale.Nightfall(w.Air, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(29.5f, 0, 6.5f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
+        w.Blow(Gale.Nightfall(w.Air, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(28.2f, 0, 6.7f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
         w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }
@@ -51,7 +51,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         w.Blow(Gale.Nightfall(w.Air, 1), 4); w.Play("dread", .9f); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3);
         w.Speak(Lines04.Empty); var lab = w.Level.On(Plan.Lab.X, Plan.Lab.Z); var door = lab + new Vector3(0, 0, 3.7f); w.Aim("Get back to the light in Lake's tent", door);
         // Lake sleeps where he works. What lies on the table has stopped dripping.
-        var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
+        var camp = CampGround.Of(w); camp.Break(); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
         // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
         yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
         yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Air; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
@@ -62,13 +62,13 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
         w.Play("fight", 1); w.Speak(Lines04.They); w.Aim("Live"); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
         // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.
-        w.Fray.Doomed = true; body.Attack(5.5f); int alone = 0; bool Outside() => w.Hero.Flat(lab) > 4.2f;
+        w.Fray.Doomed = true; LastTraces.Forget(w); body.Attack(5.5f); int alone = 0; bool Outside() => w.Hero.Flat(lab) > 4.2f;
         // It comes in past the lamp. Once it was hit, or he has left the tent, it plays with him in the storm.
-        yield return () => { if (!body.Fight.Duel && (Outside() || body.Life < 5)) body.Fight.Duel = true; return !body.Foe || body.Fight.Beaten || w.Needs.Life <= 0 || ++alone > 60 * 45; }; if (w.Needs.Life > 0) yield return w.After(3);
+        yield return () => { LastTraces.Watch(w); if (!body.Fight.Duel && (Outside() || body.Life < 5)) body.Fight.Duel = true; return !body.Foe || body.Fight.Beaten || w.Needs.Life <= 0 || ++alone > 60 * 45; }; if (w.Needs.Life > 0) yield return w.After(3);
         // Then all of them want the lamps out. When the last one is dark it is over, and so it is when he lies in the snow.
         var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToList<Being>(); foreach (OldOne one in kin) one.Attack(4); if (body.Foe && !body.Dead && !body.Fight.Beaten) { body.Fight.Duel = false; kin.Add(body); } w.Aim("Keep the lamps burning");
         Beacon Lit(TentPlan tent, float round, Action<World> dark, Action<World> light) => new(tent.Name, w.Level.On(tent.At.X, tent.At.Z), round, dark, light); void Dark(string tent, string sheet) { camp.Out.Add(tent); camp.Set(sheet, CampGround.Cloth.Torn); }
-        var siege = new Siege(kin, [Lit(TentPlan.Lab, 3.4f, _ => camp.Glow = 0, _ => camp.Glow = 1), Lit(TentPlan.Mess, 4.2f, _ => Dark("mess", "mess-a1"), _ => camp.Out.Remove("mess")), Lit(TentPlan.Wireless, 2.3f, _ => Dark("wireless", "wireless-a0"), _ => camp.Out.Remove("wireless"))]); w.Fray.Glows.Add(w.Level.On(Plan.Wireless.X, Plan.Wireless.Z)); yield return () => siege.Tick(w);
+        var siege = new Siege(kin, [Lit(TentPlan.Lab, 3.4f, _ => camp.Glow = 0, _ => camp.Glow = 1), Lit(TentPlan.Mess, 4.2f, _ => Dark("mess", "mess-a1"), _ => camp.Out.Remove("mess")), Lit(TentPlan.Wireless, 2.3f, _ => Dark("wireless", "wireless-a0"), _ => camp.Out.Remove("wireless"))]); w.Fray.Glows.Add(w.Level.On(Plan.Wireless.X, Plan.Wireless.Z)); yield return () => { LastTraces.Watch(w); return siege.Tick(w); }; LastTraces.Fell(w);
         foreach (var one in w.Beings.OfType<OldOne>().ToArray()) one.Foe = false; w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
         // At first it was on the table and they held the lamp.
         w.Blow(w.Air with { Deep = .95f, Dark = 0, Snow = 0, Drift = 0 }, .5f); w.Be(new OnTable()); yield return () => w.Role is Look;

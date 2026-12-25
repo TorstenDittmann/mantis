@@ -119,7 +119,14 @@ internal sealed class CampGround : Place
         _walls[wall.Name] = (courses, bodies);
     }
     /// <summary>The dogs broke out toward the camp, which was not the side of the wind, and the planes' wall lost what stood highest.</summary>
-    private bool Broken(WallPlan wall, int part, int course) => _after && (wall.Name == "dogs" ? part is 3 or 4 || part is 2 or 5 && course > 0 || course > 1 && Maker.Hash(part, course) > .4f : course > 0 && Maker.Hash(part * 7 + 3, course) > .8f - course * .13f);
+    private bool Broken(WallPlan wall, int part, int course) => (_after || _burst && wall.Name == "dogs") && (wall.Name == "dogs" ? part is 3 or 4 || part is 2 or 5 && course > 0 || course > 1 && Maker.Hash(part, course) > .4f : course > 0 && Maker.Hash(part * 7 + 3, course) > .8f - course * .13f);
+    public bool Burst => _after || _burst; private bool _burst;
+    /// <summary>The dogs break out of their ring.</summary>
+    public void Break()
+    {
+        if (Burst) return; _burst = true; Build("dogs", Math.Max(2, Courses("dogs"))); var (courses, bodies) = _walls["dogs"]; for (int c = 0; c < bodies.Length; c++) { for (int i = 0; i < bodies[c].Count; i++) if (Broken(WallPlan.Dogs, i, c)) { _level.Rigid.SetEnabled(bodies[c][i], false); bodies[c][i] = -1; } bodies[c].RemoveAll(id => id < 0); }
+        Blown("dogs"); if (_blocks.Remove("dogs")) _blocks["dogs"] = Blocks(WallPlan.Dogs);
+    }
     public int Courses(string wall) => _walls[wall].Count;
     /// <summary>Let a wall stand this many courses high.</summary>
     public void Build(string wall, int courses) { var (_, bodies) = _walls[wall]; courses = Math.Clamp(courses, 0, WallPlan.Most); for (int c = 0; c < bodies.Length; c++) foreach (int id in bodies[c]) _level.Rigid.SetEnabled(id, c < courses); _walls[wall] = (courses, bodies); }
