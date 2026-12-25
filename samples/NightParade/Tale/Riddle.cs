@@ -71,7 +71,7 @@ internal static class Leaves
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         "silk" => w.Fact("silk") switch { "opened" => "Nine pairs of sandals, and they point to the road.", "cut" => "One of them was breathing.", _ => w.Fact("silk.loft") != "" ? "Something hangs in the loft, and some of it breathes." : w.Fact("silk.cut") != "" ? "She feels it when one cuts." : w.Fact("silk.sandals") != "" ? "Nine pairs of sandals. All of them point into the house." : w.Fact("silk.met") != "" ? "A lady who reels, and never shows her face." : "" },
-        "gatehouse" or "bathhouse" or "icefall" or "watch" or "castle" => Pass.Winter.Thought(w, place) ?? "",
+        "gatehouse" or "bathhouse" or "icefall" or "tea" or "watch" or "castle" => Pass.Winter.Thought(w, place) ?? "",
         _ => ""
     };
 
