@@ -153,6 +153,11 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// Return the list of what works now to change them during play, such as another set in a vehicle.
     /// </summary>
     public virtual IReadOnlyList<TouchButton> TouchButtons => TouchButton.Default;
+    /// <summary>
+    /// Whether the player's last input came from a controller, so that hints can show its buttons. The live hosts set it.
+    /// It isn't part of a recording, so use it only for what is drawn, never for what happens.
+    /// </summary>
+    public bool OnController { get; set; }
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>

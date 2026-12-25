@@ -49,7 +49,7 @@ internal sealed class PondDrift
     }, 1);
     private static readonly House Hat = new("drift-hat", (m, _, _) => m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau, r = .24f * v; return new(Cos(a) * r, .13f * (1 - v * v * .8f) + .003f * Sin(a * 60) * v + .0025f * Sin(v * 60), Sin(a) * r); }, 80, 24, Vector3.UnitY, (u, v) => new Vector2(u * 3, v * .3f)), 1);
     private static readonly House Reeds = new("drift-reeds", (m, _, _) => { for (int i = 0; i < 26; i++) { float s = (Dice(i + 60) - .5f) * .20f, y = .05f * Dice(i + 90), l = .45f + .35f * Dice(i + 120), o = (Dice(i + 150) - .5f) * .25f; m.Stalk(Looks.Straw, new(o - l, y, s * 1.5f + .1f * (Dice(i + 180) - .5f)), new(o + l, y, s * 1.6f + .2f * (Dice(i + 210) - .5f)), .010f, new Vector3(1.1f, 1, .8f) * (.7f + .5f * Dice(i + 240))); } m.Lash(Looks.Rope, new(0, .02f, 0), Vector3.UnitX, .10f, .008f, 3, true); }, 1.2f);
-    private static readonly House Creel = new("drift-basket", (m, _, _) => Homes.Things.Basket(m, .20f, .24f), 1) { Plain = 7 };
+    private static readonly House Creel = new("drift-basket", (m, _, _) => Homes.Things.Basket(m, .20f, .24f), 1) { Plain = 7, Casts = 0b0001 };
     /// <summary>Canes that hold a net across the pond. In the flood only their upper ends look out.</summary>
     private static readonly House Canes = new("pond-canes", (m, fine, _) =>
     {

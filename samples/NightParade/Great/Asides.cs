@@ -20,10 +20,23 @@ internal sealed class Asides(ProjectGame game)
     /// <summary>His cedar stands beside the first bend of the way.</summary>
     private static readonly Lazy<Pillar> Cedar = new(() => Ground.In(-1, -2).Pillars.Concat(Ground.In(0, -2).Pillars).Where(p => p.Kind == Pillar.Trunk && p.Height > 9).MinBy(p => Far(p.Foot, new(-1, 0, -22))));
     private static Vector3 Out => Unit(new(1, 0, .55f));
-    private const float High = 3.35f;
-    /// <summary>He stands on the stump of a branch, with his back at the bark.</summary>
-    internal static Vector3 Stands => Cedar.Value.Foot + Scale(Out, Cedar.Value.Radius * .82f + .16f) + new Vector3(0, High, 0);
-    private static Vector3 Face => Stands + new Vector3(0, 1.45f, 0);
+    private const float High = 2.95f;
+    /// <summary>He clings to the side of the trunk, so that whoever comes along the way sees his back, his bare foot and half of his face.</summary>
+    private static Vector3 Side => Unit(Scale(Out, .42f) + Scale(Right(Out), -.91f));
+    private static float Trunk => Cedar.Value.Radius * .82f;
+    internal static Vector3 Stands => Cedar.Value.Foot + Scale(Side, Folk.People.Off(Trunk)) + new Vector3(0, High, 0);
+    private Vector3 Face => (_down < Lands ? Stands with { Y = Cedar.Value.Foot.Y + Coming(_down).High } : _feet) + new Vector3(0, 1.45f, 0);
+
+    /// <summary>When he comes down: foot by foot at first, and the last two metres all at once. Then he stands there with one sandal, bows, and goes home.</summary>
+    internal const int Slips = 200, Lands = Slips + 38, Turns = Lands + 50, Bows = Turns + 45, Leaves_ = Bows + 90;
+    private int _down; private Vector3 _feet, _ahead;
+    /// <summary>How high his feet are after so many ticks, how far he has let go of the tree, and how far he goes down in his knees.</summary>
+    internal static (float High, float Lets, float Knees, float Feels) Coming(int t)
+    {
+        if (t >= Slips) { float s = MathF.Min(1, (t - Slips) / (float)(Lands - Slips)), low = Math.Clamp(1 - MathF.Abs(t - Lands - 9) / 24f, 0, 1); return (2 * (1 - s * s), Math.Clamp((t - Lands + 6) / 22f, 0, 1), low * low * (3 - 2 * low), 0); }
+        // Four times he feels for a hold, lets himself down a little and presses himself to the bark again.
+        int step = t / 50; float on = Math.Clamp((t % 50 - 18) / 22f, 0, 1); return (High - (High - 2) * (step + on * on * (3 - 2 * on)) / 4, 0, 0, MathF.Min(1, t % 50 / 16f) * (1 - on));
+    }
     private static Vector3 Knocks => Cedar.Value.Foot + Scale(Out, Cedar.Value.Radius) + new Vector3(0, 1.35f, 0);
     /// <summary>How long he has known that somebody is below, or -1. When he said the last thing, and how often one has knocked.</summary>
     public int Heard { get; private set; } = -1;
@@ -43,7 +56,16 @@ internal sealed class Asides(ProjectGame game)
             Heard = 0; game.Cue("twig", Stands, .9f); game.Cue("acorn", Ground.On(Stands), 1); Look(Stands, 130); return;
         }
         if (++Heard == 46) Says("“I ran the wrong way,” says the tree.", 230);
+        // He does not come down before he knows that it is far away, and has thought about it.
+        if (!_told || Heard < _said + 330) return;
+        if (++_down < Lands) { if (_down < Slips && _down % 50 == 30) game.Cue("twig", Stands, .4f); if (_down == Slips) { game.Cue("claws-bark", Stands, .9f); game.Cue("leaves", Stands, .5f); } (_feet, _ahead) = (Ground.On(Stands), Scale(Side, -1)); return; }
+        if (_down == Lands) { game.Cue("fall", _feet, .6f); return; }
+        if (_down == Turns) _ahead = Unit(Flat(game.Hunter.Feet - _feet));
+        if (_down < Leaves_ || _down > Leaves_ + 900) return;
+        // Back to the road by which he came, past whoever stands there.
+        var way = Unit(Flat(Scale(Flat(_feet), -1))); _feet = Ground.Walk(_feet, Scale(way, .032f), .3f); _ahead = way;
     }
+    private bool Away => _down > Leaves_ + 900;
 
     // ---------------------------------------------------------------- the beast at the brook
 
@@ -114,7 +136,7 @@ internal sealed class Asides(ProjectGame game)
     {
         if (game.Chapter != Chapter.Trail || Heard < 60 || Heard < _said + 100) yield break;
         if (!_told) yield return new("bearer.gone", Face, "Tell him that it is gone", _ => { _told = true; game.Facts["bearer"] = "told"; Says("“It is at the brook,” says the tree. “It washes itself. Like somebody.”", 290); }) { Reach = 5.5f };
-        if (_knocks < 2) yield return new("bearer.knock", Knocks, "Knock on the tree", _ => { game.Cue("trunk", Knocks, .8f); game.Cue("twig", Stands, .6f); game.Facts.TryAdd("bearer", "knocked"); Says(_knocks++ == 0 ? "“Nobody lives here,” says the tree." : "“Still nobody,” says the tree.", 200); }) { Reach = 1.9f };
+        if (_knocks < 2 && !_told) yield return new("bearer.knock", Knocks, "Knock on the tree", _ => { game.Cue("trunk", Knocks, .8f); game.Cue("twig", Stands, .6f); game.Facts.TryAdd("bearer", "knocked"); Says(_knocks++ == 0 ? "“Nobody lives here,” says the tree." : "“Still nobody,” says the tree.", 200); }) { Reach = 1.9f };
     }
 
     /// <summary>The bearer was in the tree, and dreams of it.</summary>
@@ -122,18 +144,15 @@ internal sealed class Asides(ProjectGame game)
 
     // ---------------------------------------------------------------- the picture
 
-    // Two stumps of dead branches, a foot apart and not at one height, and one above, for a hand.
-    private static readonly House Stump = new("bearer-branch", (m, _, _) => { foreach (int k in (int[])[-1, 1]) m.Log(Looks.Damp, new(k * .13f, -.12f, -.34f), new(k * .19f, -.045f, .16f + .13f * (k + 1)), .046f, .030f, new(0, .015f, 0), new(.62f), .14f, 14); m.Log(Looks.Damp, new(.02f, -.10f, -.30f), new(.62f, 1.05f, .10f), .028f, .012f, new(.02f, 0, .03f), new(.62f), .1f, 10); }, 1);
-
     public void Draw(Canvas canvas)
     {
-        if (Up && Vector3.Distance(canvas.Eye, Stands) < 60)
+        if (Up && !Away && Vector3.Distance(canvas.Eye, Stands) < 60)
         {
-            var at = Stands; float turn = MathF.Atan2(Out.X, Out.Z), shakes = Heard < 0 ? 0 : .006f * MathF.Sin(canvas.Time * 31); Stump.Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at));
-            // What comes through the crown from the moon, just enough for a face.
-            if (Vector3.Distance(canvas.Eye, at) < 20) canvas.Lights.Add(LocalLight.Point(Face + Out * 1.5f + new Vector3(.5f, -.5f, 0), new Vector3(.45f, .60f, .85f) * .42f, 3.4f) with { Scatter = 0 });
-            bool talks = game.VoiceTicks > 0 && game.Voice == _says && _says != "";
-            Folk.People.Draw(canvas, new("jinbei", at + new Vector3(shakes, 0, 0), Out, canvas.Eye, Says: talks ? _says : null, Since: talks ? (Heard - _said) / 60f : 0, Bow: .16f, Still: .8f, Barefoot: true));
+            bool talks = game.VoiceTicks > 0 && game.Voice == _says && _says != ""; float since = talks ? (Heard - _said) / 60f : 0; var (high, lets, knees, feels) = Coming(_down);
+            var at = _down < Lands ? Stands with { Y = Cedar.Value.Foot.Y + high } : _feet; float bow = Math.Clamp(1 - MathF.Abs(_down - Bows - 30) / 30f, 0, 1) * .55f;
+            // What comes through the crown from the moon, just enough for a face and for blue cloth.
+            if (Vector3.Distance(canvas.Eye, at) < 20) canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, 1.75f, 0) + Out * 1.3f + Side * .35f, new Vector3(.45f, .60f, .85f) * (_down < Lands ? 1.15f : .45f), 3.6f) with { Scatter = 0 });
+            Folk.People.Draw(canvas, _down < Turns ? new("jinbei/tree", at, Scale(Side, -1), canvas.Eye, Says: talks ? _says : null, Since: since, Clings: Trunk, Cheek: 1, Lets: lets, Feels: feels, Bow: knees * .5f, Ragged: true) : new("jinbei/tree", _feet, _ahead, _down < Leaves_ ? canvas.Eye : null, Bow: bow, Ragged: true));
         }
         if (_ape is { } ape && Now is not (Does.Waits or Does.Gone))
         {

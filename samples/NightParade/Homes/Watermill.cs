@@ -61,7 +61,7 @@ internal static class Watermill
 
     /// <summary>What stands away from the mill is drawn at its own place, or it would be gone as soon as the mill is out of view.</summary>
     private static Func<float, float, float, Vector3> From(Vector2 own) { var o = Ground.On(MillPond.Middle + new Vector3(own.X, 0, own.Y)); return (x, z, up) => Ground.On(MillPond.Middle + new Vector3(x, 0, z), up) - o; }
-    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9) { Plain = 45 };
+    private static readonly House Dry = new("mill-sluice", (m, _, _) => Gate(m, From(MillersDaughter.Sluice)), 9) { Plain = 15 };
     // A lantern hangs where one reads the tally. When the wheel runs the wrong way, it swings, and one sees from everywhere what shakes there.
     private static readonly House Arm = new("mill-lamp-arm", (m, _, _) => { m.Timber(Looks.Grime, new(0, 0, 0), new(-.52f, .10f, 0), .045f, .040f, Vector3.UnitZ); m.Cord(Looks.Rope, .005f, new Vector3(-.05f, .09f, 0), new Vector3(-.48f, .12f, 0)); }, 1), Hangs = new("mill-lamp", (m, _, _) => Dress.Lantern(m, new(0, -.42f, 0), .13f, Looks.Pane, .22f), 1), Burns = new("mill-lamp-lit", (m, _, _) => Dress.Lantern(m, new(0, -.42f, 0), .13f, Looks.Lit, .22f), 1);
     private static void Swinging(Canvas canvas, ProjectGame game)
