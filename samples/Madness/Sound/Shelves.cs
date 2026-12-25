@@ -10,7 +10,7 @@ internal static class Shelves
     public static readonly (string Name, string[] Begins, int[] Chapters)[] All =
     [
         .. Enumerable.Range(1, 14).Select(n => ($"heard-c{n:00}", new[] { $"say_c{n:00}." }, new[] { n })),
-        ("heard-awe", ["music_awe"], [1, 2, 3, 5, 7, 9]), ("heard-danger", ["music_danger"], [1, 2, 3, 5, 7, 8, 9, 14]), ("heard-departure", ["music_departure"], [1, 14]),
+        ("heard-awe", ["music_awe"], [1, 2, 3, 5, 6, 7, 9]), ("heard-danger", ["music_danger"], [1, 2, 3, 5, 7, 8, 9, 14]), ("heard-departure", ["music_departure"], [1, 14]),
         ("heard-wrong", ["music_wrong"], [2, 3, 4, 6, 10, 11, 13]), ("heard-wonder", ["music_wonder"], [3, 8, 9, 10, 11]), ("heard-dread", ["music_dread"], [4, 6, 8, 9, 10, 12, 13]),
         ("heard-fight", ["music_fight"], [4, 6, 8, 10, 11, 12, 13, 14]), ("heard-grief", ["music_grief"], [6, 7, 9, 10, 11, 13, 14]), ("heard-city", ["music_city"], [7, 8, 10, 11, 14]),
         ("heard-elder", ["music_elder"], [9, 11]), ("heard-shoggoth", ["music_shoggoth"], [9, 11, 12, 13]),
