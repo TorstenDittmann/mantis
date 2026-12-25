@@ -156,7 +156,7 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
             foreach (var net in Build(wall, from, from + Long, cell)) { if (net is not { } ready) { yield return null; continue; } if (ready.Order.Length > 0) steps.Add(new Batch(new Mesh(ready.Points, ready.Order) { Shading = look }, [new(Matrix4x4.CreateTranslation(gap), Vector4.One)]) { Passes = RenderPass.Color, Id = "cliffs" }); } yield return null;
         }
         if (steps.Count == 0) yield break; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
-        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } yield return new Piece { Steps = [.. steps], Shade = shade, Low = low, High = high };
+        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } foreach (var step in steps) step.Mesh.Drawn(); yield return new Piece { Steps = [.. steps], Shade = shade, Low = low, High = high };
     }
     internal static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
     public override void Draw(Scene scene, World world, in Sight sight)

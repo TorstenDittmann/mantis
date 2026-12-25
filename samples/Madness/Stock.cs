@@ -34,6 +34,12 @@ internal static class Stock
         if (Work.Alone) GC.Collect();
     }
 
+    /// <summary>
+    /// Say that nobody but the graphics card needs this mesh any more. A page then lets go of its vertices once they are drawn, which is most of what a
+    /// city weighs. After this nobody may read <see cref="Mesh.Vertices"/> or wrap the mesh with another material: MAD_LIGHT=1 shows such a mistake on a desktop.
+    /// </summary>
+    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) mesh.DropCpuCopy(); return mesh; }
+
     /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
     public static bool Fetch(string[] groups, bool wait)
     {
