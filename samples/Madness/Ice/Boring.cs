@@ -39,13 +39,20 @@ internal sealed class Crank(Derrick rig) : Handwork(rig.Hub, "Swing the flywheel
 /// </summary>
 internal sealed class Boring(Derrick rig, int rods = 3) : Role
 {
-    internal enum Phase { Down, Raise, Take, Screw, Stuck, Through }
+    internal enum Phase { Down, Raise, Core, Take, Screw, Stuck, Through }
     public override bool Stands => true;
     public Phase Now { get; private set; } public int Rod { get; private set; }
     /// <summary>From 0 to 1: how far this rod is down, how much the bit binds. And the weight on it, from -.6 to 1.</summary>
     public float Share { get; private set; } public float Bind { get; private set; } public float Weight { get; private set; }
     /// <summary>How often the engine stopped, and whether the bit fell through.</summary>
     public int Stalls { get; private set; } public bool Fell => Now == Phase.Through; public bool Sings => Bind > .45f;
+    /// <summary>The core of the second rod is stone. He knocks it out of its tube, turns it in the light, and gives it away: whether he holds it, whether he has seen what is in it, and whether it is gone.</summary>
+    public bool Holds { get; private set; } public bool Seen { get; private set; } public bool Gave { get; private set; }
+    /// <summary>Somebody stands there and waits for it.</summary>
+    public bool Wanted { get; set; }
+    private float _roll = 1.9f, _rolled = 1.9f; private int _seen; private static readonly Vector3 Lap = new(0, -.10f, -.47f);
+    // The side with the marks is toward his eyes.
+    private bool Shows { get { double off = _roll + Derrick.Marks - 1.2; off -= Math.Round(off / Math.Tau) * Math.Tau; return Math.Abs(off) < .4; } }
     private int _tick, _in, _turns, _wait; private Vector3 _from; private float _give; private double _low;
 
     /// <summary>How much weight the ice takes at a depth before the bit binds.</summary>
@@ -59,7 +66,7 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     {
         var hero = world.Hero; const float dt = World.Dt; _tick++; _in++; float come = Math.Clamp(_tick / 40f, 0, 1); come = come * come * (3 - 2 * come); Turn(world, command, -1.35f, 1.0f, 0, 1.7f); if (_tick < 40 && !command.AbsoluteLook) { double off = -hero.Yaw; off -= Math.Round(off / Math.Tau) * Math.Tau; hero.Yaw += off * .12; hero.Pitch += (-.22 - hero.Pitch) * .08; }
         // The eyes follow the bar down, to where the rod goes into the ice. Whoever looks elsewhere keeps his own way.
-        double low = Now is Phase.Take or Phase.Screw ? -.42 : Now == Phase.Through ? -.75 : -.62 - .34 * Math.Clamp((Derrick.Top - rig.Yoke) / Derrick.Rod, 0, 1); if (_tick == 1) _low = -.22; double was = _low; _low += (low - _low) * .05; if (!command.AbsoluteLook) hero.Pitch += _low - was;
+        double low = Now is Phase.Take or Phase.Screw ? -.42 : Now == Phase.Core ? -.16 : Now == Phase.Through ? -.75 : -.62 - .34 * Math.Clamp((Derrick.Top - rig.Yoke) / Derrick.Rod, 0, 1); if (_tick == 1) _low = -.22; double was = _low; _low += (low - _low) * .05; if (!command.AbsoluteLook) hero.Pitch += _low - was;
         var bar = rig.At(0, rig.Yoke, 0); bool fire = (command.Held & PlayerButtons.Fire) != 0 && _tick > 34, lift = (command.Held & PlayerButtons.Aim) != 0, use = (command.Pressed & PlayerButtons.Interact) != 0; float want = lift ? -.6f : fire ? 1 : .20f; if (_wait > 0) _wait--;
         switch (Now)
         {
@@ -79,7 +86,10 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
                 _give = lift ? _give + dt : MathF.Max(0, _give - dt * .5f); if (_give > 0 && _in % 14 == 0) { world.Say("strain", bar, Vector3.UnitY, .7f, "hero", "bar"); rig.Shakes = .4f; } if (_give < .8f) { _in = 0; break; }
                 Bind = MathF.Max(0, Bind - dt); if (_in == 40) { rig.Starts(world); rig.Shakes = .8f; } if (_in > 40) rig.Rev = MathF.Min(1, rig.Rev + .012f); if (_in > 110) { Bind = 0; Go(Phase.Down); } break;
             case Phase.Raise:
-                rig.Next = 0; rig.Rev += (.45f - rig.Rev) * .05f; float up = Math.Clamp((_in - 12) / 74f, 0, 1); up = up * up * (3 - 2 * up); rig.Yoke = Derrick.Top - Derrick.Rod * (1 - up); if (_in % 24 == 12) world.Say("rope", rig.At(0, 3, 0), Vector3.UnitY, .7f, "drill", "creak"); if (_in == 60) rig.Rev = 0.0f; if (_in == 58) { world.Say("click", rig.Engine, Vector3.UnitY, 1, "drill", "clutch"); } if (_in > 60) { rig.Next = 1; rig.Rev = 0; } if (_in > 90) { Share = 0; Go(Phase.Take); } break;
+                rig.Next = 0; rig.Rev += (.45f - rig.Rev) * .05f; float up = Math.Clamp((_in - 12) / 74f, 0, 1); up = up * up * (3 - 2 * up); rig.Yoke = Derrick.Top - Derrick.Rod * (1 - up); if (_in % 24 == 12) world.Say("rope", rig.At(0, 3, 0), Vector3.UnitY, .7f, "drill", "creak"); if (_in == 60) rig.Rev = 0.0f; if (_in == 58) { world.Say("click", rig.Engine, Vector3.UnitY, 1, "drill", "clutch"); } if (_in > 60) { rig.Next = 1; rig.Rev = 0; } if (_in == 62 && Rod == 2) rig.Tube = true; if (_in > 90) { Share = 0; Go(Rod == 2 ? Phase.Core : Phase.Take); } break;
+            case Phase.Core:
+                _rolled = _roll; if (!Holds && !Gave) { if (use) { Holds = true; rig.Tube = false; _in = 0; world.Say("knock", rig.At(0, 1.2f, 0), Vector3.UnitY, 1, "hero", "steel"); world.Say("take", rig.At(0, 1.0f, .1f), Vector3.UnitY, 1, "hero", "stone"); } break; }
+                if (Holds) { if (fire) { _roll += .021f; if (_tick % 26 == 0) world.Say("scrape", hero.Eye, -Vector3.UnitY, .12f, "hero", "stone"); } if (Shows && ++_seen > 34) Seen = true; if (use && Wanted && _in > 50) { Holds = false; Gave = true; _in = 0; world.Say("set", hero.Eye, Vector3.UnitY, .5f, "hero", "stone"); } } else if (_in > 95) Go(Phase.Take); break;
             case Phase.Take:
                 if (rig.Next <= 1 && !use) break; if (rig.Next <= 1) { world.Say("take", rig.At(-.62f, 1.1f, .18f), Vector3.UnitY, 1, "hero", "steel"); _in = 0; } rig.Next = MathF.Min(2, 1.001f + _in / 34f); if (rig.Next >= 2) { world.Say("clatter", rig.At(0, Derrick.Top - Derrick.Rod, 0), Vector3.UnitY, .7f, "hero", "steel"); _turns = 0; _wait = 0; Go(Phase.Screw); } break;
             case Phase.Screw:
@@ -93,22 +103,24 @@ internal sealed class Boring(Derrick rig, int rods = 3) : Role
     }
     private void Hands(World world)
     {
-        var limbs = world.Hero.Limbs; bool off = Now is Phase.Take or Phase.Screw || Now == Phase.Through && _in > 150; if (Now == Phase.Take && rig.Next <= 1) { limbs.GripWorld(world, true, rig.At(-.56f, 1.38f, .20f), Vector3.UnitY, new(-.3f, 0, .9f), "loose", 3); return; }
+        var limbs = world.Hero.Limbs; if (Now == Phase.Core) { if (Holds) foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Reach(left, Lap + new Vector3(m * .19f, -.054f, .03f), new(-.35f * m, .15f, -1), new(m * .15f, -1, .1f), "flat", 3); } else if (!Gave) limbs.GripWorld(world, false, rig.At(.05f, 1.02f, .02f), Vector3.UnitY, new(.5f, 0, .8f), "loose", 4); return; }
+        bool off = Now is Phase.Take or Phase.Screw || Now == Phase.Through && _in > 150; if (Now == Phase.Take && rig.Next <= 1) { limbs.GripWorld(world, true, rig.At(-.56f, 1.38f, .20f), Vector3.UnitY, new(-.3f, 0, .9f), "loose", 3); return; }
         if (off && Now != Phase.Through) { float t = Now == Phase.Screw ? 1 : rig.Next - 1, y = Derrick.Top - .13f + (t < 1 ? .05f : 0); var low = rig.At(-.62f * (1 - t), y - .82f, .18f * (1 - t)); float swing = Now == Phase.Screw && _wait > 0 ? 1.2f - 2.4f * _wait / 20f : -1.2f; var (s, c) = Exact.SinCos(swing); limbs.GripWorld(world, true, low + new Vector3(0, .42f, 0), Vector3.UnitY, new(-.5f, 0, .8f), "stick", 4); limbs.GripWorld(world, false, low + new Vector3(.045f, 0, .03f), Vector3.UnitY, new((float)s, 0, (float)c), "stick", 5); return; }
         if (off) return; foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.GripWorld(world, left, rig.At(m * .40f, rig.Yoke + .024f, .026f) + new Vector3(0, .008f * rig.Shakes * MathF.Sin(_tick * 1.9f), .008f * rig.Shakes * MathF.Cos(_tick * 2.6f)), new(-m, 0, 0), new(0, .75f, .6f), "stick", 6); }
     }
-    public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
+    public override void Draw(Scene scene, World world, in Sight sight) { world.Hero.Limbs.Draw(scene, world, sight); if (Holds) Derrick.DrawCore(scene, 2, Matrix4x4.CreateRotationX(float.Lerp(_rolled, _roll, sight.Blend)) * Matrix4x4.CreateTranslation(Lap) * world.Hero.Sway(sight), true); }
     public override IEnumerable<(string, string)> Prompts(World world)
     {
         if (_tick < 34) yield break; switch (Now)
         {
             case Phase.Down: if (Bind > .45f) yield return ("aim", "She binds. Lift!"); else if (Rod == 0 && Share < .5f || Weight < .3f && _tick % 600 > 420) yield return ("fire", "Lean on her"); break;
+            case Phase.Core: if (Gave) break; if (!Holds) yield return ("interact", "Knock the core out"); else { if (!Seen) yield return ("fire", "Turn it in the light"); if (Wanted && _in > 50) yield return ("interact", "Give it to Atwood"); } break;
             case Phase.Stuck: if (_give < .8f) yield return ("aim", "Stuck. Lift with both hands"); break; case Phase.Take: if (rig.Next <= 1) yield return ("interact", "Take the rod"); break; case Phase.Screw: if (_turns < 4) yield return ("interact", "Screw it on"); break;
         }
     }
     public override PlayerCommand Guide(World world)
     {
-        var look = Walk.Toward(world, rig.At(0, .25f, .05f)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
+        var look = Walk.Toward(world, rig.At(0, .25f, .05f)); if (_tick < 40) return look; return Now switch { Phase.Down => look with { Held = Bind > .35f ? PlayerButtons.Aim : Weight < Takes(Rod, Share + .03f) - .10f ? PlayerButtons.Fire : 0 }, Phase.Stuck => look with { Held = PlayerButtons.Aim }, Phase.Core => Walk.Toward(world, rig.At(.8f, 1.15f, -3)) with { Held = Holds && !Seen ? PlayerButtons.Fire : 0, Pressed = _tick % 12 == 0 && (!Holds && _in > 40 || Seen && Wanted) ? PlayerButtons.Interact : 0 }, Phase.Take or Phase.Screw => look with { Pressed = _tick % 12 == 0 ? PlayerButtons.Interact : 0 }, _ => look };
     }
 }
 
