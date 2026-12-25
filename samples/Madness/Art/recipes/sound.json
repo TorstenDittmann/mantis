@@ -1558,6 +1558,10 @@
     "sound_splash_1": "sound/ogg/splash_1.ogg",
     "sound_splash_2": "sound/ogg/splash_2.ogg",
     "sound_splash_3": "sound/ogg/splash_3.ogg",
+    "sound_squeeze_out_0": "sound/ogg/squeeze_out_0.ogg",
+    "sound_squeeze_out_1": "sound/ogg/squeeze_out_1.ogg",
+    "sound_squeeze_out_2": "sound/ogg/squeeze_out_2.ogg",
+    "sound_squeezes_0": "sound/ogg/squeezes_0.ogg",
     "sound_static_0": "sound/ogg/static_0.ogg",
     "sound_static_1": "sound/ogg/static_1.ogg",
     "sound_static_2": "sound/ogg/static_2.ogg",
@@ -2075,7 +2079,8 @@
     "heard-old": [
       "sound_elder_",
       "sound_piping",
-      "sound_shed_"
+      "sound_shed_",
+      "sound_squeeze"
     ],
     "heard-it": [
       "sound_it_",
