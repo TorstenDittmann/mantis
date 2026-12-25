@@ -19,6 +19,12 @@ internal static class Lines09
         Snow = Of("c09.snow", ("dyer", "[softly] It's snowing in the pictures.")),
         Down = Of("c09.down", ("dyer", "They didn't die out. They moved."), ("danforth", "Where to?"), ("dyer", "Down. There's a sea.")),
         /// <summary>A tin from the camp stands in a dish of stone, where nobody of the camp has ever been.</summary>
+        Dots = Of("c09.dots", ("danforth", "Two dots, over that one. Three over this."), ("dyer", "They've numbered the doors."), ("danforth", "Then we want three.")),
+        Went = Of("c09.went", ("danforth", "[whispering] Something went past. There."), ("dyer", "[whispering] Which way?"), ("danforth", "[whispering] Ours.")),
+        Fell = Of("c09.fell", ("danforth", "[shouting] Professor! Are you hurt?"), ("dyer", "[in pain] No. Go round. Follow the threes!")) with { Loud = true },
+        /// <summary>He has fallen into a room below, and is alone with five of them.</summary>
+        Alone = Of("c09.alone", ("dyer", "[hardly a breath] That's my paper.")),
+        Counted = Of("c09.counted", ("danforth", "That's our paper."), ("dyer", "I left it behind us."), ("danforth", "[very quietly] They've counted it.")),
         Shelf = Of("c09.shelf", ("danforth", "That's one of ours."), ("dyer", "Lake never came this far."), ("danforth", "[slowly] No. He didn't.")),
         Map = Of("c09.map", ("danforth", "That's us. That's the tunnel."), ("dyer", "Copy it.")),
         Abyss = Of("c09.abyss", ("dyer", "A mile, and steep."), ("danforth", "We've light for four hours."), ("dyer", "One torch at a time, then."), ("danforth", "You're not going to say we should turn back?"), ("dyer", "Are you?"));

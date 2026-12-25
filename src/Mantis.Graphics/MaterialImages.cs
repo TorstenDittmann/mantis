@@ -33,7 +33,29 @@ public partial class GpuHost
     // Streamed levels belong to a detail and go with it.
     private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain, ulong Revision = 0, bool Streamed = false);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
-    private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, PreparedTexture>? _refinements;
+    // The sharper form of a preview. Levels stays once the image left memory for the GPU.
+    private sealed record Refinement(PreparedTexture? Image, int Levels);
+    private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, Refinement>? _refinements;
+    private readonly List<Atlas> _lostRefinements = [];
+
+    /// <summary>
+    /// Keep the levels from <see cref="RefineImage"/> only until they are on the GPU. A texture that leaves the GPU then
+    /// comes back as its preview, and <see cref="TakeLostRefinements"/> names it so that the host can refine it again.
+    /// Pages set it, because their memory is small and the browser's cache still has the file.
+    /// </summary>
+    public bool ReleaseRefinements { get; set; }
+
+    /// <summary>Whether <see cref="TakeLostRefinements"/> has something to say.</summary>
+    public bool LostRefinements => _lostRefinements.Count != 0;
+
+    /// <summary>The images that show their preview again since the last call. See <see cref="ReleaseRefinements"/>.</summary>
+    public IReadOnlyList<Atlas> TakeLostRefinements()
+    {
+        if (_lostRefinements.Count == 0) return [];
+        Atlas[] lost = [.. _lostRefinements];
+        _lostRefinements.Clear();
+        return lost;
+    }
 
     /// <summary>
     /// Between submissions, add higher mips to a material on this renderer only.
@@ -44,7 +66,8 @@ public partial class GpuHost
         var preview = image.Prepared ?? throw new ArgumentException("Expected a prepared image.", nameof(image));
         var details = _refinements ??= new();
         if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
-        details.AddOrUpdate(image, preview.RestoreLevels(format, width, height, prefix));
+        var sharper = preview.RestoreLevels(format, width, height, prefix);
+        details.AddOrUpdate(image, new(sharper, sharper.Levels));
         // Cached sun depth holds cutouts drawn with the preview's alpha.
         if (preview.Role != TextureRole.Color) return;
         _staticValid = 0;
@@ -58,6 +81,7 @@ public partial class GpuHost
     public void ContinueFrom(GpuHost previous)
     {
         _refinements = previous._refinements;
+        ReleaseRefinements = previous.ReleaseRefinements;
         Resolution = previous.Resolution;
         UploadCacheLimit = previous.UploadCacheLimit;
         KeepPixels = previous.KeepPixels;
@@ -151,9 +175,19 @@ public partial class GpuHost
             }
             if (image.Prepared is { } prepared)
             {
+                int wanted = prepared.Levels;
                 if (_refinements != null && _refinements.TryGetValue(image, out var refined))
-                    prepared = refined;
-                if (!_images.TryGetValue(key, out var resident) || (resident.Streamed ? !HoldsImage(key) : resident.Levels != prepared.Levels))
+                {
+                    if (refined.Image is { } sharper) (prepared, wanted) = (sharper, sharper.Levels);
+                    else if (_images.TryGetValue(key, out var held) && held.Levels == refined.Levels) wanted = refined.Levels;
+                    else
+                    {
+                        // Its levels went to a texture that is gone.
+                        _refinements.Remove(image);
+                        _lostRefinements.Add(image);
+                    }
+                }
+                if (!_images.TryGetValue(key, out var resident) || (resident.Streamed ? !HoldsImage(key) : resident.Levels != wanted))
                 {
                     if (BorrowImage(key, prepared.Levels, exact: true) is { } lent)
                     {
@@ -218,6 +252,21 @@ public partial class GpuHost
             }
             MaterialBytes += texture.Bytes;
         }
+    }
+
+    // Called once the new images are in the command buffer, which copied their levels.
+    private void LetRefinementsGo()
+    {
+        if (!ReleaseRefinements || _refinements == null) return;
+        foreach (var key in _newImages)
+        {
+            if (!_refinements.TryGetValue(key.Image, out var refined) || refined.Image == null) continue;
+            if (_images[key].Levels != refined.Levels) continue;
+            _refinements.AddOrUpdate(key.Image, refined with { Image = null });
+        }
+        foreach (var key in _newImages)
+            if (_refinements.TryGetValue(key.Image, out var gone) && gone.Image == null && _images[key] is { Chain: not null } texture)
+                _images[key] = texture with { Chain = null };
     }
 
     /// <summary>Encoding of prepared material images on this device: BC, ASTC or RGBA8 when neither is supported.</summary>

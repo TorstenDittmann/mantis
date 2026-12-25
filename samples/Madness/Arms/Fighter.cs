@@ -73,6 +73,7 @@ internal sealed class Fighter(Being me, Style style)
     // ---- Orders of the one who wrote the chapter
 
     /// <summary>Stay within some metres of a place.</summary>
+    private Vector3 _stood; private int _stuck; private long _back;
     public Fighter Lair(Vector3 at, float reach) { (_lair, _leash) = (at, reach); return this; }
     /// <summary>Watch and do nothing until it is let go.</summary>
     public Fighter Wait(bool waits) { _wait = waits; if (waits) Be(Mood.Wait); else if (_mood == Mood.Wait) Be(Mood.Stalk); return this; }
@@ -187,6 +188,8 @@ internal sealed class Fighter(Being me, Style style)
         // Just beyond what one can see, around to where the player does not look.
         float ring = Math.Clamp(fray.View * 1.08f, Style.Apart * .7f, Style.Apart * 1.7f); double yaw = world.Hero.Yaw, mineAt = Math.Atan2(-way.X, way.Z), turn = mineAt - yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; if (Math.Abs(turn) > .4) _side = turn > 0 ? 1 : -1;
         double goal = mineAt + (Math.Abs(turn) < 2.5 ? _side * .5 : 0); var spot = at + Scale(Direction(goal, 0), ring); if (_lair is { } lair) { var off = spot - lair; off.Y = 0; if (Length(off) > _leash) spot = lair + Shorten(off, _leash); }
+        // Whoever runs against a wall for a second goes back towards the open middle of its lair and comes another way.
+        if (_lair is { } open) { if (_since % 30 == 0) { _stuck = Length(Me.Feet - _stood) < .25f && _flick == 0 && far > 4 ? _stuck + 1 : 0; _stood = Me.Feet; if (_stuck >= 2) (_stuck, _back, _side) = (0, world.Tick + 100, -_side); } if (_back > world.Tick) spot = open; }
         var to = spot - Me.Feet; to.Y = 0; float left = Length(to); bool seen = far < fray.View && fray.Faces(Me.Feet, .8f);
         // It stops now and then, listens, and shows itself for a moment.
         if (_flick > 0) { _flick--; Me.Look(way); Walk(world, default, 0); if (_flick == 0 && fray.Dice.Chance(.35f)) Call(world); return; }
@@ -378,8 +381,8 @@ internal sealed class Fighter(Being me, Style style)
         if (found == null) return; _stick = found; _picks = 0; _wary = world.Fray.Blasts > 0; world.Fray.Done(this, .4f); Be(Mood.Fuse); world.Say("piping", Me.Head, default, _wary ? 1 : .5f, Me.Id, Style.Name);
     }
     private bool Minded(World world, Missile it) { foreach (var being in world.Beings) if (being != Me && being.Foe && !being.Dead && being.Fight._mood == Mood.Fuse && being.Fight._stick == it && being.Fight._wary && world.Fray.Blasts > 0 && !being.Fight.Late(world)) return true; return false; }
-    // Whether it cannot be there, pick it up and leave the player a chance to run.
-    private bool Late(World world) => _stick is { } it && _picks == 0 && it.Left < Length((it.At - Me.Feet) with { Y = 0 }) / (Style.Run * 1.3f) * 60 + Picking + Away * world.Fray.Patience;
+    // Whether it cannot be there, pick it up and leave the player a chance to run. They dare it once in a while, not with every stick.
+    private bool Late(World world) => _stick is { } it && _picks == 0 && (world.Tick < world.Fray.Returned || it.Left < Length((it.At - Me.Feet) with { Y = 0 }) / (Style.Run * 1.3f) * 60 + Picking + Away * world.Fray.Patience);
     private const int Picking = 16, Away = 58;
     private void Mind(World world, Vector3 way, float far)
     {
@@ -390,7 +393,7 @@ internal sealed class Fighter(Being me, Style style)
         if (_picks == 0 && left > 1.15f) { Walk(world, Scale(to, 1 / left), Style.Run * 1.3f); return; }
         Reach = it.At; Walk(world, default, 0); if (_picks++ == 0) world.Say("grip", it.At, default, 1, Me.Id, "dynamite"); Me.Look(way, .3); if (_picks < Picking) return;
         // A little short, so that it rolls to the feet of the one who threw it.
-        var from = Me.Feet + new Vector3(0, Me.Tall * .8f, 0); var aim = world.Hero.Feet + new Vector3(0, .3f, 0) - from; float t = Math.Clamp(Length(aim) / 15, .35f, 1.1f); world.Fray.Missiles.Remove(it); world.Say("hurl", from, aim, 1, Me.Id, "dynamite"); world.Fray.Send("dynamite", from, Scale(aim, .92f / t) + new Vector3(0, 4.9f * t, 0), Me.Id, it.Left);
+        var from = Me.Feet + new Vector3(0, Me.Tall * .8f, 0); var aim = world.Hero.Feet + new Vector3(0, .3f, 0) - from; float t = Math.Clamp(Length(aim) / 15, .35f, 1.1f); world.Fray.Missiles.Remove(it); world.Say("hurl", from, aim, 1, Me.Id, "dynamite"); world.Fray.Returned = world.Tick + 480; world.Fray.Send("dynamite", from, Scale(aim, .92f / t) + new Vector3(0, 4.9f * t, 0), Me.Id, it.Left);
         _stick = null; _picks = 0; Be(Mood.Stalk); _calm = 70;
     }
 
@@ -417,6 +420,8 @@ internal sealed class Fighter(Being me, Style style)
             }
             way = pick;
         }
+        // Two of them never stand in one place.
+        foreach (var other in world.Beings) { if (other == Me || !other.Foe || other.Dead) continue; var off = Me.Feet - other.Feet; if (MathF.Abs(off.Y) > 1.5f) continue; off.Y = 0; float room = (Me.Girth + other.Girth) * 1.05f, apart = Length(off); if (apart >= room) continue; if (apart < .02f) (off, apart) = (string.CompareOrdinal(Me.Id, other.Id) < 0 ? Vector3.UnitX : -Vector3.UnitX, 1); _pushed += new Vector2(off.X, off.Z) * ((room - MathF.Min(room, apart)) * .5f / apart + .02f); }
         if (Dazzled > 0) pace *= .5f; if (Me.Harms.GetValueOrDefault("foot") > 1) pace *= .75f; var before = body.Feet; body.Move(new(new(way.X * pace + _pushed.X, way.Z * pace + _pushed.Y))); var moved = body.Feet - before; moved.Y = 0; _blocked = pace > 1 && Length(moved) < pace * World.Dt * .35f ? _blocked + 1 : Math.Max(0, _blocked - 2); Me.Step(body.Feet, Length(moved) / World.Dt); if (Me.Speed > .4f && _mood is Mood.Stalk or Mood.Flee or Mood.Close) Me.Look(moved, .1);
     }
     private Vector3[] _route = []; private int _shielded, _passed, _blocked, _asked, _tries; private float _nearer; private Vector3 _goal;

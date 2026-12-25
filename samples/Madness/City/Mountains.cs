@@ -113,7 +113,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         Prepare(); _left = 1; Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) foreach (float _ in Cast()) { } scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
         // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
-        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f * MathF.Min(1, clear * 1.6f), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
+        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = MathF.Max(1e-6f, .006f * MathF.Min(1, clear * 1.6f) * Range.Smooth(.05f, .2f, world.Air.Cloud)), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
     }
     // Let go of what lies far behind.

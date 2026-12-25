@@ -358,6 +358,7 @@ public partial class GpuHost
         // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
         foreach (var key in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
+        LetRefinementsGo();
         FinishAreaImages(commands);
         PatchMips(commands);
 

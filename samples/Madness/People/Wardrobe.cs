@@ -124,14 +124,23 @@ internal static class Wardrobe
         int[] joints = [.. used]; var place = new int[Rest.Length]; for (int i = 0; i < joints.Length; i++) place[joints[i]] = i;
         return new(name, mesh, joints, [.. joints.Select(j => Undo(Bind[j]))], [.. weights.Select(w => new SkinWeights(place[w.A], place[w.B], place[w.C], place[w.D], w.Weights))], shapes);
     }
+    private const float Chest = 1.43f;
     /// <summary>What a man sees of himself when he looks down: his clothes without the hood, the shoulders and the arms.</summary>
     public static SkinnedModel Below(string id)
     {
         if (Heads.TryGetValue(id + ":below", out var known)) return known; string[] gone = ["upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "neck", "head"]; var parts = new List<SkinPart>();
-        foreach (var part in (SkinPart[])[Cut(id, 0).Parts.First(p => p.Name == "cloth"), .. Cut(id, 1).Parts.Where(p => p.Name == "fur")])
+        foreach (var part in (SkinPart[])[Cut(id, Closest).Parts.First(p => p.Name == "cloth"), .. Cut(id, 1).Parts.Where(p => p.Name == "fur")])
         {
-            bool[] off = [.. part.Influences.Select((w, i) => part.Mesh.Vertices[i].Position.Y > 1.47f || gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var keep = new List<uint>(); var all = part.Mesh.Indices!; for (int i = 0; i < all.Length; i += 3) if (!off[all[i]] && !off[all[i + 1]] && !off[all[i + 2]]) keep.AddRange([all[i], all[i + 1], all[i + 2]]);
-            if (keep.Count > 0) parts.Add(new(part.Name, new Mesh(part.Mesh.Vertices, [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))]));
+            // Cut straight across the chest, so that the edge is one line, and leave out the arms.
+            bool[] arm = [.. part.Influences.Select(w => gone.Any(Rest[part.Palette[w.A]].Name.StartsWith))]; var made = new List<Vertex>(part.Mesh.Vertices); var weigh = new List<SkinWeights>(part.Influences.Select((w, i) => Calm(part, w, part.Mesh.Vertices[i].Position.Y))); var keep = new List<uint>(); var all = part.Mesh.Indices!;
+            uint Edge(uint low, uint high) { var (p, q) = (made[(int)low], made[(int)high]); float t = (Chest - p.Position.Y) / (q.Position.Y - p.Position.Y); made.Add(p with { Position = Vector3.Lerp(p.Position, q.Position, t), Normal = Vector3.Normalize(Vector3.Lerp(p.Normal, q.Normal, t)), Color = Vector4.Lerp(p.Color, q.Color, t), UV = Vector2.Lerp(p.UV, q.UV, t) }); weigh.Add(weigh[(int)low]); return (uint)made.Count - 1; }
+            for (int i = 0; i < all.Length; i += 3)
+            {
+                uint x = all[i], y = all[i + 1], z = all[i + 2]; if (arm[x] || arm[y] || arm[z]) continue; bool X = made[(int)x].Position.Y < Chest, Y = made[(int)y].Position.Y < Chest, Z = made[(int)z].Position.Y < Chest; int below = (X ? 1 : 0) + (Y ? 1 : 0) + (Z ? 1 : 0); if (below == 0) continue; if (below == 3) { keep.AddRange([x, y, z]); continue; }
+                // Turn it until the corner that is alone on its side comes first.
+                while (X == Y || X == Z) { (x, y, z) = (y, z, x); (X, Y, Z) = (Y, Z, X); } if (X) keep.AddRange([x, Edge(x, y), Edge(x, z)]); else { uint one = Edge(y, x), two = Edge(z, x); keep.AddRange([one, y, z, one, z, two]); }
+            }
+            if (keep.Count > 0) parts.Add(new(part.Name, new Mesh([.. made], [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. weigh]));
         }
         return Heads[id + ":below"] = new([.. parts], Rest, []);
         // Close below the belt a raised thigh folds the coat over itself, and from above one would look into the fold. There it stays with the hips.
@@ -363,6 +372,9 @@ internal static class Wardrobe
         }
         return strands;
     }
+
+    /// <summary>How closely a man is seen at most. A page has 2 GB for everything, and the single hairs of five men would take a quarter of that.</summary>
+    public static readonly int Closest = OperatingSystem.IsBrowser() || Environment.GetEnvironmentVariable("MAD_LIGHT") != null ? 1 : 0;
 
     /// <summary>A man's model near (0), across a table (1), from some metres away (2) and far away (3).</summary>
     public static SkinnedModel Cut(string id, int hairs)

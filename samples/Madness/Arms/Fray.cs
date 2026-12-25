@@ -78,6 +78,8 @@ internal sealed class Fray
     public Missile? Star { get; private set; }
     /// <summary>How many explosions there were. Before the first one nobody down here knows what a hissing stick is.</summary>
     public int Blasts { get; private set; }
+    /// <summary>Until when none of them picks up another stick.</summary>
+    public long Returned { get; set; }
     public float Lit { get; private set; }
     public int Stars { get; private set; }
     /// <summary>Seconds that a star burns.</summary>
@@ -96,7 +98,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars, Blasts) = (null, 0, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); Returned = 0; (Star, Lit, Stars, Blasts) = (null, 0, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
