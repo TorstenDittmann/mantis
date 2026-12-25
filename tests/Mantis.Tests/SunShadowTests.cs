@@ -174,6 +174,61 @@ public sealed class SunShadowTests
         Assert.All(kept, k => Assert.True(k > 100, $"kept {string.Join(",", kept)}"));
     }
 
+    // Frames in which each map is fitted again, for a first-person view with a near plane at the gun and a far horizon.
+    private static int[] Refits(int frames, Func<int, (Vector3 Eye, Vector3 Look, float FieldOfView)> view)
+    {
+        var settings = new SunShadows();
+        var refits = new int[settings.Cascades];
+        ShadowCascade[]? held = null;
+        for (int frame = 0; frame < frames; frame++)
+        {
+            var (eye, look, fieldOfView) = view(frame);
+            var camera = new CameraPose(eye, eye + look, fieldOfView).ViewProjection(16f / 9, .035f, 1000);
+            var next = new ShadowCascade[settings.Cascades];
+            SunCascades.Fit(camera, eye, Sunset, settings, next, held);
+            var fresh = Fit(camera, eye, settings);
+            for (int i = 0; i < next.Length; i++)
+            {
+                if (held != null && next[i].ViewProjection != held[i].ViewProjection) refits[i]++;
+                // The slice's corners from the pose itself, because a float inverse of this projection is off by decimeters.
+                var forward = Vector3.Normalize(look);
+                var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
+                var up = Vector3.Cross(right, forward) * MathF.Tan(fieldOfView / 2);
+                float slice = 0;
+                foreach (float depth in new[] { next[i].Near, next[i].Far })
+                    slice = MathF.Max(slice, Vector3.Distance(eye + depth * (forward + up + right * up.Length() * 16 / 9), next[i].Center));
+                var center = Vector4.Transform(new Vector4(next[i].Center, 1), next[i].ViewProjection);
+                Assert.InRange(MathF.Max(MathF.Abs(center.X), MathF.Abs(center.Y)), 0, 1 - slice / next[i].Radius + 1e-4f);
+                Assert.InRange(center.Z * next[i].DepthRange, settings.CasterReach + slice - 1e-2f, next[i].DepthRange - slice + 1e-2f);
+                // A kept map is at most this much coarser than a fresh one.
+                Assert.InRange(next[i].Texel / fresh[i].Texel, 0, 1 / .85f + 1e-4f);
+            }
+            held = next;
+        }
+        return refits;
+    }
+
+    [Fact]
+    public void MapsHoldForAFirstPersonViewFarFromTheOrigin()
+    {
+        var start = new Vector3(431, 12, -687);
+        // Look around on the spot, then walk at four meters a second.
+        var turning = Refits(240, i => (start, new(MathF.Sin(i * .005f), -.1f, -MathF.Cos(i * .005f)), 1.2f));
+        var walking = Refits(240, i => (start + new Vector3(i * .02f, 0, i * -.06f), new(.3f, -.1f, -1), 1.2f));
+        // The first map is 40 cm around. It moves often, but not every frame.
+        Assert.True(turning[3] <= 12 && turning[2] <= 24, $"turning refits {string.Join(", ", turning)}");
+        Assert.True(walking[3] <= 6 && walking[2] <= 12, $"walking refits {string.Join(", ", walking)}");
+    }
+
+    [Fact]
+    public void MapsHoldWhileTheViewZooms()
+    {
+        var eye = new Vector3(43, 2, -68);
+        // Aim: from 70 to 50 degrees and back within half a second each way.
+        var zooming = Refits(60, i => (eye, new(.3f, -.1f, -1), float.Lerp(1.22f, .87f, 1 - MathF.Abs(i - 30) / 30f)));
+        Assert.All(zooming, count => Assert.InRange(count, 0, 8));
+    }
+
     [Fact]
     public void AnotherSunOrNoMarginRefitsEveryMap()
     {
@@ -201,6 +256,23 @@ public sealed class SunShadowTests
         scene.Lighting = scene.Lighting.Value with { SunExposure = new(noon, 1) };
         var turned = scene.FitSunCascades(moved).ToArray();
         Assert.Equal(Fit(moved, eye, settings, noon)[3].ViewProjection, turned[3].ViewProjection);
+    }
+
+    [Fact]
+    public void AViewOfAnotherShapeRefitsLikeANewOneAndAZoomDoesNot()
+    {
+        Vector3 eye = new(300, 2, 400), ahead = eye + new Vector3(.3f, -.1f, 1);
+        var scene = new Scene { SunShadows = new(), Lighting = new Lighting { EyeTime = new(eye, 0), SunExposure = new(Sunset, 1) } };
+        Matrix4x4 View(int width, int height, float fieldOfView = 1) =>
+            new CameraPose(eye, ahead, fieldOfView).ViewProjection(width / (float)height, .035f, 1000);
+        var pane = scene.FitSunCascades(View(160, 91)).ToArray();
+        // A player's pane grows from a quarter to the whole window, whose shape is almost the same.
+        var whole = scene.FitSunCascades(View(321, 181)).ToArray();
+        Assert.Equal(Fit(View(321, 181), eye, scene.SunShadows), whole);
+        Assert.NotEqual(pane[3].ViewProjection, whole[3].ViewProjection);
+        // The same shape at another size, turned and zoomed a little.
+        ahead = eye + new Vector3(.32f, -.1f, 1);
+        Assert.Equal(whole[3].ViewProjection, scene.FitSunCascades(View(642, 362, .99f)).ToArray()[3].ViewProjection);
     }
 
     [Fact]

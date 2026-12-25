@@ -25,7 +25,7 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
     vec4 drawScatter;
     vec4 drawFiber;
-    // The layers of the draw, for LocalLight.Layers, and 1 for Batch.FirstPerson.
+    // The layers of the draw, for LocalLight.Layers, 1 for Batch.FirstPerson, and 1 without Batch.ReceiveSunShadow.
     vec4 drawLayers;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
@@ -176,10 +176,10 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches WeatherBuffer.Snow: first texel, spacing and texels per side of the tracks in snow, then the snow renewed
     // so far, their first column in localLightData, the thickness of a full cover and whether there are tracks.
     vec4 snowTracks[2];
-    // Matches LiveReflection.Write: the number of live reflections and the frame of temporal anti-aliasing from 1, or 0
-    // without it, then for each its center and blend, its extents and intensity, and its first texel in the environment
-    // atlas and face size.
-    vec4 liveProbes[13];
+    // Matches LiveReflection.Write: the number of live reflections, then for each its center and blend, its extents and
+    // intensity, and its first texel in the environment atlas, size and 1 for the mirror of a floor. The last three
+    // turn a point into its place in the camera's picture.
+    vec4 liveProbes[16];
 };
 #ifdef IMPOSTOR
 // impostor.vert places a card, and impostor.glsl finds the mesh behind each of its pixels.
@@ -427,6 +427,9 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 // occlusion that depth and normal biases remove where objects touch other surfaces.
 float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float reach = cascadeSettings.z;
+    // Leaves and cloth this close to a translucent surface let the light pass, on either side of it. Overlapping leaf cards
+    // would otherwise draw black edges on each other.
+    if (drawThin.w >= reach) return 1.;
     // Batch.FirstPerson draws hold their own depth, and the world behind them does not touch them.
     if (NO_CONTACT_SHADOWS || reach <= 0. || drawLayers.y > .5 || dot(n, l) <= 0.) return 1.;
     // A short ray can stay inside the receiver's own depth texel for every tap.
@@ -452,6 +455,7 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
     vec4 start = origin + cameraViewProjection * vec4(plane * (.02 * reach), 0.);
     for (int k = 1; k <= 8; k++) {
         float t = float(k) / 8.;
+        if (t * reach <= drawThin.w) continue;
         vec4 clip = start + delta * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
@@ -585,6 +589,7 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
     vec3 l = unitOr(sun.xyz, vec3(0.));
     float clouds = cloudShadow(world, l, cloudLayer, cloudMap);
     clouds *= smokeSun(world + smokeBall.xyz + smokeBall.w * l);
+    if (drawLayers.z > .5) return clouds;
     if (NO_CASCADES || cascadeView.w < .5) {
 #ifndef MAPPED
         // Only a single sun map uses this projection. Mapped vertices keep their
@@ -1424,31 +1429,58 @@ vec4 liveTexel(vec4 area, vec3 d, int level) {
     return textureLod(environmentMap, (area.xy + vec2(at.x, at.y + firstRow)) / vec2(textureSize(environmentMap, 0)), 0.);
 }
 
+// The same for the mirror of a floor, which has one picture. The spot runs from -1 to 1, right and up.
+vec4 mirrorTexel(vec4 area, vec2 spot, int level) {
+    float side = area.z * exp2(-float(level)), firstRow = 2. * (area.z - side + float(level));
+    vec2 at = clamp(vec2(.5, -.5) * spot + .5, 0., 1.) * side + 1.;
+    return textureLod(environmentMap, (area.xy + vec2(at.x, at.y + firstRow)) / vec2(textureSize(environmentMap, 0)), 0.);
+}
+
+// How much of the reflection here comes from the mirror of a floor, which knows more than the picture on the screen.
+float mirrorShare = 0.;
+
 // Radiance weighted by how far the live reflections apply here. The mirror ray is followed through the distances
 // that the probe saw, so a car is reflected where it stands and not on the walls of a box.
 vec4 liveReflection(vec3 n, vec3 r, float roughness) {
     vec4 liveSum = vec4(0.);
     if (NO_LIVE_REFLECTIONS) return liveSum;
     int count = int(liveProbes[0].x);
-    // The texels of a probe are much larger than pixels. Rays that differ by about a texel from frame to frame let
-    // temporal anti-aliasing smooth the edges in the picture.
-    vec3 shake = vec3(0.);
-    if (liveProbes[0].y > .5) {
-        float early = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * liveProbes[0].y, vec2(.06711056, .00583715))));
-        shake = fract(early + vec3(0., .754877666, .569840291) * liveProbes[0].y) * 2. - 1.;
-    }
-    vec3 mirrored = r;
     for (int i = 0; i < 4; i++) {
         if (i >= count || liveSum.a >= 1.) break;
         vec4 shape = liveProbes[1 + 3 * i], size = liveProbes[2 + 3 * i], area = liveProbes[3 + 3 * i];
         vec3 inside = size.xyz - abs(world - shape.xyz);
-        float margin = min(inside.x, min(inside.y, inside.z));
-        if (margin <= 0.) continue;
+        // The box of a floor is thin, so it blends to its sides only.
+        float margin = min(inside.x, inside.z);
+        if (area.w < .5) margin = min(margin, inside.y);
+        if (min(margin, inside.y) <= 0.) continue;
         float w = min(shape.w > 0. ? min(margin / shape.w, 1.) : 1., 1. - liveSum.a);
+        if (area.w > .5) {
+            // Only what faces up reflects it.
+            w *= smoothstep(.9, .97, n.y);
+            if (w <= 0.) continue;
+            float eyeDepth = dot(liveProbes[15], vec4(world, 1.)), eyeDistance = distance(camera.xyz, world), rayRun = 0.;
+            vec2 spot = vec2(dot(liveProbes[13], vec4(world, 1.)), dot(liveProbes[14], vec4(world, 1.))) / eyeDepth;
+            // On a floor without waves the picture lies right here. Where the surface tilts, the distance of what is
+            // reflected tells how far beside.
+            for (int k = 0; k < 2; k++) {
+                rayRun = clamp(eyeDistance * (1. / max(mirrorTexel(area, spot, 0).a * eyeDepth, 1e-4) - 1.), 0., 500.);
+                vec4 seenAt = vec4(world + rayRun * r, 1.);
+                seenAt.y = 2. * world.y - seenAt.y;
+                spot = vec2(dot(liveProbes[13], seenAt), dot(liveProbes[14], seenAt)) / max(dot(liveProbes[15], seenAt), 1e-3);
+            }
+            // How many texels the surface spreads the light over, seen from here. The first blurred picture spreads it
+            // over 1.8 and each further one over twice as many. Between two, squares of widths add up.
+            // The least roughness that surfaces get stands for a polished one, which spreads nothing.
+            float spread = .5 * area.z * max(roughness * roughness - .002025, 0.) * rayRun / (eyeDistance + rayRun) * length(liveProbes[14].xyz) / 1.8;
+            float level = spread < 1. ? spread * spread : min(1. + log2(spread), log2(area.z) - 3.);
+            if (level > 1.) level = floor(level) + (exp2(2. * fract(level)) - 1.) / 3.;
+            vec3 light = mix(mirrorTexel(area, spot, int(floor(level))).rgb, mirrorTexel(area, spot, int(ceil(level))).rgb, fract(level));
+            liveSum += vec4(light * size.w, 1.) * w;
+            mirrorShare += w;
+            continue;
+        }
         vec3 from = world - shape.xyz;
         vec3 start = from + n * (.02 + .01 * length(from));
-        r = mirrored + shake * 1.5 / area.z;
-        r = normalize(r + n * max(min(dot(mirrored, n), .002) - dot(r, n), 0.));
         // Seen from the probe, the ray runs along an arc from its start to its direction. Steps are at most 1/14 along
         // that arc, however far away things are, and shorter where the ray comes close to what the probe sees. Otherwise
         // a ray could enter a car just below its roof and be past it at the next step.
@@ -1581,6 +1613,7 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
         irradianceOverPi = mix(irradianceOverPi, baked.rgb, baked.a);
     }
     vec4 liveLight = liveReflection(n, r, roughness);
+    traced.a *= 1. - mirrorShare;
     prefiltered = mix(prefiltered * (1. - liveLight.a) + liveLight.rgb, traced.rgb, traced.a);
 
     // Split sum: F = F0 * A + B from the (NdotV, roughness) LUT.

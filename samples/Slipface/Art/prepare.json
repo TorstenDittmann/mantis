@@ -1,0 +1,18 @@
+{
+  "surfaces": {
+    "ground": { "source": "ground.glsl", "textures": { "weights": "2d", "sand": "color", "crust": "color", "mire": "color" } },
+    "land": { "source": "land.glsl", "vertex": "recede.glsl", "parameters": { "recede": [150, 200] } },
+    "stuff": { "source": "stuff.glsl", "parameters": { "look": [1, 0.5, 0.8, 0], "wear": [0, 0, 0, 0] }, "textures": { "grain": "color" } },
+    "stone": { "source": "stone.glsl" },
+    "scarf": { "source": "scarf.glsl", "vertex": "flutter.glsl" },
+    "tread": { "source": "tread.glsl", "vertex": "lay.glsl" },
+    "puff": { "source": "puff.glsl", "vertex": "face.glsl" },
+    "flake": { "source": "flake.glsl", "vertex": "drift.glsl" }
+  },
+  "globals": {
+    "rock": "color", "firn": "color",
+    "sunward": [0, 1, 0, 0], "blown": [0, 0, 0, 0], "breeze": [0, 0, 1, 0], "plumb": [0, 1, 0, 0], "soil": [0, 0, 0, 0], "heart": [0, 0, 0, 0], "cold": [0, 1, 0, 0]
+  },
+  "fonts": { "ui": "ui.ttf" },
+  "license": "Original surface functions by the Mantis authors, MIT. Barlow Condensed, SIL Open Font License 1.1"
+}

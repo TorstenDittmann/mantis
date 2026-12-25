@@ -131,6 +131,10 @@ return await Check.Run(() =>
     Diagnostic("dotnet.missing", ("PATH", probe));
     Check.That(Directory.EnumerateFileSystemEntries(probe).SequenceEqual([Path.Combine(probe, "Game.csproj")]), "the probe changed the project");
 
+    // The guides and examples travel inside the tool. No checkout is near.
+    Check.That(Mantis(work, "docs", "search", "climb a ledge", "--json")["found"]!.AsArray().Any(f => ((string)f!["topic"]!).StartsWith("physics#")), "docs search");
+    Check.That(((string)Mantis(work, "docs", "example-walk", "--json")["text"]!).Contains("ProjectGame : CommandGame"), "docs example-walk");
+
     var created = Mantis(work, "new", project);
     Check.That(File.ReadAllText(Path.Combine(project, "AGENTS.md")).Contains("mantis doctor"), "AGENTS.md");
     Check.That(JsonNode.DeepEquals(Mantis(project, "doctor", "--json")["project"], JsonNode.Parse("""{"selection": "current", "found": true}""")),
@@ -224,6 +228,11 @@ return await Check.Run(() =>
             Check.That(new FileInfo(Path.Combine(notices, name)).Length > 0, name);
         Console.WriteLine($"Verified {target} export and license notices.");
     }
+    // The other starting points come with the package too.
+    var base3d = Path.Combine(work, "Third Person");
+    Mantis(work, "new", base3d, "--template", "third-person");
+    var finished = Mantis(base3d, "run", "--verify", "--expect-complete");
+    Check.That((bool)finished["succeeded"]!, finished);
     return Task.CompletedTask;
 });
 

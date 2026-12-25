@@ -119,8 +119,8 @@ public partial class GpuHost
     private void DrawCascades(nint commands, Scene scene)
     {
         bool cached = PrepareStaticCascades(scene);
-        // Plan for something that starts to move, such as the first actor on a still stage.
-        if (_planMovers) _movingCasters = true;
+        // Plan for something that starts to move, such as the first actor on a still stage, and for a frame after it left.
+        if (_preparing) _movingCasters = _planMovers;
         // Layer zero is independent of the previous moving overlay. The single-layer path
         // instead restores static depth after any frame that had a moving overlay.
         MovingSunDepth = cached && LayeredSunDepth && _movingCasters;

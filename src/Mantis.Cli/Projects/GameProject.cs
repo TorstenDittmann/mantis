@@ -49,38 +49,48 @@ internal sealed partial class GameProject
         throw new ArgumentException("Set MANTIS_ROOT to the path of your Mantis checkout.");
     }
 
+    /// <summary>The starting points of <c>new --template NAME</c>, each a folder below templates.</summary>
+    internal static readonly string[] Templates = ["duck-rescue", "first-person", "third-person", "platformer", "top-down", "driving"];
+
     public static int New(string[] options, TextWriter output)
     {
-        if (options is not ([_] or [_, "--title", _]))
-            throw new ArgumentException("Expected new DIR [--title NAME].");
-        if (options[0].StartsWith('-')) throw new ArgumentException($"Unknown option '{options[0]}'. Expected new DIR [--title NAME].");
+        string usage = $"Expected new DIR [--template {string.Join('|', Templates)}] [--title NAME].";
+        if (options.Length is not (1 or 3 or 5)) throw new ArgumentException(usage);
+        if (options[0].StartsWith('-')) throw new ArgumentException($"Unknown option '{options[0]}'. {usage}");
+        string? template = null, named = null;
+        for (int i = 1; i < options.Length; i += 2)
+        {
+            if (options[i] == "--template" && template == null) template = options[i + 1];
+            else if (options[i] == "--title" && named == null) named = options[i + 1];
+            else throw new ArgumentException(usage);
+        }
+        template ??= Templates[0];
+        if (Array.IndexOf(Templates, template) < 0)
+            throw new ArgumentException($"There is no template '{template}'. Choose {string.Join(", ", Templates)}.");
         var dir = new DirectoryInfo(options[0]);
         if (dir.Exists || File.Exists(dir.FullName))
             throw new ArgumentException("Choose a new project directory.");
-        string title = options.Length == 3 ? options[2] : dir.Name;
+        string title = named ?? dir.Name;
         if (string.IsNullOrWhiteSpace(title) || title.Length > 80 || title.Any(char.IsControl))
             throw new ArgumentException("Expected a project title of 1 to 80 printable characters.");
         var root = FindEngine(dir.FullName);
-        var source = Path.Combine(root, "templates", "game");
-        // JSON escaping also gives a valid C# double-quoted string literal.
-        string entry = File.ReadAllText(Path.Combine(source, "Game.cs"))
-            .Replace("\"__TITLE__\"", JsonSerializer.Serialize(title), StringComparison.Ordinal);
         dir.Parent!.Create();
         string stage = Path.Combine(dir.Parent.FullName, Path.GetRandomFileName());
         Directory.CreateDirectory(stage);
         try
         {
-            foreach (var file in Directory.GetFiles(source, "*.cs"))
-                if (Path.GetFileName(file) != "Game.cs")
-                    File.Copy(file, Path.Combine(stage, Path.GetFileName(file)));
-            File.WriteAllText(Path.Combine(stage, "Game.cs"), entry);
-            File.Copy(Path.Combine(source, "Game.csproj"), Path.Combine(stage, "Game.csproj"));
-            Directory.CreateDirectory(Path.Combine(stage, "Assets"));
-            File.Copy(Path.Combine(source, "Assets", "manifest.json"), Path.Combine(stage, "Assets", "manifest.json"));
+            foreach (var (from, name) in TemplateFiles(Path.Combine(root, "templates"), template))
+            {
+                string to = Path.Combine(stage, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                // JSON escaping also gives a valid C# double-quoted string literal.
+                if (name == "Game.cs")
+                    File.WriteAllText(to, File.ReadAllText(from)
+                        .Replace("\"__TITLE__\"", JsonSerializer.Serialize(title), StringComparison.Ordinal)
+                        .Replace("__ID__", ProfileId(title), StringComparison.Ordinal));
+                else File.Copy(from, to);
+            }
             File.WriteAllText(Path.Combine(stage, ".gitignore"), "bin/\nobj/\nartifacts/\nMantis.local.props\n");
-            File.Copy(Path.Combine(source, "README.md"), Path.Combine(stage, "README.md"));
-            if (File.Exists(Path.Combine(source, "AGENTS.md")))
-                File.Copy(Path.Combine(source, "AGENTS.md"), Path.Combine(stage, "AGENTS.md"));
             if (root == InstalledSdk.Source)
                 root = Path.Combine(dir.FullName, Path.GetRelativePath(stage, InstalledSdk.Prepare(stage)));
             InstalledSdk.Hint(root).Save(Path.Combine(stage, "Mantis.local.props"));
@@ -90,8 +100,40 @@ internal sealed partial class GameProject
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, true);
         }
-        output.WriteLine(JsonSerializer.Serialize(new { title, directory = dir.FullName, entry = "Game.cs" }));
+        output.WriteLine(JsonSerializer.Serialize(new { title, template, directory = dir.FullName, entry = "Game.cs" }));
         return 0;
+    }
+
+    /// <summary>
+    /// What a new project gets, as source paths and names in the project: the template's own files, the project file and the
+    /// agent guide that all templates share, and the files of templates/shared that the template lists in kit.txt.
+    /// </summary>
+    internal static IEnumerable<(string From, string Name)> TemplateFiles(string templates, string template)
+    {
+        string game = Path.Combine(templates, "game"), own = template == Templates[0] ? game : Path.Combine(templates, template);
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (string name in (string[])["Game.csproj", "AGENTS.md", "Assets/manifest.json"])
+            if (File.Exists(Path.Combine(game, name))) files[name] = Path.Combine(game, name);
+        string kit = Path.Combine(own, "kit.txt");
+        if (File.Exists(kit))
+            foreach (string name in File.ReadLines(kit).Where(line => line.Length > 0))
+                files[name] = Path.Combine(templates, "shared", name);
+        foreach (string path in Directory.EnumerateFiles(own, "*", SearchOption.AllDirectories))
+        {
+            string name = Path.GetRelativePath(own, path).Replace('\\', '/');
+            // Someone may have built the template where it lies.
+            if (name.StartsWith("bin/", StringComparison.Ordinal) || name.StartsWith("obj/", StringComparison.Ordinal) || name is "kit.txt" or "Mantis.local.props") continue;
+            files[name] = path;
+        }
+        return files.Select(file => (file.Value, file.Key));
+    }
+
+    /// <summary>A name for the player's saved file that no other game on the machine or the web page has.</summary>
+    private static string ProfileId(string title)
+    {
+        string name = string.Concat(title.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Trim('-');
+        if (name.Length > 40) name = name[..40];
+        return $"{(name.Length == 0 ? "game" : name)}-{Guid.NewGuid().ToString("N")[..6]}";
     }
 
     public static int? Dispatch(ref string[] args, TextWriter output, TextWriter error, bool discover, CancellationToken token)
@@ -158,8 +200,9 @@ internal sealed partial class GameProject
         if (args is ["export", ..])
         {
             var export = ParseExport(args, aot);
-            AssetPrep.CheckExport(path, export.Platform, token);
-            Finishes.Ensure(path, export.Platform, token);
+            string assets = Phones.Is(export.Platform) ? "phone" : export.Platform;
+            AssetPrep.CheckExport(path, assets, token);
+            Finishes.Ensure(path, assets, token);
             int status = project.Invoke("headless", ["check"], TextWriter.Null, error, token);
             if (status != 0) return status;
             return project.Export(export, output, error, token);
@@ -172,6 +215,7 @@ internal sealed partial class GameProject
         {
             "benchmark" when args.Contains("--headless") => project.Invoke("headless", args, output, error, token),
             "bake" => project.Invoke("headless", [.. args, "--project-directory", path], output, error, token),
+            "playtest" => project.Playtest(args, output, error, token),
             "run" or "check" or "audit" or "pick" => project.Invoke("headless", args, output, error, token),
             "play" or "capture" or "sequence" or "benchmark" => project.Invoke("desktop", args, output, error, token),
             _ => throw new ArgumentException("Unknown project operation. See --help.")
@@ -230,7 +274,7 @@ internal sealed partial class GameProject
         bool? aot = Hosts.AotOption(ref args);
         var export = ParseExport(args, aot);
         if (export.Platform != "desktop")
-            throw new ArgumentException("A game-owned host exports to desktop only. Its loop runs on Mantis.Native.");
+            throw new ArgumentException("A game-owned host exports to desktop only. A phone needs a Game.csproj project. Its loop runs on Mantis.Native.");
         string source = FindEngine(path);
         using var lease = ProjectLease.Acquire(path, token);
         var project = new GameProject(path, source, owned);
@@ -266,7 +310,7 @@ internal sealed partial class GameProject
         string? project = null;
         foreach (string file in Directory.GetFiles(Path.Combine(_root, "templates", "hosts", target)))
         {
-            if (Path.GetExtension(file) is not (".csproj" or ".cs")) continue;
+            if (Path.GetExtension(file) is not (".csproj" or ".cs" or ".plist")) continue;
             string dest = Path.Combine(folder, Path.GetFileName(file));
             if (!File.Exists(dest) || File.ReadAllText(dest) != File.ReadAllText(file))
                 File.Copy(file, dest, overwrite: true);
