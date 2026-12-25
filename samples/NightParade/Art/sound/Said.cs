@@ -16,7 +16,7 @@ static class Said
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
                 x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "walker" => x.Speed(1.12).High(300), _ => x }; return new Stereo(x, x);
-            }, Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
+            }, who == "kappa" ? -17 : who == "miller" ? -20 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
 
@@ -47,5 +47,11 @@ static class Said
     }
 
     /// <summary>A throat that is never quite empty.</summary>
-    private static double[] Kappa(double[] x, Dice d) { double p = 0; for (int i = 0; i < x.Length; i++) { p += Tau * (23 + 6 * Sin(Tau * 1.3 * i / Dsp.Rate)) / Dsp.Rate; x[i] *= .8 + .2 * Sin(p); } return x.Bell(900, 1.1, 5).Bell(2300, 1.4, 3).High(180); }
+    private static double[] Kappa(double[] x, Dice d)
+    {
+        double p = 0; for (int i = 0; i < x.Length; i++) { p += Tau * (23 + 6 * Sin(Tau * 1.3 * i / Dsp.Rate)) / Dsp.Rate; x[i] *= .8 + .2 * Sin(p); } 
+        // What stands in the throat moves with the words, and only with them.
+        x = x.Speed(.94); var pond = Tapes.Mono(213566, 1.3 + d.Between(0, 4), x.Length / (double)Dsp.Rate * .7 + .1).Speed(.7).High(90).Low(2600).Even(); double e = 0; for (int i = 0; i < x.Length; i++) { e += (Abs(x[i]) - e) * (Abs(x[i]) > e ? .004 : .0003); if (i < pond.Length) x[i] += pond[i] * e * 1.1; }
+        return x.Bell(260, .9, 3).Bell(900, 1.1, 4).High(75).Low(6800);
+    }
 }

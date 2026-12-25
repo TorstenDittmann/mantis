@@ -103,8 +103,13 @@ internal static class FoxGate
         }
         c.Egg(0, V(0, .583f, .048f), V(.057f, .047f, .060f), .030f).Rod(0, V(0, .566f, .090f), V(0, .5500f, .196f), .0360f, .0160f, .92f, .024f).Egg(0, V(0, .5595f, .2080f), V(.0100f, .0075f, .0080f), .005f);
         // The tail stands up behind the back and ends in a point like a flame.
-        c.Rod(0, V(0, .050f, -.185f), V(0, .165f, -.245f), .030f, .056f, .85f, .03f).Rod(0, V(0, .165f, -.245f), V(0, .345f, -.232f), .056f, .062f, .80f, .03f).Rod(0, V(0, .345f, -.232f), V(0, .505f, -.170f), .060f, .030f, .78f, .03f).Rod(0, V(0, .505f, -.170f), V(0, .600f, -.176f), .029f, .004f, .8f, .02f);
-        for (int k = 0; k < 5; k++) foreach (int s in (int[])[-1, 1]) c.Cut(V(s * .050f, .13f + k * .075f, -.300f + .010f * k), V(s * .030f, .22f + k * .075f, -.300f + .024f * k), .0040f, .0025f, .004f);
+        c.Rod(0, V(0, .050f, -.185f), V(0, .160f, -.240f), .026f, .050f, .85f, .03f).Rod(0, V(0, .160f, -.240f), V(0, .315f, -.238f), .050f, .058f, .80f, .03f).Rod(0, V(0, .315f, -.238f), V(0, .460f, -.190f), .057f, .038f, .74f, .03f).Rod(0, V(0, .460f, -.190f), V(0, .575f, -.178f), .037f, .016f, .74f, .02f).Rod(0, V(0, .575f, -.178f), V(0, .670f, -.212f), .0155f, .0030f, .8f, .014f);
+        // Hairs as a mason cuts them: three shallow grooves on each side that run up from the root and lean together toward the tip.
+        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++)
+        {
+            float a = .30f + .74f * k; Vector3 On(float y, float z, float r) => V(s * r * Sin(a), y, z - r * Cos(a)); var (p, q, o, e) = (On(.13f + .02f * k, -.234f, .058f), On(.25f + .01f * k, -.240f, .066f), On(.38f + .01f * k, -.216f, .056f), On(.55f, -.180f, .030f));
+            c.Cut(p, q, .0060f, .0125f, .012f).Cut(q, o, .0125f, .0120f, .012f).Cut(o, e, .0120f, .0060f, .010f);
+        }
         if (jewel) c.Egg(0, V(0, .5290f, .2060f), V(.0170f, .0170f, .0170f), .002f); else c.Rod(0, V(-.056f, .5330f, .1880f), V(.056f, .5330f, .1880f), .0105f, .0105f, 1, .002f); return c;
     }
     // Carving is slow, so each size of a fox is carved once.
@@ -169,10 +174,25 @@ internal static class FoxGate
     /// <summary>A fox sets its hind foot into the print of the forefoot, so they lie on one string. They end at the rim.</summary>
     private static readonly Lazy<Hounds.Marks> Prints = new(() =>
     {
-        var all = new Hounds.Marks(); var p = On(Foxes, 1.18f) + Across * .62f; var way = Vector2.Normalize(Aside * .80f + Across * .60f); var right = new Vector2(-way.Y, way.X);
-        for (int k = 0; k < 17; k++) { var at = p + way * k * .31f + right * (.045f * (k % 2 * 2 - 1) + .16f * Sin(k * .30f)); all.Add(Hounds.Mark.Paw, Ground.On(new(Middle.X + at.X, 0, Middle.Z + at.Y)), new(way.X, 0, way.Y), k % 2 == 0, 1, 2.1f); }
+        var all = new Hounds.Marks(); foreach (var (at, way, left) in Steps()) all.Add(Hounds.Mark.Paw, Ground.On(new(Middle.X + at.X, 0, Middle.Z + at.Y)), new(way.X, 0, way.Y), left, 1, 2.1f);
         return all;
     });
+    /// <summary>Four toes with claws and a heel, pressed deep into dark earth. They lie in the prints.</summary>
+    private static readonly House Toes = new("fox-toes", (m, _, _) =>
+    {
+        foreach (var (at, way, left) in Steps())
+        {
+            var right = new Vector2(-way.Y, way.X); float turn = Turn(way);
+            void Pad(float x, float y, float wide, float deep) { var p = at + right * x * (left ? -1 : 1) + way * y; m.Add(Pressed, Hollow.Value, Matrix4x4.CreateScale(wide, 1, deep) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(At(p, .011f))); }
+            Pad(0, -.034f, .040f, .029f); foreach (int s in (int[])[-1, 1]) { Pad(s * .017f, .042f, .0150f, .0235f); Pad(s * .044f, .012f, .0140f, .0220f); Pad(s * .018f, .076f, .0034f, .0085f); Pad(s * .050f, .043f, .0032f, .0080f); }
+        }
+    }, 5);
+    private static readonly Lazy<Mesh> Hollow = new(() => Solid.Turned([new(1, 0), new(.72f, .0006f), new(0, .0008f)], 16, 40, false).Mesh);
+    private static readonly Look Pressed = new("loam", new Wear(.3f, 0) { Tint = new(.42f, .33f, .27f, .3f) }, .3f);
+    private static IEnumerable<(Vector2 At, Vector2 Way, bool Left)> Steps()
+    {
+        var p = On(Foxes, 1.18f) + Across * .62f; var way = Vector2.Normalize(Aside * .80f + Across * .60f); var right = new Vector2(-way.Y, way.X); for (int k = 0; k < 17; k++) yield return (p + way * k * .31f + right * (.045f * (k % 2 * 2 - 1) + .16f * Sin(k * .30f)), way, k % 2 == 0);
+    }
 
     // ---------------------------------------------------------------- the place
 
@@ -199,7 +219,7 @@ internal static class FoxGate
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 300) return; var at = Matrix4x4.CreateTranslation(Middle); // One part for each picture, from far away, so that nobody feels it.
         if (far > 70 && (Built.Value.Any(h => h.Ahead()) || Left.Ahead() || Right.Ahead())) return;
         foreach (var h in Built.Value) h.Draw(canvas, at);
-        if (far < 60) Prints.Value.Draw(canvas); if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
+        if (far < 60) { Prints.Value.Draw(canvas); if (far < 32) Toes.Draw(canvas, at, RenderPass.Color); } if (far < 90) { Left.Draw(canvas, Seat(-1, false) * at); if (Back(w)) Right.Draw(canvas, Seat(1, true) * at); }
         // At night flames without lamps stand in the small gates, and each goes out when somebody is five steps away.
         if (w.Hour is > 5 and < 19.2f || far > 140) return; float glow = Math.Clamp(Homestead.Glow(canvas) * 1.6f, .15f, 1);
         for (int i = 0; i < 4; i++)

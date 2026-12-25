@@ -47,7 +47,21 @@ internal static class Arms
         }
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
-        Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck;
+        Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
+        // The hunt knows a head only as a capsule. The steel is seen where the skin of the face really is, a little way in.
+        if (h.Inside && Limbs.Goes > 0 && Skin(game, h, blend) is { } skin)
+        {
+            // The hands come from the right and a little from below, so that the steel crosses the face and does not run through it.
+            var d = skin - eye; var at = new Vector3(Vector3.Dot(d, right), Vector3.Dot(d, up), Vector3.Dot(d, front)); const float Seen = .60f;
+            if (at.Z is > .15f and < 1.5f)
+            {
+                var to = -Vector3.Normalize(new Vector3(.86f, -.34f, 0) - Vector3.Normalize(at) * .50f); var hilt = at - to * Seen;
+                // The arms reach only so far. What is further away has less of the blade in it.
+                var arm = new Vector3(.16f, -.28f, 0); var from = hilt - arm; if (from.Length() > .62f) hilt = arm + Vector3.Normalize(from) * .62f; float far = Vector3.Distance(at, hilt);
+                if (far > Strokes.Long - .06f) { hilt = at + (hilt - at) * ((Strokes.Long - .06f) / far); far = Strokes.Long - .06f; }
+                c = Carry.Upright(new(hilt, at - hilt, new(-.25f, -.35f, .90f))); (Limbs.Goes, Limbs.Flesh) = (far + .05f, true);
+            }
+        }
         Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend);
         Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
@@ -69,7 +83,7 @@ internal static class Arms
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Blend) is >= 0 and < 26 and var age)
-            canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * .34f + up * .16f, new Vector3(1, .72f, .48f) * (blow.Heavy ? .040f : .026f) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
+            canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * .34f + up * .16f, new Vector3(1, .72f, .48f) * (blow.Heavy ? .026f : .017f) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
         canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 
@@ -106,6 +120,17 @@ internal static class Arms
     private static float Free(Hunter h, float blend) => h.Act switch { Act.Cut or Act.Down or Act.Stuck => 0, Act.Draw => MathF.Max(0, 1 - (h.Ticks + blend) / 6), Act.Recover => MathF.Min(1, (h.Ticks + blend) / 16), _ => 1 };
 
     /// <summary>The head follows a blow a little.</summary>
+    /// <summary>Where the blade opened the bare face of the ape, on the skin as it is drawn.</summary>
+    private static Vector3? Skin(ProjectGame game, Hunter h, float blend)
+    {
+        if (!game.Ape.Here || h.Blows is not [.., { } blow]) return null; Vector3? best = null; float near = .80f; var motion = game.Ape.Motion;
+        foreach (var cut in motion.Cuts)
+        {
+            if (cut.Bone != Great.ApeBones.Skull) continue; var (a, b) = (cut.Now(motion.Was, default), cut.Now(motion.Now, default)); var now = new Vector3(b.X, b.Y, b.Z); float far = Vector3.Distance(now, blow.At);
+            if (far < near) (near, best) = (far, Vector3.Lerp(new(a.X, a.Y, a.Z), now, blend));
+        }
+        return best;
+    }
     public static float Roll(Hunter h, float blend)
     {
         float side = h.Way switch { Way.Right => 1, Way.Left => -1, _ => 0 } * (h.Heavy ? 1.6f : 1), t = h.Ticks + blend;

@@ -25,6 +25,10 @@ internal static class Voices
         if (w.Running is Tale.Homecoming && Tale.Homecoming.Behind(w, text) is { } door) return door;
         if (w.Running is Tale.Upstairs && Tale.Upstairs.Of(w).Girl is { } girl) return Head(girl.Feet) - new Vector3(0, .25f, 0);
         if (w.Running is Tale.Homecoming) { var n = Tale.Homecoming.Of(w); people = new[] { n.Old, n.Other }.OfType<Tale.Wake.Guest>().Select(g => (g.Id, Head(g.Feet))); }
+        // At the pond there are two who speak, and what stands in the water says "it".
+        if (w.Fact("hunt.mill") is "dusk" or "fight" && w.Foes.OfType<Yokai.Kappa>().FirstOrDefault() is { } wet) return w.Fact("hunt.mill") == "dusk" && !text.Contains("it says") && Yokai.MillersDaughter.Bride(w) is { } bride ? Head(bride) - new Vector3(0, .15f, 0) : wet.Head;
+        // What Otama says in her sleep she says where her head is.
+        if (w.Fact("hunt.otama") != "" && Yokai.Otama.Of(w) is var o) { if (o.Neck is { } neck && o.Goes is not Yokai.Otama.Goes.Done) return neck.Head; if (text.Contains("he reads") && o.Head is { } headman) return Head(headman.Feet); if (o.She is { } she) return Head(she.Feet); }
         if (w.Walker.Here) return Head(w.Walker.Feet) - new Vector3(0, .5f, 0);
         if (id == "" && w.Rival is { } foe) return foe is Ape ape ? ape.Head : Head(foe.Feet) - new Vector3(0, .4f, 0);
         var near = people.Where(p => id == "" || p.Id == id).OrderBy(p => Far(p.At, w.Hunter.Feet)).Take(1).ToArray(); return near.Length > 0 && Far(near[0].At, w.Hunter.Feet) < 30 ? near[0].At : null;
