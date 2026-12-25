@@ -1,5 +1,5 @@
 // Things that lie on a trail. UV in metres. Vertex color: x what it is made of, y how light or worn it is, z a number of its own, w 1, or 0 in a groove that holds dirt.
-//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair
+//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair, 16 feather
 float ridges(vec2 p) { float a = noise2(p * vec2(38., 7.)) + .5 * noise2(p * vec2(90., 21.) + 3.); return abs(a - .75) * 1.6; }
 float relief(vec2 p, float kind, float own) {
     p += own * 7.;
@@ -10,6 +10,7 @@ float relief(vec2 p, float kind, float own) {
     if (kind < 5.5 && kind > 4.5) return .0012 * abs(sin(p.y * 420. + p.x * 260.)) + .0005 * noise2(p * vec2(1200., 90.));
     if (kind < 6.5 && kind > 5.5) return .006 * noise2(p * 22.) + .0028 * noise2(p * 85.) + .0008 * noise2(p * 330.);
     if (kind < 7.5 && kind > 6.5) return .0011 * noise2(p * vec2(340., 14.)) + .0004 * noise2(p * vec2(900., 40.));
+    if (kind > 15.5) return .0004 * noise2(vec2((p.y - abs(p.x) * 1.1) * 900., own * 40.));
     if (kind < 9.5 && kind > 8.5) return .0010 * abs(sin(p.y * 260. + abs(p.x) * 420.));
     return .0002 * noise2(p * 300.);
 }
@@ -35,6 +36,11 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (kind < 12.5) { c = vec3(.014, .010, .009); rough = .14 + .3 * smoothstep(.6, .8, mid); }
     else if (kind < 13.5) { c = vec3(.60, .57, .47); rough = .5; }
     else if (kind < 14.5) { float green = smoothstep(.5, .75, mid + .3 * (1. - age)); c = mix(vec3(.44, .27, .10), vec3(.10, .20, .15), green); metal = 1. - green; rough = mix(.35, .85, green); }
-    else { c = vec3(.10, .075, .060); rough = .45; }
+    else if (kind < 15.5) { c = vec3(.10, .075, .060); rough = .45; }
+    else {
+        // A black feather: fine barbs that run out from the quill, and a shine of violet and blue-green that goes round with the light.
+        float barb = noise2(vec2((p.y - abs(p.x) * 1.1) * 900., own * 40.)), quill = smoothstep(.0012, .0004, abs(p.x)), lean = clamp(dot(n, i.view), 0., 1.);
+        c = mix(vec3(.0075, .0070, .0100), mix(vec3(.030, .014, .055), vec3(.008, .034, .044), smoothstep(.35, .85, lean + own * .3)), pow(1. - abs(lean - .55), 3.) * .8 * age) * (.65 + .7 * barb) + quill * .012; rough = mix(.62, .30, age) + .12 * barb;
+    }
     s.baseColor = c * mix(.30, 1., clamp(groove, 0., 1.)); s.roughness = rough; s.metallic = metal; s.normal = n; s.alpha = 1.; s.occlusion = mix(.4, 1., clamp(groove, 0., 1.));
 }

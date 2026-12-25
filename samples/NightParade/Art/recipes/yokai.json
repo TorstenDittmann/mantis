@@ -16,6 +16,8 @@
         "hide": "2d"
       }
     },
+    "yokai_lantern": { "source": "yokai/lantern.glsl" },
+    "yokai_flame": { "source": "yokai/flame.glsl", "lighting": "unlit" },
     "yokai_stream": {
       "source": "yokai/stream.glsl"
     },

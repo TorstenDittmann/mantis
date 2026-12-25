@@ -43,7 +43,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (choice) bottom = Ends(w, l) - 5;
         else if (free)
         {
-            string ask = game.Near is { Look: "camp" } ? "[look] Search the camp" : game.Near != null ? "[look] Look closer" : game.Offer is { } offer ? "[look] " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "[look] Pet the dog" : "";
+            string ask = game.Near is { Look: "camp" } ? "[look] Search the camp" : game.Near != null ? "[look] Look closer" : h.Lamp.Near && game.Chapter != Chapter.Clearing ? "[look] Take up the lantern" : game.Offer is { } offer ? "[look] " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "[look] Pet the dog" : "";
             if (ask != _ask) (_ask, _askAt) = (ask, now);
             if (ask != "") bottom = _ink.Middle(ask, bottom, 8.5f, Ink.Paper with { W = Math.Clamp((now - _askAt) / 8f, 0, 1) }) - 4;
         }

@@ -66,7 +66,7 @@ internal sealed class Ink
     /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
     private static readonly Dictionary<string, string[]> Keys = new()
     {
-        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"]
+        ["fire"] = ["<"], ["guard"] = [">"], ["step"] = ["A", "D", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"]
     };
     private readonly record struct Piece(string Word, string Key, float Width, bool Glued);
 

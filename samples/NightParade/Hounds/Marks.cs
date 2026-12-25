@@ -8,7 +8,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Hounds;
 
 /// <summary>What a mark on the ground is. The numbers are those of the surface.</summary>
-internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Pool, Bare }
+internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Pool, Bare, Geta }
 
 /// <summary>
 /// Prints and blood that lie on the land. Each one is a small piece of cloth over the ground, and a surface presses the shape into it.
@@ -17,7 +17,7 @@ internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Poo
 internal sealed class Marks
 {
     private const float Square = 20, Seen = 46;
-    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .23f, .26f, .36f, .19f];
+    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .23f, .26f, .36f, .19f, .17f];
     private static ShaderMaterial Look => field ??= Assets.Load(typeof(Marks).Assembly).Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 });
 
     private sealed class Sheet { public readonly List<Vertex> Points = []; public readonly List<uint> Faces = []; public Batch? Done; }
@@ -31,7 +31,7 @@ internal sealed class Marks
     {
         ahead = Unit(Flat(ahead)); var right = Right(ahead); float half = Half[(int)what] * size, own = (_count++ * .618034f + .13f) % 1; int n = Math.Clamp((int)(half * 2 / .09f), 2, 9);
         var key = ((int)MathF.Floor(at.X / Square), (int)MathF.Floor(at.Z / Square)); if (!_sheets.TryGetValue(key, out var sheet)) _sheets[key] = sheet = new();
-        uint first = (uint)sheet.Points.Count; float lift = .006f + .0006f * (_count % 6), dry = Math.Clamp((MathF.Abs(at.Z - Valley.StreamZ) - 5) / 9, 0, 1);
+        uint first = (uint)sheet.Points.Count; float lift = .006f + .0006f * (_count % 6), dry = Math.Clamp((MathF.Abs(at.Z - Valley.Stream(at.X)) - 4) / 9, 0, 1);
         for (int k = 0; k <= n; k++) for (int i = 0; i <= n; i++)
         {
             float u = (i / (float)n * 2 - 1) * half, v = (k / (float)n * 2 - 1) * half; var p = Ground.On(at + Scale(right, u) + Scale(ahead, v), lift);
@@ -82,7 +82,7 @@ internal sealed class Marks
         for (float s = far * skip + .4f; s < far; s += .74f, step++)
         {
             bool left = step % 2 == 0; float dice = SeededNoise.At(step, seed), soft = SeededNoise.Value(new Vector2(from.X + way.X * s, from.Z + way.Z * s) / 5.5f, 71);
-            var at = from + Scale(way, s + (dice - .5f) * .12f) + Scale(side, (left ? -.19f : .19f) + (dice * 7 % 1 - .5f) * .05f); if (MathF.Abs(at.Z - Valley.StreamZ) < 4.6f) continue;
+            var at = from + Scale(way, s + (dice - .5f) * .12f) + Scale(side, (left ? -.19f : .19f) + (dice * 7 % 1 - .5f) * .05f); if (MathF.Abs(at.Z - Valley.Stream(at.X)) < 3.2f) continue;
             // Hard ground takes no print, and it is never clear for long.
             float clear = Math.Clamp((soft - .30f) * 3.2f, 0, 1); if (twice) clear = MathF.Max(clear, .75f);
             var toes = way + Scale(side, (left ? -.16f : .16f) + (dice - .5f) * .1f);
