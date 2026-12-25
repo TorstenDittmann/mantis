@@ -169,7 +169,7 @@ internal sealed class Cockpit
 
     // ---- Every tick, only for the picture
 
-    private float _card1, _card2, _spin, _reach, _shove, _lay, _lean; private int _far, _holds; private Vector3 _arm; private Vector3 _right = new(0, 0, 0); private bool _begun; private float _throttle; private int _since;
+    private float _card1, _spin, _reach, _shove, _lay, _lean; private int _far, _holds; private Vector3 _arm; private Vector3 _right = new(0, 0, 0); private bool _begun; private float _throttle; private int _since;
     /// <summary>The needle of the compass has little left to hold to so close to the pole. Here it swings, and elsewhere it turns and turns.</summary>
     public float Lost { get; set; } = .5f;
     private Body? _mate; private string? _act; private int _acts, _rest; private float _scar, _before; private Line? _line;
@@ -189,8 +189,31 @@ internal sealed class Cockpit
     {
         Beside(world, fly);
         var p = fly.Plane; if (!_begun) { _begun = true; _throttle = p.Throttle; _card1 = (float)p.Heading; } float t = world.Tick * World.Dt, wander = Lost * (1.6f * Aloft.Noise(t * .13f, 2, 0) + .9f * Aloft.Noise(t * .5f, 7, 0)); if (Lost > .9f) wander = t * .55f + .8f * MathF.Sin(t * .7f);
-        Feel(p, t); _card2 = _card1; float off = (float)p.Heading + wander - _card1; if (Lost <= .9f) off -= MathF.Round(off / MathF.Tau) * MathF.Tau; _spin += (off * 2.2f - _spin * 1.1f) * World.Dt * 2; _card1 += _spin * World.Dt;
-        _since = MathF.Abs(p.Throttle - _throttle) > .002f ? 0 : _since + 1; _throttle = p.Throttle; float To(float x, bool on, float pace) => x + ((on ? 1 : 0) - x) * pace; _reach = To(_reach, _since < 30, .12f); _shove = To(_shove, fly.Shoves, .16f); _lean = To(_lean, fly.Grab > 0, .08f);
+        Feel(p, t); float off = (float)p.Heading + wander - _card1; if (Lost <= .9f) off -= MathF.Round(off / MathF.Tau) * MathF.Tau; _spin += (off * 2.2f - _spin * 1.1f) * World.Dt * 2; _card1 += _spin * World.Dt;
+        _since = MathF.Abs(p.Throttle - _throttle) > .002f ? 0 : _since + 1; _throttle = p.Throttle; float To(float x, bool on, float pace) => x + ((on ? 1 : 0) - x) * pace; _shove = To(_shove, fly.Shoves, .16f); _lean = To(_lean, fly.Grab > 0, .08f); bool rubs = fly.Rubs > .01f, pumps = fly.Prime > 0 && !fly.Shoves && !rubs; _pumps += Math.Clamp((pumps ? 1 : 0) - _pumps, -.07f, .07f); _reach = To(_reach, _since < 30 && !pumps && !rubs && !fly.Shoves, .12f);
+        for (int k = 0; k < 3; k++) { var e = p.Engines[Order[k]]; float to = -.55f + 1.1f * p.Throttle * (e.Runs ? 1 : .5f); _levers[k] = _now == null ? to : _levers[k] + Math.Clamp(to - _levers[k], -.05f, .05f); }
+        _was = _now; _now = Stands(world, fly); _was ??= _now;
+    }
+
+    // ---- What a picture shows between two ticks
+
+    private static readonly int[] Order = [1, 0, 2]; private readonly float[] _levers = new float[3]; private float _pumps; private Stance? _was, _now;
+    /// <summary>Everything in here that moves, after a tick. A picture lies between two of them.</summary>
+    private sealed record Stance(float[] Needles, float[] Levers, Vector3 Bob, float Slides, float Nose, float Roll, float Lean, float Turn, float Bank, float Ice, float Near, float Shove, float Lay, float Reach, float Pumps, float Rubs, float Card)
+    {
+        // Hands of a clock and the ball of the horizon go the short way around.
+        private static float Round(float a, float b, float t, float whole) { float by = b - a; return a + (by - MathF.Round(by / whole) * whole) * t; }
+        public static Stance Mix(Stance a, Stance b, float t)
+        {
+            float L(float x, float y) => x + (y - x) * t; return new([.. a.Needles.Select((n, i) => Round(n, b.Needles[i], t, 1))], [.. a.Levers.Select((n, i) => L(n, b.Levers[i]))], Vector3.Normalize(Vector3.Lerp(a.Bob, b.Bob, t)), L(a.Slides, b.Slides), L(a.Nose, b.Nose), Round(a.Roll, b.Roll, t, MathF.Tau),
+                L(a.Lean, b.Lean), L(a.Turn, b.Turn), L(a.Bank, b.Bank), L(a.Ice, b.Ice), L(a.Near, b.Near), L(a.Shove, b.Shove), L(a.Lay, b.Lay), L(a.Reach, b.Reach), L(a.Pumps, b.Pumps), L(a.Rubs, b.Rubs), L(a.Card, b.Card));
+        }
+    }
+    private Stance Stands(World world, Fly fly)
+    {
+        // Needles tremble with the engines.
+        var p = fly.Plane; var needles = new float[Dials.Length * 2]; for (int n = 0; n < Dials.Length; n++) { float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); needles[n * 2] = Dials[n].Needle(p) + shiver; needles[n * 2 + 1] = (Dials[n].Second?.Invoke(p) ?? 0) + shiver; }
+        return new(needles, [.. _levers], _bob, Math.Clamp(p.Load.X, -.35f, .35f), p.Nose, p.Roll, -.14f * p.Pull + _jolt, -p.Bank * 1.15f + _kick, p.Bank, p.Ice, _lean, _shove, _lay, _reach, _pumps, fly.Rubs, _card1);
     }
 
     // The air twists the ailerons, and the cables bring it into the wheel: a short hard turn that the arms catch. A push from below jerks the column.
@@ -210,55 +233,52 @@ internal sealed class Cockpit
     /// <summary>Draw the inside of the plane, under the transform of the plane.</summary>
     public void Draw(Scene scene, World world, Fly fly, Matrix4x4 at, in Sight sight)
     {
-        Build(); var p = fly.Plane; float back = 1 - sight.Blend; void One(Mesh mesh, params Instance[] all) => scene.Batches.Add(new(mesh, all) { Id = "cockpit" }); void Whole(Piece piece, params Instance[] all) { One(piece.Rest, all); for (int k = 0; k < piece.Dressed.Count; k++) { var (name, shape) = piece.Dressed[k]; var look = Look(name); if (shape.Shading != look) piece.Dressed[k] = (name, shape = new Mesh(shape.Vertices, shape.Indices) { Shading = look }); One(shape, all); } } Instance I(Matrix4x4 m) => new(m * at, Vector4.One);
+        Build(); var p = fly.Plane; float time1 = world.Tick - 1 + sight.Blend; var at1 = Stance.Mix(_was ??= Stands(world, fly), _now ??= _was, sight.Blend); void One(Mesh mesh, params Instance[] all) => scene.Batches.Add(new(mesh, all) { Id = "cockpit" }); void Whole(Piece piece, params Instance[] all) { One(piece.Rest, all); for (int k = 0; k < piece.Dressed.Count; k++) { var (name, shape) = piece.Dressed[k]; var look = Look(name); if (shape.Shading != look) piece.Dressed[k] = (name, shape = new Mesh(shape.Vertices, shape.Indices) { Shading = look }); One(shape, all); } } Instance I(Matrix4x4 m) => new(m * at, Vector4.One);
         Whole(_room!, I(Matrix4x4.Identity));
-        // Needles tremble with the engines.
-        var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; float shiver = _thrown[n] + .0022f * p.Give * MathF.Sin(world.Tick * (1.9f + n * .13f)); void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-(turn + shiver) * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(d.Needle(p), d.Size); if (d.Second != null) Hand(d.Second(p), d.Size * .62f); }
+        var needles = new List<Instance>(); for (int n = 0; n < Dials.Length; n++) { var d = Dials[n]; void Hand(float turn, float size) => needles.Add(I(Matrix4x4.CreateScale(size, size, .06f) * Matrix4x4.CreateRotationZ(-turn * MathF.Tau) * Matrix4x4.CreateTranslation(d.X, d.Y, Board + .0118f + (size < d.Size ? .0036f : 0)))); Hand(at1.Needles[n * 2], d.Size); if (d.Second != null) Hand(at1.Needles[n * 2 + 1], d.Size * .62f); }
         fly.Mirror.Draw(scene, at, p, sight);
         // A key on a boot lace, for a door in Arkham.
-        { var side = Vector3.Normalize(Vector3.Cross(_bob, Vector3.UnitZ)); var front = Vector3.Cross(side, _bob); One(_charm!, I(new Matrix4x4(side.X, side.Y, side.Z, 0, -_bob.X, -_bob.Y, -_bob.Z, 0, front.X, front.Y, front.Z, 0, Charm.X, Charm.Y, Charm.Z, 1))); }
-        One(_needle!, [.. needles]); One(_bubble!, I(Matrix4x4.CreateTranslation(-.46f + Math.Clamp(p.Load.X, -.35f, .35f) * -.10f, -.066f, Board + .0112f)));
+        { var bob = at1.Bob; var side = Vector3.Normalize(Vector3.Cross(bob, Vector3.UnitZ)); var front = Vector3.Cross(side, bob); One(_charm!, I(new Matrix4x4(side.X, side.Y, side.Z, 0, -bob.X, -bob.Y, -bob.Z, 0, front.X, front.Y, front.Z, 0, Charm.X, Charm.Y, Charm.Z, 1))); }
+        One(_needle!, [.. needles]); One(_bubble!, I(Matrix4x4.CreateTranslation(-.46f + at1.Slides * -.10f, -.066f, Board + .0112f)));
         // The ball of the horizon stays level behind its ring.
-        One(_ball!, I(Matrix4x4.CreateTranslation(0, Math.Clamp(-p.Nose * .11f, -.045f, .045f), 0) * Matrix4x4.CreateRotationZ(p.Roll) * Matrix4x4.CreateTranslation(Horizon + new Vector3(0, 0, .0035f)))); One(_card!, I(Matrix4x4.CreateRotationY(MathF.PI + _card1 + (_card2 - _card1) * back + MathF.PI) * Matrix4x4.CreateTranslation(Compass)));
+        One(_ball!, I(Matrix4x4.CreateTranslation(0, Math.Clamp(-at1.Nose * .11f, -.045f, .045f), 0) * Matrix4x4.CreateRotationZ(at1.Roll) * Matrix4x4.CreateTranslation(Horizon + new Vector3(0, 0, .0035f)))); One(_card!, I(Matrix4x4.CreateRotationY(MathF.PI + at1.Card + MathF.PI) * Matrix4x4.CreateTranslation(Compass)));
         // Column, wheels, levers and pedals.
-        float lean = -.14f * p.Pull + _jolt, roll = -p.Bank * 1.15f + _kick; var columns = new List<Instance>(); var wheels = new List<Instance>(); var pedals = new List<Instance>(); var hub = new Matrix4x4[2]; for (int k = 0; k < 2; k++) { float x = k == 0 ? -.56f : .56f; var tilt = Matrix4x4.CreateRotationX(-lean) * Matrix4x4.CreateTranslation(Foot + new Vector3(x, 0, 0)); columns.Add(I(tilt)); hub[k] = Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationX(-.18f) * Matrix4x4.CreateTranslation(0, .755f, .10f) * tilt; wheels.Add(I(hub[k])); foreach (float e in (float[])[-1, 1]) pedals.Add(I(Matrix4x4.CreateTranslation(x + e * .11f, -.44f, -5.13f + e * p.Bank * .035f))); }
-        Whole(_column!, [.. columns]); Whole(_wheel!, [.. wheels]); One(_pedal!, [.. pedals]); var levers = new Vector3[3]; var lever = new List<Instance>(); int[] order = [1, 0, 2]; for (int k = 0; k < 3; k++) { var e = p.Engines[order[k]]; float a = -.55f + 1.1f * p.Throttle * (e.Runs ? 1 : .5f); var m = Matrix4x4.CreateRotationX(-a) * Matrix4x4.CreateTranslation(-.045f + k * .09f, -.155f, -4.77f); lever.Add(I(m)); levers[k] = Vector3.Transform(new(0, .145f, 0), m); } One(_lever!, [.. lever]);
-        float stroke = fly.Prime > 0 ? .5f + .5f * MathF.Sin(world.Tick * .35f) : 0; var pump = Pump + new Vector3(0, .02f + .11f * stroke, 0); Whole(_pump!, I(Matrix4x4.CreateTranslation(pump)));
+        float lean = at1.Lean, roll = at1.Turn; var columns = new List<Instance>(); var wheels = new List<Instance>(); var pedals = new List<Instance>(); var hub = new Matrix4x4[2]; for (int k = 0; k < 2; k++) { float x = k == 0 ? -.56f : .56f; var tilt = Matrix4x4.CreateRotationX(-lean) * Matrix4x4.CreateTranslation(Foot + new Vector3(x, 0, 0)); columns.Add(I(tilt)); hub[k] = Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateRotationX(-.18f) * Matrix4x4.CreateTranslation(0, .755f, .10f) * tilt; wheels.Add(I(hub[k])); foreach (float e in (float[])[-1, 1]) pedals.Add(I(Matrix4x4.CreateTranslation(x + e * .11f, -.44f, -5.13f + e * at1.Bank * .035f))); }
+        Whole(_column!, [.. columns]); Whole(_wheel!, [.. wheels]); One(_pedal!, [.. pedals]); var levers = new Vector3[3]; var lever = new List<Instance>(); for (int k = 0; k < 3; k++) { var m = Matrix4x4.CreateRotationX(-at1.Levers[k]) * Matrix4x4.CreateTranslation(-.045f + k * .09f, -.155f, -4.77f); lever.Add(I(m)); levers[k] = Vector3.Transform(new(0, .145f, 0), m); } One(_lever!, [.. lever]);
+        float stroke = at1.Pumps * (.5f + .5f * MathF.Sin(time1 * .35f)); var pump = Pump + new Vector3(0, .02f + .11f * stroke, 0); Whole(_pump!, I(Matrix4x4.CreateTranslation(pump)));
         // Hands. The left one stays on the wheel. The right one goes to what it works. The other man has his on the second wheel.
-        float mine = fly.Pilot ? -1 : 1, rime = .10f + .5f * p.Ice; if (fly.Pilot) Hands(scene, world, at, hub[0], levers, pump, fly, rime); else if (fly.Helps) Guest(scene, world, at, hub[1], pump, fly, rime);
+        float mine = fly.Pilot ? -1 : 1, rime = .10f + .5f * at1.Ice; if (fly.Pilot) Hands(scene, time1 / 60, at, hub[0], levers, pump, at1, rime); else if (fly.Helps) Guest(scene, time1 / 60, at, hub[1], pump, at1, rime);
         // The other man: his rig looks along +Z and has its feet at zero.
-        var seat = Matrix4x4.CreateScale(Outfit.Of(fly.Mate).Tall) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateRotationX(-.05f) * Matrix4x4.CreateTranslation(-mine * (.56f - MathF.Max(.28f * _lean - .06f * _shove, .20f * _lay)), -.61f + .10f * _lean, -4.02f - .04f * _lean); bool comes = _mate == null; var mate = _mate ??= new(fly.Mate); if (Matrix4x4.Invert(seat, out var into)) { var wheel = hub[fly.Pilot ? 1 : 0]; // "Don't, sir." His hand lies on the arm of the player.
-            var near = Grip(-1, wheel); if (_lean > .01f && fly.Pilot) near = Between(near, Grip(1, hub[0], .75f), _lean); mate.Hauls = _lean > .3f && !fly.Shoves; if (_lay > .01f && fly.Pilot) near = Between(near, new Matrix4x4(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, _arm.X, _arm.Y, _arm.Z, 1), _lay * _lay * (3 - 2 * _lay)); mate.Reach = (near * into, Grip(1, wheel) * into); if (comes) for (int k = 0; k < 40; k++) Beside(world, fly); int since = scene.Batches.Count; mate.Draw(scene, seat * at, sight.Blend, Vector3.Distance(sight.Eye, Vector3.Transform(new(-mine * .56f, .5f, -3.9f), at))); if (_lean < .01f && _lay < .01f) { var body = Vector3.Transform(new(-mine * .60f, .2f, -4.0f), at); Outlook.Hide(scene, since, body - new Vector3(.40f, .9f, .40f), body + new Vector3(.40f, .9f, .40f)); } }
+        var seat = Matrix4x4.CreateScale(Outfit.Of(fly.Mate).Tall) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateRotationX(-.05f) * Matrix4x4.CreateTranslation(-mine * (.56f - MathF.Max(.28f * at1.Near - .06f * at1.Shove, .20f * at1.Lay)), -.61f + .10f * at1.Near, -4.02f - .04f * at1.Near); bool comes = _mate == null; var mate = _mate ??= new(fly.Mate); if (Matrix4x4.Invert(seat, out var into)) { var wheel = hub[fly.Pilot ? 1 : 0]; // "Don't, sir." His hand lies on the arm of the player.
+            var near = Grip(-1, wheel); if (at1.Near > .01f && fly.Pilot) near = Between(near, Grip(1, hub[0], .75f), at1.Near); mate.Hauls = at1.Near > .3f && !fly.Shoves; if (at1.Lay > .01f && fly.Pilot) near = Between(near, new Matrix4x4(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, _arm.X, _arm.Y, _arm.Z, 1), at1.Lay * at1.Lay * (3 - 2 * at1.Lay)); mate.Reach = (near * into, Grip(1, wheel) * into); if (comes) for (int k = 0; k < 40; k++) Beside(world, fly); int since = scene.Batches.Count; mate.Draw(scene, seat * at, sight.Blend, Vector3.Distance(sight.Eye, Vector3.Transform(new(-mine * .56f, .5f, -3.9f), at))); if (at1.Near < .01f && at1.Lay < .01f) { var body = Vector3.Transform(new(-mine * .60f, .2f, -4.0f), at); Outlook.Hide(scene, since, body - new Vector3(.40f, .9f, .40f), body + new Vector3(.40f, .9f, .40f)); } }
         // Breath, and what it leaves on the glass.
-        _breath.Clear(); if (scene.Lighting is { } light) { float time = world.Tick / 60f + sight.Blend / 60; foreach (var (mouth, beat, off) in (ReadOnlySpan<(Vector3, float, float)>)[(new(mine * .56f, .50f, -4.30f), 3.4f, 0), (new(-mine * .48f, .44f, -4.10f), 2.9f, 1.3f)]) for (int k = 0; k < 9; k++) { float since = (time + off) % beat - k * .09f; if (since is < 0 or > 1.6f) continue; float share = since / 1.6f; var where = mouth + new Vector3(.03f * MathF.Sin(k * 2.1f) * (1 + share), -.03f + .10f * share, -.10f - .32f * MathF.Sqrt(share)); _breath.Add(new(Vector3.Transform(where, at), .07f + .26f * share, new(.80f, .84f, .90f), .055f * (1 - share), k * .11f, Wear: .4f + .5f * share, Start: light.EyeTime.W - since - .3f)); } _breath.Draw(scene); }
-        float mist = .35f + .25f * MathF.Sin(world.Tick / 60f / 3.4f * MathF.Tau); _pane ??= Airframe.Glass(Planes.Glass(default)); var pane = Planes.Glass(new(Math.Clamp(.22f + .40f * p.Ice + .62f * fly.Rime, 0, 1), mist * (1 - fly.Rubs), 1, fly.Pilot ? fly.Hole : -fly.Hole)); scene.Batches.Add(new(new Mesh(_pane.Vertices, _pane.Indices) { Shading = pane }, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
+        _breath.Clear(); if (scene.Lighting is { } light) { float time = time1 / 60; foreach (var (mouth, beat, off) in (ReadOnlySpan<(Vector3, float, float)>)[(new(mine * .56f, .50f, -4.30f), 3.4f, 0), (new(-mine * .48f, .44f, -4.10f), 2.9f, 1.3f)]) for (int k = 0; k < 9; k++) { float since = (time + off) % beat - k * .09f; if (since is < 0 or > 1.6f) continue; float share = since / 1.6f; var where = mouth + new Vector3(.03f * MathF.Sin(k * 2.1f) * (1 + share), -.03f + .10f * share, -.10f - .32f * MathF.Sqrt(share)); _breath.Add(new(Vector3.Transform(where, at), .07f + .26f * share, new(.80f, .84f, .90f), .055f * (1 - share), k * .11f, Wear: .4f + .5f * share, Start: light.EyeTime.W - since - .3f)); } _breath.Draw(scene); }
+        float mist = .35f + .25f * MathF.Sin(time1 / 60 / 3.4f * MathF.Tau); _pane ??= Airframe.Glass(Planes.Glass(default)); var pane = Planes.Glass(new(Math.Clamp(.22f + .40f * p.Ice + .62f * fly.Rime, 0, 1), mist * (1 - fly.Rubs), 1, fly.Pilot ? fly.Hole : -fly.Hole)); scene.Batches.Add(new(new Mesh(_pane.Vertices, _pane.Indices) { Shading = pane }, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
     }
     private readonly Mitts[] _mine = [new(true), new(false)];
     // Where a hand is on the ring, on its left (-1) or right side: its bar runs along the ring there.
     private static Matrix4x4 Grip(float side, Matrix4x4 hub, float from = 1.72f) { float a = side * from; return Matrix4x4.CreateRotationZ(-a) * Matrix4x4.CreateRotationZ(MathF.PI / 2 * side) * Matrix4x4.CreateTranslation(MathF.Sin(a) * .185f, MathF.Cos(a) * .165f, 0) * hub; }
     private static Matrix4x4 Between(Matrix4x4 a, Matrix4x4 b, float w) { Matrix4x4.Decompose(a, out _, out var qa, out var pa); Matrix4x4.Decompose(b, out _, out var qb, out var pb); return Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(qa, qb, w)) * Matrix4x4.CreateTranslation(Vector3.Lerp(pa, pb, w)); }
-    // The left hand stays on the wheel. The right one goes to what it works: a lever, the pump, the glass, a man.
-    private void Hands(Scene scene, World world, Matrix4x4 at, Matrix4x4 hub, Vector3[] levers, Vector3 pump, Fly fly, float rime)
+    // The left hand stays on the wheel. The right one goes to what it works: a lever, the pump, the glass, a man. From one to the next it goes straight, and the fingers open on the way.
+    private void Hands(Scene scene, float t, Matrix4x4 at, Matrix4x4 hub, Vector3[] levers, Vector3 pump, Stance now, float rime)
     {
-        var left = Grip(-1, hub); var right = Grip(1, hub); string pose = "bar"; float w = 0; var elbow = new Vector3(-.26f, -.08f, -4.02f);
-        void Go(Vector3 place, Quaternion turn, string to, float share, Vector3 bend) { if (share <= .01f) return; pose = to; w = share * share * (3 - 2 * share); right = Between(right, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place), w) * Matrix4x4.CreateTranslation(0, .05f * MathF.Sin(w * MathF.PI), .03f * MathF.Sin(w * MathF.PI)); elbow = Vector3.Lerp(elbow, bend, w); }
-        float t = (world.Tick + 0f) / 60;
-        if (_shove > .01f) Go(new(.16f, .30f, -4.36f), Quaternion.CreateFromYawPitchRoll(-1.2f, 1.2f, 0), "push", _shove, new(-.26f, .02f, -4.05f));
-        else if (fly.Rubs > .01f) Go(Airframe.Pane(.60f + .13f * MathF.Sin(t * 9), .44f + .10f * MathF.Sin(t * 4.5f + .6f)) + new Vector3(0, 0, .035f), Quaternion.CreateFromYawPitchRoll(.12f + .25f * MathF.Sin(t * 9), 1.05f, .15f * MathF.Sin(t * 9)), "push", fly.Rubs, new(-.30f, .22f, -4.50f));
-        else if (fly.Prime > 0) Go(pump + new Vector3(0, .06f, .02f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f), "bar", 1, new(-.22f, -.05f, -3.95f));
-        else Go(levers[1], Quaternion.CreateFromAxisAngle(Vector3.UnitX, .30f), "knob", _reach, new(-.22f, -.05f, -4.02f));
-        _arm = Vector3.Lerp(right.Translation, elbow, .42f) + new Vector3(-.13f, .25f, .03f); _mine[0].Draw(scene, left * at, Vector3.Transform(new(-.86f, -.08f, -4.02f), at), frost: rime); _mine[1].Draw(scene, right * at, Vector3.Transform(elbow, at), "bar", pose, w, rime);
+        var left = Grip(-1, hub); var right = Grip(1, hub); string pose = "bar"; float w = 0, next = 0; var elbow = new Vector3(-.26f, -.08f, -4.02f);
+        void Go(Vector3 place, Quaternion turn, string to, float share, Vector3 bend) { if (share <= .0005f) return; float s = share * share * (3 - 2 * share); if (s >= w) (pose, next, w) = (to, w, s); else next = MathF.Max(next, s); right = Between(right, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place), s) * Matrix4x4.CreateTranslation(0, .05f * MathF.Sin(s * MathF.PI), .03f * MathF.Sin(s * MathF.PI)); elbow = Vector3.Lerp(elbow, bend, s); }
+        Go(levers[1], Quaternion.CreateFromAxisAngle(Vector3.UnitX, .30f), "knob", now.Reach, new(-.22f, -.05f, -4.02f));
+        Go(pump + new Vector3(0, .06f, .02f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f), "bar", now.Pumps, new(-.22f, -.05f, -3.95f));
+        Go(Airframe.Pane(.60f + .13f * MathF.Sin(t * 9), .44f + .10f * MathF.Sin(t * 4.5f + .6f)) + new Vector3(0, 0, .035f), Quaternion.CreateFromYawPitchRoll(.12f + .25f * MathF.Sin(t * 9), 1.05f, .15f * MathF.Sin(t * 9)), "push", now.Rubs, new(-.30f, .22f, -4.50f));
+        Go(new(.16f, .30f, -4.36f), Quaternion.CreateFromYawPitchRoll(-1.2f, 1.2f, 0), "push", now.Shove, new(-.26f, .02f, -4.05f));
+        _arm = Vector3.Lerp(right.Translation, elbow, .42f) + new Vector3(-.13f, .25f, .03f); _mine[0].Draw(scene, left * at, Vector3.Transform(new(-.86f, -.08f, -4.02f), at), frost: rime); _mine[1].Draw(scene, right * at, Vector3.Transform(elbow, at), "bar", pose, w - next, rime);
     }
     // The guest holds on to the second wheel, and his left hand does the work: it is the mirror of the pilot's right one.
-    private void Guest(Scene scene, World world, Matrix4x4 at, Matrix4x4 hub, Vector3 pump, Fly fly, float rime)
+    private void Guest(Scene scene, float t, Matrix4x4 at, Matrix4x4 hub, Vector3 pump, Stance now, float rime)
     {
-        var left = Grip(-1, hub); var elbow = new Vector3(.26f, -.08f, -4.02f); string pose = "bar"; float w = 0, t = world.Tick / 60f; _pumps += Math.Clamp((fly.Prime > 0 ? 1 : 0) - _pumps, -.07f, .07f);
-        void Go(Vector3 place, Quaternion turn, string to, float share, Vector3 bend) { w = share * share * (3 - 2 * share); pose = to; left = Between(left, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place), w) * Matrix4x4.CreateTranslation(0, .05f * MathF.Sin(w * MathF.PI), .03f * MathF.Sin(w * MathF.PI)); elbow = Vector3.Lerp(elbow, bend, w); }
-        if (fly.Rubs > .01f) { var glass = Airframe.Pane(.60f + .13f * MathF.Sin(t * 9), .44f + .10f * MathF.Sin(t * 4.5f + .6f)); Go(glass with { X = -glass.X, Z = glass.Z + .035f }, Quaternion.CreateFromYawPitchRoll(-.12f - .25f * MathF.Sin(t * 9), 1.05f, -.15f * MathF.Sin(t * 9)), "push", fly.Rubs, new(.30f, .22f, -4.50f)); }
-        else if (_pumps > .01f) Go(pump + new Vector3(0, .06f, .02f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f), "bar", _pumps, new(.20f, -.05f, -3.95f));
-        _mine[0].Draw(scene, left * at, Vector3.Transform(elbow, at), "bar", pose, w, rime); _mine[1].Draw(scene, Grip(1, hub) * at, Vector3.Transform(new(.86f, -.08f, -4.02f), at), frost: rime);
+        var left = Grip(-1, hub); var elbow = new Vector3(.26f, -.08f, -4.02f); string pose = "bar"; float w = 0, next = 0;
+        void Go(Vector3 place, Quaternion turn, string to, float share, Vector3 bend) { if (share <= .0005f) return; float s = share * share * (3 - 2 * share); if (s >= w) (pose, next, w) = (to, w, s); else next = MathF.Max(next, s); left = Between(left, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(place), s) * Matrix4x4.CreateTranslation(0, .05f * MathF.Sin(s * MathF.PI), .03f * MathF.Sin(s * MathF.PI)); elbow = Vector3.Lerp(elbow, bend, s); }
+        Go(pump + new Vector3(0, .06f, .02f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f), "bar", now.Pumps, new(.20f, -.05f, -3.95f));
+        var glass = Airframe.Pane(.60f + .13f * MathF.Sin(t * 9), .44f + .10f * MathF.Sin(t * 4.5f + .6f)); Go(glass with { X = -glass.X, Z = glass.Z + .035f }, Quaternion.CreateFromYawPitchRoll(-.12f - .25f * MathF.Sin(t * 9), 1.05f, -.15f * MathF.Sin(t * 9)), "push", now.Rubs, new(.30f, .22f, -4.50f));
+        _mine[0].Draw(scene, left * at, Vector3.Transform(elbow, at), "bar", pose, w - next, rime); _mine[1].Draw(scene, Grip(1, hub) * at, Vector3.Transform(new(.86f, -.08f, -4.02f), at), frost: rime);
     }
-    private float _pumps;
     private static (World World, Fly Fly)? _sample; private static int _shown;
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Shows() { foreach (string act in (string[])["", "-flinch", "-point", "-grab", "-hand"]) Show.Add("cockpit" + act, (scene, tick) => Sample(scene, tick, act), 2.4f); }
