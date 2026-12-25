@@ -127,18 +127,10 @@ internal static class Litter
     /// <summary>The sign of a wedding house: two crossed feathers in a ring.</summary>
     private static float Mark(float x, float y) { float d = Sqrt(x * x + y * y); bool ring = d is > .82f and < .97f, feather = d < .70f && (Abs(x - y * .8f) < .13f || Abs(x + y * .8f) < .13f) && Abs(Sin(y * 14)) > .25f; return ring || feather ? 1 : 0; }
 
-    /// <summary>The bride's stone. Seven litters have worn four dents into it. In front of it stand rice cakes, put down in a hurry, one with a bite taken out.</summary>
-    private static readonly House Stone = new("bride-stone", (shell, fine, inside) =>
+    /// <summary>Where the bearers put the litter down. The grass is trodden into the earth, and in front of it stand rice cakes, put down in a hurry, one with a bite taken out.</summary>
+    private static readonly House Trodden = new("trodden", (shell, fine, inside) =>
     {
-        shell.Slab(Looks.Field, new(0, -.13f, 0), new(2.9f, .36f, 2.7f), .2f, new(.30f, .31f, .28f), 3);
-        // Nobody sweeps here. Needles lie on it, and the grass leans over its edge, so that one cannot say where the stone begins.
-        for (int i = 0; i < 1500; i++)
-        {
-            float a = Maker.Dice(i, 361) * Tau, tuft = .5f + .5f * Sin(a * 5 + 2 * Sin(a * 2)), r = 1 + (Maker.Dice(i, 362) - .42f) * (.30f + .30f * tuft); var foot = new Vector3(Cos(a) * 1.42f * r, -.02f, Sin(a) * 1.33f * r); float high = (.07f + .17f * Maker.Dice(i, 363)) * (.45f + .8f * tuft);
-            fine.Stalk(Looks.Leafy, foot, foot + new Vector3(-Cos(a) * .07f + .10f * (Maker.Dice(i, 364) - .5f), high + .05f, -Sin(a) * .07f + .10f * (Maker.Dice(i, 365) - .5f)), .0030f, Vector3.Lerp(new(.9f, .85f, .5f), new(.55f, .75f, .4f), Maker.Dice(i, 366)), new(0, -.012f, 0));
-        }
         for (int i = 0; i < 900; i++) { float a = Maker.Dice(i, 367) * Tau, r = Sqrt(Maker.Dice(i, 368)) * 1.32f, w = Maker.Dice(i, 369) * Tau; var at = new Vector3(Cos(a) * r, .057f, Sin(a) * r * .92f); if (Abs(at.X) < .66f && Abs(at.Z) < .66f) continue; fine.Stalk(Looks.Straw, at, at + new Vector3(Cos(w), .06f, Sin(w)) * (.04f + .05f * Maker.Dice(i, 370)), .0014f, new Vector3(.55f, .34f, .20f) * (.5f + .7f * Maker.Dice(i, 371))); }
-        foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) shell.Sheet(Looks.Field, (u, v) => new(x * .42f + Cos(u * Tau) * v * .10f, .054f - .02f * (1 - v * v), z * .72f + Sin(u * Tau) * v * .14f), 16, 4, Vector3.UnitY, (u, v) => new(u, v), (_, v) => new(Vector3.One * (.45f + .3f * v), 1));
         Put(fine, new(-.75f, .056f, -1.02f), .25f, m =>
         {
             m.Timber(Looks.Hinoki, new(-.24f, .055f, 0), new(.24f, .055f, 0), .17f, .014f, Vector3.UnitZ, null, .0008f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Hinoki, new(s * .17f, .025f, -.08f), new(s * .17f, .025f, .08f), .012f, .05f, Vector3.UnitX, null, .0008f);
@@ -187,7 +179,7 @@ internal static class Litter
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var at = Ground.On(Valley.Litter); if (!canvas.Sees(at, 12, 160)) return;
-        Stone.Draw(canvas, Matrix4x4.CreateTranslation(at)); at.Y += .035f; 
+        Trodden.Draw(canvas, Matrix4x4.CreateTranslation(at - new Vector3(0, .054f, 0)));
         // Two bearers carried a lamp. This one is crushed. The other stands on its foot across the road (Core/Lamp.cs), and one can take it up.
         var lamp = Ground.On(new(-1.5f, 0, -5.1f), .148f); Lantern.Draw(canvas, Matrix4x4.CreateRotationZ(PI / 2 - .12f) * Matrix4x4.CreateRotationY(.7f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color);
         // The lamp that was dropped goes on burning.

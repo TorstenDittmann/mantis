@@ -133,7 +133,7 @@ internal sealed class Wake : Hunt
         w.Speak(told switch { "killed" => "“It is dead,” says Chiyo. “I asked.”", "bound" => "“It is in there,” says Chiyo. “In the paper, on the back.”", "settled" => "“It is alive,” says Chiyo. “And the hunter came back all the same.”", _ => "“I asked,” says Chiyo. “I got no answer.”" }, 270);
         t = 0; yield return () => ++t > 300; foreach (var g in n.Guests) g.Look = w.Hunter.Feet; Turned(w, n, told);
         t = 0; yield return () => ++t > 330; var old = n.Guests.First(g => g.Id == "oyuki");
-        if (w.Fact("wake.lie") != "") { old.Goal = w.Hunter.Feet - Scale(w.Hunter.Ahead, 1.3f); t = 0; yield return () => ++t > 420 || Far(old.Feet, w.Hunter.Feet) < 1.9f; old.Goal = null; old.Look = w.Hunter.Feet; w.Speak("“That is not what I saw,” says Oyuki, so quietly that only you can hear it.", 300); t = 0; yield return () => ++t > 340; }
+        if (w.Fact("wake.lie") != "") { old.Goal = w.Hunter.Feet - Scale(w.Hunter.Ahead, 1.3f); t = 0; yield return () => ++t > 420 || Far(old.Feet, w.Hunter.Feet) < 1.9f; old.Goal = null; old.Look = w.Hunter.Feet; w.Speak("“That is not what I saw,” says Oyuki.", 300); t = 0; yield return () => ++t > 340; }
         var head = n.Guests.First(g => g.Id == "tadasuke"); if (Far(head.Feet, w.Hunter.Feet) > 3) { head.Goal = w.Hunter.Feet + Scale(Unit(Flat(head.Feet - w.Hunter.Feet)), 1.9f); t = 0; yield return () => ++t > 500 || Far(head.Feet, w.Hunter.Feet) < 2.4f; head.Goal = null; }
         head.Look = w.Hunter.Feet; w.Speak("“We have already eaten,” says the headman. “All forty mon of it.”", 100000); n.Ask = n.Ticks;
         yield return () => { head.Look = w.Hunter.Feet; return n.Answer != "" || Far(w.Hunter.Feet, On(0, 0)) > 34; }; if (n.Answer == "") { w.Facts["wake.pay"] = "left"; w.Speak("", 0); } n.Ask = -1;
@@ -175,9 +175,9 @@ internal sealed class Wake : Hunt
         Guest Who(string id) => n.Guests.First(g => g.Id == id);
         switch (told)
         {
-            case "killed": Who("oyuki").Goal = On(-30, 6); w.Speak("Cups go up. Behind you somebody puts a full one down and walks away.", 300); break;
+            case "killed": Who("oyuki").Goal = On(-30, 6); w.Speak("Behind you somebody puts a full cup down and leaves.", 300); break;
             case "bound": foreach (var g in n.Guests) if (g.Id is not ("suma" or "jinbei" or "kichi" or "oyuki") && Far(g.Feet, w.Hunter.Feet) < 5.5f) g.Goal = Ground.On(g.Feet + Scale(Unit(Flat(g.Feet - w.Hunter.Feet)), 1.7f)); w.Cue("wood", On(0, 1), .9f); break;
-            case "settled": foreach (string id in (string[])["gonta", "sada", "wife"]) Who(id).Goal = On(16 + id.Length, 5); w.Speak("Three of them get up and go home, and one hears the bars being put across the doors.", 330); break;
+            case "settled": foreach (string id in (string[])["gonta", "sada", "wife"]) Who(id).Goal = On(16 + id.Length, 5); w.Speak("One hears the bars being put across the doors.", 330); break;
         }
     }
 
@@ -265,7 +265,7 @@ internal sealed class Wake : Hunt
             {
                 "paid" => "His hat goes round. Everybody puts a coin in it, and nobody looks at you.",
                 "kept" => "He takes out his book and writes it down. He writes everything down.",
-                _ => "Nobody answers. Everybody looks at the table, and nobody looks at Chiyo."
+                _ => "Nobody looks at Chiyo."
             }, 330); if (does == "paid") Town.Pay(w, 40); return true;
         }
         // Steel at a table is heard by everybody.
