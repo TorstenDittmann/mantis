@@ -127,7 +127,9 @@ internal sealed class Aftermath
             new(new() { Capacity = 9, Bursts = [new(0, 9)], Lifetime = new(.03f, .055f), Spread = .22f, Speed = new(2 * size, 17 * size), Drag = 9, Gravity = default, Size = new(.09f * size, .20f * size), SizeCurve = new(.6f, 1.4f, 1.7f, 1.2f), Opacity = new(1, .9f, .45f, 0), StartColor = new(16, 10.5f, 5.2f), EndColor = new(9, 3.2f, .8f) }),
             new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.03f, .07f), Spread = .35f, Speed = new(1.5f * size, 13 * size), Drag = 9, Gravity = default, Size = new(.08f * size, .19f * size), SizeCurve = new(.6f, 1.3f, 1.7f, 2), Opacity = new(.9f, .7f, .3f, 0), StartColor = new(.5f), EndColor = new(.4f), Look = ParticleLook.Puff, Heat = new(1, .92f, .6f, 0), HeatColor = new(26, 17, 9), Erosion = .9f, Billows = 2.6f }),
             new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.08f, .28f), Spread = .32f, Speed = new(5 * size, 24 * size), Drag = 3, Size = new(.006f, .013f), Opacity = new(1, 1, .7f, 0), StartColor = new(16, 9, 3.5f), EndColor = new(6, 1.4f, .2f), Stretch = .02f }),
-            new(Gas((int)(18 * size), .13f * size, 5, new(.62f, .63f, .66f), 1.9f, 8 * size, .20f, .42f) with { Gravity = new(0, .35f, 0) }),
+            // No ball: a narrow jet that shoots ahead and tears, and thin shreds around it that stay longer.
+            new(Gas((int)(11 * size), .055f * size, 4.2f, new(.58f, .59f, .62f), .85f, 21 * size, .075f, .34f) with { Drag = 5.2f, Gravity = new(0, .5f, 0), Billows = 2.7f }),
+            new(Gas((int)(5 * size), .085f * size, 5.5f, new(.60f, .61f, .64f), 2.1f, 9 * size, .42f, .17f) with { Drag = 3.4f, Gravity = new(0, .45f, 0), Billows = 3.2f }),
         ],
         Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true)
     };
