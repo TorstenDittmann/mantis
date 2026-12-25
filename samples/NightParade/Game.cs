@@ -118,7 +118,7 @@ public sealed partial class ProjectGame : MenuGame
     private void Set(JsonObject from)
     {
         _check = (JsonObject)from.DeepClone();
-        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(Nature);
+        Hunter = new(this); Walker.Reset(); Dog = new(this); Trail = new(this, Nature);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
         Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear();
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;

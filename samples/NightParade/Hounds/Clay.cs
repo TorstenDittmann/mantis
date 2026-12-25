@@ -18,6 +18,8 @@ internal sealed class Clay
 {
     private readonly record struct Lump(int Bone, bool Egg, bool Cut, Vector3 A, Vector3 B, float Ra, float Rb, float Wide, float Soft, Vector3 Flow);
     private readonly List<Lump> _lumps = [];
+    /// <summary>Over how many metres the bones share the skin at a point. Without it, as on the dog.</summary>
+    public Func<Vector3, float>? Loose;
     private Vector3 _low = new(1e9f), _high = new(-1e9f);
 
     /// <param name="wide">How wide it is from side to side against its height.</param>
@@ -79,7 +81,7 @@ internal sealed class Clay
     public (Hold Hold, Vector3 Flow) At(Vector3 p)
     {
         // Over the thighs and the shoulders lies loose skin that many bones pull at.
-        float spread = float.Lerp(.018f, .036f, Grain.Smooth(.30f, .39f, p.Y) * Max(Grain.Smooth(.04f, .14f, p.Z), .5f * Grain.Smooth(-.10f, -.18f, p.Z) * Grain.Smooth(.45f, .40f, p.Y)));
+        float spread = Loose?.Invoke(p) ?? float.Lerp(.018f, .036f, Grain.Smooth(.30f, .39f, p.Y) * Max(Grain.Smooth(.04f, .14f, p.Z), .5f * Grain.Smooth(-.10f, -.18f, p.Z) * Grain.Smooth(.45f, .40f, p.Y)));
         Span<(int Bone, float Much)> best = stackalloc (int, float)[4]; best.Clear();
         float near = 1e9f; var flow = Vector3.Zero;
         foreach (var l in _lumps) if (!l.Cut) near = Min(near, Far(l, p));
@@ -88,7 +90,7 @@ internal sealed class Clay
             if (l.Cut) continue;
             float much = Exp(-(Far(l, p) - near) / spread);
             // The top of the thigh is flesh of the rump: it follows the leg only a little, or the knee would lift a crest on the flank.
-            if (l.Bone is DogBody.Leg + 8 or DogBody.Leg + 12) much *= float.Lerp(.12f, 1, Grain.Smooth(.40f, .29f, p.Y));
+            if (Loose == null && l.Bone is DogBody.Leg + 8 or DogBody.Leg + 12) much *= float.Lerp(.12f, 1, Grain.Smooth(.40f, .29f, p.Y));
             if (much < .02f) continue;
             flow += l.Flow * much;
             int at = -1;
@@ -204,12 +206,14 @@ internal sealed class Flesh
         }
     }
 
-    public Matrix4x4[] Back() => [.. _joints.Select(j => { Matrix4x4.Invert(DogBody.At(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })];
+    public Matrix4x4[] Back() => [.. _joints.Select(j => { Matrix4x4.Invert(At(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })];
     public SkinPart Part(string name, ShaderMaterial look) => Part(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _weights]);
     /// <summary>A mesh that somebody else built, held by bones that this knows.</summary>
     public SkinPart Part(string name, Mesh mesh, SkinWeights[] weights) => new(name, Last == null ? mesh : new Mesh([.. mesh.Vertices.Select(v => v with { Position = Last(v.Position) })], mesh.Indices) { Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1 }, [.. _joints], Back(), weights);
     /// <summary>Sheets are cut into so many times fewer pieces, for a body that is seen from afar.</summary>
     public float Thin = 1;
+    /// <summary>Where the bones lie in the body as it was built.</summary>
+    public Func<int, Matrix4x4> At = DogBody.At;
     /// <summary>What is done to every point at the very end.</summary>
     public Func<Vector3, Vector3>? Last;
 }

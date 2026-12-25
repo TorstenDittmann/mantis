@@ -4,14 +4,20 @@
     "hounds/dog-near.glb": "hounds/bake.cs",
     "hounds/dog-middle.glb": "hounds/bake.cs",
     "hounds/dog-far.glb": "hounds/bake.cs",
-    "hounds/dog-shade.glb": "hounds/bake.cs"
+    "hounds/dog-shade.glb": "hounds/bake.cs",
+    "hounds/hind-near.glb": "hounds/bake.cs",
+    "hounds/hind-middle.glb": "hounds/bake.cs",
+    "hounds/hind-shade.glb": "hounds/bake.cs"
   },
   "rigs": {
     "hounds_dog_touch": "hounds/dog-touch.glb",
     "hounds_dog_near": "hounds/dog-near.glb",
     "hounds_dog_middle": "hounds/dog-middle.glb",
     "hounds_dog_far": "hounds/dog-far.glb",
-    "hounds_dog_shade": "hounds/dog-shade.glb"
+    "hounds_dog_shade": "hounds/dog-shade.glb",
+    "hounds_hind_near": "hounds/hind-near.glb",
+    "hounds_hind_middle": "hounds/hind-middle.glb",
+    "hounds_hind_shade": "hounds/hind-shade.glb"
   },
   "surfaces": {
     "hounds_find": { "source": "hounds/find.glsl" },

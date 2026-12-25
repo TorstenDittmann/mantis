@@ -1,12 +1,13 @@
 #!/usr/bin/env dotnet
-// Cast the dog ahead, once for each distance and once for its shadow. It takes seconds, which nobody should wait for in the game.
-// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.glb, dog-near.glb, dog-middle.glb, dog-far.glb and dog-shade.glb next to this file.
+// Cast the dog and the hind ahead, once for each distance and once for their shadows. It takes seconds, which nobody should wait for in the game.
+// Usage: dotnet run -c Release --file samples/NightParade/Art/hounds/bake.cs     Writes dog-touch.glb, dog-near.glb, dog-middle.glb, dog-far.glb, dog-shade.glb and the same for the hind next to this file.
 // The game puts its own bones and materials on it and lets the fur grow, see Hounds/DogCoat.cs. So the nodes here only count the bones.
 #:project ../../../../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
 #:include ../../Hounds/Clay.cs
 #:include ../../Hounds/DogBody.cs
 #:include ../../Hounds/DogCoat.cs
+#:include ../../Hounds/HindBody.cs
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -15,12 +16,13 @@ using System.Text.Json.Nodes;
 using Mantis.Rendering;
 using MantisProject.Hounds;
 
-Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.glb"), DogBody.Cast(l.Detail)));
+Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.glb"), DogBody.Cast(l.Detail), DogBody.Bones));
+Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.glb"), HindBody.Cast(l.Detail), HindBody.Bones));
 static string Here([CallerFilePath] string path = "") => path;
 
-static void Write(string path, SkinPart[] parts)
+static void Write(string path, SkinPart[] parts, int count)
 {
-    using var binary = new MemoryStream(); var views = new JsonArray(); var accessors = new JsonArray(); var meshes = new JsonArray(); var nodes = new JsonArray(); int count = DogBody.Bones;
+    using var binary = new MemoryStream(); var views = new JsonArray(); var accessors = new JsonArray(); var meshes = new JsonArray(); var nodes = new JsonArray();
     int Store<T>(T[] data, int component, string type, int many, bool normalized = false) where T : unmanaged
     {
         int start = (int)binary.Position; binary.Write(MemoryMarshal.AsBytes(data.AsSpan())); views.Add(new JsonObject { ["buffer"] = 0, ["byteOffset"] = start, ["byteLength"] = (int)binary.Position - start }); while (binary.Position % 4 != 0) binary.WriteByte(0);
