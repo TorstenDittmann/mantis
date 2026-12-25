@@ -123,7 +123,7 @@ internal sealed class Heaven
         {
             DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), new(.95f, .985f, 1.05f), white)
         };
-        scene.Temporal = new TemporalAntialiasing();
+        scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops - .45f * wet - .85f * white);

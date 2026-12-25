@@ -103,7 +103,7 @@ public sealed class TerrainFoliage : IDisposable
         public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null || m.Impostor != null));
         // The GPU picks the visible plants of a page, wherever they stand. Few plants therefore share one page and one
         // draw per level over the whole reach. A tile that comes or goes only rewrites the pages it is in.
-        public readonly ResidentScene Color = new() { RefineVertexBounds = true, PageLimit = 4096 };
+        public readonly ResidentScene Color = new() { RefineVertexBounds = true, Slack = layer.Sway, PageLimit = 4096 };
         // Few casters per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];
@@ -524,7 +524,7 @@ public sealed class TerrainFoliage : IDisposable
                 {
                     foreach (var part in layer.Levels[level].Meshes)
                     {
-                        // A box replaces the test of single plants, so only plants that leave their mesh bounds take one.
+                        // The box bounds the blocks of plants that leave their meshes. Slack does so for single plants.
                         plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
                         {
                             Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Bounds = layer.Sway > 0 ? box : null,

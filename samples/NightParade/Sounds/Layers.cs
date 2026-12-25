@@ -81,6 +81,9 @@ internal static class Layers
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
         On("knock", new Layer("bar_knock", .7f, 2, 40), new Layer("bar_knock", .55f, 2, 40) { After = .34f }, new Layer("bar_knock", .75f, 2, 40) { After = .72f });
+        // ---- Somebody small comes up a stair at night. Until there are sounds of their own these are made of others.
+        On("foot-small", new Layer("foot_board", .30f, 2, 14) { Pitch = 1.32f, Vary = .06f }); On("stair", new Layer("foot_board", .35f, 2, 16) { Pitch = 1.2f }, new Layer("litter_creak", .5f, 2, 16) { After = .03f });
+        On("cloth", new Layer("cloth", .7f, 1.5f, 10)); On("lap", new Layer("spill", .3f, 1.5f, 10) { Pitch = 1.3f }); On("parade-far", new Layer("bell", .30f, 40, 600) { Pitch = .62f, Vary = 0, Dull = 1500 });
         On("old-laugh", new Layer("old_laugh", .8f, 2, 18) { Dull = 1200, Vary = .02f, Hush = .5f });
         On("drawer", new Layer("drawer", .55f, 1.6f, 14) { Dull = 1400 });
         On("page", new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Least = .95f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .86f, Least = .85f, Most = .949f }, new Layer("page", .8f, 1.5f, 12) { Dull = 3500, Pitch = .72f, Most = .849f });
