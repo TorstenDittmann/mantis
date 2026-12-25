@@ -77,8 +77,8 @@ internal sealed class SilkPicture
         // The reel turns by itself, quicker when a thread is tight.
         float quick = n.Mood == Reeling.Reels ? 1 + 2.6f * float.Lerp(n.TautBefore, n.Taut, canvas.Blend) : n.Mood == Reeling.Pulls ? t < Silk.Strains ? 1.5f : 14 : 0; _quick += (quick - _quick) * (1 - Exp(-Min(dt, .1f) * 6)); _phase += Min(dt, .1f) * _quick * 2.6f;
         Paper(canvas, n, w, place, glow); if (far > 75) { (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); return; }
-        (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); SilkHouse.Middle(n.Torn).Draw(canvas, place);
-        Step(canvas, w, place); Reel(canvas, n, w, place); Weights(canvas, n, w, t); if (far < 45) Threads(canvas, n, w, t); if (far < 28) Loft(canvas, n, w, place); Outside(canvas, w);
+        bool up = SilkHouse.Up(canvas.Eye); if (!up) (n.Mood == Reeling.Gone ? SilkHouse.Hangs : SilkHouse.Leans).Draw(canvas, place); SilkHouse.Middle(n.Torn).Draw(canvas, place);
+        if (!up) Step(canvas, w, place); if (!up) Reel(canvas, n, w, place); Weights(canvas, n, w, t); if (far < 45) Threads(canvas, n, w, t); if (far < 28 && (up || Silk.Within(Silk.In(canvas.Eye)))) Loft(canvas, n, w, place); Outside(canvas, w);
         if (_lamp > .02f)
         {
             var warm = new Vector3(1, .52f, .22f) * _lamp * flicker; bool hers = n.Mood == Reeling.Busy; var lamp = hers ? new Vector3(4.5f, 1.15f, -.2f) : new(1.05f, F + .55f, .95f); canvas.Lights.Add(LocalLight.Point(Silk.To(lamp), warm * .85f, 11, far < 16) with { Scatter = .25f, Falloff = 1.35f });
@@ -100,7 +100,7 @@ internal sealed class SilkPicture
     private void Step(Canvas canvas, ProjectGame w, in Matrix4x4 place)
     {
         var at = Silk.To(new(.9f, .268f, 5.04f)); if (!canvas.Sees(at, 2, 40)) return; bool turned = w.Fact("silk") == "opened"; var row = Matrix4x4.CreateRotationY(turned ? PI : 0) * Matrix4x4.CreateTranslation(turned ? -.03f : .03f, 0, 0);
-        for (int i = 0; i < 9; i++) { var p = SilkHouse.Pairs(i); bool stone = i < 4; var foot = new Vector3(.9f + p.X - (stone ? 0 : .02f), stone ? .272f : 0, 5.04f + (stone ? -.06f : 0) + p.Z); if (!stone) foot.Y = Silk.In(Silk.Yard(foot.X, foot.Z, .062f)).Y; if (_pairs[i] is not { } pair) { int k = i; _pairs[i] = pair = new House("silk-pair" + i, (m, _, _) => { foreach (int s in (int[])[-1, 1]) Things.Put(m, new(s * .056f, 0, .014f * (Maker.Dice(k + s, 4310) - .5f)), PI / 2 + .12f * (Maker.Dice(k * 2 + s, 4311) - .5f), q => Things.Sandal(q, .205f * (.94f + .1f * Maker.Dice(k, 4312)))); }, .4f) { Casts = 0b0001 }; } pair.Draw(canvas, Matrix4x4.CreateRotationY((turned ? PI : 0) + .10f * (Maker.Dice(i, 4313) - .5f)) * Matrix4x4.CreateTranslation(foot) * place); }
+        for (int i = 0; i < 9; i++) { var p = SilkHouse.Pairs(i); bool stone = i < 4; var foot = new Vector3(.9f + p.X - (stone ? 0 : .02f), stone ? .272f : 0, 5.04f + (stone ? -.06f : 0) + p.Z); if (!stone) foot.Y = Silk.In(Silk.Yard(foot.X, foot.Z, .062f)).Y; if (_pairs[i] is not { } pair) { int k = i; _pairs[i] = pair = new House("silk-pair" + i, (m, _, _) => { m.Spare = true; foreach (int s in (int[])[-1, 1]) Things.Put(m, new(s * .056f, 0, .014f * (Maker.Dice(k + s, 4310) - .5f)), PI / 2 + .12f * (Maker.Dice(k * 2 + s, 4311) - .5f), q => Things.Sandal(q, .205f * (.94f + .1f * Maker.Dice(k, 4312)))); }, .4f) { Casts = 0b0001 }; } pair.Draw(canvas, Matrix4x4.CreateRotationY((turned ? PI : 0) + .10f * (Maker.Dice(i, 4313) - .5f)) * Matrix4x4.CreateTranslation(foot) * place); }
         if (Silk.Nights(w) > 0) SilkHouse.Tenth.Draw(canvas, Matrix4x4.CreateRotationY(turned ? PI : 0) * Matrix4x4.CreateTranslation(1.38f, .272f, 4.98f) * place); _ = row;
     }
     private static readonly House?[] _pairs = new House?[9];
