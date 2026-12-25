@@ -258,10 +258,23 @@ sealed record Who
             (new(0, -104, 4), 30, new(0, 16, -2)), (new(30, -98, -22), 26, new(-1, 14, 1)), (new(48, -82, -50), 28, new(-3, 10, 3)), (new(43, -44, -12), 21, new(5.5f, 2, 6.5f)), (new(55, -20, -26), 18, new(1.5f, 0, 2.5f)), // apples
             (new(0, 45, 6), 36, new(0, 0, 3)), (new(44, 50, -14), 28, new(3, 0, 3)), (new(30, 24, 4), 14, new(0, 0, -2.6f)), (new(0, -34, 8), 12, new(0, 1.6f, -1.6f)), (new(0, -8, 4), 12, new(0, 0, -1.6f))
         ],
-        NoseWide = 1.0f, Bridge = -3.0f, Tip = .90f, Lift = 1.5f, Open = 1.10f, Under = 1.0f, Hood = 1.0f, Slant = 1.4f, MouthWide = .84f, Corner = .7f, Parted = .4f, UpperLip = 1.15f, LowerLip = 1.08f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.04f, Uneven = .7f,
+        NoseWide = 1.0f, Bridge = -3.0f, Tip = .96f, Lift = -.4f, Open = 1.10f, Under = 1.0f, Hood = 1.0f, Slant = 1.4f, MouthWide = .84f, Corner = .7f, Parted = .4f, UpperLip = 1.15f, LowerLip = 1.08f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.04f, Uneven = .7f,
         Tone = new(.590f, .385f, .275f), Blood = new(.640f, .200f, .150f), Flush = 2.2f, Spots = .1f, Rough = .4f, Lips = new(.540f, .200f, .165f)
     };
 
-    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki"];
-    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, _ => Oyuki };
+    /// <summary>Kuzuha walks ahead of you through the snow, about forty. Kind, narrow, and everything in her face runs a little to a point.</summary>
+    public static Who Kuzuha => new()
+    {
+        Name = "kuzuha", Seed = 40, Hair = Cut.Nape, Hairs = 11000, Brow = -1, Loose = .8f, Brows = 300, BrowThick = .7f,
+        Bone =
+        [
+            (new(0, -104, 4), 24, new(0, 6, 2)), (new(32, -98, -20), 24, new(-5.5f, 6, -1)), (new(48, -82, -50), 26, new(-6, 2, 0)), (new(45, -52, -18), 18, new(-3.5f, 0, -1.5f)), // a chin that comes to a point
+            (new(55, -20, -26), 15, new(1.5f, 2.5f, 2.5f)), (new(57, 27, -36), 20, new(-2, 0, 0)), (new(0, 45, 6), 32, new(0, 1.5f, 1.2f)), (new(0, -8, 5), 12, new(0, 0, 1.6f))
+        ],
+        NoseWide = .78f, Bridge = 1.8f, Tip = .74f, Lift = -.2f, Open = .92f, Under = .92f, Hood = .85f, Slant = 2.8f, MouthWide = 1.0f, Corner = 1.5f, Uneven = .35f, UpperLip = .80f, LowerLip = .92f, Folds = .26f, Lines = .24f, Cords = .5f, Neck = .88f, Ears = .92f,
+        Tone = new(.620f, .445f, .340f), Blood = new(.580f, .260f, .205f), Flush = .8f, Spots = .03f, Rough = .45f, Lips = new(.470f, .200f, .175f)
+    };
+
+    public static readonly string[] All = ["oyuki", "chiyo", "tadasuke", "genzo", "otama", "suma", "jinbei", "kichi", "gonta", "sada", "wife", "miller", "suzu", "isaku", "tokuji", "koyuki", "kuzuha"];
+    public static Who Of(string name) => name switch { "chiyo" => Chiyo, "tadasuke" => Tadasuke, "genzo" => Genzo, "otama" => Otama, "suma" => Suma, "jinbei" => Jinbei, "kichi" => Kichi, "gonta" => Gonta, "sada" => Sada, "wife" => Wife, "miller" => Miller, "suzu" => Suzu, "isaku" => Isaku, "tokuji" => Tokuji, "koyuki" => Koyuki, "kuzuha" => Kuzuha, _ => Oyuki };
 }

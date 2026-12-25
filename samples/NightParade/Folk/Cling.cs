@@ -37,7 +37,7 @@ internal sealed partial class Likeness
             float high = s == _cheek ? 1.03f : 1.36f - .16f * Feels, low = s == _cheek ? .44f - .22f * Feels : .28f; // the arm below the face hides nothing of it
             Reach("arm" + side, "elbow" + side, "hand" + side, high, .006f, .975f, new Vector3(s * 1, -.55f, -.35f), a =>
             {
-                Vector3 round = new(s * Cos(a), .18f, Sin(a)), inward = new(-s * Sin(a), 0, Cos(a)); var c = rest("hand" + side) - rest("elbow" + side); return Turned(Vector3.Normalize(round), inward) * Quaternion.Inverse(Turned(Vector3.Normalize(c with { Y = 0 }), Vector3.UnitY));
+                Vector3 inward = new(-s * Sin(a), 0, Cos(a)), round = new Vector3(s * Cos(a), .22f, Sin(a)) + inward * .42f; var c = rest("hand" + side) - rest("elbow" + side); return Turned(Vector3.Normalize(round), inward) * Quaternion.Inverse(Turned(Vector3.Normalize(c with { Y = 0 }), Vector3.UnitY));
             }, s);
             Reach("thigh" + side, "knee" + side, "foot" + side, low, .055f, .93f, new Vector3(s * 1, .75f, -.35f), a =>
             {
@@ -76,7 +76,7 @@ internal sealed partial class Likeness
             {
                 // Thigh, knee, calf and shin, from the ankle up.
                 float y = .070f + (.62f - .070f) * j / Down, a = Tau * n / Round, calf = Exp(-Pow((y - .295f) / .085f, 2)), over = Math.Clamp((y - .40f) / .2f, 0, 1), w = .040f + .006f * calf + .012f * Math.Clamp((y - .15f) / .25f, 0, 1) + .026f * over, z = -.004f - .014f * calf * (Cos(a) < 0 ? 1 : .2f); if (Cos(a) > 0) w += .006f * Exp(-Pow((y - .425f) / .035f, 2));
-                var normal = Vector3.Normalize(new(Sin(a), 0, Cos(a) - .15f * calf)); skin.Add(new(new(knee.X + Sin(a) * w, y, knee.Z + z + Cos(a) * w * 1.04f), normal, new(.85f, .03f + .05f * Exp(-Pow((y - .425f) / .03f, 2)), 0, 1), new(a * w + side, y))); float t = Math.Clamp((y - knee.Y) / .09f + .5f, 0, 1); hold.Add(new(side * 2, side * 2 + 1, 0, 0, new(1 - t, t, 0, 0)));
+                w *= .62f + .38f * Math.Clamp((y - .07f) / .05f, 0, 1); var normal = Vector3.Normalize(new(Sin(a), 0, Cos(a) - .15f * calf)); skin.Add(new(new(knee.X + Sin(a) * w, y, knee.Z + z + Cos(a) * w * 1.04f), normal, new(.85f, .03f + .05f * Exp(-Pow((y - .425f) / .03f, 2)), 0, 1), new(a * w + side, y))); float t = Math.Clamp((y - knee.Y) / .09f + .5f, 0, 1); hold.Add(new(side * 2, side * 2 + 1, 0, 0, new(1 - t, t, 0, 0)));
                 if (j < Down && n < Round) { uint q = start + (uint)(j * (Round + 1) + n), up = q + Round + 1; ix.AddRange([q, q + 1, up + 1, q, up + 1, up]); }
             }
         }
