@@ -308,7 +308,7 @@ internal sealed class CampGround : Place
     public bool Marked { get; set; }
     /// <summary>Lake was dragged out through the wall, and what he lost lies in the hole.</summary>
     public bool Taken { get; set; }
-    private (Finish Finish, Mesh Mesh)[]? _boot, _saw;
+    private (Finish Finish, Mesh Mesh)[]? _boot, _saw; private Batch[]? _glasses;
     /// <summary>How brightly the lamps in Lake's tent burn.</summary>
     public float Glow { get; set; } = 1;
     /// <summary>The lamps that are out, by the names of their tents.</summary>
@@ -322,7 +322,7 @@ internal sealed class CampGround : Place
         if (Shut) LabTent.Steam(scene, On(Plan.Lab), sight);
         if (Taken)
         {
-            _boot ??= Relics.Boot().Done(false, inside: true); var there = On(Plan.Lab); foreach (var (finish, mesh) in _boot) scene.Batches.Add(new(mesh, [new(Relics.BootAt * Matrix4x4.CreateTranslation(there), Vector4.One)]) { Id = $"camp-boot-{finish}" }); foreach (var batch in Keepsakes.Glasses(Relics.GlassesAt * Matrix4x4.CreateTranslation(there))) scene.Batches.Add(batch);
+            _boot ??= Relics.Boot().Done(false, inside: true); var there = On(Plan.Lab); foreach (var (finish, mesh) in _boot) scene.Batches.Add(new(mesh, [new(Relics.BootAt * Matrix4x4.CreateTranslation(there), Vector4.One)]) { Id = $"camp-boot-{finish}" }); scene.Batches.AddRange(_glasses ??= [.. Keepsakes.Glasses(Relics.GlassesAt * Matrix4x4.CreateTranslation(there), plain: true)]);
         }
         if (Shut) scene.Batches.Add(new(_flap ??= Flap(), Still) { Id = "camp-flap" });
         _standing.AppendTo(scene); (Marked ? _marked : _clean).AppendTo(scene); foreach (var (name, sheet) in _sheets) if (sheet.Looks != null && sheet.State != Cloth.Gone) scene.Batches.Add(new(sheet.Looks[(int)sheet.State], Still) { Id = "camp-" + name });

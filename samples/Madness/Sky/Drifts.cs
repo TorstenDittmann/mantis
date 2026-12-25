@@ -98,7 +98,9 @@ internal sealed class Drifts
             for (int j = 0; j < across; j++) for (int i = 0; i < across; i++)
             {
                 float sum = 0; for (int b = 0; b < 3; b++) for (int a = 0; a < 3; a++) sum += raw[(j + b) * (across + 2) + i + a] * (a == 1 ? 2 : 1) * (b == 1 ? 2 : 1); float x = (key.X * Side + i) * Cell, z = (key.Z * Side + j) * Cell;
-                float d = sum / 16; if (d > .004f && level.Ground is { } land) d *= (1 - MathF.Min(1, (level.Room(new(x, land.Height(x, z) + .5f, z))?.Shelter ?? 0) * 1.6f)) * (.8f + .2f * MathF.Sin(x * 1.9f + MathF.Sin(z * 1.3f) * 1.7f)); lies[j * across + i] = d;
+                float d = sum / 16; if (d > .004f && level.Ground is { } land) d *= (1 - MathF.Min(1, (level.Room(new(x, land.Height(x, z) + .5f, z))?.Shelter ?? 0) * 1.6f)) * (.8f + .2f * MathF.Sin(x * 1.9f + MathF.Sin(z * 1.3f) * 1.7f)); 
+                // No drift climbs a cliff.
+                if (d > .004f && level.Ground is { } ground) { const float e = Cell * 2.5f; if (MathF.Max(MathF.Abs(ground.Height(x + e, z) - ground.Height(x - e, z)), MathF.Abs(ground.Height(x, z + e) - ground.Height(x, z - e))) > e * 1.6f) d = 0; } lies[j * across + i] = d;
             }
         }
         tile.Lies ??= _seen < 240 || !any ? lies : new float[across * across];

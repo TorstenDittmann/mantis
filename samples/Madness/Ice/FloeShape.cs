@@ -95,6 +95,36 @@ internal static class FloeShape
         }, around, up, (u, v) => new(u * (half.X + half.Z) * 3 + far.X, v * (half.Y + half.X) * 1.6f + far.Y), (_, _) => tone);
     }
 
+    /// <summary>
+    /// A block that broke out of a wall of ice: flat faces that meet in sharp, chipped edges. Each face shows how old the ice behind it is, and one or two still
+    /// have the snow of the time when they looked up. For <see cref="Looks.Cliff"/>, with an instance that begins with 0.
+    /// </summary>
+    /// <param name="metre">Metres of picture for each metre of the shape, for blocks that are drawn larger than they are here.</param>
+    public static void Block(Shape shape, Vector3 half, uint seed, int fine, float metre = 1)
+    {
+        int id = (int)(seed % 9973); float R(int i, int k) => SeededNoise.At(i, id, k, 525); var planes = new List<Vector4>();
+        for (int i = 0; i < 11; i++)
+        {
+            var n = i < 6 ? new Vector3(i / 2 == 0 ? 1 - i % 2 * 2 : 0, i / 2 == 1 ? 1 - i % 2 * 2 : 0, i / 2 == 2 ? 1 - i % 2 * 2 : 0) + new Vector3(R(i, 1) - .5f, R(i, 2) - .5f, R(i, 3) - .5f) * .55f : new Vector3(R(i, 1) * 2 - 1, R(i, 2) * 2 - 1, R(i, 3) * 2 - 1); n = Vector3.Normalize(n + new Vector3(.001f));
+            var reach = Vector3.Abs(n) * half; planes.Add(new(n, i < 6 ? reach.Length() * (.86f + .14f * R(i, 4)) : (reach.X + reach.Y + reach.Z) * (.52f + .26f * R(i, 4))));
+        }
+        float small = MathF.Min(half.X, MathF.Min(half.Y, half.Z)); var away = new Vector3(id % 97, id % 89, id % 83);
+        for (int f = 0; f < planes.Count; f++)
+        {
+            Vector3 n = new(planes[f].X, planes[f].Y, planes[f].Z), t = Vector3.Normalize(Vector3.Cross(MathF.Abs(n.Y) < .8f ? Vector3.UnitY : Vector3.UnitX, n)), b = Vector3.Cross(n, t); float wide = half.Length() * 2; List<Vector3> rim = [n * planes[f].W - t * wide - b * wide, n * planes[f].W + t * wide - b * wide, n * planes[f].W + t * wide + b * wide, n * planes[f].W - t * wide + b * wide];
+            for (int c = 0; c < planes.Count && rim.Count > 2; c++) { if (c == f) continue; Vector3 cut = new(planes[c].X, planes[c].Y, planes[c].Z); var next = new List<Vector3>(); for (int i = 0; i < rim.Count; i++) { Vector3 p = rim[i], q = rim[(i + 1) % rim.Count]; float dp = Vector3.Dot(p, cut) - planes[c].W, dq = Vector3.Dot(q, cut) - planes[c].W; if (dp <= 0) next.Add(p); if (dp < 0 != dq < 0) next.Add(Vector3.Lerp(p, q, dp / (dp - dq))); } rim = next; }
+            if (rim.Count < 3) continue; int own = f; float old = .12f + .80f * R(f, 5) * R(f, 6) + (f >= 6 ? .16f : 0), snow = f == 2 ? .9f : f is 0 or 4 ? .35f * R(f, 7) : 0; var middle = Vector3.Zero; foreach (var p in rim) middle += p / rim.Count;
+            // Edges are bitten off in shells, and the faces are not quite flat.
+            Vector3 Worn(Vector3 p) { float edge = 99; for (int c = 0; c < planes.Count; c++) if (c != own) edge = MathF.Min(edge, planes[c].W - Vector3.Dot(p, new(planes[c].X, planes[c].Y, planes[c].Z))); float bite = MathF.Max(0, Murk(p * (2.6f / small) + away, 3, 526) - .38f) * .5f * small, gone = MathF.Max(0, bite - edge); return p * (1 - gone * .55f / MathF.Max(.1f, p.Length()) + .05f * (Murk(p * (1.4f / small) + away, 3, 527) - .5f) + .018f * (Murk(p * (6 / small) + away, 2, 528) - .5f)); }
+            for (int k = 0; k < rim.Count; k++)
+            {
+                Vector3 p = rim[k], q = rim[(k + 1) % rim.Count]; if (Vector3.DistanceSquared(p, q) < 1e-6f) continue; int steps = Math.Max(1, fine); uint first = 0; float e = small * .02f;
+                for (int j = 0; j <= steps; j++) for (int i = 0; i <= j; i++) { var at = j == 0 ? middle : Vector3.Lerp(Vector3.Lerp(middle, p, j / (float)steps), Vector3.Lerp(middle, q, j / (float)steps), i / (float)j); var on = Worn(at); var normal = Vector3.Normalize(Vector3.Cross(Worn(at + t * e) - Worn(at - t * e), Worn(at + b * e) - Worn(at - b * e))); uint put = shape.Point(on, normal, (MathF.Abs(n.Y) > .75f ? new Vector2(on.X, on.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new Vector2(on.Z + 31, on.Y) : new Vector2(on.X, on.Y)) * metre + new Vector2(id % 41, id % 37), new(snow, old, 0, 1)); if (j == 0) first = put; }
+                for (int j = 0; j < steps; j++) for (int i = 0; i <= j; i++) { uint a = first + (uint)(j * (j + 1) / 2 + i), c = first + (uint)((j + 1) * (j + 2) / 2 + i); shape.Face(a, c, c + 1); if (i < j) shape.Face(a, c + 1, a + 1); }
+            }
+        }
+    }
+
     // The outline with rounded corners and points at even distances.
     private static Vector2[] Outline(Vector2[] rim, float step)
     {
