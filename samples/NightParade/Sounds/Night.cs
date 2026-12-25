@@ -34,6 +34,8 @@ internal sealed class Night
         void To(ref float now, float want) => now += (want - now) * (want < now ? .03f : .0022f);
         // Whoever cannot be seen on the mill road is noticed by the crickets.
         if (w.Walker.Here) far = MathF.Min(far, 11);
+        // They know before you do that it has not gone. A second and a half before the roof takes its weight they stop.
+        if (w.Hunter.Seated && w.Smell == ProjectGame.Nose.Leaves && w.SmellTicks > 915) far = 0;
         To(ref _insects, Math.Clamp((far - 6) / 16, 0, 1)); To(ref _bells, Math.Clamp((far - 12) / 12, 0, 1)); To(ref _air, (w.Walker.Here ? .6f : 1) * (1 - .75f * w.Hushed));
         _wilds.Tick(w, _insects); Now.AddRange(_wilds.Now); _streets.Tick(w); Now.AddRange(_streets.Now); _wheel.Tick(w); Now.AddRange(_wheel.Now); bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red; bool calm = far > 24, wild = w.Here?.Kind is not ("town" or "village");
         if (dark && calm && --_owl <= 0) { _owl = _dice.Next(1300, 2900); Now.Add(("owl", Around(w, 40, 90, 14), 1)); }

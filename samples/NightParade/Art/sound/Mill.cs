@@ -42,6 +42,13 @@ static class Mill
         book.Takes("kappa_drag", 5, (k, d) => Rows(1.1, (T(481861, 1.6 + 1.7 * k, .8).Speed(.8).High(200).Low(3800).Swell(.2, .3).Even(), 1, 0), (Air(k, .6), .5, .3)), -21);
         book.Takes("kappa_fill", 3, (k, d) => Rows(2, (T(119908, .6, 1.4).Speed(d.Between(.8, .95)).High(90).Even(), 1, 0), (T(104670, 14, 2).Speed(.75).High(150).Fade(.4, .5).Even(), .6, .4)), -18);
 
+        // A bough under the weight of an ape: it cracks, it groans, and needles fall. In the dark that is the only warning.
+        double[] trunks = [57.4, 59.2, 61.0, 62.7, 64.5]; double[] needles = [4.2, 9.6, 15.0, 22.8, 28.0];
+        book.Takes("bough", 5, (k, d) => Rows(1.7, (T(k % 2 == 0 ? 452109 : 452570, k % 2 == 0 ? .47 : .01, .3).Speed(d.Between(.5, .62)).High(90).Shape(t => Exp(-5 * t)).Even(), .8, 0), (T(584893, trunks[k], .8).Speed(.65).High(70).Low(5000).Fade(.005, .3).Even(), 1.3, .02), (T(509536, new[] { 3.85, 7.15, 9.45, 11.35, 12.6 }[k], .8).Speed(.55).Low(2400).Fade(.05, .3).Even(), 1.1, .06), (T(538890, needles[k], 1.3).High(900).Swell(.15, .7).Even(), .4, .15)), -13);
+        // Somebody blows on embers, or on a candle.
+        double[] puffs = [1.75, 3.55, 1.95, 3.8]; book.Takes("blow", 4, (k, d) => Rows(1.1, (T(573035, puffs[k], .8).Speed(d.Between(.9, 1.1)).High(260).Low(6500).Swell(.12, .45).Even(), 1, 0)), -24);
+        book.Takes("embers", 4, (k, d) => Rows(1.2, (T(471158, .3 + .28 * k, 1).Speed(d.Between(.8, 1)).High(300).Low(8000).Fade(.02, .4).Even(), 1, .1)), -26);
+
         // Benches on boards and on earth. Somebody has sat for a long time.
         (int, double, double)[] seats = [(419976, .72, 2.2), (509460, 5.7, 1.2), (509460, 11.6, 1.3), (509460, 7.65, 1.1), (35033, 25.6, 1.4), (35033, 45.0, 1.8), (509460, 2.55, 1.0)];
         book.Takes("bench", 7, (k, d) => Rows(2.4, (T(seats[k].Item1, seats[k].Item2, seats[k].Item3).Speed(d.Between(.66, .76)).High(110).Low(4500).Fade(.02, .3).Even(), 1, 0)), -20);

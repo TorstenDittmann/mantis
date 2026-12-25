@@ -89,7 +89,7 @@ internal sealed class Spirit : Foe
                 break;
             case SpiritMood.Out:
                 // It takes your light along. For two seconds there is none, and the dog finds out before you do where it went.
-                up = .68f; face = false; if (Ticks == 1) { _w.Cue("breath", Head, 1.2f); if (Yours.Lit) { Yours.Lit = false; _w.Cue("breath", Yours.At, .6f); } }
+                up = .68f; face = false; if (Ticks == 1) { _w.Cue("breath", Head, 1.2f); if (Yours.Lit) { Yours.Lit = false; _w.Cue("blow", Yours.At, 1); } }
                 if (Ticks == 70 && _w.Dog.Mood == Dogs.Fight) _w.Cue("whine", _w.Dog.Feet, .8f); if (Ticks is 128 or 150 && _w.Dog.Mood == Dogs.Fight) _w.Cue("bark", _w.Dog.Feet, 1);
                 if (Ticks > 170) { Husk = (Joints, true); Lodged = true; Yours.Taken = true; Yours.Lit = true; Glow = .5f; Go(SpiritMood.Lodge); _w.Cue("breath", Yours.At, 1); }
                 break;
