@@ -36,6 +36,8 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 - **Tracks:** everybody who walks leaves prints by itself, and each kind its own: boots, paws, feet with five points. Bodies, blasts and blood follow from the cues `land`, `hurt`, `dies`, `blast` and `impact`.
 - **Close to the eye** the snow is a real surface, 15 centimetres deep on `Stuff.Snow` and 9 on `Stuff.Packed`, see `Sky/Cover.cs`. Feet and the foot of a thing stand in it, so let your things reach the land below. It leaves out rooms with a `Shelter` above .5.
 - **A roof of cloud:** `Air.Lid` hangs dark slate over the whole sky. It ends far out toward the sun, so give it a sun of three to five degrees, and copper light comes in flat under it. Leave `Cloud` at 0. Chapter 5 has it.
+- **High up:** `Air.Thin` is 0 at the sea and 1 at seven thousand metres: a sky nearly black overhead, and a whiter sun. Chapter 7 climbs into it.
+- **Sun on the sea:** `Glitter` lays a path of sparks toward the sun wherever a chapter has the `Sea`.
 - **Night in a storm:** `Air.Dark`, see `Gale.Nightfall`. The eye does not brighten it again, so lamps are what one sees by.
 - **Haze lies low.** It pales what is far away along the ground and leaves the sky blue. Its march takes even steps, so a long way needs many: steps of hundreds of metres show as a grid of dots in still pictures.
 - **Prints go again:** wind and snow fill what somebody walks in the game, in minutes on a calm day and in ten seconds in a storm. A `Press` that you add yourself stays, like an old one frozen hard.
