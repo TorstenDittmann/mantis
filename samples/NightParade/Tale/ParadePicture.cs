@@ -53,7 +53,7 @@ internal sealed class ParadePicture
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
-                    var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), Vector3.Distance(canvas.Eye, feet) < 6); break;
+                    var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
                 case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls); break;
                 case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
