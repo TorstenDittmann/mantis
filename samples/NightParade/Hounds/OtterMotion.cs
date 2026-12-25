@@ -137,7 +137,7 @@ internal sealed class OtterMotion
 internal sealed class OtterSight(OtterMotion motion)
 {
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[Levels.Length];
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(DogLook.Rig("hounds_otter_" + Levels[level].Name).Parts, Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
+    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
     private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
