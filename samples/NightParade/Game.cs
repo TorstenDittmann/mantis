@@ -94,7 +94,7 @@ public sealed partial class ProjectGame : MenuGame
         Hunt = (int?)saved?["hunt"] ?? First;
         (Bones, Pictures, Friends) = ((int?)saved?["bones"] ?? 0, (int?)saved?["pictures"] ?? 0, (int?)saved?["friends"] ?? 0);
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
-        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
+        Yokai.MillersDaughter.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Upstairs.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);

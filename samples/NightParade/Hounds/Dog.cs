@@ -53,6 +53,7 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
+        if (Whiteout.Called(game)) return;
         game.Cue("whistle", game.Hunter.Eyes, .8f);
         // It hears you up there. From right below it dares to jump.
         if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
