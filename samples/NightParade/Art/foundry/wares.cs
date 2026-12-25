@@ -5,7 +5,7 @@ using static Noise;
 /// <summary>What fire and brush have made: roof tiles, lacquer, cast iron and glaze.</summary>
 static class WareWorks
 {
-    public static readonly Recipe[] All = [new("tile", "wares.cs", .60f, .60f, 2048, Tile), new("lacquer", "wares.cs", .50f, .50f, 2048, Lacquer), new("castiron", "wares.cs", .30f, .30f, 1024, Iron), new("glaze", "wares.cs", .24f, .24f, 1024, Glaze), new("stoneware", "wares.cs", .30f, .30f, 1024, Ware)];
+    public static readonly Recipe[] All = [new("tile", "wares.cs", .60f, .60f, 1024, Tile), new("lacquer", "wares.cs", .50f, .50f, 1024, Lacquer), new("castiron", "wares.cs", .30f, .30f, 1024, Iron), new("glaze", "wares.cs", .24f, .24f, 1024, Glaze), new("stoneware", "wares.cs", .30f, .30f, 1024, Ware)];
 
     /// <summary>A smoked roof tile: silver grey, with a skin of carbon that has weathered off in clouds, small chips and rings of lichen.</summary>
     private static void Tile(Matter m)

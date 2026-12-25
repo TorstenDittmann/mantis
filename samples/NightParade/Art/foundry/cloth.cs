@@ -6,9 +6,9 @@ static class ClothWorks
 {
     public static readonly Recipe[] All =
     [
-        new("canvas", "cloth.cs", .16f, .16f, 2048, m => Weave(m, new(168, 0xb9ab8c, 0xcbc1a8, 0x6b5a41, .52f, 1, 1, .16f, .075f, .93f, 1))),
-        new("gabardine", "cloth.cs", .07f, .07f, 2048, m => Weave(m, new(180, 0x6f6a52, 0x7d775d, 0x37321f, .40f, 2, 1, .04f, .05f, .82f, 2))),
-        new("blanket", "cloth.cs", .22f, .22f, 2048, Blanket), new("knit", "cloth.cs", .20f, .20f, 2048, Knit), new("rope", "cloth.cs", .12f, .06f, 1024, Rope),
+        new("canvas", "cloth.cs", .16f, .16f, 1024, m => Weave(m, new(168, 0xb9ab8c, 0xcbc1a8, 0x6b5a41, .52f, 1, 1, .16f, .075f, .93f, 1))),
+        new("gabardine", "cloth.cs", .07f, .07f, 1024, m => Weave(m, new(180, 0x6f6a52, 0x7d775d, 0x37321f, .40f, 2, 1, .04f, .05f, .82f, 2))),
+        new("blanket", "cloth.cs", .22f, .22f, 1024, Blanket), new("knit", "cloth.cs", .20f, .20f, 1024, Knit), new("rope", "cloth.cs", .12f, .06f, 1024, Rope),
     ];
 
     /// <summary>Threads across the tile, the colours of a clean thread, a bleached one and dirt, how deep, over and under how many, how lumpy the threads are, how fuzzy, how rough.</summary>

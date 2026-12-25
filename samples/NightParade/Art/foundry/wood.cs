@@ -6,9 +6,9 @@ static class WoodWorks
 {
     public static readonly Recipe[] All =
     [
-        new("cedar", "wood.cs", 1.8f, .45f, 2048, m => Board(m, 66, 7.5f, new(0x8a6846, 0x4a3120, 0x847a6a), .74f, .62f, 3)),
-        new("hinoki", "wood.cs", 1.8f, .45f, 2048, m => Board(m, 84, 6, new(0xc39c6c, 0x94633a, 0xa98d69), .16f, .10f, 60)),
-        new("smoked", "wood.cs", 1.8f, .45f, 2048, m => Smoke(m, 5)), new("floor", "wood.cs", 1.8f, .45f, 2048, m => Trodden(m, 9)),
+        new("cedar", "wood.cs", 1.8f, .45f, 1024, m => Board(m, 66, 7.5f, new(0x8a6846, 0x4a3120, 0x847a6a), .74f, .62f, 3)),
+        new("hinoki", "wood.cs", 1.8f, .45f, 1024, m => Board(m, 84, 6, new(0xc39c6c, 0x94633a, 0xa98d69), .16f, .10f, 60)),
+        new("smoked", "wood.cs", 1.8f, .45f, 1024, m => Smoke(m, 5)), new("floor", "wood.cs", 1.8f, .45f, 1024, m => Trodden(m, 9)),
         new("bamboo", "wood.cs", .5f, .125f, 1024, Bamboo),
     ];
 
