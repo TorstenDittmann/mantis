@@ -36,7 +36,9 @@ static class Folks
         // A town by day. All of it is heard over roofs, so the walls of the street are in the sound.
         var street = new Hall(1.1, 1.1, 3000, 1.05, .015); double[] Out(double[] x, double wet, double dry = 1) { var y = street.Around(new(x, (double[])x.Clone()), wet, 1.2, dry); var m = new double[y.L.Length]; for (int i = 0; i < m.Length; i++) m[i] = .5 * (y.L[i] + y.R[i]); return m; }
         var iron = Hits(609757, 12, 5, 18, .5, .56); book.Takes("anvil", 6, (k, d) => Out(iron[k * 2 % iron.Length].High(500).Low(7000).Speed(d.Between(.8, .84)).Shape(t => Exp(-3 * t)).Even(), .5), -20);
-        book.Takes("broom", 6, (k, d) => T(490877, new[] { 6.0, 7.1, 8.3, 9.4, 13.5, 14.7 }[k], .95).High(500).Low(9000).Fade(.12, .25), -26);
+        // One drop out of wet straw, into a small bowl that is full to the edge. No splash: the skin of the water gives, and closes.
+        (int Tape, double At)[] drops = [(391113, .92), (496303, 69.38), (391113, 7.12), (496303, 30.67), (496303, 57.98), (391113, 21.74)]; book.Takes("drip", 6, (k, d) => Dsp.New(.8).Mix(T(drops[k].Tape, drops[k].At - .012, .30).Speed(d.Between(.80, .92)).High(420).Low(6500).Fade(.002, .16).Even(), 0, 1).Walls(d, .10, .006, .03, 6, 2600), -22);
+        book.Takes("broom", 6, (k, d) => T(490877, new[] { 6.0, 7.1, 8.3, 9.4, 13.5, 14.7 }[k], .95).High(500).Low(9000).Fade(.12, .25), -20);
         book.Takes("chop", 5, (k, d) => Out((k % 2 == 0 ? T(593860) : T(593858)).High(120).Speed(d.Between(.86, 1.02)).Even(), .3), -20);
         book.Takes("hen", 5, (k, d) => { var (from, length) = new[] { (0.0, .8), (1.1, 1.4), (9.0, .7), (10.8, .7), (13.3, 1.0) }[k]; return Out(T(609832, from, length).High(250).Fade(.02, .08), .3); }, -24);
         book.Takes("cock", 2, (k, d) => Out(T(21711).Speed(k == 0 ? .97 : .9).High(300).Low(3800), .9, .5), -24);
