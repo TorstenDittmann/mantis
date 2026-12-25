@@ -27,7 +27,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
     private const float Whole = 25, Long = 11.5f, Top = 176, Heaven = 150; private const int Curl = 64, Strike = 16;
     private static readonly Vector3 City = new(0, 0, -20);
     private readonly List<Wing> _wings = []; private readonly List<Spawn> _spawn = []; private readonly List<Winged> _winged = []; private readonly List<Slab> _slabs = [];
-    private Spawn? _mark; private int _rest, _wave, _pause, _seed, _flash = -999, _fail = -1; private float _city = 1, _below, _fallen; private int _left = 4;
+    private Spawn? _mark; private int _rest, _wave, _pause, _seed, _flash = -999, _fail = -1; private float _city = 1, _below, _belowBefore, _fallen; private int _left = 4;
 
     private float Chance() { _seed = (_seed * 1103 + 12345) & 0x7fff; return _seed / 32768f; }
     private int Points => 1 + _wings.Count(w => !w.Dead && !w.Taken && w.Lit >= 1);
@@ -59,7 +59,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
 
     protected override void Play(World world)
     {
-        var hero = world.Hero.Eye - O; foreach (var s in _spawn) s.Before = s.At; foreach (var w in _winged) w.Before = w.At; Lead(world, hero);
+        var hero = world.Hero.Eye - O; foreach (var s in _spawn) s.Before = s.At; foreach (var w in _winged) w.Before = w.At; foreach (var g in _grasps) g.Before = Tip(g); (_belowBefore, _massBefore, _gateBefore) = (_below, _mass, _gate); Lead(world, hero);
         switch (Stage)
         {
             case 0: Drown(world, hero); break;
@@ -302,8 +302,9 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
         if (Stage == 1)
         {
             // What pulls the land down reaches after them.
-            for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * 2.4); var root = O + new Vector3(c * 11, _below - 14, s * 11); float a = time * .02f + k; _flesh.Reach(root, root + new Vector3(MathF.Sin(a) * 2, 6, MathF.Cos(a) * 2), root + new Vector3(MathF.Sin(a + 1.4f) * 4, 12, MathF.Cos(a * 1.1f + 2) * 4), root + new Vector3(MathF.Sin(a + 2.6f) * 5, 17, MathF.Cos(a * 1.1f + 3) * 5), 2.3f, .35f, time / 60, k); } foreach (int k in (int[])[-1, 1]) _flesh.Eye(O + new Vector3(k * 5, _below - 13, 0), Vector3.Normalize(sight.Eye - O - new Vector3(k * 5, _below - 13, 0)), 2.6f, 1, 1.4f, k + 5); _flesh.Foreign(scene, 0, "wars-deep");
-            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 800, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, _below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 2 - Vector3.UnitX * 4, new Vector3(1, .72f, .42f) * 190, 46)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 40, 12));
+            float below = float.Lerp(_belowBefore, _below, sight.Blend);
+            for (int k = 0; k < 14; k++) { var (s, c) = SinCos(k * 2.4); var root = O + new Vector3(c * 11, below - 14, s * 11); float a = time * .02f + k; _flesh.Reach(root, root + new Vector3(MathF.Sin(a) * 2, 6, MathF.Cos(a) * 2), root + new Vector3(MathF.Sin(a + 1.4f) * 4, 12, MathF.Cos(a * 1.1f + 2) * 4), root + new Vector3(MathF.Sin(a + 2.6f) * 5, 17, MathF.Cos(a * 1.1f + 3) * 5), 2.3f, .35f, time / 60, k); } foreach (int k in (int[])[-1, 1]) _flesh.Eye(O + new Vector3(k * 5, below - 13, 0), Vector3.Normalize(sight.Eye - O - new Vector3(k * 5, below - 13, 0)), 2.6f, 1, 1.4f, k + 5); _flesh.Foreign(scene, 0, "wars-deep");
+            sight.Lights.Add(LocalLight.Point(O + new Vector3(4, MathF.Min(Top, hero.Y + 24), -6), new Vector3(.70f, 1, .88f) * 800, 62, true)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, below - 6, 0), new Vector3(1, .5f, .2f) * 260, 34)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * 2 - Vector3.UnitX * 4, new Vector3(1, .72f, .42f) * 190, 46)); sight.Lights.Add(LocalLight.Point(sight.Eye - sight.Forward * 2 - Vector3.UnitX * 3, new Vector3(1, .72f, .42f) * 40, 12));
         }
         foreach (var w in _winged)
         {
