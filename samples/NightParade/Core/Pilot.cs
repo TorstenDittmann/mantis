@@ -187,6 +187,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         var h = game.Hunter; var ape = game.Ape;
         float far = Far(h.Feet, ape.Feet);
         if (h.Act == Act.Held) return Press(game.Tick % 14 == 0 ? Fire : None);
+        if (h.Act == Act.Thrown) return Press(h.Lying && _random.Chance(.06f * skill) ? Jump : None, 1);
         Aim(ape.Mood is Mood.Fall or Mood.Laugh or Mood.Stuck ? ape.Head : Mix(ape.Heart, ape.Head, .4f), .2, .13);
 
         // A stone comes: turn it back or step aside.
