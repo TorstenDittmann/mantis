@@ -52,7 +52,7 @@ internal sealed class Wake : Hunt
     private static readonly Lazy<IReadOnlyList<Vector3>> Bed = new(() => Isle.Beds.First());
     private static Vector3 Nearest(Vector3 to) => Bed.Value.MinBy(p => Far(p, to));
     /// <summary>The eighth lantern stands beside the road, on the side of the hill.</summary>
-    private static readonly Lazy<(Vector3 At, Vector3 On)> Eighth = new(() => { int i = Enumerable.Range(1, Bed.Value.Count - 2).MinBy(k => Far(Bed.Value[k], Isle.Of("lanterns").At)); var on = Unit(Flat(Bed.Value[i + 1] - Bed.Value[i - 1])); if (Dot(on, Isle.Of("momiji").At - Bed.Value[i]) < 0) on = -on; return (Ground.On(Bed.Value[i] + Scale(Right(on), 3.4f)), on); });
+    internal static readonly Lazy<(Vector3 At, Vector3 On)> Eighth = new(() => { int i = Enumerable.Range(1, Bed.Value.Count - 2).MinBy(k => Far(Bed.Value[k], Isle.Of("lanterns").At)); var on = Unit(Flat(Bed.Value[i + 1] - Bed.Value[i - 1])); if (Dot(on, Isle.Of("momiji").At - Bed.Value[i]) < 0) on = -on; return (Ground.On(Bed.Value[i] + Scale(Right(on), 3.4f)), on); });
     internal static Vector3 Lantern => Eighth.Value.At;
     /// <summary>The tables stand along the street, where it comes into the town. U goes along it into the town, V to the right.</summary>
     private static readonly Lazy<Vector3> Into = new(() => Unit(Flat(Homes.Momiji.On(0, 0) - Homes.Momiji.On(Homes.Street.Wake, 0))));
