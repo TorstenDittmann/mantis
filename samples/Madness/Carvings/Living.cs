@@ -122,6 +122,9 @@ internal static class Living
         public Shape Turned(Matrix4x4 way, Action<Shape> more) { int first = _points.Count; more(this); for (int i = first; i < _points.Count; i++) _points[i] = _points[i] with { Position = Vector3.Transform(_points[i].Position, way), Normal = Vector3.Normalize(Vector3.TransformNormal(_points[i].Normal, way)) }; return this; }
         public (Vertex[], uint[]) Done() => ([.. _points], [.. _order]);
     }
+    private static readonly Dictionary<string, (Vertex[], uint[])> Large = Stock.Passing(new Dictionary<string, (Vertex[], uint[])>());
+    /// <summary>A large shape that only the chapter of the histories needs. It is made when it is first seen, and let go when the next chapter begins.</summary>
+    public static (Vertex[], uint[]) Kept(string id, Func<(Vertex[], uint[])> make) => Large.TryGetValue(id, out var made) ? made : Large[id] = make();
     /// <summary>Loose stone. Its color says how light it is, with alpha 0 for bare stone, .2 for verdigris and .3 for ochre.</summary>
     public static Batch Thing((Vertex[], uint[]) shape, Instance[] at, float alive, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = Dye("carving_hall", alive, .8f, -199.3f) }, at) { Id = id };
 

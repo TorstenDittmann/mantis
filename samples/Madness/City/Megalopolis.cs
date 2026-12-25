@@ -194,8 +194,10 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         if (_look == null || _of != origin || _kinds == null)
         {
             (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; int[] all = [.. Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels)]; (Vertex[] Vertices, uint[] Order) One(int i) => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels);
-            var made = new (Vertex[] Vertices, uint[] Order)[all.Length]; Stock.Passing(() => (_kinds, _look) = (null, null)); foreach (float done in Work.Steps(all, One, made)) yield return .05f + .4f * done;
-            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made[k * Levels + l].Vertices, made[k * Levels + l].Order) { Shading = _look }).ToArray())]; _boxes = [.. _kinds.Select(k => Box(k[0]))]; foreach (var mesh in _kinds.SelectMany(k => k)) mesh.Drawn();
+            // Together they are 2.5 million points. So each one goes to the graphics card before the next is made.
+            var kinds = new Mesh[all.Length / Levels][]; var boxes = new BatchBounds[kinds.Length]; Stock.Passing(() => (_kinds, _look) = (null, null));
+            foreach (float done in Work.Stream(all, One, (i, made) => { var mesh = new Mesh(made.Vertices, made.Order) { Shading = _look }; if (i % Levels == 0) (kinds[i / Levels], boxes[i / Levels]) = (new Mesh[Levels], Box(mesh)); kinds[i / Levels][i % Levels] = mesh.Drawn(); })) yield return .05f + .4f * done;
+            (_kinds, _boxes) = (kinds, boxes);
         }
         yield return .5f; var houses = new List<CityPlan.House>(); foreach (float done in CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800, houses)) yield return .5f + .2f * done;
         if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");

@@ -31,7 +31,7 @@ long start = Show("before the title", f => f.Group == "core" && !f.Later) + Show
 var uses = new Dictionary<string, List<int>>();
 foreach (var chapter in Book.All)
 {
-    string[] first = Stock.For(chapter), groups = [.. first, .. Shelves.Later(chapter.Number)]; foreach (string g in groups) { if (!uses.TryGetValue(g, out var u)) uses[g] = u = []; u.Add(chapter.Number); }
+    string[] first = Stock.For(chapter), groups = [.. first, .. Stock.Later(chapter)]; foreach (string g in groups) { if (!uses.TryGetValue(g, out var u)) uses[g] = u = []; u.Add(chapter.Number); }
     Show($"{chapter.Number} {chapter.Name}, all", f => groups.Contains(f.Group), true); Show("  new before it", f => first.Contains(f.Group) && !f.Later); Show("  new while it plays", f => groups.Contains(f.Group));
 }
 Show("in no chapter", _ => true);

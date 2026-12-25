@@ -453,6 +453,8 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         uv.y = 1. - uv.y;
         float d = textureLod(sceneDepth, uv, 0.).r;
         if (d <= ndc.z) continue;
+        // The hands of a first-person view hang before the world and do not touch it. neardepth.frag.wgsl marks their depth.
+        if (drawLayers.w > .5 && (floatBitsToUint(d) & 1u) != 0u) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
         // its own samples before unprojection can magnify depth rounding errors.
         vec2 offset = uv * size - gl_FragCoord.xy;
