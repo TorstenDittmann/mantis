@@ -54,7 +54,7 @@ internal sealed class Lives
         {
             int since = _tick - l.Tick; if (name == "gust" && since == 9) _calm = 1; if (since > 8) continue; var way = l.At - ear; var at = way.LengthSquared() > .01f ? ear + Vector3.Normalize(way) * 5 : ear; float s = Math.Clamp(l.Strength, 0, 1);
             // The petrol engine of the drill, and the bit in the ice. They stand where they are.
-            if (name == "chug") { Loop("pass-chug", "chug", l.At, .35f + 1.1f * s, .72f + .56f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "bores", l.At, .15f + .85f * s, .80f + .35f * s, 3, 50); continue; }
+            if (name == "chug") { Loop("pass-chug", "chug", l.At, .45f + .5f * s, .7f + .6f * s, 4, 90); continue; } if (name == "bores") { Loop("pass-bores", "bores", l.At, .15f + .85f * s, .85f + .3f * s, 3, 50); continue; }
             if (name == "pipe" && world.Chapter.Number == 2) Loop("pass-pipe", "bore_breath", at, MathF.Min(1, .1f + 3.2f * s), .85f + .5f * s, 2.5f, 30); else if (name == "pipe") Loop("pass-pipe", "cave_pipes", at, .12f + .88f * s * s, .72f + .62f * s, 6, 60); else if (name == "gust") Loop("pass-gust", "gust_frame", at, .5f + .5f * s, .85f + .2f * s, 6, 60); else Loop("pass-scrape", "scrape_metal", at, .6f + .4f * s, 1, 6, 60);
         }
         // After a blow the air stands still, and the engines alone go on.
