@@ -19,6 +19,8 @@ internal static class Lines12
         Warm = Of("c12.warm", ("danforth", "The air's warm."), ("danforth", "It comes and goes."), ("dyer", "Don't.")),
         Floor = Of("c12.floor", ("dyer", "No dust. No rubble."), ("danforth", "Who sweeps it?")),
         Carvings = Of("c12.carvings", ("danforth", "These are wrong. They're copies."), ("dyer", "By a bad workman."), ("danforth", "By something that had only watched.")),
+        // Said only to somebody who stands before the third of the new panels for a while. The dust below it is still white.
+        Unfinished = Of("c12.unfinished", ("dyer", "[low] It isn't finished.")),
         Quiet = Of("c12.quiet", ("danforth", "[hardly a breath] The birds have stopped.")),
         Smell = Of("c12.smell", ("danforth", "That isn't them. That's something else."), ("danforth", "Light out. Light out!")) with { Loud = true },
         After = Of("c12.after", ("danforth", "Did you see it?"), ("dyer", "No."), ("danforth", "[after a pause] No. Nor did I.")),

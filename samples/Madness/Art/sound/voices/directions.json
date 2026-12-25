@@ -624,5 +624,19 @@
  "c02.gone": { "how": "very low, quiet, stunned, out of breath", "says": "He's gone." },
  "c06.row": { "how": "very quiet, staring, almost to himself", "says": "That wasn't there this morning." },
  "c06.row.2": { "how": "very quiet, slowly, counting", "says": "One for each of them." },
- "c06.row.3": { "how": "barely above a breath, frightened", "says": "And it had one left." }
+ "c06.row.3": { "how": "barely above a breath, frightened", "says": "And it had one left." },
+ "c01.load.2": { "how": "laughing, calling over the wind, a cheerful young man teasing", "says": "Mine knitted me a scarf. Juno's wearing it." },
+ "c02.wind": { "how": "calling across the wind, firm, practical, a warning from a man who knows ice", "says": "Watch the snow! Where it smokes, it goes through!" },
+ "c02.heave": { "how": "shouting across the wind, urgent, hard", "says": "The ice is moving! Go, or go around!" },
+ "c05.poem": { "how": "reciting a poem too lightly, a nervous joke that nobody laughs at, quiet", "says": "Their sulphurous currents down Yaanek... in the ultimate climes of the pole." },
+ "c05.poem.2": { "how": "low, tired, not unkind", "says": "Not now." },
+ "c07.poem": { "how": "reciting, trying to be light, then he loses the words and searches for them", "says": "That groan as they roll down... ... down..." },
+ "c07.poem.2": { "how": "low, dry, gentle, helping him", "says": "Mount Yaanek." },
+ "c07.poem.3": { "how": "quiet, a little ashamed, puzzled at himself", "says": "I knew that." },
+ "c08.deep": { "how": "low, uneasy, looking down at the ice between his boots", "says": "How thick is this?" },
+ "c08.deep.2": { "how": "low, short, firm", "says": "Don't stand on it." },
+ "c10.knots": { "how": "low, slow, unwilling respect", "says": "Look at the knots. ... They're better than ours." },
+ "c12.unfinished": { "how": "very low, almost a breath, he has just understood it", "says": "It isn't finished." },
+ "c14.poem": { "how": "slow, very gentle, offering it like a hand to a child, afraid of the answer", "says": "The lavas... that restlessly roll..." },
+ "c14.poem.2": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "I don't know that one, sir." }
 }
