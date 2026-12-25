@@ -41,7 +41,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
         }), new Memory(), _passed, new Finds(new Finds.Left(Laid.Tin, Middle(2) + new Vector3(-3.1f, 0, 2.3f), .4f))];
     }
-    private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen; private int _dark; private int _round;
+    private Maze _maze = null!; private OldOne? _guest; private readonly List<OldOne> _dead = []; private bool _fell, _seen, _back; private int _dark; private int _round;
     // Above each picture stands its number.
     private static Vector3 Out(int room) => room % 2 == 0 ? -Vector3.UnitX : Vector3.UnitX;
     private static Vector3 Plate(int room) => Wall(room) with { Y = 3.95f } + Exact.Scale(Out(room), .02f);
@@ -55,17 +55,25 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
             _fell = true; world.Speak(Lines09.Fell); _maze.Count(Maze.Den + new Vector3(0, .02f, 1.2f)); friend?.Stop(); friend?.Go(2.2f, [.. Maze.Long[1..], Maze.Out + new Vector3(1.2f, 0, .8f)]);
             // Five stand in a half circle around what they laid down. Four have stood there for longer than there have been men.
             for (int i = 0; i < 5; i++) { var (s, c) = Exact.SinCos(-1.15f + i * .575f); var it = (OldOne)world.Bring(new OldOne($"stands-{i}", Maze.Den + new Vector3(s * 3.4f, 0, 1.2f - c * 3.4f), i * .7f)); it.Frost = i == 3 ? .12f : .75f; it.Act(i == 3 ? "stand" : "frozen"); _dead.Add(it); }
-            (_dark, _seen) = (100, false); hero.Lit = false; world.Aim("Find another way up. Danforth goes round", Maze.Den + new Vector3(0, 0, 3), way: [new(18.5f, Maze.Low, -45)]);
+            (_dark, _seen, _back) = (100, false, false); hero.Lit = false; world.Aim("Find another way up. Danforth goes round", Maze.Den + new Vector3(0, 0, 3), way: [new(18.5f, Maze.Low, -45)]);
+            // Whoever picks it up stands in the dark once more, and one of them has come to the paper too.
+            world.Level.Add(new("back", Maze.Den + new Vector3(0, .05f, 1.2f), "Pick up the paper", w =>
+            {
+                _back = true; _maze.Gather(); (_dark, w.Hero.Lit) = (84, false); w.Say("page", w.Hero.Eye, default, .6f, "hero"); w.Say("click", w.Hero.Eye, default, .5f, "hero"); if (_dead.Count < 5) return;
+                var (s, c) = Exact.SinCos(.575f); _dead[3].Put(w.Level.Floor(Maze.Den + new Vector3(s * 1.35f, .5f, 1.2f - c * 1.35f)), _dead[3].Yaw); w.Say("scrape", _dead[3].Feet, Vector3.UnitY, .9f, "stands-3", "stone");
+            }) { Hold = .5f, Reach = 2.7f, Grip = "take" });
         }
         if (_maze.Crossed && _round == 0) { _round = 1; friend?.Stop(); friend?.Go(2.6f, [.. Maze.Long[1..], Maze.Out + new Vector3(1.2f, 0, .8f)]); }
         if (_round == 1 && !_fell && friend is { Arrived: true }) { _round = 2; friend.Follow(() => world.Hero.Feet, 2.4f); }
         // The torch has had a knock too: it is dark for a second and a half, then it flickers.
         if (_dark > 0 && --_dark is 0 or 14 or 24) { hero.Lit = _dark != 14; world.Say("click", hero.Eye, default, .5f, "hero"); }
-        if (_fell && !_seen && _dead.Count == 5 && Exact.Length(hero.Feet - Maze.Den - new Vector3(0, 0, 1.2f)) < 2.6f) { _seen = true; world.Speak(Lines09.Alone); world.Play("dread", .6f); world.Aim("Find another way up", Maze.Out + new Vector3(0, 0, -1), way: [new(10, Maze.Low, -45), new(10, -2.8f, -37.5f)]); }
+        if (_fell && !_seen && _dead.Count == 5 && Exact.Length(hero.Feet - Maze.Den - new Vector3(0, 0, 1.2f)) < 2.6f) { _seen = true; world.Speak(Lines09.Alone); world.Play("dread", .6f); world.Aim("Pick up the paper", handle: "back"); }
+        if (_fell && _back && _dark == 0) { _back = false; world.Play("dread", .9f); Leave(world); }
         // Halfway up the ramp there are only four.
-        if (_fell && _dead.Count == 5 && hero.Feet is { X: < 11.6f, Z: > -41 }) { var it = _dead[3]; _dead.RemoveAt(3); world.Beings.Remove(it); world.Say("scrape", new(10, Maze.Low, -45), Vector3.UnitZ, 1, "stands-3", "stone"); world.Play("dread", .8f); }
+        if (_fell && _dead.Count == 5 && hero.Feet is { X: < 11.6f, Z: > -41 }) { var it = _dead[3]; _dead.RemoveAt(3); world.Beings.Remove(it); world.Say("scrape", new(10, Maze.Low, -45), Vector3.UnitZ, 1, "stands-3", "stone"); world.Play("dread", .8f); _back = false; if (world.Goal?.Handle == "back") world.Aim("Find another way up", Maze.Out + new Vector3(0, 0, -1), way: [new(10, -2.8f, -37.5f)]); }
         if (_fell && friend != null && hero.Feet.Y > -.6f && hero.Feet.Z > -34) { _fell = false; friend.Follow(() => world.Hero.Feet, 2.4f); }
     }
+    private static void Leave(World world) => world.Aim("Find another way up", Maze.Out + new Vector3(0, 0, -1), way: [new(10, Maze.Low, -45), new(10, -2.8f, -37.5f)]);
     private static IEnumerable<Func<bool>> Lost(World w)
     {
         var me = (Walls)w.Chapter; w.Play("dread", .25f); me._maze.Offer(w); w.Speak(Lines09.Dots); w.Aim("Leave a scrap of paper in every room, and follow the threes", handle: "scrap-0"); yield return () => w.Level.Handle("scrap-0") is not { Used: false } || !In(Maze.First);
@@ -77,15 +85,16 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         var next = Middle(2) + new Vector3(0, 0, 5.4f); w.Aim("Go on to the third picture", next, way: [Maze.Out, new(2, 0, Maze.Out.Z)]); yield return w.Near(next, 1.4f);
         bool In(Vector3 room) => MathF.Abs(w.Hero.Feet.X - room.X) < 2.5f && MathF.Abs(w.Hero.Feet.Z - room.Z) < 2.5f && MathF.Abs(w.Hero.Feet.Y) < 1;
     }
-    public override void Set(World world) { _passed.Since = null; _guest = null; _dead.Clear(); (_fell, _seen, _dark, _round) = (false, false, 0, 0); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
-    /// <summary>The history of this wall as it opens, so that nothing is built when it does.</summary>
+    /// <summary>The history of each wall as it opens, one of those who only come later, by the light of the torch, and the room below the maze with everything that waits in it.</summary>
     public override void Rehearse(World world)
     {
         int i = Array.IndexOf(["coming", "rebellion", "wars", "school"], world.Beat.Name); if (i >= 0) { world.Hero.Place(world, Before(i), 0); world.Be(new Remember(Histories[i], Wall(i), rehearsed: true), cut: true); }
-        if (world.Beat.Name == "maze") world.Bring(new OldOne("rehearsed", world.Level.Floor(world.Hero.Eye + Exact.Scale(world.Hero.Forward, 2.5f)), 2));
+        if (world.Beat.Name == "map") ((OldOne)world.Bring(new OldOne("rehearsed", world.Level.Floor(world.Hero.Eye + Exact.Scale(world.Hero.Forward, 3))))).Act("frozen");
+        if (world.Beat.Name == "maze") world.Hero.Place(world, Maze.Den + new Vector3(0, .1f, 3.2f), 0);
     }
     // Where one stands to hold the light to a carving.
     private static Vector3 Before(int i) => (Wall(i) + (i < 3 ? new Vector3(i % 2 == 0 ? -2.4f : 2.4f, 0, 0) : new(0, 0, 3))) with { Y = Middle(i).Y };
+    public override void Set(World world) { _passed.Since = null; _guest = null; _dead.Clear(); (_fell, _seen, _back, _dark, _round) = (false, false, false, 0, 0); world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
         w.Play("wonder", .3f + i * .15f); w.Speak(Lines09.Before[i]); var wall = Wall(i); var stand = Before(i); w.Aim(i < 3 ? "Look at the picture on the wall" : "Go down into the great hall", stand, way: i < 3 ? [Middle(i) + new Vector3(0, 0, 3)] : [Middle(3) + new Vector3(0, 0, 20)]);

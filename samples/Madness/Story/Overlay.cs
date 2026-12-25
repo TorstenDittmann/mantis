@@ -14,8 +14,8 @@ internal sealed class Overlay
     private readonly Hud _hud = new(); private readonly Dictionary<(string, float, int, float), TextLayout> _words = [];
     private readonly UiTexture _slip = Slip(), _shade = Shade(); private readonly Dictionary<string, UiTexture> _rounds = [];
 
-    /// <summary>Who speaks, as it stands before what they say.</summary>
-    public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
+    /// <summary>Who speaks, as it stands before what they say. What has stolen a voice stands there with the name of the man, and what no man would know has no name.</summary>
+    public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", "shoggoth" or "piping" or "echo" => "", _ => string.Join(' ', who.Replace("radio-", "").Replace("shed-", "").TrimEnd('-', '0', '1', '2', '3').Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
 
     private TextLayout Set(string text, float size, Typeface face, float wide, TextAlign align = TextAlign.Left)
     {
