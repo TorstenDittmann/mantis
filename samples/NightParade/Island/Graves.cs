@@ -31,7 +31,7 @@ internal static class Graves
     public static bool Open(Vector3 p) => MathF.Abs(p.X - Middle.X) < 24 && MathF.Abs(p.Z - Middle.Z) < 24;
     public static bool Tended(Vector3 p) => Far(p, Middle) < 22 || Bare(p) > 0;
     /// <summary>How much the ground is trodden between them, from 0 to 1.</summary>
-    public static float Bare(Vector3 p) { if (!Open(p)) return 0; float best = 0; foreach (var q in Pits.Value) { float x = MathF.Max(0, MathF.Abs(p.X - q.Mid.X) - 2.3f), z = MathF.Max(0, MathF.Abs(p.Z - q.Mid.Z) - 1.5f); best = MathF.Max(best, 1 - MathF.Sqrt(x * x + z * z) / 1.4f); } return best; }
+    public static float Bare(Vector3 p) { if (!Open(p)) return 0; float best = 0; foreach (var q in Pits.Value) { float x = MathF.Max(0, MathF.Abs(p.X - q.Mid.X) - 2.3f), z = MathF.Max(0, MathF.Abs(p.Z - q.Mid.Z) - 1.5f); best = MathF.Max(best, 1 - MathF.Sqrt(x * x + z * z) / 2.6f); } return best <= 0 ? 0 : Math.Clamp(best + .30f * Maker.Wave(p.X * .8f, p.Z * .8f, 1182) * (1 - best), 0, 1); }
 
     // ---------------------------------------------------------------- what happens
 
@@ -83,7 +83,7 @@ internal static class Graves
 
     // ---------------------------------------------------------------- shapes
 
-    private static readonly Look Earth = new("loam", new Wear(.45f, 0, 0, .15f) { Uneven = 1, Relief = 1.4f, Tint = new(.46f, .36f, .27f, .8f) }, 1, true), Heap = new("loam", new Wear(.4f, 0, .55f) { Uneven = 1, Relief = 1.4f, Tint = new(.52f, .44f, .32f, .8f) }, 1, true), Sod = new("loam", new Wear(.3f, 0, .15f) { Uneven = 1, Tint = new(.62f, .56f, .50f, .6f) }, 1, true), Plank = new("cedar", new Wear(.4f, .4f, .06f) { Uneven = 1, Tint = new(.80f, .77f, .72f, .9f) });
+    private static readonly Look Earth = new("loam", new Wear(.45f, 0, 0, .15f) { Uneven = 1, Relief = 1.4f, Tint = new(.66f, .52f, .38f, .8f) }, 1, true), Heap = new("loam", new Wear(.4f, 0, .55f) { Uneven = 1, Relief = 1.4f, Tint = new(.70f, .60f, .42f, .8f) }, 1, true), Sod = new("loam", new Wear(.3f, 0, .15f) { Uneven = 1, Tint = new(.62f, .56f, .50f, .6f) }, 1, true), Plank = new("cedar", new Wear(.4f, .4f, .06f) { Uneven = 1, Tint = new(.80f, .77f, .72f, .9f) });
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 1181 + row);
     private static readonly Lazy<Vector3> Origin = new(() => new(Middle.X, Isle.Whole(Middle.X, Middle.Z), Middle.Z));
 
