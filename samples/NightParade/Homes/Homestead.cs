@@ -65,8 +65,8 @@ internal sealed class Homestead
     public static float Glow(Canvas canvas) => Math.Clamp(1.9f * MathF.Pow(2, -(canvas.Scene.HdrExposure ?? 0)), .04f, 1.6f);
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Yunomori.Draw(canvas, game); Pass.Cold.Breath(canvas, game);
-        canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas);
+        Momiji.Draw(canvas, game); Watermill.Draw(canvas, game); Ruin.Draw(canvas, game); Seven.Draw(canvas, game); Ridge.Draw(canvas, game); FoxGate.Draw(canvas, game); Great.Fireside.Place(canvas, game); Pass.Yunomori.Draw(canvas, game); Pass.Cold.Breath(canvas, game); Pass.Breath.Draw(canvas, game);
+        canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; Coast.Amagaura.Draw(canvas, game.Hour);
         foreach (var home in All)
         {
             float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); Evening(canvas, home, game.Hour, far); if (far > 40) continue;

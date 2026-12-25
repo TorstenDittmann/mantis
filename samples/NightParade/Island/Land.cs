@@ -60,8 +60,10 @@ internal sealed class Land
     {
         float road = Math.Clamp((Ahead.Off(p.X, p.Z) - .3f) / 1.6f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9);
         var c = Of(Grass, p);
-        c = Vector3.Lerp(new(.16f, .16f, .165f), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
-        c = Vector3.Lerp(new(.36f, .33f, .27f), c, Math.Clamp((p.Y - Isle.Sea - 1.2f) / 1.4f, 0, 1));
+        c = Vector3.Lerp(new Vector3(.16f, .16f, .165f) * (Coast.Bay.Off(p.X, p.Z) < 120 ? .5f : 1), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
+        // The shore: no line, but tongues of gravel and moss that reach to the water, and black wet stones below them.
+        float up = p.Y - Isle.Sea, tongue = SeededNoise.Value(new Vector2(p.X / 11, p.Z / 11), 34), grit = SeededNoise.Value(new Vector2(p.X / 2.3f, p.Z / 2.3f), 35); float cliff = Coast.Bay.Off(p.X, p.Z) < 120 ? 1 - Coast.Bay.At(p.X, p.Z) : 0; var shore = Vector3.Lerp(new(.17f, .165f, .15f), new(.33f, .30f, .245f), .7f * tongue + .3f * grit) * (1 - .62f * cliff);
+        c = Vector3.Lerp(shore, c, Math.Clamp((up - .3f - 2.1f * tongue - .5f * grit) / 1.1f, 0, 1)); c *= .42f + .58f * Math.Clamp((up - .15f - .35f * grit) / .5f, 0, 1);
         c = Vector3.Lerp(new(.24f, .2f, .15f), c, road);
         c = Vector3.Lerp(c, new(.185f, .185f, .070f), .85f * Fields.Meadow(p.X, p.Z) * road);
         if (Fields.Taken(p.X, p.Z)) c = Vector3.Lerp(new(.15f, .17f, .06f), new Vector3(.40f, .31f, .155f) * (.75f + .5f * Fields.Kind(p.X, p.Z).Dice), Fields.In(p.X, p.Z));

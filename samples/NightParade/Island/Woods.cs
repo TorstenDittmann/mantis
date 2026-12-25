@@ -182,7 +182,9 @@ internal sealed class Woods
         if (Fields.In(x, z) is > 0 and var field) return .62f * field; if (Path(x, z) > 3) return 0; var p = new Vector3(x, 0, z); float road = Math.Clamp(1 - Isle.RoadOff(x, z) / 3.6f, 0, 1), town = .60f * Math.Clamp(1 - Town(p) / 3, 0, 1);
         float trail = x is > -120 and < 150 && z is > -260 and < 110 ? .50f * Math.Clamp(1 - Valley.Near(p).Off / 1.7f, 0, 1) : 0; return Max(Max(road, Square.Worn(x, z)), Max(town, trail));
     }
-    internal static float Shingle(float x, float z) => 1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f));
+    internal static float Shingle(float x, float z) => Max(1 - Smooth(0, 1.3f, Valley.Water(x, z) + 1.2f * (Patch(new(x, 0, z), 1.3f, 41) - .5f)), Beach(x, z));
+    /// <summary>The sea throws pebbles up to where the grass begins, in long low walls.</summary>
+    private static float Beach(float x, float z) { float off = Coast.Bay.Off(x, z); return off > 24 ? 0 : 1 - Smooth(9, 14, off + 11 * (Patch(new(x, 0, z), 7, 43) - .5f) + 4 * (Patch(new(x, 0, z), 1.6f, 44) - .5f)); }
     /// <summary>Metres from the edge of what feet keep free: the way of the hunt or a road.</summary>
     private static float Path(float x, float z) => Ahead.Off(x, z);
     /// <summary>The same, measured and not looked up.</summary>

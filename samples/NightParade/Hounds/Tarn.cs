@@ -69,7 +69,7 @@ internal sealed class Tarn
         _stress = Math.Clamp(_stress + (thin ? runs ? 2 : 1 : -.5f), 0, Opens); if (thin && !Open) At = Ground.On(h.Feet);
         foreach (int crack in (int[])[34, 112, 178]) if (before < crack && _stress >= crack) { w.Cue("ice-crack", h.Feet, .5f + crack / 300f); w.Cue("branch", h.Feet, .35f + crack / 400f); w.Quake(h.Feet, .10f + crack / 900f); }
         if (!Open) Breaks = _stress / Opens; if (_stress < Opens) return;
-        (Open, Breaks, At, In, _pulls, _dog) = (true, 1, Ground.On(h.Feet), 0, 0, false); _stress = 0; h.Seated = true; h.Lamp.Lit = false; w.Hush(); w.Cue("ice-break", h.Feet, 1); w.Cue("splash", h.Feet, 1.2f); w.Quake(h.Feet, .8f);
+        (Open, Breaks, At, In, _pulls, _dog) = (true, 1, Ground.On(h.Feet), 0, 0, false); _stress = 0; h.Seated = true; h.Lamp.Lit = false; Pass.Cold.Freeze(w); w.Hush(); w.Cue("ice-break", h.Feet, 1); w.Cue("splash", h.Feet, 1.2f); w.Quake(h.Feet, .8f);
     }
 
     private const float Head = .30f;

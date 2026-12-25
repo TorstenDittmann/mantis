@@ -23,6 +23,8 @@ internal static class Cold
     public static float Hands(ProjectGame w) => Of(w).Much;
     /// <summary>What one sees of it: red knuckles from a third on, and rime on the sleeves at the end.</summary>
     public static float Seen(ProjectGame w, float blend) { var n = Of(w); return Math.Clamp((Mix(n.Before, n.Much, blend) - .20f) / .80f, 0, 1); }
+    /// <summary>Whoever breaks through ice has frozen hands at once.</summary>
+    public static void Freeze(ProjectGame w) => Of(w).Much = 1;
     /// <summary>Whether something warm is near enough to hold the hands to it.</summary>
     public static bool Warm(ProjectGame w) => Of(w).Warm;
     /// <summary>Ticks that every blow begins later. The first half of the cold costs nothing.</summary>
