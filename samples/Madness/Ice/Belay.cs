@@ -132,6 +132,7 @@ internal sealed class Belay(Team team, Dog[] dogs) : Role
         var hero = world.Hero; float shake = _slide * .012f, low = MathF.Sin(MathF.PI * come) * .35f; var ahead = Direction(hero.Yaw, 0); float down = Math.Clamp((float)-hero.Pitch, 0, 1.3f); var kneel = _spot + new Vector3(0, .98f - .16f * down - .10f * _brace, -.18f * down * (ahead.Z < 0 ? 1 : 0)); if (_held != null) kneel += new Vector3((_held.At.X - kneel.X) * .25f, -.12f, -.14f); _spot.X += (_lane + (_held != null ? .55f : .80f) - _spot.X) * .04f;
         hero.Eye = Exact.Lerp(_from, kneel, come) - new Vector3(0, low - shake * SeededNoise.Gradient(_tick * .4f, 875), 0); hero.Feet = new(_spot.X, _spot.Y, _spot.Z + .25f); hero.Roll = (1 - come) * .1f; hero.Speed = 0;
     }
+    private Matrix4x4 _pose, _wasPose;
     private Matrix4x4 Axe(float blend, World world)
     {
         // The pick comes down where he looks, and the shaft lies back toward the knees.
@@ -141,7 +142,7 @@ internal sealed class Belay(Team team, Dog[] dogs) : Role
     }
     private void Hands(World world, bool hauls)
     {
-        var limbs = world.Hero.Limbs; var pose = Axe(0, world); var hand = pose.Translation; var shaft = new Vector3(pose.M21, pose.M22, pose.M23); var right = new Vector3(1, 0, 0);
+        var limbs = world.Hero.Limbs; var pose = Axe(0, world); (_wasPose, _pose) = (_pose.M44 == 0 ? pose : _pose, pose); var hand = pose.Translation; var shaft = new Vector3(pose.M21, pose.M22, pose.M23); var right = new Vector3(1, 0, 0);
         if (_held is { } dog) { var on = dog.At + new Vector3(0, .02f, 0); limbs.GripWorld(world, true, on + new Vector3(-.09f, 0, .02f), right, new(0, .6f, .8f), "stick", 4); limbs.GripWorld(world, false, on + new Vector3(.10f, .01f, .02f), right, new(0, .6f, .8f), "stick", 4); return; }
         limbs.GripWorld(world, false, hand, shaft, Vector3.Normalize(new Vector3(.6f, .8f, .1f)), "shaft", _swing > 0 ? 8 : 4);
         if (_brace > .25f && Bites) limbs.GripWorld(world, true, hand + shaft * .20f, shaft, Vector3.Normalize(new Vector3(-.5f, .85f, 0)), "shaft", 5);
@@ -151,7 +152,7 @@ internal sealed class Belay(Team team, Dog[] dogs) : Role
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float b = sight.Blend; world.Hero.Limbs.Draw(scene, world, sight); IceAxe.Draw(scene, Axe(b, world), .2f, near: true); var at = Vector3.Lerp(_wasSledge, _sledge, b); SledgeLook.Still(scene, Matrix4x4.CreateRotationX(-.02f) * Matrix4x4.CreateRotationY(-_yawed * MathF.Max(0, 1 - _tick / 50f)) * Matrix4x4.CreateTranslation(at), _loads);
+        float b = sight.Blend; world.Hero.Limbs.Draw(scene, world, sight); IceAxe.Draw(scene, Matrix4x4.Lerp(_wasPose, _pose, b), .2f, near: true); var at = Vector3.Lerp(_wasSledge, _sledge, b); SledgeLook.Still(scene, Matrix4x4.CreateRotationX(-.02f) * Matrix4x4.CreateRotationY(-_yawed * MathF.Max(0, 1 - _tick / 50f)) * Matrix4x4.CreateTranslation(at), _loads);
         // From the sledge around the axe, over the edge and down.
         var line = new List<Vector3> { at + new Vector3(0, .40f, -1.8f) }; if (Bites && _swing == 0) line.Add(_axe + new Vector3(-.03f, .10f, .05f)); float quiver = Coming ? .006f * MathF.Sin(sight.Tick * 2.4f) : 0; line.Add(_lip + new Vector3(quiver, .05f, .12f)); line.Add(_lip + new Vector3(quiver, -.02f, -.04f)); int last = 2; foreach (var d in Dogs) if (d.Now == State.Hangs) last = Math.Max(last == 2 ? 0 : last, d.Knot);
         for (int k = 0; k < 3; k++) if (Under(k) > .05f) line.Add(Vector3.Lerp(_wasKnot[k], _knot[k], b)); if (Under(2) > .05f) { var end = line[^1]; line.Add(end + new Vector3(.03f, -.35f, .02f)); line.Add(end + new Vector3(-.02f, -.62f, .05f)); } Cord.Draw(scene, Bent(line), .010f, -_pull);

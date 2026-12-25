@@ -1,4 +1,4 @@
-// The ground: black volcanic gravel, wind-packed snow and rock, by the colour of the vertices (r is snow).
+// The ground: black volcanic gravel, wind-packed snow and rock, by the colour of the vertices (r is snow, g is ice that the wind has swept).
 //   span  metres of the picture of stones, metres of the coarse and the fine snow, height of the relief
 //   tone  colour of the stones, and how wet the shore is
 vec3 raised(vec3 n, vec3 p, float across, float down) {
@@ -37,4 +37,12 @@ void surface(inout Surface s, SurfaceInput i) {
     s.normal = n;
     s.occlusion *= mix(mix(1., .45 + .55 * stone.a, near), .88 + .12 * drift.b, snow);
     s.metallic = 0.;
+    // Ice that the wind has swept: one looks into it, on sheets of old cracks, and grains of snow lie in streaks on it.
+    if (i.color.g > .02) {
+        float streak = noise2(vec2(p.x * 1.9 + noise2(p * .5) * 2., p.y * .22)), bare = smoothstep(.30, .55, i.color.g + (patchy - .5) * .45 + (drift.b - .5) * .5) * (1. - .8 * smoothstep(.62, .80, streak));
+        vec2 slant = i.view.xz / max(.25, i.view.y); vec4 top = texture(within, p / 5.3), low = texture(within, (turned(p) - slant * .35) / 3.7), deep = texture(within, (p - slant * 1.1) / 9.1);
+        vec3 ice = mix(vec3(.035, .115, .19), vec3(.10, .25, .36), low.g * .6 + deep.g * .5); ice = mix(ice, vec3(.50, .66, .74), clamp(top.r * .85 + low.r * .45 + deep.r * .25, 0., 1.)); ice += vec3(.16, .20, .22) * low.a * .5;
+        s.baseColor = mix(s.baseColor, ice, bare); s.roughness = mix(s.roughness, .10 + .22 * top.g + .3 * top.r, bare); s.occlusion = mix(s.occlusion, 1., bare); s.specular = .5;
+        s.normal = normalize(mix(n, normalize(i.normal + vec3(top.b - .4, 0., low.b - .4) * .10), bare));
+    }
 }

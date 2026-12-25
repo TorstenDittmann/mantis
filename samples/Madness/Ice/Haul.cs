@@ -51,6 +51,8 @@ internal sealed class Cargo(Sea sea) : Place
     }
     /// <summary>Whether anything is left that somebody can still save from the beach.</summary>
     public bool Open() { foreach (var load in Loads) if (load.Now is State.Hands or State.Air or State.Beach || load.Now == State.Ice && Way(new(load.At.X, 0, -40), load.At, 2.6f).Is) return true; return false; }
+    /// <summary>Put the broken ice together again. The boat and the surf have pushed the pieces about, and then no way led to most of the loads.</summary>
+    public void Gather(World world) { for (int i = 0; i < Shelf.Count; i++) { var rigid = world.Level.Rigid; int body = Shelf[i].Body; rigid.SetPose(body, new(_from[i].X, rigid[body].Position.Y, _from[i].Y), Quaternion.Identity); rigid.SetVelocity(body, default); } }
     /// <summary>The nearest dry place on the beach.</summary>
     public static Vector3 Shore(Vector3 at) => new(Math.Clamp(at.X, -18, -3), 0, -33.5f);
 

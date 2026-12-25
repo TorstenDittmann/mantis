@@ -41,11 +41,11 @@ internal static class WallShape
         float cell = s / 96; int k = (int)MathF.Floor(cell); float middle = (k + .3f + .4f * SeededNoise.At(k, 0, 1, 610)) * 96, wide = 13 + 13 * SeededNoise.At(k, 0, 2, 610); if (SeededNoise.At(k, 0, 3, 610) > .72f) return 0;
         float lean = middle + (y - 30) * .22f * (SeededNoise.At(k, 0, 4, 610) - .5f) + 5 * SeededNoise.Fractal(new Vector2(y / 13, k), 3, 611); return 1 - Smooth(.72f, 1, MathF.Abs(s - lean) / (wide * (.62f + .55f * Smooth(0, 60, y))));
     }
-    /// <summary>A cave at the foot: 1 inside, 0 outside, with a round roof.</summary>
+    /// <summary>A cave at the foot: 1 inside, 0 outside, low and wide with a broken roof, as the tide eats them. Nothing here is round, so that the one round hole in the gully is seen for what it is.</summary>
     public static float Cave(float s, float y)
     {
-        float cell = s / 71; int k = (int)MathF.Floor(cell); if (SeededNoise.At(k, 0, 1, 612) > .62f) return 0; float middle = (k + .25f + .5f * SeededNoise.At(k, 0, 2, 612)) * 71, wide = 4 + 7 * SeededNoise.At(k, 0, 3, 612), high = wide * (.9f + .7f * SeededNoise.At(k, 0, 4, 612));
-        float x = (s - middle) / wide + .12f * SeededNoise.Fractal(new Vector2(s / 5, y / 5), 3, 613), v = (y - 1) / high; return 1 - Smooth(.80f, 1, MathF.Sqrt(x * x + MathF.Max(0, v) * MathF.Max(0, v)));
+        float cell = s / 71; int k = (int)MathF.Floor(cell); if (SeededNoise.At(k, 0, 1, 612) > .62f) return 0; float middle = (k + .25f + .5f * SeededNoise.At(k, 0, 2, 612)) * 71, wide = 4 + 7 * SeededNoise.At(k, 0, 3, 612), high = 1.6f + wide * (.16f + .26f * SeededNoise.At(k, 0, 4, 612));
+        float x = (s - middle) / wide + .12f * SeededNoise.Fractal(new Vector2(s / 5, y / 5), 3, 613), v = (y - 1 + 1.5f * SeededNoise.Fractal(new Vector2(s / 3.4f, k), 4, 614)) / high; return 1 - Smooth(.80f, 1, MathF.Sqrt(x * x + MathF.Max(0, v) * MathF.Max(0, v)));
     }
 
     /// <param name="s">Metres along the wall.</param>

@@ -26,7 +26,7 @@ internal sealed class Gate(string name, Vector3 middle, Vector3 way, int count, 
 /// </summary>
 internal sealed class Sounding(Hollow hollow, Gate gate) : Handwork(gate.Middle + new Vector3(0, 1.58f, 0), "Knock on the pillars")
 {
-    public float Drawn { get; private set; } private int _wait, _hit = -1, _taps, _answer; private float _back, _wasBack; private readonly bool[] _heard = new bool[gate.Count];
+    public float Drawn { get; private set; } private int _wait, _hit = -1, _taps, _answer; private float _back; private Vector3 _shaft, _face, _wasShaft, _wasFace; private readonly bool[] _heard = new bool[gate.Count];
     protected override float Near => 1.02f; protected override float Bows => .5f; protected override float Reach => 1.25f;
     private Vector3 Spot(World world, int i) { var foot = gate.Foot(i); var to = world.Hero.Eye - foot; to.Y = 0; float y = Math.Clamp(world.Hero.Eye.Y + (float)Math.Tan(world.Hero.Pitch) * Length(to), foot.Y + .7f, foot.Y + 1.75f); return foot + Scale(to, Gate.Thick / MathF.Max(.1f, Length(to))) + new Vector3(0, y - foot.Y, 0); }
     /// <summary>The pillar before the eyes, or -1.</summary>
@@ -58,11 +58,11 @@ internal sealed class Sounding(Hollow hollow, Gate gate) : Handwork(gate.Middle 
     }
     protected override void Arms(World world, Limbs limbs)
     {
-        _wasBack = _back; _back += (Drawn - _back) * .4f; var (hand, shaft, face) = Pose(world, _back); var side = Vector3.Normalize(Vector3.Cross(shaft, face)); limbs.GripWorld(world, false, hand, shaft, side, quick: 6);
+        _back += (Drawn - _back) * .4f; var (hand, shaft, face) = Pose(world, _back); (_wasShaft, _wasFace) = _shaft == default ? (shaft, face) : (_shaft, _face); (_shaft, _face) = (shaft, face); var side = Vector3.Normalize(Vector3.Cross(shaft, face)); limbs.GripWorld(world, false, hand, shaft, side, quick: 6);
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        base.Draw(scene, world, sight); var (_, shaft, face) = Pose(world, float.Lerp(_wasBack, _back, sight.Blend)); var hand = world.Hero.Limbs.Hand(world, false, sight).Translation; Hammer.Draw(scene, IceAxe.Pose(hand + shaft * .03f, shaft, face));
+        base.Draw(scene, world, sight); if (_shaft == default) return; var shaft = Vector3.Normalize(Vector3.Lerp(_wasShaft, _shaft, sight.Blend)); var face = Vector3.Normalize(Vector3.Lerp(_wasFace, _face, sight.Blend)); var hand = world.Hero.Limbs.Hand(world, false, sight).Translation; Hammer.Draw(scene, IceAxe.Pose(hand + shaft * .03f, shaft, face));
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [("fire", "Tap it, or hold and strike"), ("interact", "Step back")];
     public override PlayerCommand Guide(World world)

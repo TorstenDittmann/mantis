@@ -55,7 +55,7 @@ internal sealed class Reflected(string id, Vector3 foot, Vector3 way) : Being(id
     public static IEnumerable<float> Load(Vector3 foot, Vector3 way)
     {
         if (_model != null) yield break; var look = Light.With("pane", new Vector4(foot.X, foot.Z, way.X, way.Z)).With("stand", new Vector4(foot.Y, IceMirror.Half - .17f, IceMirror.High - .30f, 1));
-        foreach (var step in ElderSkin.Steps(look, look, .3f)) { if (step != null) { _model = step; Stock.Passing(() => _model = null); } yield return .5f; }
+        foreach (var step in ElderSkin.Steps(look, look, .3f)) { if (step != null) { _model = step.Drawn(); Stock.Passing(() => _model = null); } yield return .5f; }
     }
 
     public override void Tick(World world)

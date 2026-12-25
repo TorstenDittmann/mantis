@@ -84,8 +84,11 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public Being Face(Func<Vector3>? what) { Facing = what; return this; }
     public Being Act(string? what) { if (Doing != what) (Doing, Since) = (what, 0); return this; }
     /// <summary>Set it down somewhere. Whoever is carried, such as a man in a boat, is put a little farther every tick, before beings tick, and glides.</summary>
-    public virtual void Put(Vector3 feet, float yaw) { _held ??= (Feet, Yaw); if (Length(feet - Feet) > .8f) (_held, _before, _yaw) = (null, feet, yaw); (Feet, Yaw) = (feet, yaw); }
+    /// <param name="world">Needed by whoever moves it every tick and may come after it in <see cref="World.Beings"/>. Without it the picture starts one step too far back then.</param>
+    public virtual void Put(Vector3 feet, float yaw, World? world = null) { if (world == null || Ticked != world.Tick) _held ??= (Feet, Yaw); if (Length(feet - Feet) > .8f) (_held, _before, _yaw) = (null, feet, yaw); (Feet, Yaw) = (feet, yaw); }
     private (Vector3, float)? _held;
+    /// <summary>The last tick in which it had its turn.</summary>
+    public int Ticked { get; set; } = -1;
     /// <summary>Remember where it was, so that the picture can move between two ticks. Whoever overrides <see cref="Tick"/> calls it first.</summary>
     protected void Mark() { Since++; (_before, _yaw) = _held ?? (Feet, Yaw); _held = null; }
 

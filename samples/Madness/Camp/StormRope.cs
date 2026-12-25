@@ -155,7 +155,7 @@ internal sealed class StormRope(Vector3[] way) : Role
         world.Hero.Limbs.Draw(scene, world, sight);
         // A lantern at the belt is all the warmth there is. The wind throws it about, and in a gust the flame sinks.
         var ahead = Vector3.Normalize(sight.Forward with { Y = 0 }); var right = new Vector3(-ahead.Z, 0, ahead.X); float throws = .10f + .30f * Gust, flame = (1 + .07f * MathF.Sin(time * 11) + .06f * MathF.Sin(time * 27)) * (1 - .45f * MathF.Min(1, Gust)) * (1 - Ease((Last - 104) / 12f));
-        var ring = sight.Eye - new Vector3(0, .62f, 0) + ahead * (.40f + .02f * MathF.Sin(time * 3.1f)) + right * (.27f + .03f * MathF.Sin(time * 2.3f)); Lantern.Draw(scene, ring, flame, (float)world.Hero.Yaw, new(throws * MathF.Sin(time * 4.1f), throws * MathF.Sin(time * 5.3f + 1)), .5f);
+        var ring = sight.Eye - new Vector3(0, .62f, 0) + ahead * (.40f + .02f * MathF.Sin(time * 3.1f)) + right * (.27f + .03f * MathF.Sin(time * 2.3f)); Lantern.Draw(scene, ring, flame, MathF.Atan2(ahead.X, -ahead.Z), new(throws * MathF.Sin(time * 4.1f), throws * MathF.Sin(time * 5.3f + 1)), .5f);
         if (flame > .01f) sight.Lights.Add(LocalLight.Point(Lantern.Mantle(ring) + ahead * .12f, new Vector3(1, .60f, .27f) * (7 * flame), 7, shadows: false));
         Vector3 Point(float along) => Line(world, along, time);
     }

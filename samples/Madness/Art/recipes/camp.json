@@ -85,8 +85,29 @@
   },
   "carry": {
     "casts": [
-      "camp/casts/*.cast",
+      "camp/casts/mitten.cast",
+      "camp/casts/treasure-star.cast",
       "c03"
+    ],
+    "casts-cave": [
+      "camp/casts/bone-*.cast",
+      "camp/casts/drill-*.cast",
+      "camp/casts/drip-*.cast",
+      "camp/casts/ice-*.cast",
+      "camp/casts/treasure-slab.cast",
+      "casts-cave"
+    ],
+    "casts-letters": [
+      "camp/casts/letters-*.cast",
+      "casts-letters"
+    ],
+    "casts-graves": [
+      "camp/casts/coat.cast",
+      "camp/casts/cuff-*.cast",
+      "camp/casts/far-*.cast",
+      "camp/casts/mitten-cuff.cast",
+      "camp/casts/snow-*.cast",
+      "casts-graves"
     ]
   },
   "packs": {

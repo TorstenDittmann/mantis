@@ -62,14 +62,14 @@ internal sealed class Heaven
         var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - (.85f * air.Lid + .22f * air.Thin) * (1 - deep) - 1.15f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
         // A storm at night is blue and dark, and the eye does not brighten it again.
         var chill = Vector3.Lerp(Vector3.One, new(.80f, .95f, 1.14f), dark); sky = sky with { Sun = sky.Sun * chill, Zenith = sky.Zenith * chill, Horizon = sky.Horizon * chill };
-        scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; scene.ClearColor = new(sky.Horizon * day, 1);
-        scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toSun, 60), new(sight.Eye, sight.Seconds), new(toSun, 1), default, default);
+        scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; var toLight = toSun; if (over > 0) { toLight = Vector3.Normalize(toSun with { Y = .38f }); scene.SunLight = sky.Horizon * new Vector3(1.5f, .85f, .95f) * (1.3f * day * over); } // What is left of the day stands low in the sky, and gives every stone one light edge. scene.ClearColor = new(sky.Horizon * day, 1);
+        scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toLight, 60), new(sight.Eye, sight.Seconds), new(toLight, 1), default, default);
         // No sun reaches the deep, and in a storm nobody sees a shadow beyond the snow in the air. Those casters were more than half of all triangles.
         float shows = Gale.Thick(air, 1) > .01f ? Math.Clamp(2.2f / Gale.Thick(air, .5f), 24, 160) : 160;
         // Without them every surface needs another shader, and building those takes seconds. So only chapters that stay below do without. Where one goes in and
         // out, the shadows stay and have nothing to draw.
         bool below = deep > .995f, stays = below && world.Chapter is { Air.Deep: > .995f, Number: not 10 }; if (below) shows = 2;
-        scene.SunShadows = stays ? null : new SunShadows { Cascades = !below && shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = below ? 2 : shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
+        scene.SunShadows = stays ? null : new SunShadows { Cascades = !below && shows < 60 ? 2 : detail == 0 || shows < 110 ? 3 : 4, Distance = MathF.Min(shows, detail == 0 ? 80 : 160), Resolution = detail == 0 ? 1024 : 2048, Softness = .015f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = below ? 2 : shows < 60 ? 60 : 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
         scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
 
         // Under a roof the snow stays outside. The eye goes through a door in a quarter of a second, and not from one picture to the next.
