@@ -157,7 +157,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     {
         w.Play("city", .5f); var brink = w.Level.On(Brink.X, Brink.Z); var me = (DeadCity)w.Chapter;
         // Standing stones line the way to the edge, like bound sheaves. There is one more of them than there will be.
-        var spare = new OldOne("stone", w.Level.On(Spare.X, Spare.Y)); spare.Put(spare.Feet, MathF.PI * .8f); w.Bring(spare.Act("frozen")); me._spare = spare; var stone = w.Level.On(Stones[1].X, Stones[1].Y) + new Vector3(-.4f, 1.3f, 0);
+        var spare = new OldOne("stone", w.Level.On(Spare.X, Spare.Y)); spare.Put(spare.Feet, MathF.PI * .8f); w.Bring(spare.Act("frozen")); me._spare = spare; var stone = w.Level.On(Stones[1].X, Stones[1].Y) + new Vector3(-.12f, 1.3f, .4f);
         w.Level.Add(new("stone", stone, "Wipe the snow off the standing stone") { Hold = 1.4f, Grip = "wipe" }); w.Aim("Look at the standing stones", handle: "stone"); yield return w.Done("stone"); me._wiped = true;
         w.Aim("Look down at the city", brink); w.Speak(Lines08.Walk); yield return w.Near(brink, 1.5f);
         // The crust breaks, and the ice below it is as smooth as glass.

@@ -42,7 +42,7 @@ internal sealed class Slide(Func<float, float, float> ground, Vector3[] fangs, f
             _speed.X -= nx * into * 1.35f; _speed.Z -= nz * into * 1.35f; if (into < -2) { _numb = 40; world.Say("impact", _at + new Vector3(0, .8f, 0), new(nx, 0, nz), -into / 6, "hero", "stone"); world.Wound(Math.Clamp((-into - 1.5f) * .075f, .05f, .7f), new(fang.X, _at.Y + 1, fang.Y)); }
         }
         if (world.Tick % 12 == 0) world.Say(Bite > .4f ? "chip" : "slide", _at, -_speed, Math.Clamp(fast / 14, .1f, 1.5f), "hero", "ice");
-        hero.Feet = _at; hero.Speed = 0; hero.Noise = 14; hero.Roll = (float)Math.Round(_lean * .16, 5); hero.Eye = _at + new Vector3(0, .95f - .2f * Bite, .3f);
+        hero.Feet = _at; hero.Speed = 0; hero.Noise = 14; hero.Roll = (float)Math.Round(_lean * .16, 5); hero.Eye = _at + new Vector3(0, .95f - .27f * Arrest.Down(Bite), .3f); if (hero.Pitch > -.24) hero.Pitch += (-.24 - hero.Pitch) * .07 * Arrest.Down(Bite);
         _axe.Tick(world, Bite, fast, (float)_lean, _air); if (_at.Z < lip) world.Lose("fell"); else if (_at.Z < end && fast < .5f) world.Be(new Walk());
     }
     public override CameraPose Eyes(World world) => base.Eyes(world) with { FieldOfView = 1.15f + MathF.Min(.3f, Speed * .016f) };
@@ -76,7 +76,7 @@ internal sealed class Rescue(string friend, Vector3 edge, Vector3 safe) : Role
         // The first jerk drags the player to the edge.
         if (_slip > 3.7f) { _slip = MathF.Max(3.6f, _slip - 11 * dt); _tick = 0; if (world.Tick % 8 == 0) world.Say("slide", hero.Feet, new(0, 0, -1), 1.3f, "hero", "ice"); }
         else if (haul && !heavy) { Share = MathF.Min(1, Share + dt / 7.5f); if (_tick % 26 == 0) { world.Say("haul", hero.Eye, _side, Share, "hero"); _slip = MathF.Min(3.6f, _slip + .06f); } }
-        hero.Feet = new Vector3(edge.X, hero.Feet.Y, edge.Z) + Scale(_side, _slip); hero.Eye = hero.Feet + new Vector3(0, .85f - Bite * .2f, 0); hero.Roll = 0; hero.Speed = 0;
+        hero.Feet = new Vector3(edge.X, hero.Feet.Y, edge.Z) + Scale(_side, _slip); hero.Eye = hero.Feet + new Vector3(0, .85f - .2f * Arrest.Down(Bite), 0); if (hero.Pitch > -.24) hero.Pitch += (-.24 - hero.Pitch) * .07 * Arrest.Down(Bite); hero.Roll = 0; hero.Speed = 0;
         Hands(world, haul && !heavy);
         if (world.Find<Person>(friend) is { } man) { man.Stop(); man.Put(edge + new Vector3(0, -2.2f - (1 - Share) * Deep, -.5f), 3.14f, world); if (Share >= 1) man.Put(world.Level.Floor(edge + Scale(_side, 1.4f)), 3.14f); }
         if (_slip < .1f) { world.Lose("fell"); return; } if (Share >= 1) { hero.Feet = safe; world.Say("land", edge, Vector3.UnitY, .6f, friend, "ice"); world.Be(new Walk()); }
