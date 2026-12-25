@@ -69,7 +69,7 @@ public sealed partial class ProjectGame
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);
             }
-            Blood.Draw(_canvas, game);
+            Blood.Draw(_canvas, game); BowShape.Fly(_canvas, game);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
             _land.Pour(_canvas, game);
             _air.Finish(_canvas, game);

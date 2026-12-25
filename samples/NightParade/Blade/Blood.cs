@@ -59,7 +59,7 @@ internal static class Blood
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.055f, .0024f, .0021f, 1);
-        foreach (var b in game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows)
+        foreach (var b in (game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows).Concat(game.Hunter.Bow.Hits))
         {
             if (b.Dry) continue; float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
             if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b, game.Hunter.Eyes); }
