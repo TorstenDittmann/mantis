@@ -10,7 +10,7 @@ internal static class Plans
     /// <summary>The real ones, by the id of the place. Add yours in one line.</summary>
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
-        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["wolves"] = Pass.Wolves.Solids, ["foxgate"] = FoxGate.Solids, ["charcoal"] = Great.Charcoal.Solids, ["snowmen"] = Pass.Forty.Solids, ["gatehouse"] = Pass.ShutGate.Solids, ["bathhouse"] = Pass.Nobody.Solids, ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); }, ["amagaura"] = Coast.Amagaura.Solids,
+        ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); }, ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); }, ["teahouse"] = Ruin.Solids, ["lanterns"] = Seven.Solids, ["ridge"] = Ridge.Solids, ["wolves"] = Pass.Wolves.Solids, ["silk"] = Yokai.SilkHouse.Solids, ["foxgate"] = FoxGate.Solids, ["charcoal"] = Great.Charcoal.Solids, ["snowmen"] = Pass.Forty.Solids, ["gatehouse"] = Pass.ShutGate.Solids, ["bathhouse"] = Pass.Nobody.Solids, ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); }, ["amagaura"] = Coast.Amagaura.Solids,
     };
 
     private static readonly bool Greys = Environment.GetEnvironmentVariable("NIGHT_GREY") == "1";

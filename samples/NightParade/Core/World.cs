@@ -93,7 +93,7 @@ public sealed partial class ProjectGame
             if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { (Arrived, ArrivedAt) = (here, Tick); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
-        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this);
+        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this);
         Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
@@ -115,7 +115,7 @@ public sealed partial class ProjectGame
         foreach (var h in Island.Wayside.Handles(this)) Try(h);
         foreach (var h in Tale.Parting.Hands(this)) Try(h); foreach (var h in Pass.Neighbours.Handles(this)) Try(h); foreach (var h in Pass.Winter.Handles(this)) Try(h); foreach (var h in Coast.Skiff.Handles(this)) Try(h); foreach (var h in Coast.Knocks.Handles(this)) Try(h);
         foreach (var h in Tale.Evening.Left(this)) Try(h);
-        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h);
+        foreach (var h in Tale.Bride.Handles(this)) Try(h); foreach (var h in Tale.Offering.Handles(this)) Try(h); foreach (var h in Tale.Byway.Handles(this)) Try(h); foreach (var h in Yokai.Beans.Handles(this)) Try(h); foreach (var h in Yokai.Silk.Handles(this)) Try(h);
         foreach (var h in Hounds.Kuzuha.Handles(this)) Try(h); foreach (var h in Hounds.Tarn.Handles(this)) Try(h); foreach (var h in Hounds.Sling.Handles(this)) Try(h); foreach (var h in Hounds.Coldfire.Handles(this)) Try(h); foreach (var h in Hounds.Whiteout.Handles(this)) Try(h);
         if (Here?.Id == "momiji") { foreach (var h in Tale.Town.Handles(this)) Try(h); foreach (var h in Hounds.Cats.Handles(this)) Try(h); }
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
@@ -209,6 +209,8 @@ public sealed partial class ProjectGame
             case "vixen": at = Hounds.KuzuhaGuide.Start; yaw = Hounds.KuzuhaGuide.Yaw; Facts["fox"] = "met"; break;
             case "mikoshi": at = Yokai.MikoshiGuide.Start; yaw = Yokai.MikoshiGuide.Yaw; break;
             case "beans": at = Yokai.BeansGuide.Start; yaw = Yokai.BeansGuide.Yaw; break;
+            // silk:met on the step of the silk house, silk:six with threads on the boot, silk:pulls, silk:torn, silk:room, silk:loft, silk:free, and silk:opened or silk:cut afterwards.
+            case "silk": (at, yaw) = Yokai.Silk.Stage(this, words[1]); break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             // The way home from the pond at night, by somebody who kept the sandals and fed the otter.
             case "back": string how = words.Length > 1 ? words[1] : "settled"; at = Yokai.Walker.At(138); var home = Yokai.Walker.At(134) - at; yaw = Math.Atan2(-home.X, -home.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.mill"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.suzu"]) = ("bound", "Hihi", how, "none", "none", "none"); (Facts["sandals"], Facts["otter"], Facts["walker"]) = ("1", "fed", "let"); break;
