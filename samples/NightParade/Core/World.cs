@@ -85,7 +85,7 @@ public sealed partial class ProjectGame
             Here = here;
         }
         Walker.Tick(this);
-        Offer = Rival != null ? null : Reach() ?? Walker.Offer(this);
+        Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
@@ -96,7 +96,7 @@ public sealed partial class ProjectGame
         Handle? best = null; float near = .8f;
         void Try(Handle h)
         {
-            var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);
@@ -175,7 +175,7 @@ public sealed partial class ProjectGame
         {
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
-            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; if (hunt is Tale.Upstairs) { at = words.Length > 2 && words[2] != "stair" ? Homes.Loft.Middle : Tale.Wake.On(20, 0); Facts["hunt.mill"] = "settled"; Facts["hunt.wake"] = Facts["hunt.home"] = "none"; Facts["hunt.ape"] = "bound"; } if (hunt is Yokai.Otama && words.Length > 3) { at = Homes.Loft.Pillow with { Y = Homes.Loft.Middle.Y }; var out_ = Homes.Loft.Window - at; yaw = Math.Atan2(-out_.X, -out_.Z); } if (hunt is Tale.Basket) { at = Tale.Basket.Starts; (Facts["hunt.wake"], Facts["hunt.home"]) = ("none", "none"); } if (hunt is Tale.Wake or Tale.Homecoming or Tale.Basket) (Facts["hunt.ape"], Facts["ape.name"]) = ("settled", "Hihi"); if (hunt is Tale.Homecoming) Facts["hunt.wake"] = "none"; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
             // read:LEAF opens the scroll, with a few things in it.

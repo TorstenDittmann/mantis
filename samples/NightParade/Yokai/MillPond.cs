@@ -16,7 +16,7 @@ internal static class MillPond
     /// <summary>The land with the pond dug into it. The island asks for it.</summary>
     public static float Dig(float x, float z, float land)
     {
-        float far = Far(Middle, new(x, 0, z)); if (far > Yard + 12) return land; float rough = SeededNoise.Value(new Vector2(x / 4.5f, z / 4.5f), 77) - .5f, fine = SeededNoise.Value(new Vector2(x / 1.7f, z / 1.7f), 78) - .5f, off = far + rough * 2.4f;
+        float far = Far(Middle, new(x, 0, z)); if (far > Yard + 12) return far < 44 ? DryBed.Dig(x, z, land) : land; float rough = SeededNoise.Value(new Vector2(x / 4.5f, z / 4.5f), 77) - .5f, fine = SeededNoise.Value(new Vector2(x / 1.7f, z / 1.7f), 78) - .5f, off = far + rough * 2.4f;
         float mud = Level + .20f + .12f * rough + .07f * fine; if (off < Wide) return mud - 1.25f * Easing.Smooth(Math.Clamp((Wide - off) / 5, 0, 1));
         return Mix(Mix(mud, Level + .58f, Easing.Smooth(Math.Clamp((far - Yard) / 2, 0, 1))), land, Easing.Smooth(Math.Clamp((far - Yard - 2) / 9, 0, 1)));
     }

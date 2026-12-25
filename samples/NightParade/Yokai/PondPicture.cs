@@ -30,15 +30,15 @@ internal sealed class PondPicture
         for (int n = (int)Math.Min(4, w.Tick - _tick); n > 0; n--)
         {
             _water.Level = MillPond.Level + (k?.Risen ?? 0); Wade(w.Hunter.Feet, ref _hunter, .20f, .10f);
-            if (k is { Here: true }) { Wade(k.Feet, ref _kappa, .22f, .10f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
+            if (k is { Here: true }) { Wade(k.Feet, ref _kappa, .22f, .10f); if (k.Mood == KappaMood.Under && k.Age % 5 == 0) Splash(k.Feet + k.Ahead * .35f, .34f, .13f); if (k.Mood == KappaMood.Dip && k.Ticks == 34 || k.Mood == KappaMood.Flood && k.Ticks % 48 == 0) Splash(k.Motion.Now.Skull, .45f, .22f); if (k.Motion.Now.Spill > .004f) Splash(k.Motion.Now.Lip, .12f, .05f); if (k.Age % 70 == 0) Splash(k.Motion.Now.Skull, .17f, .032f); if (k.Motion.Trod >= 0) Splash((k.Motion.Trod == 0 ? k.Motion.Now.LeftLeg : k.Motion.Now.RightLeg).C, .13f, .07f); }
             _water.Step();
         }
         // Still water is a mirror of what stands around it: without the trees in it, it would only be a hole full of sky.
-        if (Vector3.Distance(canvas.Eye, MillPond.Middle) < 48 && canvas.Scene.LiveReflections.Count == 0) { canvas.Scene.LiveReflections.Add(Mirror); }
-        var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); canvas.Scene.Batches.Add(new(Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
+        if (Vector3.Distance(canvas.Eye, MillPond.Middle) < 48 && canvas.Scene.LiveReflections.Count == 0 && (k?.Risen ?? 0) is var up_ && (up_ < .08f ? Mirror : up_ > .34f ? High : null) is { } mirror) canvas.Scene.LiveReflections.Add(mirror);
+        var here = Matrix4x4.CreateTranslation(MillPond.Middle with { Y = 0 }); float risen = _water.Level - MillPond.Level; if (risen < .02f && _tick < 1) _soaked = false; if (risen > MillPond.Flood - .06f) _soaked = true; canvas.Scene.Batches.Add(new(_soaked ? WetHigh : Wet, [new(here, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "pond-wet" }); Rim.Draw(canvas, here);
         _tick = w.Tick; _drawn.Append(canvas.Scene, canvas.Blend); var list = new Instance[_leaves.Length];
         for (int i = 0; i < list.Length; i++) { var (at, turn, size, tint) = _leaves[i]; float drift = canvas.Time * .02f + i; float x = at.X + .10f * Sin(drift), z = at.Y + .10f * Cos(drift * 1.3f); var up = _water.Sample(x, z, out var s) ? s.Normal : Vector3.UnitY; float y = (s.Depth > 0 ? s.Height : MillPond.Level) - (i % 3 == 2 ? .10f * size : 0); var side = Vector3.Normalize(Vector3.Cross(up, new(Sin(turn), 0, Cos(turn)))); var front = Vector3.Cross(side, up); list[i] = new(new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X * size, front.Y * size, front.Z * size, 0, x, y + .004f, z, 1), Vector4.Lerp(new(.34f, .045f, .012f, 1), new(.52f, .20f, .03f, 1), tint * tint)); }
-        canvas.Scene.Batches.Add(new(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)])); } canvas.Scene.SortTransparent(canvas.Eye);
+        canvas.Scene.Batches.Add(risen > MillPond.Flood - .01f ? new(Drowned, [new(here, Vector4.One)]) : new(Murk, [new(Matrix4x4.CreateTranslation(MillPond.Middle.X, _water.Level - .13f, MillPond.Middle.Z), Vector4.One)])); for (int kind = 0; kind < 3; kind++) { int of = kind; canvas.Scene.Batches.Add(new(Leaves[kind], [.. list.Where((_, i) => i % 3 == of)])); } canvas.Scene.SortTransparent(canvas.Eye);
     }
     private void Wade(Vector3 at, ref Vector3 was, float radius, float depth) { float went = Exact.Far(at, was); was = at; if (went is > .008f and < .5f && MillPond.Depth(at, _water.Level - MillPond.Level) > .05f) Splash(at, radius, depth * Math.Min(1, went * 18)); }
     private void Splash(Vector3 at, float radius, float depth) { if (Exact.Far(at, MillPond.Middle) < 11) _water.Ripples!.Splash(new(at.X, at.Z), radius, depth); }
@@ -55,15 +55,34 @@ internal sealed class PondPicture
         return new([.. v], [.. f]) { Material = new PbrMaterial(new(.030f, .034f, .016f, 1), 0, 1) };
     }
 
-    private static LiveReflection Mirror => field ??= LiveReflection.Floor(MillPond.Middle, new(14, .45f, 14), 1, 512);
-    /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
-    private static Mesh Wet => field ??= Soaked();
-    private static Mesh Soaked()
+    // The island's ground is made of large triangles. Where the flood ends on the flat yard, they would cut its edge into a saw, so the drowned yard has its own fine ground.
+    private static Mesh Drowned => field ??= Basin(MillPond.Level + MillPond.Flood);
+    private static Mesh Basin(float level)
     {
-        const int around = 150, rows = 34; const float from = 5.5f, to = 13; var m = MillPond.Middle; var v = new List<Vertex>(); var f = new List<uint>(); float H(float x, float z) => Ground.Height(m.X + x, m.Z + z);
+        const int around = 220, rows = 70; float to = MillPond.Yard + 1.5f; var m = MillPond.Middle; var v = new List<Vertex>(); var f = new List<uint>(); Vector3 P(float x, float z) => new(x, Math.Max(Ground.Height(m.X + x, m.Z + z) + .022f, level - .13f), z);
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= around; i++)
         {
-            var (s, c) = SinCos(i * Tau / around); float r = from + (to - from) * j / rows, x = s * r, z = c * r, h = H(x, z), over = h - MillPond.Level + .05f * (Noise.Dice(i / 3, j / 2, 61) - .5f), a = over < -.02f ? 1 : 1 - Math.Clamp((over + .02f) / .20f, 0, 1);
+            var (s, c) = SinCos(i * Tau / around); float r = to * j / rows; var at = P(s * r, c * r); float under = Math.Clamp((level - at.Y) / .13f, 0, 1);
+            var n = Vector3.Normalize(new(P(at.X - .1f, at.Z).Y - P(at.X + .1f, at.Z).Y, .2f, P(at.X, at.Z - .1f).Y - P(at.X, at.Z + .1f).Y)); if (at.Y > level + .01f) at.Y -= .10f * Math.Min(1, (at.Y - level - .01f) / .03f);
+            v.Add(new(at, n, new(Vector3.Lerp(new(.046f, .034f, .021f), new(.030f, .034f, .016f), under), 1), new(at.X, at.Z)));
+        }
+        for (uint j = 0; j < rows; j++) for (uint i = 0; i < around; i++) { uint a = j * (around + 1) + i, b = a + around + 1; f.AddRange([a, b, a + 1, a + 1, b, b + 1]); }
+        return new([.. v], [.. f]) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
+    }
+
+    private static LiveReflection Mirror => field ??= LiveReflection.Floor(MillPond.Middle, new(14, .45f, 14), 1, 512);
+    // A mirror stands at one height. While the water climbs, it has waves and shows nothing.
+    private static LiveReflection High => field ??= LiveReflection.Floor(MillPond.Middle + new Vector3(0, MillPond.Flood, 0), new(18, .2f, 18), 1, 512);
+    /// <summary>Where the water has been the mud is dark and shines, and it dries over the width of two hands.</summary>
+    private static Mesh Wet => field ??= Soaked(0);
+    private static Mesh WetHigh => field ??= Soaked(MillPond.Flood);
+    private bool _soaked;
+    private static Mesh Soaked(float risen)
+    {
+        const int around = 150, rows = 34; float from = 5.5f, to = risen > 0 ? 18 : 13; var m = MillPond.Middle; var v = new List<Vertex>(); var f = new List<uint>(); float H(float x, float z) => Ground.Height(m.X + x, m.Z + z);
+        for (int j = 0; j <= rows; j++) for (int i = 0; i <= around; i++)
+        {
+            var (s, c) = SinCos(i * Tau / around); float r = from + (to - from) * j / rows, x = s * r, z = c * r, h = H(x, z), over = h - MillPond.Level - risen + .05f * (Noise.Dice(i / 3, j / 2, 61) - .5f), a = over < -.02f ? 1 : 1 - Math.Clamp((over + .02f) / .20f, 0, 1);
             var n = Vector3.Normalize(new(H(x - .1f, z) - H(x + .1f, z), .2f, H(x, z - .1f) - H(x, z + .1f))); v.Add(new(new(x, h + .014f, z), n, new(1, 1, 1, .88f * a * a * (3 - 2 * a)), new(x, z)));
         }
         for (uint j = 0; j < rows; j++) for (uint i = 0; i < around; i++) { uint a = j * (around + 1) + i, b = a + around + 1; f.AddRange([a, b, a + 1, a + 1, b, b + 1]); }

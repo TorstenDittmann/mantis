@@ -115,10 +115,15 @@ internal static class Layers
         On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26));
 
         // ---- The night, see Night
+        // The red forest by day. See Day.
+        On("crow", new Layer("crow", 1, 26, 300) { Vary = .025f, Dull = 3200 }); On("woodpecker", new Layer("woodpecker", 1, 26, 190) { Vary = .02f, Dull = 3600 }); On("kite", new Layer("kite", 1, 46, 340) { Vary = .03f, Dull = 5000 });
+        On("tit", new Layer("tit", .8f, 9, 70) { Vary = .03f }); On("bulbul", new Layer("bulbul", .85f, 13, 120) { Vary = .03f, Dull = 5000 }); On("acorn", new Layer("acorn", .7f, 3, 24) { Vary = .12f });
         On("owl", new Layer("owl", .55f, 30, 240) { Vary = .02f }); On("stag", new Layer("stag", .7f, 60, 420) { Vary = .03f, Dull = 5000 });
         On("trunk", new Layer("trunk", .4f, 6, 60) { Dull = 1600 }); On("twig", new Layer("twig", .6f, 4, 34) { Vary = .15f });
         On("litter-creak", new Layer("litter_creak", .55f, 1, 8));
 // It is heard over nothing, with an edge that says from where. See Winds in Hearing.
+        // Something heavy leaves a tree: wood that springs back, then what falls out of it. For a second nothing, and then it is somewhere else.
+        On("leaves", new Layer("trunk", .5f, 5, 60) { Pitch = 1.15f }, new Layer("leaves", .9f, 4, 46) { After = .05f, Vary = .12f }, new Layer("leaves", .5f, 3, 34) { After = .55f, Pitch = 1.25f });
         On("branch", new Layer("bough", 1, 26, 90) { Priority = 5, Vary = .04f, Dry = true, Clear = true, Dull = 9000 });
         On("foot-small", new Layer("foot_small", .8f, 1.8f, 16) { Vary = .05f }); On("stair", new Layer("stair", .9f, 2, 22) { Vary = .03f }); On("lap", new Layer("lap", .8f, 1.6f, 14) { Vary = .03f });
         On("parade-far", new Layer("parade_far", .9f, 40, 600) { Vary = 0, Priority = 4, Hush = .5f });
