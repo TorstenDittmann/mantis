@@ -155,18 +155,48 @@ internal static class FloeShape
     /// <summary>
     /// What is inside the ice, as a picture that repeats: broken planes in R, clouds of air in G, the cups that melting leaves in B, and single bubbles in A.
     /// </summary>
-    public static void Inside(byte[] pixels, int size, int from, int to)
+    public static IEnumerable<float> Inside(byte[] pixels, int size)
     {
-        Parallel.For(from, to, y =>
+        // What changes slowly is worked out for every fourth pixel, clouds for every second, and only the cracks for all.
+        int quarter = size / 4, half = size / 2; var slow = new Vector4[quarter * quarter]; var there = new Vector3[slow.Length]; var edges = new Vector4[slow.Length]; var cloud = new float[half * half]; const int Rows = 8;
+        for (int start = 0; start < quarter; start += Rows)
         {
-            for (int x = 0; x < size; x++)
+            int from = start; Parallel.For(from, Math.Min(quarter, from + Rows), y =>
             {
-                var p = new Vector2(x, y) / size; var warp = new Vector2(Murk(p * 6, 4, 531, .5f, 6), Murk(p * 6, 4, 532, .5f, 6)) - new Vector2(.5f); float crack = 0;
-                foreach (var (cells, wide, share, salt) in (ReadOnlySpan<(int, float, float, uint)>)[(3, .012f, 1, 533), (7, .016f, .75f, 534), (17, .03f, .5f, 535)]) { var c = SeededNoise.Cells(p * cells + warp * (cells * .11f), salt, 1, cells); float edge = c.Second - c.Nearest, there = Math.Clamp((Murk(p * 9, 2, salt + 9, .5f, 9) - .42f) * 5, 0, 1); crack = MathF.Max(crack, share * there * (MathF.Exp(-edge / wide) + .22f * MathF.Exp(-edge / (wide * 6)))); }
-                float cloud = Murk(p * 5 + warp * .8f, 6, 536, .55f, 5); cloud = Math.Clamp((cloud - .28f) / .46f, 0, 1); float cup = 0; { var c = SeededNoise.Cells(p * 9 + warp * .7f, 537, 1, 9); var d = SeededNoise.Cells(p * 23 + warp * 1.2f, 538, 1, 23); cup = .72f * MathF.Min(1, c.Nearest * c.Nearest * 1.7f) + .28f * MathF.Min(1, d.Nearest * d.Nearest * 1.7f); }
-                float drop = 0; foreach (var (cells, salt) in (ReadOnlySpan<(int, uint)>)[(38, 539), (90, 540)]) { var c = SeededNoise.Cells(p * cells, salt, .9f, cells); float r = .10f + .24f * c.Id * c.Id; drop = MathF.Max(drop, Math.Clamp((r - c.Nearest) / .08f, 0, 1) * (c.Id > .45f ? 1 : 0)); }
-                int i = (y * size + x) * 4; pixels[i] = Pack(crack); pixels[i + 1] = Pack(cloud); pixels[i + 2] = Pack(cup); pixels[i + 3] = Pack(drop);
+                for (int x = 0; x < quarter; x++)
+                {
+                    var p = new Vector2(x, y) / quarter; var warp = new Vector2(Murk(p * 6, 4, 531, .5f, 6), Murk(p * 6, 4, 532, .5f, 6)) - new Vector2(.5f); var c = SeededNoise.Cells(p * 9 + warp * .7f, 537, 1, 9); var d = SeededNoise.Cells(p * 23 + warp * 1.2f, 538, 1, 23);
+                    slow[y * quarter + x] = new(warp, .72f * MathF.Min(1, c.Nearest * c.Nearest * 1.7f) + .28f * MathF.Min(1, d.Nearest * d.Nearest * 1.7f), 0); edges[y * quarter + x] = new(Edge(p, warp, 3, 533), Edge(p, warp, 7, 534), Edge(p, warp, 17, 535), 0); there[y * quarter + x] = Vector3.Clamp((new Vector3(Murk(p * 9, 2, 542, .5f, 9), Murk(p * 9, 2, 543, .5f, 9), Murk(p * 9, 2, 544, .5f, 9)) - new Vector3(.42f)) * 5, default, Vector3.One);
+                }
+            }); yield return .3f * start / quarter;
+        }
+        for (int start = 0; start < half; start += Rows * 2)
+        {
+            int from = start; Parallel.For(from, Math.Min(half, from + Rows * 2), y => { for (int x = 0; x < half; x++) { var warp = Between(slow, quarter, x * .5f, y * .5f); cloud[y * half + x] = Math.Clamp((Murk(new Vector2(x, y) / half * 5 + new Vector2(warp.X, warp.Y) * .8f, 6, 536, .55f, 5) - .28f) / .46f, 0, 1); } }); yield return .3f + .2f * start / half;
+        }
+        for (int start = 0; start < size; start += Rows * 2)
+        {
+            int from = start; Parallel.For(from, Math.Min(size, from + Rows * 2), y =>
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var p = new Vector2(x, y) / size; var s = Between(slow, quarter, x * .25f, y * .25f); var warp = new Vector2(s.X, s.Y); int qx = x / 4, qy = y / 4, rx = (qx + 1) % quarter, ry = (qy + 1) % quarter; float fx = x % 4 * .25f, fy = y % 4 * .25f; var share = Vector3.Lerp(Vector3.Lerp(there[qy * quarter + qx], there[qy * quarter + rx], fx), Vector3.Lerp(there[ry * quarter + qx], there[ry * quarter + rx], fx), fy) * new Vector3(1, .75f, .5f);
+                    var about = Between(edges, quarter, x * .25f, y * .25f); float crack = 0; Plane(3, .012f, 533, share.X, about.X); Plane(7, .016f, 534, share.Y, about.Y); Plane(17, .03f, 535, share.Z, about.Z);
+                    void Plane(int cells, float wide, uint salt, float share, float edge) { if (share <= .004f || share * 1.22f <= crack || edge > wide * 26) return; if (edge < wide * 4) edge = Edge(p, warp, cells, salt); float soft = MathF.Exp(-edge / (wide * 6)), thin = soft * soft * soft; crack = MathF.Max(crack, share * (thin * thin + .22f * soft)); }
+                    int hx = x / 2, hy = y / 2, gx = (hx + 1) % half, gy = (hy + 1) % half; float white = float.Lerp(float.Lerp(cloud[hy * half + hx], cloud[hy * half + gx], (x & 1) * .5f), float.Lerp(cloud[gy * half + hx], cloud[gy * half + gx], (x & 1) * .5f), (y & 1) * .5f);
+                    int i = (y * size + x) * 4; pixels[i] = Pack(crack); pixels[i + 1] = Pack(white); pixels[i + 2] = Pack(s.Z);
+                }
+            }); yield return .5f + .5f * start / size;
+        }
+        // Bubbles are few and small, so each is drawn by itself.
+        foreach (var (cells, salt) in ((int, uint)[])[(38, 539), (90, 540)])
+            for (int j = 0; j < cells; j++) for (int i = 0; i < cells; i++)
+            {
+                uint h = SeededNoise.Hash(i, j, 0, salt); float id = (h * 3812015801u >> 8) / 16777216f; if (id <= .45f) continue; float r = .10f + .24f * id * id, cell = size / (float)cells; var middle = new Vector2(i + .5f + .9f * ((h >> 8) / 16777216f - .5f), j + .5f + .9f * ((h * 2654435761u >> 8) / 16777216f - .5f)) * cell; int reach = (int)(r * cell) + 1;
+                for (int y = -reach; y <= reach + 1; y++) for (int x = -reach; x <= reach + 1; x++) { int px = (int)middle.X + x, py = (int)middle.Y + y; float far = Vector2.Distance(new(px, py), middle) / cell; if (far >= r) continue; int at = (((py % size + size) % size) * size + (px % size + size) % size) * 4 + 3; pixels[at] = Math.Max(pixels[at], Pack((r - far) / .08f)); }
             }
-        }); static byte Pack(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
+        yield return 1; static float Edge(Vector2 p, Vector2 warp, int cells, uint salt) { var c = SeededNoise.Cells(p * cells + warp * (cells * .11f), salt, 1, cells); return c.Second - c.Nearest; }
+        static byte Pack(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
+        static Vector4 Between(Vector4[] of, int n, float x, float y) { int a = (int)x, b = (int)y, c = (a + 1) % n, d = (b + 1) % n; float fx = x - a, fy = y - b; return Vector4.Lerp(Vector4.Lerp(of[b * n + a], of[b * n + c], fx), Vector4.Lerp(of[d * n + a], of[d * n + c], fx), fy); }
     }
 }
