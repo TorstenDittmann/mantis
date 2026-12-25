@@ -110,7 +110,7 @@ internal sealed class Heaven
         float bay = 1 - Easing.Smooth((Coast.Bay.Off(sight.Eye.X, sight.Eye.Z) - 60) / 90);
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
-            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f * (1 - .85f * bay), SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
+            Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet * .6f, Puddles = air.Wet * air.Wet * .8f * (1 - .85f * bay), SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, StreakWeight = air.Rain, FlakeVariety = 1, Flakes = air.Snow * .5f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 1.8f : float.Lerp(1.2f, .7f, air.Rain))
         };
         var travel = air.Wind * sight.Seconds;
         // From a height one looks over a whole night, and that is dark: a few warm points in it count for more than the trees.
