@@ -198,6 +198,15 @@ internal sealed class Sea : Place
     }
     private void Lift(int body, float strength) { var state = _rigid[body]; float off = state.Position.Z - Wave; if (MathF.Abs(off) > 7) return; float share = 1 - MathF.Abs(off) / 7; _rigid.ApplyForce(body, new(0, state.Mass * 9.81f * .45f * share * strength, state.Mass * 2.6f * share * strength), state.Position + new Vector3(0, 0, -off * .12f)); }
 
+    /// <summary>Hold a boat with a line at a place, so that it still rocks.</summary>
+    public void Moor(Whaleboat boat, Vector3 to, float yaw)
+    {
+        var state = _rigid[boat.Body]; var pull = Scale((to - state.Position) with { Y = 0 }, 2.2f) - Scale(state.Velocity with { Y = 0 }, 2.6f); _rigid.ApplyForce(boat.Body, Scale(pull, state.Mass)); double turn = yaw - boat.Yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau;
+        _rigid.ApplyTorque(boat.Body, new(0, state.Mass * 5 * ((float)-turn * 1.6f - state.AngularVelocity.Y * 2.2f), 0));
+    }
+    /// <summary>Put a boat somewhere else while nobody looks.</summary>
+    public void Place(Whaleboat boat, Vector3 to, float yaw) { _rigid.SetPose(boat.Body, to with { Y = .05f }, Turn(Vector3.UnitY, -yaw)); _rigid.SetVelocity(boat.Body, default, default); boat.Follow(_rigid); boat.Follow(_rigid); }
+
     /// <summary>Move a loose floe toward a place, about so many metres a second.</summary>
     public void Drive(Floe floe, Vector3 to, float pace) { var state = _rigid[floe.Body]; float x = to.X - state.Position.X, z = to.Z - state.Position.Z, far = MathF.Max(.5f, MathF.Sqrt(x * x + z * z)); _rigid.ApplyForce(floe.Body, new((x / far * pace - state.Velocity.X) * state.Mass * .9f, 0, (z / far * pace - state.Velocity.Z) * state.Mass * .9f)); }
 

@@ -72,6 +72,23 @@ internal sealed class SledgeLook
     /// <summary>The sledge alone, for one that stands somewhere.</summary>
     public static void Still(Scene scene, Matrix4x4 pose, IReadOnlyList<string> loads) { Make(); foreach (var part in Frame) scene.Batches.Add(new(part, [new(pose, Vector4.One)]) { Id = "sledge" }); for (int i = 0; i < loads.Count && i < Places.Length; i++) Good(scene, loads[i], Matrix4x4.CreateTranslation(Places[i]) * pose); }
 
+    /// <summary>The traces of a sledge that waits: they lie on the snow, and rise to every dog that is tied in. The dogs stand where <see cref="Team"/> has them.</summary>
+    public static void Traces(Scene scene, Matrix4x4 pose, Func<Vector3, float> ground, bool leader, bool others)
+    {
+        Make(); var ropes = new List<Instance>(); var back = Vector3.Transform(new(0, .40f, -1.80f), pose); const int parts = 40;
+        Vector3 At(int k)
+        {
+            float t = k / (float)parts, far = 1.80f + (Lead - 1.80f) * t; var p = Vector3.Transform(new(.10f * MathF.Sin(k * .55f) * MathF.Sin(MathF.PI * t), 0, -far), pose); p.Y = ground(p) + .015f; float up = MathF.Max(MathF.Max(0, 1 - far / 2.6f) * .5f, 0);
+            if (others) for (int pair = 1; pair <= 3; pair++) up = MathF.Max(up, .36f * MathF.Max(0, 1 - MathF.Abs(far - Lead + pair * Pair + .9f) / 1.1f)); if (leader) up = MathF.Max(up, .42f * MathF.Max(0, 1 - (Lead - far) / 1.3f)); p.Y += up * (2 - up / .5f) * .5f + up * .5f; return k == 0 ? back : p;
+        }
+        var last = At(0); for (int k = 1; k <= parts; k++) { var p = At(k); ropes.Add(Between(last, p, .011f)); last = p; }
+        for (int i = 1; i < 7; i++) { int pair = (i + 1) / 2; float far = Lead - pair * Pair - .9f, side = i % 2 == 1 ? -.48f : .48f; var knot = At((int)MathF.Round((far - 1.80f) / (Lead - 1.80f) * parts)); var end = Vector3.Transform(new(side, 0, -far - (others ? .9f : .7f)), pose); end.Y = ground(end) + (others ? .42f : .015f); ropes.Add(Between(knot, end, .008f)); }
+        scene.Batches.Add(new(_rope!, [.. ropes]) { Id = "traces" });
+    }
+    /// <summary>How far before the middle of a sledge the leader stands, and how far one pair stands behind the other.</summary>
+    public const float Lead = 1.5f + Team.Slack + Team.Trace, Pair = 2.35f;
+    private static Instance Between(Vector3 a, Vector3 b, float r) { var d = a - b; float l = MathF.Max(.001f, d.Length()); var z = d / l; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)); var y = Vector3.Cross(z, x); return new(new(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, a.X, a.Y, a.Z, 1), Vector4.One); }
+
     public void Draw(Scene scene, World world, Sledge sledge, in Sight sight)
     {
         var team = sledge.Team; var pose = team.Pose(sight.Blend); Still(scene, pose, team.Loads); foreach (var (at, yaw, load) in Fallen) Good(scene, load, Matrix4x4.CreateRotationZ(.5f) * Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(at));
@@ -83,7 +100,6 @@ internal sealed class SledgeLook
         foreach (var emitter in new[] { _left, _right }) { emitter.Position = hard < .08f ? new(0, -500, 0) : Vector3.Transform(new(n++ == 0 ? -.32f : .32f, .05f, 1.2f), pose); emitter.Wind = new Vector3(world.Air.Wind.X, .2f, world.Air.Wind.Y) * .4f + team.Move * .35f; emitter.Advance(sight.Seconds); emitter.Draw(scene); }
         // On bare ice they throw no snow but splinters, which catch the sun.
         _chips ??= new(Splinters, 7, team.At, sight.Seconds); _chips.Position = team.Glides < .3f || team.Speed < 2.5f || team.Down ? new(0, -500, 0) : Vector3.Transform(new(0, .03f, 1.3f), pose); _chips.Wind = team.Move * .5f; _chips.Advance(sight.Seconds); _chips.Draw(scene);
-        static Instance Between(Vector3 a, Vector3 b, float r) { var d = a - b; float l = MathF.Max(.001f, d.Length()); var z = d / l; var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)); var y = Vector3.Cross(z, x); return new(new(x.X * r, x.Y * r, x.Z * r, 0, y.X * r, y.Y * r, y.Z * r, 0, z.X * l, z.Y * l, z.Z * l, 0, a.X, a.Y, a.Z, 1), Vector4.One); }
     }
     private static readonly ParticleEffect Splinters = new() { Capacity = 160, Rate = 130, Lifetime = new(.3f, .9f), Shape = ParticleShape.Box, ShapeSize = new(.34f, .02f, .2f), Direction = Vector3.UnitY, Spread = .9f, Speed = new(1.2f, 3.6f), Gravity = new(0, -8, 0), Size = new(.012f, .045f), Opacity = new(.95f, .9f, .8f, 0), StartColor = new(.80f, .92f, 1), EndColor = new(.80f, .92f, 1), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Spray = new() { Capacity = 220, Rate = 90, Lifetime = new(.5f, 1.3f), Shape = ParticleShape.Sphere, ShapeSize = new(.10f), Direction = Vector3.UnitY, Spread = .8f, Speed = new(.6f, 2.4f), Gravity = new(0, -2.4f, 0), Drag = 1.4f, Size = new(.12f, .42f), SizeCurve = new(.5f, 1, 1.6f, 2.2f), Opacity = new(.0f, .34f, .16f, 0), StartColor = new(.88f, .91f, .95f), EndColor = new(.88f, .91f, .95f), Look = ParticleLook.Lit, SoftDistance = .3f };

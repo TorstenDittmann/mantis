@@ -68,7 +68,7 @@ internal sealed class Journey
     public void Start(bool saved)
     {
         world.Talk.Forget(); if (saved && _kept is var (number, name, facts)) { var chapter = Book.Open(number); Begin(chapter, chapter.Find(name), facts, false); }
-        else { _starts.Clear(); Begin(Book.Open(1), Book.Open(1).Beats[0], [], false); } Turn();
+        else { _starts.Clear(); var first = Book.Open(1); Begin(first, first.Beats[0], [], false); } Turn();
     }
     /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
     public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }

@@ -116,9 +116,7 @@ internal static class BoatLook
     /// <summary>Where an oar is: it swings through the water in the first part of the stroke, and comes back over it. Shipped oars lie along the boat.</summary>
     public static Matrix4x4 Oar(Whaleboat boat, int i, float blend)
     {
-        const float high = .07f, deep = .205f; int side = Whaleboat.Side(i); float t = boat.Stroke, dip, swing; static float Ease(float k) { k = Math.Clamp(k, 0, 1); return k * k * (3 - 2 * k); }
-        if (t < Whaleboat.Drive) { float k = t / Whaleboat.Drive; swing = -.31f + .57f * Ease((k - .04f) / .92f); dip = high + (deep - high) * Ease(MathF.Min(k / .12f, (1.04f - k) / .1f)); } else { float k = (t - Whaleboat.Drive) / (1 - Whaleboat.Drive); swing = .26f - .57f * Ease((k - .08f) / .86f); dip = high + (deep - high) * .4f * Ease(1 - k / .06f) - .03f * MathF.Sin(k * MathF.PI); }
-        if (boat.Pull < 0) swing = -.05f - swing; if (boat.Jammed(i)) (swing, dip) = (.42f, .10f); float ship = 1 - boat.Spread; swing = swing * (1 - ship) + 1.42f * ship; dip = dip * (1 - ship) - .06f * ship; float z = Whaleboat.Thwarts[i] + Lock;
+        int side = Whaleboat.Side(i); var (swing, dip) = boat.Laid(i, blend); float z = Whaleboat.Thwarts[i] + Lock;
         return Matrix4x4.CreateRotationZ(-dip) * Matrix4x4.CreateRotationY(side > 0 ? -swing : MathF.PI + swing) * Matrix4x4.CreateTranslation(side * Whaleboat.Beam(z / Half), Whaleboat.Rim(z / Half) + .095f, z) * boat.Pose(blend);
     }
 

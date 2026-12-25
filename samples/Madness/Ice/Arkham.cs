@@ -17,7 +17,10 @@ internal sealed class Arkham(Vector3 at) : Place
     public static float Rail(float t) => Deck + 1.05f + 1.0f * MathF.Pow(MathF.Abs(t), 3);
     private static readonly float[] Masts = [-9, 7];
     /// <summary>The gap in the rail over the boat.</summary>
+    private const float GateFrom = -6.95f, GateTo = -5.05f;
     private static bool Gap(float x) => x is > -7.8f and < -4.2f;
+    /// <summary>Where the lantern hangs over the gap.</summary>
+    public Vector3 Lamp => at + new Vector3(GateFrom - .06f, Deck + 2.02f, -Wide(GateFrom / Half) - .30f);
 
     /// <summary>What stands on deck: middle, size, what it is, and how it is turned.</summary>
     private static readonly (Vector3 At, Vector3 Size, char Kind, float Turn)[] Cargo =
@@ -55,6 +58,7 @@ internal sealed class Arkham(Vector3 at) : Place
             float a = i * 2 / Half, b = (i + 1) * 2 / Half, x = i * 2 + 1; if (MathF.Abs(x) > 17) { level.Box(at + new Vector3(x - .2f, Deck, -Beam), at + new Vector3(x + .2f, Deck + 2.4f, Beam), Stuff.Wood); continue; }
             foreach (int s in (ReadOnlySpan<int>)[-1, 1]) { if (s < 0 && Gap(x)) continue; Vector3 p = new(i * 2, Deck + .55f, s * Wide(a)), q = new(i * 2 + 2, Deck + .55f, s * Wide(b)), d = q - p; float length = MathF.Sqrt(d.X * d.X + d.Z * d.Z); level.Solid([RigidShape.Box(new(length / 2 + .03f, .55f, .09f))], at + (p + q) / 2, Exact.Turn(Vector3.UnitY, MathF.Asin(-d.Z / length)), Stuff.Wood); }
         }
+        foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-8, GateFrom), (GateTo, -4)]) { float z = -Wide((a + b) / 2 / Half); level.Box(at + new Vector3(a, Deck, z - .09f), at + new Vector3(b, Deck + 1.1f, z + .09f), Stuff.Wood); }
         foreach (float x in Masts) level.Box(at + new Vector3(x - .26f, Deck, -.26f), at + new Vector3(x + .26f, 28, .26f), Stuff.Wood); level.Box(at + new Vector3(-6.4f, Deck - .3f, -Beam - .7f), at + new Vector3(-5.6f, Deck - .1f, -Beam), Stuff.Wood);
         foreach (var (middle, size, kind, turn) in Cargo) level.Solid([RigidShape.Box(size / 2)], at + middle + new Vector3(0, Deck, 0), Exact.Turn(Vector3.UnitY, turn), kind == 'c' ? Stuff.Wood : Stuff.Wood);
     }
@@ -67,8 +71,10 @@ internal sealed class Arkham(Vector3 at) : Place
         foreach (int s in (ReadOnlySpan<int>)[-1, 1])
         {
             Vector3 Side(float u, float v) { float t = s > 0 ? u * 2 - 1 : 1 - u * 2, y = -2.2f + v * (Rail(t) + 2.2f), low = Math.Clamp((y + 2.4f) / 4.4f, 0, 1), rake = t < 0 ? -(y + 1) * .32f * MathF.Pow(-t, 8) : (y + 1) * .16f * MathF.Pow(t, 8); float w = Wide(t) * (.55f + .45f * MathF.Pow(low, .55f)) + (y > Deck ? -.06f * (y - Deck) : 0); return new(t * Half + rake, y, s * w); }
-            hull.Sheet(Side, 64, 22, (u, v) => { var p = Side(u, v); return new(p.Y, p.X); }, (u, v) => new(1, 1, 1, v < .1f ? .6f : 1)); wood.Sheet((u, v) => { var p = Side(1 - u, .70f + .30f * v); return p with { Y = MathF.Max(Deck - .1f, p.Y), Z = p.Z - s * .16f }; }, 48, 3, (u, v) => { var p = Side(1 - u, v); return new(v * 1.1f, p.X); });
-            wood.Sheet((u, v) => { var p = Side(u, 1); return p + new Vector3(0, .05f + (v < .5f ? 0 : .02f), s * (.10f - .32f * v)); }, 48, 1, (u, v) => new(v * .3f, u * 42)); wood.Sheet((u, v) => { var p = Side(u, 1); return p + new Vector3(0, -.09f + .14f * v, s * .10f); }, 48, 1, (u, v) => new(v * .14f, u * 42));
+            // On the side of the land the rail has a gate. The hull goes on below it.
+            (float From, float To, bool Low)[] runs = s > 0 ? [(0, 1, false)] : [(0, (1 - GateTo / Half) / 2, false), ((1 - GateTo / Half) / 2, (1 - GateFrom / Half) / 2, true), ((1 - GateFrom / Half) / 2, 1, false)]; foreach (var (from, to, low) in runs) { float U(float u) => from + (to - from) * u; float V(float u, float v) => low ? v * (Deck - .02f + 2.2f) / (Rail(1 - 2 * U(u)) + 2.2f) : v; hull.Sheet((u, v) => Side(U(u), V(u, v)), Math.Max(4, (int)(64 * (to - from))), 22, (u, v) => { var p = Side(U(u), V(u, v)); return new(p.Y, p.X); }, (u, v) => new(1, 1, 1, v < .1f ? .6f : 1)); }
+            foreach (var (from, to, low) in runs) { if (low) continue; float U(float u) => 1 - (to + (from - to) * u); int across = Math.Max(6, (int)(48 * (to - from))); wood.Sheet((u, v) => { var p = Side(1 - U(u), .70f + .30f * v); return p with { Y = MathF.Max(Deck - .1f, p.Y), Z = p.Z - s * .16f }; }, across, 3, (u, v) => { var p = Side(1 - U(u), v); return new(v * 1.1f, p.X); });
+            float W(float u) => from + (to - from) * u; wood.Sheet((u, v) => { var p = Side(W(u), 1); return p + new Vector3(0, .05f + (v < .5f ? 0 : .02f), s * (.10f - .32f * v)); }, across, 1, (u, v) => new(v * .3f, W(u) * 42)); wood.Sheet((u, v) => { var p = Side(W(u), 1); return p + new Vector3(0, -.09f + .14f * v, s * .10f); }, across, 1, (u, v) => new(v * .14f, W(u) * 42)); }
             foreach (float y in (ReadOnlySpan<float>)[.62f, .80f]) wood.Sheet((u, v) => { float a = v * MathF.PI; var p = Side(u, y); return p + new Vector3(0, -.09f * MathF.Cos(a), s * (.08f * MathF.Sin(a) - .01f)); }, 56, 4, (u, v) => new(v * .3f, u * 42));
             // Timber heads that hold the rail.
             for (int i = -8; i <= 8; i++) { float t = i * 2 / Half; if (s < 0 && Gap(i * 2 + .01f)) continue; wood.Box(new(i * 2, Deck + .5f, s * (Wide(t) - .22f)), new(.14f, 1.1f, .12f), seed: (uint)(i + 40)); }
@@ -121,6 +127,10 @@ internal sealed class Arkham(Vector3 at) : Place
         foreach (float x in (ReadOnlySpan<float>)[-2.5f, 13.5f]) for (int s = 0; s < 2; s++) iron.Tube([new(x + s * 5.6f - 2.8f, Deck + .2f, 4.35f), new(x + s * 5.6f - 2.8f, Deck + 2.4f, 4.5f), new(x + s * 5.6f - 2.8f, Deck + 3.1f, 4.9f), new(x + s * 5.6f - 2.8f, Deck + 3.3f, 5.6f)], _ => .055f, 8);
         for (int k = 0; k < 7; k++) { var p = new Vector3(5.2f + k % 4 * .66f, Deck, 2.4f + k / 4 * .66f); funnel.Tone = new(1.3f, .5f, .35f, 1); funnel.Tube([p, p + new Vector3(0, .9f, 0)], _ => .30f, 16); foreach (float y in (ReadOnlySpan<float>)[.02f, .3f, .6f, .88f]) funnel.Tube([p + new Vector3(0, y - .02f, 0), p + new Vector3(0, y + .02f, 0)], _ => .315f, 16, false); } funnel.Tone = Vector4.One;
         for (int k = 0; k < 9; k++) foreach (int s in (ReadOnlySpan<int>)[-1, 1]) { float x = -15 + k * 3.3f; if (s < 0 && Gap(x)) continue; var p = new Vector3(x, Deck + .75f, s * (Wide(x / Half) - .32f)); for (int j = 0; j < 4; j++) rope.Tube([.. Enumerable.Range(0, 13).Select(i => { var (sn, c) = MathF.SinCos(i * MathF.Tau / 12); return p + new Vector3(sn * (.13f + .02f * j), c * .24f - .1f, -s * (.02f + .02f * j)); })], _ => .014f, 5, false); }
+        // The gate: two posts, a rope that hangs open beside it, and an iron with the lantern.
+        foreach (float x in (ReadOnlySpan<float>)[GateFrom, GateTo]) { float z = -Wide(x / Half) + .06f; wood.Box(new(x, Deck + .62f, z), new(.16f, 1.34f, .30f), seed: (uint)(x * 9 + 300)); wood.Box(new(x, Deck + 1.31f, z), new(.22f, .06f, .36f), seed: (uint)(x * 9 + 310)); iron.Tube(new(x, Deck + .95f, z + .16f), new(x, Deck + .95f, z + .24f), .025f, 6); }
+        { float z = -Wide(GateTo / Half) + .24f; rope.Rope(new(GateTo, Deck + .95f, z), new(GateTo + .05f, Deck + .02f, z + .05f), .016f, 0, 2); rope.Tube([.. Enumerable.Range(0, 30).Select(k => { var (sn, c) = MathF.SinCos(k * .62f); return new Vector3(GateTo + .12f + c * (.10f + .004f * k), Deck + .03f + .001f * k, z + .16f + sn * (.10f + .004f * k)); })], _ => .015f, 6, false); }
+        { var p = Lamp - at; float z = -Wide(GateFrom / Half); iron.Tube([new(GateFrom - .06f, Deck + .5f, z + .14f), new(GateFrom - .06f, Deck + 1.9f, z + .14f), new(GateFrom - .06f, Deck + 2.13f, z + .02f), new(GateFrom - .06f, Deck + 2.12f, z - .30f), p + new Vector3(0, .0f, 0)], _ => .018f, 7); }
         // The ladder of rope down to the boat.
         for (int k = 0; k < 9; k++) wood.Box(new(-6, Deck - .1f - k * .34f, -4.62f), new(.5f, .035f, .11f)); foreach (float x in (ReadOnlySpan<float>)[-6.22f, -5.78f]) rope.Rope(new(x, Deck + .1f, -4.5f), new(x, .1f, -4.62f), .014f, 0, 2); wood.Box(new(-6, Deck - .2f, -Beam - .35f), new(.8f, .06f, .7f));
         foreach (var (shape, look) in new[] { (hull, Looks.Hull), (wood, Looks.Wood), (spar, Looks.Spar), (canvas, Looks.Canvas), (tar, Looks.Tar), (iron, Looks.Iron), (funnel, Looks.Funnel), (paint, Looks.Paint), (sheet, Looks.Tarpaulin), (rope, Looks.Rope) }) _parts.Add(shape.Build(look).Drawn()); yield return .4f;
@@ -140,6 +150,7 @@ internal sealed class Arkham(Vector3 at) : Place
     {
         // She rolls a little in what is left of the swell. The deck under the player does not.
         var now = Vector3.Lerp(_was, Now, sight.Blend); float turn = _wasTurn + (_turn - _wasTurn) * sight.Blend; var place = new Instance[] { new(Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(now), Vector4.One) }; foreach (var part in _parts) scene.Batches.Add(new(part, place) { StaticTransforms = !_sails, Id = "arkham" });
+        if (Vector3.Distance(sight.Eye, Lamp) < 60 && !_sails) { float t = sight.Seconds; Lantern.Draw(scene, Lamp, 1, 0, new(.05f * MathF.Sin(t * 1.3f), .06f * MathF.Sin(t * 1.1f)), near: false); sight.Lights.Add(LocalLight.Point(Lantern.Mantle(Lamp), new Vector3(1, .60f, .27f) * (9 * (1 + .05f * MathF.Sin(t * 9) + .04f * MathF.Sin(t * 23.3f))), 14) with { Scatter = .3f }); }
         // The fire is always lit under her boiler, and the wind lays the smoke down over the water.
         var wind = new Vector3(world.Air.Wind.X, 0, world.Air.Wind.Y); _smoke ??= new(Coal, 7, Funnel(now, turn), sight.Seconds - 28); _smoke.Position = Funnel(now, turn); _smoke.Wind = wind; _smoke.Advance(sight.Seconds); _smoke.Draw(scene);
         if (_puffs > _drawn) { _drawn = _puffs; _steam = new(Steam, (uint)_puffs + 20, Funnel(now, turn) + new Vector3(-.9f, 1, 0), sight.Seconds); } if (_steam == null) return; _steam.Wind = wind; _steam.Advance(sight.Seconds); _steam.Draw(scene);
