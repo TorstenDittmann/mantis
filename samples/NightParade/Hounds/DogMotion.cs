@@ -222,7 +222,8 @@ internal sealed class DogMotion(int seed = 0)
 
         // ---- Neck and head share a look
         float neckYaw = chestYaw + p.Look * .48f + curl * 1.05f, headYaw = neckYaw + p.Look * .52f + curl * .75f, neckUp = p.Neck + slope * .3f + p.Rise * .3f;
-        var nape = withers + Way(neckYaw, neckUp) * NeckLong; Set(Neck, Frame(withers, nape, Across(neckYaw, -bank * .5f + spin * 1.2f * Sin(wring + .5f))));
+        // Held up, the neck sinks between the shoulders and grows short and thick. Down at a scent it is long.
+        float drawn = float.Lerp(1, .64f, Smooth(-.35f, .75f, neckUp)); var nape = withers + Way(neckYaw, neckUp) * NeckLong * drawn; Set(Neck, Frame(withers, nape, Across(neckYaw, -bank * .5f + spin * 1.2f * Sin(wring + .5f))), 1 + .22f * (1 - drawn), drawn);
         // A nose at the ground stays above it, whatever the ground does.
         var nose = Way(headYaw, p.Nose + SnoutUp); if (p.Neck < .1f) { var tip = nape + nose * Vector3.Distance(Nape, Snout) * HeadSize; float least = Local(floor(World(tip))).Y + .028f; if (tip.Y < least) { float lift = least - tip.Y; nape.Y += lift * .5f; nose = Vector3.Normalize(nose + new Vector3(0, lift * 2.4f, 0)); Set(Neck, Frame(withers, nape, Right(neckYaw)), 1, Vector3.Distance(withers, nape) / NeckLong); } }
         var face = Quaternion.CreateFromAxisAngle(nose, p.Tilt + p.Spin * .75f * Sin(wring + .9f)); var skull = Frame(nape, nape + nose, Vector3.Transform(Right(headYaw), face)); Put(Skull, skull.At, skull.Turn, new(HeadSize));
