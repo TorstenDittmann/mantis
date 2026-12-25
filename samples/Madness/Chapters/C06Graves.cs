@@ -38,7 +38,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     }
     private static IEnumerable<Func<bool>> Mounds(World w)
     {
-        var first = w.Level.On(-40, -32) + new Vector3(0, .7f, 0); w.Speak(Lines06.Mounds); w.Level.Add(new("mound", first, "Open the snow grave") { Hold = 3, Grip = "wipe" }); w.Aim("Look at the mounds behind the camp", handle: "mound"); yield return w.Done("mound"); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Missing); yield return w.Hush();
+        var first = w.Level.On(-40, -32) + new Vector3(0, .7f, 0); w.Speak(Lines06.Mounds); w.Level.Add(new("mound", first, "Open the snow grave") { Hold = 3, Grip = "wipe" }); w.Aim("Look at the mounds behind the camp", handle: "mound"); yield return w.Done("mound"); w.Play("wrong", .7f); w.Speak(Lines06.Buried, Lines06.Missing); yield return w.Hush(); w.Say("names", w.Hero.Eye); yield return () => w.Facts.Contains(Crew.Counted);
     }
     // One of the eight never left. It has waited in the wreck of the plane shelter.
     private static IEnumerable<Func<bool>> Left(World w)

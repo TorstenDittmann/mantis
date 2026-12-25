@@ -23,7 +23,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     /// <summary>The same page after something changed.</summary>
     private void Again() { var (left, name, rows, right) = _page!(); book.Renew(left, right ?? Write(name, rows), rows); }
 
-    public void Title(bool turn) { _before.Clear(); _leave = null; Show(Front, turn ? -1 : 0); book.Leave = null; }
+    public void Title(bool turn) { Calls = false; _before.Clear(); _leave = null; Show(Front, turn ? -1 : 0); book.Leave = null; }
     private Side Front()
     {
         var rows = new List<Pick>(); if (journey.Saved) rows.Add(new("Go on", () => journey.Start(true))); rows.Add(new("Begin", () => { if (journey.Saved) Into(Anew); else journey.Start(false); }));
@@ -68,8 +68,22 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     // ---- The page on which the player stops to think
 
     /// <summary>Open the book in the middle of play. Older leaves lie before this one: turn them with left and right.</summary>
-    public void Pause() { _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; if (_fresh) book.Write(); }
-    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), .. (Pick[])(journey.Survey.Any(world) ? [new("The way so far", () => Into(Way))] : []), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
+    public void Pause() { Calls = false; _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; if (_fresh) book.Write(); }
+    private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), .. (Pick[])(journey.Survey.Any(world) ? [new("The way so far", () => Into(Way))] : []), .. (Pick[])(Crew.Known(world) ? [new("With Lake", () => { (_man, _mounds) = (-1, null); Into(Men); })] : []), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
+    // ---- The men who went with Lake, see Crew
+
+    private string? _mounds; private int _man = -1; private bool _gedney; private int _crossed;
+    /// <summary>The player holds the pencil over the names, and the book does not close before they are crossed out.</summary>
+    public bool Calls { get; private set; }
+    public void Call(bool gedney) { _before.Clear(); _mounds = null; (_gedney, _man, Calls) = (gedney, -1, true); Show(Men, 0, gedney ? Crew.Gedney : 0); book.Leave = null; }
+    private Side Men() => new(_mounds ??= pages.Set("mounds", sheet => Pages.Draw(sheet, _gedney ? 10 : 6, 0)), null, Calls ? [.. Crew.Men.Select((name, i) => new Pick(name, () => Cross(i)))] : [new("", Back)], pages.Set("men", Crew.Page(world, _man)));
+    private void Cross(int man)
+    {
+        if (Crew.Done(world, _gedney)) { if (journey.Age - _crossed > 75) { Calls = false; if (!_gedney) world.Facts.Add(Crew.Counted); journey.GoOn(); } return; }
+        // Nobody crosses out a man whom nobody has found.
+        if (Crew.Out(world, man) || (man == Crew.Gedney) != _gedney) return; world.Facts.Add($"men.{man}"); (_man, _crossed) = (man, journey.Age); world.Say("scratch", world.Hero.Eye, who: "book");
+        int next = man; if (!Crew.Done(world, _gedney)) for (int i = 1; i < Crew.Men.Length; i++) if ((man + i) % Crew.Men.Length is var n && n != Crew.Gedney && !Crew.Out(world, n)) { next = n; break; } Show(Men, 0, next); book.Write(); book.Leave = null;
+    }
     private Side Way() => new(pages.Set("way", journey.Survey.Draw(world)), "The way so far", [new("Back", Back)]);
     private Side Leaving() => new(_left, "Leave?", [new("No", Back), new("Yes, it is all written down", journey.ToTitle)]);
     // Entries that the player has already seen being written.
