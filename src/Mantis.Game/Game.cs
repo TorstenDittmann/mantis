@@ -38,6 +38,12 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public ViewOrbit ViewerOrbit { get; set; }
     /// <summary>Whether review controls should offer a 2D and 3D view switch.</summary>
     public virtual bool SupportsViewSwitch => true;
+    /// <summary>
+    /// Whether the picture still misses something that takes long, such as a level that downloads. While this is true, hosts keep drawing
+    /// but run no ticks, so nothing happens that the player cannot see. Hosts also ask between two ticks of one frame, so a tick
+    /// that begins such a level can say it at once. Say it only after a Draw. Tools that only simulate never ask.
+    /// </summary>
+    public virtual bool Waiting => false;
     /// <summary>Override when completion can also mean defeat.</summary>
     public virtual bool Succeeded => IsComplete;
     public virtual string ActionLabel => "Use";
@@ -134,7 +140,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>
     /// Builds what the first picture needs, one step at a time, and yields how much is done from 0 to 1. Hosts run it
     /// while the game loads and keep their window and loading bar alive between the steps, so aim for less than 50 ms
-    /// each. Tools and captures skip it, so <see cref="Draw(bool, float, float)"/> still has to build whatever is missing.
+    /// each. While you wait for something, such as a group of assets that downloads, yield the same number again.
+    /// Tools and captures skip it, so <see cref="Draw(bool, float, float)"/> still has to build whatever is missing.
     /// Leave the simulation alone here. See docs/pipeline-cache.md.
     /// </summary>
     public virtual IEnumerable<float> Loading() => [];

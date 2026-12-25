@@ -46,10 +46,10 @@ JsonObject Fixture(string surface) => new()
 
 // One run of the native fixture: the opened line, one line per step and the totals.
 (JsonNode Opened, JsonNode[] Steps, JsonNode Totals, Rgb[] Frames) Native(string folder, JsonObject fixture, string cache, string label,
-    string? output, int keep = 4, bool prepare = false)
+    string? output, int keep = 4, params string[] options)
 {
     var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(folder, TimeSpan.FromSeconds(600), fixture.ToJsonString(),
-        [$"{Width}", $"{Height}", cache, $"{keep}", .. prepare ? new[] { "prepare" } : []]));
+        [$"{Width}", $"{Height}", cache, $"{keep}", .. options]));
     Check.Equal(effects.Length + 2, lines.Length);
     var frames = new Rgb[effects.Length];
     for (int i = 0; i < effects.Length; i++)
@@ -126,14 +126,25 @@ async Task Desktop(string root, JsonObject original, JsonObject edited, string? 
 
     // Prepare builds what every step needs before the first one draws, and records it for the next run too.
     var preparedCache = Path.Combine(root, "prepared-cache");
-    var prepared = Native(folder, original, preparedCache, "prepared", output, prepare: true);
+    var prepared = Native(folder, original, preparedCache, "prepared", output, options: "prepare");
     foreach (var step in prepared.Steps) Check.That((int)step["Compiled"]! == 0, step.ToJsonString());
     for (int i = 0; i < effects.Length; i++)
         Check.That(prepared.Frames[i].MaxChannelDifference(cold.Frames[i]) <= 1, (effects[i], prepared.Frames[i].MaxChannelDifference(cold.Frames[i])));
-    var reopened = Native(folder, original, preparedCache, "reopened", output, prepare: true);
+    var reopened = Native(folder, original, preparedCache, "reopened", output, options: "prepare");
     Check.That((int)reopened.Opened["Warmed"]! > 20 && (int)reopened.Totals["Compiled"]! == 0
         && (int)reopened.Totals["ModulesCompiled"]! == 0, reopened.Totals.ToJsonString());
     Console.WriteLine($"desktop: with every step prepared, none of the {effects.Length} compiled a pipeline when it first drew");
+
+    // Compact geometry compiles a rewritten vertex shader, and a prepared one never compiles the original. The recipe
+    // names the original text, so that has to be stored all the same.
+    var compactCache = Path.Combine(root, "compact-cache");
+    var packed = Native(folder, original, compactCache, "compact", output, options: ["compact", "prepare"]);
+    var repacked = Native(folder, original, compactCache, "compact-warm", output, options: ["compact", "prepare"]);
+    Check.That((int)repacked.Opened["Pruned"]! == 0 && (int)repacked.Opened["Warmed"]! == (int)packed.Totals["Entries"]!, repacked.Opened.ToJsonString());
+    Check.That((int)repacked.Opened["Warmed"]! > 20 && (int)repacked.Totals["Compiled"]! == 0
+        && (int)repacked.Totals["ModulesCompiled"]! == 0, repacked.Totals.ToJsonString());
+    for (int i = 0; i < effects.Length; i++) Check.That(repacked.Frames[i].SameAs(packed.Frames[i]), effects[i]);
+    Console.WriteLine($"desktop: with compact geometry all {(int)repacked.Opened["Warmed"]!} pipelines came from the cache");
 
     // Offscreen hosts leave caching off unless asked.
     var off = Native(folder, original, "off", "off", null);

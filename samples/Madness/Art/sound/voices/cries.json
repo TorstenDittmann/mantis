@@ -1,0 +1,21 @@
+{
+ "gedney_hurt": [
+  "cry.hurt_0.2",
+  "cry.hurt_1.1",
+  "cry.hurt_1.2",
+  "cry.hurt_3.1",
+  "cry.hurt_3.2"
+ ],
+ "gedney_heaves": [
+  "cry.heave_0.1",
+  "cry.heave_1.2",
+  "cry.heave_2.2",
+  "cry.heave_3.1",
+  "cry.heave_3.2"
+ ],
+ "gedney_gasps": [
+  "cry.gasp_0.1",
+  "cry.gasp_1.2",
+  "cry.gasp_1.1"
+ ]
+}

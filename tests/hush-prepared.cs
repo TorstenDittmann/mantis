@@ -1,7 +1,7 @@
 // Make Hush's assets, which stay out of Git, and check the whole game on the CPU: its recorded night, its rules, its
 // motion between ticks and a start from every place.
 // Usage: dotnet run tests/hush-prepared.cs
-// CI motion (Hush): Prepare Hush, play its recorded night, check its rules and start it in any order
+// CI games (Hush): Prepare Hush, play its recorded night, check its rules and start it in any order
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

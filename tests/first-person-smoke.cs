@@ -9,7 +9,8 @@ using Mantis.TestSupport;
 
 const int Width = 192, Height = 128;
 string[] shots = ["bare", "close", "close-own", "own", "plain", "full", "full-own", "full-fused", "full-fused-own", "sun", "contact", "contact-own",
-    "sun-thin", "contact-thin", "sun-leaf", "contact-leaf", "sun-roof", "contact-roof-open", "sun-open"];
+    "sun-thin", "contact-thin", "sun-leaf", "contact-leaf", "sun-roof", "contact-roof-open", "sun-open", "sun-near", "contact-near",
+    "sun-near-own", "contact-near-own"];
 
 return await Check.Run(async () =>
 {
@@ -64,6 +65,12 @@ void Verify(string host, string quality, byte[][] pngs, string? output)
     // Contact shadows do not touch the hand.
     int touched = Worst("sun", "contact"), free = Worst("sun", "contact-own");
     Check.That(free <= 1 && touched > 8, (label, "contact shadows", touched, free));
+    // The hand throws none on the wall behind it either. Blue pixels are the wall's.
+    var wall = (from y in Enumerable.Range(0, Height) from x in Enumerable.Range(0, Width)
+        where new[] { "sun-near", "sun-near-own" }.All(shot => images[shot].Pixel(x, y) is var p && p.R <= p.B) select (x, y)).ToArray();
+    int Shaded(string a, string b) => wall.Count(p => Difference(images[a].Pixel(p.x, p.y), images[b].Pixel(p.x, p.y)) > 2);
+    int thrown = Shaded("sun-near", "contact-near"), left = Shaded("sun-near-own", "contact-near-own");
+    Check.That(left == 0 && thrown > 50, (label, "contact shadows of the hand on the wall", thrown, left));
     // Two leaves that overlap within their depth do not blacken each other.
     int black = Worst("sun-thin", "contact-thin"), clear = Worst("sun-leaf", "contact-leaf");
     Check.That(clear <= 1 && black > 8, (label, "contact shadows between leaves", black, clear));

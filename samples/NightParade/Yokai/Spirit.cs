@@ -38,6 +38,7 @@ internal sealed class Spirit : Foe
     public override bool Hostile => Mood is not (SpiritMood.Gone or SpiritMood.Lead or SpiritMood.Wait or SpiritMood.Plead);
     public override bool Open => Mood is SpiritMood.Gutter or SpiritMood.Fallen or SpiritMood.Laugh || Mood == SpiritMood.Snap && Ticks > 64;
     public override bool Dry => true;
+    public override bool Treads => false;
     public override bool Reachable => Hostile && Mood is not (SpiritMood.Out or SpiritMood.Lodge);
     public override float Force => (.6f + .5f * Glow) * Fury;
     public override Vector3 Head => Body[Mouth].B; public override Vector3 Heart => Mix(Body[Mouth].A, Body[Mouth].B, .4f);
