@@ -85,7 +85,6 @@ internal sealed partial class Likeness
         ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["heita"] = (new(.022f, .015f, .011f, .50f), new(.28f, .26f, .23f, .05f), new(.380f, .214f, .131f)),
         ["tome"] = (new(.085f, .080f, .075f, .48f), new(.64f, .63f, .60f, 1.20f), new(.480f, .300f, .200f)),
-        ["fuki"] = (new(.085f, .080f, .075f, .48f), new(.64f, .63f, .60f, 1.20f), new(.480f, .300f, .200f)),
         ["sango"] = (new(.026f, .016f, .010f, .46f), new(.10f, .09f, .08f, -.60f), new(.48f, .295f, .192f)),
         ["umi"] = (new(.020f, .013f, .009f, .44f), new(.10f, .09f, .08f, -.60f), new(.46f, .275f, .176f)),
         // One who froze on the pass road. Only his head is made here.
@@ -162,7 +161,6 @@ internal sealed partial class Likeness
         ["mosuke"] = new(true, 1.03f, new(.050f, .044f, .036f, .88f), new(.12f, .10f, .08f, 0), new(2, .026f, 1, 0), new(.09f, .04f, .03f, .86f), 1.02f, .98f, 1.0f, 1.03f, "cape"),
         ["heita"] = new(true, 1.06f, new(.105f, .100f, .085f, .90f), new(.18f, .175f, .15f, 0), new(1, .028f, 1, 0), new(.052f, .072f, .105f, .86f), 1.0f, 1.0f, 1.0f, 1.0f, "shore"),
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
-        ["fuki"] = new(false, .90f, new(.060f, .058f, .066f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
         ["frozen"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f)),
@@ -182,7 +180,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" or "fuki" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "hayato" => "kanbei", "kyuzo" => "yasu", "jiro" => "heita", "mosuke" => "genpachi", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "hayato" => "kanbei", "kyuzo" => "yasu", "jiro" => "heita", "mosuke" => "genpachi", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";
