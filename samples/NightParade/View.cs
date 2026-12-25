@@ -107,6 +107,8 @@ public sealed partial class ProjectGame
                 // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
                 var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
                 if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
+                // What falls through the gap from your side shows the hand that takes the blade.
+                if (it.Grasps) _canvas.Lights.Add(LocalLight.Point(it.Hold.Wrist - it.Hold.Along * .1f + it.Ahead * .30f + new Vector3(0, .28f, 0), new Vector3(1, .60f, .32f) * .022f, 1.2f) with { Layers = 2 });
             }
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)
@@ -116,12 +118,13 @@ public sealed partial class ProjectGame
             }
             for (int i = 0; i < 6; i++) _canvas.Box(new(.9f, .13f, .13f), fire + new Vector3(0, -.2f, 0), Canvas.Dim, i * 1.05f);
             Litter.Draw(_canvas, game); Weight.Of("litter", Scene);
-            Signs.Draw(_canvas, game); Weight.Of("signs", Scene);
+            // In the dark of the den no sign lights up any more.
+            int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(ape.Heart + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
             if (ape.Mood != Mood.Gone) ape.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
-            foreach (var s in ape.Stones) _canvas.Ball(_canvas.Between(s.Before, s.At), .3f, Canvas.Pale);
+            Thrown.Draw(_canvas, game);
             foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }
             CharmShape.Fly(_canvas, game);
         }
