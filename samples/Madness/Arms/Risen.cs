@@ -138,6 +138,8 @@ internal sealed class Risen(string id, Vector3 feet, float yaw = 0) : Being(id, 
         }
         _flesh.Draw(scene, Id); static Matrix4x4 Ball(Vector3 at, float wide, float high) => Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateTranslation(at); var lumps = new List<Instance>(); for (int i = 0; i < n; i++) lumps.Add(new(i < 3 ? Ball(shade[i], .72f * wide_, .42f * h) : Ball(shade[i], .11f, .20f), Vector4.One));
         scene.Batches.Add(new(ShedMotion.Shade, [.. lumps]) { Passes = RenderPass.Shadow, Id = Id + "-shade" });
+        // The same weak light behind it as behind the lumps: it lies on the wet rim of whatever it shows, and on nothing else.
+        var away = feet - sight.Eye; away.Y = 0; if (!Dead && away.LengthSquared() is > .01f and < 900) sight.Lights.Add(LocalLight.Point(feet + Vector3.Normalize(away) * 1.35f + up * 1.45f, new Vector3(.46f, .60f, .56f) * .9f, 2.9f) with { Specular = 2.2f, Scatter = 0 });
         // The burning fuse shines through its flesh.
         if (bows > .1f) sight.Lights.Add(LocalLight.Point(top + ahead * .62f + up * .05f, new Vector3(1, .42f, .12f) * bows * (3 + 7 * fuse) * (1 + .3f * MathF.Sin(t * 41) * MathF.Sin(t * 23)), 7));
     }

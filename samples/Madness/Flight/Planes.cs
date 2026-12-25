@@ -52,7 +52,7 @@ internal static class Planes
     private static IEnumerable<float> Join(Smith smith, PlaneLook look, bool far)
     {
         bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) Airframe.Fittings(smith, Stock.Core.Font("story_text")); yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); yield return .1f; Airframe.Nose(smith); Airframe.Frames(smith); yield return .2f; Airframe.Tail(smith); yield return .3f; if (!far) foreach (float part in Airframe.Fittings(smith, Stock.Core.Font("story_text"))) yield return .3f + part * .1f; yield return .4f; if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); yield return .5f; if (!left) Stump(smith, -1, .18f); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
         Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); if (far) Airframe.Plain(smith, e > 0, (.1f + e * .13f) * MathF.Tau); else Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; yield return .7f + e * .1f; }
     }
     private static (Mesh Body, Mesh Glass) Finished(Smith smith, PlaneLook look)

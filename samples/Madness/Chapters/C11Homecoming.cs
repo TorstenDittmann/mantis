@@ -24,7 +24,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     public override Place[] Places() => Here switch
     {
         "city" => [.. new DeadCity().Places(), new OldLamps(City(43, 138), City(31, 143), City(51, 141)), new LastLight(new(-289, 128, -1199), Vector3.Normalize(new(.4f, 0, .9f))), new Menagerie("oldone")],
-        "deep" => [new DeepWay(), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
+        "deep" => [new DeepWay(), new TalkingWalls(new(0, 1.9f, 1), new(1, .03f, -.08f), new(-1, 0, .25f), new(-.35f, .03f, 1)), new Menagerie("oldone", "bird"), new Finds(new Finds.Left(Laid.Stone, Stone, .5f)), new Papers(new Papers.Left(Paper.Names, Stone + new Vector3(0, Finds.High, 0), 1.3f, "home.laid"))],
         _ => [new CampGround { Tonight = true }, CampGround.Range, new Barrows(), new Menagerie("oldone", "dog")],
     };
 
@@ -138,10 +138,10 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Home(World w)
     {
         w.Blow(w.Chapter.Air with { Wind = new(2, 1), Snow = 0, Drift = .05f, Cloud = .1f, SunHeight = 2.2f, SunWay = 40, Dark = .4f, Gusts = .2f, Cold = -36 }, 0); w.Play("city", .6f);
-        var wings = new Homeward([new(150, 210, 330), new(96, 120, 60), new(44, 42, -170), new(34, -6, -350), new(37, -28, -520), new(39, -44, -640), City(40, 132.5f)], (x, z) => z < -640 ? -74 : z < -576 ? -60 : w.Level.On(x, z).Y); w.Be(wings, cut: true); for (int i = 0; i < 3; i++) Kin(w, i).Put(wings.At + new Vector3(-9 + i * 9, -2, -12 - i * 4), 0); w.Aim("Come down where the lamps were", City(40, 132.5f)); int t = 0; bool said = false;
-        // Somebody has left a lamp burning, high up in a tower beside the way.
+        var wings = new Homeward([new(150, 210, 330), new(96, 120, 60), new(44, 42, -170), new(34, -6, -350), new(37, -28, -520), new(39, -44, -640), City(40, 132.5f)], (x, z) => z < -640 ? -74 : z < -576 ? -60 : w.Level.On(x, z).Y); w.Be(wings, cut: true); for (int i = 0; i < 3; i++) Kin(w, i).Put(wings.At + new Vector3(-9 + i * 9, -2, -12 - i * 4), 0); w.Aim("Come down where the lamps were", City(40, 132.5f)); int t = 0, heard = 0; bool said = false; wings.Calls = true;
+        // Somebody has left a lamp burning, high up in a tower beside the way. One calls to it, and it goes out.
         var last = LastLight.Of(w);
-        yield return Until(() => wings.Landed, () => { t++; Along(w, wings, 3); if (last.Burns && wings.At.Z < -430) { last.Quench(w); w.Play("grief", .4f); } if (!said && wings.Passed >= 2) { said = true; w.Speak(Lines11.Home); } }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(33 + i * 6, 129.5f + i % 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
+        yield return Until(() => wings.Landed, () => { t++; Along(w, wings, 3); if (wings.Called > heard && wings.Quiet > 210) { heard = wings.Called; if (heard == 1) w.Speak(Lines11.Echo); } if (last.Burns && (wings.At.Z < -430 || wings.Called >= 2 && wings.Quiet > 150 && wings.At.Z < -150)) { last.Quench(w); w.Play("grief", .4f); t = 0; } if (!said && !last.Burns && t > 200) { said = true; wings.Calls = false; w.Speak(Lines11.Home); } }); for (int i = 0; i < 3; i++) { var kin = Kin(w, i); kin.Put(w.Level.Floor(City(33 + i * 6, 129.5f + i % 2, -13)), 0); kin.Act(null).Follow(() => w.Hero.Feet, 4.5f, 3.6f); } yield return w.Hush();
         // The first lamp still remembers. The second one a little. The third nothing.
         var lamps = OldLamps.Of(w); w.Play("wonder", .5f); (float X, float V, float Turn, string? Does)[][] lived = [[(46, 141.5f, 5.6f, "listen"), (38, 139.5f, 1.2f, "examine"), (35, 137, 1.4f, null), (45.5f, 135.5f, 4, "pipe"), (40, 141, 2.6f, null)], [(28.5f, 141.5f, 2, "warm"), (33, 146.5f, 5.9f, "listen"), (29, 148, .4f, null)]];
         for (int i = 0; i < 3; i++)
@@ -156,7 +156,10 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
 
     private static IEnumerable<Func<bool>> Wall(World w)
     {
-        w.Be(new Elder(), cut: true); w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f); var wall = new Vector3(4.7f, 2.0f, .6f); w.Level.Add(new("last", wall, "Feel along the last wall") { Hold = 2.2f, Reach = 3.4f, Grip = "wipe" }); w.Aim("Ask the walls where they went", handle: "last"); yield return w.Done("last"); w.Speak(Lines11.Deep); yield return w.Hush();
+        w.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -2, Mist = .25f, Dark = .9f }, 0); w.Play("grief", .4f);
+        // One calls, and three walls answer. What the last of them says is the way down, whichever it is.
+        var walls = TalkingWalls.Of(w); walls.Begin(w, "Feel along it"); w.Be(new Asking(walls), cut: true); Line[] says = [Lines11.Young, Lines11.Lights, Lines11.Deep]; for (int told = 0; told < walls.Count; told++) { int next = Enumerable.Range(0, walls.Count).First(i => !walls.Wakes(i)); w.Aim("Ask the walls where they went", handle: TalkingWalls.Name(next)); int before = told; yield return () => walls.Awake > before; w.Speak(says[told]); yield return w.Hush(); }
+        w.Be(new Elder());
         var top = Stone + new Vector3(0, Finds.High, 0); w.Level.Handles.RemoveAll(h => h.Id == "paper-names"); w.Level.Add(new("lay", top, "Lay it down", x => { x.Know("home.laid"); x.Speak(Lines11.Names); }) { Hold = 1.2f, Reach = 3.2f, Grip = "take" }); w.Aim("Follow them down", handle: "lay", way: [new(0, 0, -4), new(0, -3.5f, -21)]); yield return w.Done("lay"); yield return w.Hush(); w.Rest(); yield return w.After(.5f); w.Aim("Follow them down", Vault + new Vector3(0, 0, 11), way: [new(0, -3.5f, -28)]); yield return w.Near(Vault + new Vector3(0, 0, 11), 2.5f);
     }
 

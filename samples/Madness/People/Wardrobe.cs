@@ -38,7 +38,7 @@ internal sealed record Outfit(string Face, Vector3 Coat, Vector3 Wool)
     /// <summary>He carries a rucksack with a blanket, a rope and an axe. Its canvas and its blanket have these colours.</summary>
     public (Vector3 Canvas, Vector3 Blanket)? Pack { get; init; }
 
-    private static readonly Vector3 Sand = new(.225f, .165f, .098f), Olive = new(.098f, .098f, .055f), Rust = new(.190f, .080f, .040f), Slate = new(.075f, .092f, .110f), Bone = new(.330f, .285f, .215f), Brown = new(.115f, .070f, .042f),
+    private static readonly Vector3 Sand = new(.225f, .165f, .098f), Olive = new(.098f, .098f, .055f), Rust = new(.128f, .074f, .038f), Slate = new(.075f, .092f, .110f), Bone = new(.330f, .285f, .215f), Brown = new(.115f, .070f, .042f),
         Red = new(.145f, .034f, .024f), Blue = new(.040f, .054f, .084f), Oat = new(.360f, .285f, .190f), Green = new(.050f, .066f, .043f), Coal = new(.040f, .038f, .038f), Mustard = new(.200f, .128f, .046f), Umber = new(.058f, .037f, .023f), Ochre = new(.150f, .078f, .020f);
 
     private static readonly Dictionary<string, Outfit> All = new()
