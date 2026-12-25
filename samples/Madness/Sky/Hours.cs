@@ -17,12 +17,12 @@ internal static class Hours
 
     private static readonly Dictionary<int, Moment[]> Chapters = new()
     {
-        // Before the weather: a lid of steel over black water, and under it the last flat light on the barrier and the smoking mountain. Then it
-        // closes. Between the floes the sea smokes, and the barrier comes out of it all at once (the chapter does that, by the way they have rowed). It closes and tears again while they are hunted. On the beach the sun gets in under the clouds once and shows the smoking
+        // Before the weather: a steel sky and black water. Between the floes the sea smokes, and the barrier comes out of it all at once (the chapter does that, by
+        // the way they have rowed). It closes and tears again while they are hunted. On the beach the sun gets in under the clouds once and shows the smoking
         // mountain. In the ice there is only blue shadow and a strip of cold light, and on top the wind has swept everything clear.
         [1] =
         [
-            new("floes", 0, 22, a => a with { SunHeight = 7, Cloud = 1, Low = 0, Mist = .50f, Dark = .46f, Lid = .85f, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
+            new("floes", 0, 22, a => a with { Mist = .50f, Dark = .46f, Lid = .85f, Snow = .06f, Wind = new(1.6f, .8f), Cold = -14 }),
             new("hunt", 0, 4, _ => Crown), new("hunt", 14, 9, a => a with { Mist = .50f, Low = .45f }), new("hunt", 30, 7, a => a with { Mist = .34f, Low = .7f }), new("hunt", 44, 8, a => a with { Mist = .52f, Low = .4f }),
             // First the smoke lies down, then the light comes in under the clouds for as long as one needs to look up and see it.
             new("beach", 0, 5, a => a with { Mist = .16f, Low = .8f, Cloud = .88f, Lid = 1, Snow = 0, Dark = 0, SunHeight = 6.5f, SunWay = 118 }), new("beach", 5.1f, 12, a => a with { Mist = .12f, Cloud = .30f }), new("beach", 75, 30, a => a with { Dark = .30f, SunHeight = 5 }),

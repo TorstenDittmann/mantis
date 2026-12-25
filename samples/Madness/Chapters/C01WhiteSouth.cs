@@ -6,14 +6,14 @@ namespace MantisProject;
 /// <summary>Chapter 1, by Ice. The landing on Ross Island: boats between floes, orcas that hunt them, loads on ice that drifts away, and the dogs up the ice barrier.</summary>
 internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ross Island, Antarctica. 9 November 1930")
 {
-    public override Air Air => new() { SunHeight = 6.5f, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = .30f, Snow = 0, Lid = 1, Mist = .10f, Low = .8f };
+    public override Air Air => new() { SunHeight = 7, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = 1, Snow = .10f, Lid = .9f, Dark = .30f, Mist = .15f };
 
     private static readonly Vector3 Sled = new(6, 0, -62), Top = new(0, South.Top, -432), Look = new(57, South.Top, -121), Mast = new(66, South.Top, -152);
     private readonly Sea _sea = new(); private readonly Calving _calving = new(); private Arkham _ship = null!; private Berg _berg = null!; private Cargo _cargo = null!; private Collapse _fall = null!; private readonly Aerial _mast = new(Mast); private Whaleboat? _boat, _other; private Row? _row;
     private Beat[]? _beats;
     public override Beat[] Beats => _beats ??=
     [
-        new("deck", South.Brig + new Vector3(-1.2f, 3.2f, -1.9f), .36f, Deck, "south.boat"),
+        new("deck", South.Brig + new Vector3(1, 3.2f, -2), 0, Deck, "south.boat"),
         new("floes", South.Launch, 0, Floes, "south.floes"),
         new("hunt", South.At(6.4f), 0, Hunt, "south.landed"),
         new("beach", South.Landing, 0, Beach, "south.loaded"),
@@ -27,7 +27,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     public override void Set(World world)
     {
         _answer = 0;
-        world.Bring(new Person("pabodie", South.Brig + new Vector3(-1.5f, 3.2f, -3.7f), .39f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
+        world.Bring(new Person("pabodie", South.Brig + new Vector3(-4, 3.2f, -3), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(Mast.X - 2, Mast.Z + 3)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", South.Brig + new Vector3(i - 8, 3.2f, -2)));
         for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
     }
@@ -53,7 +53,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
 
     private IEnumerable<Func<bool>> Deck(World w)
     {
-        w.Play("departure", .3f); w.Level.Add(new("boat", South.Brig + new Vector3(-6, 3.9f, -4.7f), "Climb down into the boat") { Hold = .5f, Grip = "take" }); yield return w.After(.5f); w.Find<Person>("pabodie")?.Act("point"); w.Speak(Lines01.Deck, Lines01.Erebus); w.Aim("Go down to the boat", handle: "boat"); yield return w.Done("boat");
+        w.Play("departure", .3f); w.Level.Add(new("boat", South.Brig + new Vector3(-6, 3.9f, -4.7f), "Climb down into the boat") { Hold = .5f, Grip = "take" }); yield return w.After(.5f); w.Speak(Lines01.Deck, Lines01.Erebus); w.Aim("Go down to the boat", handle: "boat"); yield return w.Done("boat");
     }
 
     // ---- Between the floes: what a boat can do, and who else is here
