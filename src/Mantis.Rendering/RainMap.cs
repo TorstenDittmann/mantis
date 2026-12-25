@@ -93,6 +93,11 @@ public sealed class RainMap
     private readonly float[]?[] _spare = new float[]?[2];
     private readonly List<BatchBounds> _invalid = [];
     private Page[] _pages = [];
+    // What a redraw works with, kept for the next one. Only one job is under way at a time.
+    private readonly HashSet<Page> _kept = [];
+    private readonly Dictionary<ulong, (int Count, Block Block)> _before = [];
+    private readonly List<Block>[] _blocks = [[], []];
+    private readonly List<Page> _changed = [];
     private Job? _job;
     private Task? _task;
 
@@ -193,6 +198,8 @@ public sealed class RainMap
         foreach (var work in job.Works)
         {
             var layer = Layers[work.Index];
+            // Blocks name their casters, which may leave the scene now.
+            work.Blocks.Clear();
             layer.X = work.Target.X;
             layer.Z = work.Target.Z;
             layer.Slant = work.Target.Slant;
@@ -297,24 +304,26 @@ public sealed class RainMap
             var id = Meshes.GetValue(Mesh.VertexStore, static _ => new Identity()).Value * 0x9E3779B97F4A7C15ul
                 ^ Meshes.GetValue(Mesh.IndexStore, static _ => new Identity()).Value * 0xC2B2AE3D27D4EB4Ful ^ Revision ^ (ulong)BitConverter.SingleToUInt32Bits(Lower) << 32;
             var lower = new Vector3(0, Lower, 0);
-            var blocks = new List<Block>();
             if (_batch.Resident is { } resident)
-                foreach (ref readonly var block in resident.Blocks.AsSpan(0, resident.BlockCount))
-                {
-                    // Levels of detail share a page. Rain falls on the finest one.
-                    if (Finest(resident, block)) blocks.Add(new(this, block.First, block.Count, block.Min - lower, block.Max - lower,
-                        Hash(id, Instances.AsSpan(block.First, block.Count))));
-                }
-            else
             {
-                var bounds = InstanceBlocks.Of(_batch);
-                for (int i = 0; i < bounds.Count; i++)
-                {
-                    int first = i * InstanceBlocks.Size, count = Math.Min(InstanceBlocks.Size, Instances.Length - first);
-                    blocks.Add(new(this, first, count, bounds.Min(i) - lower, bounds.Max(i) - lower, Hash(id, Instances.AsSpan(first, count))));
-                }
+                // Levels of detail share a page. Rain falls on the finest one.
+                var all = resident.Blocks.AsSpan(0, resident.BlockCount);
+                int finest = 0, next = 0;
+                foreach (ref readonly var block in all) if (Finest(resident, block)) finest++;
+                var chosen = new Block[finest];
+                foreach (ref readonly var block in all)
+                    if (Finest(resident, block)) chosen[next++] = new(this, block.First, block.Count, block.Min - lower, block.Max - lower,
+                        Hash(id, Instances.AsSpan(block.First, block.Count)));
+                return chosen;
             }
-            return [.. blocks];
+            var bounds = InstanceBlocks.Of(_batch);
+            var blocks = new Block[bounds.Count];
+            for (int i = 0; i < blocks.Length; i++)
+            {
+                int first = i * InstanceBlocks.Size, count = Math.Min(InstanceBlocks.Size, Instances.Length - first);
+                blocks[i] = new(this, first, count, bounds.Min(i) - lower, bounds.Max(i) - lower, Hash(id, Instances.AsSpan(first, count)));
+            }
+            return blocks;
         }
 
         private static bool Finest(ResidentPage page, in ResidentBlock block)
@@ -353,11 +362,15 @@ public sealed class RainMap
             var batch = batches[i];
             if (!Shelters(batch)) continue;
             bool same = n < _pages.Length && _pages[n].Same(batch);
-            if (!same && changed == null) changed = [.. _pages.AsSpan(0, n)];
+            if (!same && changed == null) (changed = _changed).AddRange(_pages.AsSpan(0, n));
             changed?.Add(same ? _pages[n] : new Page(batch));
             n++;
         }
-        if (changed != null) _pages = [.. changed];
+        if (changed != null)
+        {
+            _pages = [.. changed];
+            changed.Clear();
+        }
         else if (n != _pages.Length) _pages = _pages[..n];
     }
 
@@ -371,7 +384,7 @@ public sealed class RainMap
             && mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     }
 
-    private sealed class Work(int index, Target target, Page[] pages, float[] heights, bool[] dirty)
+    private sealed class Work(int index, Target target, Page[] pages, float[] heights, bool[] dirty, List<Block> blocks)
     {
         public readonly int Index = index;
         public readonly Target Target = target;
@@ -379,7 +392,7 @@ public sealed class RainMap
         public readonly float[] Heights = heights;
         public readonly bool[] Dirty = dirty;
         public int Tiles;
-        public List<Block> Blocks = [];
+        public readonly List<Block> Blocks = blocks;
         public int Next;
         public bool Started;
         // Everything to fill in before the first step.
@@ -403,7 +416,7 @@ public sealed class RainMap
             int size = _texels * _texels;
             var spare = map._spare[index];
             map._spare[index] = null;
-            Works.Add(new(index, target, pages, spare ?? new float[size], new bool[_side * _side])
+            Works.Add(new(index, target, pages, spare ?? new float[size], new bool[_side * _side], map._blocks[index])
                 { Old = map.Layers[index], Invalid = [.. invalid], Previous = spare != null });
         }
 
@@ -434,6 +447,7 @@ public sealed class RainMap
         private void Start(Work work)
         {
             var (old, target) = (work.Old, work.Target);
+            work.Blocks.Clear();
             if (!old.Valid || old.Slant != target.Slant) Array.Fill(work.Dirty, true);
             else
             {
@@ -445,8 +459,11 @@ public sealed class RainMap
                 // Then whatever changed below, above or in place of a caster.
                 if (!ReferenceEquals(old.Pages, work.Pages))
                 {
-                    var kept = new HashSet<Page>(work.Pages);
-                    var before = new Dictionary<ulong, (int Count, Block Block)>();
+                    var (kept, before) = (map._kept, map._before);
+                    // A redraw that failed may have left something.
+                    kept.Clear();
+                    before.Clear();
+                    foreach (var page in work.Pages) kept.Add(page);
                     foreach (var page in old.Pages)
                     {
                         if (kept.Remove(page)) continue;
@@ -468,6 +485,8 @@ public sealed class RainMap
                     }
                     foreach (var (count, block) in before.Values)
                         if (count > 0) Mark(work, block.Min, block.Max);
+                    kept.Clear();
+                    before.Clear();
                 }
                 foreach (var area in work.Invalid) Mark(work, area.Min, area.Max);
             }

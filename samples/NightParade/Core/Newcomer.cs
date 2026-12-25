@@ -90,6 +90,8 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         if (game.Running != null) { Wish = game.Running.Id; return null; }
         bool pond = Pond && game.Fact("hunt.night") != "none";
         if (!pond && Tale.Bride.Next(game) is { } bride) { Wish = "bride"; return Far(bride.At, game.Hunter.Feet) > (bride.Id == "" ? 0 : 1.7f) ? Walk(bride.At) : Look(bride.At, game.Offer?.Id == bride.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
+        // “Say it in the bath,” somebody has said, and there is steam behind the fence.
+        if (Tale.Evening.Next(game) is { } bath) { Wish = "bath"; return Walk(bath); }
         string mill = game.Fact("hunt.mill");
         if (!pond && game.Fact("hunt.wake") != "none") return null;
         if (!pond && game.Fact("hunt.home") != "none") { Wish = "town"; return Walk(Tale.Wake.On(14, 0)); }

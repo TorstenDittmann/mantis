@@ -343,6 +343,32 @@ if (args is ["men"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["evening"])
+{
+    // The evening in Yunomori in four ways: bring her the cup, send her away, be quiet, or get out in time. Then each step once more from a saved game.
+    int bad = 0; if (Environment.GetEnvironmentVariable("EACH") == "way") Console.WriteLine(MantisProject.Tale.Evening.Map);
+    foreach (int pick in Environment.GetEnvironmentVariable("PICK") is { } only ? new[] { int.Parse(only) } : new[] { 0, 1, 2, 3, 10, 11, 12, 13 })
+    {
+        var w = new ProjectGame { Staged = "hunt:bath@17.6" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(2, 4); string step = "", said = "", tells = ""; int end = 0, i = 0; const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        for (; i < 60 * 400 && end == 0; i++)
+        {
+            MantisProject.Tale.Evening.Of(w).Pick = pick % 10; w.StepCommand(MantisProject.Hunt.Of("bath")!.Guide(w, random, .5f)); string now = w.Fact("hunt.bath");
+            if (now != step) { step = now; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h step {step} at {w.Hunter.Feet:F1}, {w.Facts.GetValueOrDefault("bath.count")} {w.Facts.GetValueOrDefault("water.first")}"; }
+            if (w.VoiceTicks > 0 && w.Voice != said) { said = w.Voice; tells += $"\n      {i / 60,4} s {w.Hour,4:F1}h {said}"; }
+            if (Environment.GetEnvironmentVariable("EACH") == "way" && i % 120 == 0 && step is "fire" or "ice") tells += $" {w.Hunter.Feet:F1}";
+            if (step == "none") end = i;
+            // Whoever stops and goes on later begins the step again.
+            if (pick >= 10 && now == new[] { "knock", "ice", "fire", "pool" }[pick % 10] && w.Facts.TryAdd("test.saved", "1"))
+            {
+                string json = ((System.Text.Json.Nodes.JsonObject)typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!.Invoke(w, null)!).ToJsonString(); var later = new ProjectGame { Staged = "hunt:bath@17.6" }; later.Reset(); later.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+                typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!.Invoke(later, [System.Text.Json.Nodes.JsonNode.Parse(json)]); w = later; tells += $"\n      {i / 60,4} s loaded in step {w.Fact("hunt.bath")}, facts {w.Facts.Count}"; step = "";
+            }
+        }
+        string first = new[] { "cup", "sent", "silent", "slept" }[pick % 10]; bool right = end > 0 && w.Fact("water.first") == first && w.Fact("bath.seen") == "1" && w.Fact("water.cup") == (first == "cup" ? "ice" : "") && !w.Hunter.Seated; if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {first}{(pick >= 10 ? ", saved and loaded" : "")}: over after {end / 60} s at {w.Hour:F1}h, at {w.Hunter.Feet:F1}, step {step}, says {w.Fact("bath.count")}{tells}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["vixen"])
 {
     // A woman with a lantern on the pass road: believe her, believe nobody, read the snow, ask her, or go home.

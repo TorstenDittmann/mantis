@@ -6,7 +6,7 @@ The renderer compiles a pipeline the first time it draws with one: a lit program
 
 ## Effects that come and go
 
-During play the renderer first looks for an exact program match. If rain clears, the last lamp or the last water or glass leaves the view, or a player turns reflections or contact shadows off, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
+During play the renderer first looks for an exact program match. If rain clears, the clouds go, the last lamp or the last water or glass leaves the view, or a player turns reflections or contact shadows off, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
 
 Reflections read the last frame, and a start or a camera cut has none. Those frames draw with the program of the frames that follow.
 
@@ -32,7 +32,7 @@ while (host.Running && left > 0)
 }
 ```
 
-One pipeline can keep a driver busy for seconds, so no frame waits for one to finish: `BuildPrepared` only hands over what is new and takes what is ready. It uses half of the processor's threads, at most four. Pass `wait: true` to return when all are ready, for example before a capture. In a browser the page compiles in the background and cannot wait. Pipelines an earlier run recorded in the cache count as built.
+One pipeline can keep a driver busy for seconds, so no frame waits for one to finish: `BuildPrepared` only hands over what is new and takes what is ready. It uses half of the processor's threads, at most four, so that a game can play on. Behind a loading screen, set `PipelineThreads` to more, such as `Environment.ProcessorCount - 1`, and back to 0 before play. `mantis play` and exported desktop games do this behind their loading bar, and opening the cache does too. Pass `wait: true` to return when all are ready, for example before a capture. In a browser the page compiles in the background and cannot wait. Pipelines an earlier run recorded in the cache count as built.
 
 If a scene draws with a pipeline that is still being built, that frame waits for it. Show the scene once the count is 0.
 
@@ -40,6 +40,7 @@ If a scene draws with a pipeline that is still being built, that frame waits for
 - The order of the looks does not matter. A plain title before a game with reflections, lamps or rain adds no lit programs of its own, because the richer ones draw it too. This holds until the first `BuildPrepared`.
 - Water and glass that see through to the world behind them change the lit programs of the whole frame when they appear. Prepare one scene that holds them. It then also covers views without them.
 - With `CompactGeometry`, a terrain grid that moves between two levels has other pipelines than one that stands still. Preparing a `Terrain` in either state covers both.
+- With `SunShadows.ReuseTiles`, every lit program exists twice: with and without a second layer of sun depth for what moves. `LayeredDepth = false` copies the static depth instead and needs only one.
 - HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
 - `Prepare` uploads the scene's meshes and images. It restarts temporal histories, so call it behind a loading screen or at a cut.
 - A driver can postpone part of its own work until a pipeline first draws. Lavapipe does. The frame then still costs more than a later one, although nothing compiles in the engine.

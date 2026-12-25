@@ -157,7 +157,7 @@ internal static class Winter
         int[] joints = [.. feet.SelectMany(f => (int[])[f.Foot, f.Knee])]; int split = feet[1].From; int at = 0; yield return Hung("boots", to, joints, rest, v => { int k = at++ < split ? 0 : 2; float w = Math.Clamp((v.Position.Y - rest[joints[k]].Translation.Y - .03f) / .08f, 0, 1); return new(k, k + 1, 0, 0, new(1 - w, w, 0, 0)); });
     }
     // A stick of bamboo, held at its thick end, and a cord at the thin one.
-    private static readonly Homes.House Stick = new("snow-stick", (m, _, _) => { m.Tube(Homes.Looks.Bamboo, [new(0, -.02f, -.10f), new(0, 0, 0), new(0, .035f, .20f), new(0, .045f, .36f)], t => .0070f - .0025f * t, null, 8, null, 0, true); m.Cord(Homes.Looks.Hemp, .0016f, new Vector3(0, .044f, .355f), new Vector3(0, -.02f, .356f)); }, 1);
+    private static readonly Homes.House Stick = new("snow-stick", (m, _, _) => { m.Tube(Homes.Looks.Bamboo, [new(0, -.02f, -.10f), new(0, 0, 0), new(0, .035f, .20f), new(0, .045f, .36f)], t => .0070f - .0025f * t, null, 8, null, 0, true); m.Cord(Homes.Looks.Hemp, .0016f, new Vector3(0, .044f, .355f), new Vector3(0, -.034f, .356f)); }, 1);
     /// <summary>The lantern that somebody carries low before the feet. It hangs quite still.</summary>
     public static void Lamp(Canvas canvas, Matrix4x4 hand)
     {

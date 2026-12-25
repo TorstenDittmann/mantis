@@ -37,7 +37,10 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// then take the time to sort them. New indices with every change are not worth it.
     /// </summary>
     public bool Lasting;
-    /// <summary>Set for the bind pose of a skin. A compute pass may read it, which needs a GPU buffer of its own.</summary>
+    /// <summary>
+    /// Set for the bind pose of a skin and for the table of its shapes, which is no list of indices. A compute pass may
+    /// read it, which needs a GPU buffer of its own.
+    /// </summary>
     public bool Computed;
     public void Require(GeometryPrecision precision)
     {
@@ -73,7 +76,8 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
 
     public T[]? Data => Volatile.Read(ref _data);
     /// <summary>The array for a renderer, which may still read a dropped copy before it is on the GPU.</summary>
-    public T[] Load() => TryLoad() ?? (T[])(object)(typeof(T) == typeof(uint) ? Dropped!.Read(Again).Indices : Dropped!.Read(Again).Vertices);
+    public T[] Load() => TryLoad() ?? (T[])(object)(typeof(T) == typeof(uint) ? Dropped!.Read(Again).Indices
+        : typeof(T) == typeof(SkinWeights) ? Dropped!.ReadWeights(Again) : Dropped!.Read(Again).Vertices);
     private const string Again = "The renderer has to upload again";
     /// <summary>The array if it is still in memory in some form.</summary>
     public T[]? TryLoad()
@@ -140,6 +144,13 @@ internal sealed class DroppedGeometry(int vertices, int indices, string? name) :
     public DroppedGeometry? Origin;
     public bool CanReload => Origin?.CanReload ?? Reload != null;
 
+    /// <summary>A rig's weights cannot come back, so this always says why.</summary>
+    public SkinWeights[] ReadWeights(string why = "Something needs") => throw Gone(why);
+
+    private InvalidOperationException Gone(string why) =>
+        new($"{why} the CPU copy of {(name == null ? "a mesh" : $"mesh '{name}'")} ({vertices} vertices), which Mesh.DropCpuCopy gave up. "
+            + "Keep the copy, use a separate mesh for this work, or pass DropCpuCopy a function that loads it again.");
+
     /// <summary>The game's data again. The result stays shared while anything uses it, and for a moment longer.</summary>
     public (Vertex[] Vertices, uint[] Indices) Read(string why)
     {
@@ -149,9 +160,7 @@ internal sealed class DroppedGeometry(int vertices, int indices, string? name) :
             if (_vertices.TryGetTarget(out var heldVertices) && _indices.TryGetTarget(out var heldIndices))
                 return (heldVertices, heldIndices);
             string mesh = name == null ? "a mesh" : $"mesh '{name}'";
-            if (Reload == null)
-                throw new InvalidOperationException($"{why} the CPU copy of {mesh} ({vertices} vertices), which Mesh.DropCpuCopy gave up. "
-                    + "Keep the copy, use a separate mesh for this work, or pass DropCpuCopy a function that loads it again.");
+            if (Reload == null) throw Gone(why);
             var (v, i) = Reload();
             if (v?.Length != vertices || i?.Length != indices)
                 throw new InvalidOperationException($"Reloading {mesh} returned {v?.Length ?? 0} vertices and {i?.Length ?? 0} indices, "

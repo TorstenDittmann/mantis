@@ -67,7 +67,7 @@ internal sealed class Parting : Hunt
     private static bool Sits(ProjectGame w) => w.Chapter == Chapter.Free && w.Hour is > 6.6f and < 19.5f && w.Fact("hunt.roads") == "" && (Bride.Waits(w) || w.Fact("hunt.wake") == "none") && Wake.Leaving(w).Count == 0;
 
     /// <summary>Tokuji is not at Isaku's fire while he is in Momiji, and never again when he walked alone.</summary>
-    internal static bool Abroad(ProjectGame w) => w.Fact("roads.first") == "" || w.Fact("roads.lost") == "tokuji";
+    internal static bool Abroad(ProjectGame w) => w.Fact("roads.first") == "" || w.Fact("roads.lost") == "tokuji" || w.Fact("roads.first") == "tokuji" && Games.TryGetValue(w, out var n) && n.Tokuji is { Goes: true, Gone: false } or { S: > 1, Gone: false } || Evening.Undresses(w);
 
     // ---------------------------------------------------------------- the morning
 

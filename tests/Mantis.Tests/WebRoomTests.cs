@@ -292,6 +292,21 @@ public sealed class WebRoomTests
         await Until(() => { player.Step(default); return player.Joins == 2; }, "return");
     }
 
+    // The deadline can pass while a state is on its way. The send then breaks first, and it still was the deadline.
+    [Fact]
+    public async Task ATimeoutDuringASendIsCountedAsOne()
+    {
+        // The room steps as fast as it can, so that a state is nearly always on its way.
+        for (int i = 0; i < 40; i++)
+        {
+            await using var table = new Table(policy: Policy with { FrameMs = 100 }, run: false);
+            using var player = table.Join(0);
+            await Until(() => { table.Room.Step(); return player.Step(default); }, "join");
+            await Task.Run(() => { while (table.Room.Stats.Disconnected == 0) table.Room.Step(); });
+            await Until(() => table.Room.Stats.TimedOut == 1, "time out");
+        }
+    }
+
     private static async Task<(ClientWebSocket Socket, byte[] Hello)> Raw(Table table, int slot, string? origin = null)
     {
         var socket = new ClientWebSocket();
@@ -387,6 +402,18 @@ public sealed class WebRoomTests
             Assert.StartsWith("HTTP/1.1 400 ", await Request(table, good.Replace(from, to)));
         Assert.StartsWith("HTTP/1.1 431 ", await Request(table, "GET / HTTP/1.1\r\nHost: " + new string('x', 8192)));
         Assert.Equal(0, table.Room.Stats.Connected);
+    }
+
+    // A visitor who has read the refusal must find it in the statistics, however fast he looks.
+    [Fact]
+    public async Task RefusalsAreCountedBeforeTheyAreAnswered()
+    {
+        await using var table = new Table(run: false);
+        for (int i = 1; i <= 60; i++)
+        {
+            Assert.StartsWith("HTTP/1.1 400 ", await Request(table, "GET / HTTP/1.0\r\n\r\n"));
+            Assert.Equal(i, table.Room.Stats.ProtocolRejected);
+        }
     }
 
     private static async Task<string> Request(Table table, string text)
