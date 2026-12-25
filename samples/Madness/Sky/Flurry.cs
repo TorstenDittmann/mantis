@@ -35,10 +35,11 @@ internal sealed class Flurry
         scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, amount > .35f ? [A(near, 1), A(near * 1.6f, 1.2f), A(far, 1.9f), A(wide, 3.4f)] : [A(near, 1), A(far, 1.8f)]) { Passes = RenderPass.Transparent, Bounds = new(eye - wide, eye + wide), Id = "flakes" });
     }
     /// <summary>Motes that hang in still air and show where a lamp shines through it.</summary>
-    public void Dust(Scene scene, in Sight sight, float amount)
+    /// <param name="beam">From 0 to 1: below the ground nothing but the torch lights them, and outside its beam there are none.</param>
+    public void Dust(Scene scene, in Sight sight, float amount, float beam = 0)
     {
         if (amount <= .01f) return; var size = new Vector3(9, 6, 9); float t = sight.Seconds;
-        var look = _flake.With("carry", new Vector4(t * .035f, t * .012f, t * .021f, .02f)).With("gust", new Vector4(.03f, .01f, .02f, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0)).With("mote", new Vector4(1, 0, 1, 0));
+        var look = _flake.With("carry", new Vector4(t * .035f, t * .012f, t * .021f, .02f)).With("gust", new Vector4(.03f, .01f, .02f, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0)).With("mote", new Vector4(1, 0, 1, beam));
         scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, [new(Matrix4x4.CreateScale(size), new(.36f, 0, 0, 0))]) { Passes = RenderPass.Transparent, Bounds = new(sight.Eye - size, sight.Eye + size), Id = "motes" });
     }
 
