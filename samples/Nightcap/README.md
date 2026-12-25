@@ -49,7 +49,7 @@ The bundled replay finds the room in 3500 ticks and changes the language three t
 - [harbour.vtt](Assets/talks/harbour.vtt) times the subtitles of the broadcast.
 - [Game.cs](Game.cs) plays the talk and turns its events into things that happen. The settings are recorded with the other buttons, but no rule reads them and `State` leaves them out.
 - [Speech.cs](Speech.cs) moves Oda's mouth and hums her voice in the language on screen. A line takes another time in every language, so this belongs to drawing and sound.
-- [Inn.cs](Inn.cs) draws the room, which is all made by code. Oda is [Footlight's](../Footlight) puppet with other hair and clothes.
+- [Inn.cs](Inn.cs) draws the room, which is all made by code. [Puppet.cs](Puppet.cs) models Oda's head and its expressions.
 
 A voice that has started keeps its language until the next line. The words and the mouth change at once.
 
