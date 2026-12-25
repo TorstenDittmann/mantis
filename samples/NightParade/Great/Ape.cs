@@ -37,7 +37,12 @@ internal sealed class Stone
     public Vector3 At, Before, Speed;
     public bool Returned, Spent;
     public int Age;
+    /// <summary>Which of the three shapes it has.</summary>
+    public int Kind;
 }
+
+/// <summary>A stone has broken here. <paramref name="Half"/>: at your blade, and the other half flies back.</summary>
+internal readonly record struct Break(long Tick, Vector3 At, Vector3 Speed, int Kind, bool Half);
 
 /// <summary>The beast. Its nature changes what it does, never how it looks, so only its signs tell what it is.</summary>
 internal sealed partial class Ape : Foe
@@ -54,6 +59,9 @@ internal sealed partial class Ape : Foe
     public bool Rage, Turned;
     public int Fury, Marked;
     public readonly List<Stone> Stones = [];
+    /// <summary>The stones that broke in the last 15 seconds. Only for the eye.</summary>
+    public readonly List<Break> Breaks = [];
+    private void Cracks(Stone s, bool half = false) { if (Breaks.Count > 5) Breaks.RemoveAt(0); Breaks.Add(new(_game.Tick, s.Before, half ? -s.Speed : s.Speed * -.4f, s.Kind, half)); }
 
     /// <summary>How it looks. The rules never read it.</summary>
     public readonly ApeMotion Motion = new();
@@ -107,7 +115,7 @@ internal sealed partial class Ape : Foe
 
     public void Place(Vector3 at, Vector3 facing, Mood mood)
     {
-        Feet = Ground.On(at); Ahead = Unit(Flat(facing)); Lift = 0; Stones.Clear();
+        Feet = Ground.On(at); Ahead = Unit(Flat(facing)); Lift = 0; Stones.Clear(); Breaks.Clear();
         for (int i = 0; i < 2; i++) (_foot[i], _step[i]) = (Hip(i), 0);
         Go(mood); Pose(1);
         Array.Copy(Body, Before, Bones);
@@ -175,7 +183,7 @@ internal sealed partial class Ape : Foe
         // Knocked out of the air, it falls.
         if (Lift > 0 && Mood is not (Mood.Climb or Mood.Perch) && !(Mood == Mood.Attack && Blow?.Name == "leap")) Lift = MathF.Max(0, Lift - .16f);
         foreach (var s in Stones) Fly(s);
-        Stones.RemoveAll(s => s.Spent);
+        Stones.RemoveAll(s => s.Spent); Breaks.RemoveAll(b => _game.Tick - b.Tick > 900);
         _speed = Far(Feet, old) * 60;
         // Two bodies never share a place.
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
@@ -314,7 +322,7 @@ internal sealed partial class Ape : Foe
         var aim = Hunter.Feet + new Vector3(0, 1.25f, 0) - from;
         float ticks = MathF.Max(18, Length(aim) / (17 * force) * 60);
         // Where it falls to is where the hunter stood when it let go.
-        Stones.Add(new() { At = from, Before = from, Speed = new(aim.X / ticks, aim.Y / ticks + Gravity * ticks / 2, aim.Z / ticks) });
+        Stones.Add(new() { Kind = Blows % 3, At = from, Before = from, Speed = new(aim.X / ticks, aim.Y / ticks + Gravity * ticks / 2, aim.Z / ticks) });
         _game.Cue("swing", from, 1.3f);
     }
 
@@ -322,11 +330,11 @@ internal sealed partial class Ape : Foe
     {
         (s.Before, s.At) = (s.At, s.At + s.Speed);
         s.Speed.Y -= Gravity;
-        if (++s.Age > 240 || s.At.Y < Ground.Height(s.At.X, s.At.Z)) { s.Spent = true; _game.Cue("stone", s.At); return; }
+        if (++s.Age > 240 || s.At.Y < Ground.Height(s.At.X, s.At.Z)) { s.Spent = true; Cracks(s); _game.Cue("stone", s.At); return; }
         if (s.Returned)
         {
             if (Mood is Mood.Gone or Mood.Dead or Mood.Kneel || Length(s.At - Heart) > 1.3f) return;
-            s.Spent = true;
+            s.Spent = true; Cracks(s);
             Wound(Part.Chest, 9, s.At, "stone");
             if (Mood == Mood.Perch) Tumble(170);
             else if (Mood is not (Mood.Kneel or Mood.Flee or Mood.Climb)) Down(110);
@@ -335,8 +343,9 @@ internal sealed partial class Ape : Foe
         {
             var answer = Hunter.Struck(20, s.Before, true, "stone");
             if (answer == Answer.Miss) return;
-            if (answer != Answer.Parried) { s.Spent = true; _game.Cue("stone", s.At); return; }
-            // It lands where it came from.
+            if (answer != Answer.Parried) { s.Spent = true; Cracks(s); _game.Cue("stone", s.At); return; }
+            // Your blade splits it. One half drops, the other lands where it came from.
+            Cracks(s, true);
             var aim = Heart + new Vector3(0, .1f, 0) - s.At;
             float ticks = MathF.Max(12, Length(aim) / 24 * 60);
             s.Speed = new(aim.X / ticks, aim.Y / ticks + Gravity * ticks / 2, aim.Z / ticks);
