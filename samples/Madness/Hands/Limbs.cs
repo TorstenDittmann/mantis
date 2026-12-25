@@ -126,6 +126,12 @@ internal sealed class Limbs
         var view = View(world, sight); foreach (var side in (Side[])[Right, Left]) { var (at, turn) = Placed(world, side, sight.Blend, view); if (at.Y < -.55f && side.Firm <= 0) continue; Bend(side, at, turn, sight.Blend); Add(scene, side, (side.Left ? Mirror : Matrix4x4.Identity) * view, true, world.Needs); }
         float up = float.Lerp(_was, Torch, sight.Blend); if (up > .05f) ArmLook.DrawTorch(scene, ArmLook.TorchAt * Hand(world, true, sight), world.Hero.Lit ? .25f + .75f * MathF.Min(1, world.Needs.Battery * 3) : 0, Left.Frost, true);
     }
+    private static Side? _spare;
+    /// <summary>What hands show only now and then, a bare hand and a rope, so that their shaders are there before. See Game.Looks.</summary>
+    public static void Every(Scene scene, Vector3 at)
+    {
+        _spare ??= new(false) { Mitt = 0, At = new(.2f, -.2f, -.3f) }; Bend(_spare, _spare.At, _spare.Turn, 1); Add(scene, _spare, Matrix4x4.CreateTranslation(at), true, null); Cord.Draw(scene, [at, at + Vector3.UnitY]); Cord.Draw(scene, [at, at + Vector3.UnitY], near: true);
+    }
     /// <summary>An arm for the lamps of MAD_STAGE=show:hands-...</summary>
     public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, false, null); }
     internal static void Add(Scene scene, Side side, Matrix4x4 at, bool near, Needs? needs, SkinnedModel? model = null)

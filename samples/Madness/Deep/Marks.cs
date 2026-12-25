@@ -64,7 +64,7 @@ internal sealed class Marks
 
     // ---- The picture
 
-    private Batch? _stones, _ice, _bones; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
+    private Batch? _stones, _ice, _bones; private Mesh? _splinter; private static readonly Mesh Flake = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.75f, .82f, .88f, 1), 0, .5f) };
     /// <summary>Every step is a short one, so that a browser goes on drawing.</summary>
     public IEnumerable<float> Load()
     {
@@ -155,6 +155,8 @@ internal sealed class Marks
     {
         var eye = sight.Eye; var (s, off) = Way.Near(eye); if (off > 12) return; if (_stones is { } stones) scene.Batches.Add(new(new Mesh(stones.Mesh.Vertices, stones.Mesh.Indices) { Shading = rock }, stones.Instances) { Id = "marks" });
         if (MathF.Abs(s - Ice) < 35) { if (_ice is { } ice) scene.Batches.Add(ice); sight.Lights.Add(LocalLight.Point(Out(Ice, 1.75f, 2.2f), new Vector3(.45f, .70f, .85f) * 9, 8) with { Scatter = 0, Specular = .15f }); }
+        // A splinter below the floor keeps the shader of the ice ready, or the picture would stop for it in the middle of the run.
+        else if (_ice is { } far) scene.Batches.Add(new(_splinter ??= new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = far.Mesh.Shading }, [new(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(eye + sight.Forward - new Vector3(0, 3, 0)), Vector4.One)]) { Id = "marks-ice" });
         if (_bones is { } pale && (MathF.Abs(s - Bones) < 45 || MathF.Abs(s - Gate) < 45)) scene.Batches.Add(new(new Mesh(pale.Mesh.Vertices, pale.Mesh.Indices) { Shading = rock }, pale.Instances) { Id = "marks-ribs" });
         if (MathF.Abs(s - Shaft) > 35) return;
         // Snow comes down the shaft, from far above, and turns in the draught.
