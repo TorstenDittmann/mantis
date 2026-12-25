@@ -162,6 +162,8 @@ internal sealed class Wake : Hunt
     private static IEnumerable<Func<bool>> Feast(ProjectGame w)
     {
         var n = Of(w); n.Guests = Everybody(); n.Street = Uninvited(); foreach (var g in n.Street) { g.Feet = g.Before = On(g.U, g.V); g.Look = On(2, 0); g.Ahead = Scale(Along, -1); } foreach (var g in n.Guests) { g.Feet = g.Before = On(g.U, g.V); g.Look = Table(g); g.Ahead = Unit(Flat(g.Look - g.Feet)); }
+        // "hunt:wake:wake:home" is for pictures of the end: everybody goes home at once.
+        if (Show.Stage?.StartsWith("hunt:wake:wake:home") == true) { foreach (var g in n.Guests.Concat(n.Street)) { Leave(g); Leaving(w).Add(g); } n.Guests = []; n.Street = []; yield return () => false; }
         yield return () => n.Quiet >= 0 || Far(w.Hunter.Feet, On(0, 0)) < 13;
         w.Dog.Visit(On(-7.4f, -.6f), On(0, 0));
         yield return () => n.Quiet >= 0; w.Speak("", 0); foreach (var g in n.Guests) if (!g.Knows && g.Id != "jinbei") g.Told = n.Ticks + 10 + g.Id.Length * 9;
@@ -196,7 +198,7 @@ internal sealed class Wake : Hunt
     internal static Vector3 Alone => On(9.4f, -1.0f);
     private static void Leave(Guest g)
     {
-        float side = g.Feet is var at && Dot(at - On(0, 0), Right(Along)) < 0 ? -1 : 1; (int House, int Order) = g.Id switch { "gonta" => (14, 0), "sada" => (14, 1), "jinbei" => (24, 2), "wife" => (24, 3), "kichi" => (24, 4), "genzo" => (22, 1), "otama" => (15, 3), "suma" => (23, 5), "oyuki" => (0, 1), "sada/broom" => (13, 2), "gonta/door" => (22, 0), "shichi" => (15, 6), _ => (31, g.Id == "chiyo" ? 6 : 5) }; g.Stays = 20 + Order * 55;
+        float side = g.Feet is var at && Dot(at - On(0, 0), Right(Along)) < 0 ? -1 : 1; (int House, int Order) = g.Id switch { "gonta" => (14, 0), "sada" => (14, 1), "jinbei" => (24, 2), "wife" => (24, 3), "kichi" => (24, 4), "genzo" => (22, 1), "otama" => (15, 0), "suma" => (23, 5), "oyuki" => (0, 1), "sada/broom" => (13, 2), "gonta/door" => (22, 0), "shichi" => (15, 6), _ => (31, g.Id == "chiyo" ? 6 : 5) }; g.Stays = 20 + Order * 55;
         float u = Dot(g.Feet - On(0, 0), Along); g.Home.Enqueue(On(u, side * 3.15f)); if (House == 0) { g.Home.Clear(); g.Home.Enqueue(On(u, side * 3.15f)); g.Home.Enqueue(On(8.6f, side * 3.15f)); g.Home.Enqueue(Alone); return; }
         var door = House == 31 ? (At: Town.Head, Out: Town.Out(false)) : House == 23 ? (At: Town.Suma, Out: Town.Out(true)) : Homes.Momiji.Doors.First(d => d.House == House) is var d ? (d.At, d.Out) : default; float to = Dot(door.At - On(0, 0), Along), across = Dot(door.At - On(0, 0), Right(Along));
         // Round the end of the tables, if the door is on the other side.

@@ -97,7 +97,7 @@ internal sealed class Maker
     /// <summary>Anything long and round along a path: cords, poles, branches. V goes around it in metres.</summary>
     public Maker Tube(Look look, ReadOnlySpan<Vector3> path, Func<float, float> radius, Vector3? tint = null, int sides = 8, Func<float, float, float>? shape = null, int seed = 0, bool caps = false, float v = 0)
     {
-        if (Coarse) { sides = Math.Min(sides, 5); caps = false; } var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
+        if (Coarse) { sides = Math.Min(sides, radius(.5f) < .012f ? 3 : 5); caps = false; } var (points, corners) = Part(look); uint first = (uint)points.Count; int n = path.Length; if (seed == 0) seed = ++_count * 3; float along = 0; var shift = new Vector2(Dice(seed, 2) * 5, Dice(seed, 3) * 5); var color = new Vector4((tint ?? Vector3.One) * (.88f + .24f * Dice(seed, 4)), 1);
         var way = Vector3.Normalize(path[1] - path[0]); var x = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY));
         Span<Vector3> frame = stackalloc Vector3[n * 2];
         for (int s = 0; s < n; s++)
@@ -155,6 +155,7 @@ internal sealed class Maker
     public Maker Stalk(Look look, Vector3 a, Vector3 b, float wide, Vector3 tint, Vector3 sag = default)
     {
         var (points, corners) = Part(look); var way = Vector3.Normalize(b - a); var x = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(way, x); uint f = (uint)points.Count; float l = Vector3.Distance(a, b), u = Dice(++_count, 1) * 4; var mid = (a + b) / 2 - sag; var color = new Vector4(tint, 1);
+        if (Coarse) { var out_ = x * wide; Put(points, a - out_, y, color, new(u, u)); Put(points, a + out_, y, color, new(u, u + .02f)); Put(points, b, y, color, new(u + l, u)); Face(points, corners, f, f + 1, f + 2); return this; }
         for (int i = 0; i < 3; i++) { float t = i * MathF.Tau / 3; var d = x * MathF.Cos(t) + y * MathF.Sin(t); Put(points, a + d * wide, d, color, new(u, u + i * .01f)); Put(points, mid + d * wide * .85f, d, color, new(u + l / 2, u + i * .01f)); }
         uint tip = Put(points, b, way + y * .3f, color, new(u + l, u));
         for (uint i = 0; i < 3; i++) { uint p = f + i * 2, q = f + (i + 1) % 3 * 2; Face(points, corners, p, q, p + 1); Face(points, corners, q, q + 1, p + 1); Face(points, corners, p + 1, q + 1, tip); }
@@ -172,7 +173,7 @@ internal sealed class Maker
     /// <summary>A surface from a function of two numbers from 0 to 1. Its normals come from its shape and look toward <paramref name="toward"/>.</summary>
     public Maker Sheet(Look look, Func<float, float, Vector3> at, int columns, int rows, Vector3 toward, Func<float, float, Vector2> uv, Func<float, float, Vector4>? color = null, Func<float, float, Vector3, Vector3>? normal = null, Func<float, float, bool>? gone = null)
     {
-        if (Coarse) { columns = (columns + 1) / 2; rows = (rows + 1) / 2; } var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
+        if (Coarse) { columns = (columns + 2) / 3; rows = (rows + 2) / 3; } var (points, corners) = Part(look); uint first = (uint)points.Count; const float e = .002f;
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= columns; i++)
         {
             float u = i / (float)columns, v = j / (float)rows; Vector3 a = at(MathF.Max(0, u - e), v), b = at(MathF.Min(1, u + e), v), c = at(u, MathF.Max(0, v - e)), d = at(u, MathF.Min(1, v + e)); var n = Vector3.Cross(b - a, d - c);
@@ -222,7 +223,7 @@ internal sealed class Maker
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>
     public Maker Turned(Look look, Vector3 at, ReadOnlySpan<Vector2> profile, Vector3? tint = null, int sides = 28, Quaternion? lean = null, float wobble = 0)
     {
-        var mesh = Solid.Turned(profile, sides, 40, false).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
+        var mesh = Solid.Turned(profile, Coarse ? Math.Min(sides, 9) : sides, 40, false).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
     }
 
     /// <summary>Any mesh. Its UV is kept if it is in metres, otherwise laid on from the sides.</summary>

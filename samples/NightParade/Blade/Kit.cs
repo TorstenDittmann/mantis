@@ -50,6 +50,22 @@ internal static class Kit
         int step = Math.Clamp((int)MathF.Round(seen * 50), 6, 43); if (Ends.TryGetValue(step, out var known)) return known; float end = step / 50f;
         return Ends[step] = [.. Katana.Select(k => k.Name != "steel" ? k : (k.Name, new Mesh([.. k.Mesh.Vertices.Select(v => v.Position.Y <= end ? v : v with { Position = v.Position with { Y = end } })], k.Mesh.Indices) { Shading = k.Mesh.Shading }))];
     }
+    /// <summary>The wound around a blade that is seen as far as this: wet lips drawn up along both sides of it, and blood on the steel. It begins inside the body, so it closes with the skin wherever that lies.</summary>
+    public static Mesh Gash(float seen)
+    {
+        int step = Math.Clamp((int)MathF.Round(seen * 50), 6, 43); if (Gashes.TryGetValue(step, out var known)) return known; float end = step / 50f;
+        var at = Katana.First(k => k.Name == "steel").Mesh.Vertices.Select(v => v.Position).Where(p => MathF.Abs(p.Y - end) < .03f).ToList(); float back = at.Min(p => p.Z), edge = at.Max(p => p.Z), mid = (back + edge) / 2, half = (edge - back) / 2;
+        var v = new List<Vertex>(); var n = new List<uint>(); float Any(int i) { float x = MathF.Sin(i * 127.1f + 9.1f) * 43758.547f; return x - MathF.Floor(x); }
+        const int Round = 28; (float Y, float X, float Z)[] rows = [(-.012f, .0085f, .0060f), (-.034f, .0072f, .0050f), (-.047f, .0056f, .0034f), (-.056f, .0044f, .0022f), (-.066f, .0036f, .0014f), (-.105f, .0032f, .0008f)];
+        for (int r = 0; r < rows.Length; r++) for (int i = 0; i <= Round; i++)
+            {
+                var (sin, cos) = MathF.SinCos(i % Round * MathF.Tau / Round); float rough = 1 + (r < 4 ? .40f : .06f) * (Any(i % Round + r * 40) - .5f), run = r > 3 ? .045f * (Any(i % Round) - .6f) : .008f * (Any(i % Round + 300) - .5f);
+                v.Add(new(new(cos * rows[r].X * rough, end + rows[r].Y + run, mid + sin * (half + rows[r].Z) * rough), Vector3.Normalize(new(cos, -.35f, sin * .5f)), Vector4.Lerp(new(.024f, .002f, .002f, 1), new(.090f, .005f, .003f, 1), r / 5f), default));
+            }
+        for (uint r = 0; r < rows.Length - 1; r++) for (uint i = 0; i < Round; i++) { uint a = r * (Round + 1) + i, b = a + Round + 1; n.AddRange([a, b, a + 1, a + 1, b, b + 1, a, a + 1, b, a + 1, b + 1, b]); }
+        return Gashes[step] = new([.. v], [.. n]) { Material = new PbrMaterial(Vector4.One, 0, .30f) };
+    }
+    private static readonly Dictionary<int, Mesh> Gashes = [];
     private static (string, Mesh)[] Things(string rig) =>
         [.. Stuff.Rig(rig).Parts.Select(p => { string name = p.Name.Split('.')[0]; return (name, new Mesh(p.Mesh.Vertices, p.Mesh.Indices) { Shading = Surface(name == "cord" ? "blade_cord" : "blade_" + (name == "iron" ? "tsuba" : name), name is "steel" or "brass" or "iron" ? Metal : Plain) }); })];
 }

@@ -192,6 +192,7 @@ public sealed partial class ProjectGame : MenuGame
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
+        if (Chapter != Chapter.Litter && Ape.Here && Ape.Mood is Mood.Reel or Mood.Stalk or Mood.Evade or Mood.Harried) Hunter.Yield(Ape.Head);
         Dog.Tick();
         Fly();
         if (Chapter == Chapter.Free) Wander(); else Story();

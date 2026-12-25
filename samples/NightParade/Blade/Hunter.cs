@@ -424,6 +424,8 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Wound(float damage, Vector3 to)
     {
+        // One falls once, however long the beast goes on.
+        if (Act == Act.Down) return;
         damage *= game.Rival?.Force ?? 1;
         Health -= damage; Smite(to, 1); Caught = false; Shake = 2;
         game.Taken += damage;
@@ -437,6 +439,12 @@ internal sealed class Hunter(ProjectGame game)
     public void Bitten(float damage, Vector3 from) => Wound(damage, Unit(Flat(from - Feet)));
     public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("[fire] Stab", 90); }
     public void Freed(Vector3 way) { if (Act != Act.Held) return; Go(Act.Reel); _push = Scale(way, .16f); _dodge = 8; }
+    /// <summary>A large head that leans over you takes your place. You give way to it, step by step, and never see it from the inside.</summary>
+    public void Yield(Vector3 head)
+    {
+        const float Room = .72f; if (Act is Act.Held or Act.Down or Act.Thrown || Seated || head.Y > Eyes.Y + .75f || head.Y < Eyes.Y - .75f) return; float near = Far(head, Eyes); if (near >= Room) return;
+        Shove(Scale(near > .02f ? Scale(Flat(Eyes - head), 1 / near) : Scale(Ahead, -1), MathF.Min(.07f, Room - near)));
+    }
     public void Shove(Vector3 by) => Feet = Ground.Walk(Feet, by, .34f);
 
     private void Struggle(PlayerCommand input)
