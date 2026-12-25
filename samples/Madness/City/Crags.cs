@@ -50,7 +50,7 @@ internal sealed class Crags(Vector3 origin = default) : Place
             var list = new List<(int, Matrix4x4)>(); for (int i = 0; i < 9000 / Step; i++) for (int n = 0; n < 8; n++)
             {
                 float H(int k) => Masonry.Hash(i * 9 + n, row, 2700 + k); float x = -2200 + (i + H(0)) * Step, z = -26000 + (row + H(1)) * Step, y = Range.Height(x, z), gx = (Range.Height(x + 12, z) - Range.Height(x - 12, z)) / 24, gz = (Range.Height(x, z + 12) - Range.Height(x, z - 12)) / 24, steep = MathF.Sqrt(gx * gx + gz * gz);
-                if (H(2) * 8 > (steep - .75f) * 2.2f || y < Range.Plateau + 60 || Cliffs.Holds(x, y, z)) continue; float high = 45 + 130 * H(3) * H(3) + 40 * MathF.Min(2, steep - .7f), wide = high * (.55f + .55f * H(4)); if (MathF.Abs(x - Range.Gap.X) < 440 + wide * .3f && z > -22600 && z < -19000) continue;
+                if (H(2) * 8 > (steep - .75f) * 2.2f || y < Range.Plateau + 60 || Cliffs.Holds(x, y, z) || Ascent.Keeps(x - Range.Gap.X, y - Range.Gap.Y, z - Range.Gap.Z)) continue; float high = 45 + 130 * H(3) * H(3) + 40 * MathF.Min(2, steep - .7f), wide = high * (.55f + .55f * H(4)); if (MathF.Abs(x - Range.Gap.X) < 440 + wide * .3f && z > -22600 && z < -19000) continue;
                 var down = Vector3.Normalize(new Vector3(-gx, 0, -gz)); var at = new Vector3(x, y, z) - down * wide * (.40f - .12f * H(5) - .30f * Range.Smooth(1.2f, 3, steep)); float turn = MathF.Atan2(down.X, down.Z) + (H(6) - .5f) * .9f;
                 list.Add(((int)(H(7) * Shapes), Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateRotationZ((H(8) - .5f) * .16f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at)));
             }

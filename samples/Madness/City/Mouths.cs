@@ -27,6 +27,12 @@ internal sealed class Mouths(Vector3 origin) : Place
             float far = Wall(z); if (far > 1000) continue; float turn = Math.Clamp((Wall(z + 40) - Wall(z - 40)) / 80, -.7f, .7f); var outward = Vector3.Normalize(new Vector3(-side, 0, turn));
             list.Add(((int)(H(n, 1, 4) * Shapes), new(Range.Gap.X + side * far, y, Range.Gap.Z + z), outward, size));
         }
+        // And a few on the way up to it, in the wall that a plane climbs along.
+        foreach (var c in Ascent.Caves)
+        {
+            float y = Range.Gap.Y + c.Y; float Wall(float at) { float x = 900; while (x < 4200 && Range.Height(Range.Gap.X - x, Range.Gap.Z + at) < y) x += 4; return x; }
+            float far = Wall(c.Z); if (far > 4100) continue; /* It looks toward whoever comes up the valley. */ float turn = Math.Clamp((Wall(c.Z + 90) - Wall(c.Z - 90)) / 180, .5f, 1.3f); list.Add((c.Shape, new(Range.Gap.X - far, y, Range.Gap.Z + c.Z), Vector3.Normalize(new Vector3(1, 0, turn)), c.Size));
+        }
         return list;
     }
 
@@ -100,6 +106,6 @@ internal sealed class Mouths(Vector3 origin) : Place
     {
         if (_meshes == null) foreach (float _ in Raise()) { } for (int s = 0; s < Shapes; s++) if (_all[s].Length > 0) scene.Batches.Add(new(_meshes![s], _all[s]) { Id = "mouths" });
         // Snow blows out of the four that are nearest.
-        if (scene.Atmosphere is not { } air) return; var eye = sight.Eye; float seconds = sight.Seconds; scene.Atmosphere = air with { Volumes = [.. air.Volumes, .. All.Where(m => Vector3.Distance(m.At, eye) < 1500).OrderBy(m => Vector3.DistanceSquared(m.At, eye)).Take(4).Select(m => new FogVolume(m.At + m.Out * (96 + 8 * MathF.Sin(seconds * .7f + m.At.Z)), m.Wide * 4, .0028f, new(.95f)) { Drift = m.Out * 9, Billows = 1 })] };
+        if (scene.Atmosphere is not { } air) return; var eye = sight.Eye; float seconds = sight.Seconds; scene.Atmosphere = air with { Volumes = [.. air.Volumes, .. All.Where(m => Vector3.Distance(m.At, eye) < 1500).OrderBy(m => Vector3.DistanceSquared(m.At, eye)).Take(4).Select(m => new FogVolume(m.At + m.Out * (m.Wide * 6.4f + 8 * MathF.Sin(seconds * .7f + m.At.Z)), m.Wide * 4, .0028f, new(.95f)) { Drift = m.Out * 9, Billows = 1 })] };
     }
 }
