@@ -27,14 +27,14 @@ internal static class SatoriCoat
             lock (cards) cards.Add((points, Vector3.Normalize(Vector3.Cross(lie, n)), width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, 1.02f + .88f * Math.Clamp(open, 0, 1), 0), hold));
         }
 
-        Parallel.ForEach(trunk.Scatter((int)(38000 * few)).ToArray(), spot =>
+        Parallel.ForEach(trunk.Scatter((int)(27000 * few)).ToArray(), spot =>
         {
             var (p, n, dice) = spot; float thick = Thick(p); if (p.Y < .125f || thick < dice * .95f || head.Distance(p) < .004f && p.Y > B.Top.Y + .07f || Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - B.Wrist, B.Along) > -.022f && Vector3.Distance(Side(p, p.X < 0 ? 0 : 1), B.Wrist) < .12f) return; var (hold, flow) = body.At(p, .014f);
             flow += new Vector3(At(p * 12) - .5f, .4f * (At(p * 12 + new Vector3(3, 8, 1)) - .5f), At(p * 12 + new Vector3(8, 2, 5)) - .5f) * 1.3f; float back = Smooth(1.05f, 1.30f, p.Y) * Smooth(-.03f, .07f, p.Z), length = (.042f + .034f * back + .012f * Smooth(.13f, .17f, Abs(p.X)) + .010f * Smooth(.8f, 1, p.Y) - .012f * Smooth(.35f, .15f, p.Y)) * (.55f + .9f * Smooth(.25f, .75f, Cloud(p * 11))) * (.65f + .7f * (dice * 13 % 1)) * (.45f + .55f * thick);
-            Card(p, n, flow, .42f, length, .0100f + .20f * length, .80f - .28f * Smooth(.5f, .8f, Cloud(p * 8)) + .2f * (dice * 5 % 1), dice, hold, .22f, ApeBody.Light(body, p, n, .035f), 2);
+            Card(p, n, flow, .42f, length, .0110f + .23f * length, .80f - .28f * Smooth(.5f, .8f, Cloud(p * 8)) + .2f * (dice * 5 % 1), dice, hold, .22f, ApeBody.Light(body, p, n, .035f), 2);
         });
         // The ruff around the face, and short hair over the skull.
-        foreach (var (p, n, dice) in face.Scatter((int)(17000 * few), 191))
+        foreach (var (p, n, dice) in face.Scatter((int)(13000 * few), 191))
         {
             var q = p - B.Head; float hairy = SatoriFace.Hairy(q), x = Abs(q.X), s = q.X < 0 ? -1 : 1; if (hairy < .15f + .7f * dice || (q - Side(B.EarAt + new Vector3(.004f, .006f, .002f), q.X < 0 ? 0 : 1)).Length() < .022f) continue; var hold = q.Y < -.05f && q.Z > .0f ? head.At(p, .012f).Hold : q.Y < -.040f && q.Z < 0 ? new Hold(B.Jaw, 1) : new Hold(B.Skull, .9f, B.Neck, .1f);
             float ruff = Hill(q.Z + .012f, .030f) * Smooth(.040f, .056f, x) * Smooth(.09f, .03f, q.Y), chin = Smooth(-.080f, -.095f, q.Y) * Smooth(-.01f, -.05f, q.Z), top = Smooth(.03f, .09f, q.Y); var flow = Vector3.Normalize(new Vector3(s * (.25f + 1.6f * ruff), .30f * top - .75f * (1 - top) - chin, 1.0f - .8f * chin));

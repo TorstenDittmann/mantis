@@ -20,7 +20,7 @@ internal static class SatoriBody
         {
             var q = p - B.Head; bool wet = Inside(q, n); var shut = q.Y < -.066f ? SatoriClay.Shut(q) : q; float lips = Smooth(.013f, .005f, Abs(shut.Y + .057f)) * Smooth(.034f, .028f, Abs(q.X)) * (shut.Z < -.0520f - .0440f * Sqrt(Max(0, 1 - q.X * q.X / (.0305f * .0305f))) ? 1 : 0); return new(Face.Red(shut), Max(.66f * lips, ApeBody.Light(head, p, n, .0055f) * .6f + .4f * ApeBody.Light(head, p, n, .014f)), Face.Skin, wet ? -1 : .85f * Face.Hairy(q));
         }, (p, n) => { var q = p - B.Head; return new(Atan2(q.X, -q.Z) * .085f, q.Y); });
-        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(64000, 10000, 2200))); var rest = new Flesh(); Face.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(20000, 5000, 1500)));
+        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(42000, 10000, 2200))); var rest = new Flesh(); Face.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(12000, 5000, 1500)));
 
         var trunk = body.Skin(.0078f * fine); var limbs = new Flesh();
         limbs.Add(trunk, p => body.At(p, .014f).Hold, (p, n) => new(.10f + .10f * (Cloud(p * 9) - .5f), .35f + .65f * ApeBody.Light(body, p, n, .035f), Face.Skin, .95f * SatoriCoat.Thick(p)), (p, n) => new(p.X + p.Z, p.Y));
@@ -30,7 +30,7 @@ internal static class SatoriBody
             limbs.Add(hand.Skin(.0022f * fine), p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - B.Wrist; float y = Vector3.Dot(q, B.Along); return new(.16f + .45f * Knuckle(q), ApeBody.Light(hand, p, n, .0045f), Face.Skin, .5f * Smooth(.01f, -.05f, y)); }, (p, n) => { var q = Side(p, side) - B.Wrist; return new(Vector3.Dot(q, B.Across) + Vector3.Dot(q, B.Palm) * .6f, Vector3.Dot(q, B.Along) + 1); });
             limbs.Add(foot.Skin(.0032f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(.25f, ApeBody.Light(foot, p, n, .006f), Face.Skin, .5f * Smooth(.08f, .13f, p.Y)), (p, n) => new(p.X + 2, p.Z + p.Y)); Nails(limbs, side);
         }
-        parts.Add(limbs.Part("limbs").Less(Few(90000, 16000, 4000))); parts.Add(SatoriCoat.Grow(head, face, body, trunk, fine).Part("coat")); parts.Add(Shade(head, body).Less(Few(8000, 5000, 2000))); return [.. parts];
+        parts.Add(limbs.Part("limbs").Less(Few(38000, 14000, 4000))); parts.Add(SatoriCoat.Grow(head, face, body, trunk, fine).Part("coat")); parts.Add(Shade(head, body).Less(Few(8000, 5000, 2000))); return [.. parts];
     }
 
     private static float Knuckle(Vector3 q)
