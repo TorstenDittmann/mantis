@@ -35,6 +35,14 @@ static class Coast
         }, -16, 5);
         // Pots and lids, beaten with whatever lay next to them.
         book.Takes("coast_pot", 8, (k, d) => Rows(1.1, (((double[])iron[(k * 5 + 2) % iron.Length].Clone()).Speed(d.Between(.95, 1.5)).High(420).Low(5200).Shape(t => Exp(-9 * t)).Even(), 1, 0), (((double[])knock[(k * 2) % knock.Length].Clone()).Speed(1.25).High(200).Low(3500).Shape(t => Exp(-16 * t)).Even(), .5, 0)), -20);
+        // Hands against the silence. One woman clapped alone in a dry room; nobody here claps for joy, so the sharp edge is gone and the palms are half closed. Inside, the boards and the paper of the house answer.
+        double[] claps = [1.764, 2.466, 2.806, 3.424, 7.763, 9.424, 13.63, 16.806, 18.102, 19.382, 20.012, 20.631, 21.572, 7.297, 9.064, 17.779, 18.752, 21.262, 3.124, 6.656, 6.35, 6.043, 15.205, 17.44];
+        double[] Hands(Dice d, int k, double speed, double low, double soft) => Tapes.Mono(460821, claps[k] - .004, .13).Speed(speed * d.Between(.97, 1.03)).High(210).Low(low).Bell(speed > 1.2 ? 1500 : 850, .9, 3).Fade(soft, .06).Even();
+        double[] House(Dice d, double[] x) => Dsp.New(.62).Mix(x, .002).Walls(d, .42, .005, .040, 9, 3000).Walls(d, .30, .031, .150, 11, 1700).Mix(((double[])x.Clone()).Bell(330, 1.6, 6).Low(700), .011, .6).Fade(.001, .25);
+        book.Takes("coast_clap", 8, (k, d) => House(d, Hands(d, k, .90, 4200, .004)), -21);
+        book.Takes("coast_clap_child", 8, (k, d) => House(d, Hands(d, k + 13, 1.38, 5600, .002)), -25);
+        // Old Tome, outside: dry skin, no strength, and no wall that helps.
+        book.Takes("coast_clap_old", 8, (k, d) => Dsp.New(.5).Mix(Hands(d, (k * 3 + 1) % 24, .76, 2700, .006), .002).Mix(Hands(d, (k * 3 + 1) % 24, .76, 1100, .01), .19, .03), -23);
         // The drum of the shrine, with an old skin.
         book.Takes("coast_drum", 5, (k, d) => Rows(1.8, (((double[])drum[(k * 2 + 1) % drum.Length].Clone()).Strike(.12).Speed(d.Between(.76, .80)).High(45).Low(1500).Shape(t => Exp(-3.6 * t)).Even(), 1, 0), (((double[])knock[(k + 5) % knock.Length].Clone()).Speed(.8).Low(2400).Shape(t => Exp(-22 * t)).Even(), .22, 0)), -17);
         // An old man hums the song of the rowers, alone, over a net. One man hummed seven notes; each keeps its own beginning and its own tremble, and is only moved a little to where the

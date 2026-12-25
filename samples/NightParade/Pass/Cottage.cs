@@ -26,7 +26,7 @@ internal sealed class Cottage
         });
         var near = Build(false); var far = Build(true); House Of(string part, Func<(Maker Shell, Maker Fine)> from) => new($"yunomori-{part}-{name}", (shell, fine, _) => { var (a, b) = from(); shell.Take(a); fine.Take(b); }, _round);
         _near = Of("near", () => (near.Value.Shell, near.Value.Fine)); _far = Of("far", () => (far.Value.Shell, new())); _day = Of("day", () => (near.Value.Day, new())); _night = Of("night", () => (near.Value.Night, new())); _dayFar = Of("day-far", () => (far.Value.Day, new())); _nightFar = Of("night-far", () => (far.Value.Night, new())); _shade = Of("shade", () => { var m = new Maker(); h.Shade(m); return (m, new()); });
-        _near.Joined = _day.Joined = _night.Joined = float.PositiveInfinity; _far.Joined = _dayFar.Joined = _nightFar.Joined = _shade.Joined = 0; _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(); });
+        _near.Joined = _day.Joined = _night.Joined = float.PositiveInfinity; _far.Joined = _dayFar.Joined = _nightFar.Joined = _shade.Joined = 0; _plain = () => far.Value.Shell; _warm = warm; _snow = new(() => { var snow = new Snow(); Lie(snow, Turned); return snow.Done(.45f); });
         if (Row.Of(name) is { } row) { row.Houses.Add(this); Row.All.Houses.Add(this); }
     }
 
@@ -54,7 +54,7 @@ internal sealed class Cottage
             if (_walls == null)
             {
                 foreach (var h in Houses) _middle += h.At.Place.Translation / Houses.Count; foreach (var h in Houses) _reach = Max(_reach, Vector3.Distance(h.Middle, _middle) + h._round);
-                Matrix4x4 In(Cottage h) => h.At.Place * Matrix4x4.CreateTranslation(-_middle); var snow = new Snow(); foreach (var h in Houses) h.Lie(snow, In(h)); _load = snow.Done();
+                Matrix4x4 In(Cottage h) => h.At.Place * Matrix4x4.CreateTranslation(-_middle); var snow = new Snow(); foreach (var h in Houses) h.Lie(snow, In(h)); _load = snow.Done(.32f);
                 _walls = new($"yunomori-row-{id}", (shell, _, _) => { foreach (var h in Houses) shell.Join(h._plain(), In(h)); }, _reach); _shades = new($"yunomori-row-shade-{id}", (shell, _, _) => { foreach (var h in Houses) { var m = new Maker(); h.House.Shade(m); shell.Join(m, In(h)); } }, _reach);
             }
             if (!canvas.Sees(_middle, _reach * 1.5f, 700)) return; var at = Matrix4x4.CreateTranslation(_middle); _walls.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow);

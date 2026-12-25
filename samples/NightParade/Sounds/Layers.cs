@@ -112,6 +112,8 @@ internal static class Layers
         // ---- The dog
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
+        // Through the wind of a snowstorm: just loud enough that whoever listens learns which dog has no bell.
+        On("pant-storm", new Layer("pant", 1, 4, 18) { Rest = 1.35f, Priority = 3, Clear = true }); On("bell-storm", new Layer("bell", .9f, 15, 90) { Priority = 4, Clear = true });
         On("whine", new Layer("whine", .7f, 3, 40)); On("yelp", new Layer("yelp", .8f, 3, 40) { Priority = 2 }); On("pant", new Layer("pant", 1, 1.8f, 16) { Rest = 1.35f });
         On("whistle", new Layer("whistle", .6f) { Close = true }); On("bell", new Layer("bell", .9f, 5, 90) { Priority = 2 });
         On("paper", new Layer("paper", .7f, 1.5f, 14)); On("wood", new Layer("wood_tap", .8f, 2, 30)); On("cup", new Layer("cup", .8f, 2.5f, 26)); On("blow-hands", new Layer("blow_hands", .7f) { Close = true, Vary = .04f }); On("meow", new Layer("meow", .75f, 2, 40) { Vary = .04f }); On("hiss", new Layer("hiss", .8f, 1.8f, 24) { Priority = 1, Rest = .8f }); On("purr", new Layer("purr", .7f, .6f, 5) { Rest = 3.45f });
@@ -146,6 +148,8 @@ internal static class Layers
         On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
         On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
+        // Hands that clap against the silence: Isa and the children inside, and old Tome outside beside the drum.
+        On("coast-clap", new Layer("coast_clap", 1, 4.5f, 60) { Vary = .02f, Dull = 2200, Priority = 2 }); On("coast-clap-child", new Layer("coast_clap_child", 1, 4, 50) { Vary = .03f, Dull = 2400, Priority = 2 }); On("coast-clap-old", new Layer("coast_clap_old", 1, 4.5f, 60) { Vary = .025f, Dull = 2200, Priority = 2 });
         On("coast-pot", new Layer("coast_pot", .7f, 9, 110) { Vary = .03f, Dull = 2400 }); On("coast-drum", new Layer("coast_drum", .95f, 12, 150) { Vary = .015f, Dull = 1500, Priority = 2 });
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });

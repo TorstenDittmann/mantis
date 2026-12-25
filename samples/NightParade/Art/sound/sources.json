@@ -1479,6 +1479,14 @@
     "split": "train",
     "row": 97105
   },
+  "460821": {
+    "title": "Clapping.",
+    "by": "DottyYumYum",
+    "license": "CC0-1.0",
+    "sha256": "017f283efd3df19e8988b7ecfef61a8b290fe4fc5b96b31215bf777c01a6952c",
+    "split": "test",
+    "row": 1925
+  },
   "461842": {
     "title": "3-1 dog drinks water.",
     "by": "15GPanskaCepelak_Adam",
