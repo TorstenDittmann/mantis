@@ -1564,6 +1564,8 @@ if (args is ["whole", ..])
     bool fool = args.Length > 1 && args[1] == "foolish"; var kind = fool ? Wanderer.Kind.Curious : Enum.Parse<Wanderer.Kind>(args.Length > 1 ? args[1] : "curious", true); int who = args.Length > 2 ? int.Parse(args[2]) : 3, most = 3600 * (args.Length > 3 ? int.Parse(args[3]) : 240);
     const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
     var g = new ProjectGame { Staged = Environment.GetEnvironmentVariable("FROM"), Leans = fool ? Verdict.None : Wanderer.Mild(kind) }; g.Reset(); if (g.Staged != null) g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var player = new Wanderer(g, who, kind, fool); var dice = new Mantis.Core.SeededRandom(who, 4711); long opens = 60 * 60 * 4; int opened = 0; var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; var worst = new Dictionary<string, int>(); var begun = new HashSet<string>(); int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
+    // AFTER=30 goes on for half an hour behind the last night.
+    int over = 0, beyond = 3600 * int.Parse(Environment.GetEnvironmentVariable("AFTER") ?? "0");
     while (g.Tick < most)
     {
         g.StepCommand(player.Think()); if (g.Stage != Stage.Play || g.Chapter != Chapter.Free) continue; if (player.Free && freeAt == 0) { freeAt = g.Tick; Say($"THE FIRST HOUR IS OVER. Knows: {string.Join(", ", player.Knows.Keys)}. Wants: {string.Join(", ", player.Wants)}"); }
@@ -1588,7 +1590,7 @@ if (args is ["whole", ..])
             var other = g.Facts.Where(f => again.Fact(f.Key) != f.Value).Select(f => $"{f.Key} {f.Value}->{again.Fact(f.Key)}").Take(6).ToArray(); if (other.Length > 0) Say("SAVED GAME differs: " + string.Join(", ", other)); if (again.Running?.Id != g.Running?.Id) Say($"SAVED GAME has the contract {again.Running?.Id ?? "none"}, not {g.Running?.Id ?? "none"}"); if (Exact.Far(again.Hunter.Feet, g.Hunter.Feet) > 45) Say($"SAVED GAME stands {Exact.Far(again.Hunter.Feet, g.Hunter.Feet):0} m away");
         }
         catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split((char)10).Take(6).Aggregate((a, b) => a + " |" + b)); }
-        if (g.Fact("parade.end") != "" && g.Running == null) { Say("THE LAST NIGHT IS OVER"); break; }
+        if (g.Fact("parade.end") != "" && g.Running == null) { if (over == 0) { over = g.Tick; Say("THE LAST NIGHT IS OVER"); } if (g.Tick - over >= beyond) break; }
     }
     Console.WriteLine("falls in one contract: " + string.Join(", ", worst.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
     foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern.", "wind.", "own.", "letter", "roots.", "child.", "snare", "kihachi", "astray.", "dog."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
