@@ -169,6 +169,13 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     }
 
     /// <summary>
+    /// How many bytes of meshes and images hosts keep on the graphics card although the last picture did not show them.
+    /// It has to hold what all looks of <see cref="Looks"/> and <see cref="Ahead"/> upload, or the first ones are thrown
+    /// away again and the first picture of play waits for them. Phones keep half. A game without looks keeps nothing.
+    /// </summary>
+    public virtual long KeptUploads => 256L << 20;
+
+    /// <summary>
     /// How many shaders the looks of <see cref="Ahead"/> still need. The host sets it after each picture.
     /// A game can keep its page up and stay <see cref="Waiting"/> until it is 0.
     /// </summary>

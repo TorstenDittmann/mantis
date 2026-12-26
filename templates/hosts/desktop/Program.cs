@@ -335,7 +335,7 @@ try
         bool more = game.Ahead(is3D, (float)host.Width / host.Height, out var look);
         if (look != null)
         {
-            host.UploadCacheLimit = Math.Max(host.UploadCacheLimit, 256L << 20);
+            host.UploadCacheLimit = Math.Max(host.UploadCacheLimit, game.KeptUploads);
             host.Prepare(look);
         }
         int left = host.PendingPipelines;
@@ -365,7 +365,7 @@ try
         foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {
             // Keep what the looks upload until play shows it, and between two visits to the same place.
-            host.UploadCacheLimit = 256L << 20;
+            host.UploadCacheLimit = game.KeptUploads;
             host.Prepare(look);
             looks++;
             if (!Bar(0)) return false;

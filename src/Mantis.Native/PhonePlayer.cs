@@ -136,7 +136,7 @@ public sealed class PhonePlayer
         int looks = 0;
         foreach (var look in _session.Opening(true, (float)_host.Width / _host.Height))
         {
-            _host.UploadCacheLimit = 128L << 20;
+            _host.UploadCacheLimit = _game.KeptUploads / 2;
             _host.Prepare(look);
             looks++;
             Bar(0);
@@ -304,7 +304,7 @@ public sealed class PhonePlayer
             bool more = _game.Ahead(is3D, (float)_host.Width / _host.Height, out var look);
             if (look != null)
             {
-                _host.UploadCacheLimit = Math.Max(_host.UploadCacheLimit, 128L << 20);
+                _host.UploadCacheLimit = Math.Max(_host.UploadCacheLimit, _game.KeptUploads / 2);
                 _host.Prepare(look);
             }
             int left = _host.PendingPipelines;

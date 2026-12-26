@@ -735,7 +735,7 @@ internal static partial class Program
         }
         // Keep what the looks upload until play shows it, and between two visits to the same place. The next frame shows
         // the opening itself.
-        if (_prepared++ > 0) Renderer.Host.UploadCacheLimit = 256L << 20;
+        if (_prepared++ > 0) Renderer.Host.UploadCacheLimit = _session.Game.KeptUploads;
         return Renderer.Host.Prepare(_looks.Current);
     }
 
@@ -772,7 +772,7 @@ internal static partial class Program
         bool more = _session.Game.Ahead(is3D, aspect, out var look);
         if (look != null)
         {
-            Renderer.Host.UploadCacheLimit = Math.Max(Renderer.Host.UploadCacheLimit, 256L << 20);
+            Renderer.Host.UploadCacheLimit = Math.Max(Renderer.Host.UploadCacheLimit, _session.Game.KeptUploads);
             Renderer.Host.Prepare(look);
         }
         int left = Renderer.Host.PendingPipelines;

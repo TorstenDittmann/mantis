@@ -51,7 +51,7 @@ Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on 
 
 ### Let the standard hosts do it
 
-A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare the opening picture and these scenes behind their loading bars. Every game gets the first part without `Looks`: one frame drawn at the start does not cover the frames after it, which have a history and moving shadows. With looks, the hosts then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
+A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare the opening picture and these scenes behind their loading bars. Every game gets the first part without `Looks`: one frame drawn at the start does not cover the frames after it, which have a history and moving shadows. With looks, the hosts then keep up to `KeptUploads`, by default 256 MiB, of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
 
 ```csharp
 public override IEnumerable<Scene> Looks(bool is3D, float aspect)
@@ -78,6 +78,8 @@ public override bool Ahead(bool is3D, float aspect, out Scene? look)
     return _looks != null;
 }
 ```
+
+The hosts keep what the looks upload within `KeptUploads`, 256 MiB if you do not override it. A chapter whose looks need more loses the first ones before play begins, and its first picture sends them again: 360 MB in one picture of Madness, which keeps 1 GiB on a computer.
 
 Leave the simulation alone there too, because captures, tests and replays never ask. [Madness](../samples/Madness/Game.cs) lets a second instance walk through the beats of the coming chapter while the player reads.
 

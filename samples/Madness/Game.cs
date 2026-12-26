@@ -208,6 +208,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         return true;
     }
 
+    /// <summary>A chapter shows up to 700 MB of meshes and pictures. All of it stays on the graphics card, or the first picture after the page sends half of it once more.</summary>
+    public override long KeptUploads => Work.Light ? base.KeptUploads : 1L << 30;
+
     private IEnumerable<Scene?> Rehearse(bool is3D, float aspect)
     {
         var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter); var all = new Swatches(); Scene? last = null;

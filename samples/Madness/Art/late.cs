@@ -14,7 +14,7 @@ using MantisProject;
 
 int until = 20000, every = 10; string? from = null; bool on = false; for (int i = 0; i < args.Length; i++) if (args[i] == "--every") every = int.Parse(args[++i]); else if (args[i] == "--from") from = args[++i]; else if (args[i] == "--on") on = true; else until = int.Parse(args[i]);
 var game = new ProjectGame { Alone = true }; var session = new GameSession(game, 0); using var host = new NativeHost(160, 90, true, "madness", "auto"); game.Output = new(160, 90); const float Aspect = 16f / 9; var clock = Stopwatch.StartNew(); if (from != null) game.Journey.Reset(from);
-foreach (float _ in game.Loading()) { } host.UploadCacheLimit = 256L << 20; if (from == null) foreach (var scene in session.Opening(true, Aspect)) host.Prepare(scene);
+foreach (float _ in game.Loading()) { } host.UploadCacheLimit = game.KeptUploads; if (from == null) foreach (var scene in session.Opening(true, Aspect)) host.Prepare(scene);
 void Build() { while (host.BuildPrepared(wait: true) > 0) { } }
 // What a host does with every picture, see GameSession.Opening and Game.Ahead.
 void Wait() { bool page = false; do { var shown = game.Draw(true, Aspect, 0, .5f); if (page) host.Draw(shown); page = true; bool more = game.Ahead(true, Aspect, out var look); if (look != null) host.Prepare(look); if (!more) Build(); game.Building = host.PendingPipelines; } while (game.Waiting); }
