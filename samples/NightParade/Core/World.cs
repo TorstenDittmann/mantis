@@ -87,7 +87,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Split('@')[0].Split(":new") is [_, var newest]) (Fresh, FreshTicks) = (newest is ['-', .. var id] ? id : "mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Thaw.Tick(this);
+        Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Moon.Tick(this); Skies.Wonders.Tick(this); Skies.Thaw.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
@@ -140,7 +140,7 @@ public sealed partial class ProjectGame
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
-                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + soul.Name, w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
+                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
         return best;
     }
 

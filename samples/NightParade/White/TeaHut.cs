@@ -139,7 +139,7 @@ internal static class TeaHut
             if (n.Ready || n.Does == null) yield return new("tea.out", At(.72f, F + .35f, Z), "Go out and take the blade", x => { var now = Of(x); Blink(now, () => { bool alone = Told(x) && !Gone(x); Up(x, now); x.Cue("wood", At(Door), .5f); if (alone) now.Left = 0; }); }) { Reach = 5 };
             yield break;
         }
-        yield return new("tea.tag", At(Tag_), "Look at the empty hooks", x => { x.Facts["tea.tag"] = "1"; x.Tell("The lower hooks have been kept free. On the tag stands for whom, and you know the hand: it has taught you to write.", 330); }) { Reach = 2.2f };
+        yield return new("tea.tag", At(Tag_), "Look at the empty hooks", x => { x.Facts["tea.tag"] = "1"; x.Tell("The lower hooks have been kept free. You know the hand on the tag. It taught you to write.", 330); }) { Reach = 2.2f };
         yield return new("tea.stone", On(Stone.X, Stone.Z, .10f), "Look at the stone", x => { x.Facts["tea.wind"] = "1"; x.Tell("Two feet have worn it hollow. The toes point to the wall.", 260); }) { Reach = 2.6f };
         yield return new("tea.heap", On(Heap.X, Heap.Z, .12f), "Look at the flowers", x => { x.Facts["tea.wind"] = "1"; x.Tell("Camellias. The lowest are earth already, the one on top is a month old. In this valley none grow.", 330); }) { Reach = 2.6f };
         if (w.Rival == null && w.Running?.Asks(w) != true && n.Left is < 0 or > 330) yield return new("tea.in", At(Door), gone ? "Creep in" : "Hang up the blade and creep in", x => { var now = Of(x); x.Cue("cloth", x.Hunter.Feet + new Vector3(0, .8f, 0), .6f); Blink(now, () => { Up(x, now); Down(x, now); x.Cue("wood", At(Door), .5f); }); }) { Reach = 2.7f };

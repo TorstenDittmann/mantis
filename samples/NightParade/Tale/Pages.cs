@@ -96,7 +96,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
     private void Parade(float mx, float my)
     {
         var all = Leaves.Ended(game).OrderBy(a => a.Hunt == game.Fresh).ToArray(); float left = mx - _wide, foot = my + _high;
-        if (all.Length == 0) { const string None = "Nobody walks here yet."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
+        if (all.Length == 0) { const string None = "A hundred walk here. I do not know one of them."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
         // One line of ground for all of them, the newest in front. Where they would grow too small, the first ones walk on a second line behind them.
         float tall = _high * 2 - 14, extra = game.Fresh != "" ? 118 : 0;
         float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length ? extra : 0)) / (shape * tall + (to - from) * 44); }
@@ -128,7 +128,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
             x += wide + gap;
             if (hunt == game.Fresh && at > Stamps + 30)
             {
-                var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
+                var (said, taken) = Leaves.Last(game, hunt); if (all.Length == 1) said = "One of a hundred.\n" + said; float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
                 ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f);
             }
         }

@@ -26,7 +26,7 @@ internal static class Momiji
     private sealed record Lot(Townhouse House, Homestead At);
     private static Lot North(float s, Townhouse h) { h.Channel = true; return new(h, Stand(s, -Northern - h.Z, 1)); } private static Lot South(float s, Townhouse h) => new(h, Stand(s, Southern + h.Z, 3));
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = On(s, l) with { Y = 0 }, Turn = Toward(quarters) };
-    private static readonly Homestead Forge = Stand(52.9f, Southern + 1.6f, 3);
+    internal static readonly Homestead Forge = Stand(52.9f, Southern + 1.6f, 3);
 
     /// <summary>Who lives where. Each house is drawn by itself. Between the paper maker and the potter a passage leads to the fields, and someone stands in it.</summary>
     private static readonly Lazy<Lot[]> Rows = new(() =>
