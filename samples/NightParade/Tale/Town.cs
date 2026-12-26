@@ -44,7 +44,7 @@ internal static class Town
         new("orchard", "orchard", "常世", .15f, 1.21f, -.04f, "Take it: “Tokowa. One guard for the orchard, one night. Payment in fruit.”", "Somebody has written below it, much smaller: “It has not borne fruit for forty years.”", "“One guard for the orchard, one night. Payment in fruit.”\nA paper from Tokowa", w => w.Fact("otama") != "" && w.Fact("hunt.sarugami") == ""),
         new("amagaura", "amagaura", "海女浦", -.115f, 1.24f, .05f, "Take it: “Amagaura. Somebody to sit on the pier on a still night. Forty mon.”", "There is salt in the paper, and it crackles. Below the price stands: “Better somebody who hears badly.”", "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\nA paper from Amagaura", w => w.Fact("hunt.seat") == ""),
         // The small ones, which the headman writes himself. They share one nail.
-        new("let", "", "貸家", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Ended(w, "mill") && w.Fact("parade.end") == "") { Asks = true },
+        new("let", "", "空屋", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Ended(w, "mill") && w.Fact("parade.end") == "") { Asks = true },
         new("leaves", "", "木葉", .32f, 1.10f, .03f, "Take it: “Somebody buys charcoal and pays with leaves. Thirty mon.”", "It is signed with a thumb, black from coal. Below it stands: “At the stall on the road into the wood. I am always there.”", "", w => w.Fact("leaves") == "" && Ended(w, "let") && w.Fact("parade.end") == "") { Asks = true },
     ];
 
@@ -204,7 +204,7 @@ internal static class TownPicture
             var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(0, 0, -.010f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
             Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); for (int i = 0; i < signs.Length; i++) Put(Sign(signs[i]), Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .065f - .076f * i, -.0014f));
             // The headman has put his seal on what is his. What comes from outside hangs there without one.
-            if (signs is "水車" or "貸家" or "") foreach (var part in Mountain.Gate.Stamp) Put(part, Matrix4x4.CreateTranslation(-.042f, -.132f, -.0014f));
+            if (signs is "水車" or "空屋" or "") foreach (var part in Mountain.Gate.Stamp) Put(part, Matrix4x4.CreateTranslation(-.042f, -.132f, -.0014f));
         }
     }
 }
