@@ -86,6 +86,7 @@ public sealed partial class ProjectGame
         ("hunt:parade:lead@3.7", true, [200, 700]),
         ("hunt:parade:street@4", true, [215, 2200]),
         ("hunt:parade:dark@4.1", true, [330, 1500, 3400]),
+        ("quiet:litter", true, [60, 700]), ("quiet:mine", true, [120]), ("quiet:out", false, [60]),
         ("at:-88,-290,69:parade.end=led+hunt.mill=settled@7.2", false, [20]),
         ("left:gate@17", false, [20]),
         ("left:shed@15", false, [20]),

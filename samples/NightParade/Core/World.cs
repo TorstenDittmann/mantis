@@ -99,8 +99,8 @@ public sealed partial class ProjectGame
             if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { (Arrived, ArrivedAt) = (here, Tick); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
-        Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this);
-        Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
+        if (!Tale.Quiet.Here(this)) { Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this); } else Tale.Quiet.Tick(this);
+        Offer = Reach() ?? (Rival != null || Tale.Quiet.Here(this) ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
@@ -142,7 +142,7 @@ public sealed partial class ProjectGame
     {
         if (Running == null)
         {
-            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && h.Ready(this)) is { } next) { Running = next; string from = Fact("rest." + next.Id); Facts.Remove("rest." + next.Id); Open(from == "" ? next.Steps[0].Name : from); }
+            if (Since % 15 == 0 && MantisProject.Hunt.All.FirstOrDefault(h => Fact("hunt." + h.Id) == "" && Tale.Quiet.May(this, h) && h.Ready(this)) is { } next) { Running = next; string from = Fact("rest." + next.Id); Facts.Remove("rest." + next.Id); Open(from == "" ? next.Steps[0].Name : from); }
             return;
         }
         Running.Tick(this);
@@ -223,6 +223,8 @@ public sealed partial class ProjectGame
             // hunt:parade:row behind the last row of the parade, hunt:parade:in in the middle of it, side and front beside and before it. A fourth word is what one has done: asked.
             case "hunt" when words[1] == "parade": if (words.Contains("wet")) Facts["hunt.parade"] = "wet"; if (words.Contains("breath")) Facts["hunt.parade"] = "breath"; if (words.Contains("taken")) Facts["gate.seal"] = "taken"; if (words.Contains("dolls")) Facts["hunt.parade"] = "dolls"; if (words.Contains("lead")) Facts["hunt.parade"] = "front"; if (words.Contains("street")) Facts["hunt.parade"] = "street"; if (words.Contains("dark")) Facts["hunt.parade"] = "dark"; if (words.Contains("light")) Facts["studio.light"] = "1"; if (words.Contains("friends")) (Facts["ground"], Facts["hunt.mill"], Facts["otama"], Facts["seal.given"]) = ("1", "settled", "told", "board"); if (words[2..].Contains("gate") || words.Contains("place")) Facts["hunt.parade"] = "gate"; if (words.Contains("coat")) Facts["dolls.coat"] = "hand"; if (words.Contains("towel")) Facts["water.towel"] = "mine"; if (words.Contains("ladle")) Facts["coast.ladle"] = "open"; if (words.Contains("whole")) Facts["coast.ladle"] = "whole"; (at, var row) = Tale.Parade.From(words.Length > 2 ? words[2] : "row"); yaw = Math.Atan2(at.X - row.X, at.Z - row.Z); contract = "parade"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["name"], Facts["hermit.stroke"], Facts["roads.lost"]) = ("settled", "Hihi", "none", "none", Tale.Wake.People[0].Name, "1", "tokuji"); break;
             // tablet:taken before the headman, tablet:hung before the board, tablet:second on the next morning.
+            // quiet:litter in the evening, :head who sits in it, :mine from inside, :out the children by night, :morning the day after.
+            case "quiet": (at, yaw) = Tale.Quiet.Stage(this, words[1]); if (words[1] is "litter" or "head" or "mine") contract = "again"; break;
             case "tablet": at = words[1] == "taken" ? Tale.Wake.On(36.3f, -1.3f) : Tale.Wake.On(13.3f, 3.0f); var read = (words[1] == "taken" ? Tale.Town.Head : Tale.Town.Board()) - at; yaw = Math.Atan2(-read.X, -read.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["otama"], Facts["gate.seal"]) = ("settled", "Hihi", "none", "none", "settled", "named", "taken");
                 if (words[1] != "taken") (Facts["seal.given"], Facts["seal.nights"]) = ("board", words[1] == "second" ? "1" : "0"); break;
             // left:gate, bath or shed: what is left of the man who walked alone. left:bath:torn has the torn cape, left:bath:hung has it on the cane.
