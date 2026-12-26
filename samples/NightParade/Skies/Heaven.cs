@@ -20,6 +20,8 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     public float Bright { get; init; }
     /// <summary>The size of the moon under another compass, and how much of the haze and the clouds is swept away.</summary>
     public float Moon { get; init; } = 3.2f; public float Swept { get; init; }
+    /// <summary>How far the wind has blown the haze out of the valley for somebody who stands high above it.</summary>
+    public float Free { get; init; }
 }
 
 /// <summary>The weather of a moment. Each number runs from 0 to 1.</summary>
@@ -164,6 +166,7 @@ internal sealed class Heaven
         if (air.Row > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .42f, air.Row), Height = float.Lerp(o.Height, sight.Eye.Y - 1.45f, air.Row), Falloff = float.Lerp(o.Falloff, 1.05f, air.Row), Distance = float.Lerp(o.Distance, 60, air.Row), LocalLights = float.Lerp(o.LocalLights, .75f, air.Row), SunIntensity = o.SunIntensity * (1 - .6f * air.Row), Ambient = Vector3.Lerp(o.Ambient, o.Ambient * .5f, air.Row) }; }
         // Under a swept sky nothing hangs before the moon. What was in the air lies below, like the leaves.
         if (bare > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .030f, bare), Height = float.Lerp(o.Height, sight.Eye.Y - 6, bare), Falloff = float.Lerp(o.Falloff, .16f, bare), Clouds = bare > .9f ? null : o.Clouds }; }
+        if (sight.Free > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = o.Density * (1 - .80f * sight.Free) }; }
         // Long enough for the crowns on the other side of a pond.
         scene.Reflections = new ScreenReflections(MaxDistance: 70, Thickness: .8f) { VarySteps = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };

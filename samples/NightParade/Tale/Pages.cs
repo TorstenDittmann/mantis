@@ -19,12 +19,12 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         _strong = Math.Clamp((scroll.Open - .5f) * 6, 0, 1); if (_strong <= 0 || open < 4) return;
         Hud.PushClip(new(mx - open, my - _high - 13, open * 2, _high * 2 + 26));
         if (Air.Dark(game)) { float beat = 1 + .06f * MathF.Sin(time * 11) + .04f * MathF.Sin(time * 23); Hud.Image(new(mx - 235, my - 105, 300, 280), Strokes.Soft, tint: new(1, .80f, .42f, .42f * beat * _strong)); }
-        for (int leaf = 0; leaf < 3; leaf++)
+        for (int leaf = 0; leaf < 4; leaf++)
         {
             float x = mx + (leaf - scroll.Along) * scroll.Full * 2 * unit; if (MathF.Abs(x - mx) > _wide * 2 + 40) continue;
             // The fibres belong to the paper and roll on with it. At night the flame stands low behind the left half and shines through.
             float half = scroll.Full * unit; Hud.Image(new(x - half, my - _high - 13, half * 2, _high * 2 + 26), Strokes.Fibres, tint: new(1, 1, 1, .55f * _strong));
-            if (leaf == Leaves.Names) Names(x, my); else if (leaf == Leaves.Map) Map(x, my); else Parade(x, my);
+            if (leaf == Leaves.Names) Names(x, my); else if (leaf == Leaves.Map) Map(x, my); else if (leaf == Leaves.Parade) Parade(x, my); else Lessons(x, my);
         }
         Hud.PopClip();
     }
@@ -98,8 +98,8 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         var all = Leaves.Ended(game).OrderBy(a => a.Hunt == game.Fresh).ToArray(); float left = mx - _wide, foot = my + _high;
         if (all.Length == 0) { const string None = "Nobody walks here yet."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
         // One line of ground for all of them, the newest in front. Where they would grow too small, the first ones walk on a second line behind them.
-        float tall = _high * 2 - 14, extra = game.Fresh == "" ? 0 : Blade.Hands.Leaf(game, game.Fresh) != null ? 166 : 118; bool both = extra > 118; // A drawing beside the words needs the whole height.
-        float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length || both ? extra : 0)) / (shape * tall + (to - from) * 44); }
+        float tall = _high * 2 - 14, extra = game.Fresh != "" ? 118 : 0;
+        float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length ? extra : 0)) / (shape * tall + (to - from) * 44); }
         float small = Math.Min(1, Fits(0, all.Length)); int behind = 0; if (small < .6f) { behind = all.Length / 2; small = Math.Min(.48f, Math.Min(Fits(0, behind), Fits(behind, all.Length))); }
         float gap = 44 * small, high = tall * small, x = left + 4, bottom = foot; float Wide(string picture) { var i = Painted.Of(picture); return high * i.Width / i.Height; }
         ink.Stroke(left, foot - 13, _wide * 2, 3.2f, 1, In(Ink.Black, .5f)); if (behind > 0) { foot -= tall * .52f; ink.Stroke(left, foot - 13, _wide * 2, 2.4f, 1, In(Ink.Black, .35f)); }
@@ -128,20 +128,28 @@ internal sealed class Pages(ProjectGame game, Ink ink)
             x += wide + gap;
             if (hunt == game.Fresh && at > Stamps + 30)
             {
-                if (both) x = MathF.Max(x, mx + _wide - 160); var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), above = both ? my - _high + 14 : top + 4, y = above + ink.Write(said, x, above, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
-                y += ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f) + 8;
-                // What the hands have learnt from this one stands under it, once.
-                if (Blade.Hands.Leaf(game, hunt) is { } leaf)
-                {
-                    float comes = Math.Clamp((at - Stamps - 130) / 50, 0, 1); var drawn = Painted.Of(leaf.Picture); float up = Math.Clamp(foot - 19 - y - 38, 24, 78), across = up * drawn.Width / drawn.Height; Hud.Image(new(x - 4, y, across, up), drawn, tint: new(1, 1, 1, comes * _strong));
-                    ink.Write(leaf.Words, x, y + up + 5, 8.6f, In(Ink.Black, comes), room, lines: 1.3f);
-                }
+                var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
+                ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f);
             }
         }
     }
 
+    // ---------------------------------------------------------------- what the hands have learnt
+
+    /// <summary>One small drawing for each, in the order in which they were learnt, as somebody draws who wants to remember a movement.</summary>
+    private void Lessons(float mx, float my)
+    {
+        var all = Blade.Hands.Learnt(game).ToArray(); if (all.Length == 0) return; int rows = all.Length > 4 ? 2 : 1, across = rows == 1 ? Math.Max(3, all.Length) : (all.Length + 1) / 2; float cell = _wide * 2 / across, row = _high * 2 / rows;
+        for (int i = 0; i < all.Length; i++)
+        {
+            var (what, picture, words) = all[i]; bool fresh = game.Fresh != "" && i == all.Length - 1; float comes = fresh ? Math.Clamp((game.FreshTicks - Learns - 30) / 60f, 0, 1) : 1, said = fresh ? Math.Clamp((game.FreshTicks - Learns - 90) / 40f, 0, 1) : 1;
+            var image = Painted.Of(picture); float wide = MathF.Min(cell - 24, (row - 48) * image.Width / image.Height), high = wide * image.Height / image.Width, x = mx - _wide + cell * (i % across + .5f), y = my - _high + row * (i / across) + 6 + (i % 2) * 5;
+            Hud.Image(new(x - wide / 2, y + (row - 52 - high) / 2, wide, high), image, tint: new(1, 1, 1, comes * _strong)); ink.Write(words, x - cell / 2 + 16, y + row - 46, 8.6f, In(Ink.Black, said), cell - 28, lines: 1.3f);
+        }
+    }
+
     /// <summary>When the scroll comes up after an ending, when the brush begins, when it writes the name, and when the seal falls. In ticks.</summary>
-    public const int Lifts = 150, Paints = 205, Signs = 400, Stamps = 500;
+    public const int Lifts = 150, Paints = 205, Signs = 400, Stamps = 500, Learns = 760;
 
     private UiTexture? _wet, _wetOf; private int _wetAt = -1;
     // A wide wet brush goes to and fro, pull under pull, a little askew, and the picture is there where it has been.

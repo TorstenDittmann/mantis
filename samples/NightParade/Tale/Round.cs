@@ -198,7 +198,7 @@ internal static partial class Round
         }
         else if (r.Now is Part.Large or Part.Last)
         {
-            if (r.Guest is not { } g) return default; Aim(g.Head, .09); bool Knows(int ticks) { int key = (int)w.Tick - ticks; if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); } return m.Answers; }
+            if (r.Guest is not { } g) return default; Aim(Mix(g.Heart, g.Head, .3f), .09); bool Knows(int ticks) { int key = (int)w.Tick - ticks; if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); } return m.Answers; }
             if (g is MantisProject.Yokai.Kappa { Mood: MantisProject.Yokai.KappaMood.Push } k && Knows(k.Ticks) && k.Ticks == 24) { press = Jump; x = 1; }
             if (g is MantisProject.Great.Abbot { Mood: MantisProject.Great.Sermon.Pecks } it && Knows(it.Ticks) && it.Ticks is > 28 and < 44) hold = Aim_;
             if (g is MantisProject.Great.Ape { Mood: MantisProject.Great.Mood.Attack, Blow: { } b } ape && Knows(ape.Ticks) && ape.Ticks - ape.Wind(b) is > -1 and < 11) hold = Aim_; if (g is MantisProject.Great.Ape && h.SinceParry is > 0 and < 10 && dice.Chance(skill)) press = Fire;
