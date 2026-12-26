@@ -214,10 +214,10 @@ internal static class SaltYard
         for (int i = 0; i < 7; i++) m.Timber(Plank, new(-1.12f, Rim + .205f, Pan.Z - .78f + i * .26f), new(1.12f, Rim + .205f, Pan.Z - .78f + i * .26f), .25f, .03f, Vector3.UnitZ, Vector3.One * (.9f + .4f * Dice(i + 1720)), .002f, default, .006f); foreach (int s in (int[])[-1, 1]) m.Turned(Looks.Bowl, new(s * .16f, Rim + .22f, .2f), [new(.040f, 0), new(.036f, .03f), new(.022f, .052f), new(.018f, .058f), new(0, .056f)], null, 20);
     }
 
-    /// <summary>Sacks from the huts down to the water. One cannot see over them any more.</summary>
+    /// <summary>Sacks from the huts down to the water. One cannot see over them any more. At the water every layer ends half a sack earlier than the one below, so that none hangs in the air.</summary>
     private static void Wall(Maker m)
     {
-        int k = 0; for (int row = 0; row < 3; row++) for (float z = Back - 2.6f + row * .31f; z < Front + .3f - row * .31f; z += .62f, k++)
+        int k = 0; for (int row = 0; row < 3; row++) for (float z = Back - 2.6f + row * .31f; z < Front - .38f - row * .31f; z += .62f, k++)
         {
             float y = (z is > Back and < Front ? Top : Low(0, z)) + row * .53f + .02f; if (Dice(k + 1800) < .06f && row == 2) continue; int own = k; Things.Put(m, new(.10f * (Dice(k + 1810) - .5f), y, z), .14f * (Dice(k + 1820) - .5f), q => Sack(q, own));
         }
