@@ -17,6 +17,10 @@ internal sealed class Print(long number, object who, Mark mark, Vector3 at, Vect
     public float Stays = deep;
     /// <summary>How often somebody stepped into it again.</summary>
     public int Again;
+    /// <summary>A child has small feet: 1 for grown people and for beasts of the usual size.</summary>
+    public float Size { get; init; } = 1;
+    /// <summary>It lies under leaves and branches, where neither rain nor sun gets at it.</summary>
+    public bool Lasts;
     public bool Clear => Stays > Prints.Reads;
 }
 
@@ -78,13 +82,13 @@ internal sealed class Prints
     }
 
     /// <summary>One print, wherever it comes from.</summary>
-    public Print Leave(object who, Mark mark, Vector3 at, Vector3 ahead, bool left, float deep)
+    public Print Leave(object who, Mark mark, Vector3 at, Vector3 ahead, bool left, float deep, float size = 1)
     {
         at = Ground.On(at); var key = Key(at);
         // Into one's own old print: that one gets deeper, and nobody can tell the way back.
         if (who != Before) for (int a = key.X - 1; a <= key.X + 1; a++) for (int b = key.Z - 1; b <= key.Z + 1; b++) if (_cells.TryGetValue((a, b), out var near)) foreach (var p in near)
             if (p.Who == who && p.Number < _number - 3 && p.Clear && Far(p.At, at) < Same) { p.Deep = MathF.Min(1, MathF.Max(p.Deep, deep) + .08f); p.Stays = MathF.Max(p.Stays, p.Deep * .9f); p.Again++; Changes++; return p; }
-        if (_all.Count >= Most) Lose(0); var print = new Print(++_number, who, mark, at, Unit(Flat(ahead)), left, Math.Clamp(deep, 0, 1)); _all.Add(print); if (!_cells.TryGetValue(key, out var cell)) _cells[key] = cell = []; cell.Add(print); Changes++; return print;
+        if (_all.Count >= Most) Lose(0); var print = new Print(++_number, who, mark, at, Unit(Flat(ahead)), left, Math.Clamp(deep, 0, 1)) { Size = size }; _all.Add(print); if (!_cells.TryGetValue(key, out var cell)) _cells[key] = cell = []; cell.Add(print); Changes++; return print;
     }
     private static (int X, int Z) Key(Vector3 p) => ((int)MathF.Floor(p.X / Cell), (int)MathF.Floor(p.Z / Cell));
     private void Lose(int i) { var p = _all[i]; _all.RemoveAt(i); if (_cells.TryGetValue(Key(p.At), out var cell)) { cell.Remove(p); if (cell.Count == 0) _cells.Remove(Key(p.At)); } Changes++; }
@@ -97,7 +101,7 @@ internal sealed class Prints
         foreach (var foe in w.Foes) if (foe.Here && foe.Steps is { } own) Treads(w, foe, own.Mark, foe.Feet, own.Weighs, own.Stride);
         if (w.Tick % 30 != 0) return; if (w.Hour < _hour - 12) _day++; _hour = w.Hour;
         // Half a second of rain. Where it only is wet they last for twenty minutes.
-        float rain = Skies.Air.Over(w, h.Feet).Rain, goes = .5f * (.0003f + .0052f * rain); for (int i = _all.Count - 1; i >= 0; i--) { var p = _all[i]; p.Stays -= goes; if (p.Stays <= Reads * .5f || Far(p.At, h.Feet) > 260) Lose(i); }
+        float rain = Skies.Air.Over(w, h.Feet).Rain, goes = .5f * (.0003f + .0052f * rain); for (int i = _all.Count - 1; i >= 0; i--) { var p = _all[i]; if (!p.Lasts) p.Stays -= goes; if (p.Stays <= Reads * .5f || Far(p.At, h.Feet) > 260) Lose(i); }
         Passed(w, h.Feet, rain);
     }
 
