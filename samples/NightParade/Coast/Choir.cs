@@ -172,7 +172,7 @@ internal sealed class Choir
             if (i == 0 && !sung) continue; float full = _here ? Mix(_fullBefore[i], Full[i], canvas.Blend) : Awake(w) ? 0 : 1; var (at, turn) = Sunken.Kneels(i); int k = Math.Clamp((int)(full * (Robe.Fills - 1) + .5f), 0, Robe.Fills - 1); float size = .96f + .10f * Maker.Dice(i, 1302), water = Easing.Smooth(Math.Clamp((level - Sunken.Floor - .1f) / .8f, 0, 1));
             // With each stroke of the drum all of them bow a little.
             float lean = _sits ? .16f * full * MathF.Max(0, 1 - (_struck + canvas.Blend) / 45f) : 0; var place = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationZ(full * .025f * MathF.Sin(t * .55f + i * .7f)) * Matrix4x4.CreateRotationY(turn + (1 - full) * .5f * (Maker.Dice(i, 1303) - .5f)) * Matrix4x4.CreateTranslation(at) * Sunken.All;
-            (lists[k] ??= []).Add(new(place, new(water, Maker.Dice(i, 1304), full, lean))); if (full > .8f) voices.Add(new(Matrix4x4.CreateTranslation(Robe.Light) * place, new(Vector3.One * (full - .8f) * 5 * (.11f + .05f * MathF.Sin(t * 1.1f + i * 1.9f)), 1)));
+            (lists[k] ??= []).Add(new(place, new(water, Maker.Dice(i, 1304), full, lean))); if (full > .8f) voices.Add(new(Matrix4x4.CreateScale(.6f) * Matrix4x4.CreateTranslation(Robe.Light) * place, new(Vector3.One * (full - .8f) * 5 * (.022f + .011f * MathF.Sin(t * 1.1f + i * 1.9f)), 1)));
         }
         Robe.Draw(canvas, lists, away < 40 ? RenderPass.Both : RenderPass.Color); if (voices.Count > 0) Sunken.Voice.Many(canvas, [.. voices], "all");
     }
