@@ -18,7 +18,7 @@ foreach (string name in names)
         // Whoever draws one picture in the middle of a chapter asks once, and it stays black when waiting did not bring everything.
         if (!Stock.Fetch(Book.All.First(c => c.Name == name), wait: true, whole: true)) throw new InvalidOperationException("it waited for its groups, and some were still not there");
         kind.GetMethods(All).First(m => m.Name == "Reset" && m.GetParameters().FirstOrDefault()?.ParameterType == typeof(string)).Invoke(held, [name]); foreach (float _ in game.Loading()) { }
-        var beats = (System.Collections.IEnumerable)kind.GetMethod("Rehearse", All)!.Invoke(held, null)!; var guide = kind.GetMethod("Guide", All)!; int looks = 0;
+        var beats = (System.Collections.IEnumerable)kind.GetMethod("Rehearse", All, [])!.Invoke(held, null)!; var guide = kind.GetMethod("Guide", All)!; int looks = 0;
         foreach (var beat in beats) for (int look = 0; look < 3; look++) { if (look == 1) game.World.Chapter.Rehearse(game.World); for (int t = 0; t < 45; t++) game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); game.Draw(true, 16f / 9, 0, 1); looks++; }
         if (Stock.Unnamed.Count > 0) { failed++; Console.WriteLine($"{name} FAILED: its Packs do not name {string.Join(", ", Stock.Unnamed)}"); } else Console.WriteLine($"{name}: {looks} looks are right{(Stock.Delayed.Count > 0 ? ", but these come a moment late because no list names them: " + string.Join(", ", Stock.Delayed.Order()) : "")}");
     }
