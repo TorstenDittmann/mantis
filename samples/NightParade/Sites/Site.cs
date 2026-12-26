@@ -37,6 +37,8 @@ internal sealed class Site(string id)
 
     /// <summary>How high water of yours stands at a point, or nothing where there is none. Whoever has learnt the long breath can go under in it.</summary>
     public Func<ProjectGame, Vector3, float?>? Water { get; init; }
+    /// <summary>What a rope can go over there. Whoever has learnt the rope throws it.</summary>
+    public Func<ProjectGame, IEnumerable<Blade.Beam>>? Beams { get; init; }
     /// <summary>For a way below the land: where the eyes of somebody who swims come to, who wants to go from the first point to the second. Nothing where the land and what stands on it decide, as they do everywhere else.</summary>
     public Func<ProjectGame, Vector3, Vector3, Vector3?>? Dives { get; init; }
 
