@@ -22,24 +22,26 @@ internal sealed class Promise : Hunt
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
     public override bool Ready(ProjectGame w) => w.Fact("roots.called") != "" && w.Fact("roots.grave") == "" && Far(w.Hunter.Feet, Roots.Middle) < (w.Fact("rest.roots") == "fight" ? 9 : 12) && w.Hunter.Feet.Y < Roots.Middle.Y + 3;
 
-    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; public Verdict Wish, Close; public float Earth, EarthBefore; }
+    internal sealed class Now { public Nurse? It; public int Age, Wait, Strokes, Laid = -1, Pit; public Care Last; public int Cuts, Plan, Dodge; public readonly int[] Aware = new int[6]; public Verdict Wish, Close; public float Earth, EarthBefore; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); w.Bound = 0; Games.Remove(w); var n = Roots.Of(w); n.Snap = false; n.Light = .62f; n.Rate = .16f; Array.Clear(n.Shut); }
+    /// <summary>Her, from the end of the first step to the beginning of the second.</summary>
+    private static readonly ConditionalWeakTable<ProjectGame, Now> Goes = [];
+    public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w) is { It: { Mood: Care.Sleeps, Age: > 800 } } same) Goes.AddOrUpdate(w, same); else Goes.Remove(w); w.Bound = 0; Games.Remove(w); var n = Roots.Of(w); n.Snap = false; n.Light = .62f; n.Rate = .16f; Array.Clear(n.Shut); }
 
-    private static Nurse Comes(ProjectGame w) { var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("roots.begun"), out int k) ? k : 0) + 1; w.Facts["roots.begun"] = begun.ToString(); w.Dog.Go(Dogs.Away); var it = n.It = new Nurse(w, 83 + 7 * w.Falls) { Patient = begun > 3 }; w.Foes.Add(it); return it; }
+    private static Nurse Comes(ProjectGame w) { Goes.Remove(w); var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("roots.begun"), out int k) ? k : 0) + 1; w.Facts["roots.begun"] = begun.ToString(); w.Dog.Go(Dogs.Away); var it = n.It = new Nurse(w, 83 + 7 * w.Falls) { Patient = begun > 3 }; w.Foes.Add(it); return it; }
     private static readonly Vector3 South = new(0, 0, 1);
-    private static Vector3 InWall => Roots.Bed(0, -10.35f);
+    private static Vector3 InWall => Roots.Bed(0, -11.05f);
 
     private static IEnumerable<Func<bool>> Wakes(ProjectGame w)
     {
         var it = Comes(w); it.Place(InWall, South, Care.Sleeps); var h = w.Hunter; if (Far(h.Feet, Roots.Middle) > 12 || h.Feet.Y > Roots.Middle.Y + 3) { h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } w.Speak("“Sen,” you read. “Kume. Denzo. Kyubei. Umeno.” At the ninth name the light in the roots stops for one beat.", 330);
-        yield return () => it.Age > 300; w.Speak("“Have you eaten?” somebody asks.", 260); yield return () => it.Age > 470;
+        yield return () => it.Age > 640 || it.Cuts > 0; w.Speak("“Have you eaten?” somebody asks.", 260); yield return () => it.Age > 1300 || it.Cuts > 0 && it.Age > 900; if (it.Cuts == 0) w.Once("What you look at stands still.", 260); yield return () => it.Cuts > 0 && it.Age > 900 || it.Age > 2600;
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); if (n.It is not { Mood: Care.Sleeps }) { bool falls = w.Falls > 0 && Far(w.Hunter.Feet, Roots.Middle) > 9; var it = Comes(w); it.Place(InWall, South, Care.Wall); if (falls || w.Hunter.Feet.Y > Roots.Middle.Y + 3) { var h = w.Hunter; h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } n = Of(w); } else n.It.Go(Care.Wall);
-        w.Once("What you look at stands still.", 260); yield return () => false;
+        if (Goes.TryGetValue(w, out var kept)) { Goes.Remove(w); Games.AddOrUpdate(w, kept); w.Foes.Add(kept.It!); } var n = Of(w); if (n.It is not { Mood: Care.Sleeps }) { bool falls = w.Falls > 0 && Far(w.Hunter.Feet, Roots.Middle) > 9; var it = Comes(w); it.Place(InWall, South, Care.Wall); if (falls || w.Hunter.Feet.Y > Roots.Middle.Y + 3) { var h = w.Hunter; h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } n = Of(w); } else n.It.Go(Care.Wall);
+        yield return () => false;
     }
 
     private static readonly string[] Names = ["“Sen.”", "“Kume. Denzo.”", "“Kyubei. Umeno.”", "“Otsugi, Rihei, Tora.”", "“Matsu. Yahachi.”", "“Kiku, Gohei, Ofuji.”", "“Tome. Shozo. Little Bun.”", "“Hatsu, Jubei, Ito.” Nineteen."];
@@ -83,9 +85,9 @@ internal sealed class Promise : Hunt
         }
         if (it.Mood == Care.Falls) { r.Snap = true; r.Light = it.Ticks < 260 ? 0 : .10f; if (it.Ticks is 40 or 90 or 150 or 210) w.Cue("roots-tear", h.Feet + new Vector3(SinCos(it.Ticks).Sin * 9, 2, SinCos(it.Ticks).Cos * 9), 1.1f - it.Ticks / 300f); if (it.Ticks > 520) { it.Go(Care.Gone); w.Finish(n.Close); } }
     }
-    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.Earth > 0) RootsPicture.Fill(canvas, float.Lerp(n.EarthBefore, n.Earth, canvas.Blend)); }
+    public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.It is { } it) RootsPicture.Crumbs(canvas, w, it); if (n.Earth > 0) RootsPicture.Fill(canvas, float.Lerp(n.EarthBefore, n.Earth, canvas.Blend)); }
     /// <summary>Where her voice comes from.</summary>
-    public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && text is ['“', 'H' or 'I' or 'T', ..] && Of(w).It is { Here: true } it ? it.Head : null;
+    public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && (text.StartsWith("“Have you") || text.StartsWith("“It is late") || text.StartsWith("“That is not")) && Of(w).It is { Here: true } it ? it.Head : null;
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill) => PromisePilot.Guide(w, Of(w), random, skill);
 }

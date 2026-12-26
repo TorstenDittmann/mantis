@@ -144,9 +144,9 @@ internal static class NurseBody
         // ---- Two wide sleeves that end in the middle of the forearm.
         for (int s = 0; s < 2; s++)
         {
-            int side = s; float cuff = .50f - .03f * l; Vector3 a = B.Shoulder + V(-.050f, .008f, .002f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two, e = one / whole;
+            int side = s; float cuff = .38f - .03f * l; Vector3 a = B.Shoulder + V(-.050f, .008f, .002f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two, e = one / whole;
             (Vector3 At, float Fore) Axis(float v) { float d = v * whole; return d < one ? (Vector3.Lerp(a, b, d / one), 0) : (Vector3.Lerp(b, w, (d - one) / Vector3.Distance(b, w)), (d - one) / Vector3.Distance(b, w)); }
-            float Deep(float v) => (.330f - .012f * l) * Smooth(e - .26f, e + .04f, v);
+            float Deep(float v) => (.215f + .035f * Sin(v * 21 + 2) * Smooth(e, 1, v) - .012f * l) * Smooth(e - .20f, e + .10f, v);
             (Vector3 P, float Down, float Hang) Bag(float u, float v)
             {
                 var (at, _) = Axis(v); var (sin, cos) = SinCos(u * Tau); var along = Vector3.Normalize(Vector3.Lerp(b - a, w - b, Smooth(e - .12f, e + .12f, v))); var down = Vector3.Normalize(B.Hangs - along * Vector3.Dot(B.Hangs, along)); var off = Vector3.Cross(along, down); float r = float.Lerp(.074f, .056f, Smooth(0, .8f, v)) - inside * .7f, hang = Max(0, cos), deep = Pow(hang, .5f) * Deep(v);

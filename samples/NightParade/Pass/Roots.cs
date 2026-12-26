@@ -104,10 +104,10 @@ internal static partial class Roots
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        var p = w.Hunter.Feet - Middle; if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land - 2) yield break; bool over = Over(w);
+        var p = w.Hunter.Feet - Middle; if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land - 2) yield break; bool over = Over(w); if (Hunted(w)) yield break;
         yield return new("roots.names", In(Head) + new Vector3(0, 1.1f, .05f), Is(w, "read") ? "Read the names again" : "Read the board", g => { bool again = Is(g, "read"); g.Facts["roots.read"] = "1"; g.Tell(again ? "Sen. Kume. Denzo. Kyubei. Umeno. Fourteen more. All nineteen are alive." : "“We will bury you when you have died.” Under it stand nineteen names, and no year.", 420); }) { Reach = 2.4f };
-        if (Hunted(w)) yield break; yield return new("roots.spade", In(Spade) + new Vector3(-.1f, .75f, .05f), "Take the spade", g => g.Tell(Buried(g) ? "Somebody has cleaned it." : "It does not come out. A root holds the handle, as one holds the hand of a child.", 300)) { Reach = 2.2f };
-        yield return new("roots.bowls", Low(Bowls.X, Bowls.Z, .15f), "Look at the bowls", g => g.Tell("Nineteen bowls. They are forty years old, and somebody has washed them this week.", 320)) { Reach = 2.3f };
+        yield return new("roots.spade", In(Spade) + new Vector3(-.1f, .75f, .05f), "Take the spade", g => g.Tell(Buried(g) ? "Somebody has cleaned it." : "It does not come out. A root holds the handle, as one holds the hand of a child.", 300)) { Reach = 2.2f };
+        yield return new("roots.bowls", Low(Bowls.X, Bowls.Z - 1.2f, .15f), "Look at the bowls", g => g.Tell("Nineteen bowls. They are forty years old, and somebody has washed them this week.", 320)) { Reach = 2.3f };
         yield return new("roots.marks", In(Marks(false)), "Look at the marks", g => g.Tell("Teeth. The wood has closed over them, and then somebody has bitten beside it.", 320)) { Reach = 1.9f };
         yield return new("roots.small", In(Marks(true)), "Look at the low marks", g => { g.Facts["roots.saw"] = "1"; g.Tell("These are smaller. The same mouth comes back a hand higher, and higher again.", 340); }) { Reach = 1.9f };
         if (over) yield break;
@@ -128,7 +128,7 @@ internal static partial class Roots
         Vector3 On_(float s) { var m = On(s); return Ground.On(In(m.X, 0, m.Y)); } double Way(float s) { var d = On(Min(Long, s + .8f)) - On(s); return Atan2(d.X, -d.Y) * 180 / PI; }
         foreach (var word in words) switch (word)
         {
-            case "road": return (Ground.On(In(-30, 0, 1)), 95); case "back": return (Ground.On(In(14, 0, -22)), 215); case "mouth": return (On_(5), Way(5)); case "door": return (On_(Long - 5), Way(Long - 3)); case "hollow": return (Low(0, -3.6f), 0); case "pit": return (In(0, -Deep, -.6f), 180); case "grave" or "full": return (Low(1.6f, 3.6f), -30); case "bowls": return (Low(-5.0f, 3.6f), 220); case "marks": return (Low(-1.0f, 4.0f), 235); case "side": return (Low(12.9f, 3.0f), 20); case "hall" or "grown" or "shut" or "half" or "gave" or "over": return (Low(0, 7.2f), 0);
+            case "road": return (Ground.On(In(-30, 0, 1)), 95); case "back": return (Ground.On(In(14, 0, -22)), 215); case "mouth": return (On_(5), Way(5)); case "door": return (On_(Long - 5), Way(Long - 3)); case "hollow": return (Low(0, -3.6f), 0); case "pit": return (In(0, -Deep, -.6f), 180); case "grave" or "full": return (Low(1.6f, 3.6f), -30); case "bowls": return (Low(-.9f, -1.9f), 20); case "marks": return (Low(-1.0f, 4.0f), 235); case "side": return (Low(12.9f, 3.0f), 20); case "hall" or "grown" or "shut" or "half" or "gave" or "over": return (Low(0, 7.2f), 0);
         }
         return (Ground.On(In(-24, 0, 2.6f)), 95);
     }

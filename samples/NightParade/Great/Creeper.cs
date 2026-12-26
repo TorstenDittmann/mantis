@@ -15,13 +15,17 @@ internal enum Creeps { Waits, Grows, Rises, Holds, Withers }
 /// </summary>
 internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
 {
-    public const float Each = .16f; public const int Rears = 34, Dries = 260; private const float Most = 15, Speed = 1.9f;
+    public const float Each = .16f; public const int Rears = 28, Dries = 260; private const float Most = 15, Speed = 1.0f;
     public int Gap => gap; public Creeps Mood { get; private set; } = Creeps.Waits; public int Ticks { get; private set; } public int Wait = 60;
     /// <summary>Where it lies, one point every <see cref="Each"/> metres. How far the last point is on its way, from 0 to 1. And where it was cut, or -1.</summary>
     public readonly List<Vector3> Line = []; public float Next { get; private set; } public float NextBefore { get; private set; } public int Severed { get; private set; } = -1;
     /// <summary>Somebody looks at it, and it holds still.</summary>
     public bool Watched { get; private set; }
-    private Vector3 _way, _holds; private float _bend; private int _creak;
+    /// <summary>While she is still teaching: it comes close, and stops there.</summary>
+    public bool Calm;
+    /// <summary>Whoever cannot hear it creak sees a little earth fall on that side: where, and in which tick of the world.</summary>
+    public readonly List<(Vector3 At, long Tick)> Earth = [];
+    private Vector3 _way, _holds; private float _bend; private int _creak, _unseen;
     public Vector3 Tip => Line.Count == 0 ? default : Line[^1]; public float Long => Line.Count * Each; public bool Alive => Mood is Creeps.Grows or Creeps.Rises or Creeps.Holds;
     private void Go(Creeps mood) => (Mood, Ticks) = (mood, 0);
 
@@ -41,9 +45,10 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
             case Creeps.Waits:
                 if (!active || --Wait > 0) return; var foot = Roots.Foot(gap, dice.Range(.25f, .75f)); if (Sees(w, foot, dark, .5f)) return; Line.Clear(); Line.Add(foot); Severed = -1; Next = NextBefore = 0; _way = Unit(Flat(Roots.Middle - foot)); _bend = dice.Range(0, 6); Go(Creeps.Grows); w.Cue("roots-grow", foot, .8f); return;
             case Creeps.Grows:
-                Watched = Sees(w, Tip, dark); if (Watched) { if (Ticks % 3 == 0) Ticks--; return; }
-                Next += Speed * pace / 60 / Each; if (--_creak <= 0) { float near = Far(Tip, h.Feet); _creak = near < 3 ? 34 : 80; w.Cue("roots-grow", Tip, near < 3 ? 1.1f : .6f); }
-                if (Next >= 1) { Next -= 1; NextBefore = 0; Line.Add(Grown(h.Feet)); } if (Long > Most) { Dies(false); return; } if (Far(Tip, h.Feet) < .85f && h.Act is not (Act.Down or Act.Thrown)) { Go(Creeps.Rises); w.Cue("twig", Tip, 1); } return;
+                Watched = Sees(w, Tip, dark); if (Watched) { _unseen = 0; if (Ticks % 3 == 0) Ticks--; return; } _unseen++; // The longer nobody looks, the faster it comes.
+               
+                Next += Speed * pace * (Calm ? 1 : MathF.Min(gentle ? 1.7f : 2.5f, 1 + _unseen / 100f) * (dark ? 1.25f : 1)) / 60 / Each; if (--_creak <= 0) { float near = Far(Tip, h.Feet); _creak = near < 3 ? 34 : 80; w.Cue("roots-grow", Tip, near < 3 ? 1.1f : .6f); if (!dark && near < 9) Crumbs(); }
+                if (Calm && Far(Tip, h.Feet) < 1.5f) { Next = MathF.Min(Next, .9f); return; } if (Next >= 1) { Next -= 1; NextBefore = 0; Line.Add(Grown(h.Feet)); } if (Long > Most) { Dies(false); return; } if (Far(Tip, h.Feet) < .85f && h.Act is not (Act.Down or Act.Thrown)) { Go(Creeps.Rises); w.Cue("twig", Tip, 1); } return;
             // It rears up like something that wants to see over the edge of a table.
             case Creeps.Rises:
                 Watched = Sees(w, Tip + new Vector3(0, .5f, 0), dark); if (Watched) { Ticks--; return; } if (Far(Tip, h.Feet) > 1.7f) { Go(Creeps.Grows); return; }
@@ -52,6 +57,15 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
                 var off = Flat(h.Feet - _holds); if (Length(off) > .35f) h.Shove(Scale(Unit(off), .35f - Length(off))); if (Ticks % 50 == 0) h.Bitten(gentle ? 3 : 5, Tip, "root"); if (Ticks > 150 || h.Act is Act.Down) Dies(false); return;
             case Creeps.Withers: if (Ticks > Dries) { Line.Clear(); Go(Creeps.Waits); } return;
         }
+    }
+
+    /// <summary>It lies there already when the light comes back.</summary>
+    public void Lies(Vector3 goal, int pieces) { var foot = Roots.Foot(gap, .5f); Line.Clear(); Line.Add(foot); Severed = -1; Next = NextBefore = 0; _way = Unit(Flat(goal - foot)); _bend = 0; Go(Creeps.Grows); for (int i = 0; i < pieces; i++) Line.Add(Grown(goal)); }
+    /// <summary>It begins behind you, now.</summary>
+    public void Begins() { if (Mood == Creeps.Waits) Wait = 0; }
+    private void Crumbs()
+    {
+        var h = w.Hunter; var to = Unit(Flat(Tip - h.Feet)); var ahead = Unit(Flat(h.Sight)); var side = Right(ahead); float along = Dot(to, ahead), off = Dot(to, side); var way = along > .80f ? to : Unit(ahead + Scale(side, off < 0 ? -.72f : .72f)); var at = Flat(h.Feet - Roots.Middle) + Scale(way, 2.7f); if (Earth.Count > 3) Earth.RemoveAt(0); Earth.Add((Roots.Bed(at.X, at.Z), w.Tick));
     }
 
     /// <summary>Where the next piece comes: towards you, with a swing to both sides, round pillars and round the grave.</summary>
@@ -69,7 +83,7 @@ internal sealed class Creeper(ProjectGame w, int gap, SeededRandom dice)
         if (!Alive) return -1; var h = w.Hunter; int best = -1; float least = 9; for (int i = 0; i < Line.Count; i++) { var to = Flat(Line[i] - h.Feet); float far = Length(to); if (far > 1.9f || far > .5f && Dot(Unit(to), h.Ahead) < .45f) continue; if (far < least) (least, best) = (far, i); } return best;
     }
     /// <summary>What it costs her if it is cut now.</summary>
-    public float Worth => MathF.Min(16, .19f * Long * Long);
+    public float Worth => MathF.Min(7, .065f * Long * Long);
     public void Cut(int at) { Severed = at; w.Cue("roots-cut", Line[at], 1); Dies(true); }
-    public void Dies(bool cut) { if (!Alive) return; Watched = false; Wait = cut ? (int)dice.Range(110, 230) : 320; Go(Creeps.Withers); }
+    public void Dies(bool cut) { if (!Alive) return; Watched = false; Wait = cut ? (int)dice.Range(50, 120) : 240; Go(Creeps.Withers); }
 }

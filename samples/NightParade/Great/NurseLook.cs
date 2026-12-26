@@ -15,7 +15,7 @@ internal static class NursePose
         ElbowL = new(-.8f, -.3f, .8f), ElbowR = new(.8f, -.3f, .8f), KneeL = new(-.14f, 0, -1), KneeR = new(.16f, 0, -1), FootL = new(-.110f, 0, .060f), FootR = new(.120f, 0, .000f), TurnL = .16f, TurnR = .22f, Mouth = 0, Lids = .6f
     };
     /// <summary>In the wall: upright between the ribs, her chin on her breast, her arms spread a little and taken up by the wood.</summary>
-    public static readonly SatoriPose Wall = Stand with { Hips = new(0, .890f, .060f), Waist = new(0, 1, .03f), Spine = new(0, 1, -.06f), Front = new(0, -.62f, -1), Tilt = .20f, WristL = new(-.575f, 1.385f, .085f), WristR = new(.575f, 1.385f, .085f), AlongL = new(-.92f, .10f, .20f), AlongR = new(.92f, .16f, .20f), PalmL = new(0, .1f, -1), PalmR = new(0, .1f, -1), CurlL = .12f, CurlR = .16f, ElbowL = new(-.4f, -1, .3f), ElbowR = new(.4f, -1, .3f), FootL = new(-.085f, 0, .060f), FootR = new(.090f, 0, .060f) };
+    public static readonly SatoriPose Wall = Stand with { Hips = new(0, .890f, .060f), Waist = new(0, 1, .03f), Spine = new(0, 1, -.06f), Front = new(0, -.62f, -1), Tilt = .20f, WristL = new(-.575f, 1.385f, .085f), WristR = new(.575f, 1.385f, .085f), AlongL = new(-.62f, .78f, -.12f), AlongR = new(.74f, .62f, -.20f), PalmL = new(0, .15f, -1), PalmR = new(0, .2f, -1), CurlL = .16f, CurlR = .28f, ElbowL = new(-.4f, -1, .3f), ElbowR = new(.4f, -1, .3f), FootL = new(-.085f, 0, .060f), FootR = new(.090f, 0, .060f) };
     /// <summary>One hand has come out of the wall and is held out to somebody, palm up. So she has done it nineteen times a day.</summary>
     public static readonly SatoriPose Gives = Wall with { Front = new(.10f, -.20f, -1), Spine = new(.05f, 1, -.22f), Twist = -.22f, WristR = new(.130f, 1.080f, -.500f), AlongR = new(-.05f, -.10f, -1), PalmR = new(-.1f, 1, -.05f), CurlR = .20f, ElbowR = new(.6f, -.8f, .1f) };
     /// <summary>Both hands before her, open, on her way.</summary>
@@ -50,12 +50,12 @@ internal static class NurseLook
     }
 
     /// <summary>Put her into the picture, between her last two ticks. <paramref name="sap"/> is how bright it runs in her, and <paramref name="dry"/> how far she has dried out.</summary>
-    public static void Draw(Canvas canvas, NurseMotion motion, Vector3 at, Quaternion turn, float sap = 0, float dry = 0, int? detail = null)
+    public static void Draw(Canvas canvas, NurseMotion motion, Vector3 at, Quaternion turn, float sap = 0, float dry = 0, int? detail = null, float wall = 0)
     {
         const float Size = NurseBones.Size; var place = Matrix4x4.CreateScale(Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at); var middle = Vector3.Transform(motion.Now[S.Chest].Translation, place); if (!canvas.Sees(middle, 3, 200)) return;
         float far = Vector3.Distance(middle, canvas.Eye); int level = detail ?? (far < 5 ? 0 : far < 14 ? 1 : 2); var pose = motion.Bodies[level] ??= Body(level).CreatePose(SkinningMode.Gpu);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
-        pose.SetLocal(bones, []); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(sap, dry, 0, 0)); int last = canvas.Scene.Batches.Count - 1; for (int i = first; i <= last; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == last ? RenderPass.Shadow : RenderPass.Color };
+        pose.SetLocal(bones, []); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(sap, dry, wall, 0)); int last = canvas.Scene.Batches.Count - 1; for (int i = first; i <= last; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = i == last ? RenderPass.Shadow : RenderPass.Color };
         if (!Folk.Likeness.Here("nurse")) return;
         // Her head: a face as the people have, on the bone of her skull.
         var she = motion.Face_ ??= new("nurse"); float shut = motion.Shut, smile = motion.Smile; she["eyeBlinkLeft"] = she["eyeBlinkRight"] = shut; she["mouthSmileLeft"] = she["mouthSmileRight"] = .75f * smile; she["cheekSquintLeft"] = she["cheekSquintRight"] = .5f * smile; she["browInnerUp"] = .45f; she["jawOpen"] = motion.Says; she["eyeLookDownLeft"] = she["eyeLookDownRight"] = MathF.Max(0, -motion.Looks.Y); she.Gaze = motion.Looks;

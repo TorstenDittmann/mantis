@@ -11,7 +11,7 @@ namespace MantisProject.Pass;
 /// <summary>What the hall of roots is made of, and how it is drawn.</summary>
 internal static partial class Roots
 {
-    private static readonly Look Wood = new("cedarbark", default) { Own = Alive }, 
+    internal static readonly Look Wood = new("cedarbark", default) { Own = Alive },
         Dug = new("loam", new Wear(.2f, 0, 0, .15f) { Uneven = .8f, Tint = new(.80f, .54f, .38f, .8f) }, .8f), Callus = new("hinoki", new Wear(.45f, .35f) { Uneven = .8f, Relief = .6f, Tint = new(.46f, .25f, .17f, .55f) }, .5f), Pale = new("hinoki", new Wear(.15f, 0) { Uneven = .5f, Relief = .5f, Tint = new(1.15f, .86f, .70f, .4f), Thin = new(.42f, .20f, .11f) }, .4f), Sap = new("ash", new Wear(0, 0) { Glow = 1, Tint = new(1.75f, .66f, .20f, 0) }, .3f), Old = new("cedar", new Wear(.5f, .5f) { Tint = new(.50f, .46f, .42f, .8f) }), Ink = new("lacquer", default) { Plain = new(new(.012f, .011f, .010f, 1), 0, .85f) };
 
     private static readonly Look[] Slices = [.. Enumerable.Range(0, 4).Select(_ => new Look("cedarbark", default) { Own = Alive })];
@@ -108,7 +108,7 @@ internal static partial class Roots
         m.Sheet(Dug, (u, v) => { float a = u * Tau, k = Cos(a), l = Sin(a), box = 1 / Pow(Pow(Abs(k), 3) + Pow(Abs(l), 3), 1 / 3f), x = 1.34f * v * k * box * (1 + .05f * Maker.Wave(k * 2, l * 2, 3343)), z = 2.12f * v * l * box * (1 + .04f * Maker.Wave(l * 3, k * 3, 3344)); return new(x, High(x, z, v), z); }, 44 * c, 14 * c, Vector3.UnitY, (u, v) => new(Cos(u * Tau) * v * 1.4f, Sin(u * Tau) * v * 2.2f), (_, _) => new(new Vector3(1.05f), 1));
         if (m.Coarse) return; var foot = new Vector3(.12f, High(.12f, -.9f, .45f) - .04f, -.9f); int n = 0; foreach (var (way, l) in (( Vector3, float)[])[(new(.05f, .40f, .03f), 1), (new(-.10f, .28f, .09f), .7f), (new(.13f, .24f, -.06f), .6f)]) { Vector3[] line = [.. Enumerable.Range(0, 8).Select(i => { float t = i / 7f; return foot + way * t + new Vector3(.02f * Sin(t * 5 + l * 9), 0, .02f * Cos(t * 4 + l * 5)); })]; m.Tube(Wood, line, t => .007f * l * (1.15f - .8f * t), new(.9f, .1f, 1), 7); for (int i = 0; i < 9 * l; i++) { float t = (.35f + .65f * Dice(n, 71)) * 6.99f; var o = Vector3.Normalize(new Vector3(Dice(n, 72) - .5f, Dice(n, 73) - .2f, Dice(n, 74) - .5f)); Flower(m, Vector3.Lerp(line[(int)t], line[(int)t + 1], t - (int)t) + o * .012f, o, .017f, n++); } }
     }, 3);
-    private static readonly Vector3 Heap = new(-2.35f, 0, .5f), Head = new(0, 0, -2.25f), Bowls = new(-6.35f, 0, 4.75f), Spade = new(-2.15f, .42f, .9f);
+    private static readonly Vector3 Heap = new(-2.35f, 0, .5f), Head = new(0, 0, -2.25f), Bowls = new(-2.05f, 0, -3.0f), Spade = new(-2.15f, .42f, .9f);
     private static void Things_(Maker m)
     {
         // The board with the names. A root has lifted it and holds it.
@@ -121,9 +121,9 @@ internal static partial class Roots
         // The spade stands in the heap. The same root has grown round its handle twice.
         Vector3 foot = Spade with { Y = .30f }, end = foot + new Vector3(-.16f, 1.12f, .10f); m.Log(Looks.Hinoki, foot, end, .019f, .017f, new(.01f, 0, 0), new(.62f, .50f, .40f), .03f, 9); m.Timber(Looks.Hinoki, end - new Vector3(.02f, 0, .07f), end + new Vector3(.02f, .01f, .07f), .034f, .03f, Vector3.UnitX, new(.6f, .48f, .38f)); m.Slab(Looks.Hinoki, foot - new Vector3(-.018f, .10f, .01f), new(.19f, .36f, .035f), 0, new(.55f, .44f, .35f), 6); m.Box(Looks.Iron, new(.19f, .10f, .010f), foot - new Vector3(-.035f, .30f, .02f));
         if (!m.Coarse) m.Tube(Wood, [.. Enumerable.Range(0, 40).Select(i => { float t = i / 39f, a = t * Tau * 2.2f; var p = Vector3.Lerp(foot, end, .05f + .78f * t); float r = .03f + .5f * Exp(-t * 14); return p + new Vector3(Cos(a) * r, -.2f * Exp(-t * 14), Sin(a) * r); })], t => .017f * (1.2f - t), new(.8f, .15f, 0), 8);
-        // Nineteen bowls, clean, in three stacks on a cloth, and a knife.
+        // A cloth with a knife, and nineteen bowls, clean, in one row from the grave to where she is, as people wait in a row.
         float g = Bowl(Bowls.X, Bowls.Z); m.Sheet(Looks.Hemp, (u, v) => Bowls + new Vector3((u - .5f) * .95f + .03f * Sin(v * 5), g + .030f + .008f * Maker.Wave(u * 5, v * 5, 3319), (v - .5f) * .62f + .02f * Sin(u * 7)), 14, 10, Vector3.UnitY, (u, v) => new(u * .95f, v * .62f), (_, _) => new(.75f, .68f, .58f, 1));
-        for (int i = 0; i < 19; i++) { int k = i % 3, q = i / 3; Things.Put(m, Bowls + new Vector3(-.27f + k * .19f, g + .038f + q * .026f, -.06f + .07f * (k % 2) + .008f * Dice(i, 32)), Dice(i, 33) * 6, b => Things.Bowl(b, Looks.Bowl, .072f, .058f, new Vector3(.85f, .80f, .72f) * (.85f + .25f * Dice(i, 34)))); }
+        for (int i = 0; i < 19; i++) { float x = .06f * Dice(i, 35) + .10f * Sin(i * .4f), z = -.62f - .29f * i - .05f * Dice(i, 32); Things.Put(m, Bowls + new Vector3(x, Bowl(Bowls.X + x, Bowls.Z + z) + .004f, z), Dice(i, 33) * 6, b => Things.Bowl(b, Looks.Bowl, .072f, .058f, new Vector3(.85f, .80f, .72f) * (.85f + .25f * Dice(i, 34)))); }
         m.Timber(Looks.Steel, Bowls + new Vector3(.18f, g + .046f, .16f), Bowls + new Vector3(.36f, g + .046f, .10f), .030f, .003f, Vector3.UnitZ, null, 0); m.Timber(Looks.Hinoki, Bowls + new Vector3(.36f, g + .048f, .10f), Bowls + new Vector3(.47f, g + .048f, .065f), .024f, .018f, Vector3.UnitZ, new(.7f, .55f, .42f), .001f);
     }
 
@@ -206,7 +206,7 @@ internal static partial class Roots
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         var middle = new Vector3(X0, Level, Z0); float away = Vector3.Distance(canvas.Eye, middle + new Vector3(0, 3, 0)); var here = Matrix4x4.CreateTranslation(middle); bool deep = Deep_(canvas.Eye); Hill.Draw(canvas, here, deep && Seen(canvas.Eye.X - X0, canvas.Eye.Z - Z0).Along > 21 ? RenderPass.Shadow : RenderPass.Both); if (away < 160 && !deep) { var twig = Matrix4x4.CreateTranslation(Branch.Value.Foot) * here; if (Over(w)) { Bare_.Draw(canvas, twig); if (away < 40) Fallen.Draw(canvas, twig, RenderPass.Color); } else Blossom.Draw(canvas, twig); } if (!Shows(canvas)) return;
-        var n = Of(w); float beat = Beat(n, canvas.Blend), glow = Homestead.Glow(canvas); if (Buried(w)) { Full.Draw(canvas, here); Rest.Draw(canvas, here); } else Heaped.Draw(canvas, here); if (canvas.Scene.Globals is { } shared) shared["sap"] = new(glow * (.04f + .9f * beat), 0, 0, 0); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
+        var n = Of(w); float beat = Beat(n, canvas.Blend), glow = Homestead.Glow(canvas); if (Buried(w)) { Full.Draw(canvas, here); Rest.Draw(canvas, here); } else Heaped.Draw(canvas, here); if (canvas.Scene.Globals is { } shared) shared["sap"] = new(glow * (.04f + .9f * beat), 0, 0, 0); Great.RootsPicture.Ground(canvas, here); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
         // The morning mist lies in every hollow of the land, but not under a roof of roots.
         var p = canvas.Eye - middle; float under = Abs(p.X) < 18 && p.Z is > -13 and < 16 && p.Y < Land + 1.6f && Seen(p.X, p.Z) is var q && q.Edge < .6f ? S(8, 13, Min(q.Room, Min(q.Hollow, q.Sides)) < q.Down ? 20 : q.Along) : 0; if (under > 0 && canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .75f * under), SunIntensity = air.SunIntensity * (1 - under), Mist = under > .98f || air.Mist is not { } mist ? null : mist with { Density = mist.Density * (1 - under) } };
         // The light of the sap itself: one place over the hollow, and four among the pillars.
