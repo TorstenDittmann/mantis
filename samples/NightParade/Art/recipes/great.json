@@ -22,7 +22,10 @@
     "../Assets/Great/tengu-far.cast": "great/tengu.cs",
     "../Assets/Great/nurse-near.cast": "great/nurse.cs",
     "../Assets/Great/nurse-middle.cast": "great/nurse.cs",
-    "../Assets/Great/nurse-far.cast": "great/nurse.cs"
+    "../Assets/Great/nurse-far.cast": "great/nurse.cs",
+    "../Assets/Great/hanzaki-near.cast": "great/hanzaki.cs",
+    "../Assets/Great/hanzaki-middle.cast": "great/hanzaki.cs",
+    "../Assets/Great/hanzaki-far.cast": "great/hanzaki.cs"
   },
   "surfaces": {
     "great_skin": {
@@ -49,6 +52,9 @@
     "great_crow": {
       "source": "great/crow.glsl"
     },
+    "great_ring": {
+      "source": "great/ring.glsl"
+    },
     "great_stroke": {
       "source": "great/stroke.glsl"
     },
@@ -57,6 +63,9 @@
     },
     "great_nurse": {
       "source": "great/nurse.glsl"
+    },
+    "great_hanzaki": {
+      "source": "great/hanzaki.glsl"
     },
     "great_creeper": {
       "source": "great/creeper.glsl"
