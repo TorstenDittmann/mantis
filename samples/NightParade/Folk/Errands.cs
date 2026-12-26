@@ -13,7 +13,15 @@ internal sealed class Gossip(string one, string other, Func<Vector3> first, Func
     private readonly int[] _ends = MakeEnds(talk);
     private static int[] MakeEnds((bool, string Text)[] talk) { var to = new int[talk.Length]; float all = 0; for (int i = 0; i < to.Length; i++) { all += Mien.Long(talk[i].Text) + .9f; to[i] = (int)(all * 60); } return to; }
 
-    public void Tick(Now n, float near) { if (near < 5.2f) { if (n.Hushed == 0) n.Since = 0; n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % _ends[^1]; }
+    public void Tick(Now n, float near) { if (near < 5.2f) { if (n.Hushed == 0) { n.Since = 0; n.Said = _ends[Line(n)] % _ends[^1]; } n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % _ends[^1]; }
+
+    private int Line(Now n) { int i = 0; while (_ends[i] <= n.Said) i++; return i; }
+    /// <summary>What is being said now, and by which mouth. Whoever breaks off begins later with the next sentence.</summary>
+    public (string Text, Vector3 Mouth)? Says(Now n)
+    {
+        if (n.Hushed > 0) return null; int i = Line(n); float since = (n.Said - (i == 0 ? 0 : _ends[i - 1])) / 60f - .35f; var (begins, text) = talk[i];
+        return since >= 0 && since < Mien.Long(text) ? (text, (begins ? first() : second()) + new Vector3(0, Likeness.High(begins ? one : other) * 1.40f, 0)) : null;
+    }
 
     public void Draw(Canvas canvas, Now n)
     {
@@ -93,6 +101,7 @@ internal static class Beach
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public static void Forget(ProjectGame w) => Games.Remove(w);
+    internal static (string Text, Vector3 Mouth)? Says(ProjectGame w) => Of(w) is { Here: true } n && Far(w.Hunter.Feet, On(One)) < 60 ? Talk.Says(n.Talk) : null;
     private static int Lasts(Does d) => d switch { Does.Lowers => 78, Does.Rests => 170, Does.Over => 84, Does.Raises => 90, _ => 0 };
     private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 

@@ -147,16 +147,16 @@ internal sealed class OtterMotion
 /// <summary>Draws the otter between two ticks.</summary>
 internal sealed class OtterSight(OtterMotion motion)
 {
-    private static readonly SkinnedModel?[] Models = new SkinnedModel?[Levels.Length];
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
-    private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
+    private static readonly Stock Models = new(Levels.Length, Model);
+    private static SkinnedModel Model(int level) => DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
+    private readonly Stock.Poses _poses = Models.Own();
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 3.5f ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model] ??= Model(model).CreatePose(SkinningMode.Gpu); pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(1, 1, 0, 0));
+            var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(1, 1, 0, 0));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "otter-shade" : "otter", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }

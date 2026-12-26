@@ -117,15 +117,15 @@ internal sealed class Umbrellas
 
     private float _over, _overWas;
     /// <summary>How far your umbrella is open above you, from 0 to 1. Nobody under it is wet.</summary>
-    public static float Shelter(ProjectGame w) => Mine(w) ? Of(w)._over : 0;
+    public static float Shelter(ProjectGame w) => MathF.Max(Mine(w) || Hounds.Forgot.Over(w) ? Of(w)._over : 0, Hounds.Forgot.Covers(w));
     /// <summary>It opens by itself when it rains, everywhere, as long as one is not under a roof and nobody wants to fight.</summary>
-    public void Carried(ProjectGame w) { _overWas = _over; if (!Mine(w)) { _over = 0; return; } bool wants = w.Rival == null && w.Chapter == Chapter.Free && Air.Over(w, w.Hunter.Feet) is { Rain: > .10f, White: < .5f } && !Blade.Slick.Covered(w, w.Hunter.Feet) && w.Hunter.Deck == null; if (wants && _over == 0) w.Cue("cloth", w.Hunter.Eyes, .5f); _over = Math.Clamp(_over + (wants ? 1 / 40f : -1 / 24f), 0, 1); }
+    public void Carried(ProjectGame w) { _overWas = _over; bool strays = Hounds.Forgot.Over(w); if (!Mine(w) && !strays) { _over = 0; return; } bool wants = w.Rival == null && w.Chapter == Chapter.Free && (strays || Air.Over(w, w.Hunter.Feet) is { Rain: > .10f, White: < .5f }) && !Blade.Slick.Covered(w, w.Hunter.Feet) && w.Hunter.Deck == null; if (wants && _over == 0) w.Cue("cloth", w.Hunter.Eyes, .5f); _over = Math.Clamp(_over + (wants ? 1 / 40f : -1 / 24f), 0, 1); }
     public void Above(Canvas canvas, ProjectGame w)
     {
         float open = float.Lerp(_overWas, _over, canvas.Blend); if (open <= .02f) return; var h = w.Hunter; float t = canvas.Time, wide = Easing.Smooth(open); var (s, c) = SinCos(h.Yaw); var back = new Vector3((float)s, 0, (float)c); var side = new Vector3((float)c, 0, -(float)s);
         // It leans over the shoulder, a little to the side from which the rain comes.
         var at = canvas.Eye + back * .20f + side * .16f + new Vector3(0, .415f - Workshop.Long, 0); var place = Matrix4x4.CreateScale(1.25f * (.08f + .92f * wide), 1, 1.25f * (.08f + .92f * wide)) * Matrix4x4.CreateTranslation(0, -Workshop.Long, 0) * Matrix4x4.CreateFromAxisAngle(side, .16f + .012f * MathF.Sin(t * 1.7f)) * Matrix4x4.CreateFromAxisAngle(back, .05f + .010f * MathF.Sin(t * 1.1f)) * Matrix4x4.CreateTranslation(at + new Vector3(0, Workshop.Long, 0));
-        Instance[] one = [new(place, Tint(19))]; Workshop.Open[1].Many(canvas, one, "above", RenderPass.Both); Workshop.Under.Many(canvas, [new(place, Vector4.One)], "above");
+        Instance[] one = [new(place, Hounds.Forgot.Over(w) ? Hounds.Forgot.Tint : Tint(19))]; Workshop.Open[1].Many(canvas, one, "above", RenderPass.Both); Workshop.Under.Many(canvas, [new(place, Vector4.One)], "above");
     }
 
     // ---------------------------------------------------------------- the man
@@ -173,7 +173,7 @@ internal sealed class Umbrellas
     private static readonly float Leans = MathF.Atan2(Workshop.Long - .214f, Workshop.Wide);
     public void Draw(Canvas canvas, ProjectGame w)
     {
-        float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; if (Mine(w)) { if (!Workshop.Open[1].Beside() & !Workshop.Under.Beside() | Show.Stage != null) Above(canvas, w); } if (away > Reach) return; if (away < 170) Come();
+        float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; if (Mine(w) || Hounds.Forgot.Over(w)) { if (!Workshop.Open[1].Beside() & !Workshop.Under.Beside() | Show.Stage != null) Above(canvas, w); } if (away > Reach) return; if (away < 170) Come();
         bool ready = !Workshop.Built.Beside() & !Workshop.Yard.Beside() & !Workshop.Paper.Beside() & !Workshop.Open[0].Beside() & !Workshop.Open[1].Beside() & !Workshop.Closed[0].Beside() & !Workshop.Closed[1].Beside() & !Workshop.Under.Beside() & !Workshop.Handle.Beside() & !Workshop.Mended[0].Beside() & !Workshop.Mended[1].Beside() & !Workshop.Begun.Beside(); if (!ready && away > Late || !canvas.Sees(Middle, 16, Reach)) return;
         Workshop.Built.Draw(canvas, Workshop.Place(default)); Workshop.Yard.Draw(canvas, Workshop.Place(default)); if (!_wet) Workshop.Paper.Draw(canvas, Workshop.Place(default)); if (_sits || !_here) Workshop.Begun.Draw(canvas, Matrix4x4.CreateRotationX(Leans) * Matrix4x4.CreateRotationY(.5f + .02f * MathF.Sin(t * .4f)) * Workshop.Place(Workshop.Work + new Vector3(.12f, .02f, -.20f)));
         List<Instance>[] open = [[], []], shut = [[], []]; List<Instance> under = [], stick = [];
