@@ -12,7 +12,7 @@ using MantisProject.Island;
 
 double least = args.Length > 0 ? double.Parse(args[0], CultureInfo.InvariantCulture) : 25, pace = double.Parse(Environment.GetEnvironmentVariable("PACE") ?? "1.5", CultureInfo.InvariantCulture); string hour = args.Length > 1 ? args[1] : "10";
 var beds = Isle.Beds.Select(b => b.ToArray()).ToArray(); int from = args.Length > 2 ? int.Parse(args[2]) : 0, to = args.Length > 3 ? int.Parse(args[3]) : beds.Length - 1;
-{ var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } } Held("after loading");
+{ var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } /* The game shows these pictures too before one plays. Without them the road also pays for the compiler. */ foreach (var _ in first.Looks(true, 16 / 9f)) { } } Held("after loading");
 using var kinds = new Kinds(); Weight.Took = []; Backstage.Took = []; var all = new List<double>(); var pieces = new Dictionary<string, (double Ms, int Times, string Where)>(); int stops = 0; double lost = 0; long bytes = 0, steps = 0, stepped = 0; double worstStep = 0, thought = 0; var let = new Dictionary<string, long>();
 for (int r = from; r <= to; r++)
 {
