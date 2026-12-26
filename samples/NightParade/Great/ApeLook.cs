@@ -10,9 +10,7 @@ internal static class ApeLook
 {
     private static readonly Assets Stock = Assets.Load(typeof(ProjectGame).Assembly);
     private static readonly MaterialState Solid = new() { Blend = MaterialBlend.Opaque };
-    private static readonly ShaderMaterial Skin = Stock.Surface("great_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .55f) { Scatter = new(.42f, .16f, .10f), ScatterDepth = .009f }, Solid);
-    private static readonly ShaderMaterial Hair = Stock.Surface("great_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .05f, Backlight: .7f) }, Solid);
-    private static readonly SurfaceMaps Tufts = new(new TextureMap(ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
+    private static readonly ShaderMaterial Skin = Stock.Surface("great_ape").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), Solid with { Cull = MaterialCull.None }), Pelt = Stock.Surface("great_pelt").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), Solid);
     private static readonly string[] Names = ["near", "middle", "far"];
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[3];
     // Reading them takes a moment, so it begins with the title. A browser has one thread and reads them there and then.
@@ -21,7 +19,7 @@ internal static class ApeLook
     private static SkinnedModel Read(int level)
     {
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/ape-{Names[level]}.cast") ?? throw new InvalidDataException("The ape is missing under Assets/Great. Run Art/recipes.cs.");
-        return new([.. Cast.Load(file).Select(p => p.Name == "shade" ? p.Part(ApeBones.At, null, null) : p.Name.StartsWith("coat", StringComparison.Ordinal) ? p.Part(ApeBones.At, Hair, Tufts) : p.Part(ApeBones.At, Skin, null))], ApeBones.Rest, []);
+        return new([.. Cast.Load(file).Select(p => p.Name == "shade" ? p.Part(ApeBones.At, null, null) : p.Name.StartsWith("coat", StringComparison.Ordinal) ? p.Part(ApeBones.At, Pelt, null) : p.Part(ApeBones.At, Skin, null))], ApeBones.Rest, []);
     }
 
     /// <summary>0 up close, 1 across a clearing, 2 far away.</summary>
@@ -43,7 +41,7 @@ internal static class ApeLook
         pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count;
         // Its eyes throw the lantern back only when they look straight into it. From close by there is an iris to see instead.
         var look = canvas.Eye - at; var front = -Vector3.Transform(Vector3.UnitZ, bones[ApeBones.Skull].Rotation); float shine = ape.Night ? motion.Glow * Grain.Smooth(.80f, .97f, Vector3.Dot(front, Vector3.Normalize(look - bones[ApeBones.Skull].Translation))) * Grain.Smooth(16, 5, far) * (.02f + .98f * Grain.Smooth(.9f, 2.6f, Vector3.Distance(look, bones[ApeBones.Skull].Translation))) : 0;
-        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(0, shine, 0, 0));
+        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(ape.Mood == Mood.Dead ? 0 : motion.Glow, shine, 0, 0));
         // Every piece of skin and coat knows the cuts that lie nearest to it, in the world, so that blood runs down whichever way the ape stands.
         var cuts = motion.Cuts.Select(c => c.Now(bones, at)).ToArray(); int coat = canvas.Scene.Batches.Count - ApeCoat.Regions - 1;
         for (int i = first; i < canvas.Scene.Batches.Count; i++)
