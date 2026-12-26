@@ -1145,7 +1145,7 @@ if (args is ["parade", "wall"])
 {
     // The last day: four pale places on the wall of the hut, each names a place for what one does not have, and by the hearth one waits for the evening. And the towel of ice is there for whoever gave her water.
     int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
-    PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact); const string three = "hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+ape.name=Hihi";
+    PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact); const string three = "hunt.sarugami=settled+hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+ape.name=Hihi";
     ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 20; i++) g.StepCommand(default); return g; }
     bool Use(ProjectGame g, string id, out string line) { g.Noticed = []; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = g.Noticed!.FirstOrDefault(x => x.Id == id); g.Noticed = null; line = ""; if (h == null) return false; h.Use(g); line = g.Line; g.StepCommand(default); return true; }
     foreach (string has in new[] { "", "coast.ladle=open,water.towel=mine,dolls.coat=hand," })

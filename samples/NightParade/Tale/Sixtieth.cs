@@ -37,7 +37,7 @@ internal static class Sixtieth
     internal static void Tick(ProjectGame w)
     {
         var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
-        if (w.Since == 1 && (w.Staged ?? Show.Stage) is { } stage && stage.StartsWith("sixtieth@")) Begins(w);
+        if (w.Since == 1 && (w.Staged ?? Show.Stage) is { } stage && stage.StartsWith("sixtieth")) Begins(w);
         // Whoever has read it looks up, and there lies the island. Whoever walks on without it sees that all the same.
         if (w.Fact("sixty.open") == "" && w.Fact("hunt.ape") == "" && w.Here?.Id != "momiji" && (n.Left > 0 ? --n.Left == 0 : Hangs(w) && Far(h.Feet, Isle.Of("ridge").At) > 24 && w.LineTicks <= 0)) { w.Facts["sixty.open"] = "1"; w.Tell(Open, 330); }
         if (w.Fact("sixty.known") == "" && Bride.Waits(w) && w.Running == null && w.Rival == null && w.VoiceTicks <= 0 && w.LineTicks <= 60 && w.Tick % 10 == 0 && Far(w.Dog.Feet, h.Feet) < 9)
@@ -58,9 +58,9 @@ internal static class Sixtieth
     /// <summary>On an evening after the second contract somebody whistles on the mountain, and it is not for you. The dog sits down and answers.</summary>
     private static void Remembers(ProjectGame w, Now n)
     {
-        var up = Unit(Flat(Isle.Of("hermit").At - w.Hunter.Feet)); if (n.Since > 0 && ++n.Since is var t) { if (t == 75) w.Dog.Sing(250); if (t == 330) w.Cue("whistle", w.Hunter.Eyes + Scale(up, 34) + new Vector3(0, 9, 0), .5f); if (t > 400) n.Since = 0; }
+        var from = Ground.On(Isle.Of("hermit").At, 3); if (n.Since > 0 && ++n.Since is var t) { if (t == 200) w.Dog.Sing(250); if (t == 620) w.Cue("whistle-far", from, .7f); if (t > 700) n.Since = 0; }
         if (w.Tick % 30 != 0 || w.Chapter != Chapter.Free || w.Running != null || w.Rival != null || w.VoiceTicks > 0 || w.LineTicks > 0 || w.Fact("hermit.whistle") != "" || w.Fact("seen.hermit") != "" || w.Fact("hunt.home") != "none" || w.Fact("hunt.mill") is not ("killed" or "bound" or "settled")) return;
-        if (w.Hour is < 19.2f and > 3.5f || w.Dog.Mood != Dogs.Heel || Far(w.Dog.Feet, w.Hunter.Feet) > 12) return; n.Since = 1; w.Facts["hermit.whistle"] = "1"; w.Cue("whistle", w.Hunter.Eyes + Scale(up, 34) + new Vector3(0, 9, 0), .7f);
+        if (w.Hour is < 19.2f and > 3.5f || w.Dog.Mood != Dogs.Heel || Far(w.Dog.Feet, w.Hunter.Feet) > 12) return; n.Since = 1; w.Facts["hermit.whistle"] = "1"; w.Cue("whistle-far", from, 1);
         w.Tell("Far up on the mountain somebody whistles. The dog knows that whistle.", 330); Heard.Mind(w, "hermit", "My teacher’s hut.\nSomebody up there whistles for the dog.");
     }
 
@@ -77,12 +77,14 @@ internal static class Sixtieth
         {
             float s = seed == 1 ? 1 : -1; m.Sheet(Looks.Sheet, (u, v) => { float x = (u - .5f) * wide, y = -.006f - v * high; return new(x + lean * v * high, y, s * (.004f + .010f * v * v) + .0022f * MathF.Sin(v * 9 + seed) + .0016f * MathF.Cos(u * MathF.PI)); }, 6, 16, new(0, 0, s), (u, v) => new(u * .05f + seed, v * .2f), (_, v) => new(1.02f, .97f - .05f * v, .85f, 1));
         }
-        Brushed.Scrawl(m, new(-.006f, -.024f, .0085f), new(.012f, 0, 0), new(.0018f, -.018f, .002f), 60, 3);
-        m.Slab(Looks.Sheet, new(0, -.003f, .001f), new(.026f, .018f, .013f), .2f, new(1.0f, .94f, .82f), 5, null, 20);
+        // Sixty.
+        Brushed.Write(m, "六十", new(-.0050f, -.020f, .0085f), new(.0135f, 0, 0), new(.0018f, -.0175f, .002f));
+        // The knot is a flat band laid round once, wider on one side.
+        m.Sheet(Looks.Sheet, (u, v) => { float a = u * MathF.Tau; var (s, c) = MathF.SinCos(a); return new(c * (.0135f + .002f * v), -.004f + (v - .5f) * (.015f + .004f * c) + .003f * c, s * .0062f); }, 22, 4, Vector3.UnitZ, (u, v) => new(u * .07f, v * .02f), (u, v) => new(new Vector3(1.0f, .95f, .83f) * (.86f + .14f * MathF.Sin(v * MathF.PI)), 1), (u, v, n) => { var (s, c) = MathF.SinCos(u * MathF.Tau); return Vector3.Dot(n, new(c, 0, s)) < 0 ? -n : n; });
     }, .1f);
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!Hangs(w) || w.Dog.Mood == Dogs.Away || !canvas.Sees(w.Dog.Feet, 1, 40)) return; var body = w.Dog.Motion; float t = canvas.Time, swing = .12f * MathF.Sin(t * 2.7f) + .05f * MathF.Sin(t * 6.1f);
-        Strip.Draw(canvas, Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationX(.10f) * Matrix4x4.CreateRotationZ(swing) * Matrix4x4.CreateRotationY(-body.Place.Turn + MathF.PI) * Matrix4x4.CreateTranslation(body.Point(DogBody.Tag, canvas.Blend) + new Vector3(0, .012f, 0)), moves: true);
+        Strip.Draw(canvas, Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationX(-.10f) * Matrix4x4.CreateRotationZ(swing) * Matrix4x4.CreateRotationY(-body.Place.Turn + MathF.PI) * Matrix4x4.CreateTranslation(body.Point(DogBody.Tag, canvas.Blend) + Vector3.Transform(new Vector3(0, -.014f, -.042f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -body.Place.Turn))), moves: true);
     }
 }
