@@ -26,6 +26,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), px = dFdx(i.position), py = dFdy(i.position); float size = max(length(px), length(py)), near = smoothstep(.0060, .0010, size), h = high(p, stretch, cold, ring) * near; vec3 r1 = cross(py, n), r2 = cross(n, px); float det = dot(px, r1);
     vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) * .00085; s.normal = normalize(abs(det) * n - g);
     c *= mix(vec3(.46, .37, .33), vec3(.84, .75, .70), smoothstep(1.3, .0, along)); // the moon bleaches skin, and what is far from the face has not been washed and powdered
+    c *= mix(vec3(.98, 1.24, .82), vec3(1.), smoothstep(.024, .16, along)); // it leaves the head in the colour of the head
     c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.02, .98, .90) * 1.15 * (1. - .30 * vein), .78 * pale);
     c.b += .33 * max(0., c.g - c.b); // as folk_face
     s.baseColor = c; s.metallic = 0.; s.roughness = clamp(.62 + .10 * (mid - .5) - .08 * pull + .1 * clamp(deep, 0., 1.), .3, .8); s.alpha = 1.; s.occlusion = 1. - .35 * clamp(deep, 0., 1.);
