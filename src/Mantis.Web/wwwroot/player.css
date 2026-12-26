@@ -37,11 +37,11 @@ body:not(.commands) #look-hint, .loading #look-hint, .looked #look-hint { opacit
 .touch, body:not(.commands) .command-only, .commands .simple { display: none; }
 @media (pointer: coarse) {
     #look-hint { display: none; }
-    body:not(.loading):not(.cinematic) .touch {
+    body:not(.loading, .cinematic, .commands) .touch {
         position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
         display: grid; grid-template-columns: repeat(3, clamp(48px, 9vw, 68px)); grid-auto-rows: clamp(48px, 9vw, 68px); gap: 8px;
     }
-    body:not(.loading):not(.cinematic) .touch.actions {
+    body:not(.loading, .cinematic, .commands) .touch.actions {
         left: auto; right: max(16px, env(safe-area-inset-right));
         grid-template-columns: repeat(2, clamp(64px, 11vw, 84px));
     }
@@ -52,5 +52,29 @@ body:not(.commands) #look-hint, .loading #look-hint, .looked #look-hint { opacit
     [data-input=south] svg { transform: rotate(180deg); }
     [data-input=east] svg { transform: rotate(90deg); }
     [data-input=use] { grid-column: 1 / -1; }
+    /* The controls of a command game lie where the phone apps draw them. See TouchControls.cs. */
+    body.commands:not(.loading) .touch.command-only {
+        --edge: 1.5px solid #ffffff80;
+        display: block; position: absolute;
+    }
+    .commands [data-buttons] { right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); }
+    .commands [data-buttons] button, .commands [data-command=Pause] { border: var(--edge); border-radius: 50%; background: #ffffff1f; text-shadow: 0 1px 3px #000a; }
+    .commands [data-buttons] button:active, .commands [data-command=Pause]:active { background: #ffffff66; }
+    /* The first button sits in the corner. Three more stand around it, and the rest around those. */
+    .commands [data-buttons] button {
+        --radius: 29px; --far: 178px; --angle: calc(180deg * (1 - .125 * (var(--place) - 4)));
+        position: absolute; width: calc(2 * var(--radius)); height: calc(2 * var(--radius)); padding: 0; overflow: hidden; font-size: 13px;
+        right: calc(76px - var(--radius) - cos(var(--angle)) * var(--far)); bottom: calc(72px - var(--radius) + sin(var(--angle)) * var(--far));
+    }
+    .commands [data-buttons] button:nth-child(-n+4) { --radius: 31px; --far: 104px; --angle: calc(180deg * (1.02 - .26 * (var(--place) - 1))); }
+    .commands [data-buttons] button:first-child { --radius: 40px; --far: 0px; font-size: 15px; }
+    .commands .touch[data-command=Pause] { right: max(18px, env(safe-area-inset-right)); top: calc(max(18px, env(safe-area-inset-top)) + 48px); width: 44px; height: 44px; }
+    /* The thumb can land anywhere on the left. The script moves the stick there. */
+    .commands [data-stick] {
+        left: calc(env(safe-area-inset-left) + 104px); bottom: calc(env(safe-area-inset-bottom) + 96px); width: 120px; height: 120px; margin: 0 0 -60px -60px;
+        border: var(--edge); border-radius: 50%; background: #ffffff0d; opacity: .5; pointer-events: none;
+    }
+    .commands [data-stick].held { background: #ffffff1a; opacity: 1; }
+    .commands [data-stick] span { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border: var(--edge); border-radius: 50%; background: #ffffff4d; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

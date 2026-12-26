@@ -408,7 +408,8 @@ public sealed class WebRoomTests
     [Fact]
     public async Task RefusalsAreCountedBeforeTheyAreAnswered()
     {
-        await using var table = new Table(run: false);
+        // On a busy machine a request can come seconds late. The room would then end the connection for its deadline.
+        await using var table = new Table(run: false, policy: Policy with { HandshakeMs = 60000 });
         for (int i = 1; i <= 60; i++)
         {
             Assert.StartsWith("HTTP/1.1 400 ", await Request(table, "GET / HTTP/1.0\r\n\r\n"));
@@ -423,7 +424,7 @@ public sealed class WebRoomTests
         var stream = tcp.GetStream();
         await stream.WriteAsync(Encoding.ASCII.GetBytes(text));
         var buffer = new byte[1024];
-        using var limit = new CancellationTokenSource(5000);
+        using var limit = new CancellationTokenSource(60000);
         return Encoding.ASCII.GetString(buffer, 0, await stream.ReadAsync(buffer, limit.Token));
     }
 

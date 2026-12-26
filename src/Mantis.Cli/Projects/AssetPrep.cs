@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Mantis.Game;
 using Mantis.Rendering;
 
@@ -96,7 +97,7 @@ internal sealed partial class AssetPrep(string project)
         var sprites = Entries("sprites");
         var materials = Entries("materials");
         var meshes = ReadMeshes(spec, out var settings);
-        var rigs = Entries("rigs");
+        var rigs = ReadRigs(spec, out var keptMaterials);
         var prefabs = Entries("prefabs");
         var particles = Entries("particles");
         var fonts = Entries("fonts");
@@ -160,6 +161,7 @@ internal sealed partial class AssetPrep(string project)
         if (sounds.Count != 0) key = Digest(Encode(new { key, sounds }));
         if (texts.Count + dialogues.Count + captions.Count != 0) key = Digest(Encode(new { key, texts, dialogues, captions }));
         if (roundModels) key = Digest(Encode(new { key, ModelRounding.Version }));
+        if (keptMaterials.Count != 0) key = Digest(Encode(new { key, keptMaterials }));
         if (playback.Count != 0) key = Digest(Encode(new { key, playback }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
@@ -201,7 +203,7 @@ internal sealed partial class AssetPrep(string project)
             }
             if (materials.Count > 0) manifest.Add("materials", materials);
             if (meshes.Count > 0) manifest.Add("meshes", BakeMeshes(meshes, settings, compatible, meshesBaked, token));
-            if (rigs.Count > 0) manifest.Add("rigs", roundModels ? rigs.ToDictionary(r => r.Key, r => RoundFile(r.Value)) : CopyFiles(rigs));
+            if (rigs.Count > 0) manifest.Add("rigs", CopyRigs(rigs, keptMaterials, roundModels));
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
             if (particles.Count > 0) manifest.Add("particles", CopyFiles(particles));
             if (fonts.Count > 0) manifest.Add("fonts", CopyFiles(fonts));
@@ -362,6 +364,43 @@ internal sealed partial class AssetPrep(string project)
         _sources.TryAdd(name, path);
         return name;
     }
+
+    // An entry is a path, or { "path": "...", "materials": true } as in the manifest.
+    private static SortedDictionary<string, string> ReadRigs(JsonElement recipe, out SortedSet<string> kept)
+    {
+        var rigs = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        kept = new(StringComparer.Ordinal);
+        if (!recipe.TryGetProperty("rigs", out var value)) return rigs;
+        if (value.ValueKind != JsonValueKind.Object) throw Error("Expected an object in 'rigs'.");
+        foreach (var entry in value.EnumerateObject())
+        {
+            string key = $"rigs.{entry.Name}";
+            var path = entry.Value;
+            if (path.ValueKind == JsonValueKind.Object)
+            {
+                path = default;
+                foreach (var property in entry.Value.EnumerateObject())
+                    switch (property.Name)
+                    {
+                        case "path": path = property.Value; break;
+                        case "materials" when property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
+                            if (property.Value.GetBoolean()) kept.Add(entry.Name);
+                            break;
+                        default: throw Error($"'{key}' takes path and materials. Received '{property.Name}': {property.Value.GetRawText()}.");
+                    }
+                key += ".path";
+            }
+            rigs.Add(entry.Name, Value(key, path));
+        }
+        return rigs;
+    }
+
+    private Dictionary<string, object> CopyRigs(SortedDictionary<string, string> rigs, SortedSet<string> kept, bool round) =>
+        rigs.ToDictionary(r => r.Key, r =>
+        {
+            string file = round ? RoundFile(r.Value) : CopyFile(r.Value);
+            return kept.Contains(r.Key) ? (object)new JsonObject { ["path"] = file, ["materials"] = true } : file;
+        });
 
     // { "round": true } rounds the numbers of every rig. See ModelRounding.
     private static bool ReadModels(JsonElement spec)

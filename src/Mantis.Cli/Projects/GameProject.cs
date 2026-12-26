@@ -361,7 +361,8 @@ internal sealed partial class GameProject
         var watch = new AssetWatch(_path);
         var start = new System.Diagnostics.ProcessStartInfo("dotnet")
         {
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8
         };
         foreach (var argument in (string[])[dll, .. args, "--reload", watch.SignalPath]) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_NOLOGO"] = "1";

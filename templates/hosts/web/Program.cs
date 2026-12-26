@@ -320,6 +320,18 @@ internal static partial class Program
     [JSExport]
     public static bool Commands() => _session.Game is CommandGame;
 
+    private static IReadOnlyList<TouchButton>? _touchButtons;
+
+    /// <summary>The buttons for a touch screen as [action, label] pairs in JSON, or null while the game keeps its list.</summary>
+    [JSExport]
+    public static string? TouchButtons()
+    {
+        var buttons = ((CommandGame)_session.Game).TouchButtons;
+        if (ReferenceEquals(buttons, _touchButtons)) return null;
+        _touchButtons = buttons;
+        return new JsonArray([.. buttons.Select(b => (JsonNode)new JsonArray(b.Action, b.Label))]).ToJsonString();
+    }
+
     [JSExport]
     public static string CommandOptions()
     {

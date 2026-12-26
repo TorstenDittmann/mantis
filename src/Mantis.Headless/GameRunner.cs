@@ -15,6 +15,7 @@ public static class GameRunner
         Project? running = null;
         try
         {
+            HostConsole.UseUtf8();
             // Keep incidental project logging out of the CLI and MCP result stream.
             var output = Console.Out;
             Console.SetOut(Console.Error);

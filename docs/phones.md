@@ -94,6 +94,8 @@ public override IReadOnlyList<TouchButton> TouchButtons => _car == null ? OnFoot
 
 Return the same list until the buttons change, as here.
 
+A web export shows the same stick, buttons and pause button on a touch screen with [`--player`](player-page.md). Without it, the page has the buttons of the game and four arrows for testing. A page of your own shows them where you put [their elements](player-page.md#your-own-page).
+
 - A game with its own menu, which overrides `EscapePauses`, gets a pause button. The back gesture of Android does the same.
 - Override `CanPause` to return whether play runs now. The game then pauses when the player leaves the app, and they come back to its menu. The [templates](projects.md) do this.
 - A simple game gets four arrows and its action. A film turns with one finger, zooms with two and starts over with a double tap.

@@ -3,12 +3,12 @@ using Mantis.Rendering;
 
 namespace Mantis.Game;
 
-/// <summary>A button on the screen of a phone. The action is a name of <see cref="PlayerButtons"/>, and the label is what it shows.</summary>
+/// <summary>A button on a touch screen, in the phone apps and in the browser. The action is a name of <see cref="PlayerButtons"/>, and the label is what it shows.</summary>
 public readonly record struct TouchButton(string Action, string Label)
 {
     public TouchButton(PlayerButtons button) : this(button.ToString(), button.ToString()) { }
 
-    /// <summary>The four that a browser shows on a touch screen too. The first one is the largest, under the thumb.</summary>
+    /// <summary>What a game shows that does not choose. The first one is the largest, under the thumb.</summary>
     public static IReadOnlyList<TouchButton> Default { get; } =
         [new(PlayerButtons.Jump), new(PlayerButtons.Fire), new(PlayerButtons.Aim), new(PlayerButtons.Interact)];
 }

@@ -475,7 +475,8 @@ public static class RenderGraph
             if (accumulate) continue;
             if (hdr && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 &&
                 !batch.Mesh.Material.HasValue)
-                throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors.");
+                throw new ArgumentException("HDR world draws require PBR materials. Legacy surfaces output display colors."
+                    + (batch.Mesh.Source is { } source ? $" The mesh of '{source.Asset}' has none. A model in the manifest's scenes section keeps its materials, and so does a rig with \"materials\": true." : ""));
             if ((batch.Passes & RenderPass.Transparent) != 0)
             {
                 key |= Alpha;

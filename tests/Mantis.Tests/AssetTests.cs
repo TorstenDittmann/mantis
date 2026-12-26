@@ -206,6 +206,22 @@ public class AssetTests
 
     private static MemoryStream Text(string value) => new(Encoding.UTF8.GetBytes(value));
 
+    [Fact]
+    public void EveryBrokenAssetIsNamedAtOnce()
+    {
+        var error = Assert.Throws<InvalidDataException>(() => Load("""
+            {"atlas":"art.png","sprites":{"leaf":[0,0,1,1]},"scenes":{"a":"a.glb","b":"b.glb"},
+             "meshes":{"good":"good.obj","wrong":"wrong.txt"},"materials":{"red":"red"},"prefabs":{"yard":"yard.json"}}
+            """, path => path == "good.obj" ? Text(Quad) : Text("broken")));
+        string[] lines = error.Message.Split(Environment.NewLine);
+        Assert.Equal(5, lines.Length);
+        Assert.StartsWith("Asset 'atlas' (Assets/art.png) failed to load.", lines[0]);
+        Assert.StartsWith("Asset 'a' (Assets/a.glb) failed to load.", lines[1]);
+        Assert.StartsWith("Asset 'b' (Assets/b.glb) failed to load.", lines[2]);
+        Assert.StartsWith("Asset 'wrong' needs a relative", lines[3]);
+        Assert.StartsWith("Material 'red' needs", lines[4]);
+    }
+
     private static Assets Load(string manifest, Func<string, Stream?>? open = null)
     {
         using var stream = Text(manifest);

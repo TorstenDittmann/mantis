@@ -136,6 +136,21 @@ public sealed class AssetPackTests : IDisposable
     }
 
     [Fact]
+    public void BrokenFilesOfEveryGroupAreNamedAtOnce()
+    {
+        WriteAssets();
+        foreach (string path in new[] { "town/house.obj", "forest/pine.obj" }) File.WriteAllText(Path.Combine(Assets, path), "broken");
+        string[] groups = ["Asset 'house' (Assets/town/house.obj)", "Asset 'pine' (Assets/forest/pine.obj)"];
+        string[] Named(Action load) => [.. Assert.Throws<InvalidDataException>(load).Message.Split(Environment.NewLine)
+            .Select(line => line[..line.IndexOf(" failed to load.", StringComparison.Ordinal)])];
+        Assert.Equal(groups, Named(() => Game.Assets.LoadDirectory(Assets).LoadAllGroups()));
+        // The prefab in the town uses the rock. It is not broken itself, so nothing says so.
+        File.WriteAllText(Path.Combine(Assets, "props/rock.obj"), "broken");
+        File.WriteAllText(Path.Combine(Assets, "town/house.obj"), Triangle);
+        Assert.Equal(["Asset 'rock' (Assets/props/rock.obj)", groups[1]], Named(() => Game.Assets.LoadDirectory(Assets)));
+    }
+
+    [Fact]
     public async Task ProgressCancellationAndUnload()
     {
         WriteAssets();

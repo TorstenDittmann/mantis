@@ -20,6 +20,18 @@ public sealed partial class Assets
         catch (EndOfStreamException e) { throw new InvalidDataException("The PNG file ends too early.", e); }
     }
 
+    /// <summary>
+    /// The length of an embedded PNG without up to three zero bytes after its end. Exporters such as three.js align an
+    /// image to four bytes and count the padding as part of it.
+    /// </summary>
+    internal static int UnpaddedPng(ReadOnlySpan<byte> data)
+    {
+        int length = data.Length;
+        while (length > 0 && data.Length - length < 3 && data[length - 1] == 0) length--;
+        // The last chunk is always the same: no data, its name and their checksum.
+        return data[..length].EndsWith((ReadOnlySpan<byte>)[0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]) ? length : data.Length;
+    }
+
     private static Atlas DecodePng(Stream stream, int maxSize)
     {
         Span<byte> header = stackalloc byte[8];
