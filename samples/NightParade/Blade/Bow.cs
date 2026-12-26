@@ -81,7 +81,8 @@ internal sealed class Bow(ProjectGame game)
         if (Drawn > 0 && ((input.Pressed & Aim) != 0 || h.Dodging || h.Act != Act.Ready || Drawn > Gives)) { Drawn = 0; _let = true; }
         else if (held && !_let && h.Act == Act.Ready && !h.Dodging)
         {
-            if (Arrows == 0) { if ((input.Pressed & Fire) != 0) game.Tell("No arrows. Some stick where you shot them.", 90); }
+            // With an empty quiver and something close by the hand goes to the sword by itself.
+            if (Arrows == 0) { if ((input.Pressed & Fire) != 0) { game.Tell("No arrows. Some stick where you shot them.", 90); if (game.Rival is { Here: true } near && Far(near.Feet, h.Feet) < 9) { Change = 1; game.Cue("steel", h.Eyes, .5f); } } }
             else if (Since >= Nocks) { Drawn++; if (Drawn == 3) game.Cue("bow-draw", h.Eyes, 1); if (Drawn == Full) game.Cue("ready", h.Eyes, .5f); }
         }
         else if (!held && Drawn > 0) { if (Drawn >= 14) Loose(h); Drawn = 0; }
