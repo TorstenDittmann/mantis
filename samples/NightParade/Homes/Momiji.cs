@@ -75,7 +75,7 @@ internal static class Momiji
         {
             var guests = game.Running is Tale.Wake ? Tale.Wake.Of(game).Guests : []; string? who = null; for (int i = 0; i < Neighbours.Length && who == null; i++) { string id = Neighbours[(i + _seed) % Neighbours.Length]; if (Folk.People.Has(id) && !(id == "gonta" && Daily.Walks(game.Hour)) && !guests.Any(g => g.Id == id) && !game.Souls.Any(s => s.Here && s.Id == id)) who = id; }
             if (who == null) return; if (game.Voice != _voice) (_voice, _said) = (game.Voice, canvas.Time); var inside = -Vector3.Cross(_hinge, Vector3.UnitY); var feet = _gap + _hinge * .015f + inside * .30f; var ahead = Vector3.Normalize(canvas.Eye - feet with { Y = canvas.Eye.Y }); if (Vector3.Dot(ahead, -inside) < .5f) ahead = -inside;
-            Folk.People.Draw(canvas, new(who, feet, Vector3.Normalize(ahead - inside), canvas.Eye, false, game.VoiceTicks > 0 ? _voice : null, canvas.Time - _said, .10f));
+            Folk.People.Draw(canvas, new(who, feet, Vector3.Normalize(ahead - inside), canvas.Eye, false, game.VoiceTicks > 0 ? _voice : null, canvas.Time - _said, .10f, Idles: false));
         }
         public void Draw(Canvas canvas, ProjectGame game, bool lit, float glow)
         {

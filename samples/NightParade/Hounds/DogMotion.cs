@@ -124,7 +124,7 @@ internal struct DogPose
             case "glum": { float glance = Smooth(.45f, .85f, Sin(beat * .7f)); p.Heart = -.035f; p.Rise = -.08f; p.Neck = .22f + .28f * glance; p.Nose = -.34f + .30f * glance; p.Tilt = .10f * Sin(beat * .5f); p.Ears = .75f; p.Tail = .04f; p.Wag = 0; break; }
             case "grieves": p = Of("lie", t, own); p.Neck = .05f + .22f * Smooth(.8f, 1, Sin(beat * .45f)); p.Nose = -.16f; p.Ears = .7f; p.Tail = .10f; p.Wag = 0; break;
             case "listen": p.Neck = 1.12f; p.Nose = .04f; p.Tilt = .40f * Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.4f; p.Wag = 0; break;
-            case "fear": p.Heart = -.085f; p.Loin = .20f; p.Rump = .55f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
+            case "fear": p.Heart = -.080f; p.Loin = .16f; p.Rump = .42f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
             // A wolf carries its head no higher than its back, and its tail hangs. Nothing in it asks to be liked.
             case "wolf": p.Shut = .16f; p.Neck = .50f; p.Nose = -.04f; p.Tail = .10f; p.Wag = 0; p.Ears = -.25f; p.Heart = -.01f; break;
             case "wolf-sits": p = Of("sit", t, own); p.Shut = .16f; p.Neck = .98f; p.Tail = .12f; p.Wag = 0; p.Ears = -.3f; break;
@@ -308,7 +308,7 @@ internal sealed class DogMotion(int seed = 0)
         }
 
         // ---- The tail: a curl over the back whose pieces follow each other
-        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * -.30f : .74f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
+        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * .30f : .74f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
         for (int k = 0; k < TailCount; k++)
         {
             float goal = p.Wag * .34f * Sin(_wag - k * .40f) + curl * -.30f - _turn * .035f + p.Tail * .10f; _tailSpeed[k] += ((goal - _tail[k]) * (380 - k * 28) - _tailSpeed[k] * 17) / 60; _tail[k] += _tailSpeed[k] / 60; at_ += _tail[k] * (k == 0 ? 1.6f : .55f);
