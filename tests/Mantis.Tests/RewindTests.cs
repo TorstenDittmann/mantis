@@ -379,6 +379,122 @@ public sealed class RewindTests
         Assert.False(session.Step());
     }
 
+    [Fact]
+    public void SparseChangesAcrossVariableGapsRestoreEveryByte()
+    {
+        var random = new Random(349);
+        for (int length = 1; length < 4096; length += 13)
+        {
+            var original = new byte[length];
+            random.NextBytes(original);
+            var data = (byte[])original.Clone();
+            for (int j = 0; j < length / 80; j++) data[random.Next(length)] ^= 0xff;
+            byte[] delta = CheckpointDelta.Encode(original, data)!;
+            Assert.True(delta.Length < length);
+            var copy = new byte[length];
+            CheckpointDelta.Apply(original, delta, copy);
+            Assert.Equal(data, copy);
+        }
+    }
+
+    [Fact]
+    public void BlockDeltasHandleDeletedSlotsPartialTailsAndDenseFallback()
+    {
+        var basis = Enumerable.Repeat((byte)10, 259).ToArray();
+        byte[] current = (byte[])basis.Clone(), result = new byte[259];
+        current[32] = 0;
+        current[258] = 11;
+        var changes = CheckpointDelta.Encode(basis, current)!;
+        Assert.Equal(43, changes.Length);
+        CheckpointDelta.Apply(basis, changes, result);
+        Assert.Equal(current, result);
+        Assert.Empty(CheckpointDelta.Encode(basis, basis)!);
+        Assert.Null(CheckpointDelta.Encode(basis, new byte[259]));
+        Assert.Null(CheckpointDelta.Encode(basis, new byte[100]));
+        Assert.Throws<InvalidDataException>(() => CheckpointDelta.Apply(basis, changes[..^1], result));
+    }
+
+    // One mutable slot in a much larger table. Zero means empty, other values are generations.
+    private sealed class Table(int every, long budget = 1_000_000) : Game.Game, IDeltaRewindGame
+    {
+        public readonly byte[] Slots = new byte[1024];
+        public int Full, Deltas;
+        public override string Title => "Table";
+        public override bool IsComplete => false;
+        public override Replay<GameInput> Replay { get; } = new([]);
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
+        public override JsonObject State => new() { ["slot"] = Slots[0] };
+        protected override void OnReset() => Array.Clear(Slots);
+        protected override void OnTick(GameInput input) => Slots[0] = (byte)(Tick % 3);
+        public RewindSettings Rewinding => new() { Interval = 1, Seconds = 1, FullEvery = every, MaxBytes = budget };
+        public byte[] CaptureCheckpoint() { Full++; return Slots; }
+        public void RestoreCheckpoint(ReadOnlySpan<byte> data) => data.CopyTo(Slots);
+        public byte[]? CaptureDelta(ReadOnlySpan<byte> basis) => Tick == 41 ? null : [(byte)(Slots[0] ^ basis[0])];
+        public void RestoreDelta(ReadOnlySpan<byte> basis, ReadOnlySpan<byte> changes)
+        {
+            Deltas++;
+            basis.CopyTo(Slots);
+            Slots[0] ^= changes[0];
+        }
+        public void Direct(TimeControl time) { if (time.Input == GameInput.Use) time.Rewind(); }
+    }
+
+    [Fact]
+    public void DeltasSurviveBaseTickExpiryDeletionReuseAndBranchingWithinTheByteLimit()
+    {
+        var table = new Table(8);
+        var session = new GameSession(table);
+        var reference = new GameSession(new Table(1));
+        for (int i = 0; i < 93; i++)
+        {
+            session.Step(GameInput.None);
+            reference.Step(GameInput.None);
+        }
+        Assert.True(session.RewindBytes * 4 < reference.RewindBytes);
+        Assert.Equal(13, table.Full); // tick zero, 11 periodic and an explicit fallback
+        for (int i = 0; i < 60; i++)
+        {
+            session.Step(GameInput.Use);
+            reference.Step(GameInput.Use);
+            // The game stands at the later end of the tick being shown in reverse.
+            Assert.Equal(93 - i, table.Tick);
+            Assert.Equal(((Table)reference.Game).Slots, table.Slots);
+        }
+        Assert.True(table.Deltas > 45);
+        // Resuming commits the older endpoint (33), then simulates 34 on a new branch.
+        session.Step(GameInput.None);
+        reference.Step(GameInput.None);
+        Assert.Equal(34, table.Tick);
+        Assert.Equal(((Table)reference.Game).Slots, table.Slots);
+        for (int i = 0; i < 9; i++) session.Step(GameInput.None);
+        for (int i = 0; i < 8; i++) session.Step(GameInput.Use);
+        Assert.Equal(36, table.Tick);
+        Assert.Equal(0, table.Slots[0]);
+
+        // Room for the input ring and only one full snapshot plus a few deltas.
+        var tight = new Table(256, 1280);
+        var small = new GameSession(tight);
+        for (int i = 0; i < 120; i++)
+        {
+            small.Step(GameInput.None);
+            Assert.InRange(small.RewindBytes, 1024, 1280);
+        }
+        Assert.Equal(2, tight.Full); // Every surviving delta still holds its base, even after the tick is gone.
+        for (int i = 0; i < 8; i++)
+        {
+            small.Step(GameInput.Use);
+            Assert.Equal(tight.Tick % 3, tight.Slots[0]);
+        }
+        Assert.Equal(113, tight.Tick);
+
+        // Exactly one full snapshot and 61 input slots. Even a one-byte delta evicts its own base.
+        var single = new Table(256, 1024 + 61 * sizeof(int));
+        var fallback = new GameSession(single);
+        for (int i = 0; i < 10; i++) fallback.Step(GameInput.None);
+        Assert.Equal(11, single.Full);
+        Assert.Equal(0, single.TimeControl.Available);
+    }
+
     private sealed class Counter : Game.Game, IRewindableGame
     {
         public int Value;

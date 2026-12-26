@@ -27,8 +27,10 @@ public sealed class SoundRooms
 
     private readonly List<Room> _rooms = [];
     private readonly List<Portal> _portals = [];
+    // Index zero belongs to Outdoors. Keep each room's portals in their original insertion order.
+    private readonly List<List<int>> _exits = [[]];
     private readonly PriorityQueue<Way, (float, int)> _open = new();
-    private readonly List<Way> _ways = [];
+    private readonly List<(float Room, float Other)> _passed = [];
     private readonly List<float> _sides = [];
     private float _door = .4f, _wall = .25f, _corner = .95f;
 
@@ -50,6 +52,7 @@ public sealed class SoundRooms
         if (!(Physics3D.Finite(min) && Physics3D.Finite(max) && min.X < max.X && min.Y < max.Y && min.Z < max.Z))
             throw new ArgumentException("Expected finite bounds with min below max on every axis.");
         _rooms.Add(new(min, max));
+        _exits.Add([]);
         return _rooms.Count - 1;
     }
 
@@ -64,8 +67,12 @@ public sealed class SoundRooms
         if (room < Outdoors || room >= _rooms.Count) throw new ArgumentOutOfRangeException(nameof(room));
         if (other < Outdoors || other >= _rooms.Count) throw new ArgumentOutOfRangeException(nameof(other));
         if (room == other) throw new ArgumentException("A portal joins two different spaces.");
+        int id = _portals.Count;
         _portals.Add(new(center, halfSize, room, other, Share(open)));
-        return _portals.Count - 1;
+        _exits[room + 1].Add(id);
+        _exits[other + 1].Add(id);
+        _passed.Add(default);
+        return id;
     }
 
     /// <summary>How far a portal is open, from 0, shut, to 1.</summary>
@@ -95,16 +102,18 @@ public sealed class SoundRooms
 
         // Follow the ways in order of length. A way is worth keeping unless another one is shorter and passes as much.
         _open.Clear();
-        _ways.Clear();
+        var passed = CollectionsMarshal.AsSpan(_passed);
+        passed.Clear();
         int order = 0;
         Spread(noise.Position, from, 0, 1, 0);
         while (_open.TryDequeue(out var way, out _))
         {
-            bool beaten = false;
-            foreach (var other in _ways)
-                beaten |= other.Portal == way.Portal && other.Room == way.Room && other.Passed >= way.Passed && other.Length <= way.Length;
-            if (beaten) continue;
-            _ways.Add(way);
+            // Every step adds a nonnegative distance, so every earlier arrival was at least as short.
+            // A longer route is useful only if it passes more sound through this side of the portal.
+            ref var sides = ref passed[way.Portal];
+            ref float previous = ref (way.Room == _portals[way.Portal].Room ? ref sides.Room : ref sides.Other);
+            if (previous >= way.Passed) continue;
+            previous = way.Passed;
             if (way.Room == to)
             {
                 var heard = Heard(way.Length + Length(ear - way.At), way.Passed, 0, way.Portals, way.At);
@@ -116,10 +125,9 @@ public sealed class SoundRooms
 
         void Spread(Vector3 at, int room, float length, float passed, int portals)
         {
-            for (int i = 0; i < _portals.Count; i++)
+            foreach (int i in _exits[room + 1])
             {
                 ref readonly var portal = ref CollectionsMarshal.AsSpan(_portals)[i];
-                if (portal.Room != room && portal.Other != room) continue;
                 float through = passed * (_door + (_corner - _door) * portal.Open);
                 var point = portal.HalfSize == default ? portal.Center : Through(portal, at, ear);
                 float walked = length + Length(point - at);

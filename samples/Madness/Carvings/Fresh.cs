@@ -62,6 +62,7 @@ internal sealed class Fresh(int made = 3) : Place
     private static readonly ParticleEffect Trickle = new() { Capacity = 60, Rate = 16, Lifetime = new(.5f, 1.1f), Shape = ParticleShape.Box, ShapeSize = new(.02f, .02f, .55f), Direction = -Vector3.UnitY, Spread = .10f, Speed = new(.02f, .25f), Gravity = new(0, -2.6f, 0), Size = new(.004f, .011f), Opacity = new(.9f, .9f, .6f, 0), StartColor = new(.20f, .21f, .21f), EndColor = new(.20f, .21f, .21f), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Puff = new() { Capacity = 60, Bursts = [new(0, 46)], Lifetime = new(.7f, 2.4f), Shape = ParticleShape.Sphere, ShapeSize = new(.10f), Direction = -Vector3.UnitY, Spread = 1.4f, Speed = new(.05f, .45f), Gravity = new(0, -.35f, 0), Drag = 1.8f, Size = new(.05f, .16f), SizeCurve = new(.5f, 1, 1.5f, 2), Opacity = new(.20f, .15f, .07f, 0), StartColor = new(.12f, .125f, .125f), EndColor = new(.10f, .105f, .105f), Look = ParticleLook.Puff, SoftDistance = .1f };
     private ParticleEmitter? _falls, _puff; private int _rubbed;
+    public override void Every(Scene scene) { foreach (var batch in _drawn) scene.Batches.Add(new(batch.Mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = batch.Passes }); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (sight.Eye.Z > Middles[0] + 30 || sight.Eye.Z < Middles[2] - 45) return; foreach (var batch in _drawn) scene.Batches.Add(batch);

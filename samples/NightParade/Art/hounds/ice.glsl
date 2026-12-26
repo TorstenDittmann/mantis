@@ -1,7 +1,7 @@
-// The ice of a small lake: black where the wind has swept it, with white cracks that go down into it, strings of bubbles that froze on their way up, and snow lying in tongues.
+// The ice of a small lake: black where the wind has swept it, with a few broad white cracks, and snow lying in tongues.
 //   color R how far it is to the shore. UV: metres from the middle.
+//= HAND vec4(1.6, 4., .45, .06) HOLD .12
 //   instance: x y where it opens, z how far it has come from 0 to 1, w 1 when it is open
-float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 vec2 cell(vec2 p) { return vec2(hash21(p + 1.7), hash21(p + 9.2)); }
 // How far it is to the border between two plates.
 float seam(vec2 p) {
@@ -12,16 +12,14 @@ float seam(vec2 p) {
 // Which plate a point belongs to.
 vec2 plate(vec2 p) { vec2 o = floor(p), f = p - o, near = o; float best = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = vec2(x, y), d = k + cell(o + k) - f; float l = dot(d, d); if (l < best) { best = l; near = o + k; } } return near; }
 void surface(inout Surface s, SurfaceInput i) {
-    vec2 p = i.uv; vec3 v = i.view; float away = distance(i.position, cameraPosition()), fine = 1. - smoothstep(5., 18., away); vec2 under = -v.xz / max(v.y, .25);
-    vec3 n = vec3(0., 1., 0.); vec2 bend = p + .55 * vec2(noise2(p * 1.3), noise2(p * 1.3 + 9.)) + .10 * vec2(noise2(p * 7.), noise2(p * 7. + 5.));
-    // Old cracks, white sheets that lean into the depth.
-    float old = seam(bend * .23), leans = seam((bend + under * .05) * .23), w = max(fwidth(old) * .7, .0016), line = smoothstep(w * 2.2, 0., old) + .35 * smoothstep(.022, 0., leans) * fine; float hair = smoothstep(max(fwidth(old) * 2., .006), 0., seam(bend * .9 + 3.)) * step(.55, noise2(p * .5 + 20.)) * .45 * fine;
-    // Bubbles, one above the other.
-    float air = 0.; for (int k = 1; k < 4; k++) { vec2 q = (p + under * .035 * float(k)) * 5.5, o = floor(q); vec2 c = cell(o); float r = .10 + .22 * hash21(o + 4.4); if (hash21(o + 13.) > .80 && noise2(o * .17) > .5) air += smoothstep(r, r * .75, distance(q - o, .3 + .4 * c)) * (.55 - .13 * float(k)); }
-    float edge = smoothstep(.35, .02, i.color.r), milk = cloud(p * .7 + 11.); vec3 deep = mix(vec3(.010, .020, .026), vec3(.05, .085, .10), .35 * milk + .5 * edge);
-    float white = clamp(line * .8 + hair + air * fine, 0., 1.); vec3 c = mix(deep, vec3(.52, .62, .68), white); float rough = mix(.07 + .10 * milk, .35, white);
+    vec2 p = i.uv;
+    // Old cracks, broad in one place and lost in the next.
+    float torn = noise2(p * .5 + 20.), old = seam((p + .7 * vec2(noise2(p * 1.1), noise2(p * 1.1 + 9.))) * .23), w = max(fwidth(old) * .7, .0016), line = smoothstep(w * 2.2 + .016 * torn * torn, 0., old) * smoothstep(.12, .45, torn);
+    float edge = smoothstep(.35, .02, i.color.r), milk = noise2(p * .7 + 11.); vec3 deep = mix(vec3(.010, .020, .026), vec3(.05, .085, .10), .35 * milk + .5 * edge);
+    float white = clamp(line * .8, 0., 1.); vec3 c = mix(deep, vec3(.52, .62, .68), white); float rough = mix(.07 + .10 * milk, .35, white);
+    vec3 n = vec3(0., 1., 0.);
     // Where the wind has left it. It lies in long tongues, and all along the shore.
-    float drift = cloud(vec2(p.x * .22 + p.y * .10, p.y * .55 - p.x * .16) + 4.), grain = fine * (.075 * (noise2(p * 21.) - .5) + .11 * (1. - smoothstep(2., 8., away)) * (noise2(p * 83.) - .5)), snow = smoothstep(mix(.47, .505, fine), mix(.60, .565, fine), drift + .45 * edge + .05 * noise2(p * 9.) + grain);
+    float drift = .72 * noise2(vec2(p.x * .24 + p.y * .11, p.y * .60 - p.x * .17) + 4.) + .22 * noise2(p * .9 + 2.) + .06 * noise2(p * 3.1 + 7.), snow = smoothstep(.53, .57, drift + .45 * edge);
 
     // It opens: first lines that run out from under the feet, then rings, then water with plates in it.
     vec2 d = p - i.instance.xy; float r = length(d), come = i.instance.z, open = i.instance.w, a = atan(d.y, d.x);
@@ -37,5 +35,5 @@ void surface(inout Surface s, SurfaceInput i) {
         vec2 wave = vec2(noise2(q * 5. + i.time * .8) - .5, noise2(q * 5. - i.time * .7 + 8.) - .5); vec3 water = mix(vec3(.003, .006, .008), vec3(.20, .28, .32), floe);
         c = mix(c, water, in_); rough = mix(rough, mix(.03, .25, floe), in_); n = normalize(mix(n, vec3(wave.x * .35 * (1. - floe), 1., wave.y * .35 * (1. - floe)), in_)); snow *= 1. - max(in_, smoothstep(.55, .10, hole)); c = mix(c, vec3(.66, .75, .80), rim * .7);
     }
-    n = normalize(n + vec3(noise2(p * 2.) - .5, 0., noise2(p * 2. + 6.) - .5) * .035); s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.alpha = 1.; s.occlusion = 1.; s.specular = 1.; s.snow = snow; s.puddles = 0.;
+    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.alpha = 1.; s.occlusion = 1.; s.specular = 1.; s.snow = snow; s.puddles = 0.;
 }

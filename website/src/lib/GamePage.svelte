@@ -8,6 +8,7 @@
   name={scene.name}
   path={"games/" + scene.name}
   image={scene.poster}
+  clip={scene.clip}
   alt={scene.alt}
   computer={scene.computer}
 />

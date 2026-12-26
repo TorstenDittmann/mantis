@@ -59,7 +59,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         float cell = Finest * (1 << level), size = cell * Side; var mesh = Lean(new Mesh(Points(level, i, j, out float low, out float most), Order) { Shading = _look }, level, i, j); var corner = Corner(level, i, j);
         var (min, max) = (corner + new Vector3(0, low, 0), corner + new Vector3(size, most, size)); return new() { Low = min, High = max, Mesh = mesh, Batch = [new(mesh, [new(Matrix4x4.CreateTranslation(corner), new(cell, level == Levels - 1 ? 0 : 1, 0, 0))]) { Passes = RenderPass.Color, Id = "land", Bounds = new(min, max) }] };
     }
-    private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+    private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Work.Later(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
 
     // Build the next four squares that a complete picture for this eye still lacks. True when it lacks none.
     private bool Whole(Vector3 eye) { int before = _squares.Count; (_left, _loading) = (4, true); Choose(eye, false, null); _loading = false; return _squares.Count == before; }

@@ -22,7 +22,8 @@ internal sealed class ElderFlesh
     /// <param name="round">The last column meets the first one.</param>
     /// <param name="paint">The vertex color, from u, v and the point.</param>
     /// <param name="metres">How large the sheet is, for texture coordinates in metres.</param>
-    public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, Vector2 metres, bool flip = false)
+    /// <param name="outward">The normals, for a sheet that goes on in another one.</param>
+    public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, Vector2 metres, bool flip = false, Func<float, float, Vector3>? outward = null)
     {
         int wide = columns + 1, first = _vertices.Count; var at = new Vector3[wide * (rows + 1)];
         Parallel.For(0, rows + 1, r => { for (int c = 0; c <= columns; c++) at[r * wide + c] = point(round && c == columns ? 0 : c / (float)columns, r / (float)rows); });
@@ -33,6 +34,7 @@ internal sealed class ElderFlesh
             // At a pole all columns meet, and the ring next to it tells which way is out.
             if (across.LengthSquared() < 1e-12f) { int near = r == 0 ? 1 : rows - 1; across = at[near * wide + m] - at[near * wide + l]; }
             var normal = Vector3.Cross(across, along); normal = normal.LengthSquared() < 1e-20f ? Vector3.UnitY : Vector3.Normalize(normal); if (flip) normal = -normal;
+            if (outward != null) normal = outward(c / (float)columns, r / (float)rows);
             float u = c / (float)columns, v = r / (float)rows; var p = at[r * wide + c]; _vertices.Add(new(p, normal, paint(u, v, p), new(u * metres.X, v * metres.Y))); _weights.Add(Weigh(hold(round && c == columns ? 0 : u, v)));
         }
         if (rows > 1 && round) foreach (int r in (ReadOnlySpan<int>)[0, rows])
