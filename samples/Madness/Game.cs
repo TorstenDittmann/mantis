@@ -147,8 +147,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
-        Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here);
-        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) yield return scene; }
+        Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here); var all = new Swatches(); Scene? last = null;
+        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(last); }
         finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
     }
 
@@ -163,7 +163,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             var scene = game.Draw(is3D, aspect, 0, blend);
             // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
             if (scene.Atmosphere is { Clouds: null } air && world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
-            if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); }
+            if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); game._heaven.Every(scene, world); foreach (var place in world.Level.Places) place.Every(scene); }
             yield return scene; clock.Restart();
         }
     }
@@ -193,8 +193,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     private IEnumerable<Scene?> Rehearse(bool is3D, float aspect)
     {
-        var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter);
-        foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) yield return scene; }
+        var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter); var all = new Swatches(); Scene? last = null;
+        foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) { yield return scene; if (scene != null) all.Take(last = scene); } }
+        if (last != null) yield return all.Put(last);
         _rehearsed = (_world.Chapter.Number, _world.Chapter.Here); _world.Afresh(); _looked = _world.Level;
     }
 
@@ -228,7 +229,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         Studio.Passed?.Invoke("loading");
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null || _strays > .12f; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); Studio.Chase(_world); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null || _strays > .12f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight); Studio.Passed?.Invoke("the sky");
         if (ready && _world.Level.Ready)

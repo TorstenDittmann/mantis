@@ -194,6 +194,11 @@ internal abstract class Place
     public virtual IEnumerable<float> Load(World world) => [];
     /// <summary>Add this place to the picture, and its lamps to <see cref="Sight.Lights"/>. Skip what the eye cannot see.</summary>
     public virtual void Draw(Scene scene, World world, in Sight sight) { }
+    /// <summary>
+    /// Add one piece of everything that this place shows only now and then or only from close by, wherever it lies. Nobody sees this picture: the hosts build the
+    /// shaders for it behind the page, see <see cref="ProjectGame.Ahead"/>. Art/late.cs lists what is still missing.
+    /// </summary>
+    public virtual void Every(Scene scene) { }
 }
 
 /// <summary>A place out of plain boxes, for as long as nobody has built it.</summary>
