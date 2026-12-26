@@ -225,6 +225,7 @@ internal static class Layers
         // ---- The silk house. Work, quiet and steady, so that everybody notices when it stops.
         On("silk-reel", new Layer("reel_turn", .72f, 2.2f, 34) { Vary = .02f }); On("silk-worms", new Layer("silkworms", .9f, 2.2f, 13) { Vary = .05f });
         On("silk-feet", new Layer("silk_feet", 1, 6, 40) { Vary = .10f, Priority = 4 }); On("silk-lays", new Layer("thread_lays", .6f, 1, 8) { Vary = .10f }); On("silk-tightens", new Layer("thread_tightens", .95f, 2f, 18) { Vary = .06f, Priority = 3 });
+        On("go-stone", new Layer("wood_tap", .55f, 1.4f, 16) { Pitch = 1.7f, Vary = .05f }, new Layer("cup", .25f, 1.4f, 16) { Pitch = .8f, Vary = .05f }); On("paper-tears", new Layer("silk_opens", .8f, 1.6f, 22) { Pitch = 1.25f, Vary = .07f }, new Layer("paper", .9f, 1.6f, 20));
         On("silk-snaps", new Layer("thread_snaps", 1, 3, 40) { Priority = 4, Vary = .05f }); On("silk-opens", new Layer("silk_opens", .7f, 1.4f, 14) { Vary = .06f });
         On("silk-takes", new Layer("silk_takes", .9f, 2, 16) { Priority = 5, Hush = .8f }, new Layer("sub", .6f, 3, 20) { After = 2.1f, Dry = true }); On("silk-stops", new Layer("reel_stops", 1, 5, 40) { Priority = 4, Hush = .5f });
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
