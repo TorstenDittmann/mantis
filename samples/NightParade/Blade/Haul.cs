@@ -13,7 +13,7 @@ internal static class Haul
     private static readonly Lazy<Mesh[]> Box = new(() => { var m = new Maker(); Boat.Scoop(m); return m.Done(casts: false); });
     private static readonly Mesh Water = Solid.Sphere(1, 14, 8).With(new PbrMaterial(new(.105f, .135f, .140f, 1), 0, .06f)), Drop = Solid.Sphere(1, 8, 6).With(new PbrMaterial(new(.30f, .345f, .365f, 1), 0, .10f));
     /// <summary>Made behind the loading bar, see <see cref="Ready"/>.</summary>
-    public static void Make() { _ = Box.Value; Limbs.Around(default, -Vector3.UnitZ, Vector3.UnitY, Thick); Limbs.Around(default, -Vector3.UnitZ, Vector3.UnitY, .0125f); }
+    public static void Make() { _ = Box.Value; Limbs.Around(default, -Vector3.UnitZ, Vector3.UnitY, Thick); Limbs.Around(default, -Vector3.UnitZ, Vector3.UnitY, .0125f); Limbs.Around(default, -Vector3.UnitZ, Vector3.UnitY, .006f); }
     public static IEnumerable<Mesh> Meshes => [.. Box.Value, Water, Drop, Skiff.Twine];
 
     private static float Ease(float a, float b, float t) => Easing.Smooth(Math.Clamp((t - a) / (b - a), 0, 1));
@@ -49,6 +49,13 @@ internal static class Haul
             Vector3 left = Vector3.Transform(net.Left, back), right = Vector3.Transform(net.Right, back), goes = Vector3.Normalize(Vector3.TransformNormal(net.Way, back));
             if (Near(left)) { var (at, turn, curl) = Limbs.Around(Flip(left + low), Flip(goes), Flip(Vector3.Normalize(new(-.45f, .85f, .25f))), .022f); limbs.Hand = (at, turn, curl, 1); } if (Near(right)) { var (at, turn, curl) = Limbs.Around(right + low, goes, Vector3.Normalize(new(.45f, .85f, .25f)), .022f); limbs.Right = (at, turn, curl, 1); }
             if (!Near(left)) limbs.Hand = Down(-1); if (!Near(right)) limbs.Right = Down(1); return;
+        }
+        if (boat.Fishes(w, canvas) is { } line_)
+        {
+            // The left hand has the handle of the spool, and the line runs over the fingers of the right one.
+            Vector3 has = Vector3.Transform(line_.Line, back), axis = Vector3.Normalize(Vector3.TransformNormal(line_.Axis, back)), holds = Vector3.Transform(line_.Spool, back) - axis * .066f, goes = Vector3.Normalize(Vector3.TransformNormal(line_.Way, back));
+            if (Near(has)) { var (at, turn, curl) = Limbs.Around(has + low, goes, Vector3.Normalize(new(.45f, .85f, .25f)), .006f); limbs.Right = (at, turn, curl, 1); } else limbs.Right = Down(1);
+            if (Near(holds)) { var (at, turn, curl) = Limbs.Around(Flip(holds + low), Flip(axis), Flip(Vector3.Normalize(new(-.10f, .55f, .80f))), .0125f); limbs.Hand = (at, turn, curl, 1); } else limbs.Hand = Down(-1); return;
         }
         if (Near(end)) { var (at, turn, curl) = Limbs.Around(Flip(end + low), Flip(line), Flip(Vector3.Normalize(new(-.35f, .9f, .25f))), .024f); limbs.Hand = (at, turn, curl, 1); }
         if (Near(mid)) { var (at, turn, curl) = Limbs.Around(mid + low, line, Vector3.Normalize(new(.45f, .85f, .25f)), .025f); limbs.Right = (at, turn, curl, 1); }

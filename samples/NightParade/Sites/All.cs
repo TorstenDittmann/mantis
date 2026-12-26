@@ -24,7 +24,7 @@ internal static partial class All
         Ladle,
         Keel,
         Row,
-        DryStep, Net,
+        DryStep, Net, Line,
         LongRoads,
         MillHouse,
         Monastery,
@@ -41,7 +41,7 @@ internal static partial class All
         Salt,
         Smithy,
         Snare,
-        // Sled: the crevice stands, the sled in it does not yet.
+        Sled, Letters, Loot, Forgot,
         Grave,
         Monkeys,
         Stall,

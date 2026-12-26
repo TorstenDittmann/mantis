@@ -162,7 +162,7 @@ internal sealed class ParadePicture
 
     // ---------------------------------------------------------------- the umbrellas
 
-    private static readonly Lazy<Mesh[]> Kasa = new(() => { var m = new Maker(); Build(m); return m.Done(); });
+    private static readonly Lazy<Mesh[]> Kasa = new(() => { var m = new Maker(); Build(m, new(.36f, .032f, .018f), new(2.2f, 21, 27)); return m.Done(); }), Blue = new(() => { var m = new Maker(); Build(m, new(.045f, .085f, .165f), new(17, 8, 3)); return m.Done(); });
     private const int Ribs = 12; private const float Tip = 1.62f, Hem = .50f, Eyed = .43f;
     // It is half open: narrow above, a wide skirt below, and its top is bent like an old hat. The paper hangs in between few strong ribs, and the hem has seen better years.
     private static Vector3 Cloth(float a, float down, float off = 0)
@@ -170,11 +170,11 @@ internal sealed class ParadePicture
         float hangs = Abs(Sin(a * Ribs / 2)), r = (.030f + .41f * Pow(down, 1.35f)) * (1 - .17f * hangs * Min(1, down * 1.6f)) + off, tear = down > .9f ? .06f * hangs + .05f * Maker.Dice((int)(a / Tau * Ribs * 2), 4401) : 0; var (s, c) = SinCos(a); float bent = .15f * Pow(1 - down, 2.4f); return new(s * r + bent, Tip - (Tip - Hem) * down + tear - .25f * bent, c * r - .4f * bent);
     }
     private static Vector3 Plane(float a, float side) { float f = a / Tau * Ribs; f -= Floor(f); var (s, c) = SinCos(a + .75f * (.5f - f)); return Vector3.Normalize(new Vector3(s, .38f, c)) * side; }
-    private static void Build(Maker m)
+    private static void Build(Maker m, Vector3 oiled, Vector3 band)
     {
-        var oiled = new Vector3(.36f, .032f, .018f); static float Old(float a, float d) => .72f + .28f * Maker.Dice((int)(a * 7) * 31 + (int)(d * 9), 4402);
-        // Red, a broad band of white, and red again, each with a clear edge.
-        foreach (var (from, to, dye) in ((float, float, Vector3)[])[(0, .70f, Vector3.One), (.70f, .87f, new(2.2f, 21, 27)), (.87f, 1, new(.75f))])
+        static float Old(float a, float d) => .72f + .28f * Maker.Dice((int)(a * 7) * 31 + (int)(d * 9), 4402);
+        // One dye, a broad band of white, and the dye again, each with a clear edge.
+        foreach (var (from, to, dye) in ((float, float, Vector3)[])[(0, .70f, Vector3.One), (.70f, .87f, band), (.87f, 1, new(.75f))])
             m.Sheet(Looks.Paper, (u, v) => Cloth(u * Tau, float.Lerp(from, to, v)), Ribs * 6, from == 0 ? 9 : 2, Vector3.UnitY, (u, v) => new(u * 1.6f, float.Lerp(from, to, v)), (u, v) => new(oiled * Old(u * Tau, float.Lerp(from, to, v)) * dye, 1), (u, _, _) => Plane(u * Tau, 1));
         m.Sheet(Looks.Paper, (u, v) => Cloth((1 - u) * Tau, v, -.006f), Ribs * 4, 6, -Vector3.UnitY, (u, v) => new(u * 1.6f, v), (_, _) => new(.18f, .10f, .06f, 1), (u, _, _) => Plane((1 - u) * Tau, -1));
         for (int i = 0; i < Ribs; i++) { float a = i * Tau / Ribs; m.Tube(Looks.Cane, [Cloth(a, .02f, .003f), Cloth(a, .35f, .004f), Cloth(a, .7f, .004f), Cloth(a, 1.05f, .003f)], t => .006f + .006f * t, new(.55f, .42f, .26f), 5); }
@@ -197,15 +197,23 @@ internal sealed class ParadePicture
         return new(to, from.Indices) { Material = new PbrMaterial(Vector4.One, 0, .12f) };
     }
 
-    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls, float fell = 0)
+    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls, float fell = 0, bool shoe = true)
     {
         // It bends its knee before it jumps, and the paper opens a little while it falls. When all the others stand it has to keep its balance.
         float t = canvas.Time, press = lifts < .02f ? 1 : 1 + .10f * lifts, wide = 1 / Sqrt(press) + .12f * lifts, still = 1 - Math.Clamp(lifts * 8, 0, 1), turn = Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead);
         var lean = Matrix4x4.CreateRotationX(.10f + .55f * bows + .05f * still * Sin(t * 1.9f + a.Seed)) * Matrix4x4.CreateRotationZ(.07f * still * Sin(t * 1.3f + a.Seed * 2)); var place = Matrix4x4.CreateScale(wide, press, wide) * lean * Matrix4x4.CreateRotationX(1.42f * fell) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + new Vector3(0, lifts + .20f * fell, 0)); kasa.Add(new(place, Vector4.One));
-        canvas.Scene.Batches.Add(new(Geta.Mesh, [new(Matrix4x4.CreateScale(1.35f, 1, 1.28f) * Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation(0, .0f, .055f) * place, new(0, .4f, 0, 0))]) { Passes = RenderPass.Both });
+        if (shoe) canvas.Scene.Batches.Add(new(Geta.Mesh, [new(Matrix4x4.CreateScale(1.35f, 1, 1.28f) * Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation(0, .0f, .055f) * place, new(0, .4f, 0, 0))]) { Passes = RenderPass.Both });
         var at = Cloth(0, Eyed, -.045f); Matrix4x4.Invert(place, out var back); var to = Vector3.Transform(canvas.Eye, back) - at; var gaze = looks > .1f ? Vector3.Normalize(to) : new Vector3(.12f * Sin(t * .8f + a.Seed), -.1f, 1); float left = Math.Clamp(Atan2(gaze.X, gaze.Z), -.6f, .6f), high = Math.Clamp(gaze.Y, -.5f, .5f);
         float blink = 1; float w = (t + a.Seed * 1.7f) % 4.7f; if (w < .16f || fell > .5f) blink = .12f; balls.Add(new(Matrix4x4.CreateScale(.110f, .110f * blink, .100f) * Matrix4x4.CreateRotationX(-high) * Matrix4x4.CreateRotationY(left) * Matrix4x4.CreateTranslation(at) * place, Vector4.One));
     }
+
+    /// <summary>One by itself, in blue: where it stands, how high it is in its jump, and whether it still has its sandal. Its shape is made beside the game.</summary>
+    internal static void Alone(Canvas canvas, Vector3 feet, Vector3 ahead, float looks, float lifts, float bows, bool shoe)
+    {
+        if (!Blue.IsValueCreated && MantisProject.Show.Stage == null) return; var kasa = new List<Instance>(); var balls = new List<Instance>(); Umbrella(canvas, new Parade.Walker(Parade.Kind.Kasa, 0, 0, 5) { Ahead = ahead }, feet, looks, lifts, bows, kasa, balls, 0, shoe); int k = 0;
+        foreach (var mesh in Blue.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "blue-kasa" + k++ }); canvas.Scene.Batches.Add(new(Eye, [.. balls]));
+    }
+    internal static void MakeBlue() => _ = Blue.Value;
 
     /// <summary>For the turntable: "show:kasa".</summary>
     public static void Shows()
