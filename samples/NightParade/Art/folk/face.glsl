@@ -1,6 +1,6 @@
 // A face of our own, see Skin.cs. The facts hold the slope along both ways of the picture, and the roughness. The vertex's red says how open a place is, green how
 // thickly hair grows there. The fourth number of the flesh says how many years the sun has had. The instance says what the hour has done to it: how dry it is (1 is
-// out of the rain), how much of the sweat is wiped off (1 is all of it), and what lies on it from the work, see Likeness.Trade: 1 is nothing, 2 soot, 3 flour, 4 the dust of the road, 5 freckles,
+// out of the rain), how much of the sweat is wiped off (1 is all of it), and what lies on it from the work, see Likeness.Trade: 1 is nothing, 2 soot, 3 flour, 4 the dust of the road, 5 freckles, 6 a mole that nobody else has,
 // and behind the point a number of its own.
 
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
@@ -32,6 +32,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
     float corner = smoothstep(.016, .004, abs(uv.y - .711));
     open = max(open, .7 * max(corner, smoothstep(.705, .725, uv.y)));
+    // The dip above the lips is shallow, and what the bake takes for a hole there is only the shade of the nose.
+    { vec2 dip = vec2((uv.x - .5) * 367., (.362 - uv.y) * 320. + 59.5); dip.x = exp(-(dip.x * dip.x / 40. + dip.y * dip.y / 14.)); open = max(open, .85 * dip.x); color *= mix(vec3(1.), vec3(1.42, 1.06, .84), dip.x); }
     color *= look.rgb;
     // The neck ends in the collar bones without a line: its last centimetre takes on the colour of the throat below.
     color = mix(color, flesh.rgb, smoothstep(.785, .838, uv.y + .02 * (noise2(uv * 900.) - .5)));
@@ -42,18 +44,23 @@ void surface(inout Surface s, SurfaceInput i) {
     float cheek = exp(-((mm.x - 35.) * (mm.x - 35.) / 420. + (mm.y + 31.) * (mm.y + 31.) / 330.));
     float brow = smoothstep(17., 34., mm.y) * smoothstep(66., 40., mm.x), jaw = smoothstep(-58., -88., mm.y);
     float lips = exp(-pow(mm.x / 27., 4.) - pow((mm.y + 66.) / 10., 4.)), ear = smoothstep(96., 106., mm.x) * smoothstep(-52., -36., mm.y) * smoothstep(26., 12., mm.y);
+    open = max(open, .17 * lips); // lips that touch are never quite black between them
     float lid = exp(-pow(length(vec2((mm.x - 30.5) / 17., (mm.y - 1.) / 9.)), 4.)), temple = smoothstep(38., 54., mm.x) * smoothstep(-14., 6., mm.y);
     float bare = (1. - lips) * (1. - .85 * lid) * (1. - hair);
 
+    // Who works with coal, flour or earth is never quite clean, and others are.
+    float clean = trade > 1.5 && trade < 4.5 ? 1. : .45;
     // No two places have the same colour. Blood comes and goes under it, and where the bone is near it is yellow.
     float broad = noise2(uv * vec2(19., 17.) + own) - .5, patch_ = cloud(uv * vec2(56., 49.) + own) - .5, fine = noise2(uv * vec2(190., 166.) + 9.) - .5;
-    color *= 1. + (.12 * patch_ + .09 * fine) * (.45 + .55 * years) * bare;
-    color *= mix(vec3(1.), vec3(1.08, .945, .90), bare * clamp(1.5 * patch_ + .9 * broad, -.25, 1.));
+    color *= 1. + clean * (.12 * patch_ + .09 * fine) * (.45 + .55 * years) * bare;
+    color *= mix(vec3(1.), vec3(1.08, .945, .90), clean * bare * clamp(1.5 * patch_ + .9 * broad, -.25, 1.));
     color *= mix(vec3(1.), vec3(1.035, 1.03, .93), .8 * brow);
     color *= mix(vec3(1.), vec3(1.02, 1.035, .90), cheek * bare);
     color *= mix(vec3(1.), vec3(.95, .99, .98), .7 * jaw * bare);
     // Only where it is thin is a face red: the nose with its wings, and the ears.
     color *= mix(vec3(1.), vec3(1.15, .75, .68), clamp((.40 * nose * (.6 + 1.1 * (patch_ + .5)) + .12 * cheek + .50 * ear) * (.55 + .45 * years), 0., 1.) * (1. - lips));
+    // Under the cheekbone the light comes back from the face itself, and the shade there is warm.
+    color *= mix(vec3(1.), vec3(1.14, 1.02, .92), bare * exp(-pow((mm.x - 36.) / 22., 2.) - pow((mm.y + 20.) / 15., 2.)));
     color.b *= .97; // much of the light in the open is blue, and skin takes most of it in
     // The throat lies in the shadow of the chin, where skin looks more orange than it is.
     color *= mix(vec3(1.), vec3(.99, 1.06, 1.09), smoothstep(.66, .74, uv.y));
@@ -70,7 +77,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(vec3(1.), vec3(.74, .60, .48), .8 * freckled * step(.45, freck.w) * smoothstep(.10 + .20 * freck.w, .05, freck.z + ragged * .6));
     // A mole that nobody else has.
     vec2 at = vec2((uv.x - .5) * 367., mm.y) - vec2(mix(-1., 1., step(.5, fract(own * 3.7))) * mix(15., 44., fract(own * 7.3)), mix(-14., -56., fract(own * 5.1)));
-    float mole = smoothstep(1.5, .8, length(at) + ragged * 2.) * step(.05, fract(own * 2.9));
+    float mole = smoothstep(1.5, .8, length(at) + ragged * 2.) * step(5.5, trade);
     color = mix(color, vec3(.095, .045, .028), .82 * mole);
 
     // The head below the hair is dark with roots.
@@ -84,7 +91,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // From two metres on nobody has single hairs in the brows any more, and there they are painted, on the same bow as in Mane.Bristles.
     float off_ = smoothstep(1.6, 2.1, distance(i.position, cameraPosition()));
     if (off_ > 0.) {
-        float t = (mm.x - 14.5) / 32.5, bow = (mm.y - 14.4 - 5.2 * sin(clamp(t, 0., 1.) * 2.25) + 2.5 * t) / mix(4., 1.8, clamp(t, 0., 1.));
+        float t = (mm.x - 14.5) / 32.5, bow = (mm.y - 12.8 - 7. * sin(clamp(t, 0., 1.) * 2.1) + 2. * t) / mix(4., 1.8, clamp(t, 0., 1.));
         color = mix(color, scalp.w > .9 ? scalp.rgb * .8 : vec3(.045, .032, .025), .78 * (1. - .35 * years) * off_ * smoothstep(-.1, .14, t) * smoothstep(1.04, .72, t) * exp(-bow * bow * 1.3));
     }
 
@@ -139,18 +146,18 @@ void surface(inout Surface s, SurfaceInput i) {
         }
         // The way of a drop goes down the face, never quite straight.
         float way = uv.x * 31. + own + .55 * noise2(vec2(uv.x * 26., uv.y * 17.)) + .12 * noise2(uv * vec2(80., 90.)), lane = floor(way), across = fract(way) - .5;
-        float runs = step(1. - .62 * max(rain, .5 * wet), hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.)));
+        float runs = step(1. - .62 * max(rain, .5 * wet), hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.))) * smoothstep(.08, .4, wet);
         relief += vec2(-across * 7.5 * runs, 0.) * near; film = max(film, runs);
         color *= 1. + runs * (.24 * smoothstep(-.02, .06, across) - .13) * near;
         rough = mix(mix(rough, .34, .7 * wet), .10 + .16 * (1. - rain), .9 * film); color *= mix(vec3(1.), vec3(.86, .82, .80), wet);
     }
     // Whoever stands under a wide sky is used to its blue, and sees skin that lies towards it as skin.
-    color *= mix(vec3(1.), vec3(1.08, .97, .88), clamp(i.normal.y * 1.6 + .25, 0., 1.) * (1. - hair));
+    color *= mix(vec3(1.), vec3(1.20, 1.0, .82), clamp(i.normal.y * 1.6 + .25, 0., 1.) * (1. - hair));
     // In the collar there is little light.
     color *= mix(1., .74, smoothstep(.735, .84, uv.y));
     s.normal = bent(i.normal, i.position, uv, (shape.rg - .5) * 2. * look.w * (1. - corner) * 1.15 * (1. - .5 * film) + relief);
     // Deep in the folds light has been red several times.
-    s.baseColor = color * mix(vec3(.84, .71, .65), vec3(1.), smoothstep(.0, .75, open)) * mix(.06, 1., smoothstep(.02, .30, open));
+    s.baseColor = color * mix(vec3(.84, .71, .65), vec3(1.), smoothstep(.0, .75, open)) * mix(mix(vec3(.06), vec3(.42, .15, .11), lips), vec3(1.), smoothstep(.02, .30, open)); // where lips meet the shade is their own colour
     s.roughness = clamp(rough + hair * .2, .12, 1.);
     // Red goes far below the skin and blue does not, so the edge of a shade is warm. Where there is only gristle it goes through.
     s.scatter = mix(vec3(.44, .17, .10), vec3(.62, .20, .11), clamp(nose + ear, 0., 1.));
