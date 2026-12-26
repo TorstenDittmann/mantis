@@ -28,7 +28,7 @@ internal static class Tokowa
     ]);
     internal static Dwelling[] Village => Made.Value;
     private static readonly Lazy<Dwelling.Row> Row = new(() => new("all", Village));
-    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through }, Place.At + new Vector3(x, 0, z), turn, Dressed);
+    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through, Sturdy = true, Old = true }, Place.At + new Vector3(x, 0, z), turn, Dressed);
 
     /// <summary>What stands before a house here: things in rows, by size, each at the place where it stood yesterday.</summary>
     private static void Dressed(Townhouse h, Maker shell, Maker fine)
@@ -82,11 +82,11 @@ internal static class Tokowa
     /// <summary>Beside the door of the headman somebody has taken the plane to the post, from the knee to the height of a child of ten.</summary>
     private static void Marks(Townhouse h, Maker m)
     {
-        float px = -h.X + 2 * Townhouse.Ken; m.Sheet(Looks.Clean, (u, v) => new(px + (u - .5f) * .118f * (1 - .4f * Pow(Abs(v * 2 - 1), 8)), .42f + .88f * v, h.Z + .0685f + .0025f - .003f * Sin(v * PI)), 6, 40, Vector3.UnitZ, (u, v) => new(v * .9f, u * .12f), (_, v) => new(new Vector3(1.25f, 1.0f, .74f) * (.92f + .10f * Sin(v * 60)), 1));
+        m.Sheet(Looks.Clean, (u, v) => h.Face(2, .42f + .88f * v) + new Vector3((u - .5f) * .118f * (1 - .4f * Pow(Abs(v * 2 - 1), 8)), 0, .0010f - .003f * Sin(v * PI)), 6, 40, Vector3.UnitZ, (u, v) => new(v * .9f, u * .12f), (_, v) => new(new Vector3(1.25f, 1.0f, .74f) * (.92f + .10f * Sin(v * 60)), 1));
         // Where the knife had gone too deep one still sees a line. There are nine, and the last is no higher than the others would have grown.
-        for (int i = 0; i < 9; i++) { float y = .58f + i * .072f + .014f * Dice(i + 400), w = .030f + .030f * Dice(i + 420); m.Box(Looks.Dark, new(w, .0022f, .0012f), new Vector3(px - .054f + w / 2, y, h.Z + .0695f), null, .0002f); }
+        for (int i = 0; i < 9; i++) { float y = .58f + i * .072f + .014f * Dice(i + 400), w = .030f + .030f * Dice(i + 420); m.Box(Looks.Dark, new(w, .0022f, .0012f), h.Face(2, y) + new Vector3(-.054f + w / 2, 0, .0010f), null, .0002f); }
     }
-    public static Vector3 Post => Village[3].At.On(-Village[3].House.X + 2 * Townhouse.Ken, .95f, Village[3].House.Z + .08f);
+    public static Vector3 Post => Village[3].At.On(Village[3].House.Face(2, .95f).X, .95f, Village[3].House.Face(2, .95f).Z);
 
     // ---------------------------------------------------------------- the ground and the small things
 
@@ -181,7 +181,7 @@ internal static class Tokowa
         for (int i = 0; i < near.Length; i++) Add(near[i], "yard" + i, RenderPass.Color); Add(casts, "casts", RenderPass.Shadow, 0b0011); if (far < 75) for (int i = 0; i < fine.Length; i++) Add(fine[i], "fine" + i, RenderPass.Color);
         Yard.Bowls.Draw(canvas, Yard.BowlsAt); Yard.Boards.Draw(canvas, Yard.BenchAt); if (!killed) Yard.Wash.Draw(canvas, Yard.WashAt(t), moves: true); Cords.Draw(canvas); if (far < 90) Yard.Baskets(canvas);
         // Beside every door a mirror that shows its back.
-        for (int i = 0; i < Village.Length; i++) { var h = Village[i]; int bay = Array.IndexOf(h.House.Front, Door); var at = h.At.On(-h.House.X + bay * Townhouse.Ken, 1.62f, h.House.Z + .074f); if (Vector3.Distance(canvas.Eye, at) < 26) Glass.Charm.Draw(canvas, Matrix4x4.CreateRotationY(h.At.Turn) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); }
+        for (int i = 0; i < Village.Length; i++) { var h = Village[i]; int bay = Array.IndexOf(h.House.Front, Door); var nail = h.House.Face(bay, 1.62f); var at = h.At.On(nail.X, nail.Y, nail.Z + .004f); if (Vector3.Distance(canvas.Eye, at) < 26) Glass.Charm.Draw(canvas, Matrix4x4.CreateRotationY(h.At.Turn) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); }
         Lights(canvas, lit, glow); People_(canvas, w); if (far < 90) Glass.Draw(canvas, w, lit, glow);
     }
 

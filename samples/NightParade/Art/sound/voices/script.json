@@ -550,6 +550,18 @@
   "how": "serious, exact, looking at the sea"
  },
  {
+  "id": "4b62be05",
+  "who": "isa",
+  "says": "It is full. Then she has read the star. Close the eighth for me, the needle is still in it.",
+  "text": "“It is full,” says Isa, and shuts it again with her thumb. “Then she has read the star. Close the eighth for me, the needle is still in it.”"
+ },
+ {
+  "id": "726b284b",
+  "who": "isa",
+  "says": "Put it down. And now tell me what I gave you to eat on the first evening.",
+  "text": "“Put it down,” says Isa, from behind the table. “And now tell me what I gave you to eat on the first evening.”"
+ },
+ {
   "id": "dc4c8552",
   "who": "kasaji",
   "says": "There. There it is.",
@@ -2820,6 +2832,124 @@
   "text": "A robe for the dead. The tag says “hunter”. Somebody is drawing the threads out of it again."
  },
  {
+  "id": "234314bf",
+  "who": "hunter",
+  "says": "Hello!",
+  "text": "“Hello!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "fda93971",
+  "who": "well",
+  "says": "Hello. Yachi Maru.",
+  "text": "“Hello,” says the well. “Yachi Maru.”",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "2d3b9e3f",
+  "who": "hunter",
+  "says": "Is anybody there?",
+  "text": "“Is anybody there?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a53ed5a7",
+  "who": "well",
+  "says": "Is anybody there. Yachi Maru.",
+  "text": "“Is anybody there,” says the well. “Yachi Maru.”",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "5a82c666",
+  "who": "hunter",
+  "says": "Who is Yachi Maru?",
+  "text": "“Who is Yachi Maru?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a87f7b45",
+  "who": "well",
+  "says": "Who is Yachi.",
+  "text": "“Who is Yachi,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "402c75ac",
+  "who": "hunter",
+  "says": "Are you cold down there?",
+  "text": "“Are you cold down there?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "560f8326",
+  "who": "well",
+  "says": "Are you cold down.",
+  "text": "“Are you cold down,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "28dc9a66",
+  "who": "hunter",
+  "says": "Stay where you are!",
+  "text": "“Stay where you are!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a7992946",
+  "who": "well",
+  "says": "Stay where you.",
+  "text": "“Stay where you,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "d3834073",
+  "who": "hunter",
+  "says": "Come up to me!",
+  "text": "“Come up to me!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "1b0931ab",
+  "who": "well",
+  "says": "Come up to.",
+  "text": "“Come up to,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "f9f84f68",
+  "who": "hunter",
+  "says": "I will not help you",
+  "text": "“I will not help you”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "665b7836",
+  "who": "well",
+  "says": "I will not help.",
+  "text": "“I will not help,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "b9719216",
+  "who": "hunter",
+  "says": "Do not let go now!",
+  "text": "“Do not let go now!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "22ba60c0",
+  "who": "well",
+  "says": "Do not let go.",
+  "text": "“Do not let go,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "9c2f7a3f",
+  "who": "-",
+  "says": "… Yachi Maru.",
+  "text": "“… Yachi Maru.”\\nA well, after your own voice"
+ },
+ {
   "id": "9869536c",
   "who": "oyuki",
   "says": "Sit. One does not ask at a fire who made it.",
@@ -3321,6 +3451,12 @@
   "text": "“They need water,” says the headman. “Somebody has to pay for the jug as well.”"
  },
  {
+  "id": "59836c54",
+  "who": "-",
+  "says": "A hundred to the water, a hundred home. I have counted them for you.",
+  "text": "“A hundred to the water, a hundred home. I have counted them for you.”\\nA charm lies in the paper."
+ },
+ {
   "id": "dafd3aef",
   "who": "kuzuha",
   "says": "You have come far up.",
@@ -3425,6 +3561,36 @@
   "who": "-",
   "says": "Come home before the snow. Nobody needs the pelt.",
   "text": "The wet has opened it. “Come home before the snow. Nobody needs the pelt.”"
+ },
+ {
+  "id": "374bfe4e",
+  "who": "-",
+  "says": "… always right.\\n… never once swept the yard.",
+  "text": "“… always right.\\n… never once swept the yard.”\\nThe torn edge fits the one in the monastery."
+ },
+ {
+  "id": "a9bf0c62",
+  "who": "-",
+  "says": "… always right.\\n… never once swept the yard.",
+  "text": "Half a paper, torn from top to bottom.\\n“… always right.\\n… never once swept the yard.”"
+ },
+ {
+  "id": "a41d6458",
+  "who": "-",
+  "says": "He is …\\nHe has …",
+  "text": "“He is …\\nHe has …”\\nThe right half has been torn off."
+ },
+ {
+  "id": "8b5eab64",
+  "who": "-",
+  "says": "He is always right.\\nHe has never once swept the yard.",
+  "text": "“He is always right.\\nHe has never once swept the yard.”"
+ },
+ {
+  "id": "39814d26",
+  "who": "-",
+  "says": "He is always right.\\nHe has never once swept the yard.",
+  "text": "“He is always right.\\nHe has never once swept the yard.”\\nNine brooms stop. Then they go on, a little faster."
  },
  {
   "id": "32d55a26",
