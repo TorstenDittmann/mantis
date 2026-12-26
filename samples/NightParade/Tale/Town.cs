@@ -48,15 +48,16 @@ internal static class Town
     {
         if (w.Running is Wake || Far(w.Hunter.Feet, Wake.On(5, 0)) > 50) yield break;
         foreach (var (x, up, text) in Strips) if (!Bride.Waits(w) || !text.Contains("Jinbei")) yield return new("board." + text.Length, Board(x, up), "Read", g => { g.Tell(text, 230); g.Cue("paper", Board(), .3f); }) { Reach = 2.2f };
-        if (w.Fact("hunt.mill") is "" or "asked" && w.Fact("mill.terms") == "")
+        if (Again.Paper(w)) yield return new("again.paper", Board(-.16f, 1.62f), "Read", g => { g.Tell(Again.Text, 260); g.Cue("paper", Board(), .3f); }) { Reach = 2.2f };
+        if (!Quiet.Here(w) && w.Fact("hunt.mill") is "" or "asked" && w.Fact("mill.terms") == "")
         {
             // The same paper, and two ways to take it. The price hangs on one word.
             yield return new("board.mill", Board(0, 1.50f), "Take it: “The mill pond. Dead, forty mon.”", g => { g.Facts["mill.terms"] = "dead"; g.Cue("paper", Board(), .9f); g.Tell("The same nail as in all the others.", 240); }) { Reach = 2.2f };
             yield return new("board.word", Board(.02f, 1.12f), "Strike out “dead”, write “quiet”", g => { g.Facts["mill.terms"] = "quiet"; g.Cue("brush", Board(), .9f); g.Tell("Behind you somebody reads along. “For quiet he pays twenty,” says the woman with the jug.", 260); }) { Reach = 2.2f };
         }
         // It hangs there as soon as the contract with the id "otama" can be played.
-        if (w.Fact("otama") == "" && Hunt.Of("otama") != null) yield return new("board.face", Board(-.10f, 1.80f), "Take it: “A face at the windows. Thirty mon for a name.”", g => { g.Facts["otama"] = "asked"; g.Cue("paper", Board(), .9f); }) { Reach = 2.2f };
-        foreach (var p in Papers) if (p.Hangs(w)) yield return new("board." + p.Id, Board(p.X, p.Up), p.Text, g => { g.Facts["paper." + p.Id] = "1"; if (p.Id == "orchard") g.Facts["orchard.asked"] = "1"; g.Cue("paper", Board(), .9f); g.Tell(p.Says, 320); Heard.Tell(g, p.Place, p.Note); }) { Reach = 2.2f };
+        if (!Quiet.Here(w) && w.Fact("otama") == "" && Hunt.Of("otama") != null) yield return new("board.face", Board(-.10f, 1.80f), "Take it: “A face at the windows. Thirty mon for a name.”", g => { g.Facts["otama"] = "asked"; g.Cue("paper", Board(), .9f); }) { Reach = 2.2f };
+        foreach (var p in Papers) if (!Quiet.Here(w) && p.Hangs(w)) yield return new("board." + p.Id, Board(p.X, p.Up), p.Text, g => { g.Facts["paper." + p.Id] = "1"; if (p.Id == "orchard") g.Facts["orchard.asked"] = "1"; g.Cue("paper", Board(), .9f); g.Tell(p.Says, 320); Heard.Tell(g, p.Place, p.Note); }) { Reach = 2.2f };
         if (w.Fact("ground") == "" && w.Hour is > 5.5f and < 20) yield return new("smith.grind", Ground.On(Smith, .7f), Mon(w) >= 30 ? "Have the blade ground, thirty mon" : "The stone is wet. It costs thirty mon", g =>
         {
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
@@ -191,7 +192,7 @@ internal static class TownPicture
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
-        if (Bride.Waits(w) && w.Fact("ape.terms") == "") Hang(-.16f, 1.62f, .04f, "水車"); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Hang(.02f, 1.36f, .03f, "水車"); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Hang(.22f, 1.40f, -.05f, "");
+        if (Bride.Waits(w) && w.Fact("ape.terms") == "" || Again.Paper(w)) Hang(-.16f, 1.62f, .04f, "水車"); if (Quiet.Here(w)) return; if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Hang(.02f, 1.36f, .03f, "水車"); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Hang(.22f, 1.40f, -.05f, "");
         foreach (var p in Town.Papers) if (p.Hangs(w)) Hang(p.X, p.Up, p.Lean, p.Signs);
         void Hang(float x, float up, float lean, string signs)
         {

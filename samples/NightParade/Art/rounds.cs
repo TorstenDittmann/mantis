@@ -986,6 +986,40 @@ if (args is ["parade", "after"])
     Ask("after the street two houses are empty", w.Souls.Where(s => s.Id is "kichi" or "jinbei").All(s => !s.Here) && w.Souls.First(s => s.Id == "genzo").Here && !MantisProject.Homes.Momiji.Mourns(w)); said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} have heard them eat", said.Count > 6 && said.Distinct().Count() == said.Count);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "quiet"])
+{
+    // The island after the second ending: children stay out by night, nobody waits beside a road, the dog barks once, and a litter stands in the street although nobody is left who could come for it.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    const string Before = "parade.end=dark+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled+mill.night=1+hunt.roads=none+oyuki.home=suma";
+    ProjectGame At(System.Numerics.Vector3 at, string more, float hour) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X},{at.Z},0:{Before}{more}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    var w = At(MantisProject.Tale.Wake.On(14, 2), "", 8); var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} say something of their own", said.Count > 9 && said.Distinct().Count() == said.Count);
+    w = At(MantisProject.Tale.Wake.On(8, 1), "+after.days=1+again.end=open", 22.5f); Ask("three children are out by night" + string.Join(" ", w.Souls.Select(s => $" {s.Id}:{s.Here}")), w.Souls.Where(s => s.Id is "kichi" or "chiyo" or "suzu").All(s => s.Here)); var from = w.Souls.First(s => s.Id == "kichi").Feet; for (int i = 0; i < 400; i++) w.StepCommand(default); Ask("one of them runs about", MantisProject.Exact.Far(from, w.Souls.First(s => s.Id == "kichi").Feet) > .5f); Ask("nothing begins", w.Running == null && w.Rival == null);
+    // Along the road to the mill by night, where somebody always walked behind.
+    w = At(MantisProject.Yokai.Walker.At(20), "+after.days=2+again.end=open", 21); int barks = 0; float to = 20;
+    for (int i = 0; i < 60 * 200 && to < 180; i++) { long tick = w.Tick; string was = w.Fact("quiet.bark"); var h = w.Hunter; to = MantisProject.Yokai.Walker.On(h.Feet).S + 4; h.Yaw = Math.Atan2(-(MantisProject.Yokai.Walker.At(to) - h.Feet).X, -(MantisProject.Yokai.Walker.At(to) - h.Feet).Z); w.StepCommand(new(MoveY: 1)); if (w.Fact("quiet.bark") != was) { barks++; Console.WriteLine($"it goes to an empty place at {to:0} m"); } if (w.Running != null || w.Rival != null || w.Walker.Here || w.Beans.Here) { Ask($"somebody is there at {to:0} m: {w.Running?.Id}", false); break; } }
+    Ask($"it barked {barks} time, and the road was walked to {to:0} m", barks == 1 && to >= 180);
+    foreach (int seed in Enumerable.Range(1, 12))
+    {
+        w = At(MantisProject.Tale.Wake.On(12, 1.5f), "+after.days=2", 19.5f); if (seed == 1) Ask("the litter stands there again", w.Running?.Id == "again"); var random = new Mantis.Core.SeededRandom(seed, 5); int i = 0; string lines = "", line = "";
+        for (; i < 60 * 900 && w.Running != null; i++) { w.StepCommand(w.Running.Guide(w, random, .8f)); if (w.Voice != line) { line = w.Voice; if (line != "") lines += $"\n    {i / 60} s {line}"; } if (w.Fact("again.how") is "open" or "given" && w.Hour is > 21 and < 22) w.Hour = 5.5f; }
+        Ask($"seed {seed}: ends as {w.Fact("again.end")} after {i / 60} s at {w.Hour:0.0}{(seed < 9 ? lines : "")}", w.Running == null && w.Fact("again.end") != "" && !w.Hunter.Seated);
+        for (int k = 0; k < 120; k++) w.StepCommand(default); if (w.Running != null) Ask($"{w.Running.Id} begins", false);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "week"])
+{
+    // Seven days after the first ending the last stroke is gone from the post again. One cuts it, they come, and one goes ahead of them until it is light.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string days, float hour) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:-820,307,0:parade.end=led+hunt.parade=none+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled+hunt.roads=none+hermit.stroke=1+hermit.tidy=1+hermit.last=1+after.gone=1+after.days={days}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    var w = At("6", 20.9f); Ask("on the sixth evening the sign is whole", MantisProject.Tale.Eve.Whole(w) && !MantisProject.Tale.Eve.May(w) && w.Running == null);
+    w = At("7", 20.9f); Ask("on the seventh it is not", !MantisProject.Tale.Eve.Whole(w) && MantisProject.Tale.Eve.May(w)); var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} have noticed", said.Count == 4);
+    for (int i = 0; i < 600; i++) w.StepCommand(default); Ask("nobody comes by itself", w.Running == null); MantisProject.Tale.Eve.Cuts(w); Ask("the sign is whole again, and no second evening is kept", MantisProject.Tale.Eve.Whole(w) && w.Fact("eve.kept") == ""); for (int i = 0; i < 480; i++) w.StepCommand(default);
+    Ask($"they come: {w.Fact("hunt.parade")}, {MantisProject.Tale.Parade.Of(w).All.Length} there, light {w.Hunter.Lamp.Lit}", w.Running?.Id == "parade" && w.Fact("hunt.parade") == "front" && w.Hunter.Lamp.Lit);
+    var random = new Mantis.Core.SeededRandom(3, 9); int t = 0; for (; t < 60 * 700 && w.Running != null; t++) w.StepCommand(w.Running.Guide(w, random, .8f)); for (int i = 0; i < 120; i++) w.StepCommand(default);
+    Ask($"it is light after {t / 60} s at {w.Hour:0.0}, end {w.Fact("parade.end")}, days '{w.Fact("after.days")}', cut '{w.Fact("after.cut")}'", w.Running == null && w.Fact("parade.end") == "led" && w.Fact("after.cut") == "" && w.Fact("after.days") == "" && MantisProject.Tale.Eve.Whole(w));
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "town"])
 {
     // Whoever walks along and never takes the lantern comes into the street, and to a morning.
@@ -1330,7 +1364,7 @@ if (args is ["whole", ..])
         if (player.Free && player.Wish != wish) { wish = player.Wish; Say(wish == "" ? "WANTS NOTHING" : $"wants {wish} ({(player.Knows.TryGetValue(wish, out var how) ? how : "contract")})"); } for (; troubles < player.Trouble.Count; troubles++) Say("TROUBLE " + player.Trouble[troubles]);
         if (g.Falls > falls) { falls = g.Falls; Say($"  falls, {(g.Rival?.GetType().Name ?? "nobody")} in {contract}"); } if (player.Free) { if (player.Wish == "") { empty++; none++; longest = Math.Max(longest, none); } else none = 0; }
         if (g.Tick % 20 == 0) foreach (var (k, v) in g.Facts) if ((k.EndsWith(".end") || k is "castle" or "silk" or "temple") && facts.GetValueOrDefault(k) != v) { facts[k] = v; Say($"  {k} = {v}"); }
-        if (player.Free && g.Tick % 36000 == 0) Say($"MINUTE {g.Tick / 3600}: knows {player.Knows.Count}, has been at {visited.Count}, wants {player.Wants.Count()}: {string.Join(", ", player.Wants)}");
+        if (player.Free && g.Tick % 36000 == 0) Say($"MINUTE {g.Tick / 3600}: {MantisProject.Tale.Town.Mon(g)} mon, knows {player.Knows.Count}, has been at {visited.Count}, wants {player.Wants.Count()}: {string.Join(", ", player.Wants)}");
         if (Environment.GetEnvironmentVariable("TRACE") is { } often && g.Tick % (60 * int.Parse(often)) == 0) Say($"    at {g.Hunter.Feet:0.0} {g.Hunter.Act} seated {g.Hunter.Seated} asks {g.Choosing} offer {g.Offer?.Id} foe {g.Rival?.GetType().Name} hand {player.Hands} wish {player.Wish} | {g.Line} | {g.Voice} | facts {string.Join(",", g.Facts.Where(f => g.Running != null && f.Key.StartsWith(g.Running.Id + ".")).Select(f => f.Key + "=" + f.Value))} read {g.Reading} ape {g.Ape.Here} {g.Ape.Mood} {g.Ape.Feet:0} pictures {g.Pictures} | near {string.Join(",", g.Noticed?.Select(x => x.Id) ?? [])}");
         if (g.Tick % 18000 == 0 && g.Hunter.Act != Act.Down) try
         {
