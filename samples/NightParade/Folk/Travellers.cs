@@ -105,6 +105,7 @@ internal static partial class Travellers
     private sealed class Now { public readonly Walker[] Walkers = [.. All.Select(g => new Walker(g))]; public float Hour = -1; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    internal static Walker[] Out(ProjectGame w) => Of(w).Walkers;
     internal static Walker Of(ProjectGame w, string id) => Array.Find(Of(w).Walkers, a => a.Way.Id == id)!;
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
@@ -143,13 +144,13 @@ internal static partial class Travellers
     private static float Usual(Goer g) => g.Id switch { "ine" => 1.15f, "doan" => .15f, "jiro" => .9f, "matahachi" => .2f, _ => .75f };
     private static void Appear(ProjectGame w, Walker a, (float S, bool Back) goal)
     {
-        (a.There, a.S, a.Back, a.Pace, a.Stops, a.Sits, a.Beside, a.Goal, a.Text) = (true, goal.S, goal.Back, Rests(w, a, goal) ? 0 : a.Way.Pace, 0, false, 0, -1, ""); a.Said = false; var way = Scale(a.Way.Way(a.S), a.Back ? -1 : 1); a.Aside = Usual(a.Way); a.Ahead = a.Way.Id == "sakubei" ? Scale(way, -1) : way;
+        (a.There, a.S, a.Back, a.Pace, a.Stops, a.Sits, a.Beside, a.Goal, a.Text) = (true, goal.S, goal.Back, Rests(w, a, goal) ? 0 : a.Way.Pace, 0, false, 0, -1, ""); a.Said = false; var way = Scale(a.Way.Way(a.S), a.Back ? -1 : 1); a.Aside = Usual(a.Way); a.Ahead = a.Way.Id == "sakubei" && !Tale.After.Turned(w) ? Scale(way, -1) : way;
         a.Feet = a.Was = Ground.Walk(Ground.On(a.Way.On(a.S) + Scale(Right(way), a.Aside)), default, .3f);
     }
 
     private static void Live(ProjectGame w, Now n, Walker a, (float S, bool Back) goal)
     {
-        var g = a.Way; var h = w.Hunter; a.Was = a.Feet; bool backwards = g.Id == "sakubei"; float usual = g.Pace, sign = a.Back ? -1 : 1, near = Far(a.Feet, h.Feet); var moved = Flat(h.Feet - h.FeetBefore);
+        var g = a.Way; var h = w.Hunter; a.Was = a.Feet; bool backwards = g.Id == "sakubei" && !Tale.After.Turned(w); float usual = g.Pace, sign = a.Back ? -1 : 1, near = Far(a.Feet, h.Feet); var moved = Flat(h.Feet - h.FeetBefore);
         if (w.VoiceTicks <= 0 || w.Voice != a.Text) a.Text = "";
         if (goal.Back != a.Back && MathF.Abs(goal.S - a.S) < 6) { a.Back = goal.Back; sign = -sign; }
         // Whoever has to go back to a stone does that first. Then the day goes on, a little faster until the time is made up.
@@ -196,6 +197,7 @@ internal static partial class Travellers
                 break;
             case "doan": if (_lost(w, a) is { } next) Says(w, next.Who, next.Text, 0); break;
             case "sakubei":
+                if (Tale.After.Turned(w)) { if (near < 5 && quiet && w.Facts.TryAdd("sakubei.home", "1")) Says(w, a, Tale.After.Behind); break; }
                 if (near < 5 && step > .3f && Dot(Unit(moved), h.Ahead) < -.5f && Dot(moved, a.Ahead) < 0) { if (++a.Beside == 150 && quiet) { w.Facts["sakubei.laughed"] = "1"; Says(w, a, Words.Next(w, "sakubei.beside"), 0); } } else if (a.Beside > 0 && near > 9) a.Beside = 0;
                 break;
             case "kinu":

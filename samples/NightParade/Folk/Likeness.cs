@@ -56,6 +56,8 @@ internal sealed partial class Likeness
         ["isaku"] = (new(.060f, .055f, .050f, .50f), new(.56f, .55f, .52f, 1.05f), new(.385f, .215f, .130f)),
         ["tokuji"] = (new(.055f, .050f, .045f, .50f), new(.54f, .53f, .50f, .90f), new(.43f, .245f, .155f)),
         ["monk"] = (new(.030f, .028f, .026f, .50f), new(.30f, .29f, .27f, .20f), new(.40f, .232f, .150f)),
+        // Whoever walks at the front has no face that anybody has seen, and no hat of their own: that one can tilt.
+        ["front"] = (new(.030f, .028f, .026f, .50f), new(.30f, .29f, .27f, .20f), new(.40f, .232f, .150f)),
         ["washer"] = (new(.055f, .050f, .045f, .50f), new(.54f, .53f, .50f, .90f), new(.37f, .235f, .165f)),
         ["yasu"] = (new(.017f, .013f, .010f, .48f), new(.24f, .23f, .22f, -.12f), new(.480f, .292f, .190f)),
         ["shino"] = (new(.014f, .012f, .012f, .30f), new(.40f, .39f, .38f, .02f), new(.555f, .378f, .278f)),
@@ -142,6 +144,7 @@ internal sealed partial class Likeness
         ["tokuji"] = new(true, 1.01f, new(.090f, .068f, .045f, .88f), new(.17f, .14f, .10f, 0), new(2, .024f, 1, 0), new(.05f, .06f, .08f, .84f), 1.08f, 1.02f, 1.06f, .97f, "cape"),
         // The one who grows. Only his head is made here, and it is shaved.
         ["monk"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f), Straw: "hat"),
+        ["front"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f), Straw: "cape"),
         // Who washes beans is as high as a cat that sits, and his head is as large as his patience.
         ["washer"] = new(true, .60f, new(.105f, .075f, .040f, .88f), new(.05f, .045f, .03f, 0), new(1, .022f, 1, 0), new(.06f, .05f, .04f, .84f), .95f, 1.75f, 1.06f, .94f),
         // He carries wood and ash all day, and she has never carried anything.
@@ -221,7 +224,7 @@ internal sealed partial class Likeness
     public static IEnumerable<string> Names => Colours.Keys;
     /// <summary>Whether everything that makes a picture of somebody has arrived. See <see cref="Later"/>.</summary>
     public static bool Here(string name) => Later.Here(Card(name)) && Later.Here("folk_wear_") && Later.Here($"folk_{Face_(name)}_") && (!Bathers.ContainsKey(name) || Later.Here($"folk_{name}_bath"));
-    private static string Face_(string name) => name switch { "mei" => "kichi", "bloodless" => "otama", "drowned" => "heita", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji", "frozen" => "heita", "wheel" => "dokai", "nure" => "yuki", _ => name };
+    private static string Face_(string name) => name switch { "mei" => "kichi", "bloodless" => "otama", "drowned" => "heita", "roku" => "jinbei", "tome" => "toyo", "sango" => "kichi", "umi" => "koyuki", "monk" or "front" => "isaku", "washer" => "tokuji", "frozen" => "heita", "wheel" => "dokai", "nure" => "yuki", _ => name };
     // The faces of the winter country come later than those of the village.
     private static readonly HashSet<string> Later_ = ["isaku", "tokuji", "koyuki", "kuzuha", "yasu", "shino", "kanbei", "dokai", "toyo", "yuki", "genpachi", "isa", "nami", "haru", "heita", "shichi", "ferryman", "sen", "umeno", "kume", "denzo", "kyubei", "aged", "muneji", "masa", "suga", "priest", "kurobei", "setsu", "yohei", "fuki", "kasaji", "donen", "tenzo", "rosen", "shoan", "eko", "gyoku", "hayato", "kyuzo", "jiro", "mosuke", "tazu", "kinu", "doan", "ine", "matahachi", "sakubei"];
     private static string Card(string name) => Later_.Contains(Face_(name)) ? "folk_winter" : "folk_looks";
@@ -267,7 +270,7 @@ internal sealed partial class Likeness
         var from = Rig($"folk_{who.Made}_head" + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var parts = new List<SkinPart>();
         foreach (var part in from.Parts) parts.Add(part.Name == "bristles" ? Bristles(from, part, who.Bristle) : Wear(from, part, part.Name switch { "skin" => m => new(Shorn(who.Name) ? Unparted(m) : [.. m.Vertices], Only(m, v => v.UV.Y < .85f)) { Shading = skin_ }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "throat" => m => new(Sunk(m), Only(m, v => MathF.Abs(v.Position.X) < .125f)) { Shading = who.Breast }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
         if (wet && Bathers.ContainsKey(who.Name)) parts.RemoveAll(p => p.Name == "throat");
-        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); if (!Shorn(who.Name) && who.Name is not ("monk" or "washer")) foreach (var hair in Combed(who, level, wet)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
+        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); if (!Shorn(who.Name) && who.Name is not ("monk" or "front" or "washer")) foreach (var hair in Combed(who, level, wet)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
         if (wet) parts.AddRange(Bathed(who, from, head, rest, level)); if (kind == Kind.Out && Outfits[who.Name].Straw is ("hat" or "hood" or "ferry" or "salt") && who.Name != "tenzo") parts.Add(Outfits[who.Name].Straw != "hood" ? Winter.Hat(head, rest, level, Outfits[who.Name].Straw == "ferry" ? .295f : .245f) : Winter.Hood(head, rest, level));
         if (kind != Kind.Bathing && (OfShore(who.Name) || who.Name == "priest")) parts.AddRange(Tied(who, from, head, rest, level));
         // A comb, a pin and a cord, whose colours lie in the model.
