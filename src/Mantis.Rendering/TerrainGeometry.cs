@@ -26,7 +26,7 @@ public sealed class TerrainGeometry : IDisposable
         public readonly float[] Errors = new float[Levels], Seen = new float[Levels];
         public Vector3 Min, Max;
         public readonly Drawn Color = new(), Shadow = new();
-        public Instance[]? Instances;
+        public Instance[]? Instances, Sunk;
         public ShaderMaterial? Shading;
         public bool Pinned;
     }
@@ -138,12 +138,19 @@ public sealed class TerrainGeometry : IDisposable
 
     /// <summary>
     /// Largest height error in world units of the grids that cast shadows. They are the same wherever the camera is, so
-    /// shadows hold still and the sun's maps can be reused.
+    /// shadows hold still and the sun's maps can be reused. They lie lower by this much, so that a coarse one never darkens
+    /// the ground it stands for.
     /// </summary>
     public float ShadowError
     {
         get;
-        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        set
+        {
+            if (!(value >= 0 && float.IsFinite(value))) throw new ArgumentOutOfRangeException(nameof(value));
+            if (field == value) return;
+            field = value;
+            foreach (var entry in _tiles.Values) (entry.Shadow.Key, entry.Sunk) = (-1, null);
+        }
     } = .02f;
 
     /// <summary>
@@ -316,7 +323,9 @@ public sealed class TerrainGeometry : IDisposable
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
         entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
-        drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
+        // A grid that stands above the ground in places would throw shadows on it there. Lower by its error, it never does.
+        var instances = projection != null ? entry.Instances : entry.Sunk ??= [new Instance(Matrix4x4.CreateTranslation(origin - Vector3.UnitY * ShadowError), entry.Instances[0].Color)];
+        drawn.Batch = new Batch(mesh, instances) { StaticTransforms = true, HeightError = projection != null ? entry.Errors[level] + above : 0 };
         drawn.Key = key;
         drawn.Picture = InstanceBlocks.Pictures;
         return drawn.Batch;

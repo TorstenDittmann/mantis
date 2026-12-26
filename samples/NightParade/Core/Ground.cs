@@ -93,7 +93,7 @@ internal static class Ground
     {
         if (Chunks.TryGetValue((x, z), out var made)) return made;
         var blocks = Sorted.Value.TryGetValue((x, z), out var list) ? list.ToArray() : [];
-        return Chunks[(x, z)] = (Forest.Plant(x * Chunk, z * Chunk, Chunk), blocks);
+        return Chunks[(x, z)] = (Forest.Plant(x * Chunk, z * Chunk, Chunk), [.. blocks, .. Forest.Logs(x * Chunk, z * Chunk, Chunk)]);
     }
     private static (Pillar[] Pillars, Block[] Blocks) Near(Vector3 p) => In(Down(p.X / Chunk), Down(p.Z / Chunk));
 
