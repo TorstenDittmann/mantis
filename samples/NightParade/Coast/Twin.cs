@@ -87,6 +87,17 @@ internal sealed partial class Cave
     {
         for (int i = 0; i < 30; i++) { float a = i * 2.4f, l = .42f + .42f * Maker.Dice(i, 4990), bends = .5f * (Maker.Dice(i, 4991) - .5f) + .35f; var line = new Vector3[8]; for (int k = 0; k < 8; k++) { float t = k / 7f, turn = a + bends * t * 1.8f; line[k] = new(MathF.Cos(turn) * l * t, .010f - .05f * (1 - t) * (1 - t), MathF.Sin(turn) * l * t); } m.Tube(Black, line, t => .020f * (1 - .8f * t), null, 5, null, 0, true); }
     }, 1);
+    private static readonly Look Strands = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.015f, .018f, .028f, 1), 0, .34f) };
+    private static readonly Look Sodden = new("indigo", default) { Plain = new(new(.018f, .036f, .075f, 1), 0, .30f) };
+    /// <summary>What is above the water of whoever holds the arm up: the crown of a head under wet hair that hides the face, and one shoulder in the hunter's own blue. The arm comes out of it at zero, and it looks along -Z.</summary>
+    internal static readonly House Body = new("cave-body", (m, _, _) =>
+    {
+        // The shoulders are one slope, as cloth lies when it is full of water.
+        m.Sheet(Sodden, (u, v) => { float a = u * MathF.Tau, r = v; return new(-.27f + MathF.Cos(a) * r * .40f, .15f * MathF.Sqrt(MathF.Max(0, 1 - r * r)) - .06f + .018f * MathF.Sin(a * 4 + r * 7) * r, .04f + MathF.Sin(a) * r * .20f); }, 18, 6, Vector3.UnitY, (u, v) => new(u * 2, v));
+        // The head is bent, and thick strands fall from its crown on all sides.
+        var head = new Vector3(-.30f, .17f, -.05f); m.Sheet(Strands, (u, v) => { float a = u * MathF.Tau, b = v * MathF.PI * .62f; return head + new Vector3(MathF.Cos(a) * MathF.Sin(b) * .098f, MathF.Cos(b) * .125f, MathF.Sin(a) * MathF.Sin(b) * .118f); }, 14, 8, Vector3.UnitY, (u, v) => new(u, v), null, (u, v, n) => n);
+        for (int i = 0; i < 16; i++) { float a = i * MathF.Tau / 16 + .5f * Maker.Dice(i, 4992), wide = .020f + .034f * Maker.Dice(i, 4993); var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); m.Tube(Strands, [head + new Vector3(0, .128f, 0) + o * .012f, head + o * .085f + new Vector3(0, .085f, 0), head + o * .114f + new Vector3(0, -.03f, 0), head + o * (.095f + .04f * Maker.Dice(i, 4994)) + new Vector3(0, -.20f, 0)], t => wide * (.55f + .45f * MathF.Sin(MathF.PI * MathF.Min(1, t * 1.2f))), null, 5, null, 0, true); }
+    }, .8f);
     internal static void Shows(Canvas canvas, ProjectGame w, Mine boat, Water water)
     {
         var n = Of(w); if (n._comes == 0) return; float t = n._comes - 1 + canvas.Blend, s = n._answer == "" ? 0 : n._answered - 1 + canvas.Blend, time = canvas.Time; static float S(float a, float b, float x) => Easing.Smooth(Math.Clamp((x - a) / (b - a), 0, 1));
@@ -98,6 +109,9 @@ internal sealed partial class Cave
         if (pulls > 0) { var eye = canvas.Eye - (foot + side * .22f); var there = new Vector3(Dot(eye, Unit(Vector3.Cross(-side, Vector3.UnitY))), eye.Y - .16f, Dot(eye, side)) / 1.32f; there -= Vector3.Normalize(there) * .30f; hand = Vector3.Lerp(hand, there, pulls); turn = Quaternion.Slerp(turn, Limbs.Facing(there with { Y = there.Y * .4f }, Vector3.UnitY), pulls); }
         var curl = new float[Holds.Length]; for (int i = 0; i < curl.Length; i++) curl[i] = float.Lerp(float.Lerp(Holds[i], Points[i], points), Spread[i], pulls); n._arm.Wet = 1; n._arm.Time = time; n._arm.Reaches(canvas.Scene, hand, turn, new(.10f, hand.Y - .50f, .05f), curl, Matrix4x4.CreateScale(1.32f) * to);
         if (pulls > .25f) { } else if (shell > 0 && points < .02f) { var palm = Matrix4x4.CreateScale(1.32f) * to; Ear.Draw(canvas, Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationY(.3f) * Matrix4x4.CreateRotationX(-.55f) * Matrix4x4.CreateTranslation(hand + new Vector3(0, .058f, -.02f)) * palm, moves: true); } else Ear.Draw(canvas, Matrix4x4.CreateRotationY(.8f) * Matrix4x4.CreateTranslation(boat.To(new(.30f * n._side, Boat.Line(.3f, 0).Y + .09f, -1.10f))), moves: true);
+        // It comes no higher than the shoulder, and only an edge of light from the hole in the rock behind it tells that somebody is there.
+        float lifts = S(150, 260, t) * rises, away_ = n._answer == "took" || n._answer == "gap" ? 1 - pulls : 1; Body.Draw(canvas, Matrix4x4.CreateScale(1.32f) * Matrix4x4.CreateRotationZ(.05f * MathF.Sin(time * .7f)) * to * Matrix4x4.CreateTranslation(side * .16f + Vector3.UnitY * .09f - Vector3.UnitY * ( .62f * (1 - lifts * away_) + .012f * MathF.Sin(time * .9f))), moves: true);
+        var back = Unit(Flat(foot - canvas.Eye)); foreach (int e in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(foot + side * .30f + back * .50f + Cross(back, Vector3.UnitY) * (e * .62f) + Vector3.UnitY * .80f, new Vector3(.30f, .90f, 1) * (e < 0 ? 1.9f : .9f) * lifts, 1.7f) with { Scatter = 0, Specular = .8f });
         Hair.Draw(canvas, Matrix4x4.CreateScale(.3f + .7f * rises) * Matrix4x4.CreateRotationY(.12f * MathF.Sin(time * .5f)) * Matrix4x4.CreateTranslation(foot + side * .62f + bow * .16f - Vector3.UnitY * .25f * (1 - rises)), moves: true);
         canvas.Lights.Add(LocalLight.Point(foot + side * .5f - Vector3.UnitY * .7f, new Vector3(.20f, .75f, 1) * (.8f - .6f * CavePicture.Sun(w)) * rises, 3.2f) with { Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(foot - side * .35f + Vector3.UnitY * 1.35f - bow * .3f, new Vector3(.62f, .80f, 1) * 1.35f * rises, 2.6f) with { Scatter = 0 });
     }
