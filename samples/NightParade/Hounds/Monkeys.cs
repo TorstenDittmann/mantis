@@ -279,12 +279,12 @@ internal sealed class Monkeys
 
     private static void Steams(Canvas canvas)
     {
-        Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); var wind = new Vector3(.13f, 0, .07f);
+        Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.44f, .50f, .58f); var wind = new Vector3(.13f, 0, .07f);
         for (int i = 0; i < 95; i++)
         {
             float a = Dice(i, 21) * MathF.Tau, r = MathF.Sqrt(Dice(i, 22)), life = 6 + 4 * Dice(i, 23), clock = time / life + Dice(i, 24); int turn = (int)MathF.Floor(clock); float age = clock - turn, high = .8f + 2.6f * MathF.Pow(Dice(i, 25), 2), one = Dice(i * 31 + turn * 17, 26);
             var p = On(MathF.Cos(a) * r * Wide * .9f, .05f, MathF.Sin(a) * r * Deep * .9f) + new Vector3(0, high * (1 - MathF.Pow(1 - age, 1.6f)), 0) + wind * (age * age * life) + new Vector3(one - .5f, 0, Dice(i * 37 + turn * 13, 27) - .5f) * .6f; float size = Mix(.40f, 1.5f, MathF.Pow(age, .7f));
-            float seen = (.12f + .10f * Dice(i, 28)) * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.2f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            float seen = (.12f + .10f * Dice(i, 28)) * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f - .5f) / 2.4f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         if (Steam.Count > 0) Steam.Draw(canvas.Scene);
     }
