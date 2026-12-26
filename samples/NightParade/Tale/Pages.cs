@@ -95,12 +95,16 @@ internal sealed class Pages(ProjectGame game, Ink ink)
     {
         var all = Leaves.Ended(game).ToArray(); float left = mx - _wide, foot = my + _high;
         if (all.Length == 0) { const string None = "Nobody walks here yet."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
-        // One line of ground for all of them. The newest walks in front, and when the paper is full, the first ones have gone out on the left.
-        ink.Stroke(left, foot - 13, _wide * 2, 3.2f, 1, In(Ink.Black, .5f));
-        float high = _high * 2 - 14; float Wide(string picture) { var i = Painted.Of(picture); return high * i.Width / i.Height; }
-        float x = left + 4 - Math.Max(0, all.Sum(a => Wide(a.Picture) + 44) + (game.Fresh != "" ? 118 : 0) - _wide * 2);
+        // One line of ground for all of them, the newest in front. Where they would grow too small, the first ones walk on a second line behind them.
+        float tall = _high * 2 - 14, extra = game.Fresh != "" ? 118 : 0;
+        float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length ? extra : 0)) / (shape * tall + (to - from) * 44); }
+        float small = Math.Min(1, Fits(0, all.Length)); int behind = 0; if (small < .6f) { behind = all.Length / 2; small = Math.Min(.48f, Math.Min(Fits(0, behind), Fits(behind, all.Length))); }
+        float gap = 44 * small, high = tall * small, x = left + 4, bottom = foot; float Wide(string picture) { var i = Painted.Of(picture); return high * i.Width / i.Height; }
+        ink.Stroke(left, foot - 13, _wide * 2, 3.2f, 1, In(Ink.Black, .5f)); if (behind > 0) { foot -= tall * .52f; ink.Stroke(left, foot - 13, _wide * 2, 2.4f, 1, In(Ink.Black, .35f)); }
+        int walking = 0;
         foreach (var (hunt, name, picture, ending) in all)
         {
+            if (walking++ == behind && behind > 0) (x, foot) = (left + 4, bottom);
             // The one that has just ended comes onto the paper now: the wide brush first, then the signs of its name, and at last the seal, which decides.
             var image = Painted.Of(picture); float wide = Wide(picture), at = hunt == game.Fresh ? game.FreshTicks : 1e6f, done = Math.Clamp((at - Stamps - 8) / 110f, 0, 1), strong = ending == "killed" ? 1 - .70f * done : 1;
             if (at < Signs) Brushed(image, x, foot - 10 - high, wide, high, (at - Paints) / (Signs - Paints));
@@ -111,15 +115,15 @@ internal sealed class Pages(ProjectGame game, Ink ink)
                 for (int i = 0; i < Strips; i++) { float up = 1 - i / (float)Strips, sway = done * (up * up * 2.3f * MathF.Sin(_time * 1.35f - i * .10f) + .35f * MathF.Sin(_time * 3.1f + i * .45f)); Hud.Image(new(x + sway, foot - 10 - high + i * each, wide, each), image, new(0, i * source, image.Width, source), new(1, 1, 1, _strong)); }
             }
             else Hud.Image(new(x, foot - 10 - high, wide, high), image, tint: new(1, 1, 1, strong * _strong));
-            string signs = Written.Beast(name), seal = ending switch { "killed" => "殺", "bound" => "封", _ => "和" }; float side = x + wide + 13, top = my - _high + 10;
-            float down = at < Signs ? signs.Length * 23 : ink.Column(signs, side, top, 22, In(Ink.Black), Math.Clamp((at - Signs) / 80, 0, 1), false);
+            string signs = Written.Beast(name), seal = ending switch { "killed" => "殺", "bound" => "封", _ => "和" }; float side = x + wide + 13 * small, top = foot - high - 10 + 6 * small, sign = 22 * MathF.Max(.62f, small);
+            float down = at < Signs ? signs.Length * (sign + 1) : ink.Column(signs, side, top, sign, In(Ink.Black), Math.Clamp((at - Signs) / 80, 0, 1), false);
             if (at >= Stamps - 7)
             {
                 // It comes down from above and is larger until it meets the paper.
-                float fall = Math.Clamp((Stamps - at) / 7, 0, 1), size = 17 * (1 + 1.3f * fall), cy = top + down + 15.5f; Hud.Image(new(side - size / 2, cy - size / 2, size, size), Strokes.Stamp, tint: In(Ink.Vermilion, 1 - .6f * fall));
-                if (fall == 0) { var s = Ink.Lay(seal, 13.5f, brush: true); Hud.Text(s, side - s.Width / 2, top + down + 6.6f, In(new(1, .95f, .86f, 1))); }
+                float fall = Math.Clamp((Stamps - at) / 7, 0, 1), size = 17 * MathF.Max(.7f, small) * (1 + 1.3f * fall), cy = top + down + 15.5f; Hud.Image(new(side - size / 2, cy - size / 2, size, size), Strokes.Stamp, tint: In(Ink.Vermilion, 1 - .6f * fall));
+                if (fall == 0) { var s = Ink.Lay(seal, 13.5f * MathF.Max(.7f, small), brush: true); Hud.Text(s, side - s.Width / 2, top + down + 15.5f - 8.9f * MathF.Max(.7f, small), In(new(1, .95f, .86f, 1))); }
             }
-            x += wide + 44;
+            x += wide + gap;
             if (hunt == game.Fresh && at > Stamps + 30)
             {
                 var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
