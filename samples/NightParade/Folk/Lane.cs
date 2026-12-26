@@ -102,7 +102,8 @@ internal static class Lane
         var hand = People.Hand("wife/street", !right); if (hand.Y > -500)
         {
             // It hangs from the hand and swings a little against the step, and stands level on the ground.
-            var side = Unit(Flat(Vector3.Cross(ahead, Vector3.UnitY))); float swings = n.Her == Does.Walks ? .05f * MathF.Sin(canvas.Time * 5.6f) : 0; var at = hand - new Vector3(0, Grip + .055f, 0); if (rest > 0 || up < .5f) at.Y = MathF.Max(at.Y, feet.Y); if (rest > 0) { _set ??= at; at = _set.Value; } else _set = null; at.Y = MathF.Max(at.Y, Ground.On(at).Y);
+            var side = Unit(Flat(Vector3.Cross(ahead, Vector3.UnitY))); float swings = n.Her == Does.Walks ? .05f * MathF.Sin(canvas.Time * 5.6f) : 0; var at = hand - new Vector3(0, Grip + .055f, 0); // On the ground it stands before her, and either hand can take it.
+            at = Vector3.Lerp(at, Ground.On(feet + ahead * .35f), Smooth((.45f - up) / .40f)); at.Y = MathF.Max(at.Y, Ground.On(at).Y);
             (n.Loaded && !(n.Her == Does.Empties && t > 2) ? Bucket : Dry).Draw(canvas, Matrix4x4.CreateTranslation(0, -Grip, 0) * Matrix4x4.CreateRotationX(swings) * Matrix4x4.CreateRotationZ(n.Her == Does.Empties ? -1.1f * Smooth((t - 1.2f) / .7f) * Smooth((3.2f - t) / .6f) : 0) * Matrix4x4.CreateTranslation(0, Grip, 0) * Matrix4x4.CreateRotationY(MathF.Atan2(ahead.X, ahead.Z)) * Matrix4x4.CreateTranslation(at), moves: true);
         }
         var child = canvas.Between(n.ChildBefore, n.Child); float goes = Far(n.ChildBefore, n.Child) * 60; bool stays = goes < .05f; var mother = feet + new Vector3(0, 1.25f, 0);
@@ -110,16 +111,15 @@ internal static class Lane
         var faces = n.Hides && stays ? Unit(Flat(canvas.Eye - child)) : stays ? Unit(Flat(feet - child)) : n.ChildAhead; float hop = stays && !n.Hides && n.Waits > 40 ? MathF.Max(0, MathF.Sin(canvas.Time * 9)) * .045f * (MathF.Sin(canvas.Time * .9f) > .2f ? 1 : 0) : 0;
         People.Draw(canvas, new("mei/street", child + new Vector3(0, hop, 0), faces, n.Hides ? canvas.Eye : mother, Speed: goes, Lean: n.Hides ? .16f : 0, Stance: n.Hides && stays ? b => b.Arm(true, new(.09f, 1.00f, .24f), new(-.2f, .5f, .85f), new(-.9f, 0, -.1f), .8f) : null));
     }
-    private static Vector3? _set;
 
     private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
     /// <summary>One arm is pulled straight, the body leans away from it, and the other arm stands off to keep the balance. In a rest the hand goes to the small of the back.</summary>
     private static void Heavy(Stance s, bool right, float up, float weighs, float rest, float time)
     {
-        float m = right ? -1 : 1, low = 1 - up, breath = MathF.Sin(time * 3.4f); s.Hips(new(-m * .018f * weighs, -.13f * low, -.05f * low), 0, .10f * low, m * .05f * weighs * up).Bend("spine", 0, .42f * low - .10f * rest, m * .10f * weighs * up).Bend("chest", 0, .34f * low + .03f * breath * rest, m * .07f * weighs * up);
+        float m = right ? -1 : 1, low = (1 - up) * (1 - rest), breath = MathF.Sin(time * 3.4f); s.Hips(new(-m * .018f * weighs, -.25f * low, -.07f * low), 0, .12f * low, m * .05f * weighs * up).Bend("spine", 0, .52f * low - .10f * rest, m * .10f * weighs * up).Bend("chest", 0, .40f * low + .03f * breath * rest, m * .07f * weighs * up);
         if (low > .02f && rest < .9f) s.Leg(true, new(.075f, .06f, .03f), new(.15f, 0, 1), new(.12f, 0, 1)).Leg(false, new(-.075f, .06f, -.02f), new(-.15f, 0, 1), new(-.12f, 0, 1));
-        var shoulder = s.At(right ? "arm.R" : "arm.L"); var holds = Vector3.Lerp(new(m * .225f, shoulder.Y - .52f, .035f), new(m * .215f, Grip + .075f, .16f), low);
+        var shoulder = s.At(right ? "arm.R" : "arm.L"); var holds = Vector3.Lerp(new(m * .225f, shoulder.Y - .52f, .035f), new(0, Grip + .070f, .35f), Smooth(low * 1.15f));
         s.Part(1 - rest, b => b.Arm(!right, holds, new(m * -.05f, -1, .10f), new(-m, 0, .05f), 1, new(m * .4f, -.3f, -1)));
         // The free hand: out to the side, on the knee while she bends, and in the back while she breathes.
         var free = Vector3.Lerp(new(-m * .30f, .90f + .015f * breath, .02f), new(-m * .11f, .60f, .20f), low); s.Arm(right, free, Vector3.Lerp(new(-m * .45f, -.85f, .15f), new(0, -.6f, .8f), low), Vector3.Lerp(new(m * .3f, -.4f, -.6f), new(0, -.8f, -.6f), low), .15f);
