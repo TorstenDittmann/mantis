@@ -43,25 +43,35 @@ static class Leaves
         Cord(root, 0, .88f * size, .05f, 0, .12f);
     }
 
-    /// <summary>A frond of fern, .5 by 1 unit: a rib, leaflets on both sides, and each leaflet cut again.</summary>
+    /// <summary>
+    /// A frond of fern, .5 by 1 unit, as a brush sets it: a rib and thirteen pairs of broad leaflets, each one stroke that swells and runs out in a point, no two of one length.
+    /// Fine teeth would stand in even rows, and close to the eye that is a comb.
+    /// </summary>
     private static void Fern(Sheet sheet, Vector2 root)
     {
-        var dice = new Random(4); float R() => dice.NextSingle(); Vector3 dark = Matter.Hex(0x243a18), green = Matter.Hex(0x42602a), light = Matter.Hex(0x748a40), rib = Matter.Hex(0x6a5a2c); const int Pairs = 34; const float Long = .95f; Vector2 last = root;
-        for (int j = 1; j <= Pairs + 5; j++)
+        var dice = new Random(4); float R() => dice.NextSingle(); Vector3 dark = Matter.Hex(0x243a18), green = Matter.Hex(0x42602a), light = Matter.Hex(0x748a40), rib = Matter.Hex(0x6a5a2c); const int Pairs = 13; const float Long = .95f;
+        Vector2 On(float t) => root + new Vector2(.02f * Sin(t * 4), -Long * t);
+        for (int j = 0; j < 24; j++) { float t = j / 24f, n = (j + 1) / 24f; sheet.Add(new(new(On(t), .02f), new(On(n), .02f), .0056f * (1 - .8f * t), .0056f * (1 - .8f * n), rib, Vector3.Lerp(rib, green, t))); }
+        void Leaflet(Vector2 from, float turn, float bend, float l, float wide, float tint, float t)
         {
-            float t = (float)j / (Pairs + 5); var at = root + new Vector2(.02f * Sin(t * 4), -Long * t); sheet.Add(new(new(last, .02f), new(at, .02f), .0050f * (1 - .85f * t), .0050f * (1 - .85f * (t + .03f)), rib, Vector3.Lerp(rib, green, t))); last = at; if (j < 5) continue;
-            float shape = Sin(PI * Pow(Math.Clamp((t - .10f) / .90f, 0, 1), .62f)); if (j > Pairs + 3) continue; float reach = .225f * Max(shape, .05f); // Widest in the lower third.
-            foreach (int side in (int[])[-1, 1])
+            const int Bits = 22; var p = from;
+            for (int q = 0; q < Bits; q++)
             {
-                float turn = side * (1.32f - .42f * t + .06f * (R() - .5f)), l = reach * (.93f + .12f * R()), tint = .85f + .3f * R(); int bits = Math.Max((int)(l / .0125f), 2); var from = at;
-                for (int q = 0; q < bits; q++)
-                {
-                    float s = (float)q / bits; var way = Turned(new(0, -1), turn - side * .22f * s); var next = from + way * (l / bits); float z = .016f - .006f * s; sheet.Add(new(new(from, z), new(next, z), .0021f * (1 - .7f * s), .0021f * (1 - .7f * s), Vector3.Lerp(rib, green, .4f), green)); float w = .021f * (1 - .80f * Pow(s, 1.5f)) * (.5f + .5f * Min(shape * 1.6f, 1));
-                    foreach (int k in (int[])[-1, 1]) { var tip = from + Turned(way, k * (1.02f - .2f * s)) * w; var c = Vector3.Lerp(dark, light, .35f + .4f * s + .2f * t) * tint; sheet.Add(new(new(from, z - .001f), new(tip, z - .003f), .0056f * (1 - .5f * s), .0026f * (1 - .5f * s), c * .8f, c * 1.1f) { Flat = .35f, Thin = .85f, Rough = .55f }); }
-                    from = next;
-                }
+                float s = q / (float)Bits, e = (q + 1f) / Bits; float W(float u) => wide * Pow(Sin(PI * Pow(Math.Clamp(.06f + .94f * u, 0, 1), .62f)), .8f) + .0012f; var way = Turned(new(0, -1), turn - bend * s); var next = p + way * (l / Bits); var aside = new Vector2(-way.Y, way.X);
+                var c = Vector3.Lerp(dark, light, .30f + .40f * s + .2f * t) * tint; sheet.Add(new(new(p, .010f), new(next, .010f), W(s), W(e), c, c) { Flat = .35f, Thin = .85f, Rough = .55f });
+                // The half towards the tip of the frond lies in the light.
+                var up = aside * (aside.Y < 0 ? 1 : -1); sheet.Add(new(new(p + up * W(s) * .42f, .016f), new(next + up * W(e) * .42f, .016f), W(s) * .46f, W(e) * .46f, c * 1.28f, c * 1.28f) { Flat = .35f, Thin = .85f, Rough = .55f }); p = next;
             }
         }
+        for (int j = 0; j < Pairs; j++)
+        {
+            float t = .14f + .82f * Pow((j + .5f) / Pairs, .92f), reach = .225f * Max(Sin(PI * Pow(Math.Clamp((t - .06f) / .97f, 0, 1), .62f)), .16f); // Widest in the lower third.
+            foreach (int side in (int[])[-1, 1])
+            {
+                float at = t + (side > 0 ? .016f : 0) + .012f * (R() - .5f), l = reach * (.80f + .24f * R()); Leaflet(On(at), side * (1.30f - .52f * t + .16f * (R() - .5f)), side * (.20f + .22f * R()), l, Min(.0225f, l * .17f) * (.82f + .30f * R()), .85f + .3f * R(), t);
+            }
+        }
+        Leaflet(On(.955f), .1f, .1f, .045f, .008f, 1.1f, 1);
     }
 
     /// <summary>

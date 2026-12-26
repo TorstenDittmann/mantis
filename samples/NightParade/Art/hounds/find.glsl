@@ -1,5 +1,5 @@
 // Things that lie on a trail. UV in metres. Vertex color: x what it is made of, y how light or worn it is, z a number of its own, w 1, or 0 in a groove that holds dirt.
-//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair, 16 black feather, 17 white feather, 18 the red skin on a crane, 19 the winter coat of a hare, 20 the wet skin of a frog
+//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair, 16 black feather, 17 white feather, 18 the red skin on a crane, 19 the winter coat of a hare, 20 the wet skin of a frog, 21 brown feather and fur
 // Each has three clear tones of one family: shade, middle and light. What it is, its shape says.
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
@@ -25,6 +25,7 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (kind < 17.5) { a = vec3(.47, .43, .47); b = vec3(.76, .73, .68); thin = vec3(.16, .15, .13); }
     else if (kind < 18.5) { a = vec3(.24, .030, .030); b = vec3(.48, .050, .030); rough = .55; }
     else if (kind < 19.5) { a = vec3(.44, .38, .38); b = vec3(.74, .71, .67); thin = vec3(.15, .14, .125); }
+    else if (kind > 20.5) { a = vec3(.075, .046, .044); b = vec3(.31, .205, .125); thin = b * .15; }
     else { a = vec3(.52, .48, .33); b = mix(vec3(.120, .190, .040), vec3(.215, .130, .055), step(.55, own)); tone = smoothstep(.15, .45, age) * 1.2; part = mix(part, step(.42, part), step(.5, age)); rough = .26; thin = b * .25; }
     // A third of its planes lies a tone deeper and a few a tone lighter, so that the brush has something to follow.
     vec3 c = mix(a, b, clamp(tone, 0., 1.)) * mix(vec3(.72, .68, .80), vec3(1.), smoothstep(.36, .44, part)) * mix(1., 1.16, smoothstep(.62, .68, part));

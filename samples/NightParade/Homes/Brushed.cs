@@ -85,7 +85,7 @@ internal static class Brushed
     /// <summary>Lines of writing that nobody can read from here: small marks under each other.</summary>
     public static void Scrawl(Maker m, Vector3 at, Vector3 right, Vector3 down, int seed, int marks, float brush = .16f)
     {
-        var out_ = Vector3.Normalize(Vector3.Cross(down, right)) * .0010f; string all = "人一二三四五七八九十年千代酒"; for (int i = 0; i < marks; i++) foreach (var way in Known[all[(int)(Maker.Dice(seed * 7 + i, 430) * all.Length) % all.Length]]) Stroke(m, at + down * i * 1.2f + right * .15f * (Maker.Dice(seed + i, 431) - .5f), right, down, out_, brush, way, Looks.Brush, right.Length(), 4);
+        var out_ = Vector3.Normalize(Vector3.Cross(down, right)) * .0010f; string all = "人一二三四五七八九十年千代酒"; for (int i = 0; i < marks; i++) foreach (var way in Known[all[(int)(Maker.Dice(seed * 7 + i, 430) * all.Length) % all.Length]]) Stroke(m, at + down * i * 1.2f + right * .15f * (Maker.Dice(seed + i, 431) - .5f), right, down, out_, brush, way, Looks.Brush, right.Length(), 2);
     }
     private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 8)
     {

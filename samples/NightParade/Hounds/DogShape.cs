@@ -64,7 +64,7 @@ internal static class DogShape
 
     public static void Shows()
     {
-        Marks.Shows(); Finds.Shows(); Crow.Shows(); Crane.Shows(); Hares.Shows(); Frog.Shows(); TroutBody.Shows(); WhaleBody.Shows(); NozuchiBody.Shows(); Creature.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8); Add("dog-wet", null, 0, .85f);
+        Marks.Shows(); Finds.Shows(); Crow.Shows(); Crane.Shows(); Owl.Shows(); Hares.Shows(); Frog.Shows(); TroutBody.Shows(); WhaleBody.Shows(); NozuchiBody.Shows(); Creature.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8); Add("dog-wet", null, 0, .85f);
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come", "lean", "nudge", "glum", "arrives", "tilts", "holds", "danger", "fear", "poised", "snaps", "sneeze", "rolls", "hearth", "dig"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
