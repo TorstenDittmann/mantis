@@ -753,6 +753,16 @@ if (args is ["under", ..])
         var w = New("goes:" + end + "@12"); var guide = new MantisProject.Yokai.UnderDamGuide(); float jump = 0; var eyes = w.Hunter.Eyes; string where = ""; int t = 0; for (; t < 60 * 240 && !guide.Back; t++) { w.StepCommand(guide.Press(w)); float far = Vector3.Distance(eyes, w.Hunter.Eyes); if (far > jump && t > 60) (jump, where) = (far, $"at {MantisProject.Yokai.UnderDam.In(w.Hunter.Eyes):F1}"); eyes = w.Hunter.Eyes; }
         Is(guide.Back && w.Fact("under.has") != "" && jump < .16f && guide.Least > 20, $"{end}: goes in ({guide.In / 60} s) and comes back with them after {t / 60} s, least breath {guide.Least:F0}, largest step {jump * 100:F0} cm {where}{(guide.Back ? "" : $", stands at {MantisProject.Yokai.UnderDam.In(w.Hunter.Eyes):F2} been {guide.Been}, swims {w.Hunter.Swims}")}");
     }
+    {
+        // Saved every five seconds on the way there and back, and loaded into a new game: one still gets the sandals. Whoever was in the passage stands on the dam then, above it.
+        const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
+        var w = New("goes:settled@12"); var guide = new MantisProject.Yokai.UnderDamGuide(); for (int t = 0; t < 60 * 60 && !guide.Back; t++)
+        {
+            w.StepCommand(guide.Press(w)); if (t % 300 != 150) continue; string json = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(w, null)!).ToJsonString(), swims = $"{w.Hunter.Swims}, in '{w.Fact("under.in")}'"; var g = New("goes:settled@12"); start.Invoke(g, [System.Text.Json.Nodes.JsonNode.Parse(json)]);
+            g.StepCommand(default); var at = MantisProject.Yokai.UnderDam.In(g.Hunter.Feet); int falls = g.Falls, i = 0; var again = new MantisProject.Yokai.UnderDamGuide(); for (; i < 60 * 120 && !again.Back; i++) g.StepCommand(again.Press(g));
+            Is(again.Back && g.Fact("under.has") != "" && g.Falls == falls, $"saved after {t / 60} s (swims {swims}), loaded at {at:F1}, back with them after {i / 60} s, falls {g.Falls - falls}{(again.Back ? "" : $", stands at {MantisProject.Yokai.UnderDam.In(g.Hunter.Eyes):F1}, swims {g.Hunter.Swims}, in '{g.Fact("under.in")}', health {g.Hunter.Health:F0}")}");
+        }
+    }
     foreach (var (end, hour, ends, suzu) in new[] { ("settled", "20.8", "fetched", ""), ("free", "18.6", "fetched", "free"), ("given", "20.8", "fetched", ""), ("killed", "20.8", "kept", ""), ("bound", "20.8", "kept", "") })
     {
         var w = New("bank:" + end + "@12"); Is(Do(w, "under.head") && Until(w, () => w.Fact("hands.breath") != "", 15), $"{end}: one learns to hold the breath: {w.Fact("hands.breath")}");
@@ -1779,6 +1789,26 @@ if (args is ["novice-pond", ..])
     if (runs <= 16) foreach (string l in lines) Console.WriteLine(l);
     foreach (var g in sums.GroupBy(x => x.Hands).OrderBy(g => g.Key)) Console.WriteLine($"hands {g.Key:F1}: {g.Count()} players, falls {g.Average(x => x.Falls):F2}, fight {g.Average(x => x.Seconds):F0} s, dried out {g.Average(x => x.Spilled):F1} times, out of breath {g.Average(x => x.Breathless):F0} s, gives up {g.Count(x => !x.Done)}");
     Console.WriteLine("falls by: " + string.Join(", ", by.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))); return 0;
+}
+if (args is ["saved", ..])
+{
+    // rounds.cs -- saved ID [ID ...]: play a contract, save it at ten moments spread over it, load each into a new game, and see whether it still comes to an end.
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!; int bad = 0;
+    foreach (string which in args[1..])
+    {
+        string Stage(int seed) => "hunt:" + which + (seed % 3 == 0 || which == "night" ? "@20.6" : "@16.5"); bool Over(ProjectGame g) => g.Fact("hunt." + which) is "killed" or "bound" or "settled" or "none"; ProjectGame Fresh() { var g = new ProjectGame { Staged = Stage(8) }; g.Reset(); return g; }
+        // First the whole length, and then the same play again with a save at each tenth.
+        int Play(ProjectGame g, int most, Action<int>? each = null) { var hands = new Pilot(g, 8, .75f); for (int i = 0; i < most; i++) { if (g.Tick > 60 && Over(g)) return i; g.StepCommand(hands.Think()); each?.Invoke(i); } return -1; }
+        int length = Play(Fresh(), 60 * 60 * 20); if (length < 0) { Console.WriteLine($"NO  {which} does not end at all"); bad++; continue; }
+        var saves = new List<(int At, string Step, string Json)>(); var first = Fresh(); Play(first, length + 1, i => { if (i > 60 && i % Math.Max(1, length / 10) == length / 20 && first.Fact("hunt." + which) is var now && !Over(first)) saves.Add((i, now, ((System.Text.Json.Nodes.JsonObject)keep.Invoke(first, null)!).ToJsonString())); });
+        var lines = new string[saves.Count]; Parallel.For(0, saves.Count, new() { MaxDegreeOfParallelism = 4 }, k =>
+        {
+            var (at, step, json) = saves[k]; var g = Fresh(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); start.Invoke(g, [System.Text.Json.Nodes.JsonNode.Parse(json)]); var from = g.Hunter.Feet; int took = Play(g, 60 * 60 * 20); if (took < 0) Interlocked.Increment(ref bad);
+            lines[k] = $"{(took >= 0 ? "yes" : "NO ")} {which,-7} saved after {at / 60,4} of {length / 60} s in step '{step}', {(took >= 0 ? $"over {took / 60} s after loading, {g.Fact("hunt." + which)}" : $"hangs in '{g.Fact("hunt." + which)}' at {g.Hunter.Feet:F0}, loaded at {from:F0}, {g.Hour:F1}h, running {g.Running?.Id}, last words {g.Line} {g.Voice}")}";
+        });
+        foreach (string line in lines) Console.WriteLine(line);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["contract", var id, ..])
 {
