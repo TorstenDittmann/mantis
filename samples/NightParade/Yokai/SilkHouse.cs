@@ -359,15 +359,16 @@ internal static class SilkHouse
     {
         float wide = stage / (float)(Stages - 1), open = wide * 1.15f; Vector3 At(float u, float v)
         {
-            float a = float.Lerp(open, Tau - open, u), y = v * Tall, body = Pow(Sin(PI * Math.Clamp(.055f + .90f * v, 0, 1)), .52f), r = .335f * body * (1 - .13f * Smooth(.62f, .86f, v) + .05f * Sin(v * 9)); r *= 1 + .030f * Maker.Wave(Cos(a) * 2.2f + 5, v * 6 + Sin(a) * 2.2f, 4210) + .016f * Sin(y * 46 + 3 * Sin(a * 2)) + .022f * Maker.Wave(Cos(a) * 9 + 3, v * 26 + Sin(a) * 9, 4214) + .030f * Sin(a * 7 + 5 * v) * Smooth(.70f, .98f, v); float edge = Exp(-Min(u, 1 - u) * 15) * wide;
+            float a = float.Lerp(open, Tau - open, u), y = v * Tall, body = Pow(Sin(PI * Math.Clamp(.055f + .90f * v, 0, 1)), .52f), r = .335f * body * (1 - .13f * Smooth(.62f, .86f, v) + .05f * Sin(v * 9)); r *= 1 + .030f * Maker.Wave(Cos(a) * 2.2f + 5, v * 6 + Sin(a) * 2.2f, 4210) + .034f * Sin(y * 17 + 2.2f * Sin(a + 1)) + .030f * Sin(a * 7 + 5 * v) * Smooth(.70f, .98f, v); float edge = Exp(-Min(u, 1 - u) * 15) * wide;
             r += edge * .085f * body; y -= edge * .10f * v; if (cut) y -= .10f * edge * Maker.Wave(v * 14, u < .5f ? 1 : 9, 4211); return new(Sin(a) * r * 1.02f, y, Cos(a) * r * .86f);
         }
-        m.Sheet(Felt, At, 38, 42, Vector3.UnitY, (u, v) => new(u * 2.0f, v * Tall), (u, v) => new(new Vector3(1, .985f, .94f) * (.86f + .14f * Maker.Wave(u * 13, v * 40, 4212)), 1), (u, v, n) => { var p = At(u, v); return Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
-        // Threads wound round it, crossing. Where it is open they hang down.
-        for (int i = 0; i < 14; i++)
+        m.Sheet(Felt, At, 26, 28, Vector3.UnitY, (u, v) => new(u * 2.0f, v * Tall), (u, v) => new(new Vector3(1, .985f, .94f) * (.86f + .14f * Maker.Wave(u * 13, v * 40, 4212)), 1), (u, v, n) => { var p = At(u, v); return Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
+        // Broad bands wound round it last, crossing. Where it is open their ends hang down.
+        for (int i = 0; i < 7; i++)
         {
-            float from = Dice(i + 7300), climb = (Dice(i + 7540) - .5f) * (i % 5 == 0 ? 1.3f : .30f), thick = .0018f + .0036f * Dice(i + 7640) * Dice(i + 7740); var line = new Vector3[23]; for (int k = 0; k <= 22; k++) { float u = k / 22f, v = Math.Clamp(from * .96f + .02f + climb * (u - .5f), .01f, .99f); var p = At(u, v); line[k] = new(p.X * 1.02f, p.Y, p.Z * 1.02f); } m.Tube(Strand, line, _ => thick, new Vector3(1.10f, 1.07f, 1.0f) * (.85f + .3f * Dice(i + 7840)), 3);
-            if (stage > 0) foreach (int e in (int[])[0, 22]) { var p = line[e]; float l = .05f + .22f * Dice(i * 2 + e + 7420) * wide; m.Tube(Strand, [p, p + new Vector3(0, -l * .4f, .02f), p + new Vector3(.02f * (Dice(i + e + 7500) - .5f), -l, .025f)], _ => .0022f, new(1, .98f, .92f), 3); }
+            float from = .12f + .76f * (i + .5f * Dice(i + 7300)) / 7, climb = (i % 2 == 0 ? 1 : -1) * (.10f + .20f * Dice(i + 7540)), half = .018f + .034f * Dice(i + 7640); int own = i; Vector3 Band(float u, float v) { float up = Math.Clamp(from + climb * (u - .5f) + (v - .5f) * 2 * half * (1 - .3f * Sin(u * 9 + own)), .01f, .99f); var p = At(u, up); float over = 1.055f - .012f * Pow(Abs(v * 2 - 1), 3); return new(p.X * over, p.Y, p.Z * over); }
+            m.Sheet(Felt, Band, 24, 3, Vector3.UnitY, (u, v) => new(u * 2.0f, v * half * 4), (_, _) => new(new Vector3(1.04f, 1.0f, .93f) * (.80f + .32f * Dice(own + 7840)), 0), (u, v, n) => { var p = Band(u, v); return Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
+            if (stage > 0) foreach (int e in (int[])[0, 1]) { var p = Band(e, .5f); float l = .10f + .26f * Dice(i * 2 + e + 7420) * wide, w = half * 1.2f, lean = .05f * (Dice(i + e * 9 + 7500) - .5f); m.Sheet(Felt, (u, v) => p + new Vector3((u - .5f) * w * (1 - .7f * v) + lean * v, -l * v, .02f * v + .012f * Sin(v * 4)), 2, 4, Vector3.UnitZ, (u, v) => new(v * l, u * w), (_, _) => new(1, .97f, .90f, 0)); }
         }
         for (int i = 0; i < 7; i++) { float a = i * Tau / 7; m.Tube(Strand, [new(Sin(a) * .10f, Tall - .06f, Cos(a) * .09f), new(Sin(a) * .035f, Tall + .12f, Cos(a) * .03f), new(Sin(a) * .010f, Tall + .75f, 0)], t => .009f - .005f * t, null, 5); }
     }
