@@ -58,6 +58,7 @@ public sealed partial class RigidWorld
     private int[] _parent = [];
     // Scratch that grows with the world, so a large one steps without allocating.
     private float[] _reach = [], _least = [], _minX = [];
+    private Comparison<int>? _byMinX;
     private Impact[] _impact = [];
     private bool[] _keepAwake = [], _rootAwake = [], _fast = [];
     private SweepBox[] _boxes = [];
@@ -401,6 +402,7 @@ public sealed partial class RigidWorld
         for (int i = 0; i < parts.Length; i++)
             minX[i] = bodies[parts[i].Body].Disabled || bodies[parts[i].Body].Trigger ? float.PositiveInfinity : parts[i].Min.X - reach[parts[i].Body];
         var order = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_order);
+        int shiftsLeft = order.Length;
         for (int i = 1; i < order.Length; i++)
         {
             int item = order[i];
@@ -412,6 +414,14 @@ public sealed partial class RigidWorld
                 j--;
             }
             order[j + 1] = item;
+            // A fresh level, a restore or a teleport can scramble the sweep. Limit insertion
+            // sort to linear work, then finish with the same total order, including ties.
+            shiftsLeft -= i - (j + 1);
+            if (shiftsLeft < 0)
+            {
+                order.Sort(_byMinX ??= (a, b) => _minX[a] == _minX[b] ? a.CompareTo(b) : _minX[a].CompareTo(_minX[b]));
+                break;
+            }
         }
 
         // Copy the grown boxes in sweep order, so the scan reads one array instead of every part and body.

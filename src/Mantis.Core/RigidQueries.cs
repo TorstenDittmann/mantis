@@ -41,12 +41,10 @@ public sealed partial class RigidWorld
 {
     // The tree only narrows a search. It follows the bodies while they move and is built again once in a while.
     // Scenery has a tree of its own, so a character that moves and looks does not refit a whole level.
-    private readonly BoxTree _tree = new(), _scenery = new();
-    private int[] _movingParts = [], _stillParts = [];
-    private int _movingCount, _stillCount;
+    private readonly PartTree _moving = new(), _scenery = new();
+    private int[] _leaf = [];
     private Vector3[] _treeMin = [], _treeMax = [];
-    private bool _treeBuilt, _treeFits, _sceneryFits;
-    private int _treeAge, _sceneryAge;
+    private bool _treeBuilt;
     private int[] _near = new int[64];
     private RigidPart? _asked;
 
@@ -66,7 +64,7 @@ public sealed partial class RigidWorld
         CheckPath(from, to);
         var d = to - from;
         hit = new(-1, 1, to, default);
-        foreach (int i in Along(from, d, ordered: !any))
+        foreach (int i in Along(BoxSweep.Ray(from, d), ordered: !any))
             if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Fraction)
             {
                 if (any) return true;
@@ -98,7 +96,7 @@ public sealed partial class RigidWorld
         var see = filter ?? new();
         var d = to - from;
         hits.Clear();
-        foreach (int i in Along(from, d))
+        foreach (int i in Along(BoxSweep.Ray(from, d)))
             if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal)) Keep(hits, Hit(i, t, from + Scale(d, t), normal));
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Sees(see, ground) && terrain.Cast(from, d, out float t, out var normal))
@@ -243,12 +241,11 @@ public sealed partial class RigidWorld
         var d = to - from;
         var best = new RigidRayHit(-1, 1, to, default);
         hits?.Clear();
-        var grow = new Vector3(LinearSlop);
-        Vector3 min = Vector3.Min(asked.Min, asked.Min + d) - grow, max = Vector3.Max(asked.Max, asked.Max + d) + grow;
-        foreach (int i in Near(min, max, ordered: !any))
+        var path = BoxSweep.Move(asked.Min, asked.Max, d, LinearSlop);
+        foreach (int i in Along(path, ordered: !any))
         {
             var part = _parts[i];
-            if (Apart(part, min, max) || !Sees(see, part.Body)) continue;
+            if (path.Misses(part.Min, part.Max) || !Sees(see, part.Body)) continue;
             if (part.Shape.Mesh is not null ? CastOntoMesh(asked, part, d, out var hit) : CastOnto(asked, part, d, best.Fraction, out hit))
                 if (Record(Hit(i, hit.Fraction, hit.Point, hit.Normal))) return best;
         }
@@ -318,7 +315,7 @@ public sealed partial class RigidWorld
         float limit = 1;
         bool any = false;
         Span<Vector3> corners = stackalloc Vector3[3];
-        foreach (int index in MeshCollision.Near(part, Vector3.Min(asked.Min, asked.Min + d), Vector3.Max(asked.Max, asked.Max + d), ref _castNear))
+        foreach (int index in MeshCollision.Along(part, asked, d, ref _castNear))
         {
             var t = new MeshTriangle(part, index);
             if (Dot(t.Normal, asked.Centroid - t.A) < 0) continue;
@@ -410,63 +407,91 @@ public sealed partial class RigidWorld
         return Around(min, max, ordered);
     }
 
-    private ReadOnlySpan<int> Along(Vector3 from, Vector3 d, bool ordered = true)
+    private ReadOnlySpan<int> Along(in BoxSweep path, bool ordered = true)
     {
         FitTree();
-        int found = _scenery.FindAlong(from, d, ref _near, _tree.FindAlong(from, d, ref _near, 0));
+        int found = _scenery.Tree.FindAlong(path, ref _near, _moving.Tree.FindAlong(path, ref _near, 0));
         return ordered ? BoxTree.Sorted(_near, found) : _near.AsSpan(0, found);
     }
 
     private ReadOnlySpan<int> Around(Vector3 min, Vector3 max, bool ordered = true)
     {
-        int found = _scenery.Find(min, max, ref _near, _tree.Find(min, max, ref _near, 0));
+        int found = _scenery.Tree.Find(min, max, ref _near, _moving.Tree.Find(min, max, ref _near, 0));
         return ordered ? BoxTree.Sorted(_near, found) : _near.AsSpan(0, found);
     }
 
     private ReadOnlySpan<int> AroundOrMoving(Vector3 min, Vector3 max)
     {
-        int found = _scenery.Find(min, max, ref _near, 0);
-        if (_near.Length < found + _movingCount) Array.Resize(ref _near, found + _movingCount);
-        _movingParts.AsSpan(0, _movingCount).CopyTo(_near.AsSpan(found));
-        return BoxTree.Sorted(_near, found + _movingCount);
+        int found = _scenery.Tree.Find(min, max, ref _near, 0);
+        int total = found + _moving.Parts.Count;
+        if (_near.Length < total) Array.Resize(ref _near, total);
+        _moving.Parts.CopyTo(_near, found);
+        return BoxTree.Sorted(_near, total);
     }
 
     private void Unfit(in Body b)
     {
-        if (b.Motion == RigidMotion.Static) _sceneryFits = false;
-        else _treeFits = false;
+        if (_treeBuilt) (b.Motion == RigidMotion.Static ? _scenery : _moving).Moved(b);
     }
 
     private void FitTree()
     {
-        if (_treeBuilt && _treeFits && _sceneryFits) return;
-        if (_treeMin.Length < _parts.Count)
-        {
-            _treeMin = new Vector3[Math.Max(_parts.Count, _treeMin.Length * 2)];
-            _treeMax = new Vector3[_treeMin.Length];
-            (_movingParts, _stillParts) = (new int[_treeMin.Length], new int[_treeMin.Length]);
-        }
         if (!_treeBuilt)
         {
-            _movingCount = _stillCount = 0;
+            if (_treeMin.Length < _parts.Count)
+            {
+                _treeMin = new Vector3[Math.Max(_parts.Count, _treeMin.Length * 2)];
+                _treeMax = new Vector3[_treeMin.Length];
+                _leaf = new int[_treeMin.Length];
+            }
+            _moving.Parts.Clear();
+            _scenery.Parts.Clear();
             foreach (int part in _order)
-                if (_bodies[_parts[part].Body].Motion == RigidMotion.Static) _stillParts[_stillCount++] = part;
-                else _movingParts[_movingCount++] = part;
+                (_bodies[_parts[part].Body].Motion == RigidMotion.Static ? _scenery : _moving).Parts.Add(part);
         }
-        if (!_treeBuilt || !_treeFits) Fit(_tree, _movingParts.AsSpan(0, _movingCount), ref _treeAge);
-        if (!_treeBuilt || !_sceneryFits) Fit(_scenery, _stillParts.AsSpan(0, _stillCount), ref _sceneryAge);
-        _treeBuilt = _treeFits = _sceneryFits = true;
+        _moving.Fit(this);
+        _scenery.Fit(this);
+        _treeBuilt = true;
     }
 
-    private void Fit(BoxTree tree, ReadOnlySpan<int> items, ref int age)
+    private sealed class PartTree
     {
-        foreach (int i in items) (_treeMin[i], _treeMax[i]) = (_parts[i].Min, _parts[i].Max);
-        // Bodies that drift apart make the boxes grow.
-        if (_treeBuilt && ++age < 60) tree.Refit(_treeMin, _treeMax);
-        else
+        public readonly BoxTree Tree = new();
+        public readonly List<int> Parts = [];
+        private readonly List<int> _changed = [];
+        private int _fullAt;
+        private long _updates;
+
+        public void Moved(in Body body)
         {
-            tree.Build(items, _treeMin, _treeMax);
-            age = 0;
+            // Once a full refit is cheaper, stop recording individual parts.
+            for (int i = 0; i < body.PartCount && _changed.Count < _fullAt; i++)
+                _changed.Add(body.FirstPart + i);
+        }
+
+        public void Fit(RigidWorld world)
+        {
+            if (world._treeBuilt && _changed.Count == 0) return;
+            var min = world._treeMin;
+            var max = world._treeMax;
+            bool full = _changed.Count >= _fullAt;
+            // Rebuild after the equivalent of 60 complete refits. A single moving part
+            // should not cause the whole tree to be sorted again every 60 queries.
+            _updates += full ? Parts.Count : _changed.Count;
+            bool rebuild = !world._treeBuilt || _updates >= 60L * Parts.Count;
+            foreach (int i in rebuild || full ? Parts : _changed)
+                (min[i], max[i]) = (world._parts[i].Min, world._parts[i].Max);
+            if (rebuild)
+            {
+                Tree.Build(CollectionsMarshal.AsSpan(Parts), min, max);
+                Tree.IndexLeaves(world._leaf);
+                // A leaf update costs one path to the root.
+                _fullAt = Math.Max(1, Parts.Count / (1 + BitOperations.Log2((uint)Parts.Count)));
+                _updates = 0;
+            }
+            else if (full) Tree.Refit(min, max);
+            else foreach (int i in _changed) Tree.RefitLeaf(world._leaf[i], min, max);
+            _changed.Clear();
         }
     }
 }
