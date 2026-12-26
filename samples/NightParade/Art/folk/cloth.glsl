@@ -100,7 +100,7 @@ void surface(inout Surface s, SurfaceInput i) {
     c *= .84 + .32 * mid;
     // Washed a hundred times: paler where it rubs, on shoulders, knees and hems.
     float rub = smoothstep(.42, .75, big + .35 * open - .2) * worn_;
-    c = mix(c, vec3(dot(c, vec3(.33))) * 1.6 + .035, .5 * rub);
+    c = mix(c, vec3(dot(c, vec3(.33))) * 1.6 + .035, .22 * rub);
     vec3 t = weave(uv, 760., 1.1);
     slope += t.yz * .26 * close;
     c *= mix(1., .86 + .18 * t.x, near);
@@ -161,12 +161,12 @@ void surface(inout Surface s, SurfaceInput i) {
         slope += vec2(0., .35 * seam * near);
     }
 #endif
-    // Light goes in between the folds and comes out warmer.
-    s.baseColor = c * mix(vec3(.60, .50, .42), vec3(1.), smoothstep(0., .7, open));
+    // The shade between the folds is violet, as somebody would paint it.
+    s.baseColor = c * mix(vec3(.34, .32, .50), vec3(1.), smoothstep(-.10, .75, open));
     // One sees both sides of cloth.
     vec3 n = dot(i.normal, cameraPosition() - i.position) < 0. ? -i.normal : i.normal;
     s.normal = bent(n, i.position, uv, slope);
     s.roughness = clamp(rough + .06 * (fine - .5), .2, 1.);
     s.metallic = 0.;
-    s.occlusion = mix(.10, 1., open);
+    s.occlusion = mix(.32, 1., open);
 }

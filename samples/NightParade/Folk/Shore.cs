@@ -15,10 +15,10 @@ internal sealed partial class Likeness
         int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from); if (!sits) Legs(parts, from, who, Worlds([.. from.Bones]));
     }
 
-    private static SkinPart Hitched(SkinPart silk, SkinnedModel from)
+    private static SkinPart Hitched(SkinPart silk, SkinnedModel from, float to = .62f)
     {
         var rest = Worlds([.. from.Bones]); var at = silk.Mesh.Vertices.ToArray(); var along = new float[at.Length]; var held = silk.Influences.ToArray();
-        Unsewn(silk, from, at, held); return Tied_(silk, from, rest, at, along, held);
+        Unsewn(silk, from, at, held); return Tied_(silk, from, rest, at, along, held, to);
     }
     private static void Unsewn(SkinPart silk, SkinnedModel from, Vertex[] at, SkinWeights[] held)
     {
@@ -31,7 +31,7 @@ internal sealed partial class Likeness
         }
         bool Of(int j) => from.Bones[silk.Palette[j]].Name is var n && (n.StartsWith("arm") || n.StartsWith("elbow") || n.StartsWith("hand"));
     }
-    private static SkinPart Tied_(SkinPart silk, SkinnedModel from, Matrix4x4[] rest, Vertex[] at, float[] along, SkinWeights[] held)
+    private static SkinPart Tied_(SkinPart silk, SkinnedModel from, Matrix4x4[] rest, Vertex[] at, float[] along, SkinWeights[] held, float to = .62f)
     {
         foreach (string side in (string[])[".L", ".R"])
         {
@@ -40,7 +40,7 @@ internal sealed partial class Likeness
             {
                 var w = held[k]; float on = (w.A == e ? w.Weights.X : 0) + (w.B == e ? w.Weights.Y : 0) + (w.C == e ? w.Weights.Z : 0) + (w.D == e ? w.Weights.W : 0); if (on < .02f) continue; var d = at[k].Position - elbow; float t = Vector3.Dot(d, fore), far = (d - fore * t).Length(); var off = far > 1e-5f ? (d - fore * t) / far : Vector3.Zero;
                 // What hung below the arm is gathered up to it, in the folds that a cord makes.
-                float round = Atan2(off.Y, off.X), snug = far < .050f ? far : .050f + (far - .050f) * .22f + .0035f * Sin(round * 9 + t * 40); along[k] = on > .5f ? t / l : 0; float ends = (.62f + .015f * Sin(round * 3 + 1)) * l; if (on > .5f) t = MathF.Min(t, ends); far = float.Lerp(far, snug, Math.Clamp(on * 1.6f, 0, 1)); at[k] = at[k] with { Position = elbow + fore * t + off * far };
+                float round = Atan2(off.Y, off.X), snug = far < .050f ? far : .050f + (far - .050f) * .22f + .0035f * Sin(round * 9 + t * 40); along[k] = on > .5f ? t / l : 0; float ends = (to + .015f * Sin(round * 3 + 1)) * l; if (on > .5f) t = MathF.Min(t, ends); far = float.Lerp(far, snug, Math.Clamp(on * 1.6f, 0, 1)); at[k] = at[k] with { Position = elbow + fore * t + off * far };
             }
             // And what hung between the upper arm and the side goes up to the arm as well, or it would be a web when the arm is raised.
             int u = silk.Palette.ToArray().ToList().IndexOf(from.FindBone("arm" + side)); if (u < 0) continue; var shoulder = rest[from.FindBone("arm" + side)].Translation; var down = Vector3.Normalize(elbow - shoulder); float long_ = Vector3.Distance(elbow, shoulder);
@@ -50,7 +50,7 @@ internal sealed partial class Likeness
                 at[k] = at[k] with { Position = shoulder + down * t + off / far * float.Lerp(far, .062f + (far - .062f) * .30f, Math.Clamp((on - .15f) * 1.8f, 0, 1) * Math.Clamp(t / long_ * 2.2f - .2f, 0, 1)) };
             }
         }
-        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.Min(k => along[k]) < .61f).SelectMany(t => t)]; 
+        uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.Min(k => along[k]) < to - .01f).SelectMany(t => t)]; 
         // Scraps that the cut has left behind belong to nobody.
         int[] up = [.. Enumerable.Range(0, at.Length)]; int Root(int k) { while (up[k] != k) k = up[k] = up[up[k]]; return k; } var one = new Dictionary<Vector3, int>(); for (int k = 0; k < at.Length; k++) if (one.TryGetValue(at[k].Position, out int same)) up[Root(k)] = Root(same); else one[at[k].Position] = k;
         foreach (var t in kept.Chunk(3)) { up[Root((int)t[1])] = Root((int)t[0]); up[Root((int)t[2])] = Root((int)t[0]); } var size = kept.Chunk(3).CountBy(t => Root((int)t[0])).ToDictionary(); kept = [.. kept.Chunk(3).Where(t => size[Root((int)t[0])] * 50 > kept.Length / 3).SelectMany(t => t)];
@@ -74,13 +74,13 @@ internal sealed partial class Likeness
         if (ix.Count > 0) parts.Add(new("petals", new Mesh([.. petals], [.. ix]) { Material = new PbrMaterial(Vector4.One, 0, .7f) }, [.. silk.Palette], [.. Undo(from, silk)], [.. held], []));
     }
     /// <summary>An apron: the front of the skirt once more, a finger further out, in cloth that salt has made stiff and white.</summary>
-    private static void Aproned(List<SkinPart> parts, SkinnedModel from)
+    private static void Aproned(List<SkinPart> parts, SkinnedModel from, bool leather = false)
     {
-        var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .86f and > .30f && Abs(v.Position.X) < .20f && v.Position.Z > .02f && v.Normal.Z > .1f; }
+        var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .895f and > .20f && Abs(v.Position.X) < .24f && v.Position.Z > .02f && v.Normal.Z > .1f; }
         // What reaches over the edge of the apron is drawn back onto it, so that the edge is straight.
-        const float Low = .43f, Wide = .145f; bool Inside(uint k) => at[(int)k].Position.Y > Low && Abs(at[(int)k].Position.X) < Wide; uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front) && t.Any(Inside)).SelectMany(t => t)];
-        Vector3 On(Vertex v) { var p = v.Position + v.Normal * .008f; return p with { X = Math.Clamp(p.X, -Wide, Wide), Y = MathF.Max(p.Y, Low + .006f * Sin(p.X * 26)) }; }
-        parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = On(v) })], kept) { Shading = Worn("folk_robe", true).With("tone", new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
+        float Low = leather ? .36f : .43f, Wide = leather ? .165f : .145f; bool Inside(uint k) => at[(int)k].Position.Y > Low && Abs(at[(int)k].Position.X) < Wide; uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front) && t.Any(Inside)).SelectMany(t => t)];
+        Vector3 On(Vertex v) { var p = v.Position + v.Normal * (leather ? .012f : .008f); return p with { X = Math.Clamp(p.X, -Wide, Wide), Y = MathF.Max(p.Y, Low + .006f * Sin(p.X * 26)) }; }
+        parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = On(v) })], kept) { Shading = Worn("folk_robe", true).With("tone", leather ? new Vector4(.170f, .078f, .034f, .80f) : new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
     }
 
     /// <summary>The form of a head with its hair: how far it reaches in each direction from its middle, smoothed, because cloth spans over what is hollow.</summary>
