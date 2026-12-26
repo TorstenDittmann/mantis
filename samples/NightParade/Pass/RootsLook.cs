@@ -36,7 +36,7 @@ internal static partial class Roots
                 {
                     // Outside it goes over into the weather where the way comes up, and grass grows on what is not trodden and not broken.
                     float open = Open(i), own = part == Ground_ ? 0 : bare[i]; var q = Look_(table, p.X, p.Z); float dry = Math.Clamp(S(Land - 1.6f, Land - .3f, p.Y), 0, 1), green = own > .5f ? wild ? Math.Clamp(.74f - .13f * (p.Y - Land), .15f, .8f) : .16f * S(1.0f, 0, p.Y - q.Floor) : Math.Clamp(1.05f * S(.10f, .8f, q.Path > 3.6f ? q.Down : 9) + .15f, 0, 1);
-                    at = to.Known[(i, part, round)] = (uint)to.Points.Count; to.Points.Add(new(p, normals[i], new(open, green, dry, own), uv));
+                    at = to.Known[(i, part, round)] = (uint)to.Points.Count; to.Points.Add(new(rough ? p - normals[i] * .09f : p, normals[i], new(open, green, dry, own), uv)); // The plain copy lies a little deeper, so that it never throws a shadow on the fine one.
                 }
                 to.Corners.Add(at);
             }
