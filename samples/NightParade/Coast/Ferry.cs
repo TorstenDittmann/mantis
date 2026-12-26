@@ -183,7 +183,7 @@ internal sealed class Ferry
 
     private static readonly House Made = new("ferry-punt", (m, fine, _) => Punt.Build(m, fine), 4) { Plain = 40 }, Crook = new("ferry-crook", (m, _, _) => Punt.Crook(m), 4) { Plain = 60 };
     private static bool _made; private const float Reach = 330, Late = 70;
-    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead(("ferryman", Likeness.Kind.Out, false))) piece(); }); }
+    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Backstage.Run(() => { foreach (var piece in People.Ahead(("ferryman", Likeness.Kind.Out, false))) piece(); }); }
     private (Vector3 At, Quaternion Turn) Shown(float blend) { var b = _world![_body]; return (Vector3.Lerp(_was, b.Position, blend), Quaternion.Slerp(_turned, b.Orientation, blend)); }
 
     public void Draw(Canvas canvas, ProjectGame w)
