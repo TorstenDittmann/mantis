@@ -56,13 +56,13 @@ internal sealed class SwimShape
 
     private void Let(Vector3 at, Vector3 way, int many, float wide, float size)
     {
-        for (int i = 0; i < many && _air.Count < 420; i++) { var off = new Vector3(Dice() - .5f, Dice() - .5f, Dice() - .5f) * 2 * wide; float s = size * (.25f + Dice() * Dice() * 1.1f); _air.Add(new() { At = at + off, Before = at + off, Way = way + off * 1.5f, Size = s, Turn = Dice() * MathF.Tau }); }
+        for (int i = 0; i < many && _air.Count < 520; i++) { var off = new Vector3(Dice() - .5f, Dice() - .5f, Dice() - .5f) * 2 * wide; float s = size * (.25f + Dice() * Dice() * 1.1f); _air.Add(new() { At = at + off, Before = at + off, Way = way + off * .020f, Size = s, Turn = Dice() * MathF.Tau }); }
     }
     private void Step(Hunter h)
     {
         var mouth = h.Eyes + h.Sight * .16f - new Vector3(0, .13f, 0); bool under = h.Under;
         // Whoever goes in takes air down in the sleeves, and it comes out all at once.
-        if (under && !_under) { Let(h.Eyes + h.Sight * .45f, new(0, -.010f, 0), 190, .42f, .010f); } _under = under;
+        if (under && !_under) { Let(h.Eyes + h.Sight * .45f, new(0, -.010f, 0), 320, .42f, .0085f); } _under = under;
         if (under)
         {
             long t = h.Dives; if (t % 150 is >= 0 and < 22 && t > 60 && t % 2 == 0) Let(mouth, h.Sight * .012f, 2, .03f, .009f); if (h.Choke > .5f && t % 9 == 0) Let(mouth, h.Sight * .02f, 5, .04f, .010f);
@@ -102,7 +102,7 @@ internal sealed class SwimShape
     public static void Sky(Canvas canvas, ProjectGame w)
     {
         if (!w.Hunter.Under || canvas.Eye.Y >= w.Hunter.Surface) return; var scene = canvas.Scene; if (scene.Atmosphere is { } air) scene.Atmosphere = air with { Density = 0, Clouds = null, Mist = null, Volumes = [], Distance = 60 };
-        float stops = scene.HdrExposure ?? 0, light = .9f * MathF.Pow(2, -stops) * (Skies.Air.Dark(w) ? .10f : 1); canvas.Scene.Batches.Add(new(Dome, [new(Matrix4x4.CreateScale(70) * Matrix4x4.CreateTranslation(canvas.Eye), new(light * .80f, light * .92f, light, 1))]) { Id = "sky-from-below", Passes = RenderPass.Color, Layers = Shades.Fine });
+        scene.Weather = null; float stops = scene.HdrExposure ?? 0, light = .9f * MathF.Pow(2, -stops) * (Skies.Air.Dark(w) ? .10f : 1); canvas.Scene.Batches.Add(new(Dome, [new(Matrix4x4.CreateScale(70) * Matrix4x4.CreateTranslation(canvas.Eye), new(light * .80f, light * .92f, light, 1))]) { Id = "sky-from-below", Passes = RenderPass.Color, Layers = Shades.Fine });
         scene.HdrExposure = stops + .9f * w.Hunter.Used;
     }
 

@@ -52,7 +52,7 @@ internal sealed partial class Hunter
 {
     /// <summary>So deep must it be to go under, and so shallow to stand again.</summary>
     private const float Goes_ = .84f, Stands_ = .80f, Float = .17f, Low_ = .30f; private const int Dark_ = 150, Wakes = 215;
-    private bool _swims, _wasDown; private Vector3 _pace, _shore; private float _level; private int _airless, _heart, _pushes;
+    private bool _swims, _wasDown, _waits; private Vector3 _pace, _shore; private float _level; private int _airless, _heart, _pushes;
     /// <summary>In water without ground under the feet, at the top of it or below.</summary>
     public bool Swims => _swims;
     /// <summary>The eyes are below the water.</summary>
@@ -69,21 +69,30 @@ internal sealed partial class Hunter
     /// <summary>How fast one goes through the water, in metres of one second.</summary>
     public float Pace => Length(_pace) * 60;
 
-    private void Dry() { if (_swims) game.Dog.Leave(); _swims = false; _pace = default; Dives = 0; }
+    private void Dry() { _swims = false; _pace = default; Dives = 0; }
+
+    /// <summary>For a place with floors of its own: from here on one swims, with the eyes at this point. Take your <see cref="Deck"/> away before.</summary>
+    internal void Dive(Vector3 eyes) { if (_swims) return; _swims = true; (_put, _flick, Guarding, _dodge, _push, _slide, _pace) = (-1, -1, false, 0, default, default, default); Act = Act.Ready; Bow.Drop(); Hook.Reset(); Eye = Low_; Feet = eyes - new Vector3(0, Low_, 0); }
+    /// <summary>And here one gets out, on to a floor of that place. Set your <see cref="Deck"/> as well.</summary>
+    internal void Climb(Vector3 feet) { float eye = Eyes.Y - feet.Y; Dry(); _wasDown = false; Rose = 0; Feet = feet; Eye = Math.Clamp(eye, .3f, Tall); }
+
+    /// <summary>The dog stays where its feet are dry, and comes when yours are.</summary>
+    private void Calls() { if (!_waits) return; _waits = false; game.Dog.Leave(); }
 
     /// <summary>One tick in the water. True as long as it carries you.</summary>
     private bool Dives_(PlayerCommand input)
     {
         (StrokeBefore, ArmsBefore) = (Stroke, Arms_); Rose = Math.Min(9999, Rose + 1); if (_airless >= Wakes && ++_airless > Wakes + 90) _airless = 0;
         if (!Hands.Has(game, "breath") || Deck != null || Seated || Act != Act.Ready) { if (_swims) Dry(); Arms_ = MathF.Max(0, Arms_ - .06f); return false; }
-        var here = _swims ? Eyes : Feet; if (Deep.Level(game, here) is not { } level) { if (_swims) { Dry(); } Arms_ = MathF.Max(0, Arms_ - .06f); return false; }
+        var here = _swims ? Eyes : Feet; if (Deep.Level(game, here) is not { } level) { if (_swims) Dry(); Calls(); Arms_ = MathF.Max(0, Arms_ - .06f); return false; }
         _level = level; float depth = level - Ground.Height(Feet.X, Feet.Z); bool down = (input.Held & Crouch) != 0, up = (input.Held & Jump) != 0;
         if (!_swims)
         {
-            Wade(MathF.Max(_depth, depth)); if (depth < .3f) _shore = Feet; Arms_ = MathF.Max(0, Arms_ - .06f); if (depth < Goes_) return false;
+            Wade(MathF.Max(_depth, depth)); if (depth < .3f) { _shore = Feet; Calls(); } else if (depth > .42f && !_waits && game.Dog.Mood == Dogs.Heel && Far(_shore, Feet) < 30) { _waits = true; game.Dog.Visit(_shore, Feet); } Arms_ = MathF.Max(0, Arms_ - .06f); if (depth < Goes_) return false;
             if (game.Rival == null) game.Once("[low] Go under, where the water is deep", 260);
-            if (!down || Guard < 12) return false;
-            _swims = true; _pace = new(0, -.012f, 0); if (game.Dog.Mood == Dogs.Heel) game.Dog.Visit(Length(_shore) > 1 && Far(_shore, Feet) < 30 ? _shore : Feet, Feet); (_put, _flick, Guarding, _dodge, _push, _slide) = (-1, -1, false, 0, default, default); Bow.Drop(); Hook.Reset();
+            // Where one cannot stand any more, the water carries one without being asked.
+            if ((!down || Guard < 12) && depth < Tall - .15f) return false;
+            _swims = true; _pace = new(0, -.012f, 0); (_put, _flick, Guarding, _dodge, _push, _slide) = (-1, -1, false, 0, default, default); Bow.Drop(); Hook.Reset();
         }
         Crouched = false; if (_airless > 0 && _airless < Wakes) { Sinks_(); return true; }
         // Arms and legs give one push in each stroke, and between two of them one glides.
@@ -104,7 +113,7 @@ internal sealed partial class Hunter
         if (now && Guard < 40 && --_heart <= 0) { _heart = 30 + (int)(Guard * .9f); game.Cue("own-heart", Eyes, .5f + .5f * Choke); }
         Gait.Stand(); Noise = now ? 0 : wants ? .4f : .1f; Sunk = 0; Wet = 1; _depth = 0;
         // Back on the feet, where the water reaches no higher than the hips.
-        if (!now && !down && level - Ground.Height(Feet.X, Feet.Z) < Stands_) { float eye = Eyes.Y; Dry(); _wasDown = false; Feet.Y = Ground.Floor(Feet with { Y = level }); Eye = eye - Feet.Y; }
+        if (!now && !down && Sites.All.Dives(game, Eyes, Eyes) == null && level - Ground.Height(Feet.X, Feet.Z) < Stands_) { float eye = Eyes.Y; Dry(); _wasDown = false; Feet.Y = Ground.Floor(Feet with { Y = level }); Eye = eye - Feet.Y; }
         return true;
     }
 
