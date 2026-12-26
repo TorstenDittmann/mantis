@@ -30,6 +30,8 @@ public sealed partial class ProjectGame
         ("beans:still@10", true, [1000]),
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
+        ("hunt:mill:evening@16.9", true, [40, 1500]),
+        ("hunt:mill:dusk@20.1", true, [40, 700]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
         ("hunt:tengu:fight@21", true, [60]),
         ("back@20.9", true, [120]),
@@ -40,6 +42,8 @@ public sealed partial class ProjectGame
     /// <summary>Places after the first hour that need a program of their own. Only the graphics card sees them ahead: their shapes would make the loading longer for something that is hours away.</summary>
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
+        ("millhouse:free@21", false, [30]),
+        ("millhouse:bound@18.2", false, [30]),
         ("prints:rain@15", false, [30]),
         ("wetwoman:offers@20", false, [90]),
         ("wetwoman:holds@20", true, [60]),
@@ -79,6 +83,7 @@ public sealed partial class ProjectGame
         ("hunt:parade:place@23.4", true, [200, 700]),
         ("hunt:parade:lead@3.7", true, [200, 700]),
         ("hunt:parade:street@4", true, [215, 2200]),
+        ("hunt:parade:dark@4.1", true, [330, 1500, 3400]),
         ("at:-88,-290,69:parade.end=led+hunt.mill=settled@7.2", false, [20]),
         ("left:gate@17", false, [20]),
         ("left:shed@15", false, [20]),
@@ -87,6 +92,10 @@ public sealed partial class ProjectGame
          ("place:amagaura@15", false, [20]),
         ("skiff:wet@15", false, [20]),
         ("ferry:deep@19.8", false, [20]),
+        ("wary:cranes@9", false, [20]),
+        ("wary:crows@11", false, [20]),
+        ("wary:hares:close@10", false, [20]),
+        ("wary:boars:close@10", false, [20]),
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),
         ("umbrellas:see@14.5", false, [20]),

@@ -379,7 +379,7 @@ internal sealed partial class Hunter(ProjectGame game)
             // Snow gathers on the steel for some seconds. Who cuts again at once throws only a little.
             if (_white > 0 && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Dust = new(game.Tick, h, t, Unit(t - was), Unit(t - h), Dust is { } last ? Math.Clamp((game.Tick - last.Tick) / 300f, .4f, 1) : 1); }
             if (Slippery > .2f && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Rinse = new(game.Tick, h, t, Unit(t - was), Unit(t - h)); }
-            if (Way != Way.Thrust && had < 1) { var (h, t) = Blade(Hilt, Point); var (g, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Stems.Sweep(game, g, was, h, t); }
+            if (Way != Way.Thrust && had < 1) { var (h, t) = Blade(Hilt, Point); var (g, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Stems.Sweep(game, g, was, h, t); BellRope.Sweep(game, g, was, h, t); }
             Bite();
             return;
         }

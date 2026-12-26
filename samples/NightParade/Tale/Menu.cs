@@ -73,16 +73,22 @@ public abstract class MenuGame : CommandGame, IProfileGame
         return new([.. inputs]);
     }
 
+    /// <summary>Keep this moment as well, beside the progress and not in its place. The title offers it until another story comes as far.</summary>
+    protected void Remember() { _evening = Keep(); Write(true); }
+    /// <summary>What the title calls that moment, and what is lost by going back to it.</summary>
+    protected virtual string Moment => "Go back";
+    protected virtual string Losing => "What came after would be gone";
+
     /// <summary>Keep the progress now.</summary>
     protected void Save() => Write(true);
 
-    private enum Page { Main, Settings, Controls, Anew }
+    private enum Page { Main, Settings, Controls, Anew, Evening }
     private Page _page;
     private int _focus, _sound, _look, _light = 5;
     private bool _invert, _fullscreen, _quit, _moving, _centered;
     // Where the brush of the mouse is, in units of the picture, and whether the mouse was the last to move.
     private float _brushX, _brushY; private bool _brush;
-    private JsonObject? _saved;
+    private JsonObject? _saved, _evening;
 
     protected sealed override void OnReset()
     {
@@ -93,6 +99,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         _invert = (bool?)kept?["invert"] ?? false;
         _fullscreen = (bool?)kept?["fullscreen"] ?? false;
         _saved = kept?["saved"]?.DeepClone() as JsonObject;
+        _evening = kept?["evening"]?.DeepClone() as JsonObject;
         (_quit, _moving) = (false, false);
         Mix();
         PlayTicks = 0;
@@ -148,8 +155,9 @@ public abstract class MenuGame : CommandGame, IProfileGame
             (Page.Controls, _) => [back],
             // There is one scroll, and a new hunt is painted over the old one.
             (Page.Anew, _) => [("Keep the old hunt", _ => Open(Page.Main)), ("Begin a new one", _ => Start(null))],
+            (Page.Evening, _) => [("Stay in this morning", _ => Open(Page.Main)), (Moment, _ => Start((JsonObject)_evening!.DeepClone()))],
             (_, Stage.Pause) => [("Resume", _ => Go(Stage.Play)), settings, controls, ("Title", _ => { Begin(null); Go(Stage.Title); }), quit],
-            _ when _saved != null => [("Continue", _ => Start(_saved)), ("New game", _ => Open(Page.Anew)), settings, controls, quit],
+            _ when _saved != null => [("Continue", _ => Start(_saved)), .. _evening == null ? default(ReadOnlySpan<(string, Action<int>)>) : [(Moment, _ => Open(Page.Evening))], ("New game", _ => Open(Page.Anew)), settings, controls, quit],
             _ => [("Play", _ => Start(null)), settings, controls, quit]
         };
     }
@@ -204,7 +212,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
     {
         if (progress) _saved = Keep();
         if (!Profile.Enabled) return;
-        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["light"] = _light, ["invert"] = _invert, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone() };
+        var data = new JsonObject { ["sound"] = _sound, ["look"] = _look, ["light"] = _light, ["invert"] = _invert, ["fullscreen"] = _fullscreen, ["saved"] = _saved?.DeepClone(), ["evening"] = _evening?.DeepClone() };
         // A full disk must not stop the game.
         try { Profile.SaveInBackground(data); }
         catch (Exception) { Emit(new("not-saved", "game")); }
@@ -234,7 +242,7 @@ public abstract class MenuGame : CommandGame, IProfileGame
         bool title = Stage == Stage.Title && _page == Page.Main; float x = Left, y;
         _ink.Column("百鬼夜行", 62, 62, 52, Ink.Paper with { W = title ? 1 : .55f });
         if (title) { _ink.Say(Title, x, 66, 34, Ink.Paper); y = Top; }
-        else { _ink.Say(_page == Page.Anew ? "The old hunt would be gone" : _page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
+        else { _ink.Say(_page == Page.Anew ? "The old hunt would be gone" : _page == Page.Evening ? Losing : _page != Page.Main ? _page.ToString() : "The night waits", x, 64, 21, Ink.Paper); y = 104; }
         if (_page == Page.Controls)
         {
             foreach (string line in Controls)

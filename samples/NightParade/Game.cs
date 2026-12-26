@@ -55,6 +55,8 @@ public sealed partial class ProjectGame : MenuGame
     internal float Taken, Bound;
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
+    /// <summary>Ropes that a blade went through, when, and how far from the middle.</summary>
+    internal readonly List<(Vector3 At, long Tick, float Where)> Loose = [];
     internal int Carried;
     /// <summary>The paper that you throw. Set one, and the hand, the flight and the fire follow.</summary>
     internal Charm? Paper;
@@ -162,7 +164,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Beans.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; _pressed = 0; Shaking.Clear(); Gripped = default;
+        Reading = false; Fresh = ""; Ropes.Clear(); Loose.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; _pressed = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -172,6 +174,7 @@ public sealed partial class ProjectGame : MenuGame
             _sprung = false; Settle();
             return;
         }
+        Ape.Threw = (string?)from["trick"] ?? "";
         for (int i = 0; i < Ape.Hurt.Length; i++) Ape.Hurt[i] = (float)(double)from["hurt"]![i]!;
         Ape.Health = (float)(double)from["health"]!;
         for (int i = 0; i < Trail.Signs.Count; i++) Trail.Signs[i].Read = i < from["read"]!.AsArray().Count && (bool)from["read"]![i]!;
@@ -205,6 +208,8 @@ public sealed partial class ProjectGame : MenuGame
             return;
         }
         Falls++; _down = 1;
+        // Whoever falls for the third time in the den keeps what he has done to it, and it begins with the trick that threw him.
+        if (Falls >= 3 && Chapter == Chapter.Den && _check != null) { _check["health"] = (double)Ape.Health; var hurt = new JsonArray(); foreach (float x in Ape.Hurt) hurt.Add((JsonNode)(double)x); _check["hurt"] = hurt; _check["trick"] = Hunter.LastBlow; }
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
         string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
@@ -581,7 +586,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Ape.Lift > .3f || Far(Ape.Feet, Ropes[i]) > .95f || Ape.Mood is Mood.Fall or Mood.Stuck) continue;
             if (Nature.Hears) { if (Ape.Ticks % 60 == 0) Speak("“A rope,” it says, and steps over it.", 120); continue; }
-            Cue("bell", Ropes[i], 1.2f);
+            Blade.BellRope.Fell(this, Ropes[i], .5f);
             Ropes.RemoveAt(i);
             Ape.Down(190); Ape.Wound(Part.Chest, 4, Ape.Heart, "fall");
         }
