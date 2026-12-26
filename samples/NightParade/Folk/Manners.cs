@@ -112,7 +112,7 @@ internal static class Manners
     }
 
     /// <summary>Those whose knees say something about it.</summary>
-    public static bool Old(string who) => who is "suma" or "toyo" or "tokuji" or "isaku" or "genpachi" or "isa" or "rosen" or "kurobei" or "aged" or "sen" or "umeno" or "kume" or "denzo" or "ferryman" or "washer" or "tome" or "muneji";
+    public static bool Old(string who) => who is "suma" or "toyo" or "tokuji" or "isaku" or "genpachi" or "isa" or "rosen" or "kurobei" or "aged" or "sen" or "umeno" or "kume" or "denzo" or "ferryman" or "washer" or "tome" or "muneji" or "ofuku";
     /// <summary>How far down somebody is after a share of the time. Most go down in one go. The old do it in three stages: a hand on the knee, one knee on the ground, and after a breath the rest.</summary>
     public static float Stages(float t, bool old) => !old ? Ease(t) : t < .30f ? .20f * Ease(t / .22f) : t < .68f ? .20f + .33f * Ease((t - .30f) / .24f) : .53f + .47f * Ease((t - .68f) / .30f);
     /// <summary>On the way to the ground, as long as it is still the body of somebody who stands: from 0 for upright to 1 for one knee on the ground.</summary>

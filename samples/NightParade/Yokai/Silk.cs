@@ -108,7 +108,7 @@ internal sealed class Silk
         }
         if (w.Fact("silk") != "" && Mood != Reeling.Gone) { Drop(); Go(Reeling.Gone); }
         if (Brought(w)) return; if (far > 40) { if (Threads + Held > 0) Part(w); if (Mood == Reeling.Dark && Ticks > 60 * 60) Reset(); return; }
-        var p = In(h.Feet); if (!Torn) Bar(h, p);
+        var p = In(h.Feet); if (!Torn && !CountToTen.Owned(w)) Bar(h, p);
         // If nobody comes in for a while she lights her lamp again.
         if (Mood == Reeling.Dark && !Torn && !Within(p) && Hears <= 0 && Ticks > 60 * 40) Go(Reeling.Reels);
         Lays(w, p); Holds(w, p); Weighs(w, p); Inside(w, p); Sounds(w, p);
@@ -234,7 +234,7 @@ internal sealed class Silk
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free || Far(w.Hunter.Feet, Middle) > 18) yield break; var n = Of(w); if (n._takes > 0) yield break; var h = w.Hunter; var p = In(h.Feet);
+        if (w.Chapter != Chapter.Free || Far(w.Hunter.Feet, Middle) > 18 || CountToTen.Owned(w)) yield break; var n = Of(w); if (n._takes > 0) yield break; var h = w.Hunter; var p = In(h.Feet);
         if (n.Threads > 0) yield return new("silk.take", h.Feet + Scale(h.Ahead, .42f) + new Vector3(0, .08f, 0), n.Threads == 1 ? "Take the thread off your boot" : "Take the threads off your boot", g => { var m = Of(g); (m.Held, m.Threads, m._bound) = (m.Threads, 0, 0); g.Hunter.Seated = false; g.Cue("cloth", g.Hunter.Feet, .4f); g.Once("They stick to your fingers. They must lie on something.", 220); }) { Reach = 2.2f };
         if (n.Held > 0) for (int i = 0; i < Weights.Length; i++) { int k = i; yield return new("silk." + Weights[i].Id, To(Weights[i].At) + new Vector3(0, Weights[i].High, 0), Weights[i].Text, g => { var m = Of(g); (m.On, m.With, m.Held) = (k, m.Held, 0); m.Go(Reeling.Reels); g.Cue("cloth", To(Weights[k].At), .5f); }) { Reach = 2.5f }; }
         if (n.Mood == Reeling.Reels && n.Held == 0 && !h.Seated && n.On < 0 && p.Z is > 4.4f and < 6.2f && MathF.Abs(p.X - Step.X) < 1.6f) yield return new("silk.sit", To(new(1.75f, .52f, 4.15f)), "Sit down and rest", g => { g.Hunter.Seated = true; g.Hunter.Low = 1.0f; }) { Reach = 2.2f };

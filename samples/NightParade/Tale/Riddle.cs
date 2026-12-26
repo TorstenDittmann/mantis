@@ -10,7 +10,9 @@ internal sealed record Riddle((string Picture, string Words)[] Found, (string Na
 /// <summary>The scroll: a strip of paper with the names first, then the map, then everything whose story you have ended.</summary>
 internal static class Leaves
 {
-    public const int Names = 0, Map = 1, Parade = 2;
+    public const int Names = 0, Map = 1, Parade = 2, Hands = 3;
+    /// <summary>The last leaf that has something on it.</summary>
+    public static int End(ProjectGame w) => Blade.Hands.Learnt(w).Any() ? Hands : Parade;
 
     /// <summary>What is asked now, or null while nothing is hunted.</summary>
     public static Riddle? Riddle(ProjectGame w)

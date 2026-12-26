@@ -86,6 +86,10 @@ internal static partial class Travellers
             ["oyuki.suma"] = "Two rice cakes, still warm. One has a maple leaf under it.",
             ["oyuki.headman"] = "The account book. She has put a blade of grass between the pages.",
             ["oyuki.den"] = "A branch of red maple. She has broken it off where nobody will miss it.",
+            // The board in Momiji is seen by whoever comes through. One tells it to somebody who has not been there, once for each paper.
+            ["matahachi.board"] = "“The headman has hung up a paper,” says Matahachi. “With two nails. He wants it to stay.”",
+            ["tazu.board"] = "“The headman has written something up again,” says Tazu. “When he wants something, he writes small.”",
+            ["kinu.board"] = "“There is a paper on the board in Momiji,” says Kinu. “Nobody stands in front of it.”",
             ["suma.missed"] = "“It is still hot,” says Granny Suma. She does not mean her own cup.",
         };
         public static string Of(string key) => All[key];
@@ -116,6 +120,7 @@ internal static partial class Travellers
         {
             string? Once(string key, string now = "1") { if (w.Fact("today." + key) == now) return null; w.Facts["today." + key] = now; return Of(key); }
             bool known = w.Fact("said." + id) != "";
+            if (All.TryGetValue(id + ".board", out string? board) && Tale.Town.New(w) is { } paper) { w.Facts["told.board"] = paper; Tale.Heard.Mind(w, "momiji", id switch { "tazu" => "“When he wants something, he writes small.”\nTazu, of the headman", "kinu" => "“Nobody stands in front of it.”\nKinu, of a paper on the board", _ => "“With two nails.”\nMatahachi, of a paper on the board" }); return board; }
             switch (id)
             {
                 case "tazu" when !Home(w) && w.Fact("tazu.sack") == "":
