@@ -76,10 +76,10 @@ internal sealed class WetWomanPicture
     private static readonly Lazy<SkinnedModel> Curtain = new(() =>
     {
         var hair = new Flesh(); (Vector3 At, Quaternion Turn)[] rest = [.. Enumerable.Range(0, Chains * Nodes).Select(i => (new Vector3(i / Nodes, -(i % Nodes) * Link, 0), Quaternion.Identity))]; const float all = (Nodes - 1) * Link;
-        for (int c = 0; c < Chains; c++) for (int l = 0; l < 7; l++)
+        for (int c = 0; c < Chains; c++) for (int l = 0; l < 13; l++)
         {
-            int own = c * 7 + l; float off = l == 0 ? 0 : (Dice(own, 6001) - .5f) * .058f, out_ = l == 0 ? 0 : -.004f - .010f * Dice(own, 6002), wide = .013f + .017f * Dice(own, 6003), ends = all * (.66f + .34f * Dice(own, 6004)), id = Dice(own, 6005); int bone = c * Nodes;
-            hair.Sheet(3, 18, (u, v) => { float s = v * ends, w = wide * Smooth(-.02f, .10f, v) * (1 - .88f * Smooth(.45f, 1, v)), x = (u - .5f) * 2; return new(c + off * (1 - .55f * Smooth(.2f, .9f, v)) + x * w + .007f * Sin(s * 13 + own) * v, -s, out_ - .006f * x * x + .005f * Sin(s * 9 + own * 2) * v); }, (_, v) => { float k = Math.Clamp(v * ends / Link, 0, Nodes - 1.001f); int i = (int)k; k -= i; k = k * k * (3 - 2 * k); return new(bone + i, 1 - k, bone + i + 1, k); }, (_, _, _) => new(id, 0, 0, .25f), (u, v) => new(u, .04f + .96f * v));
+            bool thin = l > 6; int own = c * 13 + l; float off = l == 0 ? 0 : (Dice(own, 6001) - .5f) * (thin ? .095f : .050f), out_ = l == 0 ? 0 : thin ? .004f * Dice(own, 6002) : -.004f - .010f * Dice(own, 6002), wide = thin ? .0016f + .0034f * Dice(own, 6003) : .009f + .013f * Dice(own, 6003), ends = all * ((thin ? .45f : .62f) + (thin ? .55f : .38f) * Dice(own, 6004)), id = Dice(own, 6005); int bone = c * Nodes;
+            hair.Sheet(thin ? 1 : 3, 18, (u, v) => { float s = v * ends, w = wide * Smooth(-.02f, .10f, v) * (1 - .88f * Smooth(.45f, 1, v)), x = (u - .5f) * 2; float free = Smooth(0, .16f, v); return new(c + free * off * (1 - (thin ? .1f : .62f) * Smooth(.15f, .8f, v)) + x * w + free * (thin ? .016f : .007f) * Sin(s * (thin ? 8 : 13) + own) * v, -s, free * out_ - .006f * x * x + .005f * Sin(s * 9 + own * 2) * v); }, (_, v) => { float k = Math.Clamp(v * ends / Link, 0, Nodes - 1.001f); int i = (int)k; k -= i; k = k * k * (3 - 2 * k); return new(bone + i, 1 - k, bone + i + 1, k); }, (_, _, _) => new(id, 0, 0, .25f), (u, v) => new(u, .04f + .96f * v));
         }
         return new([hair.Part("hair", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"h{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
@@ -88,7 +88,8 @@ internal sealed class WetWomanPicture
     private static float Round(int c) => c < 9 ? (c - 4) * .21f : 1.05f + (c - 9) * (Tau - 2.10f) / (Chains - 10);
     private void Falls(Canvas canvas, in Matrix4x4 head, float veil, float dt, Vector3? pulls)
     {
-        Matrix4x4.Invert(head, out var back); var middle = new Vector3(0, .105f, .012f); var skull = new Vector3(.098f, .134f, .118f); int runs = _hung ? 1 : 140; if (!_hung) dt = 1 / 40f; var h = head; float part = 1 - veil;
+        Matrix4x4.Invert(head, out var back); var middle = new Vector3(0, .105f, .012f); var skull = new Vector3(.098f, .134f, .118f); int runs = _hung ? 1 : _away > 40 ? 6 : 60, turns = _away > 30 ? 2 : 6; // Far away nobody sees that it is still falling.
+         if (!_hung) dt = 1 / 40f; var h = head; float part = 1 - veil;
         Vector3 Root(int c) { float a = Round(c); return Vector3.Transform(middle + new Vector3(Sin(a) * .040f + (c < 9 ? Sign(a + .01f) * .014f * part : 0), .124f, Cos(a) * .036f - .012f), h); }
         for (int r = 0; r < runs; r++)
         {
@@ -98,7 +99,7 @@ internal sealed class WetWomanPicture
                 _node[first] = root; for (int k = 1; k < Nodes; k++) { ref var p = ref _node[first + k]; var go = (p - _nodeWas[first + k]) * Exp(-dt * 3.2f); _nodeWas[first + k] = p; float most = .30f; if (go.Length() > most) go *= most / go.Length(); p += go - new Vector3(0, 9.8f * dt * dt, 0); if (pulls is { } hand && c is >= 9 and < 13 && k is 4 or 5) p = Vector3.Lerp(p, hand, .5f); }
                 // Behind the ears it lies close to the skull, so that it stays on her back when she looks down.
                 Vector3? pinned = null; if (c >= 9) { float behind = Smooth(.4f, -.9f, Cos(a)); pinned = Vector3.Transform(middle + new Vector3(Sin(a) * .103f, .062f - .030f * behind, Cos(a) * .124f), h); }
-                for (int turn = 0; turn < 6; turn++)
+                for (int turn = 0; turn < turns; turn++)
                 {
                     if (pinned is { } pin) _node[first + 1] = pin;
                     for (int k = 1; k < Nodes; k++) { ref var p = ref _node[first + k]; ref var q = ref _node[first + k - 1]; var way = p - q; float l = way.Length(); if (l < 1e-5f) continue; var fix = way * ((l - Link) / l); if (k == 1) p -= fix; else { p -= fix * .6f; q += fix * .4f; } }
@@ -109,7 +110,7 @@ internal sealed class WetWomanPicture
                         if (c < 9 && local.Z > 0 && local.Y is > -.24f and < .10f) { float side = Sign(Round(c) + .01f), least = .100f * part * Smooth(.10f, .02f, local.Y); if (local.X * side < least) { local.X = side * least; moved = true; } }
                         if (moved) p = Vector3.Transform(local + middle, h);
                         // Her shoulders and her back, as a row of balls.
-                        for (int b = 0; b < 8; b++) { var off = p - _line[b]; var (w, d) = b == 0 ? (.062f, .062f) : Size(b * Step); float x = Vector3.Dot(off, _x[b]) / (w + .024f), y = Vector3.Dot(off, _y[b]) / .10f, z = Vector3.Dot(off, _z[b]) / (d + .030f), m = Sqrt(x * x + y * y + z * z); if (m is < 1 and > .05f) p = _line[b] + off / m; }
+                        for (int b = 0; b < 8; b++) { var off = p - _line[b]; var (w, d) = b == 0 ? (.062f, .062f) : Size(b * Step); float x = Vector3.Dot(off, _x[b]) / (w + .015f), y = Vector3.Dot(off, _y[b]) / .10f, z = Vector3.Dot(off, _z[b]) / (d + .018f), m = Sqrt(x * x + y * y + z * z); if (m is < 1 and > .05f) p = _line[b] + off / m; }
                         float floor = _floor + .012f + .010f * Dice(c * 3 + k, 6010); if (p.Y < floor) p.Y = floor;
                     }
                 }
@@ -123,7 +124,7 @@ internal sealed class WetWomanPicture
         }
         _hair ??= Curtain.Value.CreatePose(SkinningMode.Gpu); _hair.SetLocal(_hairs); _hair.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One);
     }
-    private float _floor;
+    private float _floor, _away;
 
     // ---------------------------------------------------------------- the tongue
 
@@ -148,8 +149,8 @@ internal sealed class WetWomanPicture
     private static readonly Lazy<Mesh> Child = new(() => Wound(.0062f)), Old = new(() => Wound(.0185f));
     private static Mesh Wound(float cell)
     {
-        var clay = new Clay().Ball(0, new(-.005f, 0, 0), new(.128f, .084f, .094f), .03f).Ball(0, new(-.125f, -.006f, 0), new(.085f, .062f, .074f), .05f).Ball(0, new(.172f, .012f, 0), new(.080f, .082f, .084f), .022f).Ball(0, new(.238f, .020f, .006f), new(.034f, .020f, .030f), .03f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .3f));
-        clay.Press(p => -.0055f * Clay.Ridge(p.X - .096f, .020f), new(.096f, 0, 0), .14f);
+        var clay = new Clay().Ball(0, new(-.005f, 0, 0), new(.128f, .084f, .094f), .03f).Ball(0, new(-.125f, -.006f, 0), new(.085f, .062f, .074f), .05f).Ball(0, new(.172f, .012f, 0), new(.080f, .080f, .084f), .055f).Ball(0, new(.238f, .020f, .006f), new(.034f, .020f, .030f), .03f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .3f));
+        clay.Press(p => -.0020f * Clay.Ridge(p.X - .096f, .020f), new(.096f, 0, 0), .14f);
         // The hood is a corner of the cloth, laid over twice: a thick rim, and inside it is dark.
         var hood = new Vector3(.172f, .080f, .018f); float Ring(Vector3 p, float round, float low, float thick) { var q = p - hood; q.Y -= q.Z * -.30f; float r = Sqrt(q.X * q.X * 1.20f + q.Z * q.Z) - round - .004f * Sin(Atan2(q.Z, q.X) * 3 + 1); return Sqrt(r * r + (q.Y + low) * (q.Y + low)) - thick; }
         clay.Add(0, p => Ring(p, .055f, .006f, .0125f), hood, .085f, .012f).Cut(p => Clay.Egg(p - hood, new(.046f, .066f, .052f)), hood, .068f, .008f).Add(0, p => Ring(p, .042f, .018f, .0085f), hood, .070f, .003f).Add(0, p => Ring(p, .031f, .030f, .0070f), hood, .060f, .002f);
@@ -157,6 +158,18 @@ internal sealed class WetWomanPicture
         clay.Press(p => { float a = Atan2(p.Z, p.Y), wound = p.X * 21 + a * 1.0f + .5f * Sin(a * 2 + p.X * 9), f = wound / Tau - Floor(wound / Tau), slack = .6f + .4f * Sin(a * 3 + Floor(wound / Tau) * 2.3f); return (.0110f * slack * Smooth(0, .07f, f) * (1 - f) + .0022f * Sin(a * 7 + p.X * 70 + 2 * Sin(a * 2)) * f - .002f) * Smooth(.100f, .06f, p.X); }, default, .32f);
         foreach (float x in (float[])[-.075f, .035f]) { clay.Press(p => .0055f * Clay.Ridge(p.X - x - .02f * Sin(Atan2(p.Z, p.Y) * 2), .0055f) - .009f * Clay.Ridge(p.X - x, .024f), new(x, 0, 0), .13f); clay.Limb(0, new(x - .008f, .066f, .030f), new(x + .012f, .078f, .034f), .011f, .009f, .006f).Limb(0, new(x, .074f, .034f), new(x + .034f, .064f, .058f), .0055f, .008f, .006f, .5f, Vector3.UnitY).Limb(0, new(x, .074f, .034f), new(x - .030f, .058f, .062f), .0055f, .008f, .006f, .5f, Vector3.UnitY); }
         var made = new Flesh(); made.Add(clay, clay.Cast(cell), (_, _) => .8f, clay.Distance, _ => new(0, 1)); return made.Net(Wet_);
+    }
+    // A hand no longer than a thumb. It is of two pieces, so that it can close.
+    private static readonly Lazy<Mesh> Palm = new(() => { var clay = new Clay().Ball(0, new(.017f, 0, 0), new(.021f, .0100f, .0185f), .008f).Limb(0, new(-.055f, -.004f, 0), new(-.004f, 0, 0), .0165f, .0120f, .006f).Limb(0, new(.006f, -.003f, .012f), new(.022f, -.006f, .026f), .0068f, .0054f, .006f); clay.Press(p => -.0022f * Clay.Ridge(p.X + .004f, .0030f), new(-.004f, 0, 0), .02f); return Small(clay); });
+    private static readonly Lazy<Mesh> Fingers = new(() => { var clay = new Clay(); for (int i = 0; i < 4; i++) { float z = (1.5f - i) * .0092f, l = i switch { 0 => .92f, 3 => .74f, _ => 1 }; clay.Limb(0, new(-.004f, -.0005f, z), new(.011f * l, .0005f, z * 1.05f), .0060f, .0056f, .003f).Limb(0, new(.011f * l, .0005f, z * 1.05f), new(.021f * l, -.0060f, z * 1.02f), .0055f, .0046f, .002f); } return Small(clay); });
+    private static Mesh Small(Clay clay) { var made = new Flesh(); made.Add(clay, clay.Cast(.0016f), (_, _) => .95f, clay.Distance, _ => new(0, 1)); return made.Net(Wet_); }
+    /// <summary>It comes out beside the hood, feels for the edge, and holds it. After that it does not move again.</summary>
+    /// <param name="ticks">How long one has been near enough to see it.</param>
+    private static void Reaches(Canvas canvas, in Matrix4x4 child, float ticks, float stone, float wet, bool near)
+    {
+        float out_ = Smooth(35, 85, ticks), open = Smooth(80, 100, ticks) - .8f * Smooth(104, 122, ticks) + .8f * Smooth(134, 150, ticks) - Smooth(158, 190, ticks), curl = 1.05f - .95f * Math.Clamp(open, 0, 1); if (out_ <= 0) return;
+        var x = Vector3.Normalize(new Vector3(.62f, .74f - .30f * Smooth(150, 190, ticks), .10f)); var z = Vector3.Normalize(Vector3.Cross(x, new Vector3(-.5f, .8f, .1f))); var y = Vector3.Cross(z, x); var at = new Vector3(.076f, .086f, .040f) - x * (.075f * (1 - out_)); var hand = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1) * child;
+        void One(Mesh m, Matrix4x4 to, string id) => canvas.Scene.Batches.Add(new(m, [new(to, new(stone, wet, 0, 0))]) { Id = id + (near ? "-near" : ""), FirstPerson = near, Layers = near ? 1 | Limbs.Layer : 1, Passes = RenderPass.Color }); One(Palm.Value, hand, "wet-palm"); One(Fingers.Value, Matrix4x4.CreateRotationZ(-curl) * Matrix4x4.CreateTranslation(.033f, .001f, 0) * hand, "wet-fingers");
     }
     private static void Lay(Canvas canvas, Matrix4x4 at, float stone, string id, bool near = false) => canvas.Scene.Batches.Add(new(Child.Value, [new(at, new(stone, near ? .5f : 1, 0, 0))]) { Id = id, FirstPerson = near, Layers = near ? 1 | Limbs.Layer : 1, /* what moves and throws a shadow lets the map of the rain be drawn again */ Passes = RenderPass.Color });
     /// <summary>How much of it is stone.</summary>
@@ -171,7 +184,7 @@ internal sealed class WetWomanPicture
     {
         if (!w.Hunter.Cradles) return false; var n = WetWoman.Of(w); float load = w.Hunter.Load, time = canvas.Time, tired = load * load, pull = Math.Clamp(n.Pulls / (float)WetWoman.Out, 0, 1), tugs = pull > 0 ? Sin(time * 11) * .012f * Smooth(0, .2f, pull) : 0;
         var at = new Vector3(.004f * Sin(time * 9.3f) * tired, -.250f - .070f * load + .006f * Sin(time * 1.6f), -.485f + .02f * load) + low; var y = Vector3.Normalize(new Vector3(.02f * Sin(time * 1.1f), .86f, .52f)); var x = Vector3.Normalize(new Vector3(-1, .10f, .06f)); x = Vector3.Normalize(x - y * Vector3.Dot(x, y)); var z = Vector3.Cross(x, y);
-        float breath = 1 + .012f * Sin(time * 2.6f) * (1 - Turned(n.Walked)); var lies = Matrix4x4.CreateScale(.80f, .80f * breath, .80f) * new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); Lay(canvas, lies * eyes, Turned(n.Walked), "wet-child-near", true);
+        float breath = 1 + .012f * Sin(time * 2.6f) * (1 - Turned(n.Walked)); var lies = Matrix4x4.CreateScale(.80f, .80f * breath, .80f) * new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); Lay(canvas, lies * eyes, Turned(n.Walked), "wet-child-near", true); Reaches(canvas, lies * eyes, n.Had + canvas.Blend, Turned(n.Walked), .5f, true);
         // One hand is under the back and one under the head. Both wrists are bound to it.
         Vector3 right = at + new Vector3(.120f, -.050f + tugs, .092f + pull * .06f), left = at + new Vector3(-.215f, -.058f - tugs, .070f + pull * .06f); static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
         limbs.Right = (right, Limbs.Facing(new(-.97f, .02f, -.16f), new(-.10f, -.42f, .90f)), Curls.Of("loose"), 1); limbs.Hand = (Flip(left), Limbs.Facing(new(-.80f, .16f, -.58f), new(-.35f, -.62f, .70f)), Curls.Of("loose"), 1);
@@ -185,7 +198,12 @@ internal sealed class WetWomanPicture
     {
         var cloth = new Flesh(); (Vector3 At, Quaternion Turn)[] rest = [.. Enumerable.Range(0, Joints).Select(i => (new Vector3(0, 0, i * .05f), Quaternion.Identity))]; const float all = (Joints - 1) * .05f;
         float Fold(float a, float v) => .5f + .5f * Sin(v * 26 + 2.2f * Sin(a * 2) + a * 3);
-        cloth.Sheet(44, 40, (u, v) => { float a = u * Tau, c = Cos(a), s = Sin(a), down = s < 0 ? Pow(-s, .75f) : 0, w = .060f + .034f * Smooth(.30f, 0, v) + .016f * Smooth(.5f, 1, v) + .007f * Fold(a, v), hang = .055f + .34f * Smooth(.44f, .74f, v) * (1 - .12f * Smooth(.8f, 1, v)), pocket = Smooth(.44f, .74f, v); return new(c * w * (1 - .66f * down * pocket) + .016f * Sin(v * 17 + a * 2) * down * pocket, s >= 0 ? s * w : -down * hang - .016f * Sin(v * 21) * down * pocket, v * all + .02f * down * pocket * Sin(a * 3)); }, (_, v) => { float k = Math.Clamp(v * (Joints - 1), 0, Joints - 1.001f); int i = (int)k; k -= i; return new(i, 1 - k, i + 1, k); }, (u, v, _) => new(u, .25f + .2f * v, .7f * (1 - Fold(u * Tau, v)), .4f), (u, v) => new(u, v));
+        // Soaked it lies on the arm, and what is too much of it hangs down in one heavy, narrow fold with a torn edge.
+        cloth.Sheet(52, 60, (u, v) =>
+        {
+            float a = u * Tau, c = Cos(a), s = Sin(a), down = s < 0 ? Pow(-s, .62f) : 0, pocket = Smooth(.40f, .70f, v), f = Fold(a, v), w = .043f + .040f * Smooth(.26f, 0, v) + .005f * f + .004f * Sin(v * 61 + a * 2) * (1 - pocket);
+            float torn = .5f + .5f * Sin(v * 37 + 2 * Sin(v * 13)), hang = .050f + pocket * (.17f + .10f * torn + .09f * Smooth(.7f, 1, v)); return new(c * w * (1 - .80f * down * pocket) + (.014f * Sin(v * 23 + s * 5) + .010f * Sin(v * 9)) * down * pocket, s >= 0 ? s * w : -down * hang, v * all + .018f * down * pocket * Sin(a * 3 + v * 11));
+        }, (_, v) => { float k = Math.Clamp(v * (Joints - 1), 0, Joints - 1.001f); int i = (int)k; k -= i; return new(i, 1 - k, i + 1, k); }, (u, v, _) => { float s = Sin(u * Tau), low = s < 0 ? Pow(-s, .62f) * Smooth(.40f, .70f, v) : 0; return new(u, 10 + v, low, .4f); }, (u, v) => new(u, v));
         return new([cloth.Part("sleeve", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"s{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
     private readonly SkinPose?[] _sleeves = new SkinPose?[2]; private readonly Bone[] _folds = new Bone[Joints];
@@ -194,16 +212,24 @@ internal sealed class WetWomanPicture
         var from = shoulder + Vector3.Normalize(shoulder - elbow) * .055f; var to = wrist + Vector3.Normalize(elbow - wrist) * .055f; Vector3 On(float t) { const float corner = .46f, round = .15f; if (t < corner - round) return Vector3.Lerp(from, elbow, t / corner); if (t > corner + round) return Vector3.Lerp(elbow, to, (t - corner) / (1 - corner)); float f = (t - corner + round) / (2 * round); var a = Vector3.Lerp(from, elbow, 1 - round / corner); var b = Vector3.Lerp(elbow, to, round / (1 - corner)); return a * ((1 - f) * (1 - f)) + elbow * (2 * f * (1 - f)) + b * (f * f); }
         var y = Vector3.UnitY; for (int i = 0; i < Joints; i++)
         {
-            float t = i / (Joints - 1f); var p = On(t); var z = Vector3.Normalize(On(Min(1, t + .04f)) - On(Max(0, t - .04f))); var up = Vector3.UnitY - z * z.Y; up = up.LengthSquared() < .02f ? y : Vector3.Normalize(up); y = Vector3.Normalize(up - z * Vector3.Dot(up, z)); var x = Vector3.Cross(y, z); float room = float.Lerp(1, Math.Clamp((p.Y - _floor - .01f) / .39f, .18f, 1), Smooth(.44f, .74f, t));
+            float t = i / (Joints - 1f); var p = On(t); var z = Vector3.Normalize(On(Min(1, t + .04f)) - On(Max(0, t - .04f))); var up = Vector3.UnitY - z * z.Y; up = up.LengthSquared() < .02f ? y : Vector3.Normalize(up); y = Vector3.Normalize(up - z * Vector3.Dot(up, z)); var x = Vector3.Cross(y, z); float room = float.Lerp(1, Math.Clamp((p.Y - _floor - .01f) / .36f, .18f, 1), Smooth(.40f, .70f, t));
             _folds[i] = new($"s{i}", -1, p, Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))), new(1, room, 1));
         }
         var pose = _sleeves[which] ??= Sleeve.Value.CreatePose(SkinningMode.Gpu); pose.SetLocal(_folds); pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One);
+        // It drips from the lowest edge, and she has never been dry.
+        for (int i = 0; i < 14; i++)
+        {
+            float own = Dice(i + which * 20, 6140), turn = canvas.Time * (.9f + .5f * own) + own * 7, f = turn - Floor(turn); int round = (int)Floor(turn); float t = .55f + .45f * Dice(round * 14 + i, 6141 + (uint)which); var at = On(t) - Vector3.UnitY * (.20f + .06f * own); float hangs = .30f, falls = MathF.Max(0, f - hangs) * .85f, fast = 9.8f * falls; at.Y -= 4.9f * falls * falls; if (at.Y < _floor) continue;
+            float thick = .0034f * Smooth(0, hangs, f), long_ = thick * (1.2f + .9f * fast); _drips.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateTranslation(at), Vector4.One));
+        }
     }
+    private static readonly List<Instance> _drips = [];
+    private static Mesh Bead => field ??= new(KappaLook.Bead.Vertices, KappaLook.Bead.Indices) { Material = new PbrMaterial(new(.34f, .38f, .37f, 1), 0, .10f) { Translucency = new(.5f) } };
 
     // ---------------------------------------------------------------- all of her in one picture
 
-    private Folk.Likeness? _she; private readonly LongNeckPicture _neck = new(new Vector3(.56f, .485f, .415f)); private readonly Bone[]?[] _arms = new Bone[]?[2]; private readonly SkinPose?[] _poses = new SkinPose?[2];
-    private readonly (Vector3 Wrist, Vector3 Fingers, Vector3 Back, float Curl)[] _hands = new (Vector3, Vector3, Vector3, float)[2]; private readonly Vector3[] _plants = new Vector3[2], _plantWas = new Vector3[2]; private readonly float[] _steps = [1, 1]; private bool _posed;
+    private Folk.Likeness? _she; private static readonly LongNeckPicture _neck = new(new Vector3(.56f, .485f, .415f)); private readonly Bone[]?[] _arms = new Bone[]?[2]; private readonly SkinPose?[] _poses = new SkinPose?[2];
+    private readonly (Vector3 Wrist, Vector3 Fingers, Vector3 Back, float Curl)[] _hands = new (Vector3, Vector3, Vector3, float)[2]; private readonly Vector3[] _plants = new Vector3[2], _plantWas = new Vector3[2]; private readonly float[] _steps = [1, 1]; private bool _posed, _reaches = true;
     private static readonly float[] Open = [.30f, .15f, .12f, .18f, .16f, .20f, .12f, .14f, .20f, .12f, .16f, .20f, .12f, .20f, .22f, .14f, .05f], Claw = [.45f, .35f, .45f, .10f, .55f, .70f, .12f, .55f, .72f, .14f, .55f, .70f, .14f, .60f, .66f, .30f, .20f];
 
     private static readonly List<Instance> _old = [];
@@ -212,13 +238,13 @@ internal sealed class WetWomanPicture
         if (Vector3.Distance(canvas.Eye, WetWoman.Middle) > 200) return; WetPool.Draw(canvas, w); var n = WetWoman.Of(w); float t = canvas.Blend; bool lost = w.Fact("wet.guards") == "lost";
         _old.Clear(); for (int i = 0; i < WetWoman.Others.Length; i++) { var p = WetWoman.Others[i]; if (!canvas.Sees(p, .5f, 45)) continue; var at = Matrix4x4.CreateRotationX(.4f * (Dice(i, 6020) - .5f)) * Matrix4x4.CreateRotationY(Tau * Dice(i, 6021)) * Matrix4x4.CreateTranslation(Ground.On(p, .012f)); _old.Add(new(at, new(1, 1, 0, 0))); if (i % 2 == 0) Guards.Draw(canvas, Matrix4x4.CreateRotationY(3 * i) * Matrix4x4.CreateTranslation(Ground.On(p + new Vector3(.24f, 0, .12f), .004f)), copy: i); }
         if (_old.Count > 0) canvas.Scene.Batches.Add(new(Old.Value, [.. _old]) { Id = "wet-others", Passes = RenderPass.Color });
-        if (n.Lies_ is { } lies) { var turn = Matrix4x4.CreateRotationY(1.1f) * Matrix4x4.CreateTranslation(Ground.On(lies, .062f)); Lay(canvas, turn, n.Chipped ? 1 : Turned(n.Walked), "wet-child"); if (lost && n.Stone) Guards.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Ground.On(lies + new Vector3(.05f, 0, .20f), .006f)), moves: true, copy: 90); }
+        if (n.Lies_ is { } lies) { var turn = Matrix4x4.CreateRotationY(1.1f) * Matrix4x4.CreateTranslation(Ground.On(lies, .062f)); Lay(canvas, turn, n.Chipped ? 1 : Turned(n.Walked), "wet-child"); if (n.Walked > 3) Reaches(canvas, turn, 999, n.Chipped ? 1 : Turned(n.Walked), 1, false); if (lost && n.Stone) Guards.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(Ground.On(lies + new Vector3(.05f, 0, .20f), .006f)), moves: true, copy: 90); }
         if (n.Mood is Wets.Away or Wets.Gone && !n.Ending || n.Sunk >= .999f) return; All.GetValue(w, _ => new()).Show_(canvas, w, n, t);
     }
     private void Show_(Canvas canvas, ProjectGame w, WetWoman n, float t)
     {
         float dt = _then < 0 ? 0 : Math.Clamp(canvas.Time - _then, 0, .05f), time = canvas.Time; _then = canvas.Time; float sunk = float.Lerp(n.SunkBefore, n.Sunk, t), high = float.Lerp(n.HighBefore, n.High, t), veil = float.Lerp(n.VeilBefore, n.Veil, t), tongue = float.Lerp(n.TongueBefore, n.Tongue, t), holds = float.Lerp(n.HoldsBefore, n.Holds, t); var ahead = Vector3.Normalize(Vector3.Lerp(n.AheadBefore, n.Ahead, t)); var feet = Vector3.Lerp(n.LineBefore[0], n.Line[0], t);
-        if (Vector3.Distance(feet, _was) > 1.5f) { _hung = false; _posed = false; } _was = feet; Spine(n, t, time, ahead, high, sunk); float far = Vector3.Distance(canvas.Eye, _line[0]); bool sees = canvas.Sees(_line[Rings / 2], 7, 160); if (!sees) return;
+        if (Vector3.Distance(feet, _was) > 1.5f) { _hung = false; _posed = false; } _was = feet; Spine(n, t, time, ahead, high, sunk); float far = _away = Vector3.Distance(canvas.Eye, _line[0]); bool sees = canvas.Sees(_line[Rings / 2], 7, 160); if (!sees) return; _drips.Clear();
         var pose = far < 12 ? _near ??= Snake.Value.CreatePose(SkinningMode.Gpu) : _far ??= SnakePlain.Value.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One);
         // Her head stands upright over the throat, however she lies. When she reads, her face is close to the ground.
         bool reads = n.Mood is Wets.Reads or Wets.Seeks or Wets.Follows, fights = n.Mood is Wets.Circles or Wets.Lunges or Wets.Reels; float up = Smooth(.40f, 1.15f, high); _floor = Max(Ground.Height(feet.X, feet.Z), WetWoman.Depth(feet) > 0 ? WetWoman.Level - .02f : -99) - 1.5f * sunk;
@@ -232,7 +258,7 @@ internal sealed class WetWomanPicture
             if (_rest == null) { var bones = Folk.Likeness.Worlds([.. _she.Full.Bones]); _rest = bones[_she.Full.FindBone("neck")].Translation; } _she.Alone(canvas, Matrix4x4.CreateTranslation(-_rest.Value - new Vector3(0, .055f, .012f)) * top);
         }
         Licks(canvas, top, tongue, time, reads); Arms(canvas, w, n, dt, time, ahead, high, holds, up, reads, fights); Falls(canvas, top, veil, Max(dt, .001f), n.Mood == Wets.Washes ? _grip : null); _posed = true;
-        if (holds > .02f && n.Mood == Wets.Offers) { var chest = Chest(); var y = Vector3.Normalize(Vector3.UnitY - ahead * .35f); var x = Vector3.Normalize(Vector3.Cross(y, -ahead)); var z = Vector3.Cross(x, y); var at = Vector3.Transform(new(0, -.055f, -.36f), chest) ; Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); }
+        if (holds > .02f && n.Mood == Wets.Offers) { var chest = Chest(); var y = Vector3.Normalize(Vector3.UnitY - ahead * .35f); var x = Vector3.Normalize(Vector3.Cross(y, -ahead)); var z = Vector3.Cross(x, y); var at = Vector3.Transform(new(0, -.055f, -.36f), chest) ; Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); Reaches(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), n.Ticks + t - 60, 0, 1, false); }
         else if (n.Mood is Wets.Sits or Wets.Washes or Wets.Offers) { var chest = Chest(); var at = Vector3.Transform(n.Mood == Wets.Sits ? new(.02f, -.16f, -.19f) : new(-.16f, -.34f, -.12f), chest); var y = Vector3.Normalize(_z[1] + Vector3.UnitY * .8f); var x = Vector3.Normalize(_x[1] + Vector3.UnitY * .35f); x = Vector3.Normalize(x - y * Vector3.Dot(x, y)); var z = Vector3.Cross(x, y); Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); }
     }
     private Vector3 _was, _grip; private float _nod, _turn; private Vector3? _rest;
@@ -242,6 +268,7 @@ internal sealed class WetWomanPicture
     private void Arms(Canvas canvas, ProjectGame w, WetWoman n, float dt, float time, Vector3 ahead, float high, float holds, float up, bool reads, bool fights)
     {
         var chest = Chest(); Matrix4x4.Invert(chest, out var back); var side = Vector3.Cross(ahead, Vector3.UnitY); var feet = n.Line[0]; float quick = fights ? 14 : 6; var limp = n.Mood == Wets.Lies;
+        if (fights && n.Mood != Wets.Lunges) { float over = Vector3.Dot((n.Lies_ ?? w.Hunter.Feet) - feet, side); if (Abs(over) > .4f) _reaches = over > 0; }
         for (int i = 0; i < 2; i++)
         {
             // Both arms are thought of as the right one, and the left one is drawn in a mirror.
@@ -253,7 +280,14 @@ internal sealed class WetWomanPicture
                 if (!_posed) _plants[i] = _plantWas[i] = goal; if (_steps[i] >= 1 && Vector3.Distance(goal, _plants[i]) > .27f && _steps[1 - i] > .55f) { (_plantWas[i], _plants[i], _steps[i]) = (_plants[i], goal + ahead * (reads ? .16f : 0), 0); } _steps[i] = Min(1, _steps[i] + dt * 3.6f); float f = Easing.Smooth(_steps[i]); var hand = Vector3.Lerp(_plantWas[i], _plants[i], f) + new Vector3(0, .10f * Sin(PI * f), 0);
                 want = (In(hand - ahead * .05f + new Vector3(0, .028f, 0)), To(ahead + side * (s * .25f) - new Vector3(0, .22f - .4f * Sin(PI * f), 0)), To(Vector3.UnitY + ahead * .2f), .15f + .5f * Sin(PI * f)); quick = 40;
             }
-            else if (fights) { float rears = n.Mood == Wets.Lunges ? Smooth(0, WetWoman.Rears - 6, n.Ticks) * Smooth(WetWoman.Rears + 6, WetWoman.Rears, n.Ticks) : 0, darts = n.Mood == Wets.Lunges ? Smooth(WetWoman.Rears, WetWoman.Rears + 7, n.Ticks) : 0; want = (Vector3.Lerp(Vector3.Lerp(new(.30f, .02f + .03f * Sin(time * 2 + own), -.33f), new(.36f, .34f, -.10f), rears), new(.13f, .02f, -.56f), darts), Vector3.Lerp(new(-.1f, .55f, -.8f), new(-.05f, -.1f, -1), darts), new(.15f, .8f, .55f), 1); }
+            else if (fights)
+            {
+                // Her arms want nothing but the child. One reaches for him wherever he lies and opens and shuts its hand; the other holds the place where he was. When she comes, both go out as if to take him from one.
+                float darts = n.Mood == Wets.Lunges ? Smooth(WetWoman.Rears - 4, WetWoman.Rears + 7, n.Ticks) : 0, grabs = .5f + .5f * Sin(time * 3.1f + own); var empty = (Wrist: new Vector3(.02f, -.17f, -.20f), Fingers: new Vector3(-.95f, .12f, -.25f), Back: new Vector3(0, -.45f, -.9f), Curl: .55f);
+                var goal = n.Lies_ is { } lies ? lies + new Vector3(0, .1f, 0) : Vector3.Lerp(w.Hunter.FeetBefore, w.Hunter.Feet, canvas.Blend) + new Vector3(0, .9f, 0); var way = In(goal) - new Vector3(.15f, .01f, .01f); var on = Vector3.Normalize(way); bool mine = i == 0 == _reaches; if (on.Z > -.15f) on = Vector3.Normalize(on with { Z = -.15f }); if (on.X < -.35f) on = Vector3.Normalize(on with { X = -.35f });
+                var reach = (Wrist: new Vector3(.15f, .01f, .01f) + on * (.56f + .05f * Sin(time * 1.3f)), Fingers: on + new Vector3(0, .25f * grabs, 0), Back: Vector3.Normalize(new Vector3(.1f, 1, .2f) - on * on.Y), Curl: .15f + .75f * grabs * grabs); var open = (Wrist: new Vector3(.15f, -.05f, -.60f), Fingers: new Vector3(-.10f, .10f, -1), Back: new Vector3(.75f, .6f, 0), Curl: .12f);
+                want = mine ? reach : empty; want = (Vector3.Lerp(want.Wrist, open.Wrist, darts), Vector3.Lerp(want.Fingers, open.Fingers, darts), Vector3.Lerp(want.Back, open.Back, darts), float.Lerp(want.Curl, open.Curl, darts)); quick = darts > 0 ? 18 : 5;
+            }
             else if (n.Mood == Wets.Offers) want = (Vector3.Lerp(new(.13f, -.20f, -.22f), new(.115f, -.140f, -.315f), holds), new(-.28f, .10f, -.95f), new(.20f, -.95f, .15f), .3f);
             else if (n.Mood == Wets.Sits) want = i == 0 ? (new(.20f, -.20f, -.17f), new(-.9f, .05f, -.4f), new(-.1f, -.6f, -.75f), .4f) : (new(.17f, -.13f, -.22f), new(-.85f, .30f, -.35f), new(0, -.5f, -.85f), .4f);
             else { float wrings = Sin(time * 1.3f), slides = .05f * wrings; want = i == 0 ? (new(.225f, -.17f + slides, -.25f), new(-.35f, .15f, -.90f), new(.90f, .1f, -.3f), .9f) : (new(-.10f, -.30f - slides, -.27f), new(-.80f, .15f, -.50f), new(.5f, .2f, -.85f), .9f); }
@@ -263,9 +297,10 @@ internal sealed class WetWomanPicture
             var from = bones[0].Translation; var elbow = from + Vector3.Transform(-Vector3.UnitZ, bones[0].Rotation) * Drowned.Upper * size; var wrist = Vector3.Transform(p.Wrist, at); var bent = Vector3.Transform(elbow, at); var start = Vector3.Transform(from, at);
             Clothes(canvas, i, start, bent, wrist);
         }
+        if (_drips.Count > 0 && Vector3.Distance(canvas.Eye, _line[0]) < 14) canvas.Scene.Batches.Add(new(Bead, [.. _drips]) { Id = "wet-drips", Passes = RenderPass.Color });
     }
 
-    public static IEnumerable<Action> Parts() => [() => _ = Snake.Value, () => _ = SnakePlain.Value, () => _ = Curtain.Value, () => _ = Tongue.Value, () => _ = Sleeve.Value, () => _ = Child.Value, () => _ = Old.Value, () => _ = SilkPicture.Lady.Parts.Count, .. Houses.Select(h => (Action)(() => { while (h.Ahead()) { } })), .. WetPool.Parts(), .. Folk.Likeness.Ahead("nure", Folk.Likeness.Kind.Within, false)];
+    public static IEnumerable<Action> Parts() => [() => _ = Snake.Value, () => _ = SnakePlain.Value, () => _ = Curtain.Value, () => _ = Tongue.Value, () => _ = Sleeve.Value, () => _ = Child.Value, () => _ = Palm.Value, () => _ = Fingers.Value, () => _ = Old.Value, () => _ = SilkPicture.Lady.Parts.Count, .. Houses.Select(h => (Action)(() => { while (h.Ahead()) { } })), .. WetPool.Parts(), .. _neck.Parts(), .. Folk.Likeness.Ahead("nure", Folk.Likeness.Kind.Within, false)];
     private static IEnumerable<House> Houses => [Guards, Cuff];
 }
 
