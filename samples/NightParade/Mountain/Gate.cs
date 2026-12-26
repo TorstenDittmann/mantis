@@ -51,7 +51,7 @@ internal static class Gate
 
     // ---------------------------------------------------------------- tablets
 
-    private const float Wide = .176f, Tall = .112f;
+    private const float Wide = .176f, Tall = .112f; internal const float Broad = Wide * 1.3f;
     /// <summary>A wish: a small board with a roof, on a red cord. It hangs from the point (0, 0, 0) and its writing looks along Z.</summary>
     private static void Tablet(Maker m, int seed, Look look, bool written = true, float size = 1, bool cord = true)
     {
