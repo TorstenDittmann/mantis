@@ -12,10 +12,12 @@ internal static class Written
         ["firstgate"] = "一門", ["hermit"] = "師匠庵", ["hall"] = "神殿"
     };
     private static readonly Dictionary<string, string> Beasts = new() { ["Hihi"] = "狒々", ["Satori"] = "覚", ["Sarugami"] = "猿神", ["Shojo"] = "猩々", ["Kappa"] = "河童", ["Kawauso"] = "川獺", ["Suiko"] = "水虎", ["Yuki-onna"] = "雪女", ["Tsurara-onna"] = "氷柱女", ["Yukinba"] = "雪婆", ["Tengu"] = "天狗", ["The lord"] = "氷城主" };
+    /// <summary>Those whose name one writes only on the scroll, and never on a paper for a fight.</summary>
+    private static readonly Dictionary<string, string> Kept = new() { ["Hanzaki"] = "鐘主", ["Tanuki"] = "狸", ["Zashiki-warashi"] = "座敷童", ["Mokumokuren"] = "目目連", ["The root woman"] = "根女" };
     private static readonly Dictionary<string, string> People = new() { ["Nagi"] = "凪", ["Sora"] = "空", ["Rin"] = "凛", ["Akira"] = "明", ["Kaoru"] = "薫", ["Haru"] = "春" };
     public static string Person(string name) => People.GetValueOrDefault(name, "");
     public static string Place(string id) => Places.GetValueOrDefault(id, "");
     /// <summary>All beasts that can stand on a paper.</summary>
     public static IEnumerable<string> Names => Beasts.Keys;
-    public static string Beast(string name) => Beasts.GetValueOrDefault(name) ?? Person(name);
+    public static string Beast(string name) => Beasts.GetValueOrDefault(name) ?? Kept.GetValueOrDefault(name) ?? Person(name);
 }
