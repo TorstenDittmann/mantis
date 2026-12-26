@@ -68,6 +68,8 @@ internal sealed partial class AssetPrep
                     if ((section.Name is "environments" or "meshes" or "scenes" or "scans" or "splats") && value.ValueKind == JsonValueKind.Object &&
                         !value.TryGetProperty("source", out value))
                         throw Error($"Missing source in targets.{variant.Name}.{section.Name}.{entry.Name}.");
+                    if (section.Name == "rigs" && value.ValueKind == JsonValueKind.Object && !value.TryGetProperty("path", out value))
+                        throw Error($"Missing path in targets.{variant.Name}.rigs.{entry.Name}.");
                     // Credits can be an object, which ReadLicenses checks.
                     if (section.Name == "licenses" && value.ValueKind == JsonValueKind.Object)
                     {
@@ -82,7 +84,7 @@ internal sealed partial class AssetPrep
                             && defaults.TryGetProperty(entry.Name, out var replaced))
                         {
                             if (replaced.ValueKind == JsonValueKind.Object &&
-                                replaced.TryGetProperty("source", out var source)) replaced = source;
+                                (replaced.TryGetProperty("source", out var source) || section.Name == "rigs" && replaced.TryGetProperty("path", out source))) replaced = source;
                             inactive.Add(Value($"{section.Name}.{entry.Name}", replaced));
                         }
                     }

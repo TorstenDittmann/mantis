@@ -10,13 +10,13 @@ public sealed partial class Assets
     {
         // Build parent-first poses. glTF's node indices and joint palette order are independent.
         // Every mesh node becomes a part: a skinned node deforms with its skin, any other mesh follows its node.
-        // The primitives of one node that share a mapped material become a part of their own.
-        public SkinnedModel Skin(SceneBudget budget)
+        // The primitives of one node that share a mapped material become a part of their own. With keep, every material counts.
+        public SkinnedModel Skin(SceneBudget budget, bool keep)
         {
             var scene = Scene(skinned: true, textured: true);
             var diagnostics = new List<string>();
             Slot[] slots = [];
-            if (Table(root, "textures").Length > 0)
+            if (keep || Table(root, "textures").Length > 0)
             {
                 _skipTextures = true;
                 diagnostics.AddRange(ExtensionDiagnostics());
@@ -90,7 +90,7 @@ public sealed partial class Assets
             {
                 int p = parts.Count;
                 if (p == 1024) throw new InvalidDataException("Expected up to 1024 parts in a GLB rig.");
-                var slot = group.Key < 0 ? null : slots[group.Key];
+                var slot = group.Key >= 0 ? slots[group.Key] : keep ? Slot.Default : null;
                 _vertices.Clear();
                 _indices.Clear();
                 List<Vector2>? secondary = slot == null ? null : [];
@@ -141,16 +141,18 @@ public sealed partial class Assets
                 return map;
             }
 
-            // The primitive's material when it has a texture to keep, or -1.
+            // The primitive's material when there is something to keep, or -1.
             int Mapped(JsonElement primitive)
             {
                 int material = OptionalIndex(primitive, "material", _materials.Length);
-                return material >= 0 && slots.Length > 0 && Enumerable.Range(0, 5).Any(i => slots[material].Maps[i] != null) ? material : -1;
+                return material >= 0 && slots.Length > 0 && (keep || Textured(slots[material])) ? material : -1;
             }
+
+            static bool Textured(Slot slot) => Enumerable.Range(0, 5).Any(i => slot.Maps[i] != null);
 
             Mesh Build(Slot? slot, List<Vector2>? secondary) => slot == null
                 ? new(_vertices.ToArray(), _indices.ToArray())
-                : new(_vertices.ToArray(), _indices.ToArray()) { Material = slot.Factors, Maps = slot.Maps, Uv1 = secondary!.ToArray() };
+                : new(_vertices.ToArray(), _indices.ToArray()) { Material = slot.Factors, Maps = Textured(slot) ? slot.Maps : null, Uv1 = secondary!.ToArray() };
 
             void VisitBone(int id, int parent, int depth)
             {

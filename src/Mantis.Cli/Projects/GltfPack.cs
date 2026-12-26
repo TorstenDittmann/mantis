@@ -281,7 +281,7 @@ internal static class GltfPack
                     var view = Object(views[index]);
                     if (view.ContainsKey("byteStride") || view.ContainsKey("target"))
                         throw new InvalidDataException("Invalid image bufferView layout.");
-                    bytes = payloads[index].ToArray();
+                    bytes = Embedded(payloads[index]);
                 }
 
                 string format = IsPng(bytes) ? "image/png" :
@@ -328,6 +328,9 @@ internal static class GltfPack
         return result;
     }
 
+    private static byte[] Embedded(ReadOnlyMemory<byte> image) =>
+        (IsPng(image.Span) ? image[..Assets.UnpaddedPng(image.Span)] : image).ToArray();
+
     // Conversion is most of the time spent on a large scene, so embedded images convert side by side.
     // A failure is left out: the ordered pass converts that image again and reports the first error.
     private static Dictionary<int, byte[]> ConvertImages(JsonArray images, List<ReadOnlyMemory<byte>> payloads, Func<byte[], string, byte[]> normalize)
@@ -339,7 +342,7 @@ internal static class GltfPack
         {
             try
             {
-                byte[] bytes = payloads[views[i]].ToArray();
+                byte[] bytes = Embedded(payloads[views[i]]);
                 if (IsPng(bytes) ? NeedsConversion(bytes) : bytes is [255, 216, 255, ..])
                     results[i] = normalize(bytes, IsPng(bytes) ? "image/png" : "image/jpeg");
             }

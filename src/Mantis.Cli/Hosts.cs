@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace Mantis.Cli;
@@ -127,11 +128,15 @@ internal static class Hosts
 
     internal static (int Exit, string Output, string Error) Launch(string[] args, string? input = null, CancellationToken token = default)
     {
+        bool host = args[0].EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
         var start = new ProcessStartInfo("dotnet")
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // The hosts of a game write UTF-8. The .NET tools use the encoding of the console.
+            StandardOutputEncoding = host ? Encoding.UTF8 : null,
+            StandardErrorEncoding = host ? Encoding.UTF8 : null,
             UseShellExecute = false
         };
         foreach (var argument in args) start.ArgumentList.Add(argument);
