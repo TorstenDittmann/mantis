@@ -12,7 +12,7 @@ The slate of the polished tunnel (`bore-*.jpg`) is computed by [slate.cs](Art/de
 
 ## City
 
-Everything is built in code: the range by [Art/city/range.cs](Art/city/range.cs), the rock by `City/Crags.cs`, the houses by `City/Masonry.cs`. Slate, sandstone and glacier come from the [foundry](Art/foundry/README.md).
+Everything is built in code: the range by [Art/city/range.cs](Art/city/range.cs), the rock by `City/Crags.cs`, the houses by `City/Masonry.cs`. The standing stone over the alley is `City/Stela.cs`, its carved side is composed by [Art/city/stela.cs](Art/city/stela.cs) from the reliefs of the tunnels. Slate, sandstone and glacier come from the [foundry](Art/foundry/README.md).
 
 ## Camp
 

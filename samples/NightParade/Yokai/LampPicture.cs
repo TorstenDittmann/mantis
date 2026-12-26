@@ -12,7 +12,9 @@ internal sealed class LampPicture
     private static readonly ConditionalWeakTable<ProjectGame, LampPicture> All = [];
     private readonly LanternMotion _motion = new(); private readonly LanternShape _shape = new(); private long _tick = -1; private int _taken;
 
-    public static void Draw(Canvas canvas, ProjectGame w, bool dark) => All.GetValue(w, _ => new()).Show(canvas, w, dark);
+    public static void Draw(Canvas canvas, ProjectGame w, bool dark) { All.GetValue(w, _ => new()).Show(canvas, w, dark); (Broad, Shy) = (0, 0); }
+    /// <summary>A place asks for one picture: how many metres wide the flame is, so that its shadows have soft edges, and how much of it a hand hides.</summary>
+    public static float Broad, Shy;
 
     private void Show(Canvas canvas, ProjectGame w, bool dark)
     {
@@ -30,7 +32,9 @@ internal sealed class LampPicture
             // At the hip it hangs a little further out than one sees, or your own body would stand in it.
             float faces = (float)double.Lerp(w.Hunter.YawBefore, w.Hunter.Yaw, canvas.Blend); var ahead = new Vector3(-Sin(faces), 0, -Cos(faces)); var flame = (lamp.Where != LampAt.Hip ? at - new Vector3(0, .27f, 0) : at - new Vector3(0, .11f, 0) - Vector3.Cross(ahead, Vector3.UnitY) * .30f - ahead * .10f);
             Skies.Candle.Cage(canvas, flame, Vector3.Lerp(before.Hoop[0].Up, now.Hoop[0].Up, canvas.Blend), Vector3.Lerp(before.Hoop[0].Right, now.Hoop[0].Right, canvas.Blend));
-            canvas.Lights.Add(LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .70f : lamp.Where == LampAt.Thrown ? 2.4f : .85f) * flicker * now.Flame, up ? 14 : 12, shadows: true) with { Scatter = .35f, Falloff = 1.5f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) });
+            var light = LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .70f : lamp.Where == LampAt.Thrown ? 2.4f : .85f) * flicker * now.Flame * (1 - Shy), up ? 14 : 12, shadows: true) with { Scatter = .35f, Falloff = 1.5f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) };
+            // Before a white wall one sees every step of a hard shadow. A flame is as wide as a finger, so there it shines from three places.
+            if (Broad == 0) canvas.Lights.Add(light); else { var side = Vector3.Cross(ahead, Vector3.UnitY); for (int i = 0; i < 3; i++) { float a = i * Tau / 3 + .3f; canvas.Lights.Add(light with { Intensity = light.Intensity / 3, Position = light.Position + (side * Cos(a) + Vector3.UnitY * Sin(a)) * Broad }); } }
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.
