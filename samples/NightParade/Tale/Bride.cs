@@ -29,7 +29,7 @@ internal static class Bride
     /// <summary>Nobody walks through it.</summary>
     public static void Tick(ProjectGame w)
     {
-        if (!Waits(w)) return; var h = w.Hunter; var off = Flat(h.Feet - Stands); float far = Length(off);
+        if (!Waits(w) && !Again.Stands(w) || w.Hunter.Seated) return; var h = w.Hunter; var off = Flat(h.Feet - Stands); float far = Length(off);
         if (far is > .01f and < Round && h.Feet.Y < Stands.Y + 1.5f) h.Feet = Ground.Walk(h.Feet, Scale(off, (Round - far) / far), .3f);
     }
 
@@ -45,7 +45,7 @@ internal static class Bride
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        if (!Waits(w) || w.Chapter != Chapter.Free || !canvas.Sees(Stands, 3, 140)) return;
+        if (!Waits(w) && !Again.Stands(w) || w.Chapter != Chapter.Free || !canvas.Sees(Stands, 3, 140)) return;
         var u = Wake.Along; Homes.Litter.Stand(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(-u.Z, u.X)) * Matrix4x4.CreateTranslation(Stands));
     }
 }

@@ -166,7 +166,7 @@ internal static partial class Round
         yield return () => ring.Quiet && (ring.Since > 80 || ring.All.All(s => !s.Up));
         if (ring.All.Any(s => s.Up)) { Front.Again(w, [.. ring.All.Where(s => s.Up).Select(s => s.Who)]); yield return () => true; yield break; }
         // Nobody is there any more. It is only a road, and it is still night.
-        int t = 0; yield return () => ++t > 420; n.Shuts = true; yield return () => ++t > 480; w.Facts["parade.end"] = "dark"; foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut"]) w.Facts.Remove(f); w.Finish(Verdict.None);
+        int t = 0; yield return () => ++t > 420; n.Shuts = true; yield return () => ++t > 480; w.Facts["parade.end"] = "dark"; After.Gone(w); Tale.Quiet.Falls(w); foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut"]) w.Facts.Remove(f); w.Finish(Verdict.None);
     }
 
     internal static void Tick(ProjectGame w, Now n) { if (!Games.TryGetValue(n, out var ring)) return; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore, a.FellBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows, a.Fell); n.V = Parade.Pace; ring.Tick(); }
