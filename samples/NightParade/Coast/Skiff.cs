@@ -33,7 +33,7 @@ internal sealed class Skiff
 
     private RigidWorld? _world; private Buoyancy? _float; private int _body; private FloodedHull? _hull; private Vector3 _was; private Quaternion _turned = Quaternion.Identity;
     public FloodedHull? Hull => _hull;
-    private static ConvexHull Space(float inward, float low, float high)
+    internal static ConvexHull Space(float inward, float low, float high)
     {
         var all = new List<Vector3>(); foreach (float t in (float[])[.03f, .16f, .32f, .48f, .62f, .75f, .88f, .97f]) foreach (int s in (int[])[-1, 1]) for (int k = 0; k <= 2; k++) { var p = Boat.Line(t, k); all.Add(new(s * MathF.Max(.02f, p.X - inward), k == 2 ? MathF.Min(p.Y, high) : p.Y + low, (Boat.Half - inward) * (2 * t - 1))); }
         return ConvexHull.FromPoints([.. all]);

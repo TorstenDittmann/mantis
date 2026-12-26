@@ -42,8 +42,8 @@ internal sealed class Waters
     {
         if (calm)
         {
-            _still ??= new(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)); _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
-            if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
+            _still ??= new(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
+            if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.
         if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_water.Ripples!); for (; _tick < tick; _tick++) _water.Step();

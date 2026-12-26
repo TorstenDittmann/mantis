@@ -20,6 +20,7 @@ internal static partial class All
         Icefall,
         Ladle,
         Keel,
+        Row,
         LongRoads,
         MillHouse,
         Monastery,
