@@ -90,13 +90,13 @@ internal sealed class Blanket
         float Away(TerrainTile t) { float x = MathF.Max(0, MathF.Max(t.X * size - eye.X, eye.X - (t.X + 1) * size)), z = MathF.Max(0, MathF.Max(t.Z * size - eye.Z, eye.Z - (t.Z + 1) * size)); return MathF.Sqrt(x * x + z * z); }
     }
 
-    private sealed class Low { public Mesh? Mesh; public (float, float) At; }
+    private sealed class Low { public Mesh? Mesh; public (float, float, ulong) At; }
     private static readonly ConditionalWeakTable<Vertex[], Low> s_low = [];
     /// <summary>The same mesh with its points around the eye down on the firm ground.</summary>
     public static Mesh Sunk(Mesh mesh, Vector3 corner, Vector3 eye, Blanket blanket)
     {
         // It follows the eye in steps. The net above hides them.
-        var at = (MathF.Round(eye.X / Step) * Step, MathF.Round(eye.Z / Step) * Step); var low = s_low.GetValue(mesh.Vertices, static _ => new()); if (low.Mesh?.Indices != mesh.Indices) low.Mesh = null; if (low.Mesh != null && low.At == at) return low.Mesh;
+        var at = (MathF.Round(eye.X / Step) * Step, MathF.Round(eye.Z / Step) * Step, mesh.VertexRevision); var low = s_low.GetValue(mesh.Vertices, static _ => new()); if (low.Mesh?.Indices != mesh.Indices) low.Mesh = null; if (low.Mesh != null && low.At == at) return low.Mesh;
         var from = mesh.Vertices; low.At = at; low.Mesh ??= new Mesh([.. from], mesh.Indices) { Shading = mesh.Shading }; var to = low.Mesh.Vertices;
         for (int i = 0; i < from.Length; i++)
         {
