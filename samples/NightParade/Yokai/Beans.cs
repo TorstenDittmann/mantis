@@ -101,7 +101,7 @@ internal sealed class Beans
     private static readonly House Heap = new("beans-heap", (m, _, _) =>
     {
         m.Sheet(Looks.Red, (u, v) => { float a = u * MathF.Tau; return new(MathF.Cos(a) * v * .165f, .062f - .020f * v * v, MathF.Sin(a) * v * .165f); }, 20, 4, Vector3.UnitY, (u, v) => new(u, v * .2f), (_, _) => new(new Vector3(.45f, .5f, .5f), .5f));
-        for (int i = 0; i < 210; i++) { float a = i * 2.39996f, r = .158f * MathF.Sqrt((i + .5f) / 210); Bean(m, new(MathF.Cos(a) * r, .058f - .7f * r * r + .006f * Maker.Dice(i, 901), MathF.Sin(a) * r), .0062f, i * 1.7f, .7f + .6f * Maker.Dice(i, 902)); }
+        for (int i = 0; i < 105; i++) { float a = i * 2.39996f, r = .158f * MathF.Sqrt((i + .5f) / 105); Bean(m, new(MathF.Cos(a) * r, .058f - .7f * r * r + .006f * Maker.Dice(i, 901), MathF.Sin(a) * r), .0088f, i * 1.7f, .7f + .6f * Maker.Dice(i, 902)); }
     }, 1) { Casts = 0 };
     private static readonly House Eight = new("beans-eight", (m, _, _) => { for (int i = 0; i < 8; i++) Bean(m, new((i - 3.5f) * .026f + (i == 7 ? .012f : 0), 0, .004f * MathF.Sin(i * 2)), i == 7 ? .015f : .0075f, i * .4f, 1); }, 1) { Casts = 0 };
 
