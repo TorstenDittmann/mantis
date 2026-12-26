@@ -433,6 +433,21 @@ public class TerrainGeometryTests
     }
 
     [Fact]
+    public void NormalsKeepTheirLengthBetweenTwoGrids()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 100);
+        using var geometry = new TerrainGeometry(terrain);
+        for (float distance = 20; distance < 40000; distance *= 1.05f)
+        {
+            var eye = new Vector3(16, 30, 16 - distance);
+            var camera = LodProjection.Create(Matrix4x4.CreateLookAt(eye, eye + Vector3.UnitZ, Vector3.UnitY) *
+                Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 100000), 1920, 1080, 1);
+            Assert.All(geometry.Get(new(0, 0), camera).Mesh.Vertices, v => Assert.InRange(v.Normal.Length(), .999f, 1.001f));
+        }
+    }
+
+    [Fact]
     public void PinnedTilesKeepTheirFullGrid()
     {
         var terrain = new Terrain(Hills.Height);
