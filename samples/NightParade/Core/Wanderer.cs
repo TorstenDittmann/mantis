@@ -39,7 +39,13 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     public PlayerCommand Think()
     {
         game.Noticed ??= []; Learn();
-        if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think(); if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
+        if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think();
+            // The first player walks straight at things too. After a minute before a wall it strolls about for a while.
+            if (game.Running is not Tale.Upstairs || game.Fact("hunt.night") != "stair" || Foes_()) _restAt = game.Tick; else if (game.Tick - _restAt > 60 * 100)
+            {
+                if (_out.Count == 0 && game.Tick % 60 == 0) _out = Out(Homes.Loft.Foot); if (_out.Count > 0 && Far(_out[0], game.Hunter.Feet) < .35f) _out.RemoveAt(0); if (_out.Count > 0) return Walk(_out[0], false); if (Far(game.Hunter.Feet, Homes.Loft.Foot) < 1) _restAt = game.Tick;
+            }
+            if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
         if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();
         if (game.Hunter.Act == Act.Down) return default;
         if (game.Falls > _falls) { _lost += game.Falls - _falls; _falls = game.Falls; _path = []; }
@@ -146,7 +152,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
                 var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;
-                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f) continue; seen[key] = (q, at); queue.Enqueue(key);
+                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
             }
         }
         return [];
@@ -165,11 +171,10 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         if (game.Here is { } now && now.Id != _place) { if (_place != "") _stayed[_place] = _stays; _place = now.Id; _stays = _stayed.GetValueOrDefault(now.Id); }
         // It stays at a place for as long as there is something for its hands, and half a minute longer.
         // Two places have their heart behind walls. It looks for the way to it before it looks at anything else.
-        if (game.Here is { } hall && !Done.Contains(hall.Id) && (hall.Id == "castle" && !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") ? MantisProject.Pass.Castle.Hall : hall.Id == "orchard" && game.Fact("orchard.asked") != "" && !_used.Keys.Any(k => k.StartsWith("sarugami.")) ? Great.Shrine.Chest : (Vector3?)null) is { } heart && _hearts < 60 * 100)
+        if (game.Here is { } hall && !Done.Contains(hall.Id) && (hall.Id == "castle" && !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") ? MantisProject.Pass.Castle.Hall : (Vector3?)null) is { } heart && _hearts < 60 * 150)
         {
             _hearts++; if (_out.Count == 0 && game.Tick % 120 == 0) { _out = Out(heart); _outs = 0; } if (_out.Count > 0) { if (Far(_out[0], h.Feet) < .4f) _out.RemoveAt(0); if (++_outs > 60 * 25) _out = []; if (_out.Count > 0) return Walk(_out[0], false); } return default;
         }
-        if (game.Here == null) _hearts = 0;
         if (game.Here is { } here && !Done.Contains(here.Id)) { bool town = here.Kind is "town" or "village"; if (++_stays > (kind == Kind.Hurried ? 60 * 8 : 60 * 25) * (town ? 5 : 1)) { Done.Add(here.Id); _path = []; } else if (Far(here.At, h.Feet) > here.Radius * .45f || _stays % 600 < 300) { float a = _stays / (town ? 700f : 330f) + seed, r = town ? .25f + .45f * (_stays / 1400 % 2) : .4f; return Walk(here.At + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * here.Radius * r, false); } }
         if (_path.Count == 0 || _at >= _path.Count)
         {
@@ -184,7 +189,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
             // Who knows of nothing goes home and asks what is new, as long as that was not today.
             else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); }
-            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); }
+            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
             else
             {
                 // Nothing calls. It takes the nearest road that it has not walked, as somebody does who is about to stop playing.
@@ -218,6 +223,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     {
         var all = new List<Vector3>(); var gate = Isle.Of("gatehouse").At; foreach (var p in way) { if (Far(p, gate) < 11.5f && p != way[^1]) continue; if (MantisProject.Pass.ShutGate.Around(from, p) is { Length: > 0 } round) { all.RemoveAll(q => Far(q, round[4 % round.Length]) < 11); all.AddRange(round); } all.Add(p); from = p; } return all;
     }
+    /// <summary>The leaves of the gate are no wall for the ground, only for whoever walks against them.</summary>
+    private bool Barred(Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
     /// <summary>Out of a house or round a wall: the reachable spot nearest to where it wants to go, and the way there.</summary>
     private List<Vector3> Out(Vector3 to)
     {
@@ -228,7 +235,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
                 var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;
-                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f) continue; seen[key] = (q, at); queue.Enqueue(key);
+                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
             }
         }
         var way = new List<Vector3>(); while (best != (0, 0)) { way.Add(seen[best].At); best = seen[best].Before; } way.Reverse(); return way;
