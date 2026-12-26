@@ -148,11 +148,13 @@ internal static class LongWind
         // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat: Great.Tenth.
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;
-        mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => { if (g.Fact("hunt.tengu") is "killed" or "bound") { g.Facts["wind.tonight"] = "1"; g.Cue("cloth", Mat(9), .5f); g.Tell("You wait until the lamp burns low. The roof does not creak.", 320); } else Sits(g); }) { Reach = 2.7f };
+        mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => Sits(g)) { Reach = 2.7f };
     }
 
     internal static void Sits(ProjectGame w)
     {
+        // Whom one has killed or bound does not ask any more.
+        if (w.Fact("hunt.tengu") is "killed" or "bound") { w.Facts["wind.tonight"] = "1"; w.Cue("cloth", Mat(9), .5f); w.Tell("You wait until the lamp burns low. The roof does not creak.", 320); return; }
         var n = Of(w); var h = w.Hunter; (n.Sits, n.Asks, n.T, n.Turn, n.Heard, n.Since, n.Said) = (true, false, 0, 0, 0, -1, ""); h.Seated = true; h.Low = .82f; h.Feet = h.FeetBefore = Mat(9); var to = Home.On(0, LongHall.Ridge - 2.2f, LongHall.M) - h.Eyes; h.Yaw = h.YawBefore = Math.Atan2(-to.X, -to.Z); h.Pitch = h.PitchBefore = .16; w.Cue("cloth", h.Feet, .5f);
     }
     private static void Rises(ProjectGame w) { var n = Of(w); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Home.On(0, .03f, 1.7f); n.Sits = n.Asks = false; n.Since = -1; w.Facts["wind.tonight"] = "1"; }
