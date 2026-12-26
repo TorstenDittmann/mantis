@@ -29,7 +29,7 @@ internal sealed class ColdWater : Hunt
     /// <summary>What one game remembers of a step that runs. It is lost with the step, and the step can do without it.</summary>
     internal sealed class Now
     {
-        public int T = -Before, Step, Since, Left; public bool Visits; public Guest? Guest; public Vector3? Came, Stone; public int Lies, Carries, Held; public bool Thrown, Told, Shown; public float Frost, Frosts; public string Nosed = "";
+        public int T = -Before, Step, Since, Left; public bool Visits; public Guest? Guest; public Vector3? Came, Stone; public int Lies, Carries, Held, Pushed = -1, Breathed = -600; public bool Thrown, Told, Shown; public float Frost, Frosts; public string Nosed = "";
         public readonly List<(Vector3 At, float Size, int Tick, int Seed)> Flowers = []; public readonly List<(Vector3 At, bool Ice, int Tick)> Chips = []; public int Clock;
         /// <summary>Ice comes out of the ground.</summary>
         public void Grow(Vector3 at, float round, int many) { for (int i = 0; i < many; i++) { float a = i * 2.399f + Clock, r = many == 1 ? 0 : round * (many > 4 ? .8f + .2f * ((i * 7) % 3) : MathF.Sqrt((i + .5f) / many)); if (Flowers.Count >= 34) Flowers.RemoveAt(0); Flowers.Add((Guest.Floor(at + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r)), many > 4 ? 1.25f : many == 1 ? .8f : .95f, Clock + i % 4, Clock * 3 + i)); } }
@@ -143,7 +143,7 @@ internal sealed class ColdWater : Hunt
 
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); if (w.Hour is > 4 and < 21.05f) w.Hour = 21.1f; var g = n.Guest = new Guest(w, n, 5 + w.Falls * 29); w.Foes.Add(g); int tries = (int.TryParse(w.Fact("water.tries"), out int before) ? before : 0) + 1; w.Facts["water.tries"] = $"{tries}"; g.Mercy = tries < 3 ? 0 : tries == 3 ? 2 : 3;
+        var n = Of(w); if (w.Hour is > 4 and < 21.05f) w.Hour = 21.1f; var g = n.Guest = new Guest(w, n, 5 + w.Falls * 29); w.Foes.Add(g); int tries = (int.TryParse(w.Fact("water.tries"), out int before) ? before : 0) + 1; w.Facts["water.tries"] = $"{tries}"; g.Mercy = tries < 3 ? 0 : tries == 3 ? 2 : 3; g.Health = MathF.Max(12, w.Kept(100));
         if (w.Fact("water.name") == "yukionna") g.Fury = 1.25f; var from = n.Came ?? BathYard.Stand(Gate.X, Gate.Y); bool first = n.Came != null; n.Came = null; if (Far(from, w.Hunter.Feet) > 25 || !first && Far(from, w.Hunter.Feet) < 6) from = BathYard.Stand(Gate.X, Gate.Y);
         g.Place(from, w.Hunter.Feet - from, GuestMood.Seeks); g.Wait(first ? 1 : 110); if (w.Dog.Mood != Hounds.Dogs.Hurt) w.Dog.Go(Hounds.Dogs.Fight); if (!first) w.Hunter.Lamp.Lit = false;
         yield return () => g.Mood == GuestMood.Kneels; w.Dog.Go(Hounds.Dogs.Sit); w.Hunter.Crouched = false;
@@ -164,6 +164,18 @@ internal sealed class ColdWater : Hunt
             if (n.Frost > .3f && (n.Stone != null || n.Carries > 0)) { n.Stone = null; n.Carries = 0; w.Tell("The stone is cold. Everything is cold.", 200); }
             if (n.Carries > 0 && --n.Carries == 0) w.Tell("The stone has gone cold.", 160); if (n.Stone != null && --n.Lies <= 0) n.Stone = null;
             if (step == "fight") Lessons(w, n, g);
+            // And when nothing is warm any more they breathe out, all of them at once, through the gap of the shutter.
+            if (step == "fight" && w.Lost >= 2 && g is { Second: true, Mood: GuestMood.Seeks } && n.Frost > .9f && g.Age - n.Breathed > 840 && Breath.Held(w) == 0)
+            {
+                n.Breathed = g.Age; var from = BathYard.Fire; var to = Unit(Flat(BathYard.Stand(-4.5f, -13.6f) - from)); var at = Guest.Floor(from + Scale(to, 2.4f)) + new Vector3(0, 1.45f, 0); Breath.Others(w, at, to, 2.6f); w.Cue("wood", from, .8f); w.Cue("breath", at, 1);
+                w.Once("Behind the shutter they all breathe out at once.", 230);
+            }
+            // They all sit behind their shutters and count. After the second time somebody opens one, and pushes a stone out of the fire into the yard.
+            if (step == "fight" && w.Lost >= 2 && g is { Second: false, Mood: GuestMood.Seeks } && n.Stone == null && n.Carries == 0 && g.Age - n.Pushed > (n.Pushed < 0 ? 0 : 900) && g.Age > 240)
+            {
+                n.Pushed = g.Age; var from = BathYard.Fire; var to = Unit(Flat(BathYard.Stand(-4.5f, -13.6f) - from)); var at = Guest.Floor(from + Scale(to, 1.2f)); for (int i = 0; i < 24; i++) at = Ground.Walk(at, Scale(to, .13f), .12f); n.Stone = Guest.Floor(at) + new Vector3(0, .06f, 0); n.Lies = Warm;
+                w.Cue("wood", from, .8f); w.Cue("stone", at, .7f); w.Once("A shutter opens a hand wide, and somebody pushes a hot stone out into the snow.", 260);
+            }
         }
         if (step == "after") Closing(w, n);
     }

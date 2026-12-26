@@ -16,6 +16,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     internal enum Kind { Hurried, Curious, Shy }
     private readonly float _skill = kind == Kind.Hurried ? .75f : .6f;
     private readonly Newcomer _first = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly float _able = kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f };
     private readonly Pilot _hands = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
     private readonly SeededRandom _random = new(seed, 77);
 
@@ -33,7 +34,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
     private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor, _goal; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
-    private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _flees; private long _fleesAt; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
     public PlayerCommand Think()
@@ -83,11 +84,18 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
                 _roam--; if (Far(hunt.Where.At, game.Hunter.Feet) is > 35 and < 200 && hunt.Id is "water" or "bath" or "seat") return Walk(hunt.Where.At, false);
                 if (Hand() is { } does) return does; return Walk(game.Hunter.Feet + new Vector3(MathF.Cos(_to), 0, MathF.Sin(_to)) * 5, false);
             }
+            // Nobody makes the same mistake for ever. Every fall in the same contract teaches a little.
+            _hands.Learns(MathF.Min(.85f, _able + .19f * game.Lost));
             Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return _hands.Think();
         }
         if (Sites.All.Asks(game)) return Answer();
         _asked = 0;
-        if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6)) return kind == Kind.Shy || _lost > 3 ? Flee(foe) : Fight(foe);
+        // Whoever has been running from the same corner for half a minute goes on with what he wanted.
+        if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6))
+        {
+            if (Far(_flees, game.Hunter.Feet) > 6 || game.Tick - _fleesAt > 60 * 90) (_flees, _fleesAt) = (game.Hunter.Feet, game.Tick);
+            if (kind != Kind.Shy && _lost <= 3) return Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
+        }
         if (game.Rival == null) _lost = 0;
         if (Pause() is { } waits) return waits;
         if (game.Hunter.Seated)
@@ -95,7 +103,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             // Sitting one looks at everything that lies within reach, and at last for the way out.
             _seated++; _anchorAt = game.Tick; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
             bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
-            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough ? game.Noticed?.FirstOrDefault() : null);
+            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough && _seated / 300 % 2 == 1 ? game.Noticed?.FirstOrDefault() : null);
             if (at == null) return enough && game.Tick % 40 == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : default;
             if (game.Offer?.Id == at.Id && game.Tick % 40 == 0) { if (!Out(at)) _sat.Add(at.Id + at.Text); return new(Held: Interact, Pressed: Interact); }
             if (++_looked > 300) { _looked = 0; if (!Out(at)) _sat.Add(at.Id + at.Text); } return Look(at.At, default);
@@ -138,7 +146,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         if (_hand is { } now && (now.Id == "tea.bed" || (now = game.Noticed!.FirstOrDefault(x => x.Id == now.Id && Far(x.At, now.At) < 3)!) == null)) { _hand = null; _tries = 0; }
         if (_hand == null)
         {
-            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
+            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || x.Id == "sarugami.kneel" || x.Id.StartsWith("hermit.") && Tale.Eve.Called(game) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
             if (_hand == null) return null;
         }
         else _hand = game.Noticed!.First(x => x.Id == _hand.Id && Far(x.At, _hand.At) < 3);
@@ -191,7 +199,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         {
             _kneels++; Done.Remove("orchard"); if (_shrine.Count == 0) _shrine = [Ground.On(Great.Shrine.On(0, -22)), Ground.On(Great.Shrine.On(0, -8)), Great.Shrine.Seat]; if (_shrine.Count > 1 && Far(_shrine[0], h.Feet) < 1.5f) _shrine.RemoveAt(0); return Walk(_shrine[0], false);
         }
-        if (game.Here is { } here && !Done.Contains(here.Id)) { bool town = here.Kind is "town" or "village"; if (++_stays > (kind == Kind.Hurried ? 60 * 8 : 60 * 25) * (town ? 5 : 1)) { Done.Add(here.Id); _path = []; } else if (Far(here.At, h.Feet) > here.Radius * .45f || _stays % 600 < 300) { float a = _stays / (town ? 700f : 330f) + seed, r = town ? .25f + .45f * (_stays / 1400 % 2) : .4f; return Walk(here.At + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * here.Radius * r, false); } }
+        if (game.Here is { } here && !Done.Contains(here.Id)) { bool town = here.Kind is "town" or "village"; if (++_stays > (kind == Kind.Hurried ? 60 * 8 : 60 * 25) * (town ? 5 : here.Id == "hermit" && Tale.Eve.Called(game) ? 12 : 1)) { Done.Add(here.Id); _path = []; } else if (Far(here.At, h.Feet) > here.Radius * .45f || _stays % 600 < 300) { float a = _stays / (town ? 700f : 330f) + seed, r = town ? .25f + .45f * (_stays / 1400 % 2) : .4f; return Walk(here.At + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * here.Radius * r, false); } }
         if (_path.Count == 0 || _at >= _path.Count)
         {
             // Where something is still unsolved it comes back at another time of the day, three times at most.
@@ -204,7 +212,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             else if (game.Fact("wind.mat") != "" && game.Fact("wind.lesson") == "" && game.Hour is > 17.2f and < 22.5f && game.Tick - _mat > 9000 * 20) { _mat = game.Tick; Fresh("monastery", "wind."); }
             // Two doors where somebody asks for the same word. Whoever has stood before one of them and has it thinks of the other.
             else if (game.Fact("orchard.asked") != "" && game.Fact("hunt.sarugami") == "" && game.Hour is > 18.5f and < 23 && game.Tick - _night > 9000 * 20) { _night = game.Tick; Knows.TryAdd("orchard", "told: one night, for fruit"); _kneels = 0; _shrine = []; Fresh("orchard", "sarugami."); }
-            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
+            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; _hearts = 0; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
             // Who knows of nothing goes home and asks what is new, as long as that was not today.
             else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); }
             if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
