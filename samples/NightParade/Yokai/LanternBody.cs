@@ -49,9 +49,10 @@ internal static class LanternBody
     }
 
     /// <param name="torn">With a mouth, eyes and a tongue. Without them it is a lantern that one can buy.</param>
-    public static SkinnedModel Build(ShaderMaterial look, bool torn = true)
+    /// <param name="few">For some steps away: about a seventh of the triangles, on the same bones.</param>
+    public static SkinnedModel Build(ShaderMaterial look, bool torn = true, bool few = false)
     {
-        const int around = 144; var flesh = new Flesh(); Hold On(int bone) => new(bone, 1);
+        int around = few ? 48 : 144; var flesh = new Flesh(); Hold On(int bone) => new(bone, 1);
         for (int gap = 0; gap < Gaps; gap++)
         {
             int g = gap;
@@ -61,36 +62,36 @@ internal static class LanternBody
             if (gap != Tear || !torn)
             {
                 // Where the coals have burnt their holes the net is finer, and its points run to the edge of the hole.
-                bool burnt = torn && gap is >= 11 and <= 15; int wide = burnt ? around * 2 : around, tall = burnt ? 9 : 6;
+                bool burnt = torn && gap is >= 11 and <= 15; int wide = burnt ? around * 2 : around, tall = few ? burnt ? 4 : 2 : burnt ? 9 : 6;
                 (float A, float S) Edge(float a, float s) { if (!burnt) return (a, s); for (int n = 0; n < 2; n++) { float y = (g + s) * Rise, d = Hole(a, y); if (Abs(d) > .0021f || s is < .02f or > .98f) break; float x = (Hole(a + .008f, y) - d) / (.008f * .165f), z = (Hole(a, y + .001f) - d) / .001f, l = x * x + z * z + 1e-6f; a -= d * x / l / .165f * .8f; s = Math.Clamp(s - d * z / l / Rise * .8f, .001f, .999f); } return (a, s); }
                 flesh.Sheet(wide, tall, (u, v) => { var (a, s) = Edge((u - .5f) * Tau, v); return At(a, s); }, (_, v) => Held(v), (u, v, _) => new(u - .5f, (g + v) * Rise, v, Paper), (u, v) => new(1, !torn ? 1 : Math.Clamp(Hole((u - .5f) * Tau, (g + v) * Rise) / .04f, 0, 1)), false, burnt ? p => Hole(Atan2(p.X, -p.Z), p.Y) < 0 : null); continue;
             }
             for (int lip = 0; lip < 2; lip++)
             {
                 int l = lip; float S(float a, float v) => l == 0 ? v * Lip(a, 0) : 1 - v * Lip(a, 1); float Free(float a) => Clay.Smooth(2.05f, 1.75f, Abs(a));
-                flesh.Sheet(around * 2, 7, (u, v) => { float a = (u - .5f) * Tau; return At(a, S(a, v), Free(a) * v * v * (.004f + .012f * Noise.Dice((int)(a * 7 + 50), l, 43))); },
+                flesh.Sheet(around * 2, few ? 3 : 7, (u, v) => { float a = (u - .5f) * Tau; return At(a, S(a, v), Free(a) * v * v * (.004f + .012f * Noise.Dice((int)(a * 7 + 50), l, 43))); },
                     (u, v) => { float a = (u - .5f) * Tau, f = Free(a); var h = Held(S(a, v)); return new(Hoop + g + l, f + 1e-5f + (1 - f) * (h.A == Hoop + g + l ? h.a : 0), Fold + g, (1 - f) * (h.b + (h.A == Hoop + g + l ? 0 : h.a)) + 1e-5f); },
                     (u, v, _) => { float a = (u - .5f) * Tau; return new(u - .5f, (g + S(a, v)) * Rise, l == 0 ? v * .5f : 1 - v * .5f, Paper); }, (u, v) => new(1 - Free((u - .5f) * Tau) * v, 1), l == 1);
             }
         }
         // The hoops: split bamboo, thicker where it runs over itself, and never quite round.
-        for (int i = 0; i <= Gaps; i++) { int k = i; float r = Wide(i / (float)Gaps) - .0012f; flesh.Sheet(96, 7, (u, v) => { float a = (u - .5f) * Tau; var (s, c) = SinCos(v * Tau); return Around(a, r + c * .0017f, k * Rise + s * .0021f); }, (_, _) => On(Hoop + k), (u, v, _) => new(u - .5f, k * Rise, v, Bamboo), (_, v) => new(1, v), true); }
+        for (int i = 0; i <= Gaps; i++) { int k = i; float r = Wide(i / (float)Gaps) - .0012f; flesh.Sheet(few ? 32 : 96, few ? 4 : 7, (u, v) => { float a = (u - .5f) * Tau; var (s, c) = SinCos(v * Tau); return Around(a, r + c * .0017f, k * Rise + s * .0021f); }, (_, _) => On(Hoop + k), (u, v, _) => new(u - .5f, k * Rise, v, Bamboo), (_, v) => new(1, v), true); }
         // Lid and foot, turned on a lathe. The lid is open for the smoke.
         Turned(Top, High, [(.094f, -.008f), (.099f, -.006f), (.101f, .004f), (.101f, .030f), (.0975f, .034f), (.095f, .036f), (.094f, .044f), (.088f, .046f), (.058f, .046f), (.054f, .042f), (.054f, .010f), (.060f, .002f), (.090f, -.004f), (.094f, -.008f)]);
         Turned(Foot, 0, [(.002f, .010f), (.080f, .010f), (.090f, .006f), (.094f, .007f), (.100f, .004f), (.1015f, -.004f), (.1015f, -.026f), (.098f, -.030f), (.090f, -.032f), (.086f, -.038f), (.070f, -.040f), (.002f, -.036f)]);
         void Turned(int bone, float at, (float R, float Y)[] line)
         {
             // Two rows close to each corner keep the edges crisp, a little round.
-            var fine = new List<(float R, float Y)>(); for (int i = 0; i < line.Length; i++) { var p = line[i]; if (i > 0) fine.Add((float.Lerp(p.R, line[i - 1].R, .12f), float.Lerp(p.Y, line[i - 1].Y, .12f))); fine.Add(p); if (i + 1 < line.Length) fine.Add((float.Lerp(p.R, line[i + 1].R, .12f), float.Lerp(p.Y, line[i + 1].Y, .12f))); }
-            flesh.Sheet(72, fine.Count - 1, (u, v) => { var p = fine[Math.Min(fine.Count - 1, (int)Round(v * (fine.Count - 1)))]; return Around((u - .5f) * Tau, p.R, at + p.Y); }, (_, _) => On(bone), (u, v, p) => new(u - .5f, p.Y, new Vector2(p.X, p.Z).Length(), Lacquer), (_, _) => new(1, 0), true);
+            var fine = new List<(float R, float Y)>(); for (int i = 0; i < line.Length; i++) { var p = line[i]; if (i > 0 && !few) fine.Add((float.Lerp(p.R, line[i - 1].R, .12f), float.Lerp(p.Y, line[i - 1].Y, .12f))); fine.Add(p); if (i + 1 < line.Length && !few) fine.Add((float.Lerp(p.R, line[i + 1].R, .12f), float.Lerp(p.Y, line[i + 1].Y, .12f))); }
+            flesh.Sheet(few ? 28 : 72, fine.Count - 1, (u, v) => { var p = fine[Math.Min(fine.Count - 1, (int)Round(v * (fine.Count - 1)))]; return Around((u - .5f) * Tau, p.R, at + p.Y); }, (_, _) => On(bone), (u, v, p) => new(u - .5f, p.Y, new Vector2(p.X, p.Z).Length(), Lacquer), (_, _) => new(1, 0), true);
         }
         // A bail of forged iron, with a hook in the middle that is worn thin. And the spike and the stump of the candle.
-        Rod(Bail, 40, .0032f, Iron, t => { float a = (t - .5f) * PI; return new(Sin(a) * .089f, High + LidHigh * .55f + Cos(a) * .115f + .012f * Exp(-a * a * 60), 0); });
+        Rod(Bail, few ? 14 : 40, .0032f, Iron, t => { float a = (t - .5f) * PI; return new(Sin(a) * .089f, High + LidHigh * .55f + Cos(a) * .115f + .012f * Exp(-a * a * 60), 0); });
         for (int s = -1; s <= 1; s += 2) { int o = s; Rod(Top, 10, .0055f, Iron, t => new(o * (.082f + .012f * t), High + LidHigh * .55f, 0)); }
         Rod(Foot, 12, .017f, Splinter + .5f, t => new(0, .008f + .036f * t, 0), t => 1 - .10f * t + .06f * Sin(t * 13)); Rod(Foot, 6, .0016f, Iron, t => new(0, .040f + .014f * t, 0));
         void Rod(int bone, int rows, float r, float kind, Func<float, Vector3> line, Func<float, float>? thick = null)
         {
-            flesh.Sheet(12, rows + 2, (u, v) =>
+            flesh.Sheet(few ? 5 : 12, rows + 2, (u, v) =>
             {
                 float t = Math.Clamp((v * (rows + 2) - 1) / rows, 0, 1), end = v is <= 0 or >= 1 ? 0 : 1; var y = Vector3.Normalize(line(Math.Min(1, t + .01f)) - line(Math.Max(0, t - .01f))); var x = Vector3.Normalize(Vector3.Cross(y, Abs(y.Z) < .9f ? Vector3.UnitZ : Vector3.UnitX)); var z = Vector3.Cross(x, y);
                 var (s, c) = SinCos(u * Tau); return line(t) + (x * c + z * s) * r * end * (thick?.Invoke(t) ?? 1);
@@ -110,7 +111,7 @@ internal static class LanternBody
         }
         // Two coals hang behind two holes that they have burnt.
         for (int s = 0; s < 2; s++) { int e = s; var at = Bind[Eye + s].At; flesh.Sheet(18, 12, (u, v) => { var (a, b) = SinCos(u * Tau); var (q, w) = SinCos(v * PI); return at + new Vector3(a * q, w, -b * q) * .0140f; }, (_, _) => On(Eye + e), (u, v, p) => { var o = (p - at) / .0140f; return new(o.X, o.Y, o.Z, Coal); }, (_, _) => new(1, 0), true); }
-        Triangles = flesh.Triangles; return new([flesh.Part("lantern", look, Bind)], Rest, []);
+        if (!few) Triangles = flesh.Triangles; return new([flesh.Part("lantern", look, Bind)], Rest, []);
     }
     public static int Triangles { get; private set; }
 
