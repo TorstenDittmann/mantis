@@ -49,7 +49,7 @@ internal static partial class All
         Tea,
         Temple,
         Travellers,
-        Lane,
+        Lane, Beach, Snowed,
         After, Letter,
         Umbrellas,
         Under,

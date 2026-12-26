@@ -44,8 +44,8 @@ internal static class Lane
     private static Vector3 Ahead(float s, bool down) { var d = On(At(s + .6f)) - On(At(s - .6f)); return Unit(Flat(down ? d : Scale(d, -1))); }
 
     private static Vector3 Beside(Vector3 line, Vector3 ahead, float aside) => aside == 0 ? line : Ground.On(line + Scale(Right(ahead), aside));
-    private static bool Free(ProjectGame w) => w.Chapter == Chapter.Free && w.Running is not (Tale.Wake or Tale.Homecoming) && w.Fact("parade.end") == "";
-    private static bool Staged => Show.Stage?.StartsWith("street", StringComparison.Ordinal) == true;
+    internal static bool Free(ProjectGame w) => w.Chapter == Chapter.Free && w.Running is not (Tale.Wake or Tale.Homecoming) && w.Fact("parade.end") == "";
+    internal static bool Staged => Show.Stage is { } stage && (stage.StartsWith("street", StringComparison.Ordinal) || stage.StartsWith("beach", StringComparison.Ordinal) || stage.StartsWith("snowed", StringComparison.Ordinal));
 
     public static void Tick(ProjectGame w)
     {
