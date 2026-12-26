@@ -90,9 +90,11 @@ internal sealed class Air
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
         _spell = Over(w, canvas.Eye); if (w.Wetted) _spell = _spell with { Rain = MathF.Max(_spell.Rain, .1f), Wet = MathF.Max(_spell.Wet, .3f) };
+        // From the stones in the wind one sees far: up there it has blown the valley free.
+        float free = Blade.WindStones.Free(w); if (free > 0) _spell = _spell with { Mist = _spell.Mist * (1 - .85f * free) };
         // Who moves the moon also sweeps the air before it.
         if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }
