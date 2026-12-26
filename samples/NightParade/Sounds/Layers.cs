@@ -122,6 +122,12 @@ internal static class Layers
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
+        // What lies under the bell of the drowned temple. Its breath in is the only warning that it gives, so everything else steps back for it.
+        On("lid-draw", new Layer("lid_draw", 1, 9, 90) { Priority = 6, Clear = true, Hush = .5f, Vary = .02f }); On("lid-lunge", new Layer("lid_lunge", .7f, 5, 70) { Priority = 4 });
+        On("lid-snap", new Layer("lid_snap", 1, 7, 110) { Priority = 5 }); On("lid-snap-bell", new Layer("lid_snap_bell", 1, 8, 130) { Priority = 5 }); On("lid-swallows", new Layer("lid_swallows", .9f, 7, 90) { Priority = 5, Clear = true });
+        On("lid-tail-up", new Layer("lid_tail_up", .9f, 6, 80) { Priority = 4 }); On("lid-tail", new Layer("lid_tail", 1, 10, 150) { Priority = 5 }); On("lid-rolls", new Layer("lid_rolls", .8f, 6, 80) { Priority = 4 });
+        On("lid-shakes", new Layer("lid_shakes", .8f, 6, 90) { Priority = 4, Vary = .04f }); On("lid-rings", new Layer("lid_rings", .8f, 5, 110) { Priority = 4 }); On("lid-bell-falls", new Layer("lid_bell_falls", 1, 9, 150) { Priority = 5 });
+        On("lid-breath", new Layer("lid_breath", .7f, 6, 70) { Priority = 3 });
         On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
