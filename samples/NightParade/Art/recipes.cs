@@ -49,7 +49,9 @@ static string Brush(string source)
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
     string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
     string hand = Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.1, 4., 1., .20)";
-    return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
+    // One look of the foundry in many says itself whether it is paper.
+    string paper = Is("blade/paper") ? "#define PAPER 1.\n" : Is("foundry/matter") ? "#ifdef MATERIAL_TABLE\n#ifdef MATERIAL_SHEET\n#define ROOM 512.\n#else\n#define ROOM 64.\n#endif\nfloat paperAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); return step(.8, texelFetch(looks, ivec2(int(id.x + 16. + (id.y + 16.) * 32. + .5), 1), 0).x); }\n#define PAPER paperAt(i.uv)\n#elif !defined(MATERIAL_ROUND)\n#define PAPER step(1.5, upon.x)\n#endif\n" : "";
+    return paper + (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
 }
 void Calm(JsonObject surfaces)
 {
