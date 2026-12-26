@@ -730,11 +730,21 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             float center = tan(.5 * (a + b));
             vec2 sides = tan(.5 * (b - a) * vec2(at[3], at[4]));
             float total = 0., whole = 0., lit = 0.;
-            int last = settings.y > .5 ? 5 + taps : 5;
+            // Mist can be thin at the lamp and thick a little further on, where a body parts it or its surface ends. Five
+            // samples lie so close to the lamp that they would miss that, so mist takes more, spread over all distances.
+            int smoothTaps = MIST_SHAPE.z > 0. ? 14 : 5;
+            float nearest = 0., reaches = 0.;
+            if (smoothTaps > 5) {
+                nearest = asinh((span.x - middle) / h);
+                reaches = asinh((span.y - middle) / h) - nearest;
+            }
+            int last = settings.y > .5 ? smoothTaps + taps : smoothTaps;
             for (int n = 0; n < last; n++) {
                 float place = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
-                if (n >= 5) place = tan((b - a) * ((float(n - 5) + offset) / float(taps) - .5));
-                float x = h * (center + place) / (1. - center * place), t = middle + x, y = x + shift;
+                if (n >= smoothTaps) place = tan((b - a) * ((float(n - smoothTaps) + offset) / float(taps) - .5));
+                float x = h * (center + place) / (1. - center * place);
+                if (smoothTaps > 5 && n < smoothTaps) x = h * sinh(nearest + reaches * (float(n) + offset) / float(smoothTaps));
+                float t = middle + x, y = x + shift;
                 float d2 = max(near2 + y * y, 1e-8), ratio = min(d2 / r2, 1.), cosine = -y * inversesqrt(d2);
                 vec4 glow = vec4(0.);
                 vec3 p = eye + ray * t;
@@ -760,7 +770,8 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
                 light *= fog * exp(-depth - thicker) * (area ? areaPhase(g, ray, glow.xyz) : phase(g, cosine));
-                if (n < 5) total += share[n] * light;
+                if (n < smoothTaps) total += smoothTaps > 5
+                    ? 2. * light * h * inversesqrt(h * h + x * x) * reaches / (float(smoothTaps) * (b - a)) : share[n] * light;
                 else if (light > 0.) {
                     whole += light;
                     lit += light * lampVisibility(i, settings.y, intensity.w, source.xyz, p);

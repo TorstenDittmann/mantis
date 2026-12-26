@@ -161,6 +161,8 @@ internal static class LongWind
 
     internal static void Sits(ProjectGame w)
     {
+        // Whom one has killed or bound does not ask any more.
+        if (w.Fact("hunt.tengu") is "killed" or "bound") { w.Facts["wind.tonight"] = "1"; w.Cue("cloth", Mat(9), .5f); w.Tell("You wait until the lamp burns low. The roof does not creak.", 320); return; }
         var n = Of(w); var h = w.Hunter; (n.Sits, n.Asks, n.T, n.Turn, n.Heard, n.Since, n.Said) = (true, false, 0, 0, 0, -1, ""); h.Seated = true; h.Low = .82f; h.Feet = h.FeetBefore = Mat(9); var to = Home.On(0, LongHall.Ridge - 2.2f, LongHall.M) - h.Eyes; h.Yaw = h.YawBefore = Math.Atan2(-to.X, -to.Z); h.Pitch = h.PitchBefore = .16; w.Cue("cloth", h.Feet, .5f);
     }
     private static void Rises(ProjectGame w) { var n = Of(w); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Home.On(0, .03f, 1.7f); n.Sits = n.Asks = false; n.Since = -1; w.Facts["wind.tonight"] = "1"; }
