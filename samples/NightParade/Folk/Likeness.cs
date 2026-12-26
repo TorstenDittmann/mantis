@@ -297,7 +297,7 @@ internal sealed partial class Likeness
     private Vector4 Worked { get { var (lies, sweat) = Trade(_model.Name); return new(1 - Rained, 1 - sweat, lies + _model.Name.Aggregate(7, (h, c) => (h * 31 + c) % 9973) / 9973f * .98f + .01f, 1); } }
     private static readonly ShaderMaterial Palms = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.44f, .17f, .10f), ScatterDepth = .0030f }, Solid_);
     private static readonly PbrMaterial Lacquer = new(Vector4.One, 0, .28f);
-    private static readonly PbrMaterial Tooth = new(new(.50f, .40f, .27f, 1), 0, .22f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };
+    private static readonly PbrMaterial Tooth = new(new(.66f, .56f, .41f, 1), 0, .45f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };
     private static readonly ShaderMaterial Tongue = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), Solid_).With("tone", new Vector4(.34f, .10f, .085f, 1));
 
     /// <summary>The head: near, across a room, and far away. The parts of the near one keep their shapes.</summary>

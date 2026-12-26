@@ -46,14 +46,14 @@ internal sealed class Hares : Wary.Band
 
     // ---- For the eye alone
 
-    private const int Lies = 0, Laid = 1, Raised = 2, Front = 3, Rear = 4, Hinds = 5, Fores = 6; private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[14];
+    private const int Lies = 0, Laid = 1, Raised = 2, Front = 3, Rear = 4, Hinds = 5, Fores = 6; private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[28];
     public static void Ahead() { for (int i = 0; i < Shapes.Length; i++) Of(i); }
-    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i % 7, i > 6 ? Stuff.Brown : Stuff.Fluff), later: true); }
+    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i % 7, i / 7 % 2 == 1 ? Stuff.Brown : Stuff.Fluff, i > 13), later: true); }
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
     private static readonly Vector3 Neck = V(0, .175f, -.150f), Hip = V(0, .15f, .13f), Breast = V(0, .13f, -.12f);
-    private static Mesh Make(int i, Stuff fur)
+    private static Mesh Make(int i, Stuff fur, bool light)
     {
-        var c = new Craft(); (Stuff, float, float) White(Vector3 p, Vector3 n) => (n.Y < -.35f ? Stuff.Fluff : fur, .6f + .3f * n.Y, 1);
+        var c = light ? new Craft { Detail = .42f, Least = .02f } : new Craft { Detail = .8f }; (Stuff, float, float) White(Vector3 p, Vector3 n) => (n.Y < -.35f ? Stuff.Fluff : fur, .6f + .3f * n.Y, 1);
         switch (i)
         {
             case Lies: { var clay = new Clay().Egg(0, V(0, .100f, .060f), V(.082f, .092f, .135f), .05f).Egg(0, V(0, .092f, -.075f), V(.062f, .076f, .110f), .06f).Rod(0, V(0, .12f, -.10f), Neck, .056f, .042f, 1, .05f); foreach (float s in (float[])[-1, 1]) clay.Egg(0, V(s * .062f, .068f, .070f), V(.034f, .060f, .080f), .03f).Rod(0, V(s * .066f, .018f, .085f), V(s * .060f, .014f, -.045f), .017f, .013f, 1.2f, .01f).Rod(0, V(s * .034f, .045f, -.12f), V(s * .032f, .012f, -.170f), .018f, .013f, 1, .015f); clay.Egg(0, V(0, .100f, .195f), V(.026f, .030f, .028f), .01f); c.Carve(clay, .017f, White); Coat(c, fur, clay, V(0, .09f, .02f), 420, .030f, 1); break; }
@@ -80,9 +80,9 @@ internal sealed class Hares : Wary.Band
     private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 7).Select(_ => new List<Instance>())];
     public override void Draw(Canvas canvas)
     {
-        var at = Vector3.Lerp(_was, _at, canvas.Blend); if (!canvas.Sees(at + V(0, .2f, 0), .6f, 110)) return; Pose(canvas.Scene, at, Vector3.Lerp(_aheadWas, _ahead, canvas.Blend), Now == Does.Run, float.Lerp(_wentWas, _went, canvas.Blend) / Stride, float.Lerp(_upWas, _up, canvas.Blend), MathF.Sin(canvas.Time * .7f + Home.Seed));
+        var at = Vector3.Lerp(_was, _at, canvas.Blend); if (!canvas.Sees(at + V(0, .2f, 0), .6f, 110)) return; Pose(canvas.Scene, canvas.Eye, at, Vector3.Lerp(_aheadWas, _ahead, canvas.Blend), Now == Does.Run, float.Lerp(_wentWas, _went, canvas.Blend) / Stride, float.Lerp(_upWas, _up, canvas.Blend), MathF.Sin(canvas.Time * .7f + Home.Seed));
     }
-    private void Pose(Scene scene, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look)
+    private void Pose(Scene scene, Vector3 eye, Vector3 at, Vector3 ahead, bool runs, float phase, float up, float look)
     {
         foreach (var l in _lists) l.Clear(); var body = Matrix4x4.CreateRotationY(-MathF.Atan2(ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at); void Put(int i, Matrix4x4 m) => _lists[i].Add(new(m, Vector4.One));
         if (!runs)
@@ -97,10 +97,10 @@ internal sealed class Hares : Wary.Band
             var front = Matrix4x4.CreateRotationX(-.40f * fold + .08f) * Matrix4x4.CreateTranslation(0, .025f * fold, -.120f + .045f * fold) * whole; var rear = Matrix4x4.CreateRotationX(.75f * fold - .10f) * Matrix4x4.CreateTranslation(0, .030f * fold, .120f - .045f * fold) * whole;
             Put(Front, front); Put(Rear, rear); Put(Laid, Matrix4x4.CreateRotationX(.30f * fold - .05f) * Matrix4x4.CreateTranslation(0, .050f, -.135f) * front); Put(Hinds, Matrix4x4.CreateRotationX(1.05f - 2.15f * fold) * Matrix4x4.CreateTranslation(0, -.01f, .035f) * rear); Put(Fores, Matrix4x4.CreateRotationX(-1.15f + 2.0f * fold) * Matrix4x4.CreateTranslation(0, -.03f, -.055f) * front);
         }
-        for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of(Brown ? i + 7 : i); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = (Brown ? "hare-brown" : "hare") + i, ShadowCascades = 1 }); }
+        float far = Vector3.Distance(eye, at); for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of((Brown ? i + 7 : i) + (far > 9 ? 14 : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = (Brown ? "hare-brown" : "hare") + i, ShadowCascades = 1, Passes = far < 16 ? RenderPass.Both : RenderPass.Color }); }
     }
     public static void Shows()
     {
-        Show.Add("hare", c => { var all = new[] { (V(-1.0f, 0, 0), false, 0f, 0f), (V(-.35f, 0, 0), false, 0, 1), (V(.4f, 0, 0), true, 0, 0), (V(1.1f, 0, 0), true, .25f, 0), (V(1.8f, 0, 0), true, .5f, 0), (V(2.5f, 0, 0), true, .75f, 0) }; foreach (var (at, runs, phase, up) in all) new Hares(new(Wild.Hares, default, V(1, 0, 0), 1, default, default)).Pose(c.Scene, at, V(-.85f, 0, -.5f), runs, phase, up, .3f); });
+        Show.Add("hare", c => { var all = new[] { (V(-1.0f, 0, 0), false, 0f, 0f), (V(-.35f, 0, 0), false, 0, 1), (V(.4f, 0, 0), true, 0, 0), (V(1.1f, 0, 0), true, .25f, 0), (V(1.8f, 0, 0), true, .5f, 0), (V(2.5f, 0, 0), true, .75f, 0) }; foreach (var (at, runs, phase, up) in all) new Hares(new(Wild.Hares, default, V(1, 0, 0), 1, default, default)).Pose(c.Scene, c.Eye, at, V(-.85f, 0, -.5f), runs, phase, up, .3f); });
     }
 }

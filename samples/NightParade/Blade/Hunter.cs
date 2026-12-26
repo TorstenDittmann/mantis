@@ -51,7 +51,7 @@ internal sealed partial class Hunter(ProjectGame game)
     /// <summary>The blood you last shook off the steel.</summary>
     public Landed? Shed;
     public float Noise;
-    public int SinceHurt = 999, SinceParry = 999;
+    public int SinceHurt = 999, SinceParry = 999, SinceBlock = 999;
     /// <summary>From where the last blow came: to the right, and from the front. What a block caught counts a third, and leaves no red.</summary>
     public float BlowSide, BlowFront; public bool Caught;
 
@@ -218,7 +218,7 @@ internal sealed partial class Hunter(ProjectGame game)
     private void Move(PlayerCommand input)
     {
         Soak();
-        Ticks++; SinceHurt++; SinceParry++; SinceHeld++;
+        Ticks++; SinceHurt++; SinceParry++; SinceBlock++; SinceHeld++;
         if (_dodge > 0) _dodge--;
         if (_broken > 0) _broken--; _spent++;
         if (_wantStep > 0) _wantStep--;
@@ -452,7 +452,7 @@ internal sealed partial class Hunter(ProjectGame game)
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
             if (Way != Way.Thrust) { _lies = (foe, hit.Part, hit.At - bone.A); _lie = 1; Sword = Laid(Sword, hit.At, 1); }
-            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry, foe.Wears(hit.Part)));
+            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry, foe.Wears(hit.Part), foe));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }
@@ -487,7 +487,7 @@ internal sealed partial class Hunter(ProjectGame game)
             Guard -= parry ? damage * 1.35f : 100;
             _push += Scale(to, -.07f);
             Smite(to, .35f); Caught = true; Shake = 1; Knock(Strokes.Block);
-            if (Guard > 0) { game.Cue("block", Eyes + Scale(Ahead, .7f)); game.Stop(3); return Answer.Blocked; }
+            if (Guard > 0) { SinceBlock = 0; game.Cue("block", Eyes + Scale(Ahead, .7f)); game.Stop(3); return Answer.Blocked; }
             Guard = 0; _broken = 80; Guarding = false; damage *= .6f;
             game.Cue("break", Eyes, 1.2f);
         }

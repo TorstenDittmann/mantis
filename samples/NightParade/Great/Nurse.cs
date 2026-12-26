@@ -39,7 +39,7 @@ internal sealed class Nurse : Foe
     public void Halfway() => Health = MathF.Min(Health, 58);
 
     public Nurse(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
-    public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
+    public override Vector3 Ink => new(.34f, .40f, .10f); public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
     public override bool Treads => false; public override float Force => Patient ? .6f : 1; public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
     public bool Late => Mood is Care.Lets or Care.Stands or Care.Sweeps or Care.Reels or Care.Stops;
     public override string ToString() => $"{Mood} {Ticks} health {Health:F0} dark {Dark} {Turns} nights {Nights} cuts {Cuts} held {Held} blows {Blows} at {Feet - Roots.Middle:F1} roots {string.Join(" ", Roots_.Select(r => r.Mood == Creeps.Waits ? "." : $"{r.Mood.ToString()[0]}{r.Long:F0}"))}";

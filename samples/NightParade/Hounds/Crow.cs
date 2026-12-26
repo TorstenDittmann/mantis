@@ -136,7 +136,7 @@ internal static class Crow
             if (_lists.All(l => l.Count == 0)) return; Ahead(); for (int i = 0; i < 9; i++)
             {
                 var (close, far) = (_lists[i], _lists[i + 9]);
-                if (far.Count > 0 && Shape(i, true) is { } afar) scene.Batches.Add(new(afar, [.. far]) { Id = "crow" + i, ShadowCascades = 1 });
+                if (far.Count > 0 && Shape(i, true) is { } afar) scene.Batches.Add(new(afar, [.. far]) { Id = "crow" + i, Passes = RenderPass.Color });
                 if (close.Count > 0 && Shape(i, true) is { } plain) { scene.Batches.Add(new(Shape(i, false) ?? plain, [.. close]) { Id = "crow-close" + i, Passes = RenderPass.Color }); scene.Batches.Add(new(plain, [.. close]) { Id = "crow-shade" + i, Passes = RenderPass.Shadow, ShadowCascades = 1 }); }
                 close.Clear(); far.Clear();
             }

@@ -92,7 +92,7 @@ internal sealed class Heaven
         if (!_own.TryGetValue((compass, moon), out var task)) _own[(compass, moon)] = task = Backstage.Run(() => { var sky = New(0, 0, compass, moon); sky.At(hour, weather); return sky; });
         return task.IsCompleted ? _last = task.GetAwaiter().GetResult() : _last!;
     }
-    private static DaySky New(int season, int white, float turn = Turn, float moon = 3.2f) => new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = moon, MaxExposure = 7, Stars = .75f, MilkyWay = 1, MoonColor = new(.70f, .83f, 1), Adaptation = .72f, SunSize = 1.6f });
+    private static DaySky New(int season, int white, float turn = Turn, float moon = 3.2f) => new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = moon, MaxExposure = 7, Stars = .75f, MilkyWay = .35f, MoonColor = new(.70f, .83f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
@@ -192,6 +192,8 @@ internal sealed class Heaven
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         if (sky.Moonlit) sky.Stars *= 1 + .9f * (1 - Easing.Smooth((air.Clouds - .06f) / .3f));
         sky.Stars *= 1 - MathF.Min(1, 2 * (air.Rain + air.Snow));
+        // The fine dust steps back behind the painted ones.
+        float dabs = MathF.Min(1, sky.Stars); sky.Stars *= .45f;
         sky.Halo = sight.Halo; // A full moon is bright, but it is no day.
         float stops = .7f * air.Rain * (1 - day) * (1 - dark) - 1.2f * (sky.Moonlit ? Moons(sight) : 0) * (1 - .6f * wood * dark) + .45f * dark * (1 - Moons(sight)) * (1 - 1.6f * air.White) + tone.Stops + sight.Bright - .60f * over - (.12f - .5f * (1 - Moons(sight))) * plain - .45f * wet - (sky.Moonlit ? .5f * Easing.Smooth((5.6f - sight.Hour) / .4f) * Easing.Smooth((sight.Hour - 3.4f) / 1.2f) * air.Rain : 0) - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow));
         // Eyes open wide at dusk, and then every flame and every hand beside a lamp would burn white. So beyond a point the sky gets stronger instead: the land looks the same, and lamps keep their colour.
@@ -206,6 +208,7 @@ internal sealed class Heaven
         if (wet > 0) { scene.Batches[^1] = sky.Dome(MathF.Min(.35f, .9f * wet)); var glow = (sky.Radiance(new(1, .12f, 0)) + sky.Radiance(new(-1, .12f, 0)) + sky.Radiance(new(0, .12f, 1)) + sky.Radiance(new(0, .12f, -1))) / 4; scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(glow, new(.25f, .65f, .10f)) * sky.Gain * 2.6f, MathF.Min(1, 1.7f * wet) * (1 - inside))); }
         // By night haze lies over the far water, or sea and sky would meet in a line as if drawn with a ruler.
         else if (dark > 0 && inside < 1) { var low_ = sky.Radiance(new(sight.Ahead.X, .02f, sight.Ahead.Z)); scene.Batches.Add(Strip(sight.Eye, Vector3.Dot(low_, new(.25f, .65f, .10f)) * sky.Gain * .80f, 2 + dark * (1 - inside))); }
+        Stars.Draw(scene, sky, dabs * (1 - inside) * (1 - Easing.Smooth((air.Clouds - .55f) / .35f)), sight.Seconds);
         // Moonlight on the ground is the light one walks by, so it is stronger than in the air, where it would drown the wood in white.
         // Without clouds the shadows are hard: more light from the moon and less from everything else.
         float hard = sky.Moonlit ? 1 - Easing.Smooth((air.Clouds - .06f) / .3f) : 0;
