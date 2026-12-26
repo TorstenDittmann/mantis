@@ -27,6 +27,8 @@ internal static partial class Castle
     private const float Wide = 16, Deep = 20, Thick = 3; private static readonly Vector2 KeepAt = new(4, -20), GateAt = new(-32.2f, 16), Second = new(12.2f, 15.4f), Third = new(8.6f, 10.8f), Fourth = new(6.2f, 7.0f); private const float Through = 2.8f;
     private static readonly Vector3 Middle = Isle.Of("castle").At with { Y = Level };
     /// <summary>The middle of the floor of the hall. Its door is in the south, seventeen metres from here.</summary>
+    /// <summary>Before the door of the keep, at the top of its steps.</summary>
+    public static readonly Vector3 Threshold = Middle + new Vector3(KeepAt.X + .3f, Court + Rise, 1.7f);
     public static readonly Vector3 Hall = Middle + new Vector3(KeepAt.X, Court + Rise, KeepAt.Y);
     private static Vector3 At(float x, float y, float z) => Middle + new Vector3(x, y, z);
     private static float Dice(int k, uint s = 0) => Maker.Dice(k, 3200 + s); private static float Smooth(float a, float b, float x) => Snow.Smooth(a, b, x); private static float Max(float a, float b) => MathF.Max(a, b);

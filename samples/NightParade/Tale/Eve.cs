@@ -11,10 +11,10 @@ namespace MantisProject.Tale;
 internal static class Eve
 {
     /// <summary>So many great ones, or one less for whoever has done so much else on the island. And nobody is called before that many minutes of play: the last night should not come in the middle of the island.</summary>
-    private const int Calls = 4, Small = 6; private const int Early = 150;
+    private const int Calls = 4, Small = 6; private const int Early = 155;
     /// <summary>The great ones, and the fact in which each has left how it went.</summary>
     private static readonly string[] Great = ["hunt.ape", "hunt.satori", "hunt.sarugami", "hunt.tengu", "hunt.roots", "castle.end", "whale.end", "fox.end", "temple", "nozuchi", "wet"];
-    private static bool Ended(ProjectGame w, string fact) => fact == "castle.end" && w.Fact("hunt.lord") is ("killed" or "bound" or "settled") || (fact.StartsWith("hunt.") ? w.Fact(fact) is "killed" or "bound" or "settled" : w.Fact(fact) is not ("" or "awake" or "heard" or "met" or "1"));
+    private static bool Ended(ProjectGame w, string fact) => fact == "temple" ? w.Fact("temple") == "sung" || w.Fact("temple.end") is "killed" or "bound" or "settled" : fact == "castle.end" && w.Fact("hunt.lord") is ("killed" or "bound" or "settled") || (fact.StartsWith("hunt.") ? w.Fact(fact) is "killed" or "bound" or "settled" : w.Fact(fact) is not ("" or "awake" or "heard" or "met" or "1"));
     /// <summary>How many of them one has met to the end.</summary>
     internal static int Met(ProjectGame w) => Great.Count(f => Ended(w, f));
     /// <summary>The hut waits for whoever comes. It never waits in vain.</summary>

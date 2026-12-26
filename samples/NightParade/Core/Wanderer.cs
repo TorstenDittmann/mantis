@@ -139,6 +139,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             // On the ladder of its own roof it works as long as there is a hole, and then climbs down.
             if (game.Noticed?.FirstOrDefault(x => x.Id == "own.roof") is { } hole) { _onRoof = game.Tick; return Look(hole.At, game.Offer?.Id == hole.Id && game.Tick % 40 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
             if (Homes.Own.Yours(game) && Far(game.Hunter.Feet, Mountain.Hermit.Home.At) < 14 && game.Tick - _onRoof < 60 * 6) return Homes.Own.Tight(game) ? new(MoveY: 1) : default;
+            if (Coast.Choir.Of(game).Sits) { _anchorAt = game.Tick; return Look(Coast.Sunken.On(Coast.Sunken.Drum.X, Coast.Sunken.Drum.Y + .25f, Coast.Sunken.Drum.Z), Coast.Choir.Of(game).Lifts && game.Tick % 9 == 0 ? new(Held: Interact, Pressed: Interact) : default); }
             _seated++; _anchorAt = game.Tick; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
             bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
             var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough && _seated / 300 % 2 == 1 ? game.Noticed?.FirstOrDefault() : null);
@@ -185,7 +186,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (_hand is { } now && (now.Id == "tea.bed" || (now = game.Noticed!.FirstOrDefault(x => x.Id == now.Id && Far(x.At, now.At) < 3)!) == null)) { _hand = null; _tries = 0; }
         if (_hand == null)
         {
-            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !(x.Id == "own.sleep" && Tale.Eve.Called(game)) && !(x.Id == "own.order" && Tale.Town.Mon(game) < Homes.Own.Price) && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || x.Id == "sarugami.kneel" || x.Id.StartsWith("own.") || x.Id.StartsWith("hermit.") && Tale.Eve.Called(game) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
+            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !(x.Id.StartsWith("temple.") && game.Fact("temple") == "") && !(x.Id == "own.sleep" && Tale.Eve.Called(game)) && !(x.Id == "own.order" && Tale.Town.Mon(game) < Homes.Own.Price) && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || x.Id == "sarugami.kneel" || x.Id is "castle.door" or "castle.knock" || x.Id.StartsWith("gate.") || x.Id.StartsWith("own.") || x.Id.StartsWith("hermit.") && Tale.Eve.Called(game) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
             if (_hand == null) return null;
         }
         else _hand = game.Noticed!.First(x => x.Id == _hand.Id && Far(x.At, _hand.At) < 3);
@@ -245,9 +246,22 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (_lead != lead.Name) (_lead, _led) = (lead.Name, 0); if (++_led > 60 * 180) return null; var feet = game.Hunter.Feet; _path = []; (_anchor, _anchorAt) = (feet, game.Tick); if (_led < 90) return default;
         if (Far(feet, lead.To) < 1.6f) return default; float s = Hounds.Astray.Along(lead, feet).S; return Walk(s > lead.Length - 2.5f ? lead.To : Hounds.Astray.Point(lead, s + 2.5f), false);
     }
+    // The drowned temple. Somebody pulls the board, waits until the water is out, goes down, lays an ear against the bell, and unties it. Whoever is shy sits down in the empty place instead and strikes the drum.
+    private int _below; private bool _word; private long _light = -999999;
+    private PlayerCommand? Below()
+    {
+        if (!(game.Here?.Id == "temple" || Coast.Sunken.Near(game.Hunter.Feet) && game.Hunter.Feet.Y < Coast.Sunken.Middle.Y + Coast.Sunken.Brim - .5f) || Done.Contains("temple") || game.Fact("temple") != "" || _below > 60 * 420) return null; var h = game.Hunter; var choir = Coast.Choir.Of(game); var on = Coast.Sunken.In(h.Feet); _below++; _stays = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick);
+        PlayerCommand Use(string id, Vector3 at, float near) => Far(at, h.Feet) > near ? Walk(at, false) : Look(at, game.Offer?.Id == id && game.Tick % 24 == 0 ? new(Held: Interact, Pressed: Interact) : default);
+        bool down = on.Z < Coast.Sunken.StairTop - 1; Vector3 top = Coast.Sunken.On(0, Coast.Sunken.Brim, Coast.Sunken.StairTop + 1.2f), foot = Coast.Sunken.On(0, on.Y, on.Z - 2.2f), rise = Coast.Sunken.On(0, on.Y, on.Z + 2.2f);
+        if (choir.Now != Coast.Choir.Tide.Out) return down ? Walk(rise, false) : choir.Now == Coast.Choir.Tide.Full ? Use("temple.pull", Coast.Sunken.On(Coast.Sunken.Board.X, Coast.Sunken.Brim + 1.05f, Coast.Sunken.Board.Z), 2) : Far(top, h.Feet) > 1 ? Walk(top, false) : default(PlayerCommand);
+        if (on.Z > Coast.Sunken.StairFoot) return down || Far(top, h.Feet) < 1.4f ? Walk(foot, false) : Walk(top, false);
+        if (kind == Kind.Shy) return on.Z > -2.4f && MathF.Abs(on.X) < 2 ? Walk(Coast.Sunken.On(2.4f, Coast.Sunken.Floor, on.Z > 1 ? .5f : -3), false) : Use("temple.sit", Coast.Sunken.On(Coast.Sunken.Seat.X, Coast.Sunken.Floor + .2f, Coast.Sunken.Seat.Z), 1.5f);
+        if (game.Fact("temple.heard") == "") return Use("temple.listen", Coast.Sunken.On(0, Coast.Sunken.Floor + 1.1f, 1.1f), 1.5f);
+        return on.Z > 0 && on.X < 1.5f ? Walk(Coast.Sunken.On(2.2f, Coast.Sunken.Floor, .5f), false) : Use("temple.untie", Coast.Sunken.On(Coast.Sunken.Knot.X, Coast.Sunken.Knot.Y + .1f, Coast.Sunken.Knot.Z), 1.3f);
+    }
     private Vector3? Heart(string id) => id switch
     {
-        "castle" when !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") => MantisProject.Pass.Castle.Hall,
+        "castle" when !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") => MantisProject.Pass.Castle.Threshold,
         // The woman who counts sits high up inside the bath, and the paper that names her says "by day".
         "yunomori" when game.Fact("water.asked") == "" && game.Fact("hunt.water") == "" && MantisProject.Pass.Rooms.Counts(game) && Far(MantisProject.Pass.Rooms.Shino, game.Hunter.Feet) > 1.7f => MantisProject.Pass.Rooms.Shino,
         _ => null
@@ -262,6 +276,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         {
             _hearts++; if (_out.Count == 0 && game.Tick % 120 == 0) { _out = Out(heart); _outs = 0; } if (_out.Count > 0) { if (Far(_out[0], h.Feet) < .4f) _out.RemoveAt(0); if (++_outs > 60 * 25) _out = []; if (_out.Count > 0) return Walk(_out[0], false); } return default;
         }
+        if (Below() is { } below) return below;
         if (Follow() is { } goes) return goes;
         // Down into the hall of roots leads one way between two roots, and from the road one only sees a hole.
         if (game.Here is { Id: "roots" } && !Done.Contains("roots") && game.Fact("roots.read") == "" && _hearts < 60 * 150)
@@ -286,7 +301,9 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             else if (game.Fact("wind.mat") != "" && game.Fact("wind.lesson") == "" && game.Hour is > 17.2f and < 22.5f && game.Tick - _mat > 9000 * 20) { _mat = game.Tick; Fresh("monastery", "wind."); }
             // Two doors where somebody asks for the same word. Whoever has stood before one of them and has it thinks of the other.
             else if (game.Fact("orchard.asked") != "" && game.Fact("hunt.sarugami") == "" && game.Hour is > 18.5f and < 23 && game.Tick - _night > 9000 * 20) { _night = game.Tick; Knows.TryAdd("orchard", "told: one night, for fruit"); _kneels = 0; _shrine = []; Fresh("orchard", "sarugami."); }
-            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; _hearts = 0; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
+            // The light that went home without somebody has its nail at the teahouse on the mill road.
+            else if (game.Fact("lantern.led") != "" && game.Fact("hunt.lantern") == "" && game.Fact("lantern.tonight") == "" && game.Hour is > 19 or < 1 && game.Tick - _light > 9000 * 20) { _light = game.Tick; Fresh("teahouse", "lantern."); }
+            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && (game.Tick - _door > 9000 * 6 || !_word && game.Fact("gate.word") != "")) { _door = game.Tick; _hearts = 0; _word = game.Fact("gate.word") != ""; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
             // A paper of the headman hangs on the board, and somebody on the road has said so.
             else if (game.Fact("told.board") is { Length: > 0 } board && board != _board) { _board = board; if (Tale.Town.Papers.Any(p => p.Id == board && p.Hangs(game))) Fresh("momiji", "board."); }
             // The roof over the own bed. It waits until nothing else calls.
@@ -298,7 +315,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             {
                 _asks_++; Wish = ""; _path = [.. Way(h.Feet, asked.Where.At), asked.Where.At]; _at = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick); return default;
             }
-            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); if (next == "momiji" && _own == game.Tick) _path.Add(Tale.Wake.On(17.4f, 4.7f)); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
+            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Threshold); if (next == "momiji" && _own == game.Tick) _path.Add(Tale.Wake.On(17.4f, 4.7f)); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
             else
             {
                 // Nothing calls. It takes the nearest road that it has not walked, as somebody does who is about to stop playing.
