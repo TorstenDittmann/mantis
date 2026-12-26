@@ -51,12 +51,12 @@ internal static class Shoes
         if (pace > 2.9f && off < 15)
         {
             // Half a step more, as always, and then nothing.
-            if (n.Scares++ == 0 || n.Sand < .3f) w.Cue("sandal", n.At, .4f); n.Hush = 200; if (n.Scares < 3) return; n.Goes = false; w.Facts["shoes.night"] = Day(w); return;
+            if (n.Scares++ == 0 || n.Sand < .3f) w.Cue("sandal", n.At, .75f); n.Hush = 200; if (n.Scares < 3) return; n.Goes = false; w.Facts["shoes.night"] = Day(w); return;
         }
         // Whoever comes too near finds them a little faster. Whoever stays behind is waited for, but not for ever.
-        bool waits = behind && (off > 15 || pace < .25f && off > 5.5f); if (!waits) n.Waits = 0; else if (n.Waits++ < 1500) { if (n.Waits % 230 == 120) w.Cue("geta", n.At, .42f); return; }
+        bool waits = behind && (off > 15 || pace < .25f && off > 5.5f); if (!waits) n.Waits = 0; else if (n.Waits++ < 1500) { if (n.Waits % 230 == 120) w.Cue("geta", n.At, .85f); return; }
         float go = Speed * (behind && off < 6 ? 1.45f : 1) / 60; n.S -= go; n.Sand += go; n.Wood += go;
-        if (n.Sand > .41f) { n.Sand -= .41f; w.Cue("sandal", n.At, .30f); } if (n.Wood > .82f) { n.Wood -= .82f; w.Cue("geta", n.At + Scale(Wake.Across, .5f), .34f); }
+        if (n.Sand > .41f) { n.Sand -= .41f; w.Cue("sandal", n.At, .70f); } if (n.Wood > .82f) { n.Wood -= .82f; w.Cue("geta", n.At + Scale(Wake.Across, .5f), .75f); }
         if (n.S > Last) return; n.Goes = false; n.Trail = false; w.Facts["shoes"] = "left"; w.Facts["shoes.night"] = Day(w); w.Cue("cloth", Place.At, .3f); Goes(w, n, false);
     }
 
