@@ -56,7 +56,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float trade = floor(i.instance.z + .001);
     if (trade > 1.5 && trade < 4.5) {
         float much = clamp((trade < 2.5 ? .58 : .36) * smoothstep(.30, .62, cloud(uv * 62. + 3.)) + .34 * (1. - h) * near + .25 * nail + .22 * red, 0., .85) * smoothstep(.0, .3, open);
-        c = mix(c, trade < 2.5 ? vec3(.040, .033, .029) : trade < 3.5 ? vec3(.66, .61, .52) : vec3(.25, .175, .115), much);
+        much *= trade < 2.5 ? .45 : 1.; c = mix(c, trade < 2.5 ? vec3(.040, .033, .029) : trade < 3.5 ? vec3(.66, .61, .52) : vec3(.25, .175, .115), much);
     }
 #endif
     s.baseColor = c * mix(vec3(.80, .67, .61), vec3(1.), smoothstep(0., .75, open));

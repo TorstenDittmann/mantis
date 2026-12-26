@@ -83,7 +83,7 @@ internal sealed class Woods
         if (!Ahead.Ready) { trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, sprays, 900)); trees.Add(Tree(assets, Cedar.All[4], new PlacedPlants(giants), leaf, sprays, 900)); }
         var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles");
         for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, b.Needles ? needles : broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
-        var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad));
+        var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[0], new PlacedPlants([Hounds.FortShape.Crown]), leaf, broad));
         trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants(Orchard.Trees(-1)), leaf, broad)); for (int k = 0; k < 3; k++) trees.Add(Broad(assets, Broadleaf.Pears[k], new PlacedPlants(Orchard.Trees(k)), leaf, broad));
 
         float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
@@ -187,7 +187,8 @@ internal sealed class Woods
         Undergrowths = new(near, [.. low.Select(l => l with { Layers = Shades.Plants })]) { Background = true };
         Floor = new(near, season)
         {
-            WeightDetail = 1,
+            // Under the brush nobody sees whether a shadow of the ground is a foot off.
+            WeightDetail = 1, ShadowError = .30f,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
                 new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
@@ -202,7 +203,7 @@ internal sealed class Woods
         var stem = new Vector4(tree.Height, Rate(tree), 0, 0); ShaderMaterial bark = _bark.With("bend", TreeBend).With("stem", stem), green = leaf.With("bend", TreeBend).With("stem", stem); if (tree.Bones) bark = bark.With("wood", new Vector4(1.75f, 1.62f, 1.48f, .8f)); var far = assets.Impostor(Far(tree, _bark, leaf, maps));
         FoliageLevel Level(float error, int level) => tree.Bones ? new(error, tree.Trunk(bark, level)) : new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
         // The sun and the moon see a tree of a few wedges, and light falls between them.
-        return new(places, Level(0, 0), Level(tree.Young ? .012f : .028f, 1), Level(tree.Young ? .03f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Mesh))
+        return new(places, Level(0, 0), Level(tree.Young ? .012f : .028f, 1), Level(tree.Young ? .03f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Distant))
         {
             Reach = reach, Dense = tree.Young ? .4f : .95f, Sway = 1.3f * WindField.Reach(TreeBend.X, TreeBend.Y * tree.Crown * 1.4f, TreeBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = tree.Young ? 20 : 120,
         };
@@ -215,7 +216,7 @@ internal sealed class Woods
         // There is only one like this, so nobody draws it ahead for the distance.
         if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Leaves(green, maps, 1), ShadowReach = 120 };
         var far = assets.Impostor(Far(tree, _bark, leaf, maps));
-        return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Mesh)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
+        return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
     }
 
     /// <summary>The colour of a wild tree, from its place alone.</summary>
@@ -303,7 +304,7 @@ internal sealed class Woods
 
     /// <summary>The bark of an old cedar for what stands still, such as where a tree has grown round something.</summary>
     internal static ShaderMaterial OldBark() { var assets = Assets.Load(typeof(ProjectGame).Assembly); return Bark(assets).With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1, 1, 1, 0)); }
-    private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "cedarbark")).With("facts", Facts(assets, "cedarbark"));
+    private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
     internal static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };

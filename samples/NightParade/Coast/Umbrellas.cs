@@ -40,7 +40,7 @@ internal sealed class Umbrellas
     {
         var all = new List<(Vector3 At, float Turn)>(); for (int k = 0; all.Count < Yard && k < 4000; k++)
         {
-            float x = -9.5f + 19 * Dice(k, 1), z = -.1f + 8.0f * Dice(k, 2); if (MathF.Abs(x - .25f * z + .6f) < 1.0f || Far(Workshop.On(x, 0, z), Workshop.On(Workshop.Tub.X, 0, Workshop.Tub.Z)) < 1.1f || x < -5 && z < 3.4f || x > 5.3f && z < 2.4f || Far(Workshop.On(x, 0, z), Workshop.On(Workshop.Mast.X, 0, Workshop.Mast.Z)) < 1.5f || z < .9f && MathF.Abs(x) < 5.2f) continue; var p = Ground.On(Workshop.On(x, 0, z)); if (all.Any(q => Far(q.At, p) < 1.18f)) continue; all.Add((p, Dice(k, 3) * MathF.Tau));
+            float x = -9.5f + 19 * Dice(k, 1), z = -.1f + 8.0f * Dice(k, 2); if (MathF.Abs(x - .25f * z + .6f) < 1.0f || Far(Workshop.On(x, 0, z), Workshop.On(Workshop.Tub.X, 0, Workshop.Tub.Z)) < 1.1f || x < -5 && z < 3.4f || x > 5.3f && z < 2.4f || z < .9f && MathF.Abs(x) < 5.2f) continue; var p = Ground.On(Workshop.On(x, 0, z)); if (all.Any(q => Far(q.At, p) < 1.18f)) continue; all.Add((p, Dice(k, 3) * MathF.Tau));
         }
         return [.. all];
     });
@@ -174,8 +174,8 @@ internal sealed class Umbrellas
     public void Draw(Canvas canvas, ProjectGame w)
     {
         float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; if (Mine(w) || Hounds.Forgot.Over(w)) { if (!Workshop.Open[1].Beside() & !Workshop.Under.Beside() | Show.Stage != null) Above(canvas, w); } if (away > Reach) return; if (away < 170) Come();
-        bool ready = !Workshop.Built.Beside() & !Workshop.Yard.Beside() & !Workshop.Paper.Beside() & !Workshop.Open[0].Beside() & !Workshop.Open[1].Beside() & !Workshop.Closed[0].Beside() & !Workshop.Closed[1].Beside() & !Workshop.Under.Beside() & !Workshop.Handle.Beside() & !Workshop.Mended[0].Beside() & !Workshop.Mended[1].Beside() & !Workshop.Begun.Beside(); if (!ready && away > Late || !canvas.Sees(Middle, 16, Reach)) return;
-        Workshop.Built.Draw(canvas, Workshop.Place(default)); Workshop.Yard.Draw(canvas, Workshop.Place(default)); if (!_wet) Workshop.Paper.Draw(canvas, Workshop.Place(default)); if (_sits || !_here) Workshop.Begun.Draw(canvas, Matrix4x4.CreateRotationX(Leans) * Matrix4x4.CreateRotationY(.5f + .02f * MathF.Sin(t * .4f)) * Workshop.Place(Workshop.Work + new Vector3(.12f, .02f, -.20f)));
+        bool ready = !Workshop.Built.Beside() & !Workshop.Yard.Beside() & !Workshop.Vast.Beside() & !Workshop.Paper.Beside() & !Workshop.Open[0].Beside() & !Workshop.Open[1].Beside() & !Workshop.Closed[0].Beside() & !Workshop.Closed[1].Beside() & !Workshop.Under.Beside() & !Workshop.Handle.Beside() & !Workshop.Mended[0].Beside() & !Workshop.Mended[1].Beside() & !Workshop.Begun.Beside(); if (!ready && away > Late || !canvas.Sees(Middle, 18, Reach)) return;
+        Workshop.Built.Draw(canvas, Workshop.Place(default)); Workshop.Yard.Draw(canvas, Workshop.Place(default)); Workshop.Vast.Draw(canvas, Workshop.Place(default)); if (!_wet) Workshop.Paper.Draw(canvas, Workshop.Place(default)); if (_sits || !_here) Workshop.Begun.Draw(canvas, Matrix4x4.CreateRotationX(Leans) * Matrix4x4.CreateRotationY(.5f + .02f * MathF.Sin(t * .4f)) * Workshop.Place(Workshop.Work + new Vector3(.12f, .02f, -.20f)));
         List<Instance>[] open = [[], []], shut = [[], []]; List<Instance> under = [], stick = [];
         for (int i = 0; i < Count; i++)
         {
@@ -195,7 +195,7 @@ internal sealed class Umbrellas
         People.Draw(canvas, new(Who, feet, _ahead, look, _sits, Speed: speed, Does: _sits ? Own ? Work.Pastes : Work.Sews : _carries ? Work.Wets : Work.None, Beat: _sits ? t * .28f : _throws ? (w.Tick % Throw + canvas.Blend) / Throw : _carries ? 0 : null));
     }
     private static readonly Mesh Drop = Solid.Sphere(1, 7, 4).With(new PbrMaterial(new(.55f, .62f, .66f, 1), 0, .08f));
-    private static readonly Vector3[] Lanterns = [new(-3.4f, 1.62f, -2.15f), new(1.1f, 1.62f, -2.15f), Workshop.Mast + new Vector3(.42f, 2.55f, .1f)];
+    private static readonly Vector3[] Lanterns = [new(-3.4f, 1.62f, -2.15f), new(1.1f, 1.62f, -2.15f), Vector3.Lerp(Workshop.Mast, Workshop.Hub, .30f) + new Vector3(0, -.45f, .62f)];
     private void Lights(Canvas canvas, ProjectGame w, float away)
     {
         float hour = w.Hour, t = canvas.Time; if (hour is > 5.8f and < 17.6f) { foreach (var (at, k) in Lanterns.Select((l, k) => (l, k))) Shed.Paper.Draw(canvas, Workshop.Place(at), RenderPass.Color, copy: k + 1, light: .03f); Shed.Paper.Draw(canvas, Workshop.Place(Workshop.Lamp), RenderPass.Color, light: .03f); Workshop.Pane.Draw(canvas, Workshop.Place(default), RenderPass.Color, light: .06f); return; }

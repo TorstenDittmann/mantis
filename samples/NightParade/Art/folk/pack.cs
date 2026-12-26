@@ -17,7 +17,7 @@ Parallel.ForEach(Directory.GetFiles(here, "*_head.glb").Order(StringComparer.Ord
     string who = Path.GetFileName(head)[..^"_head.glb".Length]; if (args.Length > 0 && !args.Contains(who)) return;
     foreach (var (from, to) in new[] { (head, who + ".near"), (Path.Combine(here, who + "_hair.glb"), who + ".hair") })
     {
-        using var file = File.OpenRead(from); var rig = Assets.ReadRig(file); string made = Path.Combine(assets, to); Near.Save(made, rig.Parts.Select((p, i) => Take(rig, p, to.EndsWith(".hair") && i == 0 ? 12 : p.Name == "bristles" ? 4 : 0))); long now = new FileInfo(made).Length; Interlocked.Add(ref before, file.Length); Interlocked.Add(ref after, now);
+        using var file = File.OpenRead(from); var rig = Assets.ReadRig(file); string made = Path.Combine(assets, to); Near.Save(made, rig.Parts.Select((p, i) => Take(rig, p, to.EndsWith(".hair") && i == 0 && p.Name == "hair" ? 12 : p.Name == "bristles" ? 4 : 0))); long now = new FileInfo(made).Length; Interlocked.Add(ref before, file.Length); Interlocked.Add(ref after, now);
         // What comes out again must be what went in.
         using var again = File.OpenRead(made); var clock = System.Diagnostics.Stopwatch.StartNew(); var back = Near.Load(again, [.. rig.Bones]); double ms = clock.Elapsed.TotalMilliseconds;
         for (int i = 0; i < rig.Parts.Count; i++) { var (a, b) = (rig.Parts[i], back.Parts[i]); if (a.Mesh.Indices.Length != b.Mesh.Indices.Length || a.Morphs.Count != b.Morphs.Count) throw new InvalidDataException($"{to}: {a.Name} came back with other triangles."); }
