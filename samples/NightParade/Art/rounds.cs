@@ -602,6 +602,24 @@ if (args is ["slide"])
     Is("out of a run it slides .3 to .7 m further", wet.Went - dry.Went is > .3f and < .7f); Is("and the steel reaches further", wet.Reach - dry.Reach > .15f); Is("the sword does not answer later", wet.Ticks == dry.Ticks); Is("who stands first cuts as on dry ground", MathF.Abs(stood.Went - dryStands.Went) < .02f && MathF.Abs(stood.Reach - dryStands.Reach) < .02f);
     Is("a sidestep goes 15 to 40 % further", wet.Stepped / dry.Stepped is > 1.15f and < 1.4f); Is("no tick is faster than a run", wet.Longest < Hunter.Run / 60 * 1.7f); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["skids"])
+{
+    // A beast that leaps and misses on wet ground slides on past you and turns round later. One that hits does not slide, and on dry ground nothing changes.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    (float Slid, int Ticks, float Longest) Leaps(bool rain, bool stays, Blow blow)
+    {
+        Drill.Rains = rain; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 20; i++) w.StepCommand(default); var ape = w.Foes.OfType<Ape>().First(); var h = w.Hunter; var side = Exact.Right(h.Ahead); float slid = 0, longest = 0; int ticks = 0;
+        ape.Begin(blow); int wind = ape.Wind(blow); for (int i = 0; i < 260; i++)
+        {
+            var was = ape.Feet; w.StepCommand(default); if (!stays && ape.Ticks == wind + 3 && ape.Mood == Mood.Attack && ape.Blow == blow) { h.Feet += side * 4; h.FeetBefore = h.Feet; }
+            if (ape.Mood != Mood.Attack || ape.Blow != blow) { if (ticks > 0) break; continue; } if (ape.Ticks <= wind + blow.Strike) continue; ticks++; float went = Exact.Far(was, ape.Feet); slid += went; longest = MathF.Max(longest, went);
+        }
+        return (slid, ticks, longest);
+    }
+    var dry = Leaps(false, false, Blow.Leap); var wet = Leaps(true, false, Blow.Leap); var hit = Leaps(true, true, Blow.Leap); Console.WriteLine($"dry {dry}\nwet {wet}\nwet, hits {hit}");
+    Is("dry it stands where it lands", dry.Slid < .3f); Is("wet it slides 1 to 3 m on", wet.Slid is > 1 and < 3); Is("and needs 10 to 30 ticks more", wet.Ticks - dry.Ticks is >= 10 and <= 30); Is("one that hits does not slide", hit.Slid < .3f); Is("no tick is further than 20 cm", wet.Longest < .2f);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["drift"])
 {
     // Fresh snow is slow, trodden snow is quick, new snow fills it again, and the sword never notices.
@@ -1181,6 +1199,22 @@ if (args is ["leap"])
     }
     if (came.Count < 3) { bad++; Console.WriteLine($"BAD only {string.Join(", ", came)} came up"); }
     Console.WriteLine($"{bad} mistakes"); return bad == 0 ? 0 : 1;
+}
+if (args is ["mornings", "where"]) { foreach (var m in MantisProject.Hunt.All.OfType<MantisProject.Tale.Morning>()) Console.WriteLine(m.Spots()); return 0; }
+if (args is ["mornings", ..])
+{
+    // The straw roof, the night on its mat, and the way with a helmet, a broom and a pail: a patient player, one who looks round, and one who takes it into both arms.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); } PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact);
+    foreach (string thing in (string[])["helm", "broom", "pail"]) if (args.Length < 2 || args[1] == thing)
+    {
+        var g = new ProjectGame { Staged = $"morning:{thing}:mat@21.5" }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 120 && g.Offer?.Id != thing + ".sleep"; i++) g.StepCommand(new(MoveY: 1, LookY: g.Hunter.Pitch > -.45 ? -.02 : 0)); Ask($"{thing}: a mat below a roof of straw ({g.Offer?.Text}) at {g.Hunter.Feet:0}", g.Offer?.Id == thing + ".sleep"); g.StepCommand(hand); for (int i = 0; i < 60 * 5; i++) g.StepCommand(default); Ask($"it is light, {g.Hour:0.0} h, and {g.Running?.Id} begins: “{g.Line}”", g.Hour is > 6 and < 6.5f && g.Running?.Id == thing);
+        foreach (float skill in (float[])[1, .5f, 0])
+        {
+            var w = new ProjectGame { Staged = $"morning:{thing}:road@6.2" }; w.Reset(); w.StepCommand(ok); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0; for (; i < 60 * 900 && w.Fact(thing + ".came") == ""; i++) { if (args.Length > 2 && i % 600 == 0) Console.WriteLine($"{i / 60} s at {w.Hunter.Feet:0} {(w.Running as MantisProject.Tale.Morning)?.Tells(w)} offer {w.Offer?.Id}"); w.StepCommand(w.Running is { } run ? run.Guide(w, random, skill) : default); }
+            string came = w.Fact(thing + ".came"); Ask($"{thing}, skill {skill}: {came} after {i / 60} s at {w.Hour:0.0} h, {w.Charms} charms, {MantisProject.Tale.Town.Mon(w)} mon, “{w.Line}”", came == (skill > .7f ? "both" : skill > .2f ? "both" : "carried") || skill == .5f && came == "one"); for (int k = 0; k < 600; k++) w.StepCommand(default); Ask($"nothing begins again ({w.Running?.Id})", w.Running?.Id != thing);
+        }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
 }
 if (args is ["parade", "night", ..])
 {

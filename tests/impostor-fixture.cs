@@ -93,7 +93,7 @@ public static partial class Program
         ("above", new(18, 17, 14), new(-.6f, .7f, .2f)), ("snow", new(-20, 5, 16), new(.2f, .7f, .6f)),
         ("night", new(10, 4, 23), default), ("sway", new(-14, 5, 21), new(.7f, .6f, .3f)),
     ];
-    private static readonly Batch[] MeshTrees, CardTrees;
+    private static readonly Batch[] MeshTrees, CardTrees, ShyTrees;
 
     static Program()
     {
@@ -102,6 +102,9 @@ public static partial class Program
         var caster = new Batch(Card.Shadow, trees) { Passes = RenderPass.Shadow };
         MeshTrees = [new(Trunk, trees) { Passes = RenderPass.Color }, new(Crown, trees) { Passes = RenderPass.Color }, caster];
         CardTrees = [new(Card.Mesh, trees) { Passes = RenderPass.Color }, caster];
+        // The snow slides off these leaves, but not off the trunk.
+        var shy = Impostor.Bake([Trunk, Crown], new() { Columns = 8, Rows = 2, Size = 64, Samples = 2, Sway = Sway, Shade = static (Mesh mesh, ref ImpostorSample s) => s.Snow = mesh.Maps != null ? 0 : 1 });
+        ShyTrees = [new(shy.Mesh, trees) { Passes = RenderPass.Color }, caster];
         static Instance Tree(Vector3 at, float scale, float turn, Vector3 tint) =>
             new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new(tint, 1));
     }
@@ -128,7 +131,7 @@ public static partial class Program
             scene.Temporal = new();
         }
         scene.Batches.Add(new(Ground, [new(Matrix4x4.Identity, Vector4.One)]));
-        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : CardTrees);
+        if (mode != "empty") scene.Batches.AddRange(mode == "mesh" ? MeshTrees : mode == "shy" ? ShyTrees : CardTrees);
         return scene;
     }
 
@@ -236,10 +239,10 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first and three rows in gusts.</summary>
-    private const int Shots = 21;
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge, the hedge in fog, two in the rain, the hedge with its depth drawn first, three rows in gusts and trees whose leaves hold no snow.</summary>
+    private const int Shots = 22;
     private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12)
-        : i > 17 ? Gusts(mode, i - 18) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
+        : i == 21 ? Look(mode == "impostor" ? "shy" : mode, 3, 0) : i > 17 ? Gusts(mode, i - 18) : i is 13 or 14 or 17 ? Hedge(mode, i == 14, i == 17) : Soaked(mode, i == 16 ? .8f : 0);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }

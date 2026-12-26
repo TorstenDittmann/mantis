@@ -99,7 +99,7 @@ internal static class TanukiBody
     [
         ("near", new(.0170f, .0064f, .0175f, .0066f, 0, 1, 0, 0, 1, 5000)),
         ("middle", new(.0250f, .0130f, .0260f, .0135f, 0, 1, 0, 0, 2, 4500)),
-        ("shade", new(.0340f, .0240f, .0340f, .0220f, 0, 0, 0, 0, 2))
+        ("shade", new(.0290f, .0250f, .0290f, .0190f, 0, 0, 0, 0, 4, 3000))
     ];
 
     /// <summary>A round ear, from its root (v 0) to its rim.</summary>
@@ -126,7 +126,12 @@ internal static class TanukiBody
             var tongue = new Clay(); tongue.Rod(Jaw, new(0, .4440f, -.3200f), Short(new(0, .4445f, -.3960f)), .0070f, .0050f, 1.25f, .004f); body.Clay(tongue, tongue.Skin(.0030f), (_, _) => new(0, 0, 3, 1));
             for (int i = 0; i < 4; i++) { bool under = i >= 2; float to = i % 2 == 0 ? -1 : 1, long_ = under ? .0060f : .0085f; var at = Short(new Vector3(to * (under ? .0058f : .0074f), under ? .4425f : .4450f, under ? -.3960f : -.4000f)); float down = under ? 1 : -1; body.Sheet(7, 4, true, (u, v) => { var (sn, cs) = SinCos(u * Tau); return at + new Vector3(cs * .0016f * (1 - v), down * long_ * v, sn * .0016f * (1 - v) + .0020f * v * v); }, (_, _) => new(under ? Jaw : Skull, 1), (_, _, _) => new(0, 0, 4, 1), under); }
         }
-        if (shade) return [body.Part("body", null!)];
+        // Ears and the longest tufts make the outline, also far away and in the shadow.
+        if (shade)
+        {
+            for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 0, 1), side != 0); body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 9, .7f), side == 0); }
+            Grow(); return [body.Part("body", null!)];
+        }
         for (int s = 0; s < 2; s++)
         {
             int side = s; float to = s == 0 ? -1 : 1; var eye = Side(EyeAt, side); var out_ = Vector3.Normalize(new Vector3(to * .74f, .12f, -1)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); var y = Vector3.Cross(out_, x);
@@ -140,9 +145,10 @@ internal static class TanukiBody
             body.Sheet(18, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.025f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(0, 0, 0, .15f + .75f * Smooth(.02f, .16f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(16, 18, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(0, 0, inner == 0 ? 0 : 9, inner == 0 ? 1 : .35f + .65f * Smooth(0, .35f, v)), (side == 0) != (inner == 0)); }
         }
-        var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken);
+        Grow();
         return [body.Part("body", null!)];
 
+        void Grow() { var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken); }
         float Skin(Vector3 p, Vector3 n) => Fur(p, n) * Smooth(.0004f, .0030f, Mouth(p));
         // All of it stands away from him: a beard from ear to ear, a tail like a pillow, and a back that nobody has combed. The belly stays bare.
         static (float, float, float) Tuft(Vector3 p, Vector3 n)

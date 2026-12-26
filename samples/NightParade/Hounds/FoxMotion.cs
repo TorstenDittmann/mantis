@@ -163,10 +163,18 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, f
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
     public static bool Ready(FoxCoat coat) => Models[(int)coat].Ready();
 
+    /// <summary>By night two eyes give back whatever light there is, and one sees them before one sees her.</summary>
+    public static void Shine(Canvas canvas, Bone[] before, Bone[] bones, Matrix4x4 place, float seed)
+    {
+        float t = canvas.Time + seed * 1.7f, blend = canvas.Blend, far = Vector3.Distance(place.Translation, canvas.Eye); if (far is < 3.5f or > 60 || t % 4.7f < .12f) return; var skull = Vector3.Transform(Vector3.Lerp(before[FoxBody.Neck].Translation, bones[FoxBody.Neck].Translation, blend), place);
+        for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[FoxBody.Eye + s].Translation, bones[FoxBody.Eye + s].Translation, blend), place); var look = Vector3.Normalize(canvas.Eye - eye); if (Vector3.Dot(look, Vector3.Normalize(eye - skull)) > .1f) canvas.Glow(eye + look * .035f, .008f + .0006f * far); }
+    }
+    public void Shine(Canvas canvas) { if (Ready(coat)) Shine(canvas, motion.Before, motion.Bones, motion.Set_(canvas.Blend) * Matrix4x4.CreateScale(size), (int)coat + size); }
+
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready(coat)) return;
-        var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
+        var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Pelts.Level(place.Translation, eye, 4, 17), false); if (Vector3.Distance(place.Translation, eye) < 16) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));

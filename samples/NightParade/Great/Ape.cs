@@ -198,6 +198,7 @@ internal sealed partial class Ape : Foe
         Stones.RemoveAll(s => s.Spent); Breaks.RemoveAll(b => _game.Tick - b.Tick > 900);
         // It goes with the cut, away from the side on which that came.
         if (Length(_pushed) > .003f) { if (Lift < .1f) Feet = Ground.Walk(Feet, _pushed, Radius); _pushed = Scale(_pushed, .80f); } else _pushed = default;
+        if (Length(_glides) > .006f) { if (Lift < .1f) Feet = Ground.Walk(Feet, _glides, Radius); _glides = Scale(_glides, .94f); } else _glides = default;
         _speed = Far(Feet, old) * 60;
         // Two bodies never share a place.
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
@@ -261,7 +262,7 @@ internal sealed partial class Ape : Foe
         Blows++;
         _lesson = _game.Teach(blow.Name) ? Lesson : 0;
         Go(Mood.Attack);
-        (Blow, _landed) = (blow, false);
+        (Blow, _landed, _late) = (blow, false, 0);
         _game.Cue(blow == Blow.Slam || blow == Blow.Leap ? "roar" : "grunt", Head, blow.Damage > 30 ? 1 : .8f);
     }
 
@@ -286,14 +287,14 @@ internal sealed partial class Ape : Foe
             return;
         }
         if (t == b.Strike + 1 && b == Blow.Slam) { _game.Cue("slam", Hand(true)); _game.Quake(Hand(true), 1); }
-        if (t == b.Strike + 2) Stepped(b, far);
+        if (t == b.Strike + 2) { Stepped(b, far); if (!_landed && b.Lunge > .9f && far > 1.4f) Slips(Ahead, .08f); }
         if (!_landed && b.Parry && !back && !Calmed && _combo < (Chapter1 ? 1 : 2) && t == b.Strike + 7 && far < 3.3f && _random.Chance(Rage ? .8f : .6f))
         {
             _combo++;
             Begin(b.Right ? _combo == 2 && _random.Chance(.5f) ? Blow.Slam : Blow.HookLeft : Blow.HookRight);
             return;
         }
-        if (t > b.Strike + b.Recover)
+        if (t > b.Strike + b.Recover + _late)
         {
             if (_landed && _nature.Laughs && !Calmed) Laugh();
             else Go(Mood.Stalk);
@@ -325,9 +326,18 @@ internal sealed partial class Ape : Foe
             Lift = 0;
             _game.Cue("slam", Feet, 1.2f); _game.Quake(Feet, 1.2f);
             if (Far(Hunter.Feet, Feet) < 2) Land1(Hunter.Struck(b.Damage, Feet, false, "leap"));
+            if (!_landed) Slips(Unit(Flat(_leapTo - _leapFrom)), .17f);
             return;
         }
-        if (t > b.Strike + b.Recover) { if (_landed && _nature.Laughs) Laugh(); else Go(Mood.Stalk); }
+        if (t > b.Strike + b.Recover + _late) { if (_landed && _nature.Laughs) Laugh(); else Go(Mood.Stalk); }
+    }
+
+    private Vector3 _glides; private int _late;
+    /// <summary>On wet ground it does not stop where it wants to. What misses slides on past you and needs longer to turn round, the more the wetter it is.</summary>
+    private void Slips(Vector3 way, float fast)
+    {
+        float wet = Slick.At(_game, Feet); _late = (int)(26 * wet); if (wet < .2f) return;
+        _glides = Scale(way, fast * wet); _game.Cue("slides", Feet, .6f + .5f * wet); _game.Once("It slides on the wet ground. For a moment its back is open.", 280);
     }
 
     private void Land1(Answer answer) { if (answer == Answer.Hit) _landed = true; }

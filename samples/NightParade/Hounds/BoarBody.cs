@@ -121,14 +121,14 @@ internal static class BoarBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0150f, .0070f, .0180f, .0110f, 0, 1, 0, 0, 1, 9000)), ("middle", new(.0200f, .0120f, .0240f, .0150f, 0, 1, 0, 0, 1.8f, 6000)), ("far", new(.0300f, .0210f, .0340f, .0230f, 0, 1, 0, 0, 3.2f, 4000)), ("shade", new(.0280f, .0240f, .0420f, 0, 0, 0, 0, 0))
+        ("near", new(.0150f, .0070f, .0180f, .0110f, 0, 1, 0, 0, 1, 9000)), ("middle", new(.0200f, .0120f, .0240f, .0150f, 0, 1, 0, 0, 1.8f, 6000)), ("far", new(.0300f, .0210f, .0340f, .0230f, 0, 1, 0, 0, 3.2f, 4000)), ("shade", new(.0320f, .0260f, .0420f, 0, 0, 0, 0, 0, 4))
     ];
 
     public static SkinPart[] Cast(DogBody.Detail d)
     {
         var trunk = Trunk(); var head = Head(); var chops = Chops(); var body = new Flesh { At = At, Thin = d.Thin }; bool shade = d.Shells == 0; const float knee = .20f; static bool Front(Vector3 p) => p.Z < -.475f; static bool Rear(Vector3 p) => p.Z > -.515f;
         var high = trunk.Skin(d.Coat, p => p.Y > knee - d.Coat * 1.6f && Rear(p)); var low = trunk.Skin(d.Paw > 0 ? d.Paw : d.Cell, p => p.Y < knee); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face); Vector4 Hide(Vector3 p, Vector3 n) { var c = Coat(p); return p.Y < .034f ? new(1, 1, 0, 1) : new(c.X, c.Y, 0, 1); }
-        if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Painted.Wide(piece, .4f, Fur), Hide); body.Clay(head, face, Hide); body.Clay(chops, chin, Hide); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(HindBody.Ear + side, 1), (_, _, _) => Vector4.One); } return [body.Part("body", null!)]; }
+        if (shade) { foreach (var piece in (Hide[])[high, low]) body.Clay(trunk, Painted.Wide(piece, .4f, Fur), Hide); body.Clay(head, face, Hide); body.Clay(chops, chin, Hide); for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Leaf(side, u, v, 0), (_, _) => new(HindBody.Ear + side, 1), (_, _, _) => new(1, .8f, 0, 1)); } new Painted.Tufts(Bristle, Fur, Lie, Coat).Grow(body, trunk, high, 3000, .34f, []); return [body.Part("body", null!)]; }
         foreach (var (piece, share) in ((Hide, float)[])[(high, .62f), (low, .5f)]) body.Hung(trunk, Painted.Wide(piece, share, Fur), piece.At, Hide, Painted.Metres);
         body.Hung(head, Painted.Wide(face, .5f, Fur), face.At, (p, n) => { var c = Coat(p); float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)), hole = Min(1, Vector2.Distance(new(Abs(p.X), p.Y), new(.0135f, .3200f)) / .0105f); return new(c.X, c.Y, Smooth(1.06f, .98f, Snub(p)), (.18f + .82f * Smooth(.0130f, .0180f, eye)) * (p.Z < -.845f ? .10f + .90f * Smooth(.70f, 1.05f, hole) : 1)); }, p => new(p.X, p.Y + p.Z * .7f));
         body.Clay(chops, chin, (p, n) => { var c = Coat(p); return new(c.X, c.Y, 0, 1); });
