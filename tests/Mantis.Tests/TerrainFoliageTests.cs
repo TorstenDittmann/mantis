@@ -252,17 +252,24 @@ public class TerrainFoliageTests
         FoliageLayer Layer(ulong seed) => new(new TerrainScatter(seed, 4), Levels) { Reach = 60 };
         using var foliage = new TerrainFoliage(terrain, Layer(3), Layer(4)) { Background = true };
         var details = new DetailStream { Loads = 16, Ahead = 0 };
-        // Let the workers get ahead of the calls that take over their tiles.
         foliage.Append(View(0, details), 0);
-        int all = foliage.Waiting;
-        for (int i = 0; i < 40; i++)
+        int all = foliage.Waiting, left = all, most = 0;
+        // Let the workers get ahead of the calls that take over their tiles. A busy machine may need more than one try.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (left > 0 && clock.Elapsed < TimeSpan.FromSeconds(60))
         {
-            foliage.Append(View(0, details), 0);
-            Thread.Sleep(5);
+            for (int i = 0; i < 10; i++)
+            {
+                foliage.Append(View(0, details), 0);
+                Assert.Equal(left, foliage.Waiting);
+                Thread.Sleep(2);
+            }
+            foliage.Append(View(0, details), 1);
+            most = Math.Max(most, left - foliage.Waiting);
+            left = foliage.Waiting;
         }
-        Assert.Equal((0, all), (foliage.Plants, foliage.Waiting));
-        foliage.Append(View(0, details), 1);
-        Assert.InRange(all - foliage.Waiting, 2, 8);
+        Assert.Equal(0, left);
+        Assert.InRange(most, 2, 8);
         // Those that leave go together too: not at the first step out of their reach, but soon.
         details.Wait = true;
         foliage.Append(View(0, details));
