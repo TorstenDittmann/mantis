@@ -102,7 +102,7 @@ internal sealed class Clay
         int bx = (int)size.X / B + 1, by = (int)size.Y / B + 1, bz = (int)size.Z / B + 1, nx = bx * B + 1, ny = by * B + 1, nz = bz * B + 1;
         var far = new float[nx * ny * nz]; Array.Fill(far, 9f); int I(int x, int y, int z) => x + nx * (y + ny * z); float half = B * cell * .5f * 1.7321f;
         // Whole blocks far from the skin are never looked at closely.
-        Backstage.For(0, bz, z =>
+        Parallel.For(0, bz, z =>
         {
             for (int y = 0; y < by; y++) for (int x = 0; x < bx; x++)
             {
@@ -120,7 +120,7 @@ internal sealed class Clay
             cells[I(x, y, z)] = at.Count; at.Add(from + (new Vector3(x, y, z) + sum / n) * cell);
         }
         var skin = at.ToArray(); var normal = new Vector3[skin.Length];
-        Backstage.For(0, skin.Length, i => { var p = skin[i]; for (int k = 0; k < 3; k++) p -= Normal(p) * Distance(p); var off = p - skin[i]; float most = cell * .7f; if (off.Length() > most) off *= most / off.Length(); skin[i] += off; normal[i] = Normal(skin[i]); });
+        Parallel.For(0, skin.Length, i => { var p = skin[i]; for (int k = 0; k < 3; k++) p -= Normal(p) * Distance(p); var off = p - skin[i]; float most = cell * .7f; if (off.Length() > most) off *= most / off.Length(); skin[i] += off; normal[i] = Normal(skin[i]); });
         for (int z = 1; z < nz - 1; z++) for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
         {
             bool on = far[I(x, y, z)] < 0;
@@ -161,7 +161,7 @@ internal sealed class Flesh
     public void Add(Clay clay, Skin skin, Func<Vector3, Vector3, float> kind, Func<Vector3, float> all, Func<Vector3, Hold> hold)
     {
         uint first = (uint)_vertices.Count; var v = new Vertex[skin.At.Length]; var held = new Hold[v.Length];
-        Backstage.For(0, v.Length, i => { Vector3 p = skin.At[i], n = skin.Normal[i]; v[i] = new(p, n, new(p, kind(p, n)), new(Clay.Open(all, p, n), clay.Thin(p, n))); held[i] = hold(p); });
+        Parallel.For(0, v.Length, i => { Vector3 p = skin.At[i], n = skin.Normal[i]; v[i] = new(p, n, new(p, kind(p, n)), new(Clay.Open(all, p, n), clay.Thin(p, n))); held[i] = hold(p); });
         _vertices.AddRange(v); foreach (var h in held) _weights.Add(Weigh(h)); foreach (uint i in skin.Faces) _indices.Add(first + i);
     }
 

@@ -27,7 +27,7 @@ internal static class SatoriCoat
             lock (cards) cards.Add((points, Vector3.Normalize(Vector3.Cross(lie, n)), width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, 1.02f + .88f * Math.Clamp(open, 0, 1), 0), hold));
         }
 
-        Backstage.ForEach(trunk.Scatter((int)(27000 * few)).ToArray(), spot =>
+        Parallel.ForEach(trunk.Scatter((int)(27000 * few)).ToArray(), spot =>
         {
             var (p, n, dice) = spot; float thick = Thick(p); if (p.Y < .125f || thick < dice * .95f || head.Distance(p) < .004f && p.Y > B.Top.Y + .07f || Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - B.Wrist, B.Along) > -.022f && Vector3.Distance(Side(p, p.X < 0 ? 0 : 1), B.Wrist) < .12f) return; var (hold, flow) = body.At(p, .014f);
             flow += new Vector3(At(p * 12) - .5f, .4f * (At(p * 12 + new Vector3(3, 8, 1)) - .5f), At(p * 12 + new Vector3(8, 2, 5)) - .5f) * 1.3f; float back = Smooth(1.05f, 1.30f, p.Y) * Smooth(-.03f, .07f, p.Z), length = (.042f + .034f * back + .012f * Smooth(.13f, .17f, Abs(p.X)) + .010f * Smooth(.8f, 1, p.Y) - .012f * Smooth(.35f, .15f, p.Y)) * (.55f + .9f * Smooth(.25f, .75f, Cloud(p * 11))) * (.65f + .7f * (dice * 13 % 1)) * (.45f + .55f * thick) * 1.50f;

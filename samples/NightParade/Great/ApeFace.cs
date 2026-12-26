@@ -53,7 +53,7 @@ internal static class ApeFace
         float Reach(float a, float y) { var far = Head + Round(a, .40f, y); return .40f - Vector3.Distance(face.Land(far, new(-Sin(a), 0, Cos(a)), .39f), far); }
         // Reach is asked for often, so it is looked up in a table over angle and height.
         const int Na = 80, Ny = 120; const float Low = -.21f, High = .16f; var table = new float[(Na + 1) * (Ny + 1)];
-        Backstage.For(0, Na + 1, i => { for (int j = 0; j <= Ny; j++) table[i * (Ny + 1) + j] = Reach(i / (float)Na * 1.35f, float.Lerp(Low, High, j / (float)Ny)); });
+        Parallel.For(0, Na + 1, i => { for (int j = 0; j <= Ny; j++) table[i * (Ny + 1) + j] = Reach(i / (float)Na * 1.35f, float.Lerp(Low, High, j / (float)Ny)); });
         float R(float a, float y) { float i = Math.Clamp(Abs(a) / 1.35f, 0, .9999f) * Na, j = Math.Clamp((y - Low) / (High - Low), 0, .9999f) * Ny; int m = (int)i, n = (int)j; float T(int p, int q) => table[p * (Ny + 1) + q]; return float.Lerp(float.Lerp(T(m, n), T(m, n + 1), j - n), float.Lerp(T(m + 1, n), T(m + 1, n + 1), j - n), i - m); }
 
         Vector3 At(string shape, float u, float v)

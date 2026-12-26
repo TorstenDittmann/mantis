@@ -82,7 +82,7 @@ internal sealed class Heaven
     private DaySky Own(float compass, float moon, double hour, SkyWeather weather)
     {
         if (_last == null || Show.Still || OperatingSystem.IsBrowser()) { if (!_own.TryGetValue((compass, moon), out var now)) _own[(compass, moon)] = now = Task.FromResult(New(0, 0, compass, moon)); if (now.IsCompleted) return _last = now.GetAwaiter().GetResult(); }
-        if (!_own.TryGetValue((compass, moon), out var task)) _own[(compass, moon)] = task = Task.Run(() => { var sky = New(0, 0, compass, moon); sky.At(hour, weather); return sky; });
+        if (!_own.TryGetValue((compass, moon), out var task)) _own[(compass, moon)] = task = Backstage.Run(() => { var sky = New(0, 0, compass, moon); sky.At(hour, weather); return sky; });
         return task.IsCompleted ? _last = task.GetAwaiter().GetResult() : _last!;
     }
     private static DaySky New(int season, int white, float turn = Turn, float moon = 3.2f) => new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = moon, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });

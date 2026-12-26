@@ -115,7 +115,7 @@ internal sealed class Clay
         float left = -(nx / 2) * cell; var low = _low with { X = left };
         var far = new float[nx * ny * nz];
         int I(int x, int y, int z) => x + nx * (y + ny * z);
-        Backstage.For(0, nz, z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(low + new Vector3(x, y, z) * cell); });
+        Parallel.For(0, nz, z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(low + new Vector3(x, y, z) * cell); });
         var cells = new int[far.Length]; Array.Fill(cells, -1);
         var at = new List<Vector3>(); var faces = new List<uint>();
         for (int z = 0; z < nz - 1; z++) for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
@@ -126,7 +126,7 @@ internal sealed class Clay
             cells[I(x, y, z)] = at.Count; at.Add(low + new Vector3(x + .5f, y + .5f, z + .5f) * cell);
         }
         var skin = at.ToArray(); var normal = new Vector3[skin.Length];
-        Backstage.For(0, skin.Length, i =>
+        Parallel.For(0, skin.Length, i =>
         {
             var from = skin[i]; var off = Onto(from) - from; float most = cell * .8f;
             if (off.Length() > most) off *= most / off.Length();

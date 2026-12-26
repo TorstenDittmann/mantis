@@ -21,7 +21,7 @@ internal static class SaruCoat
             lock (cards) cards.Add((points, Vector3.Normalize(Vector3.Cross(lie, n)), width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, .02f + .88f * Math.Clamp(open, 0, 1), 0), hold));
         }
 
-        Backstage.ForEach(trunk.Scatter((int)((all ? 30000 : 52000) * few)).ToArray(), spot =>
+        Parallel.ForEach(trunk.Scatter((int)((all ? 30000 : 52000) * few)).ToArray(), spot =>
         {
             var (p, n, dice) = spot; var q = Side(p, p.X < 0 ? 0 : 1); float fore = Vector3.Dot(q - B.Elbow, S.Along) / B.Body.LowerArm; bool arm = q.X > .30f && fore is > .50f and < 1.02f, shin = p.Y < .30f && q.X < .25f && p.Y > .12f, breast = p.Y > 1.10f && p.Z < 0 && q.X < .10f; if (all) arm = shin = breast = false; else if (!arm && !shin && !breast) return;
             var (hold, flow) = body.At(p, .018f); float length = (arm ? .062f + .020f * Smooth(.95f, .6f, fore) : shin ? .055f : all ? .085f : .050f) * (.6f + .7f * (dice * 13 % 1)), tone = .20f + .16f * (Cloud(p * 9) - .5f) + .10f * (dice * 5 % 1) + (arm ? -.10f * Smooth(.75f, 1, fore) : breast ? .25f : all ? .06f - .10f * Smooth(.0f, -.06f, p.Z) : 0); Card(p, n, flow, .36f, length, .006f + .065f * length, tone, dice, hold, .20f, ApeBody.Light(body, p, n, .035f), 3);

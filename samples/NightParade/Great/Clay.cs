@@ -112,7 +112,7 @@ internal sealed class Clay
         var far = new float[nx * ny * nz]; int I(int x, int y, int z) => x + nx * (y + ny * z);
         float half = Block * cell * .5f * 1.7321f; var pieces = _pieces.ToArray();
         int[] Close(Vector3 at, float r) { var list = new List<int>(); for (int i = 0; i < pieces.Length; i++) if (Vector3.Distance(at, pieces[i].Middle) - pieces[i].Reach < r + pieces[i].Soft + .02f) list.Add(i); return [.. list]; }
-        Backstage.For(0, (nz - 1) / Block, bz =>
+        Parallel.For(0, (nz - 1) / Block, bz =>
         {
             for (int by = 0; by < (ny - 1) / Block; by++) for (int bx = 0; bx < (nx - 1) / Block; bx++)
             {
@@ -151,7 +151,7 @@ internal sealed class Clay
             if (here != far[I(x, y, z + 1)] < 0) Quad(I(x - 1, y - 1, z), I(x, y - 1, z), I(x, y, z), I(x - 1, y, z), here);
         }
         var skin = at_.ToArray(); var normal = new Vector3[skin.Length];
-        Backstage.For(0, skin.Length, i =>
+        Parallel.For(0, skin.Length, i =>
         {
             var which = Close(skin[i], cell * 2); var p = skin[i];
             for (int k = 0; k < 3; k++) { var g = Slope(p, which, cell * .2f); float d = Near(p, which); d = Relief?.Invoke(p, d) ?? d; p -= g * Math.Clamp(d / Max(.2f, g.LengthSquared()), -cell * .4f, cell * .4f); }
@@ -160,7 +160,7 @@ internal sealed class Clay
         });
         if (keep != null)
         {
-            var stays = new bool[skin.Length]; Backstage.For(0, skin.Length, i => stays[i] = keep(skin[i]));
+            var stays = new bool[skin.Length]; Parallel.For(0, skin.Length, i => stays[i] = keep(skin[i]));
             var place = new int[skin.Length]; var a = new List<Vector3>(); var b = new List<Vector3>(); var f = new List<uint>(); Array.Fill(place, -1);
             for (int i = 0; i < faces.Count; i += 3) { if (!stays[faces[i]] || !stays[faces[i + 1]] || !stays[faces[i + 2]]) continue; for (int k = 0; k < 3; k++) { int v = (int)faces[i + k]; if (place[v] < 0) { place[v] = a.Count; a.Add(skin[v]); b.Add(normal[v]); } f.Add((uint)place[v]); } }
             return new([.. a], [.. b], [.. f]);
