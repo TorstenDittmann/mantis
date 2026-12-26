@@ -98,7 +98,7 @@ internal static class OrcaBody
         {
             bool lower = half == 1; float Angle(float u, float v) { float t = u * 2 - 1, cut = CutAt(v); t = 1.40f * t - .40f * t * t * t; return lower ? PI + t * (PI - cut) : t * cut; }
             // At the mouth the skin turns in, and both lips meet in a groove.
-            Vector3 P(float angle, float v) { float z = Max(Nose + .0008f, Z(v)); var p = Hull(angle, z); float off = Abs(Abs(angle > PI ? angle - Tau : angle) - CutAt(v)) * Max(.12f, Ring(z).W), much = Lip * Exp(-off / .014f) * (1 - Grain.Smooth(Corner - .02f, Corner + .10f, z)); var n = new Vector3(p.X, (p.Y + .1f) * .4f, Min(0, z + 3.45f)); return p - Vector3.Normalize(n) * much + new Vector3(0, lower ? -.35f : .35f, 0) * much; }
+            Vector3 P(float angle, float v) { if (v <= 0) return new(0, Lips(Nose), Nose); float z = Max(Nose + .0008f, Z(v)); var p = Hull(angle, z); float off = Abs(Abs(angle > PI ? angle - Tau : angle) - CutAt(v)) * Max(.12f, Ring(z).W), much = Lip * Exp(-off / .014f) * (1 - Grain.Smooth(Corner - .02f, Corner + .10f, z)); var n = new Vector3(p.X, (p.Y + .1f) * .4f, Min(0, z + 3.45f)); return p - Vector3.Normalize(n) * much + new Vector3(0, lower ? -.35f : .35f, 0) * much; }
             float W(float a) => a > PI ? a - Tau : a;
             body.Sheet(N(76), rows, false, (u, v) => P(Angle(u, v), v), (u, v) => Cheek(W(Angle(u, v)), Z(v), lower), (_, _, p) => new(p, 0), new(5, 7.3f), true, (u, v) =>
             {
@@ -108,9 +108,11 @@ internal static class OrcaBody
             // Inside: the palate over the teeth, the floor under the tongue, both run back into the throat.
             body.Sheet(N(20), N(34), false, (u, v) =>
             {
-                float z = float.Lerp(Nose + .035f, Corner + .55f, v), z0 = Min(z, Corner), cut = Cut(z0), x = (u * 2 - 1), deep = Grain.Smooth(Corner, Corner + .55f, z); var edge = Hull(cut, z0); float wide = (edge.X - Lip * .8f) * (1 - .55f * deep), arch = Sqrt(Max(0, 1 - Pow(Abs(x), 3))) * Grain.Smooth(0, .30f, v + .03f);
-                return new(x * wide, edge.Y + (lower ? -.014f - .105f * arch * (1 - .5f * deep) * float.Lerp(.35f, 1, Grain.Smooth(Nose, -3.1f, z)) : .014f + .115f * arch * (1 - .5f * deep)), z);
-            }, (u, v) => { float z = float.Lerp(Nose + .035f, Corner + .55f, v); float cut = Cut(Min(z, Corner)); return Cheek(cut, z, lower); }, (_, _, p) => new(p, 1), new(.9f, 1.3f), lower);
+                float z = float.Lerp(Nose + (lower ? .014f : .035f), Corner + .55f, v), z0 = Min(z, Corner), cut = Cut(z0), x = (u * 2 - 1), deep = Grain.Smooth(Corner, Corner + .55f, z); var edge = Hull(cut, z0); float wide = (edge.X - Lip * .8f) * (1 - .55f * deep), arch = Sqrt(Max(0, 1 - Pow(Abs(x), 3))) * Grain.Smooth(0, .30f, v + .03f);
+                // The floor follows the underside of the jaw, halfway down to it, so it never comes through.
+                if (lower) { var under = Hull(PI - x * (PI - cut), z0); return new(under.X * (wide / Max(.001f, edge.X)) * .97f, edge.Y - .010f - Min(.12f, .52f * Max(0, edge.Y - under.Y)) * (1 - .5f * deep), z); }
+                return new(x * wide, edge.Y + .014f + .115f * arch * (1 - .5f * deep), z);
+            }, (u, v) => { float z = float.Lerp(Nose + .014f, Corner + .55f, v); float cut = Cut(Min(z, Corner)); return Cheek(cut, z, lower); }, (_, _, p) => new(p, 1), new(.9f, 1.3f), lower);
         }
         // The fin of a bull: as high as a man, nearly straight, with a tip that leans a little to the left.
         body.Sheet(N(30), N(46), true, (u, v) =>
@@ -133,8 +135,8 @@ internal static class OrcaBody
             // Eleven teeth in each half of a jaw, as long as a finger and bent back, and those above stand between those below.
             for (int k = 0; k < 11 && fine > .8f; k++)
             {
-                float z0 = float.Lerp(-3.60f, -2.90f, k / 10f), z1 = z0 + .036f, big = .052f + .026f * Sin((k + .8f) / 11 * PI); Tooth(z0, -big, 0); Tooth(z1, big, 1);
-                void Tooth(float z, float high, int low) { var lip = Hull(Cut(z), z); float ahead = Grain.Smooth(-3.42f, -3.62f, z); var at = S(new(lip.X - .040f, lip.Y + (low == 1 ? -.010f : .010f), z + .02f * ahead)); body.Sheet(9, 6, true, (u, v) => { var (a, b) = SinCos(-u * Tau); float r = .0185f * Sqrt(Max(0, 1 - v * v * .98f)) * (.85f + .3f * v * (1 - v)); return at + new Vector3(b * r, v * high, a * r * 1.25f + .020f * v * v); }, (_, _) => Cheek(low == 1 ? 3 : 0, z, low == 1), (_, v, p) => new(p.X, v, p.Z, 2), new(.03f, .06f), high < 0); }
+                float z0 = -3.675f + .775f * Pow(k / 10f, 1.3f), z1 = z0 + .036f, big = .052f + .026f * Sin((k + .8f) / 11 * PI); Tooth(z0, -big, 0); Tooth(z1, big, 1);
+                void Tooth(float z, float high, int low) { var lip = Hull(Cut(z), z); float ahead = Grain.Smooth(-3.42f, -3.62f, z); var at = S(new(lip.X - .054f * (1 - .3f * ahead), lip.Y + (low == 1 ? -.010f : .010f), z + .02f * ahead)); body.Sheet(9, 6, true, (u, v) => { var (a, b) = SinCos(-u * Tau); float r = .0185f * Sqrt(Max(0, 1 - v * v * .98f)) * (.85f + .3f * v * (1 - v)); return at + new Vector3(b * r, v * high, a * r * 1.25f + .020f * v * v); }, (_, _) => Cheek(low == 1 ? 3 : 0, z, low == 1), (_, v, p) => new(p.X, v, p.Z, 2), new(.03f, .06f), high < 0); }
             }
         }
         // The tongue is broad and lies in the floor.

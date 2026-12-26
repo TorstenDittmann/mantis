@@ -57,7 +57,7 @@ internal static class OrcaMotion
     /// <summary>One orca as the picture knows it: what changes slowly in it, and the beat of the tick before.</summary>
     private sealed class Body
     {
-        public readonly Bone[] Bones = [.. OrcaBody.Rest]; public readonly SkinPose?[] Poses = new SkinPose?[2]; public float Seconds = -9, Power, Bend, Heave, Beat, Yaw, Pitch, Jaw;
+        public readonly Bone[] Bones = [.. OrcaBody.Rest]; public readonly SkinPose?[] Poses = new SkinPose?[2]; public float Seconds = -9, Power, Beat;
     }
     private static readonly ConditionalWeakTable<Orca, Body> _bodies = [];
     public static bool Cow(Orca orca) => (orca.Id[^1] & 1) == 0;
@@ -65,11 +65,11 @@ internal static class OrcaMotion
     {
         var b = _bodies.GetOrCreateValue(orca); var water = OrcaWater.Of(orca); float now = water.Seconds, step = now - b.Seconds; bool fresh = step is < 0 or > .5f; b.Seconds = now; if (fresh) step = 1; float soft = 1 - Exp(-step * 4);
         // Between two ticks the beat goes on evenly.
-        float beat = orca.Beat; beat -= Round(beat - b.Beat); b.Beat = fresh ? orca.Beat : b.Beat + (beat - b.Beat) * (1 - Exp(-step * 30)); if (b.Beat > 1000) b.Beat -= 1000;
-        float turning = 0, tilting = 0; if (!fresh && step > 1e-4f) { turning = (orca.Yaw - b.Yaw) / step; tilting = (orca.Pitch - b.Pitch) / step; } (b.Yaw, b.Pitch) = (orca.Yaw, orca.Pitch);
-        b.Power += (Math.Clamp(.12f + orca.Speed / 6.5f, .12f, 1) - b.Power) * soft; b.Bend += (Math.Clamp(turning * .75f, -.55f, .55f) - b.Bend) * soft * .6f; b.Heave += (Math.Clamp(-tilting * .55f, -.4f, .4f) - b.Heave) * soft * .6f; b.Jaw = orca.Jaw;
+        float beat = orca.Beat; beat -= Round(beat - b.Beat); float old = b.Beat; b.Beat = fresh ? orca.Beat : b.Beat + (beat - b.Beat) * (1 - Exp(-step * 30)); if (b.Beat > 1000) b.Beat -= 1000;
+        // How hard the tail swings shows in how fast it beats: in a glide the whole body hangs still.
+        float rate = fresh || step < 1e-4f ? .4f : Abs(b.Beat - old) / step; b.Power += (Math.Clamp(rate * 1.35f, .06f, 1) - b.Power) * soft * .6f; float bend = orca.Bends(water.Blend), heave = orca.Heaves(water.Blend);
         Matrix4x4.Invert(at, out var back); float near = Vector3.Distance(water.Eye, at.Translation); bool cow = Cow(orca); var look = Vector3.TransformNormal(water.Eye - at.Translation, back); look -= new Vector3(0, 0, -2.5f);
-        Pose(b.Bones, new(b.Beat, b.Power, b.Jaw, b.Bend, b.Heave, orca.Roll, now, cow, near < 14 ? look : default)); int kind = near < 13 ? 0 : 1; var pose = b.Poses[kind] ??= OrcaBody.Model(kind == 0).CreatePose(SkinningMode.Gpu); pose.SetLocal(b.Bones);
+        Pose(b.Bones, new(b.Beat, b.Power, orca.Jaw, bend, heave, orca.Roll, now, cow, near < 14 ? look : default)); int kind = near < 13 ? 0 : 1; var pose = b.Poses[kind] ??= OrcaBody.Model(kind == 0).CreatePose(SkinningMode.Gpu); pose.SetLocal(b.Bones);
         int first = scene.Batches.Count; pose.AddTo(scene, (cow ? Matrix4x4.CreateScale(.86f) : Matrix4x4.Identity) * at, new(1, water.Wet, now % 1000, orca.Id[^1] * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
     }
 
