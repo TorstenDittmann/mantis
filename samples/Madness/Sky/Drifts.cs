@@ -29,7 +29,7 @@ internal sealed class Drifts
     /// <param name="reach">How many tiles of 8.4 metres to every side.</param>
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {
-        if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
+        _left = false; if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
         if (_level != world.Level) { _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = world.Level.Storm is { } storm ? Vector2.Normalize(storm.Way) : speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; _wide = world.Level.Storm != null ? 2 : 1; _long = world.Level.Storm?.Long ?? 1; }
         const float wide = Side * Cell; var here = ((int)MathF.Floor(eye.X / wide), (int)MathF.Floor(eye.Z / wide)); _seen++;
         if (here != _middle)
@@ -40,11 +40,11 @@ internal sealed class Drifts
         }
         // New tiles for a few milliseconds at a time, the closest first, and one old tile a frame to see what was built or broken since.
         long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * (_seen < 60 ? 5 : 2) / 1000; bool Time() => now || System.Diagnostics.Stopwatch.GetTimestamp() < end;
-        foreach (var key in _near) { if (_tiles.ContainsKey(key)) continue; if (!Time()) break; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); }
+        foreach (var key in _near) { if (_tiles.ContainsKey(key)) continue; if (!Time()) { _left = true; break; } var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); }
         if (!now && _near.Count > 0 && _tiles.TryGetValue(_near[_turn++ % _near.Count], out var old) && Feel(land, world.Level, _near[(_turn - 1) % _near.Count], old))
             for (int j = -_wide; j <= _wide; j++) for (int i = -_wide; i <= _wide; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
         // The snow on them has at least one tile a frame, or it would wait until all of them are felt.
-        bool net = world.Level.Blanket != null && Cover.Lies(world, eye), first = true; bool Works() { if (!first && !Time()) return false; first = false; return true; }
+        bool net = world.Level.Blanket != null && Cover.Lies(world, eye), first = true; bool Works() { if (!first && !Time()) { _left = true; return false; } first = false; return true; }
         foreach (var key in _near)
         {
             if (Math.Abs(key.Item1 - here.Item1) > reach || Math.Abs(key.Item2 - here.Item2) > reach || !_tiles.TryGetValue(key, out var tile)) continue;
@@ -52,6 +52,13 @@ internal sealed class Drifts
             else if (tile.Wanted != null && tile.Lies != tile.Wanted && Works()) { Shape(land, world.Level, key, tile, .004f); Changes++; }
             if (tile is { Any: true, Mesh: { } mesh }) scene.Batches.Add(new(net && Vector3.Distance(Vector3.Clamp(eye, tile.Low, tile.High), eye) < Cover.Reach ? Blanket.Sunk(mesh, default, eye, world.Level.Blanket!) : mesh, Here) { StaticTransforms = true, Bounds = new(tile.Low, tile.High), Id = "drift" });
         }
+    }
+
+    private bool _left;
+    /// <summary>Pile up the snow around whoever stands at the beginning of a chapter, before anybody looks. Otherwise the drifts would rise before everybody's eyes.</summary>
+    public IEnumerable<float> Load(World world, int reach)
+    {
+        var nobody = new Scene(); float done = 0; do { Draw(nobody, world, world.Hero.Feet + new Vector3(0, 1.7f, 0), reach, false); nobody.Batches.Clear(); yield return done += (1 - done) * .05f; } while (_left);
     }
 
     // How high something stands at every point of a tile, or 0. True if that changed.
