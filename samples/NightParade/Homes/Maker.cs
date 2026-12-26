@@ -296,6 +296,8 @@ internal sealed class Maker
     /// <param name="keep">How many of the triangles stay.</param>
     /// <param name="whole">What keeps all of its own.</param>
     public Maker Less(float keep, Look? whole = null) { foreach (var (look, (points, corners)) in _parts.ToArray()) if (look != whole && corners.Count > 0) { var (a, b) = Lean.Fewer([.. points], [.. corners], keep); _parts[look] = ([.. a], [.. b]); } return this; }
+    /// <summary>The same for what carries a picture in the colours of its corners, see <see cref="Lean.Painted"/>.</summary>
+    public Maker Painted(float keep, float lift = .04f) { foreach (var (look, (points, corners)) in _parts.ToArray()) if (corners.Count > 0) { var (a, b) = Lean.Painted([.. points], [.. corners], keep, lift); _parts[look] = ([.. a], [.. b]); } return this; }
     /// <summary>The bare shape of each look by itself, for shadows.</summary>
     public Mesh[] Shapes() => [.. _parts.Values.Where(p => p.Corners.Count > 0).Select(p => new Mesh([.. p.Points], [.. p.Corners]))];
     /// <param name="far">For some steps away, all in one mesh.</param>
