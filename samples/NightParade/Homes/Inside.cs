@@ -20,6 +20,8 @@ internal static partial class Farmhouse
         const float t = .09f;
         // The floors: earth, boards, veranda, and the stone to step up.
         Box(-X, X, -Z, Z, -.4f, .11f); Box(Step, X, -Z, Z, -.4f, Raised); Box(Step - .1f, X + .12f, Z, Z + .95f, -.4f, Raised - .02f); Box(-.42f, .72f, Z + 1.02f, Z + 1.58f, -.4f, .26f); Box(Step - .46f, Step, -1.5f, 1.5f, -.4f, .29f);
+        // The beaten earth round the house, higher than the yard. Nobody stands in it up to the knees.
+        Box(-7.2f, 7.2f, -5.0f, 5.12f, -.9f, .09f); Box(-7.55f, 7.55f, -5.35f, 5.48f, -.9f, -.20f);
         // The walls, with the great door and the first paper door open.
         Box(-X - t, X + t, -Z - t, -Z + t, 0, Plate); Box(-X - t, -X + t, -Z, Z, 0, Plate); Box(X - t, X + t, -Z, Z, 0, Plate);
         Box(-X, -X + Ken, Z - t, Z + t, 0, Plate); Box(-X + 2 * Ken, Step + t, Z - t, Z + t, 0, Plate); Box(Step + .98f, X, Z - t, Z + t, Raised, Plate);
