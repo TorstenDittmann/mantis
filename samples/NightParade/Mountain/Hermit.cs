@@ -29,7 +29,7 @@ internal static class Hermit
     /// <summary>It stands where the road bends, and looks down the way that one comes up.</summary>
     public static readonly Homestead Home = new()
     {
-        House = new("hermit", (m, fine, inside) => { Hounds.Few.Steps(m, fine, inside); Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); m.Painted(m.Coarse ? .7f : .6f); inside.Painted(m.Coarse ? .6f : .35f); }, 8) { Plain = 22, Within = Shades.Rooms },
+        House = new("hermit", (m, fine, inside) => { Hounds.Few.Steps(m, fine, inside); Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); m.Painted(m.Coarse ? .7f : .6f); }, 8) { Plain = 22, Within = Shades.Rooms },
         At = new(-827.4f, 0, 299.2f), Turn = 1.36f, Walls = Boxes, Room = new(X, 0, Z), Daylit = .35f, Rise = F, Near = 22
     };
     internal static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
@@ -131,7 +131,9 @@ internal static class Hermit
     private static void Walls(Maker m, Maker fine, Maker inside)
     {
         // Behind: loam, and one long wall for what one hangs up. To the sides a window that a cat could use.
-        OwnAlcove.Outside(m, inside); for (int i = 0; i < 2; i++) Clay(m, new Maker(), Farmhouse.Back(X - i * Ken, -Z), F - .02f, Plate - .08f, true); Pegs(inside);
+        // The smoke has drawn on two walls what once hung there. They are made finely and thinned afterwards, or one could not tell the things apart.
+        var drawn = new Maker { Coarse = inside.Coarse };
+        OwnAlcove.Outside(m, drawn); for (int i = 0; i < 2; i++) Clay(m, new Maker(), Farmhouse.Back(X - i * Ken, -Z), F - .02f, Plate - .08f, true); Pegs(drawn); inside.Take(drawn.Painted(drawn.Coarse ? .5f : .18f));
         for (int i = 0; i < 2; i++) { Clay(m, inside, Farmhouse.Right(Z - i * Ken, X), F - .02f, Plate - .08f, true); if (i == 0) { Clay(m, inside, Farmhouse.Left(-Z, -X), F - .02f, F + .72f, true); Clay(m, inside, Farmhouse.Left(-Z, -X), F + 1.42f, Plate - .08f, false); var b = Farmhouse.Left(-Z, -X); foreach (float y in (float[])[F + .74f, F + 1.42f]) m.Timber(Post, b.On(.05f, y, 0), b.On(Ken - .05f, y, 0), .06f, .12f, Vector3.UnitY, null, .003f); for (float q = .16f; q < Ken - .1f; q += .135f) m.Bamboo(Looks.Bamboo, b.On(q, F + .74f, .02f), b.On(q, F + 1.42f, .02f), .014f, new(.7f, .62f, .5f), 8); } else Clay(m, inside, Farmhouse.Left(0, -X), F - .02f, Plate - .08f, true); }
         // Before: loam with the swords of wood on it, the open door, and two leaves of paper.
         Clay(m, inside, Farmhouse.Front(-X, Z), F - .02f, Plate - .08f, true);
