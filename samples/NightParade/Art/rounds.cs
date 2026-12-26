@@ -910,6 +910,28 @@ if (args is ["parade", "street"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "night", ..])
+{
+    // From the last stroke in the hut to the morning, in one go: who may cut it and when, the second saved game, and the whole night with good and bad players.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); } PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact);
+    ProjectGame Hut(string hour, string facts) { var g = new ProjectGame { Staged = $"hermit:cut@{hour}@hermit.stroke=1,hermit.tidy=1,{facts}" }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 5; i++) g.StepCommand(default); return g; }
+    const string three = "hunt.ape=killed,hunt.satori=settled,hunt.tengu=bound,hunt.wake=none,hunt.home=none,hunt.mill=settled,hunt.night=none,hunt.bath=none,hunt.roads=none,hunt.seat=none,ape.name=Hihi";
+    string Hands(ProjectGame g) { string all = ""; for (int k = 0; k < 60 && all == ""; k++) { g.StepCommand(new(LookY: k % 2 == 0 ? .08 * k : -.08 * k)); if (g.Offer?.Id is "hermit.last" or "hermit.thumb") all = g.Offer.Id; } return all; }
+    var two = Hut("21", three.Replace("hunt.tengu=bound,", "")); Ask($"after two of them there is only a place for a thumb ({two.Offer?.Id}, {two.Offer?.Text})", Hands(two) == "hermit.thumb"); var day = Hut("14", three); Ask("by day as well", Hands(day) == "hermit.thumb"); day.StepCommand(hand); Ask($"“{day.Line}”", day.Line == "Not by daylight.");
+    var said = day.Souls.Select(s => (s.Id, Text: MantisProject.Tale.Eve.Says(day, s.Id))).Where(s => s.Text != null).ToList(); Ask($"{said.Count} people have noticed something, and only once", said.Count == 3 && day.Souls.All(s => MantisProject.Tale.Eve.Says(day, s.Id) == null));
+    foreach (float skill in args.Length > 2 ? new[] { float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) } : new[] { 1, .5f, 0 })
+    {
+        var w = Hut("21", three); var eyes = w.Hunter.Eyes; double yaw = w.Hunter.Yaw; Ask("the last stroke", Hands(w) == "hermit.last"); w.StepCommand(hand); Ask($"“{w.Line}”", w.Fact("hermit.last") == "1" && w.Line == "Sixty."); int i = 0; for (; i < 1200 && w.Running == null; i++) w.StepCommand(default); Ask($"they come after {i / 60} s", w.Running?.Id == "parade");
+        var random = new Mantis.Core.SeededRandom(3, 4); w.Hunter.Place(MantisProject.Tale.Parade.On(9, 2), new(0, 0, -1)); w.Hunter.Lamp.Lit = false; string way = "", step = ""; int from = 0; for (i = 0; i < 60 * 1800 && w.Running != null; i++) { string now = w.Fact("hunt.parade"); if (now != step) { if (step != "") way += $" {step} {(i - from) / 60}s"; (step, from) = (now, i); } if (args.Length > 3 && i % 300 == 0) Console.WriteLine($"{i / 60} s: {step} at {w.Hunter.Feet:0} along {MantisProject.Tale.Parade.Find(w.Hunter.Feet).S:0}, hour {w.Hour:0.0}, behind {w.Fact("parade.behind")}, health {w.Hunter.Health:0}"); w.StepCommand(w.Running.Guide(w, random, skill)); }
+        Ask($"skill {skill}: {w.Fact("parade.end")} after {i / 60} s at {w.Hour:0.0}, behind {w.Fact("parade.behind")},{way} {step} {(i - from) / 60}s", w.Running == null && w.Fact("parade.end") is "led" or "town" or "dark");
+        // Back to the evening before, over the title.
+        void Do(params PlayerCommand[] all) { foreach (var c in all) { w.StepCommand(c); w.StepCommand(default); } } PlayerCommand down = new(MoveY: -1); Do(new PlayerCommand(Held: PlayerButtons.Pause, Pressed: PlayerButtons.Pause)); string pages = $"{w.Stage}"; Do(down, down, down, ok); pages += $" {w.Stage}"; Do(down, ok); pages += $" {w.Stage}"; Do(down, ok); pages += $" {w.Stage}"; for (i = 0; i < 5; i++) w.StepCommand(default);
+        Ask($"the evening before: {pages}, at {MantisProject.Exact.Far(w.Hunter.Feet, MantisProject.Mountain.Hermit.Home.At):0} m from the hut, hour {w.Hour:0.0}, end “{w.Fact("parade.end")}”", w.Stage == Stage.Play && w.Fact("parade.end") == "" && w.Fact("hermit.last") == "" && MantisProject.Exact.Far(w.Hunter.Feet, MantisProject.Mountain.Hermit.Home.At) < 6);
+        // Whoever cuts it, goes away and comes back on the next night still has it.
+        if (skill == 1) { string found = Hands(w); w.StepCommand(hand); Ask($"cut again ({found} from {w.Hunter.Eyes:0.0}, yaw {w.Hunter.Yaw:0.0}, was {eyes:0.0} {yaw:0.0}), called {MantisProject.Tale.Eve.Called(w)}, runs {w.Running?.Id}", found == "hermit.last"); for (i = 0; i < 1200 && w.Running == null; i++) w.StepCommand(default); w.Hunter.Place(new(-330, 0, -290), new(0, 0, -1)); for (i = 0; i < 3000 && w.Running != null; i++) w.StepCommand(default); Ask($"whoever goes away has gone after {i / 60} s, end “{w.Fact("parade.end")}”", w.Running == null && w.Fact("parade.end") == ""); w.Hour = 21; w.Hunter.Place(new(-805, 0, 318), new(0, 0, -1)); for (i = 0; i < 60 && w.Running == null; i++) w.StepCommand(default); Ask("and hears them again", w.Running?.Id == "parade"); }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "dark"])
 {
     // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
