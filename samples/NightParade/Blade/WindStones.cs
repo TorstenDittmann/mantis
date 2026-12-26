@@ -31,6 +31,8 @@ internal static class WindStones
         var (off, along) = Beside(x, z); if (off < 7) up = MathF.Max(up, Mix(Root.Y, Tip.Y, along) - MathF.Max(0, off + rough * .25f - Tongue) * (along < .35f ? 1.2f : 9)); return up;
     }
     private static (float Off, float Along) Beside(float x, float z) { float dx = Tip.X - Root.X, dz = Tip.Z - Root.Z, t = Math.Clamp(((x - Root.X) * dx + (z - Root.Z) * dz) / (dx * dx + dz * dz), 0, 1); float ox = x - Root.X - dx * t, oz = z - Root.Z - dz * t; return (MathF.Sqrt(ox * ox + oz * oz), t); }
+    /// <summary>How much of the haze over the valley the wind has blown away for somebody who stands or flies up here and has the leap, from 0 to 1.</summary>
+    public static float Free(ProjectGame w) { if (!Hands.Has(w, "leap") || !Close(w.Hunter.Feet.X, w.Hunter.Feet.Z)) return 0; return Easing.Smooth((8 - From(w.Hunter.Feet)) / 5) * Easing.Smooth((w.Hunter.Feet.Y - 20) / 6); }
     /// <summary>Metres from the rock, for trees and grass.</summary>
     public static float From(Vector3 p) { if (!Close(p.X, p.Z)) return 99; float best = Beside(p.X, p.Z).Off - Tongue; foreach (var s in Stones) best = MathF.Min(best, MathF.Sqrt((p.X - s.X) * (p.X - s.X) + (p.Z - s.Z) * (p.Z - s.Z)) - s.Wide - .5f); return best; }
 
