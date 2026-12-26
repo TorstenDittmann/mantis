@@ -13,7 +13,7 @@ public sealed partial class ProjectGame
     /// <summary>The time of day in hours. An hour lasts two and a half minutes.</summary>
     internal float Hour = 22.2f;
     /// <summary>How many great hunts have ended. Each moves the season of the whole island on by one.</summary>
-    internal int Season => Isle.Places.Count(p => p.Kind == "great" && Fact("hunt." + p.Id) is "killed" or "bound" or "settled");
+    internal int Season => Skies.Year.Now(this);
     /// <summary>What the sky does. Skies decides.</summary>
     internal string Weather = "clear";
     internal Hunt? Running { get; private set; }
@@ -83,7 +83,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Sites.All.Tick(this);
+        Sites.All.Tick(this); Skies.Year.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);

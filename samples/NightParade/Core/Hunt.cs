@@ -40,6 +40,8 @@ internal abstract class Hunt
     /// <summary>What the hands can do because of this contract, besides what lies in the place.</summary>
     public virtual IEnumerable<Handle> Handles(ProjectGame w) => [];
     public virtual void Draw(ProjectGame w, Canvas canvas) { }
+    /// <summary>Its page in the scroll after this ending: what it was, its drawing, and one sentence about what one leaves behind.</summary>
+    public virtual (string Name, string Picture, string Said)? Page(string ending) => null;
     /// <summary>What a person with this much skill presses now. The hunts are tested with it.</summary>
     public abstract Mantis.Game.PlayerCommand Guide(ProjectGame w, Mantis.Core.SeededRandom random, float skill);
 
@@ -62,7 +64,9 @@ internal abstract class Hunt
         new Great.Offering(),
         new Great.Lesson(),
         new Great.Enough(),
+        new Great.Promise(),
         new Pass.ColdWater(),
+        new Coast.Lend(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }
