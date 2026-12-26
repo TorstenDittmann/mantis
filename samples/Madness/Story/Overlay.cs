@@ -74,14 +74,16 @@ internal sealed class Overlay
     // Where to go: a pencilled arrow with a soft light rim, or a ring round the thing itself. The button stands in the line under it.
     private void Point(Journey journey, in CameraPose pose, float w, float h, float blend, float shows)
     {
+        float grown = journey.Hints.Marks.Grown(blend);
         foreach (var mark in journey.Hints.Marks.All)
         {
             float on = (mark.Was + (mark.On - mark.Was) * blend) * shows, ring = mark.Rung + (mark.Ring - mark.Rung) * blend; if (on < .01f) continue; var (at, turn) = Pointer.On(pose, w, h, Vector3.Lerp(mark.From, mark.At, blend));
-            float size = mark.Small ? 9 : 13; int frame = (int)MathF.Round((turn ?? PI / 2) / Tau * Turns) & (Turns - 1); if (turn == null) at.Y -= mark.Small ? 3 : 4 * (1 - ring);
+            float size = (mark.Small ? 14 : 20) * grown; int frame = (int)MathF.Round((turn ?? PI / 2) / Tau * Turns) & (Turns - 1); if (turn == null) at.Y -= size * .3f * (1 - ring);
             if (ring < 1) _hud.Image(new(at.X - size / 2, at.Y - size / 2, size, size), _arrows, new HudRect(frame * Cell, 0, Cell, Cell), new(1, 1, 1, on * (1 - ring)));
-            if (ring > 0) { const float round = 15; _hud.Image(new(at.X - round / 2, at.Y - round / 2, round, round), _ring, tint: new(1, 1, 1, on * ring)); }
-            if (mark.Far < 15 || mark.Small || ring > .5f) continue; float far = mark.Far < 40 ? mark.Far : mark.Far < 300 ? MathF.Round(mark.Far / 5) * 5 : MathF.Round(mark.Far / 50) * 50; var words = Set(far < 1000 ? $"{far:0} m" : $"{far / 1000:0.0} km", 4.6f, Pages.Hand, 60);
-            var under = turn is { } way ? at - new Vector2(Cos(way) * (words.Width / 2 + 7), Sin(way) * 8) : at - new Vector2(0, 8.5f); Bright(words, under.X - words.Width / 2, under.Y - words.Height / 2, Bone with { W = on * .9f });
+            if (ring > 0) { float round = 21 * (1 + (grown - 1) * .5f); _hud.Image(new(at.X - round / 2, at.Y - round / 2, round, round), _ring, tint: new(1, 1, 1, on * ring)); }
+            if (mark.Far < 15 || mark.Small || ring > .5f) continue; float far = mark.Far < 40 ? mark.Far : mark.Far < 300 ? MathF.Round(mark.Far / 5) * 5 : MathF.Round(mark.Far / 50) * 50; var words = Set(far < 1000 ? $"{far:0} m" : $"{far / 1000:0.0} km", 6.4f, Pages.Hand, 60);
+            var under = turn is { } way ? at - new Vector2(Cos(way) * (words.Width / 2 + size * .5f), Sin(way) * size * .62f) : at - new Vector2(0, size * .3f + 5); float x = under.X - words.Width / 2, y = under.Y - words.Height / 2;
+            for (int i = 0; i < 8; i++) { var (s, c) = SinCos(i * PI / 4); _hud.Text(words, x + c * .55f, y + s * .55f, new(.05f, .045f, .05f, on * .5f)); } _hud.Text(words, x, y, Bone with { W = on });
         }
     }
 
@@ -125,21 +127,21 @@ internal sealed class Overlay
 
     private static UiTexture Make(int wide, int tall, Func<int, int, Vector4> colour) { var p = new byte[wide * tall * 4]; Parallel.For(0, tall, y => { for (int x = 0; x < wide; x++) { var c = Vector4.Clamp(colour(x, y), Vector4.Zero, Vector4.One) * 255; int i = (y * wide + x) * 4; (p[i], p[i + 1], p[i + 2], p[i + 3]) = ((byte)c.X, (byte)c.Y, (byte)c.Z, (byte)c.W); } }); return new(wide, tall, UiTextureFormat.Rgba, p); }
     private static float N(float x, float y) => Sheet.Noise(x, y);
-    // Pencil on any ground: a dark line that one sees on snow, in a pale rim that one sees in the dark.
-    private static Vector4 Drawn(float off, float half, float grain) { float line = Math.Clamp(half - off + .6f, 0, 1) * (.72f + .28f * grain), rim = Exp(-Max(0, off - half) * Max(0, off - half) / 34) * .85f, whole = line + rim * (1 - line); return whole < .004f ? default : new(Vector3.Lerp(new(.93f, .89f, .78f), new(.07f, .065f, .07f), line / whole), whole); }
-    private const int Turns = 32, Cell = 96;
+    // Chalk and ink on any ground: a pale stroke that one sees in the dark, in a wide rim of ink that one sees on snow.
+    private static Vector4 Drawn(float off, float half, float grain) { float line = Math.Clamp(half - off + .6f, 0, 1) * (.86f + .14f * grain), wet = Max(0, off - half - 5.5f), rim = Exp(-wet * wet / 14) * .9f, whole = line + rim * (1 - line); return whole < .004f ? default : new(Vector3.Lerp(new(.05f, .045f, .05f), new(.97f, .93f, .83f), line / whole), whole); }
+    private const int Turns = 32, Cell = 128;
     private static float Off(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; return Vector2.Distance(p, a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1)); }
     private static UiTexture Arrows() => Make(Turns * Cell, Cell, (x, y) =>
     {
         // The two strokes of a hand that points somewhere, with a second line where it went over them again.
         var (s, c) = SinCos(x / Cell * Tau / Turns); var q = new Vector2(x % Cell - Cell / 2 + .5f, y - Cell / 2 + .5f); var p = new Vector2(q.X * c + q.Y * s, -q.X * s + q.Y * c); p += new Vector2(N(p.X * .11f + 40, p.Y * .11f + 40) - .5f, N(p.X * .11f + 90, p.Y * .11f + 70) - .5f) * 3.4f;
-        float off = Min(Min(Off(p, new(-12, -21), new(17, 1)), Off(p, new(18, -1), new(-11, 22))), Off(p, new(-6, -17), new(15, 3)) + .8f); return Drawn(off, 3.1f, N(q.X * .5f + 50, q.Y * .5f + 50));
+        float off = Min(Min(Off(p, new(-12, -21), new(17, 1)), Off(p, new(18, -1), new(-11, 22))), Off(p, new(-6, -17), new(15, 3)) + .8f); return Drawn(off * 1.2f, 6, N(q.X * .5f + 50, q.Y * .5f + 50));
     });
     private static UiTexture Ring() => Make(128, 128, (x, y) =>
     {
         // A ring drawn in one go that does not quite meet its beginning.
         var p = new Vector2(x - 63.5f, y - 63.5f); float way = Atan2(p.Y, p.X), far = p.Length(), t = (way + PI) / Tau; float Turn(float k) => 44 + 5 * (t + k - .5f) + 2.2f * N(t * 5 + k * 9, 3 + k) + 1.5f * Sin(way * 2 + k);
-        float off = Min(Abs(far - Turn(0)), t < .22f ? Abs(far - Turn(1)) : t > .9f ? Abs(far - Turn(-1)) + (1 - t) * 20 : 99); return Drawn(off, 2.5f, N(x * .4f, y * .4f));
+        float off = Min(Abs(far - Turn(0)), t < .22f ? Abs(far - Turn(1)) : t > .9f ? Abs(far - Turn(-1)) + (1 - t) * 20 : 99); return Drawn(off, 3.6f, N(x * .4f, y * .4f));
     });
     private static UiTexture Slip() => Make(1024, 512, (x, y) =>
     {

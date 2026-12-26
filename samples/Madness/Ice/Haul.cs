@@ -57,8 +57,10 @@ internal sealed class Cargo(Sea sea) : Place
         return (false, null);
         static float Width(Floe? a, Floe? b) => a == null ? Water(b!, null) : b != null && Length(a.At - b.At) - a.Radius - b.Radius > 4 ? 99 : Water(a, b);
     }
+    /// <summary>The widest water, in metres, that a running jump gets over.</summary>
+    public const float Widest = 2.6f;
     /// <summary>Whether anything is left that somebody can still save from the beach.</summary>
-    public bool Open() { foreach (var load in Loads) if (load.Now is State.Hands or State.Air or State.Beach || load.Now == State.Ice && Way(new(load.At.X, 0, -40), load.At, 2.6f).Is) return true; return false; }
+    public bool Open() { foreach (var load in Loads) if (load.Now is State.Hands or State.Air or State.Beach || load.Now == State.Ice && Way(new(load.At.X, 0, -40), load.At, Widest).Is) return true; return false; }
     /// <summary>Put the broken ice together again. The boat and the surf have pushed the pieces about, and then no way led to most of the loads.</summary>
     public void Gather(World world) { for (int i = 0; i < Shelf.Count; i++) { var rigid = world.Level.Rigid; int body = Shelf[i].Body; rigid.SetPose(body, new(_from[i].X, rigid[body].Position.Y, _from[i].Y), Quaternion.Identity); rigid.SetVelocity(body, default); } }
     /// <summary>The nearest dry place on the beach.</summary>
@@ -241,7 +243,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
     // Where to leave the ice or the beach: not straight at the goal, but where the water in between is narrowest.
     private Vector3 _aim; private Vector3 Crossing(Vector3 from, Vector3 to)
     {
-        var own = sea.Under(from); bool land = own == null && South.Height(from.X, from.Z) > -.4f; if (own == null && !land) return _aim; if (sea.Under(to, .2f) == own) return _aim = to; var (is_, next) = cargo.Way(from, to, Dares); if (!is_) return _aim = to;
+        var own = sea.Under(from); bool land = own == null && South.Height(from.X, from.Z) > -.4f; if (own == null && !land) return _aim; if (sea.Under(to, .2f) == own) return _aim = to; var (is_, next) = cargo.Way(from, to, _dares); if (!is_) return _aim = to;
         var mid = next?.At ?? Cargo.Shore(from); var way = mid - from; float whole = MathF.Atan2(way.X, -way.Z), best = 99; _aim = mid;
         for (int i = -8; i <= 8; i++)
         {
@@ -250,7 +252,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
         }
         return _aim;
     }
-    private const float Dares = 1.9f;
+    private const float Dares = 1.9f; private float _dares = Dares;
 
     public override PlayerCommand Guide(World world)
     {
@@ -259,7 +261,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
             Person? man = null; foreach (string who in cargo.Catchers) if (world.Find<Person>(who) is { } p && (man == null || hero.Flat(p.Feet) < hero.Flat(man.Feet))) man = p; to = man?.Feet ?? Cargo.Shore(hero.Feet); float far = hero.Flat(to);
             if (man != null && Need(far, man.Feet.Y + 1.1f - Carried.At.Y, .80) < Speed(.92f, Carried.Heavy)) { var aim = Walk.Toward(world, to with { Y = hero.Eye.Y }); return aim with { Held = _swing > .1f && _shot.Ends == Arc.Ends.Hits || Math.Abs(aim.LookX) > .05 && _swing == 0 ? 0 : PlayerButtons.Fire }; }
         }
-        else { Cargo.Piece? next = null; foreach (var load in cargo.Loads) if (load.Now is Cargo.State.Ice or Cargo.State.Beach && (next == null || hero.Flat(load.At) < hero.Flat(next.At)) && cargo.Way(hero.Feet, load.At, Dares).Is) next = load; if (next == null) { if (sea.Under(hero.Feet) == null && hero.Feet.Z < -30) return default; to = Cargo.Shore(hero.Feet); } else to = next.At; if (next != null && Length(next.At - hero.Eye) < 2.2f) { var look = Walk.Toward(world, next.At + new Vector3(0, .2f, 0)); return look with { Pressed = Near(world) == next && world.Tick % 10 == 0 ? PlayerButtons.Interact : 0 }; } }
+        else { Cargo.Piece? next = null; foreach (float dares in (ReadOnlySpan<float>)[Dares, Cargo.Widest]) { if (next != null || dares > Dares && world.Needs.Life < .5f) break; _dares = dares; foreach (var load in cargo.Loads) if (load.Now is Cargo.State.Ice or Cargo.State.Beach && (next == null || hero.Flat(load.At) < hero.Flat(next.At)) && cargo.Way(hero.Feet, load.At, dares).Is) next = load; } if (next == null) { if (sea.Under(hero.Feet) == null && hero.Feet.Z < -30) return default; to = Cargo.Shore(hero.Feet); } else to = next.At; if (next != null && Length(next.At - hero.Eye) < 2.2f) { var look = Walk.Toward(world, next.At + new Vector3(0, .2f, 0)); return look with { Pressed = Near(world) == next && world.Tick % 10 == 0 ? PlayerButtons.Interact : 0 }; } }
         to = Crossing(hero.Feet, to); var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .5f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 2 == 0 ? PlayerButtons.Jump : 0 };
     }
 }

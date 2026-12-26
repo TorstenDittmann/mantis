@@ -363,6 +363,38 @@ public class TerrainGeometryTests
     }
 
     [Fact]
+    public void AMovingTileWritesIntoTheMeshOfAnEarlierPictureOnly()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 100);
+        using var used = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+        using var fresh = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+        var tile = new TerrainTile(0, 0);
+        int again = 0;
+        Mesh? last = null;
+        for (float distance = 400; distance < 1200; distance *= 1.01f)
+        {
+            var first = used.Get(tile, Away(distance));
+            var shown = first.Mesh.Vertices.ToArray();
+            // A second view of the same picture must not change what the first one shows.
+            used.Get(tile, Away(distance * 1.02f));
+            Assert.Equal(shown, first.Mesh.Vertices);
+            Assert.Equal(fresh.Get(tile, Away(distance)).Mesh.Vertices, first.Mesh.Vertices);
+            if (first.Mesh == last) again++;
+            InstanceBlocks.EndPicture();
+            last = used.Get(tile, Away(distance)).Mesh;
+        }
+        Assert.InRange(again, 1, 1000);
+
+        static LodProjection Away(float distance)
+        {
+            var eye = new Vector3(16, 30, 16 - distance);
+            return LodProjection.Create(Matrix4x4.CreateLookAt(eye, eye + Vector3.UnitZ, Vector3.UnitY) *
+                Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 100000), 1920, 1080, 1);
+        }
+    }
+
+    [Fact]
     public void TheSurfaceMovesInSmallStepsAcrossEveryLevel()
     {
         var terrain = new Terrain(Hills.Height);

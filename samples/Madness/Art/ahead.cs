@@ -60,7 +60,7 @@ List<(int Print, string Text)> Seen(ProjectGame game)
     var seen = new List<(int, string)>(); var world = game.World;
     for (int i = 0; i < ticks && game.World.Chapter.Name == stage.Split(':')[0]; i++)
     {
-        game.StepCommand(game.Journey.Guide()); var h = world.Hero.Feet; string text = $"{world.Beat.Name} {world.Tick} {game.Journey.Phase} hero {h.X:R} {h.Y:R} {h.Z:R} {world.Hero.Yaw:R} {world.Role.GetType().Name} {world.Goal?.Text} {world.Talk.Now?.Id} cues {string.Join(',', world.Cues.Select(c => c.Name))} beings {string.Join(' ', world.Beings.Select(b => $"{b.GetType().Name}{b.Feet.X:R}/{b.Feet.Z:R}"))}";
+        game.StepCommand(default); var h = world.Hero.Feet; string text = $"{world.Beat.Name} {world.Tick} {game.Journey.Phase} hero {h.X:R} {h.Y:R} {h.Z:R} {world.Hero.Yaw:R} {world.Role.GetType().Name} {world.Goal?.Text} {world.Talk.Now?.Id} cues {string.Join(',', world.Cues.Select(c => c.Name))} beings {string.Join(' ', world.Beings.Select(b => $"{b.GetType().Name}{b.Feet.X:R}/{b.Feet.Z:R}"))}";
         seen.Add((string.GetHashCode(text, StringComparison.Ordinal), text));
     }
     return seen;

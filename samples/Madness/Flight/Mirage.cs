@@ -89,6 +89,7 @@ internal sealed class Mirage : Place
     }
 
     private static readonly ShaderMaterial Look = Stock.Core.Surface("flight_mirage").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, Fog = false, DepthWrite = true, Order = -2 });
+    public override void Every(Scene scene) { if (_range != null) scene.Batches.Add(new(new Mesh(_range.Vertices, _range.Indices) { Shading = Look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent }); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (_land < 0) return; foreach (float _ in Load(world)) { } float now = world.Tick + sight.Blend; float Since(int tick, float seconds) => tick < 0 ? 0 : Math.Clamp((now - tick) / 60 / seconds, 0, 1); float land = Since(_land, 6), city = Since(_city, 9), breaks = Since(_breaks, 13); land = land * land * (3 - 2 * land);

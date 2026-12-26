@@ -148,8 +148,16 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
         Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here); var all = new Swatches(); Scene? last = null;
-        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(last); }
+        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(Open(last)); }
         finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
+    }
+
+    // The notebook can be opened anywhere, and in two chapters he takes photographs, which show the world through a plainer lens.
+    private RenderTexture? _plate;
+    private Scene Open(Scene scene)
+    {
+        var pose = _camera.PoseAt(1); if (_world.Chapter.Number is 6 or 7) scene.Views.Add(CameraView.Look(_plate ??= new(96, 64), pose));
+        (_desk ??= new(_journey.Pages, _album)).Hold(scene, pose, .5f, 1, 0, new(0, 1, .3f, 0), Vector3.UnitY, _journey.Notes.At(1).Open, null, hands: true); return scene;
     }
 
     // A beat as its first seconds look, and with what comes later in it. Null between some ticks, so that a page that is shown meanwhile goes on.
@@ -160,7 +168,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         {
             if (look == 1) world.Chapter.Rehearse(world);
             for (int tick = 0; tick < 45; tick++) { game.StepCommand(game._journey.Guide()); if (blend < 1 && clock.ElapsedMilliseconds > 5) { yield return null; clock.Restart(); } }
-            var scene = game.Draw(is3D, aspect, 0, blend);
+            Scene scene; Swatches.Whole = look == 2; try { scene = game.Draw(is3D, aspect, 0, blend); } finally { Swatches.Whole = false; }
             // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
             if (scene.Atmosphere is { Clouds: null } air && world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
             if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); game._heaven.Every(scene, world); foreach (var place in world.Level.Places) place.Every(scene); }
@@ -195,7 +203,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter); var all = new Swatches(); Scene? last = null;
         foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) { yield return scene; if (scene != null) all.Take(last = scene); } }
-        if (last != null) yield return all.Put(last);
+        if (last != null) yield return all.Put(Open(last));
         _rehearsed = (_world.Chapter.Number, _world.Chapter.Here); _world.Afresh(); _looked = _world.Level;
     }
 
@@ -224,7 +232,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         }
         // Another ground within a chapter, or the same one after a fall. Black costs nothing, so all the time goes into the ground.
         if (_waiting) { _night.Batches.Clear(); (_overlay ??= new()).Wait(_night, aspect, _world.Chapter.Meanwhile(_world.Beat.Name), (now - _black) / 1000f); Stock.Ahead(_night, Math.Max(24, .6f * took), 48); return _night; }
-        var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
+        var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; scene.Reflections = null; scene.SmokeShadows = null; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         Studio.Passed?.Invoke("loading");
