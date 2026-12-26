@@ -44,20 +44,20 @@ internal static class Robe
     /// <summary>The front on top of the back, flat on the boards. All its folds run to the one point through which somebody left.</summary>
     private static Vector3 Gone(float a, float v)
     {
-        var (s, c) = SinCos(a); float along = v < .72f ? v / .72f : 1 + (v - .72f) / .28f * .30f, z = .47f - .86f * along, wide = v < .415f ? float.Lerp(.44f, .275f, Easing.Smooth(v / .415f)) : v < .64f ? float.Lerp(.275f, .31f, (v - .415f) / .225f) : v < .72f ? float.Lerp(.31f, .115f, Easing.Smooth((v - .64f) / .08f)) : v < .9f ? .115f + .05f * Sin((v - .72f) / .18f * PI / 2) : .165f * Sqrt(Max(0, 1 - Pow((v - .9f) / .1f, 2)));
+        var (s, c) = SinCos(a); float along = v < .72f ? v / .72f : 1 + (v - .72f) / .28f * .30f, z = .98f - 1.37f * along, wide = v < .415f ? float.Lerp(.35f, .205f, Easing.Smooth(v / .415f)) : v < .64f ? float.Lerp(.215f, .29f, (v - .415f) / .225f) : v < .72f ? float.Lerp(.31f, .115f, Easing.Smooth((v - .64f) / .08f)) : v < .9f ? .115f + .05f * Sin((v - .72f) / .18f * PI / 2) : .165f * Sqrt(Max(0, 1 - Pow((v - .9f) / .1f, 2)));
         float x = Sign(c) * Pow(Abs(c), .75f) * wide * (1 + .10f * Wave(z * 5, c > 0 ? 3 : 9, 1404)); z += .045f * Wave(x * 5, v * 3, 1405); return Lies(x, z, s, v > .72f ? .9f : 1);
     }
     private static Vector3 Lies(float x, float z, float up, float strength)
     {
         const float from = .02f; float dz = z - from, far = Sqrt(x * x + dz * dz), turn = Atan2(x, Abs(dz) + .05f) * (dz < 0 ? -1 : 1); float warp = 1.1f * Wave(x * 4, z * 4, 1406), ridge = Pow(.5f + .5f * Sin(turn * 11 + warp * 2 + (dz < 0 ? 2 : 0)), 2.6f), small = Pow(.5f + .5f * Sin(turn * 27 + warp * 5), 2);
-        float high = (.006f + .034f * ridge * (.35f + .65f * Wave(x * 2.5f + 4, z * 2.5f, 1407) + .3f) + .010f * small) * Easing.Smooth(Math.Clamp(far / .16f, 0, 1)); high = Max(.004f, high * strength); return new(x, .003f + Max(0, .35f + .65f * up) * high * (up > -.4f ? 1 : 0) + (up > 0 ? .004f : 0), z);
+        float high = (.006f + .070f * ridge * (.35f + .65f * Wave(x * 2.5f + 4, z * 2.5f, 1407) + .3f) + .010f * small) * Easing.Smooth(Math.Clamp(far / .16f, 0, 1)); high = Max(.004f, high * strength); return new(x, .003f + Max(0, .35f + .65f * up) * high * (up > -.4f ? 1 : 0) + (up > 0 ? .004f : 0), z);
     }
     private static Vector3 Sleeve(float side, float u, float v, float k)
     {
         // v from the shoulder to the opening, u round it, beginning below.
         var (s, c) = SinCos(u * Tau); Vector3 A = new(.185f, .600f, -.035f), B = new(.300f, .430f, .015f), C = new(.205f, .315f, .185f), D = new(.075f, .325f, .275f); float w = 1 - v; var p = w * w * w * A + 3 * w * w * v * B + 3 * w * v * v * C + v * v * v * D; var way = Vector3.Normalize(3 * w * w * (B - A) + 6 * w * v * (C - B) + 3 * v * v * (D - C)); var out_ = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way));
         float thick = float.Lerp(.075f, .040f, v), high = float.Lerp(.075f, .155f, v * v * (3 - 2 * v)); float folds = 1 + .10f * v * Sin(u * Tau * 4 + v * 9); var full = p + out_ * (s * thick * folds) + new Vector3(0, -c * high - (high - .075f) * .80f + .02f * v * Sin(v * 11 + s * 2), 0);
-        float reach = float.Lerp(.20f, .70f, v), half = float.Lerp(.115f, .185f, v), z = -.215f + .20f * v - c * half * -1; var flat = Lies(reach + .03f * Wave(v * 4, side * 3, 1408), z + .03f * Wave(v * 5, side * 7 + c, 1409), s, .8f); flat.Y += .006f; var both = Vector3.Lerp(flat, full, k); return both with { X = both.X * side };
+        float reach = float.Lerp(.20f, .47f, v), half = float.Lerp(.115f, .165f, v), z = -.215f + .56f * v - c * half * -1; var flat = Lies(reach + .03f * Wave(v * 4, side * 3, 1408), z + .03f * Wave(v * 5, side * 7 + c, 1409), s, .8f); flat.Y += .006f; var both = Vector3.Lerp(flat, full, k); return both with { X = both.X * side };
     }
 
     private static Mesh Make(float k)
