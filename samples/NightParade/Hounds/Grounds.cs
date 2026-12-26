@@ -60,11 +60,18 @@ internal sealed partial class Wary
     /// <summary>Dead pines beside the roads, every two hundred metres or so, where nobody has built. They stand free, so that one sees against the sky who sits on them.</summary>
     internal static readonly Lazy<Ground_[]> Snags = new(() =>
     {
-        var all = new List<Ground_>(); int seed = 8000; foreach (var bed in Isle.Beds)
+        var all = new List<Ground_>(); int seed = 8000;
+        // Where somebody always waits beside a road, a pine stands on the other side of it, some steps before one comes there.
+        foreach (var (at, before) in ((Vector3, float)[])[(Blade.Still.Entry, 15), (new(-700, 0, 571), 24), (Yokai.WetWoman.Pool, 30), (Blade.Still.Entry, -17), (new(-700, 0, 571), -26), (Yokai.WetWoman.Pool, -32)])
+        {
+            var bed = Isle.Beds.MinBy(b => Onward.On(b, at).Off)!; float s = Onward.On(bed, at).S - before; Vector3 p = Onward.Point(bed, s), along = Unit(Flat(Onward.Point(bed, s + 1) - Onward.Point(bed, s - 1))); float side = Dot(Right(along), Flat(at - p)) > 0 ? -1 : 1;
+            var foot = Ground.On(p + Scale(Right(along), side * 4.8f)); seed++; if (foot.Y > Isle.Sea + 1 && !Yokai.WetWoman.Tended(foot)) all.Add(new(Wild.Owl, Ground.On(p), Unit(Flat(foot - p)), seed, Ground.On(p - Scale(along, 9)), foot));
+        }
+        foreach (var bed in Isle.Beds)
         {
             float gone = 90; for (int i = 1; i + 1 < bed.Count; i++)
             {
-                gone += Far(bed[i], bed[i - 1]); if (gone < 170) continue; var p = bed[i]; if (Isle.Places.Any(q => Far(q.At, p) < q.Radius + 24) || Sites.All.Each.Any(q => q.Reach > 0 && Far(q.At(), p) < 40)) continue; var along = Unit(Flat(bed[i + 1] - bed[i - 1])); seed++; float first = SeededNoise.At(seed, 1, 0, 9310) < .5f ? -1 : 1;
+                gone += Far(bed[i], bed[i - 1]); if (gone < 170) continue; var p = bed[i]; if (all.Any(a => Far(a.Spot, p) < 70) || Isle.Places.Any(q => Far(q.At, p) < q.Radius + 24) || Sites.All.Each.Any(q => q.Reach > 0 && Far(q.At(), p) < 40)) continue; var along = Unit(Flat(bed[i + 1] - bed[i - 1])); seed++; float first = SeededNoise.At(seed, 1, 0, 9310) < .5f ? -1 : 1;
                 foreach (float side in (float[])[first, -first])
                 {
                     var foot = Ground.On(p + Scale(Right(along), side * 5.2f)); if (foot.Y < Isle.Sea + 1.2f || Isle.RoadOff(foot.X, foot.Z) is < 3.6f or > 9 || MathF.Abs(foot.Y - p.Y) > 2.2f || Valley.Water(foot.X, foot.Z) < 2 || Lagoon.Edge(foot.X, foot.Z) < 2 || Blade.Marsh.Edge(foot.X, foot.Z) < 2 || Grounds.Value.Any(g => Far(g.Spot, foot) < 9)) continue;
@@ -74,6 +81,11 @@ internal sealed partial class Wary
         }
         return [.. all];
     });
+    /// <summary>In a grove one sees a dead pine from the road, whichever way one comes.</summary>
+    public static bool Shown(Vector3 p)
+    {
+        foreach (var g in Snags.Value) { if (Far(p, g.Road) > 17) continue; var on = Scale(g.Road - g.View, 1.6f); if (Ground.SegmentFar(p, g.Spot, g.Road - on) < 1.5f || Ground.SegmentFar(p, g.Spot, g.Road + on) < 1.5f || Far(p, g.Spot) < 2.8f) return true; } return false;
+    }
     /// <summary>Round a dead pine nothing grows higher than grass.</summary>
     public static bool Snagged(Vector3 p) { foreach (var g in Snags.Value) { float x = p.X - g.Spot.X, z = p.Z - g.Spot.Z; if (x * x + z * z < 7.8f) return true; } return false; }
 

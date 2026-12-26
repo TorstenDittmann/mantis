@@ -108,6 +108,7 @@ internal sealed class Teahouse : Hunt
     public static string Seller(ProjectGame w)
     {
         if (w.Hunter.Lamp.Where == LampAt.Lost) { w.Hunter.Lamp.Find(); return "“No light? On this road? Take that one. No, no money. Take it.”"; }
+        if (w.Fact("word.owl") == "" && w.Fact("lantern.bar") == "" && w.Running == null) { w.Facts["word.owl"] = "1"; return "“The owl on the dead pine looks at me when I pass. One night she looked past me. I went home.”"; }
         return w.Fact("hunt.lantern") switch
         {
             "killed" => "“It is dark up there now? Good. Good. People will stay the night, then.”",
