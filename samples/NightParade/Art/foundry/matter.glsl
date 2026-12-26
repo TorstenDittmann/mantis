@@ -15,12 +15,12 @@ vec4 weave, state, upon, hue; vec3 thin;
 #ifdef MATERIAL_SHEET
 // Where the tile lies on the sheet and how large it is, in pixels. A rim goes on with it, which would run out beyond four halvings.
 vec4 cell; const vec2 sheetSize = vec2(4096., 1536.);
-vec2 lay(vec2 uv, inout vec2 dx, inout vec2 dy) { dx *= cell.zw; dy *= cell.zw; float k = min(1., 16. / max(max(length(dx), length(dy)), 1e-6)); dx *= k / sheetSize; dy *= k / sheetSize; return (cell.xy + fract(uv) * cell.zw) / sheetSize; }
+vec2 lay(vec2 uv, inout vec2 dx, inout vec2 dy) { dx *= cell.zw * 40.; dy *= cell.zw * 40.; float k = min(1., 16. / max(max(length(dx), length(dy)), 1e-6)); dx *= k / sheetSize; dy *= k / sheetSize; return (cell.xy + fract(uv) * cell.zw) / sheetSize; }
 vec4 pictureAt(vec2 uv, vec2 dx, vec2 dy) { vec2 at = lay(uv, dx, dy); return textureGrad(picture, at, dx, dy); }
 vec4 factsAt(vec2 uv, vec2 dx, vec2 dy) { vec2 at = lay(uv, dx, dy); return textureGrad(facts, at, dx, dy); }
 #else
-#define pictureAt(uv, dx, dy) textureGrad(picture, uv, dx, dy)
-#define factsAt(uv, dx, dy) textureGrad(facts, uv, dx, dy)
+#define pictureAt(uv, dx, dy) textureGrad(picture, uv, (dx) * 40., (dy) * 40.)
+#define factsAt(uv, dx, dy) textureGrad(facts, uv, (dx) * 40., (dy) * 40.)
 #endif
 // The picture at a place. Two copies of it lie shifted over each other and change every few tiles, the higher one on top, so that nothing repeats.
 void sheet(vec2 uv, vec2 dx, vec2 dy, out vec4 c, out vec4 d) {
