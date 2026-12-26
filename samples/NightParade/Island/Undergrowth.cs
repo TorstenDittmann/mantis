@@ -13,10 +13,10 @@ internal static class Undergrowth
     /// <summary>A rosette of fronds that rise, arch over and end near the ground. The two halves of a frond stand at an angle.</summary>
     public static Mesh Fern(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(41); int fronds = level == 0 ? 11 : 7, bits = level == 0 ? 6 : 3;
+        var shape = new Shape(); var dice = new Dice(41); int fronds = level == 0 ? 9 : 6, bits = level == 0 ? 5 : 2;
         for (int k = 0; k < fronds; k++)
         {
-            float a = k * 2.39996f + .4f * dice.Around(), l = dice.Between(.62f, .98f) * (k > 7 ? .7f : 1), lift = dice.Between(.95f, 1.35f) + (k > 7 ? .2f : 0); var outward = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); float wide = l * (Frond.Y - Frond.X) / (Frond.W - Frond.Z) * .5f; uint[] before = []; var at = outward * .02f + new Vector3(0, -.03f, 0);
+            float a = k * 2.39996f + .4f * dice.Around(), l = dice.Between(.62f, .98f) * (k > 6 ? .7f : 1), lift = dice.Between(.95f, 1.35f) + (k > 6 ? .2f : 0); var outward = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); float wide = l * (Frond.Y - Frond.X) / (Frond.W - Frond.Z) * .62f; uint[] before = []; var at = outward * .02f + new Vector3(0, -.03f, 0);
             for (int j = 0; j <= bits; j++)
             {
                 float t = (float)j / bits, lean = lift - t * (lift + .28f); var way = outward * Cos(lean) + new Vector3(0, Sin(lean), 0); if (j > 0) at += way * l / bits; var up = Vector3.Normalize(Vector3.Cross(side, way)); if (up.Y < 0) up = -up;
@@ -76,7 +76,7 @@ internal static class Undergrowth
         }
     }
 
-    /// <summary>What is left of rice: a square of 1.2 m with four rows of short cut tufts.</summary>
+    /// <summary>What is left of rice: a square of 1.2 m with three rows of short cut tufts.</summary>
     /// <summary>Reeds of the last and of this year: a tuft of a metre with stalks of up to three metres, long leaves that all lean the same way, and brown plumes on some.</summary>
     public static Mesh Reeds(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
@@ -100,7 +100,7 @@ internal static class Undergrowth
     /// <summary>What stands in the wet fields of the white valley: a square of 1.2 m. Kind 0 is rice that was set this spring, 1 is ripe and hangs its ears, 2 is what comes up when nobody plants.</summary>
     public static Mesh Paddy(ShaderMaterial leaf, SurfaceMaps maps, int kind, int level)
     {
-        var shape = new Shape(); var dice = new Dice(311 + 7 * (uint)kind); int rows = kind == 2 ? 4 : 5; float gap = 1.2f / rows; int blades = (kind, level) switch { (0, 0) => 6, (0, _) => 3, (_, 0) => 13, (_, 1) => 6, _ => 3 }; float broad = level switch { 0 => 1, 1 => 2, _ => 3.6f };
+        var shape = new Shape(); var dice = new Dice(311 + 7 * (uint)kind); int rows = kind == 2 ? 3 : 4; float gap = 1.2f / rows; int blades = (kind, level) switch { (0, 0) => 5, (0, _) => 3, (_, 0) => 8, (_, 1) => 5, _ => 3 }; float broad = level switch { 0 => 2.1f, 1 => 3, _ => 4.8f };
         for (int row = 0; row < rows; row++) for (int k = 0; k < rows; k++)
         {
             float loose = kind == 2 ? .30f : .025f; var at = new Vector3((row - (rows - 1) * .5f) * gap + dice.Around() * loose, .0f, (k - (rows - 1) * .5f) * gap + dice.Around() * loose); float big = kind == 2 ? dice.Between(.5f, 1.5f) : 1, tone = dice.Between(.75f, 1.12f);
@@ -108,7 +108,7 @@ internal static class Undergrowth
             {
                 float a = i * 2.39996f + dice.Next(), lean = kind switch { 0 => .22f, 1 => .30f, _ => .55f } * dice.Between(.4f, 1.3f), l = kind switch { 0 => dice.Between(.26f, .38f), 1 => dice.Between(.66f, .86f), _ => dice.Between(.3f, .75f) * big }; var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); var foot = at + new Vector3(Cos(a), 0, Sin(a)) * .018f; bool ear = kind == 1 && i % 2 == 0;
                 Straw(shape, foot, way, l, (kind == 0 ? .0045f : .0065f) * broad, kind switch { 0 => .30f, 1 => ear ? 1.1f : .5f, _ => .9f }, level == 0 ? 3 : 2, new(tone, tone, tone, 1), .25f, Vector3.Normalize(new(way.X, 1.4f, way.Z)));
-                if (ear && level < 2) { var top = foot + way * l * .86f; for (int e = 0; e < (level == 0 ? 3 : 1); e++) Straw(shape, top + new Vector3(Cos(a), -.35f * e, Sin(a)) * .03f, Vector3.Normalize(new(Cos(a + e * .5f - .5f) * .9f, .25f, Sin(a + e * .5f - .5f) * .9f)), .17f, .009f * broad, 1.7f, 2, new(tone * 1.45f, tone * 1.18f, tone * .72f, 1), .6f); }
+                if (ear && level < 2) { var top = foot + way * l * .86f; for (int e = 0; e < (level == 0 ? 3 : 1); e++) Straw(shape, top + new Vector3(Cos(a), -.35f * e, Sin(a)) * .03f, Vector3.Normalize(new(Cos(a + e * .5f - .5f) * .9f, .25f, Sin(a + e * .5f - .5f) * .9f)), .19f, .008f * broad, 1.7f, 2, new(tone * 1.45f, tone * 1.18f, tone * .72f, 1), .6f); }
             }
         }
         return shape.Done(leaf, maps);
@@ -116,11 +116,11 @@ internal static class Undergrowth
 
     public static Mesh Stubble(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(211); int straws = level switch { 0 => 6, 1 => 2, _ => 1 };
-        for (int row = 0; row < 4; row++) for (int k = 0; k < 5; k++)
+        var shape = new Shape(); var dice = new Dice(211); int straws = level switch { 0 => 4, 1 => 2, _ => 1 };
+        for (int row = 0; row < 3; row++) for (int k = 0; k < 3; k++)
         {
-            var at = new Vector3((row - 1.5f) * .30f + dice.Around() * .02f, -.02f, (k - 2) * .24f + dice.Around() * .05f); float tall = dice.Between(.10f, .17f), tone = dice.Between(.7f, 1.1f);
-            for (int i = 0; i < straws; i++) { float a = i * Tau / straws + dice.Next(); var way = Vector3.Normalize(new(Cos(a) * .28f, 1, Sin(a) * .28f)); Straw(shape, at + new Vector3(Cos(a), 0, Sin(a)) * (level == 0 ? .025f : 0), way, tall * dice.Between(.85f, 1.1f), level switch { 0 => .0055f, 1 => .017f, _ => .036f }, 0, 1, new(tone, tone, tone, 1), .9f, Vector3.Normalize(new(way.X, 1.6f, way.Z))); }
+            var at = new Vector3((row - 1) * .40f + dice.Around() * .03f, -.02f, (k - 1) * .40f + dice.Around() * .09f); float tall = dice.Between(.13f, .24f), tone = dice.Between(.7f, 1.1f);
+            for (int i = 0; i < straws; i++) { float a = i * Tau / straws + dice.Next(); var way = Vector3.Normalize(new(Cos(a) * .28f, 1, Sin(a) * .28f)); Straw(shape, at + new Vector3(Cos(a), 0, Sin(a)) * (level == 0 ? .035f : 0), way, tall * dice.Between(.75f, 1.15f), level switch { 0 => .015f, 1 => .030f, _ => .060f }, 0, 1, new(tone, tone, tone, 1), .9f, Vector3.Normalize(new(way.X, 1.6f, way.Z))); }
         }
         return shape.Done(leaf, maps);
     }
@@ -128,14 +128,14 @@ internal static class Undergrowth
     /// <summary>Sheaves of rice that hang over a bar to dry, their ears down. The bar runs along X.</summary>
     public static Mesh Sheaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(223); int many = level == 0 ? 26 : 13, straws = level == 0 ? 15 : 5;
+        var shape = new Shape(); var dice = new Dice(223); int many = level == 0 ? 15 : 9, straws = level == 0 ? 7 : 4;
         for (int k = 0; k < many; k++) for (int s = -1; s <= 1; s += 2)
         {
-            float x = (k + .5f) / many * 4.9f - 2.45f + dice.Around() * .04f, tone = dice.Between(.68f, 1.08f), sag = dice.Between(.76f, .98f);
+            float x = (k + .5f) / many * 4.9f - 2.45f + dice.Around() * .04f, tone = dice.Between(.58f, 1.14f), sag = dice.Between(.70f, 1.10f);
             for (int i = 0; i < straws; i++)
             {
-                float u = straws == 1 ? 0 : (float)i / (straws - 1) * 2 - 1, bright = tone * dice.Between(.78f, 1.15f); var from = new Vector3(x + u * .035f, 1.47f + dice.Around() * .02f, s * .02f); var way = Vector3.Normalize(new(u * .55f + dice.Around() * .12f, .35f, s * dice.Between(.55f, 1.0f)));
-                Straw(shape, from, way, sag * dice.Between(.85f, 1.1f), level == 0 ? .011f : .042f, 6.5f, level == 0 ? 5 : 3, new(bright, bright, bright * .95f, 1), level == 0 ? 1.5f : 1.8f, Vector3.Normalize(new(u * .7f, .45f, s)));
+                float u = straws == 1 ? 0 : (float)i / (straws - 1) * 2 - 1, bright = tone * dice.Between(.78f, 1.15f); var from = new Vector3(x + u * .06f, 1.47f + dice.Around() * .02f, s * .02f); var way = Vector3.Normalize(new(u * .55f + dice.Around() * .12f, .35f, s * dice.Between(.55f, 1.0f)));
+                Straw(shape, from, way, sag * dice.Between(.85f, 1.1f), level == 0 ? .032f : .065f, 6.5f, level == 0 ? 4 : 3, new(bright, bright, bright * .95f, 1), level == 0 ? 1.5f : 1.8f, Vector3.Normalize(new(u * .7f, .45f, s)));
             }
         }
         return shape.Done(leaf, maps);
@@ -154,11 +154,11 @@ internal static class Undergrowth
     {
         var shape = new Shape(); var dice = new Dice(227); int sides = level == 0 ? 22 : 9; ReadOnlySpan<(float Y, float R)> form = [(-.1f, .78f), (.5f, .80f), (1.0f, .74f), (1.45f, .70f), (1.52f, .86f), (1.95f, .42f), (2.35f, .05f)]; var rows = form.ToArray();
         shape.Grid(sides, rows.Length - 1, true, (i, j) => { float a = i % sides * Tau / sides, r = rows[j].R * (1 + .05f * Sin(a * 3 + j)); float dark = j == 3 ? .30f : .52f; return (new Vector3(Cos(a) * r, rows[j].Y, Sin(a) * r), new Vector4(dark, dark, dark, 1), Spot); });
-        int many = level == 0 ? 430 : 70;
+        int many = level == 0 ? 170 : 60;
         for (int k = 0; k < many; k++)
         {
             float a = k * 2.39996f + dice.Around() * .1f, t = (k + .5f) / many; bool cap = t > .55f; float y = cap ? 1.5f + (t - .55f) / .45f * .85f : .28f + t / .55f * 1.2f, r = cap ? .84f * (1 - (y - 1.5f) / .87f) + .03f : .80f, tone = dice.Between(.62f, 1.12f); var out_ = new Vector3(Cos(a), 0, Sin(a));
-            Straw(shape, out_ * r + new Vector3(0, y, 0), Vector3.Normalize(out_ * (cap ? .95f : .30f) + new Vector3(-out_.Z, 0, out_.X) * dice.Around() * .18f - new Vector3(0, 1, 0)), dice.Between(.30f, .46f), level == 0 ? .010f : .045f, .4f, level == 0 ? 2 : 1, new(tone, tone, tone, 1), .7f, Vector3.Normalize(out_ + new Vector3(0, cap ? 1 : .35f, 0)));
+            Straw(shape, out_ * r + new Vector3(0, y, 0), Vector3.Normalize(out_ * (cap ? .95f : .30f) + new Vector3(-out_.Z, 0, out_.X) * dice.Around() * .18f - new Vector3(0, 1, 0)), dice.Between(.34f, .56f), level == 0 ? .026f : .050f, .4f, level == 0 ? 2 : 1, new(tone, tone, tone, 1), .7f, Vector3.Normalize(out_ + new Vector3(0, cap ? 1 : .35f, 0)));
         }
         return shape.Done(leaf, maps);
     }
