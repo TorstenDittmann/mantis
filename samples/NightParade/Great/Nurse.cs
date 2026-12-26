@@ -25,6 +25,8 @@ internal sealed class Nurse : Foe
     /// <summary>The light is out. And how long until it changes.</summary>
     public bool Dark { get; private set; } public int Turns { get; private set; } = 330;
     public int Nights { get; private set; }
+    /// <summary>How long this darkness lasts: from one breath to two.</summary>
+    private int Long => Patient ? 76 : 70 + Math.Min(110, 16 * Nights);
     /// <summary>She cannot give any more, and goes to the grave whoever stands there.</summary>
     public bool Spent { get; private set; }
     public bool Patient { get; init; }
@@ -32,6 +34,9 @@ internal sealed class Nurse : Foe
     public int Cuts, Held, Blows; private Vector3 _from, _faced = new(0, 0, 1), _goes; private bool _met; private int _calls, _still;
     /// <summary>In the grave.</summary>
     public bool Down; public float Gone_;
+
+    /// <summary>Whoever has fallen in the second half has not lost the first one: only a little of it has grown again.</summary>
+    public void Halfway() => Health = MathF.Min(Health, 58);
 
     public Nurse(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 67); Health = 100; Roots_ = [.. Enumerable.Range(0, 6).Select(i => new Creeper(w, i, new SeededRandom(seed * 7 + i, 71)) { Wait = 50 + 70 * i })]; }
     public override bool Here => Mood != Care.Gone; public override bool Hostile => Mood is Care.Wall or Care.Reaches or Care.Lets or Care.Stands or Care.Sweeps or Care.Reels; public override bool Open => Mood == Care.Reels; public override bool Dry => true;
@@ -51,13 +56,13 @@ internal sealed class Nurse : Foe
         n.Snap = Late || Mood is Care.Falls or Care.Lies; if (Mood is Care.Sleeps or Care.Wall or Care.Reaches) { n.Light = .62f; n.Rate = .16f + .30f * (1 - Health / 100); if (fights) { if (++_still > 900) { if (_still == 901) _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); (Dark, n.Snap, n.Light) = (true, true, 0); if (_still > 964) (_still, Dark) = (300, false); } else Dark = false; } }
         if (Late)
         {
-            if (Mood != Care.Stops && --Turns <= 0) { Dark = !Dark; if (Dark) { Nights++; Turns = Patient ? 70 : 78 + Math.Min(60, 8 * Nights); _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); Choose(); } else { Turns = Math.Max(170, 330 - 22 * Nights) + (Patient ? 80 : 0); _w.Cue("sap-beats", Roots.Middle + new Vector3(0, 2, 0), 1); } }
+            if (Mood != Care.Stops && --Turns <= 0) { Dark = !Dark; if (Dark) { Nights++; Turns = Long; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); Choose(); } else { Turns = Math.Max(150, 290 - 20 * Nights) + (Patient ? 120 : 0); _w.Cue("sap-beats", Roots.Middle + new Vector3(0, 2, 0), 1); } }
             if (Mood == Care.Stops) Dark = false; n.Light = Dark ? 0 : Mood == Care.Stops ? .55f : .72f; n.Rate = .30f + .05f * Math.Min(8, Nights); n.Depth = .36f;
             // The gaps in the wall close a little further in every darkness.
             if (Dark) for (int g = 0; g < 6; g++) n.Shut[g] = MathF.Min(.55f, n.Shut[g] + .0018f);
         }
         // ---- What grows. Two at a time, later more. Whoever cannot give any more has nothing left that grows.
-        bool learns = Mood == Care.Sleeps; int most = learns || !fights || Spent ? 0 : Patient ? 2 : Late ? Nights > 2 ? 6 : 5 : Health < 74 ? 4 : 3, out_ = Roots_.Count(r => r.Mood is not (Creeps.Waits or Creeps.Withers)); foreach (var r in Roots_) { bool was = r.Mood == Creeps.Waits, holds = r.Mood == Creeps.Holds; r.Tick(Dark, Late ? 1.18f : .92f, out_ < most, Patient); if (was && r.Alive) out_++; if (!holds && r.Mood == Creeps.Holds) Held++; r.Calm = learns; if (!fights && !learns && r.Alive) r.Dies(false); }
+        bool learns = Mood == Care.Sleeps; int most = learns || !fights || Spent ? 0 : Patient ? 2 : Late ? Nights > 2 ? 6 : 5 : Health < 74 ? 4 : 3, out_ = Roots_.Count(r => r.Mood is not (Creeps.Waits or Creeps.Withers)); foreach (var r in Roots_) { bool was = r.Mood == Creeps.Waits, holds = r.Mood == Creeps.Holds; r.Tick(Dark, Late && !Patient ? 1.40f : .92f, out_ < most, Patient); if (was && r.Alive) { out_++; if (Late && !Patient) Across(r)?.Begins(); } if (!holds && r.Mood == Creeps.Holds) Held++; r.Calm = learns; r.Keen = Late && !Patient; if (!fights && !learns && r.Alive) r.Dies(false); }
         if (h.JustSwung && (fights || learns)) { Creeper? best = null; int at = -1; float least = 9; foreach (var r in Roots_) { int k = r.Meets(); if (k >= 0 && Far(r.Line[k], h.Feet) < least) (best, at, least) = (r, k, Far(r.Line[k], h.Feet)); } if (best != null) Severs(best, at); }
         // ---- She herself.
         switch (Mood)
@@ -65,7 +70,7 @@ internal sealed class Nurse : Foe
             // She teaches it without a word. The light stops for one beat, and then a root lies there. It stands still. Something creaks behind you, and when you turn back, the first one is closer.
             case Care.Sleeps:
                 n.Snap = Age < 60; if (Age < 40) n.Light = 0; if (Age == 1) _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1); if (Age == 24) Front(1)?.Lies(h.Feet, 13); if (Age == 330) { var r = Front(-1); if (r != null) { _w.Cue("roots-grow", Roots.Foot(r.Gap, .5f), 1.3f); r.Lies(h.Feet, 5); } } break;
-            case Care.Wall: if (Health <= 50) { Go(Care.Lets); Dark = true; Turns = 110; Nights = 1; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1.3f); _w.Stop(3); return; } if (Far(h.Feet, Feet) < 3.1f && Ticks > 150 && !seen && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Reaches); _w.Cue("roots-grow", Heart, 1); } break;
+            case Care.Wall: if (Health <= 50) { Go(Care.Lets); _w.Facts["roots.half"] = "1"; Dark = true; Turns = 110; Nights = 1; _w.Cue("sap-stops", Roots.Middle + new Vector3(0, 2, 0), 1.3f); _w.Stop(3); return; } if (Far(h.Feet, Feet) < 3.1f && Ticks > 150 && !seen && h.Act is not (Act.Down or Act.Thrown)) { Go(Care.Reaches); _w.Cue("roots-grow", Heart, 1); } break;
             case Care.Reaches: if (seen && Ticks < Reach) { Ticks--; break; } if (Ticks > Reach + 60) Go(Care.Wall); break;
             // She lets go of the wall.
             case Care.Lets: if (Ticks == 24) { _w.Cue("roots-tear", Feet, 1.4f); _w.Quake(Feet, .5f); } if (Ticks == 60) { Feet = Roots.Bed(0, -7.4f); _from = Feet; } if (!Dark) { Go(Care.Stands); _w.Speak("“It is late,” she says. “I am going to bed.”", 320); } break;
@@ -81,10 +86,12 @@ internal sealed class Nurse : Foe
 
     /// <summary>The root whose gap lies most before the hunter (1) or most behind them (-1).</summary>
     private Creeper? Front(int side) => Roots_.Where(r => r.Mood == Creeps.Waits).OrderByDescending(r => side * Dot(Unit(Flat(Roots.Foot(r.Gap, .5f) - _w.Hunter.Feet)), Unit(Flat(_w.Hunter.Sight)))).FirstOrDefault();
+    /// <summary>In the second half they come in pairs from opposite sides, so that whoever turns to one calls the other.</summary>
+    private Creeper? Across(Creeper one) { var way = Unit(Flat(Roots.Foot(one.Gap, .5f) - Roots.Middle)); Creeper? best = null; float least = -.2f; foreach (var r in Roots_) if (r.Mood == Creeps.Waits && Dot(Unit(Flat(Roots.Foot(r.Gap, .5f) - Roots.Middle)), way) is var d && d < least) (best, least) = (r, d); return best; }
     private void Severs(Creeper r, int at)
     {
         float cost = r.Worth; r.Cut(at); Cuts++; _still = 0; _w.Stop(cost > 6 ? 4 : 2); if (cost < 2.5f) { _w.Once("It was short. It has cost her nothing, and it will come back.", 300); return; }
-        Roots.Of(_w).Flinch = 40; if (!Late) Health = MathF.Max(50, Health - cost); else { Health -= cost; if (Health <= 0) { Health = 0; Spent = true; foreach (var o in Roots_) o.Dies(false); _w.Tell("Nothing grows any more.", 260); } } _w.Once("All that it had grown came out of her.", 300);
+        Roots.Of(_w).Flinch = 40; if (!Late) Health = MathF.Max(50, Health - cost); else { Health -= cost * .62f; if (Health <= 0) { Health = 0; Spent = true; foreach (var o in Roots_) o.Dies(false); _w.Tell("Nothing grows any more.", 260); } } _w.Once("All that it had grown came out of her.", 300);
     }
 
     /// <summary>The edge of the grave, beside the board with the names.</summary>
@@ -94,7 +101,7 @@ internal sealed class Nurse : Foe
     private void Choose() { var h = _w.Hunter; var way = Flat(Edge - Feet); float l = Length(way); var to = Flat(h.Feet - Feet); float along = Dot(to, Unit(way)), off = Length(to - Scale(Unit(way), along)); bool between = !Spent && along > -.2f && along < l + 1.0f && off < 1.25f; _goes = between ? h.Feet : Edge; }
     private void Goes()
     {
-        int t = (Patient ? 70 : 78 + Math.Min(60, 8 * Nights)) - Turns; if (t < 6 || t > 6 + Step) return; float left = Far(_goes, Feet), stop = _goes == Edge ? 0 : 1.35f; if (left <= stop + .02f) return; float most = (Spent ? 2.1f : 1.05f) / Step; if (t % 16 == 7) _w.Cue("roots-step", Feet, 1);
+        int t = Long - Turns; if (t < 6 || t > 6 + Step) return; float left = Far(_goes, Feet), stop = _goes == Edge ? 0 : 1.35f; if (left <= stop + .02f) return; float most = (Spent ? 2.1f : .80f) / Step; if (t % 16 == 7) _w.Cue("roots-step", Feet, 1);
         var by = Scale(Unit(Flat(_goes - Feet)), MathF.Min(most, left - stop)); var next = Feet + by; var o = next - Roots.Middle; Feet = Roots.Bed(o.X, o.Z);
     }
     private void Turn(Vector3 to, bool seen) { if (seen) return; var way = Flat(to - Feet); if (Length(way) > .3f) Ahead = Unit(Mix(Ahead, Unit(way), .10f)); }
@@ -150,6 +157,6 @@ internal sealed class Nurse : Foe
         if (Mood == Care.Gone) return; Shape(); var n = Roots.Of(_w); var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)); var at = canvas.Between(_from, Feet); if (Down) turn = Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2));
         float sap = Dark ? 0 : .10f + .16f * Health / 100; NurseLook.Draw(canvas, _motion, at, turn, sap * (1 - Gone_), float.Lerp(_dryWas, Gone_, canvas.Blend), null, Mood is Care.Sleeps or Care.Wall or Care.Reaches ? 1 : Nights < 3 && Late ? .35f : 0); foreach (var r in Roots_) RootsPicture.Draw(canvas, _w, r); bool held = Mood is Care.Sleeps or Care.Wall or Care.Reaches || Mood == Care.Lets && Ticks < 24; if (held) _wall = Feet; RootsPicture.Held(canvas, _wall, Dark ? 0 : .25f + .55f * Health / 100, held && _free, held ? 0 : 1);
         // What little light there is lies on her, so that one never loses her in the room.
-        if (!Dark && !Down) { var side = Vector3.Cross(ahead, Vector3.UnitY); var middle = at + new Vector3(0, 1.7f, 0); canvas.Lights.Add(LocalLight.Point(middle + ahead * 1.6f + side * .9f, new Vector3(1, .68f, .40f) * .55f, 4.5f, false) with { Scatter = 0, Falloff = 1.2f }); canvas.Lights.Add(LocalLight.Point(middle - ahead * 1.3f - side * .8f + new Vector3(0, .7f, 0), new Vector3(1, .50f, .22f) * .55f, 4, false) with { Scatter = 0, Falloff = 1.2f }); }
+        if (!Dark && !Down) { var side = Vector3.Cross(ahead, Vector3.UnitY); var middle = at + new Vector3(0, 1.7f, 0); if (Mood == Care.Stops) { var past = Vector3.Normalize((at - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, 1e-4f)); var beside = Vector3.Cross(past, Vector3.UnitY); foreach (int s in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(middle + past * .95f + beside * (.75f * s) + new Vector3(0, .55f, 0), new Vector3(1, .42f, .13f) * (s < 0 ? 1.7f : 1.0f), 2.5f, false) with { Scatter = 0, Falloff = 1.2f }); } canvas.Lights.Add(LocalLight.Point(middle + ahead * 1.6f + side * .9f, new Vector3(1, .68f, .40f) * (Mood == Care.Stops ? .20f : .55f), 4.5f, false) with { Scatter = 0, Falloff = 1.2f }); canvas.Lights.Add(LocalLight.Point(middle - ahead * 1.3f - side * .8f + new Vector3(0, .7f, 0), new Vector3(1, .50f, .22f) * .55f, 4, false) with { Scatter = 0, Falloff = 1.2f }); }
     }
 }
