@@ -305,7 +305,7 @@ internal sealed class MillersDaughter : Hunt
         if (w.Fact("hunt.mill") == "dusk" && !k.Hostile && k.Mood is KappaMood.Lurk or KappaMood.Rise)
         {
             // Everybody hears the same three sentences. Some take her hand, some bow, some have seen the broom go in and knock, and some just stand there.
-            if (n.Way < 0) n.Way = random.Value() is var v && v < .22f ? 0 : v < .44f ? 1 : v < .52f ? 2 : v < .52f + .30f * skill ? 3 : 4; bool heard = k.Mood == KappaMood.Rise && k.Ticks > 420; var home = MillHouse.Of(w);
+            if (n.Way < 0) n.Way = random.Value() is var v && v < .22f ? 0 : v < .44f ? 1 : v < .52f ? 2 : v < .60f + .30f * skill ? 3 : 4; bool heard = k.Mood == KappaMood.Rise && k.Ticks > 420; var home = MillHouse.Of(w);
             if (heard && home.Knocks < 3) switch (n.Way)
             {
                 case 0 when home.Girl is { } girl: return Use_("mill.hand", girl.Feet + new Vector3(0, .80f, 0));
