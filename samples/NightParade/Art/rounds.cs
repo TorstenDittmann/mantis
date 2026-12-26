@@ -1007,6 +1007,19 @@ if (args is ["parade", "quiet"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "week"])
+{
+    // Seven days after the first ending the last stroke is gone from the post again. One cuts it, they come, and one goes ahead of them until it is light.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string days, float hour) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:-820,307,0:parade.end=led+hunt.parade=none+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled+hunt.roads=none+hermit.stroke=1+hermit.tidy=1+hermit.last=1+after.gone=1+after.days={days}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    var w = At("6", 20.9f); Ask("on the sixth evening the sign is whole", MantisProject.Tale.Eve.Whole(w) && !MantisProject.Tale.Eve.May(w) && w.Running == null);
+    w = At("7", 20.9f); Ask("on the seventh it is not", !MantisProject.Tale.Eve.Whole(w) && MantisProject.Tale.Eve.May(w)); var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} have noticed", said.Count == 4);
+    for (int i = 0; i < 600; i++) w.StepCommand(default); Ask("nobody comes by itself", w.Running == null); MantisProject.Tale.Eve.Cuts(w); Ask("the sign is whole again, and no second evening is kept", MantisProject.Tale.Eve.Whole(w) && w.Fact("eve.kept") == ""); for (int i = 0; i < 480; i++) w.StepCommand(default);
+    Ask($"they come: {w.Fact("hunt.parade")}, {MantisProject.Tale.Parade.Of(w).All.Length} there, light {w.Hunter.Lamp.Lit}", w.Running?.Id == "parade" && w.Fact("hunt.parade") == "front" && w.Hunter.Lamp.Lit);
+    var random = new Mantis.Core.SeededRandom(3, 9); int t = 0; for (; t < 60 * 700 && w.Running != null; t++) w.StepCommand(w.Running.Guide(w, random, .8f)); for (int i = 0; i < 120; i++) w.StepCommand(default);
+    Ask($"it is light after {t / 60} s at {w.Hour:0.0}, end {w.Fact("parade.end")}, days '{w.Fact("after.days")}', cut '{w.Fact("after.cut")}'", w.Running == null && w.Fact("parade.end") == "led" && w.Fact("after.cut") == "" && w.Fact("after.days") == "" && MantisProject.Tale.Eve.Whole(w));
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "town"])
 {
     // Whoever walks along and never takes the lantern comes into the street, and to a morning.
