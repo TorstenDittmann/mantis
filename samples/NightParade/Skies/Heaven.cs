@@ -6,7 +6,7 @@ namespace MantisProject.Skies;
 
 /// <summary>What the sky has to know about a picture.</summary>
 /// <param name="Hour">0 to 24. The sun is highest at 12.</param>
-/// <param name="Season">Autumn 0, winter 1, spring 2, summer 3, and between two while they change.</param>
+/// <param name="Season">Autumn 0, winter 1, spring 2, summer 3: how high the sun goes. It changes at night, see <see cref="Year.Sun"/>.</param>
 internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds, float Hour, float Season = 0)
 {
     public Spell Spell { get; init; } = Spell.Clear;
