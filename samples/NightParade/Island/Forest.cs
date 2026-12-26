@@ -109,7 +109,7 @@ internal static class Forest
     }
 
     /// <summary>How dense the wood is, from 0 to 1. Clearings let the view out.</summary>
-    private static float Thick(float x, float z)
+    internal static float Thick(float x, float z)
     {
         var p = new Vector3(x, 0, z);
         if (Valley.Open(p) || Wayside.Open(p) || Isle.RoadOff(x, z) < 3.4f || Isle.Places.Any(q => Far(p, q.At) < q.Radius)) return 0;

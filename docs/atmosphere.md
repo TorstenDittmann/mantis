@@ -119,6 +119,7 @@ Clouds have a shape in all three dimensions. Sunlight passes through them, so ed
 | `Wind` | (12, 4) | Movement on X and Z in units per second. |
 | `Travel` | null | How far the clouds have moved. Null means `Wind` times the time. |
 | `Shadow` | 1 | How much clouds dim direct sunlight, from 0 to 1. |
+| `Strokes` | 0 | Width in radians of the brush strokes that the clouds are painted with, from 0.001 to 0.2. Zero draws them as they are. |
 
 The defaults suit a world where one unit is a meter. For a small world, scale `Base`, `Thickness` and `FeatureSize` together, and divide `Density` by the same factor.
 

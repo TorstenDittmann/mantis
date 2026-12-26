@@ -212,7 +212,10 @@ internal static class Terraces
             for (int from = 0; from < last; from += 8)
             {
                 int to = Math.Min(last, from + 8); float a = from / (float)last, b = to / (float)last; var q = In(line, (from + to) / 2, round) * side; var out_ = new Vector3(-q.X, .3f, -q.Y); int along = (to - from) * (m.Coarse ? 3 : 1); float T(float u) => a + (b - a) * u;
-                m.Sheet(Dry, (u, v) => On_(T(u), -.30f + .30f * v, -Rise - .15f + v * (Rise + .20f)), along, m.Coarse ? 1 : 3, out_, (u, v) => new((from + u * (to - from)) * 1.05f, -v * 1.42f + k * .37f), (u, v) => new(Vector3.One * (.80f + .35f * Maker.Wave(T(u) * last * .35f, v * 2 + k, 1123)) * (.62f + .38f * v), 1));
+                // Every eight metres another man has built: other stones, another colour. Where two of them met stand two large blocks, one on the other.
+                int who = k * 131 + from / 8; bool turned = Dice(who, 20) < .5f; float shift = 5.2f * Dice(who, 21); var tone = Vector3.Lerp(new(.86f, .92f, .88f), new(1.10f, 1.02f, .92f), Dice(who, 22));
+                if (!m.Coarse && from > 0) for (int s = 0; s < 2; s++) { float high = s == 0 ? .62f : .50f, y = s == 0 ? -Rise + .16f : -Rise + .70f; var along_ = Vector3.Normalize(On_(Math.Min(1, a + .01f), 0, 0) - On_(a, 0, 0)); m.Slab(Tread, On_(a, -.08f + .16f * (y + Rise) / Rise, y), new(.52f + .16f * Dice(who, 23 + (uint)s), high, .30f), MathF.Atan2(-along_.Z, along_.X) + .10f * (Dice(who, 25 + (uint)s) - .5f), tone * 1.05f, 5, null, 9); }
+                m.Sheet(Dry, (u, v) => On_(T(u), -.30f + .30f * v, -Rise - .15f + v * (Rise + .20f)), along, m.Coarse ? 1 : 3, out_, (u, v) => new((turned ? -u : u) * (to - from) * 1.05f + shift, -v * 1.42f + k * .37f), (u, v) => new(tone * (.80f + .35f * Maker.Wave(T(u) * last * .35f, v * 2 + k, 1123)) * (.62f + .38f * v), 1));
                 m.Sheet(Bank, (u, v) => On_(T(u), v < .3f ? (-.06f + .1f * v) - (m.Coarse ? .16f : 0) : .02f + (v - .3f) * .85f, (m.Coarse ? -.10f : .04f) + (m.Coarse ? .46f : .17f) * MathF.Sin(MathF.Min(1, v * 1.25f + .10f) * MathF.PI)), along, m.Coarse ? 3 : 5, Vector3.UnitY, (u, v) => new((from + u * (to - from)) * 1.05f, v * .7f), (u, v) => new(Vector3.One * (m.Coarse ? 1.25f : 1) * (.75f + .4f * Maker.Wave(T(u) * last * .8f, v * 3 + k, 1124)), 1));
             }
         }
