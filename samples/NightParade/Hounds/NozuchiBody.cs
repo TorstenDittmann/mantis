@@ -119,7 +119,8 @@ internal static class NozuchiBody
                 var along = Vector3.Normalize(spine[Math.Min(Joints - 1, i + 1)] - spine[Math.Max(0, i - 1)]); var x = side - along * Vector3.Dot(side, along); x = x.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(x); var y = Vector3.Cross(along, x);
                 if (belly > 0) { var (s, c) = SinCos(belly * PI); (x, y) = (x * c + y * s, y * c - x * s); } var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1);
                 // It breathes, and when it listens it holds its breath.
-                float breath = 1 + (.022f - .016f * open) * Sin(time * 1.5f - i * .5f) * Smooth(0, 3, i); var at = spine[i] - middle; _bones[i] = new($"nozuchi{i}", -1, at, Quaternion.CreateFromRotationMatrix(m), V(breath, breath, 1)); if (i == 0) { head = m; head.Translation = at; }
+                float breath = 1 + (.022f - .016f * open) * Sin(time * 1.5f - i * .5f) * Smooth(0, 3, i); var at = spine[i] - middle; // Where it lies on the ground it is broad and flat.
+                float press = Smooth(Nozuchi.Thick * .95f, Nozuchi.Thick * .50f, spine[i].Y - Ground.Height(spine[i].X, spine[i].Z)); if (i == 0 || Abs(y.Y) < .5f) press *= Abs(y.Y); _bones[i] = new($"nozuchi{i}", -1, at, Quaternion.CreateFromRotationMatrix(m), V(breath * (1 + .24f * press), breath * (1 - .34f * press), 1)); if (i == 0) { head = m; head.Translation = at; }
             }
             for (int k = 0; k < Petals; k++)
             {

@@ -52,7 +52,7 @@ internal sealed class Choir
         switch (Now)
         {
             case Tide.Falls:
-                _level = Mix(Sunken.Full, Sunken.Low, Easing.Smooth(MathF.Min(1, _since / (float)Falls))); if (_since % 110 == 1) w.Cue("temple-pours", Sunken.On(5, 1, 30), 1 - .6f * _since / Falls); if (_since % 260 == 200 && Sings > .1f) w.Cue("temple-voice", Heart, .9f);
+                _level = Mix(Sunken.Full, Sunken.Low, Easing.Smooth(MathF.Min(1, _since / (float)Falls))); if (_since % 260 == 200 && Sings > .1f) w.Cue("temple-voice", Heart, .9f);
                 if (_since >= Falls) { Go(Tide.Out); w.Cue("gulp", Sunken.On(5, 0, 24), 1); if (End(w) == "" && w.Fact("temple.out") == "") { w.Facts["temple.out"] = "1"; w.Tell("Nobody hums any more.", 200); } } break;
             case Tide.Out:
                 _level = Sunken.Low; if (Awake(w)) break;
@@ -60,7 +60,7 @@ internal sealed class Choir
                 if (_since == Stays - 240) { w.Cue("wood", Sunken.On(Sunken.Board.X, Sunken.Board.Y, Sunken.Board.Z), 1); w.Tell("Far above you a board falls into its frame.", 260); } if (_since > Stays && !_sits) Go(Tide.Rises); break;
             case Tide.Rises:
                 if (_sits) { float to = Mix(Sunken.Low, Sunken.Full, _good / (float)Strikes); _level = MathF.Min(to, _level + (_good >= Strikes ? 1.6f : .95f) / 60); } else _level = MathF.Min(Sunken.Full, _level + (Sunken.Full - Sunken.Low) / Rises);
-                if (_since % 120 == 1) w.Cue("temple-fills", Sunken.On(5, 1, 24), .9f); if (_level >= Sunken.Full - .001f && !_sits) Go(Tide.Full); break;
+                if (_level >= Sunken.Full - .001f && !_sits) Go(Tide.Full); break;
         }
         if (_tips > 0 && _tips < 90) { _tips++; float u = _tips / 90f; Bell = (0, Easing.Smooth(u * u), .3f * u); if (_tips == 70) { w.Cue("temple-breath", Heart, 1); w.Cue("sea-bell", Heart, 1); } if (_tips == 90) w.Tell("It has stopped breathing. It listens.", 320); }
         else if (!Awake(w)) Breathes(w);
@@ -102,7 +102,7 @@ internal sealed class Choir
     {
         if (_good >= Strikes) return; _missed++; if (_missed < Misses) { if (_missed == 1) w.Tell("Too early or too late. It turns over below the bell.", 220); return; }
         // It does not wake. The water is faster.
-        _carry = 0; w.Tell("The rope goes tight. Then the water takes you, all of it at once.", 320); w.Cue("temple-pours", w.Hunter.Eyes, 1);
+        _carry = 0; w.Tell("The rope goes tight. Then the water takes you, all of it at once.", 320); w.Cue("flood", w.Hunter.Eyes, .7f);
     }
     private void Sitting(ProjectGame w)
     {
@@ -133,7 +133,7 @@ internal sealed class Choir
         if (n._sits) { if (n._good < Strikes) yield return new("temple.strike", At(Sunken.Drum, .25f), "Strike the drum", g => Of(g).Strike(g)) { Reach = 9 }; yield break; }
         yield return new("temple.word", At(Sunken.Word, .8f), "Read the stone", g => { g.Facts["temple.read"] = "1"; g.Tell("“The water is not our grave. It is the lid.”", 360); }) { Reach = 2.6f };
         yield return new("temple.frame", At(Sunken.Frame, 3.0f), "Look at the empty bell frame", g => g.Tell("The log still hangs there and points at nothing. The beam is worn as wide as a cartwheel.", 360)) { Reach = 3.4f };
-        if (!awake && n.Now == Tide.Full) yield return new("temple.pull", At(Sunken.Board, 1.05f), "Turn the beam and lift the board", g => { var c = Of(g); c.Go(Tide.Falls); g.Cue("wood", At(Sunken.Board, .5f), 1); g.Cue("temple-pours", At(Sunken.Board, -4), 1); if (g.Fact("temple.pulled") == "") { g.Facts["temple.pulled"] = "1"; g.Tell("Below the water somebody misses a breath.", 260); } }) { Reach = 2.8f };
+        if (!awake && n.Now == Tide.Full) yield return new("temple.pull", At(Sunken.Board, 1.05f), "Turn the beam and lift the board", g => { var c = Of(g); c.Go(Tide.Falls); g.Cue("wood", At(Sunken.Board, .5f), 1); if (g.Fact("temple.pulled") == "") { g.Facts["temple.pulled"] = "1"; g.Tell("Below the water somebody misses a breath.", 260); } }) { Reach = 2.8f };
         if (n.Now is Tide.Full or Tide.Rises && !awake) yield break;
         yield return new("temple.steps", Sunken.On(0, Sunken.Full + .1f, Sunken.StairFoot + 28.5f / Sunken.Steps * (Sunken.StairTop - Sunken.StairFoot)), "Look at the steps", g => g.Tell("The lower thirty are worn hollow, as if by many feet. The upper thirty are as sharp as on their first day.", 420)) { Reach = 2.6f };
         if (n._level > 1) yield break; yield return new("temple.names", At(Sunken.Tablets), "Read the tablets", g => g.Tell(End(g) == "sung" ? "Twenty-four names. The last one is yours. The ink is old." : "Twenty-three names. The last tablet is empty, and its wood is new.", 380)) { Reach = 2.6f };
