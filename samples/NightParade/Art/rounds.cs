@@ -713,6 +713,17 @@ if (args is ["light", ..])
         if (w.Running?.Id == "lantern") how = "still " + w.Foes.FirstOrDefault(); bool right = without != "" ? came == 0 : came == 0 || !how.StartsWith("still"); if (without == "") { tried++; if (came > 0) { met++; ends[how] = ends.GetValueOrDefault(how) + 1; if (went > 25) far++; } } if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} road {r,2} {(without == "" ? "" : "without " + without),-14} came after {came / 60,3} s, {(own ? "its own way" : "mill road"),-11} led {went,4:F0} m in {ran / 60,3} s: {how}, falls {w.Falls}");
     }
+    // Whoever has been led and goes to the mill road in the same night meets it again, and nobody else does. By day somebody in Momiji says where it lives.
+    foreach (var (led, comes) in new[] { ("1", true), ("", false) })
+    {
+        var at = MantisProject.Yokai.Teahouse.Door; var bed = beds.MinBy(b => b.Min(p => Exact.Far(p, at)))!; int near = Enumerable.Range(0, bed.Count).MinBy(i => Exact.Far(bed[i], at)); bool came = false; foreach (int step in (int[])[-3, 3])
+        {
+            var from = bed[Math.Clamp(near + step, 0, bed.Count - 1)]; var on = at - from; var w = new ProjectGame { Staged = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"at:{from.X:F1},{from.Z:F1},0@22") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (var (k, v) in new[] { ("hunt.mill", "settled"), ("lantern.word", "otama"), ("mill.night", "over"), ("walker", "let"), ("lantern.tonight", "1") }) w.Facts[k] = v; if (led != "") w.Facts["lantern.led"] = led;
+            w.Hunter.Yaw = Math.Atan2(-on.X, -on.Z); for (int i = 0; i < 60 * 30 && !came; i++) { w.StepCommand(new(MoveY: i % 120 < 90 && Exact.Far(w.Hunter.Feet, from) < 6 ? 1 : 0)); came = w.Running?.Id == "lantern"; }
+        }
+        if (came != comes) bad++; Console.WriteLine($"{(came == comes ? "yes" : "NO ")} on the mill road, {(led != "" ? "after it has gone home" : "without having been led")}: {(came ? "it comes" : "nobody")}");
+    }
+    { var w = new ProjectGame { Staged = "place:momiji@11" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (var (k, v) in new[] { ("hunt.mill", "settled"), ("lantern.word", "otama"), ("lantern.led", "1"), ("mill.night", "over") }) w.Facts[k] = v; for (int i = 0; i < 60 * 60 && w.Fact("lantern.home") == ""; i++) { var one = w.Souls.FirstOrDefault(s => s.Here && s.Id is "otama" or "jinbei" or "kichi"); if (one != null) w.Hunter.Feet = w.Hunter.FeetBefore = one.Feet + new System.Numerics.Vector3(2, 0, 0); w.StepCommand(default); } bool said = w.Fact("lantern.home") != "" && w.Fact("told.teahouse") != ""; if (!said) bad++; Console.WriteLine($"{(said ? "yes" : "NO ")} somebody in Momiji says where it lives: {w.Voice}"); }
     Console.WriteLine($"met on {met} of {tried} roads, led more than 25 m on {far}; {string.Join(", ", ends.Select(e => e.Key + " " + e.Value))}; {bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["wet", ..])
