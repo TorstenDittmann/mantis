@@ -17,7 +17,7 @@ internal sealed partial class Wary
     private static readonly ConditionalWeakTable<ProjectGame, Wary> Games = [];
     public static Wary Of(ProjectGame w) => Games.GetValue(w, _ => { Early(); return new(); });
     /// <summary>The search for their grounds takes half a second, so it runs beside the game while the title stands.</summary>
-    private static void Early() { if (!Grounds.IsValueCreated && !OperatingSystem.IsBrowser() && Interlocked.Exchange(ref _early, 1) == 0) Task.Run(() => Grounds.Value.Length); } private static int _early;
+    private static void Early() { if (!Grounds.IsValueCreated && Interlocked.Exchange(ref _early, 1) == 0) Backstage.Run(() => Grounds.Value.Length); } private static int _early;
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
     // ---------------------------------------------------------------- what they notice

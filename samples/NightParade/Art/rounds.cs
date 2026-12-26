@@ -1038,6 +1038,30 @@ if (args is ["further"])
     // rounds.cs -- further: the recorded game, from the litter to the town, and where it is every ten seconds.
     Pilot.Record(60 * 600, further: true, watch: (g, _) => { if (g.Tick % 600 == 0) Console.WriteLine($"{g.Tick,6} {g.Chapter} {g.Hour:F1} {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))} at {g.Hunter.Feet:F1} reading {g.Reading} | {(g.LineTicks > 0 ? g.Line : g.VoiceTicks > 0 ? g.Voice : "")}"); }); return 0;
 }
+if (args is ["stems"])
+{
+    // rounds.cs -- stems: how many young bamboos stand in each group, how far each is from a way, and that a blade cuts them and a saved game keeps it.
+    foreach (var g in MantisProject.Blade.Stems.All.GroupBy(o => o.Seed / 40 % 100)) Console.WriteLine($"group {g.Key}: {g.Count()} at {g.First().Foot:0.0}, nearest to a way {g.Min(o => MantisProject.Island.Woods.Free(o.Foot.X, o.Foot.Z)):0.0}, high {g.Min(o => o.High):0.0} to {g.Max(o => o.High):0.0}");
+    var w = new ProjectGame { Staged = "stems@17" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (int side in new[] { 1, -1, 1, -1 }) for (int i = 0; i < 50; i++) w.StepCommand(new(MoveX: side, MoveY: .4, Pressed: i == 0 ? PlayerButtons.Fire : 0));
+    int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); return gone > 0 ? 0 : 1;
+}
+if (args is ["players", ..])
+{
+    // rounds.cs -- players [runs] [skill]: the recorded game (Core/Pilot.cs) played by many. If a change of the rules lets the recorded player fall, one of the others here takes the place.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .8f; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k => { string said = "never came to the page"; ProjectGame game = null!; Pilot.Record(35900, k + 1, can, further: true, watch: (g, _) => { game = g; if (g.Chapter == Chapter.Page && g.Since == 1) said = $"{g.Verdict} named {(g.RightName ? "right" : "wrong")} falls {g.Falls} cuts {g.Hits}"; }); lines[k] = $"{k + 1,3} {said}, end {game.Tick} in {game.Chapter} {game.Arrived?.Id}"; });
+    foreach (string line in lines) Console.WriteLine(line); return 0;
+}
+if (args is ["asks", ..])
+{
+    // NIGHT_STAGE=ape:asks rounds.cs -- asks [seed] [skill]: tick by tick what happens in one part of the fight with the ape, for pictures.
+    int who = args.Length > 1 ? int.Parse(args[1]) : 11; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .8f; string was = "";
+    Pilot.Record(60 * 90, who, can, further: true, watch: (g, c) =>
+    {
+        string now = $"{g.Chapter} {g.Ape.Mood} {(g.Ape.Mood == MantisProject.Great.Mood.Attack ? g.Ape.Blow?.Name : "")} asked {g.Ape.Asked} | {g.Hunter.Act} {(g.Hunter.Round > 0 ? "ROUND" : "")} {(g.Hunter.SinceParry == 0 ? "PARRY" : "")} blows {g.Hunter.Blows.Count}";
+        if (now != was) Console.WriteLine($"{g.Tick,5} {now} health {g.Ape.Health:0} you {g.Hunter.Health:0} far {Exact.Far(g.Ape.Feet, g.Hunter.Feet):0.00} at {g.Hunter.Feet:0.0} ape {g.Ape.Feet:0.0}"); was = now;
+    }); return 0;
+}
 if (args is ["hour", ..])
 {
     // rounds.cs -- hour [seed] [skill] [verdict]: the whole first hour, played by somebody who has never seen it, event by event, and every stretch in which nothing happens.
@@ -1053,6 +1077,8 @@ if (args is ["hour", ..])
             if (g.Tick - event_ > 60 * 20) empty.Add($"{At(event_)} to {At(g.Tick)}, {(g.Tick - event_) / 60} s, after '{last}'");
             (event_, last) = (g.Tick, what + " " + value); Console.WriteLine($"{At(g.Tick)} {g.Tick,6} {g.Hour,4:F1}h {what,-7} {value}   [{g.Hunter.Feet.X:F0},{g.Hunter.Feet.Z:F0}]");
         }
+        See("ape", g.Ape.Calmed ? g.Ape.Finished ? "ends in the round cut" : "asks " + g.Ape.Asked : g.Ape.Dark ? "in the dark" : ""); See("fell", g.Falls > 0 ? g.Falls + " by " + g.Hunter.LastBlow : ""); See("round", g.Hunter.RoundsDone > 0 ? $"{g.Hunter.RoundsDone} on {g.Rival?.GetType().Name}" : "");
+        if (g.Ape.Mood == MantisProject.Great.Mood.Attack && g.Ape.Ticks == 1 && Environment.GetEnvironmentVariable("BLOWS") == "1") Console.WriteLine($"      {g.Tick} {g.Chapter} {g.Ape.Blow?.Name} asked {g.Ape.Asked} health {g.Ape.Health:0} you {g.Hunter.Health:0}");
         See("chapter", g.Chapter.ToString()); See("place", g.Arrived?.Id ?? ""); See("line", g.LineTicks > 0 ? g.Line : ""); See("voice", g.VoiceTicks > 0 ? g.Voice : ""); See("foe", g.Rival == null ? "" : g.Rival.GetType().Name + " is there");
         See("hand", g.Near?.Text is { } s ? "sign: " + s : g.Offer?.Text ?? ""); See("scroll", g.Reading ? "open at leaf " + g.Leafed : ""); See("contract", g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id)); See("ending", g.Fresh); See("lights", g.Fact("lights")); See("bowl", g.Fact("night.bowl")); See("fox", MantisProject.Hounds.Vixen.Of(g).Now is MantisProject.Hounds.Vixen.Does.Hunts ? "" : MantisProject.Hounds.Vixen.Of(g).Now.ToString()); See("road", MantisProject.Hounds.Roadside.Of(g).News); See("eel", MantisProject.Tale.Trap.Of(g).State); See("bed", MantisProject.Tale.WayBack.Shown(g) ? "the cucumbers" : ""); See("meal", MantisProject.Yokai.Otama.Of(g).Meal is { } meal ? $"{meal.Now} {meal.Bites}" : ""); See("knock", g.Fact("night.knock")); See("dog", g.Chapter != Chapter.Litter || g.Dog.Mood != MantisProject.Hounds.Dogs.Bars ? "" : g.Smell != ProjectGame.Nose.Leaves ? "runs from what fell on the roof" : g.Dog.Holds ? "holds its breath" : g.SmellTicks >= 620 ? "hears something above" : "comes to the bars"); See("falls", g.Falls == 0 ? "" : g.Falls.ToString()); See("beast", g.Chapter is Chapter.Free ? "" : g.Ape.Mood is Mood.Attack or Mood.Stalk ? "fights" : g.Ape.Mood.ToString());
         See("brook", g.Asides.Now is MantisProject.Great.Asides.Does.Waits or MantisProject.Great.Asides.Does.Gone ? "" : g.Asides.Now == MantisProject.Great.Asides.Does.Washes && MantisProject.Exact.Far(g.Hunter.Feet, MantisProject.Great.Asides.Bank) > 34 ? "" : g.Asides.Now.ToString());
@@ -1351,7 +1377,7 @@ if (args is ["contract", var id, ..])
     {
         float skill = ((runs == 1 && args.Length > 3 ? int.Parse(args[3]) : k) % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f }; if (runs > 1 && args.Length > 3) skill = float.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture); ProjectGame game = null!; var told = new List<string>(); string step = "";
         Pilot.Record(60 * 60 * 20, k * 7 + 1 + (runs == 1 && args.Length > 3 ? 7 * int.Parse(args[3]) : 0), skill, contract: id, watch: (g, _) => { game = g; if (runs == 1 && g.Tick % 120 == 0) Console.WriteLine($"{g.Tick,6} you {g.Hunter.Feet:F1} {g.Hunter.Act} {g.Hunter.Health:F0} | {string.Join(", ", g.Foes)} | {g.Line} | {g.Voice} | {g.Offer?.Id}"); if (g.Fact("hunt." + id) is var now && now != step && now != "") { step = now; told.Add($"{now} {g.Clock / 60}s"); } if (runs == 1 && g.Tick % 30 == 0 && !(g.Rival == null && g.Tick % 240 != 0)) Console.WriteLine($"{g.Tick,6} {step} at {g.Hunter.Feet:F1} offer {g.Offer?.Id} health {g.Hunter.Health:F0} {g.Hunter.Act} | {g.Rival} | {(g.LineTicks > 0 ? g.Line : "")} | {(g.VoiceTicks > 0 ? g.Voice : "")}"); });
-        lines[k] = $"{k,3} skill {skill:F2} {(step is "killed" or "bound" or "settled" or "none" ? step : "None " + step),-8} falls {game.Falls}, damage {game.Taken,4:F0}, cuts {game.Hits,3} | {string.Join(", ", told)} {(args is ["contract", "suzu", ..] ? $"otter {game.Fact("otter")}, basket {game.Fact("suzu.basket")}, sleeve {game.Fact("crow.sleeve")} stone {game.Fact("stone.town")}{game.Fact("stone.wheel")} sandals {game.Fact("sandals")}" : "")}";
+        lines[k] = $"{k,3} skill {skill:F2} {(step is "killed" or "bound" or "settled" or "none" ? step : "None " + step),-8} falls {game.Falls}, damage {game.Taken,4:F0}, cuts {game.Hits,3}, round cuts since the last fall {game.Hunter.RoundsDone} | {string.Join(", ", told)} {(args is ["contract", "suzu", ..] ? $"otter {game.Fact("otter")}, basket {game.Fact("suzu.basket")}, sleeve {game.Fact("crow.sleeve")} stone {game.Fact("stone.town")}{game.Fact("stone.wheel")} sandals {game.Fact("sandals")}" : "")}";
     });
     foreach (string line in lines) Console.WriteLine(line); return lines.Any(l => l.Contains("None ")) ? 1 : 0;
 }

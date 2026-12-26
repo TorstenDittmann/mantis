@@ -45,7 +45,7 @@ internal sealed class Hares : Wary.Band
 
     private const int Lies = 0, Laid = 1, Raised = 2, Front = 3, Rear = 4, Hinds = 5, Fores = 6; private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[7];
     public static void Ahead() { for (int i = 0; i < Shapes.Length; i++) Of(i); }
-    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= OperatingSystem.IsBrowser() ? Task.FromResult(Make(i)) : Task.Run(() => Make(i)); }
+    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i), later: true); }
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
     private static readonly Vector3 Neck = V(0, .175f, -.150f), Hip = V(0, .15f, .13f), Breast = V(0, .13f, -.12f);
     private static Mesh Make(int i)

@@ -11,7 +11,7 @@ internal enum Act { Ready, Draw, Cut, Recover, Reel, Held, Down, Stuck, Thrown }
 internal enum Way { Left, Right, Down, Thrust }
 
 /// <summary>You: two legs, one blade. The blade in the picture is the one that cuts.</summary>
-internal sealed class Hunter(ProjectGame game)
+internal sealed partial class Hunter(ProjectGame game)
 {
     public const float Walk = 3.3f, Run = 5.9f, Tall = 1.62f, Edge = Strokes.Long;
     private const int Window = 11, Draws = 9, Swing = 7, Rest = 14;
@@ -161,7 +161,7 @@ internal sealed class Hunter(ProjectGame game)
     public void Learn(string blow)
     {
         if (game.Tick - _learned < 40 || Knows(blow) || blow is "stone") return; _learned = game.Tick;
-        game.Facts["knows." + blow] = game.Fact("knows." + blow) == "" ? "1" : "2"; if (Knows(blow)) game.Once("You have seen this one before.", 110);
+        game.Facts["knows." + blow] = game.Fact("knows." + blow) == "" ? "1" : "2"; if (Knows(blow) && !game.Ape.Calmed) game.Once("You have seen this one before.", 110);
     }
 
     public bool Broken => _broken > 0;
@@ -233,16 +233,17 @@ internal sealed class Hunter(ProjectGame game)
         if (Length(move) > 1) move = Unit(move);
 
         // The guard. Raised in the last moment it turns the blow away.
-        bool guard = (input.Held & Aim) != 0 && _broken == 0 && !Seated && (Act is Act.Ready or Act.Recover);
+        bool guard = (input.Held & Aim) != 0 && _broken == 0 && !Seated && Round == 0 && (Act is Act.Ready or Act.Recover);
         if (guard && !Guarding) { _guard = _still > 9 ? 0 : 99; Go(Act.Ready); }
         if (guard) { _guard++; _still = 0; } else _still++;
         Guarding = guard;
         if (!guard) Guard = MathF.Min(100, Guard + (_spent < 26 || Act is Act.Draw or Act.Cut ? .06f : SinceHurt > 40 ? .55f : .2f) * (1 - Wet));
 
-        Swinging(input, fire, held, move);
+        if (fire && Round == 0 && GoesRound()) fire = false; else Swinging(input, fire, held, move);
+        bool round = Round > 0; if (round) { Whirl(); move = default; }
 
         if ((input.Pressed & Jump) != 0) _wantStep = 9;
-        if (_wantStep > 0 && _dodge == 0 && _broken < 20 && !Seated && (Act is Act.Ready or Act.Draw or Act.Recover))
+        if (_wantStep > 0 && _dodge == 0 && !round && _broken < 20 && !Seated && (Act is Act.Ready or Act.Draw or Act.Recover))
         {
             var way = Length(move) > .2f ? move : new Vector3(0, 0, -1);
             var r = Right(Ahead);
@@ -288,11 +289,11 @@ internal sealed class Hunter(ProjectGame game)
                 if (fire && _broken == 0) Begin(move);
                 break;
             case Act.Draw:
-                if (Ticks < Draws + _late) break;
-                if (held && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + _load; if (Ticks == Draws + _load + 1) game.Cue("ready", Eyes); break; }
-                Spend(Heavy ? Hard : Light); Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = 0; _drag = 0;
+                if (Ticks < (Round > 0 ? Falls : Draws + _late)) break;
+                if (held && Round == 0 && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + _load; if (Ticks == Draws + _load + 1) game.Cue("ready", Eyes); break; }
+                if (Round == 0) Spend(Heavy ? Hard : Light); Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = 0; _drag = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
-                _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated ? 0 : 1) * (Heavy ? 1.6f : 1));
+                _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated || Round > 0 ? 0 : 1) * (Heavy ? 1.6f : 1));
                 break;
             case Act.Cut:
                 if (fire) _next = true;
@@ -300,7 +301,7 @@ internal sealed class Hunter(ProjectGame game)
                 break;
             case Act.Recover:
                 if (fire) _next = true;
-                if (_next && Ticks >= (Heavy ? 12 : 5)) Begin(move);
+                if (_next && Round == 0 && Ticks >= (Heavy ? 12 : 5)) Begin(move);
                 else if (Ticks > (Heavy ? Rest + 10 : Rest)) Go(Act.Ready);
                 break;
         }
@@ -363,6 +364,7 @@ internal sealed class Hunter(ProjectGame game)
         }
         if (Act is Act.Draw)
         {
+            if (Round > 0) { Sword = Strokes.Over(Way, _from, Ticks / (float)Falls); return; }
             Sword = Strokes.Wind(Way, _from, Ticks / (float)(Draws + _late), Heavy ? MathF.Min(1, (Ticks - Draws - _load) / 30f) : 0);
             return;
         }
@@ -377,6 +379,7 @@ internal sealed class Hunter(ProjectGame game)
             // Snow gathers on the steel for some seconds. Who cuts again at once throws only a little.
             if (_white > 0 && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Dust = new(game.Tick, h, t, Unit(t - was), Unit(t - h), Dust is { } last ? Math.Clamp((game.Tick - last.Tick) / 300f, .4f, 1) : 1); }
             if (Slippery > .2f && had < .5f && _steel >= .5f) { var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Rinse = new(game.Tick, h, t, Unit(t - was), Unit(t - h)); }
+            if (Way != Way.Thrust && had < 1) { var (h, t) = Blade(Hilt, Point); var (g, was) = Blade(SwordBefore.Hilt, SwordBefore.Point); Stems.Sweep(game, g, was, h, t); }
             Bite();
             return;
         }
@@ -441,7 +444,7 @@ internal sealed class Hunter(ProjectGame game)
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
             if (Way != Way.Thrust) { _lies = (foe, hit.Part, hit.At - bone.A); _lie = 1; Sword = Laid(Sword, hit.At, 1); }
-            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry));
+            Blows.Add(new(game.Tick, hit.At, Way == Way.Thrust ? Scale(Unit(t1 - h1), -1) : Unit(t1 - t0), force, Heavy, foe.Dry, foe.Wears(hit.Part)));
             game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }
@@ -458,7 +461,7 @@ internal sealed class Hunter(ProjectGame game)
 
     public Answer Struck(float damage, Vector3 from, bool parry, string how)
     {
-        if (Act is Act.Down or Act.Held || Flying) return Answer.Miss;
+        if (Act is Act.Down or Act.Held || Flying || Round is > 0 and < Rounds - 6) return Answer.Miss;
         if (Dodging) { Learn(how); return Answer.Miss; }
         LastBlow = how; var to = Unit(Flat(from - Feet));
         bool facing = Dot(to, Ahead) > .35f;
@@ -466,10 +469,10 @@ internal sealed class Hunter(ProjectGame game)
         {
             if (parry && _guard <= Window)
             {
-                Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20;
+                Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20; _ripe = how is not ("stone" or "drill");
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);
                 game.Stop(6); Shake = .5f;
-                if (how == "drill") { } else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
+                if (how == "drill") { } else if (how != "stone" && Learnt && game.Rival != game.Ape) game.Once("[fire] At once, and the blade goes round", 110); else if (how != "stone") game.Once("Turned away. Now.", 70); else game.Facts["knows.stone"] = "1";
                 return Answer.Parried;
             }
             Guard -= parry ? damage * 1.35f : 100;

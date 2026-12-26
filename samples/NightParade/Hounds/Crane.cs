@@ -16,7 +16,7 @@ internal static class Crane
     private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[Kinds * 2];
     /// <summary>They are made beside the game, while one is still far away.</summary>
     public static void Ahead() { for (int i = 0; i < Shapes.Length; i++) Of(i); }
-    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= OperatingSystem.IsBrowser() ? Task.FromResult(Make(i)) : Task.Run(() => Make(i)); }
+    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i), later: true); }
     private static Mesh? Shape(int i, bool light) { var made = Of(i + (light ? Kinds : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
     private static Mesh Make(int i)
     {

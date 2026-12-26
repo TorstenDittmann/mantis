@@ -18,7 +18,7 @@ internal sealed class Cranes : Wary.Band
     public Cranes(Wary.Ground_ home) : base(home)
     {
         _all = [.. Enumerable.Range(0, 2 + (int)(Dice(0, 5) * 1.99f)).Select(_ => new One())]; for (int i = 0; i < _all.Length; i++) { var at = Shallow(i, 0); _all[i].Is = _all[i].Was = new(at, 6.28f * Dice(i, 6)); _all[i].Goal = at; }
-        var from = Middle; _open = OperatingSystem.IsBrowser() ? Task.FromResult(Free(from)) : Task.Run(() => Free(from));
+        var from = Middle; _open = Backstage.Run(() => Free(from));
     }
     public override Vector3 Middle => _all[0].Is.At;
 
