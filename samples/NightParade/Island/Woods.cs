@@ -223,7 +223,7 @@ internal sealed class Woods
     /// <summary>Leaves gather where wheels do not go: along both edges of a way, below maples.</summary>
     private static float Drift(Vector3 p) { float path = Path(p.X, p.Z); return path > 1.1f ? 0 : Math.Clamp(1.6f * Forest.Broad(p.X, p.Z), 0, 1) * (.22f + .78f * Smooth(.05f, .30f, path)) * Smooth(.30f, .55f, Patch(p, 3.5f, 71)); }
     // Streets, yards and the square of a town are beaten earth.
-    private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Id == "tokowa" ? White.Yard.Bare(p.X - place.At.X, p.Z - place.At.Z) : place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return Min(best, Coast.Bay.Trodden(p.X, p.Z)); }
+    private static float Town(Vector3 p) { float best = 99; foreach (var place in Isle.Places) if (place.Kind is "town" or "village") best = Min(best, Max(0, place.Id == "tokowa" ? White.Yard.Bare(p.X - place.At.X, p.Z - place.At.Z) : place.Id == "momiji" ? Homes.Outskirts.Bare(p) : place.Kind == "town" ? Fields.Street(p) - 21 : Exact.Far(p, place.At) - place.Radius * .8f)); return Min(best, Coast.Bay.Trodden(p.X, p.Z)); }
     private static float Patch(Vector3 p, float size, uint seed) => .5f + .65f * SeededNoise.Fractal(new Vector2(p.X, p.Z) / size, 3, seed);
     /// <summary>Whether plants may stand here: not in houses, camps, arenas and under the sea.</summary>
     private static float Room(Vector3 p)
@@ -232,7 +232,8 @@ internal sealed class Woods
         if (Sites.All.Bare(p)) return 0;
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
-        foreach (var place in Isle.Places) if (place.Kind != "view" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
+        if (Exact.Far(p, Isle.Of("momiji").At) < 95 && Homes.Outskirts.Bare(p) < .25f) return 0;
+        foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
