@@ -278,6 +278,8 @@ internal sealed partial class Abbot : Foe
 
     public override void Draw(Canvas canvas)
     {
+        // Over the ridge the lamps of the yard light him from below, so that one reads his wings against the night.
+        if (Top && Flies && YardLamps.Lit(_w.Hour)) { var under = canvas.Between(Before[Chest].A, Body[Chest].A); canvas.Lights.Add(LocalLight.Point(under - new Vector3(0, 3.6f, 0) + Vector3.Normalize(Flat(canvas.Eye - under) + new Vector3(0, .01f, 0)) * 1.6f, new Vector3(1, .62f, .34f) * 6.5f, 11, false) with { Scatter = 0, Falloff = 1.2f }); }
         if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 2.3f : 1); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
     }
     /// <summary>The moon goes with him wherever he is. It stands behind him and above, as seen by whoever looks, so that one never loses a black bird in a black sky.</summary>

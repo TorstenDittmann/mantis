@@ -7,7 +7,7 @@ namespace MantisProject.Homes;
 /// <summary>What is under the roof of the miller. The family sleeps round the hearth since the thing in the pond has bowed to the girl.</summary>
 internal static partial class Farmhouse
 {
-    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Shell(shell, fine); Rafters(shell, inside, Roof, X, Z); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
+    public static readonly House Made = new("farmhouse", (shell, fine, inside) => { Hounds.Few.Steps(shell, fine, inside); Shell(shell, fine); Rafters(shell, inside, Roof, X, Z); Around(fine); Frame(inside); Kitchen(inside); Hearth(inside); Chambers(inside); }, 9) { Plain = 12 };
 
     /// <summary>The middle of the hearth, on the floor boards, and half its width.</summary>
     public static readonly Vector3 Fire = new(.95f, Raised, .25f);
@@ -58,7 +58,7 @@ internal static partial class Farmhouse
         foreach (int z in (int[])[-1, 1])
         {
             float y = Roof.Under(0, 1.85f) - .24f; m.Log(Looks.Smoked, new(-Roof.Top + .1f, y, z * 1.85f), new(Roof.Top - .1f, y, z * 1.85f), .085f, .07f, new(0, -.03f, 0), null, .06f, 10);
-            for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Timber(Looks.Smoked, new(x, Plate + .44f, z * 1.85f), new(x, y - .05f, z * 1.85f), .11f, .10f, Vector3.UnitX, null, .006f); m.Lash(Looks.Rope, new(x, y, z * 1.85f), Vector3.UnitX, .082f, .009f, 4); }
+            for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Timber(Looks.Smoked, new(x, Plate + .44f, z * 1.85f), new(x, y - .05f, z * 1.85f), .11f, .10f, Vector3.UnitX, null, .006f); m.Lash(Looks.Rope, new(x, y, z * 1.85f), Vector3.UnitX, .084f, .018f, 2, false); }
         }
         for (int i = 1; i < 7; i++) { float x = -X + i * Ken; m.Log(Looks.Smoked, new(x + .06f, Roof.Under(0, 1.1f) - .20f, -1.25f), new(x + .06f, Roof.Under(0, 1.1f) - .20f, 1.25f), .055f, .05f, default, null, .06f, 9); }
         m.Log(Looks.Smoked, new(-Roof.Top + .1f, Roof.Under(0, 0) - .25f, 0), new(Roof.Top - .1f, Roof.Under(0, 0) - .25f, 0), .09f, .075f, default, null, .05f, 10);
@@ -172,7 +172,7 @@ internal static partial class Farmhouse
     /// <summary>Grass by the water, painted on a door with a wide brush: a few strokes that thin out.</summary>
     private static void Reeds(Maker m, Vector3 at, Vector3 along, Vector3 out_, int seed)
     {
-        for (int i = 0; i < 9; i++) { float x = (Maker.Dice(seed + i, 211) - .5f) * .55f, l = .35f + .75f * Maker.Dice(seed + i, 212), lean = (Maker.Dice(seed + i, 213) - .4f) * .5f, w = .004f + .006f * Maker.Dice(seed + i, 214); m.Sheet(Looks.Brush, (u, v) => at + along * (x + lean * v * v * l + (u - .5f) * w * (1.2f - v) * (.6f + Sin(PI * Min(1, v * 1.4f)))) + new Vector3(0, v * l * (1 - .25f * lean * lean * v), 0) + out_ * .0004f * i, 1, 14, out_, (u, v) => new(u * .02f, v * l), (u, v) => new(Vector3.One * (.7f + 1.6f * v), 1)); }
+        for (int i = 0; i < 9; i++) { float x = (Maker.Dice(seed + i, 211) - .5f) * .55f, l = .35f + .75f * Maker.Dice(seed + i, 212), lean = (Maker.Dice(seed + i, 213) - .4f) * .5f, w = .004f + .006f * Maker.Dice(seed + i, 214); m.Sheet(Looks.Brush, (u, v) => at + along * (x + lean * v * v * l + (u - .5f) * w * (1.2f - v) * (.6f + Sin(PI * Min(1, v * 1.4f)))) + new Vector3(0, v * l * (1 - .25f * lean * lean * v), 0) + out_ * .0004f * i, 1, 6, out_, (u, v) => new(u * .02f, v * l), (u, v) => new(Vector3.One * (.7f + 1.6f * v), 1)); }
     }
 
     /// <summary>A hanging picture: paper on brocade with a rod above and below. Its back is along Z.</summary>

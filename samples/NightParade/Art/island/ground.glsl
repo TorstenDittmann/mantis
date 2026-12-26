@@ -53,6 +53,12 @@ void surface(inout Surface s, SurfaceInput i) {
     float gone = clamp((away - 36. + 26. * (cloud(p.xz * .13) - .5) - 14. * trod) / 38., 0., 1.); if (gone < 1.) near(s, i, share, away);
     if (gone > 0.) { Surface t = s; t.occlusion = 1.; vec3 n = normalize(i.normal); distant(t, i.color.rgb, p, n, clamp((1. - trod) * (1. - share.w), 0., 1.)); if (gone < 1.) { t.baseColor = mix(s.baseColor, t.baseColor, gone); t.occlusion = mix(s.occlusion, t.occlusion, gone); t.roughness = mix(s.roughness, t.roughness, gone); t.specular = mix(s.specular, t.specular, gone); t.metallic = 0.; } s = t; }
     s.alpha = 1.;
+    // What the sea leaves bare when it goes out: level sand in long pale backs, and between them pools that hold the sky.
+    float flat_ = (1. - smoothstep(-.12, .02, p.y + 12.)) * smoothstep(-1.1, -.8, p.y + 12.) * smoothstep(.975, .99, normalize(i.normal).y) * (1. - smoothstep(-260., -240., p.z));
+    if (flat_ > 0.) {
+        float back = cloud(p.xz * vec2(.12, .30) + 7.), pool = flat_ * smoothstep(.555, .575, back); s.baseColor = mix(s.baseColor, mix(vec3(.088, .080, .092), vec3(.205, .172, .140), smoothstep(.36, .44, back) - .6 * smoothstep(.50, .53, back)), flat_);
+        s.baseColor = mix(s.baseColor, vec3(.10, .17, .20), pool); s.roughness = mix(s.roughness, .08, pool); s.normal = normalize(mix(s.normal, vec3(0., 1., 0.), pool)); s.occlusion = mix(s.occlusion, 1., pool);
+    }
     // Water runs off a slope. It stands only where the ground is almost level.
     s.puddles *= smoothstep(.975, .997, normalize(i.normal).y);
     // Seen from a distance the grass stands in front of the water between it. Only a trodden way shows it still.

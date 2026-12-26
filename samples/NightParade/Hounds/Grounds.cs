@@ -57,6 +57,26 @@ internal sealed partial class Wary
         return best;
     }
 
+    /// <summary>Dead pines beside the roads, every two hundred metres or so, where nobody has built. They stand free, so that one sees against the sky who sits on them.</summary>
+    internal static readonly Lazy<Ground_[]> Snags = new(() =>
+    {
+        var all = new List<Ground_>(); int seed = 8000; foreach (var bed in Isle.Beds)
+        {
+            float gone = 90; for (int i = 1; i + 1 < bed.Count; i++)
+            {
+                gone += Far(bed[i], bed[i - 1]); if (gone < 170) continue; var p = bed[i]; if (Isle.Places.Any(q => Far(q.At, p) < q.Radius + 24) || Sites.All.Each.Any(q => q.Reach > 0 && Far(q.At(), p) < 40)) continue; var along = Unit(Flat(bed[i + 1] - bed[i - 1])); seed++; float first = SeededNoise.At(seed, 1, 0, 9310) < .5f ? -1 : 1;
+                foreach (float side in (float[])[first, -first])
+                {
+                    var foot = Ground.On(p + Scale(Right(along), side * 5.2f)); if (foot.Y < Isle.Sea + 1.2f || Isle.RoadOff(foot.X, foot.Z) is < 3.6f or > 9 || MathF.Abs(foot.Y - p.Y) > 2.2f || Valley.Water(foot.X, foot.Z) < 2 || Lagoon.Edge(foot.X, foot.Z) < 2 || Blade.Marsh.Edge(foot.X, foot.Z) < 2 || Grounds.Value.Any(g => Far(g.Spot, foot) < 9)) continue;
+                    all.Add(new(Wild.Owl, Ground.On(p), Unit(Flat(foot - p)), seed, Ground.On(p - Scale(along, 9)), foot)); gone = 0; break;
+                }
+            }
+        }
+        return [.. all];
+    });
+    /// <summary>Round a dead pine nothing grows higher than grass.</summary>
+    public static bool Snagged(Vector3 p) { foreach (var g in Snags.Value) { float x = p.X - g.Spot.X, z = p.Z - g.Spot.Z; if (x * x + z * z < 7.8f) return true; } return false; }
+
     /// <summary>Where crows peck and where boars have dug the grass is gone, and one sees them.</summary>
     public static bool Tended(Vector3 p)
     {
@@ -74,7 +94,7 @@ internal static class Banks
         if (White.Brook.Edge(p.X, p.Z) < 0) { float level = White.Brook.Level(p.X, p.Z); return (level - Ground.Height(p.X, p.Z), level); } return (Isle.Sea - Ground.Height(p.X, p.Z), Isle.Sea);
     }
     internal static float Reeds(Vector3 p) => MathF.Max(Lagoon.Reeds(p.X, p.Z), Blade.Marsh.Reeds(p.X, p.Z));
-    /// <summary>The banks of sand and mud where they live: each just under the water, some of it just over it, and open to a road. The marsh has such places of its own.</summary>
+    /// <summary>The banks of sand and mud where they live: each just under the water, bare when the sea is low, and open to a road. The marsh has such places of its own.</summary>
     private static readonly (Vector3 At, float Wide, float Level, Vector3 View)[] All =
     [
         (new(-559.5f, 0, -428), 8, Isle.Sea, new(-562.5f, 0, -409.6f)), (new(-252, 0, -574), 9, Isle.Sea, new(-250.2f, 0, -546.3f)), (new(-1539.5f, 0, 252), 4, .68f, new(-1560, 0, 260))
@@ -85,9 +105,19 @@ internal static class Banks
         foreach (var b in All)
         {
             float dx = x - b.At.X, dz = z - b.At.Z, far = dx * dx + dz * dz; if (far > 400) continue; far = MathF.Sqrt(far) + 5 * (SeededNoise.Value(new Vector2(x, z) / 7, 9381) - .5f); float on = Easing.Smooth(Math.Clamp((b.Wide + 4 - far) / 5, 0, 1)); if (on <= 0) continue;
-            float high = b.Level - .16f + (b.Wide < 5 ? .12f : .42f) * (SeededNoise.Value(new Vector2(x, z) / 6.5f, 9382) - .5f); land = MathF.Max(land, Mix(MathF.Min(land, high), high, on));
+            float high = b.Level - (b.Wide < 5 ? .16f : .27f) + (b.Wide < 5 ? .12f : .16f) * (SeededNoise.Value(new Vector2(x, z) / 6.5f, 9382) - .5f); land = MathF.Max(land, Mix(MathF.Min(land, high), high, on));
         }
         return land;
+    }
+    /// <summary>No reed grows on the banks of the shore, nor between them and the place on the road from which one sees them.</summary>
+    public static bool Lane(Vector3 p)
+    {
+        foreach (var b in All)
+        {
+            var way = Flat(b.At - b.View); var to = Flat(p - b.View); float long_ = Length(way); if (Length(to) > long_ + b.Wide + 6) continue; float t = Math.Clamp(Dot(to, way) / (long_ * long_), 0, 1);
+            if (Length(to - Scale(way, t)) + 1.6f * (SeededNoise.Value(new Vector2(p.X, p.Z) / 4, 9383) - .5f) < 2.5f + (b.Wide - 1) * t) return true;
+        }
+        return false;
     }
     internal static IEnumerable<Wary.Ground_> Waters()
     {

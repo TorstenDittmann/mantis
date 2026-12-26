@@ -124,23 +124,23 @@ internal sealed class ThatchRoof
         }
         m.Spare = spare;
         // Irises and grass grow up there. Their roots hold the ridge together.
-        for (int i = 0; i < 150; i++)
+        for (int i = 0; i < 64; i++)
         {
             float x = (Maker.Dice(i, 41) * 2 - 1) * Top * .96f; if (Maker.Wave(x * .9f, 5, 42) < -.15f) continue; float z = (Maker.Dice(i, 43) - .5f) * .7f; var at = new Vector3(x, y0 + .47f - z * z * .5f, z); int blades = 4 + (int)(5 * Maker.Dice(i, 44)); bool dry = Maker.Dice(i, 45) > .45f;
-            for (int k = 0; k < blades; k++) { float a = Maker.Dice(i * 9 + k, 46) * Tau, l = .16f + .26f * Maker.Dice(i * 9 + k, 47); fine.Stalk(dry ? Looks.Straw : Looks.Green, at, at + new Vector3(Cos(a) * l * .55f, l, Sin(a) * l * .55f), .0045f, dry ? new(.8f, .66f, .42f) : new(.9f, 1, .7f), new(Cos(a) * l * .15f, -l * .12f, Sin(a) * l * .15f)); }
+            for (int k = 0; k < blades; k++) { float a = Maker.Dice(i * 9 + k, 46) * Tau, l = .16f + .26f * Maker.Dice(i * 9 + k, 47); fine.Stalk(dry ? Looks.Straw : Looks.Green, at, at + new Vector3(Cos(a) * l * .55f, l, Sin(a) * l * .55f), .013f, dry ? new(.8f, .66f, .42f) : new(.9f, 1, .7f), new(Cos(a) * l * .15f, -l * .12f, Sin(a) * l * .15f)); }
         }
     }
 
     /// <summary>Single stalks that stand out, along the cut edge and on the slopes. They make the outline of straw.</summary>
     private void Fuzz(Maker m, int stalks)
     {
-        for (int i = 0; i < stalks; i++)
-        {
-            if (i % 5 is 1 or 2) continue; float pick = Maker.Dice(i, 51) * (Long + Deep) * 2, t; Vector3 p, out_; bool edge = i % 5 < 3; float s = edge ? 0 : Maker.Dice(i, 52); int side = Maker.Dice(i, 53) < .5f ? -1 : 1; Vector3 down;
+        // Few and broad, as a brush sets them.
+        for (int i = 0; i < stalks / 3; i++)
+        { float pick = Maker.Dice(i, 51) * (Long + Deep) * 2, t; Vector3 p, out_; bool edge = i % 5 < 2; float s = edge ? 0 : Maker.Dice(i, 52); int side = Maker.Dice(i, 53) < .5f ? -1 : 1; Vector3 down;
             if (pick < Long * 2) { t = pick / Long - 1; p = Slope(side, t, s); out_ = Vector3.Normalize(new(0, 1, side * Tan)); down = Vector3.Normalize(new(0, -Tan, side)); } else { t = (pick - Long * 2) / Deep - 1; p = Hip(side, t, s); out_ = Vector3.Normalize(new(side * 1.3f, 1, 0)); down = Vector3.Normalize(new(side, -1.3f, 0)); }
-            float length = .07f + .13f * Maker.Dice(i, 54); var tone = Vector3.One * (.55f + .75f * Maker.Dice(i, 55)); var way = new Vector3(Maker.Dice(i, 56) - .5f, Maker.Dice(i, 57) - .5f, Maker.Dice(i, 58) - .5f) * .55f;
-            if (edge) { float k = Maker.Dice(i, 59); var flat = pick < Long * 2 ? new Vector3(0, 0, side) : new Vector3(side, 0, 0); p += new Vector3(0, -Thick * k, 0) - flat * (In * k * k + .02f); m.Stalk(Maker.Dice(i, 60) > .4f ? Looks.Straw : Looks.Grey, p, p + Vector3.Normalize(down + flat * .4f + way) * length * (.45f + .4f * (1 - k)), .0070f, tone); }
-            else m.Stalk(Looks.Grey, p - down * length * .5f - out_ * .01f, p + down * length + out_ * (.012f + .05f * Maker.Dice(i, 61)) + way * .05f, .0070f, tone * 1.1f);
+            float length = .12f + .20f * Maker.Dice(i, 54); var tone = Vector3.One * (.55f + .75f * Maker.Dice(i, 55)); var way = new Vector3(Maker.Dice(i, 56) - .5f, Maker.Dice(i, 57) - .5f, Maker.Dice(i, 58) - .5f) * .55f;
+            if (edge) { float k = Maker.Dice(i, 59); var flat = pick < Long * 2 ? new Vector3(0, 0, side) : new Vector3(side, 0, 0); p += new Vector3(0, -Thick * k, 0) - flat * (In * k * k + .02f); m.Stalk(Maker.Dice(i, 60) > .4f ? Looks.Straw : Looks.Grey, p, p + Vector3.Normalize(down + flat * .4f + way) * length * (.45f + .4f * (1 - k)), .017f, tone); }
+            else m.Stalk(Looks.Grey, p - down * length * .5f - out_ * .01f, p + down * length + out_ * (.012f + .05f * Maker.Dice(i, 61)) + way * .05f, .017f, tone * 1.1f);
         }
     }
 }
