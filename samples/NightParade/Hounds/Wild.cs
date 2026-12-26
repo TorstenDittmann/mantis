@@ -34,7 +34,7 @@ internal static class Pelts
         if (kin == Kin.Wolf)
         {
             var detail = DogBody.Levels.First(l => l.Name == name).Detail; var frame = new Frame(DogBody.Rest, DogBody.At, p => DogBody.Stand(p) * (p.Y > .40f && p.Z < -.10f ? 1.15f : 1), p => Gaunt(DogBody.Mould(p)));
-            return DogCoat.Grow([.. Kept.Load("dog-" + name).Select(p => Recast(p, (part, v) => part == "body" ? v with { Color = Grey(v), Position = Gaunt(v.Position) } : part == "hairs" ? v with { Color = Grey(v) } : v with { Color = Grey(v) with { W = v.Color.W * Rough(v.Position) } }, kind => kind is > 6.5f and < 8.5f))], detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, frame);
+            return DogCoat.Grow([.. Kept.Load("dog-" + name).Select(p => Recast(p, (part, v) => part == "body" ? v with { Color = Grey(v), Position = Gaunt(v.Position) } : part is "hairs" or "locks" ? v with { Color = Grey(v) } : v with { Color = Grey(v) with { W = v.Color.W * Rough(v.Position) } }, kind => kind is > 6.5f and < 8.5f))], detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, frame, DogLook.Lock);
         }
         if (kin is Kin.Boar or Kin.Shoat)
         {

@@ -1,4 +1,5 @@
 {
+  "fonts": { "board": "hounds/board.woff2" },
   "make": {
     "../Assets/Hounds/dog-touch.cast": "hounds/bake.cs",
     "../Assets/Hounds/dog-near.cast": "hounds/bake.cs",
@@ -51,6 +52,7 @@
     "hounds_trout": { "source": "hounds/trout.glsl", "vertex": "hounds/trout.vert.glsl" },
     "hounds_skin": { "source": "hounds/skin.glsl" },
     "hounds_fur": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["SHELL"] },
+    "hounds_lock": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["LOCK"] },
     "hounds_hair": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl" }
   }
 }

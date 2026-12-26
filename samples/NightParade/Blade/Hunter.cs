@@ -175,7 +175,7 @@ internal sealed partial class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null); (Snow, Sunk, Dust, _white) = (new(), 0, null, 0);
         (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset(); (_air, _grips, Wind) = (-1, -1, 0);
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -225,6 +225,7 @@ internal sealed partial class Hunter(ProjectGame game)
         if (Act == Act.Down) { Eye = Mix(Eye, .35f, .08f); Settle(); return; }
         if (Act == Act.Held) { Struggle(input); return; }
         if (Act == Act.Stuck) { Settle(); return; }
+        if (Deck != null || Act == Act.Thrown) _air = _grips = -1; if (Flies_(Walks(input))) { Swinging(input, (input.Pressed & Fire) != 0, false, default); Settle(); return; }
         if (Act == Act.Thrown) { var to = new Vector3((float)input.MoveX, 0, (float)input.MoveY); Tumbles(input, to); return; }
 
         if (Cradles) input = input with { Pressed = input.Pressed & ~(Fire | Aim), Held = input.Held & ~(Fire | Aim) };
@@ -245,6 +246,7 @@ internal sealed partial class Hunter(ProjectGame game)
         if ((input.Pressed & Jump) != 0) _wantStep = 9;
         if (_wantStep > 0 && _dodge == 0 && !round && _broken < 20 && !Seated && (Act is Act.Ready or Act.Draw or Act.Recover))
         {
+            if (Leaps_(move)) { Settle(); return; }
             var way = Length(move) > .2f ? move : new Vector3(0, 0, -1);
             var r = Right(Ahead);
             _dash = Unit(Scale(r, way.X) + Scale(Ahead, way.Z));
@@ -339,7 +341,7 @@ internal sealed partial class Hunter(ProjectGame game)
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);
-        var old = Feet;
+        if (run) Edges(Unit(Flat(by))); var old = Feet;
         Feet = Go(by);
         float went = Far(old, Feet);
         Gait.Walk(went, _dodge > 9 ? Dot(_dash, Right(Ahead)) : 0, Yaw - YawBefore, Pitch - PitchBefore);
@@ -347,7 +349,7 @@ internal sealed partial class Hunter(ProjectGame game)
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
-        if (Deck != null) return;
+        if (Deck != null) return; if (old.Y - Feet.Y > .9f && Act != Act.Thrown) { Drop(old, Unit(Flat(by))); return; }
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
     }
