@@ -127,7 +127,7 @@ public sealed partial class ProjectGame
         ("wary:hares:close@10", false, [20]),
         ("wary:boars:close@10", false, [20]),
         ("wary:frogs@19", false, [40]),
-        ("snare:close@10", false, [20]), ("fort:court@10", false, [200]), ("well:hands@10", false, [40]), ("knots:join@10", false, [40]), ("bees:smoke@10", false, [40]),
+        ("snare:close@10", false, [20]), ("fort:court@10", false, [200]), ("well:hands@10", false, [40]), ("knots:join@10", false, [40]), ("bees:smoke@10", false, [40]), ("five:close@10", false, [40]), ("slats:close@10", false, [40]),
         ("child:close@15", false, [20]),
         ("grave:close@16", false, [20]), ("monkeys:rich:sits@11", false, [20, 620]),
         ("grave:dusk@18.2", false, [40]),
