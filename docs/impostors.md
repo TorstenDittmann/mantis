@@ -46,7 +46,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md), but no puddles
-- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
+- `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root. With `Gleam` a gust also lightens the card and a lull darkens it, so that a wave crosses a far wood.
 - `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
 
