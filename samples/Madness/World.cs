@@ -14,7 +14,13 @@ internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction =
 /// <summary>What the player should do now. The notebook shows the text, and <see cref="Walk.Guide"/> can follow it.</summary>
 /// <param name="Handle">The id of the <see cref="Handle"/> that completes it, if it is one.</param>
 /// <param name="Way">Points to pass on the way there, for the one who plays by itself. Never shown.</param>
-internal sealed record Goal(string Text, Vector3? At = null, string? Handle = null, Vector3[]? Way = null);
+internal sealed record Goal(string Text, Vector3? At = null, string? Handle = null, Vector3[]? Way = null)
+{
+    /// <summary>Several things that all belong to it, or one that moves. Each gets a mark of its own.</summary>
+    public Func<World, IEnumerable<Vector3>>? Each { get; init; }
+    /// <summary>To find the way is the task itself, so it is only marked for whoever is lost.</summary>
+    public bool Riddle { get; init; }
+}
 
 /// <summary>The weather and the light of the sky where the player is. Chapters set it with <see cref="World.Blow"/>, Sky draws it, Sound plays it.</summary>
 internal readonly record struct Air()
@@ -108,7 +114,7 @@ internal sealed class World
     public string? Lost { get; private set; }
 
     private Air _from = new(), _to = new(); private int _since, _length;
-    private IEnumerator<Func<bool>>? _story; private Func<bool>? _until;
+    private IEnumerator<Func<bool>>? _story; private Func<bool>? _until; private bool _ends;
     public Beat Beat { get; private set; } = null!;
     public bool Over { get; private set; }
 
@@ -120,12 +126,38 @@ internal sealed class World
     {
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
-        Hero.Empty(); string ground = chapter.Ground(beat.Name); same &= chapter.Here == ground; chapter.Here = ground; Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
+        (_deed, _next, _ends, _closes, _shade, _shaded) = (null, null, false, false, now ? 0 : 1, now ? 0 : 1); Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
+        Hero.Empty(); string ground = chapter.Ground(beat.Name); same &= chapter.Here == ground; chapter.Here = ground; Level = new(same ? Level.Places : chapter.Places()) { Before = Level }; Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         // Places that are laid behind a page come first, and so does what they put off. People and the story need the ground.
         if (now) { chapter.Set(this); Start(beat); return; } var level = Level; level.Later.Enqueue(Begin);
         void Begin() { if (level.Later.Count > 0) { level.Later.Enqueue(Begin); return; } Hero.Place(this, beat.Feet, beat.Yaw); chapter.Set(this); Start(beat); }
+    }
+
+    /// <summary>Go into the places of another world from now on.</summary>
+    public void Share(World other) => Level = other.Level;
+    /// <summary>Lay the ground again on which somebody was who only looked. Nobody has played here yet.</summary>
+    public void Afresh() { Enter(Chapter, Beat, false, same: true); while (Level.Later.Count > 0) Level.Later.Dequeue()(); }
+
+    // ---- Being taken somewhere else
+
+    private float _shade, _shaded; private int _shut; private bool _closes; private Action? _deed; private Beat? _next;
+    /// <summary>How dark it is because the player is taken somewhere else, from 0 to 1.</summary>
+    public float Shade(float blend) => _shaded + (_shade - _shaded) * blend;
+    /// <summary>
+    /// Let the picture go dark within half a second and wait for it. Whatever the story does next, nobody sees, so it may put the player anywhere. Then the picture comes back by itself.
+    /// </summary>
+    public Func<bool> Veil() { if (Tick == 0) return () => true; _closes = true; _shut = 0; return () => _shade >= 1 || !_closes; }
+    /// <summary>Do something as soon as the picture is dark, for roles and places that cannot wait themselves.</summary>
+    public void Veil(Action deed) { if (Tick == 0) deed(); else { _deed += deed; Veil(); } }
+    /// <summary>The eyes are somewhere else in the world now, but the picture goes on without a seam. A <see cref="Remember"/> does that.</summary>
+    public bool Seamless { get; set; }
+    /// <summary>The eyes are far away all at once, and nobody closed the picture before. So at least it opens softly.</summary>
+    public void Blink() { if (!_closes) _shade = _shaded = 1; }
+    private void Dim()
+    {
+        _shaded = _shade; if (!_closes) { _shade = MathF.Max(0, _shade - 1 / 54f); return; }
+        _shade = MathF.Min(1, _shade + 1 / 30f); if (_shade < 1) return; if (_deed is { } deed) { _deed = null; deed(); } if (++_shut > 8) _closes = false;
     }
 
     private int _began;
@@ -136,16 +168,16 @@ internal sealed class World
     {
         while (_story != null && (_until == null || _until()))
         {
-            _until = null;
+            _until = null; if (_next is { } there) { _next = null; Enter(Chapter, there, false); return; } if (_ends) { (_story, Over) = (null, true); return; }
             if (_story.MoveNext()) { _until = _story.Current; continue; }
             foreach (string fact in Beat.Leaves) Facts.Add(fact);
             int next = Array.IndexOf(Chapter.Beats, Beat) + 1;
             if (next < Chapter.Beats.Length)
             {
-                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { Enter(Chapter, to, false); return; }
+                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { _next = to; _until = Veil(); continue; }
                 Say("beat", Hero.Feet, who: to.Name); Start(to); return;
             }
-            _story = null; Over = true;
+            _ends = true; _until = Veil();
         }
     }
 
@@ -153,7 +185,7 @@ internal sealed class World
     {
         // Another ground is built one piece a tick, and nothing happens until it is there.
         if (!Level.Ready) { Level.Later.Dequeue()(); Cut = true; return; }
-        Tick++; Cut = false;
+        Tick++; Cut = Seamless = false; Dim();
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
         Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
@@ -183,7 +215,15 @@ internal sealed class World
     public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(this, line); }
 
     public void Play(string theme, float press = .5f) => Score = (theme, press);
-    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); if (!same) Say("goal", Hero.Feet); }
+    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null) { Each = same ? Goal!.Each : null, Riddle = same && Goal!.Riddle }; if (!same) Say("goal", Hero.Feet); }
+    /// <summary>Mark all these things for the goal that was just given, for as long as it has the same words.</summary>
+    public void Mark(Func<World, IEnumerable<Vector3>> each) { if (Goal is { Each: null }) Goal = Goal with { Each = each }; }
+    /// <summary>Mark every thing whose name begins like this and that can still be used.</summary>
+    public void Mark(string things) => Mark(w => w.Level.Handles.Where(h => h.Id.StartsWith(things, StringComparison.Ordinal) && h.Open(w)).Select(h => h.At));
+    /// <summary>For a fight that the player has to win: mark whoever attacks.</summary>
+    public void MarkFoes() => Mark(w => w.Beings.Where(b => b.Foe && !b.Dead).Select(b => b.Head + new Vector3(0, .35f, 0)));
+    /// <summary>The goal that was just given is a riddle: its place is marked only for whoever is lost or asks.</summary>
+    public void Riddle() { if (Goal is { Riddle: false }) Goal = Goal with { Riddle = true }; }
     public void Rest() => Goal = null;
     public void Know(string fact) { if (Facts.Add(fact)) Say("fact", Hero.Feet, what: fact); }
 
@@ -248,6 +288,8 @@ internal sealed class Settings
     public float Effects { get; set; } = 1;
     public bool Subtitles { get; set; } = true;
     public bool Full { get; set; }
+    /// <summary>Whether the goal is marked in the picture: 0 never, 1 when the player asks, 2 always.</summary>
+    public int Marks { get; set; } = 2;
     /// <summary>From 0 to 2.</summary>
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
@@ -263,10 +305,10 @@ internal sealed class Settings
     /// <summary>How hard the fights are: 0 mild, 1 hard, 2 merciless.</summary>
     public int Hard { get; set; } = 1;
 
-    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard, ["shake"] = Shake, ["field"] = Field, ["rumble"] = Rumble };
+    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard, ["shake"] = Shake, ["field"] = Field, ["rumble"] = Rumble, ["marks"] = Marks };
     public void Read(JsonObject? from)
     {
         float Part(string name, float now, float most = 1) => from?[name] is JsonValue v && v.TryGetValue(out float n) && float.IsFinite(n) ? Math.Clamp(n, 0, most) : now; bool Is(string name, bool now) => from?[name] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
-        (Shake, Rumble, Field) = (Part("shake", Shake), Part("rumble", Rumble), MathF.Max(.9f, Part("field", Field, 1.4f))); (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
+        (Shake, Rumble, Field) = (Part("shake", Shake), Part("rumble", Rumble), MathF.Max(.9f, Part("field", Field, 1.4f))); (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard, Marks) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2), (int)Part("marks", Marks, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
     }
 }

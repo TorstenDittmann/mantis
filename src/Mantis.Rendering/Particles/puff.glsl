@@ -5,7 +5,7 @@
 // i.data: spawn seconds, lifetime, seed and heat at ages 0, 1/3, 2/3 and 1 packed as four 6-bit numbers.
 // In a PuffField the last number is one heat, plus 64 times the code of the height over the width, 0 for a ball.
 // Material factors: metallic is the erosion, roughness the translucency, emissive the light of the hottest gas.
-// drift.w: noise cells across a puff. billow: xyz the slope of tileable noise, w its value.
+// drift.z: in a PuffField how much the gas looks painted, below zero. drift.w: noise cells across a puff. billow: xyz the slope of tileable noise, w its value.
 
 float puffHeat(float code, float t) {
     uint bits = uint(code);
@@ -52,17 +52,28 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 q = vec3(c * w.x - k * w.y, k * w.x + c * w.y, z * .7) * drift.w * .125;
     vec3 shift = vec3(seed * 7.31, seed * 3.77, seed * 5.13 + age * .06);
     vec4 coarse = textureLod(billow, q * (1. - .25 * t) + shift, 0.);
-    vec4 fine = textureLod(billow, q * 2.7 + shift.zxy * 1.7 + (coarse.xyz - .5) * .12, 0.);
-    float noise = coarse.w * .64 + fine.w * .36;
-    vec3 bump = (coarse.xyz - .5) * 1.2 + (fine.xyz - .5) * .8;
+    // Painted gas has large lumps only.
+    float painted = max(-drift.z, 0.), noise = coarse.w;
+    vec3 bump = (coarse.xyz - .5) * 1.6;
+    if (painted < 1.) {
+        vec4 fine = textureLod(billow, q * 2.7 + shift.zxy * 1.7 + (coarse.xyz - .5) * .12, 0.);
+        noise = mix(coarse.w * .64 + fine.w * .36, noise, painted);
+        bump = mix((coarse.xyz - .5) * 1.2 + (fine.xyz - .5) * .8, bump, painted);
+    }
     bump.xy = vec2(c * bump.x + k * bump.y, c * bump.y - k * bump.x);
 
     // Thickness left at this pixel, from 0 at the ragged edge to about 1 through the middle.
     // A puff that stretches along its motion narrows toward its head, like a tongue of flame.
-    float taper = min(drift.z * 4., 1.) * smoothstep(-.6, 1., o.y) * .8;
+    float taper = clamp(drift.z * 4., 0., 1.) * smoothstep(-.6, 1., o.y) * .8;
     float body = z + (noise - .5) * 2.2 - .12 - erosion * t * 1.1 - taper;
     // The noise alone can reach the rim, where the ball has no thickness. Fade there, or the gas would end in a hard arc.
     float cover = smoothstep(0., .75, body) * smoothstep(0., .6, z);
+    // Thin painted gas is a smaller patch, not a fainter one, and every patch ends in an edge.
+    if (painted > 0.) {
+        float left = z * 1.3 + (noise - .5) * 1.8 - .42 - erosion * t * .6 - .22 * (1. - opacity);
+        cover = mix(cover, smoothstep(.02, .18, left) * smoothstep(0., .2, z), painted);
+        opacity = mix(opacity, smoothstep(0., .08, opacity) * (.09 + opacity * (.55 + .36 * opacity * opacity)), painted);
+    }
     // Only the part of the ball in front of the opaque world counts, so it sinks into walls and floors without a seam.
     float radius = .5 * max(i.instance.w * puffSize(grow, t), 1e-4);
     float range = distance(i.position, cameraPosition());
@@ -82,14 +93,20 @@ void surface(inout Surface s, SurfaceInput i) {
         float through = exp(-density * (1. - facing)) * mix(.62, 1., clamp(noise * 1.5, 0., 1.));
         float against = pow(clamp(-dot(v, l), 0., 1.), 6.);
         through = clamp(through + translucency * against * (1. - .8 * cover), .02, 1.);
+        // Light, half light and shade, each a plane of its own.
+        float tone = through * 3. + (noise - .5) * .8, plane = floor(tone);
+        through = mix(through, clamp((plane + smoothstep(.40, .60, tone - plane)) / 3., .06, 1.), painted);
         vec3 side = n - l * facing;
         float across = dot(side, side);
         side = across > 1e-6 ? side * inversesqrt(across) : normalize(cross(l, vec3(.31, .2, .93)));
         // The engine's diffuse term is the cosine to the sun, so this normal hands it exactly that much light.
         n = l * through + side * sqrt(max(0., 1. - through * through));
     }
+    // The underside of a painted lump is cool, also when no sun is out.
+    float top = smoothstep(-.05, .10, dot(up * o.y + right * o.x, vec3(0., 1., 0.)) + (noise - .5) * 1.6);
+    color *= mix(vec3(1.), mix(vec3(.70, .76, .90), vec3(1.), top), painted);
     s.normal = n;
-    s.occlusion = mix(.45, 1., clamp(noise * 1.4, 0., 1.)) * mix(1., .7, z * opacity);
+    s.occlusion = mix(mix(.45, 1., clamp(noise * 1.4, 0., 1.)) * mix(1., .7, z * opacity), .85, painted);
 
     // Burning gas: hottest in the thick middle, through orange to dull red at the edges and in the gaps.
     float heat = drift.y < 0. ? mod(i.data.w, 64.) / 63. : puffHeat(i.data.w, t);

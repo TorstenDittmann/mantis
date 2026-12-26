@@ -107,7 +107,7 @@ internal sealed class RoundTower : Place
 
     public override void Lay(World world, Level level)
     {
-        _ways.Lay(world, level);
+        _ways.Lay(world, level); if (!world.Facts.Contains(Bare)) Sheet.Cover();
         level.Later.Enqueue(() =>
         {
             var wall = new Halls.Hull(); const int N = 180; for (int i = 0; i < N; i++) { float a = i * MathF.Tau / N, b = (i + 1) * MathF.Tau / N, low = 0; foreach (float open in Open) if (Off((a + b) / 2, open) < Arch) low = Tall; wall.Quad(At(b, R, low), At(a, R, low), At(a, R, High + 5), At(b, R, High + 5)); } wall.Lay(level, Stuff.Stone);

@@ -31,7 +31,7 @@ internal sealed class TanukiSight(int seed = 0)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 7 ? 0 : 1, false); Add(2, true);
+        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 5 ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));

@@ -47,20 +47,28 @@ internal abstract class History(Vector3 origin) : Role
 
     public override void Begin(World world) { world.Hero.Lit = false; Enter(world, Studio.History?.Split(':') is [_, var at] && int.TryParse(at, out int stage) ? stage : 0); }
     protected void Enter(World world, int stage) { if (stage >= Stages) { Over = true; return; } (Stage, Since, Life, Charge, Down, _knock, _drift, _swoop, _hurt) = (stage, 0, 1, 5, -1, default, default, 0, 0); Set(world, stage); }
-    protected void Next(World world) { world.Say("history", world.Hero.Eye, strength: (Stage + 1f) / Stages, what: GetType().Name.ToLowerInvariant()); Enter(world, Stage + 1); }
+    /// <summary>The next part. What it moves the player away from is dark before.</summary>
+    protected void Next(World world)
+    {
+        if (_going) return; world.Say("history", world.Hero.Eye, strength: (Stage + 1f) / Stages, what: GetType().Name.ToLowerInvariant()); if (Stage + 1 >= Stages || !Leaps(Stage + 1)) { Enter(world, Stage + 1); return; }
+        _going = true; world.Veil(() => { _going = false; Enter(world, Stage + 1); });
+    }
+    private bool _going;
+    /// <summary>Whether a stage begins somewhere else than the one before it ends.</summary>
+    protected virtual bool Leaps(int stage) => true;
     protected void Stand(World world, Vector3 at, double yaw) { world.Hero.Place(world, O + at, yaw); _eye = Tall; world.Hero.Eye = world.Hero.Feet + new Vector3(0, Tall, 0); }
 
     /// <summary>Something strikes the player and throws it back.</summary>
     protected void Harm(World world, float harm, Vector3 from, float push = 7)
     {
-        if (Down >= 0 || _hurt > 0) return; Life -= harm; _hurt = 80; var way = world.Hero.Feet - from; way.Y = 0; _knock = Scale(way, push / MathF.Max(.1f, Length(way))); world.Say("wound", world.Hero.Eye, way, harm, "hero");
+        if (Down >= 0 || _hurt > 0 || _going) return; Life -= harm; _hurt = 80; var way = world.Hero.Feet - from; way.Y = 0; _knock = Scale(way, push / MathF.Max(.1f, Length(way))); world.Say("wound", world.Hero.Eye, way, harm, "hero");
         if (Life <= 0) { Down = 0; Falls++; world.Say("fallen", world.Hero.Eye, who: "hero"); }
     }
 
     public override void Tick(World world, in PlayerCommand command)
     {
         Clock++; Since++; Rays.RemoveAll(r => Clock - r.At > 24); var hero = world.Hero;
-        if (Down >= 0) { hero.Eye -= new Vector3(0, .012f, 0); if (++Down > 50) Enter(world, Stage); return; }
+        if (Down >= 0) { hero.Eye -= new Vector3(0, .012f, 0); if (++Down == 24) world.Veil(() => Enter(world, Stage)); return; }
         _voiceBefore = _voice; _voice += Math.Clamp((Calls ? 1 : 0) - _voice, -.09f, .09f); Turn(world, command); if (_hurt > 0) _hurt--; else if (Clock - _rest > 240) Life = MathF.Min(1, Life + World.Dt / 10); if (_hurt == 79) _rest = Clock;
         Move(world, command); Weapon(world, command); Play(world);
     }

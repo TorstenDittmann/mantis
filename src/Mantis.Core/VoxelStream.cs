@@ -1,5 +1,8 @@
 namespace Mantis.Core;
 
+/// <summary>One player's window of active chunks, with inclusive radii.</summary>
+public readonly record struct VoxelWindow(VoxelChunk Center, int RadiusXZ, int RadiusY = 0);
+
 /// <summary>
 /// Stage a cuboid of chunks asynchronously, then publish the newest complete request on a tick.
 /// Call RequestAsync, TryApply and Dispose from the world's owner thread. Sources must support
@@ -11,7 +14,10 @@ public sealed class VoxelStream : IDisposable
     private readonly Func<VoxelChunk, CancellationToken, ValueTask<byte[]>> _read;
     private readonly SemaphoreSlim _slots;
     private CancellationTokenSource? _cancel;
-    private Task<Dictionary<VoxelChunk, byte[]?>>? _pending;
+    private sealed record Window(Dictionary<VoxelChunk, byte[]?> Active, Dictionary<VoxelChunk, byte[]> Warm);
+    private Task<Window>? _pending;
+    private Dictionary<VoxelChunk, byte[]> _warm = [];
+    public int PreloadedCount => _warm.Count;
     private bool _disposed;
 
     public VoxelStream(VoxelWorld world, Func<VoxelChunk, CancellationToken, ValueTask<byte[]>> read,
@@ -30,44 +36,92 @@ public sealed class VoxelStream : IDisposable
     /// pending request. Await the returned task to observe source failures or cancellation.
     /// </summary>
     public Task RequestAsync(VoxelChunk center, int radiusXZ, int radiusY = 0,
+        CancellationToken cancellationToken = default) =>
+        RequestWindowsAsync([new(center, radiusXZ, radiusY)], cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Stage the union of all windows in coordinate order. An optional horizontal margin keeps private
+    /// base bytes ready for a future request, invisible to gameplay. Both sets together must fit Capacity.
+    /// Commit with TryApply at a game-selected tick. An empty request removes all residents when applied.
+    /// </summary>
+    public Task RequestWindowsAsync(ReadOnlySpan<VoxelWindow> sources, int preload = 0,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentOutOfRangeException.ThrowIfNegative(radiusXZ);
-        ArgumentOutOfRangeException.ThrowIfNegative(radiusY);
-        double width = 2d * radiusXZ + 1;
-        if (width * width * (2d * radiusY + 1) > _world.Capacity)
-            throw new ArgumentException("The requested window exceeds world capacity.");
-        center.Validate();
-        var min = new VoxelChunk(center.X - radiusXZ, checked(center.Y - radiusY), center.Z - radiusXZ);
-        var max = new VoxelChunk(center.X + radiusXZ, checked(center.Y + radiusY), center.Z + radiusXZ);
-        min.Validate();
-        max.Validate();
+        ArgumentOutOfRangeException.ThrowIfNegative(preload);
+        // One box is already in coordinate order and contains no duplicates.
+        Dictionary<VoxelChunk, bool>? wanted = sources.Length == 1 && preload == 0 ? null : [];
+        var window = new Window([], []);
+        var missing = new List<VoxelChunk>();
+        foreach (var (center, radiusXZ, radiusY) in sources)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(radiusXZ);
+            ArgumentOutOfRangeException.ThrowIfNegative(radiusY);
+            double width = 2d * (radiusXZ + (double)preload) + 1;
+            if (width * width * (2d * radiusY + 1) > _world.Capacity)
+                throw new ArgumentException("The requested window exceeds world capacity.");
+            center.Validate();
+            int reach = radiusXZ + preload;
+            var min = new VoxelChunk(center.X - reach, checked(center.Y - radiusY), center.Z - reach);
+            var max = new VoxelChunk(center.X + reach, checked(center.Y + radiusY), center.Z + reach);
+            min.Validate();
+            max.Validate();
+            for (int z = min.Z; z <= max.Z; z++)
+                for (int y = min.Y; y <= max.Y; y++)
+                    for (int x = min.X; x <= max.X; x++)
+                    {
+                        var key = new VoxelChunk(x, y, z);
+                        if (wanted == null)
+                        {
+                            Stage(key, true);
+                            continue;
+                        }
+                        wanted[key] = Math.Abs(x - center.X) <= radiusXZ && Math.Abs(z - center.Z) <= radiusXZ
+                            || wanted.GetValueOrDefault(key);
+                        if (wanted.Count > _world.Capacity) throw new ArgumentException("The combined windows exceed world capacity.");
+                    }
+        }
 
         Cancel();
-        var window = new Dictionary<VoxelChunk, byte[]?>();
-        var missing = new List<VoxelChunk>();
-        for (int z = min.Z; z <= max.Z; z++)
-            for (int y = min.Y; y <= max.Y; y++)
-                for (int x = min.X; x <= max.X; x++)
-                {
-                    var key = new VoxelChunk(x, y, z);
-                    window.Add(key, null);
-                    if (!_world.Contains(key)) missing.Add(key);
-                }
+        if (wanted != null)
+            foreach (var key in wanted.Keys.OrderBy(c => (c.Z, c.Y, c.X))) Stage(key, wanted[key]);
         _cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _pending = PrepareAsync(window, missing, _cancel.Token);
         return _pending;
+
+        void Stage(VoxelChunk key, bool active)
+        {
+            if (active)
+            {
+                window.Active.Add(key, null);
+                if (_world.Contains(key)) return;
+                if (_warm.TryGetValue(key, out var bytes))
+                {
+                    // ApplyEdits modifies a staged buffer. Preserve the old cache if validation fails.
+                    window.Active[key] = (byte[])bytes.Clone();
+                    return;
+                }
+            }
+            else if (_warm.TryGetValue(key, out var cached))
+            {
+                window.Warm.Add(key, cached);
+                return;
+            }
+            missing.Add(key);
+        }
     }
 
-    private async Task<Dictionary<VoxelChunk, byte[]?>> PrepareAsync(
-        Dictionary<VoxelChunk, byte[]?> window, List<VoxelChunk> missing, CancellationToken token)
+    private async Task<Window> PrepareAsync(Window window, List<VoxelChunk> missing, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var data = await Task.WhenAll(missing.Select(chunk => ReadAsync(chunk, token))).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        // Publish in coordinate order, independent of I/O completion order.
-        for (int i = 0; i < missing.Count; i++) window[missing[i]] = data[i];
+        for (int i = 0; i < missing.Count; i++)
+        {
+            var key = missing[i];
+            if (window.Active.ContainsKey(key)) window.Active[key] = data[i];
+            else window.Warm.Add(key, data[i]);
+        }
         return window;
     }
 
@@ -99,7 +153,7 @@ public sealed class VoxelStream : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_pending is not { IsCompletedSuccessfully: true } || _cancel!.IsCancellationRequested)
             return false;
-        var window = _pending.Result;
+        var (window, warm) = _pending.Result;
         _pending = null;
         _cancel.Dispose();
         _cancel = null;
@@ -115,6 +169,7 @@ public sealed class VoxelStream : IDisposable
             _world.Unload(chunk);
         foreach (var (chunk, data) in window)
             if (data is not null && !_world.Contains(chunk)) _world.Publish(chunk, data);
+        _warm = warm;
         return true;
     }
 
@@ -137,6 +192,7 @@ public sealed class VoxelStream : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _warm.Clear();
         Cancel();
     }
 }

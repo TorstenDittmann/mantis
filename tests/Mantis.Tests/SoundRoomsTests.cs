@@ -62,6 +62,28 @@ public class SoundRoomsTests
     }
 
     [Fact]
+    public void ALongerLouderRouteCanStillWinAfterTheSameDoor()
+    {
+        var rooms = new SoundRooms { PortalMuffling = 1, WallMuffling = 0 };
+        for (int i = 0; i < 3; i++) rooms.AddRoom(new(4 * i, 0, -5), new(4 * i + 4, 2, 5));
+        int near = rooms.AddPortal(new(4, 1, 0), 0, 1, open: 0);
+        rooms.AddPortal(new(8, 1, 0), 1, 2);
+        var noise = new Noise(new(2, 1, 0), 40, 0);
+        var ear = new Vector3(10, 1, 0);
+        var quiet = Perception.Listen(ear, noise, rooms);
+        // Add a longer path that meets the shorter one at the last portal.
+        rooms.AddPortal(new(4, 1, 3), 1, 0);
+        var around = Perception.Listen(ear, noise, rooms);
+        Assert.True(around.Loudness > quiet.Loudness);
+        Assert.Equal(MathF.Sqrt(13) + 7, around.Distance, 4);
+        Assert.Equal(2, around.Portals);
+        rooms.SetOpen(near, 1);
+        Assert.Equal(8, Perception.Listen(ear, noise, rooms).Distance);
+        rooms.SetOpen(near, 0);
+        Assert.Equal(around, Perception.Listen(ear, noise, rooms));
+    }
+
+    [Fact]
     public void WithoutADoorSoundPassesTheWalls()
     {
         var rooms = new SoundRooms();

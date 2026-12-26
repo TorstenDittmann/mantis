@@ -12,14 +12,14 @@ internal static class MillHousePicture
     private static float Dice(int k) => Maker.Dice(k, 611);
     private static readonly House[] Things_ =
     [
-        new("miller-broom", (m, _, _) => Things.Broom(m), 1), new("miller-tub", (m, _, _) => Things.Tub(m, .23f, .27f, true, .55f), 1),
+        new("miller-broom", (m, _, _) => { m.Spare = true; Things.Broom(m); }, 1) { Plain = 6 }, new("miller-tub", (m, _, _) => Things.Tub(m, .23f, .27f, true, .55f), 1) { Plain = 6 },
         // A stool that somebody has made in an hour and used for twenty years.
         new("miller-stool", (m, _, _) =>
         {
             for (int i = 0; i < 2; i++) m.Timber(Looks.Rubbed, new(-.21f, .30f, -.07f + i * .142f), new(.21f, .305f, -.07f + i * .142f), .138f, .032f, Vector3.UnitZ, new Vector3(.92f, .82f, .70f) * (1 - .12f * i), .006f);
             foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Cedar, new(s * .165f, 0, 0), new(s * .150f, .287f, 0), .24f, .030f, Vector3.UnitZ, new(.80f, .72f, .62f), .004f); } m.Timber(Looks.Cedar, new(-.19f, .12f, 0), new(.19f, .125f, 0), .055f, .024f, Vector3.UnitY, new(.74f, .66f, .57f), .003f);
         }, 1),
-        new("miller-basket", (m, _, _) => Things.Basket(m, .22f, .20f), 1)
+        new("miller-basket", (m, _, _) => { m.Spare = true; Things.Basket(m, .22f, .20f); }, 1) { Plain = 6 }
     ];
     // Six boards, a rail behind them, and a hollow where the hand pulls.
     private static readonly House Board = new("miller-shutter", (m, _, _) =>
@@ -39,15 +39,15 @@ internal static class MillHousePicture
     private static readonly House Slide = new("otter-slide", (m, fine, _) =>
     {
         var o = Land(MillersDaughter.Slide); var down = Vector2.Normalize(-MillersDaughter.Slide); var side = new Vector2(-down.Y, down.X); Vector3 At(float along, float across, float up) => Land(MillersDaughter.Slide + down * (along + .10f * Sin(along * 1.7f)) + side * across, up) - o;
-        m.Sheet(Looks.Loam, (u, v) => { float a = (v - .22f) * 4.6f, c = (u - .5f) * 1.7f, ends = Smooth(0, .12f, v) * (1 - Smooth(.90f, 1, v)), lip = Exp(-Pow((Abs(c) - .27f) / .12f, 2)) * (.034f + .022f * Maker.Wave(a * 2.2f, Sign(c), 621)), bed = Exp(-Pow(c / .17f, 4)); return At(a, c, .012f + (lip - .008f * bed) * ends - .03f * (1 - ends) - .060f * Smooth(.36f, .72f, Abs(c) + .10f * Maker.Wave(a * 2.3f, Sign(c), 633) + .07f * Maker.Wave(a * 9, c * 6, 634))); }, 60, 130, Vector3.UnitY, (u, v) => new(u * 1.7f, v * 4.6f), (u, v) => { float c = Abs(u - .5f) * 1.7f, bed = Exp(-Pow(c / .19f, 4)), dry = Smooth(.30f, .62f, c); return new(.62f - .24f * bed + .62f * dry, .56f - .22f * bed + .52f * dry, .48f - .19f * bed + .38f * dry, 1 - .95f * bed); });
+        m.Sheet(Looks.Loam, (u, v) => { float a = (v - .22f) * 4.6f, c = (u - .5f) * 1.7f, ends = Smooth(0, .12f, v) * (1 - Smooth(.90f, 1, v)), lip = Exp(-Pow((Abs(c) - .27f) / .12f, 2)) * (.034f + .022f * Maker.Wave(a * 2.2f, Sign(c), 621)), bed = Exp(-Pow(c / .17f, 4)); return At(a, c, .012f + (lip - .008f * bed) * ends - .03f * (1 - ends) - .060f * Smooth(.36f, .72f, Abs(c) + .10f * Maker.Wave(a * 2.3f, Sign(c), 633) + .07f * Maker.Wave(a * 9, c * 6, 634))); }, 34, 40, Vector3.UnitY, (u, v) => new(u * 1.7f, v * 4.6f), (u, v) => { float c = Abs(u - .5f) * 1.7f, bed = Exp(-Pow(c / .19f, 4)), dry = Smooth(.30f, .62f, c); return new(.62f - .24f * bed + .62f * dry, .56f - .22f * bed + .52f * dry, .48f - .19f * bed + .38f * dry, 1 - .95f * bed); });
         // The wet bed itself, a skin of water over clay.
-        m.Sheet(Looks.Water, (u, v) => { float a = (v - .19f) * 4.3f; return At(a, (u - .5f) * .25f * Sin(PI * Math.Clamp(v, .05f, .97f)), .0095f + .004f * Sin(a * 9 + u * 5)); }, 10, 40, Vector3.UnitY, (_, _) => default, (_, _) => new(1.3f, 1.2f, 1.0f, 1));
+        m.Sheet(Looks.Water, (u, v) => { float a = (v - .19f) * 4.3f; return At(a, (u - .5f) * .25f * Sin(PI * Math.Clamp(v, .05f, .97f)), .0125f + .004f * Sin(a * 9 + u * 5)); }, 6, 30, Vector3.UnitY, (_, _) => default, (_, _) => new(1.3f, 1.2f, 1.0f, 1));
         for (int i = 0; i < 30; i++) { float a = -.85f + 3.6f * Dice(i + 10), c = (Dice(i + 60) - .5f) * .52f; var p = At(a, c, .020f + (Abs(c) > .17f ? .035f : 0)); float turn = Dice(i + 110) * Tau, s = .0045f + .004f * Dice(i + 160); fine.Turned(Looks.Celadon, p, [new(0, 0), new(s, .0004f), new(s * .8f, .0014f), new(0, .0018f)], new Vector3(.95f, 1.0f, 1.05f), 8, Quaternion.CreateFromYawPitchRoll(turn, .35f * (Dice(i + 210) - .5f), .35f)); }
         // The tail that it did not want.
         Things.Put(fine, At(-1.05f, .36f, .018f), 1.9f, Watermill.Fish, 0, 0, .8f);
         // Webs between short toes, beside the trough, and only on the way up.
         for (int i = 0; i < 6; i++) { float a = 1.0f - i * .34f, c = (i % 2 == 0 ? .40f : .47f); for (int k = 0; k < 5; k++) { float q = (k - 2) * .42f; var toe = At(a - .030f * Cos(q), c + .034f * Sin(q), .013f); fine.Turned(Looks.Dark, toe, [new(0, .002f), new(.0085f, .0015f), new(.0095f, 0)], new(1.7f, 1.6f, 1.4f), 7); } fine.Turned(Looks.Dark, At(a + .012f, c, .012f), [new(0, .002f), new(.019f, .0015f), new(.021f, 0)], new(1.7f, 1.6f, 1.4f), 9); }
-    }, 2.4f);
+    }, 2.4f) { Throws = false };
     /// <summary>An arrow in the mud. It did not get here through the air: it fell off something, and its point is bent like a finger.</summary>
     private static readonly House Shaft = new("bent-arrow", (m, fine, _) =>
     {

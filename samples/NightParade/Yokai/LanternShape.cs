@@ -19,6 +19,9 @@ internal static class LanternLook
     public static SkinnedModel Model => field ??= LanternBody.Build(Skin);
     /// <summary>The same lantern as it was sold.</summary>
     public static SkinnedModel Plain => field ??= LanternBody.Build(Skin, false);
+    /// <summary>Both again for six metres and more, and for every shadow.</summary>
+    public static SkinnedModel ModelFar => field ??= LanternBody.Build(Skin, true, true);
+    public static SkinnedModel PlainFar => field ??= LanternBody.Build(Skin, false, true);
     /// <summary>What it has for a tongue.</summary>
     public static SkinnedModel Lick => field ??= LanternBody.Fire(Fire);
     /// <summary>A flame seen from anywhere: one card that turns to the eye. One unit high, its root at 0.</summary>
@@ -30,7 +33,7 @@ internal sealed class LanternShape
 {
     /// <summary>The layer of a lantern whose light somebody else hangs in it. That light must leave this layer out, or it burns the paper white from a hand's breadth away.</summary>
     public const int Own = 1 << 6;
-    private readonly Joint[] _bones = (Joint[])Rest.Clone(); private SkinPose? _pose, _plain, _lick; private float _size = 1; private Vector3 _about; private Vector3 Sized(Vector3 p) => _about + (p - _about) * _size;
+    private readonly Joint[] _bones = (Joint[])Rest.Clone(); private SkinPose? _pose, _plain, _lick; private SkinPose?[] _far = new SkinPose?[2]; private float _size = 1; private Vector3 _about; private Vector3 Sized(Vector3 p) => _about + (p - _about) * _size;
 
     private void Put(int bone, in LanternJoints.Frame f, float wide = 1, float high = 1)
     {
@@ -60,7 +63,8 @@ internal sealed class LanternShape
             var gaze = new LanternJoints.Frame { At = at - back * .010f, Right = right, Up = Vector3.Cross(back, right) }; float glow = .55f + .45f * j.Awake; Put(Eye + s, gaze, glow, glow);
         }
         // Without a light of its own it throws no shadow, or it would shut in the light that the caller hangs in it.
-        var pose = plain ? _plain ??= LanternLook.Plain.CreatePose(SkinningMode.Gpu) : _pose ??= LanternLook.Model.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(light ? j.Flame : j.Flame * bright, j.ShadeTurn, j.Shade + 2 * MathF.Round(j.Reach * 100), j.Awake + 2 * MathF.Round(own * 100)), light ? RenderPass.Both : RenderPass.Color, light ? 1 : Own);
+        var far = _far[plain ? 1 : 0] ??= (plain ? LanternLook.PlainFar : LanternLook.ModelFar).CreatePose(SkinningMode.Gpu); bool close = Vector3.DistanceSquared(canvas.Eye, j.Fire) < 36; Vector4 state = new(light ? j.Flame : j.Flame * bright, j.ShadeTurn, j.Shade + 2 * MathF.Round(j.Reach * 100), j.Awake + 2 * MathF.Round(own * 100)); if (light || !close) { far.SetLocal(_bones); far.AddTo(scene, Matrix4x4.Identity, state, !light ? RenderPass.Color : close ? RenderPass.Shadow : RenderPass.Both, light ? 1 : Own); }
+        if (close) { var pose = plain ? _plain ??= LanternLook.Plain.CreatePose(SkinningMode.Gpu) : _pose ??= LanternLook.Model.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, state, RenderPass.Color, light ? 1 : Own); }
         if (j.Flame < .03f) return;
         if (!plain && j.Tongue[0].Wide > .59f) { _lick ??= LanternLook.Lick.CreatePose(SkinningMode.Gpu); _lick.SetLocal(_bones); _lick.AddTo(scene, Matrix4x4.Identity, new(j.Flame, 10 + own, 0, 0), RenderPass.Transparent); }
         var root = Sized(j.Fire - j.Hoop[0].Up * .034f); var to = canvas.Eye - root; to.Y = 0; to = Vector3.Normalize(to); var side = Vector3.Cross(Vector3.UnitY, to); float tall = (.055f + .060f * Sqrt(j.Flame)) * size, wide = tall * .62f; var rise = Vector3.Normalize(Vector3.UnitY + (j.Fire - (before.Fire + (now.Fire - before.Fire) * (canvas.Blend + 3))) * 4);

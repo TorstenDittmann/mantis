@@ -109,7 +109,7 @@ internal sealed class Coldfire
     {
         for (int i = 0; i < 5; i++) { float a = i * MathF.Tau / 5 + .3f * Maker.Dice(i, 731), l = .40f + .16f * Maker.Dice(i, 732), up = .30f + .06f * Maker.Dice(i, 733); var out_ = new Vector3(MathF.Cos(a), 0, MathF.Sin(a)); m.Log(Looks.Cedar, out_ * l + new Vector3(0, .015f, 0), out_ * -.07f + new Vector3(0, up, 0), .030f + .010f * Maker.Dice(i, 734), .020f, new(.02f * Maker.Dice(i, 735), .01f, 0), new Vector3(.75f, .66f, .56f), .06f, 14); }
         for (int i = 0; i < 7; i++) { float a = i * 2.4f, l = .20f + .28f * Maker.Dice(i, 736); var from = new Vector3(MathF.Cos(a) * l, .012f, MathF.Sin(a) * l); m.Stalk(Looks.Cedar, from, from + new Vector3(MathF.Cos(a + 1.9f), .10f, MathF.Sin(a + 1.9f)) * .22f, .008f, new Vector3(.6f, .5f, .4f), new(0, .01f, 0)); }
-    }, 1) { Plain = 14 };
+    }, 1f) { Casts = 0b0011, Plain = 14 };
     private static ParticleEmitter? _flames;
 
     public static void Draw(ProjectGame w, Canvas canvas)

@@ -26,6 +26,7 @@
 #:include Under.cs
 #:include Bast.cs
 #:include Boats.cs
+#:include Narrows.cs
 #:include Nurse.cs
 #:include Dog.cs
 #:include Tanuki.cs
@@ -46,7 +47,7 @@ string here = Path.GetDirectoryName(Here())!, folder = Path.Combine(here, "made"
 Tapes.Folder = args[0];
 // forge.cs FOLDER voices TAKES: only what people say, from the takes that were chosen in voices/.
 if (args.Length > 2 && args[1] == "voices") { Directory.CreateDirectory(Path.Combine(here, "said")); var said = new Book(Path.Combine(here, "said"), []); Said.Make(said, args[2], Path.Combine(here, "voices", "script.json")); said.Run(); args = [args[0], "voices"]; }
-var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Mill.Make(book); Coast.Make(book); Yuki.Make(book); Under.Make(book); Bast.Make(book); Silk.Make(book); Temple.Make(book); Nozuchi.Make(book); Roads.Make(book); Hollow.Make(book); Armour.Make(book); Thaw.Make(book); Boats.Make(book); Nurse.Make(book); Dog.Make(book); Tanuki.Make(book); Child.Make(book); Lid.Make(book); Monkeys.Make(book); Meadow.Make(book); Bow.Make(book); Bells.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Mill.Make(book); Coast.Make(book); Yuki.Make(book); Under.Make(book); Bast.Make(book); Silk.Make(book); Temple.Make(book); Nozuchi.Make(book); Roads.Make(book); Hollow.Make(book); Armour.Make(book); Thaw.Make(book); Boats.Make(book); Narrows.Make(book); Nurse.Make(book); Dog.Make(book); Tanuki.Make(book); Child.Make(book); Lid.Make(book); Monkeys.Make(book); Meadow.Make(book); Bow.Make(book); Bells.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 if (args.Length == 1) foreach (string old in Directory.GetFiles(folder, "*.ogg")) if (!book.Lines.ContainsKey(Path.GetFileNameWithoutExtension(old))) File.Delete(old);
 // What lasts longer than a second and a half is decoded while it plays. Otherwise a sentence that one hears once could stop the picture for a moment, and stay in memory until the end.
 static double Lasts(string file) { var all = File.ReadAllBytes(file); int last = all.AsSpan().LastIndexOf("OggS"u8), head = all.AsSpan().IndexOf("\u0001vorbis"u8); return BitConverter.ToInt64(all, last + 6) / (double)BitConverter.ToInt32(all, head + 12); }

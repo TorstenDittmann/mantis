@@ -2,6 +2,7 @@ export const scenes = [
   {
     slug: "oathbreaker",
     name: "Oathbreaker",
+    clip: "castle",
     poster: "images/oathbreaker.webp",
     alt: "Radu spreads his cloak like red wings under a stained glass rose window",
     feature: "Sword fighting game",
@@ -21,6 +22,7 @@ export const scenes = [
   {
     slug: "spanbreaker",
     name: "Spanbreaker",
+    clip: "race",
     poster: "images/spanbreaker.webp",
     alt: "A red motorcycle rides at a giant mechanical mantis that stands over a broken bridge",
     feature: "Motorcycle racing game",
@@ -47,6 +49,8 @@ export const scenes = [
   {
     slug: "armor",
     name: "First Light",
+    clip: "Cloth",
+    alt: "The knight looks out over the falls at sunrise",
     poster: "public/first-light.jpg",
     feature: "Armor, cloth and waterfalls",
     description:
@@ -55,13 +59,17 @@ export const scenes = [
   {
     slug: "pelagic",
     name: "Pelagic",
+    clip: "Pelagic",
+    alt: "A manta ray glides over the reef",
     poster: "images/Pelagic.webp",
     feature: "Skeletal animation",
-    description: "Blend two swim cycles on a skinned manta ray.",
+    description: "A reef manta glides over the coral, blending two swim cycles as it turns.",
   },
   {
     slug: "ornithopter",
     name: "Ornithopter",
+    clip: "Ornithopter",
+    alt: "A clockwork dragonfly with brass joints and enamel wings",
     poster: "images/Ornithopter.webp",
     feature: "Image-based lighting",
     description: "A rotating HDR environment lights polished brass and enamel.",
@@ -69,6 +77,7 @@ export const scenes = [
   {
     slug: "clerestory",
     name: "Clerestory",
+    alt: "Sunlight falls through the rose window into a library aisle",
     poster: "images/Clerestory.webp",
     feature: "HDR exposure",
     description: "Watch tone mapping preserve detail as exposure changes.",

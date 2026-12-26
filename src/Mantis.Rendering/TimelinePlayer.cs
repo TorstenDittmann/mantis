@@ -31,6 +31,7 @@ public readonly record struct TimelinePosition(int Tick, int Delivered, int Targ
 public sealed class TimelinePlayer
 {
     private readonly List<TimelineCue> _cues = [];
+    private int _nextCue;
     private int _tick, _previous, _delivered = -1, _target = -1;
     // Under a slowed clock the shown moment trails the tick by less than one.
     private double _lag, _previousLag;
@@ -74,6 +75,7 @@ public sealed class TimelinePlayer
         Timeline = timeline;
         Jumps++;
         _tick = _previous = _delivered = _target = -1;
+        _nextCue = 0;
         Playing = true;
         Paused = Ended = _jumped = false;
         _handover = true;
@@ -154,11 +156,14 @@ public sealed class TimelinePlayer
             if (_tick == _previous) return;
         }
 
-        foreach (var cue in Timeline!.CueSpan)
+        // Advancing or skipping visits only newly reached cues. Landing on the same tick or going
+        // back can replay cosmetic cues there, even if gameplay already reached a later tick.
+        if (_jumped && _tick <= _previous) _nextCue = Timeline!.FirstCueAfter(_tick - 1);
+        var cues = Timeline!.CueSpan;
+        while (_nextCue < cues.Length && cues[_nextCue].Tick <= _tick)
         {
-            if (cue.Tick > _tick) break;
-            // A cosmetic cue plays each time playback lands on it. The others arrive once, however far a jump went.
-            if (cue.Cosmetic && _jumped ? cue.Tick == _tick : cue.Tick > (cue.Cosmetic ? _previous : _delivered)) _cues.Add(cue);
+            var cue = cues[_nextCue++];
+            if (cue.Cosmetic ? !_jumped || cue.Tick == _tick : cue.Tick > _delivered) _cues.Add(cue);
         }
         _delivered = Math.Max(_delivered, _tick);
         if (_tick < Timeline.Length) return;
@@ -229,6 +234,7 @@ public sealed class TimelinePlayer
             throw new ArgumentOutOfRangeException(nameof(position), $"{position} does not fit a timeline of {length} ticks.");
         Timeline = timeline;
         (_tick, _delivered, _target, Paused) = position;
+        _nextCue = timeline.FirstCueAfter(_tick);
         _previous = _tick;
         _previousLag = _lag = position.Lag;
         Playing = _tick < length;

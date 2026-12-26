@@ -9,6 +9,52 @@ public class UiTests
     private static readonly Lazy<Typeface> Face = new(() => new Typeface(FontTests.Load("NotoSans-Regular.ttf"), FontTests.Load("NotoSansSC-Regular.otf")));
     private static UiTheme Theme => new(new TextStyle(Face.Value, 16));
 
+    private sealed class Cell : UiElement
+    {
+        public int Count;
+        protected override Vector2 MeasureContent(Vector2 available)
+        {
+            Count++;
+            return new(10, 20);
+        }
+    }
+
+    [Fact]
+    public void CachedInventoryRemeasuresOnlyChangedBranchesAndKeepsFocusAndHitsAfterResize()
+    {
+        var cell = new Cell();
+        var button = new Button("Pick");
+        var column = new Column(button, cell) { Anchor = UiAnchor.Center };
+        var screen = new UiScreen(Theme, new Box(column)) { CacheMeasurements = true };
+        screen.Update(Keys(), 400, 300);
+        var narrow = button.Bounds;
+        button.Text = "Pick all nearby items";
+        screen.Update(Keys(), 400, 300);
+        Assert.True(button.Bounds.Width > narrow.Width);
+        Assert.Equal(1, cell.Count);
+        cell.InvalidateMeasure();
+        screen.Update(Keys(), 400, 300);
+        Assert.Equal(2, cell.Count);
+        column.Add(new Label("Inventory"));
+        screen.Update(Keys(), 700, 400);
+        Assert.Equal(3, cell.Count);
+        var bounds = button.Bounds;
+        Click(screen, Center(button));
+        Assert.Same(button, screen.Focused);
+        Assert.Equal(1, button.Clicks);
+        screen.Theme = Theme with { Spacing = 12 };
+        cell.Visible = false;
+        screen.Update(Keys(), 700, 400);
+        Assert.NotEqual(bounds, button.Bounds);
+        cell.Visible = true;
+        screen.Update(Keys(), 700, 400);
+        Assert.Equal(4, cell.Count);
+        var cached = screen.Root.Descendants().Select(e => e.Bounds).ToArray();
+        screen.CacheMeasurements = false;
+        screen.Update(Keys(), 700, 400);
+        Assert.Equal(cached, screen.Root.Descendants().Select(e => e.Bounds));
+    }
+
     private static UiInput Keys(params UiKey[] keys)
     {
         var input = new UiInput { DeltaTime = 1 / 60f };
@@ -24,6 +70,27 @@ public class UiTests
     }
 
     private static Vector2 Center(UiElement e) => new(e.Bounds.X + e.Bounds.Width / 2, e.Bounds.Y + e.Bounds.Height / 2);
+
+    [Fact]
+    public void CachedGridRepacksAfterHidingRemovingAndResizingRows()
+    {
+        var a = new Box { Height = 30 };
+        var b = new Box { Height = 15 };
+        var c = new Box { Height = 20 };
+        var grid = new Grid(2, a, b, c) { Spacing = 2 };
+        var screen = new UiScreen(Theme, grid) { CacheMeasurements = true };
+        screen.Update(Keys(), 300, 200);
+        Assert.Equal(52, grid.DesiredSize.Y);
+        a.Visible = false;
+        screen.Update(Keys(), 300, 200);
+        Assert.Equal(20, grid.DesiredSize.Y);
+        Assert.Equal(151, c.Bounds.X);
+        grid.Remove(b);
+        c.Height = 11;
+        screen.Update(Keys(), 300, 200);
+        Assert.Equal(11, grid.DesiredSize.Y);
+        Assert.Equal(0, c.Bounds.X);
+    }
 
     [Fact]
     public void ContainersSizeToContentAndAnchorsPlaceInTheWindow()

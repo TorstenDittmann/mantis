@@ -109,13 +109,18 @@ Every shape takes a position and a rotation in its body, and a density. A `Trian
 
 ### Ask the world
 
+For several contacts within a tick, `ProjectileStep.Sweep(world, shape, position, velocity)` reflects the velocity after each impact and spends only the remaining time. Supply `respond` to choose an outgoing velocity from the hit material or return zero to stop. A fixed orientation, `maxImpacts` and a repeated zero-progress guard bound the sweep. The result carries the final position, velocity, remaining seconds and impact count.
+
 ```csharp
+bool clear = !world.TestRay(eye, target, new() { Except = player });
+bool blocked = world.TestShape(RigidShape.Sphere(.2f), start, end);
 if (world.CastRay(eye, eye + look * 50, out var hit)) Spark(hit.Point, hit.Normal, hit.Body);
 bool fits = !world.Overlaps(RigidShape.Capsule(.5f, .3f), standing);
 var near = new List<int>();
 world.Overlap(RigidShape.Sphere(4), blast, near, filter: new() { Static = false });
 ```
 
+- `TestRay` and `TestShape` give the same yes or no as `CastRay` and `CastShape`. Use them for line of sight or clearance. They can stop at any hit and skip sorting candidates. To see a target whose own body would block the ray, exclude it with the filter or use `CastRay` and check the body it found.
 - `CastRay` finds the first surface between two points. `CastRayAll` finds the first surface of every body on the way.
 - `CastShape` and `CastShapeAll` move a sphere, capsule, cylinder or hull in a straight line, without turning it, and report where it first touches something. `Fraction` says how far it gets. A shape that already touches a surface can slide along it or leave it. One that starts deep inside reports fraction zero.
 - `Overlap` lists the bodies that a shape reaches into, and `Overlaps` says whether there is one. Touching is not overlapping: shapes count once they are `RigidWorld.LinearSlop` (0.005) deep.

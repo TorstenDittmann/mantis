@@ -8,7 +8,7 @@ namespace MantisProject;
 
 // A pile of boxes that a player pushes. Hold Use to go back, press Vault for a slow replay and hold Pause to stand still.
 // The state carries digests of a scripted run with rewinds, so a recording compares them between runtimes.
-public sealed class ProjectGame(bool scripted) : CommandGame, IRewindableGame
+public sealed class ProjectGame(bool scripted) : CommandGame, IDeltaRewindGame
 {
     private static readonly SoundClip Bell = new([.. Enumerable.Range(0, 24_000).Select(i => .3f - i / 100_000f)]);
     private static readonly SoundClip Bed = new([.. Enumerable.Range(0, 96_000).Select(i => .1f)]);
@@ -27,7 +27,7 @@ public sealed class ProjectGame(bool scripted) : CommandGame, IRewindableGame
     private SeededRandom _dice = null!;
     private ParticleEmitter _trail = null!;
     private readonly GhostRecorder _ghost = new();
-    private int _score;
+    private int _score, _deltaRestores;
 
     public static PlayerCommand Input(int tick, int variant)
     {
@@ -83,6 +83,16 @@ public sealed class ProjectGame(bool scripted) : CommandGame, IRewindableGame
         return stream.ToArray();
     }
 
+    public byte[]? CaptureDelta(ReadOnlySpan<byte> basis) => CheckpointDelta.Encode(basis, CaptureCheckpoint());
+
+    public void RestoreDelta(ReadOnlySpan<byte> basis, ReadOnlySpan<byte> changes)
+    {
+        byte[] restored = new byte[basis.Length];
+        CheckpointDelta.Apply(basis, changes, restored);
+        RestoreCheckpoint(restored);
+        _deltaRestores++;
+    }
+
     public void RestoreCheckpoint(ReadOnlySpan<byte> data)
     {
         _dice.State = BitConverter.ToUInt64(data);
@@ -126,6 +136,7 @@ public sealed class ProjectGame(bool scripted) : CommandGame, IRewindableGame
             new GameSession(fresh, 7, commands: new(inputs)).Seek(game.Tick);
             result[$"round{round}"] = $"{game.Tick} {game.Digest()} {fresh.Digest() == game.Digest()} {session.RewindBytes}";
         }
+        if (game._deltaRestores == 0) throw new Exception("The script did not restore a delta.");
         return result;
     }
 }

@@ -4,7 +4,8 @@
   import { pages, project } from "#lib/pages.ts";
   import Code from "#lib/site/Code.svelte";
   import Cta from "#lib/site/Cta.svelte";
-  import { footage, inView, picture } from "#lib/site/media.ts";
+  import { footage, picture } from "#lib/site/media.ts";
+  import { watchVisibility } from "#lib/visibility.ts";
 
   // Footage under the headline. Each entry is a clip, its poster and the sample it shows.
   const reel = [
@@ -33,21 +34,32 @@
     "wilderness",
   ].map((id) => G[id]);
 
-  // The two films play in full, the others for nine seconds.
-  const lengths: Record<string, number> = { tornado: 28300, castle: 15000 };
-
   let shown = $state(0);
   let chosen = $state(false);
   const now = $derived(reel[shown]);
-  // The reel moves on by itself until the visitor picks a clip.
+  let video = $state<HTMLVideoElement>();
+  let visible = $state(false);
+  let enabled = $state(false);
+  let reduced = $state<boolean>();
+  function observe(node: HTMLElement) {
+    return watchVisibility(node, (inView, calm) => {
+      visible = inView;
+      if (reduced !== calm) enabled = !calm;
+      reduced = calm;
+    }, 0.15);
+  }
+  // Advance on footage actually seen. Loading, pausing and scrolling away cost no time.
+  function next() {
+    if (!chosen && visible && enabled) shown = (shown + 1) % reel.length;
+  }
   $effect(() => {
-    if (chosen || matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    const timer = setTimeout(
-      () => (shown = (shown + 1) % reel.length),
-      lengths[now.clip] ?? 9000,
-    );
-    return () => clearTimeout(timer);
+    const current = video;
+    if (!current || !visible || !enabled) return;
+    if (!current.src) current.src = footage(now.clip, current);
+    current.play().catch(() => {
+      if (video === current && visible) enabled = false;
+    });
+    return () => current.pause();
   });
 </script>
 
@@ -66,16 +78,31 @@
       <a class="btn ghost" href={REPO}>View on GitHub</a>
     </div>
     <div class="reel">
-      <div class="scr">
-        <video
-          {@attach inView(footage(now.clip))}
-          poster={picture(now.poster)}
-          muted
-          loop
-          playsinline
-          aria-label="Footage from games made with Mantis"
-        ></video>
+      <div class="scr" {@attach observe}>
+        {#key now.clip}
+          <video
+            bind:this={video}
+            poster={picture(now.poster)}
+            muted
+            loop={chosen}
+            playsinline
+            preload="none"
+            aria-label={now.work.name}
+            onended={next}
+            ontimeupdate={(event) => {
+              if (now.clip !== "tornado" && now.clip !== "castle" && event.currentTarget.currentTime >= 9) next();
+            }}
+          ></video>
+        {/key}
         <a class="cap" href="showcase.html#{now.work.id}">{now.work.name}</a>
+        <button
+          type="button"
+          class="reel-toggle"
+          aria-label={enabled ? "Pause reel" : "Play reel"}
+          onclick={() => (enabled = !enabled)}
+        >
+          <svg aria-hidden="true"><use href={enabled ? "#pause" : "#play"} /></svg>
+        </button>
       </div>
       <div class="tabs" role="group" aria-label="Footage">
         {#each reel as entry, i (entry.clip)}

@@ -20,9 +20,9 @@ internal sealed partial class Workshop
     {
         var work = new Lathe();
         const int stations = 12, ribs = 6;
-        var cool = Dye(fore ? 0x064569 : 0x272668);
-        var pale = Dye(fore ? 0x63efde : 0x56bbec);
-        var edge = Dye(fore ? 0x1755a2 : 0x802c88);
+        var cool = Dye(fore ? 0x013153 : 0x1b1c63);
+        var pale = Dye(fore ? 0x55ffe0 : 0x70c6ff);
+        var edge = Dye(fore ? 0x1344b7 : 0xa22c87);
 
         // The transverse veins alternate in inclination. Their shared parametric
         // paths also define the edges of the slightly convex cloisonné panels.

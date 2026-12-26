@@ -11,7 +11,7 @@ namespace MantisProject.Great;
 /// </summary>
 internal static class NurseBones
 {
-    public const float Size = 1.48f, Grip = 1.30f, Belt = .985f, SleevePiece = .125f, HemPiece = .305f;
+    public const float Size = 1.48f, Grip = 1.62f, HeadSize = 1.20f, Belt = .985f, SleevePiece = .125f, HemPiece = .305f;
     public static readonly Vector3 Top = new(0, 1.300f, .030f), Head = new(0, 1.470f, -.030f);
     public static readonly Vector3 Shoulder = new(.150f, 1.282f, .012f), Elbow = Shoulder + Vector3.Normalize(new(.30f, -.94f, .08f)) * .345f, Wrist = Elbow + Vector3.Normalize(new(.16f, -.95f, -.24f)) * .335f;
     public static readonly Vector3 Hip = new(.080f, .885f, .045f), Knee = new(.095f, .490f, -.010f), Ankle = new(.100f, .085f, .045f);

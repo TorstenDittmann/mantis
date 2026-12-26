@@ -11,7 +11,7 @@ namespace MantisProject.Skies;
 internal sealed class Hearths
 {
     private const int Puffs = 16; private const float Life = 64;
-    private readonly PuffField _smoke = new(480, new PuffStyle { Erosion = .35f, Translucency = .45f, Billows = 1.1f });
+    private readonly PuffField _smoke = new(480, new PuffStyle { Erosion = .35f, Translucency = .45f, Billows = 1.1f, Strokes = 1 });
     private readonly Dictionary<string, Vector3[]> _roofs = [];
 
     // Smoke leaves at the top of tall things, some way apart.

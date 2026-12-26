@@ -30,6 +30,9 @@ public readonly record struct Sighting(SightResult Result, float Distance, float
     public bool Seen => Result == SightResult.Seen;
 }
 
+/// <summary>A point to aim at or interact with. Give each candidate a unique, stable game ID.</summary>
+public readonly record struct FocusTarget(int Id, Vector3 Position);
+
 /// <summary>A sound made at a tick. Radius is the distance in metres at which it fades to silence in the open.</summary>
 public readonly record struct Noise(Vector3 Position, float Radius, int Tick);
 
@@ -50,7 +53,7 @@ public readonly record struct Hearing(bool Heard, float Distance, float Loudness
 }
 
 /// <summary>
-/// Deterministic sight and hearing against axis-aligned boxes, for game AI inside a fixed tick.
+/// Deterministic sight, targeting and hearing for game AI inside a fixed tick.
 /// These checks only read their arguments, so a replay reproduces every observation.
 /// </summary>
 public static partial class Perception
@@ -62,12 +65,14 @@ public static partial class Perception
     public static Sighting Look(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target,
         ReadOnlySpan<PhysicsBox> occluders)
     {
-        var sighting = Check(eye, forward, cone, target, occluders);
+        var sighting = InCone(eye, forward, cone, target);
+        if (sighting.Seen && Raycast(eye, target, occluders, out int index, out float fraction))
+            sighting = new(SightResult.Occluded, sighting.Distance, sighting.Angle, index, eye + (target - eye) * fraction);
         Observer?.Looked(eye, forward, cone, target, sighting);
         return sighting;
     }
 
-    private static Sighting Check(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target, ReadOnlySpan<PhysicsBox> occluders)
+    private static Sighting InCone(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target)
     {
         if (!Physics3D.Finite(eye) || !Physics3D.Finite(target) || !Physics3D.Finite(forward) || forward == Vector3.Zero)
             throw new ArgumentException("Expected a finite eye, target and non-zero forward direction.");
@@ -76,9 +81,45 @@ public static partial class Perception
         float angle = distance == 0 ? 0 : RigidMath.Atan2(RigidMath.Length(RigidMath.Cross(offset, forward)), RigidMath.Dot(offset, forward));
         if (distance > cone.Range) return new(SightResult.OutOfRange, distance, angle, -1, default);
         if (angle > cone.HalfAngle) return new(SightResult.OutsideView, distance, angle, -1, default);
-        if (Raycast(eye, target, occluders, out int index, out float fraction))
-            return new(SightResult.Occluded, distance, angle, index, eye + offset * fraction);
         return new(SightResult.Seen, distance, angle, -1, default);
+    }
+
+    /// <summary>
+    /// Choose the visible target closest to the center of the view, then the nearest, then the lowest ID.
+    /// Returns null when no target is visible. Boxes containing either end are ignored as in <see cref="Look"/>.
+    /// </summary>
+    public static FocusTarget? Focus(Vector3 eye, Vector3 forward, SightCone cone, ReadOnlySpan<FocusTarget> candidates,
+        ReadOnlySpan<PhysicsBox> occluders = default) =>
+        Choose(eye, forward, cone, candidates, occluders, null, null);
+
+    /// <summary>
+    /// Choose by angle, distance and ID, testing visibility against the current rigid world.
+    /// Set the filter to the layers that block sight, leaving out the targets' own colliders.
+    /// </summary>
+    public static FocusTarget? Focus(Vector3 eye, Vector3 forward, SightCone cone, ReadOnlySpan<FocusTarget> candidates,
+        RigidWorld world, RigidFilter? blockers = null)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        return Choose(eye, forward, cone, candidates, default, world, blockers);
+    }
+
+    private static FocusTarget? Choose(Vector3 eye, Vector3 forward, SightCone cone, ReadOnlySpan<FocusTarget> candidates,
+        ReadOnlySpan<PhysicsBox> occluders, RigidWorld? world, RigidFilter? blockers)
+    {
+        FocusTarget? best = null;
+        (float Angle, float Distance, int Id) rank = default;
+        foreach (var target in candidates)
+        {
+            var sight = InCone(eye, forward, cone, target.Position);
+            var key = (sight.Angle, sight.Distance, target.Id);
+            // Only a candidate that can replace the best visible one needs a line-of-sight test.
+            if (!sight.Seen || (best.HasValue && key.CompareTo(rank) >= 0)) continue;
+            if (world != null ? world.TestRay(eye, target.Position, blockers) : Raycast(eye, target.Position, occluders, out _, out _))
+                continue;
+            best = target;
+            rank = key;
+        }
+        return best;
     }
 
     /// <summary>

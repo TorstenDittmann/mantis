@@ -248,7 +248,7 @@ internal sealed class Monkeys
         }
         // Three that are large enough to sit on, and one flat one at the side from which one comes.
         m.Stone(Looks.Field, new(Rock.X, .04f, Rock.Z), new(.92f, .60f, .80f), .4f, .55f, new(.72f, .70f, .68f), 40); m.Stone(Looks.Field, new(Throne.X, .14f, Throne.Z), new(1.15f, 1.0f, .95f), -.3f, .6f, new(.70f, .69f, .68f), 44); m.Slab(Looks.Field, new(Slab.X, .10f, Slab.Z), new(1.25f, .22f, .85f), 1.35f, new(.74f, .73f, .71f), 9); m.Slab(BathYard.Grey, new(.05f, .02f, 1.98f), new(1.05f, .16f, .52f), .06f, null, 5);
-    }, 4.2f) { Joined = 60 };
+    }, 4.2f) { Casts = 0b0011, Joined = 60 };
     private static readonly Lazy<(Mesh Water, Mesh Snow)> Made = new(() =>
     {
         var v = new List<Vertex>(); var ix = new List<uint>(); var aside = new Vector3(.96f, .28f, 0); const int round = 60, rings = 8;
@@ -263,7 +263,7 @@ internal sealed class Monkeys
     {
         m.Turned(Indigo, default, [new(0, 0), new(.034f, .003f), new(.047f, .022f), new(.044f, .045f), new(.026f, .062f), new(.017f, .069f), new(.027f, .083f), new(.031f, .090f), new(.020f, .086f), new(0, .070f)], null, 22); fine.Lash(Red, new(0, .069f, 0), Vector3.UnitY, .018f, .0032f, 2); fine.Cord(Red, .0028f, new(.018f, .069f, 0), new(.040f, .055f, .010f), new(.052f, .020f, .016f));
     }, .15f);
-    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Set_.Ahead()) { } while (Purse.Ahead()) { } }; yield return () => _ = Made.Value; yield return () => _ = MacaqueLook.Model(1); yield return () => _ = MacaqueLook.Model(0); yield return () => _ = MacaqueLook.Model(2); }
     public static IEnumerable<Pillar> Solids() => [new(On(Throne.X, 0, Throne.Z), .52f, 1, Pillar.Post), new(On(Rock.X, 0, Rock.Z), .36f, .6f, Pillar.Post)];

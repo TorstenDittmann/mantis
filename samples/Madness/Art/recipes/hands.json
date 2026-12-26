@@ -47,6 +47,7 @@
         "relief": "2d"
       }
     },
+    "hands_arc": { "source": "hands/arc.glsl", "lighting": "unlit", "parameters": { "rimmed": [0, 0, 0, 0] } },
     "hands_metal": "hands/metal.glsl",
     "hands_wood": "hands/wood.glsl",
     "hands_rope": "hands/rope.glsl",

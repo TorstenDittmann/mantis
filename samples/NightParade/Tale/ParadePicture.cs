@@ -50,7 +50,7 @@ internal sealed class ParadePicture
                     lamp.Shape.Draw(canvas, lamp.Motion.Before, lamp.Motion.Now, .37f, false, .92f, light: false, bright: 4.5f); float beat = Skies.Candle.Flicker(canvas.Time + a.Seed * 3.7f); var fire = canvas.Between(lamp.Motion.Before.Fire, lamp.Motion.Now.Fire);
                     canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : n.Row == 4 ? Reading.Bright(a) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .20f : .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
-                case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
+                case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, Steps(canvas.Eye, feet), _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
@@ -68,6 +68,8 @@ internal sealed class ParadePicture
         if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));
     }
+    /// <summary>In the row nobody looks at one alone, so whoever comes from the pond is drawn as if one stood four steps away.</summary>
+    private static Vector3 Steps(Vector3 eye, Vector3 feet) { var to = eye - feet; float far = to.Length(); return far is > 4.4f or < .01f ? eye : feet + to / far * 4.4f; }
     /// <summary>An umbrella cannot keep its eye to itself. Now and then one of them turns round for a moment while it jumps along, only to see who that is. It means nothing.</summary>
     private static float Peeks(Parade.Now n, Parade.Walker a, float t) { if (a.Kind != Parade.Kind.Kasa || n.Row > 3) return 0; float s = (t + a.Seed * 7.3f) % 24; return s > 4.2f ? 0 : Mantis.Core.Easing.Smooth(Math.Clamp(MathF.Min(s, 4.2f - s) / .7f, 0, 1)); }
     /// <summary>How far somebody has to turn the head to see the hunter, in radians to the left.</summary>
@@ -223,11 +225,12 @@ internal sealed class ParadePicture
         // For the scroll: a child that holds a ball, and one leaf of a door that looks.
         MantisProject.Show.Add("warashi", canvas => { Folk.People.Draw(canvas, new("warashi", default, Vector3.Normalize(new(.25f, 0, 1)), null, Within: true, Barefoot: true)); Yokai.SilkHouse.Ball.Draw(canvas, Matrix4x4.CreateTranslation(new(.34f, .06f, .22f)), moves: true, copy: 1); });
         MantisProject.Show.Add("paper-leaf", Yokai.PaperPicture.Leaf);
-        Umbrellas(); MantisProject.Show.Add("dolls", canvas =>
+        Umbrellas(); Goods(); MantisProject.Show.Add("dolls", canvas =>
         {
             // Two from the front, two from behind, one from the side, as they pass by.
             for (int i = 0; i < 6; i++) { var at = Matrix4x4.CreateRotationY(((float[])[.2f, PI + .25f, -.5f, PI - .4f, 1.2f, 0])[i]) * Matrix4x4.CreateTranslation((i - 2.5f) * .34f, .9f, 0); Bags[i].Draw(canvas, at, moves: true, copy: i); Heads[i % 3].Draw(canvas, Matrix4x4.CreateTranslation(0, White.Doll.Neck, 0) * at, moves: true, copy: i); }
         });
     }
+    private static void Goods() { var all = ((string, Func<Homes.House[]>)[])[("byway", () => Byway.Shown), ("bed", () => Bed.Shown), ("basket", () => Basket.Shown), ("ice", () => Evening.Shown), ("parcel", () => Parting.Shown), ("capes", () => Remains.Shown), ("rice", () => Meal.Shown)]; foreach (var (name, what) in all) MantisProject.Show.Add("tale-" + name, canvas => { int i = 0; var row = what(); foreach (var house in row) house.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation((i++ - (row.Length - 1) / 2f) * (name == "rice" ? .16f : name is "parcel" or "basket" ? .6f : 1.3f), 0, 0)); }); }
     private static void Umbrellas() => MantisProject.Show.Add("kasa", canvas => { for (int i = 0; i < 3; i++) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(Hoods[i]) * Matrix4x4.CreateRotationY(.4f * i) * Matrix4x4.CreateTranslation(.55f * i - 1.5f, .8f, 0), Vector4.One)])); var kasa = new List<Instance>(); var balls = new List<Instance>(); var a = new Parade.Walker(Parade.Kind.Kasa, 0, 0, 3); Umbrella(canvas, a, default, 0, 0, 0, kasa, balls); foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa])); canvas.Scene.Batches.Add(new(Eye, [.. balls])); });
 }

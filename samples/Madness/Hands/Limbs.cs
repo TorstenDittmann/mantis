@@ -137,7 +137,7 @@ internal sealed class Limbs
     /// <summary>What hands show only now and then, a bare hand and a rope, so that their shaders are there before. See Game.Looks.</summary>
     public static void Every(Scene scene, Vector3 at)
     {
-        _spare ??= new(false) { Mitt = 0, At = new(.2f, -.2f, -.3f) }; Bend(_spare, _spare.At, _spare.Turn, 1); Add(scene, _spare, Matrix4x4.CreateTranslation(at), true, null); Cord.Draw(scene, [at, at + Vector3.UnitY]); Cord.Draw(scene, [at, at + Vector3.UnitY], near: true);
+        _spare ??= new(false) { Mitt = 0, At = new(.2f, -.2f, -.3f) }; Bend(_spare, _spare.At, _spare.Turn, 1); Add(scene, _spare, Matrix4x4.CreateTranslation(at), true, null); Cord.Draw(scene, [at, at + Vector3.UnitY]); Cord.Draw(scene, [at, at + Vector3.UnitY], near: true); Arc.Every(scene, Matrix4x4.CreateTranslation(at));
     }
     /// <summary>An arm for the lamps of MAD_STAGE=show:hands-...</summary>
     public static void Turntable(Scene scene, Side side, Matrix4x4 at) { Bend(side, side.At, side.Turn, 1); Add(scene, side, at, false, null); }

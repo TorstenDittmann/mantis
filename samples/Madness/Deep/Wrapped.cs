@@ -74,6 +74,11 @@ internal sealed class Wrapped(Matrix4x4 pose)
     private Vector3 Back => Vector3.TransformNormal(Vector3.UnitZ, pose);
     private Vector3[] Points() { var list = new Vector3[_mesh!.Design.Points.Length]; for (int i = 0; i < list.Length; i++) list[i] = _mesh.Design.Points[i]; return list; }
 
+    /// <summary>Lay the cloth over both of them again, as it fell.</summary>
+    public void Cover()
+    {
+        (_share, _shown, _still) = (0, 0, 0); if (_cloth == null || !Ready || _edge.Length == 0) return; _goal = (Vector3[])_edge.Clone(); _cloth.Reset(_goal);
+    }
     /// <param name="share">How far the cloth is pulled back, from 0 to 1.</param>
     public void Tick(float share)
     {

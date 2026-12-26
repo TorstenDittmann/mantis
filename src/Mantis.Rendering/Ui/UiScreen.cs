@@ -29,6 +29,9 @@ public sealed class UiScreen
     }
 
     public UiTheme Theme { get; set; }
+    /// <summary>Reuse measurements until content, constraints or theme change. Custom elements
+    /// must call InvalidateMeasure when their desired size can change. Arrangement stays live.</summary>
+    public bool CacheMeasurements { get; set; }
     public UiElement Root { get; }
     /// <summary>Open dialogs and popups, bottom to top. Only the top one takes input.</summary>
     public IReadOnlyList<UiElement> Layers => _layers;

@@ -28,7 +28,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public Action<World, string>? Lost { get; init; }
     /// <summary>Where the sledge stands and points at the start, or null for the player's place.</summary>
     public (Vector3 At, float Yaw)? From { get; init; }
-    private double _last; private static int _calls, _runs; private int _driven, _lift, _whip = 999, _cut = 999; private float _dip, _high, _brakes; private readonly Musher _hands = new(); private readonly SledgeLook _look = new();
+    private double _last; private static int _calls, _runs; private int _driven, _lift, _whip = 999, _cut = 999; private float _dip, _high, _brakes; private readonly Musher _hands = new(); private float _leans, _rolls; private readonly SledgeLook _look = new();
     /// <summary>Ticks since the whip.</summary>
     public int Whipped => _whip;
 
@@ -53,9 +53,9 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     private void Stand(World world)
     {
         var hero = world.Hero; var way = Team.Way(Team.Yaw); hero.Feet = Team.At - Scale(way, 2.10f + .07f * _brakes); hero.Speed = Team.Speed; hero.Grounded = !Team.Flies; float want = Team.At.Y + (Team.Down ? .75f : 1.62f - .05f * _brakes) - Team.Pitch * 2.10f; _high += (want - _high) * (world.Cut ? 1 : .28f); _dip *= .88f;
-        var (s, c) = SinCos(Team.Tilt * .55f); var right = new Vector3(-way.Z, 0, way.X); hero.Eye = new Vector3(hero.Feet.X, _high - _dip, hero.Feet.Z) + Scale(right, s * .8f);
+        _leans += (Team.Tilt - _leans) * (world.Cut ? 1 : .22f); var (s, c) = SinCos(_leans * .55f); var right = new Vector3(-way.Z, 0, way.X); hero.Eye = new Vector3(hero.Feet.X, _high - _dip, hero.Feet.Z) + Scale(right, s * .8f);
         // No head inside of the ice that she scrapes along.
-        var chest = Team.At + new Vector3(0, 1.6f, 0) + Scale(right, s * .8f); if (world.Level.Rigid.CastRay(chest, hero.Eye, out var ice, Solid) && ice.Fraction > .05f) hero.Eye = Lerp(chest, hero.Eye, ice.Fraction - .05f); hero.Roll = Team.Down ? .22f * MathF.Sign(Team.Tilt) : Team.Tilt * .42f;
+        var chest = Team.At + new Vector3(0, 1.6f, 0) + Scale(right, s * .8f); if (world.Level.Rigid.CastRay(chest, hero.Eye, out var ice, Solid) && ice.Fraction > .05f) hero.Eye = Lerp(chest, hero.Eye, ice.Fraction - .05f); float rolls = Team.Down ? .22f * MathF.Sign(Team.Tilt) : Team.Tilt * .42f; hero.Roll = _rolls += (rolls - _rolls) * (world.Cut ? 1 : .15f);
     }
 
     public override void Tick(World world, in PlayerCommand command)

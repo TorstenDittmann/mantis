@@ -13,7 +13,7 @@ var open = kind.GetMethods(All).First(m => m.Name == "Reset" && m.GetParameters(
 foreach (string name in args.Length > 0 ? args : [.. Book.All.Select(c => c.Name)])
 {
     open.Invoke(held, [name]); long left = Held(); foreach (float _ in game.Loading()) { } long loaded = Held(), most = loaded;
-    foreach (var beat in (System.Collections.IEnumerable)kind.GetMethod("Rehearse", All)!.Invoke(held, null)!) { for (int look = 0; look < 3; look++) { if (look == 1) game.World.Chapter.Rehearse(game.World); for (int t = 0; t < 45; t++) game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); game.Draw(true, 16f / 9, 0, 1); } most = Math.Max(most, Held()); }
+    foreach (var beat in (System.Collections.IEnumerable)kind.GetMethod("Rehearse", All, [])!.Invoke(held, null)!) { for (int look = 0; look < 3; look++) { if (look == 1) game.World.Chapter.Rehearse(game.World); for (int t = 0; t < 45; t++) game.StepCommand((PlayerCommand)guide.Invoke(held, null)!); game.Draw(true, 16f / 9, 0, 1); } most = Math.Max(most, Held()); }
     Console.WriteLine($"{name,-9} {left,5} MB when it begins, {loaded,5} MB loaded, {most,5} MB at most in its beats"); if (Environment.GetEnvironmentVariable("MAD_WHO") == "1") Who(game);
 }
 // To look at it from outside, with a heap viewer.

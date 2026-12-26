@@ -155,6 +155,33 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     public virtual IEnumerable<Scene> Looks(bool is3D, float aspect) => [];
 
     /// <summary>
+    /// Prepare what play changes to soon, while something else covers the picture: the page before a chapter, a map, the
+    /// dark between two places. Hosts ask after each picture they show and prepare a look they get as they do with
+    /// <see cref="Looks"/>, but the game goes on meanwhile. So do a few milliseconds of work in a call, and set no look
+    /// when it only built something. Return true while more is to come: hosts build the shaders of all looks after the
+    /// last one, because a rich look often covers the plain ones. Tools and captures never ask, so leave the simulation
+    /// alone here. See docs/pipeline-cache.md.
+    /// </summary>
+    public virtual bool Ahead(bool is3D, float aspect, out Scene? look)
+    {
+        look = null;
+        return false;
+    }
+
+    /// <summary>
+    /// How many bytes of meshes and images hosts keep on the graphics card although the last picture did not show them.
+    /// It has to hold what all looks of <see cref="Looks"/> and <see cref="Ahead"/> upload, or the first ones are thrown
+    /// away again and the first picture of play waits for them. Phones keep half. A game without looks keeps nothing.
+    /// </summary>
+    public virtual long KeptUploads => 256L << 20;
+
+    /// <summary>
+    /// How many shaders the looks of <see cref="Ahead"/> still need. The host sets it after each picture.
+    /// A game can keep its page up and stay <see cref="Waiting"/> until it is 0.
+    /// </summary>
+    public int Building { get; set; }
+
+    /// <summary>
     /// The fractional tick that a blended Draw shows, from the previous tick at 0 to <see cref="Simulation{TInput,TState,TEvent}.Tick"/>
     /// at 1. It is 0 throughout tick 0, which has no previous tick. Divide by 60 for seconds.
     /// </summary>

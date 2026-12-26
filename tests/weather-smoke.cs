@@ -12,7 +12,7 @@ using Mantis.TestSupport;
 const int Width = 240, Height = 160, Pixels = Width * Height;
 const int DryV = 0, WetV = 1, PuddlesV = 2, SnowV = 3, FlashV = 4, RainV = 5, ClearV = 6, SnowfallV = 7, DrivenV = 8,
     TimelineV = 9, PorchV = 10, PorchClearV = 11, RipplesV = 12, OwnDropsV = 13, BlackDropsV = 14, BrightDropsV = 15,
-    RingsOnlyV = 16, OwnFlakesV = 17, DownpourV = 18, FlurryV = 19, DeepV = 20;
+    RingsOnlyV = 16, OwnFlakesV = 17, DownpourV = 18, FlurryV = 19, DeepV = 20, PaintedV = 21, PaintedSnowV = 22;
 // variant, tick, wind along X, height of the eye above its usual place
 int[][] frames =
 [
@@ -24,6 +24,7 @@ int[][] frames =
     [OwnDropsV, 0, 3], [BlackDropsV, 0, 3], [BrightDropsV, 0, 3], [RingsOnlyV, 0, 3], [OwnFlakesV, 0, 0],
     [RainV, 0, 9], [OwnDropsV, 0, 9], [RainV, 0, 9, 40], [OwnDropsV, 0, 9, 40],
     [DownpourV, 0, 3], [FlurryV, 0, 0], [FlurryV, 30, 0], [DeepV, 0, 3],
+    [PaintedV, 0, 3], [PaintedSnowV, 0, 0],
 ];
 // The frames that each check reads, by their place in the list above.
 const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Driven = 11;
@@ -293,6 +294,26 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     var varied = Fine([.. lum[32].Zip(lum[3], (x, y) => x - y)]).Count(v => v > 6);
     var variedLater = Change(a[33], a[32]).Count(v => v > 6);
     Check.That(varied > 150 && variedLater > 100 && !a[32].SameAs(a[9]), (name, "flake variety", varied, variedLater));
+    // Painted streaks are broader: more pixels of a streak have another one beside them.
+    double Broad(int n)
+    {
+        int wet = 0, beside = 0;
+        for (var p = 0; p < Pixels; p++) if (lum[n][p] - lum[22][p] > 8) { wet++; if (p % Width < Width - 1 && lum[n][p + 1] - lum[22][p + 1] > 8) beside++; }
+        return beside / Math.Max(1.0, wet);
+    }
+    // Painted snow comes in groups: before the sky some blocks are full of flakes and others nearly empty.
+    double Patchy(int n)
+    {
+        const int across = 20, down = 12;
+        var blocks = new List<double>();
+        for (var y = 0; y < 2 * down; y += down) for (var x = 0; x + across < Width; x += across)
+            blocks.Add(Enumerable.Range(0, across * down).Count(k => { var p = (y + k / across) * Width + x + k % across; return Math.Abs(lum[n][p + 1] - lum[n][p]) > 12; }));
+        var mean = blocks.Average();
+        return Math.Sqrt(blocks.Average(b => (b - mean) * (b - mean))) / Math.Max(1, mean);
+    }
+    var (broad, thin, patchy, even) = (Broad(35), Broad(34), Patchy(36), Patchy(32));
+    report.Add($"painted streaks have a neighbour at {broad:0.00} of their pixels against {thin:0.00}, painted snow varies by {patchy:0.00} between blocks against {even:0.00}");
+    Check.That(broad > 1.3 * thin && patchy > 2 * even, (name, "painted weather", broad, thin, patchy, even));
     report.Add($"streak weight 1 adds {heavier:0.0}x the light, {varied} px of varied flakes");
     // Rings without rain: puddles move against the clear frame and everything else keeps its color.
     var ringed = Change(ringsOnly, a[5]);
@@ -340,7 +361,7 @@ void Parity(List<Rgb> sdl, List<Rgb> web)
     {
         var over = sdl[n].CountPixelsDifferingBy(web[n], 6);
         // The rasterizers differ (lavapipe and SwiftShader): thin streaks round to different pixels.
-        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV or BrightDropsV or DownpourV or FlurryV or DeepV ? 25 : 100);
+        var limit = Pixels / (frames[n][0] is RainV or SnowfallV or TimelineV or RipplesV or BrightDropsV or DownpourV or FlurryV or DeepV or PaintedV or PaintedSnowV ? 25 : 100);
         Check.That(over <= limit, ("SDL vs web", n, string.Join(",", frames[n]), over, sdl[n].MaxChannelDifference(web[n])));
         worst = Math.Max(worst, over);
     }

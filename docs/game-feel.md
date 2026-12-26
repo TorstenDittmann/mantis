@@ -105,6 +105,29 @@ hero.HitStop(4); foe.HitStop(7);                        // The wind and the crow
 
 The camera and its shake usually run in real time. To freeze the shake too, pass `world.Seconds` to `shake.Tick`.
 
+### Cooldowns and repeating timers
+
+Keep a `TickTimer` in a field. Give it the delay to its first expiration and, for a repeating timer, the period after that. Both are in whole ticks. Start timers in a reset or a tick.
+
+```csharp
+// OnReset
+cooldown = default;
+scan = new TickTimer(delay: 3, period: 12);
+
+// OnTick, after world.Advance()
+cooldown.Advance(world.Ticks);
+if (dashPressed && !cooldown.Active)
+{
+    Dash();
+    cooldown = new TickTimer(45);
+}
+if (scan.Advance(world.Ticks) > 0) CheckSight();
+```
+
+`Advance()` counts one tick. With `world.Ticks` the timer pauses during a hit stop and counts every expiration during fast forward. One sight check is enough for the current scene. For a periodic effect such as healing, multiply the amount by the number of expirations.
+
+`Remaining` gives the delay to the next expiration. Set the timer to `default` to cancel it. A checkpoint can copy the timer. To save it as numbers, store `Remaining` and `Period`, then use `remaining == 0 ? default : new TickTimer(remaining, period)` to restore it.
+
 ### Sound
 
 Set `Audio.Speed` to the clock's `SoundSpeed` in every tick. Effects, ambience and dialogue then slow down and drop in pitch, also those that already play. Music and interface sounds stay as they are, and so does a sound with `KeepSpeed = true`. No voice goes below an eighth of its speed.

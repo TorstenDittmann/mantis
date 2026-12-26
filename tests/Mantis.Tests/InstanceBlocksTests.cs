@@ -45,6 +45,32 @@ public sealed class InstanceBlocksTests
     }
 
     [Fact]
+    public void AnArrayOfOnePictureLeavesNothingBehindAndALastingOneIsMeasuredOnce()
+    {
+        var mesh = Box();
+        var lasting = new Batch(mesh, Row(3));
+        InstanceBlocks.Of(lasting);
+        InstanceBlocks.EndPicture();
+        var blocks = InstanceBlocks.Of(lasting);
+        var gone = Enumerable.Range(0, 20).Select(_ => Picture(mesh)).ToArray();
+        Assert.Same(blocks, InstanceBlocks.Of(lasting));
+        InstanceBlocks.EndPicture();
+        InstanceBlocks.EndPicture();
+        // Once is enough if the tables let go. An entry with a handle would keep its blocks until the oldest generation goes.
+        GC.Collect();
+        Assert.DoesNotContain(gone, array => array.IsAlive);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static WeakReference Picture(Mesh mesh)
+        {
+            var array = Row(70);
+            Assert.Equal(2, InstanceBlocks.Of(new Batch(mesh, array)).Count);
+            InstanceBlocks.EndPicture();
+            return new(array);
+        }
+    }
+
+    [Fact]
     public void SeparateVisibleBlocksBecomeSeparateRuns()
     {
         // Instances 0-63 and 128-191 sit together near the origin; 64-127 and 192-255 far away.

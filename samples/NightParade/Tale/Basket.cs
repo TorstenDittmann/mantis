@@ -100,6 +100,7 @@ internal sealed class Basket : Hunt
     {
         int many = what / 4, ends = what % 4; Things.Basket(shell, .23f, .17f); for (int i = 0; i < many; i++) { int k = i; Things.Put(fine, new((k % 3 - 1) * .085f, .165f + .03f * (k / 3), (k % 2 - .5f) * .06f), .9f * (k % 4 - 1.5f), q => Cucumber.Grow(q, .27f + .02f * (k % 3), k + 1, k >= many - ends ? .13f + .03f * (k % 3) : 0), .35f + .15f * (k % 3 - 1)); }
     }, 1))];
+    internal static House[] Shown => [Baskets[0], Baskets[21]];
     private static House Full(Now n) => Baskets[Math.Min(8, n.In) * 4 + Math.Min(3, n.Thief.Ends)];
     private static readonly House One = new("cucumber", (shell, _, _) => Cucumber.Grow(shell, .24f, 3), 1);
     public override void Draw(ProjectGame w, Canvas canvas)

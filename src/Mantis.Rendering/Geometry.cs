@@ -15,22 +15,29 @@ public static class Geometry
     public static Mesh Hull(ConvexHull hull, PbrMaterial? material = null)
     {
         ArgumentNullException.ThrowIfNull(hull);
-        var vertices = new List<Vertex>();
-        var indices = new List<uint>();
+        // Each edge of a closed hull occurs on two faces. Each face of n corners makes n - 2 triangles.
+        var vertices = new Vertex[2 * hull.EdgeCount];
+        var indices = new uint[3 * (vertices.Length - 2 * hull.FaceCount)];
+        int vertex = 0, index = 0;
         for (int f = 0; f < hull.FaceCount; f++)
         {
             var face = hull.Face(f, out var normal);
             var across = Vector3.Normalize(Vector3.Cross(MathF.Abs(normal.Y) > .9f ? Vector3.UnitZ : Vector3.UnitY, normal));
             var up = Vector3.Cross(normal, across);
-            uint first = (uint)vertices.Count;
+            uint first = (uint)vertex;
             foreach (int v in face)
             {
                 var p = hull.Points[v];
-                vertices.Add(new(p, normal, Vector4.One, new(Vector3.Dot(p, across), -Vector3.Dot(p, up))));
+                vertices[vertex++] = new(p, normal, Vector4.One, new(Vector3.Dot(p, across), -Vector3.Dot(p, up)));
             }
-            for (uint i = 1; i + 1 < face.Length; i++) indices.AddRange([first, first + i, first + i + 1]);
+            for (uint i = 1; i + 1 < face.Length; i++)
+            {
+                indices[index++] = first;
+                indices[index++] = first + i;
+                indices[index++] = first + i + 1;
+            }
         }
-        return new Mesh([.. vertices], [.. indices]) { Material = material };
+        return new Mesh(vertices, indices) { Material = material };
     }
 
     /// <summary>

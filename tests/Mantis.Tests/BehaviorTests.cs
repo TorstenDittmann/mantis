@@ -109,6 +109,42 @@ public class BehaviorTests
     private static readonly SightCone Cone = new(10, MathF.PI / 4);
 
     [Fact]
+    public void FocusChoosesByAngleDistanceThenIdAndSkipsHiddenTargets()
+    {
+        var eye = Vector3.Zero;
+        var forward = Vector3.UnitZ;
+        var wall = PhysicsBox.FromBounds(new(-.2f, -1, 2), new(.2f, 1, 3));
+        FocusTarget[] candidates =
+        [
+            new(1, new(0, 0, 11)), new(2, new(1, 0, 0)), new(3, new(0, 0, 5)),
+            new(4, new(4, 0, 8)), new(9, new(-2, 0, 4)), new(8, new(2, 0, 4)), new(5, new(1, 0, 1))
+        ];
+        Assert.Equal(3, Perception.Focus(eye, forward, Cone, candidates)?.Id);
+        Assert.Equal(8, Perception.Focus(eye, forward, Cone, candidates, [wall])?.Id);
+        Assert.Null(Perception.Focus(eye, forward, Cone, candidates.AsSpan(0, 3), [wall]));
+        Array.Reverse(candidates);
+        Assert.Equal(8, Perception.Focus(eye, forward, Cone, candidates, [wall])?.Id);
+        Assert.Null(Perception.Focus(eye, forward, Cone, []));
+        Assert.Throws<ArgumentException>(() => Perception.Focus(eye, default, Cone, candidates));
+    }
+
+    [Fact]
+    public void RigidFocusUsesBlockingLayersAndTheCurrentPose()
+    {
+        var world = new RigidWorld();
+        int door = world.Add(RigidMotion.Kinematic, [RigidShape.Box(new(.2f, 1, .5f))], new(0, 0, 2));
+        FocusTarget[] targets = [new(1, new(0, 0, 4)), new(2, new(2, 0, 4))];
+        int? Pick(RigidFilter? filter = null) => Perception.Focus(default, Vector3.UnitZ, Cone, targets, world, filter)?.Id;
+        Assert.Equal(2, Pick());
+        Assert.Equal(1, Pick(new() { Except = door }));
+        Assert.Equal(1, Pick(new() { Layers = RigidFilter.Only(1) }));
+        world.SetPose(door, new(3, 0, 2), Quaternion.Identity);
+        Assert.Equal(1, Pick());
+        world.SetPose(door, new(0, 0, 2), Quaternion.Identity);
+        Assert.Equal(2, Pick());
+    }
+
+    [Fact]
     public void SightReportsRangeConeAndTheBlockingWall()
     {
         var eye = new Vector3(0, 1.5f, 0);

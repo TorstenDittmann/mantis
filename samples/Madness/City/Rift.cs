@@ -43,6 +43,8 @@ internal sealed class Rift(Vector2 from, Vector2 to, int seed) : Place
             _pieces[p] = new([.. dark], [.. order]) { Shading = gap }; _lips[p] = new([.. points], [.. rows]) { Shading = crust };
         }
     }
+    public override IEnumerable<float> Load(World world) { Build(); yield return 1; }
+    public override void Every(Scene scene) { foreach (var mesh in (Mesh[])[_pieces[0], _lips[0]]) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color }); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (_since < 0) return; if (_pieces.Length == 0) Build(); int open = Math.Min(_pieces.Length, 1 + (int)(_since * Speed / 60f / (Step * Piece)));

@@ -50,12 +50,20 @@ partial class Film
             Jump(tick);
             ViewerOrbit = default;
             var original = Frame(RenderPass.Color);
+            Instance[] Pollen() => scene.Batches.Where(b => b.Mesh == moteMesh).SelectMany(b => b.Instances).ToArray();
+            var glints = Pollen();
+            if (tick == 900 && (glints.Length >= pollen.Length || !glints.Any(i => i.Color.X > 0)))
+                throw new Exception("Close shot needs a visible subset of the forest pollen");
+            if (tick == 1501 && (glints.Length > 0 || original.Any(b => b.Mesh == leaves.Mesh)))
+                throw new Exception("Forest particles followed the camera out over the gorge");
+            if (tick == 1740 && !original.Any(b => b.Mesh == flock)) throw new Exception("No birds in the sunrise shot");
             foreach (var orbit in new ViewOrbit[] { default, new(.75f, 0, 0), new(-1, 0, 0), new(0, 0, 1), default })
             {
                 ViewerOrbit = orbit;
                 if (!Same(casters, Frame(RenderPass.Shadow))) throw new Exception("Casters followed the camera");
                 var candidate = Frame(RenderPass.Color);
                 if (orbit == default && !Same(original, candidate)) throw new Exception("Return trip changed detail");
+                if (orbit == default && !glints.SequenceEqual(Pollen())) throw new Exception("Orbit left stale pollen");
                 FullDetail = true;
                 var reference = Frame(RenderPass.Color);
                 FullDetail = false;
@@ -68,6 +76,8 @@ partial class Film
                 }
             }
         }
+        Jump(60 * 52);
+        if (Frame(RenderPass.Color).Any(b => b.Mesh == flock)) throw new Exception("Flock still drawn after leaving the frame");
     }
 
     // The frames before a cut submit every mesh the first frame after it shows, where the camera cannot see them.

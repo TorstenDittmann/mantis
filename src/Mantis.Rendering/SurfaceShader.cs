@@ -122,6 +122,7 @@ public sealed partial class SurfaceShader
         // The prepared body holds the project source after its line marker.
         string source = glsl[(glsl.IndexOf("#line 1 1\n", StringComparison.Ordinal) is var at and >= 0 ? at : 0)..];
         ReadsSceneDepth = SceneDistanceCall().IsMatch(source);
+        Discards = DiscardWord().IsMatch(source);
         ReadsSceneColor = SceneColorCall().IsMatch(source);
     }
 
@@ -132,6 +133,11 @@ public sealed partial class SurfaceShader
     /// <summary>True when the function calls sceneColor, so a transparent draw schedules a copy of the opaque world.</summary>
     public bool ReadsSceneColor { get; }
 
+    /// <summary>True when the function leaves pixels out itself, so the camera depth has to run it too.</summary>
+    internal bool Discards { get; }
+
+    [GeneratedRegex(@"\bdiscard\b")]
+    private static partial Regex DiscardWord();
     [GeneratedRegex(@"\bsceneDistance\s*\(")]
     private static partial Regex SceneDistanceCall();
     [GeneratedRegex(@"\bsceneColor\s*\(")]

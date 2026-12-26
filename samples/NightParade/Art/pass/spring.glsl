@@ -1,6 +1,7 @@
 // Hot water: nearly black where it is deep, green and milky at its edge, and never quite still. The vertex normal looks sideways, so no snow stays on it.
 //   uv  the way it flows, times how fast.  color R how near the edge is, G how much it boils
 //   instance w: 1 less how far the night of ice has come, from the end of the street of Yunomori to the pool, as in snow.glsl
+#define SHAPE vec3(0., 1., 0.)
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 float feather(vec2 p) { vec2 q = p + .35 * vec2(noise2(p * 1.7), noise2(p * 1.7 + 9.)); float a = abs(fract(q.x * 2.3 + .25 * noise2(q * 3.)) - .5), b = abs(fract(q.y * 9. + a * 5.) - .5); return smoothstep(.10, .0, a) + smoothstep(.16, .02, b) * smoothstep(.5, .05, a) * .8; }
 void surface(inout Surface s, SurfaceInput i) {

@@ -221,19 +221,20 @@ internal sealed class Evening : Hunt
     private static readonly House Iced = new("evening-door-ice", (_, fine, _) =>
     {
         // A skin of ice over the whole door, thicker towards the sill, and over it what ran down last.
-        for (int i = 0; i < 34; i++)
+        for (int i = 0; i < 13; i++)
         {
-            float x = -.80f + 1.60f * (i + .5f) / 34, top = 1.25f + .75f * Maker.Dice(i, 1611) * (.6f + .4f * MathF.Sin(i * .7f)), thick = .030f + .016f * Maker.Dice(i, 1612);
-            fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 14).Select(k => new Vector3(x + .010f * MathF.Sin(k * .8f + i * 1.3f), top + (.30f - top) * k / 13f, .004f + .020f * MathF.Pow(k / 13f, 3)))], t => thick * (.25f + .75f * MathF.Pow(t, .35f)), new(.5f, .6f, 1), 8);
+            float x = -.80f + 1.60f * (i + .5f) / 13, top = 1.25f + .75f * Maker.Dice(i, 1611) * (.6f + .4f * MathF.Sin(i * .7f)), thick = .070f + .030f * Maker.Dice(i, 1612);
+            fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 7).Select(k => new Vector3(x + .016f * MathF.Sin(k * 1.6f + i * 1.3f), top + (.30f - top) * k / 6f, -.022f + .020f * MathF.Pow(k / 6f, 3)))], t => thick * (.25f + .75f * MathF.Pow(t, .35f)), new(.5f, .6f, 1), 6);
         }
-        for (int i = 0; i < 70; i++)
+        for (int i = 0; i < 24; i++)
         {
-            float x = -.80f + 1.60f * (i + .5f * Maker.Dice(i, 1601)) / 70, top = .62f + 1.42f * MathF.Pow(Maker.Dice(i, 1602), .6f), long_ = .25f + 1.1f * Maker.Dice(i, 1603), low = MathF.Max(.31f, top - long_), thick = .012f + .020f * Maker.Dice(i, 1604);
-            fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 12).Select(k => new Vector3(x + .012f * MathF.Sin(k * .9f + i), top + (low - top) * k / 11f, .020f + .006f * MathF.Sin(k * 1.7f + i * 2)))], t => thick * (.35f + .65f * MathF.Pow(MathF.Sin(MathF.PI * Math.Clamp(t, .03f, .97f)), .5f)) * (1 + .2f * MathF.Sin(t * 23 + i)), new(.05f + .4f * Maker.Dice(i, 1605), 1, 1), 8);
+            float x = -.80f + 1.60f * (i + .5f * Maker.Dice(i, 1601)) / 24, top = .62f + 1.42f * MathF.Pow(Maker.Dice(i, 1602), .6f), long_ = .25f + 1.1f * Maker.Dice(i, 1603), low = MathF.Max(.31f, top - long_), thick = .020f + .030f * Maker.Dice(i, 1604);
+            fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 7).Select(k => new Vector3(x + .014f * MathF.Sin(k * 1.7f + i), top + (low - top) * k / 6f, .024f + .006f * MathF.Sin(k * 3 + i * 2)))], t => thick * (.35f + .65f * MathF.Pow(MathF.Sin(MathF.PI * Math.Clamp(t, .03f, .97f)), .5f)) * (1 + .2f * MathF.Sin(t * 11 + i)), new(.05f + .4f * Maker.Dice(i, 1605), 1, 1), 6);
         }
-        for (int i = 0; i < 34; i++) { float x = -.82f + 1.64f * Maker.Dice(i, 1606), l = .05f + .20f * Maker.Dice(i, 1607), r = .004f + .006f * Maker.Dice(i, 1608); fine.Turned(Pass.Snow.Ice, new(x, 2.06f, .05f + .05f * Maker.Dice(i, 1609)), [new(0, -l), new(r * .3f, -l * .8f), new(r * .7f, -l * .35f), new(r, 0), new(0, .012f)], null, 8); }
+        for (int i = 0; i < 15; i++) { float x = -.82f + 1.64f * Maker.Dice(i, 1606), l = .05f + .20f * Maker.Dice(i, 1607), r = .009f + .012f * Maker.Dice(i, 1608); fine.Turned(Pass.Snow.Ice, new(x, 2.06f, .05f + .05f * Maker.Dice(i, 1609)), [new(0, -l), new(r * .3f, -l * .8f), new(r * .7f, -l * .35f), new(r, 0), new(0, .012f)], null, 8); }
     }, 1);
 
+    internal static House[] Shown => [Iced];
     /// <summary>What lies there whether the story runs or not.</summary>
     internal static void Stays(ProjectGame w, Canvas canvas)
     {

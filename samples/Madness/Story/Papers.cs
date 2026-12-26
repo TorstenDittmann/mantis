@@ -138,7 +138,7 @@ internal sealed class Papers(params Papers.Left[] lies) : Place
         Vector3 Top(Vector3 at) { var from = level.On(at.X, at.Z) + new Vector3(0, at.Y + .3f, 0); var top = level.Floor(from, .2f); return top == from ? from - new Vector3(0, .3f, 0) : top; }
         for (int i = 0; i < lies.Length; i++) { var (paper, since) = (lies[i].Paper, lies[i].Since); level.Add(new("paper-" + paper.Id, _spots[i], paper.Text, w => w.Say("read", w.Hero.Eye, who: paper.Id)) { Stays = true, Again = true, Grip = "take", Reach = lies[i].At.Y < .3f ? 2.4f : 1.9f, When = since == null ? null : w => w.Facts.Contains(since) }); }
     }
-    public override IEnumerable<float> Load(World world) { for (int i = 0; i < _leaves.Length; i++) { while (!_leaves[i].Ready) yield return i / (float)_leaves.Length; } yield return 1; }
+    public override IEnumerable<float> Load(World world) { for (int i = 0; i < _leaves.Length; i++) { while (!_leaves[i].Ready) yield return i / (float)_leaves.Length; _leaves[i].Keep(); } yield return 1; }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // Once, far too small to be seen: so its shader is there before somebody comes near.
@@ -160,6 +160,8 @@ internal sealed class Leaflet
     private static readonly Dictionary<string, Leaflet> Kept = Stock.Passing(new Dictionary<string, Leaflet>());
     /// <summary>The sheet that is held before the eyes.</summary>
     public static Leaflet Of(string id) => Kept.TryGetValue(id, out var leaf) ? leaf : Kept[id] = new(Paper.Of(id));
+    /// <summary>One that lies in this chapter is the one that is held later, so nobody waits for its writing.</summary>
+    public void Keep() => Kept[_paper.Id] = this;
 
     private static uint[] Weave() { var ids = new List<uint>(); for (uint j = 0; j < Along; j++) for (uint i = 0; i < Across; i++) { uint a = j * (Across + 1) + i, b = a + 1, c = a + Across + 1, d = c + 1; ids.AddRange([a, c, b, b, c, d, a, b, c, b, d, c]); } return [.. ids]; }
 

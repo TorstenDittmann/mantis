@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using static System.MathF;
 
@@ -35,6 +36,23 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         // Roots run out from the foot, no two alike, and leave shallow flutes in the trunk far above.
         float wave = around * Roots + .9f * Sin(around * 2 + Seed) + Seed, ridge = Pow(.5f + .5f * Cos(wave), 1.7f) * (.65f + .35f * Sin(around * 3 + Seed * 1.7f));
         return body * (1 + foot * (.24f + 1.70f * ridge) + .085f * Cos(wave) * Exp(-y / 7) + .018f * Sin(around * 11 + y * .4f));
+    }
+
+    /// <summary>
+    /// The roots that grip the ground round the foot, each a large one that starts at a ridge of the trunk, winds, forks once and dives. They lie on the slope, while the tree itself stands upright, so they are a plant of their own at the same place.
+    /// </summary>
+    public Mesh Grip(ShaderMaterial bark, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(Seed * 53 + 7); int bits = level == 0 ? 7 : 4, sides = level == 0 ? 6 : 3; const int Around = 180;
+        float Ridge(int k) => Thick(.05f, k * Tau / Around) / Radius; var found = Enumerable.Range(0, Around).Where(k => Ridge(k) > Ridge((k + Around - 1) % Around) && Ridge(k) >= Ridge((k + 1) % Around)).OrderByDescending(Ridge).Take(5).ToArray();
+        for (int n = 0; n < found.Length; n++)
+        {
+            float a = found[n] * Tau / Around, from = Radius * .8f, far = Radius * (n < 2 ? dice.Between(5.2f, 7.2f) : dice.Between(3.2f, 5.0f)), thick = Radius * (n < 2 ? .56f : .42f), wave = dice.Next() * Tau, swing = dice.Between(.25f, .5f);
+            Vector3 At(float t) { float way = a + swing * (Sin(wave + t * 4.4f) - Sin(wave)) * t, out_ = from + (far - from) * t; return new(Cos(way) * out_, thick * (.85f * Exp(-t * 4) + .42f + .28f * Sin(wave + t * 7) * t) - thick * 2.3f * Easing.Smooth((t - .62f) / .38f), Sin(way) * out_); }
+            void Root(Func<float, Vector3> at, float wide) { var line = new Vector3[bits + 1]; var w = new float[bits + 1]; for (int j = 0; j <= bits; j++) { float t = (float)j / bits; line[j] = at(t); w[j] = wide * (1.15f - 1.0f * t * t); } Cedar.Tube(shape, line, w, sides, new(.95f, .50f, .1f, 1), 1.8f); }
+            Root(At, thick); if (level == 0 && n < 3) { Vector3 start = At(.42f), end = At(.95f); var aside = new Vector3(-Sin(a), 0, Cos(a)) * (far * .34f * (dice.Next() < .5f ? 1 : -1)); Root(t => Vector3.Lerp(start, end, t) + aside * t * (1.3f - .3f * t), thick * .55f); }
+        }
+        return shape.Done(bark);
     }
 
     public Mesh Trunk(ShaderMaterial bark, int level)

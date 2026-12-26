@@ -543,11 +543,12 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
 // shelters. Clearing is the fog's transmittance over limit units and pixelAngle the width of a pixel
 // at one unit. Water lets the picture through, so streaks only add light, while flakes cover it.
 // Deep rain has few short clear streaks before the eye and many faint ones behind them, in curtains that the wind drives by.
+// Painted weather has a few long strokes and flakes in three sizes, and leaves out the farthest cylinder.
 // Returns the light of the flakes and their coverage. Glow gets the light of the streaks.
 vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 tile, bool clouds,
                    float clearing, float limit, float pixelAngle, out vec3 glow) {
     glow = vec3(0.);
-    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = min(fract(WEATHER_DRAWN.z) * 1.001, 1.), deep = floor(WEATHER_DRAWN.z) / 16., varied = WEATHER_DRAWN.w;
+    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = min(fract(WEATHER_DRAWN.z) * 1.001, 1.), deep = floor(WEATHER_DRAWN.z) / 16., varied = mod(WEATHER_DRAWN.w, 2.), painted = floor(WEATHER_DRAWN.w / 2.) / 16.;
     float flat2 = dot(ray.xz, ray.xz);
     if (rain + snow <= 0. || flat2 < 1e-4) return vec4(0.);
     float flatLength = sqrt(flat2);
@@ -555,7 +556,8 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
     vec2 tangent = vec2(-ray.z, ray.x) / flatLength;
     vec3 sum = vec3(0.);
     float covered = 0.;
-    for (int layer = 0; layer < 6; layer++) {
+    int layers = painted > 0. ? 5 : 6;
+    for (int layer = 0; layer < layers; layer++) {
         float radius = 1.5 * exp2(float(layer));
         float t = radius / flatLength;
         if (t >= dist) break;
@@ -570,19 +572,22 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         // Rain: one thin streak per cell. Cells widen with distance, and a whole number of them goes
         // around the cylinder so that the sheet has no seam.
         if (rain > 0.) {
-            const float fall = 9., height = 1.2;
+            const float fall = 9.;
+            float height = mix(1.2, 3.4, painted);
             float off = float(layer) / 5.;
-            float streak = mix(.5 + .55 * heavy, mix(.24, .85, off), deep);
-            float around = floor(2. * pi * radius / ((.09 + mix(.02, .014, deep) * radius) / (1. + .8 * heavy)));
+            float streak = mix(mix(.5 + .55 * heavy, mix(.24, .85, off), deep), 2.1, painted);
+            float around = floor(2. * pi * radius / ((.09 + mix(.02, .014, deep) * radius) * (1. + 2.4 * painted) / (1. + .8 * heavy)));
             float width = 2. * pi * radius / around;
             float x = (u + lean / fall) / width;
             float column = mod(floor(x), around);
             float y = (p.y + fall * time) / height + hash21(vec2(column, seed + 5.3));
             vec2 cell = vec2(column, floor(y)) + seed;
             float curtain = .5 + .28 * sin(2. * angle + .5 * time + seed) + .22 * sin(5. * angle - .8 * time + 2. * seed);
-            if (hash21(cell) < rain * mix(1., mix(.55, .5 + .8 * curtain, smoothstep(0., .6, off)), deep)) {
+            // Painted rain is a few long strokes, in groups with open air between them.
+            float group = mix(1., 2.4 * smoothstep(.38, .72, noise2(2.6 * ray.xz / flatLength + vec2(.35 * time + 3. * seed, .22 * p.y + 1.1 * time + seed))), painted);
+            if (hash21(cell) < rain * group * mix(1., mix(.55, .5 + .8 * curtain, smoothstep(0., .6, off)), deep)) {
                 // A streak never gets narrower than the pixels can show. It fades by as much instead.
-                float real = mix((.0015 + .0005 * radius) * (1. + .5 * heavy), .0017 + .0006 * radius, deep);
+                float real = mix((.0015 + .0005 * radius) * (1. + .5 * heavy), .0017 + .0006 * radius, deep) * (1. + painted * (1.6 + 3.4 * hash21(cell + 17.3)));
                 float drawn = min(max(real, pixelAngle * t), .2 * width);
                 float across = abs(fract(x) - .2 - .6 * hash21(cell + 3.1)) * width / drawn;
                 float long_ = streak * mix(1., .6 + .8 * hash21(cell + 5.9), deep);
@@ -602,15 +607,22 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
             float y = p.y + fall * time;
             // Eddies carry whole swarms aside.
             x += varied * (.32 * sin(.9 * y - .5 * time + seed) + .18 * sin(1.7 * u + .8 * time + 2. * seed));
-            vec2 cell = floor(vec2(x, y) / .35) + seed + 41.;
-            if (hash21(cell) < snow) {
-                vec2 center = (floor(vec2(x, y) / .35) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * .35;
+            // Painted flakes stand further apart with distance, so that the far ones are dabs too and not dust.
+            float grid = .35 * (1. + .055 * painted * radius), near = layer < 2 ? 1. : 0.;
+            vec2 cell = floor(vec2(x, y) / grid) + seed + 41.;
+            if (hash21(cell) < snow * mix(1., near > 0. ? .3 : 2.6 * smoothstep(.34, .66, noise2(vec2(x, y) / (.7 + .28 * radius) + seed)), painted)) {
+                vec2 center = (floor(vec2(x, y) / grid) + .2 + .6 * vec2(hash21(cell + 1.3), hash21(cell + 9.1))) * grid;
                 center.x += .06 * sin(time * 1.7 + 6.28 * hash21(cell + 4.4));
                 // Most are small and a few large. Those before the eyes are out of focus.
-                float other = hash21(cell + 6.2), near = layer < 2 ? 1. : 0.;
+                float other = hash21(cell + 6.2);
                 float size = max((.012 + .004 * radius) * mix(1., .3 + 1.1 * other * other + .35 * near, varied), .7 * varied * pixelAngle * t);
-                float r = length(vec2(x, y) - center) / size;
-                float a = (1. - smoothstep(mix(.5, .35 - .35 * near, varied), 1., r)) * mix(.85, .8 - .4 * near, varied) * smoothstep(.1, .4, abs(1. - turn / fall));
+                // A painted flake is a short dab of the brush, turned as it falls, in one of three sizes.
+                size = mix(size, max(grid * (near > 0. ? .085 : other < .5 ? .05 : other < .86 ? .09 : .15), pixelAngle * t), painted);
+                vec2 aside = vec2(x, y) - center;
+                float turned = 6.28 * hash21(cell + 3.7) + time * (hash21(cell + 8.8) - .5);
+                vec2 dab = vec2(cos(turned) * aside.x + sin(turned) * aside.y, cos(turned) * aside.y - sin(turned) * aside.x) * vec2(.72, 1.35);
+                float r = length(mix(aside, dab, painted)) / size;
+                float a = (1. - smoothstep(mix(mix(.5, .35 - .35 * near, varied), .8, painted), 1., r)) * mix(mix(.85, .8 - .4 * near, varied), .9, painted) * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 1) <= .5) {
                     sum += a * (1. - covered) * .9 * dropLight(p, t, ray, l, time, tile, clouds, 1.);
                     covered += a * (1. - covered);

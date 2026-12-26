@@ -104,6 +104,27 @@ public sealed class RootMotion
         return (at.X * way.X + at.Y * way.Y) / length;
     }
 
+    /// <summary>
+    /// Steer one interval of a travelling clip toward a contact. Target is the remaining displacement
+    /// in the body's current local XZ plane. Recompute it from the actual motor position each tick.
+    /// Pace the correction by straight travel, cap it in metres per step and keep the authored turn.
+    /// </summary>
+    public RootStep Approach(float from, float to, Vector2 target, float maxCorrection)
+    {
+        if (!(from >= 0 && from <= 1)) throw new ArgumentOutOfRangeException(nameof(from));
+        if (!(to >= from && to <= 1)) throw new ArgumentOutOfRangeException(nameof(to));
+        if (!float.IsFinite(target.X) || !float.IsFinite(target.Y)) throw new ArgumentOutOfRangeException(nameof(target));
+        if (!float.IsFinite(maxCorrection) || maxCorrection < 0) throw new ArgumentOutOfRangeException(nameof(maxCorrection));
+        if (from == to) return default;
+        var step = Between(from, to);
+        float start = Share(from);
+        float weight = to == 1 ? 1 : start >= 1 ? 0 : Math.Clamp((Share(to) - start) / (1 - start), 0, 1);
+        var correction = (target - Between(from, 1).Move) * weight;
+        float length = correction.Length();
+        if (length > maxCorrection) correction *= maxCorrection / length;
+        return step with { Move = step.Move + correction };
+    }
+
     internal RootMotion Scaled(float scale) => new(_times, [.. _path.Select(p => p with { Move = p.Move * scale })]);
 
     /// <summary>

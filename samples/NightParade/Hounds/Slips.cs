@@ -17,7 +17,7 @@ internal sealed class Slips
         if (_ticks > 14) { var was = _at; _at = Ground.Walk(_at, Scale(_ahead, 7.2f / 60), .16f); if (Far(was, _at) < .05f) _ahead = Unit(Mix(_ahead, Right(_ahead), .3f)); if (_ticks % 6 == 0) Snowed.Of(w).Paw(w, _at, _ahead, .088f, .70f); }
         _fox.Tick(_at, MathF.Atan2(_ahead.X, -_ahead.Z), _ticks < 14 ? FoxAct.Stands : FoxAct.Goes, _ticks, null, 1);
     }
-    private static readonly PuffField Snow = new(40, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
+    private static readonly PuffField Snow = new(40, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f, Strokes = 1 });
     public void Draw(Canvas canvas, float tall = 1.5f)
     {
         if (!_stays && _ticks >= 0 && canvas.Sees(_at, 1.2f, 60)) (_sight ??= new(_fox)).Draw(canvas.Scene, canvas.Eye, canvas.Blend);
@@ -26,7 +26,7 @@ internal sealed class Slips
         Snow.Draw(canvas.Scene);
     }
 
-    private static readonly PuffField Air = new(24, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
+    private static readonly PuffField Air = new(24, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f, Strokes = 1 });
     /// <summary>Her breath stands where the mouth of a fox is, whatever face is above it.</summary>
     public static void Breath(Canvas canvas, Vector3 feet, Vector3 ahead, float high, float before = 0)
     {

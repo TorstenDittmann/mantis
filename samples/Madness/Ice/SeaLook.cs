@@ -10,10 +10,13 @@ internal sealed class SeaLook(Sea sea)
     private WaterGeometry? _water; private readonly Mesh[] _far = new Mesh[10]; private readonly Instance[][] _pack = new Instance[10][];
     private readonly Mesh[] _plates = new Mesh[4], _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed, _eye;
 
+    /// <summary>The water in a boat and from below, and what swims under the ice.</summary>
+    public void Every(Scene scene) { _water?.AppendKinds(scene); foreach (var (mesh, passes) in ((Mesh?, RenderPass)[])[(_below, RenderPass.Both), (_eye, RenderPass.Color)]) if (mesh != null) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = passes }); }
+
     public IEnumerable<float> Load(World world)
     {
         foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); foreach (float part in BoatLook.Load()) yield return .02f + .08f * part;
-        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); yield return .1f + .2f * n / sea.Floes.Count; cake.Made[1] = Make(floe, 1); _cakes.Add(cake); yield return .1f + .2f * ++n / sea.Floes.Count; }
+        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = Bake(floe, true); cake.Made[0] ??= Make(floe, 0); yield return .1f + .2f * n / sea.Floes.Count; _cakes.Add(cake); yield return .1f + .2f * ++n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
@@ -36,11 +39,18 @@ internal sealed class SeaLook(Sea sea)
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
 
-    private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public readonly Mesh?[] Made = new Mesh?[3]; public Task<Mesh>? Soon;
+    private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public Mesh?[] Made = new Mesh?[3]; public Task<Mesh>? Soon;
         /// <summary>What was ground off its edge and swims around it: where on the floe's own plane, how large, which way round.</summary>
-        public readonly (Vector2 At, float Size, float Turn, int Kind)[] Crumbs = Crumble(floe);
+        public required (Vector2 At, float Size, float Turn, int Kind)[] Crumbs;
         /// <summary>Plates that the pressure has set on end along the channel, on the floe's own plane.</summary>
-        public readonly (Matrix4x4 At, int Kind)[] Plates = Heave(floe); }
+        public required (Matrix4x4 At, int Kind)[] Plates; }
+    // The same ice is laid again for every beat and after every fall. What was made for it behind the page stays until the chapter ends.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(uint, float, Vector2, int), (Mesh?[] Made, (Vector2, float, float, int)[] Crumbs, (Matrix4x4, int)[] Plates)> Baked = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<(uint, float, Vector2, int), (Mesh?[] Made, (Vector2, float, float, int)[] Crumbs, (Matrix4x4, int)[] Plates)>());
+    private static Cake Bake(Floe floe, bool keep)
+    {
+        var rim = new HashCode(); foreach (var p in floe.Rim) rim.Add(p); var key = (floe.Seed, floe.Thick, floe.Flat ? default : floe.Home, rim.ToHashCode()); if (Baked.TryGetValue(key, out var old)) return new(floe) { Crumbs = old.Crumbs, Plates = old.Plates, Made = [old.Made[0], old.Made[1], null] };
+        var cake = new Cake(floe) { Crumbs = Crumble(floe), Plates = Heave(floe) }; if (keep) { cake.Made[1] = Make(floe, 1); Baked[key] = (cake.Made, cake.Crumbs, cake.Plates); } return cake;
+    }
     private static (Matrix4x4, int)[] Heave(Floe floe)
     {
         var rim = floe.Rim; var list = new List<(Matrix4x4, int)>(); int seed = (int)(floe.Seed % 99991); if (floe.Flat) return []; var middle = Vector2.Zero; foreach (var p in rim) middle += p / rim.Length;
@@ -152,6 +162,10 @@ internal sealed class SeaLook(Sea sea)
         _shore ??= new(Beach, 91, new(0, .25f, Sea.Shore - 1), sight.Seconds - 1); _shore.Advance(sight.Seconds); _shore.Draw(scene);
     }
 
+    // Hundreds of pieces go into these in every picture. New lists for each would keep the collector busy.
+    private readonly List<Instance>[] _heaps = [.. Enumerable.Range(0, 16).Select(_ => new List<Instance>())]; private readonly Dictionary<(int, int), float> _levels = [];
+    private Span<List<Instance>> Heaps(int from, int count) { var some = _heaps.AsSpan(from, count); foreach (var heap in some) heap.Clear(); return some; }
+
     public void Draw(Scene scene, World world, in Sight sight)
     {
         _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
@@ -159,13 +173,13 @@ internal sealed class SeaLook(Sea sea)
         // Mist does the same: it lies over the water as thick as over what stands behind it. So near the water the bed comes up to it, or whoever swims would stand out as a dark hole in white.
         scene.Batches.Add(sight.Eye.Y > 14 ? new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" } : new(_bowl!, [new(Matrix4x4.CreateTranslation(sight.Eye.X, 0, sight.Eye.Z), Vector4.One)]) { Passes = RenderPass.Color, Id = "seabed" });
         for (int k = 0; k < 10; k++) if (_pack[k].Length > 0) scene.Batches.Add(new(_far[k], _pack[k]) { StaticTransforms = true, Passes = RenderPass.Color, Id = "ice_far" });
-        _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); foreach (var floe in sea.Floes) if (known.Add(floe)) _cakes.Add(new(floe)); }
+        _cakes.RemoveAll(c => c.Floe.Gone); if (_cakes.Count != sea.Floes.Count) { var known = _cakes.Select(c => c.Floe).ToHashSet(); /* The shelf breaks into a dozen pieces at once. */ _ = Looks.Floe; _cakes.AddRange(Work.Each([.. sea.Floes.Where(known.Add)], floe => { var cake = Bake(floe, Wardrobe.Early); cake.Made[1] ??= Make(floe, 1); return cake; })); }
         foreach (var cake in _cakes) { var (at, turned) = cake.Floe.Place(sight.Blend); float gap = Vector3.Distance(at, sight.Eye) - cake.Floe.Radius; scene.Batches.Add(new(Cracked(cake.Floe, Pick(cake, gap)), [new(cake.Floe.Pose(sight.Blend), Lies(turned, gap < 40 ? Swell(cake.Floe, at, turned, sight.Eye) : 0))]) { StaticTransforms = cake.Floe.Held, Id = "ice_floe", Passes = gap < 48 ? RenderPass.Both : RenderPass.Color }); if (gap > 40) { cake.Made[2] = null; cake.Soon = null; } }
-        var plates = new List<Instance>[] { [], [], [], [] }; foreach (var cake in _cakes) if (cake.Plates.Length > 0 && Vector3.DistanceSquared(cake.Floe.At, sight.Eye) < 110 * 110) { var pose = cake.Floe.Pose(sight.Blend); foreach (var (at, kind) in cake.Plates) plates[kind].Add(new(at * pose, Loose)); }
+        var plates = Heaps(0, 4); foreach (var cake in _cakes) if (cake.Plates.Length > 0 && Vector3.DistanceSquared(cake.Floe.At, sight.Eye) < 110 * 110) { var pose = cake.Floe.Pose(sight.Blend); foreach (var (at, kind) in cake.Plates) plates[kind].Add(new(at * pose, Loose)); }
         for (int k = 0; k < 4; k++) if (plates[k].Count > 0) scene.Batches.Add(new(_plates[k], [.. plates[k]]) { Id = "ice_plates" });
         Spray(scene, sight);
         // Crumbs of ice swim along every edge that is near.
-        var crumbs = new List<Instance>[] { [], [], [], [] }; var levels = new Dictionary<(int, int), float>(); float blend = sight.Blend; float Post(int i, int j) { if (!levels.TryGetValue((i, j), out float h)) levels[(i, j)] = h = sea.Height(new(i / .8f, 0, j / .8f), blend); return h; }
+        var crumbs = Heaps(4, 4); _levels.Clear(); float blend = sight.Blend; float Post(int i, int j) { if (!_levels.TryGetValue((i, j), out float h)) _levels[(i, j)] = h = sea.Height(new(i / .8f, 0, j / .8f), blend); return h; }
         float Level(Vector3 p) { float u = p.X * .8f, v = p.Z * .8f; int i = (int)MathF.Floor(u), j = (int)MathF.Floor(v); return float.Lerp(float.Lerp(Post(i, j), Post(i + 1, j), u - i), float.Lerp(Post(i, j + 1), Post(i + 1, j + 1), u - i), v - j); }
         foreach (var cake in _cakes)
         {
@@ -175,7 +189,7 @@ internal sealed class SeaLook(Sea sea)
         for (int k = 0; k < 4; k++) if (crumbs[k].Count > 0) scene.Batches.Add(new(_crumb[k], [.. crumbs[k]]) { Passes = RenderPass.Color, Id = "ice_crumb" });
         bool Inside(Vector3 p) { foreach (var boat in sea.Boats) { var l = boat.In(p with { Y = boat.At.Y }, blend); if (MathF.Abs(l.Z) < Whaleboat.Long / 2 && MathF.Abs(l.X) < Whaleboat.Beam(l.Z / Whaleboat.Long * 2) + .05f) return true; } return false; }
         // Brash bobs, and makes way for a hull.
-        var bits = new List<Instance>[] { [], [], [], [], [], [], [], [] };
+        var bits = Heaps(8, 8);
         foreach (var (at, size, turn, kind) in _brash)
         {
             var p = at; float dx = p.X - sight.Eye.X, dz = p.Z - sight.Eye.Z, far = dx * dx + dz * dz; if (far > 130 * 130 || far > 45 * 45 && size < .3f) continue; float tilt = 0; if (far < 40 * 40 || far < 60 * 60 && size > .5f) { p.Y = sea.Height(p, blend); if (far < 16 * 16) tilt = (sea.Height(p + new Vector3(.4f, 0, 0), blend) - p.Y) * 2; }

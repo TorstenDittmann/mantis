@@ -22,6 +22,8 @@ public sealed class ProjectGame : Game
         () => Solid.Turned([new(.3f, 0), new(.5f, .4f), new(.2f, .9f), new(.35f, 1.2f)], 24, 60),
         () => Solid.Turned([new(0, 0), new(.6f, .1f), new(1, .6f), new(.9f, .6f), new(.5f, .2f), new(0, .1f)], 24),
         () => Solid.Stairs(7, 2, .18f, .28f), () => Solid.Arch(2, 1.5f, .3f, .5f),
+        () => Solid.Extrude(Outline.Sector(1, 45, 270, 24), .25f),
+        () => Solid.SpiralStairs(32, .8f, 1, .18f, -720, .12f),
         () => Solid.Extrude(Outline.Rectangle(3, 2, .3f).WithHole(Outline.Circle(.3f).Moved(-.8f, 0)).WithHole(Outline.Rectangle(.5f, .8f).Moved(.6f, .1f)), .2f),
         () => Solid.Tube(Bend, .3f, .05f), () => Solid.Tube(Loop, .2f), () => Solid.Tube(Bend, .2f, width: t => 1 - .8f * t),
         () => Solid.Tube(Curve.Helix(1, 2, 3), .1f, sides: 10), () => Solid.Sweep(Outline.Rectangle(.3f, .5f, .1f), Curve.Circle(2), twist: 2),

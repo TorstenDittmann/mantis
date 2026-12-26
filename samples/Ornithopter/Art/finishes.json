@@ -1,5 +1,6 @@
 {
   "size": 4096,
+  "web": { "size": 512 },
   "finishes": {
     "brass": {
       "pattern": "hammered",

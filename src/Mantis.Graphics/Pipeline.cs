@@ -126,6 +126,8 @@ public partial class GpuHost
         bool post, SurfaceShader? surface, GPUTextureFormat format, bool fog, ScreenShader? screen,
         string? vertexCode, GPUCullMode cull, ShaderVariant variant, MaterialState? material, bool camera)
     {
+        bool cut = variant.Cut != CutDraw.None;
+        if (variant.Cut == CutDraw.BesideMotion) (samples, format) = (GPUSampleCount.SampleCount1, FloatColor);
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
         // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
         bool shaded = surface != null && !depthOnly;
@@ -152,8 +154,8 @@ public partial class GpuHost
             // A shader material may choose its own blend and depth state. The default keeps the pass's.
             var pass = transparent ? RenderPass.Transparent : RenderPass.Color;
             var blend = material?.BlendIn(pass);
-            bool depthTest = !post && (material?.DepthTest ?? true);
-            bool depthWrite = !post && !variant.KeepsDepth && (material?.WritesDepth(pass) ?? !transparent);
+            bool depthTest = cut || !post && (material?.DepthTest ?? true);
+            bool depthWrite = cut || !post && !variant.KeepsDepth && (material?.WritesDepth(pass) ?? !transparent);
             var info = new GPUGraphicsPipelineCreateInfo
             {
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
@@ -235,7 +237,8 @@ public partial class GpuHost
                     AlphaBlendOp = GPUBlendOp.Add
                 }
             };
-            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
+            if (cut) target.BlendState = new() { EnableColorWriteMask = true };
+            ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly || variant.Cut == CutDraw.Depth ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (variant == default && screen == null &&
                 program is "scene" or "lit" or "mapped" or "custom" or "impostor" or "fog" or "shadow" or "cutout" or "impostordepth")
@@ -314,6 +317,7 @@ public partial class GpuHost
         if (variant != default) code = SpecializeShader(code, variant.Unused, variant.LayeredSun);
         if (variant.Sharp) code = SharpenTextures(code);
         if (variant.Dissolve) code = DissolveShader(code, GPUShaderStage.Fragment);
+        if (variant.Cut != CutDraw.None) code = CutShader(code);
         // A function's 3D textures fill some of slots 10 to 13.
         uint volumes = 0;
         for (int i = 0; i < surface.Textures.Count; i++)

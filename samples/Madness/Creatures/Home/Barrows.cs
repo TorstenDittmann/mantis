@@ -11,7 +11,7 @@ internal sealed class Barrows : Place
     public float[] High { get; } = new float[6]; public float[] Star { get; } = new float[6];
     public static Barrows Of(World world) => (Barrows)world.Level.Places.First(p => p is Barrows);
     private Mesh? _bare, _drawn; private Vector3[] _at = [];
-    public override void Lay(World world, Level level) => _at = [.. Enumerable.Range(0, 6).Select(i => level.On(Plan.Grave(i).X, Plan.Grave(i).Z))];
+    public override void Lay(World world, Level level) { _at = [.. Enumerable.Range(0, 6).Select(i => level.On(Plan.Grave(i).X, Plan.Grave(i).Z))]; Array.Clear(High); Array.Clear(Star); }
     public Vector3 At(int i) => _at[i];
     private static Mesh Heap(bool star)
     {
