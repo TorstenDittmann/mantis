@@ -10,13 +10,14 @@ internal static class Hands
     /// <summary>It was given, so it is gentle and reaches further.</summary>
     public static bool Given(ProjectGame w, string what) => w.Fact("hands." + what) == "given";
     public static string How(Verdict verdict) => verdict switch { Verdict.Killed => "taken", Verdict.Bound => "bound", _ => "given" };
-    /// <summary>What the scroll says once, beside the picture of whom one has it from: the drawing, and one sentence.</summary>
-    public static (string Picture, string Words)? Leaf(ProjectGame w, string hunt) => (hunt, w.Fact("hands.leap")) switch
-    {
-        ("tengu", "given") => ("hands_leap", "He has shown you how to let go. From a height the wind takes you far."),
-        ("tengu", "taken") => ("hands_leap", "You have seen how he lets go. From a height you come down like a stone."),
-        ("tengu", "bound") => ("hands_leap", "The page shows how he lets go. From a height it carries you too."),
-        _ => null
-    };
+    /// <summary>What can be learnt: what it is called in the facts, from which hunt it comes, its drawing, and a sentence for each way in which one has it. It stands on its own leaf of the scroll.</summary>
+    private static readonly (string What, string Hunt, string Picture, string Given, string Taken, string Bound)[] All =
+    [
+        ("leap", "tengu", "hands_leap", "He has shown you how to let go. From a height the wind takes you far.", "You have seen how he lets go. From a height you come down like a stone.", "The page shows how he lets go. From a height it carries you too."),
+    ];
+    /// <summary>Everything that the hands have learnt, with its drawing and what stands under it.</summary>
+    public static IEnumerable<(string What, string Picture, string Words)> Learnt(ProjectGame w) => All.Where(a => Has(w, a.What)).Select(a => (a.What, a.Picture, w.Fact("hands." + a.What) switch { "given" => a.Given, "taken" => a.Taken, _ => a.Bound }));
+    /// <summary>Whether the hands have something from this hunt.</summary>
+    public static bool From(ProjectGame w, string hunt) => All.Any(a => a.Hunt == hunt && Has(w, a.What));
     public static void Learns(ProjectGame w, string what, string how) { if (Has(w, what)) return; w.Facts["hands." + what] = how; w.Cue("breath", w.Hunter.Eyes, .8f); }
 }

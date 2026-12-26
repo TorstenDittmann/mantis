@@ -27,17 +27,17 @@ internal static class Laid
         int many = (int)(hairs * length), every = again > 0 ? Math.Max(1, (int)(hairs * again)) : int.MaxValue; for (int k = 0; k < many; k++)
         {
             int id = seed * 500 + k % every; float s = again > 0 ? (k / every + Dice(id, 1)) * again : Dice(id, 1) * length; if (s >= length) continue; int i = Math.Min((int)(s / length * steps), steps - 1); var (sin, cos) = MathF.SinCos(MathF.Tau * Dice(id, 2)); var off = side[i] * cos + over[i] * sin; var way = Vector3.Normalize(at[i + 1] - at[i]); var round = Vector3.Cross(way, off);
-            float r = thick(s), l = r * (.45f + 1.5f * Dice(id, 3) * Dice(id, 4)) + .004f, lean = (Dice(id, 5) - .35f) * 1.6f; var root = Vector3.Lerp(at[i], at[i + 1], s / length * steps - i) + off * (r * .86f); var tip = root + (off * .75f + way * lean + round * .7f) * l; float thin = .00042f + .00035f * Dice(id, 6);
+            float r = thick(s), l = r * (.30f + 1.0f * Dice(id, 3) * Dice(id, 4)) + .003f, lean = (Dice(id, 5) - .25f) * 3.2f; var root = Vector3.Lerp(at[i], at[i + 1], s / length * steps - i) + off * (r * .86f); var tip = root + (off * .42f + way * lean + round * .8f) * l; float thin = .00042f + .00035f * Dice(id, 6);
             m.Tube(look, [root, Vector3.Lerp(root, tip, .5f) + off * (l * .12f), tip], t => thin * (1.2f - t), new(1.25f, 1.2f, 1.1f), 3, null, id, false, .02f);
         }
     }
 
     private static readonly Look New = new("rope", new Wear(.35f, 0) { Uneven = .5f, Relief = 1.2f, Tint = new(.80f, .70f, .52f, .9f) });
     /// <summary>A straight piece from nothing toward +Z, <see cref="Thick"/> from its middle to its outside.</summary>
-    private static readonly House Long = new("laid-rope", (m, _, _) => Rope(m, New, [default, new(0, 0, Length / 2), new(0, 0, Length)], _ => Thick, Again / 2, 62, 3, Again), Length) { Throws = false };
+    private static readonly House Long = new("laid-rope", (m, _, _) => Rope(m, New, [default, new(0, 0, Length / 2), new(0, 0, Length)], _ => Thick, Again / 2, 34, 3, Again), Length) { Throws = false };
 
     private const float Reach = 5 * Again;
-    private static readonly House Short = new("laid-rope-short", (m, _, _) => Rope(m, New, [default, new(0, 0, Reach / 2), new(0, 0, Reach)], _ => Thick, Again / 2, 62, 3, Again), Reach) { Throws = false };
+    private static readonly House Short = new("laid-rope-short", (m, _, _) => Rope(m, New, [default, new(0, 0, Reach / 2), new(0, 0, Reach)], _ => Thick, Again / 2, 34, 3, Again), Reach) { Throws = false };
     public static bool Beside() => Long.Beside() | Short.Beside();
     public static bool Ahead() => Long.Ahead() | Short.Ahead();
     /// <summary>A short piece between two hands, stretched to fit.</summary>
