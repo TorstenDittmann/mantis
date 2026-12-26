@@ -25,9 +25,7 @@ internal static class Litter
         if (low > .3f || high < 1.2f || m.Coarse) return; int seed = (int)(x * 100 + z * 31) + 40;
         // Where hands held on, first the red is gone, then the black, in the middle there is wood.
         foreach (int s in (int[])[-1, 1]) for (int layer = 0; layer < 2; layer++) { int l = layer; float reach = (.105f - .040f * l) * (.75f + .5f * Maker.Dice(seed, (uint)(303 + s))); float Edge(float u, float v) { float across = (u - .5f) * 2, up = (v - .5f) * 2 * .15f; return Abs(up) / reach + .16f * across * across + .34f * Maker.Wave(across * 1.3f + seed, up * 30, (uint)(304 + s)) + .22f * Maker.Wave(across * 5 + seed, up * 95, (uint)(305 + s)); } Vector3 At(float u, float v) => new(x + (u - .5f) * .044f, grip + (v - .5f) * .30f, z + s * (.01345f + .00035f * l));
-            Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 18, 96);
-            // Where the lacquer broke off, its edge is a thin bright line, and the lowest coat lies bare as a second one.
-            Cutout(m, l == 0 ? Looks.Bar : Looks.Under, (u, v) => At(u, v) + new Vector3(0, 0, s * .00022f), new(0, 0, s), (u, v) => new(v * .30f + .4f, u * .044f), (_, _) => new(l == 0 ? new(2.1f, 1.9f, 1.8f) : new(2.4f, 1.9f, 1.5f), 1), Edge, .80f, l == 0 ? .835f : .845f, 18, 96); }
+            Cutout(m, l == 0 ? Looks.Under : Looks.Rubbed, At, new(0, 0, s), (u, v) => new(v * .30f, u * .044f + seed * .13f), (_, v) => new(l == 0 ? Vector3.One : new Vector3(.52f, .36f, .26f) * (.8f + .3f * Maker.Wave(v * 9, seed, 306)), 1), Edge, -9, .82f, 7, 26); }
     }
 
     private static void Stud(Maker m, Vector3 at, Vector3 out_, float r) { var turn = Vector3.Dot(out_, Vector3.UnitY) > .99f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)), PI / 2); m.Turned(Looks.Brass, at, [new(r, -.002f), new(r, .0015f), new(r * .8f, .003f), new(r * .55f, .0065f), new(0, .009f)], Gold, 14, turn); }
@@ -161,7 +159,7 @@ internal static class Litter
         int n = 7 + (int)(wide * 60); var x = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(way, x);
         for (int i = 0; i < n; i++) { float a = Maker.Dice(seed * 41 + i, 311) - .5f, b = Maker.Dice(seed * 41 + i, 312) - .5f, l = .05f + .17f * Pow(Maker.Dice(seed * 41 + i, 313), 2); m.Stalk(Looks.Clean, at + x * a * thick * .9f + y * b * wide * .9f - way * .02f, at + (x * a * 1.4f + y * b * 1.3f) * thick + y * b * wide * .5f + way * l, Min(thick * .30f, .010f), new Vector3(1, .82f, .62f) * (.75f + .4f * Maker.Dice(i + seed, 314)), y * .006f * a); }
     }
-    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : float.PositiveInfinity, Casts = lies ? 0b0001 : Batch.AllCascades };
+    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : float.PositiveInfinity, Casts = lies ? 0b0001 : 0b0011 };
     private static readonly House[] Pieces =
     [
         Piece("bar1", (m, _) => { m.Timber(Looks.Bar, new(-.42f, 0, 0), new(.10f, 0, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, default, .005f); Torn(m, new(.10f, 0, 0), Vector3.UnitX, .05f, .024f, 1); }, 1),

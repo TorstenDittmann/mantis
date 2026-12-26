@@ -43,7 +43,7 @@ internal static class OwnBath
         // What is left of the hoops: red crumbs, and one piece that still knows that it was round.
         m.Tube(Looks.Iron, [.. Enumerable.Range(0, 14).Select(i => { float a = 1.2f + i * .16f; float x = Cos(a) * .62f, z = Sin(a) * .62f; return new Vector3(x, Low(x, z) + .055f + .02f * Sin(a * 3), z); })], t => .010f * (1 - .5f * t), new(1.5f, .62f, .34f), 7); for (int i = 0; i < 26; i++) { float a = Dice(i + 400) * Tau, r = .4f + .5f * Dice(i + 430); m.Stone(Looks.Iron, new(Cos(a) * r, Low(Cos(a) * r, Sin(a) * r) + .012f, Sin(a) * r), new(.05f, .012f, .024f), a, .6f, new(1.5f, .6f, .32f), 6); }
         for (int c = 0; c < 46; c++) { float a = Dice(c + 500) * Tau, r = 1.02f * Sqrt(Dice(c + 560)); Nettle(m, fine, Cos(a) * r, Sin(a) * r, .38f + .45f * Dice(c + 620), c); }
-    }, 1.3f);
+    }, 1.3f) { Plain = 8 };
     /// <summary>They stay at the edge. Whoever pulls them out has them back within a week.</summary>
     private static readonly House Edge = new("own-bath-edge", (m, fine, _) => { for (int c = 0; c < 34; c++) { float a = 2.2f + 2.6f * Dice(c + 700), r = .78f + .42f * Dice(c + 740); Nettle(m, fine, Cos(a) * r, Sin(a) * r, .35f + .45f * Dice(c + 780), c + 50); } }, 1.3f);
     private static void Nettle(Maker m, Maker fine, float x, float z, float tall, int k)

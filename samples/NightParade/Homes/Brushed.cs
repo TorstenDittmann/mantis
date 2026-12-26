@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject.Homes;
@@ -67,6 +68,17 @@ internal static class Brushed
     {
         var out_ = Vector3.Normalize(Vector3.Cross(down, right)); float size = right.Length();
         for (int k = 0; k < text.Length; k++) foreach (var way in Known[text[k]]) Stroke(m, at + down * k * gap, right, down, out_ * .0012f, brush, way, ink ?? Looks.Brush, size);
+    }
+    /// <summary>Signs of a font, only the side one reads: no back, no edges, and corners where the font has curves. A sixth of what solid letters cost.</summary>
+    public static Mesh Face(string text, Font font, float size)
+    {
+        var solid = Solid.Text(text, font, size, .0010f, centered: true, curveSteps: 1).Mesh; var corners = new List<uint>(); var points = new List<Vertex>(); var known = new Dictionary<uint, uint>();
+        for (int i = 0; i < solid.Indices.Length; i += 3)
+        {
+            if (solid.Vertices[(int)solid.Indices[i]].Normal.Z < .5f) continue;
+            for (int k = 0; k < 3; k++) { uint c = solid.Indices[i + k]; if (!known.TryGetValue(c, out uint at)) { known[c] = at = (uint)points.Count; points.Add(solid.Vertices[(int)c]); } corners.Add(at); }
+        }
+        return new([.. points], [.. corners]);
     }
     /// <summary>How far a point is from the nearest stroke of a sign, as a part of its size. For what is cut into wood or stone.</summary>
     public static float Off(char sign, Vector2 p) { float best = 9; foreach (var way in Known[sign]) for (int i = 0; i + 3 < way.Length; i += 2) { Vector2 a = new(way[i], way[i + 1]), d = new Vector2(way[i + 2], way[i + 3]) - a; best = Min(best, Vector2.Distance(p, a + d * Math.Clamp(Vector2.Dot(p - a, d) / d.LengthSquared(), 0, 1))); } return best; }

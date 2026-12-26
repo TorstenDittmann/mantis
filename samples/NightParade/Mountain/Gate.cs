@@ -213,7 +213,7 @@ internal static class Gate
     private static readonly House More = new("gate-more", (_, fine, _) =>
     {
         Rows(fine, 3, 5); var old = fine.At; fine.At = Shelved * old; for (int k = 0; k < 5; k++) Put(fine, new(-1.05f + k * .46f + .1f * Dice(k + 1900), .12f, .62f + .12f * Dice(k + 1910)), k, q => { if (k % 2 == 0) Rice(q, false); else Flask(q, .14f + .05f * Dice(k)); }); Put(fine, new(1.75f, 0, .55f), .4f, q => Bale(q)); Doll(fine, new(.98f, .12f, .55f), 0, 1); Doll(fine, new(.18f, .60f, -.58f), 0, 0); fine.At = old;
-    }, 8);
+    }, 8) { Plain = 14 };
 
     // ---------------------------------------------------------------- what somebody keeps behind the tree
 
