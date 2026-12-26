@@ -113,7 +113,7 @@ internal sealed class Deer : Wary.Band
             case Does.Look:
                 if (worst.Much > .4f) _what = Mix(_what, worst.At, .1f); for (int i = 0; i < _all.Length; i++) if (_since > i * 13) { var c = _all[i]; c.Halt(); c.Alert = 1; c.Watch = _what + new Vector3(0, 1.2f, 0); if (c.Pace < .2f && _since > 90 + i * 20) c.Face(_what, .012f); } else _all[i].Graze = 1;
                 if (_since == 70) w.Cue("foot-dirt", _all[0].Feet, 1.2f); _calm = _fear < .45f ? _calm + 1 : 0; if (_calm > 200 && _since > 330) { To(Does.Graze); break; }
-                if (_fear > 1 && _since > 24) { To(Does.Run); _away = Unit(Unit(Flat(middle - _what)) + Scale(Home.Side, .55f)); w.Cue("stag", _all[0].Head, .8f); w.Cue("leaves", middle, 1); }
+                if (_fear > 1 && _since > 24) { To(Does.Run); _away = Unit(Unit(Flat(middle - _what)) + Scale(Home.Side, .55f)); w.Cue("hind-bark", _all[0].Head, .8f); w.Cue("leaves", middle, 1); }
                 break;
             case Does.Run:
                 for (int i = 0; i < _all.Length; i++) { var c = _all[i]; if (_since < 5 + i * 8) { c.Halt(); c.Alert = 1; c.Watch = _what; continue; } c.Walk(middle + Scale(_away, 60) + Scale(Right(_away), (i - _all.Length * .5f) * 4.5f), 7.4f + .9f * Dice(i, 9), .08f); c.Flight = 1; }
