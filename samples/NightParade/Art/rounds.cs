@@ -1193,6 +1193,34 @@ if (args is ["menu"])
     for (int i = 0; i < 60; i++) g.StepCommand(default); g.StepCommand(new(Pressed: PlayerButtons.Pause)); Is("pause", "pause", 0); g.StepCommand(default); Move(0, 6); Click(); Is("a click goes on", "play", 0);
     Console.WriteLine(mistakes + " mistakes"); return mistakes == 0 ? 0 : 1;
 }
+if (args is ["whole", ..])
+{
+    // rounds.cs -- whole [hurried|curious|shy] [seed] [minutes]: the whole game in one go, by somebody who knows only what people, boards and posts have told, and what one sees from the road.
+    // Every ten minutes: what they want, and how they learned of it. A game is saved every five minutes and opened again, and everything that is different then is a line.
+    var kind = Enum.Parse<Wanderer.Kind>(args.Length > 1 ? args[1] : "curious", true); int who = args.Length > 2 ? int.Parse(args[2]) : 3, most = 3600 * (args.Length > 3 ? int.Parse(args[3]) : 240);
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
+    var g = new ProjectGame(); g.Reset(); var player = new Wanderer(g, who, kind); var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
+    while (g.Tick < most)
+    {
+        g.StepCommand(player.Think()); if (g.Stage != Stage.Play || g.Chapter != Chapter.Free) continue; if (player.Free && freeAt == 0) { freeAt = g.Tick; Say($"THE FIRST HOUR IS OVER. Knows: {string.Join(", ", player.Knows.Keys)}. Wants: {string.Join(", ", player.Wants)}"); }
+        string run = g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id); if (run != contract) { if (contract != "" && (run == "" || run.Split(' ')[0] != contract.Split(' ')[0])) Say($"  contract {contract.Split(' ')[0]} ends: {g.Fact("hunt." + contract.Split(' ')[0])}"); if (run != "") Say("  contract " + run); contract = run; }
+        if (g.Here?.Id is { } here && here != place) { place = here; if (!visited.Contains(here)) { visited.Add(here); Say("  comes to " + here); } }
+        if (player.Free && player.Wish != wish) { wish = player.Wish; Say(wish == "" ? "WANTS NOTHING" : $"wants {wish} ({(player.Knows.TryGetValue(wish, out var how) ? how : "contract")})"); } for (; troubles < player.Trouble.Count; troubles++) Say("TROUBLE " + player.Trouble[troubles]);
+        if (g.Falls > falls) { falls = g.Falls; Say($"  falls, {(g.Rival?.GetType().Name ?? "nobody")} in {contract}"); } if (player.Free) { if (player.Wish == "") { empty++; none++; longest = Math.Max(longest, none); } else none = 0; }
+        if (g.Tick % 20 == 0) foreach (var (k, v) in g.Facts) if ((k.EndsWith(".end") || k is "castle" or "silk" or "temple") && facts.GetValueOrDefault(k) != v) { facts[k] = v; Say($"  {k} = {v}"); }
+        if (player.Free && g.Tick % 36000 == 0) Say($"MINUTE {g.Tick / 3600}: knows {player.Knows.Count}, has been at {visited.Count}, wants {player.Wants.Count()}: {string.Join(", ", player.Wants)}");
+        if (Environment.GetEnvironmentVariable("TRACE") is { } often && g.Tick % (60 * int.Parse(often)) == 0) Say($"    at {g.Hunter.Feet:0.0} {g.Hunter.Act} seated {g.Hunter.Seated} asks {g.Choosing} offer {g.Offer?.Id} foe {g.Rival?.GetType().Name} hand {player.Hands} wish {player.Wish} | {g.Line} | {g.Voice} | near {string.Join(",", g.Noticed?.Select(x => x.Id) ?? [])}");
+        if (g.Tick % 18000 == 0 && g.Hunter.Act != Act.Down) try
+        {
+            var saved = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(g, null)!).ToJsonString(); start.Invoke(again, [System.Text.Json.Nodes.JsonNode.Parse(saved)]); for (int i = 0; i < 300; i++) again.StepCommand(default);
+            var other = g.Facts.Where(f => again.Fact(f.Key) != f.Value).Select(f => $"{f.Key} {f.Value}->{again.Fact(f.Key)}").Take(6).ToArray(); if (other.Length > 0) Say("SAVED GAME differs: " + string.Join(", ", other)); if (again.Running?.Id != g.Running?.Id) Say($"SAVED GAME has the contract {again.Running?.Id ?? "none"}, not {g.Running?.Id ?? "none"}"); if (Exact.Far(again.Hunter.Feet, g.Hunter.Feet) > 45) Say($"SAVED GAME stands {Exact.Far(again.Hunter.Feet, g.Hunter.Feet):0} m away");
+        }
+        catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split('\n')[0]); }
+        if (g.Fact("parade.end") != "" && g.Running == null) { Say("THE LAST NIGHT IS OVER"); break; }
+    }
+    Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
+    Console.WriteLine("hunts: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "never")}"))); return 0;
+}
 if (args is ["lost", ..])
 {
     // rounds.cs -- lost [seconds]: at every step of the first hour somebody does not know what to do. It walks up and down within a few metres, looks round and presses nothing. What does the game do to help, and when?

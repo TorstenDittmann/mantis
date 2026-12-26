@@ -100,10 +100,13 @@ public sealed partial class ProjectGame
             Here = here;
         }
         Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this);
-        Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
+        Noticed?.Clear(); Offer = Reach() ?? (Rival != null ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
+
+    /// <summary>For the player that plays the whole game: everything near it that a hand could reach after a few steps. Null for people.</summary>
+    internal List<Handle>? Noticed;
 
     /// <summary>What the hands could do now: the handle nearest to the middle of the view.</summary>
     private Handle? Reach()
@@ -111,7 +114,7 @@ public sealed partial class ProjectGame
         Handle? best = null; float near = .8f;
         void Try(Handle h)
         {
-            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);

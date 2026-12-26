@@ -69,6 +69,8 @@ public sealed partial class ProjectGame
         ("sticks:high@10", false, [20]),
         ("waited:last@10", false, [20]),
         ("stall:close@10", false, [20]),
+        ("guidepost:momiji@10", false, [20]),
+        ("guidepost:tokowa@10", false, [20]),
         ("tablet:second@10", false, [20]),
         ("hunt:parade:row@23.4", true, [150]),
         ("hunt:parade:row:wet@23.4", true, [200]),

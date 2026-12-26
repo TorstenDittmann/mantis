@@ -64,29 +64,31 @@ internal sealed class Pages(ProjectGame game, Ink ink)
 
     private void Map(float mx, float my)
     {
-        var seen = Leaves.Seen(game); float side = _high * 2 + 8, x = mx - _wide - 6, y = my - side / 2;
+        var seen = Leaves.Known(game); int been = seen.Length - Heard.Of(game).Except(Leaves.Seen(game)).Count(); float side = _high * 2 + 8, x = mx - _wide - 6, y = my - side / 2;
         // At first the paper shows the valley, later the whole island: always as much as one has walked.
-        var on = seen.Select(p => Chart.On(p.At)).ToArray(); Vector2 low = new(1), high = default; foreach (var p in on) (low, high) = (Vector2.Min(low, p), Vector2.Max(high, p));
+        var on = seen.Select((p, i) => Chart.On(i < been ? p.At : Heard.About(p))).ToArray(); Vector2 low = new(1), high = default; foreach (var p in on) (low, high) = (Vector2.Min(low, p), Vector2.Max(high, p));
         float span = on.Length == 0 ? 1 : Math.Clamp(MathF.Max(high.X - low.X, high.Y - low.Y) + .20f, .36f, 1); var corner = on.Length == 0 ? default : Vector2.Clamp((low + high) / 2 - new Vector2(span / 2), Vector2.Zero, new(1 - span));
         // The picture goes on to the right under the words as far as it is painted. There is nearly always sea, or nothing yet.
-        var map = Painted.Map(on); float over = MathF.Min(1 - corner.X, span * (_wide * 2 + 12) / side); Hud.Image(new(x, y, over / span * side, side), map, new(corner.X * map.Width, corner.Y * map.Height, over * map.Width, span * map.Height), new(1, 1, 1, _strong));
+        var map = Painted.Map(on[..been]); float over = MathF.Min(1 - corner.X, span * (_wide * 2 + 12) / side); Hud.Image(new(x, y, over / span * side, side), map, new(corner.X * map.Width, corner.Y * map.Height, over * map.Width, span * map.Height), new(1, 1, 1, _strong));
         if (Town.Mon(game) is not 0 and var mon) { string purse = mon > 0 ? $"{mon} mon" : $"{-mon} mon owed"; ink.Write(purse, mx + _wide - Ink.Lay(purse, 9.5f).Width - 4, my + _high - 13, 9.5f, In(mon > 0 ? Pale : Red)); }
         if (seen.Length == 0) return;
-        int focus = Math.Clamp(game.Spotted, 0, seen.Length - 1); var stand = game.Here is { } here && seen.Contains(here) ? here : seen.MinBy(p => Exact.Far(p.At, game.Hunter.Feet))!;
+        int focus = Math.Clamp(game.Spotted, 0, seen.Length - 1); var stand = game.Here is { } here && seen.Contains(here) ? here : seen.Take(Math.Max(1, been)).MinBy(p => Exact.Far(p.At, game.Hunter.Feet))!;
         Vector2 At(Vector2 p) => new(x + (p.X - corner.X) / span * side, y + (p.Y - corner.Y) / span * side);
         for (int i = 0; i < seen.Length; i++)
         {
             var p = At(on[i]); bool chosen = i == focus; string signs = Written.Place(seen[i].Id);
+            // Only heard of: no dot, but a loose ring around the whole of where it could be, and the name in thin grey ink by somebody who wrote it down while listening.
+            if (i >= been) { float r = 60 / (Chart.Size * Chart.Metre) / span * side; Hud.Image(new(p.X - r, p.Y - r, r * 2, r * 2), Strokes.Ring, tint: chosen ? In(Ink.Vermilion, .8f) : In(Pale, .55f)); var thin = Ink.Lay(signs, 8.5f, brush: true); Hud.Text(thin, p.X - thin.Width / 2, p.Y - 5, In(Pale, chosen ? .95f : .7f)); continue; }
             Hud.Image(new(p.X - 2.6f, p.Y - 2.6f, 5.2f, 5.2f), Strokes.Dot, tint: In(chosen ? Ink.Vermilion : Ink.Black, chosen ? 1 : .85f));
             if (chosen) Hud.Image(new(p.X - 9, p.Y - 9, 18, 18), Strokes.Ring, tint: In(Ink.Vermilion));
             else if (seen[i].Kind is "town" or "village" or "great") { var name = Ink.Lay(signs, 10, brush: true); Hud.Text(name, p.X - name.Width / 2, p.Y + 3, In(Ink.Black, .8f)); }
         }
         // A small seal where one stands.
         var me = At(Chart.On(stand.At)); Hud.Image(new(me.X + 6, me.Y - 14, 10, 10), Strokes.Stamp, tint: In(Ink.Vermilion)); var i_ = Ink.Lay("我", 8, brush: true); Hud.Text(i_, me.X + 11 - i_.Width / 2, me.Y - 14.4f, In(new(1, .95f, .86f, 1)));
-        var place = seen[focus]; string big = Written.Place(place.Id); float right = x + side + 20, wide = mx + _wide - right, size = big.Length > 3 ? 27 : 34;
-        ink.Column(big, right + size / 2, y + 12, size, In(Ink.Black), 1, false);
-        float text = right + size + 14; float down = y + 14 + MathF.Max(0, big.Length * size * .5f - 34), line = down + ink.Write(place.Name, text, down, 12.5f, In(Red), wide - size - 14, lines: 1.2f) + 6;
-        if (Leaves.Thought(game, place.Id) is { Length: > 0 } thought) ink.Write(thought, text, line, 9.2f, In(Ink.Black), wide - size - 14, lines: 1.4f);
+        var place = seen[focus]; string big = Written.Place(place.Id); bool heard = focus >= been; float right = x + side + 20, wide = mx + _wide - right, size = big.Length > 3 ? 27 : 34;
+        ink.Column(big, right + size / 2, y + 12, size, heard ? In(Pale, .75f) : In(Ink.Black), 1, false);
+        float text = right + size + 14; float down = y + 14 + MathF.Max(0, big.Length * size * .5f - 34), line = down + ink.Write(place.Name, text, down, 12.5f, heard ? In(Pale) : In(Red), wide - size - 14, lines: 1.2f) + 6;
+        if ((heard ? game.Fact("told." + place.Id) : Leaves.Thought(game, place.Id)) is { Length: > 0 } thought) ink.Write(thought, text, line, 9.2f, In(Ink.Black), wide - size - 14, lines: 1.4f);
     }
 
     // ---------------------------------------------------------------- everything whose story has ended
