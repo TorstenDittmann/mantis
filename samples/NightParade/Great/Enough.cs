@@ -23,7 +23,7 @@ internal sealed class Enough : Hunt
     /// <summary>Whoever knows the word of the gate and lays a hand on the great door.</summary>
     public override bool Ready(ProjectGame w) => w.Fact("castle.end") == "" && w.Fact("gate.word") != "" && w.Fact("castle.knock") != "";
 
-    internal sealed class Now { public Lord? It; public int Age, Wait, Rose = -1, Lit; public Order Last; public int Cuts, Plan; public Verdict Wish, Close; }
+    internal sealed class Now { public Lord? It; public int Age, Wait, Rose = -1, Lit; public Order Last; public int Cuts, Plan; public Verdict Wish, Close; public bool Fought; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); w.Bound = 0; w.Facts.Remove("castle.awake"); w.Facts.Remove("castle.fires"); Games.Remove(w); }
@@ -40,7 +40,7 @@ internal sealed class Enough : Hunt
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); if (n.It is not { Mood: Order.Rises }) { var it = Comes(w); w.Facts["castle.awake"] = "1"; w.Facts["castle.fires"] = "cf"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } n.It!.Begins(); w.Facts["castle.rose"] = "1"; yield return () => false;
+        var n = Of(w); if (n.It == null || n.Rose < 0 || n.Fought) { var it = Comes(w); w.Facts["castle.awake"] = "1"; w.Facts["castle.fires"] = "cf"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } n.Fought = true; n.It!.Begins(); w.Facts["castle.rose"] = "1"; yield return () => false;
     }
 
     private static void End(ProjectGame w, Verdict verdict)
@@ -71,6 +71,8 @@ internal sealed class Enough : Hunt
             int fires = w.Fact("castle.fires").Length; it.Wakes = Mix(it.Wakes, Math.Min(1, fires * .5f), .02f); if (fires > n.Lit) { n.Lit = fires; w.Cue(fires == 1 ? "ice-crack" : "ice-swell", it.Heart, 1); if (fires == 1) w.Once("Behind the ice an eye has moved.", 220); }
             if (fires >= 2 && ++n.Wait > 80) { n.Rose = n.Age; it.Go(Order.Rises); w.Facts["castle.awake"] = "1"; w.Cue("ice-break", it.Heart, 1.5f); w.Cue("ice-breath", it.Heart, 1); w.Quake(it.Feet, 1); w.Speak("“Who has opened my gate?”", 200); }
         }
+        // He does not let anybody go who has opened his gate.
+        else if (h.Feet.Z > Castle.Hall.Z + 16.6f && it.Mood is not (Order.Gone or Order.Falls or Order.Remembers)) { h.Feet = h.Feet with { Z = Castle.Hall.Z + 16.6f }; if (n.Age - n.Rose > 60) w.Once("The way out is white, and as hard as the wall.", 220); }
         // While one blinks, the ice leaves the hall and the court.
         if (it.Mood is Order.Falls or Order.Remembers && it.Ticks == Blinks) { w.Facts["castle.end"] = "thaw"; w.Cue("icefall", it.Head, 1.2f); }
         if (it.Mood is Order.Falls or Order.Remembers && it.Ticks > 620) { it.Go(Order.Gone); w.Finish(n.Close); }

@@ -26,6 +26,8 @@ internal static class LordPilot
             var fires = w.Fact("castle.fires"); int next = Enumerable.Range(0, 6).Where(i => !fires.Contains((char)('a' + i))).OrderBy(i => Far(Castle.Hall + Castle.Basins[i], h.Feet)).FirstOrDefault(-1); if (next < 0 || fires.Length >= most) return Look(it.Heart, default);
             var at = Castle.Hall + Castle.Basins[next] + new Vector3(0, 1.1f, 0); var o = h.Feet - Castle.Hall; var b = at - Castle.Hall; if (Far(at, h.Feet) > 1.45f && MathF.Abs(o.Z - b.Z) > 1.2f && (MathF.Abs(o.X) > 5.2f || MathF.Sign(o.X) != MathF.Sign(b.X))) { var lane = MathF.Abs(o.X) > 5.2f ? Castle.Hall + new Vector3(4.6f * MathF.Sign(o.X), 0, o.Z) : Castle.Hall + new Vector3(4.6f * MathF.Sign(b.X), 0, b.Z); return Drift(lane, lane, true); } return Far(at, h.Feet) > 1.45f ? Drift(at, at, true) : Look(at, w.Offer?.Id == "castle.basin" + next && w.Tick % 8 == 0 ? new(Held: Interact, Pressed: Interact) : default, .3);
         }
+        // In by the door first, and only then to one of the sides.
+        if (h.Feet.Z - Castle.Hall.Z > 18) { var into = Castle.Hall + new Vector3(h.Feet.Z - Castle.Hall.Z > 20.6f ? .1f : 0, 0, 16.5f); return Drift(into, into + new Vector3(0, 1.5f, 0)); }
         if (it.Mood == Order.Sits) return Light(2); if (it.Mood is Order.Rises or Order.Falls or Order.Remembers) return Look(it.Head, default, .06);
         if (it.Mood == Order.Kneels)
         {

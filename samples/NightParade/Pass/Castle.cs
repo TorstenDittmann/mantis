@@ -131,7 +131,7 @@ internal static partial class Castle
     public static void Tick(ProjectGame w)
     {
         if (!There(w)) return; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Abs(x) > 90 || Abs(z) > 90) return; var n = Of(w); if (n.Drop >= 0 && n.Drop < 1) { n.Drop = Min(1, n.Drop + 1 / 26f); if (n.Drop >= 1) { w.Cue("stone-lands", StoneTo, 1); w.Quake(StoneTo, .35f); } } if (n.Slip >= 0 && n.Slip < 1) n.Slip = Min(1, n.Slip + 1 / 34f);
-        bool within = Outside(x, z) < -2; if (Thawed(w)) return; if (within && !Is(w, "met")) { w.Facts["castle.met"] = "1"; w.Tell("None of them has fallen. All of them are about to.", 300); }
+        if (!Open(w) && Abs(x - KeepAt.X) < 1.75f && z is < .32f and > -Thick) h.Feet = h.Feet with { Z = Middle.Z + (z > -Thick * .5f ? .32f : -Thick) }; bool within = Outside(x, z) < -2; if (Thawed(w)) return; if (within && !Is(w, "met")) { w.Facts["castle.met"] = "1"; w.Tell("None of them has fallen. All of them are about to.", 300); }
         if (!within || w.Rival != null || --n.Rest > 0) return; Breathe(w);
         if (!Is(w, "breath") && z > -1) { w.Facts["castle.breath"] = "1"; w.Tell("They have breathed out. All of them, at once.", 300); }
     }
@@ -154,7 +154,7 @@ internal static partial class Castle
         if (!Is(w, "stone")) yield return new("castle.stone", Middle + StoneAt, "Push the stone out of its way", g => { g.Facts["castle.stone"] = "1"; Of(g).Drop = 0; g.Cue("still-stone", Middle + StoneAt, 1); }) { Reach = 2.3f };
         var by = -1; float best = 1.7f; for (int i = 4; i < Men.Length; i++) { float d = Vector2.Distance(new(x, z), new(Men[i].X, Men[i].Z)); if (d < best) (best, by) = (d, i); }
         if (by >= 0) { var man = Men[by]; yield return new("castle.hear" + by, Middle + World(man, new(0, Poses[man.Pose].Hip + .32f, .16f)), "Put your ear to his breast", g => g.Tell(Next(g, "castle.hear", "Nothing. Nothing. Then, after a long time, one beat.", "This one is afraid. It beats twice.", "Nothing. You count to a hundred. There it is.", "One beat. He is waiting."), 340)) { Reach = 1.9f }; }
-        if (Vector2.Distance(new(x, z), new(KeepAt.X, 2.2f)) < 5) yield return w.Fact("gate.word") != "" && w.Fact("castle.door") != "" ? new("castle.knock", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Say the word of the gate", g => { g.Facts["castle.knock"] = "1"; g.Tell("Inside, the steps stop.", 260); }) { Reach = 2.4f } : new("castle.door", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Lay your hand on the door", g => g.Tell(Next(g, "castle.door", "The cold comes from inside. It has pushed the leaves outward as it left.", "Behind it somebody walks to and fro. Eleven steps, and eleven back."), 340)) { Reach = 2.4f };
+        if (Vector2.Distance(new(x, z), new(KeepAt.X, 2.2f)) < 5) yield return w.Fact("gate.word") != "" && w.Fact("said.castle.door") != "" ? new("castle.knock", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Say the word of the gate", g => { g.Facts["castle.knock"] = "1"; g.Tell("Inside, the steps stop.", 260); }) { Reach = 2.4f } : new("castle.door", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Lay your hand on the door", g => g.Tell(Next(g, "castle.door", "The cold comes from inside. It has pushed the leaves outward as it left.", "Behind it somebody walks to and fro. Eleven steps, and eleven back."), 340)) { Reach = 2.4f };
     }
 
     // ---------------------------------------------------------------- after it
@@ -191,8 +191,8 @@ internal static partial class Castle
     {
         Vector4 none = new(1, 1, 1, 0); void Box(float x, float z, float y, float wide, float high, float deep) => plan.Box(At(x, y, z), new(wide, high, deep), 0, none);
         float kx = KeepAt.X, kz = KeepAt.Y; Box(kx, kz, Court - 1, 2 * Wide + 2.0f, 1 + Rise, 2 * Deep + 2.0f); foreach (int s in (int[])[-1, 1]) { Box(kx + s * (Wide - Thick / 2), kz, Court, Thick, 14, 2 * Deep); if (s < 0) Box(kx, kz - (Deep - Thick / 2), Court, 2 * Wide, 14, Thick); else foreach (int q in (int[])[-1, 1]) Box(kx + q * (Wide + 1.6f) / 2, kz + Deep - Thick / 2, Court, Wide - 1.6f, 14, Thick); Box(kx + s * 3.45f, Steps * .19f + 1.05f, Court - 1, .6f, 1 + Rise + .1f, Steps * .38f + .6f); }
-        // The great door is shut. When somebody opens it, this one has to go.
-        Box(kx, kz + Deep - .15f, Court, 3.2f, 14, .3f); HallSolids((x, z, y, wide, high, deep) => Box(kx + x, kz + z, Court + Rise + y, wide, high, deep));
+        // The great door is no block, because it opens: Tick keeps one out as long as it is shut. Only the wall above it is one.
+        Box(kx, kz + Deep - .15f, Court + Rise + 3.4f, 3.2f, 9, .3f); HallSolids((x, z, y, wide, high, deep) => Box(kx + x, kz + z, Court + Rise + y, wide, high, deep));
         for (int i = 0; i < Steps; i++) { float deep = (Steps - i) * .38f + 1.0f; Box(kx, deep / 2, Court - 1, 6.4f, 1 + Rise * (i + 1) / Steps, deep); }
         const float e = 1.85f; Box(0, North + e, Court - 1, East - West - 2, 3.1f, .6f); Box(0, South - e, Court - 1, East - West - 2, 3.1f, .6f); Box(East - e, (North + South) / 2, Court - 1, .6f, 3.1f, South - North - 2); float a = GateAt.Y - 6.4f, b = GateAt.Y + 6.4f; Box(West + e, (North + a) / 2, Court - 1, .6f, 3.1f, a - North - 1); Box(West + e, (South + b) / 2, Court - 1, .6f, 3.1f, South - b - 1);
         foreach (int s in (int[])[-1, 1]) Box(GateAt.X, GateAt.Y + s * (Through + 6.6f) / 2, Court - 1, 4.6f, 9, 6.6f - Through); foreach (var (x, z, t) in Corners) Box(x, z, Court - 1, 7.4f, 8.5f, 7.4f); Box(GateAt.X - .4f, GateAt.Y - .72f, Court, 7.6f, .88f, .85f);
