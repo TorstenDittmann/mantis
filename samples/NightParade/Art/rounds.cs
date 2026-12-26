@@ -848,6 +848,11 @@ if (args is ["parade", "front"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "street"])
+{
+    var zero = MantisProject.Tale.Wake.On(0, 0); var way = MantisProject.Tale.Wake.Along; foreach (var (house, at, o) in MantisProject.Homes.Momiji.Doors) { var d = at - zero; Console.WriteLine($"{house}: u {MantisProject.Exact.Dot(d, way):0.0} v {MantisProject.Exact.Dot(d, MantisProject.Exact.Right(way)):0.0} {at:0.0} out {o:0.00}"); }
+    Console.WriteLine($"head {MantisProject.Tale.Town.Head:0.0} suma {MantisProject.Tale.Town.Suma:0.0} along {way:0.00}"); return 0;
+}
 if (args is ["parade", "after"])
 {
     // The day after the first ending: one sits down on the ridge, somebody falls asleep, one gets up and goes, and the place is empty. In the town everybody says something of their own, once. And one comes home at noon with the face ahead.
