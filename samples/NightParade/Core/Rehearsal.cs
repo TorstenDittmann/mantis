@@ -31,6 +31,7 @@ public sealed partial class ProjectGame
         ("place:momiji@9", false, [20]),
         ("place:northshore@9", false, [20]),
         ("hunt:mill:fight@20.6", true, [60, 400]),
+        ("hunt:tengu:fight@21", true, [60]),
         ("back@20.9", true, [120]),
         ("hunt:wake@7", true, [60, 300, 460, 600]),
         ("hunt:roads@6.4", true, [30, 300]),
