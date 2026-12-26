@@ -228,6 +228,9 @@ internal static class Layers
         On("lamp-out", new Layer("lamp_out", 1, 4, 40) { Priority = 4, Hush = .5f, Vary = .04f });
         // The harp of ice on the pass: ten strings from E upwards, the one of hair, and the end of all of them. Then the sticks of the last watchman.
         for (int i = 0; i < 10; i++) On("harp-" + i, new Layer("harp_" + (char)('a' + i), 1, 7, 110) { Vary = 0, Hush = .4f, Clear = true, Priority = 3 }); On("harp-10", new Layer("harp_hair", 1, 7, 90) { Vary = 0, Hush = .5f, Clear = true, Priority = 3 });
+        // The lord of the castle: a hundred small plates on silk, with ice between them. He is heavy, and the boards say so.
+        On("armour", new Layer("cloth", .9f, 2.4f, 26) { Pitch = .7f, Priority = 3 }, new Layer("steel_ready", .6f, 2.4f, 30) { Pitch = .55f, Vary = .12f, Priority = 3 }, new Layer("wood_tap", .20f, 2, 22) { Pitch = 1.9f, Vary = .2f, After = .07f }, new Layer("ice_chip", .22f, 2, 24) { Pitch = 1.3f, Vary = .2f, After = .12f });
+        On("armour-step", new Layer("foot_board", 1, 3.4f, 48) { Pitch = .66f, Vary = .06f, Priority = 4 }, new Layer("ape_step", .5f, 2.8f, 42) { Pitch = 1.1f }, new Layer("steel_ready", .26f, 2, 24) { Pitch = .6f, Vary = .14f, After = .05f }, new Layer("wood_tap", .14f, 2, 20) { Pitch = 2.1f, Vary = .2f, After = .10f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         // The court of the castle: one takes things out of a moment that has stood still.
         On("still-arrow", new Layer("still_lets_go", .8f, 1.5f, 24) { Vary = .06f, Priority = 4 }); On("still-fingers", new Layer("still_fingers", .8f, 1.5f, 24) { Priority = 4 }); On("still-stone", new Layer("still_stone", .95f, 2, 40) { Priority = 4 }); On("stone-lands", new Layer("stone_lands", 1, 3, 60) { Priority = 5 }, new Layer("sub", .45f, 3, 24) { Dry = true });
