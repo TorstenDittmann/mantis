@@ -98,17 +98,29 @@ internal static class Undergrowth
     }
 
     /// <summary>What stands in the wet fields of the white valley: a square of 1.2 m. Kind 0 is rice that was set this spring, 1 is ripe and hangs its ears, 2 is what comes up when nobody plants.</summary>
+    /// <remarks>What a far step has less in blades it has in their width, and a field has the same colour from everywhere.</remarks>
     public static Mesh Paddy(ShaderMaterial leaf, SurfaceMaps maps, int kind, int level)
     {
-        var shape = new Shape(); var dice = new Dice(311 + 7 * (uint)kind); int rows = kind == 2 ? 3 : 4; float gap = 1.2f / rows; int blades = (kind, level) switch { (0, 0) => 5, (0, _) => 3, (_, 0) => 8, (_, 1) => 5, _ => 3 }; float broad = level switch { 0 => 2.1f, 1 => 3, _ => 4.8f };
+        var shape = new Shape(); var dice = new Dice(311 + 7 * (uint)kind); int rows = kind == 2 ? 3 : 4; float gap = 1.2f / rows; int blades = (kind, level) switch { (0, 0) => 5, (_, 0) => 7, (0, _) => 3, (_, 1) => 4, _ => 3 }; float broad = (level, kind) switch { (0, _) => 2.4f, (1, 2) => 2.5f, (1, _) => 3.8f, (_, 1) => 7.2f, _ => 5.2f };
+        // A blade is broad below its middle, bends there, and ends in a point. A far one does not bend.
+        void Blade(Vector3 from, Vector3 way, float l, float wide, float drop, Vector4 foot, Vector4 top, bool bends)
+        {
+            var side = Vector3.Normalize(Vector3.Cross(way, new(.31f, .22f, .93f))) * wide; var light = Vector3.Normalize(new(way.X, 1.4f, way.Z)); uint Put(Vector3 at, Vector4 c) => shape.Point(at, light, c, Spot); var mid = from + way * l * .5f; var end = mid + Vector3.Normalize(way - new Vector3(0, drop, 0)) * l * .5f;
+            // Ripe rice is heavy at its head, so there the broad end is the upper one.
+            if (!bends && kind == 1) { shape.Face(Put(from, foot), Put(from + way * l + side, top), Put(from + way * l - side, top)); return; }
+            uint a = Put(from - side * .7f, foot), b = Put(from + side * .7f, foot), tip = Put(end, top); if (!bends) { shape.Face(a, b, tip); return; }
+            var middle = (foot + top) / 2; uint c = Put(mid - side, middle), d = Put(mid + side, middle); shape.Face(a, b, c); shape.Face(b, d, c); shape.Face(c, d, tip);
+        }
         for (int row = 0; row < rows; row++) for (int k = 0; k < rows; k++)
         {
             float loose = kind == 2 ? .30f : .025f; var at = new Vector3((row - (rows - 1) * .5f) * gap + dice.Around() * loose, .0f, (k - (rows - 1) * .5f) * gap + dice.Around() * loose); float big = kind == 2 ? dice.Between(.5f, 1.5f) : 1, tone = dice.Between(.75f, 1.12f);
             for (int i = 0; i < blades; i++)
             {
-                float a = i * 2.39996f + dice.Next(), lean = kind switch { 0 => .22f, 1 => .30f, _ => .55f } * dice.Between(.4f, 1.3f), l = kind switch { 0 => dice.Between(.26f, .38f), 1 => dice.Between(.66f, .86f), _ => dice.Between(.3f, .75f) * big }; var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); var foot = at + new Vector3(Cos(a), 0, Sin(a)) * .018f; bool ear = kind == 1 && i % 2 == 0;
-                Straw(shape, foot, way, l, (kind == 0 ? .0045f : .0065f) * broad, kind switch { 0 => .30f, 1 => ear ? 1.1f : .5f, _ => .9f }, level == 0 ? 3 : 2, new(tone, tone, tone, 1), .25f, Vector3.Normalize(new(way.X, 1.4f, way.Z)));
-                if (ear && level < 2) { var top = foot + way * l * .86f; for (int e = 0; e < (level == 0 ? 3 : 1); e++) Straw(shape, top + new Vector3(Cos(a), -.35f * e, Sin(a)) * .03f, Vector3.Normalize(new(Cos(a + e * .5f - .5f) * .9f, .25f, Sin(a + e * .5f - .5f) * .9f)), .19f, .008f * broad, 1.7f, 2, new(tone * 1.45f, tone * 1.18f, tone * .72f, 1), .6f); }
+                float a = i * 2.39996f + dice.Next(), lean = kind switch { 0 => .22f, 1 => .30f, _ => .55f } * dice.Between(.4f, 1.3f), l = kind switch { 0 => dice.Between(.26f, .38f), 1 => dice.Between(.66f, .86f), _ => dice.Between(.3f, .75f) * big }; var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); var from = at + new Vector3(Cos(a), 0, Sin(a)) * .018f; bool ear = kind == 1 && i % 2 == 0;
+                Vector4 foot = new(tone * .72f, tone * .72f, tone * .72f, 1), top = new(tone * 1.1f, tone * 1.1f, tone * 1.1f, 1), gold = new(tone * 1.5f, tone * 1.22f, tone * .74f, 1);
+                Blade(from, way, l, (kind == 0 ? .0045f : .0065f) * broad, kind switch { 0 => .30f, 1 => ear ? 1.1f : .5f, _ => .55f }, foot, ear && level > 0 ? gold : top, level < 2);
+                // The ears hang over from the top of their stalks.
+                if (ear && level < 2) for (int e = 0; e < (level == 0 ? 2 : 1); e++) Blade(from + way * l * .86f, Vector3.Normalize(new(Cos(a + e * .5f - .2f) * .9f, .30f - .25f * e, Sin(a + e * .5f - .2f) * .9f)), .21f, .0075f * broad, 1.5f, top, gold, level == 0);
             }
         }
         return shape.Done(leaf, maps);

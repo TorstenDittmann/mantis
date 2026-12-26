@@ -163,7 +163,7 @@ internal sealed class Woods
 
         // The bamboo that listens: two stems, turned and stretched. Below them lies what they have let fall.
         var bend = new Vector4(.75f, .10f, .016f, .10f); var tall = new Vector4(14, 1.0f, 0, 0); var green = leaf.With("bend", bend).With("stem", tall);
-        for (int kind = 0; kind < 2; kind++) { int me = kind; FoliageLevel At(float error, int level) => new(error, Hushed.Stem(me, level).Done(green, broad)); trees.Add(new(new PlacedPlants(Hushed.Grown(kind)), At(0, 0), At(.022f, 1), At(.06f, 2), At(.13f, 3)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(bend.X, bend.Y * 3, bend.Z, 0, Gale), Shadow = Hushed.Stem(kind, 2).Plain(), ShadowReach = 120 }); }
+        for (int kind = 0; kind < 2; kind++) { int me = kind; FoliageLevel At(float error, int level) => new(error, Hushed.Stem(me, level).Done(green, broad)); trees.Add(new(new PlacedPlants(Hushed.Grown(kind)), At(0, 0), At(.008f, 1), At(.022f, 2), At(.06f, 3)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(bend.X, bend.Y * 3, bend.Z, 0, Gale), Shadow = Hushed.Stem(kind, 4).Plain(), ShadowReach = 60 }); }
         low.Add(new(new TerrainScatter(155, .7f, static (p, _) => Hushed.Tended(p) && Isle.RoadOff(p.X, p.Z) > 1.1f ? .85f : 0) { MinScale = .8f, MaxScale = 1.3f }, new FoliageLevel(0, Undergrowth.Shed(still, broad, 30, 1.1f)), new FoliageLevel(.008f, Undergrowth.Shed(still, broad, 15, 1.6f))) { Reach = 50, Dense = .5f, Tilt = 1, Tint = static p => Vector3.Lerp(new(.30f, .23f, .10f), new(.46f, .38f, .20f), p.Rank) });
         _cherries = () => { var b = Broadleaf.All[Forest.Cherry - Forest.Maple]; return new(Heights.At, 64, [Broad(assets, b, new PlacedPlants([.. Graves.Trees().Select(p => p with { Tint = Vector3.Lerp(new(.95f, .72f, .78f), new(1.05f, .95f, .95f), p.Rank ?? .5f) })]), leaf, broad)]) { Background = true }; };
 
@@ -222,7 +222,7 @@ internal sealed class Woods
         var stem = new Vector4(tree.Height, 1.5f, 0, 0); ShaderMaterial bark = _bark.With("bend", BroadBend).With("stem", stem).With("wood", tree.Needles ? new Vector4(1.70f, 1.32f, 1.05f, .8f) : new Vector4(1.45f, 1.36f, 1.24f, .8f)), green = leaf.With("bend", BroadBend).With("stem", stem);
         FoliageLevel Level(float error, int level) => new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
         // There is only one like this, so nobody draws it ahead for the distance.
-        if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Leaves(green, maps, 1), ShadowReach = 120 };
+        if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Ancient ? tree.Leaves(green, maps, 1) : tree.Shade(), ShadowReach = 120 };
         var far = assets.Impostor(Far(tree, _bark, leaf, maps));
         return new(places, Level(0, 0), Level(tree.Needles ? .020f : .028f, 1), Level(tree.Needles ? .055f : .075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
     }
