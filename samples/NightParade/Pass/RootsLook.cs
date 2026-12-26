@@ -19,7 +19,7 @@ internal static partial class Roots
     private static ShaderMaterial Alive() { if (_alive != null) return _alive; return _alive = Of(1); }
     /// <summary>The same bark, dry: for a cedar that has fallen.</summary>
     internal static readonly Look Dry = new("cedarbark", default) { Own = () => Of(0) };
-    private static ShaderMaterial Of(float flesh) { var files = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly); return files.Surface("pass_root").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { ScatterDepth = .004f }).With("picture", Woods.Picture(files, "cedarbark")).With("facts", Woods.Facts(files, "cedarbark")).With("loamcolor", Matter.Pictures("loam").Color).With("loamfacts", Matter.Pictures("loam").Facts).With("flesh", flesh); }
+    private static ShaderMaterial Of(float flesh) { var files = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly); return files.Surface("pass_root").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { ScatterDepth = .004f }).With("picture", Woods.Picture(files, "cedarbark")).With("loamcolor", Matter.Pictures("loam").Color).With("flesh", flesh); }
 
     /// <summary>The skin of all of it as a mesh, sorted by what it is made of. <paramref name="outside"/> takes what the weather reaches.</summary>
     private static void Skin_(Maker m, bool outside)
