@@ -96,6 +96,41 @@ internal static class Forest
         return [.. all];
     }
 
+    /// <summary>The number that a fallen trunk of one of the three shapes is made from.</summary>
+    internal static uint Felled(int shape) => 11 + 6 * (uint)shape;
+    /// <summary>Where the fallen trunks of one shape lie, for the picture and for whoever walks there.</summary>
+    internal static TerrainScatter Fallen(int shape) => new(120 + (ulong)shape, 17, static (p, _) => Woods.Lies(p)) { MinScale = .8f, MaxScale = 1.25f };
+    private static readonly TerrainScatter[] Trunks = [.. Enumerable.Range(0, 3).Select(Fallen)];
+    private static readonly ConcurrentDictionary<(int, int), Block[]> Lying = [];
+
+    /// <summary>What one steps on or bumps into where a trunk lies: five short boxes, so that they follow the slope. None is higher than a step, also from below, because nobody should be stopped by a thing that one would simply climb over.</summary>
+    public static IEnumerable<Block> Logs(int x0, int z0, int size)
+    {
+        for (int i = (x0 - 5) >> 5; i <= (x0 + size + 5) >> 5; i++)
+            for (int k = (z0 - 5) >> 5; k <= (z0 + size + 5) >> 5; k++)
+                foreach (var b in Lying.GetOrAdd((i, k), static at => Lay(at.Item1, at.Item2)))
+                    if (b.Middle.X > x0 - 1 && b.Middle.X < x0 + size + 1 && b.Middle.Z > z0 - 1 && b.Middle.Z < z0 + size + 1) yield return b;
+    }
+    private static Block[] Lay(int i, int k)
+    {
+        const int Parts = 5; var found = new List<ScatterPoint>(); var all = new List<Block>();
+        for (int shape = 0; shape < 3; shape++)
+        {
+            var dice = new Dice(Felled(shape)); var (l, r, bend) = Undergrowth.Felled(ref dice); found.Clear(); Trunks[shape].Collect(Level, new(i, k), 1, found);
+            foreach (var p in found)
+            {
+                var (sin, cos) = SinCos(p.Turn * Math.Tau); Vector3 along = new(cos, 0, -sin), aside = new(sin, 0, cos);
+                for (int j = 0; j < Parts; j++)
+                {
+                    float t = (j + .5f) / Parts, thick = r * (1 - .45f * t); var at = p.Position + Scale(along, (t - .5f) * l * p.Scale) + Scale(aside, bend * 4 * t * (1 - t) * p.Scale);
+                    var beside = Scale(aside, thick * p.Scale + .4f); float here = Ground.Height(at.X, at.Z), low = MathF.Min(here, MathF.Min(Ground.On(at + beside).Y, Ground.On(at - beside).Y));
+                    at.Y = MathF.Min(here + (r * .25f + thick) * p.Scale, low + Ground.Step - .02f) - .4f; all.Add(new(at, new(thick * .85f * p.Scale, .4f, l * p.Scale / Parts / 2), along, default));
+                }
+            }
+        }
+        return [.. all];
+    }
+
     private static Pillar[] Wild(int i, int k)
     {
         if (Tiles.TryGetValue((i, k), out var made)) return made;

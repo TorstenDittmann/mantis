@@ -116,6 +116,6 @@ internal static class Field
     {
         var here = Matrix4x4.CreateTranslation(BathYard.On(0, 0)); var (straw, tree, snow) = Made.Value; straw.Draw(canvas, here); tree.Draw(canvas, Matrix4x4.CreateTranslation(BathYard.On(Tree.X, Tree.Y)));
         var sled = Matrix4x4.CreateRotationY(.95f) * Matrix4x4.CreateTranslation(BathYard.On(Left.X, Left.Y, .02f)); Load.Draw(canvas, sled); Watch.Sledge.Draw(canvas, Matrix4x4.CreateScale(1.30f, 1.15f, 1.25f) * sled, copy: 1);
-        canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-field", Layers = Shades.Fine, ShadowCascades = 0b0011 });
+        canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-field", Layers = Shades.Fine, Passes = RenderPass.Color });
     }
 }

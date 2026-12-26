@@ -21,7 +21,12 @@ static class Mane
     /// <summary>The same with a smooth line, for hair that is painted.</summary>
     public static float Calm(Vector3 p)
     {
-        float a = Abs(Atan2(p.X, p.Z - Head.Axis(p.Y))) * 180 / PI, over = p.Y * 1000 - Edge(a) - Who.Is.Brow * Smooth(75, 45, a), bare = Who.Is.Hair == Cut.Fold ? Smooth(0, 5, 48 - Abs(p.X * 1000) - 6 * Smooth(-60, -20, p.Z * 1000)) * Smooth(-134, -126, p.Z * 1000) * Smooth(42, 47, p.Y * 1000) : 0; return Smooth(-1.5f, 3.5f, over) * (Abs(p.X) < .083f ? 1 : 0) * (1 - bare);
+        float a = Abs(Atan2(p.X, p.Z - Head.Axis(p.Y))) * 180 / PI, over = p.Y * 1000 - Edge(a) - Who.Is.Brow * Smooth(75, 45, a) + Peak(a, p.X), bare = Who.Is.Hair == Cut.Fold ? Smooth(0, 5, 48 - Abs(p.X * 1000) - 6 * Smooth(-60, -20, p.Z * 1000)) * Smooth(-134, -126, p.Z * 1000) * Smooth(42, 47, p.Y * 1000) : 0; return Smooth(-1.5f, 3.5f, over) * (Abs(p.X) < .083f ? 1 : 0) * (1 - bare);
+    }
+    // Nobody's hair begins in a straight line: it comes down in the middle, goes back over the temples, and is a little ragged between.
+    static float Peak(float a, float x)
+    {
+        int seed = Who.Is.Seed; float own = .6f + .7f * (seed * .618034f % 1), child = seed % 100 < 15 ? .3f : 1; return Smooth(70, 50, a) * child * (own * (5.5f * Exp(-a * a / 70) - 6.5f * Exp(-(a - 27) * (a - 27) / 170)) + 1.5f * Sin(x * 190 + seed) + .9f * Sin(x * 430 + seed * 2.3f));
     }
     readonly record struct Strand(Vector3[] Line, float Tint, float Wide);
 
@@ -144,7 +149,7 @@ static class Mane
         foreach (float s in (float[])[-1, 1]) { var c = Knot + Head.Mm(s * 74, 1 - s * 4, 4); Rod(c - new Vector3(.0053f, 0, 0), c + new Vector3(.0053f, 0, 0), v => .0054f * Sqrt(Max(0, 1 - (2 * v - 1) * (2 * v - 1))), new(.21f, .020f, .014f)); }
         }
         Sheet(40, 8, (u, v) => Knot + Head.Mm(0, -20, 2) + new Vector3(Cos(Tau * u), 0, -Sin(Tau * u)) * new Vector3(.027f, 1, .023f) * (1 + .16f * Cos(Tau * v)) + new Vector3(0, -.0045f * Sin(Tau * v), 0), new(.33f, .040f, .024f));
-        return Who.Is.Name != "otama" ? [Made("comb", bone)] : [Made("comb", bone), Cloth()];
+        return Who.Is.Name != "otama" ? [Reducer.Thin(Made("comb", bone), 700)] : [Reducer.Thin(Made("comb", bone), 700), Reducer.Thin(Cloth(), 3200)];
         // The persimmon cloth that she winds high round her neck, twice, with the end tucked in at the side. She says that she feels the cold there.
         Part Cloth()
         {

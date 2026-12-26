@@ -53,11 +53,11 @@ static class Oven
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, Who.Is.Painted ? .0008f : .00055f, Who.Is.Painted ? 11_000 : Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, Who.Is.Painted ? 3_200 : 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
-        var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
+        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, Who.Is.Painted ? .0008f : .00055f, Who.Is.Painted ? 4_200 : Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, Who.Is.Painted ? 2_000 : 5_000, Care); var far = Mesher.Cast(clay, .0022f, 850, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        var upper = Mesher.Cast(Inside.Row(true), .0006f, 300); var under = Mesher.Cast(Inside.Row(false), .0006f, 300); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 260);
         var throat = Dress.Throat();
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), .. Who.Is.Painted ? Array.Empty<Part>() : [Crooked(Mane.Bristles(clay, lift, bone), lift)], Reducer.Thin(throat, 1600)]);
-        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 900), false), 300), Reducer.Thin(Eyes(lift, bone), 500), Reducer.Thin(throat, 500)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), .. Who.Is.Painted ? Array.Empty<Part>() : [Crooked(Mane.Bristles(clay, lift, bone), lift)], Reducer.Thin(throat, 420)]);
+        Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_mid.glb"), joints, [Finish("skin", Unroll(mid), true, few: true), Reducer.Thin(Finish("tongue", Mesher.Cast(Inside.Tongue(), .0015f, 120), false), 300), Reducer.Thin(Eyes(lift, bone), 320), Reducer.Thin(throat, 240)]); Glb.Write(Path.Combine(folder, Who.Is.Name + "_head_far.glb"), joints, [Finish("skin", Unroll(far), false)]); Console.WriteLine($"  head {clock.Elapsed.TotalSeconds:0.0} s");
     }
 
     static Part Crooked(Part part, Vector3 lift) { var at = part.Hide.At; for (int i = 0; i < at.Length; i++) at[i] += Who.Is.Askew(at[i] - lift); return part; }
@@ -67,7 +67,7 @@ static class Oven
     /// <summary>Two balls that stand still in the head. Their surface function turns the iris, so the lids can shade them. The coordinates are the direction from the middle.</summary>
     static Part Eyes(Vector3 lift, int bone)
     {
-        const int A = 36, B = 18; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
+        const int A = 22, B = 9; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
         foreach (float s in (float[])[1, -1])
         {
             int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, Math.Clamp(Who.Is.Open * .5f, 0, .95f), Math.Clamp(Who.Is.Under * .5f, 0, .95f), 1)); }

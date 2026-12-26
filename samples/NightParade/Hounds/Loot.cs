@@ -145,9 +145,10 @@ internal sealed class Loot
     private static readonly House Shut = new("loot-shut", (m, _, _) => Ground_(m, false), 1.2f), Open = new("loot-open", (m, _, _) => Ground_(m, true), 1.4f);
     private static void Ground_(Maker m, bool open)
     {
+        Few.Steps(m);
         float High(float x, float z) { float r = MathF.Sqrt(x * x + z * z), lump = .035f * Maker.Wave(x * 6, z * 6, 7120) + .014f * Maker.Wave(x * 19, z * 19, 7121); return open ? .19f * MathF.Exp(-MathF.Pow((r - .42f) / .125f, 2)) * (.75f + .5f * MathF.Max(0, z / MathF.Max(.1f, r))) + .012f + lump * (r < .25f ? .25f : .7f) : .15f * MathF.Exp(-r * r / .115f) + lump; }
         m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * (.70f + .09f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 7122)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x, .012f + High(x, z) * MathF.Min(1, (1 - v) * 5) - .05f * MathF.Pow(v, 8), z); }, 56, 22, Vector3.UnitY, (u, v) => new(MathF.Cos(u * MathF.Tau) * v, MathF.Sin(u * MathF.Tau) * v));
-        for (int i = 0; i < (open ? 46 : 26); i++) { float a = Dice(i, 2) * MathF.Tau, r = .35f + .75f * Dice(i, 3), s = .012f + .034f * Dice(i, 4) * Dice(i, 5); if (open) a = MathF.PI / 2 + (a - MathF.PI) * .45f; m.Stone(Earth, new(MathF.Cos(a) * r, .008f + s * .3f + (r < .6f ? .03f : 0), MathF.Sin(a) * r), new(s * 1.2f, s, s), a, .5f, null, 9); }
+        for (int i = 0; i < (open ? 22 : 12); i++) { float a = Dice(i, 2) * MathF.Tau, r = .35f + .75f * Dice(i, 3), s = .020f + .038f * Dice(i, 4) * Dice(i, 5); if (open) a = MathF.PI / 2 + (a - MathF.PI) * .45f; m.Stone(Earth, new(MathF.Cos(a) * r, .008f + s * .3f + (r < .6f ? .03f : 0), MathF.Sin(a) * r), new(s * 1.2f, s, s), a, .5f, null, 9); }
     }
     /// <summary>What he thought worth keeping: a stick, chewed at both ends, and half a straw sandal.</summary>
     private static readonly House Stick = new("loot-stick", (m, _, _) => { m.Tube(Looks.Damp, [new(-.17f, .03f, .02f), new(-.05f, .05f, -.01f), new(.08f, .045f, .012f), new(.19f, .06f, -.01f)], t => .013f * (1 + .25f * MathF.Sin(t * 9)) * (t is < .06f or > .94f ? .6f : 1), new(.8f, .66f, .5f), 9, null, 2, true); }, .4f), Shoe = new("loot-shoe", (m, _, _) => Things.Put(m, new(0, .05f, 0), 1.1f, q => Things.Sandal(q, .17f), .2f), .4f);
@@ -177,6 +178,7 @@ internal sealed class Loot
     private static readonly Look Outside = new("cedar", new Wear(.7f, .4f, .30f) { Uneven = 1, Relief = 1.6f, Tint = new(.40f, .34f, .30f, 1) }), Rotten = new("cedar", new Wear(.6f, .2f) { Uneven = 1, Relief = 1.4f, Tint = new(.24f, .17f, .12f, 1) });
     private static readonly House Den = new("loot-den", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // Around it once, from one lip of the opening to the other: first outside, over the torn edge, and down again inside.
         float High(float a) => .72f + .50f * MathF.Pow(MathF.Max(0, MathF.Cos(a * .5f + .3f)), 2) + .20f * Maker.Wave(a * 1.7f, 3, 7130) + .13f * Maker.Wave(a * 6, 5, 7131) + .05f * Maker.Wave(a * 17, 5, 7135);
         float Wide(float a, float y) => (.50f + .05f * Maker.Wave(a * 1.6f, y, 7132) + .045f * MathF.Cos(a * 5 + .4f) * MathF.Exp(-y * 1.2f) + .34f * MathF.Exp(-y * 5.5f) * (.45f + .55f * MathF.Pow(MathF.Abs(MathF.Cos(a * 2.5f + .2f)), 2)));
@@ -186,7 +188,7 @@ internal sealed class Loot
         // The lips between bark and heart.
         foreach (int s in (int[])[-1, 1]) m.Sheet(Rotten, (u, v) => { float a = s * .62f, y = v * High(s > 0 ? a : MathF.Tau + a) * .55f, r = Mix(Wide(a, y), .36f, u); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 4, 10, new Vector3(0, 0, 1), (u, v) => new(v * 1.2f, u * .15f));
         m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * .47f; return new(MathF.Sin(a) * r, .015f + .02f * Maker.Wave(MathF.Sin(a) * r * 8, MathF.Cos(a) * r * 8, 7134), MathF.Cos(a) * r); }, 24, 6, Vector3.UnitY, (u, v) => new(u, v));
-        for (int i = 0; i < 230; i++) { float a = Dice(i, 20) * MathF.Tau, r = .10f + .23f * MathF.Sqrt(Dice(i, 21)), y = .03f + .10f * MathF.Pow(r / .33f, 2) * (.4f + .6f * Dice(i, 22)), t = a + MathF.PI / 2 + 1.1f * (Dice(i, 23) - .5f), l = .07f + .06f * Dice(i, 24); Vector3 at = new(MathF.Sin(a) * r, y, MathF.Cos(a) * r + .02f), on = new(MathF.Sin(t) * l, .012f, MathF.Cos(t) * l); fine.Stalk(Looks.Grey, at - on, at + on, .005f, new Vector3(1.0f, .88f, .66f) * (.7f + .5f * Dice(i, 25))); }
+        for (int i = 0; i < 90; i++) { float a = Dice(i, 20) * MathF.Tau, r = .10f + .23f * MathF.Sqrt(Dice(i, 21)), y = .03f + .10f * MathF.Pow(r / .33f, 2) * (.4f + .6f * Dice(i, 22)), t = a + MathF.PI / 2 + 1.1f * (Dice(i, 23) - .5f), l = .07f + .06f * Dice(i, 24); Vector3 at = new(MathF.Sin(a) * r, y, MathF.Cos(a) * r + .02f), on = new(MathF.Sin(t) * l, .012f, MathF.Cos(t) * l); fine.Stalk(Looks.Grey, at - on, at + on, .008f, new Vector3(1.0f, .88f, .66f) * (.7f + .5f * Dice(i, 25))); }
         fine.Cord(Looks.Red, .0042f, new(-.10f, .070f, .10f), new(-.06f, .062f, .15f), new(.01f, .058f, .155f), new(.06f, .062f, .11f), new(.05f, .060f, .06f), new(.02f, .056f, .045f));
     }, 1.8f);
 

@@ -11,20 +11,12 @@ internal static class DogLook
 {
     private static readonly Assets Store = Assets.Load(typeof(DogLook).Assembly);
     public static ShaderMaterial Skin => field ??= Store.Surface("hounds_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f) { Scatter = new(.35f, .12f, .08f), ScatterDepth = .004f }, new MaterialState { Blend = MaterialBlend.Opaque });
-    public static ShaderMaterial Fur => field ??= Store.Surface("hounds_fur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new HairShading(Depth: .016f, Backlight: .7f, Upright: true) });
-    public static ShaderMaterial Hair => field ??= Store.Surface("hounds_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .45f) { Hair = new HairShading(Depth: .016f, Backlight: .8f) });
-
-    /// <summary>Locks that lie along the body.</summary>
-    public static ShaderMaterial Lock => field ??= Store.Surface("hounds_lock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new HairShading(Depth: .010f, Backlight: .25f) }, new MaterialState { Blend = MaterialBlend.Opaque });
-
-    /// <summary>The short hair of the face.</summary>
-    public static ShaderMaterial Plush => field ??= Store.Surface("hounds_plush").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Hair = new HairShading(Depth: .006f, Backlight: .2f) }, new MaterialState { Blend = MaterialBlend.Opaque });
 
     internal static readonly Stock Models = new(DogBody.Levels.Length, Grown);
     /// <summary>0 for a dog one can touch, 1 beside you, 2 across a clearing, 3 far off, 4 what casts its shadow.</summary>
-    private static SkinnedModel Grown(int level) => DogCoat.Grow(Kept.Load("dog-" + DogBody.Levels[level].Name), DogBody.Levels[level].Detail.Shells, Skin, Fur, Hair, lock_: Lock, plush: Plush);
+    private static SkinnedModel Grown(int level) => DogCoat.Grow(Kept.Load("dog-" + DogBody.Levels[level].Name), Skin);
     public const int Shade = 4;
-    public static int Level(float far) => far < 1.7f ? 0 : far < 5 ? 1 : far < 14 ? 2 : 3;
+    public static int Level(float far) => far < 1.2f ? 0 : far < 3.4f ? 1 : far < 10 ? 2 : 3;
 }
 
 /// <summary>Draws one dog between two ticks.</summary>

@@ -23,6 +23,8 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         new("cedar-slim", 3, .25f, 17, .40f, 2.0f, 42, 5, 1.0f, .15f), new("cedar", 5, .35f, 20, .37f, 2.8f, 52, 6, .80f, .24f), new("cedar-old", 9, .47f, 23.5f, .33f, 3.8f, 58, 7, .52f, .42f), new("cedar-young", 14, .055f, 4.2f, .06f, 1.20f, 34, 3),
         new("cedar-giant", 22, .95f, 30, .27f, 6.0f, 84, 9, .50f, .45f), new("cedar-edge", 27, .34f, 17, .035f, 3.6f, 74, 6, .92f, .22f), new("cedar-broken", 33, .45f, 22, .30f, 3.7f, 44, 7, .30f, .55f, .68f), new("cedar-dead", 38, .42f, 21, .26f, 2.7f, 26, 7, .60f, .60f, .84f)
     ];
+    /// <summary>Young trees that stand between the old ones: the common one, a round one that has only just begun, and one that grew too fast in the shade.</summary>
+    public static readonly Cedar[] Saplings = [All[3], new("cedar-seedling", 45, .042f, 2.5f, .02f, 1.05f, 22, 3, .50f, .40f), new("cedar-lanky", 58, .060f, 6.0f, .20f, 1.10f, 28, 3, 1.15f, .55f)];
     public const int Edge = 5, Broke = 6, Dead = 7;
     public bool Young => Radius < .1f;
     public bool Bones => Name == "cedar-dead";
@@ -60,7 +62,7 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         var shape = new Shape(); float r = Radius, h = Height; int sides = Young ? level == 0 ? 5 : 3 : level switch { 0 => 2 * Roots, 1 => 7, _ => 4 };
         // Near by every edge runs along the back of a root or the groove between two, so few sides show all of them.
         var edges = new float[sides]; for (int i = 0; i < sides; i++) { edges[i] = i * Tau / sides; if (level > 0 || Young) continue; float low = -1.5f, high = Tau + 1.5f; for (int k = 0; k < 24; k++) { float a = (low + high) / 2; if (a * Roots + .9f * Sin(a * 2 + Seed) < i * PI) low = a; else high = a; } edges[i] = low; }
-        float[] rows = Young ? [-.1f, .1f, 1, 2.4f, h * .93f] : level switch
+        float[] rows = Young ? [-.1f, .1f, h * .24f, h * .57f, h * .93f] : level switch
         {
             0 => [-.35f, .02f, .18f, .42f, .85f, 1.7f, 3.4f, 6.2f, 10, h * .72f, h * .985f], 1 => [-.35f, .15f, .8f, 3, 8, h * .97f], _ => [-.3f, 1.2f, h * .5f, h * .95f]
         };

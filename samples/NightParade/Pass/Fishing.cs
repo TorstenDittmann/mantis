@@ -95,7 +95,7 @@ internal static class Fishing
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!canvas.Sees(On(0, .5f, -.4f), 2.6f, 120)) return; float far = Vector3.Distance(canvas.Eye, On(0, 0, 0)); var (house, snow) = Made.Value; house.Draw(canvas, Place);
-        canvas.Scene.Batches.Add(new(snow, [new(Place, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-ice-snow", ShadowCascades = 0b0001, Layers = Shades.Fine }); if (far > 40) return;
+        canvas.Scene.Batches.Add(new(snow, [new(Place, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-ice-snow", Passes = RenderPass.Color, Layers = Shades.Fine }); if (far > 40) return;
         if (!Here(w)) return; float t = canvas.Time, flicker = 1 + .06f * Sin(t * 5.3f) + .04f * Sin(t * 13.1f); canvas.Lights.Add(LocalLight.Point(On(Pot.X, .30f, Pot.Z), new Vector3(1, .40f, .13f) * .065f * flicker, 2.6f));
         // He watches the line, until somebody comes closer than one comes by chance.
         var line = On(0, .05f, 0); var to = canvas.Eye; var head = On(Seat.X, .9f, Seat.Z); bool looks = far is > 1.2f and < 5 && Vector3.Dot(Vector3.Normalize(to - head), Vector3.TransformNormal(Vector3.UnitZ, Place)) > .1f;

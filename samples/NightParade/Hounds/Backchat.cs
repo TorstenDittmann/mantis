@@ -124,6 +124,7 @@ internal sealed class Backchat
     private static Vector3 V(float x, float y, float z) => new(x, y, z); private static Vector3 On(float a, float r, float y) => new(MathF.Sin(a) * r, y, MathF.Cos(a) * r);
     private static readonly House Curb = new("well-curb", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // Four courses of stones as large as a head, green all round, and bare and pale where one kneels.
         for (int row = 0, k = 0; row < 3; row++) for (int i = 0; i < 9; i++, k++)
         {
@@ -140,7 +141,7 @@ internal sealed class Backchat
         m.Sheet(Beach, (u, v) => { float a = u * MathF.Tau, r = v * (1 + .22f * MathF.Sin(a * 3 + 1)), x = MathF.Sin(a) * r * .42f, z = MathF.Cos(a) * r * .30f, dent = MathF.Exp(-(MathF.Pow(MathF.Abs(x) - .16f, 2) * 90 + z * z * 40)); return V(x, .055f - .035f * dent - .05f * MathF.Pow(v, 5), 1.16f + z); }, 26, 8, Vector3.UnitY, (u, v) => new(u, v), (u, v) => { float a = u * MathF.Tau, x = MathF.Sin(a) * v * .42f, z = MathF.Cos(a) * v * .30f; return new(V(.62f, .60f, .42f) * (1 - .45f * MathF.Exp(-(MathF.Pow(MathF.Abs(x) - .16f, 2) * 90 + z * z * 40))), 1); });
         // Ferns, broad and few.
         for (int k = 0; k < 9; k++) { float a = 1.35f + k * .47f, r = 1.10f + .28f * Dice(k, 17); var root = On(a, r, 0); for (int j = 0; j < 7; j++) { float t = a + (j - 3) * .55f + .3f * Dice(k * 9 + j, 18), l = .42f + .28f * Dice(k * 9 + j, 19); Vector3 At(float x) => root + V(MathF.Sin(t) * l * x, l * (1.15f * x - .85f * x * x), MathF.Cos(t) * l * x); var side = V(MathF.Cos(t), 0, -MathF.Sin(t)); var tone = Vector3.Lerp(V(1.5f, 1.25f, .9f), V(.7f, .8f, 1.5f), Dice(k * 9 + j, 20)); fine.Sheet(Leaf, (u, v) => At(v) + side * ((u - .5f) * .24f * MathF.Sin(MathF.PI * MathF.Pow(v * .96f + .02f, .6f)) * (.72f + .28f * MathF.Abs(MathF.Sin(v * 19)))) + V(0, -.04f * MathF.Abs(u - .5f), 0), 2, 9, Vector3.UnitY, (u, v) => new(u * .2f, v), (u, v) => new(tone * (.75f + .5f * v) * (u == .5f ? 1.25f : 1), 1)); } }
-    }, 2.6f) { Casts = 0b0011, Plain = 26 };
+    }, 2.6f) { Casts = 0b0011, Plain = 14 };
     /// <summary>A light that has fallen into the well and lies there on the water.</summary>
     private static readonly House Glint = new("well-glint", (m, _, _) => m.Sheet(new Look("ash", default) { Plain = new(new(.20f, .34f, .50f, 1), 0, .4f, new(.10f, .20f, .34f)) }, (u, v) => { float a = -1.1f + 2.2f * v, r = .24f + (u - .5f) * .10f * MathF.Sin(MathF.PI * v); return V(MathF.Sin(a) * r, 0, MathF.Cos(a) * r - .06f); }, 2, 12, Vector3.UnitY, (u, v) => new(u, v)), .4f) { Casts = 0b0011, Joined = 0 };
     /// <summary>A hand that lies over the rim, thumb inside: large, blue and pale, with a cuff that drips.</summary>

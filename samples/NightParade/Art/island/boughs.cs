@@ -13,14 +13,15 @@ static class Boughs
     {
         var sheet = new Sheet(2048, 2, false); // Each square is one unit wide.
         Clump(sheet, new(.5f, .5f), .46f, 5, 1, (d, at, turn, tone) => Maple(sheet, d, at, turn, .08f, .115f, tone)); Clump(sheet, new(1.5f, .5f), .46f, 12, .8f, (d, at, turn, tone) => Maple(sheet, d, at, turn, .08f, .115f, tone));
-        Clump(sheet, new(.5f, 1.45f), .42f, 21, .9f, (d, at, turn, tone) => Round(sheet, d, at, turn, tone, new(.60f, .62f, .55f), .105f, .040f, .75f)); Clump(sheet, new(1.5f, 1.5f), .45f, 30, .9f, (d, at, turn, tone) => Round(sheet, d, at, turn, tone, new(.80f, .75f, .77f), .062f, .036f, .95f));
+        Clump(sheet, new(.5f, 1.45f), .40f, 21, .9f, (d, at, turn, tone) => Oval(sheet, d, at, turn, tone, .125f), .50f); Clump(sheet, new(1.5f, 1.5f), .45f, 30, .9f, (d, at, turn, tone) => Blossom(sheet, d, at, turn, tone, .074f), .40f);
         // Single leaves for the ground lie in the corners below the oak.
         Maple(sheet, new Random(3), new(.055f, 1.985f), 0, .01f, .078f, 1); Maple(sheet, new Random(8), new(.445f, 1.985f), 0, .01f, .078f, 1);
         Console.WriteLine($"{sheet.Count} strokes"); sheet.Draw(); sheet.Write(path);
     }
 
     /// <summary>A few round lobes that grow into each other, dark between them and light on their backs, with leaves that stand out all round.</summary>
-    private static void Clump(Sheet sheet, Vector2 middle, float reach, int seed, float flat, Action<Random, Vector2, float, float> leaf)
+    /// <param name="dense">How many of them. Large blossoms need fewer, or none is seen whole.</param>
+    private static void Clump(Sheet sheet, Vector2 middle, float reach, int seed, float flat, Action<Random, Vector2, float, float> leaf, float dense = 1)
     {
         var dice = new Random(seed); float R() => dice.NextSingle(); var lobes = new List<(Vector2 At, float R, float Tone)> { (new(0, .04f * reach), .40f * reach, .80f) };
         for (int k = 0; k < 8; k++) { float a = k * Tau / 8 + .7f * (R() - .5f), r = (.17f + .18f * R()) * reach; lobes.Add((new Vector2(Cos(a), Sin(a) * flat) * (reach * (.70f + .16f * R()) - r * .9f), r, .70f + .52f * R())); }
@@ -29,7 +30,7 @@ static class Boughs
         foreach (var (at, r, tone) in lobes) for (int k = 0; k < 90; k++) { float a = R() * Tau, far = r * .74f * Sqrt(R()), dot = r * .16f; var p = at + new Vector2(Cos(a), Sin(a)) * far; if (Open(p, dot)) continue; leaf(dice, middle + p, R() * Tau, tone * .62f); }
         foreach (var (at, r, tone) in lobes.OrderBy(_ => R())) for (int ring = 0; ring < 4; ring++)
         {
-            float far = r * (.95f - .24f * ring); int many = (int)(far * 58 / reach * .46f) + 5; float first = R() * Tau;
+            float far = r * (.95f - .24f * ring); int many = (int)((far * 58 / reach * .46f + 5) * dense); float first = R() * Tau;
             for (int k = 0; k < many; k++) { float a = first + (k + .6f * R()) * Tau / many; var way = new Vector2(Cos(a), Sin(a)); var p = at + way * far * (.72f + .42f * R()); if (Open(p, .012f) || ring == 0 && R() < .25f) continue; float light = .84f + .20f * -way.Y * far / r; leaf(dice, middle + p, a + PI / 2 + (R() - .5f) * 2.0f, tone * light * (.88f + .24f * R())); }
         }
     }
@@ -47,10 +48,28 @@ static class Boughs
         }
     }
 
-    /// <summary>One touch of a round brush that is lifted at its end: a leaf of the oak, or a bunch of blossoms.</summary>
-    private static void Round(Sheet sheet, Random dice, Vector2 at, float turn, float tint, Vector3 color, float size, float wide, float thin)
+    /// <summary>A blossom: five broad petals with a notch between them, and a heart that is darker and more red. Some are seen from the side and have only three.</summary>
+    private static void Blossom(Sheet sheet, Random dice, Vector2 at, float turn, float tint, float size)
     {
-        float R() => dice.NextSingle(); float z = .08f + (_top += .00002f); size *= .75f + .5f * R(); wide *= .8f + .4f * R(); var way = Turned(new(0, -1), turn); var c = color * tint; var mid = at + way * size * .45f; var tip = at + way * size;
-        sheet.Add(new(new(at, z), new(mid, z), wide * .6f, wide, c, c) { Flat = .02f, Thin = thin, Rough = .7f }); sheet.Add(new(new(mid, z), new(tip, z), wide, wide * .22f, c, c) { Flat = .02f, Thin = thin, Rough = .7f });
+        float R() => dice.NextSingle(); float z = .08f + (_top += .00002f); size *= .75f + .6f * R(); int petals = R() < .22f ? 3 : 5; float open = petals == 3 ? .62f : Tau / 5; // What lies deep in the clump is rose, so that each pale blossom before it has an edge.
+        var pale = Vector3.Lerp(Vector3.Lerp(new(.80f, .71f, .74f), new(.76f, .55f, .62f), R() * R()), new(.66f, .36f, .46f), Math.Clamp((.86f - tint) * 2.6f, 0, 1)) * tint;
+        for (int k = 0; k < petals; k++)
+        {
+            var way = Turned(new(0, -1), turn + (k - petals / 2) * open + .12f * (R() - .5f)); var c = pale * (.90f + .20f * R());
+            sheet.Add(new(new(at + way * size * .30f, z), new(at + way * size * .74f, z), size * .15f, size * .33f, Vector3.Lerp(c, new Vector3(.62f, .28f, .38f) * tint, .60f), c) { Flat = .02f, Thin = .95f, Rough = .7f });
+        }
+        _top += .00001f; sheet.Add(new(new(at, z + .00001f), new(at + new Vector2(.001f, 0), z + .00001f), size * .19f, size * .17f, new Vector3(.52f, .15f, .22f) * tint, new Vector3(.52f, .15f, .22f) * tint) { Flat = .02f, Thin = .8f, Rough = .7f });
+    }
+
+    /// <summary>A leaf of the evergreen oak: a pointed oval in two halves, of which one lies in the light. Deep in the clump they are dark and blue, so that each one before them has an edge.</summary>
+    private static void Oval(Sheet sheet, Random dice, Vector2 at, float turn, float tint, float size)
+    {
+        float R() => dice.NextSingle(); float z = .08f + (_top += .00002f); size *= .75f + .5f * R(); float wide = size * (.16f + .05f * R()); var way = Turned(new(0, -1), turn); var side = new Vector2(-way.Y, way.X) * wide * .55f; float lit = way.X > 0 ? 1 : -1;
+        var color = Vector3.Lerp(Vector3.Lerp(new(.66f, .68f, .52f), new(.74f, .70f, .46f), R() * R()), new(.30f, .38f, .38f), Math.Clamp((.86f - tint) * 2.6f, 0, 1)) * tint;
+        foreach (int half in (int[])[-1, 1])
+        {
+            var c = color * (half * lit > 0 ? 1.12f : .80f); var middle = at + way * size * .46f + side * half; _top += .000005f;
+            sheet.Add(new(new(at + side * half * .4f, z), new(middle, z), wide * .40f, wide * .72f, c, c) { Flat = .02f, Thin = .75f, Rough = .7f }); sheet.Add(new(new(middle, z), new(at + way * size, z), wide * .72f, wide * .10f, c, c) { Flat = .02f, Thin = .75f, Rough = .7f });
+        }
     }
 }

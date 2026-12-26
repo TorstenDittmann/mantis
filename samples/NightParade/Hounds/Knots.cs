@@ -101,6 +101,7 @@ internal static class Knots
     }
     private static readonly House[] Olds = [.. Enumerable.Range(0, 5).Select(part => new House("knots-old" + part, (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // From the cut to two stakes further it lies in the needles, and only its ends show.
         int from = part * Old.Length / 5 / Gap * Gap, to = part == 4 ? Old.Length - 1 : (part + 1) * Old.Length / 5 / Gap * Gap; var o = Part(part);
         for (int i = from; i < to; i += 2) { if (i >= Join + 2 && i < Join + 2 * Post) continue; m.Tube(Grey, [Rope(i) - o, Rope(Math.Min(to, i + 2)) - o], _ => .021f, Vector3.One * (.86f + .28f * Dice(i, 2)), 6, null, i); }
@@ -130,7 +131,7 @@ internal static class Knots
         {
             float v = -3.7f + 7.6f * ((k * 7) % 30) / 29f, turn = .5f * (Dice(k, 17) - .5f); bool hole = broken == 1 && MathF.Abs(v) < 1.7f; if (hole && k % 3 != 0) continue; int s = k % 2 * 2 - 1; float l = 2.7f + .5f * Dice(k, 18), sink = hole ? 2.6f : 0, lift = .05f + .012f * k % .10f;
             Vector3 At(float t) => In(s * (Wide + .55f - l * t), v + turn * l * t, lift + .06f * MathF.Sin(MathF.PI * t) - sink * t - .12f * t * t); m.Tube(Wood, [At(0), At(.5f), At(1)], t => .026f * (1 - .7f * t), V(1.1f, .9f, .85f), 5, null, k, true); m.Stone(Looks.Clean, At(0), V(.05f, .05f, .05f), k, .1f, V(1.5f, 1.35f, 1.1f), 6);
-            foreach (int e in (int[])[-1, 1]) { var tone = Vector3.Lerp(V(1.5f, 1.35f, .9f), V(.8f, .95f, 1.4f), Dice(k * 2 + e, 19)); m.Sheet(Twig, (u, w) => { float t = .10f + .9f * u, tooth = u * 11 % 1, wide = .46f * MathF.Pow(1 - t, .55f) * (1 - .82f * tooth); var a = At(t); var b = In(s * (Wide + .55f - l * t - (.10f + .16f * (1 - tooth)) * w), v + turn * l * t + e * wide * w, lift + .06f * MathF.Sin(MathF.PI * t) - sink * t - .12f * t * t - .05f * w); return Vector3.Lerp(a, b, MathF.Min(1, w * 4)); }, 44, 2, Vector3.UnitY, (u, w) => new(u * 2, w * .4f), (u, w) => new(tone * (.8f + .45f * w), 1)); }
+            foreach (int e in (int[])[-1, 1]) { var tone = Vector3.Lerp(V(1.5f, 1.35f, .9f), V(.8f, .95f, 1.4f), Dice(k * 2 + e, 19)); m.Sheet(Twig, (u, w) => { float t = .10f + .9f * u, tooth = u * 7.4f % 1, wide = .46f * MathF.Pow(1 - t, .55f) * (1 - .82f * tooth); var a = At(t); var b = In(s * (Wide + .55f - l * t - (.10f + .16f * (1 - tooth)) * w), v + turn * l * t + e * wide * w, lift + .06f * MathF.Sin(MathF.PI * t) - sink * t - .12f * t * t - .05f * w); return Vector3.Lerp(a, b, MathF.Min(1, w * 4)); }, 22, 2, Vector3.UnitY, (u, w) => new(u * 2, w * .4f), (u, w) => new(tone * (.8f + .45f * w), 1)); }
         }
     }
     /// <summary>The water: a round basin with flat stones, a ladle, and a seat for one with a hollow in it.</summary>
