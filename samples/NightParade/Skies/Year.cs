@@ -17,7 +17,7 @@ internal sealed class Year
     internal static readonly (string Place, string Fact, string[] Words)[] Ends =
     [
         ("monastery", "hunt.tengu", Verdicts), ("castle", "hunt.lord", Verdicts), ("roots", "hunt.roots", Verdicts),
-        ("temple", "temple", ["sung"]), ("temple", "temple.end", Verdicts)
+        ("temple", "temple", ["sung"]), ("temple", "hunt.temple", Verdicts)
     ];
     /// <summary>The dark mountain has no season, and its hunt is the last night.</summary>
     internal const string Outside = "hall";
