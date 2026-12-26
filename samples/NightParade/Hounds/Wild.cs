@@ -133,6 +133,8 @@ internal sealed class Creature(Kin kin, int seed = 0)
     public string? Act; public int Since;
     /// <summary>What a hind or a serow does: it grazes, listens, or runs with its tail up.</summary>
     public float Graze, Alert, Flight;
+    /// <summary>How far it has fallen on its side, from 0 to 1.</summary>
+    public float Fallen; private float _fallen;
     private readonly DogMotion? _dog = kin == Kin.Wolf ? new(seed + 7) : null; private readonly HindMotion? _hind = kin == Kin.Wolf ? null : new(); private readonly float _size = Pelts.Size(kin) * (1 + .05f * ((seed * 7 % 5) - 2)); private float _went; private int _steps; private bool _swerves;
     public float Size => _size;
 
@@ -157,7 +159,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         float went = Far(Before, Feet); _went += went; if (went < 1 && Is == Kin.Wolf && _went > .52f) { _went = 0; Snowed.Of(w).Paw(w, Feet + Scale(Right(Ahead), _steps++ % 2 == 0 ? -.03f : .03f), Ahead, .105f, .75f); }
         if (_hind == null) return; foreach (var (at, right) in _hind.Landed) { var on = Ground.On(at * k); if (Snowed.Lies(w, on)) Snowed.Of(w).Paw(w, on, Ahead, .075f, .85f); if (heard && Far(on, w.Hunter.Feet) < 45) w.Cue("foot-dirt", on, Flight > .5f ? .8f : .3f); }
     }
-    public void Begin() => Before = Feet;
+    public void Begin() => (Before, _fallen) = (Feet, Fallen);
     public Vector3 Head => Is == Kin.Wolf ? Scale(_dog!.Point(DogBody.Skull), _size) : Scale(_hind!.Point(HindBody.Skull), _size);
 
     // ---- For the eye alone
@@ -170,7 +172,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         if (Is == Kin.Serow) { Pelts.Shorten(before, _shortBefore ??= new Bone[before.Length]); Pelts.Shorten(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
         if (Is is Kin.Boar or Kin.Shoat) { BoarBody.Take(before, _shortBefore ??= new Bone[before.Length]); BoarBody.Take(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
         var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 7 ? 0 : far < 22 ? 1 : 2 : far < 9 ? 0 : far < 24 ? 1 : 2;
-        var stand = Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", Kin.Boar => "boar", Kin.Shoat => "shoat", _ => "deer" };
+        float side = float.Lerp(_fallen, Fallen, blend); var stand = (side > 0 ? Matrix4x4.CreateRotationZ(1.48f * side) * Matrix4x4.CreateTranslation(0, .17f * side, 0) : Matrix4x4.Identity) * Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", Kin.Boar => "boar", Kin.Shoat => "shoat", _ => "deer" };
         Add(level, false); Add(shade, true); if (!eyes || _dog == null || far < 5) return;
         // Two eyes give back whatever light there is. They shut now and then.
         float t = canvas.Time + seed * 1.7f; if (t % 5.3f < .13f) return; for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[DogBody.Eye + s].Translation, bones[DogBody.Eye + s].Translation, blend), stand); var look = Vector3.Normalize(canvas.Eye - eye); eye += look * .035f; if (Vector3.Dot(look, Vector3.Normalize(Head - Feet with { Y = Head.Y })) > .1f) canvas.Glow(eye, .0095f + .00026f * far); }

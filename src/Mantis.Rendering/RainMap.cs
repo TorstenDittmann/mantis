@@ -150,8 +150,9 @@ public sealed class RainMap
             {
                 wanted[i] = Aim(weather, (Precipitation)i, center);
                 var layer = Layers[i];
-                // Nothing near this place is drawn yet. Old heights would answer wrongly for a whole room.
-                if (used[i]) jump |= !layer.Valid || Math.Abs(layer.X - wanted[i].X) >= Texels / 2 ||
+                // Nothing near this place is drawn yet. Old heights would answer wrongly for a whole room. Nobody sees
+                // that where rain or snow only begins, so the picture does not wait for the first heights there.
+                if ((i == 0 ? weather.RainShown : weather.SnowShown) > Begins) jump |= !layer.Valid || Math.Abs(layer.X - wanted[i].X) >= Texels / 2 ||
                     Math.Abs(layer.Z - wanted[i].Z) >= Texels / 2;
             }
             bool now = wait || jump || Lookup != null;
@@ -179,6 +180,8 @@ public sealed class RainMap
         finally { UpdateMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
     }
 
+    // Weaker rain or snow than this shows no missing shelter.
+    private const float Begins = .03f;
     // Browser builds have one thread. A redraw then takes a share of each frame.
     private static bool Threads => !OperatingSystem.IsBrowser();
     private static long Slice => Stopwatch.Frequency / 500;

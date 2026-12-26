@@ -70,7 +70,7 @@ public sealed partial class ProjectGame : MenuGame
     internal (Vector3 Before, Vector3 At, float ShareBefore, float Share) Gripped { get; private set; }
     private void Grips()
     {
-        var g = Gripped; bool held = Hunter.Act == Act.Held; var at = held ? (Rival ?? Ape).Head + new Vector3(0, .05f, 0) : g.At;
+        var g = Gripped; bool held = Hunter.Act == Act.Held && Rival is not Great.Abbot { Soars: true }; var at = held ? (Rival ?? Ape).Head + new Vector3(0, .05f, 0) : g.At;
         Gripped = (held && g.Share == 0 ? at : g.At, at, g.Share, Math.Clamp(g.Share + (held ? .11f : -.07f), 0, 1));
     }
     private JsonObject _check = null!;
@@ -262,7 +262,7 @@ public sealed partial class ProjectGame : MenuGame
             "hook" => "[guard] One arm: turn it away just before it lands", "slam" => "[step] Both arms: no blade stops that", "leap" => "[step] Aside, when it comes down",
             "drop" => "[step] It drops where you stood. Do not stand", "grab" => "[thrust] Open arms: thrust into them, or get away", "throw" or "stone" => "[guard] At the right moment a stone goes back", "backhand" => "[guard] Turn it away just before it lands",
             "kappa-swipe" => "[guard] Turn it away, and its water spills", "kappa-reach" => "[guard] One arm grows while the other shrinks", "kappa-push" => "[step] After the stamp it comes, and no guard holds it",
-            "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
+            "boar" => "[step] Aside, and late: she cannot turn any more", "kappa-leap" => "[step] Aside, when it comes down", "kappa-drag" => "[fire] Stab, or it drags you under", _ => ""
         };
     /// <summary>
     /// When a blow comes, a line says what answers it. In the middle of a fight nobody reads everything, so it comes back, up to four times, until that blow has been answered once.
