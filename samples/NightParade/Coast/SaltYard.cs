@@ -42,6 +42,7 @@ internal static class SaltYard
 
     // ---------------------------------------------------------------- the shapes
 
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Fields, .. Huts, Sacks, Boils, Cold, Full, Eaten, Seats]) yield return () => { while (house.Ahead()) { } }; }
     public static readonly House Fields = new("salt-fields", (m, fine, _) => { Raked(m); Borders(m, fine); Garden(m, fine); }, 13) { Plain = 60, Casts = 0b0011 };
     public static readonly House[] Huts = [new("salt-hut-suga", (m, fine, _) => Shelter(m, fine, -1), 5) { Plain = 45 }, new("salt-hut-masa", (m, fine, _) => Shelter(m, fine, 1), 5) { Plain = 45 }];
     /// <summary>The brine in a pan, and the grate below it when there is no fire: for the pan that is in use, and for the one that is not used any more.</summary>

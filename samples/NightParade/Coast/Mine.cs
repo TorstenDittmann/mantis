@@ -19,7 +19,7 @@ internal sealed class Mine
 {
     private const float Weighs = .52f, Hunter = .078f, G = 9.81f, Boards = .345f; private const int Steps = 34, Leap = 30;
     // What the oar gives, what the water takes along the boat, across it and when it turns, and how often the oar goes to and fro in a second.
-    private const float Push = 1.05f, Along = -.10f, Across = 1.15f, Ends = .24f, Leans = .46f, Beats = .62f;
+    private const float Push = 1.05f, Along = -.10f, Across = 1.15f, Ends = .24f, Leans = .46f, Beats = .62f, Rights = 9;
     private static readonly ConditionalWeakTable<ProjectGame, Mine> Games = [];
     public static Mine Of(ProjectGame w) => Games.GetValue(w, _ => new());
     internal static void Forget(ProjectGame w) { if (Games.TryGetValue(w, out var n)) n.Reset(); }
@@ -36,7 +36,7 @@ internal sealed class Mine
     private void Launch(ProjectGame w)
     {
         var (at, heads) = Lies(w); var hull = Skiff.Space(0, 0, .70f); var world = new RigidWorld { AngularDamping = .5f, LinearDamping = .04f }; _body = world.Add(RigidMotion.Dynamic, [RigidShape.Convex(hull, density: Weighs / hull.Volume)], at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads), .2f);
-        _float = new(world, _sea = new Water(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f))); _hull = _float.AddHull(_body, [Skiff.Space(.035f, .05f, .62f)], []); _hull.Pour(0, .02f); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
+        _float = new(world, _sea = new Water(Isle.Sea, Tides.Waves(0))); _hull = _float.AddHull(_body, [Skiff.Space(.035f, .05f, .62f)], []); _hull.Pour(0, .02f); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
     }
     private static (Vector3 At, float Heads) Lies(ProjectGame w)
     {
@@ -68,7 +68,7 @@ internal sealed class Mine
     public PlayerCommand Tick(ProjectGame w, PlayerCommand input)
     {
         var h = w.Hunter; if (!Owned(w) || w.Chapter != Chapter.Free || Lend.Night(w)) { if (_world != null) Leave(w); return input; }
-        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how == "sails") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how.StartsWith("net:")) Caught.Of(w).Shown(w, this, how[4..]); if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
+        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how is "sails" or "sea") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how.StartsWith("net:")) Caught.Of(w).Shown(w, this, how[4..]); if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); (_beatWas, _pullWas, _leanWas) = (_beat, _pull, _lean); float heads = Heading; _time++;
         bool rows = Aboard && _steps == 0 && h.Act == Act.Ready && !h.Seated; float pull = rows ? Math.Clamp((float)input.MoveY, -1, 1) : 0, lean = rows ? Math.Clamp((float)input.MoveX, -1, 1) : 0;
         // Whoever has the net in the hands does not scull.
@@ -90,8 +90,13 @@ internal sealed class Mine
         // The water lets it go along, and hardly across.
         var v = Flat(b.Velocity); float runs = Dot(v, ahead), slips = Dot(v, right); world.ApplyForce(_body, Scale(ahead, -Along * runs - .07f * runs / (MathF.Abs(runs) + .25f)) + Scale(right, -Across * slips), To(new(0, .15f, 0)));
         foreach (float z in (float[])[-2.4f, 2.4f]) { var at = To(new(0, .15f, z)); var goes = v + Vector3.Cross(b.AngularVelocity, at - b.Position); world.ApplyForce(_body, Scale(right, -Ends * Dot(Flat(goes), right)), at); }
+        // Far out a current runs along the coast and brings every boat back.
+        float past = MathF.Max(b.Position.Z - 1180, MathF.Max(b.Position.X - 420, -500 - b.Position.X)); if (past > 0) world.ApplyForce(_body, Scale(Unit(Flat(DryStep.Middle - b.Position)), Push * MathF.Min(5, past / 30)), b.Position);
         if (!Aboard) Rests(w, v); else world.ApplyForce(_body, new(0, -Hunter * G, 0), Stands);
-        Bumps(w, b); Tides.Lift(_sea!, world, _body, w); _float!.Step(); world.Step();
+        // Whoever stands in it leans against the sea, so it never goes over.
+        var up = Vector3.Transform(Vector3.UnitY, b.Orientation); float over = MathF.Acos(Math.Clamp(up.Y, -1, 1)) - .17f; if (over > 0) { var rights = Vector3.Cross(up, Vector3.UnitY); world.ApplyTorque(_body, Scale(rights.Length() > .01f ? Vector3.Normalize(rights) : ahead, Rights * MathF.Min(over, .6f)) - Scale(b.AngularVelocity, .12f * Rights * MathF.Min(1, over * 5))); }
+        world.ApplyForce(_body, new(0, -1.1f * b.Velocity.Y, 0), b.Position);
+        Bumps(w, b); _sea!.Waves = Tides.Waves(Tides.Swell(b.Position)); _sea.Tick = w.Tick - 1; Tides.Lift(_sea!, world, _body, w); _float!.Step(); world.Step();
         if (_time % 120 == 0 && Aboard) Keeps(w); Calls(w); Rides(w); if (!Aboard) return input;
         // Whoever stands in it turns with it. Both hands hold the oar.
         h.Yaw += Math.IEEERemainder(Heading - heads, 2 * Math.PI); return input with { MoveX = 0, MoveY = 0, Held = input.Held & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump), Pressed = input.Pressed & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump) };
@@ -100,7 +105,7 @@ internal sealed class Mine
     private void Calls(ProjectGame w)
     {
         if (!Aboard || w.Hour is < 18.9f and > 4.5f) { _blown = -1; return; } if (Far(To(default), Amagaura.On(0, 0, -20)) < 25) return; if (_blown < 0) _blown = 0; if (_blown++ % (95 * 60) != 300) return;
-        w.Cue("coast-conch", Amagaura.On(0, 1, -34), 1); if (w.Fact("boat.conch") == "") { w.Facts["boat.conch"] = "1"; w.Speak("On the pier somebody blows a conch. It is Isa, and she counts boats.", 420); }
+        w.Cue("coast-conch", Amagaura.On(0, 1, -34), 1); if (w.Fact("boat.conch") == "") { w.Facts["boat.conch"] = "1"; w.Speak("A conch, from the pier. Isa counts the boats.", 420); }
     }
     /// <summary>When nobody is in it, it stays where it is: at the pier, or with its anchor stone in the ground.</summary>
     private void Rests(ProjectGame w, Vector3 v)
@@ -114,7 +119,9 @@ internal sealed class Mine
         foreach (float z in (float[])[-2.9f, -1.5f, 0, 1.5f, 2.7f])
         {
             var keel = To(new(0, Boat.Line((z / Boat.Half + 1) / 2, 0).Y, z)); float under = Ground.Height(keel.X, keel.Z) - keel.Y; if (under <= 0) continue; most = MathF.Max(most, under);
-            var falls = new Vector3(Ground.Height(keel.X - .7f, keel.Z) - Ground.Height(keel.X + .7f, keel.Z), 0, Ground.Height(keel.X, keel.Z - .7f) - Ground.Height(keel.X, keel.Z + .7f)); world.ApplyForce(_body, new Vector3(0, MathF.Min(2.2f, 11 * under), 0) + Scale(falls, 2.4f * MathF.Min(.5f, under)) - Scale(Goes(keel), 1.5f), keel);
+            var falls = new Vector3(Ground.Height(keel.X - .7f, keel.Z) - Ground.Height(keel.X + .7f, keel.Z), 0, Ground.Height(keel.X, keel.Z - .7f) - Ground.Height(keel.X, keel.Z + .7f)); 
+            // A beach carries the keel. A steep shore only holds it off, or the wind would drive the boat up the hill.
+            float steep = Easing.Smooth((falls.Length() / 1.4f - .45f) / .35f), dry = Easing.Smooth((keel.Y - Tides.Level(w) - .05f) / .25f), lifts = (1 - steep) * (1 - dry); world.ApplyForce(_body, new Vector3(0, MathF.Min(2.2f, 11 * under) * lifts, 0) + Scale(falls, 2.4f * MathF.Min(.5f, under) * (1 + 2 * (1 - lifts))) - Scale(Goes(keel), 1.5f), keel);
         }
         foreach (float t in (float[])[.03f, .25f, .5f, .74f, .97f]) foreach (int s in (int[])[-1, 1])
         {
@@ -215,10 +222,10 @@ internal sealed class Mine
         if (_world == null || !Aboard) return; var p = To(new(0, 0, 1.2f)); rings.Focus = new(p.X, p.Z); float speed = MathF.Abs(Speed); if (_time % 5 == 0 && speed > .25f) foreach (int s in (int[])[-1, 1]) { var bow = To(new(.22f * s, 0, 2.75f)); rings.Splash(new(bow.X, bow.Z), .34f, .013f * speed); }
         if (_time % 9 == 0 && MathF.Abs(_pull) > .15f) { var foot = To(new(-MathF.Sin(_beat * MathF.Tau) * .55f, 0, -4.9f)); rings.Splash(new(foot.X, foot.Z), .36f, .045f * MathF.Abs(_pull)); }
     }
-    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way, and row:sails has the wind.</summary>
+    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way, row:sails has the wind, and row:sea has it outside in the swell.</summary>
     internal static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         w.Facts["boat.mine"] = "1"; w.Facts["ladle.end"] = w.Facts["hunt.ladle"] = "settled"; if (words[1] == "pier") { var from = Amagaura.On(0, 0, -14); var to = Berth - from; return (from, Math.Atan2(-to.X, -to.Z)); }
-        var at = new Vector3(-236, 0, 646); var goes = new Vector3(-186, 0, 694) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
+        bool sea = words[1] == "sea"; var at = sea ? new Vector3(20, 0, 905) : new(-236, 0, 646); var goes = sea ? new(60, 0, 52) : new Vector3(-186, 0, 694) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
     }
 }
