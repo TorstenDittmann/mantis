@@ -533,6 +533,7 @@ internal sealed partial class Likeness
     /// <summary>Whether the right hand carries a lantern on a stick, and where that hand is since the body was last drawn.</summary>
     public bool Lamp { get; set; }
     public Matrix4x4 Hand { get; private set; }
+    private Vector3 _leftWrist, _rightWrist; public Vector3 Wrist(bool left) => left ? _leftWrist : _rightWrist;
     /// <summary>What both hands go out to, in the body's own space, and how far they are on the way, from 0 to 1.</summary>
     public Vector3? Takes { get; set; }
     public float Took { get; set; }
@@ -628,7 +629,7 @@ internal sealed partial class Likeness
         for (int i = 0; i < pose.Meshes.Count; i++) if ((!Barefoot || model.Parts[i].Name != "sandal") && !(edge && model.Parts[i].Name == "shade")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "hands" ? Worked : Vector4.One)]) { Passes = Pass(model.Parts[i].Name) });
         foreach (var pin in _model.Pins[9 + which]) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * place, Vector4.One)]) { Passes = Pass(pin.Name) });
         // What somebody holds stands in the lap or between the hands, and whoever stands has it on the open palms.
-        Hand = place with { Translation = Vector3.Transform(now[B("hand.R")].Translation, place) }; var palms = stands != default ? stands : (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + new Vector3(0, .012f, .062f); Held = Matrix4x4.CreateRotationX(-.75f * Math.Clamp((One ? 0 : Lift) * 5 - 4, 0, 1)) * Matrix4x4.CreateTranslation(palms) * place;
+        Hand = place with { Translation = _rightWrist = Vector3.Transform(now[B("hand.R")].Translation, place) }; _leftWrist = Vector3.Transform(now[B("hand.L")].Translation, place); var palms = stands != default ? stands : (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + new Vector3(0, .012f, .062f); Held = Matrix4x4.CreateRotationX(-.75f * Math.Clamp((One ? 0 : Lift) * 5 - 4, 0, 1)) * Matrix4x4.CreateTranslation(palms) * place;
         Grasped(model, now, sits, place);
         // The head was made on a standing body, so it is moved to where the neck is now.
         if (!Headless) Draw(canvas, Matrix4x4.CreateTranslation(-Worlds([.. Full.Bones])[Full.FindBone("neck")].Translation) * Matrix4x4.CreateScale(1 / own.Wide, 1, 2 / (1 + own.Wide)) * Matrix4x4.CreateFromQuaternion(Quaternion.CreateFromRotationMatrix(now[chest])) * Matrix4x4.CreateTranslation(now[neck].Translation) * place, _rest - model.Bones[neck].Translation);

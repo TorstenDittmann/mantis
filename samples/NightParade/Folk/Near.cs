@@ -45,7 +45,8 @@ internal static class Near
         Directory.CreateDirectory(Path.GetDirectoryName(path)!); using var file = File.Create(path); using var packed = new DeflateStream(file, CompressionLevel.SmallestSize); packed.Write(pen.Done());
     }
 
-    private static long Edge(int a, int b) => (long)a << 32 | (uint)b;
+    // Not one number above the other, for both are nearly alike and the table would find them all in one place.
+    private static long Edge(int a, int b) => (long)a * 1_000_003 + b;
 
     private static void Write(Pen to, Piece p)
     {
