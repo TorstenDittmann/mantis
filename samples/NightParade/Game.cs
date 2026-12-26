@@ -207,7 +207,7 @@ public sealed partial class ProjectGame : MenuGame
             Cue("stone", Chapter == Chapter.Free && Rival is { } foe ? foe.Heart : Ape.Head, 1.3f);
             return;
         }
-        Falls++; _down = 1;
+        Falls++; _down = 1; Fell();
         // Whoever falls for the third time in the den keeps what he has done to it, and it begins with the trick that threw him.
         if (Falls >= 3 && Chapter == Chapter.Den && _check != null) { _check["health"] = (double)Ape.Health; var hurt = new JsonArray(); foreach (float x in Ape.Hurt) hurt.Add((JsonNode)(double)x); _check["hurt"] = hurt; _check["trick"] = Hunter.LastBlow; }
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
@@ -446,6 +446,7 @@ public sealed partial class ProjectGame : MenuGame
     internal bool Again;
     private void Paint()
     {
+        if (Fresh != "" && FreshTicks == 0 && !Leaves.Ended(this).Any(e => e.Hunt == Fresh)) Fresh = ""; // It has no page.
         if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
         // The scroll waits until the last words have been read, but not for ever.
         if (FreshTicks == Pages.Lifts - 1 && (VoiceTicks > 0 || LineTicks > 0) && ++_waits < 300) return;

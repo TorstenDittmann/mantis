@@ -21,12 +21,12 @@ internal sealed class Seat : Hunt
     public override string Title => "One seat more";
     public override Place Where => Isle.Of("amagaura");
     public override Step[] Steps { get; } = [new("rain", Rain), new("calm", Stops), new("night", Night), new("light", Light)];
-    public override bool Ready(ProjectGame w) => w.Fact("roads.first") != "" && w.Hour is > 15.5f and < 21.5f && Far(w.Hunter.Feet, Hearth) < 17;
+    public override bool Ready(ProjectGame w) => w.Hour is > 15.5f and < 21.5f && Far(w.Hunter.Feet, Hearth) < 17;
 
     // ---------------------------------------------------------------- the places
 
     private const float F = Isa.Floor; private static Vector3 H(float x, float y, float z) => Isa.Home.On(x, y, z);
-    private static Vector3 Hearth => H(.9f, F, -.1f); private static Vector3 Spare => H(.88f, F + .05f, 1.02f);
+    internal static Vector3 Hearth => H(.9f, F, -.1f); private static Vector3 Spare => H(.88f, F + .05f, 1.02f);
     /// <summary>In the draught beside the door, and the door itself. The third is the ground before the steps.</summary>
     private static Vector3 Draught => H(2.2f, F, 1.72f); private static Vector3 Sill => H(.9f, F, 2.35f); private static Vector3 Eaves => H(.9f, F, 3.35f); private static Vector3 Foot => Ground.On(H(.9f, 0, 5.4f));
     private static Vector3 Taken(ProjectGame w) => w.Fact("coast.seat") == "sat" ? Spare : Draught;

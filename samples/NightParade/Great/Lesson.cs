@@ -63,7 +63,7 @@ internal sealed class Lesson : Hunt
     private static void End(ProjectGame w, Verdict verdict)
     {
         var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("cloth", it.Heart, .7f); }
-        if (verdict == Verdict.Bound) { it.Go(Sermon.Gone); w.Finish(verdict); } else { n.Close = verdict; it.Go(verdict == Verdict.Killed ? Sermon.Falls : Sermon.Bows); } w.Speak(verdict switch
+        if (verdict == Verdict.Bound) { it.Go(Sermon.Gone); Blade.Hands.Learns(w, "leap", Blade.Hands.How(verdict)); w.Finish(verdict); } else { n.Close = verdict; it.Go(verdict == Verdict.Killed ? Sermon.Falls : Sermon.Bows); } w.Speak(verdict switch
         {
             Verdict.Killed => "The wind goes out. Every leaf in the yard comes down, and nobody sweeps.",
             Verdict.Bound => "On the page an old man looks over his shoulder. The wind blows on, in no direction.",
@@ -88,7 +88,7 @@ internal sealed class Lesson : Hunt
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); var h = w.Hunter; w.Dog.Go(Dogs.Away); n.Age++; if (n.Veil >= 0) n.Veil++; n.Leaves.Tick(w, n.It);
-        if (n.It is { } it) { if (it.Mood == Sermon.Carries && it.Ticks >= Folded) n.High = true; if (it.Mood is Sermon.Falls or Sermon.Bows && it.Ticks > (it.Mood == Sermon.Falls ? 420 : 400)) { h.Seated = false; h.Low = 1.02f; it.Go(Sermon.Gone); w.Finish(n.Close); } return; }
+        if (n.It is { } it) { if (it.Mood == Sermon.Carries && it.Ticks >= Folded) n.High = true; if (it.Mood is Sermon.Falls or Sermon.Bows && it.Ticks > (it.Mood == Sermon.Falls ? 420 : 400)) { h.Seated = false; h.Low = 1.02f; it.Go(Sermon.Gone); Blade.Hands.Learns(w, "leap", Blade.Hands.How(n.Close)); w.Finish(n.Close); } return; }
         int t = ++n.T; if (n.Said == "answered") Floats(w, n, t); else if (n.Said == "unknown") Tumbles(w, n, t); else Behind(w, n, t);
     }
 

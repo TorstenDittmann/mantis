@@ -117,11 +117,12 @@ internal static class Layers
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
         // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
-        On("roof-slide", new Layer("foot_snow", .8f, 3, 60) { Pitch = .42f }, new Layer("foot_snow", .8f, 3, 60) { Pitch = .5f, After = .8f }, new Layer("foot_snow", 1, 3, 60) { Pitch = .46f, After = 1.5f }); On("roof-snow", new Layer("back_down", .8f, 4, 80) { Pitch = .7f }, new Layer("foot_snow", 1, 4, 70) { Pitch = .5f });
+        On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
+        On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
         // Through the wind of a snowstorm: just loud enough that whoever listens learns which dog has no bell.
@@ -177,7 +178,7 @@ internal static class Layers
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
-        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
+        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("shake", new Layer("ring_flap", .34f, 1.6f, 22) { Pitch = 1.7f, Vary = .08f }, new Layer("cloth", .9f, 1.6f, 18) { Pitch = 1.35f, After = .08f }, new Layer("ring_flap", .30f, 1.6f, 22) { Pitch = 1.9f, After = .42f, Vary = .08f }, new Layer("cloth", .8f, 1.6f, 18) { Pitch = 1.5f, After = .55f }, new Layer("ring_flap", .22f, 1.6f, 22) { Pitch = 1.6f, After = .86f, Vary = .08f }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
         On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });
@@ -238,6 +239,14 @@ internal static class Layers
         On("armour-hit", new Layer("plates_hit", 1, 3, 50) { Vary = .04f, Priority = 5, Parts = .8f }, new Layer("cut_weight", .8f, 3, 40) { Dry = true, Close = true, Priority = 4, Hush = .5f }, new Layer("ice_chip", .5f, 2.4f, 26) { After = .14f, Vary = .1f });
         On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
+        // She moves only while nobody sees her. The beat stops, that is her turn, and from there on one has only these steps.
+        On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 });
+        On("sap-stops", new Layer("sap_stops", 1) { Close = true, Priority = 5, Hush = .8f }); On("sap-beats", new Layer("sap_beats", 1) { Close = true, Priority = 5 });
+        // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
+        On("ladle-dips", new Layer("ladle_dips", .55f, 1.8f, 26) { Vary = .06f }); On("ladle-pours", new Layer("ladle_pours", 1, 2.4f, 40) { Vary = .05f, Priority = 4, Clear = true }); On("hands-pour", new Layer("hands_pour", .8f, 1.8f, 30) { Vary = .06f, Priority = 3 });
+        On("ladle-wrested", new Layer("ladle_wrested", 1, 3, 40) { Vary = .04f, Priority = 5, Hush = .4f }); On("hand-slips", new Layer("hand_slips", 1, 2.4f, 36) { Vary = .05f, Priority = 4 }); On("water-stirs", new Layer("hand_slips", .9f, 5, 60) { Pitch = .72f, Vary = .05f, Priority = 4, Clear = true });
+        On("bail-fills", new Layer("bail_fills", .7f) { Close = true, Vary = .05f }); On("bail-throws", new Layer("bail_throws", .8f, 2.4f, 30) { Vary = .05f }); On("hull-creaks", new Layer("hull_creaks", .8f, 2, 24) { Vary = .08f }); On("oars", new Layer("oars", 1, 5, 90) { Vary = .05f, Priority = 4, Clear = true });
+        On("rail-under", new Layer("rail_under", 1, 2, 30) { Priority = 5, Vary = .04f }); On("boat-sinks", new Layer("boat_sinks", 1) { Close = true, Priority = 5, Hush = 1 }); On("boat-rises", new Layer("boat_rises", 1, 5, 80) { Priority = 5, Clear = true });
         // The end of his winter: everything that has hung in the castle comes down at once.
         On("icefall", new Layer("icefall", 1, 12, 160) { Priority = 5, Clear = true, Hush = .8f }, new Layer("sub", .7f, 8, 60) { After = .62f, Dry = true, Priority = 4 });
         // The court of the castle: one takes things out of a moment that has stood still.

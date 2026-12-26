@@ -112,7 +112,7 @@ internal sealed class Skiff
             if (_pulls > 0) { float u = 1 - Pulling, how = MathF.Max(0, (float)Math.Sin(u * Math.PI)); world.ApplyForce(_body, Scale(Unit(away), -.95f * how), ring); if (--_pulls == 0 && far < Close) Tie(w); }
         }
         _float!.Step(); world.Step();
-        if (_bails > 0) { _bails--; if (_bails == Bails / 2) { _hull!.Pour(0, Knocks.Of(w).Fight != null ? -.040f : -.026f); Thrown++; w.Cue("splash", To(new(1.1f, .5f, _at.Z)), .45f); } }
+        if (_bails > 0) { _bails--; if (_bails == Bails / 2) { _hull!.Pour(0, Knocks.Of(w).Fight != null ? -.040f : -.026f); Thrown++; w.Cue("bail-throws", To(new(1.1f, .5f, _at.Z)), 1); } }
         if (!Busy && _shows != "" && w.Since > 30) { if (_shows == "pull") Pull(w); else if (_shows == "bail") Bail(w); else w.Hunter.Hook.Shown(_shows); }
         Listens(w, b.AngularVelocity); if (!Aboard) return;
         // Whoever stands in it turns with it.
@@ -162,7 +162,7 @@ internal sealed class Skiff
     {
         if (Lend.Fails(w, "The boat goes down under you. The rope is still in your hand.")) return;
         // The rope is still there, and whoever holds on to it comes ashore: wet, cold and without a boat for the moment.
-        var h = w.Hunter; Leave(w); h.Feet = h.FeetBefore = Landing; h.Bitten(26, Amagaura.On(0, 0, 9), "sea"); w.Cue("splash", Landing, 1.2f); w.Speak("The boat goes down under you. The rope is still in your hand.", 260); w.Facts.Remove("coast.boat"); w.Facts["coast.sunk"] = Night(w) ? "night" : "day"; Knocks.Of(w).Reset();
+        var h = w.Hunter; Leave(w); h.Feet = h.FeetBefore = Landing; h.Bitten(26, Amagaura.On(0, 0, 9), "sea"); w.Cue("boat-sinks", Landing, 1); w.Speak("The boat goes down under you. The rope is still in your hand.", 260); w.Facts.Remove("coast.boat"); w.Facts["coast.sunk"] = Night(w) ? "night" : "day"; Knocks.Of(w).Reset();
     }
     private static bool Night(ProjectGame w) => w.Hour is > 18.6f or < 4.6f;
     /// <summary>A sunk boat is gone until the next morning. Then they have found it and pulled it up, and nobody says anything about it.</summary>
@@ -173,8 +173,8 @@ internal sealed class Skiff
     private void Listens(ProjectGame w, Vector3 spins)
     {
         // The hull talks when it turns quickly, and one hears it when the rail goes under.
-        float lean = Vector3.Transform(Vector3.UnitX, _world![_body].Orientation).Y; if (_creaks > 0) _creaks--; else if (MathF.Abs(lean - _lean) > .0022f && Aboard) { w.Cue("wood", To(new(0, .5f, 1.6f)), .22f); _creaks = 70; }
-        _lean = lean; bool low = _hull!.Inflow > .004f; if (low && !_low) w.Cue("wade", To(new(lean < 0 ? .8f : -.8f, .5f, 0)), .9f); _low = low;
+        float lean = Vector3.Transform(Vector3.UnitX, _world![_body].Orientation).Y; if (_creaks > 0) _creaks--; else if (MathF.Abs(lean - _lean) > .0022f && Aboard) { w.Cue("hull-creaks", To(new(0, .5f, 1.6f)), 1); _creaks = 70; }
+        _lean = lean; bool low = _hull!.Inflow > .004f; if (low && !_low) w.Cue("rail-under", To(new(lean < 0 ? .8f : -.8f, .5f, 0)), 1); _low = low;
     }
 
     private string _shows = "";
@@ -202,7 +202,7 @@ internal sealed class Skiff
     }
     private void Loose(ProjectGame w) { Tied = false; w.Cue("wood", To(Ring), .5f); if (w.Dog.Mood != Dogs.Away) w.Cue("whine", w.Dog.Feet + new Vector3(0, .5f, 0), .7f); }
     private void Pull(ProjectGame w) { if (_pulls > 0) return; _pulls = Pulls; w.Cue("cloth", w.Hunter.Eyes, .4f); }
-    private void Bail(ProjectGame w) { if (_bails > 0) return; _bails = Bails; w.Cue("wade", w.Hunter.Feet, .5f); }
+    private void Bail(ProjectGame w) { if (_bails > 0) return; _bails = Bails; w.Cue("bail-fills", w.Hunter.Feet, 1); }
 
     // ---------------------------------------------------------------- the picture
 

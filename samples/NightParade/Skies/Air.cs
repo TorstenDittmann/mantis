@@ -59,6 +59,8 @@ internal sealed class Air
         if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
         // Over the castle in the ice the winter is at home, and there it does not have to blow.
         if (Pass.Castle.Still(at) is > 0 and var ice) here = Spell.Mix(here, new(.32f, .10f, 0, .05f, 0, new(.14f, -.05f)) { White = 1 }, ice);
+        // The cloud of the mountain comes down to the hut in the afternoon.
+        if (Homes.Own.Rains(w, at) is > 0 and var wet) here = Spell.Mix(here, new(1, .7f, .60f, 0, 0, new(.8f, .3f)) { Wet = 1 }, wet);
         // At the marsh the rain stops, and a deaf man hears it.
         if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);

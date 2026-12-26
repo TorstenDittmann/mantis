@@ -22,7 +22,13 @@ internal sealed class Dog(ProjectGame game)
     private float _hark;
     private float _speed, _pace, _side = 1;
     private bool _waits, _fetches, _wet;
-    private int _still, _scent, _shakes;
+    private int _still, _scent, _shakes, _stays, _leant, _dry; private float _rain;
+    /// <summary>How wet its coat is, from 0 to 1. Rain soaks it slowly, and a shake throws half of it off.</summary>
+    public float Soaked { get; private set; }
+    /// <summary>How long it has been shaking itself, in seconds, or below 0.</summary>
+    public float Shakes => _shakes > 0 ? (92 - _shakes) / 60f : -1;
+    /// <summary>You stand still and nothing goes on: it comes to your right leg and leans on it.</summary>
+    private bool Leans => Mood == Dogs.Heel && _stays > 240 && _leant < 1000 && _visit == null && Lent == null && Rides == null && _amble.Act == null && !_amble.Smells && _eats == 0 && _sings == 0 && !Shoal.Of(game).Hushed && game.Rival == null && Far(Feet, game.Hunter.Feet) < 5;
     /// <summary>Its body, as it is drawn. Nothing in the rules reads it.</summary>
     public DogMotion Motion { get; } = new(3);
 
@@ -94,7 +100,8 @@ internal sealed class Dog(ProjectGame game)
         var foe = game.Rival is Nozuchi ? null : game.Rival; // To that one it makes no sound.
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
-        _still = _speed < .2f ? _still + 1 : 0;
+        _still = _speed < .2f ? _still + 1 : 0; _stays = Far(hunter.Feet, hunter.FeetBefore) < .002f && !hunter.Seated && !hunter.Crouched ? _stays + 1 : 0; _leant = _stays == 0 ? 0 : Leans ? _leant + 1 : _leant; if (_dry > 0) _dry--;
+        if (Ticks % 30 == 0) _rain = Skies.Air.Over(game, Feet).Rain; Soaked = Math.Clamp(Soaked + (_rain > .04f ? .0011f * _rain : -.00012f), 0, 1);
         if (Lent != null && Mood != Dogs.Away)
         {
             if (Lent() is { } friend) { goal = friend.Feet + Scale(Right(friend.Ahead), 1.1f) + Scale(friend.Ahead, .9f); want = Far(goal, Feet) is > .7f and var to ? MathF.Min(6.5f, 1.2f + to * 1.3f) : 0; Eye = want == 0 ? hunter.Feet : goal; if (Mood != Dogs.Heel) Go(Dogs.Heel); }
@@ -111,6 +118,7 @@ internal sealed class Dog(ProjectGame game)
                 if (_amble.Act != null) { Eye = _amble.Watch; if (_amble.Lead?.Mood == Moods.Danger) Low = Mix(Low, .6f, .2f); }
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
                 else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : Yokai.Silk.Of(game).Threads > 0 ? game.Hunter.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
+                if (Leans) { goal = Ground.On(hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .30f)); float off_ = Far(goal, Feet); want = off_ > (_still > 0 ? .30f : .17f) ? MathF.Min(1.6f, .7f + off_) : 0; Eye = want == 0 ? Feet + Scale(hunter.Ahead, 3) : goal; }
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.
@@ -186,7 +194,7 @@ internal sealed class Dog(ProjectGame game)
                     // It comes to your hand, and when you stay it goes round to your leg and leans on it.
                     float gap = Far(Feet, hunter.Feet);
                     if (Ticks < 230) { goal = hunter.Feet + Scale(gap > .1f ? Unit(Flat(Feet - hunter.Feet)) : hunter.Ahead, .82f); want = gap > 1 ? 1.5f : 0; }
-                    else if (Ticks < 560) { goal = hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .34f); want = Far(goal, Feet) > .12f ? 1.1f : 0; if (want == 0) Eye = Feet + hunter.Ahead; }
+                    else if (Ticks < 560) { goal = hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .34f); want = Far(goal, Feet) > .17f ? 1.1f : 0; if (want == 0) Eye = Feet + hunter.Ahead; }
                 }
                 if (Ticks > 50 && foe == null && game.Chapter is not (Chapter.Judge or Chapter.Clearing) && Far(Feet, hunter.Feet) > 2.6f) Go(game.Chapter == Chapter.Trail ? Dogs.Lead : Dogs.Heel); break;
             case Dogs.Fight:
@@ -225,13 +233,16 @@ internal sealed class Dog(ProjectGame game)
                 goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && foe == null ? 2.2f : 0;
                 if (foe != null && Far(Feet, foe.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - foe.Feet)), 3); want = 3; }
                 if (Ticks % 160 == 90) game.Cue("whine", Feet, .6f);
-                if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
+                if (Ticks > (game.Fact("astray.grave") == "sat" ? 250 : 420)) Go(foe != null ? Dogs.Fight : Dogs.Heel);
                 break;
         }
         if (Rides is { } seat) { if (Mood is Dogs.Sit or Dogs.Heel or Dogs.Lead or Dogs.Point) { Go(Dogs.Sit); Feet = seat.At; Ahead = Turn(Ahead, Unit(Flat(seat.Face - Feet)), .06f); (_speed, _pace, Eye) = (0, 0, seat.Face); Show(); return; } Rides = null; }
         if (_flies > 0) { Fly(); return; } if (_lands > 0) { _lands--; want = 0; }
         // Out of the water, it stops and shakes itself, as every dog does beside the one person who is dry.
-        if (MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) < 1.6f) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; _shakes = 92; }
+        if (MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) < 1.6f) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; Soaked = MathF.Max(Soaked, .8f); _shakes = 93; }
+        // After the rain too, and now and then in the middle of it.
+        if (_shakes == 0 && Ticks % 60 == 30 && foe == null && Mood is Dogs.Heel or Dogs.Point && _shakes == 0 && (Soaked > .35f && _rain < .04f || Soaked > .85f && _dry == 0)) (_shakes, _dry) = (93, 2400);
+        if (_shakes == 93) game.Cue("shake", Feet, .8f); if (_shakes is > 20 and < 80) Soaked *= .985f;
         if (_shakes > 0) { _shakes--; if (foe == null) want = 0; else _shakes = 0; }
         _speed = Mix(_speed, want, .15f);
         var way = Flat(goal - Feet);
@@ -335,6 +346,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Heel when _amble.Smells && stands: act = "track"; break;
             case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; 
                 // Who stays long gets a nose under the hand. Then it sits, lies down, and at last it sleeps.
+                if (Leans && stands && Far(Feet, hunter.Feet) < .85f) { (act, since, watch) = ("lean", _still, null); break; }
                 if (stands && _still > 200) (act, since) = _still < 330 && near < 2 ? ("nudge", _still - 200) : _still < 1100 ? ("sit", _still - 330) : _still < 2400 ? ("lie", _still - 1100) : ("sleep", _still - 2400);
                 if (_still > 1500) watch = null; break;
             case Dogs.Lead: if (_waits && !_fetches) { act = stands ? "wait" : null; watch = face; } else if (pace < 3.7f) act = "track"; break;

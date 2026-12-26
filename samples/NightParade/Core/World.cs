@@ -54,7 +54,7 @@ public sealed partial class ProjectGame
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
     {
-        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
@@ -63,7 +63,7 @@ public sealed partial class ProjectGame
         if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : Drill.Far)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
         Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
-        if (Running != null) Open(Fact("hunt." + Running.Id));
+        if (Running != null) Open(Fact("hunt." + Running.Id)); if (Lost == 2) Once("Somebody has put a second coat round you. It smells of smoke.", 240);
     }
 
     /// <summary>Above the valley, looking toward the town and the mountain behind it.</summary>
@@ -81,7 +81,7 @@ public sealed partial class ProjectGame
     private void Wander()
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
-        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Split('@')[0].Split(":new") is [_, var newest]) (Fresh, FreshTicks) = (newest is ['-', .. var id] ? id : "mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
         Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Thaw.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
@@ -151,11 +151,13 @@ public sealed partial class ProjectGame
         }
         Running.Tick(this);
         // Whoever walks away from a fight has walked away. It lies down behind them and waits, and the hands are free for something else.
-        if (Running == null) return; _left = Running.LetsGo && Foes.Any(f => f.Here) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
+        if (Running == null) return; _left = Running.LetsGo && Running.Steps[_stage].Name != "signs" && Foes.Any(f => f.Here && f.Hostile) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
         // A story goes on as long as what it waits for is already true, but not for ever in one tick.
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
             if (_story.Current is { } wait && !wait()) return;
+            // What a story waits for can also end it, for example when somebody walks away in the middle.
+            if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
             if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
@@ -188,11 +190,22 @@ public sealed partial class ProjectGame
         if (Profile.Enabled) Save();
     }
 
+    /// <summary>
+    /// How often one has fallen in this contract. From the second time on the world helps, in every fight in its own way, and nobody says that it was made easier. What a foe has lost by then it has lost for good: ask <see cref="Kept"/>.
+    /// </summary>
+    internal int Lost => Running != null && int.TryParse(Fact("fell." + Running.Id), out int n) ? n : 0;
+    /// <summary>What was left of the foe when one fell the last time, and a little of it has come back. Everything before the second fall.</summary>
+    internal float Kept(float whole) => Lost >= 2 && Running != null && float.TryParse(Fact("left." + Running.Id), System.Globalization.CultureInfo.InvariantCulture, out float left) ? MathF.Min(whole, left + .06f * whole) : whole;
+    private void Fell()
+    {
+        if (Chapter != Chapter.Free || Running == null) return; Facts["fell." + Running.Id] = (Lost + 1).ToString(); if (Rival is { Hostile: true } foe) Facts["left." + Running.Id] = foe.Health.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>A contract ends. What was done stays known on the whole island.</summary>
     internal void Finish(Verdict verdict)
     {
         if (Running == null) return;
-        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
+        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); Facts.Remove("fell." + Running.Id); Facts.Remove("left." + Running.Id); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
         Running.Clear(this); Running = null; _story = null; _check = Spot();
         if (Profile.Enabled) Save();
     }
