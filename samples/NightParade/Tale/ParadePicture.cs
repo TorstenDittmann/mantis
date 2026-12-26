@@ -50,7 +50,7 @@ internal sealed class ParadePicture
                     lamp.Shape.Draw(canvas, lamp.Motion.Before, lamp.Motion.Now, .37f, false, .92f, light: false, bright: 4.5f); float beat = Skies.Candle.Flicker(canvas.Time + a.Seed * 3.7f); var fire = canvas.Between(lamp.Motion.Before.Fire, lamp.Motion.Now.Fire);
                     canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : n.Row == 4 ? Reading.Bright(a) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .20f : .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
-                case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
+                case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, Steps(canvas.Eye, feet), _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
@@ -68,6 +68,8 @@ internal sealed class ParadePicture
         if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));
     }
+    /// <summary>In the row nobody looks at one alone, so whoever comes from the pond is drawn as if one stood four steps away.</summary>
+    private static Vector3 Steps(Vector3 eye, Vector3 feet) { var to = eye - feet; float far = to.Length(); return far is > 4.4f or < .01f ? eye : feet + to / far * 4.4f; }
     /// <summary>An umbrella cannot keep its eye to itself. Now and then one of them turns round for a moment while it jumps along, only to see who that is. It means nothing.</summary>
     private static float Peeks(Parade.Now n, Parade.Walker a, float t) { if (a.Kind != Parade.Kind.Kasa || n.Row > 3) return 0; float s = (t + a.Seed * 7.3f) % 24; return s > 4.2f ? 0 : Mantis.Core.Easing.Smooth(Math.Clamp(MathF.Min(s, 4.2f - s) / .7f, 0, 1)); }
     /// <summary>How far somebody has to turn the head to see the hunter, in radians to the left.</summary>
