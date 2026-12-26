@@ -123,6 +123,7 @@ internal sealed class Mine
     private void Bumps(ProjectGame w, RigidBodyState b)
     {
         var world = _world!; float most = 0; Vector3 Goes(Vector3 at) => b.Velocity + Vector3.Cross(b.AngularVelocity, at - b.Position);
+        if (Cave.Within(b.Position)) { if (!Cave.Of(w).Lies) foreach (float z in (float[])[-2.9f, -1.5f, 0, 1.5f, 3.0f]) { var at = To(new(0, .35f, z)); var (way, deep) = Cave.Rock(at); if (deep > 0) Off(at, way, MathF.Min(deep, .6f)); } return; }
         foreach (float z in (float[])[-2.9f, -1.5f, 0, 1.5f, 2.7f])
         {
             var keel = To(new(0, Boat.Line((z / Boat.Half + 1) / 2, 0).Y, z)); float under = (Cave.Floor(keel.X, keel.Z) ?? Ground.Height(keel.X, keel.Z)) - keel.Y; if (under <= 0) continue; most = MathF.Max(most, under);

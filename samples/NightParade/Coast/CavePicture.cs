@@ -12,7 +12,7 @@ namespace MantisProject.Coast;
 internal static class CavePicture
 {
     private static readonly Look Stone = Ledges.Reef, Night = new("ash", default) { Plain = new(new(.001f, .0015f, .002f, 1), 0, 1) }, Fibre = new("straw", new Wear(.3f, .1f) { Uneven = .6f, Both = true, Tint = new(.80f, .75f, .62f, .85f) }),
-        White = new("washi", new Wear(.1f, .1f) { Both = true, Tint = new(1.05f, 1.04f, 1.0f, 1) }), Thread = new("ash", default) { Plain = new(new(.045f, .050f, .22f, 1), 0, .9f) }, Red = new("ash", default) { Plain = new(new(.50f, .020f, .015f, 1), 0, .8f) }, Tub = new("cedar", new Wear(.4f, .4f, .05f) { Uneven = 1, Tint = new(.95f, .78f, .56f, 1) });
+        White = new("washi", new Wear(.1f, .1f) { Both = true, Tint = new(1.05f, 1.04f, 1.0f, 1) }), Thread = new("ash", default) { Plain = new(new(.52f, .022f, .016f, 1), 0, .9f) }, Red = new("ash", default) { Plain = new(new(.50f, .020f, .015f, 1), 0, .8f) }, Tub = new("cedar", new Wear(.4f, .4f, .05f) { Uneven = 1, Tint = new(.95f, .78f, .56f, 1) });
     private static ShaderMaterial Glow(MaterialBlend blend) => Assets.Load(typeof(Cave).Assembly).Surface("coast_cavelight").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = blend, Cull = MaterialCull.None, Fog = false });
     /// <summary>What shines by itself: planes of one colour, which <see cref="Lit"/> gives, and the net on the roof.</summary>
     private static readonly Look Planes = new("ash", default) { Own = () => Glow(MaterialBlend.Opaque) }, Net = new("ash", default) { Own = () => Glow(MaterialBlend.Add) };

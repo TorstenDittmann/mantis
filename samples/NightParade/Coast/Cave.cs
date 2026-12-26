@@ -29,6 +29,15 @@ internal sealed class Cave
     /// <summary>How high the ground is for a keel, or nothing outside.</summary>
     public static float? Floor(float x, float z) { var q = In(new(x, Isle.Sea, z)); return q.Z is > -6 and <= 18 ? MathF.Abs(q.X - Middle(q.Z)) < Half + .6f ? Isle.Sea - Deep : null : Off(q) < Round + 3 ? Isle.Sea - Deep : null; }
 
+    /// <summary>Where the rock of the hall stands in the way of a point of the boat: which way it pushes, and how deep the point is in it, in metres.</summary>
+    public static (Vector3 Way, float Deep) Rock(Vector3 at)
+    {
+        var q = In(at); float deep = Off(q) - 8.0f; var way = new Vector3(Hall.X - q.X, 0, Hall.Z - q.Z); if (q.Z < 19.5f && MathF.Abs(q.X - Middle(q.Z)) < Half - .3f) (deep, way) = (17.2f - q.Z, Vector3.UnitZ); if (q.Z - (Shelf.Z - 1.3f) is var shelf && MathF.Abs(q.X - Shelf.X) < 3.2f && shelf > deep) (deep, way) = (shelf, -Vector3.UnitZ);
+        foreach (var (x, z, r) in Stones) { var from = new Vector3(q.X - x, 0, q.Z - z); if (r - from.Length() > deep) (deep, way) = (r - from.Length(), from); }
+        return deep <= 0 ? default : (Unit(On(way.X, 0, way.Z) - On(0, 0, 0)), deep);
+    }
+    private static readonly (float X, float Z, float R)[] Stones = [(9.4f, 25, 2.1f), (-6.4f, 23, 1.8f), (8, 31.4f, 2.0f), (-3.2f, 34.6f, 1.8f)];
+
     /// <summary>Whether a boat fits below the stone.</summary>
     public static bool Passes(float hour) => Tides.Ebb(hour) > .62f;
 
