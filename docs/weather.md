@@ -151,6 +151,7 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `Rain`, `Snow`, `Wind` | With an atmosphere: a light haze, streaks on six layers from 1.5 to 48 units from the eye and flakes on four from 1.5 to 12, slanted by the wind. |
 | `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
 | `StreakWeight` | How heavy the streaks are in [0, 1]: more, longer and wider ones for a downpour. Default 0. |
+| `StreakDepth` | How much streaks change with their distance in [0, 1]: few short clear ones before the eye, many faint ones far away, in curtains that the wind drives by. Default 0. |
 | `FlakeVariety` | How much flakes differ in [0, 1]: many small and few large ones, soft ones before the eyes, eddies, and two further layers. Default 0. |
 | `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
