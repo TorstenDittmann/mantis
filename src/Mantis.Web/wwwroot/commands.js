@@ -6,8 +6,10 @@ const padKeys = ['PadSouth', 'PadEast', 'PadWest', 'PadNorth', 'PadLeftShoulder'
     'PadDPadUp', 'PadDPadDown', 'PadDPadLeft', 'PadDPadRight'];
 const direction = { north: 'Forward', south: 'Backward', west: 'Left', east: 'Right' };
 const clamp = v => Math.max(-1, Math.min(1, v));
+// The thumb stick of TouchControls.cs, in CSS pixels. Past the last value the player runs.
+const stickRadius = 52, stickDeadZone = .12, sprintAt = 1.7;
 // The same as InputControls.WithoutDeadZone.
-const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
+const padStick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
@@ -26,6 +28,10 @@ export function bindCommands(canvas, game, host) {
     let held = 0, pressed = 0, released = 0;
     let mouseX = 0, mouseY = 0, drag = null;
     let x = 0, y = 0, yaw = 0, pitch = 0;
+    // A page with these elements gets the stick and the buttons of the game. Another one has its own.
+    const stick = document.querySelector('[data-stick]'), buttonArea = document.querySelector('[data-buttons]');
+    const fingers = new Map();
+    let thumb = null, thumbX = 0, thumbY = 0, shownButtons = '';
     let controller = false;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
@@ -79,6 +85,8 @@ export function bindCommands(canvas, game, host) {
     function clear(reset = false, restart = reset) {
         keys.clear();
         touches.clear();
+        fingers.clear();
+        dropThumb();
         drag = null;
         padDown.clear();
         mouseX = mouseY = x = y = yaw = pitch = 0;
@@ -95,6 +103,7 @@ export function bindCommands(canvas, game, host) {
     // Use a real editable target for keyboard layouts, paste and IME. The
     // game renders the line. Only committed characters reach the tick queue.
     function syncText() {
+        syncButtons();
         const editing = host.active() && game.WantsTextInput();
         if (editing === !editor.hidden) return;
         clear(true, false);
@@ -157,7 +166,7 @@ export function bindCommands(canvas, game, host) {
             catch { gamepads = false; }
         }
         if (!pad && !(padDown.size || x || y || yaw || pitch)) return;
-        const axis = i => stick(pad?.axes[i] ?? 0);
+        const axis = i => padStick(pad?.axes[i] ?? 0);
         const active = i => (pad?.buttons[i]?.value ?? 0) >= .5;
         x = axis(0);
         y = -axis(1);
@@ -178,8 +187,8 @@ export function bindCommands(canvas, game, host) {
             return tick;
         }
         const tick = game.AdvanceCommands(ticks,
-            clamp(x + key('Right') - key('Left')),
-            clamp(y + key('Forward') - key('Backward')),
+            clamp(x + thumbX + key('Right') - key('Left')),
+            clamp(y - thumbY + key('Forward') - key('Backward')),
             key('LeanRight') - key('LeanLeft'),
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
@@ -292,34 +301,112 @@ export function bindCommands(canvas, game, host) {
 
     // Touch look is independent of the held movement pad and action buttons.
     canvas.onpointerdown = e => {
-        if (e.pointerType !== 'touch' || drag || !host.activate()) return;
+        const box = canvas.getBoundingClientRect();
+        const left = stick && !thumb && e.clientX - box.left < box.width * .45;
+        if (e.pointerType !== 'touch' || drag && !left || !host.activate()) return;
         if (!editor.hidden) return editor.focus({ preventScroll: true });
         e.preventDefault();
-        drag = e;
+        if (left) moveThumb(thumb = { id: e.pointerId, x: e.clientX, y: e.clientY }, e);
+        else drag = e;
         canvas.setPointerCapture(e.pointerId);
     };
     canvas.onpointermove = e => {
+        if (thumb?.id === e.pointerId) return moveThumb(thumb, e);
         if (drag?.pointerId !== e.pointerId) return;
         look(e.clientX - drag.clientX, e.clientY - drag.clientY);
         drag = e;
     };
-    canvas.onlostpointercapture = e => { if (drag?.pointerId === e.pointerId) drag = null; };
-    for (const button of document.querySelectorAll('.touch button')) {
+    canvas.onlostpointercapture = e => {
+        if (thumb?.id === e.pointerId) dropThumb();
+        if (drag?.pointerId === e.pointerId) drag = null;
+    };
+
+    function tilt(right, down, sprint) {
+        if (party) {
+            for (const [control, value, before] of [['PadLeftX', right, thumbX], ['PadLeftY', down, thumbY]])
+                if (value !== before) game.PartyControl(touchscreen, control, value);
+            if (sprint !== touches.has('thumb')) game.PartyControl(touchscreen, 'Sprint', Number(sprint));
+        }
+        [thumbX, thumbY] = [right, down];
+        if (sprint) touches.set('thumb', 'Sprint');
+        else touches.delete('thumb');
+        if (!party) merge();
+    }
+
+    function moveThumb(from, e) {
+        const [dx, dy] = [(e.clientX - from.x) / stickRadius, (e.clientY - from.y) / stickRadius];
+        const length = Math.hypot(dx, dy);
+        const scale = length <= stickDeadZone ? 0 : Math.min(1, (length - stickDeadZone) / (1 - stickDeadZone)) / length;
+        if (scale) use(false);
+        tilt(dx * scale, dy * scale, length > sprintAt);
+        const box = stick.offsetParent?.getBoundingClientRect() ?? { left: 0, bottom: innerHeight };
+        const reach = stickRadius / Math.max(1, length);
+        stick.classList.add('held');
+        stick.style.left = from.x - box.left + 'px';
+        stick.style.bottom = box.bottom - from.y + 'px';
+        stick.firstElementChild?.style.setProperty('translate', dx * reach + 'px ' + dy * reach + 'px');
+    }
+
+    function dropThumb() {
+        if (!thumb) return;
+        thumb = null;
+        tilt(0, 0, false);
+        stick.classList.remove('held');
+        stick.style.left = stick.style.bottom = '';
+        stick.firstElementChild?.style.removeProperty('translate');
+    }
+
+    // The game can change its buttons at any time. A finger keeps the one it holds, also after its element is gone.
+    function syncButtons() {
+        const next = buttonArea && game.TouchButtons();
+        if (!next || next === shownButtons) return;
+        shownButtons = next;
+        buttonArea.replaceChildren(...JSON.parse(next).map(([action, text], place) => {
+            const button = document.createElement('button');
+            button.dataset.command = action;
+            button.textContent = text;
+            if (!text) button.setAttribute('aria-label', action);
+            button.style.setProperty('--place', place);
+            button.onpointerdown = e => {
+                if (!editor.hidden || !host.activate()) return;
+                e.preventDefault();
+                press(e.pointerId, action);
+                fingers.set(e.pointerId, e);
+            };
+            return button;
+        }));
+    }
+    window.addEventListener('pointermove', e => {
+        // A thumb that holds a button, such as Aim, can look around without letting go.
+        const last = fingers.get(e.pointerId);
+        if (!last) return;
+        fingers.set(e.pointerId, e);
+        look(e.clientX - last.clientX, e.clientY - last.clientY);
+    });
+    for (const end of ['pointerup', 'pointercancel'])
+        window.addEventListener(end, e => { if (fingers.delete(e.pointerId)) lift(e.pointerId); });
+
+    function press(id, action) {
+        touches.set(id, action);
+        if (party) game.PartyControl(touchscreen, action, 1);
+        else merge();
+    }
+    function lift(id) {
+        const action = touches.get(id);
+        if (!touches.delete(id)) return;
+        if (!party) merge();
+        else if (![...touches.values()].includes(action)) game.PartyControl(touchscreen, action, 0);
+    }
+    for (const button of document.querySelectorAll('.touch button, button.touch')) {
         button.onpointerdown = e => {
             if (!editor.hidden || !host.activate()) return;
             e.preventDefault();
             button.setPointerCapture(e.pointerId);
-            const action = button.dataset.command || direction[button.dataset.input];
-            touches.set(e.pointerId, action);
-            if (party) game.PartyControl(touchscreen, action, 1);
-            else merge();
+            press(e.pointerId, button.dataset.command || direction[button.dataset.input]);
         };
-        button.onlostpointercapture = e => {
-            const action = touches.get(e.pointerId);
-            if (!touches.delete(e.pointerId)) return;
-            if (!party) merge();
-            else if (![...touches.values()].includes(action)) game.PartyControl(touchscreen, action, 0);
-        };
+        button.onlostpointercapture = e => lift(e.pointerId);
+        // The page has this button for every game, and only some games open a menu.
+        if (escapePauses && button.dataset.command === 'Pause') button.hidden = false;
     }
 
     $('#keys').onclick = () => {
