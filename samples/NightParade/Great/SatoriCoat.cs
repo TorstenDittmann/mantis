@@ -1,5 +1,4 @@
 using System.Numerics;
-using Mantis.Rendering;
 using static System.MathF;
 using static MantisProject.Great.ApeBones;
 using static MantisProject.Great.Grain;
@@ -78,41 +77,6 @@ internal static class SatoriCoat
         Hair(0, .112f, -.02f, V(0, 1, -.2f), V(.1f, .35f, 1), .15f, .060f, .97f, .6f, .7f, 1); Hair(0, .105f, -.050f, V(0, 1, -.6f), V(-.12f, -.35f, -1), .110f, .040f, .98f, .25f, 1.2f, 1); Hair(0, .06f, .08f, V(0, .4f, 1), V(0, -.4f, 1), .20f, .080f, .88f, .6f, .6f, 1, .2f);
         // The beard in three points.
         for (int i = 0; i < 5; i++) { float x = (i - 2) * .013f; seed++; var p = head.Land(B.Head + SatoriClay.Dropped(V(x * 1.3f, -.076f + .25f * Abs(x), -.080f)) with { Z = -.25f }, Vector3.UnitZ, .3f); var jaw = new Hold(B.Jaw, 1); Lock(p, head.Normal(p), V(x * 9, -1, -.25f), .17f - .035f * Abs(i - 2), .040f, .96f - .08f * (i & 1), jaw, jaw, .25f, .4f, false); }
-        return flesh;
-    }
-
-    /// <summary>Four long locks of few thin hairs. They cling together at the root and part toward the ends, and between them one sees through.</summary>
-    public static Atlas Locks()
-    {
-        const int kinds = 4, wide = 128, high = 512; var pixels = new byte[wide * kinds * high * 4]; var much = new float[wide * kinds * high]; var tone = new float[much.Length];
-        for (int kind = 0; kind < kinds; kind++)
-        {
-            var random = new Random(kind * 47 + 11); float D() => random.NextSingle();
-            for (int h = 0; h < 30; h++)
-            {
-                float root = .5f + (D() - .5f) * .62f, end = .5f + ((h % 3 - 1) * .24f) + (D() - .5f) * .30f, length = .45f + .55f * Sqrt(D()), wave = (D() - .5f) * .16f, phase = D() * Tau, dark = .45f + .55f * D(), thick = 1.5f + 1.5f * D();
-                for (int y = 0; y < length * high; y++)
-                {
-                    float t = y / (length * high), x = (float.Lerp(root, end, t) + wave * Sin(t * 6 + phase) * t) * wide, r = thick * (1 - .72f * t * t);
-                    for (int i = (int)(x - r - 1); i <= x + r + 1; i++) { if (i < 2 || i >= wide - 2) continue; float a = Math.Clamp(r - Abs(i + .5f - x) + .5f, 0, 1); int at = y * wide * kinds + kind * wide + i; if (a > much[at]) { much[at] = a; tone[at] = dark; } }
-                }
-            }
-        }
-        for (int i = 0; i < much.Length; i++) { pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = (byte)(255 * (much[i] > 0 ? tone[i] : .7f)); pixels[i * 4 + 3] = (byte)(255 * much[i]); }
-        return new(wide * kinds, high, pixels);
-    }
-
-    internal static Flesh Mesh(List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Hold)> cards)
-    {
-        var flesh = new Flesh(); foreach (var (points, side0, width, color, hold) in cards.OrderBy(c => c.Color.Y).ThenBy(c => c.Points[0].X))
-        {
-            int first = flesh.Vertices.Count, n = points.Length - 1, kind = (int)(color.Y * 977) % 4; var side = side0; float left = kind / 4f + .004f, right = (kind + 1) / 4f - .004f; if (color.Y * 53 % 1 > .5f) (left, right) = (right, left);
-            for (int k = 0; k <= n; k++)
-            {
-                var way = Vector3.Normalize(points[Math.Min(k + 1, n)] - points[Math.Max(k - 1, 0)]); side = Vector3.Normalize(side - way * Vector3.Dot(side, way)); var up = Vector3.Cross(side, way); float t = k / (float)n, half = width * .5f * (.45f + 1.3f * t - 1.05f * t * t);
-                for (int c = -1; c <= 1; c += 2) flesh.Put(new(points[k] + side * c * half, Vector3.Normalize(up + side * c * .55f), color with { W = t }, new(float.Lerp(left, right, c * .5f + .5f), t)), hold); if (k == 0) continue; uint a = (uint)(first + (k - 1) * 2), b = a + 1, d = a + 2, e = a + 3; flesh.Indices.AddRange([a, b, e, a, e, d]);
-            }
-        }
         return flesh;
     }
 }

@@ -28,12 +28,6 @@
     "../Assets/Great/hanzaki-far.cast": "great/hanzaki.cs"
   },
   "surfaces": {
-    "great_skin": {
-      "source": "great/skin.generated.glsl"
-    },
-    "great_hair": {
-      "source": "great/hair.generated.glsl"
-    },
     "great_mask": {
       "source": "great/mask.glsl"
     },
@@ -54,6 +48,9 @@
     },
     "great_pelt": {
       "source": "great/pelt.generated.glsl"
+    },
+    "great_mane": {
+      "source": "great/mane.glsl"
     },
     "great_satori": {
       "source": "great/satori.glsl"
