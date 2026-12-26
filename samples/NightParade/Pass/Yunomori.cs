@@ -98,6 +98,8 @@ internal static class Yunomori
     public static Cottage Hall_ => Bath.Value; public static Cottage Fishers => Village.Value[0];
     /// <summary>The house on the other side of the street, whose door is ice one morning. See Tale.Evening.</summary>
     internal static Cottage Icy => Village.Value[2];
+    /// <summary>The houses along the street, for the thaw.</summary>
+    internal static Cottage[] Houses => Village.Value;
     private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>

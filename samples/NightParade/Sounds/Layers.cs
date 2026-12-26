@@ -116,6 +116,8 @@ internal static class Layers
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
+        // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
+        On("roof-slide", new Layer("foot_snow", .8f, 3, 60) { Pitch = .42f }, new Layer("foot_snow", .8f, 3, 60) { Pitch = .5f, After = .8f }, new Layer("foot_snow", 1, 3, 60) { Pitch = .46f, After = 1.5f }); On("roof-snow", new Layer("back_down", .8f, 4, 80) { Pitch = .7f }, new Layer("foot_snow", 1, 4, 70) { Pitch = .5f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
