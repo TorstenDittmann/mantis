@@ -142,6 +142,8 @@ internal static class Reading
         if (!All.TryGetValue(n, out var l)) return; int which = l.Which;
         // The moon comes over the ridge from one side and lies blue on hats and shoulders.
         canvas.Lights.Add(LocalLight.Point(Gate.On(-6.5f, 5.2f, -6.5f), new Vector3(.36f, .56f, 1) * 42, 17) with { Scatter = 0 });
+        // Behind the gate the fog is blue, so that warm hats stand before it.
+        canvas.Lights.Add(LocalLight.Point(Gate.On(0, 4.5f, -13), new Vector3(.16f, .34f, 1) * 60, 26) with { Scatter = 1.2f });
         if (which >= 0 && !l.Hidden && l.Leaves < 0 && l.Holder != 4)
         {
             var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);
@@ -182,6 +184,6 @@ internal static class Reading
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; var place = At(0, Yours); if (n.Asks) { var press = skill < .1f || l.Which == 3 && skill > .5f ? Use : Interact; return n.Heard > 160 && n.Ticks % 20 == 0 ? new(Held: press, Pressed: press) : default; }
-        var (s, _) = Parade.Find(h.Feet); float far = Far(h.Feet, place); if (far > .35f && l.Leaves < 0) return look((far > 9 ? Parade.On(s + 2.6f) : place) with { Y = h.Eyes.Y - .3f }, new(MoveY: far > 1 ? 1 : .4f)); return look(Gate.On(-.4f, 1.0f, -2), default);
+        var (s, _) = Parade.Find(h.Feet); float far = Far(h.Feet, place); if (far > .35f && l.Leaves < 0) return look((far > 9 ? Parade.On(s + 2.6f) : place) with { Y = h.Eyes.Y - .3f }, new(MoveY: far > 1 ? 1 : .4f)); return look(Gate.On(-.4f, 3.0f, -2), default);
     }
 }
