@@ -33,7 +33,7 @@ internal sealed partial class Abbot : Foe
     /// <summary>Where he will hang before he comes. One can see it by the way he flies.</summary>
     public Vector3 Goal => _start;
 
-    /// <summary>For whoever has fallen three times. He lies there longer, and hears better what one says to him.</summary>
+    /// <summary>For whoever has fallen twice. He lies there longer, and hears better what one says to him.</summary>
     public bool Patient { get; init; }
     public Abbot(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 53); Health = 100; for (int i = 0; i < 3; i++) _fans[i] = LongWind.Tall(w, i); }
     public override bool Here => Mood != Sermon.Gone;
