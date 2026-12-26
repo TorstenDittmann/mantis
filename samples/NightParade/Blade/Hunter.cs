@@ -239,7 +239,7 @@ internal sealed partial class Hunter(ProjectGame game)
         if (guard && !Guarding) { _guard = _still > 9 ? 0 : 99; Go(Act.Ready); }
         if (guard) { _guard++; _still = 0; } else _still++;
         Guarding = guard;
-        if (!guard) Guard = MathF.Min(100, Guard + (_spent < 26 || Act is Act.Draw or Act.Cut ? .06f : SinceHurt > 40 ? .55f : .2f) * (1 - Wet));
+        if (!guard) Guard = MathF.Min(100, Guard + (_spent < 26 || Act is Act.Draw or Act.Cut ? .06f : SinceHurt > 40 ? Homes.Own.Bathed(game) ? .70f : .55f : .2f) * (1 - Wet));
 
         if (fire && Round == 0 && GoesRound()) fire = false; else Swinging(input, fire, held, move);
         bool round = Round > 0; if (round) { Whirl(); move = default; }
@@ -349,7 +349,7 @@ internal sealed partial class Hunter(ProjectGame game)
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f); if (Sunk > 0) Noise = MathF.Min(Noise, 1 - .4f * Sunk);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
-        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, .2f);
+        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, Eye < 1.35f && Rose < 9999 && !Crouched ? .09f : .2f);
         if (Deck != null) return; if (old.Y - Feet.Y > .9f && Act != Act.Thrown) { Drop(old, Unit(Flat(by))); return; }
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
@@ -442,7 +442,7 @@ internal sealed partial class Hunter(ProjectGame game)
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
             Streak++; if (!foe.Dry) Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
-            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (_slow ? .6f : 1) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0));
+            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (_slow ? .6f : 1) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0) + (Homes.Own.Honed(game) ? .08f : 0));
             _drag = foe.Hard(hit.Part) ? 7 : Heavy ? 3 : 2; if (Blows.Count >= 12) Blows.RemoveAt(0);
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);

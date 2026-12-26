@@ -294,7 +294,7 @@ internal sealed class CountToTen : Hunt
         PlayerCommand Walk(Vector3 local) { var to = To(local); n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 30 : -30; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0)); }
         PlayerCommand Path(Vector3 to) { var next = Next(p, to); return Walk(next); }
         PlayerCommand Use_(string id, Vector3 stand, Vector3 at, float near = .5f) => Far(p, stand) > near || MathF.Abs(p.Y - stand.Y) > 1 ? Path(stand) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
-        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .30f ? 0 : v < .52f ? 1 : v < .76f ? 2 : 3; if (w.Fact("count.told") == "") return Use_("count.man", new(1.2f, 0, 13.4f), To(new(1.9f, 0, 11.7f)) + new Vector3(0, 1.45f, 0), .8f);
+        if (n.Plan < 0) n.Plan = w.Leans != Verdict.None ? w.Wishes(random) switch { Verdict.Killed => 1, Verdict.Bound => 0, _ => random.Chance(.5f) ? 2 : 3 } : random.Value() is var v && v < .30f ? 0 : v < .52f ? 1 : v < .76f ? 2 : 3; if (w.Fact("count.told") == "") return Use_("count.man", new(1.2f, 0, 13.4f), To(new(1.9f, 0, 11.7f)) + new Vector3(0, 1.45f, 0), .8f);
         switch (n.Mood)
         {
             case Game_.Waits: if (!Late(w)) return Use_("count.dusk", new(2.6f, F, 4.05f), To(Mother + new Vector3(-1.1f, .05f, .2f)), .5f); return Path(new(.9f, F, .3f));

@@ -125,6 +125,30 @@ public class DaySkyTests
     }
 
     [Fact]
+    public void TheMoonCanRunAheadWithoutTheSeason()
+    {
+        var sky = new DaySky(new() { DayOfYear = 80, MoonAge = 14.27f });
+        var now = sky.At(12);
+        var later = sky.At(12, default, 14.765);
+        Assert.Equal(now.SunDirection, later.SunDirection);
+        Assert.InRange(later.MoonPhase, 0, .001f);
+        Assert.Equal(later.MoonDirection, sky.At(12, default, 14.765 + 29.530588 * 3).MoonDirection, (a, b) => Vector3.Distance(a, b) < 1e-3f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => sky.At(12, default, double.NaN));
+    }
+
+    [Fact]
+    public void TheDomeCarriesTheMilkyWayAndTheHalo()
+    {
+        var plain = new DaySky().At(0);
+        Assert.Equal(0, plain.Dome().Data![0].W);
+        Assert.Equal(0, plain.Dome().Mesh.Shading!.Factors.BaseColor.W);
+        var frame = new DaySky(new() { MilkyWay = 2 }).At(0);
+        frame.Halo = 1;
+        Assert.Equal(2, frame.Dome().Data![0].W);
+        Assert.True(frame.Dome().Mesh.Shading!.Factors.BaseColor.W > 0);
+    }
+
+    [Fact]
     public void AFrameCanShowFewerStars()
     {
         Vector4[] Values(float stars) { var frame = new DaySky().At(0); frame.Stars = stars; return frame.Dome().Mesh.Shading!.Values.ToArray(); }
