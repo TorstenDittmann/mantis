@@ -272,7 +272,7 @@ internal static class TwoRoofs
     private static readonly House Rocks = new("roofs-rocks", (m, fine, _) =>
     {
         bool far = m.Coarse; Vector3 At(float x, float z, float up) => new Vector3(x, Ground.Height(x, z) + up, z) - new Vector3(Mid.X, 0, Mid.Z);
-        for (int i = 0; i < (far ? 0 : 60); i++) { float z = 520 + 26 * Dice(i, 17), x = Middle(z) + (Dice(i, 18) - .5f) * 6, r = .08f + .22f * Dice(i, 19) * Dice(i, 20); fine.Stone(Looks.Pebble, At(x, z, r * .1f), new Vector3(1.3f, .8f, 1) * r * 2, i, .3f, null, 8); }
+        for (int i = 0; i < (far ? 0 : 60); i++) { float z = 520 + 26 * Dice(i, 17), x = Middle(z) + (Dice(i, 18) - .5f) * 6, r = .04f + .09f * Dice(i, 19) * Dice(i, 20); fine.Stone(Looks.Pebble, At(x, z, r * .1f), new Vector3(1.3f, .8f, 1) * r * 2, i, .3f, null, 8); }
         // The old line hangs down on both sides, and both ends are cut, not torn.
         foreach (int s in (int[])[-1, 1]) m.Tube(Old, [.. Enumerable.Range(0, 34).Select(i => { float x = Mid.X + s * (Post - i * .26f), z = Mid.Z + s * -1.12f + .25f * MathF.Sin(i * .5f); return i == 0 ? new Vector3(s * Post, Level(s) + .55f, z - Mid.Z) : At(x, z, .05f + (x * s > (Mid.X * s + Post - 1.6f) ? .12f : 0)); })], _ => far ? .03f : .017f, null, far ? 3 : 6);
     }, 34) { Plain = 60, Casts = 0b0111 };

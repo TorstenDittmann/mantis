@@ -122,6 +122,11 @@ internal static class Chasm
         // The holes that the water comes out of and goes into are black, because nothing in there has ever seen light.
         Vector3 Here(Vector3 p) => p - new Vector3(X, 0, Rope); void Hole(Vector3 at, Vector3 toward, float wide, float high) { var side = Vector3.Cross(Vector3.UnitY, toward) * wide / 2; var up = new Vector3(0, high / 2, 0); at += toward * .10f; m.Quad(Looks.Black, at - side - up, at + side - up, at + side + up, at - side + up, toward, new(.12f, .12f, .12f, .2f), default, new(1, 0), new(1, 1), new(0, 1)); }
         Hole(Here(s) + new Vector3(0, .35f, 0), Vector3.UnitZ, 3.1f, 2.2f); Hole(Here(Reach(Ring, 27 + 9.5f, Level + .5f)), -Vector3.UnitZ, 4.0f, 2.4f);
+        // Blocks lean into the upper hole from all sides, so that it is a crack and no window.
+        foreach (var (x, y, wide, high, lean, id) in ((float, float, float, float, float, int)[])[(-.75f, 1.45f, 1.05f, .50f, .22f, 1), (.85f, 1.62f, .95f, .55f, -.30f, 2), (-1.62f, .55f, .50f, .80f, -.18f, 3), (1.66f, .35f, .48f, .95f, .14f, 4), (-1.35f, -.62f, .62f, .30f, .10f, 5), (1.40f, -.70f, .60f, .34f, -.12f, 6)])
+        {
+            var q = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, lean) * Quaternion.CreateFromYawPitchRoll(.3f * (Dice(id, 91) - .5f), .25f, 0); Block(m, Wet, Here(s) + new Vector3(x, y, .15f + .25f * Dice(id, 92)), Vector3.Transform(Vector3.UnitX, q), Vector3.Transform(Vector3.UnitY, q), Vector3.Transform(Vector3.UnitZ, q), new(wide, high, .7f), 9900 + id, Vector3.One * (1.1f + .3f * Dice(id, 93)));
+        }
         int k = 9000; foreach (var (at, size) in Fallen)
         {
             k++; if (m.Coarse && size < .8f) continue; var q = Quaternion.CreateFromYawPitchRoll(MathF.Tau * Dice(k, 51), .9f * (Dice(k, 52) - .5f), .9f * (Dice(k, 53) - .5f)); var over = Vector3.Transform(Vector3.UnitY, q);
