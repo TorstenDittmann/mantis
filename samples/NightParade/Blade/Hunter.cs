@@ -175,7 +175,7 @@ internal sealed partial class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default); (_slide, _rush, Slippery, Rinse) = (default, 0, 0, null); (Snow, Sunk, Dust, _white) = (new(), 0, null, 0);
         (Guarding, _next, Seated, Low) = (false, false, false, 1.02f);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset(); (_air, _grips, Wind) = (-1, -1, 0); Dry(); (_airless, Used, Rose, _wasDown) = (0, 0, 9999, false);
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); _put = -1; _depth = Wet = 0; Stand(); Lamp.Reset(); Bow.Reset(); Hook.Reset(); (_air, _grips, Wind) = (-1, -1, 0); (_ashore, _sinks) = (null, -1); Dry(); (_ties, _hangs_, _swing, Ropes, Freed_) = (-1, false, default, 0, 9999); (_airless, Used, Rose, _wasDown) = (0, 0, 9999, false);
     }
 
     /// <summary>Nothing moves in this tick.</summary>
@@ -225,6 +225,8 @@ internal sealed partial class Hunter(ProjectGame game)
         if (Act == Act.Down) { Eye = Mix(Eye, .35f, .08f); Settle(); return; }
         if (Act == Act.Held) { Struggle(input); return; }
         if (Act == Act.Stuck) { Settle(); return; }
+        if (Ties_(input)) { Settle(); return; }
+        if (Overboard()) { Settle(); return; }
         if (Deck != null || Act == Act.Thrown) _air = _grips = -1; if (Flies_(Walks(input))) { Swinging(input, (input.Pressed & Fire) != 0, false, default); Settle(); return; }
         if (Dives_(input)) { Settle(); return; }
         if (Act == Act.Thrown) { var to = new Vector3((float)input.MoveX, 0, (float)input.MoveY); Tumbles(input, to); return; }

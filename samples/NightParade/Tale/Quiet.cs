@@ -6,7 +6,7 @@ namespace MantisProject.Tale;
 /// <summary>
 /// The island after the second ending. Nobody knocks any more, no light goes along the mountain, and nothing waits beside a road. It is not broken, only quiet. People do by night what they never dared to do.
 /// Somebody misses the knocking and says so. The dog barks once, at a place where nobody is, and that is all of it.
-/// Facts: "quiet.bark" when it has barked. Other places ask <see cref="Here"/> before one of theirs comes out by night.
+/// Facts: "quiet.bark" when it has barked, "quiet.fell" those whom one had never met. Other places ask <see cref="Here"/> before one of theirs comes out by night.
 /// </summary>
 internal static class Quiet
 {
@@ -17,9 +17,13 @@ internal static class Quiet
     /// <summary>All of them came to the light that went out, those too whom one had never met. Their places stay empty.</summary>
     internal static void Falls(ProjectGame w)
     {
+        // Whoever was never met has an end as well: every place asks how its contract ended, and so nobody walks behind the door of the castle and nobody hums below the water.
+        foreach (string id in (string[])["satori", "tengu", "lord", "roots", "temple", "water"]) if (w.Fact("hunt." + id) is not ("killed" or "bound" or "settled")) { w.Facts["hunt." + id] = "killed"; w.Facts["quiet.fell"] = w.Fact("quiet.fell") + id + " "; if (id == "lord") w.Facts["castle.end"] = "thaw"; if (id == "temple") (w.Facts["temple"], w.Facts["temple.end"]) = ("awake", "gone"); }
         foreach (string fact in (string[])["wet", "nozuchi"]) if (w.Fact(fact) == "") w.Facts[fact] = "gone";
         if (w.Fact("umbrellas") != "free") w.Facts["umbrellas"] = "free"; w.Facts.Remove("umbrellas.home"); if (w.Fact("kasa") != "home") (w.Facts["kasa"], w.Facts["kasa.sandal"]) = ("home", "given"); w.Facts["kasa.thanks"] = "1";
     }
+    /// <summary>Whether this one only came to the light that went out. It was never met, and so it has no page, and nobody rings for it.</summary>
+    internal static bool Fell(ProjectGame w, string id) => w.Fact("quiet.fell").Contains(id);
     private static bool Night(ProjectGame w) => w.Hour is > 19.8f or < 1.5f;
 
     /// <summary>The children stay out for as long as they like. Nobody calls them in, because nobody has a reason.</summary>

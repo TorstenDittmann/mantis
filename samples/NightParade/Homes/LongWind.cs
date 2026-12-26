@@ -129,6 +129,14 @@ internal static class LongWind
     private static readonly (string Text, string Again)[] Words = [("“Quietly,” whispers the monk with the broom. “He likes a good answer.”", "“You may say what you like,” he whispers. “Only do not be right.”"), ("“There is rice,” whispers the cook. “Nobody says whether it is good.”", "“There is rice,” whispers the cook. “Nobody says whether it is good.”"),
         ("“We agreed on everything,” whispers the old monk. “That was the mistake.”", "“He asked for one who would say no,” he whispers. “I said yes.”"), ("“Four hundred and eleven,” whispers the youngest, and moves a bead.", "“I do not pray with it,” he whispers. “I am ashamed of that.”")];
 
+    // Whoever killed him, or carries him in the scroll, hears other words. They whisper all the same, because they have never learned anything else.
+    private static readonly (string Text, string Again)[] Dead = [("“You may speak up now,” whispers the monk with the broom.", "“I have swept up there,” he whispers. “It is only moss.”"), ("“I still cook for ten,” whispers the cook. “I cannot count down.”", "“The crows get it,” he whispers. “They are very loud about it.”"),
+        ("“Nobody contradicts us any more,” whispers the old monk. “Listen to it.”", "“You did not ask us,” he whispers. “We would have said yes.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“It was the flag,” he whispers, and waits. “You see? Nothing.”")];
+    private static readonly (string Text, string Again)[] Bound = [("“Is he angry in there?” whispers the monk with the broom, and looks at your scroll.", "“Do not shake it,” he whispers."), ("“Does he eat, in there?” whispers the cook.", "“There is rice,” he whispers. “In case you open it.”"),
+        ("“Read to him now and then,” whispers the old monk. “And read it wrong.”", "“He would have liked to be asked,” he whispers. “So would we.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“Ask him for me whether it was the flag,” he whispers.")];
+    /// <summary>What became of the one on the roof, if he does not sit there any more.</summary>
+    private static string Gone(ProjectGame w) => w.Fact("hunt.tengu") is "killed" or "bound" ? w.Fact("hunt.tengu") : "";
+
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Rival != null || Exact.Far(w.Hunter.Feet, Home.At) > 40) yield break; var n = Of(w); if (n.Asks || n.Sits && n.Since < 0) yield break;
@@ -139,8 +147,8 @@ internal static class LongWind
             if (Who(w, i) is not { } one || Body(i) == null) continue; int me = i; var at = Home.On(one.Feet.X, one.Feet.Y + (one.Sits ? .75f : 1.38f), one.Feet.Z); if (Exact.Far(at, w.Hunter.Eyes) > 4) continue;
             yield return new("wind.monk." + i, at, how + (i switch { Broom => "the monk with the broom", Cook => "the cook", Old => "the old monk", Boy => "the youngest", _ => "the monk" }) + hint, g =>
             {
-                bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else Loud(g); if (me > Boy) { g.Tell(quiet ? "He nods, and goes on." : "He lays a finger on his lips, and looks at the roof.", 200); return; }
-                string met = "wind.met." + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; g.Speak(again ? Words[me].Again : Words[me].Text, 330);
+                string gone = Gone(g); bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else if (gone == "") Loud(g); if (me > Boy) { g.Tell(quiet ? "He nods, and goes on." : gone == "" ? "He lays a finger on his lips, and looks at the roof." : "He lays a finger on his lips, looks at the roof, and takes the finger down again.", 240); return; }
+                string met = (gone == "" ? "wind.met." : "wind.met.after.") + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; var words = (gone switch { "killed" => Dead, "bound" => Bound, _ => Words })[me]; g.Speak(again ? words.Again : words.Text, 330);
             }) { Reach = 2.7f };
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
@@ -153,6 +161,8 @@ internal static class LongWind
 
     internal static void Sits(ProjectGame w)
     {
+        // Whom one has killed or bound does not ask any more.
+        if (w.Fact("hunt.tengu") is "killed" or "bound") { w.Facts["wind.tonight"] = "1"; w.Cue("cloth", Mat(9), .5f); w.Tell("You wait until the lamp burns low. The roof does not creak.", 320); return; }
         var n = Of(w); var h = w.Hunter; (n.Sits, n.Asks, n.T, n.Turn, n.Heard, n.Since, n.Said) = (true, false, 0, 0, 0, -1, ""); h.Seated = true; h.Low = .82f; h.Feet = h.FeetBefore = Mat(9); var to = Home.On(0, LongHall.Ridge - 2.2f, LongHall.M) - h.Eyes; h.Yaw = h.YawBefore = Math.Atan2(-to.X, -to.Z); h.Pitch = h.PitchBefore = .16; w.Cue("cloth", h.Feet, .5f);
     }
     private static void Rises(ProjectGame w) { var n = Of(w); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Home.On(0, .03f, 1.7f); n.Sits = n.Asks = false; n.Since = -1; w.Facts["wind.tonight"] = "1"; }
