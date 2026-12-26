@@ -29,7 +29,7 @@ internal static class Count
     private static Vector3 Door(int house) => Homes.Momiji.Doors.FirstOrDefault(d => d.House == house) is { House: > 0 } d ? d.At + new Vector3(0, 1.3f, 0) - Scale(d.Out, .4f) : Wake.On(6, 0);
 
     /// <summary>Whether the lamp beside this door has been put out for the night.</summary>
-    internal static bool Dark(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Dark.Contains(house);
+    internal static bool Dark(ProjectGame w, int house) => Games.TryGetValue(w, out var n) && n.Dark.Contains(house) || Doors.Dark(w, house);
     internal static Vector3? Voice(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text ? Door(n.House) : null;
     /// <summary>What the hunter says is in their own ears.</summary>
     internal static bool Own(string text) => text.StartsWith("“... ", StringComparison.Ordinal) && Array.IndexOf(Yours, text) > 0;
