@@ -102,7 +102,7 @@ internal sealed partial class Abbot
     private int _gales; private bool Spent => Mood == Sermon.Gales && Ticks > 104;
 
     /// <summary>Those in the yard who like you. You have whispered to them, eaten with them, or answered the lesson, and you have not shouted.</summary>
-    private static int Friends(ProjectGame w) { int n = 0; foreach (string f in (string[])["wind.whispered", "wind.ate"]) if (w.Fact(f) != "") n++; if (w.Fact("wind.lesson") is "answered" or "unknown") n++; if (w.Fact("wind.loud") != "") n--; return Math.Max(0, n); }
+    private static int Friends(ProjectGame w) { int n = 0; foreach (string f in (string[])["wind.whispered", "wind.ate"]) if (w.Fact(f) != "") n++; if (w.Fact("wind.lesson") is "answered" or "unknown") n++; if (Tenth.Hangs(w)) n++; if (w.Fact("wind.loud") != "") n--; return Math.Max(0, n); }
     private readonly List<(long At, int Fan, int Way)> _turning = [];
     private void Turning() { for (int k = _turning.Count - 1; k >= 0; k--) if (_w.Tick >= _turning[k].At) { LongWind.Turn(_w, _turning[k].Fan, _turning[k].Way); _turning.RemoveAt(k); } }
     /// <summary>While he hangs over the ridge, one of the nine may turn a fan. The first is always the youngest.</summary>
