@@ -71,9 +71,9 @@ internal sealed class Woods
     public Woods(Terrain near, Assets assets, Func<Vector3, Vector3, Vector4> season)
     {
         _near = near; _shared = assets.CreateGlobals(); _shared.SetTexture("mossy", Picture(assets, "moss"));
-        Beyond = assets.Surface("island_far").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("rock", Picture(assets, "riverstone"));
+        Beyond = assets.Surface("island_far").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
         _bark = Bark(assets); var maps = Maps(assets); var sprays = Maps(assets, "cedars"); var leaf = Leaf(assets, _leafy); var trees = new List<FoliageLayer>(); var low = new List<FoliageLayer>();
-        var stone = assets.Surface("island_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "riverstone")).With("facts", Facts(assets, "riverstone"));
+        var stone = assets.Surface("island_stone").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
         // Trees that somebody placed by hand.
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).Concat(Fields.Grove.Value).ToArray();
         // What is thicker than any tree of the wood is a giant.
@@ -86,17 +86,21 @@ internal sealed class Woods
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad));
         trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants(Orchard.Trees(-1)), leaf, broad)); for (int k = 0; k < 3; k++) trees.Add(Broad(assets, Broadleaf.Pears[k], new PlacedPlants(Orchard.Trees(k)), leaf, broad));
 
+        float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
         for (int k = 0; k < 3; k++)
         {
-            uint seed = 5 + 7 * (uint)k; int me = k; Mesh[] levels = [Undergrowth.Stone(stone, seed, 34), Undergrowth.Stone(stone, seed, 17), Undergrowth.Stone(stone, seed, 9)];
+            uint seed = 5 + 7 * (uint)k; int me = k; Mesh block = Undergrowth.Stone(stone, seed), crag = Undergrowth.Crag(stone, seed + 60, 0), ledge = Undergrowth.Crag(stone, seed + 60, 1);
             // A stone sinks into the ground, so its shape is larger than the part that stops you.
-            FoliageLayer Rock(ScatterSource places) => new(places, new FoliageLevel(0, levels[0]), new FoliageLevel(.02f, levels[1]), new FoliageLevel(.07f, levels[2])) { Reach = 420, Dense = .8f, Shadow = levels[2], ShadowReach = 90 };
+            FoliageLayer Rock(ScatterSource places) => new(places, new FoliageLevel(0, block)) { Reach = 420, Dense = .8f, Shadow = block, ShadowReach = 90 };
             var set = own.Where(p => p.Kind == Pillar.Boulder).Where((_, i) => i % 3 == me).Select(p => new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = p.Radius * 1.16f, Stretch = Max(p.Height / p.Radius * .92f, .6f) }).ToArray();
             trees.Add(Rock(Ahead.Places(Forest.Boulders + k, .86f, .92f, static p => p with { Stretch = Max(p.Stretch, .6f), Tint = Vector3.One * (.85f + .3f * p.Rank) }, true, set)));
             if (!Ahead.Ready) trees.Add(Rock(new PlacedPlants(set)));
             // Small ones along the stream and here and there in the wood. The dark at their feet comes from the occlusion, so the sun's maps do not draw them.
             low.Add(new(new TerrainScatter(90 + (ulong)k, 1.15f, (p, _) => { if (Strand(p.X, p.Z, p.Y) is > 0 and var strand) return strand * .42f * Smooth(.40f, .60f, Patch(p, 5, 87)) * (Sites.All.Open(p) ? 0 : 1); float water = Valley.Water(p.X, p.Z); float path = Path(p.X, p.Z); if (path < 1.3f && water > 2) return 0; return Room(p) * Math.Clamp(.50f * (1 - Smooth(.4f, 2.4f, water)) + .035f + (path < 2.1f ? .30f * Smooth(.52f, .66f, Patch(p, 6, 67)) : 0), 0, 1); }) { MinScale = .09f, MaxScale = .42f, Adjust = p => p with { Scale = p.Scale * (.5f + .5f * p.Rank), Stretch = .7f } },
-                new FoliageLevel(0, levels[1]), new FoliageLevel(.05f, levels[2])) { Reach = 60, Dense = .4f, Tilt = .8f });
+                new FoliageLevel(0, block)) { Reach = 60, Dense = .4f, Tilt = .8f });
+            // Where nobody can climb, the rock comes out of the slope in ledges. Their front looks down the slope, and they lie in groups with bare earth between them.
+            trees.Add(new(new TerrainScatter(190 + (ulong)k, 7.6f, (p, slope) => slope < Isle.Steepest * 1.02f ? 0 : Hill(p, 3.4f) * Smooth(.32f, .50f, Patch(p, 21, 211)) * .85f) { MinScale = .62f, MaxScale = 2.3f, Adjust = static p => p with { Position = p.Position with { Y = Ground.Height(p.Position.X, p.Position.Z) - .22f * p.Scale }, Turn = Fall(p) + .07f * (p.Rank - .5f), Stretch = .85f + .3f * p.Rank, Tint = Vector3.One * (.86f + .28f * p.Rank) } },
+                new FoliageLevel(0, crag), new FoliageLevel(.045f, ledge)) { Reach = 320, Dense = .5f, Tilt = .45f, Shadow = ledge, ShadowReach = 90 });
         }
 
         low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * much) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110));
@@ -116,6 +120,9 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Sprouts(fern, maps, 0)), new FoliageLevel(.010f, Undergrowth.Sprouts(fern, maps, 1))) { Reach = 30, Dense = .4f, Tilt = .9f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.62f, .80f, .42f), new(1.0f, .95f, .50f), p.Rank) });
         var dry = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1.55f, 1.35f, 1.12f, .45f));
         for (int k = 0; k < 2; k++) { uint seed = 31 + 8 * (uint)k; low.Add(new(new TerrainScatter(170 + (ulong)k, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .3f ? 0 : Room(p) * .5f * (Path(p.X, p.Z) < .9f ? .12f : 1)) { MinScale = .6f, MaxScale = 1.5f }, new FoliageLevel(0, Undergrowth.Twigs(dry, seed, 0)), new FoliageLevel(.008f, Undergrowth.Twigs(dry, seed, 1))) { Reach = 34, Dense = .5f, Tilt = 1 }); }
+
+        // On a slope the wood holds the earth with its roots.
+        for (int k = 0; k < 2; k++) { uint seed = 91 + 8 * (uint)k; low.Add(new(new TerrainScatter(194 + (ulong)k, 3.1f, (p, slope) => slope is < .34f or > 1.5f || Path(p.X, p.Z) < 1.3f ? 0 : Hill(p, 1.3f) * Smooth(.34f, .55f, slope) * Smooth(.42f, .58f, Patch(p, 11, 213)) * Math.Clamp(1.6f * Forest.Thick(p.X, p.Z), 0, 1) * .85f) { MinScale = .65f, MaxScale = 1.5f, Adjust = static p => p with { Turn = Fall(p) + .12f * (p.Rank - .5f) } }, new FoliageLevel(0, Undergrowth.Roots(dry, seed, 0)), new FoliageLevel(.03f, Undergrowth.Roots(dry, seed, 1))) { Reach = 70, Dense = .6f, Tilt = 1 }); }
 
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
@@ -141,7 +148,6 @@ internal sealed class Woods
 
         // The hills: bushes in groups, and tussocks from where the grass ends.
         var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
-        float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
         trees.Add(new(new TerrainScatter(157, 2.3f, (p, slope) => Slopes.Bushes(p, slope) is > 0 and var much ? much * .62f * Hill(p, 3) : 0) { MinScale = .55f, MaxScale = 1.45f }, new FoliageLevel(0, Slopes.Bush(twig, broad, 0)), new FoliageLevel(.034f, Slopes.Bush(twig, broad, 2)))
             { Reach = 380, Dense = .50f, Tilt = .2f, Sway = 1.4f * WindField.Reach(.07f, .03f, .012f, .10f, Gale), Shadow = Slopes.Bush(twig, broad, 2), ShadowReach = 45, Tint = static p => Slopes.Leaves(p) });
         trees.Add(new(new TerrainScatter(159, 1.55f, (p, slope) => Slopes.Tussocks(p, slope) is > 0 and var much ? much * .60f * Hill(p, 1.6f) : 0) { MinScale = .6f, MaxScale = 1.35f }, new FoliageLevel(0, Slopes.Tussock(tuft, broad, 0)), new FoliageLevel(.026f, Slopes.Tussock(tuft, broad, 2)))
@@ -184,7 +190,7 @@ internal sealed class Woods
             WeightDetail = 1,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
                 new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
-            Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("litter", Picture(assets, "litter")).With("shingle", Picture(assets, "shingle")).With("rock", Picture(assets, "riverstone")),
+            Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
         };
         // Edges of ways and water need finer weights than moss does.
         foreach (var p in Isle.Beds.SelectMany(b => b).Concat(Valley.Way.SelectMany((p, i) => i == 0 ? [p] : (Vector3[])[p, (p + Valley.Way[i - 1]) / 2])).Concat(Enumerable.Range(0, 11).Select(i => new Vector3(Valley.Sink + 16 * i, 0, Valley.StreamZ))))
@@ -284,6 +290,9 @@ internal sealed class Woods
 
     /// <summary>Whether something may grow here that hides the view from a lookout.</summary>
     private static float Clear(Vector3 p) { if (Wayside.Tended(p) || Orchard.Mown(p) || Homes.Seven.Tended(p) || Homes.Ridge.Tended(p) || Homes.FoxGate.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .4f) return 0; foreach (var place in Isle.Places) if (place.Kind == "view" && Exact.Far(p, place.At) is var far && far < 90) return Smooth(70, 90, far); return 1; }
+
+    /// <summary>The turn with which the front of a thing looks down the slope.</summary>
+    private static float Fall(ScatterPoint p) => Atan2(p.Normal.X, p.Normal.Z) / Tau;
 
     private static Vector3 Hue(ScatterPoint p)
     {
