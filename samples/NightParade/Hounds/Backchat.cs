@@ -140,9 +140,9 @@ internal sealed class Backchat
         m.Sheet(Beach, (u, v) => { float a = u * MathF.Tau, r = v * (1 + .22f * MathF.Sin(a * 3 + 1)), x = MathF.Sin(a) * r * .42f, z = MathF.Cos(a) * r * .30f, dent = MathF.Exp(-(MathF.Pow(MathF.Abs(x) - .16f, 2) * 90 + z * z * 40)); return V(x, .055f - .035f * dent - .05f * MathF.Pow(v, 5), 1.16f + z); }, 26, 8, Vector3.UnitY, (u, v) => new(u, v), (u, v) => { float a = u * MathF.Tau, x = MathF.Sin(a) * v * .42f, z = MathF.Cos(a) * v * .30f; return new(V(.62f, .60f, .42f) * (1 - .45f * MathF.Exp(-(MathF.Pow(MathF.Abs(x) - .16f, 2) * 90 + z * z * 40))), 1); });
         // Ferns, broad and few.
         for (int k = 0; k < 9; k++) { float a = 1.35f + k * .47f, r = 1.10f + .28f * Dice(k, 17); var root = On(a, r, 0); for (int j = 0; j < 7; j++) { float t = a + (j - 3) * .55f + .3f * Dice(k * 9 + j, 18), l = .42f + .28f * Dice(k * 9 + j, 19); Vector3 At(float x) => root + V(MathF.Sin(t) * l * x, l * (1.15f * x - .85f * x * x), MathF.Cos(t) * l * x); var side = V(MathF.Cos(t), 0, -MathF.Sin(t)); var tone = Vector3.Lerp(V(1.5f, 1.25f, .9f), V(.7f, .8f, 1.5f), Dice(k * 9 + j, 20)); fine.Sheet(Leaf, (u, v) => At(v) + side * ((u - .5f) * .24f * MathF.Sin(MathF.PI * MathF.Pow(v * .96f + .02f, .6f)) * (.72f + .28f * MathF.Abs(MathF.Sin(v * 19)))) + V(0, -.04f * MathF.Abs(u - .5f), 0), 2, 9, Vector3.UnitY, (u, v) => new(u * .2f, v), (u, v) => new(tone * (.75f + .5f * v) * (u == .5f ? 1.25f : 1), 1)); } }
-    }, 2.6f) { Plain = 26 };
+    }, 2.6f) { Casts = 0b0011, Plain = 26 };
     /// <summary>A light that has fallen into the well and lies there on the water.</summary>
-    private static readonly House Glint = new("well-glint", (m, _, _) => m.Sheet(new Look("ash", default) { Plain = new(new(.20f, .34f, .50f, 1), 0, .4f, new(.10f, .20f, .34f)) }, (u, v) => { float a = -1.1f + 2.2f * v, r = .24f + (u - .5f) * .10f * MathF.Sin(MathF.PI * v); return V(MathF.Sin(a) * r, 0, MathF.Cos(a) * r - .06f); }, 2, 12, Vector3.UnitY, (u, v) => new(u, v)), .4f) { Joined = 0 };
+    private static readonly House Glint = new("well-glint", (m, _, _) => m.Sheet(new Look("ash", default) { Plain = new(new(.20f, .34f, .50f, 1), 0, .4f, new(.10f, .20f, .34f)) }, (u, v) => { float a = -1.1f + 2.2f * v, r = .24f + (u - .5f) * .10f * MathF.Sin(MathF.PI * v); return V(MathF.Sin(a) * r, 0, MathF.Cos(a) * r - .06f); }, 2, 12, Vector3.UnitY, (u, v) => new(u, v)), .4f) { Casts = 0b0011, Joined = 0 };
     /// <summary>A hand that lies over the rim, thumb inside: large, blue and pale, with a cuff that drips.</summary>
     private static void Palm(Maker m, int s, float drop)
     {
@@ -154,9 +154,9 @@ internal sealed class Backchat
         m.Tube(Skin, [V(-s * .070f, .006f, -.045f), V(-s * .125f, .018f, .010f), V(-s * .135f, -.012f, .075f)], t => .031f * (1 - .22f * t), null, 8, null, 9, true); m.Tube(Skin, [V(0, .010f, -.08f), V(0, -.02f * drop, -.16f), V(0, -.15f * drop, -.21f)], t => .050f + .008f * t, V(.80f, .86f, 1), 9, null, 3);
         m.Tube(Coat, drop > 0 ? [V(0, -.03f, -.155f), V(0, -.14f, -.21f), V(0, -.44f, -.23f)] : [V(0, 0, -.13f), V(0, 0, -.19f), V(0, 0, -.26f)], t => .084f + .024f * t, null, 10, (a, t) => 1 + .14f * MathF.Sin(a * MathF.Tau * 4 + t * 3), 5);
     }
-    private static readonly House[] Fingers = [new("well-hand-left", (m, _, _) => Palm(m, -1, 1), .5f) { Joined = 0 }, new("well-hand-right", (m, _, _) => Palm(m, 1, 1), .5f) { Joined = 0 }, new("well-hand-held", (m, _, _) => Palm(m, -1, 0), .5f) { Joined = 0 }];
+    private static readonly House[] Fingers = [new("well-hand-left", (m, _, _) => Palm(m, -1, 1), .5f) { Casts = 0b0011, Joined = 0 }, new("well-hand-right", (m, _, _) => Palm(m, 1, 1), .5f) { Casts = 0b0011, Joined = 0 }, new("well-hand-held", (m, _, _) => Palm(m, -1, 0), .5f) { Casts = 0b0011, Joined = 0 }];
     /// <summary>A sleeve of one metre along Z, for the arm that is pulled.</summary>
-    private static readonly House Sleeve = new("well-sleeve", (m, _, _) => m.Tube(Coat, [V(0, 0, 0), V(0, -.02f, .33f), V(0, -.015f, .66f), V(0, 0, 1)], t => .125f - .030f * t, null, 10, (a, t) => 1 + .14f * MathF.Sin(a * MathF.Tau * 4 + t * 6), 5), 1) { Joined = 0 };
+    private static readonly House Sleeve = new("well-sleeve", (m, _, _) => m.Tube(Coat, [V(0, 0, 0), V(0, -.02f, .33f), V(0, -.015f, .66f), V(0, 0, 1)], t => .125f - .030f * t, null, 10, (a, t) => 1 + .14f * MathF.Sin(a * MathF.Tau * 4 + t * 6), 5), 1f) { Casts = 0b0011, Joined = 0 };
     /// <summary>The coat, over the rim, as empty as a coat, and the sand that has run out of it.</summary>
     private static readonly House Empty = new("well-coat", (m, _, _) =>
     {
@@ -165,7 +165,7 @@ internal sealed class Backchat
         foreach (int s in (int[])[-1, 1]) Heap(m, V(s * (s > 0 ? .42f : .68f), 0, Inner + .80f), .20f, s + 3); m.Timber(Looks.Clean, V(.40f, .10f, Inner + .74f), V(.52f, .105f, Inner + .86f), .055f, .014f, Vector3.UnitY, V(1.1f, .9f, .7f), .002f);
     }, 1.6f);
     private static void Heap(Maker m, Vector3 at, float r, int k) => m.Sheet(Beach, (u, v) => { float a = u * MathF.Tau, o = v * r * (1 + .16f * MathF.Sin(a * 3 + k) + .08f * MathF.Sin(a * 5)); return at + V(MathF.Sin(a) * o, r * .30f * (1 - v * v) - .02f * MathF.Pow(v, 5), MathF.Cos(a) * o); }, 14, 5, Vector3.UnitY, (u, v) => new(u, v), (_, v) => new(Vector3.One * (1.1f - .25f * v), 1));
-    private static readonly House Sand = new("well-sand", (m, _, _) => { Heap(m, V(0, .005f, 0), .24f, 1); m.Stone(Shell, V(.07f, .055f, .04f), V(.070f, .026f, .058f), .7f, .1f, null, 9); for (int i = 0; i < 5; i++) m.Stalk(Leaf, V(-.05f, .07f, 0), V(-.05f + .20f * MathF.Sin(i * 1.3f), .03f, .20f * MathF.Cos(i * 1.3f)), .022f, V(.55f, .42f, .30f)); }, .4f) { Joined = 0 };
+    private static readonly House Sand = new("well-sand", (m, _, _) => { Heap(m, V(0, .005f, 0), .24f, 1); m.Stone(Shell, V(.07f, .055f, .04f), V(.070f, .026f, .058f), .7f, .1f, null, 9); for (int i = 0; i < 5; i++) m.Stalk(Leaf, V(-.05f, .07f, 0), V(-.05f + .20f * MathF.Sin(i * 1.3f), .03f, .20f * MathF.Cos(i * 1.3f)), .022f, V(.55f, .42f, .30f)); }, .4f) { Casts = 0b0011, Joined = 0 };
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Curb.Ahead()) { } }; yield return () => { foreach (var h in (House[])[Glint, .. Fingers, Sleeve, Empty, Sand]) while (h.Ahead()) { } _ = Sands.Value; }; }
     public static void Draw(Canvas canvas, ProjectGame w)

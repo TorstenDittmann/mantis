@@ -46,7 +46,8 @@ internal sealed class Sleeve
         }
         // No step may carry the arm further than its own half thickness, or it would leave the hose.
         float far = 0; for (int i = 0; i < 3; i++) { _from[i] = _armWas[i]; far = Max(far, Vector3.Distance(_arm[i], _armWas[i])); }
-        int n = Math.Clamp(Math.Max((int)Ceiling(went / Step), (int)Ceiling(far / .016f)), 1, 14); Span<Vector3> to = [_arm[0], _arm[1], _arm[2]]; var turned = _down;
+        // A slow computer has long pictures. It takes longer steps, or the cloth would make them longer still.
+        int n = Math.Clamp(Math.Max((int)Ceiling(went / (went > 1 / 40f ? Step * 2 : Step)), (int)Ceiling(far / .016f)), 1, 14); Span<Vector3> to = [_arm[0], _arm[1], _arm[2]]; var turned = _down;
         for (int i = 1; i <= n; i++) { float t = i / (float)n; for (int k = 0; k < 3; k++) _arm[k] = Vector3.Lerp(_from[k], to[k], t); Tick(went / n, Vector3.Normalize(Vector3.Lerp(turned, down, t))); _arm.CopyTo(_armWas, 0); }
         // It happens once in a thousand wild moves that the arm gets out of the hose. Then the cloth is laid over it again.
         _lost = Health().Lost > 2 ? _lost + 1 : 0; if (_lost > 4) { _lost = 0; Lay(down); for (int i = 0; i < 40; i++) Tick(Step, down); }

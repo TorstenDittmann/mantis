@@ -119,7 +119,7 @@ internal static class FortShape
         m.Sheet(Flag, (u, v) => { float a = (u - .5f) * 5.2f, r = .115f + .035f * v; return new(Sin(a) * r, 1.10f - .10f * v + .012f * Sin(a * 3), Cos(a) * r); }, 14, 3, Vector3.UnitZ, (u, v) => new(u, v * .2f), null, (_, _, n) => n);
     }, 1.2f);
     private static readonly House Bar = new("fort-bar", (m, _, _) => { m.Timber(Stick, new(-Half - .22f, .66f, Ring - .10f), new(Half + .26f, .74f, Ring - .10f), .15f, .034f, Vector3.UnitY, new(1.2f, .95f, .70f), .008f); m.Log(Stick, new(-Half - .1f, .30f, Ring - .12f), new(Half + .1f, .98f, Ring - .12f), .034f, .030f, default, new(.8f, .64f, .6f), .1f, 6); }, 5);
-    private static readonly House Nuts = new("fort-acorn", (m, _, _) => Acorn(m, default, .034f, 1), .1f) { Joined = 0 };
+    private static readonly House Nuts = new("fort-acorn", (m, _, _) => Acorn(m, default, .034f, 1), .1f) { Casts = 0b0011, Joined = 0 };
 
     // ---------------------------------------------------------------- the word
 

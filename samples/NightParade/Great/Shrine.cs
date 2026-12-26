@@ -185,8 +185,8 @@ internal static class Shrine
     /// <summary>One of its small lamps, wherever somebody has put it down.</summary>
     public static void Light(Canvas canvas, Vector3 at, float lamp)
     {
-        float t = canvas.Time, flicker = 1 + .05f * Sin(t * 9.1f) + .03f * Sin(t * 23.7f); Lamps.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, light: Homestead.Glow(canvas) * lamp * flicker);
-        canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .40f, 0), new Vector3(1, .56f, .24f) * (.30f * lamp * flicker), 12, true) with { Scatter = .12f, Falloff = 1.2f });
+        float t = canvas.Time, flicker = 1 + .05f * Sin(t * 9.1f) + .03f * Sin(t * 23.7f), open = Math.Clamp(Pow(2, .5f * (6 - (canvas.Scene.HdrExposure ?? 0))), .5f, 1); Lamps.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(at), RenderPass.Color, light: Homestead.Glow(canvas) * lamp * flicker);
+        canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, .40f, 0), new Vector3(1, .56f, .24f) * (.30f * lamp * flicker * open), 12, true) with { Scatter = .12f, Falloff = 1.2f });
     }
 
     public static void Solids(Plan plan)

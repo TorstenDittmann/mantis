@@ -77,7 +77,7 @@ internal static partial class Things
     public static void Basket(Maker m, float r, float high, Look? look = null)
     {
         // Broad bands that go over one rib and under the next, so that one sees the weave from across a room.
-        look ??= Looks.Bamboo; const int ribs = 13; int rows = Math.Clamp((int)(high / .034f), 3, 9); Vector3 At(float a, float t, float o) { float rr = r * (.72f + .28f * Sin(t * PI / 2)) + o; return new(Cos(a) * rr, .008f + t * high, Sin(a) * rr); }
+        look ??= Looks.Bamboo; const int ribs = 13; int rows = m.Coarse ? 3 : Math.Clamp((int)(high / .034f), 3, 9); Vector3 At(float a, float t, float o) { float rr = r * (.72f + .28f * Sin(t * PI / 2)) + o; return new(Cos(a) * rr, .008f + t * high, Sin(a) * rr); }
         for (int k = 0; k < rows; k++) { int row = k; float Out(float u) => .0052f * Cos(u * ribs * PI + row * PI); m.Sheet(look, (u, v) => At(-u * Tau, (row + .06f + .88f * v) / rows, Out(u) + .003f * Sin(v * PI)), ribs * 2, 2, Vector3.UnitY, (u, v) => new(u * r * 6, v * .034f + row * .1f), (u, v) => new(Vector3.One * (.72f + .36f * Maker.Dice(row * 7 + (int)(u * ribs), 118)) * (v is > .1f and < .9f ? 1 : .72f), 1), (u, _, n) => { var o = new Vector3(Cos(u * Tau), 0, -Sin(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; }); }
         m.Sheet(look, (u, v) => At(u * Tau, v, -.007f), 22, 2, Vector3.UnitY, (u, v) => new(u * r * 6, v * high), (_, v) => new(Vector3.One * (.34f + .3f * v), 1), (u, _, n) => { var o = new Vector3(-Cos(u * Tau), 0, -Sin(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
         m.Turned(look, new(0, .006f, 0), [new(0, .006f), new(r * .72f, .006f), new(r * .72f, -.004f), new(0, -.004f)], new(.5f, .5f, .5f), 20);
