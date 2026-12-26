@@ -21,15 +21,16 @@ internal static class DogCoat
     private static Vector3 Lie(Vector2 flat, Vector3 n) { var (x, y) = Axes(n); return x * (flat.X * 2 - 1) + y * (flat.Y * 2 - 1); }
     private static (Vector3, Vector3) Axes(Vector3 n) { var x = Vector3.Normalize(Vector3.Cross(n, Abs(n.Y) < .9f ? Vector3.UnitY : Vector3.UnitX)); return (x, Vector3.Cross(n, x)); }
 
-    public static SkinnedModel Grow(IReadOnlyList<SkinPart> cast, int shells, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair, Frame? frame = null, ShaderMaterial? lock_ = null)
+    public static SkinnedModel Grow(IReadOnlyList<SkinPart> cast, int shells, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair, Frame? frame = null, ShaderMaterial? lock_ = null, ShaderMaterial? plush = null)
     {
         frame ??= new(DogBody.Rest, DogBody.At, DogBody.Stand, DogBody.Mould);
         var parts = new List<SkinPart>(); var body = cast.First(p => p.Name == "body");
         // The material's number was put between 0 and 1 to be stored.
         parts.Add(Hold(frame, "body", new Mesh([.. body.Mesh.Vertices.ToArray().Select(v => v with { Color = v.Color with { Z = Round(v.Color.Z * 160) / 10 } })], body.Mesh.Indices) { Shading = skin }, [.. Enumerable.Range(0, body.Influences.Count).Select(i => On(body, i))]));
-        if (cast.Where(p => p.Name is not ("body" or "hairs" or "locks")).ToArray() is { Length: > 0 } hides) parts.Add(Shells(frame, hides, shells, fur));
+        if (cast.Where(p => p.Name is not ("body" or "hairs" or "locks" or "plush")).ToArray() is { Length: > 0 } hides) parts.Add(Shells(frame, hides, shells, fur));
         if (cast.FirstOrDefault(p => p.Name == "hairs") is { } hairs) parts.Add(Hairs(frame, hairs, hair));
         if (lock_ != null && cast.FirstOrDefault(p => p.Name == "locks") is { } locks) parts.Add(Locks(frame, locks, lock_));
+        if (plush != null && cast.FirstOrDefault(p => p.Name == "plush") is { } face) parts.Add(Locks(frame, face, plush, true));
         return new([.. parts], frame.Rest, []);
     }
 
@@ -62,7 +63,7 @@ internal static class DogCoat
             {
                 var s = skin[v]; float level = k / (float)layers, l = s.Color.W * Longest; var lie = Lie(s.UV, s.Normal); var p = s.Position; var flat = axis == 0 ? new Vector2(p.Z, p.Y) : axis == 1 ? new(p.X, p.Z) : new(p.X, p.Y);
                 vertices.Add(new(frame.Mould(p - s.Normal * .0016f * Smooth(.0022f, .0004f, l) + l * (s.Normal * level * (frame.Stand(p) + .6f * (1 - lie.Length())) + lie * 1.05f * level * level)),
-                    Vector3.Normalize(s.Normal * .8f + 1.5f * level * lie), new(s.Color.X, s.Color.Y, s.Color.Z, Pow(4, -level)), flat * tiling)); weights.Add(On(hide, (int)v));
+                    Vector3.Normalize(s.Normal * .8f + 1.5f * level * lie), new(s.Color.X, s.Color.Y, s.Color.Z + (hide.Name is "face" or "chin" ? 2 : 0), Pow(4, -level)), flat * tiling)); weights.Add(On(hide, (int)v));
             }
             // The outermost first, so that what it hides is never shaded.
             for (int k = layers; k >= 0; k--) foreach (uint i in triangles) indices.Add(first + (uint)(k * roots.Count) + i);
@@ -71,7 +72,7 @@ internal static class DogCoat
         return Hold(frame, "fur", new Mesh([.. vertices], [.. indices]) { Shading = fur, Maps = new(new TextureMap(map, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .25f, DoubleSided: true), Uv1 = new Vector2[vertices.Count] }, [.. weights]);
     }
 
-    private const int Kinds = 4; private static Atlas? _tufts; private static readonly Lock Gate = new();
+    private const int Kinds = 4; private static Atlas? _tufts, _short; private static readonly Lock Gate = new();
     /// <summary>Four locks side by side, with their roots at the top: many fine hairs that end in a few soft points. Red varies the hairs, alpha cuts them out.</summary>
     private static Atlas Tufts()
     {
@@ -80,10 +81,10 @@ internal static class DogCoat
             if (_tufts != null) return _tufts; const int Wide = 128, High = 256; var pixels = new byte[Wide * Kinds * High * 4]; var much = new float[Wide * Kinds * High]; var tone = new float[much.Length];
             for (int kind = 0; kind < Kinds; kind++)
             {
-                var random = new Random(kind * 17 + 3); int points = 3 + kind % 2;
+                var random = new Random(kind * 17 + 3); int points = 5 + kind % 3;
                 for (int h = 0; h < 62; h++)
                 {
-                    float root = (h + random.NextSingle()) / 62 * .90f + .05f, point = (Floor(root * points) + .5f) / points * .72f + .14f + (random.NextSingle() - .5f) * .07f, end = float.Lerp(root, point, .35f + .40f * random.NextSingle()), length = .58f + .42f * Sqrt(random.NextSingle()), wave = (random.NextSingle() - .5f) * .05f, phase = random.NextSingle() * Tau, dark = .55f + .45f * random.NextSingle(), thick = 1.0f + .55f * random.NextSingle();
+                    float root = (h + random.NextSingle()) / 62 * .90f + .05f, point = (Floor(root * points) + .5f) / points * .72f + .14f + (random.NextSingle() - .5f) * .07f, end = float.Lerp(root, point, .35f + .40f * random.NextSingle()), length = .50f + .50f * Sqrt(random.NextSingle()), wave = (random.NextSingle() - .5f) * .05f, phase = random.NextSingle() * Tau, dark = .55f + .45f * random.NextSingle(), thick = 1.0f + .55f * random.NextSingle();
                     for (int y = 0; y < length * High; y++)
                     {
                         float t = y / (length * High), x = (float.Lerp(root, end, t * t) + wave * Sin(t * 4 + phase) * t) * Wide, r = thick * (1 - .75f * t * t) + .10f;
@@ -96,8 +97,24 @@ internal static class DogCoat
         }
     }
 
+    /// <summary>The same for a face: hairs so close that no skin shows between them, and only the end of the card is ragged.</summary>
+    private static Atlas Short()
+    {
+        lock (Gate)
+        {
+            if (_short != null) return _short; const int Wide = 96, High = 128; var pixels = new byte[Wide * Kinds * High * 4];
+            for (int kind = 0; kind < Kinds; kind++)
+            {
+                var random = new Random(kind * 29 + 5); var ends = new float[Wide]; var tones = new float[Wide];
+                for (int h = 0; h < 30; h++) { float at = (h + random.NextSingle()) / 30 * Wide, end = .62f + .38f * random.NextSingle(), tone = .70f + .30f * random.NextSingle(), middle = 1 - MathF.Pow(MathF.Abs(at / Wide * 2 - 1), 3) * .45f; for (int x = 0; x < Wide; x++) { float d = MathF.Abs(x - at) / 2.6f; if (d > 1) continue; float to = end * middle * (1 - d * d * .28f); if (to > ends[x]) (ends[x], tones[x]) = (to, tone * (1 - .16f * d * d)); } }
+                for (int y = 0; y < High; y++) for (int x = 0; x < Wide; x++) { int i = (y * Wide * Kinds + kind * Wide + x) * 4; float t = (y + .5f) / High, side = MathF.Min(x, Wide - 1 - x) / 5f; pixels[i] = pixels[i + 1] = pixels[i + 2] = (byte)(255 * (tones[x] > 0 ? tones[x] : .8f)); pixels[i + 3] = (byte)(255 * Math.Clamp((ends[x] - t) * 14 + .5f, 0, 1) * Math.Clamp(side, 0, 1)); }
+            }
+            return _short = new(Wide * Kinds, High, pixels);
+        }
+    }
+
     /// <summary>A lock is a card of two pieces, a little round across, that lies on the ones behind it.</summary>
-    private static SkinPart Locks(Frame frame, SkinPart cast, ShaderMaterial hair)
+    private static SkinPart Locks(Frame frame, SkinPart cast, ShaderMaterial hair, bool face = false)
     {
         var from = cast.Mesh.Vertices.ToArray(); int count = from.Length / 3; var vertices = new Vertex[count * 6]; var indices = new uint[count * 12]; var weights = new SkinWeights[vertices.Length];
         for (int i = 0; i < count; i++)
@@ -107,7 +124,7 @@ internal static class DogCoat
             for (int k = 0; k < 3; k++) { var at = k == 0 ? a.Position : k == 1 ? b.Position : c.Position; float wide = half * (k == 1 ? 1.05f : k == 0 ? .85f : .80f); for (int s = 0; s < 2; s++) { vertices[v + k * 2 + s] = new(frame.Mould(at + side * wide * (s * 2 - 1)), Vector3.Normalize(n + side * (s * 2 - 1) * .30f), a.Color with { W = 1 }, new(s == 0 ? left : right, k * .5f)); weights[v + k * 2 + s] = hold; } }
             uint o = (uint)v; ((uint[])[o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 5, o + 2, o + 5, o + 4]).CopyTo(indices, i * 12);
         }
-        return Hold(frame, "locks", new Mesh(vertices, indices) { Shading = hair, Maps = new(new TextureMap(Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .35f, DoubleSided: true), Uv1 = new Vector2[vertices.Length] }, weights);
+        return Hold(frame, face ? "plush" : "locks", new Mesh(vertices, indices) { Shading = hair, Maps = new(new TextureMap(face ? Short() : Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .35f, DoubleSided: true), Uv1 = new Vector2[vertices.Length] }, weights);
     }
 
     /// <summary>A hair is a flat blade of three triangles whose edges are shaded as if it were round.</summary>

@@ -41,6 +41,7 @@ internal static partial class All
         Salt,
         Smithy,
         Snare,
+        // Sled: the crevice stands, the sled in it does not yet.
         Grave,
         Monkeys,
         Stall,
