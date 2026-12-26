@@ -182,7 +182,7 @@ internal static class UnderDamPicture
     public static void Dark(Canvas canvas, ProjectGame w)
     {
         var scene = canvas.Scene; bool below = canvas.Eye.Y < MillPond.Level; scene.SunShadows = null; scene.Weather = null; scene.SunLight = default; if (scene.Environment is { } sky) scene.Environment = sky with { Intensity = .0004f, Reflections = 1 };
-        scene.Atmosphere = scene.Atmosphere is { } air ? air with { SunIntensity = default, Ambient = air.Ambient * .02f, Clouds = null, Mist = null } : null; scene.HdrExposure = below ? 3.1f : 3.3f - .25f * Day(w);
+        scene.Atmosphere = scene.Atmosphere is { } air ? air with { SunIntensity = default, Ambient = air.Ambient * .02f, Clouds = null, Mist = null } : null; scene.HdrExposure = below ? 3.1f : 4.2f - 1.15f * Day(w);
     }
     private static readonly Mesh?[] Water_ = new Mesh?[2];
     private static Mesh Surface(bool above) => Water_[above ? 0 : 1] ??= new Func<Mesh>(() => { var m = new Maker(); m.Sheet(above ? Pool : Window, (u, v) => { float a = u * Tau, r = v * 1.0f; return new(Cos(a) * r, 0, Sin(a) * r); }, 96, 44, above ? Vector3.UnitY : -Vector3.UnitY, (_, _) => default, (u, v) => above ? Deep(Cos(u * Tau) * v, Sin(u * Tau) * v) : Ripple(Cos(u * Tau) * v, Sin(u * Tau) * v)); return m.Done(false, false)[0]; })();
