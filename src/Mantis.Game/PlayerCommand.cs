@@ -149,7 +149,7 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// </summary>
     public virtual bool CanPause => false;
     /// <summary>
-    /// The buttons a phone shows, the most used one first. The stick, looking around and pausing are there without them.
+    /// The buttons a touch screen shows, the most used one first. The stick, looking around and pausing are there without them.
     /// Return the list of what works now to change them during play, such as another set in a vehicle.
     /// </summary>
     public virtual IReadOnlyList<TouchButton> TouchButtons => TouchButton.Default;
