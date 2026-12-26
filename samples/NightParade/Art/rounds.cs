@@ -893,8 +893,8 @@ if (args is ["parade", "front"])
     int bad = 0; foreach (float skill in new[] { 1, .8f, .35f, 0 })
     {
         var w = new ProjectGame { Staged = "hunt:parade:lead@3.7" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0, stares = 0; bool tell = Environment.GetEnvironmentVariable("TELL") is { } t && skill == float.Parse(t);
-        for (; i < 60 * 400 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.All.Any(a => a.Stares)) stares++; if (tell && i % 120 == 0) Console.WriteLine($"{i / 60} s: hour {w.Hour:0.00}, at {w.Hunter.Feet:0}, {n.All.Length} walk, nearest {n.All[..^1].Select(a => MantisProject.Exact.Far(a.Feet, w.Hunter.Feet)).DefaultIfEmpty(99).Min():0.0}, V {n.V:0.0}, doubt {n.Doubt:0.00}, lamp {w.Hunter.Lamp.Lit} {w.Hunter.Lamp.Where}, offer {w.Offer?.Id}, late {w.Fact("sakubei.led")}, says {(w.VoiceTicks > 0 ? w.Voice : "")}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
-        string end = w.Fact("parade.end"); bool right = w.Running == null && end == (skill > 0 ? "led" : "out") && (skill < .5f || w.Fact("sakubei.led") == "") && (skill != .35f || w.Fact("sakubei.led") == "1"); if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: {end} after {i / 60} s at {w.Hour:0.0}, Sakubei {(w.Fact("sakubei.led") == "" ? "went home" : "came along")}, dog {w.Fact("parade.dog")}, stared {stares / 60} s, dog {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m away");
+        for (; i < 60 * 900 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.All.Any(a => a.Stares)) stares++; if (tell && i % 120 == 0) Console.WriteLine($"{i / 60} s: hour {w.Hour:0.00}, at {w.Hunter.Feet:0}, {n.All.Length} walk, nearest {n.All[..^1].Select(a => MantisProject.Exact.Far(a.Feet, w.Hunter.Feet)).DefaultIfEmpty(99).Min():0.0}, V {n.V:0.0}, doubt {n.Doubt:0.00}, lamp {w.Hunter.Lamp.Lit} {w.Hunter.Lamp.Where}, offer {w.Offer?.Id}, late {w.Fact("sakubei.led")}, says {(w.VoiceTicks > 0 ? w.Voice : "")}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
+        string end = w.Fact("parade.end"); bool right = w.Running == null && end == (skill > 0 ? "led" : "dark") && (skill < .5f || w.Fact("sakubei.led") == "") && (skill != .35f || w.Fact("sakubei.led") == "1"); if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: {end} after {i / 60} s at {w.Hour:0.0}, Sakubei {(w.Fact("sakubei.led") == "" ? "went home" : "came along")}, dog {w.Fact("parade.dog")}, stared {stares / 60} s, dog {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m away");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
@@ -907,6 +907,25 @@ if (args is ["parade", "street"])
         var w = new ProjectGame { Staged = "hunt:parade:street" + has + "@4" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0; bool tell = Environment.GetEnvironmentVariable("TELL") == $"{has}{skill}";
         for (; i < 60 * 400 && w.Running != null; i++) { if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: at {w.Hunter.Feet:0.0}, offer {w.Offer?.Id}, {MantisProject.Tale.Doors.Tell(w)}"); w.StepCommand(w.Running.Guide(w, random, skill)); }
         int lost = w.Fact("street.lost").Split(',', StringSplitOptions.RemoveEmptyEntries).Length; bool right = w.Running == null && w.Fact("parade.end") == "town" && (has != "" ? lost == 0 : skill == 1 ? lost == 0 : skill > .4f ? lost < 2 : skill > 0 ? lost > 0 : lost == 4); if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {(has == "" ? "" : "friends, ")}skill {skill}: {i / 60} s, lost {w.Fact("street.lost")}, fed {w.Fact("street.fed")}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "dark"])
+{
+    // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
+    int bad = 0; foreach (string has in new[] { "", ":friends", ":light" }) foreach (float skill in has == "" ? new[] { 1, .75f, .5f, .2f } : new[] { .8f })
+    {
+        int falls = 0, ends = 0, long_ = 0; float least = 100; string how = ""; int apart = 999; for (int seed = 0; seed < 4; seed++)
+        {
+            var w = new ProjectGame { Staged = "hunt:parade:dark" + has + "@4.1" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3 + seed, 4); int i = 0, last = -999; bool tell = seed == 0 && Environment.GetEnvironmentVariable("TELL") == $"{has}{skill}"; float health = 100; bool down = false;
+            for (; i < 60 * 600 && w.Running != null; i++)
+            {
+                if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: health {w.Hunter.Health:0}, at {w.Hunter.Feet:0}, lamp {w.Hunter.Lamp.Lit}, {MantisProject.Tale.Parade.Of(w).All.Length} there, row {MantisProject.Tale.Parade.Of(w).Row}, {MantisProject.Tale.Round.Tell(w)}"); w.StepCommand(w.Running.Guide(w, random, skill)); if (w.Hunter.Act == MantisProject.Blade.Act.Down && !down) falls++; down = w.Hunter.Act == MantisProject.Blade.Act.Down;
+                least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (falls > 5) break;
+            }
+            if (w.Running != null) Console.WriteLine($"  seed {seed} stands: {MantisProject.Tale.Round.Tell(w)}"); how += $" {w.Fact("parade.end")}"; if (w.Running == null) ends++; long_ = Math.Max(long_, i / 60);
+        }
+        bool right = ends == 4 && (skill < .4f || falls <= (skill >= .75f ? 0 : 4)) && how.Contains(has == ":light" ? "led" : "dark"); if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} skill {skill} {has}: {ends} of 4 ended{how}, {falls} falls, {long_} s, least {least:0}, blows {apart} ticks apart");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
