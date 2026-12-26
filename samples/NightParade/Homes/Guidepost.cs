@@ -108,5 +108,15 @@ internal static class Guidepost
     }
     public static void Draw(Canvas canvas, ProjectGame w) { for (int i = 0; i < All.Value.Length; i++) { var at = All.Value[i].At; if (canvas.Sees(at, 2.5f, 160)) Made.Value[i].Draw(canvas, Matrix4x4.CreateTranslation(at)); } }
     /// <summary>guidepost:PLACE some steps away from the post there.</summary>
-    public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words) { var p = All.Value.First(p => p.Id == (words.Length > 1 ? words[1] : "momiji")); float a = words.Length > 2 ? float.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture) * PI / 180 : 0; var from = Ground.On(p.At + new Vector3(Sin(a), 0, Cos(a)) * 3); var d = p.At - from; return (from, Math.Atan2(-d.X, -d.Z)); }
+    /// <summary>"guidepost:PLACE[:DEGREES]" stands before a post, "guidepost:board" before the board of Momiji with the papers from the other regions on it, and "guidepost:map" has the scroll open with some places that one has only heard of.</summary>
+    public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
+    {
+        if (words.Length > 1 && words[1] is "board" or "map")
+        {
+            (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["hunt.mill"], w.Facts["otama"], w.Facts["mill.terms"], w.Facts["walker"]) = ("bound", "none", "none", "bound", "told", "dead", "1"); foreach (string id in new[] { "den", "ridge", "lanterns", "momiji", "mill", "teahouse" }) w.Facts["seen." + id] = "1";
+            var b = Tale.Town.Board(0, 1.45f); if (words[1] == "map") { foreach (var arm in All.Value[0].Arms) foreach (var (place, note) in arm.Tells) w.Facts["told." + place] = note; foreach (var paper in Tale.Town.Papers) w.Facts["told." + paper.Place] = paper.Note; w.Facts["told.last"] = "yunomori"; }
+            var stands = Ground.On(Tale.Wake.On(13.3f, 3.2f)); var to = b - stands; return (stands, Math.Atan2(-to.X, -to.Z));
+        }
+        var p = All.Value.First(p => p.Id == (words.Length > 1 ? words[1] : "momiji")); float a = words.Length > 2 ? float.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture) * PI / 180 : 0; var from = Ground.On(p.At + new Vector3(Sin(a), 0, Cos(a)) * 3); var d = p.At - from; return (from, Math.Atan2(-d.X, -d.Z));
+    }
 }

@@ -80,6 +80,7 @@ public sealed partial class ProjectGame
 
     private void Wander()
     {
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
         Sites.All.Tick(this);

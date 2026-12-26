@@ -78,7 +78,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         {
             var p = At(on[i]); bool chosen = i == focus; string signs = Written.Place(seen[i].Id);
             // Only heard of: no dot, but a loose ring around the whole of where it could be, and the name in thin grey ink by somebody who wrote it down while listening.
-            if (i >= been) { float r = 60 / (Chart.Size * Chart.Metre) / span * side; Hud.Image(new(p.X - r, p.Y - r, r * 2, r * 2), Strokes.Ring, tint: chosen ? In(Ink.Vermilion, .8f) : In(Pale, .55f)); var thin = Ink.Lay(signs, 8.5f, brush: true); Hud.Text(thin, p.X - thin.Width / 2, p.Y - 5, In(Pale, chosen ? .95f : .7f)); continue; }
+            if (i >= been) { float r = 60 / (Chart.Size * Chart.Metre) / span * side; Hud.Image(new(p.X - r, p.Y - r, r * 2, r * 2), Strokes.Ring, tint: chosen ? In(Ink.Vermilion, .8f) : In(Pale, .55f)); var thin = Ink.Lay(signs, 8.5f, brush: true); Hud.Text(thin, p.X - thin.Width / 2, p.Y + r * .62f, In(Pale, chosen ? 1 : .85f)); continue; }
             Hud.Image(new(p.X - 2.6f, p.Y - 2.6f, 5.2f, 5.2f), Strokes.Dot, tint: In(chosen ? Ink.Vermilion : Ink.Black, chosen ? 1 : .85f));
             if (chosen) Hud.Image(new(p.X - 9, p.Y - 9, 18, 18), Strokes.Ring, tint: In(Ink.Vermilion));
             else if (seen[i].Kind is "town" or "village" or "great") { var name = Ink.Lay(signs, 10, brush: true); Hud.Text(name, p.X - name.Width / 2, p.Y + 3, In(Ink.Black, .8f)); }
