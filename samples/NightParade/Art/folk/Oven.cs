@@ -49,11 +49,11 @@ static class Oven
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
             if (shapes) foreach (var (called, by) in Moves.All()) { if (few && !Seen(called)) continue; var all = new Vector3[h.At.Length]; float most = 0; for (int i = 0; i < all.Length; i++) { var v = lower == null ? by(h.At[i] * 1000) / 1000 : called == "jawOpen" ? Moves.Whole(h.At[i] * 1000) / 1000 : default; if (v.LengthSquared() > 1e-10f) all[i] = v; most = Max(most, all[i].LengthSquared()); } if (most > 1e-8f) part.Shapes.Add((called, all)); }
-            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) : default); return part;
+            for (int i = 0; i < h.At.Length; i++) h.At[i] += lift + (name == "skin" ? Who.Is.Askew(h.At[i]) + Bones.Closed(h.At[i]) : default); return part;
         }
         // Across a room one sees only the large moves of a face.
         static bool Seen(string shape) => shape is "jawOpen" or "browInnerUp" or "mouthPucker" or "mouthFunnel" || new[] { "eyeBlink", "eyeLookDown", "browDown", "mouthSmile", "mouthFrown", "mouthPress", "cheekSquint", "browOuterUp" }.Any(shape.StartsWith);
-        bool first = Who.Is.Name == "oyuki"; var full = Mesher.Cast(clay, .00055f, first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
+        bool first = Who.Is.Name == "oyuki" || Who.Is.Bony > 0; var full = Mesher.Cast(clay, .00055f, Who.Is.Bony > 0 ? 30_000 : first ? 24_000 : 15_000, Care); var mid = Mesher.Cast(clay, .0011f, 5_000, Care); var far = Mesher.Cast(clay, .0022f, 1_500, Care); Console.WriteLine($"  cast {clock.Elapsed.TotalSeconds:0.0} s");
         var upper = Mesher.Cast(Inside.Row(true), .0006f, 1500); var under = Mesher.Cast(Inside.Row(false), .0006f, 1500); var tongue = Mesher.Cast(Inside.Tongue(), .001f, 1200);
         var throat = Dress.Throat();
         Glb.Write(Path.Combine(folder, Who.Is.Name + "_head.glb"), joints, [Finish("skin", Unroll(full), true), Finish("teeth", upper, false, null, Oven.Quick(Inside.Row(true), .006f)), Finish("under", under, true, _ => true, Oven.Quick(Inside.Row(false), .006f)), Finish("tongue", tongue, true, _ => true), Eyes(lift, bone), Crooked(Mane.Bristles(clay, lift, bone), lift), Reducer.Thin(throat, 1600)]);

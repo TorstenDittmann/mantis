@@ -49,7 +49,7 @@ internal sealed class Newcomer(ProjectGame game, int seed, float skill, Verdict 
         var who = new Newcomer(game, seed, skill, wish); for (int i = 0; i < most && !who.Done && !until(game); i++) game.StepCommand(who.Think());
     }
 
-    private PlayerCommand Think()
+    internal PlayerCommand Think()
     {
         if (game.Stage == Stage.Title) return game.Tick == 480 ? new(Held: Jump, Pressed: Jump) : default;
         bool quiet = game.Rival == null && game.Hunter.Act != Act.Down && game.Chapter is not (Chapter.Litter or Chapter.Judge or Chapter.Clearing or Chapter.Ambush) && game.Running?.Asks(game) != true;

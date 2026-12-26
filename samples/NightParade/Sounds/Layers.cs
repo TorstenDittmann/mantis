@@ -235,6 +235,8 @@ internal static class Layers
         On("armour-hit", new Layer("plates_hit", 1, 3, 50) { Vary = .04f, Priority = 5, Parts = .8f }, new Layer("cut_weight", .8f, 3, 40) { Dry = true, Close = true, Priority = 4, Hush = .5f }, new Layer("ice_chip", .5f, 2.4f, 26) { After = .14f, Vary = .1f });
         On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
+        // The end of his winter: everything that has hung in the castle comes down at once.
+        On("icefall", new Layer("icefall", 1, 12, 160) { Priority = 5, Clear = true, Hush = .8f }, new Layer("sub", .7f, 8, 60) { After = .62f, Dry = true, Priority = 4 });
         // The court of the castle: one takes things out of a moment that has stood still.
         On("still-arrow", new Layer("still_lets_go", .8f, 1.5f, 24) { Vary = .06f, Priority = 4 }); On("still-fingers", new Layer("still_fingers", .8f, 1.5f, 24) { Priority = 4 }); On("still-stone", new Layer("still_stone", .95f, 2, 40) { Priority = 4 }); On("stone-lands", new Layer("stone_lands", 1, 3, 60) { Priority = 5 }, new Layer("sub", .45f, 3, 24) { Dry = true });
         // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
@@ -252,7 +254,7 @@ internal static class Layers
         On("step-behind", new Layer("foot_snow", .42f, 1.6f, 16) { Pitch = 1.14f, Vary = .05f, Dull = 2600 });
         // By day. Two cranes that answer each other over the water, a sow that warns once before she comes, and a hind that tells all the others.
         On("crane", new Layer("crane_call", .8f, 16, 340) { Vary = .02f, Dull = 5200, Priority = 3 }, new Layer("crane_call", .5f, 16, 340) { Pitch = 1.09f, Vary = .02f, Dull = 4600, After = .82f });
-        On("boar-huff", new Layer("boar_huff", 1, 5, 60) { Priority = 4, Vary = .05f, Hush = .4f }); On("boar-squeal", new Layer("boar_squeal", .7f, 5, 90) { Priority = 3, Vary = .06f }); On("boar-hoof", new Layer("boar_hoof", .85f, 3.5f, 45) { Vary = .06f });
+        On("boar-huff", new Layer("boar_huff", 1, 5, 60) { Priority = 4, Vary = .05f, Hush = .4f }); On("boar-squeal", new Layer("boar_squeal", 1.1f, 5, 90) { Priority = 3, Vary = .06f }); On("boar-hoof", new Layer("boar_hoof", .85f, 3.5f, 45) { Vary = .06f });
         On("hind-bark", new Layer("hind_bark", .8f, 14, 220) { Priority = 3, Vary = .04f, Dull = 5000 });
         // Who comes in the dark. Each has a rhythm of its own and a place of its own between low and high, so that one knows it before one sees it, also behind one's back.
         // One wooden foot and an umbrella that shivers after it. A dead soldier in iron: low, then a ring. Wet cloth that is dragged, and drips.

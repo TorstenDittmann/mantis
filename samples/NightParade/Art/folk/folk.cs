@@ -7,6 +7,7 @@
 #:include Mesher.cs
 #:include Through.cs
 #:include Head.cs
+#:include Bones.cs
 #:include Skin.cs
 #:include Look.cs
 #:include Glb.cs

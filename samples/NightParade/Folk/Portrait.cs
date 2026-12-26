@@ -26,7 +26,7 @@ internal static class Portrait
         if (_told != ground) { _told = ground; var eye = ground + Ahead * .74f + side * .10f + new Vector3(0, 1.47f, 0); var to = ground + new Vector3(0, 1.44f, 0) + Ahead * .1f; File.WriteAllText(Path.Combine(Path.GetTempPath(), "night-eye"), FormattableString.Invariant($"{eye.X:0.000},{eye.Y:0.000},{eye.Z:0.000}:{to.X:0.000},{to.Y:0.000},{to.Z:0.000}:32")); }
         if (words.Contains("lamp")) canvas.Lights.Add(LocalLight.Point(ground + Ahead * .62f - side * .42f + new Vector3(0, 1.10f, 0), new Vector3(1, .56f, .24f) * .13f, 7, shadows: true));
         string? says = words.Contains("lies") ? "“I was at home,” says somebody. “I heard nothing at all.”" : words.Contains("talk") ? "“We were four,” says somebody. “If I had not let go, we would be four.”" : null;
-        People.Draw(canvas, new(id + "/face", feet, Ahead, canvas.Eye, Says: says, Since: canvas.Time - .4f, Stance: words.Contains("habit") ? Habits.At(id, (w.Tick - 60) % 12 / 12f + .04f) : null));
+        People.Draw(canvas, new(id + "/face", feet, Ahead, words.Contains("side") ? ground + Ahead * 2 + new Vector3(0, 1.45f, 0) : canvas.Eye, Says: says, Since: canvas.Time - .4f, Stance: words.Contains("habit") ? Habits.At(id, (w.Tick - 60) % 12 / 12f + .04f) : null));
     }
     private static Vector3 _told;
 }
