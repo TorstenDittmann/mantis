@@ -144,10 +144,17 @@ internal static class Remains
         m.Sheet(new("ash", default) { Plain = new(new(.13f, .052f, .016f, 1), 0, .28f) }, (u, v) => new(.0378f * (1 - v) * MathF.Sin(u * MathF.Tau), .0608f + .0035f * MathF.Sin(v * MathF.PI / 2), .0378f * (1 - v) * MathF.Cos(u * MathF.Tau)), 28, 5, Vector3.UnitY, (u, v) => new(u, v), null, (u, v, n) => Unit(new Vector3(MathF.Sin(u * MathF.Tau), .55f, MathF.Cos(u * MathF.Tau))));
     }, .2f);
     /// <summary>On a peg, wet: the whole one, and the one whose rim stayed in the ice.</summary>
-    private static readonly House Peg = new("left-hung", (m, _, _) => Things.Cape(m), 1), Bare = new("left-hung-torn", (m, _, _) =>
+    private static readonly House Peg = new("left-hung", (m, _, _) => Hangs(m, 4, .34f), 1), Bare = new("left-hung-torn", (m, _, _) => Hangs(m, 2, .22f), 1);
+    internal static House[] Shown => [Stiff, Peg, Bare];
+    private static void Hangs(Maker m, int layers, float falls)
     {
-        for (int layer = 0; layer < 2; layer++) for (int i = 0; i < 300; i++) { float t = Maker.Dice(i + layer * 400, 3130), a = (t - .5f) * 2.1f, top = .92f - layer * .20f, wide = .16f + .10f * layer; var p = new Vector3(MathF.Sin(a) * wide, top + .03f * Maker.Dice(i, 3131), .05f + MathF.Cos(a) * .10f + .012f * (1 - layer)); float l = .12f + .30f * MathF.Pow(Maker.Dice(i + layer * 7, 3132), 1.6f); m.Stalk(Looks.Straw, p, p + new Vector3(MathF.Sin(a) * .11f + .05f * (Maker.Dice(i, 3133) - .5f), -l, .035f * Maker.Dice(i, 3134)), .0042f, new Vector3(1.05f, .95f, .72f) * (.55f + .6f * Maker.Dice(i, 3135))); }
-    }, 1);
+        for (int layer = layers - 1, k = 0; layer >= 0; layer--) for (int i = 0; i < 9 + 2 * layer; i++, k++)
+        {
+            float t = (i + .5f + .4f * (Maker.Dice(k, 3130) - .5f)) / (9 + 2 * layer), a = (t - .5f) * 2.2f, wide = .15f + .09f * layer, half = 2.1f / (9 + 2 * layer), long_ = falls * (.75f + .6f * Maker.Dice(k, 3132)), top = .94f - layer * .19f, o = .012f * (layers - layer); var tone = new Vector3(.60f, .47f, .27f) * (.55f + .7f * Maker.Dice(k, 3135));
+            m.Sheet(Looks.Straw, (u, v) => { float x = (u - .5f) * 2, b = a + x * half * (.7f + .5f * v) * (1 - v * v * v * v), w = wide + .10f * v; return new(MathF.Sin(b) * w, top - long_ * v * (1 - .16f * x * x), .05f + MathF.Cos(b) * .10f + o + .014f * (1 - MathF.Abs(x)) + .02f * v); }, 2, 4, Vector3.UnitZ, (u, v) => new(v * .3f, u * .12f + k * .13f), (_, v) => new(tone * (1.05f - .3f * v), 1));
+        }
+        m.Cord(Looks.Rope, .009f, new Vector3(-.15f, .93f, .09f), new Vector3(0, .98f, .12f), new Vector3(.15f, .93f, .09f)); m.Cord(Looks.Rope, .007f, new Vector3(-.03f, .97f, .11f), new Vector3(0, 1.08f, .02f), new Vector3(.03f, .97f, .11f));
+    }
     private static readonly House Full = new("left-bowl", (m, _, _) => { Things.Bowl(m, Looks.Clay, .085f, .062f); }, .3f), Water = new("left-bowl-water", (m, _, _) => m.Turned(new("ash", default) { Plain = new(new(.012f, .016f, .016f, 1), 0, .04f) }, default, [new(.080f, .0595f), new(.04f, .0600f), new(0, .0601f)], null, 26), .3f);
 
     /// <summary>For the loading: everything here is made beside the game while one is still on the road.</summary>

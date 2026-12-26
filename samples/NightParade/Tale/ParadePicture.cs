@@ -225,11 +225,12 @@ internal sealed class ParadePicture
         // For the scroll: a child that holds a ball, and one leaf of a door that looks.
         MantisProject.Show.Add("warashi", canvas => { Folk.People.Draw(canvas, new("warashi", default, Vector3.Normalize(new(.25f, 0, 1)), null, Within: true, Barefoot: true)); Yokai.SilkHouse.Ball.Draw(canvas, Matrix4x4.CreateTranslation(new(.34f, .06f, .22f)), moves: true, copy: 1); });
         MantisProject.Show.Add("paper-leaf", Yokai.PaperPicture.Leaf);
-        Umbrellas(); MantisProject.Show.Add("dolls", canvas =>
+        Umbrellas(); Goods(); MantisProject.Show.Add("dolls", canvas =>
         {
             // Two from the front, two from behind, one from the side, as they pass by.
             for (int i = 0; i < 6; i++) { var at = Matrix4x4.CreateRotationY(((float[])[.2f, PI + .25f, -.5f, PI - .4f, 1.2f, 0])[i]) * Matrix4x4.CreateTranslation((i - 2.5f) * .34f, .9f, 0); Bags[i].Draw(canvas, at, moves: true, copy: i); Heads[i % 3].Draw(canvas, Matrix4x4.CreateTranslation(0, White.Doll.Neck, 0) * at, moves: true, copy: i); }
         });
     }
+    private static void Goods() { var all = ((string, Func<Homes.House[]>)[])[("byway", () => Byway.Shown), ("bed", () => Bed.Shown), ("basket", () => Basket.Shown), ("ice", () => Evening.Shown), ("parcel", () => Parting.Shown), ("capes", () => Remains.Shown), ("rice", () => Meal.Shown)]; foreach (var (name, what) in all) MantisProject.Show.Add("tale-" + name, canvas => { int i = 0; var row = what(); foreach (var house in row) house.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation((i++ - (row.Length - 1) / 2f) * (name == "rice" ? .16f : name is "parcel" or "basket" ? .6f : 1.3f), 0, 0)); }); }
     private static void Umbrellas() => MantisProject.Show.Add("kasa", canvas => { for (int i = 0; i < 3; i++) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateScale(Hoods[i]) * Matrix4x4.CreateRotationY(.4f * i) * Matrix4x4.CreateTranslation(.55f * i - 1.5f, .8f, 0), Vector4.One)])); var kasa = new List<Instance>(); var balls = new List<Instance>(); var a = new Parade.Walker(Parade.Kind.Kasa, 0, 0, 3); Umbrella(canvas, a, default, 0, 0, 0, kasa, balls); foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa])); canvas.Scene.Batches.Add(new(Eye, [.. balls])); });
 }
