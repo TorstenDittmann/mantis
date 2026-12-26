@@ -2502,6 +2502,111 @@
   "how": "whispering"
  },
  {
+  "id": "e5f96152",
+  "who": "monk-broom",
+  "says": "You may speak up now.",
+  "text": "“You may speak up now,” whispers the monk with the broom.",
+  "how": "whispering"
+ },
+ {
+  "id": "77972071",
+  "who": "monk-broom",
+  "says": "I have swept up there. It is only moss.",
+  "text": "“I have swept up there,” he whispers. “It is only moss.”",
+  "how": "whispering"
+ },
+ {
+  "id": "3fd47c57",
+  "who": "monk-cook",
+  "says": "I still cook for ten. I cannot count down.",
+  "text": "“I still cook for ten,” whispers the cook. “I cannot count down.”",
+  "how": "whispering"
+ },
+ {
+  "id": "d0db2687",
+  "who": "monk-cook",
+  "says": "The crows get it. They are very loud about it.",
+  "text": "“The crows get it,” he whispers. “They are very loud about it.”",
+  "how": "whispering"
+ },
+ {
+  "id": "f60ef920",
+  "who": "monk-old",
+  "says": "Nobody contradicts us any more. Listen to it.",
+  "text": "“Nobody contradicts us any more,” whispers the old monk. “Listen to it.”",
+  "how": "whispering"
+ },
+ {
+  "id": "453afb02",
+  "who": "monk-old",
+  "says": "You did not ask us. We would have said yes.",
+  "text": "“You did not ask us,” he whispers. “We would have said yes.”",
+  "how": "whispering"
+ },
+ {
+  "id": "47f7f40d",
+  "who": "monk-young",
+  "says": "It stays at four hundred and eleven.",
+  "text": "“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.",
+  "how": "whispering"
+ },
+ {
+  "id": "2ca624dd",
+  "who": "monk-young",
+  "says": "It was the flag. You see? Nothing.",
+  "text": "“It was the flag,” he whispers, and waits. “You see? Nothing.”",
+  "how": "whispering"
+ },
+ {
+  "id": "c13c2e79",
+  "who": "monk-broom",
+  "says": "Is he angry in there?",
+  "text": "“Is he angry in there?” whispers the monk with the broom, and looks at your scroll.",
+  "how": "whispering"
+ },
+ {
+  "id": "3ce87217",
+  "who": "monk-broom",
+  "says": "Do not shake it.",
+  "text": "“Do not shake it,” he whispers.",
+  "how": "whispering"
+ },
+ {
+  "id": "f960d634",
+  "who": "monk-cook",
+  "says": "Does he eat, in there?",
+  "text": "“Does he eat, in there?” whispers the cook.",
+  "how": "whispering"
+ },
+ {
+  "id": "3d8ca613",
+  "who": "monk-cook",
+  "says": "There is rice. In case you open it.",
+  "text": "“There is rice,” he whispers. “In case you open it.”",
+  "how": "whispering"
+ },
+ {
+  "id": "84f84c43",
+  "who": "monk-old",
+  "says": "Read to him now and then. And read it wrong.",
+  "text": "“Read to him now and then,” whispers the old monk. “And read it wrong.”",
+  "how": "whispering"
+ },
+ {
+  "id": "36b25b19",
+  "who": "monk-old",
+  "says": "He would have liked to be asked. So would we.",
+  "text": "“He would have liked to be asked,” he whispers. “So would we.”",
+  "how": "whispering"
+ },
+ {
+  "id": "546f3684",
+  "who": "monk-young",
+  "says": "Ask him for me whether it was the flag.",
+  "text": "“Ask him for me whether it was the flag,” he whispers.",
+  "how": "whispering"
+ },
+ {
   "id": "007845be",
   "who": "-",
   "says": "The wind.",
@@ -6397,6 +6502,42 @@
   "who": "-",
   "says": "Come in with me.",
   "text": "[charm] “Come in with me.”"
+ },
+ {
+  "id": "eaa6b93a",
+  "who": "chiyo",
+  "says": "Every morning there is sand in them.",
+  "text": "“Every morning there is sand in them,” says Chiyo."
+ },
+ {
+  "id": "2e6870d2",
+  "who": "chiyo",
+  "says": "They are gone. I hope they fit.",
+  "text": "“They are gone,” says Chiyo. “I hope they fit.”"
+ },
+ {
+  "id": "e269ce6e",
+  "who": "chiyo",
+  "says": "Here they are again. Perhaps I should have asked first.",
+  "text": "“Here they are again,” says Chiyo. “Perhaps I should have asked first.”"
+ },
+ {
+  "id": "8b8fb05d",
+  "who": "chiyo",
+  "says": "I am making the next pair larger. One grows out of them.",
+  "text": "“I am making the next pair larger,” says Chiyo. “One grows out of them.”"
+ },
+ {
+  "id": "4fd9675c",
+  "who": "headman",
+  "says": "Somebody goes down the street at night. One and a half people, if you ask me.",
+  "text": "“Somebody goes down the street at night,” says the headman. “One and a half people, if you ask me.”"
+ },
+ {
+  "id": "521976a8",
+  "who": "kichi",
+  "says": "I can do it too.",
+  "text": "“I can do it too,” says Kichi, and stands on one leg."
  },
  {
   "id": "829ebabe",
