@@ -87,7 +87,7 @@ internal static class Brushed
     {
         var out_ = Vector3.Normalize(Vector3.Cross(down, right)) * .0010f; string all = "人一二三四五七八九十年千代酒"; for (int i = 0; i < marks; i++) foreach (var way in Known[all[(int)(Maker.Dice(seed * 7 + i, 430) * all.Length) % all.Length]]) Stroke(m, at + down * i * 1.2f + right * .15f * (Maker.Dice(seed + i, 431) - .5f), right, down, out_, brush, way, Looks.Brush, right.Length(), 4);
     }
-    private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 12)
+    private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 8)
     {
         int n = way.Length / 2; Vector2 P(int i) { i = Math.Clamp(i, 0, n - 1); return new(way[i * 2], way[i * 2 + 1]); }
         m.Sheet(ink, (u, v) =>

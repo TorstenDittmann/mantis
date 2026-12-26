@@ -57,7 +57,7 @@ internal static class OwnGarden
         for (int r = 1; r < 3; r++)
         {
             // Two canes lean against each other over the ridge, and one lies in the forks.
-            float z = Row(r); for (int c = 0; c < 6; c++) foreach (int s in (int[])[-1, 1]) { float x = -Half + .28f + c * (Half * 2 - .56f) / 5; var foot = At(x, z + s * .20f, .02f); var top = At(x + .03f * s, z - s * .05f, tall + .10f * Dice(c + r * 9 + s + 9500)); m.Bamboo(Looks.Bamboo, foot, top, .0095f, new Vector3(1.15f, 1.02f, .74f) * (.8f + .3f * Dice(c + r * 7 + 9600)), 7); if (s > 0) m.Lash(Looks.Rope, At(x, z, tall - .10f), Vector3.UnitY, .024f, .004f, 3, false); }
+            float z = Row(r); m.Spare = true; for (int c = 0; c < 6; c++) foreach (int s in (int[])[-1, 1]) { float x = -Half + .28f + c * (Half * 2 - .56f) / 5; var foot = At(x, z + s * .20f, .02f); var top = At(x + .03f * s, z - s * .05f, tall + .10f * Dice(c + r * 9 + s + 9500)); m.Bamboo(Looks.Bamboo, foot, top, .0095f, new Vector3(1.15f, 1.02f, .74f) * (.8f + .3f * Dice(c + r * 7 + 9600)), 7); if (s > 0) m.Lash(Looks.Rope, At(x, z, tall - .10f), Vector3.UnitY, .024f, .004f, 3, false); }
             m.Bamboo(Looks.Bamboo, At(-Half + .12f, z, tall - .06f), At(Half - .12f, z, tall - .05f), .010f, new(1.1f, .98f, .7f), 7); if (g == 0) continue;
             for (int c = 0; c < 6; c++) foreach (int s in (int[])[-1, 1])
             {
