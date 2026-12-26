@@ -21,8 +21,8 @@ internal sealed class Evening : Hunt
     public override string Title => "The last guest";
     public override Place Where => Isle.Of("yunomori");
     public override Step[] Steps { get; } = [new("yard", Yard), new("pool", Pool), new("knock", Knock), new("fire", Fire), new("ice", Ice)];
-    /// <summary>One comes with Tokuji, or after him. The guests go home at half past nine.</summary>
-    public override bool Ready(ProjectGame w) => w.Fact("roads.first") != "" && w.Hour is > 15.2f and < 20.8f && Far(w.Hunter.Feet, Middle) < 13;
+    /// <summary>One comes with Tokuji, after him, or without having met him. The guests go home at half past nine.</summary>
+    public override bool Ready(ProjectGame w) => w.Hour is > 15.2f and < 20.8f && Far(w.Hunter.Feet, Middle) < 13;
 
     // ---------------------------------------------------------------- the places
 

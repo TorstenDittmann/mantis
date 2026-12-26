@@ -21,7 +21,7 @@ internal sealed class Seat : Hunt
     public override string Title => "One seat more";
     public override Place Where => Isle.Of("amagaura");
     public override Step[] Steps { get; } = [new("rain", Rain), new("calm", Stops), new("night", Night), new("light", Light)];
-    public override bool Ready(ProjectGame w) => w.Fact("roads.first") != "" && w.Hour is > 15.5f and < 21.5f && Far(w.Hunter.Feet, Hearth) < 17;
+    public override bool Ready(ProjectGame w) => w.Hour is > 15.5f and < 21.5f && Far(w.Hunter.Feet, Hearth) < 17;
 
     // ---------------------------------------------------------------- the places
 

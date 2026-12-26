@@ -32,7 +32,7 @@ internal static class Leaves
     /// <summary>What was hunted, in the order in which it is painted: contract, name, picture, and how it ended.</summary>
     public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
     {
-        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki")])
+        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki"), ("satori", "Satori", "satori"), ("sarugami", "Sarugami", "sarugami"), ("tengu", "Tengu", "tengu"), ("lord", "The lord", "lord")])
             if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
     }
 
@@ -55,6 +55,18 @@ internal static class Leaves
             ("water", "killed") => "The girl of the bath asks who that was.",
             ("water", "bound") => "This page is cold, even in summer.",
             ("water", _) => "In Yunomori a window stays open at night.",
+            ("satori", "killed") => "It had known it before you drew.",
+            ("satori", "bound") => "Whoever reads this page is read.",
+            ("satori", _) => "Somebody up there knows what you think of him.",
+            ("sarugami", "killed") => "The trees bear nothing, and nobody guards that now.",
+            ("sarugami", "bound") => "This page smells of fruit in autumn.",
+            ("sarugami", _) => "In front of the shrine there is always one more than one has brought.",
+            ("tengu", "killed") => "The tenth mat is free.",
+            ("tengu", "bound") => "This page turns by itself when there is wind.",
+            ("tengu", _) => "He was right as well, he says.",
+            ("lord", "killed") => "The seat in the hall is empty, and still cold.",
+            ("lord", "bound") => "One has to thaw this page to read it.",
+            ("lord", _) => "Enough. It was the last word of the letter.",
             ("lantern", _) => "Nobody has lit your lantern tonight.",
             _ => ""
         }, ending switch { "killed" => "Your blade bites deeper.", "bound" => "It comes out once, in a fight.", _ => "It will remember you once, when you fall." });
