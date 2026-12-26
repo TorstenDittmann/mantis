@@ -57,8 +57,11 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public bool Beside()
     {
         if (OperatingSystem.IsBrowser()) return Ahead();
-        _coming ??= Backstage.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
+        _coming ??= Backstage.Parts(Copies(), later: false); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
     }
+
+    // One copy after the other, so that between two of them somebody else gets a turn.
+    private IEnumerable<Action> Copies() { bool more = true; while (more) yield return () => more = Ahead(); }
 
     private bool Missing(bool copied) => Volatile.Read(ref _made) == null || (copied ? Volatile.Read(ref _joined) == null || _plain == null && Joined > radius + 2 : _whole == null && Joined < float.PositiveInfinity);
 
