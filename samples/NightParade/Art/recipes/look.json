@@ -1,0 +1,1 @@
+{ "screens": { "look": { "source": "look/look.glsl", "parameters": { "how": [0, 1, 0, 0], "tone": [0, 1, 0, 0], "shade": [0.02, 0.03, 0.08], "light": [1.04, 1.0, 0.92], "ink": [0.07, 0.07, 0.13], "open": [1, 0] } } } }
