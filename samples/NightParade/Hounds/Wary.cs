@@ -6,16 +6,18 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Hounds;
 
-internal enum Wild { Deer, Crows }
+internal enum Wild { Deer, Crows, Cranes, Boars, Hares }
 
 /// <summary>
 /// The animals that do nothing to anybody. They notice everything that moves, by one rule for all: the hunter, the dog, whoever walks on the road, and every foe that is near, also one that still hides.
 /// It does not matter to a deer who frightens it. So whoever sees where they look, and where it has become quiet, knows more than others. It says so nowhere.
 /// </summary>
-internal sealed class Wary
+internal sealed partial class Wary
 {
     private static readonly ConditionalWeakTable<ProjectGame, Wary> Games = [];
-    public static Wary Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    public static Wary Of(ProjectGame w) => Games.GetValue(w, _ => { Early(); return new(); });
+    /// <summary>The search for their grounds takes half a second, so it runs beside the game while the title stands.</summary>
+    private static void Early() { if (!Grounds.IsValueCreated && !OperatingSystem.IsBrowser() && Interlocked.Exchange(ref _early, 1) == 0) Task.Run(() => Grounds.Value.Length); } private static int _early;
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
     // ---------------------------------------------------------------- what they notice
@@ -26,9 +28,11 @@ internal sealed class Wary
     /// <summary>Somebody else whom animals should notice. Call it in each tick, before or after: it counts for this tick and the next.</summary>
     public void Notice(Vector3 at, float reach = 14) => _told.Add(new(at, reach, false)); private List<Stir> _told = [], _toldBefore = [];
 
+    /// <summary>Whoever does not move for a quarter of a minute is forgotten, little by little.</summary>
+    private int _still;
     private void Look(ProjectGame w)
     {
-        _stirs.Clear(); var h = w.Hunter; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) + 20 * h.Noise, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 5 + MathF.Min(9, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f), true));
+        _stirs.Clear(); var h = w.Hunter; _still = h.Noise < .05f ? Math.Min(_still + 1, 900) : 0; _stirs.Add(new(h.Feet, h.Seated ? 3 : (h.Crouched ? 5 : 9) * (1 - .6f * _still / 900f) + 20 * h.Noise, true)); if (w.Dog.Mood != Dogs.Away) _stirs.Add(new(w.Dog.Feet, 4 + MathF.Min(6, Far(w.Dog.Feet, w.Dog.Before) * 60 * 1.6f), true));
         foreach (var foe in w.Foes) if (foe.Here) _stirs.Add(new(foe.Feet, foe.Hostile ? 26 : 18, false)); if (w.Ape.Here && !w.Foes.Contains(w.Ape)) _stirs.Add(new(w.Ape.Feet, 24, false));
         _stirs.AddRange(_told); _stirs.AddRange(_toldBefore); (_told, _toldBefore) = (_toldBefore, _told); _told.Clear();
     }
@@ -37,55 +41,6 @@ internal sealed class Wary
     public (Vector3 At, float Much, bool Yours) Most(Vector3 at, float ears = 1)
     {
         (Vector3 At, float Much, bool Yours) best = default; foreach (var s in _stirs) { float much = s.Reach * ears / MathF.Max(.5f, Far(at, s.At)); if (much > best.Much) best = (s.At, much, s.Yours); } return best;
-    }
-
-    // ---------------------------------------------------------------- where they live
-
-    /// <summary>One place beside a road where some of them can be met. From View one sees Spot, over a glade where no trees grow.</summary>
-    internal sealed record Ground_(Wild Kind, Vector3 Road, Vector3 Side, int Seed, Vector3 View, Vector3 Spot);
-    /// <summary>All over the island, always far from what somebody has built.</summary>
-    internal static readonly Lazy<Ground_[]> Grounds = new(() =>
-    {
-        var all = new List<Ground_>(); int seed = 0;
-        foreach (var bed in Isle.Beds)
-        {
-            float gone = 60 * SeededNoise.At(seed, 0, 0, 9310); for (int i = 1; i + 1 < bed.Count; i++)
-            {
-                gone += Far(bed[i], bed[i - 1]); if (gone < 74) continue; var p = bed[i]; var region = Isle.At(p); seed++; if (region is Region.Shut or Region.Dark || Isle.Places.Any(q => Far(q.At, p) < q.Radius + 55)) continue; float dice = SeededNoise.At(seed, 1, 0, 9310), side = SeededNoise.At(seed, 2, 0, 9310) < .5f ? -1 : 1;
-                var kind = dice < (region == Region.Red ? .50f : region == Region.White ? .34f : .26f) ? Wild.Deer : dice < .74f ? Wild.Crows : (Wild?)null; if (kind is not { } it || all.Any(a => a.Kind == it && Far(a.Road, p) < 175)) continue; var way = Scale(Right(Unit(Flat(bed[i + 1] - bed[i - 1]))), side); 
-                if (Choose(it, p, way, seed) is { } one) all.Add(new(it, p, way, seed, one.View, one.Spot)); else if (Choose(it, p, -way, seed) is { } two) all.Add(new(it, p, -way, seed, two.View, two.Spot)); else continue; gone = 0;
-            }
-        }
-        return [.. all];
-    });
-
-    /// <summary>The best of many spots off the road, by the shape of the land alone, since the trees are planted round it afterwards: no hill lies between, it is dry and not steep, and nobody has built there.</summary>
-    private static (Vector3 View, Vector3 Spot)? Choose(Wild kind, Vector3 road, Vector3 side, int seed)
-    {
-        float Dice(int k, int salt) => SeededNoise.At(seed * 64 + k, salt, 0, 9320); (Vector3, Vector3)? best = null; float worth = 0; var along = Right(side); bool deer = kind == Wild.Deer;
-        for (int i = 0; i < 26; i++)
-        {
-            var from = Ground.On(road + Scale(along, (Dice(i, 3) - .5f) * 44)); if (Isle.RoadOff(from.X, from.Z) > 2.5f) continue; var way = Unit(side + Scale(along, (Dice(i, 1) - .5f) * (deer ? 1.7f : 3.2f))); var at = Ground.On(from + Scale(way, deer ? 24 + 16 * Dice(i, 2) : 15 + 12 * Dice(i, 2)));
-            if (at.Y < Isle.Sea + 1.5f || Isle.RoadOff(at.X, at.Z) < (deer ? 13 : 5) || Isle.Places.Any(q => Far(q.At, at) < q.Radius + 25) || Sites.All.Each.Any(q => q.Reach > 0 && Far(q.At(), at) < 45)) continue;
-            float steep = 0; for (int k = 0; k < 8; k++) { var (s, c) = SinCos(k * .7854); float x = at.X + 7 * (float)s, z = at.Z + 7 * (float)c; steep = MathF.Max(steep, MathF.Abs(Ground.Height(x, z) - at.Y) / 7); if (Valley.Water(x, z) < 1 || Lagoon.Edge(x, z) < 1 || Blade.Marsh.Edge(x, z) < 1 || Tarn.Outside(x, z) < 1 || Yokai.DryBed.Outside(x, z) < 1) steep = 9; }
-            float seen = 0; for (int e = -2; e < 3; e++) seen += Clear(from + Scale(along, e * 5), at) ? 1 : 0; if (seen < 3 || steep > .55f) continue;
-            float good = seen - MathF.Max(0, steep - .15f) * 6 + (deer ? Math.Clamp(at.Y - from.Y, -2, 6) * .5f : 2 * Fields.In(at.X, at.Z) - MathF.Abs(at.Y - from.Y) * .3f) + 9; if (good > worth) (worth, best) = (good, (from, at));
-        }
-        return best;
-    }
-    private static bool Clear(Vector3 from, Vector3 to)
-    {
-        Vector3 a = Ground.On(from, 1.6f), b = Ground.On(to, .3f); for (int k = 1; k < 10; k++) { var p = Mix(a, b, k / 10f); if (Ground.Height(p.X, p.Z) > p.Y - .1f) return false; } return true;
-    }
-    /// <summary>Where they are, no trees and no bushes grow, and none between them and the road, so that whoever goes along looks into a glade. From 0 outside to 1 in the middle, and its border is ragged.</summary>
-    public static float Glade(Vector3 p)
-    {
-        float best = 0; foreach (var g in Grounds.Value)
-        {
-            float dx = p.X - g.Spot.X, dz = p.Z - g.Spot.Z; if (dx * dx + dz * dz > 3600) continue; Vector3 way = Flat(g.Spot - g.View); float t = Math.Clamp(((p.X - g.View.X) * way.X + (p.Z - g.View.Z) * way.Z) / (way.X * way.X + way.Z * way.Z), 0, 1); var on = g.View + way * t;
-            float wide = g.Kind == Wild.Deer ? 5 + 8 * t : 4.5f + 4 * t, rag = 1.6f * (SeededNoise.Value(new Vector2(p.X, p.Z) / 4, 9361) - .5f); best = MathF.Max(best, Grain.Smooth(wide + 1.5f, wide - 1.5f, MathF.Sqrt((p.X - on.X) * (p.X - on.X) + (p.Z - on.Z) * (p.Z - on.Z)) + rag * 2));
-        }
-        return best;
     }
 
     /// <summary>A herd or a flock while one is near it.</summary>
@@ -104,20 +59,22 @@ internal sealed class Wary
         Look(w); Choir.Tick(w, this); if (w.Hour < _hour - 12) _day += 24; _hour = w.Hour; if (w.Chapter != Chapter.Free) return; var me = w.Hunter.Feet;
         if (w.Tick % 20 == 0) foreach (var g in Grounds.Value)
         {
-            float far = Far(g.Road, me); if (far < 260 && g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind);
+            float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
             if (far > 170 || far < 45 && !Any || _bands.Any(b => b.Home == g) || !Any && _gone.TryGetValue(g, out float when) && _day + _hour < when + 3) continue;
             // By day, and not where somebody has begun a story.
-            if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; Band band = g.Kind == Wild.Deer ? new Deer(g) : new Rooks(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
+            if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
         }
         for (int i = _bands.Count - 1; i >= 0; i--) { var b = _bands[i]; b.Tick(w, this); if (b.Over) _gone[b.Home] = _day + _hour; if (b.Over || Far(b.Home.Road, me) > 230) _bands.RemoveAt(i); }
     }
+    private static Band Come(Ground_ g) => g.Kind switch { Wild.Deer => new Deer(g), Wild.Cranes => new Cranes(g), Wild.Boars => new Boars(g), Wild.Hares => new Hares(g), _ => new Rooks(g) };
     public void Draw(Canvas canvas) { foreach (var b in _bands) b.Draw(canvas); }
 
     /// <summary>wary:deer, wary:crows: beside the first of their grounds. A number behind takes another one, and :close stands nearer.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         if (words[1] == "frogs") { var at_ = Ground.On(Isle.Of("terraces").At + new Vector3(24, 0, 6)); return (at_, 0); }
-        var kind = words[1] == "crows" ? Wild.Crows : Wild.Deer; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var g = Grounds.Value.Where(q => q.Kind == kind).Skip(skip).First(); var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; Band band = kind == Wild.Deer ? new Deer(g) : new Rooks(g); all._bands.Add(band);
+        var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var g = Grounds.Value.Where(q => q.Kind == kind).Skip(skip).First(); var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
+        if (band is Cranes some && (words.Contains("dance") || words.Contains("fly"))) some.Begin(words.Contains("fly") ? Cranes.Does.Fly : Cranes.Does.Dance);
         var from = Ground.On(g.View); var to = band.Middle; if (words.Contains("close")) from = Ground.On(to + Scale(Unit(Flat(from - to)), 14)); return (from, Math.Atan2(-(to.X - from.X), -(to.Z - from.Z)));
     }
 }

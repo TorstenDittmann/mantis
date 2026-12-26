@@ -11,6 +11,7 @@
 #:include ../../Hounds/DogBody.cs
 #:include ../../Hounds/DogCoat.cs
 #:include ../../Hounds/HindBody.cs
+#:include ../../Hounds/BoarBody.cs
 #:include ../../Hounds/OtterBody.cs
 #:include ../../Hounds/CatBody.cs
 #:include ../../Hounds/FoxBody.cs
@@ -23,6 +24,7 @@ using MantisProject.Hounds;
 
 if (Wanted("dog")) Parallel.ForEach(DogBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"dog-{l.Name}.cast"), DogBody.Cast(l.Detail), DogBody.Bones));
 if (Wanted("hind")) Parallel.ForEach(HindBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"hind-{l.Name}.cast"), HindBody.Cast(l.Detail), HindBody.Bones));
+if (Wanted("boar")) Parallel.ForEach(BoarBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"boar-{l.Name}.cast"), BoarBody.Cast(l.Detail), HindBody.Bones));
 if (Wanted("otter")) Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.cast"), OtterBody.Cast(l.Detail), OtterBody.Bones));
 if (Wanted("cat")) Parallel.ForEach(CatBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"cat-{l.Name}.cast"), CatBody.Cast(l.Detail), CatBody.Bones));
 if (Wanted("fox")) Parallel.ForEach(FoxBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"fox-{l.Name}.cast"), FoxBody.Cast(l.Detail), FoxBody.Bones));
