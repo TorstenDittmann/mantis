@@ -945,6 +945,12 @@
     "split": "train",
     "row": 47917
   },
+  "208111": {
+    "title": "Poof of Smoke.",
+    "by": "Planman",
+    "license": "CC0-1.0",
+    "sha256": "ab31d688a061aef3af5cab9d38889276d394e6002b96eef91ae2043457004f0f"
+  },
   "213566": {
     "title": "Gurgling.",
     "by": "Woodylein",
@@ -1476,6 +1482,12 @@
     "sha256": "9a1c92913bcea5b1e422d974d590685c8431b6c88188459c6a302995c3caa255",
     "split": "train",
     "row": 64334
+  },
+  "332602": {
+    "title": "Smoke Bomb.",
+    "by": "vckhaze",
+    "license": "CC0-1.0",
+    "sha256": "7ef5d27c48f57fa974eac4c2bd181126f59e884d0a4b2da57f2f6ea72a75f548"
   },
   "333415": {
     "title": "Murmur 2.",
@@ -2069,6 +2081,12 @@
     "split": "train",
     "row": 165624
   },
+  "435368": {
+    "title": "Dog shaking himself dry.",
+    "by": "giddster",
+    "license": "CC0-1.0",
+    "sha256": "f727ebe3cfac169641e10b811bb1110a78102cfa607a68ce846afc67b748916d"
+  },
   "437092": {
     "title": "G52-20-Milk Wagon.",
     "by": "craigsmith",
@@ -2106,6 +2124,12 @@
     "by": "drotzruhn",
     "license": "CC0-1.0",
     "sha256": "ad8e359cd285951525885dc298996cc58d0a4183ccf32543975194f2febbd616"
+  },
+  "440269": {
+    "title": "Poof (3, varying degrees of intensity).",
+    "by": "mendihola",
+    "license": "CC0-1.0",
+    "sha256": "972d205a6c529fc41d8e2faa09aca0d731df23219582d4d36cd3442d2883c0bb"
   },
   "442656": {
     "title": "baby girl breathing.",
@@ -2215,6 +2239,12 @@
     "split": "train",
     "row": 86262
   },
+  "462019": {
+    "title": "slap human.",
+    "by": "15F_Panska_Vokulic_Vaclav",
+    "license": "CC0-1.0",
+    "sha256": "a3b66236281a714d93657568b4dc7c5d029d7bd628187503f90d89616336349a"
+  },
   "463386": {
     "title": "0071ICE.",
     "by": "framixo",
@@ -2245,6 +2275,12 @@
     "split": "train",
     "row": 212437
   },
+  "471883": {
+    "title": "ExtraMásRisasNiña.",
+    "by": "wintuh",
+    "license": "CC0-1.0",
+    "sha256": "93c567c8a564331ef7161d94b8530ec1b5ef65e657f23fd305b3ba3f6d19c4bd"
+  },
   "474656": {
     "title": "Heart.",
     "by": "frantramp",
@@ -2266,6 +2302,12 @@
     "sha256": "14e0a021d7a3922912ee3fb787100ec4077db3e402adc0d0deffd312c354c898",
     "split": "train",
     "row": 203075
+  },
+  "476026": {
+    "title": "BalleBest.",
+    "by": "Lendewell",
+    "license": "CC0-1.0",
+    "sha256": "3c5d01126401fa7aa742e5432f6cfb5d98ecccb8c01477b4c03b85d125fe8a6b"
   },
   "476104": {
     "title": "Koniki polne.",
@@ -2424,6 +2466,18 @@
     "sha256": "6aa2a76a96f2793cb521a3113ccf415cde782fdbbddd07077ead9eacb1b8c856",
     "split": "test",
     "row": 8242
+  },
+  "482580": {
+    "title": "Bongo 1 9.",
+    "by": "Joao_Janz",
+    "license": "CC0-1.0",
+    "sha256": "348cdfe685f4dee097dbfc062e73fe4aefb593bb53de7fea4367880ef27d7ff6"
+  },
+  "482595": {
+    "title": "Bongo 1 2.",
+    "by": "Joao_Janz",
+    "license": "CC0-1.0",
+    "sha256": "8f9c77d82b48c2b460efe8dd4518d687bd3e2f5cdf490d1537cb680fd29c78ea"
   },
   "485250": {
     "title": "Swing 1 5.",
@@ -2704,6 +2758,12 @@
     "by": "JayeWilde",
     "license": "CC0-1.0",
     "sha256": "831aeda1e1be741cad27354ee978e1bbc2d72e7a49b0918db3c1129216818bb6"
+  },
+  "505822": {
+    "title": "Dog shake.",
+    "by": "jedg",
+    "license": "CC0-1.0",
+    "sha256": "4141ebfd9f4e74d5a112ef26492b20215737e53cc1c3f865ea3735a2b59a77e3"
   },
   "505967": {
     "title": "Tree bark crackle and snap gore.",
@@ -3615,6 +3675,18 @@
     "split": "train",
     "row": 101045
   },
+  "614451": {
+    "title": "kid gasping.",
+    "by": "Pran_art",
+    "license": "CC0-1.0",
+    "sha256": "3e7337245ac05d3ee0d0e5b7d814dcfd19ed53202d8970be412bb3fffcc1352e"
+  },
+  "616622": {
+    "title": "120827 Raccoon, bark, screech, yelp, squeal, backyard, Toronto.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "9ab573748c77a5d2322103b6049802b263ae027c188c0acfcffea44346811636"
+  },
   "619225": {
     "title": "tiger sword 23.",
     "by": "strangehorizon",
@@ -3702,6 +3774,12 @@
     "sha256": "3c3bdb4ae6a58689c4b06bf500f2111b9e909e91c639d1caf036ab0ef61bd29d",
     "split": "train",
     "row": 221455
+  },
+  "632413": {
+    "title": "DogShakesHimselfWater.",
+    "by": "JKata",
+    "license": "CC0-1.0",
+    "sha256": "893a209490c84da34efd4b25face9fe4e93bf6cd29c07b6e742a7c37957b332f"
   },
   "633207": {
     "title": "frogs.",
