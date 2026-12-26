@@ -101,8 +101,18 @@ public sealed class InstanceBlocks
         return blocks;
     }
 
+    /// <summary>How many pictures renderers have completed. What an earlier one showed may be written again.</summary>
+    internal static long Pictures => Volatile.Read(ref _pictures);
+    private static long _pictures;
+
     /// <summary>A picture is complete. What is drawn again in the next one is worth keeping for longer.</summary>
     internal static void EndPicture()
+    {
+        Interlocked.Increment(ref _pictures);
+        Turn();
+    }
+
+    private static void Turn()
     {
         lock (Gate)
         {
@@ -133,7 +143,7 @@ public sealed class InstanceBlocks
                 if (first != blocks) (first._others ??= new()).AddOrUpdate(vertices, blocks);
                 return blocks;
             }
-            if (_drawn.Count >= Crowd) EndPicture();
+            if (_drawn.Count >= Crowd) Turn();
             blocks = new() { _vertices = vertices };
             _drawn.Add((instances, vertices), blocks);
             return blocks;
