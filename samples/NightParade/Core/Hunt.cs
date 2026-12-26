@@ -60,6 +60,7 @@ internal abstract class Hunt
         new Tale.Again(),
         new Yokai.Teahouse(),
         new Yokai.Otama(),
+        new Yokai.PaperEyes(),
         new Great.Fireside(),
         new Great.Offering(),
         new Great.Lesson(),

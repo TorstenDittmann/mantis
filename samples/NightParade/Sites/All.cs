@@ -27,6 +27,7 @@ internal static partial class All
         Listener,
         Orchard,
         Paper,
+        PaperHouse,
         Parade,
         Ropeway,
         Roots,
