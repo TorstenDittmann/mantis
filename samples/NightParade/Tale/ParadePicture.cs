@@ -197,6 +197,9 @@ internal sealed class ParadePicture
     /// <summary>For the turntable: "show:kasa".</summary>
     public static void Shows()
     {
+        // For the scroll: a child that holds a ball, and one leaf of a door that looks.
+        MantisProject.Show.Add("warashi", canvas => { Folk.People.Draw(canvas, new("warashi", default, Vector3.Normalize(new(.25f, 0, 1)), null, Within: true, Barefoot: true)); Yokai.SilkHouse.Ball.Draw(canvas, Matrix4x4.CreateTranslation(new(.34f, .06f, .22f)), moves: true, copy: 1); });
+        MantisProject.Show.Add("paper-leaf", Yokai.PaperPicture.Leaf);
         Umbrellas(); MantisProject.Show.Add("dolls", canvas =>
         {
             // Two from the front, two from behind, one from the side, as they pass by.
