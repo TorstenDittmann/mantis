@@ -105,7 +105,7 @@ internal static class SilkHouse
         {
             float x = (u * 2 - 1) * 8.6f, z = -6.0f + v * 17.9f, house = Max(Abs(x) - 7.3f, Max(-z - 4.9f, z - 5.3f)), way = Path(new(x, 0, z)) - .85f, well = Vector2.Distance(new(x, z), Well) - 1.35f, off = Min(house, Min(way, well)) + .30f * Maker.Wave(x * .8f, z * .8f, 4101) + .10f * Maker.Wave(x * 3, z * 3, 4102); if (z > 11.2f) off += (z - 11.2f) * 1.4f;
             return new(x, Land(x, z) + .055f - .20f * Smooth(-.1f, .5f, off) + .012f * Maker.Wave(x * 1.5f, z * 1.5f, 4103) + .006f * Maker.Wave(x * 5, z * 5, 4104), z);
-        }, 84, 88, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 8.6f, z = -6 + v * 17.9f; bool dry = x < Roof.Long - .15f && Abs(z) < Roof.Deep - .15f; return dry ? new(1.12f, 1.05f, .96f, 1) : new(.72f, .66f, .58f, .7f); });
+        }, 46, 48, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 8.6f, z = -6 + v * 17.9f; bool dry = x < Roof.Long - .15f && Abs(z) < Roof.Deep - .15f; return dry ? new(1.12f, 1.05f, .96f, 1) : new(.72f, .66f, .58f, .7f); });
         for (int i = 0; i < 9; i++) { float z = 5.95f + i * .62f, x = .9f + .25f * Sin(z * .9f) + .16f * (Dice(i) - .5f); m.Slab(Looks.Granite, new(x, Land(x, z) + .03f, z), new(.74f + .2f * Dice(i + 20), .16f, .46f + .1f * Dice(i + 40)), .3f * (Dice(i + 60) - .5f), new Vector3(.85f + .25f * Dice(i + 80)), 4, null, 20); }
         // A fence of brushwood, tied twice, with a gap where the path comes in.
         foreach (var (a, b) in Fences)
@@ -198,7 +198,7 @@ internal static class SilkHouse
     {
         // Loam on a ring of stones: a mouth in front, and a hole on top in which the kettle hangs.
         Vector3 c = new(-3.0f, 0, .22f); float Mouth(float a, float y) { float w = Atan2(Sin(a), Cos(a)) / .42f, h = Max(0, y - .20f) / .17f; return y < .05f ? 9 : Sqrt(w * w + h * h); }
-        m.Sheet(Looks.Stove, (u, v) => { float a = u * Tau, t = Min(1, v / .72f), y = .60f * Sin(t * PI / 2), r = v < .72f ? 1 - .22f * t * t : .78f - .36f * (v - .72f) / .28f; if (v < .72f && Mouth(a, y) < 1) r *= .62f; return c + new Vector3(Cos(a) * .40f * r + .010f * Maker.Wave(y * 6, a * 2, 4400), y + .012f * Maker.Wave(a * 2, r * 5, 4401), Sin(a) * .48f * r); }, 84, 34, Vector3.UnitY, (u, v) => new(u * 2.6f, v * 1.1f), (u, v) => { float a = u * Tau, y = .60f * Sin(Min(1, v / .72f) * PI / 2), soot = v < .72f ? Math.Clamp(1.8f - Mouth(a, y), 0, 1) * .92f : .25f + .5f * (v - .72f) / .28f; return new(Vector3.Lerp(new(1, .94f, .86f), new(.05f, .04f, .035f), soot), 1); }, (u, v, n) => { var o = new Vector3(Cos(u * Tau), v > .7f ? 3 : .4f, Sin(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        m.Sheet(Looks.Stove, (u, v) => { float a = u * Tau, t = Min(1, v / .72f), y = .60f * Sin(t * PI / 2), r = v < .72f ? 1 - .22f * t * t : .78f - .36f * (v - .72f) / .28f; if (v < .72f && Mouth(a, y) < 1) r *= .62f; return c + new Vector3(Cos(a) * .40f * r + .010f * Maker.Wave(y * 6, a * 2, 4400), y + .012f * Maker.Wave(a * 2, r * 5, 4401), Sin(a) * .48f * r); }, 48, 18, Vector3.UnitY, (u, v) => new(u * 2.6f, v * 1.1f), (u, v) => { float a = u * Tau, y = .60f * Sin(Min(1, v / .72f) * PI / 2), soot = v < .72f ? Math.Clamp(1.8f - Mouth(a, y), 0, 1) * .92f : .25f + .5f * (v - .72f) / .28f; return new(Vector3.Lerp(new(1, .94f, .86f), new(.05f, .04f, .035f), soot), 1); }, (u, v, n) => { var o = new Vector3(Cos(u * Tau), v > .7f ? 3 : .4f, Sin(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
         for (int i = 0; i < 11; i++) { float a = .62f + i * (Tau - 1.24f) / 10; m.Stone(Looks.Field, c + new Vector3(Cos(a) * .41f, .035f, Sin(a) * .49f), new(.20f, .13f, .17f), a, .5f, null, 10); }
         m.Flat(Looks.Dark, c + new Vector3(.16f, .03f, -.17f), new(0, 0, .34f), new(0, .34f, 0), Vector3.UnitX); m.Sheet(Looks.Ash, (u, v) => c + new Vector3(.17f + v * .34f, .045f + .04f * (1 - v) * (1 - Abs(u * 2 - 1)), (u - .5f) * .32f), 12, 10, Vector3.UnitY, (u, v) => new(u * .4f, v * .5f)); Put(m, c + new Vector3(0, .60f, 0), .4f, q => Kettle(q, .20f));
     }
@@ -298,8 +298,8 @@ internal static class SilkHouse
     /// <summary>A skein as it hangs to dry. It leans toward the house, whatever the wind does.</summary>
     private static void Skein(Maker m, Vector3 at, float leans, int seed)
     {
-        float drop = .92f + .16f * Dice(seed), wide = .085f + .02f * Dice(seed + 1); const int strands = 12; Vector3 Line(float t, float a) { float down = Sin(t * PI), side = Cos(t * PI) * .030f; float r = wide * (.45f + .55f * Sin(Min(1, down * 1.4f) * PI / 2)); return at + new Vector3(Cos(a) * r * .8f, .030f * (1 - down) - drop * down * (1 - .16f * leans * down), side + Sin(a) * .022f - .62f * leans * down * down); }
-        for (int i = 0; i < strands; i++) { float a = i * 2.4f, w = .6f + .4f * Dice(seed + i + 2); var line = new Vector3[11]; for (int k = 0; k <= 10; k++) line[k] = Line(k / 10f, a) + new Vector3(.006f * Sin(k * 1.3f + i), 0, .005f * Sin(k * 1.9f + i * 2)); m.Tube(Strand, line, t => .0165f * w * (.75f + .35f * Sin(t * PI)), new Vector3(1, .985f, .94f) * (.84f + .22f * Dice(seed + i + 30)), 4); }
+        float drop = .92f + .16f * Dice(seed), wide = .085f + .02f * Dice(seed + 1); const int strands = 7; Vector3 Line(float t, float a) { float down = Sin(t * PI), side = Cos(t * PI) * .030f; float r = wide * (.45f + .55f * Sin(Min(1, down * 1.4f) * PI / 2)); return at + new Vector3(Cos(a) * r * .8f, .030f * (1 - down) - drop * down * (1 - .16f * leans * down), side + Sin(a) * .022f - .62f * leans * down * down); }
+        for (int i = 0; i < strands; i++) { float a = i * 2.4f, w = .6f + .4f * Dice(seed + i + 2); var line = new Vector3[9]; for (int k = 0; k <= 8; k++) line[k] = Line(k / 8f, a) + new Vector3(.006f * Sin(k * 1.3f + i), 0, .005f * Sin(k * 1.9f + i * 2)); m.Tube(Strand, line, t => .0260f * w * (.75f + .35f * Sin(t * PI)), new Vector3(1, .985f, .94f) * (.84f + .22f * Dice(seed + i + 30)), 4); }
         // Tied once, so that it stays one.
         var tie = Line(.62f, 0) + new Vector3(-wide * .8f, 0, 0); m.Tube(Looks.Rope, [.. Enumerable.Range(0, 13).Select(i => tie + new Vector3(Cos(i * Tau / 12) * wide * .95f, .01f * Sin(i), Sin(i * Tau / 12) * .045f))], _ => .0045f, new(1.6f, 1.5f, 1.3f), 4);
         // And one hair, that is much longer than the skein.
@@ -314,7 +314,7 @@ internal static class SilkHouse
         }
         // The well: a kerb of stones, a rope, a bucket.
         float low = Land(Well.X, Well.Y); for (int row = 0; row < 3; row++) for (int i = 0; i < 9; i++) { float t = (i + row * .5f) * Tau / 9; m.Slab(Looks.Field, new(Well.X + Cos(t) * .52f, low + .08f + row * .19f, Well.Y + Sin(t) * .52f), new(.40f, .215f, .27f), -t + PI / 2, new Vector3(.7f + .4f * Dice(i + row * 9 + 6900)), 4, null, 16); } m.Sheet(Looks.Water, (u, v) => new(Well.X + Cos(u * Tau) * v * .44f, low + .12f, Well.Y + Sin(u * Tau) * v * .44f), 16, 1, Vector3.UnitY, (u, v) => new(u, v)); Put(m, new(Well.X - .75f, Land(Well.X - .75f, Well.Y + .5f), Well.Y + .5f), .5f, q => Tub(q, .15f, .24f, true, .7f));
-    }, 11) { Joined = 60, Casts = 0b0011 };
+    }, 11) { Joined = 60, Casts = 0b0011, Plain = 22 };
     /// <summary>The yard as long as she is there, and afterwards, when silk hangs as silk does.</summary>
     public static readonly House Leans = Yard("silk-yard", 1), Hangs = Yard("silk-yard-after", 0);
 

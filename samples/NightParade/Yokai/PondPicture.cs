@@ -144,13 +144,13 @@ internal sealed class PondPicture
         for (int i = 0; i < 120; i++)
         {
             float a = i * Tau / 120 + .04f * D(i, 0); if (MathF.Abs(MathF.IEEERemainder(a - 1.22f, Tau)) < .42f || D(i / 7, 9) < .30f) continue; float size = .10f + .34f * D(i, 1) * D(i, 2); var at = Edge(a, -.07f + .12f * D(i, 3));
-            shell.Stone(Homes.Looks.Field, at + new Vector3(0, size * .10f, 0), new Vector3(size * 1.5f, size * .8f, size * 1.15f), a + D(i, 4) * 3, .55f, new Vector3(.40f, .39f, .35f) * (.7f + .6f * D(i, 5)), 14);
+            shell.Stone(Homes.Looks.Field, at + new Vector3(0, size * .10f, 0), new Vector3(size * 1.5f, size * .8f, size * 1.15f), a + D(i, 4) * 3, .55f, new Vector3(.40f, .39f, .35f) * (.7f + .6f * D(i, 5)), 10);
         }
         for (int i = 0; i < 26; i++)
         {
             float a = 2.5f + 3.6f * D(i, 11); var at = Edge(a, -.16f + .14f * D(i, 12)); for (int k = 0; k < 12; k++) { int q = i * 31 + k; float turn = D(q, 13) * Tau, l = .55f + .75f * D(q, 14); var o = new Vector3(Sin(turn), 0, Cos(turn)); var foot = at + o * (.16f * D(q, 15)); fine.Timber(D(q, 16) > .5f ? Homes.Looks.Straw : Homes.Looks.Green, foot - new Vector3(0, .05f, 0), foot + o * l * .22f + new Vector3(0, l, 0), .007f, .003f, null, null, 0, o * l * -.05f); }
         }
-    }, 13);
+    }, 13) { Plain = 24, Casts = 0b0011 };
 
     /// <summary>A leaf of a red maple: seven fingers, a little curled at the tips.</summary>
     private static Mesh[] Leaves => field ??= [Maple([.50f, .85f, 1.05f, 1.15f, 1.05f, .85f, .50f], .72f, 0, .42f), Maple([.62f, .98f, 1.2f, 1.02f, .70f], .80f, .22f, .30f), Maple([.42f, .92f, .88f, 1.05f, 1.12f, .60f, .30f], .66f, -.17f, .12f)];
