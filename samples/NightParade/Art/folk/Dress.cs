@@ -62,9 +62,20 @@ static class Dress
     }
 
     /// <summary>The clothes with hands and feet, as they are in a talk, and light ones for people at a table or in a street.</summary>
+    /// <summary>Cloth that hangs with weight: the small wrinkles go, and the large folds stand out further than they did.</summary>
+    static void Heavy(Hide h)
+    {
+        var one = new Dictionary<Vector3, int>(); int[] of = [.. h.At.Select(p => one.TryGetValue(p, out int k) ? k : one[p] = one.Count)]; int n = one.Count; var near = new HashSet<int>[n]; for (int i = 0; i < n; i++) near[i] = []; var count = new Dictionary<(int, int), int>();
+        for (int t = 0; t < h.Index.Length; t += 3) for (int k = 0; k < 3; k++) { int a = of[h.Index[t + k]], b = of[h.Index[t + (k + 1) % 3]]; if (a == b) continue; near[a].Add(b); near[b].Add(a); var e = (Math.Min(a, b), Math.Max(a, b)); count[e] = count.GetValueOrDefault(e) + 1; }
+        var hem = new HashSet<int>[n]; foreach (var (e, c) in count) if (c == 1) { (hem[e.Item1] ??= []).Add(e.Item2); (hem[e.Item2] ??= []).Add(e.Item1); } int[][] by = [.. Enumerable.Range(0, n).Select(i => (hem[i] ?? near[i]).ToArray())]; var at = new Vector3[n]; foreach (var (p, i) in one) at[i] = p;
+        Vector3[] Soft(Vector3[] from, int rounds) { var now = from; for (int r = 0; r < rounds; r++) { var to = new Vector3[n]; Parallel.For(0, n, i => { if (by[i].Length == 0) { to[i] = now[i]; return; } var sum = Vector3.Zero; foreach (int j in by[i]) sum += now[j]; to[i] = Vector3.Lerp(now[i], sum / by[i].Length, .6f); }); now = to; } return now; }
+        // The mean of all neighbours pulls everything together a little. The second of the three is what a fold stands out from.
+        var calm = Soft(at, 7); var flat = Soft(calm, 60); for (int i = 0; i < h.At.Length; i++) { int k = of[i]; var fold = calm[k] - flat[k]; float l = fold.Length(); h.At[i] = calm[k] + fold * (.85f * Min(1, .016f / Max(l, 1e-6f))); } h.Normal = Smoothed(h); if (h.At.Length != n) { var sum = new Vector3[n]; for (int i = 0; i < of.Length; i++) sum[of[i]] += h.Normal[i]; for (int i = 0; i < of.Length; i++) h.Normal[i] = Vector3.Normalize(sum[of[i]] + new Vector3(0, 1e-9f, 0)); }
+    }
     public static void Write(string path, (string, int, Vector3)[] joints, List<Part> parts)
     {
-        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 22000, "left" or "right" => 7500, "sock" or "tabi" => 1400, "belt" => 8000, "knot" => 4000, "cord" => 3000, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 5000, "left" or "right" => 900, "sock" or "tabi" => 250, "belt" => 800, "knot" => 400, "cord" => 400, "comb" => 400, _ => 100_000 })));
+        foreach (var p in parts.Where(p => p.Name == "silk")) Heavy(p.Hide);
+        Glb.Write(path + ".glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 11000, "left" or "right" => 3500, "sock" or "tabi" => 1400, "belt" => 2500, "knot" => 1500, "cord" => 1200, _ => 100_000 }))); Glb.Write(path + "_mid.glb", joints, parts.Select(p => Reducer.Thin(p, p.Name switch { "silk" => 5000, "left" or "right" => 900, "sock" or "tabi" => 250, "belt" => 800, "knot" => 400, "cord" => 400, "comb" => 400, _ => 100_000 })));
         // From ten metres on a person is cloth, belt and two hands, and the shadow of whoever is nearer comes from this one too.
         Glb.Write(path + "_far.glb", joints, parts.Where(p => p.Name is "silk" or "left" or "right" or "belt" or "knot").Select(p => Reducer.Thin(p, p.Name switch { "silk" => 1000, "belt" => 160, "knot" => 70, _ => 140 })));
     }

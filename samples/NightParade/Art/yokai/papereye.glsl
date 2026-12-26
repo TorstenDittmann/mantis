@@ -1,3 +1,4 @@
+//= HAND vec4(.55, 3., .4, .08) HOLD .10
 // One window of old paper between the bars of a door, and what looks out of it, painted with a broad brush: ink for the lids, old gold for the iris. UV is metres from the middle of the window, x to the right and y up.
 //   instance: x how far the eyes are open, y and z where they look from -1 to 1, w its number, plus 1000 torn, 2000 cut, 3000 pasted over
 const vec2 HALF = vec2(.106, .117);

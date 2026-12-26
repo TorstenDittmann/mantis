@@ -1,3 +1,4 @@
+//= HAND vec4(1.3, 3.2, .6, .22) HOLD .22 STROKE_REST
 // The kappa, in few large colours. The vertex color holds where a point was when the body was built, and w what it is made of:
 // 0 skin to 1 plates of the belly, 2 shell, 3 beak, 3.5 claws, 4 eye, 5 mouth, 6 web. UV: how open to the light, how thin.
 //   instance: x how wet, y how much life is left in it (its water), z algae, w a number of its own

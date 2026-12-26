@@ -7,14 +7,14 @@ using static MantisProject.Great.Grain;
 namespace MantisProject.Great;
 
 /// <summary>
-/// The coat of the giant ape: tufts of hair on bent cards, charcoal on the body and long and white as straw in the snow around head and shoulders,
-/// so that from behind it looks like somebody in a rain cape. A tuft holds on to the bones where it grows, and the mane swings on locks of its own.
+/// The coat of the giant ape: a dark short pelt, and over it large locks, white as straw in the snow around head and shoulders, so that from behind it looks
+/// like somebody in a rain cape. A lock holds on to the bones where it grows, and the cape swings on chains of its own.
 /// </summary>
 internal static class ApeCoat
 {
     private const int Kinds = 4;
 
-    /// <summary>Four tufts side by side, with their roots at the top. Red varies the hairs, alpha cuts them out.</summary>
+    /// <summary>For the smaller beasts: four tufts side by side, with their roots at the top. Red varies the hairs, alpha cuts them out.</summary>
     public static Atlas Tufts()
     {
         const int Wide = 256, High = 1024; var pixels = new byte[Wide * Kinds * High * 4]; var much = new float[Wide * Kinds * High]; var tone = new float[much.Length];
@@ -36,122 +36,121 @@ internal static class ApeCoat
         return new(Wide * Kinds, High, pixels);
     }
 
-    /// <summary>Bare skin on the breast, as an hourglass: 0 is bare and 1 is all hair.</summary>
-    public static float Bare(Vector3 p)
-    {
-        if (p.Z > -.18f || p.Y < 1.30f) return 1; float x = Abs(p.X) + .05f * (At(p * 9) - .5f), y = p.Y - 1.60f; return Smooth(.135f, .205f, x + .55f * Max(0, -y - .06f) + .9f * Max(0, y - .13f));
-    }
+    // ---------------------------------------------------------------- the painted coat
 
     /// <summary>Hair at the face stays with the skull or the jaw. Only what grows at the back follows the neck.</summary>
     private static Hold OnFace(Vector3 q, Hold hold) => q.Z > .05f ? hold : hold.Of(Jaw) > .4f ? new(Jaw, 1) : new(Skull, 1);
 
-    /// <summary>Whether a place looks into the open mouth, where no hair grows.</summary>
-    private static bool Hollow(Clay head, Vector3 p, Vector3 n)
+    /// <summary>The short pelt on the body: 0 dark umber, 1 straw. The back has gone grey, and breast and belly are paler than the arms.</summary>
+    private static float BodyTone(Vector3 p)
     {
-        var q = p - Head; if (Abs(q.X) > .115f || q.Z > .06f || q.Y is > -.10f or < -.30f) return false; for (int i = 1; i <= 7; i++) if (head.Distance(p + n * (.012f + .016f * i)) < 0) return true; return false;
+        float back = Smooth(.10f, .28f, p.Z) * Smooth(1.0f, 1.3f, p.Y) * Smooth(.36f, .20f, Abs(p.X)), front = Smooth(-.12f, -.26f, p.Z) * Smooth(.30f, .20f, Abs(p.X)) * Smooth(1.05f, 1.2f, p.Y); return .08f + .18f * back + .16f * front;
     }
 
-    private static float BodyLength(Vector3 p, int part)
-    {
-        if (part >= ApeBody.InLeg) return float.Lerp(.070f, .130f, Smooth(.20f, .85f, p.Y)) + .03f * Smooth(.05f, .2f, p.Z) * Smooth(.5f, .9f, p.Y);
-        if (part >= ApeBody.InArm) { float elbow = Smooth(.62f, 1.25f, p.Y) * Smooth(1.62f, 1.30f, p.Y); return .100f + .12f * elbow + .045f * Smooth(1.55f, 1.8f, p.Y); }
-        return .120f + .055f * Smooth(1.3f, 1.8f, p.Y) * Smooth(-.1f, .1f, p.Z) + .04f * Smooth(1.45f, 1.2f, p.Y) * Smooth(0, -.2f, p.Z);
-    }
-
-    /// <summary>How far elbows, knees and the seat are worn from leaning on them.</summary>
-    private static float Rubbed(Vector3 p)
-    {
-        var q = p with { X = Abs(p.X) }; return Math.Clamp(Smooth(.17f, .07f, Vector3.Distance(q, Elbow + new Vector3(.04f, 0, .07f))) + Smooth(.16f, .06f, Vector3.Distance(q, Knee + new Vector3(0, .02f, -.09f))), 0, 1);
-    }
-
-    /// <summary>0 charcoal, 1 white. It has gone grey over the back, as old males do.</summary>
-    private static float BodyTone(Vector3 p, Vector3 n)
-    {
-        float saddle = Smooth(1.05f, 1.35f, p.Y) * Smooth(1.95f, 1.6f, p.Y) * Smooth(-.02f, .16f, p.Z) * Smooth(.42f, .26f, Abs(p.X)); return Math.Clamp(.01f + .30f * saddle + .10f * (Cloud(p * 5) - .5f), 0, 1);
-    }
-
-    /// <param name="resting">Takes places on top of the mane where a leaf stays, with the way out of the hair.</param>
+    /// <summary>Head, chest, belly, two arms and two legs.</summary>
     public const int Regions = 7;
 
-    public static Flesh[] Grow(Clay head, Hide face, Clay body, Hide trunk, float fine, List<(Vector3 At, Vector3 Out, Vector3 Way, Hold Hold, float Dice)> resting)
+    private static int Region(in Hold hold, Vector3 p)
     {
-        var regions = Enumerable.Range(0, Regions).Select(_ => new Flesh()).ToArray(); var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Root, Hold Tip, int Kind, bool Flat)>();
-        float keep = 1 / (fine * fine), thick = fine > 3 ? .15f : fine > 1.5f ? .42f : 1, more = fine > 3 ? 2.6f : fine > 1.5f ? 1.75f : 1; // Fewer hairs are wider, and the pale mane, which one knows it by, keeps more of its own.
-        int steps = fine > 3 ? 2 : fine > 1.5f ? 3 : 5;
+        int bone = hold.A; float best = hold.a; foreach (var (b, w) in ((int, float)[])[(hold.B, hold.b), (hold.C, hold.c), (hold.D, hold.d)]) if (w > best) (bone, best) = (b, w);
+        return bone is >= Arm and < Thigh ? ApeBody.InArm + bone % 2 : bone is >= Thigh and < Thumb ? ApeBody.InLeg + bone % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
+    }
 
-        void Card(Vector3 p, Vector3 n, Vector3 lie, float lift, float length, float width, float tone, int part, float dice, Hold root, Hold tip, float fall, int pieces, float open, (Vector3 At, Vector3 Way)? tied = null, bool flat = true)
+    /// <summary>
+    /// The coat in about a hundred and thirty large locks over a short pelt. Each lock is a solid leaf with a ridge and a point, and most have a smaller one beside
+    /// them. They lie over each other like the straw of a rain cape: pale over head and shoulders, dark at elbows, wrists, hips and heels.
+    /// </summary>
+    /// <param name="resting">Takes places on top of the cape where a leaf stays, with the way out of the hair.</param>
+    /// <param name="shade">Takes the large locks once more, a little smaller, to throw the shadow.</param>
+    public static Flesh[] Grow(Clay head, Clay body, float fine, List<(Vector3 At, Vector3 Out, Vector3 Way, Hold Hold, float Dice)> resting, Flesh shade)
+    {
+        var regions = Enumerable.Range(0, Regions).Select(_ => new Flesh()).ToArray(); int rings = fine > 3 ? 3 : fine > 1.5f ? 5 : 7, seed = 0; float R(int k) => (seed * 97.13f + k * 31.7f) * .6180339f % 1; Vector3 V(float x, float y, float z) => new(x, y, z);
+
+        // ---- The pelt itself, cut into its regions
         {
-            lie -= n * Vector3.Dot(lie, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.Normalize(Vector3.Cross(n, Vector3.UnitX)) : Vector3.Normalize(lie);
-            // Neighbours lean the same way, which gathers the hair into locks.
-            var cell = p * 13; var stray = new Vector3(At(cell) - .5f, At(cell + new Vector3(9, 0, 0)) - .5f, At(cell + new Vector3(0, 9, 0)) - .5f) * 1.3f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .55f;
-            var points = new Vector3[pieces + 1]; var at = p - n * .006f; var side = Vector3.Normalize(Vector3.Cross(lie, n));
-            for (int k = 0; k <= pieces; k++) { points[k] = at; float t = k / (float)pieces; var way = lie * (1 - fall * t) + n * lift * (1 - .75f * t) + stray * (.22f + .35f * t) + new Vector3(0, -fall * t * 1.1f, 0); at += Vector3.Normalize(way) * length / pieces; }
-            // A cord gathers the hair that comes near it.
-            if (tied is { } cord) for (int k = 1; k <= pieces; k++) { var d = points[k] - cord.At; float along = Vector3.Dot(d, cord.Way); var off = d - cord.Way * along; float r = off.Length(), pull = Smooth(.17f, .09f, r) * (Hill(along, .085f) + .35f * Smooth(0, .1f, along) * Smooth(.3f, .1f, along)); points[k] -= off * Math.Min(1, pull) * (1 - Math.Min(1, .024f / Max(r, .001f))); }
-            lock (cards) cards.Add((points, side, width * more, new(.1f + .9f * Math.Clamp(tone, 0, 1), dice, part + .02f + .88f * Math.Clamp(open, 0, 1), 0), root, tip, (int)(dice * 977) % Kinds, flat));
+            var skin = body.Skin(fine > 3 ? .075f : fine > 1.5f ? .046f : .032f, p => p.Y > .13f); var holds = skin.At.Select(p => body.At(p, .035f).Hold).ToArray(); var part = skin.At.Select((p, i) => Region(holds[i], p)).ToArray(); var put = new Dictionary<(int, int), uint>();
+            uint Of(int r, int i)
+            {
+                if (put.TryGetValue((r, i), out uint n)) return n; var (p, q) = (skin.At[i], skin.Normal[i]); float open = ApeBody.Light(body, p, q, .12f); return put[(r, i)] = (uint)regions[r].Put(new(p, q, new(BodyTone(p), .5f, r + .02f + .88f * open, 1), new(p.Y, p.X + p.Z)), holds[i]);
+            }
+            for (int i = 0; i < skin.Faces.Length; i += 3) { int a = (int)skin.Faces[i], b = (int)skin.Faces[i + 1], c = (int)skin.Faces[i + 2], r = part[a] == part[b] ? part[a] : part[c]; regions[r].Indices.AddRange([Of(r, a), Of(r, b), Of(r, c)]); }
         }
 
-        // ---- The body
-        int count = (int)(22500 * keep); var spots = trunk.Scatter(count).ToArray();
-        Parallel.ForEach(spots, spot =>
+        void Leafy(Flesh flesh, int n, Vector3 p, Vector3 normal, Vector3 way, float lift, float fall, float sway, float length, float wide, float tone, float dice, float light, Hold root, Hold tip)
         {
-            var (p, n, dice) = spot; var (hold, flow) = body.At(p, .035f); int part = hold.A is >= Arm and < Thigh ? ApeBody.InArm + hold.A % 2 : hold.A is >= Thigh and < Thumb ? ApeBody.InLeg + hold.A % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
-            flow += new Vector3(At(p * 5) - .5f, .4f * (At(p * 5 + new Vector3(3, 8, 1)) - .5f), At(p * 5 + new Vector3(8, 2, 5)) - .5f) * 1.5f;
-            // The bone with the largest share decides.
-            float best = hold.a; foreach (var (b, w) in ((int, float)[])[(hold.B, hold.b), (hold.C, hold.c), (hold.D, hold.d)]) if (w > best) { best = w; part = b is >= Arm and < Thigh ? ApeBody.InArm + b % 2 : b is >= Thigh and < Thumb ? ApeBody.InLeg + b % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly; }
-            if (p.Y < .19f || Bare(p) < dice * .9f + .05f) return; if (part >= ApeBody.InArm && part < ApeBody.InLeg && Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - Wrist, Along) > .01f) return;
-            float rub = Rubbed(p); if (rub > .25f + .8f * (dice * 29 % 1)) return; float length = BodyLength(p, part) * (.50f + 1.0f * Smooth(.25f, .75f, Cloud(p * 4.2f))) * (1 - .55f * rub) * (.60f + .75f * (dice * 13 % 1)) * (.45f + .55f * Smooth(.2f, 1, Bare(p))); Card(p, n, flow, .46f, length, .029f + .215f * length, BodyTone(p, n), part, dice, hold, hold, .25f, Math.Max(2, steps - 2), ApeBody.Light(body, p, n, .10f));
-        });
-
-        // ---- Short hair on the skull, the brow tufts and the beard
-        foreach (var (p, n, dice) in face.Scatter((int)(9000 * thick), 191))
-        {
-            var q = p - Head; float hairy = ApeFace.Hairy(q); if (hairy < .25f + .5f * dice || q.Y < -.20f && q.Z < -.05f && n.Y > .1f || ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float x = Abs(q.X); var hold = OnFace(q, head.At(p, .02f).Hold); float s = q.X < 0 ? -1 : 1;
-            float crown = Smooth(.02f, .12f, q.Y), chin = Smooth(-.20f, -.24f, q.Y) * Smooth(.02f, -.08f, q.Z);
-            var flow = Vector3.Normalize(new Vector3(s * (.25f + .9f * (1 - crown)), .35f * crown - .55f * (1 - crown) - 1.2f * chin, 1 - .8f * chin)); float edge = Smooth(.3f, 1, hairy), length = float.Lerp(.030f, .085f + .06f * (1 - crown) + .10f * chin, edge) * (.75f + .5f * (dice * 13 % 1));
-            Card(p, n, flow, .55f, length, .016f + .13f * length, .55f + .38f * edge + .2f * (At(p * 12) - .5f), ApeBody.InHead, dice, hold, hold, .30f + .3f * chin, Math.Max(2, steps - 2), .8f);
-        }
-
-        // ---- Down on the skin itself, shorter and thinner the further it grows into the face
-        foreach (var (p, n, dice) in face.Scatter((int)(fine > 1.5f ? 0 : 22000), 419))
-        {
-            var q = p - Head; if (q.Z > .03f || ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float x = Abs(q.X), far = ApeFace.Down(q); if (far < .06f + .94f * dice || far > .985f && ApeFace.Hairy(q) > .8f) continue;
-            // It lies away from the nose, and down along the cheeks.
-            float s = q.X < 0 ? -1 : 1; var flow = Vector3.Normalize(new Vector3(s * (.35f + 2.2f * x), Smooth(.05f, .12f, q.Y) - 1.1f * Smooth(.04f, -.08f, q.Y), .75f)); float length = float.Lerp(.007f, .046f, far * far) * (.7f + .6f * (dice * 13 % 1)); var hold = head.At(p, .02f).Hold;
-            Card(p + n * .004f, n, flow, .30f, length, .0050f + .17f * length, float.Lerp(.05f, .72f, Smooth(.35f, .95f, far)) + .16f * (At(p * 30) - .5f), ApeBody.InHead, dice * 7 % 1, OnFace(q, hold), OnFace(q, hold), .12f, 1, .95f);
-        }
-
-        // ---- The mane: from behind the cheeks over the crown, and from neck and shoulders down
-        var mane = new List<(Vector3 P, Vector3 N, float Dice, bool OnHead)>();
-        foreach (var (p, n, dice) in face.Scatter((int)(7600 * thick), 733)) { var q = p - Head; if (ApeBody.Inside(q, n) || Hollow(head, p, n)) continue; float ring = Smooth(-.070f, -.010f, q.Z + .09f * Smooth(.05f, .16f, q.Y)) * (.45f + .55f * Smooth(.16f, .02f, q.Z)); if (q.Y > -.17f && ring > dice) mane.Add((p, n, dice, true)); }
-        foreach (var (p, n, dice) in trunk.Scatter((int)(21000 * thick), 377))
-        {
-            // A cape over neck and shoulders, longer behind.
-            float edge = 1.69f - .11f * Smooth(.0f, .2f, p.Z) + .30f * Smooth(.26f, .52f, Abs(p.X)) + .16f * Smooth(-.12f, -.34f, p.Z) + .05f * (At(p * 8) - .5f); if (p.Y < edge || Abs(p.X) > .52f || head.Distance(p) < .01f || p.Y > Head.Y - .24f && p.Z < Head.Z + .06f) continue; mane.Add((p, n, dice, false));
-        }
-        foreach (var (p, n, dice, onHead) in mane)
-        {
-            var from = p - Top; float a = Atan2(p.X, p.Z - Top.Z - .02f), back = Smooth(2.4f, .6f, Abs(a)); var way = new Vector3(Sin(a) * .75f, -1, Cos(a) * .75f); float s = p.X < 0 ? -1 : 1;
-            if (onHead) { var q = p - Head; float up = Smooth(-.02f, .15f, q.Y); way = Vector3.Normalize(new Vector3(q.X * 3.2f, .30f * up - .62f * (1 - up), 1.35f)); }
-            float length = (onHead ? float.Lerp(.24f, .34f, dice * 17 % 1) : float.Lerp(.30f, .56f, back)) * (.70f + .45f * (dice * 13 % 1)); var root = onHead ? OnFace(p - Head, head.At(p, .03f).Hold) : body.At(p, .05f).Hold;
-            // The two nearest locks carry the tip.
-            float place = Math.Clamp(a / 2.55f, -1, 1) * ((ManeChains - 1) / 2f) + (ManeChains - 1) / 2f; int l = Math.Min((int)place, ManeChains - 2); float mix = place - l; var tip = onHead ? new Hold(Skull, .82f - .30f * Smooth(.02f, .12f, p.Z - Head.Z), Chest, .18f + .10f * Smooth(.02f, .12f, p.Z - Head.Z), Mane + l * 2, .20f * Smooth(.02f, .12f, p.Z - Head.Z) * (1 - mix), Mane + l * 2 + 2, .20f * Smooth(.02f, .12f, p.Z - Head.Z) * mix) : new Hold(Mane + l * 2 + 1, 1 - mix, Mane + l * 2 + 3, mix);
-            float shoulder = onHead ? 0 : Smooth(.20f, .36f, Abs(p.X)); Card(p, n, way, onHead ? .60f : .42f - .30f * shoulder, length, .040f + .055f * length, .80f - .30f * Smooth(.45f, .75f, Cloud(p * 6)) + .15f * (dice * 5 % 1) - (onHead ? 0 : .10f), onHead ? ApeBody.InHead : ApeBody.InChest, dice, root, tip, onHead ? .55f : .45f + .45f * shoulder, Math.Min(steps, 4), .45f + .55f * Cloud(p * 11), onHead ? null : ApeFinds.Tied(mix < .5f ? l : l + 1), fine > 1.5f || dice * 41 % 1 < .5f);
-        }
-
-        // The furthest cards of the mane are the ones that catch leaves.
-        foreach (var c in cards.Where(c => c.Points.Length > Math.Min(steps, 4) && c.Color.Y * 613 % 1 < .02f).OrderByDescending(c => c.Color.Y * 331 % 1).Take(46)) { int k = c.Points.Length * 3 / 5; var way = Vector3.Normalize(c.Points[k] - c.Points[k - 1]); var up = Vector3.Normalize(Vector3.Cross(c.Side, way)); resting.Add((c.Points[k] + up * .012f, up, way, Mix(c.Root, c.Tip, .5f), c.Color.Y)); }
-
-        // ---- One mesh of all cards. The long ones of the mane are bent across, so that they never vanish edge on.
-        foreach (var (points, side0, width, color, root, tip, kind, flat) in cards.OrderBy(c => c.Color.Y))
-        {
-            var flesh = regions[(int)color.Z]; int first = flesh.Vertices.Count, n = points.Length - 1; var side = side0; float left = kind / (float)Kinds + .004f, right = (kind + 1) / (float)Kinds - .004f; if (color.Y * 53 % 1 > .5f) (left, right) = (right, left);
+            var side = Vector3.Normalize(Vector3.Cross(way, normal)); var at = p - normal * .035f; int first = flesh.Vertices.Count; float along = 0;
             for (int k = 0; k <= n; k++)
             {
-                var way = Vector3.Normalize(points[Math.Min(k + 1, n)] - points[Math.Max(k - 1, 0)]); side = Vector3.Normalize(side - way * Vector3.Dot(side, way)); var up = Vector3.Cross(side, way); float t = k / (float)n, half = width * .5f * (.34f + 1.5f * t - 1.05f * t * t); var hold = Mix(root, tip, Smooth(.12f, .85f, t));
-                for (int c = -1; c <= 1; c += flat ? 2 : 1) flesh.Put(new(points[k] + side * c * half - up * (c * c * half * .38f), Vector3.Normalize(up + side * c * .55f), color with { W = t }, new(float.Lerp(left, right, c * .5f + .5f), t)), hold);
-                if (k == 0) continue; int across = flat ? 2 : 3; for (int c = 0; c < across - 1; c++) { uint a = (uint)(first + (k - 1) * across + c), b = a + 1, d = a + (uint)across, e = d + 1; flesh.Indices.AddRange([a, b, e, a, e, d]); }
+                float t = k / (float)n; var go = Vector3.Normalize(way + normal * lift * (1 - 1.1f * t) + side * sway * (t - .35f) + new Vector3(0, -fall * t * t, 0)); var s = Vector3.Normalize(side - go * Vector3.Dot(side, go)); var up = Vector3.Cross(s, go);
+                // Narrow at the root, broad before the middle, and then one long point.
+                float w = wide * .5f * (t < .42f ? .60f + .40f * Smooth(0, .42f, t) : Pow(Max(0, 1 - (t - .42f) / .58f), .90f)), high = w * .62f; var hold = Mix(root, tip, Smooth(.12f, .85f, t)); Vector3 left = at - s * w, right = at + s * w, ridge = at + up * high + s * w * (.30f * (dice - .5f)), under = at - up * high * .45f;
+                void Put(Vector3 q, Vector3 m, float more, float x) => flesh.Put(new(q, Vector3.Normalize(m), new(Math.Clamp(tone + more, .02f, .98f), dice, light, t), new(along, x + dice * 7)), hold);
+                Vector3 nl = up * .9f - s * .75f, nr = up * .9f + s * .75f; Put(left, nl, -.05f, -w); Put(ridge, nl, -.02f, 0); Put(ridge, nr, .06f, 0); Put(right, nr, .03f, w); Put(right, -up, -.18f, w); Put(under, -up, -.18f, 0); Put(left, -up, -.18f, -w);
+                if (k > 0) for (int c = 0; c < 6; c++) if (c is 0 or 2 or 4 or 5) { uint a = (uint)(first + (k - 1) * 7 + c), b = a + 1, d = a + 7, e = d + 1; flesh.Indices.AddRange([a, e, b]); flesh.Indices.AddRange([a, d, e]); }
+                at += go * length / n; along += length / n;
             }
+        }
+        void Lock(Vector3 p, Vector3 normal, Vector3 way, float length, float wide, float tone, int part, Hold root, Hold tip, float lift = .45f, float fall = .5f, bool pair = true, float open = .9f)
+        {
+            seed++; way = Vector3.Normalize(way); way = Vector3.Normalize(way - normal * Vector3.Dot(way, normal) * .8f); var side = Vector3.Normalize(Vector3.Cross(way, normal)); float l = length * (.88f + .26f * R(1)), sway = (R(2) - .5f) * .9f, dice = R(3), light = part + .02f + .88f * open;
+            // Three strands grow from one root. The middle one lies on top and is the longest, so that the end is ragged as of wet straw.
+            float t = tone + .10f * (R(4) - .5f), whole = fine > 3 || !pair ? 1 : .70f; Leafy(regions[part], rings, p, normal, way, lift, fall, sway, l, wide * whole, t, dice, light, root, tip); Leafy(shade, 3, p - normal * .012f, normal, way, lift, fall, sway, l * .94f, wide * .82f, 0, .5f, 0, root, tip);
+            if (pair && fine < 3) for (int k = 0; k < (fine > 1.5f ? 1 : 2); k++) { float s = k == 0 == R(5) > .5f ? 1 : -1; Leafy(regions[part], rings - 1, p + side * s * wide * .27f - normal * .010f, normal, Vector3.Normalize(way + side * s * (.10f + .12f * R(6 + k))), lift * (.8f + .4f * R(10 + k)), fall, sway * .5f + s * (.15f + .3f * R(12 + k)), l * (.66f + .26f * R(8 + k)), wide * (.44f + .12f * R(14 + k)), t - .06f - .10f * k, R(16 + k), light, root, tip); }
+        }
+
+        // ---- The cape: three rows over neck, shoulders and back, longest behind. The locks of the mane carry the tips.
+        (Vector3, Vector3) Trunk(Vector3 from, Vector3 out_, float far = 1.1f) { var p = body.Land(from + out_ * far, -out_, far); return (p, body.Normal(p)); }
+        (Hold Root, Hold Tip) Hung(Vector3 p, float a) { float place = Math.Clamp(a / 2.55f, -1, 1) * ((ManeChains - 1) / 2f) + (ManeChains - 1) / 2f; int l = Math.Min((int)place, ManeChains - 2); float mix = place - l; var root = body.At(p, .05f).Hold; float all = root.a + root.b + root.c + root.d, arm = (root.Of(Arm) + root.Of(Arm + 1)) / all;
+            // What grows on the arm goes up with it, or a raised arm would pull the lock into a wire.
+            return (root, Mix(new Hold(Mane + l * 2 + 1, 1 - mix, Mane + l * 2 + 3, mix), new Hold(p.X < 0 ? Arm : Arm + 1, 1), Smooth(.15f, .5f, arm))); }
+        foreach (var (count, lean, high, most, length, wide, tone, shift) in ((int, float, float, float, float, float, float, float)[])[(11, -.10f, -.14f, 2.30f, .58f, .27f, .58f, 0), (12, .32f, -.04f, 2.75f, .54f, .26f, .70f, .5f), (12, .72f, .04f, 2.90f, .48f, .23f, .82f, 0), (9, 1.05f, .10f, 2.95f, .44f, .21f, .92f, 0)])
+            for (int i = 0; i < count; i++)
+            {
+                float a = ((i + .5f + (R(9) - .5f) * .35f) / count * 2 - 1) * most, back = Smooth(2.4f, .5f, Abs(a)); var (s, c) = SinCos(a); var (e, f) = SinCos(lean); var (p, n) = Trunk(Top + V(0, high, .04f), V(s * f, e, c * f)); var (root, tip) = Hung(p, a);
+                Lock(p, n, V(s * .55f, -1, c * .55f), length * (.72f + .42f * back), wide * (.85f + .30f * back), tone - .10f * (1 - back) * R(10), ApeBody.InChest, root, tip, .26f, .45f);
+                if (fine < 3 && lean > 0 && Abs(a) < 1.9f && seed % 5 == 0) resting.Add((p + n * .085f + V(s * .05f, -.10f, c * .05f), n, V(0, -1, 0), Mix(root, tip, .5f), R(11)));
+            }
+
+        // ---- Head: a ruff around the face with the largest locks at the cheeks, a second one behind it, and a crest that lies back.
+        void Ruff(float round, float z, float length, float wide, float back, float tone, float drop = 0)
+        {
+            for (int side = 0; side < (round is 0 or 180 ? 1 : 2); side++)
+            {
+                float a = round * PI / 180 * (side == 0 ? -1 : 1); var out_ = V(Sin(a), Cos(a), 0); var p = head.Land(Head + V(0, 0, z) + out_ * .5f, -out_, .5f); var n = Vector3.Normalize(head.Normal(p) + out_ * .3f); var q = p - Head; var hold = OnFace(q, head.At(p, .03f).Hold); float far = Smooth(.02f, .14f, q.Z);
+                var tip = far > 0 ? new Hold(hold.A, hold.a * (1 - .45f * far) + .001f, Chest, .45f * far) : hold; if (far == 0) tip = hold; seed += side; Lock(p, n, out_ * (1 - back) + V(0, -drop, back), length * (side == 0 ? .94f : 1.05f), wide, tone, ApeBody.InHead, hold, tip, .55f, .25f + drop);
+            }
+        }
+        Ruff(180, -.10f, .30f, .17f, .10f, .90f, .8f); Ruff(152, -.06f, .30f, .15f, .30f, .82f, .5f); Ruff(127, -.03f, .36f, .17f, .42f, .90f, .35f); Ruff(101, -.02f, .43f, .19f, .45f, .97f, .20f); Ruff(74, -.02f, .33f, .15f, .55f, .86f); Ruff(48, -.035f, .30f, .15f, .66f, .92f); Ruff(21, -.045f, .30f, .14f, .74f, .84f);
+        Ruff(116, .07f, .46f, .20f, .60f, .70f, .55f); Ruff(84, .07f, .46f, .20f, .66f, .74f, .25f); Ruff(54, .06f, .46f, .20f, .74f, .80f, .05f); Ruff(20, .05f, .44f, .18f, .78f, .76f);
+        Ruff(96, .15f, .52f, .22f, .62f, .60f, .8f); Ruff(50, .16f, .54f, .22f, .70f, .66f, .6f); Ruff(0, .17f, .56f, .22f, .75f, .70f, .4f);
+        Ruff(0, -.100f, .30f, .14f, .42f, .97f, -.35f); Ruff(16, -.090f, .30f, .14f, .46f, .88f, -.30f); Ruff(32, -.075f, .30f, .14f, .50f, .94f, -.20f); Ruff(0, .00f, .40f, .14f, .66f, .97f); Ruff(0, .09f, .44f, .15f, .60f, .90f);
+        // Two white brows that stand up like horns.
+        for (int s = 0; s < 2; s++) { Vector3 M(float x, float y, float z) => Side(V(x, y, z), s); var hold = new Hold(Skull, 1); Lock(Head + M(.070f, .108f, -.150f), Vector3.Normalize(M(.1f, .5f, -.8f)), M(.80f, .80f, .10f), .21f, .066f, .98f, ApeBody.InHead, hold, hold, .5f, -.3f, false); Lock(Head + M(.108f, .100f, -.118f), Vector3.Normalize(M(.4f, .5f, -.7f)), M(1, .50f, .25f), .17f, .054f, .94f, ApeBody.InHead, hold, hold, .5f, -.2f, false); }
+
+        // ---- What is dark: the ridge of the back, a short tail, flanks and belly
+        (Vector3, Vector3, Hold) At(Vector3 from, Vector3 out_) { var (p, n) = Trunk(from, Vector3.Normalize(out_), .55f); return (p, n, body.At(p, .035f).Hold); }
+        void Dark(Vector3 from, Vector3 out_, Vector3 way, float length, float wide, float tone, float lift = .4f, float fall = .4f, int part = -1) { var (p, n, hold) = At(from, out_); Lock(p, n, way, length, wide, tone, part >= 0 ? part : Region(hold, p), hold, hold, lift, fall); }
+        foreach (var (y, x, l) in ((float, float, float)[])[(1.50f, .13f, .34f), (1.40f, 0, .36f), (1.27f, .15f, .32f), (1.16f, 0, .34f)]) for (int s = x == 0 ? 1 : 0; s < 2; s++) Dark(Side(V(x, y, .05f), s), Side(V(x * 1.2f, .25f, 1), s), Side(V(.12f, -1, .15f), s), l, .20f, .32f);
+        // A skirt of eleven hangs over hips and thighs, or the legs look like those of a man.
+        for (int i = 0; i < 11; i++) { float turn = (i + .5f) / 11 * Tau, far = .5f + .5f * Cos(turn); var o = V(Sin(turn), .10f, Cos(turn)); Dark(V(0, 1.10f - .04f * (i & 1), .10f), o, V(o.X * .45f, -1, o.Z * .45f), .38f + .06f * far, .30f - .06f * far, .14f + .10f * (i % 3) + .06f * far, .35f, .3f); }
+        Dark(V(0, 1.06f, .15f), V(0, .15f, 1), V(0, .25f, 1), .36f, .17f, .30f, .2f, 1.3f);
+        for (int s = 0; s < 2; s++)
+        {
+            Vector3 M(float x, float y, float z) => Side(V(x, y, z), s); Vector3 N(Vector3 v) => Side(v, s); int arm = ApeBody.InArm + s, leg = ApeBody.InLeg + s;
+            Dark(M(0, 1.36f, -.02f), M(1, 0, -.15f), M(.15f, -1, .05f), .34f, .17f, .20f); Dark(M(0, 1.24f, .02f), M(1, 0, .45f), M(.15f, -1, .15f), .32f, .17f, .16f); Dark(M(.10f, 1.10f, .0f), M(.9f, 0, -.7f), M(.2f, -1, -.1f), .28f, .14f, .22f);
+            // The cape runs out over each shoulder in four great locks.
+            foreach (var (o, w, l) in ((Vector3, Vector3, float)[])[(V(-.15f, 1, .25f), V(.9f, -.25f, .25f), .52f), (V(.0f, 1, -.55f), V(.75f, -.55f, -.35f), .48f), (V(.15f, .8f, .9f), V(.7f, -.7f, .45f), .50f), (V(.7f, 1, 0), V(.8f, -.9f, 0), .46f)]) { var (p, normal, hold) = At(N(Shoulder), N(o)); Lock(p, normal, N(w), l, .25f, .80f, ApeBody.InChest, hold, new(Arm + s, 1), .10f, 1.1f); }
+            // The arm: a cape of its own over the shoulder, a sheaf at the elbow that points back, and a cuff over the hand.
+            Vector3 b = Elbow, f = Vector3.Normalize(Fist - Elbow), u = Vector3.Normalize(Elbow - Shoulder);
+            Dark(N(Shoulder + u * .20f), M(1, .3f, -.35f), N(u), .36f, .19f, .18f, .4f, .4f, arm); Dark(N(Shoulder + u * .24f), M(1, .2f, .55f), N(u), .38f, .19f, .24f, .4f, .4f, arm); Dark(N(Shoulder + u * .42f), M(.9f, .4f, .1f), N(u), .36f, .17f, .30f, .4f, .4f, arm);
+            foreach (var (o, w, l, wide) in ((Vector3, Vector3, float, float)[])[(V(.55f, .3f, 1), V(.35f, -.10f, 1), .44f, .17f), (V(1, .3f, .35f), V(.95f, -.25f, .55f), .36f, .15f), (V(.1f, -.1f, 1), V(-.05f, -.45f, 1), .34f, .14f), (V(1, 0, -.3f), V(.9f, -.8f, .1f), .26f, .12f)]) Dark(N(b + f * .03f), N(o), N(w), l, wide, .30f, .55f, .55f, arm);
+            foreach (var (t, l) in ((float, float)[])[(.16f, .30f), (.30f, .27f), (.43f, .24f)]) { Dark(N(b + f * t), M(.8f, 0, .8f), N(f + V(.45f, 0, .55f)), l, .14f, .26f, .4f, .2f, arm); Dark(N(b + f * (t + .06f)), M(1, .1f, -.6f), N(f + V(.35f, 0, -.05f)), l, .13f, .18f, .35f, .2f, arm); }
+            for (int i = 0; i < 4; i++) { float turn = i * 1.6f + .3f, down = .10f + .13f * i; var o = V(Sin(turn), .05f, Cos(turn)); Dark(N(Vector3.Lerp(Hip, Knee, .55f + down * .5f)), N(o), N(Vector3.Normalize(Knee - Hip) + o * .25f), .30f, .17f, .12f + .07f * i, .35f, .3f, leg); }
+            foreach (float turn in (float[])[-1.9f, -.7f, .5f, 1.7f]) { var o = Across * Cos(turn) - Palm * Sin(turn); Dark(N(b + f * .52f), N(o), N(f + o * .30f), .21f, .12f, .34f, .3f, 0, arm); }
+            // The leg: three at the back of the thigh, and a spur at the heel.
+            var h = Hip; var k = Vector3.Normalize(Knee - Hip); var n = Vector3.Normalize(Ankle - Knee);
+            Dark(N(h + k * .20f), M(1, .1f, .5f), N(k + V(.15f, 0, .35f)), .32f, .17f, .20f, .4f, .4f, leg); Dark(N(h + k * .22f), M(.3f, 0, 1), N(k + V(0, -.3f, .7f)), .30f, .16f, .26f, .4f, .5f, leg); Dark(N(h + k * .34f), M(.8f, .3f, -.6f), N(k), .28f, .15f, .22f, .4f, .4f, leg);
+            Dark(N(Knee + n * .20f), M(.5f, .1f, 1), N(n + V(.1f, 0, .35f)), .30f, .14f, .24f, .45f, .3f, leg); Dark(N(Knee + n * .27f), M(1, .1f, .1f), N(n + V(.3f, 0, .1f)), .24f, .12f, .28f, .4f, .3f, leg); Dark(N(Knee + n * .27f), M(-.8f, .1f, .5f), N(n + V(-.2f, 0, .3f)), .22f, .11f, .20f, .4f, .3f, leg);
         }
         return regions;
     }
