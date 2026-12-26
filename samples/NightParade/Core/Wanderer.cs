@@ -394,7 +394,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         var way = new List<Vector3>(); while (best != (0, 0)) { way.Add(seen[best].At); best = seen[best].Before; } way.Reverse(); return way;
     }
     /// <summary>Along the roads, and over the grass only for the first and the last steps.</summary>
-    private static List<Vector3> Way(Vector3 from, Vector3 to)
+    internal static List<Vector3> Way(Vector3 from, Vector3 to)
     {
         var (at, next) = Roads.Value; int start = Enumerable.Range(0, at.Length).MinBy(i => Far(at[i], from)), end = Enumerable.Range(0, at.Length).MinBy(i => Far(at[i], to)); if (Far(from, to) < 60) return Gate(from, [to]);
         var far = Enumerable.Repeat(float.MaxValue, at.Length).ToArray(); var before = new int[at.Length]; var queue = new PriorityQueue<int, float>(); far[end] = 0; before[end] = -1; queue.Enqueue(end, 0);

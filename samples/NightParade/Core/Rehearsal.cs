@@ -43,6 +43,10 @@ public sealed partial class ProjectGame
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
         ("own:roof@13@own.roof=5", false, [20]),
+        ("morning:helm:mat@21.5", false, [20]),
+        ("morning:helm:both@8", false, [20]),
+        ("morning:broom:both@8", false, [20]),
+        ("morning:pail:both@8", false, [20]),
         ("at:-359.4,-292.5,-68@19.5@lantern.side=open", false, [20]),
         ("own:alcove@20@own.alcove=6,own.hearth=lit,own.roof=12,own.wood=in,own.post=in,hunt.ape=settled,own.has.ape=1", false, [40]),
         ("own:offer@11", false, [20]),
@@ -192,7 +196,7 @@ public sealed partial class ProjectGame
 
     private bool _ahead;
     /// <summary>True while the graphics card gets its programs. Every picture has some rain then: a program that knows weather also draws a dry day, and not the other way round.</summary>
-    internal bool Wetted => _ahead && _looks; private static bool _looks;
+    internal bool Wetted => _ahead && _looks; private static bool _looks; internal static bool Looking => _looks;
     private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
     // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
     private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;

@@ -134,7 +134,7 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     public (int Age, Vector3 At) Struck_ = (-999, default); public int FellAt { get; private set; } = -999;
 
     public bool Stands => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes);
-    public override bool Here => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes); public override bool Hostile => Stands;
+    public override Vector3 Ink => new(.22f, .56f, .30f); public override bool Here => Mood is not (Soldiers.Lies or Soldiers.Falls or Soldiers.Goes); public override bool Hostile => Stands;
     public override bool Open => Mood is Soldiers.Reels or Soldiers.Bitten or Soldiers.Rises || host.Loose;
     public override bool Dry => true; public override bool Bitten => Mood == Soldiers.Bitten; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);

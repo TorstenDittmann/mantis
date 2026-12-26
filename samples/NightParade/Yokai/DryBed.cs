@@ -154,7 +154,7 @@ internal static class DryBed
         Cut(0.35f, 0.203f, new(-.32f, .42f), new(.32f, .42f), new(.04f, .14f)); Cut(0.35f, 0.203f, new(.04f, .16f), new(.06f, -.34f), new(-.14f, -.44f)); Cut(0.35f, 0.203f, new(-.50f, .06f), new(.50f, .08f));
         m.At = was; m.Turned(Looks.Bowl, foot + new Vector3(.30f, .015f, -.30f), [new(.030f, 0), new(.034f, .008f), new(.060f, .030f), new(.072f, .052f), new(.068f, .052f), new(.052f, .026f), new(0, .014f)], new(.55f, .62f, .60f), 22); m.Turned(Looks.Water, foot + new Vector3(.30f, .052f, -.30f), [new(0, 0), new(.062f, 0), new(.062f, .003f), new(0, .003f)], null, 18);
         for (int i = 0; i < 9; i++) { float a = i * Tau / 9; var p = MillersDaughter.Mound + new Vector2(-1.15f, 1.28f) + new Vector2(Cos(a) * .42f, Sin(a) * .62f); m.Stone(Looks.Field, Land(p, .01f) - o, new Vector3(.17f, .12f, .15f) * (.7f + .6f * Dice(i + 200)), i, .5f, new(.66f, .64f, .58f), 12); }
-    }, 2.5f);
+    }, 2.5f) { Casts = 0b0011 };
 
     /// <summary>Somebody has put a paper wheel there, as one does for children. It turns when there is wind.</summary>
     private static readonly House Wheel = new("mill-wheel", (m, _, _) =>

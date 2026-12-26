@@ -71,6 +71,7 @@ internal abstract class Hunt
         new Great.TheLid(),
         new Pass.ColdWater(),
         new Coast.Lend(),
+        new Tale.Morning(0), new Tale.Morning(1), new Tale.Morning(2),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }

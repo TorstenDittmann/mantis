@@ -27,7 +27,7 @@ internal static partial class All
         DryStep, Net, Line, Cave,
         LongRoads,
         MillHouse,
-        Monastery,
+        Monastery, Morning,
         Listener,
         Orchard,
         Own,

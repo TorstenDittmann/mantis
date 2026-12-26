@@ -34,7 +34,7 @@ internal sealed class Spirit : Foe
     public Spirit(ProjectGame w, int seed) : base(3) { _w = w; _dice = new SeededRandom(seed, 21); Health = 100; }
 
     private HandLamp Yours => _w.Hunter.Lamp;
-    public override bool Here => Mood != SpiritMood.Gone;
+    public override Vector3 Ink => new(.94f, .42f, .06f); public override bool Here => Mood != SpiritMood.Gone;
     public override bool Hostile => Mood is not (SpiritMood.Gone or SpiritMood.Lead or SpiritMood.Wait or SpiritMood.Plead);
     public override bool Open => Mood is SpiritMood.Gutter or SpiritMood.Fallen or SpiritMood.Laugh || Mood == SpiritMood.Snap && Ticks > 64;
     public override bool Dry => true;
