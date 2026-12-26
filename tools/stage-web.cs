@@ -30,7 +30,7 @@ static void Stage(string source, string output)
     if (Path.Exists(output) || Link(output) || (output + Path.DirectorySeparatorChar).StartsWith(real + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         throw new InvalidDataException("Choose a new directory outside the export.");
     // Only include known public files from an export, even if the directory has other neighbors.
-    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "commands.js", "page.js",
+    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "textures.js", "commands.js", "page.js",
         "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
     var framework = Path.Combine(source, "_framework");
     if (Link(framework) || !File.Exists(Path.Combine(framework, "dotnet.js")))
@@ -61,7 +61,8 @@ static void Stage(string source, string output)
         throw new InvalidDataException("Unexpected Mantis entry page.");
     // Keep links, query strings and browser history at the root. ES module imports
     // resolve relative to their versioned parent, including the .NET boot manifest.
-    html = html.Replace("src=\"./main.js\"", $"src=\"./{prefix}/main.js\"").Replace("href=\"./style.css\"", $"href=\"./{prefix}/style.css\"");
+    html = html.Replace("src=\"./main.js\"", $"src=\"./{prefix}/main.js\"").Replace("href=\"./style.css\"", $"href=\"./{prefix}/style.css\"")
+        .Replace("rel=\"modulepreload\" href=\"./", $"rel=\"modulepreload\" href=\"./{prefix}/");
     var parent = Path.GetDirectoryName(output)!;
     Directory.CreateDirectory(parent);
     var staging = Path.Combine(parent, "." + Path.GetFileName(output) + "-" + Guid.NewGuid().ToString("N")[..8]);

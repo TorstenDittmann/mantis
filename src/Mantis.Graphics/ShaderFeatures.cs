@@ -37,7 +37,7 @@ public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
     private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false,
-        bool KeepsDepth = false)
+        bool KeepsDepth = false, CutDraw Cut = CutDraw.None)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -65,6 +65,7 @@ public partial class GpuHost
         if (variant.LayeredSun) names = names.Append("MovingSunShadows");
         if (variant.Lightmap) names = names.Append("Lightmap");
         if (variant.Dissolve) names = names.Append("Dissolve");
+        if (variant.Cut != CutDraw.None) names = names.Append($"Cut{variant.Cut}");
         if (variant.KeepsDepth) names = names.Append("DepthDrawnBefore");
         string kept = string.Join(" + ", names);
         return kept.Length == 0 ? "no features" : kept;
@@ -170,13 +171,14 @@ public partial class GpuHost
     // A program that leaves pixels out and writes depth is tested after it ran, at least on some graphics cards. Drawn
     // says that the prepass has the depth of this draw, so its copy only compares and hidden pixels cost no light.
     private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false,
-        UnusedFeatures keep = UnusedFeatures.None, bool drawn = false)
+        UnusedFeatures keep = UnusedFeatures.None, bool drawn = false, CutDraw cut = CutDraw.None)
     {
         var variant = (depth ? default : _variant) with
         {
             Lightmap = lightmap, Dissolve = dissolve, KeepsDepth = drawn && (dissolve || _pool.CutsOut.Contains(pipeline))
         };
-        variant = variant with { Unused = variant.Unused & ~keep };
+        variant = cut is CutDraw.Depth or CutDraw.BesideMotion ? CutVariant(cut) with { Lightmap = lightmap, Dissolve = dissolve }
+            : variant with { Unused = variant.Unused & ~keep, Cut = cut };
         if (variant == default) return pipeline;
         if (!_specializable.TryGetValue(pipeline, out var create))
             // Without its copy both levels would fill every pixel.

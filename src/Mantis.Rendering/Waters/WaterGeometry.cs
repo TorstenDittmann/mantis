@@ -16,11 +16,8 @@ public sealed partial class WaterGeometry
     // are never wider than a 48th of the distance, which the vertex program relies on.
     private const int Quads = 32;
     private const float Finest = 8, SplitRange = 1.5f;
-    private const float ChunkLength = 32;
     // The surface from below covers what the view through the water has drawn.
     private const int BelowOrder = -30, SeaOrder = -20, RiverOrder = -10;
-
-    private sealed record Stretch(Mesh Mesh, Vector3 Min, Vector3 Max);
 
     private static Vertex[]? _tile;
     private static readonly uint[]?[] TileIndices = new uint[16][];
@@ -143,13 +140,28 @@ public sealed partial class WaterGeometry
         var shading = Reuse(ref _shownRiver, Style(_river, Rivers, default, calm, _water.Bed));
         foreach (var stretch in _stretches)
         {
-            if (Vector3.Distance(Vector3.Clamp(eye, stretch.Min, stretch.Max), eye) > Distance
-                || !Geometry.Visible(stretch.Min, stretch.Max, scene.ViewProjection)) continue;
-            var mesh = new Mesh(stretch.Mesh.Vertices, stretch.Mesh.Indices) { Shading = shading };
-            scene.Batches.Add(_riverInstance.Bind(mesh, RenderPass.Transparent) with { Bounds = new(stretch.Min, stretch.Max) });
-            triangles += mesh.Indices.Length / 3;
+            if (!Shown(stretch.Whole)) continue;
+            // Ripples lift the vertices, which takes the fine grid.
+            if (!Rippled(stretch.Whole)) Add(stretch.Whole);
+            else
+                foreach (var chunk in stretch.Fine)
+                    if (Shown(chunk)) Add(chunk);
         }
         return triangles;
+
+        bool Shown(in Piece piece) => Vector3.Distance(Vector3.Clamp(eye, piece.Min, piece.Max), eye) <= Distance
+            && Geometry.Visible(piece.Min, piece.Max, scene.ViewProjection);
+
+        // The map holds the corner and the size of the ripples, and whether there are any.
+        bool Rippled(in Piece piece) => map.W > 0 && piece.Max.X > map.X && piece.Min.X < map.X + map.Z
+            && piece.Max.Z > map.Y && piece.Min.Z < map.Y + map.Z;
+
+        void Add(in Piece piece)
+        {
+            var mesh = new Mesh(piece.Mesh.Vertices, piece.Mesh.Indices) { Shading = shading };
+            scene.Batches.Add(_riverInstance.Bind(mesh, RenderPass.Transparent) with { Bounds = new(piece.Min, piece.Max) });
+            triangles += mesh.Indices.Length / 3;
+        }
     }
 
     /// <summary>
@@ -301,58 +313,6 @@ public sealed partial class WaterGeometry
         void Add(uint a, uint b, uint c)
         {
             if (a != b && b != c && a != c) indices.AddRange([a, b, c]);
-        }
-    }
-
-    // Rivers
-
-    private void Build(River river)
-    {
-        var path = river.Path;
-        int columns = Math.Clamp((int)MathF.Ceiling(2 * (river.HalfWidth + river.Margin) / .6f), 4, 64), chunks = Math.Max(1, (int)MathF.Round(path.Length / ChunkLength));
-        var rows = new List<(Vector2 Center, Vector2 Direction, float Height, float Slope, float Along, float Half)>();
-        for (int i = 0; i + 1 < path.Points.Count; i++)
-        {
-            TerrainPathPoint a = path.At(i), b = path.At(i + 1);
-            float start = river.HalfWidthAt(a), end = river.HalfWidthAt(b);
-            int steps = Math.Max(1, (int)MathF.Ceiling((b.Along - a.Along) / .8f));
-            for (int k = 0; k < steps + (i + 2 == path.Points.Count ? 1 : 0); k++)
-            {
-                float t = (float)k / steps;
-                var p = Vector3.Lerp(path.Points[i], path.Points[i + 1], t);
-                rows.Add((new(p.X, p.Z), Vector2.Normalize(Vector2.Lerp(a.Direction, b.Direction, t)), p.Y - river.Freeboard,
-                    float.Lerp(a.Slope, b.Slope, t), float.Lerp(a.Along, b.Along, t),
-                    (start == end ? start : float.Lerp(start, end, t)) + river.Margin));
-            }
-        }
-        for (int chunk = 0, first = 0; chunk < chunks && first < rows.Count - 1; chunk++)
-        {
-            int last = first + 1;
-            while (last < rows.Count - 1 && (chunk == chunks - 1 || rows[last].Along < (chunk + 1) * path.Length / chunks)) last++;
-            var vertices = new Vertex[(last - first + 1) * (columns + 1)];
-            var indices = new uint[(last - first) * columns * 6];
-            Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-            int v = 0, n = 0;
-            for (int row = first; row <= last; row++)
-            {
-                var (center, direction, height, slope, _, half) = rows[row];
-                var normal = Vector3.Normalize(new(direction.X * slope, 1, direction.Y * slope));
-                for (int column = 0; column <= columns; column++, v++)
-                {
-                    float side = half * (2f * column / columns - 1);
-                    var at = center + side * new Vector2(-direction.Y, direction.X);
-                    river.Sample(at.X, at.Y, out _, out var current, out float rough);
-                    var position = new Vector3(at.X, height, at.Y);
-                    vertices[v] = new(position, normal, new(current, rough, 1), default);
-                    (min, max) = (Vector3.Min(min, position), Vector3.Max(max, position));
-                    if (row == last || column == columns) continue;
-                    uint a = (uint)v, b = a + 1, c = a + (uint)columns + 1, d = c + 1;
-                    foreach (uint index in (ReadOnlySpan<uint>)[a, c, b, b, c, d]) indices[n++] = index;
-                }
-            }
-            float sway = _water.Ripples == null ? 0 : WaterRipples.Limit;
-            _stretches.Add(new(new(vertices, indices), min - new Vector3(0, sway, 0), max + new Vector3(0, sway, 0)));
-            first = last;
         }
     }
 

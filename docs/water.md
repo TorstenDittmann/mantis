@@ -183,6 +183,8 @@ Measured in .NET on a shared cloud Linux x64 vCPU:
 
 The sea draws tiles of 32 × 32 quads that double in size with distance. The cost on a physical GPU has not been measured.
 
+A river is drawn in stretches of about 320 units. They leave out the rows and columns of a fine grid that lie within 6 cm of the surface between their neighbors and where the current and the foam change evenly. A winding river of 3 km with rapids takes 10 draws and 18,000 triangles. With `Ripples`, stretches are 128 units long, and those that the active ripples touch use the whole fine grid.
+
 ## Limits
 
 - The surface is a height field. Waves do not curl over.
