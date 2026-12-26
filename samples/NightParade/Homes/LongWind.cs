@@ -240,7 +240,7 @@ internal static class LongWind
         // Grains of gravel, only around one's own feet. They grow as one comes closer, so that none jumps up.
         if (far < 40)
         {
-            const float cell = .26f, reach = 3.0f; var o = canvas.Eye - Home.At; var (sn, cs) = SinCos(Home.Turn); float ex = o.X * cs - o.Z * sn, ez = o.X * sn + o.Z * cs; int cx = (int)MathF.Floor(ex / cell), cz = (int)MathF.Floor(ez / cell), n_ = (int)(reach / cell); var grains = new List<Instance>(420);
+            const float cell = .26f, reach = 2.7f; var o = canvas.Eye - Home.At; var (sn, cs) = SinCos(Home.Turn); float ex = o.X * cs - o.Z * sn, ez = o.X * sn + o.Z * cs; int cx = (int)MathF.Floor(ex / cell), cz = (int)MathF.Floor(ez / cell), n_ = (int)(reach / cell); var grains = new List<Instance>(420);
             for (int i = -n_; i <= n_; i++) for (int j = -n_; j <= n_; j++) { int kx = cx + i, kz = cz + j, id = kx * 193 + kz * 7919; float x = (kx + Dice(id)) * cell, z = (kz + Dice(id + 1)) * cell, off = Sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez)), size = 1 - Smooth(reach * .6f, reach, off); if (size > .02f && LongYard.Lies(x, z) is { } at) grains.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(id % 63 * .1f) * Matrix4x4.CreateTranslation(at) * place, Vector4.One)); }
             LongYard.Grains.Many(canvas, [.. grains], "gravel");
         }
