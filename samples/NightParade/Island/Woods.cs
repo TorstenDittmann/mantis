@@ -118,7 +118,7 @@ internal sealed class Woods
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
         low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Blade.Marsh.Edge(p.X, p.Z) < .5f ? Blade.Marsh.Sedge(p.X, p.Z) : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
-            { Reach = 64, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
+            { Reach = 58, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
         // And on the hill over the hall of roots, which is no part of the ground.
         low.Add(new(new PlacedPlants(Pass.Roots.Grass()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 110, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Straw(p) });
 
@@ -136,6 +136,14 @@ internal sealed class Woods
             new FoliageLevel(0, Undergrowth.Sheaves(straw, broad, 0), Undergrowth.Rack(pole, 0)), new FoliageLevel(.03f, sheaves, Undergrowth.Rack(pole, 1))) { Reach = 480, Dense = 1, Shadow = sheaves, ShadowReach = 90 });
         trees.Add(new(new PlacedPlants([.. Fields.Stacks.Value.Select((p, i) => new PlacedPlant(p.X, p.Z) { Height = p.Y, Turn = i * .37f % 1, Scale = .9f + .05f * (i % 4), Tint = new Vector3(.43f, .315f, .155f) * (.85f + .07f * (i % 4)) })]),
             new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack)) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
+
+        // The hills: bushes in groups, and tussocks from where the grass ends.
+        var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
+        float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
+        trees.Add(new(new TerrainScatter(157, 2.3f, (p, slope) => Slopes.Bushes(p, slope) is > 0 and var much ? much * .62f * Hill(p, 3) : 0) { MinScale = .55f, MaxScale = 1.45f }, new FoliageLevel(0, Slopes.Bush(twig, broad, 0)), new FoliageLevel(.034f, Slopes.Bush(twig, broad, 2)))
+            { Reach = 380, Dense = .50f, Tilt = .2f, Sway = 1.4f * WindField.Reach(.07f, .03f, .012f, .10f, Gale), Shadow = Slopes.Bush(twig, broad, 2), ShadowReach = 45, Tint = static p => Slopes.Leaves(p) });
+        trees.Add(new(new TerrainScatter(159, 1.55f, (p, slope) => Slopes.Tussocks(p, slope) is > 0 and var much ? much * .60f * Hill(p, 1.6f) : 0) { MinScale = .6f, MaxScale = 1.35f }, new FoliageLevel(0, Slopes.Tussock(tuft, broad, 0)), new FoliageLevel(.026f, Slopes.Tussock(tuft, broad, 2)))
+            { Reach = 150, Dense = .45f, Tilt = .6f, Sway = 1.4f * WindField.Reach(.14f, .04f, .015f, .3f, Gale), Layers = Shades.Plants, Tint = static p => Slopes.Blades(p) });
 
         // The bamboo that listens: two stems, turned and stretched. Below them lies what they have let fall.
         var bend = new Vector4(.75f, .10f, .016f, .10f); var tall = new Vector4(14, 1.0f, 0, 0); var green = leaf.With("bend", bend).With("stem", tall);
@@ -245,7 +253,7 @@ internal sealed class Woods
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
         if (Exact.Far(p, Isle.Of("momiji").At) < 95 && Homes.Outskirts.Bare(p) < .25f) return 0;
-        foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
+        foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" or "ropeway" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
@@ -254,7 +262,7 @@ internal sealed class Woods
     {
         if (Hounds.Wary.Tended(p)) return 0;
         float off = Path(p.X, p.Z), verge = Smooth(.5f, 1.5f, off) * (1 - .92f * Smooth(3.5f, 8, off)); if (Valley.Near(p).Off < 70) return .55f * verge;
-        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(Max(verge, .85f * open * Smooth(1, 3, off)), .8f * Hounds.Wary.Glade(p) * Smooth(1, 3, off));
+        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(Max(verge, (TwoRoofs.Open(p) ? .8f : .85f * open) * Smooth(1, 3, off)), .8f * Hounds.Wary.Glade(p) * Smooth(1, 3, off));
     }
     /// <summary>Grass turns from green to straw in the red forest, and is fresh on the coast and in the spring valley.</summary>
     private static Vector3 Straw(ScatterPoint p)
@@ -287,7 +295,7 @@ internal sealed class Woods
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
-        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 4); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2);
+        if (Cost.Bare < 1) Trees.Append(scene, sudden ? 40 : 3); if (Cost.Bare < 2) Undergrowths.Append(scene, sudden ? 30 : 2);
         if (Terraces.Shown && Cost.Bare < 2) { if (_paddies == null || _grows != Terraces.Grows) (_paddies, _grows) = (_paddy(Terraces.Grows), Terraces.Grows); _paddies.Append(scene, sudden ? 30 : 2); }
         if (Graves.Blooms && Cost.Bare < 1) (_orchard ??= _cherries()).Append(scene, sudden ? 30 : 2);
         scene.Details = details; Cost.Tell(scene, _near, _all, land);

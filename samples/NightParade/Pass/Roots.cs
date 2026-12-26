@@ -37,6 +37,8 @@ internal static partial class Roots
     // ---------------------------------------------------------------- for the hunt
 
     /// <summary>The middle of the floor of the hall, the foot of the hollow in the north where she grows out of the wood, and the grave: its middle at the height of the floor.</summary>
+    /// <summary>The way down, from the mouth beside the road to the floor before the board.</summary>
+    internal static Vector3[] WayIn => [.. Enumerable.Range(0, (int)(Long / 2) + 1).Select(i => On(i * 2f)).Append(On(Long)).Select(m => In(m.X, 0, m.Y))];
     public static Vector3 Middle => In(0, 0, 0); public static Vector3 Hollow => In(0, .4f, -10.4f); public static Vector3 Grave => In(0, 0, 0);
     /// <summary>A point of the floor, from its middle. And where a root of the hunt comes out of the ground behind a gap, t from one pillar to the other.</summary>
     public static Vector3 Bed(float x, float z) => Low(x, z);
