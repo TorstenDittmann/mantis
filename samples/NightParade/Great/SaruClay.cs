@@ -49,12 +49,14 @@ internal static class SaruClay
         Rod(new(0, .0240f, -.0730f), new(0, -.0080f, -.0830f), .0075f, .0088f, .010f); Rod(new(0, -.0080f, -.0830f), new(0, -.0290f, -.1100f), .0088f, .0092f, .009f); Egg(.0085f, -.0330f, -.1110f, .0082f, .0064f, .0080f, .005f); Egg(0, -.0340f, -.1150f, .0050f, .0056f, .0060f, .004f);
         Egg(.0074f, -.0352f, -.1185f, .0026f, .0044f, .0070f, .0022f, turn: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -.75f), cut: true);
         // The holes of the eyes, with a rim on which the lids lie and two heavy bags.
-        Egg(.0250f, .0116f, -.0800f, .0132f, .0104f, .0150f, .008f, turn: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -.16f), cut: true);
-        for (int i = 0; i < 12; i++) { Vector3 R(int k) { var (sin, cos) = SinCos(k / 12f * Tau); return new Vector3(.0250f, .0120f, -.0640f) + new Vector3(cos * .0136f, sin * .0112f - .0004f, -.0074f + .0036f * Abs(cos) * (cos > 0 ? 1.6f : .3f)); } float r = .0030f + .0014f * Max(0, -Sin((i + .5f) / 12f * Tau)); Rod(R(i), R(i + 1), r, r, .005f); }
-        Rod(new(.0150f, -.0080f, -.0780f), new(.0420f, -.0040f, -.0660f), .0032f, .0032f, .007f); Rod(new(.0190f, -.0160f, -.0780f), new(.0430f, -.0140f, -.0680f), .0028f, .0030f, .007f);
+        Egg(.0260f, .0116f, -.0800f, .0180f, .0145f, .0160f, .008f, turn: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -.16f), cut: true);
+        for (int i = 0; i < 12; i++) { Vector3 R(int k) { var (sin, cos) = SinCos(k / 12f * Tau); return new Vector3(.0260f, .0120f, -.0640f) + new Vector3(cos * .0186f, sin * .0155f - .0004f, -.0074f + .0036f * Abs(cos) * (cos > 0 ? 1.6f : .3f)); } float r = .0030f + .0014f * Max(0, -Sin((i + .5f) / 12f * Tau)); Rod(R(i), R(i + 1), r, r, .005f); }
+        Rod(new(.0150f, -.0115f, -.0790f), new(.0440f, -.0080f, -.0660f), .0032f, .0032f, .007f); Rod(new(.0190f, -.0160f, -.0780f), new(.0430f, -.0140f, -.0680f), .0028f, .0030f, .007f);
         // The mouth stands a little open here. When the jaw comes up the lips meet.
-        Egg(0, -.0690f, -.0760f, .0300f, .0066f, .0440f, .003f, cut: true); Egg(0, -.0740f, -.0420f, .0310f, .0165f, .0300f, .004f, cut: true);
+        Egg(0, -.0690f, -.0760f, .0270f, .0050f, .0400f, .003f, cut: true); Egg(0, -.0740f, -.0440f, .0240f, .0145f, .0280f, .004f, cut: true);
         for (int i = 0; i < 7; i++) { Vector3 a = Mouth(i / 7f), b = Mouth((i + 1) / 7f), up = new(0, .0024f, .0010f), low = new(0, -.0044f, .0022f); float r = .0034f - .0010f * i / 7f, q = .0034f - .0010f * (i + 1) / 7f; Rod(a + up, b + up, r, q, .005f, flow: Down); Rod(a + low, b + low, r * 1.25f, q * 1.25f, .005f, S.Jaw, Down); }
+        // The web of skin in each corner of the mouth.
+        Egg(.0420f, -.0620f, -.0630f, .0110f, .0170f, .0190f, .006f, Down);
         // A broad lower jaw, a chin that goes back, and a pouch under it.
         Egg(0, -.0790f, -.0850f, .0330f, .0130f, .0240f, .008f, Down, S.Jaw); Egg(0, -.0900f, -.0700f, .0340f, .0170f, .0320f, .014f, Down, S.Jaw); Egg(0, -.1030f, -.0560f, .0260f, .0150f, .0260f, .016f, Down, S.Jaw); Rod(new(.0240f, -.0930f, -.0640f), new(.0620f, -.0460f, -.0020f), .0130f, .0140f, .018f, S.Jaw, Down);
         // A neck like a post.
