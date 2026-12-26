@@ -47,7 +47,7 @@ internal static class Wayside
     public static readonly Lazy<Pillar[]> Solids = new(() =>
     [
         .. Stones.Value.Select(s => new Pillar(s.At, .17f, .62f, Pillar.Post)), new(Ledge.Value, .34f, 1.9f, Pillar.Post), new(Bath.Value, .78f, .95f, Pillar.Post), new(Gold.Value, .8f * Grown, 12, Pillar.Post),
-        .. Finds.Solids(), .. Homes.Guidepost.Solids(), .. Hounds.Kihachi.Solids(), .. Hounds.Mail.Solids(), .. Hounds.Loot.Solids(), .. Hounds.Fort.Solids(), .. Hounds.Monkeys.Solids(), .. Handrail.Solids(), .. Posts.Value.Select(p => new Pillar(p, .06f, 2.3f, Pillar.Post)), .. ((int[])[-1, 1]).SelectMany(x => ((int[])[-1, 1]).Select(z => new Pillar(Ground.On(Tower.Value + new Vector3(x * 1.45f, 0, z * 1.45f)), .16f, 8, Pillar.Post)))
+        .. Finds.Solids(), .. Homes.Guidepost.Solids(), .. Hounds.Kihachi.Solids(), .. Hounds.Mail.Solids(), .. Hounds.Loot.Solids(), .. Hounds.Fort.Solids(), .. Hounds.Backchat.Solids(), .. Hounds.Monkeys.Solids(), .. Handrail.Solids(), .. Posts.Value.Select(p => new Pillar(p, .06f, 2.3f, Pillar.Post)), .. ((int[])[-1, 1]).SelectMany(x => ((int[])[-1, 1]).Select(z => new Pillar(Ground.On(Tower.Value + new Vector3(x * 1.45f, 0, z * 1.45f)), .16f, 8, Pillar.Post)))
     ]);
 
     /// <summary>Where no wild tree may stand: around each of them, and in the line of sight between the ridge and the light.</summary>
