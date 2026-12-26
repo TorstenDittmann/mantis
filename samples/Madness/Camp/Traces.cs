@@ -164,13 +164,14 @@ internal sealed class Traces : Place
             yield return i / 7f;
         }
     }
-    private float _was = -1; private (Finish, Mesh)[] _sheet = [];
+    private float _was = -1; private (Finish, Mesh)[] _sheet = []; private static float[] _hangs = [];
     // The sheet over them. Somebody takes it by its near edge and turns it back.
     private (Finish, Mesh)[] Sheet(float lift)
     {
         if (_was == lift) return _sheet; _was = lift; float Under(float x, float z) { float high = 0; for (int i = 0; i < 7; i++) { var (at, half, tall) = Parcel(i); float far = (z - at) / (.086f - i * .004f), side = x / (half + .015f); high = MathF.Max(high, (tall + .004f) * MathF.Sqrt(MathF.Max(0, 1 - far * far)) * MathF.Sqrt(MathF.Max(0, 1 - side * side * side * side))); } return high; }
-        // Cloth hangs between what holds it up.
-        float Cloth(float x, float z) { float all = 0; for (int i = -4; i <= 4; i++) all = MathF.Max(all, Under(x, z + i * .022f) - .0045f * i * i); return all; }
+        // Cloth hangs between what holds it up. Where it hangs is worked out once, because every step of the fold asks for all of it again.
+        const int wide = 192, deep = 300; const float step = .006f; if (_hangs.Length == 0) { var all = new float[wide * deep]; for (int k = 0; k < deep; k++) for (int j = 0; j < wide; j++) for (int i = -4; i <= 4; i++) all[k * wide + j] = MathF.Max(all[k * wide + j], Under((j - wide / 2) * step, k * step - 1.27f + i * .022f) - .0045f * i * i); _hangs = all; }
+        float Cloth(float x, float z) { float a = Math.Clamp(x / step + wide / 2, 0, wide - 1.001f), b = Math.Clamp((z + 1.27f) / step, 0, deep - 1.001f); int j = (int)a, k = (int)b * wide + j; a -= j; b -= (int)b; return float.Lerp(float.Lerp(_hangs[k], _hangs[k + 1], a), float.Lerp(_hangs[k + wide], _hangs[k + wide + 1], a), b); }
         const float near = .50f; float fold = near - lift * .80f; var on = On(Table); _sheet = new Maker().Sheet(Finish.Tarp, (u, v) =>
         {
             // Beyond the fold the cloth goes on in the other direction, around a loose bend.

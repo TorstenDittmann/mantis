@@ -166,6 +166,8 @@ internal sealed class CampGround : Place
         foreach (var wall in WallPlan.All) { _blocks[wall.Name] = Blocks(wall); yield return done += .02f; } _loads = [.. _blocks[WallPlan.All[0].Name].Select(b => b.Mesh)];
         var drums = Drum().Done(_after); _standing.Add("drums", drums, [.. Stacks().Where(s => s.Thing == "drum").Select(s => new Instance(Matrix4x4.CreateRotationY(s.Turn) * Matrix4x4.CreateTranslation(On(s.At)), Vector4.One))]); yield return done += .01f;
         var stores = new Maker(); int number = 0; foreach (var (thing, at, half, turn) in Stacks()) if (thing != "drum") { stores.Join(Wares.Of(thing, half, ++number * 13), Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(On(at))); yield return done += .003f; } _standing.Add("stores", stores, _after); yield return done += .01f;
+        // What only shows in the middle of the night must not be made then.
+        if (!_after) { _boot ??= Relics.Boot().Done(false, inside: true); yield return done += .01f; _flap ??= Flap(); yield return done += .01f; _saw ??= Relics.SnowSaw().Done(false); yield return done += .01f; }
         foreach (float part in Furnish()) yield return .82f + part * .1f; _standing.Add("poles", Signs(), _after); yield return .93f; for (int i = 0; i < 4; i++) foreach (float part in MantisProject.Planes.Ready(Looks(i))) yield return .93f + (i + part) * .017f;
     }
     private Mesh Wall(TentPlan tent, string name, bool torn)

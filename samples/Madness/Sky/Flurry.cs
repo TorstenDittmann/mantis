@@ -24,6 +24,9 @@ internal sealed class Flurry
         _stream = Stock.Core.Surface("sky_stream").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, DepthTest = false, Cull = MaterialCull.Front, Fog = false, Order = -5 }).With("heights", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
     }
 
+    /// <summary>One batch of each kind, for <see cref="Heaven.Every"/>.</summary>
+    public void Every(Scene scene) { foreach (var look in (ShaderMaterial[])[_flake, _stream]) scene.Batches.Add(new(new Mesh(_vertices[..4], _indices[..6]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent }); }
+
     /// <param name="gone">How far the wind has carried the air, in metres.</param>
     /// <param name="shine">How much brighter a flake is than snow, against what the smoothing over several pictures takes from it.</param>
     /// <param name="amount">How many of the flakes fly, from 0 to 1.</param>

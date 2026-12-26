@@ -116,7 +116,16 @@ internal static class Wardrobe
     private static readonly ConcurrentDictionary<string, WeakReference<SkinPart>> Cloths = [], Furs = [];
     // A man's models live as long as somebody shows them, and go with him.
     private static readonly ConcurrentDictionary<(string Id, int Hairs), WeakReference<SkinnedModel>> Heads = []; private const int Self = -1;
-    private static T? Kept<Key, T>(ConcurrentDictionary<Key, WeakReference<T>> all, Key key) where Key : notnull where T : class => all.TryGetValue(key, out var weak) && weak.TryGetTarget(out var one) ? one : null;
+    private static T? Kept<Key, T>(ConcurrentDictionary<Key, WeakReference<T>> all, Key key) where Key : notnull where T : class => all.TryGetValue(key, out var weak) && weak.TryGetTarget(out var one) ? Stay(one, key is ValueTuple<string, int> { Item2: 0 or 1 }) : null;
+    // But what a chapter has shown once stays until the next one, or the look ahead behind its page would sew for nothing. One man with all his hairs is a hundred megabytes, so of those whom nobody saw ahead only the last few stay.
+    private static readonly ConcurrentDictionary<object, byte> Stays = []; private static readonly List<object> Closely = []; private const int Few = 4;
+    /// <summary>Is somebody looking ahead behind the page?</summary>
+    public static bool Early { get; set; }
+    private static T Stay<T>(T one, bool close) where T : class
+    {
+        if (MantisProject.Work.Light) return one; if (!close || Early) { Stays.TryAdd(one, 0); return one; } if (Stays.ContainsKey(one)) return one;
+        lock (Closely) if (Closely.Count == 0 || Closely[^1] != (object)one) { Closely.Remove(one); Closely.Add(one); if (Closely.Count > Few) Closely.RemoveAt(0); } return one;
+    }
 
     /// <summary>The bones and every shape of a face or a rucksack, on a single triangle. It is enough to move a man who is not seen from near.</summary>
     public static readonly SkinnedModel Sketch = new([new SkinPart("sketch", new Mesh(new Vertex[3], [0, 1, 2]), [0], [Matrix4x4.Identity], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), 3)], [.. Stock.Core.Rig("people_head_shapes").Morphs.Concat(["swing", "heave", "kick"]).Select(n => new MorphTarget(n, new Vector3[3], new Vector3[3]))])], Rest, []);
@@ -201,7 +210,7 @@ internal static class Wardrobe
             }
             if (keep.Count > 0) parts.Add(new(part.Name, new Mesh([.. made], [.. keep]) { Shading = part.Mesh.Shading }, [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. weigh]));
         }
-        var whole = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, Self)] = new(whole); return whole;
+        var whole = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, Self)] = new(whole); return Stay(whole, false);
         // The hem is turned in and up. Nobody sees that from above, but a thigh pushes it through the cloth in front of it as a black hole.
         static bool Lining(in Vertex a, in Vertex b, in Vertex c) { var n = Vector3.Cross(b.Position - a.Position, c.Position - a.Position); return a is { Color.W: < .125f, Position.Y: > .68f and < .76f } && MathF.Max(a.Position.Y, MathF.Max(b.Position.Y, c.Position.Y)) > .70f && n.X * a.Position.X + n.Z * a.Position.Z < 0; }
         // The fold in the middle of his coat stands five centimetres off it. From the side that is cloth, but from above it is a stiff ridge between his knees that his torch burns white.
@@ -230,7 +239,7 @@ internal static class Wardrobe
     private static SkinPart Cloth(Outfit man, int level)
     {
         string[] pieces = Pieces(man); string key = $"{level}:{string.Join('+', pieces)}"; if (Kept(Cloths, key) is { } known) return known;
-        var made = Pockets(Join("cloth", [.. pieces.Select(p => (man.Head == "table" ? Table(level) : Levels[level], p))])); Cloths[key] = new(made); return made;
+        var made = Pockets(Join("cloth", [.. pieces.Select(p => (man.Head == "table" ? Table(level) : Levels[level], p))])); Cloths[key] = new(made); return Stay(made, false);
     }
     // The pockets came out of Blender inside out, so they were black. They are the small loose pieces on the front of the coat that look into it.
     private static SkinPart Pockets(SkinPart part)
@@ -278,7 +287,7 @@ internal static class Wardrobe
             for (int k = 0; k <= joints; k++) { float t = k / (float)joints; points[k] = root.Position - n * .002f + way * (length * t) + (lean * (.30f + .5f * wave) + down * (ruff ? .22f : .30f) - n * .30f + stray * .10f) * (length * t * t); }
             strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, 0, ruff ? 1 : .35f), Tip = new(r, rime, ruff ? 1 : .35f) }); of.Add(at);
         }
-        yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); if (!own) Furs[key] = new(made); to.Add(made); yield return 0;
+        yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); if (!own) Furs[key] = new(Stay(made, false)); to.Add(made); yield return 0;
     }
     private static float Part(float x) => x - Floor(x);
     private static float Noise(Vector3 p) { float x = Sin(p.X * 1.7f + 1.3f * Sin(p.Y * 1.1f)) + Sin(p.Y * 1.9f + 1.7f * Sin(p.Z * .9f)) + Sin(p.Z * 1.6f + 1.5f * Sin(p.X * 1.2f)); return .5f + x / 6; }
@@ -500,7 +509,7 @@ internal static class Wardrobe
     public static IEnumerable<float> Load(World world)
     {
         // Who begins the same chapter once more, after a fall or from the title, finds the men dressed.
-        if (_for != world.Chapter.Number) (_for, _dressed) = (world.Chapter.Number, []); string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
+        if (_for != world.Chapter.Number) { (_for, _dressed) = (world.Chapter.Number, []); Stays.Clear(); lock (Closely) Closely.Clear(); } string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
         var all = men.SelectMany(m => new[] { (Man: m, Level: 2), (Man: m, Level: 3) }).Append((Man: self, Level: Self)).Where(m => m.Man != "elder").ToArray(); var made = new SkinnedModel[all.Length];
         if (!MantisProject.Work.Alone) foreach (float done in MantisProject.Work.Steps(all, m => m.Level == Self ? Below(m.Man) : Cut(m.Man, m.Level), made)) yield return done;
         else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; if (Kept(Heads, (id, level)) is { } known) { made[i] = known; continue; } while (!Here(id)) yield return (float)i / all.Length; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
@@ -520,7 +529,7 @@ internal static class Wardrobe
     private static readonly List<Order> Making = [];
     private static SkinnedModel Done(string id, int hairs, List<SkinPart> parts)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; var made = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, hairs)] = new(made);
+        if (Kept(Heads, (id, hairs)) is { } known) return known; var made = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, hairs)] = new(made); Stay(made, hairs is 0 or 1);
         if (Environment.GetEnvironmentVariable("MAD_CUT") != null) foreach (var q in parts) Console.Error.WriteLine($"CUT {id} {hairs} {q.Name} {q.Mesh.IndexCount / 3} triangles, {q.Mesh.VertexCount} x {q.Morphs.Count}: {string.Join(" ", q.Morphs)}"); return made;
     }
 
