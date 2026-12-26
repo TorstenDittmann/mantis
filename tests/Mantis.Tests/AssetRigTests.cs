@@ -332,6 +332,27 @@ public class AssetRigTests
         Assert.Equal(image.Pixels, Assert.Single(scene.Primitives).Mesh.Maps!.BaseColor!.Image.Pixels);
     }
 
+    // three.js aligns an image to four bytes and counts the zeros as part of it.
+    [Theory]
+    [InlineData(new byte[] { 0 }, true)]
+    [InlineData(new byte[] { 0, 0, 0 }, true)]
+    [InlineData(new byte[] { 0, 0, 0, 0 }, false)]
+    [InlineData(new byte[] { 0, 1 }, false)]
+    public void AnEmbeddedPngMayEndInUpToThreeZeroBytes(byte[] padding, bool read)
+    {
+        byte[] picture = [.. Png, .. padding];
+        using var glb = Model(textured: true, picture: picture);
+        var rig = Assets.ReadRig(glb);
+        Assert.Equal(read, rig.Mesh.Maps?.BaseColor != null);
+        Assert.Equal(read, rig.Diagnostics.Count == 0);
+        // Preparation reads the same files.
+        byte[] source = Encoding.UTF8.GetBytes($$$"""{"asset":{"version":"2.0"},"images":[{"mimeType":"image/png","bufferView":0}],"bufferViews":[{"buffer":0,"byteLength":{{{picture.Length}}}}],"buffers":[{"byteLength":{{{picture.Length}}},"uri":"data:application/octet-stream;base64,{{{Convert.ToBase64String(picture)}}}"}]}""");
+        var error = Record.Exception(() => Cli.GltfPack.Pack("x.gltf", _ => source));
+        Assert.Equal(read, error == null);
+        // A file of its own has no reason for padding.
+        Assert.Throws<InvalidDataException>(() => Assets.ReadPng(new MemoryStream(picture)));
+    }
+
     [Fact]
     public void UnreadableTexturesAreSkippedWithADiagnostic()
     {

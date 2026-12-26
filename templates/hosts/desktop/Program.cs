@@ -14,6 +14,7 @@ using ProjectGame = MantisProject.ProjectGame;
 CrashReporter? crashes = null;
 try
 {
+    HostConsole.UseUtf8();
     if (args.Length == 0) args = ["play"];
     if (args[0] == "playtest")
     {

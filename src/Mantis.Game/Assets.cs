@@ -297,7 +297,14 @@ public sealed partial class Assets
         // Callers of Load(manifest, open) answer every path, so that form loads one set without groups.
         using (var rules = source is CallbackSource ? null : source.Open(AssetGroups.FileName)) groups = AssetGroups.Read(rules);
         var assets = new Assets(source, manifest, groups, null, AssetGroups.Core);
-        assets.Read(null, default);
+        try { assets.Read(null, default); }
+        catch (InvalidDataException core) when (assets._broken && !source.Remote && !OperatingSystem.IsBrowser())
+        {
+            // Name what is wrong in the groups too. A browser cannot wait for them.
+            try { assets.LoadAllGroups(); }
+            catch (InvalidDataException groupFailures) { throw Failed([core.Message, groupFailures.Message]); }
+            throw;
+        }
         return assets;
     }
 
@@ -347,13 +354,24 @@ public sealed partial class Assets
     {
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Assets/manifest.json must contain an object.");
+        // One broken asset does not hide the next one. References between assets wait until every file has loaded.
+        var failures = new List<string>();
         string? atlasPath = null;
+        bool noAtlas = false;
         if (root.TryGetProperty("atlas", out var texture) && Mine(texture))
         {
-            atlasPath = PathFor(texture, "atlas", ".png");
-            Atlas = Decode("atlas", atlasPath, open, ReadPng);
-            _metadata.Add(new("atlas", "atlas", atlasPath, Width: Atlas.Width, Height: Atlas.Height));
-            decoded?.Invoke(atlasPath);
+            try
+            {
+                atlasPath = PathFor(texture, "atlas", ".png");
+                Atlas = Decode("atlas", atlasPath, open, ReadPng);
+                _metadata.Add(new("atlas", "atlas", atlasPath, Width: Atlas.Width, Height: Atlas.Height));
+                decoded?.Invoke(atlasPath);
+            }
+            catch (InvalidDataException e)
+            {
+                failures.Add(e.Message);
+                noAtlas = true;
+            }
         }
 
         var rigFiles = new Dictionary<string, RigFile>(StringComparer.Ordinal);
@@ -409,213 +427,234 @@ public sealed partial class Assets
                     }))
                     continue;
                 token.ThrowIfCancellationRequested();
+                // The sprites of a broken atlas have nothing wrong themselves.
+                if (noAtlas && section.Name == "sprites") continue;
 
-                switch (section.Name)
+                var limits = (sceneBudget.Limits, rigBudget.Limits);
+                try
                 {
-                    case "scenes":
-                        string scenePath = PathFor(value, id, ".glb");
-                        if (!sceneFiles.TryGetValue(scenePath, out var model))
-                        {
-                            // Prepared textures sit beside the GLB and are shared by every scene that names them.
-                            string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
-                            sceneBudget.Open = name => open(folder + name);
-                            sceneBudget.Part = name => (at, bytes) => _source.ReadPart(folder + name, at, bytes);
-                            sceneBudget.Used.Clear();
-                            model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
-                            sceneFiles.Add(scenePath, model);
-                            foreach (var used in sceneBudget.Used)
-                                _sceneImages.TryAdd(folder + used.Name, sceneBudget.Textures[used].Image);
-                            sceneTextures.Add(scenePath, Infos(folder, sceneBudget));
-                        }
-                        _scenes.Add(id, model);
-                        foreach (var part in model.Primitives)
-                            part.Mesh.Describe(new(id, part.MeshName, part.MaterialName));
-                        var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
-                        _metadata.Add(new("scene", id, scenePath,
-                            Vertices: unique.Sum(m => m.VertexCount),
-                            Triangles: unique.Sum(m => m.IndexCount / 3))
-                        {
-                            Nodes = model.Nodes.Count(n => n.Active), Primitives = model.Primitives.Count,
-                            Materials = model.Primitives.Select(p => p.MaterialIndex).Distinct().Count(),
-                            // Cap names in CLI and MCP responses. Counts above cover the complete scene.
-                            NodeNames = model.Nodes.Where(n => n.Active).Select(n => n.Name).Take(128).ToArray(),
-                            MaterialNames = model.Primitives.DistinctBy(p => p.MaterialIndex)
-                                .Select(p => p.MaterialName).Take(128).ToArray(),
-                            Diagnostics = model.Diagnostics,
-                            Textures = sceneTextures[scenePath].Length == 0 ? null : sceneTextures[scenePath]
-                        });
-                        break;
-                    case "scans":
-                        AddScan(id, value, open, sceneBudget, scanFiles);
-                        break;
-                    case "splats":
-                        AddSplats(id, value, open, splatFiles);
-                        break;
-                    case "environments":
-                        string mapPath = PathFor(value, id, ".mibl");
-                        if (!environmentFiles.TryGetValue(mapPath, out var map))
-                        {
-                            map = Decode(id, mapPath, open, EnvironmentMap.Load);
-                            environmentFiles.Add(mapPath, map);
-                        }
-                        _environments.Add(id, map);
-                        _metadata.Add(new("environment", id, mapPath, Width: map.Width, Height: map.Height));
-                        break;
-                    case "surfaces":
-                        string surfacePath = PathFor(value, id, ".surface");
-                        if (!surfaceFiles.TryGetValue(surfacePath, out var shader))
-                        {
-                            shader = Decode(id, surfacePath, open, SurfaceShader.Load);
-                            surfaceFiles.Add(surfacePath, shader);
-                        }
-                        _surfaces.Add(id, shader);
-                        _metadata.Add(new("surface", id, surfacePath) { Parameters = [.. shader.Parameters] });
-                        break;
-                    case "screens":
-                        string screenPath = PathFor(value, id, ".screen");
-                        if (!screenFiles.TryGetValue(screenPath, out var screen))
-                        {
-                            screen = Decode(id, screenPath, open, ScreenShader.Load);
-                            screenFiles.Add(screenPath, screen);
-                        }
-                        _screens.Add(id, screen);
-                        _metadata.Add(new("screen", id, screenPath) { Parameters = [.. screen.Parameters] });
-                        break;
-                    case "resolves":
-                        string resolvePath = PathFor(value, id, ".resolve");
-                        if (!resolveFiles.TryGetValue(resolvePath, out var resolve))
-                        {
-                            resolve = Decode(id, resolvePath, open, ResolveShader.Load);
-                            resolveFiles.Add(resolvePath, resolve);
-                        }
-                        _resolves.Add(id, resolve);
-                        _metadata.Add(new("resolve", id, resolvePath) { Parameters = [.. resolve.Parameters] });
-                        break;
-                    case "sounds":
-                        AddSound(id, value, open, soundFiles);
-                        break;
-                    case "particles":
-                        string effectPath = PathFor(value, id, ".json");
-                        var effect = Decode(id, effectPath, open, ParticleEffect.Load);
-                        _particles.Add(id, effect);
-                        _metadata.Add(new("particles", id, effectPath));
-                        break;
-                    case "fonts":
-                        string fontPath = PathFor(value, id, ".ttf", ".otf", ".woff", ".woff2");
-                        var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
-                        _fonts.Add(id, font);
-                        _metadata.Add(new("font", id, fontPath));
-                        break;
-                    case "sheets":
-                        AddSheet(id, value, open, sheetFiles);
-                        break;
-                    case "maps":
-                        AddMap(id, value, open);
-                        break;
-                    case "texts":
-                        string textPath = PathFor(value, id, ".json");
-                        textTables.Add(Decode(id, textPath, open, stream => TextTable.Load(id, stream)));
-                        _metadata.Add(new("texts", id, textPath));
-                        break;
-                    case "dialogues":
-                        string talkPath = PathFor(value, id, ".json");
-                        _dialogues.Add(id, Decode(id, talkPath, open, Core.Dialogue.Load));
-                        _metadata.Add(new("dialogue", id, talkPath));
-                        break;
-                    case "captions":
-                        string captionPath = PathFor(value, id, ".vtt", ".srt");
-                        _captions.Add(id, Decode(id, captionPath, open, Rendering.Captions.Load));
-                        _metadata.Add(new("captions", id, captionPath));
-                        break;
-                    case "prefabs":
-                        if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
-                        string source = PathFor(value, id, ".json");
-                        prefabs.Add(id, source);
-                        _metadata.Add(new("prefab", id, source));
-                        break;
-                    case "meshes":
-                        if (value.ValueKind == JsonValueKind.Object)
-                        {
-                            AddStreamed(id, value, open, streamedFiles);
-                            break;
-                        }
-                        string path = PathFor(value, id, ".obj", ".glb", ".vox", ".mlod");
-                        MeshDetailSet? details = null;
-                        Mesh? mesh;
-                        if (path.EndsWith(".mlod", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (!detailFiles.TryGetValue(path, out details))
+                    switch (section.Name)
+                    {
+                        case "scenes":
+                            string scenePath = PathFor(value, id, ".glb");
+                            if (!sceneFiles.TryGetValue(scenePath, out var model))
                             {
-                                details = Decode(id, path, open, s => MeshDetailSet.Read(s, detailBudget));
-                                detailBudget -= details.EncodedSize;
-                                detailFiles.Add(path, details);
+                                // Prepared textures sit beside the GLB and are shared by every scene that names them.
+                                string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
+                                sceneBudget.Open = name => open(folder + name);
+                                sceneBudget.Part = name => (at, bytes) => _source.ReadPart(folder + name, at, bytes);
+                                sceneBudget.Used.Clear();
+                                model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
+                                sceneFiles.Add(scenePath, model);
+                                foreach (var used in sceneBudget.Used)
+                                    _sceneImages.TryAdd(folder + used.Name, sceneBudget.Textures[used].Image);
+                                sceneTextures.Add(scenePath, Infos(folder, sceneBudget));
                             }
-                            _details.Add(id, details);
-                            mesh = details.Levels[0].Mesh;
-                        }
-                        else if (!meshFiles.TryGetValue(path, out mesh))
-                        {
-                            mesh = Path.GetExtension(path).ToLowerInvariant() switch
+                            _scenes.Add(id, model);
+                            foreach (var part in model.Primitives)
+                                part.Mesh.Describe(new(id, part.MeshName, part.MaterialName));
+                            var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
+                            _metadata.Add(new("scene", id, scenePath,
+                                Vertices: unique.Sum(m => m.VertexCount),
+                                Triangles: unique.Sum(m => m.IndexCount / 3))
                             {
-                                ".glb" => Decode(id, path, open, ReadGlb),
-                                ".vox" => Decode(id, path, open, ReadVox),
-                                _ => Decode(id, path, open, ReadObj)
-                            };
-                            meshFiles.Add(path, mesh);
-                        }
-                        _models.Add(id, mesh);
-                        if (details != null)
-                            foreach (var level in details.Levels) level.Mesh.Describe(new(id));
-                        else mesh.Describe(new(id));
-                        _metadata.Add(new("mesh", id, path, Vertices: mesh.VertexCount, Triangles: mesh.IndexCount / 3)
-                        {
-                            Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.VertexCount,
-                                l.Mesh.IndexCount / 3, l.Tangents.Length)).ToArray(),
-                            CollisionTriangles = details?.Collider?.TriangleCount ?? 0
-                        });
-                        break;
-                    case "rigs":
-                        string file = PathFor(value, id, ".glb");
-                        if (!rigFiles.TryGetValue(file, out var rigFile))
-                        {
-                            rigFile = new(id, file, open, Decode(id, file, open, stream => ReadRig(stream, rigBudget)));
-                            rigFiles.Add(file, rigFile);
-                        }
-                        _rigs.Add(id, rigFile);
-                        var rig = RigFile.Named(id, rigFile.Model);
-                        _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
-                        {
-                            Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
-                            Morphs = rig.Morphs.Count > 0 ? rig.Morphs : null,
-                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
-                            Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
-                        });
-                        break;
-                    case "sprites":
-                        if (atlasPath == null)
-                            throw new InvalidDataException($"Sprite '{id}' requires an atlas.");
-                        AddSprite(id, value, atlasPath);
-                        break;
-                    case "materials":
-                        string? hex = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-                        if (hex is not { Length: 7 or 9 } || hex[0] != '#' ||
-                            !uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint tint))
-                            throw new InvalidDataException($"Material '{id}' needs #RRGGBB or #RRGGBBAA.");
-                        if (hex.Length == 7)
-                            tint = (tint << 8) | 255;
-                        _materials.Add(id, new Vector4(tint >> 24, tint >> 16 & 255, tint >> 8 & 255, tint & 255) / 255);
-                        _metadata.Add(new("material", id, Tint: hex));
-                        break;
+                                Nodes = model.Nodes.Count(n => n.Active), Primitives = model.Primitives.Count,
+                                Materials = model.Primitives.Select(p => p.MaterialIndex).Distinct().Count(),
+                                // Cap names in CLI and MCP responses. Counts above cover the complete scene.
+                                NodeNames = model.Nodes.Where(n => n.Active).Select(n => n.Name).Take(128).ToArray(),
+                                MaterialNames = model.Primitives.DistinctBy(p => p.MaterialIndex)
+                                    .Select(p => p.MaterialName).Take(128).ToArray(),
+                                Diagnostics = model.Diagnostics,
+                                Textures = sceneTextures[scenePath].Length == 0 ? null : sceneTextures[scenePath]
+                            });
+                            break;
+                        case "scans":
+                            AddScan(id, value, open, sceneBudget, scanFiles);
+                            break;
+                        case "splats":
+                            AddSplats(id, value, open, splatFiles);
+                            break;
+                        case "environments":
+                            string mapPath = PathFor(value, id, ".mibl");
+                            if (!environmentFiles.TryGetValue(mapPath, out var map))
+                            {
+                                map = Decode(id, mapPath, open, EnvironmentMap.Load);
+                                environmentFiles.Add(mapPath, map);
+                            }
+                            _environments.Add(id, map);
+                            _metadata.Add(new("environment", id, mapPath, Width: map.Width, Height: map.Height));
+                            break;
+                        case "surfaces":
+                            string surfacePath = PathFor(value, id, ".surface");
+                            if (!surfaceFiles.TryGetValue(surfacePath, out var shader))
+                            {
+                                shader = Decode(id, surfacePath, open, SurfaceShader.Load);
+                                surfaceFiles.Add(surfacePath, shader);
+                            }
+                            _surfaces.Add(id, shader);
+                            _metadata.Add(new("surface", id, surfacePath) { Parameters = [.. shader.Parameters] });
+                            break;
+                        case "screens":
+                            string screenPath = PathFor(value, id, ".screen");
+                            if (!screenFiles.TryGetValue(screenPath, out var screen))
+                            {
+                                screen = Decode(id, screenPath, open, ScreenShader.Load);
+                                screenFiles.Add(screenPath, screen);
+                            }
+                            _screens.Add(id, screen);
+                            _metadata.Add(new("screen", id, screenPath) { Parameters = [.. screen.Parameters] });
+                            break;
+                        case "resolves":
+                            string resolvePath = PathFor(value, id, ".resolve");
+                            if (!resolveFiles.TryGetValue(resolvePath, out var resolve))
+                            {
+                                resolve = Decode(id, resolvePath, open, ResolveShader.Load);
+                                resolveFiles.Add(resolvePath, resolve);
+                            }
+                            _resolves.Add(id, resolve);
+                            _metadata.Add(new("resolve", id, resolvePath) { Parameters = [.. resolve.Parameters] });
+                            break;
+                        case "sounds":
+                            AddSound(id, value, open, soundFiles);
+                            break;
+                        case "particles":
+                            string effectPath = PathFor(value, id, ".json");
+                            var effect = Decode(id, effectPath, open, ParticleEffect.Load);
+                            _particles.Add(id, effect);
+                            _metadata.Add(new("particles", id, effectPath));
+                            break;
+                        case "fonts":
+                            string fontPath = PathFor(value, id, ".ttf", ".otf", ".woff", ".woff2");
+                            var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
+                            _fonts.Add(id, font);
+                            _metadata.Add(new("font", id, fontPath));
+                            break;
+                        case "sheets":
+                            AddSheet(id, value, open, sheetFiles);
+                            break;
+                        case "maps":
+                            AddMap(id, value, open);
+                            break;
+                        case "texts":
+                            string textPath = PathFor(value, id, ".json");
+                            textTables.Add(Decode(id, textPath, open, stream => TextTable.Load(id, stream)));
+                            _metadata.Add(new("texts", id, textPath));
+                            break;
+                        case "dialogues":
+                            string talkPath = PathFor(value, id, ".json");
+                            _dialogues.Add(id, Decode(id, talkPath, open, Core.Dialogue.Load));
+                            _metadata.Add(new("dialogue", id, talkPath));
+                            break;
+                        case "captions":
+                            string captionPath = PathFor(value, id, ".vtt", ".srt");
+                            _captions.Add(id, Decode(id, captionPath, open, Rendering.Captions.Load));
+                            _metadata.Add(new("captions", id, captionPath));
+                            break;
+                        case "prefabs":
+                            if (prefabs.Count >= 4096) throw new InvalidDataException("More than 4096 prefabs.");
+                            string source = PathFor(value, id, ".json");
+                            prefabs.Add(id, source);
+                            _metadata.Add(new("prefab", id, source));
+                            break;
+                        case "meshes":
+                            if (value.ValueKind == JsonValueKind.Object)
+                            {
+                                AddStreamed(id, value, open, streamedFiles);
+                                break;
+                            }
+                            string path = PathFor(value, id, ".obj", ".glb", ".vox", ".mlod");
+                            MeshDetailSet? details = null;
+                            Mesh? mesh;
+                            if (path.EndsWith(".mlod", StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (!detailFiles.TryGetValue(path, out details))
+                                {
+                                    details = Decode(id, path, open, s => MeshDetailSet.Read(s, detailBudget));
+                                    detailBudget -= details.EncodedSize;
+                                    detailFiles.Add(path, details);
+                                }
+                                _details.Add(id, details);
+                                mesh = details.Levels[0].Mesh;
+                            }
+                            else if (!meshFiles.TryGetValue(path, out mesh))
+                            {
+                                mesh = Path.GetExtension(path).ToLowerInvariant() switch
+                                {
+                                    ".glb" => Decode(id, path, open, ReadGlb),
+                                    ".vox" => Decode(id, path, open, ReadVox),
+                                    _ => Decode(id, path, open, ReadObj)
+                                };
+                                meshFiles.Add(path, mesh);
+                            }
+                            _models.Add(id, mesh);
+                            if (details != null)
+                                foreach (var level in details.Levels) level.Mesh.Describe(new(id));
+                            else mesh.Describe(new(id));
+                            _metadata.Add(new("mesh", id, path, Vertices: mesh.VertexCount, Triangles: mesh.IndexCount / 3)
+                            {
+                                Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.VertexCount,
+                                    l.Mesh.IndexCount / 3, l.Tangents.Length)).ToArray(),
+                                CollisionTriangles = details?.Collider?.TriangleCount ?? 0
+                            });
+                            break;
+                        case "rigs":
+                            string file = PathFor(value, id, ".glb");
+                            if (!rigFiles.TryGetValue(file, out var rigFile))
+                            {
+                                rigFile = new(id, file, open, Decode(id, file, open, stream => ReadRig(stream, rigBudget)));
+                                rigFiles.Add(file, rigFile);
+                            }
+                            _rigs.Add(id, rigFile);
+                            var rig = RigFile.Named(id, rigFile.Model);
+                            _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
+                            {
+                                Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
+                                Morphs = rig.Morphs.Count > 0 ? rig.Morphs : null,
+                                Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
+                                Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
+                            });
+                            break;
+                        case "sprites":
+                            if (atlasPath == null)
+                                throw new InvalidDataException($"Sprite '{id}' requires an atlas.");
+                            AddSprite(id, value, atlasPath);
+                            break;
+                        case "materials":
+                            string? hex = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                            if (hex is not { Length: 7 or 9 } || hex[0] != '#' ||
+                                !uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint tint))
+                                throw new InvalidDataException($"Material '{id}' needs #RRGGBB or #RRGGBBAA.");
+                            if (hex.Length == 7)
+                                tint = (tint << 8) | 255;
+                            _materials.Add(id, new Vector4(tint >> 24, tint >> 16 & 255, tint >> 8 & 255, tint & 255) / 255);
+                            _metadata.Add(new("material", id, Tint: hex));
+                            break;
+                    }
+                    if (section.Name != "prefabs") decoded?.Invoke(EntryPath(section.Name, value));
                 }
-                if (section.Name != "prefabs") decoded?.Invoke(EntryPath(section.Name, value));
+                catch (InvalidDataException e)
+                {
+                    failures.Add(e.Message);
+                    // Files that load later do not pay for this one.
+                    (sceneBudget.Limits, rigBudget.Limits) = limits;
+                }
             }
         }
+        if (failures.Count > 0)
+        {
+            _broken = true;
+            throw Failed(failures);
+        }
+        // The core assets are broken, and this group only looks for more failures of its own.
+        if (Parent is { _broken: true }) return;
         if (textTables.Count > 0) ReadTexts(textTables);
         CheckDialogues();
         // Resolve references only after all asset IDs are known.
         if (prefabs.Count != 0) CompilePrefabs(prefabs, open);
         foreach (var source in prefabs.Values) decoded?.Invoke(source);
     }
+
+    private static InvalidDataException Failed(IEnumerable<string> messages) => new(string.Join(System.Environment.NewLine, messages));
 
     private static bool ValidId(string id) => id.Length > 0 && char.IsAsciiLetterOrDigit(id[0]) &&
         id.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.');

@@ -235,6 +235,8 @@ public sealed class LoopHost : IDisposable
         options.Validate();
         Options = options;
         _clock = new FixedClock(options.TicksPerSecond);
+        // The CLI reads what a watched host writes.
+        if (options.ReloadSignal != null) HostConsole.UseUtf8();
         // First, because a missing graphics driver is the crash players meet most. It stays on when this constructor
         // throws, so the error still leaves a report.
         if (options.CrashReports && !options.Offscreen)

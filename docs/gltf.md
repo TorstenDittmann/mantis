@@ -10,7 +10,7 @@ Copy [courtyard.glb](../samples/Threshold/Assets/courtyard.glb) to a new project
 { "scenes": { "entrance": "courtyard.glb" } }
 ```
 
-A direct GLB needs one embedded buffer and embedded images: [JPEGs](assets.md#read-a-picture-yourself) or static, non-interlaced 8-bit RGB, RGBA or indexed PNGs. The `meshes` section still flattens an untextured GLB for earlier games. The [rig loader](animation.md) handles animated skeletons separately.
+A direct GLB needs one embedded buffer and embedded images: [JPEGs](assets.md#read-a-picture-yourself) or static, non-interlaced 8-bit RGB, RGBA or indexed PNGs. A PNG may end in up to three zero bytes, as three.js writes them. The `meshes` section still flattens an untextured GLB for earlier games. The [rig loader](animation.md) handles animated skeletons separately.
 
 For a named material override on one node, use [`ModelScene.WithMaterial`](reimport.md#keep-game-bindings-in-c). The original model and its other instances keep their factors.
 
