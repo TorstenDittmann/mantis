@@ -23,7 +23,7 @@ internal static partial class Roots
         bool rough = m.Coarse; var (points, normals, bare, faces) = (rough ? Rough : Skin).Value; var table = Table.Value; var all = All_.Value; var light = new float[points.Length]; Array.Fill(light, -1);
         // How open a point is: how far it is to the next skin along the way it looks.
         float Open(int i) { if (light[i] >= 0) return light[i]; if (rough) return light[i] = 1; float sum = 1; if (Around(table, all, points[i] + normals[i] * .25f, .5f) is { } near) { sum = 0; foreach (float d in (float[])[.12f, .30f, .55f]) sum += Math.Clamp(near.Far(points[i] + normals[i] * d) / d, 0, 1) / 3; } return light[i] = Math.Clamp(.25f + .95f * sum, 0, 1); }
-        if (!rough && !OperatingSystem.IsBrowser()) Parallel.For(0, points.Length, i => Open(i));
+        if (!rough && !OperatingSystem.IsBrowser()) Backstage.For(0, points.Length, i => Open(i));
         // A large mesh throws its shadow only close by, so the plain copy comes in slices.
         var slices = Enumerable.Range(0, rough ? Slices.Length : 1).Select(_ => (Points: new List<Vertex>(), Corners: new List<uint>(), Known: new Dictionary<(int, int, int), uint>())).ToArray();
         foreach (var (a, b, c, part) in faces)

@@ -201,7 +201,7 @@ internal static class Wolves
     {
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 210) return;
         // It is made beside the game, while one is still far away.
-        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Task.Run(() => { var made = Made.Value; while (made.All.Ahead() || made.Meal.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); if (!_coming.IsCompleted) return;
+        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(() => { var made = Made.Value; while (made.All.Ahead() || made.Meal.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); if (!_coming.IsCompleted) return;
         var here = Matrix4x4.CreateTranslation(Middle); var (all, meal, snow, caps, coat) = Made.Value; if (!canvas.Sees(Middle + At(On(7, 0)), 11, 190)) return; all.Draw(canvas, here);
         canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-snow", ShadowCascades = 0b0011, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(caps, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-caps", ShadowCascades = 0b0011, Layers = Shades.Fine }); canvas.Scene.Batches.Add(new(coat, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "wolves-coat", ShadowCascades = 1, Layers = Shades.Fine });
         if (Laid(w) && far < 40) meal.Draw(canvas, Matrix4x4.CreateTranslation(.22f, .345f, .02f) * Facing(Bowls) * here);
