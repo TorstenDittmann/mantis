@@ -10,7 +10,7 @@ internal static class Looks
 
     // Outside: silver from the sun, green where water stays.
     public static readonly Look Cedar = new("cedar", new Wear(.45f, .55f, .10f) { Uneven = .9f }), Damp = new("cedar", new Wear(.7f, .4f, .42f) { Uneven = .9f, Tint = new(.72f, .68f, .62f, 1) });
-    public static readonly Look Clay = new("clay", new Wear(.35f, .3f) { Uneven = .9f }), Lime = new("lime", new Wear(.45f, .2f, .04f) { Uneven = .6f });
+    public static readonly Look Clay = new("clay", new Wear(.35f, .3f) { Uneven = .9f }), Lime = new("lime", new Wear(.45f, .2f, .04f) { Uneven = .6f, Relief = .12f });
     public static readonly Look Thatch = new("thatch", new Wear(.20f, .1f, .20f) { Uneven = .9f, Relief = 1.3f, Tint = new(1.95f, 1.46f, .94f, 1) }), Ends = new("reedends", new Wear(.35f, .1f, .08f) { Uneven = .8f }), Reed = new("thatch", new Wear(.5f, 0) { Tint = new(.30f, .22f, .15f, 1) });
     public static readonly Look Straw = new("straw", new Wear(.3f, 0) { Uneven = .5f, Both = true, Tint = new(.72f, .66f, .56f, .85f) }), Grey = new("straw", new Wear(.3f, 0) { Uneven = .4f, Tint = new(.44f, .42f, .40f, .55f) }), Rope = new("rope", new Wear(.4f, 0) { Tint = new(.62f, .56f, .48f, 1) }), Mat = new("mat", new Wear(.35f, 0) { Tint = new(.80f, .66f, .52f, .7f) });
     public static readonly Look Bamboo = new("bamboo", new Wear(.35f, .2f, .06f) { Tint = new(.68f, .66f, .60f, .75f) }), Green = new("bamboo", new Wear(.1f, 0) { Tint = new(.42f, .62f, .20f, .4f) }), Cane = new("bamboo", new Wear(.3f, .2f) { Tint = new(.34f, .24f, .16f, 1) });

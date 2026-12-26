@@ -97,6 +97,8 @@ internal sealed class Townhouse(int seed, Opening[] front)
 
     /// <summary>Its left leaf slides, and is drawn by itself.</summary>
     public bool Opens;
+    /// <summary>One can go in: <see cref="Dwelling"/> has what is behind the door.</summary>
+    public bool Room;
     /// <summary>The channel runs along its front.</summary>
     public bool Channel;
     private const float Lintel = 2.18f;
@@ -181,7 +183,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
         foreach (int s in (int[])[-1, 1])
         {
             // Rafters, then boards, then four layers of split cedar.
-            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), .055f, .075f, Vector3.UnitX, new(.58f, .52f, .46f), .0009f);
+            for (float q = -X - Side + .1f; q <= X + Side; q += .60f) m.Timber(Looks.Cedar, new(q, y - .10f, s * .05f), new(q, y - .10f - (run - .06f) * Pitch, s * (run - .06f)), Room ? .075f : .055f, .075f, Vector3.UnitX, Room ? new(.24f, .20f, .17f) : new(.58f, .52f, .46f), .0009f);
             m.Flat(Looks.Reed, new(-X - Side, y - .055f, 0), Vector3.UnitX * wide, new(0, -fall, s * run), new(0, -1, 0), new(2.2f, 2.0f, 1.8f), 6, 4);
             // Nobody walks behind the houses for long: the back of the roof is always laid in broad pieces.
             bool all = Coarse; Coarse |= s < 0; Shingles(m, new(-X - Side, y, 0), Vector3.UnitX * wide, new(0, -fall, s * run), 2); Coarse = all;
@@ -215,11 +217,11 @@ internal sealed class Townhouse(int seed, Opening[] front)
     {
         float x = X, z = Z, low = -.1f, y = Plate + .16f + Z * Pitch, run = Z + Over, fall = run * Pitch, open = front.Contains(Opening.Shop) ? z - 1.72f : z - .09f; var up = new Vector3(0, Plate + .1f - low, 0); var all = Looks.Dark;
         if (!Loft) m.Flat(all, new(-x, low, -z), new(x * 2, 0, 0), up, -Vector3.UnitZ); else { m.Flat(all, new(-x, low, -z), new(x + Kitchen.DoorFrom, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorTo, low, -z), new(x - Kitchen.DoorTo, 0, 0), up, -Vector3.UnitZ); m.Flat(all, new(Kitchen.DoorFrom, Kitchen.Lintel, -z), new(Kitchen.DoorTo - Kitchen.DoorFrom, 0, 0), up - new Vector3(0, Kitchen.Lintel - low, 0), -Vector3.UnitZ); }
-        m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
+        if (!Room) m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); else m.Flat(all, new(-x, Lintel + .06f, z - .09f), new(x * 2, 0, 0), up - new Vector3(0, Lintel + .06f - low, 0), Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
             // Through the window of the room the evening sun comes in.
             if (Loft && s < 0) { float sill = Dress.Rise + Homes.Loft.Sill - low, top = Dress.Rise + Homes.Loft.Head; m.Flat(all, new(-x, low, -z), new(0, 0, z * 2), new(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, -z), new(0, 0, z + Homes.Loft.WindowFrom), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, Homes.Loft.WindowTo), new(0, 0, z - Homes.Loft.WindowTo), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, top, Homes.Loft.WindowFrom), new(0, 0, Homes.Loft.WindowTo - Homes.Loft.WindowFrom), new(0, low + up.Y - top, 0), -Vector3.UnitX); }
             else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
-        for (int i = 0; i < front.Length; i++) if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z - .09f), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
+        for (int i = 0; i < front.Length; i++) if (Room && front[i] == Opening.Door) continue; else if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z - .09f), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
         for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY);
     }
 

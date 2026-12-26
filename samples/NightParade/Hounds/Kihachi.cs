@@ -57,7 +57,7 @@ internal sealed class Kihachi
     private static void Ends(ProjectGame w, string how)
     {
         w.Facts["astray.paper"] = how; Of(w)._gone = 1; w.Cue("brush", Vector3.Transform(Sheet_, His), .7f);
-        if (how == "ice") w.Facts["water.hunter"] = "1";
+        if (how == "ice") { w.Facts["water.hunter"] = "1"; Tale.Heard.Tell(w, "yunomori", "The last sign on his paper was the one for ice."); }
     }
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {

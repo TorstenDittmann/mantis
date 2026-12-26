@@ -333,7 +333,7 @@ internal static class Hermit
         if (lit > 0 && far < 110) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);
         if (far > 14) return; (w.Fact("hermit.ash") == "" ? Combed : Touched).Draw(canvas, here, RenderPass.Color); (w.Fact("hermit.tea") == "" ? Full : Empty).Draw(canvas, here);
-        if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "" || Tale.Eve.Cut(w)) Curls.Draw(canvas, here); if (Tale.Eve.Cut(w)) (Tale.Eve.Since(w) < 22 ? Begun : Sixtieth).Draw(canvas, here, RenderPass.Color); }
+        if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "" || Tale.Eve.Cut(w)) Curls.Draw(canvas, here); if (Tale.Eve.Whole(w)) (Tale.Eve.Since(w) < 22 ? Begun : Sixtieth).Draw(canvas, here, RenderPass.Color); }
         if (w.Fact("hermit.tidy") != "") { bool warm = w.Fact("hermit.second") == ""; (warm ? Yours : YoursDrunk).Draw(canvas, here); if (warm && far < 9) { _steam ??= new(EffectLibrary.Smoke(.022f, .5f).Layers[0].Effect, 77, Home.On(Second.X, F + .07f, Second.Z), 0); _steam.Advance(canvas.Time); _steam.Draw(canvas.Scene); } }
     }
     private static ParticleEmitter? _steam;

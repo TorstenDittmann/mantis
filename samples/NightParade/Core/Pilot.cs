@@ -103,7 +103,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Show.Stage?.StartsWith("silk:guide:") == true) return (_silk ??= new(Show.Stage[11..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Chapter == Chapter.Page) { game.Again = !Further; return Press(game.Since >= 260 && game.Since % 40 == 20 && game.Hunt < 99 ? Further ? Interact : Reload : None); }
-        if (game.Reading) return Show.Stage?.StartsWith("read:") == true ? default : Leaf();
+        if (game.Reading) return Show.Stage?.StartsWith("read:") == true || Show.Stage?.StartsWith("guidepost:map") == true ? default : Leaf();
         if (game.Hunter.Act == Act.Down) return default;
         return game.Chapter switch
         {

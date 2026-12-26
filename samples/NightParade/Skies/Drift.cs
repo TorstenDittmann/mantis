@@ -5,7 +5,7 @@ using Mantis.Rendering;
 namespace MantisProject.Skies;
 
 /// <summary>
-/// What hangs and falls in the air of a region: maple leaves, cherry petals, fireflies, and rain that bursts on the ground. Each one lives in a box that repeats
+/// What hangs and falls in the air of a region: maple leaves, cherry petals and fireflies. Each one lives in a box that repeats
 /// around the eyes, and where it is follows from the time alone.
 /// </summary>
 internal sealed class Drift
@@ -13,10 +13,10 @@ internal sealed class Drift
     private static readonly PbrMaterial Thin = new(Vector4.One, 0, .7f) { Translucency = new(.6f), TranslucencyDepth = .2f }, Spark = new(new(0, 0, 0, 1), 0, 1, new(.60f, .78f, .06f));
     private readonly Mesh _maple = Maple(), _speck = Speck(), _petal = Petal(), _fly = Solid.Sphere(1, 6, 4).With(Spark);
     // Every leaf keeps its place in the array from picture to picture, or the renderer takes one for another and smears it over the sky. Those one does not see are nothing in size.
-    private const int Near = 1000, Far = 3600, Flies = 900, Drops = 260;
+    private const int Near = 1000, Far = 3600, Flies = 900;
     private static Vector4[] Dice(int count, int seed) => [.. Enumerable.Range(0, count).Select(i => new Vector4(SeededNoise.At(i, 1, seed), SeededNoise.At(i, 2, seed), SeededNoise.At(i, 3, seed), SeededNoise.At(i, 4, seed)))];
     private static readonly Vector4[] Close = Dice(Near, 71), Away = Dice(Far, 80), Swarm = Dice(Flies, 77);
-    private readonly Flight _leaves = new(Near), _specks = new(Far), _petals = new(Near + Far), _flies = new(Flies), _bursts = new(Drops);
+    private readonly Flight _leaves = new(Near), _specks = new(Far), _petals = new(Near + Far), _flies = new(Flies);
 
     /// <summary>One kind of small thing in the air. It keeps its places from picture to picture, for a thousand new ones in each would give the collector a megabyte to clear away every time.</summary>
     private sealed class Flight(int count)
@@ -52,37 +52,6 @@ internal sealed class Drift
         uint[] ix = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4]; return new([.. v], ix) { Material = Thin };
     }
 
-    // Seven drops on their way out from where one fell.
-    private readonly Mesh _burst = Burst();
-    private static Mesh Burst()
-    {
-        var v = new List<Vertex>(); var ix = new List<uint>();
-        for (int i = 0; i < 7; i++)
-        {
-            float a = i * .8976f + .5f * SeededNoise.At(i, 1, 5), far = .6f + .4f * SeededNoise.At(i, 2, 5), up = .5f + .5f * SeededNoise.At(i, 3, 5), size = .07f + .06f * SeededNoise.At(i, 4, 5);
-            var at = new Vector3(MathF.Sin(a) * far, up, MathF.Cos(a) * far); uint first = (uint)v.Count;
-            foreach (var d in new[] { Vector3.UnitX, Vector3.UnitY * 1.8f, Vector3.UnitZ, -Vector3.UnitX, -Vector3.UnitY, -Vector3.UnitZ }) v.Add(new(at + d * size, Vector3.Normalize(d), Vector4.One, default));
-            foreach (uint k in new uint[] { 0, 1, 2, 2, 1, 3, 3, 1, 5, 5, 1, 0, 2, 4, 0, 3, 4, 2, 5, 4, 3, 0, 4, 5 }) ix.Add(first + k);
-        }
-        return new([.. v], [.. ix]) { Material = new PbrMaterial(new(.75f, .8f, .82f, 1), 0, .12f) };
-    }
-
-    /// <summary>Drops burst on what lies around, each one a fifth of a second long and then somewhere else.</summary>
-    private void Rain(Canvas canvas, float rain)
-    {
-        const float long_ = .2f; float time = canvas.Time; var eye = canvas.Eye; int count = Math.Min(Drops, (int)(Drops * rain));
-        for (int i = 0; i < count; i++)
-        {
-            float clock = time / long_ + SeededNoise.At(i, 1, 83); int turn = (int)MathF.Floor(clock); float age = clock - turn;
-            // Closer to the feet there are more.
-            float a = MathF.Tau * SeededNoise.At(i, turn, 84), far = 1.1f + 12 * MathF.Pow(SeededNoise.At(i, turn, 85), 1.6f);
-            var p = new Vector3(eye.X + MathF.Sin(a) * far, 0, eye.Z + MathF.Cos(a) * far); if (!canvas.Sees(p with { Y = eye.Y - 1.5f }, .5f, 14)) continue;
-            p.Y = MathF.Max(Ground.Height(p.X, p.Z), Isle.Sea); if (MathF.Abs(p.Y - eye.Y) > 6 || Under(p)) continue;
-            float wide = .03f + .07f * age, high = .11f * 4 * age * (1 - age) * (.6f + .7f * SeededNoise.At(i, turn, 86));
-            _bursts.Set(i, new(Matrix4x4.CreateScale(wide, high + .004f, wide) * Matrix4x4.CreateTranslation(p), Vector4.One));
-        }
-    }
-
     private static float Part(float x) => x - MathF.Floor(x);
     /// <summary>The copy of a point in a repeating box that lies around the eye.</summary>
     private static float Around(float at, float eye, float size) => eye + (Part((at - eye) / size + .5f) - .5f) * size;
@@ -99,12 +68,11 @@ internal sealed class Drift
 
     public void Draw(Canvas canvas, ProjectGame w, in Spell air)
     {
-        if (air.Rain > .02f) Rain(canvas, air.Rain);
         float time = canvas.Time; bool dark = w.Hour is < 5.4f or > 18.6f;
         if (dark && air.Rain < .2f) Glow(canvas, w, time);
         // A near box with single leaves that one can follow, and a far one that shows the gusts between the trees.
         Fall(canvas, w, air, time, Close, 32, 7, 0); Fall(canvas, w, air, time, Away, 96, 24, 1);
-        var (scene, eye) = (canvas.Scene, canvas.Eye); _leaves.Put(scene, _maple, "leaves", eye); _specks.Put(scene, _speck, "far-leaves", eye); _petals.Put(scene, _petal, "petals", eye); _flies.Put(scene, _fly, "fireflies", eye); _bursts.Put(scene, _burst, "bursts", eye);
+        var (scene, eye) = (canvas.Scene, canvas.Eye); _leaves.Put(scene, _maple, "leaves", eye); _specks.Put(scene, _speck, "far-leaves", eye); _petals.Put(scene, _petal, "petals", eye); _flies.Put(scene, _fly, "fireflies", eye);
     }
 
     /// <summary>What the wind carries. Gusts travel with it: in one the air is full, behind it hardly anything falls.</summary>

@@ -32,5 +32,11 @@ static class Hollow
         // A dipper that goes under and comes up full, and what it holds in a bowl of bronze.
         book.Takes("scoop", 3, (k, d) => Dsp.New(1.3).Mix(T(342932, new[] { 18.85, 21.5, 24.25 }[k], .6).Speed(1.12).High(180).Low(5200).Swell(.06, .4).Even(), 0, 1).Mix(T(609899, 11.9 + .2 * k, .6).High(300).Fade(.02, .3).Even(), .45, .35), -22);
         book.Takes("pour", 3, (k, d) => T(609899, new[] { 4.1, 6.2, 8.3 }[k], 2.1).Speed(.84).High(180).Low(7000).Swell(.12, .7).Even(), -23);
+        // Somebody knocks from inside on a gate that is as thick as a hand: slowly, three times, and one hears more of the gate than of the knock.
+        (int Id, double At)[] fists = [(336391, .31), (592999, .10), (336391, .74), (592999, .375), (336391, 1.14), (592999, .61), (336391, 1.77)];
+        book.Takes("gate_knock", 4, (k, d) => { var y = Dsp.New(3.0); double at = 0; for (int i = 0; i < 3; i++) { var (id, from) = fists[(k * 2 + i) % 7]; y.Mix(T(id, from, .185).Strike().Speed(d.Between(.54, .62)).High(120).Low(1600).Fade(.002, .16).Even(), at, i == 2 ? 1.1 : .9); at += d.Between(.58, .72); } return y; }, -19, 4);
+        // A whole street at night in which nothing is awake. The air goes in for a long time, and out for a longer one.
+        double In(double t) => .5 - .5 * Cos(6.283185307 * t / 12); double Out(double t) => .5 - .5 * Cos(6.283185307 * (t - 4.5) / 12);
+        book.Bed("bed_still_street", 1, d => { var low = T(502180, 20, 39).High(48).Low(420).Even(); var high = T(324493, 22, 39).High(260).Low(1700).Even(); var x = Dsp.New(39).Mix(low.Shape(t => .35 + .65 * In(t)), 0, 1).Mix(high.Shape(t => .08 + .92 * Out(t) * Out(t)), 0, .55); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -31, 3);
     }
 }
