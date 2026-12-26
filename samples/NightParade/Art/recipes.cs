@@ -52,6 +52,7 @@ static (string Source, string? Hand, string? Hold, string? More)[] Strokes() =>
     ("yokai/kappa.glsl", "vec4(1.3, 3.2, .6, .22)", ".22", "STROKE_REST"),
     ("yokai/wetwoman", "vec4(1.3, 3.2, .6, .22)", ".22", null),
     ("hounds/macaque", "vec4(.40, 3., .34, .08)", null, null),
+    ("yokai/lantern", "vec4(.9, 3.2, .5, .16)", ".20", "STROKE_WOUND .94"),
     ("yokai/papereye", "vec4(.55, 3., .4, .08)", ".10", null),
 ];
 static string Brush(string source)
@@ -59,7 +60,7 @@ static string Brush(string source)
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
     var own = Strokes().FirstOrDefault(o => Is(o.Source)); bool rest = own.More == "STROKE_REST"; string flat = rest ? "" : Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
     string hand = own.Hand ?? (Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)");
-    return (own.More != null ? "#define " + own.More + " 1\n" : "") + (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (own.Hold ?? (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9")) + "\n";
+    return (own.More != null ? "#define " + own.More + (own.More.Contains(' ') ? "" : " 1") + "\n" : "") + (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (own.Hold ?? (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9")) + "\n";
 }
 // Paper is what one reads and what shadows fall on, see PAPER in look/after.glsl. One look of the foundry in many says itself whether it is paper.
 static string Paper(string source) => source.Contains("blade/paper") ? "#define PAPER 1.\n" : source.Contains("foundry/matter") ? "#ifdef MATERIAL_TABLE\n#ifdef MATERIAL_SHEET\n#define ROOM 512.\n#else\n#define ROOM 64.\n#endif\nfloat paperAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); return step(.8, texelFetch(looks, ivec2(int(id.x + 16. + (id.y + 16.) * 32. + .5), 1), 0).x); }\n#define PAPER paperAt(i.uv)\n#elif !defined(MATERIAL_ROUND)\n#define PAPER step(1.5, upon.x)\n#endif\n" : "";

@@ -28,6 +28,9 @@ void surface(inout Surface s, SurfaceInput i) {
 #elif defined(STROKE_ON)
     // The same sum of UV and alpha for the place and for its two steps on the picture.
     vec2 p = STROKE_ON(i.uv, i.color.a), dx = STROKE_ON(ux, cx.a), dy = STROKE_ON(uy, cy.a);
+#elif defined(STROKE_WOUND)
+    // The color holds the turns round the thing and its height in metres.
+    vec2 to_ = vec2(STROKE_WOUND, 1.), p = i.color.xy * to_, dx = cx.xy * to_, dy = cy.xy * to_;
 #elif defined(STROKE_FLAT)
     vec2 p = i.uv * STROKE_FLAT, dx = ux * STROKE_FLAT, dy = uy * STROKE_FLAT;
 #else
