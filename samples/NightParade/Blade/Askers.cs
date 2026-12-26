@@ -38,6 +38,8 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public Vector3 Goal; public float Speed = 1.4f; public Vector3 Looks; public float Bows; public int Parried { get; private set; } public int Which { get; private set; }
     public Hew Now => Hews[Which]; public bool Strikes => Mood == Bears_.Strikes; private bool _hit; private Vector3 _way, _aim; private float _twist, _bow, _low, _fall, _hands; private Carry _steel = Down; private float _gone;
 
+    /// <summary>Nobody sees the third one, but the owl does.</summary>
+    public override Vector3? Lurks => role == 2 && !Out && all.Mood is Asks.Waits or Asks.Asks && role == 2 ? Feet : null;
     public bool There => all.Mood != Asks.Away; public override bool Here => There && !Out && all.Mood is Asks.Waits or Asks.Asks or Asks.Ready or Asks.Fights or Asks.Lets && There; public override bool Hostile => Here && all.Mood == Asks.Fights;
     public override bool Open => Mood == Bears_.Reels; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
     public override string ToString() => $"{(role switch { 0 => "Hyogo", 1 => "Denji", _ => "Moku" })} {Mood} {Ticks} health {Health:F0} at {Feet:F1}";

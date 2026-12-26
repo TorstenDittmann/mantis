@@ -24,8 +24,8 @@ internal sealed partial class Wary
         var me = w.Hunter.Feet; if (w.Tick % 20 != 0 || Any) return;
         foreach (var g in Snags.Value)
         {
-            float far = Far(g.Spot, me); if (far > 260) continue; Snag.Ahead(); if (Dark(w.Hour)) Owl.Ahead(); else Crow.Ahead(); if (far > 170 || far < (Dark(w.Hour) ? 38 : 60) || _bands.Any(b => b.Home == g || b is Perch && Far(b.Middle, g.Spot) < 4) || _gone.TryGetValue(g, out float when) && _day + _hour < when + 2.5f) continue;
-            if (SeededNoise.At(g.Seed, (int)((_day + _hour) / 6), 0, 9510) < .7f) _bands.Add(new Perch(g) { Night = Dark(w.Hour) }); else _gone[g] = _day + _hour;
+            float far = Far(g.Spot, me); if (far > 260) continue; Snag.Ahead(); if (Dark(w.Hour)) Owl.Ahead(); else Crow.Ahead(); if (far > 170 || far < (Dark(w.Hour) ? 38 : 60) || _bands.Any(b => b.Home == g || b is Perch && Far(b.Middle, g.Spot) < 4) || !Waits(w, g.Spot) && _gone.TryGetValue(g, out float when) && _day + _hour < when + 2.5f) continue;
+            if (Waits(w, g.Spot) || SeededNoise.At(g.Seed, (int)((_day + _hour) / 6), 0, 9510) < .7f) _bands.Add(new Perch(g) { Night = Dark(w.Hour) }); else _gone[g] = _day + _hour;
         }
         if (w.Running != null || w.Rival != null || w.Hunter.Seated || Isle.Places.Any(p => Far(p.At, me) < p.Radius + 12) || w.Foes.Any(f => f.Here && f.Hostile && Far(f.Feet, me) < 40)) return;
         _quiet = _bands.Any(b => b is not Perch && Far(b.Middle, me) < 48) ? 0 : _quiet + 20; if (_quiet < 1000 + 1300 * SeededNoise.At(_met, 1, w.Hour > 12 ? 1 : 0, 9511)) return;
@@ -45,6 +45,17 @@ internal sealed partial class Wary
         if (!Free(road, 2) || !Free(spot, 2.4f) || kind == Wild.Tanuki && !Free(across, 2.4f)) return null; return new(kind, Ground.On(road), kind == Wild.Tanuki ? Scale(over, -1) : Scale(along, -1), 9000 + seed, across, spot);
     }
     private static bool Free(Vector3 at, float steep) => at.Y > Isle.Sea + 1 && Valley.Water(at.X, at.Z) > 1 && Lagoon.Edge(at.X, at.Z) > 1 && Blade.Marsh.Edge(at.X, at.Z) > 1 && Tarn.Outside(at.X, at.Z) > 1 && !Isle.Places.Any(q => Far(q.At, at) < q.Radius + 6) && MathF.Abs(Ground.Height(at.X + 2, at.Z) - Ground.Height(at.X - 2, at.Z)) < steep && MathF.Abs(Ground.Height(at.X, at.Z + 2) - Ground.Height(at.X, at.Z - 2)) < steep;
+
+    /// <summary>How far such a bird sees who waits for you.</summary>
+    public const float Sight = 90;
+    /// <summary>Who waits for you nearest to a place, and has not moved yet.</summary>
+    internal static Vector3? Danger(ProjectGame w, Vector3 at)
+    {
+        Vector3? best = null; float near = Sight; foreach (var foe in w.Foes) if (foe.Lurks is { } spot && Far(spot, at) is var far && far < near) (best, near) = (spot, far); return best;
+    }
+    private static bool Waits(ProjectGame w, Vector3 at) => Danger(w, at) != null;
+    /// <summary>Whether a bird will see what waits here. Whoever is put on a road by night is put where that is so, and nowhere else.</summary>
+    public static bool Watched(Vector3 at, Vector3 from) => Snags.Value.Any(g => Far(g.Spot, at) < 45 && Far(g.Spot, from) is > 40 and var far && far < Far(at, from) + 6);
 
     /// <summary>What an animal looks at. Somebody who hides is more to look at than somebody who walks past.</summary>
     internal (Vector3 At, float Much, bool Yours) Hidden(Vector3 at, float ears)
@@ -76,14 +87,16 @@ internal sealed partial class Wary
 /// </summary>
 internal sealed class Perch : Wary.Band
 {
-    public bool Night = true; private Vector3 _at, _to, _look; private int _flies, _since, _flights, _still, _calls = 200; private float _turn, _turnWas, _up, _upWas, _tilt, _tiltWas, _low, _lowWas, _whole = 1; private readonly float _body; private readonly Owl.One _owl = new(); private readonly Crow.Many _crow = new();
+    public bool Night = true; private Vector3 _at, _to, _look; private int _flies, _since, _flights, _still, _calls = 200; private float _turn, _turnWas, _up, _upWas, _tilt, _tiltWas, _low, _lowWas, _whole = 1; private readonly float _body; private readonly Owl.One _owl = new(); private readonly Crow.Many _crow = new() { Size = Large }; private const float Large = 1.35f;
+    /// <summary>Where it stares.</summary>
+    public Vector3? Danger { get; private set; } private bool _glanced;
     public Perch(Wary.Ground_ home) : base(home) { _at = _to = Top(home); _body = MathF.Atan2(-home.Side.X, home.Side.Z) + .5f * (Dice(1) - .5f); }
     private static Vector3 Top(Wary.Ground_ g) => g.Spot + new Vector3(0, Snag.High, 0);
     public override Vector3 Middle => _flies > 0 ? _to : _at;
     private static float Turned(float a) => a - MathF.Round(a / MathF.Tau) * MathF.Tau;
     public override void Tick(ProjectGame w, Wary all)
     {
-        (_turnWas, _upWas, _tiltWas, _lowWas) = (_turn, _up, _tilt, _low); _since++; if (_flies > 0)
+        (_turnWas, _upWas, _tiltWas, _lowWas) = (_turn, _up, _tilt, _low); Danger = null; _since++; if (_flies > 0)
         {
             if (++_flies >= _whole * 60) 
             {
@@ -94,15 +107,19 @@ internal sealed class Perch : Wary.Band
         }
         // Its hours are over: it goes when nobody is near enough to miss it.
         if (!all.Any && Night != Wary.Dark(w.Hour) && Far(_at, w.Hunter.Feet) > 70) { Over = true; return; }
-        var what = all.Hidden(_at, Night ? 1.5f : 1.1f); if (--_still < 0)
+        var what = all.Hidden(_at, Night ? 1.5f : 1.1f); Danger = Wary.Danger(w, _at);
+        // At whatever else moves it only glances. Where it does not look away again, somebody waits. It is never wrong.
+        if (Danger is { } waits) { (_look, _still) = (waits + new Vector3(0, .9f, 0), 30); }
+        else if (--_still < 0)
         {
             // An owl does not follow with its eyes, because it cannot. It turns its head, and then holds it still.
-            if (what.Much > .45f) (_look, _still) = (what.At + new Vector3(0, 1.1f, 0), what.Yours ? 26 : 50); else { int id = Home.Seed + _since / 7; _look = _at + new Vector3((SeededNoise.At(id, 1, 0, 9520) - .5f) * 30, -6 * SeededNoise.At(id, 2, 0, 9520), (SeededNoise.At(id, 3, 0, 9520) - .5f) * 30); _still = 110 + (int)(170 * SeededNoise.At(id, 4, 0, 9520)); }
+            if (what.Much > .45f && !_glanced) (_look, _still, _glanced) = (what.At + new Vector3(0, 1.1f, 0), 50, true); else { _glanced = false; int id = Home.Seed + _since / 7; _look = _at + new Vector3((SeededNoise.At(id, 1, 0, 9520) - .5f) * 30, -6 * SeededNoise.At(id, 2, 0, 9520), (SeededNoise.At(id, 3, 0, 9520) - .5f) * 30); _still = 70 + (int)(110 * SeededNoise.At(id, 4, 0, 9520)); }
         }
         var way = _look - _at; float most = Night ? 2.5f : 1.7f, turn = Math.Clamp(Turned(MathF.Atan2(way.X, -way.Z) - _body), -most, most), flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z); _turn += Math.Clamp((turn - _turn) * .2f, -.13f, .13f); _up = Mix(_up, Math.Clamp(MathF.Atan2(way.Y - .4f, flat), -.75f, .3f), .15f);
-        bool sees = what.Much > .8f; _tilt = Mix(_tilt, sees && !what.Yours ? .42f * MathF.Sin(_since / 70f) : 0, .06f); _low = Mix(_low, what.Much > 1.3f ? 1 : 0, .08f);
+        bool sees = what.Much > .8f || Danger != null; _tilt = Mix(_tilt, 0, .06f); _low = Mix(_low, Danger != null ? .85f : what.Yours && what.Much > 1.6f ? 1 : 0, .08f);
         if (--_calls < 0) { _calls = Night ? 1500 + (int)(1500 * Dice(_since, 7)) : 900 + (int)(1300 * Dice(_since, 8)); if (!sees) w.Cue(Night ? "owl" : "caw", _at, Night ? 1 : .7f); }
-        if (what.Much < (Night ? 3.1f : 2.3f) || _since < 40) return;
+        // Whoever only waits does not drive it away. Whoever comes does, and so does a fight.
+        if (_since < 40 || Danger != null && Far(w.Hunter.Feet, Home.Spot) > (Night ? 3.4f : 5) || what.Much < (Night ? 3.1f : 2.3f)) return;
         // Along the road to the next one, away from whoever comes. Where there is none it goes into the wood.
         var off = Unit(Flat(_at - what.At)); Wary.Ground_? next = null; float worth = 1e9f; if (_flights < 3) foreach (var g in Wary.Snags.Value) { float far = Far(g.Spot, _at); if (far is < 20 or > 330 || Dot(Unit(Flat(g.Spot - _at)), off) < .1f || Far(g.Spot, w.Hunter.Feet) < 30 || all.Bands.Any(b => b is Perch && Far(b.Middle, g.Spot) < 4)) continue; if (far < worth) (worth, next) = (far, g); }
         _flights++; if (next == null) _flights = 9; On_(next is { } n ? Top(n) : Ground.On(_at + Scale(off, 130), 9)); if (!Night) { w.Cue("wings", _at, .5f); w.Cue("caw", _at + new Vector3(0, 1, 0), 1.1f); }
@@ -120,9 +137,9 @@ internal sealed class Perch : Wary.Band
         if (_flies > 0)
         {
             var way = Path(t + .08f) - Path(MathF.Max(0, t - .02f)); var later = Path(t + .4f) - Path(t + .3f); float bank = Math.Clamp(Vector3.Cross(way, later).Y / MathF.Max(1e-5f, way.LengthSquared()) * .5f, -.6f, .6f), force = t < 1.6f || _whole - t < 1.2f ? 1 : .12f + .75f * Grain.Smooth(.1f, .6f, MathF.Sin(t * 1.7f)); if (way.LengthSquared() < 1e-7f) way = new(0, 0, -1);
-            if (Night) _owl.Fly(at, way, bank, t * 2.3f, force); else _crow.Fly(at, way, bank, t * 4, force, t < 1.2f);
+            if (Night) _owl.Fly(at, way, bank, t * 2.3f, force, Large); else _crow.Fly(at, way, bank, t * 4, force, t < 1.2f);
         }
-        else if (Night) _owl.Sit(at, _body, new(B(_turnWas, _turn), B(_upWas, _up)), B(_tiltWas, _tilt), B(_lowWas, _low)); else _crow.Sit(at, _body, .12f * B(_lowWas, _low), new(B(_turnWas, _turn), B(_upWas, _up) * .6f), _calls > 880 && _since % 40 < 18 && _low > .5f);
+        else if (Night) _owl.Sit(at, _body, new(B(_turnWas, _turn), B(_upWas, _up)), B(_tiltWas, _tilt), B(_lowWas, _low), Large); else _crow.Sit(at, _body, .12f * B(_lowWas, _low), new(B(_turnWas, _turn), B(_upWas, _up) * .6f), _calls > 880 && _since % 40 < 18 && _low > .5f);
         if (Night) _owl.Draw(canvas.Scene, canvas.Eye); else { _crow.Eye = canvas.Eye; _crow.Draw(canvas.Scene); }
     }
 }

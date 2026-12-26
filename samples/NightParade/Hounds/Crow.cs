@@ -105,13 +105,14 @@ internal static class Crow
     {
         private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 18).Select(_ => new List<Instance>())];
         /// <summary>Who looks at them. Without it they are all close.</summary>
-        public Vector3? Eye;
+        public Vector3? Eye; /// <summary>A bird that one should read from the road is larger than life.</summary>
+        public float Size = 1;
         private void Put(int i, Matrix4x4 at) => _lists[Eye is { } eye && Vector3.Distance(eye, at.Translation) > Close ? i + 9 : i].Add(new(at, Vector4.One));
 
         /// <param name="look">Where the head turns against the body, right and up.</param>
         public void Sit(Vector3 at, float turn, float bow, Vector2 look, bool calls)
         {
-            var body = Matrix4x4.CreateTranslation(-Heart) * Matrix4x4.CreateRotationX(-bow) * Matrix4x4.CreateTranslation(Heart - new Vector3(0, .02f * Abs(bow), 0)) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at); Put(0, body);
+            var body = Matrix4x4.CreateScale(Size) * Matrix4x4.CreateTranslation(-Heart * Size) * Matrix4x4.CreateRotationX(-bow) * Matrix4x4.CreateTranslation(Heart * Size - new Vector3(0, .02f * Abs(bow), 0)) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at); Put(0, body);
             Head(Matrix4x4.CreateRotationX(Slope) * Matrix4x4.CreateTranslation(Heart) * body, look.X, look.Y - Slope * .9f + bow * .3f, calls);
         }
         private void Head(Matrix4x4 body, float right, float up, bool calls) => Put(calls ? 3 : 2, Matrix4x4.CreateScale(1.15f) * Matrix4x4.CreateRotationX(up) * Matrix4x4.CreateRotationY(-right) * Matrix4x4.CreateTranslation(Nape) * body);
@@ -121,7 +122,7 @@ internal static class Crow
         public void Fly(Vector3 at, Vector3 way, float bank, float beat, float force, bool calls)
         {
             way = Vector3.Normalize(way); float turn = Atan2(way.X, -way.Z), up = Asin(Math.Clamp(way.Y, -1, 1)); float stroke = Sin(beat * Tau), late = Sin(beat * Tau - 1.0f), arm = .14f + force * (.62f * stroke + .10f), hand = -.10f + force * (.55f * late - .12f), fold = force * Max(0, Cos(beat * Tau)) * .50f;
-            var body = Matrix4x4.CreateRotationZ(-bank) * Matrix4x4.CreateRotationX(up * .7f + force * .12f) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at - new Vector3(0, .035f * force * stroke, 0)); Put(1, body); Head(body, 0, -up * .4f, calls);
+            var body = Matrix4x4.CreateScale(Size) * Matrix4x4.CreateRotationZ(-bank) * Matrix4x4.CreateRotationX(up * .7f + force * .12f) * Matrix4x4.CreateRotationY(-turn) * Matrix4x4.CreateTranslation(at - new Vector3(0, .035f * force * stroke, 0)); Put(1, body); Head(body, 0, -up * .4f, calls);
             for (int s = 0; s < 2; s++)
             {
                 float to = s == 0 ? -1 : 1; var shoulder = Shoulder with { X = Shoulder.X * to }; var wrist = (Wrist - Shoulder) with { X = (Wrist.X - Shoulder.X) * to };
