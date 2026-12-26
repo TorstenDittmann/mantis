@@ -114,29 +114,29 @@ internal static class CatBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0075f, .0030f, .0085f, .0036f, .0042f, 8, 9000, .00060f)),
-        ("middle", new(.0130f, .0070f, .0150f, .0075f, .0085f, 5, 1500, .0018f, 2)),
+        ("near", new(.0072f, .0030f, .0080f, .0036f, 0, 1, 0, 0, 1, 6000)),
+        ("middle", new(.0125f, .0066f, .0135f, .0070f, 0, 1, 0, 0, 2, 4000)),
         ("shade", new(.0170f, .0120f, .0170f, .0110f, 0, 0, 0, 0, 2))
     ];
 
     /// <summary>How the ear is bent, from its root (v 0) to its tip.</summary>
     private static Vector3 Shell(int side, float u, float v, int inside)
     {
-        float x = u * 2 - 1, half = .0215f * Pow(Max(0, 1 - v), .72f) * (1 - .10f * v) + .0008f, cup = (1 - x * x) * .0085f * (1 - .55f * v) - (inside == 1 ? .0009f : 0);
-        var p = new Vector3(x * half, -.008f + v * .0410f - x * x * .003f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.42f, -.12f, -.26f)), side);
+        float x = u * 2 - 1, half = .0240f * Pow(Max(0, 1 - v), .72f) * (1 - .10f * v) + .0008f, cup = (1 - x * x) * .0085f * (1 - .55f * v) - (inside == 1 ? .0009f : 0);
+        var p = new Vector3(x * half, -.008f + v * .0470f - x * x * .003f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.42f, -.12f, -.26f)), side);
     }
 
     public static SkinPart[] Cast(DogBody.Detail d)
     {
         var trunk = Trunk(); var head = Head(); var chops = Chops(); var paws = Paws(); var body = new Flesh { At = At, Thin = d.Thin }; bool shade = d.Shells == 0; const float collar = -.158f;
-        bool Body(Vector3 p) => p.Z > collar - .026f && FromPaws(p) > .002f; bool Front(Vector3 p) => p.Z < collar + .010f && p.Y > .225f;
+        bool Front(Vector3 p) => p.Z < collar + .010f && p.Y > .225f;
         var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => p.Z > collar - .030f && FromPaws(p) > 0); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face); var foot = paws.Skin(d.Paw);
-        body.Clay(trunk, Deep(hide, shade ? .003f : .0010f), (_, _) => new(0, 0, 0, 1)); body.Clay(paws, Deep(foot, .0004f), (p, n) => new(0, 0, p.Y < .006f && n.Y < -.5f ? 1 : 0, .45f + .55f * Smooth(.001f, .009f, p.Y)));
-        body.Clay(head, Deep(face, shade ? .002f : .0004f), (p, _) =>
+        body.Hung(trunk, Painted.Wide(hide, shade ? .42f : .60f, Fur), hide.At, (_, _) => new(0, 0, 0, 1), Painted.Metres); body.Clay(paws, Painted.Wide(foot, 1, (p, _) => .0030f * Smooth(.004f, .016f, p.Y)), (p, n) => new(0, 0, p.Y < .006f && n.Y < -.5f ? 1 : 0, .45f + .55f * Smooth(.001f, .009f, p.Y)));
+        body.Hung(head, Painted.Wide(face, .5f, Skin), face.At, (p, _) =>
         {
             float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)), nose = Snub(p), lip = Smooth(.0004f, .0022f, Mouth(p)); return new(0, 0, nose < 1.10f ? 1 : 0, (nose < 1.10f ? 1 : (.35f + .65f * lip)) * (.45f + .55f * Smooth(.0098f, .0118f, eye)));
         }, p => new(p.X, p.Y + p.Z * .7f));
-        body.Clay(chops, Deep(chin, .0004f), (p, n) => new(0, 0, n.Y > .55f && Abs(p.X) < .012f && p.Z < -.215f ? 5 : 0, 1));
+        body.Clay(chops, Painted.Wide(chin, .5f, (p, _) => .0026f * Smooth(.2790f, .2770f, p.Y)), (p, n) => new(0, 0, n.Y > .55f && Abs(p.X) < .012f && p.Z < -.215f ? 5 : 0, 1));
         if (!shade)
         {
             var tongue = new Clay(); tongue.Rod(Jaw, new(0, .2785f, -.2140f), new(0, .2800f, -.2440f), .0055f, .0045f, 1.35f, .003f); body.Clay(tongue, tongue.Skin(.0022f), (_, _) => new(0, 0, 3, 1));
@@ -156,42 +156,25 @@ internal static class CatBody
             body.Sheet(18, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.025f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(0, 0, 0, .25f + .70f * Smooth(.01f, .10f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(14, 14, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(0, 0, inner == 0 ? 0 : 9, inner == 0 ? 1 : .35f + .65f * Smooth(0, .35f, v)), (side == 0) != (inner == 0)); }
         }
-        return [body.Part("body", null!), Pelt("coat", trunk, trunk.Skin(d.Coat, Body)), Pelt("paws", paws, foot), Pelt("face", head, head.Skin(d.FaceFur, p => p.Z < collar + .012f && p.Y > .225f)), Pelt("chin", chops, chops.Skin(d.FaceFur)), Hairs()];
+        var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken);
+        Painted.Whiskers(body, Skull, i => { int s = i % 2; float to = s == 0 ? -1 : 1; return (head.Onto(Side(new(.0135f, .2825f + .0026f * (i / 2), -.2470f), s)), new(to, -.10f + .16f * (i / 2), -.05f)); }, 6, .044f, .00045f);
+        return [body.Part("body", null!)];
 
+        float Skin(Vector3 p, Vector3 n) => Fur(p, n) * Smooth(.0002f, .0022f, Mouth(p));
+        // A cat is smooth. Only cheeks, breast, breeches and the pompon behind break her outline.
+        static (float, float, float) Tuft(Vector3 p, Vector3 n)
+        {
+            float x = Abs(p.X);
+            if (OnHead(p)) return p.Y < .300f && p.Z > -.220f && x > .022f ? (.024f, .013f, .32f) : default;
+            if (OnTail(p)) return (.032f, .017f, .24f);
+            if (p.Z < -.10f && p.Y is > .15f and < .245f && n.Z < -.55f && x < .026f) return (.024f, .014f, .12f);
+            return p.Z > .145f && p.Y is > .12f and < .21f && n.Z > .3f ? (.026f, .015f, .20f) : default;
+        }
         static float Mouth(Vector3 p) { float x = Abs(p.X); return p.Z > -.232f ? 1 : Min(Abs(p.Y - float.Lerp(.2800f, .2755f, Smooth(0, .0125f, x)) - Max(0, x - .0125f) * .4f), p.Y is > .279f and < .291f ? x : 1); }
-        static Hide Deep(Hide h, float by) => new([.. h.At.Select((p, i) => p - h.Normal[i] * by)], h.Normal, h.Faces);
         static Vector3 Lie(Vector3 p, Vector3 n, Vector3 flow)
         {
             // On the face the hair runs away from the nose.
             if (OnHead(p)) flow = p - new Vector3(0, .296f, -.262f); var lie = flow - n * Vector3.Dot(flow, n); return lie.LengthSquared() < 1e-9f ? default : Vector3.Normalize(lie) * .86f;
-        }
-        SkinPart Pelt(string name, Clay clay, Hide on)
-        {
-            var from = new Flesh { At = At }; var v = new Vertex[on.At.Length]; var weights = new SkinWeights[v.Length];
-            for (int i = 0; i < v.Length; i++) { var (p, n) = (on.At[i], on.Normal[i]); var (hold, flow) = clay.At(p); weights[i] = from.Weigh(hold); float l = name == "chin" ? .0026f * Smooth(.2790f, .2770f, p.Y) : name == "paws" ? (.0036f * Smooth(.000f, .008f, p.Y)) + .0018f * Smooth(.03f, .05f, p.Y) : Fur(p, n) * (name == "face" ? Smooth(.0002f, .0022f, Mouth(p)) : 1); v[i] = new(p, n, new(0, 0, 1, l * (.85f + .3f * Cloud(p * 60)) / DogCoat.Longest), DogCoat.Flat(Lie(p, n, flow), n)); }
-            return from.Part(name, new Mesh(v, on.Faces), weights);
-        }
-        SkinPart Hairs()
-        {
-            var from = new Flesh { At = At }; var points = new List<Vertex>(); var holds = new List<SkinWeights>();
-            // x and y of the color stay free for the paint. Whiskers say so with x at 1.
-            void One(Vector3 a, Vector3 b, Vector3 c, Vector3 n, float dice, float width, Hold hold, float white = 0) { var w = from.Weigh(hold); foreach (var p in (Vector3[])[a, b, c]) { points.Add(new(p, n, new(white, 0, dice, width / DogCoat.Widest), default)); holds.Add(w); } }
-            foreach (var (clay, on, many) in ((Clay, Hide, int)[])[(trunk, hide, d.Hairs * 4 / 5), (head, face, d.Hairs / 5)])
-                foreach (var root in HairStrands.Scatter(new Mesh([.. on.At.Select((p, i) => new Vertex(p, on.Normal[i], Vector4.One, default))], on.Faces), many))
-                {
-                    var p = root.Position; var n = Vector3.Normalize(root.Normal); float dice = root.Random, length = Fur(p, n) * (1.10f + .75f * dice); if (length < .0035f || p.Y < .06f) continue; var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow); if (lie == default) continue; lie = Vector3.Normalize(lie + Vector3.Cross(n, lie) * (dice * 7.3f % 1 - .5f) * .5f);
-                    One(p - n * .0008f, p + lie * length * .5f + n * length * .30f, p + lie * length * .95f + n * length * (.32f + .15f * (dice * 3.1f % 1)), n, dice * 17.3f % 1, d.Width, hold);
-                }
-            // Whiskers, and the hairs over the eyes, which feel a mouse in the dark.
-            for (int s = 0; s < 2; s++) for (int i = 0; i < 24; i++)
-            {
-                int row = i % 4, at = i / 4; float dice = Roll(i, 7), to = s == 0 ? -1 : 1; var p = head.Onto(Side(new(.0125f + .0018f * at, .2815f + .0022f * row, -.2500f + .0030f * at), s)); var way = Vector3.Normalize(new Vector3(to, -.10f + .13f * row, -.22f + .12f * at)); float length = .034f + .032f * dice;
-                One(p, p + way * length * .55f + new Vector3(0, .002f, 0), p + way * length + new Vector3(0, -.007f - .005f * dice, .003f), Vector3.UnitY, .9f, d.Width * .62f, new(Skull, 1), 1);
-            }
-            for (int s = 0; s < 2; s++) for (int i = 0; i < 6; i++) { float to = s == 0 ? -1 : 1; var p = head.Onto(Side(new(.0150f + .0025f * i, .3190f, -.2260f + .002f * i), s)); One(p, p + new Vector3(to * .006f, .011f, -.003f), p + new Vector3(to * .016f, .021f, .001f), Vector3.UnitZ, .8f, d.Width * .5f, new(Skull, 1), 1); }
-            // Tufts in the ears that point outward, and a soft edge.
-            for (int s = 0; s < 2; s++) for (int i = 0; i < d.Hairs / 12; i++) { float to = s == 0 ? -1 : 1, u = Roll(i, 1), v = Roll(i, 2) * .92f; bool deep = i % 7 == 0; if (deep) (u, v) = (.12f + .22f * u, .06f + .30f * v); var p = Shell(s, u, v, deep ? 1 : 0); var up = Vector3.Normalize(Shell(s, u, Min(1, v + .05f), 0) - Shell(s, u, v, 0)); var way = deep ? Vector3.Normalize(up + new Vector3(-to * .7f, 0, -.5f)) : Vector3.Normalize(up + new Vector3(to * .10f, 0, .22f)); float l = deep ? .013f : .0062f; One(p, p + way * l * .5f, p + way * l, deep ? -Vector3.UnitZ : Vector3.UnitZ, .3f + .6f * Roll(i, 5), d.Width * (deep ? .8f : .7f), new(Ear + s, 1), deep ? 1 : 0); }
-            return from.Part("hairs", new Mesh([.. points], [.. Enumerable.Range(0, points.Count).Select(i => (uint)i)]), [.. holds]);
         }
     }
 

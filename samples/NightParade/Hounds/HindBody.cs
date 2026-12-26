@@ -188,7 +188,8 @@ internal static class HindBody
         // The head is made where a hind has hers. The trunk of a serow is made where it stands, and its head comes down to it.
         var low_ = serow ? Low : default; var trunk = serow ? Block() : Trunk(); var head = Head(serow).Move(low_); var chops = Chops().Move(low_); bool shade = d.Shells == 0; const float knee = .45f; bool Front(Vector3 p) => p.Y - low_.Y > 1.045f && p.Z - low_.Z < -.485f;
         // Everything of the head is known by where it lies in a hind, so that both have their eyes, lips and nose in one place.
-        Vector3 Down_(Vector3 p) => p + low_; Vector3 Broad(Vector3 p) => serow && p.Y > .84f && p.Z < -.36f ? p with { X = p.X * (1 + .16f * Smooth(-.385f, -.45f, p.Z)) } : p;
+        Vector3 Down_(Vector3 p) => p + low_; // Across a slope a small head on a thin neck is lost, so there both are larger than they are.
+        Vector3 Broad(Vector3 p) => !serow ? d.Thin < 3 ? p : (p with { X = p.X * (1 + .30f * Smooth(.80f, .92f, p.Y)) }) + (p - Nape) * .22f * Smooth(1.02f, 1.10f, p.Y) :  p.Y > .84f && p.Z < -.36f ? p with { X = p.X * (1 + .16f * Smooth(-.385f, -.45f, p.Z)) } : p;
         var body = new Flesh { At = At, Thin = d.Thin, Last = Broad }; Func<Vector3, Vector3> coat = serow ? Smoke : Coat; Func<Vector3, Vector3, float> fur = serow ? Shag : Fur;
         var high = trunk.Skin(d.Coat, p => p.Y > knee - d.Coat * 1.6f); var low = trunk.Skin(d.Paw > 0 ? d.Paw : d.Cell, p => p.Y < knee); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face);
         Vector4 Painted_(Vector3 p, Vector3 n) { var c = coat(p); return new(c.X, c.Y, p.Y < (serow ? .052f : .044f) ? 6 : 0, 1); }
