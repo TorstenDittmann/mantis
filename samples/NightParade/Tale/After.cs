@@ -41,7 +41,7 @@ internal static class After
         {
             n.Since++; if (n.Since == 200) w.Dog.Visit(Ground.On(Mix(Place.At, Beside.At, .5f) + Scale(Place.Ahead, .75f)), Place.At + Scale(Place.Ahead, 9)); if (n.Since > 420 && w.Dog.Goes is { } at && Far(at, w.Dog.Feet) < .5f) w.Dog.Naps = true;
             // A long time ago somebody has forgotten how to do this. It comes back by itself.
-            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("breath", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
+            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("sigh", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
             if (h.Wants && n.Since > 40 || w.Chapter != Chapter.Free || w.Rival != null) { n.Sits = false; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = n.Stood; w.Dog.Naps = false; w.Dog.Leave(); }
         }
         else if (w.Fact("after.sat") != "") { n.Sleeps = Math.Max(n.Sleeps, 400); if (w.Fact("after.gone") == "" && Far(h.Feet, Place.At) > 26 && Dot(Flat(Place.At - h.Feet), h.Ahead) < 0) w.Facts["after.gone"] = "1"; }
@@ -68,7 +68,7 @@ internal static class After
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
+    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
         "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",

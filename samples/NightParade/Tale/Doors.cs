@@ -94,7 +94,7 @@ internal static class Doors
         Hold(w, l); foreach (var s in l.Along) { s.Before = s.Feet; s.Since++; var goal = On(l.S - 13.2f - s.Back, s.Side); var way = Flat(goal - s.Feet); if (s.Since > 50 && Length(way) > .05f) { s.Ahead = Turn(s.Ahead, Unit(way), .06f); s.Feet = Ground.On(s.Feet + Scale(Unit(way), MathF.Min(Length(way), 1.15f / 60))); } else if (s.Since > 200) s.Ahead = Turn(s.Ahead, Wake.Along, .04f); }
         w.Hour = 4.05f + .9f * Math.Clamp((l.S - From) / (36 - From), 0, 1);
     }
-    private static string Sound(Walker a) => a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Doll => "cloth", Kind.Lamp => "paper", _ => "sandal" };
+    private static string Sound(Walker a) => a.Kind switch { Kind.Kasa => "comes-kasa", Kind.Kappa => "comes-kappa", Kind.Wet => "comes-wet", Kind.Armour => "comes-iron", Kind.Doll => "comes-doll", Kind.Lamp => "comes-lamp", _ => "comes-straw" };
     private static float Hops(ProjectGame w, Walker a) { float u = (w.Tick + a.Seed * 5) % 34 / 34f; return .30f * 4 * u * (1 - u) * MathF.Min(1, Far(a.Feet, a.Before) * 60); }
     private static bool Go(Walker a, Vector3 to, float pace) { var way = Flat(to - a.Feet); float far = Length(way), step = MathF.Min(far, pace / 60 * Math.Clamp(far * 2, .15f, 1)); if (far > 9) { a.Feet = a.Before = to; return true; } if (far > .04f) { a.Feet = Ground.On(a.Feet + Scale(Unit(way), step)); a.Went += step; if (far > .3f) a.Ahead = Turn(a.Ahead, Unit(way), .08f); } return far < .12f; }
 
@@ -113,7 +113,7 @@ internal static class Doors
         // He looks down before he knocks, and each time that he gets his breath back.
         if (x.Bowls > 0 && !x.Presses && x.Stands > 25) { x.Eats = 1; return; }
         if (since < 0) { if (x.Stands == 45) { w.Cue("knock", door, 1); l.Knocked++; } if (x.Stands == 130) w.Cue("knock", door, 1.2f); return; }
-        if (time >= Times) { x.Done = true; w.Cue("breath", a.Feet + new Vector3(0, 1, 0), .5f); return; }
+        if (time >= Times) { x.Done = true; w.Cue("sigh", a.Feet + new Vector3(0, 1, 0), .5f); return; }
         a.Bows += ((x.Presses ? .45f : 0) - a.Bows) * .08f; if (phase == 0) w.Cue("bar-knock", door, 1); if (!x.Presses) return; if (phase % 34 == 17) w.Cue("wood", door, x.Held ? .5f : .9f);
         x.Pushed = Math.Clamp(x.Pushed + (x.Held ? -.0030f : .0046f), 0, 1); if (x.Pushed < 1) return;
         // It is open. The lamp goes out, and whoever lives there comes out as if somebody had called them.

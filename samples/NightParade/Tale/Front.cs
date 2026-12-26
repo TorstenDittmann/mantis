@@ -71,11 +71,11 @@ internal static class Front
             Handed.Remove(w); var way = Roads.Value.Away; float here = way.Find(h.Feet); if (Far(way.On(here), h.Feet) > 14) { way = lane; here = s; } l.Track.Clear(); for (float at = Math.Max(0, here - 30); at < here - .5f; at += Crumb) l.Track.Add(way.On(at)); l.Track.Add(h.Feet); while (l.Track.Count < 4) l.Track.Insert(0, Ground.On(h.Feet - Scale(h.Ahead, l.Track.Count * Crumb)));
             var lamp = n.All[^1]; lamp.Lifts = -9; n.All = [.. back.All, lamp]; k = 0; foreach (var a in back.All) { a.Act = ""; a.Took = 0; a.Lifts = 0; (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * .82f); k++; } l.Taken = true; l.First = l.Walked - back.Gone; l.Gone = l.Walked - Gap; l.Joins = 420; l.Late = 9999; l.Joined = true; l.One.Feet = l.One.Before = h.Feet - new Vector3(0, 60, 0); h.Lamp.Lit = true; h.Lamp.Lifts = 60; n.Lid = n.LidBefore = 0;
         }
-        float until = l.His + Turns; yield return () => l.Taken || l.His > until;
+        float until = l.His + Turns - 7 * Parade.Behind(w); yield return () => l.Taken || l.His > until;
         if (!l.Taken)
         {
             // Nobody has taken it. They go on, to where the houses are.
-            n.Shuts = true; int t = 0; yield return () => ++t > 60; yield break;
+            if (Far(h.Feet, l.One.Feet) > 130) { Parade.Goes(w); yield break; } n.Shuts = true; int t = 0; yield return () => ++t > 60; yield break;
         }
         yield return () => l.Dark > 330 || n.All.Length <= 1 && Dawn(n) >= 1;
         if (l.Dark > 330) { Handed.AddOrUpdate(w, new([], l.Walked - l.First)); w.Facts["parade.hat"] = FormattableString.Invariant($"{l.One.Feet.X:0.0},{l.One.Feet.Z:0.0}"); Round.Enter(w, [.. n.All[..^1]]); yield return () => true; yield break; }
