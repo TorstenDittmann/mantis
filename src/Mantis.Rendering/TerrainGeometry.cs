@@ -377,9 +377,9 @@ public sealed class TerrainGeometry : IDisposable
         }
     }
 
-    // Not normalized, because this is what a triangle has between its corners.
-    private static Vertex Mix(in Vertex a, in Vertex b, float t) => new(Vector3.Lerp(a.Position, b.Position, t),
-        Vector3.Lerp(a.Normal, b.Normal, t), Vector4.Lerp(a.Color, b.Color, t), Vector2.Lerp(a.UV, b.UV, t));
+    // The normal has the direction that a triangle has between its corners. A vertex that has not moved yet stays the same to the last bit, because its neighbor may read it from the grid.
+    private static Vertex Mix(in Vertex a, in Vertex b, float t) => t == 0 ? a : new(Vector3.Lerp(a.Position, b.Position, t),
+        Vector3.Normalize(Vector3.Lerp(a.Normal, b.Normal, t)), Vector4.Lerp(a.Color, b.Color, t), Vector2.Lerp(a.UV, b.UV, t));
 
     // Weights lie on the tile's edges too, at the centers of the outer texels. Neighbors compute the same values there,
     // so filtering needs no border and leaves no seam.
