@@ -50,8 +50,10 @@ internal static class Hall
     public static float Crest(float x, float z, float h)
     {
         float d = Exact.Length(new Vector3(x - Below.X, 0, z - Below.Z)); if (d is < 45 or > 125) return h; float calm = Smooth(24, 46, Far(new(x, z))) * Smooth(45, 54, d) * Smooth(125, 78, d); if (calm <= 0) return h; calm *= Smooth(9, 24, Isle.RoadOff(x, z)); if (calm <= 0) return h;
-        float Edge(float wave, uint seed) => 1 - MathF.Abs(Mantis.Core.SeededNoise.Value(new Vector2(x / wave, z / wave), seed) * 2 - 1); float a = Edge(23, 3332), b = Edge(9, 3333); return h + calm * (15 * a * a * a + 5 * b * b - 4);
+        float Edge(float wave, uint seed) => 1 - MathF.Abs(Mantis.Core.SeededNoise.Value(new Vector2(x / wave, z / wave), seed) * 2 - 1); float a = Edge(23, 3332), b = Edge(9, 3333); // Large planes: the rock lies in thick beds that tilt to one side. Each ends in a wall with a ledge on top.
+        float rise = h + calm * (24 * a * a * a + 5 * b * b - 4), tilt = .22f * (x - Below.X) - .10f * (z - Below.Z), bed = (rise + tilt) / Bed, whole = MathF.Floor(bed), wall = Smooth(.52f, .90f, bed - whole); return rise + (whole + wall - bed) * Bed * .9f * calm;
     }
+    private const float Bed = 7.5f;
 
     public static bool Tended(Vector3 p) { var (x, z) = Local(p.X, p.Z); return Sqrt(x * x + z * z) < Rim + .3f || Abs(x) < 1.6f && z is > 0 and < 20 || Far(new(p.X, p.Z)) < 20 && x < 0 && z < 0; }
     private static float Far(Vector2 p) => Vector2.Distance(p, new(At.X, At.Z));
@@ -346,7 +348,7 @@ internal static class Hall
             "post" => (Of(Fox, 1.28f, .1f, .95f), Of(Fox, 1.28f, .9f, 0)), "sat" => (Before(Human, 1.6f), Of(Human, 0, .1f, 0)), "bowl" => (Before(Human, 1.9f, .1f), Of(Human, 0, .1f, 0)), "pool" => (new Vector3(1.6f, F + .1f, 3.6f), new(-1.5f, .6f, -2)), "crater" => (P(212 * Deg, 14.5f, .2f), P(222 * Deg, 40, -26)), "road" => (new(1.5f, 0, 27), new(0, 4, 0)), _ => (new Vector3(.6f, F + .1f, 12.6f), new(-1.2f, 1.7f, 0)) }; return (On(a), On(b));
     }
 
-    private static readonly Look Cliff = new("fieldstone", new Wear(.35f, .40f, 0, .15f) { Uneven = .8f, Relief = 1.5f, Tint = new(.215f, .208f, .200f, .12f) }, 1.8f, true);
+    private static readonly Look Cliff = new("fieldstone", new Wear(.35f, .40f, 0, .15f) { Uneven = .8f, Relief = 1.5f, Tint = new(.265f, .228f, .205f, .12f) }, 1.8f, true);
     /// <summary>The rock of the crater has cooled in columns with five, six or seven sides. A joint runs through each of them every step or two, and there they break. The floor of the hall was cut from them.</summary>
     private static readonly House[] Pipes = [.. Enumerable.Range(0, 6).Select(which => new House("hall-column" + which, (m, _, _) =>
     {
@@ -358,16 +360,16 @@ internal static class Hall
         Vector4 Rock(int side, int piece, float open, float low)
         {
             // Iron runs out of a joint and down a side as rust. Where the rock faces the weather, pale lichen sits in it.
-            float d = D(side * 31 + piece * 7 + 300), stripe = D(side + 460), light = (.84f + .30f * D(side + 520)) * (.94f + .12f * d); var c = new Vector3(light); if (stripe < .34f && d > .30f) c = Vector3.Lerp(c, new Vector3(1.75f, .92f, .46f) * light, .62f * low); else if (D(side * 5 + piece * 3 + 420) > .86f) c *= new Vector3(1.5f, 1.55f, 1.30f); return new(c, open);
+            float d = D(side * 31 + piece * 7 + 300), stripe = D(side + 460), light = (.74f + .50f * D(side + 520)) * (.96f + .08f * d); var c = new Vector3(light); if (stripe < .34f && d > .30f) c = Vector3.Lerp(c, new Vector3(1.75f, .92f, .46f) * light, .62f * low); else if (D(side * 5 + piece * 3 + 420) > .86f) c *= new Vector3(1.5f, 1.55f, 1.30f); return new(c, open);
         }
-        float top = 0; for (int piece = 0; piece < 9; piece++)
+        float top = 0; for (int piece = 0; piece < 6; piece++)
         {
-            float long_ = piece == 8 ? 20 : .85f + 1.25f * D(piece + 260), foot = top - long_;
+            float long_ = piece == 5 ? 26 : 2.2f + 3.6f * D(piece + 260) * D(piece + 260), foot = top - long_;
             for (int i = 0; i < sides; i++)
             {
                 Vector3 a = Corner(i, piece, 0, 0), b = Corner(i + 1, piece, 0, 0), out_ = (a + b) with { Y = 0 }; float w = Vector3.Distance(a, b); Vector2 T(float x, float y) => new(x * w + i * 1.7f, -y + piece * .37f);
                 void Band(float y0, float less0, float y1, float less1, Vector4 c0, Vector4 c1) { Vector3 e = Corner(i, piece, y0, less0), f = Corner(i + 1, piece, y0, less0), g = Corner(i + 1, piece, y1, less1), h = Corner(i, piece, y1, less1); m.Quad(Cliff, e, f, g, h, out_, Vector4.Lerp(c0, c1, .5f), T(0, y0), T(1, y0), T(1, y1), T(0, y1)); }
-                var high = Rock(i, piece, 1, 1); var low = Rock(i, piece, .9f, .35f); if (far) { float shade = .72f + .50f * D(piece + i * 13 + 560); Vector4 k = new(shade, shade, shade, 1); Band(top, 0, foot, 0, high * k, low * k); Band(foot + .10f, -.004f, foot, -.004f, low * new Vector4(.3f, .3f, .3f, .3f), low * new Vector4(.3f, .3f, .3f, .3f)); continue; } Band(top, .040f, top - .05f, 0, high, high); float half = top - long_ * (.35f + .3f * D(i + piece * 11 + 480)); Band(top - .05f, 0, half, 0, high, high); Band(half, 0, foot, .035f * D(i + piece * 5 + 540), low, low);
+                var high = Rock(i, piece, 1, 1); var low = Rock(i, piece, .9f, .35f); if (far) { float shade = .70f + .42f * D(i * 13 + 560) + .14f * D(piece + i * 13 + 580), deep = MathF.Min(1, -foot / 26); Vector4 k = new(shade * Mix(1.12f, .70f, deep), shade * Mix(1.02f, .74f, deep), shade * Mix(.92f, .92f, deep), 1); Band(top, 0, foot, 0, high * k, low * k); Band(foot + .10f, -.004f, foot, -.004f, low * new Vector4(.3f, .3f, .3f, .3f), low * new Vector4(.3f, .3f, .3f, .3f)); continue; } Band(top, .040f, top - .05f, 0, high, high); float half = top - long_ * (.35f + .3f * D(i + piece * 11 + 480)); Band(top - .05f, 0, half, 0, high, high); Band(half, 0, foot, .035f * D(i + piece * 5 + 540), low, low);
             }
             top = foot;
         }
@@ -397,12 +399,12 @@ internal static class Hall
     }
     private static readonly Lazy<Instance[][]> Columns = new(() =>
     {
-        List<Instance>[] all = [[], [], [], [], [], []]; const float Step = 1.95f; int n = 27; for (int j = -n; j <= n; j++) for (int i = -n; i <= n; i++)
+        List<Instance>[] all = [[], [], [], [], [], []]; const float Step = 3.0f; int n = 17; for (int j = -n; j <= n; j++) for (int i = -n; i <= n; i++)
         {
-            float x = (i + (j & 1) * .5f) * Step, z = j * Step * .866f, d = Sqrt(x * x + z * z); if (d is < 35 or > 49.5f) continue; int k = (i + 40) * 97 + j + 40; if (d < 38 && Dice(k + 15000) < .5f) continue; float wx = Below.X + x + .34f * (Dice(k + 15500) - .5f), wz = Below.Z + z + .34f * (Dice(k + 15600) - .5f);
+            float x = (i + (j & 1) * .5f) * Step, z = j * Step * .866f, d = Sqrt(x * x + z * z); if (d is < 35 or > 49.5f) continue; int k = (i + 40) * 97 + j + 40; if (d < 38 && Dice(k + 15000) < .5f) continue; float wx = Below.X + x + .5f * (Dice(k + 15500) - .5f), wz = Below.Z + z + .5f * (Dice(k + 15600) - .5f);
             // They broke off in steps like a stair for somebody much larger: whole groups end at one joint, and a few stand out or are missing. Nobody sees how far down they go.
-            float land = Ground.Height(wx, wz), hall = Far(new(wx, wz)), group = 5.5f * Maker.Wave(wx / 6.5f, wz / 6.5f, 3334), odd = Dice(k + 15100), high = Floor_(group / 1.9f) * 1.9f + 2.6f + (odd < .10f ? -1.9f : odd > .97f ? .9f : .5f * (odd - .5f)), outer = Ground.Height(Below.X + x / d * 52, Below.Z + z / d * 52); float top = Mix(land + 1 + high * .6f, outer + high, Smooth(40, 47, d)); if (hall < 40) top = Mix(Min(top, 225.4f - 1.6f * Dice(k + 15200) - Max(0, 46 - d) * 1.2f), top, Smooth(26, 40, hall)); if (d > 46 && hall < 30) continue; top = Max(top, land - 1);
-            float dice = Dice(k + 15700), wide = 1 + .14f * (Dice(k + 15800) - .5f); all[(dice < .26f ? 0 : dice < .80f ? 1 : 2) + (hall > 48 ? 3 : 0)].Add(new(Matrix4x4.CreateScale(wide, 1, wide) * Matrix4x4.CreateRotationY(Dice(k + 15900) * Tau) * Matrix4x4.CreateRotationX(.035f * (Dice(k + 15300) - .5f)) * Matrix4x4.CreateRotationZ(.035f * (Dice(k + 15350) - .5f)) * Matrix4x4.CreateTranslation(wx, top, wz), new Vector4(new Vector3(.90f + .20f * Dice(k + 15400)), 1)));
+            float land = Ground.Height(wx, wz), hall = Far(new(wx, wz)), group = 6.5f * Maker.Wave(wx / 10, wz / 10, 3334), odd = Dice(k + 15100), spire = Max(0, Maker.Wave(wx / 15, wz / 15, 3335) - .10f) * 27, high = Floor_(group / 2.8f) * 2.8f + 2.6f + spire * (.75f + .25f * odd) + (odd < .14f ? -2.8f : 1.1f * (odd - .5f)), outer = Ground.Height(Below.X + x / d * 52, Below.Z + z / d * 52); float top = Mix(land + 1 + high * .6f, outer + high, Smooth(40, 47, d)); if (hall < 40) top = Mix(Min(top, 225.4f - 1.6f * Dice(k + 15200) - Max(0, 46 - d) * 1.2f), top, Smooth(26, 40, hall)); if (d > 46 && hall < 30) continue; top = Max(top, land - 1);
+            float dice = Dice(k + 15700), wide = 1.54f + .34f * (Dice(k + 15800) - .5f); all[(dice < .26f ? 0 : dice < .80f ? 1 : 2) + (hall > 48 ? 3 : 0)].Add(new(Matrix4x4.CreateScale(wide, 1, wide) * Matrix4x4.CreateRotationY(Dice(k + 15900) * Tau) * Matrix4x4.CreateRotationX(.035f * (Dice(k + 15300) - .5f)) * Matrix4x4.CreateRotationZ(.035f * (Dice(k + 15350) - .5f)) * Matrix4x4.CreateTranslation(wx, top, wz), new Vector4(new Vector3(.90f + .20f * Dice(k + 15400)), 1)));
         }
         return [.. all.Select(l => l.ToArray())];
     });

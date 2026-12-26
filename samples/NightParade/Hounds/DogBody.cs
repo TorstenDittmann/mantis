@@ -337,7 +337,8 @@ internal static class DogBody
             if (p.Z < -.20f && p.Y > .335f && x < .062f && n.Z < -.25f) return (.060f, .040f, .16f);
             if (p.Z > .205f && p.Y is > .27f and < .43f && n.Z > .25f) return (.072f, .036f, .26f);
             if (p.Z < -.10f && p.Y is > .15f and < .29f && n.Z > .45f) return (.050f, .022f, .24f);
-            if (p.Y > .49f && x < .035f && p.Z < .10f) return (.056f, .034f, .05f);
+            // Along the back no two are alike, and over the shoulders they lie short and close.
+            if (p.Y > .49f && x < .035f && p.Z < .10f) { float much = Smooth(.32f, .68f, Cloud(p * 26)), back = Smooth(-.10f, .02f, p.Z); return (.030f + (.022f + .034f * back) * much, .020f + .014f * much, .02f + .05f * back * much); }
             if (n.Y < -.7f && p.Y > .30f && x < .03f && p.Z < .04f) return (.050f, .030f, .16f);
             return default;
         }
