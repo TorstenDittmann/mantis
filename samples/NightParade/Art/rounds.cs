@@ -972,12 +972,12 @@ if (args is ["parade", "night", ..])
 if (args is ["parade", "dark"])
 {
     // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
-    int bad = 0; foreach (string has in new[] { "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == "" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
+    int bad = 0; foreach (string has in new[] { ":bound", "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == ":bound" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
     {
         int falls = 0, ends = 0, long_ = 0, most = 0, friends = 0; float least = 100; string how = "", each = ""; int apart = 999; for (int seed = 0; seed < 4; seed++)
         {
             var w = new ProjectGame { Staged = "hunt:parade:dark" + (has == "idle" ? "" : has) + "@4.1" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); bool saved = false; var random = new Mantis.Core.SeededRandom(3 + seed, 4); int i = 0, last = -999, fell = 0; bool tell = seed == int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0") && Environment.GetEnvironmentVariable("TELL") == $"{has}{skill}"; float health = 100; bool down = false;
-            for (; i < 60 * 600 && w.Running != null; i++)
+            for (; i < 60 * 900 && w.Running != null; i++)
             {
                 if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: health {w.Hunter.Health:0}, at {w.Hunter.Feet:0}, lamp {w.Hunter.Lamp.Lit}, {MantisProject.Tale.Parade.Of(w).All.Length} there, row {MantisProject.Tale.Parade.Of(w).Row}, {MantisProject.Tale.Round.Tell(w)}"); w.StepCommand(has == "idle" ? default : w.Running.Guide(w, random, skill)); if (!saved && w.Fact("round.owed") != "") { saved = true; friends++; } if (w.Hunter.Act == MantisProject.Blade.Act.Down && !down) { falls++; fell++; } down = w.Hunter.Act == MantisProject.Blade.Act.Down;
                 least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (fell > 5) break;

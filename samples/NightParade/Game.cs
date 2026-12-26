@@ -270,6 +270,7 @@ public sealed partial class ProjectGame : MenuGame
     /// </summary>
     internal bool Teach(string blow)
     {
+        if (Running is Tale.Parade) return false; // in the last night nobody teaches any more
         string text = Answer(blow); if (blow == "backhand") return false;
         if (text == "") { text = Yokai.KappaShow.Teach(blow); if (text != "" && _taught.Add(blow)) Tell(text, 200); return false; }
         var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow == "throw" ? "stone" : blow) || times > 0 && Tick - last < 300) return false;
