@@ -60,6 +60,24 @@
   "text": "“A drum means forward. A gong means home. We heard only the drum.”"
  },
  {
+  "id": "192fb3fb",
+  "who": "wheel",
+  "says": "So that is the sky. I have only ever seen it go round.",
+  "text": "“So that is the sky,” says the wheel. “I have only ever seen it go round.”"
+ },
+ {
+  "id": "3faf98c5",
+  "who": "wheel",
+  "says": "I have somebody to fetch. He has had his shoes on since the autumn.",
+  "text": "“I have somebody to fetch,” says the wheel. “He has had his shoes on since the autumn.”"
+ },
+ {
+  "id": "c566fd1a",
+  "who": "wheel",
+  "says": "By the rim. Not by the spokes.",
+  "text": "“By the rim. Not by the spokes.”"
+ },
+ {
   "id": "bc88d3b7",
   "who": "ferryman",
   "says": "Thirty years. I thought it was the wood.",
@@ -144,11 +162,225 @@
   "how": "very tired, quiet, without anger"
  },
  {
+  "id": "e971a814",
+  "who": "masa",
+  "says": "More wood. I see it.",
+  "text": "“More wood,” says Masa. “I see it,” says Suga.",
+  "parts": [
+   [
+    "masa",
+    "More wood."
+   ],
+   [
+    "suga",
+    "I see it."
+   ]
+  ],
+  "gap": 0.55
+ },
+ {
+  "id": "cd9fd13f",
+  "who": "masa",
+  "says": "You salted it. You had it coming.",
+  "text": "“You salted it,” says Masa. “You had it coming,” says Suga. Neither of them stops stirring.",
+  "parts": [
+   [
+    "masa",
+    "You salted it."
+   ],
+   [
+    "suga",
+    "You had it coming."
+   ]
+  ],
+  "gap": 0.55
+ },
+ {
+  "id": "da42b8d6",
+  "who": "suga",
+  "says": "It was too thin yesterday. It was your water.",
+  "text": "“It was too thin yesterday,” says Suga. “It was your water,” says Masa.",
+  "parts": [
+   [
+    "suga",
+    "It was too thin yesterday."
+   ],
+   [
+    "masa",
+    "It was your water."
+   ]
+  ],
+  "gap": 0.55
+ },
+ {
+  "id": "e5128868",
+  "who": "suga",
+  "says": "One pan is less wood. That is all.",
+  "text": "“One pan is less wood,” says Suga. “That is all.”"
+ },
+ {
+  "id": "d8ef429c",
+  "who": "masa",
+  "says": "She never could cook. I ate it for eleven years.",
+  "text": "“She never could cook,” says Masa. “I ate it for eleven years.”"
+ },
+ {
+  "id": "92da65d9",
+  "who": "suga",
+  "says": "I hear nothing from over there. It is good to hear nothing.",
+  "text": "“I hear nothing from over there,” says Suga. “It is good to hear nothing.”"
+ },
+ {
+  "id": "e9396120",
+  "who": "masa",
+  "says": "It keeps the wind off.",
+  "text": "“It keeps the wind off,” says Masa, and pats the sacks."
+ },
+ {
+  "id": "215edb57",
+  "who": "suga",
+  "says": "Tell the one over there that her smoke comes into my hut. Tell her it stinks like her cooking.",
+  "text": "“Tell the one over there that her smoke comes into my hut,” says Suga. “Tell her it stinks like her cooking.”"
+ },
+ {
+  "id": "61010ddd",
+  "who": "masa",
+  "says": "My cooking. Then she needs nothing from me.",
+  "text": "Masa’s hands stop. “My cooking,” she says. “Then she needs nothing from me.” She does not say anything more, and the hands go on."
+ },
+ {
+  "id": "992d1b6c",
+  "who": "masa",
+  "says": "She said that? She asked? Tell her I will hang the mat lower. Tell her that her fire is too hot. It always was.",
+  "text": "“She said that? She asked?” says Masa. “Tell her I will hang the mat lower. Tell her that her fire is too hot. It always was.”"
+ },
+ {
+  "id": "bc6ef1c2",
+  "who": "suga",
+  "says": "Lower.",
+  "text": "“Lower,” says Suga. She looks at her own fire for a while. Then she takes a piece of wood out of it."
+ },
+ {
+  "id": "fa9f6616",
+  "who": "suga",
+  "says": "She was burned at my fire once. She was six. I carried her home.",
+  "text": "“She was burned at my fire once,” says Suga. “She was six.” And after a while: “I carried her home.”"
+ },
+ {
+  "id": "638d1252",
+  "who": "suga",
+  "says": "Nothing. She said that yesterday too.",
+  "text": "“Nothing,” says Suga. “She said that yesterday too.”"
+ },
+ {
+  "id": "d3dc92ec",
+  "who": "suga",
+  "says": "We rake when it is dry. She rakes when I rake. She thinks I do not see it.",
+  "text": "“We rake when it is dry,” says Suga. “She rakes when I rake. She thinks I do not see it.”"
+ },
+ {
+  "id": "fd342c8e",
+  "who": "masa",
+  "says": "Mine is better. Everybody tastes that.",
+  "text": "“Mine is better,” says Masa. “Everybody tastes that.”"
+ },
+ {
+  "id": "dcd57d54",
+  "who": "masa",
+  "says": "That was a good field. Ask her what she did with it. No. Do not ask her.",
+  "text": "“That was a good field,” says Masa. “Ask her what she did with it. No. Do not ask her.”"
+ },
+ {
   "id": "14c5e670",
   "who": "nami",
   "says": "Take the small one. It was my father’s spare. Tie the long rope. Nobody goes further than the rope.",
   "text": "“Take the small one,” says Nami. “It was my father’s spare. Tie the long rope. Nobody goes further than the rope.”",
   "how": "serious, exact, looking at the sea"
+ },
+ {
+  "id": "dc4c8552",
+  "who": "kasaji",
+  "says": "There. There it is.",
+  "text": "“There,” says the umbrella maker, and holds his hand out into the rain. “There it is.”"
+ },
+ {
+  "id": "a70679f9",
+  "who": "kasaji",
+  "says": "They have come back. It rained, and they came back.",
+  "text": "The umbrella maker counts them. He counts them twice. “They have come back,” he says. “It rained, and they came back.”"
+ },
+ {
+  "id": "5f59eb5a",
+  "who": "kasaji",
+  "says": "It is going to rain. It must rain some day.",
+  "text": "He stands there with the ladle in his hand and watches them go down the road. “It is going to rain,” says the umbrella maker. “It must rain some day.”"
+ },
+ {
+  "id": "64d02000",
+  "who": "kasaji",
+  "says": "All of them. I never had all of them at evening.",
+  "text": "They hang still. “All of them,” says the umbrella maker. He looks at your hands and not at you. “I never had all of them at evening.”"
+ },
+ {
+  "id": "217ce4a6",
+  "who": "kasaji",
+  "says": "Those that went will be wet some day. It is not your fault. It is the weather.",
+  "text": "They hang still. “Those that went will be wet some day,” says the umbrella maker. “It is not your fault. It is the weather.”"
+ },
+ {
+  "id": "50e644f1",
+  "who": "kasaji",
+  "says": "She went to look for my wife. The red one. She had two sandals then.",
+  "text": "The wood is pale where an umbrella has hung for years. “She went to look for my wife,” says the umbrella maker. “The red one. She had two sandals then.”"
+ },
+ {
+  "id": "97919025",
+  "who": "kasaji",
+  "says": "When one of them shakes, give it water. Quickly. They cannot stand it when it is dry.",
+  "text": "“When one of them shakes, give it water,” says the umbrella maker. “Quickly. They cannot stand it when it is dry.”",
+  "how": "quick, worried"
+ },
+ {
+  "id": "f8c9cedf",
+  "who": "kasaji",
+  "says": "It comes home by itself. So I can lend it.",
+  "text": "He takes one down and holds it out to you. “It comes home by itself,” says the umbrella maker. “So I can lend it.”"
+ },
+ {
+  "id": "07a5e43e",
+  "who": "kasaji",
+  "says": "It is the quietest. Do not leave it where it is dry.",
+  "text": "He takes one down and holds it out to you. “It is the quietest,” says the umbrella maker. “Do not leave it where it is dry.”"
+ },
+ {
+  "id": "5b920c85",
+  "who": "kasaji",
+  "says": "They are out.",
+  "text": "“They are out,” says the umbrella maker. He does not say it like somebody who has lost something."
+ },
+ {
+  "id": "5d0ef6c9",
+  "who": "kasaji",
+  "says": "She would have laughed.",
+  "text": "“She would have laughed,” says the umbrella maker. He nods toward the door, and the umbrella that hangs there."
+ },
+ {
+  "id": "061ce44b",
+  "who": "kasaji",
+  "says": "No clouds. Look at that. No clouds at all.",
+  "text": "“No clouds,” says the umbrella maker, and dips the ladle. “Look at that. No clouds at all.”"
+ },
+ {
+  "id": "e5abc27b",
+  "who": "kasaji",
+  "says": "It has been dry since the morning. They have noticed. There is a second ladle.",
+  "text": "“It has been dry since the morning,” says the umbrella maker, very quietly. “They have noticed. There is a second ladle.”"
+ },
+ {
+  "id": "d5eabc55",
+  "who": "kasaji",
+  "says": "Listen. In this weather nobody leaves.",
+  "text": "“Listen,” says the umbrella maker. It rains on eighty umbrellas. “In this weather nobody leaves.”"
  },
  {
   "id": "41212e10",
@@ -447,6 +679,380 @@
   "text": "“That blade is honest. It is also dull.”"
  },
  {
+  "id": "c066fe42",
+  "who": "-",
+  "says": "That was me.",
+  "text": "“That was me.”"
+ },
+ {
+  "id": "72586fe4",
+  "who": "tazu",
+  "says": "Do not stand in the middle. With this on my back I can stop, but I cannot start again.",
+  "text": "“Do not stand in the middle,” says Tazu. “With this on my back I can stop, but I cannot start again.”"
+ },
+ {
+  "id": "46e05714",
+  "who": "tazu",
+  "says": "Salt is heavy until noon. After that it is only wet.",
+  "text": "“Salt is heavy until noon,” says Tazu. “After that it is only wet.”"
+ },
+ {
+  "id": "08482f8d",
+  "who": "tazu",
+  "says": "My brother went up to the pass with the lord’s men. He was sixteen, and he had our father’s small knife in his sleeve.",
+  "text": "“My brother went up to the pass with the lord’s men,” says Tazu. “He was sixteen, and he had our father’s small knife in his sleeve.”"
+ },
+ {
+  "id": "a61bb0ba",
+  "who": "tazu",
+  "says": "At the pans I buy one sack on the left and one on the right. And I never say which is better.",
+  "text": "“At the pans I buy one sack on the left and one on the right,” says Tazu. “And I never say which is better.”"
+ },
+ {
+  "id": "2f28a193",
+  "who": "tazu",
+  "says": "He said that he would carry me when I was tired. So I have not been tired.",
+  "text": "“He said that he would carry me when I was tired,” says Tazu. “So I have not been tired.”"
+ },
+ {
+  "id": "81a889c6",
+  "who": "tazu",
+  "says": "They say that the pass is open. I stood down there for a while and looked up.",
+  "text": "“They say that the pass is open,” says Tazu. “I stood down there for a while and looked up.”"
+ },
+ {
+  "id": "ad8dbc98",
+  "who": "tazu",
+  "says": "It was bigger.",
+  "text": "She turns it over once. “It was bigger,” says Tazu."
+ },
+ {
+  "id": "5cde2a91",
+  "who": "tazu",
+  "says": "No.",
+  "text": "“No,” says Tazu, before you have asked anything."
+ },
+ {
+  "id": "17ee0c88",
+  "who": "tazu",
+  "says": "He carries too much. I do not turn round, or he will take the other one as well.",
+  "text": "“He carries too much,” says Tazu. “I do not turn round, or he will take the other one as well.”"
+ },
+ {
+  "id": "dcac856a",
+  "who": "tazu",
+  "says": "Yesterday I was tired.",
+  "text": "“Yesterday I was tired,” says Tazu."
+ },
+ {
+  "id": "4c884283",
+  "who": "jiro",
+  "says": "We were up there for one night. It was a long one.",
+  "text": "“We were up there for one night,” says Jiro. “It was a long one.”"
+ },
+ {
+  "id": "71547015",
+  "who": "jiro",
+  "says": "She says that I used to be taller.",
+  "text": "“She says that I used to be taller,” says Jiro."
+ },
+ {
+  "id": "78b7e5bd",
+  "who": "jiro",
+  "says": "I do not know what to call her. She ties my headband, and then she looks away.",
+  "text": "“I do not know what to call her,” says Jiro. “She ties my headband, and then she looks away.”"
+ },
+ {
+  "id": "41ca8ac5",
+  "who": "jiro",
+  "says": "There was a man with nothing in his hands. I told her. She said, drink something.",
+  "text": "“There was a man with nothing in his hands,” says Jiro. “I told her. She said, drink something.”"
+ },
+ {
+  "id": "1a24ccc7",
+  "who": "jiro",
+  "says": "We looked for that everywhere.",
+  "text": "“We looked for that everywhere,” says Jiro. He holds it out to her, with the handle first."
+ },
+ {
+  "id": "b166e38f",
+  "who": "kinu",
+  "says": "That sleeve.",
+  "text": "“That sleeve,” says Kinu. It takes her a while to look at your face."
+ },
+ {
+  "id": "2bb6e4d5",
+  "who": "kinu",
+  "says": "If you breathe, breathe out.",
+  "text": "“If you breathe, breathe out,” says Kinu."
+ },
+ {
+  "id": "9afebf71",
+  "who": "kinu",
+  "says": "The thread will outlive the cloth. I only had red.",
+  "text": "“The thread will outlive the cloth,” says Kinu. “I only had red.”"
+ },
+ {
+  "id": "f402ecca",
+  "who": "kinu",
+  "says": "Now you have a needle in it.",
+  "text": "“Now you have a needle in it,” says Kinu."
+ },
+ {
+  "id": "117658c0",
+  "who": "kinu",
+  "says": "I am thirty-four. I have stopped counting. It was always right.",
+  "text": "“I am thirty-four,” says Kinu. “I have stopped counting. It was always right.”"
+ },
+ {
+  "id": "49ef78a9",
+  "who": "kinu",
+  "says": "In Tokowa I sell needles, never mirrors. They turn them to the wall as soon as I have gone.",
+  "text": "“In Tokowa I sell needles, never mirrors,” says Kinu. “They turn them to the wall as soon as I have gone.”"
+ },
+ {
+  "id": "282a9af5",
+  "who": "kinu",
+  "says": "At home nobody tears anything. I have to walk a long way for a hole.",
+  "text": "“At home nobody tears anything,” says Kinu. “I have to walk a long way for a hole.”"
+ },
+ {
+  "id": "4e0c1058",
+  "who": "kinu",
+  "says": "I can no longer thread the small ones. You do it. You have young eyes.",
+  "text": "“I can no longer thread the small ones,” says Kinu. “You do it. You have young eyes.”"
+ },
+ {
+  "id": "b7e79b76",
+  "who": "doan",
+  "says": "Two thousand nine hundred and.",
+  "text": "“Two thousand nine hundred and,” says the priest, and looks at you."
+ },
+ {
+  "id": "5d283d9c",
+  "who": "ine",
+  "says": "Eleven. It was eleven.",
+  "text": "“Eleven,” says the widow. “It was eleven.”"
+ },
+ {
+  "id": "291d6ba1",
+  "who": "doan",
+  "says": "Seven.",
+  "text": "“Seven,” says the priest. They turn round, both at once."
+ },
+ {
+  "id": "9e2f64a0",
+  "who": "doan",
+  "says": "We did not hear that. Four, five, six.",
+  "text": "“We did not hear that,” says the priest. “Four, five, six.”"
+ },
+ {
+  "id": "9198b1ef",
+  "who": "ine",
+  "says": "Three thousand two hundred and six. One for each day since he went out.",
+  "text": "“Three thousand two hundred and six,” says Ine. “One for each day since he went out.”"
+ },
+ {
+  "id": "cc349b95",
+  "who": "ine",
+  "says": "It is always one step further. So I do not have to hurry.",
+  "text": "“It is always one step further,” says Ine. “So I do not have to hurry.”"
+ },
+ {
+  "id": "42ce716c",
+  "who": "doan",
+  "says": "She counts so that she thinks of him. I count so that I think of nothing.",
+  "text": "“She counts so that she thinks of him,” says Doan. “I count so that I think of nothing.”"
+ },
+ {
+  "id": "f1a7fb1f",
+  "who": "doan",
+  "says": "Cough before you go in up there. They whisper, and they are easily frightened.",
+  "text": "“Cough before you go in up there,” says Doan. “They whisper, and they are easily frightened.”"
+ },
+ {
+  "id": "2d3ed50d",
+  "who": "matahachi",
+  "says": "Left! No, the other left!",
+  "text": "“Left!” somebody calls behind you. “No, the other left!”",
+  "how": "loud, calling while he runs"
+ },
+ {
+  "id": "fd512bce",
+  "who": "matahachi",
+  "says": "Can you run and listen? Most people can do one of them.",
+  "text": "“Can you run and listen?” asks Matahachi. “Most people can do one of them.”"
+ },
+ {
+  "id": "8273f5a8",
+  "who": "matahachi",
+  "says": "They have killed the one on the ridge. Ten men, and it was as big as a temple.",
+  "text": "“They have killed the one on the ridge,” says Matahachi. “Ten men, and it was as big as a temple.”"
+ },
+ {
+  "id": "421b976e",
+  "who": "matahachi",
+  "says": "They have it in a chest. Somebody sits on the lid, day and night.",
+  "text": "“They have it in a chest,” says Matahachi. “Somebody sits on the lid, day and night.”"
+ },
+ {
+  "id": "73b0814c",
+  "who": "matahachi",
+  "says": "Somebody has married it. The headman wept. Three barrels.",
+  "text": "“Somebody has married it,” says Matahachi. “The headman wept. Three barrels.”"
+ },
+ {
+  "id": "63223849",
+  "who": "matahachi",
+  "says": "Somebody has drunk the mill pond dry. Standing up.",
+  "text": "“Somebody has drunk the mill pond dry,” says Matahachi. “Standing up.”"
+ },
+ {
+  "id": "f6bf4b2f",
+  "who": "matahachi",
+  "says": "The mill pond is on paper now. If you hold it at a slant, it drips.",
+  "text": "“The mill pond is on paper now,” says Matahachi. “If you hold it at a slant, it drips.”"
+ },
+ {
+  "id": "f38dea35",
+  "who": "matahachi",
+  "says": "At the mill they bow to the pond. The pond bowed first.",
+  "text": "“At the mill they bow to the pond,” says Matahachi. “The pond bowed first.”"
+ },
+ {
+  "id": "d86d9132",
+  "who": "matahachi",
+  "says": "Nothing has happened. I run it round all the same.",
+  "text": "“Nothing has happened,” says Matahachi. “I run it round all the same.”"
+ },
+ {
+  "id": "06fc50cb",
+  "who": "matahachi",
+  "says": "You? No. That one was taller.",
+  "text": "“You?” says Matahachi, and looks. “No. That one was taller.”"
+ },
+ {
+  "id": "61575c99",
+  "who": "matahachi",
+  "says": "Nowhere. I have always just been there.",
+  "text": "“Nowhere,” says Matahachi. “I have always just been there.”"
+ },
+ {
+  "id": "62a56ebe",
+  "who": "matahachi",
+  "says": "At four I stop where I am. I have a cousin who stopped at six.",
+  "text": "“At four I stop where I am,” says Matahachi. “I have a cousin who stopped at six.”"
+ },
+ {
+  "id": "e6eeedbd",
+  "who": "matahachi",
+  "says": "I will tell them that you nearly kept up!",
+  "text": "“I will tell them that you nearly kept up!” he calls.",
+  "how": "loud, calling while he runs"
+ },
+ {
+  "id": "42e57dad",
+  "who": "sakubei",
+  "says": "I can hear you. Go round.",
+  "text": "He comes towards you with his back. “I can hear you,” says Sakubei. “Go round.”"
+ },
+ {
+  "id": "ade00d29",
+  "who": "sakubei",
+  "says": "Somebody has to look where we come from.",
+  "text": "“Somebody has to look where we come from,” says Sakubei."
+ },
+ {
+  "id": "bbfde0e3",
+  "who": "sakubei",
+  "says": "Up at the steps one of us plants the same field every day. He does not greet. He is always nearly finished.",
+  "text": "“Up at the steps one of us plants the same field every day,” says Sakubei. “He does not greet. He is always nearly finished.”"
+ },
+ {
+  "id": "8616a210",
+  "who": "sakubei",
+  "says": "Not this way.",
+  "text": "“Not this way,” says Sakubei. His feet feel for the road behind him."
+ },
+ {
+  "id": "1ab6065c",
+  "who": "sakubei",
+  "says": "Now they will have to look for two.",
+  "text": "“Now they will have to look for two,” says Sakubei, and laughs."
+ },
+ {
+  "id": "73607e83",
+  "who": "sakubei",
+  "says": "You lift your heels too much. They notice that.",
+  "text": "“You lift your heels too much,” says Sakubei. “They notice that.”"
+ },
+ {
+  "id": "47eee7d4",
+  "who": "oyuki",
+  "says": "I am going to put out the fire. Nobody has done it.",
+  "text": "“I am going to put out the fire,” says Oyuki. “Nobody has done it.”"
+ },
+ {
+  "id": "4db1c53d",
+  "who": "oyuki",
+  "says": "I did not put it out yesterday either.",
+  "text": "“I did not put it out yesterday either,” says Oyuki."
+ },
+ {
+  "id": "d577b29d",
+  "who": "oyuki",
+  "says": "Up there nobody told me when to sleep. Now I lie awake and wait for it.",
+  "text": "“Up there nobody told me when to sleep,” says Oyuki. “Now I lie awake and wait for it.”"
+ },
+ {
+  "id": "0f777bb5",
+  "who": "oyuki",
+  "says": "Walk on this side. No, with the paper towards me.",
+  "text": "“Walk on this side,” says Oyuki. “No, with the paper towards me.”"
+ },
+ {
+  "id": "2ddfccd9",
+  "who": "oyuki",
+  "says": "I keep the fire small. It would not like it if everything smelled of smoke.",
+  "text": "“I keep the fire small,” says Oyuki. “It would not like it if everything smelled of smoke.”"
+ },
+ {
+  "id": "afe16c68",
+  "who": "oyuki",
+  "says": "Is it dark in there? You do not have to know.",
+  "text": "“Is it dark in there?” asks Oyuki. “You do not have to know.”"
+ },
+ {
+  "id": "895016aa",
+  "who": "oyuki",
+  "says": "One night a year. Nobody said anything about breakfast.",
+  "text": "“One night a year,” says Oyuki. “Nobody said anything about breakfast.”"
+ },
+ {
+  "id": "54404fbd",
+  "who": "oyuki",
+  "says": "It does not like red beans. It eats them because I carried them.",
+  "text": "“It does not like red beans,” says Oyuki. “It eats them because I carried them.”"
+ },
+ {
+  "id": "aab2c738",
+  "who": "oyuki",
+  "says": "Up there I am the small one. I had missed that.",
+  "text": "“Up there I am the small one,” says Oyuki. “I had missed that.”"
+ },
+ {
+  "id": "b394ab52",
+  "who": "oyuki",
+  "says": "Step where it is trodden. I have gone up here longer than the road has.",
+  "text": "“Step where it is trodden,” says Oyuki. “I have gone up here longer than the road has.”"
+ },
+ {
+  "id": "3d1d037f",
+  "who": "suma",
+  "says": "It is still hot.",
+  "text": "“It is still hot,” says Granny Suma. She does not mean her own cup."
+ },
+ {
   "id": "6b486107",
   "who": "jinbei",
   "says": "Sit still, bride.",
@@ -612,6 +1218,48 @@
   "says": "The village made the bargain. A girl for a harvest. It only kept its side.",
   "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",
   "how": "calm, without blame, dry"
+ },
+ {
+  "id": "386050aa",
+  "who": "ape",
+  "says": "That was brought to me.",
+  "text": "“That was brought to me.”"
+ },
+ {
+  "id": "936e1663",
+  "who": "ape",
+  "says": "One does not turn away from me.",
+  "text": "“One does not turn away from me.”"
+ },
+ {
+  "id": "8397e727",
+  "who": "ape",
+  "says": "You were taught well.",
+  "text": "“You were taught well.”"
+ },
+ {
+  "id": "c3c395a5",
+  "who": "ape",
+  "says": "Come. You are cold.",
+  "text": "“Come. You are cold.”"
+ },
+ {
+  "id": "9d9fdb4f",
+  "who": "ape",
+  "says": "You did not see that.",
+  "text": "“You did not see that.”"
+ },
+ {
+  "id": "5ae520fd",
+  "who": "ape",
+  "says": "Say it. Please. Somebody must still know it.",
+  "text": "“Say it. Please. Somebody must still know it.”"
+ },
+ {
+  "id": "cb170146",
+  "who": "ape",
+  "says": "No. That was somebody else.",
+  "text": "“No. That was somebody else.”"
  },
  {
   "id": "fac572fc",
@@ -902,6 +1550,93 @@
   "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
  },
  {
+  "id": "9a178f3e",
+  "who": "monk-broom",
+  "says": "Quietly. He likes a good answer.",
+  "text": "“Quietly,” whispers the monk with the broom. “He likes a good answer.”",
+  "how": "whispering"
+ },
+ {
+  "id": "ef97e9fd",
+  "who": "monk-broom",
+  "says": "You may say what you like. Only do not be right.",
+  "text": "“You may say what you like,” he whispers. “Only do not be right.”",
+  "how": "whispering"
+ },
+ {
+  "id": "ff58266c",
+  "who": "monk-cook",
+  "says": "There is rice. Nobody says whether it is good.",
+  "text": "“There is rice,” whispers the cook. “Nobody says whether it is good.”",
+  "how": "whispering"
+ },
+ {
+  "id": "2101db4c",
+  "who": "monk-old",
+  "says": "We agreed on everything. That was the mistake.",
+  "text": "“We agreed on everything,” whispers the old monk. “That was the mistake.”",
+  "how": "whispering"
+ },
+ {
+  "id": "82a53e7f",
+  "who": "monk-old",
+  "says": "He asked for one who would say no. I said yes.",
+  "text": "“He asked for one who would say no,” he whispers. “I said yes.”",
+  "how": "whispering"
+ },
+ {
+  "id": "fed4e95a",
+  "who": "monk-young",
+  "says": "Four hundred and eleven.",
+  "text": "“Four hundred and eleven,” whispers the youngest, and moves a bead.",
+  "how": "whispering"
+ },
+ {
+  "id": "8c848f73",
+  "who": "monk-young",
+  "says": "I do not pray with it. I am ashamed of that.",
+  "text": "“I do not pray with it,” he whispers. “I am ashamed of that.”",
+  "how": "whispering"
+ },
+ {
+  "id": "007845be",
+  "who": "-",
+  "says": "The wind.",
+  "text": "[look] “The wind.”"
+ },
+ {
+  "id": "8e4cc92f",
+  "who": "-",
+  "says": "I do not know.",
+  "text": "[scroll] “I do not know.”"
+ },
+ {
+  "id": "502cf6a4",
+  "who": "roof",
+  "says": "What moves, the flag or the wind?",
+  "text": "“What moves, the flag or the wind?” asks somebody on the roof.",
+  "how": "loud, calling down from a roof"
+ },
+ {
+  "id": "98a7efd1",
+  "who": "roof",
+  "says": "The flag, or the wind?",
+  "text": "“The flag,” asks the voice again, and it is nearer now, “or the wind?”"
+ },
+ {
+  "id": "f76a39aa",
+  "who": "roof",
+  "says": "Or you?",
+  "text": "“Or you?” asks somebody right behind your mat.",
+  "how": "whispering, very close to the ear"
+ },
+ {
+  "id": "7c2598e2",
+  "who": "roof",
+  "says": "No.",
+  "text": "“No,” says the voice on the roof, and it is glad."
+ },
+ {
   "id": "e028093f",
   "who": "-",
   "says": "59 more",
@@ -1154,6 +1889,174 @@
   "says": "They all said that they knew the way.",
   "text": "“They all said that they knew the way.”",
   "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "32d55a26",
+  "who": "-",
+  "says": "It is an ear. It belongs to her child.",
+  "text": "[look] “It is an ear. It belongs to her child.”"
+ },
+ {
+  "id": "8e23cc31",
+  "who": "-",
+  "says": "Where did you find it?",
+  "text": "[look] “Where did you find it?”"
+ },
+ {
+  "id": "1cb09216",
+  "who": "-",
+  "says": "It is only a stone.",
+  "text": "[scroll] “It is only a stone.”"
+ },
+ {
+  "id": "1a189d36",
+  "who": "umi",
+  "says": "Behind the house. Where the ferns are. It was lying beside the little stone.",
+  "text": "“Behind the house,” says Umi. “Where the ferns are. It was lying beside the little stone.”"
+ },
+ {
+  "id": "668a22fd",
+  "who": "sango",
+  "says": "There is no little stone. There is one stone. I wash it.",
+  "text": "“There is no little stone,” says Sango. “There is one stone. I wash it.”"
+ },
+ {
+  "id": "b9776eb2",
+  "who": "umi",
+  "says": "Then it has heard everything I told it.",
+  "text": "Umi holds it to her own ear. “Then it has heard everything I told it,” she says."
+ },
+ {
+  "id": "f42b4548",
+  "who": "sango",
+  "says": "Our grandmother was there. She said that they were hungry. She did not say that there were two.",
+  "text": "“Our grandmother was there,” says Sango. “She said that they were hungry. She did not say that there were two.”"
+ },
+ {
+  "id": "5124abfa",
+  "who": "umi",
+  "says": "You take it. I am not allowed down to the water.",
+  "text": "“You take it,” says Umi. “I am not allowed down to the water.”"
+ },
+ {
+  "id": "f75e0d53",
+  "who": "umi",
+  "says": "This one does not hum.",
+  "text": "Umi looks at the charm for a long time. “This one does not hum,” she says, and gives you the doll."
+ },
+ {
+  "id": "d6889eb3",
+  "who": "umi",
+  "says": "Stones do not hum.",
+  "text": "“Stones do not hum,” says Umi."
+ },
+ {
+  "id": "af08db27",
+  "who": "umi",
+  "says": "It sleeps here at night. In the house it hums, and then grandmother goes out.",
+  "text": "“It sleeps here at night,” says Umi. “In the house it hums, and then grandmother goes out.”"
+ },
+ {
+  "id": "5f5459ae",
+  "who": "umi",
+  "says": "It was humming again. All night.",
+  "text": "“It was humming again,” says Umi. “All night.”"
+ },
+ {
+  "id": "a997bf81",
+  "who": "umi",
+  "says": "It hums when it rains. I do not know what it says.",
+  "text": "“It hums when it rains,” says Umi. “I do not know what it says.”"
+ },
+ {
+  "id": "aee53d42",
+  "who": "umi",
+  "says": "There are two now. I counted them from here. One is very small.",
+  "text": "“There are two now,” says Umi. “I counted them from here. One is very small.”"
+ },
+ {
+  "id": "63bdb4b9",
+  "who": "umi",
+  "says": "She does not call any more. Now I hear only the rain.",
+  "text": "“She does not call any more,” says Umi. “Now I hear only the rain.”"
+ },
+ {
+  "id": "c1c5966c",
+  "who": "umi",
+  "says": "It hums under there. But not so loud.",
+  "text": "“It hums under there,” says Umi. “But not so loud.”"
+ },
+ {
+  "id": "2421280e",
+  "who": "umi",
+  "says": "She comes up to the shore at night. Sango does not believe me.",
+  "text": "“She comes up to the shore at night,” says Umi. “Sango does not believe me.”"
+ },
+ {
+  "id": "2b765cef",
+  "who": "umi",
+  "says": "It is gone. I think that it went home. It was always looking at the water.",
+  "text": "“It is gone,” says Umi. “I think that it went home. It was always looking at the water.”"
+ },
+ {
+  "id": "f3e939af",
+  "who": "umi",
+  "says": "Is it far down to the water?",
+  "text": "“Is it far down to the water?” asks Umi."
+ },
+ {
+  "id": "677fc2c9",
+  "who": "umi",
+  "says": "You have to put your light out. It does not like light. I tried.",
+  "text": "“You have to put your light out,” says Umi. “It does not like light. I tried.”"
+ },
+ {
+  "id": "162c25bf",
+  "who": "sango",
+  "says": "I do not have to wash the stone any more. I do it anyway.",
+  "text": "“I do not have to wash the stone any more,” says Sango. “I do it anyway.”"
+ },
+ {
+  "id": "79ddffca",
+  "who": "sango",
+  "says": "Two stones. Then I need a second cloth.",
+  "text": "“Two stones,” says Sango. “Then I need a second cloth.”"
+ },
+ {
+  "id": "03293dbd",
+  "who": "sango",
+  "says": "I asked grandmother. She said that it was good meat. Then she cried.",
+  "text": "“I asked grandmother,” says Sango. “She said that it was good meat. Then she cried.”"
+ },
+ {
+  "id": "c1439dd4",
+  "who": "sango",
+  "says": "She cried all morning. It was only a bone.",
+  "text": "“She cried all morning,” says Sango. “It was only a bone.”"
+ },
+ {
+  "id": "c6afc0f5",
+  "who": "sango",
+  "says": "We sweep here every morning. The grown-ups do not come. They say that it is because of their knees.",
+  "text": "“We sweep here every morning,” says Sango. “The grown-ups do not come. They say that it is because of their knees.”"
+ },
+ {
+  "id": "447ef208",
+  "who": "sango",
+  "says": "When we do not sweep, she calls. When we do, she calls as well.",
+  "text": "“When we do not sweep, she calls,” says Sango. “When we do, she calls as well.”"
+ },
+ {
+  "id": "95264d7a",
+  "who": "sango",
+  "says": "Umi wants to see her. One must not take a light down there.",
+  "text": "“Umi wants to see her,” says Sango. “One must not take a light down there.”"
+ },
+ {
+  "id": "bca35f61",
+  "who": "-",
+  "says": "Whale. In the winter of hunger every house ate.",
+  "text": "“Whale.” Below it, smaller: “In the winter of hunger every house ate.” The stone is clean."
  },
  {
   "id": "0ed9a5c2",
@@ -1558,6 +2461,42 @@
   "how": "quiet, friendly, wry"
  },
  {
+  "id": "39b9a10e",
+  "who": "pieter",
+  "says": "Ja.",
+  "text": "He does not look where you point. He looks at you. “Ja,” he says at last, very quietly. He has known it since the first night. Nobody has ever told him that they know it too."
+ },
+ {
+  "id": "5452219d",
+  "who": "pieter",
+  "says": "Goed volk.",
+  "text": "“Goed volk,” he says. This time it sounds like a question. He looks at the village for a while and answers it himself, with a nod."
+ },
+ {
+  "id": "43d361d2",
+  "who": "pieter",
+  "says": "Goed volk.",
+  "text": "“Goed volk,” he says, and goes on drawing."
+ },
+ {
+  "id": "fdfc2e47",
+  "who": "pieter",
+  "says": "Welcome.",
+  "text": "“Welcome,” he says. It is the only word he has learned. He says it when one comes, and when one goes."
+ },
+ {
+  "id": "5c31b9b4",
+  "who": "pieter",
+  "says": "Pieter.",
+  "text": "He points at himself. “Pieter,” he says. Then he points at you and waits. Nobody here has done that before."
+ },
+ {
+  "id": "3ea5f0d0",
+  "who": "pieter",
+  "says": "Goed volk.",
+  "text": "“Goed volk,” he says and points to where the village lies. One can see that he means it."
+ },
+ {
   "id": "fe916f76",
   "who": "-",
   "says": "Finished.",
@@ -1616,6 +2555,132 @@
   "who": "farmer",
   "says": "I will know when I am finished. I will write it down.",
   "text": "“I will know when I am finished,” he says. “I will write it down.”"
+ },
+ {
+  "id": "c4683267",
+  "who": "-",
+  "says": "She cut the line herself.",
+  "text": "Say: “She cut the line herself.”"
+ },
+ {
+  "id": "21323a38",
+  "who": "west-roof",
+  "says": "Herself. So the old woman over there has hated me for nothing. That will make her furious.",
+  "text": "He is quiet for as long as it takes to count to seven. “Herself,” he says. Then he laughs, once, like a door that nobody has opened for a while. “So the old woman over there has hated me for nothing. That will make her furious.”"
+ },
+ {
+  "id": "99711e9d",
+  "who": "east-roof",
+  "says": "Herself. Seven years I have not spoken to that fool. Is he eating?",
+  "text": "“Herself,” she says. She puts the lid on the pot and takes it off again. “Seven years I have not spoken to that fool.” She looks over the gorge. “Is he eating?”"
+ },
+ {
+  "id": "436e139c",
+  "who": "west-roof",
+  "says": "Hers is better.",
+  "text": "He pushes half of his rice over to you. “Hers is better,” he says, and it frightens him that he said it. Later he puts a lid on what is left and looks at the basket for a long time."
+ },
+ {
+  "id": "e40b3a17",
+  "who": "east-roof",
+  "says": "I always cook one too many. It is the pot. It is too large.",
+  "text": "She gives you a bowl. “I always cook one too many,” she says. “It is the pot. It is too large.” She has had that pot for forty years."
+ },
+ {
+  "id": "f1037d51",
+  "who": "west-roof",
+  "says": "I shall need my good jacket.",
+  "text": "“I shall need my good jacket,” he says."
+ },
+ {
+  "id": "68826395",
+  "who": "east-roof",
+  "says": "He will want the seat by the fire. He can want.",
+  "text": "“He will want the seat by the fire,” she says. “He can want.”"
+ },
+ {
+  "id": "e914235d",
+  "who": "west-roof",
+  "says": "She burns the rice. Every evening.",
+  "text": "“She burns the rice,” he says, so that she hears it. “Every evening.” His bowl is empty."
+ },
+ {
+  "id": "a392ae0c",
+  "who": "east-roof",
+  "says": "He snores. I had forgotten that. It is like having the mill back.",
+  "text": "“He snores,” she says. “I had forgotten that. It is like having the mill back.”"
+ },
+ {
+  "id": "d6055a04",
+  "who": "west-roof",
+  "says": "Two smokes. As long as there are two, everything is as it should be.",
+  "text": "“Two smokes,” he says and looks over the gorge. “As long as there are two, everything is as it should be.”"
+ },
+ {
+  "id": "8ed5c4ff",
+  "who": "east-roof",
+  "says": "If his chimney is cold one morning, I shall know. Then I shall go over. Not before.",
+  "text": "“If his chimney is cold one morning, I shall know,” she says. “Then I shall go over. Not before.”"
+ },
+ {
+  "id": "28be8f0a",
+  "who": "west-roof",
+  "says": "My daughter’s name was on the comb. In the night my brother’s wife pulled her over there to hide her. In the morning she was in no house. Seven years. Ask that one where she is.",
+  "text": "“My daughter’s name was on the comb,” he says. “In the night my brother’s wife pulled her over there to hide her. In the morning she was in no house. Seven years. Ask that one where she is.”"
+ },
+ {
+  "id": "3b9396c2",
+  "who": "west-roof",
+  "says": "The rope? New every autumn. One morning it hangs there. She wants me to see that she can afford it.",
+  "text": "“The rope? New every autumn. One morning it hangs there. She wants me to see that she can afford it.”"
+ },
+ {
+  "id": "91b0532a",
+  "who": "west-roof",
+  "says": "I heard the wheel that night. It ran to the middle. Then it was quiet. I have thought about that.",
+  "text": "“I heard the wheel that night,” he says. “It ran to the middle. Then it was quiet. I have thought about that.”"
+ },
+ {
+  "id": "c4aad53a",
+  "who": "east-roof",
+  "says": "I had the bed warm for the girl. Everybody was to say that I had never seen her. And then he pulled her back and gave her to them. His own child.",
+  "text": "“I had the bed warm for the girl,” she says. “Everybody was to say that I had never seen her. And then he pulled her back and gave her to them. His own child.”"
+ },
+ {
+  "id": "572aec19",
+  "who": "east-roof",
+  "says": "He buys a new rope every autumn. So that I have to look at it.",
+  "text": "“He buys a new rope every autumn. So that I have to look at it.” She has looked at it very closely. The knots on this side are hers."
+ },
+ {
+  "id": "1b146931",
+  "who": "east-roof",
+  "says": "I pulled. I pulled, and the line came by itself. There was nothing on it.",
+  "text": "“I pulled,” she says. “I pulled, and the line came by itself. There was nothing on it.”"
+ },
+ {
+  "id": "222cc5e3",
+  "who": "-",
+  "says": "The house by the bridge has two daughters.",
+  "text": "“The house by the bridge has two daughters.”"
+ },
+ {
+  "id": "bc42bd08",
+  "who": "-",
+  "says": "We gave last time.",
+  "text": "“We gave last time.”"
+ },
+ {
+  "id": "e6144baa",
+  "who": "-",
+  "says": "Not Momiji.",
+  "text": "“Not Momiji.”"
+ },
+ {
+  "id": "3bc0eac6",
+  "who": "-",
+  "says": "The hunter is not from here.",
+  "text": "“The hunter is not from here.”"
  },
  {
   "id": "2d3538fc",
@@ -1694,6 +2759,12 @@
   "who": "mosuke",
   "says": "Somebody looked up for me.",
   "text": "“Somebody looked up for me,” he says."
+ },
+ {
+  "id": "241e22a9",
+  "who": "-",
+  "says": "Come. I shall not ask what it costs.",
+  "text": "“Come,” it says. “I shall not ask what it costs.” The ink is still wet, and hard."
  },
  {
   "id": "1b92216b",
@@ -2956,6 +4027,41 @@
   "how": "quiet and serious"
  },
  {
+  "id": "7a1bf0cc",
+  "who": "ine",
+  "says": "Forty-one. Forty-two. Forty-three. Forty-four.",
+  "text": "“Forty-one. Forty-two. Forty-three. Forty-four.”",
+  "how": "soft, murmuring, counting her steps"
+ },
+ {
+  "id": "850cc0b4",
+  "who": "ine",
+  "says": "Forty-five. Forty-six. Forty-seven. Forty-eight.",
+  "text": "“Forty-five. Forty-six. Forty-seven. Forty-eight.”",
+  "how": "soft, murmuring, counting her steps"
+ },
+ {
+  "id": "0211a665",
+  "who": "ine",
+  "says": "Forty-nine. Fifty. Fifty-one. Fifty-two.",
+  "text": "“Forty-nine. Fifty. Fifty-one. Fifty-two.”",
+  "how": "soft, murmuring, counting her steps"
+ },
+ {
+  "id": "2aa41596",
+  "who": "ine",
+  "says": "Fifty-three. Fifty-four. Fifty-five. Fifty-six.",
+  "text": "“Fifty-three. Fifty-four. Fifty-five. Fifty-six.”",
+  "how": "soft, murmuring, counting her steps"
+ },
+ {
+  "id": "e9bb9218",
+  "who": "ine",
+  "says": "Fifty-seven. Fifty-eight. Fifty-nine. Sixty.",
+  "text": "“Fifty-seven. Fifty-eight. Fifty-nine. Sixty.”",
+  "how": "soft, murmuring, counting her steps"
+ },
+ {
   "id": "67cad20d",
   "who": "hunter",
   "says": "Hello?",
@@ -3217,6 +4323,59 @@
   "says": "Not me.",
   "text": "“Not me,” it says.",
   "how": "caught, mouth full, very quick"
+ },
+ {
+  "id": "b6883d33",
+  "who": "roll",
+  "says": "What do they call you?",
+  "text": "“What do they call you?”",
+  "how": "soft, whispering, cold"
+ },
+ {
+  "id": "6c3474ec",
+  "who": "roll",
+  "says": "We have had that one.",
+  "text": "“We have had that one,” she says.",
+  "how": "soft, whispering, cold"
+ },
+ {
+  "id": "7101a4ba",
+  "who": "roll",
+  "says": "Buried.",
+  "text": "“Buried,” she says to the others.",
+  "how": "soft, whispering, cold"
+ },
+ {
+  "id": "78e66ce3",
+  "who": "roll",
+  "says": "That one is here.",
+  "text": "“That one is here,” she says.",
+  "how": "soft, whispering, cold"
+ },
+ {
+  "id": "2e88261d",
+  "who": "roll",
+  "says": "Nobody.",
+  "text": "“Nobody,” she says, and looks for him.",
+  "how": "soft, whispering, cold"
+ },
+ {
+  "id": "4a422cdb",
+  "who": "-",
+  "says": "Tokuji.",
+  "text": "[scroll] “Tokuji.”"
+ },
+ {
+  "id": "8ff9514a",
+  "who": "-",
+  "says": "Genpachi.",
+  "text": "[scroll] “Genpachi.”"
+ },
+ {
+  "id": "3d1b5c6a",
+  "who": "-",
+  "says": "Nobody.",
+  "text": "[charm] “Nobody.”"
  },
  {
   "id": "b2d8b196",

@@ -248,11 +248,12 @@ internal sealed class Maker
     }
 
     /// <summary>Any mesh. Its UV is kept if it is in metres, otherwise laid on from the sides.</summary>
-    public Maker Add(Look look, Mesh mesh, Matrix4x4 at, Vector3? tint = null, float wobble = 0, bool dress = true, bool turn = false)
+    /// <param name="own">The colours of its points count as well.</param>
+    public Maker Add(Look look, Mesh mesh, Matrix4x4 at, Vector3? tint = null, float wobble = 0, bool dress = true, bool turn = false, bool own = false)
     {
         int seed = ++_count; if (dress) { var bare = mesh; var points0 = new List<Vertex>(); mesh = Dressed(bare, seed, turn); }
         var (points, corners) = Part(look); uint first = (uint)points.Count; var color = new Vector4(tint ?? Vector3.One, 1);
-        foreach (var v in mesh.Vertices) { var p = v.Position; if (wobble > 0) p *= 1 + wobble * Wave(p.X * 5 + p.Y * 3 + seed, p.Z * 5 - p.Y * 2, 41); Put(points, Vector3.Transform(p, at), Vector3.TransformNormal(v.Normal, at), color, v.UV); }
+        foreach (var v in mesh.Vertices) { var p = v.Position; if (wobble > 0) p *= 1 + wobble * Wave(p.X * 5 + p.Y * 3 + seed, p.Z * 5 - p.Y * 2, 41); Put(points, Vector3.Transform(p, at), Vector3.TransformNormal(v.Normal, at), own ? v.Color * color : color, v.UV); }
         foreach (uint i in mesh.Indices) corners.Add(first + i); return this;
     }
     private static Mesh Dressed(Mesh source, int seed, bool turn) => Matter.Dress(source, null, seed, turn);

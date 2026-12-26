@@ -130,9 +130,9 @@ internal sealed class Nights
     public static Nights Of(ProjectGame w) => Games.GetValue(w, g => new(g));
     internal static void Forget(ProjectGame w) => Games.Remove(w);
 
-    private readonly ProjectGame _w; public readonly Straggler Lost; private bool _dark; private long _tick = -1; private int _road;
+    private readonly ProjectGame _w; public readonly Straggler Lost; public readonly Wheel Wheel; private bool _dark; private long _tick = -1; private int _road;
     private readonly RankShape _shape = new(); private readonly Instance[] _lights = new Instance[Lights]; private const int Lights = 14 + 18;
-    private Nights(ProjectGame w) { _w = w; Lost = new(w); _dark = Air.Dark(w); Wakes(); }
+    private Nights(ProjectGame w) { _w = w; Lost = new(w); Wheel = new(w); _dark = Air.Dark(w); Wakes(); }
 
     /// <summary>How it was when somebody saved the game.</summary>
     private void Wakes()
@@ -148,7 +148,9 @@ internal sealed class Nights
     public void Tick()
     {
         if (_w.Tick < _tick || _w.Tick > _tick + 30 || Lost.Mood != Alone.Away && Lost.Mood != Alone.Home && !_w.Foes.Contains(Lost)) Wakes(); _tick = _w.Tick; var h = _w.Hunter; bool dark = Air.Dark(_w);
+        if (!dark && _w.Fact("road.wheel") == "up" && _w.Fact("road.shoes") == "") _w.Facts["road.shoes"] = "gone";
         if (dark && !_dark) { _w.Facts["road.night"] = $"{Night + 1}"; } _dark = dark;
+        if (Wheel.Mood == Rolls.Away && Lost.Mood is Alone.Away or Alone.Posted or Alone.Home && dark && _w.Tick % 20 == 0) Rolls_(h); else if (Wheel.Mood != Rolls.Away && !_w.Foes.Contains(Wheel)) Wheel.Leave();
         string fact = _w.Fact("road.lost");
         switch (Lost.Mood)
         {
@@ -164,11 +166,21 @@ internal sealed class Nights
     private static bool Houses(Vector3 at) { foreach (var place in Island.Isle.Places) if (place.Kind is "town" or "village" or "great" && Far(place.At, at) < place.Radius + 6) return true; return false; }
 
     /// <summary>The first lonely piece of the road to the coast, for pictures and tests.</summary>
+    public static float Steep() { for (float s = 40; ; s += 6) if (Lonely(Hounds.Roadside.On(Hounds.Roadside.Pass, s)) && Lonely(Hounds.Roadside.On(Hounds.Roadside.Pass, s + 60))) return s; }
     public static float Piece() { for (float s = 40; ; s += 6) if (Lonely(Hounds.Roadside.On(Hounds.Roadside.Coast, s)) && Lonely(Hounds.Roadside.On(Hounds.Roadside.Coast, s + 60))) return s; }
     private void Stages(Hunter h, string how)
     {
+        if (how.StartsWith("wheel")) { float s = Hounds.Roadside.Along(Hounds.Roadside.Pass, h.Feet).S; float on = how == "wheel" ? 46 : 3.2f; var spot = Hounds.Roadside.On(Hounds.Roadside.Pass, s + on); Wheel.Place(spot, Hounds.Roadside.On(Hounds.Roadside.Pass, s + on - 4) - spot, how == "wheel" ? Rolls.Comes : Rolls.Lies); _w.Facts["road.met"] = $"{Night}:0"; return; }
         Lost.Place(h.Feet + Scale(h.Ahead, how is "drill" ? 7 : 3), Scale(h.Ahead, -1), how switch { "follow" or "home" => Alone.Follows, "post" => Alone.Posted, "fight" => Alone.Fights, _ => Alone.Drills }); _w.Facts["road.lost"] = "seen"; _w.Facts["road.met"] = $"{Night}:0";
     }
+    /// <summary>One hears it on the bends above, and then it comes. Who has put it up or put it out does not meet it again.</summary>
+    private void Rolls_(Hunter h)
+    {
+        if (_w.Facts.Remove("road.stage", out var how)) { Stages(h, how); return; } if (_w.Fact("road.wheel") is not ("" or "passed" or "left")) return; const int Road = Hounds.Roadside.Pass; var (s, off) = Hounds.Roadside.Along(Road, h.Feet); if (off > 7 || !Free) { _steep = 0; return; }
+        if (++_steep < 12 || _w.Facts.Keys.Count(k => k.StartsWith("seen.")) < 3) return; string met = _w.Fact("road.met"); if (met.Split(':')[0] == $"{Night}") return; int way = Hounds.Roadside.Way(Road, s, h); if (!Lonely(h.Feet)) return;
+        for (float on = 120; on > 80; on -= 8) { var spot = Hounds.Roadside.On(Road, s + way * on); if (!Lonely(spot) || Far(spot, h.Feet) < 60) continue; Wheel.Place(spot, Hounds.Roadside.On(Road, s + way * (on - 4)) - spot, Rolls.Comes); _w.Cue("wheel-comes", spot, 1); _w.Facts["road.met"] = $"{Night}:-999"; return; }
+    }
+    private int _steep;
     /// <summary>Somebody walks on the road to the coast, and there is a lonely piece of it before them.</summary>
     private void Meets(Hunter h)
     {
@@ -177,7 +189,7 @@ internal sealed class Nights
         for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
     }
 
-    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) n.Show(canvas); }
+    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); } }
     private void Show(Canvas canvas)
     {
         var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);

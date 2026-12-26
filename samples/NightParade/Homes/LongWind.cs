@@ -40,7 +40,7 @@ internal static class LongWind
     private static int Most(ProjectGame w) { Span<int> many = stackalloc int[4]; if (w.Fact("wind.fight") == "") for (int i = 0; i < 9; i++) many[Fan(w, i)]++; for (int i = 0; i < 3; i++) many[Tall(w, i)]++; int best = 0; for (int q = 1; q < 4; q++) if (many[q] > many[best]) best = q; return best; }
     /// <summary>Which quarter one of the three tall fans in the yard points to, and how to turn it: by hand, or by the beat of a wing.</summary>
     public static int Tall(ProjectGame w, int i) => Number(w, "wind.tall." + i) & 3;
-    public static void Turn(ProjectGame w, int i, int quarter) { quarter &= 3; if (quarter == 0) w.Facts.Remove("wind.tall." + i); else w.Facts["wind.tall." + i] = quarter.ToString(); w.Facts["wind.fans"] = Names[Most(w)]; w.Cue("paper", TallAt(i), 1); }
+    public static void Turn(ProjectGame w, int i, int quarter) { quarter &= 3; if (quarter == 0) w.Facts.Remove("wind.tall." + i); else w.Facts["wind.tall." + i] = quarter.ToString(); w.Facts["wind.fans"] = Names[Most(w)]; w.Cue("tall-fan", TallAt(i), 1); }
     public static Vector3 TallAt(int i) { var p = LongYard.Tall[i]; return Home.On(p.X, LongYard.TallY, p.Z); }
     /// <summary>The height of the roof under a place in the world, for feet that slide. Null beside the hall.</summary>
     public static float? Roof(float x, float z) { var o = new Vector3(x - Home.At.X, 0, z - Home.At.Z); var (s, c) = MathF.SinCos(Home.Turn); return LongHall.Over(o.X * c - o.Z * s, o.X * s + o.Z * c) is { } up ? Home.On(0, up, 0).Y : null; }

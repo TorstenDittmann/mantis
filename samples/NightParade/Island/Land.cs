@@ -15,7 +15,7 @@ internal sealed class Land
     private readonly TerrainGeometry _farShape;
     private readonly Woods _woods;
     private readonly Mesh _box = Solid.Box(new(1)).With(Plain);
-    private readonly DetailStream _details = new();
+    private readonly DetailStream _details = new() { Loads = 4 };
     private readonly Waters _water = new();
     private readonly Batch[] _grey;
     private readonly Dictionary<string, Batch> _places = [];
@@ -39,7 +39,7 @@ internal sealed class Land
     public void Pour(Canvas canvas, ProjectGame w) 
     {
         _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea), rings => Hounds.Shoal.Stir(w, rings));
-        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Hounds.Whale.Over(w, canvas);
+        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Yokai.WetPool.Pour(canvas, w); Hounds.Whale.Over(w, canvas);
     }
 
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
@@ -47,7 +47,7 @@ internal sealed class Land
     {
         float h = Woods.Heights.At(x, z);
         foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-8, 0), (8, 0), (0, -8), (0, 8)]) h = MathF.Min(h, Woods.Heights.At(x + a, z + b));
-        return h - 1;
+        return h - (Exact.Far(new(x, 0, z), Exact.Flat(Pass.Roots.Middle)) < 14 ? 3 : 1); // The grave in the hall of roots is deeper than that.
     }
 
     private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.27f, .29f, .325f), new(.058f, .062f, .046f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];
@@ -84,7 +84,7 @@ internal sealed class Land
         // After a jump everything close has to be there at once. While one walks, a little comes in every picture.
         bool jump = Vector3.Distance(eye, _was) > 60; if (_was.X > 1e5f) Woods.Heights.Begin(eye); _was = eye;
         // A picture for looking at waits for everything. In play the closest is there at once, and the far land shows until the rest has come.
-        bool whole = canvas.Blend == 1; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
+        bool whole = w.Whole; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
         else _near.Stream(at, Close, whole ? int.MaxValue : 1);
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
         int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };

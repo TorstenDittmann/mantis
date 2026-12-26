@@ -62,14 +62,16 @@ internal sealed class Troop
     }
 
     /// <summary>Draw many bodies that share a few movements: which movement comes first, then how near.</summary>
-    internal static void Put(Canvas canvas, List<Instance>[,] near, SkinPose?[,] poses, SatoriMotion[] moves)
+    internal static void Put(Canvas canvas, List<Instance>[,] near, SkinPose?[,] poses, SatoriMotion[] moves, float shines = .5f)
     {
+        var eyes = new List<Instance>();
         Span<float> face = stackalloc float[SaruLook.Small(0).Morphs.Count];
         for (int kind = 0; kind < near.GetLength(0); kind++) for (int level = 0; level < near.GetLength(1); level++)
         {
             var all = near[kind, level]; if (all.Count == 0) continue; var motion = moves[kind]; var model = SaruLook.Small(level); var pose = poses[kind, level] ??= model.CreatePose(SkinningMode.Gpu);
             var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
-            pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One); Instance[] many = [.. all]; for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Instances = many, Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Color : RenderPass.Both, ShadowCascades = 1 };
+            Shine.Add(canvas, eyes, all, bones, shines); pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One); Instance[] many = [.. all]; for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Instances = many, Passes = i == canvas.Scene.Batches.Count - 1 ? RenderPass.Color : RenderPass.Both, ShadowCascades = 1 };
         }
+        Shine.Draw(canvas, eyes);
     }
 }

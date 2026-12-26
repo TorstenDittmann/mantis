@@ -2,6 +2,10 @@ namespace MantisProject.Sites;
 
 internal static partial class All
 {
-    /// <summary>The hall of roots. Great.</summary>
-    private static readonly Site Roots = new("roots");
+    /// <summary>The hall of roots. The place is Pass, the hunt is Great.</summary>
+    private static readonly Site Roots = new("roots")
+    {
+        Reach = 420, Dig = Pass.Roots.Dig, Solids = Pass.Roots.Solids, Tick = Pass.Roots.Tick, Forget = Pass.Roots.Forget, Handles = Pass.Roots.Handles, Draw = Pass.Roots.Draw, Parts = Pass.Roots.Parts, Warm = Pass.Roots.Warm, Thought = Pass.Roots.Thought, Stage = Pass.Roots.Stage,
+        Open = p => Pass.Roots.Stands(p.X, p.Z, 1.2f), Bare = p => Pass.Roots.Stands(p.X, p.Z, -.6f),
+    };
 }
