@@ -135,7 +135,7 @@ internal sealed class Whiteout
     private void Hangs(ProjectGame w)
     {
         var h = w.Hunter; _in++; h.Feet = _at; _open[_which] = MathF.Min(1, .4f + _in / 14f); float hangs = .34f + .14f * _pulls + .02f * MathF.Sin(_in * .07f); h.Low = _in < 16 ? Mix(1.02f, .24f, _in / 16f) : Mix(h.Low, hangs, .08f);
-        if (_in == 18) { w.Cue("breath", h.Eyes, 1); w.Quake(h.Feet, .4f); } if (_in == 70 && !_warned) { _warned = true; w.Speak("Below your feet there is nothing. It takes a long time until the snow arrives there.", 260); }
+        if (_in == 18) { w.Cue("breath-burst", h.Eyes, 1); w.Quake(h.Feet, .4f); } if (_in == 70 && !_warned) { _warned = true; w.Speak("Below your feet there is nothing. It takes a long time until the snow arrives there.", 260); }
     }
     private void Pull(ProjectGame w) { _pulls++; w.Cue("cloth", w.Hunter.Eyes, .7f); w.Cue("twig", _at, .4f); if (_pulls < 4) return; Out(w); Pass.Cold.Freeze(w); Snowed.Of(w).Dent(w, w.Hunter.Feet, .8f, .6f); }
     private void Out(ProjectGame w) { var h = w.Hunter; _in = -1; _thin = 0; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Ground.On(_at + Scale(_back, 1.7f)); }

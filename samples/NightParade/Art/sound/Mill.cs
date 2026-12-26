@@ -29,7 +29,7 @@ static class Mill
         book.Takes("wheel_jam", 2, (k, d) => Rows(3.6, (T(509536, arms[k + 3], .8).Speed(.62).High(90).Low(4500).Shape(t => .4 + 1.8 * t).Fade(.05, .02).Even(), .8, 0), (T(569687 + k, 0, 1.4).Speed(.7).Even(), .9, .42), (((double[])drum[k + 4].Clone()).Strike(.12).Speed(.42).Low(300).Even(), 1, .44), (((double[])knock[k + 5].Clone()).Speed(.33).High(45).Even(), 1, .44), (T(263583, 40, 2.6).High(150).Low(6000).Swell(.1, 2).Even(), .5, .6)), -13, 5);
 
         // One frog, once. Who sits at the pond hears how many there still are.
-        double[] quak = [0, .385, .955]; book.Takes("frog", 6, (k, d) => T(361117, quak[k % 3], .385).Speed(k < 3 ? d.Between(.8, .86) : d.Between(.94, 1.0)).High(180).Fade(.01, .04).Even(), -18);
+        double[] quak = [0, .385, .955], tree = [31.72, 32.99, 34.10, 35.80, 36.69, 37.76]; book.Takes("frog", 12, (k, d) => k > 5 ? T(633207, tree[k - 6], .24).High(700).Low(7000).Fade(.012, .09).Even() : T(361117, quak[k % 3], .385).Speed(k < 3 ? d.Between(.8, .86) : d.Between(.94, 1.0)).High(180).Fade(.01, .04).Even(), -18);
         // An otter with the end of a cucumber: small teeth, wet, in a hurry.
         double[] bites = [.1, .68, 1.36, 2.05], crisp = [3.4, 5.0, 6.6, 7.8]; book.Takes("chew", 6, (k, d) => Rows(.75, (T(412310, bites[k % 4], .45).Speed(d.Between(1.2, 1.4)).High(220).Even(), .7, 0), (T(446493, crisp[k % 4] - .05, .3).Speed(1.25).High(300).Fade(.01, .06).Even(), .8, .02), (T(446493, crisp[(k + 1) % 4] - .05, .3).Speed(1.4).High(300).Fade(.01, .06).Even(), .55, .24)), -24);
         // One person with a broom, slowly, and between two strokes one hears that there is nobody else. The last stroke is not finished.
