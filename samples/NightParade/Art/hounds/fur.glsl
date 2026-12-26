@@ -5,7 +5,9 @@
 vec3 coat(vec3 m, float along, float dice, float deer, float wild) {
     vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.335, .128, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
     if (wild > 9.5) { ivory = vec3(.44, .375, .275); red = vec3(.150, .112, .072); tip = vec3(.0085, .0092, .0105); } else if (wild > 8.5) { ivory = vec3(.46, .345, .200); red = vec3(.125, .066, .028); tip = vec3(.040, .024, .014); } else if (wild > 7.5) { ivory = vec3(.235, .185, .120); red = vec3(.092, .065, .039); tip = vec3(.024, .019, .014); } else if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
-    vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
+    // The coat of this dog is clean: two colors, and few hairs of the one stand in the other.
+    bool own = wild < .5 && deer < .5; if (own) { ivory = vec3(.60, .515, .400); red = vec3(.385, .132, .034); }
+    vec3 c = mix(ivory, red, own ? smoothstep(.30, .70, m.x + (dice - .5) * .22) : smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
     c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
     // The mask and the legs of a tanuki are black down to the skin, and every other hair on its back has a dark tip.
@@ -28,9 +30,22 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
 #endif
     float shade = mix(.62, 1., smoothstep(0., .7, along));
-    float tips = i.color.y;
+    float tips = i.color.y, face = 0.;
+#ifdef MATERIAL_SHELL
+    // On the face, where the hair is as short as on a brush, there is hardly any dark between the hairs.
+    if (i.color.z > 1.5) { face = 1.; i.color.z -= 2.; tone = mix(1., tone, .30); shade = mix(.84, .93, along); }
+    // Legs, throat and belly of the own dog are ivory, and dark roots between pale hairs would stand there like pepper.
+    else if (wild < .5 && cat < .5) { float pale = 1. - smoothstep(.15, .60, i.color.x); tone = mix(tone, mix(1., tone, .38), pale); shade = mix(shade, mix(.76, .92, along), pale); face = pale * .7; }
+#endif
+#ifdef MATERIAL_PLUSH
+    // Here the second number says how dry and clean the hair is, and nothing has a black tip.
+    float clean = tips; tips = 0.; face = 1.;
+#endif
 #ifdef MATERIAL_LOCK
     tips *= .35; shade = mix(.66, .84, smoothstep(0., .7, along)); // A lock lies in the light, over the wool that does not.
+#ifdef MATERIAL_PLUSH
+    tone = mix(1., tone, .62); shade = mix(.80, .92, along);
+#endif
 #elif defined(MATERIAL_SHELL)
     shade *= 1.12;
 #endif
@@ -38,6 +53,9 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_LOCK
     c *= mix(vec3(1.), vec3(.84, .88, .98), clamp(i.color.x, 0., 1.));
     if (wild > 5.5 && wild < 6.5) c *= .76; // A wolf has no white face.
+#endif
+#ifdef MATERIAL_PLUSH
+    c *= mix(vec3(.16, .125, .11), vec3(1.), clamp(clean, 0., 1.)); if (wild > 5.5 && wild < 6.5) c *= .92;
 #endif
     if (feline) {
         shade = mix(.82, 1., smoothstep(0., .7, along));
@@ -71,7 +89,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_LOCK
     s.roughness = mix(s.roughness, mix(.62, .36, smoothstep(.5, .95, one)), wet); s.specular = mix(s.specular, .35, wet);
 #endif
-    s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
+    s.occlusion = mix(mix(.40, .86, face), 1., smoothstep(0., .7, along));
     if (feline) s.occlusion = mix(.72, 1., smoothstep(0., .7, along));
     // White hair passes light on from one to the next, so there is hardly any dark in it.
     if (cat > 4.5) s.occlusion = mix(.92, 1., along);

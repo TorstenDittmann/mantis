@@ -21,6 +21,11 @@ public sealed partial class ProjectGame
             SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.24f)
         };
         private readonly Canvas _canvas = new(Scene);
+        private static readonly Mantis.Rendering.ScreenEffect? Look = Looks_(Environment.GetEnvironmentVariable("NIGHT_LOOK"));
+        private static Mantis.Rendering.ScreenEffect? Looks_(string? name) { if (name == "0") return null; name ??= "1"; var e = Assets.Load(typeof(ProjectGame).Assembly).Screen("look").CreateEffect(); return name switch {
+            "1" => e.With("how", new Vector4(3.2f, .9f, 0, 0)).With("tone", new Vector4(0, 1.15f, .6f, 1)).With("shade", new Vector4(.03f, .035f, .10f, 0)).With("light", new Vector4(1.07f, 1.01f, .90f, 0)).With("open", new Vector4(.74f, .25f, 0, 0)),
+            "2" => e.With("how", new Vector4(3, 1, .9f, .07f)).With("tone", new Vector4(5, .92f, 1, 1)).With("shade", new Vector4(.03f, .05f, .13f, 0)).With("light", new Vector4(1.05f, 1, .90f, 0)).With("open", new Vector4(.64f, .2f, 0, 0)),
+            _ => e.With("how", new Vector4(1.6f, .8f, .6f, 0)).With("tone", new Vector4(0, 1.22f, .5f, 1)).With("shade", new Vector4(.035f, .02f, .11f, 0)).With("light", new Vector4(1.05f, 1.02f, .94f, 0)).With("open", new Vector4(.66f, .35f, 0, 0)) }; }
         private readonly bool _sculpting = Great.ApeLook.Warm();
         private readonly Air _air = new();
         private readonly Land _land = new();
@@ -44,7 +49,7 @@ public sealed partial class ProjectGame
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend) * (1 + .09f * Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend))), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), turns);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend) * (1 + .09f * Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend))), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend) + RopeShape.Roll(h, blend)), turns);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
             if (h.Act == Act.Down) pose = pose with { Roll = Math.Clamp((h.Ticks - 1 + blend) / 30, 0, 1) * .9f };
             if (h.Act == Act.Thrown)
@@ -69,7 +74,7 @@ public sealed partial class ProjectGame
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
-                return Scene;
+                if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
             }
             // Inside the hill at the mill pond there is neither land nor sky.
             if (!title && Yokai.UnderDam.Within(pose.Eye))
@@ -92,7 +97,7 @@ public sealed partial class ProjectGame
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Weight.Part("Cats", Scene); Vixen.Draw(game, _canvas); Weight.Part("Vixen", Scene); Tarn.Draw(game, _canvas); Weight.Part("Tarn", Scene); Kuzuha.Draw(game, _canvas); Weight.Part("Kuzuha", Scene); Coldfire.Draw(game, _canvas); Weight.Part("Coldfire", Scene); Whiteout.Draw(game, _canvas); Weight.Part("Whiteout", Scene); Roadside.Draw(game, _canvas); Weight.Part("Roadside", Scene); } Weight.Of("dog", Scene);
-            SwimShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
+            SwimShape.Draw(_canvas, game); RopeShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); SwimShape.Sky(_canvas, game); Weight.Of("water and air", Scene);
             if (Tale.Parade.Dark(game) is > 0 and var row) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - 1.4f * row - 7 * Tale.Parade.Lid(game, blend);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
@@ -102,7 +107,7 @@ public sealed partial class ProjectGame
             _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
-            return Scene;
+            if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
         }
 
         /// <summary>Your lantern hangs at your hip when it is dark, and a blow that is turned away throws a light.</summary>
