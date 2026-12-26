@@ -98,25 +98,88 @@ public sealed class WaterGeometryTests
         Assert.DoesNotContain(scene.Batches, b => b.Mesh.Shading!.Shader.Name == "below");
     }
 
+    private static Batch[] Streams(Scene scene) => [.. scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "river")];
+
+    // What the drawn mesh has at a place, or null beside it.
+    private static (float Height, Vector3 Flow)? Drawn(Batch[] batches, Vector2 at)
+    {
+        foreach (var mesh in batches.Select(b => b.Mesh))
+            for (int i = 0; i < mesh.Indices.Length; i += 3)
+            {
+                Vertex a = mesh.Vertices[mesh.Indices[i]], b = mesh.Vertices[mesh.Indices[i + 1]], c = mesh.Vertices[mesh.Indices[i + 2]];
+                Vector2 o = new(a.Position.X, a.Position.Z), u = new Vector2(b.Position.X, b.Position.Z) - o, v = new Vector2(c.Position.X, c.Position.Z) - o, p = at - o;
+                float area = u.X * v.Y - u.Y * v.X, s = (p.X * v.Y - p.Y * v.X) / area, t = (u.X * p.Y - u.Y * p.X) / area;
+                if (!(s >= -1e-4f && t >= -1e-4f && s + t <= 1.0001f)) continue;
+                var color = a.Color + s * (b.Color - a.Color) + t * (c.Color - a.Color);
+                return (a.Position.Y + s * (b.Position.Y - a.Position.Y) + t * (c.Position.Y - a.Position.Y), new(color.X, color.Y, color.Z));
+            }
+        return null;
+    }
+
     [Fact]
     public void TheRiverMeshLiesOnTheSurfaceThatGameplayReads()
     {
-        var river = new River(new TerrainPath([new(0, 9, 0), new(30, 7, 10), new(70, 2, 0), new(90, 1, -20)], 6, 3, 1), 2);
+        var river = new River(new TerrainPath([new(0, 9, 0), new(30, 7, 10), new(70, 2, 0), new(90, 1, -20)], 6, 3, 1), 2, rocks: [new(50, 5, .8f)]);
         var water = new Water(rivers: river);
         var scene = Look(new(40, 10, 0));
         new WaterGeometry(water).Append(scene);
-        var batches = scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "river").ToArray();
-        Assert.True(batches.Length > 1);
+        var batches = Streams(scene);
         int wet = 0;
-        foreach (var vertex in batches.SelectMany(b => b.Mesh.Vertices))
+        for (float x = -1; x < 92; x += .37f)
+            for (float z = -24; z < 16; z += .41f)
+            {
+                if (!water.Sample(x, z, out var sample) || !river.Path.Find(x, z, out var place) || MathF.Abs(place.Past) > 0) continue;
+                wet++;
+                var drawn = Drawn(batches, new(x, z));
+                Assert.True(drawn != null, $"no water at {x}, {z}");
+                // The mesh turns through bends in strips, so it differs a little from the closest point of the path.
+                Assert.InRange(drawn.Value.Height, sample.Height - .14f, sample.Height + .14f);
+                // Behind a rock the current changes within one quad of the fine grid.
+                if (Vector2.Distance(new(x, z), new(50, 5)) < 4.5f) continue;
+                Assert.InRange(Vector2.Distance(new(drawn.Value.Flow.X, drawn.Value.Flow.Y), new(sample.Current.X, sample.Current.Z)), 0, .25f);
+            }
+        Assert.True(wet > 2000);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALongRiverTakesFewDrawsAndRipplesBringBackTheFineGrid(bool ripples)
+    {
+        var path = new TerrainPath([.. Enumerable.Range(0, 41).Select(i => new Vector3(i * 40, 60 - i, 30 * MathF.Sin(i * .3f)))], 12, 6, 1.2f);
+        var water = new Water(rivers: new River(path, 1.5f)) { Ripples = ripples ? new(64) { Focus = new(800, 0) } : null };
+        var geometry = new WaterGeometry(water);
+        var scene = Look(new(800, 60, 0));
+        int calm = geometry.Append(scene);
+        var batches = Streams(scene);
+        // The fine grid has 2000 rows of 22 quads and more.
+        Assert.InRange(batches.Length, 5, ripples ? 14 : 6);
+        Assert.InRange(calm, 100, 12_000);
+        // Stretches meet in the same vertices.
+        Assert.Equal(path.Length, batches.Sum(b => Length(b.Mesh)), path.Length * .01f);
+        if (!ripples) return;
+
+        Assert.True(water.Sample(800, path.Points[20].Z, out _));
+        water.Ripples!.Splash(new(800, path.Points[20].Z), 1, .5f);
+        water.Step();
+        Assert.True(water.Ripples.Active);
+        var moved = Look(new(800, 60, 0));
+        int lively = geometry.Append(moved);
+        Assert.InRange(lively, calm + 4_000, calm + 20_000);
+        var edges = Streams(moved).Select(b => b.Mesh.Vertices.Select(v => v.Position).ToHashSet()).ToArray();
+        // No gap between fine and coarse pieces: neighbors share every vertex of the row between them.
+        Assert.Equal(edges.Length - 1, edges.Zip(edges.Skip(1)).Count(p => p.First.Intersect(p.Second).Count() >= 20));
+
+        static float Length(Mesh mesh)
         {
-            if (!water.Sample(vertex.Position.X, vertex.Position.Z, out var sample)) continue;
-            wet++;
-            // The mesh turns through bends in strips, so it differs a little from the closest point of the path.
-            Assert.InRange(vertex.Position.Y, sample.Height - .12f, sample.Height + .12f);
-            Assert.InRange(Vector2.Distance(new(vertex.Color.X, vertex.Color.Y), new(sample.Current.X, sample.Current.Z)), 0, 1e-4f);
+            Vector3 Middle(IEnumerable<Vertex> row) => (row.First().Position + row.Last().Position) / 2;
+            // The first vertex of a row is the only one without a neighbor at its height before it.
+            var rows = new List<List<Vertex>>();
+            foreach (var vertex in mesh.Vertices)
+                if (rows.Count > 0 && rows[^1][^1].Position.Y == vertex.Position.Y) rows[^1].Add(vertex);
+                else rows.Add([vertex]);
+            return rows.Zip(rows.Skip(1), (a, b) => Vector3.Distance(Middle(a), Middle(b))).Sum();
         }
-        Assert.True(wet > 200);
     }
 
     [Theory]
@@ -161,12 +224,16 @@ public sealed class WaterGeometryTests
         }
         var scene = Look(new(0, 20, 40));
         new WaterGeometry(water).Append(scene);
-        var rows = scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "river").SelectMany(b => b.Mesh.Vertices).GroupBy(v => v.Position.Z).ToArray();
-        Assert.True(rows.Length > 50);
-        foreach (var row in rows)
+        var batches = Streams(scene);
+        for (float z = .5f; z < 80; z += .7f)
         {
-            Assert.True(path.Find(0, row.Key, out var place));
-            Assert.Equal(river.HalfWidthAt(place) + 1, row.Max(v => v.Position.X), .01f);
+            Assert.True(path.Find(0, z, out var place));
+            float half = river.HalfWidthAt(place) + 1;
+            foreach (int side in new[] { -1, 1 })
+            {
+                Assert.True(Drawn(batches, new(side * (half - .07f), z)) != null, $"the river is too narrow at {z}");
+                Assert.True(Drawn(batches, new(side * (half + .07f), z)) == null, $"the river is too wide at {z}");
+            }
         }
         Assert.Throws<ArgumentException>(() => new River(new TerrainPath([new(0, 2, 0), new(0, 1, 9)], [0, 3], 1, 1), 1));
     }
