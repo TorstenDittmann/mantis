@@ -29,7 +29,7 @@ internal static class Reading
     /// <summary>Who has it, and how long already. The first four are on the right, then comes the hunter, then three on the left, and the last is whoever sits there.</summary>
     private sealed class Line
     {
-        public readonly List<int> Wishes = []; public int One = -1, Holder = -1, T, Waits, Leaves = -1; public bool Hidden, Red, Came; public int Tucks; public Vector3 Is, Was; public float Turn, TurnBefore; public Walker Last = new(Kind.Person, 0, 0, 90, "front/one");
+        public readonly List<int> Wishes = []; public int One = -1, Holder = -1, T, Waits, Leaves = -1; public bool Hidden, Red, Came; public int Tucks; public Vector3 Is, Was; public float File, Turn, TurnBefore; public Walker Last = new(Kind.Person, 0, 0, 90, "front/one");
         public int Which => One >= 0 && One < Wishes.Count ? Wishes[One] : -1;
     }
     private static readonly ConditionalWeakTable<Now, Line> All = [];
@@ -39,7 +39,7 @@ internal static class Reading
     /// <summary>Those too who are dead.</summary>
     internal static Walker[] Everybody() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
     /// <summary>One lantern stands behind the two lines and is stronger than the others, so that everybody before it is known by the outline.</summary>
-    internal static float Bright(Walker a) => a.Seed switch { 14 => 13f, 11 => 1.0f, His => 3.4f, _ => 2.6f };
+    internal static float Bright(Walker a) => a.Seed switch { 14 => 13f, 11 => 1.0f, His => 3.4f, _ => 3.6f };
     private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [
@@ -61,6 +61,7 @@ internal static class Reading
         n.All = [.. Members(w)]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
         n.Lift = -.35f; n.Doubt = .08f * Parade.Behind(w); var l = new Line(); All.AddOrUpdate(n, l); for (int i = 0; i < Lines; i++) if (!(i == 2 && w.Fact("gate.seal") == "taken") && !(i == 2 && w.Fact("seal.given") != "") && !(i == 3 && w.Fact("hunt.ape") == "")) l.Wishes.Add(i);
         l.Last.Feet = l.Last.Before = Ground.On(Gate.Seat); l.Last.Ahead = Unit(Flat(Gate.Cord - Gate.Seat)); w.Dog.Visit(Gate.Seat + Scale(Right(l.Last.Ahead), .95f), Gate.Cord);
+        if (Parade.Find(w.Hunter.Feet).S is var from && from < Stands.Value - 45) { l.File = from + Before; foreach (var a in n.All[..^1]) { (a.Feet, a.Ahead) = Walks(l, a); a.Before = a.Feet; } }
         while (n.Doubt < 1 && l.One < l.Wishes.Count - 1)
         {
             l.One++; (l.Holder, l.T, l.Hidden, l.Red, l.Tucks) = (0, 0, false, false, 0); l.Is = l.Was = Gate.Hung(l.Which); int which = l.Which;
@@ -94,7 +95,8 @@ internal static class Reading
     {
         if (!All.TryGetValue(n, out var l)) return; var h = w.Hunter; n.DoubtBefore = n.Doubt; l.Was = l.Is; l.TurnBefore = l.Turn; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows);
         var place = At(0, Yours); bool there = Far(h.Feet, place) < 1.15f; if (Far(h.Feet, place) < 24) l.Came = true; int which = l.Which;
-        if (which >= 0 && !l.Hidden && l.Leaves < 0)
+        if (l.File > 0) Comes(w, n, l);
+        else if (which >= 0 && !l.Hidden && l.Leaves < 0)
         {
             var (at, to) = Held(w, n, l, l.Holder); float turn = MathF.Atan2(to.X, to.Z); if (l.T <= Moves) { float u = 1f / Math.Max(1, Moves - l.T + 1); l.Is = Mix(l.Is, at, u); l.Turn += (float)Math.IEEERemainder(turn - l.Turn, Math.Tau) * u; } else (l.Is, l.Turn) = (at, l.Turn + (float)Math.IEEERemainder(turn - l.Turn, Math.Tau));
             if (++l.T == Moves + 6 && l.Holder is < 4 or > 4 and < 8) w.Cue("wood", at, .18f);
@@ -113,9 +115,26 @@ internal static class Reading
             var a = n.All[i]; int mine = i < 4 ? i : i < 7 ? i + 1 : -1; bool has = mine >= 0 && !l.Hidden && l.Holder == mine && l.Leaves < 0 && which >= 0, next = mine >= 0 && !l.Hidden && l.Holder == mine - 1 && l.T > 20 && mine != 5 || i == 4 && which >= 0 && l.Leaves < 0 && (l.Holder == 4 && n.Asks || l.Hidden && n.Doubt < 1 && n.Said == "keeps" && l.Holder == 4);
             a.Takes = has ? l.Is - new Vector3(0, .10f, 0) : next ? a.Feet + Scale(a.Ahead, .36f) + new Vector3(0, 1.02f, 0) : a.Takes; a.Took = Math.Clamp(a.Took + (has || next ? 1 / 22f : -1 / 40f), 0, 1); a.Bows += ((has && l.T > Moves ? .35f : 0) - a.Bows) * .07f;
             float far = Far(a.Feet, h.Feet); a.Stares = n.Doubt > .70f || n.Doubt > .28f && far < 3.4f || which == 3 && l.Holder > mine && mine > 4 && !l.Hidden || l.Waits > 60 && far < 6; if (l.Leaves >= 0) a.Stares = false; a.Looks += ((a.Stares ? 1 : 0) - a.Looks) * .05f;
-            if (a.Kind == Kind.Lamp) { n.Lift += ((l.Leaves >= 0 ? 0 : -.35f) - n.Lift) * .02f; a.Lifts = n.Lift; }
+            if (a.Kind == Kind.Lamp) { n.Lift += ((l.Leaves >= 0 ? 0 : l.File > 0 ? .60f : -.35f) - n.Lift) * .02f; a.Lifts = n.Lift; }
         }
         if (n.Doubt > .28f && n.DoubtBefore <= .28f) w.Cue("silk-tightens", h.Eyes + Scale(h.Ahead, 1.5f), .5f);
+    }
+    private static readonly Lazy<float> Stands = new(() => Parade.Find(Gate.On(0, 0, 0)).S);
+    private const float Before = 21;
+    /// <summary>Where on the road the first of them is while they still come down to the gate, or 0 as soon as they stand there.</summary>
+    internal static float File(Now n) => All.TryGetValue(n, out var l) ? l.File : 0;
+    private static (Vector3 Feet, Vector3 Ahead) Walks(Line l, Walker a) { float s = l.File + (a.Back + 1.1f) * 1.45f; return s < Stands.Value - 9 ? (Parade.On(s, Math.Clamp(a.Side, -1.15f, 1.15f)), Parade.Along(s).Ahead) : (At(a.Side, a.Back), a.Back > -1.4f ? Unit(Flat(At(0, -6) - At(a.Side, a.Back))) : Unit(Flat(At(0, a.Back - .5f) - At(a.Side, a.Back)))); }
+    /// <summary>They go down to the gate before you, always some twenty steps ahead, however fast you walk. There each of them finds its place.</summary>
+    private static void Comes(ProjectGame w, Now n, Line l)
+    {
+        float you = Parade.Find(w.Hunter.Feet).S, end = Stands.Value + 4; l.File = Math.Min(end, Math.Max(l.File + Parade.Pace * .5f / 60, Math.Min(you + Before, l.File + 6f / 60))); bool all = l.File >= end;
+        for (int i = 0; i < n.All.Length - 1; i++)
+        {
+            var a = n.All[i]; var (to, ahead) = Walks(l, a); float far = Far(a.Feet, to), step = Math.Min(far, (far > 3 ? 7f : 2.6f) / 60); if (step > .002f) { a.Feet = Ground.On(a.Feet + Scale(Unit(Flat(to - a.Feet)), step)); a.Went += step; }
+            a.Ahead = Turn(a.Ahead, far > 1 ? Unit(Flat(to - a.Feet)) : ahead, .07f); if (far > .06f) all = false; if (a.Kind == Kind.Kasa) a.Lifts = far > .06f ? .30f * MathF.Abs(MathF.Sin(a.Went * 2.4f)) : 0;
+        }
+        if (n.Ticks % 42 == 0) foreach (var a in n.All) if ((a.Seed + n.Ticks / 42) % 4 == 0) w.Cue(a.Kind switch { Kind.Kasa => "comes-kasa", Kind.Kappa => "comes-kappa", Kind.Wet => "comes-wet", Kind.Armour => "comes-iron", Kind.Doll => "comes-doll", Kind.Lamp => "comes-lamp", _ => "comes-straw" }, a.Feet, .4f);
+        if (all) l.File = 0;
     }
     /// <summary>They go out under the trees, two and two, and the one who sat there goes first.</summary>
     private static void Goes(ProjectGame w, Now n, Line l)
@@ -141,9 +160,10 @@ internal static class Reading
     {
         if (!All.TryGetValue(n, out var l)) return; int which = l.Which;
         // The moon comes over the ridge from one side and lies blue on hats and shoulders.
-        canvas.Lights.Add(LocalLight.Point(Gate.On(-6.5f, 5.2f, -6.5f), new Vector3(.36f, .56f, 1) * 42, 17) with { Scatter = 0 });
-        // Behind the gate the fog is blue, so that warm hats stand before it.
-        canvas.Lights.Add(LocalLight.Point(Gate.On(0, 4.5f, -13), new Vector3(.16f, .34f, 1) * 60, 26) with { Scatter = 1.2f });
+        canvas.Lights.Add(LocalLight.Point(Gate.On(-6.5f, 5.2f, -6.5f), new Vector3(.36f, .56f, 1) * 64, 18) with { Scatter = 0 });
+        // Behind the gate the fog is blue and bright, so that the gate and the warm hats stand before it, also for somebody who still comes down the road.
+        canvas.Lights.Add(LocalLight.Point(Gate.On(0, 2.6f, 15), new Vector3(.16f, .34f, 1) * 90, 30) with { Scatter = 1.1f });
+        canvas.Lights.Add(LocalLight.Point(Gate.On(0, 15, 6), new Vector3(.16f, .34f, 1) * 260, 32) with { Scatter = .25f });
         if (which >= 0 && !l.Hidden && l.Leaves < 0 && l.Holder != 4)
         {
             var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);
