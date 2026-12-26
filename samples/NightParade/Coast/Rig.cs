@@ -36,6 +36,7 @@ internal sealed class Rig
     // ---------------------------------------------------------------- what it is made of
 
     private static readonly Look Sail = new("canvas", new Wear(.35f, .25f) { Both = true, Uneven = .9f, Tint = new(.60f, .52f, .39f, .5f), Thin = new(.50f, .37f, .20f) });
+    private static readonly Look Gold = new("washi", new Wear(0, 0) { Both = true, Glow = 1, Tint = new(1, .52f, .16f, 1) });
     private static float Belly(float u, float v) { float x = 2 * u - 1; return .42f * Sin(PI * Pow(v, .85f)) * (1 - .55f * x * x) + .16f * v * (1 - x * x); }
     /// <summary>Three strips with a hand of air between them and a cord that goes to and fro. It hangs from its yard at 0 and blows out along Z.</summary>
     private static readonly House Cloth = new("coast-sail", (m, fine, _) =>
@@ -69,12 +70,14 @@ internal sealed class Rig
         m.Tube(Looks.Rope, [new(Side, Top, Foot), new(.02f, 1.12f, 3.38f)], _ => .008f, null, 6); m.Tube(Looks.Rope, [new(Side + .02f, Top - .02f, Foot - .04f), new(Side + .055f, 1.9f, Foot - .07f), new(Side + .055f, .98f, Foot - .05f)], _ => .008f, null, 6); m.Lash(Looks.Rope, new(Side, .98f, Foot), Vector3.UnitY, .046f, .010f, 7);
         m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .024f, .008f, 4);
     }, 4.4f) { Plain = 90 };
+    /// <summary>One bright line on a ripple.</summary>
+    private static readonly House Glint = new("coast-glint", (m, _, _) => m.Sheet(Gold, (u, v) => new(2 * u - 1, 0, (2 * v - 1) * (1 - (2 * u - 1) * (2 * u - 1))), 8, 2, Vector3.UnitY, (u, v) => new(u, v)), 1); private readonly Instance[] _path = new Instance[170];
     /// <summary>One metre of rope along Z.</summary>
-    private static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
+    internal static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
     internal static readonly Vector3 Lamp = new(0, 1.68f, 3.60f);
     /// <summary>Where the hands loosen the rope.</summary>
     internal static readonly Vector3 Cleat = new(Side, .98f, Foot);
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Mast, Yard, Cloth, Line]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Mast, Yard, Cloth, Line, Glint]) yield return () => { while (house.Ahead()) { } }; }
 
     public void Draw(Canvas canvas, ProjectGame w, Matrix4x4 boat)
     {
@@ -90,6 +93,14 @@ internal sealed class Rig
         }
         // The lantern hangs still while the boat moves under it.
         bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, boat); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
-        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .30f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
+        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .20f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
+        // The light runs ahead of the boat over the water, broken by every ripple.
+        if (!lit) return; var bow = Vector3.TransformNormal(Vector3.UnitZ, boat); bow = Vector3.Normalize(bow with { Y = 0 }); var aside = new Vector3(bow.Z, 0, -bow.X); float level = Tides.Level(w), looks = Atan2(bow.X, bow.Z), swell = Tides.Swell(hangs); var waves = Tides.Waves(swell); double time = (w.Tick - 1 + canvas.Blend) / 60.0;
+        for (int i = 0; i < _path.Length; i++)
+        {
+            float a = Maker.Dice(i, 1711), b = Maker.Dice(i, 1712), out_ = -1.5f + 30 * a * a + 2 * b, own = t * (.55f + .5f * b) + 9 * Maker.Dice(i, 1713), on = own - Floor(own); int again = (int)Floor(own); float to = (Maker.Dice(i * 31 + again, 1714) + Maker.Dice(i * 31 + again, 1715) - 1) * (1.1f + .055f * out_), shines = Pow(Sin(PI * on), 2) * Exp(-out_ * .045f) * flicker;
+            var at_ = hangs + bow * out_ + aside * to; at_.Y = level + .045f; if (swell > .03f) { waves.Sample(at_.X, at_.Z, time, out float rides, out _, out _); at_.Y += rides + .03f; } _path[i] = new(Matrix4x4.CreateScale((.10f + .022f * out_) * (.5f + b) * (.4f + .6f * shines), 1, (.018f + .007f * out_) * (.4f + .6f * shines)) * Matrix4x4.CreateRotationY(looks + .3f * (b - .5f)) * Matrix4x4.CreateTranslation(at_), new(new Vector3(1, .80f, .62f) * (.75f * shines), 1));
+        }
+        Glint.Many(canvas, _path, "path");
     }
 }

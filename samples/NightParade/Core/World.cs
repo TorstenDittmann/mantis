@@ -58,7 +58,7 @@ public sealed partial class ProjectGame
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
     {
-        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Dog.Treads = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
@@ -87,7 +87,7 @@ public sealed partial class ProjectGame
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Split('@')[0].Split(":new") is [_, var newest]) (Fresh, FreshTicks) = (newest is ['-', .. var id] ? id : "mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Thaw.Tick(this);
+        Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Moon.Tick(this); Skies.Wonders.Tick(this); Skies.Thaw.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
@@ -140,7 +140,7 @@ public sealed partial class ProjectGame
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
-                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + soul.Name, w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
+                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
         return best;
     }
 

@@ -111,5 +111,12 @@ static class Seasons
         book.Bed("bed_shore", 1, d => { var x = T(587248, 17, 34).High(60).Low(7000); return new Stereo(x, (double[])x.Clone()).Weave(4).L; }, -22, 2);
         // Bamboo that knocks against bamboo.
         book.Bed("bed_bamboo", 1, d => { var x = T(67046, .3, 24).High(150).Low(6000).Speed(.8); return new Stereo(x, (double[])x.Clone()).Weave(1.5).L; }, -24, 2);
+        // What is left of a fireball when it is long gone: it rolls along the whole sky and never cracks. Underneath, very low, is the voice of a dog.
+        book.Wide("sky_dog", d =>
+        {
+            double[] Ear(double from, double late) => Dsp.New(8).Mix(T(574391, 2.9, 6.6).High(38).Low(1500).Bell(190, .8, 4).Fade(1.1, 2.6), late, 1).Mix(T(417527, from, 6.4).High(38).Low(700).Bell(150, .8, 3).Even().Shape(t => Sin(PI * Min(1, t / 6.4)) * (.75 + .25 * Sin(t * 2.3 + from))), .5, .5);
+            var far = Dsp.New(8).Mix(T(155317, .36, 2.2).Speed(.42).High(60).Low(480).Even().Fade(1.2, 2.6), .7, .14);
+            var y = new Stereo(Ear(38.2, 0).Mix(far, 0, 1), Ear(44.9, .13).Mix(far, .02, 1)); return y;
+        }, -24, 3);
     }
 }

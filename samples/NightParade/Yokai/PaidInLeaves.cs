@@ -81,7 +81,9 @@ internal sealed class PaidInLeaves : Hunt
         if (Has(w, "feet") || w.Fact("leaves.told") != "") n.Told++;
         switch (n.Mood)
         {
-            case Trick.Day: if (Late(w) && w.Fact("leaves.told") != "" && Far(h.Feet, Homes.Stall.Middle) < 40) { n.S = n.SBefore = From; Go(n, Trick.Comes); } break;
+            case Trick.Day: if (Late(w) && w.Fact("leaves.told") != "" && Far(h.Feet, Homes.Stall.Middle) < 40) { n.S = n.SBefore = From; Go(n, Trick.Comes); }
+                // Whoever has loaded a game further down the road hears where the evening goes on.
+                else if (Late(w) && w.Fact("leaves.told") != "" && n.Ticks % 2700 == 240) w.Tell("The seller sets his scale down hard. One hears it all along the road.", 260); break;
             case Trick.Comes: Walks(w, n, 357.6f, Trick.Pays); break;
             case Trick.Pays:
                 if (n.Ticks == 40) w.Speak("“One sack,” says the man. “Of the black kind.”", 200); if (n.Ticks == 170) { w.Cue("leaves", Homes.Stall.Middle + new Vector3(0, .7f, 0), .7f); w.Facts["leaves.sign.bowl"] = "1"; } if (n.Ticks == 250) w.Tell("He pays, and thanks the scale. The sack he leaves where it is.", 260); if (n.Ticks > 330) Go(n, Trick.Goes); break;
@@ -279,11 +281,11 @@ internal sealed class PaidInLeaves : Hunt
         var n = Of(w); var h = w.Hunter; if (n.Poses) return default; if (n.Wait > 0) n.Wait--; PlayerCommand Press(PlayerButtons b, int rest = 26) { n.Wait = rest; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Walk(Vector3 to, bool quick = false) { n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 34 : -34; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: quick ? Sprint : None)); }
-        PlayerCommand Use_(string id, Vector3 at, float near = 1.7f) => Far(h.Feet, at) > near ? Walk(at, Far(h.Feet, at) > 9) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default); PlayerCommand Rests() => default;
-        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .5f ? 0 : v < .78f ? 1 : 2;
+        PlayerCommand Use_(string id, Vector3 at, float near = 1.7f) => Far(h.Feet, at) > near ? Walk(at, Far(h.Feet, at) > 9) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default); PlayerCommand Rests() => default; PlayerCommand Home() { var (s, _) = Roadside.Along(Road, h.Feet); return MathF.Abs(s - 353) > 5 ? Walk(On(s - 4 * Math.Sign(s - 353), 0)) : Walk(On(353, 1.5f)); }
+        if (n.Plan < 0) n.Plan = w.Leans != Verdict.None ? w.Wishes(random) switch { Verdict.Killed => 2, Verdict.Bound => 1, _ => 0 } : random.Value() is var v && v < .5f ? 0 : v < .78f ? 1 : 2;
         switch (n.Mood)
         {
-            case Trick.Day: if (w.Fact("leaves.told") == "") return Use_("leaves.seller", Seller + new Vector3(0, 1.38f, 0)); if (skill > .5f && !Has(w, "feet")) return Use_("leaves.feet", Seller + new Vector3(0, .12f, 0) + Scale(Unit(Flat(Front - Seller)), .16f)); return Late(w) ? Rests() : Far(h.Feet, On(357, -.9f)) > .5f && Far(h.Feet, Homes.Stall.Middle) > 2 ? Walk(On(357, -.9f)) : Use_("leaves.dusk", Homes.Stall.Middle + new Vector3(0, .5f, 0), 2.4f);
+            case Trick.Day: if (w.Fact("leaves.told") == "") return Use_("leaves.seller", Seller + new Vector3(0, 1.38f, 0)); if (skill > .5f && !Has(w, "feet")) return Use_("leaves.feet", Seller + new Vector3(0, .12f, 0) + Scale(Unit(Flat(Front - Seller)), .16f)); return Late(w) ? Far(h.Feet, Homes.Stall.Middle) > 12 && n.Ticks > 300 ? Home() : Rests() : Far(h.Feet, On(357, -.9f)) > .5f && Far(h.Feet, Homes.Stall.Middle) > 2 ? Walk(On(357, -.9f)) : Use_("leaves.dusk", Homes.Stall.Middle + new Vector3(0, .5f, 0), 2.4f);
             case Trick.Comes: case Trick.Pays: return Far(h.Feet, On(353, 1.5f)) > .8f ? Walk(On(353, 1.5f)) : Look(n.Feet + new Vector3(0, 1.2f, 0), default);
             case Trick.Goes: { var (s, _) = Roadside.Along(Road, h.Feet); return n.S - s > 13 ? Walk(On(s + 3, -.4f)) : Look(n.Feet + new Vector3(0, 1.2f, 0), default); }
             case Trick.Stone:

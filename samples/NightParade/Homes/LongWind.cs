@@ -61,7 +61,7 @@ internal static class LongWind
     // ---------------------------------------------------------------- the nine
 
     private enum Hours { Away, Day, Meal, Lesson }
-    private const float Dawn = 5.6f, Meal = 17.6f, Night = 19.4f, Late = 23.6f;
+    internal const float Dawn = 5.6f, Meal = 17.6f, Night = 19.4f, Late = 23.6f;
     private static Hours Of(float hour) => hour < Dawn || hour > Late ? Hours.Away : hour < Meal ? Hours.Day : hour < Night ? Hours.Meal : Hours.Lesson;
     private static bool Lesson(ProjectGame w) => Of(w.Hour) == Hours.Lesson;
     private static readonly string[] Bodies = ["monk-broom", "monk-cook", "monk-old", "monk-boy", "monk-1", "monk-2", "monk-3", "monk-4", "monk-5"];
@@ -129,6 +129,14 @@ internal static class LongWind
     private static readonly (string Text, string Again)[] Words = [("“Quietly,” whispers the monk with the broom. “He likes a good answer.”", "“You may say what you like,” he whispers. “Only do not be right.”"), ("“There is rice,” whispers the cook. “Nobody says whether it is good.”", "“There is rice,” whispers the cook. “Nobody says whether it is good.”"),
         ("“We agreed on everything,” whispers the old monk. “That was the mistake.”", "“He asked for one who would say no,” he whispers. “I said yes.”"), ("“Four hundred and eleven,” whispers the youngest, and moves a bead.", "“I do not pray with it,” he whispers. “I am ashamed of that.”")];
 
+    // Whoever killed him, or carries him in the scroll, hears other words. They whisper all the same, because they have never learned anything else.
+    private static readonly (string Text, string Again)[] Dead = [("“You may speak up now,” whispers the monk with the broom.", "“I have swept up there,” he whispers. “It is only moss.”"), ("“I still cook for ten,” whispers the cook. “I cannot count down.”", "“The crows get it,” he whispers. “They are very loud about it.”"),
+        ("“Nobody contradicts us any more,” whispers the old monk. “Listen to it.”", "“You did not ask us,” he whispers. “We would have said yes.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“It was the flag,” he whispers, and waits. “You see? Nothing.”")];
+    private static readonly (string Text, string Again)[] Bound = [("“Is he angry in there?” whispers the monk with the broom, and looks at your scroll.", "“Do not shake it,” he whispers."), ("“Does he eat, in there?” whispers the cook.", "“There is rice,” he whispers. “In case you open it.”"),
+        ("“Read to him now and then,” whispers the old monk. “And read it wrong.”", "“He would have liked to be asked,” he whispers. “So would we.”"), ("“It stays at four hundred and eleven,” whispers the youngest. He does not move a bead.", "“Ask him for me whether it was the flag,” he whispers.")];
+    /// <summary>What became of the one on the roof, if he does not sit there any more.</summary>
+    private static string Gone(ProjectGame w) => w.Fact("hunt.tengu") is "killed" or "bound" ? w.Fact("hunt.tengu") : "";
+
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Rival != null || Exact.Far(w.Hunter.Feet, Home.At) > 40) yield break; var n = Of(w); if (n.Asks || n.Sits && n.Since < 0) yield break;
@@ -139,21 +147,22 @@ internal static class LongWind
             if (Who(w, i) is not { } one || Body(i) == null) continue; int me = i; var at = Home.On(one.Feet.X, one.Feet.Y + (one.Sits ? .75f : 1.38f), one.Feet.Z); if (Exact.Far(at, w.Hunter.Eyes) > 4) continue;
             yield return new("wind.monk." + i, at, how + (i switch { Broom => "the monk with the broom", Cook => "the cook", Old => "the old monk", Boy => "the youngest", _ => "the monk" }) + hint, g =>
             {
-                bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else Loud(g); if (me > Boy) { g.Tell(quiet ? "He nods, and goes on." : "He lays a finger on his lips, and looks at the roof.", 200); return; }
-                string met = "wind.met." + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; g.Speak(again ? Words[me].Again : Words[me].Text, 330);
+                string gone = Gone(g); bool quiet = Whispers(g); if (quiet) g.Facts["wind.whispered"] = "1"; else if (gone == "") Loud(g); if (me > Boy) { g.Tell(quiet ? "He nods, and goes on." : gone == "" ? "He lays a finger on his lips, and looks at the roof." : "He lays a finger on his lips, looks at the roof, and takes the finger down again.", 240); return; }
+                string met = (gone == "" ? "wind.met." : "wind.met.after.") + me; bool again = g.Fact(met) != ""; g.Facts[met] = "1"; var words = (gone switch { "killed" => Dead, "bound" => Bound, _ => Words })[me]; g.Speak(again ? words.Again : words.Text, 330);
             }) { Reach = 2.7f };
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
-        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && (w.Fact("wind.mat") == "" || w.Hour <= 14)) yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
-        // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat.
-        if (w.Hour > 14 && Of(w.Hour) is (Hours.Day or Hours.Meal) && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && w.Fact("wind.tonight") == "" && w.Running == null) yield return new("wind.wait", Mat(9) + new Vector3(0, .1f, 0), "Sit down until the lamps are lit", g => { g.Hour = Night + .05f; Sits(g); }) { Reach = 2.4f };
+        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && w.Fact("wind.mat") == "") yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat: Great.Tenth.
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;
         mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => Sits(g)) { Reach = 2.7f };
     }
 
-    private static void Sits(ProjectGame w)
+    internal static void Sits(ProjectGame w)
     {
+        // Whom one has killed or bound does not ask any more.
+        if (w.Fact("hunt.tengu") is "killed" or "bound") { w.Facts["wind.tonight"] = "1"; w.Cue("cloth", Mat(9), .5f); w.Tell("You wait until the lamp burns low. The roof does not creak.", 320); return; }
         var n = Of(w); var h = w.Hunter; (n.Sits, n.Asks, n.T, n.Turn, n.Heard, n.Since, n.Said) = (true, false, 0, 0, 0, -1, ""); h.Seated = true; h.Low = .82f; h.Feet = h.FeetBefore = Mat(9); var to = Home.On(0, LongHall.Ridge - 2.2f, LongHall.M) - h.Eyes; h.Yaw = h.YawBefore = Math.Atan2(-to.X, -to.Z); h.Pitch = h.PitchBefore = .16; w.Cue("cloth", h.Feet, .5f);
     }
     private static void Rises(ProjectGame w) { var n = Of(w); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = Home.On(0, .03f, 1.7f); n.Sits = n.Asks = false; n.Since = -1; w.Facts["wind.tonight"] = "1"; }
@@ -214,7 +223,7 @@ internal static class LongWind
         void Look(string id, Vector3 at, string text, string what, float reach = 2.4f, bool kitchen = false) { var p = (kitchen ? Kitchen : Home).On(at.X, at.Y, at.Z); plan.Handles.Add(new("wind." + id, p, text, g => { g.Facts["wind." + id] = "1"; g.Cue("rub", p, .35f); g.Tell(what, 340); }) { Reach = reach, When = g => g.Fact("wind." + id) == "" }); }
         Look("peg", LongYard.PegAt(9) + new Vector3(0, .06f, 0), "Touch the tenth peg", "No fan. The wood is warm from being polished. A red cord is tied to it, twice.", 2.0f); Look("sandals", new(10.5f, .1f, LongYard.Gate + .72f), "Look at the sandals", $"{LongYard.Sandals} sandals in a row, set straight. All of them are for the left foot.", 3.2f);
         Look("words", LongHall.Words + new Vector3(0, .2f, .1f), "Look at the paper", "One sign, as tall as a child: Right. The brush did not hesitate anywhere.", 4.2f); Look("fish", LongHall.Fish + new Vector3(0, .2f, 0), "Look at the bundle", "The wooden fish that gives the beat, wrapped into a blanket like somebody who sleeps.");
-        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and room for one more. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
+        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and a gap. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
     }
 
     // ---------------------------------------------------------------- the picture

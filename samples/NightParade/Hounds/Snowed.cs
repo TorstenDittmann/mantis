@@ -38,6 +38,8 @@ internal sealed class Snowed
     {
         if (!Lies(w, at)) return; Press(w, at - Scale(ahead, wide * .16f), at + Scale(ahead, wide * .22f), wide, deep); Press(w, at + Scale(ahead, wide * .4f), at + Scale(ahead, wide * 1.5f), wide * .45f, deep * .28f);
     }
+    /// <summary>Something that was drawn through it.</summary>
+    public void Line(ProjectGame w, Vector3 from, Vector3 to, float wide, float deep) { if (Lies(w, from)) Press(w, from, to, wide, deep); }
     /// <summary>A body that lay or fell there.</summary>
     public void Dent(ProjectGame w, Vector3 at, float wide, float deep) { if (Lies(w, at)) Press(w, at, at, wide, deep); }
 

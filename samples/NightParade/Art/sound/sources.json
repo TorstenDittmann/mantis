@@ -2067,6 +2067,12 @@
     "license": "CC0-1.0",
     "sha256": "ce56bad229abd7fee5ee4ddf5baf7ce1645ed04664a4c001fd47fb18b9086f0b"
   },
+  "417527": {
+    "title": "Dry rolling thunder Mexican jungle.",
+    "by": "aurelien.leveque",
+    "license": "CC0-1.0",
+    "sha256": "5fa38f0d51b2899466f31ed1c49d2e8303b8d6966760a2c63d63752a2d372fc3"
+  },
   "419976": {
     "title": "Chair.",
     "by": "14G_Panska_Kaminkova_A",
@@ -2202,6 +2208,12 @@
     "sha256": "9eb7c3a8bba3d401c23bbfd29aa6920630f3bc15948ed5483971ad4718058d69",
     "split": "train",
     "row": 123260
+  },
+  "447137": {
+    "title": "deslizar de madeira.",
+    "by": "watzl",
+    "license": "CC0-1.0",
+    "sha256": "c5652f3b8398cb96410de51668f0f0e09a74bd36d4ab41061a9dc2d3fdb16481"
   },
   "450848": {
     "title": "snow block of snow igloo brick put down crunch or hit or pat (works at low level).",
@@ -3515,6 +3527,12 @@
     "license": "CC0-1.0",
     "sha256": "33592dc641ee70d805664305ec8f39b2ee7295e51a2722c3a16de2b5f38c8128"
   },
+  "574391": {
+    "title": "Rolling thunder short muffled ms 77mel 190903.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "0705820709e784c14f55dab816ee2a161682dfe72772053a0dd08fefeabe7dca"
+  },
   "574866": {
     "title": "Water under boat gurgling waves Manitoulin 05.",
     "by": "TRP",
@@ -3606,6 +3624,12 @@
     "sha256": "854d807b2f9c44d25714a2ae7dfe36edb36f942131f6e1492fb8c3d796196ab1",
     "split": "test",
     "row": 22589
+  },
+  "588507": {
+    "title": "SlidingDoor.",
+    "by": "TampaJoey",
+    "license": "CC0-1.0",
+    "sha256": "710b2820ce041af6b274eef102abf3e7e69cce5631b104eeae04d0dcf0a208a9"
   },
   "589484": {
     "title": "SFX SQUELCH release medium 23.",
