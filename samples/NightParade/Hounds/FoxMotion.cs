@@ -163,6 +163,14 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, f
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
     public static bool Ready(FoxCoat coat) => Models[(int)coat].Ready();
 
+    /// <summary>By night two eyes give back whatever light there is, and one sees them before one sees her.</summary>
+    public static void Shine(Canvas canvas, Bone[] before, Bone[] bones, Matrix4x4 place, float seed)
+    {
+        float t = canvas.Time + seed * 1.7f, blend = canvas.Blend, far = Vector3.Distance(place.Translation, canvas.Eye); if (far is < 3.5f or > 60 || t % 4.7f < .12f) return; var skull = Vector3.Transform(Vector3.Lerp(before[FoxBody.Neck].Translation, bones[FoxBody.Neck].Translation, blend), place);
+        for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[FoxBody.Eye + s].Translation, bones[FoxBody.Eye + s].Translation, blend), place); var look = Vector3.Normalize(canvas.Eye - eye); if (Vector3.Dot(look, Vector3.Normalize(eye - skull)) > .1f) canvas.Glow(eye + look * .035f, .008f + .0006f * far); }
+    }
+    public void Shine(Canvas canvas) { if (Ready(coat)) Shine(canvas, motion.Before, motion.Bones, motion.Set_(canvas.Blend) * Matrix4x4.CreateScale(size), (int)coat + size); }
+
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready(coat)) return;

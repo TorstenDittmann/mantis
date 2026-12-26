@@ -229,7 +229,7 @@ internal sealed partial class Townhouse(int seed, Opening[] front)
 
     public void Solids(Homestead at, Plan plan)
     {
-        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; if (Loft) Kitchen.Solids(this, plan); else Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate);
-        if (back == Z) return; for (int i = 0; i < front.Length; i++) { float a = -X + i * Ken; if (front[i] == Opening.Shop) Box(a, a + Ken, back, Z + .2f, -.3f, Raised); else Box(a, a + Ken, back, Z + .1f, -.3f, Loft && i < 2 ? Dress.Rise : Plate); }
+        void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float back = front.Contains(Opening.Shop) ? Z - 1.75f : Z; if (Loft) Kitchen.Solids(this, plan); else Box(-X - .05f, X + .05f, -Z - .05f, back, -.3f, Loft ? Dress.Rise : Plate); if (Rear && Behind is var (_, from, to) && to - from > .5f) Box(from, to, -Z - Reach + .05f, -Z, -.3f, 2.5f);
+        if (back == Z) return; for (int i = 0; i < front.Length; i++) { float a = -X + i * Ken; if (front[i] == Opening.Shop) Box(a, a + Ken, back, Z + .2f, -.3f, Raised); else Box(a, a + Ken, back, Z + (Trade == Trade.Tea && i == 0 ? .42f : .1f), -.3f, Loft && i < 2 ? Dress.Rise : Plate); }
     }
 }

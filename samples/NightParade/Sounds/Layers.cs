@@ -119,6 +119,8 @@ internal static class Layers
         On("foot", new Layer("foot_leaves", .4f) { Close = true, Vary = .1f });
         On("foot-snow", new Layer("foot_snow", .6f) { Close = true, Vary = .1f, Pitch = .82f }); On("foot-packed", new Layer("foot_snow", .42f) { Close = true, Vary = .1f, Pitch = 1.12f });
         On("foot-dirt", new Layer("foot_dirt", .42f) { Close = true, Vary = .1f }); On("foot-board", new Layer("foot_board", .5f) { Close = true, Vary = .08f }); On("foot-wet", new Layer("foot_wet", .6f) { Close = true, Vary = .1f });
+        // Something heavy that cannot stop on wet ground.
+        On("slides", new Layer("foot_wet", 1, 3.5f, 50) { Pitch = .42f, Vary = .05f, Priority = 4 }, new Layer("slam_dirt", .7f, 3, 40) { Pitch = .7f, After = .05f }, new Layer("foot_wet", .8f, 3, 40) { Pitch = .5f, After = .22f, Vary = .08f });
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });

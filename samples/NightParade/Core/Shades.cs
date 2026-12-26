@@ -47,8 +47,8 @@ internal static class Shades
         if (scene.SunShadows is not { } maps || scene.Lighting is not { } light) return;
         Span<ShadowCascade> all = stackalloc ShadowCascade[SunShadows.MaxCascades]; var sun = Vector3.Normalize(light.SunExposure.AsVector3());
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);
-        // The arms stand so close to your own lantern that they would fill its maps.
-        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows && Indoors && Vector3.Distance(l.Position, eye) > 12 ? l with { Shadows = false, Range = l.Range * .7f } : l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Soil | Walls | Blade.Limbs.Layer) } : l)];
+        // The arms stand so close to your own lantern that they would fill its maps. A light that names a far start is the moon, which shines into this room from outside.
+        scene.LocalLights = [.. scene.LocalLights.Select(l => l.Shadows && Indoors && l.Near < 10 && Vector3.Distance(l.Position, eye) > 12 ? l with { Shadows = false, Range = l.Range * .7f } : l.Shadows ? l with { ShadowLayers = l.ShadowLayers & ~(Fine | Soil | Walls | Blade.Limbs.Layer) } : l)];
         for (int i = 0, end = scene.Batches.Count; i < end; i++)
         {
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;

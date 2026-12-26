@@ -100,7 +100,7 @@ internal static class Yunomori
     internal static Cottage Icy => Village.Value[2];
     /// <summary>The houses along the street, for the thaw.</summary>
     internal static Cottage[] Houses => Village.Value;
-    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Sturdy = true, Snowy = true, Steep = .74f + .05f * (seed % 4) }, Place.At + new Vector3(x, 0, z), turn);
+    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Sturdy = true, Snowy = true, Rear = true, Steep = .74f + .05f * (seed % 4) }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
     internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }

@@ -28,7 +28,7 @@ internal static class Tokowa
     ]);
     internal static Dwelling[] Village => Made.Value;
     private static readonly Lazy<Dwelling.Row> Row = new(() => new("all", Village));
-    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through, Sturdy = true, Old = true }, Place.At + new Vector3(x, 0, z), turn, Dressed);
+    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through, Sturdy = true, Old = true, Rear = true, Outline = seed is 153 or 154 or 157 ? Homes.Outline.Irises : Homes.Outline.None }, Place.At + new Vector3(x, 0, z), turn, Dressed);
 
     /// <summary>What stands before a house here: things in rows, by size, each at the place where it stood yesterday.</summary>
     private static void Dressed(Townhouse h, Maker shell, Maker fine)
