@@ -76,7 +76,7 @@ internal sealed class Overlay
         var layout = Lay(text, size, face, spacing, anchor == .5f ? TextAlign.Center : anchor == 1 ? TextAlign.Right : TextAlign.Left, width);
         // The last letter's spacing would push a centred line to the left.
         float wide = layout.Width - spacing * size, left = width > 0 ? x - width * anchor : x - wide * anchor, d = Max(1, size * .045f);
-        foreach (var (dx, dy, dark) in ((float, float, float)[])[(0, d, .55f), (d, d * 1.6f, .30f), (-d, d * 1.6f, .30f), (0, d * 2.4f, .22f)]) _hud.Text(layout, left + dx, y + dy, new(0, .004f, .012f, dark * alpha));
+        foreach (var (dx, dy, dark) in (ReadOnlySpan<(float, float, float)>)[(0, d, .55f), (d, d * 1.6f, .30f), (-d, d * 1.6f, .30f), (0, d * 2.4f, .22f)]) _hud.Text(layout, left + dx, y + dy, new(0, .004f, .012f, dark * alpha));
         _hud.Text(layout, left, y, new(color, alpha)); return wide;
     }
 
@@ -156,12 +156,27 @@ internal sealed class Overlay
     {
         if (tale.Marked is not { Alive: true } foe || tale.Paused) return;
         var clip = Vector4.Transform(new Vector4(Vector3.Lerp(foe.JointBefore(Rig.Chest).Position, foe.Joint(Rig.Chest).Position, blend), 1), scene.ViewProjection); if (clip.W < .1f) return;
-        float x = (clip.X / clip.W * .5f + .5f) * W, y = (.5f - clip.Y / clip.W * .5f) * H; Lozenge(x, y, 6.5f, new(0, 0, 0, .5f)); Lozenge(x, y, 4.6f, new(Vector3.Lerp(Brass, Vector3.One, .45f), .95f));
+        float x = (clip.X / clip.W * .5f + .5f) * W, y = (.5f - clip.Y / clip.W * .5f) * H;
+        // The two halves settle on the new target. They part again when his guard breaks
+        // and close as the opening for a riposte runs out.
+        float caught = 1 - Rise(0, 16, tale.Clock - tale.MarkedSince - 1 + blend);
+        float open = foe.Open ? 1 - Rise(0, foe.Kind.BrokenFor, foe.Since - 1 + blend) : 0;
+        float spread = Max(caught, open), size = 4.6f + 1.8f * spread;
+        var metal = Vector3.Lerp(Brass, Vector3.One, .45f + .5f * spread);
+        Lozenge(x, y, size + 2, new(0, 0, 0, .7f)); Lozenge(x, y, size, new(metal, .95f));
+        if (spread < .01f) return;
+        float opacity = Rise(0, .3f, spread);
+        foreach (int side in (ReadOnlySpan<int>)[-1, 1])
+        {
+            float tip = x + side * (8 + 12 * spread), end = tip + side * 5;
+            _hud.Polyline([new(end, y - 6), new(tip, y), new(end, y + 6)], 4, new(0, 0, 0, .7f * opacity));
+            _hud.Polyline([new(end, y - 6), new(tip, y), new(end, y + 6)], 2, new(metal, opacity));
+        }
     }
 
     private void Flask(float x, float y, bool full, float alpha)
     {
-        Vector2[] shape = [new(x - 2, y - 9), new(x + 2, y - 9), new(x + 2, y - 4), new(x + 6, y + 2), new(x + 5, y + 7), new(x - 5, y + 7), new(x - 6, y + 2), new(x - 2, y - 4)];
+        ReadOnlySpan<Vector2> shape = [new(x - 2, y - 9), new(x + 2, y - 9), new(x + 2, y - 4), new(x + 6, y + 2), new(x + 5, y + 7), new(x - 5, y + 7), new(x - 6, y + 2), new(x - 2, y - 4)];
         _hud.Polygon(shape, full ? new(.60f, .10f, .07f, .95f * alpha) : new(.02f, .02f, .03f, .5f * alpha)); _hud.Polyline(shape, 1.1f, new(full ? Bone : Ash, (full ? .85f : .4f) * alpha), closed: true);
         if (full) _hud.Line(new(x - 2.6f, y + 1), new(x - 2.6f, y + 4), 1.3f, new(1, .72f, .6f, .7f * alpha), LineCap.Round);
     }

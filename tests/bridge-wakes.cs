@@ -137,8 +137,11 @@ static void CheckCloseUps(ProjectGame film)
         scene.Batches.Where(b => b.Id == "rupture").Select(b => b.Instances[0].Model).Distinct().Count();
     shot = At(1730);
     var rain = Get(shot, "rain");
-    Require(rain.Passes == RenderPass.Transparent && rain.Instances.Length == 5600 &&
+    int drops = rain.Instances.Count(i => i.Color.W > 0);
+    Require(rain.Passes == RenderPass.Transparent && drops > 1000 &&
         rain.Instances.Any(i => i.Color.W > .1f), "Rain missing or invisible");
+    Require(rain.Instances.Length <= 2048 && rain.Instances.Skip(drops).All(i => i.Color == Vector4.Zero),
+        "Rain outside the shot was uploaded or stale drops survived");
     var firstDrop = rain.Instances[0].Model;
     Require(Get(shot, "mandibles").Instances.Length == 2 && Get(shot, "hydraulics").Instances.Length == 8,
         "Missing mantis joints");
@@ -151,7 +154,7 @@ static void CheckCloseUps(ProjectGame film)
     Matrix4x4 oldJaw = default;
     Vector3[] lastElbow = new Vector3[2], lastAxis = new Vector3[2];
     float upright=0, eyeLevel=0, faint=0;
-    bool lifted=false;
+    bool lifted=false, litRain=false;
     var catches=new List<int>();
     var supported=0;
     Vector3[] toes=new Vector3[4];
@@ -200,6 +203,9 @@ static void CheckCloseUps(ProjectGame film)
                 "The second salvo did not buckle the machine");
         }
         if(tick==2175)Require(Get(shot,"beacons").Instances[0].Color.X>5*faint,"Eyes failed to rekindle");
+        if(tick is >=2175 and <=2273 && !litRain)
+            litRain=Get(shot,"rain").Instances.Any(drop => drop.Color.X > drop.Color.Z && drop.Color.W > .1f);
+        if(tick==2274)Require(litRain,"The throat's amber light never reached the rain");
         if(tick is >=2300 and <=2790)
             Require(Part("thorax",0).Translation.Y<17 && Part("head",0).Translation.Y<27.8f,
                 $"Charge rose off the supports at {tick}");
