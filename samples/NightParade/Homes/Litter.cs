@@ -159,7 +159,7 @@ internal static class Litter
         int n = 7 + (int)(wide * 60); var x = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(way, x);
         for (int i = 0; i < n; i++) { float a = Maker.Dice(seed * 41 + i, 311) - .5f, b = Maker.Dice(seed * 41 + i, 312) - .5f, l = .05f + .17f * Pow(Maker.Dice(seed * 41 + i, 313), 2); m.Stalk(Looks.Clean, at + x * a * thick * .9f + y * b * wide * .9f - way * .02f, at + (x * a * 1.4f + y * b * 1.3f) * thick + y * b * wide * .5f + way * l, Min(thick * .30f, .010f), new Vector3(1, .82f, .62f) * (.75f + .4f * Maker.Dice(i + seed, 314)), y * .006f * a); }
     }
-    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : float.PositiveInfinity, Casts = lies ? 0b0001 : 0b0011 };
+    private static House Piece(string name, Action<Maker, Maker> make, float size, bool lies = false) => new("litter-" + name, (shell, fine, _) => make(shell, fine), size) { Plain = lies ? 14 : 4, Casts = lies ? 0 : 0b0011 };
     private static readonly House[] Pieces =
     [
         Piece("bar1", (m, _) => { m.Timber(Looks.Bar, new(-.42f, 0, 0), new(.10f, 0, 0), .052f, .026f, Vector3.UnitZ, null, .0008f, default, .005f); Torn(m, new(.10f, 0, 0), Vector3.UnitX, .05f, .024f, 1); }, 1),
