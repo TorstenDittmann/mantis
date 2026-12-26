@@ -70,7 +70,7 @@ internal static partial class All
                 if (comes == null && far < s.Ahead) _asked[s.Id] = comes = Comes(s.Parts());
                 if (comes?.IsFaulted == true) comes.GetAwaiter().GetResult();
                 // Nobody waits for a place that is still far away: it comes into the picture when all of it has been made.
-                late = comes?.IsCompleted != true && far > 70 && !Show.Still;
+                late = comes?.IsCompleted != true && (far > 70 || !Backstage.Sudden) && !Show.Still;
             }
             if (!late && s.Draw != null && s.Near(canvas.Eye)) { s.Draw(canvas, w); Weight.Part("site " + s.Id, canvas.Scene); }
         }
@@ -79,7 +79,7 @@ internal static partial class All
 
     private static Task Comes(IEnumerable<Action> parts)
     {
-        if (!OperatingSystem.IsBrowser()) return Task.Run(() => { foreach (var part in parts) part(); });
+        if (!OperatingSystem.IsBrowser()) return Backstage.Parts(parts);
         var done = new TaskCompletionSource(); foreach (var part in parts) _parts.Enqueue(part); _parts.Enqueue(done.SetResult); return done.Task;
     }
 }

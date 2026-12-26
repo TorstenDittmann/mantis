@@ -288,7 +288,7 @@ internal static class Gate
     private static bool Stands(Canvas canvas)
     {
         if (OperatingSystem.IsBrowser()) { foreach (var part in Parts) if (part.Ahead()) return false; _ = Grown.Value; return true; }
-        _coming ??= Task.Run(() => { _ = Grown.Value; foreach (var part in Parts) while (part.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
+        _coming ??= Backstage.Run(() => { _ = Grown.Value; foreach (var part in Parts) while (part.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
     }
 
     public static void Draw(Canvas canvas, ProjectGame w)

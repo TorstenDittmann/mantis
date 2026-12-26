@@ -103,7 +103,7 @@ internal static class NozuchiPlace
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (Vector3.Distance(canvas.Eye, Middle) > 260) return; _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Task.Run(() => { var t = Made.Value; foreach (var h in (House[])[t.All, t.Spout, t.Gutter, t.Water, t.Bell]) while (h.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait();
+        if (Vector3.Distance(canvas.Eye, Middle) > 260) return; _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(() => { var t = Made.Value; foreach (var h in (House[])[t.All, t.Spout, t.Gutter, t.Water, t.Bell]) while (h.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait();
         bool body = NozuchiBody.Ready(); if (!_coming.IsCompleted) return; var made = Made.Value; made.All.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); string spout = w.Fact("nozuchi.spout");
         if (canvas.Sees(Spring, 4, 70))
         {

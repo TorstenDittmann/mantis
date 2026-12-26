@@ -53,10 +53,10 @@ internal static class Ahead
     /// <summary>Compute it all and write it.</summary>
     public static int Write(Stream to)
     {
-        var heights = new ushort[Columns * Rows]; Parallel.For(0, Rows, k => { for (int i = 0; i < Columns; i++) heights[k * Columns + i] = Whole(Isle.Shape((i + Left) * 2, (k + Back) * 2)); });
-        var off = new byte[heights.Length]; Parallel.For(0, Rows, k => { for (int i = 0; i < Columns; i++) off[k * Columns + i] = (byte)Math.Clamp(MathF.Round(Woods.Free((i + Left) * 2, (k + Back) * 2) * 20), 0, 240); });
+        var heights = new ushort[Columns * Rows]; Backstage.For(0, Rows, k => { for (int i = 0; i < Columns; i++) heights[k * Columns + i] = Whole(Isle.Shape((i + Left) * 2, (k + Back) * 2)); });
+        var off = new byte[heights.Length]; Backstage.For(0, Rows, k => { for (int i = 0; i < Columns; i++) off[k * Columns + i] = (byte)Math.Clamp(MathF.Round(Woods.Free((i + Left) * 2, (k + Back) * 2) * 20), 0, 240); });
         var trees = new Tree[Forest.Kinds][]; float[] flat = new float[TerrainTile.Stride * TerrainTile.Stride];
-        Parallel.For(0, Forest.Kinds, kind =>
+        Backstage.For(0, Forest.Kinds, kind =>
         {
             var found = new List<ScatterPoint>(); var places = Forest.Of(kind, 1, 1, kind < Forest.Boulders ? p => p with { Tint = Woods.Wear(kind, p) } : null);
             for (int z = Back / 16; z < (Back + Rows) / 16; z++) for (int x = Left / 16; x < (Left + Columns) / 16; x++) places.Collect(flat, new(x, z), 1, found);
