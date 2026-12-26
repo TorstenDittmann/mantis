@@ -64,18 +64,18 @@ internal sealed class Caught
             if (over > 0) want = tugs ? 1 : .22f; if (over > Warns + Tugs) { _turn = 0; _strain = 0; _slack = 100 + (int)(90 * SeededNoise.At((int)++_dice, 5, 0, 4470)); }
             if (tugs) { if (over == Warns + 1) w.Cue("splash", boat.To(Goes), .5f); if (pulls) { if (++_strain == 26) { In = MathF.Max(0, In - .34f); _strain = -40; w.Cue("wade", boat.To(Goes), .8f); w.Cue("rope", boat.To(Hands), .9f); w.Tell("It runs through your hands. Give way when it pulls.", 260); } } In = MathF.Max(0, In - .0008f); }
             else if (pulls) { float was = In; In = MathF.Min(1, In + 1f / (free ? 330 : 520)); if ((int)(was * 13) != (int)(In * 13)) { w.Cue("rope", boat.To(Hands), .35f); if ((int)(In * 13) % 3 == 0) w.Cue("wade", boat.To(Goes), .22f); } }
-            if (In >= 1) { _hand = 1; _turn = 0; if (free) Full(w, boat); else { w.Cue("wade", boat.To(Goes), .6f); w.Speak("Fingers. The cord goes round them, and round the wrist, and has grown in.", 420); } }
+            if (In >= 1) { _hand = 1; _turn = 0; if (free) Full(w, boat); else { w.Cue("wade", boat.To(Goes), .6f); w.Speak("Fingers. The cord has grown into them.", 420); } }
         }
         else { _hand++; if (free && _cut == 0 && _hand > 200) Loose(w, boat); }
         if (_cut > 0)
         {
-            _cut++; if (_cut is 190 or 224) w.Cue("knock", boat.To(Rail(0)), .35f); if (_cut == 235) w.Tell("Two knocks on the wood, the way one gives thanks at a table.", 330); if (_cut == Thanks - 60) w.Cue("wade", boat.To(Goes), .3f);
+            _cut++; if (_cut is 190 or 224) w.Cue("knock", boat.To(Rail(0)), .35f); if (_cut == 235) w.Tell("It knocks twice on the wood, as after a meal.", 330); if (_cut == Thanks - 60) w.Cue("wade", boat.To(Goes), .3f);
             if (_cut >= Thanks) Loose(w, boat);
         }
         _tug += (want - _tug) * (want > _tug ? .16f : .07f); if (_tug > .01f) { var down = off.Length() > .01f ? Vector3.Normalize(boat.To(Goes) - boat.To(Goes with { X = 0 })) : default; boat.Tugs(down * (.42f * _tug) - new Vector3(0, .40f * _tug * (pulls ? 1 : .55f), 0), boat.To(new(Side * .72f, .62f, Stands))); }
         return input with { MoveX = 0, MoveY = 0 };
     }
-    private void Full(ProjectGame w, Mine boat) { w.Cue("wade", boat.To(Goes), .7f); w.Facts["net.fish"] = "1"; w.Hunter.Health = 100; if (w.Dog.Lent == null) w.Cue("bell", w.Dog.Feet, .14f); w.Tell("Eleven fish, side by side, and every one with its head to the land. Nothing swims into a net like that. The dog gets the first.", 480); }
+    private void Full(ProjectGame w, Mine boat) { w.Cue("wade", boat.To(Goes), .7f); w.Facts["net.fish"] = "1"; w.Hunter.Health = 100; if (w.Dog.Lent == null) w.Cue("bell", w.Dog.Feet, .14f); w.Tell("Eleven fish, side by side, their heads to the land. The dog gets the first.", 480); }
     private Vector3 Rail(float lifts) { var edge = Boat.Line((HandZ + Boat.Half) / (2 * Boat.Half), 2); return new(Side * edge.X, edge.Y + lifts, HandZ); }
     private const float HandZ = -1.42f;
 
