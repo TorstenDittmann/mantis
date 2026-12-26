@@ -165,7 +165,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
             if (!told && _cargo.Loads.Any(l => l.Now == Cargo.State.Hands)) { told = true; w.Speak(Lines01.Load); }
             if (w.Tick == start + 60 * 11 && w.Find<Person>("lake") is { } lake) { lake.Act("stand"); lake.Face(() => w.Hero.Eye); }
             // Gedney runs along the edge to be where the player is, Lake stays.
-            if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
+            if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0 && !_cargo.Runs("gedney")) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
             if (strikes < 1 && passed == 0 && t > 26) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(Lines01.Orcas); w.Play("danger", .7f); fish.Strike(aim); } }
             // Then the orca goes, and the water between the floes turns dark from one side to the other, for as long as it takes. Nobody says a word.
