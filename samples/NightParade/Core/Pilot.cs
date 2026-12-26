@@ -87,6 +87,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("ape:rope") == true) { _pitch = Clamp((-.62 - game.Hunter.Pitch) * .2, -.05, .05); return game.Tick == 60 ? Press(Prone) : game.Tick is >= 100 and < 170 ? new(Held: Crouch, Pressed: game.Tick == 120 ? Fire : None, MoveY: 0) : default; }
         if (Show.Stage?.StartsWith("stems") == true) return game.Tick % 50 == 40 ? Press(Fire, game.Tick % 100 == 40 ? 1 : -1) : default;
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);

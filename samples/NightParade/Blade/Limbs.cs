@@ -81,7 +81,21 @@ internal sealed class Limbs
     public const int Layer = 1 << 9;
     /// <summary>It is in bare skin, which no coat hides, so it is drawn exactly where it is, with its wound.</summary>
     public bool Flesh;
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash", Passes = RenderPass.Color }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
+    /// <summary>How much moon runs along the edge, from 0 to 1, and where on it that is the strongest, from the guard to the point.</summary>
+    public (float Much, float Where) Moon;
+    private static readonly Mesh Line = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(1.5f, 2.1f, 3.0f)));
+    private void Gleam(Scene scene, in Matrix4x4 at)
+    {
+        if (Moon.Much < .02f || Inside) return; var rim = Kit.Rim; var all = new List<Instance>(rim.Length);
+        for (int i = 0; i + 1 < rim.Length; i++)
+        {
+            // Light cannot be made weaker here, so the line becomes thinner. A hair is always there, and one short bright place that runs when the blade turns.
+            float u = (i + .5f) / (rim.Length - 1), off = (u - Moon.Where) / .15f, thin = Moon.Much * (.00016f + .00100f * MathF.Exp(-off * off)); var d = rim[i + 1] - rim[i]; float l = d.Length();
+            all.Add(new(Matrix4x4.CreateScale(thin, l * 1.03f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((rim[i] + rim[i + 1]) / 2) * at, Vector4.One));
+        }
+        scene.Batches.Add(new(Line, [.. all]) { FirstPerson = true, Id = "gleam", Passes = RenderPass.Color });
+    }
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (near) Gleam(scene, at); if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash", Passes = RenderPass.Color }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.
