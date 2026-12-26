@@ -142,7 +142,7 @@ internal sealed class Lord : Foe
     {
         if (!Hostile) return 0; if (!Open && Ice != 0) { _w.Cue("ice-chip", at, 1); _w.Once("No blade goes through this ice.", 200); return .1f; }
         float cost = force * (part is Head_ or Chest or Belly ? .62f : .45f) * (Open ? 1 : .42f); if (Open) { cost = MathF.Min(cost, (Patient ? 20 : 11.5f) - _bled); _bled += MathF.Max(0, cost); } if (cost <= 0) return .1f; if (Ice != 0) cost = MathF.Min(cost, Health - 20); if (cost <= 0) return .1f;
-        Hurt[part] += cost; Health -= cost; _w.Cue("flesh", at, .7f); if (Health <= 0) Yields(); return MathF.Max(.1f, cost);
+        Hurt[part] += cost; Health -= cost; _w.Cue("armour-hit", at, 1); if (Health <= 0) Yields(); return MathF.Max(.1f, cost);
     }
 
     // ---------------------------------------------------------------- the body

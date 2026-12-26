@@ -482,6 +482,18 @@
   "text": "“And the soup is good, and nobody asked what it cost.”"
  },
  {
+  "id": "0b26bfb7",
+  "who": "?",
+  "says": "I was at home. I heard nothing at all.",
+  "text": "“I was at home,” says somebody. “I heard nothing at all.”"
+ },
+ {
+  "id": "b7b048f3",
+  "who": "?",
+  "says": "We were four. If I had not let go, we would be four.",
+  "text": "“We were four,” says somebody. “If I had not let go, we would be four.”"
+ },
+ {
   "id": "eb050a7b",
   "who": "oyuki",
   "says": "She made it for me when we were seventeen. She says that I have ruined it.",
@@ -1389,6 +1401,12 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "9a9243e0",
+  "who": "?",
+  "says": "You will come back. You have just thought of it.",
+  "text": "“You will come back. You have just thought of it.”"
+ },
+ {
   "id": "beb83c6b",
   "who": "satori",
   "says": "You will look up now.",
@@ -1504,6 +1522,12 @@
   "says": "The village made the bargain. A girl for a harvest. It only kept its side.",
   "text": "“The village made the bargain,” says the oldest bride. “A girl for a harvest. It only kept its side.”",
   "how": "calm, without blame, dry"
+ },
+ {
+  "id": "aedb9282",
+  "who": "-",
+  "says": "One guard for the orchard, one night. Payment in fruit.",
+  "text": "“One guard for the orchard, one night. Payment in fruit.” Nine lids like this one lie behind the hall."
  },
  {
   "id": "386050aa",
@@ -4677,6 +4701,24 @@
   "who": "kichi",
   "says": "Father stops before the end. I can count further.",
   "text": "“Father stops before the end,” says Kichi. “I can count further.”"
+ },
+ {
+  "id": "ec77738f",
+  "who": "jinbei",
+  "says": "There is light in the old hut every evening. Somebody should tell them what year it is.",
+  "text": "“There is light in the old hut every evening,” says Jinbei. “Somebody should tell them what year it is.”"
+ },
+ {
+  "id": "bac63cd8",
+  "who": "suma",
+  "says": "Sixty years. I was so small that I slept through it.",
+  "text": "“Sixty years,” says Granny Suma. “I was so small that I slept through it.”"
+ },
+ {
+  "id": "f1e8bb4b",
+  "who": "kichi",
+  "says": "The small lights are nearer. I have measured it with my thumb.",
+  "text": "“The small lights are nearer,” says Kichi. “I have measured it with my thumb.”"
  },
  {
   "id": "4b038879",
