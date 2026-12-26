@@ -728,6 +728,26 @@ if (args is ["road", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The road is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["visit"])
+{
+    // rounds.cs -- visit: the kappa on a dry road, that only asks. Each question answered, not answered, blocked from too early, and a bowed neck cut.
+    int bad = 0; foreach (string blow in MantisProject.Yokai.Kappa.Questions) foreach (string how in new[] { "right", "nothing", "far", "insult" })
+    {
+        var w = new ProjectGame { Staged = "at:2,-284,90@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 30; i++) w.StepCommand(default); var h = w.Hunter; var k = new MantisProject.Yokai.Kappa(w, 3); w.Foes.Add(k);
+        var stands = Ground.On(h.Feet + Exact.Scale(h.Ahead, 3.1f)); k.Visits(Ground.On(h.Feet + Exact.Scale(h.Ahead, 9)), stands); int asked = 0, bows = 0; bool cut = false; float least = 1; bool? first = null; string moods = ""; var was = k.Mood; int t = 0;
+        for (; t < 60 * 70 && !k.Left; t++)
+        {
+            if (h.Act == MantisProject.Blade.Act.Ready && k.Ask(blow)) asked++; if (k.Reply is { } r && first == null) first = r; if (k.Mood != was) { was = k.Mood; moods += " " + was; if (was == MantisProject.Yokai.KappaMood.Bow) bows++; } least = Math.Min(least, k.Motion.Full);
+            var to = k.Head - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); var c = new PlayerCommand(LookX: -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .3, -.12, .12), LookY: Math.Clamp((pitch - h.Pitch) * .3, -.12, .12));
+            // Whoever did nothing learns it the second time.
+            bool answers = how != "nothing" || asked > 1; int n = k.Ticks; if (how == "far" && asked == 1 && n is > 4 and < 60) c = c with { MoveY = -1 };
+            else if (answers) c = k.Mood switch { MantisProject.Yokai.KappaMood.Push when n is 24 => c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }, MantisProject.Yokai.KappaMood.Leap when n is 38 => c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }, MantisProject.Yokai.KappaMood.Swipe when n is >= 20 and < 33 => c with { Held = PlayerButtons.Aim }, MantisProject.Yokai.KappaMood.Reach when n is >= 33 and < 44 => c with { Held = PlayerButtons.Aim }, _ => c };
+            if (how == "insult" && !cut && k.Mood == MantisProject.Yokai.KappaMood.Bow && n > 60) { cut = true; k.Wound(MantisProject.Yokai.Kappa.Skull, 20, k.Head, "blade"); } w.StepCommand(c);
+        }
+        bool fine = k.Left && k.Health >= 60 && least < .15f && w.Falls == 0 && how switch { "right" => asked == 1 && w.Taken == 0, "nothing" => asked >= 2 && first == false, "insult" => bows == 2 && asked >= 2, _ => asked >= 1 }; if (!fine) bad++; Console.WriteLine($"{(fine ? "" : "WRONG ")}{blow} {how}: asked {asked}, first {first}, bows {bows}, damage {w.Taken:F0}, gone after {t / 60} s |{moods}{(fine ? "" : " " + k)}");
+    }
+    Console.WriteLine(bad == 0 ? "It asks, is answered and goes." : $"{bad} WRONG"); return bad;
+}
 if (args is ["wheel", ..])
 {
     // rounds.cs -- wheel [runs]: the burning wheel on the pass road.
@@ -1105,7 +1125,13 @@ if (args is ["stems"])
     // rounds.cs -- stems: how many young bamboos stand in each group, how far each is from a way, and that a blade cuts them and a saved game keeps it.
     foreach (var g in MantisProject.Blade.Stems.All.GroupBy(o => o.Seed / 40 % 100)) Console.WriteLine($"group {g.Key}: {g.Count()} at {g.First().Foot:0.0}, nearest to a way {g.Min(o => MantisProject.Island.Woods.Free(o.Foot.X, o.Foot.Z)):0.0}, high {g.Min(o => o.High):0.0} to {g.Max(o => o.High):0.0}");
     var w = new ProjectGame { Staged = "stems@17" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (int side in new[] { 1, -1, 1, -1 }) for (int i = 0; i < 50; i++) w.StepCommand(new(MoveX: side, MoveY: .4, Pressed: i == 0 ? PlayerButtons.Fire : 0));
-    int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); return gone > 0 ? 0 : 1;
+    int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); int through = 0;
+    foreach (double way in new[] { -1.0, 0 }) foreach (double down in new[] { -.4, -.6, -.8 }) foreach (bool low in new[] { false, true })
+    {
+        var d = new ProjectGame { Staged = "ape:rope" }; d.Reset(); d.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 30; i++) d.StepCommand(new(LookY: Math.Clamp((down - d.Hunter.Pitch) * .3, -.1, .1), Held: low ? PlayerButtons.Crouch : 0, Pressed: i == 25 ? PlayerButtons.Prone : 0)); int laid = d.Ropes.Count;
+        for (int i = 0; i < 40; i++) d.StepCommand(new(MoveY: i < 2 ? way : 0, Held: low ? PlayerButtons.Crouch : 0, Pressed: i == 0 ? PlayerButtons.Fire : 0)); if (d.Loose.Count > 0) through++; Console.WriteLine($"rope: {(way < 0 ? "from above" : "from the side")}, looking down {-down:0.0}, {(low ? "low" : "standing")}: laid {laid}, cut {d.Loose.Count}, the ape {d.Ape.Mood}");
+    }
+    return gone > 0 && through > 0 ? 0 : 1;
 }
 if (args is ["players", ..])
 {
@@ -1123,6 +1149,19 @@ if (args is ["asks", ..])
         string now = $"{g.Chapter} {g.Ape.Mood} {(g.Ape.Mood == MantisProject.Great.Mood.Attack ? g.Ape.Blow?.Name : "")} asked {g.Ape.Asked} | {g.Hunter.Act} {(g.Hunter.Round > 0 ? "ROUND" : "")} {(g.Hunter.SinceParry == 0 ? "PARRY" : "")} blows {g.Hunter.Blows.Count}";
         if (now != was) Console.WriteLine($"{g.Tick,5} {now} health {g.Ape.Health:0} you {g.Hunter.Health:0} far {Exact.Far(g.Ape.Feet, g.Hunter.Feet):0.00} at {g.Hunter.Feet:0.0} ape {g.Ape.Feet:0.0}"); was = now;
     }); return 0;
+}
+if (args is ["third", ..])
+{
+    // rounds.cs -- third: whoever falls for the third time in the den begins at the trick that threw him, with what he has already done to the ape.
+    int wrong = 0;
+    foreach (string trick in new[] { "slam", "grab", "hook" }) foreach (int before_ in new[] { 1, 2 }) foreach (float health in new[] { 240f, 120f })
+    {
+        var d = new ProjectGame { Staged = "ape:den" }; d.Reset(); d.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); d.Falls = before_; d.Ape.Health = health; d.Hunter.Health = 1; d.Hunter.Bitten(50, d.Ape.Feet, trick);
+        for (int i = 0; i < 172; i++) d.StepCommand(default); float kept = d.Ape.Health; string first = "none", came = d.Ape.Dark ? "in the dark" : "awake or asleep"; d.Hunter.Health = 100;
+        for (int i = 0; i < 1500 && first == "none"; i++) { d.StepCommand(new(MoveY: i < 90 ? 1 : 0, Held: PlayerButtons.Sprint, Pressed: i == 100 ? PlayerButtons.Fire : 0)); d.Hunter.Health = 100; if (d.Ape.Mood == MantisProject.Great.Mood.Attack && !d.Ape.Dark) first = d.Ape.Blow?.Name ?? "?"; }
+        bool good = before_ < 2 ? kept > health : kept == health && (health < 190 || first == trick); if (!good) wrong++; Console.WriteLine($"fall {d.Falls} by {trick} at {health}: goes on at {kept}, {came}, first blow {first}{(good ? "" : "   WRONG")}");
+    }
+    return wrong == 0 ? 0 : 1;
 }
 if (args is ["hour", ..])
 {

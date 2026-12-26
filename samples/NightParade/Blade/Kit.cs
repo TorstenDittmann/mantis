@@ -54,6 +54,16 @@ internal static class Kit
         int step = Math.Clamp((int)MathF.Round(seen * 50), Least, Most); if (Ends.TryGetValue(step, out var known)) return known; float end = step / 50f;
         return Ends[step] = [.. Katana.Select(k => k.Name != "steel" ? k : (k.Name, new Mesh([.. k.Mesh.Vertices.Select(v => v.Position.Y <= end ? v : v with { Position = v.Position with { Y = end } })], k.Mesh.Indices) { Shading = k.Mesh.Shading }))];
     }
+    /// <summary>The line of the edge from the guard to the point, taken from the steel as it is drawn.</summary>
+    public static Vector3[] Rim => _rim ??= Rims();
+    private static Vector3[]? _rim;
+    private static Vector3[] Rims()
+    {
+        var all = Katana.First(k => k.Name == "steel").Mesh.Vertices.Select(v => v.Position).ToList(); float low = all.Min(p => p.Y), high = all.Max(p => p.Y); const int Many = 26; var rim = new List<Vector3>();
+        for (int i = 0; i <= Many; i++) { float y = low + (high - low) * (.12f + .87f * i / Many), wide = (high - low) / Many * .75f; var near = all.Where(p => MathF.Abs(p.Y - y) < wide).ToList(); if (near.Count > 0) { var e = near.MaxBy(p => p.Z); rim.Add(new(e.X, y, e.Z + .0004f)); } }
+        return [.. rim];
+    }
+
     /// <summary>The wound around a blade that is seen as far as this: wet lips drawn up along both sides of it, and blood on the steel. It begins inside the body, so it closes with the skin wherever that lies.</summary>
     public static Mesh Gash(float seen)
     {
