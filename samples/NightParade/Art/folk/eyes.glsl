@@ -41,7 +41,9 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 color = mix(iris, white, smoothstep(.465, .505, r));
     color = mix(vec3(.004), color, smoothstep(.150, .172, r));
     // The lids and lashes throw their shade on the ball. The upper one comes down with the blink.
-    float x = w.x * side * 12.1, top = mix(3.4 - .032 * x * x, -4.2, i.instance.z), low = -4.9 + .024 * x * x;
+    // Green and blue say how far these lids stand open, as Who.Open and Who.Under, by half.
+    vec2 wide = i.color.g > .97 ? vec2(0.) : i.color.gb * 2. - 1.;
+    float x = w.x * side * 12.1, bow = max(0., 1. - x * x / 169.), top = mix(3.4 - .032 * x * x + wide.x * 3.4 * bow, -4.2, i.instance.z), low = -4.9 + .024 * x * x - wide.y * 4.8 * bow;
     float shade = smoothstep(-.2, 3.4, top - w.y * 12.1) * smoothstep(-.6, 1.5, w.y * 12.1 - low) * smoothstep(13.4, 9.4, abs(x));
     // The upper lid is thick, and its shadow lies on the ball as far down as the upper edge of the pupil.
     float lidded = smoothstep(4.6, .6, top - w.y * 12.1) * smoothstep(-6., 1., w.y * 12.1);

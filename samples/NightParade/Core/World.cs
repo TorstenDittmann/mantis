@@ -81,7 +81,7 @@ public sealed partial class ProjectGame
     private void Wander()
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
-        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Split('@')[0].Split(":new") is [_, var newest]) (Fresh, FreshTicks) = (newest is ['-', .. var id] ? id : "mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
         Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Thaw.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
@@ -156,6 +156,8 @@ public sealed partial class ProjectGame
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
             if (_story.Current is { } wait && !wait()) return;
+            // What a story waits for can also end it, for example when somebody walks away in the middle.
+            if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
             if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
