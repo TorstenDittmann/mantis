@@ -112,6 +112,8 @@ internal sealed class Bout
     {
         foreach (int s in (int[])[-1, 1]) Cane.Draw(canvas, Matrix4x4.CreateScale(s, 1, 1) * boat, copy: s + 1, moves: true);
         for (int k = 0; k < Taken; k++) Pier.Whole.Draw(canvas, Matrix4x4.CreateRotationZ(MathF.PI / 2 + .1f * k) * Matrix4x4.CreateRotationY(.9f * k) * Matrix4x4.CreateTranslation(-.18f + .11f * (k % 4), .33f + .02f * k, 1.0f + .10f * (k % 3)) * boat, copy: 40 + k, moves: true);
+        // The lantern hangs low here, and the water throws its light back up at the hands.
+        canvas.Lights.Add(LocalLight.Point(Vector3.Transform(Skiff.Pegs(Peg) - new Vector3(0, .75f, 0), boat), new Vector3(1, .60f, .28f) * .13f, 3.2f, false) with { Falloff = 1.3f });
         if (Comes < 0 || Over) return; var hers = Child(canvas.Blend, canvas.Time) * boat; Skiff.Shell.Draw(canvas, hers, moves: true, copy: 1); if (Hers > .02f) Lend.Water(canvas, hers, .05f + .50f * Hers);
         var ahead = Unit(Vector3.TransformNormal(new(0, 0, -1), hers)); People.Draw(canvas, new("nami/boat", Vector3.Transform(new(0, .36f, -.55f), hers), ahead, Look: Vector3.Transform(new(0, .7f, -6), hers), Sits: true)); var lamp = Vector3.Transform(new(.30f, .95f, 1.0f), hers);
         Shed.Paper.Draw(canvas, Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color, light: Homestead.Glow(canvas)); canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .56f, .24f) * .16f, 5, false) with { Scatter = .2f, Falloff = 1.4f });
