@@ -22,6 +22,7 @@ internal sealed class Grave
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     internal enum Does { Home, Kneels, Turns, Goes }
     public const int Long = 1500;
+    public bool Sits => _sat >= 0;
     private bool _laid; private int _sat = -1; private Vector3 _stood; private long _rose = -99999;
     public Does Now { get; private set; } public Vector3 Feet { get; private set; } private Vector3 _before, _ahead; private int _since; private float _gone; private string _says = ""; private int _saysAt;
 

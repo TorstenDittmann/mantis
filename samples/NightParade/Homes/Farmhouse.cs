@@ -138,15 +138,17 @@ internal static partial class Farmhouse
     public static readonly Vector3[] Vents = [new(-4.7f, 6.9f, 0), new(4.7f, 6.9f, 0)];
 
     /// <summary>A frame with paper on it. X and y are its lower left corner, z how far out it stands.</summary>
-    internal static void Paper(Maker m, Bay b, float x, float y, float wide, float high, float z, int across, int down, float board, int seed)
+    internal static void Paper(Maker m, Bay b, float x, float y, float wide, float high, float z, int across, int down, float board, int seed, int only = 0)
     {
         if (Glowing is { } lit) { float low = Max(board, .03f); lit.Sheet(Looks.Lit, (u, v) => b.On(x + .032f + u * (wide - .064f), y + low + v * (high - .045f - low), z - .0045f), 5, 6, b.Out, (u, v) => new(u * wide, v * high), (u, v) => { float d = (u - .5f) * (u - .5f) * 1.6f + (v - .25f) * (v - .25f) * 1.4f, near = Exp(-Pow((b.On(x, 0).X - Fire.X) / 4.2f, 2)); return new(new Vector3(1, .92f, .84f) * (.25f + .85f * near) * (.35f + .7f * Exp(-d * 2.6f)), 1); }); return; }
         Vector3 On(float u, float v, float o = 0) => b.On(x + u, y + v, z + o); var wood = new Vector3(.80f, .68f, .56f) * (.8f + .3f * Maker.Dice(seed, 3)); const float s = .032f, t = .028f;
-        foreach (float u in (float[])[s / 2, wide - s / 2]) m.Timber(Looks.Hinoki, On(u, 0), On(u, high), s, t, b.Along, wood, .0008f);
-        foreach (float v in (float[])[.028f, high - .022f]) m.Timber(Looks.Hinoki, On(s, v), On(wide - s, v), .05f, t * .96f, Vector3.UnitY, wood, .0008f);
-        if (board > 0) { m.Timber(Looks.Hinoki, On(s, board), On(wide - s, board), .034f, t * .96f, Vector3.UnitY, wood, .0008f); m.Timber(Looks.Hinoki, On(wide / 2, .05f), On(wide / 2, board - .015f), wide - s * 2, .008f, b.Along, wood * .85f, .0006f); }
-        float foot = Max(board, .03f), rise = high - .045f - foot; for (int i = 1; i <= across; i++) { float u = s + (wide - 2 * s) * i / (across + 1); m.Timber(Looks.Hinoki, On(u, foot, .004f), On(u, high - .045f, .004f), .0125f, .017f, b.Along, wood, .0004f); }
-        for (int i = 1; i <= down; i++) { float v = foot + rise * i / (down + 1); m.Timber(Looks.Hinoki, On(s, v, .006f), On(wide - s, v, .006f), .0125f, .015f, Vector3.UnitY, wood, .0004f); }
+        // Only 1 is the wood without the paper, 2 the paper without the wood.
+        if (only != 2) foreach (float u in (float[])[s / 2, wide - s / 2]) m.Timber(Looks.Hinoki, On(u, 0), On(u, high), s, t, b.Along, wood, .0008f);
+        if (only != 2) foreach (float v in (float[])[.028f, high - .022f]) m.Timber(Looks.Hinoki, On(s, v), On(wide - s, v), .05f, t * .96f, Vector3.UnitY, wood, .0008f);
+        if (board > 0 && only != 2) { m.Timber(Looks.Hinoki, On(s, board), On(wide - s, board), .034f, t * .96f, Vector3.UnitY, wood, .0008f); m.Timber(Looks.Hinoki, On(wide / 2, .05f), On(wide / 2, board - .015f), wide - s * 2, .008f, b.Along, wood * .85f, .0006f); }
+        float foot = Max(board, .03f), rise = high - .045f - foot; if (only != 2) for (int i = 1; i <= across; i++) { float u = s + (wide - 2 * s) * i / (across + 1); m.Timber(Looks.Hinoki, On(u, foot, .004f), On(u, high - .045f, .004f), .0125f, .017f, b.Along, wood, .0004f); }
+        if (only != 2) for (int i = 1; i <= down; i++) { float v = foot + rise * i / (down + 1); m.Timber(Looks.Hinoki, On(s, v, .006f), On(wide - s, v, .006f), .0125f, .015f, Vector3.UnitY, wood, .0004f); }
+        if (only == 1) return;
         // One sheet for each row, a little loose between the bars, and here and there a hole that a finger has made or a patch in the shape of a leaf.
         int hole = Maker.Dice(seed, 11) > .55f ? (int)(Maker.Dice(seed, 12) * (across + 1) * (down + 1)) : -1, cells = across + 1; float cw = (wide - 2 * s) / cells, ch = rise / (down + 1); int fine = 7;
         m.Sheet(Looks.Paper, (u, v) => { float pu = u * cells % 1, pv = v * (down + 1) % 1; return On(s + u * (wide - 2 * s), foot + v * rise, -.006f - .0022f * Sin(PI * pu) * Sin(PI * pv) * Maker.Dice((int)(u * cells) * 7 + (int)(v * (down + 1)) + seed, 13)); }, cells * fine, (down + 1) * fine, -b.Out, (u, v) => new(u * wide + seed * .37f, v * rise + seed * .21f), (u, v) => new(Vector3.One * (1 - .10f * Maker.Dice((int)(v * (down + 1) * .999f) + seed * 3, 14)), 1), null,
