@@ -43,6 +43,10 @@ public sealed partial class ProjectGame
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
         ("own:roof@13@own.roof=5", false, [20]),
+        ("morning:helm:mat@21.5", false, [20]),
+        ("morning:helm:both@8", false, [20]),
+        ("morning:broom:both@8", false, [20]),
+        ("morning:pail:both@8", false, [20]),
         ("at:-359.4,-292.5,-68@19.5@lantern.side=open", false, [20]),
         ("own:alcove@20@own.alcove=6,own.hearth=lit,own.roof=12,own.wood=in,own.post=in,hunt.ape=settled,own.has.ape=1", false, [40]),
         ("own:offer@11", false, [20]),
