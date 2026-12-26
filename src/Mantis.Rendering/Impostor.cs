@@ -21,6 +21,11 @@ public sealed record ImpostorOptions
     /// </summary>
     public Vector3 Sway { get; init; }
     /// <summary>
+    /// How much lighter the strongest gust of <see cref="Scene.Wind"/> makes the card, and a lull darker, from 0 to 1. A wave
+    /// then crosses a far wood where leaves turn their pale side. A vertex function does the same up close with windGust.
+    /// </summary>
+    public float Gleam { get; init; }
+    /// <summary>
     /// Lets the card follow <see cref="Scene.Season"/> like seasonLeaf does with the mesh. Null keeps the summer. See
     /// docs/seasons.md.
     /// </summary>
@@ -115,7 +120,7 @@ public sealed partial class Impostor
     // Coarser levels would mix neighboring views.
     internal int Levels => BitOperations.Log2((uint)Math.Min(TileWidth, TileHeight)) - 2;
     internal ImpostorUniforms Uniforms => new(new(Center, Radius), new(Half, Options.Columns, Options.Rows, Options.Elevation),
-        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, 0),
+        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, Options.Gleam),
         Options.Season is { } season ? new(season.Autumn, Layers) : default);
 
     /// <summary>
@@ -134,6 +139,7 @@ public sealed partial class Impostor
         var sway = options.Sway;
         if (!float.IsFinite(sway.X + sway.Y + sway.Z) || sway.X != 0 && !(sway.Y > 0 && sway.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite sway with a positive height.");
+        if (!(options.Gleam is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(options), "Expected a gleam from 0 to 1.");
         if (options.Season is { Autumn: var autumn } && !(float.IsFinite(autumn.X + autumn.Y + autumn.Z) && autumn.X >= 0 && autumn.Y >= 0 && autumn.Z >= 0))
             throw new ArgumentOutOfRangeException(nameof(options), "Expected a finite autumn color without negative parts.");
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);

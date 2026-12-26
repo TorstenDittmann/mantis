@@ -12,7 +12,7 @@ export async function run({ modes }) {
     const results = {};
     for (const mode of modes) {
         results[mode] = [];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 21; i++) {
             const report = JSON.parse(Mantis.Probe.Program.Render(mode, i));
             report.png = await renderer.png();
             results[mode].push(report);

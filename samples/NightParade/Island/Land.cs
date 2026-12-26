@@ -38,7 +38,7 @@ internal sealed class Land
     /// <summary>Call it last, because water lets one see what is behind it.</summary>
     public void Pour(Canvas canvas, ProjectGame w) 
     {
-        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => { Coast.Skiff.Of(w).Pour(canvas, sea); Coast.Mine.Of(w).Pour(canvas, sea); }, rings => { if (Coast.Mine.Of(w).Aboard) Coast.Mine.Of(w).Wakes(rings); else Hounds.Shoal.Stir(w, rings); }, Coast.Tides.Level(w));
+        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Mine.Of(w).Aboard || Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 860 ? Coast.Tides.Swell(canvas.Eye) : null, sea => { Coast.Skiff.Of(w).Pour(canvas, sea); Coast.Mine.Of(w).Pour(canvas, sea); }, rings => { if (Coast.Mine.Of(w).Aboard) Coast.Mine.Of(w).Wakes(rings); else Hounds.Shoal.Stir(w, rings); }, Coast.Tides.Level(w));
         Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w), look => Blade.SwimShape.Below(w, look)); Blade.Marsh.Pour(canvas, w.Tick); Yokai.WetPool.Pour(canvas, w); Hounds.Whale.Over(w, canvas);
     }
 
@@ -96,7 +96,7 @@ internal sealed class Land
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
         int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         // Leaves move with the wind, and their motion is written where their depth is, so that nothing is drawn twice for it.
-        scene.Wind ??= WindField.Steady(new(3, 1.5f), .7f, canvas.Time);
+        scene.Wind ??= WindField.Steady(new(4.2f, 2.1f), .9f, canvas.Time, gustSize: 30);
         scene.Details ??= _details; scene.LodPixelError = 1.5f;
         _details.Wait = whole;
         _woods.Append(scene, 1280, 720, jump && !whole);
