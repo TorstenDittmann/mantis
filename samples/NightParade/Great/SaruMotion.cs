@@ -58,11 +58,11 @@ internal class RobedMotion(Physique body, float sleevePiece, float hemPiece, Fun
             // A skirt hangs from a bent back as from a straight one. Only on all fours it lies over the back.
             if (!sleeve) way = Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(next - root), Grain.Smooth(0, .35f, Vector3.Transform(Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(_body.Bind[bone].Turn)), Now[bone].Rotation).Y)));
             _at[first] = _was[first] = On(bone, root);
-            for (int k = 1; k < Points; k++) { int i = first + k; var go = (_at[i] - _was[i]) * .955f; _was[i] = _at[i]; _at[i] += go + new Vector3(0, -.00115f, 0) + Blown * (k * .4f); }
+            for (int k = 1; k < Points; k++) { int i = first + k; var go = (_at[i] - _was[i]) * (c < B.SleeveChains ? .975f : .955f); _was[i] = _at[i]; _at[i] += go + new Vector3(0, c < B.SleeveChains ? -.00095f : -.00115f, 0) + Blown * (k * .4f); }
             for (int turn = 0; turn < 4; turn++) for (int k = 1; k < Points; k++)
             {
                 int i = first + k; var from = _at[i - 1]; var to = _at[i] - from; to = to.LengthSquared() < 1e-10f ? way : Vector3.Normalize(to);
-                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .62f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .785f + along * (.62f * Sign(a)); } // The cut of the sleeve holds it only while it hangs. Turned over, it falls by its weight.
+                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .80f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .60f + along * (.80f * Sign(a)); } // The cut of the sleeve holds it only while it hangs. Turned over, it falls by its weight.
                     to = Vector3.Normalize(to + way * (.05f * Math.Clamp(.15f - way.Y, 0, 1))); }
                 else to = Vector3.Normalize(to + way * (.035f / k));
                 var at = from + to * piece; if (!sleeve) { var out_ = Vector3.Normalize(around(B.Round(c - B.SleeveChains))); for (int s = 0; s < 2; s++) { at = Over(at, Now[S.Thigh + s].Translation, Now[S.Shin + s].Translation, out_, thigh); at = Over(at, Now[S.Shin + s].Translation, Now[S.Foot + s].Translation, out_, shin); } }
