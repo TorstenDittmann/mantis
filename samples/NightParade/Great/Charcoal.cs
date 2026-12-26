@@ -146,6 +146,6 @@ internal static class Charcoal
         if (far < 45) Drips(canvas);
         // The fire has melted the snow around it, and no flake reaches it. What keeps them off hangs so high that nobody sees its shadow.
         canvas.Scene.Batches.Add(new(Warm, [new(Matrix4x4.CreateTranslation(Fire + new Vector3(.08f, 9, .28f)), Vector4.One)]) { Passes = RenderPass.Shadow, Layers = 4 });
-        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.66f * glow * (1 + 3 * Clamp((far - 40) / 50, 0, 1))), far < 45 ? 9 : 14) with { Scatter = .4f, Shadows = far < 45 });
+        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.66f * glow * (1 + 3 * Math.Clamp((far - 40) / 50, 0, 1))), far < 45 ? 9 : 14) with { Scatter = .4f, Shadows = far < 45 });
     }
 }
