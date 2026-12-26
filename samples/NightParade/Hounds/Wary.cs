@@ -59,7 +59,7 @@ internal sealed partial class Wary
         Look(w); Choir.Tick(w, this); if (w.Hour < _hour - 12) _day += 24; _hour = w.Hour; if (w.Chapter != Chapter.Free) return; var me = w.Hunter.Feet;
         if (w.Tick % 20 == 0) foreach (var g in Grounds.Value)
         {
-            float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
+            float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Crows) Crow.Ahead(); else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
             if (far > 170 || far < 45 && !Any || _bands.Any(b => b.Home == g) || !Any && _gone.TryGetValue(g, out float when) && _day + _hour < when + 3) continue;
             // By day, and not where somebody has begun a story.
             if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
