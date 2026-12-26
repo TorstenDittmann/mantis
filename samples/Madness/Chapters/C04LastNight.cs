@@ -55,7 +55,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(Gale.Nightfall(w.Coming, .8f), 1.5f); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); CampGround.Of(w).Break(); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; w.Be(rope);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(29.2f, 0, -1.6f), new(28.2f, 0, 6.2f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); var walker = (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))); var light = Kennel.Of(w).Lies; var rope = new StormRope(way) { Light = light }; yield return w.Veil(); w.Be(rope);
         // The walls were built all over the camp. Now everybody but Moulton is in the tents, and he is back with the dogs.
         w.Beings.RemoveAll(b => b.Id is "carroll" or "atwood"); if (w.Find<Person>("moulton") is { } back) back.Put(w.Level.On(28, 8), 2);
         // Moulton stands at the end of it with his lamp. One more gust, the thickest of all. Something goes past between him and the light, and then only the light is there.
@@ -91,11 +91,11 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         // It comes in past the lamp. Once it was hit, or he has left the tent, it plays with him in the storm.
         yield return () => { LastTraces.Watch(w); if (!body.Fight.Duel && (Outside() || body.Life < 5)) body.Fight.Duel = true; return !body.Foe || body.Fight.Beaten || w.Needs.Life <= 0 || ++alone > 60 * 45; }; if (w.Needs.Life > 0) yield return w.After(3);
         // Then all of them want the lamps out. When the last one is dark it is over, and so it is when he lies in the snow.
-        var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToList<Being>(); foreach (OldOne one in kin) one.Attack(4); if (body.Foe && !body.Dead && !body.Fight.Beaten) { body.Fight.Duel = false; kin.Add(body); } w.Aim("Keep the lamps burning");
+        var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToList<Being>(); foreach (OldOne one in kin) one.Attack(4); if (body.Foe && !body.Dead && !body.Fight.Beaten) { body.Fight.Duel = false; kin.Add(body); } w.Aim("Keep the lamps burning"); w.Mark(Siege.Marks);
         Beacon Lit(TentPlan tent, float round, Action<World> dark, Action<World> light) => new(tent.Name, w.Level.On(tent.At.X, tent.At.Z), round, dark, light); void Dark(string tent, string sheet) { camp.Out.Add(tent); camp.Set(sheet, CampGround.Cloth.Torn); }
         var siege = new Siege(kin, [Lit(TentPlan.Lab, 3.4f, _ => camp.Glow = 0, _ => camp.Glow = 1), Lit(TentPlan.Mess, 4.2f, _ => Dark("mess", "mess-a1"), _ => camp.Out.Remove("mess")), Lit(TentPlan.Wireless, 2.3f, _ => Dark("wireless", "wireless-a0"), _ => camp.Out.Remove("wireless"))]); w.Fray.Glows.Add(w.Level.On(Plan.Wireless.X, Plan.Wireless.Z)); yield return () => { LastTraces.Watch(w); return siege.Tick(w); }; LastTraces.Fell(w);
         foreach (var one in w.Beings.OfType<OldOne>().ToArray()) one.Foe = false; w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
         // At first it was on the table and they held the lamp.
-        w.Blow(w.Coming with { Deep = .95f, Dark = 0, Snow = 0, Drift = 0 }, .5f); w.Be(new OnTable()); yield return () => w.Role is Look;
+        yield return w.Veil(); w.Blow(w.Coming with { Deep = .95f, Dark = 0, Snow = 0, Drift = 0 }, 0); w.Be(new OnTable()); yield return () => w.Role is Look;
     }
 }

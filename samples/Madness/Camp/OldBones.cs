@@ -13,6 +13,7 @@ internal sealed class OldBones
     private readonly List<Piece> _pieces = []; private Vector3 _from = new(9999), _looks; private readonly Dictionary<(Kind, int), Instance[]> _shown = [];
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]> Meshes = Stock.Passing(new System.Collections.Concurrent.ConcurrentDictionary<Kind, Mesh[]>());
     public int Count => _pieces.Count;
+    public void Clear() { _pieces.Clear(); _shown.Clear(); _from = new(9999); }
 
     /// <summary>Lay one down. The size is its longest side in metres.</summary>
     public OldBones Lay(Kind kind, Vector3 at, Quaternion turn, float size, float pale = .7f, float dust = .3f)

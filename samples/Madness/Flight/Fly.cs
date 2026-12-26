@@ -178,7 +178,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         if (plane.Knock > .8f) world.Say("touch", plane.At, Vector3.UnitY, plane.Knock / 5, "plane"); if (Yours) { Scrape(world, ground); Crash(world, ground); }
         if (!plane.Grounded && plane.Over > 6) _flew = true; bool stands = plane.Grounded && Exact.Length(plane.Velocity) < 1.6f; _still = stands && _flew ? _still + 1 : 0; float far = Flat(plane.At, _route[^1]);
         bool there = _lands ? _still > 40 && (Share > .9f || far < 900) || !Yours && Share >= .999f && plane.Over < 40 : plane.At.Y > _route[^1].Y - Low && (Share > .5f && far < Near || Share >= .999f);
-        if (there && !_over) { _over = true; Landed = _lands; if (Stays) return; var hero = world.Hero; hero.Feet = _route[^1]; hero.Yaw = plane.Heading; hero.Roll = 0; world.Be(new Walk(), cut: true); }
+        if (there && !_over) { _over = true; Landed = _lands; if (Stays) return; world.Veil(() => { if (!ReferenceEquals(world.Role, this)) return; var hero = world.Hero; hero.Feet = _route[^1]; hero.Yaw = plane.Heading; hero.Roll = 0; world.Be(new Walk(), cut: true); }); }
     }
     private readonly float[] _bent = [0, 0];
     /// <summary>The left ski is bent from an earlier landing.</summary>
@@ -375,6 +375,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     }
 
     private bool Glances(World world) => Yours && Mirror.Beckons && Grab <= 0 && Rubs <= 0 && world.Talk.Now == null;
+    // What has not been photographed yet, or else the next turn of the way.
+    public override IEnumerable<Vector3> Marks(World world) => Sights.Length > 0 ? Sights.Where((_, i) => i >= Plates.Length || Plates[i] <= .3f).Select(s => s.At) : _over || Plane == null ? [] : [Point(_along + 900)];
     public override PlayerCommand Guide(World world)
     {
         // Look where it goes, or at the other man while he speaks.

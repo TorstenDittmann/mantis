@@ -19,7 +19,7 @@ internal static class Thrift
     private sealed class Nets { public readonly List<Net> All = []; }
     private sealed record Joint(int[] Same, bool[] Edge, bool[] Border, float[] Loose);
     private sealed class Herd { public int Seen; public Vector4[]? Data; public object? Of; public (Instance[] At, Vector4[]? Data)[]? Groups; }
-    private static readonly ConditionalWeakTable<object, Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new();
+    private static readonly ConditionalWeakTable<object, Nets> Known = new(); private static readonly ConditionalWeakTable<Instance[], Herd> Herds = new(); private static HashSet<Instance[]> _met = [], _before = [];
     private static readonly List<Batch> Out = []; private static readonly List<(Vector3 At, float Range)> Lamps = []; private static bool _waits; private static object? _busy; private static readonly Stopwatch Clock = new();
     /// <summary>Is the game behind its curtain, where nobody minds waiting?</summary>
     public static bool Curtain { get; set; }
@@ -29,7 +29,7 @@ internal static class Thrift
         private Task<T>? _task; private IEnumerator<T?>? _steps;
         public T? Look()
         {
-            if (!Work.Alone) { _task ??= Task.Run(() => { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); }); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
+            if (!Work.Alone) { T Make() { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); } _task ??= _waits ? Task.Run(Make) : Work.Later(Make); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
             if (_busy != null && _busy != this && !_waits) return null; _busy = this; _steps ??= steps.GetEnumerator();
             while (_waits || Clock.ElapsedMilliseconds < 3) if (_steps.MoveNext() && _steps.Current is { } made) { _busy = null; return made; }
             return null;
@@ -45,7 +45,7 @@ internal static class Thrift
         if (Off) { Kept.Clear(); return; } _waits = waits || Curtain; Clock.Restart(); Out.Clear(); long used = GC.GetAllocatedBytesForCurrentThread();
         Lamps.Clear(); foreach (ref readonly var lamp in scene.LocalLights.AsSpan()) if (lamp.Shadows) Lamps.Add((lamp.Position, lamp.Range));
         _picture++; foreach (ref readonly var given in CollectionsMarshal.AsSpan(scene.Batches)) { var batch = Rests(given); if (!Fits(batch)) Out.Add(batch); else if (Parted(batch) is { } groups) foreach (var (at, data) in groups) One(batch with { Instances = at, Data = data }, eye, pixel); else One(batch, eye, pixel); }
-        scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
+        scene.Batches.Clear(); scene.Batches.AddRange(Out); Out.Clear(); Kept.Clear(); (_met, _before) = (_before, _met); _met.Clear(); Took = Clock.Elapsed.TotalMilliseconds; Used = GC.GetAllocatedBytesForCurrentThread() - used;
     }
     /// <summary>How long the last picture took here, in milliseconds.</summary>
     public static double Took { get; private set; }
@@ -87,7 +87,9 @@ internal static class Thrift
     private static (Instance[] At, Vector4[]? Data)[]? Parted(in Batch batch)
     {
         if (batch.Instances.Length < 2 || batch.Bounds != null || (long)batch.Mesh.IndexCount / 3 * batch.Instances.Length < Whole) return null;
-        var herd = Herds.GetOrCreateValue(batch.Instances); if (herd.Of != null && herd.Of != batch.Mesh.VertexIdentity || herd.Seen > 0 && herd.Data != batch.Data) return null;
+        // An entry costs the collector time until the next large collection. An array that only one picture has gets none.
+        if (!Herds.TryGetValue(batch.Instances, out var herd)) { if (!_waits && !_before.Contains(batch.Instances)) { _met.Add(batch.Instances); return null; } Herds.Add(batch.Instances, herd = new() { Seen = _waits ? 0 : 1, Of = batch.Mesh.VertexIdentity, Data = batch.Data }); }
+        if (herd.Of != null && herd.Of != batch.Mesh.VertexIdentity || herd.Seen > 0 && herd.Data != batch.Data) return null;
         (herd.Of, herd.Data) = (batch.Mesh.VertexIdentity, batch.Data); if (herd.Seen++ == 0 && !_waits) return null;
         herd.Groups ??= Neighbours(batch.Instances, batch.Data, batch.Mesh.IndexCount / 3f); return herd.Groups.Length == 1 ? null : herd.Groups;
     }

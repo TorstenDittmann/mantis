@@ -120,11 +120,11 @@ public sealed partial class GameSession
         settings.Validate();
         _rewind = settings;
         int count = settings.Ticks + settings.Interval;
-        long bytes = (long)count * (_party != null ? Unsafe.SizeOf<PartyCommand>() : _commands != null ? Unsafe.SizeOf<PlayerCommand>() : Unsafe.SizeOf<GameInput>());
+        long bytes = (long)count * (_byParty ? Unsafe.SizeOf<PartyCommand>() : _byCommand ? Unsafe.SizeOf<PlayerCommand>() : Unsafe.SizeOf<GameInput>());
         if (bytes <= settings.MaxBytes)
         {
-            if (_party != null) _keptParty = new PartyCommand[count];
-            else if (_commands != null) _keptCommands = new PlayerCommand[count];
+            if (_byParty) _keptParty = new PartyCommand[count];
+            else if (_byCommand) _keptCommands = new PlayerCommand[count];
             else _keptInputs = new GameInput[count];
             _rewindBytes = bytes;
             Keep(game);
@@ -215,12 +215,12 @@ public sealed partial class GameSession
     private bool RunAgain()
     {
         int tick = Game.Tick + 1;
-        if (_party != null)
+        if (_byParty)
         {
             var party = _keptParty[tick % _keptParty.Length];
             return Run(party.One, GameInput.None, party);
         }
-        return _commands != null ? Run(_keptCommands[tick % _keptCommands.Length], GameInput.None, default)
+        return _byCommand ? Run(_keptCommands[tick % _keptCommands.Length], GameInput.None, default)
             : Run(default, _keptInputs[tick % _keptInputs.Length], default);
     }
 
