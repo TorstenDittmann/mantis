@@ -70,7 +70,7 @@ static class Oven
         const int A = 36, B = 18; var at = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var ix = new List<int>(); var paint = new List<Vector4>();
         foreach (float s in (float[])[1, -1])
         {
-            int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, 1, 1, 1)); }
+            int start = at.Count; for (int j = 0; j <= B; j++) for (int i = 0; i <= A; i++) { float off = 1.75f * j / B, a = Tau * i / A; var w = new Vector3(Sin(off) * Cos(a), Sin(off) * Sin(a), Cos(off)); at.Add((Head.Eye with { X = Head.Eye.X * s } + w * Head.Ball) / 1000 + lift); n.Add(w); uv.Add(new(w.X * .5f + .5f, w.Y * .5f + .5f)); paint.Add(new(s > 0 ? 1 : 0, Math.Clamp(Who.Is.Open * .5f, 0, .95f), Math.Clamp(Who.Is.Under * .5f, 0, .95f), 1)); }
             for (int j = 0; j < B; j++) for (int i = 0; i < A; i++) { int q = start + j * (A + 1) + i; ix.AddRange([q, q + A + 1, q + 1, q + 1, q + A + 1, q + A + 2]); }
         }
         var part = new Part("eyes", new() { At = [.. at], Normal = [.. n], Uv = [.. uv], Index = [.. ix] }) { Paint = [.. paint] }; return part.On(bone);
