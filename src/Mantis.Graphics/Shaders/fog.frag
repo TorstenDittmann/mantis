@@ -542,11 +542,12 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
 // wind, so turning the camera does not move them. A layer stops at the camera depth and under
 // shelters. Clearing is the fog's transmittance over limit units and pixelAngle the width of a pixel
 // at one unit. Water lets the picture through, so streaks only add light, while flakes cover it.
+// Deep rain has few short clear streaks before the eye and many faint ones behind them, in curtains that the wind drives by.
 // Returns the light of the flakes and their coverage. Glow gets the light of the streaks.
 vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 tile, bool clouds,
                    float clearing, float limit, float pixelAngle, out vec3 glow) {
     glow = vec3(0.);
-    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = WEATHER_DRAWN.z, varied = WEATHER_DRAWN.w;
+    float rain = WEATHER_DRAWN.x, snow = WEATHER_DRAWN.y, heavy = min(fract(WEATHER_DRAWN.z) * 1.001, 1.), deep = floor(WEATHER_DRAWN.z) / 16., varied = WEATHER_DRAWN.w;
     float flat2 = dot(ray.xz, ray.xz);
     if (rain + snow <= 0. || flat2 < 1e-4) return vec4(0.);
     float flatLength = sqrt(flat2);
@@ -570,22 +571,25 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 l, ivec2 til
         // around the cylinder so that the sheet has no seam.
         if (rain > 0.) {
             const float fall = 9., height = 1.2;
-            float streak = .5 + .55 * heavy;
-            float around = floor(2. * pi * radius / ((.09 + .02 * radius) / (1. + .8 * heavy)));
+            float off = float(layer) / 5.;
+            float streak = mix(.5 + .55 * heavy, mix(.24, .85, off), deep);
+            float around = floor(2. * pi * radius / ((.09 + mix(.02, .014, deep) * radius) / (1. + .8 * heavy)));
             float width = 2. * pi * radius / around;
             float x = (u + lean / fall) / width;
             float column = mod(floor(x), around);
             float y = (p.y + fall * time) / height + hash21(vec2(column, seed + 5.3));
             vec2 cell = vec2(column, floor(y)) + seed;
-            if (hash21(cell) < rain) {
+            float curtain = .5 + .28 * sin(2. * angle + .5 * time + seed) + .22 * sin(5. * angle - .8 * time + 2. * seed);
+            if (hash21(cell) < rain * mix(1., mix(.55, .5 + .8 * curtain, smoothstep(0., .6, off)), deep)) {
                 // A streak never gets narrower than the pixels can show. It fades by as much instead.
-                float real = (.0015 + .0005 * radius) * (1. + .5 * heavy);
+                float real = mix((.0015 + .0005 * radius) * (1. + .5 * heavy), .0017 + .0006 * radius, deep);
                 float drawn = min(max(real, pixelAngle * t), .2 * width);
                 float across = abs(fract(x) - .2 - .6 * hash21(cell + 3.1)) * width / drawn;
-                float along = (fract(y) - hash21(cell + 7.7) * (1. - streak / height)) * height / streak;
+                float long_ = streak * mix(1., .6 + .8 * hash21(cell + 5.9), deep);
+                float along = (fract(y) - hash21(cell + 7.7) * (1. - long_ / height)) * height / long_;
                 float a = max(1. - across, 0.) * clamp(5. * along * (1. - along), 0., 1.) * min(real / drawn, 1.);
                 // Sheets fade out before a surface behind them, so they leave no line on the ground.
-                a *= STREAK * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t)
+                a *= STREAK * mix(1., mix(2.4, .85, sqrt(off)), deep) * (.5 + hash21(cell + 11.9)) * smoothstep(0., .1 * radius, dist - t)
                     * smoothstep(.1, .4, abs(1. - turn / fall));
                 if (a > 0. && airCover(p, 0) <= .5)
                     glow += a * seen * dropLight(p, t, ray, l, time, tile, clouds, .6);

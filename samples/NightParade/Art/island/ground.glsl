@@ -82,7 +82,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));
     if (steep > 0.) {
         vec3 w = abs(i.normal); w.y *= .4; w /= w.x + w.y + w.z; vec4 r = texture(rock, p.zy / 3.4) * w.x + texture(rock, p.xz / 3.4) * w.y + texture(rock, p.xy / 3.4) * w.z; r.rgb *= vec3(.80, .72, .60) * mix(.55, 1.2, cloud(vec2(p.x + p.z, p.y * .35) * .35)) * mix(vec3(1.), vec3(.36, .39, .42), ash);
-        steep = clamp(steep + (r.a - high) * steep * (1. - steep) * 3., 0., 1.); s.baseColor = mix(s.baseColor, mix(r.rgb, b.rgb * .8, smoothstep(.45, .7, fine * .6 + (1. - r.a) * .5)), steep); high = mix(high, r.a, steep);
+        float melt = molten(p); if (melt > 0.) { vec4 v = lava(p, r.a, away); r.rgb = mix(r.rgb, v.rgb, melt); s.normal = normalize(s.normal + vec3(0., melt * steep * v.w, 0.)); }
+        steep = clamp(steep + (r.a - high) * steep * (1. - steep) * 3., 0., 1.); s.baseColor = mix(s.baseColor, mix(r.rgb, b.rgb * .8, smoothstep(.45, .7, fine * .6 + (1. - r.a) * .5) * (1. - .85 * melt)), steep); high = mix(high, r.a, steep);
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
