@@ -1062,7 +1062,13 @@ if (args is ["stems"])
     // rounds.cs -- stems: how many young bamboos stand in each group, how far each is from a way, and that a blade cuts them and a saved game keeps it.
     foreach (var g in MantisProject.Blade.Stems.All.GroupBy(o => o.Seed / 40 % 100)) Console.WriteLine($"group {g.Key}: {g.Count()} at {g.First().Foot:0.0}, nearest to a way {g.Min(o => MantisProject.Island.Woods.Free(o.Foot.X, o.Foot.Z)):0.0}, high {g.Min(o => o.High):0.0} to {g.Max(o => o.High):0.0}");
     var w = new ProjectGame { Staged = "stems@17" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (int side in new[] { 1, -1, 1, -1 }) for (int i = 0; i < 50; i++) w.StepCommand(new(MoveX: side, MoveY: .4, Pressed: i == 0 ? PlayerButtons.Fire : 0));
-    int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); return gone > 0 ? 0 : 1;
+    int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); int through = 0;
+    foreach (double way in new[] { -1.0, 0 }) foreach (double down in new[] { -.4, -.6, -.8 }) foreach (bool low in new[] { false, true })
+    {
+        var d = new ProjectGame { Staged = "ape:rope" }; d.Reset(); d.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 30; i++) d.StepCommand(new(LookY: Math.Clamp((down - d.Hunter.Pitch) * .3, -.1, .1), Held: low ? PlayerButtons.Crouch : 0, Pressed: i == 25 ? PlayerButtons.Prone : 0)); int laid = d.Ropes.Count;
+        for (int i = 0; i < 40; i++) d.StepCommand(new(MoveY: i < 2 ? way : 0, Held: low ? PlayerButtons.Crouch : 0, Pressed: i == 0 ? PlayerButtons.Fire : 0)); if (d.Loose.Count > 0) through++; Console.WriteLine($"rope: {(way < 0 ? "from above" : "from the side")}, looking down {-down:0.0}, {(low ? "low" : "standing")}: laid {laid}, cut {d.Loose.Count}, the ape {d.Ape.Mood}");
+    }
+    return gone > 0 && through > 0 ? 0 : 1;
 }
 if (args is ["players", ..])
 {
@@ -1080,6 +1086,19 @@ if (args is ["asks", ..])
         string now = $"{g.Chapter} {g.Ape.Mood} {(g.Ape.Mood == MantisProject.Great.Mood.Attack ? g.Ape.Blow?.Name : "")} asked {g.Ape.Asked} | {g.Hunter.Act} {(g.Hunter.Round > 0 ? "ROUND" : "")} {(g.Hunter.SinceParry == 0 ? "PARRY" : "")} blows {g.Hunter.Blows.Count}";
         if (now != was) Console.WriteLine($"{g.Tick,5} {now} health {g.Ape.Health:0} you {g.Hunter.Health:0} far {Exact.Far(g.Ape.Feet, g.Hunter.Feet):0.00} at {g.Hunter.Feet:0.0} ape {g.Ape.Feet:0.0}"); was = now;
     }); return 0;
+}
+if (args is ["third", ..])
+{
+    // rounds.cs -- third: whoever falls for the third time in the den begins at the trick that threw him, with what he has already done to the ape.
+    int wrong = 0;
+    foreach (string trick in new[] { "slam", "grab", "hook" }) foreach (int before_ in new[] { 1, 2 }) foreach (float health in new[] { 240f, 120f })
+    {
+        var d = new ProjectGame { Staged = "ape:den" }; d.Reset(); d.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); d.Falls = before_; d.Ape.Health = health; d.Hunter.Health = 1; d.Hunter.Bitten(50, d.Ape.Feet, trick);
+        for (int i = 0; i < 172; i++) d.StepCommand(default); float kept = d.Ape.Health; string first = "none", came = d.Ape.Dark ? "in the dark" : "awake or asleep"; d.Hunter.Health = 100;
+        for (int i = 0; i < 1500 && first == "none"; i++) { d.StepCommand(new(MoveY: i < 90 ? 1 : 0, Held: PlayerButtons.Sprint, Pressed: i == 100 ? PlayerButtons.Fire : 0)); d.Hunter.Health = 100; if (d.Ape.Mood == MantisProject.Great.Mood.Attack && !d.Ape.Dark) first = d.Ape.Blow?.Name ?? "?"; }
+        bool good = before_ < 2 ? kept > health : kept == health && (health < 190 || first == trick); if (!good) wrong++; Console.WriteLine($"fall {d.Falls} by {trick} at {health}: goes on at {kept}, {came}, first blow {first}{(good ? "" : "   WRONG")}");
+    }
+    return wrong == 0 ? 0 : 1;
 }
 if (args is ["hour", ..])
 {

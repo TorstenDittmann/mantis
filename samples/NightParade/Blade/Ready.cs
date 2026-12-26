@@ -11,7 +11,7 @@ internal static class Ready
     {
         _ = Kit.Katana; _ = Kit.Scabbard; _ = Kit.Arm; yield return 0;
         for (int i = Kit.Least; i <= Kit.Most; i++) { Kit.Sunk(i / 50f); Kit.Gash(i / 50f); }
-        yield return 1; Arms.Grips(); BowShape.Make(); Haul.Make(); Hook.Make(); yield return 2; RankShape.Make(); WheelShape.Make(); yield return 2; Relics.Make(); yield return 2; _ = Tufts.Meshes.Count(); _ = Stems.Meshes.Count(); yield return 2; _ = Stems.All.Length; yield return 2;
+        yield return 1; Arms.Grips(); BowShape.Make(); Haul.Make(); Hook.Make(); yield return 2; RankShape.Make(); WheelShape.Make(); yield return 2; Relics.Make(); yield return 2; _ = Tufts.Meshes.Count(); _ = Stems.Meshes.Count(); BellRope.Make(); yield return 2; _ = Stems.All.Length; yield return 2;
         foreach (string name in Tale.Written.Names) { CharmShape.Both(name); yield return 3; }
     }
 
