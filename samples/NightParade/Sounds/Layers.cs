@@ -238,6 +238,14 @@ internal static class Layers
         On("armour-hit", new Layer("plates_hit", 1, 3, 50) { Vary = .04f, Priority = 5, Parts = .8f }, new Layer("cut_weight", .8f, 3, 40) { Dry = true, Close = true, Priority = 4, Hush = .5f }, new Layer("ice_chip", .5f, 2.4f, 26) { After = .14f, Vary = .1f });
         On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
+        // She moves only while nobody sees her. The beat stops, that is her turn, and from there on one has only these steps.
+        On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 });
+        On("sap-stops", new Layer("sap_stops", 1) { Close = true, Priority = 5, Hush = .8f }); On("sap-beats", new Layer("sap_beats", 1) { Close = true, Priority = 5 });
+        // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
+        On("ladle-dips", new Layer("ladle_dips", .55f, 1.8f, 26) { Vary = .06f }); On("ladle-pours", new Layer("ladle_pours", 1, 2.4f, 40) { Vary = .05f, Priority = 4, Clear = true }); On("hands-pour", new Layer("hands_pour", .8f, 1.8f, 30) { Vary = .06f, Priority = 3 });
+        On("ladle-wrested", new Layer("ladle_wrested", 1, 3, 40) { Vary = .04f, Priority = 5, Hush = .4f }); On("hand-slips", new Layer("hand_slips", 1, 2.4f, 36) { Vary = .05f, Priority = 4 }); On("water-stirs", new Layer("hand_slips", .9f, 5, 60) { Pitch = .72f, Vary = .05f, Priority = 4, Clear = true });
+        On("bail-fills", new Layer("bail_fills", .7f) { Close = true, Vary = .05f }); On("bail-throws", new Layer("bail_throws", .8f, 2.4f, 30) { Vary = .05f }); On("hull-creaks", new Layer("hull_creaks", .8f, 2, 24) { Vary = .08f }); On("oars", new Layer("oars", 1, 5, 90) { Vary = .05f, Priority = 4, Clear = true });
+        On("rail-under", new Layer("rail_under", 1, 2, 30) { Priority = 5, Vary = .04f }); On("boat-sinks", new Layer("boat_sinks", 1) { Close = true, Priority = 5, Hush = 1 }); On("boat-rises", new Layer("boat_rises", 1, 5, 80) { Priority = 5, Clear = true });
         // The end of his winter: everything that has hung in the castle comes down at once.
         On("icefall", new Layer("icefall", 1, 12, 160) { Priority = 5, Clear = true, Hush = .8f }, new Layer("sub", .7f, 8, 60) { After = .62f, Dry = true, Priority = 4 });
         // The court of the castle: one takes things out of a moment that has stood still.
