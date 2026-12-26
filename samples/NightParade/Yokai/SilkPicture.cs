@@ -136,7 +136,7 @@ internal sealed class SilkPicture
         var pot = Reels + new Vector3(-.62f, .13f, .05f); float runs = Sin(_phase * .23f); var fingers = new Vector3(.60f - .035f * runs, F + .30f, SilkHouse.Screen + .455f); var top = Reels + new Vector3(.02f + .05f * runs, .53f, .02f); _lines.Clear(); for (int i = 0; i < 3; i++) Between(canvas, Silk.To(pot + new Vector3(.03f * (i - 1), 0, .02f * i)), Silk.To(fingers), .0007f); Between(canvas, Silk.To(fingers), Silk.To(top), .0010f); Flush(canvas, "silk-runs");
         var at = Silk.To(pot); Puffs.Clear(); for (int i = 0; i < 12; i++) { float age = (canvas.Time * .55f + Maker.Dice(i, 4350)) % 1, a = Maker.Dice(i, 4351) * Tau; Puffs.Add(new Puff(at + new Vector3(Cos(a) * .07f * (1 + age) + .05f * age * Sin(canvas.Time * .7f), .05f + .50f * age, Sin(a) * .07f * (1 + age)), .035f + .13f * age, new(.86f, .84f, .80f), .13f * Clay.Smooth(0, .2f, age) * Clay.Smooth(1, .35f, age), Maker.Dice(i, 4352), 0, .3f + .6f * age, canvas.Time - age, .2f)); } Puffs.Draw(canvas.Scene);
     }
-    private static readonly PuffField Puffs = new(24, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f });
+    private static readonly PuffField Puffs = new(24, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 });
 
     // ---------------------------------------------------------------- threads
 

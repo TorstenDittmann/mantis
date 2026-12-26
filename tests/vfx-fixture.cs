@@ -108,9 +108,9 @@ internal static partial class Program
             lights.AddRange(set.Lights());
             alive += set.Stats().Particles;
         }
-        void Field(Puff puff)
+        void Field(Puff puff, float strokes = 0)
         {
-            var field = new PuffField(4, new PuffStyle { Erosion = 0 });
+            var field = new PuffField(4, new PuffStyle { Erosion = 0, Strokes = strokes });
             field.Add(puff);
             field.Draw(scene);
             alive++;
@@ -132,6 +132,7 @@ internal static partial class Program
                     }
                 break;
             case "rim": Field(new Puff(new(0, 1.35f, 0), 2, new(.5f, .05f, .05f), 1, time / 6)); break;
+            case "painted": Field(new Puff(new(0, 1.35f, 0), 2, new(.5f, .05f, .05f), 1, time / 6), 1); break;
             case "wide": Field(new Puff(new(0, 1.35f, 0), 3, new(.5f, .05f, .05f), 1, .4f, Height: 1)); break;
             case "tall": Field(new Puff(new(0, 1.35f, 0), .8f, new(.5f, .05f, .05f), 1, .4f, Height: 2.4f)); break;
             case "haze": Loose(Haze, 1, new(-1.6f, 0, 0)); Loose(Haze, 2, new(1.6f, 0, 0)); break;

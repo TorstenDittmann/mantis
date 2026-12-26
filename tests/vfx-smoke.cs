@@ -7,6 +7,7 @@
 //   blast      burns, then cools to dark smoke
 //   placed     the same ball as "behind", placed by the game in a PuffField, looks the same
 //   rim        a dense ball fades out at its outline, also where the noise is strong
+//   painted    the same ball with strokes ends in an edge: fewer of its pixels are half clear
 //   wide, tall a puff with a height of its own spans that height and its width
 //   the rest   shows against both halves
 // Desktop and browser frames must agree. Unit tests cover seeks (VisualEffectTests) and impacts-smoke covers replays.
@@ -25,7 +26,7 @@ const string Quality = "review";
     ("haze", 3, true), ("blast", 1.12, false), ("blast", 1.9, true), ("blast", 3.6, true), ("sparks", 1.1, true), ("sparks", 1.1, false),
     ("dust", 1.8, true), ("motes", 3, true),
     ("placed", 2, true), ("rim", 1, true), ("rim", 2, true), ("rim", 3, true), ("rim", 4, true), ("rim", 5, true), ("rim", 6, true),
-    ("wide", 2, true), ("tall", 2, true)
+    ("painted", 2, true), ("painted", 5, true), ("wide", 2, true), ("tall", 2, true)
 ];
 // Views without an effect, for the comparisons.
 (string Kind, bool Day)[] empty = [("none", true), ("none", false), ("behind", true), ("through", true), ("before", true)];
@@ -133,6 +134,29 @@ void Judge(Rgb[] frames, string host)
             }
         Console.WriteLine($"{host} ball {time}: {worst} levels at the outline, {middle} in the middle");
         Holds(worst < 40 && middle > 80, "the ball fades out at its outline");
+    }
+
+    // Painted gas has an edge. Of the pixels that the ball reaches, few are only half covered.
+    double Soft(string kind, double time)
+    {
+        Rgb ball = Shot(kind, time, true), bare = Empty(kind, true);
+        int reached = 0, half = 0;
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                // The wall is far brighter than the ball in green, so green tells how much of the wall is left.
+                var (a, b) = (ball.Pixel(x, y), bare.Pixel(x, y));
+                if (b.G < 120 || b.G - a.G < 12) continue;
+                reached++;
+                if (b.G - a.G < b.G * .5) half++;
+            }
+        return half / Math.Max(1.0, reached);
+    }
+    foreach (int time in (int[])[2, 5])
+    {
+        double plain = Soft("rim", time), painted = Soft("painted", time);
+        Console.WriteLine($"{host} painted ball {time}: {painted:0.00} of its pixels half clear against {plain:0.00}");
+        Holds(painted < .6 * plain, "a painted ball has an edge");
     }
 
     // 46.4 pixels span one unit in the middle of the view. The noise eats into the outline.

@@ -35,7 +35,7 @@ internal static class Frost
     /// <summary>On the turntable, to be painted for the scroll: she holds what is warm.</summary>
     public static void Shows() => Show.Add("guest", c => { var at = new Vector3(0, 1.22f, .30f); Folk.People.Draw(c, new("yuki", default, Vector3.UnitZ, at, Bow: .14f, Still: 1, Holds: true, Barefoot: true, Takes: at, Took: 1)); Stone.Draw(c, Matrix4x4.CreateTranslation(at - new Vector3(0, .045f, .045f))); });
 
-    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f });
+    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 });
     private static readonly Vector3 White = new(.74f, .79f, .86f);
 
     public static void Draw(ProjectGame w, Canvas canvas, ColdWater.Now n)
