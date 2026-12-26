@@ -59,6 +59,8 @@ public sealed partial class ProjectGame
         ("tanuki:both@19", false, [20]),
         ("count:room@20", false, [20]),
         ("count:plays@20", false, [20]),
+        ("underdam:given@20.5", false, [20]),
+        ("underdam:way:given@12", false, [30]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
         ("place:terraces@9", false, [20]),

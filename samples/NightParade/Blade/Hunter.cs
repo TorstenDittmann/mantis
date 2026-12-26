@@ -349,7 +349,7 @@ internal sealed partial class Hunter(ProjectGame game)
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f); if (Sunk > 0) Noise = MathF.Min(Noise, 1 - .4f * Sunk);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; if (Wet > .3f) game.Cue("wade", Feet, Crouched ? .4f : 1); else game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
-        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, Eye < .95f && Rose < 9999 ? .08f : .2f);
+        Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall - 2.6f * Sliding, Eye < 1.35f && Rose < 9999 && !Crouched ? .09f : .2f);
         if (Deck != null) return; if (old.Y - Feet.Y > .9f && Act != Act.Thrown) { Drop(old, Unit(Flat(by))); return; }
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
         if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
