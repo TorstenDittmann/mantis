@@ -14,7 +14,7 @@ internal sealed class TanukiSight(int seed = 0)
     public void Tick(Vector3 feet, float yaw, FoxAct act, int ticks, Vector3? watch = null, float dark = 0, float slope = 0) => Motion.Tick(feet / Size, yaw, act, ticks, watch / Size, dark, slope);
 
     private static readonly Hounds.Stock Models = new(Levels.Length, Model);
-    private static SkinnedModel Model(int level) => DogCoat.Grow(CatSight.Painted(Paint, Kept.Load("tanuki-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, TanukiBody.Frame);
+    private static SkinnedModel Model(int level) => DogCoat.Grow(CatSight.Painted(Paint, Kept.Load("tanuki-" + Levels[level].Name)), DogLook.Skin, TanukiBody.Frame);
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
     public static bool Ready() => Models.Ready();
     public static IEnumerable<Action> Parts() { for (int i = 0; i < Levels.Length; i++) { int level = i; yield return () => Models.Model(level); } }
@@ -31,7 +31,7 @@ internal sealed class TanukiSight(int seed = 0)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 5 ? 0 : 1, false); Add(2, true);
+        if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 3.2f ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));
