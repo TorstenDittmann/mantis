@@ -20,7 +20,7 @@ internal static class Own
     public const int Price = 30;
     private static readonly Vector2 Block = new(-3.62f, Z + .62f); private static readonly Vector3 Bed = new(-X + .40f, F + .5f, .98f), StepAt = new(.34f, .24f, Z + Out + .24f);
 
-    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1, Mends, Laid = -999, Pulled = -999, Comes = -1, Soak = -1, Den = -1, Does = -999, Planes = -999, Hones = -999, Rang = -999, Heard = -1, Said, SaidAt = 999; public string Guest = "", Says = ""; public float Hour = float.NaN; public string Who = ""; public Vector3 From, Stood; public float Walked; public bool Down; public float Tilt = float.NaN; }
+    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1, Mends, Laid = -999, Pulled = -999, Comes = -1, Soak = -1, Den = -1, Does = -999, Planes = -999, Hones = -999, Rang = -999, Heard = -1, Unheard = -1, Said, SaidAt = 999; public string Guest = "", Says = ""; public float Hour = float.NaN; public string Who = ""; public Vector3 From, Stood; public float Walked; public bool Down; public float Tilt = float.NaN; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
@@ -72,6 +72,7 @@ internal static class Own
         // The nights are counted from the stroke on, wherever one sleeps. Straw goes grey by them, and seed comes up.
         if (Yours(w)) { if (!float.IsNaN(n.Hour) && w.Hour < n.Hour - 6) w.Facts["own.days"] = (Days(w) + 1).ToString(); n.Hour = w.Hour; if (far is > 60 and < 9999 && w.Fact("own.torn") == "" && Door(w) == 0 && w.Tick % 60 == 0) w.Facts["own.torn"] = "1"; }
         // Somebody throws a stone on the roof, and it rolls down over the straw. That is the answer to the bell.
+        if (n.Unheard > 0 && --n.Unheard == 0) w.Tell("You wait for the stone. Nobody throws one.", 300);
         if (n.Heard > 0) { n.Heard--; var ridge = On(new(-.4f, OwnRoof.Head.Y + 1.0f, .5f)); if (n.Heard == 90) { w.Cue("stone", ridge, .9f); w.Cue("thud", ridge, .5f); } if (n.Heard is 70 or 58) w.Cue("straw", ridge, .4f); if (n.Heard == 40) { w.Cue("stone-lands", On(new(.6f, .1f, Z + 1.4f)), .6f); w.Tell("Something has thrown a stone on your roof. It has heard you.", 280); } }
         if (w.Fact("own.straw") == "paid" && far > 120) w.Facts["own.straw"] = "there"; Hosts(w, n, far); if (far > 160) return;
         Climb(w, n); Sleeps(w, n); Soaks(w, n); Beds(w, n, far); Passes(w, n, far); n.Since = Math.Min(n.Since + (n.Up < 0 ? 1 : 0), 9999);
@@ -238,7 +239,7 @@ internal static class Own
     internal static readonly Lazy<Vector3> Hoops = new(() => Ground.On(Momiji.Forge.On(-1.75f, 0, 2.95f))), Cotton = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 22); return Ground.On(at + outward * .20f + new Vector3(-outward.Z, 0, outward.X) * 1.35f); });
     private static void Rings(ProjectGame w, Vector3 at)
     {
-        var n = Of(w); n.Rang = w.Tick; w.Cue("bell", at, .8f); if (w.Friends == 0 || w.Helped == 0 || w.Fact("own.rung") != "" && Days(w) - Number(w, "own.rung") < 3) return;
+        var n = Of(w); n.Rang = w.Tick; w.Cue("bell", at, .8f); if (Tale.Quiet.Here(w)) { if (w.Friends > 0) n.Unheard = 300; return; } if (w.Friends == 0 || w.Helped == 0 || w.Fact("own.rung") != "" && Days(w) - Number(w, "own.rung") < 3) return;
         w.Helped = 0; w.Facts["own.rung"] = Days(w).ToString(); n.Heard = 260;
     }
     private static void Bathes(ProjectGame w, Vector3 at)

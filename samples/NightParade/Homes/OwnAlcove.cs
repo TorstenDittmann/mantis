@@ -107,8 +107,8 @@ internal static class OwnAlcove
     private static readonly House Rolled = Thing("rolled", m => { m.Tube(Looks.Sheet, [new(0, .018f, -.055f), new(0, .018f, .055f)], _ => .0165f, new(.92f, .84f, .68f), 20, null, 0, true); m.Tube(Looks.Black, [new(0, .018f, -.070f), new(0, .018f, .070f)], _ => .007f, null, 12, null, 0, true); m.Lash(Looks.Brush, new(0, .018f, 0), Vector3.UnitZ, .017f, .0016f, 5, false); }),
         Gone = Thing("gone", m => m.Sheet(Looks.Dark, (u, v) => { float a = u * Tau, r = v * (.044f + .006f * Sin(a * 3)); return new(Cos(a) * r, .0010f, Sin(a) * r * .8f); }, 30, 2, Vector3.UnitY, (u, v) => new(u, v)));
     public static House[] Pieces => [.. Shut, Post, Found, Dust, Dish, Lick, Cloth, Rolled, Gone, .. Hangs, .. Kept.Select(k => k.Thing)];
-    /// <summary>The next thing that lies before the door, or none: only from those one has let go in peace, and one in each night.</summary>
-    public static string? Next(ProjectGame w) => Kept.Select(k => k.Hunt).FirstOrDefault(h => w.Fact("hunt." + h) == "settled" && (h != "roots" || w.Fact("roots.grave") == "closed") && w.Fact("own.has." + h) == "");
+    /// <summary>The next thing that lies before the door, or none: only from those one has let go in peace, and one in each night. After the dark ending nobody comes any more.</summary>
+    public static string? Next(ProjectGame w) => Tale.Quiet.Here(w) ? null : Kept.Select(k => k.Hunt).FirstOrDefault(h => w.Fact("hunt." + h) == "settled" && (h != "roots" || w.Fact("roots.grave") == "closed") && w.Fact("own.has." + h) == "");
     public static void Lies(Canvas canvas, string hunt, Matrix4x4 at) => Kept.FirstOrDefault(k => k.Hunt == hunt).Thing?.Draw(canvas, Matrix4x4.CreateScale(Large) * at, RenderPass.Color);
     public static Vector3 Bell => Peg(0) + new Vector3(0, -.22f, .02f);
     public static void Draw(Canvas canvas, ProjectGame w, Matrix4x4 here, float swing = 0)

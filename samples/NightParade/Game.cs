@@ -200,7 +200,7 @@ public sealed partial class ProjectGame : MenuGame
 
     internal void Fallen()
     {
-        if (Friends > 0 && Helped == 0)
+        if (Friends > 0 && Helped == 0 && !Tale.Quiet.Here(this))
         {
             // Somebody up there owes you.
             Helped = 1; Hunter.Health = 55; Hunter.Act = Act.Reel; Hunter.Ticks = 0;
