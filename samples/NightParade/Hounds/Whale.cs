@@ -23,6 +23,9 @@ internal sealed class Whale
         public float Sea = Isle.Sea; public float Up = -3.4f, UpBefore = -3.4f, Beat, BeatBefore, Force = .5f, Pitch, PitchBefore, Flesh, FleshBefore; public int Next; public long Blew = -10000;
         public readonly (long Tick, Vector3 At, Vector3 Ahead)[] Breaths = new (long, Vector3, Vector3)[3]; private int _breath;
         public void Keep() { (Before, AheadBefore, UpBefore, BeatBefore, PitchBefore, FleshBefore) = (At, Ahead, Up, Beat, Pitch, Flesh); }
+        /// <summary>The last places she went through, five in a second, how fast, and how close under the water: that is where the sea burns by night.</summary>
+        public readonly (long Tick, Vector3 At, Vector3 Ahead, float Stirs)[] Wake = new (long, Vector3, Vector3, float)[44];
+        public void Stir(long tick) { if (tick % 12 == 0) Wake[tick / 12 % Wake.Length] = (tick, At, Ahead, Math.Clamp(.30f + Far(At, Before) * 60 * .22f, 0, 1.4f) * Math.Clamp((Up + 4.6f) / 3.2f, .40f, 1)); }
         public void Swim(Vector3 to, float pace, float turns)
         {
             Ahead = Turn(Ahead, Unit(Flat(to - At)), turns); At += Scale(Ahead, pace / 60); Beat += (.10f + pace * .085f) / 60; Force += (Math.Clamp(.16f + pace * .15f, 0, 1) - Force) * .02f;
@@ -101,6 +104,7 @@ internal sealed class Whale
                 if (Far(Mother.At, Out[Mother.Next]) < 7 && ++Mother.Next == Out.Length) { To(Does.Far); Paired = true; Mother.Next = 2; break; }
                 Mother.Swim(Out[Mother.Next], MathF.Min(2.3f, .2f + Ticks * .006f), .007f); Beside_(MathF.Min(1, Ticks / 400f)); Swell(w, 4); break;
         }
+        Mother.Stir(w.Tick); if (Paired || Now is Does.Meets or Does.Leaves) Calf.Stir(w.Tick);
         if (Now is Does.Far && end == "" && --_call <= 0) { _call = 60 * 38 + (int)(w.Tick % 500); w.Cue("whale-call", Mother.At with { Y = Mother.Sea }, .8f); }
     }
     private void Leave(int seconds) { To(Does.Goes); Rests = 60 * seconds; }
@@ -155,6 +159,24 @@ internal sealed class Whale
 
     // ---------------------------------------------------------------- the picture
 
+    private static readonly Mesh Spark = Solid.Sphere(1, 6, 2).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(.10f, .62f, 1.05f)));
+    /// <summary>By night the sea burns blue where something large goes through it. So one sees which way she turns before one sees her.</summary>
+    private static void Burns(ProjectGame w, Canvas canvas, Beast b, float size)
+    {
+        float dark = MathF.Max(Easing.Smooth((w.Hour - 18.2f) / 1.4f), Easing.Smooth((5.4f - w.Hour) / 1.2f)); if (dark <= .02f) return; var at = canvas.Between(b.Before, b.At) with { Y = b.Sea }; var all = new List<Instance>(); float stirs = 0, more = 1 + .9f * Easing.Smooth((Vector3.Distance(canvas.Eye, at) - 25) / 45);
+        foreach (var (tick, on, ahead, force) in b.Wake)
+        {
+            float since = (w.Tick - tick + canvas.Blend) / 60; if (tick == 0 || since is < 0 or > 8.6f) continue; if (since < .4f) stirs = MathF.Max(stirs, force); var side = Right(ahead); int row = (int)(tick / 12 % 9973);
+            for (int k = 0; k < 6; k++)
+            {
+                // Two arms that open behind her, and between them what is still turning from the beat of the tail.
+                float own = SeededNoise.At(row, k + 60), life = since / (4.6f + 4 * own); if (life >= 1) continue; float off = k < 4 ? (k % 2 * 2 - 1) * (1.15f + .42f * since + .5f * own) : (own - .5f) * 1.6f, wide = size * more * dark * force * MathF.Min(1, since * 1.6f + .2f) * MathF.Pow(1 - life, .7f) * (.75f + .35f * MathF.Sin(canvas.Time * (2 + 3 * own) + own * 40));
+                var p = on + Scale(side, off * size) - Scale(ahead, (own * 1.6f + 1.2f - (k < 4 ? 3.6f : -2.4f)) * size); all.Add(new(Matrix4x4.CreateScale((.05f + .07f * own) * wide, .012f, (.26f + .55f * own) * wide) * Matrix4x4.CreateRotationY(MathF.Atan2(-ahead.X, -ahead.Z) + (k < 4 ? (k % 2 * 2 - 1) * -.22f : own - .5f)) * Matrix4x4.CreateTranslation(p with { Y = b.Sea + .045f }), Vector4.One));
+            }
+        }
+        if (all.Count == 0) return; canvas.Scene.Batches.Add(new(Spark, [.. all]) { Id = size < 1 ? "calf-fire" : "whale-fire", Passes = RenderPass.Color });
+        if (stirs > 0 && Vector3.Distance(canvas.Eye, at) < 90) canvas.Lights.Add(LocalLight.Point(at + new Vector3(0, 1.9f * size, 0), new Vector3(.16f, .62f, 1) * (.9f * size * dark * stirs), 13 * size) with { Scatter = .15f });
+    }
     private static readonly PuffField Mist = new(192, new() { Erosion = .9f, Translucency = .85f, Billows = 2.2f });
     /// <summary>Two streams side by side that go up like a fan, stand for a moment, and drift away with the wind.</summary>
     private static void Breathes(ProjectGame w, Canvas canvas, Beast b, float size)
@@ -175,7 +197,7 @@ internal sealed class Whale
     /// <summary>What is above the water: call it after the water has been drawn.</summary>
     public static void Over(ProjectGame w, Canvas canvas)
     {
-        float rain = Math.Clamp(Skies.Air.Over(w, Beside).Rain * 1.6f, .30f, 1); Mist.Clear(); if (Vector3.Distance(canvas.Eye, Bay) < 430 && Games.TryGetValue(w, out var n) && n._here) { Breathes(w, canvas, n.Mother, 1); Breathes(w, canvas, n.Calf, .38f); }
+        float rain = Math.Clamp(Skies.Air.Over(w, Beside).Rain * 1.6f, .30f, 1); Mist.Clear(); if (Vector3.Distance(canvas.Eye, Bay) < 430 && Games.TryGetValue(w, out var n) && n._here) { Breathes(w, canvas, n.Mother, 1); Breathes(w, canvas, n.Calf, .38f); Burns(w, canvas, n.Mother, 1); Burns(w, canvas, n.Calf, .42f); }
         Each(w, canvas, (b, at, beat, flesh, id) => WhaleBody.Rain(canvas.Scene, canvas.Eye, at, beat, b.Force, 0, flesh, id, rain)); Mist.Draw(canvas.Scene);
     }
     private static void Each(ProjectGame w, Canvas canvas, Action<Beast, Matrix4x4, float, float, string> draw)
