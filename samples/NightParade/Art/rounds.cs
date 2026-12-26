@@ -1151,6 +1151,10 @@ if (args is ["guard", ..])
         Is($"{how}: thrown back in the last moment, {most} of 14 moments", how == "taken" ? most is > 0 and < 7 : most == 0, h);
         w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); int stood = 0; for (int k = 0; k < 3; k++) { for (int i = 0; i < 60; i++) w.StepCommand(new(Held: PlayerButtons.Aim)); if (h.Gust(h.Ahead, 5)) stood++; for (int i = 0; i < 200; i++) { w.Ape.Go(Mood.Rest); w.StepCommand(default); } }
         Is($"{how}: {stood} of three gusts", stood == (how == "none" ? 0 : 3), h); w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); for (int i = 0; i < 60; i++) w.StepCommand(new(Held: PlayerButtons.Aim)); bool behind = h.Gust(Exact.Scale(h.Ahead, -1), 5); Is($"{how}: a gust from behind", !behind, h);
+        // The dog has been shaken off. It hides behind the guard, and comes out as soon as the blow is held.
+        w = New("drill:rest,ape@16", how); h = w.Hunter; w.Ape.Go(Mood.Rest); w.Dog.Place(h.Feet + Exact.Scale(Exact.Right(h.Ahead), 2), MantisProject.Hounds.Dogs.Fight); w.Dog.Rest = 660; Before(w); bool hid = false, sprang = false;
+        for (int i = 0; i < 130; i++) { Faces(w, w.Ape.Feet); w.StepCommand(new(Held: i < 105 ? PlayerButtons.Aim : 0, Pressed: i == 0 ? PlayerButtons.Aim : 0)); hid |= w.Dog.Covered; sprang |= w.Dog.Mood is MantisProject.Hounds.Dogs.Spring or MantisProject.Hounds.Dogs.Hang; }
+        Is($"{how}: the dog hides {hid}, springs {sprang}", hid == (how != "none") && sprang == (how != "none") && h.Saved == (how == "none" ? 0 : 1), h);
     }
     else foreach (string how in new[] { "bound", "none" })
     {
