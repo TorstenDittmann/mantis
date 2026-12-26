@@ -31,7 +31,13 @@ internal sealed class SledgeLook
     /// <summary>A load as it is lashed onto the sledge, standing on its lower side.</summary>
     public static List<Mesh> Good(string name)
     {
-        Make(); if (Goods.TryGetValue(name, out var old)) return old; Shape wood = new(), iron = new(), cloth = new(), dark = new(), cord = new(), tin = new(); uint seed = (uint)name.Sum(c => c);
+        Make(); return Goods.TryGetValue(name, out var old) ? old : Goods[name] = Packed(name);
+    }
+    /// <summary>All of them, for a chapter in which they lie about. The writing on a crate alone takes a tenth of a second.</summary>
+    public static IEnumerable<float> Pack(IReadOnlyList<string> names) { Make(); string[] missing = [.. names.Where(n => !Goods.ContainsKey(n))]; var made = new List<Mesh>[missing.Length]; foreach (float done in Work.Steps(missing, Packed, made)) yield return done; for (int i = 0; i < made.Length; i++) Goods[missing[i]] = made[i]; }
+    private static List<Mesh> Packed(string name)
+    {
+        Shape wood = new(), iron = new(), cloth = new(), dark = new(), cord = new(), tin = new(); uint seed = (uint)name.Sum(c => c);
         switch (name)
         {
             case "dynamite": Arkham.Crate(wood, iron, new(0, .15f, 0), new(.52f, .30f, .44f), Quaternion.Identity, seed); break;
@@ -43,7 +49,7 @@ internal sealed class SledgeLook
             default: dark.Lump(new(0, .20f, 0), new(.27f, .20f, .40f), seed, .10f, 22, 14, .6f); break;
         }
         if (name is not ("rope" or "fuel" or "food")) { float high = name == "rifle" ? .205f : name == "food" ? .39f : name == "dynamite" ? .305f : name == "wireless" ? .465f : .40f, half = name == "rifle" ? .155f : name == "food" ? .34f : .27f; foreach (float z in (ReadOnlySpan<float>)[-.12f, .12f]) cord.Tube([new(-half, -.03f, z), new(-half, high * .8f, z), new(-half * .8f, high, z), new(half * .8f, high, z), new(half, high * .8f, z), new(half, -.03f, z)], _ => .009f, 5, false); }
-        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Crate), (iron, Looks.Iron), (cloth, Looks.Sack), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look).Drawn()); foreach (var (text, size, at) in Marks(name)) list.Add(Stencil(text, size, at)); return Goods[name] = list;
+        var list = new List<Mesh>(); foreach (var (shape, look) in new[] { (wood, Looks.Crate), (iron, Looks.Iron), (cloth, Looks.Sack), (dark, Looks.Tarpaulin), (cord, Looks.Rope), (tin, Looks.Funnel) }) if (shape.Triangles > 0) list.Add(shape.Build(look).Drawn()); foreach (var (text, size, at) in Marks(name)) list.Add(Stencil(text, size, at)); return list;
     }
     // A sack of dogs' food that lies on its side: heavy at the bottom, flat where it lies, drawn together at the neck and tied three times round.
     private static void Bag(Shape cloth, Shape cord)

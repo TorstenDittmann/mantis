@@ -22,6 +22,8 @@ internal abstract class Role
     public virtual void Draw(Scene scene, World world, in Sight sight) { }
     /// <summary>The buttons that do something now, for the bottom of the picture. The key is an action of <see cref="PlayerButtons"/> or "move" or "look".</summary>
     public virtual IEnumerable<(string Key, string Text)> Prompts(World world) => [];
+    /// <summary>What the goal is about, when it names no place itself: the thing that one has to reach, to strike or to bring somewhere. It is marked in the picture.</summary>
+    public virtual IEnumerable<Vector3> Marks(World world) => [];
     /// <summary>What somebody who knows the way would press now. This plays the game for tests, so every role must be able to do it.</summary>
     public virtual PlayerCommand Guide(World world) => default;
 

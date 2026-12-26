@@ -164,6 +164,23 @@ public sealed partial class WaterGeometry
         }
     }
 
+    /// <summary>
+    /// Append one patch of every other surface that this water can show later: the view from under it, its rivers, its
+    /// falls and what stands in a hull. Call it after <see cref="Append"/> and the hulls, and only for a look that
+    /// nobody sees, so that a host can prepare its shaders. See docs/pipeline-cache.md.
+    /// </summary>
+    public void AppendKinds(Scene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (_water.HasSea || _stretches.Count > 0) Patch(_below);
+        if (_hold != null) Patch(_hold);
+        else if (_stretches.Count > 0) Patch(_river);
+        foreach (var other in (ReadOnlySpan<ShaderMaterial?>)[_lid, _veil, _boil]) if (other != null) Patch(other);
+
+        void Patch(ShaderMaterial shading) => scene.Batches.Add(new(new Mesh(Window.Vertices, Window.Indices) { Shading = shading },
+            [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent });
+    }
+
     // Keep the material object of the last frame while nothing changed.
     private static ShaderMaterial Reuse(ref ShaderMaterial? shown, ShaderMaterial next)
     {

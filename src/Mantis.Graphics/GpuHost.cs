@@ -254,6 +254,7 @@ public partial class GpuHost : IDisposable
             EndDetails(scene);
             EndClusters(scene);
             debug?.Restore(scene);
+            InstanceBlocks.EndPicture();
         }
         // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
         if (_heldDraws)

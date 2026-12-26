@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
@@ -94,15 +93,11 @@ public static class TransparentOrder
         var center = LocalCenter(batch.Mesh);
         var instances = batch.Instances;
         if (instances.Length < CachedInstances) return Mean(instances, center);
-        var mean = Means.GetValue(instances, static _ => new MeanCenter());
-        if (!mean.Valid || mean.Revision != batch.InstanceRevision || mean.Center != center)
-            (mean.Valid, mean.Revision, mean.Center, mean.Value) = (true, batch.InstanceRevision, center, Mean(instances, center));
-        return mean.Value;
+        var blocks = InstanceBlocks.Of(batch);
+        return blocks.Mean ??= Mean(instances, center);
     }
 
     private const int CachedInstances = 64;
-    private sealed class MeanCenter { public bool Valid; public ulong Revision; public Vector3 Center, Value; }
-    private static readonly ConditionalWeakTable<Instance[], MeanCenter> Means = new();
 
     private static Vector3 Mean(Instance[] instances, Vector3 center)
     {
