@@ -49,6 +49,19 @@ internal sealed partial class Abbot : Foe
     private void Says(string text, int ticks = 170) => _w.Speak(text, ticks);
     private Vector3 Wind => LongWind.Blows(_w);
 
+    // ---------------------------------------------------------------- one question, somewhere else
+
+    private bool _asks, _told;
+    /// <summary>He comes out of the dark with one question from his own fight: the beak, that one has to turn away. Whoever does so has answered, he bows and is gone. He takes no harm, and he asks as often as it needs.</summary>
+    public void Ask(Vector3 at, Vector3 ahead) { Place(at, ahead); (_asks, Pride, _pecks, _wants) = (true, 1, 0, false); }
+    /// <summary>He has had his answer.</summary>
+    public bool Heard => _asks && Mood is Sermon.Bows or Sermon.Gone;
+    private bool Asks_()
+    {
+        if (Mood == Sermon.Bows) { if (Ticks == 1) Says("“Yes,” he says. “That is what I meant.”", 200); if (Ticks > 300) Go(Sermon.Gone); return Mood == Sermon.Gone; }
+        if (_told && Mood == Sermon.Pecks && Ticks > 40 || _told && Mood != Sermon.Pecks) { Go(Sermon.Bows); return false; } if (Mood is Sermon.Crouches or Sermon.Buffets or Sermon.Gales or Sermon.Rises) { _pecks = 0; Go(Sermon.Walks); } return false;
+    }
+
     // ---------------------------------------------------------------- the argument
 
     /// <summary>Steel or a parry has met him well. That is an answer.</summary>
@@ -68,7 +81,7 @@ internal sealed partial class Abbot : Foe
     /// <summary>One does not walk away from an argument. Beyond the walls the wind turns against whoever tries it.</summary>
     private void Keeps(Hunter h)
     {
-        if (!Hostile || h.Feet.Y > Yard + 3 || h.Act == Act.Held) return; var middle = LongWind.Home.On(0, 0, 3); var off = Flat(middle - h.Feet); float far = Length(off); if (far < 17 || h.Seated) return; h.Shove(Scale(Unit(off), .012f * MathF.Min(6, far - 17))); if (Age - _kept > 1500 && far > 18) { _kept = Age; _w.Cue("whoosh-big", h.Feet, .8f); _w.Tell("The wind does not let you go.", 160); }
+        if (_asks || !Hostile || h.Feet.Y > Yard + 3 || h.Act == Act.Held) return; var middle = LongWind.Home.On(0, 0, 3); var off = Flat(middle - h.Feet); float far = Length(off); if (far < 17 || h.Seated) return; h.Shove(Scale(Unit(off), .012f * MathF.Min(6, far - 17))); if (Age - _kept > 1500 && far > 18) { _kept = Age; _w.Cue("whoosh-big", h.Feet, .8f); _w.Tell("The wind does not let you go.", 160); }
     }
     private int _kept = -9999; private bool _wary, _twice;
 
@@ -77,13 +90,14 @@ internal sealed partial class Abbot : Foe
         Array.Copy(Body, Before, Body.Length); (_from, _faced, _pitchWas, _rollWas) = (Feet, Ahead, _pitch, _roll); Ticks++; Age++; if (Mood == Sermon.Gone) return; var h = _w.Hunter; Mind(h);
         var you = Flat(h.Feet - Feet); float far = Length(you), speed = 0, turn = .06f; var toward = Unit(you); Vector3? face = toward; float floor = Ground.Floor(Feet); float slow = h.Snow.Slows(_w, Feet);
         Keeps(h); Slips(h); Heights(h); toward = Unit(Flat(h.Feet - Feet)); if (face != null) face = toward;
+        if (_asks && Asks_()) return;
         switch (Mood)
         {
             case Sermon.Waits: if (Ticks > 60) Go(Pride > 1 && !Top ? Sermon.Crouches : Sermon.Walks); break;
             // ---- On foot. He walks badly, and he is ashamed of it.
             case Sermon.Walks:
                 speed = far > 1.75f ? Top ? 1.3f : 2.0f : 0; if (Ticks > 420 || _pecks >= (Top ? 2 : 3)) { Pride = Math.Max(Pride, 2); _pecks = 0; Go(Sermon.Crouches); break; }
-                if (Ticks > 34 && far < 2.2f && h.Act is not (Act.Down or Act.Thrown)) { _pecks++; Go(_pecks == 2 ? Top ? Sermon.Gales : Sermon.Buffets : Sermon.Pecks); } break;
+                if (Ticks > 34 && far < 2.2f && h.Act is not (Act.Down or Act.Thrown)) { _pecks++; Go(_pecks == 2 && !_asks ? Top ? Sermon.Gales : Sermon.Buffets : Sermon.Pecks); } break;
             case Sermon.Pecks:
                 if (Ticks < 30) _spot = h.Feet; else face = null; if (Ticks == 4) _w.Cue("abbot-caw", Head, .5f); if (Ticks == 34) _w.Cue("whoosh", Head, .8f);
                 if (Ticks == 42 && !_hit) { _w.Cue(Top ? "wood" : "stone", Under(_spot), .8f); Stucks++; Go(Sermon.Stuck); if (Stucks == 1) Says("“Mmpf.”", 90); break; } if (Ticks > 76) Go(Sermon.Walks); break;
@@ -171,7 +185,7 @@ internal sealed partial class Abbot : Foe
         {
             if (h.Dodging) return; _hit = true; var a = h.Struck(With ? 20 : 16, Feet - Scale(_dir, 2), true, "dive"); if (a == Answer.Parried) { Answered(); Lifted(); } else if (a != Answer.Miss) { Hits++; if (Hits == 1) Says("“You did not mean that.”"); Lifted(); }
         }
-        else if (Mood == Sermon.Pecks && Ticks is >= 35 and <= 39 && Far(h.Feet, _spot) < .75f && far < 2.7f) { var a = h.Struck(12, Feet, true, "peck"); if (a == Answer.Miss) return; _hit = true; if (a == Answer.Parried) Answered(); else Hits++; }
+        else if (Mood == Sermon.Pecks && Ticks is >= 35 and <= 39 && Far(h.Feet, _spot) < .75f && far < 2.7f) { var a = h.Struck(12, Feet, true, "peck"); if (a == Answer.Miss) return; _hit = true; if (a == Answer.Parried) { Answered(); _told = true; } else Hits++; }
         else if (Mood == Sermon.Buffets && Ticks is >= 33 and <= 42 && far < 2.9f && Dot(Unit(to), Ahead) > .1f) { var a = h.Struck(9, Feet, true, "wing"); if (a == Answer.Miss) return; _hit = true; if (a == Answer.Parried) Answered(); }
     }
 
@@ -184,6 +198,7 @@ internal sealed partial class Abbot : Foe
     {
         if (!Hostile) return 0; float cost = force * (part is Head_ or Chest ? .60f : part is WingL or WingR ? .35f : .5f); _w.Cue("flesh", at, .7f);
         if (Open) { Hurt[part] += cost; return MathF.Max(.1f, Lose(cost, Mood == Sermon.Stuck ? 3 : Spent ? 5 : _most)); }
+        if (_asks) return .1f;
         if (how == "arrow" && Flies && Mood != Sermon.Stalls) { Answered(); return .1f; }
         if (Mood is Sermon.GetsUp or Sermon.Storm or Sermon.Stalls or Sermon.Carries) return .1f;
         // Well said. He bleeds a little, and up he goes.
