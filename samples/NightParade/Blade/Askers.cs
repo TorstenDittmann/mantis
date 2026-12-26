@@ -87,6 +87,8 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
         _steel = Carry.Between(_steel, want, quick); _bow = Mix(_bow, bow, .09f); _twist = Mix(_twist, twist, Mood == Bears_.Strikes ? .25f : .12f); _low = Mix(_low, low, .07f); _fall = fall; _hands = Mix(_hands, hands, .08f); Set();
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Bears_.Strikes && Armed && !_hit && Ticks <= Now.Winds + 5 ? Now.Winds + 5 - Ticks : -1;
     public override void Touch()
     {
         var h = w.Hunter; if (Mood != Bears_.Strikes || _hit || !Armed || h.Act is Act.Down or Act.Held) return; int t = Ticks - Now.Winds; if (t < 1 || t > Now.Falls) return;

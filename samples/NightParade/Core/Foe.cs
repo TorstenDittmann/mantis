@@ -33,6 +33,8 @@ internal abstract class Foe(int bones)
     public virtual bool Hostile => Here;
     public virtual Vector3 Head => Body[0].B;
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
+    /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>
+    public virtual int Soon => -1;
     /// <summary>How much harder its blows are than their table says.</summary>
     public virtual float Force => 1;
 

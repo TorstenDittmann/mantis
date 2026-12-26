@@ -146,6 +146,8 @@ internal sealed class Spirit : Foe
     // A small one is the same one, drawn together about its grip. The picture does the same.
     private Vector3 On(Vector3 p) { var about = Joints.HandleAt.At + Scale(Joints.HandleAt.Up, .118f); return about + Scale(p - about, Size); }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == SpiritMood.Snap && !_hit && Ticks <= 52 ? 52 - Ticks : Mood == SpiritMood.Spit && Ticks <= 41 ? 41 - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); float far = Length(to);
