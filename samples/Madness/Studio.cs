@@ -12,6 +12,7 @@ namespace MantisProject;
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
 ///   MAD_HOP=20                    leave each chapter after so many seconds for the next one, to see in some minutes what one session keeps in memory
 ///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick
+///   MAD_CHASE=orca-1:8,3,2       the camera goes with somebody, so many metres beside him, above and behind him in the world. Add :degrees for another lens
 ///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep, dark
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
@@ -36,7 +37,10 @@ internal static class Studio
     public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
     private static readonly CameraPose[] Eyes = Read("EYE")?.Split(';').Select(e => Pose(e)!.Value).ToArray() ?? [];
     /// <summary>The camera of MAD_EYE. Of several, each tick shows the next, so that one run of the game can take them all.</summary>
-    public static CameraPose? Eye => Eyes.Length == 0 ? null : Eyes[Turn % Eyes.Length];
+    public static CameraPose? Eye => s_chased ?? (Eyes.Length == 0 ? null : Eyes[Turn % Eyes.Length]);
+    private static CameraPose? s_chased; private static readonly string[]? s_chase = Read("CHASE")?.Split(':');
+    /// <summary>Move the camera of MAD_CHASE along. While he is not there it stays where it was.</summary>
+    public static void Chase(World world) { if (s_chase == null || world.Beings.Find(b => b.Id == s_chase[0]) is not { } being) return; var off = s_chase[1].Split(',').Select(Number).ToArray(); s_chased = new(being.Feet + new Vector3(off[0], off[1], off[2]), being.Feet, (s_chase.Length > 2 ? Number(s_chase[2]) : 60) * MathF.PI / 180); }
     public static int Turn { get; set; }
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
     public static readonly string[]? Page = Read("PAGE")?.Split(',');
