@@ -53,7 +53,7 @@ internal static class WaterShelf
                 _ => "A root has come out of the rock and lies round the shoulders of the child, like an arm.",
             }, 420);
         });
-        yield return new("behind.lines", Lines, "Look at the wall", g => { g.Facts["behind.lines"] = "1"; g.Cue("rub", Lines, .4f); g.Tell("Nineteen lines, scratched into the rock with a nail, for nineteen who did not starve. Lower down there is one more, and it is very short.", 460); });
+        yield return new("behind.lines", Lines, "Look at the wall", g => { g.Facts["behind.lines"] = "1"; g.Cue("rub", Lines, .4f); g.Tell("Nineteen lines, scratched into the rock with a nail, and one that somebody began.", 460); });
     }
     public static void Tick(ProjectGame w)
     {
@@ -116,16 +116,17 @@ internal static class WaterShelf
         // Nineteen lines and one, in a face of the rock that somebody has rubbed clean.
         var wall = Lines - Middle; Chasm.Block(m, Wet, wall + new Vector3(0, -.15f, -.75f), Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, new(.95f, 1.05f, .70f), 3551, Vector3.One * 1.25f); if (m.Coarse) return;
         for (int i = 0; i < 19; i++) { float x = -.44f + .097f * (i % 10) + .02f * Dice(i, 41), y = i < 10 ? .14f : -.17f, l = .19f + .05f * Dice(i, 42), lean = .05f * (Dice(i, 43) - .5f); Cut(m, wall + new Vector3(x, y, .012f), wall + new Vector3(x + lean, y + l, .012f), .013f); } Cut(m, wall + new Vector3(-.40f, -.46f, .012f), wall + new Vector3(-.39f, -.39f, .012f), .012f);
-        // A bowl, turned over, so that nothing falls into it.
-        m.Turned(Looks.Jar, c + new Vector3(.62f, .02f, .40f), [new(.075f, 0), new(.066f, .030f), new(.040f, .052f), new(.036f, .062f), new(0, .060f)], null, 18); for (int i = 0; i < 5; i++) Chasm.Fern(fine, new(-Wide + .5f + 1.5f * i + .4f * Dice(i, 51), .05f + (i % 2) * 1.6f, -2.05f + (i % 2) * .1f), Vector3.UnitZ, .30f + .25f * Dice(i, 52), 760 + i);
+        for (int i = 0; i < 5; i++) Chasm.Fern(fine, new(-Wide + .5f + 1.5f * i + .4f * Dice(i, 51), .05f + (i % 2) * 1.6f, -2.05f + (i % 2) * .1f), Vector3.UnitZ, .30f + .25f * Dice(i, 52), 760 + i);
     }, 6) { Plain = 45 };
+    /// <summary>A bowl lies there, turned over, so that nothing falls into it. When she lies in her grave, one stands before the child, and it is full.</summary>
+    private static readonly House[] Bowls = [new("behind-bowl", (m, _, _) => m.Turned(Looks.Jar, Child - Middle + new Vector3(.62f, .02f, .40f), [new(.075f, 0), new(.066f, .030f), new(.040f, .052f), new(.036f, .062f), new(0, .060f)], null, 18), 6) { Plain = 45 }, new("behind-full", (m, _, _) => Things.Put(m, Child - Middle + new Vector3(.03f, .035f, .50f), .4f, q => Things.Rice(q, true), 0, 0, 1.25f), 6) { Plain = 45 }];
     private static void Cut(Maker m, Vector3 a, Vector3 b, float wide) => m.Tube(Pale, [a, Vector3.Lerp(a, b, .5f) + new Vector3(.004f, 0, 0), b], t => wide * .5f * (.5f + MathF.Sin(MathF.PI * Math.Clamp(t, .1f, .9f)) * .6f), null, 5, null, 0, true);
     private static readonly Look Pale = new("granite", new Wear(.1f, 0) { Uneven = .4f, Tint = new(.62f, .62f, .59f, .8f) }, 1, true);
 
-    public static IEnumerable<Action> Parts() { for (int i = 0; i < 2; i++) { yield return () => Tree.Ahead(); yield return () => Room.Ahead(); } }
+    public static IEnumerable<Action> Parts() { for (int i = 0; i < 2; i++) { yield return () => Tree.Ahead(); yield return () => Room.Ahead(); foreach (var bowl in Bowls) yield return () => bowl.Ahead(); } }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (Vector3.Distance(canvas.Eye, Middle) > 220) return; Tree.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) < 90) { Room.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); Shines(canvas, w); }
+        if (Vector3.Distance(canvas.Eye, Middle) > 220) return; Tree.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) < 90) { Room.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) < 25) Bowls[w.Fact("roots.grave") == "closed" ? 1 : 0].Draw(canvas, Matrix4x4.CreateTranslation(Middle)); Shines(canvas, w); }
     }
 
     /// <summary>The water is as bright as the sky that it falls from, and it lights what is behind it. It never does that evenly.</summary>

@@ -91,6 +91,8 @@ internal sealed class Wheel(ProjectGame w) : Foe(3)
         if (Speed > 2 && Age % 22 == 0) w.Cue("wheel-rolls", Pose.Hub, MathF.Min(1, Speed / 10));
     }
 
+    /// <summary>Ticks until it is there.</summary>
+    public override int Soon { get { if (Mood != Rolls.Comes || _hit || Speed < 3) return -1; float ahead = Dot(Flat(w.Hunter.Feet - Feet), Ahead) - .95f; return ahead < 0 ? -1 : (int)(ahead / Speed * 60); } }
     public override void Touch()
     {
         var h = w.Hunter; if (Mood != Rolls.Comes || _hit || Speed < 3 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); float ahead = Dot(to, Ahead), side = Dot(to, Right(Ahead)); if (ahead is > .95f or < -.4f || MathF.Abs(side) > .46f) return;

@@ -75,7 +75,7 @@ internal static class Forty
     private static readonly Look[] Cloths = [Looks.Indigo, Looks.Hemp, Looks.Quilt, Looks.Indigo];
     private static void Mitten(Maker m, Look cloth, Vector3 from, Vector3 elbow, Vector3 hand) { var arm = Curve.Through([from, Vector3.Lerp(from, elbow, .75f), Vector3.Lerp(elbow, hand, .25f), hand]); m.Tube(cloth, [.. Enumerable.Range(0, 9).Select(i => arm.At(arm.Length * i / 8f).Position)], t => .062f - .020f * t, new Vector3(.8f), 9); m.Stone(Looks.Hemp, hand, new(.085f, .095f, .10f), 1, .2f, new(.45f, .40f, .34f), 12); }
 
-    private static void One(Maker m, Maker fine, int i, bool head = true)
+    internal static void One(Maker m, Maker fine, int i, bool head = true)
     {
         var what = i < 0 ? Carries.Nothing : What(i); int seed = i < 0 ? 77 : i; var cloth = Cloths[(int)(Dice(seed, 9) * 3.99f)]; bool kneels = what == Carries.Kneels; float stride = .10f + .14f * Dice(seed, 10); int first = Dice(seed, 11) < .5f ? -1 : 1;
         // Legs, wound with cloth up to the knee, and boots of straw.

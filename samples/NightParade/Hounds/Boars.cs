@@ -84,7 +84,7 @@ internal sealed class Boars : Wary.Band
             case Does.Charge:
                 // Straight on. She turns a little in the first steps, and after that not at all.
                 Sow.Alert = 1; if (_since < 13) _line = Exact.Turn(_line, Unit(Flat(h.Feet - Sow.Feet)), .020f); Sow.Walk(Sow.Feet + Scale(_line, 8), 8.6f, .12f); Yielding.Of(w).Touch(Sow.Feet, .5f, .9f); if (_since % 9 == 0) w.Cue("boar-hoof", Sow.Feet, 1);
-                if (!_hit && _since > 8 && Far(h.Feet, Sow.Feet + Scale(Sow.Ahead, .55f)) < .95f && Sow.Pace > 3 && h.Struck(24, Sow.Feet, false, "boar") != Answer.Miss) { _hit = true; if (!h.Flying) h.Throw(Scale(Sow.Ahead, 2.8f), .45f, 0); w.Cue("boar-huff", Sow.Head, 1.2f); }
+                if (!_hit && _since > 8 && Far(h.Feet, Sow.Feet + Scale(Sow.Ahead, .55f)) < .95f && Sow.Pace > 3 && h.Struck(24, Sow.Feet, false, "boar") is not Answer.Miss and var met) { _hit = true; if (met != Answer.Hit) To(Does.Brake); else if (!h.Flying) h.Throw(Scale(Sow.Ahead, 2.8f), .45f, 0); w.Cue("boar-huff", Sow.Head, 1.2f); }
                 bool past = Dot(Flat(h.Feet - Sow.Feet), _line) < -6f; if (past || _since > 150 || _since > 40 && Sow.Pace < 2) To(Does.Brake); break;
             case Does.Brake:
                 Sow.Halt(); Sow.Alert = 1; if (_since > 34) Sow.Face(h.Feet, .07f); if (_since < 80) break; if (_charges < 3 && near < 6.5f && _hide.Health > 14) To(Does.Warn); else Lead(w); break;

@@ -15,6 +15,8 @@ internal static class Moon
     private const float Month = 29.530588f, First = 16.7f;
     private sealed class Clock { public float Hour; public bool Known; }
     private static readonly ConditionalWeakTable<ProjectGame, Clock> Clocks = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Clocks.Remove(w);
 
     /// <summary>The night, from 0. After midnight it is still the same one.</summary>
     internal static int Night(ProjectGame w) => int.TryParse(w.Fact("moon.night"), CultureInfo.InvariantCulture, out int n) ? n : 0;

@@ -36,7 +36,7 @@ internal sealed class Fireside : Hunt
         w.Facts["charcoal.night"] = w.Fact("charcoal.night") == "" ? "1" : "2"; w.Tell(w.Fact("charcoal.saw") != "" ? "Over the trees stands the smoke of the charcoal burner. By now the second bowl is out." : "Over the trees stands a thin smoke. The charcoal burner is cooking, and it smells of enough for two.", 380); Tale.Heard.Mind(w, "charcoal", "He lives alone, and cooks for two.\nThe smoke over the trees, when it gets dark");
     }
     internal static float Lid(ProjectGame w, float blend) => w.Running is Fireside && Of(w).Sits is >= 0 and var sits ? Offering.Blink(w.Tick - sits + blend) : 0;
-    internal static void Forget(ProjectGame w) => Whites.Remove(w);
+    internal static void Forget(ProjectGame w) { Whites.Remove(w); Games.Remove(w); }
     internal static bool Snowy(ProjectGame w) => Whites.TryGetValue(w, out var much) && much.Much > .02f;
     /// <summary>The fire burns in every night, until nobody lights it any more.</summary>
     private static bool Burns(ProjectGame w) => w.Fact("hunt.satori") is not ("killed" or "bound") && w.Hour is > 17.6f or < 5.6f && w.Fact("hunt.satori") is not ("killed" or "bound");

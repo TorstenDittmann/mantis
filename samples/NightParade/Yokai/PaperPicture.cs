@@ -24,6 +24,18 @@ internal static class PaperPicture
     private static Mesh Lens(Vector3 color, float rough) { Vector2[] cut = [new(0, 0), new(.0060f, .0006f), new(.0098f, .0030f), new(.0104f, .0043f), new(.0098f, .0056f), new(.0060f, .0080f), new(0, .0086f)]; var m = new Maker(); m.Turned(new Look("ash", default) { Plain = new(new(color, 1), 0, rough) }, default, cut, null, 16); return m.Done(false, false)[0]; }
     private static readonly Lazy<(Mesh Black, Mesh White, Mesh Mark)> Lenses = new(() => { var m = new Maker(); m.Turned(new Look("ash", default) { Plain = new(new(.23f, .115f, .040f, 1), 0, .42f) }, default, [new(0, .00012f), new(.0098f, .00012f), new(.0104f, 0)], null, 22); return (Lens(new(.012f, .012f, .014f), .38f), Lens(new(.70f, .66f, .57f), .27f), m.Done(false, false)[0]); });
 
+    /// <summary>One leaf of the door on the turntable, torn at one corner, with all its eyes open. The scroll is painted from it.</summary>
+    internal static void Leaf(Canvas canvas)
+    {
+        Wood.Draw(canvas, Matrix4x4.Identity); var panes = new List<Instance>(); for (int x = 0; x < 3; x++) for (int y = 0; y < 5; y++) { int k = y * 3 + x + 3; panes.Add(new(Matrix4x4.CreateScale(.226f, .250f, 1) * Matrix4x4.CreateTranslation((x - 1) * .236f, .42f + y * .260f, 0), new(k % 7 == 2 ? .25f : .8f + .2f * Dice(k), .55f - .2f * Dice(k + 3), -.35f, k))); }
+        canvas.Scene.Batches.Add(new(Pane.Value, [.. panes]) { Id = "let-leaf" });
+    }
+    private static readonly House Wood = new("paper-leaf", (m, _, _) =>
+    {
+        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Hinoki, new(s * .372f, .02f, 0), new(s * .372f, 1.62f, 0), .034f, .030f, Vector3.UnitX); foreach (float y in (float[])[.036f, .280f, 1.604f]) m.Timber(Looks.Hinoki, new(-.372f, y, 0), new(.372f, y, 0), .034f, .030f, Vector3.UnitY); m.Box(Looks.Hinoki, new(.72f, .24f, .010f), new Vector3(0, .158f, 0), null, .002f);
+        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Hinoki, new(s * .118f, .29f, .006f), new(s * .118f, 1.60f, .006f), .010f, .014f, Vector3.UnitX); for (int i = 1; i < 5; i++) m.Timber(Looks.Hinoki, new(-.36f, .290f + i * .260f, .006f), new(.36f, .290f + i * .260f, .006f), .010f, .014f, Vector3.UnitY);
+    }, .3f);
+
     /// <summary>In pieces, while one is still far away.</summary>
     public static IEnumerable<Action> Parts() { foreach (var house in PaperHouse.All) yield return () => { while (house.Ahead()) { } }; yield return () => { _ = Pane.Value; _ = Rent.Value; _ = Lenses.Value; }; yield return () => PaperEyes.After(PaperEyes.Whole_); }
 

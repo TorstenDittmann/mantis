@@ -62,6 +62,8 @@ internal static class Quiet
     }
 
     private sealed class Now { public int Barks; public Vector3 At; } private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     internal static void Tick(ProjectGame w)
     {
         if (!Here(w)) return; var n = Games.GetValue(w, _ => new()); var h = w.Hunter;

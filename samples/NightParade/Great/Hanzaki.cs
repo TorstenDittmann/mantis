@@ -134,7 +134,7 @@ internal sealed class Hanzaki : Foe
                 }
             case Deep.Draws:
                 {
-                    int most = _again ? 25 : high ? Quick : Draws_; if (Since < 6 && Ticks < most - 8) _aim = Sound + _lead; // Whoever runs straight on runs into it.
+                    int most = _again ? 25 : high ? Quick : Draws_; _snaps = most + 4; if (Since < 6 && Ticks < most - 8) _aim = Sound + _lead; // Whoever runs straight on runs into it.
                     Ahead = Turn(Ahead, Unit(Flat(_aim - Feet)), .03f); _up = Vector3.UnitY; Trail(Feet - Scale(Ahead, .008f), _up); float k = Easing.Smooth(Ticks / (float)most); side = .95f * k * (Dot(Unit(Flat(_aim - Feet)), Right(Ahead)) > 0 ? -1 : 1); up = .22f * k; open = Wears_ ? .05f : .55f * k; if (Ticks >= most) { _empty = 0; Go(Deep.Snaps); _w.Cue("lid-lunge", Head, 1); } break;
                 }
             case Deep.Snaps:
@@ -205,6 +205,9 @@ internal sealed class Hanzaki : Foe
         if (Hostile && !h.Dodging) h.Yield(Head);
     }
 
+    private int _snaps;
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => _met || Ticks == 0 ? -1 : Mood == Deep.Draws && Ticks <= _snaps ? _snaps - Ticks : Mood == Deep.Snaps && Ticks <= 4 ? 4 - Ticks : -1;
     public override void Touch()
     {
         if (_met) return; var h = _w.Hunter; if (Mood == Deep.Snaps && Ticks is > 2 and <= Blow + 2) { var (_, _, d) = Closest(h.Feet + new Vector3(0, .2f, 0), h.Feet + new Vector3(0, 1.4f, 0), Body[Skull].A, Body[Skull].B); if (d > Body[Skull].Radius + .42f) return; var a = h.Struck(Wears_ ? 17 : 19, Feet, true, Wears_ ? "hanzaki.bell" : "hanzaki.bite"); if (a == Answer.Miss) return; _met = true; Blows++; if (a == Answer.Parried) { _w.Cue(Wears_ ? "lid-shakes" : "gulp", Head, 1.1f); Go(Deep.Reels); } }

@@ -127,6 +127,8 @@ internal sealed class Lord : Foe
         if (piece == 1) _w.Tell("The small door stands open. Now they land one after the other, as he struck them.", 340); Go(Order.Bursts);
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Order.Shoves && !_met && Ticks <= 26 ? 26 - Ticks : Mood == Order.Strikes && Ticks <= Winds ? Winds - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.95f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }

@@ -45,6 +45,13 @@ internal sealed partial class Likeness
             if (Does == Work.Rakes) { var over = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .13f - .19f * Strokes.Drawn(turn)); bones[spine] = bones[spine] with { Rotation = bones[spine].Rotation * over }; bones[chest] = bones[chest] with { Rotation = bones[chest].Rotation * over }; }
             Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
         }
+        if (Swings.At(Does, Beat, turn, sits) is { } w)
+        {
+            // The feet stay where they are, and the weight goes from one to the other.
+            if (!sits) { var s = new Stance(model, bones, _fists); Vector3 left = s.At("foot.L"), right = s.At("foot.R"); s.Hips(new(w.Side, -w.Sinks, -w.Sinks * .5f)).Leg(true, left, new(.12f, 0, 1), new(.16f, 0, 1)).Leg(false, right, new(-.12f, 0, 1), new(-.16f, 0, 1)); }
+            int spine = model.FindBone("spine"), chest = model.FindBone("chest"); bones[spine] = bones[spine] with { Rotation = bones[spine].Rotation * Quaternion.CreateFromYawPitchRoll(w.Turn * .4f, w.Bow * .5f, w.Leans * .5f) }; bones[chest] = bones[chest] with { Rotation = bones[chest].Rotation * Quaternion.CreateFromYawPitchRoll(w.Turn * .6f, w.Bow * .5f, w.Leans * .5f) };
+            Turn += new Vector3(w.Looks.X, w.Looks.Y, 0); Matrix4x4.Invert(rest[chest], out var undo); Matrix4x4.Invert(undo * Worlds(bones)[chest], out back);
+        }
         // Up slowly, a moment of rest, and down much faster than up.
         static float Raised(float t) => Smooth(0, .42f, t) * (1 - Pow(Math.Clamp((t - .74f) / .26f, 0, 1), 2)); static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
         void Reach(bool left, Vector3 wrist, Vector3 fingers, Vector3 palm, float out_ = .5f)
@@ -133,6 +140,49 @@ internal sealed partial class Likeness
             Matrix4x4.Invert(rest[hand], out var undo); return new Matrix4x4(x.X, x.Y, x.Z, 0, -p.X, -p.Y, -p.Z, 0, tip.X, tip.Y, tip.Z, 0, at.X, at.Y, at.Z, 1) * undo * now[hand] * place;
         }
         Tools = (Tool(true, place), Tool(false, place)); Place = place; int head = model.FindBone("head"); Matrix4x4.Invert(rest[head], out var home); Mouth = Vector3.Transform(new Vector3(0, 1.328f, .112f) + (sits ? new Vector3(0, rest[head].Translation.Y, rest[head].Translation.Z) - new Vector3(0, 1.31f, -.01f) : default), home * now[head] * place);
+    }
+}
+
+/// <summary>What the back, the weight and the head do at a work. The hands stay where the thing is, whatever is said here.</summary>
+internal static class Swings
+{
+    /// <param name="Turn">To the left.</param> <param name="Bow">Forward.</param> <param name="Leans">Over to one side.</param> <param name="Side">Where the weight is, in metres.</param> <param name="Sinks">How far the knees give way.</param> <param name="Looks">Where the head goes on top of that: to the left, and down.</param>
+    internal readonly record struct Swing(float Turn, float Bow, float Leans = 0, float Side = 0, float Sinks = 0, Vector2 Looks = default);
+    private static float Ease(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    private static float Raised(float t) => Ease(0, .42f, t) * (1 - Pow(Math.Clamp((t - .74f) / .26f, 0, 1), 2));
+    /// <summary>Now and then somebody has had enough of it for a moment: the back goes straight, and the eyes leave the work.</summary>
+    private static float Enough(float beat, float every, float lasts) { float at = (beat % every + every) % every - (every - lasts); return at < 0 ? 0 : Ease(0, .28f, at / lasts) * (1 - Ease(.70f, 1, at / lasts)); }
+
+    public static Swing? At(Work does, float beat, float turn, bool sits)
+    {
+        float up = Raised(turn), hit = Exp(-turn * 7) * Ease(0, .05f, turn);
+        switch (does)
+        {
+            // The hammer pulls the shoulder back on the way up, and the whole back goes down with it.
+            case Work.Forges: { float tired = Enough(beat, 13, 2); return new(-.24f * up, .17f - .23f * up + .05f * hit - .06f * tired, -.05f * up, Looks: new(.16f * up, .05f - .10f * tired)); }
+            case Work.Beats: { float tired = Enough(beat, 11, 2); return new(-.22f * up, .13f - .20f * up + .04f * hit - .05f * tired, -.05f * up, .030f - .055f * up, .030f - .022f * up, new(.15f * up, .04f - .12f * tired)); }
+            // One shoulder after the other, and the knees with every beat.
+            case Work.Drums: { float t = beat / 2, left = Raised(t + .5f - Floor(t + .5f)), right = Raised(t - Floor(t)); return new(.17f * (left - right), .10f - .05f * (left + right) + .05f * hit, .05f * (left - right), .022f * (right - left), .030f + .022f * hit, new(-.10f * (left - right), .05f * hit)); }
+            case Work.Mends or Work.Sews:
+            {
+                // The head goes with the thread as far as the hand draws it, and comes back to the next mesh.
+                float pull = Ease(.10f, .50f, turn) * (1 - Ease(.66f, .96f, turn)), tired = Enough(beat, 9, 2.2f), small = does == Work.Sews ? .6f : 1; return new(-.13f * pull * small, .13f - .07f * pull - .17f * tired, -.04f * pull * small, Looks: new(-.16f * pull * small, .10f - .05f * pull - .26f * tired));
+            }
+            case Work.Carves:
+            {
+                // Into every stroke with the shoulders. The finished piece is held away and looked at with the head on one side.
+                float five = (beat % 5 + 5) % 5, look = Ease(4, 4.35f, five) * (1 - Ease(4.65f, 5, five)), cut = (1 - Ease(.55f, 1, turn)) * (1 - look); return new(-.05f + .11f * cut, .10f + .08f * cut - .20f * look, .07f * look, Looks: new(.10f * look, .06f - .02f * look));
+            }
+            case Work.Pastes: { float along = Sin(turn * Tau * 2); return new(.03f * along, .09f - .07f * Enough(beat, 7, 1.5f), Looks: new(.06f * along, .04f)); }
+            case Work.Claps or Work.Clappers: { float side = Sin(beat * PI); return new(.07f * side, .03f + .04f * hit, .035f * side, .020f * side, .010f + .010f * hit); }
+            // With the paddle, not behind it.
+            case Work.Stirs when !sits: { float a = turn * Tau, tired = Enough(beat, 12, 2.5f); return new(.12f * Sin(a), .10f + .08f * Cos(a) - .10f * tired, .03f * Sin(a), -.030f * Sin(a), .028f, new(-.05f * Sin(a), .06f - .24f * tired)); }
+            case Work.Rakes: { float near = Strokes.Drawn(turn); return new(-.05f * near, 0, 0, -.026f + .045f * near, .045f - .030f * near); }
+            case Work.Sweeps or Work.Broom: { float side = Strokes.Side(turn), tired = Enough(beat, 14, 3); return new(0, .05f - .10f * tired, 0, .024f * side, .014f, new(.10f * side, .06f - .24f * tired)); }
+            // The knees give way for the dip, and the throw comes out of them.
+            case Work.Wets: { float dip = Exp(-Pow((turn - .14f) / .12f, 2)), thrown = Strokes.Thrown(turn); return new(.10f * dip - .12f * thrown, .12f * dip - .10f * thrown, 0, .020f * dip - .020f * thrown, .035f * dip, new(0, .10f * dip - .14f * thrown)); }
+            default: return null;
+        }
     }
 }
 
