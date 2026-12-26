@@ -94,10 +94,13 @@ public sealed partial class ProjectGame
             for (; scout.race.Clock < first; scout.Remember()) scout.race.Step(CommandReplay.Inputs[scout.race.Clock].Input);
             yield return scout.Draw(is3D, aspect, 0, 1);
         }
-        // The film's last shot reflects. The film draws the camera's depth for that apart from its motion, with shaders
-        // that the race does not use.
-        var film = _stage.Draw(At(67), aspect);
-        Glow(film);
-        yield return film;
+        // The leap at the end draws the rival bikes without the camera's depth, unlike the race. The film's last shot
+        // reflects and draws that depth apart from its motion. Both take shaders that the race does not use.
+        foreach (float shot in (float[])[Launch + .02f, 67])
+        {
+            var film = _stage.Draw(At(shot), aspect);
+            Glow(film);
+            yield return film;
+        }
     }
 }

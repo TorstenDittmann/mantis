@@ -15,14 +15,14 @@ internal sealed class Night
     public readonly List<(string Cue, Vector3 At, float Strength)> Now = [];
     private SeededRandom _dice = new(11, 5); private int _tick, _owl, _tree, _twig, _stag, _creak; private float _insects = 1, _bells = 1, _air, _self, _dark;
 
-    private readonly Wilds _wilds = new(); private readonly Streets _streets = new(); private readonly Roads _roads = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
+    private float _street; private readonly Wilds _wilds = new(); private readonly Streets _streets = new(); private readonly Roads _roads = new(); private readonly Wheel _wheel = new(); private readonly Day _day = new(); private readonly Bearers _bearers = new(); private readonly Coast.Calm _coast = new();
 
     /// <summary>At the marsh the rain stops, and nothing takes its place: no wind, no bird, no water. One hears oneself, and what knocks.</summary>
     private float _marsh;
     /// <summary>How far one is under the hill, in the hall of roots, where the ground beats.</summary>
     private float _hill; private double _beat;
 
-    public void Reset() { (_marsh, _hill, _beat) = (0, 0, 0); _wilds.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    public void Reset() { (_marsh, _hill, _beat, _street) = (0, 0, 0, 0); _wilds.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -57,6 +57,8 @@ internal sealed class Night
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
         // Two beats, the second one softer, in the same moment as the veins grow bright. See Pass/Roots.cs.
         _hill += Math.Clamp((Pass.Roots.Warm(w, w.Hunter.Feet) ? 1 : 0) - _hill, -.02f, .02f); double beat = Pass.Roots.Of(w).Phase % 1; if (_hill > .1f && w.Aloud > .5f) foreach (var (at, loud) in new[] { (.14, 1f), (.38, .55f) }) if (beat >= at && (_beat < at || _beat > beat)) Now.Add(("roots-beat", w.Hunter.Feet - new Vector3(0, .5f, 0), loud * _hill)); _beat = beat;
+        // After the second ending nothing is awake in a street at night but the air in it.
+        bool stillStreet = dark && Tale.After.How(w) == "dark" && w.Running is not Tale.Parade && Island.Isle.Places.Any(p => p.Kind is not ("hunt" or "view" or "great") && Far(p.At, w.Hunter.Feet) < p.Radius + 8); _street += Math.Clamp((stillStreet ? 1 : 0) - _street, -.004f, .002f);
         if (_marsh > .04f) Now.Clear();
     }
 
@@ -70,11 +72,13 @@ internal sealed class Night
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
         float gust = .75f + .25f * SeededNoise.Value(new Vector2(_tick / 340f, 2), 9);
-        Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * frozen * (1 - .75f * _coast.Still) * (.35f + .65f * open), cut);
+        Bed("bed_wind", (dark ? .55f : .42f) * gust * _air * frozen * (1 - .5f * _street) * (1 - .75f * _coast.Still) * (.35f + .65f * open), cut);
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows) Bed("bed_blizzard", .75f * blows * (.82f + .18f * gust) * (.35f + .65f * open), MathF.Min(cut, 2500 + 17500 * blows));
         bool autumn = Skies.Drift.Turned(Isle.At(w.Hunter.Feet), w.Season) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume, near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _roads.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
-        if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * (.4f + .6f * open), cut + 2500); }
+        if (_street > .01f) Bed("bed_still_street", .5f * _street * (.4f + .6f * open), cut);
+        float awake = 1 - .75f * _street;
+        if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * awake * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * awake * (.4f + .6f * open), cut + 2500); }
         if (White.Brook.Edge(w.Hunter.Feet.X, w.Hunter.Feet.Z) < 40) At("stream", White.Brook.Nearest(w.Hunter.Feet), .7f, 3, 40);
         if (Far(w.Hunter.Feet, Valley.Camp) < 200) At("stream", Ground.On(new(Math.Clamp(w.Hunter.Feet.X, -30, 40), 0, Valley.StreamZ)), .8f, 3, 40);
         if (w.Fire) At("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);

@@ -151,6 +151,7 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `Rain`, `Snow`, `Wind` | With an atmosphere: a light haze, streaks on six layers from 1.5 to 48 units from the eye and flakes on four from 1.5 to 12, slanted by the wind. |
 | `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
 | `StreakWeight` | How heavy the streaks are in [0, 1]: more, longer and wider ones for a downpour. Default 0. |
+| `StreakDepth` | How much streaks change with their distance in [0, 1]: few short clear ones before the eye, many faint ones far away, in curtains that the wind drives by. Default 0. |
 | `FlakeVariety` | How much flakes differ in [0, 1]: many small and few large ones, soft ones before the eyes, eddies, and two further layers. Default 0. |
 | `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
@@ -198,7 +199,7 @@ _rain.Update(scene, wait: blend == 1);   // attaches itself to scene.Weather
 - **What shelters.** Every opaque batch that casts sun shadows, at its finest level of detail. Foliage, cutouts, skinned meshes, vertex functions and `DynamicInstances` do not. Set `Casters` to choose other batches, such as a glass roof. Add casters whether or not the camera sees them, as for sun shadows.
 - **What redraws.** Squares of 32 by 32 heights: those that come into range as the eye moves, and those above or below a batch or [resident block](visibility.md) that was added, removed or replaced. A roof in [`ResidentGroups`](visibility.md#breakable-parts) needs nothing else. Append its scenes before the update.
 - **Terrain.** Its shadow grids can lie above the real ground by `TerrainGeometry.ShadowError`. The map lowers them by that much, so open ground stays wet however coarse they are. Ground can then leak rain where it shelters something by less than that.
-- **When it shows.** A change draws on a worker and shows a few frames later. The browser spends about 2 ms of each frame on it instead. The first update and a jump of half a map draw at once.
+- **When it shows.** A change draws on a worker and shows a few frames later. The browser spends about 2 ms of each frame on it instead. The first update and a jump of half a map draw at once, except where rain or snow only begins (up to 0.03), because nobody sees the missing shelter yet.
 - **Same tick, same picture.** Pass `wait: true` wherever the picture must depend on the tick alone, which covers captures, seeks and paused frames. The heights depend on the eye's cell, the slant and the casters, and not on how the eye got there.
 - **Size.** The default is 1,024 heights per side, 0.125 units apart, which reaches 64 units from the eye. `new RainMap(2048, .1f)` reaches farther and finer. Everything outside the map is open, except under a box.
 
