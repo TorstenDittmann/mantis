@@ -14,6 +14,8 @@ namespace MantisProject.Blade;
 internal sealed class Truce
 {
     private static readonly ConditionalWeakTable<ProjectGame, Truce> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     public static Truce Of(ProjectGame w) => Games.GetValue(w, g => new(g));
 
     private readonly ProjectGame _w; public Host[] Hosts { get; private set; } = []; private long _tick = -1; private int _warned; private bool _on;
