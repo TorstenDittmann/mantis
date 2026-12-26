@@ -7,6 +7,7 @@
     "../Assets/Hounds/dog-shade.cast": "hounds/bake.cs",
     "../Assets/Hounds/hind-near.cast": "hounds/bake.cs",
     "../Assets/Hounds/hind-middle.cast": "hounds/bake.cs",
+    "../Assets/Hounds/hind-far.cast": "hounds/bake.cs",
     "../Assets/Hounds/hind-shade.cast": "hounds/bake.cs",
     "../Assets/Hounds/otter-near.cast": "hounds/bake.cs",
     "../Assets/Hounds/otter-middle.cast": "hounds/bake.cs",

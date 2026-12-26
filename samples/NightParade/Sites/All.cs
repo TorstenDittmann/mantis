@@ -30,6 +30,7 @@ internal static partial class All
         Temple,
         Travellers,
         Umbrellas,
+        Wary,
         Watch,
         WetWoman,
         Whale,

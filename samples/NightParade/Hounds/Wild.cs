@@ -14,7 +14,7 @@ internal enum Kin { Hind, Wolf, Serow }
 /// <summary>The skins of the wolf and the serow. They are made beside the game while one is still far away.</summary>
 internal static class Pelts
 {
-    private static readonly string[][] Names = [["near", "middle", "shade"], ["near", "middle", "far", "shade"], ["near", "middle", "shade"]];
+    private static readonly string[][] Names = [["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"]];
     private static readonly Dictionary<(Kin, int), Task<SkinnedModel>> All = [];
     /// <summary>How large it is against the animal whose bones it has. A wolf of these mountains was small, and still a third larger than the dog.</summary>
     public static float Size(Kin kin) => kin switch { Kin.Wolf => 1.34f, Kin.Serow => .97f, _ => 1 };
@@ -163,7 +163,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         if (!canvas.Sees(Feet + new Vector3(0, .6f, 0), 1.3f, reach)) return; float blend = canvas.Blend, k = _size;
         var (from, to) = _dog != null ? (_dog.PlaceBefore, _dog.Place) : (_hind!.PlaceBefore, _hind.Place); var (before, bones) = _dog != null ? (_dog.Before, _dog.Bones) : (_hind!.Before, _hind.Bones);
         if (Is == Kin.Serow) { Pelts.Shorten(before, _shortBefore ??= new Bone[before.Length]); Pelts.Shorten(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
-        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 7 ? 0 : far < 22 ? 1 : 2 : far < 9 ? 0 : 1;
+        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 7 ? 0 : far < 22 ? 1 : 2 : far < 9 ? 0 : far < 24 ? 1 : 2;
         var stand = Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", _ => "deer" };
         Add(level, false); Add(shade, true); if (!eyes || _dog == null || far < 5) return;
         // Two eyes give back whatever light there is. They shut now and then.
