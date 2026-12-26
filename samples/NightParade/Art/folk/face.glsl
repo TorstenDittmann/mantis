@@ -33,7 +33,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // A painted face, see Bold.cs: the picture has said everything, and only what the hour does to it comes here.
     if (look.w < .05) {
         color = mix(drawn * look.rgb, flesh.rgb * vec3(.80, .74, .74), smoothstep(.80, .85, uv.y));
-        color = mix(color, scalp.rgb * .6, .9 * smoothstep(.35, .75, hair) * step(moist.z, .5));
+        float shorn = step(scalp.w, .6); color = mix(color, scalp.rgb * mix(.6, 1., shorn), mix(.9, .58, shorn) * smoothstep(mix(.35, .15, shorn), .75, hair) * step(moist.z, .5)); // What is shaved lets the skin through.
         s.baseColor = color * mix(vec3(.50, .36, .38), vec3(1.), smoothstep(.0, .62, open)) * mix(1., .80, 1. - i.instance.x);
         s.normal = i.normal; s.roughness = mix(.74, .40, max(1. - i.instance.x, .5 * moist.x)); s.metallic = 0.; s.occlusion = mix(.35, 1., open); s.scatter = vec3(.44, .17, .10); s.wet = 0.;
         return;
