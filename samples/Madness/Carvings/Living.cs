@@ -212,6 +212,8 @@ internal static class Living
     public static void Every(Scene scene, in Sight sight)
     {
         var at = sight.Eye + sight.Forward * 6; var flesh = new Flesh(); flesh.Add(at, 0, 1, 1, .3f, 0, 0, 1); flesh.Reach(at, at + Vector3.UnitX, at + Vector3.One, at + Vector3.UnitY * 2, .3f, .1f, 0, 2); flesh.Eye(at, -sight.Forward, .2f, 1, 1, 1); flesh.Draw(scene, 1, "every-mass");
+        // A figure of its own is still settling while the page is read, so one that has nothing to settle stands here for all of them.
+        foreach (var body in (SkinnedModel[])[Near, Far]) body.CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(at), new(0, 0, 1, 1));
         scene.Batches.Add(Fire([(at, 1, 1, 0)], "every-fire")); scene.Batches.Add(Vault(sight.Eye, 1, false)); Shallows.Draw(scene, sight, sight.Eye.Y + 20, 0, .5f, 1);
     }
 

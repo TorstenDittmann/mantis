@@ -39,7 +39,7 @@ internal sealed class SeaLook(Sea sea)
 
     // ---- Floes in three sizes of detail. The finest is made when somebody comes near, off to the side, and forgotten later.
 
-    private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public Mesh?[] Made = new Mesh?[3]; public Task<Mesh>? Soon;
+    private sealed class Cake(Floe floe) { public readonly Floe Floe = floe; public Mesh?[] Made = new Mesh?[3]; public Work.Slow<Mesh>? Soon;
         /// <summary>What was ground off its edge and swims around it: where on the floe's own plane, how large, which way round.</summary>
         public required (Vector2 At, float Size, float Turn, int Kind)[] Crumbs;
         /// <summary>Plates that the pressure has set on end along the channel, on the floe's own plane.</summary>
@@ -87,13 +87,12 @@ internal sealed class SeaLook(Sea sea)
     private float Swell(Floe floe, Vector3 at, Quaternion turn, Vector3 eye) { float best = float.MaxValue; var where = at; foreach (var p in floe.Rim) { var q = at + Vector3.Transform(new(p.X, 0, p.Y), turn); float far = Vector3.DistanceSquared(q, eye); if (far < best) (best, where) = (far, q); } return Math.Clamp(sea.Height((where * 3 + at) / 4), -.4f, .1f); }
     private static readonly Vector4 Loose = new(1, 0, 0, 1);
     private readonly List<Cake> _cakes = [];
-    // A browser makes at most one fine floe for each picture, because it has nobody to do that aside.
-    private bool _busy;
+    private static IEnumerable<Mesh?> Carve(Floe floe) { var shape = new Shape(); foreach (bool _ in FloeShape.Steps(shape, floe.Rim, floe.Thick, floe.Seed, 2, floe.Flat)) yield return null; yield return shape.Build(Looks.Floe).Drawn(); }
     private static Mesh Make(Floe floe, int fine) { var shape = new Shape(); FloeShape.Add(shape, floe.Rim, floe.Thick, floe.Seed, fine, floe.Flat); return shape.Build(Looks.Floe).Drawn(); }
     private Mesh Pick(Cake cake, float gap)
     {
         int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (fine < 2 || Studio.Stage != null) return cake.Made[fine] = Make(cake.Floe, fine);
-        if (cake.Soon is { IsCompletedSuccessfully: true } done) { cake.Soon = null; return cake.Made[2] = done.Result; } _ = Looks.Floe; if (!OperatingSystem.IsBrowser() || !_busy) { _busy = true; cake.Soon ??= Work.Run(() => Make(cake.Floe, 2)); } return cake.Made[1] ??= Make(cake.Floe, 1);
+        _ = Looks.Floe; if ((cake.Soon ??= new(Carve(cake.Floe))).Look() is { } done) { cake.Soon = null; return cake.Made[2] = done; } return cake.Made[1] ??= Make(cake.Floe, 1);
     }
 
     // The pack beyond the reach of any boat, closed in some places and open in others.
@@ -168,7 +167,7 @@ internal sealed class SeaLook(Sea sea)
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        _busy = false; if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
+        if (_water == null) return; var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) };
         // The land ends some hundred metres out. Without ground below it the sea would take on the colour of the sky, because fog looks for what stands behind.
         // Mist does the same: it lies over the water as thick as over what stands behind it. So near the water the bed comes up to it, or whoever swims would stand out as a dark hole in white.
         scene.Batches.Add(sight.Eye.Y > 14 ? new(_bed!, still) { StaticTransforms = true, Passes = RenderPass.Color, Id = "seabed" } : new(_bowl!, [new(Matrix4x4.CreateTranslation(sight.Eye.X, 0, sight.Eye.Z), Vector4.One)]) { Passes = RenderPass.Color, Id = "seabed" });

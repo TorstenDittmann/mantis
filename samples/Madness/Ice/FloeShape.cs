@@ -33,7 +33,9 @@ internal static class FloeShape
 
     /// <param name="fine">2 for what lies beside a boat, 1 for the middle distance, 0 for the horizon.</param>
     /// <param name="flat">For ice that somebody walks on: what is drawn stays close to what carries.</param>
-    public static void Add(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false)
+    public static void Add(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false) { foreach (bool _ in Steps(shape, rim, thick, seed, fine, flat)) { } }
+    /// <summary>The same in steps of a millisecond or two.</summary>
+    public static IEnumerable<bool> Steps(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false)
     {
         var line = Outline(rim, Levels[fine]); int count = line.Length; float top = thick / 2, sea = top - thick * Dry, foot = -top; var far = Shift(seed); var middle = Vector2.Zero; foreach (var p in line) middle += p / count; float along = 0;
         float N(Vector2 p, float size, uint salt) => SeededNoise.Value(p / size + far, salt); float relief = flat ? .35f : 1, crisp = fine == 2 ? 1 : fine == 1 ? .55f : .1f;
@@ -46,7 +48,7 @@ internal static class FloeShape
             float h = top + Snow(p), in_ = MathF.Min(1, inset / .7f); var w = new Vector2(p.X * .8f + p.Y * .6f, -p.X * .6f + p.Y * .8f); float ridge = 1 - MathF.Abs(2 * Murk(new Vector2(w.X / 2.1f, w.Y / .62f) + far, 3, 503) - 1);
             h += relief * in_ * (.085f * crisp * (ridge * ridge - .4f) + .10f * (Murk(p / 1.9f + far, 3, 504) - .5f)); foreach (var (at, wide, high) in heaps) { var d = p - at; float lee = Vector2.Dot(d, new(.8f, .6f)), side = Vector2.Dot(d, new(-.6f, .8f)); lee = lee > 0 ? lee * .42f : lee * 1.1f; h += high * MathF.Exp(-(lee * lee + side * side) / (wide * wide)) * in_; } return h;
         }
-        int rings = fine == 2 ? 40 : fine == 1 ? 14 : 3, curl = fine == 2 ? 8 : fine == 1 ? 4 : 2; ReadOnlySpan<float> ice = fine == 2 ? [.22f, .18f, .145f, .115f, .09f, .065f, .04f, .015f, -.01f, -.035f, -.06f, -.09f, -.12f, -.16f, -.20f, -.25f, -.31f, -.38f, -.46f, -.56f, -.68f, -.82f, -1] : fine == 1 ? [.2f, .11f, .03f, -.05f, -.13f, -.24f, -.42f, -.68f, -1] : [.06f, -.2f, -1];
+        int rings = fine == 2 ? 40 : fine == 1 ? 14 : 3, curl = fine == 2 ? 8 : fine == 1 ? 4 : 2; float[] ice = fine == 2 ? [.22f, .18f, .145f, .115f, .09f, .065f, .04f, .015f, -.01f, -.035f, -.06f, -.09f, -.12f, -.16f, -.20f, -.25f, -.31f, -.38f, -.46f, -.56f, -.68f, -.82f, -1] : fine == 1 ? [.2f, .11f, .03f, -.05f, -.13f, -.24f, -.42f, -.68f, -1] : [.06f, -.2f, -1];
         int rows = rings + curl + ice.Length, wide_ = count + 1; var at_ = new Vector3[wide_ * rows]; var tone = new Vector4[at_.Length]; var uv = new Vector2[at_.Length];
         for (int i = 0; i < count; i++)
         {
@@ -65,14 +67,15 @@ internal static class FloeShape
                     var piece = SeededNoise.Cells(new Vector3(r.X, r.Y * 1.5f, r.Z) * 1.55f + new Vector3(far.X, 0, far.Y), 515); var small = SeededNoise.Cells(r * 4.3f + new Vector3(far.X, 0, far.Y), 516); float gap = Smooth(0, .10f, piece.Second - piece.Nearest); q += o * (((piece.Id - .5f) * .20f - .05f * (1 - gap) + (small.Id - .5f) * .055f) * (fine == 2 ? 1 : .6f)); }
                 float dim = h > .01f ? .45f + .4f * Smooth(.05f, .22f, h) : 1 - .55f * MathF.Exp(-(h + .02f) * (h + .02f) / .003f); Put(i, n++, new(q.X, y, q.Y), new(.5f * Smooth(.10f, .24f, h), .22f + .35f * MathF.Exp(-h * h / .03f) + .30f * Smooth(0, .06f, -h) + .40f * Smooth(.1f, .9f, -h), h > 0 ? .55f : Math.Clamp(1 - (-h) * 1.1f, 0, 1), dim));
             }
+            if (i % 4 == 3) yield return true;
             void Put(int column, int row, Vector3 v, Vector4 t) { int id = row * wide_ + column; at_[id] = v; tone[id] = t; uv[id] = new Vector2(v.X, v.Z) + far; }
         }
         for (int r = 0; r < rows; r++) { at_[r * wide_ + count] = at_[r * wide_]; tone[r * wide_ + count] = tone[r * wide_]; uv[r * wide_ + count] = uv[r * wide_]; }
         // Normals from the neighbours, the side turned outward.
         bool clock = Vector3.Cross(at_[(rings - 2) * wide_ + 1] - at_[(rings - 2) * wide_], at_[(rings - 1) * wide_] - at_[(rings - 2) * wide_]).Y < 0; var ids = new uint[at_.Length];
-        for (int r = 0; r < rows; r++) for (int i = 0; i <= count; i++) { int id = r * wide_ + i; var across = at_[r * wide_ + (i + 1) % count] - at_[r * wide_ + (i % count + count - 1) % count]; var down = at_[Math.Min(rows - 1, r + 1) * wide_ + i] - at_[Math.Max(0, r - 1) * wide_ + i]; if (r == 0) down = at_[2 * wide_ + i] - at_[wide_ + i]; var n = Vector3.Cross(across, down); if (clock) n = -n; if (r < 2 || n.LengthSquared() < 1e-14f) n = Vector3.UnitY; ids[id] = shape.Point(at_[id], n, uv[id], tone[id]); }
-        for (int r = 0; r + 1 < rows; r++) for (int i = 0; i < count; i++) { uint a = ids[r * wide_ + i], b = ids[r * wide_ + i + 1], c = ids[(r + 1) * wide_ + i + 1], d = ids[(r + 1) * wide_ + i]; if (clock) { shape.Face(a, c, b); shape.Face(a, d, c); } else { shape.Face(a, b, c); shape.Face(a, c, d); } }
-        shape.Above = far; if (fine > 0) foreach (var (at, wide, high) in heaps) for (int b = 0; b < 3; b++) Block(shape, new(at.X, High(at, 9), at.Y), wide * (1 - .28f * b), seed + (uint)b * 7919, b, fine); shape.Above = null;
+        for (int r = 0; r < rows; r++) { if (r % 4 == 3) yield return true; for (int i = 0; i <= count; i++) { int id = r * wide_ + i; var across = at_[r * wide_ + (i + 1) % count] - at_[r * wide_ + (i % count + count - 1) % count]; var down = at_[Math.Min(rows - 1, r + 1) * wide_ + i] - at_[Math.Max(0, r - 1) * wide_ + i]; if (r == 0) down = at_[2 * wide_ + i] - at_[wide_ + i]; var n = Vector3.Cross(across, down); if (clock) n = -n; if (r < 2 || n.LengthSquared() < 1e-14f) n = Vector3.UnitY; ids[id] = shape.Point(at_[id], n, uv[id], tone[id]); } }
+        yield return true; shape.Net(ids[0], count, rows - 1, clock); yield return true;
+        if (fine > 0) foreach (var (at, wide, high) in heaps) for (int b = 0; b < 3; b++) { shape.Above = far; Block(shape, new(at.X, High(at, 9), at.Y), wide * (1 - .28f * b), seed + (uint)b * 7919, b, fine); shape.Above = null; yield return true; }
         static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     }
 

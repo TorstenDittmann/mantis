@@ -32,7 +32,7 @@ internal static class Stock
     /// <summary>Another chapter begins. Let go of everything that belonged to the one before.</summary>
     public static void Leave()
     {
-        lock (s_ahead) { s_ahead.Clear(); s_heavy = 0; } s_send.Clear(); s_leaving = null; lock (s_late) s_late.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
+        lock (s_ahead) { s_ahead.Clear(); s_heavy = 0; } s_send.Clear(); s_leaving = null; lock (s_late) s_late.Clear(); s_twins.Clear(); lock (s_passing) { foreach (var store in s_passing) store.Clear(); foreach (var forget in s_forget) forget(); s_forget.Clear(); }
         // The next chapter must find the room of this one, because the memory of a page only ever grows.
         if (Work.Alone) GC.Collect();
     }
@@ -41,9 +41,35 @@ internal static class Stock
     /// Say that nobody but the graphics card needs this mesh any more. A page then lets go of its vertices once they are drawn, which is most of what a
     /// city weighs. After this nobody may read <see cref="Mesh.Vertices"/> or wrap the mesh with another material: MAD_LIGHT=1 shows such a mistake on a desktop.
     /// </summary>
-    public static Mesh Drawn(this Mesh mesh) { if (Work.Light) Wait([mesh], () => mesh.DropCpuCopy()); return mesh; }
+    /// <returns>The mesh to draw. When the same one was made before, that one is as good and is on the graphics card already, see <see cref="Again"/>.</returns>
+    public static Mesh Drawn(this Mesh mesh) { if (Twin(mesh) is { } known) return known; if (Work.Light) Wait([mesh], () => mesh.DropCpuCopy()); return mesh; }
     /// <summary>The same for a body that moves: skin, hair and all. Its geometry is shared by everybody who has it, so say it when the last of them is made or when the others only take the part with <see cref="SkinPart.With"/>.</summary>
     public static SkinnedModel Drawn(this SkinnedModel model) { if (Work.Light) Wait([.. model.CreatePose(SkinningMode.Gpu).Meshes], () => model.DropCpuCopy()); return model; }
+
+    // ---- The same ground once more
+
+    // The ground of a chapter is made again after every fall and whenever the story comes back to it, and nearly all of it is what it was. What is the same takes the geometry
+    // of the one before, so that nothing is cut into pieces, sorted or sent a second time while somebody plays. Two of these numbers never meet by accident.
+    private sealed class Twins(Mesh mesh, int age) { public readonly WeakReference<Mesh> Known = new(mesh); public Mesh? Held = mesh; public int Age = age; }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ulong, ulong), Twins> s_twins = new(); private static int s_age;
+    /// <summary>Another ground is about to be made. What the last one had stays until the next, and a page, which has less room, only keeps what somebody still has.</summary>
+    public static void Again() { s_age++; foreach (var (key, twin) in s_twins) if (twin.Age < s_age - 1) s_twins.TryRemove(key, out _); }
+    private static Mesh? Twin(Mesh mesh)
+    {
+        if (mesh is not { Skin: null, Stored: null, Ui: null, VertexRevision: 0, CpuCopyDropped: false, IndexCount: >= 600 }) return null; var print = Print(mesh);
+        if (s_twins.TryGetValue(print, out var twin) && twin.Known.TryGetTarget(out var known) && known.VertexRevision == 0 && known.VertexCount == mesh.VertexCount && known.IndexCount == mesh.IndexCount) { twin.Age = s_age; return ReferenceEquals(known.VertexIdentity, mesh.VertexIdentity) ? null : mesh.WithGeometry(known); }
+        s_twins[print] = new(mesh, s_age) { Held = Work.Light ? null : mesh }; return null;
+    }
+    private static (ulong, ulong) Print(Mesh mesh)
+    {
+        ulong a = 0x9E3779B97F4A7C15 ^ (ulong)mesh.VertexCount, b = 0xC2B2AE3D27D4EB4F ^ (ulong)mesh.IndexCount; Mix(System.Runtime.InteropServices.MemoryMarshal.AsBytes(mesh.Vertices.AsSpan())); Mix(System.Runtime.InteropServices.MemoryMarshal.AsBytes(mesh.Indices.AsSpan())); return (a, b);
+        void Mix(ReadOnlySpan<byte> bytes)
+        {
+            var words = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ulong>(bytes); foreach (ulong w in words) { a = System.Numerics.BitOperations.RotateLeft((a ^ w) * 0x87C37B91114253D5, 31); b = (System.Numerics.BitOperations.RotateLeft(b, 27) + w ^ a) * 0x4CF5AD432745937F; }
+            for (int i = words.Length * 8; i < bytes.Length; i++) { a = (a ^ bytes[i]) * 0x100000001B3; b = (b + bytes[i] ^ a) * 0x4CF5AD432745937F; }
+        }
+    }
+
     private static void Wait(IReadOnlyList<Mesh> meshes, Action gone) { lock (s_ahead) { s_ahead.Enqueue((meshes, gone)); s_heavy += meshes.Sum(Weight); } }
     private static long Weight(Mesh mesh) => mesh.VertexCount * (long)System.Runtime.CompilerServices.Unsafe.SizeOf<Vertex>() + mesh.IndexCount * 4L; private static long s_heavy;
 

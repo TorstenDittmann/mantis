@@ -236,19 +236,27 @@ internal static class Wardrobe
     // ---- Clothes
 
     private static string[] Pieces(Outfit man) { if (man.Head == "table") return ["sweater", "collar", "apron", "lower"]; var all = new List<string> { "clothes", "wool", man.Gloves ? "gloves" : "mittens" }; if (man.Head == "hood") all.Add("hood_up"); else { all.Add("hood_down"); all.Add(man.Head); } if (man.Glass != null) all.Add(man.Glass == "up" && man.Head != "hood" ? "goggles_" + man.Head : "goggles_" + man.Glass); return [.. all]; }
-    private static SkinPart Cloth(Outfit man, int level)
+    private static SkinPart Cloth(Outfit man, int level) { var made = new List<SkinPart>(); foreach (int _ in Cloth(man, level, made)) { } return made[0]; }
+    private static IEnumerable<int> Cloth(Outfit man, int level, List<SkinPart> to)
     {
-        string[] pieces = Pieces(man); string key = $"{level}:{string.Join('+', pieces)}"; if (Kept(Cloths, key) is { } known) return known;
-        var made = Pockets(Join("cloth", [.. pieces.Select(p => (man.Head == "table" ? Table(level) : Levels[level], p))])); Cloths[key] = new(made); return Stay(made, false);
+        string[] pieces = Pieces(man); string key = $"{level}:{string.Join('+', pieces)}"; if (Kept(Cloths, key) is { } known) { to.Add(known); yield break; }
+        var whole = Join("cloth", [.. pieces.Select(p => (man.Head == "table" ? Table(level) : Levels[level], p))]); yield return 0; var piece = Loose(whole.Mesh); yield return 0; var made = Pockets(whole, piece); Cloths[key] = new(made); to.Add(Stay(made, false));
     }
-    // The pockets came out of Blender inside out, so they were black. They are the small loose pieces on the front of the coat that look into it.
-    private static SkinPart Pockets(SkinPart part)
+    // Which loose piece of a mesh every point belongs to, by one of its points.
+    private static int[] Loose(Mesh mesh)
     {
-        var points = part.Mesh.Vertices; var order = part.Mesh.Indices!; var piece = new int[points.Length]; for (int i = 0; i < piece.Length; i++) piece[i] = i; int Of(int i) { while (piece[i] != i) i = piece[i] = piece[piece[i]]; return i; }
+        var points = mesh.Vertices; var order = mesh.Indices!; var piece = new int[points.Length]; for (int i = 0; i < piece.Length; i++) piece[i] = i; int Of(int i) { while (piece[i] != i) i = piece[i] = piece[piece[i]]; return i; }
         var same = Same.First(points); for (int i = 0; i < points.Length; i++) if (same[i] != i) piece[Of(i)] = Of(same[i]);
         for (int i = 0; i < order.Length; i += 3) { int a = Of((int)order[i]); piece[Of((int)order[i + 1])] = a; piece[Of((int)order[i + 2])] = a; }
-        var turned = new HashSet<int>(); foreach (var g in Enumerable.Range(0, points.Length).GroupBy(Of)) { Vector3 low = new(9), high = new(-9), n = default; foreach (int i in g) { var p = points[i].Position; low = Vector3.Min(low, p); high = Vector3.Max(high, p); n += points[i].Normal; } if (low.Y > .55f && high.Y < 1.45f && low.Z > 0 && high.X - low.X < .17f && high.Y - low.Y < .20f && Min(Abs(low.X), Abs(high.X)) > .03f && Max(Abs(low.X), Abs(high.X)) < .22f && n.Z < 0) turned.Add(g.Key); }
-        if (turned.Count == 0) return part; var made = new Vertex[points.Length]; for (int i = 0; i < made.Length; i++) made[i] = turned.Contains(Of(i)) ? points[i] with { Normal = -points[i].Normal } : points[i]; uint[] ways = [.. order]; for (int i = 0; i < ways.Length; i += 3) if (turned.Contains(Of((int)ways[i]))) (ways[i + 1], ways[i + 2]) = (ways[i + 2], ways[i + 1]);
+        for (int i = 0; i < piece.Length; i++) piece[i] = Of(i); return piece;
+    }
+    // The pockets came out of Blender inside out, so they were black. They are the small loose pieces on the front of the coat that look into it.
+    private static SkinPart Pockets(SkinPart part, int[] piece)
+    {
+        var points = part.Mesh.Vertices; var order = part.Mesh.Indices!; var (low, high, way) = (new Vector3[points.Length], new Vector3[points.Length], new Vector3[points.Length]); for (int i = 0; i < points.Length; i++) if (piece[i] == i) (low[i], high[i]) = (new(9), new(-9));
+        for (int i = 0; i < points.Length; i++) { int of = piece[i]; var p = points[i].Position; low[of] = Vector3.Min(low[of], p); high[of] = Vector3.Max(high[of], p); way[of] += points[i].Normal; }
+        var turned = new bool[points.Length]; bool any = false; for (int i = 0; i < points.Length; i++) if (piece[i] == i) { var (l, h) = (low[i], high[i]); any |= turned[i] = l.Y > .55f && h.Y < 1.45f && l.Z > 0 && h.X - l.X < .17f && h.Y - l.Y < .20f && Min(Abs(l.X), Abs(h.X)) > .03f && Max(Abs(l.X), Abs(h.X)) < .22f && way[i].Z < 0; }
+        if (!any) return part; var made = new Vertex[points.Length]; for (int i = 0; i < made.Length; i++) made[i] = turned[piece[i]] ? points[i] with { Normal = -points[i].Normal } : points[i]; uint[] ways = [.. order]; for (int i = 0; i < ways.Length; i += 3) if (turned[piece[ways[i]]]) (ways[i + 1], ways[i + 2]) = (ways[i + 2], ways[i + 1]);
         return new(part.Name, new Mesh(made, ways), [.. part.Palette], [.. part.Palette.Select(j => Undo(Bind[j]))], [.. part.Influences]);
     }
 
@@ -272,7 +280,7 @@ internal static class Wardrobe
     private static IEnumerable<int> Fur(Outfit man, int level, List<SkinPart> to, bool read = false)
     {
         string[] pieces = [.. Pieces(man).Where(p => p is "clothes" or "mittens" or "hood_up" or "hood_down" or "helmet")]; string key = $"{level}:{string.Join('+', pieces)}"; bool own = read && MantisProject.Work.Light && !MantisProject.Work.Alone /* another thread may let go of it at any moment */; if (!own && Kept(Furs, key) is { } known && !(read && known.Mesh.CpuCopyDropped)) { to.Add(known); yield break; }
-        var source = Join("fur", [.. pieces.Select(p => (Man, p))]); var strands = new List<HairStrand>(); var of = new List<int>(); var near = new Near(source.Mesh.Vertices);
+        var source = Join("fur", [.. pieces.Select(p => (Man, p))]); var strands = new List<HairStrand>(); var of = new List<int>(); yield return 0; var near = new Near(source.Mesh.Vertices); yield return 0;
         static float Long(Vertex v) { float a = v.Color.W * 8; return (int)a == 5 ? Math.Clamp((a - 5.02f) / .9f, 0, 1) : 0; }
         foreach (var root in HairStrands.Scatter(source.Mesh, 23000, 7, v => Long(v) is var l && l < .1f ? 0 : l < .35f ? .18f : l < .7f ? .5f : 1))
         {
@@ -285,7 +293,7 @@ internal static class Wardrobe
             float rime = ruff ? .22f * z + 1.1f * Smooth((.165f - Vector3.Distance(root.Position, new(0, 1.60f, .15f))) / .09f) : .35f;
             // It rises from the skin, bends over and curls in at its tip.
             for (int k = 0; k <= joints; k++) { float t = k / (float)joints; points[k] = root.Position - n * .002f + way * (length * t) + (lean * (.30f + .5f * wave) + down * (ruff ? .22f : .30f) - n * .30f + stray * .10f) * (length * t * t); }
-            strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, 0, ruff ? 1 : .35f), Tip = new(r, rime, ruff ? 1 : .35f) }); of.Add(at);
+            strands.Add(new(points, (ruff ? .00046f : .00046f) * (.7f + .6f * z)) { Root = new(r, 0, ruff ? 1 : .35f), Tip = new(r, rime, ruff ? 1 : .35f) }); of.Add(at); if (strands.Count % 4000 == 0) yield return 0;
         }
         yield return 0; Clump(strands, .0105f, .80f); yield return 0; var made = Hair("fur", strands, of, source, level, 0); if (!own) Furs[key] = new(Stay(made, false)); to.Add(made); yield return 0;
     }
@@ -534,14 +542,14 @@ internal static class Wardrobe
     /// <summary>One man from near, for a chapter whose beats all begin with everybody some steps away. See <see cref="Place.Every"/>.</summary>
     public static void Every(Scene scene, World world, Vector3? at = null) { if (!_close && world.Beings.OfType<Person>().FirstOrDefault() is { } man && man.Dress(world) is var id && Here(id)) Cut(id, 1).CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(at ?? man.Feet), Vector4.One); }
 
-    /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
+    /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser a few steps for every picture.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
     {
         if (Kept(Heads, (id, hairs)) is { } known) return known; if (!Here(id)) return null; if (!Making.Any(m => m.Id == id && m.Hairs == hairs)) { var parts = new List<SkinPart>(); var order = new Order(id, hairs, parts, Sew(Outfit.Of(id), hairs, parts, Twin(id, hairs)).GetEnumerator()); Making.Add(order); Stock.Passing(() => { order.Gone = true; order.Run?.Wait(); Making.Remove(order); }); /* Nobody of the last chapter is finished in the next one, where his head is not loaded. */ }
-        var first = Making[0]; if (MantisProject.Work.Alone) { if (++first.Asked % 3 != 0 || first.Steps.MoveNext()) return null; } else { first.Run ??= Task.Run(() => { while (!first.Gone && first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
+        var first = Making[0]; if (MantisProject.Work.Alone) { if (!MantisProject.Work.Little(first.Steps.MoveNext)) return null; } else { first.Run ??= Task.Run(() => { while (!first.Gone && first.Steps.MoveNext()) { } }); if (!first.Run.IsCompleted) return null; first.Run.GetAwaiter().GetResult(); }
         Making.RemoveAt(0); var made = Done(first.Id, first.Hairs, first.Parts); return first.Id == id && first.Hairs == hairs ? made : null;
     }
-    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public int Asked; public volatile bool Gone; }
+    private sealed record Order(string Id, int Hairs, List<SkinPart> Parts, IEnumerator<int> Steps) { public Task? Run; public volatile bool Gone; }
     private static readonly List<Order> Making = [];
     private static SkinnedModel Done(string id, int hairs, List<SkinPart> parts)
     {
@@ -555,7 +563,7 @@ internal static class Wardrobe
     private static IEnumerable<int> Sew(Outfit man, int hairs, List<SkinPart> parts, SkinnedModel? twin)
     {
         int level = Math.Max(0, hairs - 1); var core = Stock.Core; var opaque = new MaterialState { Blend = MaterialBlend.Opaque };
-        var cloth = Dress(man); SkinPart? Same(string name) => twin?.Parts.FirstOrDefault(p => p.Name == name); var fabric = Same("cloth") == null ? Cloth(man, level) : null; yield return 0; var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int step in Fur(man, hairs, furs)) yield return step;
+        var cloth = Dress(man); SkinPart? Same(string name) => twin?.Parts.FirstOrDefault(p => p.Name == name); var sewn = new List<SkinPart>(); if (Same("cloth") == null) foreach (int step in Cloth(man, level, sewn)) yield return step; var fabric = sewn.FirstOrDefault(); yield return 0; var furs = new List<SkinPart>(); if (man.Head != "table") foreach (int step in Fur(man, hairs, furs)) yield return step;
         var head = Skull(man.Face); var hair = man.Hair; float shade = man.Beard switch { Beard.None => .06f, Beard.Stubble => .34f, Beard.Moustache => .28f, Beard.Walrus => .34f, _ => .75f };
         // Snow lights a face from below, also in a hood. The picture only knows the light from above, so the skin there is a little lighter.
         var skin = core.Surface("people_face").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.17f, .14f, .125f), ScatterDepth = .0024f }, opaque).With("look", new Vector4(man.Skin * (man.Head == "hood" ? 1.6f : 1), 1)).With("beard", new Vector4(hair * .7f, shade)).With("portrait", Portrait(man.Face).BaseColor!).With("relief", Portrait(man.Face).MetallicRoughness!);
