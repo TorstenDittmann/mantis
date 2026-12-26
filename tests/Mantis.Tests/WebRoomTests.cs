@@ -282,10 +282,12 @@ public sealed class WebRoomTests
     [Fact]
     public async Task AnIdlePlayerTimesOutAndReturnsOnlyOnceItTicks()
     {
-        await using var table = new Table(policy: Policy with { FrameMs = 400 });
-        using var player = table.Join(0);
+        // Only the room's deadline for a message may end a connection here, however busy the machine is.
+        await using var table = new Table(policy: Policy with { HandshakeMs = 60000, FrameMs = 400 });
+        using var player = table.Join(0, policy: Policy with { HandshakeMs = 60000, FrameMs = 60000 });
         await Until(() => player.Step(default), "join");
-        await Until(() => table.Room.Stats.TimedOut == 1 && table.Room.Stats.Connected == 0, "time out");
+        // The deadline can already pass during the join, and the player then joins twice.
+        await Until(() => table.Room.Stats is { Connected: 0, Disconnected: > 0 } stats && stats.TimedOut == stats.Disconnected, "time out");
         await Task.Delay(700);
         Assert.Equal(0, table.Room.Stats.Connected);
         Assert.Equal(1, player.Joins);
@@ -299,11 +301,11 @@ public sealed class WebRoomTests
         // The room steps as fast as it can, so that a state is nearly always on its way.
         for (int i = 0; i < 40; i++)
         {
-            await using var table = new Table(policy: Policy with { FrameMs = 100 }, run: false);
-            using var player = table.Join(0);
+            await using var table = new Table(policy: Policy with { HandshakeMs = 60000, FrameMs = 100 }, run: false);
+            using var player = table.Join(0, policy: Policy with { HandshakeMs = 60000, FrameMs = 60000 });
             await Until(() => { table.Room.Step(); return player.Step(default); }, "join");
             await Task.Run(() => { while (table.Room.Stats.Disconnected == 0) table.Room.Step(); });
-            await Until(() => table.Room.Stats.TimedOut == 1, "time out");
+            await Until(() => table.Room.Stats is var stats && stats.TimedOut == stats.Disconnected, "time out");
         }
     }
 
@@ -383,7 +385,8 @@ public sealed class WebRoomTests
     [Fact]
     public async Task OtherSitesAndMalformedRequestsGetNoSocket()
     {
-        await using var table = new Table(run: false);
+        // On a busy machine a request can come seconds late. The room would then end the connection for its deadline.
+        await using var table = new Table(run: false, policy: Policy with { HandshakeMs = 60000 });
         await Assert.ThrowsAsync<WebSocketException>(() => Raw(table, 0, "https://evil.example"));
         Assert.Equal(1, table.Room.Stats.Unauthorized);
 
