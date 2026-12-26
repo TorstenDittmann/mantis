@@ -224,8 +224,8 @@ internal static partial class Castle
     }
     private static IEnumerable<Handle> InHall(ProjectGame w)
     {
-        var p = w.Hunter.Feet - Hall; for (int i = 0; i < Basins.Length; i++) { int k = i; if (!Burns(w, i) && Vector3.Distance(p, Basins[i]) < 3) yield return new("castle.basin" + i, Hall + Basins[i] + new Vector3(0, 1.1f, 0), "Light the basin", g => { g.Facts["castle.fires"] = g.Fact("castle.fires") + (char)('a' + k); g.Cue("kindle", Hall + Basins[k] + new Vector3(0, 1.1f, 0), 1); if (g.Fact("castle.fires").Length == 1) g.Tell("It burns as if it had to remember how.", 300); }) { Reach = 2.1f }; }
-        if (Vector3.Distance(p, Letter) < 3.5f) yield return new("castle.letter", Hall + Letter + new Vector3(-.1f, .03f, 0), "Read what he wrote last", g => { g.Facts["castle.letter"] = "1"; g.Tell("“Come,” it says. “I shall not ask what it costs.” The ink is still wet, and hard.", 460); }) { Reach = 2.3f };
+        var p = w.Hunter.Feet - Hall; for (int i = 0; i < Basins.Length; i++) { int k = i; if (!Burns(w, i) && Vector3.Distance(p, Basins[i]) < 3) yield return new("castle.basin" + i, Hall + Basins[i] + new Vector3(0, 1.1f, 0), "Light the basin", g => { g.Facts["castle.fires"] = g.Fact("castle.fires") + (char)('a' + k); g.Cue("kindle", Hall + Basins[k] + new Vector3(0, 1.1f, 0), 1); if (g.Fact("castle.fires").Length == 1) g.Tell("It burns as if it had to remember how.", 300); }) { Reach = 2.1f, Fights = true }; }
+        if (Vector3.Distance(p, Letter) < 3.5f) yield return new("castle.letter", Hall + Letter + new Vector3(-.1f, .03f, 0), "Read what he wrote last", g => { g.Facts["castle.letter"] = "1"; g.Tell("“Come,” it says. “I shall not ask what it costs.” The ink is still wet, and hard.", 460); }) { Reach = 2.3f, Fights = true };
         if (Vector3.Distance(p, Small) < 3.5f) yield return new("castle.small", Hall + Small + new Vector3(-.1f, 1.1f, 0), "Listen at the small door", g => g.Tell(Next(g, "castle.small", "Behind it there is no room. There is a wind, and it is going away from here.", "A small wet mark on the wood, at the height of a mouth. It has frozen."), 380)) { Reach = 2.2f };
     }
 }
