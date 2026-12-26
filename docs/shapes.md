@@ -10,6 +10,8 @@
 
 ## Make a shape
 
+`Solid.SpiralStairs(32, 1, 1, .2f, 720)` makes two turns of 16 treads, each a closed wedge with a matching convex collider. The flight starts on +X, turns toward −Z and rises 3.2 metres per turn. Negate the angle for the other direction or use a partial turn for a curved stair. Leave space for the character beneath the next turn.
+
 ```csharp
 using Mantis.Core;
 using Mantis.Rendering;
@@ -36,10 +38,13 @@ Shapes are built when you first ask for a part of them, so a headless run that o
 | `Sculpted` | A shape that is [blended, carved and roughened](caves.md#model-an-object) from others, for rocks, stumps and creatures. |
 | `Text` | Solid letters in any [font](fonts.md), with holes and kerning. |
 
-An `Outline` is flat, with X to the right and Y up. Start with `Polygon`, `Circle`, `Rectangle` or `Band`, a bent strip for gutters and half pipes. Then cut into it with `WithHole` and shift it with `Moved`. Corners that turn by less than 30 degrees are shaded as one round surface. `Polygon` and `Turned` take another limit as `crease`, and 0 keeps every side flat.
+An `Outline` is flat, with X to the right and Y up. Start with `Polygon`, `Circle` or `Rectangle`. Use `Sector` for a filled slice of a disc and `Band` for a bent strip such as a gutter or half pipe. Both start at `from` degrees measured from +X toward +Y and sweep through more than 0 and less than 360 degrees. Give a sector at least one step for each quarter turn it spans, rounding up.
+
+Cut into an outline with `WithHole` and shift it with `Moved`. Corners that turn by less than 30 degrees are shaded as one round surface. `Polygon` and `Turned` take another limit as `crease`, and 0 keeps every side flat.
 
 ```csharp
 var plate = Solid.Extrude(Outline.Rectangle(3, 2, corner: .3f).WithHole(Outline.Circle(.4f)), depth: .2f);
+var wedge = Solid.Extrude(Outline.Sector(radius: 1, from: -45, degrees: 90), depth: .2f);
 var vase = Solid.Turned([new(.2f, 0), new(.42f, .3f), new(.16f, .8f), new(.25f, 1.05f)], sides: 48, crease: 60);
 ```
 

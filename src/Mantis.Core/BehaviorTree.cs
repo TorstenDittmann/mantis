@@ -15,6 +15,8 @@ public abstract class BehaviorNode<T>
     internal int Index { get; set; } = -1;
     internal int Parent { get; set; } = -1;
     internal virtual BehaviorNode<T>[] Children => [];
+    internal virtual ulong Facts => 0;
+    internal virtual void Invalidate() { }
     internal abstract BehaviorStatus Run(T context, BehaviorTree<T> tree);
 }
 
@@ -36,6 +38,13 @@ public static class Behavior<T>
     /// </summary>
     public static BehaviorNode<T> Condition(string name, Func<T, bool> test, Func<T, string>? observe = null) =>
         new Check(name, test, observe);
+
+    /// <summary>
+    /// Cache a pure condition until one of its fact bits changes. Pass changed bits to Tick, including
+    /// changes made while this branch is inactive. Use Condition for rules that read the clock.
+    /// </summary>
+    public static BehaviorNode<T> CachedCondition(string name, ulong facts, Func<T, bool> test, Func<T, string>? observe = null) =>
+        facts == 0 ? throw new ArgumentOutOfRangeException(nameof(facts)) : new Check(name, test, observe, facts);
 
     /// <summary>A leaf that acts on the context and reports its progress.</summary>
     public static BehaviorNode<T> Action(string name, Func<T, BehaviorStatus> run) => new Act(name, run);
@@ -67,14 +76,17 @@ public static class Behavior<T>
         }
     }
 
-    private sealed class Check(string name, Func<T, bool> test, Func<T, string>? observe) : BehaviorNode<T>(name)
+    private sealed class Check(string name, Func<T, bool> test, Func<T, string>? observe, ulong facts = 0) : BehaviorNode<T>(name)
     {
         private readonly Func<T, bool> _test = test ?? throw new ArgumentNullException(nameof(test));
         public Func<T, string>? Observe { get; } = observe;
+        private bool? _cached;
+        internal override ulong Facts => facts;
+        internal override void Invalidate() => _cached = null;
 
         internal override BehaviorStatus Run(T context, BehaviorTree<T> tree)
         {
-            bool passed = _test(context);
+            bool passed = facts == 0 ? _test(context) : _cached ??= _test(context);
             tree.Checked(this, passed);
             return passed ? BehaviorStatus.Success : BehaviorStatus.Failure;
         }
@@ -122,8 +134,8 @@ public sealed record BehaviorTransition(int Tick, string From, string To, string
 public readonly record struct BehaviorMemory(int Leaf, BehaviorStatus Status, BehaviorTransition? Transition);
 
 /// <summary>
-/// A behavior tree evaluated from the root on every tick. The tree keeps no per-node progress, so the
-/// agent's own state is the only memory and a replay reproduces every decision. When the action that
+/// A behavior tree evaluated from the root on every tick. Cached conditions store derived values only,
+/// discarded on restore. The agent's own state determines every decision. When the action that
 /// runs changes, the tree records a <see cref="BehaviorTransition"/> with the rule and observations behind it.
 /// Evaluation allocates only on a transition.
 /// </summary>
@@ -131,6 +143,7 @@ public sealed class BehaviorTree<T>
 {
     private const string Nothing = "none";
     private readonly BehaviorNode<T>[] _nodes;
+    private readonly BehaviorNode<T>[] _cached;
     private readonly List<(int Node, bool Passed)> _checks = new();
     private readonly List<int> _stack = new();
     private readonly List<int> _path = new();
@@ -153,6 +166,7 @@ public sealed class BehaviorTree<T>
         }
         Add(root, -1);
         _nodes = [.. nodes];
+        _cached = [.. nodes.Where(node => node.Facts != 0)];
     }
 
     public BehaviorNode<T> Root => _nodes[0];
@@ -166,8 +180,14 @@ public sealed class BehaviorTree<T>
     public bool Changed { get; private set; }
 
     /// <summary>Evaluate the tree once. Pass the simulation tick so transitions can be found in a trace.</summary>
-    public BehaviorStatus Tick(T context, int tick)
+    public BehaviorStatus Tick(T context, int tick) => Tick(context, tick, ulong.MaxValue);
+
+    /// <summary>OR together all facts that changed since the last evaluation. Actions still run every tick.</summary>
+    public BehaviorStatus Tick(T context, int tick, ulong changedFacts)
     {
+        if (changedFacts != 0)
+            foreach (var node in _cached)
+                if ((node.Facts & changedFacts) != 0) node.Invalidate();
         _checks.Clear();
         _stack.Clear();
         _path.Clear();
@@ -199,6 +219,7 @@ public sealed class BehaviorTree<T>
     public void Restore(BehaviorMemory memory)
     {
         if (memory.Leaf < -1 || memory.Leaf >= _nodes.Length) throw new ArgumentOutOfRangeException(nameof(memory));
+        foreach (var node in _cached) node.Invalidate();
         _leaf = memory.Leaf;
         Status = memory.Status;
         Transition = memory.Transition;

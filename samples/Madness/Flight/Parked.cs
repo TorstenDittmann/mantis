@@ -30,6 +30,7 @@ internal sealed class Parked(Vector2 at) : Place
 
     public override void Lay(World world, Level level)
     {
+        _tick = 0; Cover();
         // It came in from the south, with one long shallow bend, and the skid at the tail has cut a line between the skis.
         Vector2 On(float z, float x) => new(at.X + x + .0011f * z * z, at.Y + z); const float Step = 3; foreach (var (x, wide, deep) in ((float, float, float)[])[(-2.1f, .36f, .6f), (2.1f, .36f, .6f), (0, .10f, .5f)])
             for (float z = x == 0 ? 7.6f : -.6f; z < 66; z += Step) level.Pressed.Add(new(On(z, x), On(z + Step, x), wide, deep * Min(1, (72 - z) / 20), Press.Kind.Runner));

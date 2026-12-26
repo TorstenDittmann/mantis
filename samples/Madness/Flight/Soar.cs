@@ -13,7 +13,7 @@ namespace MantisProject;
 /// <param name="speed">In metres per second.</param>
 internal sealed class Soar(Vector3[] route, float speed = 24) : Role
 {
-    private float _along; private readonly float _long = Enumerable.Range(1, route.Length - 1).Sum(i => Vector3.Distance(route[i - 1], route[i])); private Vector3 _at = route[0]; private double _yaw;
+    private float _along; private readonly float _long = Enumerable.Range(1, route.Length - 1).Sum(i => Vector3.Distance(route[i - 1], route[i])); private Vector3 _at = route[0]; private double _yaw; private bool _over;
     /// <summary>How much of the route is behind the plane, from 0 to 1.</summary>
     public float Share => _along / _long;
     public Vector3 At => _at;
@@ -29,6 +29,6 @@ internal sealed class Soar(Vector3[] route, float speed = 24) : Role
         // Slow at both ends, as if it took off and landed.
         float edge = MathF.Min(_along, _long - _along); _along += speed * Math.Clamp(.15f + edge / 400, .15f, 1) * World.Dt; var next = Point(_along + 30); var way = next - _at; _at = Exact.Lerp(_at, Point(_along), .08f);
         double turn = Math.Atan2(way.X, -way.Z) - _yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; _yaw += turn * .03; var hero = world.Hero; hero.Roll = (float)(turn * .5); Turn(world, command, -1, 1); hero.Yaw += turn * .03; hero.Eye = _at; hero.Feet = _at - new Vector3(0, Hero.EyeHeight, 0);
-        if (_along >= _long) { hero.Feet = route[^1]; world.Be(new Walk(), cut: true); }
+        if (_along >= _long && !_over) { _over = true; world.Veil(() => { if (!ReferenceEquals(world.Role, this)) return; world.Hero.Feet = route[^1]; world.Be(new Walk(), cut: true); }); }
     }
 }

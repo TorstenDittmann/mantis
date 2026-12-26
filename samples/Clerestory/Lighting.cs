@@ -121,17 +121,23 @@ internal sealed partial class Library
             Light(p + 5.15f * Sun, Z * 1.13f, Sun * 5.15f, .055f, .5f);
         }
         var right = Vector3.Normalize(Vector3.Cross(shot.Target - shot.Eye, Y));
-        foreach (var (p, size) in _glows)
+        for (int i = 0; i < _glows.Count; i++)
         {
+            var (p, size) = _glows[i];
             var origin = p + .23f * size * Vector3.Normalize(shot.Eye - p);
-            Light(origin, right * size, Y * size, size > 4 ? .37f : .21f);
+            // Only the lamps flicker. The large rose gives a steady backlight.
+            float light = size > 4 ? .32f : .24f + .026f * Sin(shot.Phase * 9 + i) + .014f * Sin(shot.Phase * 21 - i);
+            Light(origin, right * size, Y * size, light);
         }
         for (int i = 0; i < _dust.Length; i++)
         {
-            float a = shot.Phase + i * 2.4f;
-            var p = _dust[i] + new Vector3(.32f * Sin(a), .28f * Cos(a), .23f * Cos(2 * a));
-            float r = .032f + .014f * Cos(a);
-            Light(p, r * right, r * Y, .53f + .39f * Cos(a * 2));
+            var (s, c) = SinCos(shot.Phase + i * 2.4f);
+            float shimmer = 2 * c * c - 1;
+            var p = _dust[i] + new Vector3(.32f * s, .28f * c, .23f * shimmer);
+            // Fade out nearby motes before they cover the lens on the return trip.
+            float fade = Math.Clamp(Vector3.DistanceSquared(shot.Eye, p) - .64f, 0, 1);
+            float r = .032f + .014f * c;
+            Light(p, r * right, r * Y, fade * (.53f + .39f * shimmer));
         }
         _haze.MarkVerticesChanged();
     }

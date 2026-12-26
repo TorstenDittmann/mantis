@@ -35,6 +35,7 @@ internal sealed class IceMirror(Vector3 foot, Vector3 way) : Place
         }
         return new Mesh([.. points], [.. order]) { Shading = Ice };
     }
+    public override void Every(Scene scene) => Reflected.Every(scene);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (Vector3.DistanceSquared(sight.Eye, _at) > 90 * 90) return; if (_slab == null) { _slab = new(Build(), [new(Matrix4x4.CreateRotationY(MathF.Atan2(way.X, way.Z)) * Matrix4x4.CreateTranslation(_at), Vector4.One)]) { Id = "ice-mirror", Passes = RenderPass.Transparent, StaticTransforms = true }; }
@@ -57,6 +58,8 @@ internal sealed class Reflected(string id, Vector3 foot, Vector3 way) : Being(id
         if (_model != null) yield break; var look = Light.With("pane", new Vector4(foot.X, foot.Z, way.X, way.Z)).With("stand", new Vector4(foot.Y, IceMirror.Half - .17f, IceMirror.High - .30f, 1));
         foreach (var step in ElderSkin.Steps(look, look, .3f)) { if (step != null) { _model = step.Drawn(); Stock.Passing(() => _model = null); } yield return .5f; }
     }
+
+    public static void Every(Scene scene) { int first = scene.Batches.Count; _model?.CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.Identity, Vector4.One); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Passes = RenderPass.Color }; }
 
     public override void Tick(World world)
     {

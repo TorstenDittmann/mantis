@@ -345,11 +345,11 @@ internal sealed class Parting : Hunt
         Vector3 On(float t, float x, bool over, float off) { float a = t * MathF.Tau, c = MathF.Cos(a), s = MathF.Sin(a), k = MathF.Pow(MathF.Pow(MathF.Abs(c), 9) + MathF.Pow(MathF.Abs(s), 9), -1 / 9f); return over ? new(x + .004f * MathF.Sin(a * 2 + x * 40), Up + s * k * (Y + off), c * k * (Z + off)) : new(c * k * (X + off), Up + s * k * (Y + off), x + .003f * MathF.Sin(a * 3)); }
         uint seed = 0; foreach (var (x, over) in ((float, bool)[])[(-.082f, true), (.074f, true), (.006f, false)])
         {
-            m.Tube(Looks.Rope, [.. Enumerable.Range(0, 65).Select(i => On(i / 64f, x, over, .004f))], _ => .0050f, null, 7); seed += 100;
-            for (int i = 0; i < 9; i++)
+            m.Tube(Looks.Rope, [.. Enumerable.Range(0, 33).Select(i => On(i / 32f, x, over, .005f))], _ => .0068f, null, 6); seed += 100;
+            for (int i = 0; i < 5; i++)
             {
-                float from = (i + .55f * Maker.Dice(i, seed)) / 9, wide = .030f + .055f * Maker.Dice(i, seed + 1), thick = .0062f + .0034f * Maker.Dice(i, seed + 2);
-                fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 11).Select(k => On(from + wide * k / 10, x, over, .0045f))], t => thick * (.25f + .75f * MathF.Pow(MathF.Sin(MathF.PI * Math.Clamp(t, .02f, .98f)), .6f)) * (1 + .13f * MathF.Sin(t * 27 + i)), new(.10f + .40f * Maker.Dice(i, seed + 3), 1, 1), 8);
+                float from = (i + .55f * Maker.Dice(i, seed)) / 5, wide = .030f + .055f * Maker.Dice(i, seed + 1), thick = .0092f + .0044f * Maker.Dice(i, seed + 2);
+                fine.Tube(Pass.Snow.Ice, [.. Enumerable.Range(0, 6).Select(k => On(from + wide * k / 5, x, over, .0055f))], t => thick * (.25f + .75f * MathF.Pow(MathF.Sin(MathF.PI * Math.Clamp(t, .02f, .98f)), .6f)) * (1 + .13f * MathF.Sin(t * 27 + i)), new(.10f + .40f * Maker.Dice(i, seed + 3), 1, 1), 6);
             }
         }
         // They hang where the cord turns over the upper edge and runs along the side, never in a row.
@@ -359,14 +359,15 @@ internal sealed class Parting : Hunt
             fine.Turned(Pass.Snow.Ice, at, [new(0, -down), new(.0011f, -down * .8f), new(.0026f, -down * .35f), new(.0046f, 0), new(.0030f, .006f), new(0, .009f)], new(.25f + .3f * Maker.Dice(i, 10), 1, 1), 7);
         }
     }, .4f);
+    internal static House[] Shown => [Box, Bundle];
     private static readonly House Bundle = new("roads-net-carried", (m, _, _) =>
     {
         // Folded in loops and hung over both hands: soaked in persimmon juice, which makes a net brown and lets it last.
-        for (int i = 0; i < 54; i++)
+        for (int i = 0; i < 22; i++)
         {
-            float a = i * 2.39996f, r = .062f * MathF.Sqrt((i + .5f) / 54), long_ = .19f + .05f * Maker.Dice(i, 91), drop = .10f + .07f * Maker.Dice(i, 92); var line = new Vector3[17];
-            for (int k = 0; k < 17; k++) { float t = k / 8f - 1, far = MathF.Abs(t); line[k] = new(t * long_ * (1 - .25f * far * far), r * MathF.Sin(a + t * 1.7f) * (1 - .25f * far) - drop * far * far * far + .02f, r * MathF.Cos(a + t * 1.7f) * (1.1f + .2f * far) + .004f * MathF.Sin(t * 19 + i)); }
-            m.Tube(Looks.Hemp, line, _ => .0030f, new(.15f + .06f * Maker.Dice(i, 93), .115f, .085f), 5);
+            float a = i * 2.39996f, r = .062f * MathF.Sqrt((i + .5f) / 22), long_ = .19f + .05f * Maker.Dice(i, 91), drop = .10f + .07f * Maker.Dice(i, 92); var line = new Vector3[9];
+            for (int k = 0; k < 9; k++) { float t = k / 4f - 1, far = MathF.Abs(t); line[k] = new(t * long_ * (1 - .25f * far * far), r * MathF.Sin(a + t * 1.7f) * (1 - .25f * far) - drop * far * far * far + .02f, r * MathF.Cos(a + t * 1.7f) * (1.1f + .2f * far) + .004f * MathF.Sin(t * 19 + i)); }
+            m.Tube(Looks.Hemp, line, _ => .0068f, new(.15f + .06f * Maker.Dice(i, 93), .115f, .085f), 5);
         }
         for (int i = 0; i < 7; i++) m.Turned(Looks.Jar, new((i % 2 == 0 ? 1 : -1) * (.13f + .03f * Maker.Dice(i, 94)), -.10f - .03f * Maker.Dice(i, 95), .055f * (Maker.Dice(i, 96) * 2 - 1)), [new(0, -.013f), new(.012f, -.007f), new(.013f, .006f), new(0, .013f)], null, 8);
         m.Lash(Looks.Rope, new(.01f, .02f, 0), Vector3.UnitX, .066f, .005f, 4);

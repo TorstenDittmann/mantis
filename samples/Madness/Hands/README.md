@@ -33,7 +33,7 @@ toys.Line("line", a, b, c);                                            // follow
 toys.Wall("ice", foot, top, facing, wide, over, rot: (u, v) => 0..1);  // two axes. Ice above .5 breaks out. w.Done("ice") at the top
 ```
 
-What a thrown thing knocks over is heard there and not at the player: `level.Racket` says where, how far it carries and when, and the cues are `clatter` and `smash`.
+What a thrown thing knocks over is heard there and not at the player: `level.Racket` says where, how far it carries and when, and the cues are `clatter` and `smash`. As long as the fire button is held, `Arc` shows the way of the throw and where it lands, and `Toys.Aim` turns it a little toward a `Mark` or a foe that is nearly there.
 `thing.Lands` is called where it first hits. `thing.Shows`, `slab.Shows` draw the real thing instead of the grey one.
 
 ## Work for two hands

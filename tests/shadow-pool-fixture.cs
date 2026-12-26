@@ -23,7 +23,9 @@ internal sealed class Street
     private readonly ResidentScene _walls = new();
     private readonly int[] _handles = new int[2];
     private readonly bool[] _standing = [true, true];
-    private readonly DynamicInstances _cart = new(1);
+    // The small parts inside the cart stay in the overlap of its two poses. Only its shell moves.
+    // This exercises a nonzero partial buffer offset in color and cached shadow passes.
+    private readonly DynamicInstances _cart = new(256);
     private float _cartAt = float.NaN;
 
     private static Instance Box(float x, float y, float z, float w, float h, float d) =>
@@ -34,6 +36,8 @@ internal sealed class Street
 
     public Street()
     {
+        for (int i = 0; i < 255; i++)
+            _cart[i] = Box((i % 16 - 8) * .03f, .6f, -8.25f + (i / 16 - 8) * .03f, .02f, .02f, .02f);
         for (int i = 0; i < 2; i++) _handles[i] = _walls.Add(Wall(i));
         for (int house = 0; house < 15; house++)
             foreach (int side in new[] { -1, 1 })
@@ -64,7 +68,7 @@ internal sealed class Street
         if (step is >= 5 and <= 7)
         {
             float at = step == 5 ? -8 : -8.5f;
-            if (_cartAt != at) _cart[0] = Box(0, .6f, _cartAt = at, 1.4f, 1.2f, 2);
+            if (_cartAt != at) _cart[255] = Box(0, .6f, _cartAt = at, 1.4f, 1.2f, 2);
             scene.Batches.Add(_cart.Bind(Stone));
         }
         scene.LocalLights = [.. Enumerable.Range(0, 30).Select(i =>
