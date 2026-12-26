@@ -55,6 +55,8 @@ static string Brush(string source, string text)
     var own = System.Text.RegularExpressions.Regex.Match(text, "^//= HAND (vec4\\([^)]*\\)) HOLD (\\S+)", System.Text.RegularExpressions.RegexOptions.Multiline); if (own.Success) return (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + own.Groups[1].Value + "\n#define HOLD " + own.Groups[2].Value + "\n";
     return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
 }
+// Paper is what one reads and what shadows fall on, see PAPER in look/after.glsl. One look of the foundry in many says itself whether it is paper.
+static string Paper(string source) => source.Contains("blade/paper") ? "#define PAPER 1.\n" : source.Contains("foundry/matter") ? "#ifdef MATERIAL_TABLE\n#ifdef MATERIAL_SHEET\n#define ROOM 512.\n#else\n#define ROOM 64.\n#endif\nfloat paperAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); return step(.8, texelFetch(looks, ivec2(int(id.x + 16. + (id.y + 16.) * 32. + .5), 1), 0).x); }\n#define PAPER paperAt(i.uv)\n#elif !defined(MATERIAL_ROUND)\n#define PAPER step(1.5, upon.x)\n#endif\n" : "";
 void Calm(JsonObject surfaces)
 {
     string before = Path.Combine(here, "look", "calm.glsl"), after = Path.Combine(here, "look", "after.glsl"); if (!File.Exists(before)) return; string first = File.ReadAllText(before), last = File.ReadAllText(after);
@@ -63,7 +65,7 @@ void Calm(JsonObject surfaces)
         var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
         string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
         if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
-        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Brush(source, text) + last;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Paper(source) + Brush(source, text) + last;
         // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
         if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
         Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);
