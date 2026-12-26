@@ -84,13 +84,13 @@ internal static class Neighbours
     {
         // Nailed on in the wind: a corner hangs over. What is written on it stands in four columns.
         Vector3 At(float u, float v) { float bent = MathF.Pow(MathF.Max(0, u * .8f + v - 1.25f), 2) * .35f; return new((u - .5f) * .21f, .17f - v * .34f, .004f + bent + .003f * MathF.Sin(v * 9 + u * 4)); }
-        foreach (int s in (int[])[1, -1]) m.Sheet(Looks.Sheet, (u, v) => At(u, v) - new Vector3(0, 0, s < 0 ? .0006f : 0), 60, 96, Vector3.UnitZ * s, (u, v) => new(u * .21f, v * .34f), (u, v) =>
+        foreach (int s in (int[])[1, -1]) m.Sheet(Looks.Sheet, (u, v) => At(u, v) - new Vector3(0, 0, s < 0 ? .0006f : 0), s < 0 ? 8 : 60, s < 0 ? 12 : 96, Vector3.UnitZ * s, (u, v) => new(u * .21f, v * .34f), (u, v) =>
         {
             int column = (int)MathF.Floor((1 - u) * 5.2f - .1f); float x = ((1 - u) * 5.2f - .1f) - column - .5f, y = v * 11.5f - .6f; int sign = (int)MathF.Floor(y); float q = y - sign - .5f; int k = column * 31 + sign * 7; bool ink = s > 0 && column is >= 0 and < 5 && sign >= (column == 0 ? 0 : 1) && sign < (column switch { 0 => 7, 4 => 5, _ => 10 - column % 2 }) && MathF.Abs(x) < .34f && MathF.Abs(q) < .40f && (MathF.Abs(q - .24f * (Maker.Dice(k, 1110) - .5f) * 2) < .055f || MathF.Abs(x - .22f * (Maker.Dice(k, 1111) - .5f) * 2) < .055f || MathF.Abs(q * .7f + x * (Maker.Dice(k, 1112) > .5f ? 1 : -1) - .1f) < .05f || MathF.Abs(q + .27f) < .045f && Maker.Dice(k, 1113) > .4f);
             return ink ? new(.05f, .045f, .045f, 1) : new(new Vector3(.86f, .80f, .68f) * (.92f + .1f * Maker.Wave(u * 6, v * 9, 1114)), 1);
         });
         m.Box(Looks.Steel, new(.010f, .010f, .012f), new Vector3(-.09f, .155f, .008f), null, .002f); m.Box(Looks.Steel, new(.010f, .010f, .012f), new Vector3(.09f, .155f, .008f), null, .002f);
-    }, 1);
+    }, 1) { Casts = 0b0001 };
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         string end = w.Fact("hunt.water"); if (end is not ("killed" or "bound" or "settled") && canvas.Sees(Notice, 1, 40)) Paper.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(.9f, 2.8f)) * Matrix4x4.CreateTranslation(Notice));
