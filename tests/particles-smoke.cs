@@ -147,14 +147,16 @@ JsonNode[] Stress(JsonNode[] frames, string label)
 
 void Review(JsonNode[] full, JsonNode[] review, string native, string? output)
 {
-    // The quarter-detail review keeps about a quarter of the particles in quarter-size pools, so it uploads less.
+    // The quarter-detail review keeps about a quarter of the particles in quarter-size pools, so it uploads less over the
+    // whole run. A single moment can differ, because only pools of 256 instances and more upload just what changed.
+    int Uploaded(JsonNode[] frames) => frames.Sum(f => (int)f["uploaded"]!);
+    Check.That(Uploaded(review) < Uploaded(full) * .75, ("review uploads", Uploaded(review), Uploaded(full)));
     for (var i = 0; i < full.Length; i++)
     {
         int a = (int)full[i]["alive"]!, b = (int)review[i]["alive"]!;
         if (a < 400) continue;
         // The full run turns some emitters away that the review keeps, so allow more than a quarter.
         Check.That(b > a * .15 && b < a * .5, ("review particles", stressTimes[i], a, b));
-        Check.That((int)review[i]["uploaded"]! < (int)full[i]["uploaded"]!, ("review uploads", stressTimes[i]));
     }
     // It still looks like the same scene: its particles change the frame about as much as the full set does.
     var empty = Rgb.Load(Path.Combine(native, $"stress-{full.Length - 1}.png"));
