@@ -149,6 +149,16 @@ internal sealed class Mine
         if (!calm) { dog.Rides = null; _dog = false; return; }
         if (_hops > 0) { _hops--; float u = 1 - _hops / (float)Leap; dog.Rides = (Mix(_leapt, seat, Easing.Smooth(u)) + new Vector3(0, 1.4f * u * (1 - u), 0), seat); if (_hops == 0) w.Cue("wood", seat, .35f); return; }
         if (_hops < 0) { _hops++; float u = 1 + _hops / (float)Leap; dog.Rides = (Mix(_leapt, _to, Easing.Smooth(u)) + new Vector3(0, 1.4f * u * (1 - u), 0), _to); if (_hops == 0) { dog.Rides = null; dog.Feet = Ground.On(_to); _dog = false; dog.Go(Dogs.Heel); } return; }
+        if ((!Aboard || _out) && Ground.Height((_out ? _to : w.Hunter.Feet).X, (_out ? _to : w.Hunter.Feet).Z) < Tides.Level(w) - .30f)
+        {
+            // On the rock and on the pier there is no way for him. He keeps the boat and looks after the hunter.
+            dog.Rides = (seat, w.Hunter.Feet); return;
+        }
+        if (!Aboard && Far(w.Hunter.Feet, To(default)) > 7)
+        {
+            // Whoever has gone ashore over the pier is followed through the water.
+            for (float t = 0; t <= 1; t += .02f) { var p = Ground.On(Vector3.Lerp(To(default), w.Hunter.Feet, t)); if (p.Y < Tides.Level(w) - .15f) continue; dog.Rides = null; dog.Feet = p; _dog = false; dog.Go(Dogs.Heel); w.Cue("splash", p, .5f); return; }
+        }
         if (!Aboard || _out) { (_hops, _leapt) = (-Leap, seat); if (!_out) _to = w.Hunter.Feet; } else dog.Rides = (seat, front);
     }
 
@@ -160,7 +170,7 @@ internal sealed class Mine
         if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 3 }; yield break; }
         if (n._world == null || n._steps > 0) yield break;
         if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 3.4f }; yield break; }
-        if (MathF.Abs(n.Speed) < .9f && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), land.Y > Tides.Level(w) + 1 ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
+        if (MathF.Abs(n.Speed) < .9f && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
     }
 
     // ---------------------------------------------------------------- the picture

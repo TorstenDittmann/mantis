@@ -127,7 +127,7 @@ internal static class DryStep
     internal static void Solids(Plan plan)
     {
         float turn = Atan2(Front.X, Front.Z); void Box(float x, float z, float wide, float deep, float top) => plan.Box(On(x, -6, z), new(wide, 6 + top, deep), turn, default);
-        Box(0, -.7f, 5.2f, 4.6f, Top - .02f); Box(0, -.6f, 7.0f, 6.0f, .2f); for (int i = 0; i < Steps; i++) { var (y, z) = Step(i); Box(0, z, Half * 2 + .1f, Tread + .02f, y); foreach (int s in (int[])[-1, 1]) Box(s * (Half + .55f), z, .9f, Tread + .02f, y + .05f); }
+        Box(0, -.7f, 5.2f, 4.6f, Top - .02f); /* No edge is higher than one can climb down, or somebody would fall into the bay. */ Box(0, -.7f, 6.1f, 5.2f, .95f); Box(0, -.7f, 6.9f, 5.8f, .2f); for (int i = 0; i < Steps; i++) { var (y, z) = Step(i); Box(0, z, Half * 2 + .1f, Tread + .02f, y); foreach (int s in (int[])[-1, 1]) Box(s * (Half + .55f), z, .9f, Tread + .02f, y + .05f); }
         plan.Box(On(House_.X, Top, House_.Z), new(1.2f, 1.5f, 1.0f), turn, default); foreach (int s in (int[])[-1, 1]) foreach (var (z, r) in ((float, float)[])[(0, .27f), (-1.25f, .15f), (1.25f, .15f)]) plan.Post(On(s * Legs, -6, Gate + z), r, 10);
     }
 

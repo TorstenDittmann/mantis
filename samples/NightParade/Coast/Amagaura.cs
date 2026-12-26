@@ -18,8 +18,8 @@ internal static class Amagaura
     private static Matrix4x4 Place(Vector3 at, float turn = 0) => Matrix4x4.CreateRotationY(turn + Turn) * Matrix4x4.CreateTranslation(On(at.X, at.Y, at.Z));
 
     /// <summary>How deep the moored boat lies, and how it moves when nothing moves it.</summary>
-    private const float Draught = .17f;
-    private static readonly House Moored = new("coast-boat", (m, fine, _) => Boat.Build(m, fine, Draught + .10f), 3.6f) { Plain = 40 };
+    private const float Draught = .07f;
+    private static readonly House Moored = new("coast-boat", (m, fine, _) => Boat.Build(m, fine, .27f), 3.6f) { Plain = 40 };
 
     // One mirror for each hand's width that the sea falls.
     private static readonly LiveReflection?[] Mirrors = new LiveReflection?[14];
