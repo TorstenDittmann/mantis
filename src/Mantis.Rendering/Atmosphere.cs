@@ -165,6 +165,12 @@ public sealed record CloudLayer
     /// <summary>How strongly clouds dim direct sunlight on surfaces and in fog, in [0, 1].</summary>
     public float Shadow { get; init; } = 1;
 
+    /// <summary>
+    /// Width in radians of the brush strokes that the clouds are painted with, up to .2. Zero draws them as they are. A stroke
+    /// stays where it is in the sky and takes one color from the cloud behind it.
+    /// </summary>
+    public float Strokes { get; init; }
+
     /// <summary>This layer under a kind of weather: its cover, and taller, denser clouds as a storm builds.</summary>
     public CloudLayer Under(SkyWeather weather) => this with
     {
@@ -190,6 +196,8 @@ public sealed record CloudLayer
             throw new ArgumentOutOfRangeException(nameof(Wind), "Expected a finite wind.");
         if (!(Towers is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(Towers), "Expected cloud towers in [0, 1].");
+        if (Strokes is not 0 and not (>= .001f and <= .2f))
+            throw new ArgumentOutOfRangeException(nameof(Strokes), "Expected no cloud strokes or a width in [0.001, 0.2].");
         if (Travel is { } moved && !(float.IsFinite(moved.X) && float.IsFinite(moved.Y)))
             throw new ArgumentOutOfRangeException(nameof(Travel), "Expected a finite cloud travel.");
         if (!(Shadow is >= 0 and <= 1))
@@ -305,7 +313,7 @@ public sealed class AtmosphereBuffer
         Write(CloudOffset + 4, new Vector4(travel, c.FeatureSize, c.Shadow));
         // Clouds end where haze hides them, which lies further away for a layer of larger clouds.
         Write(CloudShapeOffset, new Vector4(c.Towers, travel.Length() / c.FeatureSize, 24 * (c.Thickness + c.FeatureSize), 0));
-        Write(CloudShapeOffset + 4, new Vector4(CloudLevel(c.Coverage), CloudSlope, 0, 0));
+        Write(CloudShapeOffset + 4, new Vector4(CloudLevel(c.Coverage), CloudSlope, c.Strokes, 0));
         if (scene.Weather is { Lightning: > 0 } weather) Write(FlashOffset, new Vector4(weather.LightningColor * weather.Lightning, 0));
         var l = new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z);
         l = l.LengthSquared() > 1e-12f ? Vector3.Normalize(l) : default;
