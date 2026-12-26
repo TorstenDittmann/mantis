@@ -57,8 +57,8 @@ public sealed partial class ProjectGame
         Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
-        // On an upper floor one comes back to that floor.
-        if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + 1) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
+        // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
+        if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + .15f) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Fact("dog.with") != "" && Fact("roads.first") != "" ? Dogs.Away : Dogs.Heel);
         if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : Drill.Far)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
@@ -155,6 +155,11 @@ public sealed partial class ProjectGame
             if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
         }
     }
+
+    protected override string Moment => "The evening before";
+    protected override string Losing => "This morning would be gone";
+    /// <summary>Keep the evening before the last night. Whoever has gone back to it already has it.</summary>
+    internal void KeepEvening() { if (Fact("eve.kept") != "") return; Facts["eve.kept"] = "1"; _check = Spot(); Remember(); }
 
     /// <summary>Begin a step of the contract that runs. A fall comes back to this moment.</summary>
     internal void Open(string step)

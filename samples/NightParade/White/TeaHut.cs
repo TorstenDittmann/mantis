@@ -95,7 +95,7 @@ internal static class TeaHut
     private static IEnumerable<Func<bool>> Tells(ProjectGame w, Now n)
     {
         n.Ready = false; w.Facts["tea.told"] = "1"; w.Speak("“That is not the wind,” you say. “Somebody comes every year, stands behind this wall, and lays the flower there.”", 330); yield return Waits(380);
-        Says(w, n, "“Behind the wall,” says the host. He does not turn round."); yield return Waits(330); w.Cue("breath", At(Host + new Vector3(0, .7f, 0)), .4f); yield return Waits(120);
+        Says(w, n, "“Behind the wall,” says the host. He does not turn round."); yield return Waits(330); w.Cue("sigh", At(Host + new Vector3(0, .7f, 0)), .4f); yield return Waits(120);
         Says(w, n, "“Then my guest was never late,” he says. “My guest knew that I go when I have drunk.”"); yield return Waits(420); n.Takes = true; w.Cue("cup", At(His), .6f); n.SipTo = .12f; yield return Waits(80); Says(w, n, "He takes the other cup in both hands. “It is not good to drink alone,” says the host."); yield return Waits(300); n.Ready = true;
     }
 

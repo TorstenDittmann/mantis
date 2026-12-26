@@ -78,7 +78,7 @@ internal sealed class Tarn
         var h = w.Hunter; In++; h.Wade(1); h.Feet = At; if (h.Act == Blade.Act.Down) { Out(w); return; }
         // Down, under, and up again. After that one hangs at the edge and slides back with every pull.
         float want = In < 26 ? Mix(1.02f, -.22f, Easing.Smooth(In / 26f)) : In < 62 ? Mix(-.22f, Head, Easing.Smooth((In - 26) / 36f)) : Head + .14f * _pulls + .025f * MathF.Sin(In * .06f); h.Low = In < 62 ? want : Mix(h.Low, want, .10f);
-        if (In == 58) w.Cue("breath", h.Eyes, 1); if (In == 70 && w.Dog.Mood != Dogs.Away && w.Dog.Mood != Dogs.Hurt) { _dog = true; w.Dog.Lies = false; w.Dog.Visit(Shoreward(3.4f), At); } if (_dog && In % 95 == 80) w.Cue("bark", w.Dog.Feet, .8f);
+        if (In == 58) w.Cue("breath-burst", h.Eyes, 1); if (In == 70 && w.Dog.Mood != Dogs.Away && w.Dog.Mood != Dogs.Hurt) { _dog = true; w.Dog.Lies = false; w.Dog.Visit(Shoreward(3.4f), At); } if (_dog && In % 95 == 80) w.Cue("bark", w.Dog.Feet, .8f);
     }
     private Vector3 Shoreward(float far) { var way = Unit(Flat(At - Middle)); if (Length(Flat(At - Middle)) < .3f) way = Unit(Flat(Path[^1] - Middle)); return Ground.On(At + Scale(way, far)); }
     private void Pull(ProjectGame w)

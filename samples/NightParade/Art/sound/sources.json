@@ -405,6 +405,12 @@
     "split": "test",
     "row": 40535
   },
+  "108274": {
+    "title": "SnappingBamboo.",
+    "by": "klakmart",
+    "license": "CC0-1.0",
+    "sha256": "504f172cb76d340bdf5a415f85b67fa0e20d0740d9b14c273b87667146c0fe5a"
+  },
   "109359": {
     "title": "wood breaking.",
     "by": "SoundCollectah",
@@ -813,6 +819,12 @@
     "license": "CC0-1.0",
     "sha256": "cc2ee602b5118357e7cccce5b86b4e5ac1b8c2ca1bdd90ad3b50e88dafff7cb6"
   },
+  "203593": {
+    "title": "barkingroedeer.",
+    "by": "raoul_slayer",
+    "license": "CC0-1.0",
+    "sha256": "5e1b77ac4a8212b1e90ad1395e2b094c060a5ca8aa9d3fad5da520da2d1e3b22"
+  },
   "207371": {
     "title": "Water Splashes.",
     "by": "Phil25",
@@ -945,6 +957,36 @@
     "license": "CC0-1.0",
     "sha256": "a003a27d60dd078f6577edf22554ec4170d0e51bb51b5c5c4809f316b0d43c91"
   },
+  "233147": {
+    "title": "Pig - Snort 1 - 96kHz.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "b9032cf96e3454fc5d8d99df1f70262a5e493f105bb60c52c588ff8d0d2e8a04"
+  },
+  "233163": {
+    "title": "Pig - Snort 4 - 96kHz.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "308902052aa46e50b9227c0c7c379ba586016423a934df80ac6fc8b0da0a195c"
+  },
+  "233165": {
+    "title": "Pig - Snort 6 - 96kHz.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "f39b0f5f187b5ec6a20a3128582958841408cc86694830a7f497636b0c94f88a"
+  },
+  "233175": {
+    "title": "Pig - Grunt and Squeal 2 - 96kHz.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "4596d67f99c01ae2180c98a4014ee5eb797a3275d3f076fd033788b033d9f485"
+  },
+  "233181": {
+    "title": "Pig - Multiple Snorts 4 - 96kHz.",
+    "by": "JarredGibb",
+    "license": "CC0-1.0",
+    "sha256": "4649cd9d39d46e25d0909983dde6421ba32e6b8911854838d0ff3ea2dc7527aa"
+  },
   "234548": {
     "title": "Bonfire Flames.",
     "by": "Electroviolence",
@@ -998,6 +1040,12 @@
     "sha256": "911096c14b3f3791f85743046bfdefcbd29518c4e449a663f6250708633960c7",
     "split": "train",
     "row": 283484
+  },
+  "241356": {
+    "title": "fringe snipping.",
+    "by": "lyndseymel",
+    "license": "CC0-1.0",
+    "sha256": "c1ba8af184ffb8949a6f45c7f36872d2e6714201a74f1904f3b501211acde72f"
   },
   "244926": {
     "title": "fire-whoosh.",
@@ -1837,6 +1885,12 @@
     "split": "test",
     "row": 4204
   },
+  "425241": {
+    "title": "wild boar squeak field recording with tascam dr-70d & Rode NTG4+.",
+    "by": "Garuda1982",
+    "license": "CC0-1.0",
+    "sha256": "e002337dfe00b126c26c7fcf681fa7a0c8f7e97ad6dc8f86cd129bb8b54ef319"
+  },
   "426364": {
     "title": "Cup.",
     "by": "pbharri",
@@ -2131,6 +2185,12 @@
     "split": "train",
     "row": 36056
   },
+  "479657": {
+    "title": "R01-56-Pig Snorts and Squeals.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "05a0310784eb7e078324175a33ade9747a8f2a07775735da348e4566b24b2366"
+  },
   "479676": {
     "title": "R13-04-Horse Snort.",
     "by": "craigsmith",
@@ -2138,6 +2198,12 @@
     "sha256": "d0e5afa140a1cfbc583c2f0587331078e63299d0b2f6f50d9216139925856b23",
     "split": "train",
     "row": 275125
+  },
+  "479703": {
+    "title": "R13-31-Horse Comes in From Distance.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "8d85cf68238257c716be51a53628872c8d8ce5a5464d5a59d49f778af25bfad5"
   },
   "479825": {
     "title": "R19-13-Bear Roaring.",
@@ -2284,6 +2350,12 @@
     "sha256": "da7e6c32381f207332c59731982695fd50eb8d40aebedffbd90dd7e9865bf8ce",
     "split": "train",
     "row": 183835
+  },
+  "488378": {
+    "title": "Harvest Sounds.",
+    "by": "wobesound",
+    "license": "CC0-1.0",
+    "sha256": "ad53b12db1bb57c71ce4242b5ca5384f718b075aeb5b45398b8e27fc519edc9b"
   },
   "488672": {
     "title": "Paper.",
@@ -2607,6 +2679,12 @@
     "split": "train",
     "row": 114685
   },
+  "523272": {
+    "title": "Foley HairBrush Rub.",
+    "by": "MrFossy",
+    "license": "CC0-1.0",
+    "sha256": "5fbd50368f3dc796547558794397c4c160bcbd021e29b59af3256c9f9fdf7cec"
+  },
   "528697": {
     "title": "guitar string creaking.",
     "by": "isohoo",
@@ -2852,6 +2930,12 @@
     "sha256": "3e06e301496fa51a2791f1603d4763056933a8f263dde3bf25370b166b1ada03",
     "split": "test",
     "row": 41946
+  },
+  "548491": {
+    "title": "Crane bird calling.",
+    "by": "joakgust",
+    "license": "CC0-1.0",
+    "sha256": "4abb62554fb8cf10e6e5422a147b6a8eb7e7fc4a27941a70af487b1d12448393"
   },
   "553210": {
     "title": "Wooden Stairs.",
@@ -3354,6 +3438,14 @@
     "sha256": "3c3bdb4ae6a58689c4b06bf500f2111b9e909e91c639d1caf036ab0ef61bd29d",
     "split": "train",
     "row": 221455
+  },
+  "633207": {
+    "title": "frogs.",
+    "by": "suoguolh",
+    "license": "CC0-1.0",
+    "sha256": "fbd7509b5b2fca4e84dee3f586cbcbc094b79f801a7efc7bbacb5c39a110fd92",
+    "split": "test",
+    "row": 8455
   },
   "633220": {
     "title": "kid gasp.",
