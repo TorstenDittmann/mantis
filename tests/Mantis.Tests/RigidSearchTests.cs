@@ -56,12 +56,52 @@ public class RigidSearchTests
     [Fact]
     public void PairsOfNeighborsSpreadOverTheTable()
     {
-        foreach (int apart in (int[])[1, 2, 40, 64])
+        foreach (int apart in (int[])[0, 1, 2, 40, 64])
         {
             var hashes = new HashSet<int>();
-            for (int i = 0; i < 10_000; i++) hashes.Add(RigidWorld.PairHash.Shared.GetHashCode((ulong)(uint)i << 32 | (uint)(i + apart)));
+            for (int i = 0; i < 10_000; i++) hashes.Add(PairHash.Shared.GetHashCode((ulong)(uint)i << 32 | (uint)(i + apart)));
             Assert.InRange(hashes.Count, 9_900, 10_000);
         }
+    }
+
+    [Fact]
+    public void QueriesFollowSparseAndBulkChangesToCompoundBodies()
+    {
+        var world = new RigidWorld();
+        RigidShape[] shapes = [Crate, RigidShape.Sphere(.25f, new(1, 0, 0))];
+        for (int i = 0; i < 256; i++)
+            world.Add(i % 2 == 0 ? RigidMotion.Static : RigidMotion.Kinematic, shapes, new(i * 4, 0, 0));
+        var saved = world.Save();
+        var hits = new List<RigidRayHit>();
+        var overlap = new List<int>();
+        void Check(int id, float height)
+        {
+            var at = new Vector3(id * 4 + 1, height, 0);
+            Assert.Single(Cast(at));
+            Assert.Equal((id, 1), (hits[0].Body, hits[0].Shape));
+            Assert.Equal(1, world.Overlap(Crate, at, overlap));
+            Assert.Equal(id, overlap[0]);
+        }
+        List<RigidRayHit> Cast(Vector3 at)
+        {
+            world.CastRayAll(at + Vector3.UnitZ, at - Vector3.UnitZ, hits);
+            return hits;
+        }
+
+        Check(0, 0);
+        for (int i = 0; i < 256; i++)
+        {
+            int id = i * 73 % 256;
+            world.SetPose(id, new(id * 4, -100, 0), Quaternion.Identity);
+            world.SetPose(id, new(id * 4, 100, 0), Quaternion.Identity);
+            Assert.Empty(Cast(new(id * 4 + 1, 0, 0)));
+            Check(id, 100);
+        }
+        for (int i = 0; i < 256; i++) world.SetPose(i, new(i * 4, 5, 0), Quaternion.Identity);
+        for (int i = 0; i < 256; i++) Check(i, 5);
+        world.SetPose(3, new(12, 7, 0), Quaternion.Identity);
+        world.Restore(saved);
+        for (int i = 0; i < 256; i++) Check(i, 0);
     }
 
     [Fact]

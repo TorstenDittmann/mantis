@@ -52,6 +52,21 @@ internal static class MeshCollision
         return mesh.Tree.Find(low - room, high + room, ref found);
     }
 
+    // Keep the same outer limits as Near. In mesh space also test across the
+    // path, using the box at the start of the cast and its local displacement.
+    public static ReadOnlySpan<int> Along(RigidPart meshPart, RigidPart shape, Vector3 delta, ref int[] found)
+    {
+        var tree = meshPart.Shape.Mesh!.Tree;
+        var back = Conjugate(meshPart.Rotation);
+        var (min, max) = RigidPart.Box(shape.Min - meshPart.Center, shape.Max - meshPart.Center, default, back);
+        var path = BoxSweep.Move(min, max, Rotate(back, delta), RigidWorld.LinearSlop);
+        var (low, high) = RigidPart.Box(Vector3.Min(shape.Min, shape.Min + delta) - meshPart.Center,
+            Vector3.Max(shape.Max, shape.Max + delta) - meshPart.Center, default, back);
+        var room = new Vector3(1e-4f);
+        int count = tree.FindAlong(path with { Min = low - room, Max = high + room }, ref found, 0);
+        return BoxTree.Sorted(found, count);
+    }
+
     public static void Collide(RigidPart part, RigidPart meshPart, float margin, GroundContacts contacts)
     {
         ref int[] found = ref Found();

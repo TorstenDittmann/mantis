@@ -260,6 +260,8 @@ Shadows come from separate grids with a height error of at most `ShadowError`, 2
 
 ## Cost
 
+Run the [terrain benchmark](../benchmarks/terrain.cs) with `dotnet run -c Release benchmarks/terrain.cs` to measure short rays, streaming while walking, and cutting diagonal roads. The first ray after a tile loads, leaves or changes measures the resident bounds. Later rays reuse them. Streaming compares the edges of each row while the whole disc is loaded. With tiles still missing, it checks the resident set.
+
 Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise:
 
 | Operation | Mean |

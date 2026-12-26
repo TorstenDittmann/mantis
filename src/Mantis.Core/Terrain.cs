@@ -103,6 +103,12 @@ public sealed partial class Terrain
     /// <summary>Raised after tiles load, unload or change. Handlers should only mark caches dirty.</summary>
     public event Action<TerrainArea>? Changed;
 
+    private void Notify(TerrainArea area)
+    {
+        _rayBounds = null;
+        Changed?.Invoke(area);
+    }
+
     public bool Contains(TerrainTile tile) => _tiles.ContainsKey(tile);
 
     /// <summary>Generate a tile and apply its edits. Returns false if it was already resident.</summary>
@@ -116,7 +122,8 @@ public sealed partial class Terrain
         var data = new Data();
         Fill(tile, data);
         _tiles.Add(tile, data);
-        Changed?.Invoke(AreaOf(tile));
+        _resident.Rows.Clear();
+        Notify(AreaOf(tile));
         return true;
     }
 
@@ -124,9 +131,40 @@ public sealed partial class Terrain
     public bool Unload(TerrainTile tile)
     {
         if (!_tiles.Remove(tile)) return false;
-        Changed?.Invoke(AreaOf(tile));
+        _resident.Rows.Clear();
+        Notify(AreaOf(tile));
         return true;
     }
+
+    // A disc covers one interval of tiles per row. Comparing two complete windows costs
+    // the number of rows plus the tiles that enter or leave, even when the center moves.
+    private sealed class Window
+    {
+        public int Z0;
+        public readonly List<(int Left, int Right)> Rows = [];
+
+        // Collect this window minus the other one, in eviction order (Z, then X).
+        public void Outside(Window other, List<TerrainTile> tiles)
+        {
+            tiles.Clear();
+            for (int i = 0; i < Rows.Count; i++)
+            {
+                int z = Z0 + i, j = z - other.Z0;
+                var (left, right) = Rows[i];
+                if ((uint)j < other.Rows.Count)
+                {
+                    var (lo, hi) = other.Rows[j];
+                    for (int x = left; x <= right && x < lo; x++) tiles.Add(new(x, z));
+                    left = Math.Max(left, hi + 1);
+                }
+                for (int x = left; x <= right; x++) tiles.Add(new(x, z));
+            }
+        }
+    }
+
+    private Window _resident = new(), _requested = new();
+    private readonly List<TerrainTile> _outside = [];
+    private readonly List<(double Distance, int Z, int X)> _loads = [];
 
     /// <summary>
     /// Keep exactly the tiles within a radius of a position. Evicts the others, then loads up to
@@ -144,23 +182,45 @@ public sealed partial class Terrain
         int z0 = Floor(center.Y - (double)radius), z1 = Floor(center.Y + (double)radius);
         // A disc covers more than three quarters of its square, less the tiles it only cuts.
         if ((x1 - x0 - 1d) * (z1 - z0 - 1d) * .5 > Capacity) throw TooLarge();
-        var wanted = new List<(double Distance, TerrainTile Tile)>();
+        // Follow the two edges from row to row, using the same distance test as eviction.
+        double square = (double)radius * radius;
+        int middle = Floor(center.X), left = middle, right = middle, count = 0;
+        _requested.Z0 = z0;
+        _requested.Rows.Clear();
         for (int z = z0; z <= z1; z++)
-            for (int x = x0; x <= x1; x++)
-                if (Away(new(x, z)) is var d && d <= (double)radius * radius) wanted.Add((d, new(x, z)));
-        if (wanted.Count > Capacity) throw TooLarge();
-        foreach (var tile in _tiles.Keys.Where(t => Away(t) > (double)radius * radius).OrderBy(t => (t.Z, t.X)).ToArray()) Unload(tile);
-        int missing = 0;
-        foreach (var (_, tile) in wanted.OrderBy(w => (w.Distance, w.Tile.Z, w.Tile.X)))
         {
-            if (_tiles.ContainsKey(tile)) continue;
-            if (maxLoads > 0)
-            {
-                maxLoads--;
-                Load(tile);
-            }
-            else missing++;
+            while (left > x0 && Away(new(left - 1, z)) <= square) left--;
+            while (left < middle && Away(new(left, z)) > square) left++;
+            while (right < x1 && Away(new(right + 1, z)) <= square) right++;
+            while (right > middle && Away(new(right, z)) > square) right--;
+            _requested.Rows.Add((left, right));
+            count += right - left + 1;
+            if (count > Capacity) throw TooLarge();
         }
+
+        _requested.Outside(_resident, _outside);
+        _loads.Clear();
+        foreach (var tile in _outside)
+            if (!Contains(tile)) _loads.Add((Away(tile), tile.Z, tile.X));
+
+        if (_resident.Rows.Count > 0) _resident.Outside(_requested, _outside);
+        else
+        {
+            // A partial load or a manual change can leave holes anywhere in the disc.
+            _outside.Clear();
+            foreach (var tile in _tiles.Keys)
+                if (Away(tile) > square) _outside.Add(tile);
+            _outside.Sort(static (a, b) => (a.Z, a.X).CompareTo((b.Z, b.X)));
+        }
+        // A tile just touching the low edge stays if already loaded.
+        foreach (var tile in _outside)
+            if (Away(tile) > square) Unload(tile);
+
+        if (maxLoads > 0) _loads.Sort();
+        int loads = Math.Min(maxLoads, _loads.Count);
+        for (int i = 0; i < loads; i++) Load(new(_loads[i].X, _loads[i].Z));
+        int missing = _loads.Count - loads;
+        if (missing == 0 && Count == count) (_resident, _requested) = (_requested, _resident);
         return missing;
 
         int Floor(double v) => (int)Math.Floor(v / TileSize);
@@ -331,7 +391,7 @@ public sealed partial class Terrain
             int x = tile.X * TerrainTile.Size, z = tile.Z * TerrainTile.Size;
             if (x1 >= x - 1 && z1 >= z - 1 && x0 <= x + TerrainTile.Size + 1 && z0 <= z + TerrainTile.Size + 1) Fill(tile, data);
         }
-        Changed?.Invoke(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
+        Notify(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
     }
 
     // A square of the loose ground changed.
@@ -347,7 +407,7 @@ public sealed partial class Terrain
                 data.Measure();
             }
         int x0 = x * TerrainTile.Size, z0 = z * TerrainTile.Size;
-        Changed?.Invoke(new(x0 - 1, z0 - 1, x0 + TerrainTile.Size, z0 + TerrainTile.Size, Edit: true));
+        Notify(new(x0 - 1, z0 - 1, x0 + TerrainTile.Size, z0 + TerrainTile.Size, Edit: true));
     }
 
     private void Fill(TerrainTile tile, Data data)

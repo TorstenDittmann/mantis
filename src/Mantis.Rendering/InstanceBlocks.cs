@@ -54,7 +54,8 @@ public sealed class InstanceBlocks
     private GpuSkin? _skin;
     private ulong _vertexRevision, _instanceRevision, _skinRevision;
     private bool _sway, _valid;
-    private Vector3[] _min = [], _max = [];
+    private BatchBounds[] _blocks = [];
+    private List<BoundsGroup>? _groups;
 
     /// <summary>The middle of all instances, once <see cref="TransparentOrder"/> has asked for it.</summary>
     internal Vector3? Mean;
@@ -65,20 +66,12 @@ public sealed class InstanceBlocks
     public int Count { get; private set; }
 
     /// <summary>Lower corner of one block's world bounds.</summary>
-    public Vector3 Min(int block) => _min[block];
+    public Vector3 Min(int block) => _blocks[block].Min;
     /// <summary>Upper corner of one block's world bounds.</summary>
-    public Vector3 Max(int block) => _max[block];
+    public Vector3 Max(int block) => _blocks[block].Max;
 
     /// <summary>The union of all blocks.</summary>
-    internal BatchBounds Box
-    {
-        get
-        {
-            var (min, max) = (new Vector3(float.PositiveInfinity), new Vector3(float.NegativeInfinity));
-            for (int i = 0; i < Count; i++) (min, max) = (Vector3.Min(min, _min[i]), Vector3.Max(max, _max[i]));
-            return new(min, max);
-        }
-    }
+    internal BatchBounds Box { get; private set; }
 
     /// <summary>
     /// 1 when no instance mirrors the mesh, -1 when every instance does and 0 when the batch mixes both.
@@ -168,11 +161,7 @@ public sealed class InstanceBlocks
         _instanceRevision = revision;
         _sway = sway;
         Count = (instances.Length + Size - 1) / Size;
-        if (_min.Length < Count)
-        {
-            _min = new Vector3[Count];
-            _max = new Vector3[Count];
-        }
+        if (_blocks.Length < Count) _blocks = new BatchBounds[Count];
 
         var bounds = Bounds(mesh);
         var pad = sway ? FoliageSway : Vector3.Zero;
@@ -190,6 +179,8 @@ public sealed class InstanceBlocks
             if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
         }
         Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
+        var low = new Vector3(float.PositiveInfinity);
+        var high = new Vector3(float.NegativeInfinity);
         for (int block = 0; block < Count; block++)
         {
             var min = new Vector3(float.PositiveInfinity);
@@ -212,9 +203,12 @@ public sealed class InstanceBlocks
                 min = new Vector3(float.NegativeInfinity);
                 max = new Vector3(float.PositiveInfinity);
             }
-            _min[block] = min;
-            _max[block] = max;
+            _blocks[block] = new(min, max);
+            low = Vector3.Min(low, min);
+            high = Vector3.Max(high, max);
         }
+        Box = new(low, high);
+        _groups = empty ? null : BoundsGroup.Build(_blocks.AsSpan(0, Count), _groups);
         Volatile.Write(ref _valid, true);
     }
 
@@ -267,15 +261,35 @@ public sealed class InstanceBlocks
     /// </summary>
     public int Visible(in Matrix4x4 viewProjection, int instances, Span<(int First, int Count)> runs)
     {
-        int written = 0, start = -1;
-        for (int block = 0; block < Count; block++)
+        int written = 0, start = -1, next = 0;
+        var groups = CollectionsMarshal.AsSpan(_groups);
+        var volume = new Geometry.ClipVolume(viewProjection);
+        for (int block = 0; block < Count;)
         {
-            bool seen = _min[block].X <= _max[block].X &&
-                (float.IsInfinity(_min[block].X) || Geometry.Visible(_min[block], _max[block], viewProjection));
+            bool seen;
+            int end;
+            if (next < groups.Length && groups[next].First == block)
+            {
+                ref readonly var group = ref groups[next++];
+                if (float.IsInfinity(group.Min.X)) continue;
+                seen = volume.Visible(group.Min, group.Max);
+                if (seen && !volume.Contains(group.Min, group.Max)) continue;
+                end = group.End;
+                next = group.Next;
+            }
+            else
+            {
+                ref readonly var box = ref _blocks[block];
+                seen = box.Min.X <= box.Max.X && (float.IsInfinity(box.Min.X) || volume.Visible(box.Min, box.Max));
+                end = block + 1;
+            }
             if (seen && start < 0) start = block;
-            if (seen || start < 0) continue;
-            runs[written++] = (start * Size, (block - start) * Size);
-            start = -1;
+            if (!seen && start >= 0)
+            {
+                runs[written++] = (start * Size, (block - start) * Size);
+                start = -1;
+            }
+            block = end;
         }
         if (start >= 0) runs[written++] = (start * Size, instances - start * Size);
         return written;
