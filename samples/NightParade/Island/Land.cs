@@ -47,6 +47,8 @@ internal sealed class Land
     {
         float h = Woods.Heights.At(x, z);
         foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-8, 0), (8, 0), (0, -8), (0, 8)]) h = MathF.Min(h, Woods.Heights.At(x + a, z + b));
+        // A slot that is narrower than a step of this land would be covered by it.
+        if (Hounds.Slot.Under(x, z) is { } floor) h = MathF.Min(h, floor);
         return h - (Exact.Far(new(x, 0, z), Exact.Flat(Pass.Roots.Middle)) < 14 ? 3 : 1); // The grave in the hall of roots is deeper than that.
     }
 
