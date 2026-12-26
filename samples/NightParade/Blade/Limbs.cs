@@ -83,17 +83,18 @@ internal sealed class Limbs
     public bool Flesh;
     /// <summary>How much moon runs along the edge, from 0 to 1, and where on it that is the strongest, from the guard to the point.</summary>
     public (float Much, float Where) Moon;
-    private static readonly Mesh Line = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(1.5f, 2.1f, 3.0f)));
+    // A line thinner than a pixel breaks into dots as soon as it moves, so it is always two pixels wide, and it is weaker instead of thinner.
+    private const int Steps = 6;
+    internal static readonly Mesh[] Line = [.. Enumerable.Range(1, Steps).Select(i => { float k = i / (float)Steps; k *= k; return Solid.Box(new(1)).With(new PbrMaterial(new(.02f, .02f, .025f, 1), 0, 1, new(.62f * k, .86f * k, 1.25f * k))); })];
     private void Gleam(Scene scene, in Matrix4x4 at)
     {
-        if (Moon.Much < .02f || Inside) return; var rim = Kit.Rim; var all = new List<Instance>(rim.Length);
+        if (Moon.Much < .02f || Inside) return; var rim = Kit.Rim; var all = new List<Instance>[Steps];
         for (int i = 0; i + 1 < rim.Length; i++)
         {
-            // Light cannot be made weaker here, so the line becomes thinner. A hair is always there, and one short bright place that runs when the blade turns.
-            float u = (i + .5f) / (rim.Length - 1), off = (u - Moon.Where) / .15f, thin = Moon.Much * (.00016f + .00100f * MathF.Exp(-off * off)); var d = rim[i + 1] - rim[i]; float l = d.Length();
-            all.Add(new(Matrix4x4.CreateScale(thin, l * 1.03f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((rim[i] + rim[i + 1]) / 2) * at, Vector4.One));
+            float u = (i + .5f) / (rim.Length - 1), off = (u - Moon.Where) / .17f; int step = (int)MathF.Round(MathF.Sqrt(Moon.Much * MathF.Exp(-off * off)) * Steps); if (step < 1) continue; var d = rim[i + 1] - rim[i]; float l = d.Length();
+            (all[step - 1] ??= []).Add(new(Matrix4x4.CreateScale(.0014f, l * 1.03f, .0014f) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((rim[i] + rim[i + 1]) / 2) * at, Vector4.One));
         }
-        scene.Batches.Add(new(Line, [.. all]) { FirstPerson = true, Id = "gleam", Passes = RenderPass.Color });
+        for (int i = 0; i < Steps; i++) if (all[i] != null) scene.Batches.Add(new(Line[i], [.. all[i]]) { FirstPerson = true, Id = "gleam" + i, Passes = RenderPass.Color });
     }
     public void Steel(Scene scene, in Matrix4x4 at, bool near) { if (near) Gleam(scene, at); if (Inside && Goes > 0 && !Sticks && Flesh) scene.Batches.Add(new(Kit.Gash(Goes), [new(at, Vector4.One)]) { Layers = 1 | Layer, Id = "gash", Passes = RenderPass.Color }); Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Sticks ? Kit.Sunk(Strokes.Long - Strokes.Deep) : Inside && Goes > 0 ? Kit.Sunk(Goes) : Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near || Inside ? 1 | Layer : 1, Id = "katana-" + name }); }
 

@@ -21,15 +21,17 @@ internal static class Eve
     internal static bool Cut(ProjectGame w) => w.Fact("hermit.last") != "";
     private static bool Evening(ProjectGame w) => w.Hour is >= 19 or < 2.5f;
     /// <summary>Whether the knife may be put to the post now, and whether there is only a place for it.</summary>
-    internal static bool May(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && Called(w) && Evening(w) && w.Running == null;
-    internal static bool Room(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && w.Fact("parade.end") == "" && !Cut(w) && !May(w) && w.Tick - _felt > 600;
+    internal static bool May(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && (Called(w) || After.Due(w) && !After.Cut(w)) && Evening(w) && w.Running == null;
+    internal static bool Room(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && (w.Fact("parade.end") == "" && !Cut(w) || After.Due(w) && !After.Cut(w)) && !May(w) && w.Tick - _felt > 600;
     private static long _felt = -9999; private static long _cut = long.MinValue / 2;
-    internal static void Feel(ProjectGame w) { _felt = w.Tick; w.Tell(Called(w) ? "Not by daylight." : "There is room for one.", 200); }
+    internal static void Feel(ProjectGame w) { _felt = w.Tick; w.Tell(Called(w) || After.Due(w) ? "Not by daylight." : "There is room for one.", 200); }
 
     /// <summary>The sixtieth. The lights on the mountain go out, all of them, and after a while there is one on the road.</summary>
-    internal static void Cuts(ProjectGame w) { w.KeepEvening(); w.Facts["hermit.last"] = "1"; _cut = w.Tick; w.Tell("Sixty.", 260); }
+    internal static void Cuts(ProjectGame w) { if (After.Due(w)) { _cut = w.Tick; After.Cuts(w); return; } w.KeepEvening(); w.Facts["hermit.last"] = "1"; _cut = w.Tick; w.Tell("Sixty.", 260); }
     /// <summary>How many ticks ago the knife went in, for the picture of the post.</summary>
     internal static long Since(ProjectGame w) => w.Tick - _cut is >= 0 and var t ? t : 99999;
+    /// <summary>Whether the last sign has all its strokes now.</summary>
+    internal static bool Whole(ProjectGame w) => Cut(w) && (!After.Due(w) || After.Cut(w));
     /// <summary>They come past the hut in the night in which it is cut. Whoever has gone away from them hears them again on another night.</summary>
     internal static bool Comes(ProjectGame w) => Cut(w) && w.Fact("parade.end") == "" && Since(w) > 420 && Evening(w) && Far(w.Hunter.Feet, Island.Isle.Of("hermit").At) < 60;
     /// <summary>In this night and after the last ending of all nobody goes along the mountain.</summary>

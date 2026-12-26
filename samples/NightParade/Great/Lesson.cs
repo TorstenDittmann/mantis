@@ -31,7 +31,7 @@ internal sealed class Lesson : Hunt
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
-    public override void Clear(ProjectGame w) { base.Clear(w); w.Hunter.Seated = false; w.Hunter.Deck = null; w.Hunter.Low = 1.02f; w.Bound = 0; w.Facts.Remove("wind.fight"); w.Facts.Remove("wind.helps"); Games.Remove(w); }
+    public override void Clear(ProjectGame w) { base.Clear(w); w.Hunter.Seated = false; w.Hunter.Deck = null; w.Hunter.Low = 1.02f; w.Bound = 0; w.Facts.Remove("wind.fight"); w.Facts.Remove("wind.helps"); w.Facts.Remove("wind.lights"); Games.Remove(w); }
 
     /// <summary>Between the mats, a step to the right of your knees.</summary>
     private static Vector3 Before => LongWind.Home.On(1.25f, .02f, -1.0f); private static Vector3 Perch => Mix(LongWind.Ridge.From, LongWind.Ridge.To, .5f);

@@ -5,6 +5,15 @@ mat3 frame(vec3 n, vec3 px, vec3 py, vec2 ux, vec2 uy) {
     vec3 t = a * ux.x + b * uy.x, d = a * ux.y + b * uy.y; float size = turn * inversesqrt(max(max(dot(t, t), dot(d, d)), 1e-20));
     return mat3(t * size, d * size, n);
 }
+// Round the crater the rock once ran. It cooled in lobes that hang down a slope in bows, and the skin of each lobe lies in ropes. RGB, and in alpha how a bow bends the light up or down.
+float molten(vec3 p) { return 1. - smoothstep(95., 150., length(p.xz - vec2(-787., 90.))); }
+vec4 lava(vec3 p, float grain, float away) {
+    vec2 q = vec2(dot(p.xz, vec2(.8, -.6)), p.y); q += vec2(3., 5.) * (vec2(cloud(q * .11 + 3.), cloud(q * .13 + 19.)) - .5);
+    float lobe = cloud(q * vec2(.16, .09)), bow = q.y * .30 + 1.6 * lobe + .55 * cos(q.x * .42 + 6. * lobe), big = fract(bow), rope = fract(bow * 7. + .8 * cos(q.x * 1.9 + floor(bow) * 2.) + 1.2 * cloud(q * .9)), near = 1. - smoothstep(18., 60., away);
+    // A lobe is lit on its back and black under its lip, where the next one came out. Only here and there its skin is wrinkled. Everywhere else it is broken and rough.
+    float skin = near * smoothstep(.46, .62, cloud(q * .33 + 71.)), chip = cloud(q * 2.6 + 13.), bit = cloud(q * 9.7 + 5.), back = smoothstep(0., .30, big + .22 * (chip - .5)) * (1. - .45 * big), fold = mix(.80, .45 + 2.4 * rope * (1. - rope), skin), crack = 1. - smoothstep(.0, .03, abs(cloud(q * .55 + 7.) + .10 * (bit - .5) - .5)), rust = smoothstep(.60, .76, cloud(q * vec2(.55, .10) + 50.) + .12 * (bit - .5));
+    vec3 c = vec3(.045, .048, .055) * (.26 + 1.0 * back) * fold * (.35 + 1.1 * grain) * mix(1., .55 + .9 * bit, near) * (.55 + .9 * chip) * (1. - .55 * crack) * mix(.35, 1., smoothstep(46., 54., length(p.xz - vec2(-787., 90.)))); return vec4(mix(c, c * vec3(2.5, 1.15, .55), .6 * rust), .6 * (.45 - big) + near * (.35 * skin * (.5 - rope) + .9 * (chip - .5) + .7 * (bit - .5)));
+}
 vec3 chance(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 vec2 turned(vec2 p) { return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
 // The next round thing: which way its side looks here, how high it is, and its own number. What is smaller than a pixel turns into its average.
@@ -42,7 +51,7 @@ void distant(inout Surface s, vec3 one, vec3 p, vec3 n, float grown, vec3 stone,
     // Where it is steep the ground has broken off. Layers stand out of it, with black cracks between them and grass on their edges.
     float ledge = cloud(vec2((p.x + p.z) * .05, p.y * .34 + 2.6 * broad)), steep = smoothstep(.79, .69, n.y + .12 * (broad - .5) + .14 * (ledge - .5) + .05 * (rise - .5));
     if (steep > 0.) {
-        float crack = smoothstep(.40, .47, ledge) * (.65 + .35 * smoothstep(.30, .42, noise2(vec2((p.x - p.z) * .42 + 5. * broad, p.y * .22)))); vec3 crag = mix(stone, wide, .5) * vec3(1.0, .95, .88) * mix(.30, 1.20, crack) * mix(vec3(1.), min(one * 5., vec3(1.3)), .6);
+        float crack = smoothstep(.40, .47, ledge) * (.65 + .35 * smoothstep(.30, .42, noise2(vec2((p.x - p.z) * .42 + 5. * broad, p.y * .22)))); vec3 crag = mix(stone, wide, .5) * vec3(1.0, .95, .88) * mix(.30, 1.20, crack) * mix(vec3(1.), min(one * 5., vec3(1.3)), .6); float melt = molten(p); if (melt > 0.) { vec4 v = lava(p, 1.5 * stone.g, 200.); crag = mix(crag, v.rgb * 1.2, melt); }
         c = mix(c, crag, steep); side *= 1. - steep; s.occlusion *= mix(1., mix(.5, 1., crack), steep);
     }
     raised = rise; s.baseColor = c; s.normal = normalize(n + vec3(side.x, 0., side.y)); s.occlusion *= mix(.62, 1., max(rise, 1. - grown)); s.roughness = .92; s.metallic = 0.; s.specular = .3;

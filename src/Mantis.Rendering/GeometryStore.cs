@@ -33,6 +33,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// </summary>
     public bool Morphs;
     /// <summary>
+    /// Revised vertices show the same surface in other detail, or another place of it. They are no movement, so hosts
+    /// draw no motion from the old ones to the new ones.
+    /// </summary>
+    public bool Still;
+    /// <summary>
     /// Set for indices that stay while the vertices over them change in place, as those of a character do. Renderers
     /// then take the time to sort them. New indices with every change are not worth it.
     /// </summary>

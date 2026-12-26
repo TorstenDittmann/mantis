@@ -28,7 +28,7 @@ internal sealed class Air
         };
     }
 
-    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps };
+    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps }; private readonly RainSplashes _splashes = new(8, 12) { Size = .014f, Color = new(.92f, .97f, 1), DripRate = 5 };
     /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
     public const string WarmGround = "warm-ground";
     // What somebody carries keeps nothing dry: it would drag a hole through the snow behind them.
@@ -48,10 +48,10 @@ internal sealed class Air
             Region.Red => Spell.Clear,
             Region.Rain => Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
             Region.Shut => Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
-            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), Mountain.Cloud.Above(at))
+            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), Mountain.Cloud.Above(at, w.Hour))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
-        here = Spell.Mix(here, Of(Region.Dark), dark); float first = Great.Fireside.Snows(w, at);
+        here = Spell.Mix(here, Of(Region.Dark), dark); if (Mountain.Cloud.Summit(at, w.Hour) is > 0 and var summit) here = Spell.Mix(here, new(1, .6f, 0, 0, 0, new(2.8f, .9f)), summit); float first = Great.Fireside.Snows(w, at);
         // Around the woman who asks for cold water nothing falls any more, and the sky opens.
         if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
         // Over the castle in the ice the winter is at home, and there it does not have to blow.
@@ -100,6 +100,6 @@ internal sealed class Air
         if (canvas.Scene.Globals is { } all) all["night"] = new(Easing.Smooth((w.Hour < 12 ? 5.5f - w.Hour : w.Hour - 18) / 1.2f), canvas.Scene.Weather?.SnowCover ?? 0, 0, 0);
     }
 
-    /// <summary>Called last: roofs keep rain and snow off.</summary>
-    public void Cover(Canvas canvas, ProjectGame game) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; else if (Pass.Roots.Roof(canvas) is { } hill) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hill] }; _shelter.Update(canvas.Scene, wait: game.Whole); } }
+    /// <summary>Called last: roofs keep rain and snow off, drops burst on what lies under the open sky, and eaves drip.</summary>
+    public void Cover(Canvas canvas, ProjectGame game) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; else if (Pass.Roots.Roof(canvas) is { } hill) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hill] }; _shelter.Update(canvas.Scene, wait: game.Whole); if (canvas.Scene.Weather is { Shelters.Length: 0 }) _splashes.Draw(canvas.Scene); } }
 }
