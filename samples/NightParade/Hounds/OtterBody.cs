@@ -142,7 +142,7 @@ internal static class OtterBody
     [
         ("near", new(.0100f, .0042f, .0105f, .0040f, 0, 1, 0, 0, 1, 9000)),
         ("middle", new(.0145f, .0078f, .0165f, .0050f, 0, 1, 0, 0, 2, 5000)),
-        ("shade", new(.0200f, .0140f, .0200f, .0100f, 0, 0, 0, 0, 2))
+        ("shade", new(.0250f, .0180f, .0250f, .0210f, 0, 0, 0, 0, 4, 3000))
     ];
 
     public static SkinPart[] Cast(DogBody.Detail d)
@@ -168,7 +168,12 @@ internal static class OtterBody
             // Bare and dark, with hair between the knuckles that ends where the toes begin.
             body.Clay(paw, paw.Skin(d.Paw), (p, n) => { float along = Vector3.Dot(p with { X = Abs(p.X) } - start, way) / Vector3.Distance(start, end); return new(.95f, .2f, 0, .35f + .65f * Smooth(.30f, .05f, along)); });
         }
-        if (shade) return [body.Part("body", null!)];
+        // Ears and the longest tufts make the outline, also far away and in the shadow.
+        if (shade)
+        {
+            for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(.95f, .3f, 0, 1), side != 0); body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(.95f, .3f, 0, .6f), side == 0); }
+            Grow(); return [body.Part("body", null!)];
+        }
         for (int s = 0; s < 2; s++)
         {
             int side = s; float to = s == 0 ? -1 : 1; var eye = Side(EyeAt, side); var out_ = Vector3.Normalize(new Vector3(to * .80f, .22f, -.62f)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); var y = Vector3.Cross(out_, x);
@@ -181,9 +186,10 @@ internal static class OtterBody
             body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.03f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.85f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 10, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(.95f, .3f, 0, inner == 0 ? 1 : .35f + .5f * Smooth(.15f, .5f, Abs(u - .5f))), (side == 0) != (inner == 0)); }
         }
-        var taken = new List<(Vector3 At, float Room)>(); foreach (var (clay, on, top) in ((Clay, Hide, bool)[])[(trunk, hide, false), (head, face, true)]) new Painted.Tufts((p, n) => Spike(p, n, top), (p, _) => Fur(p, top), (p, n, flow) => Lie(p, n, flow, top), p => Coat(p, top)).Grow(body, clay, on, top ? d.Locks / 2 : d.Locks, .3f, taken);
+        Grow();
         Painted.Whiskers(body, Skull, i => { int s = i % 2; float to = s == 0 ? -1 : 1; return (head.Onto(Side(new(.0215f, .5350f + .0040f * (i / 2), -.1130f), s)), new(to, -.20f + .16f * (i / 2), -.10f)); }, 6, .048f, .0006f);
         return [body.Part("body", null!)];
+        void Grow() { var taken = new List<(Vector3 At, float Room)>(); foreach (var (clay, on, top) in ((Clay, Hide, bool)[])[(trunk, hide, false), (head, face, true)]) new Painted.Tufts((p, n) => Spike(p, n, top), (p, _) => Fur(p, top), (p, n, flow) => Lie(p, n, flow, top), p => Coat(p, top)).Grow(body, clay, on, top ? d.Locks / 2 : d.Locks, .3f, taken); }
 
         // Wet hair hangs together in flat points, down the back, over the breast and along the tail.
         static (float, float, float) Spike(Vector3 p, Vector3 n, bool head)
