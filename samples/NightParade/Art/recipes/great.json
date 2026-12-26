@@ -19,7 +19,10 @@
     "../Assets/Great/lord-middle.cast": "great/lord.cs",
     "../Assets/Great/tengu-middle.cast": "great/tengu.cs",
     "../Assets/Great/lord-far.cast": "great/lord.cs",
-    "../Assets/Great/tengu-far.cast": "great/tengu.cs"
+    "../Assets/Great/tengu-far.cast": "great/tengu.cs",
+    "../Assets/Great/nurse-near.cast": "great/nurse.cs",
+    "../Assets/Great/nurse-middle.cast": "great/nurse.cs",
+    "../Assets/Great/nurse-far.cast": "great/nurse.cs"
   },
   "surfaces": {
     "great_skin": {
@@ -51,6 +54,12 @@
     },
     "great_lord": {
       "source": "great/lord.glsl"
+    },
+    "great_nurse": {
+      "source": "great/nurse.glsl"
+    },
+    "great_creeper": {
+      "source": "great/creeper.glsl"
     }
   }
 }

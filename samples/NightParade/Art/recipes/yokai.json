@@ -22,6 +22,7 @@
       }
     },
     "yokai_drowned": { "source": "yokai/drowned.glsl" },
+    "yokai_papereye": { "source": "yokai/papereye.glsl" },
     "yokai_silkscreen": { "source": "yokai/silkscreen.glsl" },
     "yokai_cocoon": { "source": "yokai/cocoon.glsl" },
     "yokai_wetwoman": { "source": "yokai/wetwoman.glsl" },

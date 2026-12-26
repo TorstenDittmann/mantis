@@ -136,11 +136,11 @@ internal static partial class Round
         {
             Ticks++; var h = w.Hunter; var y = h.Lamp; Middle = Ticks == 1 ? h.Feet : !Quiet ? Mix(Middle, h.Feet, .035f) : Far(Middle, h.Feet) > 11 ? Mix(Middle, h.Feet, .012f) : Middle; // at the end they keep their places, but nobody gets away from them
              if (Struck > 0) Struck--; bool lit = y.Lit && y.Yours;
-            Wide += Math.Clamp((Quiet ? 4.6f : Now == Part.Large ? 7f : Pauses ? lit ? 5.2f : 6.4f : lit ? Shy : Now == Part.Three ? 4.8f : Round_) - Wide, -.02f, .05f); if (!Quiet) Turned += .0007f; Cuts.RemoveAll(c => w.Tick - c.Tick > 40);
+            Wide += Math.Clamp((Quiet ? 4.6f : Now is Part.Large or Part.Last ? 7f : Pauses ? lit ? 5.2f : 6.4f : lit ? Shy : Now == Part.Three ? 4.8f : Round_) - Wide, -.02f, .05f); if (!Quiet) Turned += .0007f; Cuts.RemoveAll(c => w.Tick - c.Tick > 40);
             // Whoever is missing leaves a gap, and the others close it slowly.
             var up = All.Where(s => s.Up || s.Gap).OrderBy(s => s.Angle).ToArray(); if (up.Length > 1 && !Quiet) for (int i = 0; i < up.Length; i++) { if (up[i].Gap) continue; float before = i == 0 ? up[^1].Angle - MathF.Tau : up[i - 1].Angle, after = i == up.Length - 1 ? up[0].Angle + MathF.Tau : up[i + 1].Angle; up[i].Angle += Math.Clamp((before + after) / 2 - up[i].Angle, -.004f, .004f); }
             Glow = Quiet ? Math.Min(1, Glow + .01f) : Math.Clamp(Glow + (lit ? -1f / Oil : 0), 0, 1); if (lit && Glow <= 0) { y.Lit = false; w.Cue("breath", y.Flame, .8f); }
-            if (Quiet) { Calm++; Since = lit ? Since + 1 : 0; return; } up = [.. up.Where(s => !s.Gap)]; if (!up.Any(s => !s.Still)) { Quiet = true; Calm = 0; Middle = h.Feet; Posts(); y.Lit = false; w.Hush(); return; }
+            if (Quiet) { Calm++; Since = lit ? Since + 1 : 0; return; } up = [.. up.Where(s => !s.Gap)]; if (!up.Any(s => !s.Still) && Now != Part.Last && All.All(s => s.Up || s.Mood == Moods.Lies) && !Over && Comes(w, "ape")) Turns(Part.Last); if (!up.Any(s => !s.Still) && (Over || !Comes(w, "ape"))) { Quiet = true; Calm = 0; Middle = h.Feet; Posts(); y.Lit = false; w.Hush(); return; }
             if (Ticks >= 170) Leads(up, lit);
         }
         private static int Order(Kind k) => k switch { Kind.Kasa => 0, Kind.Armour => 1, Kind.Person => 2, Kind.Lamp => 3, Kind.Doll => 4, Kind.Kappa => 5, _ => 6 };
@@ -154,12 +154,12 @@ internal static partial class Round
     private static bool Tired(ProjectGame w, Walker a) => a.Id is "umeno/row" or "suma/row" or "aged/row" || a.Kind switch { Kind.Lamp => w.Fact("hunt.lantern") == "settled", Kind.Armour => w.Fact("marsh.end") == "called", Kind.Kasa => w.Fact("kasa.sandal") != "", Kind.Kappa => w.Fact("hunt.mill") == "settled", _ => false };
 
     /// <summary>Whom one has killed does not come either. That place stays empty, and nobody closes it.</summary>
-    private static bool Dead(ProjectGame w, Walker a) => a.Kind == Kind.Kappa && w.Fact("hunt.mill") != "settled" || a is { Kind: Kind.Lamp, Seed: 11 } && w.Fact("hunt.lantern") == "killed";
+    private static bool Dead(ProjectGame w, Walker a) => a.Kind == Kind.Kappa && (w.Fact("hunt.mill") == "killed" || Comes(w, "mill")) || a is { Kind: Kind.Lamp, Seed: 11 } && w.Fact("hunt.lantern") == "killed";
 
     internal static IEnumerable<Func<bool>> Step(ProjectGame w)
     {
         Walker[]? all = Handed.TryGetValue(w, out var from) ? from : null; Handed.Remove(w); Parade.Forget(w); var n = Parade.Of(w); n.Row = 7; n.Ticks = 90; w.Facts.Remove("parade.end"); if (w.Hour is < 3 or > 5) w.Hour = 4.1f; var h = w.Hunter; if (!h.Lamp.Yours) h.Lamp.Find(); h.Lamp.Lit = false;
-        if (all != null) foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut"]) w.Facts.Remove(f); else { if (w.Fact("round.all") != "") w.Facts["round.thrown"] = (int.TryParse(w.Fact("round.thrown"), out int was) ? was + 1 : 1).ToString(); var gone = w.Fact("round.fell").Split(","); all = [.. Reading.Members(w)]; all = [.. all[..^1].Where(a => !gone.Contains(a.Seed.ToString()) && (w.Fact("studio.quiet") == "" || Tired(w, a)))]; int k = 0; foreach (var a in all) { var (s, c) = SinCos(k++ * MathF.Tau / all.Length); a.Feet = a.Before = Ground.On(h.Feet + new Vector3(c * 5, 0, s * 5)); a.Ahead = Unit(Flat(h.Feet - a.Feet)); } }
+        if (all != null) foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut", "round.came"]) w.Facts.Remove(f); else { if (w.Fact("round.all") != "") w.Facts["round.thrown"] = (int.TryParse(w.Fact("round.thrown"), out int was) ? was + 1 : 1).ToString(); var gone = w.Fact("round.fell").Split(","); all = [.. Reading.Members(w)]; all = [.. all[..^1].Where(a => !gone.Contains(a.Seed.ToString()) && (w.Fact("studio.quiet") == "" || Tired(w, a)))]; int k = 0; foreach (var a in all) { var (s, c) = SinCos(k++ * MathF.Tau / all.Length); a.Feet = a.Before = Ground.On(h.Feet + new Vector3(c * 5, 0, s * 5)); a.Ahead = Unit(Flat(h.Feet - a.Feet)); } }
         // Whoever is dead has not walked along, and still has a place here, which stays empty.
         foreach (var a in Reading.Everybody()) if (Dead(w, a) && w.Fact("studio.quiet") == "" && all.All(b => b.Seed != a.Seed)) { var (s, c) = SinCos(a.Seed * 2.4f); a.Feet = a.Before = Ground.On(h.Feet + new Vector3(c * 5, 0, s * 5)); a.Ahead = Unit(Flat(h.Feet - a.Feet)); all = [.. all, a]; }
         var ring = new Ring(w); Games.AddOrUpdate(n, ring); n.All = [.. all.Where(a => !Dead(w, a))]; ring.Middle = h.Feet;
@@ -168,13 +168,13 @@ internal static partial class Round
         yield return () => ring.Quiet && (ring.Since > 80 || ring.All.All(s => !s.Up));
         if (ring.All.Any(s => s.Up)) { Front.Again(w, [.. ring.All.Where(s => s.Up).Select(s => s.Who)]); yield return () => true; yield break; }
         // Nobody is there any more. It is only a road, and it is still night.
-        int t = 0, long_ = Beheld.Of(n).At.Length > 0 ? 840 : 420; yield return () => ++t > long_; n.Shuts = true; yield return () => ++t > long_ + 60; w.Facts["parade.end"] = "dark"; After.Gone(w); Tale.Quiet.Falls(w); foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut"]) w.Facts.Remove(f); w.Finish(Verdict.None);
+        int t = 0, long_ = Beheld.Of(n).At.Length > 0 ? 840 : 420; yield return () => ++t > long_; n.Shuts = true; yield return () => ++t > long_ + 60; w.Facts["parade.end"] = "dark"; After.Gone(w); Tale.Quiet.Falls(w); foreach (string f in (string[])["round.fell", "round.all", "round.part", "round.thrown", "round.owed", "round.cut", "round.came"]) w.Facts.Remove(f); w.Finish(Verdict.None);
     }
 
     internal static void Tick(ProjectGame w, Now n) { if (!Games.TryGetValue(n, out var ring)) return; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore, a.FellBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows, a.Fell); n.V = Parade.Pace; ring.Tick(); Beheld.Tick(w, n, ring.Quiet, ring.All.Count(s => s.Up)); }
     internal static Shade? Of(Now n, Walker a) => Games.TryGetValue(n, out var ring) ? Array.Find(ring.All, s => s.Who == a) : null;
     internal static bool Quiet(ProjectGame w) => w.Running is Parade && Parade.Of(w) is { Row: 7 } n && Games.TryGetValue(n, out var ring) && ring.Quiet;
-    internal static string Tell(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? $"{(r.Quiet ? "quiet " + r.Calm : r.Now + (r.Pauses ? " " + r.Pause : ""))} up {r.All.Count(s => s.Up)} left {r.Left} quietly {r.Quietly} struck {r.Struck} last {r.Last - r.Ticks} guest {r.Guest} waits {r.Guest?.Waits} reply {r.Guest?.Reply} off {(r.Guest is { } g ? Far(g.Feet, w.Hunter.Feet) : 0):0.0} to {(r.Guest is { } g2 ? Far(g2.Feet, g2.Beside) : 0):0.0} fighting {string.Join(" ", r.All.Where(s => s.Up && !s.Still))} glow {r.Glow:0.0} near {(r.All.Where(s => s.Up).MinBy(s => Far(s.Feet, w.Hunter.Feet)) is { } o ? $"{Far(o.Feet, w.Hunter.Feet):0.00} {o.Feet - w.Hunter.Feet:0.0} act {w.Hunter.Act} {o.Mood}" : "")} {string.Join(", ", r.All.Where(s => s.Up && s.Mood != Moods.Stands))}" : "";
+    internal static string Tell(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? $"{(r.Quiet ? "quiet " + r.Calm : r.Now + (r.Pauses ? " " + r.Pause : ""))} up {r.All.Count(s => s.Up)} left {r.Left} quietly {r.Quietly} struck {r.Struck} last {r.Last - r.Ticks} guest {r.Guest} {(r.Guest as MantisProject.Great.Ape)?.Mood}{(r.Guest as MantisProject.Great.Abbot)?.Mood} off {(r.Guest is { } g ? Far(g.Feet, w.Hunter.Feet) : 0):0.0} fighting {string.Join(" ", r.All.Where(s => s.Up && !s.Still))} glow {r.Glow:0.0} near {(r.All.Where(s => s.Up).MinBy(s => Far(s.Feet, w.Hunter.Feet)) is { } o ? $"{Far(o.Feet, w.Hunter.Feet):0.00} {o.Feet - w.Hunter.Feet:0.0} act {w.Hunter.Act} {o.Mood}" : "")} {string.Join(", ", r.All.Where(s => s.Up && s.Mood != Moods.Stands))}" : "";
     internal static (int Up, int Fell, bool Quiet) Count(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? (r.All.Count(s => s.Up), r.All.Count(s => !s.Up), r.Quiet) : default;
 
     // ---------------------------------------------------------------- the pilot
@@ -196,9 +196,12 @@ internal static partial class Round
             // One look round by the light of the lantern.
             if (!h.Lamp.Lit && r.Glow > .95f && r.Pause % 60 == 0 && r.Pause < 1000 && skill > .3f) return new(LookX: .02, Held: HandLamp.Key, Pressed: HandLamp.Key); return new(LookX: h.Lamp.Lit ? .024 : 0, LookY: Math.Clamp(-.02 - h.Pitch, -.02, .02));
         }
-        else if (r.Now == Part.Large)
+        else if (r.Now is Part.Large or Part.Last)
         {
-            if (r.Guest is not { } k) return default; Aim(k.Head, .09); int key = (int)(w.Tick - k.Ticks); if (k.Mood == MantisProject.Yokai.KappaMood.Push) { if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); } if (m.Answers && k.Ticks == 24) { press = Jump; x = 1; } }
+            if (r.Guest is not { } g) return default; Aim(g.Head, .09); bool Knows(int ticks) { int key = (int)w.Tick - ticks; if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); } return m.Answers; }
+            if (g is MantisProject.Yokai.Kappa { Mood: MantisProject.Yokai.KappaMood.Push } k && Knows(k.Ticks) && k.Ticks == 24) { press = Jump; x = 1; }
+            if (g is MantisProject.Great.Abbot { Mood: MantisProject.Great.Sermon.Pecks } it && Knows(it.Ticks) && it.Ticks is > 28 and < 44) hold = Aim_;
+            if (g is MantisProject.Great.Ape { Mood: MantisProject.Great.Mood.Attack, Blow: { } b } ape && Knows(ape.Ticks) && ape.Ticks - ape.Wind(b) is > -1 and < 11) hold = Aim_; if (g is MantisProject.Great.Ape && h.SinceParry is > 0 and < 10 && dice.Chance(skill)) press = Fire;
         }
         else if (r.All.Where(s => s.Mood is Moods.Circles or Moods.Calls or Moods.Strikes or Moods.Open).OrderBy(s => s.Mood == Moods.Open ? 45 : s.Arrives).FirstOrDefault() is { } foe)
         {
