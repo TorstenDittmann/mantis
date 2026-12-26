@@ -67,7 +67,11 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     /// <summary>Swim beside a boat, just out of reach, with the fin above the water.</summary>
     public Orca Shadow(Whaleboat boat, float beside) { (_boat, _wide) = (boat, beside); Begin(Aim.Shadow); return this; }
     /// <summary>Break a floe from below, or hit the keel of a boat.</summary>
-    public Orca Strike(Floe floe) { (_floe, _boat, _held) = (floe, null, false); Begin(Aim.Strike); return this; }
+    public Orca Strike(Floe floe) { (_floe, _boat, _held, _runs) = (floe, null, false, false); _lane = Lane(floe); Begin(Aim.Strike); return this; }
+    /// <summary>It stays where its run at the floe begins until somebody looks that way.</summary>
+    public bool Waits { get; set; }
+    /// <summary>It is there, and the run takes three seconds from now.</summary>
+    public bool Ready => Now == Aim.Strike && _floe != null && !_runs && Flat(_floe.At - Scale(_lane, 15)) < 10;
     public Orca Strike(Whaleboat boat) { (_boat, _floe, _held) = (boat, null, false); Begin(Aim.Strike); return this; }
     /// <summary>Come at a boat from the side and take the man at an oar.</summary>
     public Orca Bite(Whaleboat boat, int oar) { (_boat, Prey, _held, _runs, _turns, _grips) = (boat, oar, false, false, false, false); Begin(Aim.Bite); return this; }
@@ -88,7 +92,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         {
             case Aim.Circle:
                 // It swims after a point that runs before it on the circle.
-                var off = (Feet - _around) with { Y = 0 }; float out_ = MathF.Max(.5f, Length(off)); var (s, c) = SinCos(MathF.Min(1.1f, 6.5f / _wide) * _round); var on = new Vector3(off.X * c - off.Z * s, 0, off.X * s + off.Z * c); Swim(world, _around + Scale(on, _wide / out_), _pace, 1.3f); break;
+                Swim(world, Round(_around, _wide, _round), _pace, 1.3f); break;
             case Aim.Shadow when _boat != null:
                 // Level with the bow, where he at the long oar sees it. When it is too far ahead it only glides.
                 var beside = _boat.Out(new(_wide, 0, -3)); float lead = Dot(Feet - beside, _boat.Ahead); Swim(world, beside + Scale(_boat.Ahead, 9), Math.Clamp(_boat.Speed - lead * .5f, 1.2f, 6.5f), 1.3f); break;
@@ -109,7 +113,8 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         if (!_held)
         {
             // First at the surface, so that everybody sees who is coming: the fin, and a wave before the head. Then it goes under, and for two seconds there is nothing.
-            bool runs = flat > 15; Swim(world, target + drift, runs ? 7 : 6, runs ? 1.35f : 6.2f, _floe, runs); if (!runs && flat < 5.2f && Toward(target) > .6f) { _held = true; Age = 0; } else if (Age > 60 * 11) Dive(); return;
+            if (_floe != null && !_runs) { var start = target - Scale(_lane, 15); if (!Waits && (Flat(start) < 6 || Age > 60 * 6)) { _runs = true; Age = 0; } else if (Waits && Flat(start) < 11) { Swim(world, Round(start - Scale(_lane, 3), 5.5f, _round), 3.2f, 1.3f); return; } else { Swim(world, start, 6.5f, 1.8f, _floe, true); return; } }
+            bool runs = flat > (_floe != null ? 11 : 15); Swim(world, target + drift, runs ? 7 : 6, runs ? 1.35f : 6.2f, _floe, runs); if (!runs && flat < 5.2f && Toward(target) > .6f) { _held = true; Age = 0; } else if (Age > 60 * 11) Dive(); return;
         }
         // Up from the dark, with everything it has.
         float room = Feet.Y - Bed(Feet.X, Feet.Z), steep = Math.Clamp(.45f + room * .16f, .5f, 1.2f); Nod(steep, 2.4f, 5); Bank(0); var way = Direction(Yaw, Pitch); var side = Shorten((target + drift - Feet) with { Y = 0 }, 1); Thrust(way, 7.5f, 2.2f); _move += Scale(side, 5 * World.Dt); Move(world);
@@ -184,6 +189,14 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         int best = 0; float least = 999; var own = boat.In(Feet); bool before = own.Z < 0; for (int i = 0; i < 4; i++) { if (!boat.Men[i]) continue; int side = Whaleboat.Side(i); float cost = .5f * (3 - i) + (own.X * side < 0 ? 3 : 0); if (!before) foreach (float far in (ReadOnlySpan<float>)[6, 11, 16]) { var at = boat.Out(new(side * (1.5f + far * .85f), 0, Whaleboat.Thwarts[i] - far * .5f)); if (Bed(at.X, at.Z) > -4) cost += 30; if (sea.Under(at, 1) != null) cost += far < 9 ? 14 : 5; if (far > 15) cost += Flat(at) * 1.6f; } if (cost < least) (least, best) = (cost, i); }
         return best;
     }
+    // A point that runs before it on a circle.
+    private Vector3 Round(Vector3 around, float wide, float way) { var off = (Feet - around) with { Y = 0 }; float far = MathF.Max(.5f, Length(off)); var (s, c) = SinCos(MathF.Min(1.1f, 6.5f / wide) * way); return around + Scale(new(off.X * c - off.Z * s, 0, off.X * s + off.Z * c), wide / far); }
+    // The way over a floe that has deep and open water before and behind it. In a bay that is along the beach, and not up onto it.
+    private Vector3 _lane; private Vector3 Lane(Floe floe)
+    {
+        var best = Vector3.UnitZ; float most = -999; for (int i = 0; i < 16; i++) { var way = Direction(i * MathF.Tau / 16, 0); float worth = -.12f * Flat(floe.At - Scale(way, 15)); foreach (int k in (ReadOnlySpan<int>)[-16, -12, -8, 6, 10, 14]) { var p = floe.At + Scale(way, k); worth -= MathF.Max(0, Bed(p.X, p.Z) + 5) * 2; if (sea.Under(p, 1.5f) is { } other && other != floe) worth -= k > 0 ? 3 : 1; } if (worth > most) (most, best) = (worth, way); }
+        return best;
+    }
     // Open water beside the way of a boat, some metres ahead of it. The other side does as well when ice lies on this one.
     private Vector3 Open(Whaleboat boat, int side)
     {
@@ -205,8 +218,8 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         for (float f = -3; f <= 17; f += 2) { var p = Feet + Scale(ahead, f); if (sea.Under(p, .9f) is { } floe && floe != spare) { roof = MathF.Max(roof, 3.9f * South.Smooth(18, 9, f)); open = false; } foreach (var boat in sea.Boats) if (boat != prey && !(Now == Aim.Strike && boat == _boat)) { var q = boat.In(p with { Y = boat.At.Y }); if (MathF.Abs(q.X) < 2.6f && MathF.Abs(q.Z) < 5.6f) { roof = MathF.Max(roof, 3.7f * South.Smooth(18, 9, f)); open = false; } } }
         // Where it may choose it stays where the sky is open.
         if (deep < 2 && !hunts && !open) { bool Ice(float turn) { var way = Direction(Yaw + turn, 0); return sea.Under(Feet + Scale(way, 9), .9f) != null || sea.Under(Feet + Scale(way, 5), .9f) != null; } if (Ice(0)) { bool left = Ice(-.75f), right = Ice(.75f); if (left != right) want = Yaw + (left ? .9f : -.9f); } }
-        // It turns away from shallow water and from the berg before it gets there, toward the side that is deeper.
-        for (float f = 3; f <= 12; f += 3) { float Floor(float turn) { var way = Direction(Yaw + turn, 0); return Bed(Feet.X + way.X * f, Feet.Z + way.Z * f); } float here = Floor(0); if (here < -4.2f) continue; float left = Floor(-.8f), right = Floor(.8f); clear = MathF.Min(clear, f / 12); float likes = .8f * MathF.Sign(MathF.IEEERemainder(want - Yaw, MathF.Tau)); want = Yaw + (left + likes < right ? -1.5f : 1.5f) * South.Smooth(-4.4f, -3.2f, here); break; }
+        // It turns away from shallow water and from the berg before it gets there, toward the side that is deeper. For what it hunts it comes as far in as it can swim.
+        float dares = spare != null ? -2.5f : -4.2f; for (float f = 3; f <= 12; f += 3) { float Floor(float turn) { var way = Direction(Yaw + turn, 0); return Bed(Feet.X + way.X * f, Feet.Z + way.Z * f); } float here = Floor(0); if (here < dares) continue; float left = Floor(-.8f), right = Floor(.8f); clear = MathF.Min(clear, f / 12); float likes = .8f * MathF.Sign(MathF.IEEERemainder(want - Yaw, MathF.Tau)); want = Yaw + (left + likes < right ? -1.5f : 1.5f) * South.Smooth(dares - .2f, dares + 1, here); break; }
         // And out of the way of the others.
         foreach (var being in world.Beings) if (being is Orca other && other != this) { var gap = Feet - other.Feet; float far = Length(gap); if (far > 9 || far < .01f) continue; if (far < 4) _move += Scale(gap, 3 * (4 - far) / far * World.Dt); want += .5f * South.Smooth(9, 5, far) * MathF.Sign(gap.X * -ahead.Z + gap.Z * ahead.X); if (string.CompareOrdinal(Id, other.Id) > 0) roof = MathF.Max(roof, MathF.Min(6, Swell - other.Feet.Y + 2.6f) * South.Smooth(9, 5, far)); }
         float turned = MathF.IEEERemainder(want - Yaw, MathF.Tau); pace *= .55f + .45f * clear; if (MathF.Abs(turned) > 1) pace *= .75f;

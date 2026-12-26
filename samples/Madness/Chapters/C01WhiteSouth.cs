@@ -167,9 +167,16 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
             // Gedney runs along the edge to be where the player is, Lake stays.
             if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0 && !_cargo.Runs("gedney")) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
-            if (strikes < 1 && passed == 0 && t > 26) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(Lines01.Orcas); w.Play("danger", .7f); fish.Strike(aim); } }
+            if (strikes < 1 && passed == 0 && t > 7.5f)
+            {
+                // It needs some seconds to come. It takes the ice over deep water, and rather one that is empty.
+                strikes++; Floe? aim = null; float worth = -99; foreach (var on in _cargo.Shelf) if (!on.Gone && South.Height(on.At.X, on.At.Z) < -2.6f && on.At.Z + (_cargo.Loads.Any(l => l.On == on && l.Now == Cargo.State.Ice) ? 0 : 20) is var good && good > worth) (worth, aim) = (good, on);
+                if (aim != null) { w.Speak(Lines01.Orcas); w.Play("danger", .7f); fish.Waits = true; fish.Strike(aim); }
+            }
+            // It begins its run while he looks out over the water, so that he sees the fin come.
+            if (fish.Waits && (t > 18 || fish.Ready && w.Hero.Forward.Z > .3f)) fish.Waits = false;
             // Then the orca goes, and the water between the floes turns dark from one side to the other, for as long as it takes. Nobody says a word.
-            if (passed == 0 && (t > 42 || t > 14 && out_ < 4) && _sea.Under(w.Hero.Feet) != null) { passed = w.Tick; for (int i = 0; i < 7; i++) w.Find<Penguin>($"penguin-{i}")?.Go(.8f, w.Level.On(-11.5f + i * 1.5f, -38.5f - i * 5 % 4)); lane = Math.Clamp(w.Hero.Feet.Z + 2.9f, -17, 4); fish.Leave(); w.Play("", 0); }
+            if (passed == 0 && (t > 42 || t > 20 && !fish.Waits && fish.Now != Orca.Aim.Strike && out_ < 4) && _sea.Under(w.Hero.Feet) != null) { passed = w.Tick; for (int i = 0; i < 7; i++) w.Find<Penguin>($"penguin-{i}")?.Go(.8f, w.Level.On(-11.5f + i * 1.5f, -38.5f - i * 5 % 4)); lane = Math.Clamp(w.Hero.Feet.Z + 2.9f, -17, 4); fish.Leave(); w.Play("", 0); }
             if (passed > 0)
             {
                 float gone = (w.Tick - passed) / 60f; if (gone > 3 && gone < 27) { float x = -46 + (gone - 3) * 3.4f; var middle = new Vector3(x, 0, lane + .8f * MathF.Sin(x * .12f)); _sea.Bulk = .24f; _sea.Below = (middle with { Y = MathF.Max(-1.05f, South.Height(x, middle.Z) + .8f) }, Vector3.UnitX); if (w.Tick % 7 == 0) _sea.Water.Ripples!.Splash(new(x + 17 - 40 * ((w.Tick * 37 % 100) / 100f), middle.Z), 1.5f, .07f); } else _sea.Below = null;
