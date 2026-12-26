@@ -314,7 +314,7 @@ internal static class Nobody
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!There(w) || !canvas.Sees(Middle, 12, 420)) return; var n = Of(w); var (hut, snow, water) = Made.Value; float far = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; bool cold = Cold_(w), theirs = Theirs(w) && !cold; float glow = Homestead.Glow(canvas); bool lit = (w.Hour is > 15.8f or < 7.2f) && !cold && n.Dark < 1;
-        hut.Draw(canvas, Place); canvas.Scene.Batches.Add(new(snow, [new(Matrix4x4.CreateTranslation(Middle), Vector4.One)]) { StaticTransforms = true, Id = "pass-nobody-snow", ShadowCascades = 0b0011, Layers = Shades.Fine });
+        hut.Draw(canvas, Place); canvas.Scene.Batches.Add(new(snow, [new(Matrix4x4.CreateTranslation(Middle), Vector4.One)]) { StaticTransforms = true, Id = "pass-nobody-snow", ShadowCascades = 0b0001, Layers = Shades.Fine });
         // Behind the curtain a lamp hangs that nobody lights.
         var lamp = At(-1.45f, 2.60f, .95f); float sway = .03f * Sin(t * 1.1f), strong = Math.Clamp(glow * 1.6f, .30f, 1); if (far < 120) (lit ? Paper : Out).Draw(canvas, Matrix4x4.CreateTranslation(0, -.5f, 0) * Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(lamp + new Vector3(0, .5f, 0)), RenderPass.Color, true, 0, lit ? glow * .5f : 1);
         if (lit) canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .56f, .24f) * .85f * strong * (1 + .04f * Sin(t * 9) + .03f * Sin(t * 21)), 9, far < 16) with { Scatter = .25f, Falloff = 1.2f });
