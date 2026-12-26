@@ -135,7 +135,7 @@ internal sealed class ParadePicture
         bool out_ = Parade.Out(n); Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .04f, Headless: out_, Holds: true)); if (!out_ || !Folk.People.Has(a.Id)) return;
         var head = canvas.Between(n.HeadBefore, n.Head) + new Vector3(0, .05f * Sin(canvas.Time * 1.3f), 0); var collar = feet + new Vector3(0, 1.385f, 0) + a.Ahead * .015f; var look = Vector3.Normalize(n.Sees - head); var way = new List<Vector3> { collar - new Vector3(0, .22f, 0), collar - new Vector3(0, .05f, 0) };
         float far = Vector3.Distance(collar, head); var up = collar + new Vector3(0, .10f + .34f * Min(1.6f, far * .5f), 0); var down = head - look * (.35f + .10f * far) + new Vector3(0, -.10f + .12f * far, 0); var side = Exact.Right(a.Ahead);
-        for (int i = 1; i <= 7; i++) { float t = i / 8f, s = 1 - t; var p = collar * (s * s * s) + up * (3 * s * s * t) + down * (3 * s * t * t) + head * (t * t * t); way.Add(p + side * (.13f * far * Sin(t * Tau) * Sin(canvas.Time * .5f + a.Seed))); }
+        for (int i = 1; i <= 7; i++) { float t = i / 8f, s = 1 - t; var p = collar * (s * s * s) + up * (3 * s * s * t) + down * (3 * s * t * t) + head * (t * t * t); way.Add(p + side * (.24f * far * Sin(t * Tau) * (.55f + .45f * Sin(canvas.Time * .5f + a.Seed)))); }
         way.Add(head); var crown = Vector3.Normalize(Vector3.UnitY - look * Vector3.Dot(Vector3.UnitY, look) + new Vector3(0, .25f, 0)); if (far < .9f) way.RemoveRange(2, 7);
         _neck.Draw(canvas, way, crown, look, [], 1, 1); LongNeckShow.Head(canvas, _neck.Top, true, n.In || n.Asks, true);
     }
