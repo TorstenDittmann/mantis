@@ -38,12 +38,15 @@ internal sealed class Waters
         var sorted = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, sorted.Length); scene.Batches.AddRange(sorted);
     }
 
+    /// <summary>The sea stands at another height. After a jump, such as a night of sleep, it is there at once.</summary>
+    private static void Falls(Water water, float to) { bool jump = MathF.Abs(water.Level - to) > .02f; water.Level = to; if (jump) water.Step(); }
+
     public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null, float? level = null)
     {
-        if (level is { } high) { _water.Level = high; if (_still != null) _still.Level = high; }
+        if (level is { } high) { Falls(_water, high); if (_still != null) Falls(_still, high); }
         if (calm)
         {
-            _still ??= new(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
+            _still ??= new(level ?? Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
             if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.

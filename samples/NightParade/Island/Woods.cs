@@ -33,7 +33,7 @@ internal sealed class Woods
 
     public static IEnumerable<ImpostorBake> Impostors(Assets assets)
     {
-        var maps = Maps(assets); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); return [.. Cedar.All.Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, broad))];
+        var maps = Maps(assets); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles"); return [.. Cedar.All.Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, b.Needles ? needles : broad))];
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
@@ -72,8 +72,8 @@ internal sealed class Woods
         PlacedPlant[] Plant(Cedar c, bool giant) => own.Where(p => p.Kind == Pillar.Trunk && p.Radius > 1.1f == giant).Select(p => { float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray(); PlacedPlant[] planted = Plant(Cedar.All[2], false), giants = Plant(Cedar.All[4], true);
         for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null), leaf, maps, Horizon)); }
         if (!Ahead.Ready) { trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, maps, 900)); trees.Add(Tree(assets, Cedar.All[4], new PlacedPlants(giants), leaf, maps, 900)); }
-        var broad = Maps(assets, "boughs");
-        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
+        var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles");
+        for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, b.Needles ? needles : broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
         var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad));
         trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants(Orchard.Trees(-1)), leaf, broad)); for (int k = 0; k < 3; k++) trees.Add(Broad(assets, Broadleaf.Pears[k], new PlacedPlants(Orchard.Trees(k)), leaf, broad));
 
@@ -183,7 +183,7 @@ internal sealed class Woods
 
     private FoliageLayer Broad(Assets assets, Broadleaf tree, ScatterSource places, ShaderMaterial leaf, SurfaceMaps maps)
     {
-        var stem = new Vector4(tree.Height, 1.5f, 0, 0); ShaderMaterial bark = _bark.With("bend", BroadBend).With("stem", stem).With("wood", new Vector4(1.45f, 1.36f, 1.24f, .8f)), green = leaf.With("bend", BroadBend).With("stem", stem);
+        var stem = new Vector4(tree.Height, 1.5f, 0, 0); ShaderMaterial bark = _bark.With("bend", BroadBend).With("stem", stem).With("wood", tree.Needles ? new Vector4(1.70f, 1.32f, 1.05f, .8f) : new Vector4(1.45f, 1.36f, 1.24f, .8f)), green = leaf.With("bend", BroadBend).With("stem", stem);
         FoliageLevel Level(float error, int level) => new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
         // There is only one like this, so nobody draws it ahead for the distance.
         if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Leaves(green, maps, 1), ShadowReach = 120 };
@@ -199,6 +199,7 @@ internal sealed class Woods
     {
         float near = SeededNoise.Value(new Vector2(p.Position.X, p.Position.Z) / 28, 19), t = Math.Clamp(near * .75f + .45f * (p.Rank - .3f), 0, 1), light = .8f + .4f * Forest.Dice(p.Position.X, p.Position.Z, 12);
         if (kind == Forest.Oak) return Vector3.Lerp(new(.085f, .17f, .045f), new(.19f, .26f, .06f), t) * light;
+        if (kind is Forest.Pine or Forest.Pine + 1) return Vector3.Lerp(new(.105f, .185f, .080f), new(.215f, .285f, .100f), t) * light;
         if (kind == Forest.Cherry) return Vector3.Lerp(new(.98f, .79f, .84f), new(1.06f, .97f, .97f), t) * light;
         return (t < .4f ? Vector3.Lerp(new(.30f, .022f, .020f), new(.62f, .058f, .026f), t / .4f) : t < .75f ? Vector3.Lerp(new(.62f, .058f, .026f), new(.82f, .20f, .035f), (t - .4f) / .35f) : Vector3.Lerp(new(.82f, .20f, .035f), new(.85f, .46f, .07f), (t - .75f) / .25f)) * light;
     }

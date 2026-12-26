@@ -25,22 +25,30 @@ internal static class DryStep
     public const float Rise = .19f, Tread = .36f, Top = 1.72f, First = 1.70f, Half = .92f, Gate = 13.2f, Legs = 2.15f; private const int Steps = 15;
     /// <summary>How high a step is and where its middle lies. The first one is the highest.</summary>
     private static (float Y, float Z) Step(int i) => (Top - Rise * (i + 1), First + Tread * (i + .5f));
-    /// <summary>The lowest step that ever gets dry.</summary>
-    private const int Low = 12; private static readonly Vector3 House_ = new(0, Top, -1.35f);
+    /// <summary>The lowest step that he reaches. It is dry for two hours around the lowest water.</summary>
+    private const int Low = 10; private static readonly Vector3 House_ = new(0, Top, -1.35f);
 
     // ---------------------------------------------------------------- the shapes
 
     private static readonly Look Reef = new("fieldstone", new Wear(.35f, .5f, .10f) { Uneven = 1, Tint = new(.60f, .62f, .61f, .7f) }, 1.1f, true), Hewn = new("granite", new Wear(.6f, .7f, .22f) { Uneven = .95f, Relief = .9f, Tint = new(.80f, .81f, .79f, .7f) }, .5f, true), Grey = new("cedar", new Wear(.6f, .45f, .22f) { Uneven = 1, Tint = new(.62f, .62f, .60f, .8f) }),
-        Red = new("cedar", new Wear(.75f, .25f, .10f, .5f) { Uneven = 1, Tint = new(.62f, .13f, .055f, .82f) }), Dark = new("cedar", new Wear(.8f, .4f, .4f, .4f) { Uneven = 1, Tint = new(.23f, .20f, .16f, .8f) }), Cut = new("granite", new Wear(.6f, 0) { Tint = new(.10f, .09f, .08f, .5f) }, .5f), Damp = new("ash", default) { Plain = new(new(.030f, .032f, .030f, 1), 0, .22f) }, White = new("lime", new Wear(.35f, .35f) { Uneven = .9f, Tint = new(.86f, .84f, .78f, .8f) });
+        Red = new("cedar", new Wear(.75f, .25f, .10f, .5f) { Uneven = 1, Tint = new(.62f, .13f, .055f, .82f) }), Dark = new("cedar", new Wear(.8f, .4f, .4f, .4f) { Uneven = 1, Tint = new(.23f, .20f, .16f, .8f) }), Cut = new("granite", new Wear(.6f, 0) { Tint = new(.10f, .09f, .08f, .5f) }, .5f), Damp = new("ash", default) { Plain = new(new(.008f, .009f, .009f, 1), 0, .12f) }, White = new("lime", new Wear(.35f, .35f) { Uneven = .9f, Tint = new(.86f, .84f, .78f, .8f) });
     private static float S(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
-    /// <summary>The rock: steep, split by the sea, flat only where people have made it flat, and long toward the stair.</summary>
+    /// <summary>How far the rock reaches at an angle and a height. It has broken along flat faces, and it lies in beds, some of which the sea has eaten more than others.</summary>
+    private static float Reach(float a, float y)
+    {
+        float deep = Top - y, least = 0; const int Faces = 9;
+        for (int k = 0; k < Faces; k++) { float at = (k + .62f * (Maker.Dice(k, 4401) - .5f)) / Faces * Tau, c = Cos(a - at); if (c < .08f) continue; float front = Pow(MathF.Max(0, Sin(at)), 3), far = (2.75f + .75f * (Maker.Dice(k, 4402) - .4f)) * (1 - .06f * front) + deep * (.16f + .30f * Maker.Dice(k, 4403) + .30f * front); least += Pow(far / c, -14); }
+        float r = Pow(least, -1 / 14f), bed = (y + .16f * Sin(a * 1 + 1) + .05f * Sin(a * 5)) / .62f, on = bed - Floor(bed), into = Maker.Dice((int)Floor(bed) + 40, 4404) * .34f, next = Maker.Dice((int)Floor(bed) + 41, 4404) * .34f;
+        return r - (into + (next - into) * S(.86f, 1, on)) * S(.15f, .6f, deep) - .13f * Exp(-on * on * 160) * S(.2f, .6f, deep) + .10f * Maker.Wave(a * 4, y * 2.4f, 4405) + .035f * Maker.Wave(a * 17, y * 7, 4406);
+    }
+    /// <summary>The rock: steep, broken, flat only where people have made it flat, and long toward the stair.</summary>
     private static Vector3 Rock(float u, float v)
     {
-        float a = u * Tau, c = Cos(a), s = Sin(a), front = MathF.Max(0, s), top = Min(1, v / .42f), down = Max(0, (v - .42f) / .58f); float wild = 1 + .13f * Maker.Wave(c * 2.1f, s * 2.1f + 5, 4401) + .06f * Maker.Wave(c * 6, s * 6, 4402);
-        var o = new Vector2(c * (2.9f - .75f * front), s * (3.0f + .10f * front)) * (wild * top); float edge = S(.70f, 1, top), y = Top - .03f + .05f * Maker.Wave(o.X * .9f, o.Y * .9f, 4403) - .26f * edge * edge + .75f * S(-.15f, -.95f, s) * S(.55f, .95f, top) * (.6f + .5f * Maker.Wave(c * 4, 1, 4404));
-        if (down > 0) { float ledge = Maker.Wave(a * 3, down * 6, 4405) * .5f + Maker.Wave(a * 9, down * 15, 4406) * .22f, crack = Pow(1 - Min(1, Abs(Maker.Wave(a * 2.6f, down * 1.2f, 4407)) * 7), 2), wide = .55f * Pow(down, .55f) + .75f * down + .30f * ledge * Min(1, down * 5) - .30f * crack * Min(1, down * 6); o += new Vector2(c * 2.6f, s * (2.6f + 4.6f * front * front)) * wide; y -= 7.6f * Pow(down, 1.12f) + .25f * ledge * Min(1, down * 4); }
-        return new(o.X, y, o.Y);
+        float a = u * Tau, c = Cos(a), s = Sin(a), top = Min(1, v / .42f), down = Max(0, (v - .42f) / .58f); float y = Top - .16f - 7.4f * down, r = Reach(a, y) * (v < .42f ? top : 1); var o = new Vector2(c, s) * r;
+        if (down <= 0) { float edge = S(.80f, 1, top); y = Top - .03f - .13f * edge + (1 - edge) * (.07f * Maker.Wave(o.X * 1.3f, o.Y * 1.3f, 4407) * S(.3f, .7f, top) + .03f * Maker.Wave(o.X * 5, o.Y * 5, 4408) + .55f * S(-.35f, -.9f, s) * S(.62f, .80f, top) * (.45f + .55f * MathF.Max(0, Maker.Wave(c * 3.4f, 1, 4409)))); }
+        // The stair lies in the rock and not under it.
+        float line = o.Y < First ? 99 : Top - Rise * (1 + (o.Y - First) / Tread) - .16f; return new(o.X, Min(y, line + 7 * S(Half + .10f, Half + .85f, Abs(o.X))), o.Y);
     }
     private static void Stands(Maker m, Maker fine)
     {
@@ -49,19 +57,28 @@ internal static class DryStep
             // Where the sea goes up and down it is white with shells, and below that dark with weed.
             var p = Rock(u, v); float dice = .5f + .5f * Maker.Wave(p.X * 4 + p.Z * 3, p.Y * 5, 4408), band = S(-.95f, -.55f, p.Y) * (1 - S(-.10f, .30f, p.Y)) * S(.30f, .62f, dice), weed = 1 - S(-1.05f, -.60f, p.Y + .3f * dice), wet = 1 - S(.05f, .55f, p.Y); var tone = Vector3.One * (.90f + .34f * Maker.Wave(p.X * 1.7f, p.Z * 1.7f + p.Y, 4409)) * (1 - .42f * wet);
             return new(Vector3.Lerp(Vector3.Lerp(tone, new(2.2f, 2.15f, 1.95f), band * .75f), new(.36f, .44f, .20f), weed * .85f), 1);
-        }, (u, v, n) => { var p = Rock(u, v); return v < .42f ? n.Y < 0 ? -n : n : Vector3.Dot(n, new(p.X, .5f, p.Z)) < 0 ? -n : n; });
+        }, (u, v, n) => { var p = Rock(u, v); return v < .42f ? n.Y < 0 ? -n : n : Vector3.Dot(n, new(p.X, 0, p.Z)) < 0 ? -n : n; });
         // The stair: long stones, hollow in the middle, and each one a little different.
         for (int i = 0; i < Steps; i++)
         {
             var (y, z) = Step(i); float dry = S(-.2f, .5f, y); int k = i; float tilt = .018f * (Maker.Dice(i, 4410) - .5f);
-            m.Slab(Hewn, new(.05f * (Maker.Dice(i, 4411) - .5f), y - .17f, z - .05f), new(Half * 2 + .10f * Maker.Dice(i, 4412), .34f, Tread + .13f), tilt, Vector3.One * (.52f + .42f * dry) * (y < -.55f ? new Vector3(.80f, .95f, .66f) : Vector3.One), 9, p => -.030f * Exp(-p.X * p.X * 5) * (.6f + .5f * Maker.Dice(k, 4413)), 40);
+            m.Slab(Hewn, new(.05f * (Maker.Dice(i, 4411) - .5f), y - .17f, z - .05f), new(Half * 2 + .10f * Maker.Dice(i, 4412), .34f, Tread + .13f), tilt, Vector3.One * (.70f + .24f * dry) * (y < -.55f ? new Vector3(.80f, .95f, .66f) : Vector3.One), 9, p => -.030f * Exp(-p.X * p.X * 5) * (.6f + .5f * Maker.Dice(k, 4413)), 40);
             foreach (int s in (int[])[-1, 1]) m.Stone(Reef, new(s * (Half + .26f + .1f * Maker.Dice(i, (uint)(4414 + s))), y - .20f, z), new(.62f, .52f + .2f * Maker.Dice(i, (uint)(4416 + s)), .54f), i * 1.7f + s, .75f, new Vector3(.62f + .3f * dry), 16);
         }
-        // Shells and weed on whatever the sea covers.
-        for (int i = 0; i < 260; i++) { int step = 8 + (int)(6.99f * Maker.Dice(i, 4420)); var (y, z) = Step(step); int s = i % 2 * 2 - 1; float x = s * (Half - .02f - .28f * Pow(Maker.Dice(i, 4421), 2.2f)); if (y > -.02f) continue; fine.Stone(White, new(x, y + .006f, z + (Maker.Dice(i, 4422) - .5f) * Tread * .9f), new(.030f + .025f * Maker.Dice(i, 4423), .022f, .030f), i, .3f, new(.9f), 7); }
-        for (int i = 0; i < 210; i++) { float u = Maker.Dice(i, 4424); var p = Rock(u, .42f + .58f * Maker.Dice(i, 4425)); for (int t = 0; t < 14 && (p.Y > -.50f || p.Y < -1.5f); t++) p = Rock(u, .42f + .58f * Maker.Dice(i * 17 + t, 4426)); if (Abs(p.X) < Half + .2f && p.Z > 0) continue; var out_ = Vector3.Normalize(new Vector3(p.X, 0, p.Z)); m.Stalk(Looks.Leafy, p + out_ * .02f, p + out_ * (.10f + .14f * Maker.Dice(i, 4427)) - new Vector3(0, .30f + .5f * Maker.Dice(i, 4428), 0), .055f, new Vector3(.50f, .44f, .13f) * (.6f + .6f * Maker.Dice(i, 4429)), out_ * .07f); }
-        // Grass and one small pine that the wind has bent away from the sea hold on in the cracks behind the shrine.
-        for (int i = 0; i < 130; i++) { float a = PI + PI * Maker.Dice(i, 4430), r = 1.9f + .9f * Maker.Dice(i, 4431); var p = new Vector3(Cos(a) * r, Top + .02f, Sin(a) * r * 1.02f); m.Stalk(Looks.Leafy, p, p + new Vector3((Maker.Dice(i, 4432) - .5f) * .16f + .06f, .10f + .20f * Maker.Dice(i, 4433), (Maker.Dice(i, 4434) - .5f) * .16f), .012f, new Vector3(.95f, 1.25f, .5f) * (.6f + .5f * Maker.Dice(i, 4435)), new(.04f, 0, 0)); }
+        // The stair is masonry: rows of blocks on both sides, down to the bed of the bay.
+        for (int row = 0; row < 12; row++)
+        {
+            float y = Top - .30f - row * .44f, end = First + Tread * ((Top - y - .22f) / Rise - .1f); if (y < -1.3f) end = First + Tread * Steps + .02f; int block = 0;
+            for (float z = 1.2f + .3f * Maker.Dice(row, 4460); z < end - .15f; block++) { int id = row * 31 + block; float wide = Min(.45f + .55f * Maker.Dice(id, 4462), end - z); foreach (int s in (int[])[-1, 1]) m.Slab(Hewn, new(s * (Half - .12f + .05f * Maker.Dice(id, 4463 + (uint)(s + 1))), y - .21f, z + wide / 2), new(.50f, .43f, wide - .012f), 0, new Vector3(.62f + .30f * Maker.Dice(id, 4464)) * (.62f + .38f * S(-.3f, .5f, y)) * (y < -.4f ? new Vector3(.85f, 1, .7f) : Vector3.One), 5 + id, null, 22); z += wide; }
+            if (y < -1.2f) for (int k = 0; k < 3; k++) m.Slab(Hewn, new((k - 1) * .60f, y - .21f, First + Tread * Steps - .2f), new(.59f, .43f, .5f), 0, new(.45f, .55f, .38f), 5 + k + row, null, 18);
+        }
+        // Shells and weed on whatever the sea covers. Shells keep to the corners, where nobody steps.
+        for (int i = 0; i < 620; i++) { int step = 9 + (int)(5.99f * Maker.Dice(i / 9, 4420)), s = i / 9 % 2 * 2 - 1; var (y, z) = Step(step); float x = s * (Half - .03f - .22f * Pow(Maker.Dice(i / 9, 4421), 2)) + .10f * (Maker.Dice(i, 4424) - .5f), big = .011f + .015f * Maker.Dice(i, 4423); if (Abs(x) > Half + .02f) continue; fine.Stone(White, new(x, y + big * .3f, z - Tread * .36f + .16f * Pow(Maker.Dice(i, 4422), 2)), new(big * 1.2f, big * 1.1f, big * 1.2f), i, .3f, new Vector3(.42f, .42f, .38f) * (.7f + .6f * Maker.Dice(i, 4425)), 6); }
+        for (int i = 0; i < 460; i++) { float u = Maker.Dice(i, 4424); var p = Rock(u, .42f + .58f * Maker.Dice(i, 4425)); for (int t = 0; t < 14 && (p.Y > -.30f || p.Y < -1.3f); t++) p = Rock(u, .42f + .58f * Maker.Dice(i * 17 + t, 4426)); if (Abs(p.X) < Half + .2f && p.Z > 0) continue; var out_ = Vector3.Normalize(new Vector3(p.X, 0, p.Z)); m.Stalk(Looks.Leafy, p + out_ * .02f, p + out_ * (.05f + .08f * Maker.Dice(i, 4427)) - new Vector3(.1f * (Maker.Dice(i, 4465) - .5f), .28f + .45f * Maker.Dice(i, 4428), 0), .020f, new Vector3(.30f, .27f, .09f) * (.6f + .6f * Maker.Dice(i, 4429)), out_ * .07f); }
+        // Grass holds on in the cracks behind the shrine, in bunches, and leans away from the sea.
+        for (int i = 0; i < 42; i++) { float a = PI * .92f + PI * 1.16f * Maker.Dice(i, 4430), r = .50f + .47f * Maker.Dice(i, 4431); var root = Rock(a / Tau, .42f * r); if (Abs(root.X) < .75f && root.Z > -2) continue; float big = .6f + .7f * Maker.Dice(i, 4436); for (int k = 0; k < 13; k++) { float turn = k * 2.4f, wide = .02f + .05f * Maker.Dice(k + i * 13, 4432); var p = root + new Vector3(Cos(turn) * wide, -.02f, Sin(turn) * wide); float h = big * (.14f + .20f * Maker.Dice(k + i * 13, 4433)); m.Stalk(Looks.Leafy, p, p + new Vector3(Cos(turn) * h * .45f + .05f, h, Sin(turn) * h * .45f + .03f), .0065f, new Vector3(1.0f, 1.2f, .48f) * (.55f + .5f * Maker.Dice(k + i * 13, 4435)), new(-Cos(turn) * h * .08f, h * .10f, -Sin(turn) * h * .08f)); } }
+        // Small stones have come to rest wherever it is flat.
+        for (int i = 0; i < 90; i++) { var p = Rock(Maker.Dice(i, 4437), .42f * Sqrt(Maker.Dice(i, 4438)) * .96f); if (Abs(p.X) < .7f && p.Z > -.8f) continue; float big = .02f + .09f * Pow(Maker.Dice(i, 4439), 3); m.Stone(Reef, p + new Vector3(0, big * .2f, 0), new(big * 1.5f, big, big * 1.2f), i, .5f, new(.7f + .4f * Maker.Dice(i, 4445)), 10); }
         Shrine(m, fine);
     }
     /// <summary>The house of one who waited: no higher than a child, with a roof of three boards, and its door stands open a hand's width.</summary>
@@ -77,7 +94,9 @@ internal static class DryStep
         // Three boards on each side for a roof, and stones on them, because there is always wind.
         foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++) { float t = k / 3f; Vector3 A(float q, float z) => P(s * (.02f + q * .68f), 1.52f - .42f * q - .05f * Sin(q * PI) + .014f * (2 - k), z); m.Timber(Grey, Vector3.Lerp(A(t, -.58f), A(t + .36f, -.58f), .5f), Vector3.Lerp(A(t, .60f), A(t + .36f, .60f), .5f), .29f, .024f, Vector3.Normalize(new(s * .68f, -.42f, 0)), new(.72f + .3f * Maker.Dice(k + s * 3, 4442)), .004f); }
         m.Log(Grey, P(0, 1.545f, -.66f), P(0, 1.55f, .68f), .042f, .038f, new(0, .012f, 0), null, .05f, 10); foreach (var (x, z) in ((float, float)[])[(-.36f, .32f), (-.30f, -.28f), (.38f, .05f), (.30f, -.40f)]) m.Stone(Reef, P(x, 1.52f - .42f * Abs(x) / .68f + .03f, z), new(.15f, .09f, .13f), x * 9, .4f, new(.9f), 12);
-        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 2; k++) m.Timber(Looks.Damp, P(s * (.13f + k * .17f), 1.06f, .25f), P(s * (.13f + k * .17f), 1.44f - .42f * (.13f + k * .17f) / .68f, .25f), .165f, .015f, Vector3.UnitX, new(.7f), .002f);
+        // The gable: narrow boards up to the roof, and a wide board along each slope that hides where they end.
+        foreach (float z in (float[])[-.25f, .25f]) for (int k = 0; k < 8; k++) { float x = -.315f + k * .09f, top = 1.50f - .42f * Abs(x) / .68f - .05f * Sin(Abs(x) / .68f * PI); m.Timber(Looks.Damp, P(x, 1.05f, z), P(x, top, z), .088f, .016f, Vector3.UnitX, new(.6f + .25f * Maker.Dice(k, 4443)), .002f); }
+        foreach (int s in (int[])[-1, 1]) foreach (float z in (float[])[-.60f, .615f]) for (int k = 0; k < 4; k++) { Vector3 A(float q) => P(s * (q * .70f), 1.475f - .43f * q - .05f * Sin(q * PI), z); m.Timber(Grey, A(k / 4f), A((k + 1) / 4f + .01f), .022f, .085f, Vector3.UnitZ, new(.8f), .002f); }
         // A straw rope over the door, and what somebody has hung on it: a comb.
         m.Tube(Looks.Straw, [.. Enumerable.Range(0, 21).Select(i => { float t = i / 10f - 1; return P(t * .36f, 1.10f - .07f * (1 - t * t), .29f); })], t => .015f, new(.95f, .88f, .72f), 8, (t, a) => 1 + .25f * Sin(a * 2 + t * 40)); foreach (float t in (float[])[-.6f, .05f, .6f]) fine.Stalk(Looks.Straw, P(t * .36f, 1.04f, .295f), P(t * .36f + .01f, .90f, .30f), .020f, new(.8f, .74f, .6f));
     }
@@ -94,7 +113,7 @@ internal static class DryStep
         m.Timber(Red, new(-Legs - .62f, 3.62f, 0), new(Legs + .62f, 3.62f, 0), .27f, .13f, Vector3.UnitY, null, .006f); foreach (int s in (int[])[-1, 1]) m.Timber(Red, new(s * (Legs - .11f) - .17f, 3.66f, 0), new(s * (Legs - .11f) + .17f, 3.72f, 0), .10f, .30f, Vector3.UnitY, new(.8f), .003f); m.Timber(Red, new(0, 3.74f, 0), new(0, 4.48f, 0), .24f, .10f, Vector3.UnitX, new(.95f), .005f);
         Vector3 Beam(float t, float y) => new(t * (Legs + 1.15f), y + .30f * Pow(Abs(t), 2.6f), 0); foreach (var (y, wide, high, look, tint) in ((float, float, float, Look, float)[])[(4.56f, .30f, .24f, Red, 1), (4.82f, .40f, .17f, Dark, 1.5f)]) for (int i = 0; i < 14; i++) { float a = i / 7f - 1, b = (i + 1) / 7f - 1; m.Timber(look, Beam(a, y) - new Vector3(i == 0 ? 0 : .012f, 0, 0), Beam(b, y) + new Vector3(i == 13 ? 0 : .012f, 0, 0), high, wide, Vector3.UnitY, new(tint), .002f); }
         // Shells sit on the wood where the sea ends.
-        for (int i = 0; i < 320; i++) { int s = i % 2 * 2 - 1; float a = Tau * Maker.Dice(i, 4450), y = -1.1f + 1.25f * Pow(Maker.Dice(i, 4451), 1.3f); fine.Stone(White, new(s * Legs + .238f * Cos(a), y, .238f * Sin(a)), new(.045f, .040f, .045f), i, .3f, new(.72f + .3f * Maker.Dice(i, 4452)), 7); }
+        for (int i = 0; i < 700; i++) { int s = i / 11 % 2 * 2 - 1; float a = Tau * Maker.Dice(i / 11, 4450) + .5f * (Maker.Dice(i, 4454) - .5f), y = -1.1f + 1.2f * Pow(Maker.Dice(i / 11, 4451), 1.3f) + .16f * (Maker.Dice(i, 4455) - .5f); fine.Stone(White, new(s * Legs + .238f * Cos(a), y, .238f * Sin(a)), new(.024f, .022f, .024f), i, .3f, new Vector3(.45f, .45f, .40f) * (.7f + .6f * Maker.Dice(i, 4452)), 6); }
         // On the side where one comes through somebody has cut lines, each with a year. The highest of them is above the head of whoever stands in a boat.
         for (int i = 0; i < 7; i++) { float y = i == 6 ? 3.05f : .78f + .17f * i + .06f * Maker.Dice(i, 4453); fine.Box(Cut, new(.012f, .012f, i == 6 ? .24f : .16f), new Vector3(Legs - .232f + .025f * y / 4, y, 0), null, .001f); }
         // An iron bell hangs under the beam. The swell rings it.
@@ -153,6 +172,6 @@ internal static class DryStep
     internal static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         if (words[1] == "gate") { var from = On(1.0f, 0, Gate + 24); w.Facts["boat.mine"] = "1"; w.Facts["ladle.end"] = w.Facts["hunt.ladle"] = "settled"; w.Facts["boat.at"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{from.X} {from.Z} {Atan2(-Front.X, -Front.Z):0.000}"); w.Facts["boat.shown"] = "goes"; return (from, Atan2(Front.X, Front.Z)); }
-        if (words.Length > 2) w.Facts["rock.bowl"] = words[2]; bool low = words[1] == "step"; var at = low ? On(-.2f, Step(8).Y, Step(8).Z) : On(0, Top, 1.0f); var to = low ? Bowl(0) - at : On(0, Top + .8f, -1.3f) - at; return (at, Math.Atan2(-to.X, -to.Z));
+        if (words.Length > 2) w.Facts["rock.bowl"] = words[2]; bool low = words[1] == "step"; var at = low ? On(-.2f, Step(9).Y, Step(9).Z) : On(0, Top, 1.0f); var to = low ? Bowl(0) - at : On(0, Top + .8f, -1.3f) - at; return (at, Math.Atan2(-to.X, -to.Z));
     }
 }
