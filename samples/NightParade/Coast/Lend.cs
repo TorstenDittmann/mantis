@@ -35,13 +35,13 @@ internal sealed class Lend : Hunt
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     public override void Clear(ProjectGame w)
     {
-        base.Clear(w); var last = Of(w); if (last.Bout != null) { Knocks.Of(w).Quits(); w.Hunter.Lamp.Unhook(); if (Skiff.Of(w).Aboard) Skiff.Of(w).Lands(w); } if (w.Hunter.Seated) w.Hunter.Seated = false; Games.Remove(w); var n = Of(w); (n.Lid, n.LidWas, n.Pick, n.Wish) = (last.Lid, last.Lid, last.Pick, last.Wish); w.Bound = 0;
+        base.Clear(w); var last = Of(w); if (last.Bout != null) { Knocks.Of(w).Quits(); w.Hunter.Lamp.Unhook(); w.Facts["ladle.dawn"] = "1"; if (Skiff.Of(w).Aboard) Skiff.Of(w).Lands(w); } if (w.Hunter.Seated) w.Hunter.Seated = false; Games.Remove(w); var n = Of(w); (n.Lid, n.LidWas, n.Pick, n.Wish) = (last.Lid, last.Lid, last.Pick, last.Wish); w.Bound = 0;
     }
     private static string Step_(ProjectGame w) => w.Running is Lend ? w.Fact("hunt.ladle") : "";
     /// <summary>The night of the contract: its sky is its own, and nobody else knocks.</summary>
     public static bool Night(ProjectGame w) => Step_(w) is "fight" or "after";
     /// <summary>Whether the rain does what the contract wants.</summary>
-    internal static bool Weathers(ProjectGame w) => Night(w) || w.Running is Lend && w.Fact("ladle.night") != "";
+    internal static bool Weathers(ProjectGame w) => Night(w) || w.Fact("ladle.dawn") != "" || w.Running is Lend && w.Fact("ladle.night") != "";
     /// <summary>How it has ended, or empty.</summary>
     public static string Done(ProjectGame w) => w.Fact("hunt.ladle") is ("killed" or "bound" or "settled") and var how ? how : "";
     internal static void Rain(ProjectGame w, bool rains, bool atOnce = false) => Tale.Seat.Rains(w, rains, atOnce);
@@ -102,7 +102,7 @@ internal sealed class Lend : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; n.LidWas = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts || n.Fails > 50 ? 1 : -1) / 34f, 0, 1); string step = Step_(w);
+        var n = Of(w); n.Ticks++; if (n.Bout is { } lamp && Skiff.Of(w).Aboard && !n.Landed) lamp.Hangs(w, Skiff.Of(w)); n.LidWas = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts || n.Fails > 50 ? 1 : -1) / 34f, 0, 1); string step = Step_(w);
         if (step == "signs" && !Near(w, 330)) { w.Rest("signs"); return; }
         if (n.Fails >= 0 && ++n.Fails > 130) { w.Tell(w.Fact("ladle.tries") switch { "1" => "They go where the lantern hangs. [look] Move it, and you have a moment to bail.", "2" => "[guard] Pull a ladle out of a hand, and it does not come back.", _ => "Bail when nobody pours. Pull when a ladle is over the rail." }, 330); w.Open("fight"); return; }
         if (n.Kneels >= 0) n.Kneels++; if (step == "fight" && n.Kneels < 0) Lessons(w, n);
@@ -169,12 +169,14 @@ internal sealed class Lend : Hunt
         else { yield return () => { if (++t % 40 == 20 && t < 260) w.Cue("splash", boat.To(new(2.4f, 0, .6f * MathF.Sin(t))), .7f); return t > 300; }; w.Speak("It goes down without a sound. The ladles stay on the water for a while, all with their cups up.", 400); yield return For(400); }
         foreach (var part in Shut(w, () => Dawn(w), 60)) yield return part; Close(w, how == "bound" ? Verdict.Bound : Verdict.Killed, how == "bound" ? "“It is quiet,” says Isa. In your bag something knocks, three times." : "On the beach they burn the mats of the spare seats. Nami does not carve today.");
     }
-    private static void Dawn(ProjectGame w) { var n = Of(w); Skiff.Of(w).Lands(w); w.Hour = 5.3f; n.With = false; n.Lights = -1; n.Landed = true; var h = w.Hunter; h.Place(Ground.On(Amagaura.On(1.6f, 0, -35)), Flat(Amagaura.On(5.5f, 0, -27) - Amagaura.On(1.6f, 0, -35))); w.Dog.Place(Ground.On(Amagaura.On(-.2f, 0, -36)), Hounds.Dogs.Heel); }
+    private static void Dawn(ProjectGame w) { var n = Of(w); w.Hunter.Lamp.Unhook(); Skiff.Of(w).Lands(w); w.Hour = 6.5f; n.With = false; n.Lights = -1; n.Landed = true; var h = w.Hunter; h.Place(Ground.On(Amagaura.On(1.6f, 0, -35)), Flat(Amagaura.On(5.5f, 0, -27) - Amagaura.On(1.6f, 0, -35))); w.Dog.Place(Ground.On(Amagaura.On(-.2f, 0, -36)), Hounds.Dogs.Heel); }
     private static void Close(ProjectGame w, Verdict verdict, string last) { w.Facts.Remove("coast.ladle"); w.Finish(verdict); if (w.Fresh == "ladle") w.FreshTicks = -300; w.Speak(last, 460); }
 
     /// <summary>For whoever has bound them: whenever it stops raining, something in the bag knocks three times.</summary>
     internal static void Bag(ProjectGame w)
     {
+        // This one morning is dry until the nets are out.
+        if (w.Fact("ladle.dawn") != "" && w.Hour is > 9 or < 4.6f && !Night(w)) w.Facts.Remove("ladle.dawn");
         if (w.Tick % 60 == 0 && Beached(w) && Done(w) != "" && (w.Hour is > 10 or < 5 || Far(w.Hunter.Feet, Isle.Of("amagaura").At) > 250)) w.Facts["ladle.shed"] = "1";
         if (Done(w) != "bound" || w.Chapter != Chapter.Free) return; float rain = Skies.Air.Over(w, w.Hunter.Feet).Rain; var b = Bags.GetValue(w, _ => new()); if (rain > .16f) b.Wet = true; else if (rain < .05f && b.Wet) { b.Wet = false; b.Left = 41 * 3; } if (b.Left > 0 && --b.Left % 41 == 0) w.Cue("hull-knock", w.Hunter.Feet - Scale(w.Hunter.Ahead, .4f) + new Vector3(0, .9f, 0), .35f);
     }
@@ -197,12 +199,24 @@ internal sealed class Lend : Hunt
     {
         m.Cord(Looks.Rope, .006f, new Vector3(-1.45f, .02f, 0), new Vector3(1.45f, .02f, 0)); for (int i = 0; i < 9; i++) { float x = -1.2f + .29f * i + (i > 4 ? .10f : 0); int k = i; Things.Put(m, new(x, -.02f + .01f * Maker.Dice(i, 1510), 0), .5f * (Maker.Dice(k, 1511) - .5f), q => Pier.Dip(q, true)); } m.Timber(Looks.Smoked, new(.10f, .06f, .03f), new(.10f, -.50f, .03f), .16f, .02f, Vector3.UnitX, new(1.5f, 1.35f, 1.15f), .003f);
     }, 1.8f) { Plain = 30 };
-    private static readonly House Tag = new("umbrella-tag", (m, _, _) => { m.Cord(Looks.Rope, .002f, new Vector3(0, 0, 0), new Vector3(.03f, -.16f, .05f)); m.Sheet(Looks.Paper, (u, v) => new(.03f + (u - .5f) * .055f, -.16f - v * .17f, .05f + .008f * MathF.Sin(v * 4)), 2, 8, Vector3.UnitZ, (u, v) => new(u * .06f, v * .17f), (_, v) => new(new Vector3(.95f, .88f, .72f) * (.8f + .2f * v), 1), null); }, .3f) { Plain = 14 };
+    private static readonly House Tag = new("umbrella-tag", (m, _, _) => { m.Cord(Looks.Rope, .002f, new Vector3(0, 0, 0), new Vector3(.03f, -.16f, .05f)); m.Sheet(Looks.Paper, (u, v) => new(.03f + (u - .5f) * .055f, -.16f - v * .17f, .05f + .008f * MathF.Sin(v * 4)), 2, 8, Vector3.UnitZ, (u, v) => new(u * .06f, v * .17f), (_, v) => new(new Vector3(.95f, .88f, .72f) * (.8f + .2f * v), 1), null); void Dash(float x, float y, float x2, float y2) => m.Tube(Wet, [new(.03f + x * .001f, -.18f - y * .001f, .0548f), new(.03f + (x + x2) * .0005f, -.18f - (y + y2) * .0005f - .001f, .0556f), new(.03f + x2 * .001f, -.18f - y2 * .001f, .0548f)], q => .0021f * (1.25f - .7f * q), null, 5); foreach (int k in (int[])[0, 1, 2]) { float y = 4 + 46 * k; Dash(-14, y + 6, 13, y + 4 - k); Dash(-1 + k, y, -2, y + 34); Dash(-3, y + 17, -15, y + 31); Dash(1, y + 16, 15, y + 29 + 2 * k); if (k != 1) Dash(-10, y + 17, 9, y + 16); } }, .3f) { Plain = 14 };
 
     public static IEnumerable<Action> Parts() { foreach (var one in (House[])[Bilge, Old, Given, Tag, Bout.Cane]) yield return () => { while (one.Ahead()) { } }; foreach (var body in People.Ahead([.. Six.Select(i => (i, Likeness.Kind.Out, true)), .. Rowers.Select(r => (r.Id, Likeness.Kind.Out, true)), ("nami/boat", Likeness.Kind.Out, true)])) yield return body; }
     private static readonly string[] Six = ["drowned/1", "drowned/2", "drowned/3", "drowned/4", "drowned/5", "drowned/6"];
     private static readonly (string Id, float X, float Z)[] Rowers = [("isa/boat", -3.0f, .4f), ("heita/boat", -4.6f, -5.2f), ("haru/boat", 4.4f, -3.4f), ("tome/boat", 6.6f, 1.0f), ("genpachi/coast/boat", 1.2f, -7.6f)];
 
+    private static readonly House Nail = new("show-nail", (m, _, _) => { m.Timber(Looks.Damp, new(0, .75f, -.02f), new(0, 1.72f, -.02f), .16f, .16f, Vector3.UnitX, null, .006f); m.Log(Looks.Damp, new(.07f, 1.42f, -.02f), new(.17f, 1.44f, -.02f), .008f, .008f, default, null, 0, 8); }, 1.8f);
+    // A piece of the rail, with the furrows that all these cups have left in it.
+    private static readonly House Board = new("show-rail", (m, _, _) => { m.Timber(Looks.Smoked, new(-.62f, .30f, 0), new(.62f, .34f, 0), .035f, .40f, Vector3.UnitZ, null, .004f); m.Timber(Looks.Damp, new(-.66f, .52f, 0), new(.66f, .56f, 0), .10f, .045f, Vector3.UnitZ, null, .004f); for (int i = 0; i < 13; i++) { float x = -.52f + .086f * i, l = .10f + .16f * Maker.Dice(i, 1530); m.Tube(Wet, [new(x, .50f, .022f), new(x + .012f, .50f - l * .5f, .023f), new(x + .02f, .50f - l, .020f)], q => .006f * (1.15f - q), null, 6); } }, 1.4f);
+    /// <summary>For the drawings on the scroll: show:ladle-boat, -rail, -nail, -open and -sixth.</summary>
+    internal static void Shows()
+    {
+        Show.Add("ladle-boat", c => { var turn = Matrix4x4.CreateRotationX(.42f) * Matrix4x4.CreateRotationY(-.24f) * Matrix4x4.CreateTranslation(0, 2.4f, 0); Old.Draw(c, turn); for (int i = 0; i < 6; i++) People.Draw(c, new(Six[i], Vector3.Transform(i switch { 0 => new Vector3(0, .30f, 2.05f), 1 => new(-.38f, .22f, 1.15f), 2 => new(.38f, .22f, 1.0f), 3 => new(-.36f, .20f, -.25f), 4 => new(.36f, .20f, -.45f), _ => new(0, .24f, -1.75f) }, turn), Vector3.TransformNormal(Vector3.UnitZ, turn), Sits: true, Still: 1)); });
+        Show.Add("ladle-rail", c => { Board.Draw(c, Matrix4x4.Identity); Pier.Whole.Draw(c, Matrix4x4.CreateRotationZ(-1.25f) * Matrix4x4.CreateRotationY(-MathF.PI / 2 - .5f) * Matrix4x4.CreateTranslation(.05f, .86f, .35f)); });
+        Show.Add("ladle-nail", c => { var turn = Matrix4x4.CreateRotationY(-.8f); Pier.Fresh.Draw(c, Matrix4x4.CreateTranslation(-Pier.Ladle) * turn); Nail.Draw(c, turn); });
+        Show.Add("ladle-open", c => { for (int i = 0; i < 3; i++) Pier.Open.Draw(c, Matrix4x4.CreateRotationY(.5f + 1.3f * i) * Matrix4x4.CreateTranslation(-.32f + .32f * i, .7f, 0), copy: i); });
+        Show.Add("ladle-sixth", c => { Workshop.Closed[0].Draw(c, Matrix4x4.CreateTranslation(0, .1f, 0), light: 0); Tag.Draw(c, Matrix4x4.CreateTranslation(0, .1f + Workshop.Long - .05f, .06f)); });
+    }
     /// <summary>In the first morning their boat lies on the beach. Later it has its place in the shed.</summary>
     private static bool Beached(ProjectGame w) => w.Fact("ladle.end") == "settled" && w.Fact("ladle.shed") == "" && (Of(w).Landed || Done(w) != ""); internal static bool Six_(ProjectGame w) => w.Fact("ladle.shed") != "";
     /// <summary>What stands on the coast for this contract, all day and with every ending.</summary>
@@ -234,7 +248,7 @@ internal sealed class Lend : Hunt
         void Sit(in Matrix4x4 hull, float up, Vector3 look, bool own)
         {
             // Two and two on the beams, one in the bow and one at the stern. Where the hunter stands nobody sits.
-            var ahead = Unit(Flat(Vector3.TransformNormal(Vector3.UnitZ, hull))); for (int i = 0; i < 6; i++) { var p = i switch { 0 => new Vector3(0, .30f, 2.05f), 1 => new(-.38f, .22f, 1.15f), 2 => new(.38f, .22f, 1.0f), 3 => new(-.36f, .20f, own ? -1.75f : -.25f), 4 => new(.36f, .20f, own ? -1.65f : -.45f), _ => new Vector3(0, .24f, -2.35f) }; bool back = own && i < 3; People.Draw(canvas, new(Six[i], Vector3.Transform(p, hull), back ? Scale(ahead, -1) : ahead, Look: look, Sits: true, Ragged: true, Still: .8f, Nod: .12f * MathF.Max(0, MathF.Sin(t * 1.1f + i * .5f)))); }
+            var ahead = Unit(Flat(Vector3.TransformNormal(Vector3.UnitZ, hull))); for (int i = 0; i < 6; i++) { var p = i switch { 0 => new Vector3(0, .30f, 2.05f), 1 => new(-.38f, .22f, 1.15f), 2 => new(.38f, .22f, 1.0f), 3 => new(-.36f, .20f, own ? -1.75f : -.25f), 4 => new(.36f, .20f, own ? -1.65f : -.45f), _ => new Vector3(0, .24f, -2.35f) }; bool back = own && i < 3; People.Draw(canvas, new(Six[i], Vector3.Transform(p, hull), back ? Scale(ahead, -1) : ahead, Look: look, Sits: true, Still: .8f, Nod: .12f * MathF.Max(0, MathF.Sin(t * 1.1f + i * .5f)))); }
         }
     }
     /// <summary>Lights come over the water, one after another.</summary>

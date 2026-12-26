@@ -149,7 +149,7 @@ internal static class Pier
     {
         const float l = .54f, r = .092f; q.Tube(New, [new(0, .026f, 0), new(0, -.02f, 0), new(.002f, -l * .5f, 0), new(0, -l - .11f, 0)], t => .0115f + .0025f * t, null, 10, (t, a) => 1 + .02f * Sin(a * 3 + t * 9), 0, true);
             // A cup of bent wood, sewn with bark where its ends meet. The handle goes through its wall.
-            var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI / 2 + .10f); q.Turned(New, new(.085f, -l - .055f, 0), [open ? new(r - .009f, .001f) : new(0, 0), new(r - .004f, 0), new(r, .004f), new(r * 1.03f, .142f), new(r * 1.03f - .004f, .146f), new(r * 1.03f - .008f, .143f), new(r - .008f, .012f), open ? new(r - .009f, .001f) : new(0, .010f)], new(1.04f, 1, .95f), 40, tip); foreach (float h in (float[])[.028f, .118f]) q.Turned(New, new(.085f - h, -l - .055f + .1f * h, 0), [new(r, 0), new(r + .0045f, .001f), new(r + .0045f, .010f), new(r, .011f)], new(.62f, .42f, .26f), 40, tip);
+            var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI / 2 + .10f); q.Turned(New, new(.085f, -l - .055f, 0), [open ? new(r - .009f, .001f) : new(0, 0), new(r - .004f, 0), new(r, .004f), new(r * 1.03f, .142f), new(r * 1.03f - .004f, .146f), new(r * 1.03f - .008f, .143f), new(r - .008f, .012f), open ? new(r - .009f, .006f) : new(0, .010f)], new(1.04f, 1, .95f), 40, tip, ring: open); foreach (float h in (float[])[.028f, .118f]) q.Turned(New, new(.085f - h, -l - .055f - .1f * h, 0), [new(r, 0), new(r + .0045f, .001f), new(r + .0045f, .010f), new(r, .011f)], new(.62f, .42f, .26f), 40, tip, ring: true);
     }
     /// <summary>From the end of its handle down to the middle of its cup.</summary>
     public const float Grip = .595f;

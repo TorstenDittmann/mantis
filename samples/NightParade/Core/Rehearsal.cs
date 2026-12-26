@@ -87,6 +87,10 @@ public sealed partial class ProjectGame
         ("temple:down@20.5", false, [20]),
         ("temple:sing@20.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
+        ("ladle:rain@20", true, [120]),
+        ("ladle:asks@20", true, [210]),
+        ("ladle:settled@20", true, [90, 1900]),
+        ("keel:road@20.5", false, [20]),
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
         ("at:-446,-198,45:bell.stand=in+bell.name.ape=1+bell.name.mill=1+bell.name.lantern=1+bell.name.water=1@12", false, [20]),
@@ -153,7 +157,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 121, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 126, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {

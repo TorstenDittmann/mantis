@@ -45,7 +45,7 @@ internal sealed class Bout
 
     public void Tick(ProjectGame w, Skiff boat)
     {
-        if (Over) return; _ticks++; RoundWas = Round; var h = w.Hunter; h.Lamp.Hang(boat.To(Skiff.Pegs(Peg))); h.Lamp.Carry(boat.To(Skiff.Pegs(Peg))); h.Lamp.Lit = true;
+        if (Over) return; _ticks++; RoundWas = Round;
         // Whoever bails is somebody who bails. They look at him, and forget half of what they came for.
         if (boat.Bailing > 0) Watch = 90; else if (Watch > 0) Watch--;
         if (_ticks > _since + Later) for (int k = 1; k < Many; k++) { ref var more = ref Arms[(_first + 2 * k) % Arms.Length]; if (!more.Ladle && _ticks < more.Back) more.Ladle = true; else if (!more.Ladle && !(_open && k * 2 + _first == Arms.Length - 1)) { more.Ladle = true; more.Told = false; more.Back = Knocks.Even((_first + 2 * k) % Arms.Length, _ticks + 100); } }
@@ -83,7 +83,9 @@ internal sealed class Bout
         if (!Rains && Taken >= First) { Rains = true; Comes = 0; Lend.Rain(w, true); Wave(420); w.Tell("It begins to rain. You do not hear them any more.", 280); return true; }
         if (Taken == 1) w.Once("One ladle less. They have only what she gave them.", 230); Wave(Breath); return true;
     }
-    private void End(ProjectGame w) { Over = true; Lend.Kneels(w); }
+    /// <summary>The lantern hangs over the rail as long as this night lasts, also while somebody asks and while one bails with them.</summary>
+    internal void Hangs(ProjectGame w, Skiff boat) { var at = boat.To(Skiff.Pegs(Peg)); w.Hunter.Lamp.Hang(at); w.Hunter.Lamp.Carry(at); w.Hunter.Lamp.Lit = true; }
+    private void End(ProjectGame w) { Over = true; Peg = 1; Lend.Kneels(w); }
     /// <summary>For the studio: the rain has begun, or all of it is over.</summary>
     internal void Shown(ProjectGame w, string how) { if (how == "") return; Taken = First; Rains = true; Comes = 700; (Round, RoundWas, _goal) = (MathF.PI, MathF.PI, -1); Wave(0); Lend.Rain(w, true); if (how == "asks") { Taken = First + Second; End(w); } }
 
