@@ -91,7 +91,7 @@ internal sealed class Neighbours
     public static void Come()
     {
         if (_made || OperatingSystem.IsBrowser()) return; _made = true;
-        (string, Folk.Likeness.Kind, bool)[] who = [.. new[] { "isa", "sango", "umi", "haru", "heita", "tome", "nami", "genpachi/coast" }.SelectMany(id => new[] { true, false }.Select(sits => (id, Folk.Likeness.Kind.Out, sits)))]; Task.Run(() => { foreach (var piece in People.Ahead(who)) piece(); });
+        (string, Folk.Likeness.Kind, bool)[] who = [.. new[] { "isa", "sango", "umi", "haru", "heita", "tome", "nami", "genpachi/coast" }.SelectMany(id => new[] { true, false }.Select(sits => (id, Folk.Likeness.Kind.Out, sits)))]; Backstage.Run(() => { foreach (var piece in People.Ahead(who)) piece(); });
     }
 
     public void Tick(ProjectGame w)

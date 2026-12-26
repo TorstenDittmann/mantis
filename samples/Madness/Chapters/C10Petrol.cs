@@ -39,7 +39,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     private static IEnumerable<Func<bool>> Room(World w)
     {
         w.Speak(Lines10.Camp); foreach (var (name, at, text) in (ReadOnlySpan<(string, Vector3, string)>)[("cans", CubeCamp.Tins + new Vector3(0, .25f, 0), "Pick up the tin"), ("fire", CubeCamp.Burnt + new Vector3(0, .2f, 0), "Look at the burnt patch")]) w.Level.Add(new(name, at, text) { Hold = .8f });
-        foreach (string name in (string[])["cans", "fire", "paper-way"]) { w.Aim("Look at what lies in the room", handle: name); yield return w.Done(name); } yield return w.After(1); yield return w.Hush();
+        foreach (string name in (string[])["cans", "fire", "paper-way"]) { w.Aim("Look at what lies in the room", handle: name); yield return w.Done(name); } w.Rest(); yield return w.After(1); yield return w.Hush();
         int full = w.Facts.Contains("petrol.fled") ? 2 : 4; for (int i = 0; i < full; i++) { string name = $"bottle-{i}"; w.Level.Add(new(name, CubeCamp.Can + new Vector3(.5f, .35f, -.35f), "Fill a bottle with petrol", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take" }); w.Aim(i == 0 ? "Fill the bottles from the can" : $"Fill the bottles from the can. {(full - i == 1 ? "One" : full - i == 2 ? "Two" : "Three")} more", handle: name); yield return w.Done(name); }
         w.Play("wrong", .7f); w.Speak(Lines10.Tower); w.Blow(w.Coming with { Deep = .62f, SunHeight = 5 }, 6); w.Aim("Go on to the round tower", new(-26, 0, -78), way: [new(-26, 0, -42), new(-26, 0, -46)]); yield return w.Near(new(-26, 0, -78), 2);
     }

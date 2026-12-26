@@ -5,6 +5,7 @@ using MantisProject.Homes;
 using MantisProject.Island;
 using static System.MathF;
 
+// Whoever changes the shape here has it made ahead again by prepare.sh, which looks for the words "float Stands(". See Pass/RootsAhead.cs.
 namespace MantisProject.Pass;
 
 /// <summary>
@@ -155,7 +156,7 @@ internal static partial class Roots
 
     private const float Cell = .125f; private const int Wide = 384, Tall_ = 312; private const float West_ = -25, North_ = -18.5f;
     /// <summary>What is known of each point from above, on a grid, because a line is slow to ask.</summary>
-    private static readonly Draft<Spot[]> Table = new(() => { var all = new Spot[Wide * Tall_]; void Row(int k) { for (int i = 0; i < Wide; i++) all[k * Wide + i] = Seen(West_ + i * Cell, North_ + k * Cell); } if (OperatingSystem.IsBrowser()) for (int k = 0; k < Tall_; k++) Row(k); else Parallel.For(0, Tall_, Row); return all; });
+    private static readonly Draft<Spot[]> Table = new(() => { var all = new Spot[Wide * Tall_]; void Row(int k) { for (int i = 0; i < Wide; i++) all[k * Wide + i] = Seen(West_ + i * Cell, North_ + k * Cell); } if (OperatingSystem.IsBrowser()) for (int k = 0; k < Tall_; k++) Row(k); else Backstage.For(0, Tall_, Row); return all; });
     private static Spot Look_(Spot[] t, float x, float z) { x = Math.Clamp((x - West_) / Cell, 0, Wide - 1.001f); z = Math.Clamp((z - North_) / Cell, 0, Tall_ - 1.001f); int i = (int)x, k = (int)z; float u = x - i, v = z - k; ref readonly Spot a = ref t[k * Wide + i], b = ref t[k * Wide + i + 1], c = ref t[(k + 1) * Wide + i], d = ref t[(k + 1) * Wide + i + 1]; return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v; }
 
     /// <summary>How far a point is from the earth: less than nothing in it.</summary>

@@ -240,7 +240,7 @@ internal static class LongWind
         // Grains of gravel, only around one's own feet. They grow as one comes closer, so that none jumps up.
         if (far < 40)
         {
-            const float cell = .26f, reach = 3.0f; var o = canvas.Eye - Home.At; var (sn, cs) = SinCos(Home.Turn); float ex = o.X * cs - o.Z * sn, ez = o.X * sn + o.Z * cs; int cx = (int)MathF.Floor(ex / cell), cz = (int)MathF.Floor(ez / cell), n_ = (int)(reach / cell); var grains = new List<Instance>(420);
+            const float cell = .26f, reach = 2.7f; var o = canvas.Eye - Home.At; var (sn, cs) = SinCos(Home.Turn); float ex = o.X * cs - o.Z * sn, ez = o.X * sn + o.Z * cs; int cx = (int)MathF.Floor(ex / cell), cz = (int)MathF.Floor(ez / cell), n_ = (int)(reach / cell); var grains = new List<Instance>(420);
             for (int i = -n_; i <= n_; i++) for (int j = -n_; j <= n_; j++) { int kx = cx + i, kz = cz + j, id = kx * 193 + kz * 7919; float x = (kx + Dice(id)) * cell, z = (kz + Dice(id + 1)) * cell, off = Sqrt((x - ex) * (x - ex) + (z - ez) * (z - ez)), size = 1 - Smooth(reach * .6f, reach, off); if (size > .02f && LongYard.Lies(x, z) is { } at) grains.Add(new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(id % 63 * .1f) * Matrix4x4.CreateTranslation(at) * place, Vector4.One)); }
             LongYard.Grains.Many(canvas, [.. grains], "gravel");
         }
@@ -251,8 +251,10 @@ internal static class LongWind
         // Two candles in the hall, from the afternoon on.
         if (dark && hour is > 16.6f or < 1) foreach (int s in (int[])[-1, 1]) { var flame = Home.On(s * 1.45f, LongHall.F + 1.16f + .05f * s, LongHall.Back + 1.25f); float flicker = 1 + .07f * Sin(t * 7.1f + s * 2) + .05f * Sin(t * 13.3f + s); canvas.Lights.Add(LocalLight.Point(flame + new Vector3(0, .06f, 0), new Vector3(1, .60f, .28f) * .30f * Math.Clamp(glow * 1.6f, .3f, 1) * flicker, 9, false) with { Falloff = 1.5f }); }
         // Nine faces and white paper in the light of one's own lantern: the eyes close a little.
-        if (dark && w.Hunter.Lamp.Lit && canvas.Scene.HdrExposure is { } stops) { float white = 1 - Smooth(2.5f, 9, Vector3.Distance(canvas.Eye, Kitchen.On(0, 1.5f, LongYard.KZ + 1))); canvas.Scene.HdrExposure = stops - 2.2f * white * Math.Clamp((stops - 1) / 2, 0, 1); }
-        if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Task.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
+        if (dark && w.Hunter.Lamp.Lit && canvas.Scene.HdrExposure is { } stops) { float white = 1 - Smooth(2.5f, 9, Vector3.Distance(canvas.Eye, Kitchen.On(0, 1.5f, LongYard.KZ + 1))); canvas.Scene.HdrExposure = stops - 2.2f * white * Math.Clamp((stops - 1) / 2, 0, 1);
+            // Whoever comes close to somebody who eats holds a hand before the flame.
+            if (Of(hour) == Hours.Meal) { var o = canvas.Eye - Kitchen.At; var (sn, cs) = SinCos(Kitchen.Turn); float x = o.X * cs - o.Z * sn, z = o.X * sn + o.Z * cs, off = Vector2.Distance(new(x, z), new(Math.Clamp(x, -2, LongYard.KX), LongYard.KZ + .8f)); Yokai.LampPicture.Broad = off < 8 ? .035f * Pow(Math.Clamp(off / 4.2f, .05f, 1), 1.6f) : 0; Yokai.LampPicture.Shy = .62f * (1 - Smooth(.8f, 3.2f, off)); } }
+        if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Backstage.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
         bool hush = Hushed(w); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
         for (int i = 0; i < 9; i++)
         {

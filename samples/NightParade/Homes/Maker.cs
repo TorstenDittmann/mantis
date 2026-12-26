@@ -146,8 +146,9 @@ internal sealed class Maker
     {
         if (Coarse) return Tube(look, [a, b], _ => radius, tint, 5, null, ++_count * 17, false, .125f);
         int seed = ++_count * 17; float length = Vector3.Distance(a, b), joint = .20f + radius * 3.2f, off = Dice(seed, 8) * joint; var at = new List<float> { 0 };
-        for (float s = off; s < length - .012f; s += joint) if (s > .02f) { at.Add(s - .012f); at.Add(s - .003f); at.Add(s + .003f); at.Add(s + .012f); } at.Add(length);
-        var swell = at.Select((s, i) => i == 0 || i == at.Count - 1 ? 1 : (i % 4) is 2 or 3 ? 1.09f : .985f).ToArray(); var path = at.Select(s => Vector3.Lerp(a, b, s / length) + new Vector3(0, -.002f * length * length * MathF.Sin(MathF.PI * s / length), 0)).ToArray(); int n = path.Length;
+        // Seen from below or from the ground a knot is one step: the cane widens toward it and begins narrower behind it.
+        for (float s = off; s < length - .012f; s += joint) if (s > .02f) { if (Spare) { at.Add(s - .005f); at.Add(s + .005f); continue; } at.Add(s - .012f); at.Add(s - .003f); at.Add(s + .003f); at.Add(s + .012f); } at.Add(length);
+        var swell = at.Select((s, i) => i == 0 || i == at.Count - 1 ? 1 : Spare ? i % 2 == 1 ? 1.10f : .97f : (i % 4) is 2 or 3 ? 1.09f : .985f).ToArray(); var path = at.Select(s => Vector3.Lerp(a, b, s / length) + new Vector3(0, -.002f * length * length * MathF.Sin(MathF.PI * s / length), 0)).ToArray(); int n = path.Length;
         return Tube(look, path, t => radius * swell[Math.Clamp((int)MathF.Round(t * (n - 1)), 0, n - 1)], tint, sides, null, seed, true, .125f);
     }
 
@@ -164,7 +165,7 @@ internal sealed class Maker
     public Maker Lash(Look look, Vector3 at, Vector3 axis, float radius, float cord, int turns = 4, bool ends = true)
     {
         if (Coarse) return this;
-        int seed = ++_count * 19; axis = Vector3.Normalize(axis); var x = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(axis, x); int round = Spare ? 8 : 12, n = turns * round; var path = new Vector3[n + 1];
+        int seed = ++_count * 19; axis = Vector3.Normalize(axis); var x = Vector3.Normalize(Vector3.Cross(axis, MathF.Abs(axis.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(axis, x); int round = Spare ? 6 : 12, n = turns * round; var path = new Vector3[n + 1];
         for (int i = 0; i <= n; i++) { float a = i * MathF.Tau / round + seed; path[i] = at + axis * ((i / (float)round - turns / 2f) * cord * 1.75f + .3f * cord * Wave(i * .4f, seed, 1)) + (x * MathF.Cos(a) + y * MathF.Sin(a)) * (radius + cord * (.75f + .3f * Dice(i / round + seed, 2))); }
         Tube(look, path, _ => cord, null, Spare ? 4 : 6, null, 0, true, .06f); if (!ends) return this;
         for (int k = 0; k < 2; k++) { float a = seed + k * .5f; var from = at + (x * MathF.Cos(a) + y * MathF.Sin(a)) * (radius + cord * 1.6f); var o = Vector3.Normalize(from - at); Tube(look, [from, from + o * cord * 2.2f + new Vector3(0, -cord * 2, 0), from + o * cord * 2.6f + new Vector3((Dice(seed, 5) - .5f) * .04f, -cord * (6 + 7 * Dice(seed + k, 6)), 0)], t => cord * (1 - .3f * t), null, 6, null, 0, true, .06f); }
@@ -257,7 +258,19 @@ internal sealed class Maker
     }
     private static Mesh Dressed(Mesh source, int seed, bool turn) => Matter.Dress(source, null, seed, turn);
 
-    public Maker Box(Look look, Vector3 size, Matrix4x4 at, Vector3? tint = null, float edge = .006f) => Add(look, Solid.RoundedBox(size, MathF.Min(edge, MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .45f), 2).Mesh, at, tint);
+    public Maker Box(Look look, Vector3 size, Matrix4x4 at, Vector3? tint = null, float edge = .006f)
+    {
+        if (!Coarse) return Rounded(look, size, at, tint, edge);
+        // From afar six plain faces are a box.
+        ++_count; var color = new Vector4(tint ?? Vector3.One, 1); var h = size / 2; Vector3 X = new(h.X, 0, 0), Y = new(0, h.Y, 0), Z = new(0, 0, h.Z);
+        foreach (int s in (ReadOnlySpan<int>)[-1, 1]) foreach (var (o, a, b) in ((Vector3, Vector3, Vector3)[])[(X * s, Z, Y), (Y * s, X, Z), (Z * s, X, Y)])
+        {
+            float wide = a.Length() * 2, high = b.Length() * 2; Vector3 P(Vector3 p) => Vector3.Transform(p, at);
+            Quad(look, P(o - a - b), P(o + a - b), P(o + a + b), P(o - a + b), Vector3.TransformNormal(o, at), color, default, new(wide, 0), new(wide, high), new(0, high));
+        }
+        return this;
+    }
+    private Maker Rounded(Look look, Vector3 size, Matrix4x4 at, Vector3? tint, float edge) => Add(look, Solid.RoundedBox(size, MathF.Min(edge, MathF.Min(size.X, MathF.Min(size.Y, size.Z)) * .45f), 2).Mesh, at, tint);
     public Maker Box(Look look, Vector3 size, Vector3 at, Vector3? tint = null, float edge = .006f, float turn = 0) => Box(look, size, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), tint, edge);
 
     /// <summary>Everything that another one has made, moved.</summary>

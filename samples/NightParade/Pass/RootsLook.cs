@@ -5,6 +5,7 @@ using MantisProject.Homes;
 using MantisProject.Island;
 using static System.MathF;
 
+// Whoever changes the shape here has it made ahead again by prepare.sh, which looks for the words "float Stands(". See Pass/RootsAhead.cs.
 namespace MantisProject.Pass;
 
 /// <summary>What the hall of roots is made of, and how it is drawn.</summary>
@@ -18,12 +19,17 @@ internal static partial class Roots
     private static ShaderMaterial Alive() { if (_alive != null) return _alive; var files = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly); return _alive = files.Surface("pass_root").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { ScatterDepth = .004f }).With("picture", Woods.Picture(files, "cedarbark")).With("facts", Woods.Facts(files, "cedarbark")).With("loamcolor", Matter.Pictures("loam").Color).With("loamfacts", Matter.Pictures("loam").Facts).With("flesh", 1f); }
 
     /// <summary>The skin of all of it as a mesh, sorted by what it is made of. <paramref name="outside"/> takes what the weather reaches.</summary>
-    internal static void Skin_(Maker m, bool outside)
+    private static void Skin_(Maker m, bool outside)
     {
-        bool rough = m.Coarse; var (points, normals, bare, faces) = (rough ? Rough : Skin).Value; var table = Table.Value; var all = All_.Value; var light = new float[points.Length]; Array.Fill(light, -1);
+        int k = 0; foreach (var (points, corners) in RootsAhead.Of(outside, m.Coarse) ?? Skins(outside, m.Coarse)) { if (corners.Length > 0) m.Add(m.Coarse ? Slices[k] : Wood, new Mesh(points, corners), Matrix4x4.Identity, null, 0, false, false, true); k++; }
+    }
+    /// <summary>Takes many seconds, so <see cref="RootsAhead"/> keeps what comes out of it.</summary>
+    internal static (Vertex[] Points, uint[] Corners)[] Skins(bool outside, bool rough)
+    {
+        var (points, normals, bare, faces) = (rough ? Rough : Skin).Value; var table = Table.Value; var all = All_.Value; var light = new float[points.Length]; Array.Fill(light, -1);
         // How open a point is: how far it is to the next skin along the way it looks.
         float Open(int i) { if (light[i] >= 0) return light[i]; if (rough) return light[i] = 1; float sum = 1; if (Around(table, all, points[i] + normals[i] * .25f, .5f) is { } near) { sum = 0; foreach (float d in (float[])[.12f, .30f, .55f]) sum += Math.Clamp(near.Far(points[i] + normals[i] * d) / d, 0, 1) / 3; } return light[i] = Math.Clamp(.25f + .95f * sum, 0, 1); }
-        if (!rough && !OperatingSystem.IsBrowser()) Parallel.For(0, points.Length, i => Open(i));
+        if (!rough && !OperatingSystem.IsBrowser()) Backstage.For(0, points.Length, i => Open(i));
         // A large mesh throws its shadow only close by, so the plain copy comes in slices.
         var slices = Enumerable.Range(0, rough ? Slices.Length : 1).Select(_ => (Points: new List<Vertex>(), Corners: new List<uint>(), Known: new Dictionary<(int, int, int), uint>())).ToArray();
         foreach (var (a, b, c, part) in faces)
@@ -41,7 +47,7 @@ internal static partial class Roots
                 to.Corners.Add(at);
             }
         }
-        for (int k = 0; k < slices.Length; k++) if (slices[k].Corners.Count > 0) m.Add(rough ? Slices[k] : Wood, new Mesh([.. slices[k].Points], [.. slices[k].Corners]), Matrix4x4.Identity, null, 0, false, false, true);
+        return [.. slices.Select(s => rough ? ([.. s.Points], [.. s.Corners]) : Lean.Fewer([.. s.Points], [.. s.Corners], outside ? .40f : .46f))];
     }
 
     // ---------------------------------------------------------------- the room
@@ -54,7 +60,7 @@ internal static partial class Roots
     }
     private static void Hall_(Maker m, Maker fine, Maker inside)
     {
-        Skin_(m, false); if (!m.Coarse) m.Less(.46f); Grave_(m); Things_(inside); if (m.Coarse) return;
+        Skin_(m, false); Grave_(m); Things_(inside); if (m.Coarse) return;
         // Where they bit. It has healed, and one bites again beside it. The small marks are lower down.
         var marks = new[] { Scar(1, .15f), Scar(2, .17f), Scar(3, .14f), Scar(4, .095f), Scar(5, .085f) }; int n = 0;
         foreach (var (at, out_, small) in Bitten.Value) { var up = Vector3.Normalize(Vector3.UnitY - out_ * out_.Y + new Vector3(.001f, 0, 0)); var x = Vector3.Cross(up, out_); var turn = new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, out_.X, out_.Y, out_.Z, 0, 0, 0, 0, 1); fine.Join(marks[small ? 3 + n % 2 : n % 3], Matrix4x4.CreateRotationZ(1.2f * (Dice(n, 20) - .5f)) * turn * Matrix4x4.CreateTranslation(at - out_ * .012f)); n++; }
@@ -124,12 +130,7 @@ internal static partial class Roots
     /// <summary>Light in the wood. It runs down in the furrows of the roots, and it is all the light there is.</summary>
     private static readonly House Veins = new("pass-roots-sap", (m, _, _) =>
     {
-        var all = All_!.Value; var heart = new Vector3(0, 2.2f, 0); for (int r = 0; r < all.Length; r++) if (r < 24 + 26 + 12 || all[r] is { Wild: false, Turns: 1 } && all[r].Line[^1].Y < 3.2f && all[r].Runs[^1] > 9) for (int two = 0; two < (r < 24 ? 2 : 1); two++)
-        {
-            var root = all[r]; float length = root.Runs[^1]; int n = Math.Max(8, (int)(length / .16f)); var line = new Vector3[n + 1]; float off = (two == 0 ? -.5f : .6f) + .7f * (Dice(r * 2 + two, 35) - .5f);
-            for (int i = 0; i <= n; i++) { float t = .04f + .93f * i / n; var q = root.At(t); var way = Vector3.Normalize(root.At(t + .01f) - root.At(t - .01f)); var o = (r < 24 ? q - new Vector3(Pillars![r / 3].X, q.Y, Pillars[r / 3].Z) + (q.Y > 3.8f ? heart - q : default) * .25f : heart - q); o = Vector3.Normalize(o - way * Vector3.Dot(o, way)); o = Vector3.Transform(o, Quaternion.CreateFromAxisAngle(way, off + .55f * Maker.Wave(t * length * .55f, r * 3 + two, 3320))); line[i] = q + o * (root.Wide(t) - .004f + .020f * Maker.Wave(t * length * .8f, r + 50, 3321)); }
-            float big = .009f + .011f * Dice(r * 2 + two, 36); m.Tube(Sap, line, t => big * (.35f + .65f * Pow(Abs(Sin(t * length * .9f + r)), .5f)) * S(0, .05f, t) * S(1, .90f, t) + .001f, new Vector3(.75f + .5f * Dice(r, 37)), 5);
-        }
+        var all = All_!.Value;
         // Where it has nowhere to run it hangs in drops.
         for (int i = 0; i < 46; i++) { var root = all[24 + i % 26]; float t = .06f + .55f * Dice(i, 38); if (Touch(root.At(t) - new Vector3(0, root.Wide(t) + .5f, 0), Vector3.UnitY, 1.4f) is not { } hit) continue; float r = .010f + .022f * Dice(i, 39) * Dice(i, 40); m.Turned(Sap, hit.At - new Vector3(0, r * 3.0f, 0), [new(0, 0), new(r * .75f, r * .35f), new(r, r), new(r * .7f, r * 2), new(r * .22f, r * 3.4f)], new(1.25f), 9); }
     }, 24) { Throws = false };
@@ -147,10 +148,30 @@ internal static partial class Roots
     private static House Rail(int k) => new("pass-roots-bar" + k, (m, _, _) => m.Tube(Wood, [.. Enumerable.Range(0, 21).Select(i => { float t = i / 20f; return new Vector3((.17f * Sin(t * 5 + k * 1.7f) + .06f * Sin(t * 11 + k * 2.9f)) * Sin(PI * Min(1, t * 1.15f)), t, .15f * Sin(t * 6 + k * 2.1f) * Sin(PI * Min(1, t * 1.15f))); })], t => .115f * (1.12f - .72f * t) * (1 + .7f * Exp(-t * 14)), new(.9f, .15f, 0), 11, (t, a) => 1 + .12f * Sin(a * 3 + t * 9), k), 1.2f);
     private static readonly House[] Rails = [Rail(0), Rail(1), Rail(2)];
     /// <summary>A thin root that hangs down, one metre long. It can be cut.</summary>
-    private static readonly House Thread = new("pass-roots-thread", (m, _, _) => { m.Tube(Wood, [.. Enumerable.Range(0, 17).Select(i => { float t = i / 16f; return new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); })], t => .016f * (1.15f - .75f * t), new(.85f, .1f, 0), 7); for (int i = 0; i < 12; i++) { float t = .15f + .07f * i, a = i * 2.4f, l = .10f; var p = new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); m.Tube(Wood, [p, p + new Vector3(Cos(a) * l * .6f, -l * .35f, Sin(a) * l * .6f), p + new Vector3(Cos(a) * l * .8f, -l, Sin(a) * l * .8f)], q => .0045f * (1.1f - q), new(.85f, .1f, 0), 4); } }, 1.2f);
+    private static readonly House Thread = new("pass-roots-thread", (m, _, _) => { m.Tube(Wood, [.. Enumerable.Range(0, 17).Select(i => { float t = i / 16f; return new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); })], t => .016f * (1.15f - .75f * t), new(.85f, .3f, 0), 7); for (int i = 0; i < 12; i++) { float t = .15f + .07f * i, a = i * 2.4f, l = .10f; var p = new Vector3(.030f * Sin(t * 7) * t, -t, .026f * Cos(t * 6) * t); m.Tube(Wood, [p, p + new Vector3(Cos(a) * l * .6f, -l * .35f, Sin(a) * l * .6f), p + new Vector3(Cos(a) * l * .8f, -l, Sin(a) * l * .8f)], q => .0045f * (1.1f - q), new(.85f, .1f, 0), 4); } }, 1.2f);
 
     /// <summary>The hill with the broken trunk, and beside the trunk the one branch that still blossoms.</summary>
-    private static readonly House Hill = new("pass-roots-hill", (m, _, _) => { Skin_(m, true); if (!m.Coarse) m.Less(.40f); }, 21) { Plain = 46 };
+    /// <summary>Where the hill has broken off beside the way: clods that still hang together, and thin roots that hang out of the earth.</summary>
+    private static void Brim(Maker m)
+    {
+        for (int i = 0; i < 260; i++)
+        {
+            float s = float.Lerp(1.6f, 12.5f, Dice(i, 80)); int side = i % 2 * 2 - 1; var on = On(s); var n = On(s + .1f) - on; n = Vector2.Normalize(new(-n.Y, n.X)) * side; Vector2 P(float off) => on + n * (Way_ + off); var top = P(.10f); var q = Seen(top.X, top.Y); if (q.Path < 2.6f && q.Hill - q.Path > 3) continue; float high = q.Hill - .02f, deep = high - q.Path; if (deep < .5f) continue;
+            float l = Min(deep * .8f, .25f + .85f * Dice(i, 81) * Dice(i, 82)), sway = Dice(i, 83) * 6; m.Tube(Pale, [.. Enumerable.Range(0, 9).Select(k => { float t = k / 8f; var p = P(.16f - .30f * S(0, .35f, t) + .10f * t * Sin(t * 5 + sway)); var w = On(s + .1f) - on; return new Vector3(p.X + w.X * .9f * Sin(t * 4 + sway) * t, high - .06f - l * t * t - .05f * t, p.Y + w.Y * .9f * Sin(t * 4 + sway) * t); })], t => (.004f + .013f * Dice(i, 84) * Dice(i, 85)) * (1.15f - t), new Vector3(.34f, .26f, .20f) * (.7f + .6f * Dice(i, 86)), 5);
+            if (i % 4 == 0) { var c = P(-.10f - .25f * Dice(i, 89)); float r = .06f + .12f * Dice(i, 90); m.Stone(Dug, new(c.X, Seen(c.X, c.Y).Path + r * .25f, c.Y), new(r * 1.4f, r, r * 1.2f), sway, .7f, new(.68f), 10); }
+        }
+    }
+    /// <summary>The grass on the hill, tall on its brim where nobody treads. The woods draw it.</summary>
+    public static PlacedPlant[] Grass()
+    {
+        var all = new List<PlacedPlant>(); int n = 0; for (float x = -25; x < 24; x += .36f) for (float z = -21; z < 23; z += .36f)
+        {
+            n++; float px = x + .36f * Dice(n, 91), pz = z + .36f * Dice(n, 92); var q = Seen(px, pz); float up = q.Hill - Land; bool open = q.Down < .10f && q.Path > 2.6f; if (open || up < -.13f || Isle.RoadOff(X0 + px, Z0 + pz) < 1.5f || new Vector2(px - StumpX, pz - StumpZ).Length() < 2.4f) continue; bool cut = q.Down < .85f && q.Path > 2.6f; float foot = S(.75f, .05f, up) * S(-.13f, -.05f, up), brim = cut ? 1 : foot, patch = SeededNoise.Value(new Vector2(px / 2.7f, pz / 2.7f), 93);
+            if (Dice(n, 94) > .34f + .62f * brim + .55f * S(.48f, .70f, patch) * (1 - brim)) continue; all.Add(new(X0 + px, Z0 + pz) { Height = Level + q.Hill - .03f, Turn = Dice(n, 95), Scale = .60f + .40f * Dice(n, 96) + (cut ? .75f : .55f * brim) * (.5f + .5f * Dice(n, 97)) });
+        }
+        return [.. all];
+    }
+    private static readonly House Hill = new("pass-roots-hill", (m, _, _) => { Skin_(m, true); if (m.Coarse) return; Brim(m); }, 21) { Plain = 46 };
 
     /// <summary>One branch has come out of the broken trunk, on the side of the road, and it blossoms in every season. When she is dead the blossom lies on the hill.</summary>
     private static readonly Lazy<(Vector3 Foot, Vector3[][] Limbs)> Branch = new(() =>
@@ -178,12 +199,12 @@ internal static partial class Roots
     /// <summary>Rain does not know the hill, because its shadow has a hole where the way goes down.</summary>
     public static WeatherShelter? Roof(Canvas canvas) => !Deep_(canvas.Eye) ? null : new(new(X0 - 17, Level + 5.6f, Z0 - 13), new(X0 + 17, Level + 6.4f, Z0 + 16));
 
-    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         var middle = new Vector3(X0, Level, Z0); float away = Vector3.Distance(canvas.Eye, middle + new Vector3(0, 3, 0)); var here = Matrix4x4.CreateTranslation(middle); bool deep = Deep_(canvas.Eye); Hill.Draw(canvas, here, deep && Seen(canvas.Eye.X - X0, canvas.Eye.Z - Z0).Along > 21 ? RenderPass.Shadow : RenderPass.Both); if (away < 160 && !deep) { var twig = Matrix4x4.CreateTranslation(Branch.Value.Foot) * here; if (Over(w)) { Bare_.Draw(canvas, twig); if (away < 40) Fallen.Draw(canvas, twig, RenderPass.Color); } else Blossom.Draw(canvas, twig); } if (!Shows(canvas)) return;
-        var n = Of(w); float beat = Beat(n, canvas.Blend), glow = Homestead.Glow(canvas); if (Buried(w)) { Full.Draw(canvas, here); Rest.Draw(canvas, here); } else Heaped.Draw(canvas, here); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
+        var n = Of(w); float beat = Beat(n, canvas.Blend), glow = Homestead.Glow(canvas); if (Buried(w)) { Full.Draw(canvas, here); Rest.Draw(canvas, here); } else Heaped.Draw(canvas, here); if (canvas.Scene.Globals is { } shared) shared["sap"] = new(glow * (.04f + .9f * beat), 0, 0, 0); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
         // The morning mist lies in every hollow of the land, but not under a roof of roots.
         var p = canvas.Eye - middle; float under = Abs(p.X) < 18 && p.Z is > -13 and < 16 && p.Y < Land + 1.6f && Seen(p.X, p.Z) is var q && q.Edge < .6f ? S(8, 13, Min(q.Room, Min(q.Hollow, q.Sides)) < q.Down ? 20 : q.Along) : 0; if (under > 0 && canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .75f * under), SunIntensity = air.SunIntensity * (1 - under), Mist = under > .98f || air.Mist is not { } mist ? null : mist with { Density = mist.Density * (1 - under) } };
         // The light of the sap itself: one place over the hollow, and four among the pillars.

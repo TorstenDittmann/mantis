@@ -156,7 +156,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
     public static bool Ready(FoxCoat coat)
     {
         if (OperatingSystem.IsBrowser() || Show.Still) return true;
-        var task = Coming[(int)coat] ??= Task.Run(() => { for (int i = 0; i < Levels.Length; i++) Model(coat, i); }); if (task.IsFaulted) task.GetAwaiter().GetResult(); return task.IsCompleted;
+        var task = Coming[(int)coat] ??= Backstage.Run(() => { for (int i = 0; i < Levels.Length; i++) Model(coat, i); }); if (task.IsFaulted) task.GetAwaiter().GetResult(); return task.IsCompleted;
     }
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)

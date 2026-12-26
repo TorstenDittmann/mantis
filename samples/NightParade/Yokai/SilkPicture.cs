@@ -27,7 +27,7 @@ internal sealed class SilkPicture
     {
         float far = Vector3.Distance(canvas.Eye, SilkHouse.Home.At); if (far > 420) return false;
         if (OperatingSystem.IsBrowser()) { _parts ??= SilkHouse.All.GetEnumerator(); if (++_pictures % 4 == 0 && _parts.Current?.Ahead() != true && _parts.MoveNext()) _parts.Current!.Ahead(); return far < 200; }
-        _coming ??= Task.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
+        _coming ??= Backstage.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
         if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null || far < 90) _coming.Wait(); return _coming.IsCompleted;
     }
 

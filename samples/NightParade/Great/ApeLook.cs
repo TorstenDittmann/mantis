@@ -16,7 +16,7 @@ internal static class ApeLook
     private static readonly string[] Names = ["near", "middle", "far"];
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[3];
     // Reading them takes a moment, so it begins with the title. A browser has one thread and reads them there and then.
-    private static readonly Task<SkinnedModel>[] Coming = OperatingSystem.IsBrowser() ? [] : [.. Enumerable.Range(0, 3).Select(i => Task.Run(() => Read(i)))];
+    private static readonly Task<SkinnedModel>[] Coming = OperatingSystem.IsBrowser() ? [] : [.. Enumerable.Range(0, 3).Select(i => Backstage.Run(() => Read(i)))];
 
     private static SkinnedModel Read(int level)
     {

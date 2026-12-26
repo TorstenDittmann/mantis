@@ -127,7 +127,7 @@ internal sealed class ColdWater : Hunt
         // Whoever has written the name that brings fire is not asked for anything.
         if (w.Fact("water.name") == "yukionna") n.T = -40;
         yield return () => n.T >= Turns; var g = n.Guest = new Guest(w, n, 11 + w.Falls * 7); w.Foes.Add(g); g.Place(Her, new(-.80f, 0, -.60f), GuestMood.Comes);
-        int t = 0; yield return () => ++t > Enters - Turns || g.Hostile; if (!g.Hostile) w.Speak(w.Fact("water.name") == "yukionna" ? "“You wrote about fire,” she says. “They also came with fire.”" : "“How warm it is where you are,” she says.", 260);
+        int t = 0; yield return () => ++t > Enters - Turns || g.Hostile; if (!g.Hostile) w.Speak(w.Fact("water.name") == "yukionna" ? "“You wrote about fire,” she says. “They also came with fire.”" : w.Fact("evening.cup") switch { "cup" => "“You put a cup out for me,” she says. “It was still warm.”", "away" => "“There was none here, you said,” she says. “I asked next door.”", "silent" => "“You sat in the water,” she says. “I heard you breathe.”", _ => "“How warm it is where you are,” she says." }, 260);
         // She comes in and walks to where a breath hangs in the air. It is not you that she sees.
         var gate = BathYard.Stand(Gate.X, Gate.Y); bool in_ = false; t = 0;
         yield return () =>
@@ -144,7 +144,7 @@ internal sealed class ColdWater : Hunt
         if (w.Fact("water.name") == "yukionna") g.Fury = 1.25f; var from = n.Came ?? BathYard.Stand(Gate.X, Gate.Y); bool first = n.Came != null; n.Came = null; if (Far(from, w.Hunter.Feet) > 25 || !first && Far(from, w.Hunter.Feet) < 6) from = BathYard.Stand(Gate.X, Gate.Y);
         g.Place(from, w.Hunter.Feet - from, GuestMood.Seeks); g.Wait(first ? 1 : 110); if (w.Dog.Mood != Hounds.Dogs.Hurt) w.Dog.Go(Hounds.Dogs.Fight); if (!first) w.Hunter.Lamp.Lit = false;
         yield return () => g.Mood == GuestMood.Kneels; w.Dog.Go(Hounds.Dogs.Sit); w.Hunter.Crouched = false;
-        int t = 0; yield return () => ++t > 60; w.Speak("“Forgive me,” she says. “A cup of cold water. That was all.”", 420); n.Told = true; yield return () => false;
+        int t = 0; yield return () => ++t > 60; w.Speak(w.Fact("evening.cup") == "cup" ? "“Forgive me,” she says. “You had already given me one.”" : "“Forgive me,” she says. “A cup of cold water. That was all.”", 420); n.Told = true; yield return () => false;
     }
 
     public override void Tick(ProjectGame w)
@@ -245,7 +245,7 @@ internal sealed class ColdWater : Hunt
             // He brings the cup himself. It is the first time in eight winters that he does not look at the towel.
             n.Goes = true; t = 0; yield return () => Go(ref n.Yasu, ref n.YasuAhead, beside, 1.35f) || ++t > 1500; n.YasuAhead = Unit(Flat(at - n.Yasu)); g.Ahead = Unit(Flat(n.Yasu - at)); n.Goes = false;
             t = 0; yield return () => ++t > 50; w.Speak("“You were always so cold,” says Yasu. “We carried you in, all of us. We sang.”", 380); t = 0; yield return () => ++t > 390; w.Speak("“We sang so loud. We only wanted you to be warm.”", 330); t = 0; yield return () => ++t > 300;
-            n.Cup = 2; w.Cue("cup", g.Heart, .5f); t = 0; yield return () => ++t > 170; w.Cue("gulp", g.Head, .5f); t = 0; yield return () => ++t > 120; n.Cup = 3;
+            n.Cup = 2; w.Cue("cup", g.Heart, .5f); t = 0; yield return () => ++t > 170; w.Cue("gulp", g.Head, .5f); t = 0; yield return () => ++t > 120; n.Cup = 3; if (w.Fact("evening.cup") == "cup") { t = 0; yield return () => ++t > 60; w.Speak("“Two cups,” she says, and looks at you. “In eight winters.”", 300); t = 0; yield return () => ++t > 240; }
             // She looks over his shoulder at the child in the door, for a long time. Nobody says what she sees.
             t = 0; yield return () => ++t > 200; w.Speak("“She is not cold,” she says. “At night leave a window open for her.”", 380); t = 0; yield return () => ++t > 390; g.Go(GuestMood.Comes); n.Cup = 4;
             var out_ = BathYard.Stand(Gate.X, Gate.Y); bool through = false; t = 0; yield return () => { if (!through) through = Go(ref g.Feet, ref g.Ahead, out_, 1.1f); else Go(ref g.Feet, ref g.Ahead, Her + new Vector3(5, 0, 9), 1.1f); g.Feet = Guest.Floor(g.Feet); if (++t % 34 == 0) { w.Cue("run-bare", g.Feet, .25f); Hounds.Snowed.Of(w).Foot(w, g.Feet, g.Ahead, t % 68 == 0, .85f); } if (t == 300) w.Speak("“Where do you go?” says Yasu. “Up,” she says. “Somebody up there does not know how to send me home.”", 400); return t > 760; };
@@ -256,7 +256,7 @@ internal sealed class ColdWater : Hunt
             t = 0; yield return () => ++t > 60; w.Speak("The ink on the paper is white, and it does not dry.", 300); t = 0; yield return () => ++t > 330; n.Goes = true; n.Yasu = n.YasuBefore = Door + new Vector3(.9f, 0, 0); yield return () => Go(ref n.Yasu, ref n.YasuAhead, beside, 1.1f) || ++t > 1300; n.Goes = false; t = 0; yield return () => ++t > 60;
             w.Speak("“Is she cold in there?” says Yasu.", 260); t = 0; yield return () => ++t > 300; End_(w, Verdict.Bound, "The spring comes back lukewarm. In half of the houses nobody lights a lamp."); yield break;
         }
-        t = 0; yield return () => ++t > 80; w.Speak("Where she knelt the snow is wet. It steams.", 300); t = 0; yield return () => ++t > 200; w.Cue("splash", BathYard.Stream(0), .8f);
+        t = 0; yield return () => ++t > 80; w.Speak(w.Fact("evening.cup") == "cup" ? "Where she knelt the snow is wet. In it lies a cup that you know." : "Where she knelt the snow is wet. It steams.", 300); t = 0; yield return () => ++t > 200; w.Cue("splash", BathYard.Stream(0), .8f);
         n.Goes = true; t = 0; yield return () => Go(ref n.Child, ref n.ChildAhead, at + Scale(Unit(Flat(Door - at)), .8f), 1.0f) || ++t > 1500; n.Goes = false; t = 0; yield return () => ++t > 70; w.Speak("“Who was it?” asks Koyuki.", 260); t = 0; yield return () => ++t > 330;
         End_(w, Verdict.Killed, "The spring runs hotter than anybody remembers. The eleventh towel is dry.");
     }

@@ -57,7 +57,7 @@ public sealed partial class ProjectGame
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
 
             // A jump of the eyes is a cut, and what was drawn before it says nothing about what comes now.
-            if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; _was = pose.Eye;
+            if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();

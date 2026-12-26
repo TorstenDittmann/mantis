@@ -77,7 +77,7 @@ internal static class Hermit
         bool night = w.Hour is > 19 or < 4.6f; if (night && far < 27 && w.Fact("hermit.out") == "") { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
         // Bamboo that fills, tips over and strikes the stone.
         if (far < 60 && w.Tick % Fills == 0) w.Cue("wood", Home.On(Bowl_.X - .30f, .55f, Bowl_.Y), .42f);
-        if (far > 80 && w.Tick % 60 == 0) { w.Facts.Remove("hermit.ash"); w.Facts.Remove("hermit.tea"); if (w.Fact("hermit.stroke") != "") w.Facts["hermit.tidy"] = "1"; }
+        if (far > 80 && w.Tick % 60 == 0) { w.Facts.Remove("hermit.ash"); if (!Tale.After.First(w)) w.Facts.Remove("hermit.tea"); if (w.Fact("hermit.stroke") != "") w.Facts["hermit.tidy"] = "1"; }
     }
     private static int _out = int.MinValue / 2; private const int Fills = 1020;
 
@@ -319,7 +319,7 @@ internal static class Hermit
     public static bool Stands(Canvas canvas)
     {
         if (Vector3.Distance(canvas.Eye, Home.On(0, 1, 0)) > 260) return false; if (OperatingSystem.IsBrowser()) { foreach (var part in Parts) if (part.Ahead()) return false; return true; }
-        _coming ??= Task.Run(() => { foreach (var part in Parts) while (part.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
+        _coming ??= Backstage.Run(() => { foreach (var part in Parts) while (part.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
     }
 
     public static void Draw(Canvas canvas, ProjectGame w)
