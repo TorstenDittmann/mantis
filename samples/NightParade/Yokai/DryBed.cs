@@ -93,7 +93,7 @@ internal static class DryBed
     private static float Dent(Vector2 p) => .012f * Maker.Wave(p.X * 5, p.Y * 5, 631) + .008f * Maker.Wave(p.X * 14, p.Y * 14, 632);
     private static Mesh Bare()
     {
-        const int around = 180, rows = 60; var o = Land(Ring); var v = new List<Vertex>(); var f = new List<uint>(); Vector3 P(Vector2 q) => Land(Ring + q, .016f + Dent(Ring + q)) - o;
+        const int around = 72, rows = 20; var o = Land(Ring); var v = new List<Vertex>(); var f = new List<uint>(); Vector3 P(Vector2 q) => Land(Ring + q, .016f + Dent(Ring + q)) - o;
         for (int j = 0; j <= rows; j++) for (int i = 0; i <= around; i++)
         {
             float a = i * Tau / around, r = Worn(a) * 1.2f * j / rows; var q = new Vector2(Cos(a), Sin(a)) * r; var at = P(q); float inside = (Worn(a) + .28f * Maker.Wave(q.X * 6 + 9, q.Y * 6, 638) - r) / .55f; inside = Math.Clamp(inside, 0, 1); inside *= inside * (3 - 2 * inside);
@@ -108,7 +108,7 @@ internal static class DryBed
     {
         var o = Land(Ring); Vector3 At(float a, float r, float up) => Land(Ring + new Vector2(Cos(a), Sin(a)) * r, up) - o;
         // Clods that heels threw out, and grass pulled up by the roots or pressed flat.
-        for (int i = 0; i < 90; i++) { float a = Dice(i + 700) * Tau, r = 1.2f + 1.3f * Dice(i + 800), size = .012f + .040f * Dice(i + 900) * Dice(i + 910); m.Stone(Looks.Loam, At(a, r, .012f + size * .3f), new Vector3(size * 1.3f, size, size), Dice(i + 920) * 6, .7f, new Vector3(.72f, .62f, .50f), 8); }
+        for (int i = 0; i < 30; i++) { float a = Dice(i + 700) * Tau, r = 1.2f + 1.3f * Dice(i + 800), size = .025f + .070f * Dice(i + 900) * Dice(i + 910); m.Stone(Looks.Loam, At(a, r, .012f + size * .3f), new Vector3(size * 1.3f, size, size), Dice(i + 920) * 6, .7f, new Vector3(.72f, .62f, .50f), 8); }
         for (int i = 0; i < 46; i++) { float a = Dice(i + 1000) * Tau, r = 1.72f + .75f * Dice(i + 1010); bool torn = i % 3 == 0; var foot = At(a, r, .015f); var out_ = new Vector3(Cos(a), 0, Sin(a)); for (int k = 0; k < 11; k++) { int q = i * 13 + k + 1100; float turn = (Dice(q) - .5f) * (torn ? 5.5f : 1.5f), l = .10f + .16f * Dice(q + 700); var way = new Vector3(out_.X * Cos(turn) - out_.Z * Sin(turn), 0, out_.X * Sin(turn) + out_.Z * Cos(turn)); fine.Stalk(Looks.Straw, foot + way * .012f, foot + way * l + new Vector3(0, torn ? .03f : .025f + .05f * Dice(q + 1400), 0), .0065f, new Vector3(.55f, .80f, .28f) * (.6f + .7f * Dice(q + 2100)), new(0, torn ? .02f : .03f, 0)); } if (torn) fine.Stone(Looks.Loam, foot, new Vector3(.030f, .022f, .026f), a, .8f, new Vector3(.45f, .36f, .28f), 7); }
         // Where heels dug in, two by two, and the long drag out.
         for (int i = 0; i < 44; i++) { bool drag = i < 6; float a = drag ? 3.60f + .05f * (i % 2 * 2 - 1) : Dice(i + 400) * Tau, r = drag ? 1.0f + .28f * (i / 2) : 1.25f * Sqrt(Dice(i + 430)); float turn = drag ? a : Dice(i + 460) * Tau; var c = At(a, r, .030f); var ahead = new Vector3(Cos(turn), 0, Sin(turn)); var side = new Vector3(-ahead.Z, 0, ahead.X); bool small = i % 2 == 0; float l = drag ? .20f : small ? .075f : .125f, w = small ? .034f : .046f; m.Sheet(Looks.Dark, (u, v) => { float q = u * Tau; var p = c + ahead * (Sin(q) * l * v) + side * (Cos(q) * w * v); return new(p.X, c.Y - .006f * (1 - v), p.Z); }, 16, 2, Vector3.UnitY, (_, _) => default, (_, _) => new(5.2f, 4.3f, 3.4f, 1)); }
