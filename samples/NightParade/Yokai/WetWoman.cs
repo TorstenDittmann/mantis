@@ -265,6 +265,8 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     {
         var h = w.Hunter; if (Mood != Wets.Lunges || _hit || Ticks is < Rears or > Darts + 2 || Far(Body[0].A, h.Feet) > .95f) return; _hit = true; var answer = h.Struck(20, Feet, true, "serpent"); if (answer == Answer.Parried) { Go(Wets.Reels); w.Cue("scream", Head, .6f); } else if (answer == Answer.Hit) w.Cue("flesh", h.Feet, .8f);
     }
+    public override bool Worries => true; public override bool Heeds => Soon > 6;
+    public override void Startles(Vector3 at) { Go(Wets.Reels); Ticks = 52; w.Cue("hiss", Head, .8f); }
     private bool Cut(Hunter h) => h.JustSwung && !Carried && Far(h.Feet, Feet) < 2.6f && Dot(h.Ahead, Unit(Flat(Feet - h.Feet))) > .4f;
     private void Hit(Hunter h) { if (Mood == Wets.Lies) { Ends("killed"); return; } if (Mood != Wets.Coils) { w.Cue("scream", Head, .8f); Fight(h); } }
     public override float Wound(int part, float force, Vector3 at, string how)
