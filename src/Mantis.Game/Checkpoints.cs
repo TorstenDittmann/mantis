@@ -23,7 +23,7 @@ public sealed partial class GameSession
     private long _checkpointBudget = DefaultBytes;
 
     private sealed record Checkpoint(Game.TimelineCheckpoint Timeline, int Next, GameInput Input,
-        PlayerCommand Command, PartyCommand Party, PartySeats Seats, byte[] Payload, long Bytes);
+        PlayerCommand Command, PartyCommand Party, PartySeats Seats, byte[] Payload, long Bytes, byte[]? Basis = null);
 
     // Least recently used first. No allocation for games that don't implement the interface.
     private List<Checkpoint>? _checkpoints;
@@ -67,16 +67,22 @@ public sealed partial class GameSession
         CheckpointBytes += bytes;
     }
 
-    private Checkpoint Take(ICheckpointableGame game)
+    private Checkpoint Take(ICheckpointableGame game, byte[]? basis = null)
     {
-        var payload = game.CaptureCheckpoint();
+        byte[]? payload = basis != null && game is IDeltaRewindGame delta ? delta.CaptureDelta(basis) : null;
+        if (payload == null || payload.Length >= basis!.Length)
+        {
+            basis = null;
+            payload = game.CaptureCheckpoint();
+        }
         long bytes = payload.LongLength;
         foreach (var item in Game.Events)
         {
             bytes += EventBytes + sizeof(char) *
                 ((long)(item.Kind?.Length ?? 0) + (item.ObjectId?.Length ?? 0) + (item.Reason?.Length ?? 0));
         }
-        return new(Game.CaptureTimeline(), _next, LastInput, LastCommand, LastParty, (Game as PartyGame)?.Seats ?? default, payload.ToArray(), bytes);
+        return new(Game.CaptureTimeline(), _next, LastInput, LastCommand, LastParty, (Game as PartyGame)?.Seats ?? default,
+            payload.ToArray(), bytes, basis);
     }
 
     private void Put(Checkpoint saved, ICheckpointableGame game)
@@ -87,7 +93,8 @@ public sealed partial class GameSession
         LastCommand = saved.Command;
         LastParty = saved.Party;
         if (Game is PartyGame party) party.Seats = saved.Seats;
-        game.RestoreCheckpoint(saved.Payload);
+        if (saved.Basis is { } basis) ((IDeltaRewindGame)game).RestoreDelta(basis, saved.Payload);
+        else game.RestoreCheckpoint(saved.Payload);
     }
 
     partial void RestoreCheckpoint(int tick, ref bool restored)
