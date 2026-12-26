@@ -1326,10 +1326,46 @@
   "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
  },
  {
+  "id": "ac522d02",
+  "who": "matahachi",
+  "says": "The headman has hung up a paper. With two nails. He wants it to stay.",
+  "text": "“The headman has hung up a paper,” says Matahachi. “With two nails. He wants it to stay.”"
+ },
+ {
+  "id": "5998819e",
+  "who": "tazu",
+  "says": "The headman has written something up again. When he wants something, he writes small.",
+  "text": "“The headman has written something up again,” says Tazu. “When he wants something, he writes small.”"
+ },
+ {
+  "id": "8c4643ff",
+  "who": "kinu",
+  "says": "There is a paper on the board in Momiji. Nobody stands in front of it.",
+  "text": "“There is a paper on the board in Momiji,” says Kinu. “Nobody stands in front of it.”"
+ },
+ {
   "id": "3d1d037f",
   "who": "suma",
   "says": "It is still hot.",
   "text": "“It is still hot,” says Granny Suma. She does not mean her own cup."
+ },
+ {
+  "id": "50113684",
+  "who": "-",
+  "says": "When he wants something, he writes small.",
+  "text": "“When he wants something, he writes small.”\\nTazu, of the headman"
+ },
+ {
+  "id": "8fe58aa3",
+  "who": "-",
+  "says": "Nobody stands in front of it.",
+  "text": "“Nobody stands in front of it.”\\nKinu, of a paper on the board"
+ },
+ {
+  "id": "99950b0d",
+  "who": "-",
+  "says": "With two nails.",
+  "text": "“With two nails.”\\nMatahachi, of a paper on the board"
  },
  {
   "id": "6b486107",
@@ -5702,6 +5738,12 @@
   "says": "It is long past four. So it has to be important.",
   "text": "“It is long past four,” says Matahachi. “So it has to be important.”",
   "how": "out of breath"
+ },
+ {
+  "id": "dd8d7c23",
+  "who": "matahachi",
+  "says": "They told me to wait until you come by. Then they told me not to wait.",
+  "text": "“They told me to wait until you come by,” says Matahachi. “Then they told me not to wait.”"
  },
  {
   "id": "29cee54a",
