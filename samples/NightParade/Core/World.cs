@@ -45,6 +45,10 @@ public sealed partial class ProjectGame
     }
     private JsonObject Remembered() { var all = new JsonObject(); foreach (var (name, value) in Facts) all[name] = value; return all; }
 
+    /// <summary>For the players of whole games: which ending this one chooses by its character, three times out of four. None chooses by chance.</summary>
+    internal Verdict Leans;
+    internal Verdict Wishes(Mantis.Core.SeededRandom random) { var any = (Verdict)(1 + (int)(random.Value() * 2.999f)); return Leans != Verdict.None && random.Chance(.75f) ? Leans : any; }
+
     /// <summary>The foe that everybody watches: the closest one that means harm.</summary>
     private void Choose() => Rival = Foes.Where(f => f.Here && (f.Hostile || f == Ape && Chapter is not Chapter.Free)).MinBy(f => Far(f.Feet, Hunter.Feet));
 

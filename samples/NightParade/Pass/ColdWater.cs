@@ -109,7 +109,7 @@ internal sealed class ColdWater : Hunt
 
     private static IEnumerable<Func<bool>> Signs(ProjectGame w)
     {
-        yield return () => w.VoiceTicks < 60 && Found(w) == 0; if (Found(w) == 0) w.Tell("She comes at night, says the notice. Until then one can look.", 260);
+        yield return () => w.VoiceTicks < 60 || Found(w) > 0; if (Found(w) == 0) w.Tell("She comes at night, says the notice. Until then one can look.", 260);
         yield return () => w.Fact("water.night") != "" || Found(w) >= 2 && w.LineTicks < 20; if (w.Fact("water.night") == "" && w.Fact("water.name") == "") w.Tell("[scroll] Write down what it is", 240);
         float from = -1; int sat = 0;
         yield return () =>
@@ -227,7 +227,12 @@ internal sealed class ColdWater : Hunt
             var to = g.Heart - w.Hunter.Eyes; if (Length(to) > 14 || Dot(Unit(to), w.Hunter.Sight) < .84f) return true; n.Thrown = true; w.Cue("paper", w.Hunter.Eyes, 1); g.Named(Right_(w)); if (Right_(w)) w.Speak("“That is what he called me,” she says, and stands still.", 260); else { w.Cue("burn", g.Heart, 1); w.Tell($"The paper burns. She is no {Names.First(x => x.Id == name).Name}.", 220); } return true;
         }
         if (g.Mood != GuestMood.Kneels) return false; if (g.Ticks < 90) return true;
-        if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, "bound"); else w.Tell("The paper stays empty. That is not her name.", 160); } } else w.Bound = 0;
+        if ((input.Held & (Reload | Inventory)) != 0) { w.Bound += 1 / 75f; if (w.Bound >= 1) { w.Bound = 0; if (Right_(w)) End(w, "bound"); else
+            {
+                // Whoever has written the wrong name is not left with the sword alone. The book has three, and one crosses them out one after the other.
+                string crossed = w.Fact("water.crossed") + w.Fact("water.name") + ","; w.Facts["water.crossed"] = crossed; var next = Names.FirstOrDefault(x => !crossed.Contains(x.Id + ",")); if (next.Id != null) w.Facts["water.name"] = next.Id; w.Cue("paper", w.Hunter.Eyes, .8f);
+                w.Tell($"The paper stays empty. That is not her name. You cross it out and write another one below it: {next.Name}.", 300);
+            } } } else w.Bound = 0;
         if (Has(Interact) && Far(w.Hunter.Feet, g.Feet) < 4)
         {
             // Who only knows what she is does not yet know what was done. The comb says it, and he who heated the water.
@@ -322,7 +327,7 @@ internal sealed class ColdWater : Hunt
             float far = Far(Flat(g.Feet), Flat(h.Feet));
             if (g.Mood == GuestMood.Kneels)
             {
-                if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) ? n.Wish : Verdict.Killed; if (g.Ticks < 240) return Look(g.Head, default, .06); if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(g.Feet, false) with { Held = None };
+                if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); var wish = Right_(w) || n.Wish == Verdict.Killed ? n.Wish : Verdict.Bound; if (wish == Verdict.Settled && w.Fact("water.sign.comb") == "") wish = Verdict.Bound; if (g.Ticks < 240) return Look(g.Head, default, .06); if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(g.Feet, false) with { Held = None };
                 return Look(g.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
             }
             bool bait = skill > .66f, holds = skill > .33f; var away = h.Feet + Scale(Unit(Flat(h.Feet - g.Feet)), 3);
