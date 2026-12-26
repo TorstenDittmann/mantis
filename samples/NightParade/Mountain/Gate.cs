@@ -274,11 +274,17 @@ internal static class Gate
         var (a, b) = what switch { "rack" or "seal" or "hunter" => (Of(Rack, RackTurn, .10f, 0, 1.7f), Of(Rack, RackTurn, .10f, 1.2f, 0)), "shelf" => (Of(Shelf, ShelfTurn, .2f, 0, 2.5f), Of(Shelf, ShelfTurn, 0, .4f, 0)), "sorted" => (Of(Kept, KeptTurn, -.2f, 0, 2.0f), Of(Kept, KeptTurn, -.15f, 1.2f, 0)), "back" => (new Vector3(.9f, 0, -11), new(-.4f, 2, 0)), "beam" => (new(-.6f, 0, 3.4f), new(-2.2f, 4.2f, 0)), _ => (new Vector3(.9f, 0, 12.5f), new(0, 3, 0)) }; return (On(a.X, a.Y + .1f, a.Z), On(b.X, b.Y, b.Z));
     }
 
-    private static readonly House Whole = new("firstgate", (m, fine, _) => { Beams(m, fine); Rooted(fine); Rope(m, fine); Stand(m, fine); Steps(m, fine); Sorted(m, fine); }, 8) { Plain = 26 };
+    private static readonly House Whole = new("firstgate", (m, fine, _) => { Beams(m, fine); Rooted(fine); Stand(m, fine); Steps(m, fine); Sorted(m, fine); }, 8) { Plain = 26 };
+    /// <summary>The rope has a house of its own, because one night somebody unties it.</summary>
+    private static readonly House Tied = new("firstgate-rope", (m, fine, _) => Rope(m, fine), 5) { Plain = 26 };
     private static readonly House[] Wishes = [.. Enumerable.Range(0, 4).Select(i => new House("gate-wish-" + i, (m, _, _) => Written(m, i), 1) { Casts = 1 })];
     /// <summary>The tablet with the seal, for whoever carries it away. It hangs from (0, 0, 0), and its written side looks along -Z.</summary>
     public static House Sealed => Wishes[2];
-    private static readonly House[] Parts = [Whole, More, Strip, .. Wishes]; private static Task? _coming;
+    /// <summary>For the night on which they are read: a tablet, what it says, and where it hangs. The first three have their written side along -Z.</summary>
+    internal static House Wish(int i) => Wishes[i]; internal static string Says(int i) => i < 3 ? Lines[i] : "“The hunter is not from here.”"; internal static Vector3 Hung(int i) { var p = Nail(i); return On(p.X, p.Y, p.Z); }
+    /// <summary>The polished stone before the cords, the dish of red, and the cords themselves.</summary>
+    internal static Vector3 Seat => Kept_(1.0f, .31f, 1.12f); internal static Vector3 Dish => Kept_(.36f, .05f, 1.18f); internal static Vector3 Cord => Kept_(-.51f, .75f, .10f); private static Vector3 Kept_(float x, float y, float z) { var p = Of(Kept, KeptTurn, x, y, z); return On(p.X, p.Y, p.Z); }
+    private static readonly House[] Parts = [Whole, Tied, More, Strip, .. Wishes]; private static Task? _coming;
     private static bool Stands(Canvas canvas)
     {
         if (OperatingSystem.IsBrowser()) { foreach (var part in Parts) if (part.Ahead()) return false; _ = Grown.Value; return true; }
@@ -287,11 +293,11 @@ internal static class Gate
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        float far = Vector3.Distance(canvas.Eye, On(0, 2, 0)); if (far > 320 || !Stands(canvas)) return; var here = Place; Whole.Draw(canvas, here); if (canvas.Sees(On(0, 2, 0), 9, 320)) for (int i = 0; i < Grown.Value.Length; i++) canvas.Scene.Batches.Add(new(Grown.Value[i], [new(here, new Vector4(1, 1, 1, 330))]) { StaticTransforms = true, Passes = far < 60 ? RenderPass.Both : RenderPass.Color, ShadowCascades = 0b0011, Id = "home-firstgate-bark" + i }); if (Near(w)) More.Draw(canvas, here);
-        float t = w.Tick - 1 + canvas.Turns, wind = canvas.Time; if (far < 70) for (int i = 0; i < 4; i++) { var top = Hangs(-.82f + i * .547f) - new Vector3(0, .06f, 0); float s = Sin(wind * 1.3f + i * 1.9f), own = Sin(wind * 4.1f + i * 2.7f); Strip.Draw(canvas, Matrix4x4.CreateRotationZ(.05f * own) * Matrix4x4.CreateRotationY(.35f * s + .1f * own) * Matrix4x4.CreateRotationX(.10f + .13f * s + .05f * own) * Matrix4x4.CreateTranslation(top) * here, moves: true, copy: i); }
+        float far = Vector3.Distance(canvas.Eye, On(0, 2, 0)); if (far > 320 || !Stands(canvas)) return; var here = Place; Whole.Draw(canvas, here); if (w.Fact("parade.rope") != "off") Tied.Draw(canvas, here); if (canvas.Sees(On(0, 2, 0), 9, 320)) for (int i = 0; i < Grown.Value.Length; i++) canvas.Scene.Batches.Add(new(Grown.Value[i], [new(here, new Vector4(1, 1, 1, 330))]) { StaticTransforms = true, Passes = far < 60 ? RenderPass.Both : RenderPass.Color, ShadowCascades = 0b0011, Id = "home-firstgate-bark" + i }); if (Near(w)) More.Draw(canvas, here);
+        float t = w.Tick - 1 + canvas.Turns, wind = canvas.Time; if (far < 70 && w.Fact("parade.rope") != "off") for (int i = 0; i < 4; i++) { var top = Hangs(-.82f + i * .547f) - new Vector3(0, .06f, 0); float s = Sin(wind * 1.3f + i * 1.9f), own = Sin(wind * 4.1f + i * 2.7f); Strip.Draw(canvas, Matrix4x4.CreateRotationZ(.05f * own) * Matrix4x4.CreateRotationY(.35f * s + .1f * own) * Matrix4x4.CreateRotationX(.10f + .13f * s + .05f * own) * Matrix4x4.CreateTranslation(top) * here, moves: true, copy: i); }
         if (far < 40) for (int i = 0; i < 4; i++)
         {
-            if (i == 2 && w.Fact("gate.seal") == "taken" || i == 3 && !Settled(w)) continue; float open = i < 3 && Turned(w, i) ? Smooth(0, 34, t - _turned[i]) : 0, after = i < 3 ? t - _turned[i] : 999, swing = after < 240 ? .22f * Exp(-after / 55) * Sin(after * .16f) : 0;
+            if (Tale.Reading.Away(w, i) || i == 2 && w.Fact("gate.seal") == "taken" || i == 3 && !Settled(w)) continue; float open = i < 3 && Turned(w, i) ? Smooth(0, 34, t - _turned[i]) : 0, after = i < 3 ? t - _turned[i] : 999, swing = after < 240 ? .22f * Exp(-after / 55) * Sin(after * .16f) : 0;
             Wishes[i].Draw(canvas, Matrix4x4.CreateRotationY(open * PI) * Matrix4x4.CreateRotationZ(swing + .018f * Sin(wind * 1.1f + i * 2)) * Matrix4x4.CreateRotationY(RackTurn) * Matrix4x4.CreateTranslation(Nail(i)) * here, moves: true);
         }
         if (w.Hour is > 6.2f and < 17.3f || far > 140) return; float lit = Smooth(17.3f, 18.2f, w.Hour < 12 ? w.Hour + 24 : w.Hour); int burning = Settled(w) ? 3 : Near(w) ? 10 : 6; Vector3 sum = default;

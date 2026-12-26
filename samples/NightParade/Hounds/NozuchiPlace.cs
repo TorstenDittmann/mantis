@@ -36,8 +36,8 @@ internal static class NozuchiPlace
         if (spout == "held") yield return new("nozuchi.set", axle, "Set the bamboo on its pin", g => { g.Facts["nozuchi.spout"] = "set"; Nozuchi.Of(g).Lifted = g.Tick; g.Cue("wood", axle, .9f); }) { Reach = 2.4f, Fights = true };
         // Three stones lie in the gutter's bed, and each one is heard.
         if (spout is ("set" or "two" or "one") && w.Tick - n.Lifted is > 80 or < 0) yield return new("nozuchi." + spout, axle + new Vector3(-.2f, .35f, -.8f), "Lift a stone out of the water", g => { Nozuchi.Of(g).Lifted = g.Tick; g.Facts["nozuchi.spout"] = spout switch { "set" => "two", "two" => "one", _ => "runs" }; g.Cue("stone", axle, 1); g.Cue("splash", axle, .6f); }) { Reach = 2.6f, Fights = true };
-        if (spout == "" && w.Fact("nozuchi.seen") == "") yield return new("nozuchi.look", axle, "Look at the spring", g => { g.Facts["nozuchi.seen"] = "1"; g.Tell("Two posts and a pin, worn round. Something hung here that moved. The stone under it has a dent as deep as a thumb.", 330); }) { Reach = 2.3f };
-        if (end is "heard" or "killed" && w.Fact("nozuchi.bell") == "") yield return new("nozuchi.bell", Bell(w), "Pick up what fell out of its mouth", g => { g.Facts["nozuchi.bell"] = "1"; g.Charms++; g.Cue("cup", Bell(g), .6f); g.Tell("A monk's hand bell. The clapper is worn away on one side. A paper is wound around the handle, and the prayer on it is much too long.", 380); }) { Reach = 2.8f };
+        if (spout == "" && w.Fact("nozuchi.seen") == "") yield return new("nozuchi.look", axle, "Look at the spring", g => { g.Facts["nozuchi.seen"] = "1"; g.Tell("Two posts and a pin, worn round. The stone under it has a dent as deep as a thumb.", 330); }) { Reach = 2.3f };
+        if (end is "heard" or "killed" && w.Fact("nozuchi.bell") == "") yield return new("nozuchi.bell", Bell(w), "Pick up what fell out of its mouth", g => { g.Facts["nozuchi.bell"] = "1"; g.Charms++; g.Cue("cup", Bell(g), .6f); g.Tell("A monk's hand bell, worn away on one side. The prayer around its handle is much too long.", 380); }) { Reach = 2.8f };
     }
     private static Vector3 Bell(ProjectGame w) { var n = Nozuchi.Of(w); var head = n.Spine[0]; var off = Exact.Unit(Exact.Flat(head - n.Spine[2])); return Ground.On(head + Exact.Scale(off, .55f), .05f); }
 
@@ -50,7 +50,7 @@ internal static class NozuchiPlace
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly Look Mud = new("loam", new Wear(.6f, 0) { Uneven = 1, Relief = 1.5f, Wet = .30f, Tint = new(.80f, .66f, .46f, .7f) }), Wetstone = new("granite", new Wear(.4f, .4f, .75f) { Uneven = 1, Relief = 1.1f, Wet = .5f, Tint = new(.62f, .64f, .60f, .7f) }, .8f, true), Bark = new("cedar", new Wear(.6f, .2f, .5f) { Uneven = 1, Relief = 1.3f, Wet = .5f, Tint = new(.55f, .42f, .33f, .7f) });
+    private static readonly Look Mud = new("loam", new Wear(.6f, 0) { Uneven = 1, Relief = 1.5f, Wet = .30f, Tint = new(.80f, .66f, .46f, .7f) }), Wetstone = new("granite", new Wear(.55f, .3f, .85f) { Uneven = 1, Relief = 2.4f, Tint = new(.40f, .42f, .38f, .75f) }, .8f, true), Bark = new("cedar", new Wear(.6f, .2f, .5f) { Uneven = 1, Relief = 1.3f, Wet = .5f, Tint = new(.55f, .42f, .33f, .7f) });
 
     private static void Build(Maker m, Maker fine)
     {
@@ -97,8 +97,8 @@ internal static class NozuchiPlace
     private static void Gutter(Maker m) => m.Sheet(Looks.Bamboo, (u, v) => { float a = PI * u; return new(Cos(a) * .040f, -Sin(a) * .036f, -3.0f * v); }, 9, 24, Vector3.UnitY, (u, v) => new(v * 3, u * .12f), (_, v) => new(new Vector3(.66f, .70f, .48f) * (.8f + .2f * Sin(v * 60)), 1));
     private static void Runs(Maker m) => m.Tube(Looks.Water, [.. Enumerable.Range(0, 9).Select(i => { float t = i / 8f; return new Vector3(0, -.30f * t * t, .16f * t); })], t => .010f + .004f * Sin(t * 9), null, 7);
 
-    private sealed record Things(House All, House Spout, House Gutter, House Water, House Bell);
-    private static readonly Lazy<Things> Made = new(() => new(new("nozuchi-place", (m, fine, _) => Build(m, fine), 34) { Plain = 60, FineLayer = Shades.Fine }, new("nozuchi-spout", (m, _, _) => Spout(m), 1), new("nozuchi-gutter", (m, _, _) => Gutter(m), 3.2f), new("nozuchi-water", (m, _, _) => Runs(m), .6f), new("nozuchi-bell", (m, _, _) => { m.Turned(Looks.Iron, default, [new(0, .052f), new(.020f, .050f), new(.030f, .030f), new(.040f, 0), new(.036f, 0), new(.026f, .028f), new(0, .044f)], new(1.4f, 1.15f, .7f), 22); m.Tube(Looks.Paper, [new(0, .05f, 0), new(0, .11f, 0)], _ => .011f, new(.8f, .74f, .6f), 10, null, 0, true); }, .3f)));
+    private sealed record Things(House All, House Spout, House Gutter, House Water, House Bell, Mesh[] Clod);
+    private static readonly Lazy<Things> Made = new(() => new(new("nozuchi-place", (m, fine, _) => Build(m, fine), 34) { Plain = 60, FineLayer = Shades.Fine }, new("nozuchi-spout", (m, _, _) => Spout(m), 1), new("nozuchi-gutter", (m, _, _) => Gutter(m), 3.2f), new("nozuchi-water", (m, _, _) => Runs(m), .6f), new("nozuchi-bell", (m, _, _) => { m.Turned(Looks.Iron, default, [new(0, .052f), new(.020f, .050f), new(.030f, .030f), new(.040f, 0), new(.036f, 0), new(.026f, .028f), new(0, .044f)], new(1.4f, 1.15f, .7f), 22); m.Tube(Looks.Paper, [new(0, .05f, 0), new(0, .11f, 0)], _ => .011f, new(.8f, .74f, .6f), 10, null, 0, true); }, .3f), Clods().Done()));
     private static Task? _coming; private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ProjectGame, NozuchiBody.Sight> Sights = [];
 
     public static void Draw(Canvas canvas, ProjectGame w)
@@ -113,8 +113,29 @@ internal static class NozuchiPlace
         }
         if (spout == "" && canvas.Sees(Nozuchi.Tube, 1, 60)) made.Spout.Draw(canvas, Matrix4x4.CreateRotationY(.9f) * Matrix4x4.CreateRotationZ(.1f) * Matrix4x4.CreateTranslation(Nozuchi.Tube + new Vector3(0, .07f, 0)));
         if (w.Fact("nozuchi") is "heard" or "killed" && w.Fact("nozuchi.bell") == "") made.Bell.Draw(canvas, Matrix4x4.CreateRotationX(1.3f) * Matrix4x4.CreateRotationY(.6f) * Matrix4x4.CreateTranslation(Bell(w)));
-        var n = Nozuchi.Of(w); if (!body || !canvas.Sees(n.Spine[6], 4, 220)) return; Span<Vector3> spine = stackalloc Vector3[Nozuchi.Joints]; for (int i = 0; i < spine.Length; i++) spine[i] = Vector3.Lerp(n.SpineBefore[i], n.Spine[i], canvas.Blend);
-        Sights.GetOrCreateValue(w).Draw(canvas.Scene, canvas.Eye, spine, Vector3.Normalize(Vector3.Lerp(n.SideBefore, n.Side, canvas.Blend)), float.Lerp(n.BellyBefore, n.Belly, canvas.Blend), float.Lerp(n.GapeBefore, n.Gape, canvas.Blend), canvas.Time, .75f, Math.Clamp((100 - n.Health) / 130, 0, 1), "nozuchi");
+        Mudfly(canvas, w, made.Clod); var n = Nozuchi.Of(w); if (!body || !canvas.Sees(n.Spine[6], 4, 220)) return; Span<Vector3> spine = stackalloc Vector3[Nozuchi.Joints]; for (int i = 0; i < spine.Length; i++) spine[i] = Vector3.Lerp(n.SpineBefore[i], n.Spine[i], canvas.Blend);
+        Sights.GetOrCreateValue(w).Draw(canvas.Scene, canvas.Eye, spine, Vector3.Normalize(Vector3.Lerp(n.SideBefore, n.Side, canvas.Blend)), float.Lerp(n.BellyBefore, n.Belly, canvas.Blend), float.Lerp(n.GapeBefore, n.Gape, canvas.Blend), canvas.Time, float.Lerp(.75f, 1, n.Curl), Math.Clamp((100 - n.Health) / 130, 0, 1), "nozuchi");
+    }
+    /// <summary>Three torn lumps that belong together, with roots hanging out of them.</summary>
+    private static Maker Clods()
+    {
+        var m = new Maker(); for (int k = 0; k < 3; k++) m.Stone(Mud, new Vector3(Dice(k, 90) - .5f, Dice(k, 91) - .5f, Dice(k, 92) - .5f) * .8f, new Vector3(.55f + .7f * Dice(k, 93), .30f + .25f * Dice(k, 94), .5f + .5f * Dice(k, 95)), Dice(k, 96) * 6, 1, new(.42f), 6);
+        for (int k = 0; k < 5; k++) { float a = Dice(k, 97) * Tau; var at = new Vector3(Cos(a), Dice(k, 98) - .5f, Sin(a)) * .3f; m.Stalk(Looks.Straw, at, at * 4 + new Vector3(0, .3f, 0), .07f, new(.35f, .27f, .16f)); } return m;
+    }
+    /// <summary>What the wheel throws up behind it. Where each piece is follows from when and where it came loose.</summary>
+    private static void Mudfly(Canvas canvas, ProjectGame w, Mesh[] clod)
+    {
+        var n = Nozuchi.Of(w); List<Instance>? all = null;
+        for (int age = 0; age < Nozuchi.Flies - 1; age++)
+        {
+            long born = w.Tick - age; if (born < 0) break; var (at, way, speed) = n.Rolled[(int)(born % Nozuchi.Flies)]; if (speed < 2) continue; float t = (age + canvas.Blend) / 60, hard = speed / 9; var side = new Vector3(-way.Z, 0, way.X);
+            for (int k = 0; k < 8; k++)
+            {
+                int id = (int)(born % 100000) * 8 + k; float u = Dice(id, 80), s = (Dice(id, 81) - .5f) * 2; var go = (new Vector3(0, 1.8f + 4.2f * u, 0) + way * (-2.4f + 3.6f * Dice(id, 82)) + side * s * 1.5f) * hard; var p = at - way * .25f + side * s * .30f + go * t + new Vector3(0, .05f - 4.9f * t * t, 0); if (p.Y < Ground.Height(p.X, p.Z) - .02f) continue;
+                float size = (.028f + .115f * Dice(id, 83) * Dice(id, 84)) * (1 + .3f * hard), spin = t * (6 + 14 * Dice(id, 85)); (all ??= []).Add(new(Matrix4x4.CreateScale(size, size * (.6f + .5f * Dice(id, 86)), size * (.8f + 1.1f * Dice(id, 87))) * Matrix4x4.CreateFromYawPitchRoll(u * 6, spin, spin * .6f) * Matrix4x4.CreateTranslation(p), Vector4.One));
+            }
+        }
+        if (all != null) foreach (var mesh in clod) canvas.Scene.Batches.Add(new(mesh, [.. all]) { Id = "nozuchi-mud" });
     }
     /// <summary>How the bamboo stands at a tick of its beat: it fills, tips over, runs empty and falls back.</summary>
     private static float Tips(float t) { const float rests = .30f, pours = -.52f; float down = Easing.Smooth(Math.Clamp((t - (Nozuchi.Knocks - 62)) / 22, 0, 1)), back = Math.Clamp((t - (Nozuchi.Knocks - 12)) / 12, 0, 1); float after = t - Nozuchi.Knocks; return rests + (pours - rests) * down * (1 - back * back) - (after is > 0 and < 30 ? .05f * Sin(after * .5f) * Exp(-after * .15f) : 0); }

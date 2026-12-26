@@ -37,6 +37,42 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void LevelsOfTheSameObjectsShareTheirInstances()
+    {
+        var world = new ResidentScene();
+        Mesh fine = new(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices), coarse = new(Geometry.Cube.Vertices.ToArray(), Geometry.Cube.Indices);
+        int[] Put(float x)
+        {
+            var cell = Cell(x, 3);
+            return [world.Add(cell with { Mesh = fine }), world.Add(cell with { Mesh = coarse })];
+        }
+        Batch[] Draw()
+        {
+            var scene = new Scene();
+            world.AppendTo(scene);
+            Assert.Equal([fine, coarse], scene.Batches.Select(static b => b.Mesh));
+            return [.. scene.Batches];
+        }
+        static float[] X(Batch batch) => [.. batch.Instances.Select(static i => i.Model.M41)];
+        Put(1);
+        var second = Put(2);
+        var drawn = Draw();
+        Assert.Same(drawn[0].Instances, drawn[1].Instances);
+        Assert.Equal([1, 1, 1, 2, 2, 2], X(drawn[0]));
+        Put(3);
+        Assert.True(world.Remove(second[0]) && world.Remove(second[1]));
+        drawn = Draw();
+        Assert.Same(drawn[0].Instances, drawn[1].Instances);
+        Assert.Equal([1, 1, 1, 3, 3, 3], X(drawn[0]));
+        // As many objects as the other level, but not the same.
+        var apart = Put(4);
+        world.Replace(apart[1], Cell(5, 3) with { Mesh = coarse });
+        drawn = Draw();
+        Assert.Equal([1, 1, 1, 3, 3, 3, 4, 4, 4], X(drawn[0]));
+        Assert.Equal([1, 1, 1, 3, 3, 3, 5, 5, 5], X(drawn[1]));
+    }
+
+    [Fact]
     public void EditsKeepUnaffectedPageBuffersAndInvalidEditsAreAtomic()
     {
         var world = new ResidentScene();
