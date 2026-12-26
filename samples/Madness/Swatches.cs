@@ -11,6 +11,8 @@ internal sealed class Swatches
 {
     private readonly Dictionary<(object?, MaterialState, Surface, RenderPass, int), Batch> _all = []; private ScreenReflections? _mirror; private LocalLight? _lamp; private CloudLayer? _clouds; private Atmosphere? _air; private SmokeShadows? _smoke;
     public int Count => _all.Count;
+    /// <summary>This look is for the shaders only: also draw who sits beside or stands behind the player, because he will turn his head later.</summary>
+    public static bool Whole { get; set; }
 
     public void Take(Scene scene)
     {

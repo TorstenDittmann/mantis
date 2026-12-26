@@ -168,7 +168,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         {
             if (look == 1) world.Chapter.Rehearse(world);
             for (int tick = 0; tick < 45; tick++) { game.StepCommand(game._journey.Guide()); if (blend < 1 && clock.ElapsedMilliseconds > 5) { yield return null; clock.Restart(); } }
-            var scene = game.Draw(is3D, aspect, 0, blend);
+            Scene scene; Swatches.Whole = look == 2; try { scene = game.Draw(is3D, aspect, 0, blend); } finally { Swatches.Whole = false; }
             // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
             if (scene.Atmosphere is { Clouds: null } air && world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
             if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); game._heaven.Every(scene, world); foreach (var place in world.Level.Places) place.Every(scene); }
