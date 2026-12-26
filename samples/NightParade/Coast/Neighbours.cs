@@ -92,10 +92,14 @@ internal sealed class Neighbours
         [("tome", Hours.Nets)] = Eats(MathF.PI) with { Does = Work.None }, [("tome", Hours.Supper)] = Eats(MathF.PI) with { Does = Work.None }, [("haru", Hours.Supper)] = Eats(1.95f), [("heita", Hours.Supper)] = Eats(-1.95f),
         [("isa", Hours.Supper)] = Eats(.95f, Steps_), [("sango", Hours.Supper)] = Eats(-.95f, Steps_), [("umi", Hours.Supper)] = Eats(-.38f, Steps_)
     };
+    /// <summary>What they do by day since nothing takes the ladle any more: the pier gets its boards back, and somebody goes to the end of the beach alone, before anybody else is up there, and bows to the water.</summary>
+    private static readonly Dictionary<string, Post> Mended = new() { ["heita"] = new(Coast.Supper.Works(.30f, .62f), Coast.Supper.Works(.30f, 0), true, Sees: Coast.Supper.Works(.30f, 0)), ["nami"] = new(Coast.Supper.Works(-.45f, -1.05f), Coast.Supper.Works(-.1f, 0), true, Work.Carves), ["tome"] = new(Shore(17.5f, -29.8f), Sea, false, Sees: Sea) };
+    private static bool Mends(ProjectGame w, string id) => Mended.ContainsKey(id) && Folk.Answers.How(w, "ladle") != "" && w.Chapter == Chapter.Free && w.Running == null && !_rains(w) && (id == "tome" ? w.Hour < 9.5f : w.Hour is > 8 and < 16.4f);
+    private static bool _rains(ProjectGame w) => Of(w)._wet;
     private readonly Supper _supper = new();
     private static bool Opens(ProjectGame w) => Lend.Done(w) != "" && w.Fact("coast.seat") != "" && w.Chapter == Chapter.Free;
     private static readonly Vector3 Homeward = Shore(3, -62);
-    private static Post? Place(ProjectGame w, string id, Hours now) => now is not (Hours.Nets or Hours.Supper) ? Posts.GetValueOrDefault((id, now)) : Evening.TryGetValue((id, now), out var post) && (id is not ("isa" or "sango" or "umi") || Opens(w)) ? post : Posts.GetValueOrDefault((id, now == Hours.Nets ? Hours.Day : Hours.Rain));
+    private static Post? Place(ProjectGame w, string id, Hours now) => now is Hours.Day or Hours.Nets && Mends(w, id) && !(now == Hours.Nets && Evening.ContainsKey((id, now))) ? Mended[id] : now is not (Hours.Nets or Hours.Supper) ? Posts.GetValueOrDefault((id, now)) : Evening.TryGetValue((id, now), out var post) && (id is not ("isa" or "sango" or "umi") || Opens(w)) ? post : Posts.GetValueOrDefault((id, now == Hours.Nets ? Hours.Day : Hours.Rain));
 
     // ---------------------------------------------------------------- how they get there
 
@@ -207,8 +211,9 @@ internal sealed class Neighbours
             bool small = a.Id is "sango" or "umi", sleeps = small && late && post is { Sits: true, Does: Work.None }; float far = Vector3.Distance(feet, canvas.Eye); int seed = a.Id.Sum(c => c);
             Vector3? look = post?.Sees ?? (post?.Face == "fire" ? Coast.Supper.Fire + new Vector3(0, .35f, 0) : post?.Face is { } face && this[face] is { Here: true } other ? canvas.Between(other.Before, other.Feet) + new Vector3(0, other.Settled && other.At?.Sits == true ? .78f : 1.35f, 0) : null);
             if (post?.Does is null or Work.None or Work.Claps && far < 4.5f && a.Id != "nami" && (canvas.Time + seed) % 9 < 4) look = canvas.Eye;
-            var said = Tale.Seat.Lips(w, a.Id); if (said != null) look = canvas.Eye; var does = post?.Does ?? Work.None; if (does == Work.Eats && far < 3.4f && (canvas.Time + seed) % 9 < 3) look = canvas.Eye; bool stirs = a.Id == "tome" && there && Now is (Hours.Nets or Hours.Supper); if (stirs && look == null) look = Coast.Supper.Fire + new Vector3(0, .6f, 0);
-            People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Says: said?.Text, Since: said?.Since ?? 0, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beats(canvas.Blend) : null, Stance: stirs ? Coast.Supper.Stirs(canvas.Time) : _supper.Carries && a.Id is ("haru" or "heita") ? Coast.Supper.Bears : null, Idles: !stirs));
+            var said = Tale.Seat.Lips(w, a.Id); if (said != null) look = canvas.Eye; var does = post?.Does ?? Work.None; if (does == Work.Eats && far < 3.4f && (canvas.Time + seed) % 9 < 3) look = canvas.Eye; bool mends = there && Now == Hours.Day && a.At is { } its && Mended.GetValueOrDefault(a.Id) == its, hits = mends && a.Id == "heita" && said == null; float breath_ = canvas.Time % 17, bows = mends && a.Id == "tome" ? .80f * Mantis.Core.Easing.Smooth(Math.Clamp((breath_ - 4) / 2, 0, 1)) * Mantis.Core.Easing.Smooth(Math.Clamp((13 - breath_) / 2.2f, 0, 1)) : 0; if (bows > 0) look = null;
+            bool stirs = a.Id == "tome" && there && Now is (Hours.Nets or Hours.Supper); if (stirs && look == null) look = Coast.Supper.Fire + new Vector3(0, .6f, 0);
+            People.Draw(canvas, new(a.Id == "genpachi" ? "genpachi/coast" : a.Id, feet, a.Ahead, sleeps ? null : look, post?.Sits == true, Says: said?.Text, Since: said?.Since ?? 0, Asleep: sleeps, Barefoot: small || a.Id == "isa", Speed: Far(a.Before, a.Feet) * 60, Does: does, Beat: does is Work.Drums or Work.Beats or Work.Claps ? a.Beats(canvas.Blend) : null, Bow: bows, Stance: hits ? Coast.Supper.Nails(canvas.Time) : stirs ? Coast.Supper.Stirs(canvas.Time) : _supper.Carries && a.Id is ("haru" or "heita") ? Coast.Supper.Bears : null, Idles: !stirs && !hits && bows == 0));
         }
         _supper.Draw(canvas, w, this);
     }

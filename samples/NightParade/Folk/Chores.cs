@@ -24,16 +24,19 @@ internal static class Chores
     public const float Near = 4.4f, Waits = 5.5f;
     /// <summary>For pictures: nobody looks up from the work, however near the picture is taken.</summary>
     public static bool Alone;
+    /// <summary>Whether Kichi has his ball again, see <see cref="Answers"/>.</summary>
+    public enum Ball { None, Thrown, Held }
+    public static Ball Plays;
     public static Chore? Of(string who) => who switch
     {
-        "genzo" => Sights, "oyuki" => Sorts, "chiyo" or "yasu" => Wrings, "kichi" => Draws, "tadasuke" => Writes, "suma" => Winds, "otama" or "shichi" => Wipes, "jinbei" => Coils, "miller" => Sifts, "suzu" => Tosses, _ => null
+        "genzo" => Sights, "oyuki" => Sorts, "chiyo" or "yasu" => Wrings, "kichi" => Plays switch { Ball.Thrown => Tosses, Ball.Held => Keeps, _ => Draws }, "tadasuke" => Writes, "suma" => Winds, "otama" or "shichi" => Wipes, "jinbei" => Coils, "miller" => Sifts, "suzu" => Tosses, _ => null
     };
     /// <summary>Whether somebody who goes about the island has a mind for it. The bride of this year has not, nor has a girl who came back out of the water, and nobody works while the dead go by.</summary>
     public static bool May(ProjectGame w, string who) => Of(who) != null && w.Running is not Tale.Parade && !(who == "chiyo" && (Tale.Bride.Waits(w) || w.Hour is > 19.5f or < 5.5f)) && !(who == "suzu" && Yokai.MillHouse.Soaked(w, who));
     /// <summary>What they hold, made before anybody comes near.</summary>
     public static IEnumerable<Action> Ahead(string who)
     {
-        House[] all = who switch { "genzo" => [Blade, Hammer], "oyuki" => [Basket, Cane, Fruit], "chiyo" or "yasu" => [Cloth], "kichi" => [Twig], "tadasuke" => [Book, Brush], "suma" => [Ball, Yarn], "otama" or "shichi" => [Cup, Rag], "jinbei" => [Coil, Line], "miller" => [Sieve], "suzu" => [Temari], _ => [] };
+        House[] all = who switch { "genzo" => [Blade, Hammer], "oyuki" => [Basket, Cane, Fruit], "chiyo" or "yasu" => [Cloth], "kichi" => [Twig, Temari], "tadasuke" => [Book, Brush], "suma" => [Wool, Yarn], "otama" or "shichi" => [Cup, Rag], "jinbei" => [Coil, Line], "miller" => [Sieve], "suzu" => [Temari], _ => [] };
         foreach (var h in all) yield return () => { while (h.Ahead()) { } };
     }
 
@@ -147,13 +150,13 @@ internal static class Chores
 
     // ---------------------------------------------------------------- Suma winds yarn
 
-    private static readonly House Ball = new("chore-ball", (m, _, _) => { for (int i = 0; i < 5; i++) { var q = Quaternion.CreateFromYawPitchRoll(i * 1.9f, i * 1.1f, i * .7f); m.Turned(Looks.Hemp, default, [new(0, -.046f), new(.030f, -.036f), new(.047f, 0), new(.030f, .036f), new(0, .046f)], V(.30f + .05f * (i % 2), .16f, .42f + .05f * (i % 3)), 10, q); } }, 1), Yarn = new("chore-yarn", (m, _, _) => m.Tube(Looks.Hemp, [default, V(0, 0, 1)], _ => .0022f, V(.36f, .19f, .48f), 3, null, 4), 1);
+    private static readonly House Wool = new("chore-ball", (m, _, _) => { for (int i = 0; i < 5; i++) { var q = Quaternion.CreateFromYawPitchRoll(i * 1.9f, i * 1.1f, i * .7f); m.Turned(Looks.Hemp, default, [new(0, -.046f), new(.030f, -.036f), new(.047f, 0), new(.030f, .036f), new(0, .046f)], V(.30f + .05f * (i % 2), .16f, .42f + .05f * (i % 3)), 10, q); } }, 1), Yarn = new("chore-yarn", (m, _, _) => m.Tube(Looks.Hemp, [default, V(0, 0, 1)], _ => .0022f, V(.36f, .19f, .48f), 3, null, 4), 1);
     private static readonly Chore Winds = new(1.5f, (s, t) =>
     {
         float a = t * Tau; s.Leans(false, .10f, .03f * Sin(a)); s.Hold(true, V(.070f, .985f, .285f), V(.20f, .75f, .60f), V(-.70f, .10f, .68f), .35f); s.Hold(false, V(-.030f + .045f * Sin(a), 1.035f + .050f * Cos(a), .315f), V(.62f, .55f, .50f), V(.62f, -.25f, .70f), .9f, new(-1, -.8f, -.3f));
     }, s => s.Hold(true, V(.110f, .930f, .230f), V(.05f, .60f, .75f), V(-.85f, .05f, .40f), .35f), _ => V(.03f, 1.0f, .30f), (c, h) =>
     {
-        var ball = To(h.Left, 0, -.040f, .022f); Ball.Draw(c, Matrix4x4.CreateRotationX(h.Turn * Tau) * Matrix4x4.CreateTranslation(0, -.040f, .022f) * h.Left, moves: true); if (h.Rest < .6f) Yarn.Draw(c, Between(ball, To(h.Right, .01f, 0, .025f), Vector3.UnitY), moves: true);
+        var ball = To(h.Left, 0, -.040f, .022f); Wool.Draw(c, Matrix4x4.CreateRotationX(h.Turn * Tau) * Matrix4x4.CreateTranslation(0, -.040f, .022f) * h.Left, moves: true); if (h.Rest < .6f) Yarn.Draw(c, Between(ball, To(h.Right, .01f, 0, .025f), Vector3.UnitY), moves: true);
         // The rest of it comes out of the sleeve.
         Yarn.Draw(c, Between(h.Rest < .6f ? h.Right.Translation : ball, To(h.Body, -.13f * (1 - h.Rest), .80f, .16f), Vector3.UnitX), moves: true, copy: 1);
     });
@@ -207,4 +210,6 @@ internal static class Chores
     {
         float air = Math.Clamp((h.Turn - Throws) / (1 - Throws), 0, 1); var p = To(h.Left, 0, -.075f, 0) + new Vector3(0, 2.1f * air * (1 - air), 0) * (1 - Ease(0, .1f, h.Rest)); Temari.Draw(c, Matrix4x4.CreateScale(Tall(h.Body)) * Matrix4x4.CreateFromYawPitchRoll(.4f, air * 7, .3f) * Matrix4x4.CreateTranslation(p), moves: true);
     }) { Lands = true };
+    /// <summary>The same ball, and nobody throws it: it lies in both hands, and is turned a little now and then.</summary>
+    private static readonly Chore Keeps = new(9, (s, t) => { s.Leans(false, .05f).Bend("neck", 0, .16f); s.Arm(true, V(.080f, .930f, .200f), V(-.55f, .10f, .85f), V(-.35f, .9f, 0), .25f); s.Arm(false, V(-.090f, .930f, .200f), V(.55f, .10f, .85f), V(.35f, .9f, 0), .25f); }, Tosses.Rests, _ => V(0, .95f, .24f), (c, h) => Tosses.Draws(c, h with { Turn = 0, Rest = 1 }));
 }

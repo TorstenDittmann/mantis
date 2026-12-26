@@ -122,7 +122,7 @@ internal static class Tokowa
     /// <summary>Where somebody is at an hour. It follows from the hour alone, so that nobody has to be watched while nobody is there.</summary>
     internal static Stand Where(ProjectGame w, string id)
     {
-        float hour = w.Hour; if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
+        float hour = w.Hour; if (id == "denzo" && Answers.Digs(w)) return new(Answers.Digger, Answers.Into, false, Work.None, 0); if (id == "denzo") return new(On(Yard.Kettle.X + 2.35f, Yard.Kettle.Y + .55f), Vector3.Normalize(new Vector3(1, 0, -.25f)), false, Work.Leans, 0);
         var (place, ahead, does, way, seat, after) = Posts[id]; const float Seconds = 150;
         if (id == "kume")
         {
@@ -151,7 +151,7 @@ internal static class Tokowa
         var bells = Startled(w); foreach (string id in Here(w))
         {
             if (id == "sen") continue; var s = Where(w, id); var (says, since) = Neighbours.Says(w, id); float near = Vector3.Distance(canvas.Eye, s.Feet); Vector3? look = says != null ? canvas.Eye : bells ?? (s.Does is Work.None or Work.Leans ? s.Speed > 0 ? null : near < 5 ? canvas.Eye : s.Feet + s.Ahead * 9 + new Vector3(1.6f * Sin(canvas.Time * .21f + id.Length), 1.0f, 0) : null);
-            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: s.Shuts >= 0 ? EarlyDoor.Pushes(hourly(s.Shuts)) : null, Idles: s.Shuts < 0));
+            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: id == "denzo" && says == null && Answers.Digs(w) ? Answers.Swings(Answers.Turn(w, canvas.Blend)) : s.Shuts >= 0 ? EarlyDoor.Pushes(hourly(s.Shuts)) : null, Idles: s.Shuts < 0 && !(id == "denzo" && Answers.Digs(w))));
             float hourly(float since) => w.Hour < 12 ? EarlyDoor.Stays - since : since;
         }
     }
@@ -161,7 +161,7 @@ internal static class Tokowa
     /// <summary>What takes long to make here, one piece after the other.</summary>
     internal static IEnumerable<Action> Parts()
     {
-        yield return () => _ = Village; yield return () => Row.Value.Ahead(); foreach (var h in Village) foreach (var part in h.Parts()) yield return part; yield return () => _ = Yard_.Value; foreach (var part in EarlyDoor.Parts()) yield return part;
+        yield return () => _ = Village; yield return () => Row.Value.Ahead(); foreach (var h in Village) foreach (var part in h.Parts()) yield return part; yield return () => _ = Yard_.Value; foreach (var part in EarlyDoor.Parts()) yield return part; foreach (var part in Answers.Ahead()) yield return part;
         foreach (var thing in (House[])[.. Yard.Wood, Yard.Shrine, Yard.Bowls, Yard.Boards, Yard.Wash, Yard.Stub, .. Cords.Pieces, .. Glass.Pieces, Lamp, Out]) yield return () => { while (thing.Ahead()) { } }; foreach (var part in Folk.People.Ahead(Bodies)) yield return part;
     }
     private const float Far = 420; private static IEnumerator<Action>? _parts; private static Task? _coming; private static bool _asked, _ready; private static int _pictures;
@@ -190,7 +190,7 @@ internal static class Tokowa
         Yard.Bowls.Draw(canvas, Yard.BowlsAt); Yard.Boards.Draw(canvas, Yard.BenchAt); if (!killed) Yard.Wash.Draw(canvas, Yard.WashAt(t), moves: true); Cords.Draw(canvas); if (far < 90) Yard.Baskets(canvas);
         // Beside every door a mirror that shows its back.
         for (int i = 0; i < Village.Length; i++) { var h = Village[i]; int bay = Array.IndexOf(h.House.Front, Door); var nail = h.House.Face(bay, 1.62f); var at = h.At.On(nail.X, nail.Y, nail.Z + .004f); if (Vector3.Distance(canvas.Eye, at) < 26) Glass.Charm.Draw(canvas, Matrix4x4.CreateRotationY(h.At.Turn) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); }
-        Lights(canvas, lit, glow); People_(canvas, w); EarlyDoor.Draw(canvas, Opened(w)); if (far < 90) Glass.Draw(canvas, w, lit, glow);
+        Lights(canvas, lit, glow); People_(canvas, w); EarlyDoor.Draw(canvas, Opened(w)); Answers.Tokowa(canvas, w); if (far < 90) Glass.Draw(canvas, w, lit, glow);
     }
 
     private static void Lights(Canvas canvas, bool lit, float glow)

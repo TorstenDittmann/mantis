@@ -70,7 +70,7 @@ internal sealed class Supper
     private static readonly House Cane = new("supper-cane", (m, _, _) => m.Bamboo(Looks.Bamboo, new(0, 0, -Apart / 2 - .34f), new(0, 0, Apart / 2 + .34f), .030f, new(.95f, .86f, .62f)), 1.8f);
     private static readonly House Bundle = new("supper-bundle", (m, fine, _) => { var was = m.At; m.At = fine.At = Matrix4x4.CreateTranslation(-1.72f, 0, 2.15f) * was; Pier.Bundle(m, fine); m.At = fine.At = was; }, 1.2f) { Plain = 24 };
     private static readonly House Scoop = new("supper-ladle", (m, _, _) => { m.Log(Looks.Bamboo, new(0, 0, .12f), new(0, 0, -.40f), .011f, .011f, default, new(1.1f, .95f, .65f), 0, 6); m.Turned(Looks.Bamboo, new(0, -.02f, -.43f), [new(0, 0), new(.040f, .004f), new(.048f, .05f), new(.042f, .05f), new(0, .014f)], new(1.05f, .85f, .55f), 10); }, .6f);
-    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Hearth, Mats, Net, Cane, Bundle, Scoop]) yield return () => { while (h.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Hearth, Mats, Net, Cane, Bundle, Scoop, Boards, Mallet]) yield return () => { while (h.Ahead()) { } }; }
 
     /// <summary>The right hand lies on the cane that lies on the shoulder, and the back gives way a little below it.</summary>
     public static void Bears(Stance s) => s.Bend("spine", 0, .10f, -.05f).Bend("chest", 0, .05f, -.04f).Bend("neck", 0, -.08f, .06f).Hold(false, new(-.155f, 1.262f, .175f), new(0, 0, 1), new(-.2f, 1, 0), .9f, new(-1, -.5f, .5f));
@@ -80,10 +80,33 @@ internal sealed class Supper
         float a = time * 1.25f; s.Bend("spine", 0, .16f).Bend("chest", -.10f, .12f).Hold(false, new(-.10f + .035f * Cos(a), .60f, .42f + .035f * Sin(a)), new(-.05f + .10f * Cos(a), 1, -.42f), new(.3f, .1f, 1), 1, new(-1, -.4f, -.3f));
     };
 
+    // ---------------------------------------------------------------- the pier
+
+    /// <summary>A place on the boards of the pier where they work: how far to its side, and how far from the new boards toward the sea.</summary>
+    public static Vector3 Works(float x, float z) => Amagaura.On(x, .012f, -18.4f + z);
+    /// <summary>He kneels before the new boards with a mallet. It goes up slowly, comes down three times, and then his hand feels whether it is even.</summary>
+    public static Action<Stance> Nails(float time) => s =>
+    {
+        float t = time % 6.4f, hit = t < 4.5f ? t / 1.5f % 1 : 0, up = t < 4.5f ? Sin(PI * MathF.Min(1, hit / .72f) * .5f) * (hit < .72f ? 1 : MathF.Max(0, 1 - (hit - .72f) / .10f)) : 0, feels = t < 4.5f ? 0 : Sin(PI * (t - 4.5f) / 1.9f); s.Bend("spine", 0, .30f - .12f * up).Bend("chest", -.12f + .10f * up, .20f - .10f * up).Bend("neck", 0, .10f);
+        s.Hold(false, new(-.10f, .30f + .42f * up, .46f - .10f * up), new(.35f, .12f, 0), new(0, -.25f + .9f * up, 1), 1, new(-1, .1f, -.3f)); s.Arm(true, new(.13f + .05f * feels, .115f + .02f * feels, .44f + .07f * feels), new(-.25f, -.12f, 1), new(0, -1, 0), .1f);
+    };
+    private static readonly House Boards = new("supper-boards", (m, _, _) =>
+    {
+        // Three that are still yellow, between those that the sea has made grey, and three more that wait.
+        for (int i = 0; i < 3; i++) m.Timber(Looks.Hinoki, new(-Pier.Half - .03f, .012f, (i - 1) * .245f), new(Pier.Half + .03f, .012f, (i - 1) * .245f), .232f, .034f, Vector3.UnitZ, new Vector3(1.28f, 1.02f, .68f) * (.93f + .06f * (i % 2)), .004f);
+        for (int i = 0; i < 3; i++) m.Timber(Looks.Hinoki, new(-.62f + .05f * i, .045f + .04f * i, -1.9f), new(-.66f + .02f * i, .045f + .04f * i, -3.6f), .20f, .034f, Vector3.UnitX, new Vector3(1.25f, 1.0f, .68f) * (.9f + .05f * i), .004f);
+        for (int i = 0; i < 5; i++) m.Log(Looks.Clean, new(.62f + .05f * i, .035f, -.55f - .03f * i), new(.60f + .05f * i, .035f, -.36f - .03f * i), .012f, .008f, default, new(1.2f, .98f, .7f), 0, 5);
+    }, 2.6f) { Plain = 14 }, Mallet = new("supper-mallet", (m, _, _) => { m.Log(Looks.Smoked, new(0, 0, -.10f), new(0, 0, .22f), .013f, .013f, default, new(1.1f, .9f, .7f), 0, 6); m.Log(Looks.Damp, new(0, -.085f, .24f), new(0, .085f, .24f), .042f, .042f, default, new(1.3f, 1.02f, .72f), 0, 9); }, .5f);
+    private static void Pier_(Canvas canvas, ProjectGame w, Neighbours all)
+    {
+        if (Answers.How(w, "ladle") == "") return; var at = Works(0, 0); if (!canvas.Sees(at, 4, 140)) return; Boards.Draw(canvas, Matrix4x4.CreateRotationY(Atan2(Bay.Out.X, Bay.Out.Z)) * Matrix4x4.CreateTranslation(at));
+        if (all["heita"] is { Settled: true } heita && heita.At is { Sits: true, Does: Work.None } && Far(heita.Feet, at) < 2 && canvas.Sees(heita.Feet, 1, 50)) Mallet.Draw(canvas, People.Tools("heita").Right, moves: true);
+    }
+
     private ParticleEmitter[]? _fire;
     public void Draw(Canvas canvas, ProjectGame w, Neighbours all)
     {
-        if (Vector3.Distance(canvas.Eye, Fire) > 220) return; float hour = w.Hour < 12 ? w.Hour + 24 : w.Hour, t = canvas.Time; bool cooks = all.Now is Neighbours.Hours.Nets or Neighbours.Hours.Supper;
+        if (Vector3.Distance(canvas.Eye, Fire) > 220) return; float hour = w.Hour < 12 ? w.Hour + 24 : w.Hour, t = canvas.Time; Pier_(canvas, w, all); bool cooks = all.Now is Neighbours.Hours.Nets or Neighbours.Hours.Supper;
         for (int i = 0; i < Lie; i++) { var at = Heap + Amagaura.On(i == 1 ? -1.15f : i == 2 ? -.35f : 0, 0, i == 2 ? 1.0f : i * .2f) - Amagaura.On(0, 0, 0); if (canvas.Sees(at, 2, 90)) Bundle.Draw(canvas, Matrix4x4.CreateScale(1 - .12f * i) * Matrix4x4.CreateRotationY(i * 2.1f) * Matrix4x4.CreateTranslation(Ground.On(at)), copy: i); }
         if (_on && all["haru"].Here && all["heita"].Here && canvas.Sees(all["haru"].Feet, 3, 110))
         {

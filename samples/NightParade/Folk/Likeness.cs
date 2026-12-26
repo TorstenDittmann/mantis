@@ -102,6 +102,8 @@ internal sealed partial class Likeness
         // Mohei has bought a house, his mother is blind, and the child has been in it for longer than the house has had that roof.
         // Two who shovel the snow of Yunomori. He has the forehead of the watchman, and she a face from the coast.
         ["goro"] = (new(.026f, .021f, .018f, .48f), new(.12f, .11f, .10f, .35f), new(.455f, .262f, .165f)), ["tami"] = (new(.020f, .015f, .012f, .40f), new(.09f, .08f, .07f, -.40f), new(.500f, .305f, .205f)),
+        // The aunt of Otama, and a carter who was up at the castle.
+        ["aunt"] = (new(.040f, .034f, .030f, .46f), new(.40f, .38f, .36f, .70f), new(.500f, .310f, .212f)), ["carter"] = (new(.030f, .025f, .021f, .50f), new(.20f, .185f, .165f, .40f), new(.430f, .245f, .150f)),
         ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.030f, .040f, .085f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
         ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["tazu"] = (new(.022f, .018f, .015f, .46f), new(.36f, .35f, .33f, .22f), new(.395f, .220f, .132f)),
@@ -220,6 +222,7 @@ internal sealed partial class Likeness
         ["tome"] = new(false, .93f, new(.085f, .088f, .092f, .90f), new(.18f, .18f, .175f, 0), new(1, .020f, 1, 0), new(.075f, .055f, .050f, .84f), 1.0f, 1.04f, 1.03f, .95f, "shore"),
         ["sango"] = new(true, .80f, new(.060f, .085f, .120f, .90f), new(.20f, .22f, .23f, 0), new(2, .030f, 1, 0), new(.17f, .13f, .07f, .84f), .94f, 1.26f, 1.03f, .97f, "shore"),
         ["goro"] = new(true, 1.09f, new(.060f, .085f, .080f, .84f), new(.28f, .25f, .19f, 0), new(1, .030f, .5f, 0), new(.24f, .09f, .04f, .76f), 1.16f, 1.0f, 1.12f, 1.0f), ["tami"] = new(false, 1.0f, new(.215f, .105f, .045f, .82f), new(.40f, .31f, .20f, 0), new(4, .028f, .5f, 0), new(.05f, .075f, .12f, .78f), 1.04f, 1.0f, 1.04f, 1.0f),
+        ["aunt"] = new(false, .97f, new(.150f, .175f, .080f, .84f), new(.40f, .33f, .20f, 0), new(2, .030f, .4f, 0), new(.26f, .085f, .035f, .80f), 1.06f, 1.0f, 1.03f, 1.0f), ["carter"] = new(true, 1.07f, new(.135f, .080f, .050f, .84f), new(.34f, .28f, .19f, 0), new(1, .034f, .5f, 0), new(.045f, .070f, .120f, .80f), 1.14f, 1.0f, 1.12f, 1.0f),
         ["mohei"] = new(true, 1.0f, new(.070f, .085f, .130f, .72f), new(.30f, .27f, .20f, 0), new(3, .020f, .3f, 0), new(.20f, .15f, .06f, .66f), 1.12f, 1.02f, 1.10f, .97f), ["ofuku"] = new(false, .90f, new(.165f, .150f, .175f, .70f), new(.34f, .32f, .30f, 0), new(0, .034f, .2f, 0), new(.11f, .10f, .13f, .72f), 1.0f, 1.04f, 1.02f, .95f), ["warashi"] = new(false, .70f, new(.330f, .030f, .026f, .74f), new(.62f, .50f, .34f, 0), new(4, .034f, .6f, 0), new(.42f, .28f, .07f, .70f), .98f, 1.32f, 1.04f, .96f),
         ["umi"] = new(false, .69f, new(.150f, .060f, .045f, .90f), new(.30f, .24f, .20f, 0), new(4, .030f, 1, 0), new(.060f, .085f, .12f, .84f), .98f, 1.32f, 1.04f, .96f, "shore"),
         // What Oyuki wears when she goes out: she has dyed it herself, with the bark of a maple, and it did not take everywhere.
@@ -253,7 +256,7 @@ internal sealed partial class Likeness
         "front" => "isaku",
         "mohei" => "denzo", "ofuku" => "toyo", "warashi" => "koyuki",
         "wayfarer" => "oyuki",
-        "goro" => "yohei", "tami" => "tazu",
+        "goro" => "yohei", "tami" => "tazu", "aunt" => "umeno", "carter" => "heita",
         "wheel" => "dokai",
         "nure" => "yuki",
         "nurse" => "ine",
