@@ -140,7 +140,7 @@ internal static class Knots
         m.Turned(Water_, at + V(0, .20f, 0), [new(0, 0), new(1.0f, 0), new(1.0f, .001f), new(0, .001f)], null, 24);
         var seat = Ground.On(new(Old[^1].X - .2f, 0, Old[^1].Z + 1.7f)) - o; m.Stone(Stone, seat + V(0, .16f, 0), V(1.0f, .56f, .74f), .4f, .35f, V(1.15f, 1.1f, 1.1f), 14); m.Stone(Moss, seat + V(-.36f, .30f, -.14f), V(.42f, .16f, .40f), 1, .6f, V(1, 1.05f, .85f), 10);
         Things.Put(m, at + V(-.55f, .30f, -.72f), .6f, Things.Ladle, 0); var bell = Rope(Old.Length - 1) - o; m.Turned(Looks.Iron, bell - V(0, .26f, 0), [new(0, .16f), new(.045f, .155f), new(.075f, .10f), new(.085f, .02f), new(.095f, 0), new(.080f, .005f), new(0, .08f)], V(1.6f, 1.35f, .9f), 14); m.Cord(Grey, .012f, bell, bell - V(0, .11f, 0));
-    }, 4) { Joined = 0 };
+    }, 4f) { Casts = 0b0011, Joined = 0 };
 
     public static IEnumerable<Action> Parts() { yield return () => { _ = (Over.Value, Wet.Value); foreach (var h in Olds.Take(3)) while (h.Ahead()) { } }; yield return () => { foreach (var h in (House[])[.. Olds.Skip(3), Newer, Seat]) while (h.Ahead()) { } }; yield return () => { foreach (var h in (House[])[Walls, Lid, Broken]) while (h.Ahead()) { } }; }
     public static void Draw(Canvas canvas, ProjectGame w)

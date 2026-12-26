@@ -124,7 +124,7 @@ internal static class Yunomori
         return made;
     });
     private static readonly House Lamp = new("yunomori-lamp", (m, _, _) => { Dress.Lantern(m, default, .17f, Looks.Lit, .30f); }, 1), Out = new("yunomori-lamp-out", (m, _, _) => Dress.Lantern(m, default, .17f, Looks.Pane, .30f), 1);
-    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
     private static ParticleEmitter[]? _fire;
 
     public static void Draw(Canvas canvas, ProjectGame game)

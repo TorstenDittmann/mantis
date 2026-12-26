@@ -8,7 +8,7 @@ namespace MantisProject.Blade;
 internal static class Powder
 {
     private const float Lasts = 1.1f; private const int Many = 46, Grains = 70;
-    private static readonly PuffField Puffs = new(Many, new PuffStyle { Erosion = .6f, Translucency = .8f, Billows = 1.8f }); private static readonly Mesh Grain = Solid.Sphere(1, 6, 4).With(new(Vector4.One, 0, .6f));
+    private static readonly PuffField Puffs = new(Many, new PuffStyle { Erosion = .6f, Translucency = .8f, Billows = 1.8f, Strokes = 1 }); private static readonly Mesh Grain = Solid.Sphere(1, 6, 4).With(new(Vector4.One, 0, .6f));
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {

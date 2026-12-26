@@ -90,7 +90,7 @@ internal static partial class Roots
     /// <summary>The grave. The walls still have the marks of the spade, and nobody has lain in it.</summary>
     private static void Grave_(Maker m)
     {
-        const float x = GraveX, z = GraveZ, top = .035f; float Cut(float a, float b, uint seed) => .035f * Maker.Wave(a * 3.2f, b * 1.1f, seed) + .018f * Maker.Wave(a * 9, b * 2.5f, seed); int c = m.Coarse ? 1 : 2;
+        const float x = GraveX, z = GraveZ, top = .085f; float Cut(float a, float b, uint seed) => .035f * Maker.Wave(a * 3.2f, b * 1.1f, seed) + .018f * Maker.Wave(a * 9, b * 2.5f, seed); int c = m.Coarse ? 1 : 2;
         foreach (int s in (int[])[-1, 1])
         {
             m.Sheet(Dug, (u, v) => { float q = (u * 2 - 1) * (z + .02f), y = float.Lerp(-Deep - .05f, top, v); return new(s * (x - .02f + .05f * v + Cut(q, y, 3311) * (1 - v * .6f)), y, q); }, 34 * c, 12 * c, new(-s, .2f, 0), (u, v) => new(u * 3.2f, v * 1.3f), (_, v) => new(new Vector3(.62f + .38f * v), .5f + .5f * v));
@@ -197,6 +197,8 @@ internal static partial class Roots
     // ---------------------------------------------------------------- the picture
 
     private static bool Deep_(Vector3 eye) { var p = eye - new Vector3(X0, Level, Z0); if (p.Y > Land + .4f || p.Y < -2 || Abs(p.X) > 18 || p.Z is < -13 or > 16) return false; var s = Seen(p.X, p.Z); return s.Edge < .5f && (Min(s.Room, Min(s.Hollow, s.Sides)) < .3f || s.Along > 11); }
+    /// <summary>So far down that nothing of the day can be seen any more, and nothing up there throws a shadow into it.</summary>
+    public static bool Under(Vector3 eye) => Deep_(eye) && Seen(eye.X - X0, eye.Z - Z0).Along > 21;
     /// <summary>The room is seen from within, and from the mouth of the way down.</summary>
     public static bool Shows(Canvas canvas) => Vector3.Distance(canvas.Eye, new(X0, Level + 3, Z0)) < 44;
     /// <summary>Rain does not know the hill, because its shadow has a hole where the way goes down.</summary>
@@ -208,7 +210,7 @@ internal static partial class Roots
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var middle = new Vector3(X0, Level, Z0); float away = Vector3.Distance(canvas.Eye, middle + new Vector3(0, 3, 0)); var here = Matrix4x4.CreateTranslation(middle); bool deep = Deep_(canvas.Eye); Hill.Draw(canvas, here, deep && Seen(canvas.Eye.X - X0, canvas.Eye.Z - Z0).Along > 21 ? RenderPass.Shadow : RenderPass.Both); if (away < 160 && !deep) { var twig = Matrix4x4.CreateTranslation(Branch.Value.Foot) * here; if (Over(w)) { Bare_.Draw(canvas, twig); if (away < 40) Fallen.Draw(canvas, twig, RenderPass.Color); } else Blossom.Draw(canvas, twig); } if (!Shows(canvas)) return;
+        var middle = new Vector3(X0, Level, Z0); float away = Vector3.Distance(canvas.Eye, middle + new Vector3(0, 3, 0)); var here = Matrix4x4.CreateTranslation(middle); bool deep = Deep_(canvas.Eye); Hill.Draw(canvas, here, Under(canvas.Eye) ? RenderPass.Shadow : RenderPass.Both); if (away < 160 && !deep) { var twig = Matrix4x4.CreateTranslation(Branch.Value.Foot) * here; if (Over(w)) { Bare_.Draw(canvas, twig); if (away < 40) Fallen.Draw(canvas, twig, RenderPass.Color); } else Blossom.Draw(canvas, twig); } if (!Shows(canvas)) return;
         var n = Of(w); float beat = Beat(n, canvas.Blend), glow = Homestead.Glow(canvas); if (Buried(w)) { Full.Draw(canvas, here); Rest.Draw(canvas, here); } else Heaped.Draw(canvas, here); if (canvas.Scene.Globals is { } shared) shared["sap"] = new(glow * (.04f + .9f * beat), 0, 0, 0); Great.RootsPicture.Ground(canvas, here); Veins.Draw(canvas, here, RenderPass.Color, light: glow * (.05f + .85f * beat));
         // The morning mist lies in every hollow of the land, but not under a roof of roots.
         var p = canvas.Eye - middle; float under = Abs(p.X) < 18 && p.Z is > -13 and < 16 && p.Y < Land + 1.6f && Seen(p.X, p.Z) is var q && q.Edge < .6f ? S(8, 13, Min(q.Room, Min(q.Hollow, q.Sides)) < q.Down ? 20 : q.Along) : 0; if (under > 0 && canvas.Scene.Atmosphere is { } air) canvas.Scene.Atmosphere = air with { Density = air.Density * (1 - .75f * under), SunIntensity = air.SunIntensity * (1 - under), Mist = under > .98f || air.Mist is not { } mist ? null : mist with { Density = mist.Density * (1 - under) } };
