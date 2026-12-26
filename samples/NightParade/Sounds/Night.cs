@@ -19,8 +19,10 @@ internal sealed class Night
 
     /// <summary>At the marsh the rain stops, and nothing takes its place: no wind, no bird, no water. One hears oneself, and what knocks.</summary>
     private float _marsh;
+    /// <summary>How far one is under the hill, in the hall of roots, where the ground beats.</summary>
+    private float _hill; private double _beat;
 
-    public void Reset() { _marsh = 0; _wilds.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
+    public void Reset() { (_marsh, _hill, _beat) = (0, 0, 0); _wilds.Reset(); _streets.Reset(); _roads.Reset(); _wheel.Reset(); _day.Reset(); _bearers.Reset(); _coast.Reset(); Now.Clear(); _dice = new(11, 5); (_tick, _owl, _tree, _twig, _stag, _creak) = (0, 300, 700, 420, 1500, 100); (_insects, _bells, _air, _self, _dark) = (1, 1, 1, .3f, -1); }
 
     /// <summary>A point around the player that is no closer than this. The angle is free.</summary>
     private Vector3 Around(ProjectGame w, float from, float to, float up)
@@ -53,6 +55,8 @@ internal sealed class Night
         bool held = w.Hunter.Seated && (w.Smell == ProjectGame.Nose.Looks || w.Dog.Holds);
         To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
+        // Two beats, the second one softer, in the same moment as the veins grow bright. See Pass/Roots.cs.
+        _hill += Math.Clamp((Pass.Roots.Warm(w, w.Hunter.Feet) ? 1 : 0) - _hill, -.02f, .02f); double beat = Pass.Roots.Of(w).Phase % 1; if (_hill > .1f && w.Aloud > .5f) foreach (var (at, loud) in new[] { (.14, 1f), (.38, .55f) }) if (beat >= at && (_beat < at || _beat > beat)) Now.Add(("roots-beat", w.Hunter.Feet - new Vector3(0, .5f, 0), loud * _hill)); _beat = beat;
         if (_marsh > .04f) Now.Clear();
     }
 
@@ -61,7 +65,7 @@ internal sealed class Night
 
     public void Loops(ProjectGame w, AudioLoops loops, Rooms rooms)
     {
-        float open = 1 - rooms.Shelter, frozen = (1 - .85f * Pass.ColdWater.Calm(w)) * (1 - .88f * Stands(w)), quiet = (1 - .85f * w.Hushed) * frozen; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
+        float open = 1 - rooms.Shelter, frozen = (1 - .85f * Pass.ColdWater.Calm(w)) * (1 - .88f * Stands(w)) * (1 - .92f * _hill), quiet = (1 - .85f * w.Hushed) * frozen; bool dark = Air.Dark(w); float cut = 20000 - 17600 * MathF.Sqrt(rooms.Shelter);
         float world = w.Aloud * w.Aloud * (1 - w.Table.Held) * (1 - _marsh);
         void Bed(string name, float volume, float low = 20000) { volume *= world; if (volume > .002f && Takes.Get(name) is { } clip) loops.Add(name, new(clip, null, Math.Min(1, volume), Group: AudioGroup.Ambience) { LowPass = low }); }
         void At(string name, Vector3 at, float volume, float near, float range) { volume *= world; if (volume > .002f && Takes.Named(name) is { } clip) loops.Add(name, new(clip, at, volume, near, range, AudioGroup.Ambience) { DistanceLowPass = 2500, Occlusion = .5f * rooms.Shelter }); }
@@ -81,6 +85,9 @@ internal sealed class Night
         {
             At("bed_temple_choir", Coast.Choir.Heart, Coast.Choir.Loud(w), 26, 220); float flow = Coast.Choir.Flow(w); if (flow != 0) At(flow < 0 ? "bed_temple_pours" : "bed_temple_fills", Coast.Choir.Gap, MathF.Abs(flow), 8, 120);
         }
+        // Rain that falls on hair and not on the ground: that is how one hears that somebody stands there.
+        if (Yokai.WetWoman.Of(w) is var she && she.Mood is not (Yokai.Wets.Away or Yokai.Wets.Gone) && she.Sunk < .9f && Far(she.Head, w.Hunter.Feet) < 30) At("bed_wet_hair", she.Head, (1 - she.Sunk) * Yokai.WetWoman.Rain(w, she.Head).Falls, 3, 26);
+        if (_hill > 0) Bed("bed_roots", .35f * _hill);
         // The burning wheel on the pass road. It is one sound from the first bend to one's feet, and it runs faster and higher as the wheel does.
         if (Blade.Nights.Of(w).Wheel is { Stands: true } wheel && wheel.Speed > .3f && Takes.Named("bed_firewheel") is { } rolls) loops.Add("bed_firewheel", new(rolls, wheel.Pose.Hub, Math.Clamp(.25f + wheel.Speed / 11, 0, 1) * world, 17, 300, AudioGroup.Ambience, Math.Clamp(wheel.Speed / 9.5f, .4f, 1.5f)) { DistanceLowPass = 1800, Occlusion = .5f * rooms.Shelter });
         // Its flame is quieter when it burns low. One hears how much it still has.
