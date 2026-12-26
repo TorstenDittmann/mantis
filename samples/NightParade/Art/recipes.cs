@@ -49,6 +49,8 @@ static string Along(string source) => System.Text.RegularExpressions.Regex.IsMat
 static string Brush(string source, string text)
 {
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
+    // People: strokes on the cloth stay on it and are broad, those of a face are fine, and an eye is painted already.
+    if (System.Text.RegularExpressions.Regex.Match(source, "^folk/(face|cloth|eyes|helm)") is { Success: true } person) return "#define STROKE_FLAT " + (person.Groups[1].Value switch { "face" => "vec2(.320, .367).yx\n#define HAND vec4(1., 3., .40, .10)\n#define HOLD .12", "cloth" => "vec2(1.)\n#define HAND vec4(1.25, 4., .75, .17)\n#define HOLD .22", "eyes" => "vec2(1.)\n#define HAND vec4(.5, 4., .25, .05)\n#define HOLD 0.", _ => "vec2(1.)\n#define HAND vec4(1., 4., .7, .18)\n#define HOLD .35" }) + "\n";
     string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
     string hand = Is("hounds/macaque") ? "vec4(.40, 3., .34, .08)" : Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)";
     // A surface may say it itself, so that not everybody has to change these two lines: "//= HAND vec4(.8, 5., .7, .12) HOLD .35".

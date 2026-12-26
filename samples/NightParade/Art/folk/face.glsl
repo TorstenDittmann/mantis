@@ -30,6 +30,14 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 drawn = texture(portrait, uv).rgb, color = textureLod(portrait, uv, 6.5).rgb, shape = textureLod(facts, uv, 2.).rgb;
     color = mix(color, drawn, max(smoothstep(.02, .06, (drawn.r - drawn.g) - (color.r - color.g)), smoothstep(.10, .22, dot(color - drawn, vec3(.333)))));
     float open = i.color.r, hair = i.color.g, years = flesh.w;
+    // A painted face, see Bold.cs: the picture has said everything, and only what the hour does to it comes here.
+    if (look.w < .05) {
+        color = mix(drawn * look.rgb, flesh.rgb * vec3(.80, .74, .74), smoothstep(.80, .85, uv.y));
+        color = mix(color, scalp.rgb * .6, .9 * smoothstep(.35, .75, hair) * step(moist.z, .5));
+        s.baseColor = color * mix(vec3(.50, .36, .38), vec3(1.), smoothstep(.0, .62, open)) * mix(1., .80, 1. - i.instance.x);
+        s.normal = i.normal; s.roughness = mix(.74, .40, max(1. - i.instance.x, .5 * moist.x)); s.metallic = 0.; s.occlusion = mix(.35, 1., open); s.scatter = vec3(.44, .17, .10); s.wet = 0.;
+        return;
+    }
     float rain = 1. - i.instance.x, sweat = 1. - i.instance.y, trade = floor(i.instance.z + .001), own = fract(i.instance.z) * 37.;
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
     float corner = smoothstep(.016, .004, abs(uv.y - .711));
