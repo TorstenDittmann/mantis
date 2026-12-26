@@ -56,7 +56,7 @@ internal static class Wayside
     })]);
 
     /// <summary>What each of them has got from the children: eyes of charcoal, and something of the one for whom it stands here.</summary>
-    private static readonly House[] Things_ = [.. Enumerable.Range(0, 9).Select(k => new House("wayside-snow-" + k, (m, _, _) => Has(m, k, true), 1))];
+    private static readonly House[] Things_ = [.. Enumerable.Range(0, 9).Select(k => new House("wayside-snow-" + k, (m, _, _) => Has(m, k, true), 1) { Casts = 0b0001 })];
     private static readonly House Blank = new("wayside-snow-blank", (m, _, _) => Has(m, Blind, false), 1), Coals = new("wayside-coals", (m, _, _) => { foreach (int s in (int[])[-1, 1]) m.Stone(Looks.Dark, new(s * .05f, .055f, .40f + s * .015f), new(.052f, .040f, .046f), s, .5f, null, 10); }, 1);
     private static void Has(Maker m, int k, bool sees)
     {
@@ -89,7 +89,7 @@ internal static class Wayside
         }
         // What was too rotten to hang lies below.
         for (int i = 0; i < 5; i++) Things.Put(m, new(-.75f + i * .36f, .045f, .20f + .14f * Dice(i, 2160)), Dice(i, 2161) * Tau, q => { Things.Sandal(q, .22f); });
-    }, 2.2f), Dry = new("wayside-dry", (m, fine, _) => { foreach (int s in (int[])[-1, 1]) { Pair(m, new(-.234f + s * .040f, .86f, .10f), s * .15f, .235f); fine.Cord(Looks.Dyed, .004f, new Vector3(-.234f + s * .038f, .96f, .10f), new Vector3(-.234f + s * .01f, 1.08f, .085f), new Vector3(-.234f, 1.126f, .055f)); } }, 1);
+    }, 2.2f) { Casts = 0b0001 }, Dry = new("wayside-dry", (m, fine, _) => { foreach (int s in (int[])[-1, 1]) { Pair(m, new(-.234f + s * .040f, .86f, .10f), s * .15f, .235f); fine.Cord(Looks.Dyed, .004f, new Vector3(-.234f + s * .038f, .96f, .10f), new Vector3(-.234f + s * .01f, 1.08f, .085f), new Vector3(-.234f, 1.126f, .055f)); } }, 1);
     private static void Pair(Maker m, Vector3 at, float turn, float length) { var before = m.At; bool spare = m.Spare; m.Spare = true; m.At = Matrix4x4.CreateRotationZ(-PI / 2) * Matrix4x4.CreateRotationY(-PI / 2 + turn) * Matrix4x4.CreateTranslation(at) * before; Things.Sandal(m, length); m.At = before; m.Spare = spare; }
 
     private static readonly House Stones = new("wayside-stones", (m, _, _) =>
@@ -97,7 +97,7 @@ internal static class Wayside
         // Hands have thrown and laid them for a hundred years: large ones below, small ones where there was a gap, and none lies like the next.
         for (int i = 0; i < 88; i++) { float h = Pow(i / 88f, 1.25f), r = .74f * Pow(1 - h, .85f), a = i * 2.39996f + 1.3f * Dice(i, 2170), d = r * (.55f + .5f * Dice(i, 2169)), size = (.36f - .20f * h) * (.45f + .95f * Dice(i, 2171) * Dice(i, 2168) + .25f); m.Stone(i % 4 == 0 ? Looks.Granite : Looks.Field, new(Cos(a) * d, -.02f + .84f * h + .05f * (Dice(i, 2167) - .5f), Sin(a) * d), new(size * (1.1f + .5f * Dice(i, 2166)), size * (.55f + .5f * Dice(i, 2165)), size), Dice(i, 2172) * Tau, .9f, new(.55f + .5f * Dice(i, 2173)), 12); }
         for (int i = 0; i < 4; i++) Laid(m, i, .92f + i * .058f);
-    }, 1.2f), Yours = new("wayside-yours", (m, _, _) => Laid(m, 4, 0), 1), Theirs = new("wayside-theirs", (m, _, _) => { Laid(m, 5, 0); }, 1);
+    }, 1.2f) { Casts = 0b0001 }, Yours = new("wayside-yours", (m, _, _) => Laid(m, 4, 0), 1), Theirs = new("wayside-theirs", (m, _, _) => { Laid(m, 5, 0); }, 1);
     private static void Laid(Maker m, int i, float y) => m.Stone(i == 5 ? Looks.Pebble : Looks.Field, new(.018f * (Dice(i, 2175) - .5f), y, .018f * (Dice(i, 2176) - .5f)), new(.24f - .026f * i, .062f, .19f - .020f * i), i * 1.7f, .35f, i == 5 ? new(.42f, .40f, .40f) : new(.8f), 14);
     private static readonly Lazy<(Mesh Rack, Mesh Heap)> White = new(() =>
     {

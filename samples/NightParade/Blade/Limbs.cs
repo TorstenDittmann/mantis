@@ -164,10 +164,10 @@ internal sealed class Limbs
         if (!float.IsNaN(Time) && Matrix4x4.Invert(at, out var back))
         {
             side.Sleeve.Follow(side.Bones, Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, back)), Time);
-            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, Cold, left ? 1 : 0))]) { Id = left ? "sleeve-left" : "sleeve-right", FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
+            scene.Batches.Add(new(side.Sleeve.Mesh, [new(at, new(Stained, Wet, Cold, left ? 1 : 0))]) { Id = Own + (left ? "sleeve-left" : "sleeve-right"), FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 });
         }
         var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, Cold, left ? 1 : 0))];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = Own + "arm-" + part, FirstPerson = near, Layers = _reads ? Layer : near ? 1 | Layer : 1 }); }
     }
 
     /// <summary>Both hands around two upright rods, such as the rolls of a scroll, given in the space of the eyes. No sword.</summary>
@@ -185,7 +185,12 @@ internal sealed class Limbs
         // Only the light one reads by falls on them, and not the lantern at the hip.
         _reads = true; Add(scene, _right, eyes, false, true); Add(scene, _left, Mirror * eyes, true, true); _reads = false;
     }
+    /// <summary>A name before those of its parts, for arms that are drawn beside those of the hunter.</summary>
+    public string Own = "";
     private bool _reads; private static readonly float[]?[] _rods = new float[2][];
+
+    /// <summary>One bare arm that belongs to nobody one sees: the palm, how it is turned, the shoulder, and the fingers, in a space where -Z is ahead of it.</summary>
+    public void Reaches(Scene scene, Vector3 at, Quaternion turn, Vector3 shoulder, float[] curl, in Matrix4x4 to) { curl.CopyTo(_right.Curl, 0); Bend(_right, at, turn, shoulder); Add(scene, _right, to, false, false); }
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
     public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Curls.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }

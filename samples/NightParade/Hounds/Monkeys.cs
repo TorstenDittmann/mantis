@@ -263,7 +263,7 @@ internal sealed class Monkeys
     {
         m.Turned(Indigo, default, [new(0, 0), new(.034f, .003f), new(.047f, .022f), new(.044f, .045f), new(.026f, .062f), new(.017f, .069f), new(.027f, .083f), new(.031f, .090f), new(.020f, .086f), new(0, .070f)], null, 22); fine.Lash(Red, new(0, .069f, 0), Vector3.UnitY, .018f, .0032f, 2); fine.Cord(Red, .0028f, new(.018f, .069f, 0), new(.040f, .055f, .010f), new(.052f, .020f, .016f));
     }, .15f);
-    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Set_.Ahead()) { } while (Purse.Ahead()) { } }; yield return () => _ = Made.Value; yield return () => _ = MacaqueLook.Model(1); yield return () => _ = MacaqueLook.Model(0); yield return () => _ = MacaqueLook.Model(2); }
     public static IEnumerable<Pillar> Solids() => [new(On(Throne.X, 0, Throne.Z), .52f, 1, Pillar.Post), new(On(Rock.X, 0, Rock.Z), .36f, .6f, Pillar.Post)];
