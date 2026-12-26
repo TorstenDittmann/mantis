@@ -72,7 +72,7 @@ internal sealed partial class Ape : Foe
     private readonly Mantis.Rendering.SkinPose?[] _poses = new Mantis.Rendering.SkinPose?[3];
 
     private readonly ProjectGame _game;
-    private readonly Nature _nature;
+    private readonly Nature _nature; internal Nature Kind => _nature;
     private readonly SeededRandom _random;
     private bool _through;
     private Vector3 _right, _left, _leapFrom, _leapTo, _perch;
