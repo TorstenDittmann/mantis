@@ -21,6 +21,8 @@ internal sealed class Thaw
     private static float Dice(long n, int what) => SeededNoise.At((int)(n % 100_000), what, 4407);
     private static bool On(ProjectGame w) => Year.At(w, Region.Shut) != Region.Shut;
     private static bool Day(ProjectGame w) => w.Hour is > 7.5f and < 18.5f;
+    /// <summary>Whether water falls from the eaves there now, for the ear.</summary>
+    internal static bool Drips(ProjectGame w) => Near(w.Hunter.Feet, 110) && On(w) && Day(w);
     private static bool Near(Vector3 at, float far) => Vector3.DistanceSquared(at, Yunomori.On(0, 0)) < far * far;
 
     /// <summary>One load: which roof, which side of it, how far along, and its first tick.</summary>

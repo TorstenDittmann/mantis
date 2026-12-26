@@ -144,7 +144,7 @@ internal static partial class Travellers
     }
     /// <summary>On the road Oyuki is dressed for it.</summary>
     private static string Body(string id) => id == "oyuki" ? "wayfarer" : id;
-    private static void One(Canvas canvas, ProjectGame? w, Walker a)
+    internal static void One(Canvas canvas, ProjectGame? w, Walker a)
     {
         string id = a.Way.Id; var feet = canvas.Between(a.Was, a.Feet); float off = Vector3.Distance(canvas.Eye, feet); if (off > 125) return; bool passes = off < 7 && Vector3.Dot(canvas.Eye - feet, a.Ahead) > -.3f; bool speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text; string? says = speaks ? a.Text : null; float since = w == null ? 0 : (w.Tick - a.Since) / 60f;
         Vector3? look = a.Looks || speaks || passes ? canvas.Eye : id == "sakubei" ? feet + a.Ahead * 30 + new Vector3(0, 3, 0) : id is "doan" or "ine" ? feet + a.Ahead * 2.2f + new Vector3(0, .1f, 0) : null; var does = a.Sits ? Work.None : id switch { "tazu" or "kinu" or "jiro" => Work.Straps, "matahachi" => Work.Shoulders, "ine" => Work.Beads, _ => Work.None }; bool sews = id == "kinu" && a.Beside > 0; Vector3 sleeve = default; if (sews) { does = Work.None; sleeve = canvas.Eye + Vector3.Normalize(Exact.Flat(feet - canvas.Eye)) * .24f - new Vector3(0, .42f, 0); look = sleeve; }

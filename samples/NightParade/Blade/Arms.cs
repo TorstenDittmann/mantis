@@ -88,8 +88,10 @@ internal static class Arms
                 c = Carry.Between(c, Carry.Upright(new(hilt, at - hilt, new(-.25f, -.35f, .90f))), lies); if (h.Inside) (Limbs.Goes, Limbs.Flesh) = (far + .05f, true);
             }
         }
+        // In the air the steel goes out to the side, and at an edge it lies flat on the rock beside the other hand.
+        if (h.Act == Act.Ready && Easing.Smooth(MathF.Max(float.Lerp(h.WindBefore, h.Wind, blend), Holds(h, blend))) is > 0 and var wind) c = Carry.Between(c, Carry.Upright(new(new Vector3(.40f, -.27f + .008f * MathF.Sin(time * 23), .40f), Vector3.Normalize(new Vector3(.62f, .16f + .02f * MathF.Sin(time * 17), .62f)), new(.3f, -.9f, .1f))), wind);
         Limbs.Off = float.Lerp(h.LooseBefore, h.Loose, blend);
-        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend) ?? Pass.Cold.Hand(game, blend, time);
+        float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend) ?? Wings(h, eye, right, up, front, blend, time) ?? Pass.Cold.Hand(game, blend, time);
         Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
@@ -130,6 +132,16 @@ internal static class Arms
         float comes = S(4, 16), pushes = S(Hunter.Flies + Hunter.Lies - 10, Hunter.Flies + Hunter.Lies + 4), goes = S(Hunter.Flies + Hunter.Lies + 14, Hunter.Flies + Hunter.Lies + Hunter.Rises), shakes = MathF.Sin(t * .9f) * .004f;
         var at = Vector3.Lerp(new(.17f + shakes, -.07f, -.46f), new(.30f, -.40f, -.36f), pushes); var turn = Quaternion.Slerp(Limbs.Facing(new(-.22f, .92f, -.30f), new(.15f, .30f, 1)), Limbs.Facing(new(-.25f, -.10f, -1), new(.1f, 1, -.1f)), pushes);
         return (at, turn, Curls.Of("open"), comes * (1 - goes));
+    }
+
+    private static float Holds(Hunter h, float blend) => h.Pulled(blend) is >= 0 and var t ? MathF.Min(1, t * 6) * Math.Clamp((1 - t) * 4, 0, 1) : 0;
+    /// <summary>The left hand in the leap: out to the side like the tip of a wing, and at an edge on the rock, until you stand on it.</summary>
+    private static (Vector3, Quaternion, float[], float)? Wings(Hunter h, Vector3 eye, Vector3 right, Vector3 up, Vector3 front, float blend, float time)
+    {
+        float wind = Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend)), holds = Holds(h, blend); if (wind <= .01f && holds <= .01f) return null;
+        var at = new Vector3(.40f, -.20f + .012f * MathF.Sin(time * 19), -.52f); var turn = Limbs.Facing(new(.62f, .16f, -.76f), new(.05f, 1, .20f));
+        if (holds > 0) { var d = h.Lip - front * .10f - eye; var on = new Vector3(Math.Clamp(-Vector3.Dot(d, right) + .13f, -.05f, .30f), Math.Clamp(Vector3.Dot(d, up) + .03f, -.42f, .22f), -Math.Clamp(Vector3.Dot(d, front), .34f, .56f)); at = Vector3.Lerp(at, on, holds); turn = Quaternion.Slerp(turn, Limbs.Facing(new(-.10f, .06f, -1), new(0, 1, .15f)), holds); }
+        return (at, turn, Curls.Of("open"), MathF.Max(wind, holds));
     }
 
     // The lantern hangs from a stick as long as a forearm. The left hand holds it low, and swings it like a rod when it throws.

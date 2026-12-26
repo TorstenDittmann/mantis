@@ -48,7 +48,7 @@ internal sealed class Satori : Foe
     public override bool Open => Mood is Hears.Startled or Hears.Struck or Hears.Bitten or Hears.Turned;
     public override bool Reachable => Hostile; public override bool Bitten => Mood == Hears.Bitten;
     public override Vector3 Head => Body[Head_].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f);
-    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} accidents {Accidents} evades {Evades} known {Known}{(Dark ? " dark" : "")}";
+    public override string ToString() => $"{Mood} {Ticks} health {Health:F0} accidents {Accidents} evades {Evades} known {Known}{(Dark ? " dark" : "")} at {Feet:0.0} wait {_wait} open {Open}";
     public void Go(Hears mood) { (Mood, Ticks, _hit) = (mood, 0, false); }
     public void Place(Vector3 at, Vector3 ahead) { Feet = Ground.On(at); Ahead = Unit(Flat(ahead)); Go(Hears.Listens); Stand(); Array.Copy(Body, Before, Body.Length); }
 
@@ -162,10 +162,15 @@ internal sealed class Satori : Foe
                 if (_slip > 0 && Ticks == _slip + 26) { Dark = true; Bamboo = null; Doused = _w.Tick; _w.Cue("blow", fire, 1.3f); _w.Cue("breath", fire, 1); _saidAt = -999; Says("“Now nothing cracks.”"); } if (_slip > 0 && Ticks > _slip + 60) { Rest(); _wait = 170; } break;
             case Hears.Kneels: face = far < 6; break;
         }
-        if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); if (speed > 0) Feet = Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .26f);
+        if (face && far > .2f) Ahead = Turn(Ahead, toward, .10f); 
+        // A slip can end between stems that let nobody out again. After four seconds on one spot it climbs over them.
+        if (Mood == Hears.Listens && far > 4) { if (Ticks % 240 == 0) { _over = Ticks > 0 && Far(_spot, Feet) < .6f; _spot = Feet; } } else _over = false;
+        if (_over) { way = toward; speed = 3; }
+        if (speed > 0) Feet = _over ? Ground.On(Feet + Scale(way, speed / 60)) : Ground.Walk(Feet, Scale(way, speed / 60 * (speed > 5 ? 1 : h.Snow.Slows(_w, Feet))), .26f);
         if (Hostile && far < .65f) Feet = Ground.Walk(Feet, Scale(far > .01f ? Scale(toward, -1) : Ahead, (.7f - far) * .5f), .26f);
         if (Mood == Hears.Listens && Far(old, Feet) < .002f && Ticks % 40 == 39) _side = -_side; Went = Far(old, Feet); Stand(); Shape();
     }
+    private bool _over; private Vector3 _spot;
     public float Went { get; private set; } public long Doused { get; private set; } = -9999;
 
     private void Rest() { Go(Hears.Listens); _wait = (Dark ? 90 : 130) + _dice.Next(0, 110); }

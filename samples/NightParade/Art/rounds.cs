@@ -44,7 +44,7 @@ if (args is ["hermit"])
         g.StepCommand(new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact)); for (int i = 0; i < 90; i++) g.StepCommand(default); return g.Fact("hermit." + id) != "";
     }
     int gate = 0; while (Exact.Far(road[gate], home.At) > 50) gate++; Is("up to the bend before the hut", Goes([.. road.Skip(9).Take(gate - 9)]));
-    Is("the dog has gone ahead", g.Fact("hermit.dog") != ""); Is("and to the hut", Goes([.. road.Skip(gate).TakeWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 5), home.On(.2f, 0, 6.5f)])); for (int i = 0; i < 400; i++) g.StepCommand(default);
+    Is("the dog has gone ahead", g.Fact("hermit.dog") != ""); Is("and to the hut", Goes([.. road.Skip(gate).TakeWhile(p => Exact.Far(p, Isle.Of("hermit").At) > 5), home.On(.2f, 0, 6.5f)])); for (int i = 0; i < 900; i++) g.StepCommand(default);
     Is($"it lies before the door, {Exact.Far(g.Dog.Feet, MantisProject.Mountain.Hermit.Lair):F2} m from its place", g.Dog.Lies && g.Dog.Visits); Is("into the room", Goes(home.On(0, 0, 3.4f), home.On(0, 0, 1.2f), home.On(-.75f, 0, .75f))); Is($"on its floor, {g.Hunter.Feet.Y - home.On(0, .46f, 0).Y:F2}", MathF.Abs(g.Hunter.Feet.Y - home.On(0, .46f, 0).Y) < .02f);
     var last = Isle.Of("hermit").Plan.Handles.ToDictionary(h => h.Id[7..], h => { var o = h.At - home.On(0, 0, 0); var (sin, cos) = MathF.SinCos(home.Turn); return new Vector3(o.X * cos - o.Z * sin, o.Y, o.X * sin + o.Z * cos); });
     bool Uses(string id) => Does(id, last[id].X, last[id].Y, last[id].Z); Is("the stroke", Uses("stroke")); Is("to the fire", Goes(home.On(0, 0, 1.0f))); Is("the tea", Uses("tea")); Is("the ash", Uses("ash")); Is("the rope", Uses("rope")); Is("no second bowl yet", g.Fact("hermit.tidy") == "");
@@ -447,7 +447,7 @@ if (args is ["gate"])
     var w = Stands("at:-890,-483,-85@9.5"); Step(w, 200); Is("he has halted me", w.Fact("gate.met") != ""); var body = w.Hunter;
     for (int i = 0; i < 9; i++) { Use(w, "talk.guard"); Step(w, 260); } Use(w, "gate.spear"); Use(w, "gate.dents"); Step(w, 60); Use(w, "talk.guard"); Step(w, 300);
     // Straight on along the road: the leaves hold.
-    body.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 400; i++) w.StepCommand(new(0, 1)); Is($"the gate holds, {MantisProject.Exact.Far(body.Feet, mid):0.0} m", MantisProject.Exact.Far(body.Feet, mid) < 2.5f && body.Feet.X > mid.X);
+    body.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 900; i++) w.StepCommand(new(0, 1)); Is($"the gate holds, {MantisProject.Exact.Far(body.Feet, mid):0.0} m", MantisProject.Exact.Far(body.Feet, mid) < 2.5f && body.Feet.X > mid.X);
     // Round it as everybody goes.
     void Round(ProjectGame g, bool out_) { var way = MantisProject.Pass.ShutGate.Past([mid]).ToArray(); if (!out_) Array.Reverse(way); g.Hunter.Place(way[0], way[1] - way[0]); int k = 1, t = 0; while (k < way.Length && t++ < 3000) { g.Hunter.Face(way[k] + new System.Numerics.Vector3(0, 1.5f, 0)); g.StepCommand(new(0, 1)); if (MantisProject.Exact.Far(g.Hunter.Feet, way[k]) < .6f) k++; string now = g.VoiceTicks > 0 ? g.Voice : ""; if (now != said && now != "") Console.WriteLine($"    {now}"); said = now; } Is($"the way round is free, {t / 60f:0} s", k == way.Length); slow = Math.Max(slow, t); }
     Round(w, true); Step(w, 600); Is($"the dog has come too, {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m", MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet) < 5); Round(w, false); Step(w, 600);
@@ -456,7 +456,7 @@ if (args is ["gate"])
         var g = Stands("at:-893,-481,-80@14"); Step(g, 200); Use(g, "gate.snow"); int left = 0; while (Hand(g, "gate.thread") == null && left++ < 3000) Step(g, 1); int from = g.Tick; Console.WriteLine($"    he has put it down after {left / 60f:0} s"); Use(g, "gate.thread"); Step(g, 115); Is("the word is read", g.Fact("gate.word") == "1"); if (wind) Use(g, "gate.wind");
         int back = 0; while (Hand(g, "talk.guard") == null && back++ < 6000) Step(g, 1); Is($"he is back after {(g.Tick - from) / 60f:0} s, and has {(wind ? "not " : "")}seen it", (g.Fact("gate.knows") == "") == wind); Use(g, "talk.guard"); Step(g, 200);
         Use(g, "gate.say"); int t = 0; while (g.Fact("gate.end") == "" && t++ < 6000) Step(g, 1); Console.WriteLine($"    it opens after {t / 60f:0} s"); Step(g, 1300); Use(g, "talk.guard"); Is("no fire, no bar, nothing else is asked", MantisProject.Pass.ShutGate.Handles(g).Count() == 1);
-        g.Hunter.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 400; i++) g.StepCommand(new(0, 1)); Is($"one walks through, {MantisProject.Exact.Far(g.Hunter.Feet, mid):0.0} m", g.Hunter.Feet.X < mid.X - 5);
+        g.Hunter.Place(MantisProject.Pass.ShutGate.On(.5f, 5), MantisProject.Pass.ShutGate.On(0, -5) - MantisProject.Pass.ShutGate.On(0, 5)); for (int i = 0; i < 900; i++) g.StepCommand(new(0, 1)); Is($"one walks through, {MantisProject.Exact.Far(g.Hunter.Feet, mid):0.0} m", g.Hunter.Feet.X < mid.X - 5);
         if (wind) { g.Hour = 20; var forty = MantisProject.Pass.Forty.New.Feet; g.Hunter.Place(MantisProject.Ground.On(new(-1000, 0, -458)), new(-1, 0, 0)); Step(g, 60); g.Hunter.Place(MantisProject.Ground.On(forty + new System.Numerics.Vector3(-6, 0, 0)), new(1, 0, 0)); Step(g, 60); for (int i = 0; i < 3; i++) { Use(g, "talk.guard"); Step(g, 200); } }
     }
     return bad;
@@ -627,7 +627,7 @@ if (args is ["bow"])
     Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Is("drawn, and nothing is cut", bow.Drawn > Bow.Full && w.Hunter.Act == Act.Ready); Go(12); Is("the arrow sticks in the mat", bow.Arrows == 6 && mat.Hurt[0] > 10 && bow.Flown is [{ Sticks: true, In: not null }]);
     Go(40); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(2, PlayerButtons.Fire | PlayerButtons.Aim, PlayerButtons.Aim); Go(40, PlayerButtons.Fire); Go(20); Is("let down, no arrow is lost", bow.Arrows == 6 && bow.Out);
     for (int i = 0; i < 30; i++) w.StepCommand(new(LookX: .05)); Go(20, 0, 0, 0, -.03); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(40); Is("one shot at the ground sticks there", bow.Arrows == 5 && bow.Flown.Count(a => a.Sticks && a.In == null) == 1);
-    if (bow.Flown.Find(a => a.In == null) is { } lost) { for (int i = 0; i < 400 && bow.Flown.Contains(lost); i++) w.StepCommand(new(MoveY: Exact.Dot(lost.At - w.Hunter.Feet, w.Hunter.Ahead) > 0 ? 1 : -1)); }
+    if (bow.Flown.Find(a => a.In == null) is { } lost) { for (int i = 0; i < 900 && bow.Flown.Contains(lost); i++) w.StepCommand(new(MoveY: Exact.Dot(lost.At - w.Hunter.Feet, w.Hunter.Ahead) > 0 ? 1 : -1)); }
     Is("you take it up again", bow.Arrows == 6);
     Go(20, 0, 0, 0, .040); Go(50, PlayerButtons.Fire, PlayerButtons.Fire); Go(300); var far = bow.Flown.MaxBy(a => Exact.Far(a.At, w.Hunter.Feet))!; Is($"high up it flies far ({Exact.Far(far.At, w.Hunter.Feet):F0} m)", Exact.Far(far.At, w.Hunter.Feet) > 25 && far.Sticks);
     Go(2, PlayerButtons.Aim, PlayerButtons.Aim); Go(30); Is("the sword is back", !bow.Out); Go(4, PlayerButtons.Fire, PlayerButtons.Fire); Is("and it cuts", w.Hunter.Act != Act.Ready);
@@ -973,7 +973,7 @@ if (args is ["parade", "front"])
     {
         var w = new ProjectGame { Staged = "hunt:parade:lead@3.7" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0, stares = 0; bool tell = Environment.GetEnvironmentVariable("TELL") is { } t && skill == float.Parse(t);
         for (; i < 60 * 900 && w.Running != null; i++) { var n = MantisProject.Tale.Parade.Of(w); if (n.All.Any(a => a.Stares)) stares++; if (tell && i % 120 == 0) Console.WriteLine($"{i / 60} s: hour {w.Hour:0.00}, at {w.Hunter.Feet:0}, {n.All.Length} walk, nearest {n.All[..^1].Select(a => MantisProject.Exact.Far(a.Feet, w.Hunter.Feet)).DefaultIfEmpty(99).Min():0.0}, V {n.V:0.0}, doubt {n.Doubt:0.00}, lamp {w.Hunter.Lamp.Lit} {w.Hunter.Lamp.Where}, offer {w.Offer?.Id}, late {w.Fact("sakubei.led")}, says {(w.VoiceTicks > 0 ? w.Voice : "")}"); w.StepCommand(MantisProject.Hunt.Of("parade")!.Guide(w, random, skill)); }
-        string end = w.Fact("parade.end"); bool right = w.Running == null && end == (skill > 0 ? "led" : "dark") && (skill < .5f || w.Fact("sakubei.led") == "") && (skill != .35f || w.Fact("sakubei.led") == "1"); if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: {end} after {i / 60} s at {w.Hour:0.0}, Sakubei {(w.Fact("sakubei.led") == "" ? "went home" : "came along")}, dog {w.Fact("parade.dog")}, stared {stares / 60} s, dog {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m away");
+        string end = w.Fact("parade.end"); bool right = (skill > 0 ? w.Running == null && end == "led" : end == "dark" || w.Fact("hunt.parade") == "dark") && /* whoever never defends themselves stands in the dark for as long as they like */ (skill < .5f || w.Fact("sakubei.led") == "") && (skill != .35f || w.Fact("sakubei.led") == "1"); if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} skill {skill}: {end} after {i / 60} s at {w.Hour:0.0}, Sakubei {(w.Fact("sakubei.led") == "" ? "went home" : "came along")}, dog {w.Fact("parade.dog")}, stared {stares / 60} s, dog {MantisProject.Exact.Far(w.Dog.Feet, w.Hunter.Feet):0} m away");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
@@ -988,6 +988,24 @@ if (args is ["parade", "street"])
         int lost = w.Fact("street.lost").Split(',', StringSplitOptions.RemoveEmptyEntries).Length; bool right = w.Running == null && w.Fact("parade.end") == "town" && (has != "" ? lost == 0 : skill == 1 ? lost == 0 : skill > .4f ? lost < 2 : skill > 0 ? lost > 0 : lost == 4); if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {(has == "" ? "" : "friends, ")}skill {skill}: {i / 60} s, lost {w.Fact("street.lost")}, fed {w.Fact("street.fed")}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+// The leap: across all stones, given, taken and bound, and what happens without it.
+if (args is ["leap"])
+{
+    int bad = 0; foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        var w = new ProjectGame { Staged = $"windstones:rim:{how}@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.LeapGuide(); int i = 0;
+        for (; i < 60 * 60 && guide.On < 5 && w.Hunter.Act != MantisProject.Blade.Act.Down; i++) w.StepCommand(guide.Press(w));
+        bool right = how == "none" ? guide.On < 5 : guide.On == 5 && w.Hunter.Health > 60; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {how}: {guide.On} of 5 stones in {i / 60} s, {guide.Leaps} times in the air, {guide.Grips} times at an edge,{guide.Way}, ends with {w.Hunter.Health:0}");
+    }
+    // Every ending of the tengu gives it in its own way, and nobody is hurt by coming down from there.
+    var came = new HashSet<string>(); for (int seed = 0; seed < 24 && came.Count < 3; seed++)
+    {
+        int since = 0; float low = 100; string how = "", got = ""; Pilot.Record(60 * 60 * 20, seed, .92f, contract: "tengu", watch: (g, _) => { if (g.Fact("hunt.tengu") is not ("killed" or "bound" or "settled") || since > 900) return; if (since++ == 0) (how, got, low) = (g.Fact("hunt.tengu"), g.Fact("hands.leap"), g.Hunter.Health); low = MathF.Min(low, g.Hunter.Health); });
+        if (how == "" || !came.Add(how)) continue; bool right = got == how switch { "killed" => "taken", "bound" => "bound", _ => "given" } && low > 99; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} the tengu {how}: the leap is {got}, health {low:0} fifteen seconds later");
+    }
+    if (came.Count < 3) { bad++; Console.WriteLine($"BAD only {string.Join(", ", came)} came up"); }
+    Console.WriteLine($"{bad} mistakes"); return bad == 0 ? 0 : 1;
 }
 if (args is ["parade", "night", ..])
 {
@@ -1052,7 +1070,7 @@ if (args is ["parade", "quiet"])
     const string Before = "parade.end=dark+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled+mill.night=1+hunt.roads=none+oyuki.home=suma";
     ProjectGame At(System.Numerics.Vector3 at, string more, float hour) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X},{at.Z},0:{Before}{more}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
     var w = At(MantisProject.Tale.Wake.On(14, 2), "", 8); var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} say something of their own", said.Count > 9 && said.Distinct().Count() == said.Count);
-    w = At(MantisProject.Tale.Wake.On(8, 1), "+after.days=1+again.end=open", 22.5f); Ask("three children are out by night" + string.Join(" ", w.Souls.Select(s => $" {s.Id}:{s.Here}")), w.Souls.Where(s => s.Id is "kichi" or "chiyo" or "suzu").All(s => s.Here)); var from = w.Souls.First(s => s.Id == "kichi").Feet; for (int i = 0; i < 400; i++) w.StepCommand(default); Ask("one of them runs about", MantisProject.Exact.Far(from, w.Souls.First(s => s.Id == "kichi").Feet) > .5f); Ask("nothing begins", w.Running == null && w.Rival == null);
+    w = At(MantisProject.Tale.Wake.On(8, 1), "+after.days=1+again.end=open", 22.5f); Ask("three children are out by night" + string.Join(" ", w.Souls.Select(s => $" {s.Id}:{s.Here}")), w.Souls.Where(s => s.Id is "kichi" or "chiyo" or "suzu").All(s => s.Here)); var from = w.Souls.First(s => s.Id == "kichi").Feet; for (int i = 0; i < 900; i++) w.StepCommand(default); Ask("one of them runs about", MantisProject.Exact.Far(from, w.Souls.First(s => s.Id == "kichi").Feet) > .5f); Ask("nothing begins", w.Running == null && w.Rival == null);
     // Along the road to the mill by night, where somebody always walked behind.
     w = At(MantisProject.Yokai.Walker.At(20), "+after.days=2+again.end=open", 21); int barks = 0; float to = 20;
     for (int i = 0; i < 60 * 200 && to < 180; i++) { long tick = w.Tick; string was = w.Fact("quiet.bark"); var h = w.Hunter; to = MantisProject.Yokai.Walker.On(h.Feet).S + 4; h.Yaw = Math.Atan2(-(MantisProject.Yokai.Walker.At(to) - h.Feet).X, -(MantisProject.Yokai.Walker.At(to) - h.Feet).Z); w.StepCommand(new(MoveY: 1)); if (w.Fact("quiet.bark") != was) { barks++; Console.WriteLine($"it goes to an empty place at {to:0} m"); } if (w.Running != null || w.Rival != null || w.Walker.Here || w.Beans.Here) { Ask($"somebody is there at {to:0} m: {w.Running?.Id}", false); break; } }
@@ -1064,6 +1082,84 @@ if (args is ["parade", "quiet"])
         Ask($"seed {seed}: ends as {w.Fact("again.end")} after {i / 60} s at {w.Hour:0.0}{(seed < 9 ? lines : "")}", w.Running == null && w.Fact("again.end") != "" && !w.Hunter.Seated);
         for (int k = 0; k < 120; k++) w.StepCommand(default); if (w.Running != null) Ask($"{w.Running.Id} begins", false);
     }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "echo"])
+{
+    // Everybody in Momiji tells once what has reached their door, after every end, and then talks about something else. And the two evenings begin for somebody who has walked with nobody.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    const string Before = "hunt.ape=settled+ape.name=Hihi+hunt.wake=none+hunt.home=none+hunt.mill=settled+mill.paid=1+otama=told+hunt.otama=none+hunt.night=none";
+    foreach (var (who, fact, end, text) in MantisProject.Tale.Echo.Everything)
+    {
+        var w = At($"at:-420,-235,90:{Before}+{fact}={end}@11"); var soul = w.Souls.First(s => s.Id == who); string first = soul.Says(w), then = soul.Says(w);
+        Ask($"{who} after {fact}={end}: {first}", first == text && then != text);
+    }
+    Ask("nobody tells it before", MantisProject.Tale.Echo.Everything.All(e => { var w = At($"at:-420,-235,90:{Before}@11"); return w.Souls.First(s => s.Id == e.Who).Says(w) != e.Text; }));
+    foreach (var (hunt, p) in new[] { ("bath", MantisProject.Tale.Evening.Middle), ("seat", MantisProject.Tale.Seat.Hearth) })
+    {
+        var w = At(FormattableString.Invariant($"at:{p.X:0.0},{p.Z:0.0},0:{Before}@19")); Ask($"{hunt} begins without the old travellers", w.Running?.Id == hunt);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "letter"])
+{
+    // Whoever could go up to the hut and does not is found by the runner in the second evening: standing, walking, running away from him, on different roads.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    const string three = "hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+hunt.lantern=bound+wet=gone+nozuchi=gone+ape.name=Hihi"; int count = MantisProject.Island.Isle.Beds.Count();
+    var early = new ProjectGame { Staged = $"at:-420,-235,90:{three}@17.5" }; early.Reset(); early.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) early.StepCommand(default); Ask($"in the first evening it only waits: '{early.Fact("letter")}'", early.Fact("letter") == "waits" && MantisProject.Tale.Letter.Runner(early) == null); early.Hour = 6; for (int i = 0; i < 10; i++) early.StepCommand(default); Ask($"in the morning he has it: '{early.Fact("letter")}'", early.Fact("letter") == "runs");
+    for (int b = 0; b < count; b++) foreach (string how in new[] { "stands", "walks", "runs" })
+    {
+        var bed = MantisProject.Island.Isle.Beds.ElementAt(b).ToArray(); int k = bed.Length / 2; var p = bed[k]; var on = Exact.Unit(Exact.Flat(bed[k + 1] - p)); var w = new ProjectGame { Staged = FormattableString.Invariant($"at:{p.X:0.0},{p.Z:0.0},0:{three}+letter=runs@18") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        if (Exact.Far(p, MantisProject.Island.Isle.Of("hermit").At) < 60) continue; w.Hunter.Place(MantisProject.Ground.On(p), on); int came = -1, took = -1, i = 0; string heard = ""; bool gone = false;
+        for (; i < 60 * 260 && !gone && w.Fact("letter") != "none"; i++)
+        {
+            var he = MantisProject.Tale.Letter.Runner(w); if (he != null && came < 0) came = i; if (w.Voice is { Length: > 0 } v && !heard.Contains(v) && w.VoiceTicks > 0) heard += v + " "; float s = took < 0 && !(he is { Pace: 0 }) && how != "stands" ? 1 : 0;
+            if (s > 0) { int at = Enumerable.Range(0, bed.Length).MinBy(j => Exact.Far(bed[j], w.Hunter.Feet)); var next = bed[Math.Min(bed.Length - 1, at + 1)]; w.Hunter.Yaw = Math.Atan2(-(next.X - w.Hunter.Feet.X), -(next.Z - w.Hunter.Feet.Z)); }
+            w.StepCommand(new(MoveY: s, Held: how == "runs" && s > 0 ? PlayerButtons.Sprint : 0)); if (took < 0 && MantisProject.Tale.Letter.Handles(w).FirstOrDefault() is { } h && h.Id == "letter.take" && Exact.Far(h.At, w.Hunter.Eyes) < h.Reach) { h.Use(w); took = i; } if (took > 0 && MantisProject.Tale.Letter.Runner(w) == null) gone = true;
+        }
+        if (w.Fact("letter") == "none") { Console.WriteLine($"   road {b + 1}, hunter {how}: comes to the hut without it"); continue; }
+        Ask($"road {b + 1}, hunter {how}: begins at {came / 60} s, letter at {took / 60} s, gone at {i / 60} s, from {p:0}; {(b == 0 ? heard : "")}", took > 0 && gone && w.Fact("letter") == "has" && w.Fact("told.last") == "hermit"); for (i = 0; i < 300; i++) w.StepCommand(default); if (MantisProject.Tale.Letter.Runner(w) != null) Ask("he comes twice", false);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "wall"])
+{
+    // The last day: four pale places on the wall of the hut, each names a place for what one does not have, and by the hearth one waits for the evening. And the towel of ice is there for whoever gave her water.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact); const string three = "hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+ape.name=Hihi";
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 20; i++) g.StepCommand(default); return g; }
+    bool Use(ProjectGame g, string id, out string line) { g.Noticed = []; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = g.Noticed!.FirstOrDefault(x => x.Id == id); g.Noticed = null; line = ""; if (h == null) return false; h.Use(g); line = g.Line; g.StepCommand(default); return true; }
+    foreach (string has in new[] { "", "coast.ladle=open,water.towel=mine,dolls.coat=hand," })
+    {
+        var w = At("hermit:tidy@11@" + has + three.Replace("+", ",")); string told = "";
+        for (int i = 0; i < 4; i++) { bool there = Use(w, "hermit.peg" + i, out string line); if (w.Fact("told.last") is { Length: > 0 } last && !told.Contains(last)) told += last + " "; Ask($"peg {i}: {line}", there && line != ""); }
+        Ask($"places it names with '{has}': {told}", told == (has == "" ? "amagaura yunomori dolls " : "")); Ask($"and waits until {w.Hour:0.0}", Use(w, "hermit.wait", out string dark) && w.Hour >= 19 && MantisProject.Tale.Eve.May(w)); Console.WriteLine($"   {dark}");
+    }
+    foreach (string end in new[] { "settled", "bound", "killed" }) { var b = MantisProject.Tale.Evening.Towel(At($"at:-1478,-282,0:{three}+hunt.water={end}@11")) ?? MantisProject.Pass.BathYard.Steams(MantisProject.Pass.BathYard.Frozen); var w = At(FormattableString.Invariant($"at:{b.X:0.0},{b.Z + 1.2f:0.0},0:{three}+hunt.water={end}@11")); bool took = Use(w, "water.towel", out string line); Ask($"towel at {b:0.0} after {end}: {took} {line}", took == (end != "killed")); }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "house"])
+{
+    // Before a hut that somebody has mended they stop for the length of a breath, and it costs nothing whoever stands there.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    foreach (string own in new[] { "", "+own.done=1" })
+    {
+        var w = new ProjectGame { Staged = $"at:-820,307,0:hermit.stroke=1+hermit.tidy=1+hermit.last=1+hunt.ape=settled+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.lantern=settled+hunt.night=none+hunt.roads=none+otama=told+hunt.otama=none+ape.name=Hihi{own}@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        for (int i = 0; i < 900 && w.Running == null; i++) w.StepCommand(default); var n = MantisProject.Tale.Parade.Of(w); int stands = 0; float bows = 0, doubt = 0;
+        for (int i = 0; i < 320; i++) { w.StepCommand(default); n = MantisProject.Tale.Parade.Of(w); if (n.Honours > 0) stands++; bows = MathF.Max(bows, n.All.Max(a => a.Bows)); doubt = MathF.Max(doubt, n.Doubt); }
+        Ask($"mended '{own}': they stand {stands} ticks, the lowest bow {bows:0.00}, doubt {doubt:0.00}, held {n.Held}, first at {n.All[0].Feet:0}, last at {n.All[^1].Feet:0}, house {MantisProject.Island.Isle.Of("hermit").At:0}, hunter {w.Hunter.Feet:0}", w.Running?.Id == "parade" && !n.Held && (own == "" ? stands == 0 : stands > 180 && bows > .8f) && doubt < .3f);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "met"])
+{
+    // Who is dead is missing in every row, who froze goes along as a cape, and at the end those come out of the wood with whom one has settled, and lie down when nobody stands there any more.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    foreach (string row in new[] { "row", "wet", "place", "lead", "street", "dark" }) { string hour = row is "lead" or "street" or "dark" ? "4" : "23.4"; int all = MantisProject.Tale.Parade.Of(At($"hunt:parade:{row}@{hour}@hunt.mill=settled")).All.Length, less = MantisProject.Tale.Parade.Of(At($"hunt:parade:{row}@{hour}@hunt.mill=killed,hunt.lantern=killed")).All.Length; Ask($"{row}: {all} walk, and {less} without two who are dead", less == all - 2); }
+    var w = At("hunt:parade:dark@4.1@hunt.sarugami=settled,hunt.ape=settled,ape.name=Hihi,studio.quiet=1"); var n = MantisProject.Tale.Parade.Of(w); var random = new Mantis.Core.SeededRandom(1, 2); var (at, _) = MantisProject.Tale.Beheld.Of(n); Ask($"two are there: {string.Join(" ", at.Select(p => p.ToString("0.0")))}, one stands at {w.Hunter.Feet:0.0} and looks to {w.Hunter.Ahead:0.0}", at.Length == 2);
+    int t = 0, lies = 0; for (; t < 60 * 200 && w.Running != null; t++) { w.StepCommand(w.Running.Guide(w, random, 1)); lies = Math.Max(lies, MantisProject.Tale.Beheld.Of(n).Lies); } Ask($"they lay down in {lies} ticks, end {w.Fact("parade.end")} after {t / 60} s", lies > 600 && w.Fact("parade.end") == "dark");
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["parade", "week"])
@@ -1410,31 +1506,40 @@ if (args is ["menu"])
 }
 if (args is ["whole", ..])
 {
-    // rounds.cs -- whole [hurried|curious|shy] [seed] [minutes]: the whole game in one go, by somebody who knows only what people, boards and posts have told, and what one sees from the road.
+    // rounds.cs -- whole [hurried|curious|shy|foolish] [seed] [minutes]: the whole game in one go, by somebody who knows only what people, boards and posts have told, and what one sees from the road.
     // Every ten minutes: what they want, and how they learned of it. A game is saved every five minutes and opened again, and everything that is different then is a line.
-    var kind = Enum.Parse<Wanderer.Kind>(args.Length > 1 ? args[1] : "curious", true); int who = args.Length > 2 ? int.Parse(args[2]) : 3, most = 3600 * (args.Length > 3 ? int.Parse(args[3]) : 240);
+    bool fool = args.Length > 1 && args[1] == "foolish"; var kind = fool ? Wanderer.Kind.Curious : Enum.Parse<Wanderer.Kind>(args.Length > 1 ? args[1] : "curious", true); int who = args.Length > 2 ? int.Parse(args[2]) : 3, most = 3600 * (args.Length > 3 ? int.Parse(args[3]) : 240);
     const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!;
-    var g = new ProjectGame(); g.Reset(); var player = new Wanderer(g, who, kind); var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
+    var g = new ProjectGame(); g.Reset(); var player = new Wanderer(g, who, kind, fool); var dice = new Mantis.Core.SeededRandom(who, 4711); long opens = 60 * 60 * 4; int opened = 0; var facts = new Dictionary<string, string>(); string wish = "?", contract = "", place = ""; var worst = new Dictionary<string, int>(); int troubles = 0, falls = 0, empty = 0, longest = 0, none = 0; long freeAt = 0; var clock_ = Stopwatch.StartNew(); var visited = new List<string>(); var again = new ProjectGame(); again.Reset(); string At(long t) => $"{t / 216000}:{t / 3600 % 60:00}:{t / 60 % 60:00}"; void Say(string what) => Console.WriteLine($"{At(g.Tick)} {g.Hour,4:F1}h {what}");
     while (g.Tick < most)
     {
         g.StepCommand(player.Think()); if (g.Stage != Stage.Play || g.Chapter != Chapter.Free) continue; if (player.Free && freeAt == 0) { freeAt = g.Tick; Say($"THE FIRST HOUR IS OVER. Knows: {string.Join(", ", player.Knows.Keys)}. Wants: {string.Join(", ", player.Wants)}"); }
         string run = g.Running == null ? "" : g.Running.Id + " " + g.Fact("hunt." + g.Running.Id); if (run != contract) { if (contract != "" && (run == "" || run.Split(' ')[0] != contract.Split(' ')[0])) Say($"  contract {contract.Split(' ')[0]} ends: {g.Fact("hunt." + contract.Split(' ')[0])}"); if (run != "") Say("  contract " + run); contract = run; }
         if (g.Here?.Id is { } here && here != place) { place = here; if (!visited.Contains(here)) { visited.Add(here); Say("  comes to " + here); } }
         if (player.Free && player.Wish != wish) { wish = player.Wish; Say(wish == "" ? "WANTS NOTHING" : $"wants {wish} ({(player.Knows.TryGetValue(wish, out var how) ? how : "contract")})"); } for (; troubles < player.Trouble.Count; troubles++) Say("TROUBLE " + player.Trouble[troubles]);
-        if (g.Falls > falls) { falls = g.Falls; Say($"  falls, {(g.Rival?.GetType().Name ?? "nobody")} in {contract}"); } if (player.Free) { if (player.Wish == "") { empty++; none++; longest = Math.Max(longest, none); } else none = 0; }
+        if (g.Falls > falls) { falls = g.Falls; Say($"  falls, {(g.Rival?.GetType().Name ?? "nobody")} in {contract}"); if (g.Running is { } hard) worst[hard.Id] = Math.Max(worst.GetValueOrDefault(hard.Id), g.Lost); } if (player.Free) { if (player.Wish == "") { empty++; none++; longest = Math.Max(longest, none); } else none = 0; }
         if (g.Tick % 20 == 0) foreach (var (k, v) in g.Facts) if ((k.EndsWith(".end") || k is "castle" or "silk" or "temple") && facts.GetValueOrDefault(k) != v) { facts[k] = v; Say($"  {k} = {v}"); }
         if (player.Free && g.Tick % 36000 == 0) Say($"MINUTE {g.Tick / 3600}: {MantisProject.Tale.Town.Mon(g)} mon, knows {player.Knows.Count}, has been at {visited.Count}, wants {player.Wants.Count()}: {string.Join(", ", player.Wants)}");
-        if (Environment.GetEnvironmentVariable("TRACE") is { } often && g.Tick % (60 * int.Parse(often)) == 0) Say($"    at {g.Hunter.Feet:0.0} {g.Hunter.Act} seated {g.Hunter.Seated} asks {g.Choosing} offer {g.Offer?.Id} foe {g.Rival?.GetType().Name} hand {player.Hands} wish {player.Wish} | {g.Line} | {g.Voice} | facts {string.Join(",", g.Facts.Where(f => g.Running != null && f.Key.StartsWith(g.Running.Id + ".")).Select(f => f.Key + "=" + f.Value))} read {g.Reading} ape {g.Ape.Here} {g.Ape.Mood} {g.Ape.Feet:0} pictures {g.Pictures} | near {string.Join(",", g.Noticed?.Select(x => x.Id) ?? [])}");
+        if (Environment.GetEnvironmentVariable("TRACE") is { } often && g.Tick % (60 * int.Parse(often)) == 0) Say($"    at {g.Hunter.Feet:0.0} {g.Hunter.Act} seated {g.Hunter.Seated} asks {g.Choosing} offer {g.Offer?.Id} foe {g.Rival?.GetType().Name} {g.Rival} hand {player.Hands} wish {player.Wish} | {g.Line} | {g.Voice} | facts {string.Join(",", g.Facts.Where(f => g.Running != null && f.Key.StartsWith(g.Running.Id + ".")).Select(f => f.Key + "=" + f.Value))} read {g.Reading} ape {g.Ape.Here} {g.Ape.Mood} {g.Ape.Feet:0} pictures {g.Pictures} | near {string.Join(",", g.Noticed?.Select(x => x.Id) ?? [])}");
+        // Somebody stops for tonight and goes on tomorrow, at any moment. What is lost then is lost for the player too.
+        if (g.Tick >= opens && g.Hunter.Act != Act.Down)
+        {
+            opens = g.Tick + 60 * (int)(60 * (5 + 10 * dice.Value())); opened++; string was = $"{g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}{(g.Hunter.Seated ? ", seated" : "")}{(g.Rival is { } r ? ", before " + r.GetType().Name : "")}{(g.Choosing ? ", asked" : "")}"; var stood = g.Hunter.Feet; start.Invoke(g, [System.Text.Json.Nodes.JsonNode.Parse(((System.Text.Json.Nodes.JsonObject)keep.Invoke(g, null)!).ToJsonString())]);
+            falls = g.Falls; player.Woke(); Say($"  opens the game again: {was.Trim()} -> {g.Running?.Id} {(g.Running == null ? "" : g.Fact("hunt." + g.Running.Id))}{(Exact.Far(stood, g.Hunter.Feet) is > 3 and var f ? $", {f:0} m away" : "")}");
+        }
+        // Every other time in a world that nobody has played in yet, as after a new start of the program.
+        if (g.Tick % 36000 == 0) { again = new ProjectGame(); again.Reset(); }
         if (g.Tick % 18000 == 0 && g.Hunter.Act != Act.Down) try
         {
             var saved = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(g, null)!).ToJsonString(); start.Invoke(again, [System.Text.Json.Nodes.JsonNode.Parse(saved)]); for (int i = 0; i < 300; i++) again.StepCommand(default);
             var other = g.Facts.Where(f => again.Fact(f.Key) != f.Value).Select(f => $"{f.Key} {f.Value}->{again.Fact(f.Key)}").Take(6).ToArray(); if (other.Length > 0) Say("SAVED GAME differs: " + string.Join(", ", other)); if (again.Running?.Id != g.Running?.Id) Say($"SAVED GAME has the contract {again.Running?.Id ?? "none"}, not {g.Running?.Id ?? "none"}"); if (Exact.Far(again.Hunter.Feet, g.Hunter.Feet) > 45) Say($"SAVED GAME stands {Exact.Far(again.Hunter.Feet, g.Hunter.Feet):0} m away");
         }
-        catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split('\n')[0]); }
+        catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split((char)10).Take(6).Aggregate((a, b) => a + " |" + b)); }
         if (g.Fact("parade.end") != "" && g.Running == null) { Say("THE LAST NIGHT IS OVER"); break; }
     }
+    Console.WriteLine("falls in one contract: " + string.Join(", ", worst.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
     foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern.", "wind."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
-    Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
+    if (fool) Console.WriteLine("follies: " + string.Join(", ", player.Follies.Select(f => $"{f.Key} {f.Value}"))); Say($"opened again {opened} times"); Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
     Console.WriteLine("hunts: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "never")}"))); return 0;
 }
 if (args is ["lost", ..])

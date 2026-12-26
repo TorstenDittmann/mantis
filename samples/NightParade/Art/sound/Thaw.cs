@@ -32,5 +32,21 @@ static class Thaw
             double[] starts = [0, 9.7, 20.9, 31.2]; for (int i = 0; i < 4; i++) { var y = (double[])near.Clone(); if (i % 2 == 1) y = y.Speed(.93); x.Mix(y.Fade(1.2, 1.2), starts[i], .55 - .12 * (i % 3)); }
             x.Mix(far, 0, .22); return new Stereo(x, (double[])x.Clone()).Weave(3).L;
         }, -21, 3);
+        // A roof lets go of its snow: first a crack along the ridge, then all of it grinds down over the shingles, faster and faster.
+        book.Takes("roof_slides", 3, (k, d) =>
+        {
+            var y = Dsp.New(2.3).Mix(T(94350, .33, .25).Speed(.55).High(80).Low(2600).Fade(.004, .3).Even(), 0, .7);
+            for (int i = 0; i < 9; i++) { double u = i / 8.0; y.Mix(T(560957, .27, .32).Speed(d.Between(.34, .40) + .22 * u).High(110).Low(1500 + 2600 * u).Swell(.22, .4).Even(), .10 + 1.45 * Pow(u, .85), .25 + .75 * u); }
+            return y.Mix(T(94364, 4 + 5 * k, 2.2).High(60).Low(900).Swell(1.2, .4).Even(), 0, .35);
+        }, -21, 4);
+        // And a cubic metre of it lands, in one large lump and several that come after it. Snow falls on snow, there is no edge in it.
+        book.Takes("roof_lands", 4, (k, d) =>
+        {
+            var y = Dsp.New(2).Mix(T(94354, .05, .5).Speed(.45).High(32).Low(1500).Fade(.004, .5).Even(), 0, 1).Mix(T(94353, .01, .4).Speed(.52).High(45).Low(2600).Fade(.002, .4).Even(), .03, .8);
+            for (int i = 0; i < 5; i++) y.Mix(T(i % 2 == 0 ? 94353 : 94354, i % 2 == 0 ? .01 : .08, .4).Speed(d.Between(.6, .95)).High(60).Low(3000).Fade(.002, .3).Even(), .16 + .15 * i + d.Between(0, .09), .55 * Pow(.72, i));
+            return y.Mix(T(94350, .9, 1.6).High(700).Low(6500).Fade(.1, 1).Even(), .12, .22);
+        }, -17, 4);
+        // Single drops from the eaves into a puddle. One can count them.
+        book.Bed("bed_snowmelt", 1, d => { var x = T(386983, 58, 44).High(260).Low(2700).Low(2700).Even(); return new Stereo(x, (double[])x.Clone()).Weave(3).L; }, -30, 3);
     }
 }
