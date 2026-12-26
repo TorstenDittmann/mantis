@@ -21,7 +21,7 @@ internal sealed partial class Likeness
         ["gonta"] = new(1.06f, 1.18f, 1.32f, 1.20f, .84f, .150f, 0, 1.22f, 1.08f, 1.22f, 1.18f, .034f, 0, .34f, false, false, .012f, 0, false, 1.16f)
     };
     /// <summary>Whether somebody has a face and hair that are painted, see Art/folk/Bold.cs.</summary>
-    private static bool Painted(string made) => Builds.ContainsKey(made);
+    private static bool Painted(string made) => Colours.ContainsKey(made);
     private static Build? Built(Model who) => Builds.GetValueOrDefault(who.Name) ?? Builds.GetValueOrDefault(who.Made);
 
     /// <summary>The same robe, filled by this body. Every bone has its own say about the places that hang on it.</summary>
@@ -99,7 +99,7 @@ internal sealed partial class Likeness
     /// <summary>The locks of a painted head, or null for one whose hair is still made of hairs.</summary>
     private static Mesh? Helmet(Model who, int level, bool wet = false)
     {
-        var parts = Rig($"folk_{who.Made}_hair").Parts; if (parts[0].Name != "helm") return null; var m = parts[level].Mesh; var (hair, grey, _) = Colours.GetValueOrDefault(who.Name, Colours["oyuki"]); float dark = wet ? .6f : 1; return new([.. m.Vertices], [.. m.Indices]) { Shading = Helm.With("tone", new Vector4(hair.AsVector3() * dark, 0)).With("grey", new Vector4(grey.AsVector3() * dark, grey.W)) };
+        var parts = Rig($"folk_{who.Made}_hair").Parts; if (parts[0].Name != "helm") return null; int first = who.Name == "warashi" ? parts.ToList().FindIndex(p => p.Name == "helm_bob") : 0; var m = parts[first + level].Mesh; var (hair, grey, _) = Colours.GetValueOrDefault(who.Name, Colours["oyuki"]); float dark = wet ? .6f : 1; return new([.. m.Vertices], [.. m.Indices]) { Shading = Helm.With("tone", new Vector4(hair.AsVector3() * dark, 0)).With("grey", new Vector4(grey.AsVector3() * dark, grey.W)) };
     }
     /// <summary>The tail behind the tie as one thick rope of three strands.</summary>
     private static SkinPart Rope(Model who, SkinPart tail, SkinnedModel from, int level)

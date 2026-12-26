@@ -25,8 +25,28 @@ static class Bold
         ["gonta"] = new([(new(50, -70, -36), 48, new(9, -2, 5)), (new(0, -108, -34), 40, new(0, -6, 5)), (new(40, -34, -6), 18, new(3, 1, 6)), (new(0, 95, -85), 60, new(0, -5, 0)), (new(0, -38, 14), 14, new(0, 2, 2))],
             4.4f, -1.2f, .005f, 18, w => w with { Bone = [(new(0, 100, -85), 72, new(0, 3, 0)), (new(0, -38, 14), 15, new(0, 3.5f, 1.2f)), (new(26, 24, 4), 13, new(0, -1, 3.4f)), (new(0, -12, 3), 12, new(0, 0, -1.5f))], NoseWide = 1.5f, Tip = 1.75f, Bridge = -3, Neck = 1.75f, Open = .72f, Hood = 1.2f, MouthWide = 1.12f, Corner = 2.2f, Bony = .85f, Hollow = -.7f, Folds = .8f, Beard = .7f })
     };
-    public static Who Made(Who w) => Types.TryGetValue(w.Name, out var t) ? t.With(w) with { Bone = [.. w.Bone, .. t.Bone], Painted = true, Lines = 0, Spots = 0, Rough = 0, Uneven = .7f, Loose = 0, Hairs = 1500 } : w;
-    static Type Now => Types[Who.Is.Name];
+    /// <summary>How old somebody is. Some have a number of their own that says it with a hundred on top.</summary>
+    static int Age(Who w) => w.Name switch { "oyuki" => 58, "aged" => 95, "yuki" => 30, _ => w.Seed % 100 };
+    public static Who Made(Who w) => (Types.TryGetValue(w.Name, out var t) ? t.With(w) with { Bone = [.. w.Bone, .. t.Bone] } : Further(w)) with { Painted = true, Lines = 0, Spots = 0, Rough = 0, Uneven = .7f, Loose = 0, Hairs = 1500 };
+    static Type Now => Types.TryGetValue(Who.Is.Name, out var t) ? t : _now is { } n && n.Who == Who.Is.Name ? n.Type : (_now = (Who.Is.Name, Read(Who.Is))).Value.Type;
+    static (string Who, Type Type)? _now;
+
+    /// <summary>For everybody without a line in Types: what was measured for them once, taken a step further away from the first face.</summary>
+    static Who Further(Who w)
+    {
+        int age = Age(w); bool child = age < 15, man = w.Beard > 0; static float Far(float v, float by, float lo, float hi) => Math.Clamp(1 + (v - 1) * by, lo, hi);
+        // A child stays soft, and grows no larger eyes.
+        float by = child ? 1.15f : 1.55f; return w with
+        {
+            Bone = [.. w.Bone, .. w.Bone.Select(b => (b.At, b.Round, b.Move * Min(child ? .12f : man ? .55f : .36f, Max(0, 9.5f / Max(.1f, b.Move.Length()) - 1))))], NoseWide = Far(w.NoseWide, by, .74f, 1.6f), Tip = Far(w.Tip, by, .72f, 1.8f), Bridge = w.Bridge * by, Lift = w.Lift * 1.3f,
+            Open = Far(w.Open, child ? 1 : 1.1f, .66f, 1.35f), Hood = Far(w.Hood, 1.15f, .6f, 1.5f), Slant = w.Slant * 1.4f, MouthWide = Far(w.MouthWide, by, .78f, 1.32f), Corner = Math.Clamp(w.Corner * 1.4f, -3.4f, 3.2f), UpperLip = Far(w.UpperLip, 1.1f, .62f, 1.25f), LowerLip = Far(w.LowerLip, 1.1f, .70f, 1.3f),
+            Folds = Min(1.05f, w.Folds * (man || age > 60 ? .95f : .6f)), Hollow = Math.Clamp(w.Hollow * (man || age > 60 ? 1.15f : .7f), -.7f, 1.25f), Bony = Min(w.Bony * (man ? 1.15f : .8f), 1.4f), Neck = child ? w.Neck : man ? Far(w.Neck, 1.4f, 1.05f, 1.75f) * 1.05f : Far(w.Neck, 1.2f, .82f, 1.2f), Ears = Far(w.Ears, 1.4f, .85f, 1.3f), Cords = Min(w.Cords, 1), Loose = 0
+        };
+    }
+    static Type Read(Who w)
+    {
+        int age = Age(w); bool child = age < 15, man = w.Beard > 0; return new([], child ? 1.7f : Math.Clamp(1.3f + 2.2f * w.BrowThick * (man ? 1 : .8f), 1.7f, 6.4f), child ? -1 : Math.Clamp(-1.1f * w.Corner - (man ? 0 : 1.4f), -4.2f, 3.4f), w.Hair is Cut.Short ? .004f : .006f, w.Hair is Cut.Short ? 30 : man ? 19 : 22, x => x);
+    }
 
     // ---------------------------------------------------------------- hair
 
@@ -62,14 +82,14 @@ static class Bold
         var core = Head.Mm(0, 15, -80); clay.Add(new Free(core, .150f, p => { float t = Mane.Calm(p); var way = p - core; float l = way.Length(); return l < .02f ? -.02f : d(p - way / l * Mix(-.007f, Stands(p), t)) * .8f; }), 0);
         // The longest hairs of each neighbourhood lead a lock, some of them wide and some narrow.
         static float Long(Vector3[] l) { float way = 0; for (int k = 1; k < l.Length; k++) way += Vector3.Distance(l[k], l[k - 1]); return way; }
-        var dice = new Random(Who.Is.Seed); var long_ = lines.Where(l => Long(l) > .055f).ToArray(); var locks = new List<Lock>(); if (long_.Length > 0) foreach (int i in Mane.Spread(long_, Now.Locks))
+        var dice = new Random(Who.Is.Seed); bool brief = Who.Is.Hair is Cut.Short || Who.Is.Fringe; var long_ = lines.Where(l => Long(l) > (brief ? .026f : .055f)).ToArray(); var locks = new List<Lock>(); if (long_.Length > 0 && Who.Is.Hair != Cut.Bare) foreach (int i in Mane.Spread(long_, Now.Locks))
         {
             var line = Tube.Spline([.. long_[i].Select(q => new Vector4(q, 0))], 2).Select(q => q.AsVector3()).ToArray(); var up = new Vector3[line.Length]; int k0 = locks.Count; float size = (k0 % 5) switch { 0 => 1.35f, 1 or 3 => 1, _ => .66f }, wide = .0135f * size, high = .0062f * (.7f + .3f * size), lifts = .0015f + .0035f * dice.NextSingle();
             for (int k = 0; k < line.Length; k++) { float near = Smooth(.030f, .012f, Vector3.Distance(line[k], tie)); var ray = Vector3.Normalize(line[k] - core); float lo = .03f, hi = .16f; for (int step = 0; step < 18; step++) { float half = (lo + hi) / 2; if (d(core + ray * half) < 0) lo = half; else hi = half; } var foot = core + ray * lo; up[k] = Out(foot); line[k] = Vector3.Lerp(foot + ray * (Stands(line[k]) * Mix(.35f, 1, Smooth(0, 6, k)) + lifts * Sin(PI * k / (line.Length - 1f))), line[k], near); }
             // Neighbouring places agree about which way is up, or the lock would tear where it bends.
             for (int round = 0; round < 6; round++) { var was = (Vector3[])up.Clone(); for (int k = 0; k < up.Length; k++) up[k] = Vector3.Normalize(was[Math.Max(0, k - 1)] + was[k] + was[Math.Min(up.Length - 1, k + 1)] + new Vector3(0, 1e-6f, 0)); }
             // The same way in even steps, without the small loops that hairs make where they are tied, or the lock would tear there too.
-            (line, up) = Even(line, up, tie); if (line.Length < 4) continue; var one = new Lock(line, up, wide, high); locks.Add(one); clay.Add(one, .0012f);
+            (line, up) = Even(line, up, tie); if (line.Length < 4) continue; var one = new Lock(line, up, wide, high, Who.Is.Hair == Cut.Short); locks.Add(one); clay.Add(one, .0012f);
         }
         static (Vector3[], Vector3[]) Even(Vector3[] line, Vector3[] up, Vector3 tie)
         {
@@ -95,6 +115,23 @@ static class Bold
         return [Made("helm", .0016f, 6000), Made("helm_mid", .0024f, 1700), Made("helm_far", .0045f, 450)];
     }
 
+    /// <summary>The way children wore it for a thousand years: from the crown straight down on all sides, cut in one line over the eyes and in another at the jaw. For the child of the house, who has Koyuki's face.</summary>
+    public static Part[] Bob(Func<Vector3, float> d, Vector3 lift, int bone)
+    {
+        var clay = new Clay(); clay.Add(new Free(Head.Mm(0, -5, -80), .150f, p =>
+        {
+            var m = p * 1000 - new Vector3(0, 18, -80); float a = Atan2(m.X, m.Z), groove = 1.4f * Abs(Sin(a * 13 + .6f * Sin(a * 3))), r = m.Y > 0 ? new Vector3(m.X / 88, m.Y / 98, m.Z / 104).Length() : new Vector2(m.X / (88 + .05f * -m.Y), m.Z / (104 + .02f * -m.Y)).Length(); float hull = (r - 1) * 88 + groove, hem = -88 - 3 * Sin(a * 5) - (m.Y + 0);
+            // The face looks out below the fringe.
+            float open = Max(Max(Abs(m.X) - 57, m.Y - (12 + 2 * Sin(a * 21))), 12 - m.Z), shell = Max(Max(hull, hem), -(r * 88 - 78) * (m.Y < 20 ? 1 : 0) - (m.Y < 20 ? 0 : 1000)); return Max(shell, -open) * .0006f;
+        }), 0);
+        Part Made(string name, float cell, int budget)
+        {
+            var h = Mesher.Cast(clay, cell, budget); h.Uv = new Vector2[h.At.Length]; var paint = new Vector4[h.At.Length]; for (int i = 0; i < h.At.Length; i++) { var p = h.At[i]; float a = Atan2(p.X, p.Z + .080f), k = a * 13 + .6f * Sin(a * 3); h.Uv[i] = new(p.Y, a * .09f); paint[i] = new(Floor(k / PI) * .618034f % 1 is var own && own < 0 ? own + 1 : own, .25f + .75f * Smooth(0, .5f, Abs(Sin(k))), .6f, 1); h.At[i] = p + lift; }
+            return (new Part(name, h) { Paint = paint }).On(bone);
+        }
+        return [Made("helm_bob", .0018f, 4000), Made("helm_bob_mid", .003f, 1300), Made("helm_bob_far", .005f, 400)];
+    }
+
     /// <summary>What becomes of the hair behind the cord.</summary>
     static IEnumerable<Lock> Tied(Vector3 tie)
     {
@@ -112,6 +149,12 @@ static class Bold
                 yield return Along(wide, wide * .92f, false, _ => Vector3.UnitY, m + Head.Mm(-half, y - 16 - lean, z), m + Head.Mm(-half * .62f, y + 1 - lean * .6f, z + 2), m + Head.Mm(0, y + 4, z), m + Head.Mm(half * .62f, y + 1 + lean * .6f, z - 2), m + Head.Mm(half, y - 16 + lean, z));
             // Two strands have come loose before the ears.
             if (who.Undone) { yield return Along(.0062f, .0052f, true, _ => Vector3.UnitX, Head.Mm(66, 22, -46), Head.Mm(72, -8, -44), Head.Mm(70, -42, -38), Head.Mm(62, -76, -34), Head.Mm(66, -112, -30)); yield return Along(.0056f, .0050f, true, _ => -Vector3.UnitX, Head.Mm(-65, 18, -50), Head.Mm(-71, -14, -50), Head.Mm(-68, -48, -46), Head.Mm(-64, -84, -44)); }
+        }
+        else if (who.Hair == Cut.High)
+        {
+            // Tied up high: a brush that stands off the cord and falls behind.
+            yield return Along(.0105f, .0105f, false, _ => -Vector3.UnitZ, tie + Head.Mm(0, -6, 4), tie + Head.Mm(0, 6, -8), tie + Head.Mm(0, 14, -18));
+            foreach (var (x, wide, end) in new[] { (0f, .0170f, -92f), (-9, .0115f, -70), (10, .0115f, -78) }) yield return Along(wide, wide * .80f, true, _ => -Vector3.UnitZ, tie + Head.Mm(x * .2f, 10, -14), tie + Head.Mm(x * .7f, 22, -30), tie + Head.Mm(x, 6, -46), tie + Head.Mm(x * 1.2f, -34, -46), tie + Head.Mm(x * 1.5f, end, -36));
         }
         else if (who.Hair == Cut.Bun)
         {
@@ -137,7 +180,7 @@ static class Bold
         // Large planes first: brow, nose and cheekbone towards the light, temples, sockets and the hollow below the bone away from it.
         Lay(light, .46f * front * Spot(at, 0, 46, 42, 20)); Lay(shade, .40f * Smooth(50, 62, x) * Smooth(-14, 10, y) * Smooth(70, 50, y)); Lay(shade, front * .50f * Spot(at, 29, 8.5f, 20, 9)); Lay(shade, front * .34f * Spot(at, 12, 4, 6, 13));
         Lay(shade, (.16f + .36f * Clamp01(who.Hollow)) * Wash(at, 8, .55f, 8, P(62, -30), P(50, -46), P(38, -62))); Lay(light, .30f * front * Spot(at, 42, -19, 13, 7));
-        Lay(blood, front * (.34f + .22f * who.Flush) * Spot(at, 38, -32, 17, 12)); Lay(blood, .50f * Smooth(66, 71, x) * Smooth(-48, -30, y) * Smooth(24, 8, y));
+        Lay(blood, front * (.34f + .22f * who.Flush) * (who.Beard > 0 ? .5f : .85f) * Spot(at, 38, -32, 17, 12)); Lay(blood, .50f * Smooth(66, 71, x) * Smooth(-48, -30, y) * Smooth(24, 8, y));
         // The nose: light along the back, blood at the tip and the wings, shade below.
         Lay(light, front * .52f * Wash(at, 4.2f, .6f, 2, P(0, 8), P(0, -10), P(0, -27 + up))); Lay(blood, front * (.40f + .16f * who.Flush) * Spot(at, 5 * w, -36 + up, 10 * w, 9)); Lay(shade, front * .40f * Wash(at, 3, .5f, 2.4f, P(8, -4), P(10 * w, -18), P(14 * w, -31 + up)));
         Lay(shade * .62f, front * .75f * Spot(at, 5.5f * w, -48.5f + up, 6.6f * w, 2.8f)); Lay(new(.045f, .016f, .012f), front * Spot(at, 6.3f * w, -47.6f + up, 3.2f * w, 1.7f));
@@ -152,14 +195,14 @@ static class Bold
             foreach (float line in (float[])[37, 46, 55]) Lay(shade, front * .52f * old * Stroke(at, 1.15f, .3f, P(0, line + (line > 40 ? 1.5f : 0)), P(14, line + 2.4f), P(29 - .3f * (line - 37), line - .5f))); foreach (float end in (float[])[7, -2, -11]) Lay(shade, .50f * old * Stroke(at, 1.1f, .3f, P(49, -2 + end * .2f), P(55, end * .6f), P(62, end)));
         }
         // The upper lip lies in shade, the lower one takes the light.
-        float seam = Head.Seam(x), mw = who.MouthWide, half = 24.5f * mw, across = x / half, top = (6.9f * who.UpperLip - 1.6f * Bell(x, 2.4f)) * Pow(Max(0, 1 - across * across), .75f), low = 8.6f * who.LowerLip * Pow(Max(0, 1 - across * across), .7f); var lips = Vector3.Lerp(who.Tone * new Vector3(1.02f, .72f, .66f), who.Lips * new Vector3(1.30f, .92f, .86f), who.Beard > 0 ? .15f : who.Folds > .5f ? .40f : 1);
+        float seam = Head.Seam(x), mw = who.MouthWide, half = 24.5f * mw, across = x / half, top = (6.9f * who.UpperLip - 1.6f * Bell(x, 2.4f)) * Pow(Max(0, 1 - across * across), .75f), low = 8.6f * who.LowerLip * Pow(Max(0, 1 - across * across), .7f); var lips = Vector3.Lerp(who.Tone * new Vector3(1.02f, .72f, .66f), who.Lips * new Vector3(1.30f, .92f, .86f), who.Beard > 0 ? .15f : who.Folds > .5f || Age(who) < 15 ? .40f : who.Name is "chiyo" or "yuki" or "kuzuha" or "otama" ? 1 : .65f);
         if (across < 1) { Lay(lips * .72f, front * Smooth(-.4f, .4f, top - (y - seam)) * Smooth(-.6f, .1f, y - seam)); Lay(lips * 1.12f, front * Smooth(-.5f, .5f, low - (seam - y)) * Smooth(-.6f, .1f, seam - y)); Lay(lips * 1.9f, front * .38f * Spot(at, 5, seam - low * .52f, 7 * mw, 1.7f)); }
         Lay(new(.070f, .020f, .016f), front * Stroke(at, .95f, 0, P(0, Head.Seam(0)), P(half * .5f, Head.Seam(half * .5f)), P(half, Head.Seam(half)), P(half + 3.5f, Head.Seam(half) + who.Corner * .5f)));
         // The lids are drawn with ink: thick above and to the outside, thin below.
         var ink = new Vector3(.026f, .016f, .014f); float ex = Head.Eye.X; Vector2 U(float a) => P(ex + a, Head.Upper(a) + .9f); Vector2 L(float a) => P(ex + a, Head.Lower(a) - .7f);
         Lay(ink, front * Stroke(at, 1.55f, .68f, U(-13), U(-7), U(0), U(7), U(12), P(ex + 17.5f, Head.Upper(13) + .4f + .5f * who.Slant))); Lay(shade * .55f, front * .8f * Stroke(at, .85f, .7f, L(-9), L(0), L(8), L(12.5f))); Lay(shade * .7f, front * .75f * Stroke(at, .95f, .6f, P(ex - 12, Head.Upper(-10) + 3.4f), P(ex, Head.Upper(0) + 4.4f), P(ex + 10, Head.Upper(9) + 4.1f), P(ex + 17, Head.Upper(13) + 1.2f)));
         // A brow is one stroke of a full brush.
-        float Lean(float t) => Head.Arch + Head.Bow(t) + 1.2f - type.Falls * (1 - t); Vector2 B(float t) => P(Mix(12, 50, t), Lean(t)); Lay(who.Folds > .7f && who.Name != "gonta" ? new Vector3(.085f, .074f, .068f) : ink * 1.15f, Smooth(-34, -14, m.Z) * Stroke(at, type.Brow, .30f, B(0), B(.25f), B(.5f), B(.75f), B(1)));
+        float Lean(float t) => Head.Arch + Head.Bow(t) + 1.2f - type.Falls * (1 - t); Vector2 B(float t) => P(Mix(12, 50, t), Lean(t)); Lay(Vector3.Lerp(ink * 1.15f, new(.36f, .34f, .32f), Smooth(52, 84, Age(who))), Smooth(-34, -14, m.Z) * Stroke(at, type.Brow, .30f, B(0), B(.25f), B(.5f), B(.75f), B(1)));
         return Vector3.Clamp(c, new(.006f), Vector3.One);
     }
 }
