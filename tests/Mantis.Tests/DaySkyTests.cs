@@ -281,6 +281,24 @@ public class DaySkyTests
     }
 
     [Fact]
+    public void GainMovesLightFromTheExposureToTheSky()
+    {
+        var frame = new DaySky().At(19);
+        Scene plain = Lit(), strong = Lit();
+        plain.Atmosphere = strong.Atmosphere = new Atmosphere { Density = .01f };
+        frame.Apply(plain, 1);
+        frame.Gain = 8;
+        frame.Apply(strong, 1);
+        // The sky lights the land by 8 times as much, and the picture is exposed for three stops less.
+        Assert.Equal(plain.HdrExposure!.Value - 3, strong.HdrExposure!.Value, 4);
+        Assert.Equal(plain.SunLight * 8, strong.SunLight);
+        Assert.Equal(plain.Environment!.Value.Intensity * 8, strong.Environment!.Value.Intensity, 4);
+        Assert.Equal(plain.Atmosphere!.Ambient * 8, strong.Atmosphere!.Ambient);
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.Gain = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => frame.Gain = float.NaN);
+    }
+
+    [Fact]
     public void BakedLightFollowsTheTimeOfDay()
     {
         var sky = new DaySky();

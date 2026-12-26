@@ -28,7 +28,7 @@ internal static class Amagaura
 
     public static void Solids(Plan plan)
     {
-        void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen);
+        void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen); Cressets.Solids(plan);
         Box(0, -(Pier.Long + Pier.Head) / 2, 2 * Pier.Half, Pier.Long - Pier.Head, -.35f, 0); Box(0, -Pier.Head / 2, 2 * Pier.Wide, Pier.Head, -.35f, 0);
         // Nobody steps into the boat, because he could not climb out of it again.
         Box(Pier.Moored.X, Pier.Moored.Z, 1.7f, 6.8f, -2, .9f); Box(2.05f, -2.8f, .5f, 4.3f, 0, 2); Box(1.28f, -4.3f, .75f, 1.4f, 0, .35f);
@@ -38,7 +38,7 @@ internal static class Amagaura
         Wall(0, -Shed.Deep, 2 * Shed.Half + .3f, .25f); foreach (int s in (int[])[-1, 1]) Wall(s * (Shed.Half + .12f), -Shed.Deep / 2, .25f, Shed.Deep);
         for (int i = 0; i <= 6; i++) foreach (float z in (float[])[0, Shed.Deep - .15f]) plan.Post(In(-Shed.Half + i * Shed.Bay, -.8f, z), .16f, 4);
         for (int bay = 0; bay < 6; bay++) if (bay != Shed.Kept) plan.Box(In(Shed.Middle(bay), Low(Shed.Middle(bay), .3f), .3f), new(1.5f, .95f, 6.4f), Turn, Unseen);
-        Isa.Solids(plan); foreach (var rock in Strand.All.Value) if (rock.Size > .8f) plan.Post(rock.At - new Vector3(0, rock.Size * .5f, 0), rock.Size * .42f, rock.Size * .85f);
+        Isa.Solids(plan);
     }
 
     // The shed stands beside the pier, with its open side to the water. Its numbers are those of Shed.
@@ -57,7 +57,7 @@ internal static class Amagaura
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         float hour = game.Hour, t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside() && !Neighbours.Stake.Beside() && !Neighbours.Mat.Beside() && !Skiff.Ahead());
-        if (away < Reach) Neighbours.Come(); Strand.Draw(canvas); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
+        if (away < Reach) Neighbours.Come(); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
         // Whoever sits by these lamps does not see as far into the dark as somebody who has stood in it for an hour.
         if (canvas.Scene.HdrExposure is > Used and var stops) { float dusk = MathF.Max(Easing.Smooth((hour - 17.6f) / .5f), Easing.Smooth((5.6f - hour) / .5f)), near = 1 - Easing.Smooth((away - 45) / 60); canvas.Scene.HdrExposure = float.Lerp(stops, Used, .85f * dusk * near); }
         // The water lies so still that it shows the hills on the other shore.
@@ -65,7 +65,7 @@ internal static class Amagaura
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave - Tides.Most * Tides.Ebb(hour) }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, game, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
+        Beach(canvas, game, t, hour); Cressets.Draw(canvas, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
     }
 
     private static void Beach(Canvas canvas, ProjectGame w, float t, float hour)

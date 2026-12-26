@@ -593,6 +593,12 @@
     "license": "CC0-1.0",
     "sha256": "9f6a9ecdb184c9f68375741346b07a8b0efe6316c483b4c1b41e44772fd812fd"
   },
+  "137981": {
+    "title": "A dog groaning, moaning, sniffing, panting and grunting.",
+    "by": "felix.blume",
+    "license": "CC0-1.0",
+    "sha256": "45742a87c32dc72045c8ccdb77f234dd673e2af99f2b7a714a9ae65e4e5fa1e1"
+  },
   "139964": {
     "title": "Steps on the ice.",
     "by": "Oscar de Ã\u0081vila",
@@ -2113,6 +2119,12 @@
     "split": "test",
     "row": 4204
   },
+  "424949": {
+    "title": "sneezing the dog.",
+    "by": "blukotek",
+    "license": "CC0-1.0",
+    "sha256": "1ad70f04f54c258f81230133dc86756a2f217fe3f0ebc13ad5358c89f851e420"
+  },
   "425241": {
     "title": "wild boar squeak field recording with tascam dr-70d & Rode NTG4+.",
     "by": "Garuda1982",
@@ -2280,6 +2292,12 @@
     "sha256": "029bbb20618ef3ffb7a01b6041d233f20f0eeee8290481345f807b43ed56348a",
     "split": "train",
     "row": 32006
+  },
+  "452040": {
+    "title": "footsteps snowshoes old wood2 deep semipacked snow scuffs turning around scrapes movement2 more crumbly.",
+    "by": "kyles",
+    "license": "CC0-1.0",
+    "sha256": "c575a81b94ca138aa5e24f33835f54bfa7cda45e9bd918893b2bc46cc8c8c0ec"
   },
   "452109": {
     "title": "branch break snap crunch nice.",
@@ -3339,6 +3357,12 @@
     "split": "test",
     "row": 41946
   },
+  "548465": {
+    "title": "small dog sneezing.",
+    "by": "Dienamyte",
+    "license": "CC0-1.0",
+    "sha256": "0e819587d8b87029e4427ec0f013a2f2962695775cf1eaa93796af7b73d95521"
+  },
   "548491": {
     "title": "Crane bird calling.",
     "by": "joakgust",
@@ -3640,6 +3664,12 @@
     "sha256": "d267a1b392a082d847de66eec1192d41c7b9c052274a7c2dc39a2f7ee3250670",
     "split": "test",
     "row": 14629
+  },
+  "584067": {
+    "title": "DOG SNEEZING.",
+    "by": "sofiaromero.n",
+    "license": "CC0-1.0",
+    "sha256": "2f7aa8f7f92f50c0399e9b19af1167e9a9c854feb656a026e14eda66f0aaa1c6"
   },
   "584414": {
     "title": "body falls.",
