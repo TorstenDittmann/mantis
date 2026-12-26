@@ -113,7 +113,7 @@ internal static class Doors
         // He looks down before he knocks, and each time that he gets his breath back.
         if (x.Bowls > 0 && !x.Presses && x.Stands > 25) { x.Eats = 1; return; }
         if (since < 0) { if (x.Stands == 45) { w.Cue("knock", door, 1); l.Knocked++; } if (x.Stands == 130) w.Cue("knock", door, 1.2f); return; }
-        if (time >= Times) { x.Done = true; w.Cue("breath", a.Feet + new Vector3(0, 1, 0), .5f); return; }
+        if (time >= Times) { x.Done = true; w.Cue("sigh", a.Feet + new Vector3(0, 1, 0), .5f); return; }
         a.Bows += ((x.Presses ? .45f : 0) - a.Bows) * .08f; if (phase == 0) w.Cue("bar-knock", door, 1); if (!x.Presses) return; if (phase % 34 == 17) w.Cue("wood", door, x.Held ? .5f : .9f);
         x.Pushed = Math.Clamp(x.Pushed + (x.Held ? -.0030f : .0046f), 0, 1); if (x.Pushed < 1) return;
         // It is open. The lamp goes out, and whoever lives there comes out as if somebody had called them.
