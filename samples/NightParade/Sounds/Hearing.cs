@@ -54,9 +54,11 @@ public sealed partial class ProjectGame
             if (layer.Throat && _ear < _breath && layer.Priority < _voiced) continue;
             if (_takes.Next(layer.Family) is not { } take) { Told.Add($"   {layer.Family} has no recording"); continue; }
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
+            // What is behind one's back reaches the ears without its edge. Left and right the mixer does, front and back it does not.
+            float back = own ? 0 : MathF.Max(0, -Vector3.Dot(at - Hunter.Eyes, Hunter.Ahead) / MathF.Max(.01f, far));
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own || layer.Clear ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, LowPass = back > .05f ? 20000 * MathF.Pow(.2f, back) : 0, Occlusion = own || layer.Clear ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
             if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
