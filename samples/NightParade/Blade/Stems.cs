@@ -58,7 +58,7 @@ internal static class Stems
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly Mesh Cane = Solid.Turned([new(0, 0), new(1.0f, 0), new(1.18f, .02f), new(1.16f, .05f), new(.96f, .08f), new(.93f, .5f), new(.96f, .94f), new(1.0f, 1), new(0, 1)], 9).With(new PbrMaterial(Vector4.One, 0, .42f)),
+    private static readonly Mesh Cane = Solid.Turned([new(1.0f, 0), new(1.18f, .03f), new(.95f, .08f), new(1.0f, 1)], 7).With(new PbrMaterial(Vector4.One, 0, .42f)),
         Slant = Solid.Turned([new(0, 0), new(1, 0), new(.92f, .4f), new(.70f, .45f), new(.66f, .1f), new(0, .1f)], 9).With(new PbrMaterial(Vector4.One, 0, .7f));
     private static readonly Mesh Spray = Leaves();
     /// <summary>For the loading bar.</summary>
@@ -67,7 +67,7 @@ internal static class Stems
     // A twig with narrow leaves that hang from it.
     private static Mesh Leaves()
     {
-        var points = new List<Vertex>(); var corners = new List<uint>(); const int Many = 13;
+        var points = new List<Vertex>(); var corners = new List<uint>(); const int Many = 10;
         void Blade(Vector3 root, Vector3 way, Vector3 side, float l, float w, float tone)
         {
             uint k = (uint)points.Count; var n = Vector3.Normalize(Vector3.Cross(side, way)); if (n.Y < 0) n = -n; n = Vector3.Normalize(n + new Vector3(0, .4f, 0)); var color = new Vector4(tone * .9f, tone, tone * .8f, 1); var sag = new Vector3(0, -.16f * l, 0);
@@ -75,7 +75,7 @@ internal static class Stems
             corners.AddRange([k, k + 1, k + 2, k, k + 2, k + 1, k + 1, k + 3, k + 2, k + 1, k + 2, k + 3]);
         }
         Blade(default, new(0, .35f, .94f), new(1, 0, 0), .52f, .003f, .8f);
-        for (int i = 0; i < Many; i++) { float R(int n) => SeededNoise.At(i + 7100, n); float t = .15f + .85f * i / Many, a = (i % 2 * 2 - 1) * (.5f + .6f * R(1)); var way = Vector3.Normalize(new(MathF.Sin(a), .15f - .55f * R(2), MathF.Cos(a))); Blade(new Vector3(0, .35f, .94f) * (.52f * t), way, Vector3.Normalize(Vector3.Cross(way, new(.2f * R(3), 1, 0))), .13f + .10f * R(4), .0085f + .004f * R(5), .7f + .6f * R(6)); }
+        for (int i = 0; i < Many; i++) { float R(int n) => SeededNoise.At(i + 7100, n); float t = .15f + .85f * i / Many, a = (i % 2 * 2 - 1) * (.5f + .6f * R(1)); var way = Vector3.Normalize(new(MathF.Sin(a), .15f - .55f * R(2), MathF.Cos(a))); Blade(new Vector3(0, .35f, .94f) * (.52f * t), way, Vector3.Normalize(Vector3.Cross(way, new(.2f * R(3), 1, 0))), .13f + .10f * R(4), .0105f + .005f * R(5), .7f + .6f * R(6)); }
         return new([.. points], [.. corners]) { Material = new(Vector4.One, 0, .5f) };
     }
 
@@ -95,7 +95,7 @@ internal static class Stems
             var end = foot + way * (o.High - high) * .8f; var flat = Vector3.Normalize(end with { Y = Ground.Height(end.X, end.Z) + .10f } - foot); var stem = Vector3.Normalize(Vector3.Lerp(o.Way, flat, lean));
             Part(o, high, o.High, Matrix4x4.CreateTranslation(0, -high, 0) * Canvas.Upright(stem) * Matrix4x4.CreateTranslation(foot)); Ends.Add(new(Matrix4x4.CreateScale(o.Thick, -o.Thick * .4f, o.Thick) * Canvas.Upright(stem) * Matrix4x4.CreateTranslation(foot), fresh));
         }
-        if (Canes.Count > 0) canvas.Scene.Batches.Add(new(Cane, [.. Canes]) { Id = "stems" }); if (Ends.Count > 0) canvas.Scene.Batches.Add(new(Slant, [.. Ends]) { Id = "stem-ends", Passes = RenderPass.Color }); if (Sprays.Count > 0) canvas.Scene.Batches.Add(new(Spray, [.. Sprays]) { Id = "stem-leaves" });
+        if (Canes.Count > 0) canvas.Scene.Batches.Add(new(Cane, [.. Canes]) { Id = "stems" }); if (Ends.Count > 0) canvas.Scene.Batches.Add(new(Slant, [.. Ends]) { Id = "stem-ends", Passes = RenderPass.Color }); if (Sprays.Count > 0) canvas.Scene.Batches.Add(new(Spray, [.. Sprays]) { Id = "stem-leaves", ShadowCascades = 3 });
     }
 
     // One piece of a stem, from one height to another, knot by knot.

@@ -196,7 +196,7 @@ internal sealed class Woods
         Floor = new(near, season)
         {
             // Under the brush nobody sees whether a shadow of the ground is a step off.
-            WeightDetail = 1, ShadowError = 1,
+            WeightDetail = 1, ShadowError = 1.8f,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
                 new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
