@@ -46,7 +46,7 @@ internal sealed class Lesson : Hunt
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
         var h = w.Hunter; var old = Of(w); bool came = old.Hung && old.T > 100; var n = new Now { Veil = came ? 0 : -1 }; Games.AddOrUpdate(w, n); w.Facts["wind.fight"] = "1"; w.Facts["wind.tonight"] = "1"; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0);
-        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7) { Patient = !came && Again(w) }; it.Health = MathF.Max(50, w.Kept(100)); var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); yield return () => it.Top;
+        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7) { Patient = !came && Again(w) }; it.Health = MathF.Max(50, w.Kept(100)); var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); if (Tenth.Kept(w) && w.Lost == 0) { yield return () => it.Age > 50; w.Speak("“That is my fan in your belt,” he says. “So we do agree about something.”", 260); } yield return () => it.Top;
     }
     /// <summary>Whoever has been up there once and falls begins again up there.</summary>
     private static IEnumerable<Func<bool>> Ridge(ProjectGame w)
