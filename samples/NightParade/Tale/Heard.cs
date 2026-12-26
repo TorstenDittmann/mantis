@@ -70,13 +70,6 @@ internal static class Heard
 
     /// <summary>One remembers something about a place that one knows by name already, and then this stands beside it.</summary>
     internal static void Mind(ProjectGame w, string place, string note) { w.Facts.Remove("told." + place); if (w.Fact("seen." + place) == "") Tell(w, place, note); else { w.Facts["told." + place] = note; w.Facts["told.last"] = place; w.Cue("brush", w.Hunter.Eyes, .5f); } }
-    /// <summary>One place nobody has to name. It comes to mind after the second contract, when there is time to think of it.</summary>
-    internal static void Remember(ProjectGame w)
-    {
-        if (w.Tick % 60 != 0 || w.Chapter != Chapter.Free || w.Running != null || w.Rival != null || w.VoiceTicks > 0 || w.Fact("told.hermit") != "" || w.Fact("hunt.home") != "none" || w.Fact("hunt.mill") is not ("killed" or "bound" or "settled")) return;
-        Tell(w, "hermit", "My teacher’s hut.\nI have not been there for a long time.");
-    }
-
     /// <summary>The places that one has heard of and never seen.</summary>
     public static IEnumerable<Place> Of(ProjectGame w) => Isle.Places.Where(p => w.Fact("told." + p.Id) != "" && w.Fact("seen." + p.Id) == "");
     public static bool Only(ProjectGame w, string place) => w.Fact("seen." + place) == "" && w.Fact("told." + place) != "";

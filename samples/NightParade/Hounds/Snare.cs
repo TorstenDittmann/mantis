@@ -122,7 +122,7 @@ internal sealed class Snare
             yield return new("snare.cut", Mix(n.Knot, Peg, .6f) + new Vector3(0, .04f, 0), "Cut the cord", n.Cuts) { Reach = 2.7f };
         }
         if (!Astray.Done(w, "snare") || n.Now is Does.Free) yield break; var peg = Peg + new Vector3(0, .30f, 0);
-        if (w.Fact("snare") == "") yield return new("snare.down", peg, "Take the snare away", g => { g.Facts["snare"] = "down"; g.Cue("rope", peg, .7f); g.Cue("twig", peg, .6f); g.Tell("Horsehair and hemp, twisted by somebody who does this every evening.", 270); }) { Reach = 2.6f };
+        if (w.Fact("snare") == "") yield return new("snare.down", peg, "Take the snare away", g => { g.Facts["snare"] = "down"; g.Cue("rope", peg, .7f); g.Cue("twig", peg, .6f); g.Tell("Horsehair and hemp, twisted by a hand that does this every evening.", 270); }) { Reach = 2.6f };
         else if (w.Fact("snare.paid") == "" && Town.Mon(w) >= 4) yield return new("snare.pay", peg, "Tie four mon to the peg", g => { g.Facts["snare.paid"] = "1"; Town.Pay(g, -4); g.Tell("That is what a rabbit costs. It was a fox.", 200); }) { Reach = 2.6f };
     }
 

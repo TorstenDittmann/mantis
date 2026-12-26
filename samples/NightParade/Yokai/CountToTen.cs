@@ -228,7 +228,7 @@ internal sealed class CountToTen : Hunt
             yield return new("count.bar", To(Bar_ + new Vector3(0, .75f, 0)), "Shut the door and lay the bar", g => { Go(Of(g), Game_.Barred); g.Cue("shoji", To(Door_), 1); }) { Reach = 2.0f };
             yield return new("count.charm", To(Door_ + new Vector3(-.10f, .05f, -.1f)), "Lay his charm on the sill", Charm) { Reach = 2.3f };
         }
-        if (n.Mood is Game_.Room or Game_.Follows && Inside(p)) yield return new("count.marks", To(Door_ + new Vector3(.12f, .85f, .88f)), "Look at the inside of the door", g => { g.Facts["count.marks"] = "1"; g.Tell("Strokes, in tens, at the height of a child. The lowest ones are black with age. Nobody who has counted there was ever let out by this door.", 420); }) { Reach = 2.2f };
+        if (n.Mood is Game_.Room or Game_.Follows && Inside(p)) yield return new("count.marks", To(Door_ + new Vector3(.12f, .85f, .88f)), "Look at the inside of the door", g => { g.Facts["count.marks"] = "1"; g.Tell("Strokes, in tens, at the height of a child. The lowest ones are black with age.", 420); }) { Reach = 2.2f };
     }
     private static void Charm(ProjectGame w)
     {

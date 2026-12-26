@@ -50,7 +50,7 @@ internal static partial class All
         Temple,
         Travellers,
         Lane,
-        After, Letter,
+        After, Letter, Sixtieth,
         Umbrellas,
         Under,
         Waited,
