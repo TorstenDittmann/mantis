@@ -146,13 +146,28 @@ internal static class FortShape
     internal static Matrix4x4[] Along => _boards ??= [.. Enumerable.Range(0, 3).Select(k => { var l = Astray.Fort; float s = l.Length * (.20f + .27f * k); var on = Astray.On(l, s); var at = Astray.Point(l, s) + Exact.Scale(Exact.Right(on), k == 1 ? -1.25f : 1.25f); at = Ground.On(at); var face = Vector3.Normalize(-on - Exact.Scale(Exact.Right(on), k == 1 ? -.45f : .45f)); return Matrix4x4.CreateRotationZ(.10f * (k - 1.2f)) * Matrix4x4.CreateRotationX(-.08f) * Matrix4x4.CreateRotationY(Atan2(face.X, face.Z)) * Matrix4x4.CreateTranslation(at); })];
     public static void Boards(Canvas canvas) { if (Exact.Far(canvas.Eye, Astray.Fort.To) > 150) return; for (int k = 0; k < 3; k++) if (canvas.Sees(Along[k].Translation, 1.5f, 75)) Signs[k].Draw(canvas, Along[k]); }
 
-    public static IEnumerable<Action> Parts() { yield return () => { while (Walls.Ahead()) { } }; yield return () => { while (Straw_.Ahead()) { } while (Bar.Ahead()) { } while (Nuts.Ahead()) { } }; yield return () => { foreach (var s in Signs) while (s.Ahead()) { } }; foreach (var piece in Folk.People.Ahead(("kichi", default, false), ("mei", default, false), ("mei", default, true), ("kichi", default, true))) yield return piece; }
+    public static IEnumerable<Action> Parts() { yield return () => { while (Walls.Ahead()) { } }; yield return () => { while (Straw_.Ahead()) { } while (Bar.Ahead()) { } while (Nuts.Ahead()) { } while (Cage.Ahead()) { } }; yield return () => { foreach (var s in Signs) while (s.Ahead()) { } }; foreach (var piece in Folk.People.Ahead(("kichi", default, false), ("mei", default, false), ("mei", default, true), ("kichi", default, true))) yield return piece; }
+
+    private static readonly Vector3 CageAt = At(.10f, Wide(.10f, 2.2f) + .20f, 1.86f);
+    private static readonly House Cage = new("fort-cage", (m, _, _) =>
+    {
+        for (int i = 0; i < 9; i++) { var (s, c) = SinCos(i * Tau / 9); m.Tube(Looks.Bamboo, [new(.085f * s, 0, .085f * c), new(.098f * s, .14f, .098f * c), new(.05f * s, .27f, .05f * c), new(0, .31f, 0)], _ => .0045f, new(1.1f, 1, .7f), 5); }
+        m.Turned(Looks.Bamboo, default, [new(0, 0), new(.095f, 0), new(.095f, .018f), new(0, .018f)], new(.9f, .8f, .6f), 14); m.Tube(Looks.Rope, [new(0, .30f, 0), new(.005f, .42f, -.08f), new(0, .50f, -.24f)], _ => .004f, null, 5);
+    }, .4f) { Throws = false };
+    private static readonly Mesh Fly = Solid.Sphere(.011f, 8, 6).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(.62f, 1.15f, .25f)));
 
     public static void Draw(Canvas canvas, ProjectGame w, Fort? n)
     {
         var f = Fort.Front; var place = Matrix4x4.CreateRotationY(Atan2(f.X, f.Z)) * Matrix4x4.CreateTranslation(Astray.Fort.To with { Y = Fort.Level }); Walls.Draw(canvas, place); if (Vector3.Distance(canvas.Eye, place.Translation) > 60) return;
         if (n?.Barred(w) ?? w.Fact("fort.in") == "" && w.Fact("astray.fort") == "") Bar.Draw(canvas, place); float falls = n == null ? w.Fact("astray.fort") == "not" ? 1 : 0 : float.Lerp(n.FallsBefore, n.Falls, canvas.Blend);
         Straw_.Draw(canvas, Matrix4x4.CreateRotationX(falls * 1.42f) * Matrix4x4.CreateRotationY(falls > 0 ? 2.6f : Atan2(1.0f, 1.45f)) * Matrix4x4.CreateTranslation(Fort.Doll.X, .02f, Fort.Doll.Y) * place, moves: falls is > 0 and < 1);
+        // By night a cage of bamboo hangs on the maple, and in it whatever they have caught before they had to go home.
+        if (w.Hour is > 17.6f or < 5.4f)
+        {
+            float late = w.Hour > 12 ? Easing.Smooth(Math.Clamp((w.Hour - 17.6f) / .8f, 0, 1)) : Easing.Smooth(Math.Clamp((5.4f - w.Hour) / .5f, 0, 1)), time = canvas.Time; var cage = Vector3.Transform(CageAt, place); Cage.Draw(canvas, Matrix4x4.CreateRotationZ(.05f * Sin(time * .8f)) * Matrix4x4.CreateTranslation(CageAt) * place, RenderPass.Color, moves: true); float all = 0;
+            var flies = new Instance[9]; for (int i = 0; i < flies.Length; i++) { float a = i * 2.4f + time * (.10f + .02f * i), lit = Grain.Smooth(.15f, .75f, .5f + .5f * Sin(time * (1.1f + .13f * i) + i * 2.1f)) * late; all += lit; flies[i] = new(Matrix4x4.CreateScale(.25f + lit) * Matrix4x4.CreateTranslation(CageAt + new Vector3(.055f * Cos(a), .05f + .022f * i, .055f * Sin(a))) * place, Vector4.One); }
+            canvas.Scene.Batches.Add(new(Fly, flies) { Id = "fort-flies", Passes = RenderPass.Color }); canvas.Lights.Add(LocalLight.Point(cage + Fort.Front * .16f + new Vector3(0, .10f, 0), new Vector3(.55f, 1, .32f) * (.30f * late + .06f * all), 12, shadows: Vector3.Distance(cage, canvas.Eye) < 16) with { Falloff = 1.2f });
+        }
         if (n is { Acorns.Count: > 0 }) Nuts.Many(canvas, [.. n.Acorns.Select(a => new Instance(Matrix4x4.CreateRotationX(a.Turn + (a.Lies > 0 ? 1.5f : canvas.Time * 9)) * Matrix4x4.CreateRotationY(a.Turn * 2) * Matrix4x4.CreateTranslation(canvas.Between(a.Was, a.At)), Vector4.One))], "fort-acorns");
     }
 }

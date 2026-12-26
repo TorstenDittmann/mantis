@@ -18,6 +18,8 @@ internal static class Pelts
     private static readonly Stock[] All = [.. Enum.GetValues<Kin>().Select(k => new Stock(Names[(int)k].Length, i => Grow(k, i)))]; internal static Stock Of(Kin kin) => All[(int)kin]; public static Stock.Poses Own(Kin kin) => Of(kin).Own();
     /// <summary>How large it is against the animal whose bones it has. A wolf of these mountains was small, and still a third larger than the dog.</summary>
     public static float Size(Kin kin) => kin switch { Kin.Wolf => 1.34f, Kin.Serow => .97f, Kin.Boar => 1.16f, Kin.Shoat => .44f, _ => 1 };
+    /// <summary>Close, across a clearing, or so far off that the body of its shadow is enough: an edge of that one is less than two points of the picture then.</summary>
+    public static int Level(Vector3 at, Vector3 eye, float close, float plain) { float far = Vector3.Distance(at, eye); return far < close ? 0 : far < plain ? 1 : 2; }
     public static int Shade(Kin kin) => Names[(int)kin].Length - 1;
 
     public static void Ahead(Kin kin) => All[(int)kin].Ready();
@@ -82,9 +84,9 @@ internal sealed class Creature(Kin kin, int seed = 0)
         var (from, to) = _dog != null ? (_dog.PlaceBefore, _dog.Place) : (_hind!.PlaceBefore, _hind.Place); var (before, bones) = _dog != null ? (_dog.Before, _dog.Bones) : (_hind!.Before, _hind.Bones);
         if (Is == Kin.Serow) { HindBody.Shorten(before, _shortBefore ??= new Bone[before.Length]); HindBody.Shorten(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
         if (Is is Kin.Boar or Kin.Shoat) { BoarBody.Take(before, _shortBefore ??= new Bone[before.Length]); BoarBody.Take(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
-        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 5 ? 0 : far < 16 ? 1 : 2 : far < 6 ? 0 : far < 18 ? 1 : 2;
+        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 5 ? 0 : far < 12 ? 1 : far < 26 ? 2 : shade : far < 6 ? 0 : far < 12 ? 1 : far < 26 ? 2 : shade;
         float side = float.Lerp(_fallen, Fallen, blend); var stand = (side > 0 ? Matrix4x4.CreateRotationZ(1.48f * side) * Matrix4x4.CreateTranslation(0, .17f * side, 0) : Matrix4x4.Identity) * Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", Kin.Boar => "boar", Kin.Shoat => "shoat", _ => "deer" };
-        Add(level, false); Add(shade, true); if (!eyes || _dog == null || far < 5) return;
+        Add(level, false); if (far < (Is == Kin.Shoat ? 18 : 32)) Add(shade, true); if (!eyes || _dog == null || far < 5) return;
         // Two eyes give back whatever light there is. They shut now and then.
         float t = canvas.Time + seed * 1.7f; if (t % 5.3f < .13f) return; for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[DogBody.Eye + s].Translation, bones[DogBody.Eye + s].Translation, blend), stand); var look = Vector3.Normalize(canvas.Eye - eye); eye += look * .035f; if (Vector3.Dot(look, Vector3.Normalize(Head - Feet with { Y = Head.Y })) > .1f) canvas.Glow(eye, .0095f + .00026f * far); }
         void Add(int model, bool shadow)

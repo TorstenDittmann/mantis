@@ -28,9 +28,12 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 c = vec2(atan(p.x, p.z) * 5., p.y * 48.), f = fract(c) - .5; float h = hash21(floor(c)), dot_ = smoothstep(.34, .28, length(f) / max(.25, 1.2 * h)) * step(.45 + p.y * .9, h); color = mix(mix(vec3(.022, .012, .020), vec3(.085, .030, .030), broad), vec3(.86, .58, .20), dot_ * .95); rough = .28;
     } else if (stuff.x < 5.5) { color = mix(vec3(.030, .022, .026), vec3(.120, .080, .055), broad);
     } else {
-    // Red is how wet the brush still is, green how near to the point of the blade, blue how near to the steel. Bristles run along the stroke, and the dry end is torn into single ones.
-    float across = i.color.g, along = i.color.b, hair = .65 * bristle(across * 9. + .4 * sin(i.uv.y * 2.), i.uv.y * 1.3) + .35 * bristle(across * 23., i.uv.y * 2.4), full = (.12 + .72 * along * along) * smoothstep(-.1, .55, across) - .9 * (1. - i.color.r);
-    if (hair > full) discard; color = mix(vec3(.36, .33, .30), vec3(.72, .68, .60), smoothstep(.05, .40, full - hair)); open = 1.; rough = .9; n = i.view; s.emissive = color * .05;
+    // Red is how wet the brush still is, green how near to the point of the blade, blue how near to the steel. A pale body with a rim of ink, and a few broad gaps where the brush ran dry, more and more from its beginning.
+    // Four bundles of hair, and single hairs in them. Where a bundle ran dry there is a gap, long at the beginning of the stroke, and at the end too as soon as the steel has left it.
+    float across = i.color.g, along = i.color.b, dry = 1. - i.color.r, wave = .22 * sin(i.uv.y * 2.3), one = bristle(across * 4.6 + wave + 3., i.uv.y * .8), fine = bristle(across * 24. + wave * 3., i.uv.y * 2.6), hair = smoothstep(.18, .80, .66 * one + .34 * fine);
+    float full = .93 * smoothstep(-.12, .72, along) * smoothstep(-.10, .34, across) * smoothstep(1.03, .86 - .5 * dry, along + .10 * (one - .5)) - .95 * dry * (1.2 - .5 * along), left = full - .92 * hair; if (left < 0.) discard;
+    float ink = smoothstep(.15, .06, left) + smoothstep(.86, .90, across + .14 * (one - .5)), wet = smoothstep(.25, .75, one) * .55 + .45 * smoothstep(.3, .7, fine);
+    color = mix(vec3(.50, .48, .42), vec3(.10, .17, .28), clamp(wet * 1.5 - .35 * across + .08, 0., 1.)); color = mix(color, vec3(.022, .030, .075), clamp(ink, 0., 1.)); open = 1.; rough = .9; n = i.view; s.emissive = color * .04;
     }
     s.baseColor = color; s.roughness = mix(rough, .25, wet * .5); s.normal = n; s.occlusion = mix(.35, 1., smoothstep(0., .85, open)); s.specular = mix(.35, 1., open);
 }

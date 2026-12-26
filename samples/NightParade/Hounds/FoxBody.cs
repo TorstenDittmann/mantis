@@ -116,7 +116,7 @@ internal static class FoxBody
     [
         ("near", new(.0105f, .0042f, .0110f, .0044f, 0, 1, 0, 0, 1, 7000)),
         ("middle", new(.0170f, .0085f, .0180f, .0090f, 0, 1, 0, 0, 2, 4500)),
-        ("shade", new(.0230f, .0160f, .0230f, .0140f, 0, 0, 0, 0, 2))
+        ("shade", new(.0215f, .0190f, .0215f, .0140f, 0, 0, 0, 0, 4, 3000))
     ];
 
     /// <summary>How the ear is bent, from its root (v 0) to its tip.</summary>
@@ -143,7 +143,12 @@ internal static class FoxBody
             var tongue = new Clay(); tongue.Rod(Jaw, new(0, .4440f, -.3200f), new(0, .4445f, -.3960f), .0070f, .0050f, 1.25f, .004f); body.Clay(tongue, tongue.Skin(.0030f), (_, _) => new(0, 0, 3, 1));
             for (int i = 0; i < 4; i++) { bool under = i >= 2; float to = i % 2 == 0 ? -1 : 1, long_ = under ? .0060f : .0085f; var at = new Vector3(to * (under ? .0052f : .0066f), under ? .4425f : .4450f, under ? -.3960f : -.4000f); float down = under ? 1 : -1; body.Sheet(7, 4, true, (u, v) => { var (sn, cs) = SinCos(u * Tau); return at + new Vector3(cs * .0016f * (1 - v), down * long_ * v, sn * .0016f * (1 - v) + .0020f * v * v); }, (_, _) => new(under ? Jaw : Skull, 1), (_, _, _) => new(0, 0, 4, 1), under); }
         }
-        if (shade) return [body.Part("body", null!)];
+        // Ears and the longest tufts make the outline, also far away and in the shadow.
+        if (shade)
+        {
+            for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 0, 1), side != 0); body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 9, .7f), side == 0); }
+            Grow(); return [body.Part("body", null!)];
+        }
         for (int s = 0; s < 2; s++)
         {
             int side = s; float to = s == 0 ? -1 : 1; var eye = Side(EyeAt, side); var out_ = Vector3.Normalize(new Vector3(to * .74f, .12f, -1)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); var y = Vector3.Cross(out_, x);
@@ -157,10 +162,11 @@ internal static class FoxBody
             body.Sheet(18, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.025f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(0, 0, 0, .15f + .75f * Smooth(.02f, .16f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(16, 18, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(0, 0, inner == 0 ? 0 : 9, inner == 0 ? 1 : .35f + .65f * Smooth(0, .35f, v)), (side == 0) != (inner == 0)); }
         }
-        var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken);
+        Grow();
         Painted.Whiskers(body, Skull, i => { int s = i % 2; float to = s == 0 ? -1 : 1; return (head.Onto(Side(new(.0115f, .4480f + .0030f * (i / 2), -.3960f + .006f * (i / 2)), s)), new(to, -.12f + .16f * (i / 2), .22f)); }, 6, .050f, .0005f);
         return [body.Part("body", null!)];
 
+        void Grow() { var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken); }
         float Skin(Vector3 p, Vector3 n) => Fur(p, n) * Smooth(.0004f, .0030f, Mouth(p));
         // How long a tuft is, how broad, and how far its point stands away: cheeks, breast, breeches, and a brush as thick as she is.
         static (float, float, float) Tuft(Vector3 p, Vector3 n)

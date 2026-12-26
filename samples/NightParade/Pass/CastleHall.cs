@@ -197,11 +197,19 @@ internal static partial class Castle
             bool back = i >= 11; int n = i % 11; float t = (n + .5f) / 11; Vector2 a = new(Small.X - .5f, Small.Z + 1.75f), b = new(3.6f, -11.2f + 1.3f), way = Vector2.Normalize(b - a) * (back ? -1 : 1), side = new(-way.Y, way.X); var at = Vector2.Lerp(a, b, back ? 1 - t : t) + side * ((n % 2 == 0 ? .075f : -.075f) + (back ? -.42f : 0)) + new Vector2(0, back ? 0 : -.2f); float s = n % 2 == 0 ? 1 : -1;
             Vector3 P(float x, float z, float y) { var q = at + side * (x * s) + way * z; return new(q.X, y, q.Y); } m.Sheet(Snow.Ice, (u, v) => { float g = u * Tau, z = Cos(g) * .112f, x = Sin(g) * (.030f + .013f * Smooth(-.02f, .08f, z)) + .006f * Cos(g * 2); return P(x * v, z * v, .012f - .010f * v * v); }, 16, 3, Vector3.UnitY, (u, v) => new(u, v), (_, _) => new(1, .001f, 0, .25f)); for (int q = 0; q < 5; q++) m.Stone(Snow.Ice, P(-.030f + .016f * q, .128f - .0045f * q * q * .6f, .006f), new(.017f - .0018f * q, .012f, .020f), 0, 0, new(1, .001f, 0), 6);
         }
-    }, 24) { Casts = 0b0001 };
+    }, 24) { Casts = 0b0001, Layers = Shades.Fine /* The moon comes through the ice of the windows. */ };
 
+    private const float Board = 23.9f; private static readonly Vector3 Pane = new(-HalfX, 6.15f, 0), Moon_ = Pane + new Vector3(-22, 11, 0);
+    /// <summary>What the moon sees of the west wall: a board across its way, just inside the outer face, with a hole for each window. The keep outside the board does not stop it, and nothing but the windows lets it in. Only its shadow is drawn.</summary>
+    private static readonly House Sieve = new("pass-castle-west", (m, _, _) =>
+    {
+        var way = Vector3.Normalize(Pane - Moon_); Vector3 On(float y, float z) { var to = new Vector3(-HalfX, y, z) - Moon_; return Moon_ + to * (Board / Vector3.Dot(to, way)); }
+        float[] zs = [-22, .. Panes.SelectMany(z => (float[])[z - 1, z + 1]), 22], ys = [-9, 4.9f, 7.4f, 18];
+        for (int i = 0; i < zs.Length - 1; i++) for (int k = 0; k < 3; k++) if (k != 1 || i % 2 == 0) foreach (int s in (int[])[-1, 1]) { Vector3 a = On(ys[k], zs[i]), b = On(ys[k], zs[i + 1]), c = On(ys[k + 1], zs[i + 1]), d = On(ys[k + 1], zs[i]); if (s > 0) m.Quad(Looks.Dark, a, b, c, d, way, Vector4.One, default, new(1, 0), Vector2.One, new(0, 1)); else m.Quad(Looks.Dark, d, c, b, a, -way, Vector4.One, default, new(1, 0), Vector2.One, new(0, 1)); }
+    }, 24) { Casts = 0 };
     /// <summary>When the ice has gone, there is paper in the windows as in any other house.</summary>
     private static readonly House Papers = new("pass-castle-papers", (m, _, _) => { for (int k = 1; k < 4; k++) { int q = k; In(m, WallAt(k), () => { foreach (var (x0, x1, y0, y1, _) in Holes(q)) { if (y0 < 1) continue; m.Quad(Looks.Lit, new(x0, y0, -.30f), new(x1, y0, -.30f), new(x1, y1, -.30f), new(x0, y1, -.30f), Vector3.UnitZ, Vector4.One, default, new(2, 0), new(2, 2.5f), new(0, 2.5f)); for (int i = 1; i < 5; i++) m.Timber(Looks.Smoked, new(float.Lerp(x0, x1, i / 5f), y0, -.27f), new(float.Lerp(x0, x1, i / 5f), y1, -.27f), .035f, .04f, Vector3.UnitX); for (int i = 1; i < 5; i++) m.Timber(Looks.Smoked, new(x0, float.Lerp(y0, y1, i / 5f), -.27f), new(x1, float.Lerp(y0, y1, i / 5f), -.27f), .035f, .04f, Vector3.UnitY); } }); } }, 24) { Throws = false };
-    private static IEnumerable<House> HallParts => [Papers, Room.House, Throne, Casket, Basin, Leaf_, Cloths, Crept];
+    private static IEnumerable<House> HallParts => [Papers, Sieve, Room.House, Throne, Casket, Basin, Leaf_, Cloths, Crept];
     private static void HallSolids(Action<float, float, float, float, float, float> box)
     {
         // The middle in x and z, the foot, and how wide, high and deep, all from the middle of the floor.
@@ -220,7 +228,9 @@ internal static partial class Castle
         {
             Crept.Draw(canvas, here, light: glow); if (!Is(w, "awake")) Casket.Draw(canvas, seat, light: glow);
             // The light of the day comes in through a hand's breadth of ice, and by night the ice gives back what it has.
-            float noon = Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour)); float seen = glow * (w.Running is Great.Enough ? 7f - 5.7f * noon : 1.3f - .3f * noon); /* Whoever fights here has to see where he puts his feet. By night the ice by the seat is turquoise and the far side violet, so that a dark lord stands before a colour. */ Vector3 Ice(Vector3 night) => Vector3.Lerp(night, new(1.02f, 1.13f, 1.22f), noon) * seen; var blue = Ice(new(.30f, .74f, .88f)); canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21, true) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), (x < 0 ? blue : Ice(new(.62f, .50f, 1))) * 11.0f, 19, false) with { Scatter = .15f });
+            float noon = Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour)); float seen = glow * (w.Running is Great.Enough ? 6.4f - 5.2f * noon : 1.3f - .3f * noon); /* Whoever fights here has to see where he puts his feet. By night the ice by the seat is turquoise and the far side violet, so that a dark lord stands before a colour. */ Vector3 Ice(Vector3 night) => Vector3.Lerp(night, new(1.02f, 1.13f, 1.22f), noon) * seen; var blue = Ice(new(.30f, .74f, .88f)); canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), (x < 0 ? blue : Ice(new(.62f, .50f, 1))) * 11.0f, 19, false) with { Scatter = .15f });
+            // Through the four windows in the west it falls onto the floor, a cold sheet for each. Who steps into one is seen, and throws a long shadow.
+            Sieve.Draw(canvas, here, RenderPass.Shadow); canvas.Lights.Add(LocalLight.Spot(Hall + Moon_, Vector3.Lerp(new(.26f, .72f, 1), new(.58f, .54f, .46f), noon) * glow * 24f, 62, Vector3.Normalize(Pane - Moon_), .54f, .58f, true) with { Falloff = 0, Near = Board - .2f, Scatter = 1.2f });
             canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.50f, .70f, .92f) * glow * 4, 9, false) with { Scatter = .4f });
         }
         else
