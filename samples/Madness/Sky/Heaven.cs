@@ -27,6 +27,8 @@ internal sealed class Heaven
     // The light that skies throw on things takes a few milliseconds to work out, so it follows in steps on another thread.
     private (int, int, int, int) _state = (-1, 0, 0, 0); private EnvironmentMap? _around; private Task<EnvironmentMap>? _next; private (int, int, int, int) _wanted;
 
+    /// <summary>The snow that only lies close to the eye, wherever this ground has any. See <see cref="Place.Every"/>.</summary>
+    public void Every(Scene scene, World world) { if (world.Level.Ground is { CellSize: <= 4 } && world.Air.Deep <= .6f) Tools.Cover.Every(scene); }
     /// <summary>After every tick: wind, and what was pressed into the snow.</summary>
     /// <param name="reading">Somebody looks into the notebook: only the wind goes on.</param>
     public void Tick(World world, bool reading = false)

@@ -32,6 +32,8 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         }
     }
 
+    /// <summary>The snow close by and what boots break loose from it.</summary>
+    public void Every(Scene scene) { foreach (var look in (ShaderMaterial[])[Look, Broken]) scene.Batches.Add(new(new Mesh(Grain.Vertices, Grain.Indices) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color }); }
     private ShaderMaterial Broken => field ??= Stock.Core.Surface("sky_clod").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f) { Scatter = new(.12f, .15f, .19f), ScatterDepth = .012f }).With("lies", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
     private Mesh Lump => field ??= Clod(12, 7); private Mesh Grain => field ??= Clod(6, 4);
     // What a boot breaks loose lies around its print, most of it before the toe.

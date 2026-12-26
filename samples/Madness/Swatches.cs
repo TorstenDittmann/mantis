@@ -1,0 +1,30 @@
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// One piece of every kind of surface that the looks of a chapter hold. A last look shows all of them under everything that light, water and clouds do anywhere in the
+/// chapter. That needs the richest shader of each, and it draws all the plainer pictures as well. So what one beat shows in the snow is also there for a beat at the water.
+/// </summary>
+internal sealed class Swatches
+{
+    private readonly Dictionary<(object?, MaterialState, Surface, RenderPass, int), Batch> _all = []; private ScreenReflections? _mirror; private LocalLight? _lamp; private CloudLayer? _clouds; private Atmosphere? _air; private SmokeShadows? _smoke;
+    public int Count => _all.Count;
+
+    public void Take(Scene scene)
+    {
+        _mirror ??= scene.Reflections; _smoke ??= scene.SmokeShadows; if (scene.LocalLights.Length > 0) _lamp ??= scene.LocalLights[0]; if (scene.Atmosphere is { Clouds: { } clouds } air) (_air, _clouds) = (air, clouds);
+        foreach (var batch in scene.Batches)
+        {
+            if (batch.Instances.Length == 0) continue; var mesh = batch.Mesh; var stuff = mesh.Material;
+            int kind = (mesh.Skin != null ? 1 : 0) | (mesh.Uv1 != null ? 2 : 0) | (mesh.Maps != null ? 4 : 0) | (mesh.Impostor != null ? 8 : 0) | (stuff?.Hair != null ? 16 : 0) | (stuff is { } m && m.Scatter != default ? 32 : 0) | (batch.SoftDistance > 0 ? 64 : 0) | (batch.Data != null ? 128 : 0) | (batch.FirstPerson ? 256 : 0) | (batch.ReceiveSunShadow ? 512 : 0) | (stuff == null ? 1024 : 0);
+            _all.TryAdd((mesh.Shading?.Shader, mesh.Shading?.State ?? default, mesh.Surface, batch.Passes, kind), batch with { Instances = [batch.Instances[0]], Data = batch.Data is { Length: > 0 } data ? [data[0]] : batch.Data });
+        }
+    }
+
+    public Scene Put(Scene scene)
+    {
+        scene.Reflections ??= _mirror; scene.SmokeShadows ??= _smoke; if (_lamp is { } lamp && scene.LocalLights.Length == 0) scene.LocalLights = [lamp]; if (_clouds != null) scene.Atmosphere = scene.Atmosphere is { } air ? air with { Clouds = air.Clouds ?? _clouds } : _air;
+        scene.Batches.AddRange(_all.Values); return scene;
+    }
+}

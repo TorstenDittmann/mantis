@@ -10,6 +10,9 @@ internal sealed class SeaLook(Sea sea)
     private WaterGeometry? _water; private readonly Mesh[] _far = new Mesh[10]; private readonly Instance[][] _pack = new Instance[10][];
     private readonly Mesh[] _plates = new Mesh[4], _bits = new Mesh[4], _crumb = new Mesh[4], _close = new Mesh[4]; private readonly List<(Vector3 At, float Size, float Turn, int Kind)> _brash = []; private Mesh? _below, _bed, _eye;
 
+    /// <summary>The water in a boat and from below, and what swims under the ice.</summary>
+    public void Every(Scene scene) { _water?.AppendKinds(scene); foreach (var (mesh, passes) in ((Mesh?, RenderPass)[])[(_below, RenderPass.Both), (_eye, RenderPass.Color)]) if (mesh != null) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = passes }); }
+
     public IEnumerable<float> Load(World world)
     {
         foreach (float part in Looks.Prepare()) yield return .02f * part; _cakes.Clear(); _brash.Clear(); foreach (float part in BoatLook.Load()) yield return .02f + .08f * part;
