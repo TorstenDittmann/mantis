@@ -22,7 +22,7 @@ public sealed partial class ProjectGame
         };
         private readonly Canvas _canvas = new(Scene);
         private static readonly Mantis.Rendering.ScreenEffect? Look = Looks_(Environment.GetEnvironmentVariable("NIGHT_LOOK"));
-        private static Mantis.Rendering.ScreenEffect? Looks_(string? name) { if (name == "0") return null; var e = Assets.Load(typeof(ProjectGame).Assembly).Screen("look").CreateEffect(); return name switch {
+        private static Mantis.Rendering.ScreenEffect? Looks_(string? name) { if (name == "0") return null; name ??= "1"; var e = Assets.Load(typeof(ProjectGame).Assembly).Screen("look").CreateEffect(); return name switch {
             "1" => e.With("how", new Vector4(3.2f, .9f, 0, 0)).With("tone", new Vector4(0, 1.15f, .6f, 1)).With("shade", new Vector4(.03f, .035f, .10f, 0)).With("light", new Vector4(1.07f, 1.01f, .90f, 0)).With("open", new Vector4(.74f, .25f, 0, 0)),
             "2" => e.With("how", new Vector4(3, 1, .9f, .07f)).With("tone", new Vector4(5, .92f, 1, 1)).With("shade", new Vector4(.03f, .05f, .13f, 0)).With("light", new Vector4(1.05f, 1, .90f, 0)).With("open", new Vector4(.64f, .2f, 0, 0)),
             _ => e.With("how", new Vector4(1.6f, .8f, .6f, 0)).With("tone", new Vector4(0, 1.22f, .5f, 1)).With("shade", new Vector4(.035f, .02f, .11f, 0)).With("light", new Vector4(1.05f, 1.02f, .94f, 0)).With("open", new Vector4(.66f, .35f, 0, 0)) }; }
