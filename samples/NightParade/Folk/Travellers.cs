@@ -125,7 +125,7 @@ internal static partial class Travellers
     public static bool Day(ProjectGame w) => w.Chapter == Chapter.Free && w.Fact("hunt.wake") == "none" && w.Fact("hunt.home") == "none" && !Tale.Bride.Waits(w);
     private static bool Goes(ProjectGame w, string id) => id switch
     {
-        "jiro" => Home(w), "oyuki" => w.Fact("oyuki.home") is "suma" or "headman" or "den", _ => true
+        "jiro" => Home(w), "oyuki" => w.Fact("oyuki.home") is "suma" or "headman" or "den", "matahachi" => !Tale.Letter.Busy(w), _ => true
     };
     /// <summary>Whether the boy out of the ice is with his sister.</summary>
     public static bool Home(ProjectGame w) => w.Fact("castle.jiro") == "home";
