@@ -139,6 +139,24 @@
   "text": "“By the rim. Not by the spokes.”"
  },
  {
+  "id": "50981a6d",
+  "who": "?",
+  "says": "Father?",
+  "text": "“Father?” calls Nami. She has rowed after you."
+ },
+ {
+  "id": "42a7c534",
+  "who": "?",
+  "says": "They are at my boat!",
+  "text": "“They are at my boat!” calls Nami."
+ },
+ {
+  "id": "d376b5e0",
+  "who": "?",
+  "says": "Nami!",
+  "text": "“Nami!” shouts somebody on the pier, and it is not quiet there any more."
+ },
+ {
   "id": "48dca6dd",
   "who": "-",
   "says": "The water is not our grave. It is the lid.",
@@ -194,6 +212,12 @@
   "how": "as if it did not happen often"
  },
  {
+  "id": "7dbc6bc6",
+  "who": "?",
+  "says": "He is angry with me. He is alive.",
+  "text": "“He is angry with me. He is alive.”"
+ },
+ {
   "id": "0715bd6d",
   "who": "boat",
   "says": "Thank you. It will be empty soon.",
@@ -227,6 +251,72 @@
   "says": "Keep it, then.",
   "text": "“Keep it, then,” says the voice, and now it is tired. For a long time something moves away through the water.",
   "how": "very tired, quiet, without anger"
+ },
+ {
+  "id": "fb198b6c",
+  "who": "?",
+  "says": "Six were ordered, for one boat. Five have walked home. This one was never fetched.",
+  "text": "“Six were ordered, for one boat,” says the umbrella maker. “Five have walked home. This one was never fetched.”"
+ },
+ {
+  "id": "31dd9ec2",
+  "who": "?",
+  "says": "Good evening. We are nearly done.",
+  "text": "“Good evening,” says the man in the bow. “We are nearly done.”"
+ },
+ {
+  "id": "eab30b75",
+  "who": "?",
+  "says": "It rained that night. Nobody heard a thing. Make it stop.",
+  "text": "“It rained that night,” says Isa. “Nobody heard a thing.” She counts sixty mon onto the mat. “Make it stop.”"
+ },
+ {
+  "id": "b0b27faf",
+  "who": "?",
+  "says": "It did not rain that night. I heard them up here, until morning. I thought somebody down there would go.",
+  "text": "“It did not rain that night,” says the umbrella maker. “I heard them up here, until morning. I thought somebody down there would go.”"
+ },
+ {
+  "id": "7fb1c6e4",
+  "who": "?",
+  "says": "Only a ladle. Nobody is coming. Nobody has heard us.",
+  "text": "“Only a ladle,” they say. “Nobody is coming. Nobody has heard us.”"
+ },
+ {
+  "id": "c6714e31",
+  "who": "?",
+  "says": "It is his umbrella. He said that he would have it before the rain.",
+  "text": "“It is his umbrella,” says one of them. “He said that he would have it before the rain.”"
+ },
+ {
+  "id": "e79306fa",
+  "who": "?",
+  "says": "It is not enough. It is never enough.",
+  "text": "“It is not enough,” says the man in the bow, just as friendly. “It is never enough.”"
+ },
+ {
+  "id": "f636f267",
+  "who": "?",
+  "says": "Move over. All of you. Bail.",
+  "text": "“Move over,” says Isa, and has a ladle in her hand. “All of you. Bail.”"
+ },
+ {
+  "id": "48bbd7dc",
+  "who": "?",
+  "says": "It did not rain.",
+  "text": "“It did not rain,” says Isa."
+ },
+ {
+  "id": "de3508ec",
+  "who": "?",
+  "says": "It is light enough.",
+  "text": "“It is light enough,” says Isa, and pushes the first one out."
+ },
+ {
+  "id": "b405a7ff",
+  "who": "?",
+  "says": "It is quiet.",
+  "text": "“It is quiet,” says Isa. In your bag something knocks, three times."
  },
  {
   "id": "d4a2c4b1",
@@ -2410,6 +2500,18 @@
   "says": "They all said that they knew the way.",
   "text": "“They all said that they knew the way.”",
   "how": "very quietly, slowly, kind, close to the ear, without any hurry"
+ },
+ {
+  "id": "84ecc76e",
+  "who": "?",
+  "says": "I lost it. In the sea.",
+  "text": "“I lost it,” says Umi. “In the sea.” She looks at the hill while she says it."
+ },
+ {
+  "id": "eebd7400",
+  "who": "genpachi",
+  "says": "What? I hear nothing.",
+  "text": "“What?” says Genpachi. “I hear nothing.” You have not said anything."
  },
  {
   "id": "32d55a26",

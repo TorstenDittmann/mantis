@@ -45,7 +45,7 @@ internal sealed class Kihachi
     {
         if (w.Chapter != Chapter.Free) return; var n = Of(w); var h = w.Hunter; float far = Far(h.Feet, Feet); if (far > 250) n._laid = false; else if (!n._laid && far < 160) { n._laid = true; Trail(w); }
         // Thirty steps on somebody lays a bar before a door, behind you. There is no door.
-        if (n._gone == 1 && far is > 25 and < 60 && w.VoiceTicks <= 0) { n._gone = 2; w.Cue("bar-grip", h.Feet - Scale(h.Ahead, 5) + new Vector3(0, 1.1f, 0), 1); w.Facts["kihachi.bar"] = "1"; }
+        if (n._gone == 1 && far is > 25 and < 60 && w.VoiceTicks <= 0) { n._gone = 2; w.Cue("bar-behind", h.Feet - Scale(h.Ahead, 5) + new Vector3(0, 1.1f, 0), 1); w.Facts["kihachi.bar"] = "1"; }
         if (far < 2.4f && !n._knelt && h.Crouched) { n._knelt = true; w.Tell("He sat down while he could still write.", 240); }
         if (n._warm <= 0 || w.Fact("kihachi") != "hat") return;
         // Hands thaw slowly, and only from hands. Whoever gets up begins again, though not from nothing.
