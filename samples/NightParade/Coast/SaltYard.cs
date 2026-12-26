@@ -47,7 +47,7 @@ internal static class SaltYard
     public static readonly House[] Huts = [new("salt-hut-suga", (m, fine, _) => Shelter(m, fine, -1), 5) { Plain = 45 }, new("salt-hut-masa", (m, fine, _) => Shelter(m, fine, 1), 5) { Plain = 45 }];
     /// <summary>The brine in a pan, and the grate below it when there is no fire: for the pan that is in use, and for the one that is not used any more.</summary>
     public static readonly House Boils = new("salt-boils", (m, _, _) => Liquid(m), 1.4f), Cold = new("salt-cold", (m, _, _) => Lid(m), 1.4f) { Plain = 20 };
-    public static readonly House Sacks = new("salt-sacks", (m, fine, _) => Wall(m, fine), 9) { Plain = 45 };
+    public static readonly House Sacks = new("salt-sacks", (m, _, _) => Wall(m), 9) { Plain = 45 };
     public static readonly House Full = new("salt-bowl", (m, _, _) => Supper(m, false), .3f), Eaten = new("salt-eaten", (m, _, _) => Supper(m, true), .3f), Seats = new("salt-seats", (m, _, _) => { foreach (int s in (int[])[-1, 1]) Things.Put(m, new(s * .95f, .02f, 0), s * .4f, Things.Seat); }, 1.4f) { Plain = 20 };
 
     public static void Solids(Plan plan)
@@ -102,7 +102,7 @@ internal static class SaltYard
         foreach (var (at, size, turn, i) in Row()) { var lean = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f * (Dice(i + 730) - .5f)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .7f * (Dice(i + 740) - .5f)); Rock(m, at - new Vector3(0, .10f, 0), size, lean, i + 760, .04f, .8f + .4f * Dice(i + 720)); }
         foreach (int s in (int[])[-1, 1]) Rock(m, Broken(s) - new Vector3(0, .6f, 0), Whole, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -s * .11f) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, s * .14f), 790 + s, .11f, 1);
         // The stone on which nothing stands by day. Its middle is polished.
-        float foot = Low(0, Stone.Z); m.Slab(Looks.Granite, new(0, (Stone.Y + foot - .2f) / 2, Stone.Z), new(.92f, Stone.Y - foot + .2f, .60f), .06f, new(.80f, .78f, .74f), 5, p => .012f * Exp(-(p.X * p.X + p.Z * p.Z) * 30));
+        float foot = Low(0, Stone.Z); m.Slab(Looks.Granite, new(0, (Stone.Y + foot - .2f) / 2, Stone.Z), new(.92f, Stone.Y - foot + .2f, .60f), .06f, new(.80f, .78f, .74f), 5, p => .012f * Exp(-(p.X * p.X + p.Z * p.Z) * 30), sides: 12);
         foreach (int s in (int[])[-1, 1])
         {
             // The box in which the sea water runs through the sand, on legs, with a spout into the tub below.
@@ -174,8 +174,8 @@ internal static class SaltYard
         foreach (int s in (int[])[-1, 1]) { float x = s * Beside, y = g(x, 0) + Step; for (int i = 0; i < 3; i++) m.Timber(Plank, new(x - .175f + i * .175f, y - .02f, -.53f), new(x - .175f + i * .175f, y - .02f, .57f), .17f, .04f, Vector3.UnitX, Vector3.One * (.8f + .4f * Dice(seed + i + s * 7 + 30)), .004f, default, .008f); foreach (float z in (float[])[-.38f, .42f]) m.Log(Post, new(x - .24f, y - .14f, z), new(x + .24f, y - .14f, z), .10f, .10f, default, new(.9f, .8f, .7f), .06f, 9); }
         // Wood for the night, salt that drips in a basket on a trough, and sacks.
         Things.Put(m, P(1.80f, g(-o * 1.8f, -1.35f) - .02f, -1.35f), side * .05f, q => Things.Firewood(q, .95f, .95f, .7f)); if (!m.Coarse) Things.Put(fine, P(-1.72f, g(o * 1.72f, .95f), .95f), .5f, q => Things.Firewood(q, .5f, .22f, .34f));
-        var heap = P(Heap.X, g(-o * Heap.X, Heap.Z), Heap.Z); m.Turned(Looks.Jar, heap, [new(0, 0), new(.24f, 0), new(.28f, .10f), new(.27f, .20f), new(.25f, .20f), new(.24f, .16f)], null, 24); foreach (float d in (float[])[-.1f, .1f]) m.Timber(Plank, heap + new Vector3(-.34f, .215f, d), heap + new Vector3(.34f, .215f, d), .05f, .025f, Vector3.UnitZ); Things.Put(m, heap + new Vector3(0, .23f, 0), 0, q => Things.Basket(q, .25f, .20f)); Heaped(m, heap + new Vector3(0, .37f, 0), .235f, .20f);
-        Things.Put(m, P(-1.75f, g(o * 1.75f, -1.2f), -1.2f), 1.45f, Things.Bale); if (side > 0) Things.Put(m, P(-1.78f, g(o * 1.78f, -1.2f) + .43f, -1.18f), 1.62f, Things.Bale);
+        var heap = P(Heap.X, g(-o * Heap.X, Heap.Z), Heap.Z); m.Turned(Looks.Jar, heap, [new(0, 0), new(.24f, 0), new(.28f, .10f), new(.27f, .20f), new(.25f, .20f), new(.24f, .16f)], null, 24); foreach (float d in (float[])[-.1f, .1f]) m.Timber(Plank, heap + new Vector3(-.34f, .215f, d), heap + new Vector3(.34f, .215f, d), .05f, .025f, Vector3.UnitZ); Things.Put(m, heap + new Vector3(0, .23f, 0), 0, q => Woven(q, .25f, .20f)); Heaped(m, heap + new Vector3(0, .37f, 0), .235f, .20f);
+        Things.Put(m, P(-1.75f, g(o * 1.75f, -1.2f), -1.2f), 1.45f, q => Sack(q, 50)); if (side > 0) Things.Put(m, P(-1.78f, g(o * 1.78f, -1.2f) + .55f, -1.18f), 1.62f, q => Sack(q, 57));
         // Her straw hat, her other pair of sandals, the scoop. Masa keeps hers in order.
         Things.Put(fine, P(2.32f, 1.55f, -1.4f), o * PI / 2, Things.Hat); Things.Put(fine, P(1.0f, Rim + .16f, -.9f), .4f * side, Things.Ladle); foreach (int s in (int[])[-1, 1]) Things.Put(fine, P(2.05f + (side < 0 ? .06f * s : 0), g(-o * 2.05f, 1.55f) + .004f, 1.55f + s * .06f), PI / 2 + (side < 0 ? .35f * s : 0), q => Things.Sandal(q, .225f));
         // The rake against the front post, when nobody uses it.
@@ -215,12 +215,31 @@ internal static class SaltYard
     }
 
     /// <summary>Sacks from the huts down to the water. One cannot see over them any more.</summary>
-    private static void Wall(Maker m, Maker fine)
+    private static void Wall(Maker m)
     {
-        int k = 0; for (int row = 0; row < 4; row++) for (float z = Back - 2.6f + row % 2 * .36f; z < Front + .3f; z += .725f, k++)
+        int k = 0; for (int row = 0; row < 3; row++) for (float z = Back - 2.6f + row * .31f; z < Front + .3f - row * .31f; z += .62f, k++)
         {
-            float y = (z is > Back and < Front ? Top : Low(0, z)) + row * .405f + .02f; if (Dice(k + 1800) < .05f && row == 3) continue; Things.Put(m, new(.05f * (Dice(k + 1810) - .5f), y, z), PI / 2 + .10f * (Dice(k + 1820) - .5f), q => { if (m.Coarse) q.Tube(Looks.Mat, [new(-.36f, .22f, 0), new(-.30f, .22f, 0), new(.30f, .22f, 0), new(.36f, .22f, 0)], t => t is < .1f or > .9f ? .18f : .225f, new(.85f, .8f, .7f), 9, null, 0, true); else Things.Bale(q); });
+            float y = (z is > Back and < Front ? Top : Low(0, z)) + row * .53f + .02f; if (Dice(k + 1800) < .06f && row == 2) continue; int own = k; Things.Put(m, new(.10f * (Dice(k + 1810) - .5f), y, z), .14f * (Dice(k + 1820) - .5f), q => Sack(q, own));
         }
+    }
+
+    /// <summary>A basket as with a wide brush: three broad bands, and a thick rim.</summary>
+    internal static void Woven(Maker m, float r, float high)
+    {
+        for (int band = 0; band < 3; band++) { float a = band / 3f, b = (band + 1) / 3f, wide = band % 2 * .012f; float R(float t) => r * (.72f + .28f * Sqrt(t)) + wide; m.Turned(Looks.Cane, new(0, high * a, 0), [new(R(a), 0), new(R(a) + .006f, high * .16f), new(R(b), high * .34f)], Vector3.One * (band % 2 == 0 ? .82f : 1.12f), 14); }
+        m.Turned(Looks.Cane, default, [new(0, .02f), new(r * .74f, .02f), new(r * .95f, high)], new(.42f, .38f, .34f), 14); m.Tube(Looks.Cane, [.. Enumerable.Range(0, 15).Select(i => new Vector3(r * Cos(i * Tau / 14), high, r * Sin(i * Tau / 14)))], _ => .020f, new(1.2f, 1.1f, .95f), 5);
+    }
+
+    /// <summary>A sack of straw matting: full, a little sunk, tied in the middle and at both ends with rope as thick as a thumb.</summary>
+    private static void Sack(Maker m, int own)
+    {
+        const float half = .45f, r = .285f; float tone = .74f + .34f * Dice(own + 1830), sunk = .92f + .08f * Dice(own + 1840); float[] ties = [-.30f, 0, .30f];
+        float Thick(float x) { float tie = 0; foreach (float at in ties) tie = Max(tie, Exp(-Pow((x - at) / .045f, 2))); float end = Abs(x) / half; return r * (1 - .13f * tie) * (end > .78f ? 1 - .62f * Pow((end - .78f) / .22f, 1.4f) : 1); }
+        Vector3 At(float x, float a, float more) { float thick = Thick(x) + more, y = Cos(a); return new(x, r * sunk + thick * sunk * (y < -.80f ? -.80f : y) + .012f * Sin(x * 9 + own), thick * 1.06f * Sin(a)); }
+        float[] cuts = m.Coarse ? [-half, -.34f, .34f, half] : [-half, -.40f, -.345f, -.30f, -.255f, -.15f, -.045f, 0, .045f, .15f, .255f, .30f, .345f, .40f, half]; int n = cuts.Length - 1; float Cut(float u) { float t = Math.Clamp(u, 0, 1) * n; int i = Math.Min((int)t, n - 1); return float.Lerp(cuts[i], cuts[i + 1], t - i); }
+        m.Sheet(Looks.Mat, (u, v) => At(Cut(u), v * Tau, 0), m.Coarse ? n * 3 : n, m.Coarse ? 24 : 12, Vector3.UnitY, (u, v) => new(Cut(u) * 1.4f, v * 1.2f), (u, v) => { float x = Cut(u), shade = 1; foreach (float at in ties) shade -= .30f * Exp(-Pow((Abs(x - at) - .045f) / .03f, 2)); return new(new Vector3(.96f, .87f, .70f) * tone * shade * (.80f + .24f * Cos(v * Tau)), 1); }, (u, v, normal) => { float x = Cut(u); var o = At(x, v * Tau, 0) - new Vector3(x * (Abs(x) > .36f ? .55f : 1), r * sunk, 0); return Vector3.Dot(normal, o) < 0 ? -normal : normal; });
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Straw, (u, v) => { var p = At(s * half, u * Tau, 0); var o = new Vector3(s * half, r * sunk, 0); return Vector3.Lerp(o + new Vector3(s * -.03f, 0, 0), p, v); }, m.Coarse ? 18 : 10, 1, new(s, 0, 0), (u, v) => new(v * .2f + u * 2, u), (_, v) => new(Vector3.One * tone * (.35f + .5f * v), 1));
+        if (!m.Coarse) foreach (float at in ties) m.Tube(Looks.Rope, [.. Enumerable.Range(0, 11).Select(i => At(at, i * Tau / 10, .008f))], _ => .021f, new Vector3(1.05f, .95f, .78f) * tone, 5);
     }
 
     /// <summary>A bowl with a lid, a cloth under it, and chopsticks across. Afterwards the lid lies beside it.</summary>

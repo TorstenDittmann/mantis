@@ -43,7 +43,7 @@ internal static class Boat
             var rail = new Vector3[41]; for (int i = 0; i <= 40; i++) rail[i] = At(i / 40f, Line(i / 40f, 2) + new Vector2(-.012f, .006f), s);
             for (int i = 0; i < 40; i++) m.Timber(Hull, rail[i], rail[i + 1] + (rail[i + 1] - rail[i]) * .02f, .066f, .034f, Vector3.UnitX, new Vector3(1.35f, 1.25f, 1.12f) * (.8f + .25f * Smooth(.30f, .10f, Abs(i / 40f - .30f))), .0006f, default, .010f);
             // Nails sit in square holes along each seam, closed with small plugs against the salt.
-            for (int i = 0; i < 34; i++) { float t = .05f + i * .026f; var p = Skin(t, .06f, 1, s, -.014f); fine.Box(Tarred, new(.008f, .020f, .034f), Matrix4x4.CreateRotationZ(-s * .25f) * Matrix4x4.CreateTranslation(p), new(.35f, .33f, .32f), .002f); }
+            for (int i = 0; i < 17; i++) { float t = .05f + i * .052f; var p = Skin(t, .06f, 1, s, -.014f); fine.Box(Tarred, new(.012f, .030f, .060f), Matrix4x4.CreateRotationZ(-s * .25f) * Matrix4x4.CreateTranslation(p), new(.35f, .33f, .32f), .002f); }
         }
         // The bottom from outside and from inside.
         foreach (int up in (int[])[-1, 1]) m.Sheet(up > 0 ? Inside : Tarred, (u, v) => { var p = Line(u, 0); return At(u, new((v * 2 - 1) * p.X, p.Y + (up > 0 ? .045f : 0)), 1); }, 48, 6, new(0, up, 0), (u, v) => new(u * 6.6f, v * .8f), (_, _) => new(Vector3.One * .62f, 1));

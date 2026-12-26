@@ -68,7 +68,7 @@ internal static class CavePicture
         One(new(Cave.Middle(18) - 3.1f, -5.2f, 18.9f), new(2.4f, 9.0f, 2.6f), .14f, .05f, .2f, 970); One(new(Cave.Middle(18) + 3.3f, -5.2f, 18.7f), new(2.8f, 7.4f, 2.4f), .10f, .02f, -.3f, 971); One(new(Cave.Middle(18) + .2f, Cave.Roof - .06f, 18.6f), new(6.8f, 3.0f, 2.6f), .05f, .06f, 0, 972);
         One(new(9.4f, -5.2f, 25), new(3.4f, 6.6f, 4.2f), .16f, -.05f, .3f, 973); One(new(-6.4f, -5.2f, 23.0f), new(3.2f, 8.4f, 3.0f), .12f, .1f, -.6f, 974); One(new(8.0f, -5.2f, 31.4f), new(3.6f, 9.6f, 3), .15f, .06f, .9f, 975); One(new(-3.2f, -5.2f, 34.6f), new(3.2f, 8.2f, 2.6f), .14f, -.04f, .1f, 976);
         // The shelf. It is flat, and hands have made it flatter.
-        One(new(Cave.Shelf.X, -5.2f, Cave.Shelf.Z + .5f), new(6.4f, 5.2f + Cave.Shelf.Y - .04f, 3.2f), 0, 0, .06f, 977); m.Slab(Looks.Field, Cave.Shelf + new Vector3(0, -.10f, -.1f), new(5.2f, .16f, 1.5f), .06f, new(1.0f, .98f, .92f), 6);
+        One(new(Cave.Shelf.X, -5.2f, Cave.Shelf.Z + .5f), new(6.4f, 5.2f + Cave.Shelf.Y - .04f, 3.2f), 0, 0, .06f, 977); m.Slab(Looks.Field, Cave.Shelf + new Vector3(0, -.10f, -.1f), new(5.2f, .16f, 1.5f), .06f, new(1.0f, .98f, .92f), 6, sides: 10);
         // The rope: from an iron ring in the first stone to one in the last.
         for (int s = 0; s < 3; s++) { var path = new Vector3[121]; for (int i = 0; i <= 120; i++) { float z = -.9f + i / 120f * 19.6f, a = i * 1.3f + s * Tau / 3; path[i] = new Vector3(Cave.Middle(z), Cave.Rope, z) + new Vector3(Cos(a), Sin(a), 0) * .020f; } m.Tube(Fibre, path, _ => .024f, new(.9f + .08f * s), 6); }
         for (int i = 0; i < 5; i++) { float z = -.6f + i * 4.7f; m.Tube(Looks.Iron, [new(Cave.Middle(z), Cave.Roof + .3f, z), new(Cave.Middle(z) + .03f, Cave.Rope + .10f, z), new(Cave.Middle(z), Cave.Rope - .05f, z), new(Cave.Middle(z) - .05f, Cave.Rope + .04f, z)], _ => .018f, null, 7); }
@@ -118,11 +118,18 @@ internal static class CavePicture
     private static readonly House Day = new("cave-day", (m, _, _) =>
     {
         void Pane(Vector4 color, float back, float wide, float low, float high) { var c = Cave.Hall + Opens * back; int n = 22; for (int i = 0; i < n; i++) { float a = i * Tau / n, b = (i + 1) * Tau / n; Vector3 P(float t) => c + Beside * (Cos(t) * wide * (1 + .12f * Sin(t * 3 + back))) + new Vector3(0, (low + high) / 2 + Sin(t) * (high - low) / 2, 0); var o = c + new Vector3(0, (low + high) / 2, 0); m.Quad(Planes, o, P(a), P(b), P(b), -Opens, color, default, default, default, default); } }
-        Pane(Lit(.01f, .13f, .26f), 12.9f, 14, -10, 5); Pane(Lit(.02f, .34f, .52f), 12.6f, 7.5f, -7, .6f); Pane(Lit(.10f, .55f, .66f), 12.2f, 4.9f, -5.4f, -.5f); Pane(Lit(.42f, .95f, .92f), 11.8f, 3.4f, -4.7f, -1.0f); Pane(Lit(1.5f, 1.9f, 1.65f), 11.4f, 2.0f, -3.9f, -1.7f);
+        Pane(Lit(.01f, .13f, .26f), 12.9f, 14, -10, 5); Pane(Lit(.010f, .13f, .22f), 12.6f, 7.5f, -7, .6f); Pane(Lit(.02f, .16f, .24f), 12.2f, 5.6f, -5.8f, -.2f); Pane(Lit(.05f, .20f, .26f), 11.9f, 4.4f, -5.2f, -.7f); Pane(Lit(.14f, .27f, .28f), 11.6f, 3.2f, -4.6f, -1.2f); Pane(Lit(.34f, .40f, .34f), 11.3f, 1.9f, -3.9f, -1.8f);
         // On the sand before it lies the same light, long and in tongues.
         void Tongues(Vector4 color, int own, int many, float open, float from, float to, float wide, float over) { for (int k = 0; k < many; k++) { float a = (k - (many - 1) / 2f) / many * open + .07f * (Dice(k + own, 20) - .5f), end = to + 3.4f * Dice(k + own, 21); var way = Vector3.Normalize(Opens * 1 + Beside * a); var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)) * wide * (.7f + .6f * Dice(k + own, 22)); Vector3 G(float r, float s) => Cave.Hall + way * r + side * s + new Vector3(0, -Cave.Deep + .012f * r * r + over, 0); m.Quad(Planes, G(from, -1), G(from, 1), G(end, .35f), G(end, -.35f), Vector3.UnitY, color, default, default, default, default); } }
-        Tongues(Lit(.004f, .055f, .085f), 0, 9, 3.4f, 9.6f, -8.5f, 2.2f, .30f); Tongues(Lit(.012f, .14f, .19f), 20, 8, 2.0f, 9.4f, -4.0f, 1.3f, .33f); Tongues(Lit(.05f, .36f, .43f), 40, 6, 1.1f, 9.2f, 1.0f, .8f, .36f); Tongues(Lit(.22f, .62f, .62f), 60, 5, .7f, 9.0f, 3.6f, .5f, .39f);
+        Tongues(Lit(.004f, .055f, .085f), 0, 9, 3.4f, 9.6f, -8.5f, 2.2f, .30f); Tongues(Lit(.012f, .14f, .19f), 20, 8, 2.0f, 9.4f, -4.0f, 1.3f, .33f); Tongues(Lit(.04f, .24f, .29f), 40, 6, 1.1f, 9.2f, 1.0f, .8f, .36f); Tongues(Lit(.12f, .32f, .33f), 60, 5, .7f, 9.0f, 3.6f, .5f, .39f);
     }, 30) { Throws = false };
+    /// <summary>The rock round the hole takes some of the light, so that it has no hard edge.</summary>
+    private static readonly House Halo = new("cave-halo", (m, _, _) =>
+    {
+        const int across = 40, steps = 7; Vector3 P(int i, int j) { float a = i * Tau / across, e = .93f + 1.5f * j / steps + .10f * (Dice(i % across * 9 + j, 30) - .5f), y = Max(-Cave.Deep + .2f, -2.9f + 1.9f * e * Sin(a)); var o = Opens * 7.5f + Beside * (3.9f * e * Cos(a)); var foot = Reach(Vector3.Normalize(o)); return y <= 0 ? foot * .965f + new Vector3(0, y, 0) : Reach(Vector3.Normalize(o + new Vector3(0, y, 0))) * .965f; }
+        Vector4 Dye(int j) { float k = 1 - j / (float)steps; return Lit(.06f * k * k, .24f * k * k, .27f * k * k); }
+        for (int j = 0; j < steps; j++) for (int i = 0; i < across; i++) { Vector3 a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1); m.Quad(Net, a, b, c, d, -Opens, Dye(j), default, default, default, default); }
+    }, 14) { Throws = false };
     /// <summary>What the water throws at the roof: a net of light that never lies still.</summary>
     private static readonly House Web = new("cave-web", (m, _, _) =>
     {
@@ -156,7 +163,7 @@ internal static class CavePicture
         for (int s = 0; s < 3; s++) { var path = new Vector3[13]; for (int i = 0; i <= 12; i++) { float a = i * 1.3f + s * Tau / 3; path[i] = new Vector3(0, Cave.Rope, -.9f + i * .165f) + new Vector3(Cos(a), Sin(a), 0) * .02f; } m.Tube(Fibre, path, _ => .024f, null, 6); }
     }, 16) { Plain = 110 };
 
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Web, Back, .. Eighth, Cave.Ear, Cave.Hair]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Halo, Web, Back, .. Eighth, Cave.Ear, Cave.Hair]) yield return () => { while (house.Ahead()) { } }; }
     public static void Outside(Canvas canvas) { if (Cave.Within(canvas.Eye) || Vector3.Distance(canvas.Eye, Cave.Mouth) > 420) return; Front.Draw(canvas, Cave.Place); }
 
     // ---------------------------------------------------------------- from inside
@@ -167,7 +174,7 @@ internal static class CavePicture
     {
         canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; canvas.Scene.Batches.Clear();
         float sun = Sun(w), t = canvas.Time, light = .05f + .95f * sun, sea = Tides.Level(w); Rock.Draw(canvas, Cave.Place); Cloths.Draw(canvas, Cave.Place); Eighth[w.Fact("cave.whole") == "" ? 0 : 1].Draw(canvas, Matrix4x4.CreateTranslation(_eighth) * Cave.Place); Day.Draw(canvas, Cave.Place, RenderPass.Color, light: light); Back.Draw(canvas, Cave.Place, RenderPass.Color, light: .02f + .98f * sun);
-        Web.Draw(canvas, Matrix4x4.CreateTranslation(Cave.Hall) * Cave.Place, RenderPass.Color, light: light);
+        Halo.Draw(canvas, Matrix4x4.CreateTranslation(Cave.Hall) * Cave.Place, RenderPass.Color, light: light); Web.Draw(canvas, Matrix4x4.CreateTranslation(Cave.Hall) * Cave.Place, RenderPass.Color, light: light);
         // Below the water stand the lamps that are the sun: one in the hole, and what the sand gives back.
         void Lamp(Vector3 at, Vector3 color, float range) => canvas.Lights.Add(LocalLight.Point(Vector3.Transform(at, Cave.Place), color * light, range) with { Falloff = 1.2f }); float moves = 1 + .07f * Sin(t * 1.3f) + .05f * Sin(t * 2.1f);
         Lamp(Cave.Hall + Opens * 6.0f + new Vector3(0, -1.5f, 0), new Vector3(.34f, 1, 1.0f) * 30 * moves, 30); Lamp(Cave.Hall + Opens * .5f + new Vector3(0, -2.2f, 0), new Vector3(.16f, .72f, .95f) * 16, 24); Lamp(Cave.Hall + new Vector3(1.5f, -1.6f, 3.6f), new Vector3(.14f, .60f, .85f) * 6, 14); Lamp(new(Cave.Middle(17), -1.3f, 18.0f), new Vector3(.16f, .72f, .82f) * 14, 18); Lamp(new(.1f, -1.2f, 10), new Vector3(.12f, .55f, .72f) * 5, 12); Lamp(Cave.Hall + new Vector3(-1, 4.2f, -2), new Vector3(.30f, .62f, .66f) * 7, 14); Lamp(new(0, -.2f, -.8f), new Vector3(1, .90f, .70f) * 12, 14);
