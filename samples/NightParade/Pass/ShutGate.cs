@@ -195,13 +195,13 @@ internal static class ShutGate
         // Two posts, each from one trunk, on stones. The beam over them was a tree with a bend in it.
         foreach (int s in (int[])[-1, 1])
         {
-            float x = s * (Half + .24f); m.Timber(Grey, L(x, 0, -.2f), new(x, 4.25f, 0), .44f, .44f, Vector3.UnitX, null, .007f, default, .03f); m.Slab(Looks.Granite, L(x, 0, .02f), new(.86f, .36f, .84f), .1f * s, new(.8f), 5, null, 26);
+            float x = s * (Half + .29f); m.Timber(Grey, L(x, 0, -.2f), new(x, 4.25f, 0), .57f, .57f, Vector3.UnitX, null, .007f, default, .03f); m.Slab(Looks.Granite, L(x, 0, .02f), new(1.10f, .42f, 1.04f), .1f * s, new(.8f), 5, null, 12);
             m.Timber(Grey, L(x, -1.95f, -.2f), new(x, 3.35f, -1.95f), .24f, .24f, Vector3.UnitX, null, .005f); m.Slab(Looks.Granite, L(x, -1.95f, .02f), new(.5f, .3f, .5f), .3f, new(.8f), 5, null, 20); foreach (float y in (float[])[.95f, 2.75f]) m.Timber(Grey, new(x, y, .32f), new(x, y, -2.22f), .20f, .11f, Vector3.UnitY, null, .004f);
             // An iron shoe round the foot, and bands.
-            foreach (float y in (float[])[.42f, 2.2f]) { m.Box(Rust, new(.462f, .10f, .462f), new Vector3(x, y, 0), null, .012f); foreach (float k in (float[])[-.13f, .13f]) m.Stone(Rust, new(x + k, y, .236f), new(.05f, .05f, .03f), 0, .1f, null, 8); }
+            foreach (float y in (float[])[.42f, 2.2f]) { m.Box(Rust, new(.60f, .13f, .60f), new Vector3(x, y, 0), null, .012f); foreach (float k in (float[])[-.13f, .13f]) m.Stone(Rust, new(x + k * 1.3f, y, .305f), new(.075f, .075f, .045f), 0, .1f, null, 8); }
             m.Timber(Grey, new(x, 3.35f, -1.95f), new(x, 4.02f, -.05f), .16f, .14f, Vector3.UnitX, null, .004f);
         }
-        m.Timber(Grey, new(-2.95f, 3.40f, 0), new(2.95f, 3.44f, 0), .50f, .42f, Vector3.UnitY, null, .010f, new(0, .10f, .02f), .05f); m.Timber(Grey, new(-Wing + .1f, 4.30f, 0), new(Wing - .1f, 4.30f, 0), .30f, .26f, Vector3.UnitY, null, .006f); m.Timber(Grey, new(-2.75f, 3.42f, -1.95f), new(2.75f, 3.42f, -1.95f), .20f, .18f, Vector3.UnitY, null, .005f);
+        m.Timber(Grey, new(-2.95f, 3.40f, 0), new(2.95f, 3.44f, 0), .60f, .50f, Vector3.UnitY, null, .010f, new(0, .10f, .02f), .05f); m.Timber(Grey, new(-Wing + .1f, 4.30f, 0), new(Wing - .1f, 4.30f, 0), .30f, .26f, Vector3.UnitY, null, .006f); m.Timber(Grey, new(-2.75f, 3.42f, -1.95f), new(2.75f, 3.42f, -1.95f), .20f, .18f, Vector3.UnitY, null, .005f);
         foreach (float x in (float[])[-2.6f, -.9f, .9f, 2.6f]) { m.Timber(Grey, new(x, 4.02f, -1.62f), new(x, 4.02f, 1.62f), .24f, .16f, Vector3.UnitY, null, .005f); m.Timber(Grey, new(x, 4.12f, 0), new(x, Ridge - .18f, 0), .18f, .16f, Vector3.UnitX, null, .004f); }
         foreach (int s in (int[])[-1, 1]) m.Timber(Grey, new(-Wing, 4.17f, s * 1.55f), new(Wing, 4.17f, s * 1.55f), .15f, .15f, Vector3.UnitY, null, .004f);
         // Rafters, and boards that lie one over the other from the eaves up.
@@ -212,7 +212,8 @@ internal static class ShutGate
         m.Timber(Plank, new(0, 3.02f, .27f), new(0, 4.02f, .37f), .78f, .06f, Vector3.UnitX, null, .004f, default, .012f); Brushed.Write(m, "止", new(-.29f, 3.865f, .388f), new(.58f, 0, 0), new(0, -.62f, -.062f), .11f, Cut); foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Rope, .012f, new(s * .30f, 3.99f, .385f), new(s * .31f, 4.12f, .28f), new(s * .31f, 4.17f, .14f));
         m.Timber(Grey, L(-Half, 0, -.02f), L(Half, 0, -.02f), .30f, .16f, Vector3.UnitZ, null, .006f);
         Wall(m, fine, Half + .40f, North, 0); Wall(m, fine, -Half - .40f, FellFrom, 1); Wall(m, fine, FellTo, South, 2); Fallen(m, fine); Camp(m, fine);
-        Snow.Icicles(fine, new(-Wing, Roof(Eave) - .06f, Eave + .06f), new(Wing, Roof(Eave) - .06f, Eave + .06f), .95f, 31); Snow.Icicles(fine, new(-Wing, Roof(Eave) - .06f, -Eave - .06f), new(Wing, Roof(Eave) - .06f, -Eave - .06f), .7f, 32); Snow.Icicles(fine, new(-Half, 3.20f, .20f), new(-.45f, 3.20f, .20f), .5f, 33); Snow.Icicles(fine, new(.45f, 3.20f, .20f), new(Half, 3.20f, .20f), .6f, 34);
+        // From the eaves it hangs in a few places, and nowhere twice in the same length.
+        foreach (var (x0, x1, z, down, n) in ((float, float, int, float, int)[])[(-Wing, -Wing + 1.5f, 1, 1.25f, 31), (1.15f, Wing, 1, .85f, 33), (-Wing + .4f, -.6f, -1, .7f, 34), (1.4f, Wing, -1, 1.1f, 35)]) Castle.Curtain(fine, new(x0, Roof(Eave) - .06f, z * (Eave + .04f)), new(x1, Roof(Eave) - .06f, z * (Eave + .04f)), new(0, 0, z), down, .04f, n, -99, .5f);
     }
 
     /// <summary>How high the wall still is. Where it has fallen it ends in steps and teeth.</summary>
@@ -224,13 +225,13 @@ internal static class ShutGate
         {
             float a = low + b * wide, e = a + wide, foot = L((a + e) / 2, 0).Y; int seed = 100 + part * 40 + b; bool whole = Tall(a + .02f) > 2.6f && Tall(e - .02f) > 2.6f;
             // Stones without mortar below, and above them clay with a white skin that is coming off.
-            for (int row = 0; row < 2; row++) foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 4; i++) { float x = a + (i + .5f + (row == 1 ? .28f : 0)) * wide / 4, w = wide / 4 * (1.05f + .22f * Dice(seed * 9 + i, 3)); if (x > e + .1f) continue; m.Stone(Looks.Field, new(x, L(x, s * .3f).Y + .12f + row * .36f, s * (.33f - .05f * row)), new(w * 1.04f, .40f + .16f * Dice(seed * 9 + i, 33), .50f), s > 0 ? 0 : PI, .95f, new(1.0f + .35f * (Dice(seed * 9 + i + row * 4, 34) - .5f)), 16); }
+            for (int row = 0; row < 2; row++) foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 3; i++) { float x = a + (i + .5f + (row == 1 ? .45f : 0) + .30f * (Dice(seed * 7 + i + row * 5 + s, 35) - .5f)) * wide / 3, w = wide / 3 * (.72f + .62f * Dice(seed * 9 + i + row * 3, 3)); if (x > e + .1f) continue; m.Stone(Looks.Field, new(x, L(x, s * .3f).Y + .12f + row * .36f, s * (.38f - .06f * row)), new(w * 1.04f, .34f + .34f * Dice(seed * 9 + i + row * 3, 33), .52f + .22f * Dice(seed * 9 + i, 36)), s > 0 ? 0 : PI, .95f, Vector3.Lerp(new(.68f, .70f, .84f), new(1.30f, 1.20f, 1.08f), Dice(seed * 9 + i + row * 4, 34)), 11); }
             foreach (int s in (int[])[-1, 1])
             {
-                float T(float x) => foot + (whole ? 2.62f : Tall(x)); m.Sheet(Looks.Clay, (u, v) => new(float.Lerp(a, e, u), float.Lerp(foot + .55f, T(float.Lerp(a, e, u)), v), s * (.262f - .035f * v + .012f * Maker.Wave(u * 5 + seed, v * 6, 2312))), 12, 10, new(0, 0, s), (u, v) => new(float.Lerp(a, e, u), v * 2), (u, v) => new(new Vector3(.62f, .56f, .50f) * (.85f + .25f * v), 1));
+                float T(float x) => foot + (whole ? 2.62f : Tall(x)); m.Sheet(Looks.Clay, (u, v) => new(float.Lerp(a, e, u), float.Lerp(foot + .55f, T(float.Lerp(a, e, u)), v), s * (.262f + .17f * Smooth(.30f, 0, v) - .035f * v + .012f * Maker.Wave(u * 5 + seed, v * 6, 2312))), 12, 10, new(0, 0, s), (u, v) => new(float.Lerp(a, e, u), v * 2), (u, v) => new(new Vector3(.62f, .56f, .50f) * (.85f + .25f * v), 1));
                 // The skin sinks into the clay where it has come off, so that its edge runs as a crack runs.
-                float Off(float x, float v) { float edge = Min(Abs(x - FellFrom), Abs(x - FellTo)); return .5f + .5f * Maker.Wave(x * .9f, v * 2.0f + s * 3, 2313) + .16f * Maker.Wave(x * 4, v * 7, 2314) + .05f * Maker.Wave(x * 13, v * 25, 2315) + .22f * Pow(1 - v, 3) + .5f * (1 - Smooth(.2f, 2.2f, edge)) - .74f; }
-                m.Sheet(Looks.Lime, (u, v) => { float x = float.Lerp(a, e, u); return new(x, float.Lerp(foot + .56f, T(x) - (whole ? 0 : .06f), v), s * (.262f - .035f * v + .012f * Maker.Wave(u * 5 + seed, v * 6, 2312) + .017f - .034f * Smooth(-.035f, .035f, Off(x, v)))); }, 44, 40, new(0, 0, s), (u, v) => new(float.Lerp(a, e, u), v * 2), (u, v) => new(new Vector3(.86f, .84f, .80f) * (.72f + .30f * v) * (1 - .35f * Smooth(-.16f, .0f, Off(float.Lerp(a, e, u), v))), 1), null, (u, v) => Off(float.Lerp(a, e, u), v) > .10f);
+                float Off(float x, float v) { float edge = Min(Abs(x - FellFrom), Abs(x - FellTo)); return .5f + .5f * Maker.Wave(x * .9f, v * 2.0f + s * 3, 2313) + .09f * Maker.Wave(x * 3, v * 5, 2314) + .22f * Pow(1 - v, 3) + .5f * (1 - Smooth(.2f, 2.2f, edge)) - .74f; }
+                m.Sheet(Looks.Lime, (u, v) => { float x = float.Lerp(a, e, u); return new(x, float.Lerp(foot + .56f, T(x) - (whole ? 0 : .06f), v), s * (.262f + .17f * Smooth(.30f, 0, v) - .035f * v + .012f * Maker.Wave(u * 5 + seed, v * 6, 2312) + .021f - .055f * Smooth(-.035f, .035f, Off(x, v)))); }, 26, 18, new(0, 0, s), (u, v) => new(float.Lerp(a, e, u), v * 2), (u, v) => new(new Vector3(.86f, .84f, .80f) * (.72f + .30f * v) * (1 - .35f * Smooth(-.16f, .0f, Off(float.Lerp(a, e, u), v))), 1), null, (u, v) => Off(float.Lerp(a, e, u), v) > .10f);
             }
             if (!whole) m.Sheet(Looks.Clay, (u, v) => { float x = float.Lerp(a, e, u); return new(x, foot + Tall(x) - .01f, (v - .5f) * .47f); }, 14, 2, Vector3.UnitY, (u, v) => new(u * wide, v * .5f), (_, _) => new(.42f, .38f, .34f, 1));
             else
@@ -238,7 +239,7 @@ internal static class ShutGate
                 // A small roof of boards keeps the rain out of the clay.
                 float top = foot + 2.60f; m.Timber(Grey, new(a - .02f, top + .02f, 0), new(e + .02f, top + .02f, 0), .14f, .30f, Vector3.UnitY, null, .004f); m.Log(Grey, new(a - .04f, top + .36f, 0), new(e + .04f, top + .36f, 0), .062f, .058f, default, null, .04f, 9);
                 for (int i = 0; i < 8; i++) foreach (int s in (int[])[-1, 1]) if (Dice(seed * 20 + i * 2 + s, 4) > .05f) { float x = a + (i + .5f) * wide / 8; m.Timber(Looks.Shingle, new(x, top + .02f - .02f * Dice(seed * 21 + i, 5), s * .60f), new(x, top + .33f, 0), wide / 8 * .985f, .026f, Vector3.UnitX, new Vector3(.6f + .45f * Dice(seed * 22 + i + s, 6)), .002f); }
-                Snow.Icicles(fine, new(a, top, .60f), new(e, top, .60f), .34f, seed, .19f);
+                if (Dice(seed, 37) < .55f) { float l = .9f + .9f * Dice(seed, 38), x = a + (wide - l) * Dice(seed, 39); Castle.Curtain(fine, new(x, top, .58f), new(x + l, top, .58f), Vector3.UnitZ, .45f + .5f * Dice(seed, 40), .04f, seed, -99, .38f); }
             }
         }
         // The end that stands open: straw and split bamboo look out of the clay.
@@ -260,7 +261,7 @@ internal static class ShutGate
         foreach (float x in (float[])[-4.35f, -6.45f]) { m.Log(Grey, L(x, 1.95f, -.1f), L(x, 1.95f, 2.12f), .058f, .050f, new(.03f, 0, 0), null, .06f, 10); m.Log(Grey, L(x, 2.2f, 2.03f), L(x, .25f, 2.52f), .042f, .040f, default, null, .06f, 8); m.Lash(Looks.Rope, L(x, 1.95f, 2.08f), Vector3.UnitX, .066f, .010f, 3); }
         m.Log(Grey, L(-6.75f, 1.98f, 2.10f), L(-4.05f, 1.98f, 2.10f), .045f, .042f, default, null, .05f, 9); for (int i = 0; i < 6; i++) { float x = -6.55f + i * .46f; m.Bamboo(Looks.Bamboo, L(x, 2.42f, 2.08f), L(x, .24f, 2.62f), .017f, null, 7); }
         m.Sheet(Looks.Mat, (u, v) => { float x = -6.85f + 2.9f * u, z = .22f + 2.36f * v; return L(x, 0, 0) with { Z = z } + new Vector3(0, L(x, z).Y - L(x, 0).Y + 2.68f - .245f * z + .02f * Sin(u * 24) - .05f * Smooth(.85f, 1, v) * (1 + Dice((int)(u * 39.9f), 24)), 0); }, 40, 16, Vector3.UnitY, (u, v) => new(u * 2.9f, v * 2.4f), (u, v) => new(new Vector3(.62f, .55f, .43f) * (u is > .3f and < .62f && v > .35f ? 1.35f : 1) * (.8f + .3f * Dice((int)(u * 39.9f), 25)), 1));
-        for (int i = 0; i < 90; i++) { float x = -6.85f + 2.9f * Dice(i, 26); var p = L(x, 2.55f, 2.06f); fine.Stalk(Looks.Straw, p, p + new Vector3(.05f * (Dice(i, 27) - .5f), -.10f - .16f * Dice(i, 28), .05f * Dice(i, 29)), .003f, new Vector3(1.2f, 1.1f, .9f) * (.6f + .6f * Dice(i, 30))); }
+        for (int i = 0; i < 34; i++) { float x = -6.85f + 2.9f * Dice(i, 26); var p = L(x, 2.55f, 2.06f); fine.Stalk(Looks.Straw, p, p + new Vector3(.05f * (Dice(i, 27) - .5f), -.10f - .16f * Dice(i, 28), .05f * Dice(i, 29)), .010f, new Vector3(1.2f, 1.1f, .9f) * (.6f + .6f * Dice(i, 30))); }
         // The bench, a bowl on it, and a straw cushion that has taken his shape.
         m.Timber(Plank, L(-6.2f, 1.0f, .42f), L(-4.6f, 1.0f, .42f), .42f, .055f, Vector3.UnitZ, null, .004f, default, .012f); foreach (float x in (float[])[-6.0f, -4.8f]) foreach (float z in (float[])[.88f, 1.14f]) m.Log(Grey, L(x, z, -.05f), L(x, z, .40f), .032f, .030f, default, null, .05f, 8);
         m.Turned(Looks.Straw, L(-5.15f, 1.0f, .447f), [new(0, .028f), new(.10f, .022f), new(.185f, .045f), new(.20f, .025f), new(.19f, 0)], new(.72f, .62f, .45f), 30, null, .02f); m.Turned(Looks.Jar, L(-5.78f, .98f, .447f), [new(0, .012f), new(.03f, 0), new(.034f, .012f), new(.062f, .045f), new(.068f, .07f), new(.063f, .07f), new(.054f, .042f), new(0, .022f)], null, 24);
@@ -293,10 +294,11 @@ internal static class ShutGate
     /// <summary>Water has run down over both leaves every noon for forty winters, and has frozen every night.</summary>
     private static readonly House Seal = new("pass-gate-ice", (m, _, _) =>
     {
-        void Run(float x, float top, float long_, float r, int seed) => m.Tube(Snow.Ice, [.. Enumerable.Range(0, 19).Select(i => { float t = i / 18f; return new Vector3(x + .035f * Maker.Wave(t * 3, seed, 2330), top - long_ * t, .068f + r * .25f + .01f * Maker.Wave(t * 9, seed, 2331)); })], t => r * (.30f + .7f * Smooth(0, .12f, t)) * (1 - .5f * t * t) * (1 + .22f * Sin(t * 31 + seed) + .15f * Maker.Wave(t * 14, seed, 2332)), new(.42f + .3f * Dice(seed, 45), 0, 0), 10);
-        Run(0, 3.12f, 3.08f, .070f, 1); Run(.055f, 3.12f, 2.5f, .050f, 2); Run(-.06f, 3.12f, 1.9f, .046f, 3); for (int i = 0; i < 16; i++) { float x = (Dice(i, 46) - .5f) * 3.3f; if (Abs(x) > .1f) Run(x, 3.12f, .35f + 1.9f * Pow(Dice(i, 47), 2), .022f + .022f * Dice(i, 48), 10 + i); }
-        foreach (int s in (int[])[-1, 1]) Run(s * (Half - .03f), 3.1f, 3.0f, .05f, 40 + s);
-        for (int i = 0; i < 12; i++) m.Stone(Snow.Ice, new(-.35f + .06f * i, L(0, .2f).Y + .04f, .13f + .1f * Dice(i, 49)), new(.26f, .14f, .20f), i, .3f, new(.6f, 0, 0), 12);
+        void Run(float x, float top, float long_, float r, int seed) => m.Tube(Snow.Ice, [.. Enumerable.Range(0, 10).Select(i => { float t = i / 9f; return new Vector3(x + .05f * Maker.Wave(t * 3, seed, 2330), top - long_ * t, .068f + r * .22f); })], t => r * (long_ > 2.8f ? 1 - .42f * Sin(Min(1, t * 1.2f) * PI) + .6f * Pow(t, 6) : 1.15f * Pow(1.02f - t, .75f)) * (1 + .10f * Sin(t * 11 + seed)), new(.55f + .2f * Dice(seed, 45), 0, 0), 7);
+        // In the middle, where the leaves meet, it is as thick as a leg and stands on the sill. The others hang, each of another length.
+        Run(0, 3.12f, 3.08f, .19f, 1); Run(.24f, 3.12f, 1.9f, .11f, 2); Run(-.21f, 3.12f, 1.15f, .10f, 3); foreach (var (x, l, r) in ((float, float, float)[])[(-1.28f, 2.2f, .12f), (-.92f, .7f, .07f), (-.60f, 1.35f, .08f), (.62f, .55f, .07f), (.98f, 1.7f, .10f), (1.30f, .8f, .08f)]) Run(x, 3.12f, l, r, 10 + (int)(x * 10 + 20));
+        foreach (int s in (int[])[-1, 1]) Run(s * (Half - .05f), 3.1f, 3.0f, s < 0 ? .13f : .09f, 40 + s);
+        for (int i = 0; i < 6; i++) m.Stone(Snow.Ice, new(-.42f + .16f * i, L(0, .2f).Y + .04f, .13f + .12f * Dice(i, 49)), new(.30f + .3f * Dice(i, 55), .14f + .12f * Dice(i, 56), .30f), i, .3f, new(.6f, 0, 0), 9);
     }, 2.6f);
 
     /// <summary>The spear, from its foot up. Where the thread was there is one sign.</summary>
