@@ -966,6 +966,27 @@ if (args is ["parade", "after"])
     Ask("after the street two houses are empty", w.Souls.Where(s => s.Id is "kichi" or "jinbei").All(s => !s.Here) && w.Souls.First(s => s.Id == "genzo").Here && !MantisProject.Homes.Momiji.Mourns(w)); said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} have heard them eat", said.Count > 6 && said.Distinct().Count() == said.Count);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "quiet"])
+{
+    // The island after the second ending: children stay out by night, nobody waits beside a road, the dog barks once, and a litter stands in the street although nobody is left who could come for it.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    const string Before = "parade.end=dark+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled+mill.night=1+hunt.roads=none+oyuki.home=suma";
+    ProjectGame At(System.Numerics.Vector3 at, string more, float hour) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{at.X},{at.Z},0:{Before}{more}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    var w = At(MantisProject.Tale.Wake.On(14, 2), "", 8); var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} say something of their own", said.Count > 9 && said.Distinct().Count() == said.Count);
+    w = At(MantisProject.Tale.Wake.On(8, 1), "+after.days=1+again.end=open", 22.5f); Ask("three children are out by night" + string.Join(" ", w.Souls.Select(s => $" {s.Id}:{s.Here}")), w.Souls.Where(s => s.Id is "kichi" or "chiyo" or "suzu").All(s => s.Here)); var from = w.Souls.First(s => s.Id == "kichi").Feet; for (int i = 0; i < 400; i++) w.StepCommand(default); Ask("one of them runs about", MantisProject.Exact.Far(from, w.Souls.First(s => s.Id == "kichi").Feet) > .5f); Ask("nothing begins", w.Running == null && w.Rival == null);
+    // Along the road to the mill by night, where somebody always walked behind.
+    w = At(MantisProject.Yokai.Walker.At(20), "+after.days=2+again.end=open", 21); int barks = 0; float to = 20;
+    for (int i = 0; i < 60 * 200 && to < 180; i++) { long tick = w.Tick; string was = w.Fact("quiet.bark"); var h = w.Hunter; to = MantisProject.Yokai.Walker.On(h.Feet).S + 4; h.Yaw = Math.Atan2(-(MantisProject.Yokai.Walker.At(to) - h.Feet).X, -(MantisProject.Yokai.Walker.At(to) - h.Feet).Z); w.StepCommand(new(MoveY: 1)); if (w.Fact("quiet.bark") != was) { barks++; Console.WriteLine($"it goes to an empty place at {to:0} m"); } if (w.Running != null || w.Rival != null || w.Walker.Here || w.Beans.Here) { Ask($"somebody is there at {to:0} m: {w.Running?.Id}", false); break; } }
+    Ask($"it barked {barks} time, and the road was walked to {to:0} m", barks == 1 && to >= 180);
+    foreach (int seed in Enumerable.Range(1, 12))
+    {
+        w = At(MantisProject.Tale.Wake.On(12, 1.5f), "+after.days=2", 19.5f); if (seed == 1) Ask("the litter stands there again", w.Running?.Id == "again"); var random = new Mantis.Core.SeededRandom(seed, 5); int i = 0; string lines = "", line = "";
+        for (; i < 60 * 900 && w.Running != null; i++) { w.StepCommand(w.Running.Guide(w, random, .8f)); if (w.Voice != line) { line = w.Voice; if (line != "") lines += $"\n    {i / 60} s {line}"; } if (w.Fact("again.how") is "open" or "given" && w.Hour is > 21 and < 22) w.Hour = 5.5f; }
+        Ask($"seed {seed}: ends as {w.Fact("again.end")} after {i / 60} s at {w.Hour:0.0}{(seed < 9 ? lines : "")}", w.Running == null && w.Fact("again.end") != "" && !w.Hunter.Seated);
+        for (int k = 0; k < 120; k++) w.StepCommand(default); if (w.Running != null) Ask($"{w.Running.Id} begins", false);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "town"])
 {
     // Whoever walks along and never takes the lantern comes into the street, and to a morning.
