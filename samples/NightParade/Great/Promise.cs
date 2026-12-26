@@ -16,6 +16,8 @@ namespace MantisProject.Great;
 /// </summary>
 internal sealed class Promise : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("The root woman", "nurse", ending switch { "killed" => "The hill is hungry again.", "bound" => "On this page she still looks for her grave.", _ => "The promise was forty years late." });
     public override string Id => "roots";
     public override string Title => "What they promised";
     public override Place Where => Isle.Of("roots");
