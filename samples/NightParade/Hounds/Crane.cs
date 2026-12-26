@@ -20,7 +20,7 @@ internal static class Crane
     private static Mesh? Shape(int i, bool light) { var made = Of(i + (light ? Kinds : 0)); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
     private static Mesh Make(int i)
     {
-        var c = i >= Kinds ? new Craft { Detail = .34f, Least = .07f } : new Craft(); switch (i % Kinds)
+        var c = i >= Kinds ? new Craft { Detail = .2f, Least = .06f } : new Craft { Detail = .45f }; switch (i % Kinds)
         {
             case Rests: Body(c, false); break; case Flies: Body(c, true); break; case Skull: Head(c, 0); break; case Calls: Head(c, 1); break; case White: Link(c, Stuff.Down); break; case Dark: Link(c, Stuff.Feather); break;
             case Thigh: Leg(c); break; case Shin: c.Stalk(Stuff.Black, [new(0, 0, 0), new(0, 0, -Lower * .5f), new(0, 0, -Lower)], .0105f, .0085f, 8, 1, 2); c.Carve(new Clay().Egg(0, default, new(.0135f, .0135f, .019f), .004f), .005f, (_, _) => (Stuff.Black, 1, 1)); break;

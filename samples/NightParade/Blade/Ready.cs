@@ -23,4 +23,14 @@ internal static class Ready
         foreach (var mesh in Paint.Meshes) Add(mesh, RenderPass.Color); foreach (var (_, mesh) in Kit.Scabbard) Add(mesh); foreach (var mesh in Haul.Meshes) Add(mesh); foreach (var mesh in Hook.Meshes) Add(mesh); foreach (var mesh in RopeShape.Meshes) Add(mesh); foreach (var mesh in SwimShape.Meshes) Add(mesh); foreach (var mesh in PondBed.Meshes) Add(mesh); foreach (var mesh in RankShape.Meshes) Add(mesh); foreach (var mesh in Relics.Few) Add(mesh); Add(Fireflies.One, RenderPass.Color); foreach (var mesh in Tufts.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Stems.Meshes) Add(mesh);
         foreach (string name in Tale.Written.Names) { var (paper, fire) = CharmShape.Both(name); Add(paper); Add(fire, RenderPass.Transparent); }
     }
+
+    /// <summary>The ink around whoever is hit, on a body that bends and on one that does not, and the sword that sticks in somebody. They stand out in the world, where every kind of light needs a program of its own, so each look behind the loading bar has them, a tenth of a millimetre high.</summary>
+    public static void Ink(Scene scene, Vector3 ahead)
+    {
+        var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(ahead); int first = scene.Batches.Count; (_bent ??= Kit.Arm.CreatePose(SkinningMode.Gpu)).AddTo(scene, at, Vector4.Zero);
+        for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Mesh = Paint.Inked(scene.Batches[i].Mesh), Passes = RenderPass.Color };
+        scene.Batches.Add(new(Paint.Inked(Kit.Katana[0].Mesh), [new(at, Vector4.Zero)]) { Passes = RenderPass.Color });
+        foreach (var (_, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { Layers = 1 | Limbs.Layer });
+    }
+    private static SkinPose? _bent;
 }
