@@ -25,5 +25,12 @@ static class Hollow
         double[] hauls = [6.0, 12.0, 18.0, 23.3, 27.4]; book.Takes("wet_drag", 5, (k, d) => Dsp.New(2.1).Mix(T(578493, hauls[k], 1.3).Speed(.74).High(60).Low(1300).Swell(.35, .6).Even(), 0, 1).Mix(T(485484, 20 + 5.1 * k, 1.1).Speed(.68).High(120).Low(3000).Swell(.3, .5).Even(), .05, .75).Mix(T(438687, new[] { 8.05, 8.95, 20.4, 21.6, 25.2 }[k], .3).Speed(.5).Low(500).Fade(.01, .3).Even(), 1.25, .55), -18);
         // Cloth in one's arms that is only cloth. Then it draws a breath, very small, and lets it go again.
         book.Takes("cloth_breathes", 2, (k, d) => Dsp.New(3.6).Mix(T(493279, .2, .9).Speed(.7).High(150).Low(3200).Swell(.2, .7).Even(), 0, .35).Mix(T(442656, k == 0 ? 7.75 : 4.55, .5).Speed(.92).High(350).Low(6000).Swell(.1, .2).Even(), 1.35, 1).Mix(T(442656, k == 0 ? 9.55 : 9.55, .75).Speed(.9).High(350).Low(5000).Swell(.12, .3).Even(), 2.15, .7), -22);
+        // Two wings of seven metres and one stroke of them: feathers that spread, and then the air that is under them.
+        double[] beats = [.02, .72, 1.42, 2.20, 3.05, 3.95, 4.62, 9.10]; book.Takes("abbot_wings", 6, (k, d) => Dsp.New(1.9).Mix(T(572216, beats[k] + .13, .55).Speed(.62 + .015 * k).High(34).Low(5200).Fade(.03, .35).Even(), 0, 1), -16);
+        // A tongue as long as an arm, on a footprint in the mud.
+        double[] licks = [12.85, 13.72, 17.42, 26.95, 27.55]; book.Takes("lick", 5, (k, d) => Dsp.New(1.1).Mix(T(505548, licks[k], .42).Speed(.52 + .02 * k).High(130).Low(4200).Fade(.02, .25).Even(), 0, 1).Mix(T(485484, 50 + 2 * k, .4).Speed(.6).High(150).Low(2600).Swell(.15, .3).Even(), .08, .5), -22);
+        // A dipper that goes under and comes up full, and what it holds in a bowl of bronze.
+        book.Takes("scoop", 3, (k, d) => Dsp.New(1.3).Mix(T(342932, new[] { 18.85, 21.5, 24.25 }[k], .6).Speed(1.12).High(180).Low(5200).Swell(.06, .4).Even(), 0, 1).Mix(T(609899, 11.9 + .2 * k, .6).High(300).Fade(.02, .3).Even(), .45, .35), -22);
+        book.Takes("pour", 3, (k, d) => T(609899, new[] { 4.1, 6.2, 8.3 }[k], 2.1).Speed(.84).High(180).Low(7000).Swell(.12, .7).Even(), -23);
     }
 }
