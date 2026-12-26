@@ -1,5 +1,6 @@
 #!/usr/bin/env dotnet
 // Runs along every road of the open island, past everything that stands there, and tells where the game would stop to make something. It draws without a graphics card, and keeps to PACE times the speed of a real game, so that what is made beside the game has as much time as it would have.
+// A server's processor has a huge cache, and the collector then works rarely but long. Set DOTNET_GCgen0size=0x2000000 to measure what an ordinary computer does.
 // Usage: dotnet run -c Release --file samples/NightParade/Art/journey.cs -- [least milliseconds] [hour] [first road] [last road]
 #:project ../Game.csproj
 #:property PublishAot=false

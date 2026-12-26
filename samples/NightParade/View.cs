@@ -9,7 +9,9 @@ public sealed partial class ProjectGame
 {
     private View? _view;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), (float)(TickAt(blend) / 60)), aspect);
+    /// <summary>The host wants this picture complete, because it depends on the tick alone. Canvas.Blend does not say so: it is 1 while a hit holds the world too.</summary>
+    internal bool Whole { get; private set; }
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) { Whole = blend == 1 || Show.Still; return DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), (float)(TickAt(blend) / 60)), aspect); }
 
     /// <summary>Puts the picture together: where the eyes are, and then every piece draws its own part.</summary>
     private sealed class View(ProjectGame game)
