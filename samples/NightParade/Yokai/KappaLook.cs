@@ -23,8 +23,9 @@ internal static class KappaLook
     // Art/yokai/bake.cs has cast the body, which takes seconds. A point of the hide remembers where it was in the resting body, a point of the eye where it is on the ball.
     private static SkinnedModel Baked(string name)
     {
-        var part = Later.Of("yokai_kappa_" + name).Rig("yokai_kappa_" + name).Parts[0]; Vertex[] v = [.. part.Mesh.Vertices.ToArray().Select(p => { float kind = p.Color.W * 8; return p with { Color = Abs(kind - KappaBody.Ball) < .01f ? new(p.Color.X * 2 - 1, p.Color.Y * 2 - 1, p.Color.Z * 2 - 1, KappaBody.Ball) : new(p.Position, kind) }; })];
-        return new([Flesh.Part("body", Hide, KappaBody.Bind, new(v, part.Mesh.Indices), [.. part.Palette], [.. part.Influences])], KappaBody.Rest, []);
+        using var file = Assets.Open(typeof(KappaLook).Assembly, $"Yokai/kappa-{name}.cast") ?? throw new InvalidDataException($"kappa-{name} is missing under Assets/Yokai. Run Art/recipes.cs."); var part = Great.Cast.Load(file)[0];
+        Vertex[] v = [.. part.Vertices.Select(p => p with { Color = Abs(p.Color.W - KappaBody.Ball) < .01f ? p.Color with { W = KappaBody.Ball } : new(p.Position, p.Color.W) })];
+        return new([Flesh.Part("body", Hide, KappaBody.Bind, new(v, part.Indices), part.Joints, part.Weights)], KappaBody.Rest, []);
     }
 
     /// <summary>The water: a disc a little wider than the dish, so that the bone hides its edge.</summary>
