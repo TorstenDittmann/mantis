@@ -10,13 +10,15 @@ namespace MantisProject.Island;
 /// <param name="Radius">Of the trunk at the height of a chest. What one bumps into has the same radius.</param>
 /// <param name="Lift">How steeply the limbs climb, from 0 for a wide umbrella to 1 for a broom.</param>
 /// <param name="Boughs">Which parts of the sheet it wears.</param>
-internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Height, float Lift, float Size, params Vector4[] Boughs)
+internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, float Height, float Lift, float Size, params Vector4[] Boughs)
 {
     // Left, right, top and root of each bough on the sheet.
     private static readonly Vector4 First = new(.020f, .480f, .020f, .4925f), Second = new(.515f, .985f, .017f, .4925f), Leathery = new(.012f, .488f, .5155f, .9925f), Bloom = new(.515f, .985f, .5495f, .9925f);
+    private static readonly Vector4[] Brushes = [new(.02f, .48f, .02f, .49f), new(.52f, .98f, .02f, .49f), new(.02f, .48f, .52f, .99f), new(.52f, .98f, .52f, .99f)];
     public static readonly Broadleaf[] All =
     [
         new("maple", 4, .30f, 10.5f, .42f, 1.0f, First, Second), new("maple-old", 17, .42f, 12.5f, .30f, 1.05f, First, Second), new("oak", 29, .36f, 13.5f, .62f, 1.05f, Leathery), new("cherry", 41, .34f, 10, .34f, 1.0f, Bloom),
+        new("pine", 47, .29f, 11.0f, .72f, 1.08f, Brushes), new("pine-old", 61, .43f, 11.5f, .42f, 1.22f, Brushes),
         // The one in the middle of Momiji. People sit on its roots.
         new("maple-ancient", 23, .70f, 14, .16f, 1.15f, First, Second)
     ];
@@ -37,7 +39,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
     /// <summary>The bones of the tree. Every level of detail hangs its leaves on the same ones.</summary>
     private List<Limb> Limbs()
     {
-        if (_limbs != null) return _limbs; var all = new List<Limb>(); var dice = new Dice(Seed);
+        if (_limbs != null) return _limbs; if (Needles) return _limbs = Bent(); var all = new List<Limb>(); var dice = new Dice(Seed);
         void Grow(Vector3 from, Vector3 way, float length, float wide, int depth)
         {
             const int Bits = 4; var line = new Vector3[Bits + 1]; line[0] = from; var turn = Vector3.Normalize(new(dice.Around(), dice.Around() * .4f, dice.Around()));
@@ -127,6 +129,7 @@ internal sealed record Broadleaf(string Name, uint Seed, float Radius, float Hei
 
     public Mesh Leaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
+        if (Needles) return Clouds(leaf, maps, level);
         var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
         // Blossoms sit close, so small bunches keep the air between them.
         foreach (var limb in Limbs().Where(l => l.Depth >= 2))

@@ -73,7 +73,7 @@ internal static class Boat
     }
 
     /// <summary>The long oar that is sculled over the stern: a blade, and a handle that is lashed on at an angle.</summary>
-    private static void Oar(Maker m)
+    internal static void Oar(Maker m)
     {
         m.Tube(Inside, [new(0, .05f, -2.5f), new(0, .05f, -1.5f), new(0, .04f, -.2f), new(0, .03f, .55f)], t => .056f - .020f * t, new(1.2f, 1.08f, .92f), 10, (t, turn) => t < .55f ? 1 + .9f * (1 - t / .55f) * Pow(Abs(Cos(turn)), 3) - .45f * (1 - t / .55f) * Abs(Sin(turn)) : 1, 0, true);
         m.Tube(Inside, [new(0, .09f, -.1f), new(0, .15f, .8f), new(.01f, .20f, 1.75f)], t => .031f - .008f * t, new(1.3f, 1.15f, .96f), 9, null, 0, true); foreach (float z in (float[])[-.02f, .20f, .42f]) m.Lash(Looks.Rope, new(0, .075f, z), Vector3.UnitZ, .066f, .007f, 5, z > .3f);

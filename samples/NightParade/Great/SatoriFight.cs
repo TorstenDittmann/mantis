@@ -101,7 +101,7 @@ internal static class SatoriFight
         PlayerCommand Drift(Vector3 to) { var way = Scale(Unit(Flat(to - h.Feet)), .98f); return Look(it.Heart, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead))); }
         if (it.Mood == Hears.Kneels)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f));
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random);
             if (it.Ticks < 120) return Look(it.Heart, default, .06); if (far > 1.3f) return Walk(it.Feet); if (n.Wish == Verdict.Bound) return Look(h.Eyes - Unit(Flat(it.Feet - h.Feet)), new(Held: Reload)); return Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Answer = random.Value() < skill ? 1 : random.Chance(.5f) ? 2 : 0; }

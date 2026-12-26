@@ -144,7 +144,9 @@ internal static class LongWind
             }) { Reach = 2.7f };
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
-        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "") yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && (w.Fact("wind.mat") == "" || w.Hour <= 14)) yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat.
+        if (w.Hour > 14 && Of(w.Hour) is (Hours.Day or Hours.Meal) && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && w.Fact("wind.tonight") == "" && w.Running == null) yield return new("wind.wait", Mat(9) + new Vector3(0, .1f, 0), "Sit down until the lamps are lit", g => { g.Hour = Night + .05f; Sits(g); }) { Reach = 2.4f };
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;
         mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => Sits(g)) { Reach = 2.7f };
