@@ -46,7 +46,7 @@ internal sealed class CubeCamp : Place
         level.Later.Enqueue(() => _heap.Lay(level)); level.Solid([RigidShape.Box(new(.27f, .18f, .19f))], Can + new Vector3(0, .18f, 0), null, Stuff.Metal);
         foreach (var (name, low, high, echo) in ((string, Vector3, Vector3, string)[])[("petrol-hall", new(-2, -1, -36), new(2, 5, -15), "tunnel"), ("petrol-cross", new(-5, -1, -50), new(5, 6, -36), "hall"), ("petrol-way", new(-22.6f, -1, -42), new(-4.6f, 5, -38), "tunnel"), ("petrol-cube", new(-29.5f, -1, -43.4f), new(-22.6f, 7, -36.5f), "hall")]) level.Zones.Add(new(name, low, high, echo) { Shelter = 1 });
         // Four rows of tins from wall to wall, the small ones on one side and the large ones on the other, a boot's width apart.
-        for (int row = 0; row < 4; row++) for (int k = 0; k < 4; k++) _tins.Add(level.Toys.Put($"tin-{row}-{k}", Sort.Tin, new(-9.2f - row * 3.1f, .061f, -38.95f - k * .70f + (row % 2) * .18f), row + k * .7f)); foreach (var tin in _tins) tin.Shows = (_, _) => { };
+        _tins.Clear(); for (int row = 0; row < 4; row++) for (int k = 0; k < 4; k++) _tins.Add(level.Toys.Put($"tin-{row}-{k}", Sort.Tin, new(-9.2f - row * 3.1f, .061f, -38.95f - k * .70f + (row % 2) * .18f), row + k * .7f)); foreach (var tin in _tins) tin.Shows = (_, _) => { };
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)

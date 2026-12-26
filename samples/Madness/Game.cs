@@ -11,7 +11,10 @@ namespace MantisProject;
 /// </summary>
 public sealed class ProjectGame : CommandGame, IProfileGame
 {
-    public ProjectGame() : base(256) { _journey = new(_world); _sound = new(Audio); }
+    public ProjectGame() : base(256) { _journey = new(_world); _sound = new(Audio); (_scene, _heaven, _weaponry, _aftermath, _burning) = (new(), new(), new(), new(), new()); }
+    // The one that goes ahead, see Ahead. Its rules are its own, but it draws with the things of the first one, which is what it is there for.
+    private ProjectGame(ProjectGame first) : base(256) { _journey = new(_world); _sound = first._sound; _first = first; (_scene, _heaven, _weaponry, _aftermath, _burning) = (first._scene, first._heaven, first._weaponry, first._aftermath, first._burning); _overlay = first._overlay ??= new(); }
+    private readonly ProjectGame? _first;
     public override string Title => "At the Mountains of Madness";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
@@ -31,7 +34,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     /// <summary>It follows the goals and presses the buttons by itself.</summary>
     internal bool Alone { get; init; } = Studio.Run;
 
-    protected override void OnReset() { _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
+    protected override void OnReset() { if (_first != null) return; _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
 
     // From where the eyes come when somebody takes them elsewhere: how far off they still are, and for how long.
     private Vector3 _off; private float _offYaw, _offPitch, _offRoll, _offField, _gone = 1, _lasts = 1; private Role? _whose; private CameraPose _seen;
@@ -78,6 +81,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.ByHand ? Studio.Hand((int)Tick) : Studio.Press(command, (int)Tick);
         _journey.Tick(command); _album.Tick(_world); Studio.Prompt(_world); Look(_journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
+        if (_first != null) return;
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
@@ -109,12 +113,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // ---- The picture
 
     // One scene for the whole game, so that the hosts keep shadow maps between frames.
-    private readonly Scene _scene = new();
+    private readonly Scene _scene;
     private readonly List<LocalLight> _lights = [];
-    private readonly Heaven _heaven = new();
-    private readonly Weaponry _weaponry = new();
-    private readonly Aftermath _aftermath = new();
-    private readonly Burning _burning = new();
+    private readonly Heaven _heaven;
+    private readonly Weaponry _weaponry;
+    private readonly Aftermath _aftermath;
+    private readonly Burning _burning;
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new(), _night = new();
     // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
     private Place[]? _built; private int _chapter; private IEnumerator<float>? _work; private bool _builds;
@@ -136,30 +140,65 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // When the last picture was begun. A share of the time between two pictures goes into the chapter, so that a slow graphics card does not make the wait at the notebook long as well.
     private long _drawn, _black;
     /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture. But the ground itself is laid by ticks, see <see cref="World.Advance"/>.</summary>
-    public override bool Waiting => _live && _world.Level.Ready && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
+    public override bool Waiting => _live && _world.Level.Ready && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places || Rehearsing);
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     /// <summary>What the chapter behind the title will show, beat by beat, so that the hosts build its shaders behind their curtain.</summary>
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
-        Thrift.Curtain = true;
-        try
-        {
-            foreach (var beat in _journey.Rehearse())
-                for (int look = 0; look < 3; look++)
-                {
-                    if (look == 1) _world.Chapter.Rehearse(_world);
-                    for (int tick = 0; tick < 45; tick++) StepCommand(_journey.Guide()); var scene = Draw(is3D, aspect, 0, 1);
-                    // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
-                    if (scene.Atmosphere is { Clouds: null } air && _world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
-                    if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, _world.Hero.Feet, (float)TickAt(1) / 60); Limbs.Every(scene, _world.Hero.Feet); }
-                    yield return scene;
-                }
-        }
-        finally { Reset(); Thrift.Curtain = false; }
+        Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here);
+        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) yield return scene; }
+        finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
     }
 
+    // A beat as its first seconds look, and with what comes later in it. Null between some ticks, so that a page that is shown meanwhile goes on.
+    private static IEnumerable<Scene?> Look(ProjectGame game, bool is3D, float aspect, float blend)
+    {
+        var world = game._world; var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int look = 0; look < 3; look++)
+        {
+            if (look == 1) world.Chapter.Rehearse(world);
+            for (int tick = 0; tick < 45; tick++) { game.StepCommand(game._journey.Guide()); if (blend < 1 && clock.ElapsedMilliseconds > 5) { yield return null; clock.Restart(); } }
+            var scene = game.Draw(is3D, aspect, 0, blend);
+            // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
+            if (scene.Atmosphere is { Clouds: null } air && world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
+            if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); }
+            yield return scene; clock.Restart();
+        }
+    }
+
+    // ---- Looking ahead
+
+    // The chapter and the ground whose beats have been looked at, the looks that go on, and whether there is a host that asks for them.
+    private (int, string)? _rehearsed; private IEnumerator<Scene?>? _looks; private Level? _looked; private bool _asked;
+    // A chapter that nobody has set foot in yet, behind its page or in the dark before another ground.
+    private bool Unseen => _asked && _world is { Tick: 0, Level.Ready: true } && _journey.Phase is Phase.Page or Phase.Play && _work == null && _built == _world.Level.Places && _rehearsed != (_world.Chapter.Number, _world.Chapter.Here);
+    // Whether whoever plays has to wait for that. The ground is laid by ticks, and those have to go on.
+    private bool Rehearsing => _asked && _world is { Tick: 0, Level.Ready: true } && (_looks != null || Building > 0 || Unseen);
+
+    /// <summary>
+    /// While the page before a chapter is read, another game goes ahead through its beats. So the hosts know all shaders, and what is only built when it is seen is there before anybody plays.
+    /// It walks through the same places, and at the end they are laid again as if nobody had been there.
+    /// </summary>
+    public override bool Ahead(bool is3D, float aspect, out Scene? look)
+    {
+        look = null; _asked = _live && !Work.Light && Studio.Stage == null && Studio.Eye == null; if (_looks != null && _looked != _world.Level) _looks = null;
+        if (_looks == null) { if (!Unseen) return false; (_looked, _looks) = (_world.Level, Rehearse(is3D, aspect).GetEnumerator()); }
+        // Whoever has read the page waits, so it need not move any more.
+        long until = Environment.TickCount64 + (_journey.Phase == Phase.Play ? 60 : 0);
+        do { if (!_looks.MoveNext()) { _looks = null; return false; } look = _looks.Current; } while (look == null && Environment.TickCount64 < until);
+        return true;
+    }
+
+    private IEnumerable<Scene?> Rehearse(bool is3D, float aspect)
+    {
+        var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter);
+        foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) yield return scene; }
+        _rehearsed = (_world.Chapter.Number, _world.Chapter.Here); _world.Afresh(); _looked = _world.Level;
+    }
+
+    // The recording starts the game and plays the first minute. Art/play.cs plays all of it.
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _journey.Pages.Bitten = _world.Chapter.Number is 3 or 4 or > 10 || _world.Chapter.Number == 10 && _world.Facts.Contains(Crew.Found);
@@ -173,7 +212,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
         _live = blend < 1 || OperatingSystem.IsBrowser(); long now = Environment.TickCount64; float took = Math.Clamp(now - _drawn, 0, 1000); _drawn = now;
-        _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, Math.Max(60, .6f * took)));
+        _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, Math.Max(60, .6f * took)) || Rehearsing);
         if (!_waiting) _black = now;
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
@@ -187,21 +226,23 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
+        Studio.Passed?.Invoke("loading");
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
         Studio.Turn = (int)TickAt(blend); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null || _strays > .12f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
-        _heaven.Light(scene, _world, sight);
+        _heaven.Light(scene, _world, sight); Studio.Passed?.Invoke("the sky");
         if (ready && _world.Level.Ready)
         {
-            _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); if (_strays > .12f) scene.Batches.RemoveAll(b => b.FirstPerson || b.Id == "self"); }
+            _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); Studio.Passed?.Invoke("the ground"); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight); Studio.Passed?.Invoke("the places");
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); Studio.Passed?.Invoke("the beings"); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); if (_strays > .12f) scene.Batches.RemoveAll(b => b.FirstPerson || b.Id == "self"); }
+            Studio.Passed?.Invoke("the player");
         }
         if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages, _album)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
-        _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
+        _album.Expose(scene); _heaven.Finish(scene, _world, sight); Studio.Passed?.Invoke("the weather"); Relief.Light(scene, sight.Eye); Studio.Passed?.Invoke("the reliefs");
         float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null && _world.Tick < 60 ? 0 : MathF.Max(Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1), Eased(_world.Shade(blend))) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
-        Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
-        Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); return scene;
+        Studio.Passed?.Invoke("the writing"); Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
+        Studio.Passed?.Invoke("the thrift"); Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); Studio.Passed?.Invoke("sending ahead"); return scene;
     }
 }

@@ -37,6 +37,8 @@ internal static class Studio
     private static readonly CameraPose[] Eyes = Read("EYE")?.Split(';').Select(e => Pose(e)!.Value).ToArray() ?? [];
     /// <summary>The camera of MAD_EYE. Of several, each tick shows the next, so that one run of the game can take them all.</summary>
     public static CameraPose? Eye => Eyes.Length == 0 ? null : Eyes[Turn % Eyes.Length];
+    /// <summary>Art/stops.cs hears which part of a picture is done, to name the one that took so long.</summary>
+    public static Action<string>? Passed { get; set; }
     public static int Turn { get; set; }
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
     public static readonly string[]? Page = Read("PAGE")?.Split(',');

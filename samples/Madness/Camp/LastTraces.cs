@@ -36,7 +36,7 @@ internal sealed class LastTraces : Place
     public Vector3 Mitten => _fell + new Vector3(0, .07f, 0);
     public override void Lay(World world, Level level)
     {
-        _level = level; _burnt.Clear(); var burnt = Read(world.Facts, Fires); _burnt.AddRange((burnt.Count > 0 ? burnt : [.. Others]).Select(p => level.On(p.X, p.Z))); var fell = Read(world.Facts, Falls); var at = fell.Count > 0 ? fell[^1] : Elsewhere;
+        (_level, _melted, _pressed) = (level, false, false); _burnt.Clear(); var burnt = Read(world.Facts, Fires); _burnt.AddRange((burnt.Count > 0 ? burnt : [.. Others]).Select(p => level.On(p.X, p.Z))); var fell = Read(world.Facts, Falls); var at = fell.Count > 0 ? fell[^1] : Elsewhere;
         // Inside a tent nothing lies in the snow, so it is moved out through the door.
         foreach (var tent in new[] { Plan.Lab, Plan.Mess, Plan.Wireless }) if (Abs(at.X - tent.X) < 3.6f && Abs(at.Z - tent.Z) < 4.4f) at = tent + new Vector3(1.2f, 0, 5.4f); _fell = level.On(at.X, at.Z);
         foreach (var p in _burnt) Bare(p, .34f); Bare(_fell, .22f); level.Add(new("mitten", _fell + new Vector3(0, .12f, 0), "Pick up the mitten", w => { w.Know("graves.mitten"); w.Say("cloth", _fell, default, .4f, "hero", "cloth"); }) { Hold = .5f, Reach = 2.4f, Grip = "take" });

@@ -33,7 +33,7 @@ internal sealed class Traces : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Crate(Engine, .40f, .27f, .32f); Crate(Bench, .52f, .25f, .40f); Crate(Hearth, .34f, .22f, .30f);
+        _level = level; (Offered, Fell) = (null, false); Given.Clear(); _held.Clear(); Crate(Engine, .40f, .27f, .32f); Crate(Bench, .52f, .25f, .40f); Crate(Hearth, .34f, .22f, .30f);
         // What stays bare must not be a solid that never moves, because the snow would pile up against it.
         void Crate(Vector3 at, float x, float y, float z) => level.Made(level.Rigid.Add(RigidMotion.Kinematic, [RigidShape.Box(new(x, y, z))], level.On(at.X, at.Z) + new Vector3(0, y, 0), null, friction: .8f), Stuff.Wood);
     }
