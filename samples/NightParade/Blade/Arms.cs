@@ -100,6 +100,8 @@ internal static class Arms
     /// <summary>At night the moon draws the edge of sleeve and steel, and the lantern shines back from the ground. Both are for your arms alone.</summary>
     public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
+        // Nor does a lantern hang before the eyes of somebody in a bed or in the bath.
+        if (game.Hunter.Seated && game.Hunter.Low < .6f) return;
         if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading, game.Hour); return; }
         if (game.Hunter.Bow.Out)
         {
