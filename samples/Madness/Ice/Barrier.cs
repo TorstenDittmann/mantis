@@ -7,7 +7,7 @@ namespace MantisProject;
 /// <summary>The land of chapter 1: the black beach, the wall of ice two hundred feet high with the gully through it, and Mount Erebus smoking behind.</summary>
 internal sealed class Barrier : Place
 {
-    private TerrainGeometry? _ground; private readonly List<Mesh> _wall = []; private Mesh? _peak; private ParticleEmitter? _smoke, _plume; private Level _level = null!;
+    private Blanket? _ground; private readonly List<Mesh> _wall = []; private Mesh? _peak; private ParticleEmitter? _smoke, _plume; private Level _level = null!;
     /// <summary>The top of the volcano. It is 3800 metres high and sixteen kilometres away.</summary>
     public static readonly Vector3 Crater = new(6400, 3790, -15200);
 
@@ -109,7 +109,7 @@ internal sealed class Barrier : Place
             var points = new Vertex[(count + 1) * (up + 3)]; var corners = new List<uint>(); for (int i = 0; i <= count; i++) for (int j = 0; j < up + 3; j++) { var du = at[Math.Min(count, i + 1), j] - at[Math.Max(0, i - 1), j]; var dv = at[i, Math.Min(up + 2, j + 1)] - at[i, Math.Max(0, j - 1)]; var n = Vector3.Cross(du, dv); points[i * (up + 3) + j] = new(at[i, j], n.LengthSquared() > 1e-9f ? Vector3.Normalize(n) : new(line[start + i].Out.X, 0, line[start + i].Out.Y), tone[i, j], uv[i, j]); }
             for (int i = 0; i < count; i++) for (int j = 0; j < up + 2; j++) { if (open[i, j] || open[i + 1, j] || open[i, j + 1] || open[i + 1, j + 1]) continue; uint a = (uint)(i * (up + 3) + j), b = a + (uint)up + 3; corners.Add(a); corners.Add(b); corners.Add(b + 1); corners.Add(a); corners.Add(b + 1); corners.Add(a + 1); } _wall.Add(new Mesh(points, [.. corners]) { Shading = Looks.Cliff }.Drawn()); yield return .1f + .6f * start / line.Count;
         }
-        _ground = new(_level.Ground!, (at, n) => { float shore = South.Smooth(1.1f, 2.2f, at.Y + 1.4f * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 13, 3, 51) - .5f)), inland = South.Smooth(-70, -100, at.Z + 14 * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 17, 3, 52) - .5f)); float drift = South.Smooth(.52f, .72f, SeededNoise.Fractal(new Vector2(at.X / 15, at.Z / 6), 3, 53)); return new(MathF.Max(inland, shore * drift * South.Smooth(.62f, .82f, n.Y)), South.Slick(at.X, at.Z), 0, 1); }) { Shading = Looks.Land }; _level.GroundDrawn = true; yield return .8f; _bore = Bore(); yield return .8f;
+        _level.Blanket = _ground = new(_level, _level.Ground!, (at, n) => { float shore = South.Smooth(1.1f, 2.2f, at.Y + 1.4f * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 13, 3, 51) - .5f)), inland = South.Smooth(-70, -100, at.Z + 14 * (SeededNoise.Fractal(new Vector2(at.X, at.Z) / 17, 3, 52) - .5f)); float drift = South.Smooth(.52f, .72f, SeededNoise.Fractal(new Vector2(at.X / 15, at.Z / 6), 3, 53)); return new(MathF.Max(inland, shore * drift * South.Smooth(.62f, .82f, n.Y)), South.Slick(at.X, at.Z), 0, 1); }, Looks.Land); _level.GroundDrawn = true; yield return .8f; _bore = Bore(); yield return .8f;
         // The volcano: a wide shield, a steeper cone on it, and ridges that the snow leaves bare.
         float High(float x, float z)
         {
@@ -129,7 +129,7 @@ internal sealed class Barrier : Place
     private const float Higher = 1.45f; private static float Rises(float z) => 1 + (Higher - 1) * South.Smooth(60, 150, z);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_ground == null) return; _ground.AppendVisible(scene, 1920, 1080); var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) }; foreach (var wall in _wall) scene.Batches.Add(new(wall, still) { StaticTransforms = true, Id = "barrier" });
+        if (_ground == null) return; _ground.Draw(scene, world, sight.Eye); var still = new[] { new Instance(Matrix4x4.Identity, Vector4.One) }; foreach (var wall in _wall) scene.Batches.Add(new(wall, still) { StaticTransforms = true, Id = "barrier" });
         if (_bore != null) scene.Batches.Add(new(_bore, still) { StaticTransforms = true, Id = "barrier" }); if (_peak != null) { float tall = Rises(sight.Eye.Z); scene.Batches.Add(new(_peak, tall == 1 ? still : [new(Matrix4x4.CreateScale(1, tall, 1), Vector4.One)]) { StaticTransforms = tall == 1, Passes = RenderPass.Color, Id = "erebus" }); } if (_smoke != null) { var smoke = _smoke; if (Rises(sight.Eye.Z) > 1.3f) smoke = _plume ??= new(_smoke.Effect, 11, Crater * new Vector3(1, Higher, 1) - new Vector3(0, 60, 0), sight.Seconds - 300); smoke.Advance(sight.Seconds); smoke.Draw(scene); }
     }
 }

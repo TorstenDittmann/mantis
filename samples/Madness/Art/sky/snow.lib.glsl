@@ -22,14 +22,14 @@ float snowDent(vec2 p) { vec2 t = textureLod(tread, p * treadat.x, 0.).rg; retur
 
 void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     if (amount <= .003) return;
-    vec3 p = i.position; float away = distance(p, cameraPosition()), near = 1. - smoothstep(3., 11., away), mid = 1. - smoothstep(25., 120., away);
+    vec3 p = i.position; float away = distance(p, cameraPosition()), near = 1. - smoothstep(4., 26., away), mid = 1. - smoothstep(25., 120., away);
     // Three sizes of what the wind cuts: long low waves, steps the size of a hand, and grains. Each fades before it gets smaller than a pixel.
     vec2 w = snowWind(p.xz); mat2 a = mat2(.052, 0., 0., .125), b = mat2(.29, 0., 0., .62);
     vec4 broad = texture(crust, a * w), steps = texture(crust, b * w + broad.b * .22), loose = texture(crust, p.xz * .021 + 3.7);
     vec2 slope = snowBack(a * (broad.rg - .5) * 64. * .30 * (1. - smoothstep(150., 900., away)) + b * (steps.rg - .5) * 64. * .030 * mid * mix(.45, 1.25, hard) * smoothstep(.25, .7, loose.a));
     vec4 fine = texture(crust, p.xz * 2.7); slope += (fine.rg - .5) * 64. * 2.7 * .0011 * near;
     // Grains as large as sugar, for whoever kneels down.
-    float close = 1. - smoothstep(.5, 2.4, away); if (close > 0.) { vec4 loose_ = texture(crust, p.xz * .43 + 1.7); vec2 g = p.xz / .0032; vec2 c = floor(g), f = fract(g); f = f * f * (3. - 2. * f); vec2 q = vec2(hash21(c), hash21(c + 31.7)), r = vec2(hash21(c + vec2(1., 0.)), hash21(c + vec2(32.7, 31.7))), m = vec2(hash21(c + vec2(0., 1.)), hash21(c + vec2(31.7, 32.7))), o = vec2(hash21(c + 1.), hash21(c + 32.7)); slope += (mix(mix(q, r, f.x), mix(m, o, f.x), f.y) - .5) * mix(.42, .16, hard) * close * smoothstep(.25, .75, loose_.a) ; vec4 crumb = texture(crust, p.xz * 11.); slope += (crumb.rg - .5) * (.55 + .9 * loose_.a) * close; }
+    float close = 1. - smoothstep(.8, 3.6, away); if (close > 0.) { vec4 loose_ = texture(crust, p.xz * .43 + 1.7); vec2 g = p.xz / .0032; vec2 c = floor(g), f = fract(g); f = f * f * (3. - 2. * f); vec2 q = vec2(hash21(c), hash21(c + 31.7)), r = vec2(hash21(c + vec2(1., 0.)), hash21(c + vec2(32.7, 31.7))), m = vec2(hash21(c + vec2(0., 1.)), hash21(c + vec2(31.7, 32.7))), o = vec2(hash21(c + 1.), hash21(c + 32.7)); slope += (mix(mix(q, r, f.x), mix(m, o, f.x), f.y) - .5) * mix(.42, .16, hard) * close * smoothstep(.25, .75, loose_.a) ; vec4 crumb = texture(crust, p.xz * 11.); slope += (crumb.rg - .5) * (.55 + .9 * loose_.a) * close; }
     float hollow = 1. - .6 * steps.b - .4 * broad.b;
 
     // Tracks. Their walls are steep, their floor is hard and blue, and the low sun does not reach into them.
@@ -45,7 +45,7 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
 
     // Fresh snow is white. Old, hard snow lets light deeper in and sends more of the blue back.
     float old = clamp(hard * .7 + .5 * (loose.a - .5) + .5 * t.x, 0., 1.);
-    vec3 c = mix(vec3(.90, .915, .935), vec3(.785, .82, .86), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
+    vec3 c = mix(vec3(.90, .915, .935), vec3(.785, .82, .86), old) * mix(.93, 1.03, mix(.32, fine.b, near));
     c *= mix(vec3(1.), vec3(.76, .84, .92), .8 * t.x); c = mix(c, c * vec3(.50, .58, .70), shade * sunward.w * .8);
     // Under a closed sky no sun shapes the snow. What stands up then catches a little more of the grey, and what lies low or turns from the wind gets less.
     float shut = (1. - sunward.w) * (1. - sunshine.w), rise_ = .55 * broad.b + .45 * steps.b, lee = dot(slope, breeze.xy); c *= mix(1., clamp(.52 + .80 * smoothstep(.25, .75, rise_) - .55 * lee, .38, 1.12), shut * .85);
@@ -54,11 +54,14 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     float rough = mix(.92, .58, hard * (1. - creep)), gleam = mix(.35, .8, hard);
 
     // Crystals: a few cells of each size look some way of their own, as smooth as glass. One flashes when it happens to mirror the sun.
-    float size = .0035 * exp2(floor(log2(max(away, 1.) * .8))); vec2 cell = floor(p.xz / size); float pick = hash21(cell);
-    if (pick > .965 && away < 60.) {
-        vec2 turn = vec2(hash21(cell + 17.3), hash21(cell + 41.9)) - .5; vec2 in_ = fract(p.xz / size) - .5;
-        float grain = smoothstep(.5, .25, length(in_)) * (1. - creep) * (1. - shade) * (1. - smoothstep(25., 60., away));
-        vec3 face = normalize(n + vec3(turn.x, 0., turn.y) * 1.5), glance = normalize(sunward.xyz + i.view); grain *= smoothstep(.90, .985, dot(face, glance)); n = normalize(mix(n, face, grain)); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
+    // Far off only larger ones can be seen. One size gives way to the next bit by bit, or rings of glitter would go along with the eye.
+    if (away < 60.) {
+        float far = log2(max(away, 1.) * .8), next = smoothstep(.25, .75, fract(far)); vec3 glance = normalize(sunward.xyz + i.view), plain = n;
+        for (int k = 0; k < 2; k++) {
+            float size = .0035 * exp2(floor(far) + float(k)), share = k == 0 ? 1. - next : next; vec2 cell = floor(p.xz / size); if (share <= 0. || hash21(cell) <= .965) continue;
+            vec2 turn = vec2(hash21(cell + 17.3), hash21(cell + 41.9)) - .5; vec2 in_ = fract(p.xz / size) - .5; float grain = smoothstep(.5, .25, length(in_)) * (1. - creep) * (1. - shade) * (1. - smoothstep(25., 60., away)) * share;
+            vec3 face = normalize(plain + vec3(turn.x, 0., turn.y) * 1.5); grain *= smoothstep(.90, .985, dot(face, glance)); n = normalize(mix(n, face, grain)); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
+        }
     }
     // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
     // Men and beasts bleed red. An Old One bleeds dark green, and thick.

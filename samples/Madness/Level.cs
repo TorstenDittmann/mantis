@@ -81,10 +81,12 @@ internal sealed class Level(Place[] places)
     public Queue<Action> Later { get; } = new();
     /// <summary>Whoever draws the ground sets this, and the grey one is gone.</summary>
     public bool GroundDrawn { get; set; }
+    /// <summary>The land with the snow on it, as it is drawn. A chapter that paints its land in its own way sets another one.</summary>
+    public Blanket? Blanket { get; set; }
 
     private readonly Dictionary<int, Stuff> _stuff = []; private readonly Dictionary<int, Func<Vector3, Stuff>> _places = [];
     private readonly List<Grey> _greys = [];
-    private Func<float, float, Stuff>? _ground; private int _groundId = -1; private TerrainGeometry? _bare;
+    private Func<float, float, Stuff>? _ground; private int _groundId = -1;
     /// <summary>A plain stand-in for something that a piece will build. It is solid and drawn.</summary>
     internal readonly record struct Grey(Vector3 At, Vector3 Half, Quaternion Turn, Vector3 Colour);
 
@@ -171,10 +173,10 @@ internal sealed class Level(Place[] places)
         Stuff.Metal => new(.34f, .36f, .38f), Stuff.Cloth => new(.46f, .42f, .33f), Stuff.Water => new(.03f, .07f, .10f), Stuff.Slime => new(.02f, .03f, .02f), Stuff.Polished => new(.19f, .21f, .22f), _ => new(.27f, .29f, .30f),
     };
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
-    public void Draw(Scene scene)
+    public void Draw(Scene scene, World world, in Sight sight)
     {
         if (_greys.Count > 0) scene.Batches.Add(new(Block, [.. CollectionsMarshal.AsSpan(_greys).ToArray().Select(g => new Instance(Matrix4x4.CreateScale(g.Half * 2) * Matrix4x4.CreateFromQuaternion(g.Turn) * Matrix4x4.CreateTranslation(g.At), new(g.Colour, 1)))]) { Id = "grey" });
-        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z)))) { Shading = Snow.Ground }).AppendVisible(scene, 1920, 1080);
+        if (Ground is { } land && !GroundDrawn) (Blanket ??= new(this, land, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))), Snow.Ground)).Draw(scene, world, sight.Eye);
     }
 }
 
