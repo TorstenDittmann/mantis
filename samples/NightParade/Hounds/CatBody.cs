@@ -116,7 +116,7 @@ internal static class CatBody
     [
         ("near", new(.0072f, .0030f, .0080f, .0036f, 0, 1, 0, 0, 1, 6000)),
         ("middle", new(.0125f, .0066f, .0135f, .0070f, 0, 1, 0, 0, 2, 4000)),
-        ("shade", new(.0170f, .0120f, .0170f, .0110f, 0, 0, 0, 0, 2))
+        ("shade", new(.0190f, .0140f, .0190f, .0130f, 0, 0, 0, 0, 4, 3000))
     ];
 
     /// <summary>How the ear is bent, from its root (v 0) to its tip.</summary>
@@ -142,7 +142,12 @@ internal static class CatBody
             var tongue = new Clay(); tongue.Rod(Jaw, new(0, .2785f, -.2140f), new(0, .2800f, -.2440f), .0055f, .0045f, 1.35f, .003f); body.Clay(tongue, tongue.Skin(.0022f), (_, _) => new(0, 0, 3, 1));
             for (int i = 0; i < 4; i++) { bool under = i >= 2; float to = i % 2 == 0 ? -1 : 1, long_ = under ? .0034f : .0050f; var at = new Vector3(to * (under ? .0050f : .0068f), under ? .2790f : .2810f, under ? -.2415f : -.2435f); float down = under ? 1 : -1; body.Sheet(7, 4, true, (u, v) => { var (sn, cs) = SinCos(u * Tau); return at + new Vector3(cs * .0012f * (1 - v), down * long_ * v, sn * .0012f * (1 - v) + .0012f * v * v); }, (_, _) => new(under ? Jaw : Skull, 1), (_, _, _) => new(0, 0, 4, 1), under); }
         }
-        if (shade) return [body.Part("body", null!)];
+        // Ears and the longest tufts make the outline, also far away and in the shadow.
+        if (shade)
+        {
+            for (int s = 0; s < 2; s++) { int side = s; body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 0), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 0, 1), side != 0); body.Sheet(4, 4, false, (u, v) => Shell(side, u, v, 1), (_, _) => new(Ear + side, 1), (_, _, _) => new(0, 0, 9, .7f), side == 0); }
+            Grow(); return [body.Part("body", null!)];
+        }
         for (int s = 0; s < 2; s++)
         {
             int side = s; float to = s == 0 ? -1 : 1; var eye = Side(EyeAt, side); var out_ = Vector3.Normalize(new Vector3(to * .46f, .05f, -1)); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); var y = Vector3.Cross(out_, x);
@@ -156,10 +161,11 @@ internal static class CatBody
             body.Sheet(18, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.025f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(0, 0, 0, .25f + .70f * Smooth(.01f, .10f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(14, 14, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(0, 0, inner == 0 ? 0 : 9, inner == 0 ? 1 : .35f + .65f * Smooth(0, .35f, v)), (side == 0) != (inner == 0)); }
         }
-        var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken);
+        Grow();
         Painted.Whiskers(body, Skull, i => { int s = i % 2; float to = s == 0 ? -1 : 1; return (head.Onto(Side(new(.0135f, .2825f + .0026f * (i / 2), -.2470f), s)), new(to, -.10f + .16f * (i / 2), -.05f)); }, 6, .044f, .00045f);
         return [body.Part("body", null!)];
 
+        void Grow() { var taken = new List<(Vector3 At, float Room)>(); var tufts = new Painted.Tufts(Tuft, Fur, Lie, _ => default); tufts.Grow(body, trunk, hide, d.Locks, .34f, taken); tufts.Grow(body, head, face, d.Locks / 2, .30f, taken); }
         float Skin(Vector3 p, Vector3 n) => Fur(p, n) * Smooth(.0002f, .0022f, Mouth(p));
         // A cat is smooth. Only cheeks, breast, breeches and the pompon behind break her outline.
         static (float, float, float) Tuft(Vector3 p, Vector3 n)
