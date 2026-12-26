@@ -204,6 +204,16 @@ internal static class Litter
     /// <summary>It stands somewhere and waits, whole.</summary>
     public static void Stand(Canvas canvas, Matrix4x4 at) { Whole.Draw(canvas, at); for (int side = 0; side < 4; side++) Fourth.Draw(canvas, Matrix4x4.CreateRotationY(side * PI / 2) * at); }
 
+    /// <summary>The four who carried it. One sees them from behind. Jinbei climbs a cedar, and one meets him again there.</summary>
+    private static readonly string[] Bearers = ["jinbei", "heita", "jiro", "gonta"];
+    private static IEnumerator<Action>? _bodies; private static int _waits;
+    /// <summary>Their bodies are made while the title stands there: beside the game on a computer, and one piece in every few pictures in a browser.</summary>
+    private static void Come()
+    {
+        if (_bodies == null) { var all = Folk.People.Ahead([.. Bearers.Select(b => (b, Folk.Likeness.Kind.Out, false))]).ToArray(); _bodies = ((IEnumerable<Action>)all).GetEnumerator(); if (!OperatingSystem.IsBrowser() && !MantisProject.Show.Still) { while (_bodies.MoveNext()) { } Backstage.Run(() => { foreach (var piece in all) piece(); }); } }
+        if (OperatingSystem.IsBrowser() && ++_waits % 4 == 0 && _bodies.MoveNext()) _bodies.Current();
+    }
+
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         // Before that night it still stands in the town, and nothing lies here.
@@ -219,6 +229,7 @@ internal static class Litter
         }
         if (game.Chapter == Chapter.Litter || game.Stage == Stage.Title)
         {
+            Come();
             // It creaks and gives when a fist takes hold of it.
             var ape = game.Ape; float near = game.Chapter == Chapter.Litter ? Math.Clamp((3.0f - Exact.Far(ape.Feet, Valley.Litter)) / .8f, 0, 1) : 0, t = canvas.Time; var way = near > 0 ? Vector3.Normalize((ape.Feet - Valley.Litter) with { Y = 0 } + new Vector3(1e-4f, 0, 0)) : Vector3.UnitX; float give = near * (.010f + .007f * Sin(t * 2.7f) + .004f * Sin(t * 7.9f));
             var stand = Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)), give) * Matrix4x4.CreateTranslation(at); Whole.Draw(canvas, stand);
@@ -227,10 +238,10 @@ internal static class Litter
                 for (int i = 0; i < 4; i++)
                 {
                     // The bearers, running for their lives.
-                    float go = Max(0, game.Since + canvas.Blend - 40 - i * 9) / 60, run = Sin(go * 13 + i);
+                    float go = Max(0, game.Since + canvas.Blend - 40 - i * 9) / 60;
                     var b = Ground.On(new((i % 2 * 2 - 1) * .7f + i * .5f * go, 0, (i < 2 ? -2.4f : 2.4f) + (i < 2 ? 0 : 1) + go * 5.2f + (i < 2 ? -.6f : 0)));
                     if (Abs(b.X) < .9f && Abs(b.Z) < 1.2f) b.X = b.X < 0 ? -1.1f : 1.1f;
-                    if (b.Z < 40) canvas.Person(b, new(0, 0, 1), go > 0 ? run : 0, Canvas.Skin, go > 0 ? .25f : 0);
+                    if (b.Z < 40) Folk.People.Draw(canvas, new(Bearers[i] + "/runs", b, new(0, 0, 1), Speed: go > 0 ? 5.2f : 0, Bow: go > 0 ? .12f : 0, Idles: false));
                 }
             return;
         }
