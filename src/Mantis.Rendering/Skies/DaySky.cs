@@ -469,6 +469,18 @@ public sealed class DaySky
         /// <summary>Strength of a ring around the moon in [0, 1], which thin ice clouds draw 22 degrees away from it.</summary>
         public float Halo { get; set; }
 
+        /// <summary>
+        /// How much stronger than its own light <see cref="Dome"/> and <see cref="Apply"/> make the sky and all that it lights, 1 by
+        /// default. <see cref="Apply"/> lowers the exposure by the same, so the land looks as before and lamps count for less.
+        /// Long exposures burn out every flame and every hand in lamplight at dusk. A gain of 2^(stops - 5) keeps them at 5 stops.
+        /// </summary>
+        public float Gain
+        {
+            get => _gain;
+            set => _gain = value is > 0 and <= 4096 ? value : throw new ArgumentOutOfRangeException(nameof(value), "Expected a gain in (0, 4096].");
+        }
+        private float _gain = 1;
+
         /// <summary>The radiance that the sky shows in a direction, without the discs of the sun and moon and the stars.</summary>
         public Vector3 Radiance(Vector3 direction) =>
             DaySky.Radiance(_sun, _moon, Overcast, Cover, GroundLight, Vector3.Normalize(direction));
@@ -499,20 +511,20 @@ public sealed class DaySky
             var s = _sky.Settings;
             var (high, low) = _sky.Images(_sun.Table, _moon.Table);
             // The alpha of a sky means nothing, so it carries the ring around the moon.
-            var factors = new PbrMaterial(new(SunDisc, Math.Clamp(.06f * s.MoonIntensity * MoonPhase * MoonPhase * Halo, 0, 1)), 0, 1);
+            var factors = new PbrMaterial(new(SunDisc, Math.Clamp(.06f * s.MoonIntensity * MoonPhase * MoonPhase * Halo * Gain, 0, 1)), 0, 1);
             // The dome lies on the cleared far plane, so it has no depth to write. Without it the world can share one pass
             // for depth and motion.
             var material = Shader.Value.CreateMaterial(factors, new() { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false })
-                .With("sunAxis", new Vector4(SunDirection, _sun.Strength * _sun.Table.Peak))
-                .With("moonAxis", new Vector4(MoonDirection, _moon.Strength * _moon.Table.Peak))
-                .With("overcast", new Vector4(Overcast, cover ?? Cover))
-                .With("discs", new Vector4(AirModel.DiscRadius * s.MoonSize, StarLight * Stars, AirModel.DiscRadius * s.SunSize,
-                    s.SunIntensity * DiscBrightness))
+                .With("sunAxis", new Vector4(SunDirection, _sun.Strength * _sun.Table.Peak * Gain))
+                .With("moonAxis", new Vector4(MoonDirection, _moon.Strength * _moon.Table.Peak * Gain))
+                .With("overcast", new Vector4(Overcast * Gain, cover ?? Cover))
+                .With("discs", new Vector4(AirModel.DiscRadius * s.MoonSize, StarLight * Stars * Gain, AirModel.DiscRadius * s.SunSize,
+                    s.SunIntensity * DiscBrightness * Gain))
                 .With("skyHigh", high).With("skyLow", low);
             var mesh = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = material };
             // Three numbers tell a turn if the fourth is not negative. Its place carries the Milky Way.
             var q = StarTurn.W < 0 ? -StarTurn : StarTurn;
-            return new Batch(mesh, [new Instance(Matrix4x4.CreateScale(100), new(GroundLight, s.MoonIntensity * MoonBrightness))])
+            return new Batch(mesh, [new Instance(Matrix4x4.CreateScale(100), new(GroundLight * Gain, s.MoonIntensity * MoonBrightness * Gain))])
             {
                 Passes = RenderPass.Color, Data = [new(q.X, q.Y, q.Z, s.MilkyWay)], Id = "sky"
             };
@@ -531,9 +543,9 @@ public sealed class DaySky
             ArgumentNullException.ThrowIfNull(scene);
             if (scene.Lighting is not { } lighting) throw new ArgumentException("A sky requires Scene.Lighting.", nameof(scene));
             scene.Lighting = lighting with { SunExposure = new(LightDirection, lighting.SunExposure.W) };
-            scene.SunLight = SunLight;
-            scene.Environment = Environment;
-            scene.HdrExposure = Math.Clamp(Exposure + stops, -12, 12);
+            scene.SunLight = SunLight * Gain;
+            scene.Environment = Gain == 1 ? Environment : Environment with { Intensity = Environment.Intensity * Gain };
+            scene.HdrExposure = Math.Clamp(Exposure + stops - MathF.Log2(Gain), -12, 12);
             float? cover = null;
             if (scene.Atmosphere is { } air)
             {
@@ -543,9 +555,9 @@ public sealed class DaySky
                     // The layer draws and shades broken clouds itself. The even gray closes in behind it as they merge.
                     clouds = clouds.Under(Weather);
                     cover = WeatherShelter.SmoothStep(.6f, 1, Weather.Clouds);
-                    scene.SunLight = ClearLight;
+                    scene.SunLight = ClearLight * Gain;
                 }
-                scene.Atmosphere = air with { Ambient = Ambient, Clouds = clouds };
+                scene.Atmosphere = air with { Ambient = Ambient * Gain, Clouds = clouds };
             }
             scene.Batches.Add(Dome(cover));
         }

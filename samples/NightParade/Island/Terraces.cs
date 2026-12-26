@@ -183,6 +183,14 @@ internal static class Terraces
 
     // ---------------------------------------------------------------- shapes
 
+    /// <summary>The stone that one builder took: ochre from the brook, blue from the mountain, or pale from the field.</summary>
+    private static Vector3 Stone(int who) { float kind = Dice(who, 22), light = .84f + .34f * Dice(who, 27); return (kind < .36f ? new Vector3(1.38f, 1.14f, .84f) : kind < .66f ? new Vector3(.86f, .94f, 1.06f) : new Vector3(1.36f, 1.30f, 1.14f)) * light; }
+    /// <summary>What rain and years have made of a wall: its foot is dark and green, moss climbs up in tongues, water from the field runs down in dark streaks, and its top is bleached.</summary>
+    private static Vector3 Weathered(Vector3 tone, float at, float v, int k)
+    {
+        float wide = Maker.Wave(at * .33f, v * 1.4f + k, 1123), climbs = Easing.Smooth((.62f * Maker.Wave(at * .52f + 9, k, 1127) + .22f - v) / .22f), runs = Easing.Smooth((Maker.Wave(at * 1.15f, k + 30, 1128) - .62f) / .10f);
+        var c = tone * (.80f + .40f * wide) * (.70f + .42f * v); c = Vector3.Lerp(c, new Vector3(.52f, .92f, .34f) * (.70f + .5f * wide), .80f * climbs); return c * (1 - .42f * runs * (1 - climbs));
+    }
     private static readonly Look Dry = new("drywall", new Wear(.35f, .3f, .25f, .1f) { Uneven = 1, Relief = 1.2f }), Bank = new("loam", new Wear(.3f, 0, .95f) { Uneven = 1, Tint = new(.44f, .72f, .20f, .75f) }, 1, true), Tread = new("granite", new Wear(.4f, .6f, .35f) { Uneven = 1 }, 1, true), Grey = new("cedar", new Wear(.6f, .5f, .06f) { Uneven = 1, Relief = 1.1f, Tint = new(.56f, .56f, .55f, .8f) });
     private static readonly Look Wet = new("ash", default) { Plain = new(new(.020f, .024f, .017f, 1), 0, .06f) }, Cuts = new("ash", default) { Plain = new(new(.020f, .015f, .011f, 1), 0, 1) }, Fresh = new("ash", default) { Plain = new(new(.46f, .33f, .19f, 1), 0, .9f) };
     private static float Dice(int k, uint row = 0) => Maker.Dice(k, 1121 + row);
@@ -213,9 +221,11 @@ internal static class Terraces
             {
                 int to = Math.Min(last, from + 8); float a = from / (float)last, b = to / (float)last; var q = In(line, (from + to) / 2, round) * side; var out_ = new Vector3(-q.X, .3f, -q.Y); int along = (to - from) * (m.Coarse ? 3 : 1); float T(float u) => a + (b - a) * u;
                 // Every eight metres another man has built: other stones, another colour. Where two of them met stand two large blocks, one on the other.
-                int who = k * 131 + from / 8; bool turned = Dice(who, 20) < .5f; float shift = 5.2f * Dice(who, 21); var tone = Vector3.Lerp(new(.86f, .92f, .88f), new(1.10f, 1.02f, .92f), Dice(who, 22));
+                int who = k * 131 + from / 8; bool turned = Dice(who, 20) < .5f; float shift = 5.2f * Dice(who, 21); var tone = Stone(who); Vector3 before = from > 0 ? Stone(who - 1) : tone, after = to < last ? Stone(who + 1) : tone;
+                // Where two builders met, the stones of both lie mixed for two steps.
+                Vector3 Mixed(float u, float v) { float edge = .16f + .10f * (Dice(who, 30 + (uint)(v * 4)) - .5f); return u < edge ? Vector3.Lerp((before + tone) / 2, tone, u / edge) : u > 1 - edge ? Vector3.Lerp(tone, (tone + after) / 2, (u - 1 + edge) / edge) : tone; }
                 if (!m.Coarse && from > 0) for (int s = 0; s < 2; s++) { float high = s == 0 ? .62f : .50f, y = s == 0 ? -Rise + .16f : -Rise + .70f; var along_ = Vector3.Normalize(On_(Math.Min(1, a + .01f), 0, 0) - On_(a, 0, 0)); m.Slab(Tread, On_(a, -.08f + .16f * (y + Rise) / Rise, y), new(.52f + .16f * Dice(who, 23 + (uint)s), high, .30f), MathF.Atan2(-along_.Z, along_.X) + .10f * (Dice(who, 25 + (uint)s) - .5f), tone * 1.05f, 5, null, 9); }
-                m.Sheet(Dry, (u, v) => On_(T(u), -.30f + .30f * v, -Rise - .15f + v * (Rise + .20f)), along, m.Coarse ? 1 : 3, out_, (u, v) => new((turned ? -u : u) * (to - from) * 1.05f + shift, -v * 1.42f + k * .37f), (u, v) => new(tone * (.80f + .35f * Maker.Wave(T(u) * last * .35f, v * 2 + k, 1123)) * (.62f + .38f * v), 1));
+                m.Sheet(Dry, (u, v) => On_(T(u), -.30f + .30f * v, -Rise - .15f + v * (Rise + .20f)), along, m.Coarse ? 2 : 4, out_, (u, v) => new((turned ? -u : u) * (to - from) * 1.05f + shift, -v * 1.42f + k * .37f), (u, v) => new(Weathered(Mixed(u, v), T(u) * last, v, k), 1));
                 m.Sheet(Bank, (u, v) => On_(T(u), v < .3f ? (-.06f + .1f * v) - (m.Coarse ? .16f : 0) : .02f + (v - .3f) * .85f, (m.Coarse ? -.10f : .04f) + (m.Coarse ? .46f : .17f) * MathF.Sin(MathF.Min(1, v * 1.25f + .10f) * MathF.PI)), along, m.Coarse ? 3 : 5, Vector3.UnitY, (u, v) => new((from + u * (to - from)) * 1.05f, v * .7f), (u, v) => new(Vector3.One * (m.Coarse ? 1.25f : 1) * (.75f + .4f * Maker.Wave(T(u) * last * .8f, v * 3 + k, 1124)), 1));
             }
         }

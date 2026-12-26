@@ -22,6 +22,8 @@ internal sealed class Woods
     }
 
     private static readonly Vector4 TreeBend = new(.42f, .045f, .012f, 0), FernBend = new(.05f, .06f, .010f, .32f), SasaBend = new(.09f, .02f, .014f, .38f), BroadBend = new(.22f, .035f, .02f, 0);
+    /// <summary>How much coarser than everything else the ground may be. More than this, and grass in the middle distance would stand beside the ground and not on it.</summary>
+    private const float Rough = 2.6f;
     private const float Gale = 14, Horizon = 2300;
 
     public readonly TerrainGeometry Floor;
@@ -325,7 +327,9 @@ internal sealed class Woods
     /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
     public void Append(Scene scene, int width, int height, bool sudden)
     {
-        scene.Globals = _shared; int first = scene.Batches.Count, land = Floor.AppendVisible(scene, width, height); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
+        scene.Globals = _shared; float fine = scene.LodPixelError; int first = scene.Batches.Count;
+        // A stroke of the brush on the ground is a dozen pixels wide, so its shape may be off by a few.
+        scene.LodPixelError = Rough * fine; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;
