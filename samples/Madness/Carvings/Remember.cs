@@ -88,5 +88,6 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
     private void Stir(in Sight sight, float woken, float moved) { float t = sight.Seconds; Relief.Stirs = new(_spot, woken); Relief.Swing = new Vector4(new Vector3(MathF.Sin(t * .9f) * 1.6f, MathF.Sin(t * .63f + 1) * .9f, 0) * moved + new Vector3(0, 0, MathF.Sin(t * .8f)) * moved, t); }
 
     public override PlayerCommand Guide(World world) => _part is Part.Open or Part.Inside ? _game!.Guide(world) : Walk.Toward(world, _spot);
+    public override IEnumerable<Vector3> Marks(World world) => _part == Part.Inside ? _game!.Marks(world) : [];
     public override IEnumerable<(string, string)> Prompts(World world) => _part == Part.Inside ? _game!.Prompts(world) : [];
 }

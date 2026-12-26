@@ -29,6 +29,8 @@ internal sealed class Arc
     };
     private static Vertex Corner(float x, float y) => new(new(x, y, 0), Vector3.UnitZ, Vector4.One, new((x + 1) / 2, (y + 1) / 2));
     private static Mesh? s_bead, s_ring;
+    /// <summary>Both of its shapes, for whoever has not thrown anything yet. See Game.Looks.</summary>
+    public static void Every(Scene scene, Matrix4x4 at) { scene.Batches.Add(new(s_bead ??= Quad(0), [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "arc" }); scene.Batches.Add(new(s_ring ??= Quad(1), [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "landing" }); }
 
     public void Draw(Scene scene, World world, in Sight sight)
     {

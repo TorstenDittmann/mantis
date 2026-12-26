@@ -53,7 +53,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         while (left.Count > 0)
         {
             string next = left.MinBy(t => w.Hero.Flat(traces.Spot(t)))!; var spot = traces.Spot(next); var way = w.Hero.Feet - spot; way.Y = 0; float far = MathF.Max(.1f, Exact.Length(way)); var stands = w.Level.On(spot.X + way.X / far * 1.6f - way.Z / far * 1.1f, spot.Z + way.Z / far * 1.6f + way.X / far * 1.1f);
-            danforth?.Stop(); danforth?.Go(2.4f, stands); danforth?.Face(() => spot); w.Aim("Find out what happened here", handle: next, way: Around(w, spot));
+            danforth?.Stop(); danforth?.Go(2.4f, stands); danforth?.Face(() => spot); w.Aim("Find out what happened here", handle: next, way: Around(w, spot)); w.Mark(x => left.Select(t => x.Level.Handle(t)).OfType<Handle>().Where(h => !h.Used).Select(h => h.At));
             yield return () => left.Any(t => w.Level.Handle(t) is { Used: true }); foreach (string found in left.Where(t => w.Level.Handle(t) is { Used: true }).ToArray())
             {
                 left.Remove(found); yield return w.Walking(); yield return w.Hush(); if (found == "corral") { Plate(w, "corral", "the wall of the dogs", traces.Spot(found) + new Vector3(-.3f, .3f, 0), w.Level.On(Plan.Corral.X - 6.6f, Plan.Corral.Z + 1.2f) + new Vector3(0, .6f, 0), 4.2f); w.Aim("Photograph the wall", handle: "plate-corral"); yield return w.Done("plate-corral"); yield return w.Walking(); }
@@ -83,7 +83,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         while (!found)
         {
             // The nearest that he has not compared yet. It does not say which one is right.
-            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(SixGraves.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
+            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(SixGraves.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); w.Mark("mound-"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
             if (digs < 0) continue; int grave = digs; digs = -1; w.Rest(); w.Level.Handles.RemoveAll(h => h.Id == $"mound-{grave}"); w.Be(new Dig(mounds.At(grave), share => mounds.Dig(w, grave, share), grave == SixGraves.His ? 7 : 5)); OldOne? body = null; yield return () => { if (body == null && w.Role is Dig { Share: > .5f }) body = Rise(grave); return w.Role is Walk; }; body ??= Rise(grave); w.Hero.Feel.Push(new(0, 0, .04f), new(.03f, 0, 0));
             found = grave == SixGraves.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
         }

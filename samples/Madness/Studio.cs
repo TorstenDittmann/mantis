@@ -41,6 +41,8 @@ internal static class Studio
     private static CameraPose? s_chased; private static readonly string[]? s_chase = Read("CHASE")?.Split(':');
     /// <summary>Move the camera of MAD_CHASE along. While he is not there it stays where it was.</summary>
     public static void Chase(World world) { if (s_chase == null || world.Beings.Find(b => b.Id == s_chase[0]) is not { } being) return; var off = s_chase[1].Split(',').Select(Number).ToArray(); s_chased = new(being.Feet + new Vector3(off[0], off[1], off[2]), being.Feet, (s_chase.Length > 2 ? Number(s_chase[2]) : 60) * MathF.PI / 180); }
+    /// <summary>Art/stops.cs hears which part of a picture is done, to name the one that took so long.</summary>
+    public static Action<string>? Passed { get; set; }
     public static int Turn { get; set; }
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
     public static readonly string[]? Page = Read("PAGE")?.Split(',');

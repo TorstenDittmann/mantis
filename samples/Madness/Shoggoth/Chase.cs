@@ -18,7 +18,7 @@ internal sealed class Chase : Place
     /// <summary>Points along a path, a few metres apart.</summary>
     public static Vector3[] Along(Path path, float from, float to, float step = 4) { int n = Math.Max(1, (int)(MathF.Abs(to - from) / step)); return [.. Enumerable.Range(1, n).Select(i => path.At(from + (to - from) * i / n))]; }
 
-    public override void Lay(World world, Level level) => CrackedRoof.Lay(level);
+    public override void Lay(World world, Level level) { (Prowls, Herd) = (null, null); CrackedRoof.Lay(level); }
     public override void Tick(World world)
     {
         for (int i = 0; i < world.Beings.Count; i++)

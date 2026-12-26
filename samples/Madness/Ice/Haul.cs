@@ -24,6 +24,8 @@ internal sealed class Cargo(Sea sea) : Place
         public Vector3 Off, WasOff; }
     public List<Piece> Loads { get; } = [];
     public List<Floe> Shelf { get; } = [];
+    /// <summary>What lies on the ice still, and whoever catches while the player holds something.</summary>
+    public IEnumerable<Vector3> Marks(World world) => Loads.Exists(l => l.Now == State.Hands) ? world.Beings.Where(b => Catchers.Contains(b.Id)).Select(b => b.Head + new Vector3(0, .4f, 0)) : Loads.Where(l => l.Now == State.Ice).Select(l => l.At + new Vector3(0, .8f, 0));
     public bool Drifts { get; set; }
     private int _since;
     /// <summary>Who catches on the beach.</summary>

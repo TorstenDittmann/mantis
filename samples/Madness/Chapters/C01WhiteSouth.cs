@@ -155,7 +155,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // He steps out and turns round to the water, because there lies what he has to save. Lake points at it.
         var at = new Vector3(-10.5f, 0, -20); (w.Hero.Yaw, w.Hero.Pitch, w.Cut) = (MathF.Atan2(at.X - w.Hero.Feet.X, w.Hero.Feet.Z - at.Z), -.04, true); if (w.Find<Person>("lake") is { } points) { points.Yaw = MathF.Atan2(at.X - points.Feet.X, points.Feet.Z - at.Z); points.Act("point"); }
         for (int i = 9; i < 12; i++) if (w.Find<Penguin>($"penguin-{i}") is { } curious) { curious.Put(w.Level.On(i * 1.1f - 12.6f, -34.6f - i % 2 * 1.3f), 2.4f + i); }
-        w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); _cargo.Gather(w); _sea.Press = 0; w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
+        w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); _cargo.Gather(w); _sea.Press = 0; w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at); w.Mark(_cargo.Marks);
         var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0; bool any = true, told = false; int shut = 0;
         yield return () =>
         {
@@ -224,11 +224,13 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     /// The last look back. From the brink of the barrier the whole way lies below: the beach, the berg, the lead between the floes, and the ship, as long as a finger. She blows for them; whoever shows her a light gets an answer. Then
     /// the answer comes a second time, from the other side, where nobody is. It counts one more than she did. Whoever would rather work goes to the mast.
     /// </summary>
+    /// <summary>High in the sky before him.</summary>
+    public static IEnumerable<Vector3> Overhead(World w) => [w.Hero.Eye + Scale(Direction(w.Hero.Yaw, .8), 60)];
     private IEnumerable<Func<bool>> Farewell(World w)
     {
         Func<bool> Busy(Func<bool> until) => () => until() || w.Hero.Feet.Z < Mast.Z + 9;
         if (w.Arms.Count(Weapon.Flare) == 0) w.Arms.Give(Weapon.Flare, 1); w.Arms.Take(Weapon.Flare); int stars = w.Fray.Stars;
-        yield return w.After(4.2f); _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); Turned(w, _ship.Now); yield return w.After(1.6f); w.Speak(Lines01.Horn); w.Aim("Fire a flare into the sky");
+        yield return w.After(4.2f); _ship.Blow(); yield return w.After(1.8f); w.Say("horn", _ship.Now, Vector3.UnitY, 1, "arkham"); Turned(w, _ship.Now); yield return w.After(1.6f); w.Speak(Lines01.Horn); w.Aim("Fire a flare into the sky"); w.Mark(Overhead);
         yield return Busy(() => w.Fray.Stars > stars); if (w.Fray.Stars == stars) { Turned(w, null); _ship.Sail(); yield break; }
         // Three times she blows. The steam stands white over her before the sound has come up the ice.
         w.Rest(); yield return w.After(2.4f); w.Play("", 0); yield return w.Hush(); w.Aim("Count the blasts", Look + new Vector3(-.8f, 1.2f, 4.2f));
