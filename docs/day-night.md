@@ -36,6 +36,8 @@ The result depends only on the hours and the weather. Derive both from the tick,
 
 Hour 12 is noon, when the sun is highest. Hours past 24 run into the next days, which moves the season and the moon's phase along. North is -Z and east is +X. `North` turns the compass. `sky.Season(hours)` is the matching [season for plants](seasons.md).
 
+For a month of another length, pass `moonDays` to `At`: `sky.At(hours, weather, moonDays: 14)` shows the moon of two weeks later and leaves the season alone. Set `Frame.Halo` before `Apply` to draw the ring that thin ice clouds put around the moon.
+
 ## Use the light in gameplay
 
 A frame has the numbers a game may need: `SunDirection`, `MoonDirection`, `MoonPhase`, `SunLight`, `SkyLight`, `Exposure` and `Radiance(direction)`. `LightDirection` is the body that casts shadows. It is the sun until its disc has set, then the moon. Both are dark when they swap, so shadows do not jump.
@@ -61,6 +63,7 @@ A `CloudLayer` in the [atmosphere](atmosphere.md) draws moving clouds with their
 | `MoonColor` | (0.72, 0.84, 1) | Linear color of moonlight. |
 | `Ground` | (0.22, 0.2, 0.17) | Linear color of the land below the horizon. It lights the scene from below. |
 | `Stars` | 1 | Brightness of the stars. Zero hides them. |
+| `MilkyWay` | 0 | Brightness of the Milky Way, which turns with the stars. Zero hides it. |
 | `SunSize`, `MoonSize` | 1, 1.6 | Drawn discs relative to the real ones. |
 | `Adaptation` | 0.7 | How far exposure follows the light. Zero keeps one exposure. One makes night as bright as noon. |
 | `MaxExposure` | 6 | Most stops that exposure opens at night. |
