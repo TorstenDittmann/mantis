@@ -28,7 +28,7 @@ internal sealed class Waters
         _water = new(Isle.Sea, new WaterWaves(new(.5f, 1), 15, .4f), bed, upper, stream, White.Brook.Water()) { Ripples = new(128, .125f) { Fade = 1.3f, WaveSpeed = 1.3f } };
         // Whoever looks down the stream has the south at the left hand.
         _water.PourInto(_water, new(ledge, high, z + 1.9f), new(ledge, high, z - 1.9f));
-        _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f) };
+        _shown = new(_water) { Distance = 3000, Rivers = new(new(.75f, .42f, .55f), new(.018f, .024f, .012f), .02f, .5f, .8f, Painted: true), Sea = WaterLook.Sea with { Painted = true } };
     }
 
     /// <summary>Draws a water with boats in it. What closes a boat has to be drawn before the water around it.</summary>
@@ -46,7 +46,7 @@ internal sealed class Waters
         if (level is { } high) { Falls(_water, high); if (_still != null) Falls(_still, high); }
         if (calm is { } swell)
         {
-            _still ??= new(level ?? Isle.Sea, Coast.Tides.Waves(0), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
+            _still ??= new(level ?? Isle.Sea, Coast.Tides.Waves(0), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f, Painted: true) };
             _still.Waves = Coast.Tides.Waves(swell); if (tick < _tick || tick > _tick + 8) _tick = tick - 1; if (_still.Tick != _tick) _still.Tick = _water.Tick = _tick; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.
