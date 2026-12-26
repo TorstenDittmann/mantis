@@ -35,8 +35,19 @@ internal static class Town
         (.66f, 1.28f, "“Who walks behind me on the mill road at night? I do not want to know. I want it to walk in front.”")
     ];
 
-    /// <summary>The paper of the empty house hangs once the mill is over.</summary>
-    internal static bool Lets(ProjectGame w) => !Quiet.Here(w) && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("parade.end") == "";
+    private static bool Ended(ProjectGame w, string id) => w.Fact("hunt." + id) is "killed" or "bound" or "settled";
+    /// <summary>Papers from the other side of the island. Each hangs on the nail that another one has left free, since the board is small and the miller nails deep.</summary>
+    internal sealed record Paper(string Id, string Place, string Signs, float X, float Up, float Lean, string Text, string Says, string Note, Func<ProjectGame, bool> Free) { public bool Hangs(ProjectGame w) => w.Fact("paper." + Id) == "" && !Bride.Waits(w) && w.Fact("hunt.home") == "none" && Free(w); /* A contract of its own begins with the fact of its name. */ public bool Asks { get; init; } }
+    internal static readonly Paper[] Papers =
+    [
+        new("yunomori", "yunomori", "湯森", .02f, 1.36f, .02f, "Take it: “Yunomori, over the pass. Sixty mon, and no questions.”", "Below it stands, in the same careful hand: “Ask in the bath, by day. Shino.”", "“Sixty mon, and no questions. Ask in the bath, by day.”\nShino, on a paper", w => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("hunt.water") == ""),
+        new("orchard", "orchard", "常世", .15f, 1.21f, -.04f, "Take it: “Tokowa. One guard for the orchard, one night. Payment in fruit.”", "Somebody has written below it, much smaller: “It has not borne fruit for forty years.”", "“One guard for the orchard, one night. Payment in fruit.”\nA paper from Tokowa", w => w.Fact("otama") != "" && w.Fact("hunt.sarugami") == ""),
+        new("amagaura", "amagaura", "海女浦", -.115f, 1.24f, .05f, "Take it: “Amagaura. Somebody to sit on the pier on a still night. Forty mon.”", "There is salt in the paper, and it crackles. Below the price stands: “Better somebody who hears badly.”", "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\nA paper from Amagaura", w => w.Fact("hunt.seat") == ""),
+        // The small ones, which the headman writes himself. They share one nail.
+        new("let", "", "貸家", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Ended(w, "mill") && w.Fact("parade.end") == "") { Asks = true },
+        new("leaves", "", "木葉", .32f, 1.10f, .03f, "Take it: “Somebody buys charcoal and pays with leaves. Thirty mon.”", "It is signed with a thumb, black from coal. Below it stands: “At the stall on the road into the wood. I am always there.”", "", w => w.Fact("leaves") == "" && Ended(w, "let") && w.Fact("parade.end") == "") { Asks = true },
+    ];
+
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Running is Wake || Far(w.Hunter.Feet, Wake.On(5, 0)) > 50) yield break;
@@ -50,7 +61,7 @@ internal static class Town
         }
         // It hangs there as soon as the contract with the id "otama" can be played.
         if (!Quiet.Here(w) && w.Fact("otama") == "" && Hunt.Of("otama") != null) yield return new("board.face", Board(-.10f, 1.80f), "Take it: “A face at the windows. Thirty mon for a name.”", g => { g.Facts["otama"] = "asked"; g.Cue("paper", Board(), .9f); }) { Reach = 2.2f };
-        if (w.Fact("let") == "" && Lets(w)) yield return new("board.let", Board(.30f, 1.10f), "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", g => { g.Facts["let"] = "asked"; g.Cue("paper", Board(), .9f); g.Tell("The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", 300); }) { Reach = 2.2f };
+        foreach (var p in Papers) if (!Quiet.Here(w) && p.Hangs(w)) yield return new("board." + p.Id, Board(p.X, p.Up), p.Text, g => { g.Facts["paper." + p.Id] = "1"; if (p.Id == "orchard") g.Facts["orchard.asked"] = "1"; if (p.Asks) g.Facts[p.Id] = "asked"; g.Cue("paper", Board(), .9f); g.Tell(p.Says, 320); if (p.Place != "") Heard.Tell(g, p.Place, p.Note); }) { Reach = 2.2f };
         if (w.Fact("ground") == "" && w.Hour is > 5.5f and < 20) yield return new("smith.grind", Ground.On(Smith, .7f), Mon(w) >= 30 ? "Have the blade ground, thirty mon" : "The stone is wet. It costs thirty mon", g =>
         {
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
@@ -180,19 +191,20 @@ internal sealed class Homecoming : Hunt
 /// <summary>Homes builds the board under the eave of the teahouse and the old strips on it. The papers that somebody can take away hang in the gap between them.</summary>
 internal static class TownPicture
 {
-    private static Mesh? _paper, _nail; private static Mesh[]? _ink;
+    private static Mesh Sign(char c) => _ink.TryGetValue(c, out var made) ? made : _ink[c] = Solid.Text(c.ToString(), Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .078f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f));
+    private static Mesh? _paper, _nail; private static readonly Dictionary<char, Mesh> _ink = [];
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
-        if (Bride.Waits(w) && w.Fact("ape.terms") == "" || Again.Paper(w)) Paper(-.16f, 1.62f, .04f); if (Quiet.Here(w)) return; if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f); if (w.Fact("let") == "" && Town.Lets(w)) Paper(.42f, 1.12f, -.02f);
-        void Paper(float x, float up, float lean)
+        if (Bride.Waits(w) && w.Fact("ape.terms") == "" || Again.Paper(w)) Hang(-.16f, 1.62f, .04f, "水車"); if (Quiet.Here(w)) return; if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Hang(.02f, 1.36f, .03f, "水車"); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Hang(.22f, 1.40f, -.05f, "");
+        foreach (var p in Town.Papers) if (p.Hangs(w)) Hang(p.X, p.Up, p.Lean, p.Signs);
+        void Hang(float x, float up, float lean, string signs)
         {
             _paper ??= Matter.Dress(Solid.RoundedBox(new(.150f, .34f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.15f, .3f) { Tint = new(.95f, .88f, .70f, .9f) })); _nail ??= Matter.Dress(Solid.Sphere(.006f, 10, 8).Mesh, Matter.Of("castiron", new Wear(.6f, .5f)));
-            _ink ??= [.. "水車".Select(c => Solid.Text(c.ToString(), Assets.Load(typeof(ProjectGame).Assembly).Font("brush"), .078f, .0006f, true).With(new PbrMaterial(new(.012f, .010f, .009f, 1), 0, .8f)))];
-            var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
-            Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); if (lean > 0) for (int i = 0; i < 2; i++) Put(_ink[i], Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .065f - .088f * i, -.0014f));
-            // The headman has put his seal on it.
-            foreach (var part in Mountain.Gate.Stamp) Put(part, Matrix4x4.CreateTranslation(-.042f, -.132f, -.0014f));
+            var u = Wake.Along; float turn = MathF.Atan2(-u.Z, u.X), sway = lean + .010f * MathF.Sin(canvas.Time * 1.9f + x * 20); var at = Matrix4x4.CreateRotationZ(sway) * Matrix4x4.CreateTranslation(0, 0, -.010f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(Town.Board(x, up)); void Put(Mesh mesh, Matrix4x4 local) => canvas.Scene.Batches.Add(new(mesh, [new(local * at, Vector4.One)]));
+            Put(_paper, Matrix4x4.Identity); Put(_nail, Matrix4x4.CreateTranslation(0, .155f, -.003f)); for (int i = 0; i < signs.Length; i++) Put(Sign(signs[i]), Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, .065f - .076f * i, -.0014f));
+            // The headman has put his seal on what is his. What comes from outside hangs there without one.
+            if (signs is "水車" or "貸家" or "") foreach (var part in Mountain.Gate.Stamp) Put(part, Matrix4x4.CreateTranslation(-.042f, -.132f, -.0014f));
         }
     }
 }

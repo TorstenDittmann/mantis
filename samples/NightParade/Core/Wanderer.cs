@@ -1,0 +1,270 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using static Mantis.Game.PlayerButtons;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Somebody who plays the whole game, from the title to the last night. The first hour is that of <see cref="Newcomer"/>. After it nobody leads any more: this one knows only the places that somebody has named,
+/// that stand on a board or a post, or that it has seen from the road, and goes to one of them because it wants to. What it wants and how it learned of it is the whole result. briefs/whole-game.md comes from it.
+/// </summary>
+internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
+{
+    /// <summary>One who hurries to the next hunt, one who looks at everything, and one who goes round every fight.</summary>
+    internal enum Kind { Hurried, Curious, Shy }
+    private readonly float _skill = kind == Kind.Hurried ? .75f : .6f;
+    private readonly Newcomer _first = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly Pilot _hands = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly SeededRandom _random = new(seed, 77);
+
+    public bool Free { get; private set; }
+    /// <summary>Where it goes now, and why. Empty while it knows of nothing that it would want.</summary>
+    public string Wish { get; private set; } = "";
+    /// <summary>All places that it knows, and how it has learned of them.</summary>
+    public readonly SortedDictionary<string, string> Knows = [];
+    /// <summary>Those where it has already been long enough.</summary>
+    public readonly HashSet<string> Done = [];
+    /// <summary>What went wrong: a wall that it could not pass, a thing that it could not reach, a contract that did not go on.</summary>
+    public readonly List<string> Trouble = [];
+    public string Hands => _hand?.Id ?? "";
+    public IEnumerable<string> Wants => Knows.Keys.Where(k => !Done.Contains(k));
+
+    private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
+    private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
+    private long _eve = -999999, _home, _door = -999999, _night = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private int _outs, _hearts; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
+
+    public PlayerCommand Think()
+    {
+        game.Noticed ??= []; Learn();
+        if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think();
+            // The first player walks straight at things too. After a minute before a wall it strolls about for a while.
+            if (game.Running is not Tale.Upstairs || game.Fact("hunt.night") != "stair" || Foes_()) _restAt = game.Tick; else if (game.Tick - _restAt > 60 * 100)
+            {
+                if (_out.Count == 0 && game.Tick % 60 == 0) _out = Out(Homes.Loft.Foot); if (_out.Count > 0 && Far(_out[0], game.Hunter.Feet) < .35f) _out.RemoveAt(0); if (_out.Count > 0) return Walk(_out[0], false); if (Far(game.Hunter.Feet, Homes.Loft.Foot) < 1) _restAt = game.Tick;
+            }
+            if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
+        if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();
+        if (game.Hunter.Act == Act.Down) return default;
+        if (game.Falls > _falls) { _lost += game.Falls - _falls; _falls = game.Falls; _path = []; }
+        if (game.Fresh != "" && game.FreshTicks < Tale.Pages.Stamps + 150) return default;
+        if (game.Running is { } hunt)
+        {
+            // Whoever has lost four times in the same contract has had enough of it for today and walks away, as people do.
+            if (game.Falls > _heavy.At) _heavy = (hunt.Id, _heavy.Hunt == hunt.Id ? _heavy.Lost + 1 : 1, game.Falls, game.Tick);
+            if (_heavy.Hunt == hunt.Id && _heavy.Lost >= 4)
+            {
+                if (game.Tick - _heavy.When == 60 * 60 * 5) Trouble.Add($"cannot get away from the contract '{hunt.Id}', at {game.Hunter.Feet:0}"); if (game.Tick - _heavy.When == 1) { _path = []; _given.Add(hunt.Where.Id); Done.Add(hunt.Where.Id); }
+                if (game.Hunter.Seated || game.Hunter.Act == Act.Held) return _hands.Think(); return Go();
+            }
+            string step = hunt.Id + " " + game.Fact("hunt." + hunt.Id); if (step != _step) (_step, _stepAt) = (step, game.Tick); _path = [];
+            if (game.Tick - _stepAt == 60 * 60 * 14) Trouble.Add($"the contract '{step}' has not gone on for 14 minutes, at {game.Hunter.Feet:0}");
+            // The guide of a contract knows its own way in. When it stands before a wall, the eyes look for the door.
+            if (Far(_held, game.Hunter.Feet) > 4 || _stepAt == game.Tick) (_held, _heldAt) = (game.Hunter.Feet, game.Tick);
+            if (game.Tick - _heldAt > 60 * 60 && !game.Hunter.Seated && !game.Foes.Any(f => f.Here) && !hunt.Asks(game) && Hand() is { } own) return own;
+            // Its guide walks straight at things. Whoever stands before a wall for a while strolls about and tries it from somewhere else.
+            if (game.Hunter.Seated || game.Hunter.Act == Act.Held || game.Reading || Foes_() || Far(_rest, game.Hunter.Feet) > 5) (_rest, _restAt) = (game.Hunter.Feet, game.Tick);
+            else if (game.Tick - _restAt > 60 * 60) { _roam = 60 * 20; _restAt = game.Tick - 60 * 45; _rest = game.Hunter.Feet; _to = (float)(_random.Value() * MathF.Tau); }
+            if (_roam > 0 && !Sites.All.Asks(game) && !Foes_())
+            {
+                _roam--; if (Far(hunt.Where.At, game.Hunter.Feet) is > 35 and < 200 && hunt.Id is "water" or "bath" or "seat") return Walk(hunt.Where.At, false);
+                if (Hand() is { } does) return does; return Walk(game.Hunter.Feet + new Vector3(MathF.Cos(_to), 0, MathF.Sin(_to)) * 5, false);
+            }
+            Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return _hands.Think();
+        }
+        if (Sites.All.Asks(game)) return Answer();
+        _asked = 0;
+        if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6)) return kind == Kind.Shy || _lost > 3 ? Flee(foe) : Fight(foe);
+        if (game.Rival == null) _lost = 0;
+        if (Pause() is { } waits) return waits;
+        if (game.Hunter.Seated)
+        {
+            // Sitting one looks at everything that lies within reach, and at last for the way out.
+            _seated++; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
+            bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
+            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough ? game.Noticed?.FirstOrDefault() : null);
+            if (at == null) return enough && game.Tick % 40 == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : default;
+            if (game.Offer?.Id == at.Id && game.Tick % 40 == 0) { if (!Out(at)) _sat.Add(at.Id + at.Text); return new(Held: Interact, Pressed: Interact); }
+            if (++_looked > 300) { _looked = 0; if (!Out(at)) _sat.Add(at.Id + at.Text); } return Look(at.At, default);
+        }
+        _seated = 0; _sat.Clear();
+        if (Hand() is { } hand) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return hand; }
+        return Go();
+    }
+
+    // What somebody has named stands on the map. What one can see from the road one also knows.
+    private void Learn()
+    {
+        if (game.Tick % 30 != 0 || game.Chapter != Chapter.Free) return;
+        foreach (var p in Isle.Places) if (!Knows.ContainsKey(p.Id) && game.Fact("told." + p.Id) is { Length: > 0 } note) Knows[p.Id] = "told: " + note.Replace("\n", " ");
+        foreach (var p in Isle.Places) if (!Knows.ContainsKey(p.Id) && (game.Fact("seen." + p.Id) != "" || Far(p.At, game.Hunter.Feet) < p.Radius + (p.Kind is "town" or "village" or "great" ? 70 : 32))) Knows[p.Id] = "saw it from the road";
+    }
+
+    private PlayerCommand? Pause()
+    {
+        void Reads(string text) => _idle = Math.Max(_idle, (kind == Kind.Hurried ? 10 : 20) + text.Split(' ').Length * (kind == Kind.Hurried ? 4 : 8));
+        if (game.LineTicks > 0 && game.Line != _line) { _line = game.Line; Reads(_line); } if (game.VoiceTicks > 0 && game.Voice != _voice) { _voice = game.Voice; Reads(_voice); }
+        if (_idle <= 0) return null; _idle--; return default(PlayerCommand);
+    }
+
+    /// <summary>Somebody asks, and up to three keys answer. It thinks for two seconds.</summary>
+    private PlayerCommand Answer()
+    {
+        var all = Sites.All.Choices(game); string asks = string.Join("|", all?.Select(a => a.Do) ?? []); if (asks != _asks) (_asks, _asked) = (asks, 0);
+        if (++_asked < 130 || _asked % 50 != 0) return default; if (_asked > 60 * 90) { if (_asked % 3000 == 0) Trouble.Add($"nobody can answer '{asks}' at {game.Hunter.Feet:0}"); return new(MoveY: 1); }
+        int pick = ((int)_random.Range(0f, 2.99f) + _asked / 50) % Math.Max(1, all?.Length ?? 1); var key = pick switch { 0 => Interact, 1 => Reload | Inventory, _ => Use }; return new(Held: key, Pressed: key);
+    }
+
+    // ---------------------------------------------------------------- hands
+
+    private static bool Tells(string id) => id.StartsWith("soul.") || id.StartsWith("talk.") || id.StartsWith("board.") || id.StartsWith("post.") || id.Contains("notice") || id.Contains("asked") || id.StartsWith("hermit.stroke");
+    private int Most(string id) => id.StartsWith("soul.") || id.StartsWith("talk.") || id.Contains(".talk") ? kind == Kind.Hurried ? 2 : 4 : 1;
+    private PlayerCommand? Hand()
+    {
+        var h = game.Hunter;
+        if (_hand is { } now && (now.Id == "tea.bed" || (now = game.Noticed!.FirstOrDefault(x => x.Id == now.Id && Far(x.At, now.At) < 3)!) == null)) { _hand = null; _tries = 0; }
+        if (_hand == null)
+        {
+            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
+            if (_hand == null) return null;
+        }
+        else _hand = game.Noticed!.First(x => x.Id == _hand.Id && Far(x.At, _hand.At) < 3);
+        var to = _hand; if (++_tries > 60 * 14) { _given.Add(to.Id); if (_used.GetValueOrDefault(to.Id) == 0) Trouble.Add($"cannot reach '{to.Id}: {to.Text}' at {to.At:0.0}, stands at {h.Feet:0.0}"); _hand = null; return null; }
+        if (game.Offer?.Id == to.Id) { if (game.Tick % 24 != 0) return Look(to.At, default); _used[to.Id] = _used.GetValueOrDefault(to.Id) + 1; _hand = null; _idle = 30; _stays = 0; return Look(to.At, new(Held: Interact, Pressed: Interact)); }
+        float far = Length(to.At - h.Eyes); return far > to.Reach * .72f ? Walk(Round(to), false) with { LookY = Pitch(to.At) } : Look(to.At, _tries % 200 > 150 ? new(MoveX: _tries / 200 % 2 == 0 ? 1 : -1) : default);
+    }
+
+    private readonly Dictionary<string, (List<Vector3> Way, long At)> _rounds = [];
+    /// <summary>Round the walls and through the doors to where the eyes are near enough. Straight on if there is no such way.</summary>
+    private Vector3 Round(Handle to)
+    {
+        var feet = game.Hunter.Feet; if (!_rounds.TryGetValue(to.Id, out var known) || game.Tick - known.At > 400) _rounds[to.Id] = known = (Search(feet, to), game.Tick);
+        while (known.Way.Count > 1 && Far(known.Way[0], feet) < .35f) known.Way.RemoveAt(0); return known.Way.Count > 0 ? known.Way[0] : to.At;
+    }
+    private List<Vector3> Search(Vector3 from, Handle to)
+    {
+        const float Cell = .45f; const int Wide = 34; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0));
+        while (queue.TryDequeue(out var at))
+        {
+            var p = seen[at].At; if (Length(to.At - p - new Vector3(0, 1.55f, 0)) < to.Reach * .70f) { var way = new List<Vector3>(); while (at != (0, 0)) { way.Add(seen[at].At); at = seen[at].Before; } way.Reverse(); return way; }
+            foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+            {
+                var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;
+                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
+            }
+        }
+        return [];
+    }
+
+    // ---------------------------------------------------------------- the next wish
+
+    private float Pull(string id)
+    {
+        float far = Far(Isle.Of(id).At, game.Hunter.Feet), pays = game.Fact("told.last") == id ? 260 : 0; if (id == "yunomori" && game.Fact("paper.yunomori") != "" || id == "orchard" && game.Fact("orchard.asked") != "" || id == "amagaura" && game.Fact("paper.amagaura") != "") pays += 700;
+        if (Isle.Of(id).Kind == "great") pays += kind == Kind.Shy ? -400 : 350; return far - pays * (kind == Kind.Hurried ? 1.6f : .6f);
+    }
+    private PlayerCommand Go()
+    {
+        var h = game.Hunter;
+        if (game.Here is { } now && now.Id != _place) { if (_place != "") _stayed[_place] = _stays; _place = now.Id; _stays = _stayed.GetValueOrDefault(now.Id); }
+        // It stays at a place for as long as there is something for its hands, and half a minute longer.
+        // Two places have their heart behind walls. It looks for the way to it before it looks at anything else.
+        if (game.Here is { } hall && !Done.Contains(hall.Id) && (hall.Id == "castle" && !_used.ContainsKey("castle.door") && !_used.ContainsKey("castle.knock") ? MantisProject.Pass.Castle.Hall : (Vector3?)null) is { } heart && _hearts < 60 * 150)
+        {
+            _hearts++; if (_out.Count == 0 && game.Tick % 120 == 0) { _out = Out(heart); _outs = 0; } if (_out.Count > 0) { if (Far(_out[0], h.Feet) < .4f) _out.RemoveAt(0); if (++_outs > 60 * 25) _out = []; if (_out.Count > 0) return Walk(_out[0], false); } return default;
+        }
+        if (game.Here is { } here && !Done.Contains(here.Id)) { bool town = here.Kind is "town" or "village"; if (++_stays > (kind == Kind.Hurried ? 60 * 8 : 60 * 25) * (town ? 5 : 1)) { Done.Add(here.Id); _path = []; } else if (Far(here.At, h.Feet) > here.Radius * .45f || _stays % 600 < 300) { float a = _stays / (town ? 700f : 330f) + seed, r = town ? .25f + .45f * (_stays / 1400 % 2) : .4f; return Walk(here.At + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * here.Radius * r, false); } }
+        if (_path.Count == 0 || _at >= _path.Count)
+        {
+            // Where something is still unsolved it comes back at another time of the day, three times at most.
+            foreach (var hunt in Hunt.All) if (hunt.Id is not ("ape" or "parade") && game.Fact("hunt." + hunt.Id) == "" && Knows.ContainsKey(hunt.Where.Id) && Done.Contains(hunt.Where.Id) && _again.GetValueOrDefault(hunt.Where.Id) is var g && g.Times < 3 && game.Tick - g.At > 9000 * 9)
+                { _again[hunt.Where.Id] = (g.Times + 1, game.Tick); Done.Remove(hunt.Where.Id); _given.Remove(hunt.Where.Id); foreach (var id in _used.Keys.ToArray()) if (!Tells(id)) _used.Remove(id); }
+            string? next = Wants.Where(k => !_given.Contains(k)).OrderBy(Pull).FirstOrDefault(); _road = -1; void Fresh(string place, string hands) { Done.Remove(place); _given.Remove(place); _stayed.Remove(place); if (_place == place) _stays = 0; foreach (var id in _used.Keys.ToArray()) if (id.StartsWith(hands)) { _used.Remove(id); _given.Remove(id); } next = place; }
+            // Somebody has said that there is light in the old hut, and in the evening one goes to see.
+            if (Tale.Eve.Called(game) && game.Facts.Keys.Any(k => k is "eve.jinbei" or "eve.suma" or "eve.kichi") && game.Hour is > 17.5f or < 1 && game.Tick - _eve > 9000 * 8) { _eve = game.Tick; Knows.TryAdd("hermit", "told: there is light in the old hut"); Fresh("hermit", "hermit."); }
+            // Two doors where somebody asks for the same word. Whoever has stood before one of them and has it thinks of the other.
+            else if (game.Fact("orchard.asked") != "" && game.Fact("hunt.sarugami") == "" && game.Hour is > 18.5f and < 23 && game.Tick - _night > 9000 * 20) { _night = game.Tick; Knows.TryAdd("orchard", "told: one night, for fruit"); Fresh("orchard", "sarugami."); }
+            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
+            // Who knows of nothing goes home and asks what is new, as long as that was not today.
+            else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); }
+            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
+            else
+            {
+                // Nothing calls. It takes the nearest road that it has not walked, as somebody does who is about to stop playing.
+                Wish = ""; var beds = Isle.Beds.ToArray(); _road = Enumerable.Range(0, beds.Length).Where(i => !_roads.Contains(i)).OrderBy(i => beds[i].Min(p => Far(p, h.Feet))).DefaultIfEmpty(-1).First(); if (_road < 0) { _roads.Clear(); return default; }
+                _roads.Add(_road); var bed = beds[_road]; var end = Far(bed[0], h.Feet) > Far(bed[^1], h.Feet) ? bed[0] : bed[^1]; _path = Way(h.Feet, end);
+            }
+            _at = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick);
+        }
+        if (Wish != "" && Done.Contains(Wish)) { _path = []; return default; }
+        // Something new that somebody has just named is worth turning round for, if one is only wandering.
+        if (_road >= 0 && Wants.Any(k => !_given.Contains(k))) { _path = []; return default; }
+        while (_at < _path.Count && Far(_path[_at], h.Feet) < (Far(_path[_at], Isle.Of("gatehouse").At) < 16 ? 1.2f : 3.2f)) _at++;
+        if (_out.Count > 0) { if (Far(_out[0], h.Feet) < .35f) _out.RemoveAt(0); if (_out.Count > 0 && ++_outs < 60 * 40) return Walk(_out[0], false); _out = []; }
+        if (_at >= _path.Count) { if (Wish != "" && game.Here?.Id != Wish) { if (Far(Isle.Of(Wish).At, h.Feet) > 6) return Walk(Isle.Of(Wish).At, false); Done.Add(Wish); } _path = []; return default; }
+        if (Far(_anchor, h.Feet) > 9) (_anchor, _anchorAt) = (h.Feet, game.Tick);
+        if (game.Tick - _anchorAt == 60 * 8) { _path = Way(h.Feet, _path[^1]); _at = 0; return default; }
+        if (game.Tick - _anchorAt == 60 * 18) { _out = Out(_path[_at]); _outs = 0; }
+        if (game.Tick - _anchorAt > 60 * 60) { Trouble.Add($"does not get on at {h.Feet:0.0} on the way to {(Wish == "" ? "road " + _road : Wish)}"); var on = _path[Math.Min(_path.Count - 1, _at + 3)]; h.Feet = h.FeetBefore = Ground.On(on); _anchorAt = game.Tick; }
+        if (kind != Kind.Hurried && _random.Chance(.003f)) _ran = !_ran; return Walk(_path[_at], _ran || kind == Kind.Hurried);
+    }
+
+    private static readonly Lazy<(Vector3[] At, List<(int To, float Far)>[] Next)> Roads = new(() =>
+    {
+        var at = new List<Vector3>(); var next = new List<List<(int, float)>>(); void Join(int a, int b) { float far = Far(at[a], at[b]); next[a].Add((b, far)); next[b].Add((a, far)); }
+        var ends = new List<int>(); foreach (var bed in Isle.Beds) { int first = at.Count; foreach (var p in bed) { at.Add(p); next.Add([]); if (at.Count - 1 > first) Join(at.Count - 2, at.Count - 1); } ends.Add(first); ends.Add(at.Count - 1); }
+        foreach (int e in ends) for (int i = 0; i < at.Count; i++) if (i != e && Far(at[e], at[i]) < 5 && !next[e].Any(n => n.Item1 == i)) Join(e, i);
+        return ([.. at], [.. next]);
+    });
+    /// <summary>The gate in the pass is shut, and everybody goes round it, in both directions.</summary>
+    private static List<Vector3> Gate(Vector3 from, List<Vector3> way)
+    {
+        var all = new List<Vector3>(); var gate = Isle.Of("gatehouse").At; foreach (var p in way) { if (Far(p, gate) < 11.5f && p != way[^1]) continue; if (MantisProject.Pass.ShutGate.Around(from, p) is { Length: > 0 } round) { all.RemoveAll(q => Far(q, round[4 % round.Length]) < 11); all.AddRange(round); } all.Add(p); from = p; } return all;
+    }
+    /// <summary>The leaves of the gate are no wall for the ground, only for whoever walks against them.</summary>
+    private bool Barred(Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
+    /// <summary>Out of a house or round a wall: the reachable spot nearest to where it wants to go, and the way there.</summary>
+    private List<Vector3> Out(Vector3 to)
+    {
+        const float Cell = .45f; const int Wide = 34; var from = game.Hunter.Feet; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0)); var best = (0, 0); float least = Far(from, to);
+        while (queue.TryDequeue(out var at))
+        {
+            var p = seen[at].At; if (Far(p, to) < least) (least, best) = (Far(p, to), at);
+            foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+            {
+                var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;
+                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
+            }
+        }
+        var way = new List<Vector3>(); while (best != (0, 0)) { way.Add(seen[best].At); best = seen[best].Before; } way.Reverse(); return way;
+    }
+    /// <summary>Along the roads, and over the grass only for the first and the last steps.</summary>
+    private static List<Vector3> Way(Vector3 from, Vector3 to)
+    {
+        var (at, next) = Roads.Value; int start = Enumerable.Range(0, at.Length).MinBy(i => Far(at[i], from)), end = Enumerable.Range(0, at.Length).MinBy(i => Far(at[i], to)); if (Far(from, to) < 60) return Gate(from, [to]);
+        var far = Enumerable.Repeat(float.MaxValue, at.Length).ToArray(); var before = new int[at.Length]; var queue = new PriorityQueue<int, float>(); far[end] = 0; before[end] = -1; queue.Enqueue(end, 0);
+        while (queue.TryDequeue(out int i, out float d)) { if (d > far[i]) continue; if (i == start) break; foreach (var (n, l) in next[i]) if (d + l < far[n]) { far[n] = d + l; before[n] = i; queue.Enqueue(n, d + l); } }
+        var way = new List<Vector3>(); for (int i = start; i >= 0; i = before[i]) way.Add(at[i]); way.Add(to); return Gate(from, way);
+    }
+
+    // ---------------------------------------------------------------- the body
+
+    /// <summary>It turns blows away as often as it can, without knowing which one comes. In a contract the guide of that contract fights.</summary>
+    private PlayerCommand Fight(Foe foe)
+    {
+        var h = game.Hunter; float far = Far(foe.Feet, h.Feet); if (h.Act == Act.Held) return new(Held: game.Tick % 16 == 0 ? Fire : None, Pressed: game.Tick % 16 == 0 ? Fire : None);
+        int beat = (int)(game.Tick % 90); bool guards = beat < 90 * (1 - _skill); if (far > 2.2f) return Look(foe.Heart, new(MoveY: 1, Held: far > 6 ? Sprint : None)); if (guards && !foe.Open) return Look(foe.Heart, new(Held: PlayerButtons.Aim));
+        return Look(foe.Heart, game.Tick % 26 == 0 ? new(Held: Fire, Pressed: Fire) : new(MoveY: far > 1.4f ? .4 : 0));
+    }
+    private PlayerCommand Flee(Foe foe) { var h = game.Hunter; var on = _path.Count > _at ? _path[_at] : h.Feet + Scale(Unit(Flat(h.Feet - foe.Feet)), 8); if (Dot(Unit(Flat(on - h.Feet)), Unit(Flat(foe.Feet - h.Feet))) > .5f) on = h.Feet + Scale(Unit(Flat(h.Feet - foe.Feet)), 8); return Walk(on, true); }
+
+    private double Pitch(Vector3 at) { var to = at - game.Hunter.Eyes; return Math.Clamp((Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)) - game.Hunter.Pitch) * .12, -.08, .08); }
+    private PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - game.Hunter.Eyes; return c with { LookX = -Math.Clamp(Math.IEEERemainder(Math.Atan2(-to.X, -to.Z) - game.Hunter.Yaw, Math.Tau) * .12, -.09, .09), LookY = Pitch(at) }; }
+    private PlayerCommand Walk(Vector3 to, bool runs)
+    {
+        var h = game.Hunter; _stuck = Far(_was, h.Feet) < .012f ? _stuck + 1 : Math.Max(0, _stuck - 1); _was = h.Feet; if (_stuck > 25) { _stuck = 0; _aside = (int)((_random.Value() - .5f) * 340); }
+        double side = Math.Sign(_aside); _aside -= Math.Sign(_aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: runs ? Sprint : None));
+    }
+}
