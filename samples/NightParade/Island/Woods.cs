@@ -241,7 +241,7 @@ internal sealed class Woods
         if (Yokai.DryBed.Outside(p.X, p.Z) < 1.1f || Tale.Bed.Outside(p.X, p.Z) < 0 || Hounds.Tarn.Shore(p) < .3f || Pass.Forty.Stands(p.X, p.Z, .55f) || Pass.Wolves.Tended(p) || Yokai.SilkHouse.Bare(p.X, p.Z) || Pass.Tunnel.Tended(p) || Hounds.Coldfire.Outside(p.X, p.Z) < 0) return 0;
         if (p.Y < Isle.Sea + 1.3f || Lagoon.Edge(p.X, p.Z) < .15f || Blade.Marsh.Edge(p.X, p.Z) < .5f) return 0;
         if (Exact.Far(p, Isle.Of("momiji").At) < 95 && Homes.Outskirts.Bare(p) < .25f) return 0;
-        foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
+        foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" or "ropeway" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
@@ -250,7 +250,7 @@ internal sealed class Woods
     {
         if (Hounds.Wary.Tended(p)) return 0;
         float off = Path(p.X, p.Z), verge = Smooth(.5f, 1.5f, off) * (1 - .92f * Smooth(3.5f, 8, off)); if (Valley.Near(p).Off < 70) return .55f * verge;
-        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(Max(verge, .85f * open * Smooth(1, 3, off)), .8f * Hounds.Wary.Glade(p) * Smooth(1, 3, off));
+        float grove = SeededNoise.Value(new Vector2(p.X / 95, p.Z / 95), 31), open = Isle.At(p) switch { Region.Red => 1 - Smooth(.32f, .44f, grove), Region.Dark => 0, Region.Shut => .1f, _ => 1 - Smooth(.5f, .62f, grove) }; return Max(Max(verge, (TwoRoofs.Open(p) ? .8f : .85f * open) * Smooth(1, 3, off)), .8f * Hounds.Wary.Glade(p) * Smooth(1, 3, off));
     }
     /// <summary>Grass turns from green to straw in the red forest, and is fresh on the coast and in the spring valley.</summary>
     private static Vector3 Straw(ScatterPoint p)

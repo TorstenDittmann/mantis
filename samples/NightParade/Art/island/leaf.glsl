@@ -13,5 +13,5 @@ void surface(inout Surface s, SurfaceInput i) {
     // Far away a wet leaf is smaller than a pixel, and its glint would only flicker.
     s.wet *= 1. - .75 * smoothstep(12., 42., distance(i.position, cameraPosition()));
     // On leaves it lies on some and not on others, and rarely on half of one.
-    if (night.y > .01 && night.y < .97) { vec3 p = i.position * 1.6; snowed(s, i.position, vec3(n.x, abs(i.normal.y), n.z), .35 + .5 * noise2(p.xz * 3.1 + p.y) + .25 * (1. - open), .05); }
+    if (night.y > .01 && night.y < .97) { vec3 p = i.position * 1.6; snowed(s, i.position, vec3(n.x, abs(i.normal.y), n.z), .22 + .95 * noise2(p.xz * 6.3 + p.y * 4.1) + .30 * (1. - open), .05); }
 }

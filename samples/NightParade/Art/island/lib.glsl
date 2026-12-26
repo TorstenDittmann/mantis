@@ -39,8 +39,8 @@ void distant(inout Surface s, vec3 one, vec3 p, vec3 n, float grown, vec3 stone,
     // Earth lies open where nothing holds it, and its edge follows the tussocks.
     float open = smoothstep(.64, .73, mid + .55 * lean + .10 * (broad - .5) - .17 * (rise - .4));
     // Animals go along a slope and not up it, always on the same few lines, and now and then across.
-    float slope = sqrt(max(0., 1. - n.y * n.y)) / max(n.y, .2), step_ = 2.3, line = fract(p.y / step_ + 1.6 * broad + .35 * mid), width = max(.42, pixel * 1.3) * slope / step_;
-    float path = (1. - smoothstep(width * .5, width, abs(line - .5))) * smoothstep(.16, .30, slope) * smoothstep(.40, .56, cloud(p.xz * .031 + 47.)) * min(1., .42 / (pixel * 1.3));
+    float slope = sqrt(max(0., 1. - n.y * n.y)) / max(n.y, .2), step_ = 6.1, at = p.y / step_ + 3.4 * broad + .9 * mid, line = fract(at), width = max(.42, pixel * 1.3) * slope / step_;
+    float path = (1. - smoothstep(width * .5, width, abs(line - .5))) * smoothstep(.16, .30, slope) * smoothstep(.46, .56, cloud(p.xz * .043 + 47. + 11. * floor(at))) * min(1., .42 / (pixel * 1.3));
     float cross_ = abs(noise2(p.xz * .024 + 63.) - .5) + abs(.10 * (mid - .5)); path = max(path, (1. - smoothstep(.006, .014, cross_)) * (1. - smoothstep(.35, .55, slope)) * .8);
     open = max(open, path * (1. - .55 * rise)) * grown * (1. - .65 * snow);
     vec3 soil = mix(vec3(.150, .108, .070), one, .28) * grit * mix(.75, 1.15, mid); c = mix(c, soil, open);
@@ -51,7 +51,7 @@ void distant(inout Surface s, vec3 one, vec3 p, vec3 n, float grown, vec3 stone,
     // Where it is steep the ground has broken off. Layers stand out of it, with black cracks between them and grass on their edges.
     float ledge = cloud(vec2((p.x + p.z) * .05, p.y * .34 + 2.6 * broad)), steep = smoothstep(.79, .69, n.y + .12 * (broad - .5) + .14 * (ledge - .5) + .05 * (rise - .5));
     if (steep > 0.) {
-        float crack = smoothstep(.40, .47, ledge) * (.65 + .35 * smoothstep(.30, .42, noise2(vec2((p.x - p.z) * .42 + 5. * broad, p.y * .22)))); vec3 crag = mix(stone, wide, .5) * vec3(1.0, .95, .88) * mix(.30, 1.20, crack) * mix(vec3(1.), min(one * 5., vec3(1.3)), .6); float melt = molten(p); if (melt > 0.) { vec4 v = lava(p, 1.5 * stone.g, 200.); crag = mix(crag, v.rgb * 1.2, melt); }
+        float crack = smoothstep(.40, .47, ledge) * (.65 + .35 * smoothstep(.30, .42, noise2(vec2((p.x - p.z) * .42 + 5. * broad, p.y * .22)))); vec3 crag = mix(stone, wide, .5) * vec3(1.0, .95, .88) * mix(.30, 1.20, crack) * mix(vec3(1.), min(one * 5., vec3(1.3)), .6); float flat_ = p.x - p.z, chip = mix(.5, .6 * noise2(vec2(flat_ * 1.7 + 2. * ledge, p.y * 1.1)) + .4 * noise2(vec2(flat_ * 4.3, p.y * 3.1 + flat_)), 1. - smoothstep(.10, .45, pixel)); crag *= mix(.66, 1.06, smoothstep(.28, .60, cloud(vec2(flat_ * .75 + 5. * mid, p.y * .09)) + .3 * (chip - .5))) * mix(.72, 1.15, cloud(p.xz * .33 + p.y * .4)) * mix(.62, 1.38, chip); steep *= 1. - .85 * smoothstep(.50, .60, cloud(vec2((p.x + p.z) * .16, p.y * .5) + 80.) + .5 * (n.y - .66)); float melt = molten(p); if (melt > 0.) { vec4 v = lava(p, 1.5 * stone.g, 200.); crag = mix(crag, v.rgb * 1.2, melt); }
         c = mix(c, crag, steep); side *= 1. - steep; s.occlusion *= mix(1., mix(.5, 1., crack), steep);
     }
     raised = rise; s.baseColor = c; s.normal = normalize(n + vec3(side.x, 0., side.y)); s.occlusion *= mix(.62, 1., max(rise, 1. - grown)); s.roughness = .92; s.metallic = 0.; s.specular = .3;
