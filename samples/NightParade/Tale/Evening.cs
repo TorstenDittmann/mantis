@@ -21,13 +21,13 @@ internal sealed class Evening : Hunt
     public override string Title => "The last guest";
     public override Place Where => Isle.Of("yunomori");
     public override Step[] Steps { get; } = [new("yard", Yard), new("pool", Pool), new("knock", Knock), new("fire", Fire), new("ice", Ice)];
-    /// <summary>One comes with Tokuji, or after him. The guests go home at half past nine.</summary>
-    public override bool Ready(ProjectGame w) => w.Fact("roads.first") != "" && w.Hour is > 15.2f and < 20.8f && Far(w.Hunter.Feet, Middle) < 13;
+    /// <summary>One comes with Tokuji, after him, or without having met him. The guests go home at half past nine.</summary>
+    public override bool Ready(ProjectGame w) => w.Hour is > 15.2f and < 20.8f && Far(w.Hunter.Feet, Middle) < 13;
 
     // ---------------------------------------------------------------- the places
 
     private const float Angle = .06f; private static Vector2 Edge => BathYard.Edge_(Angle); private static Vector2 Into => Vector2.Normalize(BathYard.Pool - Edge);
-    private static Vector3 Middle => BathYard.On(BathYard.Pool.X, BathYard.Pool.Y);
+    internal static Vector3 Middle => BathYard.On(BathYard.Pool.X, BathYard.Pool.Y);
     /// <summary>Where one sits in the water, and the flat stone at the edge on which the blade lies meanwhile.</summary>
     private static Vector3 Seat => BathYard.On(Edge.X + Into.X * .80f, Edge.Y + Into.Y * .80f);
     private static Vector3 Beside => BathYard.Stand(Edge.X - Into.X * .95f, Edge.Y - Into.Y * .95f);
@@ -207,7 +207,9 @@ internal sealed class Evening : Hunt
         if (step == "ice" && w.Fact("water.first") != "cup") yield return new("ice.door", Door(1.1f), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("The ice is on the inside. Somebody has set out two cups.", 270); }) { Reach = 3.2f };
     }
     /// <summary>What stays for whoever comes back: the cup in the gate.</summary>
-    internal static IEnumerable<Handle> Left(ProjectGame w) { if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("Ice, up to the edge. It has the print of a lip.", 250); }) { Reach = 2.4f }; }
+    /// <summary>Where the eleventh towel is after everything: it still hangs in its place, or she has left it on the bench of whoever gave her water. Whoever killed her finds a dry one, like the others.</summary>
+    internal static Vector3? Towel(ProjectGame w) => w.Fact("water.towel") != "" ? null : w.Fact("hunt.water") switch { "bound" => BathYard.Steams(BathYard.Frozen), "settled" => ColdWater.Bench - new Vector3(0, .34f, 0), _ => null };
+    internal static IEnumerable<Handle> Left(ProjectGame w) { if (Towel(w) is { } towel && w.Running == null) yield return new("water.towel", towel, "Take the towel of ice along", g => { g.Facts["water.towel"] = "mine"; g.Cue("ice-crack", towel, .5f); g.Tell("It does not melt, not even in the sleeve.", 280); }) { Reach = 2.6f }; if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("Ice, up to the edge. It has the print of a lip.", 250); }) { Reach = 2.4f }; }
 
     // ---------------------------------------------------------------- the picture
 

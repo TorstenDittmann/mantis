@@ -33,14 +33,14 @@ internal sealed class ParadePicture
                     if (!_lamps.TryGetValue(a.Seed, out var lamp)) _lamps[a.Seed] = lamp = (new(), new()); float sways = .05f * Sin(a.Went / Parade.Pace * 60 / Parade.Beat * Tau * .5f + a.Seed);
                     var hook = a.Feet + new Vector3(0, 1.42f + .34f * a.Lifts - .55f * a.Bows + .06f * (a.Seed % 3) - (n.Row == 3 ? .74f : 0) + Abs(sways) * .5f, 0) + a.Ahead * sways * 1.6f; if (n.Row == 7) { float stands = Ground.Height(a.Feet.X, a.Feet.Z); lamp.Motion.Tick(hook with { Y = float.Lerp(hook.Y, stands + .50f, a.Fell) }, a.Ahead, a.Act == "" ? "dark" : a.Act, a.Since, eyes, stands); continue; } lamp.Motion.Tick(hook, a.Ahead, a.Stares ? "still" : "carried", a.Stares ? _woke : 0, a.Stares ? eyes : hook + a.Ahead * 4, -99);
                 }
-                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, n.Row == 7 && a.Act != "" ? a.Act : "stand", n.Row == 7 && a.Act != "" ? a.Since : (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
+                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, n.Row == 7 && a.Act != "" ? a.Act : a.Nods > 0 ? "bow" : "stand", n.Row == 7 && a.Act != "" ? a.Since : a.Nods > 0 ? a.Nods : (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
             }
         }
     }
 
     private void Show(ProjectGame w, Parade.Now n, Canvas canvas)
     {
-        Moves(w, n); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
+        Moves(w, n); Beheld.Draw(canvas, w); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
         foreach (var a in n.All)
         {
             if (a.Lifts < -5 || a.Fell >= 1 && a.Kind is Parade.Kind.Kappa) continue; float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend); var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
@@ -56,6 +56,7 @@ internal sealed class ParadePicture
                     // Their spears stand upright, and only the hat turns.
                     var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
                 case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls, fell); break;
+                case Parade.Kind.Person when Beheld.Cape(w, a): Remains.Goes(w, canvas, feet - new Vector3(0, fell * 1.1f, 0), a.Ahead, went, looks); break;
                 case Parade.Kind.Person: if (fell < 1) Folk.People.Draw(canvas, new(a.Id, feet - new Vector3(0, 1.45f * fell, 0), a.Ahead, null, Bow: .05f + .6f * bows + .3f * fell, Headless: true, Holds: n.Row is 4 or 6 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
                     float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateRotationX(1.75f * fell * fell) * Matrix4x4.CreateRotationY(a.Seed * fell) * Matrix4x4.CreateTranslation(feet + new Vector3(0, float.Lerp((1.31f - .16f * bows) * tall, .15f, fell), 0) + a.Ahead * (.035f + .34f * bows + .25f * fell)), Vector4.One)); break;

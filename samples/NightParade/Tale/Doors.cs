@@ -57,7 +57,7 @@ internal static class Doors
     {
         Parade.Forget(w); var n = Parade.Of(w); n.Row = 6; n.Lid = n.LidBefore = 1; n.Ticks = 90; w.Hour = 4.05f; w.Hunter.Lamp.Lit = false; foreach (string f in (string[])["street.lost", "street.fed", "parade.end"]) w.Facts.Remove(f);
         var l = new Street(); Games.AddOrUpdate(n, l); foreach (var home in l.All) if (home.Opens = Friendly(w, home.Number)) { home.Bowls = home.Number == 23 ? 4 : 1; w.Facts["door." + home.Number] = "ajar"; }
-        n.All = [.. Reading.Members()]; int k = 0; foreach (var a in n.All) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = On(l.S - a.Back_, a.Side_); a.Ahead = Wake.Along; }
+        n.All = [.. Reading.Members(w)]; int k = 0; foreach (var a in n.All) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = On(l.S - a.Back_, a.Side_); a.Ahead = Wake.Along; }
         var h = w.Hunter; h.Feet = h.FeetBefore = On(-9.5f, 0); h.Face(On(From, 0) + new Vector3(0, 1.4f, 0)); w.Dog.Place(On(-8.4f, 1.0f), Hounds.Dogs.Heel); w.Cue("knock-gate", On(From), .5f);
         yield return () => l.Stop >= Stops.Length;
         // That was the last door. All of them bow to the street, and then they are gone.
@@ -101,7 +101,7 @@ internal static class Doors
     /// <summary>One of them goes to the door. What stands on the step is enough for him. If nothing stands there he knocks three times, and then he leans on it, four times, with a pause in between.</summary>
     private static void Visits(ProjectGame w, Now n, Street l, House x)
     {
-        if (x.Done && x.Guest == null) return; if (x.Guest == null) { int seed = Guests[Array.IndexOf(Homes_.Select(o => o.Number).ToArray(), x.Number)]; x.Guest = n.All.First(a => a.Seed == seed); } var a = x.Guest!; if (a.Kind == Kind.Kasa) a.Lifts = Hops(w, a);
+        if (x.Done && x.Guest == null) return; if (x.Guest == null) { int seed = Guests[Array.IndexOf(Homes_.Select(o => o.Number).ToArray(), x.Number)]; x.Guest = n.All.FirstOrDefault(a => a.Seed == seed) ?? n.All.First(a => a.Seed == 10); } var a = x.Guest!; if (a.Kind == Kind.Kasa) a.Lifts = Hops(w, a);
         if (x.Done) { if (Go(a, On(l.S - a.Back_, a.Side_), 1.5f)) x.Guest = null; a.Bows *= .94f; return; }
         // He leaves room for whoever leans against the door.
         var step = Ground.On(x.At + Scale(x.Out, x.Held && x.Eats == 0 ? .95f : .55f)); if (x.Stands < 0) { if (Go(a, step, 1.3f)) x.Stands = 0; return; } Go(a, step, .8f); a.Ahead = Turn(a.Ahead, Scale(x.Out, -1), .08f); var door = x.At + new Vector3(0, 1.2f, 0) - Scale(x.Out, .4f); x.Stands++;
