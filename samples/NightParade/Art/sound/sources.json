@@ -2513,6 +2513,12 @@
     "split": "test",
     "row": 20834
   },
+  "495077": {
+    "title": "bowl of mud eating.",
+    "by": "blukotek",
+    "license": "CC0-1.0",
+    "sha256": "59622a08205ccea2c52d525d348273fac45b4b00cfebca9a89b8db8cd3604fc6"
+  },
   "495400": {
     "title": "Quickly pulling a plastic tarp off something.",
     "by": "DrDufus",
@@ -2792,6 +2798,12 @@
     "by": "MrFossy",
     "license": "CC0-1.0",
     "sha256": "5fbd50368f3dc796547558794397c4c160bcbd021e29b59af3256c9f9fdf7cec"
+  },
+  "524949": {
+    "title": "Handling Mud.",
+    "by": "Sheyvan",
+    "license": "CC0-1.0",
+    "sha256": "220bf33d0d8a0d330139a0f45dac914eb18abfcba333618cfe2eda4db2f8ea65"
   },
   "528697": {
     "title": "guitar string creaking.",
@@ -3342,6 +3354,12 @@
     "sha256": "854d807b2f9c44d25714a2ae7dfe36edb36f942131f6e1492fb8c3d796196ab1",
     "split": "test",
     "row": 22589
+  },
+  "589484": {
+    "title": "SFX SQUELCH release medium 23.",
+    "by": "MrFossy",
+    "license": "CC0-1.0",
+    "sha256": "582cbd30eebb83f59bd701c9183bdf1a7e4adb36d4f50e3b77e6ed22041e0f89"
   },
   "590157": {
     "title": "Creaking Wood 9.",
