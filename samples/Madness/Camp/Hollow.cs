@@ -236,7 +236,7 @@ internal sealed class Hollow : Place
     {
         float size = _rock.ChunkSize; var near = new List<GroundChunk>();
         for (float z = -52; z < 6; z += size) for (float x = -20; x < 26; x += size) { float edge = Edge(new(x + size / 2, z + size / 2)); if (edge > size * .7072f + .6f) continue; for (float y = -1; y < (x * x + z * z < 9 ? 9 : 4); y += size) near.Add(_rock.ChunkAt(At(x, y, z))); }
-        yield return .05f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; _rock.Load(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .05f + .9f * done / near.Count; clock.Restart(); } }
+        yield return .05f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; _rock.Load(chunk); _rock.Prepare(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .05f + .9f * done / near.Count; clock.Restart(); } }
         var lime = Lime(); foreach (int _ in Bones.Model()) yield return .96f; foreach (int _ in Drips.Model(lime)) yield return .98f; _ = Treasure.Star; yield return .985f; _ = Treasure.Slab; yield return .99f;
         _look = new(_rock, m => m switch { 1 => new(1, 0, 0, 1), 2 => new(0, 1, 0, 1), 3 => new(0, 0, 1, 1), _ => new(0, 0, 0, 1) }) { Shading = lime };
     }
