@@ -15,7 +15,7 @@ internal sealed class Amble(ProjectGame game)
     private IReadOnlyList<Vector3>? _bed;
     /// <summary>Whether it has its nose at something beside the road.</summary>
     public bool Smells { get; private set; }
-    public Vector3 Spot => _spot;
+    public Vector3 Spot => _spot; private object? _smelt;
 
     // ---- Something in the wood
 
@@ -109,6 +109,8 @@ internal sealed class Amble(ProjectGame game)
     private void Next(Vector3 feet)
     {
         _bed = Isle.Beds.MinBy(b => Onward.On(b, game.Hunter.Feet).Off); _turn++; float Dice(int k) => SeededNoise.At(_turn, k, 0, 411); float what = Dice(0), side = _side < 0 ? -1 : 1; bool smelt = Smells; Smells = false; _left = 260 + (int)(300 * Dice(1));
+        // Somebody went here a moment ago. Each of them it smells once.
+        var all = Prints.Of(game).All; for (int i = all.Count - 1, k = 0; i >= 0 && k < 160; i--, k++) { var p = all[i]; if (!p.Clear || p.Who is Hunter or Dog || p.Who == _smelt || Far(p.At, feet) > 4.5f || Dot(Flat(p.At - game.Hunter.Feet), _way) < -2) continue; (_smelt, Smells, _spot, _left) = (p.Who, true, Ground.On(p.At), 200); game.Cue("sniff", feet, .7f); return; }
         if (what < .30f && !smelt) { Smells = true; _spot = Ground.On(feet + Scale(_way, 1.6f) + Scale(Right(_way), side * (.8f + Dice(2)))); _left = 100 + (int)(90 * Dice(1)); }
         else if (what < .62f) (_toAlong, _toSide) = (5.2f + 2.4f * Dice(2), (Dice(3) < .5f ? -1 : 1) * (.9f + Dice(4)));
         else if (what < .82f) (_toAlong, _toSide) = (2.1f, side * 1.3f);

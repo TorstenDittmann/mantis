@@ -64,6 +64,8 @@ internal sealed class Air
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         // The parade brings its own dark along. One sees the row that one is in, and lights before it.
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
+        // On the inland road the rain comes in waves, and in between one hears every step.
+        if (Region.Rain == Drift.Turned(Region.Rain, w.Season) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
         // Two armies stand in the marsh by night, and nothing falls on them.
         if (Blade.Truce.Dry(w, at) is > 0 and var dry) here = Spell.Mix(here, here with { Rain = 0, Clouds = MathF.Min(here.Clouds, .45f) }, dry);
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
