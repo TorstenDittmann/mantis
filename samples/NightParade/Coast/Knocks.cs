@@ -74,7 +74,7 @@ internal sealed class Knocks
                 break;
             case Part.Near:
                 // Something is moved through the water, closer each time, and drops fall from it.
-                if (Since % 105 == 40) { float far = 12 * (1 - Since / 560f) + 1.6f; w.Cue(Since > 300 ? "splash" : "wade", boat.To(new(Side * far, .1f, -1.2f)), .25f + .35f * Since / 560f); }
+                if (Since % 105 == 40) { float far = 12 * (1 - Since / 560f) + 1.6f; w.Cue("water-stirs", boat.To(new(Side * far, .1f, -1.2f)), .7f + .5f * Since / 560f); }
                 if (Since > 560) { _rap = 0; Go(Part.Raps); }
                 break;
             case Part.Raps:
@@ -92,9 +92,9 @@ internal sealed class Knocks
                 for (int i = 0; i < Most; i++)
                 {
                     var (side, z, late) = Seat(i); int at = (Since + Cycle * 9 - late) % Cycle; if (!Works(i, Since)) continue;
-                    if (at == 6) w.Cue("splash", boat.To(new(side * 1.2f, .1f, z)), .30f);
-                    if (at == 52 && With != "open") { boat.Pour(With == "whole" ? .036f : .020f); w.Cue("splash", boat.To(new(side * .4f, .3f, z)), .55f); }
-                    if (at == 52 && With == "open") w.Cue("splash", boat.To(new(side * .7f, .6f, z)), .10f);
+                    if (at == 6) w.Cue("ladle-dips", boat.To(new(side * 1.2f, .1f, z)), With == "" ? .5f : 1);
+                    if (at == 52 && With != "open") { boat.Pour(With == "whole" ? .036f : .020f); w.Cue(With == "whole" ? "ladle-pours" : "hands-pour", boat.To(new(side * .4f, .3f, z)), 1); }
+                    if (at == 52 && With == "open") w.Cue("drip", boat.To(new(side * .7f, .6f, z)), .8f);
                 }
                 if (With == "open" && Since > Ends) { w.Speak("“Thank you,” says the voice, already further away. “It will be empty soon.”", 330); Gone(w); Go(Part.Leaves); }
                 break;
@@ -139,7 +139,7 @@ internal sealed class Knocks
     {
         if (Now != Part.Pours || With == "open" || Fight == null && pulls != (With == "whole")) return false; float best = .24f; int met = -1; var near = Mix(from, tip, .55f);
         for (int i = 0; i < Most; i++) { if (High(i, 0) is not { } p) continue; var at = boat.To(p); var (_, _, far) = Closest(near, tip, at, at + new Vector3(0, .02f, 0)); if (far < best) (best, met) = (far, i); }
-        if (met < 0) return false; if (Fight != null) return Fight.Met(w, boat, met, pulls); Taken++; var (side, z, late) = Seat(met); int back = Since + 4 * 60; _away[met] = back + (Cycle - (back + Cycle * 9 - late) % Cycle) % Cycle; w.Cue("splash", boat.To(new(side * 1.2f, .1f, z)), .6f);
+        if (met < 0) return false; if (Fight != null) return Fight.Met(w, boat, met, pulls); Taken++; var (side, z, late) = Seat(met); int back = Since + 4 * 60; _away[met] = back + (Cycle - (back + Cycle * 9 - late) % Cycle) % Cycle; w.Cue(pulls ? "ladle-wrested" : "hand-slips", boat.To(new(side * 1.2f, .1f, z)), 1);
         if (Taken >= All) { With = "hook"; Gone(w); Go(Part.Leaves); w.Speak("“Keep it, then,” says the voice, and now it is tired. For a long time something moves away through the water.", 330); }
         return true;
     }
