@@ -50,7 +50,18 @@ internal static class Ledges
     }, 6) { Plain = 46 };
     private static readonly House[] Shapes = [.. Enumerable.Range(0, Kinds).Select(Of)];
     internal static House Shape(int kind) => Shapes[kind];
-    internal static IEnumerable<Action> Parts() { yield return () => _ = All.Value; foreach (var house in Shapes) yield return () => { while (house.Ahead()) { } }; }
+    private static readonly Look White = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.60f, .65f, .66f, 1), 0, .8f) };
+    /// <summary>The foam at the foot of a ledge, as a lace of thin threads and islands. Two of them slide over each other as the sea comes and goes.</summary>
+    private static readonly House[] Laces = [.. Enumerable.Range(0, 3).Select(own => new House("coast-lace-" + own, (m, _, _) =>
+    {
+        uint seed = 4760 + (uint)own * 7; float Front(float x) => 3.1f * (1 - Pow(Abs(2 * x / (Long * 1.12f)), 2.6f)) + .1f;
+        m.Sheet(White, (u, v) => { float x = (u - .5f) * Long * 1.12f; return new(x, 0, Front(x) - 1.3f + 2.35f * v + .22f * Maker.Wave(x * 1.1f, own * 4, seed)); }, 150, 44, Vector3.UnitY, (u, v) => new(u * 9, v * 2.3f), null, null, (u, v) =>
+        {
+            // Cells with thin walls, the walls thinner the further out.
+            float x = u * Long * 1.12f, z = v * 2.35f, w = x + .35f * Maker.Wave(x * 1.7f, z * 1.7f, seed + 1), q = z + .35f * Maker.Wave(x * 1.6f + 9, z * 1.9f, seed + 2); float wall = Min(Abs(Maker.Wave(w * 2.1f, q * 2.6f, seed + 3)), .8f * Abs(Maker.Wave(w * 3.7f + 5, q * 4.3f, seed + 4))); float fades = 1 - S(.52f, 1, v + .22f * Maker.Wave(x * .9f, 3, seed + 5)), side = 1 - S(.80f, 1, Abs(2 * u - 1)); return wall > .30f * fades * side;
+        });
+    }, 6) { Plain = float.PositiveInfinity })];
+    internal static IEnumerable<Action> Parts() { yield return () => _ = All.Value; foreach (var house in (House[])[.. Shapes, .. Laces]) yield return () => { while (house.Ahead()) { } }; }
 
     /// <summary>Where the hills go steeply into the sea: the place at the water line, which shape, how large, and where the sea is.</summary>
     internal static readonly Lazy<(Vector3 At, int Kind, float Size, float Turn)[]> All = new(() =>
@@ -63,8 +74,18 @@ internal static class Ledges
         }
         return [.. all];
     });
-    internal static void Draw(Canvas canvas)
+    private static readonly List<Instance>[] _laces = [[], [], []];
+    internal static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (canvas.Eye.X is < -560 or > 260 || canvas.Eye.Z is < 420 or > 1200) return; int i = 0; foreach (var (at, kind, size, turn) in All.Value) { i++; float far = Vector3.Distance(canvas.Eye, at); if (far > 300) continue; Shapes[kind].Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), copy: i); }
+        float t = canvas.Time, sea = Tides.Level(w); foreach (var lace in _laces) lace.Clear();
+        if (canvas.Eye.X is < -560 or > 260 || canvas.Eye.Z is < 420 or > 1200) return; int i = 0; foreach (var (at, kind, size, turn) in All.Value) { i++; float far = Vector3.Distance(canvas.Eye, at); if (far > 300) continue; Shapes[kind].Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), copy: i);
+            if (far > 130 || !canvas.Sees(at, 6 * size, 130)) continue; float rough = .55f + .75f * MathF.Min(1, Tides.Swell(at));
+            for (int two = 0; two < 2; two++)
+            {
+                // It runs up the stone and slides back, wider and thinner. When the sea is low the foot of the rock stands further out.
+                float beat = t * (two == 0 ? .62f : .47f) + i * 1.9f + two * 2.6f, comes = Sin(beat), wide = 1 + .035f * comes; var own = Matrix4x4.CreateScale(size * wide * (two == 0 ? 1 : -1), 1, size * rough * (1 + .10f * comes)) * Matrix4x4.CreateTranslation(.12f * Sin(beat * .7f), .022f + .012f * two + .014f * comes, size * (3.1f * (1 - rough) + .30f * comes + .42f * (Isle.Sea - sea))) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at with { Y = sea }); _laces[(i + two) % 3].Add(new(own, new(1, 1, 1, 1)));
+            }
+        }
+        for (int k = 0; k < 3; k++) Laces[k].Many(canvas, [.. _laces[k]], "lace");
     }
 }

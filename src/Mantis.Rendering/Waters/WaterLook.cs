@@ -9,7 +9,8 @@ namespace Mantis.Rendering;
 /// <param name="Foam">Strength of foam from 0 to 1.</param>
 /// <param name="Caustics">Strength of the web of sunlight on the ground and of the shafts under water, from 0 to 1.</param>
 /// <param name="Ripple">Strength of the small ripples that gusts draw on the sea near the eye, from 0 to 1.</param>
-public readonly record struct WaterLook(Vector3 Absorption, Vector3 Scatter, float Turbidity = .02f, float Foam = 1, float Caustics = 1, float Ripple = 0)
+/// <param name="Painted">Lay the surface on in broad dabs of two tones, with hard edges to the foam, instead of real water.</param>
+public readonly record struct WaterLook(Vector3 Absorption, Vector3 Scatter, float Turbidity = .02f, float Foam = 1, float Caustics = 1, float Ripple = 0, bool Painted = false)
 {
     public static WaterLook Sea { get; } = new(new(.36f, .075f, .055f), new(.012f, .065f, .088f));
     /// <summary>Clear water over stones, a little greener than the sea.</summary>

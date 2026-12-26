@@ -1789,6 +1789,22 @@ if (args is ["whole", ..])
     Console.WriteLine("tally: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(visited.Contains(q.Where.Id) ? 1 : 0)} {(begun.Contains(q.Id) ? 1 : 0)} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "-")}")));
     Console.WriteLine("hunts: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "never")}"))); return 0;
 }
+if (args is ["stale", ..])
+{
+    // rounds.cs -- stale: a saved game is opened in a program that has just played another one, at every pair of six hours. It has to go on just as in a program that was started for it: no night more, no day more.
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance; var keep = typeof(MantisProject.MenuGame).GetMethod("Keep", Hidden)!; var start = typeof(MantisProject.MenuGame).GetMethod("Start", Hidden)!; int bad = 0; float[] hours = [2, 6.5f, 10, 14, 19, 23];
+    ProjectGame Played(float hour, string more, int ticks) { var g = new ProjectGame { Staged = FormattableString.Invariant($"at:-300,-250,0:hunt.wake=none+hunt.home=none+hunt.ape=settled{more}@{hour}") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < ticks; i++) g.StepCommand(default); return g; }
+    foreach (string more in (string[])["", "+hunt.roads=none+roads.first=tokuji+dog.with=genpachi+dog.gone=2", "+hunt.parade=none+parade.end=town+after.sat=1"]) foreach (float to in hours)
+    {
+        string saved = ((System.Text.Json.Nodes.JsonObject)keep.Invoke(Played(to, more, 200), null)!).ToJsonString(); Dictionary<string, string> Opened(ProjectGame g) { g.Staged = null; start.Invoke(g, [System.Text.Json.Nodes.JsonNode.Parse(saved)]); for (int i = 0; i < 300; i++) g.StepCommand(default); return new(g.Facts); }
+        var fresh = new ProjectGame(); fresh.Reset(); var right = Opened(fresh);
+        foreach (float from in hours)
+        {
+            var now = Opened(Played(from, more, 400)); var other = right.Keys.Union(now.Keys).Where(k => right.GetValueOrDefault(k, "") != now.GetValueOrDefault(k, "")).Select(k => $"{k} {right.GetValueOrDefault(k)}->{now.GetValueOrDefault(k)}").ToArray(); if (other.Length > 0) { bad++; Console.WriteLine($"{from} h, then {to} h{(more == "" ? "" : " " + more[1..])}: {string.Join(", ", other)}"); }
+        }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["lost", ..])
 {
     // rounds.cs -- lost [seconds]: at every step of the first hour somebody does not know what to do. It walks up and down within a few metres, looks round and presses nothing. What does the game do to help, and when?
