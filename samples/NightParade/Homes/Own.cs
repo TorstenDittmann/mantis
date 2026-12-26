@@ -342,7 +342,7 @@ internal static class Own
     private static void Steams(Canvas canvas)
     {
         var over = OwnBath.Middle + new Vector3(0, OwnBath.Level(OwnBath.Steps, false) + .10f, .06f); var pipe = On(OwnBath.Middle + OwnBath.Pipe); var smoke = EffectLibrary.Smoke(.40f, .4f).Layers[0].Effect;
-        foreach (var e in _steam ??= [new(smoke with { Capacity = 160, Rate = 24, Lifetime = new(3, 6), Opacity = new(0, .30f, .16f, 0), Speed = new(.10f, .30f), Drag = .4f, ShapeSize = new(.34f) }, 81, On(over), canvas.Time - 7), new(EffectLibrary.Smoke(.22f, .5f).Layers[0].Effect with { Capacity = 90, Rate = 14, Lifetime = new(4, 7), Opacity = new(0, .34f, .16f, 0) }, 83, pipe, canvas.Time - 6)]) { e.Advance(canvas.Time); e.Draw(canvas.Scene); }
+        foreach (var e in _steam ??= [new(smoke with { Capacity = 160, Rate = 24, Lifetime = new(3, 6), Opacity = new(0, .30f, .16f, 0), Speed = new(.10f, .30f), Drag = .4f, ShapeSize = new(.34f) }, 81, On(over), canvas.Time - 7), new(EffectLibrary.Smoke(.36f, .8f).Layers[0].Effect with { Capacity = 110, Rate = 15, Lifetime = new(5, 8), Opacity = new(0, .42f, .22f, 0) }, 83, pipe, canvas.Time - 6)]) { e.Advance(canvas.Time); e.Draw(canvas.Scene); }
         float f = canvas.Time; canvas.Lights.Add(LocalLight.Point(pipe + new Vector3(0, .24f, 0), new Vector3(1, .46f, .16f) * (.045f * (1 + .2f * MathF.Sin(f * 8.7f) + .12f * MathF.Sin(f * 21))), 4) with { Falloff = 1.3f });
     }
     /// <summary>The fire, its light, and the smoke over the ridge: by day one sees from the road that somebody lives here.</summary>
