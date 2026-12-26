@@ -23,7 +23,7 @@ internal static partial class Roots
         /// <summary>For each of the six gaps in <see cref="Gaps"/> how far it has grown shut. From .6 on nobody gets through.</summary>
         public readonly float[] Shut = new float[6];
         /// <summary>How bright the sap is, from 0 to 1, how often it beats in a second, and how deep the beat goes.</summary>
-        public float Light = .62f, Rate = .16f, Depth = .16f;
+        public float Light = .62f, Rate = .16f, Depth = .36f;
         internal float Phase, PhaseBefore, Bright = .62f, BrightBefore = .62f; internal readonly List<Shoot> Shoots = []; internal bool[] Cut = new bool[Threads]; internal float[] Fell = new float[Threads]; internal long Stood; internal Vector3 Stands; internal int Own, Flinch, Gift = -1; internal long Looks;
     }
     internal const int Threads = 34;

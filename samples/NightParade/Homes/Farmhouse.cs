@@ -57,7 +57,7 @@ internal static partial class Farmhouse
         for (int i = 0; i < 7; i++) if (i is 2) Window(m, Back(X - i * Ken), 1.5f, 2.1f); else if (i == 5) BackDoor(m, Back(X - i * Ken)); else Clay(m, Back(X - i * Ken));
         for (int i = 0; i < 4; i++) { if (i is 1) Window(m, Left(-Z + i * Ken), 1.35f, 2.1f); else Clay(m, Left(-Z + i * Ken)); Clay(m, Right(Z - i * Ken), true); }
         Veranda(m, fine);
-        Roof.Build(m, fine, 9000);
+        Roof.Build(m, fine, 5200);
     }
 
     private static void Post(Maker m, float x, float z)
@@ -72,7 +72,7 @@ internal static partial class Farmhouse
         {
             float x = (u * 2 - 1) * 10.5f, z = (v * 2 - 1) * 8.6f, ax = Max(0, Abs(x) - 7.0f), az = Max(0, Abs(z) - 4.8f), off = Sqrt(ax * ax + az * az) + .35f * Maker.Wave(x * .7f, z * .7f, 71) + .12f * Maker.Wave(x * 2.9f, z * 2.9f, 75);
             float drip = Exp(-Pow((Max(Abs(x) - Roof.Long + .1f, Abs(z) - Roof.Deep + .1f)) / .16f, 2)); return new(x, .10f - .20f * Easing((off - .42f) / .45f) - .05f * drip + .018f * Maker.Wave(x * 1.3f, z * 1.3f, 72) + .008f * Maker.Wave(x * 4, z * 4, 73) + Rise(x, z) * Easing(off / 1.0f), z);
-        }, 150, 124, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 10.5f, z = Abs(v * 2 - 1) * 8.6f; bool dry = x < Roof.Long - .15f && z < Roof.Deep - .15f; return dry ? new(1.15f, 1.12f, 1.06f, 1) : new(.66f, .62f, .56f, .6f); });
+        }, 104, 86, Vector3.UnitY, (u, v) => default, (u, v) => { float x = Abs(u * 2 - 1) * 10.5f, z = Abs(v * 2 - 1) * 8.6f; bool dry = x < Roof.Long - .15f && z < Roof.Deep - .15f; return dry ? new(1.15f, 1.12f, 1.06f, 1) : new(.66f, .62f, .56f, .6f); });
         // Its edge is held by stones from the pond, sunk in, some of them gone.
         for (int i = 0; i < 118; i++)
         {
@@ -82,7 +82,7 @@ internal static partial class Farmhouse
         for (int i = 0; i < 1500; i++)
         {
             float t = Maker.Dice(i, 81) * (Roof.Long + Roof.Deep) * 4, a = Roof.Long * 2, b = Roof.Deep * 2, off = (Maker.Dice(i, 82) - .5f) * .34f - .10f; var p = t < a ? new Vector3(t - Roof.Long, 0, Roof.Deep + off) : t < a + b ? new(Roof.Long + off, 0, t - a - Roof.Deep) : t < 2 * a + b ? new(t - a - b - Roof.Long, 0, -Roof.Deep - off) : new(-Roof.Long - off, 0, t - 2 * a - b - Roof.Deep);
-            float s = .05f + .09f * Maker.Dice(i, 83) * Maker.Dice(i, 84); fine.Stone(Looks.Pebble, p + new Vector3(0, .062f, 0), new(s * 1.3f, s * .9f, s), i, .15f, null, 8);
+            float s = .05f + .09f * Maker.Dice(i, 83) * Maker.Dice(i, 84); fine.Stone(Looks.Pebble, p + new Vector3(0, .062f, 0), new(s * 1.3f, s * .9f, s), i, .15f, null, 6);
         }
     }
     /// <summary>How much higher the land lies here than under the middle of the house.</summary>
@@ -205,6 +205,7 @@ internal static partial class Farmhouse
     /// <param name="inside">Gets the laths and cords that nobody sees from the yard.</param>
     internal static void Rafters(Maker m, Maker inside, ThatchRoof Roof, float X, float Z)
     {
+        bool a0 = m.Spare, b0 = inside.Spare; m.Spare = inside.Spare = true;
         for (int z = -1; z <= 1; z += 2)
         {
             for (float x = -X + .3f; x <= X; x += .9f) { if (Abs(x) > X - 1.3f) { float end = (Roof.Long - .22f - Abs(x)) * 2.5f; var a = new Vector3(x, Roof.Under(x, Z + .95f) - .085f, z * (Z + .95f)); float top = Z + .95f - Math.Clamp(end * .8f, .8f, 3); m.Log(Looks.Smoked, a, new(x, Roof.Under(0, top) - .09f, z * top), .055f, .045f, default, null, .05f, 9); continue; } m.Log(Looks.Smoked, new(x, Roof.Under(0, Z + .95f) - .085f, z * (Z + .95f)), new(x, Roof.Under(0, .06f) - .13f, z * .06f), .068f, .048f, default, null, .05f, 9); }
@@ -217,5 +218,6 @@ internal static partial class Farmhouse
             for (float z = -Z + .3f; z <= Z; z += .9f) { float d = Roof.Long - .32f, top = Max(Roof.Top - .5f, Roof.Long - .4f - (Z + 1 - Abs(z)) * 1.1f / run); m.Log(Looks.Smoked, new(x * d, Under(d) - .085f, z), new(x * top, Under(top) - .09f, z), .055f, .045f, default, null, .05f, 9); }
             for (float d = Roof.Long - .34f; d > Roof.Top - .4f; d -= .24f) { float half = Roof.Deep - .4f - (Under(d) - Under(Roof.Long - .22f)) / 1.1f; if (half > .3f) (d < X - .1f ? inside : m).Bamboo(Looks.Cane, new(x * d, Under(d) - .022f, -half), new(x * d, Under(d) - .022f, half), .018f, null, 7); }
         }
+        m.Spare = a0; inside.Spare = b0;
     }
 }
