@@ -65,11 +65,13 @@ internal sealed partial class Abbot
         (Health, Glad, _stormed, Top, Pride, Taken, _perch) = (48, true, true, true, 3, 1, -2.6f); h.Place(On(_perch), Axis); h.Feet = h.FeetBefore = On(_perch); Feet = On(3.4f); Ahead = Scale(Axis, -1); (_from, _faced) = (Feet, Ahead); Go(Sermon.Waits); Stand(); Array.Copy(Body, Before, Body.Length);
     }
     private const int Carried = 118;
+    /// <summary>He has you, and you do not look at him any more but down.</summary>
+    internal bool Soars => Mood == Sermon.Carries && Ticks > 11;
     private void Carries(Hunter h)
     {
         float k = Ticks / (float)Carried, s = k * k * (3 - 2 * k); var end = On(_perch) + new Vector3(0, 1.9f, 0); var out_ = Scale(Unit(Flat(_start - Middle)), 7); var high = Mix(_start, end, .5f) with { Y = end.Y + 4.5f } + out_; var next = Bend(_start, high, end, s); _go = Scale(next - Feet, 60); Feet = next; if (Length(Flat(_go)) > 1.5f) Ahead = Turn(Ahead, Unit(Flat(_go)), .07f); if (Ticks % 24 == 12) _w.Cue("abbot-beat", Heart, 1.2f);
         // While the wing is before your eyes, your head falls forward. When it opens, the yard with its lamps is already small under your feet, and only near the ridge you look up again.
-        if (Ticks is > 12 and < 20) { h.Pitch = h.PitchBefore = -1.02f; } else if (Ticks > 74) h.Pitch += (-.06 - h.Pitch) * .07;
+        if (Ticks == 14) { _w.Facts["wind.fight"] = "ridge"; if (!Top) _w.Facts["wind.lights"] = _w.Tick.ToString(); } if (Ticks is > 12 and < 20) { h.Pitch = h.PitchBefore = -1.02f; } else if (Ticks > 74) h.Pitch += (-.06 - h.Pitch) * .07;
         // You hang in front of him, held at the collar.
         var hangs = Feet + Scale(Ahead, .75f) - new Vector3(0, 1.15f, 0); h.Feet = Ticks < 10 ? Mix(h.Feet, hangs, .3f) : hangs; if (Ticks > Carried - 16) h.Feet = Mix(h.Feet, On(_perch), Easing.Smooth((Ticks - Carried + 16) / 16f)); if (Ticks < Carried) return;
         h.Feet = On(_perch); h.Freed(default); Top = true; _wants = false; _w.Facts["wind.fight"] = "ridge"; _w.Cue("tread", h.Feet, .8f); if (Taken == 1) Says("“There. Now say it again.”", 200); _start = Feet; Go(Sermon.Lands);
@@ -77,7 +79,7 @@ internal sealed partial class Abbot
     /// <summary>Three stabs, and he lets go. What is under you then is up to you.</summary>
     public override void Stabbed(int count)
     {
-        if (Mood != Sermon.Carries) return; _w.Cue("flesh", Heart, .7f); Lose(.8f, 3); if (count < 4) return; var h = _w.Hunter; h.Freed(default); Answered(); long from = _w.Tick; float high = h.Feet.Y, end = LongWind.Roof(h.Feet.X, h.Feet.Z) ?? Ground.Height(h.Feet.X, h.Feet.Z); h.Throw(Scale(Unit(Flat(_go)), 1.5f), .1f, MathF.Min(14, 2.2f * (high - end)));
+        if (Mood != Sermon.Carries) return; _w.Cue("flesh", Heart, .7f); Lose(.8f, 3); if (count < 4) return; var h = _w.Hunter; h.Freed(default); Answered(); _w.Facts["wind.fight"] = Top ? "ridge" : "1"; long from = _w.Tick; float high = h.Feet.Y, end = LongWind.Roof(h.Feet.X, h.Feet.Z) ?? Ground.Height(h.Feet.X, h.Feet.Z); h.Throw(Scale(Unit(Flat(_go)), 1.5f), .1f, MathF.Min(14, 2.2f * (high - end)));
         h.Deck = by => { float k = Math.Clamp((_w.Tick - from + 1) / (float)Hunter.Flies, 0, 1); var p = h.Feet + Flat(by); float low = LongWind.Roof(p.X, p.Z) ?? Ground.Height(p.X, p.Z); p.Y = MathF.Max(low, float.Lerp(high, end, k * k)); if (k >= 1) h.Deck = null; return p; }; _wants = true; Lifted();
     }
     /// <summary>He sets himself down at the other end, as on a branch.</summary>
@@ -101,11 +103,15 @@ internal sealed partial class Abbot
 
     /// <summary>Those in the yard who like you. You have whispered to them, eaten with them, or answered the lesson, and you have not shouted.</summary>
     private static int Friends(ProjectGame w) { int n = 0; foreach (string f in (string[])["wind.whispered", "wind.ate"]) if (w.Fact(f) != "") n++; if (w.Fact("wind.lesson") is "answered" or "unknown") n++; if (w.Fact("wind.loud") != "") n--; return Math.Max(0, n); }
+    private readonly List<(long At, int Fan, int Way)> _turning = [];
+    private void Turning() { for (int k = _turning.Count - 1; k >= 0; k--) if (_w.Tick >= _turning[k].At) { LongWind.Turn(_w, _turning[k].Fan, _turning[k].Way); _turning.RemoveAt(k); } }
     /// <summary>While he hangs over the ridge, one of the nine may turn a fan. The first is always the youngest.</summary>
     private void Fans(Hunter h, Vector3 toward)
     {
         if (!Top || Ticks != 10) return; if (_friends < 0) { _friends = Friends(_w); if (_friends == 0) { _w.Tell("Nine faces look up from the yard. Nobody moves.", 220); return; } } if (_friends == 0 || Age - _asked < 1300) return; _asked = Age; _friends--;
-        for (int q = 0; q < 4; q++) { LongWind.Turn(_w, 0, q); LongWind.Turn(_w, 1, q); if (Dot(Wind, toward) < -.6f) break; } for (int i = 0; i < 3; i++) _fans[i] = LongWind.Tall(_w, i); Helped++; _w.Facts["wind.helps"] = Helped.ToString(); _last = -1; _w.Tell(Helped == 1 ? "Down in the yard the youngest has turned his fan." : Helped == 2 ? "The one with the broom has turned his." : "And now a third.", 200);
+        Span<int> was = stackalloc int[3]; for (int i = 0; i < 3; i++) was[i] = LongWind.Tall(_w, i); int goal = 0; for (int q = 0; q < 4; q++) { goal = q; if (Dot(LongWind.Toward(q), toward) < -.6f) break; }
+        // One begins, and the others do as he does.
+        int first = (Helped) % 3; for (int k = 0; k < 3; k++) { int i = (first + k) % 3; if (was[i] == goal) continue; if (k == 0) LongWind.Turn(_w, i, goal); else _turning.Add((_w.Tick + k * 13, i, goal)); _fans[i] = goal; } Helped++; _w.Facts["wind.helps"] = Helped.ToString(); _last = -1; _w.Tell(Helped == 1 ? "Down in the yard the youngest has turned his fan." : Helped == 2 ? "The one with the broom has turned his." : "And now a third.", 200);
     }
     /// <summary>He is bound to the ridge as long as he walks there.</summary>
     private void Keeps_() { if (!Top || Flies) return; var on = On(At_(Feet)); Feet = Mix(Feet, on, Mood is Sermon.Crashes ? .2f : .35f); }

@@ -37,6 +37,14 @@ internal static class YardLamps
             float flicker = 1 + .05f * Sin(t * 8.3f + i * 3) + .04f * Sin(t * 19.1f + i); Lamp.Draw(canvas, Matrix4x4.CreateTranslation(0, -.28f, 0) * turn * Matrix4x4.CreateTranslation(hook), RenderPass.Color, moves: true, light: 1.1f * flicker, copy: i);
             canvas.Lights.Add(LocalLight.Point(hook + Vector3.Transform(new Vector3(0, -.28f, 0), turn), new Vector3(1, .56f, .24f) * .75f * flicker, 14, false) with { Scatter = .25f, Falloff = 1.3f });
         }
+        // When somebody fights on the roof, one after another puts a light beside himself. From up there it is a row of nine.
+        bool ridge = w.Fact("wind.fight") == "ridge"; float since = int.TryParse(w.Fact("wind.lights"), out int lit) ? (w.Tick - lit + canvas.Blend) / 60 : 99;
+        if (ridge) for (int k = 0; k < 9; k++)
+        {
+            float burns = Mantis.Core.Easing.Smooth((since - .5f - .42f * k) / .5f); int fan = LongWind.Turns(k); var by = (fan < 0 ? LongYard.Mats[k] + new Vector3(.56f, 0, .10f) : LongWind.Stands(k) + new Vector3(fan == 1 ? .05f : -.05f, 0, .62f)) with { Y = 0 };
+            var one = Matrix4x4.CreateRotationY(k * .7f) * Matrix4x4.CreateTranslation(by) * place; float own = burns * (1 + .06f * Sin(t * 7.1f + k * 2) + .05f * Sin(t * 16.7f + k)); Stand.Draw(canvas, one); Paper.Draw(canvas, one, RenderPass.Color, light: 1.5f * own);
+            if (burns > 0) canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(by.X, .42f, by.Z), new Vector3(1, .55f, .23f) * .55f * own, 4.5f, false) with { Scatter = .15f, Falloff = 1.3f });
+        }
         var at = Matrix4x4.CreateTranslation(Beside) * place; Stand.Draw(canvas, at); float small = 1 + .06f * Sin(t * 7.1f) + .05f * Sin(t * 16.7f); Paper.Draw(canvas, at, RenderPass.Color, light: .9f * small); canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(Beside.X, .36f, Beside.Z), new Vector3(1, .55f, .23f) * .62f * small, 8, false) with { Scatter = .1f, Falloff = 1.4f });
     }
 }

@@ -68,7 +68,7 @@ public sealed partial class ProjectGame : MenuGame
     internal (Vector3 Before, Vector3 At, float ShareBefore, float Share) Gripped { get; private set; }
     private void Grips()
     {
-        var g = Gripped; bool held = Hunter.Act == Act.Held; var at = held ? (Rival ?? Ape).Head + new Vector3(0, .05f, 0) : g.At;
+        var g = Gripped; bool held = Hunter.Act == Act.Held && Rival is not Great.Abbot { Soars: true }; var at = held ? (Rival ?? Ape).Head + new Vector3(0, .05f, 0) : g.At;
         Gripped = (held && g.Share == 0 ? at : g.At, at, g.Share, Math.Clamp(g.Share + (held ? .11f : -.07f), 0, 1));
     }
     private JsonObject _check = null!;

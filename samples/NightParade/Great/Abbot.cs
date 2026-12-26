@@ -62,7 +62,7 @@ internal sealed partial class Abbot : Foe
     private void Mind(Hunter h)
     {
         if (Far(h.Feet, _stood) > .025f || h.Guarding || h.Act != Act.Ready) _still = 0; else _still++; _stood = h.Feet;
-        for (int i = 0; i < 3; i++) { int q = LongWind.Tall(_w, i); if (q != _fans[i]) { _fans[i] = q; if (q != 0) _last = i; } }
+        if (_turning.Count > 0) Turning(); else for (int i = 0; i < 3; i++) { int q = LongWind.Tall(_w, i); if (q != _fans[i]) { _fans[i] = q; if (q != 0) _last = i; } }
     }
 
     /// <summary>One does not walk away from an argument. Beyond the walls the wind turns against whoever tries it.</summary>
