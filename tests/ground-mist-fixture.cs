@@ -15,7 +15,7 @@ namespace Mantis.Probe;
 // ground-mist-smoke.cs computes the same pictures and must agree on every number here.
 internal static partial class Program
 {
-    internal const int Clear = 0, Even = 1, Billows = 2, Later = 3, Wake = 4, Sunk = 5;
+    internal const int Clear = 0, Even = 1, Billows = 2, Later = 3, Wake = 4, Sunk = 5, Lamp = 6, Unlit = 7, Hole = 8;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1) };
     // The amount falls from one at x = 0 to nothing at x = 4. The surface climbs to the back.
     private static readonly GroundMist Map = new(new(-30, -30), 2, 32, p => (1 - .05f * p.Y, Math.Clamp(1 - p.X / 4, 0, 1)));
@@ -29,15 +29,18 @@ internal static partial class Program
             Lighting = new Lighting(Lighting.DirectionalShadow(new(0, 0, 0), toSun, 20, 2048), new(eye, 0), new(toSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
         };
-        if (f[0] != Clear)
+        // One lamp low in thick mist, and nothing else that lights it.
+        bool lamp = f[0] is Lamp or Unlit or Hole;
+        if (lamp) scene.LocalLights = [LocalLight.Point(new(-2.5f, .5f, -2), new(3, 3, 3), 12)];
+        if (f[0] is not (Clear or Unlit))
             scene.Atmosphere = new Atmosphere
             {
-                Density = 0, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f, SunIntensity = 1, Ambient = new(.05f, .06f, .08f), Distance = 40,
-                Steps = f[1], HalfResolution = f[2] != 0, LocalLights = 0,
+                Density = 0, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f, SunIntensity = lamp ? 0 : 1, Ambient = lamp ? default : new(.05f, .06f, .08f), Distance = 40,
+                Steps = f[1], HalfResolution = f[2] != 0, LocalLights = lamp ? 1 : 0,
                 Mist = new MistLayer(Map)
                 {
-                    Density = .25f, Softness = .8f, Rise = f[0] == Sunk ? -10 : 0, Billows = f[0] is Billows or Later ? .8f : 0, FeatureSize = 3,
-                    Travel = new(f[0] == Later ? 2 : 0, 0), Wakes = f[0] == Wake ? [new(new(-3, 0), new(-3, 3), 1.5f) { Strength = 1 }] : []
+                    Density = lamp ? 1.2f : .25f, Softness = .8f, Rise = f[0] == Sunk ? -10 : 0, Billows = f[0] is Billows or Later ? .8f : 0, FeatureSize = 3,
+                    Travel = new(f[0] == Later ? 2 : 0, 0), Wakes = f[0] == Wake ? [new(new(-3, 0), new(-3, 3), 1.5f) { Strength = 1 }] : f[0] == Hole ? [new(new(-2.5f, -2), new(-2.5f, -2), 1.5f) { Strength = 1 }] : []
                 }
             };
         scene.Batches.Add(new(Stone, [new(Matrix4x4.CreateScale(80, 1, 80) * Matrix4x4.CreateTranslation(0, -.5f, 0), Vector4.One)]) { Passes = RenderPass.Color });
