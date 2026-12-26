@@ -745,7 +745,13 @@ if (args is ["under", ..])
             }
             if (!there || most > .12f || r == 0) Is(there && most <= .12f, $"swims {(way == 0 ? "in" : "out")} in {t / 60f:F1} s, the largest step {most * 100:F0} cm");
         }
-        float far = 0; for (int i = 0; i < 60 * 120; i++) { w.StepCommand(new(MoveX: dice.Value() - .5, MoveY: dice.Value() < .8f ? 1 : -1, LookX: Math.Sin(i / 90.0) * .02)); if (w.Fact("under.in") == "") break; var q = MantisProject.Yokai.UnderDam.In(w.Hunter.Feet); far = MathF.Max(far, MantisProject.Yokai.UnderDam.Ring(q.X, q.Z)); if (MathF.Abs(q.Y - MantisProject.Yokai.UnderDam.Floor) > .05f) { Is(false, $"stands at {q}"); break; } } Is(far < .95f || w.Fact("under.in") == "", $"walks about in the room, up to {far:F2} of the way to the wall");
+        float far = 0; for (int i = 0; i < 60 * 120; i++) { w.StepCommand(new(MoveX: dice.Value() - .5, MoveY: dice.Value() < .8f ? 1 : -1, LookX: Math.Sin(i / 90.0) * .02)); if (w.Fact("under.in") == "" || MantisProject.Yokai.UnderDam.Of(w).Falls >= 0) break; var q = MantisProject.Yokai.UnderDam.In(w.Hunter.Feet); if (q.X > 24) far = MathF.Max(far, MantisProject.Yokai.UnderDam.Ring(q.X, q.Z)); if (MathF.Abs(q.Y - MantisProject.Yokai.UnderDam.Floor) > .05f) { Is(false, $"stands at {q}"); break; } } Is(far < .95f || w.Fact("under.in") == "", $"walks about in the room, up to {far:F2} of the way to the wall");
+    }
+    foreach (string end in (string[])["settled", "given", "killed", "bound", "free"])
+    {
+        // The whole way with the keys: into the pond, under it, out into the room, and back with the sandals.
+        var w = New("goes:" + end + "@12"); var guide = new MantisProject.Yokai.UnderDamGuide(); float jump = 0; var eyes = w.Hunter.Eyes; string where = ""; int t = 0; for (; t < 60 * 240 && !guide.Back; t++) { w.StepCommand(guide.Press(w)); float far = Vector3.Distance(eyes, w.Hunter.Eyes); if (far > jump) (jump, where) = (far, $"at {MantisProject.Yokai.UnderDam.In(w.Hunter.Eyes):F1}"); eyes = w.Hunter.Eyes; }
+        Is(guide.Back && w.Fact("under.has") != "" && jump < .16f && guide.Least > 20, $"{end}: goes in ({guide.In / 60} s) and comes back with them after {t / 60} s, least breath {guide.Least:F0}, largest step {jump * 100:F0} cm {where}{(guide.Back ? "" : $", stands at {MantisProject.Yokai.UnderDam.In(w.Hunter.Eyes):F2} been {guide.Been}, swims {w.Hunter.Swims}")}");
     }
     foreach (var (end, hour, ends, suzu) in new[] { ("settled", "20.8", "fetched", ""), ("free", "18.6", "fetched", "free"), ("given", "20.8", "fetched", ""), ("killed", "20.8", "kept", ""), ("bound", "20.8", "kept", "") })
     {

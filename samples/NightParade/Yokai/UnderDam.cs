@@ -79,7 +79,7 @@ internal static class UnderDam
     {
         var n = Of(w); var h = w.Hunter; var q = In(h.Eyes); h.Climb(At(q.X, q.Z, q.Y - .3f)); (n.Drips, n.Rises, n.From) = (0, 0, h.Feet); Stay(w, n); w.Facts["under.been"] = "1"; w.Cue("splash", h.Feet, .6f);
     }
-    private const int Climbs = 46, Drops = 34;
+    private const int Climbs = 72, Drops = 34;
     /// <summary>The land lies above this room, so the feet ask it and not the island.</summary>
     private static void Stay(ProjectGame w, Now n) { var h = w.Hunter; n.Dry = true; n.Stands = 0; n.Falls = -1; h.Deck = by => n.Rises >= 0 || n.Falls >= 0 ? h.Feet : Walk(h.Feet, by); w.Facts["under.in"] = "1"; }
     /// <summary>Whoever steps into the pool goes down in it, and swims as soon as the eyes are at the water.</summary>
@@ -92,7 +92,7 @@ internal static class UnderDam
     /// <summary>What stands in the room, as rounds: the bench, the bed of rushes and whoever sits there.</summary>
     private static Vector3 Walk(Vector3 from, Vector3 by)
     {
-        var q = In(from + Flat(by)); float ring = Ring(q.X, q.Z); const float most = .80f; if (ring > most && q.X > PoolU + Pool) { q.X = RoomU + (q.X - RoomU) * most / ring; q.Z *= most / ring; }
+        var q = In(from + Flat(by)); float ring = Ring(q.X, q.Z); const float most = .80f; if (ring > most && !(q.X is > PoolU - .2f and < 24.0f && Math.Abs(q.Z) < .55f)) { q.X = RoomU + (q.X - RoomU) * most / ring; q.Z *= most / ring; }
         foreach (var (at, wide) in ((Vector3, float)[])[(Bench, .55f), (Rushes, .62f), (Sits, .42f), (Row, .35f)]) { float dx = q.X - at.X, dz = q.Z - at.Z, far = (float)Math.Sqrt(dx * dx + dz * dz); if (far < wide && far > 1e-4f) { q.X = at.X + dx * wide / far; q.Z = at.Z + dz * wide / far; } }
         return At(q.X, q.Z, Floor);
     }
@@ -106,7 +106,7 @@ internal static class UnderDam
         if (!n.Dry) return;
         if (n.Rises >= 0)
         {
-            float t = ++n.Rises / (float)Climbs, up = Easing.Smooth(Math.Min(1, t * 1.6f)), on = Easing.Smooth(Math.Clamp((t - .35f) / .65f, 0, 1)); var a = In(n.From); var d = new Vector3(Edge.X - PoolU, 0, Edge.Z); h.Feet = At(Mix(a.X, PoolU + d.X, on), Mix(a.Z, d.Z, on), Mix(a.Y, Floor, up)); if (n.Rises >= Climbs) n.Rises = -1; return;
+            float t = ++n.Rises / (float)Climbs, up = Easing.Smooth(Math.Min(1, t * 1.6f)), on = Easing.Smooth(Math.Clamp((t - .35f) / .65f, 0, 1)); var a = In(n.From); var d = new Vector3(Edge.X - PoolU, 0, Edge.Z); h.Feet = At(Mix(a.X, PoolU + d.X, on), Mix(a.Z, d.Z, on), Mix(a.Y, Floor, up)); h.Eye = Mix(.30f, Blade.Hunter.Tall, Easing.Smooth(Math.Clamp((t - .15f) / .85f, 0, 1))); if (n.Rises >= Climbs) n.Rises = -1; return;
         }
         if (n.Falls >= 0) { Leave(w, n); return; } n.Stands++; if (n.Asks >= 0) n.Asks++; var q = In(h.Feet); if (OverPool(q) < Pool - .05f && n.Stands > 10) { n.Falls = 0; Leave(w, n); return; }
         n.Girl = Hers(w); if (!Home(w)) { n.It = null; n.Asks = -1; return; }
@@ -189,12 +189,12 @@ internal static class UnderDam
         "“It asked for what stands at the door,” says Suzu. “That evening it was me.”" => To(Beside) + new Vector3(0, .8f, 0),
         "“You drip,” it says, and bows." or "“He grows,” it says, and lays a hand on them. “Every year I ask his sister for her foot.”" or "“Then stand them at his door in the evening,” it says. “What stands there is mine. That is how he will see me.”" or "“Good,” it says. “He will want them in the morning.”" => n.It?.Motion.Now.Skull, _ => null
     };
-    /// <summary>For pictures: underdam:settled, free, given, killed or bound, inside, each at an hour. underdam:door:settled and so on is before the miller's door, with the sandals on it. underdam:bank is where one learns it.</summary>
+    /// <summary>For pictures: underdam:settled, free, given, killed or bound, inside, each at an hour. underdam:door:settled and so on is before the miller's door, with the sandals on it. underdam:bank is where one learns it, and underdam:goes the same place for somebody who has learnt it.</summary>
     internal static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        bool door = words.Contains("door"), bank = words.Contains("bank"); string how = words.FirstOrDefault(x => x is "killed" or "bound" or "settled" or "free" or "given") ?? "settled"; (w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["hunt.suzu"], w.Facts["mill.terms"]) = ("none", "none", "none", "quiet");
+        bool door = words.Contains("door"), bank = words.Contains("bank"), goes = words.Contains("goes"); string how = words.FirstOrDefault(x => x is "killed" or "bound" or "settled" or "free" or "given") ?? "settled"; (w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["hunt.suzu"], w.Facts["mill.terms"]) = ("none", "none", "none", "quiet");
         (w.Facts["hunt.mill"], w.Facts["mill.night"], w.Facts["mill.paid"]) = (how is "free" or "given" ? "settled" : how, "over", "1"); if (how is "free" or "given") w.Facts["mill.suzu"] = how; if (!bank) w.Facts["hands.breath"] = how switch { "killed" => "taken", "bound" => "bound", _ => "given" };
-        if (door) { w.Facts["under.at"] = "door"; var from = MillHouse.On(MillHouse.Middle - 2.6f, 9.2f); return (from, Math.Atan2(from.X - Step.X, from.Z - Step.Z)); } if (bank) { var from = Reeds; return (from, Math.Atan2(from.X - MillPond.Middle.X, from.Z - MillPond.Middle.Z)); }
+        if (door) { w.Facts["under.at"] = "door"; var from = MillHouse.On(MillHouse.Middle - 2.6f, 9.2f); return (from, Math.Atan2(from.X - Step.X, from.Z - Step.Z)); } if (bank || goes) { var from = Reeds; return (from, Math.Atan2(from.X - MillPond.Middle.X, from.Z - MillPond.Middle.Z)); }
         w.Facts["under.in"] = "1"; if (words.Contains("sandals")) w.Facts["under.turned"] = "1"; return (To(Edge), Math.Atan2(-Out.X, -Out.Z));
     }
     internal static float Lid(ProjectGame w, float blend) { var n = Of(w); return n.Head < 0 && n.Lid <= 0 && n.LidBefore <= 0 ? 0 : float.Lerp(n.LidBefore, n.Lid, blend); }
