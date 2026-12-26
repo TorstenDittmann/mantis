@@ -40,6 +40,8 @@ internal sealed class Clay
     /// <summary>More air around it, where soft lumps swell beyond their own size.</summary>
     public Clay Air(float by) { _low -= new Vector3(by); _high += new Vector3(by); return this; }
     /// <summary>How large it is, with a little air around it.</summary>
+    /// <summary>All of it somewhere else.</summary>
+    public Clay Move(Vector3 by) { for (int i = 0; i < _lumps.Count; i++) _lumps[i] = _lumps[i] with { A = _lumps[i].A + by, B = _lumps[i].Egg ? _lumps[i].B : _lumps[i].B + by }; _low += by; _high += by; return this; }
     public Vector3 Size => _high - _low - new Vector3(.04f);
     private Clay Reach(Vector3 low, Vector3 high, Vector3 by)
     {
@@ -226,6 +228,52 @@ internal sealed class Flesh
     public Func<int, Matrix4x4> At = DogBody.At;
     /// <summary>What is done to every point at the very end.</summary>
     public Func<Vector3, Vector3>? Last;
+}
+
+/// <summary>How the coat of a painted beast is made: a skin pushed out to where the hair ends, in a few large planes, and solid tufts where its outline breaks.</summary>
+internal static class Painted
+{
+    /// <summary>The skin pushed out by a share of the length of the hair.</summary>
+    public static Hide Wide(Hide on, float share, Func<Vector3, Vector3, float> fur)
+    {
+        Vector3[] at = [.. on.At.Select((p, i) => p + on.Normal[i] * share * fur(p, on.Normal[i]))]; var normal = new Vector3[at.Length];
+        for (int i = 0; i < on.Faces.Length; i += 3) { var (a, b, c) = (on.Faces[i], on.Faces[i + 1], on.Faces[i + 2]); var n = Vector3.Cross(at[b] - at[a], at[c] - at[a]); normal[a] += n; normal[b] += n; normal[c] += n; }
+        return new(at, [.. normal.Select((n, i) => n.LengthSquared() < 1e-16f ? on.Normal[i] : Vector3.Normalize(n) * (Vector3.Dot(n, on.Normal[i]) < 0 ? -1 : 1))], on.Faces);
+    }
+    /// <summary>Metres along the body, for the brush: also a breast and a back get some of both.</summary>
+    public static Vector2 Metres(Vector3 p) => new(p.Z + .7f * Abs(p.X), p.Y - .7f * Abs(p.X));
+
+    /// <summary>One solid tuft with a point, as one stroke of a loaded brush would leave it: broad soon after its root, then narrowing, its point turned away from the body.</summary>
+    public static void Stroke(Flesh body, Vector3 from, Vector3 lie, Vector3 n, float length, float broad, float lift, float bow, Hold hold, Vector3 color, float dice)
+    {
+        var side = Vector3.Normalize(Vector3.Cross(lie, n)); var turn = new Vector2(dice * 3, dice * 17 % 5);
+        // Also from afar it keeps its middle, where it is broad.
+        body.Sheet(6, Math.Max(4, (int)Ceiling(2 * body.Thin)), true, (u, v) =>
+        {
+            var (sn, cs) = SinCos(u * Tau); float wide = broad * .5f * Pow(Max(.004f, Sin(PI * Pow(.10f + .90f * v, .62f))), .8f), thick = wide * .62f; var core = from + lie * length * v + n * (bow * Sin(v * PI * .75f) + length * lift * v * v); return core + side * cs * wide + n * sn * thick;
+        }, (_, _) => hold, (_, _, _) => new(color.X, color.Y, 0, 1), uv: (u, v) => turn + new Vector2(length * v, (u - .5f) * broad));
+    }
+
+    /// <summary>Tufts scattered over a skin, none closer to another than its own width.</summary>
+    /// <param name="Wear">How long a tuft is here, how broad, and how far its point stands away. Most of a body has none and stays calm.</param>
+    /// <param name="Fur">The length of the hair.</param>
+    /// <param name="Lie">The way it lies, from the way the clay flows.</param>
+    /// <param name="Coat">Its color.</param>
+    public sealed record Tufts(Func<Vector3, Vector3, (float Long, float Broad, float Lift)> Wear, Func<Vector3, Vector3, float> Fur, Func<Vector3, Vector3, Vector3, Vector3> Lie, Func<Vector3, Vector3> Coat)
+    {
+        /// <param name="taken">Where tufts are already. One list for the whole beast.</param>
+        /// <param name="share">How deep in the hair they begin.</param>
+        public void Grow(Flesh body, Clay clay, Hide on, int tries, float share, List<(Vector3 At, float Room)> taken)
+        {
+            float few = Sqrt(body.Thin), large = 1 + .16f * (body.Thin - 1);
+            foreach (var root in HairStrands.Scatter(new Mesh([.. on.At.Select((p, i) => new Vertex(p, on.Normal[i], Vector4.One, default))], on.Faces), tries))
+            {
+                var p = root.Position; var n = Vector3.Normalize(root.Normal); float dice = root.Random; var (length, broad, lift) = Wear(p, n); if (length < .01f) continue; float room = broad * 1.02f * few; if (taken.Any(t => Vector3.DistanceSquared(t.At, p) < (t.Room + room) * (t.Room + room) * .25f)) continue; taken.Add((p, room));
+                var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow); if (lie.LengthSquared() < .04f) continue; lie = Vector3.Normalize(lie + Vector3.Cross(n, lie) * (dice - .5f) * .5f + new Vector3(0, -.12f, 0)); lie = Vector3.Normalize(lie - n * Vector3.Dot(lie, n)); length *= (.8f + .45f * (dice * 13.7f % 1)) * large; broad *= (.85f + .3f * (dice * 7.3f % 1)) * large;
+                float fur = Fur(p, n); Stroke(body, p + n * fur * share - lie * length * .22f, lie, n, length, broad, lift, fur * .45f, hold, Coat(p + lie * length * .25f), dice);
+            }
+        }
+    }
 }
 
 /// <summary>Noise for shapes. It never reaches the rules.</summary>
