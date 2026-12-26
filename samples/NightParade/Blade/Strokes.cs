@@ -104,6 +104,16 @@ internal static class Strokes
         return c with { Hilt = c.Hilt + new Vector3(0, .05f * t * (1 - t) * 4, 0) + Scale(way == Way.Thrust ? new(.02f, 0, -.05f) : new(way == Way.Left ? -.03f : .03f, .03f, -.04f), heavy) };
     }
 
+    /// <summary>The blade that turned a blow away goes on: up, back over the head, and round to where the cut begins. See Round.cs.</summary>
+    public static Carry Over(Way way, in Carry from, float t)
+    {
+        t = MathF.Min(1, t); var top = way == Way.Left ? HighLeft : HighRight; var back = Of(way)[0];
+        // It is quick from the start, because the blow that it met pushes it.
+        t = 1 - (1 - t) * (1 - t) * .8f - .2f * (1 - t); float u = 1 - t;
+        return Carry.Upright(new(Scale(from.Hilt, u * u) + Scale(top.Hilt, 2 * u * t) + Scale(back.Hilt, t * t), Scale(from.Point, u * u) + Scale(top.Point, 2 * u * t) + Scale(back.Point, t * t), Scale(from.Edge, u * u) + Scale(top.Edge, 2 * u * t) + Scale(back.Edge, t * t)));
+    }
+    private static readonly Carry HighRight = Pose(.06f, .22f, .34f, -.45f, .75f, -.55f, 0, .6f, .8f), HighLeft = Pose(.02f, .20f, .36f, .10f, .95f, -.20f, 0, .3f, .95f);
+
     /// <summary>A cut from 0 to 1, and to 1.5 while its weight runs out.</summary>
     public static Carry Cut(Way way, float t)
     {

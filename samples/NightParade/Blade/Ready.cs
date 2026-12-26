@@ -11,7 +11,7 @@ internal static class Ready
     {
         _ = Kit.Katana; _ = Kit.Scabbard; _ = Kit.Arm; yield return 0;
         for (int i = Kit.Least; i <= Kit.Most; i++) { Kit.Sunk(i / 50f); Kit.Gash(i / 50f); }
-        yield return 1; Arms.Grips(); BowShape.Make(); Haul.Make(); Hook.Make(); yield return 2; RankShape.Make(); WheelShape.Make(); yield return 2; Relics.Make(); yield return 2;
+        yield return 1; Arms.Grips(); BowShape.Make(); Haul.Make(); Hook.Make(); yield return 2; RankShape.Make(); WheelShape.Make(); yield return 2; Relics.Make(); yield return 2; _ = Tufts.Meshes.Count(); _ = Stems.Meshes.Count(); BellRope.Make(); yield return 2; _ = Stems.All.Length; yield return 2;
         foreach (string name in Tale.Written.Names) { CharmShape.Both(name); yield return 3; }
     }
 
@@ -20,7 +20,7 @@ internal static class Ready
     {
         var at = Matrix4x4.CreateScale(.0001f) * Matrix4x4.CreateTranslation(eye - Vector3.UnitY * 3); void Add(Mesh mesh, RenderPass passes = RenderPass.Both) => scene.Batches.Add(new(mesh, [new(at, Vector4.Zero)]) { FirstPerson = true, Layers = 1 | Limbs.Layer, Passes = passes });
         for (int i = Kit.Least; i <= Kit.Most; i++) { Add(Kit.Sunk(i / 50f).First(k => k.Name == "steel").Mesh); Add(Kit.Gash(i / 50f), RenderPass.Color); }
-        foreach (var (_, mesh) in Kit.Scabbard) Add(mesh); foreach (var mesh in Haul.Meshes) Add(mesh); foreach (var mesh in Hook.Meshes) Add(mesh); foreach (var mesh in RankShape.Meshes) Add(mesh); foreach (var mesh in Relics.Few) Add(mesh); Add(Fireflies.One, RenderPass.Color);
+        foreach (var (_, mesh) in Kit.Scabbard) Add(mesh); foreach (var mesh in Haul.Meshes) Add(mesh); foreach (var mesh in Hook.Meshes) Add(mesh); foreach (var mesh in RankShape.Meshes) Add(mesh); foreach (var mesh in Relics.Few) Add(mesh); Add(Fireflies.One, RenderPass.Color); foreach (var mesh in Tufts.Meshes) Add(mesh, RenderPass.Color); foreach (var mesh in Stems.Meshes) Add(mesh);
         foreach (string name in Tale.Written.Names) { var (paper, fire) = CharmShape.Both(name); Add(paper); Add(fire, RenderPass.Transparent); }
     }
 }

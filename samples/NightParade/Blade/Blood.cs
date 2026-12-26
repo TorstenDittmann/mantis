@@ -5,7 +5,7 @@ using Mantis.Rendering;
 namespace MantisProject.Blade;
 
 /// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
-internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false);
+internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy, bool Dry = false, Coat Coat = Coat.None);
 
 /// <summary>A stroke in the rain: where the blade was in the middle of it, which way it went, and which way it pointed.</summary>
 internal readonly record struct Rinsed(long Tick, Vector3 Hilt, Vector3 Tip, Vector3 Way, Vector3 Out, float Much = 1);

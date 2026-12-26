@@ -41,7 +41,7 @@ internal static class After
         {
             n.Since++; if (n.Since == 200) w.Dog.Visit(Ground.On(Mix(Place.At, Beside.At, .5f) + Scale(Place.Ahead, .75f)), Place.At + Scale(Place.Ahead, 9)); if (n.Since > 420 && w.Dog.Goes is { } at && Far(at, w.Dog.Feet) < .5f) w.Dog.Naps = true;
             // A long time ago somebody has forgotten how to do this. It comes back by itself.
-            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("breath", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
+            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("sigh", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
             if (h.Wants && n.Since > 40 || w.Chapter != Chapter.Free || w.Rival != null) { n.Sits = false; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = n.Stood; w.Dog.Naps = false; w.Dog.Leave(); }
         }
         else if (w.Fact("after.sat") != "") { n.Sleeps = Math.Max(n.Sleeps, 400); if (w.Fact("after.gone") == "" && Far(h.Feet, Place.At) > 26 && Dot(Flat(Place.At - h.Feet), h.Ahead) < 0) w.Facts["after.gone"] = "1"; }
@@ -60,6 +60,8 @@ internal static class After
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
         if (First(w) && How(w) == "town") Doors.Washed(w, canvas);
+        // Whoever gave the lantern away has gone on, and has left one thing on the road.
+        if (How(w) == "dark" && w.Fact("parade.hat").Split(',') is [var x, var z]) { var at = new Vector3(float.Parse(x, System.Globalization.CultureInfo.InvariantCulture), 0, float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)); at = Ground.On(at); if (canvas.Sees(at, 1, 60)) Reading.Lies(canvas, at); }
         if (!Waits(w) || !canvas.Sees(Place.At, 2, 130)) return; var n = Games.GetValue(w, _ => new()); var a = n.One; (a.Feet, a.Ahead) = Place; a.Before = a.Feet; Reading.One(canvas, a, true, false, Mantis.Core.Easing.Smooth(Math.Clamp(n.Sleeps / 260f, 0, 1)));
     }
 

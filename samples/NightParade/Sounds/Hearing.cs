@@ -20,7 +20,7 @@ public sealed partial class ProjectGame
     internal readonly Crowd Table = new();
     /// <summary>The two who talk in the hot pool of Yunomori.</summary>
     internal readonly Pool Pool = new(); private readonly Score _score = new();
-    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold; private Chapter _heardChapter; private readonly AudioBus _throat, _tune;
+    private int _ear, _breath, _voiced; private float _parted, _still; private int _hold, _calm; private Chapter _heardChapter; private readonly AudioBus _throat, _tune;
     /// <summary>The cues of this tick, for the listening tool.</summary>
     internal readonly List<string> Told = [];
     /// <summary>How much of the bed is held back, because something stands alone for a moment. From 0 to 1.</summary>
@@ -39,7 +39,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>A new beginning: nothing of before goes on.</summary>
-    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, Hushed) = (0, 0, 0, 0, 0, 0, 0); }
+    private void Silence() { _heard.Clear(); _later.Clear(); _rested.Clear(); _takes.Reset(); _night.Reset(); _drums.Reset(); _score.Reset(); Table.Reset(); Pool.Reset(); (_line, _voice) = ("", ""); _spoken = _from = _until = 0; Told.Clear(); (_ear, _breath, _voiced, _parted, _still, _hold, _calm, Hushed) = (0, 0, 0, 0, 0, 0, 0, 0); }
 
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
@@ -56,7 +56,7 @@ public sealed partial class ProjectGame
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own || layer.Clear ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, Occlusion = own || layer.Clear ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
             if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
@@ -99,7 +99,9 @@ public sealed partial class ProjectGame
         _tune.Volume = Math.Clamp(_tune.Volume + (Rival != null || Walker.Here ? -.016f : .003f), 0, 1);
         _throat.Volume = 1 - _parted; _parted = MathF.Max(0, _parted - (_parted > .5f ? .02f : .035f));
         // It holds its breath before it strikes, and so does the valley. Whoever has learned to hear that can turn the blow with closed eyes.
-        float still = _hold > 0 ? 1 : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
+        _calm = Ape.Calmed ? _calm + 1 : 0;
+        // When the ape becomes calm, and again before each of its questions, its breath is all there is.
+        float still = _hold > 0 ? 1 : Ape.Calmed && !Ape.Finished && (_calm < 150 || Tick - Ape.Breathed < 42) ? .85f : Rival is Ape foe && (foe.Threat is > .76f and < 1 || foe.Dark && !Fire && foe.Wakes) || Rival is Yokai.Kappa small && Winds(small) ? .92f : 0; if (_hold > 0) _hold--;
         if (_ear >= _from && _ear < _until) { still = MathF.Max(still, .42f); Hushed = MathF.Max(Hushed, .7f); } _still += Math.Clamp(still - _still, -.09f, .22f); _rooms.World(1 - _still);
         _rooms.Tick(this, _ear < 3 || Chapter != _heardChapter); _heardChapter = Chapter;
         _night.Tick(this, _rooms); foreach (var (cue, at, strength) in _night.Now) Cue(cue, at, strength); _drums.Tick(this); Table.Tick(this); Pool.Tick(this); _score.Tick(this); if (_score.Now is { } tune) Cue(tune, Hunter.Eyes);
