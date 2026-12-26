@@ -106,6 +106,8 @@ internal static class Rooms
         m.Bamboo(Looks.Bamboo, new(1.45f, 2.0f, Screen + .20f), new(x - .1f, 2.0f, Screen + .20f), .018f); for (int i = 0; i < 4; i++) { int k = i; float px = 1.68f + i * .48f, l = .92f + .15f * Dice(i + 800); var coats = ((Look, Vector3)[])[(Looks.Hemp, new(.50f, .42f, .33f)), (Looks.Indigo, new(1.2f, 1.1f, 1)), (Looks.Plum, new(.8f, .8f, .8f)), (Looks.Quilt, new(1.2f, 1.2f, 1.2f))]; var (look, tint) = coats[k]; fine.Sheet(look, (u, v) => new(px + (u - .5f) * (.40f + .05f * v) + .012f * Sin(v * 5 + k), 2.02f - v * l, Screen + .235f + .026f * Sin(u * 12 + k) * Min(1, v * 4) + .05f * v), 30, 24, Vector3.UnitZ, (u, v) => new(u * .4f, v * l), (u, v) => new(tint * (1.05f - .25f * v), 1)); }
         // Lamps in a row stand ready on the shelf by the door for whoever goes home in the dark.
         m.Timber(Looks.Smoked, new(1.98f, 1.62f, z - .15f), new(x, 1.62f, z - .15f), .22f, .03f, Vector3.UnitZ, null, .002f); for (int i = 0; i < 4; i++) Dress.Lantern(fine, new(2.18f + i * .36f, 1.79f, z - .15f), .10f, Looks.Pane, .02f);
+        // Eleven woven baskets are half of all that is in here.
+        fine.Less(fine.Coarse ? .35f : .6f);
     }
     /// <summary>The water behind the gate.</summary>
     private static readonly Lazy<Mesh> Tub_ = new(() =>

@@ -504,6 +504,69 @@ public class TerrainGeometryTests
         }
     }
 
+    [Fact]
+    public void AWalkMovesTheVerticesInPlaceButNeverThoseThatSomethingElseShows()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 260);
+        using var geometry = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+        static void Look(Scene scene, float at) => scene.ViewProjection = Matrix4x4.CreateLookAt(new(0, 30, at), new(0, 10, at + 60), Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 800);
+        void Fill(Scene scene, float at, bool clear = true)
+        {
+            if (clear) scene.Batches.Clear();
+            Look(scene, at);
+            geometry.AppendVisible(scene, 1920, 1080);
+        }
+        static (Vertex[] Vertices, uint[] Indices)[] Copy(Scene scene) => [.. scene.Batches.Select(b => (b.Mesh.Vertices.ToArray(), b.Mesh.Indices))];
+        static void Same((Vertex[] Vertices, uint[] Indices)[] kept, IEnumerable<Batch> batches) =>
+            Assert.All(kept.Zip(batches), p => Assert.True(p.First.Vertices.AsSpan().SequenceEqual(p.Second.Mesh.Vertices) && p.First.Indices.AsSpan().SequenceEqual(p.Second.Mesh.Indices)));
+
+        // Every picture of a walk shows what a geometry without a past shows there.
+        Scene walk = new() { LodPixelError = 1.5f }, fresh = new() { LodPixelError = 1.5f };
+        var arrays = new HashSet<Vertex[]>(ReferenceEqualityComparer.Instance);
+        int moved = 0;
+        for (int i = 0; i < 60; i++)
+        {
+            Fill(walk, i * .5f);
+            fresh.Batches.Clear();
+            Look(fresh, i * .5f);
+            using var other = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
+            other.AppendVisible(fresh, 1920, 1080);
+            Assert.Equal(fresh.Batches.Count, walk.Batches.Count);
+            Same(Copy(fresh), walk.Batches);
+            foreach (var batch in walk.Batches.Where(static b => b.Mesh.VertexRevision > 0))
+            {
+                moved++;
+                arrays.Add(batch.Mesh.Vertices);
+            }
+            // No two tiles share an array.
+            Assert.Equal(walk.Batches.Count, walk.Batches.Select(static b => b.Mesh.Vertices).Distinct(ReferenceEqualityComparer.Instance).Count());
+        }
+        Assert.InRange(arrays.Count, 1, moved / 20);
+
+        // Two cameras in turn, a scene that is filled twice, and a mesh from Get all keep what they have.
+        Scene left = new() { LodPixelError = 1.5f }, right = new() { LodPixelError = 1.5f };
+        for (int i = 0; i < 4; i++)
+        {
+            Fill(left, 40 + i);
+            var seen = Copy(left);
+            Fill(right, 60 - i);
+            Same(seen, left.Batches);
+        }
+        Fill(left, 50);
+        Fill(left, 51);
+        var twice = Copy(left);
+        Fill(left, 53, clear: false);
+        Same(twice, left.Batches.Take(twice.Length));
+        Fill(left, 54);
+        Fill(left, 55);
+        var held = terrain.Tiles.Select(t => geometry.Get(t, LodProjection.Create(left.ViewProjection, 1920, 1080, left.LodPixelError))).ToArray();
+        var before = held.Select(static b => (b.Mesh.Vertices.ToArray(), b.Mesh.Indices)).ToArray();
+        for (int i = 0; i < 5; i++) Fill(left, 56 + i);
+        Same(before, held);
+    }
+
     // Fine ground around the origin, then coarser and coarser. One tile in the middle is coarse too.
     private static int Rings(TerrainTile t) => t == new TerrainTile(1, 0) ? 8 : Math.Max(Math.Abs(t.X), Math.Abs(t.Z)) switch { 0 => 1, 1 => 2, 2 => 4, _ => 32 };
 

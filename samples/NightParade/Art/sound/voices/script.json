@@ -60,6 +60,24 @@
   "text": "“A drum means forward. A gong means home. We heard only the drum.”"
  },
  {
+  "id": "192fb3fb",
+  "who": "wheel",
+  "says": "So that is the sky. I have only ever seen it go round.",
+  "text": "“So that is the sky,” says the wheel. “I have only ever seen it go round.”"
+ },
+ {
+  "id": "3faf98c5",
+  "who": "wheel",
+  "says": "I have somebody to fetch. He has had his shoes on since the autumn.",
+  "text": "“I have somebody to fetch,” says the wheel. “He has had his shoes on since the autumn.”"
+ },
+ {
+  "id": "c566fd1a",
+  "who": "wheel",
+  "says": "By the rim. Not by the spokes.",
+  "text": "“By the rim. Not by the spokes.”"
+ },
+ {
   "id": "bc88d3b7",
   "who": "ferryman",
   "says": "Thirty years. I thought it was the wood.",
@@ -1530,6 +1548,93 @@
   "who": "-",
   "says": "Hunter, one soup.",
   "text": "“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away."
+ },
+ {
+  "id": "9a178f3e",
+  "who": "monk-broom",
+  "says": "Quietly. He likes a good answer.",
+  "text": "“Quietly,” whispers the monk with the broom. “He likes a good answer.”",
+  "how": "whispering"
+ },
+ {
+  "id": "ef97e9fd",
+  "who": "monk-broom",
+  "says": "You may say what you like. Only do not be right.",
+  "text": "“You may say what you like,” he whispers. “Only do not be right.”",
+  "how": "whispering"
+ },
+ {
+  "id": "ff58266c",
+  "who": "monk-cook",
+  "says": "There is rice. Nobody says whether it is good.",
+  "text": "“There is rice,” whispers the cook. “Nobody says whether it is good.”",
+  "how": "whispering"
+ },
+ {
+  "id": "2101db4c",
+  "who": "monk-old",
+  "says": "We agreed on everything. That was the mistake.",
+  "text": "“We agreed on everything,” whispers the old monk. “That was the mistake.”",
+  "how": "whispering"
+ },
+ {
+  "id": "82a53e7f",
+  "who": "monk-old",
+  "says": "He asked for one who would say no. I said yes.",
+  "text": "“He asked for one who would say no,” he whispers. “I said yes.”",
+  "how": "whispering"
+ },
+ {
+  "id": "fed4e95a",
+  "who": "monk-young",
+  "says": "Four hundred and eleven.",
+  "text": "“Four hundred and eleven,” whispers the youngest, and moves a bead.",
+  "how": "whispering"
+ },
+ {
+  "id": "8c848f73",
+  "who": "monk-young",
+  "says": "I do not pray with it. I am ashamed of that.",
+  "text": "“I do not pray with it,” he whispers. “I am ashamed of that.”",
+  "how": "whispering"
+ },
+ {
+  "id": "007845be",
+  "who": "-",
+  "says": "The wind.",
+  "text": "[look] “The wind.”"
+ },
+ {
+  "id": "8e4cc92f",
+  "who": "-",
+  "says": "I do not know.",
+  "text": "[scroll] “I do not know.”"
+ },
+ {
+  "id": "502cf6a4",
+  "who": "roof",
+  "says": "What moves, the flag or the wind?",
+  "text": "“What moves, the flag or the wind?” asks somebody on the roof.",
+  "how": "loud, calling down from a roof"
+ },
+ {
+  "id": "98a7efd1",
+  "who": "roof",
+  "says": "The flag, or the wind?",
+  "text": "“The flag,” asks the voice again, and it is nearer now, “or the wind?”"
+ },
+ {
+  "id": "f76a39aa",
+  "who": "roof",
+  "says": "Or you?",
+  "text": "“Or you?” asks somebody right behind your mat.",
+  "how": "whispering, very close to the ear"
+ },
+ {
+  "id": "7c2598e2",
+  "who": "roof",
+  "says": "No.",
+  "text": "“No,” says the voice on the roof, and it is glad."
  },
  {
   "id": "e028093f",
