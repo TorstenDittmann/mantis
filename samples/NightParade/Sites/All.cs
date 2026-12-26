@@ -31,6 +31,7 @@ internal static partial class All
         Travellers,
         Umbrellas,
         Watch,
+        Wayside,
         WetWoman,
         Whale,
         Wreck,
