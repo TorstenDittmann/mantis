@@ -12,7 +12,7 @@ namespace MantisProject.Great;
 
 /// <summary>
 /// The first ten seconds with Sarugami. In the first hour you sat in the litter as bait. Now you kneel beside a new chest, your dog is in it, and you close the lid yourself.
-/// Many small feet run over the roof, then nothing moves any more, and a hand as long as your arm comes down out of the dark and is laid on the lid, quite gently. Only the studio begins it.
+/// Many small feet run over the roof, then nothing moves any more, and a hand as long as your arm comes down out of the dark and is laid on the lid, quite gently. One reads of it on a paper, or on the lid itself, and kneels down there by night.
 /// </summary>
 internal sealed class Offering : Hunt
 {
@@ -20,7 +20,32 @@ internal sealed class Offering : Hunt
     public override string Title => "The tenth basket";
     public override Place Where => Isle.Of("orchard");
     public override Step[] Steps { get; } = [new("chest", Chest), new("fight", Fight)];
-    public override bool Ready(ProjectGame w) => false;
+    /// <summary>One has been asked, it is night, and one has knelt down beside the chest. Whoever has run from it finds it before its hall.</summary>
+    public override bool Ready(ProjectGame w) => Dark(w) && w.Fact("hunt.ape") != "" && (w.Fact("rest.sarugami") == "fight" ? Far(w.Hunter.Feet, Shrine.Middle) < 13 : w.Fact("orchard.kneels") != "" && Kneel.TryGetValue(w, out var k) && w.Tick - k.At is > 11 and < 60);
+    private static bool Dark(ProjectGame w) => w.Hour is > 19 or < 4.6f;
+    private sealed class Knelt { public long At = -999; public float Hour; }
+    private static readonly ConditionalWeakTable<ProjectGame, Knelt> Kneel = [];
+    /// <summary>One closes the eyes for a moment while one kneels down, and the dog climbs into the chest.</summary>
+    internal static float Lid(ProjectGame w, float blend) { if (!Kneel.TryGetValue(w, out var k) || w.Tick - k.At > 90) return 0; float t = w.Tick - k.At + blend; return Easing.Smooth(t / 10) * (1 - Easing.Smooth((t - 34) / 22)); }
+    /// <summary>In every night somebody lays a new pear into the chest.</summary>
+    internal static void Step(ProjectGame w) { var k = Kneel.GetValue(w, _ => new()); if (w.Hour < k.Hour - 1) w.Facts.Remove("orchard.pear"); k.Hour = w.Hour; }
+    internal static void Forget(ProjectGame w) { Kneel.Remove(w); }
+    private static bool Asked(ProjectGame w) => w.Fact("orchard.asked") != "";
+    /// <summary>The chest stands in the hall as soon as the villages have heard who has been in the litter.</summary>
+    private static bool Stands(ProjectGame w) => w.Fact("hunt.ape") != "";
+    internal static IEnumerable<Handle> Found(ProjectGame w)
+    {
+        if (w.Running is Offering || !Stands(w) || Far(w.Hunter.Feet, Shrine.Middle) > 9) yield break; string end = w.Fact("hunt.sarugami"); var at = Shrine.Chest + new Vector3(0, .55f, .1f);
+        if (end != "") yield return new("sarugami.after", at, "Look into the chest", g =>
+        {
+            bool eats = g.Fact("hunt.sarugami") == "settled" && g.Fact("orchard.pear") == ""; if (eats) { g.Facts["orchard.pear"] = "eaten"; g.Hunter.Health = 100; g.Cue("chew", g.Hunter.Eyes, .8f); }
+            g.Tell(g.Fact("hunt.sarugami") switch { "killed" => "Thirty chestnuts, laid in rows. They do not know who it is for now.", "bound" => "It is empty. On the wood lies the print of a hand, as long as your arm.", _ => eats ? "A pear, wrapped in a leaf. You eat it, and somebody up in the beams is content." : "It is empty. In the beams somebody breathes, quite slowly." }, 400);
+        }) { Reach = 2.6f };
+        else if (!Asked(w)) yield return new("sarugami.paper", at, "Read what is pasted on the lid", g => { g.Facts["orchard.asked"] = "1"; g.Tell("“One guard for the orchard, one night. Payment in fruit.” Nine lids like this one lie behind the hall.", 420); }) { Reach = 2.6f };
+        else if (!Dark(w)) yield return new("sarugami.chest", at, "Look into the chest", g => g.Tell("New wood, and straw as for a dog. It is large enough for you as well. They come for it when it is dark.", 380)) { Reach = 2.6f };
+        else yield return new("sarugami.kneel", at, "Kneel down and wait", g => { g.Facts["orchard.kneels"] = "1"; Kneel.GetValue(g, _ => new()).At = g.Tick; g.Cue("cloth", g.Hunter.Feet, .7f); }) { Reach = 2.6f };
+    }
+    internal static string? Thought(ProjectGame w) => w.Fact("hunt.sarugami") switch { "killed" => "They still dance on some nights. They get as far as the third step.", "bound" => "The hall is empty. The baskets are full again.", "settled" => "It bowed first.", _ => w.Fact("rest.sarugami") == "fight" ? "It has not come after me. It stands before its hall." : Asked(w) ? "One night beside a chest, for fruit." : null };
 
     /// <summary>The ticks at which things happen, counted from the moment in which you let go of the lid.</summary>
     internal const int Shut = 34, Roof = 90, Climb = 190, Still = 510, Comes = 552, Lays = 666, Presses = 712, Face = 800, Goes = 1050, Ends = 1300;
@@ -33,7 +58,7 @@ internal sealed class Offering : Hunt
 
     private static IEnumerable<Func<bool>> Chest(ProjectGame w)
     {
-        var n = Of(w); var h = w.Hunter; Games.AddOrUpdate(w, n = new()); h.Place(Shrine.Seat, new(0, 0, -1)); h.Seated = true; h.Low = .92f; h.Yaw = h.YawBefore = 0; h.Pitch = h.PitchBefore = -.34; if (h.Lamp.Lit) h.Lamp.Lit = false; w.Dog.Go(Dogs.Away);
+        var n = Of(w); var h = w.Hunter; w.Facts.Remove("orchard.kneels"); Games.AddOrUpdate(w, n = new()); h.Place(Shrine.Seat, new(0, 0, -1)); h.Seated = true; h.Low = .92f; h.Yaw = h.YawBefore = 0; h.Pitch = h.PitchBefore = -.34; if (h.Lamp.Lit) h.Lamp.Lit = false; w.Dog.Go(Dogs.Away);
         yield return () => n.T > Ends;
     }
 
@@ -64,7 +89,7 @@ internal sealed class Offering : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); var h = w.Hunter; if (n.It is { } god) { if (god.Mood is Rite.Falls or Rite.Rises && god.Ticks > (god.Mood == Rite.Falls ? 540 : 330)) { god.Go(Rite.Gone); w.Finish(n.Close); } return; } n.Age++; h.Feet = h.FeetBefore = Shrine.Seat; w.Dog.Go(Dogs.Away); if (n.T >= 0) n.T++; int t = n.T;
+        var n = Of(w); var h = w.Hunter; if (n.It is { } god) { if (god.Mood is Rite.Falls or Rite.Rises && god.Ticks > (god.Mood == Rite.Falls ? 540 : 330)) { god.Go(Rite.Gone); w.Finish(n.Close); } else if (god.Mood is not (Rite.Kneels or Rite.Falls or Rite.Rises or Rite.Gone) && Far(h.Feet, Shrine.Middle) > 62) { w.Rest("fight"); w.Tell("Behind you somebody claps twice, and it is quiet.", 300); } return; } n.Age++; h.Feet = h.FeetBefore = Shrine.Seat; w.Dog.Go(Dogs.Away); if (n.T >= 0) n.T++; int t = n.T;
         // In the open chest it sits and looks up at you. Under the lid it lies, and its nose goes to where the air comes in.
         bool lies = t > 6, hides = t > Lays - 46; n.Low = Mix(n.Low, hides ? -.02f : lies ? .245f : .04f, hides ? .16f : .11f); n.Dog.Tick(new(Shrine.Chest + new Vector3(.10f, n.Low, hides ? -.16f : lies ? -.105f : -.05f), MathF.PI, lies ? "lie" : "sit", lies ? t - 6 : n.Age, hides ? Shrine.Chest + new Vector3(0, .1f, 1) : h.Eyes), p => p with { Y = Shrine.Chest.Y + n.Low });
         if (t < 0) return;
@@ -95,7 +120,7 @@ internal sealed class Offering : Hunt
     /// <summary>The hall is there for everybody. The chest is there when somebody has to be in it.</summary>
     public static void Place(Canvas canvas, ProjectGame w)
     {
-        var n = w.Running is Offering ? Of(w) : null; float t = n == null ? 0 : n.T + canvas.Blend; bool night = w.Hour is > 17.2f or < 6; Shrine.Draw(canvas, n == null ? -1 : n.It != null ? .55f : Open(n, t), n != null || night ? 1 : 0); if (n == null) return; if (n.It is { } it) { SarugamiFight.Draw(canvas, it); return; }
+        var n = w.Running is Offering ? Of(w) : null; float t = n == null ? 0 : n.T + canvas.Blend; bool night = w.Hour is > 17.2f or < 6; Shrine.Draw(canvas, n == null ? Stands(w) ? w.Fact("hunt.sarugami") == "" && !Asked(w) ? 0 : 1 : -1 : n.It != null ? .55f : Open(n, t), n != null || night ? 1 : 0); if (n == null) return; if (n.It is { } it) { SarugamiFight.Draw(canvas, it); return; }
         Jump(canvas, n, t); if (n.T >= Climb) n.Troop.Draw(canvas, t - Climb); n.Sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend, "dog-in-the-chest"); if (n.Here && n.Hung) SaruLook.Draw(canvas, n.Body, n.Poses, Shrine.On(0, -1.35f, Shrine.Beam + .43f), MathF.PI, shine: .035f * Easing.Smooth((t - Face) / 90f) * (1 - Easing.Smooth((t - Goes) / 90f)));
     }
 

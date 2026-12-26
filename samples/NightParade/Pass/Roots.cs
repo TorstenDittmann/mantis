@@ -23,7 +23,8 @@ internal static partial class Roots
         /// <summary>For each of the six gaps in <see cref="Gaps"/> how far it has grown shut. From .6 on nobody gets through.</summary>
         public readonly float[] Shut = new float[6];
         /// <summary>How bright the sap is, from 0 to 1, how often it beats in a second, and how deep the beat goes.</summary>
-        public float Light = .62f, Rate = .16f, Depth = .36f;
+        public float Light = .62f, Rate = .16f, Depth = .36f; /// <summary>The hunt lets the light go out and come back at once, and not slowly.</summary>
+        public bool Snap;
         internal float Phase, PhaseBefore, Bright = .62f, BrightBefore = .62f; internal readonly List<Shoot> Shoots = []; internal bool[] Cut = new bool[Threads]; internal float[] Fell = new float[Threads]; internal long Stood; internal Vector3 Stands; internal int Own, Flinch, Gift = -1; internal long Looks;
     }
     internal const int Threads = 34;
@@ -37,6 +38,9 @@ internal static partial class Roots
 
     /// <summary>The middle of the floor of the hall, the foot of the hollow in the north where she grows out of the wood, and the grave: its middle at the height of the floor.</summary>
     public static Vector3 Middle => In(0, 0, 0); public static Vector3 Hollow => In(0, .4f, -10.4f); public static Vector3 Grave => In(0, 0, 0);
+    /// <summary>A point of the floor, from its middle. And where a root of the hunt comes out of the ground behind a gap, t from one pillar to the other.</summary>
+    public static Vector3 Bed(float x, float z) => Low(x, z);
+    public static Vector3 Foot(int gap, float t) { Vector3 a = Pillars[Gaps[gap].A], b = Pillars[Gaps[gap].B]; float x = float.Lerp(a.X, b.X, t) * 1.22f, z = float.Lerp(a.Z, b.Z, t) * 1.22f; return Low(x, z, -.10f); }
     /// <summary>The six gaps that can grow shut, as numbers of the pillars at their sides. The one before the hollow and the one before the way in stay open.</summary>
     public static readonly (int A, int B)[] Gaps = [(0, 1), (2, 3), (3, 4), (4, 5), (6, 7), (7, 0)];
     public static Now Of(ProjectGame w) => Games.GetValue(w, _ => New());
@@ -70,7 +74,7 @@ internal static partial class Roots
 
     public static void Tick(ProjectGame w)
     {
-        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
+        var h = w.Hunter; var p = h.Feet - Middle; var n = Of(w); n.PhaseBefore = n.Phase; n.BrightBefore = n.Bright; bool over = Over(w); float want = over ? .10f : n.Flinch > 0 ? .16f : n.Light; if (n.Flinch > 0) n.Flinch--; n.Bright += (want - n.Bright) * (n.Snap ? .16f : n.Flinch > 0 ? .06f : .012f); n.Phase += n.Rate / 60; if (n.Phase > 1000) { n.Phase -= 1000; n.PhaseBefore -= 1000; }
         for (int i = 0; i < Threads; i++) if (n.Fell[i] is > 0 and < 1) n.Fell[i] = Min(1, n.Fell[i] + 1 / 34f); if (Abs(p.X) > 18 || Abs(p.Z) > 18 || p.Y > Land + .5f) { n.Stood = 0; return; }
         // Nobody walks over a closed grave, and nobody goes through a gap that has grown shut.
         if (Buried(w)) { float x = p.X / 1.35f, z = p.Z / 2.15f, d = Sqrt(x * x + z * z); if (d is < 1 and > .001f) h.Feet = Ground.Walk(h.Feet, new Vector3(p.X / d - p.X, 0, p.Z / d - p.Z), .34f); }

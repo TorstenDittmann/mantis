@@ -21,7 +21,7 @@ internal sealed class Enough : Hunt
     public override Place Where => Isle.Of("castle");
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
     /// <summary>Whoever knows the word of the gate and lays a hand on the great door.</summary>
-    public override bool Ready(ProjectGame w) => w.Fact("castle.end") == "" && w.Fact("gate.word") != "" && w.Fact("castle.knock") != "";
+    public override bool Ready(ProjectGame w) => Far(w.Hunter.Feet, Castle.Hall) < 25 && w.Fact("castle.end") == "" && w.Fact("gate.word") != "" && w.Fact("castle.knock") != "";
 
     internal sealed class Now { public Lord? It; public int Age, Wait, Rose = -1, Lit; public Order Last; public int Cuts, Plan; public Verdict Wish, Close; public bool Fought; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];

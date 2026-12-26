@@ -13,7 +13,7 @@ internal sealed class Quiet
 {
     public static readonly string[] All = ["ape", "satori", "sarugami", "tengu", "lord"];
     /// <summary>Whether somebody has settled with it.</summary>
-    public static bool Friend(ProjectGame w, string who) => w.Fact("hunt." + (who == "ape" ? "den" : who)) == "settled";
+    public static bool Friend(ProjectGame w, string who) => w.Fact("hunt." + who) == "settled";
 
     private readonly ProjectGame _w; private readonly string _who; private readonly Vector3 _feet, _ahead; private readonly float _yaw; private readonly SkinPose?[] _poses = new SkinPose?[3];
     private readonly Ape? _ape; private readonly SatoriMotion? _body; private int _age, _down = -1; private float _lies, _eyes = .5f, _eyesWas = .5f; private Vector3 _looks = new(0, -.1f, -1);
