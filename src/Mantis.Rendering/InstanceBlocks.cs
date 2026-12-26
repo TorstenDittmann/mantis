@@ -12,7 +12,7 @@ namespace Mantis.Rendering;
 /// </summary>
 /// <remarks>
 /// Bounds are computed once per instance array and kept until the array, its dynamic revision, the mesh's
-/// vertex array or its vertex revision changes. They include the wind sway that lit programs apply to
+/// vertex array or its vertex revision changes. An array that only one picture draws leaves nothing behind. They include the wind sway that lit programs apply to
 /// <see cref="Surface.Foliage"/>. A program that moves vertices further than that must not be culled.
 /// </remarks>
 public sealed class InstanceBlocks
@@ -23,15 +23,30 @@ public sealed class InstanceBlocks
     // Largest world-space sway the lit and shadow programs apply to foliage.
     private static readonly Vector3 FoliageSway = new(.085f, 0, .046f);
 
-    private sealed class MeshBounds
+    internal sealed class MeshBounds
     {
         public ulong Revision;
         public Vector3 Min, Max, Center, Radius;
         public bool Empty;
     }
 
-    private static readonly ConditionalWeakTable<GeometryStore, MeshBounds> Meshes = new();
+    // Arrays that lasted for more than one picture. An entry costs a handle, which the collector visits in every collection
+    // and gets back only with the oldest generation. A game that fills hundreds of new arrays for every picture would
+    // slow down with each minute, so those stay in the two tables below.
     private static readonly ConditionalWeakTable<Instance[], InstanceBlocks> Cache = new();
+    private static readonly Lock Gate = new();
+    private static Dictionary<(Instance[], GeometryStore), InstanceBlocks> _drawn = new(Pairs.Same), _before = new(Pairs.Same);
+    // Without a renderer nobody says when a picture ends.
+    private const int Crowd = 8192;
+
+    private sealed class Pairs : IEqualityComparer<(Instance[] Instances, GeometryStore Vertices)>
+    {
+        public static readonly Pairs Same = new();
+        public bool Equals((Instance[] Instances, GeometryStore Vertices) a, (Instance[] Instances, GeometryStore Vertices) b) =>
+            ReferenceEquals(a.Instances, b.Instances) && ReferenceEquals(a.Vertices, b.Vertices);
+        public int GetHashCode((Instance[] Instances, GeometryStore Vertices) pair) =>
+            HashCode.Combine(RuntimeHelpers.GetHashCode(pair.Instances), RuntimeHelpers.GetHashCode(pair.Vertices));
+    }
 
     // Blocks of further meshes that draw the same instances, such as the parts of a model.
     private ConditionalWeakTable<GeometryStore, InstanceBlocks>? _others;
@@ -40,6 +55,9 @@ public sealed class InstanceBlocks
     private ulong _vertexRevision, _instanceRevision, _skinRevision;
     private bool _sway, _valid;
     private Vector3[] _min = [], _max = [];
+
+    /// <summary>The middle of all instances, once <see cref="TransparentOrder"/> has asked for it.</summary>
+    internal Vector3? Mean;
 
     private InstanceBlocks() { }
 
@@ -69,27 +87,57 @@ public sealed class InstanceBlocks
     public int Orientation { get; private set; }
 
     /// <summary>The blocks of a batch, refreshed if its mesh or instances changed since the last call.</summary>
-    public static InstanceBlocks Of(in Batch batch)
+    public static InstanceBlocks Of(in Batch batch) => Of(batch, false);
+
+    /// <summary>Measures a batch that later pictures draw, such as one that a worker prepares.</summary>
+    internal static void Measure(in Batch batch) => Of(batch, true);
+
+    private static InstanceBlocks Of(in Batch batch, bool lasts)
     {
-        var instances = batch.Instances;
-        var blocks = Cache.GetValue(instances, static _ => new InstanceBlocks());
+        var blocks = Kept(batch) ?? Drawn(batch, lasts);
         // ResidentGroups measures new batches on a worker, which can share arrays with the frame being drawn.
-        // The first measurement decides whose vertices the entry belongs to.
-        if (!Volatile.Read(ref blocks._valid))
-            lock (blocks)
-                if (!blocks._valid)
-                {
-                    blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
-                    return blocks;
-                }
-        if (!ReferenceEquals(blocks._vertices, batch.Mesh.VertexStore))
-        {
-            var others = LazyInitializer.EnsureInitialized(ref blocks._others, static () => new());
-            blocks = others.GetValue(batch.Mesh.VertexStore, static _ => new InstanceBlocks());
-        }
-        if (!blocks.Current(batch.Mesh, instances, batch.InstanceRevision))
-            lock (blocks) blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
+        if (!blocks.Current(batch.Mesh, batch.Instances, batch.InstanceRevision))
+            lock (blocks) blocks.Refresh(batch.Mesh, batch.Instances, batch.InstanceRevision);
         return blocks;
+    }
+
+    /// <summary>A picture is complete. What is drawn again in the next one is worth keeping for longer.</summary>
+    internal static void EndPicture()
+    {
+        lock (Gate)
+        {
+            (_drawn, _before) = (_before, _drawn);
+            _drawn.Clear();
+        }
+    }
+
+    private static InstanceBlocks? Kept(in Batch batch)
+    {
+        if (!Cache.TryGetValue(batch.Instances, out var blocks)) return null;
+        if (ReferenceEquals(blocks._vertices, batch.Mesh.VertexStore)) return blocks;
+        return Volatile.Read(ref blocks._others) is { } others && others.TryGetValue(batch.Mesh.VertexStore, out var other) ? other : null;
+    }
+
+    private static InstanceBlocks Drawn(in Batch batch, bool lasts)
+    {
+        var (instances, vertices) = (batch.Instances, batch.Mesh.VertexStore);
+        lock (Gate)
+        {
+            if (!lasts && _drawn.TryGetValue((instances, vertices), out var blocks)) return blocks;
+            if (_before.TryGetValue((instances, vertices), out blocks) || lasts)
+            {
+                // Another thread may have come first.
+                if (Kept(batch) is { } kept) return kept;
+                blocks ??= new() { _vertices = vertices };
+                var first = Cache.GetValue(instances, _ => blocks);
+                if (first != blocks) (first._others ??= new()).AddOrUpdate(vertices, blocks);
+                return blocks;
+            }
+            if (_drawn.Count >= Crowd) EndPicture();
+            blocks = new() { _vertices = vertices };
+            _drawn.Add((instances, vertices), blocks);
+            return blocks;
+        }
     }
 
     private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
@@ -103,7 +151,7 @@ public sealed class InstanceBlocks
         var skin = mesh.Skin;
         ulong skinRevision = skin?.Revision ?? 0;
         if (Current(mesh, instances, revision)) return;
-        _vertices = mesh.VertexStore;
+        Mean = null;
         _vertexRevision = mesh.VertexRevision;
         _skin = skin;
         _skinRevision = skinRevision;
@@ -170,21 +218,21 @@ public sealed class InstanceBlocks
     internal static (Vector3 Min, Vector3 Max) LocalBox(Mesh mesh)
     {
         Bounds(mesh);
-        return Meshes.TryGetValue(mesh.VertexStore, out var bounds) ? (bounds.Min, bounds.Max) : default;
+        return mesh.VertexStore.Bounds is { } bounds ? (bounds.Min, bounds.Max) : default;
     }
 
     /// <summary>The box of vertices that are not in memory, so that nothing loads them to measure it.</summary>
-    internal static void Remember(GeometryStore vertices, BatchBounds box) => Meshes.Add(vertices, new MeshBounds
+    internal static void Remember(GeometryStore vertices, BatchBounds box) => vertices.Bounds = new()
     {
         Min = box.Min, Max = box.Max, Center = (box.Min + box.Max) * .5f, Radius = (box.Max - box.Min) * .5f
-    });
+    };
 
     private static (Vector3 Center, Vector3 Radius, bool Empty) Bounds(Mesh mesh)
     {
         // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.
         if (mesh.Skin is { } skin)
             return ((skin.Min + skin.Max) * .5f, (skin.Max - skin.Min) * .5f, false);
-        var bounds = Meshes.GetValue(mesh.VertexStore, static _ => new MeshBounds { Revision = ulong.MaxValue });
+        var bounds = LazyInitializer.EnsureInitialized(ref mesh.VertexStore.Bounds, static () => new() { Revision = ulong.MaxValue });
         if (Volatile.Read(ref bounds.Revision) == mesh.VertexRevision) return (bounds.Center, bounds.Radius, bounds.Empty);
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
