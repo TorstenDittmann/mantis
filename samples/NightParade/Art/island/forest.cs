@@ -5,7 +5,7 @@ using static Noise;
 /// <summary>The skin of the island: bark, what lies on the ground, moss and river stone.</summary>
 static class ForestWorks
 {
-    public static readonly Recipe[] All = [new("cedarbark", "forest.cs", .9f, 1.8f, 2048, Bark), new("litter", "forest.cs", 1.6f, 1.6f, 2048, Litter), new("moss", "forest.cs", .8f, .8f, 2048, Moss), new("shingle", "forest.cs", 1.8f, 1.8f, 2048, Shingle)];
+    public static readonly Recipe[] All = [new("cedarbark", "forest.cs", .9f, 1.8f, 1024, Bark), new("litter", "forest.cs", 1.6f, 1.6f, 1024, Litter), new("moss", "forest.cs", .8f, .8f, 1024, Moss), new("shingle", "forest.cs", 1.8f, 1.8f, 1024, Shingle)];
 
     /// <summary>
     /// Bark of an old cedar. It grows in long fibres that tear into strips. Each strip hangs on one side and has come loose on the other, so it lies like a shingle on its neighbor. The trunk runs along V.
