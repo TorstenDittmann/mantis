@@ -18,6 +18,8 @@ vec4 snowTread(vec3 p) {
     if (seen <= 0.) return vec4(0.);
     return vec4(textureLod(tread, p.xz * treadat.x, 0.).rgb, seen);
 }
+// Whoever knows that no track is anywhere near sets this to 0 before the call, and saves the search for its walls and its shadow.
+float snowTrodden = 1.;
 float snowDent(vec2 p) { vec2 t = textureLod(tread, p * treadat.x, 0.).rg; return t.y * .035 - t.x * .13; }
 
 void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
@@ -29,12 +31,12 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     vec2 slope = snowBack(a * (broad.rg - .5) * 64. * .30 * (1. - smoothstep(150., 900., away)) + b * (steps.rg - .5) * 64. * .030 * mid * mix(.45, 1.25, hard) * smoothstep(.25, .7, loose.a));
     vec4 fine = texture(crust, p.xz * 2.7); slope += (fine.rg - .5) * 64. * 2.7 * .0011 * near;
     // Grains as large as sugar, for whoever kneels down.
-    float close = 1. - smoothstep(.8, 3.6, away); if (close > 0.) { vec4 loose_ = texture(crust, p.xz * .43 + 1.7); vec2 g = p.xz / .0032; vec2 c = floor(g), f = fract(g); f = f * f * (3. - 2. * f); vec2 q = vec2(hash21(c), hash21(c + 31.7)), r = vec2(hash21(c + vec2(1., 0.)), hash21(c + vec2(32.7, 31.7))), m = vec2(hash21(c + vec2(0., 1.)), hash21(c + vec2(31.7, 32.7))), o = vec2(hash21(c + 1.), hash21(c + 32.7)); slope += (mix(mix(q, r, f.x), mix(m, o, f.x), f.y) - .5) * mix(.42, .16, hard) * close * smoothstep(.25, .75, loose_.a) ; vec4 crumb = texture(crust, p.xz * 11.); slope += (crumb.rg - .5) * (.55 + .9 * loose_.a) * close; }
+    float close = 1. - smoothstep(.8, 3.2, away); if (close > 0.) { vec4 loose_ = texture(crust, p.xz * .43 + 1.7); vec2 g = p.xz / .0032; vec2 c = floor(g), f = fract(g); f = f * f * (3. - 2. * f); vec2 q = vec2(hash21(c), hash21(c + 31.7)), r = vec2(hash21(c + vec2(1., 0.)), hash21(c + vec2(32.7, 31.7))), m = vec2(hash21(c + vec2(0., 1.)), hash21(c + vec2(31.7, 32.7))), o = vec2(hash21(c + 1.), hash21(c + 32.7)); slope += (mix(mix(q, r, f.x), mix(m, o, f.x), f.y) - .5) * mix(.42, .16, hard) * close * smoothstep(.25, .75, loose_.a) ; vec4 crumb = texture(crust, p.xz * 11.); slope += (crumb.rg - .5) * (.55 + .9 * loose_.a) * close; }
     float hollow = 1. - .6 * steps.b - .4 * broad.b;
 
     // Tracks. Their walls are steep, their floor is hard and blue, and the low sun does not reach into them.
     vec4 t = snowTread(p); float shade = 0.;
-    if (t.w > 0.) {
+    if (t.w > 0. && snowTrodden > .002) {
         const float e = .005; float h = snowDent(p.xz);
         slope = mix(slope, slope * (1. - .8 * t.x), t.w) + vec2(snowDent(p.xz + vec2(e, 0.)) - snowDent(p.xz - vec2(e, 0.)), snowDent(p.xz + vec2(0., e)) - snowDent(p.xz - vec2(0., e))) / (2. * e) * t.w * .75;
         float flat_ = max(length(sunward.xz), .05); vec2 way = sunward.xz / flat_; float rise = max(sunward.y, .03) / flat_;
