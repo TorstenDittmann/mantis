@@ -291,6 +291,7 @@ public partial class GpuHost
         // Cards of whole models keep their level, which their depth reads as well.
         if (variant.Sharp && stage == GPUShaderStage.Fragment && name != "impostor.frag") code = SharpenTextures(code);
         if (variant.Dissolve) code = DissolveShader(code, stage);
+        if (name is "impostor.frag" or "impostordepth.frag" or "impostormotion.frag" && GPUEarlyDepth(_device)) code = EarlyDepth(code);
         uint uniforms = name switch
         {
             "fog.vert" or "fill.vert" => 0,
@@ -308,6 +309,16 @@ public partial class GpuHost
         uint volumes = name switch { "clouds.frag" => 1u << 1, "fog.frag" => 1u << 6, _ => 0 };
         // Most scenes draw a copy of the fog program and never this one.
         return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots, atFirstUse: name == "fog.frag");
+    }
+
+    // The program never writes a depth nearer than its triangle has, and nearer depths are larger. With this promise the
+    // GPU can test the triangle before it runs the program, as it does for programs that write no depth.
+    internal static byte[] EarlyDepth(byte[] code)
+    {
+        var entry = "@fragment"u8;
+        int at = code.AsSpan().LastIndexOf(entry);
+        if (at < 0) throw new InvalidOperationException("Expected a fragment program.");
+        return [.. code.AsSpan(0, at), .. "@early_depth_test(less_equal) "u8, .. code.AsSpan(at)];
     }
 
     // A prepared surface reads the local lights and its own parameter block.

@@ -62,6 +62,12 @@ public struct ImpostorSample
     /// translucent material.
     /// </summary>
     public bool Leaf;
+    /// <summary>
+    /// Share of the snow that weather lays here, 1 at first, like <c>Surface.snow</c> in a surface function. Lower it for
+    /// leaves whose normals lean up for softer light. A bake where a sample has less than 1 keeps it in
+    /// <see cref="Impostor.Material"/>, which then has twice the height.
+    /// </summary>
+    public float Snow;
     /// <summary>Clear to leave the sample out.</summary>
     public bool Covered;
 }
@@ -107,7 +113,7 @@ public sealed partial class Impostor
     public Atlas Color { get; private set; } = null!;
     /// <summary>Normal across the view in RG, depth in B and the share of the translucency in A.</summary>
     public Atlas Surface { get; private set; } = null!;
-    /// <summary>Occlusion, roughness and metallic in RGB, at half the size. With a season, alpha is the share of leaves.</summary>
+    /// <summary>Occlusion, roughness and metallic in RGB, at half the size. With a season, alpha is the share of leaves. Below it can follow the share of the snow.</summary>
     public Atlas Material { get; private set; } = null!;
     public int TileWidth { get; }
     public int TileHeight { get; }
@@ -125,7 +131,8 @@ public sealed partial class Impostor
     // Coarser levels would mix neighboring views.
     internal int Levels => BitOperations.Log2((uint)Math.Min(TileWidth, TileHeight)) - 2;
     internal ImpostorUniforms Uniforms => new(new(Center, Radius), new(Half, Options.Columns, Options.Rows, Options.Elevation),
-        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, Options.Gleam),
+        // The gleam lies below zero, one lower, where the materials bring a share of the snow.
+        new(TileWidth, TileHeight, Levels, Options.Season is { Falls: true } ? 1 : 0), new(Options.Sway, Material.Height == Color.Height ? -1 - Options.Gleam : Options.Gleam),
         Options.Season is { } season ? new(season.Autumn, Layers) : default);
 
     /// <summary>
@@ -190,9 +197,10 @@ public sealed partial class Impostor
             impostor.Layers = MathF.Max(1, (float)((double)leaves.AsSpan(columns * options.Rows).ToArray().Sum() / shown));
         if (!texels.Any(static t => t.Alpha > 0)) throw new ArgumentException("No view shows the meshes.", nameof(meshes));
 
-        var (color, surface, rough) = Encode(texels, columns, rows, tw, th, options.Season != null);
+        bool snow = texels.Any(static t => t.NoSnow > 0);
+        var (color, surface, rough) = Encode(texels, columns, rows, tw, th, options.Season != null, snow);
         impostor.SetImages(Image(width, height, TextureRole.Color, color), Image(width, height, TextureRole.Data, surface),
-            Image(width / 2, height / 2, TextureRole.Data, rough));
+            Image(width / 2, snow ? height : height / 2, TextureRole.Data, rough));
         impostor.Mesh = impostor.Card(texels, min, max, new PbrMaterial(Vector4.One, 1, 1) { Translucency = thin, TranslucencyDepth = reach });
         impostor.Shadow = impostor.Hull(texels, min.Y, max.Y);
         return impostor;
@@ -227,13 +235,14 @@ public sealed partial class Impostor
         // Occlusion, roughness, metallic and leaf.
         public Vector4 Material;
         public float Alpha;
+        public float NoSnow;
 
         public static Texel operator +(in Texel a, in Texel b) => new()
         {
-            Color = a.Color + b.Color, Shape = a.Shape + b.Shape, Material = a.Material + b.Material, Alpha = a.Alpha + b.Alpha
+            Color = a.Color + b.Color, Shape = a.Shape + b.Shape, Material = a.Material + b.Material, Alpha = a.Alpha + b.Alpha, NoSnow = a.NoSnow + b.NoSnow
         };
         public static Texel operator *(in Texel a, float b) =>
-            new() { Color = a.Color * b, Shape = a.Shape * b, Material = a.Material * b, Alpha = a.Alpha * b };
+            new() { Color = a.Color * b, Shape = a.Shape * b, Material = a.Material * b, Alpha = a.Alpha * b, NoSnow = a.NoSnow * b };
     }
 
     // Returns how many samples show a leaf or, in a view without leaves, how many leaves the samples left out.
@@ -302,7 +311,7 @@ public sealed partial class Impostor
                         {
                             Position = wa * va.Position + wb * vb.Position + wc * vc.Position, UV = wa * va.UV + wb * vb.UV + wc * vc.UV,
                             VertexColor = tint, Normal = normal, BaseColor = look.AsVector3(), Covered = true,
-                            Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Leaf = own != Vector3.Zero,
+                            Metallic = material.Metallic, Roughness = material.Roughness, Thinness = 1, Snow = 1, Leaf = own != Vector3.Zero,
                             Occlusion = occlusionImage == null ? 1 :
                                 1 + material.OcclusionStrength * (occlusionImage.Sample(wa * oa + wb * ob + wc * oc, occlusionLevel).X - 1),
                         };
@@ -320,6 +329,7 @@ public sealed partial class Impostor
                             Color = Vector3.Clamp(sample.BaseColor, Vector3.Zero, Vector3.One), Alpha = 1,
                             Shape = new(Across(normal, right, up, toward), depth / deep, sample.Thinness * thinness),
                             Material = new(sample.Occlusion, sample.Roughness, sample.Metallic, sample.Leaf ? 1 : 0),
+                            NoSnow = 1 - Math.Clamp(sample.Snow, 0, 1),
                         };
                     }
             }
@@ -347,7 +357,7 @@ public sealed partial class Impostor
         return flat;
     }
 
-    private static (byte[] Color, byte[] Surface, byte[] Material) Encode(Texel[] texels, int columns, int rows, int tileWidth, int tileHeight, bool seasons)
+    private static (byte[] Color, byte[] Surface, byte[] Material) Encode(Texel[] texels, int columns, int rows, int tileWidth, int tileHeight, bool seasons, bool snow)
     {
         int width = columns * tileWidth, height = rows * tileHeight, count = PreparedTexture.LevelCount(width, height);
         var levels = new Texel[count][];
@@ -389,7 +399,7 @@ public sealed partial class Impostor
         }
         int bytes = 0;
         for (int level = 0; level < count; level++) bytes += 4 * Math.Max(1, width >> level) * Math.Max(1, height >> level);
-        byte[] color = new byte[bytes], surface = new byte[bytes], rough = new byte[bytes - 4 * width * height];
+        byte[] color = new byte[bytes], surface = new byte[bytes], rough = new byte[bytes - 4 * width * height], bare = snow ? new byte[rough.Length] : [];
         // From the coarsest level up, texels that show nothing take the average around them, so filtering at an edge
         // finds the color and the depth of the leaves.
         Texel[]? filled = null;
@@ -416,14 +426,31 @@ public sealed partial class Impostor
                     to -= 4 * width * height;
                     (rough[to], rough[to + 1], rough[to + 2], rough[to + 3]) =
                         (Byte(texel.Material.X), Byte(texel.Material.Y), Byte(texel.Material.Z), seasons ? Byte(texel.Material.W) : (byte)255);
+                    if (snow) (bare[to], bare[to + 3]) = (Byte(1 - texel.NoSnow), 255);
                 }
             filled = full;
         }
-        return (color, surface, rough);
+        return (color, surface, snow ? Stack(rough, bare, width / 2, height / 2) : rough);
 
         static byte Byte(float value) => (byte)Math.Clamp((int)MathF.Round(value * 255), 0, 255);
         static byte Signed(float value) => Byte(value * .5f + .5f);
         static byte Srgb(float value) => Byte(value <= .0031308f ? value * 12.92f : 1.055f * (float)Math.Pow(value, 1 / 2.4) - .055f);
+    }
+
+    // Two images with their levels, one above the other. The last level can hold only the upper one, and none is read there.
+    private static byte[] Stack(byte[] upper, byte[] lower, int width, int height)
+    {
+        var both = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, width, 2 * height)];
+        for (int level = 0, from = 0, to = 0; to < both.Length; level++)
+        {
+            int bytes = 4 * Math.Max(1, width >> level) * Math.Max(1, height >> level), left = both.Length - to;
+            if (from + bytes > upper.Length) from = upper.Length - bytes;
+            upper.AsSpan(from, Math.Min(bytes, left)).CopyTo(both.AsSpan(to));
+            if (2 * height >> level > 1) lower.AsSpan(from, bytes).CopyTo(both.AsSpan(to + bytes));
+            to += 4 * Math.Max(1, width >> level) * Math.Max(1, 2 * height >> level);
+            from += bytes;
+        }
+        return both;
     }
 
     // The vertex program places the corners by their UVs. The positions only tell culling where the mesh is.
