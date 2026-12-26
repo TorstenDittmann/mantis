@@ -31,7 +31,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
     public Vector3[] Twigs() => [.. Limbs().Where(l => l.Depth == 3).SelectMany(l => (Vector3[])[l.Line[^1], l.Line[^2]])];
     public (Vector3 From, Vector3 To, float Wide)[] Arms() => [.. Limbs().Where(l => l.Depth == 1).Select(l => (Vector3.Lerp(l.Line[2], l.Line[3], .3f), l.Line[^1], float.Lerp(l.Wide, l.Thin, .58f)))];
 
-    private bool Ancient => Radius > .6f;
+    public bool Ancient => Radius > .6f;
 
     private readonly record struct Limb(Vector3[] Line, float Wide, float Thin, int Depth, uint Seed);
     private List<Limb>? _limbs;
@@ -152,7 +152,13 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
     {
         if (Needles) return Clouds(leaf, maps, level); var shape = new Shape(); var heads = Heads(); bool maple = Boughs[0] == First, bloom = Boughs[0] == Bloom; var heart = new Vector3(0, Height * .58f, 0); float spread = heads.Max(h => (h.At with { Y = 0 }).Length() + h.Wide), tall = Height * .42f;
         foreach (var h in heads)
-            Puff(shape, h.At, h.Wide, h.High, Boughs, new(h.Seed), (h.Wide > 1.1f * Size ? maple ? 3 : 6 : maple ? 1 : 3) * level switch { 0 => maple ? 9 : 5, 1 => maple ? 4 : 3, _ => 2 } / 2 + 1, (at, high) => { var from = (at - heart) / new Vector3(spread, tall, spread); float far = Min(from.Length(), 1.2f); return (from * .45f, Math.Clamp(.16f + .62f * high + .26f * far * far + .16f * from.Y, .22f, 1) * h.Tone); }, most: Size * (maple ? .95f : bloom ? .38f : .54f) * level switch { 0 => maple ? 1 : 1.35f, 1 => maple ? 1.35f : 1.65f, _ => 1.9f }, stands: maple ? .45f : .25f, folds: level < 2, twist: bloom ? .24f : .42f);
+        {
+            int count = (h.Wide > 1.1f * Size ? maple ? 3 : 6 : maple ? 1 : 3) * level switch { 0 => maple ? 9 : 5, 1 => maple ? 4 : 3, _ => 2 } / 2 + 1, green = Few && bloom ? (count + 1) / 4 : 0; float most = Size * (maple ? .95f : bloom ? .38f : .54f) * level switch { 0 => maple ? 1 : 1.35f, 1 => maple ? 1.35f : 1.65f, _ => 1.9f };
+            (Vector3, float) Light(Vector3 at, float high) { var from = (at - heart) / new Vector3(spread, tall, spread); float far = Min(from.Length(), 1.2f); return (from * .45f, Math.Clamp(.16f + .62f * high + .26f * far * far + .16f * from.Y, .22f, 1) * h.Tone); }
+            int first = shape.Points; Puff(shape, h.At, h.Wide, h.High, Boughs, new(h.Seed), count - green, Light, most: most, stands: maple ? .45f : Few ? .62f : .25f, folds: level < 2, twist: bloom ? .24f : .42f); if (green == 0) continue;
+            // A pear opens its first leaves together with its flowers. They are white and a little green, and that tells it from a cherry.
+            shape.Dye(first, new(1, 1.10f, 1.02f)); first = shape.Points; Puff(shape, h.At, h.Wide * 1.02f, h.High * .95f, [Leathery], new(h.Seed + 5), green, (at, high) => Light(at, high) is var (way, open) ? (way, open * .45f) : default, most: most * .60f, stands: .7f, folds: level < 2, twist: .42f); shape.Dye(first, new(1, 1.06f, .84f));
+        }
         return shape.Done(leaf, maps);
     }
 

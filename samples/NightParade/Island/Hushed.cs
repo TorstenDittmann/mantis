@@ -85,31 +85,45 @@ internal static class Hushed
 
     // ---------------------------------------------------------------- shapes
 
-    /// <summary>One stem of fourteen metres with its leaves, that bends toward +X. Level 0 has every node and every leaf, and 3 is for the other side of the valley.</summary>
+    /// <summary>
+    /// One stem of fourteen metres with its leaves, that bends toward +X. The stem is pale below every knot and dark above it, and the leaves hang in fans from two branches at each knot.
+    /// All steps have the same branches, and what a step has less in leaves it has in their size, so that the grove stays as dense. Step 3 is for the other side of the valley, and 4 only throws the shadow: long and thin, so that the light on the ground keeps its stripes.
+    /// </summary>
     public static Shape Stem(int kind, int level)
     {
-        var shape = new Shape(); var dice = new Dice(701 + 13 * (uint)kind); const float tall = 14; int nodes = 36, sides = level switch { 0 => 8, 1 => 5, _ => 3 }; float hook = kind == 0 ? 2.9f : 2.2f;
-        // The nodes stand close together at the foot and at the top.
+        var shape = new Shape(); const float tall = 14; const int Knots = 28, Low = 14; float hook = kind == 0 ? 2.9f : 2.2f;
+        // The knots stand close together at the foot and at the top.
         float Up(float t) => tall * (t * (1.12f - .12f * t)); Vector3 At(float t) { float q = MathF.Max(0, t - .15f) / .85f; return new(hook * MathF.Pow(q, 2.5f), Up(t) - .9f * MathF.Pow(q, 6), .10f * MathF.Sin(t * 5 + kind)); } float Wide(float t) => .052f * MathF.Pow(1 - t, .62f) + .004f;
-        var rows = new List<(float T, float Wide, float Tone)>(); if (level == 0) for (int n = 0; n <= nodes; n++) { float t = n / (float)nodes; rows.Add((MathF.Max(0, t - .0016f), 1.0f, 1.0f)); rows.Add((t, 1.10f, 1.75f)); rows.Add((MathF.Min(1, t + .0022f), .96f, .62f)); } else for (int n = 0; n <= (level == 1 ? 12 : 5); n++) rows.Add((n / (level == 1 ? 12f : 5f), 1, 1));
-        shape.Grid(sides, rows.Count - 1, true, (i, j) => { var (t, wide, tone) = rows[j]; float a = i * MathF.Tau / sides, r = Wide(t) * wide * (level > 1 ? 1.25f : 1); var p = At(t); float foot = .55f + .45f * MathF.Min(1, t * 9); return (p + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), new(new Vector3(1.0f, 1.0f, .95f) * tone * foot, 1), Undergrowth.Spot); });
-        // Two branches at each node from the middle upwards, on one side and then on the other, and leaves in hands of three to five.
-        int first = level == 3 ? 15 : 13, step = level switch { 0 => 1, 1 => 1, _ => 2 };
-        for (int n = first; n < nodes; n += step) for (int b = 0; b < (level == 3 ? 1 : 2); b++)
+        void Pipe(int sides, (float T, float Wide, float Tone)[] rows) => shape.Grid(sides, rows.Length - 1, true, (i, j) => { var (t, wide, tone) = rows[j]; float a = i * MathF.Tau / sides, r = Wide(t) * wide; float foot = .55f + .45f * MathF.Min(1, t * 9); return (At(t) + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), new(new Vector3(1, 1, .95f) * tone * foot, 1), Undergrowth.Spot); });
+        // A knot is a dark ring between the upper edge of the piece below, pale with bloom, and the foot of the next one. The higher ones, and those some metres away, have only the two edges.
+        if (level < 2)
         {
-            float t = (n + .02f) / nodes, a = n * MathF.PI + b * .9f + dice.Around() * .5f, l = (1.75f - 1.15f * (t - .36f) / .64f) * dice.Between(.75f, 1.15f); if (n < 17) l *= .55f; var foot = At(t); var way = Vector3.Normalize(new(MathF.Cos(a), .62f, MathF.Sin(a))); Vector3 P(float s) => foot + way * l * s + new Vector3(0, -.42f * l * s * s, 0);
-            if (level < 2) Undergrowth.Straw(shape, foot, way, l, level == 0 ? .0045f : .008f, .75f, level == 0 ? 3 : 1, new(.85f, .85f, .7f, 1), .3f); int hands = level switch { 0 => 5, 1 => 3, _ => 1 };
-            for (int h = 0; h < hands; h++)
+            Pipe(level == 0 ? 8 : 4, [(0, 1, .8f), .. Enumerable.Range(1, Low).SelectMany(n => { float t = n / (float)Knots; return ((float, float, float)[])(level == 0 && n < 11 ? [(t - .0016f, 1.01f, 1.22f), (t, 1.10f, .42f), (t + .0016f, .97f, .90f)] : [(t - .0008f, 1.07f, 1.28f), (t + .0010f, .97f, .58f)]); })]);
+            int bits = level == 0 ? 6 : 4; Pipe(level == 0 ? 5 : 3, [.. Enumerable.Range(0, bits + 1).Select(n => (.5f + .5f * n / bits, 1f, .95f))]);
+        }
+        else { int bits = level == 2 ? 4 : 2; Pipe(3, [.. Enumerable.Range(0, bits + 1).Select(n => (n / (float)bits, 1.25f, .95f))]); }
+
+        var (fans, leaves, size, broad) = level switch { 0 => (2, 6, .34f, .021f), 1 => (1, 5, .54f, .034f), 2 => (1, 3, 1.00f, .066f), 3 => (1, 2, 1.80f, .135f), _ => (1, 2, 1.70f, .09f) };
+        for (int n = 10; n < Knots; n++) for (int b = 0; b < 2; b++)
+        {
+            var dice = new Dice(701 + 13 * (uint)kind + 97 * (uint)(n * 2 + b)); float t = (n + .02f) / Knots, a = n * MathF.PI + b * .9f + dice.Around() * .5f, l = (1.75f - 1.15f * (t - .36f) / .64f) * dice.Between(.75f, 1.15f); if (n < 13) l *= .55f; if (level > 2 && (n + b) % 3 != 0) continue;
+            var foot = At(t); var way = Vector3.Normalize(new(MathF.Cos(a), .62f, MathF.Sin(a))); Vector3 P(float s) => foot + way * l * s + new Vector3(0, -.42f * l * s * s, 0);
+            if (level < 2) { uint one = shape.Point(foot, Vector3.UnitY, new(.8f, .8f, .65f, 1), Undergrowth.Spot), two = shape.Point(foot - new Vector3(0, level == 0 ? .018f : .03f, 0), Vector3.UnitY, new(.7f, .7f, .55f, 1), Undergrowth.Spot), end = shape.Point(P(.9f), Vector3.UnitY, new(.9f, .9f, .7f, 1), Undergrowth.Spot); shape.Face(one, two, end); }
+            for (int h = 0; h < fans; h++)
             {
-                float s = hands == 1 ? .62f : .30f + .70f * (h + .3f * dice.Next()) / (hands - 1); var from = P(MathF.Min(1, s)); int leaves = level switch { 0 => 5, 1 => 2, _ => 2 };
-                for (int k = 0; k < leaves; k++)
-                {
-                    float round = a + (k - (leaves - 1) * .5f) * (level == 0 ? .62f : 1.1f) + dice.Around() * .35f, down = dice.Between(-.75f, .05f), size = level switch { 0 => dice.Between(.15f, .25f), 1 => dice.Between(.30f, .46f), 2 => dice.Between(.8f, 1.2f), _ => dice.Between(1.1f, 1.7f) }; float tone = dice.Between(.8f, 1.35f) * (.7f + .5f * t);
-                    Undergrowth.Straw(shape, from, Vector3.Normalize(new(MathF.Cos(round), down, MathF.Sin(round))), size, level switch { 0 => .0115f, 1 => .026f, 2 => .085f, _ => .20f }, .8f, level == 0 ? 2 : 1, new(new Vector3(1.05f, 1.45f, .85f) * tone, 1), .08f, Vector3.Normalize(new(MathF.Cos(round) * .5f, 1, MathF.Sin(round) * .5f)));
-                }
+                var from = P(fans == 1 ? .55f : h == 0 ? .42f : .92f); float turn = a + (h == 0 && fans > 1 ? (b == 0 ? .9f : -.9f) : 0);
+                for (int k = 0; k < leaves; k++) Leaf(shape, from, turn + (k - (leaves - 1) * .5f) * (2.1f / leaves) + dice.Around() * .35f, dice.Between(-1.5f, -.15f), size * dice.Between(.78f, 1.22f), broad, dice.Between(.8f, 1.35f) * (.7f + .5f * t), level < 2);
             }
         }
         return shape;
+    }
+
+    /// <summary>One leaf of bamboo: a long point that is widest near its stalk. A <paramref name="whole"/> one bends there, a far one has only the point.</summary>
+    private static void Leaf(Shape shape, Vector3 from, float turn, float down, float l, float wide, float tone, bool whole)
+    {
+        var way = Vector3.Normalize(new(MathF.Cos(turn), down, MathF.Sin(turn))); var side = new Vector3(-MathF.Sin(turn), 0, MathF.Cos(turn)) * wide; var light = Vector3.Normalize(new(MathF.Cos(turn) * .5f, 1, MathF.Sin(turn) * .5f)); var color = new Vector3(1.05f, 1.45f, .85f) * tone;
+        uint Put(Vector3 at, float open) => shape.Point(at, light, new(color * open, 1), Undergrowth.Spot); var mid = from + way * l * (whole ? .36f : .06f); uint a = Put(mid - side, .92f), b = Put(mid + side, .92f), tip = Put(from + way * l - new Vector3(0, .16f * l, 0), 1.12f);
+        shape.Face(a, b, tip); if (whole) shape.Face(Put(from, .74f), b, a);
     }
 
     private static readonly Look Culm = new("bamboo", new Wear(.45f, .2f, .22f) { Uneven = 1, Tint = new(.50f, .60f, .30f, .6f) }), Raw = new("bamboo", new Wear(.05f, 0) { Uneven = .5f, Tint = new(1.0f, .92f, .66f, .8f) }), Fresh = new("bamboo", new Wear(.1f, .1f) { Uneven = .5f, Tint = new(.34f, .52f, .16f, .4f) }), Post = new("cedar", new Wear(.6f, .5f, .25f) { Uneven = 1, Tint = new(.62f, .60f, .56f, .9f) });
