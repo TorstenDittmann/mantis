@@ -12,7 +12,7 @@ internal static class TenguRobe
 {
     public const int Layers = 3;
     private static readonly int[] Cloths = [5, 4, 3];
-    private static float Folds(float round, float t, int layer) => Sin(round * 9 + 2.6f * At(new Vector3(Cos(round) * 1.6f, t * 1.1f, Sin(round) * 1.6f + 3))) * .6f + Sin(round * 17 + 2.5f * At(new Vector3(Cos(round) * 2, t * 2, Sin(round) * 2 + 7 + layer * .10f))) * .4f;
+    private static float Folds(float round, float t, int layer) => Sin(round * 6 + 2.6f * At(new Vector3(Cos(round) * 1.6f, t * 1.1f, Sin(round) * 1.6f + 3))) * .75f + Sin(round * 11 + 2.5f * At(new Vector3(Cos(round) * 2, t * 2, Sin(round) * 2 + 7 + layer * .10f))) * .25f;
     /// <summary>Lay a net flat: how far it is from one column to the next and from one row to the next, in metres of the finished god. Moths have been at it here and there, most of all in what is old.</summary>
     private static void Flatten(Flesh flesh, int first, int columns, int rows, int layer)
     {
@@ -46,7 +46,7 @@ internal static class TenguRobe
 
     public static void Sew(Flesh flesh, Clay body, float fine)
     {
-        int Few(int n) => Math.Max(4, (int)(n / fine));
+        int Few(int n) => Math.Max(4, (int)(n / (1.7f * fine)));
         for (int layer = 0; layer < Layers; layer++)
         {
             int l = layer; float tone = (Cloths[l] + .5f) / 10, inside = .0125f * l;
@@ -54,21 +54,22 @@ internal static class TenguRobe
             float Top(float round) => Collar(round, l);
             Vector3 Upper(float u, float v)
             {
-                float round = u * Tau, top = Top(round), y = float.Lerp(top, B.Belt, v), h = (y - B.Belt) / (1.315f - B.Belt); var (sin, cos) = SinCos(round); float wide = float.Lerp(.140f, .206f, Smooth(0, .62f, h)) * (1 - .60f * Smooth(.74f, 1.12f, h)), deep = float.Lerp(.119f, .134f, Smooth(0, .5f, h)) * (1 - .32f * Smooth(.70f, 1.12f, h));
+                float round = u * Tau, top = Top(round), y = float.Lerp(top, B.Belt, v), h = (y - B.Belt) / (1.315f - B.Belt); var (sin, cos) = SinCos(round); float wide = float.Lerp(.138f, .200f, Smooth(0, .62f, h)) * (1 - .60f * Smooth(.74f, 1.12f, h)), deep = float.Lerp(.119f, .134f, Smooth(0, .5f, h)) * (1 - .32f * Smooth(.70f, 1.12f, h));
                 float fold = .0045f * Folds(round, v, l) * (1 - .6f * h) + .010f * Hill(v - .90f, .14f) * (1 + .6f * Sin(round * 17)); float z = .058f - .050f * Smooth(.2f, 1, h); float cross = cos > 0 ? .006f * Sign(sin) * Smooth(.4f, .1f, Abs(sin)) : 0; return new(sin * (wide - inside + fold), y, z - cos * (deep - inside + fold + cross));
             }
             int upper = flesh.Sheet(Few(72), Few(26), true, Upper, (u, v) => { var p = Upper(u, v); return body.At(p, .035f).Hold; }, (u, v) => new(tone, .45f + .55f * Smooth(0, .06f, v) * Smooth(1, .85f, v), Smooth(.10f, .0f, v) * .55f, 1), new(1.15f, .42f), true); Flatten(flesh, upper, Few(72), Few(26), l);
             // ---- Below it: a long skirt. What is older hangs lower.
-            float Length() => .800f + .014f * l;
+            // It ends in long rags, no two of them alike.
+            float Length(float round) { float n = round * 11 / Tau + .37f * l, at = n - Floor(n); return .735f + .012f * l + .115f * (1 - Abs(at * 2 - 1)) * (.35f + .65f * At(new Vector3(Floor(n) * 3.7f, l * 5.1f, 2)) * 1.4f); }
             Vector3 Lower(float u, float v)
             {
-                float round = u * Tau, t = v * Length(); var middle = new Vector3(0, B.Belt - t * B.HemPiece * 3, .058f); var o = B.Out(round, t); float r = 1 - inside * 2.2f + (.020f + .150f * v) * .55f * Folds(round, v, l); return middle + o * r;
+                float round = u * Tau, t = v * Length(round); var middle = new Vector3(0, B.Belt - t * B.HemPiece * 3, .058f); var o = B.Out(round, t); float r = 1 - inside * 2.2f + (.020f + .170f * v) * .62f * Folds(round, v, l); return middle + o * r;
             }
-            int lower = flesh.Sheet(Few(120), Few(30), true, Lower, (u, v) => v < .06f ? new(S.Pelvis, 1 - v / .06f * .5f, OnHem(u * Tau, 0).A, .5f * v / .06f) : OnHem(u * Tau, v * Length()), (u, v) => new(tone, .55f + .45f * Smooth(-.5f, .6f, Folds(u * Tau, v, l)), Smooth(.90f, 1, v), 1), new(1.75f, .86f), true); Flatten(flesh, lower, Few(120), Few(30), l);
+            int lower = flesh.Sheet(Few(120), Few(30), true, Lower, (u, v) => v < .06f ? new(S.Pelvis, 1 - v / .06f * .5f, OnHem(u * Tau, 0).A, .5f * v / .06f) : OnHem(u * Tau, v * Length(u * Tau)), (u, v) => new(tone, .55f + .45f * Smooth(-.5f, .6f, Folds(u * Tau, v, l)), Smooth(.90f, 1, v), 1), new(1.75f, .86f), true); Flatten(flesh, lower, Few(120), Few(30), l);
             // ---- Two sleeves that hang from the forearms like bags. Inside each lies the next, and it looks out by two fingers.
             for (int s = 0; s < 2; s++)
             {
-                int side = s; float cuff = .86f + .035f * l, bag = .205f - .006f * l; Vector3 a = B.Shoulder + new Vector3(-.050f, .010f, .004f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two, e = one / whole;
+                int side = s; float cuff = .86f + .035f * l, bag = .250f - .006f * l; Vector3 a = B.Shoulder + new Vector3(-.050f, .010f, .004f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two, e = one / whole;
                 (Vector3 At, float Fore) Axis(float v) { float d = v * whole; return d < one ? (Vector3.Lerp(a, b, d / one), 0) : (Vector3.Lerp(b, w, (d - one) / Vector3.Distance(b, w)), (d - one) / Vector3.Distance(b, w)); }
                 // As on Sarugami: the bag begins behind the elbow, and its folds run together at the elbow and at the wrist.
                 float Deep(float v) => bag * 1.12f * Smooth(e - .05f, e + .30f, v) * (1 - .12f * Smooth(.90f, 1, v));
