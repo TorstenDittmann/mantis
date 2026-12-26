@@ -62,7 +62,6 @@
     "hounds_nozuchi": { "source": "hounds/nozuchi.glsl" },
     "hounds_trout": { "source": "hounds/trout.glsl", "vertex": "hounds/trout.vert.glsl" },
     "hounds_macaque": { "source": "hounds/macaque.glsl" },
-    "hounds_macaque_coat": { "source": "hounds/macaque-coat.glsl" },
     "hounds_skin": { "source": "hounds/skin.glsl", "vertex": "hounds/skin.vert.glsl" },
     "hounds_fur": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["SHELL"] },
     "hounds_lock": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["LOCK"] },
