@@ -231,7 +231,7 @@ internal sealed class ColdWater : Hunt
             {
                 // Whoever has written the wrong name is not left with the sword alone. The book has three, and one crosses them out one after the other.
                 string crossed = w.Fact("water.crossed") + w.Fact("water.name") + ","; w.Facts["water.crossed"] = crossed; var next = Names.FirstOrDefault(x => !crossed.Contains(x.Id + ",")); if (next.Id != null) w.Facts["water.name"] = next.Id; w.Cue("paper", w.Hunter.Eyes, .8f);
-                w.Tell($"The paper stays empty. That is not her name. You cross it out and write another one below it: {next.Name}.", 300);
+                w.Tell($"The paper stays empty. You cross the name out and write another: {next.Name}.", 300);
             } } } else w.Bound = 0;
         if (Has(Interact) && Far(w.Hunter.Feet, g.Feet) < 4)
         {
