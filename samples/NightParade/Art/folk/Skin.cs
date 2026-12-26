@@ -70,7 +70,7 @@ sealed class Skin
     /// <summary>How far the skin stands out beyond what the clay shows, in metres.</summary>
     public float Height(Vector3 p)
     {
-        float h = 0; foreach (var l in _lines) if (Vector3.DistanceSquared(p, l.Center) < l.Radius * l.Radius) h += l.At(p);
+        if (Who.Is.Painted) return 0; float h = 0; foreach (var l in _lines) if (Vector3.DistanceSquared(p, l.Center) < l.Radius * l.Radius) h += l.At(p);
         var m = p * 1000; var r = Of(m); var bent = m + 1.2f * new Vector3(Noise(m * .31f), Noise(m * .31f + new Vector3(9)), Noise(m * .31f + new Vector3(17)));
         var pore = Cells(m * 1.08f); float soft = 1 - .85f * r.Lid; h -= .000105f * (.45f + .55f * Who.Is.Rough) * Exp(-pore.Near * pore.Near / .075f) * (.3f + .9f * pore.Id) * Math.Clamp(.35f + .9f * r.Nose + .7f * r.Cheek, 0, 1.3f) * (1 - r.Lips) * soft;
         // The net of thin lines that all skin has, and the crossing ones that sun adds.
@@ -91,6 +91,7 @@ sealed class Skin
     }
     public (Vector3 Color, float Rough) Look(Vector3 p, float height)
     {
+        if (Who.Is.Painted) return (Bold.Look(p * 1000), .78f);
         var m = p * 1000; var r = Of(m); float patch = Cloud(m * .045f + new Vector3(3), 4) - .5f, spot = Cloud(m * .16f + new Vector3(11), 3) - .5f, fine = Noise(m * 1.3f) - .5f;
         var who = Who.Is; var c = who.Tone * (1 + ((who.Bony > 0 ? .26f : .46f) * patch + .26f * spot) * (.35f + .65f * who.Spots) + .12f * fine);
         // Blood under thin skin, and a sun that she saw again only lately: pale, with old spots.
