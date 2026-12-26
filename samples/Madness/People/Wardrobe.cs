@@ -520,7 +520,7 @@ internal static class Wardrobe
     // Whether somebody was seen from near behind the page.
     private static bool _close;
     /// <summary>One man from near, for a chapter whose beats all begin with everybody some steps away. See <see cref="Place.Every"/>.</summary>
-    public static void Every(Scene scene, World world) { if (!_close && world.Beings.OfType<Person>().FirstOrDefault() is { } man && man.Dress(world) is var id && Here(id)) Cut(id, 1).CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(man.Feet), Vector4.One); }
+    public static void Every(Scene scene, World world, Vector3? at = null) { if (!_close && world.Beings.OfType<Person>().FirstOrDefault() is { } man && man.Dress(world) is var id && Here(id)) Cut(id, 1).CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(at ?? man.Feet), Vector4.One); }
 
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)

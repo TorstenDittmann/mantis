@@ -80,7 +80,7 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
         // The light of the other place comes into the hall as the wall opens.
         var past = scene.ClearColor; float share = Math.Clamp(open / 30, 0, 1); scene.ClearColor = clear; if (scene.Environment is { } bright) scene.Environment = bright with { Intensity = bright.Intensity * share }; if (share <= 0) scene.Environment = air;
         if (_part == Part.Open && _lit) { var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var from = sight.Eye + right * .24f - Vector3.UnitY * .22f + sight.Forward * .12f; var way = Vector3.Normalize(sight.Forward * 9 - right * .24f + Vector3.UnitY * .22f); sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .80f, .56f) * 520, 55, way, .01f, .34f, shadows: true) with { Scatter = .6f }); sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .80f, .56f) * 60, 22, way, .08f, .95f) with { Scatter = .15f }); }
-        foreach (var being in _others) if (_part == Part.Open) being.Draw(scene, world, sight); _way.Show(scene, sight, past, _spot, _normal, open, Cut);
+        /* Whoever stands beside him is seen by the eye over there too, in a picture with fewer lights. */ if (rehearsed) Wardrobe.Every(scene, world, _way.Over(sight.Eye + sight.Forward * 3)); foreach (var being in _others) if (_part == Part.Open) being.Draw(scene, world, sight); _way.Show(scene, sight, past, _spot, _normal, open, Cut);
     }
     private const float Cut = .55f;
     // The first moments inside still show the picture that came through the wall, which has no glow and no smoothing yet.
