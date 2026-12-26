@@ -52,7 +52,7 @@ internal static class OwnAlcove
 
     // ---------------------------------------------------------------- what stands in it
 
-    private static Vector3 Spot(int i) => new(Left + .17f + i * .145f, Low, -Z - (i % 2 == 0 ? .20f : .36f));
+    private static Vector3 Spot(int i) => new(Left + .17f + i * .132f, Low, -Z - (i % 2 == 0 ? .20f : .36f));
     // A little larger than in a hand, so that one knows them from the hearth.
     private const float Large = 1.45f; public static readonly Vector3 Flame = new(Left + .12f, Low + .062f, -Z - .42f);
     /// <summary>A dish of oil with a wick, in the corner of the shelf. Somebody lights it when it gets dark.</summary>
@@ -83,13 +83,15 @@ internal static class OwnAlcove
             m.Stone(Looks.Loam, new(0, .012f, 0), new(.055f, .030f, .050f), 1, .6f, null, 14); Vector3 Quill(float t) => new(.030f * t * t, .015f + .20f * t, 0); m.Tube(Looks.Clean, [Quill(0), Quill(.3f), Quill(.6f), Quill(1)], t => .0019f - .0014f * t, null, 6);
             foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 74; i++) { float t = .16f + .84f * i / 74f, l = .026f * Pow(Sin(PI * Pow(t, .8f)), .6f) * (s < 0 ? .7f : 1) + .003f; if (i is 40 or 41 && s > 0) continue; var p = Quill(t); m.Stalk(Looks.Dark, p, p + new Vector3(.012f * s * l / .026f, l * .75f, s * l), .0016f, new(1, 1, 1.3f), new(0, .001f, 0)); }
         })),
+        // One of the nineteen bowls from the hall of roots, for whoever filled the grave there.
+        ("roots", Thing("bowl", m => Bowl(m, Looks.Bowl, .042f, .036f, new(.72f, .60f, .48f)))),
         ("lord", Thing("guard", m => { m.Turned(Looks.Steel, new(0, .005f, 0), [new(.010f, -.003f), new(.036f, -.003f), new(.039f, 0), new(.036f, .003f), new(.010f, .003f), new(.010f, -.003f)], new(.5f, .52f, .55f), 36); for (int i = 0; i < 5; i++) { float a = i * Tau / 5; m.Turned(Looks.Dark, new(Cos(a) * .024f, .0083f, Sin(a) * .024f), [new(0, .0004f), new(.0055f, .0003f), new(.006f, 0)], null, 10); } })),
     ];
     private static readonly House Rolled = Thing("rolled", m => { m.Tube(Looks.Sheet, [new(0, .018f, -.055f), new(0, .018f, .055f)], _ => .0165f, new(.92f, .84f, .68f), 20, null, 0, true); m.Tube(Looks.Black, [new(0, .018f, -.070f), new(0, .018f, .070f)], _ => .007f, null, 12, null, 0, true); m.Lash(Looks.Brush, new(0, .018f, 0), Vector3.UnitZ, .017f, .0016f, 5, false); }),
         Gone = Thing("gone", m => m.Sheet(Looks.Dark, (u, v) => { float a = u * Tau, r = v * (.044f + .006f * Sin(a * 3)); return new(Cos(a) * r, .0010f, Sin(a) * r * .8f); }, 30, 2, Vector3.UnitY, (u, v) => new(u, v)));
     public static House[] Pieces => [.. Shut, Post, Found, Dust, Dish, Lick, Rolled, Gone, .. Kept.Select(k => k.Thing)];
     /// <summary>The next thing that lies before the door, or none: only from those one has let go in peace, and one in each night.</summary>
-    public static string? Next(ProjectGame w) => Kept.Select(k => k.Hunt).FirstOrDefault(h => w.Fact("hunt." + h) == "settled" && w.Fact("own.has." + h) == "");
+    public static string? Next(ProjectGame w) => Kept.Select(k => k.Hunt).FirstOrDefault(h => w.Fact("hunt." + h) == "settled" && (h != "roots" || w.Fact("roots.grave") == "closed") && w.Fact("own.has." + h) == "");
     public static void Lies(Canvas canvas, string hunt, Matrix4x4 at) => Kept.FirstOrDefault(k => k.Hunt == hunt).Thing?.Draw(canvas, Matrix4x4.CreateScale(Large) * at, RenderPass.Color);
     public static void Draw(Canvas canvas, ProjectGame w, Matrix4x4 here)
     {

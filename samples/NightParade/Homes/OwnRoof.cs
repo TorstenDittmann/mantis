@@ -77,6 +77,9 @@ internal static class OwnRoof
     /// <summary>The sky in the reed, as one sees it from the mat, round its own middle.</summary>
     public static readonly House[] Gaps = [.. Enumerable.Range(0, 3).Select(i => new House("own-gap-" + i, (m, _, _) => { var up = Reed.Up_(1); var along = Vector3.Normalize(Vector3.Cross(Vector3.UnitX, up)); foreach (var (x, y, r) in ((float, float, float)[])[(0, 0, .55f), (.24f, .10f, .16f), (-.20f, -.17f, .20f)]) m.Sheet(Sky, (u, v) => { float a = u * Tau, q = v * Holes[i].R * r * (1 + .28f * Maker.Wave(Cos(a) * 2.5f + x * 9, Sin(a) * 2.5f + i * 3, 2520)); return Vector3.UnitX * (x + Cos(a) * q) + along * (y + Sin(a) * q); }, 40, 3, -up, (u, v) => new(u, v), (_, v) => new(Vector3.One, 1)); }, .5f) { Throws = false, Layers = 1 << 5 })];
 
+    /// <summary>Reed that hangs out from under the bark of the ridge. Only whoever climbs up there sees it.</summary>
+    public static readonly House Skirt = new("own-skirt", (m, _, _) => { var up = Reed.Up_(1); var down = Vector3.Normalize(On(0, .5f, -PI / 2) - On(0, 0, 0)); for (int k = 0; k < 1500; k++) { float x = (Dice(k + 60000) * 2 - 1) * (Reed.Top + .10f); var p = new Vector3(x, Reed.Ridge - .27f + .05f * Dice(k + 62000), .60f + .05f * Dice(k + 64000)); m.Stalk(Looks.Straw, p, p + Vector3.Normalize(down + up * (.10f * Dice(k + 66000)) + new Vector3(.22f * (Dice(k + 68000) - .5f), 0, 0)) * (.17f + .15f * Dice(k + 70000)), .0048f, new Vector3(1.0f, .80f, .52f) * (.45f + .55f * Dice(k + 72000)), up * -.015f); } }, 3) { Throws = false };
+
     // ---------------------------------------------------------------- the ladder, and straw
 
     /// <summary>Where the ladder of the carpenter stands: its foot, and where it meets the eave.</summary>

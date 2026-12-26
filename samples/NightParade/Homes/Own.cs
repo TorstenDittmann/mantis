@@ -20,7 +20,7 @@ internal static class Own
     public const int Price = 30;
     private static readonly Vector2 Block = new(-3.62f, Z + .62f); private static readonly Vector3 Bed = new(-X + .40f, F + .5f, .98f), StepAt = new(.34f, .24f, Z + Out + .24f);
 
-    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1; public Vector3 From, Stood; public bool Down; public float Tilt = float.NaN; }
+    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1, Mends; public Vector3 From, Stood; public bool Down; public float Tilt = float.NaN; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
@@ -60,6 +60,9 @@ internal static class Own
     public static void Step(ProjectGame w)
     {
         var h = w.Hunter; float far = Far(h.Feet, Home.At); var n = Of(w); if (!float.IsNaN(n.Tilt) && w.Tick < 40) h.Pitch = h.PitchBefore = n.Tilt;
+        // Whoever has slept a whole night under a tight roof gets up once more in a fight, and only once.
+        if (w.Fact("own.rested") != "" && w.Rival != null && h.Health is > 0 and < 38 && h.Act != Act.Down) { w.Facts.Remove("own.rested"); n.Mends = 170; w.Cue("breath-let", h.Eyes, .8f); w.Tell("You have slept a whole night.", 220); }
+        if (n.Mends > 0) { n.Mends--; if (h.Act != Act.Down && h.Health > 0) h.Health = MathF.Min(100, h.Health + .2f); }
         if (w.Fact("own.straw") == "paid" && far > 120) w.Facts["own.straw"] = "there"; if (far > 160) return;
         Climb(w, n); Sleeps(w, n); n.Since = Math.Min(n.Since + (n.Up < 0 ? 1 : 0), 9999);
         // One blow of the sword for each log, as one would cut a neck: that is what a hunter can do.
@@ -70,6 +73,9 @@ internal static class Own
     }
     /// <summary>How many ticks lie between two drops, or zero. The last place always drips: it is in the nature of roofs, says the carpenter.</summary>
     private static int Drops(ProjectGame w, int i) { bool rain = Skies.Air.Over(w, Home.At).Rain > .1f; return Roof(w) >= i * 4 + 2 ? i == 0 && rain ? 260 : 0 : rain ? 34 + 9 * i : 150 + 41 * i; }
+    /// <summary>How hard it rains over the hut, from 0 to 1: every afternoon the cloud of the mountain comes down as far as here. Not on the last evening.</summary>
+    public static float Rains(ProjectGame w, Vector3 at) => !Yours(w) || w.Fact("hermit.last") != "" || Tale.Eve.Called(w) || Far(at, Home.At) > 170 ? 0 : Smooth(170, 70, Far(at, Home.At)) * Smooth(15.4f, 16.0f, w.Hour) * Smooth(18.6f, 17.9f, w.Hour);
+    private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     private static int Falls(int i) => (int)(60 * MathF.Sqrt(2 * (OwnRoof.Beneath(i).Y - F) / 9.8f)); private static Vector3 Lands(int i) => OwnRoof.Beneath(i) with { Y = i == 2 ? F + .05f : F + .06f };
 
     // ---------------------------------------------------------------- sleep
@@ -163,21 +169,22 @@ internal static class Own
         Slip = new("own-offer", (m, fine, _) =>
         {
             // Three bundles lean against a stake, and on the stake hangs a board: straw, thirty mon.
-            m.Log(Looks.Cedar, new(0, -.2f, 0), new(.01f, 1.30f, 0), .035f, .030f, default, new(.8f, .74f, .66f), .05f, 9); m.Timber(Looks.Hinoki, new(0, .84f, .045f), new(0, 1.24f, .045f), .20f, .020f, Vector3.UnitX, new(1.05f, .95f, .80f), .002f); Brushed.Write(m, "三十文", new(0, 1.165f, .057f), new(.095f, 0, 0), new(0, -.105f, 0), .13f); m.Lash(Looks.Rope, new(0, 1.18f, .02f), Vector3.UnitY, .040f, .005f, 3);
+            m.Log(Looks.Cedar, new(0, -.2f, 0), new(.01f, 1.84f, 0), .035f, .030f, default, new(.8f, .74f, .66f), .05f, 9); m.Timber(Looks.Hinoki, new(0, 1.36f, .045f), new(0, 1.80f, .045f), .22f, .020f, Vector3.UnitX, new(1.05f, .95f, .80f), .002f); Brushed.Write(m, "三十文", new(0, 1.72f, .057f), new(.105f, 0, 0), new(0, -.118f, 0), .145f); m.Lash(Looks.Rope, new(0, 1.74f, .02f), Vector3.UnitY, .040f, .005f, 3);
             _ = fine;
         }, 1.2f);
-    public static House[] Pieces => [.. OwnRoof.Pits, .. OwnRoof.Rots, .. OwnRoof.Stuffed, .. OwnRoof.Beaten, .. OwnRoof.Held, .. OwnRoof.Gaps, OwnRoof.Leans, .. OwnRoof.Lies, OwnRoof.Bundle, OwnRoof.Mallet, .. OwnAlcove.Pieces, Stump, Whole, Half, Laid, Coals, Drop, Bowls, Slip];
+    public static House[] Pieces => [.. OwnRoof.Pits, .. OwnRoof.Rots, .. OwnRoof.Stuffed, .. OwnRoof.Beaten, .. OwnRoof.Held, .. OwnRoof.Gaps, OwnRoof.Skirt, OwnRoof.Leans, .. OwnRoof.Lies, OwnRoof.Bundle, OwnRoof.Mallet, .. OwnAlcove.Pieces, Stump, Whole, Half, Laid, Coals, Drop, Bowls, Slip];
     private static ParticleEmitter[]? _fire, _smoke, _sparks;
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (w.Fact("own.straw") == "" && Vector3.Distance(canvas.Eye, Offered.Value) < 70) { var way = Tale.Wake.Across; var at = Matrix4x4.CreateRotationY(MathF.Atan2(way.X, way.Z)) * Matrix4x4.CreateTranslation(Ground.On(Offered.Value)); Slip.Draw(canvas, at); foreach (var (x, lean, k) in ((float, float, int)[])[(-.36f, 1.30f, 0), (-.68f, 1.24f, 1), (.38f, 1.27f, 2)]) OwnRoof.Bundle.Draw(canvas, Matrix4x4.CreateTranslation(-.62f, -.125f, 0) * Matrix4x4.CreateRotationZ(-lean) * Matrix4x4.CreateRotationY(k * .3f) * Matrix4x4.CreateTranslation(x, 0, .02f) * at, copy: k); }
+        if (w.Fact("own.straw") == "" && Vector3.Distance(canvas.Eye, Offered.Value) < 70) { var way = Tale.Wake.On(15.2f, 1.6f) - Offered.Value; var at = Matrix4x4.CreateRotationY(MathF.Atan2(way.X, way.Z)) * Matrix4x4.CreateTranslation(Ground.On(Offered.Value)); Slip.Draw(canvas, at); foreach (var (x, lean, k) in ((float, float, int)[])[(-.44f, 1.32f, 0), (.46f, 1.30f, 1), (.16f, 1.36f, 2)]) OwnRoof.Bundle.Draw(canvas, Matrix4x4.CreateTranslation(.62f, -.125f, 0) * Matrix4x4.CreateRotationZ(lean) * Matrix4x4.CreateRotationY(k == 0 ? 0 : k == 1 ? PI : PI / 2 + .3f) * Matrix4x4.CreateTranslation(x, 0, k == 2 ? -.42f : -.06f) * at, copy: k); }
         if (!Mountain.Hermit.Stands(canvas)) return; var here = Home.Place; float far = Vector3.Distance(canvas.Eye, here.Translation), t = w.Tick - 1 + canvas.Turns; if (far > 170) return; var n = Of(w); int roof = Roof(w), alcove = Alcove(w), wood = Wood(w); string hearth = w.Fact("own.hearth");
         bool day = w.Hour is > 5.4f and < 18.6f; float light = day ? 1 : .02f;
+        if (far < 24) OwnRoof.Skirt.Draw(canvas, here, RenderPass.Color);
         for (int i = 0; i < 3; i++)
         {
             int done = Math.Clamp(roof - i * 4, 0, 4); var at = Matrix4x4.CreateTranslation(OwnRoof.Middle(i)) * here; if (done < 2) OwnRoof.Pits[i].Draw(canvas, at, RenderPass.Color); if (done == 0) OwnRoof.Rots[i].Draw(canvas, at, RenderPass.Color); if (done >= 2) (done == 2 ? OwnRoof.Stuffed : done == 3 ? OwnRoof.Beaten : OwnRoof.Held)[i].Draw(canvas, at, RenderPass.Color);
-            if (done >= 2 || far > 16) continue; var gap = OwnRoof.Beneath(i); OwnRoof.Gaps[i].Draw(canvas, Matrix4x4.CreateTranslation(gap) * here, RenderPass.Color, light: Homestead.Glow(canvas) * (day ? 2.2f : .10f));
+            if (done >= 2 || far > 16) continue; var gap = OwnRoof.Beneath(i); OwnRoof.Gaps[i].Draw(canvas, Matrix4x4.CreateTranslation(gap) * here, RenderPass.Color, light: Homestead.Glow(canvas) * (day ? .11f : .015f));
             if (i < 2 && day) canvas.Lights.Add(LocalLight.Spot(On(gap), new Vector3(.80f, .92f, 1.05f) * 9, 5.5f, Vector3.Normalize(new Vector3(.05f, -1, .10f)), .07f, .16f) with { Scatter = 1.2f });
         }
         if (far < 14) for (int i = 0; i < 3; i++) if (Drops(w, i) is > 0 and var each) { float s = (t + i * 37) % each / 60, top = OwnRoof.Beneath(i).Y, y = top - 4.9f * s * s; if (y > Lands(i).Y) Drop.Draw(canvas, Matrix4x4.CreateTranslation(OwnRoof.Beneath(i) with { Y = y }) * here, RenderPass.Color, true); }
@@ -187,7 +194,7 @@ internal static class Own
         {
             OwnRoof.Leans.Draw(canvas, here); if (roof > 0 || n.Up >= 0) OwnRoof.Lies[Hole(w)].Draw(canvas, here, RenderPass.Color);
             int left = 6 - (roof + 2) / 4 * 2; for (int i = 0; i < left; i++) { float x = OwnRoof.LadderX + (i < 3 ? .40f + .27f * i : i < 5 ? .53f + .27f * (i - 3) : .66f), z = Z + Out + .74f + .05f * Dice(i + 1120); float y = Low(x, z) + (i < 3 ? 0 : i < 5 ? .22f : .44f); OwnRoof.Bundle.Draw(canvas, Matrix4x4.CreateRotationY(PI / 2 + .16f * (Dice(i + 1100) - .5f) + (i % 2) * PI) * Matrix4x4.CreateTranslation(x, y, z) * here, copy: 10 + i); }
-            if (n.Up >= 2) { var p = OwnRoof.Middle(Hole(w)); OwnRoof.Mallet.Draw(canvas, Matrix4x4.CreateRotationX(.80f) * Matrix4x4.CreateTranslation(p + new Vector3(.66f, -.34f, .52f)) * here, RenderPass.Color); }
+            if (n.Up >= 2) { var p = OwnRoof.Middle(Hole(w)); OwnRoof.Mallet.Draw(canvas, Matrix4x4.CreateRotationX(.80f) * Matrix4x4.CreateTranslation(p + new Vector3(.86f, -.60f, .66f)) * here, RenderPass.Color); }
         }
         if (far > 45) { Smokes(canvas, w, far); return; }
         // The block and the wood.
@@ -210,7 +217,7 @@ internal static class Own
     private static void Smokes(Canvas canvas, ProjectGame w, float far)
     {
         if (!Burns(w)) return; var n = Of(w); float grown = Math.Clamp((w.Tick - n.Blown) / 200f, .15f, 1); var reed = Mountain.Hermit.Reed; if (n.Blown < 0) grown = 1;
-        foreach (var (one, i) in (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.60f, .46f).Layers[0].Effect, 63 + (uint)s, Home.On(s * (reed.Top + .1f), reed.Gable + .55f, 0), 0))]).Select((e, i) => (e, i))) { _ = i; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
+        foreach (var (one, i) in (_smoke ??= [.. new[] { -1, 1 }.Select(s => new ParticleEmitter(EffectLibrary.Smoke(.42f, .30f).Layers[0].Effect with { Capacity = 160, Rate = 22, Lifetime = new(5, 8), Opacity = new(0, .25f, .14f, 0), Gravity = new(.10f, .42f, .05f), Spread = .5f }, 63 + (uint)s, Home.On(s * (reed.Top + .1f), reed.Gable + .55f, 0), n.Blown < 0 ? canvas.Time - 12 : canvas.Time))]).Select((e, i) => (e, i))) { _ = i; one.Advance(canvas.Time); one.Draw(canvas.Scene); }
         if (far > 24) return; var at = On(Fire + new Vector3(0, .02f, 0)); foreach (var fire in _fire ??= [new(EffectLibrary.Flames(.15f), 65, at, 0), new(EffectLibrary.Embers(.15f), 67, at + new Vector3(0, .04f, 0), 0)]) { fire.Advance(canvas.Time); fire.Draw(canvas.Scene); }
         float time = canvas.Time, flicker = 1 + .16f * (MathF.Sin(time * 9.1f) * .5f + MathF.Sin(time * 23.7f) * .3f + MathF.Sin(time * 3.3f) * .4f); canvas.Lights.Add(LocalLight.Point(On(Fire + new Vector3(.02f, .24f, .02f)), new Vector3(1, .50f, .20f) * (.66f * flicker * grown), 8, far < 9) with { Scatter = .3f, Falloff = 1.3f });
     }
