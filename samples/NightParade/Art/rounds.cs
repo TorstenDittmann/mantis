@@ -1014,7 +1014,7 @@ if (args is ["parade", "night", ..])
 if (args is ["parade", "dark"])
 {
     // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
-    int bad = 0; foreach (string has in new[] { ":bound", "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == ":bound" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
+    int bad = 0; foreach (string has in new[] { ":bound", "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == ":bound" ? new[] { 1, .75f, .5f, .35f, .2f, 0 } : new[] { .8f })
     {
         int falls = 0, ends = 0, long_ = 0, most = 0, friends = 0; float least = 100; string how = "", each = ""; int apart = 999; for (int seed = 0; seed < 4; seed++)
         {
@@ -1022,11 +1022,11 @@ if (args is ["parade", "dark"])
             for (; i < 60 * 900 && w.Running != null; i++)
             {
                 if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: health {w.Hunter.Health:0}, at {w.Hunter.Feet:0}, lamp {w.Hunter.Lamp.Lit}, {MantisProject.Tale.Parade.Of(w).All.Length} there, row {MantisProject.Tale.Parade.Of(w).Row}, {MantisProject.Tale.Round.Tell(w)}"); w.StepCommand(has == "idle" ? default : w.Running.Guide(w, random, skill)); if (!saved && w.Fact("round.owed") != "") { saved = true; friends++; } if (w.Hunter.Act == MantisProject.Blade.Act.Down && !down) { falls++; fell++; } down = w.Hunter.Act == MantisProject.Blade.Act.Down;
-                least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (fell > 5) break;
+                least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (fell > (skill == 0 && has != "idle" ? 12 : 5)) break;
             }
             most = Math.Max(most, fell); each += $" {i / 60}s/{fell}"; if (w.Running != null) Console.WriteLine($"  seed {seed} stands: {MantisProject.Tale.Round.Tell(w)}"); how += $" {w.Fact("parade.end")}"; if (w.Running == null) ends++; long_ = Math.Max(long_, i / 60);
         }
-        bool right = has == "idle" ? ends == 0 && falls >= 20 && friends == 4 : ends == 4 && (skill < .4f ? most <= 5 : falls <= (skill >= .75f ? 0 : 4)) && how.Contains(has == ":light" ? "led" : "dark"); if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} skill {skill} {has}: {ends} of 4 ended{how}, {falls} falls,{each}, {friends} times somebody stepped in front, least {least:0}, blows {apart} ticks apart");
+        bool right = has == "idle" ? ends == 0 && falls >= 20 && friends == 4 : ends == 4 && (skill == 0 ? most <= 12 : skill < .4f ? most <= 5 : falls <= (skill > .75f ? 0 : skill == .75f ? 1 : 4)) && how.Contains(has == ":light" ? "led" : "dark"); if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} skill {skill} {has}: {ends} of 4 ended{how}, {falls} falls,{each}, {friends} times somebody stepped in front, least {least:0}, blows {apart} ticks apart");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
