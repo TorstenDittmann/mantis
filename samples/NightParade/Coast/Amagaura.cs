@@ -21,7 +21,9 @@ internal static class Amagaura
     private const float Draught = .17f;
     private static readonly House Moored = new("coast-boat", (m, fine, _) => Boat.Build(m, fine, Draught + .10f), 3.6f) { Plain = 40 };
 
-    private static readonly LiveReflection Mirror = Still(LiveReflection.Floor(new(-190, Isle.Sea, 720), new(160, .30f, 165), 12, 1024));
+    // One mirror for each hand's width that the sea falls.
+    private static readonly LiveReflection?[] Mirrors = new LiveReflection?[14];
+    private static LiveReflection Mirror(float hour) { int k = (int)MathF.Round(Tides.Ebb(hour) * (Mirrors.Length - 1)); return Mirrors[k] ??= Still(LiveReflection.Floor(new(-190, Isle.Sea - Tides.Most * k / (Mirrors.Length - 1), 720), new(160, .30f, 165), 12, 1024)); }
     private static LiveReflection Still(LiveReflection one) { one.Layers = Shades.Mirrored & ~Shades.Around; one.LodError = 7; return one; }
 
     public static void Solids(Plan plan)
@@ -59,10 +61,10 @@ internal static class Amagaura
         // Whoever sits by these lamps does not see as far into the dark as somebody who has stood in it for an hour.
         if (canvas.Scene.HdrExposure is > Used and var stops) { float dusk = MathF.Max(Easing.Smooth((hour - 17.6f) / .5f), Easing.Smooth((5.6f - hour) / .5f)), near = 1 - Easing.Smooth((away - 45) / 60); canvas.Scene.HdrExposure = float.Lerp(stops, Used, .85f * dusk * near); }
         // The water lies so still that it shows the hills on the other shore.
-        if (Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 40) canvas.Scene.LiveReflections.Add(Mirror);
+        if (Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 40) canvas.Scene.LiveReflections.Add(Mirror(hour));
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
-        Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
+        Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave - Tides.Most * Tides.Ebb(hour) }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
         Beach(canvas, game, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
     }
 

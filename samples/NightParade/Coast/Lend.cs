@@ -250,7 +250,7 @@ internal sealed class Lend : Hunt
         {
             for (int i = 0; i < Rowers.Length; i++)
             {
-                var r = Rowers[i]; float come = Easing.Smooth(Math.Clamp((n.Lights + canvas.Blend - 90 * i) / 900f, 0, 1)); if (come <= 0) continue; var goal = skiff.To(new(r.X, 0, r.Z)); var from = Amagaura.On(-3 + 2.2f * i, 0, 3); var at = Vector3.Lerp(from, goal, come) with { Y = Isle.Sea - .15f + .03f * MathF.Sin(t * 1.1f + i) }; var way = Unit(Flat(goal - from)); var hull = Matrix4x4.CreateRotationZ(.04f * MathF.Sin(t * .8f + i)) * Matrix4x4.CreateRotationY(MathF.Atan2(way.X, way.Z)) * Matrix4x4.CreateTranslation(at);
+                var r = Rowers[i]; float come = Easing.Smooth(Math.Clamp((n.Lights + canvas.Blend - 90 * i) / 900f, 0, 1)); if (come <= 0) continue; var goal = skiff.To(new(r.X, 0, r.Z)); var from = Amagaura.On(-3 + 2.2f * i, 0, 3); var at = Vector3.Lerp(from, goal, come) with { Y = Tides.Level(w) - .15f + .03f * MathF.Sin(t * 1.1f + i) }; var way = Unit(Flat(goal - from)); var hull = Matrix4x4.CreateRotationZ(.04f * MathF.Sin(t * .8f + i)) * Matrix4x4.CreateRotationY(MathF.Atan2(way.X, way.Z)) * Matrix4x4.CreateTranslation(at);
                 Skiff.Shell.Draw(canvas, hull, moves: true, copy: 3 + i); People.Draw(canvas, new(r.Id, Vector3.Transform(new(0, .36f, -.4f), hull), way, Look: skiff.To(new(0, .9f, 1)), Sits: true)); var lamp = Vector3.Transform(new(.1f, 1.15f, 2.1f), hull); Shed.Paper.Draw(canvas, Matrix4x4.CreateTranslation(lamp), RenderPass.Color, light: Homestead.Glow(canvas)); canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .56f, .24f) * .26f, 8, false) with { Scatter = .25f, Falloff = 1.4f });
             }
         }

@@ -180,7 +180,7 @@ internal sealed class Knocks
     /// <param name="boat">Where the boat is in this picture.</param>
     public void Draw(Canvas canvas, ProjectGame w, Matrix4x4 boat, Matrix4x4 pier)
     {
-        if (Hangs(w)) Pier.Fresh.Draw(canvas, pier); Yokai.Drowned.Of(w).Draw(canvas, this, boat); if (Now != Part.Pours) return; var falls = new List<Instance>(); float now = Since + canvas.Blend - 1;
+        if (Hangs(w)) Pier.Fresh.Draw(canvas, pier); Yokai.Drowned.Of(w).Draw(canvas, this, boat, Tides.Level(w)); if (Now != Part.Pours) return; var falls = new List<Instance>(); float now = Since + canvas.Blend - 1;
         for (int i = 0; i < Most; i++)
         {
             if (!Works(i, Since)) continue; var (side, z, late) = Seat(i); float t = (now + Cycle * 9 - late) % Cycle / Cycle, y = .88f, x = .52f; var to = On(i, canvas) * boat; if (!Bare(i)) (With == "open" ? Pier.Open : Pier.Whole).Draw(canvas, Held(i, now) * to, moves: true, copy: i, light: .42f); else (x, y) = (.62f, .74f);

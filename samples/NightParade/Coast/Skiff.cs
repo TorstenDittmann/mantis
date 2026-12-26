@@ -31,21 +31,21 @@ internal sealed class Skiff
 
     // ---------------------------------------------------------------- how it floats
 
-    private RigidWorld? _world; private Buoyancy? _float; private int _body; private FloodedHull? _hull; private Vector3 _was; private Quaternion _turned = Quaternion.Identity;
+    private RigidWorld? _world; private Buoyancy? _float; private Water? _sea; private int _body; private FloodedHull? _hull; private Vector3 _was; private Quaternion _turned = Quaternion.Identity;
     public FloodedHull? Hull => _hull;
     internal static ConvexHull Space(float inward, float low, float high)
     {
         var all = new List<Vector3>(); foreach (float t in (float[])[.03f, .16f, .32f, .48f, .62f, .75f, .88f, .97f]) foreach (int s in (int[])[-1, 1]) for (int k = 0; k <= 2; k++) { var p = Boat.Line(t, k); all.Add(new(s * MathF.Max(.02f, p.X - inward), k == 2 ? MathF.Min(p.Y, high) : p.Y + low, (Boat.Half - inward) * (2 * t - 1))); }
         return ConvexHull.FromPoints([.. all]);
     }
-    private void Launch()
+    private void Launch(ProjectGame w)
     {
         var hull = Space(0, 0, .70f); var world = new RigidWorld { AngularDamping = .5f, LinearDamping = .08f }; _body = world.Add(RigidMotion.Dynamic, [RigidShape.Convex(hull, density: Weighs / hull.Volume)], Lies, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Heads), .2f);
         // What it can knock against: the piles of the pier, and the other boat.
         void Stands(Vector3 at, Vector3 half) => world.Add(RigidMotion.Static, [RigidShape.Box(half)], at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, Amagaura.Turn));
         Stands(Amagaura.On(0, -1.1f, -Pier.Head / 2 - .1f), new(Pier.Wide - .1f, 1.0f, Pier.Head / 2)); Stands(Amagaura.On(Pier.Moored.X, -1, Pier.Moored.Z), new(.85f, .9f, 3.3f));
         var rim = new List<HullOpening>(); foreach (int s in (int[])[-1, 1]) foreach (float t in (float[])[.16f, .30f, .44f, .58f, .70f]) { var p = Boat.Line(t, 2); rim.Add(new(new(s * p.X, p.Y + .10f, Boat.Half * (2 * t - 1)), .031f)); }
-        _float = new(world, new Water(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f))); _hull = _float.AddHull(_body, [Space(.035f, .05f, .62f)], [.. rim]); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
+        _float = new(world, _sea = new Water(Tides.Level(w), new WaterWaves(new(.5f, 1), 9, .035f))); _hull = _float.AddHull(_body, [Space(.035f, .05f, .62f)], [.. rim]); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
     }
 
     public Vector3 To(Vector3 p) { var b = _world![_body]; return b.Position + Vector3.Transform(p, b.Orientation); }
@@ -79,7 +79,7 @@ internal sealed class Skiff
     /// <summary>At once at the end of the rope, with the hunter in it and with so much water.</summary>
     internal void Cast(ProjectGame w, float water)
     {
-        Reset(); w.Facts["coast.boat"] = w.Facts["coast.lent"] = "1"; w.Facts.Remove("coast.sunk"); w.Hunter.Hook.Reset(); w.Hunter.Place(Landing, Flat(Amagaura.On(0, 0, 9) - Landing)); Launch(); _w = w; Tied = false; Thrown = 0;
+        Reset(); w.Facts["coast.boat"] = w.Facts["coast.lent"] = "1"; w.Facts.Remove("coast.sunk"); w.Hunter.Hook.Reset(); w.Hunter.Place(Landing, Flat(Amagaura.On(0, 0, 9) - Landing)); Launch(w); _w = w; Tied = false; Thrown = 0;
         _world!.SetPose(_body, Amagaura.On(1.2f, -Pier.High - .16f, 19.5f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, Amagaura.Turn + MathF.PI + .25f)); if (water > 0) _hull!.Pour(0, _hull.Capacity * water); (_was, _turned) = (_world[_body].Position, _world[_body].Orientation); Board(w); _steps = 0; w.Hunter.Feet = w.Hunter.FeetBefore = Stands; w.Hunter.Yaw = w.Hunter.YawBefore = Heading + Math.PI;
     }
     /// <summary>The boat is at the pier again, and the hunter stands on it.</summary>
@@ -93,7 +93,7 @@ internal sealed class Skiff
     public void Tick(ProjectGame w)
     {
         _w = w; Morning(w); Knocks.Of(w).Tick(w, this); Yokai.Drowned.Of(w).Tick(Knocks.Of(w)); var h = w.Hunter; if (!Lent(w) || w.Chapter != Chapter.Free || Far(h.Feet, Post) > 130) { if (_world != null) Leave(w); return; }
-        if (_world == null) { Launch(); Staged(w); }
+        if (_world == null) { Launch(w); Staged(w); }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); float heads = Heading; var ring = To(Ring);
         if (Aboard) world.ApplyForce(_body, new(0, -Hunter * G, 0), Stands);
         // The tide: slowly out, and a little to the side. Two lines hold it at the pier, and later only the long one does.
@@ -111,13 +111,13 @@ internal sealed class Skiff
             if (far > Rope) world.ApplyForce(_body, Scale(Unit(away), -MathF.Min(.9f, (far - Rope) * 1.1f) - .5f * MathF.Max(0, Dot(flat, Unit(away)))), ring);
             if (_pulls > 0) { float u = 1 - Pulling, how = MathF.Max(0, (float)Math.Sin(u * Math.PI)); world.ApplyForce(_body, Scale(Unit(away), -.95f * how), ring); if (--_pulls == 0 && far < Close) Tie(w); }
         }
-        _float!.Step(); world.Step();
+        Tides.Lift(_sea!, world, _body, w, false); _float!.Step(); world.Step();
         if (_bails > 0) { _bails--; if (_bails == Bails / 2) { _hull!.Pour(0, Knocks.Of(w).Fight != null ? -.040f : -.026f); Thrown++; w.Cue("splash", To(new(1.1f, .5f, _at.Z)), .45f); } }
         if (!Busy && _shows != "" && w.Since > 30) { if (_shows == "pull") Pull(w); else if (_shows == "bail") Bail(w); else w.Hunter.Hook.Shown(_shows); }
         Listens(w, b.AngularVelocity); if (!Aboard) return;
         // Whoever stands in it turns with it.
         h.Yaw += Math.IEEERemainder(Heading - heads, 2 * Math.PI); float wet = _hull!.LevelIn(0) - Stands.Y; if (Full > .01f && wet > 0) h.Wade(wet);
-        if (Full > .93f || To(new(0, .62f, 0)).Y < Isle.Sea) Sinks(w);
+        if (Full > .93f || To(new(0, .62f, 0)).Y < Tides.Level(w)) Sinks(w);
     }
 
     // ---------------------------------------------------------------- the boat hook, see Blade/Hook.cs
@@ -237,7 +237,7 @@ internal sealed class Skiff
         if (Pulling > 0) return;
         // The rope hangs from the post into the water and comes out of it again at the bow. A tight one is nearly straight.
         Vector3 a = Post, b = at + Vector3.Transform(Ring, turn); float far = Vector3.Distance(a, b), slack = Tied ? .25f : MathF.Max(.05f, 1.6f * (1 - far / (Rope + .6f)) + .10f) * (1 - .8f * MathF.Max(0, MathF.Sin(Pulling * MathF.PI))); const int n = 26; var line = new Instance[n];
-        Vector3 Hang(float u) { var p = Vector3.Lerp(a, b, u) - new Vector3(0, 4 * slack * u * (1 - u), 0); return p with { Y = MathF.Max(p.Y, Isle.Sea - .05f) }; }
+        Vector3 Hang(float u) { var p = Vector3.Lerp(a, b, u) - new Vector3(0, 4 * slack * u * (1 - u), 0); return p with { Y = MathF.Max(p.Y, Tides.Level(w) - .05f) }; }
         for (int i = 0; i < n; i++) { Vector3 p = Hang(i / (float)n), q = Hang((i + 1) / (float)n), z = q - p, x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)), y = Vector3.Normalize(Vector3.Cross(z, x)); line[i] = new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, p.X, p.Y, p.Z, 1), Vector4.One); }
         canvas.Scene.Batches.Add(new(Strand.Value, line) { Passes = RenderPass.Both, Id = "skiff-rope" });
     }

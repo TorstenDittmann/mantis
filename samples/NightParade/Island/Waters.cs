@@ -38,8 +38,9 @@ internal sealed class Waters
         var sorted = scene.Batches.GetRange(from, scene.Batches.Count - from).OrderBy(b => b.Mesh.Shading?.State.Order ?? 0).ToArray(); scene.Batches.RemoveRange(from, sorted.Length); scene.Batches.AddRange(sorted);
     }
 
-    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null)
+    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null, float? level = null)
     {
+        if (level is { } high) { _water.Level = high; if (_still != null) _still.Level = high; }
         if (calm)
         {
             _still ??= new(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
