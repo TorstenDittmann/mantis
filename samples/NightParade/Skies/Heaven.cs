@@ -110,8 +110,8 @@ internal sealed class Heaven
         new(18.0f, 1.70f, .0040f, .024f, 300, 1.6f, .64f, .060f, .25f, -.03f, 1.10f, .92f, new(.002f, .004f, .010f), new(1, 1, 1.04f)),
         new(18.3f, 2.35f, .0050f, .026f, 250, 2.0f, .68f, .065f, .3f, -.05f, 1.09f, .95f, new(.003f, .006f, .015f), new(.96f, 1, 1.07f)),
         new(18.5f, 1.85f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .007f, .018f), new(.95f, 1, 1.07f)),
-        new(19.3f, .10f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .007f, .018f), new(.95f, 1, 1.07f)),
-        new(20.4f, .15f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .007f, .018f), new(.95f, 1, 1.07f)),
+        new(19.3f, -.35f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .86f, new(.003f, .007f, .018f), new(.95f, 1, 1.07f)),
+        new(20.4f, -.15f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .86f, new(.003f, .007f, .018f), new(.95f, 1, 1.07f)),
         new(24,    .25f, .0100f, .030f, 140, 2.9f, .45f, .10f, 0, -.10f, 1.10f, .92f, new(.003f, .008f, .020f), new(.93f, 1, 1.09f)),
     ];
 
@@ -191,7 +191,7 @@ internal sealed class Heaven
         if (sky.Moonlit) sky.Stars *= 1 + .9f * (1 - Easing.Smooth((air.Clouds - .06f) / .3f));
         sky.Stars *= 1 - MathF.Min(1, 2 * (air.Rain + air.Snow));
         sky.Halo = sight.Halo; // A full moon is bright, but it is no day.
-        float stops = -1.2f * (sky.Moonlit ? Moons(sight) : 0) * (1 - .6f * wood * dark) + tone.Stops + sight.Bright - .60f * over - (.12f - .5f * (1 - Moons(sight))) * plain - .45f * wet - (sky.Moonlit ? .5f * Easing.Smooth((5.6f - sight.Hour) / .4f) * Easing.Smooth((sight.Hour - 3.4f) / 1.2f) * air.Rain : 0) - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow));
+        float stops = .7f * air.Rain * (1 - day) * (1 - dark) - 1.2f * (sky.Moonlit ? Moons(sight) : 0) * (1 - .6f * wood * dark) + .45f * dark * (1 - Moons(sight)) * (1 - 1.6f * air.White) + tone.Stops + sight.Bright - .60f * over - (.12f - .5f * (1 - Moons(sight))) * plain - .45f * wet - (sky.Moonlit ? .5f * Easing.Smooth((5.6f - sight.Hour) / .4f) * Easing.Smooth((sight.Hour - 3.4f) / 1.2f) * air.Rain : 0) - .85f * white * (1 - .95f * MathF.Min(1, 1.7f * air.Snow));
         // Eyes open wide at dusk, and then every flame and every hand beside a lamp would burn white. So beyond a point the sky gets stronger instead: the land looks the same, and lamps keep their colour.
         float wide = sky.Exposure + stops - Widest + .7f; sky.Gain = wide <= 0 ? 1 : MathF.Pow(2, wide - .7f * (1 - MathF.Exp(-wide / .7f))); sky.Apply(scene, stops);
         // From above it is a real cloud with hills and valleys, and the sun or the moon shines on it. It takes the place of the high clouds while one is still inside, where nobody sees a cloud.
@@ -217,7 +217,7 @@ internal sealed class Heaven
         // Without a moon snow is still the brightest thing there is: it keeps the light of the stars, and trees and beings stand dark before it.
         float full = Moons(sight);
         float gone = Easing.Smooth((sight.Hour < 12 ? 4.3f - sight.Hour : sight.Hour - 18.4f) / .9f);
-        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White * float.Lerp(-.5f, 1, full)), gone) * (1 - .25f * hard) * (1 + gone * (1 - full) * (1.1f + .9f * air.Clouds)) : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White * float.Lerp(-.5f, 1, full)), gone) * (1 - .25f * hard) * (1 + gone * (1 - full) * (1.1f + .9f * air.Clouds) * (1 - .8f * air.White)) : float.Lerp(3.1f, 1.5f, MathF.Max(gray * day, air.White));
         // Above the cloud the sky is all around, and the white below throws light back up into the shade.
         fill *= 1 + .8f * Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above;
         // The clouds are drawn over a sky that is still blue between them. Whatever mirrors a rainy sky has to show its clouds and not the blue behind them.
