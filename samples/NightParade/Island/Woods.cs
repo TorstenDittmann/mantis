@@ -207,8 +207,8 @@ internal sealed class Woods
     {
         var stem = new Vector4(tree.Height, Rate(tree), 0, 0); ShaderMaterial bark = _bark.With("bend", TreeBend).With("stem", stem), green = leaf.With("bend", TreeBend).With("stem", stem); if (tree.Bones) bark = bark.With("wood", new Vector4(1.75f, 1.62f, 1.48f, .8f)); var far = assets.Impostor(Far(tree, _bark, leaf, maps));
         FoliageLevel Level(float error, int level) => tree.Bones ? new(error, tree.Trunk(bark, level)) : new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
-        // The sun and the moon see a tree of a few wedges, and light falls between them.
-        return new(places, Level(0, 0), Level(tree.Young ? .012f : .028f, 1), Level(tree.Young ? .03f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Distant))
+        // The sun and the moon see a tree of a few wedges, and light falls between them. A giant grows to twice its size, so its steps come sooner.
+        return new(places, Level(0, 0), Level(tree.Young ? .012f : tree.Radius > .9f ? .016f : .028f, 1), Level(tree.Young ? .03f : tree.Radius > .9f ? .045f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Distant))
         {
             Reach = reach, Dense = tree.Young ? .4f : .95f, Sway = 1.3f * WindField.Reach(TreeBend.X, TreeBend.Y * tree.Crown * 1.4f, TreeBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = tree.Young ? 20 : 120,
         };
@@ -221,7 +221,7 @@ internal sealed class Woods
         // There is only one like this, so nobody draws it ahead for the distance.
         if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Leaves(green, maps, 1), ShadowReach = 120 };
         var far = assets.Impostor(Far(tree, _bark, leaf, maps));
-        return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
+        return new(places, Level(0, 0), Level(tree.Needles ? .020f : .028f, 1), Level(tree.Needles ? .055f : .075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
     }
 
     /// <summary>The colour of a wild tree, from its place alone.</summary>
