@@ -97,7 +97,7 @@ internal static class TanukiBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0105f, .0042f, .0110f, .0044f, 0, 1, 0, 0, 1, 7000)),
+        ("near", new(.0135f, .0048f, .0140f, .0050f, 0, 1, 0, 0, 1, 5000)),
         ("middle", new(.0170f, .0085f, .0180f, .0090f, 0, 1, 0, 0, 2, 4500)),
         ("shade", new(.0230f, .0160f, .0230f, .0140f, 0, 0, 0, 0, 2))
     ];
@@ -105,8 +105,8 @@ internal static class TanukiBody
     /// <summary>A round ear, from its root (v 0) to its rim.</summary>
     private static Vector3 Shell(int side, float u, float v, int inside)
     {
-        float x = u * 2 - 1, half = .0360f * Sqrt(Max(0, 1 - v * v)) + .0008f, cup = (1 - x * x) * .0150f * (1 - .60f * v) - (inside == 1 ? .0011f : 0);
-        var p = new Vector3(x * half, -.016f + v * .0560f - x * x * .005f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.40f, -.08f, -.34f)), side);
+        float x = u * 2 - 1, half = .0410f * Sqrt(Max(0, 1 - v * v)) + .0008f, cup = (1 - x * x) * .0150f * (1 - .60f * v) - (inside == 1 ? .0011f : 0);
+        var p = new Vector3(x * half, -.012f + v * .0800f - x * x * .005f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.40f, -.08f, -.34f)), side);
     }
 
     public static SkinPart[] Cast(DogBody.Detail d)
@@ -148,7 +148,7 @@ internal static class TanukiBody
         static (float, float, float) Tuft(Vector3 p, Vector3 n)
         {
             float x = Abs(p.X);
-            if (OnHead(p)) return p.Y < .482f && p.Z > -.332f && x > .024f ? (.052f, .022f, .30f) : p.Z > -.272f && p.Y > .478f ? (.050f, .028f, .16f) : default;
+            if (OnHead(p)) return p.Y < .482f && p.Z > -.332f && x > .040f ? (.034f, .026f, .10f) : p.Z > -.262f && p.Y > .478f ? (.034f, .026f, .10f) : default;
             if (OnTail(p)) return (.084f, .040f, .24f);
             if (p.Z < -.12f && p.Y is > .25f and < .42f) return (.062f, .032f, .22f);
             if (p.Z > .16f && p.Y is > .16f and < .34f && n.Z > .1f) return (.060f, .032f, .24f);
