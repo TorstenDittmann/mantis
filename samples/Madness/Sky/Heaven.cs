@@ -52,6 +52,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
+        Cover.Follow(sight.Eye, sight.Seconds);
         var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60;
         // When the sun goes under it is gone from the ground first. The towers keep it for a while, see Art/city/wall.glsl.
         float sunk = Range.Smooth(0, .12f, air.Dusk) * (1 - deep), over = Range.Smooth(.45f, 1, air.Dusk) * (1 - deep); var last = sky.Sun * day * new Vector3(1.35f, .66f, .42f) * (2.2f * sunk * (1 - Range.Smooth(.93f, 1, air.Dusk)));
