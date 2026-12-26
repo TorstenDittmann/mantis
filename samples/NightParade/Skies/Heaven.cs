@@ -23,6 +23,7 @@ internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds,
     /// <summary>The size of the moon under another compass, and how much of the haze and the clouds is swept away.</summary>
     public float Moon { get; init; } = 3.2f; public float Swept { get; init; }
     /// <summary>How far the wind has blown the haze out of the valley for somebody who stands high above it.</summary>
+    public float Wide { get; init; }
     public float Free { get; init; }
 }
 
@@ -167,7 +168,7 @@ internal sealed class Heaven
         // The dark mountain wears a cloud. One walks into it behind the first gate and climbs out of it before the hut, and then it lies there like a sea.
         float cloud = Mountain.Cloud.Near(sight.Eye), inside = Mountain.Cloud.Inside(sight.Eye, sight.Hour), above = Mountain.Cloud.Above(sight.Eye, sight.Hour);
         if (cloud > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = MathF.Max(o.Density * (1 - .9f * above * dark), Mountain.Cloud.Density(sight.Eye)), Height = float.Lerp(o.Height, Mountain.Cloud.Top(sight.Eye, sight.Hour), cloud), Falloff = float.Lerp(o.Falloff, Mountain.Cloud.Thins(sight.Eye, sight.Hour), cloud), Distance = float.Lerp(float.Lerp(o.Distance, 220, inside), MathF.Max(o.Distance, 1100), above), Albedo = Vector3.Lerp(o.Albedo, new(.76f, .92f, .93f), MathF.Max(inside, Mountain.Cloud.Summit(sight.Eye, sight.Hour))), SunIntensity = o.SunIntensity * (1 - .8f * inside), LocalLights = float.Lerp(o.LocalLights, 1, inside) }; }
-        if (air.Row > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .42f, air.Row), Height = float.Lerp(o.Height, sight.Eye.Y - 1.45f, air.Row), Falloff = float.Lerp(o.Falloff, 1.05f, air.Row), Distance = float.Lerp(o.Distance, 60, air.Row), LocalLights = float.Lerp(o.LocalLights, .75f, air.Row), SunIntensity = o.SunIntensity * (1 - .6f * air.Row), Ambient = Vector3.Lerp(o.Ambient, o.Ambient * .5f, air.Row) }; }
+        if (air.Row > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, float.Lerp(.27f, .022f, sight.Wide), air.Row), Height = float.Lerp(o.Height, sight.Eye.Y - 1.45f, air.Row), Falloff = float.Lerp(o.Falloff, float.Lerp(1.05f, .10f, sight.Wide), air.Row), Distance = float.Lerp(o.Distance, 60, air.Row), LocalLights = float.Lerp(o.LocalLights, .75f, air.Row), SunIntensity = o.SunIntensity * (1 - .6f * air.Row), Ambient = Vector3.Lerp(o.Ambient, o.Ambient * .5f, air.Row) }; }
         // Under a swept sky nothing hangs before the moon. What was in the air lies below, like the leaves.
         if (bare > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .030f, bare), Height = float.Lerp(o.Height, sight.Eye.Y - 6, bare), Falloff = float.Lerp(o.Falloff, .16f, bare), Clouds = bare > .9f ? null : o.Clouds }; }
         if (sight.Free > 0) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = o.Density * (1 - .80f * sight.Free) }; }
