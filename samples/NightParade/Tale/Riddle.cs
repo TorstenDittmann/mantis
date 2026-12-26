@@ -32,7 +32,7 @@ internal static class Leaves
     /// <summary>What was hunted, in the order in which it is painted: contract, name, picture, and how it ended.</summary>
     public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
     {
-        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki")])
+        foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki"), ("satori", "Satori", "satori"), ("sarugami", "Sarugami", "sarugami"), ("tengu", "Tengu", "tengu"), ("lord", "The lord", "lord")])
             if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
         foreach (var h in Hunt.All) if (w.Fact("hunt." + h.Id) is ("killed" or "bound" or "settled") and var how && h.Page(how) is { } page) yield return (h.Id, page.Name, page.Picture, how);
     }
@@ -56,6 +56,18 @@ internal static class Leaves
             ("water", "killed") => "The girl of the bath asks who that was.",
             ("water", "bound") => "This page is cold, even in summer.",
             ("water", _) => "In Yunomori a window stays open at night.",
+            ("satori", "killed") => "It had known it before you drew.",
+            ("satori", "bound") => "Whoever reads this page is read.",
+            ("satori", _) => "Somebody up there knows what you think of him.",
+            ("sarugami", "killed") => "The trees bear nothing, and nobody guards that now.",
+            ("sarugami", "bound") => "This page smells of fruit in autumn.",
+            ("sarugami", _) => "In front of the shrine there is always one more than one has brought.",
+            ("tengu", "killed") => "The tenth mat is free.",
+            ("tengu", "bound") => "This page turns by itself when there is wind.",
+            ("tengu", _) => "He was right as well, he says.",
+            ("lord", "killed") => "The seat in the hall is empty, and still cold.",
+            ("lord", "bound") => "One has to thaw this page to read it.",
+            ("lord", _) => "Enough. It was the last word of the letter.",
             ("lantern", _) => "Nobody has lit your lantern tonight.",
             _ => Hunt.Of(hunt)?.Page(ending)?.Said ?? ""
         }, ending switch { "killed" => "Your blade bites deeper.", "bound" => "It comes out once, in a fight.", _ => "It will remember you once, when you fall." });
@@ -73,6 +85,7 @@ internal static class Leaves
         "litter" => "Four dents in the stone, one for each foot of the litter.",
         "den" => w.Fact("hunt.ape") switch { "killed" => "Cold now. Eight bowls, stacked.", "bound" => "Somebody still keeps the fire.", "settled" => "The big bowl is full again.", _ => "" },
         "ridge" => "The bench looks the wrong way.",
+        "hermit" when Eve.Called(w) => w.Fact("hermit.stroke") != "" ? "Fifty-nine strokes, and room for one." : "Every evening there is light in it, they say.",
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("mill.suzu") == "free" ? "At night somebody counts at the mill." : w.Fact("mill.suzu") == "given" ? "It is quiet. That is what the paper said." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),

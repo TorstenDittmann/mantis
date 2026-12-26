@@ -120,7 +120,7 @@ internal static partial class Castle
     private static bool Gone(ProjectGame w, int who) => who == Boy && Lives(w, Boy) && w.Fact("castle.jiro") == "home";
     private static int Saved(ProjectGame w) => new[] { "arrow", "spear", "knife", "stone" }.Count(f => Is(w, f));
     public static string Thought(ProjectGame w) => Thawed(w) ? Enumerable.Range(0, 4).Count(i => Lives(w, i)) switch { 4 => "The ice has gone. Nobody lies under a mat.", _ => "The ice has gone. The moment went on." } : Saved(w) switch { 4 => "Nothing hangs in the air any more.", > 0 => "It has not happened yet. Some of it will not.", _ => Is(w, "breath") ? "They breathe. Nobody here has died yet." : Is(w, "met") ? "Two armies, in the middle of a blow." : "" };
-    public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
+    public static Vector3? Mouth(ProjectGame w, string text) => text.Contains("says somebody behind the door") ? At(KeepAt.X + .3f, Court + Rise + 1.6f, -.8f) : Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
     public static bool Warm(ProjectGame w, Vector3 at) => Thawed(w) && Vector3.Distance(at, At(Camp.X, Court, Camp.Y)) < 3.2f;
 
     /// <summary>The whole castle breathes out now, court and hall. While somebody fights here it does not do so by itself, and the lord asks for it.</summary>

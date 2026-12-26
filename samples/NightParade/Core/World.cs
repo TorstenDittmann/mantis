@@ -54,7 +54,7 @@ public sealed partial class ProjectGame
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
     {
-        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
@@ -63,7 +63,7 @@ public sealed partial class ProjectGame
         if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : Drill.Far)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
         Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
-        if (Running != null) Open(Fact("hunt." + Running.Id));
+        if (Running != null) Open(Fact("hunt." + Running.Id)); if (Lost == 2) Once("Somebody has put a second coat round you. It smells of smoke.", 240);
     }
 
     /// <summary>Above the valley, looking toward the town and the mountain behind it.</summary>
@@ -81,9 +81,9 @@ public sealed partial class ProjectGame
     private void Wander()
     {
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
-        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Split('@')[0].Split(":new") is [_, var newest]) (Fresh, FreshTicks) = (newest is ['-', .. var id] ? id : "mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
-        Sites.All.Tick(this); Skies.Year.Tick(this);
+        Sites.All.Tick(this); Skies.Year.Tick(this); Skies.Thaw.Tick(this);
         Pass.Wolves.Step(this); Pass.Tunnel.Step(this); Blade.Truce.Step(this); Hour += 1 / 9000f; if (Hour >= 24) Hour -= 24;
         foreach (var soul in Souls) if (Far(Isle.Middle, Hunter.Feet) < 2000) soul.Tick(this);
         Island.Wayside.Tick(this); Coast.Neighbours.Of(this).Tick(this);
@@ -151,11 +151,13 @@ public sealed partial class ProjectGame
         }
         Running.Tick(this);
         // Whoever walks away from a fight has walked away. It lies down behind them and waits, and the hands are free for something else.
-        if (Running == null) return; _left = Running.LetsGo && Foes.Any(f => f.Here) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
+        if (Running == null) return; _left = Running.LetsGo && Running.Steps[_stage].Name != "signs" && Foes.Any(f => f.Here && f.Hostile) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
         // A story goes on as long as what it waits for is already true, but not for ever in one tick.
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
             if (_story.Current is { } wait && !wait()) return;
+            // What a story waits for can also end it, for example when somebody walks away in the middle.
+            if (Running == null || _story == null) return;
             if (_story.MoveNext()) continue;
             if (Running == null) return;
             if (_stage + 1 < Running.Steps.Length) Open(Running.Steps[_stage + 1].Name); else { Running.Clear(this); Running = null; _story = null; }
@@ -188,11 +190,22 @@ public sealed partial class ProjectGame
         if (Profile.Enabled) Save();
     }
 
+    /// <summary>
+    /// How often one has fallen in this contract. From the second time on the world helps, in every fight in its own way, and nobody says that it was made easier. What a foe has lost by then it has lost for good: ask <see cref="Kept"/>.
+    /// </summary>
+    internal int Lost => Running != null && int.TryParse(Fact("fell." + Running.Id), out int n) ? n : 0;
+    /// <summary>What was left of the foe when one fell the last time, and a little of it has come back. Everything before the second fall.</summary>
+    internal float Kept(float whole) => Lost >= 2 && Running != null && float.TryParse(Fact("left." + Running.Id), System.Globalization.CultureInfo.InvariantCulture, out float left) ? MathF.Min(whole, left + .06f * whole) : whole;
+    private void Fell()
+    {
+        if (Chapter != Chapter.Free || Running == null) return; Facts["fell." + Running.Id] = (Lost + 1).ToString(); if (Rival is { Hostile: true } foe) Facts["left." + Running.Id] = foe.Health.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>A contract ends. What was done stays known on the whole island.</summary>
     internal void Finish(Verdict verdict)
     {
         if (Running == null) return;
-        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
+        Facts["hunt." + Running.Id] = verdict.ToString().ToLowerInvariant(); Facts.Remove("fell." + Running.Id); Facts.Remove("left." + Running.Id); if (verdict != Verdict.None) (Fresh, FreshTicks) = (Running.Id, 0);
         Running.Clear(this); Running = null; _story = null; _check = Spot();
         if (Profile.Enabled) Save();
     }
@@ -227,7 +240,7 @@ public sealed partial class ProjectGame
             case "hunt" when words[1] == "seat": string seat = words.Length > 2 ? words[2] : "rain"; (at, var fire) = Tale.Seat.From(seat); yaw = Math.Atan2(at.X - fire.X, at.Z - fire.Z); contract = "seat"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "genpachi", "tokuji", "amagaura");
                 if (words.Length > 2) { Facts["hunt.seat"] = seat == "pier" ? "night" : seat; if (seat != "rain") Facts["coast.seat"] = words.Length > 3 ? words[3] : "sat"; if (seat is "night" or "pier" or "light") Facts["coast.clap"] = "still"; } break;
             // hunt:parade:row behind the last row of the parade, hunt:parade:in in the middle of it, side and front beside and before it. A fourth word is what one has done: asked.
-            case "hunt" when words[1] == "parade": if (words.Contains("killed")) Facts["hunt.mill"] = Facts["hunt.lantern"] = "killed"; if (words.Contains("large")) Facts["round.part"] = "4"; if (words.Contains("owed")) Facts["studio.owed"] = "1"; if (words.Contains("wet")) Facts["hunt.parade"] = "wet"; if (words.Contains("breath")) Facts["hunt.parade"] = "breath"; if (words.Contains("taken")) Facts["gate.seal"] = "taken"; if (words.Contains("dolls")) Facts["hunt.parade"] = "dolls"; if (words.Contains("lead")) Facts["hunt.parade"] = "front"; if (words.Contains("street")) Facts["hunt.parade"] = "street"; if (words.Contains("dark")) Facts["hunt.parade"] = "dark"; if (words.Contains("light")) Facts["studio.light"] = "1"; if (words.Contains("friends")) (Facts["ground"], Facts["hunt.mill"], Facts["otama"], Facts["seal.given"]) = ("1", "settled", "told", "board"); if (words[2..].Contains("gate") || words.Contains("place")) Facts["hunt.parade"] = "gate"; if (words.Contains("coat")) Facts["dolls.coat"] = "hand"; if (words.Contains("towel")) Facts["water.towel"] = "mine"; if (words.Contains("ladle")) Facts["coast.ladle"] = "open"; if (words.Contains("whole")) Facts["coast.ladle"] = "whole"; (at, var row) = Tale.Parade.From(words.Length > 2 ? words[2] : "row"); yaw = Math.Atan2(at.X - row.X, at.Z - row.Z); contract = "parade"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["name"], Facts["hermit.stroke"], Facts["roads.lost"]) = ("settled", "Hihi", "none", "none", Tale.Wake.People[0].Name, "1", "tokuji"); break;
+            case "hunt" when words[1] == "parade": if (words.Contains("killed")) Facts["hunt.mill"] = Facts["hunt.lantern"] = "killed"; if (words.Contains("bound") || words.Contains("large") || words.Contains("ape")) Facts["hunt.mill"] = Facts["hunt.tengu"] = Facts["hunt.ape"] = "bound"; if (words.Contains("large")) Facts["round.part"] = "4"; if (words.Contains("abbot")) Facts["hunt.tengu"] = "bound"; if (words.Contains("ape")) Facts["round.part"] = "6"; if (words.Contains("owed")) Facts["studio.owed"] = "1"; if (words.Contains("wet")) Facts["hunt.parade"] = "wet"; if (words.Contains("breath")) Facts["hunt.parade"] = "breath"; if (words.Contains("taken")) Facts["gate.seal"] = "taken"; if (words.Contains("dolls")) Facts["hunt.parade"] = "dolls"; if (words.Contains("lead")) Facts["hunt.parade"] = "front"; if (words.Contains("street")) Facts["hunt.parade"] = "street"; if (words.Contains("dark")) Facts["hunt.parade"] = "dark"; if (words.Contains("light")) Facts["studio.light"] = "1"; if (words.Contains("friends")) (Facts["ground"], Facts["hunt.mill"], Facts["otama"], Facts["seal.given"]) = ("1", "settled", "told", "board"); if (words[2..].Contains("gate") || words.Contains("place")) Facts["hunt.parade"] = "gate"; if (words.Contains("coat")) Facts["dolls.coat"] = "hand"; if (words.Contains("towel")) Facts["water.towel"] = "mine"; if (words.Contains("ladle")) Facts["coast.ladle"] = "open"; if (words.Contains("whole")) Facts["coast.ladle"] = "whole"; (at, var row) = Tale.Parade.From(words.Length > 2 ? words[2] : "row"); yaw = Math.Atan2(at.X - row.X, at.Z - row.Z); contract = "parade"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["name"], Facts["hermit.stroke"], Facts["roads.lost"]) = (Facts.GetValueOrDefault("hunt.ape") == "bound" ? "bound" : "settled", "Hihi", "none", "none", Tale.Wake.People[0].Name, "1", "tokuji"); break;
             // tablet:taken before the headman, tablet:hung before the board, tablet:second on the next morning.
             // quiet:litter in the evening, :head who sits in it, :mine from inside, :out the children by night, :morning the day after.
             case "quiet": (at, yaw) = Tale.Quiet.Stage(this, words[1]); if (words[1] is "litter" or "head" or "mine") contract = "again"; break;

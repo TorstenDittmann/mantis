@@ -42,7 +42,7 @@ internal static class Chasm
     private static readonly Look Frond = new("canvas", new Wear(.10f, 0) { Uneven = .9f, Both = true, Thin = new(.10f, .20f, .03f), Tint = new(.12f, .24f, .055f, 0) });
 
     /// <summary>A block as it split from the rock: flat faces with a broken edge round the front, and no corner quite where it should be. Out is where its front looks, half its size along, up and out.</summary>
-    private static void Block(Maker m, Look look, Vector3 middle, Vector3 along, Vector3 up, Vector3 out_, Vector3 half, int seed, Vector3 tint, bool whole = false)
+    internal static void Block(Maker m, Look look, Vector3 middle, Vector3 along, Vector3 up, Vector3 out_, Vector3 half, int seed, Vector3 tint, bool whole = false)
     {
         Vector3 P(float a, float b, float c, int k) => middle + along * (half.X * a * (1 + .30f * (Dice(seed * 8 + k, 5) - .5f))) + up * (half.Y * b * (1 + .30f * (Dice(seed * 8 + k, 6) - .5f))) + out_ * (half.Z * c - (c > 0 ? .50f * MathF.Min(half.X, half.Y) * Dice(seed * 8 + k, 7) : 0));
         var front = new Vector3[4]; var back = new Vector3[4]; (int A, int B)[] at = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; for (int i = 0; i < 4; i++) { front[i] = P(at[i].A, at[i].B, 1, i); back[i] = P(at[i].A, at[i].B, -1, i); }
@@ -96,7 +96,7 @@ internal static class Chasm
     }
 
     /// <summary>A fern that hangs out of the wall: fronds that rise a little and then bow down under their own weight.</summary>
-    private static void Fern(Maker m, Vector3 at, Vector3 out_, float size, int seed)
+    internal static void Fern(Maker m, Vector3 at, Vector3 out_, float size, int seed)
     {
         if (m.Coarse) return; int many = 5 + (int)(4 * Dice(seed, 31)); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); for (int f = 0; f < many; f++)
         {

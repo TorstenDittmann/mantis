@@ -174,7 +174,7 @@ internal sealed class Guest : Foe
             Passed++; _w.Cue("snow-through", at, 1); _sure = 50; if (Mood == GuestMood.Seeks) _wait = Math.Min(_wait, 85); return 0;
         }
         Found++; float cost = .66f * force * (part == Skull ? 1.15f : part is ArmL or ArmR ? .8f : 1); Hurt[part] += cost; _cost += cost; Health -= cost; _w.Cue("cut", at, .5f); _w.Cue("ice-chip", at, 1);
-        if (!Second && Health <= 50) { Health = 50; Drop(); Go(GuestMood.Freezes); _w.Cue("ice-burst", Feet, .8f); _w.Hush(); }
+        if (!Second && Health <= 50) { Health = Health + cost > 50 ? 50 : MathF.Max(1, Health); Drop(); Go(GuestMood.Freezes); _w.Cue("ice-burst", Feet, .8f); _w.Hush(); }
         else if (Health <= 0) { Health = 0; Drop(); Go(GuestMood.Kneels); _w.Hush(); }
         else if (_cost > (Second ? 15 : 21)) { Drop(); Go(GuestMood.Bursts); }
         return cost;

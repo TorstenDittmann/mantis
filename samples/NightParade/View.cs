@@ -44,7 +44,7 @@ public sealed partial class ProjectGame
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), turns);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend) * (1 + .09f * Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend))), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), turns);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
             if (h.Act == Act.Down) pose = pose with { Roll = Math.Clamp((h.Ticks - 1 + blend) / 30, 0, 1) * .9f };
             if (h.Act == Act.Thrown)
@@ -80,7 +80,7 @@ public sealed partial class ProjectGame
             {
                 Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene); Yokai.MikoshiPicture.Draw(game, _canvas); Yokai.Beans.Draw(game, _canvas); Yokai.SilkPicture.Draw(game, _canvas); Weight.Of("mikoshi", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
-                foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
+                foreach (var foe in game.Foes) if (foe != game.Ape || game.Ape.Visits && game.Ape.Mood != Mood.Gone) foe.Draw(_canvas); Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);

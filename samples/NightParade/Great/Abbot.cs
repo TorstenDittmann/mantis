@@ -52,14 +52,14 @@ internal sealed partial class Abbot : Foe
     // ---------------------------------------------------------------- one question, somewhere else
 
     private bool _asks, _told;
-    /// <summary>He comes out of the dark with one question from his own fight: the beak, that one has to turn away. Whoever does so has answered, he bows and is gone. He takes no harm, and he asks as often as it needs.</summary>
+    /// <summary>He comes out of the dark with one question from his own fight: the beak, that one has to turn away. Whoever does so has answered, he bows and is gone. He takes no harm. Whoever has been struck four times is not asked again: he bows without a word.</summary>
     public void Ask(Vector3 at, Vector3 ahead) { Place(at, ahead); (_asks, Pride, _pecks, _wants) = (true, 1, 0, false); }
     /// <summary>He has had his answer.</summary>
     public bool Heard => _asks && Mood is Sermon.Bows or Sermon.Gone;
     private bool Asks_()
     {
-        if (Mood == Sermon.Bows) { if (Ticks == 1) Says("“Yes,” he says. “That is what I meant.”", 200); if (Ticks > 300) Go(Sermon.Gone); return Mood == Sermon.Gone; }
-        if (_told && Mood == Sermon.Pecks && Ticks > 40 || _told && Mood != Sermon.Pecks) { Go(Sermon.Bows); return false; } if (Mood is Sermon.Crouches or Sermon.Buffets or Sermon.Gales or Sermon.Rises) { _pecks = 0; Go(Sermon.Walks); } return false;
+        if (Mood == Sermon.Bows) { if (Ticks == 1 && _told) Says("“Yes,” he says. “That is what I meant.”", 200); if (Ticks > 300) Go(Sermon.Gone); return Mood == Sermon.Gone; }
+        bool enough = _told || Hits >= 4; if (enough && (Mood != Sermon.Pecks || Ticks > 40)) { Go(Sermon.Bows); return false; } if (Mood is Sermon.Crouches or Sermon.Buffets or Sermon.Gales or Sermon.Rises) { _pecks = 0; Go(Sermon.Walks); } return false;
     }
 
     // ---------------------------------------------------------------- the argument

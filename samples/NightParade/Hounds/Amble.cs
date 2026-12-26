@@ -24,6 +24,8 @@ internal sealed class Amble(ProjectGame game)
     private string? _find; private Vector3 _what, _to; private float _room; private int _since;
     /// <summary>What it does about the thing in the wood: "point", "track" or "wait". Null when it has noticed nothing.</summary>
     public string? Act { get; private set; }
+    /// <summary>One of the places that lie farther off, see <see cref="Astray"/>, while it leads there. And when it last asked, so that it never asks twice within a quarter of an hour.</summary>
+    public Astray.Lead? Lead { get; private set; } private long _asked = -1; private const long Between = 15 * 60 * 60; private float _begun; private bool _came;
     public Vector3 Watch => Act == "wait" ? game.Hunter.Eyes : _what + new Vector3(0, .8f, 0);
 
     /// <summary>Whether it may leave your side now. Not in a fight, not while somebody talks and not when something is in your hands.</summary>
@@ -36,16 +38,23 @@ internal sealed class Amble(ProjectGame game)
     private (Vector3 Goal, float Want)? Notice(Vector3 feet)
     {
         var h = game.Hunter;
+        if (Lead != null) return Leads(feet);
+        // Whoever has found it without him: he knows it too, and stays where he should.
+        if (_find == null && Quiet && Astray.Here(game) is { } here) { (Lead, _what, _room, _since, _came, Act, _asked) = (here, Ground.On(here.Way[^1]), here.Room, 0, true, "there", game.Tick); Smells = false; return (feet, 0); }
         if (_find == null)
         {
             // It shows a thing only while you can see it do so.
-            if (game.Tick % 30 != 0 || !Quiet || Dot(Unit(Flat(feet - h.Feet)), h.Ahead) < .5f) return null; string shown = game.Fact("dog.finds");
+            if (game.Tick % 30 != 0 || !Quiet || !Astray.Eager && Dot(Unit(Flat(feet - h.Feet)), h.Ahead) < .5f) return null; string shown = game.Fact("dog.finds");
+            if (_asked >= 0 && game.Tick - _asked < Between && game.Tick >= _asked && !Grave.Taken(game)) { if (!Astray.Eager) return null; }
+            if (Astray.Near(game, feet) is { } lead) { (Lead, _what, _room, _since, _came, Act, _asked) = (lead, Ground.On(lead.Way[^1]), lead.Room, 0, false, "point", game.Tick); _begun = Astray.Along(lead, feet).S; Smells = false; game.Cue(lead.Mood == Moods.Danger ? "growl" : "sniff", feet, .7f); return (feet, 0); }
+            // Whoever has taken something from her is not shown anything else.
+            if (Grave.Taken(game)) return null;
             foreach (var (name, x, z, room) in Island.Finds.Spots)
             {
                 var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent || shown.Contains(name)) continue;
                 // What it can't reach from here it keeps to itself, until you come from another side.
                 if (far >= room + 4) { if (Far(feet, _vain) < 5) continue; if (Reaches(feet, at, room, [])) _by = []; else if (Ways.TryGetValue(name, out var by) && Reaches(feet, at, room, by)) _by = by; else { _vain = feet; continue; } }
-                game.Facts["dog.finds"] = shown == "" ? name : shown + "," + name; if (far < room + 4) return null;
+                _asked = game.Tick; game.Facts["dog.finds"] = shown == "" ? name : shown + "," + name; if (far < room + 4) return null;
                 (_find, _what, _to, _room, _since) = (name, Ground.On(at), feet, room, 0); Smells = false; game.Cue("sniff", feet, .8f); break;
             }
             if (_find == null) return null;
@@ -63,6 +72,31 @@ internal sealed class Amble(ProjectGame game)
         // You came after it: on, until one sees the thing itself.
         if (Far(h.Feet, feet) < 4 && _since > 30) { if (left < _room + 3) { Forget(); return null; } Step(feet); }
         return (feet, 0);
+    }
+    /// <summary>
+    /// The way to one of the places farther off. It goes along it as long as you come, one bend ahead, and does not stop for as long as you keep up. If you stay on the road it asks for some seconds, comes back, and lets it be for this day.
+    /// Something dangerous it does not go to first: from half the way on it stays behind you.
+    /// </summary>
+    private (Vector3 Goal, float Want)? Leads(Vector3 feet)
+    {
+        var h = game.Hunter; var lead = Lead!; _since++; var (mine, _) = Astray.Along(lead, feet); var (yours, off) = Astray.Along(lead, h.Feet); float all = lead.Length, gap = Far(h.Feet, feet), left = all - mine; _came |= yours > _begun + 9;
+        (Vector3, float)? Stop() { if (!_came) game.Facts["dog.not." + lead.Name] = Astray.Day(game); (Lead, Act, _left) = (null, null, 200); return null; }
+        if (!Quiet && Act != "there" || gap > 34 || off > 40) return Stop();
+        if (Act == "point") { if (_since == 70) game.Cue(lead.Mood == Moods.Funny ? "pant" : lead.Mood == Moods.Sad ? "whine" : "growl", feet, .5f); if (_since > 130) (Act, _since) = ("track", 0); return (feet, 0); }
+        if (Act == "there")
+        {
+            if (Far(h.Feet, _what) > lead.Room + 11 || lead.Stays && Grave.Rested(game)) return Stop(); var rest = lead.Mood == Moods.Danger ? h.Feet + Scale(Unit(Flat(h.Feet - _what)), 1.7f) : Astray.Point(lead, all - lead.Room); float to = Far(feet, rest); return (rest, to > (lead.Mood == Moods.Danger ? 1.6f : .4f) ? MathF.Min(4, 1 + to) : 0);
+        }
+        if (left < lead.Room + .6f || Far(h.Feet, _what) < lead.Room + 1) { (Act, _since) = ("there", 0); return (feet, 0); }
+        if (lead.Mood == Moods.Danger && yours > all * .5f) { Act = "behind"; var goal = h.Feet + Scale(Unit(Flat(h.Feet - Astray.Point(lead, yours + 4))), 1.5f) + Scale(Right(h.Ahead), .8f); float to = Far(feet, goal); return (goal, to > 1.1f ? MathF.Min(6.5f, 1 + to * 1.4f) : 0); }
+        if (Act == "behind") Act = "track";
+        if (Act == "track")
+        {
+            if (_since % 70 == 30) game.Cue("sniff", feet, .4f); if (gap > 10.5f && mine > yours + 3) { (Act, _since) = ("wait", 0); game.Cue("bell", feet + new Vector3(0, .5f, 0), .22f); return (feet, 0); }
+            float pace = Far(h.Feet, h.FeetBefore) * 60, most = lead.Mood == Moods.Sad ? 2.6f : 5; return (Astray.Point(lead, mine + 1.6f), Math.Clamp(pace + (gap < 5 ? 1 : -.3f), 1.5f, MathF.Max(most, pace + .4f)));
+        }
+        // It waits, and looks back at you.
+        if (gap < 6.5f || yours > mine - 2 && gap < 9) { (Act, _since) = ("track", 0); return (feet, 0); } return _since > (_came ? 1500 : 620) ? Stop() : (feet, 0);
     }
     /// <summary>Where the straight way ends at a bank: the points it goes by instead, along the crest of the hill.</summary>
     private static readonly Dictionary<string, Vector3[]> Ways = new() { ["giant"] = [new(-34, 0, -289), new(-20, 0, -286), new(-5, 0, -283)] };

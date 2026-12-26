@@ -56,7 +56,7 @@ internal sealed class Night
         To2(ref _self, !w.Hunter.Seated ? 0 : w.Chapter != Chapter.Litter ? .18f : held ? 0 : w.Smell is ProjectGame.Nose.Comes or ProjectGame.Nose.Leaves ? .4f + .3f * Math.Clamp((20 - far) / 14, 0, 1) : .85f);
         static void To2(ref float now, float want) => now += Math.Clamp(want - now, -.05f, .02f);
         // Two beats, the second one softer, in the same moment as the veins grow bright. See Pass/Roots.cs.
-        _hill += Math.Clamp((Pass.Roots.Warm(w, w.Hunter.Feet) ? 1 : 0) - _hill, -.02f, .02f); double beat = Pass.Roots.Of(w).Phase % 1; if (_hill > .1f && w.Aloud > .5f) foreach (var (at, loud) in new[] { (.14, 1f), (.38, .55f) }) if (beat >= at && (_beat < at || _beat > beat)) Now.Add(("roots-beat", w.Hunter.Feet - new Vector3(0, .5f, 0), loud * _hill)); _beat = beat;
+        _hill += Math.Clamp((Pass.Roots.Warm(w, w.Hunter.Feet) ? 1 : 0) - _hill, -.02f, .02f); double beat = Pass.Roots.Of(w).Phase % 1; if (_hill > .1f && w.Aloud > .5f && Pass.Roots.Of(w).Light > .1f) foreach (var (at, loud) in new[] { (.14, 1f), (.38, .55f) }) if (beat >= at && (_beat < at || _beat > beat)) Now.Add(("roots-beat", w.Hunter.Feet - new Vector3(0, .5f, 0), loud * _hill)); _beat = beat;
         // After the second ending nothing is awake in a street at night but the air in it.
         bool stillStreet = dark && Tale.After.How(w) == "dark" && w.Running is not Tale.Parade && Island.Isle.Places.Any(p => p.Kind is not ("hunt" or "view" or "great") && Far(p.At, w.Hunter.Feet) < p.Radius + 8); _street += Math.Clamp((stillStreet ? 1 : 0) - _street, -.004f, .002f);
         if (_marsh > .04f) Now.Clear();
@@ -77,8 +77,12 @@ internal sealed class Night
         bool autumn = Skies.Year.At(w, Isle.At(w.Hunter.Feet)) == Region.Red;
         _wilds.Loops(w, rooms, (name, volume) => Bed(name, volume * quiet, cut), (name, at, volume, near, range) => At(name, at, volume, near, range)); _streets.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _roads.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); Pass.ColdWater.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _wheel.Loops(w, (name, at, volume, near, range) => At(name, at, volume, near, range)); _day.Loops((name, volume) => Bed(name, volume * (.35f + .65f * open), cut), (name, at, volume, near, range) => At(name, at, volume * open, near, range), w);
         if (_street > .01f) Bed("bed_still_street", .5f * _street * (.4f + .6f * open), cut);
+        // Under the boards of the boat goes the sea. What stands on them goes from side to side, and it is louder the less time one has.
+        if (Coast.Skiff.Of(w) is { Aboard: true } skiff) { At("bed_hull", w.Hunter.Feet, .4f, 2.5f, 20); if (skiff.Full > .02f) At("bed_bilge", w.Hunter.Feet, .10f + .70f * MathF.Sqrt(Math.Min(1, skiff.Full / .8f)), 2.5f, 20); }
         // The ice has gone, and every roof of the castle says so.
         _thaw += Math.Clamp((Pass.Castle.Thawed(w) ? 1 : 0) - _thaw, -.02f, .004f); if (_thaw > .01f) At("bed_thaw", Pass.Castle.Hall + new Vector3(0, 3, 6), .42f * _thaw, 14, 75);
+        // In the village of the bath keepers the snow goes slowly, drop after drop, from the eave that is nearest.
+        if (Skies.Thaw.Drips(w)) { var house = Pass.Yunomori.Houses.MinBy(h => Far(w.Hunter.Feet, h.At.On(0, 0, 0)))!; At("bed_snowmelt", w.Hunter.Feet + Vector3.Normalize(house.At.On(0, 2, 0) - w.Hunter.Feet + new Vector3(0, .01f, 0)) * MathF.Min(9, Vector3.Distance(house.At.On(0, 2, 0), w.Hunter.Feet)), .5f, 5, 60); }
         float awake = 1 - .75f * _street;
         if (_dark > 0 && autumn) { Bed("bed_insects", .5f * _dark * _insects * quiet * awake * (.4f + .6f * open), cut + 2500); Bed("bed_bells", .42f * _dark * _bells * quiet * awake * (.4f + .6f * open), cut + 2500); }
         if (White.Brook.Edge(w.Hunter.Feet.X, w.Hunter.Feet.Z) < 40) At("stream", White.Brook.Nearest(w.Hunter.Feet), .7f, 3, 40);

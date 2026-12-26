@@ -18,13 +18,13 @@ internal static class Voices
     /// <summary>The vixen speaks with the voice of the one whose face she wears. When it is the bearer's, her line has another recording.</summary>
     internal static string Worn(ProjectGame w, string text) => Hounds.Coldfire.Of(w).Says(text) && Hounds.Coldfire.Face(w) == "jinbei" ? "jinbei: " + text : text;
 
-    private static readonly (string Name, string Id)[] Names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "tadasuke"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("smith", "genzo"), ("Tokuji", "tokuji"), ("always this hot", "tokuji"), ("Genpachi", "genpachi"), ("old man with the net", "genpachi")];
+    private static readonly (string Name, string Id)[] Names = [("Oyuki", "oyuki"), ("oldest bride", "oyuki"), ("Granny Suma", "suma"), ("headman", "tadasuke"), ("Chiyo", "chiyo"), ("Otama", "otama"), ("woman with the jug", "otama"), ("Kichi", "kichi"), ("Jinbei", "jinbei"), ("smith", "genzo"), ("Tokuji", "tokuji"), ("always this hot", "tokuji"), ("Genpachi", "genpachi"), ("old man with the net", "genpachi"), ("the tea seller", "shichi"), ("says the miller", "miller")];
 
     /// <summary>Whose mouth it comes from. Without anybody near it is somebody close by whom one does not see.</summary>
     internal static Vector3? Mouth(ProjectGame w, string text)
     {
         // The few words that the hunter ever says aloud are in his own ears, not in front of him.
-        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" || Tale.Count.Own(text) || text.StartsWith('“') && text.EndsWith(",” you say.")) return null;
+        if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" || Tale.Count.Own(text) || Great.Promise.Reads(text) || text.StartsWith('“') && text.EndsWith(",” you say.")) return null;
         if (Tale.Front.Voice(w, text) is { } late) return late;
         if (Tale.Count.Voice(w, text) is { } shutter) return shutter;
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);

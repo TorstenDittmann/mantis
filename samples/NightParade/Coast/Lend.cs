@@ -98,9 +98,9 @@ internal sealed class Lend : Hunt
         yield return For(at == "" ? 40 : 1); if (tries == 0 && at == "") w.Tell("Nobody goes further than the rope.", 200); yield return () => false;
     }
     /// <summary>The last ladle is gone. It stops raining, and their boat comes up beside yours.</summary>
-    internal static void Kneels(ProjectGame w) { var n = Of(w); n.Kneels = 0; Rain(w, false); w.Hush(); w.Cue("wade", Skiff.Of(w).To(new(2, 0, 0)), 1); }
+    internal static void Kneels(ProjectGame w) { var n = Of(w); n.Kneels = 0; Rain(w, false); w.Hush(); w.Cue("boat-rises", Skiff.Of(w).To(new(2.35f, 0, 0)), 1); }
     /// <summary>A boat has gone down. One comes to the end of the pier again, and it is still the same night.</summary>
-    internal static bool Fails(ProjectGame w, string text) { if (Step_(w) == "after") return true; if (Step_(w) != "fight") return false; var n = Of(w); if (n.Fails >= 0 || n.Kneels >= 0) return true; n.Fails = 0; w.Speak(text, 260); w.Cue("splash", w.Hunter.Feet, 1.2f); return true; }
+    internal static bool Fails(ProjectGame w, string text) { if (Step_(w) == "after") return true; if (Step_(w) != "fight") return false; var n = Of(w); if (n.Fails >= 0 || n.Kneels >= 0) return true; n.Fails = 0; w.Speak(text, 260); w.Cue("boat-sinks", w.Hunter.Feet, 1); return true; }
 
     public override void Tick(ProjectGame w)
     {
@@ -175,7 +175,7 @@ internal sealed class Lend : Hunt
         }
         boat.Cast(w, .05f); int t = 0;
         if (how == "bound") { yield return For(150); w.Speak("Six strokes of ink, side by side. The page is heavy, and it drips.", 330); yield return For(340); }
-        else { yield return () => { if (++t % 40 == 20 && t < 260) w.Cue("splash", boat.To(new(2.4f, 0, .6f * MathF.Sin(t))), .7f); return t > 300; }; w.Speak("It goes down without a sound. The ladles stay on the water for a while, all with their cups up.", 400); yield return For(400); }
+        else { yield return () => ++t > 300; w.Speak("It goes down without a sound. The ladles stay on the water for a while, all with their cups up.", 400); yield return For(400); }
         foreach (var part in Shut(w, () => Dawn(w), 60)) yield return part; Close(w, how == "bound" ? Verdict.Bound : Verdict.Killed, how == "bound" ? "“It is quiet,” says Isa. In your bag something knocks, three times." : "On the beach they burn the mats of the spare seats. Nami does not carve today.");
     }
     private static void Dawn(ProjectGame w) { var n = Of(w); w.Hunter.Lamp.Unhook(); Skiff.Of(w).Lands(w); w.Hour = 6.5f; n.With = false; n.Lights = -1; n.Landed = true; var h = w.Hunter; h.Place(Ground.On(Amagaura.On(1.6f, 0, -35)), Flat(Amagaura.On(5.5f, 0, -27) - Amagaura.On(1.6f, 0, -35))); w.Dog.Place(Ground.On(Amagaura.On(-.2f, 0, -36)), Hounds.Dogs.Heel); }
@@ -261,7 +261,7 @@ internal sealed class Lend : Hunt
         }
     }
     /// <summary>Lights come over the water, one after another.</summary>
-    internal static void Rows(ProjectGame w) { var n = Of(w); if (n.Lights < 0 || !Skiff.Of(w).Aboard) return; n.Lights++; if (n.Lights is > 0 and < 900 && n.Lights % 50 == 0) w.Cue("wade", Skiff.Of(w).To(new(-3, 0, -9 + n.Lights * .008f)), .25f); }
+    internal static void Rows(ProjectGame w) { var n = Of(w); if (n.Lights < 0 || !Skiff.Of(w).Aboard) return; n.Lights++; if (n.Lights is > 0 and < 900 && n.Lights % 40 == 0) w.Cue("oars", Skiff.Of(w).To(new(n.Lights % 80 == 0 ? -4 : 5, 0, -24 + n.Lights * .022f)), 1); }
 
     // ---------------------------------------------------------------- the player who tests it
 

@@ -14,6 +14,13 @@ namespace MantisProject.Island;
 internal sealed class Woods
 {
     // How far the top moves with its trunk, its branches, its leaves and under a foot, in a wind of ten metres per second.
+    /// <summary>The colour of a bamboo grass: green to blue green, paler in some patches, and straw where it has dried. More blue than .49 and Art/island/leaf.glsl takes it for a blossom.</summary>
+    private static Vector3 Cane(ScatterPoint p)
+    {
+        float patch = Patch(p.Position, 7, 41), dice = Patch(p.Position, .31f, 43); if (p.Rank > .89f) return Vector3.Lerp(new(1.55f, .92f, .48f), new(1.15f, .74f, .48f), dice);
+        var c = Vector3.Lerp(Vector3.Lerp(new(.52f, .74f, .70f), new(.92f, .92f, .46f), Smooth(.35f, .68f, patch)), new(.48f, .58f, .42f), .5f * dice) * (.60f + .50f * p.Rank); return c with { Z = Min(.49f, c.Z) };
+    }
+
     private static readonly Vector4 TreeBend = new(.42f, .045f, .012f, 0), FernBend = new(.05f, .06f, .010f, .32f), SasaBend = new(.09f, .02f, .014f, .38f), BroadBend = new(.22f, .035f, .02f, 0);
     private const float Gale = 14, Horizon = 2300;
 
@@ -95,8 +102,12 @@ internal sealed class Woods
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They come in groups, never evenly.
         low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
             new FoliageLevel(0, Undergrowth.Fern(fern, maps, 0)), new FoliageLevel(.014f, Undergrowth.Fern(fern, maps, 1))) { Reach = 62, Dense = .35f, Tilt = .55f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.55f, .64f, .52f), new(.98f, .82f, .46f), p.Rank * p.Rank) });
-        low.Add(new(new TerrainScatter(71, .62f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.4f || path < 1.5f || Valley.Water(p.X, p.Z) < 1.2f ? 0 : Room(p) * Clear(p) * Smooth(.54f, .66f, Patch(p, 15, 23)) * .8f; }) { MinScale = .65f, MaxScale = 1.35f },
-            new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1))) { Reach = 66, Dense = .4f, Tilt = .4f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => new Vector3(.8f, .85f, .72f) * (.75f + .5f * p.Rank) });
+        // Bamboo grass: three plants of every age. Where it is dense it stands higher, one in nine has dried, and a whole patch can be paler than the next one.
+        for (int kind = 0; kind < 3; kind++)
+        {
+            int me = kind; low.Add(new(new TerrainScatter(71 + 200 * (ulong)kind, 1.07f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.4f || path < 1.5f || Valley.Water(p.X, p.Z) < 1.2f ? 0 : Room(p) * Clear(p) * Smooth(.54f, .66f, Patch(p, 15, 23)) * .8f; }) { MinScale = .48f, MaxScale = 1.45f, Adjust = p => p with { Scale = p.Scale * (.72f + .42f * Smooth(.56f, .74f, Patch(p.Position, 15, 23))), Stretch = .78f + .5f * Patch(p.Position, 2.3f, 77 + (uint)me) } },
+                new FoliageLevel(0, Undergrowth.Sasa(sasa, maps, 0, kind)), new FoliageLevel(.02f, Undergrowth.Sasa(sasa, maps, 1, kind))) { Reach = 66, Dense = .4f, Tilt = .65f, Sway = 1.4f * WindField.Reach(SasaBend.X, SasaBend.Y, SasaBend.Z, SasaBend.W, Gale), Tint = static p => Cane(p) });
+        }
         low.Add(new(new TerrainScatter(81, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .4f || Exact.Far(p, Cove.House) < 5 ? 0 : Room(p) * .40f * (Path(p.X, p.Z) < .8f ? .2f : 1)) { MinScale = .55f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps, 0)), new FoliageLevel(.012f, Undergrowth.Fallen(still, maps, 1))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1.15f, 1.02f, .88f) * (.75f + .7f * p.Rank) });
         // Between the ferns: young green in the moss, dead branches, and small twigs around them.
         low.Add(new(new TerrainScatter(161, .42f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.2f || path < .5f || Valley.Water(p.X, p.Z) < .8f || Isle.At(p) == Region.Shut ? 0 : Room(p) * Math.Clamp(Smooth(.38f, .60f, Patch(p, 2.6f, 65)) + .75f * Moss(p.X, p.Z), 0, 1) * Smooth(.5f, 1.4f, path) * .75f; }) { MinScale = .65f, MaxScale = 1.45f },
