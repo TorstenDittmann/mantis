@@ -512,7 +512,7 @@ internal sealed partial class Likeness
         if (own.Straw is not ("" or "shore" or "salt" or "road") && !sits && who.Name != "kinu") { if (own.Straw is not ("rain" or "ferry")) parts.AddRange(Winter.Boots(from, Worlds([.. from.Bones]), level)); parts.Add(Winter.Cape(from, Worlds([.. from.Bones]), from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, name_: who.Name, low: own.Straw == "ferry" ? -.08f : 0, gap: own.Straw == "ferry" ? 1.12f : .07f)); }
         // Whoever sits down outside keeps the cape on, and it stands on the ground around him.
         if (caped) { var at = Worlds([.. from.Bones]); parts.Add(Winter.Cape(from, at, from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, who.Name, 1.225f - at[from.FindBone("neck")].Translation.Y)); }
-        if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), level == 0).Skip(2 - shoes) : []);
+        if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), false).Skip(2 - shoes) : []);
         if (!sits && who.Name is ("tazu" or "kinu" or "matahachi" or "sakubei" or "jiro" or "sakon" or "yahei" or "rintaro")) Kneed(parts, from, !OfShore(who.Name)); if (Monk(who.Name)) Habit(parts, from, who, sits); if (who.Name is "kasaji" or "sakubei") Towel(parts, from); if (who.Name == "priest") Robed(parts, from); if (own.Straw == "salt") Aproned(parts, from);
         // What is made of the same stuff is one piece, because every piece costs a draw.
         parts = Joined(parts, from, ("hands", ["left", "right"]), ("cotton", ["sock", "tabi"]), ("belt", ["belt", "knot"]), ("sandal", ["sandal"]));
@@ -727,10 +727,11 @@ internal sealed partial class Likeness
     public void Alone(Canvas canvas, in Matrix4x4 place, float large = 1) => Draw(canvas, place, default, true, large);
     private readonly Vector3 _rest;
     // Whoever sits holds the neck further forward than whoever stands, so the breast below it goes back by that much, or it would come through the cloth.
-    private void Draw(Canvas canvas, in Matrix4x4 place, Vector3 back, bool alone = false, float large = 1)
+    private void Draw(Canvas canvas, in Matrix4x4 place, Vector3 back, bool alone = false, float large = 1, bool dark = false)
     {
+        int from = canvas.Scene.Batches.Count;
         var at = place;
-        float far = large == 1 ? Vector3.Distance(canvas.Eye, place.Translation + new Vector3(0, 1.4f, 0)) : Vector3.Distance(canvas.Eye, Vector3.Transform(new Vector3(0, 1.4f, 0), place)) / large; var nigh = Nigh(Dressed, far); int level = far < 1.9f && nigh != null ? 0 : far < 9 ? 1 : 2, which = level + 3 * (int)Dressed; bool dot = far > 40 && which == 2 && _model.Dots[0].IsValueCreated; var model = level == 0 ? nigh!.Model : dot ? _model.Dots[0].Value.Model : _model.Heads[which].Value; SkinPose pose; if (level > 0) pose = _poses[dot ? 12 : which] ??= model.CreatePose(SkinningMode.Gpu); else if (!nigh!.Poses.TryGetValue(this, out pose!)) nigh.Poses[this] = pose = model.CreatePose(SkinningMode.Gpu);
+        float far = large == 1 ? Vector3.Distance(canvas.Eye, place.Translation + new Vector3(0, 1.4f, 0)) : Vector3.Distance(canvas.Eye, Vector3.Transform(new Vector3(0, 1.4f, 0), place)) / large; var nigh = Nigh(Dressed, far); int level = far < 1.9f && nigh != null && !dark ? 0 : far < 9 ? 1 : 2, which = level + 3 * (int)Dressed; bool dot = far > 40 && which == 2 && _model.Dots[0].IsValueCreated; var model = level == 0 ? nigh!.Model : dot ? _model.Dots[0].Value.Model : _model.Heads[which].Value; SkinPose pose; if (level > 0) pose = _poses[dot ? 12 : which] ??= model.CreatePose(SkinningMode.Gpu); else if (!nigh!.Poses.TryGetValue(this, out pose!)) nigh.Poses[this] = pose = model.CreatePose(SkinningMode.Gpu);
         var bones = _bones[which] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = _nape * turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big * (Built(_model)?.Head ?? 1) };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
@@ -738,6 +739,15 @@ internal sealed partial class Likeness
         RenderPass Pass(string name) => name switch { "veil" => RenderPass.Transparent, "shade" => RenderPass.Shadow, "straw" or "bare" or "towel" => RenderPass.Both, "skin" or "hair" when level != 1 || Shorn(_model.Name) => RenderPass.Both, _ => RenderPass.Color };
         for (int i = 0; i < pose.Meshes.Count; i++) if (model.Parts[i].Name is var name && Seen(name)) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(at, Says(name))]) { Passes = Pass(name) });
         foreach (var pin in level == 0 ? nigh!.Pins : dot ? _model.Dots[0].Value.Pins : _model.Pins[which < 9 ? which : 11 + which]) if (Seen(pin.Name)) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * (Slip > 0 && pin.Name == "scarf" ? Loose() * at : at), Says(pin.Name))]) { Passes = Pass(pin.Name) });
+        // Close by too the shadow comes from the middle step.
+        if (level == 0) { Shadows(canvas, from, false); Draw(canvas, place, back, alone, large, true); } else if (dark) Shadows(canvas, from, true);
+
+    }
+
+    // Takes the shadow away from what was just drawn, or leaves only that.
+    private static void Shadows(Canvas canvas, int from, bool only)
+    {
+        var all = canvas.Scene.Batches; for (int i = all.Count - 1; i >= from; i--) { var left = only ? all[i].Passes & RenderPass.Shadow : all[i].Passes & ~RenderPass.Shadow; if (left == 0) all.RemoveAt(i); else if (left != all[i].Passes) all[i] = all[i] with { Passes = left }; }
     }
 
     public static void Shows()
