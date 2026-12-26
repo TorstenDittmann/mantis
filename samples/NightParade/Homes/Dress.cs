@@ -113,8 +113,8 @@ internal static class Dress
     /// <summary>A round lantern of paper on a cord.</summary>
     public static void Lantern(Maker m, Vector3 at, float r, Look paper, float cord = .24f)
     {
-        float h = r * 1.25f; Vector3 At(float u, float v) { float a = u * Tau, y = (v * 2 - 1) * h, w = r * Sqrt(Max(.12f, 1 - .84f * Pow(y / h, 2))) + .004f * Abs(Sin(v * 11 * PI)); return at + new Vector3(w * Cos(a), y, w * Sin(a)); }
-        m.Sheet(paper, At, 22, 33, Vector3.UnitY, (u, v) => new(u * r * 6.3f, v * h * 2), (_, v) => new(Vector3.One * (.5f + .7f * Exp(-Pow((v - .38f) * 3.2f, 2))), 1), (u, v, n) => { var o = (At(u, v) - at) with { Y = 0 }; return Vector3.Dot(n, o) < 0 ? -n : n; }); foreach (int s in (int[])[-1, 1]) m.Turned(Looks.Black, at + new Vector3(0, s * h - .010f, 0), [new(r * .36f, 0), new(r * .44f, .002f), new(r * .44f, .020f), new(r * .36f, .022f)], null, 16); m.Cord(Looks.Rope, .004f, at + new Vector3(0, h, 0), at + new Vector3(0, h + cord, 0));
+        float h = r * 1.25f; Vector3 At(float u, float v) { float a = u * Tau, y = (v * 2 - 1) * h, w = r * Sqrt(Max(.12f, 1 - .84f * Pow(y / h, 2))) + .075f * r * Abs(Sin(v * 5 * PI)); return at + new Vector3(w * Cos(a), y, w * Sin(a)); }
+        m.Sheet(paper, At, m.Coarse ? 7 : 14, m.Coarse ? 5 : 15, Vector3.UnitY, (u, v) => new(u * r * 6.3f, v * h * 2), (_, v) => new(Vector3.One * (.5f + .7f * Exp(-Pow((v - .38f) * 3.2f, 2))), 1), (u, v, n) => { var o = (At(u, v) - at) with { Y = 0 }; return Vector3.Dot(n, o) < 0 ? -n : n; }); foreach (int s in (int[])[-1, 1]) m.Turned(Looks.Black, at + new Vector3(0, s * h - .010f, 0), [new(r * .36f, 0), new(r * .44f, .002f), new(r * .44f, .020f), new(r * .36f, .022f)], null, 9); m.Cord(Looks.Rope, .004f, at + new Vector3(0, h, 0), at + new Vector3(0, h + cord, 0));
     }
 
     // ---------------------------------------------------------------- the teahouse

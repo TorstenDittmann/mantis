@@ -13,7 +13,7 @@ internal static class Square
 {
     private static readonly Homestead Well = Stand(-.8f, -9.6f, .85f), Cart = Stand(-3.4f, 9.2f, 2.45f), Tree = Stand(0, .3f, 0);
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = Momiji.On(s, l) with { Y = 0 }, Turn = Momiji.Toward(quarters) };
-    private static readonly House TheWell = new("well", (shell, fine, _) => Water(shell, fine), 2.6f) { Plain = 16 }, TheCart = new("cart", (shell, fine, _) => Load(shell, fine), 2.6f) { Plain = 16 }, Rope = new("maple-rope", (shell, _, _) => Holy(shell), 1.6f) { Casts = 0b0011 };
+    private static readonly House TheWell = new("well", (shell, fine, _) => Water(shell, fine), 2.6f) { Plain = 16 }, TheCart = new("cart", (shell, fine, _) => Load(shell, fine), 2.6f) { Plain = 16 }, Rope = new("maple-rope", (shell, _, _) => Holy(shell), 1.6f) { Plain = 9, Casts = 0b0011 };
 
     /// <summary>The boards that lie over half of the well, where the sun comes first, and a dry place beside the wheel of the cart.</summary>
     public static Vector3 Lid => Well.On(.34f, .792f, .46f);
@@ -126,7 +126,7 @@ internal static class Square
     private static void Holy(Maker m)
     {
         var (middle, r) = Broadleaf.All[^1].Girth(1.78f); r -= .02f; Vector3 At(float a) => new(middle.X + Cos(a) * r, 1.78f + .05f * Sin(a * 2 + 1) - .05f * Cos(a), middle.Z + Sin(a) * r);
-        for (int k = 0; k < 3; k++) { var line = new Vector3[181]; for (int i = 0; i <= 180; i++) { float a = i * Tau / 180, turn = a * 17 + k * Tau / 3; var o = new Vector3(Cos(a), 0, Sin(a)); float thick = .034f + .016f * Cos(a - PI / 2); line[i] = At(a) + (o * Cos(turn) + Vector3.UnitY * Sin(turn)) * thick; } m.Tube(Looks.Rope, line, t => .036f + .016f * Cos(t * Tau - PI / 2), new(.98f, .93f, .84f), 8); }
+        for (int k = 0; k < 3; k++) { var line = new Vector3[73]; for (int i = 0; i <= 72; i++) { float a = i * Tau / 72, turn = a * 9 + k * Tau / 3; var o = new Vector3(Cos(a), 0, Sin(a)); float thick = .034f + .016f * Cos(a - PI / 2); line[i] = At(a) + (o * Cos(turn) + Vector3.UnitY * Sin(turn)) * thick; } m.Tube(Looks.Rope, line, t => .036f + .016f * Cos(t * Tau - PI / 2), new(.98f, .93f, .84f), 6); }
         for (int i = 0; i < 6; i++) { float a = (i + .5f) * Tau / 6; Things.Put(m, At(a) + new Vector3(Cos(a) * .07f, -.06f, Sin(a) * .07f), PI / 2 - a, b => Things.Strip(b, .42f)); for (int k = 0; k < 9; k++) { float c = a + .20f + .012f * k; var top = At(c) + new Vector3(Cos(c), 0, Sin(c)) * .04f; m.Stalk(Looks.Straw, top, top + new Vector3(Cos(c) * .02f, -.30f - .06f * Dice(i * 9 + k), Sin(c) * .02f), .006f, new(.62f, .56f, .46f)); } }
     }
 }

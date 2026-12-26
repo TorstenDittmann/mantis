@@ -54,7 +54,7 @@ internal static class Sticks
         // There was no room left in it, so the last ones lean at its side and lie before it.
         for (int i = 0; i < 6; i++) { float x = Wide / 2 + .16f + .07f * i, z = .30f - .04f * i; m.Log(Looks.Hinoki, new(x + .10f, .02f, z), new(Wide / 2 + .03f + .012f * i, 1.18f + .05f * Dice(i, 3421), -.02f + .03f * i), .015f, .013f, new(.01f, 0, 0), Vector3.Lerp(new(1, .82f, .6f), new(.5f, .5f, .46f), Dice(i, 3422)), .05f, 8); }
         for (int i = 0; i < 4; i++) { float a = .25f * (Dice(i, 3423) - .5f); m.Log(Looks.Damp, new(-.9f + .2f * i, .035f + .02f * i, .78f + .05f * i), new(.45f + .22f * i, .035f + .012f * i, .78f + a + .05f * i), .016f, .014f, default, new(.7f, .7f, .62f), .05f, 8); }
-    }, 2.2f);
+    }, 2.2f) { Plain = 8 };
 
     public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Rack, Child, All]) yield return () => { while (h.Ahead()) { } }; }
     public static void Solids(Plan plan) { foreach (var (at, turn) in Racks.Value) plan.Box(at + Vector3.Transform(new Vector3(0, 0, .22f), Matrix4x4.CreateRotationY(turn)), new(Wide + .3f, 1.5f, .62f), turn, new(1, 1, 1, 0)); }

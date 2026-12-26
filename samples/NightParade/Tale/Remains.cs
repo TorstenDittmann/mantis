@@ -129,7 +129,7 @@ internal static class Remains
         // The cord that he tied under his chin is still tied.
         m.Cord(Looks.Rope, .0065f, Shell(-.30f, .03f, .02f), Shell(0, .055f, .035f), Shell(.30f, .03f, .02f)); foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Rope, .005f, Shell(0, .055f, .037f), Shell(s * .10f, .14f, .05f), Shell(s * .13f, .22f, .045f));
         for (int i = 0; i < 30; i++) { float a = (i + .6f * Maker.Dice(i, 3103)) / 30 * MathF.Tau, long_ = .05f + .11f * Maker.Dice(i, 3104), row = .32f + .135f * (i % 3); if (Opens(a) < .35f) continue; var p = Shell(a, row, .034f); fine.Tube(Snow.Ice, [p, p - new Vector3(0, long_ * .6f, 0), p - new Vector3(0, long_, 0)], t => .0055f * (1.02f - t), new(.4f, 1, 1), 6); }
-    }, 1);
+    }, 1) { Plain = 7 };
     private static readonly House Rim = new("left-rim", (m, fine, _) =>
     {
         for (int i = 0; i < 46; i++) { float a = i / 46f * MathF.Tau, r = 1 + .06f * (Maker.Dice(i, 3110) - .5f); var p = new Vector3(MathF.Sin(a) * .335f * r, .012f, MathF.Cos(a) * .255f * r); m.Stone(Snow.Ice, p, new(.075f, .035f + .03f * Maker.Dice(i, 3111), .06f), a, .5f, new(.5f, 1, 1), 8); }

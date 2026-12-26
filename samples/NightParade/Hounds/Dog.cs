@@ -3,7 +3,7 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Hounds;
 
-internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Hang, Hurt, Sit, Taken, Above, Bars }
+internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Dart, Hang, Hurt, Sit, Taken, Above, Bars }
 
 /// <summary>
 /// Your dog. On the trail it runs ahead and waits, so nothing on the screen has to point the way. In a fight it circles,
@@ -82,7 +82,8 @@ internal sealed class Dog(ProjectGame game)
         if (Mood == Dogs.Hurt) { game.Once("Not now. It licks its paw."); return; }
         if (game.Rival != null && Mood == Dogs.Fight)
         {
-            if (Ready) Go(Dogs.Spring); else if (Rest > 0) game.Cue("whine", Feet, .5f);
+            // While a blow is on its way it does not bite. It runs in where the thing must see it, and the thing looks round.
+            if (Ready) { if (game.Rival.Heeds) { if (_drawn != game.Rival) _tricks = 0; (_drawn, _turned) = (game.Rival, 0); Go(Dogs.Dart); } else Go(Dogs.Spring); } else if (Rest > 0) game.Cue("whine", Feet, .5f);
             return;
         }
         if (_visit != null) { Leave(); return; }
@@ -105,6 +106,7 @@ internal sealed class Dog(ProjectGame game)
         if (Rest > 0) Rest--; if (_fed > 0 && --_fed % 3 == 0 && Rest > 0) Rest--; // Who has eaten is sooner on its legs again.
         var hunter = game.Hunter;
         var foe = game.Rival is Nozuchi ? null : game.Rival; // To that one it makes no sound.
+        if (foe is { Worries: true, Hostile: true } && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point or Dogs.Sit) && _visit == null && Lent == null && Rides == null && Treads == null && Shuns == null && Far(foe.Feet, hunter.Feet) < 9) { Go(Dogs.Fight); game.Cue("growl", Feet, .8f); }
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0; _stays = Far(hunter.Feet, hunter.FeetBefore) < .002f && !hunter.Seated && !hunter.Crouched ? _stays + 1 : 0; _leant = _stays == 0 ? 0 : Leans ? _leant + 1 : _leant; if (_dry > 0) _dry--;
@@ -126,6 +128,7 @@ internal sealed class Dog(ProjectGame game)
                 else if (_amble.Smells) { Eye = _amble.Spot; if (want == 0 && _still % 50 == 20) game.Cue("sniff", Feet, .5f); }
                 else if (want == 0) Eye = game.Trail.Hind.Here ? game.Trail.Hind.Feet + new Vector3(0, .9f, 0) : game.Walker.Here ? game.Walker.Feet : Yokai.Silk.Of(game).Threads > 0 ? game.Hunter.Feet : game.Beans.Here ? game.Beans.Feet + new Vector3(0, .3f, 0) : game.Mikoshi.Here && Far(game.Mikoshi.Feet, Feet) < 14 ? game.Mikoshi.Feet + new Vector3(0, game.Mikoshi.High * .8f, 0) : game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 if (Leans) { goal = Ground.On(hunter.Feet + Scale(Right(hunter.Ahead), .40f) + Scale(hunter.Ahead, .30f)); float off_ = Far(goal, Feet); want = off_ > (_still > 0 ? .30f : .17f) ? MathF.Min(1.6f, .7f + off_) : 0; Eye = want == 0 ? Feet + Scale(hunter.Ahead, 3) : goal; }
+                if (want == 0 && _still > 60 && _amble.Act == null && Hearth() is { } fire) Eye = fire;
                 break;
             case Dogs.Lead:
                 // Nose down, some metres ahead, and it waits for slow hunters.
@@ -215,7 +218,7 @@ internal sealed class Dog(ProjectGame game)
                 var off = Unit(Flat(Feet - foe.Feet));
                 goal = foe.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
                 want = 4.2f;
-                if (Ticks % 210 == 0) _side = -_side;
+                if (Ticks % 210 == 0) _side = -_side; if (Poised) { goal = Feet; want = 0; if (game.Rival!.Soon < 26 && game.Fact("dog.shows") != "") Call(); } // For pictures: ape:den@16@dog.shows=1
                 if (Ticks % 150 is 8 or 34 or 60) game.Cue("bark", Feet, 1);
                 break;
             case Dogs.Spring:
@@ -223,9 +226,22 @@ internal sealed class Dog(ProjectGame game)
                 Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
                 if (Far(Feet, foe.Feet) < 1.25f)
                 {
-                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                    if (foe.Bite()) { _bit = Flat(Feet - foe.Feet); _tricks = 0; Bites++; Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Once("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
                 }
                 else if (Ticks > 150) Go(Dogs.Fight);
+                break;
+            case Dogs.Dart:
+                if (foe == null || _drawn is not { Here: true } one) { Go(foe == null ? Dogs.Heel : Dogs.Fight); break; } foe = one;
+                Eye = foe.Feet; var aside = Unit(Flat(Feet - foe.Feet));
+                if (_turned > 0) { goal = foe.Feet + Scale(aside, 3.2f); want = _turned < 26 ? 0 : 4.5f; if (want == 0) _speed = 0; if (++_turned > 50) Go(Dogs.Fight); break; }
+                goal = foe.Feet + Scale(aside, 1.1f); want = 11; _speed = MathF.Max(_speed, 5);
+                if (Far(Feet, foe.Feet) < 2.3f)
+                {
+                    // Too late, or once too often: it waits for the dog, and the blow finds it.
+                    if (!foe.Heeds || _tricks > 1) { game.Cue("blow", Feet, .7f); _tricks = Math.Max(0, _tricks - 1); Hit(foe); break; }
+                    _tricks++; _turned = 1; Turned++; foe.Startles(Feet + new Vector3(0, .4f, 0)); game.Cue("snarl", Feet, 1.2f); game.Cue("bark", Feet, 1.1f); Rest = (_tricks == 1 ? 270 : 390) * (game.Nature.FearsDog ? 2 : 3) / 3;
+                }
+                else if (Ticks > 60) Go(Dogs.Fight);
                 break;
             case Dogs.Hang:
                 if (foe == null) { Go(Dogs.Heel); break; }
@@ -254,6 +270,7 @@ internal sealed class Dog(ProjectGame game)
         // After the rain too, and now and then in the middle of it.
         if (_shakes == 0 && Ticks % 60 == 30 && foe == null && Mood is Dogs.Heel or Dogs.Point && _shakes == 0 && (Soaked > .35f && _rain < .04f || Soaked > .85f && _dry == 0)) (_shakes, _dry) = (93, 2400);
         if (_shakes == 93) game.Cue("shake", Feet, .8f); if (_shakes is > 20 and < 80) Soaked *= .985f;
+        if (Mood == Dogs.Heel && foe == null) Wants(ref want); else _whim = 0;
         if (_shakes > 0) { _shakes--; if (foe == null) want = 0; else _shakes = 0; }
         _speed = Mix(_speed, want, .15f);
         var way = Flat(goal - Feet);
@@ -266,6 +283,26 @@ internal sealed class Dog(ProjectGame game)
         else if (Mood == Dogs.Bars && game.Smell == ProjectGame.Nose.Leaves) Ahead = Turn(Ahead, Scale(_wall, -1), .12f);
         else if (Far(Eye, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Eye - Feet)), .1f);
         Breathes(); Show();
+    }
+
+    // ---- What it does for itself
+    private int _whim, _idle; private string _does = ""; private static int Whims(string does) => does switch { "sneeze" => 115, "rolls" => 285, _ => 230 };
+    /// <summary>In high grass it sneezes, in soft earth it digs, and in fresh snow it lies down on its back. None of it while something goes on, and never twice within minutes.</summary>
+    private void Wants(ref float want)
+    {
+        bool free = _visit == null && Lent == null && Rides == null && Treads == null && _eats == 0 && _sings == 0 && _shakes == 0 && game.Chapter == Chapter.Free && _amble.Act == null; if (!free) { _whim = 0; return; }
+        if (_whim > 0) { want = 0; int t = Whims(_does) - _whim--; if (_does == "sneeze" && t is 33 or 90) game.Cue("sniff", Feet + Scale(Ahead, .4f), 1.2f); if (_does == "dig" && t % 18 == 4) game.Cue("paws", Feet + Scale(Ahead, .4f), .5f); if (_does == "rolls" && t is 25 or 80 or 150) game.Cue("snow-gives", Feet, .4f); return; }
+        if (game.Tick == 100 && game.Fact("dog.shows") is { Length: > 1 } show) { _does = show; _whim = Whims(show); return; } // For pictures: at:-1361,-355,0@12@dog.shows=rolls
+        if (_still > 1000 || ++_idle < 5400 || Ticks % 60 != 0 || Far(Feet, game.Hunter.Feet) > 9) return; float dice = Mantis.Core.SeededNoise.At(Ticks, 7, 0, 523); if (dice > (_amble.Smells && _still > 30 ? .6f : .05f)) return;
+        bool snow = Skies.Air.Over(game, Feet).White > .6f, inside = Homes.Homestead.All.Any(home => Far(home.At, Feet) < MathF.Max(home.Room.X, home.Room.Z) + 1); if (inside) return;
+        _does = snow ? "rolls" : _amble.Smells ? "dig" : _rain < .04f && Island.Slopes.Tussocks(Feet, 0) > .5f ? "sneeze" : ""; if (_does == "") return; (_whim, _idle) = (Whims(_does), 0);
+    }
+    /// <summary>What flies from under its paws while it digs, in seconds since it began, or below 0.</summary>
+    internal float Digs => _whim > 0 && _does == "dig" ? (Whims(_does) - _whim) / 60f : -1;
+    /// <summary>The fire of a room in which it stands.</summary>
+    private Vector3? Hearth()
+    {
+        foreach (var home in Homes.Homestead.All) if (home.Hearth is { } at && Far(home.On(at.X, at.Y, at.Z), Feet) < 4.6f) return home.On(at.X, at.Y, at.Z); return null;
     }
 
     private float _run; private int _breaths, _breath, _ring;
@@ -341,6 +378,8 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>A tick in which the world stands still.</summary>
     public void Hold() { (Before, AheadBefore) = (Feet, Ahead); Motion.Hold(); }
 
+    /// <summary>What it is seen to do, for tests.</summary>
+    internal string? Doing { get; private set; }
     /// <summary>What the body does, for the eye alone.</summary>
     private void Show()
     {
@@ -354,8 +393,10 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Heel when _eats > 0 && stands: act = "drink"; since = Meal - _eats; break;
             case Dogs.Heel when _sings > 0: act = stands ? "howl" : null; since = 230 - _sings; break;
             case Dogs.Heel when _amble.Act is { } does: act = _amble.Lead is { } lead ? Astray.Shows(lead.Mood, does, stands) : stands || does == "track" ? does : null; watch = does == "track" ? null : _amble.Watch; break;
+            case Dogs.Heel when _whim > 0 && stands: (act, since) = (_does, Whims(_does) - _whim); break;
             case Dogs.Heel when _amble.Smells && stands: act = "track"; break;
-            case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 ? face : null; 
+            case Dogs.Heel: watch = Ticks % 260 < 70 && near < 6 || near > 4.5f && Ticks % 200 < 75 && Dot(Feet - hunter.Feet, Ahead) > 0 ? face : null;
+                if (stands && _still > 90 && Hearth() is { } fire) { (act, since, watch) = ("hearth", _still - 90, null); break; }
                 // Who stays long gets a nose under the hand. Then it sits, lies down, and at last it sleeps.
                 if (Leans && stands && Far(Feet, hunter.Feet) < .85f) { (act, since, watch) = ("lean", _still, null); break; }
                 if (stands && _still > 200) (act, since) = _still < 330 && near < 2 ? ("nudge", _still - 200) : _still < 1100 ? ("sit", _still - 330) : _still < 2400 ? ("lie", _still - 1100) : ("sleep", _still - 2400);
@@ -366,13 +407,15 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Lost when game.Trail.Sought != null && _pace > .4f: act = _warm > 14 ? pace < 3.7f ? "track" : null : stands ? "wait" : null; watch = _warm > 14 ? null : face; break;
             case Dogs.Lost: act = "lost"; break;
             case Dogs.Above: (act, since) = !stands ? (null, since) : Treed ? ("tree", _up % 210) : Knows ? ("growl", since) : _hark > 25 ? ("harks", since) : (null, since); watch = Knows ? Eye : null; break;
-            case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
+            // Nearer than it likes, it is afraid and shows it. From farther off it is a warning.
+            case Dogs.Warn: act = Shuns is { } shun && Far(Feet, shun.At) < shun.Keep * .8f ? "fear" : "danger"; watch = Eye + new Vector3(0, 1.2f, 0); break;
             case Dogs.Sit when Rides is { } seat: (act, watch) = ("sit", seat.Face); break;
             case Dogs.Sit when _visit is { } v && _onward.Asks: act = stands ? "come" : null; watch = stands ? face : null; break;
             case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Manner is { } way ? way : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, Manner == null ? 1.2f : 1.62f, 0); since = Manner == null ? _still : Math.Min(_still, ++_mannered); break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
-            case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
+            case Dogs.Fight: act = Poised ? "poised" : Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
+            case Dogs.Dart: (act, since, watch) = _turned is > 0 and < 32 ? ("snaps", _turned, foe) : _turned == 0 && Ticks > 6 ? ("leap", Ticks, foe) : (null, since, foe); break;
             case Dogs.Hang: act = "hang"; break;
             case Dogs.Bars when game.Smell == ProjectGame.Nose.Leaves && stands:
                 int t = game.SmellTicks; (act, watch) = (t < Hears ? "bars" : t < Growls ? "hears" : t < Stops ? "warns" : "frozen", t < Hears ? face : Eye); break;
@@ -384,7 +427,7 @@ internal sealed class Dog(ProjectGame game)
         if (Treads is { } led) (act, watch) = (led.Act, led.Act is null or "track" ? null : led.Face);
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
         if (_flies > 0) (act, since, watch) = (_high > 0 ? "drops" : "thrown", _long - _flies, null); else if (_lands > 0) (act, since, watch) = ("lands", Down - _lands, null);
-        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Treads is { } own ? p with { Y = own.Floor(p) } : Rides != null ? p with { Y = Feet.Y } : _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
+        Doing = act; Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Treads is { } own ? p with { Y = own.Floor(p) } : Rides != null ? p with { Y = Feet.Y } : _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
     }
 
     /// <summary>Where it was against the beast when its teeth closed. From there it wheels round to the heel, and the beast turns after it.</summary>
@@ -412,6 +455,16 @@ internal sealed class Dog(ProjectGame game)
         Go(Dogs.Fight); float high = Feet.Y - Ground.On(Feet).Y; if (high < .5f) { Feet = Ground.On(Feet); return; }
         (_high, _speed) = (high, 0); _flies = _long = (int)(60 * MathF.Sqrt(2 * high / 9.8f)); _thrown = Scale(Ahead, 1.6f / _long);
     }
+
+    /// <summary>Whose head it turns, for how long it has been turned, and how often in a row the same has been done. After two times it is expected; a bite in between, and it is new again.</summary>
+    private Foe? _drawn; private int _turned, _tricks;
+    /// <summary>How often a blow went past because of it. For the player of whole games.</summary>
+    internal int Turned { get; private set; }
+    /// <summary>How often it came too late or once too often, and how often it had a hold.</summary>
+    internal int Late { get; private set; } internal int Bites { get; private set; }
+    /// <summary>A blow that you could let it spoil is on its way: it goes down in front and waits for the whistle.</summary>
+    internal bool Poised => Ready && _covered == 0 && game.Rival is { Heeds: true, Soon: > 14 and < 52 } foe && Far(Feet, foe.Feet) < 7;
+    private void Hit(Foe foe) { Late++; Go(Dogs.Hang); Shaken(); Rest += 120; game.Cue("whine", Feet, .7f); }
 
     private int _covered;
     /// <summary>For the player and the tests: does it stand behind you now?</summary>

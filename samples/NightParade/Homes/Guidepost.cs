@@ -78,8 +78,8 @@ internal static class Guidepost
             Vector3 On(float x, float y, float z) => new Vector3(0, up + y - droop * x, 0) + way * x + shift + out_ * z;
             float from = -.17f, to = Long, half = Wide / 2, round = .010f; bool new_ = p.Id == "tokowa" && arm.Road is 7 or 8;
             float High_(float x) => x < to - .13f ? half + .006f * Sin(x * 17 + i) : half * Math.Max(0, (to - x) / .13f) * .92f + .012f; var tint = new Vector3(.86f + .24f * Dice(i, of + 5));
-            foreach (int s in (int[])[-1, 1]) m.Sheet(Board, (u, v) => { float x = from + u * (to - from), h = High_(x), y = (v * 2 - 1) * h; return On(x, y, s * (thick / 2 - round * Pow(Abs(v * 2 - 1), 8)) + .0022f * Maker.Wave(x * 9, y * 40, of + 6)); }, 40, 14, out_ * s, (u, v) => new(u * 1.2f + i * .37f, v * .24f + i * .21f), (u, v) => new(tint * (.82f + .18f * (1 - Pow(Abs(v * 2 - 1), 6))), 1));
-            foreach (int s in (int[])[-1, 1]) m.Sheet(Board, (u, v) => { float x = from + u * (to - from); return On(x, s * High_(x), (v - .5f) * (thick - 2 * round) * 1.35f); }, 40, 1, Vector3.UnitY * s, (u, v) => new(u * 1.2f, v * .03f), (_, _) => new(tint * .8f, 1));
+            foreach (int s in (int[])[-1, 1]) m.Sheet(Board, (u, v) => { float x = from + u * (to - from), h = High_(x), y = (v * 2 - 1) * h; return On(x, y, s * (thick / 2 - round * Pow(Abs(v * 2 - 1), 8)) + .0050f * Maker.Wave(x * 6, y * 22, of + 6)); }, 16, 6, out_ * s, (u, v) => new(u * 1.2f + i * .37f, v * .24f + i * .21f), (u, v) => new(tint * (.82f + .18f * (1 - Pow(Abs(v * 2 - 1), 6))), 1));
+            foreach (int s in (int[])[-1, 1]) m.Sheet(Board, (u, v) => { float x = from + u * (to - from); return On(x, s * High_(x), (v - .5f) * (thick - 2 * round) * 1.35f); }, 16, 1, Vector3.UnitY * s, (u, v) => new(u * 1.2f, v * .03f), (_, _) => new(tint * .8f, 1));
             m.Sheet(Board, (u, v) => On(from, (u * 2 - 1) * High_(from), (v - .5f) * thick), 2, 1, -way, (u, v) => new(u * .24f, v * .03f), (_, _) => new(tint * .7f, 1)); m.Sheet(Board, (u, v) => On(to, (u * 2 - 1) * .012f, (v - .5f) * thick), 1, 1, way, (u, v) => new(u * .02f, v * .03f), (_, _) => new(tint * .9f, 1));
             foreach (float y in (float[])[-.055f, .055f]) fine.Stone(new_ ? Looks.Steel : Nail, On(-.005f, y, thick / 2 + .002f), new(.020f, .020f, .009f), i, .2f, null, 10);
             if (new_ && arm.Road == 8) foreach (float y in (float[])[-.02f, .06f]) fine.Stone(Cut, On(-.09f, y, thick / 2 + .0006f), new(.012f, .012f, .003f), i, .2f, null, 8);
@@ -88,10 +88,10 @@ internal static class Guidepost
             foreach (int s in (int[])[-1, 1]) for (int k = 0; k < n; k++)
             {
                 var face = out_ * s; var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); float along = .52f + Vector3.Dot(right, way) * ((n - 1) / 2f - k) * each; var at = On(along, -.004f, 0) + face * (thick / 2 + .0018f);
-                fine.Add(Cut, Solid.Text(arm.Signs[k].ToString(), font, size, .0010f, centered: true).Mesh, new Matrix4x4(right.X, right.Y, right.Z, 0, 0, 1, 0, 0, face.X, face.Y, face.Z, 0, at.X, at.Y, at.Z, 1), dress: false);
+                fine.Add(Cut, Brushed.Face(arm.Signs[k].ToString(), font, size), new Matrix4x4(right.X, right.Y, right.Z, 0, 0, 1, 0, 0, face.X, face.Y, face.Z, 0, at.X, at.Y, at.Z, 1), dress: false);
             }
         }
-    }, 1.9f))]);
+    }, 1.9f) { Plain = 12, Casts = 0b0011 })]);
 
     public static IEnumerable<Action> Parts() { foreach (var house in Made.Value) yield return () => { while (house.Ahead()) { } }; }
     public static Vector3 First => All.Value[0].At;

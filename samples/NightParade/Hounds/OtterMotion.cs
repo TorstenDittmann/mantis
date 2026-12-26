@@ -153,11 +153,11 @@ internal sealed class OtterSight(OtterMotion motion)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); Add(2, true);
+        var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(11, 0, 0, 0));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "otter-shade" : "otter", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "otter-shade" : "otter", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 }

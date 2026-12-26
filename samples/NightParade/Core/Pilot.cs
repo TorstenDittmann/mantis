@@ -262,7 +262,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         {
             int at = ape.Wind(blow) - ape.Ticks;
             if (_seen != blow || at > _seenAt) { _seen = blow; _answer = _random.Value() < skill ? 1 : _random.Value() < .5f ? 2 : 0; }
-            _seenAt = at;
+            _seenAt = at; if (_answer == 1 && at > 24) _whistles = blow.Parry ? _random.Value() < .25f * skill : _random.Value() < skill && blow != Blow.Grab; if (_whistles && at is < 24 and > 12 && game.Dog.Poised) { _whistles = false; return Press(Vault); }
             int hits = blow.Name switch { "leap" => blow.Strike, "backhand" => 3, _ => 5 };
             if (at > -blow.Strike - 1)
             {
@@ -278,7 +278,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (ape.Mood is Mood.Perch or Mood.Climb) return Wait();
         if (game.Charms > 0 && game.Named >= 0 && game.Chapter == Chapter.Den && far is < 9 and > 2 && ape.Mood == Mood.Stalk && ape.Ticks > 20 && Dot(Unit(ape.Heart - h.Eyes), h.Sight) > .93f && game.Paper is null or { Gone: true } && _wait == 0) { _wait = 420; return Press(Use); }
         if (game.Pictures > 0 && game.Called == 0 && far < 6 && game.Chapter == Chapter.Den) return Press(Reload);
-        if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380) return Press(Vault);
+        // Who is good keeps it back for a blow as often as he sends it for the leg.
+        if (game.Dog.Ready && far < 6 && ape.Mood == Mood.Stalk && _wait < 380 && (game.Dog.Turned + game.Dog.Bites) % 2 < 2 - skill * 1.6f) return Press(Vault);
         if (ape.Open) return Swing(far);
         // Between the blows a little pressure, but not against one that hears it.
         if (ape.Mood is Mood.Stalk && !game.Nature.Hears && _random.Chance(.03f * skill) && far < 4) return Swing(far);
@@ -300,7 +301,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (game.Dog.Mood == Hounds.Dogs.Taken && game.Ape.Prey is { } dog) return Far(h.Feet, dog) > 4 ? Walk(dog, true) : Press(game.Tick % 40 == 0 ? Vault : None);
         return Walk(Valley.Den + new Vector3((float)(4 * Sin(game.Tick / 90.0)), 0, (float)(4 * Cos(game.Tick / 90.0))), false);
     }
-    private float _wits = -1;
+    private bool _whistles; private float _wits = -1;
 
     /// <summary>It is above. Nobody sees through leaves: this player turns to what it has heard, true or not, and to where the dog looks if it is clever enough to look at the dog.</summary>
     private PlayerCommand Stalked()
