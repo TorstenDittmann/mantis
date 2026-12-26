@@ -34,7 +34,7 @@ internal sealed class Homestead
         House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
         Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
     };
-    internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Pass.Rooms.All, Coast.Isa.Home, Mountain.Hermit.Home, Yokai.SilkHouse.Home, Yokai.PaperHouse.Home, Pass.Castle.Room, Pass.Roots.Room]; private static Homestead[]? _all;
+    internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Three.All.Select(d => d.Home), .. Pass.Rooms.All, Coast.Isa.Home, Mountain.Hermit.Home, Yokai.SilkHouse.Home, Yokai.PaperHouse.Home, Pass.Castle.Room, Pass.Roots.Room]; private static Homestead[]? _all;
 
     public Matrix4x4 Place { get { var (s, c) = MathF.SinCos(Turn); return new Matrix4x4(c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(On(0, 0, 0)); } }
     /// <summary>Where a fire burns.</summary>
@@ -78,7 +78,7 @@ internal sealed class Homestead
         Coast.Ferry.Of(game).Draw(canvas, game); Weight.Part("Ferry", canvas.Scene);
         foreach (var home in All)
         {
-            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game) || home == Pass.Roots.Room && !Pass.Roots.Shows(canvas)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Yokai.PaperHouse.Home) { if (!Yokai.PaperPicture.Room(canvas, game)) continue; } else if (home == Yokai.SilkHouse.Home) Yokai.SilkHouse.Draw(canvas, Yokai.Silk.Of(game).Torn); else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); bool dark = home == Mill && Yokai.MillHouse.Dark(game); if (!dark) Evening(canvas, home, game.Hour, far); if (far > 40) continue;
+            if (home == Yokai.SilkHouse.Home && !Yokai.SilkPicture.Stands(canvas) || home == Coast.Isa.Home && !Coast.Amagaura.Stands || home == Mountain.Hermit.Home && !Mountain.Hermit.Stands(canvas) || home == Pass.Castle.Room && !Pass.Castle.Shows(canvas, game) || home == Pass.Roots.Room && !Pass.Roots.Shows(canvas) || !Three.Shows(canvas, game, home)) continue; float far = Vector3.Distance(canvas.Eye, home.On(0, 1, 0)); if (home == Kitchen.Home) { if (!Kitchen.Draw(canvas, game)) continue; } else if (home == Yokai.PaperHouse.Home) { if (!Yokai.PaperPicture.Room(canvas, game)) continue; } else if (home == Yokai.SilkHouse.Home) Yokai.SilkHouse.Draw(canvas, Yokai.Silk.Of(game).Torn); else if (home == Loft.Home) Loft.Draw(canvas, game, far); else home.House.Draw(canvas, home.Place); bool dark = home == Mill && Yokai.MillHouse.Dark(game); if (!dark) Evening(canvas, home, game.Hour, far); if (far > 40) continue;
             if (home.Walls != null && far < home.Near && (home != Kitchen.Home || canvas.Eye.Y < home.On(0, 2.6f, 0).Y)) canvas.Scene.LiveLight = home.Light;
             // Eyes that come in from the day open to the dark. By night they are open already.
             if (home.Room != default)

@@ -13,7 +13,8 @@ using Walker = Parade.Walker;
 /// <summary>
 /// The island after the last night. No ending is called the good one, and nobody counts them. One only finds what is different.
 /// Whoever has led them until it was light finds a town that noticed nothing, two bowls in the hut that somebody has drunk from, and on the ridge somebody who sits on the ground before the bench. One may sit down as well.
-/// Facts: "parade.end" as in <see cref="Front"/>, "after.days" how many nights have gone by since then, "after.sat" when one has sat there, "after.gone" when that place is empty again.
+/// Each seventh evening somebody has to go ahead of them again, see <see cref="Due"/>.
+/// Facts: "after.cut" when the last stroke has been cut again, "parade.end" as in <see cref="Front"/>, "after.days" how many nights have gone by since then, "after.sat" when one has sat there, "after.gone" when that place is empty again.
 /// </summary>
 internal static class After
 {
@@ -27,6 +28,33 @@ internal static class After
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
 
+    // ---------------------------------------------------------------- each seventh evening
+
+    private static int Days(ProjectGame w) => int.TryParse(w.Fact("after.days"), out int days) ? days : 0;
+    /// <summary>Whoever took the lantern has it. On the seventh evening the last stroke is gone from the post, the lights on the mountain stand still, and they wait until somebody goes ahead of them. Nobody has to: they wait at the doors as well.</summary>
+    internal static bool Due(ProjectGame w) => Led(w) && Days(w) >= 7;
+    internal static bool Cut(ProjectGame w) => w.Fact("after.cut") != "";
+    internal static void Cuts(ProjectGame w) { w.Facts["after.cut"] = "1"; w.Tell("Sixty.", 260); }
+    /// <summary>One evening on, whether they come past the hut now.</summary>
+    internal static bool Comes(ProjectGame w) => Due(w) && Cut(w) && Eve.Since(w) > 420 && w.Hour is >= 19 or < 2.5f && Far(w.Hunter.Feet, Island.Isle.Of("hermit").At) < 60;
+    /// <summary>They begin again behind whoever carries the light. It is the same way, and a little shorter. Whoever has gone the whole of it has seven days, and whoever has not hears them again.</summary>
+    internal static void Gone(ProjectGame w) { w.Facts.Remove("after.cut"); w.Facts.Remove("after.days"); Games.GetValue(w, _ => new()).Hour = -1; }
+    private static void Weekly(ProjectGame w)
+    {
+        if (w.Running != null || !Cut(w)) return;
+        if (w.Fact("after.cut") == "2") { w.Facts["after.cut"] = "1"; return; }
+        if (Comes(w) && w.Rival == null) { w.Facts.Remove("hunt.parade"); w.Facts["rest.parade"] = "front"; }
+    }
+    /// <summary>What people say as long as nobody has gone.</summary>
+    private static string? Waits(ProjectGame w, string id) => id switch
+    {
+        "kichi" => "“They stand still,” says Kichi. “All of them. They are looking down here.”",
+        "oyuki" => "“Somebody stood before my door until it was light,” says Oyuki. “I did not ask who.”",
+        "suma" => "“Eight bowls were not enough,” says Granny Suma.",
+        "jinbei" => "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”",
+        _ => null
+    };
+
     // ---------------------------------------------------------------- the ridge
 
     private static (Vector3 At, Vector3 Ahead) Place => Ridge.Before(-.30f);
@@ -35,7 +63,7 @@ internal static class After
 
     internal static void Tick(ProjectGame w)
     {
-        if (How(w) == "") return; var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
+        if (How(w) == "") return; Weekly(w); var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
         if (n.Hour >= 0 && w.Hour < n.Hour - 1) { w.Facts["after.days"] = (int.TryParse(w.Fact("after.days"), out int days) ? days + 1 : 1).ToString(); if (w.Fact("after.sat") != "") w.Facts["after.gone"] = "1"; } n.Hour = w.Hour; if (w.Fact("after.sat") == "studio") { w.Facts.Remove("after.sat"); Sit(w); }
         if (n.Sits)
         {
@@ -59,7 +87,7 @@ internal static class After
 
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (First(w) && How(w) == "town") Doors.Washed(w, canvas);
+        if (First(w) && How(w) == "town") Doors.Washed(w, canvas); if (!First(w) && How(w) == "town") Doors.Dries(w, canvas);
         // Whoever gave the lantern away has gone on, and has left one thing on the road.
         if (How(w) == "dark" && w.Fact("parade.hat").Split(',') is [var x, var z]) { var at = new Vector3(float.Parse(x, System.Globalization.CultureInfo.InvariantCulture), 0, float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)); at = Ground.On(at); if (canvas.Sees(at, 1, 60)) Reading.Lies(canvas, at); }
         if (!Waits(w) || !canvas.Sees(Place.At, 2, 130)) return; var n = Games.GetValue(w, _ => new()); var a = n.One; (a.Feet, a.Ahead) = Place; a.Before = a.Feet; Reading.One(canvas, a, true, false, Mantis.Core.Easing.Smooth(Math.Clamp(n.Sleeps / 260f, 0, 1)));
@@ -68,7 +96,7 @@ internal static class After
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
+    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : Due(w) ? Waits(w, id) : How(w) == "dark" ? Quiet.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
         "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",

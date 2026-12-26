@@ -1,4 +1,40 @@
 {
+  "1418": {
+    "title": "01ARMOR03.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "77cb3b9da74c89c41cdddfc48b631fe8b14c2ad54d1ac3d536e8a8330a67ed2c"
+  },
+  "1419": {
+    "title": "01ARMOR04.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "dea3c7cc12fcb4542a3792806a7d5ee93cf61893254bed2dc8d7dbaa39b02a79"
+  },
+  "1421": {
+    "title": "01ARMOR06.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "524589d8110fa1ca0b1aa472de34c4acaf12fb53476e0d7bf41c67abd279af55"
+  },
+  "1422": {
+    "title": "02ARMOR01.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "ef32ad9999b5580971970f93fd5c965a15f7e05e42aed8e22cee68436dd61af1"
+  },
+  "1425": {
+    "title": "02ARMOR04.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "a6193b4fcaf4ed531ed360200f37ab323b7b90c739bd2adb0ee6e84d3e43ed5b"
+  },
+  "1427": {
+    "title": "03ARMOR02.",
+    "by": "lostchocolatelab",
+    "license": "CC0-1.0",
+    "sha256": "37761e88c1e6d69b797d9f8761440a737742c5067f5a5f265c764e1a11fd9128"
+  },
   "10395": {
     "title": "rustle.bub-unravel.",
     "by": "batchku",
@@ -521,6 +557,12 @@
     "license": "CC0-1.0",
     "sha256": "9f6a9ecdb184c9f68375741346b07a8b0efe6316c483b4c1b41e44772fd812fd"
   },
+  "139964": {
+    "title": "Steps on the ice.",
+    "by": "Oscar de Ã\u0081vila",
+    "license": "CC0-1.0",
+    "sha256": "cd958969bb7afb31dbed620e56acaa1782fa7d961a8c775db1bff49a8d8f6fdb"
+  },
   "151458": {
     "title": "Machete far 2.",
     "by": "bellick",
@@ -824,6 +866,12 @@
     "by": "raoul_slayer",
     "license": "CC0-1.0",
     "sha256": "5e1b77ac4a8212b1e90ad1395e2b094c060a5ca8aa9d3fad5da520da2d1e3b22"
+  },
+  "205744": {
+    "title": "Punching Light Armour.",
+    "by": "saint_leibowitz",
+    "license": "CC0-1.0",
+    "sha256": "4e761325f543d98004e2569a2cc0dc0cb2638e55a2dc33f68b38db7ed11e2791"
   },
   "207371": {
     "title": "Water Splashes.",
@@ -1361,6 +1409,12 @@
     "license": "CC0-1.0",
     "sha256": "dc78837e27aec803070d1148365e5b9e8dc9696769aa325d55cef9f7f1fdfae5"
   },
+  "324493": {
+    "title": "EXT Blustery quiet 1.",
+    "by": "deleted_user_2104797",
+    "license": "CC0-1.0",
+    "sha256": "5ca3a4a369ea28e4c9294be11584001fa4d08e06d93ca60d393d5e3859ca8c02"
+  },
   "325252": {
     "title": "Ding 4.",
     "by": "deleted_user_2104797",
@@ -1376,6 +1430,12 @@
     "sha256": "41ab066742438b4963eb7c62f9ef833d30fb79b2ebaeebe0623535d0877d1217",
     "split": "train",
     "row": 18465
+  },
+  "336391": {
+    "title": "door knocking pounding.",
+    "by": "ghaelen",
+    "license": "CC0-1.0",
+    "sha256": "c809f5eba8440670e82f3b39719decc5336acbadbe5bf88b66432ceb9eefb3af"
   },
   "340986": {
     "title": "Exhale.",
@@ -1959,6 +2019,12 @@
     "split": "train",
     "row": 198348
   },
+  "443746": {
+    "title": "59-MovimientoArmadura.",
+    "by": "ScarHand4200",
+    "license": "CC0-1.0",
+    "sha256": "aeda691e0912b3391945a2c01b42d95fc2164c3cd8383a2a8f489863a0823274"
+  },
   "444726": {
     "title": "Male Breathing Exhale Grunts.",
     "by": "gtrempe",
@@ -2046,6 +2112,12 @@
     "sha256": "e34d5a306d06279965cdd122d54a8a20675ad155f34bccb5eaf5c63b4c1067ea",
     "split": "train",
     "row": 86262
+  },
+  "463386": {
+    "title": "0071ICE.",
+    "by": "framixo",
+    "license": "CC0-1.0",
+    "sha256": "2644b350a16ee6b510870c09062083e9c36d5a7a7e7b918afc54ddcadd9341fa"
   },
   "465697": {
     "title": "Owl Hoot.",
@@ -2456,6 +2528,12 @@
     "sha256": "56c20f96a5ad56f8b72c7d2b25508cbcbb9e10c985840a7ee66ad761e77a5fa5",
     "split": "train",
     "row": 114814
+  },
+  "502180": {
+    "title": "ATRL door constant low ventilation wind tone TK01.",
+    "by": "thaighaudio",
+    "license": "CC0-1.0",
+    "sha256": "e97af1f34f7b172ca675c0b21b78e45d62945b38bd30afac63cbd7f1587bf895"
   },
   "504210": {
     "title": "Boots Dirt Footstep 1 2.",
@@ -3244,6 +3322,12 @@
     "sha256": "7401cf78f7e4e7989a49da6d54280c4bc36e25d56e1cdb8d059e6839125cda30",
     "split": "train",
     "row": 75875
+  },
+  "592999": {
+    "title": "Heavy Knocking.",
+    "by": "JalynCatbtg",
+    "license": "CC0-1.0",
+    "sha256": "485ba486a8dbc97866c353d637851d9e38c22656edb538e972c5914f188d7309"
   },
   "593484": {
     "title": "Katana unsheathing.",

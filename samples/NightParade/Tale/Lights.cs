@@ -34,7 +34,7 @@ internal static class Lights
         float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour; if (Eve.Out(w) || hour is < -5.1f or > 6.5f || Far(canvas.Eye, Isle.Of("momiji").At) > 900) return;
         var way = Way.Value; if (way.Length < 3) return; int many = Many(w); float length = 0; for (int i = 1; i < way.Length; i++) length += Vector3.Distance(way[i - 1], way[i]);
         // They have the whole night for the way.
-        float head = length * (.38f + .80f * (hour + 5.1f) / 11.6f);
+        float head = length * (.38f + .80f * (hour + 5.1f) / 11.6f); if (After.Due(w)) head = length * .86f;
         var all = new List<Instance>();
         for (int i = 0; i < many; i++)
         {

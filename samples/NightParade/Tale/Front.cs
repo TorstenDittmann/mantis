@@ -61,7 +61,7 @@ internal static class Front
 
     internal static IEnumerable<Func<bool>> Step(ProjectGame w)
     {
-        var n = Parade.Of(w); if (n.Row != 5) { Parade.Forget(w); n = Parade.Of(w); n.Row = 5; n.Lid = n.LidBefore = 1; n.Ticks = 90; } var h = w.Hunter; h.Lamp.Lit = false; w.Hour = 3.7f; w.Facts["parade.rope"] = "off"; foreach (string f in (string[])["parade.end", "parade.dog"]) w.Facts.Remove(f);
+        var n = Parade.Of(w); if (n.Row != 5) { Parade.Forget(w); n = Parade.Of(w); n.Row = 5; n.Lid = n.LidBefore = 1; n.Ticks = 90; } var h = w.Hunter; h.Lamp.Lit = false; w.Hour = 3.7f; w.Facts["parade.rope"] = "off"; w.Facts.Remove("parade.dog"); if (w.Fact("after.cut") == "") w.Facts.Remove("parade.end"); else if (!Handed.TryGetValue(w, out _)) { w.Facts["after.cut"] = "2"; Leads(w); }
         var l = new Lead(); All.AddOrUpdate(n, l); var lane = Roads.Value.Home; float s = lane.Find(h.Feet); l.His = s + 21; l.Close = Gap; for (float at = 0; at <= l.His; at += Crumb) l.Track.Add(lane.On(at)); l.Gone = l.Walked - Gap;
         n.All = [.. Reading.Members()]; int k = 0; foreach (var a in n.All[..^1]) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = l.At(l.Gone - a.Back_, a.Side_); a.Ahead = lane.Way(l.His); }
         l.One.Feet = l.One.Before = lane.On(l.His); l.One.Ahead = lane.Way(l.His); n.Lift = 0;
@@ -80,12 +80,19 @@ internal static class Front
         yield return () => l.Dark > 330 || n.All.Length <= 1 && Dawn(n) >= 1;
         if (l.Dark > 330) { Handed.AddOrUpdate(w, new([], l.Walked - l.First)); w.Facts["parade.hat"] = FormattableString.Invariant($"{l.One.Feet.X:0.0},{l.One.Feet.Z:0.0}"); Round.Enter(w, [.. n.All[..^1]]); yield return () => true; yield break; }
         // It is a road in the morning, and nobody is on it.
-        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; foreach (string f in (string[])["hermit.tea", "hermit.tidy", "hermit.second"]) w.Facts[f] = "1"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
+        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; After.Gone(w); foreach (string f in (string[])["hermit.tea", "hermit.tidy", "hermit.second"]) w.Facts[f] = "1"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
 
     private sealed record Left(Walker[] All, float Gone); private static readonly ConditionalWeakTable<ProjectGame, Left> Handed = [];
     /// <summary>Whoever has fought in the dark and lights the lantern after all goes on with whoever is left.</summary>
     internal static void Again(ProjectGame w, Walker[] all) { Handed.AddOrUpdate(w, new(all, Handed.TryGetValue(w, out var was) ? was.Gone : 0)); w.Open("front"); }
+
+    /// <summary>On a seventh evening: all of them are behind you as soon as you have the light in your hand.</summary>
+    internal static void Leads(ProjectGame w)
+    {
+        var h = w.Hunter; var all = Reading.Members().ToArray()[..^1]; int k = 0; foreach (var a in all) { a.Feet = a.Before = Ground.On(h.Feet - Scale(h.Ahead, 4 + k / 2 * 1.05f) + Scale(Right(h.Ahead), k % 2 == 0 ? -.8f : .8f)); a.Ahead = h.Ahead; k++; }
+        if (w.Fact("lamp.lost") != "") h.Lamp.Find(); Handed.AddOrUpdate(w, new(all, Dawns * .2f));
+    }
 
     /// <summary>Your whistle on this road: the dog comes along with you after all.</summary>
     internal static void Whistled(ProjectGame w, Now n) { if (All.TryGetValue(n, out var l) && l.Taken && w.Fact("parade.dog") == "his") { w.Facts["parade.dog"] = "yours"; w.Dog.Leave(); } }
