@@ -10,7 +10,7 @@ namespace MantisProject;
 /// Somebody who plays the whole game, from the title to the last night. The first hour is that of <see cref="Newcomer"/>. After it nobody leads any more: this one knows only the places that somebody has named,
 /// that stand on a board or a post, or that it has seen from the road, and goes to one of them because it wants to. What it wants and how it learned of it is the whole result. briefs/whole-game.md comes from it.
 /// </summary>
-internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
+internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, bool fool = false)
 {
     /// <summary>One who hurries to the next hunt, one who looks at everything, and one who goes round every fight.</summary>
     internal enum Kind { Hurried, Curious, Shy }
@@ -37,7 +37,45 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     private string _board = ""; private int _asks_; private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _flees; private long _fleesAt; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
+    /// <summary>What the foolish one does at the moment, and how often it has done each of these things.</summary>
+    public string Folly { get; private set; } = ""; public readonly SortedDictionary<string, int> Follies = [];
+    private readonly SeededRandom _whims = new(seed, 911); private long _whim = 60 * 60 * 3; private int _long; private float _whither;
+    private static readonly PlayerButtons[] All_ = [Jump, Sprint, Crouch, Prone, Aim, Fire, Interact, Reload, Vault, Use, Inventory];
+
+    /// <summary>A game was opened again: the hunter stands where the save says, and what it was about to do is forgotten.</summary>
+    public void Woke()
+    {
+        _path = []; _out = []; _shrine = []; (_at, _road, _goal) = (0, -1, default); _hand = null; _roam = _seated = _asked = 0; _stepAt = game.Tick;
+        (_rest, _restAt, _anchor, _anchorAt, _held, _heldAt) = (game.Hunter.Feet, game.Tick, game.Hunter.Feet, game.Tick, game.Hunter.Feet, game.Tick); _falls = game.Falls; _heavy = _heavy with { At = game.Falls };
+    }
+
     public PlayerCommand Think()
+    {
+        var wise = Sober(); if (!fool || game.Stage != Stage.Play) return wise;
+        if (_long == 0)
+        {
+            // It walks off best while somebody is still talking, and asks for everything twice.
+            bool talks = game.Choosing || game.Voice != "" && game.VoiceTicks > 60; if (game.Tick < _whim && !(talks && _whims.Chance(.0008f))) return wise;
+            Folly = talks && _whims.Chance(.6f) ? "walks off" : (_whims.Value() * 5) switch { < 1 => "walks off", < 2 => "presses everything", < 3 => "strikes about", < 4 => "takes everything", _ => "stands still" };
+            Follies[Folly] = Follies.GetValueOrDefault(Folly) + 1; _long = 60 * (Folly == "walks off" ? 25 : Folly == "stands still" ? 45 : 8); _whither = (float)(_whims.Value() * MathF.Tau);
+        }
+        if (--_long == 0) { _whim = game.Tick + 60 * (30 + (int)(_whims.Value() * 120)); Folly = ""; if (Free) Woke(); return wise; }
+        double turn = Math.Clamp(Math.IEEERemainder(_whither - game.Hunter.Yaw, Math.Tau) * .1, -.1, .1); bool taps = game.Tick % 12 == 0;
+        switch (Folly)
+        {
+            case "walks off": return new(MoveY: 1, LookX: -turn, Held: Sprint | (game.Tick % 90 == 0 ? Jump : None), Pressed: game.Tick % 90 == 0 ? Jump : None);
+            case "stands still": return default;
+            case "strikes about":
+                var one = game.Noticed?.Where(x => x.Id.StartsWith("talk.") || x.Id.StartsWith("soul.")).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault();
+                var blow = new PlayerCommand(MoveY: .6, Held: Fire, Pressed: taps ? Fire : None); return one == null ? blow with { LookX = -turn } : Look(one.At, blow);
+            case "takes everything":
+                if (game.Noticed is not { Count: > 0 } all) return wise; var next = all.OrderBy(x => x.Id, StringComparer.Ordinal).ElementAt(_long / 90 % all.Count); return Look(next.At, taps ? new(Held: Interact, Pressed: Interact) : default);
+            default:
+                var b = taps ? All_[(int)(_whims.Value() * All_.Length * .9999f)] : None; return new(MoveX: _whims.Value() * 2 - 1, MoveY: _whims.Value() * 2 - 1, LookX: (_whims.Value() - .5f) * .2f, LookY: (_whims.Value() - .5f) * .1f, Held: b, Pressed: b);
+        }
+    }
+
+    private PlayerCommand Sober()
     {
         game.Noticed ??= []; Learn();
         if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think();
