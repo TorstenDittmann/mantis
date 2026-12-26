@@ -25,14 +25,14 @@ internal static class Blood
     {
         // It leaves the coat on the side that you see, with the steel and a little toward you. A blade that is shaken throws it where it goes.
         var seen = Vector3.Normalize(eye - b.At); bool cut = b.Force >= 3; var way0 = cut ? Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .55f + new Vector3(0, .35f, 0)) : b.Way; var from = cut ? b.At + seen * .11f : b.At;
-        int n = b.Force < 3 ? 26 : b.Heavy ? 170 : 110; var all = new One[n]; float hard = 1 + b.Force * .05f; var lift = Vector3.Normalize(Vector3.UnitY + seen * .5f);
+        int n = b.Force < 3 ? 12 : b.Heavy ? 70 : 44; var all = new One[n]; float hard = 1 + b.Force * .05f; var lift = Vector3.Normalize(Vector3.UnitY + seen * .5f);
         for (int i = 0; i < n; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
             var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4), large = R(6) * R(7);
             // Most tears off the sheet, each on its own arc, and the large drops are slow. The rest wells out and falls close by.
             var way = i % 4 == 0 ? round * .7f + new Vector3(0, .4f, 0) : Vector3.Normalize(way0 + lift * (cut ? .9f * R(5) : 0) + round * .22f) * ((.9f + 4.4f * quick * quick) * hard * (1 - .55f * large)) + round * .25f;
-            all[i] = Fall(from + round * .02f, way, (.0010f + .0062f * large * large + .0016f * R(9)), R(8));
+            all[i] = Fall(from + round * .02f, way, (.0024f + .0105f * large * large + .0026f * R(9)), R(8));
         }
         return all;
     }
@@ -42,7 +42,7 @@ internal static class Blood
     private static void Sheet(List<Instance> fly, Landed b, Vector3 eye, float t, Vector4 red)
     {
         var seen = Vector3.Normalize(eye - b.At); var way = Vector3.Normalize(b.Way with { Y = MathF.Max(b.Way.Y, -.15f) } + seen * .35f); var up = Vector3.Normalize(Vector3.UnitY + seen * .5f); up = Vector3.Normalize(up - way * Vector3.Dot(up, way)); var flat = Vector3.Cross(way, up);
-        const int Pieces = 34; float torn = t / Torn, open = b.Heavy ? 1.25f : 1;
+        const int Pieces = 18; float torn = t / Torn, open = b.Heavy ? 1.25f : 1;
         for (int i = 0; i < Pieces; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, 900 + i, k) & 0xffff) / 65535f;
@@ -63,13 +63,13 @@ internal static class Blood
     // The rain on a blade leaves it during the stroke, first at the point, and hangs in the air as a fan. It is only water, so nothing of it stays.
     private static void Rain(Canvas canvas, Rinsed b, float since)
     {
-        if (since is < 0 or > .8f) return; const int Drops = 90; var all = new List<Instance>(Drops); var way = b.Way / MathF.Max(b.Way.Length(), .001f);
+        if (since is < 0 or > .8f) return; const int Drops = 40; var all = new List<Instance>(Drops); var way = b.Way / MathF.Max(b.Way.Length(), .001f);
         for (int i = 0; i < Drops; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, 700 + i, k) & 0xffff) / 65535f;
             float along = 1 - .75f * R(1) * R(1), t = since - .05f * R(2); if (t < 0) continue;
             var go = way * ((3.2f + 4.5f * R(3)) * along) + new Vector3(R(4) - .5f, R(5) * 1.3f - .15f, R(6) - .5f) * 1.1f + b.Out * (1.2f * R(7)); var at = Vector3.Lerp(b.Hilt, b.Tip, along) + go * t - new Vector3(0, 4.9f * t * t, 0);
-            var now = go - new Vector3(0, 9.8f * t, 0); float fast = now.Length(), thin = (.0011f + .0016f * R(8) * R(8)) * (1 - since / .8f); if (at.Y < Ground.Height(at.X, at.Z)) continue;
+            var now = go - new Vector3(0, 9.8f * t, 0); float fast = now.Length(), thin = (.0020f + .0026f * R(8) * R(8)) * (1 - since / .8f); if (at.Y < Ground.Height(at.X, at.Z)) continue;
             all.Add(new(Matrix4x4.CreateScale(thin, .004f + fast * .006f, thin) * Canvas.Upright(now / MathF.Max(fast, .01f)) * Matrix4x4.CreateTranslation(at), new(.80f, .85f, .90f, 1)));
         }
         if (all.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. all]) { Id = "rinse", Passes = RenderPass.Color });
@@ -77,7 +77,7 @@ internal static class Blood
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.055f, .0024f, .0021f, 1);
+        var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.170f, .0070f, .0085f, 1);
         if (game.Hunter.Rinse is { } wet) Rain(canvas, wet, (game.Tick - wet.Tick + canvas.Turns) / 60);
         foreach (var b in (game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows).Concat(game.Hunter.Bow.Hits))
         {
@@ -93,7 +93,7 @@ internal static class Blood
                 else
                 {
                     float wide = d.Size * 3.4f * MathF.Min(1, .5f + (t - d.Lands) * 6), old = MathF.Min(1, (t - d.Lands) / 20);
-                    lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .050f - .028f * old }));
+                    lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .140f - .075f * old }));
                 }
         }
         if (fly.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. fly]) { Id = "blood", Passes = RenderPass.Color }); if (lie.Count > 0) canvas.Scene.Batches.Add(new(Spot, [.. lie]) { Id = "spots", Passes = RenderPass.Color });

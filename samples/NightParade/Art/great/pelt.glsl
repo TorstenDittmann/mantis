@@ -1,4 +1,5 @@
 // The coat of the giant ape, painted: dark umber that is violet in the shade, and straw. Vertex color: x from umber (0) to straw (1), y a number of the lock, z the region of the body and by its fraction how open it lies, w the way along the lock, 1 on the short pelt.
+//= HAND vec4(.8, 5., .7, .12) HOLD .35
 //   instance and data: a cut in the world, see cut.glsl
 //+ cut.glsl
 void surface(inout Surface s, SurfaceInput i) {

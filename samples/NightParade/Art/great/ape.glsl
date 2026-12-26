@@ -1,4 +1,5 @@
 // Face, hands and feet of the giant ape, painted. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it, or below 0 the wet side of the lip.
+//= HAND vec4(.6, 3., .45, .12) HOLD .12
 //   0 skin, 1 horn, 2 eye, 3 tooth, 4 gum, 5 tongue, 6 silk, 7 maple leaf, 8 lacquer, 9 straw
 //   instance: x how angry the eyes burn, y how much they throw the lantern back; data: a cut in the world, see cut.glsl
 //+ cut.glsl
