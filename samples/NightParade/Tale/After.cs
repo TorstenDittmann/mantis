@@ -1,0 +1,87 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Rendering;
+using MantisProject.Folk;
+using MantisProject.Homes;
+using static MantisProject.Exact;
+
+namespace MantisProject.Tale;
+
+using Kind = Parade.Kind;
+using Walker = Parade.Walker;
+
+/// <summary>
+/// The island after the last night. No ending is called the good one, and nobody counts them. One only finds what is different.
+/// Whoever has led them until it was light finds a town that noticed nothing, two bowls in the hut that somebody has drunk from, and on the ridge somebody who sits on the ground before the bench. One may sit down as well.
+/// Facts: "parade.end" as in <see cref="Front"/>, "after.days" how many nights have gone by since then, "after.sat" when one has sat there, "after.gone" when that place is empty again.
+/// </summary>
+internal static class After
+{
+    /// <summary>How the last night has ended, or nothing as long as it has not.</summary>
+    internal static string How(ProjectGame w) => w.Running is Parade ? "" : w.Fact("parade.end");
+    internal static bool Led(ProjectGame w) => How(w) == "led";
+    /// <summary>The first day behind it, until somebody has slept.</summary>
+    internal static bool First(ProjectGame w) => How(w) != "" && w.Fact("after.days") == "";
+
+    private sealed class Now { public float Hour = -1; public bool Sits; public int Since, Sleeps; public Vector3 Stood; public Walker One = new(Kind.Person, 0, 0, 90, "front/one"); }
+    private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
+
+    // ---------------------------------------------------------------- the ridge
+
+    private static (Vector3 At, Vector3 Ahead) Place => Ridge.Before(-.30f);
+    private static (Vector3 At, Vector3 Ahead) Beside => Ridge.Before(.62f);
+    private static bool Waits(ProjectGame w) => Led(w) && w.Fact("after.gone") == "" && w.Hour is > 6 and < 20;
+
+    internal static void Tick(ProjectGame w)
+    {
+        if (How(w) == "") return; var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
+        if (n.Hour >= 0 && w.Hour < n.Hour - 1) { w.Facts["after.days"] = (int.TryParse(w.Fact("after.days"), out int days) ? days + 1 : 1).ToString(); if (w.Fact("after.sat") != "") w.Facts["after.gone"] = "1"; } n.Hour = w.Hour; if (w.Fact("after.sat") == "studio") { w.Facts.Remove("after.sat"); Sit(w); }
+        if (n.Sits)
+        {
+            n.Since++; if (n.Since == 200) w.Dog.Visit(Ground.On(Mix(Place.At, Beside.At, .5f) + Scale(Place.Ahead, .75f)), Place.At + Scale(Place.Ahead, 9)); if (n.Since > 420 && w.Dog.Goes is { } at && Far(at, w.Dog.Feet) < .5f) w.Dog.Naps = true;
+            // A long time ago somebody has forgotten how to do this. It comes back by itself.
+            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("breath", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
+            if (h.Wants && n.Since > 40 || w.Chapter != Chapter.Free || w.Rival != null) { n.Sits = false; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = n.Stood; w.Dog.Naps = false; w.Dog.Leave(); }
+        }
+        else if (w.Fact("after.sat") != "") { n.Sleeps = Math.Max(n.Sleeps, 400); if (w.Fact("after.gone") == "" && Far(h.Feet, Place.At) > 26 && Dot(Flat(Place.At - h.Feet), h.Ahead) < 0) w.Facts["after.gone"] = "1"; }
+    }
+
+    private static void Sit(ProjectGame w) { var h = w.Hunter; var n = Games.GetValue(w, _ => new()); var (at, ahead) = Beside; (n.Sits, n.Since, n.Stood) = (true, 0, h.Feet); h.Seated = true; h.Low = .62f; h.Feet = h.FeetBefore = at; h.Face(at + Scale(ahead, 12) + new Vector3(0, 1.4f, 0)); w.Cue("cloth", at, .5f); }
+    /// <summary>Whether one sits there, and whether somebody has fallen asleep.</summary>
+    internal static (bool Sits, bool Sleeps) Now_(ProjectGame w) => Games.TryGetValue(w, out var n) ? (n.Sits, n.Sleeps > 0) : default;
+
+    internal static IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        if (!Waits(w) || Games.GetValue(w, _ => new()) is not { Sits: false } n || Far(w.Hunter.Feet, Beside.At) > 2.4f) yield break; var at = Beside.At;
+        yield return new("after.sit", at + new Vector3(0, .35f, 0), "Sit down", Sit) { Reach = 2.4f };
+    }
+
+    internal static void Draw(Canvas canvas, ProjectGame w)
+    {
+        if (!Waits(w) || !canvas.Sees(Place.At, 2, 130)) return; var n = Games.GetValue(w, _ => new()); var a = n.One; (a.Feet, a.Ahead) = Place; a.Before = a.Feet; Reading.One(canvas, a, true, false, Mantis.Core.Easing.Smooth(Math.Clamp(n.Sleeps / 260f, 0, 1)));
+    }
+
+    // ---------------------------------------------------------------- what they say
+
+    /// <summary>The day after. They have slept, and that is all the thanks.</summary>
+    internal static string? Says(ProjectGame w, string id) => !First(w) || !Led(w) ? null : id switch
+    {
+        "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
+        "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",
+        "otama" => "“You smell of lamp oil,” says Otama. “Eat something.”",
+        "tadasuke" => "“A quiet night,” says the headman. “What would one pay you for?”",
+        "chiyo" => "“I slept,” says Chiyo. “I did not even turn over.”",
+        "kichi" => "“I stayed awake,” says Kichi. “For nothing!”",
+        "jinbei" => "“A quiet night,” says Jinbei. “One could have carried something.”",
+        "genzo" => "“Quiet,” says the smith. “That is bad for trade.”",
+        "shichi" => "“A quiet night,” says Shichi. “Nobody wanted tea.”",
+        "miller" => "“It was quiet,” says the miller. He listens for a while. “It still is.”",
+        "suzu" => "“There were none last night,” says Suzu. “I counted twice.”",
+        _ => null,
+    };
+
+    /// <summary>Whoever went along in the row comes home at noon, and for once with the face ahead.</summary>
+    internal static bool Turned(ProjectGame w) => First(w) && Led(w) && w.Fact("sakubei.led") != "";
+    internal const string Behind = "“They are behind me now,” says Sakubei. “It is easier on the neck.”";
+}
