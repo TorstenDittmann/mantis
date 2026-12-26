@@ -37,7 +37,7 @@ internal static class SatoriBones
     ];
 
     /// <summary>The measures of one body, for whatever is built and hung up as Satori is.</summary>
-    public static readonly Physique Body = new() { Hips = Hips, Back = Back, Top = Top, Head = Head, Hinge = Hinge, EyeAt = EyeAt, EarAt = EarAt, Open = Open, Shoulder = Shoulder, Elbow = Elbow, Wrist = Wrist, Hip = Hip, Knee = Knee, Ankle = Ankle, Fingers = Fingers };
+    public static readonly Physique Body = new() { Hips = Hips, Back = Back, Top = Top, Head = Head, Hinge = Hinge, EyeAt = EyeAt, EarAt = EarAt, Open = Open, Shoulder = Shoulder, Elbow = Elbow, Wrist = Wrist, Hip = Hip, Knee = Knee, Ankle = Ankle, Fingers = Fingers, HeadSize = 1.34f, HandSize = 1.24f, EarSize = 1.75f };
     public static readonly (Vector3 At, Quaternion Turn)[] Bind = Body.Bind;
     public static readonly Bone[] Rest = Body.Rest;
     public static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At);
@@ -51,6 +51,9 @@ internal static class SatoriBones
 internal sealed class Physique
 {
     public required Vector3 Hips, Back, Top, Head, Hinge, EyeAt, EarAt, Shoulder, Elbow, Wrist, Hip, Knee, Ankle; public required float Open; public required Vector3[][] Fingers;
+    /// <summary>How much larger head, hands and feet are than they were built, and the ears once more.</summary>
+    public float HeadSize = 1, HandSize = 1, EarSize = 1;
+    public float Size(int bone) => bone is >= SatoriBones.Ear and < SatoriBones.Ear + 2 ? HeadSize * EarSize : bone is >= SatoriBones.Skull and < SatoriBones.Ear ? HeadSize : bone is >= SatoriBones.Hand and < SatoriBones.Hand + 2 or >= SatoriBones.Foot and < SatoriBones.Count ? HandSize : 1;
     /// <summary>What hangs on this body besides: each bone from one point to the next.</summary>
     public (Vector3 From, Vector3 To)[] More = [];
     public Vector3 Along => Vector3.Normalize(Wrist - Elbow);

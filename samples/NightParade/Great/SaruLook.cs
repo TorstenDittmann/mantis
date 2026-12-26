@@ -14,11 +14,9 @@ internal static class SaruLook
     {
         if (Models[level] is { } made) return made;
         var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
-        var skin = stock.Surface("great_mask").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.42f, .12f, .07f), ScatterDepth = .010f }, solid); var robe = stock.Surface("great_robe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid with { Cull = MaterialCull.None });
-        var hair = stock.Surface("great_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .05f, Backlight: .8f) }, solid); var tufts = new SurfaceMaps(new TextureMap(level == 0 ? SatoriCoat.Locks() : ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
-        var threads = new SurfaceMaps(new TextureMap(SaruRobe.Threads(), TexCoord: 1, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .5f, DoubleSided: true);
+        var skin = stock.Surface("great_mask").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), solid); var robe = stock.Surface("great_robe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid with { Cull = MaterialCull.None }); var hair = stock.Surface("great_mane").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid);
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/saru-{Names[level]}.cast") ?? throw new InvalidDataException("Sarugami is missing under Assets/Great. Run Art/recipes.cs.");
-        return Models[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(SaruBones.At, null, null), "coat" => p.Part(SaruBones.At, hair, tufts), "robe" => p.Part(SaruBones.At, robe, threads, v => new(v.UV.X * 2.2f, v.Color.Z)), _ => p.Part(SaruBones.At, skin, null) })], SaruBones.Body.Rest, []);
+        return Models[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(SaruBones.At, null, null), "coat" => p.Part(SaruBones.At, hair, null), "robe" => p.Part(SaruBones.At, robe, null), _ => p.Part(SaruBones.At, skin, null) })], SaruBones.Body.Rest, []);
     }
 
     private static readonly SkinnedModel?[] Troops = new SkinnedModel?[3];
@@ -26,8 +24,8 @@ internal static class SaruLook
     public static SkinnedModel Small(int level)
     {
         if (Troops[level] is { } made) return made; var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque }; var skin = stock.Surface("great_mask").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), solid);
-        var hair = stock.Surface("great_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .02f, Backlight: .8f) }, solid); var tufts = new SurfaceMaps(new TextureMap(ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
-        using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/troop-{Names[level]}.cast") ?? throw new InvalidDataException("The troop is missing under Assets/Great. Run Art/recipes.cs."); return Troops[level] = new([.. Cast.Load(file).Select(p => p.Name == "coat" ? p.Part(TroopBody.At, hair, tufts) : p.Part(TroopBody.At, skin, null))], TroopBody.Body.Rest, []);
+        var hair = stock.Surface("great_mane").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), solid);
+        using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/troop-{Names[level]}.cast") ?? throw new InvalidDataException("The troop is missing under Assets/Great. Run Art/recipes.cs."); return Troops[level] = new([.. Cast.Load(file).Select(p => p.Name == "coat" ? p.Part(TroopBody.At, hair, null) : p.Part(TroopBody.At, skin, null))], TroopBody.Body.Rest, []);
     }
 
     /// <summary>Put it into the picture, between its last two ticks. <paramref name="at"/> is the ground, or the beam, on which it sits.</summary>

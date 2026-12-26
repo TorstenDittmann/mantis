@@ -17,33 +17,33 @@ internal static class SaruBody
     public static Cast[] Build(float fine)
     {
         var parts = new List<Cast>(); int Few(int near, int middle, int far) => fine > 3 ? far : fine > 1.5f ? middle : near; var head = SaruClay.HeadClay(); var body = SaruClay.BodyClay(); const float Metres = B.Size;
-        var face = head.Skin(.0021f * fine, p => p.Y > B.Head.Y - .195f && p.Z < B.Head.Z + .085f); var skin = new Flesh();
+        var face = head.Skin(.0040f * fine, p => p.Y > B.Head.Y - .195f && p.Z < B.Head.Z + .085f); var skin = new Flesh();
         skin.Add(face, p => SaruClay.Holds(head, p), (p, n) =>
         {
             var q = SaruClay.In(p); bool wet = Inside(q, n); var shut = q.Y < -.075f ? SaruClay.Shut(q) : q; float x = Abs(q.X), lips = Smooth(.010f, .004f, Abs(shut.Y + .0655f + 3.8f * q.X * q.X)) * Smooth(.043f, .034f, x) * Smooth(-.06f, -.075f, shut.Z);
-            return new(Face.Red(shut), Max(.60f * lips, ApeBody.Light(head, p, n, .0070f) * .6f + .4f * ApeBody.Light(head, p, n, .018f)), Face.Skin, wet ? -1 : .85f * Face.Hairy(q));
+            return new(Face.Red(shut), Max(.45f * lips, ApeBody.Light(head, p, n, .0070f) * .6f + .4f * ApeBody.Light(head, p, n, .018f)), Face.Skin, wet ? -1 : .85f * Face.Hairy(q));
         }, (p, n) => { var q = p - B.Head; return new Vector2(Atan2(q.X, -q.Z) * .115f, q.Y) * Metres; });
-        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(70000, 14000, 2600))); var rest = new Flesh(); Face.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(12000, 5000, 1500)));
+        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(16000, 5200, 1400))); var rest = new Flesh(); Face.Parts(rest, wide: true); parts.Add(rest.Part("mouth").Less(Few(5200, 2200, 800)));
 
-        var trunk = body.Skin(.0110f * fine); var limbs = new Flesh();
+        var trunk = body.Skin(.0220f * fine); var limbs = new Flesh();
         limbs.Add(trunk, p => body.At(p, .018f).Hold, (p, n) => new(.25f, .35f + .65f * ApeBody.Light(body, p, n, .035f), Face.Skin, .95f), (p, n) => new Vector2(p.X + p.Z, p.Y) * Metres);
         for (int s = 0; s < 2; s++) { Hand(limbs, s, fine); Leg(limbs, s, fine); }
-        parts.Add(limbs.Part("limbs").Less(Few(42000, 14000, 4000)));
-        var robes = new Flesh(); SaruRobe.Sew(robes, body, fine); SaruRobe.Wind(robes, body, trunk); parts.Add(robes.Part("robe")); parts.Add(SaruCoat.Grow(head, face, body, trunk, fine).Part("coat"));
-        var shade = new Flesh(); void Put(Clay clay, float cell, float wide, float thick, Func<Vector3, bool>? keep = null) { var hide = clay.Skin(cell, keep); shade.Add(new Hide([.. hide.At.Select((p, i) => p + hide.Normal[i] * thick)], hide.Normal, hide.Faces), p => clay.At(p, wide).Hold, (_, _) => default, (_, _) => default); }
-        Put(head, .012f, .013f, .012f, p => p.Y > B.Head.Y - .19f); SaruRobe.Sew(shade, body, 2.4f); for (int s = 0; s < 2; s++) { Hand(shade, s, 3); Leg(shade, s, 3); } Put(body, .020f, .02f, .002f); parts.Add(shade.Part("shade").Less(Few(24000, 14000, 5000))); return [.. parts];
+        parts.Add(limbs.Part("limbs").Less(Few(13000, 5200, 1700)));
+        var robes = new Flesh(); SaruRobe.Sew(robes, body, fine); SaruRobe.Wind(robes, body, trunk); parts.Add(robes.Part("robe")); var shade = new Flesh(); parts.Add(SaruCoat.Grow(head, body, fine, shade).Part("coat"));
+        void Put(Clay clay, float cell, float wide, float thick, Func<Vector3, bool>? keep = null) { var hide = clay.Skin(cell, keep); shade.Add(new Hide([.. hide.At.Select((p, i) => p + hide.Normal[i] * thick)], hide.Normal, hide.Faces), p => clay.At(p, wide).Hold, (_, _) => default, (_, _) => default); }
+        Put(head, .012f, .013f, .012f, p => p.Y > B.Head.Y - .19f); SaruRobe.Sew(shade, body, 2.4f); for (int s = 0; s < 2; s++) { Hand(shade, s, 3); Leg(shade, s, 3); } Put(body, .020f, .02f, .002f); parts.Add(shade.Part("shade").Less(Few(9000, 7000, 3500))); return [.. parts];
     }
 
     /// <summary>The hand of Satori, one and a half times as long, on the longer arm.</summary>
     private static void Hand(Flesh flesh, int side, float fine)
     {
-        int first = flesh.Vertices.Count; var hand = SatoriClay.HandClay(side); var skin = hand.Skin(.0026f * fine);
-        flesh.Add(skin, p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - S.Wrist; float y = Vector3.Dot(q, S.Along), inner = Smooth(.000f, .006f, Vector3.Dot(q, S.Palm)); return new(.34f + .14f * inner + .16f * SatoriBody.Knuckle(q), ApeBody.Light(hand, p, n, .0045f), Face.Skin, .75f * Smooth(.03f, -.04f, y)); }, (p, n) => { var q = Side(p, side) - S.Wrist; return new Vector2(Vector3.Dot(q, S.Across) + Vector3.Dot(q, S.Palm) * .6f, Vector3.Dot(q, S.Along) + 1) * (B.Grip * B.Size); });
+        int first = flesh.Vertices.Count; var hand = SatoriClay.HandClay(side); var skin = hand.Skin(.0042f * fine);
+        flesh.Add(skin, p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - S.Wrist; float y = Vector3.Dot(q, S.Along), inner = Smooth(.000f, .006f, Vector3.Dot(q, S.Palm)); return new(.34f + .14f * inner + .16f * SatoriBody.Knuckle(q), ApeBody.Light(hand, p, n, .0045f), Face.Skin, .0f); }, (p, n) => { var q = Side(p, side) - S.Wrist; return new Vector2(Vector3.Dot(q, S.Across) + Vector3.Dot(q, S.Palm) * .6f, Vector3.Dot(q, S.Along) + 1) * (B.Grip * B.Size); });
         SatoriBody.Nails(flesh, side); Grow(flesh, first, Side(S.Wrist, side), Side(B.Wrist, side), B.Grip);
     }
     private static void Leg(Flesh flesh, int side, float fine)
     {
-        var foot = SatoriClay.FootClay(side); int first = flesh.Vertices.Count; flesh.Add(foot.Skin(.0042f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(.36f, ApeBody.Light(foot, p, n, .006f), Face.Skin, .5f * Smooth(.08f, .13f, p.Y)), (p, n) => new Vector2(p.X + 2, p.Z + p.Y) * (Foot * B.Size));
+        var foot = SatoriClay.FootClay(side); int first = flesh.Vertices.Count; flesh.Add(foot.Skin(.0065f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(.36f, ApeBody.Light(foot, p, n, .006f), Face.Skin, 0), (p, n) => new Vector2(p.X + 2, p.Z + p.Y) * (Foot * B.Size));
         var pivot = Side(S.Ankle with { Y = 0 }, side); Grow(flesh, first, pivot, pivot, Foot);
     }
     private static void Grow(Flesh flesh, int first, Vector3 from, Vector3 to, float by) { for (int i = first; i < flesh.Vertices.Count; i++) flesh.Vertices[i] = flesh.Vertices[i] with { Position = to + (flesh.Vertices[i].Position - from) * by }; }
