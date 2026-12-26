@@ -330,6 +330,18 @@ try
         if (keepOpening) host.UploadCacheLimit = 0;
         keepOpening = false;
     }
+    // Build and upload what the game shows next while a page of its own covers the picture.
+    void LookAhead()
+    {
+        bool more = game.Ahead(is3D, (float)host.Width / host.Height, out var look);
+        if (look != null)
+        {
+            host.UploadCacheLimit = Math.Max(host.UploadCacheLimit, game.KeptUploads);
+            host.Prepare(look);
+        }
+        int left = host.PendingPipelines;
+        game.Building = left > 0 && !more ? host.BuildPrepared() : left;
+    }
     // Build and upload the opening and what else the game says it will show behind a loading bar, so its first appearance does not stall play.
     // Returns false when the player closes the window meanwhile.
     bool PrepareLooks()
@@ -354,7 +366,7 @@ try
         foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {
             // Keep what the looks upload until play shows it, and between two visits to the same place.
-            host.UploadCacheLimit = 256L << 20;
+            host.UploadCacheLimit = game.KeptUploads;
             host.Prepare(look);
             looks++;
             if (!Bar(0)) return false;
@@ -629,7 +641,11 @@ try
                 host.ResetHistory();
             }
             if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, blend);
-            else DrawBlended(blend);
+            else
+            {
+                DrawBlended(blend);
+                if (mode == "play") LookAhead();
+            }
             // A benchmark measures the replay from its first tick, not from wherever it is after the first draw's compiles.
             if (windowed && host.Trace.Frame == 1) previous = timer.Elapsed;
             if (startupFrames > 0)

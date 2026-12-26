@@ -17,7 +17,7 @@ internal sealed class Kennel : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _collars.Clear(); (float Out, float Across)[] lie = [(1.5f, -.9f), (2.3f, .35f), (1.9f, 1.3f), (3.3f, -.35f), (2.9f, .95f)];
+        _level = level; _pressed = false; _collars.Clear(); (float Out, float Across)[] lie = [(1.5f, -.9f), (2.3f, .35f), (1.9f, 1.3f), (3.3f, -.35f), (2.9f, .95f)];
         foreach (var (o, a) in lie) { var at = Gap + Out * o + Across * a; at = level.On(at.X, at.Z); _collars.Add((at, Maker.Hash(_collars.Count, 8) * 6)); level.Made(level.Rigid.Add(RigidMotion.Kinematic, [RigidShape.Box(new(.20f, .01f, .20f))], at + new Vector3(0, .01f, 0), null, friction: .8f), Stuff.Snow); }
     }
     public override void Tick(World world)

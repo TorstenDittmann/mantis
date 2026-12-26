@@ -146,7 +146,7 @@ internal static partial class Program
 
     /// <summary>Start for a player. An invitation joins an online room. Without one the game plays offline.</summary>
     [JSExport]
-    public static int ConfigureLive(int seed, string invitation)
+    public static void ConfigureLive(int seed, string invitation)
     {
         Mantis.Game.Game game = new ProjectGame { DebugDraw = Shapes() };
         if (invitation.Length != 0)
@@ -157,7 +157,7 @@ internal static partial class Program
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
-        return _session.LastTick;
+        _plays = true;
     }
 
     /// <summary>The online room as JSON, or empty while the game plays offline.</summary>
@@ -169,6 +169,10 @@ internal static partial class Program
     {
         if (_session.Game is IProfileGame player) player.Profile.Close();
     }
+
+    /// <summary>The last tick of the recording. A game's own is only made here, which can take seconds.</summary>
+    [JSExport]
+    public static int LastTick() => _session.LastTick;
 
     [JSExport]
     public static int Configure(int seed, string trace)
@@ -743,7 +747,7 @@ internal static partial class Program
         }
         // Keep what the looks upload until play shows it, and between two visits to the same place. The next frame shows
         // the opening itself.
-        if (_prepared++ > 0) Renderer.Host.UploadCacheLimit = 256L << 20;
+        if (_prepared++ > 0) Renderer.Host.UploadCacheLimit = _session.Game.KeptUploads;
         return Renderer.Host.Prepare(_looks.Current);
     }
 
@@ -767,9 +771,24 @@ internal static partial class Program
         Renderer.Trace?.Enter(FramePhase.Scene);
         SetPicture();
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
+        if (_plays) LookAhead(is3D, (float)aspect);
 #if MANTIS_ASSET_FILES
         if (Renderer.Host.LostRefinements) Downloads.Added();
 #endif
+    }
+
+    // Build and upload what the game shows next while a page of its own covers the picture.
+    private static bool _plays;
+    private static void LookAhead(bool is3D, float aspect)
+    {
+        bool more = _session.Game.Ahead(is3D, aspect, out var look);
+        if (look != null)
+        {
+            Renderer.Host.UploadCacheLimit = Math.Max(Renderer.Host.UploadCacheLimit, _session.Game.KeptUploads);
+            Renderer.Host.Prepare(look);
+        }
+        int left = Renderer.Host.PendingPipelines;
+        _session.Game.Building = left > 0 && !more ? Renderer.Host.BuildPrepared() : left;
     }
 
     // The picture as the player set it in the game. Until the game asks, the choice of the page stays.
