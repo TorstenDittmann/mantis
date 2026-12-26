@@ -11,7 +11,7 @@ static class Leaves
     public static void Write(string path)
     {
         var sheet = new Sheet(4096, 2, false); // Each square is one unit wide. A spray of cedar is 1 m long in the world.
-        Spray(sheet, new(.5f, .97f), 11, false, 1); Spray(sheet, new(1.5f, .97f), 23, false, 1); Fern(sheet, new(.27f, 1.985f)); Spray(sheet, new(.77f, 1.98f), 37, true, .62f); Sasa(sheet, new(1.5f, 1.97f));
+        Spray(sheet, new(.5f, .97f), 11, false, 1); Spray(sheet, new(1.5f, .97f), 23, false, 1); Fern(sheet, new(.27f, 1.985f)); Spray(sheet, new(.77f, 1.98f), 37, true, .62f); Sasa(sheet, new(1.262f, 1.97f), 8, .2f); Sasa(sheet, new(1.742f, 1.97f), 29, .55f);
         Console.WriteLine($"{sheet.Count} strokes"); sheet.Draw(); sheet.Write(path);
     }
 
@@ -64,26 +64,36 @@ static class Leaves
         }
     }
 
-    /// <summary>Bamboo grass: a thin cane with broad leaves in fans. In autumn their rims turn pale.</summary>
-    private static void Sasa(Sheet sheet, Vector2 root)
+    /// <summary>
+    /// Bamboo grass, half as wide as it is high: a thin cane that bends, short twigs, and on each of them one to three leaves of uneven length. They leave the twig upward, arch over
+    /// and hang by their own weight. In the cold their rims turn pale, wide on one leaf and hardly on the next, and an <paramref name="old"/> plant has torn tips and brown ones.
+    /// </summary>
+    private static void Sasa(Sheet sheet, Vector2 root, int seed, float old)
     {
-        var dice = new Random(8); float R() => dice.NextSingle(); Vector3 green = Matter.Hex(0x35522a), light = Matter.Hex(0x5f7a42), rim = Matter.Hex(0xa89a70), cane = Matter.Hex(0x7c7a45); var tips = new List<(Vector2 At, float Turn)>(); Vector2 at = root; float turn = 0;
-        for (int j = 0; j < 9; j++) { var next = at + Turned(new(0, -1), turn) * .062f; sheet.Add(new(new(at, .01f), new(next, .012f), .0052f - .0004f * j, .0048f - .0004f * j, cane, cane)); at = next; turn += (R() - .5f) * .16f; if (j >= 3) tips.Add((at, turn + (j % 2 == 0 ? 1 : -1) * (.75f + .3f * R()))); } tips.Add((at, turn));
-        int layer = 0;
-        foreach (var (from, lean) in tips)
+        var dice = new Random(seed); float R() => dice.NextSingle(); Vector3 green = Matter.Hex(0x35522a), light = Matter.Hex(0x5f7a42), rim = Matter.Hex(0xb9ac86), brown = Matter.Hex(0x7a5a36), cane = Matter.Hex(0x7c7a45); Vector2 at = root; float turn = (R() - .5f) * .12f; int layer = 0;
+        void Leaf(Vector2 from, float a, float side, float l, float hang)
         {
-            float cl = from == at ? .02f : .06f + .03f * R(); var hub = from + Turned(new(0, -1), lean) * cl; sheet.Add(new(new(from, .012f), new(hub, .014f), .003f, .0022f, cane, cane)); int fan = 4 + dice.Next(3);
-            for (int k = 0; k < fan; k++)
+            l = Min(l, (.226f - (from.X - root.X) * side) / .84f); // Nothing may reach beyond the card.
+            float wide = l * (.105f + .035f * R()), z = .02f + .0032f * layer++, tint = .72f + .5f * R(), pale = .06f + .26f * R() * R(), fold = R() < .25f ? .45f : 1, torn = R() < .35f * old ? .55f + .3f * R() : 1, dry = R() < .3f + .4f * old ? .10f + .3f * R() : 0; var p = from; const int Bits = 30;
+            for (int q = 0; q < Bits; q++)
             {
-                float a = lean + (k - (fan - 1) * .5f) * (.52f + .1f * R()), l = .24f + .12f * R(), wide = .030f + .010f * R(), z = .02f + .0035f * layer++, tint = .8f + .4f * R(); var p = hub; float bend = (R() - .5f) * .5f; const int Bits = 26;
-                for (int q = 0; q < Bits; q++)
+                float s = (q + .5f) / Bits; if (s > torn) break; float w = wide * Pow(Sin(PI * Pow(s, .74f)), .80f) * (torn < 1 && s > torn - .08f ? .55f + .4f * R() : 1), heading = a + side * hang * s * (.55f + .75f * s), over = Math.Clamp((heading * side - 1.1f) / 1.2f, 0, 1); var way = Turned(new(0, -1), heading); var next = p + way * (l / Bits); var out_ = new Vector2(-way.Y, way.X);
+                for (int lane = -5; lane <= 5; lane++)
                 {
-                    float s = (q + .5f) / Bits, w = wide * Pow(Sin(PI * Pow(s, .62f)), .8f) * (1 - .15f * s); var way = Turned(new(0, -1), a + bend * s); var next = p + way * (l / Bits); var side = new Vector2(-way.Y, way.X);
-                    // Broad and nearly flat: lanes beside each other, with the pale rim outside and the rib in the middle.
-                    for (int lane = -5; lane <= 5; lane++) { float o = lane / 5.5f; bool edge = Abs(lane) == 5 || s > .95f; var c = (edge ? Vector3.Lerp(light, rim, .75f) : Vector3.Lerp(green, light, .25f + .3f * s + (lane % 2 == 0 ? .12f : 0) + (lane == 0 ? .3f : 0))) * tint; float zz = z - .006f * o * o + .02f * s * s * (1 - s); sheet.Add(new(new(p + side * w * o, zz), new(next + side * w * o, zz), w * .125f + .0006f, w * .125f + .0006f, c, c) { Flat = .25f, Thin = .75f, Rough = .42f }); }
-                    p = next;
+                    float o = lane / 5.5f, x = o < 0 && fold < 1 ? o * fold : o, edge = Math.Clamp((Abs(o) - (1 - pale * (.6f + .8f * R()) - Max(0, s - .75f) * .9f)) / .10f, 0, 1); var c = Vector3.Lerp(green, light, .15f + .35f * s + (lane % 2 == 0 ? .10f : 0) + (lane == 0 ? .35f : 0) + .25f * over); c = Vector3.Lerp(c, rim, .85f * edge); if (s > 1 - dry) c = Vector3.Lerp(c, brown, Min(1, (s - 1 + dry) / .06f) * (.7f + .3f * R())); if (x != o) c *= .72f;
+                    float zz = z - .008f * o * o + .02f * s * (1 - s); sheet.Add(new(new(p + out_ * w * x, zz), new(next + out_ * w * x, zz), w * .125f + .0005f, w * .125f + .0005f, c * tint, c * tint) { Flat = .25f, Thin = .75f, Rough = .42f });
                 }
+                p = next;
             }
         }
+        const int Joints = 11;
+        for (int j = 0; j < Joints; j++)
+        {
+            var next = at + Turned(new(0, -1), turn) * .066f; sheet.Add(new(new(at, .01f), new(next, .012f), .0050f - .00032f * j, .0047f - .00032f * j, cane, cane)); at = next; turn = Math.Clamp(turn + (R() - .5f) * .20f - (at.X - root.X) * .8f, -.3f, .3f); if (j < 1 || R() < .06f) continue;
+            float side = j % 2 == 0 ? 1 : -1; var hub = at + Turned(new(0, -1), turn + side * (.7f + .3f * R())) * (.02f + .03f * R()); sheet.Add(new(new(at, .012f), new(hub, .014f), .0028f, .0020f, cane, cane)); int leaves = R() < .3f ? 1 : R() < .7f ? 2 : 3;
+            for (int k = 0; k < leaves; k++) { float up = side * (.45f + .55f * k + .25f * R()); Leaf(hub, up, side, (.15f + .13f * R()) * (k == 0 ? 1.1f : .9f), 1.1f + 1.0f * R() - .25f * k); }
+        }
+        // The youngest leaf is still half rolled and stands up.
+        Leaf(at, turn + .15f, 1, .16f, .5f); Leaf(at, turn - .35f, -1, .19f, 1.3f);
     }
 }
