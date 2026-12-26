@@ -28,14 +28,14 @@ internal static class TanukiBody
     {
         var c = new Clay { Loose = p => p.Z > .262f ? .026f : float.Lerp(.012f, .036f, Smooth(.19f, .30f, p.Y)) };
         // Under the hair it is fat as well. That is the drum.
-        c.Egg(Pelvis, new(0, .272f, .176f), new(.086f, .090f, .098f), .06f, Back).Rod(Loin, new(0, .258f, .130f), new(0, .246f, .040f), .096f, .108f, .95f, .06f, Back).Rod(Waist, new(0, .246f, .030f), new(0, .250f, -.060f), .108f, .099f, .95f, .06f, Back)
-         .Egg(Chest, new(0, .266f, -.110f), new(.078f, .090f, .094f), .06f, Back).Rod(Neck, new(0, .326f, -.165f), new(0, .430f, -.244f), .072f, .060f, 1, .05f, Back);
+        c.Egg(Pelvis, new(0, .272f, .176f), new(.124f, .118f, .116f), .06f, Back).Rod(Loin, new(0, .262f, .130f), new(0, .238f, .040f), .134f, .158f, .98f, .06f, Back).Rod(Waist, new(0, .238f, .030f), new(0, .246f, -.060f), .160f, .108f, .98f, .06f, Back)
+         .Egg(Chest, new(0, .266f, -.110f), new(.086f, .098f, .100f), .06f, Back).Rod(Neck, new(0, .326f, -.165f), new(0, .430f, -.244f), .092f, .078f, 1, .05f, Back);
         // A short thick tail. The last bone has nothing on it.
-        for (int k = 0; k < 4; k++) { var to = k == 3 ? Vector3.Lerp(Tails[3], Tails[4], .35f) : Tails[k + 1]; c.Rod(Tail + k, Tails[k], to, .0400f + .0050f * Min(k, 2), .0430f + .0040f * Min(k, 2) - (k == 3 ? .014f : 0), 1, .022f, Vector3.Normalize(to - Tails[k])); }
+        for (int k = 0; k < 4; k++) { var to = k == 3 ? Vector3.Lerp(Tails[3], Tails[4], .35f) : Tails[k + 1]; c.Rod(Tail + k, Tails[k], to, .0480f + .0130f * Min(k, 2), .0600f + .0110f * Min(k, 2) - (k == 3 ? .010f : 0), 1, .022f, Vector3.Normalize(to - Tails[k])); }
         for (int s = 0; s < 2; s++)
         {
             Vector3 A(int k) => Side(Fores[k], s); Vector3 L(int k) => Side(Legs[k], s); int arm = Arm + s * 4, leg = Leg + s * 4;
-            c.Egg(Chest, Side(new(.028f, .322f, -.138f), s), new(.019f, .040f, .036f), .030f, Down).Egg(Chest, Side(new(.040f, .276f, -.134f), s), new(.022f, .046f, .036f), .030f, Down).Rod(arm, Vector3.Lerp(A(0), A(1), .55f), A(1), .0320f, .0250f, .90f, .024f, Down).Rod(arm + 1, A(1), A(2), .0240f, .0175f, .95f, .014f, Down)
+            c.Egg(Chest, Side(new(.028f, .322f, -.138f), s), new(.019f, .040f, .036f), .030f, Down).Egg(Chest, Side(new(.040f, .276f, -.134f), s), new(.022f, .046f, .036f), .030f, Down).Rod(arm, Vector3.Lerp(A(0), A(1), .55f), A(1), .0400f, .0330f, .90f, .024f, Down).Rod(arm + 1, A(1), A(2), .0310f, .0225f, .95f, .014f, Down)
              .Egg(Pelvis, Side(new(.040f, .270f, .176f), s), new(.025f, .064f, .058f), .040f, Down).Rod(leg, Vector3.Lerp(L(0), L(1), .45f), L(1), .048f, .0320f, .80f, .034f, Down).Rod(leg + 1, L(1), L(2), .0300f, .0170f, .86f, .020f, Down).Rod(leg + 2, L(2), Vector3.Lerp(L(2), L(3), .8f), .0165f, .0155f, 1, .012f, Down);
         }
         return c;
@@ -56,11 +56,11 @@ internal static class TanukiBody
     {
         var c = new Clay { Loose = _ => .013f }; var flow = Vector3.UnitZ;
         // A round skull, a short muzzle, and cheeks that are wider than the shoulders of a cat.
-        c.Rod(Neck, new(0, .385f, -.200f), new(0, .446f, -.256f), .060f, .054f, 1, .04f, Back).Egg(Skull, new(0, .4740f, -.2900f), new(.0510f, .0400f, .0540f), .024f, flow).Rod(Skull, new(0, .4790f, -.3240f), new(0, .4640f, -.3600f), .0300f, .0200f, 1.08f, .022f, flow).Rod(Skull, new(0, .4620f, -.3560f), Short(new(0, .4550f, -.4110f)), .0190f, .0125f, 1.02f, .014f, flow);
+        c.Rod(Neck, new(0, .385f, -.200f), new(0, .446f, -.256f), .086f, .074f, 1, .04f, Back).Egg(Skull, new(0, .4740f, -.2900f), new(.0640f, .0440f, .0560f), .024f, flow).Rod(Skull, new(0, .4790f, -.3240f), new(0, .4640f, -.3600f), .0300f, .0200f, 1.08f, .022f, flow).Rod(Skull, new(0, .4620f, -.3560f), Short(new(0, .4550f, -.4110f)), .0190f, .0125f, 1.02f, .014f, flow);
         for (int e = 0; e < 2; e++)
         {
             Vector3 S(float x, float y, float z) => Side(new(x, y, z), e); float to = e == 0 ? -1 : 1;
-            c.Egg(Skull, S(.0350f, .4520f, -.2880f), new(.0260f, .0280f, .0340f), .026f, Vector3.Normalize(new(to * .7f, -.35f, 1))).Rod(Skull, S(.0100f, .4500f, -.3540f), S(.0068f, .4488f, -.3965f), .0125f, .0090f, 1, .010f, Vector3.Normalize(new(to * .4f, -.2f, 1)))
+            c.Egg(Skull, S(.0500f, .4500f, -.2820f), new(.0360f, .0330f, .0360f), .026f, Vector3.Normalize(new(to * .7f, -.35f, 1))).Rod(Skull, S(.0100f, .4500f, -.3540f), S(.0068f, .4488f, -.3965f), .0125f, .0090f, 1, .010f, Vector3.Normalize(new(to * .4f, -.2f, 1)))
              .Rod(Skull, S(.0120f, .4880f, -.3490f), S(.0310f, .4905f, -.3230f), .0052f, .0060f, 1, .012f, flow).Rod(Skull, S(.0165f, .4640f, -.3520f), S(.0330f, .4680f, -.3260f), .0056f, .0080f, 1, .012f, flow);
         }
         c.Egg(Skull, Nose - new Vector3(0, 0, -.0030f), new(.0092f, .0074f, .0074f), .004f, flow);
@@ -97,23 +97,23 @@ internal static class TanukiBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0105f, .0042f, .0110f, .0044f, 0, 1, 0, 0, 1, 7000)),
-        ("middle", new(.0170f, .0085f, .0180f, .0090f, 0, 1, 0, 0, 2, 4500)),
-        ("shade", new(.0230f, .0160f, .0230f, .0140f, 0, 0, 0, 0, 2))
+        ("near", new(.0170f, .0064f, .0175f, .0066f, 0, 1, 0, 0, 1, 5000)),
+        ("middle", new(.0250f, .0130f, .0260f, .0135f, 0, 1, 0, 0, 2, 4500)),
+        ("shade", new(.0340f, .0240f, .0340f, .0220f, 0, 0, 0, 0, 2))
     ];
 
     /// <summary>A round ear, from its root (v 0) to its rim.</summary>
     private static Vector3 Shell(int side, float u, float v, int inside)
     {
-        float x = u * 2 - 1, half = .0300f * Sqrt(Max(0, 1 - v * v)) + .0008f, cup = (1 - x * x) * .0150f * (1 - .60f * v) - (inside == 1 ? .0011f : 0);
-        var p = new Vector3(x * half, -.016f + v * .0520f - x * x * .005f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.40f, -.08f, -.34f)), side);
+        float x = u * 2 - 1, half = .0410f * Sqrt(Max(0, 1 - v * v)) + .0008f, cup = (1 - x * x) * .0150f * (1 - .60f * v) - (inside == 1 ? .0011f : 0);
+        var p = new Vector3(x * half, -.012f + v * .0800f - x * x * .005f * (1 - v), cup); return Side(EarAt + Vector3.Transform(p, Quaternion.CreateFromYawPitchRoll(-.40f, -.08f, -.34f)), side);
     }
 
     public static SkinPart[] Cast(DogBody.Detail d)
     {
         var trunk = Trunk(); var head = Head(); var chops = Chops(); var paws = Paws(); var body = new Flesh { At = At, Thin = d.Thin }; bool shade = d.Shells == 0; const float collar = -.232f;
         bool Front(Vector3 p) => p.Z < collar + .014f && p.Y > .365f;
-        var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => p.Z > collar - .036f && FromPaws(p) > 0); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face); var foot = paws.Skin(d.Paw);
+        var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => (p.Z > collar - .036f || p.Y < .404f) && FromPaws(p) > 0); var face = head.Skin(d.Face, Front); var chin = chops.Skin(d.Face); var foot = paws.Skin(d.Paw);
         // The shade has no hair, so its skin stands where the hair would end.
         body.Hung(trunk, Painted.Wide(hide, shade ? .42f : .55f, Fur), hide.At, (_, _) => new(0, 0, 0, 1), Painted.Metres); body.Clay(paws, Painted.Wide(foot, 1, (p, _) => .0030f * Smooth(.004f, .016f, p.Y)), (p, n) => new(0, 0, p.Y < .007f && n.Y < -.5f ? 1 : 0, .45f + .55f * Smooth(.001f, .010f, p.Y)));
         body.Hung(head, Painted.Wide(face, .5f, Skin), face.At, (p, _) =>
@@ -134,7 +134,7 @@ internal static class TanukiBody
             body.Sheet(32, 6, true, (u, v) =>
             {
                 // Round, and always a little surprised.
-                var (sn, cs) = SinCos(u * Tau * -to); float ex = .0084f * cs, ey = (sn > 0 ? .0056f : .0046f) * sn * (1 - .20f * cs * cs) + .10f * ex * (x.X * to > 0 ? 1 : -1), wide = 1 + v * .62f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.04f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
+                var (sn, cs) = SinCos(u * Tau * -to); float ex = .0098f * cs, ey = (sn > 0 ? .0078f : .0064f) * sn * (1 - .20f * cs * cs) + .10f * ex * (x.X * to > 0 ? 1 : -1), wide = 1 + v * .62f; var flat = x * ex * wide + y * ey * wide; float r = EyeSize * 1.04f; var on = eye + flat + out_ * Sqrt(Max(0, r * r - flat.LengthSquared() * (1 - v * .6f)));
                 if (v < .01f) return on; var skinned = head.Onto(on); var lid = Vector3.Lerp(on + out_ * .0006f * Sin(v * PI), skinned - out_ * .0004f, Smooth(.3f, 1, v)) - eye; float deep = lid.Length() / (EyeSize * 1.05f); return eye + (deep < 1 ? lid / deep : lid);
             }, (_, _) => new(Skull, 1), (u, v, p) => new(0, 0, 0, .02f + .28f * Smooth(.30f, .7f, v) + .70f * Smooth(.55f, 1, v)), false);
             body.Sheet(18, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.025f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(0, 0, 0, .15f + .75f * Smooth(.02f, .16f, v)), side == 1);
@@ -148,7 +148,7 @@ internal static class TanukiBody
         static (float, float, float) Tuft(Vector3 p, Vector3 n)
         {
             float x = Abs(p.X);
-            if (OnHead(p)) return p.Y < .482f && p.Z > -.332f && x > .024f ? (.052f, .022f, .30f) : p.Z > -.272f && p.Y > .478f ? (.050f, .028f, .16f) : default;
+            if (OnHead(p)) return p.Y < .482f && p.Z > -.332f && x > .040f ? (.034f, .026f, .10f) : p.Z > -.262f && p.Y > .478f ? (.034f, .026f, .10f) : default;
             if (OnTail(p)) return (.084f, .040f, .24f);
             if (p.Z < -.12f && p.Y is > .25f and < .42f) return (.062f, .032f, .22f);
             if (p.Z > .16f && p.Y is > .16f and < .34f && n.Z > .1f) return (.060f, .032f, .24f);
@@ -171,14 +171,14 @@ internal static class TanukiBody
         if (OnHead(p))
         {
             // The mask goes from the nose over each eye and down into the cheek. Between them and above them it is pale.
-            var e = EyeAt; float down = (e.Y + .001f - p.Y), out_ = x - e.X, mask = Smooth(.0205f, .0125f, new Vector2(out_ - Max(0, down) * .55f, down * (down > 0 ? .55f : 1.35f)).Length() + n * .006f) * Smooth(.0060f, .0130f, x) * Smooth(-.225f, -.262f, p.Z);
+            var e = EyeAt; float down = (e.Y + .001f - p.Y), out_ = x - e.X, mask = Smooth(.0290f, .0215f, new Vector2(out_ - Max(0, down) * .55f, down * (down > 0 ? .55f : 1.35f)).Length() + n * .006f) * Smooth(.0060f, .0130f, x) * Smooth(-.225f, -.262f, p.Z);
             float ear = Smooth(.512f, .528f, p.Y) * Smooth(.018f, .030f, x), brow = Smooth(.4840f, .4920f, p.Y - .2f * x + n * .01f) * Smooth(.5130f, .5050f, p.Y) * Smooth(-.250f, -.285f, p.Z), crown = Smooth(.490f, .512f, p.Y) * (1 - brow) * .8f, back = Smooth(-.285f, -.245f, p.Z) * .75f, muzzle = Smooth(.4640f, .4560f, p.Y) * .15f;
             return new(Math.Clamp(Max(crown, back) + .25f - muzzle - .25f * brow, 0, 1), Max(ear * .85f, mask));
         }
         if (OnTail(p)) return new(.80f + n * .3f, Smooth(.420f, .470f, p.Z + n * .03f) * .9f);
         // Dark legs, a dark yoke over the shoulders, and a belly like an old drum skin.
-        float legs = Smooth(.056f, .036f, Min(Off(Fores[1], Fores[2]), Off(Legs[1], Legs[2])) + n * .014f), yoke = Smooth(.050f, .015f, Abs(p.Z + .115f + (p.Y - .33f) * .3f) + n * .02f) * Smooth(.20f, .28f, p.Y) * .75f, throat = p.Z < -.15f ? Smooth(.36f, .33f, p.Y) * Smooth(.07f, .03f, x) * .6f : 0, belly = Smooth(.225f, .185f, p.Y + n * .02f) * Smooth(.085f, .055f, x) * Smooth(-.16f, -.10f, p.Z) * Smooth(.105f, .150f, p.Y);
-        legs = Max(legs, Smooth(.105f, .085f, p.Y)); float Off(Vector3 a, Vector3 b) { var q = p with { X = x }; if (q.Y < b.Y) return 0; float t = Math.Clamp(Vector3.Dot(q - a, b - a) / (b - a).LengthSquared(), 0, 1); return Vector3.Distance(q, Vector3.Lerp(a, b, t)); }
-        return new(Math.Clamp(.72f + n * .5f - .62f * belly, 0, 1), Math.Clamp(Max(Max(legs * (1 - .8f * belly), yoke), throat) + .22f * Smooth(.32f, .37f, p.Y), 0, 1));
+        float legs = Smooth(.056f, .036f, Min(Off(Fores[1], Fores[2]), Off(Legs[1], Legs[2])) + n * .014f), yoke = Smooth(.085f, .055f, Abs(p.Z + .115f + (p.Y - .33f) * .3f) + n * .02f) * Smooth(.20f, .28f, p.Y) * .75f, throat = p.Z < -.15f ? Smooth(.36f, .33f, p.Y) * Smooth(.07f, .03f, x) * .6f : 0, belly = Smooth(.215f, .185f, p.Y + n * .015f) * Smooth(.150f, .125f, x) * Smooth(-.14f, -.10f, p.Z) * Smooth(.215f, .170f, p.Z);
+        legs = Max(legs, Smooth(.105f, .085f, p.Y)) * (1 - Smooth(-.095f, -.070f, p.Z) * Smooth(.172f, .152f, p.Z)); /* the drum hangs between them */ float Off(Vector3 a, Vector3 b) { var q = p with { X = x }; if (q.Y < b.Y) return 0; float t = Math.Clamp(Vector3.Dot(q - a, b - a) / (b - a).LengthSquared(), 0, 1); return Vector3.Distance(q, Vector3.Lerp(a, b, t)); }
+        return new(Math.Clamp(.95f + n * .4f - 1.1f * belly, 0, 1), Math.Clamp(Max(Max(legs, yoke), throat) + .22f * Smooth(.32f, .37f, p.Y), 0, 1));
     }
 }

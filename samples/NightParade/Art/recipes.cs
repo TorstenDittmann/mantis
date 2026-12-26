@@ -45,7 +45,7 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 // The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
 // How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
 // The arms and the sword keep two of the three axes they were sculpted in as the UV and the third as the alpha of their colour. Strokes run along the limb and along the blade.
-static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
+static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)|yokai/(drowned|silkhand)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
 static string Brush(string source, string text)
 {
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
@@ -53,8 +53,8 @@ static string Brush(string source, string text)
     if (System.Text.RegularExpressions.Regex.Match(source, "^folk/(face|cloth|eyes|helm)") is { Success: true } person) return "#define STROKE_FLAT " + (person.Groups[1].Value switch { "face" => "vec2(.320, .367).yx\n#define HAND vec4(1., 3., .40, .10)\n#define HOLD .12", "cloth" => "vec2(1.)\n#define HAND vec4(1.25, 4., .75, .17)\n#define HOLD .22", "eyes" => "vec2(1.)\n#define HAND vec4(.5, 4., .25, .05)\n#define HOLD 0.", _ => "vec2(1.)\n#define HAND vec4(1., 4., .7, .18)\n#define HOLD .35" }) + "\n";
     string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
     string hand = Is("hounds/macaque") ? "vec4(.40, 3., .34, .08)" : Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)";
-    // A surface may say it itself, so that not everybody has to change these two lines: "//= HAND vec4(.8, 5., .7, .12) HOLD .35".
-    var own = System.Text.RegularExpressions.Regex.Match(text, "^//= HAND (vec4\\([^)]*\\)) HOLD (\\S+)", System.Text.RegularExpressions.RegexOptions.Multiline); if (own.Success) return (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + own.Groups[1].Value + "\n#define HOLD " + own.Groups[2].Value + "\n";
+    // A surface may say it itself, so that not everybody has to change these two lines: "//= HAND vec4(.8, 5., .7, .12) HOLD .35", and behind it one more word for look/after.glsl, such as STROKE_REST.
+    var own = System.Text.RegularExpressions.Regex.Match(text, "^//= HAND (vec4\\([^)]*\\)) HOLD (\\S+)(?: (\\w+)(?: (\\S+))?)?", System.Text.RegularExpressions.RegexOptions.Multiline); if (own.Success) return (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + own.Groups[1].Value + "\n#define HOLD " + own.Groups[2].Value + "\n" + (own.Groups[3].Success ? "#define " + own.Groups[3].Value + " " + (own.Groups[4].Success ? own.Groups[4].Value : "1") + "\n" : "");
     return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
 }
 // Paper is what one reads and what shadows fall on, see PAPER in look/after.glsl. One look of the foundry in many says itself whether it is paper.

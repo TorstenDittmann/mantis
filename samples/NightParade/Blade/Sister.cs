@@ -97,6 +97,7 @@ internal static class Sister
     private static float Dice(int k, uint row) => Maker.Dice(k, 3600 + row);
     private static Vector3 L(float x, float z, float up = 0) => new(x, Floor_ + up, z);
     /// <summary>The hollow itself: washed out by the water, and then lined with ice.</summary>
+    private static readonly Look Rock = new("granite", new Wear(.45f, .30f, .10f) { Uneven = 1, Relief = 1.3f, Tint = new(.30f, .315f, .37f, .6f) }, 1, true);
     private static readonly House Room = new("sister-room", (m, fine, _) =>
     {
         // Round from one side of the mouth over the back to the other one, and up to the middle of the roof.
@@ -105,13 +106,21 @@ internal static class Sister
             float a = float.Lerp(-.30f, MathF.PI + .30f, u), c = MathF.Cos(a), s = MathF.Sin(a), q = 1 - v; float round = MathF.Pow(MathF.Pow(MathF.Abs(c), 3) + MathF.Pow(MathF.Abs(s), 3), -1 / 3f), rise = MathF.Sin(v * MathF.PI / 2), r = MathF.Pow(MathF.Max(0, 1 - MathF.Pow(rise, 3.2f)), 1 / 2.6f), rough = .10f * Maker.Wave(u * 9, v * 5, 3601) + .05f * Maker.Wave(u * 23, v * 13, 3602) * q;
             float deep = (Mouth - Back) / 2; return L(X + c * round * (Wide + .06f) * r * (1 + rough), (Mouth + Back) / 2 - s * round * (deep + .06f) * r * (1 + rough), -.15f + (Tall + .15f) * rise + rough * .5f);
         }
-        m.Sheet(Harp.Cliff, Wall, 74, 26, Vector3.UnitZ, (u, v) => new(u * 6, v * 2.4f), (u, v) => new(new Vector3(.60f + .15f * Maker.Wave(u * 6, v * 4, 3603)), 1), (u, v, _) => Vector3.Normalize(L(X, (Mouth + Back) / 2, .9f) - Wall(u, v)));
+        m.Sheet(Harp.Cliff, Wall, 74, 26, Vector3.UnitZ, (u, v) => new(u * 6, v * 2.4f), (u, v) => new(new Vector3(.42f + .10f * Maker.Wave(u * 6, v * 4, 3603)), 1), (u, v, _) => Vector3.Normalize(L(X, (Mouth + Back) / 2, .9f) - Wall(u, v)));
         m.Sheet(Snow.Ice, (u, v) => L(X + (u * 2 - 1) * (Wide + .95f), float.Lerp(Back - .45f, Mouth + .5f, v), .015f + .02f * Maker.Wave(u * 4, v * 5, 3604) + .16f * MathF.Pow(MathF.Abs(u * 2 - 1), 4)), 18, 22, Vector3.UnitY, (u, v) => new(u * 2.6f, v * 3), (u, v) => new(.45f + .2f * Maker.Wave(u * 5, v * 6, 3605), 0, 0, 1));
         // Ice has run down the walls and stands in thick feet.
+        // Before it the rock stands in great broken faces, broad ones and narrow ones, and the upper ones hang a little over the lower ones.
+        for (int row = 0; row < 3; row++) for (int i = 0; i < 9 - row; i++)
+        {
+            int id = 900 + row * 20 + i; float u = (i + .5f + .35f * (Dice(id, 1) - .5f)) / (9 - row), v = row switch { 0 => .13f, 1 => .40f, _ => .66f } + .07f * (Dice(id, 2) - .5f); var at = Wall(u, v); var across = Vector3.Normalize(Wall(u + .02f, v) - Wall(u - .02f, v)); var up = Vector3.Normalize(Wall(u, v + .02f) - Wall(u, v - .02f)); var out_ = Vector3.Normalize(Vector3.Cross(across, up)); if (Vector3.Dot(out_, L(X, (Mouth + Back) / 2, .9f) - at) < 0) out_ = -out_;
+            float tone = .55f + .75f * Dice(id, 3); Island.Chasm.Block(m, Rock, at + out_ * (.10f * Dice(id, 4) - .03f), across, up, out_, new(.24f + .20f * Dice(id, 5), .28f + .16f * Dice(id, 6), .17f), id, new Vector3(tone, tone, tone * 1.06f));
+        }
+        // They stand in groups: one great one, and two or three small ones that lean to it.
         for (int i = 0; i < 21; i++)
         {
-            float u = (i + .6f * Dice(i, 1)) / 21, thick = .06f + .10f * Dice(i, 2); if (MathF.Abs(u - .5f) < .16f) continue; var path = Enumerable.Range(0, 11).Select(k => { var p = Wall(u, (.40f + .38f * Dice(i, 9)) * (1 - k / 10f)); return Vector3.Lerp(p, L(X, -2.1f, p.Y - Floor_), .01f + .05f * (k / 10f)); }).ToArray();
-            m.Tube(Snow.Ice, path, t => thick * (.95f * Smooth(-.02f, .75f, t) + .02f + .7f * MathF.Pow(t, 5)) * (1 + .14f * Maker.Wave(t * 7, i, 3606)), new(.30f + .35f * Dice(i, 3), 0, 0), 9);
+            int group = i / 3, place = i % 3; float middle = (group + .5f + .5f * (Dice(group, 1) - .5f)) / 7, u = middle + (place == 0 ? 0 : (place * 2 - 3) * (.022f + .022f * Dice(i, 2))); if (MathF.Abs(u - .5f) < .13f) continue;
+            float thick = place == 0 ? .17f + .09f * Dice(group, 3) : .05f + .05f * Dice(i, 3), high = place == 0 ? .52f + .34f * Dice(group, 9) : .13f + .17f * Dice(i, 9); var path = Enumerable.Range(0, 11).Select(k => { float t = k / 10f; var p = Wall(float.Lerp(middle, u, MathF.Min(1, .4f + t)), high * (1 - t)); return Vector3.Lerp(p, L(X, -2.1f, p.Y - Floor_), .17f - .04f * t); }).ToArray();
+            m.Tube(Snow.Ice, path, t => thick * (.75f * MathF.Pow(t, place == 0 ? .8f : 1.1f) + .015f + .6f * MathF.Pow(t, 6)) * (1 + .18f * Maker.Wave(t * 5, i, 3606)), new(place == 0 ? .55f + .2f * Dice(i, 3) : .22f + .2f * Dice(i, 3), 0, 0), 9);
         }
         // Both sides of the mouth, and the brow over it. The door hangs between them.
         foreach (int side in (int[])[-1, 1]) for (int k = 0; k < 5; k++)
