@@ -199,7 +199,7 @@ internal static class Driftwood
         // Her fire, with a trunk to sit on.
         for (int i = 0; i < 9; i++) { float a = i * MathF.Tau / 9; m.Stone(Looks.Pebble, G(Fx + MathF.Cos(a) * .50f, Fz + MathF.Sin(a) * .50f, .05f), new(.27f, .20f, .22f), a, .3f, null, sides); } for (int i = 0; i < 6; i++) { float a = i * 1.05f + .3f; m.Log(Looks.Coal, G(Fx + MathF.Cos(a) * .36f, Fz + MathF.Sin(a) * .36f, .06f), G(Fx, Fz, .30f), .035f, .025f, default, null, .1f, 7); }
         var seat = G(8.55f, 3.35f, .16f); var across = new Vector3(MathF.Cos(-Rests.Toward), 0, MathF.Sin(-Rests.Toward)); m.Tube(Salt, [seat - across * 1.05f, seat, seat + across * 1.1f], t => .20f - .03f * t, Silver, sides + 4, (t, u) => 1 + .06f * MathF.Sin(u * MathF.Tau * 4 + t * 4), 5, true); Things.Put(fine, G(5.35f, 2.3f), .6f, q => Things.Firewood(q, .8f, .4f, .4f)); Things.Put(fine, G(7.35f, .45f), 0, Things.TeaKettle);
-    }, 34) { Joined = 40, Casts = 0b0111 };
+    }, 34) { Joined = 40, Casts = 0b0111, Plain = 34 };
     /// <summary>The rack that waits. It is gone when she no longer does.</summary>
     private static readonly House Waits = new("shore-empty", (m, fine, _) => Rack(m, fine, 2), 2.5f) { Plain = 22 }, Nails = new("shore-nails", (m, _, _) => { Things.Bowl(m, Looks.Bowl, .10f, .07f); for (int i = 0; i < 6; i++) m.Box(Rust, new(.012f, .012f, .15f), Matrix4x4.CreateRotationX(.5f) * Matrix4x4.CreateRotationY(i * 1.1f) * Matrix4x4.CreateTranslation(0, .06f, 0), null, .003f); }, .3f);
 
