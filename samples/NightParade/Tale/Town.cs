@@ -47,6 +47,8 @@ internal static class Town
         new("amagaura", "amagaura", "海女浦", -.115f, 1.24f, .05f, "Take it: “Amagaura. Somebody to sit on the pier on a still night. Forty mon.”", "There is salt in the paper, and it crackles. Below the price stands: “Better somebody who hears badly.”", "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\nA paper from Amagaura", w => w.Fact("hunt.seat") == ""),
         // The small ones, which the headman writes himself. They share one nail.
         new("let", "", "空宿", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Below it stands the way: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Echo.Ended(w) >= 3 && w.Fact("parade.end") == "") { Asks = true },
+        new("leaves", "", "木葉", .32f, 1.10f, .03f, "Take it: “Somebody buys charcoal and pays with leaves. Thirty mon.”", "It is signed with a thumb, black from coal. Below it stands: “At the stall on the road into the wood. I am always there.”", "", w => w.Fact("leaves") == "" && Ended(w, "let") && w.Fact("parade.end") == "") { Asks = true },
+        new("count", "", "獣", .32f, 1.10f, -.03f, "Take it: “A rat in the loft. It has to stay in the back room. Sixty mon, half of it now.”", "It is written with a new brush on very good paper. Below it stands: “At the silk house in the white valley. It is mine now. Mohei.”", "", w => w.Fact("count") == "" && Ended(w, "leaves") && w.Fact("silk") != "" && w.Fact("silk.walked") != "" && w.Fact("parade.end") == "") { Asks = true },
     ];
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
