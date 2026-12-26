@@ -40,9 +40,9 @@ internal sealed class Wonders
 
     // ---------------------------------------------------------------- drawing
 
-    private readonly DynamicInstances _streaks = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 48)]), _glints = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 24)]), _fires = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 24)]);
+    private readonly DynamicInstances _streaks = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 48)]), _glints = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 192)]), _fires = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), 24)]);
     private int _used;
-    private static readonly Mesh Needle = Thin(), Fire = Flame(.9f), Glint = Flame(.20f);
+    private static readonly Mesh Needle = Thin(), Fire = Flame(.9f), Glint = Flame(.32f);
     private static Mesh Flame(float bright) => Solid.Sphere(1, 10, 8).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new Vector3(1, .42f, .12f) * bright));
 
     /// <summary>A long thin double cone along X, from 0 to 1, thickest near its head.</summary>
@@ -95,17 +95,22 @@ internal sealed class Wonders
         if (Of15(w) is < 6 or > 8 || w.Hour is < .2f or > 3.2f || air.Rain > .2f) return; var eye = canvas.Eye; float seen = Easing.Smooth((w.Hour - .2f) / .25f) * Easing.Smooth((3.2f - w.Hour) / .25f);
         // In the bay they stand before the bend, where one looks from the beach of Amagaura. In the north they stand out on the open water, off the driftwood shore.
         bool north = eye.Z < 0; var (at, out_, wide, size) = north ? (new Vector3(-300, 0, -880), Vector3.Normalize(new(-.3f, 0, -.95f)), 95f, 1.5f) : (new Vector3(-168, 0, 724), Coast.Bay.Out, 34f, .75f);
-        if (Exact.Far(eye, at) > (north ? 460 : 300)) return; var along = new Vector3(-out_.Z, 0, out_.X);
+        if (Exact.Far(eye, at) > (north ? 460 : 300)) return; var along = new Vector3(-out_.Z, 0, out_.X); float level = Coast.Tides.Level(w);
         for (int i = 0; i < 24; i++)
         {
             float a = Dice(i, 31), slow = t * (.05f + .05f * Dice(i, 32)), side = (Sin(slow + a * 20) * .55f + (i - 11.5f) / 11.5f * (.55f + .45f * Sin(t * .037f))) * wide;
-            var fire = at + along * side + out_ * (wide * .35f * Sin(slow * .7f + i)) + new Vector3(0, Isle.Sea + size * (1.6f + .9f * Sin(t * .3f + i)), 0);
+            var fire = at + along * side + out_ * (wide * .35f * Sin(slow * .7f + i)) + new Vector3(0, level + size * (1.6f + .9f * Sin(t * .3f + i)), 0);
             // Whoever swims or rows toward one sees it go out.
             float burns = seen * Easing.Smooth(.5f + 1.2f * Sin(t * (.11f + .1f * a) + i * 2.4f)) * (.8f + .2f * Sin(t * 7 + i)) * Easing.Smooth((Exact.Far(eye, fire) - 45) / 30);
             _fires[i] = new(Matrix4x4.CreateScale(Max(1e-5f, size * burns)) * Matrix4x4.CreateTranslation(fire), Vector4.One);
-            // Under each lies its light on the water, drawn out toward whoever looks.
-            var to = Exact.Unit(Exact.Flat(eye - fire)); float far = Max(.01f, size * burns * (7 + 2.5f * Sin(t * 1.7f + i * 1.9f)));
-            _glints[i] = new(Matrix4x4.CreateScale(Max(1e-5f, .55f * size * burns), .10f, far) * Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation((fire + to * (far + size)) with { Y = Isle.Sea + .06f }), Vector4.One);
+            // Its light lies on the water in broken pieces, over more than half of the way to whoever looks. They come and go with the swell.
+            var to = Exact.Unit(Exact.Flat(eye - fire)); float way = Exact.Far(eye, fire); var across = new Vector3(-to.Z, 0, to.X);
+            for (int k = 0; k < 8; k++)
+            {
+                float f = .02f + .011f * k * (k + 1), here = burns * Max(0, Sin(t * (1.1f + .13f * k) + i * 2.1f + k * 2.6f) + .55f) * (1 - k / 9f);
+                var lies = fire + to * (way * f) + across * (size * .5f * Sin(t * .8f + k * 1.7f + i)); lies.Y = level + .30f;
+                _glints[i * 8 + k] = new(Matrix4x4.CreateScale(Max(1e-5f, .55f * size * here * (1 - .7f * f)), Max(1e-5f, (.10f + .0012f * way) * here), Max(1e-5f, way * .012f * here)) * Matrix4x4.CreateRotationY(Atan2(to.X, to.Z)) * Matrix4x4.CreateTranslation(lies), Vector4.One);
+            }
         }
         canvas.Scene.Batches.Add(_fires.Bind(Fire, RenderPass.Color) with { Layers = Shades.Fine, Id = "fires-at-sea" });
         canvas.Scene.Batches.Add(_glints.Bind(Glint, RenderPass.Color) with { Layers = Shades.Fine, Id = "fires-on-the-water" });

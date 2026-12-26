@@ -44,7 +44,7 @@ public sealed partial class ProjectGame
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             // A blow is seen in this order: what hit you, the arm and the head that it knocks aside, and only then the red.
             float since = h.SinceHurt + blend, hurt = h.Caught ? 0 : Math.Clamp((since - 4) / 5, 0, 1) * MathF.Max(0, 1 - since / 38), kick = since < 60 ? since / 3 * MathF.Exp(1 - since / 3) - .30f * MathF.Exp(-(since - 13) * (since - 13) / 30) : 0;
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend) * (1 + .09f * Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend))), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend)), turns);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f * Great.Fireside.Lens(game, blend) * (1 + .09f * Easing.Smooth(float.Lerp(h.WindBefore, h.Wind, blend))), -.13f * h.BlowSide * kick + .035f * h.BlowFront * kick + Arms.Roll(h, blend) + RopeShape.Roll(h, blend)), turns);
             if (kick != 0 && !title) { var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); pose = pose with { Target = pose.Eye + Vector3.Transform(pose.Target - pose.Eye, Quaternion.CreateFromAxisAngle(side, .10f * h.BlowFront * kick) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .08f * h.BlowSide * kick)) }; }
             if (h.Act == Act.Down) pose = pose with { Roll = Math.Clamp((h.Ticks - 1 + blend) / 30, 0, 1) * .9f };
             if (h.Act == Act.Thrown)
@@ -92,7 +92,7 @@ public sealed partial class ProjectGame
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Weight.Part("Cats", Scene); Vixen.Draw(game, _canvas); Weight.Part("Vixen", Scene); Tarn.Draw(game, _canvas); Weight.Part("Tarn", Scene); Kuzuha.Draw(game, _canvas); Weight.Part("Kuzuha", Scene); Coldfire.Draw(game, _canvas); Weight.Part("Coldfire", Scene); Whiteout.Draw(game, _canvas); Weight.Part("Whiteout", Scene); Roadside.Draw(game, _canvas); Weight.Part("Roadside", Scene); } Weight.Of("dog", Scene);
-            SwimShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
+            SwimShape.Draw(_canvas, game); RopeShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); SwimShape.Sky(_canvas, game); Weight.Of("water and air", Scene);
             if (Tale.Parade.Dark(game) is > 0 and var row) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - 1.4f * row - 7 * Tale.Parade.Lid(game, blend);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;

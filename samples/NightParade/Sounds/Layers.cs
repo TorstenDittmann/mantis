@@ -116,8 +116,8 @@ internal static class Layers
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
-        // The dog of heaven is heard long after it has gone. Until there is a recording of it this is a heavy fall, two octaves down.
-        On("sky-dog", new Layer("ape_fall", 1, 60, 600) { Pitch = .25f, Vary = 0 }, new Layer("slam_hit", .8f, 60, 600) { Pitch = .22f, After = .5f });
+        // The dog of heaven is heard long after it has gone, and from the whole sky.
+        On("sky-dog", new Layer("sky_dog", .9f) { Close = true, Dry = true, Vary = .03f, Priority = 3, Hush = .35f });
         // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
         On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
@@ -222,6 +222,7 @@ internal static class Layers
         On("bar-frees", new Layer("bar_frees", 1, 8, 80) { Priority = 4, Hush = .5f }); On("gate-opens", new Layer("gate_opens", 1, 11, 140) { Priority = 4, Hush = .4f, Dull = 2200 });
         On("breath-hold", new Layer("breath_hold", 1) { Close = true, Dry = true, Hush = .4f, Priority = 3 }); On("breath-let", new Layer("breath_let", 1) { Close = true, Dry = true, Priority = 3, Vary = .04f }); On("breath-burst", new Layer("breath_burst", 1) { Close = true, Dry = true, Hush = .5f, Priority = 4 });
         // Below the water, for whoever has learnt the long breath. The heart is the clock down there.
+        On("rope-throw", new Layer("bast_throw", 1) { Close = true, Vary = .05f }); On("rope-lands", new Layer("bast_lands", 1.1f, 4, 60) { Vary = .05f }); On("rope-taut", new Layer("bast_taut", 1, 4, 60) { Vary = .05f }); On("rope-creak", new Layer("bast_creak", .9f, 4, 50) { Vary = .07f }); On("rope-grip", new Layer("bast_grip", .9f) { Close = true, Vary = .07f }); On("rope-slides", new Layer("bast_slides", .9f) { Close = true, Vary = .06f });
         On("dive", new Layer("dive", 1) { Close = true, Dry = true, Priority = 5, Hush = .4f, Alone = .9f }); On("swim", new Layer("swim", 1) { Close = true, Dry = true, Vary = .05f }); On("own-heart", new Layer("heart", 1) { Close = true, Dry = true, Priority = 5, Alone = .85f });
         On("monk-laugh", new Layer("monk_laugh", 1, 13, 160) { After = .35f, Dull = 3200, Priority = 6, Clear = true, Hush = .7f, Alone = .25f }); On("beans-fall", new Layer("beans_fall", 1, 3.5f, 34) { Dull = 4200, Priority = 4, Hush = .3f });
         // Off the roads: see Island/Finds.
