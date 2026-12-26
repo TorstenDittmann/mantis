@@ -923,6 +923,18 @@
       "path": "sound/made/dive_2.ogg",
       "stream": true
     },
+    "dog_rolls_0": {
+      "path": "sound/made/dog_rolls_0.ogg",
+      "stream": true
+    },
+    "dog_rolls_1": {
+      "path": "sound/made/dog_rolls_1.ogg",
+      "stream": true
+    },
+    "dog_rolls_2": {
+      "path": "sound/made/dog_rolls_2.ogg",
+      "stream": true
+    },
     "dog_shake_0": {
       "path": "sound/made/dog_shake_0.ogg",
       "stream": true
@@ -935,6 +947,10 @@
       "path": "sound/made/dog_shake_2.ogg",
       "stream": true
     },
+    "dog_sneeze_0": "sound/made/dog_sneeze_0.ogg",
+    "dog_sneeze_1": "sound/made/dog_sneeze_1.ogg",
+    "dog_sneeze_2": "sound/made/dog_sneeze_2.ogg",
+    "dog_sneeze_3": "sound/made/dog_sneeze_3.ogg",
     "door_0": {
       "path": "sound/made/door_0.ogg",
       "stream": true
