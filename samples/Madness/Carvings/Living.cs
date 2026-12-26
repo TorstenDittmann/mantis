@@ -37,15 +37,21 @@ internal static class Living
         public void Move(int tick, Vector3 feet, float yaw, string? act, Vector3? target, Vector3? watch, bool dead = false)
         {
             if (_settles is { } settles) { if (settles.IsCompleted || Thrift.Curtain || Heaven.Still) { settles.Wait(); _settles = null; } else return; }
-            if (act != _was) (_was, _since) = (act, 0); if (_done < 0 || tick < _done || tick - _done > 90) _done = tick - 60;
-            // A second goes by before it is seen, so that nothing about it still swings into place. For a crowd that is too much for one picture.
-            if (tick - _done > 12 && !Work.Alone) { _settles = Task.Run(Steps); if (!Thrift.Curtain && !Heaven.Still) return; _settles.Wait(); _settles = null; } else Steps();
+            if (act != _was) (_was, _since) = (act, 0); int came = tick - _seen; _seen = tick; if (_done < 0 || tick < _done || tick - _done > 90) (_done, came) = (tick - 60, 0);
+            // A second goes by before it is seen, so that nothing about it still swings into place. For a crowd that is too much for one picture: a worker does it, or a browser in a few pictures.
+            _behind = false;
+            if (tick - _done > 12 && !Thrift.Curtain && !Heaven.Still)
+            {
+                if (!Work.Alone) { _settles = Task.Run(Steps); return; }
+                int most = _done + Math.Max(6, came * 2); if (_behind = tick > most) tick = most;
+            }
+            Steps();
             void Steps() { for (; _done < tick; _done++) _motion.Tick(new(feet, yaw, act, _since++, "none", 0, target, watch, false, dead), at => at with { Y = feet.Y }); }
         }
-        private Task? _settles;
+        private Task? _settles; private int _seen; private bool _behind;
         public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id, float crude = 0, float close = 9, float size = 1)
         {
-            if (_settles != null) return; var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
+            if (_settles != null || _behind) return; var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
             var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, crude, alive, 1));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
         }
