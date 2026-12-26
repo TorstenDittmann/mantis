@@ -1,6 +1,7 @@
 // Single hairs. Red is a number for the hair, and along runs from the root to the tip. She has gone grey one hair at a time.
 #ifdef MATERIAL_LOCK
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+float wide_(float x) { return 1. - smoothstep(.25, .9, length(vec2(dFdx(x), dFdy(x))) * 34.); }
 #endif
 void surface(inout Surface s, SurfaceInput i) {
     float one = i.color.r, along = i.uv.y;
@@ -20,10 +21,15 @@ void surface(inout Surface s, SurfaceInput i) {
     // The edge is ragged, the end thins out, and at the root the first hairs come one by one.
     float edge = min(i.uv.x, 1. - i.uv.x) * 2.;
     float full = smoothstep(.0, .55, edge + .25 * (mine - .5)) * smoothstep(1.02, .86, along + .12 * mine) * smoothstep(-.01, .035, along - .03 * mine);
+    // A veil is a few hairs with nothing between them.
+    bool veil = i.color.b > .1; float calm = step(.02, i.color.b);
     // Across a room a hair is thinner than a dot of the picture, so there a lock is one calm piece.
     float fine = 1. - smoothstep(.22, .75, length(vec2(dFdx(x), dFdy(x))) * Hairs);
     // Where no hair is painted one looks at the dark below. A hole would not do: the first pass for depth does not know it, and the sky would shine through.
     float gap = smoothstep(-.02, .10, mix(.40, mine * .92 + .06 * abs(at), fine) - full);
+    s.alpha = 1.;
+    if (veil) s.alpha = smoothstep(.30, .55, mine) * mix(.45, smoothstep(.85, .45, abs(at)), wide_(x)) * smoothstep(.0, .30, edge) * smoothstep(1., .80, along + .15 * hash1(cell * 5.3 + lock_)) * smoothstep(.0, .12, along - .12 * hash1(cell * 7.7 + lock_));
+    if (veil) gap = 0.;
     float plate = fract(one * 5.3);
     one = fract(mine * 7.31 + one);
     vec3 a = dFdx(i.position), b = dFdy(i.position);
@@ -41,7 +47,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Where single hairs are finer than the picture one sees their mean, and never a lock in one colour of its own.
     own = mix(.80 + .10 * (plate - .5), own, fine);
 #endif
-    vec3 c = tone.rgb * vec3(.80, .90, 1.02) * mix(own, .72, .85 * whole);
+    vec3 c = tone.rgb * vec3(1.38, 1.05, .78) * mix(own, .72, .85 * whole);
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
     float mean = .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5);
@@ -63,6 +69,9 @@ void surface(inout Surface s, SurfaceInput i) {
     float third = fract(i.uv.x * 3. + .22 * sin(along * 7. + lock_) + .1 * sin(along * 17. + lock_ * 2.));
     float rim = .6 * max(.55 * smoothstep(.60, 1., abs(third * 2. - 1.)), .35 * smoothstep(.70, 1., abs(i.uv.x * 2. - 1.)));
     rim *= 1. - .85 * whole; gap *= 1. - .8 * whole;
+    rim *= 1. - .75 * calm; gap *= 1. - .6 * calm;
+    if (veil) { rim = 0.; s.occlusion = .85; s.specular *= .7; s.baseColor *= 1.0 * mix(.75, 1.25, hash1(cell * 2.3 + lock_)); }
+    else s.baseColor *= 1. + .25 * calm;
     s.occlusion *= 1. - .55 * rim;
     s.baseColor *= 1. - .35 * rim;
     // Many hairs at many angles leave little of the white that one hair would throw back.
@@ -70,7 +79,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
     // Black hair has a band of cold light round the crown.
     float black = 1. - smoothstep(.012, .03, tone.g), band = i.normal.y - .60 + .10 * sin(lock_ * 2.) + .08 * (third - .5);
-    s.baseColor += black * vec3(.034, .038, .048) * exp(-band * band * 22.) * (1. - rim);
+    s.baseColor += black * vec3(.050, .037, .027) * exp(-band * band * 22.) * (1. - rim);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
     s.specular *= 1. - gap;
