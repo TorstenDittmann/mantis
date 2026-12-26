@@ -55,7 +55,7 @@ internal static class UnderDam
 
     // ---------------------------------------------------------------- in the room
 
-    internal sealed class Now { public bool Dry; public Neighbour? It; public int Drips = 999, Head = -1, Stands, Asks = -1, Waits; public bool Greets, Bowed, Girl; public float Lid, LidBefore; public string How = ""; public bool Lifted; }
+    internal sealed class Now { public bool Dry; public Neighbour? It; public int Drips = 999, Head = -1, Rises = -1, Falls = -1, Up, Stands, Asks = -1, Waits; public bool Greets, Bowed, Girl; public float Lid, LidBefore; public string How = ""; public Vector3 From; public bool Lifted; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     internal static void Forget(ProjectGame w) { if (Of(w).Dry && w.Hunter is { } h) h.Deck = null; Games.Remove(w); }
@@ -74,15 +74,21 @@ internal static class UnderDam
     /// <summary>Where the sandals are, if they are here.</summary>
     internal static bool Lie(ProjectGame w) => !Has(w) && w.Fact("under.at") == "" && w.Fact("under.end") is "" or "fetched";
 
-    /// <summary>Out of the pool and onto the floor.</summary>
+    /// <summary>Out of the pool and onto the floor: both hands on the edge, and then a knee.</summary>
     internal static void Climb(ProjectGame w)
     {
-        var n = Of(w); var h = w.Hunter; n.Drips = 0; Stay(w, n); h.Feet = h.FeetBefore = To(Edge); w.Facts["under.been"] = "1"; w.Cue("splash", h.Feet, .6f);
+        var n = Of(w); var h = w.Hunter; var q = In(h.Eyes); h.Climb(At(q.X, q.Z, q.Y - .3f)); (n.Drips, n.Rises, n.From) = (0, 0, h.Feet); Stay(w, n); w.Facts["under.been"] = "1"; w.Cue("splash", h.Feet, .6f);
     }
+    private const int Climbs = 46, Drops = 34;
     /// <summary>The land lies above this room, so the feet ask it and not the island.</summary>
-    private static void Stay(ProjectGame w, Now n) { var h = w.Hunter; n.Dry = true; n.Stands = 0; h.Deck = by => Walk(h.Feet, by); w.Facts["under.in"] = "1"; }
-    /// <summary>Whoever steps into the pool is in the water again.</summary>
-    private static void Leave(ProjectGame w) { var n = Of(w); n.Dry = false; w.Facts.Remove("under.in"); w.Hunter.Deck = null; n.It = null; n.Greets = false; n.Asks = -1; w.Cue("splash", w.Hunter.Feet, .6f); }
+    private static void Stay(ProjectGame w, Now n) { var h = w.Hunter; n.Dry = true; n.Stands = 0; n.Falls = -1; h.Deck = by => n.Rises >= 0 || n.Falls >= 0 ? h.Feet : Walk(h.Feet, by); w.Facts["under.in"] = "1"; }
+    /// <summary>Whoever steps into the pool goes down in it, and swims as soon as the eyes are at the water.</summary>
+    private static void Leave(ProjectGame w, Now n)
+    {
+        var h = w.Hunter; if (n.Falls == 0) { n.From = h.Feet; w.Cue("splash", h.Feet, .7f); } float t = Math.Min(1, ++n.Falls / (float)Drops), eye = h.Eyes.Y - h.Feet.Y, to = MillPond.Level + .15f - eye; var q = In(n.From); float k = Easing.Smooth(t) * .7f, over = OverPool(q); if (over > .3f) k = Math.Max(k, Easing.Smooth(t) * (1 - .3f / over));
+        h.Feet = At(Mix(q.X, PoolU, k), Mix(q.Z, 0, k), 0) with { Y = Mix(n.From.Y, to, t * t) }; if (n.Falls < Drops) return;
+        n.Dry = false; n.Falls = -1; w.Facts.Remove("under.in"); h.Deck = null; n.It = null; n.Greets = false; n.Asks = -1; h.Dive(h.Eyes);
+    }
     /// <summary>What stands in the room, as rounds: the bench, the bed of rushes and whoever sits there.</summary>
     private static Vector3 Walk(Vector3 from, Vector3 by)
     {
@@ -97,7 +103,12 @@ internal static class UnderDam
         if (n.Head >= 0) { Sinks(w, n); return; } n.Lid = Math.Max(0, n.Lid - .02f);
         Doorstep(w, n); // A game that was saved in here goes on in here.
         if (!n.Dry && w.Fact("under.in") != "") { Stay(w, n); var q0 = In(h.Feet); h.Feet = h.FeetBefore = Ring(q0.X, q0.Z) < .82f ? At(q0.X, q0.Z, Floor) : To(Edge); }
-        if (!n.Dry) return; n.Stands++; if (n.Asks >= 0) n.Asks++; var q = In(h.Feet); if (OverPool(q) < Pool && n.Stands > 40) { Leave(w); return; }
+        if (!n.Dry) return;
+        if (n.Rises >= 0)
+        {
+            float t = ++n.Rises / (float)Climbs, up = Easing.Smooth(Math.Min(1, t * 1.6f)), on = Easing.Smooth(Math.Clamp((t - .35f) / .65f, 0, 1)); var a = In(n.From); var d = new Vector3(Edge.X - PoolU, 0, Edge.Z); h.Feet = At(Mix(a.X, PoolU + d.X, on), Mix(a.Z, d.Z, on), Mix(a.Y, Floor, up)); if (n.Rises >= Climbs) n.Rises = -1; return;
+        }
+        if (n.Falls >= 0) { Leave(w, n); return; } n.Stands++; if (n.Asks >= 0) n.Asks++; var q = In(h.Feet); if (OverPool(q) < Pool - .05f && n.Stands > 10) { n.Falls = 0; Leave(w, n); return; }
         n.Girl = Hers(w); if (!Home(w)) { n.It = null; n.Asks = -1; return; }
         var it = n.It ??= new(new(), To(Sits), To(Bench) - To(Sits)) { Act = "sews" }; it.Before = it.Feet; it.Age++; it.Since++; bool looks = n.Asks >= 0 || n.Stands is > 50 and < 420 || it.Act == "nod"; var want = looks ? h.Feet : To(Bench); it.Ahead = Turn(it.Ahead, Unit(Flat(want - it.Feet)), .05f);
         it.Motion.Full = 1; it.Motion.Tick(it.Feet, it.Ahead, it.Act, it.Since, looks ? h.Eyes : To(Bench) + new Vector3(0, .1f, 0), _ => To(Bench).Y); if (it.Act == "nod" && it.Since > 110) it.Do("sews");
@@ -165,7 +176,10 @@ internal static class UnderDam
     internal static (string Do, string Then)[]? Choices(ProjectGame w) => Asks(w) ? [("[look] “His father has never seen them.”", ""), ("[fire] Leave them", "")] : null;
     internal static bool Hands(ProjectGame w, PlayerCommand input)
     {
-        var n = Of(w); if (n.Head >= 0) return true; if (!Asks(w)) return false;
+        var n = Of(w); if (n.Head >= 0) return true;
+        // Whoever has the head above the pool and wants on, or up, gets out.
+        if (w.Hunter is { Swims: true, Under: false } h && In(h.Eyes) is var at && at.Y > .06f && OverPool(at) < Pool + .05f && Within(h.Eyes)) { n.Up++; if (n.Up > 24 && ((input.Held & Jump) != 0 || input.MoveY > .3)) { n.Up = 0; Climb(w); return true; } } else n.Up = 0;
+        if (!Asks(w)) return false;
         if ((input.Pressed & Interact) != 0) { n.Asks = -1; w.Facts["under.lent"] = "1"; w.Speak("“Then stand them at his door in the evening,” it says. “What stands there is mine. That is how he will see me.”", 420); n.It?.Do("nod"); Take(w); return true; }
         if ((input.Pressed & Fire) != 0 || Far(w.Hunter.Feet, To(Bench)) > 3.4f) { n.Asks = -1; w.Speak("“Good,” it says. “He will want them in the morning.”", 260); n.It?.Do("sews"); return true; }
         return false;

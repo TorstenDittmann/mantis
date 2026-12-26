@@ -1031,6 +1031,29 @@ if (args is ["parade", "street"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+// The long breath: down, a round over the ground, up for air, and what happens when nobody comes up.
+if (args is ["breath-long"])
+{
+    int bad = 0; foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        var w = new ProjectGame { Staged = $"under:pond:{how}@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(); int under = 0, most = 0, now = 0; float low = 100, fast = 0, sunk = -9;
+        for (int i = 0; i < 60 * 150; i++) { w.StepCommand(guide.Press(w)); var h = w.Hunter; now = h.Under ? now + 1 : 0; most = Math.Max(most, now); if (h.Under) { under++; fast = MathF.Max(fast, h.Pace); } low = MathF.Min(low, h.Guard); sunk = MathF.Max(sunk, Ground.Height(h.Eyes.X, h.Eyes.Z) - h.Eyes.Y); }
+        bool right = how == "none" ? guide.Went == 0 : guide.Went > 1 && w.Hunter.Health > 99 && sunk < 0 && low > 0; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {how}: {guide.Went} times under, {most / 60f:0.0} s at most, {guide.Deepest:0.00} m deep, {fast:0.0} m/s at most, breath never below {low:0}, health {w.Hunter.Health:0}, never nearer to the ground than {-sunk:0.00} m");
+    }
+    // Under the open sky the body comes up by itself, however long one wants to stay.
+    {
+        var w = new ProjectGame { Staged = "under:pond:taken@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(true); float low = 100; bool shut = false; for (int i = 0; i < 60 * 120; i++) { w.StepCommand(guide.Press(w)); low = MathF.Min(low, w.Hunter.Guard); shut |= w.Hunter.Shut(0) > 0; }
+        bool right = low <= 0 && !shut && w.Hunter.Health > 99; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} wants to stay under the open sky: went {guide.Went} times, breath {low:0} at least, {(shut ? "it got dark" : "it never got dark")}");
+    }
+    // Whoever finds no way up wakes at the edge. The second time it hurts, and it goes on hurting.
+    {
+        var w = new ProjectGame { Staged = "under:pond:taken:roof@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(true); var said = new List<string>(); bool lies = false;
+        for (int i = 0; i < 60 * 100 && w.Hunter.Act != MantisProject.Blade.Act.Down; i++) { w.StepCommand(guide.Press(w)); bool now = w.Hunter.Lying; if (now && !lies) said.Add($"{i / 60} s: wakes with {w.Hunter.Health:0}, {MantisProject.Blade.Deep.Depth(w, w.Hunter.Feet):0.0} m deep"); lies = now; }
+        bool right = said.Count > 2 && said[0].Contains("with 100") && !said[1].Contains("with 100"); if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} below a roof: {string.Join("; ", said)}, ends {w.Hunter.Act}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The leap: across all stones, given, taken and bound, and what happens without it.
 if (args is ["leap"])
 {

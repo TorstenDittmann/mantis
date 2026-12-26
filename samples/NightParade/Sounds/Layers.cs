@@ -218,6 +218,8 @@ internal static class Layers
         On("cord-bells", new Layer("cord_bells", 1, 3.5f, 90) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         On("bar-frees", new Layer("bar_frees", 1, 8, 80) { Priority = 4, Hush = .5f }); On("gate-opens", new Layer("gate_opens", 1, 11, 140) { Priority = 4, Hush = .4f, Dull = 2200 });
         On("breath-hold", new Layer("breath_hold", 1) { Close = true, Dry = true, Hush = .4f, Priority = 3 }); On("breath-let", new Layer("breath_let", 1) { Close = true, Dry = true, Priority = 3, Vary = .04f }); On("breath-burst", new Layer("breath_burst", 1) { Close = true, Dry = true, Hush = .5f, Priority = 4 });
+        // Below the water, for whoever has learnt the long breath. The heart is the clock down there.
+        On("dive", new Layer("dive", 1) { Close = true, Dry = true, Priority = 5, Hush = .4f, Alone = .9f }); On("swim", new Layer("swim", 1) { Close = true, Dry = true, Vary = .05f }); On("own-heart", new Layer("heart", 1) { Close = true, Dry = true, Priority = 5, Alone = .85f });
         On("monk-laugh", new Layer("monk_laugh", 1, 13, 160) { After = .35f, Dull = 3200, Priority = 6, Clear = true, Hush = .7f, Alone = .25f }); On("beans-fall", new Layer("beans_fall", 1, 3.5f, 34) { Dull = 4200, Priority = 4, Hush = .3f });
         // Off the roads: see Island/Finds.
         On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });

@@ -74,7 +74,7 @@ public sealed partial class ProjectGame
             // Inside the hill at the mill pond there is neither land nor sky.
             if (!title && Yokai.UnderDam.Within(pose.Eye))
             {
-                Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
+                Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); SwimShape.Draw(_canvas, game); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
                 if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene); return Scene;
             }
             _land.Draw(_canvas, game); Weight.Of("land", Scene);
@@ -92,8 +92,8 @@ public sealed partial class ProjectGame
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Weight.Part("Cats", Scene); Vixen.Draw(game, _canvas); Weight.Part("Vixen", Scene); Tarn.Draw(game, _canvas); Weight.Part("Tarn", Scene); Kuzuha.Draw(game, _canvas); Weight.Part("Kuzuha", Scene); Coldfire.Draw(game, _canvas); Weight.Part("Coldfire", Scene); Whiteout.Draw(game, _canvas); Weight.Part("Whiteout", Scene); Roadside.Draw(game, _canvas); Weight.Part("Roadside", Scene); } Weight.Of("dog", Scene);
-            Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
-            _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
+            SwimShape.Draw(_canvas, game); Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
+            _air.Finish(_canvas, game); SwimShape.Sky(_canvas, game); Weight.Of("water and air", Scene);
             if (Tale.Parade.Dark(game) is > 0 and var row) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - 1.4f * row - 7 * Tale.Parade.Lid(game, blend);
             if (!title && !studio && Yokai.Teahouse.Gloom(game, blend) is > 0 and var gloom) Scene.HdrExposure = (Scene.HdrExposure ?? 0) - gloom;
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };

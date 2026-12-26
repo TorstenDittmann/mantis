@@ -28,6 +28,8 @@ internal sealed class MillersDaughter : Hunt
     /// <summary>Where the girl stands, while she is at the pond.</summary>
     internal static Vector3? Bride(ProjectGame w) => MillHouse.Of(w).Girl?.Feet;
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    /// <summary>How far the pond stands above its level of a dry day.</summary>
+    internal static float Risen(ProjectGame w) => Of(w).Kappa?.Risen ?? 0;
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Kappa = null; n.Thrown = n.Told = n.Hand = false; n.Last = default; n.Wedge = 0; n.Plan = -1; n.Trail = null; if (n.Nosed != "") w.Dog.Leave(); n.Nosed = ""; n.Lost = n.Had = 0; n.Saw.Clear(); n.Led.Clear(); w.Bound = 0; }
 
     // ---------------------------------------------------------------- the people
