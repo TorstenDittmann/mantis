@@ -12,7 +12,7 @@ internal sealed class Overlay
 {
     private static readonly Vector4 Bone = new(.95f, .92f, .85f, 1), Pale = new(.80f, .77f, .69f, 1), Lead = new(.10f, .095f, .10f, 1), Black = new(.012f, .013f, .016f, 1);
     private readonly Hud _hud = new(); private readonly Dictionary<(string, float, int, float), TextLayout> _words = [];
-    private readonly UiTexture _slip = Slip(), _shade = Shade(); private readonly Dictionary<string, UiTexture> _rounds = [];
+    private readonly UiTexture _slip = Slip(), _shade = Shade(), _arrows = Arrows(), _ring = Ring(); private readonly Dictionary<string, UiTexture> _rounds = [];
 
     /// <summary>Who speaks, as it stands before what they say. What has stolen a voice stands there with the name of the man, and what no man would know has no name.</summary>
     public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", "shoggoth" or "piping" or "echo" => "", _ => string.Join(' ', who.Replace("radio-", "").Replace("shed-", "").TrimEnd('-', '0', '1', '2', '3').Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
@@ -40,11 +40,11 @@ internal sealed class Overlay
         _hud.AppendTo(scene);
     }
 
-    public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend)
+    public void Draw(Scene scene, float aspect, World world, Journey journey, in CameraPose pose, float dark, float blend)
     {
         _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
-        if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
+        if (journey.Phase == Phase.Play) { if (dark < .5f) Point(journey, pose, w, h, blend); Play(world, journey, w, h, blend); }
         _hud.AppendTo(scene);
     }
 
@@ -69,6 +69,20 @@ internal sealed class Overlay
             var (inside, spare) = world.Arms.Rounds; float x = w - 9, y = h - 21; if (held.Holds > 0) { if (!_rounds.TryGetValue(held.Id, out var round)) _rounds[held.Id] = round = Round(held.Id); float wide = held.Id is "rifle" or "disturber" ? 3.2f : held.Id == "revolver" ? 3.8f : 6.4f; for (int i = 0; i < held.Holds; i++) _hud.Image(new(x - (wide + .4f) * (i + 1), y, wide, 12), round, tint: i < inside ? new(1, 1, 1, arm) : new(.25f, .25f, .27f, arm * .55f)); var more = Set($"{spare}", 5.4f, Pages.Hand, 40); Bright(more, x - (wide + .4f) * held.Holds - 5 - more.Width, y + 4, Pale with { W = arm }); }
         }
         if (world.Role is Walk) { float aim = .30f; _hud.Panel(new(w / 2 - aim, h / 2 - aim, 2 * aim, 2 * aim), new(Bone with { W = .55f }, new(0, 0, 0, .25f), .14f, aim)); }
+    }
+
+    // Where to go: a pencilled arrow with a soft light rim, or a ring with the button at the thing itself.
+    private void Point(Journey journey, in CameraPose pose, float w, float h, float blend)
+    {
+        foreach (var mark in journey.Hints.Marks.All)
+        {
+            float on = mark.Was + (mark.On - mark.Was) * blend, ring = mark.Rung + (mark.Ring - mark.Rung) * blend; if (on < .01f) continue; var (at, turn) = Pointer.On(pose, w, h, Vector3.Lerp(mark.From, mark.At, blend));
+            float size = mark.Small ? 9 : 13; int frame = (int)MathF.Round((turn ?? PI / 2) / Tau * Turns) & (Turns - 1); if (turn == null) at.Y -= mark.Small ? 3 : 4 * (1 - ring);
+            if (ring < 1) _hud.Image(new(at.X - size / 2, at.Y - size / 2, size, size), _arrows, new HudRect(frame * Cell, 0, Cell, Cell), new(1, 1, 1, on * (1 - ring)));
+            if (ring > 0) { const float round = 15; _hud.Image(new(at.X - round / 2, at.Y - round / 2, round, round), _ring, tint: new(1, 1, 1, on * ring)); var key = Set(Key("interact", journey.Notes.Pad), 5.4f, Pages.Typed, 40); Bright(key, at.X - key.Width / 2, at.Y - key.Height / 2, Bone with { W = on * ring }); }
+            if (mark.Far < 15 || mark.Small || ring > .5f) continue; float far = mark.Far < 40 ? mark.Far : mark.Far < 300 ? MathF.Round(mark.Far / 5) * 5 : MathF.Round(mark.Far / 50) * 50; var words = Set(far < 1000 ? $"{far:0} m" : $"{far / 1000:0.0} km", 4.6f, Pages.Hand, 60);
+            var under = turn is { } way ? at - new Vector2(Cos(way) * (words.Width / 2 + 7), Sin(way) * 8) : at - new Vector2(0, 8.5f); Bright(words, under.X - words.Width / 2, under.Y - words.Height / 2, Bone with { W = on * .9f });
+        }
     }
 
     private void Said(Line line, float since, float w, float h)
@@ -97,7 +111,7 @@ internal sealed class Overlay
     public static string Key(string action, bool pad) => (action, pad) switch
     {
         ("interact", false) => "F", ("interact", true) => "Y", ("move", false) => "W A S D", ("move", true) => "left stick", ("look", false) => "mouse", ("look", true) => "right stick", ("fire", false) => "left button", ("fire", true) => "RT", ("aim", false) => "right button", ("aim", true) => "LT",
-        ("jump", false) => "Space", ("jump", true) => "A", ("sprint", false) => "Shift", ("sprint", true) => "L3", ("crouch", false) => "C", ("crouch", true) => "B", ("more", false) => "Shift", ("more", true) => "RT", ("less", false) => "C", ("less", true) => "LT", ("back", false) => "S", ("back", true) => "stick back", ("forward", false) => "W", ("forward", true) => "stick forward", ("lean", false) => "A D", ("lean", true) => "left stick", ("reload", false) => "R", ("reload", true) => "X", ("use", false) => "V", ("use", true) => "up", ("prone", false) => "X", ("prone", true) => "down", _ => action,
+        ("jump", false) => "Space", ("jump", true) => "A", ("sprint", false) => "Shift", ("sprint", true) => "L3", ("crouch", false) => "C", ("crouch", true) => "B", ("more", false) => "Shift", ("more", true) => "RT", ("less", false) => "C", ("less", true) => "LT", ("back", false) => "S", ("back", true) => "stick back", ("forward", false) => "W", ("forward", true) => "stick forward", ("lean", false) => "A D", ("lean", true) => "left stick", ("reload", false) => "R", ("reload", true) => "X", ("use", false) => "X", ("use", true) => "down", ("vault", false) => "V", ("vault", true) => "up", ("prone", false) => "Z", ("prone", true) => "R3", _ => action,
     };
 
     // A torn leaf of any size: its corners stay as they are and the middle stretches.
@@ -111,6 +125,22 @@ internal sealed class Overlay
 
     private static UiTexture Make(int wide, int tall, Func<int, int, Vector4> colour) { var p = new byte[wide * tall * 4]; Parallel.For(0, tall, y => { for (int x = 0; x < wide; x++) { var c = Vector4.Clamp(colour(x, y), Vector4.Zero, Vector4.One) * 255; int i = (y * wide + x) * 4; (p[i], p[i + 1], p[i + 2], p[i + 3]) = ((byte)c.X, (byte)c.Y, (byte)c.Z, (byte)c.W); } }); return new(wide, tall, UiTextureFormat.Rgba, p); }
     private static float N(float x, float y) => Sheet.Noise(x, y);
+    // Pencil on any ground: a dark line that one sees on snow, in a pale rim that one sees in the dark.
+    private static Vector4 Drawn(float off, float half, float grain) { float line = Math.Clamp(half - off + .6f, 0, 1) * (.72f + .28f * grain), rim = Exp(-Max(0, off - half) * Max(0, off - half) / 34) * .85f, whole = line + rim * (1 - line); return whole < .004f ? default : new(Vector3.Lerp(new(.93f, .89f, .78f), new(.07f, .065f, .07f), line / whole), whole); }
+    private const int Turns = 32, Cell = 96;
+    private static float Off(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; return Vector2.Distance(p, a + ab * Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1)); }
+    private static UiTexture Arrows() => Make(Turns * Cell, Cell, (x, y) =>
+    {
+        // The two strokes of a hand that points somewhere, with a second line where it went over them again.
+        var (s, c) = SinCos(x / Cell * Tau / Turns); var q = new Vector2(x % Cell - Cell / 2 + .5f, y - Cell / 2 + .5f); var p = new Vector2(q.X * c + q.Y * s, -q.X * s + q.Y * c); p += new Vector2(N(p.X * .11f + 40, p.Y * .11f + 40) - .5f, N(p.X * .11f + 90, p.Y * .11f + 70) - .5f) * 3.4f;
+        float off = Min(Min(Off(p, new(-12, -21), new(17, 1)), Off(p, new(18, -1), new(-11, 22))), Off(p, new(-6, -17), new(15, 3)) + .8f); return Drawn(off, 3.1f, N(q.X * .5f + 50, q.Y * .5f + 50));
+    });
+    private static UiTexture Ring() => Make(128, 128, (x, y) =>
+    {
+        // A ring drawn in one go that does not quite meet its beginning.
+        var p = new Vector2(x - 63.5f, y - 63.5f); float way = Atan2(p.Y, p.X), far = p.Length(), t = (way + PI) / Tau; float Turn(float k) => 44 + 5 * (t + k - .5f) + 2.2f * N(t * 5 + k * 9, 3 + k) + 1.5f * Sin(way * 2 + k);
+        float off = Min(Abs(far - Turn(0)), t < .22f ? Abs(far - Turn(1)) : t > .9f ? Abs(far - Turn(-1)) + (1 - t) * 20 : 99); return Drawn(off, 2.5f, N(x * .4f, y * .4f));
+    });
     private static UiTexture Slip() => Make(1024, 512, (x, y) =>
     {
         float In(float sx, float sy) { float tear = 24 + 5 * N(x * .018f, y * .018f) + 4 * N(x * .09f, y * .09f + 5) + 2.5f * N(x * .4f, y * .4f); return Min(Min(sx, 1024 - sx), Min(sy, 512 - sy)) - tear; }

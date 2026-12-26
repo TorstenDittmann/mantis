@@ -284,6 +284,12 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     // ---- The one who plays by itself
 
+    // Where it has to go. Before it turns, and when it obeys, the thing itself.
+    public override IEnumerable<Vector3> Marks(World world)
+    {
+        if (_masses.Count == 0) return []; if (Stage == 4 || Stage == 0 && _masses.Any(m => m.Mood == Mood.Work)) return [O + _masses[0].At + new Vector3(0, _masses[0].Tall + .8f, 0)];
+        return [O + Stage switch { 0 => new Vector3(-10.5f, 2.6f, -9), 1 => new(0, 2.6f, -58), 2 => _again == 0 && (_shut.ContainsKey("west") || _turned) ? new(15, 2.6f, -72) : new(-15, 2.6f, -72), _ => Pit + new Vector3(0, 1.4f, 0) }];
+    }
     protected override PlayerCommand Think(World world)
     {
         var hero = world.Hero.Feet - O; var eye = world.Hero.Eye; if (Stage == 4) return Steer(world, O + Exact.Lerp(_masses[0].At + new Vector3(0, 2, 0), Stone(_masses[0], _raise).At, _raise * .7f), default) with { Held = PlayerButtons.Aim };

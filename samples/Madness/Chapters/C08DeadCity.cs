@@ -139,7 +139,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     {
         w.Play("city", .7f); w.Speak(Lines08.Landed); w.Find<Person>("danforth")?.Stop(); int took = Load.Count(i => w.Facts.Contains("city.took." + i.Id)); // Danforth has carried everything out of the plane, and they stand over it with the city before them.
         for (int i = 0; i < Load.Length; i++) { var item = Load[i]; w.Level.Add(new("take." + item.Id, Bagfuls.Spot(w.Level, Laid, item.Id), item.Text, x => { x.Know("city.took." + item.Id); item.Give(x); took++; }) { Grip = "take", When = _ => took < 3 }); }
-        while (took < 3) { int before = took; string next = Load.First(i => !w.Facts.Contains("city.took." + i.Id)).Id; w.Aim($"Three things fit in the bag. {(took == 0 ? "" : took == 1 ? "Two more. " : "One more. ")}", handle: "take." + next); yield return () => took > before; }
+        while (took < 3) { int before = took; string next = Load.First(i => !w.Facts.Contains("city.took." + i.Id)).Id; w.Aim($"Three things fit in the bag. {(took == 0 ? "" : took == 1 ? "Two more. " : "One more. ")}", handle: "take." + next); w.Mark("take."); yield return () => took > before; }
         w.Find<Person>("danforth")?.Follow(() => w.Hero.Feet, 2.6f);
         // A print in the snow, on the way that nobody has gone.
         var print = w.Level.On(33, -49); w.Level.Add(new("print", print + new Vector3(0, .15f, 0), "Kneel down to the mark in the snow") { Hold = 1, Grip = "wipe" }); w.Aim("Go to the star-shaped rampart", handle: "print"); yield return w.Done("print"); w.Speak(Lines08.Print);
@@ -161,7 +161,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         w.Level.Add(new("stone", stone, "Wipe the snow off the standing stone") { Hold = 1.4f, Grip = "wipe" }); w.Aim("Look at the standing stones", handle: "stone"); yield return w.Done("stone"); me._wiped = true;
         w.Aim("Look down at the city", brink); w.Speak(Lines08.Walk); yield return w.Near(brink, 1.5f);
         // The crust breaks, and the ice below it is as smooth as glass.
-        var friend = w.Find<Person>("danforth")!; friend.Stop(); w.Say("crack", brink, Vector3.UnitY, 1, "crust", "ice"); w.Aim("Stop before the edge"); w.Play("danger", .8f); w.Be(new Slide(Height, Fangs, -535, Lip + .4f)); float along = friend.Feet.Z, fast = 3, line = friend.Feet.X;
+        var friend = w.Find<Person>("danforth")!; friend.Stop(); w.Say("crack", brink, Vector3.UnitY, 1, "crust", "ice"); w.Aim("Stop before the edge"); w.Mark(x => [new(x.Hero.Feet.X, Sheet + 1.2f, Lip)]); w.Play("danger", .8f); w.Be(new Slide(Height, Fangs, -535, Lip + .4f)); float along = friend.Feet.Z, fast = 3, line = friend.Feet.X;
         yield return () =>
         {
             // He is ahead on the same rope, and he has no axe.

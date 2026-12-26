@@ -44,10 +44,12 @@ internal sealed class Siege(List<Being> kin, List<Beacon> lamps)
         }
         // The rest stand around him, just too far to be seen. Under a red star they do not dare to move.
         if (_tick % 90 == 1 && fray.Lit <= 0) { float ring = 9.5f + 2.2f * alight; int i = 0; foreach (var one in alive) { i++; if (one == _busy || one == _runs || one == _steals || one.Fight.Sent) continue; var to = hero.Feet + Scale(Direction(i * 2.399 + _tick * .0002, 0), ring + i % 3); to = world.Level.Floor(to, 3, 8); if (Length((to - one.Feet) with { Y = 0 }) > 2.5f && !Inside(to)) one.Fight.Send(world, [.. Round(one.Feet, to)], one.Fight.Style.Walk * 1.2f); else one.Fight.Wait(true); } }
-        if (!_told && _tick > 60 * 14 && fray.Stars == 0 && world.Arms.Count(Weapon.Flare) > 0) { _told = true; world.Aim("Fire a flare into the sky"); } else if (_told && fray.Stars > 0) { _told = false; world.Aim("Keep the lamps burning"); }
+        if (!_told && _tick > 60 * 14 && fray.Stars == 0 && world.Arms.Count(Weapon.Flare) > 0) { _told = true; world.Aim("Fire a flare into the sky"); world.Mark(WhiteSouth.Overhead); } else if (_told && fray.Stars > 0) { _told = false; world.Aim("Keep the lamps burning"); world.Mark(Marks); }
         if (_tick > Longest * 60 && _tick % 540 == 0) foreach (var lamp in lamps) if (lamp.Lit) { Douse(world, lamp); break; }
         return false;
     }
+    /// <summary>The lamps that he can still save: one that went out, or one that somebody pulls at. When all is well, those that burn.</summary>
+    public static IEnumerable<Vector3> Marks(World world) { var need = world.Fray.Beacons.FindAll(b => !b.Lit && !b.Spent || b.Shaken); return (need.Count > 0 ? need : world.Fray.Beacons.FindAll(b => b.Lit)).Select(b => b.At + new Vector3(0, 2.6f, 0)); }
     private int _matches = 4;
     // Lamps are light, and when the rounds are gone they are the last thing to fight with. Whoever lights one stands with his back to them.
     private void Reach(World world)
