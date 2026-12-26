@@ -28,7 +28,7 @@ public sealed partial class ProjectGame
         /// <summary>The same pictures of another game. Behind the loading bar one runs ahead: Core/Rehearsal.cs.</summary>
         public void Turn(ProjectGame to) { game = to; _words = new(to, Scene); }
         private Vector3 _was;
-        private int _cuts;
+        private int _cuts; private Vector3 _looked;
 
         public Scene Draw(float aspect, float blend, float time)
         {
@@ -57,7 +57,8 @@ public sealed partial class ProjectGame
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
 
             // A jump of the eyes is a cut, and what was drawn before it says nothing about what comes now.
-            if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
+            var looks = Vector3.Normalize(pose.Target - pose.Eye); float leaps = Vector3.Distance(_was, pose.Eye);
+            if (leaps > 12 || leaps > 1.2f && Vector3.Dot(looks, _looked) < .5f) _cuts++; _looked = looks; Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
@@ -82,7 +83,7 @@ public sealed partial class ProjectGame
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas); Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Weight.Of("contract", Scene);
             }
-            Blood.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
+            Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog); if (game.Chapter == Chapter.Free) { Cats.Draw(game, _canvas); Weight.Part("Cats", Scene); Vixen.Draw(game, _canvas); Weight.Part("Vixen", Scene); Tarn.Draw(game, _canvas); Weight.Part("Tarn", Scene); Kuzuha.Draw(game, _canvas); Weight.Part("Kuzuha", Scene); Coldfire.Draw(game, _canvas); Weight.Part("Coldfire", Scene); Whiteout.Draw(game, _canvas); Weight.Part("Whiteout", Scene); Roadside.Draw(game, _canvas); Weight.Part("Roadside", Scene); } Weight.Of("dog", Scene);
             Shoal.Draw(game, _canvas); _land.Pour(_canvas, game); game.Trail.Lies.Float(_canvas);
             _air.Finish(_canvas, game); Weight.Of("water and air", Scene);
@@ -91,7 +92,7 @@ public sealed partial class ProjectGame
             if (game.Shine != 1 && Scene.Grading is { } tone) Scene.Grading = tone with { Gamma = tone.Gamma * game.Shine };
             _canvas.End(); Weight.Of("simple shapes", Scene);
             if (game.Chapter == Chapter.Free) { Yokai.MillersDaughter.DrawPond(game, _canvas); Tale.Town.Draw(game, _canvas); Weight.Of("town", Scene); }
-            _air.Cover(_canvas); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas);
+            _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
             return Scene;
@@ -134,7 +135,7 @@ public sealed partial class ProjectGame
             if (ape.Mood != Mood.Gone) ape.Draw(_canvas); game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
-            foreach (var r in game.Ropes) { _canvas.Box(new(2.4f, .03f, .03f), r + new Vector3(0, .38f, 0), Canvas.Paper); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(-1.2f, .22f, 0), Canvas.Wood); _canvas.Box(new(.06f, .5f, .06f), r + new Vector3(1.2f, .22f, 0), Canvas.Wood); _canvas.Glow(r + new Vector3(.4f, .32f, 0), .05f); }
+            BellRope.Draw(_canvas, game);
             CharmShape.Fly(_canvas, game);
         }
     }

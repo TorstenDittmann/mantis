@@ -48,6 +48,8 @@ internal static class Leaves
             ("ape", _) => w.Nature.Settled,
             ("mill", "killed") => "In the morning one can see the bottom of the pond.",
             ("mill", "bound") => "The mill is quiet. The paper drips.",
+            ("mill", _) when w.Fact("mill.suzu") == "given" => "It is quiet. That is what the paper said.",
+            ("mill", _) when w.Fact("mill.suzu") == "free" => "At night somebody counts at the mill.",
             ("mill", _) => "The wheel turns a beat faster.",
             ("lantern", "killed") => "The road is dark now, as a road is.",
             ("lantern", "bound") => "One can read by this page at night.",
@@ -70,7 +72,7 @@ internal static class Leaves
         "ridge" => "The bench looks the wrong way.",
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
-        "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
+        "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("mill.suzu") == "free" ? "At night somebody counts at the mill." : w.Fact("mill.suzu") == "given" ? "It is quiet. That is what the paper said." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),
         "silk" => w.Fact("silk") switch { "opened" => "Nine pairs of sandals, and they point to the road.", "cut" => "One of them was breathing.", _ => w.Fact("silk.loft") != "" ? "Something hangs in the loft, and some of it breathes." : w.Fact("silk.cut") != "" ? "She feels it when one cuts." : w.Fact("silk.sandals") != "" ? "Nine pairs of sandals. All of them point into the house." : w.Fact("silk.met") != "" ? "A lady who reels, and never shows her face." : "" },
         _ => Sites.All.Of(place)?.Thought?.Invoke(w) ?? ""
     };

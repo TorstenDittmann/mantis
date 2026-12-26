@@ -115,8 +115,8 @@ internal static class Stranger
         if (end == "" && w.Fact("wreck.turned") != "")
         {
             var to = Unit(Flat(him - w.Hunter.Feet)); Vector3 Beside(float by) => new(-to.Z * by, 0, to.X * by);
-            yield return new("wreck.say.told", face + Beside(-.42f), "Point to the hill with the iron basket", g => { g.Facts["wreck.end"] = "told"; g.Cue("breath", him, .6f); g.Speak("He does not look where you point. He looks at you. “Ja,” he says at last, very quietly. He has known it since the first night. Nobody has ever told him that they know it too.", 560); }) { Reach = 3.2f };
-            yield return new("wreck.say.kept", face + Beside(.42f), "Point to the village, and nod", g => { g.Facts["wreck.end"] = "kept"; g.Cue("breath", him, .6f); g.Speak("“Goed volk,” he says. This time it sounds like a question. He looks at the village for a while and answers it himself, with a nod.", 480); }) { Reach = 3.2f }; yield break;
+            yield return new("wreck.say.told", face + Beside(-.42f), "Point to the hill with the iron basket", g => { g.Facts["wreck.end"] = "told"; g.Cue("sigh", him, .6f); g.Speak("He does not look where you point. He looks at you. “Ja,” he says at last, very quietly. He has known it since the first night. Nobody has ever told him that they know it too.", 560); }) { Reach = 3.2f };
+            yield return new("wreck.say.kept", face + Beside(.42f), "Point to the village, and nod", g => { g.Facts["wreck.end"] = "kept"; g.Cue("sigh", him, .6f); g.Speak("“Goed volk,” he says. This time it sounds like a question. He looks at the village for a while and answers it himself, with a nod.", 480); }) { Reach = 3.2f }; yield break;
         }
         yield return new("wreck.talk", face, "Talk to the stranger", g =>
         {

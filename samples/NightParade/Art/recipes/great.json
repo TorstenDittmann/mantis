@@ -14,8 +14,11 @@
     "../Assets/Great/wings-near.cast": "great/tengu.cs",
     "../Assets/Great/wings-middle.cast": "great/tengu.cs",
     "../Assets/Great/wings-far.cast": "great/tengu.cs",
+    "../Assets/Great/lord-near.cast": "great/lord.cs",
     "../Assets/Great/tengu-near.cast": "great/tengu.cs",
+    "../Assets/Great/lord-middle.cast": "great/lord.cs",
     "../Assets/Great/tengu-middle.cast": "great/tengu.cs",
+    "../Assets/Great/lord-far.cast": "great/lord.cs",
     "../Assets/Great/tengu-far.cast": "great/tengu.cs"
   },
   "surfaces": {
@@ -42,6 +45,12 @@
     },
     "great_crow": {
       "source": "great/crow.glsl"
+    },
+    "great_stroke": {
+      "source": "great/stroke.glsl"
+    },
+    "great_lord": {
+      "source": "great/lord.glsl"
     }
   }
 }

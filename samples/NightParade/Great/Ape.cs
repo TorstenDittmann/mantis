@@ -72,9 +72,9 @@ internal sealed partial class Ape : Foe
     private readonly Mantis.Rendering.SkinPose?[] _poses = new Mantis.Rendering.SkinPose?[3];
 
     private readonly ProjectGame _game;
-    private readonly Nature _nature;
+    private readonly Nature _nature; internal Nature Kind => _nature;
     private readonly SeededRandom _random;
-    private bool _through;
+    private bool _through; private Vector3 _pushed;
     private Vector3 _right, _left, _leapFrom, _leapTo, _perch;
     private float _side = 1, _speed;
     private int _wait, _combo, _evades, _until, _thrown, _steady, _wedged;
@@ -96,7 +96,7 @@ internal sealed partial class Ape : Foe
     private Hunter Hunter => _game.Hunter;
     public override bool Hostile => Mood is not (Mood.Gone or Mood.Dead or Mood.Kneel or Mood.Rest or Mood.Prowl or Mood.Washes);
     /// <summary>Who has fallen twice meets a beast that has fought as long as he has.</summary>
-    public override float Force => (Fury > 0 ? 1.6f : Rage ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
+    public override float Force => (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;
@@ -115,6 +115,7 @@ internal sealed partial class Ape : Foe
         float t = b.Windup + (_combo > 0 && _lesson == 0 ? -12 : 0) + _lesson;
         if (Rage) t *= .84f;
         if (Fury > 0) t *= .8f;
+        if (Calmed) t += Patient(b);
         if (b.Right && Maimed(true) || b.Left && Maimed(false)) t += 9;
         // Who has fallen twice sees every blow coming a little earlier. Nobody says so.
         if (_game.Falls >= 2) t *= 1 + .10f * Math.Min(3, _game.Falls - 1);
@@ -142,7 +143,7 @@ internal sealed partial class Ape : Foe
 
     /// <summary>Rest after a fall of the hunter: the same wounds, a fresh start.</summary>
     public void Heal(float by) => Health = MathF.Min(Full, Health + by);
-    public void Calm() { (Balance, _combo, Fury, Marked, _thrown, _ground, _papers) = (0, 0, 0, 0, 0, 0, 0); (Dark, Turned, Rage, _carries, Prey) = (false, false, false, false, null); (Hunts, Landed, Curious) = (false, false, false); Stones.Clear(); }
+    public void Calm() { (Balance, _combo, Fury, Marked, _thrown, _ground, _papers) = (0, 0, 0, 0, 0, 0, 0); (Dark, Turned, Rage, _carries, Prey) = (false, false, false, false, null); (Hunts, Landed, Curious) = (false, false, false); (Asked, Finished, _slams, _grabs) = (-1, false, 0, 0); Stones.Clear(); }
 
     // ---------------------------------------------------------------- the mind
 
@@ -193,6 +194,8 @@ internal sealed partial class Ape : Foe
         if (Lift > 0 && Mood is not (Mood.Climb or Mood.Perch) && !(Mood == Mood.Attack && Blow?.Name == "leap")) Lift = MathF.Max(0, Lift - .16f);
         foreach (var s in Stones) Fly(s);
         Stones.RemoveAll(s => s.Spent); Breaks.RemoveAll(b => _game.Tick - b.Tick > 900);
+        // It goes with the cut, away from the side on which that came.
+        if (Length(_pushed) > .003f) { if (Lift < .1f) Feet = Ground.Walk(Feet, _pushed, Radius); _pushed = Scale(_pushed, .80f); } else _pushed = default;
         _speed = Far(Feet, old) * 60;
         // Two bodies never share a place.
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
@@ -222,13 +225,14 @@ internal sealed partial class Ape : Foe
             return;
         }
         if (_nature.FearsDog && _game.Dog.Barking && Ticks % 3 == 0) _wait++;
-        if (Ticks >= _wait || Ticks > 8 && (Hunter.Lying || Hunter.Winded)) Choose(far);
+        if (Calmed) Ask(far);
+        else if (Ticks >= _wait || Ticks > 8 && (Hunter.Lying || Hunter.Winded)) Choose(far);
         else if (far < 1.8f && Ticks > 14) Begin(_random.Chance(.5f) ? Blow.BackRight : Blow.BackLeft);
     }
 
     private void Choose(float far)
     {
-        _combo = 0;
+        _combo = 0; if (_game.Hunt == 0 && Lesson1(far) is { } first) { Reaches(first, far); return; }
         // Who lies on the ground is worth a jump.
         if (Hunter.Lying && far is > 2.4f and < 9 && !Lame) { _last = Blow.Leap; Begin(Blow.Leap); return; }
         var maybe = new List<Blow>();
@@ -243,10 +247,9 @@ internal sealed partial class Ape : Foe
         }
         if (maybe.Count == 0) maybe.Add(Blow.HookRight);
         var blow = maybe[_random.Next(maybe.Count)];
-        _last = blow;
-        if (far > blow.Reach - .2f) { Go(Mood.Approach); Blow = blow; }
-        else Begin(blow);
+        Reaches(blow, far);
     }
+    private void Reaches(Blow blow, float far) { _last = blow; if (far > blow.Reach - .2f) { Go(Mood.Approach); Blow = blow; } else Begin(blow); }
 
     public int Blows;
 
@@ -280,7 +283,8 @@ internal sealed partial class Ape : Foe
             return;
         }
         if (t == b.Strike + 1 && b == Blow.Slam) { _game.Cue("slam", Hand(true)); _game.Quake(Hand(true), 1); }
-        if (!_landed && b.Parry && !back && _combo < 2 && t == b.Strike + 7 && far < 3.3f && _random.Chance(Rage ? .8f : .6f))
+        if (t == b.Strike + 2) Stepped(b, far);
+        if (!_landed && b.Parry && !back && !Calmed && _combo < (Chapter1 ? 1 : 2) && t == b.Strike + 7 && far < 3.3f && _random.Chance(Rage ? .8f : .6f))
         {
             _combo++;
             Begin(b.Right ? _combo == 2 && _random.Chance(.5f) ? Blow.Slam : Blow.HookLeft : Blow.HookRight);
@@ -288,7 +292,7 @@ internal sealed partial class Ape : Foe
         }
         if (t > b.Strike + b.Recover)
         {
-            if (_landed && _nature.Laughs) Laugh();
+            if (_landed && _nature.Laughs && !Calmed) Laugh();
             else Go(Mood.Stalk);
         }
     }
@@ -430,7 +434,7 @@ internal sealed partial class Ape : Foe
     /// <summary>It lies on the ground and everything is open.</summary>
     public void Down(int ticks) { if (Mood == Mood.Hold) Hunter.Freed(Ahead); Balance = 0; _combo = 0; Go(Mood.Fall, ticks); _game.Cue("fall", Feet); }
 
-    public void Parried() { _combo = 0; Go(Mood.Reel, 64); }
+    public void Parried() { _combo = 0; Go(Mood.Reel, Ends ? 84 : 64); if (Asked == 0) Answered(); else if (Ends && _misses > 1) _game.Tell("[fire] Now, and past it", 84); }
 
     /// <summary>The dog has it by the leg.</summary>
     public override bool Bite()
@@ -450,10 +454,13 @@ internal sealed partial class Ape : Foe
     }
 
     public override bool Hard(int part) => (Part)part == Part.Head;
+    public override Blade.Coat Wears(int part) => (Part)part == Part.Head ? Blade.Coat.Mane : Blade.Coat.Hair;
     public override float Wound(int part, float force, Vector3 at, string how) => Wound((Part)part, force, at, how);
     public float Wound(Part part, float force, Vector3 at, string how)
     {
-        if (Mood is Mood.Gone or Mood.Dead) return 0;
+        if (Mood is Mood.Gone or Mood.Dead || Finished) return 0;
+        if (Ends && how == "blade" && Hunter.Round > 0) { Finish(part, at); return Last; }
+        if (Asked == 2 && Mood == Mood.Attack && Blow == Blow.Grab && Ticks < Wind(Blow) + 2 && how is "blade" or "stab" or "arrow") Answered();
         float d = force * part switch { Part.Head => 1.5f, Part.Chest => 1, Part.Belly => 1.1f, _ => .9f };
         if (how == "blade" && _nature.FearsDog && Mood != Mood.Harried && Mood != Mood.Stuck) d *= .62f;
         if (Mood == Mood.Laugh && part == Part.Head) d *= 1.7f;
@@ -474,7 +481,9 @@ internal sealed partial class Ape : Foe
         // A thrust goes in behind the first hair, and the mane around the steel soaks it up.
         if (how != "stone") Motion.Open(part, deep ? at + Scale(Hunter.Sight, .12f) : at, d, how == "blade" && _game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : default); if (deep) { (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.29f, 120); Motion.Open(part, at - Scale(Hunter.Sight, .06f), d); (Motion.Cuts[^1].Wide, Motion.Cuts[^1].Age) = (.24f, 60); }
         Health = MathF.Max(Floor, Health - d); if (Dark && Lift < .5f && (_bled += d) > (_fell ? 21 : 12)) _ground = Math.Min(_ground, 40);
-        _game.Cue(how is "stab" or "arrow" ? how : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
+        // With closed eyes one hears what it was: only the mane, or flesh, or the skull and the thin bones.
+        _game.Cue(how is "stab" or "arrow" ? how : how != "blade" ? "flesh" : part == Part.Head || d > 5 && part is Part.ForeL or Part.ForeR or Part.ShinL or Part.ShinR ? "bone" : d < 4.2f ? "hair" : "flesh", at, MathF.Min(1.3f, .6f + d / 20));
+        if (how == "blade" && Lift < .1f && Mood is not (Mood.Hold or Mood.Stuck)) _pushed = Scale(Unit(Unit(Flat(_game.Hunter.Blows.Count > 0 ? _game.Hunter.Blows[^1].Way : Ahead)) + Scale(Unit(Flat(Feet - Hunter.Feet)), .8f)), force >= 9 ? .075f : .038f);
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
         else if (!right && Maimed(true) || !left && Maimed(false)) _game.Once("That arm hangs. Its blows come slower from there.");
         if (Mood == Mood.Rest) { Down(90); return d; }
@@ -552,8 +561,10 @@ internal sealed partial class Ape : Foe
     private void Flinch(Part part, Vector3 at, float force)
     {
         float much = MathF.Min(1, force / 14), side = Math.Clamp(Dot(at - Heart, Right(Ahead)) * 2.5f, -1, 1);
+        // The cut takes the shoulders along.
+        float along = _game.Hunter.Blows.Count > 0 && _game.Tick - _game.Hunter.Blows[^1].Tick < 2 ? Dot(_game.Hunter.Blows[^1].Way, Right(Ahead)) : 0;
         _hurtSide = side < 0 ? -1 : 1;
-        _twist.Speed += side * .07f * much;
+        _twist.Speed += side * .07f * much + along * .10f * much; _sway.Speed += along * .010f * much;
         if (part is Part.Head or Part.Chest) { _lean.Speed -= .05f * much; _chin.Speed += (part == Part.Head ? .13f : .04f) * much; }
         else if (part == Part.Belly) { _lean.Speed += .05f * much; _crouch.Speed += .03f * much; }
         else if (part >= Part.ThighL) { _crouch.Speed += .06f * much; _sway.Speed += (part < Part.ThighR ? -.014f : .014f) * much; }
