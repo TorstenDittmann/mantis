@@ -13,9 +13,9 @@ internal static class TenguLook
     public static SkinnedModel Wing(int level)
     {
         if (Models[level] is { } made) return made; var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
-        var plume = stock.Surface("great_feather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), solid with { Cull = MaterialCull.None }); var edges = new SurfaceMaps(new TextureMap(WingBody.Edges(), TexCoord: 1, WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .5f, DoubleSided: true);
+        var plume = stock.Surface("great_feather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), solid with { Cull = MaterialCull.None });
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/wings-{Names[level]}.cast") ?? throw new InvalidDataException("The wings are missing under Assets/Great. Run Art/recipes.cs.");
-        return Models[level] = new([.. Cast.Load(file).Select(p => p.Part(Wings.At, plume, edges, v => new((MathF.Floor(v.Color.X) + (v.Color.X - MathF.Floor(v.Color.X) - .05f) / .9f * .98f + .01f) / 4, v.Color.Z)))], Wings.Rest, []);
+        return Models[level] = new([.. Cast.Load(file).Select(p => p.Part(Wings.At, plume, null))], Wings.Rest, []);
     }
 
     private static readonly Lock Making = new();
@@ -25,7 +25,7 @@ internal static class TenguLook
     public static SkinnedModel Body(int level)
     {
         if (Bodies[level] is { } made) return made; var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque }; var both = solid with { Cull = MaterialCull.None };
-        var skin = stock.Surface("great_crow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.30f, .10f, .07f), ScatterDepth = .010f }, solid); var robe = stock.Surface("great_robe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), both); var plume = stock.Surface("great_feather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), both);
+        var skin = stock.Surface("great_crow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.30f, .10f, .07f), ScatterDepth = .010f }, solid); var robe = stock.Surface("great_habit").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), both); var plume = stock.Surface("great_feather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), both);
         var threads = new SurfaceMaps(new TextureMap(SaruRobe.Threads(), TexCoord: 1, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .5f, DoubleSided: true); using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/tengu-{Names[level]}.cast") ?? throw new InvalidDataException("The abbot is missing under Assets/Great. Run Art/recipes.cs.");
         return Bodies[level] = new([.. Cast.Load(file).Select(p => p.Name switch { "shade" => p.Part(TenguBones.At, null, null), "robe" => p.Part(TenguBones.At, robe, threads, v => new(v.UV.X * 2.2f, v.Color.Z)), "plume" => p.Part(TenguBones.At, plume, null), _ => p.Part(TenguBones.At, skin, null) })], TenguBones.Body.Rest, []);
     }
