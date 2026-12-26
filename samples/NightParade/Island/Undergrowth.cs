@@ -234,16 +234,60 @@ internal static class Undergrowth
         return shape.Done(bark);
     }
 
-    /// <summary>A stone that has lain here for a long time: a ball of many small faces, pushed in and out, flat where it broke.</summary>
-    public static Mesh Stone(ShaderMaterial shading, uint seed, int columns)
+    /// <summary>
+    /// A block of rock as one would cut it out of clay with few blows: every face is a plane with a hard edge. The middle is where <paramref name="at"/> says, and it reaches about half of <paramref name="size"/> to each side.
+    /// </summary>
+    /// <param name="cuts">How many of its eight corners are broken off.</param>
+    /// <param name="ground">Where the ground is on the axis up. Below it less light comes to the stone.</param>
+    public static void Block(Shape shape, Vector3 at, Vector3 size, Quaternion turn, Dice dice, int cuts, float ground = 0, float moss = 1)
     {
-        int rows = columns * 2 / 3; var shape = new Shape(); var dice = new Dice(seed); var cuts = Enumerable.Range(0, 7).Select(_ => (Way: Vector3.Normalize(new(dice.Around(), dice.Around() * .7f + .15f, dice.Around())), Far: dice.Between(.62f, .92f))).ToArray();
-        shape.Grid(columns, rows, true, (i, j) =>
+        var planes = new List<(Vector3 Way, float Far)>(); Vector3 Off(float much) => new(much * dice.Around(), much * dice.Around(), much * dice.Around());
+        foreach (var way in (ReadOnlySpan<Vector3>)[Vector3.UnitY, Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ, -Vector3.UnitY]) planes.Add((Vector3.Normalize(way + Off(.24f)), dice.Between(.74f, 1)));
+        int first = (int)(dice.Next() * 8); for (int k = 0; k < cuts; k++) { int c = (first + 3 * k) & 7; planes.Add((Vector3.Normalize(new Vector3((c & 1) * 2 - 1, (c & 2) - 1 + .35f, (c & 4) / 2 - 1) + Off(.75f)), dice.Between(.82f, 1.12f))); }
+        for (int k = 0; k < planes.Count; k++)
         {
-            float a = i % columns * Tau / columns, b = (float)j / rows * PI; var d = new Vector3(Cos(a) * Sin(b), -Cos(b), Sin(a) * Sin(b)); float r = 1;
-            foreach (var (way, far) in cuts) { float along = Vector3.Dot(d, way); if (along > .05f) { float cut = far / along; float k = Math.Clamp((r - cut) / .14f + .5f, 0, 1); r = float.Lerp(r, Min(r, cut), k); } }
-            r *= 1 + .16f * (SeededNoise.Value(d * 1.7f, seed) - .5f) + .09f * (SeededNoise.Value(d * 4.1f, seed + 5) - .5f) + .035f * (SeededNoise.Value(d * 9.7f, seed + 9) - .5f); var at = d * r; float open = Math.Clamp(.45f + .55f * (at.Y + .45f) / .5f, .35f, 1); return (at, new Vector4(open, 1, 1, 1), new Vector2(0, 0));
-        });
-        return shape.Done(shading);
+            var (n, far) = planes[k]; var x = Vector3.Normalize(Vector3.Cross(n, Abs(n.Y) < .8f ? Vector3.UnitY : Vector3.UnitX)); var y = Vector3.Cross(n, x); List<Vector3> face = [n * far - x * 4 - y * 4, n * far + x * 4 - y * 4, n * far + x * 4 + y * 4, n * far - x * 4 + y * 4];
+            for (int o = 0; o < planes.Count && face.Count > 2; o++)
+            {
+                if (o == k) continue; var (m, d) = planes[o]; var kept = new List<Vector3>();
+                for (int i = 0; i < face.Count; i++) { Vector3 a = face[i], b = face[(i + 1) % face.Count]; float u = Vector3.Dot(a, m) - d, v = Vector3.Dot(b, m) - d; if (u <= 0) kept.Add(a); if (u <= 0 != v <= 0) kept.Add(Vector3.Lerp(a, b, u / (u - v))); }
+                face = kept;
+            }
+            if (face.Count < 3) continue; for (int i = 0; i < face.Count; i++) face[i] = at + Vector3.Transform(face[i] * size * .5f, turn);
+            var up = Vector3.Zero; for (int i = 1; i + 1 < face.Count; i++) up += Vector3.Cross(face[i] - face[0], face[i + 1] - face[0]); if (up.LengthSquared() < 1e-8f || up.Y < -.8f * up.Length() || face.All(p => p.Y < ground - .25f * size.Y)) continue; up = Vector3.Normalize(up);
+            float own = dice.Next(); uint from = (uint)shape.Points; foreach (var p in face) shape.Point(p, up, new(Math.Clamp(.50f + .50f * (p.Y - ground) / Max(.35f * size.Y, .05f), .38f, 1), own, moss, 1), default);
+            for (int i = 1; i + 1 < face.Count; i++) shape.Face(from, from + (uint)i, from + (uint)i + 1);
+        }
+    }
+
+    /// <summary>A boulder: one heavy block, and what has broken off it at its foot.</summary>
+    public static Mesh Stone(ShaderMaterial shading, uint seed)
+    {
+        var shape = new Shape(); var dice = new Dice(seed); Block(shape, new(0, .02f, 0), new(1.95f, 1.75f, 1.75f), Quaternion.CreateFromYawPitchRoll(dice.Next() * Tau, .22f * dice.Around(), .22f * dice.Around()), dice, 7, -.45f);
+        float a = dice.Next() * Tau; Block(shape, new(.80f * Cos(a), -.42f, .80f * Sin(a)), new(.70f, .46f, .55f), Quaternion.CreateFromYawPitchRoll(dice.Next() * Tau, .3f * dice.Around(), .3f * dice.Around()), dice, 4, -.45f); return shape.Done(shading);
+    }
+
+    /// <summary>
+    /// Rock that stands out of a slope: a large ledge, two smaller ones that lie on the same layer beside and over it, and pieces that have come down. It lies along the slope and its tops lean back to the level. Its front looks along Z, which has to point down the slope. It is some four metres wide.
+    /// </summary>
+    public static Mesh Crag(ShaderMaterial shading, uint seed, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(seed); float side = dice.Next() < .5f ? -1 : 1; var layer = Quaternion.CreateFromYawPitchRoll(.25f * dice.Around(), -.42f + .1f * dice.Around(), side * dice.Between(.08f, .24f));
+        void Lay(float x, float y, float z, float w, float h, float d, int cuts) => Block(shape, new(x * side, y, z), new(w, h, d), Quaternion.CreateFromYawPitchRoll(.35f * dice.Around(), 0, .06f * dice.Around()) * layer, dice, level == 0 ? cuts : 1, -.1f);
+        Lay(0, .05f, 0, dice.Between(2.3f, 2.9f), 1.55f, 1.8f, 6); Lay(1.75f, -.18f, .15f, dice.Between(1.3f, 1.8f), 1.0f, 1.5f, 5); if (level > 0) return shape.Done(shading); Lay(-.55f, .72f, -.55f, dice.Between(1.3f, 1.7f), .85f, 1.2f, 5); Lay(-1.55f, -.12f, .30f, .95f, .75f, .9f, 4);
+        Lay(.65f, -.06f, 1.35f, .62f, .45f, .55f, 4); Lay(-.7f, -.08f, 1.75f, .36f, .30f, .34f, 3); return shape.Done(shading);
+    }
+
+    /// <summary>Roots that hold a slope: they come out of the ground above, run down along it, go under and come up again. Their way is Z.</summary>
+    public static Mesh Roots(ShaderMaterial bark, uint seed, int level)
+    {
+        var shape = new Shape(); var dice = new Dice(seed); int many = level == 0 ? 5 : 3, bits = level == 0 ? 7 : 4;
+        for (int k = 0; k < many; k++)
+        {
+            float a = (k - (many - 1) * .5f) * (level == 0 ? .36f : .6f) + .15f * dice.Around(), l = dice.Between(1.3f, 2.5f) * (k == many / 2 ? 1.25f : 1), r = (k == many / 2 ? .15f : dice.Between(.055f, .10f)), wave = dice.Next() * Tau; var line = new Vector3[bits + 1]; var wide = new float[bits + 1]; var at = new Vector3(.12f * (k - many / 2), 0, -.9f);
+            for (int j = 0; j <= bits; j++) { float t = (float)j / bits; line[j] = at with { Y = .06f - .22f * (1 - Easing.Smooth(t * 4)) + r * .5f * Sin(wave + t * 7) - .20f * Easing.Smooth((t - .75f) * 4) }; float turn = a * (1 - .5f * t) + .55f * Sin(wave + t * 5); at += new Vector3(Sin(turn), 0, Cos(turn)) * l / bits; wide[j] = r * (1.25f - 1.0f * t); }
+            Cedar.Tube(shape, line, wide, level == 0 ? 5 : 3, new(.95f, .62f, .4f, 1), 1.8f);
+        }
+        return shape.Done(bark);
     }
 }

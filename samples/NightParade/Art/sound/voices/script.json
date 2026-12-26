@@ -61,6 +61,19 @@
   "text": "“I have sold it,” says Moku. “It had never been out.”"
  },
  {
+  "id": "98cc4957",
+  "who": "-",
+  "says": "Nobody else is coming.",
+  "text": "“Nobody else is coming.”"
+ },
+ {
+  "id": "5d5aa571",
+  "who": "stander",
+  "says": "Then it was a long rest.",
+  "text": "“Then it was a long rest,” he says.",
+  "how": "very quiet, relieved, first words in sixty years"
+ },
+ {
   "id": "958aa46a",
   "who": "fuki",
   "says": "They fly all mixed up. I cannot tell which ones are ours.",
@@ -161,6 +174,24 @@
   "who": "-",
   "says": "What moves.",
   "text": "The fourth paper is only half full. “What moves,” it says, and then a line that runs off the edge."
+ },
+ {
+  "id": "5e9a2cea",
+  "who": "isa",
+  "says": "Too small.",
+  "text": "“Too small,” says Isa, and puts on the rice."
+ },
+ {
+  "id": "c053403b",
+  "who": "isa",
+  "says": "Too many bones.",
+  "text": "“Too many bones,” says Isa, and puts on the rice."
+ },
+ {
+  "id": "e1e956a6",
+  "who": "isa",
+  "says": "And who is to clean them?",
+  "text": "“And who is to clean them?” says Isa, and has the knife already."
  },
  {
   "id": "50981a6d",
@@ -598,52 +629,116 @@
   "text": "“Listen,” says the umbrella maker. It rains on eighty umbrellas. “In this weather nobody leaves.”"
  },
  {
+  "id": "1369348c",
+  "who": "tome",
+  "says": "My hands hurt. Yours too?",
+  "text": "“My hands hurt. Yours too?”",
+  "how": "low, tired"
+ },
+ {
+  "id": "2af99f3e",
+  "who": "haru",
+  "says": "Which hands? I slept all night.",
+  "text": "“Which hands? I slept all night.”",
+  "how": "too quick, a little too loud"
+ },
+ {
+  "id": "dc822904",
+  "who": "tome",
+  "says": "Everybody has slept all night. The whole village has rings under the eyes from so much sleep.",
+  "text": "“Everybody has slept all night. The whole village has rings under the eyes from so much sleep.”",
+  "how": "dry, amused"
+ },
+ {
+  "id": "100937f1",
+  "who": "haru",
+  "says": "Not so loud. The sea is quite near.",
+  "text": "“Not so loud. The sea is quite near.”",
+  "how": "lowering the voice"
+ },
+ {
+  "id": "c8d77c5e",
+  "who": "tome",
+  "says": "She still puts out a bowl for him. Every evening one more than there are people.",
+  "text": "“She still puts out a bowl for him. Every evening one more than there are people.”",
+  "how": "quiet"
+ },
+ {
+  "id": "0c12a926",
+  "who": "haru",
+  "says": "Let her. A bowl costs nothing.",
+  "text": "“Let her. A bowl costs nothing.”",
+  "how": "warm"
+ },
+ {
+  "id": "f49bf905",
+  "who": "tome",
+  "says": "Two nets are torn, and the third one is his. Nobody wants to use it.",
+  "text": "“Two nets are torn, and the third one is his. Nobody wants to use it.”",
+  "how": "quiet, serious"
+ },
+ {
+  "id": "e2a7fa01",
+  "who": "haru",
+  "says": "Then we fish with two.",
+  "text": "“Then we fish with two.”",
+  "how": "firm"
+ },
+ {
   "id": "75681b15",
-  "who": "-",
+  "who": "sada",
   "says": "He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.",
-  "text": "“He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.”"
+  "text": "“He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.”",
+  "how": "low, across the street, gossip"
  },
  {
   "id": "24c2688e",
-  "who": "-",
+  "who": "gonta",
   "says": "Three weeks now. My father always said, never build at a pond.",
-  "text": "“Three weeks now. My father always said, never build at a pond.”"
+  "text": "“Three weeks now. My father always said, never build at a pond.”",
+  "how": "slow, sure of himself"
  },
  {
   "id": "b3507515",
-  "who": "-",
+  "who": "sada",
   "says": "And the girl, the small one, says good evening to the water. I heard it with my own ears.",
-  "text": "“And the girl, the small one, says good evening to the water. I heard it with my own ears.”"
+  "text": "“And the girl, the small one, says good evening to the water. I heard it with my own ears.”",
+  "how": "low, gossip"
  },
  {
   "id": "1185163d",
-  "who": "-",
+  "who": "gonta",
   "says": "Nobody says anything to him. Somebody has to.",
-  "text": "“Nobody says anything to him. Somebody has to.”"
+  "text": "“Nobody says anything to him. Somebody has to.”",
+  "how": "uneasy"
  },
  {
   "id": "195797c8",
-  "who": "-",
+  "who": "sada",
   "says": "You could. I cannot, I still owe them for the flour.",
-  "text": "“You could. I cannot, I still owe them for the flour.”"
+  "text": "“You could. I cannot, I still owe them for the flour.”",
+  "how": "dry"
  },
  {
   "id": "03d93bbf",
-  "who": "-",
+  "who": "gonta",
   "says": "Perhaps it rains. If it rains it is over in two days.",
-  "text": "“Perhaps it rains. If it rains it is over in two days.”"
+  "text": "“Perhaps it rains. If it rains it is over in two days.”",
+  "how": "hopeful, not convinced"
  },
  {
   "id": "6cc4bf1e",
-  "who": "-",
+  "who": "sada",
   "says": "Forty mon, they want for the one from the road. Forty!",
-  "text": "“Forty mon, they want for the one from the road. Forty!”"
+  "text": "“Forty mon, they want for the one from the road. Forty!”",
+  "how": "outraged, low"
  },
  {
   "id": "65fd0d12",
-  "who": "-",
+  "who": "gonta",
   "says": "For that I would hold the bride’s lamp myself.",
-  "text": "“For that I would hold the bride’s lamp myself.”"
+  "text": "“For that I would hold the bride’s lamp myself.”",
+  "how": "dry joke"
  },
  {
   "id": "41212e10",
@@ -1272,6 +1367,13 @@
   "who": "matahachi",
   "says": "At four I stop where I am. I have a cousin who stopped at six.",
   "text": "“At four I stop where I am,” says Matahachi. “I have a cousin who stopped at six.”"
+ },
+ {
+  "id": "18a74a63",
+  "who": "matahachi",
+  "says": "You found the sled? He sits in Tokowa and tells it. By now there are wolves in it.",
+  "text": "“You found the sled?” asks Matahachi. “He sits in Tokowa and tells it. By now there are wolves in it.”",
+  "how": "laughing"
  },
  {
   "id": "e6eeedbd",
@@ -2447,6 +2549,12 @@
   "text": "“Through the tunnel.”"
  },
  {
+  "id": "122ca619",
+  "who": "-",
+  "says": "Dog, one spoon.",
+  "text": "Under the table, in chalk that is quite fresh: “Dog, one spoon.”"
+ },
+ {
   "id": "093dda6f",
   "who": "-",
   "says": "Hunter, one soup.",
@@ -2963,6 +3071,44 @@
   "who": "genpachi",
   "says": "What? I hear nothing.",
   "text": "“What?” says Genpachi. “I hear nothing.” You have not said anything."
+ },
+ {
+  "id": "2a424458",
+  "who": "otama",
+  "says": "From my aunt in Tokowa. The same words as last winter. I would miss them.",
+  "text": "“From my aunt in Tokowa,” says Otama. “The same words as last winter. I would miss them.”"
+ },
+ {
+  "id": "378af3ec",
+  "who": "smith",
+  "says": "My brother needs no coal.",
+  "text": "“My brother needs no coal,” says the smith. He reads it again, and holds out his hand for your blade."
+ },
+ {
+  "id": "a3a5f774",
+  "who": "smith",
+  "says": "My brother needs no coal.",
+  "text": "“My brother needs no coal,” says the smith. He reads it again."
+ },
+ {
+  "id": "183127a7",
+  "who": "tazu",
+  "says": "He writes that he is on his way.",
+  "text": "“He writes that he is on his way,” says Tazu, and looks behind her.",
+  "how": "quiet, glad and unsure"
+ },
+ {
+  "id": "6b81dfca",
+  "who": "tazu",
+  "says": "That is how he makes his signs. Too large.",
+  "text": "“That is how he makes his signs,” says Tazu. “Too large.” She does not open it.",
+  "how": "quiet"
+ },
+ {
+  "id": "6d2c241f",
+  "who": "-",
+  "says": "Come home before the snow. Nobody needs the pelt.",
+  "text": "The wet has opened it. “Come home before the snow. Nobody needs the pelt.”"
  },
  {
   "id": "32d55a26",
@@ -4161,6 +4307,20 @@
   "how": "very quiet, slow"
  },
  {
+  "id": "58e8d285",
+  "who": "setsu",
+  "says": "The seventh tooth. That was me. She never said a word about it.",
+  "text": "“The seventh tooth,” says the player. “That was me. She never said a word about it.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "5d2e41a3",
+  "who": "setsu",
+  "says": "Is she sitting? Then it is good.",
+  "text": "“Is she sitting?” she says. “Then it is good.”",
+  "how": "quiet, relieved"
+ },
+ {
   "id": "1809c630",
   "who": "setsu",
   "says": "It is not cold. Come and feel.",
@@ -4236,6 +4396,13 @@
   "says": "Stand still. Then listen.",
   "text": "“Stand still,” she says. “Then listen.”",
   "how": "very quiet"
+ },
+ {
+  "id": "db74e1aa",
+  "who": "setsu",
+  "says": "Now I feel the strings again. For days I have only heard them.",
+  "text": "“Now I feel the strings again,” says the player. “For days I have only heard them.”",
+  "how": "warm"
  },
  {
   "id": "1b153dd1",
@@ -5244,6 +5411,18 @@
   "who": "suma",
   "says": "Eight bowls were not enough.",
   "text": "“Eight bowls were not enough,” says Granny Suma."
+ },
+ {
+  "id": "828dd5d2",
+  "who": "jinbei",
+  "says": "I went past your hut. There was smoke, so I did not knock.",
+  "text": "“I went past your hut,” says Jinbei. “There was smoke, so I did not knock.”"
+ },
+ {
+  "id": "c179c7d9",
+  "who": "jinbei",
+  "says": "It rains into your hut in three places. There is straw at the board, for thirty mon.",
+  "text": "“It rains into your hut in three places,” says Jinbei. “There is straw at the board, for thirty mon.”"
  },
  {
   "id": "956381d9",

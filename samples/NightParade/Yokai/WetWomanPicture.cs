@@ -310,7 +310,7 @@ internal sealed class WetWomanPicture
 internal static class WetPool
 {
     private static float Dice(int i, uint b) => Maker.Dice(i, b);
-    private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.1f, .9f, 1.3f), Scatter = new(.012f, .013f, .007f), Turbidity = 2.2f, Foam = 0 };
+    private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.1f, .9f, 1.3f), Scatter = new(.012f, .013f, .007f), Turbidity = 2.2f, Foam = 0, Painted = true };
     private static readonly Lazy<Water> Still = new(() => new(WetWoman.Level, new WaterWaves(new(.6f, .4f), 2.5f, .003f), new WaterBed(new(WetWoman.Pool.X - 27, WetWoman.Pool.Z - 27), 54, static (x, z) => Abs(x - WetWoman.Pool.X) > 24 || Abs(z - WetWoman.Pool.Z) > 17 ? WetWoman.Level + 3 : Woods.Heights.At(x, z), 137)) { Ripples = new(192, .1875f) });
     private static WaterGeometry? _drawn; private static long _tick = -1; private static uint _dice = 77;
     private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(WetWoman.Pool, new(26, .15f, 19), .5f, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
