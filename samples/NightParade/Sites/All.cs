@@ -19,6 +19,7 @@ internal static partial class All
         Gatehouse,
         Hall,
         Icefall,
+        WindStonesSite,
         Ladle,
         Keel,
         LongRoads,
