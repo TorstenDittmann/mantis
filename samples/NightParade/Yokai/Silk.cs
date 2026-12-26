@@ -102,6 +102,8 @@ internal sealed class Silk
         if (w.Tick % 30 == 0 && w.Fact("silk") != "" && w.Fact("silk.walked") == "") { if (w.Fact("silk.walk") == "") { if (w.Hour is > 5.3f and < 5.5f) w.Facts["silk.walk"] = "1"; } else if (w.Hour > 6.4f) w.Facts["silk.walked"] = "1"; }
         if (w.Chapter != Chapter.Free || far > 170)
         {
+            // Nobody has to stand there to see them go: whoever slept over the dawn or left by day finds the house empty.
+            if (w.Tick % 30 == 0 && far > 170 && w.Fact("silk") != "" && w.Hour is > 6.4f and < 18) w.Facts.TryAdd("silk.walked", "1");
             // Whoever has heard them and goes away hears of it later: one more window is lit.
             if (far > 170 && w.Fact("silk") == "" && w.Fact("silk.loft") != "" && !State(w).Contains('o')) w.Facts.TryAdd("silk.left", "1");
             if (Mood != Reeling.Reels || Threads + Held > 0) Reset(); return;
