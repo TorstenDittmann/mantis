@@ -249,14 +249,6 @@ public sealed partial class RigidWorld
             if (!j.Collide && j.BrokenTick < 0) _linked.Add(PairKey(j.A, j.B));
     }
 
-    // The default hash of a pair is a ^ b, which is the same small number for all neighbors.
-    internal sealed class PairHash : IEqualityComparer<ulong>
-    {
-        public static readonly PairHash Shared = new();
-        public bool Equals(ulong a, ulong b) => a == b;
-        public int GetHashCode(ulong key) => (int)((uint)key + (uint)(key >> 32) * 0x9E3779B1u);
-    }
-
     private static ulong PairKey(int a, int b) => a < b ? (ulong)(uint)a << 32 | (uint)b : (ulong)(uint)b << 32 | (uint)a;
 
     // Whether two bodies never touch: by a joint, by Ignore or by their layers.

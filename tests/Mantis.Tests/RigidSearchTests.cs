@@ -56,10 +56,10 @@ public class RigidSearchTests
     [Fact]
     public void PairsOfNeighborsSpreadOverTheTable()
     {
-        foreach (int apart in (int[])[1, 2, 40, 64])
+        foreach (int apart in (int[])[0, 1, 2, 40, 64])
         {
             var hashes = new HashSet<int>();
-            for (int i = 0; i < 10_000; i++) hashes.Add(RigidWorld.PairHash.Shared.GetHashCode((ulong)(uint)i << 32 | (uint)(i + apart)));
+            for (int i = 0; i < 10_000; i++) hashes.Add(PairHash.Shared.GetHashCode((ulong)(uint)i << 32 | (uint)(i + apart)));
             Assert.InRange(hashes.Count, 9_900, 10_000);
         }
     }
