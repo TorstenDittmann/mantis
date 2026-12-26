@@ -36,9 +36,8 @@ public sealed class TerrainGeometry : IDisposable
     {
         public Batch Batch;
         public long Key = -1;
-        // The last mesh between two grids, what it belongs to and the picture that showed it. The next picture writes into it again.
+        // The last mesh between two grids and the picture that showed this one. The next picture writes into its vertices again.
         public Mesh? Moving;
-        public (int Level, uint[]? Indices, ShaderMaterial? Shading) Of;
         public long Picture;
     }
 
@@ -301,19 +300,18 @@ public sealed class TerrainGeometry : IDisposable
         if (!_indices.TryGetValue(shape, out var indices)) _indices.Add(shape, indices = Index(shape));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
         var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
-        var of = (level, indices, Shade(tile, entry));
-        Mesh mesh;
-        // A walk moves some tiles in every picture, and their vertices are some of the largest arrays of a frame.
-        if (moved && drawn.Moving is { } last && drawn.Of == of && last.Material == Material && drawn.Picture < InstanceBlocks.Pictures)
-            Move(vertices, step, sides, (mesh = last).Vertices);
-        else
+        var shading = Shade(tile, entry);
+        if (moved)
         {
-            var grid = vertices;
-            if (moved) Move(vertices, step, sides, grid = new Vertex[vertices.Length]);
-            mesh = new Mesh(grid, indices) { Material = Material, Shading = of.Item3 };
-            mesh.VertexStore.Morphs = mesh.VertexStore.Still = true;
-            if (moved) (drawn.Moving, drawn.Of) = (mesh, of);
+            // A walk moves some tiles in every picture, and their vertices are some of the largest arrays of a frame.
+            var last = drawn.Picture < InstanceBlocks.Pictures && drawn.Moving?.Vertices is { } used && used.Length == vertices.Length ? used : null;
+            Move(vertices, step, sides, last ??= new Vertex[vertices.Length]);
+            vertices = last;
         }
+        var mesh = moved && drawn.Moving is { } same && same.Vertices == vertices && same.Indices == indices && same.Shading == shading && same.Material == Material
+            ? same : new Mesh(vertices, indices) { Material = Material, Shading = shading };
+        mesh.VertexStore.Morphs = mesh.VertexStore.Still = true;
+        if (moved) drawn.Moving = mesh;
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.

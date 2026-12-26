@@ -370,21 +370,24 @@ public class TerrainGeometryTests
         using var used = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
         using var fresh = new TerrainGeometry(terrain, (p, n) => new(p, n.Y));
         var tile = new TerrainTile(0, 0);
-        int again = 0;
+        int again = 0, joined = 0;
         Mesh? last = null;
-        for (float distance = 400; distance < 1200; distance *= 1.01f)
+        for (float distance = 100; distance < 1200; distance *= 1.01f)
         {
             var first = used.Get(tile, Away(distance));
             var shown = first.Mesh.Vertices.ToArray();
             // A second view of the same picture must not change what the first one shows.
-            used.Get(tile, Away(distance * 1.02f));
+            var second = used.Get(tile, Away(distance * 1.02f)).Mesh;
             Assert.Equal(shown, first.Mesh.Vertices);
             Assert.Equal(fresh.Get(tile, Away(distance)).Mesh.Vertices, first.Mesh.Vertices);
             if (first.Mesh == last) again++;
+            // Where only a neighbor took another grid, the edge gets other triangles over the same vertices.
+            else if (first.Mesh.Vertices == last?.Vertices) joined++;
             InstanceBlocks.EndPicture();
-            last = used.Get(tile, Away(distance)).Mesh;
+            last = second;
         }
         Assert.InRange(again, 1, 1000);
+        Assert.InRange(joined, 1, 1000);
 
         static LodProjection Away(float distance)
         {
