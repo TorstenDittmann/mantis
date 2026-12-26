@@ -152,8 +152,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
     }
 
-    // The notebook can be opened anywhere.
-    private Scene Open(Scene scene) { (_desk ??= new(_journey.Pages, _album)).Hold(scene, _camera.PoseAt(1), .5f, 1, 0, new(0, 1, .3f, 0), Vector3.UnitY, _journey.Notes.At(1).Open, null, hands: true); return scene; }
+    // The notebook can be opened anywhere, and in two chapters he takes photographs, which show the world through a plainer lens.
+    private RenderTexture? _plate;
+    private Scene Open(Scene scene)
+    {
+        var pose = _camera.PoseAt(1); if (_world.Chapter.Number is 6 or 7) scene.Views.Add(CameraView.Look(_plate ??= new(96, 64), pose));
+        (_desk ??= new(_journey.Pages, _album)).Hold(scene, pose, .5f, 1, 0, new(0, 1, .3f, 0), Vector3.UnitY, _journey.Notes.At(1).Open, null, hands: true); return scene;
+    }
 
     // A beat as its first seconds look, and with what comes later in it. Null between some ticks, so that a page that is shown meanwhile goes on.
     private static IEnumerable<Scene?> Look(ProjectGame game, bool is3D, float aspect, float blend)
@@ -227,7 +232,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         }
         // Another ground within a chapter, or the same one after a fall. Black costs nothing, so all the time goes into the ground.
         if (_waiting) { _night.Batches.Clear(); (_overlay ??= new()).Wait(_night, aspect, _world.Chapter.Meanwhile(_world.Beat.Name), (now - _black) / 1000f); Stock.Ahead(_night, Math.Max(24, .6f * took), 48); return _night; }
-        var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
+        var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; scene.Reflections = null; scene.SmokeShadows = null; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         Studio.Passed?.Invoke("loading");

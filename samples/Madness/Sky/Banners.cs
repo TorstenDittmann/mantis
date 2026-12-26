@@ -26,6 +26,8 @@ internal sealed class Banners
         return [.. found.OrderByDescending(p => p.Y).Take(36)];
     }
 
+    /// <summary>One flag, because some places see the range only through a gap.</summary>
+    public void Every(Scene scene, World world) { if (world.Level.Places.OfType<Mountains>().Any()) scene.Batches.Add(new(new Mesh([new(), new(), new()], [0, 1, 2]) { Shading = Look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent }); }
     public void Draw(Scene scene, World world, in Sight sight, Vector2 wind)
     {
         // Only where the range itself stands, and not in a storm that hides it.
