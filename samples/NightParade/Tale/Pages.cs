@@ -95,11 +95,11 @@ internal sealed class Pages(ProjectGame game, Ink ink)
 
     private void Parade(float mx, float my)
     {
-        var all = Leaves.Ended(game).ToArray(); float left = mx - _wide, foot = my + _high;
+        var all = Leaves.Ended(game).OrderBy(a => a.Hunt == game.Fresh).ToArray(); float left = mx - _wide, foot = my + _high;
         if (all.Length == 0) { const string None = "Nobody walks here yet."; ink.Write(None, mx - Ink.Lay(None, 10).Width / 2, my - 7, 10, In(Pale)); return; }
         // One line of ground for all of them, the newest in front. Where they would grow too small, the first ones walk on a second line behind them.
-        float tall = _high * 2 - 14, extra = game.Fresh != "" ? 118 : 0;
-        float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length ? extra : 0)) / (shape * tall + (to - from) * 44); }
+        float tall = _high * 2 - 14, extra = game.Fresh == "" ? 0 : Blade.Hands.Leaf(game, game.Fresh) != null ? 166 : 118; bool both = extra > 118; // A drawing beside the words needs the whole height.
+        float Fits(int from, int to) { float shape = 0; for (int i = from; i < to; i++) { var p = Painted.Of(all[i].Picture); shape += p.Width / (float)p.Height; } return (_wide * 2 - 8 - (to == all.Length || both ? extra : 0)) / (shape * tall + (to - from) * 44); }
         float small = Math.Min(1, Fits(0, all.Length)); int behind = 0; if (small < .6f) { behind = all.Length / 2; small = Math.Min(.48f, Math.Min(Fits(0, behind), Fits(behind, all.Length))); }
         float gap = 44 * small, high = tall * small, x = left + 4, bottom = foot; float Wide(string picture) { var i = Painted.Of(picture); return high * i.Width / i.Height; }
         ink.Stroke(left, foot - 13, _wide * 2, 3.2f, 1, In(Ink.Black, .5f)); if (behind > 0) { foot -= tall * .52f; ink.Stroke(left, foot - 13, _wide * 2, 2.4f, 1, In(Ink.Black, .35f)); }
@@ -128,8 +128,14 @@ internal sealed class Pages(ProjectGame game, Ink ink)
             x += wide + gap;
             if (hunt == game.Fresh && at > Stamps + 30)
             {
-                var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), y = top + 4 + ink.Write(said, x, top + 4, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
-                ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f);
+                if (both) x = MathF.Max(x, mx + _wide - 160); var (said, taken) = Leaves.Last(game, hunt); float room = Math.Min(170, mx + _wide - x - 2), shown = Math.Clamp((at - Stamps - 30) / 40, 0, 1), above = both ? my - _high + 14 : top + 4, y = above + ink.Write(said, x, above, 10.5f, In(Ink.Black, shown), room, lines: 1.4f) + 9;
+                y += ink.Write(taken, x, y, 8.6f, In(Red, Math.Clamp((at - Stamps - 80) / 40, 0, 1)), room, lines: 1.35f) + 8;
+                // What the hands have learnt from this one stands under it, once.
+                if (Blade.Hands.Leaf(game, hunt) is { } leaf)
+                {
+                    float comes = Math.Clamp((at - Stamps - 130) / 50, 0, 1); var drawn = Painted.Of(leaf.Picture); float up = Math.Clamp(foot - 19 - y - 38, 24, 78), across = up * drawn.Width / drawn.Height; Hud.Image(new(x - 4, y, across, up), drawn, tint: new(1, 1, 1, comes * _strong));
+                    ink.Write(leaf.Words, x, y + up + 5, 8.6f, In(Ink.Black, comes), room, lines: 1.3f);
+                }
             }
         }
     }
