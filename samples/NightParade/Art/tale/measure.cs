@@ -9,7 +9,7 @@ using MantisProject.Homes;
 
 const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic; string space = args.Length > 0 ? args[0] : "MantisProject.Tale"; int least = args.Length > 1 ? int.Parse(args[1]) : 1500;
 var made = typeof(House).GetProperty("Made", Any)!; var simple = typeof(House).GetProperty("Simple", Any)!; var rows = new List<(int Near, int Plain, string Where)>();
-int Count(object? of) { var (a, b, c) = ((Mantis.Rendering.Mesh[], Mantis.Rendering.Mesh[], Mantis.Rendering.Mesh[]))of!; return a.Concat(b).Concat(c).Sum(m => m.Indices.Length / 3); }
+int Count(object? of) { var (a, b, c) = ((Mantis.Rendering.Mesh[], Mantis.Rendering.Mesh[], Mantis.Rendering.Mesh[]))of!; return a.Concat(b).Concat(c).Sum(m => m.IndexCount / 3); }
 foreach (var type in typeof(House).Assembly.GetTypes().Where(t => t.Namespace == space && !t.ContainsGenericParameters)) foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
 {
     if (field.FieldType != typeof(House) && field.FieldType != typeof(House[])) continue;
