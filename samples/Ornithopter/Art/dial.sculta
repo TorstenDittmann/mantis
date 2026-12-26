@@ -17,9 +17,9 @@ Minutes = gilt(box(0.044,0.013,0.027) | radial(120,r=2.179) | move(0,0,0.025))
 Hours = patina(box(0.12,0.033,0.042) | radial(24,r=2.16) | move(0,0,0.034))
 Diamonds = gilt(extrude2d([(-0.181,0),(0,-0.137),(0.181,0),(0,0.137)],-0.008,0.014,holes=[[(-0.148,0),(0,-0.11),(0.148,0),(0,0.11)]]) | radial(24,r=2.407))
 Ellipses = patina(pipe(0.121,0.108,0.041,segs=54) | scale(1.512,1,1) | radial(24,r=2.407) | move(0,0,0.017))
-Knots = enamel(sphere(0.051,segs=30,rings=12) | radial(24,r=2.407) | move(0,0,0.046))
+Knots = enamel(sphere(0.051,segs=18,rings=8) | radial(24,r=2.407) | move(0,0,0.046))
 Stars = gilt(extrude2d([(-0.176,0),(-0.027,-0.016),(0,-0.103),(0.027,-0.016),(0.176,0),(0.027,0.016),(0,0.103),(-0.027,0.016)],-0.008,0.015) | radial(24,r=2.407) | rot(0,0,7.5))
-Studs = patina(sphere(0.039,segs=24,rings=12) | radial(24,r=2.407) | rot(0,0,7.5) | move(0,0,0.02))
+Studs = patina(sphere(0.039,segs=16,rings=8) | radial(24,r=2.407) | rot(0,0,7.5) | move(0,0,0.02))
 
 # The ribs of the fans spring from four jeweled bosses in the side rails.
 def corners(shape) = shape | mirror(y) | mirror(x)

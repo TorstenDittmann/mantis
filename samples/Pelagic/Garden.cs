@@ -11,22 +11,39 @@ internal sealed partial class Reef
     private sealed class Colony(Mesh mesh)
     {
         public readonly List<Instance> Items = [];
-        public readonly List<Instance> Visible = [];
+        private readonly List<Instance> _visible = [];
+        private readonly Swarm _copies = new();
+        private readonly List<BatchBounds> _boxes = [];
+
+        // Compute each placement's actual box once. The sponges and plate corals
+        // are much narrower than a cube twice their height.
+        private readonly InstanceBlocks _local = InstanceBlocks.Of(new Batch(mesh, [new(Identity, Vector4.One)]));
+        public void Add(Instance item)
+        {
+            Items.Add(item);
+            var min = _local.Min(0);
+            var max = _local.Max(0);
+            var center = Vector3.Transform((min + max) * .5f, item.Model);
+            var radius = (max - min) * .5f;
+            Vector3 Axis(int i) => Vector3.Abs(item.Model.GetRow(i).AsVector3());
+            var extent = radius.X * Axis(0) + radius.Y * Axis(1) + radius.Z * Axis(2);
+            _boxes.Add(new(center - extent, center + extent));
+        }
 
         public void Draw(Scene scene, Vector3 eye)
         {
-            Visible.Clear();
-            foreach (var item in Items)
+            _visible.Clear();
+            for (int i = 0; i < Items.Count; i++)
             {
-                Vector3 p = item.Model.Translation;
-                float distance = Vector3.Distance(p, eye);
-                var margin = new Vector3(item.Model.GetRow(0).Length() + item.Model.GetRow(1).Length());
-                if (!Geometry.Visible(p - margin, p + margin, scene.ViewProjection)) continue;
-                float fog = Math.Clamp((distance - 7) / 19, 0, 1);
-                var color = Vector4.Lerp(item.Color, Color(0x1397af), fog);
-                Visible.Add(new(item.Model, color));
+                var box = _boxes[i];
+                if (!Geometry.Visible(box.Min, box.Max, scene.ViewProjection)) continue;
+                var item = Items[i];
+                float distance = Vector3.Distance(item.Model.Translation, eye);
+                float fog = Math.Clamp((distance - 6) / 18, 0, 1);
+                var color = Vector4.Lerp(item.Color, Color(0x0e809f), fog);
+                _visible.Add(new(item.Model, color));
             }
-            if (Visible.Count != 0) scene.Add(mesh, Visible.ToArray());
+            _copies.Draw(scene, mesh, _visible);
         }
     }
 
@@ -134,7 +151,7 @@ internal sealed partial class Reef
     {
         if (!_garden.TryGetValue(mesh, out var colony)) _garden[mesh] = colony = new(mesh);
         var transform = CreateScale(size) * CreateFromYawPitchRoll(yaw, 0, roll) * CreateTranslation(p);
-        colony.Items.Add(new(transform, Color(color)));
+        colony.Add(new(transform, Color(color)));
     }
 
     // Bake shallow-water fill into the stationary animals. Keep imported meshes
