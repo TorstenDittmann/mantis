@@ -207,7 +207,9 @@ internal sealed class Evening : Hunt
         if (step == "ice" && w.Fact("water.first") != "cup") yield return new("ice.door", Door(1.1f), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("The ice is on the inside. Somebody has set out two cups.", 270); }) { Reach = 3.2f };
     }
     /// <summary>What stays for whoever comes back: the cup in the gate.</summary>
-    internal static IEnumerable<Handle> Left(ProjectGame w) { if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("Ice, up to the edge. It has the print of a lip.", 250); }) { Reach = 2.4f }; }
+    /// <summary>Where the eleventh towel is after everything: it still hangs in its place, or she has left it on the bench of whoever gave her water. Whoever killed her finds a dry one, like the others.</summary>
+    internal static Vector3? Towel(ProjectGame w) => w.Fact("water.towel") != "" ? null : w.Fact("hunt.water") switch { "bound" => BathYard.Steams(BathYard.Frozen), "settled" => ColdWater.Bench - new Vector3(0, .34f, 0), _ => null };
+    internal static IEnumerable<Handle> Left(ProjectGame w) { if (Towel(w) is { } towel && w.Running == null) yield return new("water.towel", towel, "Take the towel of ice along", g => { g.Facts["water.towel"] = "mine"; g.Cue("ice-crack", towel, .5f); g.Tell("It does not melt, not even in the sleeve.", 280); }) { Reach = 2.6f }; if (w.Fact("water.cup") == "ice" && !Knocks(w)) yield return new("ice.cup", Bar + new Vector3(0, .05f, 0), "Look closely", g => { g.Facts["bath.seen"] = "1"; g.Tell("Ice, up to the edge. It has the print of a lip.", 250); }) { Reach = 2.4f }; }
 
     // ---------------------------------------------------------------- the picture
 

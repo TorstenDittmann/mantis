@@ -32,6 +32,18 @@ internal static class Eve
     internal static long Since(ProjectGame w) => w.Tick - _cut is >= 0 and var t ? t : 99999;
     /// <summary>Whether the last sign has all its strokes now.</summary>
     internal static bool Whole(ProjectGame w) => Cut(w) && (!After.Due(w) || After.Cut(w));
+    /// <summary>What has hung on the four pegs, in the order of the wall: what one sees, whether one has such a thing, and where there are some. Nobody says what they are good for.</summary>
+    internal static readonly (string Text, Func<ProjectGame, bool> Has, string Place, string Note)[] Pegs =
+    [
+        ("A board has hung here. The smoke has gone round it for years.", _ => true, "", ""),
+        ("A ladle has hung here, for a long time.", w => w.Fact("coast.ladle") != "" || w.Fact("parade.gave") != "", "amagaura", "There they have ladles, one for each boat."),
+        ("A towel has hung here. It was seldom dry.", w => w.Fact("water.towel") != "", "yunomori", "A bath. Everybody there has a towel."),
+        ("Smoke did not do this one. Somebody has drawn a very small coat, with a finger.", w => w.Fact("dolls.coat") != "", "dolls", "A bridge full of dolls. They wear coats."),
+    ];
+    internal static void Looks(ProjectGame w, int peg) { var (text, has, place, note) = Pegs[peg]; w.Facts["hermit.peg" + peg] = "1"; w.Tell(text, 320); if (place != "" && !has(w)) Heard.Mind(w, place, note); }
+    /// <summary>When everything is done that one wanted to do, one can wait by the hearth for the evening.</summary>
+    internal static bool Waits(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && Called(w) && w.Running == null && w.Rival == null && w.Hour is > 6 and < 19;
+
     /// <summary>They come past the hut in the night in which it is cut. Whoever has gone away from them hears them again on another night.</summary>
     internal static bool Comes(ProjectGame w) => Cut(w) && w.Fact("parade.end") == "" && Since(w) > 420 && Evening(w) && Far(w.Hunter.Feet, Island.Isle.Of("hermit").At) < 60;
     /// <summary>In this night and after the last ending of all nobody goes along the mountain.</summary>

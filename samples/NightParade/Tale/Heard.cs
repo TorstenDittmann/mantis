@@ -68,6 +68,8 @@ internal static class Heard
         w.Facts["told.last"] = place; var n = Games.GetValue(w, _ => new()); (n.Newest, n.At) = (Isle.Of(place), w.Tick); w.Cue("brush", w.Hunter.Eyes, .5f);
     }
 
+    /// <summary>One remembers something about a place that one knows by name already, and then this stands beside it.</summary>
+    internal static void Mind(ProjectGame w, string place, string note) { w.Facts.Remove("told." + place); if (w.Fact("seen." + place) == "") Tell(w, place, note); else { w.Facts["told." + place] = note; w.Facts["told.last"] = place; w.Cue("brush", w.Hunter.Eyes, .5f); } }
     /// <summary>One place nobody has to name. It comes to mind after the second contract, when there is time to think of it.</summary>
     internal static void Remember(ProjectGame w)
     {

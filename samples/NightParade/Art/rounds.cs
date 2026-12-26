@@ -1084,6 +1084,43 @@ if (args is ["parade", "echo"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "letter"])
+{
+    // Whoever could go up to the hut and does not is found by the runner in the second evening: standing, walking, running away from him, on different roads.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    const string three = "hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+hunt.lantern=bound+wet=gone+nozuchi=gone+ape.name=Hihi"; int count = MantisProject.Island.Isle.Beds.Count();
+    var early = new ProjectGame { Staged = $"at:-420,-235,90:{three}@17.5" }; early.Reset(); early.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) early.StepCommand(default); Ask($"in the first evening it only waits: '{early.Fact("letter")}'", early.Fact("letter") == "waits" && MantisProject.Tale.Letter.Runner(early) == null); early.Hour = 6; for (int i = 0; i < 10; i++) early.StepCommand(default); Ask($"in the morning he has it: '{early.Fact("letter")}'", early.Fact("letter") == "runs");
+    for (int b = 0; b < count; b++) foreach (string how in new[] { "stands", "walks", "runs" })
+    {
+        var bed = MantisProject.Island.Isle.Beds.ElementAt(b).ToArray(); int k = bed.Length / 2; var p = bed[k]; var on = Exact.Unit(Exact.Flat(bed[k + 1] - p)); var w = new ProjectGame { Staged = FormattableString.Invariant($"at:{p.X:0.0},{p.Z:0.0},0:{three}+letter=runs@18") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        if (Exact.Far(p, MantisProject.Island.Isle.Of("hermit").At) < 60) continue; w.Hunter.Place(MantisProject.Ground.On(p), on); int came = -1, took = -1, i = 0; string heard = ""; bool gone = false;
+        for (; i < 60 * 260 && !gone && w.Fact("letter") != "none"; i++)
+        {
+            var he = MantisProject.Tale.Letter.Runner(w); if (he != null && came < 0) came = i; if (w.Voice is { Length: > 0 } v && !heard.Contains(v) && w.VoiceTicks > 0) heard += v + " "; float s = took < 0 && !(he is { Pace: 0 }) && how != "stands" ? 1 : 0;
+            if (s > 0) { int at = Enumerable.Range(0, bed.Length).MinBy(j => Exact.Far(bed[j], w.Hunter.Feet)); var next = bed[Math.Min(bed.Length - 1, at + 1)]; w.Hunter.Yaw = Math.Atan2(-(next.X - w.Hunter.Feet.X), -(next.Z - w.Hunter.Feet.Z)); }
+            w.StepCommand(new(MoveY: s, Held: how == "runs" && s > 0 ? PlayerButtons.Sprint : 0)); if (took < 0 && MantisProject.Tale.Letter.Handles(w).FirstOrDefault() is { } h && h.Id == "letter.take" && Exact.Far(h.At, w.Hunter.Eyes) < h.Reach) { h.Use(w); took = i; } if (took > 0 && MantisProject.Tale.Letter.Runner(w) == null) gone = true;
+        }
+        if (w.Fact("letter") == "none") { Console.WriteLine($"   road {b + 1}, hunter {how}: comes to the hut without it"); continue; }
+        Ask($"road {b + 1}, hunter {how}: begins at {came / 60} s, letter at {took / 60} s, gone at {i / 60} s, from {p:0}; {(b == 0 ? heard : "")}", took > 0 && gone && w.Fact("letter") == "has" && w.Fact("told.last") == "hermit"); for (i = 0; i < 300; i++) w.StepCommand(default); if (MantisProject.Tale.Letter.Runner(w) != null) Ask("he comes twice", false);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
+if (args is ["parade", "wall"])
+{
+    // The last day: four pale places on the wall of the hut, each names a place for what one does not have, and by the hearth one waits for the evening. And the towel of ice is there for whoever gave her water.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact); const string three = "hunt.ape=killed+hunt.satori=settled+hunt.tengu=bound+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.night=none+hunt.bath=none+hunt.roads=none+hunt.seat=none+ape.name=Hihi";
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 20; i++) g.StepCommand(default); return g; }
+    bool Use(ProjectGame g, string id, out string line) { g.Noticed = []; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = g.Noticed!.FirstOrDefault(x => x.Id == id); g.Noticed = null; line = ""; if (h == null) return false; h.Use(g); line = g.Line; g.StepCommand(default); return true; }
+    foreach (string has in new[] { "", "coast.ladle=open,water.towel=mine,dolls.coat=hand," })
+    {
+        var w = At("hermit:tidy@11@" + has + three.Replace("+", ",")); string told = "";
+        for (int i = 0; i < 4; i++) { bool there = Use(w, "hermit.peg" + i, out string line); if (w.Fact("told.last") is { Length: > 0 } last && !told.Contains(last)) told += last + " "; Ask($"peg {i}: {line}", there && line != ""); }
+        Ask($"places it names with '{has}': {told}", told == (has == "" ? "amagaura yunomori dolls " : "")); Ask($"and waits until {w.Hour:0.0}", Use(w, "hermit.wait", out string dark) && w.Hour >= 19 && MantisProject.Tale.Eve.May(w)); Console.WriteLine($"   {dark}");
+    }
+    foreach (string end in new[] { "settled", "bound", "killed" }) { var b = MantisProject.Tale.Evening.Towel(At($"at:-1478,-282,0:{three}+hunt.water={end}@11")) ?? MantisProject.Pass.BathYard.Steams(MantisProject.Pass.BathYard.Frozen); var w = At(FormattableString.Invariant($"at:{b.X:0.0},{b.Z + 1.2f:0.0},0:{three}+hunt.water={end}@11")); bool took = Use(w, "water.towel", out string line); Ask($"towel at {b:0.0} after {end}: {took} {line}", took == (end != "killed")); }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "house"])
 {
     // Before a hut that somebody has mended they stop for the length of a breath, and it costs nothing whoever stands there.
