@@ -103,7 +103,7 @@ internal sealed class Heaven
         scene.Grading = script.Grade; scene.Temporal = Still ? null : new TemporalAntialiasing(Kept(air)) { ShareDepth = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.85f, 1.3f, detail == 0 ? 6 : 10) { HalfResolution = true }; scene.Bloom = new Bloom(1.25f, .32f, .74f, .5f);
         // The eye rests on what lies before it. Only close things throw the rest out of focus, as when one holds a page or looks into a face.
-        // Whoever walks looks at the ground and follows it with his eyes, so it must not run into stripes under his feet. In the air it may.
+        // Whoever walks looks at the ground and follows it with the eyes, so it must not run into stripes before the boots. In the air it may.
         // The shutter is open equally long for every picture. On a slow machine, or in a film of one picture a second, the world would run together.
         if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur((world.Role is Fly ? .32f : .12f) * Math.Clamp(World.Dt / Math.Max(1e-3f, sight.Seconds - _looked), .001f, 1));
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; bool fresh = Still || MathF.Abs(sight.Seconds - _looked) > .5f; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = fresh ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
