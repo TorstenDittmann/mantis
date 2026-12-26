@@ -26,7 +26,7 @@ internal sealed class Lord : Foe
     /// <summary>For the tests.</summary>
     public int Own, Landed, Hits, Turned, Melted, Snuffed, Breaths; public (int Tick, Vector3 At, int Seed)? Broke { get; private set; }
     public Cuts Kind { get; private set; } private int _struck, _number, _bare, _fire = -1, _stuck; private float _bled; private bool _cracked, _wary; private int _shoved; private Vector3 _from, _faced = new(0, 0, 1); private bool _met, _cold;
-    /// <summary>For whoever has fallen three times: the first piece has burst already, and he lies open longer.</summary>
+    /// <summary>For whoever has fallen twice: what had burst stays off him, the first piece at least, and he lies open longer.</summary>
     public bool Patient { get; init; }
 
     public Lord(ProjectGame w, int seed) : base(7) { _w = w; _dice = new SeededRandom(seed, 59); Health = 100; }
@@ -39,7 +39,7 @@ internal sealed class Lord : Foe
     public void Go(Order mood) => (Mood, Ticks, _met) = (mood, 0, false);
     public void Place(Vector3 at, Vector3 ahead, Order mood) { Feet = at; Ahead = Unit(Flat(ahead)); (_from, _faced) = (Feet, Ahead); Go(mood); Stand(); Array.Copy(Body, Before, Body.Length); }
     /// <summary>He begins to fight, wherever he stands.</summary>
-    public void Begins() { if (Patient && Ice == 7) Ice = 5; Beat = 700; Go(Order.Walks); }
+    public void Begins() { if (Patient && Ice == 7) Ice = int.TryParse(_w.Fact("castle.ice"), out int left) ? left : 5; Beat = 700; Go(Order.Walks); }
     private string Fires => _w.Fact("castle.fires");
     /// <summary>A stroke that he has already struck or is about to: where it would hang now.</summary>
     private IceStroke New() => new() { Kind = Kind, Pivot = Feet + new Vector3(0, IceStroke.High(Kind), 0), X = Ahead, Y = IceStroke.Over(Kind, Ahead), Number = ++_number };
@@ -123,7 +123,7 @@ internal sealed class Lord : Foe
         Own++; _bare = Late ? 330 : 60; int piece = (Ice & 2) != 0 ? 2 : (Ice & 1) != 0 ? 1 : Ice & 4; _bled = 0; _w.Stop(5);
         // Each piece cracks at first, and bursts the second time.
         if (piece != 0 && !_cracked) { _cracked = true; _w.Cue("ice-crack", Heart, 1.4f); _w.Quake(Feet, .5f); Health = MathF.Max(20, Health - 3); if (Own == 1) _w.Tell("His own stroke has met him. The ice on him has a crack.", 260); Go(Order.Reels); return; }
-        _cracked = false; Broke = (Age, piece == 4 ? Head : piece == 1 ? Mix(Body[ArmL].A, Body[ArmR].A, .5f) : Heart, _number); Ice &= ~piece; _w.Cue("ice-break", Heart, 1.3f); _w.Quake(Feet, .8f); Health = MathF.Max(1, Health - 6);
+        _cracked = false; Broke = (Age, piece == 4 ? Head : piece == 1 ? Mix(Body[ArmL].A, Body[ArmR].A, .5f) : Heart, _number); Ice &= ~piece; _w.Facts["castle.ice"] = Ice.ToString(); _w.Cue("ice-break", Heart, 1.3f); _w.Quake(Feet, .8f); Health = MathF.Max(1, Health - 6);
         if (piece == 1) _w.Tell("The small door stands open. Now they land one after the other, as he struck them.", 340); Go(Order.Bursts);
     }
 

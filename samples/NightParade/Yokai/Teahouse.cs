@@ -171,7 +171,7 @@ internal sealed class Teahouse : Hunt
         PlayerCommand Walk(Vector3 to, bool run = true) { n.Stuck = Far(n.Was, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Was = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 40 : -40; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .35f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: run ? Sprint : None)); }
         PlayerCommand Use_(string id, Vector3 at) => Far(at, h.Feet) > 1.4f ? Walk(at, false) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
         // Who is careful puts out the light and follows. The others run after it, and it lets them, as far as the door.
-        if (n.Plan < 0) { n.Plan = random.Chance(.35f) ? 0 : 1; n.Pick = random.Value() < .3f + skill * .7f ? 1 : random.Chance(.5f) ? 0 : 2; n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); }
+        if (n.Plan < 0) { n.Plan = random.Chance(.35f) ? 0 : 1; n.Pick = random.Value() < .3f + skill * .7f ? 1 : random.Chance(.5f) ? 0 : 2; n.Wish = w.Wishes(random); }
         PlayerCommand Tap() { n.Wait = 20; return new(Held: HandLamp.Key, Pressed: HandLamp.Key); }
         if (!s.Hostile && s.Mood != SpiritMood.Plead)
         {

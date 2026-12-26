@@ -63,7 +63,7 @@ internal static class SarugamiFight
         PlayerCommand Swing() { if (far > 1.55f) return Drift(it.Feet, low, far > 3); double side = n.Cuts % 2 == 0 ? .5 : -.5; if (h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4) { n.Cuts++; return Look(low, new(MoveX: side, Held: Fire, Pressed: Fire), .25); } return Look(low, default, .25); }
         if (it.Mood == Rite.Kneels)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); if (it.Ticks < 150) return Look(it.Heart, default, .06); if (far > 2.0f) return Drift(it.Feet, low);
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); if (it.Ticks < 150) return Look(it.Heart, default, .06); if (far > 2.0f) return Drift(it.Feet, low);
             return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Answer = random.Value() < skill ? 1 : 0; n.Late = (int)((1 - skill) * 50 * random.Value()); }

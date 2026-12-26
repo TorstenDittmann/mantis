@@ -3,6 +3,9 @@
     "yokai_kappa_far": ["yokai_kappa_far"], "yokai_kappa_middle": ["yokai_kappa_middle"], "yokai_kappa_near": ["yokai_kappa_near"]
   },
   "make": {
+    "../Assets/Hounds/tanuki-near.cast": "hounds/bake.cs",
+    "../Assets/Hounds/tanuki-middle.cast": "hounds/bake.cs",
+    "../Assets/Hounds/tanuki-shade.cast": "hounds/bake.cs",
     "yokai/kappa-near.glb": "yokai/bake.cs",
     "yokai/kappa-middle.glb": "yokai/bake.cs",
     "yokai/kappa-far.glb": "yokai/bake.cs",
