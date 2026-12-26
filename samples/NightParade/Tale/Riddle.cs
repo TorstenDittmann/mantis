@@ -35,8 +35,8 @@ internal static class Leaves
     public static IEnumerable<(string Hunt, string Name, string Picture, string Ending)> Ended(ProjectGame w)
     {
         foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki"), ("satori", "Satori", "satori"), ("sarugami", "Sarugami", "sarugami"), ("tengu", "Tengu", "tengu"), ("lord", "The lord", "lord")])
-            if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
-        foreach (var h in Hunt.All) if (w.Fact("hunt." + h.Id) is ("killed" or "bound" or "settled") and var how && h.Page(how) is { } page) yield return (h.Id, page.Name, page.Picture, how);
+            if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled" && !Quiet.Fell(w, hunt)) yield return (hunt, name, picture, w.Fact("hunt." + hunt));
+        foreach (var h in Hunt.All) if (w.Fact("hunt." + h.Id) is ("killed" or "bound" or "settled") and var how && !Quiet.Fell(w, h.Id) && h.Page(how) is { } page) yield return (h.Id, page.Name, page.Picture, how);
     }
 
     /// <summary>What is written beside the newest picture: one sentence about what one leaves behind, and one about what one takes along.</summary>
