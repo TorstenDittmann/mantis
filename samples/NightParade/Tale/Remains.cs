@@ -151,6 +151,13 @@ internal static class Remains
     /// <summary>For the loading: everything here is made beside the game while one is still on the road.</summary>
     private static bool Ready(float far, params House[] all) { bool late = false; foreach (var h in all) late |= h.Beside(); return !late || far < 60; }
 
+    /// <summary>The cape as it stood there, on its way. Nobody is in it. It goes with the step of the others.</summary>
+    internal static void Goes(ProjectGame w, Canvas canvas, Vector3 feet, Vector3 ahead, float went, float looks)
+    {
+        float step = went / Parade.Pace * 60 / Parade.Beat * MathF.PI; var to = Unit(Flat(canvas.Eye - feet)); var way = looks > .01f ? Unit(Mix(ahead, to, looks * .9f)) : ahead;
+        Stiff.Draw(canvas, Matrix4x4.CreateRotationZ(.045f * MathF.Sin(step)) * Matrix4x4.CreateRotationX(.05f) * Facing(way, feet + new Vector3(0, .42f + .025f * MathF.Abs(MathF.Cos(step)), 0)), moves: true);
+    }
+
     internal static void Draw(ProjectGame w, Canvas canvas)
     {
         string lost = Who(w), cape = w.Fact("left.cape"); if (lost == "") return;

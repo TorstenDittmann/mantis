@@ -15,7 +15,7 @@ using Kind = Parade.Kind;
 /// Two blows never arrive together, and nobody strikes whoever has just been struck. Most of them come twice: the first cut sends them back into the dark, the second takes them apart.
 /// After the second pause the kappa and the abbot step out of the dark, each with one question from its own fight, and when nobody else is left, the ape. Only whom one knows, has not killed and has not settled with. They go back when they have their answer.
 /// Once, when the next blow would throw one down, somebody steps in front who does not want to fight. Nobody says anything about it.
-/// Facts: "round.all" how many there were, "round.part" how far it is, "round.thrown" how often one has fallen, "round.cut" who has been cut once, "round.owed" when somebody has stepped in front.
+/// Facts: "round.all" how many there were, "round.part" how far it is, "round.thrown" how often one has fallen, "round.cut" who has been cut once, "round.owed" when somebody has stepped in front, "round.asks" which large one is there, "round.lost" by which one has been thrown down.
 /// </summary>
 internal static partial class Round
 {
@@ -59,7 +59,7 @@ internal static partial class Round
     internal sealed partial class Ring
     {
         public Part Now; public int All_, Pause, Left, Quietly, Last = -999, Thrown; private int _turn;
-        private const int First = 1200, Second = 1500;
+        private const int First = 1200, Second = 1500, After_ = 600;
         public bool Pauses => Now is Part.Breath or Part.Rest;
         /// <summary>How many may be on their way at once.</summary>
         public int Most => Thrown >= 3 ? 1 : Now switch { Part.One => 1, Part.Two => 2, _ => 3 };
@@ -84,30 +84,34 @@ internal static partial class Round
             }
             if (Now is Part.Large or Part.Last) { Asks(h, busy); return; }
             if (!busy && (Now == Part.One && Fell * 100 >= All_ * 22 || Now == Part.Two && Fell * 100 >= All_ * 58)) { Turns(Now + 1); Pause = Now == Part.Breath ? First : Second; Glow = 1; w.Cue("silk-tightens", h.Eyes, .35f); return; }
+            // Whoever has just answered a large one gets a few breaths before the others come.
+            if (Now == Part.Three && Pause > 0) { Pause--; h.Health = Math.Min(100, h.Health + .028f); return; }
             if (lit || Struck > 0 || h.Act is Act.Down) return;
             if (Left <= 0) { if (busy) { Quietly = Between; return; } if (Quietly-- > 0) return; Left = Math.Min(Most, fight); }
             if (All.Count(s => s.Comes) < Most && Pick(up) is { } one) Call(one);
         }
         /// <summary>The one that has come to ask: the one from the pond, the abbot of the long wind, or the ape.</summary>
         public Foe? Guest; private int _leaves, _stuck, _met, _done, _parry, _empty; private Vector3 _tried;
-        private void Leaves() { w.Ape.Visits = false; if (Guest is { } g && g != w.Ape) w.Foes.Remove(g); Guest = null; (_stuck, _met, _done, _empty) = (0, 0, 0, 0); }
+        private void Leaves() { w.Ape.Visits = false; w.Facts.Remove("round.asks"); if (Guest is { } g && g != w.Ape) w.Foes.Remove(g); Guest = null; (_stuck, _met, _done, _empty) = (0, 0, 0, 0); }
         /// <summary>From where the road is open, and rather from where one looks.</summary>
         private (Vector3 Way, Vector3 From) Road(Hunter h, float most)
         {
             var (way, from, best) = (h.Ahead, h.Feet, -1f); for (int i = 0; i < 16; i++) { var (y, x) = SinCos(i * MathF.Tau / 16); var out_ = new Vector3(x, 0, y); var to = Open(h.Feet, Scale(out_, most)); float good = Far(to, h.Feet) + 1.5f * Dot(out_, Unit(Flat(h.Ahead))) - 6 * Math.Max(0, Dot(out_, _tried)); if (good > best) (best, way, from) = (good, out_, to); } return (way, from);
         }
+        /// <summary>Whoever has twice been thrown down by it has given it an answer too, and it does not ask a third time.</summary>
+        private bool Wants(string hunt) => Comes(w, hunt) && w.Fact("round.lost").Split(',').Count(l => l == hunt) < 2;
         private void Asks(Hunter h, bool busy)
         {
             if (Guest == null)
             {
                 // Before the last one it is quiet once more.
                 if (Now == Part.Last && Pause > 0) { Pause--; h.Health = Math.Min(100, h.Health + .028f); return; }
-                bool came = w.Fact("round.came") != ""; string next = Now == Part.Last ? Comes(w, "ape") ? "ape" : "" : !came && Comes(w, "mill") ? "mill" : Comes(w, "tengu") ? "tengu" : "";
-                if (next == "") { if (Now == Part.Last) Over = true; else { w.Facts.Remove("round.came"); Turns(Part.Three); } return; } if (busy || Struck > 0 || h.Act is Act.Down) return; var (way, from) = Road(h, next == "ape" ? 7.5f : 9); _tried = way;
+                bool came = w.Fact("round.came") != ""; string next = Now == Part.Last ? Wants("ape") ? "ape" : "" : !came && Wants("mill") ? "mill" : Wants("tengu") ? "tengu" : "";
+                if (next == "") { if (Now == Part.Last) Over = true; else { w.Facts.Remove("round.came"); Turns(Part.Three); if (came) Pause = After_; } return; } if (busy || Struck > 0 || h.Act is Act.Down) return; var (way, from) = Road(h, next == "ape" ? 7.5f : 9); _tried = way;
                 if (next == "mill") { var k = new Kappa(w, 6); Guest = k; w.Foes.Add(k); k.Visits(from, h.Feet + Scale(way, 3.4f)); w.Cue("kappa-step", from, 1.2f); }
                 else if (next == "tengu") { var it = new Abbot(w, 47); Guest = it; it.Ask(from, Scale(way, -1)); w.Foes.Add(it); w.Cue("abbot-beat", from, .8f); }
                 else { var ape = w.Ape; Guest = ape; if (!w.Foes.Contains(ape)) w.Foes.Add(ape); ape.Calm(); ape.Place(from, Scale(way, -1), Mood.Stalk); ape.Health = Ape.Last; ape.Visits = true; ape.Cornered(3); }
-                _leaves = 60; return;
+                w.Facts["round.asks"] = next; _leaves = 60; return;
             }
             bool gone = false, asks = true;
             switch (Guest)
@@ -125,7 +129,7 @@ internal static partial class Round
             }
             // Whoever cannot get on behind a tree is gone in the dark, or comes another way.
             _stuck = _stuck >= 9999 ? _stuck : asks ? 0 : _stuck + 1; if (_stuck > 1500) { if (Guest == w.Ape) w.Ape.Go(Mood.Gone); Leaves(); return; }
-            if (!gone) return; bool last = Now == Part.Last, mill = Guest is Kappa; Leaves(); Struck = 90; _tried = default; if (last) Over = true; else if (mill) w.Facts["round.came"] = "mill"; else { w.Facts.Remove("round.came"); Turns(Part.Three); }
+            if (!gone) return; bool last = Now == Part.Last, mill = Guest is Kappa; Leaves(); Struck = 90; _tried = default; if (last) Over = true; else if (mill) w.Facts["round.came"] = "mill"; else { w.Facts.Remove("round.came"); Turns(Part.Three); Pause = After_; }
         }
         /// <summary>The last of the large ones has gone.</summary>
         public bool Over;

@@ -498,6 +498,8 @@ internal sealed partial class Hunter(ProjectGame game)
         // One falls once, however long the beast goes on.
         if (Act == Act.Down) return;
         damage *= game.Rival?.Force ?? 1;
+        // Whoever has fallen twice in the same contract wears a second coat.
+        damage *= game.Lost switch { < 2 => 1, 2 => .75f, _ => .6f };
         Health -= damage; Smite(to, 1); Caught = false; Shake = 2;
         game.Taken += damage;
         game.Cue("hurt", Eyes, 1);

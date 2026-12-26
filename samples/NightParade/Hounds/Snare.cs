@@ -86,7 +86,7 @@ internal sealed class Snare
     }
     private void Turns(Vector3 to, float share) { to = Flat(to); if (Length(to) < .02f) return; to = Unit(to); if (Dot(to, Ahead) < -.9f) to = Right(Ahead); Ahead = Unit(Mix(Ahead, to, share)); }
 
-    private void Pull(ProjectGame w) { _covered = false; _work = 0; _pulls++; Tight = MathF.Min(1, Tight + .155f); Fear = 1; To(Does.Pulls); w.Cue("yelp", Feet, .7f); if (_pulls == 1) w.Tell("It pulls, and the noose becomes smaller.", 190); }
+    private void Pull(ProjectGame w) { _covered = false; _work = 0; _pulls++; Tight = MathF.Min(1, Tight + .155f); Fear = 1; To(Does.Pulls); w.Cue("yelp", Feet, .7f); if (_pulls == 1) w.Tell("It pulls, and the noose gets smaller.", 190); }
     private void Tears(ProjectGame w) { End(w, "torn"); w.Cue("yelp", Feet, 1); w.Cue("flesh", Feet, .5f); w.Tell("It is free. Two of its toes are not.", 260); _to = default; To(Does.Goes); }
 
     /// <summary>Two hands at a knot that is wet and pulled tight. Whoever moves meanwhile has to begin again, and without a hand over its eyes it bites.</summary>
@@ -99,7 +99,7 @@ internal sealed class Snare
     }
     private void Cuts(ProjectGame w)
     {
-        w.Cue("rope", Knot, .9f); w.Cue("blade", Knot, .3f); End(w, "cut"); w.Tell("Quick, and the noose goes along with it.", 220); _to = default; To(Does.Goes);
+        w.Cue("rope", Knot, .9f); w.Cue("blade", Knot, .3f); End(w, "cut"); w.Tell("It runs, and takes the noose along.", 220); _to = default; To(Does.Goes);
     }
 
     /// <summary>Some steps, and one long look. Then it goes the way on which it came, and at the last bend it is gone.</summary>
@@ -123,7 +123,7 @@ internal sealed class Snare
         }
         if (!Astray.Done(w, "snare") || n.Now is Does.Free) yield break; var peg = Peg + new Vector3(0, .30f, 0);
         if (w.Fact("snare") == "") yield return new("snare.down", peg, "Take the snare away", g => { g.Facts["snare"] = "down"; g.Cue("rope", peg, .7f); g.Cue("twig", peg, .6f); g.Tell("Horsehair and hemp, twisted by somebody who does this every evening.", 270); }) { Reach = 2.6f };
-        else if (w.Fact("snare.paid") == "" && Town.Mon(w) >= 4) yield return new("snare.pay", peg, "Tie four mon to the peg", g => { g.Facts["snare.paid"] = "1"; Town.Pay(g, -4); g.Tell("A fox costs more. A rabbit does not.", 200); }) { Reach = 2.6f };
+        else if (w.Fact("snare.paid") == "" && Town.Mon(w) >= 4) yield return new("snare.pay", peg, "Tie four mon to the peg", g => { g.Facts["snare.paid"] = "1"; Town.Pay(g, -4); g.Tell("That is what a rabbit costs. It was a fox.", 200); }) { Reach = 2.6f };
     }
 
     // ---------------------------------------------------------------- for the eye

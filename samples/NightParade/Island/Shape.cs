@@ -11,6 +11,9 @@ internal sealed class Shape
     private readonly List<uint> _corners = [];
     public int Triangles => _corners.Count / 3;
 
+    public int Points => _points.Count;
+    /// <summary>Colour everything from one point on.</summary>
+    public void Dye(int from, Vector3 by) { for (int i = from; i < _points.Count; i++) { var p = _points[i]; _points[i] = new(p.Position, p.Normal, p.Color * new Vector4(by, 1), p.UV); } }
     public uint Point(Vector3 at, Vector3 normal, Vector4 color, Vector2 uv) { _points.Add(new(at, normal, color, uv)); return (uint)_points.Count - 1; }
     public void Face(uint a, uint b, uint c) { _corners.Add(a); _corners.Add(b); _corners.Add(c); }
 

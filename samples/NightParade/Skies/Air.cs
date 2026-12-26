@@ -28,7 +28,7 @@ internal sealed class Air
         };
     }
 
-    private readonly Drift _drift = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps }; private readonly RainSplashes _splashes = new(8, 12) { Size = .014f, Color = new(.92f, .97f, 1), DripRate = 5 };
+    private readonly Drift _drift = new(); private readonly Thaw _thaw = new(); private readonly Hearths _hearths = new(); private readonly RainMap _shelter = new() { Casters = Keeps }; private readonly RainSplashes _splashes = new(8, 12) { Size = .014f, Color = new(.92f, .97f, 1), DripRate = 5 };
     /// <summary>The id of a mesh that nobody sees and that casts no shadow, but under which no snow lies: ground that is warm. Hang it low over it, because the wind carries the flakes sideways.</summary>
     public const string WarmGround = "warm-ground";
     // What somebody carries keeps nothing dry: it would drag a hole through the snow behind them.
@@ -59,6 +59,8 @@ internal sealed class Air
         if (Pass.ColdWater.Still(w) is > 0 and var still) here = Spell.Mix(here, new(.18f, .10f, 0, 0, 0, default) { White = 1 }, still);
         // Over the castle in the ice the winter is at home, and there it does not have to blow.
         if (Pass.Castle.Still(at) is > 0 and var ice) here = Spell.Mix(here, new(.32f, .10f, 0, .05f, 0, new(.14f, -.05f)) { White = 1 }, ice);
+        // The cloud of the mountain comes down to the hut in the afternoon.
+        if (Homes.Own.Rains(w, at) is > 0 and var wet) here = Spell.Mix(here, new(1, .7f, .60f, 0, 0, new(.8f, .3f)) { Wet = 1 }, wet);
         // At the marsh the rain stops, and a deaf man hears it.
         if (Tale.Parting.Falls(w) is > 0 and var falls) here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, falls);
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
@@ -98,7 +100,7 @@ internal sealed class Air
     /// <summary>Called when everything else is in the picture and all lamps are lit.</summary>
     public void Finish(Canvas canvas, ProjectGame w)
     {
-        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell);
+        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell); _thaw.Draw(canvas, w);
         Heaven.Adapt(canvas.Scene, canvas.Eye, canvas.Front, canvas.Lights);
         if (canvas.Scene.Globals is { } all) all["night"] = new(Easing.Smooth((w.Hour < 12 ? 5.5f - w.Hour : w.Hour - 18) / 1.2f), canvas.Scene.Weather?.SnowCover ?? 0, 0, 0);
     }

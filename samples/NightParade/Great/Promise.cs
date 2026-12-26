@@ -87,6 +87,8 @@ internal sealed class Promise : Hunt
     }
     public override void Draw(ProjectGame w, Canvas canvas) { var n = Of(w); if (n.It is { } it) RootsPicture.Crumbs(canvas, w, it); if (n.Earth > 0) RootsPicture.Fill(canvas, float.Lerp(n.EarthBefore, n.Earth, canvas.Blend)); }
     /// <summary>Where her voice comes from.</summary>
+    /// <summary>The names are read by the hunter, and not by anybody in front of him.</summary>
+    internal static bool Reads(string text) => text.StartsWith("“Sen,” you read") || Names.Contains(text);
     public static Vector3? Voice(ProjectGame w, string text) => w.Running is Promise && (text.StartsWith("“Have you") || text.StartsWith("“It is late") || text.StartsWith("“That is not")) && Of(w).It is { Here: true } it ? it.Head : null;
 
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill) => PromisePilot.Guide(w, Of(w), random, skill);

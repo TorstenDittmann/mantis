@@ -1,4 +1,4 @@
-// Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is and the share of path, y a number of its own and the share of moss, z how clear or how wet it is, w 0 beside the water and 1 on dry earth.
+// Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is and the share of path, y a number of its own and the share of moss, z how clear or how wet it is, w 0 beside the water, 1 on dry earth and below 0 where rain stands in it.
 //   0 foot of the great ape, 1 its knuckles, 2 paw of a dog, 3 hoof of a deer, 4 straw sandal, 5 scuffed earth, 6 drops of blood, 7 smeared blood, 8 pool of blood, 9 bare foot, 10 wooden sandal
 float rod(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * t) - mix(ra, rb, t); }
 float egg(vec2 p, vec2 at, vec2 r) { vec2 q = (p - at) / r; float l = length(q); return l < 1e-4 ? -min(r.x, r.y) : l * (l - 1.) / length(q / r); }
@@ -84,7 +84,7 @@ float high(vec2 p, float kind, float own) {
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), p = i.uv, ground = i.position.xz;
-    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., heavy = max(i.color.z - 1., 0.), clear = min(i.color.z, 1.), damp = 1. - i.color.w, det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
+    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., heavy = max(i.color.z - 1., 0.), clear = min(i.color.z, 1.), flood = step(i.color.w, -.01), damp = 1. - max(i.color.w, 0.), det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
     vec3 across = (px * uy.y - py * ux.y) / det, along = (py * ux.x - px * uy.x) / det, up = normalize(i.normal);
     float path = fract(what), moss = fract(mine) * (1. - path); vec3 share = vec3(max(0., 1. - path - moss), moss, path); float e = max(.0010, .5 * max(length(ux), length(uy))), near = smoothstep(.02, .003, e), grain = noise2(p * 300. + own * 50.);
     vec4 here; FLOOR(ground, here);
@@ -100,7 +100,7 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     float h = high(p, kind, own); vec2 slope = vec2(high(p + vec2(e, 0.), kind, own) - h, high(p + vec2(0., e), kind, own) - h) / e;
     // Whoever carries something heavy goes in deeper, and more earth comes up beside it.
-    h *= 1. + 1.3 * heavy; slope *= 1. + 1.3 * heavy;
+    h *= mix(1., .5, flood); slope *= mix(1., .6, flood); h *= 1. + 1.3 * heavy; slope *= 1. + 1.3 * heavy;
     float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : .7, deep = smoothstep(.003 * big, -.011 * big, d), rim = smoothstep(.040 * big, .004 * big, d) * (1. - deep), scuffed = step(4.5, kind) * step(kind, 5.5);
     // The needles went aside with the foot, so the picture is drawn out over the rim and lies on its side there.
     vec2 pushed = ground - (across.xz * slope.x + along.xz * slope.y) * .012 * rim * near; vec4 beside; FLOOR(pushed, beside);
@@ -117,6 +117,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(up - (across * slope.x + along * slope.y) * near - relief * vec3(hx.a - beside.a, 0., hz.a - beside.a));
     s.baseColor = c; s.roughness = mix(mix(.90, mix(.80, .46, max(damp, bare * .45)), deep), .62, on); s.occlusion = mix(mix(.45, 1., beside.a), mix(.55, .85, smoothstep(-.030, -.012, h)), deep);
     s.alpha = clear * max(max(deep, rim), up_ * .9); if (scuffed > .5) s.alpha = clear * smoothstep(.03, -.06, d); s.alpha = max(s.alpha, on * smoothstep(.1, .4, clear));
+    if (flood > .5) {
+        // Shallow and full to the brim: the water lies level, takes the light of the sky and lets the mud through at its edge.
+        float wet = smoothstep(.0035, -.0035, d + (clod - .5) * .010) * clear, lap = smoothstep(.012, -.012, d); vec2 stir = vec2(noise2(p * 34. + own * 9.), noise2(p * 34. + own * 9. + 21.)) - .5;
+        s.baseColor = mix(s.baseColor * mix(1., .70, smoothstep(.030, .0, d)), mix(vec3(.13, .115, .095), vec3(.31, .325, .335), lap), wet); s.metallic = .85 * wet; s.roughness = mix(s.roughness, .07, wet); s.alpha = max(s.alpha, wet); s.normal = normalize(mix(n, up + (across * stir.x + along * stir.y) * .05, wet)); s.occlusion = mix(s.occlusion, 1., wet); return;
+    }
     // Beside the stream the ground water comes up and fills what is deepest.
     float pond = smoothstep(.55, .95, damp) * smoothstep(-.0185, -.0215, h) * clear; s.baseColor = mix(s.baseColor, vec3(.012, .012, .010), pond); s.roughness = mix(s.roughness, .035, pond); s.alpha = max(s.alpha, pond); s.normal = normalize(mix(n, up, pond)); s.occlusion = mix(s.occlusion, 1., pond); s.metallic = 0.;
 }
