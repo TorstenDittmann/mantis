@@ -1002,6 +1002,59 @@ vec4 cloudPicture(vec2 uv) {
         + high.y * (low.x * textureLod(cloudImage, vec2(first.x, second.y), 0.) + high.x * textureLod(cloudImage, second, 0.));
 }
 
+// Clouds as brush strokes, CLOUD_FIELD.z radians wide. A stroke lies on the sky and takes the cloud at its middle, so
+// its edge is the edge of the brush. Rows of strokes go round the sky, each with a whole number of them.
+vec4 cloudStrokes(vec2 uv, vec3 ray, vec3 right, vec3 down) {
+    float up = asin(clamp(ray.y, -1., 1.)), round = atan(ray.z, ray.x), best = -1.;
+    vec2 middle = uv;
+    vec4 tone = vec4(0.);
+    // A narrow brush lies over a wide one and leaves some of it open, so most points need only the first of the two.
+    for (int pass = 1; pass >= 0 && best < 0.; pass--) {
+        float high = CLOUD_FIELD.z * (pass == 0 ? 1.7 : 1.), row = floor(up / high);
+        for (int y = -1; y <= 1; y++) {
+            float line = row + float(y), level = (line + .5) * high;
+            float count = max(floor(6.2831853 * max(cos(level), .02) / (1.9 * high)), 3.), step_ = 6.2831853 / count;
+            float column = floor((round + 3.14159265) / step_);
+            for (int x = -1; x <= 1; x++) {
+                float which = mod(column + float(x), count);
+                vec2 cell = vec2(which, line + 173. * float(pass));
+                float a = hash21(cell + 3.7), b = hash21(cell * 1.7 + 91.3), order = hash21(cell + 517.1);
+                if (order <= best || pass == 1 && a > .62) continue;
+                float az = (which + .5 + .5 * (a - .5)) * step_ - 3.14159265, el = level + .6 * (b - .5) * high;
+                vec3 to = vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az)) - ray;
+                vec3 side = normalize(vec3(-ray.z, 0., ray.x) + vec3(1e-5, 0., 0.));
+                vec2 d = -vec2(dot(to, side), dot(to, cross(side, ray)));
+                float turn = 2.2 * (hash21(cell + 41.) - .5), cs = cos(turn), sn = sin(turn);
+                d = vec2(cs * d.x + sn * d.y, cs * d.y - sn * d.x) / (high * vec2(1.75, .8));
+                // Both ends run out in single bristles, and the sides are a little bent.
+                d.y += .22 * (a - .5) * d.x * d.x * 4.;
+                float end = 1. - .32 * noise2(vec2(d.y * 6. + a * 40., b * 20.));
+                if (abs(d.y) > 1. - .35 * d.x * d.x || abs(d.x) > end) continue;
+                best = order;
+                middle = uv + vec2(dot(to, right) / dot(right, right), dot(to, down) / dot(down, down));
+                tone = vec4(a, b, d);
+            }
+        }
+    }
+    vec4 cloud = cloudPicture(clamp(middle, vec2(0.), vec2(1.)));
+    if (cloud.a < 0.) return cloudPicture(uv);
+    if (best < 0.) return cloud;
+    // The colour differs from stroke to stroke, and single hairs of the brush show in it.
+    float hair = noise2(vec2(tone.w * 7. + tone.x * 50., tone.z * 1.4 + tone.y * 9.)) - .5;
+    float cover = 1. - cloud.a;
+    if (cover < 1e-3) return vec4(0., 0., 0., 1.);
+    // Paint covers what lies behind it or it does not, so the soft rim of a cloud becomes single strokes.
+    float covers = smoothstep(.22, .72, cover);
+    cloud = vec4(cloud.rgb * covers / cover, 1. - covers);
+    // Shade turns blue, light keeps the color of the sun. Between them lies the light of a cloud in full sun.
+    vec3 weigh = vec3(.2126, .7152, .0722);
+    float full = dot(.55 * FOG_LIGHT.x * SUN_LIGHT + 1.2 * AMBIENT.rgb, weigh);
+    float shade = 1. - smoothstep(.25, .85, dot(cloud.rgb, weigh) / max(covers * full, 1e-6));
+    cloud.rgb *= mix(vec3(1.04, 1.01, .97), vec3(.62, .73, 1.0), shade);
+    cloud.rgb *= (1. + .16 * (tone.x - .5) + .12 * hair) * mix(vec3(1.05, 1., .94), vec3(.95, 1., 1.06), tone.y);
+    return cloud;
+}
+
 void main() {
     ivec2 size = textureSize(sceneDepth, 0);
     // A pixel of the smaller image covers four. Its ray passes between them and ends at the depth of the first.
@@ -1069,7 +1122,15 @@ void main() {
         if (span.y > span.x) {
             vec4 cloud = vec4(0., 0., 0., -1.);
             // A pixel that sees through the whole layer can share the smaller picture. Mountains inside a cloud cannot.
-            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) cloud = cloudPicture(gl_FragCoord.xy / vec2(size));
+            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) {
+                vec2 uv = gl_FragCoord.xy / vec2(size);
+                if (CLOUD_FIELD.z > 0.) {
+                    vec4 right = fogMatrices[0] * vec4(ndcAt(gl_FragCoord.xy + vec2(1., 0.), size), d, 1.);
+                    vec4 down = fogMatrices[0] * vec4(ndcAt(gl_FragCoord.xy + vec2(0., 1.), size), d, 1.);
+                    cloud = cloudStrokes(uv, ray, (normalize(right.xyz / right.w - eye) - ray) * float(size.x),
+                        (normalize(down.xyz / down.w - eye) - ray) * float(size.y));
+                } else cloud = cloudPicture(uv);
+            }
             if (cloud.a < 0.) cloud = marchClouds(eye, ray, span, offset);
             scattered += transmittance * cloud.rgb;
             transmittance *= cloud.a;

@@ -16,6 +16,14 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // A wolf: bone, smoke and soot in three areas, a little blue in the smoke.
     if (t < .5 && wild > 5.5 && wild < 6.5) { c = mix(vec3(.50, .455, .385), vec3(.172, .152, .136), smoothstep(.38, .62, i.color.x)); c = mix(c, vec3(.040, .033, .032), smoothstep(.35, .65, i.color.y)); }
+    // A hind: red earth, bone, and a dark line along the back.
+    if (t < .5 && wild > .5 && wild < 1.5) {
+        c = mix(vec3(.58, .49, .38), vec3(.178, .094, .048), smoothstep(.40, .60, i.color.x)); c = mix(c, vec3(.070, .036, .024), smoothstep(.30, .70, i.color.y));
+    }
+    // A serow: bone, smoke and soot.
+    if (t < .5 && wild > 6.5 && wild < 7.5) { c = mix(vec3(.52, .48, .42), vec3(.140, .112, .098), smoothstep(.38, .62, i.color.x)); c = mix(c, vec3(.032, .027, .031), smoothstep(.35, .65, i.color.y)); }
+    // A sow: rust between two shades of soot. Her young are the colour of dry leaves, with stripes.
+    if (t < .5 && wild > 7.5 && wild < 9.5) { bool young = wild > 8.5; c = mix(young ? vec3(.52, .40, .24) : vec3(.42, .345, .27), young ? vec3(.190, .088, .036) : vec3(.120, .064, .038), smoothstep(.38, .62, i.color.x)); c = mix(c, young ? vec3(.075, .036, .022) : vec3(.030, .023, .025), smoothstep(.35, .65, i.color.y)); }
     // A fox has x 5: from white to red, and dark skin around eyes and lips.
     bool fox = cat > 4.5; if (fox) c = mix(mix(vec3(.80, .80, .80), vec3(.36, .150, .046), i.color.x), vec3(.016, .013, .012), i.color.y);
     float rim = clamp(i.color.w, 0., 1.);
@@ -63,7 +71,7 @@ void surface(inout Surface s, SurfaceInput i) {
         // Leather of small round pebbles with a wet film in the grooves.
         vec2 a = i.uv * 1500., f = fract(a) - .5, o = floor(a); float near = 1.; vec2 way = vec2(0.);
         for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = vec2(x, y); vec2 d = k + .7 * (vec2(noise2((o + k) * 17.3), noise2((o + k) * 23.9 + 7.)) - .5) - f; float l = length(d); if (l < near) { near = l; way = d; } }
-        c = mix(vec3(.020, .017, .017), vec3(.006, .005, .005), smoothstep(.25, .6, near)); if (feline && cat < 3.5) c = (cat > 2.5 ? vec3(.15, .060, .048) : vec3(.36, .185, .155)) * mix(1., .7, smoothstep(.25, .6, near)); rough = mix(.50, .34, smoothstep(.3, .6, near));
+        c = mix(vec3(.020, .017, .017), vec3(.006, .005, .005), smoothstep(.25, .6, near)); if (feline && cat < 3.5) c = (cat > 2.5 ? vec3(.15, .060, .048) : vec3(.36, .185, .155)) * mix(1., .7, smoothstep(.25, .6, near)); if (wild > 7.5 && wild < 9.5) c = vec3(.20, .088, .074); rough = mix(.50, .34, smoothstep(.3, .6, near));
         n = normalize(n + vec3(-way.x, -way.y, 0.) * .30 * smoothstep(.1, .5, near));
     }
     s.alpha = 1.; s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = mix(1., mix(.25, 1., rim), i.instance.x * i.instance.y * step(t, .5));
