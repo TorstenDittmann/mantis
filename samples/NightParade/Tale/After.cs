@@ -63,7 +63,7 @@ internal static class After
 
     internal static void Tick(ProjectGame w)
     {
-        if (How(w) == "") return; Weekly(w); var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
+        Heard.Remember(w); if (How(w) == "") return; Weekly(w); var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
         if (n.Hour >= 0 && w.Hour < n.Hour - 1) { w.Facts["after.days"] = (int.TryParse(w.Fact("after.days"), out int days) ? days + 1 : 1).ToString(); if (w.Fact("after.sat") != "") w.Facts["after.gone"] = "1"; } n.Hour = w.Hour; if (w.Fact("after.sat") == "studio") { w.Facts.Remove("after.sat"); Sit(w); }
         if (n.Sits)
         {
@@ -96,7 +96,8 @@ internal static class After
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : Due(w) ? Waits(w, id) : How(w) == "dark" ? Quiet.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
+    internal static string? Says(ProjectGame w, string id) => Own(w, id) ?? (How(w) is "" or "led" ? Echo.Says(w, id) : null);
+    private static string? Own(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : Due(w) ? Waits(w, id) : How(w) == "dark" ? Quiet.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
         "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",

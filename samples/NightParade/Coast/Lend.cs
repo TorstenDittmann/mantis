@@ -23,6 +23,8 @@ internal sealed class Lend : Hunt
     public override Place Where => Isle.Of("amagaura");
     public override Step[] Steps { get; } = [new("signs", Signs), new("fight", Fight), new("after", After)];
     public override bool Ready(ProjectGame w) => w.Fact("ladle.asked") != "" && (w.Fact("rest.ladle") is "fight" or "after" || Near(w, 140));
+    /// <summary>One walks from sign to sign as one likes. Whatever beast is on the road has nothing to do with it.</summary>
+    public override bool LetsGo => false;
     private static bool Near(ProjectGame w, float far) => Far(w.Hunter.Feet, Isle.Of("amagaura").At) < far || Far(w.Hunter.Feet, Isle.Of("umbrellas").At) < far * .6f || Far(w.Hunter.Feet, Isle.Of("temple").At) < far * .7f;
 
     /// <summary>What one game remembers of a step that runs.</summary>
@@ -96,17 +98,24 @@ internal sealed class Lend : Hunt
         yield return For(at == "" ? 40 : 1); if (tries == 0 && at == "") w.Tell("Nobody goes further than the rope.", 200); yield return () => false;
     }
     /// <summary>The last ladle is gone. It stops raining, and their boat comes up beside yours.</summary>
-    internal static void Kneels(ProjectGame w) { var n = Of(w); n.Kneels = 0; Rain(w, false); w.Hush(); w.Cue("wade", Skiff.Of(w).To(new(2, 0, 0)), 1); }
+    internal static void Kneels(ProjectGame w) { var n = Of(w); n.Kneels = 0; Rain(w, false); w.Hush(); w.Cue("boat-rises", Skiff.Of(w).To(new(2.35f, 0, 0)), 1); }
     /// <summary>A boat has gone down. One comes to the end of the pier again, and it is still the same night.</summary>
-    internal static bool Fails(ProjectGame w, string text) { if (Step_(w) == "after") return true; if (Step_(w) != "fight") return false; var n = Of(w); if (n.Fails >= 0 || n.Kneels >= 0) return true; n.Fails = 0; w.Speak(text, 260); w.Cue("splash", w.Hunter.Feet, 1.2f); return true; }
+    internal static bool Fails(ProjectGame w, string text) { if (Step_(w) == "after") return true; if (Step_(w) != "fight") return false; var n = Of(w); if (n.Fails >= 0 || n.Kneels >= 0) return true; n.Fails = 0; w.Speak(text, 260); w.Cue("boat-sinks", w.Hunter.Feet, 1); return true; }
 
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); n.Ticks++; if (n.Bout is { } lamp && Skiff.Of(w).Aboard && !n.Landed) lamp.Hangs(w, Skiff.Of(w)); n.LidWas = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts || n.Fails > 50 ? 1 : -1) / 34f, 0, 1); string step = Step_(w);
         if (step == "signs" && !Near(w, 330)) { w.Rest("signs"); return; }
+        if (n.Fails >= 0 && n.Fails >= 130 && int.TryParse(w.Fact("ladle.tries"), out int lost) && lost % 3 == 0) { Morning(w); return; }
         if (n.Fails >= 0 && ++n.Fails > 130) { w.Tell(w.Fact("ladle.tries") switch { "1" => "They go where the lantern hangs. [look] Move it, and you have a moment to bail.", "2" => "[guard] Pull a ladle out of a hand, and it does not come back.", _ => "Bail when nobody pours. Pull when a ladle is over the rail." }, 330); w.Open("fight"); return; }
         if (n.Kneels >= 0) n.Kneels++; if (step == "fight" && n.Kneels < 0) Lessons(w, n);
         if (n.Kneels == 150) w.Speak("“Good evening,” says the man in the bow. “We are nearly done.”", 330);
+    }
+    /// <summary>Whoever has gone down three times is let go: it gets light, they stand on the pier, and hear what they have not looked at yet.</summary>
+    private static void Morning(ProjectGame w)
+    {
+        w.Open("signs"); Of(w).Lid = Of(w).LidWas = 1; w.Hour = 5;
+        w.Tell(!Has(w, "open") ? "It gets light, and they are gone. On the frame above the temple hang ladles that nobody gives away." : !Has(w, "sixth") ? "It gets light, and they are gone. The umbrella maker has one that nobody has fetched." : !Right_(w) ? "It gets light, and they are gone. You still do not know what they are called." : "It gets light, and they are gone. In the evening they come again.", 420);
     }
     private static void Lessons(ProjectGame w, Now n)
     {
@@ -121,7 +130,7 @@ internal sealed class Lend : Hunt
     public static IEnumerable<Handle> Hands_(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) yield break; string step = w.Fact("hunt.ladle"); var n = Of(w);
-        if (w.Fact("ladle.asked") == "" && w.Running == null && w.Fact("coast.clap") != "" && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4)
+        if (w.Fact("ladle.asked") == "" && w.Running == null && (w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "") && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4)
             yield return new("ladle.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa what knocks", g => { g.Facts["ladle.asked"] = "1"; g.Speak("“It rained that night,” says Isa. “Nobody heard a thing.” She counts sixty mon onto the mat. “Make it stop.”", 480); }) { Reach = 3 };
         if (step == "signs")
         {
@@ -166,7 +175,7 @@ internal sealed class Lend : Hunt
         }
         boat.Cast(w, .05f); int t = 0;
         if (how == "bound") { yield return For(150); w.Speak("Six strokes of ink, side by side. The page is heavy, and it drips.", 330); yield return For(340); }
-        else { yield return () => { if (++t % 40 == 20 && t < 260) w.Cue("splash", boat.To(new(2.4f, 0, .6f * MathF.Sin(t))), .7f); return t > 300; }; w.Speak("It goes down without a sound. The ladles stay on the water for a while, all with their cups up.", 400); yield return For(400); }
+        else { yield return () => ++t > 300; w.Speak("It goes down without a sound. The ladles stay on the water for a while, all with their cups up.", 400); yield return For(400); }
         foreach (var part in Shut(w, () => Dawn(w), 60)) yield return part; Close(w, how == "bound" ? Verdict.Bound : Verdict.Killed, how == "bound" ? "“It is quiet,” says Isa. In your bag something knocks, three times." : "On the beach they burn the mats of the spare seats. Nami does not carve today.");
     }
     private static void Dawn(ProjectGame w) { var n = Of(w); w.Hunter.Lamp.Unhook(); Skiff.Of(w).Lands(w); w.Hour = 6.5f; n.With = false; n.Lights = -1; n.Landed = true; var h = w.Hunter; h.Place(Ground.On(Amagaura.On(1.6f, 0, -35)), Flat(Amagaura.On(5.5f, 0, -27) - Amagaura.On(1.6f, 0, -35))); w.Dog.Place(Ground.On(Amagaura.On(-.2f, 0, -36)), Hounds.Dogs.Heel); }
@@ -252,21 +261,33 @@ internal sealed class Lend : Hunt
         }
     }
     /// <summary>Lights come over the water, one after another.</summary>
-    internal static void Rows(ProjectGame w) { var n = Of(w); if (n.Lights < 0 || !Skiff.Of(w).Aboard) return; n.Lights++; if (n.Lights is > 0 and < 900 && n.Lights % 50 == 0) w.Cue("wade", Skiff.Of(w).To(new(-3, 0, -9 + n.Lights * .008f)), .25f); }
+    internal static void Rows(ProjectGame w) { var n = Of(w); if (n.Lights < 0 || !Skiff.Of(w).Aboard) return; n.Lights++; if (n.Lights is > 0 and < 900 && n.Lights % 40 == 0) w.Cue("oars", Skiff.Of(w).To(new(n.Lights % 80 == 0 ? -4 : 5, 0, -24 + n.Lights * .022f)), 1); }
 
     // ---------------------------------------------------------------- the player who tests it
 
     public override int Wants(ProjectGame w) => 2;
-    /// <summary>A third of them only thrusts, a third only bails, and the rest pulls when a ladle is up and moves the lantern.</summary>
+    private static readonly (string Id, Func<Vector3> Stands)[] Way = [("rail", () => Amagaura.On(-2.0f, 0, Pier.Moored.Z + .4f)), ("nail", () => Amagaura.On(Pier.Ladle.X + .9f, 0, Pier.Ladle.Z)), ("sixth", () => Workshop.On(Sixth.X, 0, Workshop.Front + 1.2f)), ("open", () => Sunken.On(Row.X, 0, Row.Z + 1.9f))];
+    /// <summary>For whoever plays it through: which sign is next and from where one sees it, and at last the end of the pier. Whoever has to write the name first stays where they are.</summary>
+    internal static Vector3? Goal(ProjectGame w) => Step_(w) != "signs" || w.Hunter.Seated ? null : Next(w) is { } next ? next.Stands() : w.Fact("ladle.name") == "" ? null : Bench;
+    /// <summary>Where the pier begins, and whether somebody stands on it: beside it the water soon gets too deep to walk.</summary>
+    internal static Vector3 Shore => Amagaura.On(0, 0, -Pier.Long - 1.5f);
+    internal static Vector3 Boards => Amagaura.On(0, 0, -Pier.Long + 4);
+    internal static bool Out(Vector3 p) => Far(p, Amagaura.On(0, 0, -Pier.Long * .5f)) < Pier.Long * .5f + 1;
+    private static (string Id, Func<Vector3> Stands)? Next(ProjectGame w) { foreach (var c in Way) if (!Has(w, c.Id) || c.Id == "sixth" && w.Fact("ladle.kasa") == "") return c; return null; }
+    /// <summary>A third of them only thrusts, a third only bails, and the rest pulls when a ladle is up and moves the lantern. Whoever went down three times has read by then what helps.</summary>
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
     {
         var n = Of(w); var h = w.Hunter; if (n.Wait > 0) n.Wait--; string step = Step_(w); PlayerCommand Press(PlayerButtons b) { if (n.Wait > 0) return default; n.Wait = 24; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .20) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -.14, .14), LookY = Math.Clamp((pitch - h.Pitch) * share, -.14, .14) }; }
-        if (step == "signs") return Look(Bench, w.Offer?.Id == "ladle.wait" ? Press(Interact) : default); var boat = Skiff.Of(w); if (!boat.Aboard || n.Lid > .5f) return default;
+        if (step == "signs")
+        {
+            if (h.Seated) return default; var sign = Next(w); if (sign == null && w.Fact("ladle.name") == "") return w.LineTicks > 0 ? default : Press(Reload); var stands = sign?.Stands() ?? Bench; string id = sign is { } s ? s.Id == "sixth" && Has(w, "sixth") ? "ladle.kasa" : "ladle." + s.Id : "ladle.wait";
+            if (Hands_(w).FirstOrDefault(x => x.Id == id) is { } at && Far(stands, h.Feet) < .9f) return Look(at.At, w.Offer?.Id == id ? Press(Interact) : default); return Look(stands with { Y = h.Eyes.Y - .2f }, new(MoveY: 1));
+        } var boat = Skiff.Of(w); if (!boat.Aboard || n.Lid > .5f) return default;
         PlayerCommand Use_(string id) => Hands_(w).Concat(Skiff.Handles(w)).FirstOrDefault(x => x.Id == id) is { } on ? Look(on.At, w.Offer?.Id == id ? Press(Interact) : default) : default;
-        if (step == "after") return n.With && boat.Bailing == 0 ? Use_("skiff.bail") : default; if (n.Bout is not { } b) return default;
+        if (!boat.Aboard) return default; if (step == "after") return n.With && boat.Bailing == 0 ? Use_("skiff.bail") : default; if (n.Bout is not { } b) return default;
         if (n.Kneels >= 0) { if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); return n.Kneels < 300 ? default : n.Wish == Verdict.Bound && Right_(w) ? new(Held: Reload) : Press(n.Wish == Verdict.Settled && Right_(w) && w.Fact("ladle.kasa") != "" ? Interact : Fire); }
-        if (boat.Bailing > 0) return default; bool cuts = skill < .33f, bails = skill is >= .33f and < .5f; int side = b.Round < MathF.PI / 2 ? 1 : -1; bool there = b.Comes > 380;
+        if (boat.Bailing > 0) return default; bool told = int.TryParse(w.Fact("ladle.tries"), out int went) && went >= 3, cuts = !told && skill < .33f, bails = !told && skill is >= .33f and < .5f; int side = b.Round < MathF.PI / 2 ? 1 : -1; bool there = b.Comes > 380;
         if (there && b.Peg == side) n.Aside++; else n.Aside = 0; if (!cuts && there && n.Aside > 60 + 260 * (1 - skill)) return Use_("ladle.peg"); if (bails && boat.Full > .06f) return Use_("skiff.bail"); if (!cuts && !there && boat.Full > .30f && b.Moved > 420) return Use_("ladle.peg"); if (!cuts && b.Moved < 330 && boat.Full > .05f) return Use_("skiff.bail"); if (bails) return default;
         if (!h.Hook.Out) return h.Hook.Change == 0 ? Use_("skiff.hook") : default; if (h.Hook.Does != Blade.Hooks.Rests) { n.Stuck = (int)(20 + 70 * (1 - skill) + 40 * random.Value()); return default; } if (n.Stuck > 0) { n.Stuck--; return default; } var k = Knocks.Of(w); var up = k.Up(Blade.Hook.Catches + 2, !cuts).Select(boat.To).OrderBy(p => Far(p, h.Eyes)).FirstOrDefault(); if (up == default) return default;
         if (h.Hook.Out && n.Wait == 0 && random.Value() < (1 - skill) * .05f) { n.Stuck = 50; return default; } var d = Unit(up - h.Eyes); return Look(up, Dot(d, h.Sight) > .995f && n.Wait == 0 ? Press(cuts ? Fire : Aim) : default, .35);

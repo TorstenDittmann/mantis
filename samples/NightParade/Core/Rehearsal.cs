@@ -115,6 +115,8 @@ public sealed partial class ProjectGame
         ("wary:frogs@19", false, [40]),
         ("snare:close@10", false, [20]),
         ("child:close@15", false, [20]),
+        ("grave:close@16", false, [20]),
+        ("grave:dusk@18.2", false, [40]),
         ("paper:before@9", false, [20]),
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),

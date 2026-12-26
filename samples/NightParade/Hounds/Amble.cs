@@ -45,8 +45,10 @@ internal sealed class Amble(ProjectGame game)
         {
             // It shows a thing only while you can see it do so.
             if (game.Tick % 30 != 0 || !Quiet || !Astray.Eager && Dot(Unit(Flat(feet - h.Feet)), h.Ahead) < .5f) return null; string shown = game.Fact("dog.finds");
-            if (_asked >= 0 && game.Tick - _asked < Between && game.Tick >= _asked) { if (!Astray.Eager) return null; }
+            if (_asked >= 0 && game.Tick - _asked < Between && game.Tick >= _asked && !Grave.Taken(game)) { if (!Astray.Eager) return null; }
             if (Astray.Near(game, feet) is { } lead) { (Lead, _what, _room, _since, _came, Act, _asked) = (lead, Ground.On(lead.Way[^1]), lead.Room, 0, false, "point", game.Tick); _begun = Astray.Along(lead, feet).S; Smells = false; game.Cue(lead.Mood == Moods.Danger ? "growl" : "sniff", feet, .7f); return (feet, 0); }
+            // Whoever has taken something from her is not shown anything else.
+            if (Grave.Taken(game)) return null;
             foreach (var (name, x, z, room) in Island.Finds.Spots)
             {
                 var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent || shown.Contains(name)) continue;
@@ -83,7 +85,7 @@ internal sealed class Amble(ProjectGame game)
         if (Act == "point") { if (_since == 70) game.Cue(lead.Mood == Moods.Funny ? "pant" : lead.Mood == Moods.Sad ? "whine" : "growl", feet, .5f); if (_since > 130) (Act, _since) = ("track", 0); return (feet, 0); }
         if (Act == "there")
         {
-            if (Far(h.Feet, _what) > lead.Room + 11) return Stop(); var rest = lead.Mood == Moods.Danger ? h.Feet + Scale(Unit(Flat(h.Feet - _what)), 1.7f) : Astray.Point(lead, all - lead.Room); float to = Far(feet, rest); return (rest, to > (lead.Mood == Moods.Danger ? 1.6f : .4f) ? MathF.Min(4, 1 + to) : 0);
+            if (Far(h.Feet, _what) > lead.Room + 11 || lead.Stays && Grave.Rested(game)) return Stop(); var rest = lead.Mood == Moods.Danger ? h.Feet + Scale(Unit(Flat(h.Feet - _what)), 1.7f) : Astray.Point(lead, all - lead.Room); float to = Far(feet, rest); return (rest, to > (lead.Mood == Moods.Danger ? 1.6f : .4f) ? MathF.Min(4, 1 + to) : 0);
         }
         if (left < lead.Room + .6f || Far(h.Feet, _what) < lead.Room + 1) { (Act, _since) = ("there", 0); return (feet, 0); }
         if (lead.Mood == Moods.Danger && yours > all * .5f) { Act = "behind"; var goal = h.Feet + Scale(Unit(Flat(h.Feet - Astray.Point(lead, yours + 4))), 1.5f) + Scale(Right(h.Ahead), .8f); float to = Far(feet, goal); return (goal, to > 1.1f ? MathF.Min(6.5f, 1 + to * 1.4f) : 0); }

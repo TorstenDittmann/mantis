@@ -12,7 +12,7 @@ float Noise(float x, float y, int s) { int a = (int)MathF.Floor(x), b = (int)Mat
 float Cloud(float x, float y, int s) => Noise(x, y, s) * .55f + Noise(x * 2.1f, y * 2.1f, s + 1) * .3f + Noise(x * 4.3f, y * 4.3f, s + 2) * .15f;
 float Step(float a, float b, float t) { t = Math.Clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 
-Sheet Paint(string name, int wide, int high, Action<Sheet> paint) { var s = new Sheet(wide, high); paint(s); var o = new byte[wide * high * 4]; for (int i = 0; i < wide * high; i++) { float k = Math.Clamp(s.Ink[i], 0, 1), r = Math.Clamp(s.Red[i], 0, 1), under = r * .75f, cover = 1 - (1 - k) * (1 - under), share = cover > .001f ? k / cover : 0; o[i * 4] = (byte)(255 * (share * .075f + (1 - share) * .72f)); o[i * 4 + 1] = (byte)(255 * (share * .06f + (1 - share) * .17f)); o[i * 4 + 2] = (byte)(255 * (share * .055f + (1 - share) * .10f)); o[i * 4 + 3] = (byte)(255 * cover); } 
+Sheet Paint(string name, int wide, int high, Action<Sheet> paint) { if (args.Length > 1 && !args[1..].Contains(name)) return new(1, 1); var s = new Sheet(wide, high); paint(s); var o = new byte[wide * high * 4]; for (int i = 0; i < wide * high; i++) { float k = Math.Clamp(s.Ink[i], 0, 1), r = Math.Clamp(s.Red[i], 0, 1), under = r * .75f, cover = 1 - (1 - k) * (1 - under), share = cover > .001f ? k / cover : 0; o[i * 4] = (byte)(255 * (share * .075f + (1 - share) * .72f)); o[i * 4 + 1] = (byte)(255 * (share * .06f + (1 - share) * .17f)); o[i * 4 + 2] = (byte)(255 * (share * .055f + (1 - share) * .10f)); o[i * 4 + 3] = (byte)(255 * cover); } 
     // Only as much air as the brush needs, so that it stands large on the paper.
     int l = wide, r2 = 0, t = high, b = 0; for (int i = 0; i < wide * high; i++) if (o[i * 4 + 3] > 40) { l = Math.Min(l, i % wide); r2 = Math.Max(r2, i % wide); t = Math.Min(t, i / wide); b = Math.Max(b, i / wide); } l = Math.Max(0, l - 4); t = Math.Max(0, t - 4); int cw = Math.Min(wide, r2 + 5) - l, ch = Math.Min(high, b + 5) - t; var cut = new byte[cw * ch * 4]; for (int y = 0; y < ch; y++) Array.Copy(o, ((t + y) * wide + l) * 4, cut, y * cw * 4, cw * 4);
     File.WriteAllBytes(Path.Combine(args[0], name + ".png"), Png.Write(new(cw, ch, 4, cut))); Console.WriteLine(name); return s; }
@@ -60,6 +60,20 @@ void Ape(Sheet s, float cx, float cy, float turn, float size, int side, int seed
     var t = Turned([(-.34f * side, .06f), (-.62f * side, -.22f)], cx, cy, turn, size); Pull(s, [(t[0].Item1, t[0].Item2, size * .10f), (t[1].Item1, t[1].Item2, size * .07f)], 1.1f, .9f, false, seed + 7);
 }
 
+// What the hands have learnt: somebody lets go from a high rock, with arms like wings, and a lower one waits.
+Paint("hands_leap", 460, 340, s =>
+{
+    // Two rocks. The wind goes through between them in one long dry pull.
+    Wash(s, [(8, 336), (20, 210), (14, 150), (26, 112), (92, 104), (112, 118), (104, 176), (122, 250), (128, 336)], .20f, false, 3); Pull(s, [(10, 332, 4), (20, 212, 7), (14, 150, 5), (28, 110, 7), (94, 102, 8), (114, 120, 5)], 1.0f, .95f, false, 5); Pull(s, [(112, 122, 4), (102, 178, 7), (122, 252, 6), (128, 334, 3)], .8f, .95f, false, 6); Pull(s, [(50, 140, 2), (56, 214, 4), (48, 292, 1)], .5f, .6f, false, 7); Pull(s, [(84, 168, 1), (78, 240, 3), (90, 312, 1)], .5f, .5f, false, 8);
+    Wash(s, [(346, 336), (356, 282), (350, 252), (424, 244), (446, 258), (440, 296), (454, 336)], .20f, false, 13); Pull(s, [(346, 334, 3), (356, 284, 6), (348, 254, 6), (424, 242, 8), (448, 258, 5)], 1.0f, .95f, false, 15); Pull(s, [(446, 258, 4), (438, 296, 6), (454, 334, 3)], .8f, .95f, false, 16); Pull(s, [(390, 270, 1), (396, 306, 3), (388, 332, 1)], .5f, .5f, false, 17);
+    Pull(s, [(128, 70, 1), (190, 24, 4), (272, 28, 6), (350, 92, 5), (394, 196, 1)], .35f, .40f, false, 21); Pull(s, [(150, 96, 1), (204, 62, 2), (262, 62, 3)], .4f, .3f, false, 22);
+    // The straw hat, the back, the arms with wide sleeves, and one leg far ahead of the other.
+    Pull(s, [(262, 98, 9), (264, 106, 7)], 1.1f, .95f, false, 32); Wash(s, [(230, 104), (250, 86), (266, 78), (280, 86), (302, 99), (264, 98)], .9f, false, 30); Pull(s, [(228, 105, 2), (264, 97, 4), (304, 99, 2)], 1.1f, .98f, false, 31); Pull(s, [(260, 112, 11), (246, 142, 13), (232, 166, 10)], 1.15f, .95f, false, 33);
+    Pull(s, [(258, 118, 8), (296, 122, 9), (330, 104, 5), (344, 98, 2)], 1.1f, .95f, false, 34); Pull(s, [(300, 124, 4), (312, 142, 7), (318, 150, 1)], .8f, .7f, false, 35); Pull(s, [(252, 116, 8), (214, 104, 9), (184, 80, 5), (172, 68, 2)], 1.1f, .95f, false, 36); Pull(s, [(212, 108, 4), (200, 126, 7), (192, 136, 1)], .8f, .7f, false, 37);
+    Pull(s, [(236, 166, 9), (272, 182, 9), (300, 204, 5), (314, 204, 3)], 1.1f, .95f, false, 38); Pull(s, [(230, 164, 9), (206, 190, 8), (168, 196, 5), (158, 188, 2)], 1.1f, .95f, false, 39); Pull(s, [(240, 146, 3), (196, 158, 3), (140, 152, 1.2f)], 1.2f, .95f, false, 40);
+    // The strip of cloth on the lower rock shows where the wind goes.
+    Pull(s, [(402, 246, 2.4f), (404, 196, 2)], 2, .95f, false, 51); Pull(s, [(404, 198, 3), (424, 192, 6), (440, 200, 4), (456, 194, 1)], 1.1f, .95f, true, 52); Spray(s, 262, 140, 84, 7, 61);
+});
 Paint("find_steps", 420, 300, s => { Webbed(s, 122, 188, -.14f, 92, 11); Webbed(s, 296, 128, .10f, 86, 31); Spray(s, 210, 160, 120, 9, 5); });
 Paint("find_gift", 440, 300, s =>
 {

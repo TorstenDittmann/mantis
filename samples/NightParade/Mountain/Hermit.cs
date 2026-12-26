@@ -58,6 +58,9 @@ internal static class Hermit
         Do("tea", Drunk + new Vector3(0, .06f, 0), "Drink the tea", 2.4f, g => g.Fact("hermit.tea") == "", (g, p) => { g.Facts["hermit.tea"] = "1"; g.Facts["hermit.drank"] = "1"; g.Cue("gulp", p, .5f); g.Cue("cup", p, .4f); g.Tell("Cold and bitter. There was no dust on it.", 300); });
         Do("second", Second + new Vector3(0, .06f, 0), "Drink the tea", 2.4f, g => g.Fact("hermit.tidy") != "" && g.Fact("hermit.second") == "", (g, p) => { g.Facts["hermit.second"] = "1"; g.Cue("gulp", p, .5f); g.Cue("cup", p, .4f); g.Tell("It is warm.", 240); });
         Do("ash", Fire + new Vector3(0, -.06f, .12f), "Draw a finger through the ash", 2.4f, g => g.Fact("hermit.ash") == "", (g, p) => { g.Facts["hermit.ash"] = "1"; g.Cue("rub", p, .4f); if (g.Fact("hermit.combed") == "") { g.Facts["hermit.combed"] = "1"; g.Tell("Somebody has combed it today.", 280); } });
+        // Four things that somebody needs who goes along in the last night, and only their places on the wall. Whoever looks knows where such a thing can be found.
+        for (int i = 0; i < Tale.Eve.Pegs.Length; i++) { int k = i; Do("peg" + k, new(Hangs[k], Nail - .22f, -Z + .06f), "Look at the pale place on the wall", 2.1f, g => g.Fact("hermit.peg" + k) == "", (g, p) => { g.Cue("rub", p, .3f); Tale.Eve.Looks(g, k); }); }
+        Do("wait", Fire + new Vector3(.55f, .02f, .55f), "Sit down until it is dark", 2.1f, Tale.Eve.Waits, (g, p) => { g.Cue("cloth", p, .6f); g.Hour = 19.1f; g.Tell("At some time the dog comes in.", 280); });
         Do("rope", Leash + new Vector3(0, -.25f, 0), "Touch the rope", 1.7f, g => g.Fact("hermit.rope") == "", (g, p) => { g.Facts["hermit.rope"] = "1"; g.Cue("rub", p, .5f); g.Tell("Tied twice.", 240); });
     }
     /// <summary>When the last stroke was cut, to see it come. Not kept: afterwards it is simply there.</summary>

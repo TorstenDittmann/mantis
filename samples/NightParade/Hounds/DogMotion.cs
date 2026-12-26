@@ -182,8 +182,8 @@ internal sealed class DogMotion(int seed = 0)
         duty = Min(duty, .44f / stride); float beat = pace / 60 / stride; _phase = (_phase + beat) % 1;
         // In a gallop the body rocks around its middle: up in front while the hind legs push, and the back folds in the air.
         float one = Sin(Tau * _phase), two = Sin(Tau * 2 * _phase), rock = Cos(Tau * (_phase - .10f));
-        want.Heart += _go * (trot * (.014f * two - .012f) + walk * .005f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
-        want.Neck -= _go * (nose ? 0 : .20f * trot + .55f * run) + run * _go * .10f * rock; want.Nose += _go * (nose ? 0 : .04f * two * walk + .02f * two * trot); want.Ears += _go * run * .65f; want.Tail -= run * _go * .30f + trot * _go * .06f; want.Pant += _go * (nose ? 0 : trot * .35f + run * .8f);
+        want.Heart += _go * (trot * (.014f * two - .012f) + walk * .008f * two + run * (.030f * one - .030f)); want.Rise += _go * (run * .15f * rock + trot * .02f * two); want.Loin += _go * run * -.27f * Cos(Tau * (_phase - .02f)); want.Rump += _go * run * -.30f * Cos(Tau * (_phase + .06f));
+        want.Neck += _go * walk * (nose ? .015f : .045f) * Sin(Tau * 2 * _phase + .9f); want.Rise += _go * walk * .022f * Sin(Tau * 2 * _phase + 1.7f); want.Neck -= _go * (nose ? 0 : .20f * trot + .55f * run) + run * _go * .10f * rock; want.Nose += _go * (nose ? 0 : .04f * two * walk + .02f * two * trot); want.Ears += _go * run * .65f; want.Tail -= run * _go * .30f + trot * _go * .06f; want.Pant += _go * (nose ? 0 : trot * .35f + run * .8f);
         // Weight: it leans into a start, sits back into a stop and lies into a turn.
         want.Lean += _pull * .0035f; want.Heart -= Abs(_pull) * .0022f; want.Rise -= _pull * .008f;
 
@@ -265,7 +265,7 @@ internal sealed class DogMotion(int seed = 0)
         var nose = Way(headYaw, p.Nose + SnoutUp); if (p.Neck < .1f) { var tip = nape + nose * Vector3.Distance(Nape, Snout) * HeadSize; float least = Local(floor(World(tip))).Y + .028f; if (tip.Y < least) { float lift = least - tip.Y; nape.Y += lift * .5f; nose = Vector3.Normalize(nose + new Vector3(0, lift * 2.4f, 0)); Set(Neck, Frame(withers, nape, Right(neckYaw)), 1, Vector3.Distance(withers, nape) / NeckLong); } }
         var face = Quaternion.CreateFromAxisAngle(nose, p.Tilt + p.Spin * .75f * Sin(wring + .9f)); var skull = Frame(nape, nape + nose, Vector3.Transform(Right(headYaw), face)); Put(Skull, skull.At, skull.Turn, new(HeadSize));
         var bind = Bind[Skull]; var turn = Quaternion.Normalize(skull.Turn * Quaternion.Conjugate(bind.Turn)); Vector3 On(Vector3 at) => nape + Vector3.Transform(at - bind.At, turn) * HeadSize; var big = new Vector3(HeadSize);
-        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, -p.Jaw); var jaw = Quaternion.Normalize(open * turn); var hinge = On(Hinge);
+        var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, .060f * (1 - Smooth(0, .12f, p.Jaw)) - p.Jaw); var jaw = Quaternion.Normalize(open * turn); var hinge = On(Hinge);
         Put(Jaw, hinge, Quaternion.Normalize(jaw * Bind[Jaw].Turn), big);
         // The tongue hangs out over the teeth when it pants.
         float lolls = Smooth(.12f, .30f, p.Jaw) * Smooth(.25f, .7f, p.Pant); Put(Tongue, hinge + Vector3.Transform(Bind[Tongue].At - Hinge + new Vector3(.003f * lolls, .003f * lolls, -.004f * lolls), jaw) * HeadSize, Quaternion.Normalize(jaw * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lolls * (.75f + .08f * breath))), new Vector3(1, 1, 1 + .22f * lolls) * HeadSize);
@@ -285,7 +285,7 @@ internal sealed class DogMotion(int seed = 0)
         }
 
         // ---- The tail: a curl over the back whose pieces follow each other
-        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * -.30f : .60f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
+        float tailUp = p.Tail < 0 ? float.Lerp(-1.05f, -1.75f, -p.Tail) : float.Lerp(-1.05f, .95f, Smooth(0, .9f, p.Tail)), curlUp = p.Tail < 0 ? p.Tail * -.30f : .74f * p.Tail * p.Tail + .06f, tailYaw = rumpYaw + curl * -.35f, at_ = 0; var at = root;
         for (int k = 0; k < TailCount; k++)
         {
             float goal = p.Wag * .34f * Sin(_wag - k * .40f) + curl * -.30f - _turn * .035f + p.Tail * .10f; _tailSpeed[k] += ((goal - _tail[k]) * (380 - k * 28) - _tailSpeed[k] * 17) / 60; _tail[k] += _tailSpeed[k] / 60; at_ += _tail[k] * (k == 0 ? 1.6f : .55f);

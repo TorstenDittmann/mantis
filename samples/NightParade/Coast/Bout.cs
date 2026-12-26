@@ -25,7 +25,7 @@ internal sealed class Bout
     private readonly bool _splits; private bool _open; private readonly float _mercy; internal int Watch { get; private set; } private int _ticks, _moved = -9999, _goal = -1, _rows, _since, _first; public int Since => _ticks; internal int Moved => _ticks - _moved;
     /// <param name="splits">Whoever has written the wrong name does not know what the lantern does to them, and they come from both sides until the first ladle is gone.</param>
     /// <param name="tries">How often the boat has gone down. Each time they pour a little less.</param>
-    public Bout(bool splits, int tries) { (_splits, _mercy) = (splits, MathF.Max(.62f, 1 - .13f * tries)); for (int i = 0; i < Arms.Length; i++) Arms[i] = new() { Side = splits && i % 2 == 1 ? -1 : 1 }; Wave(60); }
+    public Bout(bool splits, int tries) { (_splits, _mercy) = (splits, MathF.Max(.42f, 1 - .13f * tries)); for (int i = 0; i < Arms.Length; i++) Arms[i] = new() { Side = splits && i % 2 == 1 ? -1 : 1 }; Wave(60); }
     /// <summary>After each ladle they sink, and for a breath nothing knocks. Then come the bare hands, one after another, and last the one that has a ladle. If nobody takes it from him, others bring theirs too.</summary>
     private void Wave(int quiet)
     {
@@ -58,8 +58,8 @@ internal sealed class Bout
             if (_ticks < a.Back) continue; var where = Hull(i, boat);
             // Before the rain one hears each of them come: once on the wood, on the side where the hand will be.
             if (!a.Told) { a.Told = true; if (!Rains && !a.Hers) { w.Cue("hull-knock", where(new(a.Side * .8f, .3f, Along(i))), .8f); boat.Pushed(new(-a.Side * .020f, .008f, 0), new(a.Side * .8f, .3f, Along(i))); } }
-            float s = Seat(i).Side, loud = Rains ? .35f : 1; if (at == 6) w.Cue("splash", where(new(s * 1.2f, .1f, Along(i))), .30f * loud);
-            if (at != 52) continue; w.Cue("splash", where(new(s * .4f, .3f, Along(i))), .55f * loud); float much = (a.Ladle ? .042f : .014f) * _mercy * (Watch > 0 ? .5f : 1); if (a.Hers) Hers += much * 1.6f; else boat.Pour(much);
+            float s = Seat(i).Side, loud = Rains ? .35f : 1; if (at == 6) w.Cue("ladle-dips", where(new(s * 1.2f, .1f, Along(i))), (a.Ladle ? 1 : .5f) * loud);
+            if (at != 52) continue; w.Cue(a.Ladle ? "ladle-pours" : "hands-pour", where(new(s * .4f, .3f, Along(i))), loud); float much = (a.Ladle ? .042f : .014f) * _mercy * (Watch > 0 ? .5f : 1); if (a.Hers) Hers += much * 1.6f; else boat.Pour(much);
         }
         // Whoever fights for a while without a ladle in his hands gets no new one. Nobody carves at night.
         if (Rains) Child(w, boat, sees);
@@ -68,15 +68,15 @@ internal sealed class Bout
     /// <summary>Nami looks for her father and rows round you, from one side to the other.</summary>
     private void Child(ProjectGame w, Skiff boat, bool sees)
     {
-        Comes++; if (Comes == 1) { Round = RoundWas = Peg > 0 ? MathF.PI : 0; _goal = Peg > 0 ? -1 : 1; _rows = 0; } if (Comes == 200) w.Speak("“Father?” calls Nami. She has rowed after you.", 280); if (Comes < 420) return;
-        if (++_rows > 26 * 60) { _rows = 0; _goal = -_goal; } float to = _goal > 0 ? 0 : MathF.PI; Round += Math.Clamp(to - Round, -1 / 420f * MathF.PI, 1 / 420f * MathF.PI); if (_rows == 26 * 60 - 120) w.Cue("wade", Hull(boat, 1)(new(0, .3f, 0)), .8f);
+        Comes++; if (Comes == 1) { Round = RoundWas = Peg > 0 ? MathF.PI : 0; _goal = Peg > 0 ? -1 : 1; _rows = 0; } if (Comes == 200) w.Speak("“Father?” calls Nami. She has rowed after you.", 280); if (Comes < 420) { if (Comes % 100 == 30) w.Cue("oars", Hull(boat, 1)(new(0, .3f, 0)), 1); return; }
+        if (++_rows > 26 * 60) { _rows = 0; _goal = -_goal; } float to = _goal > 0 ? 0 : MathF.PI; Round += Math.Clamp(to - Round, -1 / 420f * MathF.PI, 1 / 420f * MathF.PI); if (MathF.Abs(to - Round) > .02f && _rows % 100 == 40) w.Cue("oars", Hull(boat, 1)(new(0, .3f, 0)), 1);
         Hers = MathF.Max(0, Hers - (sees ? 0 : .00055f)); if (sees && Hers > .30f && w.VoiceTicks == 0) w.Speak("“They are at my boat!” calls Nami.", 200); if (Hers >= 1) Lend.Fails(w, "“Nami!” shouts somebody on the pier, and it is not quiet there any more.");
     }
 
     /// <summary>What the hook has done. True if it met one of them.</summary>
     internal bool Met(ProjectGame w, Skiff boat, int i, bool pulls)
     {
-        ref var a = ref Arms[i]; if (pulls && !a.Ladle) return false; a.Told = false; w.Cue("splash", boat.To(new(a.Side * 1.2f, .1f, Along(i))), .6f);
+        ref var a = ref Arms[i]; if (pulls && !a.Ladle) return false; a.Told = false; w.Cue(pulls ? "ladle-wrested" : "hand-slips", boat.To(new(a.Side * 1.2f, .1f, Along(i))), 1);
         if (!pulls) { a.Back = Knocks.Even(i, _ticks + Thrown); return true; }
         // What is in a ladle comes with it, over your feet.
         Taken++; boat.Pour(.012f); if (Rains && Left <= 0) { End(w); return true; }

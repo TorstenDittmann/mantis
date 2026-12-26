@@ -82,7 +82,7 @@ internal static class Own
         var me = Local(w.Hunter.Feet); bool inside = MathF.Abs(me.X) < X && MathF.Abs(me.Z) < Z, night = w.Hour is > 20.3f or < 4;
         if (n.Comes < 0)
         {
-            if (!inside || !night || Door(w) < OwnDoor.Steps || n.Slept >= 0 || w.Rival != null || w.Running != null || w.Tick % 60 != 0 || w.Fact("own.step") != "" || w.Fact("own.came") == Days(w).ToString() || OwnAlcove.Next(w) is not { } next) return;
+            if (!inside || !night || Tale.Eve.Cut(w) && w.Fact("parade.end") == "" || Door(w) < OwnDoor.Steps || n.Slept >= 0 || w.Rival != null || w.Running != null || w.Tick % 60 != 0 || w.Fact("own.step") != "" || w.Fact("own.came") == Days(w).ToString() || OwnAlcove.Next(w) is not { } next) return;
             (n.Comes, n.Who) = (-180, next); w.Facts["own.came"] = Days(w).ToString(); n.Comes = 0; return;
         }
         int t = ++n.Comes; var at = On(OwnDoor.Stands(t)); if (t < OwnDoor.Comes && t % 26 == 6 || t > OwnDoor.Rises + 30 && t < OwnDoor.Goes - 60 && t % 26 == 6) w.Cue(n.Who is "ape" or "lord" ? "foot-board" : "foot-small", at, .45f); if (t == OwnDoor.Comes + 20) w.Cue("sniff", On(new(1.0f, F, 1.0f)), .4f);
@@ -170,7 +170,8 @@ internal static class Own
         if (wood < 3 && w.Fact("own.log") == "" && w.Tick - n.Split > 50) yield return new("own.log", block, "Set a log on the block", g => { g.Facts["own.log"] = "1"; g.Cue("block", block, .5f); g.Once("One blow of the sword for each", 200); }) { Reach = 2.4f };
         if (wood == 3 && w.Fact("own.wood") != "in" && w.Tick - n.Split > 50) yield return new("own.wood", block with { Y = block.Y - .35f }, "Take the wood", g => { g.Facts["own.wood"] = "in"; g.Cue("wood", block, .7f); }) { Reach = 2.6f };
         if (w.Fact("own.wood") == "in" && !Burns(w)) { var on = On(Fire); yield return new("own.fire", on, hearth switch { "" => "Lay the wood", "spark" => "Blow into it", _ => "Strike the flint" }, g => Lights(g, on)) { Reach = 2.5f }; }
-        if (Burns(w) && w.Running == null && w.Rival == null) yield return new("own.sleep", On(Bed), w.Hour is > 17.5f or < 5 ? "Sleep" : "Sleep until the evening", g => Of(g).Slept = 0) { Reach = 2.3f };
+        // In the night in which the sixtieth stroke is cut nobody goes to bed here. They would come past, and one would sleep through it.
+        if (Burns(w) && w.Running == null && w.Rival == null && !(Tale.Eve.Cut(w) && w.Fact("parade.end") == "" && w.Hour is (> 17.5f or < 5))) yield return new("own.sleep", On(Bed), w.Hour is > 17.5f or < 5 ? "Sleep" : "Sleep until the evening", g => Of(g).Slept = 0) { Reach = 2.3f };
         // The door.
         int door = Door(w), garden = Garden(w); if (door < OwnDoor.Steps && w.Fact("own.torn") != "")
         {
