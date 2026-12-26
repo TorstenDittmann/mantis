@@ -63,7 +63,7 @@ internal static class Front
     {
         var n = Parade.Of(w); if (n.Row != 5) { Parade.Forget(w); n = Parade.Of(w); n.Row = 5; n.Lid = n.LidBefore = 1; n.Ticks = 90; } var h = w.Hunter; h.Lamp.Lit = false; w.Hour = 3.7f; w.Facts["parade.rope"] = "off"; w.Facts.Remove("parade.dog"); if (w.Fact("after.cut") == "") w.Facts.Remove("parade.end"); else if (!Handed.TryGetValue(w, out _)) { w.Facts["after.cut"] = "2"; Leads(w); }
         var l = new Lead(); All.AddOrUpdate(n, l); var lane = Roads.Value.Home; float s = lane.Find(h.Feet); l.His = s + 21; l.Close = Gap; for (float at = 0; at <= l.His; at += Crumb) l.Track.Add(lane.On(at)); l.Gone = l.Walked - Gap;
-        n.All = [.. Reading.Members()]; int k = 0; foreach (var a in n.All[..^1]) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = l.At(l.Gone - a.Back_, a.Side_); a.Ahead = lane.Way(l.His); }
+        n.All = [.. Reading.Members(w)]; int k = 0; foreach (var a in n.All[..^1]) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = l.At(l.Gone - a.Back_, a.Side_); a.Ahead = lane.Way(l.His); }
         l.One.Feet = l.One.Before = lane.On(l.His); l.One.Ahead = lane.Way(l.His); n.Lift = 0;
         if (Handed.TryGetValue(w, out var back))
         {
@@ -90,7 +90,7 @@ internal static class Front
     /// <summary>On a seventh evening: all of them are behind you as soon as you have the light in your hand.</summary>
     internal static void Leads(ProjectGame w)
     {
-        var h = w.Hunter; var all = Reading.Members().ToArray()[..^1]; int k = 0; foreach (var a in all) { a.Feet = a.Before = Ground.On(h.Feet - Scale(h.Ahead, 4 + k / 2 * 1.05f) + Scale(Right(h.Ahead), k % 2 == 0 ? -.8f : .8f)); a.Ahead = h.Ahead; k++; }
+        var h = w.Hunter; var all = Reading.Members(w).ToArray()[..^1]; int k = 0; foreach (var a in all) { a.Feet = a.Before = Ground.On(h.Feet - Scale(h.Ahead, 4 + k / 2 * 1.05f) + Scale(Right(h.Ahead), k % 2 == 0 ? -.8f : .8f)); a.Ahead = h.Ahead; k++; }
         if (w.Fact("lamp.lost") != "") h.Lamp.Find(); Handed.AddOrUpdate(w, new(all, Dawns * .2f));
     }
 

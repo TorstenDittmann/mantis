@@ -188,7 +188,9 @@ internal sealed class PaperEyes : Hunt
             }
             if (Named(w, n)) yield return Name_(); yield break;
         }
-        if (runs || Over(w)) if (p.Z < 1.2f) yield return new("let.sit", On(Mine + new Vector3(0, .05f, 0)), "Sit down at the board", g => { var m = g.Hunter; m.Feet = m.FeetBefore = On(Mine + new Vector3(0, 0, .02f)); (m.Seated, m.Low) = (true, .80f); m.Pitch = -.62f; var way = On(0, 0, -1) - On(0, 0, 0); m.Yaw = Math.Atan2(-way.X, -way.Z); g.Cue("cloth", m.Feet, .6f); }) { Reach = 2.3f };
+        // Whoever has pasted or cut one door has given another answer. Nobody lays stones with them any more.
+        if (runs && !Whole(w) && p.Z < 1.2f && Far(p, Mine) < 1.6f) w.Once("The stones lie as they lay. Nobody plays with somebody who does that to a door.", 260);
+        if (runs && Whole(w) || Over(w)) if (p.Z < 1.2f) yield return new("let.sit", On(Mine + new Vector3(0, .05f, 0)), "Sit down at the board", g => { var m = g.Hunter; m.Feet = m.FeetBefore = On(Mine + new Vector3(0, 0, .02f)); (m.Seated, m.Low) = (true, .80f); m.Pitch = -.62f; var way = On(0, 0, -1) - On(0, 0, 0); m.Yaw = Math.Atan2(-way.X, -way.Z); g.Cue("cloth", m.Feet, .6f); }) { Reach = 2.3f };
         yield return new("let.cups", On(Cups), "Look at the cups", g => { g.Facts["let.sign.cups"] = "1"; g.Tell("One was drunk. The other was poured, and dried up like that.", 260); }) { Reach = 2.5f };
         yield return new("let.other", On(His + new Vector3(0, .05f, 0)), "Look at the cushion", g => { g.Facts["let.sign.seat"] = "1"; g.Tell("Both are worn. There is dust on the one, and none on the other.", 280); }) { Reach = 2.4f };
         yield return new("let.tally", On(Strokes), "Count the strokes", g => { g.Facts["let.sign.tally"] = "1"; g.Tell("Forty-five on the right, forty-six on the left. The last one is cut deeper than all the others.", 300); }) { Reach = 2.0f };
@@ -243,7 +245,7 @@ internal sealed class PaperEyes : Hunt
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Walk(Vector3 at) { var to = On(at); n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 34 : -34; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? .8 : 0)); }
         PlayerCommand Do(string id, Vector3 at) => Look(On(at), w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
-        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .62f ? 0 : v < .81f ? 1 : 2; if (n.Mood == Eyes_.Dark) return default;
+        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .62f ? 0 : v < .81f ? 1 : 2; if (n.Plan == 0 && !Whole(w)) n.Plan = Doors(w).Contains('p') ? 2 : 1; if (n.Mood == Eyes_.Dark) return default;
         if (n.Mood == Eyes_.Offended && w.Hour is > 17 or < 5 && n.Mood == Eyes_.Offended) { w.Hour = 6; return default; }
         if (!Within(p)) { if (p.Z > 5.2f || MathF.Abs(p.X + 1.3f) > .5f) return Walk(new(-1.3f, 0, 4.6f)); return Slid(w) ? Walk(new(-1.3f, 0, 2.7f)) : Do("let.door", Leaf_); }
         if (!Burns(w)) return Far(p, Lamp) > 1.5f ? Walk(p.Z > 2.3f ? new(-1.0f, 0, 2.0f) : Lamp + new Vector3(.1f, 0, 1.2f)) : Do("let.lamp", Lamp + new Vector3(0, .35f, 0));

@@ -28,6 +28,8 @@ internal static class Breath
     public static bool Spent(ProjectGame w) => Of(w).Spent > 0;
     /// <summary>You breathe out now.</summary>
     public static void Out(ProjectGame w, float much) { var n = Of(w); n.Waits = 200; n.Held = 0; n.Count++; var h = w.Hunter; n.Clouds.Add(new(h.Eyes - new Vector3(0, .10f, 0) + Scale(h.Sight, .22f), h.Sight, w.Tick, much)); }
+    /// <summary>Other people breathe out too, and theirs hangs there as white.</summary>
+    public static void Others(ProjectGame w, Vector3 at, Vector3 way, float much) => Of(w).Clouds.Insert(0, new(at, way, w.Tick, much));
     /// <summary>The middle of the last cloud, if it still stands in the air.</summary>
     public static Vector3? Last(ProjectGame w) => Of(w).Clouds is { Count: > 0 } all ? Middle(all[^1], 40) : null;
     /// <summary>How often you have breathed out here, and how large the last cloud was.</summary>

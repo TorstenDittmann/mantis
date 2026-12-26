@@ -125,6 +125,13 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
 #ifdef MATERIAL_COTTON
     vec3 t = weave(uv, 800., 1.);
+    if (panel > 4.5) {
+        // The collar below the collar: soft cloth laid double, pulled into long folds, and in the shade of what lies over it.
+        float run = uv.x * 34. + fract(uv.y) * 46. + 1.6 * noise2(uv * vec2(17., 40.)), fold = sin(run) + .5 * sin(run * 2.3 + 1.);
+        slope += vec2(cos(run) + .6 * cos(run * 2.3 + 1.), .5 * cos(run)) * .30;
+        c = (c * 1.5 + .035) * vec3(.80, .70, .56) * (.78 + .18 * fold);
+        open *= .80;
+    }
     slope += t.yz * .22 * near;
     c *= .90 + .20 * mid;
     c = mix(c, vec3(.19, .135, .085), .75 * smoothstep(.55, .95, low + .7 * (big - .4)));
