@@ -45,7 +45,7 @@
       }
     },
     "island_leaf": {
-      "source": "island/leaf.glsl",
+      "source": "island/leaf.generated.glsl",
       "vertex": "island/sway.glsl",
       "parameters": {
         "bend": [

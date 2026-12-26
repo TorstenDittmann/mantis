@@ -1,4 +1,5 @@
 //+ lib.glsl
+//+ snow.glsl
 // The land beyond the close one.
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); distant(s, i.color.rgb, p, n, 1., SIDES(rock, p, n, 19.), texture(rock, p.xz / 83.).rgb);
@@ -8,4 +9,5 @@ void surface(inout Surface s, SurfaceInput i) {
     // Water runs off a slope, and from here the grass hides what stands between it.
     s.puddles *= .1 * smoothstep(.975, .997, normalize(i.normal).y);
     s.wet *= .3;
+    snowed(s, p, n, raised, .12);
 }

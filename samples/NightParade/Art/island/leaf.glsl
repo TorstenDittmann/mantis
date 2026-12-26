@@ -1,3 +1,4 @@
+//+ snow.glsl
 // Everything on the sheet of leaves. The vertex color says how open a place is to the sky. The metal of the picture is how thin the leaf is.
 void surface(inout Surface s, SurfaceInput i) {
     float open = max(i.color.r, .05), thin = s.metallic;
@@ -11,4 +12,6 @@ void surface(inout Surface s, SurfaceInput i) {
     s.metallic = 0.; s.specular = .22; s.roughness = max(s.roughness, .62); s.alpha = 1.;
     // Far away a wet leaf is smaller than a pixel, and its glint would only flicker.
     s.wet *= 1. - .75 * smoothstep(12., 42., distance(i.position, cameraPosition()));
+    // On leaves it lies on some and not on others, and rarely on half of one.
+    if (night.y > .01 && night.y < .97) { vec3 p = i.position * 1.6; snowed(s, i.position, vec3(n.x, abs(i.normal.y), n.z), .35 + .5 * noise2(p.xz * 3.1 + p.y) + .25 * (1. - open), .05); }
 }

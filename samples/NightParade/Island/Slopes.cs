@@ -67,7 +67,7 @@ internal static class Slopes
     private static float One(float t) => Easing.Smooth(Math.Clamp(t, 0, 1));
 
     /// <summary>
-    /// A hill that is steep enough does not bend, it breaks: benches where one can stand, and between them faces as high as a man. That happens in some places and not in others, so there is always a way up.
+    /// A hill that is steep enough does not bend, it breaks: benches where one can stand, and between them faces as high as a man. Each is some steps long and ends where the next begins higher or lower. That happens in some places and not in others, so there is always a way up.
     /// </summary>
     /// <param name="bare">The land without it.</param>
     public static float Break(float x, float z, float h, Func<float, float, float> bare, Func<Vector3, float> road)
@@ -76,6 +76,6 @@ internal static class Slopes
         var p = new Vector3(x, 0, z); much *= One((road(p) - 20) / 16); if (much <= 0) return h;
         foreach (var place in Isle.Places) { float far = Exact.Far(p, place.At with { Y = 0 }) - place.Radius; if (far < 45) much *= One((far - 22) / 23); if (much <= 0) return h; }
         float dx = (bare(x + 3, z) - h) / 3, dz = (bare(x, z + 3) - h) / 3, slope = Sqrt(dx * dx + dz * dz); much *= One((slope - .32f) / .22f); if (much <= 0) return h;
-        const float step = 2.7f; float q = h / step + 3.4f * (SeededNoise.Value(new Vector2(x / 41, z / 41), 213) - .5f) + .40f * (SeededNoise.Value(new Vector2(x / 7, z / 7), 215) - .5f), low = Floor(q), t = q - low; return h + (One((t - .58f) / .36f) - t + .25f) * step * much * .92f;
+        const float step = 2.7f; float q = h / step + 3.4f * (SeededNoise.Value(new Vector2(x / 41, z / 41), 213) - .5f) + 1.3f * (SeededNoise.Value(new Vector2(x / 15, z / 15), 223) - .5f) + .45f * (SeededNoise.Value(new Vector2(x / 7, z / 7), 215) - .5f), low = Floor(q), t = q - low; much *= One((SeededNoise.Value(new Vector2(x / 19 + low * 5.7f, z / 19 + low * 3.1f), 221) - .40f) / .22f); return h + (One((t - .52f) / .38f) - t) * step * much;
     }
 }

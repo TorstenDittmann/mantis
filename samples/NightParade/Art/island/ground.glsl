@@ -1,4 +1,5 @@
 //+ lib.glsl
+//+ snow.glsl
 // The floor of the forest. The weights hold the shares of litter, moss, path and shingle. Each picture carries its height in alpha, so stones stand out of what lies between them.
 // A second, turned and larger copy takes over with distance and hides that a picture repeats. A macro, because a function cannot take a texture on every backend.
 #define TILE(map, p, size) mix(texture(map, (p) / size), texture(map, turned(p) / (size * 3.7)), .22 + .5 * far)
@@ -85,7 +86,7 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
     s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); s.baseColor = mix(s.baseColor, laid, hides * (1. - steep));
-    s.occlusion *= mix(mix(.58, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.;
+    raised = high; s.occlusion *= mix(mix(.58, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.;
 }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position; float away = distance(p, cameraPosition()); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy); float trod = smoothstep(.10, .46, share.z / max(1. - share.w, .02));
@@ -99,4 +100,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.puddles *= 1. - .9 * smoothstep(10., 38., away) * (1. - .7 * trod);
     // Far away the wet bends of the ground are too small to see, and a whole slope would mirror the sky like a pane.
     s.wet *= 1. - .7 * max(1. - smoothstep(.94, .99, normalize(i.normal).y), smoothstep(18., 70., away));
+    snowed(s, p, normalize(i.normal), raised, .035 + .0006 * away);
 }
