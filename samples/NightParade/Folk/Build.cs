@@ -27,8 +27,8 @@ internal sealed partial class Likeness
     /// <summary>The same robe, filled by this body. Every bone has its own say about the places that hang on it.</summary>
     private static List<SkinPart> Filled(List<SkinPart> parts, SkinnedModel from, Build b, bool sits, int seed, int level)
     {
-        const float Belt = .865f; float own = seed % 97 * .37f, calm = level == 2 ? .55f : 1; bool cloth = false;
-        var rest = Worlds([.. from.Bones]); Vector3 On(string bone) => rest[from.FindBone(bone)].Translation; float hips = On("hips").Y, neck = On("neck").Y, floor = sits ? hips - .30f : .06f; var axis = On("spine"); var kind = new int[from.Bones.Count]; var ends = new (Vector3 A, Vector3 B, float From, float To)[from.Bones.Count];
+        float own = seed % 97 * .37f, calm = level == 2 ? .55f : 1; bool cloth = false;
+        var rest = Worlds([.. from.Bones]); Vector3 On(string bone) => rest[from.FindBone(bone)].Translation; float hips = On("hips").Y, neck = On("neck").Y, Belt = .865f + (sits ? neck - 1.225f : 0), floor = sits ? hips - .30f : .06f; var axis = On("spine"); var kind = new int[from.Bones.Count]; var ends = new (Vector3 A, Vector3 B, float From, float To)[from.Bones.Count];
         for (int i = 0; i < kind.Length; i++)
         {
             string name = from.Bones[i].Name; string side = name.EndsWith(".L", StringComparison.Ordinal) ? ".L" : ".R"; if (name.StartsWith("arm", StringComparison.Ordinal)) { kind[i] = 1; ends[i] = (On("arm" + side), On("elbow" + side), Lerp(b.Shoulder, b.Arm, .6f), b.Arm); }
@@ -51,7 +51,7 @@ internal sealed partial class Likeness
                 float t = Math.Clamp(d / (Belt - floor), 0, 1), u = round * 9 / Tau + .42f * Sin(round * 2 + own) + .30f * Sin(round * 3 + own * 2.3f) + .16f * Sin(d * 5 + own + round), each = Mantis.Core.SeededNoise.At((int)((Floor(u) % 9 + 9) % 9) + seed % 50 * 9, 931), ridge = Pow(Abs(Sin(PI * u)), .65f), deep = (.35f + .65f * each) * (.18f + .82f * Pow(t, .7f)) * Math.Clamp(d / .05f, 0, 1);
                 return (b.Folds * calm * 1.7f * deep * (ridge - .55f), 1 - .97f * MathF.Min(1, deep * 1.5f) * Pow(1 - ridge, .9f));
             }
-            d = -d; float bag = Math.Clamp(d / .02f, 0, 1) * Exp(-(d - .035f) * (d - .035f) / .0011f), gather = Exp(-d / .055f) * Sin(round * 15 + 1.5f * Sin(round * 2 + own)), run = Sin((Abs(p.X) * .85f + d * .62f) * 62 + own) * Math.Clamp(d / .08f, 0, 1) * Math.Clamp((.44f - d) / .12f, 0, 1);
+            if (d > 0) return (0, 1); d = -d; float bag = Math.Clamp(d / .02f, 0, 1) * Exp(-(d - .035f) * (d - .035f) / .0011f), gather = Exp(-d / .055f) * Sin(round * 15 + 1.5f * Sin(round * 2 + own)), run = Sin((Abs(p.X) * .85f + d * .62f) * 62 + own) * Math.Clamp(d / .08f, 0, 1) * Math.Clamp((.44f - d) / .12f, 0, 1);
             return (calm * (.020f * bag + .008f * gather + .008f * run), 1 - .62f * MathF.Max(0, -gather) - .55f * MathF.Max(0, -run));
         }
         float Sleeve(int bone, float t, Vector3 off) => Sin(t * 13 + Atan2(off.Y, off.X) * 1.0f + own + bone);
