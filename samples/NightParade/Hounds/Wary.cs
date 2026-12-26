@@ -6,7 +6,7 @@ using static MantisProject.Exact;
 
 namespace MantisProject.Hounds;
 
-internal enum Wild { Deer, Crows, Cranes, Boars, Hares }
+internal enum Wild { Deer, Crows, Cranes, Boars, Hares, Owl, Fox, Tanuki }
 
 /// <summary>
 /// The animals that do nothing to anybody. They notice everything that moves, by one rule for all: the hunter, the dog, whoever walks on the road, and every foe that is near, also one that still hides.
@@ -58,23 +58,24 @@ internal sealed partial class Wary
 
     public void Tick(ProjectGame w)
     {
-        Look(w); Choir.Tick(w, this); if (w.Hour < _hour - 12) _day += 24; _hour = w.Hour; if (w.Chapter != Chapter.Free) return; var me = w.Hunter.Feet;
+        Look(w); Choir.Tick(w, this); if (w.Hour < _hour - 12) _day += 24; _hour = w.Hour; if (w.Chapter != Chapter.Free) return; var me = w.Hunter.Feet; Meet(w);
         if (w.Tick % 20 == 0) foreach (var g in Grounds.Value)
         {
             float far = Far(g.Road, me); if (far < 260) { if (g.Kind == Wild.Deer) Pelts.Ahead(Kin.Hind); else if (g.Kind == Wild.Boars) { Pelts.Ahead(Kin.Boar); Pelts.Ahead(Kin.Shoat); } else if (g.Kind == Wild.Crows) Crow.Ahead(); else if (g.Kind == Wild.Cranes) Crane.Ahead(); else if (g.Kind == Wild.Hares) Hares.Ahead(); }
             if (far > 170 || far < 45 && !Any || _bands.Any(b => b.Home == g) || !Any && _gone.TryGetValue(g, out float when) && _day + _hour < when + 3) continue;
-            // By day, and not where somebody has begun a story.
-            if (g.Kind == Wild.Boars && w.Fact("sow." + g.Seed) != "") continue; if (!Any && (w.Hour is < 5.5f or > 18.6f || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
+            // At its own hours, and not where somebody has begun a story.
+            if (g.Kind == Wild.Boars && w.Fact("sow." + g.Seed) != "") continue; if (!Any && (!Awake(g.Kind, w.Hour) || w.Running != null || w.Rival != null)) continue; var band = Come(g); if (!band.Over) _bands.Add(band); else _gone[g] = _day + _hour;
         }
-        for (int i = _bands.Count - 1; i >= 0; i--) { var b = _bands[i]; b.Tick(w, this); if (b.Over) _gone[b.Home] = _day + _hour; if (b.Over || Far(b.Home.Road, me) > 230) { b.Gone(w); _bands.RemoveAt(i); } }
+        for (int i = _bands.Count - 1; i >= 0; i--) { var b = _bands[i]; b.Tick(w, this); if (b.Over) _gone[b.Home] = _day + _hour; if (b.Over || Far(b.Home.Road, me) > 230 && Far(b.Middle, me) > 120) { b.Gone(w); _bands.RemoveAt(i); } }
     }
-    private static Band Come(Ground_ g) => g.Kind switch { Wild.Deer => new Deer(g), Wild.Cranes => new Cranes(g), Wild.Boars => new Boars(g), Wild.Hares => new Hares(g), _ => new Rooks(g) };
-    public void Draw(Canvas canvas, ProjectGame w) { foreach (var b in _bands) b.Draw(canvas); Choir.Draw(canvas, w); }
+    private static Band Come(Ground_ g) => g.Kind switch { Wild.Deer => new Deer(g), Wild.Cranes => new Cranes(g), Wild.Boars => new Boars(g), Wild.Hares => new Hares(g), Wild.Owl => new Perch(g), Wild.Fox => new Trotter(g), Wild.Tanuki => new Pair(g), _ => new Rooks(g) };
+    public void Draw(Canvas canvas, ProjectGame w) { foreach (var b in _bands) b.Draw(canvas); Trees(canvas); Choir.Draw(canvas, w); }
 
     /// <summary>wary:deer, wary:crows: beside the first of their grounds. A number behind takes another one, and :close stands nearer.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         if (words[1] == "frogs") { var at_ = Ground.On(Isle.Of("terraces").At + new Vector3(24, 0, 6)); return (at_, 0); }
+        if (Met(w, words) is { } met) return met;
         var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var some_ = Grounds.Value.Where(q => q.Kind == kind).ToArray(); var g = some_[skip % some_.Length]; var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
         if (band is Cranes some && (words.Contains("dance") || words.Contains("fly"))) some.Begin(words.Contains("fly") ? Cranes.Does.Fly : Cranes.Does.Dance);
         if (band is Boars sow && words.Contains("dead")) sow.Falls = true;
