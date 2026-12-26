@@ -320,6 +320,8 @@ public sealed class TerrainGeometry : IDisposable
         if (moved) Move(vertices, drawn.Moved!, step, sides);
         var mesh = new Mesh(drawn.Moved ?? vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
         mesh.VertexStore.Morphs = true;
+        // Another tile may have shown these vertices a frame ago.
+        mesh.VertexStore.Still = true;
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.

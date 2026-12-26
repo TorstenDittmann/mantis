@@ -7,7 +7,7 @@ using static MantisProject.Hounds.Grain;
 namespace MantisProject.Hounds;
 
 /// <summary>What a found thing is made of. The numbers are those of the surface.</summary>
-internal enum Stuff { Bark, Straw, Clay, Lacquer, Paper, Rope, Stone, Wood, Ink, Leaf, Cone, Mask, Black, Rice, Bronze, Hair, Feather, Down, Comb, Fluff }
+internal enum Stuff { Bark, Straw, Clay, Lacquer, Paper, Rope, Stone, Wood, Ink, Leaf, Cone, Mask, Black, Rice, Bronze, Hair, Feather, Down, Comb, Fluff, Frog }
 
 /// <summary>Hands that make small things: they turn on a wheel, twist, bind, carve and strew. Everything ends in one mesh.</summary>
 internal sealed class Craft

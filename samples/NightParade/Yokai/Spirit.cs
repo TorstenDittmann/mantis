@@ -58,13 +58,13 @@ internal sealed class Spirit : Foe
         {
             case SpiritMood.Lead:
                 // With a light of your own nobody can come near it. In the dark it waits, and lights the road for you.
-                bool lit = light && Yours.Yours; float keep = lit ? 10 : 3.6f, left = Far(Feet, Teahouse.Door); speed = lit ? Math.Clamp((keep - far) * 1.3f, 0, 6) : far < 5 ? 1.7f : 0; way = Unit(Flat(Teahouse.Ahead(Feet) - Feet)); face = false; Ahead = Turn(Ahead, speed > .1f ? way : toward, .06f);
+                bool lit = light && Yours.Yours; float keep = lit ? 10 : 3.6f, left = Far(Feet, Teahouse.Goal(_w)); speed = lit ? Math.Clamp((keep - far) * 1.3f, 0, 6) : far < 5 ? 1.7f : 0; way = Unit(Flat(Teahouse.Ahead(_w, Feet) - Feet)); face = false; Ahead = Turn(Ahead, speed > .1f ? way : toward, .06f);
                 if (!lit) Followed += speed / 60; if (left < 1) Go(SpiritMood.Wait);
                 break;
             case SpiritMood.Wait:
-                up = 1.75f; if (Far(Feet, Teahouse.Door) > .15f) { way = Unit(Flat(Teahouse.Door - Feet)); speed = .8f; }
+                up = 1.75f; if (Far(Feet, Teahouse.Goal(_w)) > .15f) { way = Unit(Flat(Teahouse.Goal(_w) - Feet)); speed = .8f; }
                 // Two lights before one door. It has seen that once.
-                _glared = light && Yours.Yours && far < 6.5f ? _glared + 1 : Math.Max(0, _glared - 2); if (_glared == 90) _w.Cue("ring-stretch", Head, 1); if (_glared > 200) Anger();
+                _glared = light && Yours.Yours && far < 6.5f ? _glared + 1 : Math.Max(0, _glared - 2); if (_glared == 90) _w.Cue("ring-stretch", Head, 1); if (_glared > 200 && Teahouse.Goal(_w) == Teahouse.Door) Anger();
                 break;
             case SpiritMood.Stalk:
                 if (Glow < .15f) { Go(SpiritMood.Gutter); break; }

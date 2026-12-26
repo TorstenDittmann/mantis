@@ -148,7 +148,7 @@ internal static class MillHouse
     /// <summary>What is played at this hour, long after the contract.</summary>
     private static string Scene_(ProjectGame w)
     {
-        if (!Over(w)) return ""; string end = Mill(w) == "settled" && w.Fact("mill.suzu") is { Length: > 0 } how ? how : Mill(w); bool same = Same(w); float hour = w.Hour;
+        if (!Over(w)) return ""; string end = Mill(w) == "settled" && w.Fact("mill.suzu") is { Length: > 0 } how ? how : Mill(w); bool same = Same(w); float hour = w.Hour; if (!same && Tale.Quiet.Here(w)) return "";
         if (end == "free") return hour is > 19.8f or < 4.8f || same && hour is > 17 or < 5 ? "treads" : "";
         if (same) return end == "given" ? "gone" : "home";
         return hour is > 18.1f and < 19.95f ? end switch { "killed" => "bows", "bound" => "lays", "given" => "goes", _ => "thanks" } : end == "given" && hour is >= 19.95f or < 5.2f ? "gone" : "";

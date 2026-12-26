@@ -48,6 +48,8 @@ internal static class LongWind
     public static (Vector3 Foot, Vector3 Eaves, Vector3 Top) Ladder { get { var p = LongHall.Up; return (Home.On(p.X, 0, p.Z - .3f), Home.On(p.X, LongHall.Over(p.X, LongHall.M - 7.3f) ?? 5, LongHall.M - 7.3f), Home.On(p.X, LongHall.Ridge, LongHall.M)); } }
     private static Vector3 Way(Vector3 local) => Home.On(local.X, 0, local.Z) - Home.On(0, 0, 0);
     /// <summary>Where the wind goes, in the world. For whoever flies here.</summary>
+    /// <summary>Where the wind goes when most of the fans stand in a quarter.</summary>
+    public static Vector3 Toward(int quarter) => Way(Quarters[quarter & 3]);
     public static Vector3 Blows(ProjectGame w) => Way(Quarters[Most(w)]);
     /// <summary>The ridge of the hall, from its left end to its right one, for whoever sits or fights there.</summary>
     public static (Vector3 From, Vector3 To) Ridge => (Home.On(-LongHall.Along, LongHall.Ridge, LongHall.M), Home.On(LongHall.Along, LongHall.Ridge, LongHall.M));
@@ -93,9 +95,18 @@ internal static class LongWind
     };
     /// <summary>The floor under somebody who goes from the hall into the yard.</summary>
     private static float Floor(Vector3 p) => p.Z < LongHall.Front + LongHall.Out ? LongHall.F : p.Z < Foot.Z - .5f && Abs(p.X) < 1.5f ? LongHall.F * Math.Clamp((LongHall.Front + LongHall.Out + 1.35f - p.Z) / 1.35f, 0, 1) : .02f;
+    /// <summary>Which of the tall fans somebody stands at while they watch, or -1. The first is the youngest.</summary>
+    public static int Turns(int who) => who switch { Boy => 0, Broom => 1, Cook => 2, _ => -1 };
+    public static Vector3 Stands(int who) { var p = LongYard.Tall[Turns(who)]; return new(p.X + (p.X > 0 ? -.62f : .62f), .02f, p.Z - .30f); }
+    private static One Watches(int who)
+    {
+        var roof = new Vector3(0, 0, LongHall.M); if (Turns(who) < 0) return At(who, Hours.Lesson, 0)!.Value; var at = Stands(who); return new(at, Vector3.Normalize((roof - at) with { Y = 0 }), false, Work.None);
+    }
     /// <summary>Where somebody is now. When the time of the day changes, they get up one after another and walk over.</summary>
     private static One? Who(ProjectGame w, int who)
     {
+        // While somebody fights on their roof they come out again: three stand at the tall fans, the others sit on their mats and look up. Afterwards they stay, until the night is late.
+        if (w.Fact("wind.fight") == "ridge" || w.Fact("wind.fight") == "" && w.Fact("wind.tonight") != "" && Of(w.Hour) == Hours.Lesson && w.Fact("hunt.tengu") is "killed" or "bound" or "settled") return Watches(who);
         var when = Of(w.Hour); long clock = Clock(w); if (when == Hours.Lesson && w.Fact("wind.tonight") != "" && Of(w) is { Sits: false, Since: < 0 }) return null; if (At(who, when, clock) is not { } to) return null;
         float since = (w.Hour - when switch { Hours.Day => Dawn, Hours.Meal => Meal, _ => Night }) * 150 - who * 1.6f; if (since > 60) return to; Vector3 from = when == Hours.Day ? Door : At(who, when - 1, clock)!.Value.Feet;
         Span<Vector3> path = when == Hours.Day ? [from, Foot, to.Feet] : when == Hours.Meal && who == Old ? [from, Foot with { X = 2.2f }, to.Feet] : [from, to.Feet]; float gone = MathF.Max(0, since) * 1.0f;
