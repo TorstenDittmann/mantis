@@ -40,6 +40,7 @@ internal static partial class All
         Smithy,
         Snare,
         Grave,
+        Monkeys,
         Stall,
         Guidepost, Beacons,
         Sticks,
