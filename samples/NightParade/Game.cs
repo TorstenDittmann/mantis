@@ -446,6 +446,7 @@ public sealed partial class ProjectGame : MenuGame
     internal bool Again;
     private void Paint()
     {
+        if (Fresh != "" && FreshTicks == 0 && !Leaves.Ended(this).Any(e => e.Hunt == Fresh)) Fresh = ""; // It has no page.
         if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
         // The scroll waits until the last words have been read, but not for ever.
         if (FreshTicks == Pages.Lifts - 1 && (VoiceTicks > 0 || LineTicks > 0) && ++_waits < 300) return;
