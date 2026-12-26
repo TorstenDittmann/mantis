@@ -1,4 +1,5 @@
 //+ lib.glsl
+//+ white.glsl
 //+ snow.glsl
 // The land beyond the close one.
 void surface(inout Surface s, SurfaceInput i) {

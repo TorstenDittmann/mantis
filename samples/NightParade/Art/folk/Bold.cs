@@ -112,7 +112,7 @@ static class Bold
             });
             var part = new Part(name, h) { Paint = paint }; return part.On(bone);
         }
-        return [Made("helm", .0016f, 6000), Made("helm_mid", .0024f, 1700), Made("helm_far", .0045f, 450)];
+        return [Made("helm", .0020f, 2700), Made("helm_mid", .0028f, 1150), Made("helm_far", .0045f, 380)];
     }
 
     /// <summary>The way children wore it for a thousand years: from the crown straight down on all sides, cut in one line over the eyes and in another at the jaw. For the child of the house, who has Koyuki's face.</summary>
@@ -129,7 +129,7 @@ static class Bold
             var h = Mesher.Cast(clay, cell, budget); h.Uv = new Vector2[h.At.Length]; var paint = new Vector4[h.At.Length]; for (int i = 0; i < h.At.Length; i++) { var p = h.At[i]; float a = Atan2(p.X, p.Z + .080f), k = a * 13 + .6f * Sin(a * 3); h.Uv[i] = new(p.Y, a * .09f); paint[i] = new(Floor(k / PI) * .618034f % 1 is var own && own < 0 ? own + 1 : own, .25f + .75f * Smooth(0, .5f, Abs(Sin(k))), .6f, 1); h.At[i] = p + lift; }
             return (new Part(name, h) { Paint = paint }).On(bone);
         }
-        return [Made("helm_bob", .0018f, 4000), Made("helm_bob_mid", .003f, 1300), Made("helm_bob_far", .005f, 400)];
+        return [Made("helm_bob", .0018f, 2400), Made("helm_bob_mid", .003f, 1300), Made("helm_bob_far", .005f, 400)];
     }
 
     /// <summary>What becomes of the hair behind the cord.</summary>
@@ -186,7 +186,7 @@ static class Bold
         Lay(shade * .62f, front * .75f * Spot(at, 5.5f * w, -48.5f + up, 6.6f * w, 2.8f)); Lay(new(.045f, .016f, .012f), front * Spot(at, 6.3f * w, -47.6f + up, 3.2f * w, 1.7f));
         // Round the mouth it is cooler, and blue where a beard was shaved.
         if (who.Beard > 0) Lay(new Vector3(.175f, .150f, .150f), who.Beard * .56f * (1 - Spot(at, 0, -66, 19, 7)) * Max(Spot(at, 0, -92, 46, 26) * front, Max(Spot(at, 0, -57, 25, 5.5f), .9f * Smooth(-62, -78, y) * Smooth(-116, -100, y) * Smooth(-86, -66, m.Z)))); else Lay(who.Tone * new Vector3(.93f, .97f, .98f), .4f * front * Smooth(-50, -64, y));
-        if (Who.Is.Hair == Cut.Fold) Lay(new Vector3(.205f, .195f, .200f), .55f * Smooth(44, 58, y));
+        if (Who.Is.Hair == Cut.Fold) Lay(who.Tone * new Vector3(.62f, .66f, .74f), .55f * Smooth(44, 58, y));
         Lay(shade, front * .55f * Wash(at, 3, 0, 1.6f, P(0, -79.5f), P(9, -79), P(16, -76.5f))); Lay(shade, .62f * Smooth(-106, -120, y));
         // What the years have drawn, in a few strokes.
         float old = who.Folds; if (old > .1f)

@@ -16,6 +16,20 @@ internal sealed partial class Townhouse
     public Outline Outline;
     /// <summary>The same trunks, stones and boards under a roof of thick split planks. For houses of a row.</summary>
     public bool Sturdy; private bool Straws => Outline != Outline.None;
+    /// <summary>How steep its roof is within the walls. Outside them every roof swings out as flat as its neighbours.</summary>
+    public float Steep = Pitch;
+    /// <summary>Snow lies on it for half of the year, so that nobody weighs it down with stones.</summary>
+    public bool Snowy;
+    /// <summary>It has leaned for forty years, and whatever broke has been mended.</summary>
+    public bool Old;
+    /// <summary>How far a roof of planks has risen above the plate at a place, before the years have done anything to it.</summary>
+    internal float Rise(float z) { float d = Z - Abs(z); return d <= 0 || Steep == Pitch ? d * Pitch : d * Steep - (Steep - Pitch) * .6f * (1 - Exp(-d / .6f)); }
+    /// <summary>What the years have added to a roof of planks at a place, from the plate at 0 up to the ridge at 1.</summary>
+    internal float Settled(float x, float high) { float along = Math.Clamp(x / (X + Side), -1, 1), low = Old ? .26f + .18f * Roll(11) : .14f + .16f * Roll(11), at = .5f * (Roll(12) - .5f); return -low * high * Exp(-Pow((along - at) / .55f, 2)) + .10f * Pow(Abs(along), 3) * (1 - .5f * high) + .035f * Sin(x * 1.3f + seed); }
+    /// <summary>Where the top of the planks lies.</summary>
+    internal float Lies(float x, float z) => Plate + .24f + Rise(z) + Settled(x, Math.Clamp(Rise(z) / Rise(0), 0, 1));
+    /// <summary>Above the doors an old house leans to one side, and one of its ends has sunk.</summary>
+    private Vector3 Leans(Vector3 p) { float t = Max(0, p.Y - 2.35f); t = t * t / (t + .4f); return p + new Vector3((Roll(21) > .5f ? 1 : -1) * (.055f + .035f * Roll(22)) * t, (Roll(23) > .5f ? 1 : -1) * .016f * p.X * Min(1, t), .02f * (Roll(24) - .5f) * t); }
     private bool Hat => Outline == Outline.Lamps; private bool Sunk => Outline == Outline.Washing; private bool Great => Outline == Outline.Headman;
     private static readonly Vector3 Trunk = new(.56f, .55f, .52f), Brown = new(.42f, .36f, .33f), Silver = new(.80f, .70f, .62f);
     private float Roll(int k) => Maker.Dice(seed * 91 + k, 430);
@@ -36,7 +50,7 @@ internal sealed partial class Townhouse
     /// <summary>What the years have done to the roof: one leans, one hangs, one has sunk in.</summary>
     private Vector3 Grown(Vector3 p)
     {
-        if (!Straws) { float along = Math.Clamp(p.X / (X + Side), -1, 1), high = Math.Clamp((p.Y - Plate) / (Z * Pitch), 0, 1.2f), low_ = .14f + .16f * Roll(11), at = .5f * (Roll(12) - .5f); return p + new Vector3(0, -low_ * high * Exp(-Pow((along - at) / .55f, 2)) + .10f * Pow(Abs(along), 3) * (1 - .5f * high) + .035f * Sin(p.X * 1.3f + seed), 0); }
+        if (!Straws) return p + new Vector3(0, Settled(p.X, Math.Clamp((p.Y - Plate) / Rise(0), 0, 1.2f)), 0);
         var r = Reeds; float up = Math.Clamp((p.Y - r.Eave) / (r.Ridge - r.Eave), 0, 1.3f), far = Math.Clamp(p.X / r.Long, -1.1f, 1.1f), low = Math.Clamp(1 - up * 2.2f, 0, 1);
         if (Hat) return p + new Vector3(1.05f * up * up, -.10f * far * (1 - up) + .10f * Sin(p.X * 1.1f) * low, .16f * up * up);
         if (Sunk) return p + new Vector3(0, -.62f * up * Exp(-Pow((far + .10f) / .34f, 2)) + .10f * up - .22f * far * far * low - .10f * Max(0, far) * low, 0);
@@ -76,7 +90,13 @@ internal sealed partial class Townhouse
             if (!Tall) Plaster(shell, b, First - .05f, wall);
         }
         if (Tall || !Straws) Lids(shell); if (Tall) Above(shell, day, night);
-        shell.Spare = spare; if (Straws) Thatched(shell, fine); else Planked(shell);
+        shell.Spare = spare; if (Straws) Thatched(shell, fine); else Planked(shell); if (Old) { Mended(shell); foreach (var m in (Maker[])[shell, fine, day, night]) m.Bend(Leans); }
+    }
+    /// <summary>The front of the post left of bay <paramref name="i"/> at some height, for what is nailed to it or carved into it.</summary>
+    public Vector3 Face(int i, float y)
+    {
+        float x = -X + i * Ken; if (!Sturdy && Outline == Outline.None) return new(x, y, Z + .070f); int k = i * 7 + 10; bool door = i < front.Length && front[i] == Opening.Door || i > 0 && front[i - 1] == Opening.Door;
+        float t = Math.Clamp((y - .24f) / (Plate - .14f), 0, 1), r = (door ? .125f : .150f) + .035f * Roll(k); return new(x + .05f * (Roll(k + 1) - .5f) * (1 - t), y, Z + .05f + (door ? .03f : .05f) * Sin(PI * t) + r * float.Lerp(1.12f, .78f, t) * 1.03f + .008f);
     }
     private static float Sign(float v) => v < 0 ? -1 : 1;
 
@@ -114,7 +134,7 @@ internal sealed partial class Townhouse
             int k = 700 + layer * 200 + (int)((q + end) * 9); float w = Min(.30f + .34f * Roll(k), end - q + .02f), a = layer == 0 ? .44f : 0, b = layer == 0 ? 1 + .09f * (Roll(k + 1) - .3f) : .58f + .10f * Roll(k + 1), up = layer * .062f + .02f * Roll(k + 2), warp = .03f * (Roll(k + 3) - .4f);
             m.Timber(Looks.Cedar, new(q + w / 2, y - fall * a + up, Z + .02f + reach * a), new(q + w / 2 + .03f * (Roll(k + 4) - .5f), y - fall * b + up + warp, Z + .02f + reach * b), w - .015f, .055f, Vector3.UnitX, new Vector3(.92f, .82f, .76f) * (.55f + .60f * Roll(k + 5)), .005f); q += w;
         }
-        for (int i = 0; i < front.Length + 1; i++) { float t = .50f + .06f * Roll(i + 940), r = .30f + .20f * Roll(i + 950), px = -X + .3f + i * (X * 2 - .6f) / front.Length + .7f * (Roll(i + 960) - .5f); m.Stone(Looks.Field, new(px, y - fall * t + .13f, Z + reach * t), new(r * 1.35f, r * .72f, r), i * 1.7f, .8f, new Vector3(.95f, .98f, 1.04f) * (.85f + .3f * Roll(i + 970)), 8); }
+        if (!Snowy) for (int i = 0; i < front.Length + 1; i++) { float t = .50f + .06f * Roll(i + 940), r = .30f + .20f * Roll(i + 950), px = -X + .3f + i * (X * 2 - .6f) / front.Length + .7f * (Roll(i + 960) - .5f); m.Stone(Looks.Field, new(px, y - fall * t + .13f, Z + reach * t), new(r * 1.35f, r * .72f, r), i * 1.7f, .8f, new Vector3(.95f, .98f, 1.04f) * (.85f + .3f * Roll(i + 970)), 8); }
         m.Log(Looks.Bamboo, new(-end + .1f, y - fall * .62f + .13f, Z + .02f + reach * .62f), new(end - .2f, y - fall * .60f + .13f, Z + .02f + reach * .60f), .05f, .04f, default, null, .02f, 7);
     }
     /// <summary>The upper floor of the headman: white wall between trunks, and windows only where somebody sleeps.</summary>
@@ -149,27 +169,38 @@ internal sealed partial class Townhouse
     /// <summary>The triangle under the roof, two trunks that come out of it, and one upright between them.</summary>
     private void Peak(Maker m, int s)
     {
-        float x = X, z = Z; m.Sheet(Wall, (u, v) => { float q = float.Lerp(-z, z, u); return new(s * (x + .022f), float.Lerp(Plate + .05f, Under(q) - .02f, v), q); }, 8, 2, new(s, 0, 0), (u, v) => new(u * z * 2, -v), (_, v) => new(Vector3.One * (.92f - .25f * v), 1)); m.Log(Looks.Pillar, new(s * (x + .05f), Plate, .06f), new(s * (x + .05f), Ridge - .30f, 0), .15f, .11f, default, Trunk * .8f, .08f, 7);
+        float x = X, z = Z; m.Sheet(Wall, (u, v) => { float q = float.Lerp(-z, z, u); return new(s * (x + .022f), float.Lerp(Plate + .05f, Under(q) - .02f, v), q); }, 12, 2, new(s, 0, 0), (u, v) => new(u * z * 2, -v), (_, v) => new(Vector3.One * (.92f - .25f * v), 1)); m.Log(Looks.Pillar, new(s * (x + .05f), Plate, .06f), new(s * (x + .05f), Under(0) + .02f, 0), .15f, .11f, default, Trunk * .8f, .08f, 7);
         foreach (float q in (float[])[-z * .52f, 0, z * .52f]) m.Log(Looks.Pillar, new(s * (x - .3f), Under(q) - .16f, q), new(s * (x + Side + .16f), Under(q) - .14f, q), .125f, .14f, default, Trunk * .85f, .08f, 7);
     }
     /// <summary>Planks as long as an arm span and as thick as a hand, in rows, each with its own end. Large stones hold them, and in the middle the ridge has given way.</summary>
     private void Planked(Maker shell)
     {
-        var m = new Maker { Coarse = Coarse, Across = shell.Across, Spare = true }; const float over = Over + .16f, side = Side + .10f; float run = Z + over, y = Plate + .16f + Z * Pitch, end = X + side; int rows = Coarse ? 3 : 6;
+        var m = new Maker { Coarse = Coarse, Across = shell.Across, Spare = true }; const float over = Over + .16f, side = Side + .10f; float run = Z + over, y = Plate + .16f + Rise(0), end = X + side; int rows = Coarse ? 3 : 6;
         foreach (int s in (int[])[-1, 1])
         {
-            var up = Vector3.Normalize(new(0, 1, s * Pitch)); Vector3 At(float x, float t, float lift) => new Vector3(x, y - run * t * Pitch, s * run * t) + up * lift; float broad = (s < 0 ? 1.8f : 1) * (Coarse ? 2 : 1);
-            m.Flat(Looks.Reed, new(-end, y - .06f, 0), Vector3.UnitX * end * 2, new(0, -run * Pitch, s * run), -Vector3.UnitY, new(1.6f, 1.45f, 1.3f), 6, 3); for (float q = -end + .35f; q < end; q += .92f) m.Log(Looks.Pillar, At(q, .02f, -.15f), At(q + .08f * (Roll((int)(q * 7) + 70) - .5f), .97f, -.13f), .085f, .070f, default, Trunk * .7f, .06f, 6);
+            var up = Vector3.Normalize(new(0, 1, s * Steep)); Vector3 At(float x, float t, float lift) => new Vector3(x, Plate + .16f + Rise(run * t), s * run * t) + up * lift; float broad = (s < 0 ? 1.8f : 1) * (Coarse ? 2 : 1);
+            m.Sheet(Looks.Reed, (u, v) => At(float.Lerp(-end, end, u), v, -.055f), 6, 6, -Vector3.UnitY, (u, v) => new(u * end * 2, v * run), (_, _) => new(1.6f, 1.45f, 1.3f, 1)); for (float q = -end + .35f; q < end; q += .92f) { float to = q + .08f * (Roll((int)(q * 7) + 70) - .5f), wall = Z / run; if (Steep > Pitch) m.Log(Looks.Pillar, At(q, .02f, -.15f), At(float.Lerp(q, to, .6f), wall - .16f, -.15f), .085f, .078f, default, Trunk * .7f, .06f, 6); m.Log(Looks.Pillar, Steep > Pitch ? At(q, wall - .20f, -.16f) : At(q, .02f, -.15f), At(to, .97f, -.13f), .085f, .070f, default, Trunk * .7f, .06f, 6); }
             for (int row = 0; row < rows; row++) for (float q = -end; q < end - .08f;)
             {
-                int k = 2000 + row * 230 + (int)((q + end) * 11) + (s < 0 ? 4000 : 0); float w = (.26f + .36f * Roll(k)) * broad; if (q + w > end - .16f) w = end - q; float a = Max(.0f, (row - .45f) / rows), b = Min(1.03f, (row + 1) / (float)rows + .045f * (Roll(k + 1) - .4f)), thick = row == rows - 1 ? .105f : .062f, warp = .035f * Roll(k + 2); bool fresh = Roll(k + 3) > .965f; var tone = fresh ? new(1.35f, 1.10f, .80f) : new Vector3(.86f, .84f, .84f) * (.52f + .62f * Roll(k + 4)); if (Roll(k + 5) > .84f) tone *= new Vector3(.78f, .92f, .68f);
+                int k = 2000 + row * 230 + (int)((q + end) * 11) + (s < 0 ? 4000 : 0); float w = (.26f + .36f * Roll(k)) * broad; if (q + w > end - .16f) w = end - q; float a = Max(.0f, (row - .45f) / rows), b = Min(1.03f, (row + 1) / (float)rows + .045f * (Roll(k + 1) - .4f)), thick = row == rows - 1 ? .105f : .062f, warp = .035f * Roll(k + 2); bool fresh = Roll(k + 3) > (Old ? .90f : .965f); var tone = fresh ? new(1.35f, 1.10f, .80f) : new Vector3(.86f, .84f, .84f) * (.52f + .62f * Roll(k + 4)); if (Roll(k + 5) > (Old ? .66f : .84f)) tone *= new Vector3(.78f, .92f, .68f);
                 m.Timber(Looks.Cedar, At(q + w / 2, a, .012f), At(q + w / 2 + .03f * (Roll(k + 6) - .5f), b, .085f + warp), w - .014f, thick, Vector3.UnitX, tone, .0039f); q += w;
             }
-            m.Log(Looks.Pillar, At(-end - .05f, .94f, -.24f), At(end + .10f, .94f, -.22f), .10f, .13f, default, Trunk * .8f, .08f, 7); foreach (int e in (int[])[-1, 1]) m.Timber(Looks.Cedar, At(e * end, 0, -.03f), At(e * end, 1.01f, -.01f), .26f, .07f, up, Trunk * 1.3f, .0039f);
-            for (int i = 0; i < 2; i++) { float t = i == 0 ? .30f : .72f; m.Log(Looks.Bamboo, At(-end + .15f, t, .19f), At(end - .1f, t + .01f, .19f), .055f, .045f, default, null, .02f, 6); for (float q = -end + .5f; q < end - .3f; q += s < 0 ? 2.6f : 1.5f) { int k = 9000 + i * 300 + (int)(q * 13) + s; float r = .26f + .22f * Roll(k); m.Stone(Looks.Field, At(Min(q + .7f * Roll(k + 1), end - .35f), t - .015f, .22f), new(r * 1.35f, r * .75f, r * 1.1f), k, .8f, new Vector3(.95f, .98f, 1.04f) * (.85f + .3f * Roll(k + 2)), 8); } }
+            m.Log(Looks.Pillar, At(-end - .05f, .94f, -.24f), At(end + .10f, .94f, -.22f), .10f, .13f, default, Trunk * .8f, .08f, 7); foreach (int e in (int[])[-1, 1]) for (int i = 0; i < (Steep > Pitch ? 4 : 1); i++) { float n = Steep > Pitch ? 4 : 1; m.Timber(Looks.Cedar, At(e * end, i / n, -.03f), At(e * end, (i + 1) / n + .012f, -.02f), .26f, .07f, up, Trunk * 1.3f, .0039f); }
+            if (!Snowy) for (int i = 0; i < 2; i++) { float t = i == 0 ? .30f : .72f; m.Log(Looks.Bamboo, At(-end + .15f, t, .19f), At(end - .1f, t + .01f, .19f), .055f, .045f, default, null, .02f, 6); for (float q = -end + .5f; q < end - .3f; q += s < 0 ? 2.6f : 1.5f) { int k = 9000 + i * 300 + (int)(q * 13) + s; float r = .26f + .22f * Roll(k); m.Stone(Looks.Field, At(Min(q + .7f * Roll(k + 1), end - .35f), t - .015f, .22f), new(r * 1.35f, r * .75f, r * 1.1f), k, .8f, new Vector3(.95f, .98f, 1.04f) * (.85f + .3f * Roll(k + 2)), 8); } }
         }
-        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(-end - .06f, y + .10f, s * .17f), new(end + .08f, y + .11f, s * .17f), .42f, .075f, new(0, -.42f, s), new(.70f, .66f, .64f), .0039f); m.Log(Looks.Pillar, new(-end - .20f, y + .22f, 0), new(end + .26f, y + .24f, 0), .13f, .10f, default, Trunk, .09f, 8);
+        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(-end - .06f, y + .10f, s * .17f), new(end + .08f, y + .11f, s * .17f), .42f, .075f, new(0, -Steep, s), new(.70f, .66f, .64f), .0039f); m.Log(Looks.Pillar, new(-end - .20f, y + .22f, 0), new(end + .26f, y + .24f, 0), .13f, .10f, default, Trunk, .09f, 8);
         m.Bend(Grown); shell.Take(m);
+    }
+
+    /// <summary>Forty years of mending: bright boards nailed across the roof, others across a wall, and a trunk against the side to which the house leans.</summary>
+    private void Mended(Maker m)
+    {
+        float run = Z + Over; foreach (int s in (int[])[-1, 1])
+        {
+            float at = (X - .9f) * (Roll(s + 30) * 2 - 1), t = .22f + .22f * Roll(s + 33), wide = .75f + .35f * Roll(s + 36); for (int i = 0; i < 3; i++) { float z = s * run * (t + i * .075f), y = Lies(at, z) + .035f; m.Timber(Looks.Hinoki, new(at - wide * (.8f + .3f * Roll(i + s * 5 + 40)), y, z), new(at + wide * (.8f + .3f * Roll(i + s * 5 + 50)), y + .06f * (Roll(i + s * 5 + 60) - .5f), z), .29f, .04f, new(0, -Pitch * s, 1), new Vector3(1.0f, .86f, .66f) * (.66f + .28f * Roll(i + s * 5 + 70)), .0039f); }
+            var b = s < 0 ? Farmhouse.Left(-Z + Ken, -X) : Farmhouse.Right(Z - Ken * 2, X); for (int i = 0; i < 3; i++) m.Timber(Looks.Hinoki, b.On(.30f + .2f * Roll(i + s + 80), 1.70f + i * .25f, .055f), b.On(1.45f + .25f * Roll(i + s + 84), 1.66f + i * .26f + .12f * (Roll(i + s + 88) - .5f), .055f), .20f, .035f, Vector3.UnitY, new Vector3(.95f, .82f, .66f) * (.62f + .3f * Roll(i + s + 92)), .0039f);
+        }
+        float side = Roll(21) > .5f ? 1 : -1; m.Log(Looks.Pillar, new(side * (X + .62f), .02f, -Z + .35f), new(side * (X + .10f), Plate - .25f, -Z + .42f), .125f, .095f, new(-side * .10f, 0, 0), Trunk * 1.15f, .08f, 8); m.Stone(Looks.Field, new(side * (X + .70f), .05f, -Z + .35f), new(.50f, .32f, .44f), Roll(95) * 6, .8f, new(.8f, .82f, .86f), 8);
     }
 
     /// <summary>The shadow of such a roof: two slopes and two hips.</summary>

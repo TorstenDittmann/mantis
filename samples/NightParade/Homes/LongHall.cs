@@ -46,12 +46,22 @@ internal static class LongHall
         m.Spare = true;
         for (int side = 0; side < 4; side++)
         {
-            int q = side; bool long_ = side < 2; int s = side % 2 == 0 ? 1 : -1; float top = long_ ? 1 : .575f, half = long_ ? Wide : Deep, run = long_ ? 9.3f : 6; int rows = long_ ? 26 : 15; var flat = long_ ? new Vector3(0, 0, s) : new Vector3(s, 0, 0); var out_ = flat + Vector3.UnitY;
-            // Bark in rows, each one a finger thicker than what lies on it. Moss stays where the sun does not come.
-            m.Sheet(Bark, (u, v) => { float d = v * top; return Cover(q, u * 2 - 1, d) + new Vector3(0, (m.Coarse ? .012f : .036f * (1 - Cut(v * rows))) * Min(1, (1 - v) * 12) + .024f * Maker.Wave(u * 9 + q * 3, v * 5, 2620) + .012f * Maker.Wave(u * 31, v * 17 + q, 2621), 0); }, long_ ? 52 : 32, rows * 3, out_, (u, v) => new((u * 2 - 1) * half, (1 - v) * run), (u, v) =>
+            int q = side; bool long_ = side < 2; int s = side % 2 == 0 ? 1 : -1; float top = long_ ? 1 : .575f, half = long_ ? Wide : Deep, run = long_ ? 9.3f : 6; var flat = long_ ? new Vector3(0, 0, s) : new Vector3(s, 0, 0); var out_ = flat + Vector3.UnitY;
+            // Slabs of bark as long as a person, each with a tone and a torn foot of its own, and dark below where one lies on the next. Moss stays where the sun does not come.
+            int beds = long_ ? 13 : 8; float bed = top / beds; bool north = q == 0 || q == 2;
+            Vector4 Tone(int k, float u, float v) { float old = .5f + .5f * Maker.Wave(u * 6 + q * 5, v * 5, 2622), dice = Dice(k * 7 + q); var tone = Vector3.Lerp(new(.86f, .79f, .72f), north ? new(.60f, .74f, .40f) : new(.70f, .70f, .52f), old * old * (north ? 1 : .6f)); if (dice > .86f) tone = Vector3.Lerp(tone, new(1.05f, .84f, .62f), .7f); return new(tone * (.62f + .60f * Dice(k * 3 + q + 50)), .3f + .7f * old); }
+            m.Sheet(Bark, (u, v) => Cover(q, u * 2 - 1, v * top) + new Vector3(0, .004f, 0), long_ ? 26 : 16, beds, out_, (u, v) => new((u * 2 - 1) * half, (1 - v) * run), (u, v) => new Vector4(.34f, .30f, .32f, .4f));
+            for (int j = 0; j < beds; j++)
             {
-                float old = .5f + .5f * Maker.Wave(u * 6 + q * 5, v * 5, 2622), row = .82f + .30f * Dice((int)(v * rows) * 7 + q); bool north = q == 0 || q == 2; var tone = Vector3.Lerp(new(.86f, .79f, .72f), north ? new(.60f, .74f, .40f) : new(.70f, .70f, .52f), old * old * (north ? 1 : .6f)); return new(tone * row, .3f + .7f * old);
-            });
+                float low = j * bed, wide = (float)Math.Round(2 * (low < .5f ? long_ ? Half(low) : Deep * (1 - low) : half) / 1.25f); int slabs = Math.Max(3, (int)wide); if (m.Coarse) slabs = Math.Max(2, slabs / 2);
+                for (int i = 0; i <= slabs; i++)
+                {
+                    // Every second row begins with half a slab.
+                    int k = j * 40 + i; float half_ = j % 2 * .5f, u0 = Math.Clamp((i - half_ + .10f * (Dice(k + 200 + q) - .5f)) / slabs, 0, 1), u1 = Math.Clamp((i + 1 - half_ + .10f * (Dice(k + 201 + q) - .5f)) / slabs - .012f, 0, 1); if (u1 - u0 < .01f) continue;
+                    float l = low - (j == 0 ? 0 : bed * (.06f + .24f * Dice(k + 300 + q))), r = low - (j == 0 ? 0 : bed * (.06f + .24f * Dice(k + 400 + q))), thick = .050f + .030f * Dice(k + 500 + q), high = Min(top, low + bed * 1.04f); var tone = Tone(k, (u0 + u1) / 2, low);
+                    m.Sheet(Bark, (u, v) => { float w = Max(0, v * 3 - 1) / 2, d = float.Lerp(float.Lerp(l, r, u), high, w); return Cover(q, float.Lerp(u0, u1, u) * 2 - 1, Max(0, d)) + new Vector3(0, v < .32f ? v * 3 * thick : thick * (1 - .8f * w), 0) - flat * (v < .1f ? .015f : 0); }, m.Coarse ? 3 : 2, m.Coarse ? 9 : 3, out_, (u, v) => new((float.Lerp(u0, u1, u) * 2 - 1) * half + k * .37f, (1 - low - v * bed) * run), (_, v) => v < .3f ? tone with { X = tone.X * .5f, Y = tone.Y * .46f, Z = tone.Z * .5f } : tone);
+                }
+            }
             // The edge: as thick as an arm is long to the elbow, cut clean, in many layers.
             m.Sheet(Looks.Ends, (u, v) => { bool tucked = v < .01f; float w = Math.Clamp((v * 8 - 1) / 7, 0, 1); return Cover(q, u * 2 - 1, 0) + new Vector3(0, tucked ? .05f : .03f - w * Thick, 0) - flat * (tucked ? .08f : .11f * w * w); }, long_ ? 52 : 32, 8, flat, (u, v) => new((u * 2 - 1) * half, v * Thick), (u, v) => new(new Vector3(.70f, .58f, .47f) * (v < .2f ? 1 : .62f + .38f * Cut(v * 7)), 1));
             m.Sheet(Shade, (u, v) => { var p = Cover(q, u * 2 - 1, .012f + v * .50f); return p - new Vector3(0, Thick - .05f, 0); }, long_ ? 30 : 20, 10, -out_, (u, v) => new((u * 2 - 1) * half, v * 4), (_, v) => new(Vector3.One * (1.05f - .35f * v), 1));
