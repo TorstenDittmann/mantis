@@ -35,6 +35,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// </summary>
     public bool Morphs;
     /// <summary>
+    /// The vertices change to show the same thing in another detail, such as ground between two grids. Nothing in the
+    /// world moves, so renderers give them no motion of their own.
+    /// </summary>
+    public bool Still;
+    /// <summary>
     /// Set for indices that stay while the vertices over them change in place, as those of a character do. Renderers
     /// then take the time to sort them. New indices with every change are not worth it.
     /// </summary>

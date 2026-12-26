@@ -311,7 +311,7 @@ public sealed class TerrainGeometry : IDisposable
             var grid = vertices;
             if (moved) Move(vertices, step, sides, grid = new Vertex[vertices.Length]);
             mesh = new Mesh(grid, indices) { Material = Material, Shading = of.Item3 };
-            mesh.VertexStore.Morphs = true;
+            mesh.VertexStore.Morphs = mesh.VertexStore.Still = true;
             if (moved) (drawn.Moving, drawn.Of) = (mesh, of);
         }
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
