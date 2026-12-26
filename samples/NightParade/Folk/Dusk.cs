@@ -90,7 +90,7 @@ internal static class Dusk
             var (at, out_) = Mat(i); if (Vector3.Distance(at, canvas.Eye) > 60) continue; var place = Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(at); Straw.Draw(canvas, place); int mat = i;
             bool eats = false; foreach (var m in Meals) eats |= m.Mat == mat && w.Hour > m.From - .15f && Seat(w, m.Who) != null; if (!eats) continue;
             Tray.Draw(canvas, Matrix4x4.CreateTranslation(i == 1 ? .42f : .02f, 0, .72f) * place); var stands = new Vector3(i == 1 ? -.62f : 1.12f, 0, .52f); Burns.Draw(canvas, Matrix4x4.CreateTranslation(stands) * place, light: Homestead.Glow(canvas));
-            canvas.Lights.Add(LocalLight.Point(Vector3.Transform(stands + new Vector3(0, .34f, .12f), place), new Vector3(1, .56f, .24f) * (.34f + .02f * MathF.Sin(canvas.Time * 9.1f)), 4.6f, false) with { Falloff = 1.3f });
+            canvas.Lights.Add(LocalLight.Point(Vector3.Transform(stands + new Vector3(0, .34f, .12f), place), new Vector3(1, .56f, .24f) * (.075f + .004f * MathF.Sin(canvas.Time * 9.1f)), 4.6f, false) with { Falloff = 1.3f });
         }
     }
 }

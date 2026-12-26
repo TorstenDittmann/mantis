@@ -31,10 +31,14 @@ internal static class Portrait
         if (words.Contains("lamp")) canvas.Lights.Add(LocalLight.Point(ground + Ahead * .62f - side * .42f + new Vector3(0, 1.10f, 0), new Vector3(1, .56f, .24f) * .13f, 7, shadows: true));
         // The name of a work, such as faces:heita:beats, for films of it.
         if (words.Length > 2 && Enum.TryParse<Work>(words[2].Split('@')[0], true, out var work) && work != Work.None) { bool sits = work is Work.Mends or Work.Sews or Work.Carves or Work.Forges or Work.Pastes or Work.Eats; float turned = .5f; People.Draw(canvas, new(id + "/work", ground, Vector3.Normalize(Ahead + side * turned), Sits: sits, Does: work)); return; }
+        // One sentence after the other, each with a feeling of its own, for the names in the list.
+        if (words.Contains("feels")) { int k = (int)Math.Clamp((w.Tick - 60) / 60, 0, all.Length - 1); string line = Felt[k % Felt.Length]; People.Draw(canvas, new(id + "/feels" + k, feet, Ahead, canvas.Eye, Says: line, Since: .15f + (w.Tick - 60 - 60 * k) / 60f, Idles: false)); return; }
         string? says = words.Contains("lies") ? "“I was at home,” says somebody. “I heard nothing at all.”" : words.Contains("says") ? Lines.GetValueOrDefault(id, Lines["oyuki"]) : words.Contains("talk") ? "“We were four,” says somebody. “If I had not let go, we would be four.”" : null;
         People.Draw(canvas, new(id + "/face", feet, words.Contains("back") ? -Ahead : words.Contains("half") ? Vector3.Normalize(side + Ahead * .15f) : Ahead, words.Contains("back") ? null : words.Contains("side") ? ground + Ahead * 2 + new Vector3(0, 1.45f, 0) : canvas.Eye, words.Contains("sits") && w.Tick is > 100 and < 520, Says: says, Since: canvas.Time - .4f, Stance: words.Contains("habit") ? Habits.At(id, (w.Tick - 60) % 12 / 12f + .04f) : null, Idles: words.Contains("task") || words.Contains("meets")));
     }
     private static Vector3 _told;
+    // A sentence for each of the eight feelings, in their order, and one without.
+    private static readonly string[] Felt = ["“We only wanted you to be warm tonight.”", "“My wife says that I laugh in my sleep.”", "“You never told me about it, never.”", "“Somebody stood before my door tonight.”", "“The village made the bargain, not I.”", "“I have measured it with my own hand.”", "“That is not what I saw up there.”", "“Upstairs is let, to somebody else.”", "“The road goes down to the river there.”"];
     // One line each that they really say, for films of how they talk.
     private static readonly Dictionary<string, string> Lines = new()
     {

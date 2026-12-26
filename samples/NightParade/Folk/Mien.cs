@@ -13,10 +13,10 @@ internal sealed class Mien
     private readonly Likeness _body;
     private readonly int _seed;
     private readonly FaceRig _face;
-    private readonly float[] _shapes;
+    private readonly float[] _shapes, _strong;
     private (string Text, MotionClip Clip, float Seconds)? _line;
 
-    public Mien(Likeness body, int seed) { _body = body; _seed = seed; _face = new(body.Full); _shapes = new float[body.Full.Morphs.Count]; }
+    public Mien(Likeness body, int seed) { _body = body; _seed = seed; _face = new(body.Full); _shapes = new float[body.Full.Morphs.Count]; _strong = new float[_shapes.Length]; }
 
     /// <summary>One moment of a line that somebody plays: what the face does, where the eyes go away from you, and how the head turns, tips and leans.</summary>
     public readonly record struct Beat(float At, (string Shape, float Much)[] Face, Vector2 Eyes = default, Vector3 Head = default);
@@ -172,7 +172,7 @@ internal sealed class Mien
     /// <param name="habit">What the face does by itself, see <see cref="Habits"/>.</param>
     public void At(float time, Vector3? look, string? text = null, float since = 0, Vector3? faced = null, (float Much, (string Shape, float Much)[] Face, Vector2 Eyes, Vector3 Head) habit = default)
     {
-        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); foreach (var (shape, much) in Mood) Add(shape, much); float breath = Sin(time * Tau / 4.6f), loud = 0;
+        string? soon = since is < 0 and > -.4f ? text : null; if (since < 0) text = null; Array.Clear(_shapes); Array.Fill(_strong, 1); foreach (var (shape, much) in Mood) Add(shape, much); float breath = Sin(time * Tau / 4.6f), loud = 0;
         if (text != null)
         {
             if (_line?.Text != text) { float seconds = Long(text); var cues = Cues(text, seconds); _pieces = Pieces(text, cues, seconds); _line = (text, _face.Speak("line", cues, seconds + .3f, .075f), seconds); }
@@ -218,8 +218,8 @@ internal sealed class Mien
             {
                 // The feeling is there before the first word of its sentence, and stays until the next one takes over. The last one stays longest: what one keeps to oneself comes when the words are over.
                 if (_pieces[k] is not { Lie: false, Feels: not Feeling.None and var feels } piece) continue; bool last = k == _pieces.Length - 1; float ends = last ? piece.To + 1.5f : MathF.Max(piece.To + .15f, _pieces[k + 1].From - .10f);
-                float has = Ease((since - piece.From + .26f) / .30f) * Ease((ends - since) / (last ? .8f : .30f)); if (has <= 0) continue; float s = Chance(line_(text, k), 33) > .5f ? 1 : -1, talks = since < piece.To ? .62f : 1; var (shapes, eyes, head) = Feelings.Shape(feels, s);
-                foreach (var (shape, much) in shapes) Add(shape, much * has * (shape.StartsWith("mouth", StringComparison.Ordinal) ? talks : 1)); var held = Blind ? default : eyes * (has * (last && since > piece.To ? 1 : .8f) * Ease((ends - .5f - since) / .3f)); left += held.X; up += held.Y; lead += head * has;
+                float has = Ease((since - piece.From + .26f) / .30f) * Ease((ends - since) / (last ? .8f : .30f)); if (has <= 0) continue; float s = Chance(line_(text, k), 33) > .5f ? 1 : -1, talks = since < piece.To ? .80f : 1; var (shapes, eyes, head) = Feelings.Shape(feels, s);
+                foreach (var (shape, much) in shapes) { bool lids = shape.StartsWith("eyeB", StringComparison.Ordinal) || shape == "jawOpen"; Add(shape, much * has * (shape.StartsWith("mouth", StringComparison.Ordinal) ? talks : 1) * (lids ? 1 : Feelings.Strong)); if (!lids && _body.Full.FindMorph(shape) is >= 0 and var i_) _strong[i_] = Max(_strong[i_], 1 + (Feelings.Strong - 1) * has); } var held = Blind ? default : eyes * (has * (last && since > piece.To ? 1 : .8f) * Ease((ends - .5f - since) / .3f)); left += held.X; up += held.Y; lead += head * has;
                 if (feels == Feeling.Laughs) { float puff = Feelings.Chuckle(since - piece.To - .05f); Add("jawOpen", .22f * puff); lead.Y += .07f * puff; }
             }
             static int line_(string text, int k) => text.Length * 31 + k;
@@ -249,7 +249,8 @@ internal sealed class Mien
         if (Blind) { Add("eyeBlinkLeft", 1); Add("eyeBlinkRight", 1); Add("browInnerUp", .12f); }
         if (Dreams > 0) { _body.Gaze = Vector2.Lerp(gaze, new(0, .06f), Dreams); for (int i = 0; i < _shapes.Length; i++) _shapes[i] *= 1 - Dreams; Add("eyeBlinkLeft", .30f * Dreams); Add("eyeBlinkRight", .36f * Dreams); Add("jawOpen", (.13f + .02f * breath) * Dreams); Add("mouthLowerDownLeft", .12f * Dreams); }
         if (Asleep > 0) { _body.Gaze = Vector2.Lerp(gaze, new(0, -.3f), Asleep); _body.Turn = Vector3.Lerp(_body.Turn, new(.5f, -.1f, .12f), Asleep); foreach (string s in (string[])["eyeBlinkLeft", "eyeBlinkRight"]) { int i = _body.Full.FindMorph(s); _shapes[i] = float.Lerp(_shapes[i], 1, Asleep); } Add("jawOpen", .16f * Asleep); }
-        for (int i = 0; i < _shapes.Length; i++) _body[i] = Math.Clamp(_shapes[i], 0, 1);
+        // A strong feeling goes further than the face was measured for, as a painter would do it. Lids and lips that speak stay where they fit.
+        for (int i = 0; i < _shapes.Length; i++) _body[i] = Math.Clamp(_shapes[i], 0, _strong[i]);
         // At arm's length your two eyes are far enough apart that one sees which of them somebody looks at.
         Vector2 Small(int n) { float close = look is { } l ? Math.Clamp(.8f / Max(.4f, Vector3.Distance(l, Eye)), .35f, 1.2f) : .6f; int at = (int)(Chance(n, 16) * 4); return new Vector2(at switch { 0 or 3 => .040f, 1 => -.040f, _ => 0 }, at == 2 ? -.070f : 0) * close * (1 - .8f * Still) + new Vector2(Chance(n, 19) - .5f, Chance(n, 17) - .5f) * .022f; }
         // Where the head goes for a sentence: turned, up or down, and to one side.
