@@ -78,6 +78,12 @@
   "text": "“By the rim. Not by the spokes.”"
  },
  {
+  "id": "48dca6dd",
+  "who": "-",
+  "says": "The water is not our grave. It is the lid.",
+  "text": "“The water is not our grave. It is the lid.”"
+ },
+ {
   "id": "bc88d3b7",
   "who": "ferryman",
   "says": "Thirty years. I thought it was the wood.",
@@ -2701,6 +2707,18 @@
   "text": "“We go home tomorrow,” he says. “I will say that the winter won.”"
  },
  {
+  "id": "e916bf57",
+  "who": "kyuzo",
+  "says": "He has gone home. He has a sister. He took my half of the rice as well.",
+  "text": "“He has gone home,” says the man. “He has a sister. He took my half of the rice as well.”"
+ },
+ {
+  "id": "c2e46518",
+  "who": "kyuzo",
+  "says": "It is quiet without him.",
+  "text": "“It is quiet without him,” says the man."
+ },
+ {
   "id": "a5322e9a",
   "who": "kyuzo",
   "says": "I had a spear. He says that he had a knife. We have looked everywhere.",
@@ -3525,6 +3543,12 @@
   "who": "-",
   "says": "On odd nights for whoever comes. On even nights for nobody. Nobody looks.",
   "text": "“On odd nights for whoever comes. On even nights for nobody. Nobody looks.” A small tag hangs under it: odd."
+ },
+ {
+  "id": "15ba323e",
+  "who": "-",
+  "says": "We will bury you when you have died.",
+  "text": "“We will bury you when you have died.” Under it stand nineteen names, and no year."
  },
  {
   "id": "0f313993",
@@ -5975,5 +5999,40 @@
   "who": "-",
   "says": "After you.",
   "text": "“After you.”"
+ },
+ {
+  "id": "ca003ff9",
+  "who": "wet-woman",
+  "says": "Hold him for a moment. My hands are wet.",
+  "text": "“Hold him for a moment. My hands are wet.”",
+  "how": "soft, close"
+ },
+ {
+  "id": "c988f9a7",
+  "who": "wet-woman",
+  "says": "Everybody is in a hurry.",
+  "text": "“Everybody is in a hurry,” she says.",
+  "how": "soft, close"
+ },
+ {
+  "id": "cbef6e22",
+  "who": "wet-woman",
+  "says": "Only for a moment.",
+  "text": "“Only for a moment.”",
+  "how": "soft, close"
+ },
+ {
+  "id": "b548f78b",
+  "who": "wet-woman",
+  "says": "He is dry. Nobody ever brought him back dry.",
+  "text": "“He is dry,” she says. “Nobody ever brought him back dry.”",
+  "how": "soft, close"
+ },
+ {
+  "id": "114359ae",
+  "who": "wet-woman",
+  "says": "Not on the ground.",
+  "text": "“Not on the ground,” she says.",
+  "how": "soft, close"
  }
 ]

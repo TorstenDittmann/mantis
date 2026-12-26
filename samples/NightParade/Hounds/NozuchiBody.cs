@@ -66,7 +66,7 @@ internal static class NozuchiBody
     public static bool Ready()
     {
         var (skin, fur, hair) = (Skin, DogLook.Fur, DogLook.Hair); void Make() { for (int i = 0; i < 2; i++) Models[i] ??= Grow(Levels[i], skin, fur, hair); }
-        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Task.Run(Make); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (OperatingSystem.IsBrowser()) Make(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
+        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(Make); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (OperatingSystem.IsBrowser()) Make(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
     }
 
     private static SkinnedModel Grow(Fine d, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair)
