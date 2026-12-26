@@ -48,35 +48,35 @@ internal sealed class Rig
             m.Sheet(Sail, (u, v) => { float x = mid + (u - .5f) * wide; var p = At(x, v); return p + new Vector3(0, 0, .018f * Sin(u * PI) + .010f * Maker.Wave(u * 3 + strip * 7, v * 9, 1702)); }, 8, 18, Vector3.UnitZ, (u, v) => new(u * wide * 1.6f + strip * .37f, v * High * 1.6f), (u, v) => new(tone * (.92f + .16f * Maker.Wave(u * 2 + strip, v * 6, 1703)) * (1 - .30f * Pow(v, 6)), 1));
             // A patch of another cloth. Everybody here can sew.
             if (k == 1) m.Sheet(Sail, (u, v) => At(mid - .06f + u * .24f, .60f + v * .16f) + new Vector3(0, 0, .030f), 4, 4, Vector3.UnitZ, (u, v) => new(u * .4f + 3, v * .4f), (_, _) => new(.52f, .60f, .78f, 1));
-            foreach (int s in (int[])[-1, 1]) { float x = mid + s * (wide / 2 - .004f); var hem = new Vector3[13]; for (int i = 0; i <= 12; i++) hem[i] = At(x, i / 12f); m.Tube(Looks.Rope, hem, _ => .008f, null, 6); }
+            foreach (int s in (int[])[-1, 1]) { float x = mid + s * (wide / 2 - .004f); var hem = new Vector3[13]; for (int i = 0; i <= 12; i++) hem[i] = At(x, i / 12f); m.Tube(Looks.Rope, hem, _ => .013f, null, 6); }
         }
         foreach (int s in (int[])[-1, 1])
         {
-            var lace = new Vector3[29]; float mid = s * (wide + gap) / 2; for (int i = 0; i < lace.Length; i++) lace[i] = At(mid + (i % 2 == 0 ? -1 : 1) * (gap / 2 + .012f), .015f + .97f * i / (lace.Length - 1)) + new Vector3(0, 0, .012f); fine.Tube(Looks.Rope, lace, _ => .0045f, null, 5);
+            var lace = new Vector3[15]; float mid = s * (wide + gap) / 2; for (int i = 0; i < lace.Length; i++) lace[i] = At(mid + (i % 2 == 0 ? -1 : 1) * (gap / 2 + .012f), .015f + .97f * i / (lace.Length - 1)) + new Vector3(0, 0, .012f); fine.Tube(Looks.Rope, lace, _ => .0085f, null, 5);
         }
-        var foot = new Vector3[25]; for (int i = 0; i <= 24; i++) foot[i] = At((i / 12f - 1) * Half, 1); m.Tube(Looks.Rope, foot, _ => .011f, null, 6);
+        var foot = new Vector3[25]; for (int i = 0; i <= 24; i++) foot[i] = At((i / 12f - 1) * Half, 1); m.Tube(Looks.Rope, foot, _ => .018f, null, 6);
     }, 2) { Plain = 60 };
     private static readonly House Yard = new("coast-yard", (m, fine, _) =>
     {
-        m.Tube(Boat.Inside, [new(-Half - .13f, -.015f, 0), new(-.3f, .012f, 0), new(.3f, .012f, 0), new(Half + .13f, -.015f, 0)], t => .026f - .012f * Abs(2 * t - 1), new(1.2f, 1.08f, .92f), 9, null, 0, true);
-        m.Lash(Looks.Rope, new(0, .01f, -.01f), Vector3.UnitX, .040f, .010f, 6); for (int i = 0; i < 11; i++) fine.Lash(Looks.Rope, new((i - 5) * .155f, 0, 0), Vector3.UnitX, .029f, .006f, 2, false);
+        m.Tube(Boat.Inside, [new(-Half - .13f, -.015f, 0), new(-.3f, .012f, 0), new(.3f, .012f, 0), new(Half + .13f, -.015f, 0)], t => .036f - .015f * Abs(2 * t - 1), new(1.2f, 1.08f, .92f), 9, null, 0, true);
+        m.Lash(Looks.Rope, new(0, .01f, -.01f), Vector3.UnitX, .050f, .015f, 4); for (int i = 0; i < 7; i++) fine.Lash(Looks.Rope, new((i - 3) * .255f, 0, 0), Vector3.UnitX, .038f, .012f, 2, false);
     }, 1.2f) { Plain = 60 };
     /// <summary>The mast stands in a block on the bottom and leans on the beam. At the bow a bent cane holds the lantern.</summary>
     private static readonly House Mast = new("coast-mast", (m, fine, _) =>
     {
         m.Tube(Boat.Inside, [new(Side, .06f, Foot), new(Side, 1.6f, Foot), new(Side, 3.0f, Foot), new(Side, Top + .14f, Foot)], t => .046f - .016f * t, new(1.15f, 1.04f, .90f), 11, null, 0, true); m.Box(Boat.Tarred, new(.26f, .14f, .30f), new Vector3(Side, .12f, Foot), null, .012f);
-        m.Lash(Looks.Rope, new(Side, .60f, Foot), Vector3.UnitY, .050f, .011f, 5); m.Lash(Looks.Rope, new(Side, Top + .02f, Foot), Vector3.UnitY, .036f, .009f, 4);
+        m.Lash(Looks.Rope, new(Side, .60f, Foot), Vector3.UnitY, .056f, .019f, 4); m.Lash(Looks.Rope, new(Side, Top + .02f, Foot), Vector3.UnitY, .042f, .015f, 3);
         // It stands a hand beside the middle, so that whoever sculls sees the dog and the lantern. One stay goes to the bow, and the rope that lifts the yard comes down beside the mast.
-        m.Tube(Looks.Rope, [new(Side + .02f, Top - .02f, Foot - .04f), new(Side + .055f, 1.9f, Foot - .07f), new(Side + .055f, .98f, Foot - .05f)], _ => .008f, null, 6); m.Lash(Looks.Rope, new(Side, .98f, Foot), Vector3.UnitY, .046f, .010f, 7);
+        m.Tube(Looks.Rope, [new(Side + .02f, Top - .02f, Foot - .04f), new(Side + .055f, 1.9f, Foot - .07f), new(Side + .055f, .98f, Foot - .05f)], _ => .014f, null, 6); m.Lash(Looks.Rope, new(Side, .98f, Foot), Vector3.UnitY, .052f, .018f, 4);
     }, 4.4f) { Plain = 90 };
-    private static readonly House Stay = new("coast-stay", (m, _, _) => m.Tube(Looks.Rope, [new(Side, Top, Foot), new(.02f, 1.12f, 3.38f)], _ => .008f, null, 6), 4.4f) { Plain = 90 }, Cane = new("coast-cane", (m, _, _) =>
+    private static readonly House Stay = new("coast-stay", (m, _, _) => m.Tube(Looks.Rope, [new(Side, Top, Foot), new(.02f, 1.12f, 3.38f)], _ => .013f, null, 6), 4.4f) { Plain = 90 }, Cane = new("coast-cane", (m, _, _) =>
     {
-        m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .024f, .008f, 4);
+        m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .028f, .014f, 3);
     }, 4.4f) { Plain = 90 };
     /// <summary>One bright line on a ripple.</summary>
     private static readonly House Glint = new("coast-glint", (m, _, _) => m.Sheet(Gold, (u, v) => new(2 * u - 1, 0, (2 * v - 1) * (1 - (2 * u - 1) * (2 * u - 1))), 8, 2, Vector3.UnitY, (u, v) => new(u, v)), 1); private readonly Instance[] _path = new Instance[170];
     /// <summary>One metre of rope along Z.</summary>
-    internal static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
+    internal static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .012f, null, 6), 1) { Plain = 40 };
     internal static readonly Vector3 Lamp = new(0, 1.68f, 3.60f);
     /// <summary>Where the hands loosen the rope.</summary>
     internal static readonly Vector3 Cleat = new(Side, .98f, Foot);
