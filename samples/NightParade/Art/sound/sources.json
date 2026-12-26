@@ -393,6 +393,12 @@
     "license": "CC0-1.0",
     "sha256": "7be4ae86e5098f626d62514bcb0b5fe79a699472787f771d8594f08ec9c21081"
   },
+  "87565": {
+    "title": "gulps.",
+    "by": "SGAK",
+    "license": "CC0-1.0",
+    "sha256": "ba078e1f2246b75c8c844b4c5b65970c53bff1fc45584b6b8aeab1639875b8d5"
+  },
   "87781": {
     "title": "rain.",
     "by": "sagetyrtle",
@@ -1293,6 +1299,12 @@
     "license": "CC0-1.0",
     "sha256": "26e3166f385140355ff271a6b15f5a1e13932682c91b14b5d0485449143ab54c"
   },
+  "260131": {
+    "title": "Cannonball off dock, splashing, swimming.",
+    "by": "SpliceSound",
+    "license": "CC0-1.0",
+    "sha256": "39bf260f586c50f288eb9ee8a1786fcd1635098f9d5049c8ba4add4b6e478e58"
+  },
   "263487": {
     "title": "elk.3.",
     "by": "lwdickens",
@@ -1737,6 +1749,12 @@
     "license": "CC0-1.0",
     "sha256": "a4d202b40140869e3c2f88841730699a85dd721ab8e8f53ee9c15d192a4c3631"
   },
+  "387952": {
+    "title": "Water + straw, bubbling 2.",
+    "by": "giddster",
+    "license": "CC0-1.0",
+    "sha256": "05461b80b66ace7aaa8bd64be39ecfc5502cc4930927aa23716eec05f833ce58"
+  },
   "389304": {
     "title": "woodpecker1a.",
     "by": "AlanCat",
@@ -1880,6 +1898,12 @@
     "sha256": "93ffa6dc7a8591838ddefc7e6085487a84d4673a1fd58dbe1e1b9bc43fb97bfd",
     "split": "test",
     "row": 36450
+  },
+  "400088": {
+    "title": "monkey.",
+    "by": "Radio_fragola_gorizia",
+    "license": "CC0-1.0",
+    "sha256": "cff348c43f45bdc51c7a9c3f8805114b63f8e8161f143cb971a26a40ef1697c5"
   },
   "400643": {
     "title": "Wood panel board debris clatter falling constant.",
@@ -2037,6 +2061,12 @@
     "split": "train",
     "row": 163787
   },
+  "415500": {
+    "title": "Whistle.",
+    "by": "Exchanger",
+    "license": "CC0-1.0",
+    "sha256": "ce56bad229abd7fee5ee4ddf5baf7ce1645ed04664a4c001fd47fb18b9086f0b"
+  },
   "419976": {
     "title": "Chair.",
     "by": "14G_Panska_Kaminkova_A",
@@ -2100,6 +2130,12 @@
     "sha256": "ee87a2fe42db470e9de699d0f363049389786a7c7e2e0e979540ec3bef18149e",
     "split": "test",
     "row": 28886
+  },
+  "437953": {
+    "title": "G12-21-Monkey Chattering.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "5fb25ad75f212f9c16a0f52ae11ee5120a83983c3330c758d3adf04812c91359"
   },
   "438478": {
     "title": "G31-40-Rumbling Door.",
@@ -2479,6 +2515,12 @@
     "license": "CC0-1.0",
     "sha256": "8f9c77d82b48c2b460efe8dd4518d687bd3e2f5cdf490d1537cb680fd29c78ea"
   },
+  "482850": {
+    "title": "R23-13-Whales in Water.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "ee4101c2ebe0f0e2adf50dace65223cdb95adaad362cf72d27c5928b8581507e"
+  },
   "485250": {
     "title": "Swing 1 5.",
     "by": "Joao_Janz",
@@ -2674,6 +2716,12 @@
     "sha256": "c8113afe57e034c9221083e5d52cb2954b2d35e6957346dd507409e420799413",
     "split": "train",
     "row": 237552
+  },
+  "499293": {
+    "title": "5 - hairbrush.",
+    "by": "16F_Panska_Belakova_Marketa",
+    "license": "CC0-1.0",
+    "sha256": "0d9e1169f55401f0eae28a28edf3a304ee73f7fa43d5bd18ce29b88508795d58"
   },
   "499709": {
     "title": "shakuhachi sound.",
@@ -2937,6 +2985,12 @@
     "license": "CC0-1.0",
     "sha256": "5fbd50368f3dc796547558794397c4c160bcbd021e29b59af3256c9f9fdf7cec"
   },
+  "524571": {
+    "title": "jacuzzi.",
+    "by": "bruno.auzet",
+    "license": "CC0-1.0",
+    "sha256": "5e6da8cf49ab88647fa0bf7c9a42a331d6d161367caf12ec48fa6ef130a574f9"
+  },
   "524949": {
     "title": "Handling Mud.",
     "by": "Sheyvan",
@@ -2964,6 +3018,12 @@
     "sha256": "b2260bdacbb70669b9fc6f028aec83455f690a936ddf984757abf7fa90613313",
     "split": "train",
     "row": 280175
+  },
+  "531755": {
+    "title": "Gulp - Hard Swallow.",
+    "by": "magnuswaker",
+    "license": "CC0-1.0",
+    "sha256": "31f4971d2ca74174af439c515fdc577df715de545eb96f4874bc5495ab92a2ab"
   },
   "532139": {
     "title": "wet plastic hit.",
@@ -3024,6 +3084,12 @@
     "sha256": "083942f8d1ee9a1d7a6c26718fefa23e76670ee7d83433e5b868329bfd00c8ee",
     "split": "train",
     "row": 24856
+  },
+  "535243": {
+    "title": "female sharp inhale sounds.",
+    "by": "marythewitch",
+    "license": "CC0-1.0",
+    "sha256": "7586d8659371777b3f8c09dfec9aaafe86d35d921e48e867adfd7be235cb5f3e"
   },
   "537084": {
     "title": "Guitar string snap or breaks - various sounds.",
@@ -3431,6 +3497,12 @@
     "split": "train",
     "row": 201504
   },
+  "573192": {
+    "title": "Waves gentle distant gulls lake good water detail LAKE ONTARIO TO 180522.",
+    "by": "TRP",
+    "license": "CC0-1.0",
+    "sha256": "8127f256af95045b338039433c83f90ca27b50a3220b8577a004092ed81b6361"
+  },
   "574143": {
     "title": "Belt Squeeze Tight.",
     "by": "MWsfx",
@@ -3594,6 +3666,12 @@
     "sha256": "4e041f32242389a59878b8453f6184d9e929ba35b54bd91067c8be223343b59a",
     "split": "test",
     "row": 20917
+  },
+  "594211": {
+    "title": "Strange burping noise.",
+    "by": "Mafon2",
+    "license": "CC0-1.0",
+    "sha256": "b1cce632cf26706e481cba9bda13a507dab2da35c5d37f4563837c628c01ba76"
   },
   "594401": {
     "title": "Pulling roots.",

@@ -113,7 +113,7 @@ internal sealed class CountToTen : Hunt
         n.Door += Math.Clamp(door - n.Door, -.045f, .045f); n.Lid += Math.Clamp(lid - n.Lid, -.05f, .035f);
     }
     private static string Night(ProjectGame w) => ((int)((w.Clock / 9000f + 12) / 24)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-    private static readonly string[] Numbers = ["One.", "Two.", "Three.", "Four.", "Five.", "Six.", "Seven.", "Eight.", "Nine.", "Ten."]; private static string Said(int i) => Numbers[Math.Clamp(i, 0, 9)]; /* Three people count, and each line has one voice. */ private static string Word(int i) => Said(i)[..^1];
+    private static readonly string[] Numbers = ["One!", "Two!", "Three!", "Four!", "Five!", "Six!", "Seven!", "Eight!", "Nine!", "Ten!"]; private static string Said(int i) => Numbers[Math.Clamp(i, 0, 9)]; /* Three people count, and each line has one voice. Those who stand round the inn at midnight say "One." with a full stop. */ private static string Word(int i) => Said(i)[..^1];
 
     /// <summary>Nobody goes through a door that is shut.</summary>
     public static void Shut(ProjectGame w, Blade.Hunter h) { if (Open(w)) return; var p = In(h.Feet); if (p.Z is < -.06f or > 1.18f || p.Y is < .2f or > 1.9f || MathF.Abs(p.X - 2.7f) > .42f) return; float to = (p.X > 2.7f ? .42f : -.42f) + 2.7f - p.X; h.Shove(Silk.To(new(to, 0, 0)) - Silk.To(default)); }
