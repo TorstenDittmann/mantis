@@ -38,6 +38,8 @@ internal static class Reading
     internal static IEnumerable<Walker> Members(ProjectGame w) => Beheld.Left(w, Everybody());
     /// <summary>Those too who are dead.</summary>
     internal static Walker[] Everybody() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
+    /// <summary>One lantern stands behind the two lines and is stronger than the others, so that everybody before it is known by the outline.</summary>
+    internal static float Bright(Walker a) => a.Seed switch { 14 => 13f, 11 => 1.0f, His => 3.4f, _ => 2.6f };
     private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [
@@ -138,6 +140,8 @@ internal static class Reading
     internal static void Draw(ProjectGame w, Now n, Canvas canvas)
     {
         if (!All.TryGetValue(n, out var l)) return; int which = l.Which;
+        // The moon comes over the ridge from one side and lies blue on hats and shoulders.
+        canvas.Lights.Add(LocalLight.Point(Gate.On(-6.5f, 5.2f, -6.5f), new Vector3(.36f, .56f, 1) * 42, 17) with { Scatter = 0 });
         if (which >= 0 && !l.Hidden && l.Leaves < 0 && l.Holder != 4)
         {
             var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);

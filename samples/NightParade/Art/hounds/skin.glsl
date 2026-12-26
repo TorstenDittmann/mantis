@@ -7,7 +7,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float t = floor(i.color.z + .5); vec3 n = normalize(i.normal);
     if (dot(n, i.view) < 0.) n = -n;
     vec3 c = mix(vec3(.50, .43, .335), mix(vec3(.32, .118, .034), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
-    if (wild > 9.5) c = mix(mix(vec3(.38, .32, .235), vec3(.125, .092, .060), clamp(i.color.x, 0., 1.)), vec3(.009, .009, .010), smoothstep(.3, .7, i.color.y)); else if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
+    if (wild > 9.5) c = mix(mix(vec3(.44, .36, .24), vec3(.170, .080, .032), clamp(i.color.x, 0., 1.)), vec3(.009, .009, .010), smoothstep(.3, .7, i.color.y)); else if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
     if (feline) c = mix(mix(vec3(.60, .54, .47), cat > 2.5 ? vec3(.150, .095, .054) : vec3(.34, .150, .050), smoothstep(.3, .7, i.color.x)), vec3(.010, .008, .008), smoothstep(.3, .7, i.color.y));
     // The dog has no fur over this any more: it is painted. Two colours with a border as sharp as a brush makes it, darker along the ridge of the back, and rosy where the red begins.
     if (t < .5 && wild < .5 && cat < .5) {
@@ -65,6 +65,8 @@ void surface(inout Surface s, SurfaceInput i) {
         }
         // The eyes of a wolf are light, and that is what one remembers.
         if (wild > 5.5 && wild < 6.5) { c = mix(vec3(.0015), mix(vec3(.23, .125, .026), vec3(.10, .050, .014), smoothstep(.45, .92, r)) * (.65 + .7 * noise2(vec2(way * 12., r * 3.))), smoothstep(.27, .32, r)); c = mix(c, vec3(.007, .005, .004), smoothstep(.86, .93, r)); c = mix(c, vec3(.17, .115, .070), smoothstep(.965, 1., r)); }
+        // A tanuki looks out of its mask with two amber lamps.
+        if (wild > 9.5) { vec3 amber = mix(vec3(.95, .52, .07), vec3(.50, .16, .02), smoothstep(.45, .90, r)); c = mix(vec3(.003), amber, smoothstep(.36, .42, r)); c = mix(c, vec3(.012, .006, .006), smoothstep(.90, .97, r)); s.emissive = amber * .05 * smoothstep(.36, .42, r) * (1. - smoothstep(.88, .95, r)); }
         // The sky stands in every living eye, as a small light above the pupil.
         if (cat < 1.5 || feline) { vec3 to = i.view + vec3(0., .85, 0.), side = normalize(cross(vec3(0., 1., 0.), i.view)); c = mix(c * 1.35, vec3(.80, .84, .90), smoothstep(.978, .992, dot(n, normalize(to + side * .35))) * .85); }
         if (i.color.w < .5) c = vec3(.1, .02, .02);
