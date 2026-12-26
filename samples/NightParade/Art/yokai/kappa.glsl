@@ -44,5 +44,5 @@ void surface(inout Surface s, SurfaceInput i) {
     float dry = clamp(1. - life, 0., 1.) * step(kind, 1.7); c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * .6 + vec3(.30, .28, .23), dry * .75);
     s.baseColor = c * mix(vec3(.38, .40, .55), vec3(1.), smoothstep(.0, .55, open)); s.roughness = mix(.7, .45, wet); s.occlusion = mix(.35, 1., open); s.scatter = scatter;
     // By night a wet light runs along the edge of the shell and stands in the bowl, so that one knows it from far away.
-    float edge = pow(1. - clamp(dot(n, i.view), 0., 1.), 2.5), bowl = step(kind, .3) * smoothstep(.1200, .1140, length(p.xz - vec2(0., -.082))) * smoothstep(.963, .972, p.y); s.emissive += vec3(.30, .46, .62) * (.10 * edge * step(1.7, kind) * step(kind, 2.5) + .05 * edge * step(kind, 1.7) + .07 * bowl) * wet;
+    float edge = pow(1. - clamp(dot(n, i.view), 0., 1.), 2.5), bowl = step(kind, .3) * smoothstep(.1200, .1140, length(p.xz - vec2(0., -.082))) * smoothstep(.963, .972, p.y); s.emissive += vec3(.30, .46, .62) * (.050 * edge * step(1.7, kind) * step(kind, 2.5) + .018 * edge * step(kind, 1.7) + .035 * bowl) * smoothstep(.45, .75, wet);
 }
