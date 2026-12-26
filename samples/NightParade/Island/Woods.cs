@@ -100,7 +100,7 @@ internal sealed class Woods
                 new FoliageLevel(0, block)) { Reach = 60, Dense = .4f, Tilt = .8f });
             // Where nobody can climb, the rock comes out of the slope in ledges. Their front looks down the slope, and they lie in groups with bare earth between them.
             trees.Add(new(new TerrainScatter(190 + (ulong)k, 7.6f, (p, slope) => slope < Isle.Steepest * 1.02f ? 0 : Hill(p, 3.4f) * Smooth(.32f, .50f, Patch(p, 21, 211)) * .85f) { MinScale = .62f, MaxScale = 2.3f, Adjust = static p => p with { Position = p.Position with { Y = Ground.Height(p.Position.X, p.Position.Z) - .22f * p.Scale }, Turn = Fall(p) + .07f * (p.Rank - .5f), Stretch = .85f + .3f * p.Rank, Tint = Vector3.One * (.86f + .28f * p.Rank) } },
-                new FoliageLevel(0, crag), new FoliageLevel(.045f, ledge)) { Reach = 320, Dense = .5f, Tilt = .45f, Shadow = ledge, ShadowReach = 90 });
+                new FoliageLevel(0, crag), new FoliageLevel(.045f, ledge)) { Reach = 320, Dense = .5f, Tilt = .9f, Shadow = ledge, ShadowReach = 90 });
         }
 
         low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * much) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110));

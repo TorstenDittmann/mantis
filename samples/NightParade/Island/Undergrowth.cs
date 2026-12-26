@@ -268,14 +268,14 @@ internal static class Undergrowth
     }
 
     /// <summary>
-    /// Rock that stands out of a slope: a large ledge, two smaller ones that lie on the same layer beside and over it, and pieces that have come down. Its front looks along Z, which has to point down the slope. It is some four metres wide.
+    /// Rock that stands out of a slope: a large ledge, two smaller ones that lie on the same layer beside and over it, and pieces that have come down. It lies along the slope and its tops lean back to the level. Its front looks along Z, which has to point down the slope. It is some four metres wide.
     /// </summary>
     public static Mesh Crag(ShaderMaterial shading, uint seed, int level)
     {
-        var shape = new Shape(); var dice = new Dice(seed); float side = dice.Next() < .5f ? -1 : 1; var layer = Quaternion.CreateFromYawPitchRoll(.25f * dice.Around(), .12f + .1f * dice.Around(), side * dice.Between(.08f, .24f));
+        var shape = new Shape(); var dice = new Dice(seed); float side = dice.Next() < .5f ? -1 : 1; var layer = Quaternion.CreateFromYawPitchRoll(.25f * dice.Around(), -.42f + .1f * dice.Around(), side * dice.Between(.08f, .24f));
         void Lay(float x, float y, float z, float w, float h, float d, int cuts) => Block(shape, new(x * side, y, z), new(w, h, d), Quaternion.CreateFromYawPitchRoll(.35f * dice.Around(), 0, .06f * dice.Around()) * layer, dice, level == 0 ? cuts : 1, -.1f);
         Lay(0, .05f, 0, dice.Between(2.3f, 2.9f), 1.55f, 1.8f, 6); Lay(1.75f, -.18f, .15f, dice.Between(1.3f, 1.8f), 1.0f, 1.5f, 5); if (level > 0) return shape.Done(shading); Lay(-.55f, .72f, -.55f, dice.Between(1.3f, 1.7f), .85f, 1.2f, 5); Lay(-1.55f, -.12f, .30f, .95f, .75f, .9f, 4);
-        Lay(.65f, -.02f, 1.35f, .62f, .45f, .55f, 4); Lay(-.7f, -.06f, 1.75f, .36f, .30f, .34f, 3); return shape.Done(shading);
+        Lay(.65f, -.06f, 1.35f, .62f, .45f, .55f, 4); Lay(-.7f, -.08f, 1.75f, .36f, .30f, .34f, 3); return shape.Done(shading);
     }
 
     /// <summary>Roots that hold a slope: they come out of the ground above, run down along it, go under and come up again. Their way is Z.</summary>
