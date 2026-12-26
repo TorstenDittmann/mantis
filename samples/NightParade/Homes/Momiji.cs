@@ -26,17 +26,18 @@ internal static class Momiji
     private sealed record Lot(Townhouse House, Homestead At);
     private static Lot North(float s, Townhouse h) { h.Channel = true; return new(h, Stand(s, -Northern - h.Z, 1)); } private static Lot South(float s, Townhouse h) => new(h, Stand(s, Southern + h.Z, 3));
     private static Homestead Stand(float s, float l, float quarters) => new() { House = null!, At = On(s, l) with { Y = 0 }, Turn = Toward(quarters) };
+    private static Lot[] Sturdy(Lot[] all) { foreach (var lot in all) lot.House.Sturdy = true; return all; }
     internal static readonly Homestead Forge = Stand(52.9f, Southern + 1.6f, 3);
 
     /// <summary>Who lives where. Each house is drawn by itself. Between the paper maker and the potter a passage leads to the fields, and someone stands in it.</summary>
-    private static readonly Lazy<Lot[]> Rows = new(() =>
+    private static readonly Lazy<Lot[]> Rows = new(() => Sturdy(
     [
         North(51.7f, new(12, [Bars, Shop, Shop]) { Boards = Looks.Sootboard, Deep = 3, Trade = Trade.Pots }), North(44.7f, new(11, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Tall = true }), North(36.8f, new(13, [Shop, Shop, Door, Bars]) { Opens = true, Curtain = Looks.Indigo, CurtainTint = new(1.2f), Mark = 1, Trade = Trade.Paper }),
         South(44.1f, new(22, [Shop, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Boards = Looks.Sootboard, Curtain = Looks.Indigo, Mark = 0, Trade = Trade.Dye }),
         North(26.2f, new(14, [Bars, Bars, Door, Wall]) { Opens = true, Boards = Looks.Sootboard }), North(15, new(15, [Bars, Shop, Shop, Door, Bars]) { Opens = true, Tall = true, Curtain = Looks.Persimmon, Mark = 2, Wall = Looks.Lime, Trade = Trade.Tea, Loft = true }),
         South(29.1f, new(24, [Bars, Door, Bars]) { Opens = true, Wall = Looks.Lime, Deep = 5 }), South(22.1f, new(23, [Shop, Door, Bars]) { Opens = true, Curtain = Looks.Plum, Mark = 3, Deep = 3, Trade = Trade.Combs }), South(14.2f, new(25, [Bars, Door, Bars, Bars]) { Opens = true, Room = true, Tall = true }),
         new Lot(new(31, [Bars, Bars, Shop, Door, Bars, Bars, Wall]) { Opens = true, Tall = true, Wall = Looks.Lime, Deep = 5, Worn = true, Awake = 4, Outline = Outline.Headman }, Stand(-19, 1.5f, 0)), new Lot(new(34, [Bars, Bars, Door]) { Opens = true, Room = true, Outline = Outline.Lamps }, Stand(-15, -13.5f, .35f)), new Lot(new(35, [Door, Bars, Bars]) { Opens = true, Room = true, Outline = Outline.Washing }, Stand(-14, 16.5f, -.35f)),
-    ]);
+    ]));
 
     /// <summary>The teahouse, with the room above it that is yours.</summary>
     public static (Townhouse House, Homestead At) Tea { get { var lot = Rows.Value.First(l => l.House.Loft); return (lot.House, lot.At); } }

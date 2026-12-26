@@ -14,6 +14,8 @@ internal enum Outline { None, Headman, Lamps, Washing }
 internal sealed partial class Townhouse
 {
     public Outline Outline;
+    /// <summary>The same trunks, stones and boards under a roof of thick split planks. For houses of a row.</summary>
+    public bool Sturdy; private bool Straws => Outline != Outline.None;
     private bool Hat => Outline == Outline.Lamps; private bool Sunk => Outline == Outline.Washing; private bool Great => Outline == Outline.Headman;
     private static readonly Vector3 Trunk = new(.56f, .55f, .52f), Brown = new(.42f, .36f, .33f), Silver = new(.80f, .70f, .62f);
     private float Roll(int k) => Maker.Dice(seed * 91 + k, 430);
@@ -34,6 +36,7 @@ internal sealed partial class Townhouse
     /// <summary>What the years have done to the roof: one leans, one hangs, one has sunk in.</summary>
     private Vector3 Grown(Vector3 p)
     {
+        if (!Straws) { float along = Math.Clamp(p.X / (X + Side), -1, 1), high = Math.Clamp((p.Y - Plate) / (Z * Pitch), 0, 1.2f), low_ = .14f + .16f * Roll(11), at = .5f * (Roll(12) - .5f); return p + new Vector3(0, -low_ * high * Exp(-Pow((along - at) / .55f, 2)) + .10f * Pow(Abs(along), 3) * (1 - .5f * high) + .035f * Sin(p.X * 1.3f + seed), 0); }
         var r = Reeds; float up = Math.Clamp((p.Y - r.Eave) / (r.Ridge - r.Eave), 0, 1.3f), far = Math.Clamp(p.X / r.Long, -1.1f, 1.1f), low = Math.Clamp(1 - up * 2.2f, 0, 1);
         if (Hat) return p + new Vector3(1.05f * up * up, -.10f * far * (1 - up) + .10f * Sin(p.X * 1.1f) * low, .16f * up * up);
         if (Sunk) return p + new Vector3(0, -.62f * up * Exp(-Pow((far + .10f) / .34f, 2)) + .10f * up - .22f * far * far * low - .10f * Max(0, far) * low, 0);
@@ -44,7 +47,7 @@ internal sealed partial class Townhouse
     {
         float x = X, z = Z, plate = Plate; int n = front.Length; bool spare = shell.Spare; shell.Spare = true;
         // Every post is a trunk with its own bend, thick at the foot, on a stone of its own.
-        void Post(float px, float pz, int k, bool door) { Foot(shell, new(px, 0, pz), k); float r = (door ? .125f : .150f) + .035f * Roll(k); shell.Log(Looks.Pillar, new(px + .05f * (Roll(k + 1) - .5f), .24f, pz), new(px, plate + .1f, pz), r * 1.12f, r * .78f, door ? new(0, 0, .03f) : new(.10f * (Roll(k + 2) - .5f), 0, Sign(pz) * .05f), Trunk * (.85f + .3f * Roll(k + 3)), .09f, 9); }
+        void Post(float px, float pz, int k, bool door) { Foot(shell, new(px, 0, pz), k, Channel && pz > 0 ? .62f : 1); float r = (door ? .125f : .150f) + .035f * Roll(k); shell.Log(Looks.Pillar, new(px + .05f * (Roll(k + 1) - .5f), .24f, pz), new(px, plate + .1f, pz), r * 1.12f, r * .78f, door ? new(0, 0, .03f) : new(.10f * (Roll(k + 2) - .5f), 0, Sign(pz) * .05f), Trunk * (.85f + .3f * Roll(k + 3)), .09f, 9); }
         for (int i = 0; i <= n; i++) foreach (int s in (int[])[-1, 1]) Post(-x + i * Ken, s * (z + .05f), i * 7 + s + 9, s > 0 && (i < n && front[i] == Opening.Door || i > 0 && front[i - 1] == Opening.Door));
         for (int i = 1; i < Deep; i++) foreach (int s in (int[])[-1, 1]) Post(s * (x + .05f), -z + i * Ken, i * 7 + s + 120, false);
         // Sills, and beams that one had to turn until they lay: they come out past the corners.
@@ -56,12 +59,12 @@ internal sealed partial class Townhouse
         // One trunk over the whole front. It is the largest thing the house has, and it goes its own way.
         bool left = Roll(4) > .5f; float thick = Great ? .27f : .22f, y0 = Tall ? First - .02f : Lintel + .29f; shell.Log(Looks.Pillar, new(left ? -x - .78f : x + .78f, y0 + .04f, z + .17f), new(left ? x + .66f : -x - .66f, y0 - .02f, z + .17f), thick, thick * .66f, new(0, Great ? .20f : .13f, .03f), Trunk * 1.1f, .10f, 12);
         // The sides: broad boards below, a wall above, and one crooked brace across it.
-        float wall = plate + .16f; foreach (int s in (int[])[-1, 1])
+        float wall = plate + (Straws ? .16f : .09f); foreach (int s in (int[])[-1, 1])
         {
-            for (int i = 0; i < Deep; i++) { var b = s < 0 ? Farmhouse.Left(-z + i * Ken, -x) : Farmhouse.Right(z - i * Ken, x); float board = Great ? 1.75f : 1.45f; Planks(shell, b, board, i * 13 + s * 5 + 40); Plaster(shell, b, board - .1f, wall); }
-            shell.Log(Looks.Pillar, new(s * (x + .05f), 1.7f, -z + .2f), new(s * (x + .05f), plate - .1f, z - .3f), .10f, .13f, new(0, .26f, 0), Trunk * .75f, .09f, 8); if (Tall) shell.Log(Looks.Pillar, new(s * (x + .04f), First, -z), new(s * (x + .04f), First + .06f, z), .14f, .16f, new(0, .08f, 0), Trunk * .75f, .08f, 8);
+            for (int i = 0; i < Deep; i++) { var b = s < 0 ? Farmhouse.Left(-z + i * Ken, -x) : Farmhouse.Right(z - i * Ken, x); float board = Great ? 1.75f : 1.45f; Planks(shell, b, board, i * 13 + s * 5 + 40); Plaster(shell, b, board - .1f, Loft && s < 0 && i >= Deep - 2 ? Dress.Rise + .02f : wall); }
+            if (!Straws) Peak(shell, s); if (!Loft || s > 0) shell.Log(Looks.Pillar, new(s * (x + .05f), 1.7f, -z + .2f), new(s * (x + .05f), plate - .1f, z - .3f), .10f, .13f, new(0, .26f, 0), Trunk * .75f, .09f, 8); if (Tall) shell.Log(Looks.Pillar, new(s * (x + .04f), First, -z), new(s * (x + .04f), First + .06f, z), .14f, .16f, new(0, .08f, 0), Trunk * .75f, .08f, 8);
         }
-        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
+        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
         for (int i = 0; i < n; i++)
         {
             var b = Farmhouse.Front(-x + i * Ken, z); switch (front[i])
@@ -72,13 +75,13 @@ internal sealed partial class Townhouse
             }
             if (!Tall) Plaster(shell, b, First - .05f, wall);
         }
-        if (Tall) { Lids(shell); Above(shell, day, night); }
-        shell.Spare = spare; Thatched(shell, fine);
+        if (Tall || !Straws) Lids(shell); if (Tall) Above(shell, day, night);
+        shell.Spare = spare; if (Straws) Thatched(shell, fine); else Planked(shell);
     }
     private static float Sign(float v) => v < 0 ? -1 : 1;
 
     /// <summary>A field stone, half in the earth. Moss sits on some.</summary>
-    private void Foot(Maker m, Vector3 at, int k) { float r = .86f + .36f * Roll(k + 300); m.Stone(Looks.Field, at + new Vector3(.08f * (Roll(k + 301) - .5f), .06f + .03f * Roll(k + 302), .10f * Sign(at.Z) * Roll(k + 303)), new(r, .54f + .12f * Roll(k + 304), r * (.72f + .2f * Roll(k + 305))), Roll(k + 306) * 6, .85f, new Vector3(.95f, .98f, 1.04f) * (.8f + .35f * Roll(k + 307)), 9); }
+    private void Foot(Maker m, Vector3 at, int k, float size = 1) { float r = (.86f + .36f * Roll(k + 300)) * size; m.Stone(Looks.Field, at + new Vector3(.08f * (Roll(k + 301) - .5f), .06f + .03f * Roll(k + 302), .10f * Sign(at.Z) * Roll(k + 303)), new(r, (.54f + .12f * Roll(k + 304)) * (.4f + .6f * size), r * (.72f + .2f * Roll(k + 305))), Roll(k + 306) * 6, .85f, new Vector3(.95f, .98f, 1.04f) * (.8f + .35f * Roll(k + 307)), 9); }
 
     /// <summary>Four or five boards, and no two equal: each has its own width, its own end and its own lean.</summary>
     private void Planks(Maker m, Farmhouse.Bay b, float high, int k)
@@ -119,7 +122,7 @@ internal sealed partial class Townhouse
     {
         float low = First + .92f, high = Plate - .30f; for (int i = 0; i < front.Length; i++)
         {
-            var b = Farmhouse.Front(-X + i * Ken, Z); int k = i * 23 + 1000; Plaster(m, b, First - .1f, Plate + .16f); if (i % 3 == 2) { m.Log(Looks.Pillar, b.On(.1f, First + .55f, .05f), b.On(Ken - .1f, Plate - .1f, .05f), .10f, .08f, new(0, .20f, 0), Trunk * .75f, .08f, 7); continue; }
+            var b = Farmhouse.Front(-X + i * Ken, Z); int k = i * 23 + 1000; Plaster(m, b, First - .1f, Plate + (Straws ? .16f : .09f)); if (i % 3 == 2) { m.Log(Looks.Pillar, b.On(.1f, First + .55f, .05f), b.On(Ken - .1f, Plate - .1f, .05f), .10f, .08f, new(0, .20f, 0), Trunk * .75f, .08f, 7); continue; }
             Glow(day, night, b, .16f, low, Ken - .32f, high - low, .035f, Maker.Dice(seed * 9 + i, 407)); foreach (float y in (float[])[low - .02f, high]) m.Timber(Looks.Smoked, b.On(.02f, y, .10f), b.On(Ken - .02f, y + .03f, .10f), .13f, .15f, Vector3.UnitY, Trunk * 1.3f, .008f); for (int j = 0; j < 5; j++) { float q = .25f + j * .325f + .06f * (Roll(k + j) - .5f); m.Timber(Looks.Smoked, b.On(q, low, .10f), b.On(q + .03f * (Roll(k + j + 9) - .5f), high, .10f), .070f + .05f * Roll(k + j + 18), .05f, b.Along, Brown * (1.5f + .7f * Roll(k + j + 27)), .005f); }
         }
     }
@@ -141,6 +144,32 @@ internal sealed partial class Townhouse
         m.Flat(Looks.Dark, new(x - .74f, y - .1f, 0), new(1.48f, 0, 0), new(0, .62f, 0), Vector3.UnitZ); m.Flat(Looks.Dark, new(x - .74f, y - .1f, 0), new(1.48f, 0, 0), new(0, .62f, 0), -Vector3.UnitZ);
         foreach (int s in (int[])[-1, 1]) for (int i = 0; i < 5; i++) { float w = .30f + .12f * Roll(i + s + 1100), q = x - 1.02f + i * .42f; m.Timber(Looks.Cedar, new(q + .2f, y + .96f + .03f * Roll(i + 1110), 0), new(q + .2f + .05f * (Roll(i + 1120) - .5f), y + .40f - .08f * Roll(i + 1130), s * .98f), w + .08f, .07f, Vector3.UnitX, new Vector3(.9f, .8f, .74f) * (.6f + .5f * Roll(i * 2 + s + 1140)), .006f); }
         m.Log(Looks.Pillar, new(x - 1.2f, y + 1.02f, 0), new(x + 1.24f, y + 1.0f, 0), .10f, .08f, new(0, -.05f, 0), Trunk, .1f, 8);
+    }
+
+    /// <summary>The triangle under the roof, two trunks that come out of it, and one upright between them.</summary>
+    private void Peak(Maker m, int s)
+    {
+        float x = X, z = Z; m.Sheet(Wall, (u, v) => { float q = float.Lerp(-z, z, u); return new(s * (x + .022f), float.Lerp(Plate + .05f, Under(q) - .02f, v), q); }, 8, 2, new(s, 0, 0), (u, v) => new(u * z * 2, -v), (_, v) => new(Vector3.One * (.92f - .25f * v), 1)); m.Log(Looks.Pillar, new(s * (x + .05f), Plate, .06f), new(s * (x + .05f), Ridge - .30f, 0), .15f, .11f, default, Trunk * .8f, .08f, 7);
+        foreach (float q in (float[])[-z * .52f, 0, z * .52f]) m.Log(Looks.Pillar, new(s * (x - .3f), Under(q) - .16f, q), new(s * (x + Side + .16f), Under(q) - .14f, q), .125f, .14f, default, Trunk * .85f, .08f, 7);
+    }
+    /// <summary>Planks as long as an arm span and as thick as a hand, in rows, each with its own end. Large stones hold them, and in the middle the ridge has given way.</summary>
+    private void Planked(Maker shell)
+    {
+        var m = new Maker { Coarse = Coarse, Across = shell.Across, Spare = true }; const float over = Over + .16f, side = Side + .10f; float run = Z + over, y = Plate + .16f + Z * Pitch, end = X + side; int rows = Coarse ? 3 : 6;
+        foreach (int s in (int[])[-1, 1])
+        {
+            var up = Vector3.Normalize(new(0, 1, s * Pitch)); Vector3 At(float x, float t, float lift) => new Vector3(x, y - run * t * Pitch, s * run * t) + up * lift; float broad = (s < 0 ? 1.8f : 1) * (Coarse ? 2 : 1);
+            m.Flat(Looks.Reed, new(-end, y - .06f, 0), Vector3.UnitX * end * 2, new(0, -run * Pitch, s * run), -Vector3.UnitY, new(1.6f, 1.45f, 1.3f), 6, 3); for (float q = -end + .35f; q < end; q += .92f) m.Log(Looks.Pillar, At(q, .02f, -.15f), At(q + .08f * (Roll((int)(q * 7) + 70) - .5f), .97f, -.13f), .085f, .070f, default, Trunk * .7f, .06f, 6);
+            for (int row = 0; row < rows; row++) for (float q = -end; q < end - .08f;)
+            {
+                int k = 2000 + row * 230 + (int)((q + end) * 11) + (s < 0 ? 4000 : 0); float w = (.26f + .36f * Roll(k)) * broad; if (q + w > end - .16f) w = end - q; float a = Max(.0f, (row - .45f) / rows), b = Min(1.03f, (row + 1) / (float)rows + .045f * (Roll(k + 1) - .4f)), thick = row == rows - 1 ? .105f : .062f, warp = .035f * Roll(k + 2); bool fresh = Roll(k + 3) > .965f; var tone = fresh ? new(1.35f, 1.10f, .80f) : new Vector3(.86f, .84f, .84f) * (.52f + .62f * Roll(k + 4)); if (Roll(k + 5) > .84f) tone *= new Vector3(.78f, .92f, .68f);
+                m.Timber(Looks.Cedar, At(q + w / 2, a, .012f), At(q + w / 2 + .03f * (Roll(k + 6) - .5f), b, .085f + warp), w - .014f, thick, Vector3.UnitX, tone, .0039f); q += w;
+            }
+            m.Log(Looks.Pillar, At(-end - .05f, .94f, -.24f), At(end + .10f, .94f, -.22f), .10f, .13f, default, Trunk * .8f, .08f, 7); foreach (int e in (int[])[-1, 1]) m.Timber(Looks.Cedar, At(e * end, 0, -.03f), At(e * end, 1.01f, -.01f), .26f, .07f, up, Trunk * 1.3f, .0039f);
+            for (int i = 0; i < 2; i++) { float t = i == 0 ? .30f : .72f; m.Log(Looks.Bamboo, At(-end + .15f, t, .19f), At(end - .1f, t + .01f, .19f), .055f, .045f, default, null, .02f, 6); for (float q = -end + .5f; q < end - .3f; q += s < 0 ? 2.6f : 1.5f) { int k = 9000 + i * 300 + (int)(q * 13) + s; float r = .26f + .22f * Roll(k); m.Stone(Looks.Field, At(Min(q + .7f * Roll(k + 1), end - .35f), t - .015f, .22f), new(r * 1.35f, r * .75f, r * 1.1f), k, .8f, new Vector3(.95f, .98f, 1.04f) * (.85f + .3f * Roll(k + 2)), 8); } }
+        }
+        foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cedar, new(-end - .06f, y + .10f, s * .17f), new(end + .08f, y + .11f, s * .17f), .42f, .075f, new(0, -.42f, s), new(.70f, .66f, .64f), .0039f); m.Log(Looks.Pillar, new(-end - .20f, y + .22f, 0), new(end + .26f, y + .24f, 0), .13f, .10f, default, Trunk, .09f, 8);
+        m.Bend(Grown); shell.Take(m);
     }
 
     /// <summary>The shadow of such a roof: two slopes and two hips.</summary>
