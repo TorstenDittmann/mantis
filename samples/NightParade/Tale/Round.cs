@@ -46,7 +46,7 @@ internal static partial class Round
             Kind.Kasa => (36, 46, 1.25f, true, 11, "dark-hop"), Kind.Armour => (32, 60, 2.9f, true, 14, "spear"), Kind.Wet => (40, 66, 2.3f, false, 10, "grab"), Kind.Lamp => (52, 74, 1.9f, true, 9, "dark-fire"), Kind.Doll => (24, 40, 1.1f, true, 6, "dark-doll"), Kind.Kappa => (33, 66, 1.5f, true, 12, "kappa-swipe"), _ => (34, 52, 1.5f, true, 9, "dark-basket")
         };
         private float Stop => Who.Kind switch { Kind.Kasa => 2.6f, Kind.Armour => 2.45f, Kind.Wet => 1.9f, Kind.Lamp => 1.7f, Kind.Doll => 1.6f, _ => 1.35f };
-        private string Sounds => Who.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Doll => "cloth", Kind.Lamp => "paper", _ => "sandal" };
+        private string Sounds => Who.Kind switch { Kind.Kasa => "comes-kasa", Kind.Kappa => "comes-kappa", Kind.Wet => "comes-wet", Kind.Armour => "comes-iron", Kind.Doll => "comes-doll", Kind.Lamp => "comes-lamp", _ => "comes-straw" };
 
         public override void Tick()
         {
@@ -58,7 +58,7 @@ internal static partial class Round
                 case Moods.Calls:
                 {
                     // Three sounds, each nearer than the last. With the light in its face it does not come on.
-                    int beat = Long / 3, step = Math.Min(2, (Ticks - 1) / beat), since = Ticks - 1 - step * beat; float t = Ticks / (float)Long; bool shy = h.Lamp.Lit; if (since == 0) { _from = a.Feet; float left = Math.Max(Stop, Far(a.Feet, h.Feet) - (Far(a.Feet, h.Feet) - Stop) / (3 - step)); _to = h.Feet - Scale(toward, shy ? 5 : left); w.Cue(Sounds, a.Feet + new Vector3(0, .3f, 0), .75f + .25f * t); if (a.Kind == Kind.Armour) w.Cue("geta", a.Feet, .5f); }
+                    int beat = Long / 3, step = Math.Min(2, (Ticks - 1) / beat), since = Ticks - 1 - step * beat; float t = Ticks / (float)Long; bool shy = h.Lamp.Lit; if (since == 0) { _from = a.Feet; float left = Math.Max(Stop, Far(a.Feet, h.Feet) - (Far(a.Feet, h.Feet) - Stop) / (3 - step)); _to = h.Feet - Scale(toward, shy ? 5 : left); w.Cue(Sounds, a.Feet + new Vector3(0, .3f, 0), .75f + .25f * t); }
                     float k = Math.Min(1, since / (float)beat); if (a.Kind == Kind.Kasa) { float go = Math.Clamp((k - .30f) / .55f, 0, 1); a.Feet = Ground.On(Mix(_from, _to, go)); _lift = 4 * go * (1 - go) * .42f; if (since == (int)(beat * .86f)) w.Cue("geta", a.Feet, 1); } else Walk(_to, 2.6f); a.Act = a.Kind == Kind.Kappa ? "stalk" : a.Kind == Kind.Lamp ? "dark" : "";
                     if (a.Kind == Kind.Kappa && h.Crouched && far < 4.2f) { Bows(); break; } if (Ticks >= Long) { if (shy || far > Stop + 1.6f) { Go(Moods.Back); break; } Go(Moods.Strikes); a.Ahead = toward; _from = a.Feet; _to = Ground.On(h.Feet - Scale(toward, .75f)); Begins(); } break;
                 }
@@ -102,7 +102,7 @@ internal static partial class Round
         public override float Wound(int part, float force, Vector3 at, string how)
         {
             if (!Up) return 0; var a = Who; ring.Cuts.Add((w.Tick, at)); if (Still) { if (!ring.Quiet) { Go(Moods.Back); return 0; } Health = 0; } else Health -= force * (Open ? 1.45f : 1) * (part == 2 ? 1.2f : 1);
-            w.Cue(a.Kind is Kind.Kasa or Kind.Lamp ? "paper" : a.Kind == Kind.Armour ? "bar-knock" : a.Kind == Kind.Wet ? "wade" : "cloth", at, .9f); w.Cue("cut", at, .5f); if (Health <= 0 && !Still && Breaks(at)) return force; if (Health <= 0) { Health = 0; w.Facts["round.fell"] = w.Fact("round.fell") + "," + a.Seed; Go(Moods.Falls); w.Cue("breath", at, ring.Quiet ? .4f : .8f); if (a.Kind == Kind.Lamp) a.Act = "hurt"; return force; }
+            w.Cue(a.Kind is Kind.Kasa or Kind.Lamp ? "paper" : a.Kind == Kind.Armour ? "bar-knock" : a.Kind == Kind.Wet ? "wade" : "cloth", at, .9f); w.Cue("cut", at, .5f); if (Health <= 0 && !Still && Breaks(at)) return force; if (Health <= 0) { Health = 0; w.Facts["round.fell"] = w.Fact("round.fell") + "," + a.Seed; Go(Moods.Falls); w.Cue("sigh", at, ring.Quiet ? .4f : .8f); if (a.Kind == Kind.Lamp) a.Act = "hurt"; return force; }
             Go(Moods.Open); if (a.Kind is Kind.Lamp or Kind.Kappa) a.Act = "hurt"; return force;
         }
         public override void Named(bool right) { if (Up && Comes) Go(Moods.Back); }

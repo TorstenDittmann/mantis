@@ -52,7 +52,7 @@ internal static partial class Round
             friend.Guards = null; friend.Go(Moods.Back); friend.Who.Bows = .8f; Go(Moods.Open); Ticks = -70; w.Facts["round.owed"] = friend.Who.Seed.ToString(); w.Cue(friend.Sounds, friend.Heart, 1.2f); w.Cue("wood", friend.Heart, 1); ring.Spare(); return true;
         }
         /// <summary>A cut that would take it apart sends it back into the dark, the first time.</summary>
-        private bool Breaks(Vector3 at) { if (Lives <= 1) return false; Lives--; Health = 11; w.Facts["round.cut"] = w.Fact("round.cut") + "," + Who.Seed; w.Cue("breath", at, .7f); Go(Moods.Back); return true; }
+        private bool Breaks(Vector3 at) { if (Lives <= 1) return false; Lives--; Health = 11; w.Facts["round.cut"] = w.Fact("round.cut") + "," + Who.Seed; w.Cue("sigh", at, .7f); Go(Moods.Back); return true; }
     }
 
     internal sealed partial class Ring
