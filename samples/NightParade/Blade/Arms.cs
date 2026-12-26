@@ -71,7 +71,7 @@ internal static class Arms
         if (White.TeaHut.Holds(canvas, game, Limbs, eyes)) return;
         if (Mountain.Hall.Hands(canvas, game, Limbs, eyes) || Tale.Reading.Hands(canvas, game, Limbs, eyes) || Tale.Doors.Holds(canvas, game, Limbs, eyes)) return;
         // Who lies in a bed has the sword beside it.
-        if (h.Seated && h.Low < .6f) return;
+        if (h.Seated && (h.Low < .6f || Hounds.Monkeys.Of(game).Sits)) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
         // The hunt knows a head only as a capsule. The steel is seen where the skin of the face really is, a little way in.
         if (poise.Flesh > 0 && h.Goes > 0 && h.Way != Way.Thrust && Skin(game, h, blend) is { } skin)
