@@ -13,10 +13,10 @@ internal static class Undergrowth
     /// <summary>A rosette of fronds that rise, arch over and end near the ground. The two halves of a frond stand at an angle.</summary>
     public static Mesh Fern(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(41); int fronds = level == 0 ? 11 : 7, bits = level == 0 ? 6 : 3;
+        var shape = new Shape(); var dice = new Dice(41); int fronds = level == 0 ? 9 : 6, bits = level == 0 ? 5 : 2;
         for (int k = 0; k < fronds; k++)
         {
-            float a = k * 2.39996f + .4f * dice.Around(), l = dice.Between(.62f, .98f) * (k > 7 ? .7f : 1), lift = dice.Between(.95f, 1.35f) + (k > 7 ? .2f : 0); var outward = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); float wide = l * (Frond.Y - Frond.X) / (Frond.W - Frond.Z) * .5f; uint[] before = []; var at = outward * .02f + new Vector3(0, -.03f, 0);
+            float a = k * 2.39996f + .4f * dice.Around(), l = dice.Between(.62f, .98f) * (k > 6 ? .7f : 1), lift = dice.Between(.95f, 1.35f) + (k > 6 ? .2f : 0); var outward = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); float wide = l * (Frond.Y - Frond.X) / (Frond.W - Frond.Z) * .62f; uint[] before = []; var at = outward * .02f + new Vector3(0, -.03f, 0);
             for (int j = 0; j <= bits; j++)
             {
                 float t = (float)j / bits, lean = lift - t * (lift + .28f); var way = outward * Cos(lean) + new Vector3(0, Sin(lean), 0); if (j > 0) at += way * l / bits; var up = Vector3.Normalize(Vector3.Cross(side, way)); if (up.Y < 0) up = -up;
