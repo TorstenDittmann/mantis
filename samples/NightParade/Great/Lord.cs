@@ -161,7 +161,7 @@ internal sealed class Lord : Foe
     {
         if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var h = _w.Hunter; static float S(float x) => Easing.Smooth(x); float t = Ticks, quick = .11f, breath = MathF.Sin(Age * .022f); bool steps = true; var p = LordPose.Stand;
         Vector3 Gaze(Vector3 at) { var o = at - Feet; o = new Vector3(Dot(Flat(o), Right(Ahead)), o.Y, -Dot(Flat(o), Ahead)) / Size - (p.Hips + new Vector3(0, .64f, -.05f)); o = Unit(o); return new(Math.Clamp(o.X, -.7f, .7f), Math.Clamp(o.Y, -.7f, .35f), -MathF.Max(.45f, MathF.Abs(o.Z))); }
-        p.Hips.Y += .004f * breath; float eyes = .35f;
+        p.Hips.Y += .004f * breath; float eyes = .7f;
         switch (Mood)
         {
             case Order.Sits: p = LordPose.Sit; p.Front = Vector3.Lerp(p.Front, Gaze(h.Eyes), Wakes); steps = false; quick = .03f; eyes = .8f * Wakes; break;

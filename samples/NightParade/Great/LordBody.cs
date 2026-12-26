@@ -10,7 +10,7 @@ using B = MantisProject.Great.LordBones;
 namespace MantisProject.Great;
 
 /// <summary>
-/// The lord of the castle in the ice as one skinned model: black plates laced with red cord, an iron mask, white hair that froze while the wind blew through it, and on top of it the winter in three pieces that can burst from him.
+/// The lord of the castle in the ice as one skinned model, in shapes that one could draw in ten lines: a helmet that is too large, with two horns, a red mask under it, shoulder plates like wings, a skirt like a bell, and on his left side the winter as a few heavy crystals. The ice comes in three pieces that can burst from him.
 /// Vertex color: x a tone, y how open to the light, z a place on the piece (0 its upper edge, 1 its lower), w what it is, and by its fraction how much rime lies there. Made ahead by Art/great/lord.cs.
 /// </summary>
 internal static class LordBody
@@ -18,238 +18,237 @@ internal static class LordBody
     public const int Plate = 1, Iron = 2, Cloth = 3, Gilt = 4, Cord = 5, Hair = 6, Ice = 7, Hide_ = 8, Eyes = 9, Steel = 10, Skin = 11;
     private static Vector4 Paint(float tone, float open, float z, int kind, float rime) => new(tone, open, z, kind + Math.Clamp(rime, .02f, .98f));
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    private static Vector2 V2(float x, float y) => new Vector2(x, y) * B.Size;
+    private static int Few(float n, float fine, int least = 3) => Math.Max(least, (int)(n / fine));
 
     /// <param name="fine">1 up close, 2 across the hall and 4 far away.</param>
     public static Cast[] Build(float fine)
     {
         var body = Clothes(); var all = new Flesh(); All(all, body, fine); var parts = new List<Cast> { all.Part("armour") };
-        for (int k = 0; k < 3; k++) { var ice = new Flesh(); Winter(ice, k, fine); parts.Add(ice.Part("ice" + k)); }
-        var shade = new Flesh(); All(shade, body, 4); parts.Add(shade.Part("shade").Less(14000)); return [.. parts];
+        for (int k = 0; k < 3; k++) { var ice = new Flesh(); Winter(ice, k); parts.Add(ice.Part("ice" + k)); }
+        var shade = new Flesh(); All(shade, body, 4); parts.Add(shade.Part("shade").Less(9000)); return [.. parts];
     }
 
     private static void All(Flesh f, Clay body, float fine)
     {
-        f.Add(body.Skin(.0075f * fine), p => body.At(p, .02f).Hold, (p, n) => Paint(.3f, ApeBody.Light(body, p, n, .012f), Smooth(.2f, .06f, p.Y), p.Y < .17f ? Hide_ : Cloth, .25f + .5f * Smooth(.5f, .1f, p.Y)), (p, n) => new Vector2(Atan2(p.X - Sign(p.X) * .12f, -p.Z) * .11f, p.Y) * B.Size);
+        f.Add(body.Skin(.012f * Min(fine, 2.5f)), p => body.At(p, .02f).Hold, (p, n) => Paint(.3f, ApeBody.Light(body, p, n, .02f), Smooth(.2f, .06f, p.Y), p.Y < .19f ? Hide_ : Cloth, p.Y < .19f ? .85f * Smooth(.2f, .9f, n.Y) : .1f), (p, n) => new Vector2(Atan2(p.X - Sign(p.X) * .12f, -p.Z) * .11f, p.Y) * B.Size);
         Cuirass(f, fine); Skirt(f, fine); for (int s = 0; s < 2; s++) { Shoulders(f, s, fine); Arm(f, s, fine); Shin(f, s, fine); } Head(f, fine); Sword(f, fine);
     }
 
-    private static int Few(float n, float fine, int least = 3) => Math.Max(least, (int)(n / fine));
-
-    /// <summary>One row of scales, a thin plate with a lower edge that turns in. <paramref name="on"/> gives a point for u along the row, how far down it is from 0 to 1 and how far out from where it lies.</summary>
-    private static void Row(Flesh f, Func<float, float, float, Vector3> on, Func<float, float, Hold> hold, float wide, float high, float fine, int row, float rime, float shade = 1, int kind = Plate, bool round = false, int columns = 30, bool flip = false)
+    /// <summary>One heavy plate with a lower edge that turns in. <paramref name="on"/> gives a point for u along it, how far down it is from 0 to 1 and how far out from where it lies.</summary>
+    private static void Slab(Flesh f, Func<float, float, float, Vector3> on, Func<float, float, Hold> hold, float wide, float high, float fine, float tone, float rime, bool round = false, int columns = 14, float thick = .014f, float open = 1, int kind = Plate)
     {
-        int rows = fine > 2.5f ? 2 : 5; float[] down = rows == 2 ? [0, 1, 1.0f] : [0, .5f, .93f, 1, 1, .93f], out_ = rows == 2 ? [0, .006f, -.004f] : [0, .0035f, .0062f, .0052f, -.0010f, -.0030f];
-        f.Sheet(Few(columns, fine, 4), rows, round, (u, v) => { int k = (int)Round(v * rows); return on(u, down[k], out_[k]); }, (u, v) => hold(u, down[(int)Round(v * rows)]), (u, v) => { int k = (int)Round(v * rows); return Paint((row % 10) * .1f, shade * (.38f + .62f * Smooth(0, .35f, down[k])) * (k > 3 ? .5f : 1), down[k], kind, rime * .8f + .16f * down[k]); }, new(wide * B.Size, high * B.Size), flip);
+        float[] down = [0, .5f, .92f, 1, .98f, .80f], out_ = [0, thick * .8f, thick, thick * .55f, -thick * .5f, -thick * .6f];
+        f.Sheet(Few(columns, Min(fine, 2.5f), 4), 5, round, (u, v) => { int k = (int)Round(v * 5); return on(u, down[k], out_[k]); }, (u, v) => hold(u, down[(int)Round(v * 5)]), (u, v) => { int k = (int)Round(v * 5); return Paint(tone, open * (k > 3 ? .25f : .45f + .55f * Smooth(0, .4f, down[k])), k > 3 ? 1 : down[k], kind, rime * (1 - .7f * down[k])); }, V2(wide, high));
     }
 
     // ---------------------------------------------------------------- what lies under the armour
 
     private static Clay Clothes()
     {
-        var c = new Clay(); var down = -Vector3.UnitY; c.Rod(S.Pelvis, V(0, .890f, .045f), V(0, .980f, .045f), .115f, .108f, .05f, down, 1.25f).Rod(S.Loin, V(0, .98f, .045f), V(0, 1.12f, .045f), .100f, .105f, .05f, down, 1.25f).Egg(S.Chest, V(0, 1.225f, .040f), V(.160f, .140f, .105f), .04f, down).Rod(S.Chest, V(-.13f, 1.335f, .02f), V(.13f, 1.335f, .02f), .052f, .052f, .05f, down).Rod(S.Neck, V(0, 1.34f, .02f), V(0, 1.50f, -.005f), .060f, .055f, .04f, down);
+        var c = new Clay(); var down = -Vector3.UnitY; c.Rod(S.Pelvis, V(0, .890f, .045f), V(0, .980f, .045f), .115f, .108f, .05f, down, 1.25f).Rod(S.Loin, V(0, .98f, .045f), V(0, 1.12f, .045f), .100f, .105f, .05f, down, 1.25f).Egg(S.Chest, V(0, 1.225f, .040f), V(.170f, .140f, .110f), .04f, down).Rod(S.Chest, V(-.15f, 1.345f, .02f), V(.15f, 1.345f, .02f), .062f, .062f, .05f, down).Rod(S.Neck, V(0, 1.34f, .02f), V(0, 1.50f, -.005f), .080f, .070f, .04f, down);
         for (int s = 0; s < 2; s++)
         {
             Vector3 M(Vector3 v) => Side(v, s); Vector3 a = M(B.Shoulder), b = M(B.Elbow), f = M(B.Wrist), h = M(B.Hip), k = M(B.Knee), n = M(B.Ankle);
-            c.Egg(S.Arm + s, a, V(.066f, .066f, .064f), .04f, down).Rod(S.Arm + s, a, b, .062f, .056f, .03f, down).Rod(S.Fore + s, b, Vector3.Lerp(b, f, .93f), .056f, .034f, .03f, down);
-            // Wide trousers, bound below the knee.
-            c.Rod(S.Thigh + s, h, Vector3.Lerp(h, k, .85f), .108f, .104f, .05f, down).Egg(S.Shin + s, k + V(0, -.030f, 0), V(.092f, .074f, .096f), .05f, down).Rod(S.Shin + s, k + V(0, -.08f, 0), n + V(0, .02f, 0), .060f, .046f, .02f, down);
-            // Shoes of bearskin.
-            c.Rod(S.Foot + s, n + V(0, .035f, .005f), n + V(0, -.035f, .010f), .058f, .056f, .02f, down).Egg(S.Foot + s, n + V(0, -.048f, -.050f), V(.054f, .042f, .095f), .04f, V(0, -.2f, -1)).Egg(S.Toes + s, n + V(.006f, -.054f, -.140f), V(.055f, .036f, .060f), .035f, V(0, -.2f, -1));
+            // Sleeves that swell before the elbow, and wide trousers that hang over their binding below the knee.
+            c.Egg(S.Arm + s, a, V(.078f, .076f, .076f), .04f, down).Rod(S.Arm + s, a, b, .068f, .084f, .03f, down).Rod(S.Fore + s, b, Vector3.Lerp(b, f, .9f), .066f, .036f, .03f, down);
+            c.Rod(S.Thigh + s, h, Vector3.Lerp(h, k, .8f), .112f, .128f, .05f, down).Egg(S.Shin + s, k + V(0, -.035f, .004f), V(.128f, .088f, .128f), .04f, down).Rod(S.Shin + s, k + V(0, -.10f, 0), n + V(0, .02f, 0), .066f, .050f, .02f, down);
+            // Shoes of bearskin, as heavy as hooves.
+            c.Rod(S.Foot + s, n + V(0, .060f, .002f), n + V(0, -.030f, .008f), .078f, .084f, .02f, down).Egg(S.Foot + s, n + V(0, -.044f, -.045f), V(.070f, .048f, .110f), .04f, V(0, -.2f, -1)).Egg(S.Toes + s, n + V(.006f, -.050f, -.150f), V(.068f, .042f, .074f), .035f, V(0, -.2f, -1));
         }
-        c.Relief = (p, d) =>
-        {
-            if (Abs(d) > .03f) return d; float x = Abs(p.X); bool leg = p.Y < .96f && p.Y > .40f;
-            if (leg) { float a = Atan2(x - .12f, -p.Z); d += .0090f * Sin(a * 9 + 3 * At(p * 6)) * Smooth(.44f, .56f, p.Y) + .007f * Sin(p.Y * 70 + 4 * At(p * 9)) * Smooth(.60f, .48f, p.Y); }
-            else if (p.Y > 1 && x > .24f) { var w = p - Side(B.Shoulder, p.X < 0 ? 0 : 1); d += .0055f * Sin(w.Length() * 105 + 4 * At(p * 11)); }
-            else if (p.Y < .19f) d += .006f * (At(p * 60) - .5f) + .004f * (At(p * 160) - .5f);
-            return Max(d, .001f - p.Y);
-        };
+        // A few large folds, no small ones.
+        c.Relief = (p, d) => { if (Abs(d) > .05f) return d; float x = Abs(p.X); if (p.Y is < .96f and > .40f) d += .012f * Sin(Atan2(x - .12f, -p.Z) * 5 + 2 * p.Y) * Smooth(.42f, .52f, p.Y); return Max(d, .001f - p.Y); };
         return c;
     }
 
     // ---------------------------------------------------------------- the plates
 
-    /// <summary>A point of the breastplate. 0 is in front, and a quarter turn is his right side.</summary>
+    /// <summary>A point of the breastplate. 0 is in front, and a quarter turn is his right side. It is broad above and narrow at the belt.</summary>
     private static Vector3 Trunk(float a, float y, float out_)
     {
-        float up = Smooth(.95f, 1.22f, y), x = float.Lerp(.168f, .212f, up) - .040f * Smooth(1.25f, 1.40f, y), z = float.Lerp(.136f, .172f, up) - .030f * Smooth(1.26f, 1.40f, y); var (sin, cos) = SinCos(a);
+        float up = Smooth(.97f, 1.24f, y), x = float.Lerp(.168f, .240f, up) - .050f * Smooth(1.28f, 1.42f, y), z = float.Lerp(.136f, .200f, up) - .055f * Smooth(1.26f, 1.42f, y); var (sin, cos) = SinCos(a);
         float e = .80f; return B.Middle + V(Sign(sin) * Pow(Abs(sin), e) * (x + out_), y, -Sign(cos) * Pow(Abs(cos), e) * (z + out_));
     }
     private static Hold OnTrunk(float y) { float k = Smooth(1.02f, 1.20f, y), p = Smooth(1.04f, .95f, y); return new(S.Chest, k, S.Loin, (1 - k) * (1 - p), S.Pelvis, (1 - k) * p); }
 
     private static void Cuirass(Flesh f, float fine)
     {
-        const int Rows = 7; const float High = .062f, Low = .952f;
-        for (int r = 0; r < Rows; r++)
-        {
-            float top = Low + (Rows - r) * High * .92f, bottom = top - High * 1.12f; bool open = r < 3;
-            if (!open) Row(f, (u, d, o) => Trunk(u * Tau, float.Lerp(top, bottom, d), .010f + .008f * d + o), (_, d) => OnTrunk(float.Lerp(top, bottom, d)), 1.15f, High, fine, r, .12f, 1 - .25f * Smooth(4, 7, r), round: true, columns: 84);
-            // Above, the plates leave room for the arms.
-            else foreach (float back in (float[])[0, PI]) { float half = back == 0 ? .74f + .12f * r : .86f + .12f * r; Row(f, (u, d, o) => Trunk(back + (u * 2 - 1) * half, float.Lerp(top, bottom, d), .010f + .008f * d + o), (_, d) => OnTrunk(float.Lerp(top, bottom, d)), .42f, High, fine, r, back == 0 ? .25f : .4f, columns: 36); }
-        }
-        // The upper rim of iron, and the belt of white cloth over the lowest row.
-        foreach (float back in (float[])[0, PI]) Row(f, (u, d, o) => Trunk(back + (u * 2 - 1) * .70f, 1.372f - .030f * d - .018f * Cos((u * 2 - 1) * 1.5f) * (back == 0 ? 1 : .2f), .010f + o), (_, _) => new(S.Chest, 1), .40f, .03f, fine, 3, .4f, kind: Iron, columns: 30);
-        f.Sheet(Few(84, fine, 12), Few(10, fine, 3), true, (u, v) => { float a = u * Tau, w = v * 2 - 1; return Trunk(a, .990f + w * .026f + .004f * Sin(a * 3), .026f + .007f * (1 - w * w) + .0035f * Sin(w * 9 + a * 2)); }, (u, v) => OnTrunk(.990f), (_, v) => Paint(.85f, .55f + .45f * Smooth(0, .3f, Min(v, 1 - v)), v, Cloth, .3f), V2(1.2f, .06f), true);
-        for (int e = 0; e < 2; e++) { int k = e; f.Sheet(Few(8, fine), Few(22, fine, 6), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .030f * (1 - .35f * Smooth(.2f, 0, v)); var at = Trunk(.32f + .10f * k, .985f - v * (.24f + .07f * k), .034f + .030f * v + .010f * Sin(v * 7 + k)); return at + V(cos * r, 0, sin * r * .28f) * (1 + .3f * v); }, (_, v) => Skirts(T.Round(0), v * .55f), (_, v) => Paint(.85f, .9f, v, Cloth, .3f + .5f * v), V2(.12f, .32f), true); }
-        // Straps over the shoulders.
-        for (int s = 0; s < 2; s++) { int side = s; f.Sheet(Few(8, fine), Few(20, fine, 6), false, (u, v) => { float a = (v - .5f) * PI, w = u * 2 - 1; return Side(V(.128f + .036f * w, 1.330f + .072f * Cos(a) + .006f * (1 - w * w), .036f + .150f * Sin(a)), side); }, (_, _) => new(S.Chest, .8f, S.Collar + side, .2f), (u, v) => Paint(.2f, .9f, .5f, Iron, .75f), V2(.08f, .4f), side == 0); }
+        // Above a breastplate and a back with room for the arms, below it two hoops, and a thick white rope round the belly.
+        foreach (float back in (float[])[0, PI]) Slab(f, (u, d, o) => { float w = u * 2 - 1, y = float.Lerp(1.405f - .035f * (1 - w * w) * (back == 0 ? 1 : .2f), 1.185f, d); return Trunk(back + w * float.Lerp(.80f, 1.12f, d), y, .010f + .010f * d + o); }, (_, d) => OnTrunk(float.Lerp(1.39f, 1.185f, d)), .5f, .22f, fine, .0f, back == 0 ? .3f : .6f, columns: 18, thick: .018f);
+        Slab(f, (u, d, o) => Trunk(u * Tau, float.Lerp(1.215f, 1.085f, d), .004f + .012f * d + o), (_, d) => OnTrunk(float.Lerp(1.215f, 1.085f, d)), 1.3f, .13f, fine, .2f, .05f, true, 32, open: .85f);
+        Slab(f, (u, d, o) => Trunk(u * Tau, float.Lerp(1.110f, .965f, d), .004f + .012f * d + o), (_, d) => OnTrunk(float.Lerp(1.110f, .965f, d)), 1.2f, .13f, fine, .2f, .05f, true, 32, open: .7f);
+        f.Sheet(Few(48, Min(fine, 2), 16), Few(10, fine, 5), true, (u, v) => { float a = u * Tau; var (sin, cos) = SinCos(v * Tau); float r = .036f + .007f * Cos(a * 14 + v * Tau); return Trunk(a, .985f + sin * r, .030f + cos * r); }, (_, _) => OnTrunk(.985f), (u, v) => Paint(.85f, .55f + .45f * Smooth(-.8f, .6f, Sin(v * Tau)), .5f + .5f * Cos(u * Tau * 14 + v * Tau), Cloth, .3f), V2(1.2f, .2f));
+        // Its two ends hang down before him, one longer than the other.
+        for (int e = 0; e < 2; e++) { int k = e; f.Sheet(Few(8, fine, 5), Few(10, fine, 5), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .024f + .030f * v; var at = Trunk(.26f + .16f * k, .985f - v * (.34f - .11f * k), .050f + .050f * v); return at + V(cos * r, 0, sin * r * .5f); }, (_, v) => Skirts(T.Round(0), v * .6f), (_, v) => Paint(.85f, .9f, v, Cloth, .2f), V2(.15f, .32f)); }
+        for (int s = 0; s < 2; s++) { int side = s; f.Sheet(4, Few(10, fine, 5), false, (u, v) => { float a = (v - .5f) * PI, w = u * 2 - 1; return Side(V(.135f + .050f * w, 1.345f + .080f * Cos(a) + .010f * (1 - w * w), .036f + .165f * Sin(a)), side); }, (_, _) => new(S.Chest, .8f, S.Collar + side, .2f), (_, _) => Paint(.2f, .9f, .5f, Iron, .5f), V2(.1f, .4f)); }
     }
-    private static Vector2 V2(float x, float y) => new Vector2(x, y) * B.Size;
 
     private static Hold Skirts(float round, float t) { int chain = Math.Clamp((int)(round / Tau * T.HemChains), 0, T.HemChains - 1); float k = Math.Clamp(t * T.Pieces - .5f, 0, T.Pieces - 1); int piece = Math.Min((int)k, T.Pieces - 2); float g = k - piece; int first = T.Hem + chain * T.Pieces + piece; return new(first, 1 - g, first + 1, g); }
 
-    /// <summary>Eight plates of five rows that hang from the belt.</summary>
+    /// <summary>Eight tongues of three heavy plates that hang from the belt and open like a bell.</summary>
     private static void Skirt(Flesh f, float fine)
     {
-        for (int c = 0; c < T.HemChains; c++) for (int r = 0; r < 5; r++)
+        for (int c = 0; c < T.HemChains; c++) for (int r = 0; r < 3; r++)
         {
-            float a = T.Round(c), t0 = .04f + r * .185f, t1 = t0 + .215f, half = PI / T.HemChains * .96f; int row = r;
-            // Cords at first, then plates.
-            Row(f, (u, d, o) => { float t = float.Lerp(t0, t1, d), w = u * 2 - 1, k = a + w * half; var p = B.OnHem(k, t); var q = B.OnHem(a, t); var out_ = Vector3.Normalize(B.Out(a, t)); var flat = q + Vector3.Cross(out_, Vector3.UnitY) * -Vector3.Dot(p - q, Vector3.Cross(Vector3.UnitY, out_)); return Vector3.Lerp(p, flat, .55f) + out_ * (.016f + .007f * d + o + .006f * (c & 1)) * 1.1f; }, (_, d) => Skirts(a, float.Lerp(t0, t1, d)), .17f, .082f, fine, r + 1, .1f + .12f * r, 1, columns: 14);
+            float a = T.Round(c), t0 = .00f + r * .33f, t1 = t0 + .39f, half = PI / T.HemChains * .99f; int odd = c & 1;
+            Slab(f, (u, d, o) => { float t = float.Lerp(t0, t1, d), w = u * 2 - 1, k = a + w * half; var p = B.OnHem(k, t); var q = B.OnHem(a, t); var out_ = Vector3.Normalize(B.Out(a, t)); var flat = q + Vector3.Cross(out_, Vector3.UnitY) * -Vector3.Dot(p - q, Vector3.Cross(Vector3.UnitY, out_)); return Vector3.Lerp(p, flat, .5f) + out_ * (.012f + .014f * d + o + .016f * odd); }, (_, d) => Skirts(a, float.Lerp(t0, t1, d)), .22f, .15f, fine, r == 2 ? .8f : .2f, .05f, columns: 5, thick: .013f, open: 1 - .12f * odd);
         }
     }
 
-    /// <summary>The great square plate that hangs before each upper arm.</summary>
+    // ---- The wings: four broad plates that hang before each upper arm and stand away from it.
+    private static readonly Vector3 WingDown = Vector3.Normalize(new(.56f, -1, .02f)), WingOut = Vector3.Normalize(new(1, .56f, 0)), WingRoot = B.Shoulder + new Vector3(.010f, .105f, .010f);
+    private const float WingLong = .440f; private static Vector3 Wing(float w, float t, float o) => WingRoot + WingDown * (t * WingLong) + WingOut * (.060f - .060f * w * w + .030f * Sin(t * 2.2f) + o) + new Vector3(0, .030f * w * w * (1 - t), w * (.200f + .070f * t));
+    private static Hold OnWing(int s) => new(S.Arm + s, .55f, S.Collar + s, .45f);
+
     private static void Shoulders(Flesh f, int s, float fine)
     {
-        Vector3 M(Vector3 v) => Side(v, s); var down = Vector3.Normalize(V(.20f, -1, .02f)); var out_ = Vector3.Normalize(V(1, .20f, 0)); var root = B.Shoulder + V(.020f, .055f, .010f);
-        for (int r = 0; r < 6; r++)
-        {
-            float t0 = r * .058f, t1 = t0 + .068f; Row(f, (u, d, o) => { float w = u * 2 - 1, t = float.Lerp(t0, t1, d); return M(root + down * t + out_ * (.066f - .046f * w * w + .007f * d + o + .030f * Smooth(0, .1f, t)) + V(0, 0, w * (.150f + .08f * t))); }, (_, _) => new(S.Arm + s, .62f, S.Collar + s, .38f), .34f, .06f, fine, r + 2, .30f + .06f * r, columns: 24, flip: s == 0);
-        }
-        // The upper rim, gilt once, and three cords that hold it.
-        Row(f, (u, d, o) => { float w = u * 2 - 1; return M(root + down * (d * .034f - .030f) + out_ * (.058f - .044f * w * w + o + .022f * d) + V(0, 0, w * .150f)); }, (_, _) => new(S.Arm + s, .62f, S.Collar + s, .38f), .32f, .03f, fine, 4, .7f, kind: Gilt, columns: 24, flip: s == 0);
-        for (int k = -1; k < 2; k++) { int at = k; f.Sheet(6, Few(10, fine), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var p = Vector3.Lerp(V(.130f, 1.405f, .036f + .05f * at), root + V(.045f, -.012f, .09f * at), v) + V(0, .028f * Sin(v * PI), 0); return M(p + V(0, cos, sin) * .0085f); }, (_, v) => new(S.Chest, 1 - v, S.Collar + s, v), (_, _) => Paint(.5f, .9f, .5f, Cord, .4f), V2(.05f, .14f), s == 0); }
+        for (int r = 0; r < 4; r++) { float t0 = r * .235f, t1 = t0 + .285f; Slab(f, (u, d, o) => Side(Wing(u * 2 - 1, float.Lerp(t0, t1, d), .012f * d + o), s), (_, _) => OnWing(s), .42f, .11f, fine, r == 3 ? .8f : .2f, r == 0 ? .9f : .3f, columns: 10, thick: .017f); }
+        // The upper rim, a round bar of gilt iron.
+        f.Sheet(6, Few(12, fine, 6), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float w = v * 2 - 1, k = .020f * (1 - .5f * w * w); return Side(Wing(w * 1.04f, -.02f, 0) + WingOut * (cos * k) - WingDown * (sin * k), s); }, (_, _) => OnWing(s), (_, _) => Paint(.6f, 1, .5f, Gilt, .3f), V2(.1f, .42f));
     }
 
     private static void Arm(Flesh f, int s, float fine)
     {
         Vector3 M(Vector3 v) => Side(v, s); var way = Vector3.Normalize(B.Wrist - B.Elbow); var out_ = Vector3.Normalize(V(1, 0, .35f) - way * Vector3.Dot(V(1, 0, .35f), way)); var fore = Vector3.Cross(way, out_); float l = Vector3.Distance(B.Elbow, B.Wrist);
-        Vector3 On(float a, float t, float r) { var (sin, cos) = SinCos(a); return M(B.Elbow + way * (t * l) + (out_ * cos + fore * sin) * r); }
-        // Seven splints on the forearm, side by side, with cloth between.
-        for (int k = 0; k < 7; k++) { float a = (k - 3) * .36f; int n = k; f.Sheet(4, Few(8, fine), false, (u, v) => { float w = u * 2 - 1, t = float.Lerp(.16f, .90f, v); return On(a + w * .13f, t, float.Lerp(.066f, .046f, t) + .005f * (1 - w * w * w * w) - .008f * Smooth(.92f, 1, Abs(v * 2 - 1))); }, (_, _) => new(S.Fore + s, 1), (u, v) => Paint(.3f + .05f * n, .6f + .4f * Smooth(0, .3f, Min(u, 1 - u)), v, Iron, .35f), V2(.02f, .22f), s == 1); }
-        // A round boss on the elbow, and a band at the wrist.
-        f.Sheet(Few(18, fine, 6), Few(6, fine), true, (u, v) => { float a = u * Tau, r = v * .042f; var (sin, cos) = SinCos(a); return M(B.Elbow + out_ * (.050f + .024f * Sqrt(1 - .98f * v * v)) + way * (cos * r) + fore * (sin * r)); }, (_, _) => new(S.Arm + s, .5f, S.Fore + s, .5f), (_, v) => Paint(.5f, 1 - .3f * v, v, Iron, .5f), V2(.2f, .05f), s == 0);
-        f.Sheet(Few(24, fine, 8), 4, true, (u, v) => On(u * Tau, .90f + .10f * v, .043f + .006f * Sin(v * PI)), (_, _) => new(S.Fore + s, .7f, S.Hand + s, .3f), (_, v) => Paint(.5f, .8f, .5f, Cord, .4f), V2(.25f, .03f), s == 1);
-        // The hand in a black glove, with an iron plate over its back.
-        int first = f.Vertices.Count; var hand = SatoriClay.HandClay(s); f.Add(hand.Skin(.0036f * Min(fine, 2.6f)), p => hand.At(p, .0045f).Hold, (p, n) => Paint(.1f, ApeBody.Light(hand, p, n, .0045f), .2f, Hide_, .22f + .5f * SatoriBody.Knuckle(Side(p, s) - S.Wrist)), (p, n) => { var q = Side(p, s) - S.Wrist; return new Vector2(Vector3.Dot(q, S.Across), Vector3.Dot(q, S.Along)) * B.Size; });
-        f.Sheet(Few(12, fine, 4), Few(8, fine), false, (u, v) => { float w = u * 2 - 1; return Side(S.OnHand(w * (.042f - .010f * v), .004f + .094f * v, -.026f + .012f * w * w + .006f * v), s); }, (_, _) => new(S.Hand + s, 1), (u, v) => Paint(.6f, .9f, v, Iron, .5f), V2(.08f, .10f), s == 1);
+        // One guard that is wide at the elbow and narrow at the wrist.
+        Slab(f, (u, d, o) => { var (sin, cos) = SinCos((u * 2 - 1) * 1.75f); float r = float.Lerp(.096f, .054f, Smooth(0, .9f, d)) + o; return M(B.Elbow + way * (float.Lerp(-.16f + .20f * Abs(u * 2 - 1), .93f, d) * l) + (out_ * cos + fore * sin) * r); }, (_, _) => new(S.Fore + s, 1), .28f, .34f, fine, .0f, .35f, columns: 10, thick: .012f);
+        int first = f.Vertices.Count; var hand = SatoriClay.HandClay(s); f.Add(hand.Skin(.0062f * Min(fine, 2)), p => hand.At(p, .0045f).Hold, (p, n) => Paint(.1f, ApeBody.Light(hand, p, n, .0045f), .2f, Hide_, .05f), (p, n) => { var q = Side(p, s) - S.Wrist; return new Vector2(Vector3.Dot(q, S.Across), Vector3.Dot(q, S.Along)) * B.Size; });
+        f.Sheet(4, 4, false, (u, v) => { float w = u * 2 - 1; return Side(S.OnHand(w * (.048f - .010f * v), .000f + .094f * v, -.030f + .014f * w * w + .006f * v), s); }, (_, _) => new(S.Hand + s, 1), (_, v) => Paint(.2f, .9f, v, Plate, .3f), V2(.08f, .10f));
         for (int i = first; i < f.Vertices.Count; i++) f.Vertices[i] = f.Vertices[i] with { Position = Side(B.Wrist, s) + (f.Vertices[i].Position - Side(S.Wrist, s)) * B.Grip };
     }
 
     private static void Shin(Flesh f, int s, float fine)
     {
-        var knee = B.Knee + V(0, .040f, -.030f); var foot = B.Ankle + V(0, .040f, 0);
-        for (int k = 0; k < 5; k++) { float a = (k - 2) * .46f; int n = k; f.Sheet(5, Few(12, fine), false, (u, v) => { float w = u * 2 - 1, t = v, r = float.Lerp(.094f, .058f, Smooth(0, .45f, t)) + .012f * Smooth(.15f, 0, t); var (sin, cos) = SinCos(a + w * .21f); return Side(Vector3.Lerp(knee + V(0, n == 2 ? .035f : n is 1 or 3 ? .018f : 0, 0) * (1 - t), foot, t) + V(sin, 0, -cos) * (r + .004f * (1 - w * w)), s); }, (_, _) => new(S.Shin + s, 1), (u, v) => Paint(.2f + .1f * n, .55f + .45f * Smooth(0, .2f, Min(u, 1 - u)), v, Iron, .25f + .4f * v), V2(.05f, .36f), s == 1); }
-        foreach (float t in (float[])[.30f, .82f]) f.Sheet(Few(24, fine, 8), 6, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var (up, o) = SinCos(v * Tau); return Side(Vector3.Lerp(B.Knee + V(0, .02f, -.004f), foot, t) + V(sin, 0, -cos) * (float.Lerp(.080f, .062f, t) + .007f * o) + V(0, .010f * up, 0), s); }, (_, _) => new(S.Shin + s, 1), (_, _) => Paint(.5f, .8f, .5f, Cord, .5f), V2(.4f, .05f), s == 1);
+        var knee = B.Knee + V(0, -.02f, -.012f); var foot = B.Ankle + V(0, .045f, 0);
+        // A greave of one piece, and a plate over the knee that stands up to a point.
+        Slab(f, (u, d, o) => { float w = u * 2 - 1; var (sin, cos) = SinCos(w * 1.55f); float r = float.Lerp(.112f, .074f, Smooth(0, .7f, d)) + o; return Side(Vector3.Lerp(knee + V(0, .02f * (1 - w * w), 0), foot, d) + V(sin * r, 0, -cos * (r + .012f * Hill(w, .2f))), s); }, (_, _) => new(S.Shin + s, 1), .3f, .5f, fine, .0f, .1f, columns: 10, thick: .012f);
+        Slab(f, (u, d, o) => { float w = u * 2 - 1; var (sin, cos) = SinCos(w * 1.05f); return Side(knee + V(sin * (.118f + o), .125f - .19f * d - .075f * w * w * (1 - d) + .05f * w * w * d, -cos * (.128f + o) - .012f * Sin(d * PI)), s); }, (_, _) => new(S.Shin + s, .8f, S.Thigh + s, .2f), .2f, .2f, fine, .8f, .4f, columns: 8, thick: .013f);
     }
 
     // ---------------------------------------------------------------- the head
 
+    /// <summary>The head is built as large as a man's and then a third larger, from the neck up.</summary>
     private static void Head(Flesh f, float fine)
     {
-        var h = B.Head; Hold skull = new(S.Skull, 1); Vector3 rim = h + V(0, .040f, .012f);
-        // What one sees of the man: skin like paper round two eyes.
-        var man = new Clay(); man.Egg(S.Skull, h + V(0, .010f, -.004f), V(.074f, .100f, .088f), .02f).Egg(S.Skull, h + V(0, -.012f, -.082f), V(.013f, .024f, .018f), .015f); for (int s = 0; s < 2; s++) man.Egg(S.Skull, h + Side(V(.030f, .030f, -.082f), s), V(.024f, .007f, .010f), .010f).Egg(S.Skull, h + Side(V(.0325f, .010f, -.092f), s), V(.019f, .012f, .014f), .010f, cut: true);
-        f.Add(man.Skin(.0036f * Min(fine, 2.6f)), _ => skull, (p, n) => Paint(.4f, ApeBody.Light(man, p, n, .006f) * .8f, .3f, Skin, .15f), (p, _) => new Vector2(p.X, p.Y) * B.Size);
-        for (int s = 0; s < 2; s++) { int side = s; f.Sheet(Few(12, fine, 6), Few(8, fine, 4), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var (sv, cv) = SinCos(v * PI); return h + Side(B.Body.EyeAt, side) + V(sin * sv, -cv, -cos * sv) * .0135f; }, (_, _) => new(S.Eye + side, 1), (u, v) => Paint(.5f, 1, .5f, Eyes, .02f), V2(.05f, .03f)); }
+        int first = f.Vertices.Count; Skull(f, fine); for (int i = first; i < f.Vertices.Count; i++) f.Vertices[i] = f.Vertices[i] with { Position = B.Larger(f.Vertices[i].Position) };
+    }
+    private static readonly Vector3 Rim = B.Head + new Vector3(0, .040f, .012f);
+    private static Vector3 Bowl(float a, float e, float o = 0) { var (sin, cos) = SinCos(a); var (up, out_) = SinCos(e); return Rim + new Vector3(sin * out_ * (.128f + o), up * (.150f + o), -cos * out_ * (.146f + o)); }
+    /// <summary>The line of a horn, from his brow outward and up, on the right side. 0 to 1.</summary>
+    private static Vector3 Horn(float t) => Rim + new Vector3(.020f + .335f * Sin(t * 1.70f), .050f + .07f * t + .440f * t * t, -.150f - .020f * t);
 
-        // The mask: iron cheeks and a nose, a mouth that has been shouting for a very long time.
-        var mask = new Clay(); mask.Egg(S.Skull, h + V(0, -.052f, -.020f), V(.083f, .064f, .086f), .02f).Egg(S.Skull, h + V(0, -.100f, -.050f), V(.044f, .030f, .050f), .03f).Rod(S.Skull, h + V(0, .004f, -.092f), h + V(0, -.036f, -.122f), .010f, .015f, .014f);
-        for (int s = 0; s < 2; s++) mask.Egg(S.Skull, h + Side(V(.044f, -.024f, -.078f), s), V(.026f, .020f, .024f), .018f).Rod(S.Skull, h + Side(V(.012f, -.040f, -.110f), s), h + Side(V(.048f, -.078f, -.082f), s), .008f, .006f, .012f).Egg(S.Skull, h + Side(V(.036f, .016f, -.080f), s), V(.030f, .020f, .034f), .010f, cut: true).Egg(S.Skull, h + Side(V(.009f, -.044f, -.128f), s), V(.005f, .005f, .008f), .004f, cut: true);
-        mask.Egg(S.Skull, h + V(0, -.074f, -.104f), V(.030f, .013f, .040f), .010f, cut: true); mask.Relief = (p, d) => { var q = p - h; return Abs(d) > .012f ? d : d + .0022f * Sin(q.Y * 210 + 60 * Abs(q.X)) * Smooth(.018f, .045f, Abs(q.X)) * Smooth(-.020f, -.045f, q.Y); };
-        f.Add(mask.Skin(.0030f * Min(fine, 2.6f), p => p.Y < h.Y + .004f + .3f * Max(0, .02f - Abs(p.X - h.X)) && p.Z < h.Z + .045f), _ => skull, (p, n) => Paint(.9f, ApeBody.Light(mask, p, n, .008f), .4f, Iron, .3f), (p, _) => new Vector2(p.X, p.Y) * B.Size);
-        for (int s = 0; s < 2; s++) for (int t = 0; t < 4; t++) { int side = s, k = t; f.Sheet(5, 3, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .0042f * (1 - .5f * v); return h + Side(V(.004f + k * .0078f, (k == 2 ? -.066f : -.0645f) - .010f * v * (k == 2 ? 1.6f : 1), -.106f + .010f * k * k * .22f), side) + V(sin, 0, cos) * r; }, (_, _) => skull, (_, v) => Paint(.8f, .8f, v, Gilt, .2f), V2(.02f, .02f), true); }
+    private static void Skull(Flesh f, float fine)
+    {
+        var h = B.Head; Hold skull = new(S.Skull, 1); float cell = Min(fine, 2);
+        // Behind the mask it is dark, and in the dark are two eyes.
+        f.Sheet(10, 6, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var (sv, cv) = SinCos(v * PI); return h + V(sin * sv * .080f, .005f - cv * .095f, -.002f - cos * sv * .080f); }, (_, _) => skull, (_, _) => Paint(.1f, .1f, .5f, Hide_, .02f), V2(.4f, .2f));
+        f.Sheet(10, 6, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var (sv, cv) = SinCos(v * PI); return h + V(sin * sv * .046f, -.084f - cv * .030f, -.050f - cos * sv * .048f); }, (_, _) => skull, (_, _) => Paint(.1f, .0f, .5f, Hide_, .02f), V2(.2f, .1f));
+        for (int s = 0; s < 2; s++) { int side = s; f.Sheet(10, 6, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); var (sv, cv) = SinCos(v * PI); return h + Side(B.EyeOnMan, side) + V(sin * sv * 1.5f, (-cv + .55f * sin * sv) * .62f, -cos * sv) * .0135f; }, (_, _) => new(S.Eye + side, 1), (_, _) => Paint(.5f, 1, .5f, Eyes, .02f), V2(.05f, .03f)); }
 
-        // The helmet: a bowl of 32 plates with a rib on each seam, and a hole at the top with a gilt collar.
-        Vector3 Bowl(float a, float e, float o) { var (sin, cos) = SinCos(a); var (up, out_) = SinCos(e); float rib = .0040f * Pow(Abs(Cos(a * 16)), 12) * Smooth(1.45f, 1.2f, e); return rim + V(sin * out_ * (.118f + rib + o), up * (.128f + rib + o), -cos * out_ * (.136f + rib + o)); }
-        f.Sheet(Few(192, fine, 24), Few(14, fine, 5), true, (u, v) => Bowl(u * Tau, v * PI / 2 * .985f, 0), (_, _) => skull, (u, v) => Paint(.1f, 1, v, Iron, .35f + .5f * v), V2(.8f, .2f));
-        f.Sheet(Few(20, fine, 8), Few(8, fine, 4), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .020f + .010f * Cos(v * PI) + .003f * Cos(u * Tau * 8); return rim + V(sin * r, .124f + .022f * v, -cos * r); }, (_, _) => skull, (_, v) => Paint(.7f, 1, v, Gilt, .5f), V2(.12f, .04f));
-        f.Sheet(Few(40, fine, 10), Few(6, fine, 3), false, (u, v) => { float a = (u * 2 - 1) * 1.02f; var p = Bowl(a, .02f, 0); var (sin, cos) = SinCos(a); return p + V(sin, 0, -cos) * (.052f * v * Pow(Cos(a * 1.35f), .5f)) + V(0, -.016f * v - .010f * v * v, 0); }, (_, _) => skull, (_, v) => Paint(.1f, .9f, v, Iron, .55f), V2(.3f, .05f), true);
-        // The neck guard, five rows that open like a bell and leave the face free.
-        for (int r = 0; r < 5; r++) { int row = r; float t0 = r * .19f, t1 = t0 + .24f, half = 2.22f - .05f * r; Row(f, (u, d, o) => { float t = float.Lerp(t0, t1, d), a = PI + (u * 2 - 1) * half; var (sin, cos) = SinCos(a); float w = .128f + .108f * Pow(t, .85f) + .004f * d + o; return rim + V(sin * w, .008f - .142f * t - .012f * t * t * (1 + cos), -cos * (w * 1.02f + .012f)); }, (_, _) => skull, .75f, .036f, fine, r + 3, .25f + .1f * r, columns: 64); }
-        // Its upper row turns back on both sides and carries his sign.
-        for (int s = 0; s < 2; s++) { int side = s; f.Sheet(Few(10, fine, 4), Few(6, fine, 3), false, (u, v) => { var (sin, cos) = SinCos(.80f + .15f * u); return Side(rim + V(sin * .134f, .012f - .062f * v, -cos * .142f) + V(.72f, 0, .28f + .5f * u) * (.070f * u) + V(0, .010f * u, 0), side); }, (_, _) => skull, (u, v) => Paint(.6f, .9f, Max(Abs(u * 2 - 1), Abs(v * 2 - 1)), Gilt, .35f), V2(.08f, .07f), side == 1); }
-        // Two horns of gilt bronze. The left one has broken off, long ago, in another war.
+        // The mask in a few planes: brows that come down to the nose, cheeks like fists, and a mouth that has been shouting for a very long time.
+        var mask = new Clay(); mask.Egg(S.Skull, h + V(0, -.045f, -.014f), V(.092f, .078f, .088f), .02f).Egg(S.Skull, h + V(0, -.132f, -.060f), V(.050f, .034f, .054f), .02f).Rod(S.Skull, h + V(0, .030f, -.100f), h + V(0, -.024f, -.142f), .012f, .017f, .008f).Rod(S.Skull, h + V(-.016f, -.026f, -.122f), h + V(.016f, -.026f, -.122f), .013f, .013f, .008f);
+        for (int s = 0; s < 2; s++) mask.Rod(S.Skull, h + Side(V(.040f, -.034f, -.100f), s), h + Side(V(.086f, -.006f, -.066f), s), .019f, .022f, .006f).Rod(S.Skull, h + Side(V(.010f, .012f, -.128f), s), h + Side(V(.094f, .040f, -.074f), s), .016f, .018f, .006f).Rod(S.Skull, h + Side(V(.022f, -.040f, -.120f), s), h + Side(V(.058f, -.108f, -.084f), s), .009f, .015f, .006f).Egg(S.Skull, h + Side(V(.042f, .002f, -.106f), s), V(.034f, .014f, .040f), .004f, cut: true, turn: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, s == 0 ? -.45f : .45f));
+        mask.Egg(S.Skull, h + V(0, -.084f, -.112f), V(.048f, .029f, .050f), .005f, cut: true);
+        f.Add(mask.Skin(.0050f * cell, p => p.Z < h.Z + .045f), _ => skull, (p, n) => Paint(.9f, ApeBody.Light(mask, p, n, .012f), .4f, Iron, .02f), (p, _) => new Vector2(p.X, p.Y) * B.Size);
+        // Two teeth above and two below, as long as fingers.
+        for (int s = 0; s < 2; s++) foreach (var (x, y, l) in ((float, float, float)[])[(.029f, -.060f, -.038f), (.022f, -.112f, .030f)]) f.Sheet(5, 2, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .0090f * (1 - .9f * v); return h + Side(V(x + sin * r, y + l * v, -.122f + cos * r), s); }, (_, _) => skull, (_, _) => Paint(.8f, 1, .5f, Gilt, .02f), V2(.03f, .03f));
+
+        // The helmet: a high bowl with eight ribs, a brim that throws its shadow on the brows, and three broad plates round the neck.
+        f.Sheet(Few(64, Min(fine, 2), 32), Few(8, fine, 5), true, (u, v) => { float a = u * Tau, e = v * PI / 2 * .985f; return Bowl(a, e, .011f * Pow(Abs(Cos(a * 4)), 14) * Smooth(1.5f, 1.2f, e)); }, (_, _) => skull, (_, v) => Paint(.2f, 1, .3f, Iron, .3f + .5f * v), V2(.8f, .25f));
+        f.Sheet(8, 3, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = (.026f + .010f * Cos(v * PI)) * (1 - .3f * v); return Rim + V(sin * r, .143f + .050f * v, -cos * r); }, (_, _) => skull, (_, v) => Paint(.7f, 1, v, Gilt, .3f), V2(.12f, .06f));
+        Slab(f, (u, d, o) => { float a = (u * 2 - 1) * 1.25f; var (sin, cos) = SinCos(a); return Bowl(a, .10f, .004f) + V(sin * .7f, 0, -cos) * (.085f * d * Pow(Max(.05f, Cos(a * 1.15f)), .5f)) + V(0, -.012f * d - .016f * d * d + o, 0); }, (_, _) => skull, .4f, .1f, fine, .8f, .5f, columns: 14, thick: .009f);
+        for (int r = 0; r < 3; r++) { float t0 = r * .31f, t1 = t0 + .38f, half = 2.18f - .10f * r; Slab(f, (u, d, o) => { float t = float.Lerp(t0, t1, d); var (sin, cos) = SinCos(PI + (u * 2 - 1) * half); float w = .134f + .200f * Pow(t, .9f) + .010f * d; return Rim + V(sin * w, .010f - .165f * t - .020f * t * t * (1 + cos) + o, -cos * (w * .98f + .012f)); }, (_, _) => skull, 1.0f, .08f, fine, r == 2 ? .8f : .2f, .55f - .15f * r, columns: 26, thick: .012f); }
+        // Its upper plate turns back on both sides like two ears.
+        for (int s = 0; s < 2; s++) { int side = s; Slab(f, (u, d, o) => { float w = u * 2 - 1; return Side(Rim + V(.112f + .115f * d, .012f + .050f * d + .042f * w * (.8f + .9f * d), -.090f - .050f * d + .045f * d * d + o), side); }, (_, _) => skull, .12f, .11f, fine, .2f, .02f, columns: 4, thick: .009f); }
+        // Two horns of gilt bronze, narrow where they rise, broad above, and pointed. The left one has broken off, long ago, in another war.
         for (int s = 0; s < 2; s++)
         {
-            int side = s; float whole = s == 0 ? .46f : 1; Vector3 Horn(float t) => rim + V(.018f + .150f * Pow(t, .72f) - .060f * t * t * t, .034f + .330f * t, -.138f - .030f * Sin(t * 2.4f) + .03f * t);
-            f.Sheet(4, Few(26, fine, 6), true, (u, v) => { float t = v * whole; var at = Horn(t); var way = Vector3.Normalize(Horn(t + .01f) - at); var across = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitZ)); float w = .011f + .024f * Smooth(.05f, .80f, t) * (1 - Smooth(.86f, 1, t)) - (s == 0 && v > .97f ? .006f : 0); int c = (int)Round(u * 4) % 4; if (t > .985f) w = .001f; return Side(at + across * (c switch { 0 => w, 2 => -w, _ => 0 }) + V(0, 0, c switch { 1 => -.004f, 3 => .004f, _ => 0 }), side); }, (_, _) => skull, (_, v) => Paint(.6f, 1, v, Gilt, .25f + .4f * v), V2(.08f, .4f), side == 0);
+            int side = s; float whole = s == 0 ? .50f : 1;
+            f.Sheet(4, Few(14, Min(fine, 2), 7), true, (u, v) => { float t = v * whole; var at = Horn(t); var way = Vector3.Normalize(Horn(t + .01f) - at); var across = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitZ)); float w = .013f + .046f * Smooth(.05f, .62f, t) * (1 - Smooth(.66f, 1, t)) - .0125f * Smooth(.8f, 1, t); int c = (int)Round(u * 4) % 4; float jag = s == 0 && v > .97f ? .03f * (c == 0 ? 1 : c == 2 ? -.4f : 0) : 0; return Side(at + way * jag + across * (c switch { 0 => w, 2 => -w, _ => 0 }) + V(0, 0, c switch { 1 => -.010f, 3 => .010f, _ => 0 }), side); }, (_, _) => skull, (_, v) => Paint(.6f, 1, v, Gilt, .1f), V2(.08f, .5f));
         }
-        f.Sheet(Few(24, fine, 8), Few(6, fine, 3), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .036f * (1 - v); return rim + V(sin * r, .038f + cos * r, -.146f - .012f * Sqrt(Max(0, 1 - (1 - v) * (1 - v)))); }, (_, _) => skull, (_, v) => Paint(.6f, 1, v, Gilt, .3f), V2(.2f, .04f), true);
-        // A knot of cord under his chin.
-        f.Sheet(6, Few(40, fine, 10), false, (u, v) => { float a = (v * 2 - 1) * 1.45f; var (sin, cos) = SinCos(a); var (y, x) = SinCos(u * Tau); return h + V(sin * (.088f + .007f * x), -.112f * Pow(Max(cos, 0), .7f) - .006f + .007f * y, -.052f * cos - .010f - .004f * x); }, (_, _) => skull, (_, _) => Paint(.5f, .9f, .5f, Cord, .5f), V2(.05f, .3f), true);
+        f.Sheet(12, 3, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = .050f * (1 - v); return Rim + V(sin * r, .058f + cos * r, -.158f - .022f * Sqrt(Max(0, 1 - (1 - v) * (1 - v)))); }, (_, _) => skull, (_, v) => Paint(.6f, 1, v, Gilt, .1f), V2(.2f, .05f));
         Beard(f, fine);
     }
 
-    /// <summary>His hair and his beard. They froze in the wind that came in by the small door on his left, and have stayed as it held them.</summary>
+    /// <summary>His hair and his beard, a few large locks. They froze in the wind that came in by the small door on his left, and have stayed as it held them.</summary>
     private static void Beard(Flesh f, float fine)
     {
-        var dice = new Random(11); float R(float a, float b) => a + (b - a) * dice.NextSingle(); var h = B.Head; var wind = V(.82f, .02f, .16f); float thick = Pow(fine, .8f);
-        void Lock(Vector3 from, Vector3 way, float length, float wide, float blown, bool behind)
+        var h = B.Head; int rows = Few(8, fine, 4);
+        void Lock(Vector3 from, Vector3 mid, Vector3 to, float wide, bool behind)
         {
-            float turn = R(0, 6), curl = R(.004f, .012f) * (behind ? 2.2f : 1); Vector3 On(float t) => from + way * (length * t) + V(0, -.5f * length * t * t * (1 - blown), 0) + wind * (length * blown * t * t * .75f) + V(Sin(t * 9 + turn), 0, Cos(t * 7 + turn)) * (curl * t);
-            f.Sheet(2, Few(7, fine, 3), false, (u, v) => { var at = On(v); var along = Vector3.Normalize(On(v + .02f) - at); var across = Vector3.Normalize(Vector3.Cross(along, V(Sin(turn), .3f, Cos(turn)))); float w = u * 2 - 1; return at + across * (w * wide * (1 - .92f * v * v)) + Vector3.Cross(across, along) * (wide * .35f * (1 - w * w)); }, (_, v) => { float k = behind ? Smooth(.15f, .7f, v) * .85f : 0; return new(S.Skull, 1 - k, S.Chest, k); }, (u, v) => Paint(.5f, .35f + .65f * Smooth(0, .3f, v), v, Hair, .2f + .7f * v), V2(wide * 2, length));
+            Vector3 On(float t) => (1 - t) * (1 - t) * from + 2 * t * (1 - t) * mid + t * t * to;
+            f.Sheet(6, rows, true, (u, v) => { var at = On(v); var along = Vector3.Normalize(On(v + .02f) - at); var across = Vector3.Normalize(Vector3.Cross(along, V(at.X - h.X, 0, at.Z - h.Z + .001f))); var up = Vector3.Cross(across, along); var (sin, cos) = SinCos(u * Tau); float w = wide * (.55f + .8f * Smooth(0, .35f, v)) * (1 - .97f * Pow(v, 2.2f)); return at + across * (cos * w) + up * (sin * w * .42f); }, (_, v) => { float k = behind ? Smooth(.3f, .9f, v) * .7f : 0; return new(S.Skull, 1 - k, S.Chest, k); }, (u, v) => Paint(.5f, .45f + .55f * Smooth(0, .4f, v), v, Hair, .02f), V2(wide * 4, Vector3.Distance(from, to)));
         }
-        for (int i = 0; i < (int)(170 / thick); i++) { float a = R(-1.05f, 1.05f), y = R(-.128f, -.090f); Lock(h + V(Sin(a) * .050f, y, -.040f - .044f * Cos(a)), Vector3.Normalize(V(Sin(a) * .35f, -1, -.42f * Cos(a))), R(.13f, .26f) * (1.15f - .35f * Abs(a)), R(.0035f, .0065f) * thick, R(.32f, .52f), false); }
-        for (int i = 0; i < (int)(46 / thick); i++) { int s = i & 1; Lock(h + Side(V(R(.008f, .022f), -.056f, -.121f), s), Vector3.Normalize(Side(V(1, -.75f, -.25f), s)), R(.05f, .10f), R(.0024f, .0040f) * thick, R(.10f, .40f), false); }
-        for (int i = 0; i < (int)(190 / thick); i++) { float a = PI + R(-1.5f, 1.5f); var (sin, cos) = SinCos(a); Lock(h + V(sin * .080f, R(-.05f, .0f), -cos * .088f), Vector3.Normalize(V(sin * .30f, -1, -cos * .75f)), R(.30f, .56f), R(.008f, .015f) * thick, R(.12f, .5f), true); }
+        // The beard: one broad lock in the middle, and one on each side.
+        Lock(h + V(.000f, -.140f, -.090f), h + V(-.010f, -.250f, -.210f), h + V(.120f, -.430f, -.215f), .046f, false); Lock(h + V(-.044f, -.124f, -.076f), h + V(-.075f, -.220f, -.190f), h + V(.010f, -.345f, -.205f), .030f, false); Lock(h + V(.046f, -.122f, -.072f), h + V(.090f, -.200f, -.190f), h + V(.205f, -.330f, -.185f), .030f, false);
+        // The moustache, two horns that hang down.
+        for (int s = 0; s < 2; s++) Lock(h + Side(V(.006f, -.052f, -.136f), s), h + Side(V(.075f, -.040f, -.140f), s), h + Side(V(.112f, -.130f, -.100f), s) + V(.02f, 0, 0), .014f, false);
+        // Behind, a mane that the wind has taken to his right.
+        foreach (var (a, l, w) in ((float, float, float)[])[(-1.15f, .34f, .040f), (-.62f, .46f, .050f), (-.05f, .54f, .056f), (.55f, .50f, .050f), (1.10f, .38f, .042f)]) { var (sin, cos) = SinCos(PI + a); var from = h + V(sin * .085f, -.040f, -cos * .090f); Lock(from, from + V(sin * .12f, -l * .55f, -cos * .16f), from + V(sin * .10f + .30f * l, -l, -cos * .15f), w, true); }
     }
 
     // ---------------------------------------------------------------- the sword
 
+    /// <summary>A blade as broad as a hand.</summary>
     private static void Sword(Flesh f, float fine)
     {
         Hold hand = new(S.Hand + 1, 1); var edge = B.Body.Along; var side = B.Body.Palm;
-        float[] x = [-.0165f, -.010f, .003f, .0205f, .003f, -.010f], z = [0, .0046f, .0056f, 0, -.0056f, -.0046f];
-        f.Sheet(6, Few(44, fine, 10), true, (u, v) => { int c = (int)Round(u * 6) % 6; float t = v, w = 1 - .22f * t, tip = Smooth(.955f, 1, t); float across = x[c] * w; if (tip > 0) across = float.Lerp(across, -.0165f * w, tip * (across + .0165f * w) / (.037f * w) * .98f); return B.OnBlade(Max(t, .0001f)) + edge * across + side * (z[c] * w * (1 - tip * .8f)); }, (_, _) => hand, (u, v) => { int c = (int)Round(u * 6) % 6; return Paint(c / 6f, 1, c == 3 ? 1 : c is 2 or 4 ? .45f : 0, Steel, .15f + .45f * v); }, V2(.08f, B.Blade), true);
-        f.Sheet(Few(12, fine, 6), Few(36, fine, 5), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); return B.OnBlade(-v) + edge * (cos * .0205f) + side * (sin * .0135f); }, (_, _) => hand, (_, v) => Paint(.2f, 1, v, Cord, .25f), V2(.11f, B.Hilt));
-        f.Sheet(Few(28, fine, 8), 4, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = v is < .2f or > .8f ? .016f : .052f; return B.OnBlade(-.004f - .012f * (v > .5f ? 1 : 0)) + edge * (cos * r) + side * (sin * r); }, (_, _) => hand, (_, v) => Paint(.4f, .9f, v, Iron, .5f), V2(.3f, .1f));
-        f.Sheet(Few(12, fine, 6), 4, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float k = Sin(v * PI * .96f + .06f); return B.OnBlade(-1 - .05f * v) + (edge * (cos * .024f) + side * (sin * .017f)) * k; }, (_, _) => hand, (_, v) => Paint(.6f, .9f, v, Gilt, .5f), V2(.12f, .03f));
+        float[] x = [-.024f, -.014f, .006f, .034f, .006f, -.014f], z = [0, .0066f, .0080f, 0, -.0080f, -.0066f];
+        f.Sheet(6, Few(22, fine, 8), true, (u, v) => { int c = (int)Round(u * 6) % 6; float w = 1 - .15f * v, tip = Smooth(.93f, 1, v); float across = x[c] * w; if (tip > 0) across = float.Lerp(across, -.024f * w, tip * .98f); return B.OnBlade(Max(v, .0001f)) + edge * across + side * (z[c] * w * (1 - tip * .8f)); }, (_, _) => hand, (u, v) => { int c = (int)Round(u * 6) % 6; return Paint(c / 6f, 1, c == 3 ? 1 : c is 2 or 4 ? .45f : 0, Steel, .02f); }, V2(.12f, B.Blade));
+        f.Sheet(8, Few(16, fine, 6), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float k = 1 - .12f * Sin(v * PI); return B.OnBlade(-v) + edge * (cos * .0230f * k) + side * (sin * .0165f * k); }, (_, _) => hand, (_, v) => Paint(.2f, 1, v, Cord, .02f), V2(.11f, B.Hilt));
+        f.Sheet(16, 4, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = v is < .2f or > .8f ? .018f : .066f; return B.OnBlade(-.004f - .016f * (v > .5f ? 1 : 0)) + edge * (cos * r) + side * (sin * r); }, (_, _) => hand, (_, v) => Paint(.4f, 1, v, Gilt, .1f), V2(.3f, .1f));
+        f.Sheet(8, 4, true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float k = Sin(v * PI * .96f + .06f); return B.OnBlade(-1 - .05f * v) + (edge * (cos * .030f) + side * (sin * .022f)) * k; }, (_, _) => hand, (_, v) => Paint(.6f, .9f, v, Gilt, .1f), V2(.12f, .03f));
     }
 
     // ---------------------------------------------------------------- the winter on him
 
-    /// <summary>The ice in three pieces: 0 over his shoulders and arms, 1 over breast and belt, 2 over helmet and mask. Icicles hang where water ran before it froze.</summary>
-    private static void Winter(Flesh f, int piece, float fine)
+    /// <summary>One crystal: a bar with five or six flat sides that is thickest near its root and ends in a point off its middle.</summary>
+    private static void Crystal(Flesh f, Hold hold, Vector3 root, Vector3 tip, float wide, int seed, float flat = .75f)
     {
-        var dice = new Random(31 + piece); float R(float a, float b) => a + (b - a) * dice.NextSingle(); var c = new Clay(); var down = -Vector3.UnitY; var ends = new List<(Vector3 At, float Long, float Wide, Hold Hold)>();
-        if (piece == 0) for (int s = 0; s < 2; s++)
+        var dice = new Random(seed); float R(float a, float b) => a + (b - a) * dice.NextSingle(); int n = 5 + (seed & 1); var way = tip - root; float l = way.Length(); way /= l; var a = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .8f ? Vector3.UnitX : Vector3.UnitY)); var b = Vector3.Cross(way, a); float turn = R(0, 6);
+        var spokes = new (float At, float Long)[n]; for (int i = 0; i < n; i++) spokes[i] = (turn + (i + R(-.22f, .22f)) / n * Tau, R(.82f, 1.15f)); (float T, float W)[] rings = [(-.10f, .70f), (.26f, 1), (.70f, .66f)];
+        Vector3 On(int ring, int i) { var (at, k) = spokes[i % n]; var (sin, cos) = SinCos(at); return root + way * (l * (rings[ring].T + (ring == 2 ? .10f * Sin(at * 2 + turn) : 0))) + (a * cos + b * (sin * flat)) * (wide * k * rings[ring].W); }
+        void Face(float t0, float t1, params ReadOnlySpan<Vector3> p)
         {
-            Vector3 M(Vector3 v) => Side(v, s); float more = s == 0 ? 1.25f : 1; Vector3 Plated(float t, float w, float o) => M(B.Shoulder + V(.020f, .055f, .010f) + Vector3.Normalize(V(.20f, -1, .02f)) * t + Vector3.Normalize(V(1, .20f, 0)) * (.066f - .046f * w * w + .030f * Smooth(0, .1f, t) + o) + V(0, 0, w * (.150f + .08f * t)));
-            c.Egg(S.Arm + s, M(V(.275f, 1.398f, .015f)), V(.062f, .020f, .135f) * more, .04f, down); for (int i = 0; i < 9; i++) { float w = (i % 5) / 2f - 1 + R(-.15f, .15f), t = R(.02f, .13f) + (i > 4 ? R(.02f, .10f) * more : 0); c.Rod(S.Arm + s, Plated(t, w, .002f), Plated(t + R(.05f, .15f) * more, w + R(-.1f, .1f), .002f), R(.020f, .030f), R(.006f, .013f), .03f, down, 1.7f, V(0, 0, 1)); }
-            for (int i = 0; i < 4; i++) { var at = Vector3.Lerp(B.Elbow, B.Wrist, .05f + .2f * i); c.Rod(S.Fore + s, M(at + V(.048f, .020f, .01f * (i & 1))), M(at + V(.030f, -.045f, .03f)), R(.018f, .026f), R(.008f, .014f), .03f, down, 1.5f, V(.2f, .1f, 1)); }
-            for (int i = 0; i < 9; i++) { float w = i / 8f * 2 - 1 + R(-.08f, .08f); ends.Add((M(V(.352f + .02f * (1 - w * w), 1.010f + R(-.004f, .008f), .015f + w * .170f)), R(.05f, .19f) * more, R(.006f, .013f), new(S.Arm + s, .62f, S.Collar + s, .38f))); }
-            for (int i = 0; i < 4; i++) ends.Add((M(Vector3.Lerp(B.Elbow, B.Wrist, .2f + .2f * i) + V(.02f, -.055f, .04f)), R(.05f, .14f), R(.005f, .010f), new(S.Fore + s, 1)));
+            var normal = Vector3.Normalize(Vector3.Cross(p[1] - p[0], p[2] - p[0])); var middle = (p[0] + p[1] + p[2]) / 3; if (Vector3.Dot(normal, middle - (root + way * Vector3.Dot(middle - root, way))) < 0) normal = -normal; float tone = R(0, 1); uint first = (uint)f.Vertices.Count;
+            for (int i = 0; i < p.Length; i++) f.Put(new(p[i], normal, Paint(tone, 1, i < 2 ? t0 : t1, Ice, .02f), V2(Vector3.Dot(p[i] - root, Vector3.Normalize(p[1] - p[0])), Vector3.Dot(p[i] - root, way))), hold);
+            for (uint i = 2; i < p.Length; i++) { f.Indices.Add(first); f.Indices.Add(first + i - 1); f.Indices.Add(first + i); }
+        }
+        var end = root + way * l + a * (wide * R(-.25f, .25f)); for (int i = 0; i < n; i++) { for (int r = 0; r < 2; r++) Face(r * .4f, r * .4f + .4f, On(r, i), On(r, i + 1), On(r + 1, i + 1), On(r + 1, i)); Face(.8f, 1, On(2, i), On(2, i + 1), end); }
+    }
+
+    /// <summary>The ice in three pieces: 0 over his shoulders and arms, 1 over breast, back and hem, 2 over the helmet. It has grown on the side from which the wind came, his left.</summary>
+    private static void Winter(Flesh f, int piece)
+    {
+        int seed = 100 + piece * 50; void Grow(Hold hold, Vector3 from, Vector3 to, float wide, float flat = .75f) => Crystal(f, hold, from, to, wide, seed++, flat); var h = B.Head;
+        if (piece == 0)
+        {
+            // On the left shoulder a crag of four, the largest thing on him. On the right only two.
+            void On(int s, float w, float t, Vector3 way, float l, float wide) { var at = Side(Wing(w, t, -.01f), s); Grow(OnWing(s), at, at + Side(Vector3.Normalize(way), s) * l, wide); }
+            On(0, .10f, .02f, V(.62f, 1, .10f), .46f, .092f); On(0, -.55f, .06f, V(.95f, .75f, -.30f), .30f, .070f); On(0, .70f, .08f, V(.70f, .80f, .55f), .34f, .074f); On(0, .15f, .42f, V(1, .10f, .05f), .27f, .072f);
+            On(1, .25f, .04f, V(.80f, .85f, .25f), .24f, .062f); On(1, -.45f, .10f, V(1, .45f, -.20f), .16f, .048f);
+            // Under the wings it hangs.
+            foreach (var (s, w, l, wide) in ((int, float, float, float)[])[(0, -.70f, .20f, .030f), (0, -.05f, .32f, .042f), (0, .62f, .24f, .034f), (1, .10f, .17f, .028f), (1, .70f, .12f, .022f)]) { var at = Side(Wing(w, .97f, .0f), s); Grow(OnWing(s), at, at + V(0, -l, 0), wide, 1); }
+            var arm = Side(Vector3.Lerp(B.Elbow, B.Wrist, .10f), 0); Grow(new(S.Fore, 1), arm + V(-.05f, .02f, .02f), arm + V(-.24f, .10f, .16f), .056f); Grow(new(S.Fore, 1), arm + V(-.04f, -.07f, .01f), arm + V(-.17f, -.08f, .10f), .040f);
         }
         else if (piece == 1)
         {
-            for (int i = 0; i < 26; i++)
-            {
-                // Water ran down him and froze: tongues that begin at the breast and at the shoulder blades and grow thin toward the belt.
-                bool back = i > 14; float a = (back ? PI : -.15f) + R(-.85f, .85f), y = back ? R(1.14f, 1.36f) : R(1.08f, 1.34f), l = R(.05f, .17f), o = .010f; c.Rod(y > 1.12f ? S.Chest : S.Loin, Trunk(a, y, o), Trunk(a + R(-.06f, .06f), y - l * .6f, o + .004f), R(.014f, .025f), R(.008f, .015f), .030f, down, 1.7f, V(Cos(a), 0, Sin(a))).Rod(y > 1.2f ? S.Chest : S.Loin, Trunk(a, y - l * .55f, o + .004f), Trunk(a + R(-.08f, .08f), y - l * 1.3f, o + .004f), .013f, .004f, .025f, down);
-            }
-            for (int i = 0; i < 22; i++) { float a = i / 22f * Tau + R(-.1f, .1f); if (Cos(a) > .985f) continue; ends.Add((B.OnHem(a, .96f) + Vector3.Normalize(B.Out(a, 1)) * .022f, R(.04f, .17f), R(.005f, .012f), Skirts(a, .95f))); }
-            for (int i = 0; i < 9; i++) { float a = (i - 4) * .16f + R(-.05f, .05f); ends.Add((Trunk(a, 1.06f + R(-.02f, .02f), .040f), R(.05f, .12f), R(.005f, .010f), OnTrunk(1.06f))); }
+            // Down his breast on the left it lies in two long pieces, and out of his back stands a comb.
+            void Lies(float a0, float y0, float a1, float y1, float wide) => Grow(new(S.Chest, .8f, S.Loin, .2f), Trunk(a0, y0, .020f), Trunk(a1, y1, .040f), wide, .6f);
+            Lies(-.62f, 1.36f, -.30f, 1.06f, .070f); Lies(-.98f, 1.30f, -.82f, 1.02f, .060f); Lies(-.25f, 1.34f, -.02f, 1.17f, .044f);
+            foreach (var (x, y, l, wide) in ((float, float, float, float)[])[(-.10f, 1.36f, .34f, .070f), (.03f, 1.30f, .28f, .060f), (-.05f, 1.18f, .22f, .054f)]) { var at = V(x, y, .20f); Grow(new(S.Chest, 1), at, at + Vector3.Normalize(V(x * 2.5f, .55f, 1)) * l, wide); }
+            foreach (var (a, l, wide) in ((float, float, float)[])[(.6f, .13f, .026f), (1.9f, .15f, .028f), (3.2f, .22f, .036f), (4.1f, .28f, .042f), (4.9f, .21f, .036f), (5.6f, .15f, .028f)]) { var at = B.OnHem(a, 1) + Vector3.Normalize(B.Out(a, 1)) * .020f; Grow(Skirts(a, .95f), at, at + V(0, -l, 0), wide, 1); }
         }
         else
         {
-            var h = B.Head; for (int i = 0; i < 26; i++)
-            {
-                float a = R(-.9f, .9f) + (i % 3 == 0 ? -1.1f : PI), e = R(.25f, 1.45f); Vector3 On(float up) { var (sin, cos) = SinCos(a); var (y, x) = SinCos(Max(up, 0)); return h + V(0, .040f, .012f) + V(sin * x * (.121f - Min(up, 0) * .20f), y * .131f + Min(up, 0) * .10f, -cos * x * (.139f - Min(up, 0) * .20f)); }
-                c.Rod(S.Skull, On(e), On(e - R(.2f, .5f)), R(.016f, .026f), R(.008f, .014f), .03f, down, 1.6f, V(Cos(a), 0, Sin(a))); if (i < 13) c.Rod(S.Skull, On(R(-.2f, .1f)), On(R(-.85f, -.4f)), R(.012f, .018f), R(.004f, .009f), .025f, down, 1.5f, V(Cos(a), 0, Sin(a)));
-            }
-            c.Egg(S.Skull, h + V(-.070f, -.034f, -.054f), V(.024f, .050f, .034f), .03f, down);
-            // It lies on the left half of his face like a hand. The broken horn has grown again.
-            for (int i = 0; i < 5; i++) c.Rod(S.Skull, h + V(-.110f - .012f * i, .225f + .040f * i, -.145f), h + V(-.122f - .010f * i, .265f + .040f * i, -.142f + .004f * i), .014f - .0022f * i, .0118f - .0022f * i, .01f);
-            for (int i = 0; i < 17; i++) { float a = (i / 16f * 2 - 1) * 2.15f + PI; var (sin, cos) = SinCos(a); ends.Add((h + V(sin * .236f, -.106f - .012f * (1 + cos), .012f - cos * .250f), R(.03f, .13f), R(.004f, .010f), new(S.Skull, 1))); }
-            for (int i = 0; i < 9; i++) { float a = (i / 8f * 2 - 1) * .85f; ends.Add((h + V(Sin(a) * .160f, .012f, .012f - Cos(a) * .182f), R(.012f, .045f), R(.0028f, .006f), new(S.Skull, 1))); }
-        }
-        c.Relief = (p, d) => Abs(d) > .03f ? d : d + .010f * Abs(Cloud(p * 19, 2) - .5f) - .007f * Abs(At(p with { Y = p.Y * .3f } * 52) - .5f) + .003f * (At(p * 90) - .5f);
-        f.Add(c.Skin(.0062f * fine), p => c.At(p, .02f).Hold, (p, n) => Paint(At(p * 9), ApeBody.Light(c, p, n, .01f), .3f, Ice, Smooth(.1f, .8f, n.Y)), (p, _) => new Vector2(p.X + p.Z, p.Y) * B.Size);
-        foreach (var (at, l, w, hold) in ends)
-        {
-            float turn = R(0, 6); var lean = V(R(-.05f, .05f) + .05f, 0, R(-.05f, .05f)); f.Sheet(Few(7, fine, 4), Few(9, fine, 3), true, (u, v) => { var (sin, cos) = SinCos(u * Tau); float r = w * Pow(1 - v, .8f) * (1 + .22f * Sin(v * 21 + turn) * (1 - v)) + .0004f; return at + V(cos * r, .010f - l * v, sin * r) + lean * (l * v); }, (_, _) => hold, (_, v) => Paint(.5f, 1, v, Ice, .1f + .5f * (1 - v)), V2(w * 6, l), true);
+            Hold skull = new(S.Skull, 1); int first = f.Vertices.Count;
+            // The broken horn has grown again, thicker than it was, and beside it two more stand on the bowl.
+            var from = Side(Horn(.42f), 0); var mid = Side(Horn(.74f), 0); Grow(skull, from, mid + V(-.02f, .01f, 0), .040f); Grow(skull, Vector3.Lerp(from, mid, .72f), Side(Horn(1.04f), 0) + V(-.015f, .03f, 0), .044f);
+            Grow(skull, Bowl(-.9f, .75f, -.02f), Bowl(-.9f, .75f, -.02f) + Vector3.Normalize(V(-.75f, 1, .15f)) * .235f, .056f); Grow(skull, Bowl(-1.9f, .70f, -.02f), Bowl(-1.9f, .70f, -.02f) + Vector3.Normalize(V(-.70f, .85f, .70f)) * .20f, .054f); Grow(skull, Bowl(-2.9f, .9f, -.02f), Bowl(-2.9f, .9f, -.02f) + Vector3.Normalize(V(-.1f, .8f, 1)) * .15f, .046f);
+            // From the brim on his left hang three, like bars before the eye.
+            foreach (var (a, l, wide) in ((float, float, float)[])[(-.92f, .110f, .017f), (-.66f, .070f, .013f), (.95f, .060f, .013f)]) { var (sin, cos) = SinCos(a); var at = Bowl(a, .10f, .004f) + V(sin * .045f, -.012f, -cos * .062f); Grow(skull, at, at + V(0, -l, 0), wide, 1); }
+            foreach (var (a, l, wide) in ((float, float, float)[])[(-1.75f, .17f, .026f), (-2.3f, .13f, .022f), (2.6f, .11f, .020f), (1.8f, .08f, .017f)]) { var (sin, cos) = SinCos(a); var at = Rim + V(sin * .335f, -.160f - .020f * (1 + cos), -cos * .33f); Grow(skull, at, at + V(0, -l, 0), wide, 1); }
+            for (int i = first; i < f.Vertices.Count; i++) f.Vertices[i] = f.Vertices[i] with { Position = B.Larger(f.Vertices[i].Position) };
         }
     }
 }
