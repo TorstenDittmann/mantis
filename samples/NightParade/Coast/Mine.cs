@@ -205,7 +205,7 @@ internal sealed class Mine
     internal (Vector3 Left, Vector3 Right, Vector3 Way)? Net(ProjectGame w, Canvas canvas) { if (_world == null) return null; var at = At(canvas.Blend); if (Caught.Of(w).Grips(canvas, at) is not { } g) return null; return (Vector3.Transform(g.Left, at), Vector3.Transform(g.Right, at), Vector3.TransformNormal(g.Way, at)); }
     public void Draw(Canvas canvas, ProjectGame w)
     {
-        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(-.30f, .66f, -.35f)) * at, moves: true); Rig.Draw(canvas, w, at); Caught.Of(w).Pulled(canvas, w, at);
+        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard && !Caught.Of(w).Held ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(Caught.Of(w) is { Held: true, Side: < 0 } ? .42f : -.42f, .66f, -.35f)) * at, moves: true); Rig.Draw(canvas, w, at); Caught.Of(w).Pulled(canvas, w, at);
     }
     /// <summary>The water in it, and none of the sea.</summary>
     public void Pour(Canvas canvas, WaterGeometry sea) { if (_world == null) return; var (at, turn) = Shown(canvas.Blend); var look = sea.Sea; sea.Sea = look with { Foam = 0 }; sea.AppendHull(canvas.Scene, _hull!, at, turn, canvas.Blend); sea.Sea = look; }

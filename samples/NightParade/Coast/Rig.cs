@@ -90,6 +90,6 @@ internal sealed class Rig
         }
         // The lantern hangs still while the boat moves under it.
         bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, boat); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
-        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .30f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
+        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .20f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
     }
 }
