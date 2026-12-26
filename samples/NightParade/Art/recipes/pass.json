@@ -3,6 +3,7 @@
     "pass_snow": { "source": "pass/snow.glsl", "textures": { "picture": "color" } },
     "pass_ice": { "source": "pass/ice.glsl" },
     "pass_spring": { "source": "pass/spring.glsl" },
-    "pass_bare": { "source": "pass/bare.glsl" }
+    "pass_bare": { "source": "pass/bare.glsl" },
+    "pass_root": { "source": "pass/root.glsl", "textures": { "picture": "color", "facts": "2d", "loamcolor": "color", "loamfacts": "2d" }, "parameters": { "flesh": [1] } }
   }
 }
