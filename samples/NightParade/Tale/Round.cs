@@ -127,7 +127,8 @@ internal static partial class Round
         public int Rests => Fell < 6 ? 84 : 64;
         public Vector3 Place(Shade s) { var (y, x) = SinCos(s.Angle + Turned); float r = Wide + .5f * MathF.Sin(s.Who.Seed * 1.7f) + (s.Who.Kind == Kind.Doll ? -.5f : 0); if (Quiet && s.Post is { } post) return Ground.On(Middle + Scale(post, 1)); return Ground.On(Middle + new Vector3(x * r, 0, y * r)); }
         /// <summary>How far one can go from the middle to there before a trunk or a wall is in the way.</summary>
-        private Vector3 Free(Vector3 to) { var at = Middle; var way = Flat(to - Middle); int steps = (int)(Length(way) / .3f); for (int i = 0; i < steps; i++) { var next = Ground.Walk(at, Scale(way, 1f / steps), .34f); if (Far(next, at) < .2f) break; at = next; } return at; }
+        private Vector3 Free(Vector3 to) => Open(Middle, Flat(to - Middle));
+        private static Vector3 Open(Vector3 at, Vector3 way) { int steps = (int)(Length(way) / .3f); for (int i = 0; i < steps; i++) { var next = Ground.Walk(at, Scale(way, 1f / steps), .34f); if (Far(next, at) < .2f) break; at = next; } return at; }
         /// <summary>Whoever is still there at the end stands where one can get to them.</summary>
         private void Posts() { foreach (var s in All.Where(s => s.Up)) for (int i = 0; i < 24; i++) { var (y, x) = SinCos(s.Angle + Turned + (i % 2 == 0 ? 1 : -1) * i * .13f); var to = Middle + new Vector3(x * 4.6f, 0, y * 4.6f); if (Far(Free(to), to) > .4f || All.Any(o => o != s && o.Up && o.Post is { } p && Far(Middle + p, to) < 1.2f)) continue; s.Post = Flat(to - Middle); break; } }
         public void Hurt() => Spare();
@@ -135,7 +136,7 @@ internal static partial class Round
         {
             Ticks++; var h = w.Hunter; var y = h.Lamp; Middle = Ticks == 1 ? h.Feet : !Quiet ? Mix(Middle, h.Feet, .035f) : Far(Middle, h.Feet) > 11 ? Mix(Middle, h.Feet, .012f) : Middle; // at the end they keep their places, but nobody gets away from them
              if (Struck > 0) Struck--; bool lit = y.Lit && y.Yours;
-            Wide += Math.Clamp((Quiet ? 4.6f : Pauses ? lit ? 5.2f : 6.4f : lit ? Shy : Now == Part.Three ? 4.8f : Round_) - Wide, -.02f, .05f); if (!Quiet) Turned += .0007f; Cuts.RemoveAll(c => w.Tick - c.Tick > 40);
+            Wide += Math.Clamp((Quiet ? 4.6f : Now == Part.Large ? 7f : Pauses ? lit ? 5.2f : 6.4f : lit ? Shy : Now == Part.Three ? 4.8f : Round_) - Wide, -.02f, .05f); if (!Quiet) Turned += .0007f; Cuts.RemoveAll(c => w.Tick - c.Tick > 40);
             // Whoever is missing leaves a gap, and the others close it slowly.
             var up = All.Where(s => s.Up || s.Gap).OrderBy(s => s.Angle).ToArray(); if (up.Length > 1 && !Quiet) for (int i = 0; i < up.Length; i++) { if (up[i].Gap) continue; float before = i == 0 ? up[^1].Angle - MathF.Tau : up[i - 1].Angle, after = i == up.Length - 1 ? up[0].Angle + MathF.Tau : up[i + 1].Angle; up[i].Angle += Math.Clamp((before + after) / 2 - up[i].Angle, -.004f, .004f); }
             Glow = Quiet ? Math.Min(1, Glow + .01f) : Math.Clamp(Glow + (lit ? -1f / Oil : 0), 0, 1); if (lit && Glow <= 0) { y.Lit = false; w.Cue("breath", y.Flame, .8f); }
@@ -153,7 +154,7 @@ internal static partial class Round
     private static bool Tired(ProjectGame w, Walker a) => a.Id is "umeno/row" or "suma/row" or "aged/row" || a.Kind switch { Kind.Lamp => w.Fact("hunt.lantern") == "settled", Kind.Armour => w.Fact("marsh.end") == "called", Kind.Kasa => w.Fact("kasa.sandal") != "", Kind.Kappa => w.Fact("hunt.mill") == "settled", _ => false };
 
     /// <summary>Whom one has killed does not come either. That place stays empty, and nobody closes it.</summary>
-    private static bool Dead(ProjectGame w, Walker a) => a.Kind == Kind.Kappa && w.Fact("hunt.mill") == "killed" || a is { Kind: Kind.Lamp, Seed: 1 } && w.Fact("hunt.lantern") == "killed";
+    private static bool Dead(ProjectGame w, Walker a) => a.Kind == Kind.Kappa && w.Fact("hunt.mill") != "settled" || a is { Kind: Kind.Lamp, Seed: 1 } && w.Fact("hunt.lantern") == "killed";
 
     internal static IEnumerable<Func<bool>> Step(ProjectGame w)
     {
@@ -171,7 +172,7 @@ internal static partial class Round
     internal static void Tick(ProjectGame w, Now n) { if (!Games.TryGetValue(n, out var ring)) return; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore, a.FellBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows, a.Fell); n.V = Parade.Pace; ring.Tick(); }
     internal static Shade? Of(Now n, Walker a) => Games.TryGetValue(n, out var ring) ? Array.Find(ring.All, s => s.Who == a) : null;
     internal static bool Quiet(ProjectGame w) => w.Running is Parade && Parade.Of(w) is { Row: 7 } n && Games.TryGetValue(n, out var ring) && ring.Quiet;
-    internal static string Tell(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? $"{(r.Quiet ? "quiet " + r.Calm : r.Now + (r.Pauses ? " " + r.Pause : ""))} up {r.All.Count(s => s.Up)} left {r.Left} quietly {r.Quietly} struck {r.Struck} last {r.Last - r.Ticks} fighting {string.Join(" ", r.All.Where(s => s.Up && !s.Still))} glow {r.Glow:0.0} near {(r.All.Where(s => s.Up).MinBy(s => Far(s.Feet, w.Hunter.Feet)) is { } o ? $"{Far(o.Feet, w.Hunter.Feet):0.00} {o.Feet - w.Hunter.Feet:0.0} act {w.Hunter.Act} {o.Mood}" : "")} {string.Join(", ", r.All.Where(s => s.Up && s.Mood != Moods.Stands))}" : "";
+    internal static string Tell(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? $"{(r.Quiet ? "quiet " + r.Calm : r.Now + (r.Pauses ? " " + r.Pause : ""))} up {r.All.Count(s => s.Up)} left {r.Left} quietly {r.Quietly} struck {r.Struck} last {r.Last - r.Ticks} guest {r.Guest} waits {r.Guest?.Waits} reply {r.Guest?.Reply} off {(r.Guest is { } g ? Far(g.Feet, w.Hunter.Feet) : 0):0.0} to {(r.Guest is { } g2 ? Far(g2.Feet, g2.Beside) : 0):0.0} fighting {string.Join(" ", r.All.Where(s => s.Up && !s.Still))} glow {r.Glow:0.0} near {(r.All.Where(s => s.Up).MinBy(s => Far(s.Feet, w.Hunter.Feet)) is { } o ? $"{Far(o.Feet, w.Hunter.Feet):0.00} {o.Feet - w.Hunter.Feet:0.0} act {w.Hunter.Act} {o.Mood}" : "")} {string.Join(", ", r.All.Where(s => s.Up && s.Mood != Moods.Stands))}" : "";
     internal static (int Up, int Fell, bool Quiet) Count(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? (r.All.Count(s => s.Up), r.All.Count(s => !s.Up), r.Quiet) : default;
 
     // ---------------------------------------------------------------- the pilot
@@ -192,6 +193,10 @@ internal static partial class Round
         {
             // One look round by the light of the lantern.
             if (!h.Lamp.Lit && r.Glow > .95f && r.Pause % 60 == 0 && r.Pause < 1000 && skill > .3f) return new(LookX: .02, Held: HandLamp.Key, Pressed: HandLamp.Key); return new(LookX: h.Lamp.Lit ? .024 : 0, LookY: Math.Clamp(-.02 - h.Pitch, -.02, .02));
+        }
+        else if (r.Now == Part.Large)
+        {
+            if (r.Guest is not { } k) return default; Aim(k.Head, .09); int key = (int)(w.Tick - k.Ticks); if (k.Mood == MantisProject.Yokai.KappaMood.Push) { if (key != m.Key) { m.Key = key; m.Answers = dice.Chance(skill); } if (m.Answers && k.Ticks == 24) { press = Jump; x = 1; } }
         }
         else if (r.All.Where(s => s.Mood is Moods.Circles or Moods.Calls or Moods.Strikes or Moods.Open).OrderBy(s => s.Mood == Moods.Open ? 45 : s.Arrives).FirstOrDefault() is { } foe)
         {

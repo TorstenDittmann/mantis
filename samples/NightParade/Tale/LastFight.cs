@@ -2,6 +2,7 @@ using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
 using MantisProject.Blade;
+using MantisProject.Yokai;
 using static MantisProject.Exact;
 
 namespace MantisProject.Tale;
@@ -11,12 +12,15 @@ using Kind = Parade.Kind;
 /// <summary>
 /// The order of the fight in the dark (briefs/last-fight.md). It is not a row of twenty: first they come alone, then two that belong together, and at last three. Between these they stand, one can breathe, and the lantern has oil for one look at who is still there.
 /// Two blows never arrive together, and nobody strikes whoever has just been struck. Most of them come twice: the first cut sends them back into the dark, the second takes them apart.
+/// After the second pause a large one steps out of the dark with one question from its own fight, if one has neither killed it nor settled with it. It goes back when it has its answer.
 /// Once, when the next blow would throw one down, somebody steps in front who does not want to fight. Nobody says anything about it.
 /// Facts: "round.all" how many there were, "round.part" how far it is, "round.thrown" how often one has fallen, "round.cut" who has been cut once, "round.owed" when somebody has stepped in front.
 /// </summary>
 internal static partial class Round
 {
-    internal enum Part { One, Breath, Two, Rest, Three }
+    /// <summary>Whether the one from the pond comes itself. Then it does not stand among the others.</summary>
+    internal static bool Pond(ProjectGame w) => w.Fact("hunt.mill") is not ("killed" or "settled");
+    internal enum Part { One, Breath, Two, Rest, Large, Three }
 
     internal sealed partial class Shade
     {
@@ -77,10 +81,27 @@ internal static partial class Round
                 // One gets one's breath back, and the lantern has oil for one look.
                 h.Health = Math.Min(100, h.Health + .028f); if (Cuts.Count > 0 && Pause > 120) Pause = 120; if (--Pause <= 0 && !lit) Turns(Now + 1); return;
             }
+            if (Now == Part.Large) { Asks(h, busy); return; }
             if (!busy && (Now == Part.One && Fell * 100 >= All_ * 22 || Now == Part.Two && Fell * 100 >= All_ * 58)) { Turns(Now + 1); Pause = Now == Part.Breath ? First : Second; Glow = 1; w.Cue("silk-tightens", h.Eyes, .35f); return; }
             if (lit || Struck > 0 || h.Act is Act.Down) return;
             if (Left <= 0) { if (busy) { Quietly = Between; return; } if (Quietly-- > 0) return; Left = Math.Min(Most, fight); }
             if (All.Count(s => s.Comes) < Most && Pick(up) is { } one) Call(one);
+        }
+        /// <summary>The one that has come to ask, and how long it leaves you alone after a hit.</summary>
+        public Kappa? Guest; private int _leaves, _stuck;
+        private void Asks(Hunter h, bool busy)
+        {
+            if (!Pond(w)) { Turns(Part.Three); return; }
+            if (Guest == null)
+            {
+                // From where the road is open, and rather from where one looks.
+                if (busy || Struck > 0) return; var way = h.Ahead; var from = h.Feet; float best = -1; for (int i = 0; i < 16; i++) { var (y, x) = SinCos(i * MathF.Tau / 16); var out_ = new Vector3(x, 0, y); var to = Open(h.Feet, Scale(out_, 9)); float good = Far(to, h.Feet) + 1.5f * Dot(out_, Unit(Flat(h.Ahead))); if (good > best) (best, way, from) = (good, out_, to); }
+                Guest = new(w, 6); w.Foes.Add(Guest); Guest.Visits(from, h.Feet + Scale(way, 3.4f)); w.Cue("kappa-step", from, 1.2f); _leaves = 60; return;
+            }
+            // Whoever cannot get on behind a tree is gone in the dark, or comes another way.
+            _stuck = Guest.Strikes || Guest.Waits ? 0 : _stuck + 1; bool lost = _stuck > 900; if (lost && Guest.Reply != true) { w.Foes.Remove(Guest); Guest = null; _stuck = 0; return; }
+            if (Guest.Left || lost) { w.Foes.Remove(Guest); Guest = null; _stuck = 0; Turns(Part.Three); return; }
+            if (Guest.Reply == false && Guest.Strikes) _leaves = 110; if (Guest.Waits && Guest.Reply != true && --_leaves <= 0 && Guest.Ask("push")) _leaves = 60;
         }
         private void Turns(Part to) { Now = to; w.Facts["round.part"] = ((int)to).ToString(); Left = 0; Quietly = 90; }
 
