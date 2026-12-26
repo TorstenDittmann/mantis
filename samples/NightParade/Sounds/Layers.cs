@@ -123,7 +123,7 @@ internal static class Layers
         On("brush", new Layer("cloth", .6f) { Close = true });
         // The dog of heaven is heard long after it has gone, and from the whole sky.
         On("sky-dog", new Layer("sky_dog", .9f) { Close = true, Dry = true, Vary = .03f, Priority = 3, Hush = .35f });
-        // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
+        // A load of snow lets go on a roof, and lands.
         On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
@@ -257,7 +257,7 @@ internal static class Layers
         On("armour-step", new Layer("plates_step", 1, 3.6f, 50) { Vary = .04f, Priority = 4 }, new Layer("ape_step", .45f, 2.8f, 40) { Pitch = .9f });
         On("ice-breath", new Layer("ice_breath", 1, 11, 80) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         // She moves only while nobody sees her. The beat stops, that is her turn, and from there on one has only these steps.
-        On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 });
+        On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 }); On("paws", new Layer("paws_dig", 1, 4, 40) { Vary = .06f });
         On("sap-stops", new Layer("sap_stops", 1) { Close = true, Priority = 5, Hush = .8f }); On("sap-beats", new Layer("sap_beats", 1) { Close = true, Priority = 5 });
         // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.
         On("ladle-dips", new Layer("ladle_dips", .55f, 1.8f, 26) { Vary = .06f }); On("ladle-pours", new Layer("ladle_pours", 1, 2.4f, 40) { Vary = .05f, Priority = 4, Clear = true }); On("hands-pour", new Layer("hands_pour", .8f, 1.8f, 30) { Vary = .06f, Priority = 3 });

@@ -82,6 +82,9 @@ internal sealed partial class Hunter(ProjectGame game)
     private (Foe Foe, int Part, Vector3 At) _lies; private float _lie;
 
     /// <summary>The steel is in a body now, so the picture lets hair and flesh close over it.</summary>
+    /// <summary>How far the stroke has come, from 0 to 1, and to 1.5 while its weight runs out. For the picture.</summary>
+    internal float Along(float blend) => Act == Act.Cut ? _steelWas + (_steel - _steelWas) * blend : Act == Act.Recover && !_stuck ? 1 + .5f * (Ticks - 1 + blend) / Strokes.After : 0;
+    private float _steelWas;
     public bool Inside => Act == Act.Cut && _cut && _drag > 0;
     /// <summary>How far from the right hand the steel goes into it.</summary>
     public float Goes { get; private set; }
@@ -296,7 +299,7 @@ internal sealed partial class Hunter(ProjectGame game)
             case Act.Draw:
                 if (Ticks < (Round > 0 ? Falls : Draws + _late)) break;
                 if (held && Round == 0 && !Seated && Ticks < Draws + 60) { Heavy = Ticks > Draws + _load; if (Ticks == Draws + _load + 1) game.Cue("ready", Eyes); break; }
-                if (Round == 0) Spend(Heavy ? Hard : Light); Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = 0; _drag = 0;
+                if (Round == 0) Spend(Heavy ? Hard : Light); Go(Act.Cut); _cut = _stuck = false; _lie = 0; _through = _steel = _steelWas = 0; _drag = 0;
                 game.Cue(Heavy ? "whoosh-big" : "whoosh", Eyes + Sight, Heavy ? 1.1f : .8f);
                 _push += Scale(Ahead, (Way == Way.Thrust ? .055f : .04f) * (Seated || Round > 0 ? 0 : 1) * (Heavy ? 1.6f : 1));
                 break;
@@ -376,7 +379,7 @@ internal sealed partial class Hunter(ProjectGame game)
         if (Act is Act.Cut)
         {
             // A body holds the steel. The hands go on a little, so the wrists give, and then it breaks through and the blade catches up.
-            float had = _steel, step = 1f / (Swing + (Heavy ? 1 + 3 * Wet : Way == Way.Thrust ? 0 : Wet)); bool held = _drag > 0; if (held) _drag--;
+            float had = _steelWas = _steel, step = 1f / (Swing + (Heavy ? 1 + 3 * Wet : Way == Way.Thrust ? 0 : Wet)); bool held = _drag > 0; if (held) _drag--;
             _through = MathF.Min(1, _through + step * (held ? .26f : 1)); _steel = MathF.Min(_through, _steel + step * (held ? .045f : _cut ? 2.1f : 1));
             Sword = Strokes.Cut(Way, _steel) with { Hilt = Strokes.Cut(Way, _through).Hilt };
             if (_lie > 0) { Sword = Laid(Sword, _lies.Foe.Body[_lies.Part].A + _lies.At, _lie); _lie = held ? _lie : _lie > .08f ? _lie * .42f : 0; }
