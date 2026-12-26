@@ -84,6 +84,7 @@ The sphere is never smaller than the near plane at a 21:9 aspect ratio (`NearCle
 | Probe | Use it for |
 | --- | --- |
 | `CameraProbes.Boxes(list)` | The same `PhysicsBox` solids a game passes to [`Physics3D`](physics.md). Exact against each box grown by the radius, so it stops a little early at corners and never late. The list is read on each probe. |
+| `CameraProbes.Rigid(world, filter)` | A [sphere cast](physics.md#ask-the-world) against current rigid bodies, meshes and ground. The filter is optional. [Holdfast](../samples/Holdfast/Game.cs) uses `new() { Dynamic = false }` so falling debris can pass between the eye and the climber. |
 | `CameraProbes.Mesh(collider)` | A world-space [`MeshCollider`](mesh-details.md#query-the-shape-without-rendering), such as the level's collision mesh |
 | `CameraProbes.Voxels(world)` | The solid cells of a [voxel world](voxels.md) |
 | `CameraProbes.Rays(ray)` | Any raycast that reports a distance and a normal |

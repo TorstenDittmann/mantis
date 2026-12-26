@@ -35,11 +35,14 @@ public readonly record struct TimelineSample<T>(T Item, float Seconds, float Wei
 public sealed class TimelineTrack<T>
 {
     private readonly TimelineClip<T>[] _clips;
+    // Ends can be out of order when clips overlap. Each entry includes the latest end up to that clip.
+    private readonly int[]? _latestEnds;
 
     public TimelineTrack(params TimelineClip<T>[] clips)
     {
         ArgumentNullException.ThrowIfNull(clips);
         _clips = [.. clips];
+        if (clips.Length > 16) _latestEnds = new int[clips.Length];
         for (int i = 0; i < _clips.Length; i++)
         {
             var clip = _clips[i];
@@ -53,6 +56,7 @@ public sealed class TimelineTrack<T>
             if (!(clip.Offset >= 0 && float.IsFinite(clip.Offset)) || !(clip.Speed > 0 && float.IsFinite(clip.Speed)))
                 throw new ArgumentException($"Clip {i} needs a finite offset of zero or more and a positive speed.", nameof(clips));
             End = Math.Max(End, clip.End);
+            if (_latestEnds != null) _latestEnds[i] = End;
         }
         Clips = Array.AsReadOnly(_clips);
     }
@@ -62,7 +66,21 @@ public sealed class TimelineTrack<T>
     public int End { get; }
 
     /// <summary>The clips active at a tick, which may lie between two ticks, in track order.</summary>
-    public Active At(double tick) => new(_clips, tick);
+    public Active At(double tick)
+    {
+        int first = 0;
+        if (_latestEnds != null)
+        {
+            int high = _latestEnds.Length;
+            while (first < high)
+            {
+                int middle = first + (high - first) / 2;
+                if (_latestEnds[middle] <= tick) first = middle + 1;
+                else high = middle;
+            }
+        }
+        return new(_clips, tick, first);
+    }
 
     /// <summary>Enumerates active clips without allocating.</summary>
     public struct Active
@@ -71,11 +89,11 @@ public sealed class TimelineTrack<T>
         private readonly double _tick;
         private int _index;
 
-        internal Active(TimelineClip<T>[]? clips, double tick)
+        internal Active(TimelineClip<T>[]? clips, double tick, int first)
         {
             _clips = clips;
             _tick = tick;
-            _index = -1;
+            _index = first - 1;
         }
 
         public readonly Active GetEnumerator() => this;

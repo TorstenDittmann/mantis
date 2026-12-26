@@ -49,25 +49,41 @@ public sealed partial class RigidWorld
     private int _treeAge, _sceneryAge;
     private int[] _near = new int[64];
     private RigidPart? _asked;
-    private readonly List<RigidRayHit> _hits = [];
+
+    /// <summary>Whether <see cref="CastRay"/> would hit anything. Stops at any hit, for example to check a line of sight.</summary>
+    public bool TestRay(Vector3 from, Vector3 to, RigidFilter? filter = null) =>
+        CastRayInto(from, to, out _, filter ?? new(), any: true);
 
     /// <summary>
     /// Find the first body between two points. A shape that contains the start does not count, and a triangle mesh is hit from
     /// its front only. Of bodies at the same distance the lowest id wins, and shapes win over terrain.
     /// </summary>
-    public bool CastRay(Vector3 from, Vector3 to, out RigidRayHit hit, RigidFilter? filter = null)
+    public bool CastRay(Vector3 from, Vector3 to, out RigidRayHit hit, RigidFilter? filter = null) =>
+        CastRayInto(from, to, out hit, filter ?? new(), any: false);
+
+    private bool CastRayInto(Vector3 from, Vector3 to, out RigidRayHit hit, in RigidFilter see, bool any)
     {
         CheckPath(from, to);
-        var see = filter ?? new();
         var d = to - from;
         hit = new(-1, 1, to, default);
-        foreach (int i in Along(from, d))
-            if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Fraction) hit = Hit(i, t, from + Scale(d, t), normal);
+        foreach (int i in Along(from, d, ordered: !any))
+            if (Sees(see, _parts[i].Body) && RayMeets(i, from, d, out float t, out var normal) && t < hit.Fraction)
+            {
+                if (any) return true;
+                hit = Hit(i, t, from + Scale(d, t), normal);
+            }
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Sees(see, ground) && terrain.Cast(from, d, out float t, out var normal) && t < hit.Fraction)
+            {
+                if (any) return true;
                 hit = new(ground, t, from + Scale(d, t), normal);
+            }
         foreach (int cave in _caves)
-            if (Sees(see, cave) && RayIntoCaves(cave, from, d, out var found) && found.Fraction < hit.Fraction) hit = found;
+            if (Sees(see, cave) && RayIntoCaves(cave, from, d, out var found) && found.Fraction < hit.Fraction)
+            {
+                if (any) return true;
+                hit = found;
+            }
         return hit.Body >= 0;
     }
 
@@ -92,6 +108,10 @@ public sealed partial class RigidWorld
         return Order(hits);
     }
 
+    /// <summary>Whether <see cref="CastShape"/> would hit anything. Stops at any hit, for example to check clearance.</summary>
+    public bool TestShape(in RigidShape shape, Vector3 from, Vector3 to, Quaternion? orientation = null, RigidFilter? filter = null) =>
+        CastShapeInto(shape, from, to, orientation, filter ?? new(), null, any: true).Body >= 0;
+
     /// <summary>
     /// Move a shape along a straight line without turning it and find the first body it touches. The point lies on that body and
     /// the normal points toward the shape. A body that the shape overlaps at the start is hit at fraction zero. One that it only
@@ -100,8 +120,7 @@ public sealed partial class RigidWorld
     /// </summary>
     public bool CastShape(in RigidShape shape, Vector3 from, Vector3 to, out RigidRayHit hit, Quaternion? orientation = null, RigidFilter? filter = null)
     {
-        CastShapeInto(shape, from, to, orientation, filter ?? new(), _hits, true);
-        hit = _hits.Count > 0 ? _hits[0] : new(-1, 1, to, default);
+        hit = CastShapeInto(shape, from, to, orientation, filter ?? new(), null, any: false);
         return hit.Body >= 0;
     }
 
@@ -109,8 +128,8 @@ public sealed partial class RigidWorld
     public int CastShapeAll(in RigidShape shape, Vector3 from, Vector3 to, List<RigidRayHit> hits, Quaternion? orientation = null, RigidFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(hits);
-        CastShapeInto(shape, from, to, orientation, filter ?? new(), hits, false);
-        return hits.Count;
+        CastShapeInto(shape, from, to, orientation, filter ?? new(), hits, any: false);
+        return Order(hits);
     }
 
     /// <summary>
@@ -193,7 +212,7 @@ public sealed partial class RigidWorld
 
     private bool OverlapInto(RigidPart asked, in RigidFilter see, List<int>? bodies)
     {
-        foreach (int i in Near(asked.Min, asked.Max))
+        foreach (int i in Near(asked.Min, asked.Max, ordered: bodies != null))
         {
             var part = _parts[i];
             if (Apart(part, asked.Min, asked.Max) || !Sees(see, part.Body) || bodies?.Count > 0 && bodies[^1] == part.Body) continue;
@@ -216,30 +235,45 @@ public sealed partial class RigidWorld
         return bodies?.Count > 0;
     }
 
-    private void CastShapeInto(in RigidShape shape, Vector3 from, Vector3 to, Quaternion? orientation, in RigidFilter see, List<RigidRayHit> hits, bool first)
+    private RigidRayHit CastShapeInto(in RigidShape shape, Vector3 from, Vector3 to, Quaternion? orientation, in RigidFilter see,
+        List<RigidRayHit>? hits, bool any)
     {
         CheckPath(from, to);
         var asked = Ask(shape, from, orientation);
         var d = to - from;
-        Vector3 min = Vector3.Min(asked.Min, asked.Min + d), max = Vector3.Max(asked.Max, asked.Max + d);
-        hits.Clear();
+        var best = new RigidRayHit(-1, 1, to, default);
+        hits?.Clear();
         var grow = new Vector3(LinearSlop);
-        foreach (int i in Near(min - grow, max + grow))
+        Vector3 min = Vector3.Min(asked.Min, asked.Min + d) - grow, max = Vector3.Max(asked.Max, asked.Max + d) + grow;
+        foreach (int i in Near(min, max, ordered: !any))
         {
             var part = _parts[i];
-            if (Apart(part, min - grow, max + grow) || !Sees(see, part.Body)) continue;
-            if (part.Shape.Mesh is not null ? CastOntoMesh(asked, part, d, out var hit) : CastOnto(asked, part, d, out hit))
-                Keep(hits, Hit(i, hit.Fraction, hit.Point, hit.Normal));
+            if (Apart(part, min, max) || !Sees(see, part.Body)) continue;
+            if (part.Shape.Mesh is not null ? CastOntoMesh(asked, part, d, out var hit) : CastOnto(asked, part, d, best.Fraction, out hit))
+                if (Record(Hit(i, hit.Fraction, hit.Point, hit.Normal))) return best;
         }
         foreach (int ground in _grounds)
-            if (GroundOf(ground) is { } terrain && Sees(see, ground) && CastOntoGround(asked, terrain, d, out var hit)) hits.Add(hit with { Body = ground });
+            if (GroundOf(ground) is { } terrain && Sees(see, ground) && CastOntoGround(asked, terrain, d, out var hit))
+                if (Record(hit with { Body = ground })) return best;
         foreach (int cave in _caves)
-            if (CaveOf(cave) is { } sculpted && Sees(see, cave) && CastOntoCaves(asked, cave, sculpted, d, out var found)) hits.Add(found);
-        Order(hits);
-        if (first && hits.Count > 1) hits.RemoveRange(1, hits.Count - 1);
+            if (CaveOf(cave) is { } sculpted && Sees(see, cave) && CastOntoCaves(asked, cave, sculpted, d, out var found))
+                if (Record(found)) return best;
+        return best;
+
+        // Only the all-hits query needs a list. For a nearest hit, visit in id order and keep the first tie.
+        bool Record(in RigidRayHit hit)
+        {
+            if (hits != null)
+            {
+                Keep(hits, hit);
+                return false;
+            }
+            if (best.Body < 0 || hit.Fraction < best.Fraction) best = hit;
+            return any || best.Fraction == 0;
+        }
     }
 
-    private static bool CastOnto(RigidPart asked, RigidPart part, Vector3 d, out RigidRayHit hit)
+    private static bool CastOnto(RigidPart asked, RigidPart part, Vector3 d, float limit, out RigidRayHit hit)
     {
         hit = default;
         Span<ManifoldPoint> points = stackalloc ManifoldPoint[4];
@@ -253,7 +287,7 @@ public sealed partial class RigidWorld
             hit = new(0, 0, points[deepest].Position - Scale(normal, .5f * points[deepest].Separation), normal);
             return true;
         }
-        if (!RigidDistance.Cast(part.Points, asked.Points, part.Shape.Radius + asked.Shape.Radius, d, 1, out float t, out var at)) return false;
+        if (!RigidDistance.Cast(part.Points, asked.Points, part.Shape.Radius + asked.Shape.Radius, d, limit, out float t, out var at)) return false;
         hit = new(0, t, at.OnA + Scale(at.Normal, part.Shape.Radius), at.Normal);
         return true;
     }
@@ -370,23 +404,23 @@ public sealed partial class RigidWorld
         return false;
     }
 
-    private ReadOnlySpan<int> Near(Vector3 min, Vector3 max)
+    private ReadOnlySpan<int> Near(Vector3 min, Vector3 max, bool ordered = true)
     {
         FitTree();
-        return Around(min, max);
+        return Around(min, max, ordered);
     }
 
-    private ReadOnlySpan<int> Along(Vector3 from, Vector3 d)
+    private ReadOnlySpan<int> Along(Vector3 from, Vector3 d, bool ordered = true)
     {
         FitTree();
         int found = _scenery.FindAlong(from, d, ref _near, _tree.FindAlong(from, d, ref _near, 0));
-        return BoxTree.Sorted(_near, found);
+        return ordered ? BoxTree.Sorted(_near, found) : _near.AsSpan(0, found);
     }
 
-    private ReadOnlySpan<int> Around(Vector3 min, Vector3 max)
+    private ReadOnlySpan<int> Around(Vector3 min, Vector3 max, bool ordered = true)
     {
         int found = _scenery.Find(min, max, ref _near, _tree.Find(min, max, ref _near, 0));
-        return BoxTree.Sorted(_near, found);
+        return ordered ? BoxTree.Sorted(_near, found) : _near.AsSpan(0, found);
     }
 
     private ReadOnlySpan<int> AroundOrMoving(Vector3 min, Vector3 max)

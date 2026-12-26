@@ -78,7 +78,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         // From this side they are fast, loud and many. They come out of the white where the noise was.
         void Pack(int from, int to, Vector3 at) { for (int i = from; i < to; i++) { var dog = (Dog)w.Bring(new Dog($"dog-{i}", w.Level.On(at.X + i % 3 * 2.2f, at.Z + i / 3 * 2.4f), -.8f)); (dog.Life, dog.Fierce) = (.5f, (4.4f + .3f * (i % 3), .07f)); dog.Go(5.4f, w.Level.On(-22 + i % 4 * 1.5f, -24 + i % 3 * 1.6f)); w.Say("bark", dog.Head, default, 1, dog.Id); } }
         Pack(0, 3, new(-6, 0, -6));
-        w.Aim("Small warm animals. They burn"); yield return w.After(1.2f); foreach (var dog in w.Beings.OfType<Dog>()) dog.Foe = true; yield return w.Won(); yield return w.After(2.5f);
+        w.Aim("Small warm animals. They burn"); w.MarkFoes(); yield return w.After(1.2f); foreach (var dog in w.Beings.OfType<Dog>()) dog.Foe = true; yield return w.Won(); yield return w.After(2.5f);
         // The rest of them were cleverer, and come from two sides.
         Pack(3, 6, new(-34, 0, -10)); Pack(6, 9, new(-10, 0, -34)); yield return w.After(1); foreach (var dog in w.Beings.OfType<Dog>()) if (!dog.Dead) dog.Foe = true; yield return w.Won(); w.Rest(); w.Play("elder", .5f); yield return w.After(2);
     }
@@ -115,15 +115,15 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Learned(World w)
     {
         // The same table, the same lamp, the same four places. Nobody is angry.
-        var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-b0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
+        yield return w.Veil(); var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-b0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
         var man = (Person)w.Bring(new Person("gedney", table + new Vector3(0, .66f, .05f), 0)); man.Led = true; man.Act("still"); var cuts = (OldOne)w.Bring(new OldOne("cutter", table + new Vector3(-1.28f, 0, .35f), MathF.PI / 2).Act("examine")); w.Bring(new OldOne("watcher", table + new Vector3(.2f, 0, 2.35f), 0).Act("listen"));
-        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Learnt >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return Until(() => learn.Done, () => { if (learn.Wrapped) w.Beings.Remove(man); }); w.Rest(); yield return w.After(3);
+        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Learnt >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return Until(() => learn.Done, () => { if (learn.Wrapped) w.Beings.Remove(man); }); w.Rest(); yield return w.After(2.5f); yield return w.Veil();
         w.Beings.RemoveAll(b => b.Id is "cutter" or "watcher" or "gedney"); camp.Glow = 0; w.Blow(before with { Snow = .35f, Drift = .5f, Wind = new(13, 6), Gusts = .5f }, 0);
     }
 
     private static IEnumerable<Func<bool>> Flight(World w)
     {
-        w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .04f, Drift = .35f, Wind = new(9, 4), Gusts = .4f, Cloud = .35f, Dark = .15f, SunHeight = 3, SunWay = 215 }, 0); w.Play("grief", .5f); var graves = Barrows.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
+        yield return w.Veil(); w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .04f, Drift = .35f, Wind = new(9, 4), Gusts = .4f, Cloud = .35f, Dark = .15f, SunHeight = 3, SunWay = 215 }, 0); w.Play("grief", .5f); var graves = Barrows.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
         // The six that Lake's men broke out of the ice in pieces are set upright, as one does it.
         w.Speak(Lines11.Six); foreach (int i in mine)
         {
@@ -170,7 +170,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
             int since = w.Tick; var from = lamps.Dish(i); if (w.Role is Elder looks) looks.Gazes = () => { float s = (w.Tick - since) / 60f; return from + (s < 2 ? shades[0].Head - from : Vector3.Lerp(new(6, 1, -16), new(-14, 15, -22), Range.Smooth(2, 6, s))); };
             yield return w.After(.5f); w.Say("piping", shades[0].Head, default, .4f, "shade");
             // The first one burns long enough to rise above the roofs and see the whole city as it was. The lights go out from its far end, and with the last of them one stands in the dark again.
-            if (i == 0) { yield return w.After(1.5f); var risen = new AboveRoofs(w.Hero.Feet, 46); w.Be(risen, cut: false); w.Aim("Rise and look"); yield return w.After(14.5f); risen.Falls = true; yield return Until(() => risen.Landed, () => { }); } else yield return w.After(4);
+            if (i == 0) { yield return w.After(1.5f); var risen = new AboveRoofs(w.Hero.Feet, 46); w.Be(risen, cut: false); w.Aim("Rise and look"); w.Mark(WhiteSouth.Overhead); yield return w.After(14.5f); risen.Falls = true; yield return Until(() => risen.Landed, () => { }); } else yield return w.After(4);
             foreach (var shade in shades) shade.There = 0; yield return w.After(2.5f); if (w.Role is Elder looked) looked.Gazes = null; w.Beings.RemoveAll(b => b is Shade);
         }
         // One small thing is as it was. The others come to hear it.
@@ -206,7 +206,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
         // There are lights, and they are the right colour.
         it.Eyes = .25f; yield return w.After(1.5f); w.Play("", 0); w.Say("piping", it.Head, default, 2, "it"); foreach (int i in (int[])[1, 2]) Kin(w, i).Stop().Act("listen"); Kin(w, 0).Go(2.4f, Cave + new Vector3(0, 0, -6)); yield return w.After(2.6f); w.Play("shoggoth", .8f); w.Speak(Lines11.False); it.Eyes = 1; it.Act("hunt"); yield return w.After(1.6f); Take(w, it, 0); yield return w.After(1.2f);
         // They made it, and nothing that they made stops it any more.
-        w.Play("shoggoth", 1); w.Arms.Give(Weapon.Disturber, 16); w.Aim("Hold it back"); it.Paces = (1.5f, 1.8f, 2.4f); it.Chase(it.Feet); int t = 0, hits = 0; foreach (int i in (int[])[1, 2]) Kin(w, i).Act("retreat");
+        w.Play("shoggoth", 1); w.Arms.Give(Weapon.Disturber, 16); w.Aim("Hold it back"); w.Mark(_ => [it.Head]); it.Paces = (1.5f, 1.8f, 2.4f); it.Chase(it.Feet); int t = 0, hits = 0; foreach (int i in (int[])[1, 2]) Kin(w, i).Act("retreat");
         yield return Until(() => Exact.Length((it.Feet - w.Hero.Feet) with { Y = 0 }) < 3.6f && t > 90, () =>
         {
             t++; it.Scent(w.Hero.Feet); foreach (var cue in w.Heard) if (cue.Name == "splash" && cue.Who == "it") { hits++; it.Hold(w, MathF.Max(.25f, 1.9f - hits * .22f), "disturb"); } if (t > 60 * 28 || hits > 10) it.Paces = (3.2f, 5.6f, 7.5f);

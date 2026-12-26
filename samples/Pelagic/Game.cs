@@ -53,12 +53,13 @@ internal readonly record struct Shot(float Angle, float Phase, float Blend, Vect
         double beat = phase * Math.PI / 2;
         double radius = 8.6 + .47 * Math.Sin(2 * a);
         double x = radius * Math.Cos(a), z = radius * Math.Sin(a);
-        double y = 5.34 + .81 * Math.Sin(a - .28) + .135 * Math.Cos(beat + .8);
+        double swell = 5.34 + .81 * Math.Sin(a - .28);
+        double y = swell + .135 * Math.Cos(beat + .8);
         double elevation = .295 + .245 * Math.Cos(2 * a + .5) - .245 * Math.Sin(a);
         double orbit = .49 - .19 * Math.Sin(2 * a);
         double distance = 8.74 + .13 * Math.Cos(2 * a + .69) - .64 * Math.Cos(a) + .34 * Math.Sin(2 * a - .2);
         var eye = new Vector3((float)(x + distance * Math.Cos(elevation) * Math.Sin(orbit)),
-            (float)(y + distance * Math.Sin(elevation)), (float)(z + distance * Math.Cos(elevation) * Math.Cos(orbit)));
+            (float)(swell + distance * Math.Sin(elevation)), (float)(z + distance * Math.Cos(elevation) * Math.Cos(orbit)));
         return new((float)a, (float)phase, (float)(.67 + .31 * Math.Cos(2 * a + .32)),
             new((float)x, (float)y, (float)z), eye, (float)-a, (float)(.155 + .129 * Math.Sin(a * 3)),
             (float)(-.098 * Math.Cos(a - .28) + .052 * Math.Sin(beat)));
