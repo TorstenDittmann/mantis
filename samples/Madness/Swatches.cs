@@ -18,13 +18,14 @@ internal sealed class Swatches
         {
             if (batch.Instances.Length == 0) continue; var mesh = batch.Mesh; var stuff = mesh.Material;
             int kind = (mesh.Skin != null ? 1 : 0) | (mesh.Uv1 != null ? 2 : 0) | (mesh.Maps != null ? 4 : 0) | (mesh.Impostor != null ? 8 : 0) | (stuff?.Hair != null ? 16 : 0) | (stuff is { } m && m.Scatter != default ? 32 : 0) | (batch.SoftDistance > 0 ? 64 : 0) | (batch.Data != null ? 128 : 0) | (batch.FirstPerson ? 256 : 0) | (batch.ReceiveSunShadow ? 512 : 0) | (stuff == null ? 1024 : 0);
-            _all.TryAdd((mesh.Shading?.Shader, mesh.Shading?.State ?? default, mesh.Surface, batch.Passes, kind), batch with { Instances = [batch.Instances[0]], Data = batch.Data is { Length: > 0 } data ? [data[0]] : batch.Data });
+            // The towns and the rocks of the pass stay whole, because nobody may change the pieces of a ResidentScene, or draw one twice.
+            _all.TryAdd((mesh.Shading?.Shader, mesh.Shading?.State ?? default, mesh.Surface, batch.Passes, kind), batch.StaticTransforms ? batch : batch with { Instances = [batch.Instances[0]], Data = batch.Data is { Length: > 0 } data ? [data[0]] : batch.Data });
         }
     }
 
     public Scene Put(Scene scene)
     {
         scene.Reflections ??= _mirror; scene.SmokeShadows ??= _smoke; if (_lamp is { } lamp && scene.LocalLights.Length == 0) scene.LocalLights = [lamp]; if (_clouds != null) scene.Atmosphere = scene.Atmosphere is { } air ? air with { Clouds = air.Clouds ?? _clouds } : _air;
-        scene.Batches.AddRange(_all.Values); return scene;
+        var there = scene.Batches.Select(b => b.Instances).ToHashSet(); scene.Batches.AddRange(_all.Values.Where(b => !there.Contains(b.Instances))); return scene;
     }
 }

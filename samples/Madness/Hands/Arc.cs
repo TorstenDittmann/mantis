@@ -19,7 +19,7 @@ internal sealed class Arc
     /// <param name="side">How far beside the eyes it begins. Seen from right behind, a throw is only a column.</param>
     public void Show(List<Vector3> way, Vector3 lands, Ends ends, Vector3? up = null, float wide = .5f, Vector3 side = default)
     {
-        _way.Clear(); for (int i = 0; i < way.Count; i++) { float left = 1 - i / MathF.Max(1f, way.Count - 1); _way.Add(way[i] + side * (left * left)); } (_lands, _up, _wide, _shown) = (lands, up ?? Vector3.UnitY, wide, true); var to = ends switch { Ends.Hits => Warm, Ends.Lost => Rust, _ => Pale }; _colour = _on < .05f ? to : Vector3.Lerp(_colour, to, .25f);
+        _way.Clear(); for (int i = 0; i < way.Count; i++) { float left = 1 - i / MathF.Max(1f, way.Count - 1); _way.Add(way[i] + side * (left * left)); } (_lands, _up, _wide, _shown) = (lands, up ?? Vector3.UnitY, wide, true); var to = ends switch { Ends.Hits => Warm, Ends.Lost => Rust, _ => Pale }; _colour = _on < .05f ? to : Vector3.Lerp(_colour, to, .6f);
     }
     public void Tick() { _was = _on; _on = Math.Clamp(_on + (_shown ? .12f : -.14f), 0, 1); _shown = false; }
 

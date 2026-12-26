@@ -21,7 +21,7 @@ void Wait() { bool page = false; do { var shown = game.Draw(true, Aspect, 0, .5f
 Build(); Wait(); if (until == 0) foreach (string name in host.BuiltPipelines.Select(p => p.Name).Order()) Console.WriteLine(name); int known = host.BuiltPipelines.Count, late = 0; Console.WriteLine($"{known} pipelines before the first tick, {clock.Elapsed.TotalSeconds:0} s"); string beat = ""; int samples = 0, chapter = game.World.Chapter.Number;
 for (int ticks = 0; ticks < until && game.Journey.Phase != Phase.Over && (on || from == null || game.World.Chapter.Number == chapter); ticks++)
 {
-    game.StepCommand(game.Journey.Guide()); if (ticks % every != 0 && game.World.Tick != 0) continue; var world = game.World; string where = $"{world.Chapter.Number}:{world.Beat.Name}"; if (world.Tick == 0) { Wait(); known = Math.Max(known, host.BuiltPipelines.Count); continue; }
+    game.StepCommand(default); if (ticks % every != 0 && game.World.Tick != 0) continue; var world = game.World; string where = $"{world.Chapter.Number}:{world.Beat.Name}"; if (world.Tick == 0) { Wait(); known = Math.Max(known, host.BuiltPipelines.Count); continue; }
     // What was sent for a picture is only given back when one is really drawn.
     var scene = game.Draw(true, Aspect, 0, 1); if (++samples % 20 == 0) host.Draw(scene); else host.Prepare(scene); Build(); int now = host.BuiltPipelines.Count; if (now > known || where != beat) Console.WriteLine($"{ticks,6} {where,-16} {game.Journey.Phase,-6} {(now > known ? $"{now - known} new, {now}: {string.Join(" | ", host.BuiltPipelines.Skip(known).Select(p => p.Name))}" : "")}"); late += now - known; (known, beat) = (now, where);
 }
