@@ -117,7 +117,7 @@ static class Bones
         foreach (float s in (float[])[1, -1]) c.Press(Head.Line(-.42f * Min(1, a), .7f, 0, Vector3.UnitY, [.. new (float X, float Y)[] { (.6f, -60.7f), (5.0f, -59.2f + u * -.1f), (11, -61.2f), (18, -64.0f + e * .8f) }.Select(q => Head.Front(c, s * w * q.X, q.Y + (a - 1) * 2))], .4f, .4f));
         // The corners lie deep, in a small pit with flesh around it.
         Push(c, new(26.5f * w, -67.2f + e, -1), new(8.5f, 9, 11), -1.1f); Push(c, new(33 * w, -69 + e, -5), new(9, 13, 12), .7f * Is.Bony);
-        Push(c, new(0, -80, 8), new(17, 5.5f, 12), -1.5f);
+        Push(c, new(0, -80, 8), new(17, 5.5f, 12), Is.Folds < .2f ? -.3f : -1.5f); // below a short chin the teeth lie close
         c.Cut(new Egg(new Vector3(0, -67, -17) / 1000, new Vector3(21, 13, 21) / 1000), .001f);
         c.Cut(new Free(Head.Mm(0, -67, 0), .03f, p => { float x = Abs(p.X) * 1000, y = p.Y * 1000, z = p.Z * 1000; return Max(Abs(y - Head.Seam(x)) * .95f - Gap * (1 - Pow(Min(1, x / (24 * w)), 5)) - .02f * Max(0, 4 - z), Max(x - 23.6f * w, -14 - z)) / 1000; }), .0016f);
     }
