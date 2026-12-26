@@ -111,6 +111,7 @@ internal sealed class Grave
 
     private static readonly House Set_ = new("dog-grave", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // A low heap with moss on it, a ring of stones from the stream, no two alike and none heavier than one man carries.
         float Heap(float x, float z) => .14f * MathF.Exp(-(x * x / .32f + (z - .42f) * (z - .42f) / .55f)) * (1 + .15f * Maker.Wave(x * 5, z * 5, 91));
         m.Sheet(Moss, (u, v) => { float a = u * MathF.Tau, r = v * (1 + .10f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 92)), x = MathF.Cos(a) * r * .74f, z = .42f + MathF.Sin(a) * r * .98f; return new(x, High(x, z) + Heap(x, z) - .03f * v * v * v, z); }, 60, 16, Vector3.UnitY, (u, v) => new(MathF.Cos(u * MathF.Tau) * v, MathF.Sin(u * MathF.Tau) * v));
@@ -118,9 +119,9 @@ internal sealed class Grave
         // The board, hewn and planed on one side only, with a small roof against the rain. It has been renewed: the foot of the old one still stands behind it.
         m.Timber(Looks.Hinoki, new(0, -.25f, 0), new(.006f, 1.06f, -.012f), .150f, .026f, Vector3.UnitX, new(.60f, .62f, .64f), .002f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Damp, new(s * .002f, 1.105f, -.01f), new(s * .135f, 1.035f, -.01f), .115f, .014f, Vector3.UnitZ, new(.62f, .55f, .47f), .002f);
         m.Log(Looks.Damp, new(.19f, -.2f, -.16f), new(.23f, .13f, -.19f), .040f, .026f, default, new(.42f, .38f, .34f), .16f, 9);
-        var files = Assets.Load(typeof(ProjectGame).Assembly); for (int i = 0; i < Words.Length; i++)
+        var files = Assets.Load(typeof(ProjectGame).Assembly); for (int i = 0; i < Words.Length && !m.Coarse; i++)
         {
-            var sign = Solid.Text(Words[i].ToString(), files.Font("board"), .054f, .0008f, centered: true).Mesh;
+            var sign = Solid.Text(Words[i].ToString(), files.Font("board"), .054f, .0008f, centered: true, curveSteps: 1).Mesh;
             fine.Add(Ink, sign, Matrix4x4.CreateRotationX(-.0092f) * Matrix4x4.CreateTranslation(.004f * MathF.Sin(i * 2.3f) + .003f, .975f - i * .0555f, .0142f - .012f * (1.225f - i * .0555f) / 1.31f), dress: false);
         }
         // The cord of a dog, washed out by some years, with its bell. It has been tied so that it does not slip.
@@ -135,7 +136,7 @@ internal sealed class Grave
             for (int i = 0; i < 6; i++) { float a = i * 2.4f + s; Vector3 foot = new(x + s * .012f, y + .20f, .03f), top = foot + new Vector3(MathF.Cos(a) * (.05f + .05f * Dice(i, 6)), .20f + .13f * Dice(i + s * 9, 7), .03f + MathF.Sin(a) * .07f); var knee = Vector3.Lerp(foot, top, .55f) + new Vector3(0, .03f, 0); fine.Tube(Leaf, [foot, knee, top], _ => .0024f, null, 5);
                 Bloom(fine, top, Vector3.Normalize(top - knee + new Vector3(0, .02f, .06f)), .030f + .010f * Dice(i + s * 5, 8), i % 3 == 1, i + s * 40); for (int k = 0; k < 3; k++) { var on = Vector3.Lerp(foot, top, .35f + .2f * k); float b = a + 2 + k * 2.2f; Frond(fine, on, new(MathF.Cos(b), .35f, MathF.Sin(b)), .050f); } }
         }
-    }, 1.9f) { Joined = 34 };
+    }, 1.9f) { Casts = 0b0011, Plain = 12 };
     /// <summary>A chrysanthemum: four rings of narrow petals, the inner ones still closed.</summary>
     private static void Bloom(Maker m, Vector3 at, Vector3 up, float size, bool yellow, int k)
     {
@@ -156,7 +157,7 @@ internal sealed class Grave
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var n = Of(w); if (n.Now != Does.Home && canvas.Sees(n.Feet + new Vector3(0, .8f, 0), 1.2f, 110)) { var feet = canvas.Between(n._before, n.Feet); bool near = n.Now == Does.Turns; People.Draw(canvas, new("tadasuke", feet, n._ahead, near ? canvas.Eye : null, n.Now == Does.Kneels || near && n._since < 45, w.VoiceTicks > 0 && near ? n._says : null, n._saysAt / 60f, Bow: n.Now == Does.Kneels ? .34f : 0, Speed: Far(n._before, n.Feet) * 60)); }
+        var n = Of(w); if (n.Now != Does.Home && canvas.Sees(n.Feet + new Vector3(0, .8f, 0), 1.2f, 110)) { var feet = canvas.Between(n._before, n.Feet); bool near = n.Now == Does.Turns; People.Draw(canvas, new("tadasuke", feet, n._ahead, near ? canvas.Eye : null, n.Now == Does.Kneels || near && n._since < 45, w.VoiceTicks > 0 && near ? n._says : null, n._saysAt / 60f, Bow: n.Now == Does.Kneels ? .34f : 0, Speed: Far(n._before, n.Feet) * 60, Idles: false)); }
         if (!canvas.Sees(At + new Vector3(0, .5f, 0), 1.6f, 90)) return; Set_.Draw(canvas, Its); if (!Taken(w)) Slip_.Draw(canvas, Matrix4x4.CreateRotationZ(.25f) * Matrix4x4.CreateTranslation(-.052f, .275f, .026f) * Its);
         // He has brought a light with him, and he does not hold it high.
         if (n.Now is Does.Kneels or Does.Turns) { var lamp = Ground.On(On(1.02f, 0, 1.42f)); Lamp.Draw(canvas, Matrix4x4.CreateScale(.55f) * Matrix4x4.CreateTranslation(lamp)); float flicker = 1 + .05f * MathF.Sin(canvas.Time * 11) + .03f * MathF.Sin(canvas.Time * 23); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .24f, 0), new Vector3(1, .56f, .24f) * .016f * flicker, 6, shadows: true)); }

@@ -158,7 +158,7 @@ internal sealed class FoxMotion(int seed = 0)
 internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
 {
     private static readonly Stock[] Models = [.. Enum.GetValues<FoxCoat>().Select(c => new Stock(Levels.Length, i => Model(c, i)))];
-    private static SkinnedModel Model(FoxCoat coat, int level) => DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, FoxBody.Frame);
+    private static SkinnedModel Model(FoxCoat coat, int level) => DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), DogLook.Skin, FoxBody.Frame);
     private readonly Stock.Poses _poses = Models[(int)coat].Own();
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
     public static bool Ready(FoxCoat coat) => Models[(int)coat].Ready();
@@ -166,11 +166,11 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready(coat)) return;
-        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 6 ? 0 : 1, false); Add(2, true);
+        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "fox-shade" : "fox", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "fox-shade" : "fox", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 }

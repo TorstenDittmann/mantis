@@ -142,6 +142,8 @@ internal static class Reading
         if (!All.TryGetValue(n, out var l)) return; int which = l.Which;
         // The moon comes over the ridge from one side and lies blue on hats and shoulders.
         canvas.Lights.Add(LocalLight.Point(Gate.On(-6.5f, 5.2f, -6.5f), new Vector3(.36f, .56f, 1) * 42, 17) with { Scatter = 0 });
+        // Behind the gate the fog is blue, so that warm hats stand before it.
+        canvas.Lights.Add(LocalLight.Point(Gate.On(0, 4.5f, -13), new Vector3(.16f, .34f, 1) * 60, 26) with { Scatter = 1.2f });
         if (which >= 0 && !l.Hidden && l.Leaves < 0 && l.Holder != 4)
         {
             var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);
@@ -152,7 +154,7 @@ internal static class Reading
     }
     internal static void One(Canvas canvas, Walker last, bool sits, bool light = true, float sleeps = 0)
     {
-        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f + .25f * sleeps : .10f));
+        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f + .25f * sleeps : .10f, Idles: false));
         float high = sits ? .755f : 1.405f;
         // Whoever comes round to see the face sees the brim. It goes down on that side.
         var you = Flat(canvas.Eye - feet); float ahead = Dot(Unit(you), last.Ahead), side = Dot(Unit(you), Right(last.Ahead)), near = Math.Clamp((14 - Length(you)) / 5, 0, 1), hides = near * Math.Clamp((ahead + .55f) * 1.6f, 0, 1) * .62f; Hat.Draw(canvas, Matrix4x4.CreateRotationX((sits ? .30f + .30f * sleeps : .14f) + hides * Math.Max(.35f, ahead)) * Matrix4x4.CreateRotationZ(hides * side) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high - .04f * hides, 0) + Scale(last.Ahead, sits ? .14f : .08f) + Scale(you, hides * .10f / Math.Max(1, Length(you)))), moves: true);
@@ -182,6 +184,6 @@ internal static class Reading
     internal static PlayerCommand Guide(ProjectGame w, Now n, Func<Vector3, PlayerCommand, PlayerCommand> look, float skill)
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; var place = At(0, Yours); if (n.Asks) { var press = skill < .1f || l.Which == 3 && skill > .5f ? Use : Interact; return n.Heard > 160 && n.Ticks % 20 == 0 ? new(Held: press, Pressed: press) : default; }
-        var (s, _) = Parade.Find(h.Feet); float far = Far(h.Feet, place); if (far > .35f && l.Leaves < 0) return look((far > 9 ? Parade.On(s + 2.6f) : place) with { Y = h.Eyes.Y - .3f }, new(MoveY: far > 1 ? 1 : .4f)); return look(Gate.On(-.4f, 1.0f, -2), default);
+        var (s, _) = Parade.Find(h.Feet); float far = Far(h.Feet, place); if (far > .35f && l.Leaves < 0) return look((far > 9 ? Parade.On(s + 2.6f) : place) with { Y = h.Eyes.Y - .3f }, new(MoveY: far > 1 ? 1 : .4f)); return look(Gate.On(-.4f, 3.0f, -2), default);
     }
 }

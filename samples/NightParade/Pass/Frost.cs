@@ -35,7 +35,7 @@ internal static class Frost
     /// <summary>On the turntable, to be painted for the scroll: she holds what is warm.</summary>
     public static void Shows() => Show.Add("guest", c => { var at = new Vector3(0, 1.22f, .30f); Folk.People.Draw(c, new("yuki", default, Vector3.UnitZ, at, Bow: .14f, Still: 1, Holds: true, Barefoot: true, Takes: at, Took: 1)); Stone.Draw(c, Matrix4x4.CreateTranslation(at - new Vector3(0, .045f, .045f))); });
 
-    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f });
+    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 });
     private static readonly Vector3 White = new(.74f, .79f, .86f);
 
     public static void Draw(ProjectGame w, Canvas canvas, ColdWater.Now n)
@@ -105,6 +105,6 @@ internal static class Frost
         string step = w.Fact("hunt.water"); bool after = step == "after"; if (!after && !(step == "fight" && n.Frost > .5f)) return; var stands = after ? canvas.Between(n.ChildBefore, n.Child) : ColdWater.Door; var her = n.Guest?.Feet ?? canvas.Eye; string voice = w.VoiceTicks > 0 ? w.Voice : "";
         var ahead = after ? n.ChildAhead : Vector3.Normalize((her - stands) with { Y = 0 }); Folk.People.Draw(canvas, new("koyuki", stands, ahead, n.Guest is { Mood: not GuestMood.Gone } g ? g.Head : canvas.Eye, Says: voice.Contains("asks Koyuki") ? voice : null, Since: (260 - w.VoiceTicks) / 60f));
         if (!after || n.Yasu == default) return; var feet = canvas.Between(n.YasuBefore, n.Yasu); string? says = voice.Contains("says Yasu") || voice.Contains("We sang") ? voice : null;
-        Folk.People.Draw(canvas, new("yasu", feet, n.YasuAhead, n.Guest?.Head ?? canvas.Eye, Says: says, Since: (380 - w.VoiceTicks) / 60f, Bow: n.Goes ? 0 : .16f, Holds: n.Cup == 1)); if (n.Cup == 1) Cup.Draw(canvas, Folk.People.Held("yasu"));
+        Folk.People.Draw(canvas, new("yasu", feet, n.YasuAhead, n.Guest?.Head ?? canvas.Eye, Says: says, Since: (380 - w.VoiceTicks) / 60f, Bow: n.Goes ? 0 : .16f, Holds: n.Cup == 1, Idles: false)); if (n.Cup == 1) Cup.Draw(canvas, Folk.People.Held("yasu"));
     }
 }

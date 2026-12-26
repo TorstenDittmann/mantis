@@ -204,6 +204,8 @@ internal sealed partial class Kappa : Foe
         if (answer == Answer.Parried) { if (Visiting) Reply = true; Staggered(); return; }
         if (answer == Answer.Hit) { if (Visiting) Reply = false; _w.Cue("kappa-fall", h.Feet, .6f); if (Mood == KappaMood.Push) for (int i = 0; i < 6; i++) h.Shove(Scale(_way, .16f)); }
     }
+    public override bool Heeds => !Visiting && Soon > 0 && Mood != KappaMood.Leap;
+    public override void Startles(Vector3 at) { Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); Go(KappaMood.Stumble); Ticks = 10; }
     private void Staggered() { Motion.Jolt(Scale(Ahead, -.17f)); Go(KappaMood.Stumble); _w.Cue("splash", Head, .7f); }
 
     private void Release(bool hurt) { var h = _w.Hunter; if (hurt) h.Bitten(12 - 3 * Mercy, Feet, "kappa-drag"); h.Freed(Unit(Flat(h.Feet - Feet))); if (Mood == KappaMood.Drag) Rest(60); }

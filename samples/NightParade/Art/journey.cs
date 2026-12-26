@@ -35,6 +35,7 @@ for (int r = from; r <= to; r++)
         var old = pieces.GetValueOrDefault(name); pieces[name] = (old.Ms + took, old.Times + 1, old.Where ?? near.Id); Console.WriteLine($"road {road,2} {metres,5:F0} m {took,6:F0} ms, collector {paused,3:F0} | {string.Join(", ", worst.Take(3).Select(q => $"{q.Key} {q.Ms:F0}"))} | {Exact.Far(near.At, p):F0} m from {near.Id}");
     }
     void Wait() { double early = (game.Tick - began) / 60.0 / pace - clock.Elapsed.TotalSeconds; if (early > .004) Thread.Sleep((int)(early * 1000)); }
+    Held($"after road {r}");
 }
 Console.WriteLine($"the collector came {GC.CollectionCount(0)} times, {GC.CollectionCount(1)} for the middle, {GC.CollectionCount(2)} for everything, {GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms in all, {GC.GetTotalMemory(false) >> 20} MB alive");
 all.Sort(); Console.WriteLine($"{all.Count} pictures, middle {all[all.Count / 2]:F1} ms, one in a hundred over {all[all.Count * 99 / 100]:F1} ms, {bytes / 1024 / Math.Max(1, all.Count)} KB let go in each; {stops} stops of {least} ms or more, {lost / 1000:F1} s in all");

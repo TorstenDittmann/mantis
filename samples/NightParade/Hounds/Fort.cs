@@ -211,7 +211,7 @@ internal sealed class Fort
         foreach (var c in (Child[])[n.Mei, n.Kichi])
         {
             if (!c.Shown) continue; string? said = w.VoiceTicks > 0 && w.Voice == n._text && n._who == c.Id && n._text.Contains('“') ? n._text[n._text.IndexOf('“')..] : null; var feet = canvas.Between(c.Before, c.Feet) + new Vector3(0, float.Lerp(c.UpBefore, c.Up, canvas.Blend), 0); bool pets = n._act == "stroked" && n._dog; Vector3? look = pets ? w.Dog.Feet + new Vector3(0, .4f, 0) : n.Now is Does.Court or Does.Over ? canvas.Eye : null; var ahead = pets ? Unit(Flat(w.Dog.Feet - c.Feet)) : c.Ahead;
-            People.Draw(canvas, new(c.Id, feet, ahead, look, c.Sits && c.There, said, (w.Tick - n._at) / 60f, Barefoot: true));
+            People.Draw(canvas, new(c.Id, feet, ahead, look, c.Sits && c.There, said, (w.Tick - n._at) / 60f, Barefoot: true, Idles: false));
         }
     }
 

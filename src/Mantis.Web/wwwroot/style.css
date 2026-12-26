@@ -249,7 +249,7 @@ body:not(.commands) .command-only, .commands .simple, .online .solo { display: n
     .commands .touch button { touch-action: none; background: #252d52; }
     .actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; }
     .actions button { padding: 0 7px; height: 44px; font-size: 13px; }
-    .commands .touch [data-command=Interact] { background: var(--gold); color: var(--ink); }
+    .commands .touch [data-buttons] :first-child { background: var(--gold); color: var(--ink); }
     [data-input=north] { grid-column: 2; }
     [data-input=west] { grid-column: 1; }
     [data-input=west] svg { transform: rotate(-90deg); }

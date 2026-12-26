@@ -22,6 +22,8 @@ internal sealed class Woods
     }
 
     private static readonly Vector4 TreeBend = new(.42f, .045f, .012f, 0), FernBend = new(.05f, .06f, .010f, .32f), SasaBend = new(.09f, .02f, .014f, .38f), BroadBend = new(.22f, .035f, .02f, 0);
+    /// <summary>How much coarser than everything else the ground may be. More than this, and grass in the middle distance would stand beside the ground and not on it.</summary>
+    private const float Rough = 2.6f;
     private const float Gale = 14, Horizon = 2300;
 
     public readonly TerrainGeometry Floor;
@@ -40,7 +42,7 @@ internal sealed class Woods
 
     public static IEnumerable<ImpostorBake> Impostors(Assets assets)
     {
-        var maps = Maps(assets, "cedars"); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles"); return [.. Cedar.All.Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, b.Needles ? needles : broad))];
+        var maps = Maps(assets, "cedars"); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles"); return [.. Cedar.All.Concat(Cedar.Saplings[1..]).Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, b.Needles ? needles : broad))];
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, tree.Bones ? [tree.Trunk(bark, 0)] : [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
@@ -78,12 +80,13 @@ internal sealed class Woods
         var own = Valley.Stones.Concat(Isle.Places.SelectMany(p => p.Plan.Pillars)).Concat(Fields.Grove.Value).ToArray();
         // What is thicker than any tree of the wood is a giant.
         PlacedPlant[] Plant(Cedar c, bool giant) => own.Where(p => p.Kind == Pillar.Trunk && p.Radius > 1.1f == giant).Select(p => { float scale = p.Radius / c.Radius; return new PlacedPlant(p.Foot.X, p.Foot.Z) { Height = Ground.Height(p.Foot.X, p.Foot.Z), Turn = Forest.Dice(p.Foot.X, p.Foot.Z, 8), Scale = scale, Stretch = p.Height / c.Height / scale }; }).ToArray(); PlacedPlant[] planted = Plant(Cedar.All[2], false), giants = Plant(Cedar.All[4], true);
-        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null, shape: kind == Forest.Giant ? -1 : kind), leaf, sprays, Horizon)); }
-        if (Ahead.Ready) for (int shape = Cedar.Edge; shape <= Cedar.Dead; shape++) { var c = Cedar.All[shape]; trees.Add(Tree(assets, c, Ahead.Places(0, c.Radius, c.Height, static p => p, shape: shape), leaf, sprays, Horizon)); }
+        var stands = new List<Cedar>(); // One for each of the first layers of trees.
+        for (int kind = 0; kind < 4; kind++) { var c = Cedar.All[kind == Forest.Giant ? 4 : kind]; stands.Add(c); trees.Add(Tree(assets, c, Ahead.Places(kind, c.Radius, c.Height, p => p with { Tint = Hue(p) }, own: kind == 2 ? planted : kind == Forest.Giant ? giants : null, shape: kind == Forest.Giant ? -1 : kind), leaf, sprays, Horizon)); }
+        if (Ahead.Ready) for (int shape = Cedar.Edge; shape <= Cedar.Dead; shape++) { var c = Cedar.All[shape]; stands.Add(c); trees.Add(Tree(assets, c, Ahead.Places(0, c.Radius, c.Height, static p => p, shape: shape), leaf, sprays, Horizon)); }
         if (!Ahead.Ready) { trees.Add(Tree(assets, Cedar.All[2], new PlacedPlants(planted), leaf, sprays, 900)); trees.Add(Tree(assets, Cedar.All[4], new PlacedPlants(giants), leaf, sprays, 900)); }
         var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles");
         for (int kind = Forest.Maple; kind < Forest.Boulders; kind++) { int me = kind; var b = Broadleaf.All[kind - Forest.Maple]; /* The old ones of Tokowa stand between the houses. */ var set = kind == Forest.Cherry ? White.Yard.Cherries(b.Radius) : null; trees.Add(Broad(assets, b, Ahead.Places(kind, b.Radius, b.Height, p => p with { Tint = Dress(me, p) }, own: set), leaf, b.Needles ? needles : broad)); if (set != null && !Ahead.Ready) trees.Add(Broad(assets, b, new PlacedPlants(set), leaf, broad)); }
-        var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[0], new PlacedPlants([Hounds.FortShape.Crown]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants([Hounds.Bees.Crown]), leaf, broad));
+        var old = Broadleaf.All[^1]; var foot = Forest.Old.Value.Foot; trees.Add(Broad(assets, old, new PlacedPlants([new(foot.X, foot.Z) { Height = foot.Y, Tint = new(.74f, .075f, .028f), Rank = 0 }, new(Wayside.Gold.Value.X, Wayside.Gold.Value.Z) { Height = Wayside.Gold.Value.Y, Scale = Wayside.Grown, Tint = new(.92f, .50f, .055f), Rank = 0 }]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[0], new PlacedPlants([Hounds.FortShape.Crown]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants([Hounds.Bees.Crown]), leaf, broad)); trees.Add(Broad(assets, Broadleaf.All[Forest.Cherry - Forest.Maple], new PlacedPlants([Hounds.Five.Crown]), leaf, broad));
         trees.Add(Broad(assets, Broadleaf.Eldest, new PlacedPlants(Orchard.Trees(-1)), leaf, broad)); for (int k = 0; k < 3; k++) trees.Add(Broad(assets, Broadleaf.Pears[k], new PlacedPlants(Orchard.Trees(k)), leaf, broad));
 
         float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
@@ -103,10 +106,11 @@ internal sealed class Woods
                 new FoliageLevel(0, crag), new FoliageLevel(.045f, ledge)) { Reach = 320, Dense = .5f, Tilt = .9f, Shadow = ledge, ShadowReach = 90 });
         }
 
-        low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * much) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110));
+        // Young cedars in three shapes: the common one, round small ones at the edge of a group, and lanky ones in its middle.
+        for (int k = 0; k < 3; k++) { int me = k; low.Add(Tree(assets, Cedar.Saplings[k], new TerrainScatter(51 + 300 * (ulong)k, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * (me == 0 ? .5f * much : me == 1 ? 1.6f * much * (1 - much) + .12f * much : .34f * much * much)) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110)); }
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
-        // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They come in groups, never evenly.
-        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.44f, .68f, Patch(p, 9, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .45f, MaxScale = 1.25f },
+        // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They stand in islands with an edge, and between those the ground is bare.
+        low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.53f, .59f, Patch(p, 7, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .50f, MaxScale = 1.60f },
             new FoliageLevel(0, Undergrowth.Fern(fern, maps, 0)), new FoliageLevel(.014f, Undergrowth.Fern(fern, maps, 1))) { Reach = 62, Dense = .35f, Tilt = .55f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.55f, .64f, .52f), new(.98f, .82f, .46f), p.Rank * p.Rank) });
         // Bamboo grass: three plants of every age. Where it is dense it stands higher, one in nine has dried, and a whole patch can be paler than the next one.
         for (int kind = 0; kind < 3; kind++)
@@ -116,10 +120,14 @@ internal sealed class Woods
         }
         low.Add(new(new TerrainScatter(81, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .4f || Exact.Far(p, Cove.House) < 5 ? 0 : Room(p) * .40f * (Path(p.X, p.Z) < .8f ? .2f : 1)) { MinScale = .55f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Fallen(still, maps, 0)), new FoliageLevel(.012f, Undergrowth.Fallen(still, maps, 1))) { Reach = 32, Dense = .5f, Tilt = 1, Tint = static p => new Vector3(1.15f, 1.02f, .88f) * (.75f + .7f * p.Rank) });
         // Between the ferns: young green in the moss, dead branches, and small twigs around them.
-        low.Add(new(new TerrainScatter(161, .42f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.2f || path < .5f || Valley.Water(p.X, p.Z) < .8f || Isle.At(p) == Region.Shut ? 0 : Room(p) * Math.Clamp(Smooth(.38f, .60f, Patch(p, 2.6f, 65)) + .75f * Moss(p.X, p.Z), 0, 1) * Smooth(.5f, 1.4f, path) * .75f; }) { MinScale = .65f, MaxScale = 1.45f },
+        low.Add(new(new TerrainScatter(161, .42f, (p, slope) => { float path = Path(p.X, p.Z); return slope > 1.2f || path < .5f || Valley.Water(p.X, p.Z) < .8f || Isle.At(p) == Region.Shut ? 0 : Room(p) * Math.Clamp(Smooth(.50f, .58f, Patch(p, 3.4f, 65)) + .60f * Smooth(.35f, .75f, Moss(p.X, p.Z)), 0, 1) * Smooth(.5f, 1.4f, path) * .75f; }) { MinScale = .65f, MaxScale = 1.45f },
             new FoliageLevel(0, Undergrowth.Sprouts(fern, maps, 0)), new FoliageLevel(.010f, Undergrowth.Sprouts(fern, maps, 1))) { Reach = 30, Dense = .4f, Tilt = .9f, Sway = 1.3f * WindField.Reach(FernBend.X, FernBend.Y, FernBend.Z, FernBend.W, Gale), Tint = static p => Vector3.Lerp(new(.62f, .80f, .42f), new(1.0f, .95f, .50f), p.Rank) });
         var dry = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1.55f, 1.35f, 1.12f, .45f));
         for (int k = 0; k < 2; k++) { uint seed = 31 + 8 * (uint)k; low.Add(new(new TerrainScatter(170 + (ulong)k, 1.7f, (p, _) => Valley.Water(p.X, p.Z) < .3f ? 0 : Room(p) * .5f * (Path(p.X, p.Z) < .9f ? .12f : 1)) { MinScale = .6f, MaxScale = 1.5f }, new FoliageLevel(0, Undergrowth.Twigs(dry, seed, 0)), new FoliageLevel(.008f, Undergrowth.Twigs(dry, seed, 1))) { Reach = 34, Dense = .5f, Tilt = 1 }); }
+
+        // The large roots of the trees lie on the ground, whichever way it leans, and stay where one can walk over them.
+        void Grips(Cedar c, FoliageLayer tree) => low.Add(new(tree.Scatter, new FoliageLevel(0, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 0)), new FoliageLevel(.03f, c.Grip(_bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)), 1))) { Reach = c.Radius < .3f ? 34 : 60, Dense = .8f, Tilt = 1 });
+        for (int k = 0; k < stands.Count; k++) Grips(stands[k], trees[k]);
 
         // On a slope the wood holds the earth with its roots.
         for (int k = 0; k < 2; k++) { uint seed = 91 + 8 * (uint)k; low.Add(new(new TerrainScatter(194 + (ulong)k, 3.1f, (p, slope) => slope is < .34f or > 1.5f || Path(p.X, p.Z) < 1.3f ? 0 : Hill(p, 1.3f) * Smooth(.34f, .55f, slope) * Smooth(.42f, .58f, Patch(p, 11, 213)) * Math.Clamp(1.6f * Forest.Thick(p.X, p.Z), 0, 1) * .85f) { MinScale = .65f, MaxScale = 1.5f, Adjust = static p => p with { Turn = Fall(p) + .12f * (p.Rank - .5f) } }, new FoliageLevel(0, Undergrowth.Roots(dry, seed, 0)), new FoliageLevel(.03f, Undergrowth.Roots(dry, seed, 1))) { Reach = 70, Dense = .6f, Tilt = 1 }); }
@@ -178,8 +186,8 @@ internal sealed class Woods
             { Reach = 70, Dense = .6f, Tilt = 1, Tint = static p => Vector3.Lerp(new(.42f, .045f, .022f), new(.78f, .16f, .035f), p.Rank) });
         for (int k = 0; k < 3; k++)
         {
-            uint seed = 11 + 6 * (uint)k; var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
-            low.Add(new(new TerrainScatter(120 + (ulong)k, 17, (p, slope) => slope > .7f || Wayside.Open(p) || Sites.All.Open(p) || Path(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(p) * .33f) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Log(rest, seed, 0)), new FoliageLevel(.03f, far)) { Reach = 110, Dense = .8f, Tilt = 1, Shadow = far, ShadowReach = 45 });
+            uint seed = Forest.Felled(k); var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
+            low.Add(new(Forest.Fallen(k), new FoliageLevel(0, Undergrowth.Log(rest, seed, 0)), new FoliageLevel(.03f, far)) { Reach = 110, Dense = .8f, Tilt = 1, Shadow = far, ShadowReach = 45 });
         }
 
         _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
@@ -187,8 +195,8 @@ internal sealed class Woods
         Undergrowths = new(near, [.. low.Select(l => l with { Layers = Shades.Plants })]) { Background = true };
         Floor = new(near, season)
         {
-            // Under the brush nobody sees whether a shadow of the ground is a foot off.
-            WeightDetail = 1, ShadowError = .30f,
+            // Under the brush nobody sees whether a shadow of the ground is a step off.
+            WeightDetail = 1, ShadowError = 1,
             Materials = new(new TerrainMaterial("litter"), new TerrainMaterial("moss", Mask: Moss),
                 new TerrainMaterial("path", Mask: Worn), new TerrainMaterial("shingle", Mask: Shingle)),
             Shading = assets.Surface("island_ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)),
@@ -202,8 +210,8 @@ internal sealed class Woods
     {
         var stem = new Vector4(tree.Height, Rate(tree), 0, 0); ShaderMaterial bark = _bark.With("bend", TreeBend).With("stem", stem), green = leaf.With("bend", TreeBend).With("stem", stem); if (tree.Bones) bark = bark.With("wood", new Vector4(1.75f, 1.62f, 1.48f, .8f)); var far = assets.Impostor(Far(tree, _bark, leaf, maps));
         FoliageLevel Level(float error, int level) => tree.Bones ? new(error, tree.Trunk(bark, level)) : new(error, tree.Trunk(bark, level), tree.Leaves(green, maps, level));
-        // The sun and the moon see a tree of a few wedges, and light falls between them.
-        return new(places, Level(0, 0), Level(tree.Young ? .012f : .028f, 1), Level(tree.Young ? .03f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Distant))
+        // The sun and the moon see a tree of a few wedges, and light falls between them. A giant grows to twice its size, so its steps come sooner.
+        return new(places, Level(0, 0), Level(tree.Young ? .012f : tree.Radius > .9f ? .016f : .028f, 1), Level(tree.Young ? .03f : tree.Radius > .9f ? .045f : .075f, 2), new FoliageLevel(Max(far.Error, tree.Young ? .06f : .13f), far.Distant))
         {
             Reach = reach, Dense = tree.Young ? .4f : .95f, Sway = 1.3f * WindField.Reach(TreeBend.X, TreeBend.Y * tree.Crown * 1.4f, TreeBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = tree.Young ? 20 : 120,
         };
@@ -216,7 +224,7 @@ internal sealed class Woods
         // There is only one like this, so nobody draws it ahead for the distance.
         if (tree.Few) return new(places, Level(0, 0), Level(.03f, 1), Level(.09f, 2)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Leaves(green, maps, 1), ShadowReach = 120 };
         var far = assets.Impostor(Far(tree, _bark, leaf, maps));
-        return new(places, Level(0, 0), Level(.028f, 1), Level(.075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
+        return new(places, Level(0, 0), Level(tree.Needles ? .020f : .028f, 1), Level(tree.Needles ? .055f : .075f, 2), new FoliageLevel(Max(far.Error, .13f), far.Distant)) { Reach = Horizon, Dense = .95f, Sway = 1.3f * WindField.Reach(BroadBend.X, BroadBend.Y * 6, BroadBend.Z, 0, Gale), Shadow = tree.Shade(), ShadowReach = 120 };
     }
 
     /// <summary>The colour of a wild tree, from its place alone.</summary>
@@ -276,6 +284,12 @@ internal sealed class Woods
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
+    /// <summary>Where one fights the floor stays free: a foe that leaps onto a trunk, or a step back that ends on one, would decide a fight by chance. The first hunt is fought all along its way.</summary>
+    private static bool Fought(Vector3 p) => Valley.Near(p).Off < 30 || Exact.Far(p, Valley.Den) < 42 || Isle.Places.Any(q => q.Kind is "hunt" or "great" && Exact.Far(p, q.At) < q.Radius + 12);
+
+    /// <summary>Whether a fallen trunk may lie here. The rules ask this too, so it measures everything itself and takes nothing from the picture.</summary>
+    internal static float Lies(Vector3 p) => Fought(p) || Ground.Slope(p.X, p.Z) > .7f || Wayside.Open(p) || Sites.All.Open(p) || Free(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(Ground.On(p)) * .33f;
+
     /// <summary>How much light falls between the trees, for grass.</summary>
     private static float Light(Vector3 p)
     {
@@ -313,7 +327,9 @@ internal sealed class Woods
     /// <param name="sudden">The eye has just come here. What is closest is placed at once and everything else in the next pictures.</param>
     public void Append(Scene scene, int width, int height, bool sudden)
     {
-        scene.Globals = _shared; int first = scene.Batches.Count, land = Floor.AppendVisible(scene, width, height); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
+        scene.Globals = _shared; float fine = scene.LodPixelError; int first = scene.Batches.Count;
+        // A stroke of the brush on the ground is a dozen pixels wide, so its shape may be off by a few.
+        scene.LodPixelError = Rough * fine; int land = Floor.AppendVisible(scene, width, height); scene.LodPixelError = fine; for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };
         if (scene.Lighting is { } light && Vector3.Normalize(light.SunExposure.AsVector3()) is var sun) { int kept = first; for (int i = first; i < scene.Batches.Count; i++) if (scene.Batches[i] is var b && (b.Passes != RenderPass.Shadow || Lee.Shades(b.Mesh, sun))) scene.Batches[kept++] = b; scene.Batches.RemoveRange(kept, scene.Batches.Count - kept); }
         // Without workers the calls place plants themselves, the nearest first. A browser has none.
         var details = scene.Details; if (sudden || OperatingSystem.IsBrowser() && details is { Wait: false }) scene.Details = null;

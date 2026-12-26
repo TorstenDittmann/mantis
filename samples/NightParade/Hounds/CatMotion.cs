@@ -145,7 +145,7 @@ internal sealed class CatMotion(float tail = .2f, int seed = 0)
 internal sealed class CatSight(CatMotion motion, CatCoat coat)
 {
     private static readonly Stock[] Models = [.. Enum.GetValues<CatCoat>().Select(c => new Stock(Levels.Length, i => Model(c, i)))];
-    private static SkinnedModel Model(CatCoat coat, int level) => DogCoat.Grow(Painted(p => Paint(coat, p), Kept.Load("cat-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, CatBody.Frame);
+    private static SkinnedModel Model(CatCoat coat, int level) => DogCoat.Grow(Painted(p => Paint(coat, p), Kept.Load("cat-" + Levels[level].Name)), DogLook.Skin, CatBody.Frame);
     /// <summary>What is skin or hair gets the color of its place. A hair has the color of its root.</summary>
     internal static SkinPart[] Painted(Func<Vector3, Vector2> paint, SkinPart[] cast) => [.. cast.Select(part =>
     {
@@ -156,11 +156,11 @@ internal sealed class CatSight(CatMotion motion, CatCoat coat)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); Add(2, true);
+        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(2 + (int)coat, 0, motion.Pupil, motion.Bristles));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "cat-shade" : "cat", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "cat-shade" : "cat", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 }

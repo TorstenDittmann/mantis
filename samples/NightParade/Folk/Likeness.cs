@@ -20,6 +20,8 @@ internal sealed partial class Likeness
         public readonly Lazy<SkinnedModel>[] Heads; public readonly Lazy<SkinnedModel>[] Bodies; public readonly ShaderMaterial Skin, Strand, Lock, Veil, Bristle, Flesh, Breast; public readonly string Name, Made; public readonly (ShaderMaterial Lock, ShaderMaterial Strand) Drenched;
         /// <summary>What hangs on one bone of each head and, after them, of each body.</summary>
         public readonly Pin[][] Pins = new Pin[23][]; public readonly Place_[] Near = [new(), new(), new(), new()]; public readonly SkinnedModel Bones;
+        /// <summary>What is left of a head and of a body, seated and standing, for whoever is forty metres away.</summary>
+        public readonly Lazy<(SkinnedModel Model, Pin[] Pins)>[] Dots;
         private Lazy<SkinnedModel> Made_(int which, Func<(SkinnedModel, Pin[])> make) => new(() => { var (model, pins) = make(); Pins[which] = pins; return model; });
         public Model(string name)
         {
@@ -27,6 +29,7 @@ internal sealed partial class Likeness
             Name = name; Made = Face_(name); Bones = Bare(Made); string card = Card(name); var maps = Later.Of(card).Scene(card).Primitives.First(p => p.MaterialName == Made + "_face").Mesh.Maps!; Skin = Face.With("portrait", maps.BaseColor!).With("facts", maps.MetallicRoughness!);
             var (hair, grey, skin) = Colours.GetValueOrDefault(name, Colours["oyuki"]); Strand = Hair.With("tone", hair).With("grey", grey); Lock = Locks_.With("tone", hair).With("grey", grey); Veil = Veils_.With("tone", hair).With("grey", grey); var soaked = new Vector4(hair.AsVector3() * .62f, .23f); var dull = new Vector4(grey.AsVector3() * .62f, grey.W); Drenched = (Locks_.With("tone", soaked).With("grey", dull), Hair.With("tone", soaked).With("grey", dull)); Bristle = Hair.With("tone", hair).With("grey", grey with { W = grey.W - .01f }); Flesh = Palms.With("tone", new Vector4(Painted(Made) ? skin * new Vector3(.98f, .84f, .70f) : skin, Years(name))); Breast = Palms.With("tone", new Vector4(skin * new Vector3(.95f, 1.03f, .97f) * .80f, .12f)); Skin = Skin.With("flesh", new Vector4(skin, name is "oyuki" or "wayfarer" ? .30f : Years(name))); // The last number says that the face is painted. Whoever has somebody else's face has the skin of their own hands on it.
             var over = Made == name ? Vector3.One : skin / Colours[Made].Skin; if (name == "frozen") over = new(1.10f, 1.50f, 2.05f); /* the sun of forty summers on it */ if (Monk(name)) over = Vector3.One; Skin = Skin.With("look", new Vector4(over, 0)); if (name == "wheel") Skin = Skin.With("moist", new Vector4(0, 0, .95f, .035f)); if (Shorn(name)) Skin = Skin.With("scalp", name switch { "rosen" => new Vector4(.36f, .34f, .32f, .26f), "gyoku" => new(.26f, .245f, .23f, .34f), "shoan" or "eko" => new(.115f, .122f, .135f, .44f), "donen" or "tenzo" => new(.165f, .168f, .178f, .42f), _ => new Vector4(.150f, .135f, .125f, .42f) }); Heads = [.. Enumerable.Range(0, 12).Select(i => Made_(i < 9 ? i : 11 + i, () => Dress(this, i % 3, (Kind)(i / 3))))]; Bodies = [.. Enumerable.Range(0, 6).Select(i => Made_(9 + i, () => Clothed(this, i % 2 == 0, i / 2))), .. Enumerable.Range(0, 2).Select(i => Made_(15 + i, () => Clothed(this, false, i, true))), .. Enumerable.Range(0, 3).Select(i => Made_(17 + i, () => Clothed(this, true, i, false, true)))];
+            Dots = [.. Enumerable.Range(0, 3).Select(i => new Lazy<(SkinnedModel, Pin[])>(() => i == 0 ? Dot(Heads[2].Value, Pins[2]) : Dot(Bodies[3 + i].Value, [])))];
         }
     }
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Model>> Models = [];
@@ -34,7 +37,7 @@ internal sealed partial class Likeness
     /// <summary>The colour of the hair, of the grey in it and how much of it there is, and the skin of hands and throat.</summary>
     private static readonly Dictionary<string, (Vector4 Hair, Vector4 Grey, Vector3 Skin)> Colours = new()
     {
-        ["oyuki"] = (new(.022f, .017f, .014f, .42f), new(.26f, .22f, .18f, .16f), new(.50f, .312f, .208f)),
+        ["oyuki"] = (new(.085f, .078f, .074f, .42f), new(.34f, .31f, .28f, .42f), new(.50f, .312f, .208f)),
         ["chiyo"] = (new(.0110f, .0125f, .0175f, .30f), new(.10f, .09f, .08f, -.60f), new(.565f, .368f, .258f)),
         ["tadasuke"] = (new(.018f, .015f, .013f, .36f), new(.28f, .27f, .26f, .12f), new(.53f, .333f, .222f)),
         ["genzo"] = (new(.022f, .018f, .015f, .50f), new(.30f, .27f, .235f, .50f), new(.41f, .232f, .142f)),
@@ -126,7 +129,7 @@ internal sealed partial class Likeness
     };
     /// <summary>What somebody wears: a man's cut or not, how tall one is beside a metre and a half, the cloth with its second colour and its pattern (see cloth.glsl), the belt, how wide the shoulders are, and how large the head is beside the body, and how broad and long the skull is.</summary>
     private sealed record Outfit(bool Man, float Tall, Vector4 Tone, Vector4 Other, Vector4 Cut, Vector4 Belt, float Wide = 1, float Big = 1, float Broad = 1, float Long = 1, string Straw = "");
-    private static readonly Dictionary<string, Outfit> Outfits = new()
+    private static readonly Dictionary<string, Outfit> Outfits = Dyed(new()
     {
         ["oyuki"] = new(false, .92f, default, default, default, new(.045f, .050f, .075f, .74f)),
         // The white one that was sewn for the bride of this year, over red, as a bride wears it.
@@ -160,7 +163,7 @@ internal sealed partial class Likeness
         ["shino"] = new(false, 1.05f, new(.060f, .030f, .046f, .62f), new(.20f, .155f, .12f, 0), new(3, .034f, .22f, 0), new(.155f, .125f, .070f, .56f), .97f, .98f, .96f, 1.02f),
         // The guests of the bath. What they wear hangs in the house. The old woman bathes in a shirt of linen, as people did in the time of her mother.
         ["kanbei"] = new(true, 1.15f, new(.070f, .058f, .042f, .88f), new(.13f, .11f, .08f, 0), new(1, .030f, 1, 0), new(.05f, .05f, .06f, .84f), 1.15f, .97f, 1.05f, 1.0f),
-        ["dokai"] = new(true, 1.08f, new(.052f, .050f, .048f, .86f), new(.09f, .09f, .085f, 0), new(0, .02f, 1, 0), new(.30f, .27f, .22f, .84f), .98f, .98f, .97f, 1.04f),
+        ["dokai"] = new(true, 1.08f, new(.052f, .050f, .048f, .86f), new(.09f, .09f, .085f, 0), new(0, .02f, 1, 0), new(.10f, .092f, .080f, .84f), .98f, .98f, .97f, 1.04f),
         ["roku"] = new(true, 1.12f, new(.045f, .062f, .090f, .86f), new(.13f, .14f, .15f, 0), new(1, .022f, .9f, 0), new(.10f, .08f, .06f, .84f), 1.06f, .95f, 1.0f, 1.02f),
         ["toyo"] = new(false, .92f, new(.40f, .37f, .32f, .50f), new(.36f, .33f, .28f, 0), new(0, .040f, .2f, 0), new(.36f, .33f, .28f, .60f), 1.02f, 1.04f, 1.04f, .95f),
         // A work coat that was blue once, and a straw cape that he wears in the sun as well.
@@ -232,7 +235,7 @@ internal sealed partial class Likeness
         ["koyuki"] = new(false, .73f, new(.200f, .042f, .034f, .86f), new(.44f, .30f, .25f, 0), new(4, .026f, .6f, 0), new(.07f, .10f, .15f, .80f), 1.0f, 1.26f, 1.03f, .97f, "hood"),
         // Everything on her is right, and nothing is worn.
         ["kuzuha"] = new(false, 1.05f, new(.200f, .205f, .225f, .74f), new(.36f, .37f, .40f, 0), new(3, .034f, .15f, 0), new(.17f, .045f, .036f, .70f), .93f, .98f, .97f, .99f, "hat")
-    };
+    });
     public static float High(string name) => Outfits[name].Tall;
     public float Tall => Outfits[_model.Name].Tall;
     /// <summary>How far the left and the right shoulder hang lower than those of others.</summary>
@@ -273,6 +276,7 @@ internal sealed partial class Likeness
         {
             int head = level + 3 * (int)dressed, body = dressed == Kind.Bathing && !sits ? -1 : sits && dressed == Kind.Out && Outfits[name].Straw is "cape" or "hat" or "rain" ? 8 + level : 2 * level + (sits ? 0 : 1);
             if (level > 0) yield return () => _ = Of(name).Heads[head].Value; if (body >= 0) yield return () => _ = Of(name).Bodies[body].Value;
+            if (level == 2 && dressed == Kind.Out && body is 4 or 5) { yield return () => _ = Of(name).Dots[0].Value; yield return () => _ = Of(name).Dots[body - 3].Value; }
         }
     }
 
@@ -459,10 +463,44 @@ internal sealed partial class Likeness
         static float Age(Vector3 root) => SeededNoise.At((int)(root.X * 90) + 50, (int)(root.Z * 90) + 50);
     }
     private static ShaderMaterial Worn(string name, bool both = false, PbrMaterial? of = null) => Files.Surface(name).CreateMaterial(of ?? new PbrMaterial(Vector4.One, 0, .7f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = both ? MaterialCull.None : MaterialCull.Back });
+    // A pattern is as wide as two fingers at least, or it is only noise from the other side of the street.
+    private static Vector4 Bold(Vector4 cut) => cut.X switch { 1 => cut with { Y = .058f + cut.Y }, 2 => cut with { Y = .050f + cut.Y }, 3 => cut with { Y = .050f + cut.Y }, 4 => cut with { Y = .048f + cut.Y }, _ => cut };
+    // Only the outline decides from so far away. What is left are corners of the piece itself, so each keeps its colour and its bones.
+    private static (Vertex[] At, uint[] Index, int[] From) Small(Mesh mesh, int few)
+    {
+        var now = MeshReducer.ShadowProxy(mesh, MathF.Min(1, few / (mesh.IndexCount / 3f))); var all = mesh.Vertices.ToArray(); var at = now.Vertices.ToArray(); var from = new int[at.Length];
+        for (int i = 0; i < at.Length; i++) { float near = 1e9f; var normal = Vector3.Zero; for (int k = 0; k < all.Length; k++) { float d = Vector3.DistanceSquared(all[k].Position, at[i].Position); if (d < near) (near, from[i]) = (d, k); if (d < 1e-10f) normal += all[k].Normal; } at[i] = all[from[i]] with { Normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : all[from[i]].Normal }; }
+        uint[] ix = [.. now.Indices];
+        // Hands and hair do not get small that way, since every finger wants to stay. So whatever lies in one lump becomes one corner, and the lumps grow until it is enough.
+        for (float lump = .008f; ix.Length > few * 4 && lump < .2f; lump *= 1.25f)
+        {
+            var first = new Dictionary<(int, int, int), uint>(); var to = new uint[at.Length]; for (int i = 0; i < at.Length; i++) { var p = at[i].Position / lump; var key = ((int)Floor(p.X), (int)Floor(p.Y), (int)Floor(p.Z)); if (!first.TryGetValue(key, out to[i])) first[key] = to[i] = (uint)i; }
+            var left = new List<uint>(); for (int i = 0; i + 2 < ix.Length; i += 3) { uint a = to[ix[i]], b = to[ix[i + 1]], c = to[ix[i + 2]]; if (a != b && b != c && a != c) left.AddRange([a, b, c]); }
+            if (left.Count < 12) break; ix = [.. left];
+        }
+        uint[] used = [.. ix.Distinct()]; var place = used.Select((k, n) => (k, n)).ToDictionary(t => t.k, t => (uint)t.n); return ([.. used.Select(k => at[k])], [.. ix.Select(k => place[k])], [.. used.Select(k => from[k])]);
+    }
+    /// <summary>A piece with fewer triangles and no shapes. Every corner keeps the bones of the one that lay nearest.</summary>
+    private static SkinPart Fewer(SkinnedModel from, SkinPart p, int few)
+    {
+        var (at, ix, by) = Small(p.Mesh, few); var hold = p.Influences.ToArray();
+        return new(p.Name, p.Mesh.Shading != null ? new Mesh(at, ix) { Shading = p.Mesh.Shading } : new Mesh(at, ix) { Material = p.Mesh.Material }, [.. p.Palette], [.. Undo(from, p)], [.. by.Select(k => hold[k])], []);
+    }
+    /// <summary>The same with a third of the triangles, and without what is smaller than a hand.</summary>
+    private static (SkinnedModel, Pin[]) Dot(SkinnedModel from, Pin[] pins)
+    {
+        static int Few(string name) => name switch { "silk" => 330, "straw" => 100, "skin" => 130, "helm" or "hair" => 90, "hands" => 60, "belt" or "legs" or "gaiter" or "apron" or "hakama" => 36, _ => 0 };
+        var parts = new List<SkinPart>(); foreach (var p in from.Parts)
+        {
+            int few = Few(p.Name); if (few > 0) parts.Add(Fewer(from, p, few));
+        }
+        Pin Less(Pin p) { if (p.Mesh.IndexCount <= 360) return p; var (at, ix, _) = Small(p.Mesh, p.Name is "hair" or "helm" ? 90 : 110); return p with { Mesh = p.Mesh.Shading != null ? new(at, ix) { Shading = p.Mesh.Shading } : new(at, ix) { Material = p.Mesh.Material } }; }
+        return (new([.. parts], [.. from.Bones], []), [.. pins.Select(Less)]);
+    }
     /// <summary>Everything below the neck. The cloth was draped once on a body that knelt down or stood, and it moves only as far as the bones below it move.</summary>
     private static (SkinnedModel, Pin[]) Clothed(Model who, bool sits, int level, bool ragged = false, bool caped = false)
     {
-        bool her = who.Name == "oyuki", shore = OfShore(who.Name); var own = Outfits[who.Name]; bool tied = !ragged && !shore && Built(who) is { Bare: true }; string rig_ = her && sits ? "folk_oyuki_seat" : $"folk_wear_{(own.Man ? "man" : "woman")}_{(sits ? "sits" : "stands")}"; var from = Rig(rig_ + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var silk = her ? Worn("folk_silk", true) : Worn("folk_robe", true).With("tone", own.Tone).With("other", own.Other).With("cut", own.Cut); var belt = Worn("folk_belt").With("tone", own.Belt); var cord = Worn("folk_cord"); var cotton = Worn("folk_cotton", true); var under = who.Name == "oyuki" ? cotton : who.Name == "chiyo" ? cotton.With("tone", new Vector4(.36f, .040f, .030f, .80f)) : cotton.With("tone", new Vector4(own.Other.AsVector3() * .35f + new Vector3(.115f, .100f, .082f), .92f)); // cotton that was never white
+        bool her = who.Name == "oyuki", shore = OfShore(who.Name); var own = Outfits[who.Name]; bool tied = !ragged && !shore && Built(who) is { Bare: true }; string rig_ = her && sits ? "folk_oyuki_seat" : $"folk_wear_{(own.Man ? "man" : "woman")}_{(sits ? "sits" : "stands")}"; var from = Rig(rig_ + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var silk = her ? Worn("folk_silk", true) : Worn("folk_robe", true).With("tone", own.Tone).With("other", own.Other).With("cut", Bold(own.Cut)); var belt = Worn("folk_belt").With("tone", own.Belt); var cord = Worn("folk_cord"); var cotton = Worn("folk_cotton", true); var under = who.Name == "oyuki" ? cotton : who.Name == "chiyo" ? cotton.With("tone", new Vector4(.36f, .040f, .030f, .80f)) : cotton.With("tone", new Vector4(own.Other.AsVector3() * .35f + new Vector3(.115f, .100f, .082f), .92f)); // cotton that was never white
         var wood = Worn("folk_wood"); var parts = new List<SkinPart>();
         // An arm that hangs down leaves its sleeve behind, so whoever stands has only as much of the forearm as looks out of it.
         var joints = Worlds([.. from.Bones]); uint[] Shown(string name, Mesh m) { if (name is not ("left" or "right") || sits || ragged || shore || tied || who.Name == "kuzuha" || Monk(who.Name)) return [.. m.Indices]; string side = name == "left" ? ".L" : ".R"; Vector3 wrist = joints[from.FindBone("hand" + side)].Translation, up = Vector3.Normalize(joints[from.FindBone("elbow" + side)].Translation - wrist); return Only(m, v => Vector3.Dot(v.Position - wrist, up) < .035f); }
@@ -470,11 +508,11 @@ internal sealed partial class Likeness
         float up_ = ragged ? .40f : !sits && Built(who) is { Short: > 0 } short_ ? short_.Short : sits || her ? 0 : shore ? .26f : who.Name switch { "chiyo" or "otama" or "sada" => .03f, "suzu" or "kichi" or "mei" or "koyuki" => .15f, "yuki" => 0, _ => .08f }; Vertex[] Tucked(string name, Mesh m) => name != "silk" || up_ == 0 ? [.. m.Vertices] : [.. m.Vertices.Select(v => v.Position.Y < .85f ? v with { Position = v.Position with { Y = .85f - (.85f - v.Position.Y) * (1 - up_) } } : v)];
         Vertex[] Fresh(SkinPart part, Vertex[] now) => Young(from, part, now, who.Name);
         foreach (var part in from.Parts.Where(p => p.Name != "tail")) parts.Add(Wear(from, part, m => new(Fresh(part, Tucked(part.Name, m)), Shown(part.Name, m)) { Shading = part.Name switch { "silk" => silk, "belt" or "knot" => belt, "cord" => cord, "shirt" => under, "sock" or "tabi" => cotton, "comb" => wood, _ => who.Flesh } }));
-        if (ragged) Ragged(parts, from, who); else if (shore) Shore(parts, from, who, sits); if (tied) { int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from, .22f); } if (!sits && !ragged && Built(who) is { Short: > 0 } legs) Calves(parts, from, who, joints, legs.Leg, who.Name == "genzo" ? new(.030f, .034f, .052f, .9f) : new(.052f, .060f, .095f, .9f)); if (Built(who) is { Apron: true } && !ragged && !sits) Aproned(parts, from, true);
+        if (ragged) Ragged(parts, from, who); else if (shore) Shore(parts, from, who, sits); if (tied) { int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from, .22f); } if (!sits && !ragged && Built(who) is { Short: > 0 } legs) Calves(parts, from, who, joints, legs.Leg, who.Name == "genzo" ? new(.030f, .034f, .052f, .9f) : new(.052f, .060f, .095f, .9f), legs.Wound); if (Built(who) is { Apron: true } && !ragged && !sits) Aproned(parts, from, true);
         if (own.Straw is not ("" or "shore" or "salt" or "road") && !sits && who.Name != "kinu") { if (own.Straw is not ("rain" or "ferry")) parts.AddRange(Winter.Boots(from, Worlds([.. from.Bones]), level)); parts.Add(Winter.Cape(from, Worlds([.. from.Bones]), from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, name_: who.Name, low: own.Straw == "ferry" ? -.08f : 0, gap: own.Straw == "ferry" ? 1.12f : .07f)); }
         // Whoever sits down outside keeps the cape on, and it stands on the ground around him.
         if (caped) { var at = Worlds([.. from.Bones]); parts.Add(Winter.Cape(from, at, from.Parts.Where(p => p.Name is "silk" or "left" or "right").SelectMany(p => p.Mesh.Vertices.ToArray()).Select(v => v.Position), level, who.Name, 1.225f - at[from.FindBone("neck")].Translation.Y)); }
-        if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), level == 0).Skip(2 - shoes) : []);
+        if (!sits && level < 2 && own.Straw is ("" or "rain" or "shore" or "ferry" or "salt" or "road")) parts.AddRange((ragged ? 1 : 2) is var shoes ? Sandals.Under(from, Worlds([.. from.Bones]), Vector3.Lerp(own.Belt.AsVector3(), new(.05f, .02f, .02f), .5f), false).Skip(2 - shoes) : []);
         if (!sits && who.Name is ("tazu" or "kinu" or "matahachi" or "sakubei" or "jiro" or "sakon" or "yahei" or "rintaro")) Kneed(parts, from, !OfShore(who.Name)); if (Monk(who.Name)) Habit(parts, from, who, sits); if (who.Name is "kasaji" or "sakubei") Towel(parts, from); if (who.Name == "priest") Robed(parts, from); if (own.Straw == "salt") Aproned(parts, from);
         // What is made of the same stuff is one piece, because every piece costs a draw.
         parts = Joined(parts, from, ("hands", ["left", "right"]), ("cotton", ["sock", "tabi"]), ("belt", ["belt", "knot"]), ("sandal", ["sandal"]));
@@ -487,7 +525,10 @@ internal sealed partial class Likeness
         }
         // The hair behind the cord goes with the head above and with the back below.
         if (her || who.Name is "yuki" or "wayfarer" && !sits) { string rig = her && sits ? "folk_oyuki_tail" : $"folk_wear_woman_{(sits ? "sits" : "stands")}"; var tail = Rig(rig).Parts.Single(p => p.Name == "tail"); if (!her) tail = Falls(tail, from); if (Painted(who.Made)) parts.Add(Rope(who, tail, from, level)); else foreach (var (hair, rows) in Comb(who, tail, level, true)) parts.Add(new("tail", hair, [.. tail.Palette], [.. Undo(from, tail)], [.. rows.Select(i => tail.Influences[i])], [])); }
+        if (level == 2) parts = [.. parts.Select(p => p.Name == "hands" && p.Mesh.IndexCount > 1200 ? Fewer(from, p, 300) : p)];
         if (Built(who) is { } build) parts = Filled(parts, from, build, sits, who.Name.Sum(c => c), level);
+        // What casts the shadow lies a little under what is seen, or every fold throws one on the next.
+        if (level == 2 && !ragged && parts.FirstOrDefault(p => p.Name == "silk") is { } top) parts.Add(new("shade", new Mesh([.. top.Mesh.Vertices.Select(v => v with { Position = v.Position - v.Normal * .028f })], [.. top.Mesh.Indices]) { Shading = top.Mesh.Shading }, [.. top.Palette], [.. Undo(from, top)], [.. top.Influences], []));
         return Settled(rig_ + level, parts, from);
     }
     // The way children wore it for a thousand years: from the crown straight down on all sides, cut in one line over the eyes and in another at the jaw.
@@ -562,7 +603,8 @@ internal sealed partial class Likeness
     }
     /// <summary>From the breast and back as they were made to where they were last drawn: whatever is carried on the back is built round a body that stands, and goes along with this.</summary>
     public Matrix4x4 Back { get; private set; } = Matrix4x4.CreateTranslation(0, -1000, 0);
-    private readonly SkinPose?[] _bodies = new SkinPose?[11];
+    private Quaternion _nape = Quaternion.Identity; // what a stance does with the neck
+    private readonly SkinPose?[] _bodies = new SkinPose?[13];
     /// <summary>Draw all of a person, on the heels. Breath goes from 0 to 1.</summary>
     public void Sit(Canvas canvas, in Matrix4x4 place, float breath) => Body(canvas, place, breath, true);
     /// <summary>
@@ -571,13 +613,15 @@ internal sealed partial class Likeness
     /// </summary>
     public void Body(Canvas canvas, in Matrix4x4 at, float breath, bool sits, float stride = 0, float far = 0, float bow = 0)
     {
-        var own = Outfits[_model.Name]; var place = Matrix4x4.CreateScale(Tall * own.Wide, Tall, Tall * (1 + own.Wide) / 2) * Matrix4x4.CreateTranslation(0, sits ? 0 : -(Sandals.Sinks + (Barefoot ? Sandals.Thick : 0)) * Tall, 0) * (Does == Work.Edge && !sits ? Matrix4x4.CreateTranslation(0, -Edged.Down * Tall, -Edged.Back * Tall) : Matrix4x4.Identity) * at; if (sits) far = 0; float off = Vector3.Distance(canvas.Eye, at.Translation + new Vector3(0, 1, 0)); int which = Ragged_ ? off < 2.4f ? 6 : 7 : (sits ? 0 : 1) + (off < 2.4f ? 0 : off < 10 ? 2 : 4); if (sits && Dressed == Kind.Out && own.Straw is ("cape" or "hat" or "rain")) which = 8 + which / 2; var model = _model.Bodies[which].Value; Bone[] bones = [.. model.Bones]; int B(string name) => model.FindBone(name); int neck = B("neck"), head = B("head"), chest = B("chest"), spine = B("spine");
+        var own = Outfits[_model.Name]; var place = Matrix4x4.CreateScale(Tall * own.Wide, Tall, Tall * (1 + own.Wide) / 2) * Matrix4x4.CreateTranslation(0, sits ? 0 : -(Sandals.Sinks + (Barefoot ? Sandals.Thick : 0)) * Tall, 0) * (Does == Work.Edge && !sits ? Matrix4x4.CreateTranslation(0, -Edged.Down * Tall, -Edged.Back * Tall) : Matrix4x4.Identity) * at; if (sits) far = 0; float off = Vector3.Distance(canvas.Eye, at.Translation + new Vector3(0, 1, 0)); int which = Ragged_ ? off < 2.4f ? 6 : 7 : (sits ? 0 : 1) + (off < 2.4f ? 0 : off < 10 ? 2 : 4); if (sits && Dressed == Kind.Out && own.Straw is ("cape" or "hat" or "rain")) which = 8 + which / 2; bool dot = off > 40 && which is 4 or 5 && Dressed == Kind.Out && _model.Dots[which - 3].IsValueCreated; var model = dot ? _model.Dots[which - 3].Value.Model : _model.Bodies[which].Value; Bone[] bones = [.. model.Bones]; int B(string name) => model.FindBone(name); int neck = B("neck"), head = B("head"), chest = B("chest"), spine = B("spine");
         bones[chest] = bones[chest] with { Translation = bones[chest].Translation + new Vector3(0, .0016f, .0010f) * breath, Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), -.012f * breath + bow * .5f, 0) }; bones[spine] = bones[spine] with { Rotation = Quaternion.CreateFromYawPitchRoll(Turn.X * (sits ? .13f : .06f), .004f * breath + bow * .5f, 0) };
         if (!sits) foreach (string side in (string[])[".L", ".R"]) { int foot = B("foot" + side); bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat) }; }
         if (far > 0)
         {
             float a = stride * Tau; foreach (var (side, s) in new[] { (".L", 1f), (".R", -1f) }) { float swing = Sin(a) * s, lift = MathF.Max(0, Cos(a) * s); int thigh = B("thigh" + side), knee = B("knee" + side), foot = B("foot" + side); bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -far * ((far > 1 ? .24f + .10f * MathF.Min(1, far * 1.6f - 1.6f) : .24f) * swing + .10f * lift)) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, far * (.40f * lift + .06f)) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, far * (.14f * swing - .16f * lift) - Sandals.Flat) }; }
             int hips = B("hips"); bones[hips] = bones[hips] with { Translation = bones[hips].Translation + new Vector3(.010f * Cos(a), -.012f * far + .007f * Cos(2 * a), 0) * far, Rotation = Quaternion.CreateFromYawPitchRoll(-.06f * Sin(a) * far, 0, .02f * Cos(a) * far) };
+            // Every kind of body carries its weight in another way.
+            if (Bodies.Of(_model.Name) is { } kind) { var (roll, drop, turn_, bow_) = Bodies.Walk(kind); float much = MathF.Min(1, far); var h = bones[hips]; bones[hips] = h with { Translation = h.Translation + new Vector3(roll * .35f * Cos(a), -drop * (.5f + .5f * Cos(2 * a)), 0) * much, Rotation = Quaternion.CreateFromYawPitchRoll(-turn_ * Sin(a) * much, bow_ * much, roll * Cos(a) * much) * h.Rotation }; bones[spine] = bones[spine] with { Rotation = bones[spine].Rotation * Quaternion.CreateFromYawPitchRoll(turn_ * 1.6f * Sin(a) * much, 0, -roll * .9f * Cos(a) * much) }; }
         }
         if (Does == Work.Edge && !sits) foreach (string side in (string[])[".L", ".R"]) { int thigh = B("thigh" + side), knee = B("knee" + side), foot = B("foot" + side); float own_ = side == ".L" ? 1 : -1; bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -1.46f) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.36f + .05f * own_) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f) }; }
         if (Curl > 0 && !sits) foreach (string side in (string[])[".L", ".R"]) { int thigh = B("thigh" + side), knee = B("knee" + side), foot = B("foot" + side); bones[thigh] = bones[thigh] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, (side == ".L" ? -1.45f : -1.70f) * Curl) }; bones[knee] = bones[knee] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, (side == ".L" ? 1.75f : 1.95f) * Curl) }; bones[foot] = bones[foot] with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f * Curl) }; }
@@ -642,12 +686,12 @@ internal sealed partial class Likeness
                 bones[arm] = bones[arm] with { Rotation = first }; bones[elbow] = bones[elbow] with { Rotation = Quaternion.Inverse(first) * second }; bones[hand] = bones[hand] with { Rotation = Quaternion.Inverse(second) * turned * Quaternion.Inverse(lies) };
             }
         }
-        if (Clings > 0) Cling(model, bones, own.Tall); if (Does != Work.None) Toil(model, bones, sits); else (_left, _right) = (0, Lamp && !sits ? .92f : 0); if (Stands != null && !sits) Stood(model, bones); if (sits && Rises > .001f) new Stance(model, bones, _fists).Rise(Rises);
+        if (Clings > 0) Cling(model, bones, own.Tall); if (Does != Work.None) Toil(model, bones, sits); else (_left, _right) = (0, Lamp && !sits ? .92f : 0); _nape = Quaternion.Identity; if (Stands != null && !sits) { Stood(model, bones); _nape = Quaternion.Normalize(bones[neck].Rotation); } if (sits && Rises > .001f) new Stance(model, bones, _fists).Rise(Rises);
         if (Built(_model) is { } build) foreach (string side in (string[])[".L", ".R"]) { int hand = B("hand" + side); bones[hand] = bones[hand] with { Scale = new Vector3(build.Hand) }; }
-        var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = Years_ > 0 ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.24f * Years_) * turn : turn }; bones[head] = bones[head] with { Rotation = turn }; var now = Worlds(bones); { var made = Worlds([.. model.Bones])[chest]; Matrix4x4.Invert(made, out var undone); Back = undone * now[chest] * place; int waist = model.FindBone("hips"); Matrix4x4.Invert(Worlds([.. model.Bones])[waist], out undone); Waist = undone * now[waist] * place; }
-        var pose = _bodies[which] ??= model.CreatePose(SkinningMode.Gpu); if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = model.Morphs[i] switch { "hold" when Grip > 0 => Math.Clamp(1.2f - Grip * 6, .7f, 1), "fist.L" => _left, "fist.R" => _right, _ => 0 }; pose.SetLocal(bones, few); } else pose.SetLocal(bones); bool edge = Does == Work.Edge && !sits; /* Over an edge the rougher cloth below bends in another place than the one that is seen, and would throw its shadow on it. */ RenderPass Pass(string name) => name switch { "shade" => RenderPass.Shadow, "hands" when which is not (2 or 3 or 9) => RenderPass.Both, "silk" or "legs" when which is (> 3 and < 8) or 10 || edge => RenderPass.Both, "straw" => RenderPass.Both, "tail" => RenderPass.Both, _ => RenderPass.Color };
+        var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = Years_ > 0 ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.24f * Years_) * turn : _nape * turn }; bones[head] = bones[head] with { Rotation = turn }; var now = Worlds(bones); { var made = Worlds([.. model.Bones])[chest]; Matrix4x4.Invert(made, out var undone); Back = undone * now[chest] * place; int waist = model.FindBone("hips"); Matrix4x4.Invert(Worlds([.. model.Bones])[waist], out undone); Waist = undone * now[waist] * place; }
+        var pose = _bodies[dot ? which + 7 : which] ??= model.CreatePose(SkinningMode.Gpu); if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = model.Morphs[i] switch { "hold" when Grip > 0 => Math.Clamp(1.2f - Grip * 6, .7f, 1), "fist.L" => _left, "fist.R" => _right, _ => 0 }; pose.SetLocal(bones, few); } else pose.SetLocal(bones); bool edge = Does == Work.Edge && !sits; /* Over an edge the rougher cloth below bends in another place than the one that is seen, and would throw its shadow on it. */ RenderPass Pass(string name) => name switch { "shade" => RenderPass.Shadow, "hands" when which is 0 or 1 or 6 or 8 => RenderPass.Both, "silk" when !dot && which is 4 or 5 && !edge => RenderPass.Color, "silk" or "legs" when which is (> 3 and < 8) or 10 || edge => RenderPass.Both, "straw" => RenderPass.Both, "tail" => RenderPass.Both, _ => RenderPass.Color };
         for (int i = 0; i < pose.Meshes.Count; i++) if ((!Barefoot || model.Parts[i].Name != "sandal") && !(edge && model.Parts[i].Name == "shade")) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(place, model.Parts[i].Name == "hands" ? Worked : Vector4.One)]) { Passes = Pass(model.Parts[i].Name) });
-        foreach (var pin in _model.Pins[9 + which]) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * place, Vector4.One)]) { Passes = Pass(pin.Name) });
+        foreach (var pin in dot ? [] : _model.Pins[9 + which]) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * place, Vector4.One)]) { Passes = Pass(pin.Name) });
         // What somebody holds stands in the lap or between the hands, and whoever stands has it on the open palms.
         Hand = place with { Translation = _rightWrist = Vector3.Transform(now[B("hand.R")].Translation, place) }; _leftWrist = Vector3.Transform(now[B("hand.L")].Translation, place); var palms = stands != default ? stands : (now[B("hand.L")].Translation + now[B("hand.R")].Translation) / 2 + new Vector3(0, .012f, .062f); Held = Matrix4x4.CreateRotationX(-.75f * Math.Clamp((One ? 0 : Lift) * 5 - 4, 0, 1)) * Matrix4x4.CreateTranslation(palms) * place;
         Grasped(model, now, sits, place);
@@ -659,7 +703,7 @@ internal sealed partial class Likeness
     internal static Quaternion Turned(Vector3 fingers, Vector3 palm) { palm = Vector3.Normalize(palm - fingers * Vector3.Dot(palm, fingers)); var side = Vector3.Cross(palm, fingers); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(side.X, side.Y, side.Z, 0, palm.X, palm.Y, palm.Z, 0, fingers.X, fingers.Y, fingers.Z, 0, 0, 0, 0, 1))); }
     internal static Quaternion Between(Vector3 from, Vector3 to) { from = Vector3.Normalize(from); to = Vector3.Normalize(to); var axis = Vector3.Cross(from, to); return Quaternion.Normalize(new(axis, 1 + Vector3.Dot(from, to))); }
 
-    private readonly SkinPose?[] _poses = new SkinPose?[12];
+    private readonly SkinPose?[] _poses = new SkinPose?[13];
     private readonly Bone[]?[] _bones = new Bone[]?[12]; private readonly float[] _shape;
 
     /// <summary>One shape of the face, from 0 to 1.</summary>
@@ -683,17 +727,27 @@ internal sealed partial class Likeness
     public void Alone(Canvas canvas, in Matrix4x4 place, float large = 1) => Draw(canvas, place, default, true, large);
     private readonly Vector3 _rest;
     // Whoever sits holds the neck further forward than whoever stands, so the breast below it goes back by that much, or it would come through the cloth.
-    private void Draw(Canvas canvas, in Matrix4x4 place, Vector3 back, bool alone = false, float large = 1)
+    private void Draw(Canvas canvas, in Matrix4x4 place, Vector3 back, bool alone = false, float large = 1, bool dark = false)
     {
+        int from = canvas.Scene.Batches.Count;
         var at = place;
-        float far = large == 1 ? Vector3.Distance(canvas.Eye, place.Translation + new Vector3(0, 1.4f, 0)) : Vector3.Distance(canvas.Eye, Vector3.Transform(new Vector3(0, 1.4f, 0), place)) / large; var nigh = Nigh(Dressed, far); int level = far < 1.9f && nigh != null ? 0 : far < 9 ? 1 : 2, which = level + 3 * (int)Dressed; var model = level == 0 ? nigh!.Model : _model.Heads[which].Value; SkinPose pose; if (level > 0) pose = _poses[which] ??= model.CreatePose(SkinningMode.Gpu); else if (!nigh!.Poses.TryGetValue(this, out pose!)) nigh.Poses[this] = pose = model.CreatePose(SkinningMode.Gpu);
-        var bones = _bones[which] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big * (Built(_model)?.Head ?? 1) };
+        float far = large == 1 ? Vector3.Distance(canvas.Eye, place.Translation + new Vector3(0, 1.4f, 0)) : Vector3.Distance(canvas.Eye, Vector3.Transform(new Vector3(0, 1.4f, 0), place)) / large; var nigh = Nigh(Dressed, far); int level = far < 1.9f && nigh != null && !dark ? 0 : far < 9 ? 1 : 2, which = level + 3 * (int)Dressed; bool dot = far > 40 && which == 2 && _model.Dots[0].IsValueCreated; var model = level == 0 ? nigh!.Model : dot ? _model.Dots[0].Value.Model : _model.Heads[which].Value; SkinPose pose; if (level > 0) pose = _poses[dot ? 12 : which] ??= model.CreatePose(SkinningMode.Gpu); else if (!nigh!.Poses.TryGetValue(this, out pose!)) nigh.Poses[this] = pose = model.CreatePose(SkinningMode.Gpu);
+        var bones = _bones[which] ??= [.. model.Bones]; int neck = model.FindBone("neck"), head = model.FindBone("head"), chest = model.FindBone("chest"); bones[chest] = bones[chest] with { Translation = model.Bones[chest].Translation + back }; bones[neck] = bones[neck] with { Translation = model.Bones[neck].Translation - back }; var turn = Quaternion.CreateFromYawPitchRoll(Turn.X * .5f, -Turn.Y * .5f, Turn.Z * .5f); bones[neck] = bones[neck] with { Rotation = _nape * turn }; bones[head] = bones[head] with { Rotation = turn, Scale = new Vector3(Outfits[_model.Name].Broad, Outfits[_model.Name].Long, 1) * Outfits[_model.Name].Big * (Built(_model)?.Head ?? 1) };
         if (model.Morphs.Count > 0) { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[Full.FindMorph(model.Morphs[i])]; pose.SetLocal(bones, few); } else pose.SetLocal(bones);
         float blink = MathF.Max(_shape[Full.FindMorph("eyeBlinkLeft")], .4f * _shape[Full.FindMorph("eyeLookDownLeft")]);
         bool Seen(string name) => (!alone || name is not ("throat" or "scarf" or "line")) && (level == 0 || name != "tongue" || _shape[Full.FindMorph("jawOpen")] > .03f); var worked = Worked; Vector4 Says(string name) => name == "eyes" ? new(Gaze.X, Gaze.Y, blink, 1) : name == "skin" ? worked : Vector4.One;
-        RenderPass Pass(string name) => name switch { "veil" => RenderPass.Transparent, "shade" => RenderPass.Shadow, "straw" or "bare" or "towel" => RenderPass.Both, "skin" or "hair" when level != 1 || Shorn(_model.Name) => RenderPass.Both, _ => RenderPass.Color };
+        RenderPass Pass(string name) => name switch { "veil" => RenderPass.Transparent, "shade" => RenderPass.Shadow, "straw" or "bare" or "towel" => RenderPass.Both, /* From ten metres on nobody finds the shadow of a face or a hand. */ "skin" when level == 0 || Shorn(_model.Name) => RenderPass.Both, "hair" when level != 1 => RenderPass.Both, _ => RenderPass.Color };
         for (int i = 0; i < pose.Meshes.Count; i++) if (model.Parts[i].Name is var name && Seen(name)) canvas.Scene.Batches.Add(new(pose.Meshes[i], [new(at, Says(name))]) { Passes = Pass(name) });
-        foreach (var pin in level == 0 ? nigh!.Pins : _model.Pins[which < 9 ? which : 11 + which]) if (Seen(pin.Name)) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * (Slip > 0 && pin.Name == "scarf" ? Loose() * at : at), Says(pin.Name))]) { Passes = Pass(pin.Name) });
+        foreach (var pin in level == 0 ? nigh!.Pins : dot ? _model.Dots[0].Value.Pins : _model.Pins[which < 9 ? which : 11 + which]) if (Seen(pin.Name)) canvas.Scene.Batches.Add(new(pin.Mesh, [new(pin.Undo * pose.BoneWorld(pin.Bone) * (Slip > 0 && pin.Name == "scarf" ? Loose() * at : at), Says(pin.Name))]) { Passes = Pass(pin.Name) });
+        // Close by too the shadow comes from the middle step.
+        if (level == 0) { Shadows(canvas, from, false); Draw(canvas, place, back, alone, large, true); } else if (dark) Shadows(canvas, from, true);
+
+    }
+
+    // Takes the shadow away from what was just drawn, or leaves only that.
+    private static void Shadows(Canvas canvas, int from, bool only)
+    {
+        var all = canvas.Scene.Batches; for (int i = all.Count - 1; i >= from; i--) { var left = only ? all[i].Passes & RenderPass.Shadow : all[i].Passes & ~RenderPass.Shadow; if (left == 0) all.RemoveAt(i); else if (left != all[i].Passes) all[i] = all[i] with { Passes = left }; }
     }
 
     public static void Shows()

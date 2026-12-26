@@ -47,7 +47,7 @@ internal sealed partial record Broadleaf
         var shape = new Shape(); int n = 0;
         foreach (var limb in Limbs().Where(l => l.Depth == 2))
         {
-            var dice = new Dice(limb.Seed); var middle = limb.Line[^1]; float big = Size * dice.Between(.80f, 1.20f); int count = level switch { 0 => 14, 1 => 7, _ => 4 }; float size = big * level switch { 0 => .92f, 1 => 1.14f, _ => 1.42f }, first = dice.Next() * Tau, tone = dice.Between(.80f, 1.12f); n++;
+            var dice = new Dice(limb.Seed); var middle = limb.Line[^1]; float big = Size * dice.Between(.80f, 1.20f); int count = level switch { 0 => 9, 1 => 4, _ => 2 }; float size = big * level switch { 0 => 1.12f, 1 => 1.45f, _ => 1.80f }, first = dice.Next() * Tau, tone = dice.Between(.80f, 1.12f); n++;
             for (int q = 0; q < count; q++)
             {
                 // The outer ring lies almost flat and points outward, and the inner ones stand steeper.

@@ -259,6 +259,8 @@ internal static class Layers
         // She moves only while nobody sees her. The beat stops, that is her turn, and from there on one has only these steps.
         On("roots-step", new Layer("roots_step", 1, 3.2f, 40) { Vary = .05f, Priority = 5, Clear = true }); On("roots-tear", new Layer("roots_tear", 1, 6, 90) { Priority = 5, Clear = true, Hush = .5f }, new Layer("sub", .7f, 6, 40) { After = 1.5f, Dry = true, Priority = 4 }); On("dig", new Layer("spade", 1, 2.5f, 50) { Vary = .05f, Priority = 4 }); On("paws", new Layer("paws_dig", 1, 4, 40) { Vary = .06f });
         On("sap-stops", new Layer("sap_stops", 1) { Close = true, Priority = 5, Hush = .8f }); On("sap-beats", new Layer("sap_beats", 1) { Close = true, Priority = 5 });
+        // A tree full of bees. Nothing of it goes into the echo of the wood, because the moment in which it stops is the one that counts.
+        On("bees", new Layer("bees", 1, 2.2f, 34) { Dry = true, Vary = .01f, Dull = 2600, Priority = 4 }); On("bees-angry", new Layer("bees_angry", 1, 1.6f, 26) { Dry = true, Vary = .03f, Priority = 5 }); On("sting", new Layer("sting", .9f) { Close = true, Dry = true, Vary = .08f, Priority = 5 }); On("strike", new Layer("strike", .9f, 1.6f, 34) { Vary = .05f });
         // The narrows by day. A gull is far, and one looks up for it. The oar speaks once for every stroke, and the wet rope for every pull.
         On("gull", new Layer("gull", .8f, 26, 330) { Vary = .05f, Dull = 5200 }); On("scull", new Layer("scull", 1, 2, 24) { Vary = .05f }); On("rope-wet", new Layer("rope_wet", .9f, 2, 45) { Vary = .06f });
         // In a small boat at night. Everything that pours is close and on one side, so that one knows where the ladles are without looking.

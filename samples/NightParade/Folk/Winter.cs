@@ -23,7 +23,7 @@ internal static class Winter
                 var g = Vector3.Normalize(way[Math.Min(k + 1, n - 1)] - way[Math.Max(k - 1, 0)]); var x = Vector3.Normalize(Vector3.Cross(up, g)); var y = Vector3.Cross(g, x); float t = k / (n - 1f), w = wide * (root + (1 - root) * Min(1, t * 4)) * (1 - (1 - tip) * t * t * t);
                 for (int i = 0; i < 3; i++) { float a = Tau * i / 3 + PI / 2; var d = x * Cos(a) + y * Sin(a) * .7f; At.Add(new(way[k] + d * w / 2, Vector3.Normalize(d), new(color * (.50f + .50f * Min(1, t * 2.5f)), 1), default)); }
             }
-            for (uint k = 0; k + 1 < n; k++) for (uint i = 0; i < 3; i++) { uint q = start + k * 3 + i, r = start + k * 3 + (i + 1) % 3; Ix.AddRange([q, r, r + 3, q, r + 3, q + 3]); }
+            for (uint k = 0; k + 1 < n; k++) for (uint i = 0; i < 3; i++) { if (i == 1) continue; /* nobody sees the side to the body */ uint q = start + k * 3 + i, r = start + k * 3 + (i + 1) % 3; Ix.AddRange([q, r, r + 3, q, r + 3, q + 3]); }
         }
         public void Sheet(int a, int b, Func<float, float, Vector3> f, Func<float, float, Vector3> color, bool both = false, Func<float, float, bool>? keep = null, int inner = 1)
         {
@@ -62,6 +62,7 @@ internal static class Winter
     /// <summary>The coat hangs over the shoulders like a tent: along every direction it follows the outermost line of the body and never comes in again.</summary>
     public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_, float low = 0, float gap = .07f)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         const int Ways = 48; int neck = body.FindBone("neck"), chest = body.FindBone("chest"); var root = rest[neck].Translation; float top = root.Y + .005f; var axis = new Vector2(root.X, root.Z + .012f); var bins = new List<Vector2>[Ways]; for (int i = 0; i < Ways; i++) bins[i] = [new(.078f, top)];
         foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f - low * .6f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
         const int Steps = 24; float Hem(float a) => (name_ == "kuzuha" ? .80f : .66f) - low + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
@@ -80,11 +81,11 @@ internal static class Winter
             float r = p.X + off * (.35f + .65f * Min(1, t * 3)); return new(axis.X + Sin(a) * r, p.Y + off * .8f * (1 - Min(1, t * 2)), axis.Y + Cos(a) * r);
         }
         var to = new Sheaf(); float Gap = gap; float Open(float t) => Gap + .05f * t;
-        to.Sheet(level == 0 ? 96 : 48, level == 0 ? 24 : 10, (u, v) => On(Gap + .09f + (Tau - 2 * Gap - .18f) * u, v * .90f, .008f), (u, v) => Deep * (.5f + .3f * v + .9f * Dice((int)(u * 95.9f), 61)), true);
+        to.Sheet(level == 0 ? 96 : 26, level == 0 ? 24 : 6, (u, v) => On(Gap + .09f + (Tau - 2 * Gap - .18f) * u, v * .90f, .008f), (u, v) => Deep * (.5f + .3f * v + .9f * Dice((int)(u * 95.9f), 61)), true);
         // Six rows, each bound at its head and lying over the one below.
-        int rows = level == 0 ? 7 : level == 1 ? 5 : 3, seed = 0; for (int row = rows - 1; row >= 0; row--)
+        int rows = level == 0 ? 7 : level == 1 ? 4 : 3, seed = 0; for (int row = rows - 1; row >= 0; row--)
         {
-            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 110 + 20 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .017f, _ => .05f };
+            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 42 + 8 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .045f, _ => .05f };
             for (int i = 0; i < many; i++, seed++)
             {
                 float a = Tau * (i + Dice(seed, 11)) / many; float end = Min(1.06f, from + length * (.72f + .42f * Dice(seed, 12))); if (Abs(IEEERemainder(a, Tau)) < Open(from) * (.8f + .5f * Dice(seed, 13))) continue; float drift = (Dice(seed, 14) - .5f) * .16f, lift = .010f + .012f * Dice(seed, 15) + .003f * (rows - row); int n = level == 0 ? 4 : 3;
@@ -92,23 +93,24 @@ internal static class Winter
             }
         }
         // A braided collar, and a cord that is tied in front.
-        var cord = new Vector3(.30f, .22f, .125f); to.Rope([.. Enumerable.Range(0, 49).Select(k => On(.042f + (Tau - .084f) * k / 48, 0, .016f) + new Vector3(0, .004f, 0))], .011f, cord, level == 0 ? 8 : 5);
-        if (level < 2) foreach (float s in (float[])[-1, 1]) { var p = On(0, 0, .024f); to.Rope([.. Enumerable.Range(0, 14).Select(k => { float t = k / 13f; return On(s * (.049f - .06f * t), t * .34f, .030f) + new Vector3(s * .006f * Sin(t * 5), 0, 0); })], .0045f, cord, 5); }
+        var cord = new Vector3(.30f, .22f, .125f); to.Rope([.. Enumerable.Range(0, 25).Select(k => On(.042f + (Tau - .084f) * k / 24, 0, .016f) + new Vector3(0, .004f, 0))], .011f, cord, level == 0 ? 8 : 5);
+        if (level < 2) foreach (float s in (float[])[-1, 1]) { var p = On(0, 0, .024f); to.Rope([.. Enumerable.Range(0, 7).Select(k => { float t = k / 6f; return On(s * (.049f - .06f * t), t * .34f, .030f) + new Vector3(s * .006f * Sin(t * 5), 0, 0); })], .0045f, cord, 5); }
         return Hung("straw", to, [chest], rest, v => new(0, 0, 0, 0, Vector4.UnitX));
     }
 
     /// <summary>A hat of sedge: a flat cone, sewn round and round, with ribs of bamboo below.</summary>
     public static SkinPart Hat(int head, Matrix4x4 undo, int level, float wide = .245f)
     {
-        Matrix4x4.Invert(undo, out var bone); var middle = new Vector3(0, Crown.Y - .048f, Crown.Z); var to = new Sheaf(); float Wide = wide, Deepness = .150f * wide / .245f; int round = level switch { 0 => 144, 1 => 48, _ => 20 }, down = level switch { 0 => 90, 1 => 14, _ => 4 };
+        level = Math.Max(1, level); // a few broad straws, close by too
+        Matrix4x4.Invert(undo, out var bone); var middle = new Vector3(0, Crown.Y - .048f, Crown.Z); var to = new Sheaf(); float Wide = wide, Deepness = .150f * wide / .245f; int round = level switch { 0 => 144, 1 => 32, _ => 20 }, down = level switch { 0 => 90, 1 => 8, _ => 4 };
         Vector3 Top(float u, float v) { float a = Tau * u, r = Wide * v * (1 + .012f * Sin(a * 3 + 1) + .006f * Sin(a * 7)); return middle + new Vector3(Sin(a) * r, .040f - Deepness * (v * .86f + .14f * v * v) + (level == 0 ? .0011f * Sin(v * Tau * 30) : 0) + .004f * Sin(a * 2 + .5f) * v, Cos(a) * r); }
         to.Sheet(round, down, Top, (u, v) => { float row = Floor(v * 30), streak = Dice((int)(u * 143) + (int)row * 7, 41); return Vector3.Lerp(new(.200f, .145f, .080f), new(.400f, .320f, .195f), .35f + .4f * streak) * (.72f + .28f * Sin(v * Tau * 30)) * (.85f + .15f * Dice((int)row, 42)); });
         to.Sheet(level == 0 ? 72 : 24, level == 0 ? 10 : 3, (u, v) => Top(1 - u, v) - new Vector3(0, .005f, 0), (u, v) => new Vector3(.20f, .135f, .065f) * (.5f + .5f * v));
         if (level < 2)
         {
-            to.Rope([.. Enumerable.Range(0, 73).Select(k => Top(k / 72f, 1) - new Vector3(0, .003f, 0))], .0042f, new(.27f, .20f, .11f), 5);
+            to.Rope([.. Enumerable.Range(0, 33).Select(k => Top(k / 32f, 1) - new Vector3(0, .003f, 0))], .0042f, new(.27f, .20f, .11f), 5);
             // The cord goes from the ring inside down before the ears and is tied below the chin.
-            foreach (float s in (float[])[-1, 1]) to.Rope([.. Enumerable.Range(0, 20).Select(k => { float t = k / 19f; var from = Crown + new Vector3(s * .082f, -.055f, .012f); var chin = Crown + new Vector3(s * .006f, -.262f, .050f); var p = Vector3.Lerp(from, chin, t); p.X += s * .016f * Sin(t * PI); return p; })], .0026f, new(.10f, .055f, .040f), 5);
+            foreach (float s in (float[])[-1, 1]) to.Rope([.. Enumerable.Range(0, 8).Select(k => { float t = k / 7f; var from = Crown + new Vector3(s * .082f, -.055f, .012f); var chin = Crown + new Vector3(s * .006f, -.262f, .050f); var p = Vector3.Lerp(from, chin, t); p.X += s * .016f * Sin(t * PI); return p; })], .0026f, new(.10f, .055f, .040f), 5);
         }
         return new("straw", to.Done(), [head], [undo], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), to.At.Count)], []);
     }
@@ -118,13 +120,14 @@ internal static class Winter
     /// <summary>What children wear when it snows: a sheaf of straw, tied at the top and opened over the head, so that the face looks out of it.</summary>
     public static SkinPart Hood(int head, Matrix4x4 undo, int level)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         var to = new Sheaf(); const float High = .070f, Long = .47f; bool Face(float a, float t) { a = IEEERemainder(a, Tau); float y = t * Long; return Abs(a) < .86f * Smooth(.112f, .205f, y) && y > .125f; }
         static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
         Vector3 On(float a, float t, float off) { float r = .016f + .142f * Pow(Min(1, t * 1.5f), .72f) + .060f * Max(0, t - .45f) + off; return Crown + new Vector3(Sin(a) * r, High - t * Long, Cos(a) * r * 1.06f - .012f - .02f * t); }
         to.Sheet(level == 0 ? 96 : 40, level == 0 ? 40 : 14, (u, v) => On(Tau * u, v * .97f, -.004f), (u, v) => Deep * (.6f + .6f * v), true, (u, v) => !Face(Tau * u, v * .97f) && !Face(Tau * u + .14f, v * .97f) && !Face(Tau * u - .14f, v * .97f));
         int seed = 5000; int rows = level == 0 ? 4 : 2; for (int row = rows - 1; row >= 0; row--)
         {
-            float from = row == 0 ? .02f : row / (float)rows * .72f; int many = level switch { 0 => 210 + 70 * row, 1 => 70 + 30 * row, _ => 24 }; float wide = level switch { 0 => .0052f, 1 => .014f, _ => .04f };
+            float from = row == 0 ? .02f : row / (float)rows * .72f; int many = level switch { 0 => 210 + 70 * row, 1 => 44 + 18 * row, _ => 24 }; float wide = level switch { 0 => .0052f, 1 => .022f, _ => .04f };
             for (int i = 0; i < many; i++, seed++)
             {
                 float a = Tau * (i + Dice(seed, 21)) / many, end = Min(1.03f, from + (row == 0 ? .46f : 1.5f / rows) * (.8f + .4f * Dice(seed, 22))); int n = level == 0 ? 7 : 4; if (Face(a, from + .02f)) continue;
@@ -141,6 +144,7 @@ internal static class Winter
     /// <summary>Boots of plaited straw to the middle of the shin, with a rolled edge.</summary>
     public static IEnumerable<SkinPart> Boots(SkinnedModel body, Matrix4x4[] rest, int level)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         var to = new Sheaf(); var feet = new List<(int From, int Foot, int Knee)>();
         foreach (string side in (string[])[".L", ".R"])
         {
@@ -151,8 +155,8 @@ internal static class Winter
                 float a = Tau * u, x = Sin(a), z = Cos(a); float shaft = Math.Clamp((v - .42f) / .20f, 0, 1); shaft = shaft * shaft * (3 - 2 * shaft); float low = Min(1, v / .14f); low = Sqrt(low * (2 - low));
                 float y = -.055f + .200f * v; var sole = new Vector3(x * (.030f + .023f * low), y, .058f + z * (.105f + .032f * low) - (z > 0 ? .30f * Max(0, v - .14f) * z : 0)); var leg = new Vector3(x * .050f, y, -.008f + z * .056f); var p = Vector3.Lerp(sole, leg, shaft); if (level == 0) p += new Vector3(x, 0, z) * (.0022f * Sin(v * 26 * PI) * Sin(a * 18 + Floor(v * 26) * PI)); return joint + Vector3.Transform(p, up);
             }
-            to.Sheet(level switch { 0 => 90, 1 => 18, _ => 8 }, level switch { 0 => 72, 1 => 10, _ => 5 }, On, (u, v) => { float row = Floor(v * 26); return Tint((int)(u * 36) + (int)row * 37, 51) * (level == 0 ? .55f + .45f * Abs(Sin(v * 26 * PI)) : .72f) * (v < .1f ? .5f : 1); }, true, inner: level == 0 ? 4 : 1);
-            if (level < 2) to.Rope([.. Enumerable.Range(0, 25).Select(k => On(k / 24f, 1))], .007f, new(.30f, .22f, .125f), 6); if (level == 0) to.Rope([.. Enumerable.Range(0, 25).Select(k => { var p = On(k / 24f, .66f); var c = On(0, .66f) * .5f + On(.5f, .66f) * .5f; return p + (p - c) * .06f; })], .0045f, new(.20f, .14f, .075f), 5);
+            to.Sheet(level switch { 0 => 90, 1 => 18, _ => 8 }, level switch { 0 => 72, 1 => 10, _ => 5 }, On, (u, v) => { float row = Floor(v * 26); return Tint((int)(u * 36) + (int)row * 37, 51) * (level == 0 ? .55f + .45f * Abs(Sin(v * 26 * PI)) : .72f) * (v < .1f ? .5f : 1); }, true, inner: level == 0 ? 4 : 2);
+            if (level < 2) to.Rope([.. Enumerable.Range(0, 13).Select(k => On(k / 12f, 1))], .007f, new(.30f, .22f, .125f), 6); if (level == 0) to.Rope([.. Enumerable.Range(0, 25).Select(k => { var p = On(k / 24f, .66f); var c = On(0, .66f) * .5f + On(.5f, .66f) * .5f; return p + (p - c) * .06f; })], .0045f, new(.20f, .14f, .075f), 5);
         }
         int[] joints = [.. feet.SelectMany(f => (int[])[f.Foot, f.Knee])]; int split = feet[1].From; int at = 0; yield return Hung("boots", to, joints, rest, v => { int k = at++ < split ? 0 : 2; float w = Math.Clamp((v.Position.Y - rest[joints[k]].Translation.Y - .03f) / .08f, 0, 1); return new(k, k + 1, 0, 0, new(1 - w, w, 0, 0)); });
     }

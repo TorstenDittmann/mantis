@@ -147,7 +147,7 @@ internal static class Own
         if (n.Guest == "") return; var (at, to) = Stays(n.Guest); if (Vector3.Distance(canvas.Eye, at) > 70) return; bool speaks = n.Says != "" && w.VoiceTicks > 0 && w.Voice == n.Says, sees = Vector3.Distance(canvas.Eye, at) < 6; var ahead = Vector3.Normalize((to - at) with { Y = 0 });
         // Whoever speaks turns half round to the one who listens. After her question Oyuki does not: she looks down the road.
         bool away = n.Guest == Oyuki && n.Said >= 2; if (away) ahead = Vector3.Normalize((Home.On(2.5f, 0, 16) - at) with { Y = 0 }); else if (sees && n.Up < 0) ahead = Vector3.Normalize(ahead + 1.1f * Vector3.Normalize((canvas.Eye - at) with { Y = 0 }));
-        var look = away ? (Vector3?)null : sees || n.Up >= 0 ? canvas.Eye : n.Guest == Carpenter ? On(OwnRoof.Middle(Hole(w))) : null; Folk.People.Draw(canvas, new(n.Guest, at, ahead, look, Says: speaks ? n.Says : null, Since: n.SaidAt / 60f, Bow: n.Guest == Kichi && !sees ? .55f : 0, Holds: n.Guest == Oyuki && n.Said == 0));
+        var look = away ? (Vector3?)null : sees || n.Up >= 0 ? canvas.Eye : n.Guest == Carpenter ? On(OwnRoof.Middle(Hole(w))) : null; Folk.People.Draw(canvas, new(n.Guest, at, ahead, look, Says: speaks ? n.Says : null, Since: n.SaidAt / 60f, Bow: n.Guest == Kichi && !sees ? .55f : 0, Holds: n.Guest == Oyuki && n.Said == 0, Idles: false));
     }
     /// <summary>How many ticks lie between two drops, or zero. The last place always drips: it is in the nature of roofs, says the carpenter.</summary>
     private static int Drops(ProjectGame w, int i) { bool rain = Skies.Air.Over(w, Home.At).Rain > .1f; return Roof(w) >= i * 4 + 2 ? i == 0 && rain ? 260 : 0 : rain ? 34 + 9 * i : 150 + 41 * i; }
