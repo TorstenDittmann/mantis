@@ -85,16 +85,16 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         // All the seals go at once. Nobody has frightened them.
         yield return () => Along() > 4.62f; w.Say("flee", South.At(5.3f), what: "seals"); seals.Flee(); w.Speak(Lines01.Seals);
         // Where the channel ends one of them stands up in the water beside an oar, looks at the man who holds it, and goes.
-        yield return () => Along() > 5.05f; w.Play("", 0); int oar = Clear(boat); var a = Swim(w, "orca-1", boat.Out(new(Whaleboat.Side(oar) * 2.5f, 0, 5)) with { Y = -5 }).Peer(boat, oar); int began = w.Tick; yield return () => a.Looking || w.Tick - began > 60 * 8;
+        yield return () => Along() > 5.05f; w.Play("", 0); int oar = Clear(boat); var a = Swim(w, "orca-1", South.Ahead(boat.At, 14) with { Y = -5 }).Peer(boat, oar); int began = w.Tick; yield return () => a.Looking || w.Tick - began > 60 * 8;
         // Nobody says a word. The two who sit nearest stop, look round, and go on looking at the place where it was.
         var place = a.Head; int turned = w.Tick; var beside = Enumerable.Range(0, 4).Where(i => boat.Men[i] && Whaleboat.Side(i) == Whaleboat.Side(oar)).Select(i => w.Find<Person>($"sailor-{i}")).ToArray();
-        yield return () => { if (a.Looking) place = a.Head with { Y = MathF.Max(.3f, a.Head.Y) }; if (w.Tick - turned == 130) foreach (var man in beside) man?.Face(() => place); return a.Now != Orca.Aim.Look || w.Tick - began > 60 * 12; };
-        yield return w.After(1.2f); foreach (var man in beside) man?.Face(null); w.Speak(Lines01.Orcas); yield return () => Along() > 6.2f || w.Tick - began > 60 * 20;
+        yield return () => { if (a.Looking) place = a.Head with { Y = MathF.Max(.3f, a.Head.Y) }; if (w.Tick - turned == 130) foreach (var man in beside) man?.Face(() => place); return a.Now != Orca.Aim.Look || w.Tick - began > 60 * 18; };
+        yield return w.After(1.2f); foreach (var man in beside) man?.Face(null); w.Speak(Lines01.Orcas); yield return () => Along() > 6.2f || w.Tick - began > 60 * 24;
     }
     // The oar with the most room beside it.
     private int Clear(Whaleboat boat) => Enumerable.Range(0, 4).Where(i => boat.Men[i]).OrderByDescending(i => _sea.Floes.Min(f => Sea.Gap(f, boat.Out(new(Whaleboat.Side(i) * 2.6f, 0, Whaleboat.Thwarts[i]))))).First();
     private float Along() => South.Find(_boat!.At.X, _boat.At.Z).Along;
-    private Orca Swim(World w, string id, Vector3 at) => w.Find<Orca>(id) ?? (Orca)w.Bring(new Orca(id, at with { Y = -3 }, _sea));
+    private Orca Swim(World w, string id, Vector3 at) => w.Find<Orca>(id) ?? (Orca)w.Bring(new Orca(id, at with { Y = MathF.Min(-3, at.Y) }, _sea));
     private Func<float>? _keep;
     private void Lead(Whaleboat boat, World w, Func<float> ahead) => _keep = ahead;
 
@@ -103,17 +103,19 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private Person? _lost; private bool _saved; private float _deep;
     private IEnumerable<Func<bool>> Hunt(World w)
     {
-        _sea.Press = 1; var row = _boat != null && w.Role is Row now ? now : Board(w, South.At(6.4f), -.2f); var boat = row.Boat; _other ??= new("lake's", _sea, w.Level.Rigid, South.At(7.8f), -.6f); var first = Swim(w, "orca-1", boat.At + new Vector3(12, 0, -2)); var second = Swim(w, "orca-2", boat.At + new Vector3(-9, 0, 4)); w.Play("danger", .8f);
+        _sea.Press = 1; var row = _boat != null && w.Role is Row now ? now : Board(w, South.At(6.4f), -.2f); var boat = row.Boat; _other ??= new("lake's", _sea, w.Level.Rigid, South.At(7.8f), -.6f); var first = Swim(w, "orca-1", boat.At + new Vector3(12, 0, -2)); var second = Swim(w, "orca-2", boat.At + new Vector3(-9, 0, 4)); w.Play("danger", .8f); second.Circle(South.Ahead(boat.At, 15), 6, 3.4f);
         w.Aim("Stay with the other boat", South.Landing); _keep ??= () => 18; first.Strike(_other); yield return () => first.Now == Orca.Aim.Dive || first.Age > 60 * 9; var at = _other.Out(new(4, 0, -1)); _other.Men[1] = false; _lost = w.Find<Person>("sailor-5")!; _lost.Act("overboard"); var man = at; w.Say("splash", at, Vector3.UnitY, 1, "sailor-5"); w.Speak(Lines01.Overboard);
         // Forty seconds are what the water leaves him, and less if they get there first.
-        var handle = new Handle("man", man, "Haul him in", x => { x.Know("south.saved"); _saved = true; }) { Reach = 4.6f, Hold = 1.8f, Grip = "pull" }; row.Reach = handle; bool clings = false; int since = w.Tick, bitten = 0; w.Aim("Get him out of the water", man); second.Circle(man, 9, 4);
+        var handle = new Handle("man", man, "Haul him in", x => { x.Know("south.saved"); _saved = true; }) { Reach = 4.6f, Hold = 1.8f, Grip = "pull" }; row.Reach = handle; bool clings = false, shouted = false; int since = w.Tick, bitten = 0; w.Aim("Get him out of the water", man); second.Circle(man, 7, 3.6f);
         yield return () =>
         {
             // The bow pushes him aside. Whoever has planks beside him takes hold of them, and works his way along to the one with a free hand.
             var beside = boat.In(man with { Y = boat.At.Y }); float along = MathF.Abs(beside.Z) / (Whaleboat.Long / 2 + .4f), clear = along < 1 ? 1.62f * MathF.Sqrt(1 - along * along * along) : 0, side = beside.X < 0 ? -1 : 1; if (MathF.Abs(beside.X) < clear + .1f && along < .9f) clings = true;
             if (clings) { beside.Z += Math.Clamp(1.9f - beside.Z, -.02f, .02f); man = boat.Out(beside with { X = beside.X + (side * clear - beside.X) * .2f }); } else if (MathF.Abs(beside.X) < clear) man += Scale((boat.Out(beside with { X = side * clear }) - man) with { Y = 0 }, .2f);
             float x = man.X + (clings ? 0 : .6f * MathF.Sin((w.Tick - since) * .01f)); _lost!.Feet = new(_lost.Feet.X + (x - _lost.Feet.X) * .2f, _sea.Height(man) - (clings ? .95f : 1.25f), man.Z); if (clings) { var planks = boat.At - _lost.Feet; _lost.Yaw += Math.Clamp(MathF.IEEERemainder(MathF.Atan2(planks.X, -planks.Z) - _lost.Yaw, MathF.Tau), -.05f, .05f); } handle.At = _lost.Feet + new Vector3(0, 1.4f, 0); row.Course = handle.At; float t = (w.Tick - since) / 60f;
-            if (bitten == 0 && t > 7) { bitten = 1; first.Bite(boat, boat.Men[2] ? 2 : 1); w.Speak(Lines01.Bite); } if (bitten == 1 && t > 22 && first.Now != Orca.Aim.Bite) { bitten = 2; first.Bite(boat, boat.Men[3] ? 3 : 0); }
+            second.Around(man); first.Around(man);
+            // One comes at the oars and the other stays with the man, then they change. The shout comes when it can be seen.
+            if (bitten == 0 && t > 2.5f) { bitten = 1; second.Bite(boat, second.Choose(boat)); } if (!shouted && second.Biting) { shouted = true; w.Speak(Lines01.Bite); } if (bitten == 1 && t > 22 && second.Now != Orca.Aim.Bite) { bitten = 2; first.Bite(boat, first.Choose(boat)); }
             if (t > 40 && !handle.Used) { second.Strike(_other!); w.Say("taken", _lost.Head, -Vector3.UnitY, 1, second.Id, "sailor-5"); w.Know("south.drowned"); w.Beings.Remove(_lost); w.Speak(Lines01.Taken); return true; }
             return handle.Used;
         };
@@ -128,9 +130,9 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         yield return () => float.IsNaN(_sea.Wave) || _sea.Wave > boat.At.Z - 3; float slant = MathF.Abs(MathF.Sin(boat.Yaw)); if (slant > .55f || boat.Ahead.Z > 0) { boat.Slam(w, boat.Out(new(1, .3f, 0)), new(0, .3f, .9f), 2.2f); boat.Hull.Pour(0, .55f * slant); } w.Say("wave", boat.At, Vector3.UnitZ, 1.5f); yield return w.After(2); row.Course = null;
 
         // Round the corner of the berg the sea runs in on the beach. Whoever pulls when it lifts him is carried, whoever lies across it is rolled over.
-        _sea.Surf = true; w.Aim("Pull hard when the wave lifts you", South.Landing); w.Speak(Lines01.Home); var last = Swim(w, "orca-3", boat.At + new Vector3(4, 0, 30)); last.Shadow(boat, 4.5f); int run = w.Tick; bool struck = false, out_ = false; w.Blow(Hours.Crown with { Mist = .48f, Low = .3f, Dark = .32f }, 6);
+        _sea.Surf = true; w.Aim("Pull hard when the wave lifts you", South.Landing); w.Speak(Lines01.Home); var last = Swim(w, "orca-3", boat.At + new Vector3(4, 0, 19)); last.Shadow(boat, 4.5f); int run = w.Tick; bool struck = false, out_ = false; w.Blow(Hours.Crown with { Mist = .48f, Low = .3f, Dark = .32f }, 6);
         // The smoke closes behind the wave. When it sinks again, the barrier hangs right over them.
-        yield return () => { if (!out_ && boat.At.Z < 4) { out_ = true; w.Blow(Hours.Crown with { Mist = .22f, Low = 1, Dark = .05f }, 4); } if (!struck && w.Tick - run > 60 * 7 && boat.At.Z > 6) { struck = true; last.Bite(boat, boat.Men[1] ? 1 : 2); } return boat.At.Z < -29 || boat.At.Z < -16 && w.Tick - run > 60 * 12 && MathF.Abs(boat.Speed) < .1f; };
+        yield return () => { if (!out_ && boat.At.Z < 4) { out_ = true; w.Blow(Hours.Crown with { Mist = .22f, Low = 1, Dark = .05f }, 4); } if (!struck && w.Tick - run > 60 * 7 && boat.At.Z > 6) { struck = true; last.Bite(boat, last.Choose(boat)); } if (boat.At.Z < -7 && last.Now == Orca.Aim.Shadow) last.Leave(); return boat.At.Z < -29 || boat.At.Z < -16 && w.Tick - run > 60 * 12 && MathF.Abs(boat.Speed) < .1f; };
         yield return w.Veil(); _sea.Surf = false; if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null; if (_saved) { w.Beings.Remove(_lost!); _saved = false; }
     }
 
@@ -163,7 +165,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
             if (!told && _cargo.Loads.Any(l => l.Now == Cargo.State.Hands)) { told = true; w.Speak(Lines01.Load); }
             if (w.Tick == start + 60 * 11 && w.Find<Person>("lake") is { } lake) { lake.Act("stand"); lake.Face(() => w.Hero.Eye); }
             // Gedney runs along the edge to be where the player is, Lake stays.
-            if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
+            if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0 && !_cargo.Runs("gedney")) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
             int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
             if (strikes < 1 && passed == 0 && t > 26) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(Lines01.Orcas); w.Play("danger", .7f); fish.Strike(aim); } }
             // Then the orca goes, and the water between the floes turns dark from one side to the other, for as long as it takes. Nobody says a word.
