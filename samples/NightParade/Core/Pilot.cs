@@ -16,8 +16,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private static readonly Lazy<Replay<PlayerCommand>> Run = new(() =>
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
-        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
+        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs -- players) and take another number.
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "2 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         // Ten minutes are the longest that one recording of the tools may be. It ends in the wake.
         return Record(35900, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);

@@ -1029,6 +1029,13 @@ if (args is ["stems"])
     var w = new ProjectGame { Staged = "stems@17" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (int side in new[] { 1, -1, 1, -1 }) for (int i = 0; i < 50; i++) w.StepCommand(new(MoveX: side, MoveY: .4, Pressed: i == 0 ? PlayerButtons.Fire : 0));
     int gone = MantisProject.Blade.Stems.Gone(w); Console.WriteLine($"cut {gone}: {w.Fact("stems")}"); return gone > 0 ? 0 : 1;
 }
+if (args is ["players", ..])
+{
+    // rounds.cs -- players [runs] [skill]: the recorded game (Core/Pilot.cs) played by many. If a change of the rules lets the recorded player fall, one of the others here takes the place.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 24; float can = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : .8f; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k => { string said = "never came to the page"; ProjectGame game = null!; Pilot.Record(35900, k + 1, can, further: true, watch: (g, _) => { game = g; if (g.Chapter == Chapter.Page && g.Since == 1) said = $"{g.Verdict} named {(g.RightName ? "right" : "wrong")} falls {g.Falls} cuts {g.Hits}"; }); lines[k] = $"{k + 1,3} {said}, end {game.Tick} in {game.Chapter} {game.Arrived?.Id}"; });
+    foreach (string line in lines) Console.WriteLine(line); return 0;
+}
 if (args is ["asks", ..])
 {
     // NIGHT_STAGE=ape:asks rounds.cs -- asks [seed] [skill]: tick by tick what happens in one part of the fight with the ape, for pictures.
