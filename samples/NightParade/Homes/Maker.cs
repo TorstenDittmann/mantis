@@ -242,9 +242,10 @@ internal sealed class Maker
     }
 
     /// <summary>Something turned on a wheel or a lathe: radius and height from bottom to top. It may go inside again.</summary>
-    public Maker Turned(Look look, Vector3 at, ReadOnlySpan<Vector2> profile, Vector3? tint = null, int sides = 28, Quaternion? lean = null, float wobble = 0)
+    public Maker Turned(Look look, Vector3 at, ReadOnlySpan<Vector2> profile, Vector3? tint = null, int sides = 28, Quaternion? lean = null, float wobble = 0, bool ring = false)
     {
-        var mesh = Solid.Turned(profile, Coarse ? Math.Min(sides, 9) : Across ? Math.Min(sides, 14) : sides, 40, false).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
+        // A ring is open in the middle. Its last corner joins its first.
+        var mesh = Solid.Turned(profile, Coarse ? Math.Min(sides, 9) : Across ? Math.Min(sides, 14) : sides, 40, ring).Mesh; return Add(look, mesh, Matrix4x4.CreateFromQuaternion(lean ?? Quaternion.Identity) * Matrix4x4.CreateTranslation(at), tint, wobble);
     }
 
     /// <summary>Any mesh. Its UV is kept if it is in metres, otherwise laid on from the sides.</summary>

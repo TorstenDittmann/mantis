@@ -97,6 +97,9 @@ internal struct DogPose
             case "shake": { float on = Smooth(0, .25f, t) * (1 - Smooth(1.1f, 1.5f, t)); p.Spin = on; p.Heart = -.03f * on; p.Neck = .55f; p.Shut = on; p.Ears = .4f; p.Apart = .03f * on; p.Tail = .8f; p.Bristle = .5f * on; break; }
             case "dig": p.Heart = -.075f; p.Rise = -.34f; p.Neck = -.62f; p.Nose = -.90f; p.Tail = .9f; p.Wag = .5f; break;
             case "drink": p.Heart = -.09f; p.Rise = -.42f; p.Neck = -.88f; p.Nose = -.75f; p.Jaw = .10f + .08f * Sin(beat * 19); p.Tail = .7f; p.Apart = .02f; break;
+            // Something sad lies there. It goes on, but it does not want to be the first: head and tail low, and now and then a look up from below.
+            case "glum": { float glance = Smooth(.45f, .85f, Sin(beat * .7f)); p.Heart = -.035f; p.Rise = -.08f; p.Neck = .22f + .28f * glance; p.Nose = -.34f + .30f * glance; p.Tilt = .10f * Sin(beat * .5f); p.Ears = .75f; p.Tail = .04f; p.Wag = 0; break; }
+            case "grieves": p = Of("lie", t, own); p.Neck = .05f + .22f * Smooth(.8f, 1, Sin(beat * .45f)); p.Nose = -.16f; p.Ears = .7f; p.Tail = .10f; p.Wag = 0; break;
             case "listen": p.Neck = 1.12f; p.Nose = .04f; p.Tilt = .40f * Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.4f; p.Wag = 0; break;
             case "fear": p.Heart = -.085f; p.Loin = .20f; p.Rump = .55f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
             // A wolf carries its head no higher than its back, and its tail hangs. Nothing in it asks to be liked.
@@ -154,7 +157,7 @@ internal sealed class DogMotion(int seed = 0)
         _speed += (pace - _speed) * (jumped ? 1 : .18f); _pull += (Math.Clamp((_speed - was) * 60, -14, 14) - _pull) * .15f; if (jumped) _pull = 0;
         _turn += (Math.Clamp(turned * 60, -5, 5) - _turn) * .15f; _go += ((pace > .08f ? 1 : 0) - _go) * .16f;
 
-        bool rests = it.Act is "sit" or "lie" or "sleep" or "howl" or "wolf-sits"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
+        bool rests = it.Act is "sit" or "lie" or "grieves" or "sleep" or "howl" or "wolf-sits"; string? act = rests && _go > .5f ? null : it.Act; float still = 1 - _go;
         var want = DogPose.Of(act, it.Since / 60f, _own);
         if (act is null or "sit" or "lie" or "listen")
         {
