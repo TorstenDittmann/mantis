@@ -69,9 +69,18 @@ public sealed record Weather
     public SnowTracks? Tracks { get; init; }
 
     // Which slants the picture needs. Wet ground stays dry under a roof after the rain has stopped.
-    internal bool UsesRain => Rain > 0 || Streaks > 0 || Ripples > 0 || Wetness > 0 || Puddles > 0 || ShelteredWetness > 0
-        || Lightning > 0;
-    internal bool UsesSnow => Snow > 0 || Flakes > 0 || SnowCover > 0 || ShelteredSnow > 0;
+    internal bool UsesRain => RainShown > 0;
+    internal bool UsesSnow => SnowShown > 0;
+    // The strongest thing in the picture that asks for shelter from rain or from snow.
+    internal float RainShown => Strongest([Rain, Streaks ?? 0, Ripples ?? 0, Wetness, Puddles, ShelteredWetness, Lightning]);
+    internal float SnowShown => Strongest([Snow, Flakes ?? 0, SnowCover, ShelteredSnow]);
+
+    private static float Strongest(ReadOnlySpan<float> values)
+    {
+        float most = 0;
+        foreach (float value in values) most = MathF.Max(most, value);
+        return most;
+    }
 
     /// <summary>Speed of falling rain and snow, in world units per second, which sets their slant in wind.</summary>
     public float FallSpeed => Rain + Snow <= 0 ? RainSpeed : (RainSpeed * Rain + SnowSpeed * Snow) / (Rain + Snow);
