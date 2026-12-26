@@ -285,9 +285,11 @@ public class RigidCaveTests
         {
             var way = Vector3.Normalize(new(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f));
             Assert.True(world.CastRay(default, way * 40, out var hit));
+            Assert.True(world.TestRay(default, way * 40));
             Assert.Equal(body, hit.Body);
             Assert.InRange(ground.Distance(hit.Point), -.12f, .12f);
             Assert.True(world.CastShape(RigidShape.Sphere(.4f), default, way * 40, out var ball));
+            Assert.True(world.TestShape(RigidShape.Sphere(.4f), default, way * 40));
             Assert.True(ball.Fraction < hit.Fraction);
             var center = way * 40 * ball.Fraction;
             Assert.False(world.Overlaps(RigidShape.Sphere(.38f), center));

@@ -112,6 +112,7 @@ public partial class GpuHost
             {
                 BindGPUGraphicsPipeline(pass, _prepassPipeline);
                 DrawBatches(commands, pass, scene, RenderPass.Shadow, _prepassPipeline, scene.ViewProjection, camera: true, late: late);
+                DrawCutDepth(commands, pass, scene, CutDraw.Depth, late);
             }
             finally { EndGPURenderPass(pass); }
         }

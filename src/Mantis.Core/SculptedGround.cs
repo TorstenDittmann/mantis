@@ -363,6 +363,12 @@ public sealed partial class SculptedGround
     }
 
     /// <summary>
+    /// Make the triangles that bodies, characters and rays meet in a chunk now, resident or not. Otherwise the first one that comes
+    /// there waits for them, for some milliseconds in fine ground.
+    /// </summary>
+    public void Prepare(GroundChunk chunk) => Surface(chunk);
+
+    /// <summary>
     /// Copy the triangles that bodies and characters collide with in one chunk, in world space, counter-clockwise from
     /// outside. Empty for a chunk that is not resident or has no surface.
     /// </summary>

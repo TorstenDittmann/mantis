@@ -47,21 +47,21 @@ internal static class Shrine
     {
         foreach (float x in Posts) foreach (float z in Rows)
         {
-            if (Abs(x) < 2 && Abs(z) < 2) continue; int k = (int)(x * 10 + z * 33); m.Stone(Looks.Field, P(x, z, .04f), new Vector3(.62f, .30f, .58f) * (.92f + .2f * Dice(k)), k, .7f, new(.62f, .60f, .56f)); m.Log(Post, new(x, -Up + .12f, z), new(x, Beam + .1f, z), .150f, .142f, default, new(.9f + .25f * Dice(k + 9)), .012f, 24);
+            if (Abs(x) < 2 && Abs(z) < 2) continue; int k = (int)(x * 10 + z * 33); m.Stone(Looks.Field, P(x, z, .04f), new Vector3(.62f, .30f, .58f) * (.92f + .2f * Dice(k)), k, .7f, new(.62f, .60f, .56f)); m.Log(Post, new(x, -Up + .12f, z), new(x, Beam + .1f, z), .150f, .142f, default, new(.9f + .25f * Dice(k + 9)), .012f, 10);
             // It was painted once, three hundred years ago. Where no hand reaches there is some of it left.
-            m.Log(Flaked, new(x, 2.45f, z), new(x, Beam - .10f, z), .1485f, .1455f, default, new(.55f + .3f * Dice(k + 19)), .012f, 24);
+            m.Log(Flaked, new(x, 2.45f, z), new(x, Beam - .10f, z), .1485f, .1455f, default, new(.55f + .3f * Dice(k + 19)), .012f, 10);
         }
         void Plate(Vector3 a, Vector3 b, float high, float wide) => m.Timber(Dark, a, b, high, wide, Vector3.UnitY, new(1.25f, 1.1f, 1), .006f);
         foreach (float z in (float[])[Rows[0], Rows[3]]) { Plate(new(-Long - .35f, Beam + .06f, z), new(Long + .35f, Beam + .06f, z), .30f, .20f); Plate(new(-Long + .1f, 2.92f, z), new(Long - .1f, 2.92f, z), .17f, .10f); }
         foreach (float x in (float[])[Posts[0], Posts[3]]) { Plate(new(x, Beam + .07f, -Deep - .3f), new(x, Beam + .07f, Deep + .3f), .30f, .20f); Plate(new(x, 2.92f, -Deep + .1f), new(x, 2.92f, Deep - .1f), .17f, .10f); }
         // Two whole trunks lie across the room, crooked as they grew, and their upper side is polished: something sits there.
-        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(-Long - .2f, Beam + .22f, s * 1.35f), new(Long + .2f, Beam + .24f, s * 1.35f), .225f, .185f, new(0, .30f, s * .10f), new(1.35f, 1.15f, 1), .05f, 26);
-        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(s * 1.55f, Beam + .60f, -Deep), new(s * 1.55f, Beam + .60f, Deep), .15f, .13f, new(0, .16f, 0), new(1.2f, 1.05f, .95f), .05f, 18);
-        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(s * 1.55f, Beam + .7f, 0), new(s * 1.1f, 7.2f, 0), .10f, .09f, default, null, .04f, 14); m.Log(Dark, new(-2.7f, 7.15f, 0), new(2.7f, 7.15f, 0), .13f, .12f, default, null, .03f, 16);
-        for (int i = 0; i < 19; i++) { float x = -Long - .6f + i * (2 * Long + 1.2f) / 18; if (Abs(x) > 3.4f) continue; foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(x, Roof.Under(x, s * 5.6f) - .06f, s * 5.6f), new(x * .92f, 7.22f, s * .1f), .055f, .045f, default, new(.8f + .4f * Dice(i + 40)), .06f, 9); }
+        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(-Long - .2f, Beam + .22f, s * 1.35f), new(Long + .2f, Beam + .24f, s * 1.35f), .225f, .185f, new(0, .30f, s * .10f), new(1.35f, 1.15f, 1), .05f, 12);
+        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(s * 1.55f, Beam + .60f, -Deep), new(s * 1.55f, Beam + .60f, Deep), .15f, .13f, new(0, .16f, 0), new(1.2f, 1.05f, .95f), .05f, 9);
+        foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(s * 1.55f, Beam + .7f, 0), new(s * 1.1f, 7.2f, 0), .10f, .09f, default, null, .04f, 8); m.Log(Dark, new(-2.7f, 7.15f, 0), new(2.7f, 7.15f, 0), .13f, .12f, default, null, .03f, 8);
+        for (int i = 0; i < 19; i++) { float x = -Long - .6f + i * (2 * Long + 1.2f) / 18; if (Abs(x) > 3.4f) continue; foreach (int s in (int[])[-1, 1]) m.Log(Dark, new(x, Roof.Under(x, s * 5.6f) - .06f, s * 5.6f), new(x * .92f, 7.22f, s * .1f), .055f, .045f, default, new(.8f + .4f * Dice(i + 40)), .06f, 6); }
         // A rope as thick as a leg over the way in, and white paper in it that somebody still renews.
         Rope(m, new(-1.62f, 2.74f, Rows[0] - .20f), new(1.62f, 2.74f, Rows[0] - .20f), .30f, .105f); for (int i = 0; i < 4; i++) Put(fine, new(-1.05f + i * .70f, 2.42f - .10f * Sin((i + .5f) / 4 * PI), Rows[0] - .26f), PI, q => Strip(q, .46f), 0, .04f * (i - 1.5f));
-        for (int i = 0; i < 3; i++) { var at = new Vector3(-.70f + i * .70f, 2.43f - .11f * Sin((i + 1) / 4f * PI), Rows[0] - .20f); for (int k = 0; k < 150; k++) { float a = Dice(k + i * 150 + 300) * Tau, r = .055f * Sqrt(Dice(k + i * 150 + 800)); var o = new Vector3(Cos(a) * r, 0, Sin(a) * r); fine.Stalk(Straw, at + o * .7f, at + o * 1.9f - new Vector3(0, .38f + .08f * Dice(k + 1300), 0), .0032f, new Vector3(.95f, .84f, .62f) * (.7f + .5f * Dice(k + 1500))); } }
+        for (int i = 0; i < 3; i++) { var at = new Vector3(-.70f + i * .70f, 2.43f - .11f * Sin((i + 1) / 4f * PI), Rows[0] - .20f); for (int k = 0; k < 34; k++) { float a = Dice(k + i * 150 + 300) * Tau, r = .055f * Sqrt(Dice(k + i * 150 + 800)); var o = new Vector3(Cos(a) * r, 0, Sin(a) * r); fine.Stalk(Straw, at + o * .7f, at + o * 1.9f - new Vector3(0, .38f + .08f * Dice(k + 1300), 0), .0085f, new Vector3(.95f, .84f, .62f) * (.7f + .5f * Dice(k + 1500))); } }
         // A rail on three sides, low enough to sit on.
         void Rail(Vector3 a, Vector3 b) { m.Timber(Post, a + new Vector3(0, .74f, 0), b + new Vector3(0, .74f, 0), .085f, .105f, Vector3.UnitY, null, .003f); m.Timber(Post, a + new Vector3(0, .40f, 0), b + new Vector3(0, .40f, 0), .07f, .045f, Vector3.UnitY, null, .003f); int n = (int)(Vector3.Distance(a, b) / .72f); for (int i = 1; i < n; i++) { var p = Vector3.Lerp(a, b, i / (float)n); m.Timber(Post, p, p + new Vector3(0, .70f, 0), .055f, .055f); } }
         for (int i = 0; i < 3; i++) { Rail(new(Posts[0], 0, Rows[i] + .15f), new(Posts[0], 0, Rows[i + 1] - .15f)); Rail(new(Posts[3], 0, Rows[i] + .15f), new(Posts[3], 0, Rows[i + 1] - .15f)); if (i != 1) { Rail(new(Posts[i] + .15f, 0, Rows[0]), new(Posts[i + 1] - .15f, 0, Rows[0])); Rail(new(Posts[i] + .15f, 0, Rows[3]), new(Posts[i + 1] - .15f, 0, Rows[3])); } }
@@ -71,8 +71,8 @@ internal static class Shrine
     private static void Rope(Maker m, Vector3 a, Vector3 b, float sag, float thick)
     {
         // Three strands that run round each other, thick in the middle.
-        for (int s = 0; s < 3; s++) { int n = 90; var way = new Vector3[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n, r = thick * (.55f + .45f * Sin(t * PI)), turn = s * Tau / 3 + t * 22; way[i] = Vector3.Lerp(a, b, t) - new Vector3(0, sag * Sin(t * PI), 0) + new Vector3(0, Cos(turn), Sin(turn)) * r * .52f; } m.Tube(Straw, way, t => thick * (.55f + .45f * Sin(t * PI)) * .60f, new Vector3(.95f, .86f, .66f), 12); }
-        for (int i = 0; i < 260; i++) { float t = Dice(i + 1700), q = Dice(i + 1980) * Tau, r = thick * (.55f + .45f * Sin(t * PI)); var o = new Vector3(0, Cos(q), Sin(q)); var p = Vector3.Lerp(a, b, t) - new Vector3(0, sag * Sin(t * PI), 0) + o * r * .95f; m.Stalk(Straw, p, p + o * .03f + new Vector3(.10f * (Dice(i + 2300) - .2f), -.02f, 0), .0028f, new(1, .9f, .68f)); }
+        for (int s = 0; s < 3; s++) { int n = 48; var way = new Vector3[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n, r = thick * (.55f + .45f * Sin(t * PI)), turn = s * Tau / 3 + t * 16; way[i] = Vector3.Lerp(a, b, t) - new Vector3(0, sag * Sin(t * PI), 0) + new Vector3(0, Cos(turn), Sin(turn)) * r * .52f; } m.Tube(Straw, way, t => thick * (.55f + .45f * Sin(t * PI)) * .60f, new Vector3(.95f, .86f, .66f), 7); }
+        for (int i = 0; i < 50; i++) { float t = Dice(i + 1700), q = Dice(i + 1980) * Tau, r = thick * (.55f + .45f * Sin(t * PI)); var o = new Vector3(0, Cos(q), Sin(q)); var p = Vector3.Lerp(a, b, t) - new Vector3(0, sag * Sin(t * PI), 0) + o * r * .95f; m.Stalk(Straw, p, p + o * .03f + new Vector3(.10f * (Dice(i + 2300) - .2f), -.02f, 0), .0065f, new(1, .9f, .68f)); }
     }
 
     /// <summary>How much feet have polished a place: a ring, and the way in.</summary>
@@ -86,7 +86,7 @@ internal static class Shrine
             float z0 = -Deep + k * wide, cut = -1.6f + 3.2f * Dice(k + 50); foreach (var (a, b, part) in ((float, float, int)[])[(-Long, cut, 0), (cut, Long, 1)])
             {
                 int seed = k * 2 + part; float tone = .74f + .40f * Dice(seed + 90), lift = .004f * (Dice(seed + 150) - .5f), shift = Dice(seed + 210) * 6, l = b - a;
-                m.Sheet(Worn, (u, v) => { float x = a + .002f + u * (l - .004f), z = z0 + .0022f + v * (wide - .0044f), edge = Min(Min(v, 1 - v) * wide, Min(u, 1 - u) * l); return new(x, lift - .011f * Trodden(x, z) - .006f * Exp(-edge / .006f) + .0016f * Maker.Wave(x * 1.3f + seed, z * 9, 874), z); }, Math.Max(4, (int)(l / .13f)), 8, Vector3.UnitY, (u, v) => new(u * l + shift, v * wide + shift), (u, v) => { float x = a + u * l, z = z0 + v * wide, t = Trodden(x, z), side = Smooth(3.6f, 4.6f, Max(Abs(x), Abs(z) + .4f)); return new(Vector3.Lerp(new Vector3(.36f, .32f, .30f), new Vector3(1.35f, 1.22f, 1.05f), t) * tone * (1 - .35f * side), 1); });
+                m.Sheet(Worn, (u, v) => { float x = a + .002f + u * (l - .004f), z = z0 + .0022f + v * (wide - .0044f), edge = Min(Min(v, 1 - v) * wide, Min(u, 1 - u) * l); return new(x, lift - .011f * Trodden(x, z) - .012f * Exp(-edge / .02f) + .0016f * Maker.Wave(x * 1.3f + seed, z * 9, 874), z); }, Math.Max(3, (int)(l / .55f)), 3, Vector3.UnitY, (u, v) => new(u * l + shift, v * wide + shift), (u, v) => { float x = a + u * l, z = z0 + v * wide, t = Trodden(x, z), side = Smooth(3.6f, 4.6f, Max(Abs(x), Abs(z) + .4f)); return new(Vector3.Lerp(new Vector3(.36f, .32f, .30f), new Vector3(1.35f, 1.22f, 1.05f), t) * tone * (1 - .35f * side), 1); });
             }
         }
         m.Flat(Looks.Dark, new(-Long, -.03f, -Deep), new(2 * Long, 0, 0), new(0, 0, 2 * Deep), Vector3.UnitY);
@@ -107,7 +107,7 @@ internal static class Shrine
         m.Box(Post, new(2.3f, .06f, .62f), new Vector3(0, .84f, z - .46f), new(1.2f), .008f); foreach (int x in (int[])[-1, 1]) foreach (int k in (int[])[-1, 1]) m.Timber(Post, new(x * 1.02f, 0, z - .46f + k * .23f), new(x * 1.02f, .82f, z - .46f + k * .23f), .07f, .07f); m.Timber(Post, new(-1.02f, .30f, z - .46f), new(1.02f, .30f, z - .46f), .06f, .04f, Vector3.UnitY);
         foreach (int s in (int[])[-1, 1]) Put(fine, new(s * .62f, .87f, z - .44f), s, q => q.Turned(Looks.Bowl, default, [new(0, 0), new(.045f, 0), new(.075f, .05f), new(.082f, .10f), new(.060f, .15f), new(.022f, .185f), new(.020f, .24f), new(.034f, .262f), new(.030f, .262f), new(.016f, .24f)], new(1.5f, 1.5f, 1.45f), 26));
         fine.Turned(Looks.Dented, new(0, 1.12f, z - .40f), [new(0, .012f), new(.150f, .010f), new(.172f, .016f), new(.178f, 0), new(.17f, -.012f), new(0, -.014f)], new(1.5f), 40, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -PI / 2 + .12f)); foreach (int s in (int[])[-1, 1]) fine.Timber(Looks.Black, new(s * .12f, .87f, z - .32f), new(s * .15f, 1.10f, z - .37f), .02f, .02f);
-        for (int i = 0; i < 9; i++) Put(fine, new(-2.75f + .02f * Dice(i), .012f + i * .062f, Deep - .85f + .02f * Dice(i + 5)), i * .7f, q => Basket(q, .27f, .22f), .03f * (i % 3 - 1));
+        for (int i = 0; i < 9; i++) { var at = new Vector3(-2.75f + .02f * Dice(i), .012f + i * .062f, Deep - .85f + .02f * Dice(i + 5)); if (i == 8) Put(fine, at, i * .7f, q => Basket(q, .27f, .22f), -.03f); else { m.Tube(Looks.Straw, [.. Enumerable.Range(0, 17).Select(k => { float a = k * Tau / 16; return at + new Vector3(Cos(a) * .262f, .20f + .006f * Sin(a * 3 + i), Sin(a) * .262f); })], _ => .017f, new Vector3(.95f, .80f, .56f) * (.75f + .4f * Dice(i + 9)), 5); m.Tube(Looks.Straw, [at, at + new Vector3(0, .19f, 0)], t => .20f + .05f * t, new Vector3(.62f, .50f, .34f), 14); } }
         for (int i = 0; i < 5; i++) Put(fine, new(2.35f + i * .30f, .01f, Deep - .72f + .05f * (i % 2)), i, q => Jar(q, .42f + .08f * (i % 3)));
     }
 
@@ -116,21 +116,21 @@ internal static class Shrine
         // Stones from the road, sunk in, and one lantern of stone that nobody lights.
         for (int i = 0; i < 14; i++) m.Slab(Looks.Field, P(.12f * Sin(i * 2.1f), -Deep - 1.15f - i * .78f, .015f), new Vector3(.78f, .14f, .56f) * (.85f + .3f * Dice(i + 700)), .3f * (Dice(i + 720) - .5f), new(.60f, .59f, .55f));
         // What the wind has carried in lies in the corners. In the ring lies nothing.
-        for (int i = 0; i < 2600; i++)
+        for (int i = 0; i < 760; i++)
         {
             float x = (2 * Dice(i + 5000) - 1) * (Long - .1f), z = (2 * Dice(i + 8000) - 1) * (Deep - .1f), r = Sqrt(x * x + z * z), much = .16f + 1.3f * Smooth(3.0f, 4.7f, Max(Abs(x), Abs(z) + .4f)) + .55f * Smooth(1.5f, .4f, r); much *= .5f + Maker.Wave(x * 1.1f, z * 1.1f, 875) + .5f * Maker.Wave(x * 3.1f, z * 3.1f, 876); if (Dice(i + 11000) > much) continue; Blossom(fine, new(x, .004f, z), i);
         }
-        for (int i = 0; i < 2600; i++) { float a = Dice(i + 14000) * Tau, r = 5.3f + 3.6f * Dice(i + 17000), x = Cos(a) * r * 1.06f, z = Sin(a) * r; if (Abs(x) < Long + .1f && Abs(z) < Deep + .1f) continue; Blossom(fine, P(x, z, .015f), i + 20000); }
+        for (int i = 0; i < 760; i++) { float a = Dice(i + 14000) * Tau, r = 5.3f + 3.6f * Dice(i + 17000), x = Cos(a) * r * 1.06f, z = Sin(a) * r; if (Abs(x) < Long + .1f && Abs(z) < Deep + .1f) continue; Blossom(fine, P(x, z, .015f), i + 20000); }
     }
     /// <summary>A petal, notched and a little cupped.</summary>
-    private static void Blossom(Maker m, Vector3 at, int seed)
+    private static void Blossom(Maker m, Vector3 at, int seed, float large = 1.8f)
     {
-        float a = Dice(seed + 31000) * Tau, s = .0125f + .0060f * Dice(seed + 34000), lift = .3f + .6f * Dice(seed + 37000); var x = new Vector3(Cos(a), 0, Sin(a)) * s; var y = new Vector3(-Sin(a), 0, Cos(a)) * s; var tone = new Vector4(Vector3.Lerp(new(1, .78f, .82f), new(1, .96f, .96f), Dice(seed + 40000)), 1);
+        float a = Dice(seed + 31000) * Tau, s = (.0125f + .0060f * Dice(seed + 34000)) * large, lift = .3f + .6f * Dice(seed + 37000); var x = new Vector3(Cos(a), 0, Sin(a)) * s; var y = new Vector3(-Sin(a), 0, Cos(a)) * s; var tone = new Vector4(Vector3.Lerp(new(1, .78f, .82f), new(1, .96f, .96f), Dice(seed + 40000)), 1);
         m.Quad(Petal, at, at + x + y * .9f + new Vector3(0, s * lift, 0), at + y * 1.7f + new Vector3(0, s * .3f, 0), at - x + y * .9f + new Vector3(0, s * lift, 0), Vector3.UnitY, tone, default, new(.01f, 0), new(.01f, .01f), new(0, .01f));
     }
 
     /// <summary>One petal by itself, for whoever lets some fly.</summary>
-    public static Mesh Leaf => field ??= Single(); private static Mesh Single() { var m = new Maker(); Blossom(m, default, 3); return m.Done()[0]; }
+    public static Mesh Leaf => field ??= Single(); private static Mesh Single() { var m = new Maker(); Blossom(m, default, 3, 1); return m.Done()[0]; }
 
     // ---------------------------------------------------------------- the chest
 

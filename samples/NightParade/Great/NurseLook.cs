@@ -43,7 +43,7 @@ internal static class NurseLook
         if (Models[level] is { } made) return made;
         lock (Making)
         {
-            if (Models[level] is { } other) return other; var stock = Assets.Load(typeof(ProjectGame).Assembly); ShaderMaterial Of(bool both, bool lives) => stock.Surface("great_nurse").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Scatter = lives ? new(.30f, .10f, .05f) : default, ScatterDepth = lives ? .010f : 0 }, new MaterialState { Blend = MaterialBlend.Opaque, Cull = both ? MaterialCull.None : MaterialCull.Back }); var skin = Of(false, true); var rest = Of(true, false);
+            if (Models[level] is { } other) return other; var stock = Assets.Load(typeof(ProjectGame).Assembly); ShaderMaterial Of(bool both) => stock.Surface("great_nurse").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) , new MaterialState { Blend = MaterialBlend.Opaque, Cull = both ? MaterialCull.None : MaterialCull.Back }); var skin = Of(false); var rest = Of(true);
             using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Great/nurse-{Names[level]}.cast") ?? throw new InvalidDataException("She who lies in the wall is missing under Assets/Great. Run Art/recipes.cs.");
             return Models[level] = new([.. Cast.Load(file).Select(p => p.Part(NurseBones.At, p.Name switch { "shade" => null, "skin" => skin, _ => rest }, null))], NurseBones.Body.Rest, []);
         }
@@ -60,7 +60,7 @@ internal static class NurseLook
         // Her head: a face as the people have, on the bone of her skull.
         var she = motion.Face_ ??= new("nurse"); float shut = motion.Shut, smile = motion.Smile; she["eyeBlinkLeft"] = she["eyeBlinkRight"] = shut; she["mouthSmileLeft"] = she["mouthSmileRight"] = .75f * smile; she["cheekSquintLeft"] = she["cheekSquintRight"] = .5f * smile; she["browInnerUp"] = .45f; she["jawOpen"] = motion.Says; she["eyeLookDownLeft"] = she["eyeLookDownRight"] = MathF.Max(0, -motion.Looks.Y); she.Gaze = motion.Looks;
         // The makers of the people build looking south (+Z), a metre and a half above the ground.
-        var skull = Matrix4x4.CreateFromQuaternion(bones[S.Skull].Rotation) * Matrix4x4.CreateTranslation(bones[S.Skull].Translation); she.Alone(canvas, Matrix4x4.CreateTranslation(0, -Middle, -.030f) * Matrix4x4.CreateRotationY(MathF.PI) * skull * place, Size);
+        var skull = Matrix4x4.CreateFromQuaternion(bones[S.Skull].Rotation) * Matrix4x4.CreateTranslation(bones[S.Skull].Translation); she.Alone(canvas, Matrix4x4.CreateTranslation(0, -Middle, -.030f) * Matrix4x4.CreateScale(NurseBones.HeadSize) * Matrix4x4.CreateRotationY(MathF.PI) * skull * place, Size);
     }
     private const float Middle = 1.41f;
 

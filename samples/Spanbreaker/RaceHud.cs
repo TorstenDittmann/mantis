@@ -11,6 +11,9 @@ internal sealed class RaceHud
 
     private readonly Hud _hud = new(1280, 720);
     private readonly Typeface _display = new(Kit.Own.Font("display")), _label = new(Kit.Own.Font("label"));
+    private static readonly UiTexture Shade = TitleShade();
+    private static readonly string[] Pairs = [.. Enumerable.Range(0, 100).Select(i => $"{i:00}")];
+    private static readonly string[] Keys = ["W A S D   ride and steer", "SPACE   boost", "C   look back      V   camera", "TAB   pause      R   restart"];
     private readonly Dictionary<(string, float, bool), TextLayout> _layouts = [];
     private readonly int[] _order = new int[Race.Field];
 
@@ -56,20 +59,37 @@ internal sealed class RaceHud
     }
 
     private static Vector4 Tint(int rider) => rider == Race.Player ? Cyan : new(Stage.Colors[rider], 1);
-    private static string Clock(float seconds) => $"{(int)(seconds / 60)}:{seconds % 60:00.00}";
+    private static int Hundredths(float seconds) => (int)Round(seconds * 100);
+    private static string Clock(float seconds)
+    {
+        int ticks = Hundredths(seconds);
+        return $"{ticks / 6000}:{Pairs[ticks / 100 % 60]}.{Pairs[ticks % 100]}";
+    }
+
+    // A running clock would make a fresh text layout on every frame and keep flushing the
+    // labels out of the cache. Fixed positions also keep the separators from wobbling.
+    private void Timer(float right, float seconds)
+    {
+        int ticks = Hundredths(seconds);
+        Say(right, 74, Pairs[ticks % 100], 24, Soft, 1);
+        Say(right - 31, 74, ".", 24, Soft, 1);
+        Say(right - 38, 74, Pairs[ticks / 100 % 60], 24, Soft, 1);
+        Say(right - 69, 74, ":", 24, Soft, 1);
+        Say(right - 76, 74, $"{ticks / 6000}", 24, Soft, 1);
+    }
     private static string Order(int place) => place switch { 1 => "ST", 2 => "ND", 3 => "RD", _ => "TH" };
 
     private void Ride(Race race, in Frame f)
     {
         ref var me = ref f.Riders[Race.Player];
-        float now = race.Clock;
+        float now = f.Clock * 60;
         Bridge(race, f);
         Standing(race, f);
 
         // Lap and time.
         float right = W - 44;
         Say(right, 34, $"LAP {Math.Min(race.Lap + 1, Course.Laps)}/{Course.Laps}", 34, White, 1);
-        Say(right, 74, Clock(f.Time), 24, Soft, 1);
+        Timer(right, f.Time);
         if (race.LastLap > 0) Say(right, 104, "LAST " + Clock(race.LastLap), 15, Soft with { W = .8f }, 1, true);
 
         // Speed, over the charge that will be spent on more of it.
@@ -89,6 +109,12 @@ internal sealed class RaceHud
         }
         Say(left - 10, y + 11, "BOOST", 15, me.Charge > .3f ? Cyan : Soft, 1, true);
         if (me.Tow > .25f && me.Down <= 0) Say(left - 10, y - 8, "SLIPSTREAM", 14, Cyan with { W = Min(1, me.Tow * 1.6f) }, 1, true);
+        // The gold line counts down the chance to chain a second close pass.
+        if (race.Streak > 0)
+        {
+            float share = Math.Clamp(race.StreakTime / Race.StreakWindow, 0, 1);
+            Slant(left, y + 35, (cells * each - 5) * share, 3, Gold);
+        }
 
         Notes(race, now);
         if (!race.Paused) Banner(race, now, f);
@@ -127,7 +153,7 @@ internal sealed class RaceHud
         bool broken = f.Film >= Rip;
         float torn = broken ? 7 : 0, gap = At(13);
         Span<Vector2> cable = stackalloc Vector2[17];
-        float[] towers = [x0 + half * .42f, x1 - half * .42f];
+        ReadOnlySpan<float> towers = [x0 + half * .42f, x1 - half * .42f];
         void Hang(Span<Vector2> points, float a, float ya, float b, float yb, float sag)
         {
             for (int i = 0; i <= 16; i++)
@@ -262,10 +288,22 @@ internal sealed class RaceHud
         Say(W / 2, H * .34f + 96, "Tab or Start to ride on      R to restart      X for the title", 20, Soft, .5f, true);
     }
 
+    private static UiTexture TitleShade()
+    {
+        var shade = new UiTexture(1, 128, UiTextureFormat.Rgba);
+        for (int i = 0; i < shade.Height; i++)
+        {
+            shade.Pixels[4 * i + 1] = 3;
+            shade.Pixels[4 * i + 2] = 8;
+            shade.Pixels[4 * i + 3] = (byte)(215 * S(0, 1, i / 127f));
+        }
+        return shade;
+    }
+
     private void Title(Race race, in Frame f)
     {
         float t = f.Ticks / 60, u = S(.2f, 1.1f, t);
-        for (int i = 0; i < 8; i++) _hud.Fill(new(0, H * (.58f + .0525f * i), W, H * .0525f + .5f), new(0, .01f, .03f, .1f * (i + 1)));
+        _hud.Image(new(0, H - 404, W, 404), Shade);
         float x = 70, y = H - 262;
         float wide = Say(x - 30 * (1 - u), y, "SPANBREAKER", 104, White with { W = u });
         // The name breaks where the bridge does.
@@ -285,8 +323,7 @@ internal sealed class RaceHud
         float blink = .66f + .34f * Sin(t * 4.4f);
         Say(W - 70, y + 184, "SPACE TO RIDE", 32, White with { W = u * blink }, 1);
         float rx = W - 70, ry = y + 26;
-        string[] keys = ["W A S D   ride and steer", "SPACE   boost", "C   look back      V   camera", "TAB   pause      R   restart"];
-        for (int i = 0; i < keys.Length; i++) Say(rx, ry + 27 * i, keys[i], 16, Soft with { W = .85f * u }, 1, true);
+        for (int i = 0; i < Keys.Length; i++) Say(rx, ry + 27 * i, Keys[i], 16, Soft with { W = .85f * u }, 1, true);
     }
 
     private void Results(Race race, in Frame f)

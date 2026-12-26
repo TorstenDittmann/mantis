@@ -77,7 +77,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     private static IEnumerable<Func<bool>> Lost(World w)
     {
         var me = (Walls)w.Chapter; w.Play("dread", .25f); me._maze.Offer(w); w.Speak(Lines09.Dots); w.Aim("Leave a scrap of paper in every room, and follow the threes", handle: "scrap-0"); yield return () => w.Level.Handle("scrap-0") is not { Used: false } || !In(Maze.First);
-        w.Aim("Follow the threes", Maze.Out, way: w.Facts.Contains("walls.short") ? Maze.Short : Maze.Long); yield return () => In(Maze.Crossing) || In(Maze.Out);
+        w.Aim("Follow the threes", Maze.Out, way: w.Facts.Contains("walls.short") ? Maze.Short : Maze.Long); w.Riddle(); yield return () => In(Maze.Crossing) || In(Maze.Out);
         // Somebody is here, and goes where they want to go.
         if (In(Maze.Crossing)) { me._guest = (OldOne)w.Bring(new OldOne("guest", Maze.Far + new Vector3(0, 0, 2.2f), 2)); me._guest.Go(2.5f, Maze.Far + new Vector3(0, 0, -2), Maze.Turn + new Vector3(0, 0, 1.5f)); w.Say("scrape", Maze.Far, Vector3.UnitZ, .8f, "guest", "stone"); yield return w.After(1.6f); w.Play("dread", .7f); w.Speak(Lines09.Went); }
         // What lies in the rooms behind them is gone, and lies before them.
