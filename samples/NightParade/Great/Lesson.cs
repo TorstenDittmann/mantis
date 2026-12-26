@@ -46,20 +46,20 @@ internal sealed class Lesson : Hunt
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
         var h = w.Hunter; var old = Of(w); bool came = old.Hung && old.T > 100; var n = new Now { Veil = came ? 0 : -1 }; Games.AddOrUpdate(w, n); w.Facts["wind.fight"] = "1"; w.Facts["wind.tonight"] = "1"; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0);
-        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7) { Patient = !came && Again(w) }; var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); yield return () => it.Top;
+        h.Seated = false; h.Low = 1.02f; var stands = LongWind.Home.On(0, .02f, 2.2f); if (!came) h.Place(stands, To(stands, Before)); var it = n.It = new Abbot(w, 31 + w.Falls * 7) { Patient = !came && Again(w) }; it.Health = MathF.Max(50, w.Kept(100)); var at = came ? old.At : Before; it.Place(at, To(at, h.Feet)); w.Foes.Add(it); w.Dog.Go(Dogs.Away); yield return () => it.Top;
     }
     /// <summary>Whoever has been up there once and falls begins again up there.</summary>
     private static IEnumerable<Func<bool>> Ridge(ProjectGame w)
     {
         w.Facts["wind.fight"] = "ridge"; w.Facts["wind.tonight"] = "1"; if (Of(w).It is not { Top: true })
         {
-            var n = new Now { Veil = 0, High = true }; Games.AddOrUpdate(w, n); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0); var it = n.It = new Abbot(w, 47 + w.Falls * 7) { Patient = Again(w) }; it.Begins(h); w.Foes.Add(it); w.Dog.Go(Dogs.Away);
+            var n = new Now { Veil = 0, High = true }; Games.AddOrUpdate(w, n); var h = w.Hunter; h.Seated = false; h.Low = 1.02f; for (int i = 0; i < 3; i++) if (LongWind.Tall(w, i) != 0) LongWind.Turn(w, i, 0); var it = n.It = new Abbot(w, 47 + w.Falls * 7) { Patient = Again(w) }; it.Begins(h); it.Health = Math.Clamp(w.Kept(100), 8, 48); w.Foes.Add(it); w.Dog.Go(Dogs.Away);
         }
         yield return () => false;
     }
 
-    /// <summary>One more beginning after the first. Whether it was the third fall.</summary>
-    private static bool Again(ProjectGame w) { int n = (int.TryParse(w.Fact("wind.begun"), out int k) ? k : 0) + 1; w.Facts["wind.begun"] = n.ToString(); return n > 3; }
+    /// <summary>One more beginning after the first. Whether one has fallen twice by now.</summary>
+    private static bool Again(ProjectGame w) { int n = (int.TryParse(w.Fact("wind.begun"), out int k) ? k : 0) + 1; w.Facts["wind.begun"] = n.ToString(); return w.Lost >= 2; }
     private static void End(ProjectGame w, Verdict verdict)
     {
         var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("cloth", it.Heart, .7f); }
