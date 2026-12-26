@@ -31,8 +31,8 @@ internal static class Slopes
     {
         float dry = Smooth(.35f, .65f, Patch(p.Position, 40, 207) * .75f + .25f * p.Rank); var (a, b) = Isle.At(p.Position) switch
         {
-            Region.Red => (new Vector3(.25f, .22f, .075f), new Vector3(.50f, .36f, .15f)), Region.Rain => (new(.10f, .155f, .05f), new(.27f, .25f, .10f)),
-            Region.White => (new(.17f, .24f, .08f), new(.38f, .36f, .15f)), _ => (new(.27f, .23f, .15f), new(.42f, .36f, .25f))
+            Region.Red => (new Vector3(.25f, .22f, .075f), new Vector3(.50f, .36f, .15f)), Region.Rain => (new(.10f, .155f, .05f), new(.20f, .22f, .08f)),
+            Region.White => (new(.17f, .24f, .08f), new(.29f, .32f, .115f)), _ => (new(.27f, .23f, .15f), new(.42f, .36f, .25f))
         };
         return Vector3.Lerp(a, b, dry) * (.75f + .45f * p.Rank);
     }
@@ -53,7 +53,7 @@ internal static class Slopes
     /// <summary>A tussock: old straw that hangs over all round, and what has grown this year upright in it.</summary>
     public static Mesh Tussock(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(223); int many = level switch { 0 => 22, 1 => 12, _ => 5 }, bits = level == 0 ? 2 : 1; float wide = level switch { 0 => .017f, 1 => .042f, _ => .105f };
+        var shape = new Shape(); var dice = new Dice(223); int many = level switch { 0 => 22, 1 => 12, _ => 5 }, bits = level == 0 ? 2 : 1; float wide = level switch { 0 => .017f, 1 => .042f, _ => .085f };
         for (int k = 0; k < many; k++)
         {
             float a = k * 2.39996f + .4f * dice.Around(), t = (k + .5f) / many, lean = float.Lerp(.15f, 1.05f, t), l = dice.Between(.50f, .85f); var outward = new Vector3(Cos(a), 0, Sin(a));
