@@ -4,3 +4,5 @@ Assets/
 *.generated.*
 *.stamp
 Art/foundry/made/
+# Written by Art/recipes.cs.
+Art/look/made/

@@ -26,7 +26,9 @@ float net(vec2 p) {
 void surface(inout Surface s, SurfaceInput i) {
     s.snow = 0.; // Skin is warm. Hers is not, but on a face it would only look like dirt.
     vec2 uv = i.uv;
-    vec3 color = texture(portrait, uv).rgb, shape = texture(facts, uv).rgb;
+    // The skin is one calm colour. Only what is drawn on it, lips, brows and ears, keeps its edge.
+    vec3 drawn = texture(portrait, uv).rgb, color = textureLod(portrait, uv, 6.5).rgb, shape = textureLod(facts, uv, 2.).rgb;
+    color = mix(color, drawn, max(smoothstep(.02, .06, (drawn.r - drawn.g) - (color.r - color.g)), smoothstep(.10, .22, dot(color - drawn, vec3(.333)))));
     float open = i.color.r, hair = i.color.g, years = flesh.w;
     float rain = 1. - i.instance.x, sweat = 1. - i.instance.y, trade = floor(i.instance.z + .001), own = fract(i.instance.z) * 37.;
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
@@ -49,9 +51,9 @@ void surface(inout Surface s, SurfaceInput i) {
     float bare = (1. - lips) * (1. - .85 * lid) * (1. - hair);
 
     // Who works with coal, flour or earth is never quite clean, and others are.
-    float clean = trade > 1.5 && trade < 4.5 ? 1. : .45;
+    const float clean = 0.;
     // No two places have the same colour. Blood comes and goes under it, and where the bone is near it is yellow.
-    float broad = noise2(uv * vec2(19., 17.) + own) - .5, patch_ = cloud(uv * vec2(56., 49.) + own) - .5, fine = noise2(uv * vec2(190., 166.) + 9.) - .5;
+    const float broad = 0., patch_ = 0., fine = 0.;
     color *= 1. + clean * (.12 * patch_ + .09 * fine) * (.45 + .55 * years) * bare;
     color *= mix(vec3(1.), vec3(1.08, .945, .90), clean * bare * clamp(1.5 * patch_ + .9 * broad, -.25, 1.));
     color *= mix(vec3(1.), vec3(1.035, 1.03, .93), .8 * brow);
@@ -60,7 +62,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Where it is thin a face turns red with the years: the nose with its wings, and the ears. What cold and rice wine do lies in the picture, see Skin.cs.
     color *= mix(vec3(1.), vec3(1.15, .75, .68), clamp((.40 * nose * (.6 + 1.1 * (patch_ + .5)) + .12 * cheek + .50 * ear) * (.12 + .60 * years), 0., 1.) * (1. - lips));
     // Under the cheekbone the light comes back from the face itself, and the shade there is warm.
-    color *= mix(vec3(1.), vec3(1.14, 1.02, .92), bare * exp(-pow((mm.x - 36.) / 22., 2.) - pow((mm.y + 20.) / 15., 2.)));
+    color *= mix(vec3(1.), vec3(1.10, .97, .92), bare * exp(-pow((mm.x - 36.) / 22., 2.) - pow((mm.y + 20.) / 15., 2.)));
     color.b *= .97; // much of the light in the open is blue, and skin takes most of it in
     // The throat lies in the shadow of the chin, where skin looks more orange than it is.
     color *= mix(vec3(1.), vec3(.99, 1.06, 1.09), smoothstep(.66, .74, uv.y));
@@ -70,7 +72,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec4 spot = mark(uv * vec2(54., 47.) + own), small = mark(uv * vec2(132., 115.) + own);
     float ragged = .24 * (noise2(uv * vec2(420., 366.)) - .5);
     float brown = .75 * step(1. - .25 * years, spot.w) * smoothstep(.07 + .22 * spot.w * fract(spot.w * 17.), .02, spot.z + ragged - .06) + .5 * step(1. - .13 * years, small.w) * smoothstep(.24, .10, small.z + ragged);
-    color *= mix(vec3(1.), vec3(.60, .47, .37), clamp(brown * sun * smoothstep(.2, .7, years), 0., 1.));
+    color *= mix(vec3(1.), vec3(.60, .47, .37), 0. * brown * sun);
     // Freckles, of somebody young who is outside all day.
     vec4 freck = mark(uv * vec2(170., 148.) + 3.);
     float freckled = step(4.5, trade) * step(trade, 5.5) * exp(-(mm.y + 24.) * (mm.y + 24.) / 330.) * smoothstep(58., 40., mm.x);
@@ -96,7 +98,7 @@ void surface(inout Surface s, SurfaceInput i) {
     }
 
     // Pores, widest beside the nose, and the net of lines that all skin has. They are wide open there, and hold the shade.
-    float near = 1. - smoothstep(.35, 1.25, distance(i.position, cameraPosition()));
+    const float near = 0.;
     vec2 relief = vec2(0.); float gloss = 0., film = 0.;
     if (near > .01) {
         float wide = bare * clamp(.30 + .85 * nose + .60 * cheek * smoothstep(48., 22., mm.x) + .25 * brow, 0., 1.) * (.62 + .38 * years);
