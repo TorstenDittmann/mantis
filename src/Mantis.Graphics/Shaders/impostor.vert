@@ -45,7 +45,8 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 impostorShape;
     // Texels per tile, the coarsest level that keeps tiles apart, and 1 if the views without leaves follow the others.
     vec4 impostorTile;
-    // How far the top moves in a wind of 10 units per second, its height, the sway in radians per second, and how much a gust lightens it.
+    // How far the top moves in a wind of 10 units per second, its height, the sway in radians per second, and how much a gust
+    // lightens it: -1 minus that where the materials bring a share of the snow.
     vec4 impostorSway;
     // The color of turned leaves relative to summer, then how many leaves lie behind each other, or 0 without a season.
     vec4 impostorSeason;
@@ -80,8 +81,9 @@ layout(location=3) flat out vec4 turn0;
 layout(location=4) flat out vec4 turn1;
 layout(location=5) flat out vec4 turn2;
 #endif
-// A point of the card and the eye around the center of the box, before the instance's transform.
-layout(location=6) out vec3 cardPoint;
+// A point of the card and the eye around the center of the box, before the instance's transform. Behind the point, how
+// the depth of the card falls with its distance: depth is cardEye.w + cardPlace.w / w.
+layout(location=6) out vec4 cardPlace;
 // Behind the eye, the depth that points far away approach, or 9 for a camera with parallel rays.
 layout(location=7) flat out vec4 cardEye;
 // The direction and the weight of the three nearest views, then their columns and rows.
@@ -185,7 +187,6 @@ void main() {
             else cardAutumn.a = 1. - pow(1. - season.x, impostorSeason.w);
         }
     }
-    cardPoint = at;
     cardEye = vec4(eye, 9.);
 
     vec3 p = place(m, local, TIME);
@@ -205,7 +206,8 @@ void main() {
     cardEye.w = farDepth(viewProjection);
     // Leaves show their pale side where a gust passes, so it crosses a far wood as a wave.
     instanceTint = tint.rgb;
-    if (impostorSway.w > 0.) instanceTint *= 1. + impostorSway.w * (2. * windGust(m[3].xyz, TIME) - 1.);
+    float gleam = impostorSway.w < 0. ? -1. - impostorSway.w : impostorSway.w;
+    if (gleam > 0.) instanceTint *= 1. + gleam * (2. * windGust(m[3].xyz, TIME) - 1.);
     cardWorld = p;
     // The rest of the instance's transform, for the point that a pixel finds behind or before the card.
     swayed = p - (m * vec4(local, 1.)).xyz;
@@ -214,4 +216,16 @@ void main() {
     turn2 = vec4(m[2].xyz, m[3].z);
     gl_Position = viewProjection * vec4(p, 1.);
 #endif
+    // The pixels write how deep the leaves they show lie. The card itself takes a depth in front of them all, so that
+    // the GPU can drop what stands behind a hill before it runs the fragment program.
+    cardPlace = vec4(at, 0.);
+    if (cardEye.w <= 8.) {
+        float fall = gl_Position.z - cardEye.w * gl_Position.w, lift = 1.1 * depth / dist;
+        cardPlace.w = fall;
+        // Every pixel of the card must stay behind the near plane there. At the edge of the view its distance along the
+        // camera's axis can be a third of its true one. A card too close for that takes the nearest depth there is.
+        float scale = min(length(m[0].xyz), min(length(m[1].xyz), length(m[2].xyz)));
+        bool fits = lift < .9 && (1. - lift) * .3 * dist * scale * (1. - cardEye.w) > fall;
+        gl_Position.z = fits ? cardEye.w * gl_Position.w + fall / (1. - lift) : gl_Position.w;
+    }
 }
