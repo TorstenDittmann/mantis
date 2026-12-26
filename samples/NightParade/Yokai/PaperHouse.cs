@@ -22,7 +22,7 @@ internal static class PaperHouse
     private static float Dice(int k) => Maker.Dice(k, 5200);
 
     public static Homestead Home => _home ??= Make(); private static Homestead? _home;
-    private static Homestead Make() { var at = Momiji.On(33, -26); return new() { House = Room, At = at with { Y = 0 }, Turn = Momiji.Toward(1), Near = 9, Room = new(X, 0, 2.7f), Walls = Boxes, Step = 1.1f }; }
+    private static Homestead Make() { var at = Momiji.On(33, -26); return new() { House = Room, At = at with { Y = 0 }, Turn = Momiji.Toward(1), Near = 9, Room = new(X, 0, 2.7f), Moonlit = .6f, Walls = Boxes, Step = 1.1f }; }
     public static Vector3 On(float x, float y, float z) => Home.On(x, y, z);
     public static Vector3 On(Vector3 p) => Home.On(p.X, p.Y, p.Z);
     /// <summary>A point of the world in the measures of the house.</summary>
