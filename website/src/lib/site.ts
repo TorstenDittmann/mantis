@@ -431,6 +431,7 @@ export const games: Work[] = [
     {
       play: "armor.html",
       src: "FirstLight",
+      clip: "Cloth",
       shots: ["forest", "gorge", "hero"],
       uses: ["cloth", "fur", "sky"],
     },

@@ -32,7 +32,9 @@ internal sealed class KappaShape
     {
         var j = KappaJoints.Between(before, now, blend); Set(j); float far = Vector3.Distance(eye, j.Heart);
         var pose = far < 3.2f ? _near ??= KappaLook.Near.CreatePose(SkinningMode.Gpu) : far < 14 ? _middle ??= KappaLook.Middle.CreatePose(SkinningMode.Gpu) : _far ??= KappaLook.Far.CreatePose(SkinningMode.Gpu);
-        pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(wet, Math.Clamp(j.Full * 1.4f, 0, 1), .8f, own));
+        // Its shadow is always that of the coarse one: nobody counts fingers on the ground.
+        var shade = _far ??= KappaLook.Far.CreatePose(SkinningMode.Gpu); var state = new Vector4(wet, Math.Clamp(j.Full * 1.4f, 0, 1), .8f, own); pose.SetLocal(_bones); if (pose != shade) { shade.SetLocal(_bones); shade.AddTo(scene, Matrix4x4.Identity, state, RenderPass.Shadow); }
+        pose.AddTo(scene, Matrix4x4.Identity, state, pose != shade ? RenderPass.Color : RenderPass.Both);
         var head = HeadAt(j); Falling(scene, blend); if (far < 26) { int level = far < 3.2f ? 0 : far < 14 ? 1 : 2; scene.Batches.Add((_mesh[level] ??= KappaLook.Hair(level)).Draw(_hair, blend) with { Passes = RenderPass.Color }); /* Hair that throws a shadow and moves lets the map of the rain be made anew in every picture. The head throws one. */ }
         if (j.Full < .03f || far > 40) return;
         Water(scene, j, Matrix4x4.CreateScale(HeadLarge) * head, own);

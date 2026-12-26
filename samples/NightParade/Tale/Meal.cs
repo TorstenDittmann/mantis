@@ -114,19 +114,20 @@ internal sealed class Meal
     }, .2f);
     private static readonly House[] Rice_ = [.. Enumerable.Range(0, Bowls + 1).Select(i => new House("tea-rice" + i, (m, _, _) => Rice(m, i), .2f))];
     private static readonly Lazy<Mesh[]>[] Near = [.. Enumerable.Range(0, Bowls + 1).Select(i => new Lazy<Mesh[]>(() => { var m = new Maker(); Rice(m, i); return m.Done(); }))];
-    private static readonly Lazy<Mesh[]> Stick = new(() => { var m = new Maker(); m.Tube(Looks.Hinoki, [new(0, -.085f, 0), new(0, .04f, 0), new(0, .175f, 0)], t => .0036f - .0018f * t, new(.50f, .20f, .15f), 8, null, 0, true); return m.Done(); }), Lump = new(() => { var m = new Maker(); Grains(m, .010f, .004f, .009f, 40, 9); return m.Done(); });
+    private static readonly Lazy<Mesh[]> Stick = new(() => { var m = new Maker(); m.Tube(Looks.Hinoki, [new(0, -.085f, 0), new(0, .04f, 0), new(0, .175f, 0)], t => .0036f - .0018f * t, new(.50f, .20f, .15f), 8, null, 0, true); return m.Done(); }), Lump = new(() => { var m = new Maker(); Grains(m, .010f, .004f, .009f, 12, 9); return m.Done(); });
+    internal static House[] Shown => [Rice_[0], Rice_[1]];
     private static void Rice(Maker m, int gone)
     {
         Things.Bowl(m, Looks.Jar, .060f, .058f); if (gone >= Bowls) { Grains(m, .026f, .012f, .002f, 9, 3); return; } float level = gone switch { 0 => .046f, 1 => .036f, _ => .024f }, r = gone switch { 0 => .056f, 1 => .050f, _ => .042f }, heap = gone == 0 ? .030f : .008f;
-        m.Turned(Looks.Cake, default, [new(0, level + heap * .85f), new(r * .5f, level + heap * .62f), new(r * .85f, level + heap * .15f), new(r, level - .003f)], new(1.0f, .97f, .90f), 28); Grains(m, r, level, heap, 620, gone);
+        m.Turned(Looks.Cake, default, [new(0, level + heap * .85f), new(r * .5f, level + heap * .62f), new(r * .85f, level + heap * .15f), new(r, level - .003f)], new(1.0f, .97f, .90f), 28); Grains(m, r, level, heap, 130, gone);
     }
-    // Grain by grain, for one looks at it from very near.
+    // A heap with some larger grains on it, for one looks at it from very near.
     private static void Grains(Maker m, float r, float level, float heap, int count, int seed)
     {
         for (int i = 0; i < count; i++)
         {
             float t = i * 2.39996f, far = Sqrt((i + .5f) / count) * .97f; var at = new Vector3(Cos(t) * r * far, level - .0007f + heap * (1 - far * far) * (.95f + .1f * Maker.Dice(i, (uint)(776 + seed))), Sin(t) * r * far); float turn = Maker.Dice(i, (uint)(780 + seed)) * Tau, lean = (Maker.Dice(i, (uint)(784 + seed)) - .5f) * .9f; var way = new Vector3(Cos(turn) * Cos(lean), Sin(lean), Sin(turn) * Cos(lean));
-            m.Tube(Looks.Cake, [at - way * .0031f, at - way * .0022f, at, at + way * .0022f, at + way * .0031f], v => .0019f * Sqrt(MathF.Max(.06f, 1 - (2 * v - 1) * (2 * v - 1))), new Vector3(1.10f, 1.04f, .90f) * (.86f + .2f * Maker.Dice(i, (uint)(788 + seed))), 7);
+            m.Tube(Looks.Cake, [at - way * .0050f, at - way * .0030f, at + way * .0030f, at + way * .0050f], v => .0031f * Sqrt(MathF.Max(.06f, 1 - (2 * v - 1) * (2 * v - 1))), new Vector3(1.10f, 1.04f, .90f) * (.86f + .2f * Maker.Dice(i, (uint)(788 + seed))), 5);
         }
     }
     private static Matrix4x4 Along => Matrix4x4.CreateRotationY(Atan2(Out.X, Out.Z));

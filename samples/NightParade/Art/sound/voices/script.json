@@ -221,6 +221,12 @@
   "text": "“That is my knot,” says Genpachi, who cannot hear you, and turns the cord over. “My brother always had cold hands.” He lays it aside and looks for the next hole."
  },
  {
+  "id": "7c2619f1",
+  "who": "isa",
+  "says": "Eight of us dived there. The sea sends up one who has your own face, and holds out a shell to you. The star tells you which of the two you are. Mine lacks a stitch. When I sew it, I am done with waiting for them.",
+  "text": "“Eight of us dived there,” says Isa. “The sea sends up one who has your own face, and holds out a shell to you. The star tells you which of the two you are.” She looks for her thimble. “Mine lacks a stitch. When I sew it, I am done with waiting for them.”"
+ },
+ {
   "id": "48dca6dd",
   "who": "-",
   "says": "The water is not our grave. It is the lid.",
@@ -1045,6 +1051,13 @@
   "says": "Who makes the tea now?",
   "text": "“Who makes the tea now?” asks Kichi.",
   "how": "small, sad"
+ },
+ {
+  "id": "0d089e9f",
+  "who": "kichi",
+  "says": "The court is closed today. The judge has to carry wood.",
+  "text": "“The court is closed today,” says Kichi. “The judge has to carry wood.”",
+  "how": "loud and important, a child who plays judge"
  },
  {
   "id": "fcc1cb34",
@@ -2997,6 +3010,309 @@
   "who": "-",
   "says": "Only bones.",
   "text": "“Only bones.”"
+ },
+ {
+  "id": "8b79b794",
+  "who": "kichi",
+  "says": "Duck!",
+  "text": "“Duck!” says the maple.",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "80af4bc9",
+  "who": "kichi",
+  "says": "Everybody has to duck there.",
+  "text": "“Everybody has to duck there,” says Kichi.",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "42e1cb69",
+  "who": "kichi",
+  "says": "Halt! The word!",
+  "text": "“Halt!” says the maple. “The word!”",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "d3a8b6c7",
+  "who": "kichi",
+  "says": "Once more. The word!",
+  "text": "“Once more,” says the maple. “The word!”",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "b3f79524",
+  "who": "kichi",
+  "says": "It is written on the way here. Even Mei can read it.",
+  "text": "“It is written on the way here,” says the maple. “Even Mei can read it.”",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "af0785c5",
+  "who": "kichi",
+  "says": "That is it. Come in. And duck!",
+  "text": "“That is it,” says the maple. “Come in. And duck!”",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "b064c19c",
+  "who": "kichi",
+  "says": "That is what they always say!",
+  "text": "“That is what they always say!” shouts the maple.",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "a28d638e",
+  "who": "kichi",
+  "says": "Wrong! Fire!",
+  "text": "“Wrong!” shouts the maple. “Fire!”",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "ebfa6fdf",
+  "who": "kichi",
+  "says": "With a sword is not allowed!",
+  "text": "“With a sword is not allowed!” calls the maple.",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "6baafcde",
+  "who": "kichi",
+  "says": "The hunter has run away!",
+  "text": "“The hunter has run away!” calls Kichi.",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "d36eaa68",
+  "who": "mei",
+  "says": "This is the kitchen.",
+  "text": "“This is the kitchen,” says Mei."
+ },
+ {
+  "id": "efeb024c",
+  "who": "kichi",
+  "says": "Who is in the kitchen?",
+  "text": "“Who is in the kitchen?” calls the maple.",
+  "how": "loud, deep and stern like a castle guard, from inside a hollow tree"
+ },
+ {
+  "id": "88f42263",
+  "who": "mei",
+  "says": "Nobody. With a dog.",
+  "text": "“Nobody,” calls Mei. “With a dog.”"
+ },
+ {
+  "id": "28300bf2",
+  "who": "kichi",
+  "says": "The hunter came in through the kitchen. With shoes!",
+  "text": "“The hunter came in through the kitchen,” says Kichi. “With shoes!”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "81fd62b5",
+  "who": "kichi",
+  "says": "The hunter has eaten rice out of the dead bowl.",
+  "text": "“The hunter has eaten rice out of the dead bowl,” says Kichi.",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "79442aaa",
+  "who": "kichi",
+  "says": "The hunter had Otama's spoon. The whole summer!",
+  "text": "“The hunter had Otama's spoon,” says Kichi. “The whole summer!”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "75c40d82",
+  "who": "kichi",
+  "says": "The monkeys have no king now. They come and eat our persimmons.",
+  "text": "“The monkeys have no king now,” says Kichi. “They come and eat our persimmons.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "f84e6375",
+  "who": "kichi",
+  "says": "The hunter walks past us every day, and never says good morning.",
+  "text": "“The hunter walks past us every day,” says Kichi, “and never says good morning.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "940aaca7",
+  "who": "kichi",
+  "says": "That there is you. Stand beside it.",
+  "text": "“That there is you,” says Kichi, and points at the straw. “Stand beside it.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "782a93f9",
+  "who": "kichi",
+  "says": "The court is open. I am the judge.",
+  "text": "“The court is open. I am the judge.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "9a0c6b5c",
+  "who": "mei",
+  "says": "I am the people.",
+  "text": "“I am the people,” says Mei."
+ },
+ {
+  "id": "45ae1784",
+  "who": "kichi",
+  "says": "The accuser is ill. I am doing that as well.",
+  "text": "“The accuser is ill,” says Kichi. “I am doing that as well.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "1c3a92fa",
+  "who": "kichi",
+  "says": "That is bad. What does the straw say to it?",
+  "text": "“That is bad,” says the judge. “What does the straw say to it?”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "e40301b1",
+  "who": "kichi",
+  "says": "Prison. Until I have counted to ten. Do not move!",
+  "text": "“Prison,” says Kichi. “Until I have counted to ten. Do not move!”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "0337b962",
+  "who": "kichi",
+  "says": "One. Two.",
+  "text": "“One. Two.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "ede2c9ba",
+  "who": "door-man",
+  "says": "Four.",
+  "text": "“Four.”",
+  "how": "half asleep, dry, low"
+ },
+ {
+  "id": "522d96a9",
+  "who": "headman",
+  "says": "Seven.",
+  "text": "“Seven.”",
+  "how": "half asleep, low, slowly"
+ },
+ {
+  "id": "239ea1b6",
+  "who": "mei",
+  "says": "Seven.",
+  "text": "“Seven,” says Mei."
+ },
+ {
+  "id": "c86389ab",
+  "who": "kichi",
+  "says": "Ten.",
+  "text": "“Ten.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "aadf31a2",
+  "who": "kichi",
+  "says": "It moves! From the beginning!",
+  "text": "“It moves!” shouts Kichi. “From the beginning!”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "539dc13d",
+  "who": "kichi",
+  "says": "They all say that. The witness!",
+  "text": "“They all say that,” says Kichi. “The witness!”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "feb5ed2a",
+  "who": "mei",
+  "says": "I saw everything. I was not there.",
+  "text": "“I saw everything,” says Mei. “I was not there.”"
+ },
+ {
+  "id": "a218d4d5",
+  "who": "kichi",
+  "says": "Then it was the straw.",
+  "text": "“Then it was the straw.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "80d52ac0",
+  "who": "kichi",
+  "says": "He is not here. Then it was him.",
+  "text": "“He is not here,” says Kichi. “Then it was him.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "a6e1dab4",
+  "who": "kichi",
+  "says": "Was it you?",
+  "text": "“Was it you?” asks Kichi.",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "5960a199",
+  "who": "kichi",
+  "says": "He does not say no.",
+  "text": "“He does not say no,” says Kichi.",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "b3f0ceef",
+  "who": "mei",
+  "says": "Then he has to be petted. For a year.",
+  "text": "“Then he has to be petted,” says Mei. “For a year.”"
+ },
+ {
+  "id": "caea6c16",
+  "who": "kichi",
+  "says": "The court is closed. The judge is hungry.",
+  "text": "“The court is closed,” says Kichi. “The judge is hungry.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "321e112a",
+  "who": "kichi",
+  "says": "It helps. No whale has ever come here.",
+  "text": "“It helps,” says Kichi. “No whale has ever come here.”",
+  "how": "loud and important, a child who plays judge"
+ },
+ {
+  "id": "3d53e09f",
+  "who": "-",
+  "says": "Moon, snail, fish",
+  "text": "[look] “Moon, snail, fish”"
+ },
+ {
+  "id": "0129b641",
+  "who": "-",
+  "says": "Fish, moon, snail",
+  "text": "[scroll] “Fish, moon, snail”"
+ },
+ {
+  "id": "3847b7fc",
+  "who": "-",
+  "says": "Your mother is calling you",
+  "text": "[charm] “Your mother is calling you”"
+ },
+ {
+  "id": "3104fe51",
+  "who": "-",
+  "says": "Guilty",
+  "text": "[look] “Guilty”"
+ },
+ {
+  "id": "b4670076",
+  "who": "-",
+  "says": "Not guilty",
+  "text": "[scroll] “Not guilty”"
+ },
+ {
+  "id": "b8190680",
+  "who": "-",
+  "says": "It was the dog",
+  "text": "[charm] “It was the dog”"
  },
  {
   "id": "a2e33692",
@@ -5720,13 +6036,6 @@
   "how": "half asleep, low, hoarse"
  },
  {
-  "id": "ede2c9ba",
-  "who": "door-man",
-  "says": "Four.",
-  "text": "“Four.”",
-  "how": "half asleep, dry, low"
- },
- {
   "id": "89e7e0fe",
   "who": "guest-1",
   "says": "Five.",
@@ -5739,13 +6048,6 @@
   "says": "Six.",
   "text": "“Six.”",
   "how": "half asleep, dry, certain"
- },
- {
-  "id": "522d96a9",
-  "who": "headman",
-  "says": "Seven.",
-  "text": "“Seven.”",
-  "how": "half asleep, low, slowly"
  },
  {
   "id": "5fc2d64f",

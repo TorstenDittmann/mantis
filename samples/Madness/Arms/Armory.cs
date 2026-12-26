@@ -21,9 +21,15 @@ internal static class Armory
     /// <summary>What weapons, lamps and axes are made of. Whoever shows all of it once has its shaders.</summary>
     public static IEnumerable<ShaderMaterial> Everything() =>
     [
-        .. ((string[])["wood", "stock", "steel", "worn", "bright", "brass", "copper", "paper"]).Select(Stuff),
+        .. ((string[])["wood", "stock", "steel", "worn", "bright", "brass", "copper", "lead", "paper"]).Select(Stuff),
         .. ((string[])["metal", "wood"]).Select(name => Stock.Core.Surface("hands_" + name).CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), new MaterialState { Blend = MaterialBlend.Opaque }))
     ];
+    /// <summary>Unpack every weapon and show all its parts once, open and loaded, or the first one in a hand stops the picture for a quarter of a second.</summary>
+    public static IEnumerable<Action> Every(Scene scene, Matrix4x4 at)
+    {
+        if (Stock.Named("arms")) foreach (string weapon in (string[])["rifle", "revolver", "flare"]) yield return () => Add(scene, weapon, at, new(Open: 1, Star: 1, Turn: 0, Hammer: 0, Trigger: 0, Round: 0), 2, 1);
+        if (Stock.Named("tools")) yield return () => IceAxe.Draw(scene, at);
+    }
     /// <summary>What a chapter names in its Packs when somebody has a weapon.</summary>
     public static string[] Packs(int chapter) => chapter is 4 or 6 or 8 or > 9 ? ["arms"] : [];
     private static Dictionary<string, Piece> Kit(string weapon)

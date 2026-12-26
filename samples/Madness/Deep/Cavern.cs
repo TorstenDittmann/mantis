@@ -114,7 +114,7 @@ internal sealed class Cavern : Place
 
     public override void Lay(World world, Level level)
     {
-        Line(); _rock = Sculpt(); Hall.Lay(level);
+        _lining.Clear(); Rubble.Clear(); Line(); _rock ??= Sculpt(); Hall.Lay(level);
         level.Later.Enqueue(() => { int id = level.Rigid.AddGround(_rock, .7f); level.Made(id, at => Litter(at) > .45f ? Stuff.Gravel : at.Y < Floor(at) + .3f ? Stuff.Polished : Stuff.Rock); });
         level.Later.Enqueue(() =>
         {
@@ -154,7 +154,7 @@ internal sealed class Cavern : Place
         if (walls.Mesh(DeepFinish.Stone(new(0, .75f, .25f, 0), .1f)) is { } w) _drawn.Add(new(w, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining", StaticTransforms = true }); if (floor.Mesh(DeepFinish.Stone(new(0, .3f, 0, 0), 0, .85f)) is { } f) _drawn.Add(new(f, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining-floor", StaticTransforms = true }); yield return .2f;
         // Only the pieces that hold a wall, a few at a time.
         float size = _rock.ChunkSize; float reach = 8 + Reach; var near = new List<GroundChunk>(); for (float z = P.Z - 12 - reach; z < M.Z + size; z += size) for (float y = P.Y - 4; y < M.Y + 9; y += size) for (float x = -8 - reach; x < 8 + reach; x += size) { var at = new Vector3(x, y, z); if (at.Z > End + 10 && MathF.Abs(x) > 12) continue; near.Add(_rock.ChunkAt(at)); }
-        yield return .25f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; if (!Near(_rock.BoxOf(chunk).Center, size * 1.05f)) continue; _rock.Load(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .25f + .7f * done / near.Count; clock.Restart(); } }
+        yield return .25f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; if (!Near(_rock.BoxOf(chunk).Center, size * 1.05f)) continue; _rock.Load(chunk); _rock.Prepare(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .25f + .7f * done / near.Count; clock.Restart(); } }
         _look = new(_rock, m => m switch { 1 => new(.5f, 0, 0, 1), 2 => new(1, 0, 0, 1), 3 => new(0, 1, 0, 1), _ => new(0, 0, 0, 1) }) { Shading = DeepFinish.Rock(new(0, .7f, .2f, 0), bright: 1.55f) };
     }
 

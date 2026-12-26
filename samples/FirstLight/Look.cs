@@ -300,7 +300,7 @@ partial class Film
         if (fixedBatches == null)
         {
             fixedBatches = [];
-            PrepareMotion(fixedBatches);
+            PrepareMotion();
             foreach (var b in place)
             {
                 int kind = kinds[b.Mesh];
@@ -319,8 +319,6 @@ partial class Film
         scene.Batches.AddRange(fixedBatches);
         Cull(from, aspect);
         Animate(from);
-        if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
-        if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
         if (time > 17) scene.Batches.Add(new(sprayMesh!, parcels) { Passes = RenderPass.Accumulate, SoftDistance = .6f });
         var light = Lighting.DirectionalShadow(L(V(0, 5, 12), V(0, -3, -16), S(17, 25, time)), sun, 44 + 58 * S(17, 25, time), 2048);
         var haze = L(V(.33f, .45f, .58f), V(.78f, .52f, .36f), dawn);

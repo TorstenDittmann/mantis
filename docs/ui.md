@@ -85,6 +85,8 @@ For a custom pointer adapter, convert a normalized top-left position with `_hud.
 
 ## Build an interface screen
 
+For a mostly static inventory, set `screen.CacheMeasurements = true`. Built-in widgets invalidate their own size and the affected ancestors when content changes. Call `InvalidateMeasure()` in custom widgets after changing anything that affects the result of `MeasureContent`. Constraints and theme changes are checked on the next layout. Arrangement, scrolling and input still run on every update. See the [400-cell comparison](engine-systems.md#measurements).
+
 For settings pages, inventories and dialogs, build a tree of widgets and let a [UiScreen](../src/Mantis.Rendering/Ui/UiScreen.cs) lay it out, route input and draw it. Text uses [fonts](fonts.md). Everything except `Draw` runs without a GPU, so a headless test can press keys and assert widget state.
 
 ```csharp

@@ -389,6 +389,54 @@
   "portrait": {
    "how": "A man who is not there any more and speaks out of a picture, plain quiet hollow male voice, close, without hope and without complaint, a slight Japanese accent, like an actor in a serious film",
    "says": "I stood on the left. They have left a place for me. I would not have told you, but you asked."
+  },
+  "nurse": {
+   "how": "A woman of fifty-five who has looked after a child for three hundred nights, low plain voice, very tired and very gentle, close, never threatening, a slight Japanese accent, like an actor in a serious film",
+   "says": "You are up again. It is late, and the floor is cold. Go back to bed. I will sit here a little longer."
+  },
+  "warashi": {
+   "how": "A girl of six who has played hide and seek alone for a hundred years, small clear voice, pleased and a little sly, never sad, close and quiet, a slight Japanese accent, like a child actor in a serious film",
+   "says": "You are standing there. That does not count. Now I hide, and you do not look. Not even a little."
+  },
+  "mohei": {
+   "how": "A man of thirty-eight, thin nervous quick voice, always short of money, talks low because somebody could hear it, a slight Japanese accent, like an actor in a serious film",
+   "says": "Keep your voice down. It hears everything in this house. I pay you the other half when it is quiet."
+  },
+  "mohei-mother": {
+   "how": "A woman of seventy, small dry merry voice, slow, has made her peace with everything, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sit down a little. The tea is thin, but the house is good. I have never been alone here for one evening."
+  },
+  "seller": {
+   "how": "A stout merchant of fifty, round comfortable chesty voice, much too honest, pleased with himself, a slight Japanese accent, like an actor in a serious film",
+   "says": "Good coal, dry coal. I have never cheated anybody, ask whom you like. Ask me. I am an honest man."
+  },
+  "tanuki": {
+   "how": "A small round old rascal, husky nasal voice, offended and proud, breathing through the nose, comical but he does not know it, a slight Japanese accent, like an actor in a serious film",
+   "says": "A kettle. Of course it was a kettle. Nobody has ever knocked twice on me. It is a question of manners."
+  },
+  "sada": {
+   "how": "A cloth dyer of fifty-six, narrow upright woman, clear dry low female voice, sharp and curious, gossiping in the street, a slight Japanese accent, like an actor in a serious film",
+   "says": "He came home at noon again. I say nothing, I only stand here and see it. Somebody has to."
+  },
+  "gonta": {
+   "how": "An ox driver of forty-eight, broad slow deep male voice, rough from weather, good-natured, a slight Japanese accent, like an actor in a serious film",
+   "says": "My father always said, leave the ox in peace and he leaves you in peace. He was right about oxen."
+  },
+  "tome": {
+   "how": "An old fisherwoman of seventy, thin dry cracked female voice, tired, sees everything, a little mocking, a slight Japanese accent, like an actor in a serious film",
+   "says": "I am old, I sleep badly. So I hear who comes home in the morning, and with what on his feet."
+  },
+  "haru": {
+   "how": "A strong young fisherwoman of twenty-nine, full warm loud female voice, open, used to shouting over the sea, a slight Japanese accent, like an actor in a serious film",
+   "says": "The nets are mended and the boat is dry. What else do you want from a day? Come, take the other end."
+  },
+  "stander": {
+   "how": "A man of thirty who has stood still and silent for sixty years, soft hollow low male voice, slow, gentle, almost no breath in it, a slight Japanese accent, like an actor in a serious film",
+   "says": "I said I would go on ahead and wait. So I have waited. It was not hard. One only has to stand still."
+  },
+  "mei": {
+   "how": "A girl of five, small bright serious voice, pretends to be somebody important, sure of everything, a slight Japanese accent, like a child actor in a serious film",
+   "says": "I am cooking. It is only sand, but you have to eat it. Everybody has eaten it. The dog has eaten two."
   }
  }
 }

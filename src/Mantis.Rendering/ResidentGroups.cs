@@ -409,7 +409,7 @@ public sealed class ResidentGroups
             {
                 var batch = scene.Pack(page);
                 // The renderer asks for the winding of a page. Measure it here.
-                InstanceBlocks.Of(batch);
+                InstanceBlocks.Measure(batch);
                 return batch;
             }
             swap.Packs[i] = Threads ? Task.Run(Pack) : Task.FromResult(Pack());
