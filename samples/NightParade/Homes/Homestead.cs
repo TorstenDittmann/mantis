@@ -17,6 +17,9 @@ internal sealed class Homestead
     public Vector3 Room;
     /// <summary>How much of the day comes back from boards and walls, so that by day no wood in the room is black, and how high the floor lies.</summary>
     public float Daylit, Rise;
+    /// <summary>How much of the moon comes through the paper of the front by night, for rooms whose lamp is out.</summary>
+    public float Moonlit { get => _moon ?? Daylit; init => _moon = value; }
+    private readonly float? _moon;
     public (Vector3 At, Vector3 Light, float Range, bool Shadows)[] Lamps = [];
 
     /// <summary>For a room that lies above the ground: At is the middle of its floor.</summary>
@@ -89,6 +92,7 @@ internal sealed class Homestead
                 if (to.Y is > 0 and < 5) {
                     // By night they get used to the fire instead: whoever steps in from the dark sees the room, and not a white hearth.
                     if (home.Daylit > 0 && day > 0 && deep > 0) canvas.Lights.Add(LocalLight.Point(home.On(0, 1.55f + home.Rise, -home.Room.Z * .25f), new Vector3(1, .80f, .56f) * (home.Daylit * Glow(canvas) * day * Smooth(0, .5f, deep)), 8, false) with { Falloff = 1.1f });
+                    if (home.Moonlit > 0 && day < 1 && deep > -.8f) canvas.Lights.Add(LocalLight.Point(home.On(home.Room.X * .15f, 1.45f + home.Rise, home.Room.Z - 1.35f), new Vector3(.38f, .56f, 1) * (home.Moonlit * 5 * Glow(canvas) * (1 - day) * Smooth(-.8f, .2f, deep)), 9, false) with { Falloff = 1.1f });
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
                 if (deep > 0) Shades.Indoors = true;

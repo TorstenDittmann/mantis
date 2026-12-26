@@ -23,6 +23,8 @@ internal abstract class Foe(int bones)
     public virtual bool Hard(int part) => false;
     /// <summary>There is no blood in it: paper, wood, bones. What flies from a cut is drawn by the foe itself, see <see cref="Blade.Landed.Dry"/>.</summary>
     public virtual bool Dry => false;
+    /// <summary>The colour of the splash where a blade lands in it, see <see cref="Blade.Paint"/>: paint, brighter than what lies on the ground afterwards.</summary>
+    public virtual Vector3 Ink => new(.40f, .012f, .010f);
     /// <summary>What a blade cuts off it at this part, and what lies there afterwards. See <see cref="Blade.Tufts"/>.</summary>
     public virtual Blade.Coat Wears(int part) => Blade.Coat.None;
     /// <summary>Its feet pack the snow down. False for what floats or weighs nothing.</summary>
@@ -31,6 +33,8 @@ internal abstract class Foe(int bones)
     public virtual (Hounds.Mark Mark, float Weighs, float Stride)? Steps => null;
     /// <summary>It wants to fight. Dog, music and the blade's rest position follow this.</summary>
     public virtual bool Hostile => Here;
+    /// <summary>Where it waits for you, as long as it has not moved: an owl on a pine sees it and looks there, see <see cref="Hounds.Perch"/>. Null when nothing is to be feared, for the bird is never wrong.</summary>
+    public virtual Vector3? Lurks => null;
     public virtual Vector3 Head => Body[0].B;
     public virtual Vector3 Heart => Body[Math.Min(1, Body.Length - 1)].A;
     /// <summary>In how many ticks a blow that has begun is there, or -1 while none is on its way. Whoever has the half second (<see cref="Blade.HalfSecond"/>) knows it 30 ticks before.</summary>

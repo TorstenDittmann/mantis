@@ -127,6 +127,11 @@ public sealed partial class ProjectGame
         ("wary:hares:close@10", false, [20]),
         ("wary:boars:close@10", false, [20]),
         ("wary:frogs@19", false, [40]),
+        ("wary:owl:1@21", false, [20]),
+        ("wary:lookout:5@10", false, [20]),
+        ("wary:tanuki:4:close@21", false, [20]),
+        ("wary:fox:1:close@17", false, [20]),
+        ("wary:hare:1:close@21", false, [20]),
         ("snare:close@10", false, [20]), ("fort:court@10", false, [200]), ("well:hands@10", false, [40]), ("knots:join@10", false, [40]), ("bees:smoke@10", false, [40]), ("five:close@10", false, [40]), ("slats:close@10", false, [40]),
         ("child:close@15", false, [20]),
         ("grave:close@16", false, [20]), ("monkeys:rich:sits@11", false, [20, 620]),
@@ -187,7 +192,7 @@ public sealed partial class ProjectGame
 
     private bool _ahead;
     /// <summary>True while the graphics card gets its programs. Every picture has some rain then: a program that knows weather also draws a dry day, and not the other way round.</summary>
-    internal bool Wetted => _ahead && _looks; private static bool _looks;
+    internal bool Wetted => _ahead && _looks; private static bool _looks; internal static bool Looking => _looks;
     private ProjectGame Scout(string stage) { var scout = new ProjectGame { Staged = stage, _ahead = true, Output = Output }; scout.Reset(); while (scout.Tick < 32) scout.StepCommand(scout.Tick == 29 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); return scout; }
     // A browser has one thread and fetches the people while one plays (Later), so it would only wait longer here.
     private bool Rehearses => !OperatingSystem.IsBrowser() && !_ahead && Tick == 0 && Show.Stage == null;

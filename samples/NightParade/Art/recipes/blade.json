@@ -12,6 +12,7 @@
   "surfaces": {
     "blade_arm_look": {"source": "blade/arm.glsl", "parameters": {"stuff": [0]}},
     "blade_katana_look": {"source": "blade/katana.glsl", "parameters": {"stuff": [0]}},
-    "blade_paper": {"source": "blade/paper.glsl"}
+    "blade_paper": {"source": "blade/paper.glsl"},
+    "blade_rim": {"source": "blade/rim.glsl", "vertex": "blade/rim.vert.glsl", "lighting": "unlit"}
   }
 }

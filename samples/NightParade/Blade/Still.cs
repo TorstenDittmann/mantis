@@ -26,6 +26,7 @@ internal sealed class Stander : Foe
     public Stills Mood { get; private set; } public int Ticks { get; private set; } public ManPose Pose, Was; public int Turned { get; private set; } public int Struck_ { get; private set; }
     public void Go(Stills mood) => (Mood, Ticks, _hit) = (mood, 0, false);
     public override bool Here => Mood is Stills.Strikes or Stills.Goes or Stills.Shown; public override bool Hostile => false; public override bool Reachable => false; public override bool Dry => true; public override bool Treads => false;
+    public override Vector3? Lurks => Mood == Stills.Waits && _w.Fact("still.end") == "" ? Still.Spot : null;
     public override int Soon => Mood == Stills.Strikes && !_hit && Ticks <= Lands ? Lands - Ticks : -1;
     public override Vector3 Head => Body[0].A; public override Vector3 Heart => Body[1].A;
     /// <summary>How much of him is there to be seen, from 0 to 1.</summary>
@@ -106,8 +107,9 @@ internal static class Still
     public static Vector3 Spot => Ground.On(new(X, 0, Z));
     /// <summary>Where the small way to it leaves the road, and where he goes in the end: further along the road.</summary>
     private static readonly Vector3 From = new(-1114.5f, 0, 590.6f); public static readonly Vector3 Out = new(-1101, 0, 596);
+    internal static Vector3 Entry => From;
     /// <summary>Where no stem has come up. Asked while the grove is planted.</summary>
-    public static bool Clear(Vector3 p) => Far(p, new(X, 0, Z)) < Round || Ground.SegmentFar(p, From, new(X, 0, Z)) < .95f;
+    public static bool Clear(Vector3 p) => Far(p, new(X, 0, Z)) < Round || Ground.SegmentFar(p, From, new(X, 0, Z)) < .95f || Hounds.Wary.Shown(p);
     public static bool Within(Vector3 p) => Far(p, new(X, 0, Z)) < Round + .4f;
 
     private sealed class Now { public Stander? He; }
@@ -116,7 +118,7 @@ internal static class Still
     public static Stander? He(ProjectGame w) => Games.TryGetValue(w, out var n) ? n.He : null;
     public static void Tick(ProjectGame w)
     {
-        var n = Of(w); bool over = w.Fact("still.end") != ""; bool near = Far(w.Hunter.Feet, new(X, 0, Z)) < 24;
+        var n = Of(w); bool over = w.Fact("still.end") != ""; bool near = Far(w.Hunter.Feet, new(X, 0, Z)) < 50;
         if (n.He == null) { if (near && !over && w.Chapter == Chapter.Free) { n.He = new(w); w.Foes.Add(n.He); if (Stander.Met(w) >= 3) n.He.Stands(); } }
         else if (!near || over && n.He.Mood == Stills.Waits) { w.Foes.Remove(n.He); n.He = null; }
     }

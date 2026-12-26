@@ -15,6 +15,9 @@ internal sealed class Hares : Wary.Band
     internal enum Does { Lie, Sit, Run }
     public Does Now { get; private set; } private Vector3 _at, _was, _ahead, _aheadWas, _way; private int _since, _runs; private float _went, _wentWas, _pace, _up, _upWas; private Vector3 _what;
     public Hares(Wary.Ground_ home) : base(home) { _at = _was = home.Spot; _ahead = _aheadWas = Unit(Flat(home.Side) + Scale(Right(home.Side), 1.2f)); }
+    /// <summary>Only where snow lies it wears white.</summary>
+    public bool Brown => Isle.At(Home.Spot) != Region.Shut; /// <summary>By night it sits upright beside the road and eats.</summary>
+    public void Sits() { _told = true; To(Does.Sit); _up = _upWas = 1; }
     public override Vector3 Middle => _at;
     private void To(Does now) => (Now, _since) = (now, 0);
     public override void Tick(ProjectGame w, Wary all)
@@ -43,26 +46,26 @@ internal sealed class Hares : Wary.Band
 
     // ---- For the eye alone
 
-    private const int Lies = 0, Laid = 1, Raised = 2, Front = 3, Rear = 4, Hinds = 5, Fores = 6; private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[7];
+    private const int Lies = 0, Laid = 1, Raised = 2, Front = 3, Rear = 4, Hinds = 5, Fores = 6; private static readonly Task<Mesh>?[] Shapes = new Task<Mesh>?[14];
     public static void Ahead() { for (int i = 0; i < Shapes.Length; i++) Of(i); }
-    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i), later: true); }
+    private static Task<Mesh> Of(int i) { lock (Shapes) return Shapes[i] ??= Backstage.Run(() => Make(i % 7, i > 6 ? Stuff.Brown : Stuff.Fluff), later: true); }
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
     private static readonly Vector3 Neck = V(0, .175f, -.150f), Hip = V(0, .15f, .13f), Breast = V(0, .13f, -.12f);
-    private static Mesh Make(int i)
+    private static Mesh Make(int i, Stuff fur)
     {
-        var c = new Craft(); (Stuff, float, float) White(Vector3 p, Vector3 n) => (Stuff.Fluff, .6f + .3f * n.Y, 1);
+        var c = new Craft(); (Stuff, float, float) White(Vector3 p, Vector3 n) => (n.Y < -.35f ? Stuff.Fluff : fur, .6f + .3f * n.Y, 1);
         switch (i)
         {
-            case Lies: { var clay = new Clay().Egg(0, V(0, .100f, .060f), V(.082f, .092f, .135f), .05f).Egg(0, V(0, .092f, -.075f), V(.062f, .076f, .110f), .06f).Rod(0, V(0, .12f, -.10f), Neck, .056f, .042f, 1, .05f); foreach (float s in (float[])[-1, 1]) clay.Egg(0, V(s * .062f, .068f, .070f), V(.034f, .060f, .080f), .03f).Rod(0, V(s * .066f, .018f, .085f), V(s * .060f, .014f, -.045f), .017f, .013f, 1.2f, .01f).Rod(0, V(s * .034f, .045f, -.12f), V(s * .032f, .012f, -.170f), .018f, .013f, 1, .015f); clay.Egg(0, V(0, .100f, .195f), V(.026f, .030f, .028f), .01f); c.Carve(clay, .017f, White); Coat(c, clay, V(0, .09f, .02f), 420, .030f, 1); break; }
-            case Laid or Raised: { var clay = new Clay().Egg(0, V(0, .018f, -.040f), V(.033f, .037f, .050f), .02f).Rod(0, V(0, .014f, -.065f), V(0, .004f, -.102f), .026f, .019f, 1, .02f).Rod(0, V(0, 0, .02f), V(0, .01f, -.02f), .036f, .032f, 1, .02f); c.Carve(clay, .0085f, White); Coat(c, clay, V(0, .012f, -.035f), 150, .014f, .4f);
+            case Lies: { var clay = new Clay().Egg(0, V(0, .100f, .060f), V(.082f, .092f, .135f), .05f).Egg(0, V(0, .092f, -.075f), V(.062f, .076f, .110f), .06f).Rod(0, V(0, .12f, -.10f), Neck, .056f, .042f, 1, .05f); foreach (float s in (float[])[-1, 1]) clay.Egg(0, V(s * .062f, .068f, .070f), V(.034f, .060f, .080f), .03f).Rod(0, V(s * .066f, .018f, .085f), V(s * .060f, .014f, -.045f), .017f, .013f, 1.2f, .01f).Rod(0, V(s * .034f, .045f, -.12f), V(s * .032f, .012f, -.170f), .018f, .013f, 1, .015f); clay.Egg(0, V(0, .100f, .195f), V(.026f, .030f, .028f), .01f); c.Carve(clay, .017f, White); Coat(c, fur, clay, V(0, .09f, .02f), 420, .030f, 1); break; }
+            case Laid or Raised: { var clay = new Clay().Egg(0, V(0, .018f, -.040f), V(.033f, .037f, .050f), .02f).Rod(0, V(0, .014f, -.065f), V(0, .004f, -.102f), .026f, .019f, 1, .02f).Rod(0, V(0, 0, .02f), V(0, .01f, -.02f), .036f, .032f, 1, .02f); c.Carve(clay, .0085f, White); Coat(c, fur, clay, V(0, .012f, -.035f), 150, .014f, .4f);
                 foreach (float s in (float[])[-1, 1])
                 {
-                    var root = V(s * .014f, .046f, -.020f); var way = i == Laid ? V(s * .16f, .20f, 1) : V(s * .22f, 1, .10f); var up = i == Laid ? Vector3.UnitY : V(s * .35f, .1f, 1); way = Vector3.Normalize(way); c.Leaf(Stuff.Fluff, root, way, up, .0230f, .142f, -.8f, .8f); c.Leaf(Stuff.Feather, root + way * .104f, way, up, .0175f, .042f, -.8f, 0);
+                    var root = V(s * .014f, .046f, -.020f); var way = i == Laid ? V(s * .16f, .20f, 1) : V(s * .22f, 1, .10f); var up = i == Laid ? Vector3.UnitY : V(s * .35f, .1f, 1); way = Vector3.Normalize(way); c.Leaf(fur, root, way, up, .0230f, .142f, -.8f, .8f); c.Leaf(Stuff.Feather, root + way * .104f, way, up, .0175f, .042f, -.8f, 0);
                     c.Place = Matrix4x4.CreateTranslation(s * .0290f, .0240f, -.0560f); c.Carve(new Clay().Egg(0, default, V(.0055f, .0075f, .0075f), .001f), .0036f, (_, _) => (Stuff.Black, 1, 1)); c.Place = Matrix4x4.Identity; for (int k = 0; k < 3; k++) c.Stalk(Stuff.Down, V(s * .012f, .004f, -.108f), V(s * (.050f + .004f * k), .012f - .006f * k, -.100f + .006f * k), .0012f, .0004f, 3);
                 }
                 c.Carve(new Clay().Egg(0, V(0, .008f, -.1205f), V(.0050f, .0038f, .0030f), .001f), .0016f, (_, _) => (Stuff.Black, .4f, 1)); break; }
-            case Front: { var clay = new Clay().Egg(0, default, V(.056f, .066f, .115f), .05f).Rod(0, V(0, .02f, -.07f), V(0, .045f, -.13f), .048f, .038f, 1, .04f).Rod(0, V(0, .005f, .04f), V(0, .01f, .13f), .056f, .062f, 1, .05f); c.Carve(clay, .018f, White); Coat(c, clay, default, 200, .026f, 1); break; }
-            case Rear: { var clay = new Clay().Egg(0, V(0, 0, .01f), V(.074f, .080f, .115f), .05f).Rod(0, V(0, 0, -.12f), V(0, 0, 0), .058f, .066f, 1, .05f); c.Carve(clay, .018f, White); Coat(c, clay, V(0, 0, .01f), 220, .028f, 1); c.Carve(new Clay().Egg(0, V(0, .035f, .125f), V(.024f, .032f, .026f), .01f), .013f, White); break; }
+            case Front: { var clay = new Clay().Egg(0, default, V(.056f, .066f, .115f), .05f).Rod(0, V(0, .02f, -.07f), V(0, .045f, -.13f), .048f, .038f, 1, .04f).Rod(0, V(0, .005f, .04f), V(0, .01f, .13f), .056f, .062f, 1, .05f); c.Carve(clay, .018f, White); Coat(c, fur, clay, default, 200, .026f, 1); break; }
+            case Rear: { var clay = new Clay().Egg(0, V(0, 0, .01f), V(.074f, .080f, .115f), .05f).Rod(0, V(0, 0, -.12f), V(0, 0, 0), .058f, .066f, 1, .05f); c.Carve(clay, .018f, White); Coat(c, fur, clay, V(0, 0, .01f), 220, .028f, 1); c.Carve(new Clay().Egg(0, V(0, .035f, .125f), V(.024f, .032f, .026f), .01f), .013f, White); break; }
             // Legs as they are stretched back from the joint (0, 0, 0): they swing round it.
             case Hinds: foreach (float s in (float[])[-1, 1]) c.Carve(new Clay().Egg(0, V(s * .052f, -.03f, .0f), V(.032f, .068f, .055f), .03f).Rod(0, V(s * .056f, -.08f, .02f), V(s * .052f, -.125f, .055f), .024f, .016f, 1, .02f).Rod(0, V(s * .052f, -.125f, .055f), V(s * .050f, -.180f, -.060f), .0155f, .0140f, 1.15f, .012f), .012f, White); break;
             default: foreach (float s in (float[])[-1, 1]) c.Carve(new Clay().Rod(0, V(s * .036f, 0, 0), V(s * .034f, -.07f, .015f), .026f, .018f, 1, .02f).Rod(0, V(s * .034f, -.07f, .015f), V(s * .030f, -.165f, -.005f), .0145f, .0125f, 1, .012f), .012f, White); break;
@@ -70,9 +73,9 @@ internal sealed class Hares : Wary.Band
         return c.Done();
     }
     /// <summary>A few broad locks that lie to the back, thicker over the hips. The outline does the rest.</summary>
-    private static void Coat(Craft c, Clay clay, Vector3 middle, int many, float tall, float low)
+    private static void Coat(Craft c, Stuff fur, Clay clay, Vector3 middle, int many, float tall, float low)
     {
-        many /= 7; for (int i = 0; i < many; i++) { float y = 1 - 2 * (i + .5f) / many, r = MathF.Sqrt(1 - y * y), a = i * 2.39996f; var way = new Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r); if (way.Y < -.75f * low - .1f) continue; var p = middle + way * .4f; for (int k = 0; k < 24; k++) p -= way * clay.Distance(p) * .85f; c.Leaf(Stuff.Fluff, p - way * .003f, new Vector3(way.X * .40f + .3f * (Craft.Roll(i, 3) - .5f), way.Y * .40f - .1f + .3f * (Craft.Roll(i, 4) - .5f), 1), way, tall * .42f, tall * (1.3f + .8f * Craft.Roll(i, 1)), -.35f, .5f + .5f * Craft.Roll(i, 2)); }
+        many /= 7; for (int i = 0; i < many; i++) { float y = 1 - 2 * (i + .5f) / many, r = MathF.Sqrt(1 - y * y), a = i * 2.39996f; var way = new Vector3(MathF.Cos(a) * r, y, MathF.Sin(a) * r); if (way.Y < -.75f * low - .1f) continue; var p = middle + way * .4f; for (int k = 0; k < 24; k++) p -= way * clay.Distance(p) * .85f; c.Leaf(way.Y < -.4f ? Stuff.Fluff : fur, p - way * .003f, new Vector3(way.X * .40f + .3f * (Craft.Roll(i, 3) - .5f), way.Y * .40f - .1f + .3f * (Craft.Roll(i, 4) - .5f), 1), way, tall * .42f, tall * (1.3f + .8f * Craft.Roll(i, 1)), -.35f, .5f + .5f * Craft.Roll(i, 2)); }
     }
     private readonly List<Instance>[] _lists = [.. Enumerable.Range(0, 7).Select(_ => new List<Instance>())];
     public override void Draw(Canvas canvas)
@@ -94,7 +97,7 @@ internal sealed class Hares : Wary.Band
             var front = Matrix4x4.CreateRotationX(-.40f * fold + .08f) * Matrix4x4.CreateTranslation(0, .025f * fold, -.120f + .045f * fold) * whole; var rear = Matrix4x4.CreateRotationX(.75f * fold - .10f) * Matrix4x4.CreateTranslation(0, .030f * fold, .120f - .045f * fold) * whole;
             Put(Front, front); Put(Rear, rear); Put(Laid, Matrix4x4.CreateRotationX(.30f * fold - .05f) * Matrix4x4.CreateTranslation(0, .050f, -.135f) * front); Put(Hinds, Matrix4x4.CreateRotationX(1.05f - 2.15f * fold) * Matrix4x4.CreateTranslation(0, -.01f, .035f) * rear); Put(Fores, Matrix4x4.CreateRotationX(-1.15f + 2.0f * fold) * Matrix4x4.CreateTranslation(0, -.03f, -.055f) * front);
         }
-        for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of(i); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = "hare" + i, ShadowCascades = 1 }); }
+        for (int i = 0; i < 7; i++) if (_lists[i].Count > 0) { var made = Of(Brown ? i + 7 : i); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); if (made.IsCompleted) scene.Batches.Add(new(made.Result, [.. _lists[i]]) { Id = (Brown ? "hare-brown" : "hare") + i, ShadowCascades = 1 }); }
     }
     public static void Shows()
     {
