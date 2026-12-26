@@ -71,6 +71,12 @@ public sealed partial class ProjectGame
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
                 return Scene;
             }
+            // Inside the hill at the mill pond there is neither land nor sky.
+            if (!title && Yokai.UnderDam.Within(pose.Eye))
+            {
+                Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); SwimShape.Draw(_canvas, game); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene); return Scene;
+            }
             _land.Draw(_canvas, game); Weight.Of("land", Scene);
             Homestead.Draw(_canvas, game); Weight.Of("homes", Scene);
             Great.ApeBreath.Draw(_canvas, game);
