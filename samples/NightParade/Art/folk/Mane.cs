@@ -142,11 +142,25 @@ static class Mane
         // The persimmon cloth that she winds high round her neck, twice, with the end tucked in at the side. She says that she feels the cold there.
         Part Cloth()
         {
-            at.Clear(); normal.Clear(); paint.Clear(); ix.Clear(); Sheet(96, 40, (u, v) =>
+            at.Clear(); normal.Clear(); paint.Clear(); ix.Clear(); var flat = new List<Vector2>(); float mid = Head.Axis(-.13f);
+            void Lay(int a, int b, float wide, float tall, Vector2 from) { for (int j = 0; j <= b; j++) for (int i = 0; i <= a; i++) flat.Add(from + new Vector2(i / (float)a * wide, j / (float)b * tall)); }
+            // Three turns that lie over each other askew, each pulled into folds towards the knot.
+            const float At = .62f; Vector3 Turn(float u, float v)
             {
-                float a = Tau * u, y = Mix(-112, -176, v) + 7 * Sin(a + .6f) * (1 - v) - 6 * Cos(a) * v, fold = v * 3.1f + .34f * Sin(a + .7f) + .17f * Sin(a * 2 + 2) + .5f * (Cloud(new Vector3(Sin(a) * 1.6f, v * 1.5f, Cos(a) * 1.6f) + new Vector3(4), 2) - .5f), roll = Pow(.5f + .5f * Cos(Tau * fold), .55f), small = Sin(fold * Tau * 2.7f + a * 5) * Smooth(.2f, .8f, Cloud(new Vector3(Sin(a) * 3, v * 2, Cos(a) * 3), 2)), full = Pow(Max(0, 1 - Pow(Abs(2 * v - 1), 6)), .5f); float r = 44 + 13 * full + 9 * v * full + (5.2f * roll - 2.6f + .9f * small) * full; float z = Head.Axis(-.13f) * 1000 + 2;
-                return Head.Mm(Sin(a) * r * 1.04f, y, z + Cos(a) * r);
-            }, new(1, 0, 0)); int row = 0; uvs = [.. at.Select(_ => { int i = row % 97, j = row++ / 97; return new Vector2(i / 96f * .36f, j / 40f * .11f); })]; for (int i = 0; i < at.Count; i++) { var p = at[i]; var out_ = Vector3.Normalize(new Vector3(p.X, 0, p.Z - Head.Axis(-.13f))); paint[i] = new(Math.Clamp(.35f + .65f * (new Vector2(p.X, p.Z - Head.Axis(-.13f)).Length() * 1000 - 46) / 16, .25f, 1), 0, 0, 1); } return Made("scarf", bone);
+                float a = Tau * u, pull = Exp(-Pow(Abs(MathF.IEEERemainder(a - At, Tau)) / 1.1f, 2)), front = Max(0, Cos(a)), y = Mix(-114 - 9 * front, -178, v) + 7 * Sin(a + .6f) * (1 - v) - 6 * Cos(a) * v; y = Mix(y, -152, .42f * pull);
+                float fold = v * 3.1f + .42f * Sin(a + .7f) + .20f * Sin(a * 2 + 2) + .6f * (Cloud(new Vector3(Sin(a) * 1.6f, v * 1.5f, Cos(a) * 1.6f) + new Vector3(4), 2) - .5f), into = fold - Floor(fold), roll = Smooth(0, .16f, into) * (1 - .55f * into), pleat = Cloud(new Vector3(Sin(a) * 1.3f, v * 15 + 1.6f * Sin(a + 1), Cos(a) * 1.3f), 2) - .5f, full = Pow(Max(0, 1 - Pow(Abs(2 * v - 1), 5)), .5f), r = 43 + 11 * full + 10 * v * full + (11 * roll - 5 + (9 + 7 * pull) * pleat) * full;
+                return Head.Mm(Sin(a) * r * 1.04f, y, mid * 1000 + 2 + Cos(a) * r);
+            }
+            Sheet(144, 72, Turn, new(1, 0, 0)); Lay(144, 72, .36f, .11f, default); for (int i = 0; i < at.Count; i++)
+            {
+                var p = at[i]; float r = new Vector2(p.X, p.Z - mid).Length() * 1000, v = i / 145 / 72f, front = Clamp01((p.Z - mid) * 20); paint[i] = new(Math.Clamp((.22f + .78f * Smooth(50, 67, r)) * (1 - .55f * front * Smooth(.42f, .02f, v)), .12f, 1), 0, 0, 1); // the jaw throws its shade on the upper turn
+            }
+            // The knot at the side, and the two ends that hang from it.
+            var knot = Head.Mm(Sin(At) * 74, -154, mid * 1000 + 2 + Cos(At) * 74); var out_ = new Vector3(Sin(At), 0, Cos(At)); var along = new Vector3(Cos(At), 0, -Sin(At)); int before = at.Count;
+            Sheet(28, 20, (u, v) => { float a = Tau * u, b = PI * Math.Clamp(v, .001f, .999f); var d = new Vector3(Sin(b) * Cos(a), Cos(b), Sin(b) * Sin(a)); float r = 1 + .13f * Sin(d.Y * 9 + d.X * 5) * Sin(b); return knot + (along * (d.X * .0135f) + Vector3.UnitY * (d.Y * .0165f) + out_ * (d.Z * .0120f)) * r; }, new(.95f, 0, 0)); Lay(28, 20, .06f, .05f, new(.4f, 0));
+            foreach (var (s, long_) in ((float, float)[])[(-1, .082f), (1, .064f)]) { Sheet(20, 26, (u, v) => { float x = u * 2 - 1, w = .006f + .017f * Pow(v, .6f), wave = Sin(x * 5.2f + s + v * 2) * .0042f * Smooth(0, .4f, v); return knot + along * (s * (.006f + .017f * v) + x * w) + new Vector3(0, -.008f - long_ * v - .006f * v * x * s, 0) + out_ * (.004f + wave + .016f * v - .006f * v * v); }, new(.9f, 0, 0)); Lay(20, 26, .05f, .09f, new(.5f + .1f * s, 0)); }
+            for (int i = before; i < at.Count; i++) if (paint[i].X < .92f) paint[i] = paint[i] with { X = Mix(.35f, .95f, Smooth(-.006f, -.03f, at[i].Y - knot.Y)) }; // under the knot it is dark
+            uvs = [.. flat]; return Made("scarf", bone);
         }
         Part Made(string name, int bone) {
         var part = new Part(name, new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = uvs ?? new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part; }

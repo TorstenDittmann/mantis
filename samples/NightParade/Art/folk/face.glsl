@@ -1,6 +1,6 @@
 // A face of our own, see Skin.cs. The facts hold the slope along both ways of the picture, and the roughness. The vertex's red says how open a place is, green how
 // thickly hair grows there. The fourth number of the flesh says how many years the sun has had. The instance says what the hour has done to it: how dry it is (1 is
-// out of the rain), how much of the sweat is wiped off (1 is all of it), and what lies on it from the work, see Likeness.Trade: 1 is nothing, 2 soot, 3 flour, 4 the dust of the road, 5 freckles,
+// out of the rain), how much of the sweat is wiped off (1 is all of it), and what lies on it from the work, see Likeness.Trade: 1 is nothing, 2 soot, 3 flour, 4 the dust of the road, 5 freckles, 6 a mole that nobody else has,
 // and behind the point a number of its own.
 
 vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
@@ -77,7 +77,7 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(vec3(1.), vec3(.74, .60, .48), .8 * freckled * step(.45, freck.w) * smoothstep(.10 + .20 * freck.w, .05, freck.z + ragged * .6));
     // A mole that nobody else has.
     vec2 at = vec2((uv.x - .5) * 367., mm.y) - vec2(mix(-1., 1., step(.5, fract(own * 3.7))) * mix(15., 44., fract(own * 7.3)), mix(-14., -56., fract(own * 5.1)));
-    float mole = smoothstep(1.5, .8, length(at) + ragged * 2.) * step(.05, fract(own * 2.9));
+    float mole = smoothstep(1.5, .8, length(at) + ragged * 2.) * step(5.5, trade);
     color = mix(color, vec3(.095, .045, .028), .82 * mole);
 
     // The head below the hair is dark with roots.

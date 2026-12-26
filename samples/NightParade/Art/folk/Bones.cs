@@ -52,6 +52,7 @@ static class Bones
     }
 
     /// <summary>How much further back the holes lie in a small nose, so that they look down and never break through its front.</summary>
+    static float Out => .5f + .5f * Is.NoseWide;
     public static float Small => (Is.Tip - 1) * 9 + Min(0, Is.Bridge) * .5f;
     public static void Nose(Clay c)
     {
@@ -72,7 +73,7 @@ static class Bones
             // The wing sets itself off from tip and cheek.
             c.Press(Head.Line(1.0f, 2.4f, 0, Vector3.UnitY, [Head.Front(c, s * w * 7.6f, -31.5f + u), Head.Front(c, s * w * 12.6f, -33 + u), Head.Front(c, s * w * 16.6f, -38 + u), Head.Front(c, s * w * 16.8f, -44 + u)], .75f, 1.1f));
             c.Press(Head.Line(.6f, 1.5f, 0, Vector3.UnitX, [Head.Front(c, s * w * 6.2f, -33 + u + l * .5f), Head.Front(c, s * w * 7.8f, -37 + u + l * .3f), Head.Front(c, s * w * 7.4f, -41.5f + u)], .5f));
-            c.Cut(new Tube([M(s * w * 6.8f, -50.6f + u, 9 + Small, 1.4f), M(s * w * 6.6f, -47.2f + u, 7.8f + Small, 2.1f), M(s * w * 5.6f, -42.5f + u, 5.6f + Small, 1.9f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .78f), .0016f);
+            c.Cut(new Tube([M(s * Out * 6.7f, -50.4f + u, 8.2f + Small, 1.5f), M(s * Out * 6.5f, -47.6f + u, 7.0f + Small, 2.0f), M(s * Out * 5.6f, -44.5f + u, 5.0f + Small, 1.8f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .78f), .0016f);
         });
     }
 
@@ -118,7 +119,7 @@ static class Bones
         Push(c, new(26.5f * w, -67.2f + e, -1), new(8.5f, 9, 11), -1.1f); Push(c, new(33 * w, -69 + e, -5), new(9, 13, 12), .7f * Is.Bony);
         Push(c, new(0, -80, 8), new(17, 5.5f, 12), -1.5f);
         c.Cut(new Egg(new Vector3(0, -67, -17) / 1000, new Vector3(21, 13, 21) / 1000), .001f);
-        c.Cut(new Free(Head.Mm(0, -67, 0), .03f, p => { float x = Abs(p.X) * 1000, y = p.Y * 1000, z = p.Z * 1000; return Max(Abs(y - Head.Seam(x)) * .95f - (Gap + Is.Parted) * (1 - Pow(Min(1, x / (24 * w)), 5)) - .02f * Max(0, 4 - z), Max(x - 23.6f * w, -14 - z)) / 1000; }), .0016f);
+        c.Cut(new Free(Head.Mm(0, -67, 0), .03f, p => { float x = Abs(p.X) * 1000, y = p.Y * 1000, z = p.Z * 1000; return Max(Abs(y - Head.Seam(x)) * .95f - Gap * (1 - Pow(Min(1, x / (24 * w)), 5)) - .02f * Max(0, 4 - z), Max(x - 23.6f * w, -14 - z)) / 1000; }), .0016f);
     }
     /// <summary>Half of how far the clay lips stand apart, so that the net between them does not grow together. The finished ones are laid on each other, see Closed.</summary>
     public const float Gap = .36f;
@@ -126,6 +127,6 @@ static class Bones
     public static Vector3 Closed(Vector3 p)
     {
         if (Is.Bony <= 0) return default; var m = p * 1000; float x = Abs(m.X), w = Is.MouthWide; if (x > 24 * w || m.Z < -3) return default; float off = m.Y - Head.Seam(x), gap = Gap * (1 - Pow(Min(1, x / (24 * w)), 5)); if (Abs(off) > 3.2f) return default;
-        return new Vector3(0, -Math.Sign(off) * (gap - .03f) * Smooth(3.2f, .5f, Abs(off)), 0) / 1000;
+        return new Vector3(0, -Math.Sign(off) * (gap + .02f) * Smooth(3.2f, .5f, Abs(off)), 0) / 1000;
     }
 }
