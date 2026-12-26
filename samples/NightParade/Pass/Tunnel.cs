@@ -184,7 +184,7 @@ internal static class Tunnel
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         float far = Vector3.Distance(canvas.Eye, Middle); if (far > 230) return;
-        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Task.Run(() => { var made = Made.Value; while (made.All.Ahead() || made.Hole.Ahead() || made.Out.Ahead() || made.Back.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); if (!_coming.IsCompleted) return;
+        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(() => { var made = Made.Value; while (made.All.Ahead() || made.Hole.Ahead() || made.Out.Ahead() || made.Back.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); if (!_coming.IsCompleted) return;
         if (!canvas.Sees(Middle, 21, 230)) return; var here = Matrix4x4.CreateTranslation(Middle); var (all, hole, @out, back, snow) = Made.Value; all.Draw(canvas, here); canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "tunnel-snow", ShadowCascades = 0b0011, Layers = Shades.Fine });
         if (Blows(w) >= 3 && far < 40) hole.Draw(canvas, here); if (far < 45 && w.Fact("tunnel.free") is var free and not "") (free == "south" ? @out : back).Draw(canvas, here);
         if (far > 45) return; var flame = Middle + Vector3.Transform(new Vector3(.064f, .050f, 0), Saucer); float flicker = 1 + .06f * Sin(canvas.Time * 9.1f) + .05f * Sin(canvas.Time * 23.3f); canvas.Glow(Matrix4x4.CreateScale(.0055f, .015f * flicker, .0055f) * Matrix4x4.CreateTranslation(flame));
