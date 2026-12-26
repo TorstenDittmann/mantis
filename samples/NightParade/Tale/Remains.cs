@@ -105,23 +105,25 @@ internal static class Remains
     private static Vector3 Shell(float a, float down, float off = 0)
     {
         // From the neck over the shoulders and down: narrow, sloping, then wide over the arms that were folded in his lap, and out again on the ground.
-        float slope = Math.Clamp(down / .34f, 0, 1), low = Math.Clamp((down - .34f) / .62f, 0, 1), side = MathF.Sin(a), front = MathF.Cos(a), wide = float.Lerp(.075f, .232f, MathF.Pow(slope, .86f)) + .020f * MathF.Sin(low * 2.6f) + .085f * low * low * low + off, y = .90f - .215f * MathF.Pow(slope, 1.35f) - .685f * low - MathF.Max(0, down - .96f);
-        float lean = MathF.Max(0, y) * MathF.Max(0, y); return new(side * wide * 1.24f + .05f * lean, y - .075f * side * slope * MathF.Max(0, y), front * wide * .95f + .20f * lean);
+        float slope = Math.Clamp(down / .34f, 0, 1), low = Math.Clamp((down - .34f) / .62f, 0, 1), side = MathF.Sin(a), front = MathF.Cos(a), wide = float.Lerp(.050f, .268f, MathF.Pow(slope, 1.25f)) - .030f * MathF.Sin(MathF.Min(1, low * 1.1f) * MathF.PI) + .055f * low * low * low + off, y = .98f - .30f * MathF.Pow(slope, 1.25f) - .68f * low - MathF.Max(0, down - .96f);
+        float lean = MathF.Max(0, y) * MathF.Max(0, y); return new(side * wide * 1.24f + .11f * lean, y - .135f * side * slope * MathF.Max(0, y), front * wide * .95f + .27f * lean);
     }
     private static float Opens(float a) => MathF.Abs(MathF.IEEERemainder(a, MathF.Tau));
     private static readonly House Stiff = new("left-cape", (m, fine, _) =>
     {
         // The dark inside, so that one looks into it and not through it.
         m.Sheet(Looks.Smoked, (u, v) => Shell(.24f + u * (MathF.Tau - .48f), .02f + .92f * v, -.022f), 40, 12, Vector3.UnitY, (u, v) => new(v, u * 2), (_, _) => new(.10f, .085f, .06f, 1)); m.Sheet(Looks.Smoked, (u, v) => Shell(.24f + (1 - u) * (MathF.Tau - .48f), .02f + .92f * v, -.026f), 40, 12, Vector3.UnitY, (u, v) => new(v, u * 2), (_, _) => new(.05f, .04f, .03f, 1));
-        int k = 0; for (int layer = 0; layer < 6; layer++)
+        // Straw in broad locks, tier over tier as it was tied, each with a ridge and a torn point. Snow lies where it can lie, on the shoulders and on the back, and the ends stand in rime.
+        int k = 0; for (int layer = 5; layer >= 0; layer--)
         {
-            float from = .015f + .142f * layer; int many = 230 + 85 * layer;
+            float from = .015f + .142f * layer; int many = 17 + 4 * layer;
             for (int i = 0; i < many; i++, k++)
             {
-                float a = (i + Maker.Dice(k, 3140)) / many * MathF.Tau, gape = .20f + .10f * Maker.Dice(k, 3141); if (Opens(a) < gape) continue; float start = from + .05f * Maker.Dice(k, 3142), end = MathF.Min(.97f, start + .24f + .13f * Maker.Dice(k, 3143)), off = .004f + .007f * layer * .5f + .012f * Maker.Dice(k, 3144), slip = .10f * (Maker.Dice(k, 3145) - .5f), loose = .022f * MathF.Pow(Maker.Dice(k, 3146), 4);
-                Vector3 p = Shell(a, start, off), q = Shell(a + slip * .5f, (start + end) / 2, off + .006f), r = Shell(a + slip, end, off + .010f + loose); // Snow lies where it can lie, on the shoulders and on the back, and the ends stand in rime.
-                float white = Math.Clamp((.42f - start) * 2.0f, 0, 1) * (.35f + .65f * Maker.Dice(k, 3147)) * (.55f - .45f * MathF.Cos(a)), rime = end > .88f ? .65f : .12f; var straw = new Vector3(.62f, .52f, .36f) * (.55f + .75f * Maker.Dice(k, 3148));
-                fine.Stalk(Looks.Straw, p, q, .0036f, Vector3.Lerp(straw, new(2.6f, 2.9f, 3.3f), white * .8f)); fine.Stalk(Looks.Straw, q, r, .0034f, Vector3.Lerp(straw * .85f, new(2.2f, 2.5f, 2.9f), MathF.Max(white * .5f, rime * Maker.Dice(k, 3149))));
+                float a = (i + .5f * (layer % 2) + .35f * Maker.Dice(k, 3140)) / many * MathF.Tau; if (Opens(a) < .24f + .08f * Maker.Dice(k, 3141)) continue;
+                float start = from + .02f * Maker.Dice(k, 3142), long_ = MathF.Min(.99f - start, .25f + .10f * Maker.Dice(k, 3143)), half = MathF.Tau / many * (.62f + .25f * Maker.Dice(k, 3144)), slip = .14f * (Maker.Dice(k, 3145) - .5f), off = .008f + .004f * (5 - layer) + .006f * Maker.Dice(k, 3146), loose = .035f * MathF.Pow(Maker.Dice(k, 3147), 3);
+                float white = Math.Clamp((.30f - start) * 4f, 0, 1) * (Maker.Dice(k, 3148) < .45f - .3f * MathF.Cos(a) ? .85f : .12f); bool rime = start + long_ > .86f; var straw = new Vector3(.95f, .72f, .40f) * (.62f + .75f * Maker.Dice(k, 3149));
+                m.Sheet(Looks.Straw, (u, v) => { float x = (u - .5f) * 2; return Shell(a + slip * v + x * half * (.72f + .5f * v) * (1 - v * v * v * v), start + long_ * v * (1 - .16f * x * x), off + .014f * (1 - MathF.Abs(x)) + loose * v * v); }, 2, 4, Vector3.UnitY, (u, v) => new(v * .3f, u * .12f + k * .13f),
+                    (u, v) => new(Vector3.Lerp(straw * (.78f + .3f * (1 - v)), new(2.3f, 2.6f, 3.0f), v < .6f ? white : rime && v > .8f ? .6f : white * .3f), 1));
             }
         }
         // The cord that he tied under his chin is still tied.
@@ -142,10 +144,17 @@ internal static class Remains
         m.Sheet(new("ash", default) { Plain = new(new(.13f, .052f, .016f, 1), 0, .28f) }, (u, v) => new(.0378f * (1 - v) * MathF.Sin(u * MathF.Tau), .0608f + .0035f * MathF.Sin(v * MathF.PI / 2), .0378f * (1 - v) * MathF.Cos(u * MathF.Tau)), 28, 5, Vector3.UnitY, (u, v) => new(u, v), null, (u, v, n) => Unit(new Vector3(MathF.Sin(u * MathF.Tau), .55f, MathF.Cos(u * MathF.Tau))));
     }, .2f);
     /// <summary>On a peg, wet: the whole one, and the one whose rim stayed in the ice.</summary>
-    private static readonly House Peg = new("left-hung", (m, _, _) => Things.Cape(m), 1), Bare = new("left-hung-torn", (m, _, _) =>
+    private static readonly House Peg = new("left-hung", (m, _, _) => Hangs(m, 4, .34f), 1), Bare = new("left-hung-torn", (m, _, _) => Hangs(m, 2, .22f), 1);
+    internal static House[] Shown => [Stiff, Peg, Bare];
+    private static void Hangs(Maker m, int layers, float falls)
     {
-        for (int layer = 0; layer < 2; layer++) for (int i = 0; i < 300; i++) { float t = Maker.Dice(i + layer * 400, 3130), a = (t - .5f) * 2.1f, top = .92f - layer * .20f, wide = .16f + .10f * layer; var p = new Vector3(MathF.Sin(a) * wide, top + .03f * Maker.Dice(i, 3131), .05f + MathF.Cos(a) * .10f + .012f * (1 - layer)); float l = .12f + .30f * MathF.Pow(Maker.Dice(i + layer * 7, 3132), 1.6f); m.Stalk(Looks.Straw, p, p + new Vector3(MathF.Sin(a) * .11f + .05f * (Maker.Dice(i, 3133) - .5f), -l, .035f * Maker.Dice(i, 3134)), .0042f, new Vector3(1.05f, .95f, .72f) * (.55f + .6f * Maker.Dice(i, 3135))); }
-    }, 1);
+        for (int layer = layers - 1, k = 0; layer >= 0; layer--) for (int i = 0; i < 9 + 2 * layer; i++, k++)
+        {
+            float t = (i + .5f + .4f * (Maker.Dice(k, 3130) - .5f)) / (9 + 2 * layer), a = (t - .5f) * 2.2f, wide = .15f + .09f * layer, half = 2.1f / (9 + 2 * layer), long_ = falls * (.75f + .6f * Maker.Dice(k, 3132)), top = .94f - layer * .19f, o = .012f * (layers - layer); var tone = new Vector3(.60f, .47f, .27f) * (.55f + .7f * Maker.Dice(k, 3135));
+            m.Sheet(Looks.Straw, (u, v) => { float x = (u - .5f) * 2, b = a + x * half * (.7f + .5f * v) * (1 - v * v * v * v), w = wide + .10f * v; return new(MathF.Sin(b) * w, top - long_ * v * (1 - .16f * x * x), .05f + MathF.Cos(b) * .10f + o + .014f * (1 - MathF.Abs(x)) + .02f * v); }, 2, 4, Vector3.UnitZ, (u, v) => new(v * .3f, u * .12f + k * .13f), (_, v) => new(tone * (1.05f - .3f * v), 1));
+        }
+        m.Cord(Looks.Rope, .009f, new Vector3(-.15f, .93f, .09f), new Vector3(0, .98f, .12f), new Vector3(.15f, .93f, .09f)); m.Cord(Looks.Rope, .007f, new Vector3(-.03f, .97f, .11f), new Vector3(0, 1.08f, .02f), new Vector3(.03f, .97f, .11f));
+    }
     private static readonly House Full = new("left-bowl", (m, _, _) => { Things.Bowl(m, Looks.Clay, .085f, .062f); }, .3f), Water = new("left-bowl-water", (m, _, _) => m.Turned(new("ash", default) { Plain = new(new(.012f, .016f, .016f, 1), 0, .04f) }, default, [new(.080f, .0595f), new(.04f, .0600f), new(0, .0601f)], null, 26), .3f);
 
     /// <summary>For the loading: everything here is made beside the game while one is still on the road.</summary>
