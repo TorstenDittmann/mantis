@@ -1,5 +1,8 @@
 {
+  "make": { "city/stela.glb": "city/stela.cs" },
+  "scenes": { "city_stela": "city/stela.glb" },
   "surfaces": {
+    "city_stone": { "source": "city/stela.generated.glsl", "parameters": { "weave": [1.8, 1.8, 0, 0] }, "textures": { "relief": "2d", "picture": "color", "facts": "2d" } },
     "land_range": { "source": "city/range.glsl", "vertex": "city/range-lay.glsl", "parameters": { "cdhome": [0, 0, 0, 0], "cdspan": [2200, 0, 0, 0] }, "textures": { "cdcliff": "2d", "cdsnow": "2d" } },
     "land_wall": { "source": "city/wall.glsl", "parameters": { "cdhome": [0, 0, 0, 0] }, "textures": { "cdslab": "2d", "cdgrit": "2d", "cdsnow": "2d" } }
   },
