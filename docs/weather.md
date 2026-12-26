@@ -153,6 +153,7 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | `StreakWeight` | How heavy the streaks are in [0, 1]: more, longer and wider ones for a downpour. Default 0. |
 | `StreakDepth` | How much streaks change with their distance in [0, 1]: few short clear ones before the eye, many faint ones far away, in curtains that the wind drives by. Default 0. |
 | `FlakeVariety` | How much flakes differ in [0, 1]: many small and few large ones, soft ones before the eyes, eddies, and two further layers. Default 0. |
+| `Strokes` | How much rain and snow look painted in [0, 1]: broad strokes and dabs in groups, with open air between them. Default 0. |
 | `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
 | `Map` | [Shelter from the scene](#shelter-from-the-scene) itself. It adds to the boxes. |

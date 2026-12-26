@@ -47,7 +47,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
         [
             Amount("Music", Set.Music, v => Set.Music = v), Amount("Voices", Set.Voices, v => Set.Voices = v), Amount("Sounds", Set.Effects, v => Set.Effects = v), Switch("Subtitles", Set.Subtitles, v => Set.Subtitles = v), Amount("Brightness", Set.Bright, v => Set.Bright = v),
             Choice("Picture", Set.Detail, ["plain", "fine", "finest"], v => Set.Detail = v), Amount("Turning", Set.Turning / 2, v => Set.Turning = Math.Max(.1f, v * 2)), Switch("Up is down", Set.Upside, v => Set.Upside = v), Amount("Width of view", (Set.Field - .9f) / .5f, v => Set.Field = .9f + .5f * v), Amount("Unsteady view", Set.Shake, v => Set.Shake = v), Amount("Gamepad shakes", Set.Rumble, v => Set.Rumble = v),
-            Choice("The fight", Set.Hard, ["mild", "hard", "merciless"], v => Set.Hard = v), .. (Pick[])(OperatingSystem.IsBrowser() ? [] : [Switch("Whole screen", Set.Full, v => Set.Full = v)]), new("Back", Back),
+            Choice("Marks at the goal", Set.Marks, ["off", "when I ask", "on"], v => Set.Marks = v), Choice("The fight", Set.Hard, ["mild", "hard", "merciless"], v => Set.Hard = v), .. (Pick[])(OperatingSystem.IsBrowser() ? [] : [Switch("Whole screen", Set.Full, v => Set.Full = v)]), new("Back", Back),
         ]);
     }
     private void Changed() { journey.Keep(); Again(); }
@@ -56,7 +56,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     public static readonly (string Does, string Keys, string Pad)[] Keys =
     [
         ("Walk", "W A S D", "left stick"), ("Look", "mouse", "right stick"), ("Use, help, take", "F", "Y"), ("Run", "Shift", "left stick, press"), ("Jump, climb", "Space", "A"), ("Crouch, crawl", "C", "B"),
-        ("Fire, strike", "left button", "RT"), ("Aim", "right button", "LT"), ("Load", "R", "X"), ("Next weapon", "V", "up"), ("Torch", "X", "down"), ("This book", "Tab or Esc", "Start"),
+        ("Fire, strike", "left button", "RT"), ("Aim", "right button", "LT"), ("Load", "R", "X"), ("Next weapon", "V", "up"), ("Torch", "X", "down"), ("What was I doing?", "Q", "LB"), ("This book", "Tab or Esc", "Start"),
     ];
     private Side Buttons() => new(pages.Set("buttons", Table), null, [new("Back", Back)]);
     private static void Table(Sheet sheet)

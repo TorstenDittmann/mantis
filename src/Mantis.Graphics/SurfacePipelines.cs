@@ -39,7 +39,7 @@ public partial class GpuHost
         if ((passes & RenderPass.Transparent) != 0) SurfacePipeline(shader, SurfaceProgram.Transparent, mapped, state, cull);
         if (shader.Vertex != null && (passes & RenderPass.Shadow) != 0)
             SurfacePipeline(shader, SurfaceProgram.Shadow, mapped);
-        if (OwnPrepass(shader, state, cull) && (passes & RenderPass.Color) != 0 && state.WritesDepth(RenderPass.Color))
+        if (!shader.Discards && OwnPrepass(shader, state, cull) && (passes & RenderPass.Color) != 0 && state.WritesDepth(RenderPass.Color))
             SurfacePipeline(shader, SurfaceProgram.Prepass, mapped, state, cull);
         if (shader.Vertex != null && passes == RenderPass.Accumulate)
             SurfacePipeline(shader, SurfaceProgram.Accumulate, mapped);

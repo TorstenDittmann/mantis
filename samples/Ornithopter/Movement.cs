@@ -16,12 +16,16 @@ internal sealed partial class Workshop
 
         public Assembly(Scene scene, ModelScene model, int count)
         {
-            _surfaces = model.Primitives.Select(part =>
+            // Several materials can share a single node and its instance upload.
+            var transforms = new Dictionary<Matrix4x4, DynamicInstances>();
+            foreach (var part in model.Primitives)
             {
-                var copies = new DynamicInstances(count);
+                var local = model.Nodes[part.NodeIndex].World;
+                if (!transforms.TryGetValue(local, out var copies))
+                    transforms[local] = copies = new(count);
                 scene.Batches.Add(copies.Bind(part.Mesh));
-                return (copies, model.Nodes[part.NodeIndex].World);
-            }).ToArray();
+            }
+            _surfaces = [.. transforms.Select(pair => (pair.Value, pair.Key))];
         }
 
         public void Place(int index, Matrix4x4 placement)

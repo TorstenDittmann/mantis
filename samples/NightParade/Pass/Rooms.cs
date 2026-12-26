@@ -172,7 +172,7 @@ internal static class Rooms
     }
 
     private static readonly House Hangs = new("yunomori-room-lamp", (m, _, _) => Dress.Lantern(m, default, .16f, Looks.Lit, .36f), 1);
-    private static readonly PuffField Mist = new(90, new PuffStyle { Erosion = .45f, Translucency = .8f, Billows = 1.4f });
+    private static readonly PuffField Mist = new(90, new PuffStyle { Erosion = .45f, Translucency = .8f, Billows = 1.4f, Strokes = 1 });
     /// <summary>What moves in the rooms, and who is there.</summary>
     /// <summary>The map of what falls is too coarse for a wall of paper, and the wind would leave a line of snow at its foot. Whoever is inside sees a dry floor.</summary>
     public static WeatherShelter? Roof(Canvas canvas, Weather weather)

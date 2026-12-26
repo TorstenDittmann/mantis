@@ -2212,6 +2212,7 @@
       "sound_rope",
       "sound_rubble",
       "sound_say_call",
+      "sound_sledge_",
       "sound_splash",
       "sound_step_gravel",
       "sound_step_snow",
@@ -2225,8 +2226,7 @@
       "sound_axe_bites",
       "sound_bore",
       "sound_chug",
-      "sound_drill",
-      "sound_sledge_"
+      "sound_drill"
     ],
     "heard-dogs": [
       "sound_breath_ends",

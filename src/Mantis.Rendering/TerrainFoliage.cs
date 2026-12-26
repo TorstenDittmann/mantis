@@ -469,8 +469,8 @@ public sealed class TerrainFoliage : IDisposable
             {
                 var plan = Place(layer, box, fades, tile, heights, cell, stop.Token);
                 // The scene needs these bounds. It finds them ready then.
-                foreach (var (batch, _, _) in plan.Color) InstanceBlocks.Of(batch);
-                foreach (var batch in plan.Casters) InstanceBlocks.Of(batch);
+                foreach (var (batch, _, _) in plan.Color) InstanceBlocks.Measure(batch);
+                foreach (var batch in plan.Casters) InstanceBlocks.Measure(batch);
                 return plan;
             }, stop.Token) });
         }

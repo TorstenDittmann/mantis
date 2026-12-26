@@ -13,7 +13,7 @@ namespace MantisProject.Coast;
 /// It lies inside the hill, so while the eyes are in it <see cref="CavePicture"/> draws it instead of the land.
 /// Points: X to the side (south), Y up from the full sea, Z into the hill. Facts: "cave.been", "cave.cloths" and "cave.open" for what one has looked at, "cave.told" when Isa has spoken of it.
 /// </summary>
-internal sealed class Cave
+internal sealed partial class Cave
 {
     // ---------------------------------------------------------------- the shape
 
@@ -61,11 +61,11 @@ internal sealed class Cave
     /// <summary>After the water has moved the boat, the hands on the rope do.</summary>
     public void Tick(ProjectGame w, Mine boat, PlayerCommand input)
     {
-        (_pullWas, _beatWas, _downWas) = (_pull, _beat, _down); bool within = Within(boat.To(default)); Waiting(w); if (w.Fact("cave.way") != "") { w.Facts.Remove("cave.way"); Begin(w, boat, true); _began = Lies_; _down = _downWas = 1; } _down = Math.Clamp(_down + (Lies || within ? .02f : -.02f), 0, 1); if (!boat.Aboard && Lies) End(w); if (!Lies) return;
+        (_pullWas, _beatWas, _downWas) = (_pull, _beat, _down); bool within = Within(boat.To(default)); Waiting(w, boat); if (w.Fact("cave.way") != "") { w.Facts.Remove("cave.way"); Begin(w, boat, true); _began = Lies_; _down = _downWas = 1; } _down = Math.Clamp(_down + (Lies || within ? .02f : -.02f), 0, 1); if (!boat.Aboard && Lies) End(w); if (!Lies) return;
         var h = w.Hunter; h.Seated = true; h.Low = Mix(h.Low, .64f, .06f); _began++; float ready = Easing.Smooth(MathF.Min(1, _began / Lies_));
         if (_began < 70) h.Pitch += (.40f - h.Pitch) * .05f;
         _pull = Mix(_pull, _began > Lies_ * .7f ? Math.Clamp((float)input.MoveY, -1, 1) : 0, .10f); if (MathF.Abs(_pull) < .01f) _pull = 0; float a = _beat * MathF.PI, hard = MathF.Sin(a); hard *= hard;
-        _beat += .023f * _pull; int half = (int)MathF.Floor(_beat); if (half != _half) { _half = half; w.Cue("rope", w.Hunter.Eyes + new Vector3(0, .4f, 0), .35f); if (half % 3 == 0) w.Cue("wade", boat.To(new(half % 2 == 0 ? .8f : -.8f, 0, 1)), .12f); }
+        _beat += .023f * _pull; int half = (int)MathF.Floor(_beat); if (half != _half) { _half = half; w.Cue("rope-wet", w.Hunter.Eyes + new Vector3(0, .4f, 0), .28f); if (half % 3 == 0) w.Cue("wade", boat.To(new(half % 2 == 0 ? .8f : -.8f, 0, 1)), .12f); }
         _s += (_in ? 1 : -1) * .020f * _pull * (.35f + 1.3f * hard); var (at, heads) = Way(_s, _in); at.Y = boat.To(default).Y; float turn = (float)Math.IEEERemainder(heads - _fromHeads, 2 * Math.PI);
         boat.Put(Mix(_from with { Y = at.Y }, at, ready), _fromHeads + turn * ready, ready);
         if (_s > Behind && _in || _s < Before && !_in) End(w); else if (_s < Before - .3f || _s > Behind + .3f) { _in = !_in; End(w); }
@@ -87,7 +87,7 @@ internal sealed class Cave
     {
         if (w.Chapter != Chapter.Free) yield break;
         if (w.Fact("cave.open") != "" && w.Fact("cave.told") == "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 5) yield return new("cave.isa", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa about the eighth cloth", g => { g.Facts["cave.told"] = "1"; g.Friends++; g.Speak("“Eight of us dived there,” says Isa. “The sea sends up one who has your own face, and holds out a shell to you. The star tells you which of the two you are.” She looks for her thimble. “Mine lacks a stitch. When I sew it, I am done with waiting for them.”", 760); }) { Reach = 3 };
-        var boat = Mine.Of(w); if (!boat.Aboard || boat.Busy(w)) yield break; var n = Of(w); if (n.Lies || n._waits > 0) yield break; var q = In(boat.To(default)); bool low = Passes(w.Hour);
+        foreach (var shows in Shells(w)) yield return shows; var boat = Mine.Of(w); if (!boat.Aboard || boat.Busy(w)) yield break; var n = Of(w); foreach (var answer in Answers(w, n, boat)) yield return answer; if (n.Lies || n._waits > 0) yield break; var q = In(boat.To(default)); bool low = Passes(w.Hour);
         if (q.Z is > -13 and < 0 && MathF.Abs(q.X) < 7)
         {
             if (low) yield return new("cave.in", On(0, Rope, -.6f), "Lay the mast down and lie back", g => Of(g).Begin(g, Mine.Of(g), true)) { Reach = 14 };
@@ -96,25 +96,25 @@ internal sealed class Cave
         if (!Within(boat.To(default))) yield break;
         if (Off(q) < 6.5f) yield return low ? new("cave.out", On(Middle(18), Rope, 17.5f), "Lie back and pull yourself out", g => Of(g).Begin(g, Mine.Of(g), false)) { Reach = 14 } : new("cave.wait", On(Middle(18), .1f, 17.5f), "Wait until the sea falls", g => Of(g)._waits = 1) { Reach = 14 };
         yield return new("cave.cloths", On(Shelf.X - .9f, Shelf.Y + 1.1f, Shelf.Z), "Look at the seven cloths", g => { g.Facts["cave.cloths"] = "1"; g.Speak("Seven cloths for the hair. On each a star, sewn in one line that comes back to where it began. Below each lies what its woman dived with.", 560); }) { Reach = 9 };
-        yield return new("cave.open", On(Shelf.X + 1.75f, Shelf.Y + 1.2f, Shelf.Z), "Look at the eighth cloth", g => { g.Facts["cave.open"] = "1"; g.Speak("Nothing lies below the eighth. Its star lacks one stitch, and the needle still hangs from the thread.", 480); }) { Reach = 9 };
+        foreach (var stitch in Stitches(w)) yield return stitch; if (w.Fact("cave.whole") == "" && w.Fact("cave.shell") != "star") yield return new("cave.open", On(Shelf.X + 1.75f, Shelf.Y + 1.2f, Shelf.Z), "Look at the eighth cloth", g => { g.Facts["cave.open"] = "1"; g.Speak("Nothing lies below the eighth. Its star lacks one stitch, and the needle still hangs from the thread.", 480); }) { Reach = 9 };
     }
     /// <summary>One lies down in the boat until the sea has fallen again.</summary>
     private int _waits; private const int Closes = 100, Dark = 80, Opens = 110;
-    private void Waiting(ProjectGame w)
+    private void Waiting(ProjectGame w, Mine boat)
     {
-        if (_waits == 0) return; var h = w.Hunter; h.Seated = true; h.Low = Mix(h.Low, .64f, .06f); if (++_waits == Closes + Dark / 2) w.Hour = w.Hour is > 9 and < 17 ? 14.7f : 6.9f; if (_waits is Closes + 10 or Closes + 50) w.Cue("wade", h.Eyes, .3f);
-        if (_waits < Closes + Dark + Opens) return; _waits = 0; h.Seated = false; h.Low = 1.02f;
+        if (_waits == 0) return; if (_comes > 0) { Visit(w, boat); return; } var h = w.Hunter; h.Seated = true; h.Low = Mix(h.Low, .64f, .06f); if (++_waits == Closes + 10 && Comes(w, boat)) return; if (_waits == Closes + Dark / 2) w.Hour = w.Hour is > 9 and < 17 ? 14.7f : 6.9f; if (_waits is Closes + 10 or Closes + 50) w.Cue("wade", h.Eyes, .3f);
+        if (_waits < Closes + Dark + Opens) return; _waits = 0; h.Seated = false; h.Low = 1.02f; Wakes(w);
     }
     /// <summary>How far the eyes are closed: while one waits, and for a moment where the edge of the stone goes over the face.</summary>
     public static float Lid(ProjectGame w, float blend)
     {
-        if (!Games.TryGetValue(w, out var n)) return 0; float waits = 0; if (n._waits > 0) { float t = n._waits - 1 + blend; waits = Easing.Smooth(Math.Clamp(t < Closes ? (t - 30) / (Closes - 30) : t < Closes + Dark ? 1 : 1 - (t - Closes - Dark) / 70, 0, 1)); }
+        if (!Games.TryGetValue(w, out var n)) return 0; float waits = 0; if (n._comes > 0) return n.Shut(blend); if (n._waits > 0) { float t = n._waits - 1 + blend; waits = Easing.Smooth(Math.Clamp(t < Closes ? (t - 30) / (Closes - 30) : t < Closes + Dark ? 1 : 1 - (t - Closes - Dark) / 70, 0, 1)); }
         if (!n.Lies) return waits; float z = In(w.Hunter.Eyes).Z; return MathF.Max(waits, Easing.Smooth(1 - MathF.Abs(z - 1.2f) / 1.1f));
     }
 
-    /// <summary>cave:mouth before the hole at low water, cave:way on the rope, cave:hall in the light, and cave:shut in the hall when the sea is high.</summary>
+    /// <summary>cave:mouth before the hole at low water, cave:way on the rope, cave:hall in the light, cave:shut in the hall when the sea is high, and cave:twin (or cave:noon) when something comes up.</summary>
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        Mine.Stage(w, ["row", "out"]); float z = words[1] == "mouth" ? -9 : words[1] == "way" ? 5 : 24; w.Hour = words[1] == "shut" ? 21 : 9; var at = On(Middle(z), 0, z); w.Facts["boat.at"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{at.X} {at.Z} {-Math.PI / 2:0.000}"); w.Facts["boat.shown"] = "out"; if (words[1] == "way") w.Facts["cave.way"] = "1"; return (at, Math.PI / 2);
+        Mine.Stage(w, ["row", "out"]); float z = words[1] == "mouth" ? -9 : words[1] == "way" ? 5 : 24; w.Hour = words[1] is "shut" or "twin" ? 21 : words[1] == "noon" ? 12 : 9; if (words[1] is "twin" or "noon") { w.Facts["cave.cloths"] = w.Facts["cave.open"] = "1"; Of(w)._waits = Closes; if (words.Length > 2) Of(w)._says = words[2]; } var at = On(Middle(z), 0, z); w.Facts["boat.at"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{at.X} {at.Z} {-Math.PI / 2:0.000}"); w.Facts["boat.shown"] = "out"; if (words[1] == "way") w.Facts["cave.way"] = "1"; return (at, Math.PI / 2);
     }
 }

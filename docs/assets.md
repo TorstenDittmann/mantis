@@ -115,6 +115,8 @@ assets.Unload("town");                           // between levels
 assets.FetchAhead("harbor");                     // the level after this one
 ```
 
+When two systems need the same group, give each a separate `using var lease = assets.AcquireGroup("town", token);` and await `lease.Task` or poll progress. Keep the lease for the entire time the group is in use. Cancelling one lease leaves other leases intact. Disposing the last one releases the group. A manual `LoadGroup` also pins it until `Unload` and a manual `AssetLoad.Cancel` still stops that shared load. Use leases for all owners that need independent cancellation.
+
 `FetchAhead` tells a browser which group is next. The page downloads its files into the browser's cache while nothing else loads, sharper texture levels included, so the later `LoadGroup` hardly waits for the network. Nothing is decoded or kept in memory. On a desktop it does nothing.
 
 `AssetLoad` reports `Progress` from 0 to 1 by bytes, `Task` completes with the group's `Assets`, and `Cancel()` or a cancelled token stops it. A failed or cancelled load is forgotten, so a later `LoadGroup` starts again. A group's lookups fall back to the core assets, so its prefabs can use core meshes and materials. Sprites follow the atlas and materials always stay in the core group. `Unload` drops the group. Its meshes, textures and GPU buffers are freed once the game stops drawing and holding them. `LoadedGroups` lists the groups that are ready.

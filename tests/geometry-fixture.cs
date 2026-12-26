@@ -180,6 +180,26 @@ internal static partial class Program
         device.UploadCacheLimit = 0;
         Cached(0, 0, 0, 0);
 
+        // Two views share a large mutable draw. Update one scattered percent including both visible ends.
+        var hidden = new Instance(Matrix4x4.CreateTranslation(10, 0, 0), Vector4.One);
+        var crowd = new DynamicInstances(Enumerable.Repeat(hidden, 10_000).ToArray());
+        var marker = Pose(0, Vector4.One);
+        void Mark(int index, float x, Vector4 color) => crowd[index] = new(Matrix4x4.CreateTranslation(x, 0, 0), color);
+        Mark(0, -.5f, new(1, 0, 0, 1));
+        Mark(9900, .5f, new(0, 1, 0, 1));
+        scene.Batches.Add(crowd.Bind(marker));
+        Cached(3, 0, 0, 800_156, red, green);
+        if (device.InstanceUploadBytes != 800_000) throw new Exception("Expected a full new instance buffer.");
+        for (int i = 100; i < 9900; i += 100) Mark(i, 11, Vector4.One);
+        Mark(0, .5f, new(0, 0, 1, 1));
+        Mark(9900, -.5f, new(0, 1, 0, 1));
+        Cached(3, 0, 0, 8000, green, blue);
+        if (device.InstanceUploadBytes != 8000) throw new Exception("Expected one percent to change.");
+        scene.ViewProjection = Matrix4x4.CreateScale(-1, -1, 1);
+        Cached(3, 0, 0, 0, blue, green);
+        for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
+        Cached(3, 0, 0, 800_000, blue, green);
+
         // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
         static async Task Collect()
         {

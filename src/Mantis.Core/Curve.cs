@@ -286,15 +286,40 @@ public sealed class Curve
     public float Nearest(Vector3 point)
     {
         var p = Read(point, nameof(point));
-        double best = double.PositiveInfinity, at = 0;
-        for (int i = 0; i + 1 < _distance.Length; i++)
+        // Any knot gives an upper bound. Start with the nearest one so a query near the end of
+        // a long track can skip distant pieces even while visiting them in order for ties.
+        double bound = double.PositiveInfinity;
+        if (_pieces.Length > 1)
         {
-            var (from, s) = Entry(i);
-            var a = from.At(s);
-            var chord = from.At(s + 1.0 / Slices) - a;
-            double size = Double3.Dot(chord, chord), t = size > 0 ? Math.Clamp(Double3.Dot(p - a, chord) / size, 0, 1) : 0;
-            double gap = (a + chord * t - p).Length;
-            if (gap < best) (best, at) = (gap, _distance[i] + t * (_distance[i + 1] - _distance[i]));
+            bound = (p - _pieces[^1].D).Length;
+            foreach (ref readonly var piece in _pieces.AsSpan())
+                bound = Math.Min(bound, (p - piece.A).Length);
+        }
+        double best = double.PositiveInfinity, at = 0;
+        for (int k = 0; k < _pieces.Length; k++)
+        {
+            ref readonly var piece = ref _pieces[k];
+            var a = piece.A;
+            if (_pieces.Length > 1)
+            {
+                // Every chord of a Bezier lies inside any sphere containing its four controls.
+                // Leave a little room for rounding at large world coordinates.
+                double radius = Math.Max((piece.B - a).Length, Math.Max((piece.C - a).Length, (piece.D - a).Length));
+                if ((p - a).Length > Math.Min(bound, best) + radius + (a.Length + radius) * 1e-12) continue;
+            }
+            for (int j = 0; j < Slices; j++)
+            {
+                var b = piece.At((j + 1.0) / Slices);
+                var chord = b - a;
+                double size = Double3.Dot(chord, chord), t = size > 0 ? Math.Clamp(Double3.Dot(p - a, chord) / size, 0, 1) : 0;
+                double gap = (a + chord * t - p).Length;
+                if (gap < best)
+                {
+                    int i = k * Slices + j;
+                    (best, at) = (gap, _distance[i] + t * (_distance[i + 1] - _distance[i]));
+                }
+                a = b;
+            }
         }
         // Walk to where the way to the point is square to the curve.
         for (int i = 0; i < 4; i++)

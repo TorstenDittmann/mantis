@@ -15,8 +15,10 @@ internal sealed partial class Workshop
         work.Grid(Velvet, 56, 34, (u, v) =>
         {
             var offset = (u - .5f) * 32 * X + (v - .5f) * 28 * Y;
-            float glow = Exp(-.135f * offset.LengthSquared());
-            return new(center + offset, Z, Vector4.Lerp(Dye(0x060b17), Dye(0x153455), glow), default);
+            // A soft pool above the movement picks out the brass rim and tapers into ink.
+            float glow = Exp(-.095f * offset.X * offset.X - .17f * Pow(offset.Y - .72f, 2));
+            var velvet = Vector4.Lerp(Dye(0x04091c), Dye(0x15517b), glow);
+            return new(center + offset, Z, velvet, default);
         });
         var face = center + Z * .064f;
         work.Tube(Steel, face, new(0, .49f, .02f), .177f, Blue);

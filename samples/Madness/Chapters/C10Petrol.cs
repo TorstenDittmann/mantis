@@ -39,7 +39,7 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
     private static IEnumerable<Func<bool>> Room(World w)
     {
         w.Speak(Lines10.Camp); foreach (var (name, at, text) in (ReadOnlySpan<(string, Vector3, string)>)[("cans", CubeCamp.Tins + new Vector3(0, .25f, 0), "Pick up the tin"), ("fire", CubeCamp.Burnt + new Vector3(0, .2f, 0), "Look at the burnt patch")]) w.Level.Add(new(name, at, text) { Hold = .8f });
-        foreach (string name in (string[])["cans", "fire", "paper-way"]) { w.Aim("Look at what lies in the room", handle: name); yield return w.Done(name); } w.Rest(); yield return w.After(1); yield return w.Hush();
+        foreach (string name in (string[])["cans", "fire", "paper-way"]) { w.Aim("Look at what lies in the room", handle: name); w.Mark(x => ((string[])["cans", "fire", "paper-way"]).Select(x.Level.Handle).OfType<Handle>().Where(h => !h.Used).Select(h => h.At)); yield return w.Done(name); } w.Rest(); yield return w.After(1); yield return w.Hush();
         int full = w.Facts.Contains("petrol.fled") ? 2 : 4; for (int i = 0; i < full; i++) { string name = $"bottle-{i}"; w.Level.Add(new(name, CubeCamp.Can + new Vector3(.5f, .35f, -.35f), "Fill a bottle with petrol", x => x.Arms.Give(Weapon.Bottle, 1)) { Hold = 1.3f, Grip = "take" }); w.Aim(i == 0 ? "Fill the bottles from the can" : $"Fill the bottles from the can. {(full - i == 1 ? "One" : full - i == 2 ? "Two" : "Three")} more", handle: name); yield return w.Done(name); }
         w.Play("wrong", .7f); w.Speak(Lines10.Tower); w.Blow(w.Coming with { Deep = .62f, SunHeight = 5 }, 6); w.Aim("Go on to the round tower", new(-26, 0, -78), way: [new(-26, 0, -42), new(-26, 0, -46)]); yield return w.Near(new(-26, 0, -78), 2);
     }
@@ -65,14 +65,14 @@ internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the cit
         // They come over the rim with the last light behind them and glide down to the ramp, one after the other.
         var me = Me(w); w.Play("dread", .8f); w.Say("pipe", Glide(0, 0), Vector3.UnitY, 1, "keeper-0"); yield return w.After(.9f); w.Aim("Something is coming over the wall. Get ready", handle: "more-0"); for (int i = 0; i < 2; i++) { var it = (OldOne)w.Bring(new OldOne($"keeper-{i}", Glide(i, 0), 3)); it.Act("fly"); me._keepers.Add(new(it) { Air = 1 - i * 50 }); }
         yield return () => me._keepers[0].Air == Flight; w.Speak(Lines10.Ramp); w.Play("fight", .7f); yield return () => me._keepers.All(k => k.Air >= Flight);
-        w.Aim("Get ready, or stop them on the ramp with fire", handle: "more-1"); yield return () => me._keepers.Any(k => !k.It.Fight.Sent || k.Hop > 0); w.Play("fight", 1); w.Aim("Fight them off");
+        w.Aim("Get ready, or stop them on the ramp with fire", handle: "more-1"); yield return () => me._keepers.Any(k => !k.It.Fight.Sent || k.Hop > 0); w.Play("fight", 1); w.Aim("Fight them off"); w.MarkFoes();
         // The first one that falls changes the other. It stands over the sledge and does nothing.
         yield return () => me._keepers.Any(k => !k.Up); if (me._keepers.FirstOrDefault(k => k.Up) is { } last)
         {
             // Nobody shoots at it now but the player.
-            me._mourns = last; w.Play("grief", .5f); w.Rest(); last.Life = last.It.Life; last.It.Foe = false; var way = Way(last.It.Feet.Y - Tower.Y > 1.2f ? RoundTower.From + (last.It.Feet.Y - Tower.Y) / RoundTower.High * RoundTower.Turns : 0); way[^1] = RoundTower.Stand(2) + new Vector3(.9f, 0, .85f); last.It.Go(2.4f, [.. way]); w.Aim("Let it go, or end it");
+            me._mourns = last; w.Play("grief", .5f); w.Rest(); last.Life = last.It.Life; last.It.Foe = false; var way = Way(last.It.Feet.Y - Tower.Y > 1.2f ? RoundTower.From + (last.It.Feet.Y - Tower.Y) / RoundTower.High * RoundTower.Turns : 0); way[^1] = RoundTower.Stand(2) + new Vector3(.9f, 0, .85f); last.It.Go(2.4f, [.. way]); w.Aim("Let it go, or end it"); w.Mark(_ => [last.It.Head + new Vector3(0, .4f, 0)]);
             yield return () => last.It.Dead || last.It.Life < last.Life - .01f || w.Facts.Contains("petrol.spared"); me._mourns = null;
-            if (!last.It.Dead && !w.Facts.Contains("petrol.spared")) { last.It.Stop(); last.It.Attack(last.It.Life); w.Play("fight", 1); w.Aim("Fight it off"); yield return w.Won(); }
+            if (!last.It.Dead && !w.Facts.Contains("petrol.spared")) { last.It.Stop(); last.It.Attack(last.It.Life); w.Play("fight", 1); w.Aim("Fight it off"); w.MarkFoes(); yield return w.Won(); }
         }
         friend?.Follow(() => w.Hero.Feet, 2.4f); w.Rest(); w.Play("grief", .6f); if (me._keepers.All(k => k.It.Dead)) w.Speak(Lines10.Down); yield return w.After(3); yield return w.Hush();
     }

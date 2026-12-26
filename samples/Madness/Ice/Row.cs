@@ -74,7 +74,7 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
     public override PlayerCommand Guide(World world)
     {
         var to = Course ?? South.Ahead(boat.At, 7); var (pull, steer, ship) = boat.Pilot(to); var look = Reach is { } h && h.Open(world) ? h.At : boat.Out(new(0, 1.4f, -12)); PlayerButtons press = 0, hold = 0;
-        foreach (var being in world.Beings) if (being is Orca { Biting: true } orca) { look = orca.Head; if (world.Tick % 30 == 0) press = PlayerButtons.Interact; }
+        foreach (var being in world.Beings) if (being is Orca { Biting: true } orca) { look = orca.Head; if (orca.Age > 50 && world.Tick % 30 == 0) press = PlayerButtons.Interact; }
         if (Reach is { } reach && reach.Open(world)) { float far = Length(reach.At - world.Hero.Eye); if (far < reach.Reach) { hold |= PlayerButtons.Interact; pull = 0; } else if (Course != null && Length(boat.At - reach.At) < 7) pull *= boat.Speed > 1 ? -.6f : .45f; }
         else if (MathF.Abs(boat.Speed) < .15f && world.Tick % 160 > 100) pull = -1;
         if (ship) hold |= PlayerButtons.Jump; if (world.Goal?.Text.Contains("hard", StringComparison.OrdinalIgnoreCase) == true && boat.Wind > .1f) hold |= PlayerButtons.Sprint; return Walk.Toward(world, look) with { MoveY = Math.Round(pull, 3), MoveX = Math.Round(steer, 3), Held = hold, Pressed = press };

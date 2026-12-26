@@ -132,7 +132,11 @@ internal sealed class Night
         {
             if (!fighter.Alive || left == 0 || fighter == world.Hero && world.Staged == null) continue; var feet = fighter.PlacementAt(sight.Blend).Translation; float near = 1 - Skies.Smooth(12, 17, Vector3.Distance(feet, sight.Eye)), tall = fighter.Kind.Scale; if (near <= 0) continue; left--;
             var back = feet - sight.Eye; back.Y = 0; back = back.LengthSquared() > .01f ? Vector3.Normalize(back) : Vector3.UnitZ; var from = feet + back * (1.35f * tall) + new Vector3(0, 3.1f * tall, 0);
-            var way = Vector3.Normalize(feet + new Vector3(0, 1.25f * tall, 0) - from); bool lord = Shade.Leads(fighter); sight.Lights.Add(LocalLight.Spot(from, light * (near * tall * tall * (lord ? 1.7f : 1)), 3.3f * tall, way, .5f, .9f) with { Layers = Fighters, Scatter = 0 });
+            // A broken guard exposes the warm lining of the armour. Let it catch the light
+            // for the same interval as the brass mark, even on a foe without a lock.
+            float open = fighter.Open ? 1 - Skies.Smooth(0, fighter.Kind.BrokenFor, fighter.Since - 1 + sight.Blend) : 0;
+            var rim = light * Vector3.Lerp(Vector3.One, new(2.2f, 1.3f, .68f), open);
+            var way = Vector3.Normalize(feet + new Vector3(0, 1.25f * tall, 0) - from); bool lord = Shade.Leads(fighter); sight.Lights.Add(LocalLight.Spot(from, rim * (near * tall * tall * (lord ? 1.7f : 1)), 3.3f * tall, way, .5f, .9f) with { Layers = Fighters, Scatter = 0 });
             if (!lord) continue;
             // The lord wears black, so the candles find his feathers and his gold from the other side.
             var side = Vector3.Cross(Vector3.UnitY, back); from = feet + back * 1.0f - side * 1.5f + new Vector3(0, .75f * tall, 0); way = Vector3.Normalize(feet + new Vector3(0, 1.75f * tall, 0) - from);

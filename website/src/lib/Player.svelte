@@ -1,8 +1,13 @@
 <script lang="ts">
   import media from "#lib/media.json";
+  import Recording from "./Recording.svelte";
   import { watchVisibility } from "./visibility";
   import type { Scene } from "./scenes";
-  let { scene }: { scene: Exclude<Scene, { controls: unknown }> } = $props();
+  let {
+    scene,
+  }: {
+    scene: Exclude<Scene, { controls: unknown } | { slug: "bridge-wakes" }>;
+  } = $props();
   const manual = $derived(scene.slug === "armor");
   const path = $derived(manual ? "armor" : "films/" + scene.name);
   const players: string[] = media.players;
@@ -13,20 +18,32 @@
   let reduced = $state(true);
   let loaded = $state(false);
   let ready = $state(false);
+  let supported = $state(true);
   let failed = $state(false);
-  let active = $derived(!failed && shown && (enabled ?? (!manual && !reduced)));
+  let orbit = $state(false);
+  const live = $derived(available && supported && !failed);
+  const active = $derived(live && shown && (enabled ?? (!manual && !reduced)));
 
   function observe(container: HTMLElement) {
-    return watchVisibility(container, (visible, reduce) => {
-      shown = visible;
-      if (reduced !== reduce) enabled = undefined;
-      reduced = reduce;
-      if (visible && (enabled ?? (!manual && !reduce))) loaded = true;
-    });
+    supported = !!navigator.gpu;
+    return watchVisibility(
+      container,
+      (visible, reduce) => {
+        shown = visible;
+        if (reduced !== reduce) enabled = undefined;
+        reduced = reduce;
+        if (active) loaded = true;
+      },
+      0.15,
+    );
   }
   function toggle() {
     enabled = !active;
     if (enabled) loaded = true;
+  }
+  function fail() {
+    failed = true;
+    ready = loaded = orbit = false;
   }
   function receive(event: MessageEvent) {
     if (
@@ -35,12 +52,12 @@
       event.origin !== location.origin
     )
       return;
-    if (event.data === "film-error") failed = true;
+    if (event.data === "film-error") fail();
     if (event.data === "film-ready") ready = true;
   }
   $effect(() => {
     if (!frame || ready || failed) return;
-    const timer = setTimeout(() => (failed = true), 45000);
+    const timer = setTimeout(fail, 120000);
     return () => clearTimeout(timer);
   });
   $effect(() => {
@@ -54,9 +71,13 @@
 
 <svelte:window onmessage={receive} />
 <figure data-scene={scene.name}>
-  <div class={["player", { ready }]} {@attach observe}>
-    <img src={scene.poster} alt={scene.feature} />
-    {#if available && !failed}
+  <div class={["player", { ready, orbit }]} {@attach observe}>
+    {#if !live && "clip" in scene}
+      <Recording name={scene.name} clip={scene.clip} poster={scene.poster} />
+    {:else}
+      <img src={scene.poster} alt={scene.alt} />
+    {/if}
+    {#if live}
       {#if loaded}
         <iframe
           title={scene.name + " WebGPU scene"}
@@ -65,28 +86,70 @@
           src={"public/" + path + "/index.html"}
         ></iframe>
       {/if}
-      {#if manual && !loaded}
-        <button disabled={!shown} class="button launch" onclick={toggle}>
-          <svg aria-hidden="true"><use href="#play" /></svg>Launch scene
-        </button>
-      {:else}
-        <button
-          disabled={!shown}
-          onclick={toggle}
-          aria-label={(active ? "Pause " : "Play ") + scene.name}
-        >
-          <svg><use href={active ? "#pause" : "#play"} /></svg>
-        </button>
-      {/if}
+      <div class="controls">
+        {#if !loaded}
+          <button disabled={!shown} class="button" onclick={toggle}>
+            <svg aria-hidden="true"><use href="#play" /></svg>Launch scene
+          </button>
+        {:else if !ready}
+          <span role="status">Loading {scene.name}…</span>
+          <button
+            onclick={() => {
+              enabled = false;
+              loaded = false;
+            }}
+          >
+            Cancel
+          </button>
+        {:else}
+          {#if manual}
+            <button aria-pressed={orbit} onclick={() => (orbit = !orbit)}>
+              Orbit camera
+            </button>
+          {/if}
+          <button
+            disabled={!shown}
+            onclick={toggle}
+            aria-label={(active ? "Pause " : "Play ") + scene.name}
+          >
+            <svg aria-hidden="true">
+              <use href={active ? "#pause" : "#play"} />
+            </svg>
+          </button>
+        {/if}
+      </div>
     {/if}
   </div>
   <figcaption class="page">
-    <h1>{scene.name}</h1>
+    <div>
+      <p class="feature">{scene.feature}</p>
+      <h1>{scene.name}</h1>
+    </div>
     <div>
       <p class="lead">{scene.description}</p>
-      {#if !available || failed}
-        <p class="missing">
-          This is a still image. The live scene is not available here.
+      {#if orbit}
+        <p class="note">
+          Drag to orbit, pinch or scroll to zoom, and double-click to reset.
+        </p>
+      {/if}
+      {#if !live}
+        <p class="note" role="status">
+          {#if !available}
+            The live scene is unavailable in this build.
+          {:else if !supported}
+            Live playback requires a browser with WebGPU.
+          {:else}
+            The scene could not load.
+            <button
+              class="retry"
+              onclick={() => {
+                failed = false;
+                enabled = loaded = true;
+              }}
+            >
+              Try again
+            </button>
+          {/if}
         </p>
       {/if}
       <a
@@ -103,7 +166,6 @@
   .player {
     position: relative;
     height: min(56.25vw, 82svh);
-    min-height: 320px;
     overflow: hidden;
     background: var(--panel);
   }
@@ -124,30 +186,45 @@
   .ready iframe {
     opacity: 1;
   }
-  button {
+  .orbit iframe {
+    pointer-events: auto;
+  }
+  .controls {
     position: absolute;
-    right: clamp(20px, 5vw, 64px);
-    bottom: clamp(16px, 3vw, 40px);
+    right: clamp(16px, 4vw, 56px);
+    bottom: clamp(12px, 3vw, 36px);
+    left: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .controls button,
+  .controls span {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    min-width: 56px;
-    min-height: 56px;
-    border-radius: 6px;
+    min-width: 48px;
+    min-height: 48px;
+    border-radius: 24px;
+    font-size: 16px;
+    padding: 0 15px;
+  }
+  .controls button:not(.button),
+  .controls span {
+    background: #0f181ee8;
+    color: white;
+    box-shadow: inset 0 0 0 1px #ffffff42;
+  }
+  .controls button:not(.button):hover,
+  .controls button[aria-pressed="true"] {
     background: white;
     color: var(--ground);
   }
-  button:hover {
-    background: #d9e2e7;
-  }
-  .launch {
-    padding: 0 24px;
-    background: var(--red);
-    color: white;
-  }
-  .launch:hover {
-    background: #c8444a;
+  .retry {
+    text-decoration: underline;
+    text-underline-offset: 4px;
   }
   figcaption {
     display: grid;
@@ -156,7 +233,11 @@
     align-items: start;
     padding-block: clamp(28px, 3.6vw, 56px);
   }
-  .missing {
+  .feature {
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .note {
     margin-top: 10px;
   }
   a {

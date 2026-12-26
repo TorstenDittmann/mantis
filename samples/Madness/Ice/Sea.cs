@@ -255,4 +255,5 @@ internal sealed class Sea : Place
     private SeaLook? _look;
     public override IEnumerable<float> Load(World world) => (_look = new(this)).Load(world);
     public override void Draw(Scene scene, World world, in Sight sight) => _look?.Draw(scene, world, sight);
+    public override void Every(Scene scene) => _look?.Every(scene);
 }

@@ -112,18 +112,32 @@ public sealed class SculptedGeometry : IDisposable
         ArgumentNullException.ThrowIfNull(scene);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
-        int triangles = 0;
+        _shown.Clear();
+        _due.Clear();
         foreach (var chunk in _ground.Chunks)
         {
             var entry = Get(chunk);
             if (entry.Empty) continue;
-            if ((Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max)) && Build(chunk, entry, entry.Color, projection) is { } batch)
+            bool seen = Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max);
+            bool lit = scene.VisibleToLight(entry.Min, entry.Max);
+            if (seen) Plan(chunk, entry.Color, projection);
+            if (lit) Plan(chunk, entry.Shadow, null);
+            if (seen || lit) _shown.Add((entry, seen, lit));
+        }
+        // A step of the camera can give several chunks another level, and a mesh takes milliseconds.
+        if (_due.Count > 1 && !OperatingSystem.IsBrowser()) Parallel.ForEach(_due, Make);
+        else foreach (var due in _due) Make(due);
+        _due.Clear();
+        int triangles = 0;
+        foreach (var (entry, seen, lit) in _shown)
+        {
+            // A coarse mesh can lose all of a small surface.
+            if (seen && entry.Color.Batch.Mesh.IndexCount > 0)
             {
-                scene.Batches.Add(batch with { Passes = RenderPass.Color });
-                triangles += batch.Mesh.IndexCount / 3;
+                scene.Batches.Add(entry.Color.Batch with { Passes = RenderPass.Color });
+                triangles += entry.Color.Batch.Mesh.IndexCount / 3;
             }
-            if (scene.VisibleToLight(entry.Min, entry.Max) && Build(chunk, entry, entry.Shadow, null) is { } shadow)
-                scene.Batches.Add(shadow with { Passes = RenderPass.Shadow });
+            if (lit && entry.Shadow.Batch.Mesh.IndexCount > 0) scene.Batches.Add(entry.Shadow.Batch with { Passes = RenderPass.Shadow });
         }
         return triangles;
     }
@@ -151,13 +165,22 @@ public sealed class SculptedGeometry : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_ground.Contains(chunk)) throw new ArgumentException("The chunk is not resident.", nameof(chunk));
         var entry = Get(chunk);
-        return entry.Empty ? null : Build(chunk, entry, entry.Color, projection);
+        if (entry.Empty) return null;
+        _due.Clear();
+        Plan(chunk, entry.Color, projection);
+        foreach (var due in _due) Make(due);
+        return entry.Color.Batch.Mesh.IndexCount == 0 ? null : entry.Color.Batch;
     }
 
     /// <summary>The mesh of a chunk with a level for itself and each chunk around it, for tests. The levels come in the order of <see cref="GroundMesher.Neighbor"/>.</summary>
-    internal Mesh Build(GroundChunk chunk, ReadOnlySpan<int> levels) => Build(chunk, GroundMesher.Shape(levels));
+    internal Mesh Build(GroundChunk chunk, ReadOnlySpan<int> levels) => Build(chunk, _ground.Look(chunk), GroundMesher.Shape(levels));
 
-    private Batch? Build(GroundChunk chunk, Entry entry, Drawn drawn, in LodProjection? projection)
+    private readonly record struct Due(GroundChunk Chunk, Entry Entry, SculptedGround.Data Data, Drawn Drawn, long Shape);
+    private readonly List<Due> _due = [];
+    private readonly List<(Entry Entry, bool Seen, bool Lit)> _shown = [];
+
+    // Add the mesh to those that are due if the chunk or one around it has another level than before.
+    private void Plan(GroundChunk chunk, Drawn drawn, in LodProjection? projection)
     {
         Span<int> levels = stackalloc int[27];
         for (int z = -1; z <= 1; z++)
@@ -169,14 +192,13 @@ public sealed class SculptedGeometry : IDisposable
                     levels[GroundMesher.Neighbor(x, y, z)] = x != 0 && y != 0 && z != 0 || !_ground.Contains(near) ? 0 : Level(Get(near), projection);
                 }
         long shape = GroundMesher.Shape(levels);
-        if (drawn.Shape != shape)
-        {
-            var mesh = Build(chunk, shape);
-            drawn.Shape = shape;
-            drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = Most(entry.Errors, shape) };
-        }
-        // A coarse mesh can lose all of a small surface.
-        return drawn.Batch.Mesh.IndexCount == 0 ? null : drawn.Batch;
+        if (drawn.Shape != shape) _due.Add(new(chunk, Get(chunk), _ground.Look(chunk), drawn, shape));
+    }
+
+    private void Make(Due due)
+    {
+        var batch = new Batch(Build(due.Chunk, due.Data, due.Shape), due.Entry.Instances) { StaticTransforms = true, HeightError = Most(due.Entry.Errors, due.Shape) };
+        (due.Drawn.Batch, due.Drawn.Shape) = (batch, due.Shape);
     }
 
     // The error of the coarsest level that the shape contains.
@@ -187,9 +209,8 @@ public sealed class SculptedGeometry : IDisposable
         return errors[most];
     }
 
-    private Mesh Build(GroundChunk chunk, long shape)
+    private Mesh Build(GroundChunk chunk, SculptedGround.Data data, long shape)
     {
-        var data = _ground.Look(chunk);
         var (surface, colors) = GroundMesher.Build(data.Distances!, data.Materials!, shape, _palette);
         var origin = _ground.Origin(chunk);
         var vertices = new Vertex[surface.Positions.Length];

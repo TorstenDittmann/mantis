@@ -17,6 +17,7 @@ internal sealed class Biscuit(params Biscuit.Left[] lies) : Place
     public const string Broken = "juno.offered";
     private Vector3[] _spots = [];
     public override void Lay(World world, Level level) => _spots = [.. lies.Select(l => level.On(l.At.X, l.At.Z) + new Vector3(0, l.At.Y, 0))];
+    public override IEnumerable<float> Load(World world) { for (int i = 0; i < 2; i++) { _ = Half(i == 1, Matrix4x4.Identity); yield return (i + 1) / 2f; } }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         for (int i = 0; i < lies.Length; i++) if ((lies[i].Since is not { } since || world.Facts.Contains(since)) && Vector3.DistanceSquared(sight.Eye, _spots[i]) < 250) scene.Batches.Add(Half(lies[i].Second, Matrix4x4.CreateRotationX(.10f) * Matrix4x4.CreateRotationY(lies[i].Turn) * Matrix4x4.CreateTranslation(_spots[i])));

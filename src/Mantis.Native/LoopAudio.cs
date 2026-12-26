@@ -75,8 +75,10 @@ public sealed class LoopAudio : IDisposable
 
     /// <summary>One-shots that replaced a playing voice.</summary>
     public int Stolen => _player.Stolen;
-    /// <summary>One-shots dropped because every voice was busy with a louder or more important sound.</summary>
+    /// <summary>One-shots rejected by an emitter cap or by the global voice limit.</summary>
     public int Dropped => _player.Dropped;
+    /// <summary>One-shots rejected by an emitter cap, included in Dropped.</summary>
+    public int EmitterDrops => _player.EmitterDrops;
     /// <summary>The audio driver once a voice opened the device, such as pulseaudio or dummy. Null headless or without a device.</summary>
     public string? Driver => _device?.Driver;
     /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>

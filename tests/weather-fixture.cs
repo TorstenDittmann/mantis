@@ -18,7 +18,7 @@ internal static partial class Program
 {
     internal const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Rain = 5, Clear = 6, Snowfall = 7,
         Driven = 8, Timeline = 9, Porch = 10, PorchClear = 11, Ripples = 12, OwnDrops = 13,
-        BlackDrops = 14, BrightDrops = 15, RingsOnly = 16, OwnFlakes = 17, Downpour = 18, Flurry = 19, Deep = 20;
+        BlackDrops = 14, BrightDrops = 15, RingsOnly = 16, OwnFlakes = 17, Downpour = 18, Flurry = 19, Deep = 20, Painted = 21, PaintedSnow = 22;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.42f, .4f, .37f, 1), 0, .85f)
@@ -104,6 +104,8 @@ internal static partial class Program
             Downpour => new Weather { Rain = 1, StreakWeight = 1, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
             Deep => new Weather { Rain = 1, StreakDepth = 1, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
             Flurry => new Weather { Snow = 1, FlakeVariety = 1, SnowCover = .9f, Wind = windVector, Shelters = shelters },
+            Painted => new Weather { Rain = 1, StreakDepth = 1, Strokes = 1, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
+            PaintedSnow => new Weather { Snow = 1, FlakeVariety = 1, Strokes = 1, SnowCover = .9f, Wind = windVector, Shelters = shelters },
             OwnFlakes => new Weather { Snow = 1, Flakes = 0, SnowCover = .9f, Wind = windVector, Shelters = shelters },
             _ => null
         };

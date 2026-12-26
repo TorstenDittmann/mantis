@@ -76,7 +76,7 @@ internal static class Mail
         m.Bamboo(Looks.Bamboo, new(-.385f, .15f, .92f), new(-.36f, .56f, -.98f), .017f, null, 10); m.Turned(Looks.Brass, new(-.36f, .418f, -.93f), [new(0, .098f), new(.024f, .094f), new(.040f, .060f), new(.050f, .010f), new(.047f, 0), new(.036f, .05f), new(0, .084f)], null, 24); fine.Cord(Looks.Rope, .004f, new(-.36f, .55f, -.93f), new(-.36f, .511f, -.93f));
         // The rope with which somebody pulled went up into the light.
         fine.Cord(Looks.Rope, .012f, new(-.05f, .36f, -1.21f), new(.05f, .20f, -1.34f), new(.02f, .03f, -1.52f), new(-.22f, .02f, -1.62f), new(-.34f, .03f, -1.44f), new(-.20f, .04f, -1.36f), new(.12f, .03f, -1.70f));
-    }, 1.6f) { Joined = 30 };
+    }, 1.6f) { Casts = 0b0011, Joined = 30 };
     private static readonly House Lid = new("mail-lid", (m, _, _) => { m.Box(Looks.Red, new(.525f, .050f, .645f), new Vector3(0, .025f, 0), new(1.05f, .85f, .8f), .010f); m.Box(Looks.Brass, new(.10f, .004f, .650f), new Vector3(0, .051f, 0), new(.80f, .66f, .42f), .002f); }, .4f);
     /// <summary>What one sees when it is open: the dark, and in it what he carried.</summary>
     private static readonly House Inside = new("mail-inside", (m, _, _) => m.Box(Looks.Black, new(.455f, .004f, .575f), new Vector3(0, .641f, .32f), new(.4f, .3f, .3f), .001f), .4f), Letters = new("mail-letters", (m, fine, _) =>

@@ -67,6 +67,26 @@ public class CurveTests
     }
 
     [Fact]
+    public void NearestKeepsTheFirstVisitAndChecksPiecesWhoseKnotsAreFarAway()
+    {
+        // The middle of a long piece is much nearer than either endpoint.
+        var path = Curve.Through([new(-80, 0, 0), new(80, 0, 0), new(80, 0, 1)]);
+        var here = path.At(path.Length * .5f).Position;
+        Assert.Equal(here, path.At(path.Nearest(here)).Position, Near);
+        var crossing = Curve.Through([new(-4, 0, 0), new(0, 0, 0), new(3, 0, 0), new(3, 0, 3),
+            new(0, 0, 3), new(0, 0, 0), new(0, 0, -4)]);
+        float first = crossing.Nearest(Vector3.Zero);
+        Assert.InRange(first, 3.99f, 4.01f);
+        Assert.Equal(Vector3.Zero, crossing.At(first).Position, Near);
+        var longPath = Curve.Through([.. Enumerable.Range(0, 257).Select(i => new Vector3(i, 0, i % 7))]);
+        foreach (int i in new[] { 0, 2, 91, 243, 256 })
+        {
+            var p = new Vector3(i, 0, i % 7);
+            Assert.Equal(p, longPath.At(longPath.Nearest(p)).Position, Near);
+        }
+    }
+
+    [Fact]
     public void ThenJoinsSmoothCurvesOnly()
     {
         var line = Curve.Line(new(-3, 0, 2), new(0, 0, 2));

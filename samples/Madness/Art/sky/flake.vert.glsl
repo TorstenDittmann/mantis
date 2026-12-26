@@ -6,7 +6,7 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 middle = i.eye + gaze.xyz * size * .42, rel = fract(i.local + (gone - middle) / size) - .5, at = middle + rel * size;
     vec3 to = i.eye - at; float far = max(length(to), 1e-3); vec3 view = to / far, go = vec3(gust.x, -carry.w * pace, gust.z); vec3 along = go - view * dot(go, view); float speed = length(along); along = speed > 1e-3 ? along / speed : vec3(0., 1., 0.);
     float real = mix(.0024, .0070, i.color.x * i.color.x) * i.instance.x, wide = max(real, far * .00062), streak = speed * .0046;
-    float seen = pow(real / wide, 1.35) * wide / (wide + streak * mix(.22, .11, gust.w)) * smoothstep(.30 + mote.y, .9 + mote.y, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
+    float seen = pow(real / wide, 1.35) * wide / (wide + streak * mix(.22, .11, gust.w)) * smoothstep(.30 + mote.y, mix(2.4, .9, mote.x) + mote.y, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
     // Straight into the wind only a third of them is left, or it would look like a flight through stars.
     float axis = abs(dot(view, normalize(vec3(gust.x, 0., gust.z) + vec3(1e-4)))), some = gust.w * mix(1., .30, smoothstep(.62, .94, axis) * smoothstep(8., 20., length(gust.xz)));
     // By the light of a torch dust shows only in its beam. mote.w is how much that holds.

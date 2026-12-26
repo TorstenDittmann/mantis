@@ -63,6 +63,8 @@ internal sealed class Ingress
             }
         }
         catch (OperationCanceledException) when (Shutdown.IsCancellationRequested) { }
+        // Windows can report the canceled wait as an aborted one.
+        catch (SocketException e) when (e.SocketErrorCode == SocketError.OperationAborted && Shutdown.IsCancellationRequested) { }
         finally
         {
             _shutdown.Cancel();

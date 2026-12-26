@@ -8,6 +8,8 @@ public static class Controls
     public const string MoveX = "moveX", MoveY = "moveY", LookX = "lookX", LookY = "lookY";
     private const float Mouse = .0025f, Stick = .05f;
 
+    // Names stay the same across remaps. Build them once, outside the tick loop.
+    private static readonly (Act Action, string Name)[] Buttons = [.. Enum.GetValues<Act>().Select(a => (a, Name(a)))];
     public static ActionMap Default { get; } = Build();
 
     private static ActionMap Build()
@@ -15,7 +17,7 @@ public static class Controls
         ActionDefinition[] actions =
         [
             new(MoveX, ActionKind.Axis), new(MoveY, ActionKind.Axis), new(LookX, ActionKind.Axis), new(LookY, ActionKind.Axis),
-            .. Enum.GetValues<Act>().Select(a => new ActionDefinition(Name(a)))
+            .. Buttons.Select(b => new ActionDefinition(b.Name))
         ];
         var b = new List<ActionBinding>
         {
@@ -75,14 +77,22 @@ public static class Controls
     public static TickCommand Command(ActionFrame frame, ActionMap map)
     {
         uint held = 0, pressed = 0;
-        foreach (var action in Enum.GetValues<Act>())
+        foreach (var (action, name) in Buttons)
         {
-            int index = map.IndexOf(Name(action));
+            int index = map.IndexOf(name);
             if (frame.Held(index)) held |= 1u << (int)action;
             if (frame.Pressed(index)) pressed |= 1u << (int)action;
         }
-        int first = map.IndexOf(Name(default));
-        var triggers = frame.Triggers.Select(t => new Trigger((Act)(t.Action - first), t.Payload)).ToArray();
+        Trigger[] triggers = frame.Triggers.Count == 0 ? [] : new Trigger[frame.Triggers.Count];
+        if (triggers.Length > 0)
+        {
+            int first = map.IndexOf(Buttons[0].Name);
+            for (int i = 0; i < triggers.Length; i++)
+            {
+                var t = frame.Triggers[i];
+                triggers[i] = new((Act)(t.Action - first), t.Payload);
+            }
+        }
         sbyte Axis(string name) => (sbyte)Math.Round(Math.Clamp(frame.Axis(map.IndexOf(name)), -1, 1) * 100);
         short Look(string name) => (short)Math.Clamp(Math.Round(frame.Axis(map.IndexOf(name)) * 1000), short.MinValue, short.MaxValue);
         return new()

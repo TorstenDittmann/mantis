@@ -5,6 +5,10 @@
 #ifndef PAPER
 #define PAPER 0.
 #endif
+// SHAPE: the way the place looks, for a surface whose vertex normal says something else.
+#ifndef SHAPE
+#define SHAPE normalize(i.normal)
+#endif
 struct Stroke { vec2 middle; float one, across, along, over; };
 Stroke strokeOf(vec2 p, vec2 size, float turned) {
     Stroke r; r.over = -1.; r.one = .5; r.across = 0.; r.along = 0.; r.middle = p; vec2 g = p / (size * vec2(1.15, .85)), c = floor(g - .5);
@@ -20,7 +24,7 @@ Stroke strokeOf(vec2 p, vec2 size, float turned) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     float paper = PAPER, hold = mix(HOLD, .08, paper); vec4 hand = mix(HAND, vec4(HAND.xy, .30, .05), paper);
-    vec3 shape = normalize(i.normal); float away = distance(i.position, cameraPosition()); vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv); vec4 cx = dFdx(i.color), cy = dFdy(i.color); vec3 nx = dFdx(i.normal), ny = dFdy(i.normal);
+    vec3 shape = SHAPE; float away = distance(i.position, cameraPosition()); vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv); vec4 cx = dFdx(i.color), cy = dFdy(i.color); vec3 nx = dFdx(shape), ny = dFdy(shape);
 #ifdef STROKE_REST
     float kindOf = i.color.w; // The vertex color is where a point was before anything bent.
     vec3 rx = cx.xyz, ry = cy.xyz, q = abs(cross(rx, ry)); vec2 p, dx, dy;
@@ -55,7 +59,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef STROKE_REST
     i.color.w = kindOf;
 #endif
-    vec3 was = i.normal; i.normal = shape; detailed(s, i);
+    vec3 was = SHAPE; i.normal = shape; detailed(s, i);
     float two = fract(k.one * 37.7), three = fract(k.one * 91.3);
     // Each stroke catches the light a little differently, and stands up along its sides.
     vec3 aside = normalize(vec3(k.one, two, three) * 2. - 1.); shape = normalize(shape + aside * hand.w + normalize(cross(shape, vec3(.31, .9, .2))) * k.across * hand.w * .5);

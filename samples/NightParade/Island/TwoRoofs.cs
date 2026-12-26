@@ -278,7 +278,7 @@ internal static class TwoRoofs
     }, 34) { Plain = 60, Casts = 0b0111 };
 
     private static readonly House Line = new("roofs-line", (m, _, _) => { m.Tube(Rope, [new(0, 0, 0), new(0, 0, 1)], _ => 1, null, 6); }, 1) { Throws = false };
-    private static readonly PuffField Smoke = new(80, new PuffStyle { Erosion = .35f, Translucency = .45f, Billows = 1.1f });
+    private static readonly PuffField Smoke = new(80, new PuffStyle { Erosion = .35f, Translucency = .45f, Billows = 1.1f, Strokes = 1 });
 
     public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Rocks, HisHouse, HerHouse, Landing, Tub, Folded, Meal, Eaten, Line]) for (int i = 0; i < 3; i++) yield return () => h.Ahead(); yield return () => Laid.Ahead(); yield return () => Laid.Ahead(); foreach (var part in Chasm.Parts()) yield return part; }
 

@@ -8,6 +8,8 @@
 
 ## Build a tree
 
+For a pure expensive test, `Behavior<T>.CachedCondition(name, facts, test)` reuses its answer until one of its fact bits changes. Pass the union of all changed bits to `tree.Tick(agent, tick, changedFacts)`, including changes while the branch was skipped. Keep time-dependent tests on `Condition`. The two-argument tick invalidates all cached tests. See [sight budgets, delayed hearing and slot claims](engine-systems.md#simulation) for related ways to schedule agent work.
+
 Conditions are the rules a trace reports. Actions are the leaves that move the agent and return `Running`, `Success` or `Failure`. A selector tries its children in order until one succeeds or runs. A sequence stops at the first child that fails or runs.
 
 ```csharp
@@ -42,6 +44,21 @@ var heard = Perception.Listen(ear, new Noise(position, radius: 16, Tick), walls,
 ```
 
 `Listen` counts the boxes between the noise and the listener. Each one multiplies the noise radius by `muffling`. Loudness falls from 1 at the source to 0 at the muffled radius. `TargetMemory` is a value type that remembers where and when a target was last seen. `Recalls(tick, ticks)` is a convenient rule for "still searching".
+
+### Choose a visible target
+
+Use [`Perception.Focus`](../src/Mantis.Core/Perception.cs) to select a pickup or enemy from a span of points. Give each point a unique, stable game ID. The smallest angle from the view center wins. Equal angles favor the nearest point, then the lowest ID. The result is `null` if nothing is visible.
+
+```csharp
+FocusTarget[] items = [new(12, keyPosition), new(7, radioPosition)];
+var pick = Perception.Focus(eye, forward, cone, items, walls);
+
+// For moving doors in a rigid world, let layer 2 block sight.
+var blockers = new RigidFilter { Layers = RigidFilter.Only(2) };
+var livePick = Perception.Focus(eye, forward, cone, items, world, blockers);
+```
+
+Reuse the array and update positions before each query. The box overload ignores boxes containing either endpoint, like `Look`. The rigid overload uses [`TestRay`](physics.md#ask-the-world). Keep the viewer and target bodies off the blocking layers. Use `Look` for a diagnostic sighting of one point.
 
 ## Hear around corners
 
@@ -92,4 +109,4 @@ mantis inspect --project samples/Watchpost watchpost.json decision --tick 500
 
 ## Limits
 
-Sight uses straight lines against axis-aligned boxes. So does hearing, unless it gets rooms. Rooms are axis-aligned boxes too, and furniture inside a room does not muffle sound. A noise and a listener in the same room hear each other in a straight line. To send agents around obstacles, use a [navigation mesh and crowd](navigation.md).
+`Look` uses straight lines against axis-aligned boxes. So does hearing, unless it gets rooms. Rooms are axis-aligned boxes too, and furniture inside a room does not muffle sound. A noise and a listener in the same room hear each other in a straight line. To send agents around obstacles, use a [navigation mesh and crowd](navigation.md).

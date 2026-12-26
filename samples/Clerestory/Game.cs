@@ -47,8 +47,11 @@ public sealed class ProjectGame : Game
         {
             double a = tick * (Math.Tau / Period);
             float s = (float)Math.Sin(a), c = (float)Math.Cos(a);
-            return new((float)a, new(1.14f * s + .32f * c, 1.98f - .28f * c + .28f * s, 4.55f + 3.15f * c),
-                new(.42f * s, 4.13f - .32f * c, -7.9f), c - .65f);
+            // Dwell on the panes as the dolly turns. Ease the iris independently of the camera.
+            float t = (1 - c) * .5f;
+            float stops = .35f - 2 * t * t * (3 - 2 * t);
+            return new((float)a, new(.96f * s + .22f * c, 1.98f - .28f * c + .17f * s, 4.55f + 3.15f * c),
+                new(.25f * s, 4.19f - .28f * c, -7.9f), stops);
         }
     }
 }
@@ -62,17 +65,20 @@ internal sealed partial class Library
     private const float HalfWidth = 5.5f, Bay = 4.7f, Back = -Bay * 2;
     private readonly Scene _scene = new()
     {
+        Grading = new ColorGrading(Temperature: -.055f, Contrast: 1.035f, Saturation: .96f) { DarkHue = .34f },
         // Warm light across the manuscript from the two standards, then
         // a cooler wash from the rose and amber bounce above the tables.
         LocalLights =
         [
             LocalLight.Point(new(-1.54f, 2.74f, -5.18f), new(4.9f, 2.64f, .92f), 4.8f),
             LocalLight.Point(new(1.54f, 2.74f, -5.18f), new(4.9f, 2.64f, .92f), 4.8f),
-            LocalLight.Point(new(-1.12f, 6.84f, -5.08f), new(17.3f, 22.7f, 49.6f), 10.5f),
-            LocalLight.Point(new(.34f, 3.68f, 1.72f), new(12.7f, 6.88f, 3.96f), 7.4f)
+            LocalLight.Point(new(-1.12f, 6.84f, -5.08f), new(15.8f, 25.7f, 54.6f), 10.5f),
+            LocalLight.Point(new(.34f, 3.68f, 1.72f), new(14.2f, 7.88f, 3.78f), 7.4f)
         ]
     };
     private readonly Batch[] _still;
+    private readonly StaticGeometry _carvings;
+    private readonly int _fixedBatches;
     private readonly Random _rng = new(1469);
     private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(new(0, 4, 0), Sun, 24);
     private float Range(float a, float b) => float.Lerp(a, b, _rng.NextSingle());
@@ -115,6 +121,20 @@ internal sealed partial class Library
         _panes.Clear();
         _indices.Clear();
         PrepareHaze(atlas.Regions[2]);
+
+        // The gallery, desks and lanterns extend behind the camera as it moves up the aisle.
+        // Keep their full shadow draws and let the camera pick out pairs of nearby carvings.
+        var carvings = new List<Batch>();
+        for (int i = 0; i < _scene.Batches.Count; i++)
+        {
+            var batch = _scene.Batches[i];
+            if (batch.Passes != RenderPass.Both || batch.Instances.Length < 4 || batch.Mesh.IndexCount < 7500)
+                continue;
+            carvings.Add(batch with { Passes = RenderPass.Color });
+            _scene.Batches[i] = batch with { Passes = RenderPass.Shadow };
+        }
+        _carvings = new(carvings, clusterSize: 2);
+        _fixedBatches = _scene.Batches.Count;
     }
 
     /// <summary>
@@ -136,10 +156,12 @@ internal sealed partial class Library
     public Scene Draw(ProjectGame.Shot shot, float aspect)
     {
         float fov = Min(1.72f, Max(1.035f, 2 * Atan(.7f / aspect)));
-        var camera = new CameraPose(shot.Eye, shot.Target, fov, .014f * Sin(shot.Phase));
+        var camera = new CameraPose(shot.Eye, shot.Target, fov, .006f * Sin(shot.Phase));
         _scene.ViewProjection = camera.ViewProjection(aspect, .08f, 60);
         _scene.Lighting = new(_shadow, new(shot.Eye, 0), new(Sun, 1.17f), default, default);
         _scene.HdrExposure = shot.Stops;
+        _scene.Batches.RemoveRange(_fixedBatches, _scene.Batches.Count - _fixedBatches);
+        _carvings.AppendVisible(_scene);
         AnimateHaze(shot);
         return _scene;
     }

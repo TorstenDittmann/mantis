@@ -129,6 +129,8 @@ Up to 64 one-shot voices play at once, plus up to 16 loops. Change the limit wit
 
 `AudioPlayer.Stolen` and `AudioPlayer.Dropped` count replaced and dropped one-shots. Mute stops active sounds.
 
+Set `Emitter` to a stable source ID and `EmitterLimit` to a positive count on each one-shot from a noisy source. For example, `new SpatialSound(impact) { Emitter = weaponId, EmitterLimit = 2 }` drops the third concurrent impact before voice selection. Count these rejections in `EmitterDrops`, a subset of `Dropped`. Zero leaves the cap off. Loops and [AI hearing](ai.md#hear-around-corners) are independent.
+
 ## Buses and effects
 
 Every voice feeds a bus. The master bus is `Audio.Master`, and each group has its own bus, `Audio.Bus(AudioGroup.Effects)` and so on, which feeds the master. `Audio.AddBus(name, output)` adds a bus, up to 32 in all. Route a sound to it by name with `SpatialSound.Bus`. A bus sums its input, runs its effects in order, applies its `Volume` and passes the result to its output bus.

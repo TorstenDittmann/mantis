@@ -23,6 +23,17 @@ public interface IRewindableGame : ICheckpointableGame
     void TimeLoops(AudioLoops loops) { }
 }
 
+/// <summary>
+/// Optional game-owned deltas for the live rewind buffer. Each delta refers directly to a full
+/// checkpoint, never to another delta. Include removals and reused IDs. Return null to request a
+/// full checkpoint when a delta would be inefficient. Restore both the base and its changes.
+/// </summary>
+public interface IDeltaRewindGame : IRewindableGame
+{
+    byte[]? CaptureDelta(ReadOnlySpan<byte> basis);
+    void RestoreDelta(ReadOnlySpan<byte> basis, ReadOnlySpan<byte> changes);
+}
+
 /// <summary>Limits of the rewind buffer.</summary>
 public sealed record RewindSettings
 {
@@ -35,6 +46,8 @@ public sealed record RewindSettings
     /// smaller number costs memory, and a larger one costs time while rewinding.
     /// </summary>
     public int Interval { get; init; } = 10;
+    /// <summary>For IDeltaRewindGame, retain a full snapshot every N checkpoints. One disables deltas.</summary>
+    public int FullEvery { get; init; } = 8;
     /// <summary>
     /// Most bytes to keep for checkpoints and inputs, see <see cref="GameSession.RewindBytes"/>. When it is
     /// full, the oldest checkpoints go and the way back gets shorter.
@@ -47,6 +60,7 @@ public sealed record RewindSettings
     {
         if (!(Seconds is > 0 and <= 600)) throw new ArgumentOutOfRangeException(nameof(Seconds), "Expected more than 0 and at most 600 seconds.");
         if (Interval is < 1 or > 600) throw new ArgumentOutOfRangeException(nameof(Interval), "Expected 1 to 600 ticks.");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(FullEvery);
         ArgumentOutOfRangeException.ThrowIfNegative(MaxBytes);
     }
 }

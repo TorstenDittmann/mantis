@@ -14,6 +14,8 @@ internal sealed class Berg(Sea sea) : Place
     public const float High = 23, North = 8, SouthEnd = 58;
     /// <summary>About where its long face stands, on X.</summary>
     public const float Face = -30;
+    /// <summary>Whether its foot stands there, with room for whatever swims along it.</summary>
+    public static bool Stands(float x, float z) => z is > 3 and < 68 && x < -28;
     /// <summary>Whether pieces come down beside a boat that passes.</summary>
     public bool Loose { get; set; }
     private readonly record struct Lump(Vector3 At, float Size, int Began, int Kind) { public const float Warn = 1.15f; }

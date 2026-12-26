@@ -56,7 +56,7 @@ internal sealed class Monkeys
     }
     private const int Old = 0, Comber = 1, Thief = 2;
     private readonly Ape[] _all = [
-        One(Throne, Does.Watches, 1.12f), One(new(1.30f, 0, -.15f), Does.Soaks, .98f), One(new(1.45f, 0, .72f), Does.Soaks, .74f), One(new(-1.35f, 0, -.62f), Does.Soaks, 1.04f), One(new(-.42f, 0, -1.10f), Does.Soaks, .92f), One(new(.62f, 0, -.98f), Does.Soaks, 1),
+        One(Throne, Does.Watches, 1.12f), One(new(1.30f, 0, -.15f), Does.Soaks, .98f), One(new(1.45f, 0, .72f), Does.Soaks, .74f), One(new(-1.18f, 0, -.22f), Does.Soaks, 1.14f), One(new(-.40f, 0, -.72f), Does.Soaks, 1.0f), One(new(.55f, 0, -.52f), Does.Soaks, 1.10f),
         One(new(-1.55f, 0, .42f), Does.Soaks, .66f), One(Slab + new Vector3(.30f, 0, .06f), Does.Combs, 1), One(Slab + new Vector3(-.12f, 0, -.10f), Does.Holds, .90f)];
     private static Ape One(Vector3 home, Does act, float size) => new() { Home = home, Goal = home, At = home, Before = home, Act = act, Own = act, Size = MacaqueBody.Size * size };
 
@@ -71,7 +71,7 @@ internal sealed class Monkeys
     private static float Under(Ape a)
     {
         foreach (var stone in (ReadOnlySpan<Vector3>)[Rock, Throne, Slab]) if (MathF.Abs(a.At.X - stone.X) + MathF.Abs(a.At.Z - stone.Z) < .55f) return stone.Y;
-        float off = Off(a.At.X, a.At.Z); return off < 0 ? Mix(0, a.Act == Does.Soaks && a.Pace < .05f ? -.31f : -.26f, MathF.Min(1, -off / .3f)) : off < .75f ? .10f : High(a.At.X, a.At.Z);
+        float off = Off(a.At.X, a.At.Z); return off < 0 ? Mix(0, a.Act == Does.Soaks && a.Pace < .05f ? -.22f : -.20f, MathF.Min(1, -off / .3f)) : off < .75f ? .10f : High(a.At.X, a.At.Z);
     }
 
     public static void Tick(ProjectGame w)
@@ -248,7 +248,7 @@ internal sealed class Monkeys
         }
         // Three that are large enough to sit on, and one flat one at the side from which one comes.
         m.Stone(Looks.Field, new(Rock.X, .04f, Rock.Z), new(.92f, .60f, .80f), .4f, .55f, new(.72f, .70f, .68f), 40); m.Stone(Looks.Field, new(Throne.X, .14f, Throne.Z), new(1.15f, 1.0f, .95f), -.3f, .6f, new(.70f, .69f, .68f), 44); m.Slab(Looks.Field, new(Slab.X, .10f, Slab.Z), new(1.25f, .22f, .85f), 1.35f, new(.74f, .73f, .71f), 9); m.Slab(BathYard.Grey, new(.05f, .02f, 1.98f), new(1.05f, .16f, .52f), .06f, null, 5);
-    }, 4.2f) { Joined = 60 };
+    }, 4.2f) { Casts = 0b0011, Joined = 60 };
     private static readonly Lazy<(Mesh Water, Mesh Snow)> Made = new(() =>
     {
         var v = new List<Vertex>(); var ix = new List<uint>(); var aside = new Vector3(.96f, .28f, 0); const int round = 60, rings = 8;
@@ -263,7 +263,7 @@ internal sealed class Monkeys
     {
         m.Turned(Indigo, default, [new(0, 0), new(.034f, .003f), new(.047f, .022f), new(.044f, .045f), new(.026f, .062f), new(.017f, .069f), new(.027f, .083f), new(.031f, .090f), new(.020f, .086f), new(0, .070f)], null, 22); fine.Lash(Red, new(0, .069f, 0), Vector3.UnitY, .018f, .0032f, 2); fine.Cord(Red, .0028f, new(.018f, .069f, 0), new(.040f, .055f, .010f), new(.052f, .020f, .016f));
     }, .15f);
-    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(220, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Set_.Ahead()) { } while (Purse.Ahead()) { } }; yield return () => _ = Made.Value; yield return () => _ = MacaqueLook.Model(1); yield return () => _ = MacaqueLook.Model(0); yield return () => _ = MacaqueLook.Model(2); }
     public static IEnumerable<Pillar> Solids() => [new(On(Throne.X, 0, Throne.Z), .52f, 1, Pillar.Post), new(On(Rock.X, 0, Rock.Z), .36f, .6f, Pillar.Post)];
@@ -279,12 +279,12 @@ internal sealed class Monkeys
 
     private static void Steams(Canvas canvas)
     {
-        Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.62f, .66f, .70f); var wind = new Vector3(.13f, 0, .07f);
+        Steam.Clear(); float time = canvas.Time; var pale = new Vector3(.44f, .50f, .58f); var wind = new Vector3(.13f, 0, .07f);
         for (int i = 0; i < 95; i++)
         {
             float a = Dice(i, 21) * MathF.Tau, r = MathF.Sqrt(Dice(i, 22)), life = 6 + 4 * Dice(i, 23), clock = time / life + Dice(i, 24); int turn = (int)MathF.Floor(clock); float age = clock - turn, high = .8f + 2.6f * MathF.Pow(Dice(i, 25), 2), one = Dice(i * 31 + turn * 17, 26);
             var p = On(MathF.Cos(a) * r * Wide * .9f, .05f, MathF.Sin(a) * r * Deep * .9f) + new Vector3(0, high * (1 - MathF.Pow(1 - age, 1.6f)), 0) + wind * (age * age * life) + new Vector3(one - .5f, 0, Dice(i * 37 + turn * 13, 27) - .5f) * .6f; float size = Mix(.40f, 1.5f, MathF.Pow(age, .7f));
-            float seen = (.12f + .10f * Dice(i, 28)) * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f) / 1.2f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
+            float seen = (.12f + .10f * Dice(i, 28)) * Easing.Smooth(MathF.Min(1, age * 5)) * Easing.Smooth(MathF.Min(1, (1 - age) * 1.7f)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f - .5f) / 2.4f, 0, 1)); if (seen > .01f) Steam.Add(new Puff(p, size, pale, seen, one, 0, .25f + .75f * age, time - age * life, size * (1 + .5f * age)));
         }
         if (Steam.Count > 0) Steam.Draw(canvas.Scene);
     }

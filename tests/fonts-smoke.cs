@@ -30,6 +30,7 @@ return await Check.Run(async () =>
     Save(output, "vulkan", vulkan);
     Ink(vulkan, report, "vulkan");
     var vulkanUi = Rgb.Load(Path.Combine(native, "ui.png"));
+    Check.That(vulkanUi.SameAs(Rgb.Load(Path.Combine(native, "ui-full.png"))), "cached widget layout changed pixels");
     Save(output, "vulkan-ui", vulkanUi);
     Widgets(vulkanUi, "vulkan");
 

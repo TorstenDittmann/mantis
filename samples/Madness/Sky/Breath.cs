@@ -47,10 +47,11 @@ internal sealed class Breath
     /// <summary>How well breath shows at a point: not at all above four degrees, fully at twenty below.</summary>
     public static float Cold(World world, Vector3 at) => Math.Clamp((4 - world.Air.Cold - (world.Level.Room(at)?.Warmer ?? 0)) / 24, 0, 1);
 
+    private readonly List<(float Far, Instance I)> _all = [];
     public void Draw(Scene scene, World world, in Sight sight, Vector3 wind, Vector3 lamp, Vector3 way)
     {
         // Its shader has to be there before the first breath, so a new place shows one that has no size.
-        bool first = world.Tick < 60; if (_puffs.Count == 0 && !first) return; float now = (world.Tick - 1 + sight.Blend) / 60f; var all = new List<(float Far, Instance I)>(_puffs.Count);
+        bool first = world.Tick < 60; if (_puffs.Count == 0 && !first) return; float now = (world.Tick - 1 + sight.Blend) / 60f; var all = _all; all.Clear();
         foreach (var p in _puffs)
         {
             float age = Math.Max(0, now - p.Born), t = age / p.Life; if (t >= 1) continue;
@@ -62,6 +63,7 @@ internal sealed class Breath
             all.Add((far, new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(t, p.Much * shows * Math.Clamp((far - .12f) / .35f, 0, 1), p.Own, 1))));
         }
         if (all.Count == 0) { if (!first) return; all.Add((0, new(Matrix4x4.CreateScale(0) with { M44 = 1 } * Matrix4x4.CreateTranslation(sight.Eye + sight.Forward), default))); } all.Sort((a, b) => b.Far.CompareTo(a.Far)); var look = Look.With("lampat", new Vector4(lamp, world.Hero.Lit ? 1 : 0)).With("lampway", new Vector4(way, _sunny));
-        scene.Batches.Add(new(new Mesh(Quad.Vertices, Quad.Indices) { Shading = look }, [.. all.Select(x => x.I)]) { Passes = RenderPass.Transparent, Id = "breath" });
+        scene.Batches.Add(new(new Mesh(Quad.Vertices, Quad.Indices) { Shading = look }, Sorted(all)) { Passes = RenderPass.Transparent, Id = "breath" });
     }
+    private static Instance[] Sorted(List<(float Far, Instance I)> all) { var them = new Instance[all.Count]; for (int i = 0; i < them.Length; i++) them[i] = all[i].I; return them; }
 }

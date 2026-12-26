@@ -53,10 +53,20 @@ public sealed class SoundMixer : IAudioHost
     private sealed class BusState
     {
         public readonly float[] Buffer = new float[BlockFrames * 2];
+        public bool HasInput;
         public int Output = -1;
         public float Volume = 1, TargetVolume = 1;
         public readonly List<AudioEffect> Sources = [];
         public readonly List<EffectProcessor> Processors = [];
+
+        // Clear only the buses used in this block, once before the first voice, child or effect.
+        public Span<float> BeginMix(int frames)
+        {
+            var samples = Buffer.AsSpan(0, 2 * frames);
+            if (!HasInput) samples.Clear();
+            HasInput = true;
+            return samples;
+        }
     }
 
     private readonly Voice[] _voices;
@@ -310,7 +320,7 @@ public sealed class SoundMixer : IAudioHost
 
     private bool MixBlock(Span<float> output, int frames)
     {
-        foreach (var bus in _buses) bus.Buffer.AsSpan(0, 2 * frames).Clear();
+        foreach (var bus in _buses) bus.HasInput = false;
         bool active = false;
         foreach (var voice in _voices)
         {
@@ -331,7 +341,7 @@ public sealed class SoundMixer : IAudioHost
                 Fault("voice", e);
                 continue;
             }
-            var target = _buses[(uint)voice.Bus < (uint)_buses.Count ? voice.Bus : 0].Buffer;
+            var target = _buses[(uint)voice.Bus < (uint)_buses.Count ? voice.Bus : 0].BeginMix(frames);
             float left = voice.Left, right = voice.Right;
             float dl = (voice.TargetLeft - left) / frames, dr = (voice.TargetRight - right) / frames;
             for (int i = 0; i < produced; i++)
@@ -351,7 +361,13 @@ public sealed class SoundMixer : IAudioHost
         for (int b = _buses.Count - 1; b >= 0; b--)
         {
             var bus = _buses[b];
-            var buffer = bus.Buffer.AsSpan(0, 2 * frames);
+            // Effects can ring out on silence. An empty dry bus only needs to finish its volume ramp.
+            if (b != 0 && !bus.HasInput && bus.Processors.Count == 0)
+            {
+                bus.Volume = bus.TargetVolume;
+                continue;
+            }
+            var buffer = bus.BeginMix(frames);
             for (int e = 0; e < bus.Processors.Count; e++)
             {
                 if (!bus.Sources[e].Enabled) continue;
@@ -376,7 +392,7 @@ public sealed class SoundMixer : IAudioHost
             bus.Volume = bus.TargetVolume;
             if (b == 0) break;
             int parent = (uint)bus.Output < (uint)b ? bus.Output : 0;
-            var into = _buses[parent].Buffer;
+            var into = _buses[parent].BeginMix(frames);
             for (int i = 0; i < 2 * frames; i++) into[i] += buffer[i];
         }
         var master = _buses[0].Buffer;

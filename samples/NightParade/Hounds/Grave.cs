@@ -135,7 +135,7 @@ internal sealed class Grave
             for (int i = 0; i < 6; i++) { float a = i * 2.4f + s; Vector3 foot = new(x + s * .012f, y + .20f, .03f), top = foot + new Vector3(MathF.Cos(a) * (.05f + .05f * Dice(i, 6)), .20f + .13f * Dice(i + s * 9, 7), .03f + MathF.Sin(a) * .07f); var knee = Vector3.Lerp(foot, top, .55f) + new Vector3(0, .03f, 0); fine.Tube(Leaf, [foot, knee, top], _ => .0024f, null, 5);
                 Bloom(fine, top, Vector3.Normalize(top - knee + new Vector3(0, .02f, .06f)), .030f + .010f * Dice(i + s * 5, 8), i % 3 == 1, i + s * 40); for (int k = 0; k < 3; k++) { var on = Vector3.Lerp(foot, top, .35f + .2f * k); float b = a + 2 + k * 2.2f; Frond(fine, on, new(MathF.Cos(b), .35f, MathF.Sin(b)), .050f); } }
         }
-    }, 1.9f) { Joined = 34 };
+    }, 1.9f) { Casts = 0b0011, Joined = 34 };
     /// <summary>A chrysanthemum: four rings of narrow petals, the inner ones still closed.</summary>
     private static void Bloom(Maker m, Vector3 at, Vector3 up, float size, bool yellow, int k)
     {

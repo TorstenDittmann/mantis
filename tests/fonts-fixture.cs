@@ -87,7 +87,9 @@ internal static partial class Program
             {
                 Anchor = UiAnchor.Center, Width = 200, Padding = 8, Background = theme.Dialog
             };
-            _settings = new UiScreen(theme, new Box(panel) { Background = new PanelStyle(new(.05f, .07f, .1f, 1)) });
+            _settings = new UiScreen(theme, new Box(panel) { Background = new PanelStyle(new(.05f, .07f, .1f, 1)) })
+                { CacheMeasurements = true };
+            _settings.Update(new UiInput(), 400, 240);
             _settings.Update(new UiInput(), 320, 180);
             // Open the dropdown with keys, so the focus ring shows on its selected option, then move down one.
             _settings.Focus(quality);
@@ -118,6 +120,9 @@ internal static partial class Program
         // Draw again: the glyph pages are resident and the batches are reused.
         host.Draw(Build(fonts), "1.png");
         host.Draw(Widgets(fonts), "ui.png");
+        _settings!.CacheMeasurements = false;
+        _settings.Update(new UiInput(), 320, 180);
+        host.Draw(Widgets(fonts), "ui-full.png");
         var boxes = Lines(Face(fonts)).Select(line =>
         {
             float ink = 0;

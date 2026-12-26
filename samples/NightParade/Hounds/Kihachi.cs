@@ -91,8 +91,8 @@ internal sealed class Kihachi
         m.Tube(Looks.Black, [new(-.40f, High(-.40f, -.30f), -.30f), new(-.41f, .46f, -.39f), new(-.39f, .90f, -.46f)], _ => .0155f, null, 9, null, 0, true); fine.Tube(Looks.Hemp, [new(-.39f, .90f, -.46f), new(-.375f, 1.14f, -.50f)], _ => .0150f, new(.30f, .28f, .32f), 9, null, 0, true); fine.Lash(Looks.Hemp, new(-.383f, 1.02f, -.48f), new(.05f, 1, -.17f), .015f, .0035f, 6);
         Things.Put(m, new(.52f, High(.52f, -.25f) - .01f, -.25f), .5f, q => Things.Basket(q, .17f, .26f));
         // Around him it lies as high as his hips, and higher on the side from which the wind came. It is the same snow as that of the land, so that nobody sees where it ends.
-        m.Sheet(Drift, (u, v) => { float a = u * MathF.Tau, r = .30f + v * (.85f + .30f * Maker.Wave(MathF.Cos(a) * 1.7f, MathF.Sin(a) * 1.7f, 78) + .05f * Maker.Wave(MathF.Cos(a) * 5, MathF.Sin(a) * 5, 79)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r * .95f - .06f, front = MathF.Max(0, MathF.Sin(a)), high = (.24f - .15f * front + .10f * MathF.Max(0, MathF.Cos(a))) * MathF.Pow(1 - v, 1.35f) * (1 + .18f * Maker.Wave(x * 2, z * 2, 77)); return new(x, High(x, z) + high - .05f * v * v, z); }, 96, 20, Vector3.UnitY, (u, v) => new(u * 5, v));
-    }, 2.4f) { Joined = 30 };
+        m.Sheet(Drift, (u, v) => { float a = u * MathF.Tau, r = .30f + v * (.85f + .30f * Maker.Wave(MathF.Cos(a) * 1.7f, MathF.Sin(a) * 1.7f, 78) + .05f * Maker.Wave(MathF.Cos(a) * 5, MathF.Sin(a) * 5, 79)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r * .95f - .06f, front = MathF.Max(0, MathF.Sin(a)), high = (.24f - .15f * front + .10f * MathF.Max(0, MathF.Cos(a))) * MathF.Pow(1 - v, 1.35f) * (1 + .18f * Maker.Wave(x * 2, z * 2, 77)); return new(x, High(x, z) + high - .05f * v * v, z); }, 48, 10, Vector3.UnitY, (u, v) => new(u * 5, v));
+    }, 2.4f) { Casts = 0b0011, Joined = 30 };
     private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Things.Put(m, default, 0, Things.Hat); }, .4f);
     private static readonly House Page = new("kihachi-paper", (m, fine, _) =>
     {
@@ -111,17 +111,17 @@ internal sealed class Kihachi
     private static void Heap(Snow s, Vector3 at, float wide, float deep, float high, float hangs, int seed)
     {
         float W(float x, float y, uint n) => Maker.Wave(x + seed * 3.7f, y - seed * 1.9f, n); float Torn(float a) { var (sn, cs) = (MathF.Sin(a), MathF.Cos(a)); return 1 + .15f * W(cs * 1.6f, sn * 1.6f, 81) + .10f * W(cs * 4.5f, sn * 4.5f, 82) + .055f * W(cs * 13, sn * 13, 83); }
-        s.Sheet(110, 26, (u, v) =>
+        s.Sheet(44, 16, (u, v) =>
         {
             // Up to here it lies, from here it hangs, and at the end it turns in under itself.
             float a = u * MathF.Tau, cs = MathF.Cos(a), sn = MathF.Sin(a), lie = MathF.Min(1, v / .72f), over = Math.Clamp((v - .72f) / .20f, 0, 1), under = Math.Clamp((v - .92f) / .08f, 0, 1), torn = Torn(a), r = torn * (lie + .07f * over - .16f * under), x = cs * r, z = sn * r;
-            float lobe = MathF.Max(.10f, .55f + .9f * W(cs * 3.1f, sn * 3.1f, 84)), rough = .010f * W(x * 5, z * 5, 85) + .0045f * W(x * 17, z * 17, 86) + .0022f * W(x * 45, z * 45, 87);
+            float lobe = MathF.Max(.10f, .55f + .9f * W(cs * 3.1f, sn * 3.1f, 84)), rough = .010f * W(x * 5, z * 5, 85);
             float y = high * MathF.Pow(MathF.Max(0, 1 - lie * lie * .82f), .62f) * (1 + .22f * W(x * 1.7f, z * 1.7f, 88)) + rough * (1 - under) - hangs * (.35f * lie * lie * lie + lobe * over * over) + .010f * under; return at + new Vector3(x * wide, y, z * deep);
         }, heart: p => at + (p - at) * .3f - new Vector3(0, hangs * 1.6f, 0));
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 7; i++)
         {
             float a = MathF.Tau * Dice(i, (uint)(20 + seed)), r = Torn(a) * (.72f + .36f * Dice(i, 31)), big = .005f + .013f * Dice(i, 32) * Dice(i, 33); bool on = r < .95f; var to = at + new Vector3(MathF.Cos(a) * r * wide, on ? high * MathF.Pow(1 - r * r * .82f, .62f) - hangs * .35f * r * r * r : -hangs * (.5f + .5f * Dice(i, 34)), MathF.Sin(a) * r * deep); int own = i;
-            s.Sheet(9, 6, (u, v) => { float b = u * MathF.Tau, c = v * MathF.PI, q = big * (1 + .35f * Maker.Wave(MathF.Cos(b) * MathF.Sin(c) * 1.6f + own, MathF.Cos(c) * 1.6f + MathF.Sin(b), 89)); return to + new Vector3(MathF.Cos(b) * MathF.Sin(c), MathF.Cos(c) * .75f, MathF.Sin(b) * MathF.Sin(c)) * q; }, heart: _ => to);
+            s.Sheet(6, 4, (u, v) => { float b = u * MathF.Tau, c = v * MathF.PI, q = big * (1 + .35f * Maker.Wave(MathF.Cos(b) * MathF.Sin(c) * 1.6f + own, MathF.Cos(c) * 1.6f + MathF.Sin(b), 89)); return to + new Vector3(MathF.Cos(b) * MathF.Sin(c), MathF.Cos(c) * .75f, MathF.Sin(b) * MathF.Sin(c)) * q; }, heart: _ => to);
         }
     }
 
@@ -143,7 +143,7 @@ internal sealed class Kihachi
     public static IEnumerable<Pillar> Solids() => [new(On(0, 0, -.66f), .36f, 2, Pillar.Post), new(Feet, .30f, .9f, Pillar.Post)];
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!canvas.Sees(Feet + new Vector3(0, .8f, 0), 2.2f, 120)) return; var his = His; string now = w.Fact("kihachi"), end = w.Fact("astray.paper"); Snag.Draw(canvas, his); canvas.Scene.Batches.Add(new((now == "" ? Deep : Less).Value, [new(his, Vector4.One)]) { Id = "kihachi-snow", Passes = RenderPass.Both });
+        if (!canvas.Sees(Feet + new Vector3(0, .8f, 0), 2.2f, 120)) return; var his = His; string now = w.Fact("kihachi"), end = w.Fact("astray.paper"); Snag.Draw(canvas, his); canvas.Scene.Batches.Add(new((now == "" ? Deep : Less).Value, [new(his, Vector4.One)]) { Id = "kihachi-snow", Passes = RenderPass.Both, ShadowCascades = 0b0011 });
         People.Draw(canvas, new(Who, Feet, Ahead, null, true, Bow: -.62f, Still: 1, Asleep: true, Holds: true)); if (Vector3.Distance(canvas.Eye, Feet) > 40) return;
         if (now == "") Straw.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(-MathF.PI / 2 + .20f) * Matrix4x4.CreateTranslation(0, .755f, .375f) * his); else Straw.Draw(canvas, Matrix4x4.CreateScale(1.05f) * Matrix4x4.CreateRotationX(MathF.PI / 2 - .22f) * Matrix4x4.CreateTranslation(Hat_ + new Vector3(0, High(Hat_.X, Hat_.Z) + .24f, 0)) * his);
         if (now == "" || end == "left") return; var page = (now == "open" ? Matrix4x4.CreateRotationX(.52f) * Matrix4x4.CreateTranslation(Sheet_) : Matrix4x4.CreateScale(.36f, 1, 1) * Matrix4x4.CreateRotationX(.52f) * Matrix4x4.CreateTranslation(Sheet_ - new Vector3(0, .01f, 0))) * his;

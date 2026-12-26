@@ -115,20 +115,20 @@ public sealed partial class GameSession
         _historyCut = false;
         // Seek has reset the game or restored a checkpoint on the original recording.
         // Either way, the inputs consumed so far are the recording's first _next entries.
-        if (_party != null)
+        if (_byParty)
         {
             _partyLog = [];
-            foreach (ref readonly var entry in _party.Inputs[.._next]) _partyLog.Add(entry);
+            if (_party != null) foreach (ref readonly var entry in _party.Inputs[.._next]) _partyLog.Add(entry);
         }
-        else if (_commands != null)
+        else if (_byCommand)
         {
             _commandLog = [];
-            foreach (ref readonly var entry in _commands.Inputs[.._next]) _commandLog.Add(entry);
+            if (_commands != null) foreach (ref readonly var entry in _commands.Inputs[.._next]) _commandLog.Add(entry);
         }
         else
         {
             _inputLog = [];
-            foreach (ref readonly var entry in _replay!.Inputs[.._next]) _inputLog.Add(entry);
+            if (_replay != null) foreach (ref readonly var entry in _replay.Inputs[.._next]) _inputLog.Add(entry);
         }
     }
 

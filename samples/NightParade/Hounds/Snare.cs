@@ -137,20 +137,20 @@ internal sealed class Snare
         Vector3 root = new(-.42f, -.1f, -1.15f), top = new(-.12f, 1.75f, -.42f); m.Tube(Looks.Damp, Bent(root, top), t => .020f * (1 - .75f * t), new(.62f, .52f, .40f), 8, null, 3, true); fine.Cord(Looks.Hemp, .0030f, top, top + new Vector3(.05f, -.20f, .02f), top + new Vector3(.02f, -.46f, .05f));
         for (int i = 0; i < 9; i++) { float t = .45f + .06f * i; var at = Along(root, top, t); float a = i * 2.4f; var tip = at + new Vector3(MathF.Cos(a) * .24f, .10f + .08f * Dice(i, 1), MathF.Sin(a) * .24f); fine.Tube(Looks.Damp, [at, Vector3.Lerp(at, tip, .5f) + new Vector3(0, .02f, 0), tip], q => .0045f * (1 - .7f * q), new(.6f, .5f, .4f), 5); for (int j = 0; j < 4; j++) Leaf(fine, Vector3.Lerp(at, tip, .4f + .2f * j) + new Vector3(0, -.015f, 0), a + j * 1.9f, .055f, -.6f, i * 4 + j); }
         // What it has dragged together: a wall of leaves along the end of the cord, and bare earth within.
-        for (int i = 0; i < 900; i++)
+        for (int i = 0; i < 420; i++)
         {
-            float a = MathF.Tau * Dice(i, 2), high = Dice(i, 3), r = 1.42f + .42f * (Dice(i, 4) + Dice(i, 5) - 1) * (1.3f - high) + .12f * MathF.Sin(a * 3), heap = .13f * MathF.Exp(-MathF.Pow((r - 1.42f) / .17f, 2)) * (.6f + .4f * MathF.Sin(a * 5 + 1)); var p = new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r); p.Y = Ground.Height(Peg.X + p.X, Peg.Z + p.Z) - Peg.Y + heap * high + .008f; Leaf(fine, p, Dice(i, 6) * 6.3f, .040f + .030f * Dice(i, 7), .9f * (Dice(i, 8) - .5f), i);
+            float a = MathF.Tau * Dice(i, 2), high = Dice(i, 3), r = 1.42f + .42f * (Dice(i, 4) + Dice(i, 5) - 1) * (1.3f - high) + .12f * MathF.Sin(a * 3), heap = .13f * MathF.Exp(-MathF.Pow((r - 1.42f) / .17f, 2)) * (.6f + .4f * MathF.Sin(a * 5 + 1)); var p = new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r); p.Y = Ground.Height(Peg.X + p.X, Peg.Z + p.Z) - Peg.Y + heap * high + .008f; Leaf(fine, p, Dice(i, 6) * 6.3f, .056f + .044f * Dice(i, 7), .9f * (Dice(i, 8) - .5f), i);
         }
-    }, 1.9f) { Joined = 40 };
+    }, 1.9f) { Casts = 0b0011, Joined = 40 };
     private static Vector3[] Bent(Vector3 a, Vector3 b) => [.. Enumerable.Range(0, 9).Select(i => Along(a, b, i / 8f))];
     private static Vector3 Along(Vector3 a, Vector3 b, float t) => new(Mix(a.X, b.X, t * t), Mix(a.Y, b.Y, MathF.Sin(t * MathF.PI / 2)), Mix(a.Z, b.Z, t * t));
     /// <summary>A maple leaf that has fallen some days ago, and is no longer flat.</summary>
     private static void Leaf(Maker m, Vector3 at, float turn, float size, float lean, int seed)
     {
         var place = Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); float own = Dice(seed, 9); var tint = Vector3.Lerp(new(1.5f, .55f, .30f), new(.75f, .75f, .55f), own * own);
-        m.Sheet(Dry, (u, v) => { float a = (u - .5f) * 5.2f, lobe = .42f + .58f * MathF.Pow(MathF.Abs(MathF.Cos(a * 1.5f)), 1.6f) * (1 - .12f * MathF.Abs(a)); float r = v * size * lobe; return Vector3.Transform(new Vector3(MathF.Sin(a) * r, .30f * r * r / size + .1f * r * MathF.Sin(a * 3 + own * 9), -MathF.Cos(a) * r), place); }, 14, 2, Vector3.UnitY, (u, v) => new(u * .1f, v * .1f), (_, v) => new(tint * (.7f + .3f * v), 1));
+        m.Sheet(Dry, (u, v) => { float a = (u - .5f) * 5.2f, lobe = .42f + .58f * MathF.Pow(MathF.Abs(MathF.Cos(a * 1.5f)), 1.6f) * (1 - .12f * MathF.Abs(a)); float r = v * size * lobe; return Vector3.Transform(new Vector3(MathF.Sin(a) * r, .30f * r * r / size + .1f * r * MathF.Sin(a * 3 + own * 9), -MathF.Cos(a) * r), place); }, 10, 1, Vector3.UnitY, (u, v) => new(u * .1f, v * .1f), (_, v) => new(tint * (.7f + .3f * v), 1));
     }
-    private static readonly House Piece = new("snare-cord", (m, _, _) => Laid.Rope(m, Looks.Hemp, [default, new(0, 0, -.06f), new(0, 0, -.12f)], _ => .0042f, .024f, 90, 7), .2f) { Throws = false }, Torn = new("snare-mark", (m, fine, _) =>
+    private static readonly House Piece = new("snare-cord", (m, _, _) => m.Tube(Looks.Hemp, [default, new(0, 0, -.12f)], _ => .0045f, null, 6), .2f) { Throws = false }, Torn = new("snare-mark", (m, fine, _) =>
     {
         // At the edge of the road: two broken stalks, and some red hair on a thorn.
         for (int i = 0; i < 5; i++) { float a = i * 1.3f; Vector3 foot = new(.10f * MathF.Cos(a), -.05f, .10f * MathF.Sin(a)), knee = foot + new Vector3(.03f * MathF.Cos(a), .42f + .08f * i, .03f * MathF.Sin(a)), tip = i is 1 or 3 ? knee + new Vector3(.20f, -.24f, -.06f * i) : knee + new Vector3(.07f * MathF.Cos(a), .34f, .07f * MathF.Sin(a)); m.Tube(Looks.Damp, [foot, knee], _ => .0055f, new(.55f, .44f, .32f), 6); m.Tube(Looks.Damp, [knee, Vector3.Lerp(knee, tip, .5f) + new Vector3(0, .015f, 0), tip], t => .005f * (1 - .6f * t), new(.55f, .44f, .32f), 6); for (int j = 0; j < 5; j++) Leaf(fine, Vector3.Lerp(knee, tip, .2f + .18f * j), a + j * 2, .05f, -.5f, 700 + i * 9 + j); }

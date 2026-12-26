@@ -51,7 +51,7 @@ Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on 
 
 ### Let the standard hosts do it
 
-A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare the opening picture and these scenes behind their loading bars. Every game gets the first part without `Looks`: one frame drawn at the start does not cover the frames after it, which have a history and moving shadows. With looks, the hosts then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
+A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare the opening picture and these scenes behind their loading bars. Every game gets the first part without `Looks`: one frame drawn at the start does not cover the frames after it, which have a history and moving shadows. With looks, the hosts then keep up to `KeptUploads`, by default 256 MiB, of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
 
 ```csharp
 public override IEnumerable<Scene> Looks(bool is3D, float aspect)
@@ -61,6 +61,27 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 ```
 
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
+
+### Look ahead during play
+
+A game with chapters or levels does not know at its start all that comes hours later, and looking at everything there would take minutes. Override `Ahead`. The standard hosts call it after each picture of live play and prepare the look it sets. Do that while something else covers the picture, such as the page between two chapters, because preparing takes longer than a frame. After the last look the shaders of all of them build on other threads. `Building` says how many are left, so a game can stay `Waiting` until it is 0:
+
+```csharp
+public override bool Waiting => _page && (_looks != null || Building > 0);
+
+public override bool Ahead(bool is3D, float aspect, out Scene? look)
+{
+    look = null;
+    if (_looks == null) return false;
+    if (_looks.MoveNext()) look = _looks.Current;   // null while a step only builds something
+    else _looks = null;
+    return _looks != null;
+}
+```
+
+The hosts keep what the looks upload within `KeptUploads`, 256 MiB if you do not override it. A chapter whose looks need more loses the first ones before play begins, and its first picture sends them again: 360 MB in one picture of Madness, which keeps 1 GiB on a computer.
+
+Leave the simulation alone there too, because captures, tests and replays never ask. [Madness](../samples/Madness/Game.cs) lets a second instance walk through the beats of the coming chapter while the player reads.
 
 ### Build the world in steps
 

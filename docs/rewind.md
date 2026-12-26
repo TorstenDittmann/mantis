@@ -53,9 +53,23 @@ The session keeps one checkpoint every `Interval` ticks and every input.
 | --- | --- | --- |
 | `Seconds` | 10 | The longest way back |
 | `Interval` | 10 | Ticks between checkpoints. Going back runs up to this many ticks at once to rebuild the ones in between. |
+| `FullEvery` | 8 | For `IDeltaRewindGame`, take a full snapshot every N checkpoints. Use 1 for full snapshots throughout. |
 | `MaxBytes` | 32 MiB | When it is full, the oldest checkpoints go and the way back gets shorter. |
 
 `GameSession.RewindBytes` tells how much is in use, counted like [checkpoint bytes](checkpoints.md#retention-and-takeover). Nothing is kept before the first live tick or in games without the interface. Use a smaller `Interval` when a tick is expensive, and a larger one when a checkpoint is big.
+
+### Keep sparse changes
+
+Implement `IDeltaRewindGame` in place of `IRewindableGame` to supply game-owned changes to the live rewind buffer. Each delta refers directly to a full snapshot. Keep the complete checkpoint methods for ordinary seeks and fallback. For a fixed-size byte table called `Slots` that holds the entire mutable game state, the two extra methods can be this small.
+
+```csharp
+public byte[]? CaptureDelta(ReadOnlySpan<byte> basis) => CheckpointDelta.Encode(basis, Slots);
+
+public void RestoreDelta(ReadOnlySpan<byte> basis, ReadOnlySpan<byte> changes) =>
+    CheckpointDelta.Apply(basis, changes, Slots);
+```
+
+The helper records changed 32-byte blocks, including cleared slots. Include each entity's generation in those bytes so resuming before ID reuse restores the former owner. For another format, return null when the state needs a full capture. When the original tick expires, the oldest dependent delta still accounts for the full base. If even that base cannot stay in the budget, the next capture starts a new group. See the [retention and seek measurements](engine-systems.md#measurements).
 
 ## Sound
 

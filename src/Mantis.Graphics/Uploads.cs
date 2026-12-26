@@ -39,6 +39,8 @@ public partial class GpuHost
     public int GeometryBuffers => _buffers.Count;
     /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
     public long GeometryBytes { get; private set; }
+    /// <summary>Bytes copied to instance buffers in this upload, including full replacements.</summary>
+    public long InstanceUploadBytes { get; private set; }
     /// <summary>
     /// How many of the host's vertex, index and instance buffers are parts of larger GPU buffers, how many larger ones
     /// hold them, and the bytes of those with their free room.
@@ -83,6 +85,7 @@ public partial class GpuHost
         int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
         size = checked(size + mapBytes);
         _direct = 0;
+        InstanceUploadBytes = 0;
 
         UploadCacheHits = 0;
         TrimUploads(UploadCacheLimit);
@@ -324,7 +327,14 @@ public partial class GpuHost
                     // An earlier pose of another size has no place to go back to.
                     if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier);
                 }
-                // Every replacement covers the entire buffer.
+                // Temporal swaps, recycled buffers and derived instance arrays need a full replacement.
+                if (source is Instance[] instances)
+                {
+                    if (reuse && handle == existing.Handle && instances.Length >= 256 &&
+                        DynamicInstances.Owner(instances) is { } owner && owner.Revision == revision &&
+                        PatchInstances(pass, handle, instances, owner, existing.Revision)) continue;
+                    InstanceUploadBytes += bytes;
+                }
                 var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });
                 if (_packed.TryGetValue(source, out var packed) && packed.Form == form && packed.Bytes == bytes) packed.Data.CopyTo(target);
                 else if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
@@ -452,6 +462,25 @@ public partial class GpuHost
     }
 
     private bool Uses(object key) => _buffers.TryGetValue(key, out var buffer) ? buffer.Used == _uploads : _visible.Contains(key);
+
+    private bool PatchInstances(nint pass, nint handle, Instance[] values, DynamicInstances owner, ulong baseline)
+    {
+        Span<InstanceRange> ranges = stackalloc InstanceRange[128];
+        int count = owner.ChangesSince(baseline, ranges);
+        int changed = 0;
+        foreach (var range in ranges[..count]) changed += range.Count;
+        if (changed >= values.Length / 2) return false;
+        int stride = Unsafe.SizeOf<Instance>();
+        foreach (var (start, length) in ranges[..count])
+        {
+            var data = MemoryMarshal.AsBytes(values.AsSpan(start, length));
+            var region = new GPUBufferRegion { Buffer = handle, Offset = (uint)(start * stride), Size = (uint)data.Length };
+            data.CopyTo(StageGPUBuffer(pass, region));
+        }
+        _direct -= (values.Length - changed) * stride;
+        InstanceUploadBytes += changed * stride;
+        return true;
+    }
 
     // Bring back a buffer that left the scene but is still on the GPU.
     private bool Restore(object key, ulong revision, out GeometryUpload buffer)

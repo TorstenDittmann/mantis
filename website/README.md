@@ -12,7 +12,19 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has every still and clip on the home page. The game pages and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
+A clean checkout has every still and clip on the home page. When a live player is missing or WebGPU is unavailable, a visitor can watch a recorded preview if the scene has one. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback pictures and detect the exported players. Restart the dev server after exporting one.
+
+## Preview playback
+
+Select a picture in the showcase to see the recording or larger still. Switch views with the thumbnails or arrow keys and press Escape to close. The play and source links below each picture still open their destinations directly.
+
+Oathbreaker and Spanbreaker offer **Watch preview** before the game downloads. **Close game** unloads the player, including during startup, and returns to the choice of game or recording.
+
+The home reel counts playback time only while visible. The showcase and feature cards play one clip at a time, giving priority to the card under the pointer or keyboard focus. Reduced motion and the browser's data saver turn off automatic previews. First Light starts on request and its **Orbit camera** button enables dragging and zooming inside the player.
+
+Run `dotnet run website/clips.cs -- --compact` at the repository root with FFmpeg before starting Vite or building the site. This optional step encodes the existing clips at 768 × 432 and 30 fps for smaller players, including phones. Larger players use the originals. The deploy workflow caches the small files in `static/public/previews/`. If a source recording changes, the site uses the original until a matching small file is available.
+
+Run `dotnet run tests/website-previews.cs -- website/build` at the repository root to check the built pages with Chromium, including the gallery, motion preferences and WebGPU fallbacks. Add `--live` to launch, pause and resume each exported gallery scene as well. Set `CHROMIUM_PATH` to use an installed browser.
 
 ## Pages
 

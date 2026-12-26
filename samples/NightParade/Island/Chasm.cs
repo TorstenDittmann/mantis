@@ -164,7 +164,7 @@ internal static class Chasm
         var faces = new List<uint>(); for (int i = 0; i < rings; i++) for (int k = 0; k < round; k++) { uint a = (uint)(i * (round + 1) + k), b = a + 1, c = a + round + 1, d = c + 1; faces.AddRange([a, b, c, b, d, c]); }
         return new(points, [.. faces]) { Shading = Assets.Load(typeof(Chasm).Assembly).Surface("island_foam").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None, Order = -7 }) };
     });
-    private static readonly PuffField Mist = new(120, new PuffStyle { Erosion = .30f, Translucency = .55f, Billows = .8f });
+    private static readonly PuffField Mist = new(120, new PuffStyle { Erosion = .30f, Translucency = .55f, Billows = .8f, Strokes = 1 });
 
     public static bool Beside() => Walls.Beside();
     public static IEnumerable<Action> Parts() { for (int i = 0; i < 3; i++) yield return () => Walls.Ahead(); yield return () => _stream ??= new(); yield return () => _ = Boil.Value; }

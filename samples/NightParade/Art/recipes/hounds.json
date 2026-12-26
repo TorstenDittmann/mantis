@@ -56,7 +56,7 @@
     "hounds_find": { "source": "hounds/find.glsl" },
     "hounds_mark": { "source": "hounds/mark.glsl", "textures": { "litter": "color", "shingle": "color" } },
     "hounds_crack": { "source": "hounds/crack.glsl" },
-    "hounds_ice": { "source": "hounds/ice.glsl" },
+    "hounds_ice": { "source": "hounds/ice.generated.glsl" },
     "hounds_drift": { "source": "hounds/drift.glsl" },
     "hounds_whale": { "source": "hounds/whale.glsl", "vertex": "hounds/whale.vert.glsl" },
     "hounds_nozuchi": { "source": "hounds/nozuchi.glsl" },

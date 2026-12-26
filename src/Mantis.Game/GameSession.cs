@@ -6,15 +6,24 @@ namespace Mantis.Game;
 /// <summary>Shares replay, reset, seek and takeover behavior between every host.</summary>
 public sealed partial class GameSession
 {
-    private readonly Replay<GameInput>? _replay;
-    private readonly Replay<PlayerCommand>? _commands;
-    private readonly Replay<PartyCommand>? _party;
+    // The recording to follow. A game's own can take seconds to make, and whoever plays never needs it, so it is only
+    // made when something asks for it. How far it has been followed counts from then on.
+    private readonly bool _byParty, _byCommand;
+    private Replay<GameInput>? _replay;
+    private Replay<PlayerCommand>? _commands;
+    private Replay<PartyCommand>? _party;
+    private int? _last;
     private int _next;
     private bool _branched;
     // Left set by a tick that threw, whose input is not in the history yet.
     private bool _stepping;
     public Game Game { get; private set; }
-    public int LastTick { get; private set; }
+    /// <summary>The last tick of the recording.</summary>
+    public int LastTick
+    {
+        get => _last ??= _byParty ? Party.LastTick : _byCommand ? Commands.LastTick : Inputs.LastTick;
+        private set => _last = value;
+    }
     public GameInput LastInput { get; private set; }
     /// <summary>The last tick's command. In a <see cref="PartyGame"/>, the first player's.</summary>
     public PlayerCommand LastCommand { get; private set; }
@@ -29,27 +38,47 @@ public sealed partial class GameSession
         ResetGame();
         if (party != null && game is not PartyGame)
             throw new ArgumentException("Only a party game takes inputs of several players.", nameof(party));
-        if (game is PartyGame partyGame)
+        if (game is PartyGame)
         {
             if (replay != null || commands != null)
                 throw new ArgumentException("A party game requires inputs with seats and players.", nameof(party));
-            _party = party ?? partyGame.PartyReplay;
-            foreach (ref readonly var entry in _party.Inputs) entry.Input.Validate();
-            LastTick = _party.LastTick;
+            _byParty = true;
+            if (party != null) _party = Checked(party);
         }
-        else if (game is CommandGame commandGame)
+        else if (game is CommandGame)
         {
             if (replay != null) throw new ArgumentException("A command game requires command inputs.", nameof(replay));
-            _commands = commands ?? commandGame.CommandReplay;
-            foreach (ref readonly var entry in _commands.Inputs) entry.Input.Validate();
-            LastTick = _commands.LastTick;
+            _byCommand = true;
+            if (commands != null) _commands = Checked(commands);
         }
         else
         {
             if (commands != null) throw new ArgumentException("This game requires simple inputs.", nameof(commands));
-            _replay = replay ?? game.Replay;
-            LastTick = _replay.LastTick;
+            _replay = replay;
         }
+    }
+
+    private static Replay<PartyCommand> Checked(Replay<PartyCommand> replay)
+    {
+        foreach (ref readonly var entry in replay.Inputs) entry.Input.Validate();
+        return replay;
+    }
+
+    private static Replay<PlayerCommand> Checked(Replay<PlayerCommand> replay)
+    {
+        foreach (ref readonly var entry in replay.Inputs) entry.Input.Validate();
+        return replay;
+    }
+
+    private Replay<PartyCommand> Party => _party ??= Reached(Checked(((PartyGame)Game).PartyReplay));
+    private Replay<PlayerCommand> Commands => _commands ??= Reached(Checked(((CommandGame)Game).CommandReplay));
+    private Replay<GameInput> Inputs => _replay ??= Reached(Game.Replay);
+
+    // Skip what lies behind the game when the recording comes in the middle of play.
+    private Replay<T> Reached<T>(Replay<T> replay) where T : struct
+    {
+        for (_next = 0; _next < replay.Inputs.Length && replay.Inputs[_next].Tick <= Game.Tick; _next++) { }
+        return replay;
     }
 
     private void ResetGame()
@@ -103,30 +132,28 @@ public sealed partial class GameSession
     public bool Step(GameInput? input = null)
     {
         Played = false;
-        if (_party != null || _commands != null)
+        if (_byParty || _byCommand)
         {
             if (Game.IsComplete && !CanTurnTime) return false;
             if (input is not (null or GameInput.None))
                 throw new InvalidOperationException("Use StepCommand with a command game.");
-            if (input.HasValue) return _party != null ? StepParty(default) : StepCommand(default);
+            if (input.HasValue) return _byParty ? StepParty(default) : StepCommand(default);
         }
         else if (input.HasValue && Direct(default, input.Value) is { } directed) return directed;
         if (!input.HasValue) FinishTimeControl();
         if (Game.IsComplete) return false;
-        if (_party != null) return AdvanceParty(null);
-        if (_commands != null) return AdvanceCommand(null);
+        if (_byParty) return AdvanceParty(null);
+        if (_byCommand) return AdvanceCommand(null);
         _branched |= input.HasValue;
-        var inputs = _replay!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) input ??= inputs[_next].Input;
-        return Advance(default, input ?? GameInput.None);
+        return Advance(default, input ?? Next(Inputs));
     }
 
     /// <summary>Replace exactly one replay tick with a live command, including an explicitly idle one.</summary>
     public bool StepCommand(PlayerCommand command)
     {
-        if (_party != null) return StepParty(new(command));
+        if (_byParty) return StepParty(new(command));
         Played = false;
-        if (_commands == null) throw new InvalidOperationException("Use Step with a simple-input game.");
+        if (!_byCommand) throw new InvalidOperationException("Use Step with a simple-input game.");
         if (Game.IsComplete && !CanTurnTime) return false;
         command.Validate();
         if (Direct(command, GameInput.None) is { } directed) return directed;
@@ -137,7 +164,7 @@ public sealed partial class GameSession
     public bool StepParty(PartyCommand command)
     {
         Played = false;
-        if (_party == null) throw new InvalidOperationException("Use StepCommand or Step with a game for one player.");
+        if (!_byParty) throw new InvalidOperationException("Use StepCommand or Step with a game for one player.");
         if (Game.IsComplete && !CanTurnTime) return false;
         command.Validate();
         if (Direct(command.One, GameInput.None, command) is { } directed) return directed;
@@ -147,19 +174,19 @@ public sealed partial class GameSession
     private bool AdvanceParty(PartyCommand? command)
     {
         _branched |= command.HasValue;
-        var inputs = _party!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) command ??= inputs[_next].Input;
-        var party = ((PartyGame)Game).Normalize(command.GetValueOrDefault());
+        var party = ((PartyGame)Game).Normalize(command ?? Next(Party));
         return Advance(party.One, GameInput.None, party);
     }
 
     private bool AdvanceCommand(PlayerCommand? command)
     {
         _branched |= command.HasValue;
-        var inputs = _commands!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) command ??= inputs[_next].Input;
-        return Advance(command.GetValueOrDefault(), GameInput.None);
+        return Advance(command ?? Next(Commands), GameInput.None);
     }
+
+    // What the recording does in the next tick.
+    private T Next<T>(Replay<T> replay) where T : struct =>
+        _next < replay.Inputs.Length && replay.Inputs[_next].Tick == Game.Tick + 1 ? replay.Inputs[_next].Input : default;
 
     private bool Advance(PlayerCommand command, GameInput input, PartyCommand party = default)
     {
@@ -178,14 +205,14 @@ public sealed partial class GameSession
         int next = Game.Tick + 1;
         if (_party != null ? _next < _party.Inputs.Length && _party.Inputs[_next].Tick == next
             : _commands != null ? _next < _commands.Inputs.Length && _commands.Inputs[_next].Tick == next
-            : _next < _replay!.Inputs.Length && _replay.Inputs[_next].Tick == next) _next++;
+            : _replay != null && _next < _replay.Inputs.Length && _replay.Inputs[_next].Tick == next) _next++;
         LastCommand = command;
         LastInput = input;
         LastParty = party;
         _stepping = true;
         Game.DebugDraw?.BeginTick(next);
         bool stepped = Game is PartyGame together ? together.StepValidated(party)
-            : _commands != null ? ((CommandGame)Game).StepValidated(command) : Game.Step(input);
+            : _byCommand ? ((CommandGame)Game).StepValidated(command) : Game.Step(input);
         Game.DebugDraw?.EndTick();
         _stepping = false;
         return stepped;
@@ -201,7 +228,7 @@ public sealed partial class GameSession
         var snapshot = new JsonObject
         {
             ["tick"] = game.Tick,
-            ["input"] = _party != null ? LastParty.ToJson() : _commands != null ? LastCommand.ToJson() : JsonValue.Create(TraceData.Name(LastInput)),
+            ["input"] = _byParty ? LastParty.ToJson() : _byCommand ? LastCommand.ToJson() : JsonValue.Create(TraceData.Name(LastInput)),
             ["state"] = game.State,
             ["completed"] = game.IsComplete,
             ["events"] = events

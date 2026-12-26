@@ -87,7 +87,7 @@ internal sealed class Mine
         {
             // It pushes most in the middle of its way and lets go for a moment where it turns round. The stern swings a little with it.
             float hard = (.34f + 1.32f * cos * cos) * _pull; world.ApplyForce(_body, Scale(ahead, Push * hard * (hard < 0 ? .55f : 1)), To(new(0, .12f, -1.2f))); world.ApplyForce(_body, Scale(right, -.13f * cos * MathF.Abs(_pull)), To(new(0, .15f, -3)));
-            int side = cos >= 0 ? 1 : -1; if (side != _side) { _side = side; w.Cue("wood", To(Peg), .16f); w.Cue("wade", To(new(.2f * side, .1f, -4.6f)), .20f); }
+            int side = cos >= 0 ? 1 : -1; if (side != _side) { _side = side; w.Cue("scull", To(Peg), .7f); w.Cue("wade", To(new(.2f * side, .1f, -4.6f)), .20f); }
         }
         // Whoever leans on the oar turns the boat, better when it goes.
         world.ApplyForce(_body, Scale(right, -Leans * _lean * (.62f + .38f * MathF.Min(1, MathF.Abs(Speed) / 2))), To(new(0, .12f, -3)));

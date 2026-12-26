@@ -24,6 +24,7 @@ internal readonly record struct Fire(Flame Kind, Vector3 At, float Size = 1, flo
 internal sealed class Fires
 {
     private readonly Mesh _sheet;
+    private DynamicInstances? _sheets;
     private readonly Dictionary<Vector3, (ParticleEmitter Embers, int Seen)> _embers = [];
     private readonly List<(Vector3 At, Vector3 Light, float Range, float Weight, Flame Kind, uint Seed)> _groups = [];
     private int _frame;
@@ -50,7 +51,8 @@ internal sealed class Fires
     public void Draw(Scene scene, in Sight sight, WindField wind)
     {
         _frame++; _groups.Clear(); var fires = sight.Fires; if (fires.Count == 0) return;
-        float time = sight.Seconds; var sheets = new Instance[fires.Count];
+        float time = sight.Seconds;
+        if (_sheets?.Count != fires.Count) _sheets = new(fires.Count);
         for (int i = 0; i < fires.Count; i++)
         {
             var fire = fires[i]; var (wide, tall, light, range) = Look(fire.Kind); uint seed = fire.Key > 0 ? fire.Key * 2654435761u >> 8 : Seed(fire.At); float lit = Math.Clamp(fire.Lit, 0, 1), grown = fire.Size * (.35f + .65f * lit);
@@ -58,12 +60,12 @@ internal sealed class Fires
             // The third axis carries the lean, since a sheet has no depth.
             var place = Matrix4x4.CreateScale(wide * grown, tall * grown, 1); (place.M31, place.M32, place.M33) = (air.X, 0, air.Z);
             place.Translation = fire.At - new Vector3(0, fire.Kind == Flame.Candle ? .004f : .05f * tall * grown, 0);
-            sheets[i] = new(place, new((seed & 0xffff) / 65536f, fire.Kind == Flame.Candle ? 0 : 1, fire.Kind == Flame.Blue ? 1 : 0, lit));
+            _sheets[i] = new(place, new((seed & 0xffff) / 65536f, fire.Kind == Flame.Candle ? 0 : 1, fire.Kind == Flame.Blue ? 1 : 0, lit));
             if (lit <= 0) continue;
             if (fire.Light > 0) Group(fire.At + new Vector3(0, tall * grown * .45f, 0), light * (fire.Light * lit * fire.Size * fire.Size), range * Sqrt(fire.Size), fire.Kind, seed);
             if (fire.Kind != Flame.Candle && Vector3.DistanceSquared(fire.At, sight.Eye) < 40 * 40) Embers(scene, fire, seed, time, wind);
         }
-        scene.Batches.Add(new(_sheet, sheets) { Passes = RenderPass.Transparent, SoftDistance = .05f });
+        scene.Batches.Add(_sheets.Bind(_sheet, RenderPass.Transparent) with { SoftDistance = .05f });
         foreach (var g in _groups)
         {
             // Fires breathe, and now and then they duck.
