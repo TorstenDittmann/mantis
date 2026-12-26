@@ -10,6 +10,7 @@
 #:include leaves.cs
 #:include boughs.cs
 #:include needles.cs
+#:include cedars.cs
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 
@@ -21,11 +22,12 @@ if (look) { Easel.Save(args[1], [.. ForestWorks.All.Where(r => names.Contains(r.
 foreach (var r in ForestWorks.All.Where(r => names.Length == 0 || names.Contains(r.Name))) { r.Pour().Write(Path.Combine(made, r.Name), !flat.Contains(r.Name)); Console.WriteLine(r.Name); }
 if (names.Length == 0 || names.Contains("leaves")) { Leaves.Write(Path.Combine(made, "leaves")); Console.WriteLine("leaves"); }
 if (names.Length == 0 || names.Contains("boughs")) { Boughs.Write(Path.Combine(made, "boughs")); Console.WriteLine("boughs"); }
+if (names.Length == 0 || names.Contains("cedars")) { Cedars.Write(Path.Combine(made, "cedars")); Console.WriteLine("cedars"); }
 if (names.Length == 0 || names.Contains("needles")) { Needles.Write(Path.Combine(made, "needles")); Console.WriteLine("needles"); }
 // One small scene for each, so that `mantis prepare` compresses the pictures.
-foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves").Append("boughs").Append("needles"))
+foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves").Append("boughs").Append("needles").Append("cedars"))
 {
-    bool cut = name is "leaves" or "boughs" or "needles"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
+    bool cut = name is "leaves" or "boughs" or "needles" or "cedars"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
     var pbr = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = 0 } }; if (!flat.Contains(name)) pbr["metallicRoughnessTexture"] = new JsonObject { ["index"] = 1 }; var material = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr };
     if (cut) { material["alphaMode"] = "MASK"; material["alphaCutoff"] = .4; material["doubleSided"] = true; material["normalTexture"] = new JsonObject { ["index"] = 2 }; material["occlusionTexture"] = new JsonObject { ["index"] = 1 }; }
     string[] parts = cut ? ["color", "facts", "normal"] : flat.Contains(name) ? ["color"] : ["color", "facts"];
