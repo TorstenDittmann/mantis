@@ -31,6 +31,7 @@ internal static partial class All
         Smithy,
         Stall,
         Sticks,
+        Tanuki,
         Tea,
         Temple,
         Travellers,
