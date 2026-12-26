@@ -40,11 +40,14 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     public new Vector3 Head => Feet + Direction(Yaw, Pitch) * (Long * .42f);
     public Vector3 Eye => Feet + Direction(Yaw, Pitch) * (Long * .33f);
 
+    /// <summary>Where it breathes, on top of the head.</summary>
+    public Vector3 Hole { get { var (s, c) = SinCos(Pitch); return Feet + Direction(Yaw, Pitch) * 2.42f + new Vector3(0, .58f * c, 0); } }
+
     public enum Aim { Circle, Shadow, Look, Strike, Bite, Dive, Gone }
     public Aim Now { get; private set; }
     /// <summary>Ticks since it began what it does now, or the second half of it.</summary>
     public int Age { get; private set; }
-    public bool Biting => Now == Aim.Bite && _held;
+    public bool Biting => Now == Aim.Bite && _held && _grips;
     /// <summary>It stands upright in the water and looks.</summary>
     public bool Looking => Now == Aim.Look && _held;
     /// <summary>Whom the bite holds, as the number of an oar.</summary>
@@ -54,7 +57,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     // How it moves: its speed through the water in the world, how fast it turns and nods, and all of it one tick ago.
     private Vector3 _move = Scale(Direction(yaw, 0), 2); private float _turning, _nodding, _arch; private (Vector3 At, float Yaw, float Pitch, float Roll, float Bend, float Heave) _was = (at, yaw, 0, 0, 0, 0);
     // Its lungs: when the next breath is due, how many of this row are left, and since when it is coming up for one. Its tail: how long it beats, then glides.
-    private int _lives, _due = 90, _row = 2, _rises = -1; private bool _blew; private int _strokes; private bool _runs; private Vector3 _kick;
+    private int _lives, _due = 90, _row = 2, _rises = -1; private bool _blew; private int _strokes; private bool _runs, _turns, _grips; private Vector3 _kick; private float _from = 1;
 
     // ---- What the chapter says
 
@@ -67,12 +70,12 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     public Orca Strike(Floe floe) { (_floe, _boat, _held) = (floe, null, false); Begin(Aim.Strike); return this; }
     public Orca Strike(Whaleboat boat) { (_boat, _floe, _held) = (boat, null, false); Begin(Aim.Strike); return this; }
     /// <summary>Come at a boat from the side and take the man at an oar.</summary>
-    public Orca Bite(Whaleboat boat, int oar) { (_boat, Prey, _held, _runs) = (boat, oar, false, false); Begin(Aim.Bite); return this; }
+    public Orca Bite(Whaleboat boat, int oar) { (_boat, Prey, _held, _runs, _turns, _grips) = (boat, oar, false, false, false, false); Begin(Aim.Bite); return this; }
     /// <summary>Stand up in the water beside the way of a boat without a sound, look at the man at an oar while the boat goes by, and sink again. Whoever strikes it now has it at the oar.</summary>
     public Orca Peer(Whaleboat boat, int oar) { (_boat, Prey, _held) = (boat, oar, false); _spot = Open(boat, Whaleboat.Side(oar)); Begin(Aim.Look); return this; }
     public Orca Leave() { if (Now != Aim.Gone) { _held = false; _around = Away(); Begin(Aim.Gone); } return this; }
     private void Begin(Aim aim) { if (Now != aim) Age = 0; Now = aim; }
-    private void Dive() { (_held, _runs) = (false, false); _around = Away(); Begin(Aim.Dive); }
+    private void Dive() { (_held, _runs, _turns, _grips) = (false, false, false, false); _around = Away(); Begin(Aim.Dive); }
     public float Near(Vector3 at) => MathF.Min(Length(at - Head), Length(at - Feet));
 
     // ---- What it does
@@ -118,8 +121,7 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     // What it struck stops it, and it falls away to the side of the boat.
     private void Rebound()
     {
-        if (_kick != default) { _move += Scale(_kick - _move, .12f); if (Age > 24) _kick = default; } else if (Age < 14 && _boat != null) _move = Scale(_move, .90f); if (_boat is not { } boat || Feet.Y < Swell - 3) return; var off = boat.In(Feet); if (MathF.Abs(off.X) > 2.6f || MathF.Abs(off.Z) > 6.5f) return;
-        _move += Rotate(new((off.X < 0 ? -1 : 1) * 6 * World.Dt, 0, 0), boat.Turn) - new Vector3(0, 5 * World.Dt, 0);
+        if (_kick != default) { _move += Scale(_kick - _move, .12f); if (Age > 24) _kick = default; } else if (Age < 14 && _boat != null) _move = Scale(_move, .90f);
     }
 
     private void Stand(World world)
@@ -133,20 +135,32 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
 
     private float Seize(World world)
     {
-        int side = Whaleboat.Side(Prey); float along = Whaleboat.Thwarts[Prey]; var seat = _boat!.Out(new(side * 1.45f, .55f, along)); var outward = Rotate(new(side, 0, 0), _boat.Turn) with { Y = 0 }; outward = Scale(outward, 1 / MathF.Max(.1f, Length(outward)));
+        // While it still turns before the bow it may come out on the other side, and then it takes the man who sits there.
+        if (!_held && _boat!.In(Feet) is { Z: < -6 } own_ && own_.X * Whaleboat.Side(Prey) < -.4f && _boat.Men[Prey ^ 1]) Prey ^= 1;
+        int side = Whaleboat.Side(Prey); float along = Whaleboat.Thwarts[Prey]; var seat = _boat!.Out(new(side * 1.5f, .72f, along)); if (!_runs && !_held) { var own = _boat.In(Feet); _from = Math.Clamp(MathF.Atan2(own.X * side - 1.45f, along - own.Z), .40f, 1.7f); }
+        if (_held) _from += (1.15f - _from) * .09f;
+        // It lies along the line on which it came: past the bow and down the side, or straight at it.
+        var (fs, fc) = SinCos(_from); var outward = Rotate(new(side * fs, 0, -fc), _boat.Turn) with { Y = 0 }; outward = Scale(outward, 1 / MathF.Max(.1f, Length(outward)));
         if (!_held)
         {
-            // It comes in at the surface from wherever it is on that side, or it takes a place out there first and turns. One has about three seconds.
-            var off = Feet - seat; float far = Flat(seat), out_ = Dot(off, outward); if (!_runs && out_ > 2.5f && out_ > .3f * far && Toward(seat) > .55f && far < 22) _runs = true; else if (_runs && (Toward(seat) < .1f || out_ < .5f)) _runs = false; bool turned = _runs;
-            if (turned) Swim(world, seat + Scale(_boat.Ahead, _boat.Speed * MathF.Min(2.5f, far / 6)), 5.8f, far < 8 ? 1.0f : 1.35f, null, true, _boat); else Swim(world, seat + Scale(outward, 10), 6, 3.0f);
-            if (turned && Length(Head - seat) < 2.4f) { _held = true; Age = 0; world.Say("breach", seat, Vector3.UnitY, 1, Id, "bite"); _boat.Shove(-outward, .55f); sea.Water.Ripples!.Splash(new(Head.X, Head.Z), 1.8f, .4f); } else if (Age > 60 * 14) Dive(); return turned && far < 7 ? .9f : 0;
+            // It comes in at the surface from before the bow, on that side, where everybody who steers sees it. If it is elsewhere it goes there first, under water. One has about three seconds.
+            var off = Feet - seat; float far = Flat(seat), out_ = Dot(off, outward); if (!_runs && out_ > .5f * far && far > 6.5f && Toward(seat) > .55f && far < 22) _runs = true; else if (_runs && (Toward(seat) < .1f || out_ < .5f)) _runs = false; bool turned = _runs;
+            if (turned) Swim(world, seat + Scale(outward, far > 6 ? Math.Clamp(far * .6f, 0, 9) : -5) + Scale(_boat.Ahead, _boat.Speed * MathF.Min(2.5f, far / 6)), 5.8f, far < 8 ? 1.3f : 1.45f, null, true, _boat); else
+            {
+                // First it gains room to turn, up the open water before the boat. It turns there, and comes back down the same lane.
+                var lane = South.Ahead(_boat.At, 17); float left = Flat(lane), room = Flat(_boat.At); if (left < 5 || room > 19 || room > 12 && Age > 60 * 4) _turns = true; else if (room < 7) _turns = false; if (_turns) Swim(world, seat, 5, 1.5f); else Swim(world, lane, 6.8f, 2.6f);
+            }
+            if (turned && Length(Head - seat) < 3.6f && Dot(off, outward) > 2.2f && _boat.In(Feet).X * side > 1.3f) { _held = true; Age = 0; } else if (Age > 60 * 14) Dive(); return turned && far < 7 ? .9f : 0;
         }
+        // The last two metres it throws itself at the rim. If the man is out of its reach by then it comes again.
+        if (!_grips) { if (Length(Head - seat) < 1.35f) { _grips = true; Age = 0; world.Say("breach", seat, Vector3.UnitY, 1, Id, "bite"); _boat.Shove(-outward, .55f); sea.Water.Ripples!.Splash(new(Head.X, Head.Z), 1.8f, .4f); } else if (Age > 80) { _held = _runs = _turns = false; Age = 0; return 0; } }
+        Bow *= .95f;
         // Its head lies over the rim for as long as the man can hold on, and its weight pulls the boat down on that side. It tears in jerks and rests between them.
-        var (tug, _) = SinCos(Age * .19f); float tears = MathF.Max(0, SinCos(Age / 60f * 2.6f).Sin); var bite = seat + new Vector3(0, .10f * tug * tears, 0); float pitch = .62f + .10f * tug * tears; Nod(pitch, 1.6f, 4); Steer(MathF.Atan2(-outward.X, outward.Z) + .16f * tug * tears, 1.5f, 5); Roll += (.38f * tug * tears - Roll) * .10f; Bend += (-.30f * tug * tears - Bend) * .08f; Heave += (.25f - Heave) * .05f;
+        var (tug, _) = SinCos(Age * .19f); float tears = !_grips ? 0 : MathF.Max(0, SinCos(Age / 60f * 2.6f).Sin); var bite = seat + new Vector3(0, .10f * tug * tears, 0); float pitch = .62f + .10f * tug * tears; Nod(pitch, 1.6f, 4); Steer(MathF.Atan2(-outward.X, outward.Z) + .16f * tug * tears, _grips ? 1.5f : 2.4f, 7); Roll += (.38f * tug * tears - Roll) * .10f; Bend += (-.30f * tug * tears - Bend) * .08f; Heave += (.25f - Heave) * .05f;
         // The jaws hold on to the boat, and the rest hangs from them.
-        var goal = bite - Scale(Direction(Yaw, Pitch), Long * .42f); var pull = Scale(goal - Feet, 9) + Scale(_boat.Ahead, _boat.Speed); _move += Scale(Shorten(pull - _move, 14 * World.Dt + .004f * Age), .5f); Feet += Scale(_move, World.Dt); if (tears > .5f) _boat.Shove(outward, .012f);
-        if (Age % 40 == 5) { world.Say("claw", Head, -outward, .8f, Id, "boat"); _boat.Hull.Pour(0, .035f); sea.Water.Ripples!.Splash(new(Feet.X, Feet.Z), 1.4f, .22f); }
-        if (Age > 270) { _boat.Men[Prey] = false; world.Say("taken", Head, outward, 1, Id, $"sailor-{Prey}"); LetGo(outward); } return Age < 24 ? 1 : .5f;
+        var goal = bite + Scale(outward, Long * .42f * SinCos(Pitch).Cos) - new Vector3(0, Long * .42f * SinCos(Pitch).Sin, 0); var pull = (_grips ? Scale(goal - Feet, 7) : Shorten(Scale(goal - Feet, 5), 5)) + Scale(_boat.Ahead, _boat.Speed); _move += Scale(Shorten(pull - _move, (_grips ? 26 : 20) * World.Dt), .5f); Feet += Scale(_move, World.Dt); if (tears > .5f) _boat.Shove(outward, .012f);
+        if (_grips && Age % 40 == 5) { world.Say("claw", Head, -outward, .8f, Id, "boat"); _boat.Hull.Pour(0, .035f); sea.Water.Ripples!.Splash(new(Feet.X, Feet.Z), 1.4f, .22f); }
+        if (Age > 270) { _boat.Men[Prey] = false; world.Say("taken", Head, outward, 1, Id, $"sailor-{Prey}"); LetGo(outward); } return !_grips || Age < 14 ? 1 : .5f;
     }
     // It slides back off the rim on its side, and sinks.
     private void LetGo(Vector3 outward) { Dive(); _kick = Scale(outward, 3.6f) - new Vector3(0, 1.4f, 0); _around = Feet + Scale(outward, 25); }
@@ -164,13 +178,19 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         var best = Feet; float most = -999; for (int i = 0; i < 16; i++) { var way = Direction(i * MathF.Tau / 16, 0); float worth = .6f * Dot(way, Direction(Yaw, 0)); for (int k = 1; k <= 5; k++) worth -= MathF.Max(0, Bed(Feet.X + way.X * k * 7, Feet.Z + way.Z * k * 7) + 9) * (k < 3 ? 1.6f : .7f); foreach (var boat in sea.Boats) { var to = (boat.At - Feet) with { Y = 0 }; worth -= Dot(way, to) / MathF.Max(1, Length(to)); } if (worth > most) (most, best) = (worth, Feet + Scale(way, 45)); }
         return best;
     }
+    /// <summary>The man at an oar whom it can reach best: there must be water before the bow on his side to come from.</summary>
+    public int Choose(Whaleboat boat)
+    {
+        int best = 0; float least = 999; var own = boat.In(Feet); bool before = own.Z < 0; for (int i = 0; i < 4; i++) { if (!boat.Men[i]) continue; int side = Whaleboat.Side(i); float cost = .5f * (3 - i) + (own.X * side < 0 ? 3 : 0); if (!before) foreach (float far in (ReadOnlySpan<float>)[6, 11, 16]) { var at = boat.Out(new(side * (1.5f + far * .85f), 0, Whaleboat.Thwarts[i] - far * .5f)); if (Bed(at.X, at.Z) > -4) cost += 30; if (sea.Under(at, 1) != null) cost += far < 9 ? 14 : 5; if (far > 15) cost += Flat(at) * 1.6f; } if (cost < least) (least, best) = (cost, i); }
+        return best;
+    }
     // Open water beside the way of a boat, some metres ahead of it. The other side does as well when ice lies on this one.
     private Vector3 Open(Whaleboat boat, int side)
     {
-        var best = boat.At; float most = -99; foreach (int s in (ReadOnlySpan<int>)[side, -side]) for (float ahead = 9; ahead <= 17; ahead += 2) for (float off = 3.0f; off <= 5; off += 1)
+        var best = boat.At; float most = -99; foreach (int s in (ReadOnlySpan<int>)[side, -side]) for (float ahead = 13; ahead <= 23; ahead += 2) for (float off = 3.0f; off <= 5; off += 1)
         {
             var at = South.Ahead(boat.At, ahead); var next = South.Ahead(boat.At, ahead + 3) - at; float far = MathF.Max(.1f, Length(next)); at += new Vector3(-next.Z, 0, next.X) * (s * off / far); float room = 9; foreach (var floe in sea.Floes) room = MathF.Min(room, Sea.Gap(floe, at)); if (Bed(at.X, at.Z) > -7) room = -9;
-            float worth = MathF.Min(room, 2) * 2 + (s == side ? .8f : 0) - .15f * MathF.Abs(ahead - 13) - .3f * off; if (worth > most) (most, best, _round) = (worth, at, s);
+            float worth = MathF.Min(room, 2) * 2 + (s == side ? .8f : 0) - .15f * MathF.Abs(ahead - 19) - .3f * off; if (worth > most) (most, best, _round) = (worth, at, s);
         }
         return best;
     }
@@ -184,23 +204,23 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         // What lies over the next seconds of its way. Ice asks for four metres, for the fin is long.
         for (float f = -3; f <= 17; f += 2) { var p = Feet + Scale(ahead, f); if (sea.Under(p, .9f) is { } floe && floe != spare) { roof = MathF.Max(roof, 3.9f * South.Smooth(18, 9, f)); open = false; } foreach (var boat in sea.Boats) if (boat != prey && !(Now == Aim.Strike && boat == _boat)) { var q = boat.In(p with { Y = boat.At.Y }); if (MathF.Abs(q.X) < 2.6f && MathF.Abs(q.Z) < 5.6f) { roof = MathF.Max(roof, 3.7f * South.Smooth(18, 9, f)); open = false; } } }
         // Where it may choose it stays where the sky is open.
-        if (deep < 3.5f && !hunts && !open) { bool Ice(float turn) { var way = Direction(Yaw + turn, 0); return sea.Under(Feet + Scale(way, 9), .9f) != null || sea.Under(Feet + Scale(way, 5), .9f) != null; } if (Ice(0)) { bool left = Ice(-.75f), right = Ice(.75f); if (left != right) want = Yaw + (left ? .9f : -.9f); } }
+        if (deep < 2 && !hunts && !open) { bool Ice(float turn) { var way = Direction(Yaw + turn, 0); return sea.Under(Feet + Scale(way, 9), .9f) != null || sea.Under(Feet + Scale(way, 5), .9f) != null; } if (Ice(0)) { bool left = Ice(-.75f), right = Ice(.75f); if (left != right) want = Yaw + (left ? .9f : -.9f); } }
         // It turns away from shallow water and from the berg before it gets there, toward the side that is deeper.
-        for (float f = 4; f <= 16; f += 4) { float Floor(float turn) { var way = Direction(Yaw + turn, 0); return Bed(Feet.X + way.X * f, Feet.Z + way.Z * f); } float here = Floor(0); if (here < -4.2f) continue; float left = Floor(-.8f), right = Floor(.8f); clear = MathF.Min(clear, f / 16); want = Yaw + (left < right ? -1.5f : 1.5f) * South.Smooth(-4.4f, -3.2f, here); break; }
+        for (float f = 3; f <= 12; f += 3) { float Floor(float turn) { var way = Direction(Yaw + turn, 0); return Bed(Feet.X + way.X * f, Feet.Z + way.Z * f); } float here = Floor(0); if (here < -4.2f) continue; float left = Floor(-.8f), right = Floor(.8f); clear = MathF.Min(clear, f / 12); float likes = .8f * MathF.Sign(MathF.IEEERemainder(want - Yaw, MathF.Tau)); want = Yaw + (left + likes < right ? -1.5f : 1.5f) * South.Smooth(-4.4f, -3.2f, here); break; }
         // And out of the way of the others.
         foreach (var being in world.Beings) if (being is Orca other && other != this) { var gap = Feet - other.Feet; float far = Length(gap); if (far > 9 || far < .01f) continue; if (far < 4) _move += Scale(gap, 3 * (4 - far) / far * World.Dt); want += .5f * South.Smooth(9, 5, far) * MathF.Sign(gap.X * -ahead.Z + gap.Z * ahead.X); if (string.CompareOrdinal(Id, other.Id) > 0) roof = MathF.Max(roof, MathF.Min(6, Swell - other.Feet.Y + 2.6f) * South.Smooth(9, 5, far)); }
         float turned = MathF.IEEERemainder(want - Yaw, MathF.Tau); pace *= .55f + .45f * clear; if (MathF.Abs(turned) > 1) pace *= .75f;
 
         // A breath: up, the head first, a blow, the back rolls over, and the fin goes under last.
         float rises = 0; bool shallow = deep < 3.5f; if (_rises < 0 && _lives > _due && open && !hunts && shallow && MathF.Abs(turned) < 1.2f) { _rises = 0; _blew = false; }
-        if (_rises >= 0) { _rises++; float t = _rises / 60f; rises = South.Smooth(0, 1.7f, t) * South.Smooth(3.6f, 2.0f, t); if (roof > 1 && t < 1.2f || t > 3.6f) { bool drew = _blew; _rises = -1; uint seed = SeededNoise.Hash(Id[^1], _lives, 3, 71); float luck = seed % 1000 / 1000f; if (--_row <= 0) { _row = 2 + (int)(seed / 1000 % 3); _due = _lives + (int)(60 * (8 + 6 * luck)); } else _due = _lives + (int)(60 * (drew ? 2.6f + 2 * luck : 1)); } }
-        float level = MathF.Max(roof, deep + (.62f - deep) * rises); level = MathF.Min(level, Swell - Bed(Feet.X, Feet.Z) - 1.3f); float off = Swell - level - Feet.Y, hurry = rises > 0 || roof > 1 || hunts || deep > 3 ? 1 : 0, climb = Math.Clamp(off * (.55f + .5f * hurry), -.7f - 1.5f * hurry, .7f + 1.5f * hurry) - .35f * _move.Y * (1 - hurry), speed = MathF.Max(1.2f, Length(_move));
-        Nod(MathF.Asin(Math.Clamp(climb / speed, -.55f, .42f)), 1.1f, 3.2f); Steer(want, Math.Clamp(speed * .24f, .1f, 1.15f), 2.2f); Bank(1);
+        if (_rises >= 0) { _rises++; float t = _rises / 60f; rises = South.Smooth(-.4f, 1.1f, t) * South.Smooth(3.4f, 1.8f, t); if (roof > 1 && t < 1.2f || t > 3.6f) { bool drew = _blew; _rises = -1; uint seed = SeededNoise.Hash(Id[^1], _lives, 3, 71); float luck = seed % 1000 / 1000f; if (--_row <= 0) { _row = 2 + (int)(seed / 1000 % 3); _due = _lives + (int)(60 * (8 + 6 * luck)); } else _due = _lives + (int)(60 * (drew ? 2.6f + 2 * luck : 1)); } }
+        float level = MathF.Max(roof, deep + (.30f - deep) * rises); level = MathF.Min(level, Swell - Bed(Feet.X, Feet.Z) - 1.3f); float off = Swell - level - Feet.Y, hurry = rises > 0 || roof > 1 || hunts || deep > 3 ? 1 : 0, climb = Math.Clamp(off * (.55f + .5f * hurry), -.7f - 1.5f * hurry, .7f + 1.5f * hurry) - .35f * _move.Y * (1 - hurry), speed = MathF.Max(1.2f, Length(_move));
+        Nod(MathF.Asin(Math.Clamp(climb / speed, -.55f, .42f)), 1.1f, 3.2f); Steer(want, Math.Clamp(speed * .24f, .1f, 1.15f), 3.4f); Bank(1);
         _arch += ((_rises >= 0 ? .55f * South.Smooth(1.2f, 2.1f, _rises / 60f) * South.Smooth(3.7f, 2.7f, _rises / 60f) - .16f * South.Smooth(0, .7f, _rises / 60f) * South.Smooth(1.5f, .9f, _rises / 60f) : 0) - _arch) * .10f; Heave += (_arch - _nodding * .35f - Heave) * .12f;
         Thrust(Direction(Yaw, Pitch), pace, pace > speed ? .9f : .5f); Move(world);
-        if (_rises > 0 && !_blew && Feet.Y + Direction(Yaw, Pitch).Y * 1.95f + .80f > Swell) { _blew = true; Blow(world, 1); }
+        if (_rises > 0 && !_blew && Hole.Y > Swell + .10f) { _blew = true; Blow(world, 1); }
     }
-    private void Blow(World world, float strength) { Blows = _lives; world.Say("blow", Feet + Direction(Yaw, Pitch) * 2 + new Vector3(0, .8f, 0), Vector3.UnitY, strength, Id); }
+    private void Blow(World world, float strength) { Blows = _lives; world.Say("blow", Hole, Vector3.UnitY, strength, Id); }
 
     // Stand still in the water, or rise and sink in it. It never pulls harder than a tail can.
     private void Hover(World world, Vector3 to, float pitch, float? turn = null)
@@ -208,10 +228,10 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
         Nod(pitch, .8f, 2); if (turn is { } want) Steer(want, .5f, 1.2f); else Steer(Yaw, .5f, 2); Bank(0); Heave += (0 - Heave) * .05f; var push = Scale(to - Feet, 1.5f) - Scale(_move, 2.3f); _move += Scale(Shorten(push, 3.2f), World.Dt); Feet += Scale(_move, World.Dt); Settles();
     }
     // Turning is a spring with a limit: it starts slowly, and it swings a little past.
-    private void Steer(float want, float most, float quick) { float off = MathF.IEEERemainder(want - Yaw, MathF.Tau), rate = Math.Clamp(off * 1.6f, -most, most); _turning += Math.Clamp((rate - _turning) * quick, -2.4f, 2.4f) * World.Dt; Yaw += _turning * World.Dt; }
+    private void Steer(float want, float most, float quick) { float off = MathF.IEEERemainder(want - Yaw, MathF.Tau), rate = Math.Clamp(off * 1.3f, -most, most); _turning += Math.Clamp((rate - _turning) * quick, -3, 3) * World.Dt; Yaw += _turning * World.Dt; }
     private void Nod(float want, float most, float quick) { float rate = Math.Clamp((want - Pitch) * 2.6f, -most, most); _nodding += Math.Clamp((rate - _nodding) * quick, -5, 5) * World.Dt; Pitch += _nodding * World.Dt; }
     // It leans into a turn like a plane, and its body follows the curve.
-    private void Bank(float share) { float speed = Length(_move); Roll += (Math.Clamp(-_turning * speed * .20f, -.85f, .85f) * share - Roll) * .045f; Bend += (Math.Clamp(_turning * .62f, -.55f, .55f) - Bend) * .07f; }
+    private void Bank(float share) { float speed = Length(_move); Roll += (Math.Clamp(-_turning * speed * .20f, -.85f, .85f) * (Bow > .15f ? .45f : 1) * share - Roll) * .045f; Bend += (Math.Clamp(_turning * .62f, -.55f, .55f) - Bend) * .07f; }
     // The tail pushes along the body. Water holds a body that slips sideways, air does not, and whatever sticks out of the water is heavy.
     private void Thrust(Vector3 ahead, float pace, float quick)
     {
@@ -219,6 +239,8 @@ internal sealed class Orca(string id, Vector3 at, Sea sea, float yaw = 0) : Bein
     }
     private void Move(World world)
     {
+        // Planks give way to nobody. It rubs along them and is pushed off to the side on which it is.
+        foreach (var boat in sea.Boats) { if (Feet.Y < Swell - 2.2f) continue; var q = boat.In(Feet); if (MathF.Abs(q.X) > 2.3f || MathF.Abs(q.Z) > 5.8f) continue; float s = boat == _boat && Now == Aim.Bite ? Whaleboat.Side(Prey) : q.X < 0 ? -1 : 1, deep = 2.3f - q.X * s; var out_ = Rotate(new(s, 0, 0), boat.Turn) with { Y = 0 }; float want = MathF.Min(3, deep * 2.4f), has = Dot(_move, out_); if (has < want) _move += Scale(out_, (want - has) * .16f); if (deep > 1) _move.Y -= 3 * World.Dt; }
         Feet += Scale(_move, World.Dt); Settles(); float speed = Length(_move), shallow = South.Smooth(-2.3f, -1.2f, Feet.Y - Swell); Bow += (shallow * South.Smooth(3.2f, 6.5f, speed) - Bow) * .06f;
         // Its fin cuts the water, and when it hurries the water stands up before its head and runs off to both sides.
         var ahead = Direction(Yaw, 0); if (shallow > .1f && world.Tick % 4 == 0) sea.Water.Ripples!.Splash(new(Feet.X, Feet.Z), .7f, .05f + .05f * speed / 6); if (Bow > .08f && world.Tick % 2 == 0) { var head = Feet + Scale(ahead, 3.1f); sea.Water.Ripples!.Splash(new(head.X, head.Z), 1.5f, .26f * Bow); }
