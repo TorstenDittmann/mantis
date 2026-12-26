@@ -141,6 +141,8 @@ internal static class Watermill
 
     public static void Solids(Plan plan)
     {
+        // One stands on the pier and not in it.
+        float boards = Ground.On(MillPond.Middle + new Vector3(6.7f, 0, 5.0f), .28f).Y; for (int i = 0; i < 11; i++) { float t = 7.1f + i * .258f; plan.Box((MillPond.Middle + new Vector3(.8f * t, 0, .6f * t)) with { Y = boards - .10f }, new(1.04f, .10f, .27f), Spot.Turn, new(1, 1, 1, 0)); }
         Spot.Solid(plan, HutX, HutZ, Hut.X * 2 + .1f, Hut.Z * 2 + .1f, -.4f, Hut.Plate); Spot.Solid(plan, Trough, 0, 1.15f, 3.3f, -.4f, Axle + Radius); Spot.Solid(plan, Trough, -.3f, 1.35f, 6.3f, -.4f, Floor + .5f); Spot.Solid(plan, HutX - 2.35f, HutZ + Hut.Z + .95f, .9f, .9f, -.4f, .26f); Spot.Solid(plan, HutX + 2.35f, HutZ + Hut.Z + .6f, .75f, 1.05f, -.4f, .8f); Spot.Solid(plan, 0, 0, .26f, .28f, -.4f, Axle + .3f); Spot.Solid(plan, Trough, -2.55f, 1.2f, .3f, -.4f, 1.9f);
     }
 

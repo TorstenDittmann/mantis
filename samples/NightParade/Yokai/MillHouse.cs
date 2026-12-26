@@ -112,8 +112,10 @@ internal static class MillHouse
     {
         var n = Of(w); bool new_ = n.Miller == null; (n.In, n.Holds, n.Shuts, n.Dark, n.Turns, n.Story, n.Scene, n.It) = (Things, -1, true, true, true, null, "", null); if (new_) n.Shut = n.ShutBefore = 1;
         var miller = n.Miller ??= Somebody(w, "miller", Hearth); miller.Holds = false; miller.Bow = 0; miller.Goal = null; if (new_ || In(miller.Feet).Z < 3.4f) { miller.Feet = miller.Before = Hearth; miller.Sits = true; } miller.Look = On(-5.2f, -.6f);
-        n.Girl ??= Somebody(w, "suzu", MillersDaughter.Bank); if (Far(n.Girl.Feet, MillPond.Middle) > 14 && new_) n.Girl.Feet = n.Girl.Before = MillersDaughter.Bank; (n.Knocks, n.Sunk, n.Sandals) = (w.Fact("mill.stage") == "knocks" ? 3 : 0, 0, false);
+        n.Girl ??= Somebody(w, "suzu", Boards); if (Far(n.Girl.Feet, MillPond.Middle) > 14 && new_) n.Girl.Feet = n.Girl.Before = Boards; (n.Knocks, n.Sunk, n.Sandals) = (w.Fact("mill.stage") == "knocks" ? 3 : 0, 0, false);
     }
+    /// <summary>On the pier, where it leaves the bank.</summary>
+    private static Vector3 Boards => MillersDaughter.Bank is var p ? p with { Y = Ground.Floor(p + new Vector3(0, .6f, 0)) } : default;
     /// <summary>Where he sits in the dark, between the things that he has saved.</summary>
     private static Vector3 Hearth => On(-4.0f, -.5f);
 
