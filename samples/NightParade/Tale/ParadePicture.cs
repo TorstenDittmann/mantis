@@ -43,12 +43,12 @@ internal sealed class ParadePicture
         Moves(w, n); Beheld.Draw(canvas, w); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
         foreach (var a in n.All)
         {
-            if (a.Lifts < -5 || a.Fell >= 1 && a.Kind is Parade.Kind.Kappa) continue; float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend); var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
+            if (a.Lifts < -5 || a.Fell >= 1 && a.Kind is Parade.Kind.Kappa) continue; float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend); var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = MathF.Max(float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), Peeks(n, a, canvas.Time)), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
             switch (a.Kind)
             {
                 case Parade.Kind.Lamp: if (_lamps.TryGetValue(a.Seed, out var lamp)) {
                     lamp.Shape.Draw(canvas, lamp.Motion.Before, lamp.Motion.Now, .37f, false, .92f, light: false, bright: 4.5f); float beat = Skies.Candle.Flicker(canvas.Time + a.Seed * 3.7f); var fire = canvas.Between(lamp.Motion.Before.Fire, lamp.Motion.Now.Fire);
-                    canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
+                    canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : n.Row == 4 ? Reading.Bright(a) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .20f : .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
@@ -68,6 +68,8 @@ internal sealed class ParadePicture
         if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
         _ranks.Show(canvas, "parade-men"); int k = 0; if (kasa.Count > 0) foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "parade-kasa" + k++ }); if (baskets.Count > 0) foreach (var mesh in Hood.Value) canvas.Scene.Batches.Add(new(mesh, [.. baskets]) { Id = "parade-hood" + k++ }); if (balls.Count > 0) canvas.Scene.Batches.Add(new(Eye, [.. balls]));
     }
+    /// <summary>An umbrella cannot keep its eye to itself. Now and then one of them turns round for a moment while it jumps along, only to see who that is. It means nothing.</summary>
+    private static float Peeks(Parade.Now n, Parade.Walker a, float t) { if (a.Kind != Parade.Kind.Kasa || n.Row > 3) return 0; float s = (t + a.Seed * 7.3f) % 24; return s > 4.2f ? 0 : Mantis.Core.Easing.Smooth(Math.Clamp(MathF.Min(s, 4.2f - s) / .7f, 0, 1)); }
     /// <summary>How far somebody has to turn the head to see the hunter, in radians to the left.</summary>
     private static float Behind(Canvas canvas, Vector3 feet, Vector3 ahead) { var to = canvas.Eye - feet; return IEEERemainder(Atan2(to.X, to.Z) - Atan2(ahead.X, ahead.Z), Tau); }
 
