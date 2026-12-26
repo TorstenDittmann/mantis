@@ -100,25 +100,31 @@ internal static class Arms
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
 
+    /// <summary>How much of a light close by your own hands take, 1 at most: less while the eye is wide open in the dark, so that they never burn out white.</summary>
+    public static float Eased(Canvas canvas) => MathF.Min(1, MathF.Pow(2, 4.4f - (canvas.Scene.HdrExposure ?? 0)));
+    /// <summary>Then what you hold belongs to its own layer alone, or the whole light would still find it.</summary>
+    public static void Alone(Canvas canvas) { if (Eased(canvas) < 1) for (int i = 0; i < canvas.Scene.Batches.Count; i++) if (canvas.Scene.Batches[i] is { FirstPerson: true, Layers: 1 | Limbs.Layer } b) canvas.Scene.Batches[i] = b with { Layers = Limbs.Layer }; }
+
     /// <summary>At night the moon draws the edge of sleeve and steel, and the lantern shines back from the ground. Both are for your arms alone.</summary>
     public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
+        float ease = Eased(canvas);
         // Nor does a lantern hang before the eyes of somebody in a bed or in the bath.
         if (game.Hunter.Seated && game.Hunter.Low < .6f) return;
         if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading, game.Hour); return; }
         if (game.Hunter.Bow.Out)
         {
             // The bow stands in front of you, so the moon comes from the left and above, and the lantern from the hip.
-            var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .038f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
-            canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .026f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
+            var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .038f * ease, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
+            canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .026f * ease, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
         }
         if (game.Hunter.Hook.Out)
         {
             // The hands are far apart on the pole, so the moon stands high over both.
-            var pole = eye + front * .55f - up * .20f; canvas.Lights.Add(LocalLight.Point(pole - right * .30f + up * .85f, new Vector3(.50f, .68f, 1) * .048f, 1.9f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer }); return;
+            var pole = eye + front * .55f - up * .20f; canvas.Lights.Add(LocalLight.Point(pole - right * .30f + up * .85f, new Vector3(.50f, .68f, 1) * .048f * ease, 1.9f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer }); return;
         }
         var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
-        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .024f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .024f * ease, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // Steel on steel lights up who stands before you, for as long as a spark lives.
         if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.075f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f }); }
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
@@ -127,7 +133,7 @@ internal static class Arms
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
                 float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
             }
-        canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .014f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .014f * ease, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 
     // On your back the left hand comes up between you and it, and then it pushes you off the ground.
