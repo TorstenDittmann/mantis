@@ -155,7 +155,7 @@ internal sealed class FoxMotion(int seed = 0)
 }
 
 /// <summary>Draws a fox between two ticks.</summary>
-internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
+internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White, float size = 1)
 {
     private static readonly Stock[] Models = [.. Enum.GetValues<FoxCoat>().Select(c => new Stock(Levels.Length, i => Model(c, i)))];
     private static SkinnedModel Model(FoxCoat coat, int level) => DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), DogLook.Skin, FoxBody.Frame);
@@ -166,7 +166,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
         if (!Ready(coat)) return;
-        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
+        var place = motion.Set_(blend) * Matrix4x4.CreateScale(size); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 4 ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));
