@@ -25,7 +25,7 @@ internal static class Field
 
     public static void Solids(Plan plan)
     {
-        foreach (var s in Stacks) plan.Post(BathYard.On(s.X, s.Z, -.2f), .26f * s.High, s.High + .2f); plan.Post(BathYard.On(Tree.X, Tree.Y, -.2f), .24f, 3);
+        foreach (var s in Stacks) plan.Post(BathYard.On(s.X, s.Z, -.2f), .26f * s.High, s.High + .2f); plan.Post(BathYard.On(Tree.X, Tree.Y, -.2f), .24f, 3); plan.Post(BathYard.On(Left.X, Left.Y, -.2f), .75f, 1.4f);
     }
 
     /// <summary>How thick a stack is at a height: narrow at its foot, broadest at a third, and drawn in where the rope goes round.</summary>
@@ -63,6 +63,15 @@ internal static class Field
         // What the birds have left. A tree is never picked empty: the last ones are for the guard of the field.
         for (int i = 0; i < 17; i++) { var l = Limbs[1 + (i * 7 + 2) % (Limbs.Length - 1)]; if (l.Thick > .1f) continue; m.Stone(Looks.Fruit, Along(l, .35f + .6f * Dice(i, 88)) - new Vector3(0, .13f, 0), new(.16f, .14f, .16f), i, .15f, new Vector3(.92f, .30f, .03f) * (.8f + .4f * Dice(i, 89)), m.Coarse ? 4 : 7); }
     }
+
+    /// <summary>A sledge that somebody has loaded with straw and left where the way turns off to the stacks: three bundles, two on top, one that has slid down.</summary>
+    private static readonly Vector2 Left = new(4.6f, 18.2f);
+    private static readonly House Load = new("yunomori-load", (m, _, _) =>
+    {
+        void Bundle(Vector3 a, Vector3 b, float thick, int k) { m.Tube(Looks.Straw, [a, Vector3.Lerp(a, b, .22f), Vector3.Lerp(a, b, .45f), Vector3.Lerp(a, b, .8f), b], t => thick * (.95f + .55f * Pow(Abs(t - .42f), 1.3f)), new Vector3(1.35f, 1.12f, .74f) * (.85f + .3f * Dice(k, 92)), m.Coarse ? 6 : 9, (t, a) => 1 + .10f * Sin(a * 4 + k), k, true); m.Tube(Looks.Rope, [.. Enumerable.Range(0, 9).Select(i => { var side = Vector3.Normalize(Vector3.Cross(b - a, Vector3.UnitY)); var up = Vector3.Normalize(Vector3.Cross(side, b - a)); return Vector3.Lerp(a, b, .42f) + (side * Cos(i * Tau / 8) + up * Sin(i * Tau / 8)) * (thick * 1.0f); })], _ => .022f, null, 4); }
+        for (int i = 0; i < 3; i++) Bundle(new(-.40f + .40f * i, .70f, -1.15f + .08f * i), new(-.42f + .42f * i, .66f, 1.0f - .06f * i), .22f, i);
+        Bundle(new(-.22f, 1.03f, 1.02f), new(-.18f, 1.06f, -1.0f), .22f, 3); Bundle(new(.24f, 1.02f, -1.2f), new(.17f, 1.04f, .85f), .21f, 4); Bundle(new(1.05f, .20f, -.9f), new(1.35f, .22f, .95f), .23f, 5);
+    }, 2) { Plain = 24, Casts = 0b0011 };
 
     private static readonly Lazy<(House Straw, House Tree, Mesh Snow)> Made = new(() =>
     {
@@ -102,10 +111,11 @@ internal static class Field
     });
     private static float Smooth(float a, float b, float x) => Snow.Smooth(a, b, x);
 
-    public static IEnumerable<Action> Parts() { yield return () => _ = Made.Value; yield return () => { while (Made.Value.Straw.Ahead() || Made.Value.Tree.Ahead()) { } }; }
+    public static IEnumerable<Action> Parts() { yield return () => _ = Made.Value; yield return () => { while (Made.Value.Straw.Ahead() || Made.Value.Tree.Ahead() || Load.Ahead()) { } }; }
     public static void Draw(Canvas canvas)
     {
         var here = Matrix4x4.CreateTranslation(BathYard.On(0, 0)); var (straw, tree, snow) = Made.Value; straw.Draw(canvas, here); tree.Draw(canvas, Matrix4x4.CreateTranslation(BathYard.On(Tree.X, Tree.Y)));
+        var sled = Matrix4x4.CreateRotationY(.95f) * Matrix4x4.CreateTranslation(BathYard.On(Left.X, Left.Y, .02f)); Load.Draw(canvas, sled); Watch.Sledge.Draw(canvas, Matrix4x4.CreateScale(1.30f, 1.15f, 1.25f) * sled, copy: 1);
         canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-field", Layers = Shades.Fine, ShadowCascades = 0b0011 });
     }
 }

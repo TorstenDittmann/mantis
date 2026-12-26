@@ -1,0 +1,2 @@
+// Deep snow, painted, and blue at night: warm white where it lies high, and broad blue hollows between. The ground and whatever is built of snow take it from here, so that no line shows where one lies on the other.
+vec3 whiteOf(vec3 p) { float wide = noise2(p.xz * .085 + 4.), mid = noise2(p.xz * .37 + p.y * .4 + 9.), small_ = noise2(p.xz * vec2(1.1, 1.9) + p.y); return mix(vec3(.58, .68, .85), vec3(.85, .87, .90), smoothstep(.24, .60, .50 * wide + .34 * mid + .16 * small_)) * mix(vec3(1.), vec3(.62, .73, .93), night.x); }
