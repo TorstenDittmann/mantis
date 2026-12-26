@@ -18,6 +18,9 @@ internal static class Lost
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static Vector3 Hole => Ground.On(Astray.Child.To);
+    /// <summary>It sticks upright in the near edge of the mud, where one comes from.</summary>
+    private static Vector3 Lies { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return Ground.On(Hole + Scale(way, -.50f) + Scale(Right(way), .10f)); } }
+    private static float Turned { get { var way = Astray.On(Astray.Child, Astray.Child.Length); return MathF.Atan2(-way.Z, way.X); } }
     private static bool Has(ProjectGame w) => w.Fact("astray.child") == "up" && w.Fact("child.sandal") == "";
 
     // ---------------------------------------------------------------- what the ground says
@@ -26,7 +29,7 @@ internal static class Lost
     private const float Beside = .44f, Stands = .62f;
     private static void Trail(ProjectGame w)
     {
-        var l = Astray.Child; var prints = Prints.Of(w); float all = l.Length; int k = 0; void Put(Mark mark, Vector3 at, Vector3 on, float side, float deep, float size) { prints.Leave(Prints.Before, mark, Ground.On(at + Scale(Right(on), side + (k % 2 == 0 ? -.10f : .10f) * size)), on, k % 2 == 0, deep, size).Lasts = true; k++; }
+        var l = Astray.Child; var prints = Prints.Of(w); float all = l.Length; int k = 0; void Put(Mark mark, Vector3 at, Vector3 on, float side, float deep, float size) { if (prints.Leave(Prints.Before, mark, Ground.On(at + Scale(Right(on), side + (k % 2 == 0 ? -.10f : .10f) * size)), on, k % 2 == 0, deep, size) is var p) p.Lasts = p.Floods = true; k++; }
         // He goes on steadily. The child hops, goes round something, stays behind and catches up.
         for (float s = 1; s < all * Stands; s += .68f) Put(Mark.Sandal, Astray.Point(l, s), Astray.On(l, s), -.55f, .58f, 1);
         for (float s = 1.2f; s < all * Beside; s += .36f) { float sway = .55f + .38f * SinCos(s * .75).Sin + .25f * SinCos(s * .31 + 1).Sin; var on = Unit(Astray.On(l, s) + Scale(Right(Astray.On(l, s)), .28f * SinCos(s * .75).Cos)); Put(Mark.Sandal, Astray.Point(l, s), on, sway, .44f, .60f); }
@@ -49,7 +52,7 @@ internal static class Lost
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var h = w.Hunter; var l = Astray.Child;
-        if (Far(h.Feet, Hole) < 4 && !Astray.Done(w, "child")) yield return new("child.sandal", Hole + new Vector3(0, .05f, 0), "Pull it out of the mud", g =>
+        if (Far(h.Feet, Hole) < 4 && !Astray.Done(w, "child")) yield return new("child.sandal", Lies + new Vector3(0, .05f, 0), "Pull it out of the mud", g =>
         {
             var n = Games.GetValue(g, _ => new()); g.Cue("mud-pull", Hole, .8f); g.Cue("splash", Hole, .25f); if (++n.Pulls < 2) { g.Tell("It holds on. Somebody was pulled out of it upwards.", 230); return; } g.Facts["astray.child"] = "up"; g.Tell("As long as your hand. The strap is new, and tied with a double knot.", 260);
         }) { Reach = 2.6f };
@@ -67,7 +70,7 @@ internal static class Lost
     // ---------------------------------------------------------------- for the eye
 
     private static float Dice(int k, uint row) => Maker.Dice(k, 4201 + row);
-    private static readonly Look Mud = new("clay", default) { Plain = new(new(.135f, .100f, .066f, 1), 0, .22f) }, Wet = new("clay", default) { Plain = new(new(.105f, .078f, .052f, 1), 0, .72f) }, Red = new("lacquer", default) { Plain = new(new(.62f, .050f, .040f, 1), 0, .8f) };
+    private static readonly Look Mud = new("clay", default) { Plain = new(new(.27f, .275f, .275f, 1), .85f, .07f) }, Wet = new("clay", default) { Plain = new(new(.105f, .078f, .052f, 1), 0, .72f) }, Red = new("lacquer", default) { Plain = new(new(.80f, .045f, .030f, 1), 0, .7f) };
     /// <summary>Where the ground gave way: a bowl of mud, a rim that was pressed up, the place of a knee, and four grooves of fingers.</summary>
     private static readonly House Mire = new("child-mire", (m, fine, _) =>
     {
@@ -76,14 +79,14 @@ internal static class Lost
         m.Sheet(Wet, (u, v) => { float a = u * MathF.Tau, r = Rim(a) * (.94f + v * (.34f + .22f * Maker.Wave(MathF.Cos(a) * 2.3f, MathF.Sin(a) * 2.3f, 63))), lump = MathF.Sin(v * MathF.PI); float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x, High(x, z) + (v < .02f ? .004f : -.006f) + lump * .62f * (.020f + .016f * Maker.Wave(x * 6, z * 6, 61) + .016f * Maker.Wave(x * 17, z * 17, 62) + .008f * Maker.Wave(x * 41, z * 41, 64)), z); }, 160, 20, Vector3.UnitY, (u, v) => new(u * 4, v));
         for (int i = 0; i < 4; i++) { float x = -.30f + i * .035f; fine.Tube(Wet, [new(x, High(x, .50f) + .020f, .50f), new(x + .01f, High(x, .62f) + .036f, .62f), new(x + .015f, High(x, .80f) + .020f, .80f)], t => .012f * MathF.Sin(MathF.PI * (.15f + .7f * t)), null, 7, null, i, true); }
         for (int i = 0; i < 40; i++) { float a = MathF.Tau * Dice(i, 1), r = Rim(a) * (1.2f + 1.0f * Dice(i, 2)); float x = MathF.Cos(a) * r, z = MathF.Sin(a) * r, s = .012f + .022f * Dice(i, 3) * Dice(i, 4); m.Stone(Wet, new(x, High(x, z) + s * .25f, z), new(s * 2, s, s * 1.6f), i, .3f, null, 8); }
-    }, 1.3f), One = new("child-sandal", (m, fine, _) => { Things.Sandal(m, .175f); foreach (int s in (int[])[-1, 1]) fine.Cord(Red, .0030f, new(-.028f, .012f, s * .030f), new(-.035f, .050f, s * .018f), new(-.030f, .062f, 0)); fine.Cord(Red, .0028f, new(-.030f, .062f, 0), new(-.012f, .070f, .014f), new(-.028f, .058f, .002f), new(-.046f, .068f, -.013f), new(-.030f, .062f, 0)); }, .2f);
+    }, 1.3f), One = new("child-sandal", (m, fine, _) => { Things.Sandal(m, .185f); foreach (int s in (int[])[-1, 1]) fine.Cord(Red, .0062f, new(-.028f, .012f, s * .030f), new(-.035f, .050f, s * .018f), new(-.030f, .062f, 0)); fine.Cord(Red, .0055f, new(-.030f, .062f, 0), new(.004f, .088f, .034f), new(-.018f, .052f, .020f), new(-.030f, .062f, 0), new(-.050f, .086f, -.034f), new(-.058f, .050f, -.014f), new(-.030f, .062f, 0)); foreach (int s in (int[])[-1, 1]) fine.Cord(Red, .0042f, new(-.030f, .062f, 0), new(-.050f, .050f, s * .030f), new(-.062f, .020f, s * .050f)); }, .2f);
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Mire.Ahead()) { } while (One.Ahead()) { } }; }
     
     private static void Stand(Canvas canvas, Vector3 at, float turn, float lean = 0) => One.Draw(canvas, Matrix4x4.CreateRotationZ(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at));
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (canvas.Sees(Hole, 1.5f, 60)) { Mire.Draw(canvas, Matrix4x4.CreateTranslation(Hole)); if (!Astray.Done(w, "child")) Stand(canvas, Hole + new Vector3(.03f, .040f + .018f * Games.GetValue(w, _ => new()).Pulls, 0), 1.1f, .62f); }
+        if (canvas.Sees(Hole, 1.5f, 60)) { Mire.Draw(canvas, Matrix4x4.CreateTranslation(Hole)); if (!Astray.Done(w, "child")) Stand(canvas, Lies + new Vector3(0, .055f + .022f * Games.GetValue(w, _ => new()).Pulls, 0), Turned, .95f); }
         // Beside her on the porch stands one, until it is two.
         string end = w.Fact("child.sandal"); if (end == "cape") { var hung = Tale.Remains.Hung; if (canvas.Sees(hung, 1, 30)) Stand(canvas, Ground.On(hung + new Vector3(.22f, 0, .16f)) + new Vector3(0, .01f, 0), .4f); }
         if (Vector3.Distance(canvas.Eye, Amagaura.In(0, 0, 0)) > 110) return; var umi = Neighbours.Of(w)["umi"]; if (umi is not { Settled: true, At.Sits: true } || !canvas.Sees(umi.Feet, 1, 25)) return;

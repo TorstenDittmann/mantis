@@ -61,7 +61,7 @@ internal static class PrintsPicture
         var points = new List<Vertex>(); var faces = new List<uint>();
         foreach (var (p, cloth) in sheet.Prints)
         {
-            uint first = (uint)points.Count; int n = Count(p); float stays = Math.Clamp(p.Stays, 0, 1), clear = Math.Clamp((stays - Prints.Reads * .5f) / .22f, 0, 1) + MathF.Max(0, stays - .4f) * 1.6f, dry = 1 - Math.Clamp(.48f + .55f * stays, 0, 1);
+            uint first = (uint)points.Count; int n = Count(p); float stays = Math.Clamp(p.Stays, 0, 1), clear = Math.Clamp((stays - Prints.Reads * .5f) / .22f, 0, 1) + MathF.Max(0, stays - .4f) * 1.6f, dry = p.Floods ? -1 : 1 - Math.Clamp(.48f + .55f * stays, 0, 1);
             foreach (var v in cloth) points.Add(v with { Color = v.Color with { Z = clear, W = dry } });
             for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { uint a = first + (uint)(k * (n + 1) + i), b = a + (uint)n + 1; faces.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
         }

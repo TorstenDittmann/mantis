@@ -21,6 +21,8 @@ internal sealed class Print(long number, object who, Mark mark, Vector3 at, Vect
     public float Size { get; init; } = 1;
     /// <summary>It lies under leaves and branches, where neither rain nor sun gets at it.</summary>
     public bool Lasts;
+    /// <summary>Rain stands in it and holds the sky.</summary>
+    public bool Floods;
     public bool Clear => Stays > Prints.Reads;
 }
 
