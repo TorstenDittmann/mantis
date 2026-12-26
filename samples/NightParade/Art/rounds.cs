@@ -218,6 +218,28 @@ if (args is ["castle"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
+// The hall of roots on foot: down into the hill, round the pillars, through both side ways, into the grave and out of it. Then one asks for something, or cuts it; the gaps grow shut; and at the end the grave is full.
+if (args is ["roots"])
+{
+    int bad = 0; void Is(string what, bool ok) { Console.WriteLine($"{(ok ? "yes" : "NO ")} {what}"); if (!ok) bad++; } string said = ""; var o = MantisProject.Pass.Roots.Middle; Vector3 At(float x, float z) => Ground.On(o + new Vector3(x, 0, z));
+    void Step(ProjectGame g, int ticks, PlayerCommand c = default) { for (int i = 0; i < ticks; i++) { g.StepCommand(g.Stage == Stage.Title && i % 60 == 30 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : c); string now = (g.VoiceTicks > 0 ? g.Voice : "") + (g.LineTicks > 0 ? " / " + g.Line : ""); if (now != said && now != "") Console.WriteLine($"    {g.Tick / 60f,6:0.0} s {now}"); said = now; } }
+    Vector3 Goes(string what, params Vector3[] way) { var p = way[0]; foreach (var to in way.Skip(1)) { int n = 0; while (Exact.Far(Exact.Flat(p), Exact.Flat(to)) > .25f && n++ < 2500) p = Ground.Walk(p, Exact.Scale(Exact.Unit(Exact.Flat(to - p)), .05f), .34f); if (n >= 2500) { Is($"{what}: stuck at {p - o:F2} on the way to {to - o:F2}", false); return p; } } Is($"{what}, at height {p.Y - o.Y:F1}", true); return p; }
+    ProjectGame New(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); Step(g, 150); return g; }
+    void Use(ProjectGame g, string id, Vector3 from) { g.Hunter.Feet = g.Hunter.FeetBefore = from; Step(g, 3); var h = MantisProject.Pass.Roots.Handles(g).FirstOrDefault(h => h.Id == id); float far = h == null ? 99 : Vector3.Distance(h.At, g.Hunter.Eyes); Is($"{id} from {far:0.0} m: {h?.Text}", h != null && far < h.Reach); if (h == null) return; h.Use(g); Step(g, 90); }
+    var hall = Goes("down into the hall", At(-30, 1), At(-19, 3.6f), At(-16.2f, 6.2f), At(-12.6f, 9.6f), At(-8, 12.3f), At(-3.4f, 13.4f), At(-.5f, 11.8f), At(0, 9.2f), At(0, 6.4f)); Is("it is under the ground", hall.Y - o.Y < .6f);
+    var east = Goes("through the east way", hall, At(8.2f, 5), At(9.2f, 4.6f), At(12.9f, 3.7f), At(14.4f, 0), At(12.9f, -3.5f), At(9.2f, -4.4f), At(3.4f, -6.4f)); var hollow = Goes("into the hollow", east, At(0, -7), At(0, -9.5f)); Goes("through the west way", hollow, At(0, -7), At(-3.4f, -6.4f), At(-9.0f, -4.6f)); Goes("round the grave and out again", hollow, At(0, -6.6f), At(-4, -2), At(-4, 3), hall, At(0, 9.2f), At(-3.4f, 13.4f), At(-12.6f, 9.6f), At(-19, 3.6f), At(-30, 1));
+    { var g = New("roots:hall@12"); g.Hunter.Feet = g.Hunter.FeetBefore = o + new Vector3(0, -1.28f, -.5f); Step(g, 10); g.Hunter.Yaw = Math.PI; Step(g, 260, new(MoveY: 1)); var p = g.Hunter.Feet - o; Is($"one walks out of the grave: {p:F2}", p.Z > 2 && p.Y > -.2f); }
+    foreach (string way in (string[])["asks", "cuts"])
+    {
+        Console.WriteLine($"-- {way}"); var g = New("roots:hall@12"); Use(g, "roots.names", At(.3f, -1.75f + -2.2f)); Use(g, "roots.spade", At(-3.2f, 1.6f)); Use(g, "roots.bowls", At(-5.4f, 3.9f)); foreach (var mark in (string[])["roots.marks", "roots.small"]) { var tooth = MantisProject.Pass.Roots.Handles(g).First(h => h.Id == mark).At; var from = At((tooth - o).X * .80f, (tooth - o).Z * .80f); Use(g, mark, from); }
+        var was = MantisProject.Pass.Roots.Of(g).Shoots.Select(s => s.Long).ToArray();
+        if (way == "asks") { Use(g, "roots.ask", At(.35f, -3.9f)); g.Hunter.Yaw = 0; Step(g, 400); Is("nothing comes while one looks", g.Fact("roots.gave") == ""); g.Hunter.Yaw = Math.PI; Step(g, 400); Is("it comes when one looks away", g.Fact("roots.gave") == "1"); Use(g, "roots.take", At(.35f, -3.9f)); } else { Use(g, "roots.cut", At(1.4f, -4.0f)); Is("one cannot ask any more", !MantisProject.Pass.Roots.Handles(g).Any(h => h.Id == "roots.ask")); Step(g, 500); }
+        var grown = MantisProject.Pass.Roots.Of(g).Shoots; Is($"{was.Select((l, i) => grown[i].Long > l + .1f).Count(b => b)} of {was.Length} have grown", was.Select((l, i) => grown[i].Long > l + .1f).Any(b => b)); Console.WriteLine("    " + MantisProject.Pass.Roots.Thought(g));
+        for (int k = 0; k < MantisProject.Pass.Roots.Gaps.Length; k++) { var (a, b) = MantisProject.Pass.Roots.Gaps[k]; Vector3 A = MantisProject.Pass.Roots.Pillars[a] with { Y = 0 }, B = MantisProject.Pass.Roots.Pillars[b] with { Y = 0 }, mid = (A + B) / 2, out_ = Exact.Unit(new Vector3(-(B - A).Z, 0, (B - A).X)); if (Vector3.Dot(out_, mid) < 0) out_ = -out_; float Through(float by) { MantisProject.Pass.Roots.Of(g).Shut[k] = by; var from = At((mid - out_ * 1.2f).X, (mid - out_ * 1.2f).Z); g.Hunter.Feet = g.Hunter.FeetBefore = from; Step(g, 2); g.Hunter.Yaw = Math.Atan2(-out_.X, -out_.Z); Step(g, 100, new(MoveY: 1)); return Vector3.Dot(Exact.Flat(g.Hunter.Feet - from), out_); } float open = Through(0), shut = Through(1); Is($"gap {k}: open {open:0.0} m, shut {shut:0.0} m", open > 1.7f && shut < 1.2f); MantisProject.Pass.Roots.Of(g).Shut[k] = 0; }
+        g.Facts["hunt.roots"] = "killed"; g.Facts["roots.grave"] = "closed"; g.Hunter.Feet = g.Hunter.FeetBefore = At(0, 5); g.Hunter.Yaw = 0; Step(g, 200, new(MoveY: 1)); var e = g.Hunter.Feet - o; Is($"nobody walks over the grave: {e:F1}", !(Math.Abs(e.X) < 1 && Math.Abs(e.Z) < 1.6f)); Use(g, "roots.spade", At(-3.2f, 1.6f)); Console.WriteLine("    " + MantisProject.Pass.Roots.Thought(g));
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["watch"])
 {
     // The last watchman, a night with him: one lies to him, says no, tells the truth, or goes down and answers from the tower. And what is left the evening after.
