@@ -123,9 +123,9 @@ internal static partial class Castle
     }
 
     /// <summary>A fall that has frozen on its way from an eave: a thick root that clings to the edge, and below it a few heavy tongues, each of another width and length. Those that reach the ground stand on a broad foot, the others end in a point.</summary>
-    private static void Curtain(Maker m, Vector3 a, Vector3 b, Vector3 out_, float down, float flare, int seed)
+    internal static void Curtain(Maker m, Vector3 a, Vector3 b, Vector3 out_, float down, float flare, int seed, float floor = Court)
     {
-        bool stands = a.Y - down < Court + .4f; float wide = Vector3.Distance(a, b); var along = Vector3.Normalize(b - a); int many = Math.Max(3, (int)Round_(wide / (stands ? 1.55f : 1.15f))); var parts = Enumerable.Range(0, many).Select(i => .45f + 1.1f * Dice(seed * 50 + i, 25)).ToArray(); float all = parts.Sum(), at = 0; int most = 1 + (int)(Dice(seed, 26) * (many - 2)); var ice = new Vector3(.8f, .001f, 0);
+        bool stands = a.Y - down < floor + .4f; float wide = Vector3.Distance(a, b); var along = Vector3.Normalize(b - a); int many = Math.Max(3, (int)Round_(wide / (stands ? 1.55f : 1.15f))); var parts = Enumerable.Range(0, many).Select(i => .45f + 1.1f * Dice(seed * 50 + i, 25)).ToArray(); float all = parts.Sum(), at = 0; int most = 1 + (int)(Dice(seed, 26) * (many - 2)); var ice = new Vector3(.8f, .001f, 0);
         Limb(m, Snow.Ice, a - along * .25f + out_ * .05f, b + along * .25f + out_ * .05f, out_, t => new Vector2(.24f, .34f) * (.55f + .45f * Smooth(0, .15f, Min(t, 1 - t))) * (1 + .28f * Sin(t * wide * 1.9f + seed)), ice, 7, Math.Clamp((int)(wide * 1.2f), 5, 16));
         for (int i = 0; i < many; i++)
         {
