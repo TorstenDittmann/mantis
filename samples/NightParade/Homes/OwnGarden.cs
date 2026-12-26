@@ -33,7 +33,7 @@ internal static class OwnGarden
         for (int c = 0; c < 3; c++) { float z = -Side + 2 * Side * Dice(c + i * 5 + 5600); m.Tube(Looks.Cane, [.. Enumerable.Range(0, 9).Select(k => { float t = k / 8f; return At(from - .15f + (wide + .3f) * t, z + .3f * Sin(t * 3 + c), .02f + .42f * Sin(t * PI) + .05f * Sin(t * 9)); })], t => .006f - .003f * t, new(.9f, .6f, .5f), 6); }
     }, 1.8f) { Plain = 5 })];
     /// <summary>A leaf on its stem: it rises, spreads and hangs over at its end.</summary>
-    private static void Leaf(Maker m, Vector3 foot, float a, float l, float w, float rise, Vector3 tint) { var way = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); m.Sheet(Looks.Leafy, (u, v) => { float s = (u - .5f) * 2 * w * Sin(PI * Pow(v, .8f)); return foot + way * (l * v) + side * s + new Vector3(0, l * (rise * 1.5f * v - rise * 1.3f * v * v) + .25f * Abs(s) + .010f * Sin(v * 19), 0); }, m.Coarse ? 6 : 4, m.Coarse ? 9 : 6, Vector3.UnitY, (u, v) => new(u * w, v * l), (u, v) => new(tint * (.8f + .5f * Abs(u - .5f)), 1)); }
+    internal static void Leaf(Maker m, Vector3 foot, float a, float l, float w, float rise, Vector3 tint) { var way = new Vector3(Cos(a), 0, Sin(a)); var side = new Vector3(-Sin(a), 0, Cos(a)); m.Sheet(Looks.Leafy, (u, v) => { float s = (u - .5f) * 2 * w * Sin(PI * Pow(v, .8f)); return foot + way * (l * v) + side * s + new Vector3(0, l * (rise * 1.5f * v - rise * 1.3f * v * v) + .25f * Abs(s) + .010f * Sin(v * 19), 0); }, m.Coarse ? 6 : 4, m.Coarse ? 9 : 6, Vector3.UnitY, (u, v) => new(u * w, v * l), (u, v) => new(tint * (.8f + .5f * Abs(u - .5f)), 1)); }
 
     /// <summary>The bare earth under it, still full of roots.</summary>
     public static readonly House Soil = new("own-soil", (m, fine, _) =>

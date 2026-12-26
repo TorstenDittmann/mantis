@@ -48,6 +48,13 @@ internal sealed class PaidInLeaves : Hunt
     public static Vector3 Buyer => Ground.On(Homes.Stall.Middle - Scale(Way_, 1.42f)); public static Vector3 Front => On(357, -1.15f); private const float From = 385;
     /// <summary>He is the one of the seven who was not there by day.</summary>
     public static Vector3 False(Now n) => At(n.Slot);
+    /// <summary>Whose mouth it comes from: the seller behind his coal, or the one who pays, whatever he is at the moment.</summary>
+    public static Vector3? Voice(ProjectGame w, string text)
+    {
+        if (Far(w.Hunter.Feet, Homes.Stall.Middle) > 90) return null; bool Says(string words) => text.StartsWith(words, StringComparison.Ordinal);
+        if (text.Contains("the seller", StringComparison.OrdinalIgnoreCase) || text == Left_) return Seller + new Vector3(0, 1.38f, 0); if (Says("“One sack,”")) return Buyer + new Vector3(0, 1.1f, 0);
+        return Says("“There is another one,”") || Says("“He began with it,”") || Says("“To the signpost,”") || Says("“Work,”") ? Thing(Of(w)) + new Vector3(0, .5f, 0) : null;
+    }
     public static Vector3 Thing(Now n) => n.Mood switch { Trick.Stone => False(n), Trick.Post => On(Post.S, Post.Side), Trick.Kettle => On(Kettle.S, Kettle.Side), Trick.Stump => On(Stump.S, Stump.Side), _ => n.Feet };
     public static bool Fell(ProjectGame w, int i) => w.Fact("leaves.heads").Contains((char)('0' + i));
     public static bool Hidden(Trick m) => m is Trick.Stone or Trick.Post or Trick.Kettle or Trick.Stump;
@@ -273,7 +280,7 @@ internal sealed class PaidInLeaves : Hunt
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Walk(Vector3 to, bool quick = false) { n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 34 : -34; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: quick ? Sprint : None)); }
         PlayerCommand Use_(string id, Vector3 at, float near = 1.7f) => Far(h.Feet, at) > near ? Walk(at, Far(h.Feet, at) > 9) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default); PlayerCommand Rests() => default;
-        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .5f ? 0 : v < .78f ? 1 : 2;
+        if (n.Plan < 0) n.Plan = w.Leans != Verdict.None ? w.Wishes(random) switch { Verdict.Killed => 2, Verdict.Bound => 1, _ => 0 } : random.Value() is var v && v < .5f ? 0 : v < .78f ? 1 : 2;
         switch (n.Mood)
         {
             case Trick.Day: if (w.Fact("leaves.told") == "") return Use_("leaves.seller", Seller + new Vector3(0, 1.38f, 0)); if (skill > .5f && !Has(w, "feet")) return Use_("leaves.feet", Seller + new Vector3(0, .12f, 0) + Scale(Unit(Flat(Front - Seller)), .16f)); return Late(w) ? Rests() : Far(h.Feet, On(357, -.9f)) > .5f && Far(h.Feet, Homes.Stall.Middle) > 2 ? Walk(On(357, -.9f)) : Use_("leaves.dusk", Homes.Stall.Middle + new Vector3(0, .5f, 0), 2.4f);

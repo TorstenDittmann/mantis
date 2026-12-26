@@ -48,6 +48,12 @@ internal readonly struct Stance(SkinnedModel model, Bone[] bones, Stance.Fists f
     {
         string side = left ? ".L" : ".R"; return Limb("thigh" + side, "knee" + side, "foot" + side, ankle, knee, Likeness.Turned(Vector3.Normalize(toes), sole ?? -Vector3.UnitY) * Quaternion.Inverse(Likeness.Turned(Vector3.UnitZ, -Vector3.UnitY)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Sandals.Flat));
     }
+    /// <summary>Somebody who sits on the heels and comes up from them: the shins stay on the ground, and the hips go up over the knees. From 0 for sitting to 1.</summary>
+    public Stance Rise(float much)
+    {
+        var now = Likeness.Worlds(bones); Matrix4x4 left = now[B("foot.L")], right = now[B("foot.R")]; Hips(new(0, .225f * much, .12f * much)); static Quaternion Lies(Matrix4x4 m) => Quaternion.CreateFromRotationMatrix(m);
+        Limb("thigh.L", "knee.L", "foot.L", left.Translation, new(.12f, -.75f, 1), Lies(left)); return Limb("thigh.R", "knee.R", "foot.R", right.Translation, new(-.12f, -.75f, 1), Lies(right));
+    }
     private Stance Limb(string upper, string middle, string end, Vector3 to, Vector3 pole, Quaternion lies)
     {
         int u = B(upper), m = B(middle), e = B(end); var now = Likeness.Worlds(bones); var a = now[u].Translation; Vector3 first = bones[m].Translation, second = bones[e].Translation; float l1 = first.Length(), l2 = second.Length();
@@ -61,6 +67,8 @@ internal sealed partial class Likeness
 {
     /// <summary>What somebody else does with this body, after the walk and before the head turns.</summary>
     public Action<Stance>? Stands { get; set; }
+    /// <summary>How far somebody who sits has come up from the heels.</summary>
+    public float Rises { get; set; }
     /// <summary>Where the hips are, as Back is for the shoulders: something that was made for a body standing at zero lies there right.</summary>
     public Matrix4x4 Waist { get; private set; }
     /// <summary>Where a scabbard goes through the belt, on the left side in front.</summary>

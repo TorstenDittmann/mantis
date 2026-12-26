@@ -50,6 +50,8 @@ internal static class Arms
         var scroll = Words.Scroll; scroll.Move(game.Reading && game.Stage == Stage.Play, game.Leafed, time);
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
+        // The water needs both hands.
+        if (SwimShape.Hands(canvas, game, Limbs, eyes)) return;
         if (h.Bow.Out || h.Bow.Change > 0)
         {
             float t = MathF.Min(1, (h.Bow.Change + blend) / (Bow.Takes / 2f)); if (h.Bow.Out) { BowShape.Draw(canvas, Limbs, h, eyes, move, 0); return; }
@@ -100,6 +102,8 @@ internal static class Arms
     /// <summary>At night the moon draws the edge of sleeve and steel, and the lantern shines back from the ground. Both are for your arms alone.</summary>
     public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
+        // Nor does a lantern hang before the eyes of somebody in a bed or in the bath.
+        if (game.Hunter.Seated && game.Hunter.Low < .6f) return;
         if (game.Reading || Words.Scroll.Seen) { Words.Scroll.Light(canvas, eye, right, up, front, game.Reading, game.Hour); return; }
         if (game.Hunter.Bow.Out)
         {

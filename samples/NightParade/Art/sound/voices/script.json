@@ -190,6 +190,18 @@
   "text": "“The water is not our grave. It is the lid.”"
  },
  {
+  "id": "c9b5e6ca",
+  "who": "-",
+  "says": "Ume. She waited on the shore. Not any more.",
+  "text": "“Ume. She waited on the shore.” Below it somebody has written with a wet finger: “Not any more.”"
+ },
+ {
+  "id": "94fb0aea",
+  "who": "-",
+  "says": "Ume. She waited on the shore.",
+  "text": "“Ume. She waited on the shore.”"
+ },
+ {
   "id": "bc88d3b7",
   "who": "ferryman",
   "says": "Thirty years. I thought it was the wood.",
@@ -345,6 +357,12 @@
   "who": "isa",
   "says": "It is quiet.",
   "text": "“It is quiet,” says Isa. In your bag something knocks, three times."
+ },
+ {
+  "id": "c6a469a0",
+  "who": "isa",
+  "says": "Yours. Genpachi has closed the holes. It leaks less than you do. Low water is in the morning and before the evening. Look at the water before you go.",
+  "text": "“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”"
  },
  {
   "id": "d4a2c4b1",
@@ -574,6 +592,54 @@
   "text": "“Listen,” says the umbrella maker. It rains on eighty umbrellas. “In this weather nobody leaves.”"
  },
  {
+  "id": "75681b15",
+  "who": "-",
+  "says": "He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.",
+  "text": "“He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.”"
+ },
+ {
+  "id": "24c2688e",
+  "who": "-",
+  "says": "Three weeks now. My father always said, never build at a pond.",
+  "text": "“Three weeks now. My father always said, never build at a pond.”"
+ },
+ {
+  "id": "b3507515",
+  "who": "-",
+  "says": "And the girl, the small one, says good evening to the water. I heard it with my own ears.",
+  "text": "“And the girl, the small one, says good evening to the water. I heard it with my own ears.”"
+ },
+ {
+  "id": "1185163d",
+  "who": "-",
+  "says": "Nobody says anything to him. Somebody has to.",
+  "text": "“Nobody says anything to him. Somebody has to.”"
+ },
+ {
+  "id": "195797c8",
+  "who": "-",
+  "says": "You could. I cannot, I still owe them for the flour.",
+  "text": "“You could. I cannot, I still owe them for the flour.”"
+ },
+ {
+  "id": "03d93bbf",
+  "who": "-",
+  "says": "Perhaps it rains. If it rains it is over in two days.",
+  "text": "“Perhaps it rains. If it rains it is over in two days.”"
+ },
+ {
+  "id": "6cc4bf1e",
+  "who": "-",
+  "says": "Forty mon, they want for the one from the road. Forty!",
+  "text": "“Forty mon, they want for the one from the road. Forty!”"
+ },
+ {
+  "id": "65fd0d12",
+  "who": "-",
+  "says": "For that I would hold the bride’s lamp myself.",
+  "text": "“For that I would hold the bride’s lamp myself.”"
+ },
+ {
   "id": "41212e10",
   "who": "oyuki",
   "says": "They paid me with a comb.",
@@ -594,6 +660,12 @@
   "text": "“They paid me with a comb,” she says. “Where does one go with a comb?”"
  },
  {
+  "id": "bef4e4aa",
+  "who": "-",
+  "says": "A rat.",
+  "text": "“A rat,”"
+ },
+ {
   "id": "e4564224",
   "who": "-",
   "says": "And the soup is good, and nobody asked what it cost.",
@@ -610,6 +682,55 @@
   "who": "portrait",
   "says": "We were four. If I had not let go, we would be four.",
   "text": "“We were four,” says somebody. “If I had not let go, we would be four.”"
+ },
+ {
+  "id": "250c4ff1",
+  "who": "oyuki",
+  "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
+  "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
+ },
+ {
+  "id": "9d6b1f4d",
+  "who": "smith",
+  "says": "His wheel turned all summer. I heard it every night.",
+  "text": "“His wheel turned all summer,” says the smith. “I heard it every night.”"
+ },
+ {
+  "id": "7720c763",
+  "who": "otama",
+  "says": "In Tokowa nobody has died for forty years. I had an aunt there. She does not write.",
+  "text": "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”"
+ },
+ {
+  "id": "2642f45b",
+  "who": "suma",
+  "says": "My sister married down to Amagaura. She writes that they still sing, and that nobody sleeps.",
+  "text": "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”"
+ },
+ {
+  "id": "b52d0563",
+  "who": "headman",
+  "says": "Everybody has gone by there today. Nobody has said good morning.",
+  "text": "“Everybody has gone by there today,” says the headman. “Nobody has said good morning.”"
+ },
+ {
+  "id": "2dab2832",
+  "who": "jinbei",
+  "says": "I have nailed it shut. From inside. Now I cannot get out either.",
+  "text": "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”"
+ },
+ {
+  "id": "564942ad",
+  "who": "tokuji",
+  "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
+  "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
+  "parts": [
+   [
+    "tokuji",
+    "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
+   ]
+  ],
+  "how": "chuckling, telling a joke on himself, warm"
  },
  {
   "id": "eb050a7b",
@@ -1318,12 +1439,6 @@
   "who": "tazu",
   "says": "It knocks again. I had put the salt down before I knew why.",
   "text": "“It knocks again,” says Tazu. “I had put the salt down before I knew why.”"
- },
- {
-  "id": "250c4ff1",
-  "who": "oyuki",
-  "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
-  "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
  },
  {
   "id": "ac522d02",
@@ -2391,6 +2506,48 @@
   "who": "roof",
   "says": "No.",
   "text": "“No,” says the voice on the roof, and it is glad."
+ },
+ {
+  "id": "777b29ba",
+  "who": "kyubei",
+  "says": "Three holes. I had hoped for five.",
+  "text": "“Three holes,” says the carpenter. “I had hoped for five.”"
+ },
+ {
+  "id": "a80d4567",
+  "who": "kyubei",
+  "says": "Not so tight. Straw wants to breathe.",
+  "text": "“Not so tight,” says the carpenter. “Straw wants to breathe.”"
+ },
+ {
+  "id": "51bf2c12",
+  "who": "kyubei",
+  "says": "It will drip in one place. It always does. One puts a bowl there.",
+  "text": "“It will drip in one place,” says the carpenter. “It always does. One puts a bowl there.”"
+ },
+ {
+  "id": "7a51a869",
+  "who": "oyuki",
+  "says": "It is for a shelf. You have none yet. I know that.",
+  "text": "“It is for a shelf,” says Oyuki. “You have none yet. I know that.”"
+ },
+ {
+  "id": "227a5a9f",
+  "who": "oyuki",
+  "says": "Does one hear them from here?",
+  "text": "“Does one hear them from here?” asks Oyuki."
+ },
+ {
+  "id": "935b2bdd",
+  "who": "kichi",
+  "says": "It has grown by a thumb. By mine. By yours it has not grown.",
+  "text": "“It has grown by a thumb,” says Kichi. “By mine. By yours it has not grown.”"
+ },
+ {
+  "id": "f7babba6",
+  "who": "kichi",
+  "says": "Who lived here before? They were taller than you.",
+  "text": "“Who lived here before?” asks Kichi. “They were taller than you.”"
  },
  {
   "id": "e028093f",
@@ -4943,12 +5100,6 @@
   "text": "“Eight bowls were not enough,” says Granny Suma."
  },
  {
-  "id": "2dab2832",
-  "who": "jinbei",
-  "says": "I have nailed it shut. From inside. Now I cannot get out either.",
-  "text": "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”"
- },
- {
   "id": "956381d9",
   "who": "oyuki",
   "says": "I forgot to shut the door. It was a quiet night.",
@@ -5683,12 +5834,6 @@
   "text": "“My brother’s smithy lies on the road to the pass,” says the smith. “I send him coal, and he sends it back.”"
  },
  {
-  "id": "7720c763",
-  "who": "otama",
-  "says": "In Tokowa nobody has died for forty years. I had an aunt there. She does not write.",
-  "text": "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”"
- },
- {
   "id": "68c21481",
   "who": "kichi",
   "says": "I counted the fox gates in the wood. On the way back there was one more.",
@@ -5705,12 +5850,6 @@
   "who": "headman",
   "says": "The monks buy rice for nine. They pay for ten.",
   "text": "“The monks buy rice for nine,” says the headman. “They pay for ten.”"
- },
- {
-  "id": "2642f45b",
-  "who": "suma",
-  "says": "My sister married down to Amagaura. She writes that they still sing, and that nobody sleeps.",
-  "text": "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”"
  },
  {
   "id": "aa478609",
@@ -5836,19 +5975,6 @@
    ]
   ],
   "how": "walking, laughing until he is out of breath"
- },
- {
-  "id": "564942ad",
-  "who": "tokuji",
-  "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
-  "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
-  "parts": [
-   [
-    "tokuji",
-    "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
-   ]
-  ],
-  "how": "chuckling, telling a joke on himself, warm"
  },
  {
   "id": "63a73c71",
@@ -6256,12 +6382,6 @@
   "text": "“Which tablet?” says the headman."
  },
  {
-  "id": "b52d0563",
-  "who": "headman",
-  "says": "Everybody has gone by there today. Nobody has said good morning.",
-  "text": "“Everybody has gone by there today,” says the headman. “Nobody has said good morning.”"
- },
- {
   "id": "bb0e5341",
   "who": "chiyo",
   "says": "It is very short. He always writes so much.",
@@ -6350,6 +6470,48 @@
   "who": "-",
   "says": "House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.",
   "text": "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”"
+ },
+ {
+  "id": "b56ee4b8",
+  "who": "-",
+  "says": "Somebody buys charcoal and pays with leaves. Thirty mon.",
+  "text": "Take it: “Somebody buys charcoal and pays with leaves. Thirty mon.”"
+ },
+ {
+  "id": "787fa6c7",
+  "who": "-",
+  "says": "At the stall on the road into the wood. I am always there.",
+  "text": "It is signed with a thumb, black from coal. Below it stands: “At the stall on the road into the wood. I am always there.”"
+ },
+ {
+  "id": "9b9aa9e2",
+  "who": "-",
+  "says": "My new house is not empty. By night somebody reels silk in it. What hangs in the loft, you may keep.",
+  "text": "Take it: “My new house is not empty. By night somebody reels silk in it. What hangs in the loft, you may keep.”"
+ },
+ {
+  "id": "2ea0210c",
+  "who": "-",
+  "says": "The silk house in the white valley. Mohei.",
+  "text": "It is written with a new brush on very good paper. Below it stands: “The silk house in the white valley. Mohei.”"
+ },
+ {
+  "id": "cc2ee1b6",
+  "who": "-",
+  "says": "By night somebody reels silk in it. What hangs in the loft, you may keep.",
+  "text": "“By night somebody reels silk in it. What hangs in the loft, you may keep.”\\nMohei, on a paper"
+ },
+ {
+  "id": "05740728",
+  "who": "-",
+  "says": "A rat in the loft. It has to stay in the back room. Sixty mon, half of it now.",
+  "text": "Take it: “A rat in the loft. It has to stay in the back room. Sixty mon, half of it now.”"
+ },
+ {
+  "id": "2854763f",
+  "who": "-",
+  "says": "At the silk house in the white valley. It is mine now. Mohei.",
+  "text": "It is written with a new brush on very good paper. Below it stands: “At the silk house in the white valley. It is mine now. Mohei.”"
  },
  {
   "id": "107f09fa",
@@ -6676,12 +6838,6 @@
     "Eat."
    ]
   ]
- },
- {
-  "id": "9d6b1f4d",
-  "who": "smith",
-  "says": "His wheel turned all summer. I heard it every night.",
-  "text": "“His wheel turned all summer,” says the smith. “I heard it every night.”"
  },
  {
   "id": "0fbfac22",
@@ -7181,6 +7337,433 @@
   "how": "quiet and serious, telling a secret, sad about it"
  },
  {
+  "id": "d91e1e25",
+  "who": "warashi",
+  "says": "Now I count.",
+  "text": "“Now I count,” says somebody on the stair.",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "45cc3fa7",
+  "who": "warashi",
+  "says": "Now you count. And nobody looks, really.",
+  "text": "“Now you count,” says somebody on the stair. “And nobody looks, really.”",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "692e21e0",
+  "who": "warashi",
+  "says": "Count. It is not hard. After four comes five.",
+  "text": "“Count,” says somebody. “It is not hard. After four comes five.”",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "206e7f91",
+  "who": "warashi",
+  "says": "Now I count.",
+  "text": "“Now I count,” it says."
+ },
+ {
+  "id": "b47aa563",
+  "who": "warashi",
+  "says": "Come and look.",
+  "text": "“Come and look,” says somebody behind the door.",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "f2bf7152",
+  "who": "warashi",
+  "says": "You have come in. He never comes in. He only listens whether I am there.",
+  "text": "“You have come in,” it says. “He never comes in. He only listens whether I am there.”"
+ },
+ {
+  "id": "040416f9",
+  "who": "warashi",
+  "says": "Does he count too?",
+  "text": "“Does he count too?” it asks."
+ },
+ {
+  "id": "f523e3ff",
+  "who": "warashi",
+  "says": "One!",
+  "text": "“One!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "ea04e521",
+  "who": "warashi",
+  "says": "Two!",
+  "text": "“Two!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "eda3654f",
+  "who": "warashi",
+  "says": "Three!",
+  "text": "“Three!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "ae02b8a5",
+  "who": "warashi",
+  "says": "Four!",
+  "text": "“Four!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "09ccd401",
+  "who": "warashi",
+  "says": "Five!",
+  "text": "“Five!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "a3cea187",
+  "who": "warashi",
+  "says": "Six!",
+  "text": "“Six!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "92212f76",
+  "who": "warashi",
+  "says": "Seven!",
+  "text": "“Seven!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "1fc032f8",
+  "who": "warashi",
+  "says": "Eight!",
+  "text": "“Eight!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "5b3aa241",
+  "who": "warashi",
+  "says": "Nine!",
+  "text": "“Nine!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "88b21e9c",
+  "who": "warashi",
+  "says": "Ten!",
+  "text": "“Ten!”",
+  "how": "counting slowly aloud at hide and seek, one word, happy"
+ },
+ {
+  "id": "5c529ef3",
+  "who": "warashi",
+  "says": "Are you coming?",
+  "text": "“Are you coming?”"
+ },
+ {
+  "id": "eb55a398",
+  "who": "warashi",
+  "says": "You have looked.",
+  "text": "“You have looked,” it says."
+ },
+ {
+  "id": "a949b1a7",
+  "who": "warashi",
+  "says": "Count. At the post. To ten, and do not look.",
+  "text": "“Count,” says somebody under the roof. “At the post. To ten, and do not look.”",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "acd1555c",
+  "who": "hunter",
+  "says": "One.",
+  "text": "“One,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "c64c892e",
+  "who": "hunter",
+  "says": "Two.",
+  "text": "“Two,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "708f604c",
+  "who": "hunter",
+  "says": "Three.",
+  "text": "“Three,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "4882d32a",
+  "who": "hunter",
+  "says": "Four.",
+  "text": "“Four,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "4410018e",
+  "who": "hunter",
+  "says": "Five.",
+  "text": "“Five,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "f1468484",
+  "who": "hunter",
+  "says": "Six.",
+  "text": "“Six,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "51d096ab",
+  "who": "hunter",
+  "says": "Seven.",
+  "text": "“Seven,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "893f2e3d",
+  "who": "hunter",
+  "says": "Eight.",
+  "text": "“Eight,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "727e604e",
+  "who": "hunter",
+  "says": "Nine.",
+  "text": "“Nine,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "9a432f39",
+  "who": "hunter",
+  "says": "Ten.",
+  "text": "“Ten,” you say.",
+  "how": "counting under her breath, one word"
+ },
+ {
+  "id": "7178abb9",
+  "who": "warashi",
+  "says": "Here.",
+  "text": "“Here,” says somebody, very softly.",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "2b1a18dd",
+  "who": "warashi",
+  "says": "Found.",
+  "text": "“Found,” it says, before you can say it. It is a girl of six, and her hand is quite cold."
+ },
+ {
+  "id": "481f9410",
+  "who": "warashi",
+  "says": "Found.",
+  "text": "“Found,” it says. It keeps one hand in its sleeve."
+ },
+ {
+  "id": "cdf334f9",
+  "who": "warashi",
+  "says": "Found.",
+  "text": "“Found,” it says."
+ },
+ {
+  "id": "62fbc0e3",
+  "who": "warashi",
+  "says": "Now you count. And nobody looks, really.",
+  "text": "“Now you count,” it says. “And nobody looks, really.”"
+ },
+ {
+  "id": "ff0ea00b",
+  "who": "warashi",
+  "says": "You are standing there. That is not hidden.",
+  "text": "“You are standing there,” it says. “That is not hidden.”"
+ },
+ {
+  "id": "0fe78fac",
+  "who": "warashi",
+  "says": "Found. You must not run.",
+  "text": "“Found,” it says. “You must not run.”"
+ },
+ {
+  "id": "afce0576",
+  "who": "warashi",
+  "says": "Found. You shine.",
+  "text": "“Found,” it says. “You shine.”"
+ },
+ {
+  "id": "b147bf22",
+  "who": "warashi",
+  "says": "Found.",
+  "text": "“Found,” it says, and lays a cold finger on your nose."
+ },
+ {
+  "id": "4e9e8e20",
+  "who": "warashi",
+  "says": "Not here.",
+  "text": "“Not here,” it says."
+ },
+ {
+  "id": "02ed0fea",
+  "who": "warashi",
+  "says": "I do not know any more. Nobody has ever hidden so well.",
+  "text": "“I do not know any more,” it says. “Nobody has ever hidden so well.”"
+ },
+ {
+  "id": "94533032",
+  "who": "mohei",
+  "says": "One.",
+  "text": "“One,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "77f91524",
+  "who": "mohei",
+  "says": "Two.",
+  "text": "“Two,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "481e3ee2",
+  "who": "mohei",
+  "says": "Three.",
+  "text": "“Three,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "5875d0e0",
+  "who": "mohei",
+  "says": "Four.",
+  "text": "“Four,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "409c97c4",
+  "who": "mohei",
+  "says": "Five.",
+  "text": "“Five,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "5f43e12a",
+  "who": "mohei",
+  "says": "Six.",
+  "text": "“Six,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "5806108f",
+  "who": "mohei",
+  "says": "Seven.",
+  "text": "“Seven,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "95e25561",
+  "who": "mohei",
+  "says": "Eight.",
+  "text": "“Eight,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "e52a4f84",
+  "who": "mohei",
+  "says": "Nine.",
+  "text": "“Nine,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "d30e2dfd",
+  "who": "mohei",
+  "says": "Ten.",
+  "text": "“Ten,” says Mohei.",
+  "how": "counting aloud, one word, ashamed, wants nobody to hear it"
+ },
+ {
+  "id": "7eea6dc2",
+  "who": "warashi",
+  "says": "He has counted. To ten.",
+  "text": "“He has counted,” says somebody under the stair. “To ten.”",
+  "how": "half whispering, from a hiding place, amused"
+ },
+ {
+  "id": "750063a1",
+  "who": "mohei",
+  "says": "Nine. Go away. It hears where I am.",
+  "text": "“Nine,” says Mohei. “Go away. It hears where I am.”"
+ },
+ {
+  "id": "6db84d90",
+  "who": "mohei",
+  "says": "A rat. In the loft. It has to stay in the back room, there is a bar for that. Half of the money now.",
+  "text": "“A rat,” says Mohei. “In the loft. It has to stay in the back room, there is a bar for that. Half of the money now.”"
+ },
+ {
+  "id": "55f0ef80",
+  "who": "mohei-mother",
+  "says": "It laughs in the evening. I cannot see it. But I have never heard a rat that counts.",
+  "text": "“It laughs in the evening,” says his mother. “I cannot see it. But I have never heard a rat that counts.”"
+ },
+ {
+  "id": "dfa47f19",
+  "who": "mohei",
+  "says": "Listen. It is still there.",
+  "text": "“Listen,” says Mohei. “It is still there.” He has a new coat, and he does not go into the house."
+ },
+ {
+  "id": "474d069a",
+  "who": "mohei",
+  "says": "Quiet. You were to keep it, not to make it quiet.",
+  "text": "“Quiet,” says Mohei. “You were to keep it, not to make it quiet.” He pays. He has begun to carry his things out."
+ },
+ {
+  "id": "7691b257",
+  "who": "mohei",
+  "says": "Has it gone to the gate again? I have bought rice on credit. For three years.",
+  "text": "“Has it gone to the gate again?” asks Mohei. “I have bought rice on credit. For three years.”"
+ },
+ {
+  "id": "c3b8da34",
+  "who": "mohei-mother",
+  "says": "I count along. So that it is not alone.",
+  "text": "“I count along,” says the old woman. “So that it is not alone.”"
+ },
+ {
+  "id": "b0852183",
+  "who": "mohei-mother",
+  "says": "He has gone after the money. I have stayed. Somebody must be here if it comes by.",
+  "text": "“He has gone after the money,” she says. “I have stayed. Somebody must be here if it comes by.”"
+ },
+ {
+  "id": "303a47b2",
+  "who": "mohei-mother",
+  "says": "They have been at it since morning. He loses.",
+  "text": "“They have been at it since morning,” she says. “He loses.”"
+ },
+ {
+  "id": "2ddc92ff",
+  "who": "mohei-mother",
+  "says": "You are the one for the rat. Do you play?",
+  "text": "“You are the one for the rat,” says the old woman. “Do you play?”"
+ },
+ {
+  "id": "14b3bd18",
+  "who": "-",
+  "says": "Now you count.",
+  "text": "Say to him: “Now you count.”"
+ },
+ {
+  "id": "9ac68d19",
+  "who": "mohei-mother",
+  "says": "There is nobody behind me.",
+  "text": "“There is nobody behind me,” says the old woman, and has to laugh herself."
+ },
+ {
+  "id": "8451ba48",
+  "who": "mohei-mother",
+  "says": "Cold.",
+  "text": "“Cold,” says the old woman."
+ },
+ {
   "id": "db0bcb9c",
   "who": "drowned",
   "says": "Here! I am here!",
@@ -7474,6 +8057,119 @@
   "text": "Write on the strip: “The wind”"
  },
  {
+  "id": "134b0d46",
+  "who": "-",
+  "says": "One sack.",
+  "text": "“One sack,”"
+ },
+ {
+  "id": "c6884241",
+  "who": "-",
+  "says": "There is another one.",
+  "text": "“There is another one,”"
+ },
+ {
+  "id": "7899ddf7",
+  "who": "-",
+  "says": "He began with it.",
+  "text": "“He began with it,”"
+ },
+ {
+  "id": "7658a94b",
+  "who": "-",
+  "says": "To the signpost.",
+  "text": "“To the signpost,”"
+ },
+ {
+  "id": "0df4ac89",
+  "who": "-",
+  "says": "Work.",
+  "text": "“Work,”"
+ },
+ {
+  "id": "b985dcbf",
+  "who": "tanuki",
+  "says": "One sack. Of the black kind.",
+  "text": "“One sack,” says the man. “Of the black kind.”"
+ },
+ {
+  "id": "eafb5c38",
+  "who": "tanuki",
+  "says": "There is another one. He began with it.",
+  "text": "“There is another one,” he says. “He began with it.”"
+ },
+ {
+  "id": "aba8146b",
+  "who": "seller",
+  "says": "I have never seen him before.",
+  "text": "“I have never seen him before,” says the seller."
+ },
+ {
+  "id": "6dfea721",
+  "who": "tanuki",
+  "says": "He began with it.",
+  "text": "“He began with it,” they say, both at once."
+ },
+ {
+  "id": "8367d342",
+  "who": "seller",
+  "says": "Somebody buys my charcoal with leaves. Thirty mon if he never comes back. I am an honest man.",
+  "text": "“Somebody buys my charcoal with leaves,” says the seller. “Thirty mon if he never comes back. I am an honest man.”"
+ },
+ {
+  "id": "f3d220f9",
+  "who": "seller",
+  "says": "He comes at dusk. And never knock twice when he is near. Such a creature has to answer.",
+  "text": "“He comes at dusk,” says the seller. “And never knock twice when he is near. Such a creature has to answer.” He thinks about that."
+ },
+ {
+  "id": "d8823fa4",
+  "who": "seller",
+  "says": "Dead.",
+  "text": "“Dead,” says the seller. He looks along the road for a long time. Then he counts out thirty mon."
+ },
+ {
+  "id": "aef27c8f",
+  "who": "seller",
+  "says": "In there?",
+  "text": "“In there?” The seller puts his ear to the lid. He counts out thirty mon, and does not say what he heard."
+ },
+ {
+  "id": "3eca4d31",
+  "who": "seller",
+  "says": "Left is mine. Right is mine.",
+  "text": "“Left is mine,” says the one. “Right is mine,” says the other. A leaf lies among your change.",
+  "parts": [
+   [
+    "seller",
+    "Left is mine."
+   ],
+   [
+    "tanuki",
+    "Right is mine."
+   ]
+  ],
+  "gap": 0.35
+ },
+ {
+  "id": "3e552c84",
+  "who": "tanuki",
+  "says": "To the signpost.",
+  "text": "“To the signpost,” it says. The wood begins to giggle."
+ },
+ {
+  "id": "add5f91d",
+  "who": "-",
+  "says": "You will work it off",
+  "text": "[look] “You will work it off”"
+ },
+ {
+  "id": "11b4b26c",
+  "who": "tanuki",
+  "says": "Work.",
+  "text": "“Work,” says the tanuki, as if it were the name of a sickness. But he gets up."
+ },
+ {
   "id": "f551486c",
   "who": "headman",
   "says": "I won the last game. He could not bear it.",
@@ -7568,6 +8264,24 @@
   "who": "-",
   "says": "Mother.",
   "text": "A sleeping robe, folded. In its sleeve lies a letter that has only a beginning: “Mother,”."
+ },
+ {
+  "id": "e00bda9f",
+  "who": "otama",
+  "says": "It has led you too. I do not sleep since then. Up at the burnt teahouse one post still stands. There is a nail in it, for a lantern.",
+  "text": "“It has led you too,” says Otama. “I do not sleep since then. Up at the burnt teahouse one post still stands. There is a nail in it, for a lantern.”"
+ },
+ {
+  "id": "1e6d81b7",
+  "who": "kichi",
+  "says": "I know where it lives. On the mill road, where the teahouse was. There is a nail in the post. I am not allowed to go there.",
+  "text": "“I know where it lives,” says Kichi. “On the mill road, where the teahouse was. There is a nail in the post. I am not allowed to go there.”"
+ },
+ {
+  "id": "3b090252",
+  "who": "jinbei",
+  "says": "It has led you too. I carried tea up there. The house is burnt, but the post still stands, and her nail is in it.",
+  "text": "“It has led you too,” says Jinbei. “I carried tea up there. The house is burnt, but the post still stands, and her nail is in it.”"
  },
  {
   "id": "df498799",

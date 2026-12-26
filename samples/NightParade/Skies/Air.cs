@@ -35,23 +35,29 @@ internal sealed class Air
     private static bool Keeps(Batch b) => b.Id == WarmGround || !(b.Id is { } id && id.StartsWith("home-") && !b.StaticTransforms) && (b.Passes & RenderPass.Shadow) != 0 && (b.ShadowCascades & 1) != 0 && b.Mesh.Surface != Surface.Foliage && b.Mesh.Maps is not { Alpha: not AlphaMode.Opaque };
     private Spell _spell = Spell.Clear; private bool _fresh = true;
 
+    /// <summary>From 0 by day to 1 once it is dark.</summary>
+    internal static float Night(ProjectGame w) => Easing.Smooth((MathF.Abs(w.Hour - 12) - 6.8f) / 1.4f);
+    /// <summary>How much of a ring stands around the moon: in the thin veil of spring, and in the frost over the snow.</summary>
+    private static float Ring(ProjectGame w, Vector3 at, in Spell air) => Night(w) * (1 - MathF.Min(1, 4 * (air.Rain + air.Snow))) * Year.At(w, Isle.At(at)) switch { Region.White => .8f, Region.Shut => .55f, _ => 0 };
+
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
     internal static Spell Over(ProjectGame w, Vector3 at)
     {
         if (Drill.Snows) return new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = 1 };
         if (Drill.Rains) return new(1, .8f, .75f, 0, 0, new(2.4f, 1.1f)) { Wet = 1 };
         var out_ = at - Isle.Middle; float Rolls(float hour) => SeededNoise.Value(new Vector2(hour * .55f, 3), 17);
-        // The last hour of a day leads over to the first of the next, or the rain would jump at midnight.
-        float wave = Easing.Smooth((float.Lerp(Rolls(w.Hour), Rolls(0), Easing.Smooth(w.Hour - 23)) - .35f) / .3f);
+        // Hours are counted on from noon to noon, so every day has a weather of its own. At night less falls: that belongs to the moon.
+        float wave = Easing.Smooth((Rolls((Moon.Night(w) + 13) * 24 + (w.Hour < 12 ? w.Hour + 24 : w.Hour)) - .35f - .24f * Night(w)) / .3f);
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
         float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-Pass.Tunnel.South_(at) / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
         Spell Of(Region region) { var (from, to, share) = Year.Of(w, region); return share >= 1 ? In(to) : Spell.Mix(In(from), In(to), share); }
-        Spell In(Region season) => season switch
+        // Each season has a night of its own: autumn is clear, over the wet coast the clouds run, over the snow the sky opens, and in spring a thin veil hangs before the moon.
+        float night = Night(w); Spell In(Region season) => season switch
         {
-            Region.Red => Spell.Clear,
-            Region.Rain => Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
-            Region.Shut => Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
-            Region.White => new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), Mountain.Cloud.Above(at, w.Hour))
+            Region.Red => Spell.Mix(Spell.Clear, new(.06f, .35f, 0, 0, 0, new(.7f, .3f)) { Silver = new(.24f, .05f, -.14f) }, night),
+            Region.Rain => Spell.Mix(Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(.52f, .45f, 0, 0, 0, new(3.6f, 1.6f)) { Wet = .9f, Silver = new(-.12f, .08f, -.03f) }, night), new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
+            Region.Shut => Spell.Mix(Spell.Mix(new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = .85f }, new(.10f, .15f, 0, 0, 0, new(.3f, -.1f)) { White = 1, Silver = new(.02f, .02f, .08f) }, night), new(.9f, .5f, 0, .6f, 0, new(.9f, -.4f)) { White = 1 }, wave),
+            Region.White => Spell.Mix(new(.35f, .7f, 0, 0, 0, new(.6f, .2f)), new(.28f, .9f, 0, 0, 0, new(.4f, .1f)) { Silver = new(.16f, .05f, 0) }, night), _ => Spell.Mix(new(.8f, .9f, 0, 0, 0, new(1.1f, .4f)), Spell.Mix(new(.28f, .35f, 0, 0, 0, new(1.6f, .5f)), new(.08f, .25f, 0, 0, 0, new(1.2f, .4f)) { Silver = new(.05f, .05f, .02f) }, night), Mountain.Cloud.Above(at, w.Hour))
         };
         var here = Spell.Mix(Spell.Mix(Of(Region.White), Of(Region.Rain), east), Spell.Mix(Of(Region.Shut), Of(Region.Red), east), north);
         here = Spell.Mix(here, Of(Region.Dark), dark); if (Mountain.Cloud.Summit(at, w.Hour) is > 0 and var summit) here = Spell.Mix(here, new(1, .6f, 0, 0, 0, new(2.8f, .9f)), summit); float first = Great.Fireside.Snows(w, at);
@@ -94,7 +100,7 @@ internal sealed class Air
         float free = Blade.WindStones.Free(w); if (free > 0) _spell = _spell with { Mist = _spell.Mist * (1 - .85f * free) };
         // Who moves the moon also sweeps the air before it.
         if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Free = free, Moons = Moon.Ahead(w), Lit = Moon.Lit(w), Halo = Ring(w, canvas.Eye, _spell), Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }
@@ -102,7 +108,7 @@ internal sealed class Air
     /// <summary>Called when everything else is in the picture and all lamps are lit.</summary>
     public void Finish(Canvas canvas, ProjectGame w)
     {
-        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell); _thaw.Draw(canvas, w);
+        _drift.Draw(canvas, w, _spell); _hearths.Draw(canvas, w, _spell); _thaw.Draw(canvas, w); Wonders.Of(w).Draw(canvas, w, _spell);
         Heaven.Adapt(canvas.Scene, canvas.Eye, canvas.Front, canvas.Lights);
         if (canvas.Scene.Globals is { } all) all["night"] = new(Easing.Smooth((w.Hour < 12 ? 5.5f - w.Hour : w.Hour - 18) / 1.2f), canvas.Scene.Weather?.SnowCover ?? 0, 0, 0);
     }

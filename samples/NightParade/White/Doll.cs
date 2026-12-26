@@ -34,10 +34,12 @@ internal static class Doll
 
     /// <param name="age">How long it has sat in the rain, from 0 to 1.</param>
     /// <param name="fresh">Whether somebody has brought it a new coat, which lies over the old one.</param>
-    public static void Make(Maker m, int k, float age, bool fresh, bool head = true)
+    /// <param name="fine">0 for the many on a bridge, 1 for one that goes by, 2 for one that sits in the hand.</param>
+    public static void Make(Maker m, int k, float age, bool fresh, bool head = true, int fine = 0)
     {
         var grey = new Vector3(.34f, .36f, .37f); Vector3 Old(Vector3 c, float a) => Vector3.Lerp(c, grey * (.8f + .4f * Dice(k + 9)), a * .90f); var coat = Dye(k * 5 + 2); var under = Old(coat, age); if (fresh) coat = Dye(k * 3 + 1); else coat = under; var sash = fresh ? Dye(k * 7 + 4) : Old(Dye(k * 7 + 4), age); int cut = k % 4;
-        Pattern(m, k, coat, under, sash, fresh ? 1.10f : 1, cut, fresh ? age * .3f : age); if (age > .58f && !fresh) Cushions(m, k, age, false); if (head) Head(m, k, age);
+        if (fine > 0) { float old = fresh ? age * .3f : age; DollCoat.Make(m, k, coat, sash, old, old > .45f ? Sodden : Looks.Hemp, (c, u, y, lies) => Rained(c, u, y, old, k, lies), fine); }
+        else Pattern(m, k, coat, under, sash, fresh ? 1.10f : 1, cut, fresh ? age * .3f : age); if (age > .58f && !fresh && fine == 0) Cushions(m, k, age, false); if (head) Head(m, k, age, fine: fine > 0);
     }
     /// <summary>Where a head was: the cloth that was tied round it, and the bran that comes out.</summary>
     public static void Stump(Maker m, float age)
@@ -59,11 +61,11 @@ internal static class Doll
     }
 
     public const float Neck = .236f;
-    public static void Head(Maker m, int k, float age, bool face = false)
+    public static void Head(Maker m, int k, float age, bool face = false, bool fine = false)
     {
         var cloth = age > .45f ? Sodden : Looks.Hemp;
         var c = new Vector3(0, Neck + .036f, .002f); float r = .044f + .003f * Dice(k + 2); var skin = Vector3.Lerp(new(.98f, .93f, .84f), new(.55f, .52f, .44f), age * .9f); var hair = Vector3.Lerp(new(.030f, .026f, .024f), new(.16f, .15f, .13f), age);
-        Vector3 On(float a, float b, float q) => c + new Vector3(Sin(a) * Sin(b) * q * .96f, Cos(b) * q * 1.06f, Cos(a) * Sin(b) * q); m.Sheet(cloth, (u, v) => On(u * Tau, v * PI, r), 22, 12, Vector3.UnitY, (u, v) => new(u * .2f, v * .12f), (u, v) => new(Skin(u * Tau, v * PI), 1), (u, v, _) => new(Sin(u * Tau) * Sin(v * PI), Cos(v * PI), Cos(u * Tau) * Sin(v * PI)));
+        Vector3 On(float a, float b, float q) => c + new Vector3(Sin(a) * Sin(b) * q * .96f, Cos(b) * q * 1.06f, Cos(a) * Sin(b) * q); m.Sheet(cloth, (u, v) => On(u * Tau, v * PI, r), fine ? 26 : 22, fine ? 14 : 12, Vector3.UnitY, (u, v) => new(u * .2f, v * .12f), (u, v) => new(Skin(u * Tau, v * PI), 1), (u, v, _) => new(Sin(u * Tau) * Sin(v * PI), Cos(v * PI), Cos(u * Tau) * Sin(v * PI)));
         // The black of the hair ran down with the rain.
         Vector3 Skin(float a, float b) { float v = b / PI, u = a / Tau; u -= Floor(u); var tone = skin * (v > .86f ? .6f : 1); tone = Vector3.Lerp(tone, hair * 1.6f, Math.Clamp(age * 1.25f * Pow(Rough(u * 26, v * 2, k + 60), 2.4f) * Exp(-Max(0, v - .38f) * 3.2f), 0, .8f)); tone *= 1 - .42f * age * Pow(Rough(u * 7, v * 8, k + 80), 2); return Vector3.Lerp(tone, Moss, Math.Clamp((Rough(u * 8, v * 9, k + 33) - 1.42f + age * .72f) * 3, 0, .7f)); }
         if (face)
@@ -75,7 +77,14 @@ internal static class Doll
             (float A, float B) Of(float u, float v) => ((u - .5f) * 1.7f, 1.10f + v * 1.35f); m.Sheet(cloth, (u, v) => { var (a, b) = Of(u, v); return On(a, b, r + .0009f); }, 48, 40, Vector3.UnitZ, (u, v) => new(u * .06f, v * .06f), (u, v) => { var (a, b) = Of(u, v); return new(Vector3.Lerp(Skin(a, b), new(.030f, .028f, .034f), Ink(a, b)), 1); }, (u, v, _) => { var (a, b) = Of(u, v); return new(Sin(a) * Sin(b), Cos(b), Cos(a) * Sin(b)); });
         }
         // Hair of black thread, cut straight over the place where the eyes would be. Some have it to the shoulder.
-        bool long_ = k % 3 == 0; float Down(float a) => float.Lerp(1.18f, long_ ? 2.35f : 1.95f, .5f - .5f * Cos(Math.Clamp((Abs(IEEERemainder(a, Tau)) - .75f) / .5f, 0, 1) * PI)); m.Sheet(cloth, (u, v) => { float a = u * Tau; return On(a, v * Down(a), r + .0055f + .0012f * Sin(a * 17)); }, 26, 6, Vector3.UnitY, (u, v) => new(u * .3f, v * .1f), (u, v) => new(Vector3.Lerp(hair * (.7f + .6f * Dice((int)(u * 26) + k)), Moss, Math.Clamp((Rough(u * 11, v * 5, k + 21) - 1.22f + age * .75f) * 3, 0, .9f) * (1 - v * .7f)), 1), (u, v, _) => { float a = u * Tau, b = v * Down(a); return new(Sin(a) * Sin(b), Cos(b), Cos(a) * Sin(b)); });
+        bool long_ = k % 3 == 0; float Down(float a) => float.Lerp(1.18f, long_ ? 2.35f : 1.95f, .5f - .5f * Cos(Math.Clamp((Abs(IEEERemainder(a, Tau)) - .75f) / .5f, 0, 1) * PI));
+        // From near one sees the threads: they lie from a seam on the crown outward, and end uneven where the scissors went round.
+        if (fine)
+        {
+            float Lock(float a) => .5f + .5f * Sin(a * 23 + 2.2f * Sin(a * 5 + k)); Vector3 Thread(float u, float v) { float a = u * Tau, end = Down(a) + .035f * Rough(u * 40, 1, k + 11); float at = v < .8f ? v / .8f : 1; return On(a, at * end, v < .8f ? r + .0062f + .0022f * Lock(a) * Min(1, at * 3) + .0014f * at : r + .002f); }
+            m.Sheet(cloth, Thread, 69, 7, Vector3.UnitY, (u, v) => new(u * .5f, v * .1f), (u, v) => { float a = u * Tau; var tone = hair * (.55f + .75f * Lock(a)) * (.75f + .5f * Dice((int)(u * 92) + k)); return new(Vector3.Lerp(tone, Moss, Math.Clamp((Rough(u * 11, v * 5, k + 21) - 1.35f + age * .6f) * 3, 0, .7f) * (1 - v * .7f)) * (v > .93f ? .5f : 1), 1); }, (u, v, n) => { float a = u * Tau, b = v * Down(a); return Vector3.Dot(n, new(Sin(a) * Sin(b), Cos(b), Cos(a) * Sin(b))) < 0 ? -n : n; });
+        }
+        else m.Sheet(cloth, (u, v) => { float a = u * Tau; return On(a, v * Down(a), r + .0055f + .0012f * Sin(a * 17)); }, 26, 6, Vector3.UnitY, (u, v) => new(u * .3f, v * .1f), (u, v) => new(Vector3.Lerp(hair * (.7f + .6f * Dice((int)(u * 26) + k)), Moss, Math.Clamp((Rough(u * 11, v * 5, k + 21) - 1.22f + age * .75f) * 3, 0, .9f) * (1 - v * .7f)), 1), (u, v, _) => { float a = u * Tau, b = v * Down(a); return new(Sin(a) * Sin(b), Cos(b), Cos(a) * Sin(b)); });
         if (k % 5 == 1) m.Turned(Looks.Hemp, c + new Vector3(0, r * 1.02f, -.006f), [new(.010f, 0), new(.017f, .010f), new(.010f, .022f), new(0, .024f)], hair, 8); if (age > .7f) Cushions(m, k, age, true);
     }
 

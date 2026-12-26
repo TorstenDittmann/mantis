@@ -47,6 +47,25 @@ float skyStars(vec3 d, float pixelSize) {
     return (.06 + pow(magnitude, 12.)) * min(1., .01 / (radius * radius)) * exp(-2. * dot(offset, offset) / (radius * radius));
 }
 
+// Noise over the celestial sphere, without a seam.
+float skyNoise(vec3 q, float scale) {
+    return (noise2(q.xy * scale + 3.) + noise2(q.yz * scale + 17.) + noise2(q.zx * scale + 31.)) / 3.;
+}
+
+// The Milky Way: a band of light along its own equator, brightest toward its middle, with dark dust in front of it.
+vec3 skyBand(vec3 q) {
+    const vec3 pole = vec3(-.8676, -.1982, .4560), middle = vec3(-.0550, -.8734, -.4839);
+    float up = dot(q, pole), toward = smoothstep(-.7, 1., dot(q, middle));
+    if (abs(up) > .5) return vec3(0.);
+    float coarse = skyNoise(q, 5.) - .5, ragged = skyNoise(q, 13.) - .5, fine = skyNoise(q, 34.) - .5;
+    float wide = mix(.10, .19, toward), off = (up + .10 * coarse + .05 * ragged) / wide;
+    float light = exp(-off * off) * mix(.22, 1., toward * toward) * clamp(1. + 2.6 * ragged + 2. * fine, .15, 2.2);
+    // Dust lies along the middle of the band and splits it.
+    float lane = abs(up - .015 + .16 * coarse + .11 * ragged + .04 * fine) / .055;
+    light *= mix(1., .16 + .84 * smoothstep(.25, 1.25, lane), .35 + .65 * toward);
+    return light * mix(vec3(.72, .84, 1.), vec3(1., .88, .74), toward * exp(-off * off) * .8);
+}
+
 void unlit(inout Unlit u, SurfaceInput i) {
     vec3 d = -i.view;
     float pixelSize = max(length(dFdx(d)), length(dFdy(d)));
@@ -72,8 +91,15 @@ void unlit(inout Unlit u, SurfaceInput i) {
         c += open * cover * i.instance.w * seas * (.01 + smoothstep(-.05, .3, dot(n, sunAxis.xyz)));
     }
     if (discs.y > 0.) {
-        vec3 q = i.data.xyz, fixedSky = d + 2. * cross(q, cross(q, d) + i.data.w * d);
+        vec3 q = i.data.xyz, fixedSky = d + 2. * cross(q, cross(q, d) + sqrt(max(0., 1. - dot(q, q))) * d);
         c += open * (1. - cover) * discs.y * smoothstep(0., .25, d.y) * skyStars(fixedSky, pixelSize);
+        if (i.data.w > 0.) c += open * (1. - cover) * discs.y * i.data.w * .13 * smoothstep(0., .3, d.y) * skyBand(fixedSky);
+    }
+    if (u.alpha > 0.) {
+        // Light bends at least 22 degrees in a crystal of ice: the ring is sharp and reddish inside and fades outward.
+        float ring = (2. * asin(min(1., .5 * length(off))) - .384) / .035;
+        vec3 bent = smoothstep(vec3(-.55, -.35, -.15), vec3(.05, .25, .45), vec3(ring)) * exp(-max(ring, 0.) * vec3(1.1, 1., .9));
+        c += open * u.alpha * smoothstep(0., .1, d.y) * bent;
     }
     float sunEdge = length(d - sunAxis.xyz) / discs.z;
     float feather = .5 * pixelSize / discs.z;

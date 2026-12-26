@@ -113,7 +113,7 @@ internal sealed class CountToTen : Hunt
         n.Door += Math.Clamp(door - n.Door, -.045f, .045f); n.Lid += Math.Clamp(lid - n.Lid, -.05f, .035f);
     }
     private static string Night(ProjectGame w) => ((int)((w.Clock / 9000f + 12) / 24)).ToString(System.Globalization.CultureInfo.InvariantCulture);
-    private static readonly string[] Numbers = ["One.", "Two.", "Three.", "Four.", "Five.", "Six.", "Seven.", "Eight.", "Nine.", "Ten."]; private static string Said(int i) => Numbers[Math.Clamp(i, 0, 9)]; /* Three people count, and each line has one voice. */ private static string Word(int i) => Said(i)[..^1];
+    private static readonly string[] Numbers = ["One!", "Two!", "Three!", "Four!", "Five!", "Six!", "Seven!", "Eight!", "Nine!", "Ten!"]; private static string Said(int i) => Numbers[Math.Clamp(i, 0, 9)]; /* Three people count, and each line has one voice. Those who stand round the inn at midnight say "One." with a full stop. */ private static string Word(int i) => Said(i)[..^1];
 
     /// <summary>Nobody goes through a door that is shut.</summary>
     public static void Shut(ProjectGame w, Blade.Hunter h) { if (Open(w)) return; var p = In(h.Feet); if (p.Z is < -.06f or > 1.18f || p.Y is < .2f or > 1.9f || MathF.Abs(p.X - 2.7f) > .42f) return; float to = (p.X > 2.7f ? .42f : -.42f) + 2.7f - p.X; h.Shove(Silk.To(new(to, 0, 0)) - Silk.To(default)); }
@@ -228,7 +228,7 @@ internal sealed class CountToTen : Hunt
             yield return new("count.bar", To(Bar_ + new Vector3(0, .75f, 0)), "Shut the door and lay the bar", g => { Go(Of(g), Game_.Barred); g.Cue("shoji", To(Door_), 1); }) { Reach = 2.0f };
             yield return new("count.charm", To(Door_ + new Vector3(-.10f, .05f, -.1f)), "Lay his charm on the sill", Charm) { Reach = 2.3f };
         }
-        if (n.Mood is Game_.Room or Game_.Follows && Inside(p)) yield return new("count.marks", To(Door_ + new Vector3(.12f, .85f, .88f)), "Look at the inside of the door", g => { g.Facts["count.marks"] = "1"; g.Tell("Strokes, in tens, at the height of a child. The lowest ones are black with age. Nobody who has counted there was ever let out by this door.", 420); }) { Reach = 2.2f };
+        if (n.Mood is Game_.Room or Game_.Follows && Inside(p)) yield return new("count.marks", To(Door_ + new Vector3(.12f, .85f, .88f)), "Look at the inside of the door", g => { g.Facts["count.marks"] = "1"; g.Tell("Strokes, in tens, at the height of a child. The lowest ones are black with age.", 420); }) { Reach = 2.2f };
     }
     private static void Charm(ProjectGame w)
     {
@@ -294,7 +294,7 @@ internal sealed class CountToTen : Hunt
         PlayerCommand Walk(Vector3 local) { var to = To(local); n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 30 : -30; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0)); }
         PlayerCommand Path(Vector3 to) { var next = Next(p, to); return Walk(next); }
         PlayerCommand Use_(string id, Vector3 stand, Vector3 at, float near = .5f) => Far(p, stand) > near || MathF.Abs(p.Y - stand.Y) > 1 ? Path(stand) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default);
-        if (n.Plan < 0) n.Plan = random.Value() is var v && v < .30f ? 0 : v < .52f ? 1 : v < .76f ? 2 : 3; if (w.Fact("count.told") == "") return Use_("count.man", new(1.2f, 0, 13.4f), To(new(1.9f, 0, 11.7f)) + new Vector3(0, 1.45f, 0), .8f);
+        if (n.Plan < 0) n.Plan = w.Leans != Verdict.None ? w.Wishes(random) switch { Verdict.Killed => 1, Verdict.Bound => 0, _ => random.Chance(.5f) ? 2 : 3 } : random.Value() is var v && v < .30f ? 0 : v < .52f ? 1 : v < .76f ? 2 : 3; if (w.Fact("count.told") == "") return Use_("count.man", new(1.2f, 0, 13.4f), To(new(1.9f, 0, 11.7f)) + new Vector3(0, 1.45f, 0), .8f);
         switch (n.Mood)
         {
             case Game_.Waits: if (!Late(w)) return Use_("count.dusk", new(2.6f, F, 4.05f), To(Mother + new Vector3(-1.1f, .05f, .2f)), .5f); return Path(new(.9f, F, .3f));
