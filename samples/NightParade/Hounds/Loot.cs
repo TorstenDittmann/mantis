@@ -204,7 +204,7 @@ internal sealed class Loot
         Flies(canvas, w, n);
     }
     /// <summary>Earth on its way from under two paws, or from between two hands.</summary>
-    private static readonly PuffField Dust = new(40, new PuffStyle { Erosion = .75f, Translucency = .15f, Billows = 2.2f });
+    private static readonly PuffField Dust = new(40, new PuffStyle { Erosion = .75f, Translucency = .15f, Billows = 2.2f, Strokes = 1 });
     private static void Flies(Canvas canvas, ProjectGame w, Loot n)
     {
         bool dog = n.Now is Does.Digs or Does.Buries && Far(w.Dog.Feet, n._at) < .15f; int hole = dog ? n.On : n._digs; if (hole < 0) return; var from = Heap(hole); var to = Unit(Flat((dog ? w.Dog.Feet : w.Hunter.Feet) - from)); float t = (dog ? n._since : n._far) + canvas.Blend; Dust.Clear();

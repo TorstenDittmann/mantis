@@ -54,7 +54,7 @@ internal static class Breath
         float quick = 1 + 1.1f * h.Noise; n.Waits -= w.Tick % 2 == 0 ? (int)(quick * 2) : 0; if (n.Waits <= 0) Out(w, .7f + .3f * h.Noise);
     }
 
-    private static readonly PuffField Puffs = new(260, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f });
+    private static readonly PuffField Puffs = new(260, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 });
     private static readonly Vector3 White = new(.70f, .74f, .80f);
     public static void Draw(Canvas canvas, ProjectGame w)
     {

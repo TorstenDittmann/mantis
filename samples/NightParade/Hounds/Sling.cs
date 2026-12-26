@@ -44,7 +44,7 @@ internal static class Sling
         for (int s = -1; s <= 1; s += 2) { var edge = new List<Vector3>(); for (float v = .175f; v <= .672f; v += .024f) { float half = 1.02f * Sqrt(Max(0, 1 - Pow((v - .42f) / .26f, 2))), u = (PI / 2 + s * half) / Tau; edge.Add(o + Cloth(u, v) * new Vector3(1.01f, 1, 1.01f)); } fine.Tube(Looks.Silk, [.. edge], _ => .0052f, new Vector3(1.15f, 1.0f, .95f), 7, null, 0, true); for (int i = 1; i + 1 < edge.Count; i++) fine.Tube(Looks.GoldCord, [edge[i] + new Vector3(0, .003f, .005f), edge[i] + new Vector3(s * .010f, -.003f, .001f)], _ => .0012f, null, 4); }
         // White hairs on the edge.
         for (int i = 0; i < 46; i++) { float v = .46f + .20f * Maker.Dice(i, 714), half = 1.02f * Sqrt(Max(0, 1 - Pow((v - .42f) / .26f, 2))), u = (PI / 2 + half * (2 * Maker.Dice(i, 715) - 1)) / Tau; var at = o + Cloth((PI / 2 + (Maker.Dice(i, 716) < .5f ? -1 : 1) * half) / Tau, v); if (i % 3 == 0) at = o + Cloth(u, .675f); var way = Vector3.Normalize(new Vector3(Maker.Dice(i, 717) - .5f, .5f * Maker.Dice(i, 718) - .2f, .5f + Maker.Dice(i, 719))); fine.Stalk(Looks.Hemp, at, at + way * (.018f + .022f * Maker.Dice(i, 720)), .0009f, new Vector3(2.0f, 2.0f, 2.05f), new(0, -.006f, 0)); }
-    }, 1.4f) { Plain = 12 };
+    }, 1.4f) { Casts = 0b0011, Plain = 12 };
 
     public static void Draw(Canvas canvas) { var at = Ground.On(Foot); if (canvas.Sees(at + new Vector3(0, .8f, 0), 1.4f, 70)) Hangs.Draw(canvas, Matrix4x4.CreateTranslation(at)); }
 

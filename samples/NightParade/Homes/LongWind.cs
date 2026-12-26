@@ -153,6 +153,8 @@ internal static class LongWind
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
         if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && w.Fact("wind.mat") == "") yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        // Late at night nobody is here. The lamp says when somebody was, and whoever has seen that can wait for the next evening.
+        if (Of(w.Hour) == Hours.Away && w.Fact("wind.lesson") == "" && Gone(w) == "" && w.Fact("wind.late") == "") yield return new("wind.late", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.late"] = g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are cold and worn. Beside the tenth stands a lamp, and most of its oil has burnt away this evening.", 380); Tale.Heard.Mind(g, "monastery", "In the evening a lamp burns beside the tenth mat.\nMost of its oil was gone"); }) { Reach = 2.5f };
         // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat: Great.Tenth.
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;

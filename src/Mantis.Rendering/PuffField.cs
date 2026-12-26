@@ -27,14 +27,20 @@ public sealed record PuffStyle
     public float Translucency { get; init; } = .4f;
     /// <summary>Billows across a puff, or across the shorter side of one that is not a ball, 0.25 to 8.</summary>
     public float Billows { get; init; } = 2;
+    /// <summary>How much the gas looks painted, from 0 to 1: patches with an edge in three planes of light. Thin gas gets smaller patches. At 1 it is also cheaper.</summary>
+    public float Strokes { get; init; }
     /// <inheritdoc cref="ParticleEffect.HeatColor"/>
     public Vector3 HeatColor { get; init; } = new(3.6f);
 
     /// <summary>Throws ArgumentException naming the first invalid setting.</summary>
-    public void Validate() => new ParticleEffect
+    public void Validate()
     {
-        Rate = 1, Look = ParticleLook.Puff, Erosion = Erosion, Translucency = Translucency, Billows = Billows, HeatColor = HeatColor,
-    }.Validate();
+        new ParticleEffect
+        {
+            Rate = 1, Look = ParticleLook.Puff, Erosion = Erosion, Translucency = Translucency, Billows = Billows, HeatColor = HeatColor,
+        }.Validate();
+        if (Strokes is not (>= 0 and <= 1)) throw new ArgumentException("Expected strokes from 0 to 1.", nameof(Strokes));
+    }
 }
 
 /// <summary>
@@ -71,7 +77,7 @@ public sealed class PuffField
         var material = ParticleEmitter.PuffShader
             .CreateMaterial(new PbrMaterial(Vector4.One, Style.Erosion, Style.Translucency, Style.HeatColor))
             .With("billow", BillowNoise.Volume)
-            .With("drift", new Vector4(0, -1, 0, Style.Billows))
+            .With("drift", new Vector4(0, -1, -Style.Strokes, Style.Billows))
             .With("ground", Vector4.Zero).With("grow", Vector4.One).With("wane", Vector4.One);
         _batch = _instances.Bind(ParticleEmitter.QuadMesh(material), RenderPass.Transparent) with { Data = _data };
     }

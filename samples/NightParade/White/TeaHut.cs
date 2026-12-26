@@ -315,7 +315,7 @@ internal static class TeaHut
     private static readonly Lazy<(House Hut, House Warm, House Cold, House Lit, House Dim, House Torn, House Chip, House Whole, House Green, House Whisk, House Flower)> Made = new(() => (new("tea-hut", Build, 8) { Plain = 34 }, new("tea-room", (m, _, _) => Room(m, false), 3) { Throws = false }, new("tea-room-cold", (m, _, _) => Room(m, true), 3) { Throws = false }, new("tea-lit", (m, _, _) => Papers(m, Looks.Lit), 3) { Throws = false }, new("tea-dim", (m, _, _) => Papers(m, Looks.Paper), 3) { Throws = false }, new("tea-torn", (m, _, _) => Torn(m), 3) { Throws = false },
         new("tea-cup-chip", (m, _, _) => Cup(m, true), 1), new("tea-cup-whole", (m, _, _) => Cup(m, false), 1), new("tea-green", (m, _, _) => Green(m), 1) { Throws = false }, new("tea-whisk", (m, _, _) => Whisk(m), 1), new("tea-flower", (m, _, _) => { Camellia(m, 0, 1); Leaves(m, 1, false); }, 1)));
     private static readonly Lazy<Mesh[]> Near_ = new(() => { var m = new Maker(); Cup(m, true); return m.Done(casts: false); }), NearTea = new(() => { var m = new Maker(); Green(m); return m.Done(casts: false); });
-    private static Task? _coming; private static ParticleEmitter[]? _smoke; private static readonly PuffField Steam = new(60, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static Task? _coming; private static ParticleEmitter[]? _smoke; private static readonly PuffField Steam = new(60, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
 
     // ---------------------------------------------------------------- the picture
 
