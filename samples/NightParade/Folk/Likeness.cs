@@ -97,7 +97,7 @@ internal sealed partial class Likeness
         ["kyuzo"] = (new(.017f, .012f, .009f, .46f), new(.10f, .09f, .08f, -.30f), new(.400f, .230f, .142f)),
         ["jiro"] = (new(.014f, .011f, .009f, .46f), new(.08f, .07f, .06f, -.60f), new(.470f, .285f, .185f)),
         // Mohei has bought a house, his mother is blind, and the child has been in it for longer than the house has had that roof.
-        ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.010f, .007f, .006f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
+        ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.030f, .040f, .085f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
         ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["tazu"] = (new(.022f, .018f, .015f, .46f), new(.36f, .35f, .33f, .22f), new(.395f, .220f, .132f)),
         ["kinu"] = (new(.014f, .011f, .010f, .38f), new(.10f, .09f, .08f, -.60f), new(.485f, .300f, .200f)),
@@ -120,7 +120,7 @@ internal sealed partial class Likeness
         // She who washes her hair in the rain. Only her head is made here, and nobody sees much of it.
         // She who lies in the hall of roots. Only her head is made here, see Great/NurseLook.cs.
         ["nurse"] = (new(.120f, .108f, .092f, .50f), new(.66f, .60f, .50f, 1.20f), new(.440f, .310f, .218f)),
-        ["nure"] = (new(.0070f, .0085f, .0085f, .26f), new(.10f, .09f, .08f, -.60f), new(.56f, .485f, .415f)),
+        ["nure"] = (new(.0070f, .0085f, .0085f, .26f), new(.10f, .09f, .08f, -.60f), new(.37f, .325f, .29f)),
         ["koyuki"] = (new(.013f, .010f, .009f, .42f), new(.10f, .09f, .08f, -.60f), new(.56f, .362f, .255f)),
         ["kuzuha"] = (new(.012f, .010f, .010f, .32f), new(.40f, .39f, .38f, -.20f), new(.640f, .470f, .370f))
     };
@@ -228,7 +228,7 @@ internal sealed partial class Likeness
         // The guest who asks for cold water. Her robe has no pattern, and its hem lies on the snow.
         ["yuki"] = new(false, 1.10f, new(.60f, .63f, .68f, .55f), new(.62f, .65f, .70f, 0), new(3, .040f, .10f, .2f), new(.55f, .58f, .64f, .60f), .94f, .95f, .96f, 1.03f),
         ["nurse"] = new(false, 1.0f, new(.55f, .52f, .45f, .86f), new(.55f, .52f, .45f, 0), new(0, .02f, .6f, 0), new(.45f, .45f, .42f, .60f), Broad: .98f, Long: 1.03f),
-        ["nure"] = new(false, 1.0f, new(.60f, .60f, .56f, .55f), new(.62f, .62f, .58f, 0), new(3, .040f, .10f, .2f), new(.45f, .45f, .42f, .60f)),
+        ["nure"] = new(false, 1.0f, new(.40f, .40f, .41f, .55f), new(.42f, .42f, .43f, 0), new(3, .040f, .10f, .2f), new(.45f, .45f, .42f, .60f)),
         ["koyuki"] = new(false, .73f, new(.200f, .042f, .034f, .86f), new(.44f, .30f, .25f, 0), new(4, .026f, .6f, 0), new(.07f, .10f, .15f, .80f), 1.0f, 1.26f, 1.03f, .97f, "hood"),
         // Everything on her is right, and nothing is worn.
         ["kuzuha"] = new(false, 1.05f, new(.200f, .205f, .225f, .74f), new(.36f, .37f, .40f, 0), new(3, .034f, .15f, 0), new(.17f, .045f, .036f, .70f), .93f, .98f, .97f, .99f, "hat")
