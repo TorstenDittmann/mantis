@@ -10,8 +10,8 @@ using Bone = Mantis.Rendering.Bone;
 /// <summary>People in hot water: bare shoulders, wet hair and a folded towel on the head. Below the water there is nothing of them.</summary>
 internal sealed partial class Likeness
 {
-    /// <summary>How somebody is dressed: for outside, for a house in which hats hang by the door, or for the bath.</summary>
-    internal enum Kind { Out, Within, Bathing }
+    /// <summary>How somebody is dressed: for outside, for a house in which hats hang by the door, for the bath, or for outside with hair that never dries.</summary>
+    internal enum Kind { Out, Within, Bathing, Soaked }
     public Kind Dressed { get; set; }
 
     /// <summary>Whose shoulders Art/folk/Bare.cs has made, how high the water stands on them in the measure of a body of a metre and a half, how far they lean forward, and how the head is held: to the left, up and to the side.</summary>
