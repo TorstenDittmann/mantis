@@ -90,12 +90,12 @@ internal sealed class Angler
     // ---------------------------------------------------------------- the picture
 
     private static readonly Look Hemp = new("ash", default) { Plain = new(new(.50f, .46f, .36f, 1), 0, .7f) }, Skin = new("ash", new Wear(0, 0) { Both = true }) { Plain = new(new(.62f, .64f, .62f, 1), .35f, .30f) }, Eye = new("ash", default) { Plain = new(new(.012f, .012f, .014f, 1), 0, .08f) }, Gold = new("ash", default) { Plain = new(new(.62f, .44f, .12f, 1), .5f, .3f) }, Bronze = new("ash", default) { Plain = new(new(.62f, .56f, .42f, 1), 1, .10f) }, Green = new("ash", default) { Plain = new(new(.10f, .19f, .14f, 1), .3f, .75f) };
-    private static readonly House Thread = new("line-thread", (m, _, _) => m.Tube(Hemp, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .0011f, null, 5), 1);
+    private static readonly House Thread = new("line-thread", (m, _, _) => m.Tube(Hemp, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .0017f, null, 5), 1);
     /// <summary>The spool: a turned handle, and the line on it. Its axis is X, the handle to the left.</summary>
     private static readonly House Spool = new("line-spool", (m, _, _) =>
     {
         m.Log(Looks.Bamboo, new(-.115f, 0, 0), new(.075f, 0, 0), .0125f, .0120f, default, new(.8f, .7f, .55f), .01f, 12); foreach (float x in (float[])[-.012f, .066f]) m.Log(Looks.Bamboo, new(x - .004f, 0, 0), new(x + .004f, 0, 0), .036f, .036f, default, new(.55f, .45f, .33f), 0, 18);
-        var wound = new Vector3[420]; for (int i = 0; i < wound.Length; i++) { float t = i / 419f, a = i * .52f; wound[i] = new(.027f + .031f * Sin(t * 41), (.026f + .003f * Sin(t * 9)) * Cos(a), (.026f + .003f * Sin(t * 9)) * Sin(a)); } m.Tube(Hemp, wound, _ => .0016f, null, 4);
+        var wound = new Vector3[230]; for (int i = 0; i < wound.Length; i++) { float t = i / 229f, a = i * .60f; wound[i] = new(.027f + .031f * Sin(t * 23), (.026f + .003f * Sin(t * 9)) * Cos(a), (.026f + .003f * Sin(t * 9)) * Sin(a)); } m.Tube(Hemp, wound, _ => .0036f, null, 5);
     }, .2f);
     /// <summary>A fish with its head along Z: how long, how high, how thick, and its colours above and below.</summary>
     private static House Fish(string id, float length, float high, float thick, float full, float eye, Vector3 above, Vector3 below, bool spots) => new("line-" + id, (m, _, _) =>
