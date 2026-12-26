@@ -16,7 +16,7 @@ internal static class LordPose
     }
 
     /// <summary>He stands with the sword before him, its point low.</summary>
-    public static readonly SatoriPose Stand = Held(SatoriPose.Stand with { Twist = 0, Hips = new(0, .885f, .055f), Waist = new(0, 1, -.02f), Spine = new(0, 1, -.08f), Front = new(0, -.10f, -1), Tilt = 0, ElbowL = new(-1, -.35f, .2f), ElbowR = new(1, -.35f, .2f), KneeL = new(-.30f, 0, -1), KneeR = new(.30f, 0, -1), FootL = new(-.190f, 0, -.060f), FootR = new(.200f, 0, .120f), TurnL = .10f, TurnR = .55f, Mouth = 0, Lids = 1 }, new(.050f, .990f, -.400f), new(-.10f, -.40f, -1), new(0, -1, .1f));
+    public static readonly SatoriPose Stand = Held(SatoriPose.Stand with { Twist = 0, Hips = new(0, .860f, .050f), Waist = new(0, 1, -.02f), Spine = new(0, 1, -.08f), Front = new(0, -.10f, -1), Tilt = 0, ElbowL = new(-1, -.35f, .2f), ElbowR = new(1, -.35f, .2f), KneeL = new(-.30f, 0, -1), KneeR = new(.30f, 0, -1), FootL = new(-.255f, 0, -.110f), FootR = new(.270f, 0, .150f), TurnL = .25f, TurnR = .60f, Mouth = 0, Lids = 1 }, new(.050f, .990f, -.400f), new(-.10f, -.40f, -1), new(0, -1, .1f));
     /// <summary>The sword high over his head.</summary>
     public static readonly SatoriPose High = Held(Stand with { Hips = new(0, .900f, .060f), Spine = new(0, 1, .06f), Front = new(0, -.18f, -1) }, new(.060f, 1.740f, -.120f), new(.10f, .62f, .78f), new(0, .62f, -.55f));
     /// <summary>He sits on his board, one fist on his thigh, the other on the sword that stands beside him.</summary>
@@ -66,7 +66,7 @@ internal static class LordLook
     private static void Eyes(Canvas canvas, ReadOnlySpan<Mantis.Rendering.Bone> bones, Matrix4x4 place, float much)
     {
         if (much < .05f) return; var front = Vector3.Normalize(Vector3.TransformNormal(Vector3.Transform(-Vector3.UnitZ, bones[SatoriBones.Skull].Rotation), place)); var both = new List<Instance>();
-        for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(bones[SatoriBones.Eye + s].Translation, place); var to = canvas.Eye - eye; float far = to.Length(); to /= MathF.Max(.01f, far); float sees = Math.Clamp((Vector3.Dot(front, to) - .15f) / .4f, 0, 1) * much; if (sees > .04f) both.Add(new(Matrix4x4.CreateScale((.0095f + .0016f * far) * (.4f + .6f * sees)) * Matrix4x4.CreateTranslation(eye + front * .026f + to * .012f), Vector4.One)); }
+        for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(bones[SatoriBones.Eye + s].Translation, place); var to = canvas.Eye - eye; float far = to.Length(); to /= MathF.Max(.01f, far); float sees = Math.Clamp((Vector3.Dot(front, to) - .15f) / .4f, 0, 1) * much; if (sees > .04f) both.Add(new(Matrix4x4.CreateScale((.0130f + .0026f * far) * (.5f + .5f * sees)) * Matrix4x4.CreateTranslation(eye + front * .030f + to * .020f), Vector4.One)); }
         if (both.Count > 0) canvas.Scene.Batches.Add(new(Spark, [.. both]) { Passes = RenderPass.Color });
     }
 

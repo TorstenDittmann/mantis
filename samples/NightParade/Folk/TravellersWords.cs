@@ -51,6 +51,7 @@ internal static partial class Travellers
             ["matahachi.no"] = "“You?” says Matahachi, and looks. “No. That one was taller.”",
             ["matahachi.missed"] = "“Nowhere,” says Matahachi. “I have always just been there.”",
             ["matahachi.3"] = "“At four I stop where I am,” says Matahachi. “I have a cousin who stopped at six.”",
+            ["matahachi.sled"] = "“You found the sled?” asks Matahachi. “He sits in Tokowa and tells it. By now there are wolves in it.”",
             ["matahachi.behind"] = "“I will tell them that you nearly kept up!” he calls.",
             ["sakubei.1"] = "He comes towards you with his back. “I can hear you,” says Sakubei. “Go round.”",
             ["sakubei.2"] = "“Somebody has to look where we come from,” says Sakubei.",
@@ -110,6 +111,7 @@ internal static partial class Travellers
                     string end = w.Fact("hunt.ape") is "killed" or "bound" ? w.Fact("hunt.ape") : "settled", row = "oyuki." + end; if (w.Fact("said." + row) == "2") { w.Facts["said." + row] = "3"; return Of("oyuki.true"); } return Next(w, row);
                 case "matahachi":
                     int k = int.TryParse(w.Fact("said.matahachi"), out int was) ? was + 1 : 1; w.Facts["said.matahachi"] = $"{k}"; string ape = w.Fact("hunt.ape"), mill = w.Fact("hunt.mill"); bool pond = mill is "killed" or "bound" or "settled"; if (w.Fact("said.matahachi.mill") != mill && pond && k > 2) { w.Facts["said.matahachi.mill"] = mill; return Of("matahachi.mill." + mill); }
+                    if (w.Fact("sled.box") != "" && w.Fact("said.matahachi.sled") == "" && k > 1) { w.Facts["said.matahachi.sled"] = "1"; return Of("matahachi.sled"); }
                     return k == 1 ? Of("matahachi.1") : k == 2 && ape is "killed" or "bound" or "settled" && w.Fact("said.matahachi.ape") == "" ? Ape(w, ape) : k == 3 ? Of("matahachi.3") : Of("matahachi.none");
                 case "doan" or "ine": return Next(w, "quiet");
                 default: return Next(w, id);
