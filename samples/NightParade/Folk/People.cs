@@ -71,9 +71,9 @@ internal static class People
         Task Of(bool sits)
         {
             if (Made_.TryGetValue((who, dressed, sits), out var comes)) { if (comes.IsFaulted) comes.GetAwaiter().GetResult(); return comes; }
-            return Made_[(who, dressed, sits)] = Task.Run(() => { foreach (var piece in Likeness.Ahead(who, dressed, sits)) piece(); });
+            return Made_[(who, dressed, sits)] = Backstage.Run(() => { foreach (var piece in Likeness.Ahead(who, dressed, sits)) piece(); });
         }
-        bool ready = Of(now.Sits).IsCompleted; if (ready && far < 30 && dressed != Likeness.Kind.Bathing) Of(!now.Sits); return ready || far < 9;
+        bool ready = Of(now.Sits).IsCompleted; if (ready && far < 30 && dressed != Likeness.Kind.Bathing) Of(!now.Sits); return ready || far < 9 && (Backstage.Sudden || far < 4);
     }
 
     /// <summary>Draw somebody, or say that nobody of this name has a body yet.</summary>

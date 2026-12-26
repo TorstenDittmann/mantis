@@ -57,7 +57,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
     public bool Beside()
     {
         if (OperatingSystem.IsBrowser()) return Ahead();
-        _coming ??= Task.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
+        _coming ??= Backstage.Run(() => { while (Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return !_coming.IsCompleted;
     }
 
     private bool Missing(bool copied) => Volatile.Read(ref _made) == null || (copied ? Volatile.Read(ref _joined) == null || _plain == null && Joined > radius + 2 : _whole == null && Joined < float.PositiveInfinity);
@@ -76,7 +76,7 @@ internal sealed class House(string id, Action<Maker, Maker, Maker> build, float 
         {
             var some = Volatile.Read(ref copied ? ref _joined : ref _whole);
             if (some != null) { Add(some.Meshes.Shell, "plain", RenderPass.Both); if (far < radius + 45) Add(some.Meshes.Fine, "far-fine", RenderPass.Color, layers: Within); if (far < radius + 28) Add(some.Meshes.Inside, "far-inside", RenderPass.Color, layers: Within); return; }
-            if (far > radius + 8) return;
+            if (far > radius + 8 || radius > 3 && !Backstage.Sudden) return;
         }
         // While one stands outside, no lamp throws the shadow of bowls and shelves: it would draw the whole room for each of its sides.
         int still = far > radius + 1 && Layers == 1 ? Shades.Fine : 0;

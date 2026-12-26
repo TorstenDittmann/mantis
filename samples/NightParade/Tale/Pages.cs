@@ -139,7 +139,7 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         if (_wetAt != frame || _wetOf != image)
         {
             int w = image.Width, h = image.Height; var all = new byte[w * h * 4]; float until = frame / (float)Frames * 1.12f;
-            Parallel.For(0, h, py => { for (int px = 0; px < w; px++)
+            Backstage.For(0, h, py => { for (int px = 0; px < w; px++)
             {
                 float u = px / (float)w, v = (py / (float)h - .07f * u + .07f) / 1.07f * 8 + .16f * MathF.Sin(u * 7 + py * .004f) + .07f * MathF.Sin(u * 23), pull = MathF.Floor(v), hair = MathF.Sin(v * 61 + MathF.Sin(u * 5) * 2) * .5f + MathF.Sin(v * 143) * .5f;
                 float along = (int)pull % 2 == 0 ? u : 1 - u, when = (pull * .8f + along + .10f * hair) / 7.4f; int i = (py * w + px) * 4;
@@ -176,7 +176,7 @@ internal static class Painted
     {
         var whole = Of("map"); int key = seen.Aggregate(seen.Length, HashCode.Combine);
         if (_map != null && key == _walked) return _map; _walked = key; _map ??= new(whole.Width, whole.Height, UiTextureFormat.Rgba, (byte[])whole.Pixels.Clone());
-        int w = whole.Width; Parallel.For(0, whole.Height, y =>
+        int w = whole.Width; Backstage.For(0, whole.Height, y =>
         {
             for (int x = 0; x < w; x++)
             {

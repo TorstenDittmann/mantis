@@ -93,7 +93,7 @@ internal static class ApeCoat
 
         // ---- The body
         int count = (int)(22500 * keep); var spots = trunk.Scatter(count).ToArray();
-        Parallel.ForEach(spots, spot =>
+        Backstage.ForEach(spots, spot =>
         {
             var (p, n, dice) = spot; var (hold, flow) = body.At(p, .035f); int part = hold.A is >= Arm and < Thigh ? ApeBody.InArm + hold.A % 2 : hold.A is >= Thigh and < Thumb ? ApeBody.InLeg + hold.A % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
             flow += new Vector3(At(p * 5) - .5f, .4f * (At(p * 5 + new Vector3(3, 8, 1)) - .5f), At(p * 5 + new Vector3(8, 2, 5)) - .5f) * 1.5f;

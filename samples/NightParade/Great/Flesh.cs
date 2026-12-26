@@ -24,7 +24,7 @@ internal sealed class Flesh
     public void Add(Hide skin, Func<Vector3, Hold> hold, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector3, Vector2> wrap)
     {
         var made = new (Vertex, Hold)[skin.At.Length];
-        Parallel.For(0, made.Length, i => { var (p, n) = (skin.At[i], skin.Normal[i]); made[i] = (new(p, n, paint(p, n), wrap(p, n)), hold(p)); });
+        Backstage.For(0, made.Length, i => { var (p, n) = (skin.At[i], skin.Normal[i]); made[i] = (new(p, n, paint(p, n), wrap(p, n)), hold(p)); });
         uint first = (uint)Vertices.Count; foreach (var (v, h) in made) Put(v, h); foreach (uint i in skin.Faces) Indices.Add(first + i);
     }
 
@@ -43,7 +43,7 @@ internal sealed class Flesh
     public static Vector3[] Net(int columns, int rows, bool round, Func<float, float, Vector3> point)
     {
         int wide = columns + 1; var at = new Vector3[wide * (rows + 1)];
-        Parallel.For(0, rows + 1, r => { for (int c = 0; c <= columns; c++) at[r * wide + c] = point(round && c == columns ? 0 : c / (float)columns, r / (float)rows); }); return at;
+        Backstage.For(0, rows + 1, r => { for (int c = 0; c <= columns; c++) at[r * wide + c] = point(round && c == columns ? 0 : c / (float)columns, r / (float)rows); }); return at;
     }
     public static Vector3[] Normals(int columns, int rows, bool round, Vector3[] at, bool flip)
     {

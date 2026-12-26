@@ -131,7 +131,7 @@ internal static partial class Travellers
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         // A body takes a while to make. That happens as soon as its way leads close by, long before one sees it.
-        foreach (var g in All) if (!Asked.Contains(g.Id) && Where(w, g.Id) is { } soon && Vector3.Distance(soon, canvas.Eye) < 340) { Asked.Add(g.Id); if (OperatingSystem.IsBrowser()) foreach (var part in Made(g.Id)) Parts.Enqueue(part); else { string id = g.Id; Task.Run(() => { foreach (var part in Made(id)) part(); }); } }
+        foreach (var g in All) if (!Asked.Contains(g.Id) && Where(w, g.Id) is { } soon && Vector3.Distance(soon, canvas.Eye) < 340) { Asked.Add(g.Id); if (OperatingSystem.IsBrowser()) foreach (var part in Made(g.Id)) Parts.Enqueue(part); else { string id = g.Id; Backstage.Run(() => { foreach (var part in Made(id)) part(); }); } }
         if (Parts.Count > 0 && ++_pictures % 4 == 0) Parts.Dequeue()();
         foreach (var a in Of(w).Walkers) if (a.There) One(canvas, w, a);
         if (Vector3.Distance(canvas.Eye, Line.Value.At) < 110 && Away(w, "kinu")) Jacket.Draw(canvas, Place(Line.Value));

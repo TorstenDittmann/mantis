@@ -68,7 +68,7 @@ internal sealed class Heaven
         int which = season + 4 * white; if (Volatile.Read(ref _skies[which]) is { } made) { _last = made; return made; }
         // One walks from the red leaves into the snow, and no picture waits for the new sky: the old one stays until it is there.
         if (_last == null || Show.Still || OperatingSystem.IsBrowser()) return _last = _skies[which] = New(season, white);
-        if (_coming[which] is not { } task) _coming[which] = Task.Run(() => { var sky = New(season, white); sky.At(hour, weather); Volatile.Write(ref _skies[which], sky); }); else if (task.IsFaulted) task.GetAwaiter().GetResult();
+        if (_coming[which] is not { } task) _coming[which] = Backstage.Run(() => { var sky = New(season, white); sky.At(hour, weather); Volatile.Write(ref _skies[which], sky); }); else if (task.IsFaulted) task.GetAwaiter().GetResult();
         return _last;
     }
     private DaySky? _last; private readonly Task?[] _coming = new Task?[16];
