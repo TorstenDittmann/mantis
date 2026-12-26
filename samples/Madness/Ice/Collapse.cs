@@ -27,12 +27,13 @@ internal sealed class Collapse(Barrier barrier) : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Stars.Clear(); _breath = null; Towers.Clear(); Front = float.NaN; _closed = false; _powder = null; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17 && MathF.Abs(z - South.HoleZ) > 13) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
+        _level = level; Stars.Clear(); _breath = null; Tower[] torn = [.. Towers]; Towers.Clear(); Front = float.NaN; _closed = false; _powder = null; float z = -152; for (int i = 0; z > -400; i++) { var (middle, half) = South.Gully(z); float side = SeededNoise.At(i, 1, 0, 401) < .5f ? -1 : 1, across = side * half * (.1f + .62f * SeededNoise.At(i, 2, 0, 401)); if (MathF.Abs(z - Island.Z) > 17 && MathF.Abs(z - South.HoleZ) > 13) Towers.Add(new() { At = new(middle + across, 0, z), From = new(middle + side * (half + 2), South.Slope(z) + MathF.Min(8, (South.Top - South.Slope(z)) * .5f) + 3, z - 2), Size = 1.5f + 1.5f * SeededNoise.At(i, 3, 0, 401), Seed = (uint)i, Aimed = i % 3 == 1, Turn = i * 1.7f }); z -= 9 + 9 * SeededNoise.At(i, 4, 0, 401); }
         foreach (var tower in Towers)
         {
             // It stands half out of the wall, where one can see it, before it breaks.
             tower.At.Y = South.Height(tower.At.X, tower.At.Z); var (on, way) = barrier.Skin(tower.From.Z, tower.From.X < South.Gully(tower.From.Z).Middle, tower.From.Y); tower.From = on - way * (tower.Size * .42f);
         }
+        for (int i = 0; i < torn.Length; i++) (Towers[i].Crack, Towers[i].Scar) = (torn[i].Crack, torn[i].Scar);
         float floor = South.Height(Island.X, Island.Z); level.Solid([RigidShape.Box(new(3.0f, 7, 8.6f))], new(Island.X, floor + 4, Island.Z), null, Stuff.Ice);
     }
     // A block as it lies or falls, the same for the eye and for whoever runs into it.

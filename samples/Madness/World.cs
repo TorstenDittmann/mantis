@@ -134,6 +134,11 @@ internal sealed class World
         void Begin() { if (level.Later.Count > 0) { level.Later.Enqueue(Begin); return; } Hero.Place(this, beat.Feet, beat.Yaw); chapter.Set(this); Start(beat); }
     }
 
+    /// <summary>Go into the places of another world from now on.</summary>
+    public void Share(World other) => Level = other.Level;
+    /// <summary>Lay the ground again on which somebody was who only looked. Nobody has played here yet.</summary>
+    public void Afresh() { Enter(Chapter, Beat, false, same: true); while (Level.Later.Count > 0) Level.Later.Dequeue()(); }
+
     // ---- Being taken somewhere else
 
     private float _shade, _shaded; private int _shut; private bool _closes; private Action? _deed; private Beat? _next;

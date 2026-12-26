@@ -85,6 +85,17 @@ internal sealed class Journey
         foreach (var beat in chapter.Beats) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
     }
 
+    /// <summary>Go through the beats that are still to come on this ground of another world, in the same places. It says false while the ground is still laid.</summary>
+    public IEnumerable<bool> Rehearse(World first)
+    {
+        var chapter = first.Chapter; _stage = "rehearsal"; world.Share(first);
+        foreach (var beat in chapter.Beats.SkipWhile(b => b.Name != first.Beat.Name).TakeWhile(b => chapter.Ground(b.Name) == first.Chapter.Here))
+        {
+            world.Facts.Clear(); world.Facts.UnionWith(first.Facts); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, false, same: true);
+            while (world.Level.Later.Count > 0) { yield return false; world.Level.Later.Dequeue()(); } Go(Phase.Play); yield return true;
+        }
+    }
+
     // ---- What is kept
 
     private (int Chapter, string Beat, string[] Facts)? _kept; private readonly Dictionary<int, string[]> _starts = []; private int _reached = 1;

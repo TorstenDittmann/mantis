@@ -36,4 +36,16 @@ public class OpeningTests
         Assert.Equal(1 + looks, film.Shown.Count);
         Assert.Equal(4, film.Tick);
     }
+
+    [Fact]
+    public void AGameHasNothingToPrepareDuringPlayUnlessItSaysSo()
+    {
+        var film = new Film(2);
+        var session = new GameSession(film);
+        session.Seek(4);
+        Assert.False(film.Ahead(true, 1, out var look));
+        Assert.Null(look);
+        Assert.Equal(0, film.Building);
+        Assert.Empty(film.Shown);
+    }
 }

@@ -117,7 +117,7 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     ];
     public override void Set(World world)
     {
-        (_third, _spare, _wiped, _still) = (null, null, false, null);         world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Axe, 0); foreach (var item in Load) if (world.Facts.Contains("city.took." + item.Id)) item.Give(world); world.Needs.Paper = 40;
+        (_third, _spare, _wiped, _still, _watcher) = (null, null, false, null, null); world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Axe, 0); foreach (var item in Load) if (world.Facts.Contains("city.took." + item.Id)) item.Give(world); world.Needs.Paper = 40;
         world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + (world.Beat.Name == "landing" ? new Vector3(-1.4f, 1, -5.6f) : new Vector3(1.4f, 1, .4f))))).Follow(() => world.Hero.Feet, 2.6f);
     }
 

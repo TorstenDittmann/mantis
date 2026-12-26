@@ -300,6 +300,15 @@ public sealed class PhonePlayer
             finally { scene.Batches.RemoveRange(scene.Batches.Count - over, over); }
             if (_keepOpening) _host.UploadCacheLimit = 0;
             _keepOpening = false;
+            // What the game shows next while a page of its own covers the picture.
+            bool more = _game.Ahead(is3D, (float)_host.Width / _host.Height, out var look);
+            if (look != null)
+            {
+                _host.UploadCacheLimit = Math.Max(_host.UploadCacheLimit, 128L << 20);
+                _host.Prepare(look);
+            }
+            int left = _host.PendingPipelines;
+            _game.Building = left > 0 && !more ? _host.BuildPrepared() : left;
         }
     }
 

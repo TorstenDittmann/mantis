@@ -62,6 +62,25 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
+### Look ahead during play
+
+A game with chapters or levels does not know at its start all that comes hours later, and looking at everything there would take minutes. Override `Ahead`. The standard hosts call it after each picture of live play and prepare the look it sets. Do that while something else covers the picture, such as the page between two chapters, because preparing takes longer than a frame. After the last look the shaders of all of them build on other threads. `Building` says how many are left, so a game can stay `Waiting` until it is 0:
+
+```csharp
+public override bool Waiting => _page && (_looks != null || Building > 0);
+
+public override bool Ahead(bool is3D, float aspect, out Scene? look)
+{
+    look = null;
+    if (_looks == null) return false;
+    if (_looks.MoveNext()) look = _looks.Current;   // null while a step only builds something
+    else _looks = null;
+    return _looks != null;
+}
+```
+
+Leave the simulation alone there too, because captures, tests and replays never ask. [Madness](../samples/Madness/Game.cs) lets a second instance walk through the beats of the coming chapter while the player reads.
+
 ### Build the world in steps
 
 A game that generates its meshes or reads many files in its first `Draw` freezes the page or the window until it is done. Override `Loading` and do that work there, a piece at a time. The standard hosts run it before the looks and keep the loading screen alive between the steps. Each yield says how much is done.

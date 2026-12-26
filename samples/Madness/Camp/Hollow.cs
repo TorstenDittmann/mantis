@@ -221,7 +221,8 @@ internal sealed class Hollow : Place
 
     public override void Lay(World world, Level level)
     {
-        _rock = Sculpt(); Fall = new(this); Strew(); Grow(); Bar(level); _plug = level.Box(Ice + new Vector3(0, -1.2f, -2.2f), Ice + new Vector3(.9f, 1.4f, 2.2f), Stuff.Ice); level.Later.Enqueue(() => { int id = level.Rigid.AddGround(_rock, .8f); level.Made(id, at => at.Y - Foot.Y < .8f && Floor(at.X - Foot.X, at.Z - Foot.Z) > .08f ? Stuff.Gravel : Stuff.Rock); });
+        // Whoever comes back finds it as it was before anybody came. The rock itself never changes.
+        _rock ??= Sculpt(); Fall = new(this); (StarLies, CutLies, Lamp, Used, _opened, Trembles) = (true, true, null, 0, false, default); foreach (var gate in Gates) Array.Clear(gate.Struck); Bones.Clear(); Drips.Clear(); Strew(); Grow(); Bar(level); _plug = level.Box(Ice + new Vector3(0, -1.2f, -2.2f), Ice + new Vector3(.9f, 1.4f, 2.2f), Stuff.Ice); level.Later.Enqueue(() => { int id = level.Rigid.AddGround(_rock, .8f); level.Made(id, at => at.Y - Foot.Y < .8f && Floor(at.X - Foot.X, at.Z - Foot.Z) > .08f ? Stuff.Gravel : Stuff.Rock); });
         level.Zones.Add(new("hollow", At(-24, -1, -54), At(24, 9, 6), "cave") { Shelter = 1, Warmer = 8 });
     }
 
