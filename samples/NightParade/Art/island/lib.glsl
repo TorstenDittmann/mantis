@@ -34,6 +34,8 @@ void distant(inout Surface s, vec3 one, vec3 p, vec3 n, float grown, vec3 stone,
     // Grass is green where water stays and bleached where it runs off or the wind goes over it. No two tussocks have the same colour.
     float dry = smoothstep(.40, .72, .55 * broad + .45 * mid + .9 * lean + .22 * (mix(low.w, tall.w, heath) - .5)); float light = dot(one, vec3(.35, .55, .10));
     vec3 fresh = one * mix(.70, 1.12, broad), straw = light * vec3(1.62, 1.24, .60), dark = one * vec3(.62, .60, .66); vec3 c = mix(fresh, straw, (.60 - .34 * smoothstep(1.02, 1.35, one.g / max(one.r, .01))) * dry); c = mix(c, dark, .65 * heath * tall.z * (1. - .5 * dry)); c *= mix(.58, 1.20, rise) * mix(.80, 1.20, low.w);
+    // In the autumn country the leaves of many maples have blown into the hollows.
+    c = mix(c, vec3(.36, .150, .052) * (.55 + .75 * low.w) * mix(.75, 1.1, mid), .62 * smoothstep(1.28, 1.45, one.r / max(one.g, .01)) * smoothstep(.42, .60, cloud(p.xz * .057 + 90.) + .22 * (.4 - rise)));
     // Out of the snow only the tips stand.
     c = mix(c, mix(one * mix(.86, 1.04, broad), vec3(.20, .165, .11) * (.7 + .6 * low.w), smoothstep(.55, .95, rise) * step(.55, low.w) * .75), snow);
     // Earth lies open where nothing holds it, and its edge follows the tussocks.
