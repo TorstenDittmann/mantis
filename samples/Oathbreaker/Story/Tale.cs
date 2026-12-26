@@ -86,7 +86,16 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// <summary>What the last page tells about the night that is over.</summary>
     public string[] Told { get; private set; } = [];
     /// <summary>The foe the player is locked on, for the mark on him.</summary>
-    public Fighter? Marked { get; set; }
+    public Fighter? Marked
+    {
+        get;
+        set
+        {
+            if (field != value) MarkedSince = Clock;
+            field = value;
+        }
+    }
+    public int MarkedSince { get; private set; }
     public Gauges Gauges { get; } = new();
     public GameProfile Profile { get; } = new("oathbreaker", 1);
 

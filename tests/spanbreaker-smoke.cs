@@ -80,8 +80,17 @@ return await Check.Run(async () =>
     Check.Equal(2, (int)blind.State["level"]!);
     Ride(blind, 1, Hold(0, 0, pressed: PlayerButtons.Jump));
     Check.Equal("Grid", Phase(blind));
-    Ride(blind, 230, Hold(0, 1));
+    Ride(blind, 219, Hold(0, 1));
+    Check.Equal("Grid", Phase(blind));
+    var onGrid = blind.Draw(true, 16f / 9, 0, 1).ViewProjection;
+    Ride(blind, 1, Hold(0, 1));
     Check.Equal("Race", Phase(blind));
+    var start = blind.Draw(true, 16f / 9, 0, 1);
+    Check.That(onGrid == start.ViewProjection, "the view jumps when the lights change");
+    var rain = start.Batches.Single(b => b.Id == "rain");
+    Check.That(rain.Instances.Length is > 0 and < 5600 && rain.Instances.Any(i => i.Color.W > .1f), "only visible rain should reach the race camera");
+    Console.WriteLine($"Started without a camera cut and submitted {rain.Instances.Length} rain instances.");
+    Ride(blind, 10, Hold(0, 1));
     Ride(blind, 1100, Hold(0, 1), heard);
     Ride(blind, 400, Hold(1, 1), heard);
     Check.That((int)blind.State["crashes"]! > 0 && heard.IsSupersetOf(["scrape", "crash", "respawn"]), blind.State.ToJsonString());

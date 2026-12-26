@@ -1,4 +1,8 @@
+// Rebuild the studio light with dotnet run -c Release --file samples/Ornithopter/Softboxes.cs
+#:project ../../src/Mantis.Rendering/Mantis.Rendering.csproj
+#:property PublishAot=false
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Mantis.Rendering;
 using static System.MathF;
 
@@ -8,7 +12,15 @@ internal static class Softboxes
 {
     private readonly record struct Panel(float Longitude, float Height, float Width, float HalfHeight, Vector3 Color);
 
-    public static EnvironmentMap Bake()
+    static void Main()
+    {
+        static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
+        var studio = Bake();
+        using var output = File.Create(Path.Combine(Here(), "Assets", "studio.mibl"));
+        studio.Save(output);
+    }
+
+    private static EnvironmentMap Bake()
     {
         const int width = 256, height = 128;
         Panel[] lights =
@@ -38,6 +50,7 @@ internal static class Softboxes
             }
             pixels[y * width + x] = light;
         }
-        return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 48);
+        // Extra samples smooth the broad reflections on satin without enlarging the atlas.
+        return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 256);
     }
 }
