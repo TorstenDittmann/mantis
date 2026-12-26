@@ -46,6 +46,8 @@ internal sealed class Hunter(ProjectGame game)
     public float Lifts, LiftsBefore;
     /// <summary>How far both hands have left the sword for the rope or the scoop of the boat, and which of the two it is.</summary>
     public float Hauls, HaulsBefore; public bool Scoops;
+    /// <summary>Something lies in both arms, so there is no hand for the sword, and how heavy it is from 0 to 1. Whoever gave it to you says both in every tick. It slows you, and your <see cref="Prints"/> get deeper.</summary>
+    public bool Cradles; public float Load;
     /// <summary>The blood you last shook off the steel.</summary>
     public Landed? Shed;
     public float Noise;
@@ -225,6 +227,7 @@ internal sealed class Hunter(ProjectGame game)
         if (Act == Act.Stuck) { Settle(); return; }
         if (Act == Act.Thrown) { var to = new Vector3((float)input.MoveX, 0, (float)input.MoveY); Tumbles(input, to); return; }
 
+        if (Cradles) input = input with { Pressed = input.Pressed & ~(Fire | Aim), Held = input.Held & ~(Fire | Aim) };
         bool fire = (input.Pressed & Fire) != 0, held = (input.Held & Fire) != 0 || fire;
         var move = new Vector3((float)input.MoveX, 0, (float)input.MoveY);
         if (Length(move) > 1) move = Unit(move);
@@ -253,7 +256,7 @@ internal sealed class Hunter(ProjectGame game)
         // When it is over, you shake the blood off the steel. Whatever you do next goes first.
         if (_flick < 0 && _put < 0 && _calm > 80 && Blood > .12f) Flick(); else if (_calm == 80 && Blood > 0) Put();
         if (Act != Act.Ready || Guarding || _dodge > 0 || Seated || _put >= 0 && game.Rival != null && !Drill.On) _flick = _put = -1;
-        var boat = Coast.Skiff.Of(game); bool hauls = (boat.Pulling > 0 || boat.Bailing > 0) && Act == Act.Ready && !Guarding && _dodge == 0; if (hauls) Scoops = boat.Bailing > 0; Hauls = Math.Clamp(Hauls + (hauls ? .125f : -.10f), 0, 1);
+        var boat = Coast.Skiff.Of(game); bool hauls = (Cradles || boat.Pulling > 0 || boat.Bailing > 0) && Act == Act.Ready && !Guarding && _dodge == 0; if (hauls) Scoops = !Cradles && boat.Bailing > 0; Hauls = Math.Clamp(Hauls + (hauls ? .125f : -.10f), 0, 1);
         Lifts = Math.Clamp(Lifts + (Lamp.Held > 6 || Lamp.Where is LampAt.Hand || Lamp.Where is LampAt.Thrown && Lamp.Since < 9 ? .20f : -.10f), 0, 1);
         Loose = Math.Clamp(Loose + (_flick >= 0 || _put >= 0 ? .10f : -.09f), 0, 1);
         Settle();
@@ -326,12 +329,12 @@ internal sealed class Hunter(ProjectGame game)
     {
         Wants = MathF.Abs(move.X) + MathF.Abs(move.Z) > .3f; if (Seated) { Eye = Low; return; }
         Crouched = (input.Held & Crouch) != 0 && _dodge == 0;
-        bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready && Wet < .5f;
+        bool aims = Bow.Drawn > 0, run = (input.Held & Sprint) != 0 && move.Z > .3f && !Crouched && !Guarding && Act == Act.Ready && Wet < .5f && Load < .45f;
         _rush = run ? MathF.Min(1, _rush + .08f) : MathF.Max(0, _rush - .05f);
         if (game.Tick % 12 == 0) { Slippery = Slick.At(game, Feet) * (1 - Wet); _white = Skies.Air.Over(game, Feet).White > .5f && !Slick.Covered(game, Feet) ? 1 : 0; } if (_dodge == 9 && Slippery > 0) Slip(_dash, Glides * Slippery);
         float speed = aims ? 1.5f : Crouched ? 1.7f : run ? Run : Guarding ? 2.1f : Act is Act.Ready ? Walk : 2.2f;
         if (_broken > 0) speed = 1.4f;
-        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet; speed *= Sinks() * Tale.Parade.Close(game, run);
+        if (move.Z < 0) speed *= .8f; speed *= 1 - .40f * Wet; speed *= 1 - .55f * Load; speed *= Sinks() * Tale.Parade.Close(game, run);
         var by = Scale(Right(Ahead), move.X * speed / 60) + Scale(Ahead, move.Z * speed / 60);
         if (_dodge > 9) by = Scale(_dash, .235f * (1 - .45f * Wet) * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push + _slide; _push = Scale(_push, .8f); _slide = Length(_slide) < .004f ? default : Scale(_slide, Holds);

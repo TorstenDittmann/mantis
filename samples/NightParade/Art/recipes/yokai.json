@@ -24,6 +24,7 @@
     "yokai_drowned": { "source": "yokai/drowned.glsl" },
     "yokai_silkscreen": { "source": "yokai/silkscreen.glsl" },
     "yokai_cocoon": { "source": "yokai/cocoon.glsl" },
+    "yokai_wetwoman": { "source": "yokai/wetwoman.glsl" },
     "yokai_silkhand": { "source": "yokai/silkhand.glsl" },
     "yokai_lantern": { "source": "yokai/lantern.glsl" },
     "yokai_flame": { "source": "yokai/flame.glsl", "lighting": "unlit" },
