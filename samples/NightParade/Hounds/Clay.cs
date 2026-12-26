@@ -180,9 +180,15 @@ internal sealed class Flesh
         foreach (uint i in hide.Faces) _indices.Add(first + i);
     }
 
+    /// <summary>The same for a skin that was pushed away from the clay: painted and held as at the points where it was.</summary>
+    public void Hung(Clay clay, Hide hide, Vector3[] was, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector2> uv)
+    {
+        uint first = (uint)_vertices.Count; for (int i = 0; i < hide.At.Length; i++) Add(new(hide.At[i], hide.Normal[i], paint(was[i], hide.Normal[i]), uv(was[i])), clay.At(was[i]).Hold); foreach (uint i in hide.Faces) _indices.Add(first + i);
+    }
+
     /// <summary>A net of points from a function of u and v from 0 to 1.</summary>
     /// <param name="round">The last column meets the first one.</param>
-    public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, bool flip = false)
+    public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, bool flip = false, Func<float, float, Vector2>? uv = null)
     {
         columns = Math.Max(3, (int)(columns / Thin)); rows = Math.Max(1, (int)(rows / Thin)); int wide = columns + 1; uint first = (uint)_vertices.Count;
         var at = new Vector3[wide * (rows + 1)];
@@ -196,7 +202,7 @@ internal sealed class Flesh
             var normal = Vector3.Cross(across, along);
             normal = normal.LengthSquared() < 1e-20f ? Vector3.UnitY : Vector3.Normalize(normal);
             float u = c / (float)columns, v = r / (float)rows; var p = at[r * wide + c];
-            Add(new(p, flip ? -normal : normal, paint(u, v, p), new(u, v)), hold(round && c == columns ? 0 : u, v));
+            Add(new(p, flip ? -normal : normal, paint(u, v, p), uv?.Invoke(u, v) ?? new(u, v)), hold(round && c == columns ? 0 : u, v));
         }
         for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++)
         {

@@ -9,7 +9,13 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 c = mix(vec3(.50, .43, .335), mix(vec3(.32, .118, .034), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
     if (wild > 9.5) c = mix(mix(vec3(.38, .32, .235), vec3(.125, .092, .060), clamp(i.color.x, 0., 1.)), vec3(.009, .009, .010), smoothstep(.3, .7, i.color.y)); else if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
     if (feline) c = mix(mix(vec3(.60, .54, .47), cat > 2.5 ? vec3(.150, .095, .054) : vec3(.34, .150, .050), smoothstep(.3, .7, i.color.x)), vec3(.010, .008, .008), smoothstep(.3, .7, i.color.y));
-    if (t < .5 && wild < .5 && cat < .5) c *= .60; // Under fur it is never light.
+    // The dog has no fur over this any more: it is painted. Two colours with a border as sharp as a brush makes it, darker along the ridge of the back, and rosy where the red begins.
+    if (t < .5 && wild < .5 && cat < .5) {
+        float red = smoothstep(.40, .60, i.color.x); c = mix(vec3(.60, .53, .43), vec3(.265, .098, .036), red); c = mix(c, vec3(.145, .050, .024), smoothstep(.25, .95, i.color.y) * red * .75);
+        c = mix(c, vec3(.43, .25, .14), smoothstep(.22, .40, i.color.x) * (1. - red) * .7); c *= mix(1., .42, i.instance.y); c = mix(c, vec3(.10, .006, .004), i.instance.z * .5);
+    }
+    // A wolf: bone, smoke and soot in three areas, a little blue in the smoke.
+    if (t < .5 && wild > 5.5 && wild < 6.5) { c = mix(vec3(.50, .455, .385), vec3(.172, .152, .136), smoothstep(.38, .62, i.color.x)); c = mix(c, vec3(.040, .033, .032), smoothstep(.35, .65, i.color.y)); }
     // A fox has x 5: from white to red, and dark skin around eyes and lips.
     bool fox = cat > 4.5; if (fox) c = mix(mix(vec3(.80, .80, .80), vec3(.36, .150, .046), i.color.x), vec3(.016, .013, .012), i.color.y);
     float rim = clamp(i.color.w, 0., 1.);
