@@ -14,7 +14,7 @@ namespace MantisProject.Island;
 internal static class Ahead
 {
     public const string File = "Baked/island.ahead";
-    private const int Version = 12, Left = -1152, Back = -704, Columns = 1536, Rows = 1504, Low = -48;
+    private const int Version = 16, Left = -1152, Back = -704, Columns = 1536, Rows = 1504, Low = -48;
     private const float Fine = 128;
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private readonly record struct Tree(float X, float Z, ushort Foot, Half Radius, Half Height, Half Red, Half Green, Half Blue, ushort Turn, ushort Rank);
@@ -46,7 +46,7 @@ internal static class Ahead
         {
             float r = (float)t.Radius, tall = (float)t.Height / height * radius / r, rank = t.Rank / 65535f; Vector3 tint = new((float)t.Red, (float)t.Green, (float)t.Blue);
             if (stone) (tall, tint) = more(new ScatterPoint(new(t.X, 0, t.Z), Vector3.UnitY, 0, r, rank) { Stretch = tall }) is var p ? (p.Stretch, p.Tint) : default;
-            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint };
+            return new PlacedPlant(t.X, t.Z) { Height = t.Foot / Fine + Low, Turn = t.Turn / 65536f, Scale = r / radius, Stretch = tall, Rank = rank, Tint = tint, Rotation = stone ? null : Homes.LongWind.Leans(t.X, t.Z, t.Turn / 65536f) };
         })]);
     }
 

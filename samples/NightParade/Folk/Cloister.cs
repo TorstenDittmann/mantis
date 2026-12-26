@@ -8,7 +8,7 @@ namespace MantisProject.Folk;
 internal sealed partial class Likeness
 {
     /// <summary>Whose head is shaved to the skin, so that no hair is combed on it.</summary>
-    private static bool Shorn(string name) => name is "dokai" || Monk(name);
+    private static bool Shorn(string name) => name is "dokai" or "wheel" || Monk(name);
     private static bool Monk(string name) => name is "donen" or "tenzo" or "rosen" or "shoan" or "eko" or "gyoku" or "doan";
 
     /// <summary>For whoever sits on an edge: how high the lower side of the thighs is when somebody stands, and how far behind the edge the hips are.</summary>

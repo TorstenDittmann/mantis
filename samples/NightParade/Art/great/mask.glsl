@@ -18,7 +18,7 @@ void surface(inout Surface s, SurfaceInput i) {
     } else if (kind > 1.5) {
         // Eyes of an ape: amber nearly all over, brown at the rim, and a small tired pupil
         vec2 e = i.color.xy * 2. - 1.; float r = length(e); if (i.color.w < 0.) r = 1.; float a = atan(e.y, e.x), ray = noise2(vec2(a * 14., r * 5.)) * .6 + .4 * noise2(vec2(a * 37., r * 11.));
-        vec3 iris = mix(vec3(.44, .20, .032), vec3(.19, .060, .010), smoothstep(.24, .56, r)) * (.45 + .95 * ray); c = mix(iris, vec3(.028, .014, .009), smoothstep(.53, .62, r)); c = mix(c, vec3(.17, .10, .065), smoothstep(.68, .80, r)); float pupil = 1. - smoothstep(.17, .20, r); c = mix(c, vec3(.002), pupil); rough = .045; s.scatter = vec3(.02); c *= mix(1., .30, smoothstep(.05, .75, e.y));
+        vec3 iris = mix(vec3(.44, .20, .032), vec3(.19, .060, .010), smoothstep(.24, .56, r)) * (.45 + .95 * ray); c = mix(iris, vec3(.028, .014, .009), smoothstep(.53, .62, r)); c = mix(c, vec3(.17, .10, .065), smoothstep(.68, .80, r)); float pupil = 1. - smoothstep(.17, .20, r); c = mix(c, vec3(.002), pupil); rough = .045; s.scatter = vec3(.02); c *= .82 * mix(1., .10, smoothstep(-.12, .55, e.y)); float tear = smoothstep(.10, .03, abs(e.y + .50 - .22 * e.x * e.x)); c = mix(c, vec3(.30, .16, .13), .55 * tear); rough = mix(rough, .02, tear);
         s.emissive += vec3(1., .45, .10) * i.instance.y * (1. - smoothstep(.40, .60, r)) * (.25 + pupil);
     } else if (kind > .5) { c = mix(vec3(.040, .028, .021), vec3(.13, .095, .062), i.color.x) * (.7 + .6 * noise2(vec2(p.x * .7, p.y * .05))); rough = .33; s.scatter = vec3(.02); }
     else {
