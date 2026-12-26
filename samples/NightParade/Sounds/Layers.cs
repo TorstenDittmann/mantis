@@ -66,6 +66,7 @@ internal static class Layers
         // And a person, who has only the lungs of a person.
         On("sigh", new Layer("breath_let", .85f, 1.3f, 14) { Priority = 3, Vary = .06f });
         // The dog has the same word for it, and a much smaller nose.
+        On("dog-sneeze", new Layer("dog_sneeze", .8f, 1.6f, 30) { Vary = .05f }); On("dog-rolls", new Layer("dog_rolls", .8f, 1.8f, 26) { Vary = .04f, Dull = 3600 });
         On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3, Least = 1 }, new Layer("sniff", .5f, 1.2f, 12) { Most = .99f });
         On("dodge", new Layer("ape_grunt", .6f, 3, 50) { Throat = true }, new Layer("leaves", .8f, 2, 30));
         On("roar", new Layer("ape_roar", .72f, 6, 170) { Rest = 9, Throat = true, Priority = 4, Hush = .6f });
