@@ -72,6 +72,8 @@ internal static class Stranger
 
     private sealed class Climb { public int T; public bool Up, Down; public Vector3 Foot; }
     private static readonly ConditionalWeakTable<ProjectGame, Climb> Climbs = []; private const int Takes = 260;
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Climbs.Remove(w);
     private static Vector3 Along(Climb c) { float s = Math.Clamp((c.Up && !c.Down ? c.T : Takes - c.T) / (float)Takes, 0, 1); Vector3 a = c.Foot, b = In(Mast, 6.1f, -3.55f), d = In(Mast, Nest - .7f, -1.05f), e = In(Mast - .55f, Nest, -.1f); return s < .10f ? Mix(a, b, s / .10f) : s < .92f ? Mix(b, d, (s - .10f) / .82f) : Mix(d, e, (s - .92f) / .08f); }
     /// <summary>Hand over hand to the top. While one is up there, the feet stay inside the ring.</summary>
     private static void Climbing(ProjectGame w)

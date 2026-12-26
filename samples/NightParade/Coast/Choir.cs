@@ -17,6 +17,8 @@ namespace MantisProject.Coast;
 internal sealed class Choir
 {
     private static readonly ConditionalWeakTable<ProjectGame, Choir> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     public static Choir Of(ProjectGame w) => Games.GetValue(w, _ => new());
     internal enum Tide { Full, Falls, Out, Rises }
     private const int Falls = 60 * 36, Stays = 60 * 150, Rises = 60 * 58, Slow = 60 * 19, Strikes = 12, Misses = 4, Songs = 60 * 7; private const float Used = 130, Reach = 420, Late = 100;
