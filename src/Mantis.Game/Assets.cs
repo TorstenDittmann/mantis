@@ -107,7 +107,7 @@ public sealed partial class Assets
     public void ReleaseRig(string id) => Lookup(static a => a._rigs, "rig", id).Release();
 
     /// <summary>One .glb in the rigs section, which several IDs can share.</summary>
-    private sealed class RigFile(string id, string path, Func<string, Stream?> open, SkinnedModel model)
+    private sealed class RigFile(string id, string path, bool materials, Func<string, Stream?> open, SkinnedModel model)
     {
         private SkinnedModel? _model = model;
 
@@ -115,7 +115,7 @@ public sealed partial class Assets
         {
             get
             {
-                lock (this) return _model ??= Named(id, Decode(id, path, open, ReadRig));
+                lock (this) return _model ??= Named(id, Decode(id, path, open, stream => ReadRig(stream, materials)));
             }
         }
 
@@ -374,7 +374,7 @@ public sealed partial class Assets
             }
         }
 
-        var rigFiles = new Dictionary<string, RigFile>(StringComparer.Ordinal);
+        var rigFiles = new Dictionary<(string Path, bool Materials), RigFile>();
         var detailFiles = new Dictionary<string, MeshDetailSet>(StringComparer.Ordinal);
         int detailBudget = MeshDetailSet.MaxBytes;
         var streamedFiles = new Dictionary<string, StreamedMesh>(StringComparer.Ordinal);
@@ -598,11 +598,11 @@ public sealed partial class Assets
                             });
                             break;
                         case "rigs":
-                            string file = PathFor(value, id, ".glb");
-                            if (!rigFiles.TryGetValue(file, out var rigFile))
+                            var (file, materials) = RigEntry(id, value);
+                            if (!rigFiles.TryGetValue((file, materials), out var rigFile))
                             {
-                                rigFile = new(id, file, open, Decode(id, file, open, stream => ReadRig(stream, rigBudget)));
-                                rigFiles.Add(file, rigFile);
+                                rigFile = new(id, file, materials, open, Decode(id, file, open, stream => ReadRig(stream, rigBudget, materials)));
+                                rigFiles.Add((file, materials), rigFile);
                             }
                             _rigs.Add(id, rigFile);
                             var rig = RigFile.Named(id, rigFile.Model);
@@ -667,6 +667,17 @@ public sealed partial class Assets
             !suffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException($"Asset '{id}' needs a relative {string.Join(" or ", suffixes)} path. Received '{path}'.");
         return path;
+    }
+
+    // A path, or { "path": "...", "materials": true } to keep the materials of parts without textures.
+    private static (string Path, bool Materials) RigEntry(string id, JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object) return (PathFor(value, id, ".glb"), false);
+        bool materials = false;
+        foreach (var property in value.EnumerateObject())
+            if (property.Name == "materials" && property.Value.ValueKind is (JsonValueKind.True or JsonValueKind.False)) materials = property.Value.GetBoolean();
+            else if (property.Name != "path") throw new InvalidDataException($"Rig '{id}' takes a path and \"materials\": true. Received '{property.Name}': {property.Value.GetRawText()}.");
+        return (PathFor(value.TryGetProperty("path", out var path) ? path : default, id, ".glb"), materials);
     }
 
     private static T Decode<T>(string id, string path, Func<string, Stream?> open, Func<Stream, T> read)

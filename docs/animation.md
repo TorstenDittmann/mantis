@@ -43,6 +43,14 @@ scene.Add(_manta.Mesh, Matrix4x4.Identity, Vector4.One);
 
 Embedded JPEG and 8-bit RGB, RGBA or indexed PNG textures stay on the rig's meshes with the factors, samplers and alpha mode of their glTF material, as in a [scene](gltf.md). Every pose carries them in `Mesh.Maps`. Such a mesh needs a [lit scene](materials.md#start-with-constant-factors). Primitives of one node that use a textured material become a part for each such material. The first part keeps the node's name and the others append the material's name. `AddTo` puts a blended or refractive part in the transparent pass.
 
+A rig without textures bakes the color of each material into display colors and has no `Mesh.Material`, so that earlier games look the same. A scene with [HDR](materials.md) or a [day sky](day-night.md) refuses it, which includes the 3D templates. Set `materials` to keep the factors of every glTF material and the linear vertex colors, with or without textures:
+
+```json
+{ "rigs": { "manta": { "path": "manta.glb", "materials": true } } }
+```
+
+Primitives of one node with different materials then become parts, as textured ones do. The same object works in a [preparation recipe](preparation.md), and `Assets.ReadRig(stream, materials: true)` does it without a manifest.
+
 A texture that cannot be read, such as an interlaced or 16-bit PNG, is left out instead of failing the load. `rig.Diagnostics` and the asset metadata from `mantis check` name the image. The surface then shows its base color factor. `prepare` copies a rig unchanged, so export its images in one of those formats.
 
 To load a rig without a manifest, call `Assets.ReadRig(stream)`. It takes the same files as the `rigs` section and leaves the stream open.

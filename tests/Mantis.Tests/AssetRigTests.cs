@@ -332,6 +332,90 @@ public class AssetRigTests
         Assert.Equal(image.Pixels, Assert.Single(scene.Primitives).Mesh.Maps!.BaseColor!.Image.Pixels);
     }
 
+    [Fact]
+    public void ARigWithoutTexturesKeepsItsMaterialsOnRequest()
+    {
+        byte[] file;
+        using (var glb = Model(d =>
+        {
+            d["materials"] = JsonNode.Parse("""[{"name":"Paint","pbrMetallicRoughness":{"baseColorFactor":[1,0.5,1,1],"metallicFactor":0,"roughnessFactor":0.9}},{"name":"Trim"}]""");
+            var primitives = d["meshes"]![0]!["primitives"]!.AsArray();
+            primitives[0]!["material"] = 0;
+            foreach (int? material in new int?[] { 1, null })
+            {
+                var more = primitives[0]!.DeepClone();
+                if (material != null) more["material"] = material; else more.AsObject().Remove("material");
+                primitives.Add(more);
+            }
+        })) file = glb.ToArray();
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes(
+            """{"rigs":{"old":"robot.glb","lit":{"path":"robot.glb","materials":true},"off":{"path":"robot.glb","materials":false}}}"""));
+        var assets = Assets.Load(manifest, _ => new MemoryStream(file));
+        Assert.Same(assets.Rig("old"), assets.Rig("off"));
+        Assert.Null(Assert.Single(assets.Rig("old").Parts).Mesh.Material);
+
+        void Lit(SkinnedModel rig)
+        {
+            Assert.Equal(3, rig.Parts.Count);
+            Assert.All(rig.Parts, part => Assert.Null(part.Mesh.Maps));
+            var paint = rig.Mesh.Material!.Value;
+            Assert.Equal((new Vector4(1, .5f, 1, 1), 0f, .9f), (paint.BaseColor, paint.Metallic, paint.Roughness));
+            Assert.Equal(Vector4.One, rig.Mesh.Vertices[0].Color);
+            Assert.Equal((1f, 1f), (rig.Parts[2].Mesh.Material!.Value.Metallic, rig.Parts[2].Mesh.Material!.Value.Roughness));
+        }
+        Lit(assets.Rig("lit"));
+        Lit(Assets.ReadRig(new MemoryStream(file), materials: true));
+        // Reading the file again keeps the choice.
+        assets.ReleaseRig("lit");
+        Lit(assets.Rig("lit"));
+
+        // The renderer says what to do about the other one.
+        string Draw(string id)
+        {
+            var scene = new Scene { Lighting = new Lighting(), HdrExposure = 0 };
+            assets.Rig(id).CreatePose().AddTo(scene, Matrix4x4.Identity, Vector4.One);
+            return Record.Exception(() => RenderGraph.ForScene(scene))?.Message ?? "";
+        }
+        Assert.Contains("'old' has none.", Draw("old"));
+        Assert.Equal("", Draw("lit"));
+    }
+
+    [Fact]
+    public void PreparationKeepsTheChoiceForEachTarget()
+    {
+        var root = Directory.CreateTempSubdirectory("mantis-rigs-");
+        try
+        {
+            string At(string name) => Path.Combine(root.FullName, name);
+            root.CreateSubdirectory("Art");
+            File.WriteAllText(At("Game.csproj"), "<Project/>");
+            using (var glb = Model()) File.WriteAllBytes(At("Art/robot.glb"), glb.ToArray());
+            JsonNode Prepare(string entry, string target)
+            {
+                File.WriteAllText(At("Art/prepare.json"), """{"rigs":{"arm":ENTRY},"targets":{"web":{"rigs":{"arm":{"path":"robot.glb","materials":true}}}}}""".Replace("ENTRY", entry));
+                Assert.Equal(0, Cli.AssetPrep.Execute(root.FullName, ["--target", target], TextWriter.Null));
+                return JsonNode.Parse(File.ReadAllBytes(At("Assets/manifest.json")))!["rigs"]!["arm"]!;
+            }
+            Assert.StartsWith("Prepared/", (string?)Prepare("\"robot.glb\"", "desktop"));
+            Assert.True((bool)Prepare("\"robot.glb\"", "web")["materials"]!);
+            // The files stay the same, so only the setting makes the manifest stale.
+            Assert.True((bool)Prepare("""{"path":"robot.glb","materials":true}""", "desktop")["materials"]!);
+            Assert.StartsWith("Prepared/", (string?)Prepare("""{"path":"robot.glb"}""", "desktop"));
+            Assert.Throws<InvalidDataException>(() => Prepare("""{"path":"robot.glb","lit":true}""", "desktop"));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData("""{"materials":true}""")]
+    [InlineData("""{"path":"robot.glb","materials":1}""")]
+    [InlineData("""{"path":"robot.glb","lit":true}""")]
+    public void RigEntriesRejectUnknownSettings(string entry)
+    {
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes("""{"rigs":{"arm":ENTRY}}""".Replace("ENTRY", entry)));
+        Assert.Contains("'arm'", Assert.Throws<InvalidDataException>(() => Assets.Load(manifest, _ => Model())).Message);
+    }
+
     // three.js aligns an image to four bytes and counts the zeros as part of it.
     [Theory]
     [InlineData(new byte[] { 0 }, true)]

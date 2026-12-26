@@ -16,14 +16,21 @@ public sealed partial class Assets
     /// manifest's rigs section. Embedded PNG textures stay on the parts' meshes. Any other texture is left out
     /// and named in <see cref="SkinnedModel.Diagnostics"/>. The caller owns the stream.
     /// </summary>
-    public static SkinnedModel ReadRig(Stream glb)
+    public static SkinnedModel ReadRig(Stream glb) => ReadRig(glb, materials: false);
+
+    /// <summary>
+    /// Read a rig as <see cref="ReadRig(Stream)"/> does. With materials, a part without textures keeps the factors of its
+    /// glTF material and its linear vertex colors too, like <c>"materials": true</c> in the manifest. Lit scenes need that.
+    /// </summary>
+    public static SkinnedModel ReadRig(Stream glb, bool materials)
     {
         ArgumentNullException.ThrowIfNull(glb);
-        return ReadRig(glb, new SceneBudget());
+        return ReadRig(glb, new SceneBudget(), materials);
     }
 
     // Charge the images of every rig in a manifest to one budget.
-    private static SkinnedModel ReadRig(Stream glb, SceneBudget budget) => ReadContainer(glb, file => file.Skin(budget));
+    private static SkinnedModel ReadRig(Stream glb, SceneBudget budget, bool materials) =>
+        ReadContainer(glb, file => file.Skin(budget, materials));
 
     private static T ReadContainer<T>(Stream stream, Func<Glb, T> import)
     {
