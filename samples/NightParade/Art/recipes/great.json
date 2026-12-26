@@ -61,6 +61,12 @@
     "great_pelt": {
       "source": "great/pelt.generated.glsl"
     },
+    "great_satori": {
+      "source": "great/satori.glsl"
+    },
+    "great_frost": {
+      "source": "great/frost.glsl"
+    },
     "great_habit": {
       "source": "great/habit.glsl"
     },
