@@ -76,6 +76,8 @@ internal static class Orchard
 
     private sealed class Now { public long Hung = -1, Rose = -1, Rubbed = -1, Said; public int Which = -1, Greets; public string Text = ""; public bool Dog, Met; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     /// <summary>For pictures a stage can end in :rubbed, :named or :fruit.</summary>
     private static Now Of(ProjectGame w) => Games.GetValue(w, _ =>
     {
