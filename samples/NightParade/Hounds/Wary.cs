@@ -73,7 +73,7 @@ internal sealed partial class Wary
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         if (words[1] == "frogs") { var at_ = Ground.On(Isle.Of("terraces").At + new Vector3(24, 0, 6)); return (at_, 0); }
-        var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var g = Grounds.Value.Where(q => q.Kind == kind).Skip(skip).First(); var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
+        var kind = words[1] switch { "crows" => Wild.Crows, "cranes" => Wild.Cranes, "boars" => Wild.Boars, "hares" => Wild.Hares, _ => Wild.Deer }; int skip = words.Length > 2 && int.TryParse(words[2], out int n) ? n : 0; var some_ = Grounds.Value.Where(q => q.Kind == kind).ToArray(); var g = some_[skip % some_.Length]; var all = Of(w); all.Any = true; w.Facts["seen.ridge"] = "1"; var band = Come(g); all._bands.Add(band);
         if (band is Cranes some && (words.Contains("dance") || words.Contains("fly"))) some.Begin(words.Contains("fly") ? Cranes.Does.Fly : Cranes.Does.Dance);
         var from = Ground.On(g.View); var to = band.Middle; if (words.Contains("close")) from = Ground.On(to + Scale(Unit(Flat(from - to)), 14)); return (from, Math.Atan2(-(to.X - from.X), -(to.Z - from.Z)));
     }
