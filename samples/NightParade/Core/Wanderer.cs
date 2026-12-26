@@ -32,7 +32,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     public IEnumerable<string> Wants => Knows.Keys.Where(k => !Done.Contains(k));
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
-    private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
+    private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor, _goal; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
     private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
@@ -61,13 +61,22 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
                 if (game.Tick - _heavy.When == 60 * 60 * 5) Trouble.Add($"cannot get away from the contract '{hunt.Id}', at {game.Hunter.Feet:0}"); if (game.Tick - _heavy.When == 1) { _path = []; _given.Add(hunt.Where.Id); Done.Add(hunt.Where.Id); }
                 if (game.Hunter.Seated || game.Hunter.Act == Act.Held) return _hands.Think(); return Go();
             }
+            // The signs of a contract that leads along a whole coast lie at three places, and one walks there by the road.
+            if (hunt is Coast.Lend && Coast.Lend.Goal(game) is { } goal && Far(goal, game.Hunter.Feet) > 5 && !game.Foes.Any(f => f.Here && Far(f.Feet, game.Hunter.Feet) < 40))
+            {
+                if (goal != _goal || _at >= _path.Count) { var foot = Coast.Lend.Shore; bool here = Coast.Lend.Out(game.Hunter.Feet), there = Coast.Lend.Out(goal); (_path, _at, _goal) = (here == there ? Way(game.Hunter.Feet, goal) : there ? [.. Way(game.Hunter.Feet, foot), Coast.Lend.Boards, goal] : [Coast.Lend.Boards, foot, .. Way(foot, goal)], 0, goal); } while (_at < _path.Count - 1 && Far(_path[_at], game.Hunter.Feet) < .8f) _at++; Wish = hunt.Id; (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick);
+                // Out of a house, or round what stands on the pier, it looks for the way on foot.
+                if (Far(_rest, game.Hunter.Feet) > 3) (_rest, _restAt) = (game.Hunter.Feet, game.Tick); else if (game.Tick - _restAt > 60 * 8 && _out.Count == 0 && game.Tick % 60 == 0) { _out = Out(_path[_at]); _outs = 0; }
+                if (_out.Count > 0) { if (Far(_out[0], game.Hunter.Feet) < .4f) _out.RemoveAt(0); if (++_outs > 60 * 25) _out = []; if (_out.Count > 0) return Walk(_out[0], false); (_rest, _restAt) = (game.Hunter.Feet, game.Tick); }
+                return Walk(_path[_at], true);
+            }
             string step = hunt.Id + " " + game.Fact("hunt." + hunt.Id); if (step != _step) (_step, _stepAt) = (step, game.Tick); _path = [];
             if (game.Tick - _stepAt == 60 * 60 * 14) Trouble.Add($"the contract '{step}' has not gone on for 14 minutes, at {game.Hunter.Feet:0}");
             // The guide of a contract knows its own way in. When it stands before a wall, the eyes look for the door.
             if (Far(_held, game.Hunter.Feet) > 4 || _stepAt == game.Tick) (_held, _heldAt) = (game.Hunter.Feet, game.Tick);
             if (game.Tick - _heldAt > 60 * 60 && !game.Hunter.Seated && !game.Foes.Any(f => f.Here) && !hunt.Asks(game) && Hand() is { } own) return own;
             // Its guide walks straight at things. Whoever stands before a wall for a while strolls about and tries it from somewhere else.
-            if (game.Hunter.Seated || game.Hunter.Act == Act.Held || game.Reading || Foes_() || Far(_rest, game.Hunter.Feet) > 5) (_rest, _restAt) = (game.Hunter.Feet, game.Tick);
+            if (game.Hunter.Seated || game.Hunter.Act == Act.Held || game.Reading || Coast.Skiff.Of(game).Aboard || Foes_() || Far(_rest, game.Hunter.Feet) > 5) (_rest, _restAt) = (game.Hunter.Feet, game.Tick);
             else if (game.Tick - _restAt > 60 * 60) { _roam = 60 * 20; _restAt = game.Tick - 60 * 45; _rest = game.Hunter.Feet; _to = (float)(_random.Value() * MathF.Tau); }
             if (_roam > 0 && !Sites.All.Asks(game) && !Foes_())
             {
@@ -84,7 +93,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         if (game.Hunter.Seated)
         {
             // Sitting one looks at everything that lies within reach, and at last for the way out.
-            _seated++; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
+            _seated++; _anchorAt = game.Tick; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
             bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
             var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough ? game.Noticed?.FirstOrDefault() : null);
             if (at == null) return enough && game.Tick % 40 == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : default;
