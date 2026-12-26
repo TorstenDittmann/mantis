@@ -19,15 +19,15 @@ internal sealed class Drift
     private readonly Flight _leaves = new(Near), _specks = new(Far), _petals = new(Near + Far), _flies = new(Flies);
 
     /// <summary>One kind of small thing in the air. It keeps its places from picture to picture, for a thousand new ones in each would give the collector a megabyte to clear away every time.</summary>
-    private sealed class Flight(int count)
+    internal sealed class Flight(int count)
     {
         private readonly DynamicInstances _all = new([.. Enumerable.Repeat(new Instance(Matrix4x4.CreateScale(1e-5f), Vector4.One), count)]); private readonly bool[] _now = new bool[count], _seen = new bool[count]; private bool _any;
         public void Set(int i, in Instance one) { _all[i] = one; _now[i] = _any = true; }
-        public void Put(Scene scene, Mesh mesh, string id, Vector3 eye)
+        public void Put(Scene scene, Mesh mesh, string id, Vector3 eye, RenderPass passes = RenderPass.Color)
         {
             if (!_any) return; _any = false;
             for (int i = 0; i < _now.Length; i++) { if (!_now[i] && (_seen[i] || Vector3.DistanceSquared(_all[i].Model.Translation, eye) > 60 * 60)) _all[i] = new(Matrix4x4.CreateScale(1e-5f) * Matrix4x4.CreateTranslation(eye), Vector4.One); (_seen[i], _now[i]) = (_now[i], false); }
-            scene.Batches.Add(_all.Bind(mesh, RenderPass.Color) with { Layers = Shades.Fine, Id = id });
+            scene.Batches.Add(_all.Bind(mesh, passes) with { Layers = Shades.Fine, Id = id });
         }
     }
 
