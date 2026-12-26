@@ -95,6 +95,7 @@ internal sealed class Dwelling
         m.Timber(Looks.Smoked, new(X, 0, Z - .03f), new(X, Under(Z), Z - .03f), .13f, .13f, Vector3.UnitX, null, .004f, default, .009f);
         if (House.Tall)
         {
+            m.Flat(Looks.Dark, new(-X - .1f, top + .034f, -Z - .1f), new(X * 2 + .2f, 0, 0), new(0, 0, Z * 2 + .2f), -Vector3.UnitY);
             int n = (int)(X * 2 / .27f); float w = X * 2 / n; for (int i = 0; i < n; i++) m.Timber(Looks.Smoked, new(-X + (i + .5f) * w, top + .02f, -Z), new(-X + (i + .5f) * w, top + .02f, Z), w - .003f, .02f, Vector3.UnitX, new Vector3(1.25f, 1.12f, 1.0f) * (.7f + .5f * Dice(i + 20)), .001f); for (int i = 0; i * .90f < Z * 2; i++) m.Log(Looks.Smoked, new(-X, top - .05f, -Z + .4f + i * .90f), new(X, top - .05f, -Z + .42f + i * .90f), .062f, .055f, default, null, .05f, 9);
         }
         else
@@ -107,7 +108,7 @@ internal sealed class Dwelling
     /// <summary>Paper on a grid of thin bars. The day comes through it.</summary>
     private static void Paper(Maker m, float x0, float x1, float low, float high, float z, int across, int up)
     {
-        m.Sheet(Looks.Paper, (u, v) => new(float.Lerp(x0, x1, u), float.Lerp(low, high, v), z), 6, 6, -Vector3.UnitZ, (u, v) => new(u * (x1 - x0), v * (high - low)), (u, v) => new(new Vector3(.86f, .78f, .64f) * (.90f + .10f * Maker.Wave((x0 + u) * 5, v * 4, 2405)), 1));
+        m.Sheet(Looks.Paper, (u, v) => new(float.Lerp(x0, x1, u), float.Lerp(low, high, v), z), 6, 6, -Vector3.UnitZ, (u, v) => new(u * (x1 - x0) * 3.4f, v * (high - low) * 3.4f), (u, v) => new(new Vector3(.86f, .78f, .64f) * (.90f + .10f * Maker.Wave((x0 + u) * 5, v * 4, 2405)), 1));
         for (int i = 1; i < across; i++) { float x = float.Lerp(x0, x1, i / (float)across); m.Timber(Looks.Hinoki, new(x, low, z - .012f), new(x, high, z - .012f), .014f, .018f, Vector3.UnitX, new(.62f, .52f, .42f), .0004f); } for (int i = 1; i < up; i++) { float y = float.Lerp(low, high, i / (float)up); m.Timber(Looks.Hinoki, new(x0, y, z - .013f), new(x1, y, z - .013f), .014f, .016f, Vector3.UnitY, new(.62f, .52f, .42f), .0004f); }
     }
 
