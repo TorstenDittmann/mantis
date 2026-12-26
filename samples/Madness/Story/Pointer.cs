@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// Shows in the world where the goal is: a pencilled arrow over it, at the rim of the picture when it is behind the player, and a ring round the thing itself.
-/// A new goal shows plainly for some seconds. Then the mark stays quiet, and it steps back for whoever aims, reads or cannot act.
+/// A new goal shows large for a second and plainly for some more. Then the mark is a little quieter, and it steps back for whoever aims, reads or cannot act.
 /// </summary>
 internal sealed class Pointer
 {
@@ -19,6 +19,8 @@ internal sealed class Pointer
     public void Reset() { _marks.Clear(); (_goal, _now, _shown, _asked, _look) = (null, 0, 0, -9999, 0); }
     /// <summary>The player asks what he was doing.</summary>
     public void Ask() => _asked = _now;
+    /// <summary>How many times larger than usual the marks are: for a second, when the goal is new or he asked for it, so that the eye finds them once.</summary>
+    public float Grown(float blend) { float t = Math.Clamp((_now - Max(_shown, _asked) - 1 + blend - 18) / 48, 0, 1); return 1 + .9f * (1 - t * t * (3 - 2 * t)); }
 
     public void Tick(World world, bool lost)
     {
@@ -38,7 +40,7 @@ internal sealed class Pointer
         // What has to be found out stays a riddle until somebody is lost in it.
         if (goal.Riddle && !lost && !asked && world.Again == 0) return 0;
         bool fight = false; foreach (var being in world.Beings) if (being.Foe && !being.Dead && world.Hero.Flat(being.Feet) < 14) { fight = true; break; }
-        return asked || _now - _shown < Fresh ? 1 : fight ? .4f : .62f;
+        return asked || _now - _shown < Fresh ? 1 : fight ? .76f : .82f;
     }
 
     private void Place(World world, Goal goal, float plain, bool jump)
@@ -47,7 +49,7 @@ internal sealed class Pointer
         if ((goal.Each?.Invoke(world) ?? (goal.At == null && goal.Handle == null ? world.Role.Marks(world) : null)) is { } each)
         {
             // Each of several things has its own mark. The nearest ones count.
-            int id = 0; foreach (var (at, n) in each.Select((p, i) => (p, i)).OrderBy(p => Vector3.DistanceSquared(p.p, hero.Eye)).Take(Most).ToArray()) Set(n, at, id++ == 0 ? plain : plain * .8f, true, Vector3.Distance(at, hero.Eye), id == 1 && world.Role is Walk && world.Level.Handles.Exists(h => Vector3.DistanceSquared(h.At, at) < .1f && h.Open(world) && Vector3.Distance(at, hero.Eye) < h.Reach * 1.15f)); return;
+            int id = 0; foreach (var (at, n) in each.Select((p, i) => (p, i)).OrderBy(p => Vector3.DistanceSquared(p.p, hero.Eye)).Take(Most).ToArray()) Set(n, at, id++ == 0 ? plain : MathF.Max(.76f * MathF.Min(1, plain), plain * .85f), true, Vector3.Distance(at, hero.Eye), id == 1 && world.Role is Walk && world.Level.Handles.Exists(h => Vector3.DistanceSquared(h.At, at) < .1f && h.Open(world) && Vector3.Distance(at, hero.Eye) < h.Reach * 1.15f)); return;
         }
         var handle = goal.Handle != null ? world.Level.Handle(goal.Handle) : null; if ((handle?.At ?? goal.At) is not { } end) return;
         // A place on the ground is marked where the eyes look for it.
