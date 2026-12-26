@@ -97,9 +97,9 @@ internal static class TanukiBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0135f, .0048f, .0140f, .0050f, 0, 1, 0, 0, 1, 5000)),
-        ("middle", new(.0170f, .0085f, .0180f, .0090f, 0, 1, 0, 0, 2, 4500)),
-        ("shade", new(.0230f, .0160f, .0230f, .0140f, 0, 0, 0, 0, 2))
+        ("near", new(.0170f, .0064f, .0175f, .0066f, 0, 1, 0, 0, 1, 5000)),
+        ("middle", new(.0250f, .0130f, .0260f, .0135f, 0, 1, 0, 0, 2, 4500)),
+        ("shade", new(.0340f, .0240f, .0340f, .0220f, 0, 0, 0, 0, 2))
     ];
 
     /// <summary>A round ear, from its root (v 0) to its rim.</summary>

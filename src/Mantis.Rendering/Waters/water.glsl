@@ -59,7 +59,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // How far the middle of the dab lies from the pixel, and its two dice.
     vec2 off = vec2(0.);
     Dab dab = Dab(vec2(0.), .5, .5, 0.);
-    float broad = dist * clamp(.0105 / max(abs(ray.y), .01), .024, .065);
+    float broad = dist * clamp(.0105 / max(abs(ray.y), .01), .038, .065);
 #ifdef MATERIAL_RIVER
     // Two copies of the pattern flow for a while and swap while the other is invisible.
     vec2 flow = i.color.xy;
@@ -242,6 +242,18 @@ void surface(inout Surface s, SurfaceInput i) {
         // And the light: few dabs, on the tops, in the colour of the sky.
         float top = smoothstep(.88, .96, dab.one) * light * smoothstep(.40, .62, patch_ + .35 * lifted) * (1. - white) * near * smoothstep(.45, .12, abs(ray.y));
         s.emissive += top * skyLight[0].rgb * .10;
+#ifndef MATERIAL_RIVER
+        // Under a low sun or moon one band of light runs from the horizon to the eye, laid in few long strokes.
+        vec2 toward = unitOr(vec3(sun.x, 0., sun.z), vec3(1., 0., 0.)).xz, beside = vec2(-toward.y, toward.x), here = p.xz - camera.xz;
+        float low = smoothstep(.70, .35, sun.y) * step(.01, sun.y), ahead = dot(here, toward);
+        if (low > 0. && ahead > 0. && abs(dot(here, beside)) < .34 * ahead) {
+            const float thin = 2.1;
+            Dab line = paintAt(vec2(dot(p.xz, beside), dot(p.xz, toward) * thin), broad * 1.7);
+            vec2 at = vec2(line.middle.x - dot(camera.xz, beside), line.middle.y / thin - dot(camera.xz, toward));
+            float band = smoothstep(.24, .02, abs(at.x) / max(at.y, .5));
+            s.emissive += step(line.one, band * .78) * (.45 + .55 * band) * (.6 + .6 * line.two) * low * (1. - white) * skyLight[0].rgb * .40;
+        }
+#endif
     }
     s.metallic = 0.;
     s.occlusion = 1.;

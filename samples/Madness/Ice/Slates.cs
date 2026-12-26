@@ -25,7 +25,7 @@ internal sealed class Slates : Place
 
     public override void Lay(World world, Level level)
     {
-        At = Upland.Way(Middle.X, Middle.Y) + new Vector3(0, High, 0); (Lean, Off, Spin) = (default, Apart, Turned); Array.Fill(_dust, 1); _dirty = true;
+        At = Upland.Way(Middle.X, Middle.Y) + new Vector3(0, High, 0); (Lean, Off, Spin) = (default, Apart, Turned); (_wasLean, _wasOff, _wasSpin) = (Lean, Off, Spin); Array.Fill(_dust, 1); _dirty = true;
         level.Solid([RigidShape.Box(new(.47f, .37f, .36f))], At - new Vector3(0, .40f, 0), null, Stuff.Wood);
         // Slate splits into plates. They lie on each other as they slid, the large ones at the foot, and some stand.
         _plates.Clear(); _batches = null; int n = 0; foreach (var (x, z, wide, high, many) in (ReadOnlySpan<(float, float, float, float, int)>)[(4.6f, -5.2f, 2.9f, 1.25f, 210), (-4.2f, -6.8f, 2.3f, .95f, 150), (9.4f, -2.0f, 1.7f, .6f, 90), (-.6f, -9.6f, 2.0f, .7f, 90)])

@@ -133,6 +133,37 @@ public sealed class SoundMixerTests
     }
 
     [Fact]
+    public void EmptyBusesSettleTheirVolumeAndStillPassEffectTails()
+    {
+        var layout = new AudioMixer();
+        layout.Master.Effects.Clear();
+        var parent = layout.Bus(AudioGroup.Effects);
+        var child = layout.AddBus("hall", parent);
+        var mixer = new SoundMixer(24_000);
+        var click = new SoundClip([1]);
+        var mix = new VoiceMix(1, 1) { Bus = child.Index };
+        parent.Volume = .5f;
+        child.Volume = .5f;
+        mixer.Configure(layout);
+        Render(mixer, 5);
+        mixer.Start(0, click, false, mix, 0);
+        Assert.Equal(.25f, Render(mixer, 128)[0]);
+        Assert.Equal(0, Peak(Render(mixer, 16)));
+
+        child.Effects.Add(new Delay { Time = .01f, Feedback = 0, Wet = 1, Dry = 0 });
+        mixer.Configure(layout);
+        mixer.Start(0, click, false, mix, 0);
+        Assert.Equal(0, Peak(Render(mixer, 64)));
+        Assert.Equal(0, mixer.ActiveVoices);
+        var tail = new float[512];
+        Assert.False(mixer.Mix(tail));
+        Assert.Equal(.25f, tail[2 * (240 - 64)], 4);
+        child.Effects.Clear();
+        mixer.Configure(layout);
+        Assert.Equal(0, Peak(Render(mixer, 512)));
+    }
+
+    [Fact]
     public void TheMasterLimiterHoldsTheCeiling()
     {
         var layout = new AudioMixer();

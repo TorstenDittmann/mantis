@@ -68,6 +68,28 @@ A binding's `Scale` multiplies the control's value into an axis, so two keys can
 
 Sticks lose a dead zone of 0.18 (`StickDeadZone`) and are rescaled to start at zero. `ActionInput` never reads a clock, so the same sequence of events gives the same frames headless and in a window. Build the game's own command from the frame, quantised and encoded however its netcode wants. [Picket](../samples/Picket/Controls.cs) packs 31 buttons into two bit masks and the payloads into a short list.
 
+### Consume actions in a menu
+
+Let the menu read the raw frame first. Keep an `InputContext` and a second `ActionFrame`, both sized to the action count. Each tick call `context.Filter(raw, gameplay, menuOpen ? [map.IndexOf("fire")] : [])`, then build the game command from `gameplay`. A consumed button stays hidden through release, including payloads. A fresh press reaches the game. Chain additional contexts in priority order using a separate frame for each. Reset the context after replacing a map.
+
+### Tap or hold a button
+
+Keep one [`TapHold`](../src/Mantis.Game/TapHold.cs) per player and button. Advance it once per simulation tick after sampling the frame. For a weapon with a quick shot and a charged shot, an 18-tick hold takes 0.3 seconds at 60 Hz.
+
+```csharp
+// When setting up the controls
+var charge = new TapHold(holdTicks: 18);
+int fire = map.IndexOf("fire");
+
+// Each tick, while building the player's command
+var gesture = charge.Advance(frame, fire);
+bool quickShot = (gesture & ButtonGesture.Tap) != 0;
+bool chargedShot = (gesture & ButtonGesture.HoldReleased) != 0;
+bool startChargeEffect = (gesture & ButtonGesture.HoldStarted) != 0;
+```
+
+The first tick down counts. Releasing early, even between samples, gives a tap. At the threshold `HoldStarted` fires once, `HeldTicks` stops increasing and `Holding` stays true until release. A release and another press can share a tick, so test the flags separately. Copy the value when checkpointing input state. Reset it when replacing the map or cancelling a gesture. If focus loss should cancel a shot, discard that frame's button edges too.
+
 ### Remap and save
 
 `map.Remap("KeyW", "KeyI")` moves every binding of a control to another control of the same device. A control that is already bound is refused unless `swap: true` exchanges the two. `Bind` and `Unbind` add and remove bindings. Replacing `input.Map` releases every action, so no press survives a remap. `map.ToJson()` saves only the bindings. `ActionMap.Parse(json, defaults)` restores them for the game's current actions and refuses a file that names an action the game no longer has, so a stale file falls back to the defaults as a whole. Store the file where the game keeps its settings.

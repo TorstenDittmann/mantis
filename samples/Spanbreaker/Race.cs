@@ -17,6 +17,7 @@ internal sealed class Race
     public const int Rivals = 5, Field = Rivals + 1, Player = 0, GridTicks = 220, EscapeTicks = 1075;
     /// <summary>The slowest leap that ends the race, in metres per second.</summary>
     public const float Leap = 22;
+    public const float StreakWindow = 3.2f;
     public static readonly string[] Names = ["You", "Vesper", "Halogen", "Mako", "Tin Saint", "Okapi"];
     public static readonly string[] Levels = ["Rookie", "Courier", "Outrunner"];
     // How hard each rival rides, at the back of the pack to the front.
@@ -315,7 +316,7 @@ internal sealed class Race
                 {
                     Streak = StreakTime > 0 ? Streak + 1 : 1;
                     BestStreak = Math.Max(BestStreak, Streak);
-                    StreakTime = 3.2f;
+                    StreakTime = StreakWindow;
                     me.Charge = Min(1, me.Charge + .075f + .02f * Math.Min(Streak, 5));
                     Signals.Add(new("near", z < me.Z ? "left" : "right"));
                 }

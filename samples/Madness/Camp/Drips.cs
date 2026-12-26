@@ -17,6 +17,7 @@ internal sealed class Drips
     {
         _pieces.Add(new(kind, Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), at, high, new(new Vector3(pale), 1), id)); _from = new(9999);
     }
+    public void Clear() { _pieces.Clear(); _shown.Clear(); _from = new(9999); }
     /// <summary>Take away the pillar with this number.</summary>
     public void Break(int id) { _pieces.RemoveAll(p => p.Id == id); _from = new(9999); }
 

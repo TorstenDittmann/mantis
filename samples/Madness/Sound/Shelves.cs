@@ -22,8 +22,8 @@ internal static class Shelves
         // Chapter 1 is what everybody waits for, so what it needs only on the ice or on shore lies apart from the rest. It loads while the title stands.
         ("heard-shore", [.. ((string[])["song", "seals", "orcas", "overboard", "bite", "saved", "gone", "deep", "calving", "home", "landing", "shelf", "juno", "sunk", "load", "barrier", "gully", "edge", "top", "mast"]).Select(l => "say_c01." + l)], [1]),
         ("heard-gale", ["bed_whistle", "bed_wind_gale"], [1, 2, 3, 4, 5, 6, 7, 8, 11, 14]),
-        ("heard-ashore", ["breath_hard", "breath_runs", "crack", "dog_barks", "dog_whines", "drip", "gedney_heaves", "grabs", "heart", "hit_flesh", "hit_ice", "hit_water", "ice_comes", "ice_far", "land_gravel", "land_snow", "land_water", "load_creaks", "load_shifts", "man_hurt", "pull", "rope", "rubble", "say_call", "splash", "step_gravel", "step_snow", "step_water", "tear", "whip", "wipe", "wound"], [.. Enumerable.Range(1, 14)]),
-        ("heard-drill", ["axe_bites", "bore", "chug", "drill", "sledge_"], [2]),
+        ("heard-ashore", ["breath_hard", "breath_runs", "crack", "dog_barks", "dog_whines", "drip", "gedney_heaves", "grabs", "heart", "hit_flesh", "hit_ice", "hit_water", "ice_comes", "ice_far", "land_gravel", "land_snow", "land_water", "load_creaks", "load_shifts", "man_hurt", "pull", "rope", "rubble", "say_call", "sledge_", "splash", "step_gravel", "step_snow", "step_water", "tear", "whip", "wipe", "wound"], [.. Enumerable.Range(1, 14)]),
+        ("heard-drill", ["axe_bites", "bore", "chug", "drill"], [2]),
         ("heard-dogs", ["breath_ends", "course", "dogs", "drawing", "first_step", "flinches", "gedney_gasps", "gutter", "hit_cloth", "knot", "lamp", "pack_", "rope_runs", "saw_snow", "stir", "stove", "thrum", "tug"], [4]),
         ("heard-tents", ["bed_tent", "canvas", "flap", "dog_growls", "handle", "knife", "snuffed", "steel", "tarpaulin"], [4, 6, 11, 14]),
         ("heard-engines", ["engine_", "rock_back", "shudders", "wing_wind", "wire", "pump", "gust_frame", "wind_calls"], [2, 3, 4, 5, 7, 14]),

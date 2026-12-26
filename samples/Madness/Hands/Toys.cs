@@ -180,6 +180,25 @@ internal sealed class Toys(Level level)
     /// <summary>The velocity of a throw: a stone flies about 25 metres, a crate two.</summary>
     public static Vector3 Hurl(Hero hero, Sort sort) => Scale(Direction(hero.Yaw, hero.Pitch + .12), sort.Heavy ? 3.6f : 14 - 2 * MathF.Min(2, sort.Weight));
 
+    /// <summary>The throw that he means: where he looks, and at the thing to hit or the foe that is nearly there. The points of its way go into <paramref name="way"/>.</summary>
+    public (Vector3 Speed, Vector3 Lands, Vector3 Up, Arc.Ends Ends) Aim(World world, Sort sort, List<Vector3> way)
+    {
+        var hero = world.Hero; var speed = Hurl(hero, sort); var from = hero.Eye - new Vector3(0, .15f, 0) + Scale(Direction(hero.Yaw, Math.Clamp(hero.Pitch, -.9, .9)), .45f + sort.Half.Z); float hard = Length(speed), best = .13f; Vector3? means = null; float wide = 0;
+        void Try(Vector3 at, float radius)
+        {
+            var off = at - from; double flat = Math.Sqrt(off.X * off.X + off.Z * off.Z), turn = Math.IEEERemainder(Math.Atan2(off.X, -off.Z) - hero.Yaw, Math.Tau), v = hard, root = v * v * v * v - 9.81 * (9.81 * flat * flat + 2 * off.Y * v * v); if (root < 0 || flat < 1) return; double pitch = Math.Atan2(v * v - Math.Sqrt(root), 9.81 * flat), nod = pitch - (hero.Pitch + .12);
+            float miss = (float)Math.Sqrt(turn * turn + nod * nod) - radius / (float)flat; if (miss < best) (best, means, wide, speed) = (miss, at, radius, Scale(Direction(hero.Yaw + turn, pitch), hard));
+        }
+        foreach (var mark in Marks) if (level.Handle(mark.Id) is { Used: false }) Try(mark.At(), mark.Radius); foreach (var being in world.Beings) if (being is { Foe: true, Dead: false }) Try(being.Feet + new Vector3(0, being.Tall * .6f, 0), being.Girth);
+        way.Clear(); way.Add(from); var at = from; var move = speed; if (means == null) move += new Vector3(hero.Pace.X, 0, hero.Pace.Y);
+        for (int i = 0; i < 60; i++)
+        {
+            var next = at; for (int k = 0; k < 3; k++) { move.Y -= 9.81f * World.Dt; next += Scale(move, World.Dt); } if (means is { } aim && Length(next - aim) < MathF.Max(.4f, wide)) { way.Add(aim); return (speed, aim, Scale(hero.Forward, -1), Arc.Ends.Hits); }
+            if (level.Rigid.CastRay(at, next, out var hit, new() { Dynamic = false })) { var there = Lerp(at, next, hit.Fraction); way.Add(there); return (speed, there, hit.Normal, Arc.Ends.Safe); } way.Add(at = next);
+        }
+        return (speed, at, Vector3.UnitY, Arc.Ends.Safe);
+    }
+
     public void Tick(World world)
     {
         var rigid = level.Rigid; foreach (var slab in Slabs) slab.Was = rigid[slab.Body].Position;
