@@ -113,6 +113,7 @@ A moving sun also changes what depends on it. [Sun shadow](sun-shadows.md) casca
 - The air is that of a viewer near the ground. The sky does not change with altitude, and distant hills take their haze from the [atmosphere](atmosphere.md), not from this model.
 - The moon follows the sun's yearly path. Its own tilt, eclipses and planets are left out, and stars do not form real constellations.
 - Reflections contain the sky and clouds' even gray layer, but not the sun and moon discs, the stars or a `CloudLayer`. The direct light adds its own highlight.
+- At dusk the exposure climbs, and every lamp, flame or hand in lamplight burns white. Set `Frame.Gain` before `Apply` to make the sky and all that it lights stronger instead. `Apply` lowers the exposure by the same, so the land looks as before: `frame.Gain = MathF.Pow(2, MathF.Max(0, frame.Exposure - 5));` holds it at 5 stops.
 - Stars fade while the camera turns under [temporal anti-aliasing](temporal-antialiasing.md), without leaving trails, and return when it stops. Set `Frame.Stars` below 1 to show fewer of them, for example while a long exposure holds the last light.
 - [Camera views](camera-views.md) draw the sky batch with the main view's exposure.
 - Apple and Windows hardware were not tested.

@@ -3670,6 +3670,10 @@
       "path": "sound/said/say_x4b038879.ogg",
       "stream": true
     },
+    "say_x4b62be05": {
+      "path": "sound/said/say_x4b62be05.ogg",
+      "stream": true
+    },
     "say_x4c2e300d": {
       "path": "sound/said/say_x4c2e300d.ogg",
       "stream": true
@@ -4402,6 +4406,10 @@
     },
     "say_x725f86c9": {
       "path": "sound/said/say_x725f86c9.ogg",
+      "stream": true
+    },
+    "say_x726b284b": {
+      "path": "sound/said/say_x726b284b.ogg",
       "stream": true
     },
     "say_x727e604e": {
