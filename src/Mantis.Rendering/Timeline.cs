@@ -66,4 +66,17 @@ public sealed class Timeline
     }
 
     internal ReadOnlySpan<TimelineCue> CueSpan => _cues;
+
+    // A seek can land on several cues at once. Find the first of them.
+    internal int FirstCueAfter(int tick)
+    {
+        int low = 0, high = _cues.Length;
+        while (low < high)
+        {
+            int middle = low + (high - low) / 2;
+            if (_cues[middle].Tick <= tick) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
 }
