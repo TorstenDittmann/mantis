@@ -60,4 +60,4 @@ The export copies license texts from `Assets/`, and from beside fonts in `Art/`,
 
 [The Expedition](../samples/Expedition/Web) has a page of its own. [Spanbreaker](../samples/Spanbreaker/Web/release.cs) and [Oathbreaker](../samples/Oathbreaker/Web/release.cs) also make their textures or models smaller for the web, in a script that calls the same export.
 
-Serve `.wasm` files as `application/wasm` and compressed. Browsers keep the compiled game for the next visit only with that type.
+Serve `.wasm` files as `application/wasm` and compressed. Browsers keep the compiled game for the next visit only with that type. The program of even a small game is about 25 MB, or 8 MB with gzip and less with Brotli. Let the host keep the compressed files. One that compresses again for each visitor needs enough processor time, or the game waits for it.

@@ -577,12 +577,24 @@ const downloads = {
 // Exports with separate assets name their index in the page. Their files download beside the runtime.
 const site = $('meta[name=mantis-assets]')?.content;
 const stores = $('meta[name=mantis-stores]')?.content;
+// Exports name the runtime's own module too. Ask for this largest file at once, not after the scripts that lead to it.
+const first = $('meta[name=mantis-runtime]')?.content;
+const early = first && fetch(new URL('./_framework/' + first, import.meta.url), { cache: 'force-cache', credentials: 'same-origin' });
+// The runtime asks for it again if this fails.
+early?.catch(() => {});
 let assets = null;
 
 // Upload and compile what the game says it will show, so its first appearance does not stall play.
 async function prepareLooks(game, resize) {
     resize();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    // Browsers hold the timers of a hidden page back to one a second. A message is not, so a game also gets ready
+    // while the player looks at another tab.
+    const turn = () => !document.hidden ? pause(0) : new Promise(resolve => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => { port1.close(); resolve(); };
+        port2.postMessage(null);
+    });
     let total = 0, left;
     // What the game builds itself. Fast steps share a turn of the page.
     for (let done, last = -1, shown = performance.now(); (done = game.LoadStep?.() ?? -1) >= 0; last = done) {
@@ -592,13 +604,13 @@ async function prepareLooks(game, resize) {
         if (performance.now() - shown < (waits ? 5 : 50)) continue;
         progress(`${$('#loaded').dataset.preparing ?? 'Building'} ${Math.round(done * 100)}%`);
         // A timer waits at least 4 ms each time.
-        await (waits ? pause(0) : globalThis.scheduler?.yield?.() ?? pause(0));
+        await (waits ? pause(0) : globalThis.scheduler?.yield?.() ?? turn());
         shown = performance.now();
     }
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
         total = left;
         progress($('#loaded').dataset.preparing ?? 'Preparing');
-        await pause(0);
+        await turn();
     }
     if (total === 0) return;
     while ((left = game.BuildLooks()) > 0) {
@@ -636,7 +648,8 @@ function counted(dotnet) {
     const sizes = new Map(), caches = new Map();
     const count = (name, bytes) => downloads.set('runtime/' + name, bytes, sizes.get(name));
     async function download(name, url, integrity, cache, streams) {
-        const response = await fetch(url, { cache, credentials: 'same-origin' });
+        const again = () => fetch(url, { cache, credentials: 'same-origin' });
+        const response = await (name === first ? early.then(r => r.ok && !r.bodyUsed ? r : again(), again) : again());
         if (!response.ok || !response.body) return response;
         if (!streams) return received(name, response, integrity);
         // Shows a damaged file itself. A broken connection reaches the runtime through the original.
