@@ -152,17 +152,17 @@ internal sealed class ParadePicture
 
     // ---------------------------------------------------------------- the umbrellas
 
-    private static readonly Lazy<Mesh[]> Kasa = new(() => { var m = new Maker(); Build(m); return m.Done(); });
+    private static readonly Lazy<Mesh[]> Kasa = new(() => { var m = new Maker(); Build(m, new(.27f, .060f, .032f), new(2.4f, 8.0f, 12f)); return m.Done(); }), Blue = new(() => { var m = new Maker(); Build(m, new(.045f, .085f, .165f), new(11f, 5.6f, 2.5f)); return m.Done(); });
     private const int Ribs = 22; private const float Tip = 1.52f, Hem = .50f;
     // It is half open. The paper hangs between the ribs, and the hem has seen better years.
     private static Vector3 Cloth(float a, float down, float off = 0)
     {
         float rib = Abs(Sin(a * Ribs / 2)), r = (.018f + .30f * Pow(down, .82f)) * (1 - .10f * (1 - rib) * down) + off, tear = down > .9f ? .035f * Maker.Dice((int)(a / Tau * Ribs * 3), 4401) : 0; var (s, c) = SinCos(a); return new(s * r, Tip - (Tip - Hem) * down + tear, c * r);
     }
-    private static void Build(Maker m)
+    private static void Build(Maker m, Vector3 oiled, Vector3 band)
     {
-        var oiled = new Vector3(.27f, .060f, .032f); static float Old(float a, float d) => .72f + .28f * Maker.Dice((int)(a * 7) * 31 + (int)(d * 9), 4402);
-        m.Sheet(Looks.Paper, (u, v) => Cloth(u * Tau, v), Ribs * 6, 14, Vector3.UnitY, (u, v) => new(u * 1.6f, v), (u, v) => new(oiled * Old(u * Tau, v) * (v is > .80f and < .90f ? new Vector3(2.4f, 8.0f, 12f) : Vector3.One), 1), (u, v, p) => Vector3.Normalize(new(p.X, .25f, p.Z)));
+        static float Old(float a, float d) => .72f + .28f * Maker.Dice((int)(a * 7) * 31 + (int)(d * 9), 4402);
+        m.Sheet(Looks.Paper, (u, v) => Cloth(u * Tau, v), Ribs * 6, 14, Vector3.UnitY, (u, v) => new(u * 1.6f, v), (u, v) => new(oiled * Old(u * Tau, v) * (v is > .80f and < .90f ? band : Vector3.One), 1), (u, v, p) => Vector3.Normalize(new(p.X, .25f, p.Z)));
         m.Sheet(Looks.Paper, (u, v) => Cloth((1 - u) * Tau, v, -.006f), Ribs * 4, 8, -Vector3.UnitY, (u, v) => new(u * 1.6f, v), (_, _) => new(.18f, .10f, .06f, 1), (u, v, p) => -Vector3.Normalize(new(p.X, .25f, p.Z)));
         for (int i = 0; i < Ribs; i++) { float a = i * Tau / Ribs; m.Tube(Looks.Cane, [Cloth(a, .02f, .003f), Cloth(a, .35f, .004f), Cloth(a, .7f, .004f), Cloth(a, 1.02f, .003f)], _ => .0042f, null, 5); }
         m.Tube(Looks.Smoked, [new(0, Tip - .05f, 0), new(0, Tip + .02f, 0), new(0, Tip + .07f, 0)], t => .024f - .012f * t, new(.3f, .3f, .3f), 12, null, 0, true); for (int i = 0; i < 9; i++) m.Tube(Looks.Rope, [new(0, Tip - .06f, 0), new(.03f * Sin(i), Tip - .10f, .03f * Cos(i)), new(.045f * Sin(i), Tip - .19f, .045f * Cos(i))], _ => .003f, null, 4);
@@ -184,15 +184,23 @@ internal sealed class ParadePicture
         return new(to, from.Indices) { Material = new PbrMaterial(Vector4.One, 0, .12f) };
     }
 
-    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls, float fell = 0)
+    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls, float fell = 0, bool shoe = true)
     {
         // It bends its knee before it jumps, and the paper opens a little while it falls. When all the others stand it has to keep its balance.
         float t = canvas.Time, press = lifts < .02f ? 1 : 1 + .10f * lifts, wide = 1 / Sqrt(press) + .12f * lifts, still = 1 - Math.Clamp(lifts * 8, 0, 1), turn = Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead);
         var lean = Matrix4x4.CreateRotationX(.10f + .55f * bows + .05f * still * Sin(t * 1.9f + a.Seed)) * Matrix4x4.CreateRotationZ(.07f * still * Sin(t * 1.3f + a.Seed * 2)); var place = Matrix4x4.CreateScale(wide, press, wide) * lean * Matrix4x4.CreateRotationX(1.42f * fell) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + new Vector3(0, lifts + .20f * fell, 0)); kasa.Add(new(place, Vector4.One));
-        canvas.Scene.Batches.Add(new(Geta.Mesh, [new(Matrix4x4.CreateScale(1.05f, 1, 1) * Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation(0, .0f, .045f) * place, new(0, .4f, 0, 0))]) { Passes = RenderPass.Both });
+        if (shoe) canvas.Scene.Batches.Add(new(Geta.Mesh, [new(Matrix4x4.CreateScale(1.05f, 1, 1) * Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation(0, .0f, .045f) * place, new(0, .4f, 0, 0))]) { Passes = RenderPass.Both });
         var at = Cloth(0, .36f, -.012f); Matrix4x4.Invert(place, out var back); var to = Vector3.Transform(canvas.Eye, back) - at; var gaze = looks > .1f ? Vector3.Normalize(to) : new Vector3(.12f * Sin(t * .8f + a.Seed), -.1f, 1); float left = Math.Clamp(Atan2(gaze.X, gaze.Z), -.6f, .6f), high = Math.Clamp(gaze.Y, -.5f, .5f);
         float blink = 1; float w = (t + a.Seed * 1.7f) % 4.7f; if (w < .16f || fell > .5f) blink = .12f; balls.Add(new(Matrix4x4.CreateScale(.066f, .066f * blink, .060f) * Matrix4x4.CreateRotationX(-high) * Matrix4x4.CreateRotationY(left) * Matrix4x4.CreateTranslation(at) * place, Vector4.One));
     }
+
+    /// <summary>One by itself, in blue: where it stands, how high it is in its jump, and whether it still has its sandal. Its shape is made beside the game.</summary>
+    internal static void Alone(Canvas canvas, Vector3 feet, Vector3 ahead, float looks, float lifts, float bows, bool shoe)
+    {
+        if (!Blue.IsValueCreated && MantisProject.Show.Stage == null) return; var kasa = new List<Instance>(); var balls = new List<Instance>(); Umbrella(canvas, new Parade.Walker(Parade.Kind.Kasa, 0, 0, 5) { Ahead = ahead }, feet, looks, lifts, bows, kasa, balls, 0, shoe); int k = 0;
+        foreach (var mesh in Blue.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa]) { Id = "blue-kasa" + k++ }); canvas.Scene.Batches.Add(new(Eye, [.. balls]));
+    }
+    internal static void MakeBlue() => _ = Blue.Value;
 
     /// <summary>For the turntable: "show:kasa".</summary>
     public static void Shows()

@@ -134,12 +134,12 @@ internal static class Wayside
     }
     private static readonly House Alone = new("one-geta", (m, _, _) => { Geta(m); m.Cord(Looks.Hemp, .004f, new(0, .07f, -.06f), new(.01f, .30f, -.01f), new(0, .55f, 0)); }, .5f), Lying = new("geta-down", (m, _, _) => Geta(m), .3f), Thanks = new("kasa-paper", (m, _, _) => m.Sheet(Oiled, (u, v) => new((u - .5f) * .09f, .016f + .010f * MathF.Sin(u * 5 + v * 3), (v - .5f) * .20f), 6, 10, Vector3.UnitY, (u, v) => new(u * .1f, v * .2f)), .3f);
     // What one tooth and the other leave in the clay.
-    private static readonly Lazy<Mesh[]> Print = new(() => { var m = new Maker(); foreach (float z in (float[])[-.052f, .052f]) m.Sheet(Looks.Dark, (u, v) => new((u - .5f) * .095f, .008f, z + (v - .5f) * .024f), 1, 1, Vector3.UnitY, (u, v) => new(u, v)); return m.Done(); });
+    internal static readonly Lazy<Mesh[]> Print = new(() => { var m = new Maker(); foreach (float z in (float[])[-.052f, .052f]) m.Sheet(Looks.Dark, (u, v) => new((u - .5f) * .095f, .008f, z + (v - .5f) * .024f), 1, 1, Vector3.UnitY, (u, v) => new(u, v)); return m.Done(); });
     private static readonly Lazy<Instance[][]> Hops = new(() => [.. Enumerable.Range(0, 6).Select(i =>
     {
         var (a, on) = Stops.Value[i]; var b = Stops.Value[i + 1].At; int n = (int)(Far(a, b) / 1.25f); return Enumerable.Range(1, n - 1).Select(k => { float t = k / (float)n; var p = Ground.On(Mix(a, b, t) + Scale(Right(on), .10f * (Dice(k + i * 20, 4) - .5f))); return new Instance(Matrix4x4.CreateRotationY(MathF.Atan2(on.X, on.Z) + .3f * (Dice(k + i * 20, 5) - .5f)) * Tilt(p) * Matrix4x4.CreateTranslation(p), Vector4.One); }).ToArray();
     })]);
-    private static Matrix4x4 Tilt(Vector3 p) { var n = Vector3.Normalize(new(Ground.Height(p.X - .3f, p.Z) - Ground.Height(p.X + .3f, p.Z), .6f, Ground.Height(p.X, p.Z - .3f) - Ground.Height(p.X, p.Z + .3f))); var axis = Vector3.Cross(Vector3.UnitY, n); return axis.Length() < 1e-4f ? Matrix4x4.Identity : Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Asin(MathF.Min(1, axis.Length()))); }
+    internal static Matrix4x4 Tilt(Vector3 p) { var n = Vector3.Normalize(new(Ground.Height(p.X - .3f, p.Z) - Ground.Height(p.X + .3f, p.Z), .6f, Ground.Height(p.X, p.Z - .3f) - Ground.Height(p.X, p.Z + .3f))); var axis = Vector3.Cross(Vector3.UnitY, n); return axis.Length() < 1e-4f ? Matrix4x4.Identity : Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Asin(MathF.Min(1, axis.Length()))); }
 
     // ---------------------------------------------------------------- the bath
 
