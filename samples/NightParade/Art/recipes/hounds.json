@@ -22,6 +22,8 @@
     "../Assets/Hounds/fox-near.cast": "hounds/bake.cs",
     "../Assets/Hounds/fox-middle.cast": "hounds/bake.cs",
     "../Assets/Hounds/fox-shade.cast": "hounds/bake.cs",
+    "../Assets/Hounds/whale-near.cast": "hounds/bake.cs",
+    "../Assets/Hounds/whale-far.cast": "hounds/bake.cs",
     "../Assets/Hounds/find-branch.cast": "hounds/bake.cs",
     "../Assets/Hounds/find-stones.cast": "hounds/bake.cs",
     "../Assets/Hounds/find-jar.cast": "hounds/bake.cs",
