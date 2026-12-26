@@ -9,7 +9,6 @@ namespace MantisProject.Blade;
 internal static class Arms
 {
     private static readonly Limbs Limbs = new(); private static (float Wet, float At) _soaked;
-    private static readonly Mesh Spark = Solid.Turned([new(0, -.62f), new(.30f, -.30f), new(.95f, .16f), new(.70f, .36f), new(0, .50f)], 6).With(new PbrMaterial(new(.02f, .008f, .002f, 1), 0, 1, new(1.7f, .72f, .17f))), Ember = Solid.Turned([new(0, -.62f), new(.30f, -.30f), new(.95f, .16f), new(.70f, .36f), new(0, .50f)], 6).With(new PbrMaterial(new(.02f, .004f, .001f, 1), 0, 1, new(.80f, .17f, .025f)));
 
     /// <summary>Close the hands once around everything they hold.</summary>
     public static void Grips() { Limbs.Around(default, Vector3.UnitY, Vector3.UnitX); Limbs.Around(default, Vector3.UnitY, Vector3.UnitX, .0125f); new Limbs().Rods(new Scene(), Matrix4x4.Identity, new(.3f, -.1f, -.4f), new(-.3f, -.1f, -.4f), Scroll.Roll); }
@@ -97,7 +96,7 @@ internal static class Arms
         Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         Swept.Draw(canvas, h, move, eyes);
-        if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
+        var met = Vector3.Transform(Eye(Strokes.Guard.Hilt + Strokes.Guard.Point * .42f), eyes); if (h.SinceParry < Paint.Ring) Paint.Turned(canvas.Scene, met, eyes, h.SinceParry + blend); else if (h.SinceBlock < Paint.Dab) Paint.Stopped(canvas.Scene, met, eyes, h.SinceBlock + blend);
     }
 
     /// <summary>How much of a light close by your own hands take, 1 at most: less while the eye is wide open in the dark, so that they never burn out white.</summary>
@@ -202,25 +201,4 @@ internal static class Arms
         return (dark * up * (h.Lamp.Lit && h.Lamp.Yours ? .25f : 1), .5f + 1.1f * Vector3.Dot(blade, High) - .5f * Vector3.Dot(edge, High));
     }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
-
-    // Iron on steel, in strokes of a loaded brush: first a star of short broad ones around the place, then a few that fly on arcs of their own and grow thin.
-    private static void Sparks(Scene scene, Vector3 at, in Matrix4x4 eyes, float age)
-    {
-        var bright = new List<Instance>(); var dark = new List<Instance>(); float t = age / 60; const float Air = 7, Down = 9;
-        static float A(int i, float k) => MathF.Abs(MathF.Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
-        void Stroke(List<Instance> to, Vector3 a, Vector3 b, float thick) { var d = a - b; float l = d.Length(); if (l > .0004f && thick > .0002f) to.Add(new(Matrix4x4.CreateScale(thick, l, thick) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One)); }
-        for (int i = 0; i < 9 && age < 7; i++)
-        {
-            float turn = (i + .6f * A(i, 9)) * MathF.Tau / 9, k = age / 7, long_ = .05f + .13f * A(i, 7); var way = Vector3.TransformNormal(new Vector3(MathF.Cos(turn), MathF.Sin(turn), .3f * (A(i, 8) - .5f)), eyes); float outer = long_ * (1 - (1 - k) * (1 - k) * .7f), inner = long_ * (.10f + .90f * k * k);
-            Stroke(i % 3 == 2 ? dark : bright, at + way * outer, at + way * inner, .0085f * (1 - k) * (.6f + .7f * A(i, 6)));
-        }
-        for (int i = 0; i < 13; i++)
-        {
-            float life = .11f + .20f * A(i, 1); if (t > life) continue;
-            var way = Vector3.TransformNormal(new Vector3(A(i, 2) * 2 - 1.2f, A(i, 3) * 1.6f - .3f, -(A(i, 4) * 1.4f - .4f)), eyes) * (1.5f + 6 * A(i, 5) * A(i, 5)); var from = at;
-            Vector3 At(float s) => from + way * ((1 - MathF.Exp(-Air * s)) / Air) - Vector3.UnitY * (Down * s * s);
-            Stroke(t > life * .55f ? dark : bright, At(t), At(MathF.Max(0, t - .024f)), .0044f * (1 - t / life) * (.6f + .8f * A(i, 6)) + .0008f);
-        }
-        if (bright.Count > 0) scene.Batches.Add(new(Spark, [.. bright]) { FirstPerson = true, Id = "sparks", Passes = RenderPass.Color }); if (dark.Count > 0) scene.Batches.Add(new(Ember, [.. dark]) { FirstPerson = true, Id = "embers", Passes = RenderPass.Color });
-    }
 }

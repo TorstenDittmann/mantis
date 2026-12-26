@@ -97,7 +97,7 @@ public sealed partial class ProjectGame
             {
                 Yokai.WalkerPicture.Draw(game, _canvas); Weight.Of("walker and ruin", Scene); Yokai.MikoshiPicture.Draw(game, _canvas); Yokai.Beans.Draw(game, _canvas); Yokai.SilkPicture.Draw(game, _canvas); Weight.Of("mikoshi", Scene);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120) && !Folk.People.Draw(_canvas, soul, game)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
-                int first = Scene.Batches.Count; foreach (var foe in game.Foes) if (foe != game.Ape || game.Ape.Visits && game.Ape.Mood != Mood.Gone) foe.Draw(_canvas); Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
+                int first = Scene.Batches.Count; foreach (var foe in game.Foes) if (foe != game.Ape || game.Ape.Visits && game.Ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; foe.Draw(_canvas); Blade.Paint.Outline(_canvas, game, foe, from); } Fireflies.Draw(_canvas, game); Weight.Of("yokai", Scene);
                 game.Running?.Draw(game, _canvas); Tale.Round.Moon(_canvas, game, first); Weight.Of("contract", Scene);
             }
             Blood.Draw(_canvas, game); Tufts.Draw(_canvas, game); Stems.Draw(_canvas, game); Powder.Draw(_canvas, game); BowShape.Fly(_canvas, game); Weight.Of("blood", Scene);
@@ -149,7 +149,7 @@ public sealed partial class ProjectGame
             int lamps = _canvas.Lights.Count; Signs.Draw(_canvas, game); if (game.Chapter == Chapter.Den && !game.Fire) _canvas.Lights.RemoveRange(lamps, _canvas.Lights.Count - lamps); Weight.Of("signs", Scene);
             var ape = game.Ape;
             if (ape.Mood == Mood.Stuck) _canvas.Lights.Add(LocalLight.Point(_canvas.Between(ape.Before[(int)Part.Chest].A, ape.Heart) + new Vector3(0, .3f, 0) + ape.Ahead * .7f, new Vector3(1, .8f, .5f) * .45f, 7));
-            if (ape.Mood != Mood.Gone) ape.Draw(_canvas); game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
+            if (ape.Mood != Mood.Gone) { int from = Scene.Batches.Count; ape.Draw(_canvas); Blade.Paint.Outline(_canvas, game, ape, from); } game.Asides.Draw(_canvas); Weight.Of("ape", Scene);
             if (game.Chapter is Chapter.Judge or Chapter.Page) ApeShape.Brides(_canvas, game);
             Thrown.Draw(_canvas, game);
             BellRope.Draw(_canvas, game);

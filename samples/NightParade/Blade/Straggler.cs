@@ -34,7 +34,7 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
     public int Knocked { get; private set; } = -999;
 
     public bool Stands => Mood is not (Alone.Away or Alone.Falls or Alone.Home);
-    public override bool Here => Stands; public override bool Hostile => Mood == Alone.Fights || Mood == Alone.Reels && _rest > 0 || Mood == Alone.Drills && _meant;
+    public override Vector3 Ink => new(.22f, .56f, .30f); public override bool Here => Stands; public override bool Hostile => Mood == Alone.Fights || Mood == Alone.Reels && _rest > 0 || Mood == Alone.Drills && _meant;
     public override bool Open => Mood == Alone.Reels; public override bool Dry => true; public override bool Hard(int part) => part == Shaft && !Short || part == Skull;
     public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Mix(Body[Chest].A, Body[Chest].B, .5f); public override bool Reachable => Hostile; public override bool Treads => true;
     public override string ToString() => $"{Mood} {Ticks} stroke {Stroke} answered {Answered} rounds {Rounds} health {Health:F0} at {Feet:F1}";
