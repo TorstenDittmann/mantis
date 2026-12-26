@@ -126,7 +126,7 @@ internal static class UnderDam
     private static void Sinks(ProjectGame w, Now n)
     {
         int t = n.Head++; var h = w.Hunter; n.Lid = t < 34 ? Easing.Smooth(t / 34f) * .97f : t > 520 ? .97f * (1 - Easing.Smooth(Math.Min(1, (t - 520) / 50f))) : .97f; h.Low = t < 520 ? .45f : 1.02f;
-        if (t == 20) w.Cue("splash", h.Feet, .9f); if (t is 70 or 130 or 186 or 238 or 286 or 330) w.Cue("heart", h.Eyes, .35f + t * .002f);
+        if (t == 20) w.Cue("splash", h.Feet, .9f); if (t is 70 or 130 or 186 or 238 or 286 or 330) w.Cue("own-heart", h.Eyes, .35f + t * .002f);
         if (t == 90) w.Speak(n.How switch { "killed" => "Its hand is cold, and does not open.", "bound" => "The ink comes off the paper and lies on your mouth.", _ => "“Count,” it says. “I stop at forty.”" }, 230);
         if (t == 390) w.Tell("Then you no longer want to breathe.", 200);
         if (t < 575) return; n.Head = -1; h.Low = 1.02f; w.Cue("splash", h.Feet, .7f); Blade.Hands.Learns(w, "breath", n.How switch { "killed" => "taken", "bound" => "bound", _ => "given" }); w.Tell("Below you, in the bank, something shines.", 260);
