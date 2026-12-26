@@ -131,6 +131,6 @@ internal static class Daily
 
     public static void Draw(Canvas canvas, ProjectGame w, float glow)
     {
-        if (Vector3.Distance(canvas.Eye, Momiji.On(25, 0)) > 150) return; Lighter(canvas, w, glow); Shutters(canvas, w); Washing(canvas, w);
+        if (Vector3.Distance(canvas.Eye, Momiji.On(25, 0)) > 150) return; Lighter(canvas, w, glow); Shutters(canvas, w); Washing(canvas, w); Folk.Dusk.Draw(canvas, w);
     }
 }
