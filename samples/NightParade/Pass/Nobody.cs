@@ -310,7 +310,7 @@ internal static class Nobody
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly PuffField Steam = new(260, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(260, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!There(w) || !canvas.Sees(Middle, 12, 420)) return; var n = Of(w); var (hut, snow, water) = Made.Value; float far = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; bool cold = Cold_(w), theirs = Theirs(w) && !cold; float glow = Homestead.Glow(canvas); bool lit = (w.Hour is > 15.8f or < 7.2f) && !cold && n.Dark < 1;

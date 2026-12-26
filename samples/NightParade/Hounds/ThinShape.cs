@@ -21,36 +21,36 @@ internal static class ThinShape
     /// <summary>How much slot there is: near its mouth there is no wall any more.</summary>
     private static float Deep(float l, int side) => Edge(l, side) - Slot.Bed(l);
 
-    /// <summary>The face of the rock, from 0 at the edge to 1 at the foot. It is broken in layers that all lean the same way.</summary>
+    /// <summary>The face of the rock, from 0 at the edge to 1 at the foot. It is broken in a few large blocks that all lean the same way, each with one flat side.</summary>
     private static Vector3 Face(float l, float v, int side)
     {
-        float top = Edge(l, side) - .10f, foot = Slot.Bed(l) - .25f, y = Mix(top, foot, v), layer = (y + .16f * l + .22f * Wave(l * .35f, side * 7, 1)) * 1.55f, step = layer - Floor(layer), hold = Wave(Floor(layer) * 3.1f + side * 11, l * .28f, 2);
-        float out_ = .26f * Smooth(.0f, .22f, step) * Smooth(1.0f, .72f, step) * (.6f + .9f * hold) + .16f * Wave(l * .9f, y * .8f + side * 5, 3) + .05f * Wave(l * 3.1f, y * 3.4f + side * 9, 4);
+        float top = Edge(l, side) - .10f, foot = Slot.Bed(l) - .25f, y = Mix(top, foot, v), layer = (y + .16f * l + .22f * Wave(l * .35f, side * 7, 1)) * .72f, step = layer - Floor(layer), across = l * .46f + .37f * Floor(layer), hold = 2 * Dice((int)Floor(layer) * 31 + (int)Floor(across) * 7 + side * 3 + 400, 2) - 1, lean = across - Floor(across) - .5f;
+        float out_ = .30f * Smooth(.0f, .14f, step) * (1 - .55f * step) * (.8f + .7f * hold) + .16f * lean * Smooth(0, .12f, .5f - Abs(lean)) + .12f * Wave(l * .7f, y * .6f + side * 5, 3);
         float wide = Mix(Slot.Rim(l) - .10f, Slot.Foot(l) + .06f, Smooth(.0f, 1, v * .75f + .25f * v * v)) - out_ * Smooth(0, .8f, Deep(l, side)); return new(l, y, Slot.Mid(l) + side * MathF.Max(.12f, wide));
     }
     private static readonly House Walls = new("thin-walls", (m, fine, _) =>
     {
         foreach (int side in (int[])[-1, 1]) for (int part = 0; part < 4; part++)
         {
-            float a = Slot.From - .3f + part * 10, b = a + 10.02f; m.Sheet(Rock, (u, v) => Face(Mix(a, b, u), v, side), 44, 34, new(0, .15f, -side), (u, v) => new(Mix(a, b, u) * .42f, v * 2.4f), (u, v) => { float open = .35f + .65f * Pow(1 - v, .8f), wet = .85f + .3f * Wave(Mix(a, b, u) * .5f, v * 3, 5); return new(new Vector3(.96f, 1.0f, 1.07f) * wet, open); });
+            float a = Slot.From - .3f + part * 10, b = a + 10.02f; m.Sheet(Rock, (u, v) => Face(Mix(a, b, u), v, side), 28, 20, new(0, .15f, -side), (u, v) => new(Mix(a, b, u) * .42f, v * 2.4f), (u, v) => { float open = .35f + .65f * Pow(1 - v, .8f), wet = .85f + .3f * Wave(Mix(a, b, u) * .5f, v * 3, 5); return new(new Vector3(.96f, 1.0f, 1.07f) * wet, open); });
         }
         // The blind end: what has come down there.
-        for (int i = 0; i < 17; i++) { float l = Slot.From + 1.1f + 3.4f * Dice(i, 1) * Dice(i, 2) + .4f * Dice(i, 3), z = Slot.Mid(l) + (Dice(i, 4) - .5f) * 1.5f * Slot.Foot(l), s = .28f + .55f * Dice(i, 5) * Dice(i, 6); m.Stone(Rock, new(l, Slot.High(l, z) + s * .15f, z), new(s, s * (.5f + .4f * Dice(i, 7)), s * .8f), Dice(i, 8) * 6, .75f, new Vector3(.9f, .95f, 1.02f) * (.8f + .3f * Dice(i, 9)), 14); }
+        for (int i = 0; i < 17; i++) { float l = Slot.From + 1.1f + 3.4f * Dice(i, 1) * Dice(i, 2) + .4f * Dice(i, 3), z = Slot.Mid(l) + (Dice(i, 4) - .5f) * 1.5f * Slot.Foot(l), s = .28f + .55f * Dice(i, 5) * Dice(i, 6); m.Stone(Rock, new(l, Slot.High(l, z) + s * .15f, z), new(s, s * (.5f + .4f * Dice(i, 7)), s * .8f), Dice(i, 8) * 6, .75f, new Vector3(.9f, .95f, 1.02f) * (.8f + .3f * Dice(i, 9)), 8); }
         // Water has run down here every spring, and stands still for the rest of the year.
-        for (int i = 0; i < 22; i++) { int side = i % 2 * 2 - 1; float l = -7.5f + i * 1.12f + .6f * Dice(i, 10), v = .10f + .30f * Dice(i, 11); if (Deep(l, side) < 2) continue; var p = Face(l, v, side); var q = Face(l + .9f + .5f * Dice(i, 12), v + .02f, side); var in_ = new Vector3(0, 0, -side * .10f); Snow.Icicles(fine, p + in_, q + in_, .5f + 1.5f * Dice(i, 13), 6100 + i, .085f); }
+        for (int i = 0; i < 22; i++) { int side = i % 2 * 2 - 1; float l = -7.5f + i * 1.12f + .6f * Dice(i, 10), v = .10f + .30f * Dice(i, 11); if (Deep(l, side) < 2) continue; var p = Face(l, v, side); var q = Face(l + .9f + .5f * Dice(i, 12), v + .02f, side); var in_ = new Vector3(0, 0, -side * .10f); Snow.Icicles(fine, p + in_, q + in_, .5f + 1.5f * Dice(i, 13), 6100 + i, .19f); }
         for (int i = 0; i < 9; i++)
         {
             int side = i % 2 * 2 - 1; float l = -6.2f + i * 2.05f + Dice(i, 14), wide = .45f + .8f * Dice(i, 15), from = .12f + .2f * Dice(i, 16); if (Deep(l, side) < 2.4f) continue; int own = i;
-            m.Sheet(Snow.Ice, (u, v) => { float w = (u * 2 - 1) * wide * (.45f + .55f * v) * (1 + .25f * Wave(v * 3, own, 6)), at = Mix(from, 1, v); var p = Face(l + w + .12f * Wave(v * 2, own + 9, 7), at, side); float bulge = Sqrt(Max(0, 1 - (u * 2 - 1) * (u * 2 - 1))) * (.10f + .20f * v) * (1 + .5f * Sin(u * 23 + own) * .35f + .3f * Wave(u * 5, v * 9 + own, 8)); return p + new Vector3(0, 0, -side * (bulge - .03f)); }, 26, 40, new(0, .1f, -side), (u, v) => new(u, v), (u, v) => new(.35f + .4f * Wave(u * 3, v * 5 + own, 9), 0, 0, 1));
+            m.Sheet(Snow.Ice, (u, v) => { float w = (u * 2 - 1) * wide * (.45f + .55f * v) * (1 + .25f * Wave(v * 3, own, 6)), at = Mix(from, 1, v); var p = Face(l + w + .12f * Wave(v * 2, own + 9, 7), at, side); float bulge = Sqrt(Max(0, 1 - (u * 2 - 1) * (u * 2 - 1))) * (.10f + .20f * v) * (1 + .5f * Sin(u * 23 + own) * .35f + .3f * Wave(u * 5, v * 9 + own, 8)); return p + new Vector3(0, 0, -side * (bulge - .03f)); }, 12, 14, new(0, .1f, -side), (u, v) => new(u, v), (u, v) => new(.35f + .4f * Wave(u * 3, v * 5 + own, 9), 0, 0, 1));
         }
-    }, 24) { Joined = 60 };
+    }, 24) { Casts = 0b0011, Joined = 60 };
 
     /// <summary>The snow that hangs over an edge: it lies on the land, bends over, and goes back to the rock below. Its layers are the storms of this winter.</summary>
     private static Mesh Hangs(bool broken)
     {
         var s = new Snow(); foreach (int side in (int[])[-1, 1]) for (int part = 0; part < 2; part++)
         {
-            float a = Slot.From - 1 + part * 20, b = a + 20.05f; s.Sheet(96, 26, (u, v) =>
+            float a = Slot.From - 1 + part * 20, b = a + 20.05f; s.Sheet(44, 20, (u, v) =>
             {
                 float l = Mix(a, b, u), mid = Slot.Mid(l), rim = Slot.Rim(l), deep = Smooth(.5f, 2.2f, Deep(l, side)), edge = Edge(l, side), roof = Smooth(Slot.RoofTo + .6f, Slot.RoofTo - .6f, l) * Smooth(Slot.From - .5f, Slot.From + 1.2f, l);
                 // Where the roof broke off, it broke in pieces as long as an arm.
@@ -67,12 +67,12 @@ internal static class ThinShape
     private static Mesh Roof()
     {
         var s = new Snow(); Vector3 P(float u, float v, float less) { float l = Mix(Slot.From - .7f, Slot.RoofTo + .35f * Wave(v * 4, 2, 20) + .2f * Wave(v * 11, 5, 21), u), mid = Slot.Mid(l), z = mid + (v * 2 - 1) * (Slot.Rim(l) + 1.3f - less); return new(l, Slot.Roof(l, z), z); }
-        s.Sheet(90, 34, (u, v) => { var p = P(u, v, 0); float end = Smooth(.965f, 1, u); return p - new Vector3(0, .16f * end * end, 0); });
-        s.Sheet(90, 30, (u, v) => { var p = P(u, v, .75f); float middle = 1 - Abs(v * 2 - 1); return p - new Vector3(0, .16f + .75f * Pow(1 - middle, 2.2f) + .10f * Wave(p.X * .8f, p.Z * .8f, 22) + .05f * Wave(p.X * 2.6f, p.Z * 2.6f, 23), 0); }, (u, v) => new(0, .15f, 0, .75f), null, p => p + new Vector3(0, 3, 0)); return s.Done();
+        s.Sheet(44, 14, (u, v) => { var p = P(u, v, 0); float end = Smooth(.965f, 1, u); return p - new Vector3(0, .16f * end * end, 0); });
+        s.Sheet(44, 14, (u, v) => { var p = P(u, v, .75f); float middle = 1 - Abs(v * 2 - 1); return p - new Vector3(0, .16f + .75f * Pow(1 - middle, 2.2f) + .10f * Wave(p.X * .8f, p.Z * .8f, 22) + .05f * Wave(p.X * 2.6f, p.Z * 2.6f, 23), 0); }, (u, v) => new(0, .15f, 0, .75f), null, p => p + new Vector3(0, 3, 0)); return s.Done();
     }
 
     /// <summary>A block of old snow, with one flat side that was the top.</summary>
-    private static void Lump(Snow s, Vector3 at, Vector3 half, Quaternion turn, int seed) => s.Sheet(14, 10, (u, v) =>
+    private static void Lump(Snow s, Vector3 at, Vector3 half, Quaternion turn, int seed) => s.Sheet(9, 6, (u, v) =>
     {
         float a = u * Tau, b = (v - .5f) * PI, c = Cos(b); var q = new Vector3(Cos(a) * c, Sin(b), Sin(a) * c); float most = Max(Abs(q.X), Max(Abs(q.Y), Abs(q.Z))); q = Vector3.Lerp(q, q / most, .62f); q *= half * (1 + .16f * Wave(q.X * 1.6f + seed, q.Y * 1.6f + q.Z * 1.3f, 30) + .06f * Wave(q.X * 5 + seed, q.Z * 5 + q.Y * 4, 31)); return at + Vector3.Transform(q, turn);
     }, (u, v) => new(0, .10f + .15f * v, 0, .85f), null, _ => at);
@@ -91,7 +91,7 @@ internal static class ThinShape
     private static void Slab(Snow s, int seed)
     {
         int n = 5 + seed % 2; var corners = new Vector2[n + 1]; for (int k = 0; k < n; k++) { float a = (k + .55f * (Dice(k + seed, 70) - .5f)) / n * Tau; corners[k] = new Vector2(Cos(a), Sin(a)) * (1.12f + .30f * Dice(k + seed, 71)); } corners[n] = corners[0];
-        s.Sheet(n * 6, 11, (u, v) =>
+        s.Sheet(n * 3, 11, (u, v) =>
         {
             float along = u * n; int k = Math.Min(n - 1, (int)along); var rim = Vector2.Lerp(corners[k], corners[k + 1], along - k); var (out_, up) = Break[Math.Clamp((int)Round(v * 11), 0, 11)]; float rough = up > .9f ? .012f : .07f, low = out_ > 0 && up < .4f ? 1 : 0;
             var p = rim * out_ * (1 + rough * Wave(rim.X * 4 + seed, rim.Y * 4 + up * 3, 72)); return new(p.X, up + (up > .9f ? .10f : .22f * low) * Wave(p.X * 2.2f + seed, p.Y * 2.2f, 73), p.Y);
@@ -100,7 +100,7 @@ internal static class ThinShape
     /// <summary>What lies between the pieces, so that they do not lie on a clean floor.</summary>
     private static Mesh Heap()
     {
-        var s = new Snow(); s.Sheet(80, 22, (u, v) => { float l = Mix(Slot.From + 1.6f, Slot.RoofTo + 1.8f, u), z = Slot.Mid(l) + (v * 2 - 1) * (Slot.Foot(l) + .55f), end = Smooth(0, .12f, u) * Smooth(1, .82f, u); return new(l, Slot.High(l, z) - .06f + end * (.20f + .22f * Wave(l * .9f, z * .9f, 32) + .10f * Wave(l * 3, z * 3, 33) + .04f * Wave(l * 9, z * 9, 34)), z); }, (u, v) => new(0, .12f, 0, .9f));
+        var s = new Snow(); s.Sheet(44, 12, (u, v) => { float l = Mix(Slot.From + 1.6f, Slot.RoofTo + 1.8f, u), z = Slot.Mid(l) + (v * 2 - 1) * (Slot.Foot(l) + .55f), end = Smooth(0, .12f, u) * Smooth(1, .82f, u); return new(l, Slot.High(l, z) - .06f + end * (.20f + .22f * Wave(l * .9f, z * .9f, 32) + .10f * Wave(l * 3, z * 3, 33) + .04f * Wave(l * 9, z * 9, 34)), z); }, (u, v) => new(0, .12f, 0, .9f));
         for (int i = 0; i < 90; i++) { float l = Mix(Slot.From + 2, Slot.RoofTo + 2.2f, Dice(i, 50)), z = Slot.Mid(l) + (Dice(i, 51) * 2 - 1) * Slot.Foot(l) * 1.1f, r = .05f + .16f * Dice(i, 52) * Dice(i, 53); Lump(s, new(l, Slot.High(l, z) + .16f + r * .4f, z), new(r, r * .7f, r * .9f), Tumbled(i + 200, 3), i); } return s.Done();
     }
 
@@ -112,13 +112,13 @@ internal static class ThinShape
     public static void Draw(Canvas canvas, float age, float first)
     {
         var middle = Slot.At(6, 3, 0); if (Vector3.Distance(canvas.Eye, middle) > 190) return; Walls.Draw(canvas, Slot.Its); bool broken = age >= 0;
-        void Put(Mesh mesh, string name) => canvas.Scene.Batches.Add(new(mesh, [new(Slot.Its, Vector4.One)]) { Id = name, Passes = RenderPass.Both, StaticTransforms = true });
+        void Put(Mesh mesh, string name) => canvas.Scene.Batches.Add(new(mesh, [new(Slot.Its, Vector4.One)]) { Id = name, Passes = RenderPass.Both, ShadowCascades = 0b0011, StaticTransforms = true });
         Put((broken ? Torn : Whole).Value, broken ? "thin-torn" : "thin-hangs"); if (!broken) { Put(Lid.Value, "thin-roof"); return; } if (age > .9f) Put(Lying.Value, "thin-heap");
-        for (int kind = 0; kind < 5; kind++) canvas.Scene.Batches.Add(new(Piece.Value[kind], [.. Enumerable.Range(0, Plates).Where(i => i % 5 == kind).Select(i => new Instance(Falls(i, age, first) * Slot.Its, Vector4.One))]) { Id = "thin-piece-" + kind, Passes = RenderPass.Both, StaticTransforms = age > 6 });
+        for (int kind = 0; kind < 5; kind++) canvas.Scene.Batches.Add(new(Piece.Value[kind], [.. Enumerable.Range(0, Plates).Where(i => i % 5 == kind).Select(i => new Instance(Falls(i, age, first) * Slot.Its, Vector4.One))]) { Id = "thin-piece-" + kind, Passes = RenderPass.Both, ShadowCascades = 0b0011, StaticTransforms = age > 6 });
         Dust(canvas, age, first);
     }
     /// <summary>What was powder on the roof: it goes down with the pieces, comes up again between the walls, and hangs in the light for a while.</summary>
-    private static readonly PuffField Powder = new(44, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
+    private static readonly PuffField Powder = new(44, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f, Strokes = 1 });
     private static void Dust(Canvas canvas, float age, float first)
     {
         if (age is < 0 or > 9) return; Powder.Clear();

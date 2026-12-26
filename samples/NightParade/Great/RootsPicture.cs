@@ -63,15 +63,15 @@ internal static class RootsPicture
     private static readonly House Floor = new("great-roots-floor", (m, _, _) =>
     {
         static float D(int i, int k) => Exact.SinCos(i * 12.9898f + k * 78.233f).Sin * 437.58f is var x ? x - MathF.Floor(x) : 0; static bool In(Vector3 p) => p.X * p.X / 118 + p.Z * p.Z / 62 < 1 || Abs(p.X) < 2.7f && p.Z is > -11.2f and < 0; static bool Pit(Vector3 p) => Abs(p.X) < 1.25f && Abs(p.Z) < 2.0f || Exact.Far(p, new(-2.35f, 0, .5f)) < 1.6f;
-        static Vector3 On(Vector3 p, float up) => Roots.Bed(p.X, p.Z) - Roots.Middle + new Vector3(0, up, 0); int many = m.Coarse ? 60 : 330;
+        static Vector3 On(Vector3 p, float up) => Roots.Bed(p.X, p.Z) - Roots.Middle + new Vector3(0, up, 0); int many = m.Coarse ? 50 : 130;
         for (int i = 0; i < many; i++)
         {
             // Each comes from the foot of a pillar or from the wall and feels its way to the grave.
             Vector3 p; if (i % 3 > 0) { var q = Roots.Pillars[i % 8]; var (sn, cs) = SinCos(D(i, 1) * Tau); p = new(q.X + sn * (q.Y + .5f + D(i, 6)), 0, q.Z + cs * (q.Y + .5f + D(i, 6))); } else { var (sn, cs) = SinCos(D(i, 1) * Tau); p = new(sn * 9.8f, 0, cs * 7.0f); if (i % 9 == 0) p = new(4.4f * (D(i, 6) - .5f), 0, -10.6f); }
-            float turn = Atan2(-p.X, -p.Z) + 2.4f * (D(i, 2) - .5f), wave = 9 * D(i, 5), r = .005f + .017f * D(i, 3) * D(i, 3); int n = 14 + (int)(34 * D(i, 4)); var line = new List<Vector3>(); for (int k = 0; k < n && In(p) && !Pit(p); k++) { line.Add(On(p, r * (.45f + .55f * Sin(k * .9f + wave)))); turn += .42f * Sin(k * .55f + wave) + .25f * (D(i * 41 + k, 7) - .5f); p += new Vector3(Sin(turn), 0, Cos(turn)) * .13f; }
-            if (line.Count < 4) continue; m.Tube(Bark, [.. line], t => r * (1.1f - .9f * t), new(.62f + .3f * D(i, 8), .12f * D(i, 9), 0), m.Coarse ? 4 : 6, null, i, false);
+            float turn = Atan2(-p.X, -p.Z) + 2.4f * (D(i, 2) - .5f), wave = 9 * D(i, 5), r = .018f + .040f * D(i, 3) * D(i, 3); int n = 7 + (int)(15 * D(i, 4)); var line = new List<Vector3>(); for (int k = 0; k < n && In(p) && !Pit(p); k++) { line.Add(On(p, r * (.45f + .55f * Sin(k * 1.7f + wave)))); turn += .62f * Sin(k * 1.1f + wave) + .35f * (D(i * 41 + k, 7) - .5f); p += new Vector3(Sin(turn), 0, Cos(turn)) * .27f; }
+            if (line.Count < 4) continue; m.Tube(Bark, [.. line], t => r * (1.1f - .9f * t), new(.62f + .3f * D(i, 8), .12f * D(i, 9), 0), m.Coarse ? 3 : 5, null, i, false);
         }
-        if (m.Coarse) return; for (int i = 0; i < 520; i++) { var (sn, cs) = SinCos(D(i, 21) * Tau); float e = Sqrt(D(i, 22)); var p = i % 4 == 0 ? new Vector3(-2.35f + sn * 2.6f * e, 0, .5f + cs * 2.9f * e) : new Vector3(sn * 10 * e, 0, cs * 7.2f * e); if (!In(p) || Pit(p)) continue; float size = .012f + .040f * D(i, 23) * D(i, 23) * D(i, 23) + .010f * D(i, 24); m.Stone(Roots.Dug, On(p, size * .25f), new(size * 2.2f, size * 1.4f, size * 1.9f), D(i, 25) * 6, .35f, new(.8f + .5f * D(i, 26)), 7); }
+        if (m.Coarse) return; for (int i = 0; i < 150; i++) { var (sn, cs) = SinCos(D(i, 21) * Tau); float e = Sqrt(D(i, 22)); var p = i % 4 == 0 ? new Vector3(-2.35f + sn * 2.6f * e, 0, .5f + cs * 2.9f * e) : new Vector3(sn * 10 * e, 0, cs * 7.2f * e); if (!In(p) || Pit(p)) continue; float size = .022f + .060f * D(i, 23) * D(i, 23) * D(i, 23) + .014f * D(i, 24); m.Stone(Roots.Dug, On(p, size * .25f), new(size * 2.2f, size * 1.4f, size * 1.9f), D(i, 25) * 6, .35f, new(.8f + .5f * D(i, 26)), 4); }
     }, 2);
     public static void Ground(Canvas canvas, Matrix4x4 here) => Floor.Many(canvas, [new(here, new(0, .15f, 0, 0))], "all");
     private static readonly House Clod = new("great-roots-clod", (m, _, _) => m.Stone(Roots.Dug, default, new(.05f, .038f, .044f), .4f, .3f, new(1.5f, 1.3f, 1.15f), 8), .1f);

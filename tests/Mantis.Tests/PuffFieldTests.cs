@@ -97,6 +97,8 @@ public sealed class PuffFieldTests
             Assert.Throws<ArgumentException>(() => field.Add(bad));
         Assert.Throws<ArgumentOutOfRangeException>(() => new PuffField(0));
         Assert.Throws<ArgumentException>(() => new PuffField(1, new PuffStyle { Billows = 20 }));
+        Assert.Throws<ArgumentException>(() => new PuffField(1, new PuffStyle { Strokes = 1.1f }));
+        Assert.Throws<ArgumentException>(() => new PuffField(1, new PuffStyle { Strokes = float.NaN }));
         Assert.Throws<InvalidOperationException>(() => field.Draw(new Scene()));
     }
 }

@@ -25,7 +25,7 @@ internal static class Yunomori
     /// <summary>What the steam that comes through the roof has left of the snow around the vent.</summary>
     private static float Warm(float x, float z) { float d = Sqrt(Pow(Max(0, Abs(x) - 1.3f), 2) + z * z * .7f); return Snow.Smooth(.75f, 2.1f, d + .30f * Maker.Wave(x * 1.6f, z * 1.6f, 991)); }
 
-    private static readonly Lazy<Cottage> Bath = new(() => new(new(61, [Bars, Bars, Door, Door, Bars, Bars]) { Tall = true, Wall = Looks.Lime, Boards = Looks.Sootboard, Deep = 4, Opens = true }, Place.At + Hall, 0, Front, Warm));
+    private static readonly Lazy<Cottage> Bath = new(() => new(new(61, [Bars, Bars, Door, Door, Bars, Bars]) { Tall = true, Wall = Looks.Lime, Boards = Looks.Sootboard, Deep = 4, Opens = true, Sturdy = true, Snowy = true, Steep = .62f }, Place.At + Hall, 0, Front, Warm));
     private static void Front(Maker m, Maker fine)
     {
         float z = 3.6f, end = z + Reach; var wood = new Vector3(.72f, .64f, .56f);
@@ -100,7 +100,7 @@ internal static class Yunomori
     internal static Cottage Icy => Village.Value[2];
     /// <summary>The houses along the street, for the thaw.</summary>
     internal static Cottage[] Houses => Village.Value;
-    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp }, Place.At + new Vector3(x, 0, z), turn);
+    private static Cottage House(int seed, Opening[] front, float x, float z, float turn, bool tall = false) => new(new(seed, front) { Opens = seed == 62, Tall = tall, Deep = 3 + seed % 2, Wall = seed % 3 == 0 ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Sturdy = true, Snowy = true, Steep = .74f + .05f * (seed % 4) }, Place.At + new Vector3(x, 0, z), turn);
 
     /// <summary>What takes long to make here. See <see cref="Coming"/>.</summary>
     internal static IEnumerable<Action> Parts() { yield return () => _ = Bath.Value; yield return () => _ = Village.Value; yield return () => _ = Yard.Value; foreach (var part in Field.Parts()) yield return part; yield return Rooms.Ahead; foreach (var part in Cottage.Rows()) yield return part; foreach (var c in Village.Value.Prepend(Bath.Value)) foreach (var part in c.Parts()) yield return part; yield return () => { foreach (var thing in (House[])[Soup, Bathers.Paper, Lamp, Out, BathYard.Flame, BathYard.Eleventh]) while (thing.Ahead()) { } }; }
@@ -124,7 +124,7 @@ internal static class Yunomori
         return made;
     });
     private static readonly House Lamp = new("yunomori-lamp", (m, _, _) => { Dress.Lantern(m, default, .17f, Looks.Lit, .30f); }, 1), Out = new("yunomori-lamp-out", (m, _, _) => Dress.Lantern(m, default, .17f, Looks.Pane, .30f), 1);
-    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(700, new PuffStyle { Erosion = .55f, Translucency = .75f, Billows = 1.6f, Strokes = 1 });
     private static ParticleEmitter[]? _fire;
 
     public static void Draw(Canvas canvas, ProjectGame game)
