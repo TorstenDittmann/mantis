@@ -291,7 +291,7 @@ internal sealed class Dog(ProjectGame game)
     private void Wants(ref float want)
     {
         bool free = _visit == null && Lent == null && Rides == null && Treads == null && _eats == 0 && _sings == 0 && _shakes == 0 && game.Chapter == Chapter.Free && _amble.Act == null; if (!free) { _whim = 0; return; }
-        if (_whim > 0) { want = 0; int t = Whims(_does) - _whim--; if (_does == "sneeze" && t is 33 or 90) game.Cue("sniff", Feet + Scale(Ahead, .4f), 1.2f); if (_does == "dig" && t % 18 == 4) game.Cue("paws", Feet + Scale(Ahead, .4f), .5f); if (_does == "rolls" && t is 25 or 80 or 150) game.Cue("snow-gives", Feet, .4f); return; }
+        if (_whim > 0) { want = 0; int t = Whims(_does) - _whim--; if (_does == "sneeze" && t is 33 or 90) game.Cue("dog-sneeze", Feet + Scale(Ahead, .4f), 1); if (_does == "dig" && t % 18 == 4) game.Cue("paws", Feet + Scale(Ahead, .4f), .5f); if (_does == "rolls" && t == 25) game.Cue("dog-rolls", Feet, 1); return; }
         if (game.Tick == 100 && game.Fact("dog.shows") is { Length: > 1 } show) { _does = show; _whim = Whims(show); return; } // For pictures: at:-1361,-355,0@12@dog.shows=rolls
         if (_still > 1000 || ++_idle < 5400 || Ticks % 60 != 0 || Far(Feet, game.Hunter.Feet) > 9) return; float dice = Mantis.Core.SeededNoise.At(Ticks, 7, 0, 523); if (dice > (_amble.Smells && _still > 30 ? .6f : .05f)) return;
         bool snow = Skies.Air.Over(game, Feet).White > .6f, inside = Homes.Homestead.All.Any(home => Far(home.At, Feet) < MathF.Max(home.Room.X, home.Room.Z) + 1); if (inside) return;

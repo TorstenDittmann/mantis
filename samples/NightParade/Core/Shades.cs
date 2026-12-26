@@ -54,6 +54,8 @@ internal static class Shades
             var b = scene.Batches[i]; if (b.Instances.Length == 0) continue;
             bool house = b.StaticTransforms && (b.Id?.StartsWith("home-") == true || b.Id?.StartsWith("yunomori-") == true); bool stands = b.StaticTransforms; if (house && b.InstanceRevision == 0) scene.Batches[i] = b = b with { Instances = Same(b, out stands) };
             if (b.Layers == 1 && house && (b.ShadowCascades is > 0 and < 4 || !stands) && b.Mesh.IndexCount > 36_000) scene.Batches[i] = b = b with { Layers = Fine };
+            // Paths, straw, leaves and ditches lie on the ground, and their shadow would lie under them.
+            if (b.StaticTransforms && b.Id != null && (b.Passes & RenderPass.Shadow) != 0 && b.Instances.Length == 1 && b.Mesh.IndexCount > 1800 && b.Mesh.Skin == null && Lies(b.Mesh, b.Instances[0].Model)) { scene.Batches[i] = b with { Passes = b.Passes & ~RenderPass.Shadow }; continue; }
             // On what is carried, worn lacquer and gold lie on posts and boards that throw the same shadow.
             if (house && !stands && b.Mesh.IndexCount > 36_000) scene.Batches[i] = b = b with { ShadowCascades = b.ShadowCascades & 1 };
             if ((b.Passes & RenderPass.Shadow) == 0 || b.Bounds != null || stands || !house && b.ShadowCascades != Batch.AllCascades || b.Instances.Length is 0 or > Most) continue;
@@ -75,6 +77,20 @@ internal static class Shades
             int reach = 1; while (reach < count && all[reach].Near < last) reach++;
             if (reach < count) scene.Batches[i] = b with { ShadowCascades = b.ShadowCascades & (1 << reach) - 1 };
         }
+    }
+
+    private static readonly ConditionalWeakTable<Mesh, StrongBox<bool>> Low = [];
+    /// <summary>Whether nearly all of it lies on the ground, no higher than a hand is wide. It is found out once, beside the game. What lies deeper stands in a cellar, where lamps throw shadows.</summary>
+    private static bool Lies(Mesh mesh, Matrix4x4 at)
+    {
+        if (Low.TryGetValue(mesh, out var known)) return known.Value; var answer = new StrongBox<bool>(false); Low.Add(mesh, answer);
+        Backstage.Run(() =>
+        {
+            var points = mesh.Vertices; var corners = mesh.Indices; int all = corners.Length / 3, step = Math.Max(1, all / 700), tried = 0, low = 0; if (points.Length == 0) return;
+            for (int t = 0; t < all; t += step) { tried++; bool lies = true; for (int c = 0; c < 3 && lies; c++) { var p = Vector3.Transform(points[(int)corners[t * 3 + c]].Position, at); lies = p.Y - Ground.On(p).Y is > -.6f and < .09f; } if (lies) low++; }
+            answer.Value = low > .8f * tried;
+        });
+        return false;
     }
 
     private static StrongBox<float> Measure(Mesh mesh) { float far = 0; foreach (ref readonly var v in mesh.Vertices.AsSpan()) far = MathF.Max(far, v.Position.LengthSquared()); return new(MathF.Sqrt(far)); }

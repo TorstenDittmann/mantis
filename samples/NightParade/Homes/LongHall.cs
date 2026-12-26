@@ -211,7 +211,7 @@ internal static class LongHall
 
     /// <summary>All of it is written in the frame of the yard, but drawn from its own middle.</summary>
     private static readonly Matrix4x4 Centred = Matrix4x4.CreateTranslation(0, 0, -M);
-    public static readonly House Made = new("long-hall", (m, fine, inside) => { m.At = fine.At = inside.At = Centred; Body(m, fine); Roof(m, fine); Inside(inside); }, 13) { Plain = 17, Joined = 62 };
+    public static readonly House Made = new("long-hall", (m, fine, inside) => { Hounds.Few.Steps(m, fine, inside); m.At = fine.At = inside.At = Centred; Body(m, fine); Roof(m, fine); Inside(inside); }, 13) { Plain = 17, Joined = 62 };
     /// <summary>The paper of the outer bays with a lamp behind it.</summary>
     public static readonly House Panes = new("long-hall-panes", (m, _, _) => { _lit = m; m.At = Centred; var none = new Maker(); foreach (var (at, out_, way, bay) in Bays()) if (bay is 0 or 4) Pane(none, at + way * .19f + new Vector3(0, F + .02f, 0) - out_ * .04f, way * (Bay - .38f), 2.5f, -out_); _lit = null; }, 9);
     /// <summary>What lies on the ridge by day. Its cord is the one from the empty peg.</summary>

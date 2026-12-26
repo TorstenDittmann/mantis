@@ -282,8 +282,9 @@ public sealed class WebRoomTests
     [Fact]
     public async Task AnIdlePlayerTimesOutAndReturnsOnlyOnceItTicks()
     {
-        await using var table = new Table(policy: Policy with { FrameMs = 400 });
-        using var player = table.Join(0);
+        // A handshake that a busy machine cuts off is a timeout as well, and then the count would never be one.
+        await using var table = new Table(policy: Policy with { HandshakeMs = 60000, FrameMs = 400 });
+        using var player = table.Join(0, policy: Policy with { HandshakeMs = 60000 });
         await Until(() => player.Step(default), "join");
         await Until(() => table.Room.Stats.TimedOut == 1 && table.Room.Stats.Connected == 0, "time out");
         await Task.Delay(700);
@@ -299,8 +300,8 @@ public sealed class WebRoomTests
         // The room steps as fast as it can, so that a state is nearly always on its way.
         for (int i = 0; i < 40; i++)
         {
-            await using var table = new Table(policy: Policy with { FrameMs = 100 }, run: false);
-            using var player = table.Join(0);
+            await using var table = new Table(policy: Policy with { HandshakeMs = 60000, FrameMs = 100 }, run: false);
+            using var player = table.Join(0, policy: Policy with { HandshakeMs = 60000 });
             await Until(() => { table.Room.Step(); return player.Step(default); }, "join");
             await Task.Run(() => { while (table.Room.Stats.Disconnected == 0) table.Room.Step(); });
             await Until(() => table.Room.Stats.TimedOut == 1, "time out");
