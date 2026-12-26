@@ -42,9 +42,9 @@ internal static class Doors
     private static readonly ConditionalWeakTable<Now, Street> Games = [];
     private static readonly (int Number, string[] Who)[] Homes_ = [(22, ["genzo"]), (24, ["jinbei", "wife", "kichi"]), (14, ["gonta", "sada"]), (23, ["suma"]), (15, ["otama"]), (31, ["tadasuke", "chiyo"])];
     private static readonly int[][] Stops = [[22], [24, 14], [23, 15], [31]]; private static readonly int[] Guests = [5, 23, 6, 4, 12, 16];
-    private static (Vector3 At, Vector3 Out) Step(int number) => number == 31 ? (Ground.On(Town.Head + Scale(Town.Out(false), .35f)), Town.Out(false)) : Momiji.Doors.First(d => d.House == number) is var d ? (d.At, d.Out) : default;
+    internal static (Vector3 At, Vector3 Out) Step(int number) => number == 31 ? (Ground.On(Town.Head + Scale(Town.Out(false), .35f)), Town.Out(false)) : Momiji.Doors.First(d => d.House == number) is var d ? (d.At, d.Out) : default;
     /// <summary>Down the middle of the street, and round the old maple where it ends.</summary>
-    private static Vector3 On(float s, float side = 0) { float off = MathF.Abs(s - Maple.Value) / 8.5f, round = off < 1 ? Easing.Smooth(1 - off) : 0; return Wake.On(s, .35f + side + 3.7f * round); }
+    internal static Vector3 On(float s, float side = 0) { float off = MathF.Abs(s - Maple.Value) / 8.5f, round = off < 1 ? Easing.Smooth(1 - off) : 0; return Wake.On(s, .35f + side + 3.7f * round); }
     private static readonly Lazy<float> Maple = new(() => Dot(Island.Isle.Of("momiji").At - Wake.On(0, 0), Wake.Along));
 
     /// <summary>Whom one has helped. Nobody says it, and one sees it only by the bowl.</summary>
