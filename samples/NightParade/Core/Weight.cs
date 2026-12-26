@@ -35,7 +35,7 @@ internal static class Weight
             for (; i < to; i++)
             {
                 var b = scene.Batches[i]; long all = b.Mesh.IndexCount / 3L * b.Instances.Length;
-                if ((b.Passes & ~RenderPass.Shadow) != 0) { seen += all; if (Each && piece is ("homes" or "mikoshi")) Console.Error.WriteLine($"EACH {all} {b.Id}"); }
+                if ((b.Passes & ~RenderPass.Shadow) != 0) { seen += all; if (Each && piece is ("homes" or "mikoshi" or "beside people")) Console.Error.WriteLine($"EACH {all} {b.Id}"); }
                 if ((b.Passes & RenderPass.Shadow) != 0) cast += all * System.Numerics.BitOperations.PopCount((uint)(b.ShadowCascades & (1 << most) - 1));
             }
             if (draws > 0) Console.Error.WriteLine($"WEIGHT {piece} {seen} {cast} {draws}");

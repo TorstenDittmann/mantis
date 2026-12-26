@@ -32,6 +32,7 @@ internal static partial class All
         After,
         Umbrellas,
         Watch,
+        Wayside,
         WetWoman,
         Whale,
         Wreck,

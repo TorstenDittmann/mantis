@@ -20,7 +20,7 @@ internal static class LongYard
         foreach (int s in (int[])[-1, 1])
         {
             int rows = Math.Max(5, (int)(deep / .17f)); var out_ = new Vector3(0, 1, s);
-            m.Sheet(Bark, (u, v) => At(s, u * 2 - 1, v) + new Vector3(0, (m.Coarse ? .008f : .028f * (1 - (v * rows - Floor(v * rows)))) + .014f * Maker.Wave(u * half * 3 + seed, v * 4, 2720), 0), Math.Max(6, (int)(half * 5)), rows * 3, out_, (u, v) => new(u * half * 2, v * deep * 1.2f), (u, v) => { float old = .5f + .5f * Maker.Wave(u * half * .8f + seed, v * 3 + s, 2721); return new(Vector3.Lerp(new(.86f, .79f, .72f), new(.60f, .74f, .40f), old * old * .9f) * (.85f + .25f * Dice((int)(v * rows) + seed * 9)), .3f + .7f * old); });
+            m.Sheet(Bark, (u, v) => At(s, u * 2 - 1, v) + new Vector3(0, (m.Coarse ? .008f : .028f * (1 - (v * rows - Floor(v * rows)))) + .014f * Maker.Wave(u * half * 3 + seed, v * 4, 2720), 0), Math.Max(6, (int)(half * 5)), half > 10 ? rows * 2 : rows * 3, out_, (u, v) => new(u * half * 2, v * deep * 1.2f), (u, v) => { float old = .5f + .5f * Maker.Wave(u * half * .8f + seed, v * 3 + s, 2721); return new(Vector3.Lerp(new(.86f, .79f, .72f), new(.60f, .74f, .40f), old * old * .9f) * (.85f + .25f * Dice((int)(v * rows) + seed * 9)), .3f + .7f * old); });
             m.Sheet(Looks.Ends, (u, v) => At(s, u * 2 - 1, 0) + new Vector3(0, .03f - v * thick, -s * .05f * v * v), Math.Max(6, (int)(half * 5)), 3, new(0, 0, s), (u, v) => new(u * half * 2, v * thick), (_, v) => new(new Vector3(.68f, .56f, .46f) * (1 - .4f * v), 1));
             m.Sheet(Shade, (u, v) => At(s, u * 2 - 1, v) - new Vector3(0, thick - .02f, 0), 6, 4, -out_, (u, v) => new(u * half * 2, v * deep));
             foreach (int e in (int[])[-1, 1]) for (int i = 0; i < 4; i++) m.Timber(Wood, At(s, e, i / 4f) + new Vector3(e * .02f, -.07f, 0), At(s, e, (i + 1) / 4f) + new Vector3(e * .02f, -.07f, 0), thick + .05f, .05f, Vector3.UnitY, new(.95f, .87f, .79f), .001f);
@@ -73,7 +73,7 @@ internal static class LongYard
             float l = Vector2.Distance(a, b); var way = new Vector3((b - a).X / l, 0, (b - a).Y / l); var out_ = new Vector3(-way.Z, 0, way.X); if (out_.Z < -.5f || Abs(way.Z) > .5f && out_.X * a.X < 0) out_ = -out_; Vector3 P(float s, float y, float o) => new Vector3(a.X, y, a.Y) + way * s + out_ * o; int seed = run * 400 + 100; k = seed;
             // Three courses of field stones, clay with straw in it, and a small roof that keeps the rain off.
             if (only >= 0) { for (int row = 0; row < 2; row++) for (float s = .1f; s < l;) { float wide = .34f + .30f * Dice(++k); if ((int)(s / l * parts) == part) foreach (int o in (int[])[-1, 1]) m.Stone(Looks.Field, P(s + wide / 2, .10f + row * .24f, o * .20f), new(wide * 1.22f, .34f + .06f * Dice(k + 900), .32f), Atan2(-way.Z, way.X), .5f, Vector3.One * (.66f + .3f * Dice(k + 500)), 9); s += wide; } continue; }
-            foreach (int o in (int[])[-1, 1]) m.Sheet(Looks.Clay, (u, v) => P(u * l, .40f + v * 1.28f, o * (.215f - .035f * v) + o * .012f * Maker.Wave(u * l * .9f + seed, v * 2, 2730)), (int)(l * 1.6f), 6, out_ * o, (u, v) => new(u * l, v * 1.28f), (u, v) => { float wet = Math.Clamp(.55f - v + .35f * Maker.Wave(u * l * .7f, seed, 2731), 0, 1), run_ = Pow(Max(0, Maker.Wave(u * l * 2.1f, 3 + seed, 2732)), 2) * v; return new(Vector3.Lerp(new(1.12f, 1.04f, .92f), new(.66f, .66f, .52f), Math.Clamp(wet + run_, 0, 1)), 1); });
+            foreach (int o in (int[])[-1, 1]) m.Sheet(Looks.Clay, (u, v) => P(u * l, .40f + v * 1.28f, o * (.215f - .035f * v) + o * .012f * Maker.Wave(u * l * .9f + seed, v * 2, 2730)), (int)(l * 1.6f), 4, out_ * o, (u, v) => new(u * l, v * 1.28f), (u, v) => { float wet = Math.Clamp(.55f - v + .35f * Maker.Wave(u * l * .7f, seed, 2731), 0, 1), run_ = Pow(Max(0, Maker.Wave(u * l * 2.1f, 3 + seed, 2732)), 2) * v; return new(Vector3.Lerp(new(1.12f, 1.04f, .92f), new(.66f, .66f, .52f), Math.Clamp(wet + run_, 0, 1)), 1); });
             for (float s = 1.4f; s < l - .5f; s += 3.1f) foreach (int o in (int[])[-1, 1]) m.Timber(Wood, P(s, .42f, o * .20f), P(s, 1.72f, o * .175f), .13f, .05f, way, new(.9f, .82f, .74f), .003f);
             var middle = P(l / 2, 0, 0); float turn = Atan2(-way.Z, way.X); Put(m, middle, turn, q => Small(q, l / 2 + .12f, .52f, 1.70f, .30f, seed / 100, .08f));
         }
@@ -121,7 +121,7 @@ internal static class LongYard
             return new(new Vector3(1, .97f, .92f) * (.90f - .30f * low + .12f * old) * float.Lerp(.55f, 1, edge) * (1 - .16f * feet), 1);
         });
         // Flat stones from the gate to the last mat.
-        for (int i = 0; i < 22; i++) { float z = 21.2f - i * .86f; m.Slab(Looks.Granite, new(.16f * (Dice(i + 2500) - .5f), .012f, z), new(1.25f + .25f * Dice(i + 2520), .13f, .74f), .08f * (Dice(i + 2540) - .5f), Vector3.One * (.70f + .2f * Dice(i + 2560)), 5, null, 22); }
+        for (int i = 0; i < 22; i++) { float z = 21.2f - i * .86f; m.Slab(Looks.Granite, new(.16f * (Dice(i + 2500) - .5f), .012f, z), new(1.25f + .25f * Dice(i + 2520), .13f, .74f), .08f * (Dice(i + 2540) - .5f), Vector3.One * (.70f + .2f * Dice(i + 2560)), 5, null, 16); }
         for (int i = 0; i < 10; i++) { int me = i; float turn = .05f * (Dice(i + 2580) - .5f); Put(m, Mats[i] + new Vector3(0, .028f, 0), turn, q => { q.Sheet(Looks.Tatami, (u, v) => new((u - .5f) * .74f, .020f - .010f * Exp(-(Pow((u - .5f) * 4, 2) + Pow((v - .55f) * 4, 2))) * (me == 9 ? .1f : 1), (v - .5f) * .74f), 10, 10, Vector3.UnitY, (u, v) => new(u * .74f, v * .74f), (u, v) => new((me == 9 ? new Vector3(1.05f, 1, .80f) : new(.80f, .70f, .54f)) * (1 - (me == 9 ? 0 : .25f) * Exp(-(Pow((u - .5f) * 4, 2) + Pow((v - .55f) * 4, 2)))), 1)); foreach (int s in (int[])[-1, 1]) { q.Box(Looks.Border, new(.05f, .024f, .76f), new Vector3(s * .36f, .010f, 0)); q.Timber(Looks.Mat, new(-.37f, .009f, s * .375f), new(.37f, .009f, s * .375f), .012f, .022f, Vector3.UnitZ, null, .0005f); } }); }
         for (int i = 0; i < 170; i++) { float x = (Dice(i + 19000) * 2 - 1) * 18, z = float.Lerp(20.5f, -10, Pow(Dice(i + 19300), .8f)); Ruin.Leaf(fine, new(x, .05f, z), Dice(i + 19600) * Tau, .055f + .025f * Dice(i + 19900), i + 20200); }
         Poles(m);
@@ -148,7 +148,7 @@ internal static class LongYard
     /// <summary>One habit on the pole: both sleeves are threaded on it, as one dries them. It hangs from its own shoulders, so that it can lean with the wind.</summary>
     public static readonly House Dries = new("long-habit", (m, _, _) =>
     {
-        foreach (int back in (int[])[0, 1]) m.Sheet(Habit, (u, v) => { float x = (u - .5f), w = v < .30f ? .64f : float.Lerp(.27f, .33f, (v - .3f) / .7f); float fold = .035f * Sin(u * 19 + back * 2) * v + .02f * Sin(u * 41 + v * 5) * v; return new(x * 2 * w * (v < .30f ? 1 : 1), .025f - v * (Abs(x) * 2 * w > .30f && v < .32f ? 1.25f : 1.28f), (back == 0 ? .035f : -.035f) * (.4f + Sin(v * PI) * 1.4f) + fold); }, 30, 22, new(0, 0, back == 0 ? 1 : -1), (u, v) => new(u * 1.3f, v * 1.3f), (u, v) => new(Vector3.One * ((.82f + .3f * v) * (back == 0 ? 1 : .9f)), 1));
+        foreach (int back in (int[])[0, 1]) m.Sheet(Habit, (u, v) => { float x = (u - .5f), w = v < .30f ? .64f : float.Lerp(.27f, .33f, (v - .3f) / .7f); float fold = .035f * Sin(u * 19 + back * 2) * v + .02f * Sin(u * 41 + v * 5) * v; return new(x * 2 * w * (v < .30f ? 1 : 1), .025f - v * (Abs(x) * 2 * w > .30f && v < .32f ? 1.25f : 1.28f), (back == 0 ? .035f : -.035f) * (.4f + Sin(v * PI) * 1.4f) + fold); }, 22, 9, new(0, 0, back == 0 ? 1 : -1), (u, v) => new(u * 1.3f, v * 1.3f), (u, v) => new(Vector3.One * ((.82f + .3f * v) * (back == 0 ? 1 : .9f)), 1));
         // A patch, sewn on by somebody who had time.
         m.Sheet(Habit, (u, v) => new(.06f + u * .15f, -.72f - v * .17f, .098f + .012f * Sin(u * 5)), 5, 5, Vector3.UnitZ, (u, v) => new(u * .2f + 3, v * .2f), (_, _) => new(1.5f, 1.35f, 1.1f, 1));
     }, 1);
@@ -157,7 +157,7 @@ internal static class LongYard
     public static readonly House Fan = new("long-fan", (m, _, _) =>
     {
         const float r0 = .085f, r1 = .275f, span = 1.12f; Vector3 At(float a, float r, float up) => new(Sin(a) * r, r * .16f + up, Cos(a) * r);
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Sheet, (u, v) => { float a = (u * 2 - 1) * span, r = float.Lerp(r0, r1, v); return At(a, r, .0075f * (Abs(u * 13 % 1 - .5f) * 2 - .5f) * (.4f + .6f * v) + s * .0006f); }, 52, 4, Vector3.UnitY * s, (u, v) => new(u * .6f, v * .2f), (u, v) => new(new Vector3(1.0f, .94f, .82f) * (.90f + .14f * (1 - v)) * (v > .9f ? .86f : 1), 1));
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Sheet, (u, v) => { float a = (u * 2 - 1) * span, r = float.Lerp(r0, r1, v); return At(a, r, .0075f * (Abs(u * 13 % 1 - .5f) * 2 - .5f) * (.4f + .6f * v) + s * .0006f); }, 26, 2, Vector3.UnitY * s, (u, v) => new(u * .6f, v * .2f), (u, v) => new(new Vector3(1.0f, .94f, .82f) * (.90f + .14f * (1 - v)) * (v > .9f ? .86f : 1), 1));
         for (int i = 0; i <= 13; i++) { float a = (i / 13f * 2 - 1) * span; bool guard = i is 0 or 13; m.Timber(Looks.Cane, At(a, -.018f, 0), At(a, guard ? r1 : r0 + .03f, guard ? .002f : -.003f), guard ? .012f : .007f, .003f, Vector3.Cross(Vector3.UnitY, At(a, 1, 0)), new(1.5f, 1.25f, 1), 0); }
         // One long stroke of the brush across it: wind.
         m.Sheet(Looks.Brush, (u, v) => { float a = float.Lerp(-.78f, .70f, v), r = .185f + .035f * Sin(v * 5.2f) + (u - .5f) * .030f * (1 - Pow(v * 2 - 1, 4) * .7f); return At(a, r, .0082f); }, 2, 26, Vector3.UnitY, (u, v) => new(u * .02f, v * .4f)); m.Turned(Looks.Cane, new(0, -.008f, 0), [new(.007f, 0), new(.007f, .016f), new(0, .018f)], null, 8);
@@ -168,7 +168,7 @@ internal static class LongYard
     public static readonly House Great = new("long-tall-fan", (m, _, _) =>
     {
         const float r0 = .30f, r1 = 1.12f, span = .92f; Vector3 At(float a, float r, float off) => new(off, Sin(a) * r + .10f, Cos(a) * r);
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Sheet, (u, v) => At((u * 2 - 1) * span, float.Lerp(r0, r1, v), .020f * (Abs(u * 11 % 1 - .5f) * 2 - .5f) * (.4f + .6f * v) + s * .001f), 44, 6, new(s, 0, 0), (u, v) => new(u * 1.8f, v * .8f), (u, v) => new((v > .90f || Abs(u - .5f) > .485f ? new Vector3(.055f, .040f, .035f) : new Vector3(1.12f, 1.05f, .92f)) * (1 - .10f * Dice((int)(u * 11) + 23000)), 1));
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Sheet, (u, v) => At((u * 2 - 1) * span, float.Lerp(r0, r1, v), .020f * (Abs(u * 11 % 1 - .5f) * 2 - .5f) * (.4f + .6f * v) + s * .001f), 22, 5, new(s, 0, 0), (u, v) => new(u * 1.8f, v * .8f), (u, v) => new((v > .90f || Abs(u - .5f) > .485f ? new Vector3(.055f, .040f, .035f) : new Vector3(1.12f, 1.05f, .92f)) * (1 - .10f * Dice((int)(u * 11) + 23000)), 1));
         for (int i = 0; i <= 11; i++) { float a = (i / 11f * 2 - 1) * span; bool guard = i is 0 or 11; foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Cane, At(a, -.06f, s * .016f), At(a, guard ? r1 + .03f : r1 * .97f, s * .016f), guard ? .040f : .018f, .010f, Vector3.Cross(Vector3.UnitX, At(a, 1, 0)), new(1.2f, 1, .8f), .0004f); }
         m.Tube(Looks.Black, [.. Enumerable.Range(0, 25).Select(i => At((i / 12f - 1) * span, r1 + .012f, 0))], _ => .020f, null, 7, null, 0, true);
         // A long handle on the other side, for hands, and a ring of iron on the pole.
@@ -188,6 +188,7 @@ internal static class LongYard
 
     private static void Cook(Maker m, Maker fine)
     {
+        m.Spare = fine.Spare = true;
         var tone = new Vector3(1, .92f, .84f);
         // Clay over stones, posts at every ken, one bay without a wall: there the stove is, and the smoke comes out as well.
         for (int side = 0; side < 4; side++)
@@ -237,7 +238,7 @@ internal static class LongYard
     public static readonly House Lefts = new("long-left", (m, _, _) => { m.At = Matrix4x4.CreateTranslation(-LeftAt); Left(m); }, 6.5f) { Plain = 12 };
     public static readonly Vector3 CornerAt = new(19.6f, 0, 2.4f);
     public static readonly House Worn = new("long-worn", (m, fine, _) => { m.At = fine.At = Matrix4x4.CreateTranslation(-CornerAt); Corner(m, fine); }, 2.5f) { Plain = 9 };
-    public static readonly House Heap = new("long-heap", (m, fine, _) => { m.At = fine.At = Matrix4x4.CreateTranslation(-SweptAt); Drift(m, fine); }, 9) { Throws = false };
+    public static readonly House Heap = new("long-heap", (m, fine, _) => { m.At = fine.At = Matrix4x4.CreateTranslation(-SweptAt); Drift(m, fine); }, 9) { Throws = false, Plain = 9 };
     public static readonly House Ground = new("long-yard", (m, fine, _) => Yard(m, fine), 24) { Throws = false };
 
     public static void Solids(Homestead home, Homestead kitchen, Plan plan)
