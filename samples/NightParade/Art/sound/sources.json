@@ -1521,6 +1521,12 @@
     "license": "CC0-1.0",
     "sha256": "325ce07dc3b3fd5cc695ac6336e0c3c1829fa26328957692eb13d64f0182640b"
   },
+  "386796": {
+    "title": "flag flap 3.",
+    "by": "RichieMcMullen",
+    "license": "CC0-1.0",
+    "sha256": "819548e97ad3a2b0f40be91d1dbf38d6293a158b94c398023ae2449623f6f1f9"
+  },
   "389304": {
     "title": "woodpecker1a.",
     "by": "AlanCat",
@@ -1835,6 +1841,12 @@
     "split": "train",
     "row": 165624
   },
+  "437092": {
+    "title": "G52-20-Milk Wagon.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "a64d88d67f2e8b5b6843360516adad44b1009f87ee08d46abfb775d33673033a"
+  },
   "437099": {
     "title": "G38-08-Horses Snorting.",
     "by": "craigsmith",
@@ -2104,6 +2116,12 @@
     "sha256": "1ef03aab4b0a8334a9c43fcfe816148f865ab5896c13bef4dcd1529a26b0c47e",
     "split": "train",
     "row": 24655
+  },
+  "480026": {
+    "title": "R21-58-Wagon Rolls on hard Ground.",
+    "by": "craigsmith",
+    "license": "CC0-1.0",
+    "sha256": "473c34bf30875fba6c6d233ecd314559911cf16d35484b5099db6c1ef7eb142a"
   },
   "481105": {
     "title": "R27-18-Axe Hits Wood Door.",

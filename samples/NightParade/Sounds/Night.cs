@@ -76,6 +76,8 @@ internal sealed class Night
         if (w.Fire) At("camp", Ground.On(Valley.Den, .5f), .9f, 2, 26);
         if (w.Ape.Mood == Mood.Rest) At("asleep", w.Ape.Head, 1, 3, 30);
         if (Pass.Watch.Blaze(w) is { } blaze && Far(w.Hunter.Feet, blaze) < 110) At("bed_bonfire", blaze, .95f, 3.5f, 95);
+        // The burning wheel on the pass road. It is one sound from the first bend to one's feet, and it runs faster and higher as the wheel does.
+        if (Blade.Nights.Of(w).Wheel is { Stands: true } wheel && wheel.Speed > .3f && Takes.Named("bed_firewheel") is { } rolls) loops.Add("bed_firewheel", new(rolls, wheel.Pose.Hub, Math.Clamp(.25f + wheel.Speed / 11, 0, 1) * world, 11, 280, AudioGroup.Ambience, Math.Clamp(wheel.Speed / 9.5f, .4f, 1.5f)) { DistanceLowPass = 1800, Occlusion = .5f * rooms.Shelter });
         // Its flame is quieter when it burns low. One hears how much it still has.
         if (Yokai.Teahouse.Living(w) is { Mood: not (Yokai.SpiritMood.Out or Yokai.SpiritMood.Gone or Yokai.SpiritMood.Fallen) } spirit) At("bed_flame", spirit.Heart, .15f + .8f * spirit.Glow, 1.8f, 30);
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
