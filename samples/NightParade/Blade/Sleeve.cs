@@ -132,7 +132,7 @@ internal sealed class Sleeve
         var p = _at[i]; float best = float.MaxValue, thick = 0, share = 0; Vector3 on = default; int bone = 0;
         for (int b = 0; b < 2; b++)
         {
-            var d = _arm[b + 1] - _arm[b]; float t = Math.Clamp(Vector3.Dot(p - _arm[b], d) / d.LengthSquared(), 0, 1); var at = _arm[b] + d * t; float r = b == 0 ? .066f - .008f * t : .063f - .018f * t, far = Vector3.Distance(p, at) - r; if (far < best) (best, thick, on, share, bone) = (far, r, at, t, b);
+            var d = _arm[b + 1] - _arm[b]; float t = Math.Clamp(Vector3.Dot(p - _arm[b], d) / d.LengthSquared(), 0, 1); var at = _arm[b] + d * t; float r = b == 0 ? .066f - .004f * t : .067f - .020f * t, far = Vector3.Distance(p, at) - r; if (far < best) (best, thick, on, share, bone) = (far, r, at, t, b);
         }
         if (best >= 0) return; var out_ = p - on; float l = out_.Length(); if (l < 1e-5f) return; out_ /= l; _at[i] = on + out_ * thick; if (!last) return;
         var arm = Vector3.Lerp(move[bone], move[bone + 1], share); var slid = _at[i] - _was[i] - arm; slid -= out_ * Vector3.Dot(slid, out_); _was[i] += slid * .30f;

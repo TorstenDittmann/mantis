@@ -2,7 +2,7 @@
 //+ snow.glsl
 // The land beyond the close one.
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 p = i.position, n = normalize(i.normal); distant(s, i.color.rgb, p, n, 1., SIDES(rock, p, n, 19.), texture(rock, p.xz / 83.).rgb);
+    vec3 p = i.position, n = normalize(i.normal); distant(s, i.color.rgb, p, n, 1.);
     // Snow far away under the moon is as bright as a wall under a lamp, and draws the eye from the village. At night it gives half its light back.
     float snow = smoothstep(.30, .50, min(i.color.r, i.color.b)); s.baseColor *= 1. - .5 * snow * night.x;
     s.alpha = 1.;

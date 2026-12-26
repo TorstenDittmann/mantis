@@ -5,7 +5,7 @@ using static Noise;
 /// <summary>The skin of the island: bark, what lies on the ground, moss and river stone.</summary>
 static class ForestWorks
 {
-    public static readonly Recipe[] All = [new("cedarbark", "forest.cs", .9f, 1.8f, 2048, Bark), new("litter", "forest.cs", 1.6f, 1.6f, 2048, Litter), new("moss", "forest.cs", .8f, .8f, 2048, Moss), new("shingle", "forest.cs", 1.8f, 1.8f, 2048, Shingle), new("riverstone", "forest.cs", 1.5f, 1.5f, 2048, Stone)];
+    public static readonly Recipe[] All = [new("cedarbark", "forest.cs", .9f, 1.8f, 2048, Bark), new("litter", "forest.cs", 1.6f, 1.6f, 2048, Litter), new("moss", "forest.cs", .8f, .8f, 2048, Moss), new("shingle", "forest.cs", 1.8f, 1.8f, 2048, Shingle)];
 
     /// <summary>
     /// Bark of an old cedar. It grows in long fibres that tear into strips. Each strip hangs on one side and has come loose on the other, so it lies like a shingle on its neighbor. The trunk runs along V.
@@ -109,20 +109,6 @@ static class ForestWorks
             float t = hue.V[at]; Vector3 c; if (t < 0) { c = earth * (.8f + .5f * grain.V[at]); m.Rough.V[at] = .9f; }
             else { c = tones[(int)(t * 5.99f)] * (.72f + .6f * kind.V[at]); c *= 1 + .30f * grain.V[at]; if (kind.V[at] > .72f) c = Vector3.Lerp(c, Matter.Hex(0xa8a399), .55f * Smooth(.80f, .95f, vein.V[at])); m.Rough.V[at] = .55f + .15f * grain.V[at]; }
             m.Color[at] = Vector3.Max(c * (1 - .78f * deep.V[at]), new(.004f));
-        });
-    }
-
-    /// <summary>Boulders of the valley: a hard grey stone with crystals, worn round, split along a few old joints, with lichen on it.</summary>
-    private static void Stone(Matter m)
-    {
-        var mass = m.Grow((u, v) => .62f * Fbm(u, v, 3, 5, 1, .52f) + .38f * Facets(u, v, 6, 6, 9, .9f)); var joint = m.Grow((u, v) => { float a = u + .03f * Wave(u, v, 5, 5, 20) + .008f * Wave(u, v, 21, 21, 21), b = v + .03f * Wave(u, v, 5, 5, 22) + .008f * Wave(u, v, 21, 21, 23); var (_, _, border, id, _) = Cells(a, b, 3, 4, 24, .9f); return (1 - Smooth(0, .010f + .006f * Wave(u, v, 40, 40, 26), border)) * Smooth(.35f, .6f, Of(id, 2)) * Smooth(-.05f, .35f, Wave(u, v, 7, 7, 25)); });
-        var crystal = m.Grow((u, v) => { var (_, _, _, id, _) = Cells(u, v, 420, 420, 30); return Of(id, 1); }); var pit = m.Grow((u, v) => Smooth(.35f, .75f, Fbm(u, v, 46, 3, 33, .6f))); var spot = m.Grow((u, v) => { var (near, _, _, id, _) = Cells(u + .022f * Fbm(u, v, 34, 4, 41, .65f), v + .022f * Fbm(u, v, 34, 4, 42, .65f), 17, 17, 40); return Of(id, 1) < .30f ? (1 - Smooth(.10f + .22f * Of(id, 2), .16f + .26f * Of(id, 2), near)) * (.45f + .55f * Smooth(-.3f, .3f, Wave(u, v, 130, 130, 43))) : 0; });
-        m.Each((u, v, at) => m.Height.V[at] = .020f * mass.V[at] - .010f * joint.V[at] - .0016f * pit.V[at] + .0005f * crystal.V[at] + .0005f * spot.V[at]); var deep = m.Hollow(.03f); var crest = m.Crest(.02f);
-        Vector3 grey = Matter.Hex(0x65676a), dark = Matter.Hex(0x35373a), white = Matter.Hex(0x9d9b95), lichen = Matter.Hex(0x98a08a), brown = Matter.Hex(0x5a4c3c);
-        m.Each((u, v, at) =>
-        {
-            float k = crystal.V[at]; var c = Vector3.Lerp(grey, k > .72f ? white : dark, k > .72f ? .28f : k < .3f ? .30f : .08f); c = Vector3.Lerp(c, brown, .35f * Smooth(.05f, .5f, Fbm(u, v, 4, 4, 50))); c *= .85f + .35f * mass.V[at] + .3f * crest.V[at]; c = Vector3.Lerp(c, lichen * (.75f + .4f * k), .42f * spot.V[at]); c *= 1 - .75f * Math.Clamp(deep.V[at] + .6f * joint.V[at] + .3f * pit.V[at], 0, 1);
-            m.Color[at] = Vector3.Max(c, new(.004f)); m.Rough.V[at] = Math.Clamp(.78f - .12f * (k > .72f ? 1 : 0) + .15f * spot.V[at], .4f, 1);
         });
     }
 }
