@@ -68,7 +68,7 @@ internal static class After
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
+    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
         "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",
