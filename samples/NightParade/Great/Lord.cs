@@ -203,7 +203,7 @@ internal sealed class Lord : Foe
         // The hall is dark, and he is black. What little light the ice has lies round him, and every stroke that hangs has some of its own.
         // The fires he has always blown out are allowed to shine on him now.
         if (_thaw > 0 && Mood is Order.Kneels or Order.Remembers or Order.Falls) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(Feet + Ahead * 1.7f + Vector3.Cross(Ahead, Vector3.UnitY) * 1.3f + new Vector3(0, 1.7f, 0), new Vector3(1, .56f, .24f) * (1.25f + .10f * MathF.Sin(canvas.Time * 7.3f) * MathF.Sin(canvas.Time * 3.1f)) * _thaw, 5.5f, false) with { Falloff = 1.2f, Scatter = 0 });
-        Abbot.Moon(canvas, canvas.Between(_from, Feet), Mood == Order.Sits ? 1.2f : Mood == Order.Rises ? 3.6f : Mood is Order.Kneels or Order.Falls or Order.Remembers ? 3.4f : 2.7f - .7f * Math.Min(1, Strokes.Count));
+        Abbot.Moon(canvas, canvas.Between(_from, Feet), Mood == Order.Sits ? 1.2f : Mood == Order.Rises ? 3.6f : Mood is Order.Kneels or Order.Falls or Order.Remembers ? 3.4f : 2.7f - .7f * Math.Min(1, Strokes.Count), true);
         float near = Hostile && Beat < Warns ? Easing.Smooth(1 - (Beat - canvas.Blend) / Warns) : 0; foreach (var s in Strokes) { s.Draw(canvas, near); float glow = s.Gone >= 0 ? 5 * MathF.Exp(-s.Gone * .22f) : (.45f + 1.3f * near) * Math.Clamp(s.Age / 9f, 0, 1) * (1 - s.Melts / (float)IceStroke.Lost); if (glow > .03f) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(s.Middle + s.N * (Dot(s.N, canvas.Eye - s.Middle) > 0 ? .9f : -.9f) + new Vector3(0, .5f, 0), new Vector3(.38f, .68f, 1) * glow * .5f, 7, false) with { Scatter = .12f }); } if (Broke is { } b && Age - b.Tick < 220) IceStroke.Burst(canvas, b.At, Ahead, Age - b.Tick - 1 + canvas.Blend, b.Seed);
     }
 }

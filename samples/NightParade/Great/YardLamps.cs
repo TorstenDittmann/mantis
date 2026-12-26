@@ -41,7 +41,9 @@ internal static class YardLamps
         // When somebody fights on the roof, one after another puts a light beside himself. From up there it is a row of nine.
         bool ridge = w.Fact("wind.fight") == "ridge"; float since = int.TryParse(w.Fact("wind.lights"), out int lit) ? (w.Tick - lit + canvas.Blend) / 60 : 99;
         // A little moon on the tops of the walls and on the ridges, so that one sees the way round.
-        if (ridge) foreach (var (x, y, z, r) in Moons) canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(x, y, z), new Vector3(.46f, .64f, .95f) * (y > 5 ? 2.2f : 3.4f), r, false) with { Scatter = 0, Falloff = 1 });
+        if (ridge || w.Running is Lesson) foreach (var (x, y, z, r) in Moons) canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(x, y, z), new Vector3(.46f, .64f, .95f) * (y > 5 ? 2.2f : 3.4f), r, false) with { Scatter = 0, Falloff = 1 });
+        // And on the sand while he argues down there: three pale pools, so that one sees where one steps.
+        if (!ridge && w.Running is Lesson) for (int k = -1; k < 2; k++) canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(k * 9, 6.5f, 10 + 5 * Abs(k)), new Vector3(.42f, .60f, .98f) * 3.6f, 14, false) with { Scatter = 0, Falloff = 1, Specular = .1f });
         if (ridge) for (int k = 0; k < 9; k++)
         {
             float burns = Mantis.Core.Easing.Smooth((since - .5f - .42f * k) / .5f); int fan = LongWind.Turns(k); var by = (fan < 0 ? LongYard.Mats[k] + new Vector3(.56f, 0, .10f) : LongWind.Stands(k) + new Vector3(fan == 1 ? .05f : -.05f, 0, .62f)) with { Y = 0 };
