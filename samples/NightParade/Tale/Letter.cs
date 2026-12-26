@@ -6,26 +6,29 @@ using static MantisProject.Exact;
 namespace MantisProject.Tale;
 
 /// <summary>
-/// Whoever could go up to the hut and does not hears of it once more. In the second evening the runner comes after them, on whatever road they are, though he otherwise stops at four. He has a letter without a name in it, and nobody says who has written it.
-/// He only stops when he has got rid of it. It obliges nobody to anything. Facts: "letter" is "waits" from the first evening on, "runs" from the next one, "has" when one has taken it, and "none" when one has been up there without it.
+/// Whoever could go up to the hut and does not hears of it once more. A little later the runner comes after them, on whatever road they are, even after four, when he otherwise stops. He has a letter without a name in it, and nobody says who has written it.
+/// He only stops when he has got rid of it. It obliges nobody to anything. Facts: "letter" is "waits" for three minutes in which nothing else happens, then "runs", "has" when one has taken it, and "none" when one has been up there without it.
 /// </summary>
 internal static class Letter
 {
-    private sealed class Now { public Travellers.Walker? He; public bool Calls, Speaks, Leaves; public int Stood; public long Tried; }
+    private sealed class Now { public Travellers.Walker? He; public bool Calls, Speaks, Leaves; public int Stood, Rests; public long Tried; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     internal static Travellers.Walker? Runner(ProjectGame w) => Games.TryGetValue(w, out var n) ? n.He : null;
 
-    internal const string Shouts = "“Letter!” somebody calls behind you.", Late = "“It is long past four,” says Matahachi. “So it has to be important.”", Goes = "“I only carry them,” says Matahachi.";
+    internal const string Shouts = "“Letter!” somebody calls behind you.", Late = "“It is long past four,” says Matahachi. “So it has to be important.”", Early = "“They told me to wait until you come by,” says Matahachi. “Then they told me not to wait.”", Goes = "“I only carry them,” says Matahachi.";
     private const string Reads = "No name on it. Inside is one sign, drawn with a brush, and it lacks the last stroke.";
+
+    /// <summary>As long as he is after the hunter he is on no other road.</summary>
+    internal static bool Busy(ProjectGame w) => w.Fact("letter") == "runs" || Runner(w) != null;
 
     internal static void Tick(ProjectGame w)
     {
-        string state = w.Fact("letter"); var h = w.Hunter;
+        Eve.Reminds(w); string state = w.Fact("letter"); var h = w.Hunter;
         if (state is not ("has" or "none"))
         {
             if (!Eve.Called(w)) return; if (Far(h.Feet, Isle.Of("hermit").At) < 45) { w.Facts["letter"] = "none"; Forget(w); return; }
-            if (state == "" && w.Hour is > 17 and < 23) w.Facts["letter"] = "waits"; if (state == "waits" && w.Hour is > 5 and < 12) w.Facts["letter"] = "runs";
+            if (state == "") w.Facts["letter"] = "waits"; if (state == "waits" && w.Running == null && w.Rival == null && ++Games.GetValue(w, _ => new()).Rests > 60 * 180 && Far(Travellers.Of(w, "matahachi").Feet, h.Feet) > 90) w.Facts["letter"] = "runs";
         }
         var n = Games.GetValue(w, _ => new()); if (n.He is not { } he) { if (state == "runs" && w.Tick % 40 == 0) Begins(w, n); return; }
         he.Was = he.Feet; float far = Far(he.Feet, h.Feet); var to = Flat(h.Feet - he.Feet); if (w.VoiceTicks <= 0 || w.Voice != he.Text) he.Text = "";
@@ -34,16 +37,16 @@ internal static class Letter
             // Back the way that he has come, and soon nobody sees him any more.
             if (n.Stood-- > 0) { he.Pace = 0; return; } he.Looks = false; Runs(he, Road(he.Feet) is { } back ? back.On(back.S + (he.Back ? -6 : 6)) : he.Feet - Scale(Unit(to), 6), 4.4f); if (far > 80 || far > 34 && Dot(h.Ahead, Unit(Scale(to, -1))) < .2f || ++n.Tried > 60 * 60) Forget(w); return;
         }
-        if (w.Running != null || w.Chapter != Chapter.Free || far > 130 || w.Hour is > 23.5f or < 16) { if (far > 26) { Forget(w); return; } }
+        if (w.Running != null || w.Chapter != Chapter.Free || far > 130) { if (far > 26) { Forget(w); return; } }
         if (!n.Calls && far < 24 && w.VoiceTicks <= 0) { n.Calls = true; Says(w, he, Shouts); }
         if (far > 2.1f && !(he.Pace == 0 && far < 3.4f)) { var goal = h.Feet; if (far > 14 && Road(he.Feet) is { } own && Road(h.Feet) is { } theirs && own.Bed == theirs.Bed) goal = own.On(own.S + Math.Sign(theirs.S - own.S) * MathF.Min(6, MathF.Abs(theirs.S - own.S))); Runs(he, goal, far > 9 ? 6.4f : 4.4f); return; }
-        he.Pace = 0; he.Looks = true; if (Length(to) > .1f) he.Ahead = Turn(he.Ahead, Unit(to), .12f); if (!n.Speaks && w.VoiceTicks <= 0) { n.Speaks = true; Says(w, he, Late); }
+        he.Pace = 0; he.Looks = true; if (Length(to) > .1f) he.Ahead = Turn(he.Ahead, Unit(to), .12f); if (!n.Speaks && w.VoiceTicks <= 0) { n.Speaks = true; Says(w, he, w.Hour is > 16 or < 6 ? Late : Early); }
     }
 
     /// <summary>He comes from behind, on the same road, and from further away than one can see him begin.</summary>
     private static void Begins(ProjectGame w, Now n)
     {
-        var h = w.Hunter; if (w.Hour is < 17 or > 22 || w.Running != null || w.Rival != null || w.Chapter != Chapter.Free || h.Seated || w.VoiceTicks > 0 || Road(h.Feet) is not { } road || road.Off > 6) return;
+        var h = w.Hunter; if (w.Running != null || w.Rival != null || w.Chapter != Chapter.Free || h.Seated || w.VoiceTicks > 0 || Road(h.Feet) is not { } road || road.Off > 6) return;
         foreach (float s in (float[])[road.S - 62, road.S + 62])
         {
             if (s < 0 || s > road.Long) continue; var at = Ground.On(road.On(s)); var way = Unit(Flat(at - h.Feet)); if (Dot(way, h.Ahead) > -.2f) continue;

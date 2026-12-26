@@ -78,7 +78,7 @@ internal sealed class Mien
     /// <summary>What somebody says who knows better. The eyes leave you just before it and come back when it is over, and the hands find something to do.</summary>
     private static readonly string[] Lies =
     [
-        "It is an honour", "I would not have run", "It is quiet now", "Dead, it said on the paper", "Stupid dreams", "I slept", "It is mostly rice", "A dry summer", "I count the bags", "It is polite", "I heard nothing at all"
+        "It is an honour", "I would not have run", "It is quiet now", "Dead, it said on the paper", "Stupid dreams", "I slept", "It is mostly rice", "A dry summer", "I count the bags", "It is polite", "I heard nothing at all", "“A rat,”", "In the loft"
     ];
     /// <summary>One sentence of a line: when it begins and ends, and whether it is true.</summary>
     private readonly record struct Piece(float From, float To, bool Lie);

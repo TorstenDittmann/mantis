@@ -34,7 +34,7 @@ internal static class Show
         Folk.Likeness.Shows(); Folk.Travellers.Shows();
         Yokai.KappaShow.Add(); Yokai.LanternShow.Add(); Yokai.Geta.Add(); Tale.ParadePicture.Shows(); Yokai.LongNeckShow.Add(); Yokai.MikoshiPicture.Add(); Yokai.Drowned.Shows(); Pass.Frost.Shows(); Coast.Lend.Shows();
         Homes.Matter.Shown();
-        DogShape.Shows();
+        DogShape.Shows(); Yokai.TanukiSight.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
         Great.ApeShow.Show(); Great.SatoriLook.Show(); Blade.RankShape.Shows(); Hounds.MacaqueLook.Show();
     }
