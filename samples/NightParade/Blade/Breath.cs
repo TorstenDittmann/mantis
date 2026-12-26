@@ -120,8 +120,8 @@ internal sealed partial class Hunter
     private void Settles(Vector3 to, bool down, float level)
     {
         // At the top of the water one lies like a piece of wood, until one wants down.
-        if (to.Y > level - .06f && !down) { _pace.Y = Mix(_pace.Y, Math.Clamp((level + Float - to.Y) * .09f, -.02f, .03f), .25f); to.Y = MathF.Min(to.Y, level + Float); }
-        var was = Eyes; var at = Deep.Goes(game, was, to with { Y = MathF.Min(to.Y, level + Float) }, level); var went = at - was; if (Length(went) < Length(_pace)) _pace = Mix(_pace, went, .5f);
+        if (to.Y > level - .06f && !down) { _pace.Y = Mix(_pace.Y, Math.Clamp((level + Float - to.Y) * .09f, -.02f, .03f), .25f); to.Y = MathF.Min(to.Y, MathF.Max(level + Float, Eyes.Y - .03f)); }
+        var was = Eyes; var at = Deep.Goes(game, was, to with { Y = MathF.Min(to.Y, MathF.Max(level + Float, was.Y - .03f)) }, level); var went = at - was; if (Length(went) < Length(_pace)) _pace = Mix(_pace, went, .5f);
         // The body lies behind the eyes. The feet are where the rules look for you, a little below.
         float low = Mix(Eye, Low_, .12f); Feet = at - new Vector3(0, low, 0); Eye = low;
     }
