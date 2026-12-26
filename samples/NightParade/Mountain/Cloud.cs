@@ -10,7 +10,7 @@ namespace MantisProject.Mountain;
 internal static class Cloud
 {
     /// <summary>How high the cloud reaches, and how much thinner it gets with each metre above that.</summary>
-    private const float Low = 112, High = 213.5f, Thick = .046f;
+    internal const float Low = 112; private const float High = 213.5f, Thick = .046f;
     private static float Smooth(float a, float b, float x) => Easing.Smooth((x - a) / (b - a));
 
     /// <summary>By day a second cloud lies round the summit, just under the rim of the hall. In the evening it sinks, and then one sees down to the fires in the crater.</summary>

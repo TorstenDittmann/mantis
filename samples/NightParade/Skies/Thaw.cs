@@ -63,6 +63,12 @@ internal sealed class Thaw
         /// <summary>When and where a piece reaches the ground.</summary>
         public (float When, Vector3 Where) Lands(int i) { for (float t = First; ; t += 1 / 60f) { var (at, _, down) = Piece(i, t); if (down || t > 6) return (t, at with { Y = Ground.Height(at.X, at.Z) }); } }
         public long Hits => Begins + (long)(Lands(Across / 2).When * 60);
+        /// <summary>What is left of the snow at a place of this roof: nothing where the load lay, with a ragged edge around it.</summary>
+        public float Left(float x, float z)
+        {
+            float s = Side * z, aside = Abs(x - Along) - Wide / 2 + .17f * Maker.Wave(z * 2.3f, Number % 97, 341) + .08f * Maker.Wave(z * 7.1f, Number % 89, 342), up = Eave - 1.0f + .22f * Maker.Wave(x * 1.9f, Number % 97, 343) + .09f * Maker.Wave(x * 6.3f, Number % 89, 344) - s;
+            return Easing.Smooth(MathF.Max(aside, up) / .15f);
+        }
         public Vector3 Middle => Piece(Across / 2, 0).At;
     }
 
@@ -99,7 +105,7 @@ internal sealed class Thaw
     public void Draw(Canvas canvas, ProjectGame w)
     {
         if (!On(w) || !Near(canvas.Eye, 130)) return; double now = w.Tick - 1 + canvas.Blend; bool day = Day(w);
-        if (day) Drip(canvas, now); if (w.Tick < Span) return;
+        Gaps(w, now); if (day) Drip(canvas, now); if (w.Tick < Span) return;
         _powder.Clear();
         for (long n = w.Tick / Span; n >= Math.Max(1, (w.Tick - Lies) / Span - 1); n--)
         {
@@ -123,6 +129,19 @@ internal sealed class Thaw
             }
         }
         var scene = canvas.Scene; for (int k = 0; k < Kinds; k++) _lumps[k].Put(scene, Lump.Value[k], "thaw-lump-" + k, canvas.Eye, RenderPass.Both); _heaps.Put(scene, Heap.Value, "thaw-heap", canvas.Eye); _powder.Draw(scene);
+    }
+
+    /// <summary>Where a load has gone its gap stays until the evening. Only the last three of each roof count.</summary>
+    private static void Gaps(ProjectGame w, double now)
+    {
+        // The day begins at half past seven, and nothing slides before it.
+        long dawn = w.Tick - (long)(MathF.Max(0, w.Hour - 7.5f) * 9000), last = w.Tick / Span; bool lies = w.Hour is > 7.5f and < 20 && w.Tick >= Span;
+        foreach (var house in Yunomori.Houses)
+        {
+            Load[] Gone(bool next) { var all = new List<Load>(3); for (long n = last; lies && n > 0 && n * Span > dawn && all.Count < 3; n--) { var l = Load.Of(n); if (l.House == house && l.Begins >= dawn && (next || now >= l.Begins + 75)) all.Add(l); } return [.. all]; }
+            static long Key(Load[] all) { long key = 0; foreach (var l in all) key = key * 7919 + l.Number + 1; return key; } static Func<float, float, float> Left(Load[] all) => (x, z) => { float left = 1; foreach (var l in all) left = MathF.Min(left, l.Left(x, z)); return left; };
+            var gone = Gone(false); house.Tear(Key(gone), gone.Length == 0 ? null : Left(gone)); var soon = Gone(true); if (soon.Length > 0) house.Tears(Key(soon), Left(soon));
+        }
     }
 
     /// <summary>Drops swell at the eave, each at its own place and in its own time, and fall.</summary>
