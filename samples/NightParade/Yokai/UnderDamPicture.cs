@@ -49,13 +49,13 @@ internal static class UnderDamPicture
     {
         for (int quarter = 0; quarter < 4; quarter++)
         {
-            float from = quarter * PI / 2 + PI / 4, middle = from + PI / 4; m.Sheet(quarter == 2 ? Slime : Earth, (u, v) => Wall(from + u * PI / 2, v), 14, 190, new Vector3(-Cos(middle), -Sin(middle), 0), (u, v) => new(u * .82f, v * 17), (u, v) => { var p = Wall(from + u * PI / 2, v); float hollow = .55f + .45f * S(-.4f, .5f, Maker.Wave(p.X * 6 + p.Y * 4, p.Z * 5, 644)); return new(new Vector3(hollow), 1); });
+            float from = quarter * PI / 2 + PI / 4, middle = from + PI / 4; m.Sheet(quarter == 2 ? Slime : Earth, (u, v) => Wall(from + u * PI / 2, v * .905f), 14, 175, new Vector3(-Cos(middle), -Sin(middle), 0), (u, v) => new(u * .82f, v * 17), (u, v) => { var p = Wall(from + u * PI / 2, v * .905f); float hollow = .55f + .45f * S(-.4f, .5f, Maker.Wave(p.X * 6 + p.Y * 4, p.Z * 5, 644)); return new(new Vector3(hollow), 1); });
         }
         // Roots come through the roof, and one has to swim between them.
-        for (int i = 0; i < 46; i++) { float t = .05f + .9f * Dice(i, 5), a = PI * (.18f + .64f * Dice(i, 6)); var p = Wall(a, t); var q = Mid(t); var hang = Vector3.Lerp(p, q, .35f + .35f * Dice(i, 7)) + new Vector3(.12f * (Dice(i, 8) - .5f), 0, .35f * (Dice(i, 9) - .5f)); float r = .004f + .011f * Dice(i, 10) * Dice(i, 11); fine.Tube(Root, [p + (p - q) * .1f, Vector3.Lerp(p, hang, .5f) + new Vector3(0, -.03f, .05f * (Dice(i, 12) - .5f)), hang], s => r * (1.1f - .85f * s), new Vector3(.8f + .4f * Dice(i, 13)), 6); }
+        for (int i = 0; i < 46; i++) { float t = .05f + .84f * Dice(i, 5), a = PI * (.18f + .64f * Dice(i, 6)); var p = Wall(a, t); var q = Mid(t); var hang = Vector3.Lerp(p, q, .35f + .35f * Dice(i, 7)) + new Vector3(.12f * (Dice(i, 8) - .5f), 0, .35f * (Dice(i, 9) - .5f)); float r = .004f + .011f * Dice(i, 10) * Dice(i, 11); fine.Tube(Root, [p + (p - q) * .1f, Vector3.Lerp(p, hang, .5f) + new Vector3(0, -.03f, .05f * (Dice(i, 12) - .5f)), hang], s => r * (1.1f - .85f * s), new Vector3(.8f + .4f * Dice(i, 13)), 6); }
         // On both sides of the way there is foxfire, first little of it and then more. Whoever swims goes from light to light.
-        for (int i = 0; i < 17; i++) { float t = .06f + i / 17f * .92f, a = (i % 2 == 0 ? .10f : .90f) * PI + .5f * (Dice(i, 14) - .3f); var p = Wall(a, t); Caps(fine, p, Mid(t) - p, 3 + i / 3, .10f, i + 1); }
-        for (int i = 0; i < 40; i++) { float t = Dice(i, 15), a = PI * (1.2f + .6f * Dice(i, 16)); m.Stone(Looks.Field, Wall(a, t), new Vector3(.20f, .12f, .16f) * (.4f + Dice(i, 17)), i, .5f, new Vector3(.34f, .36f, .28f), 10); }
+        for (int i = 0; i < 17; i++) { float t = .06f + i / 17f * .88f, a = (i % 2 == 0 ? .10f : .90f) * PI + .5f * (Dice(i, 14) - .3f); var p = Wall(a, t); Caps(fine, p, Mid(t) - p, 3 + i / 3, .10f, i + 1); }
+        for (int i = 0; i < 40; i++) { float t = .9f * Dice(i, 15), a = PI * (1.2f + .6f * Dice(i, 16)); m.Stone(Looks.Field, Wall(a, t), new Vector3(.20f, .12f, .16f) * (.4f + Dice(i, 17)), i, .5f, new Vector3(.34f, .36f, .28f), 10); }
     }, 12);
 
     // ---------------------------------------------------------------- the room
@@ -70,7 +70,11 @@ internal static class UnderDamPicture
     private static readonly House Room = Piece("underdam-room", RoomMiddle, (m, fine) =>
     {
         for (int part = 0; part < 6; part++) { float from = part * Tau / 6, middle = from + Tau / 12; m.Sheet(Earth, (u, v) => Dome(from + u * Tau / 6, v), 34, 44, Vector3.Normalize(new Vector3(-Cos(middle), -.55f, -Sin(middle))), (u, v) => new(u * 2.9f, v * 2.6f), (u, v) => { var p = Dome(from + u * Tau / 6, v); return new(new Vector3(.62f + .38f * S(-.5f, .5f, Maker.Wave(p.X * 3 + p.Y * 5, p.Z * 3, 650))) * (.75f + .25f * S(0, .4f, v)), 1); }, (u, v, n) => { var p = Dome(from + u * Tau / 6, v); var c = new Vector3(0, .8f, RoomZ - .4f) - p; return Vector3.Dot(n, c) < 0 ? -n : n; }); }
-        m.Sheet(Trodden, (u, v) => { float x = (u - .5f) * 5.6f, z = 21.6f + v * 7.8f; return new(x, Ground_(x, z), z); }, 110, 150, Vector3.UnitY, (u, v) => new(u * 5.6f, v * 7.8f), (u, v) => { float x = (u - .5f) * 5.6f, z = 21.6f + v * 7.8f, wet = S(2.0f, .8f, Sqrt((z - PoolZ) * (z - PoolZ) + x * x)); return new(Vector3.Lerp(Vector3.One, new(.42f, .42f, .40f), wet) * (.9f + .2f * Maker.Wave(x, z, 651)), 1); });
+        m.Sheet(Trodden, (u, v) => { float x = (u - .5f) * 5.6f, z = 21.6f + v * 7.8f; return new(x, Ground_(x, z), z); }, 110, 150, Vector3.UnitY, (u, v) => new(u * 5.6f, v * 7.8f), (u, v) => { float x = (u - .5f) * 5.6f, z = 21.6f + v * 7.8f, wet = S(2.0f, .8f, Sqrt((z - PoolZ) * (z - PoolZ) + x * x)); return new(Vector3.Lerp(Vector3.One, new(.42f, .42f, .40f), wet) * (.9f + .2f * Maker.Wave(x, z, 651)), 1); }, null, (u, v) => { float x = (u - .5f) * 5.6f, z = 21.6f + v * 7.8f - PoolZ; return x * x + z * z < .93f * .93f; });
+        // Below the pool: a round shaft of clay, into which the way opens from the side.
+        Vector3 Shaft(float a, float v) { float y = float.Lerp(-1.85f, F + .02f, v), r = 1.0f + .06f * Maker.Wave(Cos(a) * 2, Sin(a) * 2 + y * 2, 652) + .025f * Maker.Wave(Cos(a) * 7, Sin(a) * 7 + y * 6, 653); return new(Cos(a) * r, y, PoolZ + Sin(a) * r); }
+        for (int part = 0; part < 4; part++) { float from = part * PI / 2, middle = from + PI / 4; m.Sheet(Slime, (u, v) => Shaft(from + u * PI / 2, v), 26, 34, new Vector3(-Cos(middle), 0, -Sin(middle)), (u, v) => new(u * 1.6f, v * 2.1f), null, null, (u, v) => { var p = Shaft(from + u * PI / 2, v); return p.Z < PoolZ && p.X * p.X + (p.Y + 1.26f) * (p.Y + 1.26f) < .50f * .50f; }); }
+        m.Sheet(Slime, (u, v) => { float a = u * Tau, r = v * 1.08f; return new(Cos(a) * r, -1.78f + .05f * Maker.Wave(Cos(a) * r * 4, Sin(a) * r * 4, 654), PoolZ + Sin(a) * r); }, 30, 8, Vector3.UnitY, (u, v) => new(u * 3, v)); Caps(fine, new(.88f, -.55f, PoolZ + .35f), new(-1, .1f, -.3f), 9, .16f, 90); Caps(fine, new(-.70f, -.75f, PoolZ + .62f), new(1, .1f, -.9f), 7, .14f, 91);
         // The rim of the pool: flat stones that a foot knows.
         for (int i = 0; i < 17; i++) { float a = i * Tau / 17 + .1f * Dice(i, 20), r = UnderDam.Pool + .13f + .05f * Dice(i, 21); var p = new Vector3(Cos(a) * r, 0, PoolZ + Sin(a) * r); if (p.Z < 22.1f) continue; m.Slab(Looks.Field, p with { Y = F - .03f }, new(.30f + .10f * Dice(i, 22), .13f, .24f + .06f * Dice(i, 23)), -a, new Vector3(.40f, .42f, .37f) * (.8f + .4f * Dice(i, 24)), 4.2f); }
         // Two great roots carry the roof, and thinner ones hang out of it, combed to the side where one would walk into them.
@@ -160,7 +164,7 @@ internal static class UnderDamPicture
         }
         // Foxfire gives as much light as a moon that is behind clouds. By day a finger of sky comes through the roof.
         float breath = 1 + .06f * Sin(t * .6f); var pale = new Vector3(.30f, 1, .44f) * breath; bool below = canvas.Eye.Y < MillPond.Level;
-        if (below) for (int i = 1; i < 9; i++) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(Mid(i / 9f + .03f) + new Vector3(i % 2 == 0 ? .3f : -.3f, .15f, 0), place), pale * (.016f + .004f * i), 3) with { Falloff = 1.6f });
+        if (below) for (int i = 1; i < 9; i++) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(Mid(i / 9f + .03f) + new Vector3(i % 2 == 0 ? .3f : -.3f, .15f, 0), place), pale * (.026f + .006f * i), 3) with { Falloff = 1.6f }); if (below) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(.4f, -.45f, PoolZ + .1f), place), pale * .10f, 3.2f) with { Falloff = 1.5f });
         foreach (var (x, y, z, much) in ((float, float, float, float)[])[(-1.55f, .95f, 27.2f, .11f), (1.6f, .85f, 26.9f, .09f), (-1.3f, .8f, 24.6f, .08f), (1.1f, .6f, 23.6f, .07f)]) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(x, y, z), place), pale * much, 4.5f, y > .9f) with { Falloff = 1.3f, Scatter = .3f });
         float day = Day(w); var sky = Vector3.Lerp(new Vector3(.45f, .62f, 1) * .10f, new Vector3(1, .93f, .80f) * 2.2f, day); var hole = Vector3.Transform(new Vector3(.75f, 1.98f, 26.7f), place); canvas.Lights.Add(LocalLight.Spot(hole, sky, 5, Vector3.Normalize(Vector3.TransformNormal(new Vector3(-.18f, -1, .12f), place)), .10f, .34f, true) with { Scatter = 1.2f }); canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(.5f, .75f, 26.9f), place), sky * .07f, 4) with { Falloff = 1.3f });
     }
@@ -169,7 +173,7 @@ internal static class UnderDamPicture
     public static void Dark(Canvas canvas, ProjectGame w)
     {
         var scene = canvas.Scene; bool below = canvas.Eye.Y < MillPond.Level; scene.SunShadows = null; scene.Weather = null; scene.SunLight = default; if (scene.Environment is { } sky) scene.Environment = sky with { Intensity = .0004f, Reflections = 1 };
-        scene.Atmosphere = scene.Atmosphere is { } air ? air with { SunIntensity = default, Ambient = air.Ambient * .02f, Clouds = null, Mist = null } : null; scene.HdrExposure = below ? 3.6f : 3.3f - .25f * Day(w);
+        scene.Atmosphere = scene.Atmosphere is { } air ? air with { SunIntensity = default, Ambient = air.Ambient * .02f, Clouds = null, Mist = null } : null; scene.HdrExposure = below ? 3.1f : 3.3f - .25f * Day(w);
     }
     private static readonly Mesh?[] Water_ = new Mesh?[2];
     private static Mesh Surface(bool above) => Water_[above ? 0 : 1] ??= new Func<Mesh>(() => { var m = new Maker(); m.Sheet(above ? Pool : Above, (u, v) => { float a = u * Tau, r = v * 1.0f; return new(Cos(a) * r, 0, PoolZ + Sin(a) * r); }, 40, 6, above ? Vector3.UnitY : -Vector3.UnitY, (_, _) => default); return m.Done(false, false)[0]; })();
