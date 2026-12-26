@@ -30,13 +30,13 @@ internal static partial class AskersShape
 
     private static float _last = -1; private static ParticleEmitter? _fire;
     /// <summary>A blade with its grip in this place. Whoever has the short one has two thirds of it.</summary>
-    private static void Steel(Canvas canvas, in Matrix4x4 at, string id, bool bare = true, bool sheath = false, float large = 1, bool grip = true)
+    internal static void Steel(Canvas canvas, in Matrix4x4 at, string id, bool bare = true, bool sheath = false, float large = 1, bool grip = true)
     {
         var place = Matrix4x4.CreateScale(1, large, 1) * at; Instance[] one = [new(place, Vector4.Zero)]; if (sheath) foreach (var (name, mesh) in Kit.Scabbard) canvas.Scene.Batches.Add(new(mesh, one) { Id = id + "-sheath-" + name });
         if (grip) foreach (var (name, mesh) in Kit.Katana) if (bare || name != "steel") canvas.Scene.Batches.Add(new(mesh, one) { Id = id + "-" + name });
     }
     /// <summary>The place of a grip, from where it is, where the blade points and where its edge is.</summary>
-    private static Matrix4x4 Grip(Vector3 at, Vector3 point, Vector3 edge) { point = Vector3.Normalize(point); edge = Vector3.Normalize(edge - point * Vector3.Dot(edge, point)); var side = Vector3.Cross(point, edge); return new(side.X, side.Y, side.Z, 0, point.X, point.Y, point.Z, 0, edge.X, edge.Y, edge.Z, 0, at.X, at.Y, at.Z, 1); }
+    internal static Matrix4x4 Grip(Vector3 at, Vector3 point, Vector3 edge) { point = Vector3.Normalize(point); edge = Vector3.Normalize(edge - point * Vector3.Dot(edge, point)); var side = Vector3.Cross(point, edge); return new(side.X, side.Y, side.Z, 0, point.X, point.Y, point.Z, 0, edge.X, edge.Y, edge.Z, 0, at.X, at.Y, at.Z, 1); }
 
     public static void Draw(Canvas canvas, ProjectGame w, Askers t)
     {

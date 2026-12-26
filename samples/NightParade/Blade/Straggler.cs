@@ -102,6 +102,8 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
         _guard = h.Guarding && faces && far < 5 ? _guard + 1 : 0; if (_guard < 48 || Ticks < 60) return false; bool stays = Mood != Alone.Posted; Go(stays ? Alone.Posted : Alone.Listens); Post = Feet; _front = Scale(Unit(Flat(h.Feet - Feet)), 1); Knock(1); _turned = 1; if (stays) w.Facts["road.lost"] = FormattableString.Invariant($"posted:{Feet.X:F1}:{Feet.Z:F1}:{Math.Atan2(-_front.X, -_front.Z):F2}"); return true;
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood is Alone.Drills or Alone.Fights && !_hit && Ticks >= 0 && Ticks <= Winds[Stroke] + 4 ? Winds[Stroke] + 4 - Ticks : -1;
     public override void Touch()
     {
         var h = w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || Mood is not (Alone.Drills or Alone.Fights)) return; int t = Ticks - Winds[Stroke]; if (t is < 1 or > Arrives + 2) return;

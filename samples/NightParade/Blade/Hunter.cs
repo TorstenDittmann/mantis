@@ -471,7 +471,7 @@ internal sealed partial class Hunter(ProjectGame game)
         bool facing = Dot(to, Ahead) > .35f;
         if (Guarding && facing)
         {
-            if (parry && _guard <= Window)
+            if (parry && _guard <= Window + HalfSecond.Window(game))
             {
                 Learn(how); SinceParry = 0; Knock(Strokes.Parry); Guard = MathF.Min(100, Guard + 25); _guard = 0; _still = 20; _ripe = how is not ("stone" or "drill");
                 game.Cue("parry", Eyes + Scale(Ahead, .8f), 1.2f);

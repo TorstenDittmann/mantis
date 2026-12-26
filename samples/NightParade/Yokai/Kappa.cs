@@ -187,6 +187,8 @@ internal sealed partial class Kappa : Foe
         Body[ThighL] = new(j.LeftLeg.A, j.LeftLeg.B, .06f); Body[ShinL] = new(j.LeftLeg.B, j.LeftLeg.C, .036f); Body[ThighR] = new(j.RightLeg.A, j.RightLeg.B, .06f); Body[ShinR] = new(j.RightLeg.B, j.RightLeg.C, .036f);
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => _hit ? -1 : Mood switch { KappaMood.Swipe => 24, KappaMood.Push => 34, KappaMood.Reach => 33, KappaMood.Leap => 47, _ => -1 } is >= 0 and var at && Ticks <= at ? at - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held) return; var (from, to, damage, parry) = Mood switch { KappaMood.Swipe => (20, 32, 9f, true), KappaMood.Push => (28, 50, 28f, false), KappaMood.Reach => (31, 42, 0f, true), KappaMood.Leap => (44, 56, 16f, false), _ => (0, 0, 0f, false) }; if (Ticks < from || Ticks > to || to == 0) return;

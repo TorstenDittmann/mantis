@@ -193,6 +193,8 @@ internal sealed class Nozuchi : Foe
         Feet = to; if (_moves < 1.3f && Ticks > 40 || Ticks > 420 || Ticks > 60 && Far(Feet, _heard) > 9 && Dot(Unit(Flat(_heard - Feet)), Ahead) < 0 && _moves < 4.5f) Go(Blind.Uncurls);
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Blind.Snaps && !_hit && Ticks <= 20 ? 20 - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit) return;

@@ -49,7 +49,7 @@ internal static class WarmBreath
         {
             float age = (t - Leaves - i * .8f) / 40; if (age is <= 0 or >= 1) continue; float go = 1 - (1 - age) * (1 - age), a = Homes.Maker.Dice(i + 700) * MathF.Tau, wide = .05f + .13f * go + .16f * MathF.Max(0, age - .5f), seen = .26f * Smooth(age * 6) * Smooth((1 - age) * 1.4f);
             var p = from + way * (far * MathF.Min(.96f, go * 1.25f)) + (side * MathF.Cos(a) + up * MathF.Sin(a)) * wide * Homes.Maker.Dice(i + 730) + Vector3.UnitY * .16f * age * age;
-            Puffs.Add(new Mantis.Rendering.Puff(p, .05f + .20f * go, new(.80f, .83f, .88f), seen, Homes.Maker.Dice(i + 760), 0, .2f + .7f * age, canvas.Time - age * .67f, .3f));
+            Puffs.Add(new Mantis.Rendering.Puff(p, .05f + .20f * go, new(.80f, .83f, .88f), seen, Homes.Maker.Dice(i + 760), 0, .2f + .7f * age, canvas.Time - age * .67f));
         }
         if (Puffs.Count > 0) Puffs.Draw(canvas.Scene);
     }

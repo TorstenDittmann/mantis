@@ -1039,6 +1039,23 @@ if (args is ["rope"])
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
 
+// The half second before a blow: the one who stands still in the bamboo, and with "half ape" how far before the landing the ape says it.
+if (args is ["half", ..])
+{
+    if (args.Length > 1) Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {what}"); }
+    if (args.Length == 1) foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        var w = new ProjectGame { Staged = $"still:{how}:goes@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.StillGuide(); int i = 0, hits = 0; float health = w.Hunter.Health;
+        for (; i < 60 * 90 && w.Fact("still.end") == ""; i++) { w.StepCommand(guide.Press(w)); if (w.Hunter.Health < health - 5) hits++; health = w.Hunter.Health; } for (int k = 0; k < 400; k++) w.StepCommand(default);
+        Is($"{how}: end {w.Fact("still.end")} after {i / 60} s, {w.Fact("still.met")} turned, {hits} hits, {MantisProject.Blade.HalfSecond.Many(w)} known, health {w.Hunter.Health:0}, {w.Foes.Count} left there", how == "none" ? w.Fact("still.end") == "" && hits > 1 && w.Hunter.Health > 0 : w.Fact("still.end") == "told" && hits == 0 && w.Foes.All(f => f is not MantisProject.Blade.Stander));
+    }
+    // The ape strikes at somebody who only stands there. Between the sign and the blow there is always the same time.
+    if (args.Length > 1) { var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 4; i++) w.StepCommand(default); w.Facts["hands.half"] = "given"; var gaps = new List<int>(); int told = -1, many = 0; float health = w.Hunter.Health; var kinds = new[] { Blow.HookRight, Blow.Slam, Blow.HookLeft, Blow.BackRight };
+      foreach (var kind in kinds) { for (int i = 0; i < 40; i++) { w.Ape.Go(Mood.Rest); w.Ape.Feet = Ground.On(w.Hunter.Feet + Exact.Scale(w.Hunter.Ahead, 1.9f)); w.Ape.Ahead = Exact.Scale(w.Hunter.Ahead, -1); w.StepCommand(default); } w.Hunter.Health = health = 100; told = -1; many = MantisProject.Blade.HalfSecond.Many(w); w.Ape.Begin(kind); for (int i = 0; i < 130; i++) { w.StepCommand(default); if (told < 0 && MantisProject.Blade.HalfSecond.Many(w) > many) told = i; if (w.Hunter.Act is Act.Reel or Act.Thrown) { gaps.Add(told < 0 ? -1 : i - told); break; } } for (int i = 0; i < 260; i++) { w.Ape.Go(Mood.Rest); w.StepCommand(default); } }
+      Is($"the ape: {string.Join(", ", gaps)} ticks between the sign and the blow", gaps.Count > 2 && gaps.All(g => g is >= 18 and <= 36)); }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The warm breath: the ice in the door behind the harp, the comb, the hands of the player, and the own hands in the cold.
 if (args is ["warm"])
 {

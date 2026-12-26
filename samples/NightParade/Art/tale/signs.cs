@@ -86,6 +86,17 @@ Paint("hands_breath", 460, 340, s =>
     for (int k = 0; k < 9; k++) { float x = 40 + k * 47 + 9 * (k % 3), h = 46 + 22 * (k * 5 % 4); Pull(s, [(x, 334, 4), (x + 7, 334 - h * .4f, 4.5f), (x - 4 + 3 * (k % 2), 334 - h * .8f, 3), (x + 9, 334 - h, 1)], 1.0f, .55f + .1f * (k % 4), false, 60 + k); }
 });
 // Somebody stands low, the blade across, and something great comes down on it. A small one holds on behind.
+Paint("hands_half", 460, 340, s =>
+{
+    // One eye, wide open, with the lid drawn once more above it, and the brow.
+    Pull(s, [(60, 190, 2), (120, 138, 9), (196, 124, 11), (272, 150, 7), (330, 196, 2)], 1.2f, .97f, false, 3); Pull(s, [(66, 194, 1.5f), (136, 228, 5), (214, 236, 6), (286, 218, 4), (330, 196, 1.5f)], 1.1f, .85f, false, 4);
+    Pull(s, [(84, 150, 2), (142, 106, 5), (206, 94, 5), (282, 118, 2)], .8f, .55f, false, 5); Pull(s, [(52, 104, 4), (128, 58, 14), (218, 48, 12), (310, 78, 3)], .7f, .9f, false, 6);
+    Wash(s, [(152, 178), (166, 148), (196, 138), (226, 150), (238, 180), (226, 212), (196, 224), (166, 210)], .55f, false, 7); Wash(s, [(176, 180), (184, 164), (197, 159), (211, 165), (217, 181), (210, 197), (196, 202), (182, 196)], .98f, false, 8);
+    // What comes, in it before it is there: one stroke, red, that ends at the pupil.
+    Pull(s, [(452, 24, 2), (388, 62, 9), (318, 110, 11), (248, 158, 6), (208, 178, 1.5f)], .75f, .95f, true, 9); Pull(s, [(458, 52, 1), (404, 82, 3), (346, 118, 3), (296, 150, 1)], .5f, .7f, true, 10);
+    // It hurts.
+    Pull(s, [(196, 240, 2), (197, 268, 3), (195, 300, 4.6f)], 1.0f, .85f, true, 11); Spray(s, 198, 316, 24, 6, 12);
+});
 Paint("hands_warm", 460, 360, s =>
 {
     // The ice from above and from below, and the hole that has come into it.
