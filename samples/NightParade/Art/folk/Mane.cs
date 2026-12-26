@@ -51,16 +51,35 @@ static class Mane
             if (!loose && !brief) { var last = line[^1]; var spread = (last - tie) * .30f; line.Add(tie + spread * 1.2f + (cut == Cut.Nape ? new Vector3(0, -.004f, -.002f) : new Vector3(0, .001f, -.004f))); line.Add(tie + spread + (cut switch { Cut.Nape => new Vector3(0, -.014f, -.001f), Cut.Bun => new(0, 0, -.012f), Cut.Crown => new(0, .012f, 0), _ => new(0, .010f, -.006f) })); }
             made[i] = new(Even(line), e, .00017f * Who.Is.Thick * (.7f + .7f * c));
         });
-        all.AddRange(made); Lock(all, .0085f, .55f); Lock(all, .0035f, .5f); int grown = all.Count; var turned = new List<Vector3>(); Tied(all, turned, tie, dice); Console.WriteLine($"  {all.Count} hairs");
+        bool fine = Who.Is.Bony > 0; all.AddRange(made); Lock(all, .0085f, fine ? .26f : .55f); Lock(all, .0035f, fine ? .34f : .5f); int grown = all.Count; var turned = new List<Vector3>(); Tied(all, turned, tie, dice); Console.WriteLine($"  {all.Count} hairs");
         // The wide locks begin a little behind the edge, where the hair is thick. Before them come single hairs on a dark ground.
         Vector3[] Behind(Vector3[] line)
         {
-            float gone = 0; for (int k = 0; k + 1 < line.Length && gone < .013f; k++) { float l = Vector3.Distance(line[k], line[k + 1]); for (float t = 0; t < l && gone < .013f; t += .001f, gone += .001f) { var p = Vector3.Lerp(line[k], line[k + 1], t / l); if (Thick(p) > .9f) return gone < .001f ? line : Even([p, .. line[(k + 1)..]]); } } return Even([Vector3.Lerp(line[1], line[2], .5f), .. line[3..]]);
+            float gone = 0; float most = fine ? .022f : .013f, dense = fine ? .985f : .9f; for (int k = 0; k + 1 < line.Length && gone < most; k++) { float l = Vector3.Distance(line[k], line[k + 1]); for (float t = 0; t < l && gone < most; t += .001f, gone += .001f) { var p = Vector3.Lerp(line[k], line[k + 1], t / l); if (Thick(p) > dense) return gone < .001f ? line : Even([p, .. line[(k + 1)..]]); } } return Even([Vector3.Lerp(line[1], line[2], .5f), .. line[3..]]);
         }
         bool AtEdge(int i) => i < grown && Thick(all[i].Line[0]) < .93f && all[i].Line[0].Z > -.11f;
         // Only some are kept: first the wide locks, each the one that is farthest from all before it, and then the single hairs that are drawn over them.
-        var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : Singles / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
-        var pos = new List<Vector3>(); var uv = new List<Vector2>(); foreach (var h in all) for (int k = 0; k < Points; k++) { pos.Add(h.Line[k] + lift); uv.Add(new(h.Tint, h.Wide * 1000)); }
+        var kept = Spread([.. all.Select(h => h.Line)], Locks, i => i >= grown ? 2.6f : 1); int locks = kept.Count, many = 0; for (int i = 0; i < all.Count; i++) if (AtEdge(i)) many++; kept.AddRange(Enumerable.Range(0, all.Count).Where(i => i * .6180339887498949 % 1 < (AtEdge(i) ? AtBrow / (double)Math.Max(1, many) : (fine ? 90 : Singles) / (double)all.Count))); turned = [.. kept.SelectMany(i => Enumerable.Range(0, Points).Select(k => i >= grown ? turned[(i - grown) * Points + k] : default))]; all = [.. kept.Select((i, k) => k < locks && i < grown ? all[i] with { Line = Behind(all[i].Line) } : all[i])];
+        // Over all this lies a third layer: loose veils of a few hairs each, that stand off a little, so that light comes through them at the edge. Their width carries a mark.
+        if (fine)
+        {
+            var from = all; var veils = new List<Strand>(); for (int i = 0, tries = 0; i < Veils && tries < 40000; tries++)
+            {
+                var h = made[dice.Next(made.Length)]; if (h.Line[0].Z < -.150f && dice.NextSingle() < .5f || i % 5 < 2 && Thick(h.Line[0]) > .95f) continue; float off = .0004f + .0030f * Pow(dice.NextSingle(), 2.2f), lean = (dice.NextSingle() - .5f) * .010f; var line = new Vector3[Points];
+                for (int k = 0; k < Points; k++) { float t = k / (Points - 1f); var n = Out(h.Line[k]); var way = h.Line[Math.Min(k + 1, Points - 1)] - h.Line[Math.Max(k - 1, 0)]; line[k] = h.Line[k] + (n * off + Vector3.Cross(n, Vector3.Normalize(way + new Vector3(0, 1e-9f, 0))) * lean) * Sin(PI * Pow(t, .7f)); }
+                veils.Add(new(line, dice.NextSingle(), .010f)); i++;
+            }
+            all = [.. all, .. veils]; turned.AddRange(new Vector3[veils.Count * Points]);
+        }
+        var pos = new List<Vector3>(); var uv = new List<Vector2>(); int row = 0; foreach (var h in all)
+        {
+            // How thick the hair is on both sides of a wide lock says how wide it may be there, so that none ends in a straight edge at the temple.
+            for (int k = 0; k < Points; k++)
+            {
+                pos.Add(h.Line[k] + lift); float room = 1; if (fine && row < locks) { var n = Out(h.Line[k]); var side = Vector3.Normalize(Vector3.Cross(n, h.Line[Math.Min(k + 1, Points - 1)] - h.Line[Math.Max(k - 1, 0)] + new Vector3(0, 1e-9f, 0))); foreach (float s in (float[])[-.007f, -.003f, .003f, .007f]) { var q = h.Line[k] + side * s; if (Vector3.Distance(q, tie) > .04f) room = Min(room, Smooth(.55f, .97f, Thick(q))); } } uv.Add(new(h.Tint, fine && row < locks ? room : h.Wide * 1000));
+            }
+            row++;
+        }
         // Each point also knows which way is out of the skull, for the wide locks.
         Vector3[] Outward() { var n = new Vector3[pos.Count]; Parallel.For(0, n.Length, i => { if (turned[i] != default) { n[i] = turned[i]; return; } var p = pos[i] - lift; n[i] = Vector3.Normalize(Out(p) + (p - Head.Mm(0, 0, -85)) * 3); }); return n; }
         return new Part("hair", new() { At = [.. pos], Normal = Outward(), Uv = [.. uv], Index = [0, 1, 2] }).On(bone);
@@ -132,7 +151,7 @@ static class Mane
         Part Made(string name, int bone) {
         var part = new Part(name, new() { At = [.. at.Select(p => p + lift)], Normal = [.. normal], Uv = uvs ?? new Vector2[at.Count], Index = [.. ix] }).On(bone); for (int i = 0; i < at.Count; i++) part.Paint[i] = paint[i]; return part; }
     }
-    public const int Locks = 430, Singles = 420, AtBrow = 620;
+    public const int Locks = 430, Singles = 420, AtBrow = 620, Veils = 3400;
     /// <summary>Lines in such an order that each is as far as possible from all before it, judged by the root and the middle.</summary>
     public static List<int> Spread(Vector3[][] lines, int count, Func<int, float>? weight = null)
     {
@@ -168,8 +187,8 @@ static class Mane
             // Her brows have become thin, and the outer third is nearly gone.
             for (int i = 0; i < Who.Is.Brows * .42f; i++)
             {
-                float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = 13.4f + 5.2f * Sin(t * 2.25f) - 2.5f * t, tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
-                var way = Vector3.Normalize(new Vector3(s * (.35f + .9f * t), .85f - 1.15f * t - .35f * off, .22f) + new Vector3(R(-.25f, .25f), R(-.25f, .25f), 0)); float l = R(.0070f, .0110f) * (1 - .3f * t); var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; var q = p + way * (l * u) + new Vector3(s * .25f, -.3f, 0) * (l * u * u * .6f); float e = d(q); line[k] = k == 0 ? p - n * .0004f : q + n * (Max(.0003f + .0006f * u, e) - e); } Tube(line, R(.00026f, .00036f) * MathF.Sqrt(Who.Is.BrowThick), p, false, dice.NextSingle());
+                float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = Head.Arch + 5.2f * Sin(t * 2.25f) - 2.5f * t, tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
+                var way = Vector3.Normalize(new Vector3(s * (.35f + .9f * t), .85f - 1.15f * t - .35f * off, Who.Is.Bony > 0 ? .02f : .22f) + new Vector3(R(-.25f, .25f), R(-.25f, .25f), 0)); float l = R(.0070f, .0110f) * (1 - .3f * t); var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; var q = p + way * (l * u) + new Vector3(s * .25f, -.3f, 0) * (l * u * u * .6f); float e = d(q); line[k] = k == 0 ? p - n * .0004f : q + n * (Max(.0003f + .0006f * u, e) - e); } Tube(line, R(.00026f, .00036f) * MathF.Sqrt(Who.Is.BrowThick), p, false, dice.NextSingle());
             }
             foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 84 : 34); i++)
             {
