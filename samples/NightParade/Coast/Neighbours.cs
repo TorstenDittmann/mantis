@@ -36,6 +36,8 @@ internal sealed class Neighbours
     }
 
     private static readonly ConditionalWeakTable<ProjectGame, Neighbours> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     public static Neighbours Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     public readonly One[] All = [new("isa"), new("sango"), new("umi"), new("haru"), new("heita"), new("tome"), new("nami"), new("genpachi")];

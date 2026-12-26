@@ -381,6 +381,14 @@
   "moku": {
    "how": "A big shy man of twenty-five, slow gentle deep male voice, embarrassed, hardly dares to speak, a slight Japanese accent, like an actor in a serious film",
    "says": "I walk behind. Somebody has to walk behind. I have never been very good at the front."
+  },
+  "lord": {
+   "how": "The lord of a castle, sixty, frozen for two hundred years, very deep slow male voice, stiff with cold, proud, not loud, a slight Japanese accent, like an actor in a serious film",
+   "says": "Two hundred winters I have kept this gate. Nobody has come through it, and nobody has thanked me."
+  },
+  "portrait": {
+   "how": "A man who is not there any more and speaks out of a picture, plain quiet hollow male voice, close, without hope and without complaint, a slight Japanese accent, like an actor in a serious film",
+   "says": "I stood on the left. They have left a place for me. I would not have told you, but you asked."
   }
  }
 }

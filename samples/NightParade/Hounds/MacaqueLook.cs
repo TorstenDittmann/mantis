@@ -12,10 +12,9 @@ internal sealed class MacaqueLook
     private static SkinnedModel Made(int level)
     {
         var stock = Assets.Load(typeof(ProjectGame).Assembly); var solid = new MaterialState { Blend = MaterialBlend.Opaque };
-        var skin = stock.Surface("hounds_macaque").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.42f, .13f, .08f), ScatterDepth = .006f }, solid); var hair = stock.Surface("hounds_macaque_coat").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new HairShading(Depth: .03f, Backlight: .9f) }, solid);
-        SurfaceMaps Cut(Atlas map) => new(new TextureMap(map, WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true); var tufts = Cut(ApeCoat.Tufts());
+        var skin = stock.Surface("hounds_macaque").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.42f, .13f, .08f), ScatterDepth = .006f }, solid);
         using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Hounds/macaque-{(level == 0 ? "near" : level == 1 ? "middle" : "far")}.cast") ?? throw new InvalidDataException("The monkeys are missing under Assets/Hounds. Run Art/recipes.cs.");
-        return new([.. Cast.Load(file).Select(p => p.Name is "coat" or "wreath" ? p.Part(MacaqueBody.Joint, hair, tufts) : p.Part(MacaqueBody.Joint, skin, null))], MacaqueBody.Body.Rest, []);
+        return new([.. Cast.Load(file).Select(p => p.Part(MacaqueBody.Joint, skin, null))], MacaqueBody.Body.Rest, []);
     }
 
     private readonly Stock.Poses _poses = Models.Own();

@@ -129,14 +129,9 @@ internal static class OtterBody
         if (head && p.Y > .508f) { float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)); return (.0034f + .0052f * Smooth(-.100f, -.030f, p.Z)) * Smooth(1.0f, 1.12f, Snub(p)) * Smooth(.0080f, .0115f, eye); }
         return (p.Z > .09f ? float.Lerp(.0105f, .0075f, Smooth(.1f, .45f, p.Z)) : float.Lerp(.0125f, .0095f, Smooth(.40f, .52f, p.Y))) * Smooth(.0120f, .0260f, FromPaws(p));
     }
-    /// <summary>Wet hair sticks together: all of one lock leans to one tip.</summary>
-    private static (Vector3 Lie, float Tip) Lie(Vector3 p, Vector3 n, Vector3 flow, bool head)
+    private static Vector3 Lie(Vector3 p, Vector3 n, Vector3 flow, bool head)
     {
-        if (head && p.Y > .508f) flow = p - new Vector3(0, .540f, -.150f) + new Vector3(p.X * .6f, 0, .01f); var lie = flow - n * Vector3.Dot(flow, n); if (lie.LengthSquared() < 1e-9f) return default; lie = Vector3.Normalize(lie);
-        // Locks are three times as long as they are wide.
-        float size = head ? .0105f : .0165f; var across = Vector3.Cross(n, lie); var q = p / size; var cell = new Vector3(Floor(q.X), Floor(q.Y), Floor(q.Z)); float near = 1e9f, second = 1e9f; var to = Vector3.Zero;
-        for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) { var k = cell + new Vector3(x, y, z); int id = (int)(k.X * 73 + k.Y * 179 + k.Z * 283); var o = k + new Vector3(Roll(id, 1), Roll(id, 2), Roll(id, 3)); var d = o - q; d -= n * Vector3.Dot(d, n) * .5f; float l = d.Length(); if (l < near) { second = near; near = l; to = d; } else second = Min(second, l); }
-        var pull = across * Vector3.Dot(to, across) * 1.25f + lie * Vector3.Dot(to, lie) * .35f; var bent = lie + pull; return (Vector3.Normalize(bent) * .97f, Smooth(.02f, .45f, second - near));
+        if (head && p.Y > .508f) flow = p - new Vector3(0, .540f, -.150f) + new Vector3(p.X * .6f, 0, .01f); var lie = flow - n * Vector3.Dot(flow, n); return lie.LengthSquared() < 1e-9f ? default : Vector3.Normalize(lie);
     }
     private static Vector3 Shell(int side, float u, float v, int inside)
     {
@@ -145,8 +140,8 @@ internal static class OtterBody
 
     public static readonly (string Name, DogBody.Detail Detail)[] Levels =
     [
-        ("near", new(.0095f, .0038f, .0100f, .0028f, .0052f, 7, 15000, .00062f)),
-        ("middle", new(.0150f, .0080f, .0180f, .0050f, .0110f, 5, 3000, .0018f, 2)),
+        ("near", new(.0100f, .0042f, .0105f, .0040f, 0, 1, 0, 0, 1, 9000)),
+        ("middle", new(.0145f, .0078f, .0165f, .0050f, 0, 1, 0, 0, 2, 5000)),
         ("shade", new(.0200f, .0140f, .0200f, .0100f, 0, 0, 0, 0, 2))
     ];
 
@@ -154,9 +149,9 @@ internal static class OtterBody
     {
         var trunk = Trunk(); var head = Head(); var chops = Chops(); var body = new Flesh { At = At, Thin = d.Thin }; bool shade = d.Shells == 0; const float collar = .507f;
         var hide = trunk.Skin(shade ? d.Cell : d.Coat, p => p.Y < collar + d.Coat * 1.5f && FromPaws(p) > (p.Y < .06f ? .0085f : .0075f)); var face = head.Skin(d.Face, p => p.Y > collar - d.Face); var chin = chops.Skin(d.Face);
-        body.Clay(trunk, Deep(hide, shade ? .004f : .0010f), (p, _) => new(Coat(p, false) with { Z = 0 }, 1));
-        body.Clay(head, Deep(face, shade ? .003f : .0006f), (p, _) => { float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)), mouth = Smooth(.5262f, .5290f, p.Y) + Smooth(-.080f, -.070f, p.Z); return new(Coat(p, true).X, .3f, 0, (.12f + .88f * Smooth(1.00f, 1.10f, Snub(p))) * (.15f + .85f * Smooth(.0092f, .0122f, eye)) * (.35f + .65f * Math.Clamp(mouth, 0, 1))); }, p => new(p.X, p.Y + p.Z * .7f));
-        body.Clay(chops, Deep(chin, .0004f), (p, n) => new(.2f, 0, 0, Smooth(.5290f, .5265f, p.Y)));
+        body.Hung(trunk, Painted.Wide(hide, shade ? .3f : .5f, (p, _) => Fur(p, false)), hide.At, (p, _) => new(Coat(p, false) with { Z = 0 }, 1), Painted.Metres);
+        body.Hung(head, Painted.Wide(face, .5f, (p, _) => Fur(p, true) * Smooth(.5262f, .5290f, p.Y + .02f * Smooth(-.080f, -.070f, p.Z))), face.At, (p, _) => { float eye = Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)), mouth = Smooth(.5262f, .5290f, p.Y) + Smooth(-.080f, -.070f, p.Z); return new(Coat(p, true).X, 0, 0, (.12f + .88f * Smooth(1.00f, 1.10f, Snub(p))) * (.15f + .85f * Smooth(.0092f, .0122f, eye)) * (.35f + .65f * Math.Clamp(mouth, 0, 1))); }, p => new(p.X, p.Y + p.Z * .7f));
+        body.Clay(chops, chin, (p, n) => new(.2f, 0, 0, Smooth(.5290f, .5265f, p.Y)));
         if (!shade)
         {
             // A tongue, and small pointed teeth.
@@ -186,38 +181,15 @@ internal static class OtterBody
             body.Sheet(16, 12, false, (u, v) => { var (sn, cs) = SinCos(PI * u); var (up, flat) = SinCos(v * PI * .92f); return eye + (x * cs * flat * to + y * up + out_ * sn * flat) * EyeSize * 1.03f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(.85f, 0, 0, .30f + .62f * Smooth(.01f, .09f, v)), side == 1);
             for (int f = 0; f < 2; f++) { int inner = f; body.Sheet(12, 10, false, (u, v) => Shell(side, u, v, inner), (_, _) => new(Ear + side, 1), (u, v, p) => new(.95f, .3f, 0, inner == 0 ? 1 : .35f + .5f * Smooth(.15f, .5f, Abs(u - .5f))), (side == 0) != (inner == 0)); }
         }
-        SkinPart[] parts = [body.Part("body", null!), Pelt("coat", trunk, trunk.Skin(d.Coat, p => p.Y < collar + .016f && FromPaws(p) > .0125f), false), Pelt("face", head, head.Skin(d.FaceFur, p => p.Y > collar - .004f), true), Pelt("chin", chops, chops.Skin(d.FaceFur), true)];
-        return [.. parts, Hairs()];
+        var taken = new List<(Vector3 At, float Room)>(); foreach (var (clay, on, top) in ((Clay, Hide, bool)[])[(trunk, hide, false), (head, face, true)]) new Painted.Tufts((p, n) => Spike(p, n, top), (p, _) => Fur(p, top), (p, n, flow) => Lie(p, n, flow, top), p => Coat(p, top)).Grow(body, clay, on, top ? d.Locks / 2 : d.Locks, .3f, taken);
+        Painted.Whiskers(body, Skull, i => { int s = i % 2; float to = s == 0 ? -1 : 1; return (head.Onto(Side(new(.0215f, .5350f + .0040f * (i / 2), -.1130f), s)), new(to, -.20f + .16f * (i / 2), -.10f)); }, 6, .048f, .0006f);
+        return [body.Part("body", null!)];
 
-        static Hide Deep(Hide h, float by) => new([.. h.At.Select((p, i) => p - h.Normal[i] * by)], h.Normal, h.Faces);
-        SkinPart Pelt(string name, Clay clay, Hide on, bool head)
+        // Wet hair hangs together in flat points, down the back, over the breast and along the tail.
+        static (float, float, float) Spike(Vector3 p, Vector3 n, bool head)
         {
-            var from = new Flesh { At = At }; var v = new Vertex[on.At.Length]; var weights = new SkinWeights[v.Length];
-            for (int i = 0; i < v.Length; i++) { var (p, n) = (on.At[i], on.Normal[i]); var (hold, flow) = clay.At(p); weights[i] = from.Weigh(hold); var (lie, tip) = Lie(p, n, flow, head); v[i] = new(p, n, new(Coat(p, head) with { Z = name == "chin" ? 1 : float.Lerp(.45f, 1, tip) * Coat(p, head).Z }, name == "chin" ? .0032f * Smooth(.5290f, .5270f, p.Y) / DogCoat.Longest : Fur(p, head) * (.62f + .38f * tip) / DogCoat.Longest), DogCoat.Flat(lie, n)); }
-            return from.Part(name, new Mesh(v, on.Faces), weights);
-        }
-        SkinPart Hairs()
-        {
-            var from = new Flesh { At = At }; var points = new List<Vertex>(); var holds = new List<SkinWeights>();
-            void One(Vector3 a, Vector3 b, Vector3 c, Vector3 n, Vector3 color, float width, Hold hold) { var w = from.Weigh(hold); foreach (var p in (Vector3[])[a, b, c]) { points.Add(new(p, n, new(color, width / DogCoat.Widest), default)); holds.Add(w); } }
-            // Seven hairs begin apart and end in one point: that is what water does to a coat.
-            foreach (var (clay, on, many, top) in ((Clay, Hide, int, bool)[])[(trunk, hide, d.Hairs * 5 / 6 / 7, false), (head, face, d.Hairs / 6 / 7, true)])
-                foreach (var root in HairStrands.Scatter(new Mesh([.. on.At.Select((p, i) => new Vertex(p, on.Normal[i], Vector4.One, default))], on.Faces), many))
-                {
-                    var p = root.Position; var n = Vector3.Normalize(root.Normal); float dice = root.Random, length = Fur(p, top) * (1.45f + .9f * dice); if (length < .0045f) continue; var (hold, flow) = clay.At(p); var (lie, _) = Lie(p, n, flow, top); if (lie == default) continue; var across = Vector3.Cross(n, lie);
-                    lie = Vector3.Normalize(lie + across * (dice * 7.3f % 1 - .5f) * .45f); var tip = p + lie * length + n * length * (.10f + .20f * (dice * 3.1f % 1));
-                    for (int k = 0; k < 7; k++) { float a = Roll(k + (int)(dice * 9999) * 7, 1) - .5f, b = Roll(k + (int)(dice * 9999) * 7, 2); var start = p + across * a * length * .42f - lie * b * length * .30f; var end = tip + across * a * .0008f - lie * b * .0020f; One(start - n * .0008f, Vector3.Lerp(start, end, .55f) + n * length * .10f, end, Vector3.Normalize(n + across * a * .8f), Coat(p, top) with { Z = (dice * 17.3f + k * .05f) % 1 }, d.Width * (top ? .75f : 1), hold); }
-                }
-            // Whiskers, long and stiff, that droop with their drops.
-            for (int s = 0; s < 2; s++) for (int i = 0; i < 26; i++)
-            {
-                int row = i % 4, at = i / 4; float dice = Roll(i, 7), to = s == 0 ? -1 : 1; var p = head.Onto(Side(new(.0205f + .0040f * (at % 3), .5340f + .0040f * row, -.1200f + .0042f * at), s)); var way = Vector3.Normalize(new Vector3(to, -.22f + .13f * row, -.38f + .16f * at)); float length = .030f + .034f * dice;
-                One(p, p + way * length * .55f, p + way * length + new Vector3(0, -.010f - .010f * dice, .004f), Vector3.UnitY, new(0, 0, .9f), d.Width * .55f, new(Skull, 1));
-            }
-            for (int s = 0; s < 2; s++) for (int i = 0; i < 5; i++) { float to = s == 0 ? -1 : 1; var p = head.Onto(Side(new(.022f + .003f * i, .5745f, -.082f + .004f * i), s)); One(p, p + new Vector3(to * .010f, .010f, -.002f), p + new Vector3(to * .024f, .013f, .004f), Vector3.UnitZ, new(.2f, 0, .8f), d.Width * .45f, new(Skull, 1)); }
-            // Hair at the edge of the small ears.
-            for (int s = 0; s < 2; s++) for (int i = 0; i < d.Hairs / 80; i++) { float u = Roll(i, 1), v = Roll(i, 2), dice = Roll(i, 3); var p = Shell(s, u, v, i % 2); var up = Vector3.Normalize(Shell(s, u, Min(1, v + .05f), i % 2) - Shell(s, u, v - .05f, i % 2)); var way = Vector3.Normalize(up + new Vector3((s == 0 ? -1 : 1) * (i % 2 == 1 ? .5f : -.3f), 0, .5f + dice - .5f)); One(p, p + way * .003f, p + way * .006f + up * .001f, Vector3.UnitZ, new(i % 2 == 1 ? .6f : .95f, .3f, dice), d.Width * .6f, new(Ear + s, 1)); }
-            return from.Part("hairs", new Mesh([.. points], [.. Enumerable.Range(0, points.Count).Select(i => (uint)i)]), [.. holds]);
+            if (head) return p.Y > .508f && p.Z > -.040f && n.Y < .6f ? (.026f, .013f, .10f) : default; float fade = Smooth(.012f, .030f, FromPaws(p)); if (fade < 1) return default;
+            return p.Z > .10f ? (.040f, .018f, .07f) : n.Z > .25f || n.Z < -.45f && p.Y > .30f ? (.036f, .017f, .08f) : default;
         }
     }
 }

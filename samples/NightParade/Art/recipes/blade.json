@@ -2,14 +2,7 @@
   "make": {
     "blade/arm.glb": "blade/sculpt.cs",
     "blade/katana.glb": "blade/sculpt.cs",
-    "blade/scabbard.glb": "blade/sculpt.cs",
-    "blade/skin.jpg": "blade/skins.cs",
-    "blade/skin-relief.jpg": "blade/skins.cs",
-    "blade/hemp.jpg": "blade/skins.cs",
-    "blade/hemp-relief.jpg": "blade/skins.cs"
-  },
-  "scenes": {
-    "blade_skins": "blade/skins.gltf"
+    "blade/scabbard.glb": "blade/sculpt.cs"
   },
   "rigs": {
     "blade_arm": "blade/arm.glb",
@@ -17,14 +10,8 @@
     "blade_scabbard": "blade/scabbard.glb"
   },
   "surfaces": {
-    "blade_arm_look": {"source": "blade/arm.glsl", "parameters": {"stuff": [0]}, "textures": {"weave": "color", "relief": "2d"}},
+    "blade_arm_look": {"source": "blade/arm.glsl", "parameters": {"stuff": [0]}},
     "blade_katana_look": {"source": "blade/katana.glsl", "parameters": {"stuff": [0]}},
     "blade_paper": {"source": "blade/paper.glsl"}
-  },
-  "licenses": {
-    "blade/hemp.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/hemp-relief.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/skin.jpg": "Made for this game with Art/blade/skins.cs",
-    "blade/skin-relief.jpg": "Made for this game with Art/blade/skins.cs"
   }
 }

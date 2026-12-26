@@ -153,6 +153,8 @@ internal static class Tunnel
 
     private sealed class Now { public long Knocked = -1; public int Follows, Still; public Vector3 Last; public bool Inside; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static bool Within(Vector3 p) { var o = p - Middle; return o.Z > North && o.Z < South && Abs(o.X - Road(o.Z)) < 3.6f; }
     private static Vector3 Wall => Middle + new Vector3(End(Mid) - .1f, Floor_(Mid) + 1.05f, Mid);
     private static int Blows(ProjectGame w) => int.TryParse(w.Fact("tunnel.blows"), out int n) ? n : 0;
