@@ -182,7 +182,7 @@ public static unsafe partial class Api
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
             device.MaxStorageBinding = StorageBinding(limits.MaxStorageBufferBindingSize, limits.MaxBufferSize);
-            Span<N.FeatureName> features = stackalloc N.FeatureName[4];
+            Span<N.FeatureName> features = stackalloc N.FeatureName[5];
             int count = 0;
             if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TextureCompressionBC) != 0)
             {
@@ -203,6 +203,11 @@ public static unsafe partial class Api
             {
                 features[count++] = N.FeatureName.IndirectFirstInstance;
                 device.IndirectFirstInstance = true;
+            }
+            if (W.AdapterHasFeature(device.Adapter, N.Wgpu.ShaderEarlyDepthTest) != 0)
+            {
+                features[count++] = N.Wgpu.ShaderEarlyDepthTest;
+                device.EarlyDepth = true;
             }
 
             device.Self = GCHandle.Alloc(device, GCHandleType.Weak);
@@ -294,6 +299,12 @@ public static unsafe partial class Api
 
     /// <summary>Whether a compute pass may write a first instance into the arguments of an indirect draw.</summary>
     public static bool GPUIndirectFirstInstance(nint device) => Get<Device>(device).IndirectFirstInstance;
+
+    /// <summary>
+    /// Whether a fragment program that writes its depth may say with <c>@early_depth_test</c> that it only moves away,
+    /// so that the GPU can test the depth of the triangle first. No browser knows the attribute.
+    /// </summary>
+    public static bool GPUEarlyDepth(nint device) => Get<Device>(device).EarlyDepth;
 
     /// <summary>How many values a vertex program can pass to a fragment program: at least 16, but 15 on an iPhone.</summary>
     public static uint GPUVaryings(nint device) => Get<Device>(device).Varyings;
