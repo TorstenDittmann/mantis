@@ -129,10 +129,10 @@ internal sealed class Belay(Team team, Dog[] dogs) : Role
     private void Look(World world, float come)
     {
         // Thrown over the handlebar, on hands and knees to the edge.
-        var hero = world.Hero; float shake = _slide * .012f, low = MathF.Sin(MathF.PI * come) * .35f; var ahead = Direction(hero.Yaw, 0); float down = Math.Clamp((float)-hero.Pitch, 0, 1.3f); var kneel = _spot + new Vector3(0, .98f - .16f * down - .10f * _brace, -.18f * down * (ahead.Z < 0 ? 1 : 0)); if (_held != null) kneel += new Vector3((_held.At.X - kneel.X) * .25f, -.12f, -.14f); _spot.X += (_lane + (_held != null ? .55f : .80f) - _spot.X) * .04f;
+        var hero = world.Hero; float shake = _slide * .012f, low = MathF.Sin(MathF.PI * come) * .35f; var ahead = Direction(hero.Yaw, 0); float down = Math.Clamp((float)-hero.Pitch, 0, 1.3f); var kneel = _spot + new Vector3(0, .98f - .16f * down - .10f * _brace, -.18f * down * (ahead.Z < 0 ? 1 : 0)); _bends += ((_held != null ? 1 : 0) - _bends) * .12f; if (_held != null) _toward += (_held.At.X - _toward) * .12f; kneel += Scale(new Vector3((_toward - kneel.X) * .25f, -.12f, -.14f), _bends); _spot.X += (_lane + (_held != null ? .55f : .80f) - _spot.X) * .04f;
         hero.Eye = Exact.Lerp(_from, kneel, come) - new Vector3(0, low - shake * SeededNoise.Gradient(_tick * .4f, 875), 0); hero.Feet = new(_spot.X, _spot.Y, _spot.Z + .25f); hero.Roll = (1 - come) * .1f; hero.Speed = 0;
     }
-    private Matrix4x4 _pose, _wasPose;
+    private Matrix4x4 _pose, _wasPose; private float _bends, _toward = team.At.X;
     private Matrix4x4 Axe(float blend, World world)
     {
         // The pick comes down where he looks, and the shaft lies back toward the knees.

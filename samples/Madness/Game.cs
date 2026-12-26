@@ -33,12 +33,46 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset() { _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
 
-    /// <summary>Let the camera be the eye of whoever one is. The step before it is where the pictures between two ticks begin, so the camera has to hear of every tick.</summary>
-    private void Look(bool cut) { var eyes = _world.Role.Eyes(_world); _camera.Tick(new(eyes.Eye)); _camera.Show(eyes, cut); }
+    // From where the eyes come when somebody takes them elsewhere: how far off they still are, and for how long.
+    private Vector3 _off; private float _offYaw, _offPitch, _offRoll, _offField, _gone = 1, _lasts = 1; private Role? _whose; private CameraPose _seen;
+    /// <summary>Metres between the eyes and where they are on their way to. The hands are there already, so nobody may see them.</summary>
+    private float _strays;
+    private static float Eased(float x) => x * x * (3 - 2 * x);
+
+    /// <summary>
+    /// Let the camera be the eye of whoever one is. The step before it is where the pictures between two ticks begin, so the camera has to hear of every tick.
+    /// Nobody is thrown about: over a few steps the eyes glide, and when they go farther or through a wall, it is dark for a moment.
+    /// </summary>
+    private void Look(bool cut)
+    {
+        var eyes = _world.Role.Eyes(_world); bool other = cut || _whose != _world.Role; _whose = _world.Role; float far = Vector3.Distance(eyes.Eye, _seen.Eye), jump = Vector3.Distance(eyes.Eye, _wants.Eye + (_wants.Eye - _wanted)); other |= MathF.Abs(eyes.FieldOfView - _wants.FieldOfView) > .06f || MathF.Abs(eyes.Roll - _wants.Roll) > .08f; (_wanted, _wants) = (_wants.Eye, eyes);
+        if (_world.Seamless) (_gone, cut) = (1, true); else if (_journey.Arrived || _journey.Phase != Phase.Play || _world.Shade(1) >= 1 || _seen.Eye == _seen.Target) _gone = 1;
+        else if (other || jump > .30f)
+        {
+            var (yaw, pitch) = Turned(eyes); var (fromYaw, fromPitch) = Turned(_seen); float turn = MathF.IEEERemainder(fromYaw - yaw, MathF.Tau), nod = fromPitch - pitch, all = MathF.Abs(turn) + MathF.Abs(nod);
+            if (far > .02f || all > .02f || MathF.Abs(_seen.FieldOfView - eyes.FieldOfView) > .01f || MathF.Abs(_seen.Roll - eyes.Roll) > .02f)
+            {
+                if (far < 8 && (far < .8f || _world.Level.Sees(_seen.Eye, eyes.Eye))) { (_off, _offYaw, _offPitch, _offRoll, _offField, _gone) = (_seen.Eye - eyes.Eye, turn, nod, _seen.Roll - eyes.Roll, _seen.FieldOfView - eyes.FieldOfView, 0); _lasts = Math.Clamp(.35f + .13f * far + .32f * all, .35f, 1.7f); cut = false; }
+                else { _gone = 1; cut = true; _world.Blink(); }
+            }
+            else cut = false;
+        }
+        _strays = 0;
+        if (_gone < 1)
+        {
+            _gone = MathF.Min(1, _gone + 1 / (60 * _lasts)); float t = _gone, k = 1 - t * t * t * (t * (6 * t - 15) + 10); var (yaw, pitch) = Turned(eyes); var eye = eyes.Eye + _off * k; pitch = Math.Clamp(pitch + _offPitch * k, -1.5f, 1.5f); var (s, c) = MathF.SinCos(yaw + _offYaw * k); var (up, flat) = MathF.SinCos(pitch);
+            eyes = new(eye, eye + new Vector3(s * flat, up, -c * flat), eyes.FieldOfView + _offField * k, eyes.Roll + _offRoll * k); _strays = _off.Length() * k;
+        }
+        _seen = eyes; _camera.Tick(new(eyes.Eye)); _camera.Show(eyes, cut);
+        static (float Yaw, float Pitch) Turned(CameraPose pose) { var way = Vector3.Normalize(pose.Target - pose.Eye); return (MathF.Atan2(way.X, -way.Z), MathF.Asin(Math.Clamp(way.Y, -1, 1))); }
+    }
+    private CameraPose _wants; private Vector3 _wanted;
 
     /// <summary>Where the camera is between the last tick and this one, and which shot it is. For the tools.</summary>
     internal CameraPose Between(float blend) => _camera.PoseAt(blend);
     internal int Shot => _camera.Shot;
+    /// <summary>How dark the picture is because the player is taken somewhere else, from 0 to 1.</summary>
+    internal float Shade => _world.Shade(1);
 
     protected override void OnCommand(PlayerCommand command)
     {
@@ -146,7 +180,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             // The chapter loads while its page is being read.
             bool full = Full; if (!full) Furnish(false, Math.Max(8, .3f * took)); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages, _album)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
             // Chapter 4 ends in the dark, and the torn page comes out of it.
-            float dim = _journey.Phase == Phase.Title ? Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1) : _journey.Phase == Phase.Page && _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0; (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, Math.Max(full ? 24 : 12, (_waiting ? .6f : .3f) * took), _waiting ? 48 : 12); return _table;
+            float dim = _journey.Phase == Phase.Title ? Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1) : _journey.Phase == Phase.Page && (_journey.Ended || _journey.Chapter.Number == 5) ? Math.Clamp((_journey.Chapter.Number == 5 ? 2.2f : 1) - (_journey.Age - 1 + blend) / 60, 0, 1) : 0; (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, Math.Max(full ? 24 : 12, (_waiting ? .6f : .3f) * took), _waiting ? 48 : 12); return _table;
         }
         // Another ground within a chapter, or the same one after a fall. Black costs nothing, so all the time goes into the ground.
         if (_waiting) { _night.Batches.Clear(); (_overlay ??= new()).Wait(_night, aspect, _world.Chapter.Meanwhile(_world.Beat.Name), (now - _black) / 1000f); Stock.Ahead(_night, Math.Max(24, .6f * took), 48); return _night; }
@@ -154,17 +188,17 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
         // With the notebook before the eyes the world holds its breath, and only the weather goes on.
-        Studio.Turn = (int)TickAt(blend); Studio.Chase(_world); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null; scene.DepthOfField = null;
+        Studio.Turn = (int)TickAt(blend); Studio.Chase(_world); float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .15f || _world.Role is Examine { Close: true }; bool busy = _world.Hero.Limbs.Away = held > .15f && _journey.Reading == null || _strays > .12f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)
         {
             _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); if (_strays > .12f) scene.Batches.RemoveAll(b => b.FirstPerson || b.Id == "self"); }
         }
         if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages, _album)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
-        float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
+        float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null && _world.Tick < 60 ? 0 : MathF.Max(Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1), Eased(_world.Shade(blend))) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
         Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
