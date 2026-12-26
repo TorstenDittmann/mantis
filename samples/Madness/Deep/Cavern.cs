@@ -114,7 +114,7 @@ internal sealed class Cavern : Place
 
     public override void Lay(World world, Level level)
     {
-        Line(); _rock = Sculpt(); Hall.Lay(level);
+        _lining.Clear(); Rubble.Clear(); Line(); _rock ??= Sculpt(); Hall.Lay(level);
         level.Later.Enqueue(() => { int id = level.Rigid.AddGround(_rock, .7f); level.Made(id, at => Litter(at) > .45f ? Stuff.Gravel : at.Y < Floor(at) + .3f ? Stuff.Polished : Stuff.Rock); });
         level.Later.Enqueue(() =>
         {

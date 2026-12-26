@@ -151,6 +151,12 @@ internal sealed class Cold(Vector3 origin) : History(origin)
 
     // ---- The one who plays by itself
 
+    // Whoever has fallen, and the fires that burn low. Without a flame, the fire where one can take it.
+    public override IEnumerable<Vector3> Marks(World world)
+    {
+        if (Stage == 2) return _down ? [] : [O + new Vector3(0, Floor(new(0, 0, Shore)) + 2, Shore)]; if (_flame < .05f) return _fires.Where(f => f.Burns > .05f).OrderBy(f => Flat(f.At, _feet)).Take(1).Select(f => O + f.At + new Vector3(0, 2, 0));
+        return [.. _walkers.Where(w => w.Fallen > 0 && !w.Lost).Select(w => O + w.At + new Vector3(0, 1.4f, 0)), .. _fires.Where(f => f.Burns < .45f).Select(f => O + f.At + new Vector3(0, 2, 0))];
+    }
     protected override PlayerCommand Think(World world)
     {
         bool gust = _wind > .22f || _gust > 100000; PlayerCommand Go(Vector3 to, Vector3? look = null, float near = 1.7f) { var way = to - _feet; way.Y = 0; float far = Length(way); var command = Steer(world, look ?? O + _feet + new Vector3(way.X, 1.8f, way.Z), far > near ? way : default); return gust && _flame > 0 ? command with { Held = PlayerButtons.Aim } : command; }

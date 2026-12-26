@@ -35,7 +35,7 @@ internal static class Flights
         w.Hero.Shake = .5f; w.Say("crash", w.Hero.Eye, Vector3.UnitY, .6f, "plane"); w.Wound(saved ? .12f : .3f, w.Hero.Eye - w.Hero.Forward); if (saved) w.Know("cave.engines"); for (int i = 0; i < 3; i++) fly.Fail(w, i, 0); yield return w.After(2.2f);
         // Outside, a few steps behind the tail, with the plane on its one ski and the mountains over it.
         yield return w.Veil(); down.Rest(fly); var way = fly.Plane.Ahead with { Y = 0 }; way = Exact.Scale(way, 1 / Exact.Length(way)); var stands = fly.At + Exact.Scale(way, -18) + new Vector3(way.Z, 0, -way.X) * 8; w.Be(new Walk(), cut: true); w.Hero.Place(w, w.Level.On(stands.X, stands.Z), .30f); w.Hero.Pitch = .06f; w.Cut = true;
-        w.Blow(w.Coming with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
+        w.Blow(w.Coming with { Wind = new(11, 4), Gusts = .6f, Drift = .08f, Snow = 0, Mist = 0, Cloud = .2f }, 5); w.Speak(Lines03.Landed, Lines03.Peaks); w.Aim("Look up"); w.Mark(WhiteSouth.Overhead); yield return w.Hush(); yield return w.After(1.5f); down.Clear(); w.Blow(w.Chapter.Air, 0);
     }
 
     // ---- Chapter 5: seven hundred miles in two gales
