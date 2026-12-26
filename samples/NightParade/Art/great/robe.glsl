@@ -14,6 +14,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 uv = i.uv; float open = clamp(i.color.y, 0., 1.), edge = i.color.z, layer = floor(i.color.x * 10.), kind = floor(i.color.w - .5), pixel = length(dFdx(uv)) + length(dFdy(uv)), close = 1. - smoothstep(.0006, .0024, pixel), near = 1. - smoothstep(.003, .012, pixel);
     float big = cloud(uv * 3.1 + layer * 13.), mid = cloud(uv * 14. + layer * 5.), fine = noise2(uv * 260.); vec3 c = s.baseColor; float rough = .8, metal = 0.; vec2 slope = vec2(0.); s.translucency = vec3(0.);
     if (kind > 1.5) { c = vec3(.60, .57, .49) * (.80 + .25 * mid); c = mix(c, vec3(.36, .27, .16), smoothstep(.55, .75, big) * .6); rough = .85; s.translucency = vec3(.22, .18, .12); }
+    else if (kind > .5 && i.color.x > .5) { float twist = noise2(vec2(uv.x * 40. + uv.y * 260., uv.y * 9.)); c = mix(vec3(.10, .010, .008), vec3(.36, .040, .026), twist) * (.7 + .5 * mid); c = mix(c, vec3(.20, .13, .10), .35 * smoothstep(.55, .8, big)); rough = .74; slope = vec2(twist - .5, .5 - twist) * .8 * near; }
     else if (kind > .5) {
         float halm = noise2(vec2(uv.x * 16. + uv.y * 3., uv.y * 420.)), dark = noise2(vec2(uv.x * 7., uv.y * 130.)); c = mix(vec3(.11, .075, .036), vec3(.46, .36, .19), halm * .75 + .25 * mid) * (.6 + .5 * dark); rough = .78; slope = vec2(0., (halm - .5) * 1.2 * near);
     } else {
@@ -22,7 +23,8 @@ void surface(inout Surface s, SurfaceInput i) {
         else if (layer < 1.5) { c = mix(vec3(.40, .345, .250), vec3(.56, .51, .41), mid); }
         else if (layer < 2.5) { c = mix(vec3(.022, .040, .075), vec3(.060, .098, .150), mid); c = mix(c, vec3(.30, .32, .32), .8 * stripes(uv / .055) * near + .25 * (1. - near)); }
         else if (layer < 3.5) { c = mix(vec3(.085, .095, .035), vec3(.170, .165, .070), mid); }
-        else { c = mix(vec3(.14, .105, .075), vec3(.25, .20, .15), mid); }
+        else if (layer < 4.5) { c = mix(vec3(.14, .105, .075), vec3(.25, .20, .15), mid); }
+        else { c = mix(vec3(.050, .030, .019), vec3(.105, .066, .042), mid); }
         // Washed out by rain on what stands up, and brown in the folds, where nobody has washed it.
         float rub = smoothstep(.45, .80, big + .30 * open - .10); c = mix(c, vec3(dot(c, vec3(.30))) * .85 + c * .25 + .014, rub * .55); gold *= 1. - .75 * rub; float stain = cloud(uv * 4.3 + 21. + layer * 3.), rim = smoothstep(.030, .0, abs(stain - .61)); c *= 1. - .34 * rim - .30 * smoothstep(.61, .68, stain); c = mix(c, c * vec3(.42, .33, .25), smoothstep(.4, 1., edge) * .8); if (kind < .5) { float mud = smoothstep(.05, .85, edge + .55 * (mid - .5)); c = mix(c, vec3(.040, .028, .019) * (.7 + .6 * fine), .62 * mud); gold *= 1. - .9 * mud; }
         // Mended wherever it was torn: rows of small stitches in white thread.
