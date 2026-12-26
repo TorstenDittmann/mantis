@@ -136,7 +136,7 @@ internal sealed class Lesson : Hunt
     /// <summary>What moves, the flag or the wind? You close your eyes once, and now it is the moon. It climbs over your head and stops behind him, and there it stays until it is decided.</summary>
     public static Sites.OwnSky? Sky(ProjectGame w)
     {
-        if (w.Running is not Lesson) return null; var n = Of(w); if (n.High) return new(20.6f, 2.06f, 1.0f, 10, .97f); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return new(float.Lerp(21, 27.5f, t) % 24, Compass, .75f);
+        if (w.Running is not Lesson) return null; var n = Of(w); if (n.High) return new(20.6f, 2.06f, .35f, 9, .97f); if (n.It == null && n.T < Shut) return null; float t = n.It != null ? 1 : Easing.Smooth((n.T - 120) / 330f); return new(float.Lerp(21, 27.5f, t) % 24, Compass, .75f);
     }
     private const int Shut = 14, Folded = 16; private const float Compass = .50f;
     public static float Lid(ProjectGame w, float blend)

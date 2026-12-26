@@ -261,13 +261,13 @@ internal sealed partial class Abbot : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 1.7f : 1); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
+        if (Mood == Sermon.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); Moon(canvas, canvas.Between(_from, Feet), Top ? 2.3f : 1); Show(canvas, _motion, canvas.Between(_from, Feet), ahead, float.Lerp(_pitchWas, _pitch, canvas.Blend), float.Lerp(_rollWas, _roll, canvas.Blend));
     }
     /// <summary>The moon goes with him wherever he is. It stands behind him and above, as seen by whoever looks, so that one never loses a black bird in a black sky.</summary>
     public static void Moon(Canvas canvas, Vector3 feet, float much = 1)
     {
         var middle = feet + new Vector3(0, 1.5f, 0); var from = middle - canvas.Eye; float far = from.Length(); if (far > 60) return; from.Y = 0; from = Vector3.Normalize(from + new Vector3(0, 0, .001f)); var side = Vector3.Cross(from, Vector3.UnitY);
-        canvas.Lights.Add(LocalLight.Point(middle + from * 1.9f + new Vector3(0, 2.4f, 0), new Vector3(.50f, .72f, 1) * .62f * much, 6.5f, false) with { Falloff = 1.2f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(middle - from * 2.2f + side * 1.6f + new Vector3(0, 1.1f, 0), new Vector3(.66f, .74f, .86f) * .16f * much, 6, false) with { Falloff = 1.2f, Scatter = 0 });
+        canvas.Lights.Add(LocalLight.Point(middle + from * 1.9f + new Vector3(0, 2.4f, 0), new Vector3(.50f, .72f, 1) * .62f * much, 6.5f, false) with { Falloff = 1.2f, Scatter = 0 }); canvas.Lights.Add(LocalLight.Point(middle - from * 2.2f + side * 1.6f + new Vector3(0, 1.1f, 0), new Vector3(.66f, .74f, .86f) * .16f * much * much * .7f, 6, false) with { Falloff = 1.2f, Scatter = 0 });
     }
     /// <summary>He is turned round his middle and not round his feet.</summary>
     public static void Show(Canvas canvas, TenguMotion motion, Vector3 feet, Vector3 ahead, float pitch, float roll)
