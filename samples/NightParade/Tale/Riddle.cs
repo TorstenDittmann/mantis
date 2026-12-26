@@ -34,6 +34,7 @@ internal static class Leaves
     {
         foreach (var (hunt, name, picture) in ((string, string, string)[])[("ape", w.Fact("ape.name") is { Length: > 0 } n ? n : "Hihi", "hihi"), ("mill", "Kappa", "kappa"), ("lantern", "Rin", "lantern"), ("water", "Tsurara-onna", "yuki")])
             if (w.Fact("hunt." + hunt) is "killed" or "bound" or "settled") yield return (hunt, name, picture, w.Fact("hunt." + hunt));
+        foreach (var h in Hunt.All) if (w.Fact("hunt." + h.Id) is ("killed" or "bound" or "settled") and var how && h.Page(how) is { } page) yield return (h.Id, page.Name, page.Picture, how);
     }
 
     /// <summary>What is written beside the newest picture: one sentence about what one leaves behind, and one about what one takes along.</summary>
@@ -56,12 +57,15 @@ internal static class Leaves
             ("water", "bound") => "This page is cold, even in summer.",
             ("water", _) => "In Yunomori a window stays open at night.",
             ("lantern", _) => "Nobody has lit your lantern tonight.",
-            _ => ""
+            _ => Hunt.Of(hunt)?.Page(ending)?.Said ?? ""
         }, ending switch { "killed" => "Your blade bites deeper.", "bound" => "It comes out once, in a fight.", _ => "It will remember you once, when you fall." });
     }
 
     /// <summary>The places that stand on the map: those where one has been.</summary>
     public static Place[] Seen(ProjectGame w) => [.. Isle.Places.Where(p => w.Fact("seen." + p.Id) != "" || p.Id is "litter" or "den" && w.Fact("hunt.ape") != "" || p.Id == "mill" && w.Fact("mill.terms") != "")];
+
+    /// <summary>All that stand on the map: those where one has been, and behind them those of which somebody has told.</summary>
+    public static Place[] Known(ProjectGame w) { var seen = Seen(w); return [.. seen, .. Heard.Of(w).Except(seen)]; }
 
     /// <summary>What one thinks of a place. It never says what a thing means.</summary>
     public static string Thought(ProjectGame w, string place) => place switch
@@ -77,7 +81,7 @@ internal static class Leaves
     };
 
     /// <summary>Where a contract that one has taken wants one to go. The map opens there.</summary>
-    public static Place? Bound(ProjectGame w, Place[] seen) => Bride.Waits(w) && w.Fact("ape.terms") != "" ? seen.FirstOrDefault(p => p.Id == "momiji") : w.Fact("mill.terms") != "" && w.Fact("hunt.mill") == "" ? seen.FirstOrDefault(p => p.Id == "mill") : null;
+    public static Place? Bound(ProjectGame w, Place[] seen) => Bride.Waits(w) && w.Fact("ape.terms") != "" ? seen.FirstOrDefault(p => p.Id == "momiji") : w.Fact("mill.terms") != "" && w.Fact("hunt.mill") == "" ? seen.FirstOrDefault(p => p.Id == "mill") : w.Fact("told.last") is { Length: > 0 } told && Heard.Only(w, told) ? seen.FirstOrDefault(p => p.Id == told) : null;
 
     /// <summary>What the guests of the wake have said about the miller, as somebody writes it down who walks: who was asked, stands here. Two lines contradict each other, and stay so.</summary>
     private static string Hearsay(ProjectGame w)

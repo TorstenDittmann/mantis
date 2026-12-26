@@ -96,7 +96,9 @@ internal sealed partial class Ape : Foe
     private Hunter Hunter => _game.Hunter;
     public override bool Hostile => Mood is not (Mood.Gone or Mood.Dead or Mood.Kneel or Mood.Rest or Mood.Prowl or Mood.Washes);
     /// <summary>Who has fallen twice meets a beast that has fought as long as he has.</summary>
-    public override float Force => (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
+    /// <summary>It has only come to ask, in the last night, and does not strike as hard as in its den.</summary>
+    internal bool Visits;
+    public override float Force => (Visits ? .5f : 1) * (Fury > 0 ? 1.6f : Rage || Calmed ? 1.25f : 1) * MathF.Max(.55f, 1 - .15f * MathF.Max(0, _game.Falls - 1));
     public override bool Here => Mood is not (Mood.Gone or Mood.Dead);
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public override bool Open => Mood is Mood.Reel or Mood.Fall or Mood.Laugh or Mood.Harried or Mood.Stuck || Mood == Mood.Attack && Blow is { } b && Ticks > Wind(b) + b.Strike;

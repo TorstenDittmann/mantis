@@ -101,9 +101,11 @@ internal sealed class ColdWater : Hunt
         ("tsurara", "Tsurara-onna", "the wife of ice", "An icicle that somebody found beautiful. She comes with nothing, stays the winter, and never wants to bathe."),
         ("yukinba", "Yukinba", "the old one of the snow", "She hops on one leg and looks for children. She leaves one print where others leave two.")
     ];
-    private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("water.sign." + c.Id) != "");
+    private static int Found(ProjectGame w) => Clues.Count(c => w.Fact("water.sign." + c.Id) != "") + (Hunter(w) ? 1 : 0);
+    /// <summary>Somebody was on the way to her before you and froze above the road. Whoever finished his sign knows one thing more.</summary>
+    private static bool Hunter(ProjectGame w) => w.Fact("water.hunter") != "";
     private static bool Right_(ProjectGame w) => w.Fact("water.name") == "tsurara";
-    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.water") is "" or "after" ? null : new([.. Clues.Where(c => w.Fact("water.sign." + c.Id) != "").Select(c => ("water_" + c.Id, c.Noted))], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("water.name")), Found(w) < 2 ? "One thing is not yet a name." : Of(w).Thrown ? "The ink is dry." : "", i => { w.Facts["water.name"] = Names[i].Id; w.Reading = false; w.Cue("brush", w.Hunter.Eyes, .8f); });
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.water") is "" or "after" ? null : new([.. Clues.Where(c => w.Fact("water.sign." + c.Id) != "").Select(c => ("water_" + c.Id, c.Noted)), .. Hunter(w) ? ((string, string)[])[("water_hunter", "He wrote: ice")] : []], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("water.name")), Found(w) < 2 ? "One thing is not yet a name." : Of(w).Thrown ? "The ink is dry." : "", i => { w.Facts["water.name"] = Names[i].Id; w.Reading = false; w.Cue("brush", w.Hunter.Eyes, .8f); });
 
     private static IEnumerable<Func<bool>> Signs(ProjectGame w)
     {
@@ -124,6 +126,7 @@ internal sealed class ColdWater : Hunt
     private static IEnumerable<Func<bool>> Knock(ProjectGame w)
     {
         var n = Of(w); if (w.Hour is > 4 and < 21.05f) w.Hour = 21.05f; var from = BathYard.Stand(Seat.X, Seat.Y); if (Far(w.Hunter.Feet, from) > 5) w.Hunter.Place(from, Flat(BathYard.Stand(Gate.X, Gate.Y) - from)); w.Hunter.Lamp.Lit = false; w.Dog.Place(BathYard.Stand(Seat.X - 1.1f, Seat.Y + .5f), Hounds.Dogs.Heel); w.Facts["water.night"] = "";
+        w.Cue("bar-grip", BathYard.On(-3.3f, -1.31f, 1.3f), .7f);
         // Whoever has written the name that brings fire is not asked for anything.
         if (w.Fact("water.name") == "yukionna") n.T = -40;
         yield return () => n.T >= Turns; var g = n.Guest = new Guest(w, n, 11 + w.Falls * 7); w.Foes.Add(g); g.Place(Her, new(-.80f, 0, -.60f), GuestMood.Comes);

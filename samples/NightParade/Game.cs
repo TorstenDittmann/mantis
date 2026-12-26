@@ -98,6 +98,7 @@ public sealed partial class ProjectGame : MenuGame
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Yokai.MillersDaughter.Forget(this); Yokai.Silk.Forget(this); Prints.Forget(this); Yielding.Forget(this); Yokai.Teahouse.Forget(this); Yokai.Otama.Forget(this); Basket.Forget(this); Tale.Again.Forget(this); Upstairs.Forget(this); Evening.Forget(this); Trap.Forget(this); Hounds.Cats.Forget(this); Sites.All.Forget(this); Hounds.Vixen.Forget(this); Hounds.Kuzuha.Forget(this); Hounds.Coldfire.Forget(this); Hounds.Whiteout.Forget(this); Hounds.Tarn.Forget(this); Hounds.Snowed.Forget(this); Hounds.Roadside.Forget(this); Homecoming.Forget(this); Parting.Forget(this); Homes.Kitchen.Forget(this); Pass.Cold.Forget(this); Pass.Breath.Forget(this); Pass.ColdWater.Forget(this); Pass.Neighbours.Forget(this); WayBack.Forget(this); Frogs.Forget(this); Wake.Forget(this);
         Hounds.Shoal.Forget(this);
+        Heard.Forget(this);
         Seat.Forget(this);
         Parade.Forget(this);
         Remains.Forget(this);
@@ -201,9 +202,9 @@ public sealed partial class ProjectGame : MenuGame
         {
             // Somebody up there owes you.
             Helped = 1; Hunter.Health = 55; Hunter.Act = Act.Reel; Hunter.Ticks = 0;
-            if (Ape.Mood == Mood.Hold) Ape.Release(true); else Ape.Down(130);
+            if (Ape.Mood == Mood.Hold) Ape.Release(true); else if (Chapter != Chapter.Free) Ape.Down(130);
             Speak("Above you, something that you once let go has thrown a stone.", 220);
-            Cue("stone", Ape.Head, 1.3f);
+            Cue("stone", Chapter == Chapter.Free && Rival is { } foe ? foe.Heart : Ape.Head, 1.3f);
             return;
         }
         Falls++; _down = 1;
@@ -253,7 +254,7 @@ public sealed partial class ProjectGame : MenuGame
     }
 
     internal void Stop(int ticks) => _stop = Math.Max(_stop, ticks);
-    internal void Tell(string text, int ticks = 0) => (Line, LineTicks) = (text, ticks > 0 ? ticks : 110 + text.Length * 3);
+    internal void Tell(string text, int ticks = 0) { (Line, LineTicks) = (text, ticks > 0 ? ticks : 110 + text.Length * 3); Tale.Heard.Hear(this, text); }
     private readonly HashSet<string> _taught = [];
     private readonly Dictionary<string, (int Times, long Last)> _lessons = [];
     /// <summary>What answers a blow of the ape, or nothing.</summary>
@@ -270,6 +271,7 @@ public sealed partial class ProjectGame : MenuGame
     /// </summary>
     internal bool Teach(string blow)
     {
+        if (Running is Tale.Parade) return false; // in the last night nobody teaches any more
         string text = Answer(blow); if (blow == "backhand") return false;
         if (text == "") { text = Yokai.KappaShow.Teach(blow); if (text != "" && _taught.Add(blow)) Tell(text, 200); return false; }
         var (times, last) = _lessons.GetValueOrDefault(blow, (0, -9999)); if (times >= 4 || Hunter.Met(blow == "throw" ? "stone" : blow) || times > 0 && Tick - last < 300) return false;
@@ -282,7 +284,7 @@ public sealed partial class ProjectGame : MenuGame
     /// <summary>From here on it is silent: no text stands on the picture any more, not even one that somebody is still reading.</summary>
     internal void Hush() => (LineTicks, VoiceTicks, Silent) = (0, 0, Tick);
     internal long Silent { get; private set; } = -1;
-    internal void Speak(string text, int ticks) => (Voice, VoiceTicks) = (text, ticks);
+    internal void Speak(string text, int ticks) { (Voice, VoiceTicks) = (text, ticks); Tale.Heard.Hear(this, text); }
     internal void Quake(Vector3 at, float strength) => Shaking.AddAt(Hard, at, Hunter.Eyes, 14, MathF.Min(1, strength * .8f));
 
     private static readonly Shake Hard = Shake.Hit with { Move = Shake.Hit.Move * 2, Turn = Shake.Hit.Turn * 2 };
@@ -397,7 +399,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
         {
-            if (!Ape.Here) Unroll();
+            if (!Ape.Here || Chapter == Chapter.Free) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
             {
                 Called = 1; Pictures--;
@@ -406,7 +408,7 @@ public sealed partial class ProjectGame : MenuGame
                 Cue("roar", Ape.Heart, 1.3f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.3f);
             }
         }
-        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here)
+        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here && Chapter != Chapter.Free)
         {
             if (Named < 0) Tell("Blank paper. It needs a name first. [scroll]");
             else
@@ -457,7 +459,7 @@ public sealed partial class ProjectGame : MenuGame
     private double _leaf;
     internal void Unroll()
     {
-        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, Leaves.Bound(this, seen) ?? seen.MinBy(p => Far(p.At, Hunter.Feet))));
+        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Known(this); Spotted = Math.Max(0, Array.IndexOf(seen, Leaves.Bound(this, seen) ?? seen.MinBy(p => Far(p.At, Hunter.Feet))));
         if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;
         Cue("paper", Hunter.Eyes, .8f);
     }
@@ -470,7 +472,7 @@ public sealed partial class ProjectGame : MenuGame
             int leaf = Leafed, focus = Focus, spot = Spotted, names = riddle?.Names.Length ?? 0;
             if (Leafed == Leaves.Names && (side == 0 || Focus + side >= 0 && Focus + side < names)) Focus = (Focus + side + down + names) % Math.Max(1, names);
             else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.Parade);
-            else if (Leafed == Leaves.Map && Leaves.Seen(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
+            else if (Leafed == Leaves.Map && Leaves.Known(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
             if (leaf != Leafed) Cue("paper", Hunter.Eyes, .8f); else if (focus != Focus || spot != Spotted) Cue("paper", Hunter.Eyes, .3f);
         }
         _leaf = go;
