@@ -44,6 +44,8 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 
 // The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
 // How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
+// The arms and the sword keep two of the three axes they were sculpted in as the UV and the third as the alpha of their colour. Strokes run along the limb and along the blade.
+static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
 static string Brush(string source)
 {
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
@@ -59,7 +61,7 @@ void Calm(JsonObject surfaces)
         var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
         string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
         if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
-        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Brush(source) + last;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Brush(source) + last;
         // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
         if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
         Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);
