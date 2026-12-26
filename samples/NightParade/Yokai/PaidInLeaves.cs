@@ -23,6 +23,8 @@ internal enum Trick { Day, Comes, Pays, Goes, Stone, Runs, Post, Kettle, Stump, 
 /// </summary>
 internal sealed class PaidInLeaves : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("Tanuki", "tanuki", ending switch { "killed" => "The leaf on this page is still green.", "bound" => "This page is warm, like a kettle.", _ => "On some days seven stones stand beside that road." });
     public override string Id => "leaves"; public override string Title => "Paid in leaves";
     private static readonly Lazy<Place> Here_ = new(() => { var at = Homes.Stall.Middle; return new("leaves-stall", "the charcoal stall", Region.Red, at.X, at.Z, 14, "hunt"); }); public override Place Where => Here_.Value;
     public override Step[] Steps { get; } = [new("dusk", Dusk)];

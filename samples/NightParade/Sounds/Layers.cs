@@ -173,7 +173,7 @@ internal static class Layers
         // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.
         // Four men who run away. See Bearers.
         On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
-        On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
+        On("sandal", new Layer("straw_step", 1, 9, 60) { Vary = .07f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
         // Hands that clap against the silence: Isa and the children inside, and old Tome outside beside the drum.
         On("coast-clap", new Layer("coast_clap", 1, 4.5f, 60) { Vary = .02f, Dull = 2200, Priority = 2 }); On("coast-clap-child", new Layer("coast_clap_child", 1, 4, 50) { Vary = .03f, Dull = 2400, Priority = 2 }); On("coast-clap-old", new Layer("coast_clap_old", 1, 9, 80) { Vary = .025f, Dull = 2200, Priority = 2 });
