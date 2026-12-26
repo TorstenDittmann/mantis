@@ -16,6 +16,8 @@ internal sealed class Wonders
 {
     private const int Slot = 420;
     private static readonly ConditionalWeakTable<ProjectGame, Wonders> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     internal static Wonders Of(ProjectGame w) => Games.GetValue(w, _ => new());
 
     // The fireball: its first tick, where from and where to, seen from the one who looks.
