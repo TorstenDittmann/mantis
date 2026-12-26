@@ -27,7 +27,7 @@ internal static class Haul
         var n = Skiff.Of(w); if (!Matrix4x4.Invert(eyes, out var back)) return false; var low = new Vector3(0, -.42f * (1 - free), .06f * (1 - free));
         if (h.Cradles) _cradled = true; else if (n.Pulling > 0 || n.Bailing > 0) _cradled = false;
         if (_cradled) { if (!Yokai.WetWomanPicture.Cradle(canvas, w, limbs, eyes, low)) { limbs.Right = (new Vector3(.21f, -.36f, -.30f) + low, Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1); limbs.Hand = limbs.Right; } }
-        else if (Mine.Of(w).Aboard) Sculls(canvas, Mine.Of(w), limbs, back, low);
+        else if (Mine.Of(w).Aboard) Sculls(canvas, w, Mine.Of(w), limbs, back, low);
         else if (h.Scoops) Scoops(canvas, w, n, limbs, eyes, back, low); else Pulls(canvas, w, n, limbs, eyes, back, low);
         limbs.Bare = true; limbs.Twist = 0; limbs.Shoulders = h.Scoops ? new(0, -.27f, .08f) : new(0, -.36f, -.06f); limbs.Wide = h.Scoops ? 0 : .20f; limbs.Wring = 0; limbs.Off = 0; limbs.Over = limbs.Falls = 0; limbs.Inside = limbs.Sticks = false; limbs.Draw(canvas.Scene, Strokes.Low, eyes); (limbs.Right, limbs.Hand, limbs.Bare, limbs.Wide) = (null, null, false, 0); return true;
     }
@@ -40,12 +40,20 @@ internal static class Haul
     // ---------------------------------------------------------------- the oar
 
     /// <summary>Both hands on the handle of the long oar, the left one at its end. Whoever looks far away from the bow lets the farther one go.</summary>
-    private static void Sculls(Canvas canvas, Mine boat, Limbs limbs, in Matrix4x4 back, Vector3 low)
+    private static void Sculls(Canvas canvas, ProjectGame w, Mine boat, Limbs limbs, in Matrix4x4 back, Vector3 low)
     {
         Vector3 end = Vector3.Transform(boat.Grip(1.69f, canvas.Blend), back), mid = Vector3.Transform(boat.Grip(1.50f, canvas.Blend), back), line = Vector3.Normalize(end - mid); bool Near(Vector3 p) => p.Z < -.06f && p.Length() < .95f;
+        if (boat.Net(w, canvas) is { } net)
+        {
+            // The net goes from the hands over the rail into the sea, and they take turns.
+            Vector3 left = Vector3.Transform(net.Left, back), right = Vector3.Transform(net.Right, back), goes = Vector3.Normalize(Vector3.TransformNormal(net.Way, back));
+            if (Near(left)) { var (at, turn, curl) = Limbs.Around(Flip(left + low), Flip(goes), Flip(Vector3.Normalize(new(-.45f, .85f, .25f))), .022f); limbs.Hand = (at, turn, curl, 1); } if (Near(right)) { var (at, turn, curl) = Limbs.Around(right + low, goes, Vector3.Normalize(new(.45f, .85f, .25f)), .022f); limbs.Right = (at, turn, curl, 1); }
+            if (!Near(left)) limbs.Hand = Down(-1); if (!Near(right)) limbs.Right = Down(1); return;
+        }
         if (Near(end)) { var (at, turn, curl) = Limbs.Around(Flip(end + low), Flip(line), Flip(Vector3.Normalize(new(-.35f, .9f, .25f))), .024f); limbs.Hand = (at, turn, curl, 1); }
         if (Near(mid)) { var (at, turn, curl) = Limbs.Around(mid + low, line, Vector3.Normalize(new(.45f, .85f, .25f)), .025f); limbs.Right = (at, turn, curl, 1); }
-        if (!Near(end)) limbs.Hand = (new Vector3(-.30f, -.75f, -.10f), Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1); if (!Near(mid)) limbs.Right = (new Vector3(.30f, -.75f, -.10f), Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1);
+        if (!Near(end)) limbs.Hand = Down(-1); if (!Near(mid)) limbs.Right = Down(1);
+        static (Vector3, Quaternion, float[], float) Down(int side) => (new Vector3(.30f * side, -.75f, -.10f), Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1);
     }
 
     // ---------------------------------------------------------------- the rope
