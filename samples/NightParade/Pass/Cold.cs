@@ -53,7 +53,7 @@ internal static class Cold
     {
         n.FreeBefore = n.Free; var h = w.Hunter; bool idle = w.Rival == null && h.Act == Blade.Act.Ready && !h.Guarding && !h.Dodging && !h.Seated && !h.Bow.Out && h.Lifts <= 0 && !w.Reading;
         if (n.Blows >= 0 && ++n.Blows > Breathes) (n.Blows, n.Rests) = (-1, Pause);
-        if (n.Blows is 42 or 90) w.Cue("blow-hands", h.Eyes, .5f);
+        if (n.Blows is 42 or 90) { w.Cue("blow-hands", h.Eyes, .5f); n.Much = MathF.Max(0, n.Much - Blade.WarmBreath.Warms(w)); }
         if (n.Rests > 0) n.Rests--;
         if (!idle) { if (n.Blows >= 0) (n.Blows, n.Rests) = (-1, 600); n.Free = MathF.Max(0, n.Free - .12f); return; }
         n.Holds = n.Warm && n.Much > (n.Holds ? .05f : .25f);

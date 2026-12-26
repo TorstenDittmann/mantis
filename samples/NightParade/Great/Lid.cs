@@ -20,6 +20,8 @@ using Choir = MantisProject.Coast.Choir;
 /// </summary>
 internal sealed class TheLid : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("Hanzaki", "hanzaki", ending switch { "killed" => "The temple is quiet. It had never been quiet.", "bound" => "This page hums when one closes it.", _ => "Whoever hums on that shore does not hum alone." });
     public const float Low = Sunken.Floor + .12f, High = Sunken.Floor + .70f;
     public override string Id => "temple"; public override string Title => "The lid"; public override Place Where => Isle.Of("temple");
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
