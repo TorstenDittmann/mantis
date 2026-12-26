@@ -145,7 +145,7 @@ internal static class Pier
     }
 
     /// <summary>A ladle with its handle upward. An open one has no bottom.</summary>
-    private static void Dip(Maker q, bool open)
+    internal static void Dip(Maker q, bool open)
     {
         const float l = .54f, r = .092f; q.Tube(New, [new(0, .026f, 0), new(0, -.02f, 0), new(.002f, -l * .5f, 0), new(0, -l - .11f, 0)], t => .0115f + .0025f * t, null, 10, (t, a) => 1 + .02f * Sin(a * 3 + t * 9), 0, true);
             // A cup of bent wood, sewn with bark where its ends meet. The handle goes through its wall.

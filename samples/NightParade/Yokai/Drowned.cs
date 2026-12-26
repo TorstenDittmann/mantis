@@ -32,9 +32,9 @@ internal sealed class Drowned
         _dared = _dares; float dares = n.Now switch { Knocks.Part.Raps => .15f, Knocks.Part.Asks => .15f + .85f * MathF.Min(1, n.Since / 840f), Knocks.Part.Pours => 1, _ => 0 }; _dares += Math.Clamp(dares - _dares, -.01f, .01f);
         for (int i = 0; i < Count; i++)
         {
-            ref var d = ref _now[i]; _before[i] = d; bool bare = n.With == "", works = n.Now == Knocks.Part.Pours && (n.Works(i, n.Since) || n.Works(i, n.Since + 45));
-            bool there = n.Now switch { Knocks.Part.Raps => i == 0, Knocks.Part.Asks => n.Since > i * 170, Knocks.Part.Pours => true, Knocks.Part.Leaves => n.Since < Lets[i] + 34, _ => false };
-            bool rail = n.Now == Knocks.Part.Pours && !works && n.Since > (n.With == "open" ? 260 : 120) + i * 130 || n.Now == Knocks.Part.Leaves && n.Since < Lets[i];
+            ref var d = ref _now[i]; _before[i] = d; bool bare = n.Bare(i), works = n.Now == Knocks.Part.Pours && (n.Works(i, n.Since) || n.Works(i, n.Since + 45));
+            bool there = n.Now switch { Knocks.Part.Raps => i == 0, Knocks.Part.Asks => n.Since > i * 170, Knocks.Part.Pours => n.There(i), Knocks.Part.Leaves => n.Since < Lets[i] + 34, _ => false };
+            bool rail = n.Now == Knocks.Part.Pours && n.Fight == null && !works && n.Since > (n.With == "open" ? 260 : 120) + i * 130 || n.Now == Knocks.Part.Leaves && n.Since < Lets[i];
             static float To(float x, bool on, float ticks) => Math.Clamp(x + (on ? 1 : -1) / ticks, 0, 1);
             // Nothing of it leaves the water before it is there, and nothing goes under before it has let go.
             d.Up = To(d.Up, there || d.Rail + d.Holds + d.Cups > .3f, there ? 80 : 70); bool ready = d.Up > .7f; d.Raps = To(d.Raps, ready && i == 0 && n.Now == Knocks.Part.Raps && n.Since < 41 * 3 + 20, 34);
@@ -59,9 +59,9 @@ internal sealed class Drowned
         if (Vector3.Distance(canvas.Eye, boat.Translation) > 60) return; float time = canvas.Time, since = n.Since + canvas.Blend - 1, dares = float.Lerp(_dared, _dares, canvas.Blend);
         for (int i = 0; i < Count; i++)
         {
-            var d = Does.Between(_before[i], _now[i], canvas.Blend); if (d.Up <= 0) continue; var (side, z, _) = n.Seat(i); float size = .95f + .035f * (i * 2 % 5), own = i * 2.4f;
+            var d = Does.Between(_before[i], _now[i], canvas.Blend); if (d.Up <= 0) continue; var mine = n.On(i, canvas) * boat; var (side, z, _) = n.Seat(i); float size = .95f + .035f * (i * 2 % 5), own = i * 2.4f;
             // Everything below is for a right arm on the side where X points away from the boat. For the other side the picture is mirrored.
-            var edge = Boat.Line((z + Boat.Half) / (2 * Boat.Half), 2); var knee = Boat.Line((z + Boat.Half) / (2 * Boat.Half), 1); var under = Vector3.Transform(new(side * 1.1f, 0, z), boat); float sea = (Isle.Sea - under.Y) / MathF.Max(.5f, boat.M22);
+            var edge = Boat.Line((z + Boat.Half) / (2 * Boat.Half), 2); var knee = Boat.Line((z + Boat.Half) / (2 * Boat.Half), 1); var under = Vector3.Transform(new(side * 1.1f, 0, z), mine); float sea = (Isle.Sea - under.Y) / MathF.Max(.5f, mine.M22);
             float sways = MathF.Sin(time * .9f + own), lifts = MathF.Sin(time * .63f + own * 1.7f);
             // It stands in the water with its palm to the boat, first only the ends of the fingers. The longer one waits, the higher it comes, and it leans over to the rail.
             var pose = new Pose(Out(edge.X + .66f - .18f * dares + .02f * sways, sea - .165f + .22f * dares + .016f * lifts, z + .03f * MathF.Sin(time * .5f + own)), Limbs.Facing(new(-.25f - .45f * dares, 1, .22f * MathF.Sin(own) + .07f * sways), new(1, .3f, .35f * MathF.Cos(own * 2))), Asks);
@@ -89,7 +89,7 @@ internal sealed class Drowned
             }
             float near = Easing.Smooth(MathF.Max(MathF.Max(d.Rail, d.Raps), MathF.Max(d.Holds, d.Cups))), sinks = 1 - d.Up; sinks *= sinks * (3 - 2 * sinks); var wrist = pose.Wrist - new Vector3(-.05f, .60f, 0) * sinks;
             Bend(_bones[i] ??= [.. Arm.Bones], wrist, pose.Turn, new(edge.X + float.Lerp(.85f, .50f, near), sea - .95f + .50f * near + .25f * Easing.Smooth(d.Raps) - .3f * sinks, z - .10f), pose.Curl, size, 1.6f * d.Raps); var skin = _poses[i] ??= Arm.CreatePose(SkinningMode.Gpu); skin.SetLocal(_bones[i]!);
-            skin.AddTo(canvas.Scene, Matrix4x4.CreateScale(side, 1, 1) * boat, new(i, Math.Clamp((wrist.Y - sea) / .25f, 0, 1), 0, 0));
+            skin.AddTo(canvas.Scene, Matrix4x4.CreateScale(side, 1, 1) * mine, new(i, Math.Clamp((wrist.Y - sea) / .25f, 0, 1), 0, 0));
         }
     }
 

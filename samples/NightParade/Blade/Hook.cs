@@ -38,21 +38,23 @@ internal sealed class Hook(ProjectGame game)
         if (Change == 0 && Does == Hooks.Rests && what != "hook") { (Does, Ticks, Has) = (what == "thrust" ? Hooks.Thrusts : Hooks.Pulls, 0, ""); To = Reaches(what != "thrust"); }
     }
     private float Reaches(bool pulls) { var h = game.Hunter; return Math.Clamp(Knocks.Of(game).Aimed(Skiff.Of(game), h.Eyes, h.Sight, pulls ? Catches : Meets) ?? Most, Least, Most); }
-    private void Gone() { var then = _then; Reset(); game.Hunter.Lamp.Unhook(); if (Skiff.Of(game).Aboard) then?.Invoke(game); }
+    private void Gone() { var then = _then; Reset(); if (Knocks.Of(game).Fight == null) game.Hunter.Lamp.Unhook(); if (Skiff.Of(game).Aboard) then?.Invoke(game); }
 
     /// <summary>Takes from the buttons what belongs to the hook, and gives back the rest.</summary>
     public PlayerCommand Tick(PlayerCommand input)
     {
         if (!Out && Change == 0) return input; var h = game.Hunter; var boat = Skiff.Of(game);
         if (!boat.Aboard || h.Act is Act.Down or Act.Held or Act.Thrown) { _then = null; Gone(); return input; }
+        // While somebody waits for an answer the pole only rests in the hands.
+        if (game.Choosing && Change == 0) { (Does, Ticks, Has) = (Hooks.Rests, 0, ""); return input; }
         if (Out && Change == 0 && (input.Pressed & Bow.Key) != 0) Lay(); bool fire = (input.Pressed & Fire) != 0, aim = (input.Pressed & Aim) != 0;
         const PlayerButtons mine = Fire | Aim | Bow.Key | HandLamp.Key | Sprint; input = input with { Held = input.Held & ~mine, Pressed = input.Pressed & ~mine };
         if (Change > 0)
         {
-            if (++Change == Takes / 2) { Out = !Out; if (Out) h.Lamp.Hang(boat.To(Skiff.Stem)); else { game.Cue("wood", boat.To(Skiff.Beam), .6f); var then = _then; h.Lamp.Unhook(); _then = null; then?.Invoke(game); } }
+            if (++Change == Takes / 2) { Out = !Out; bool own = Knocks.Of(game).Fight != null; if (Out) { if (!own) h.Lamp.Hang(boat.To(Skiff.Stem)); } else { game.Cue("wood", boat.To(Skiff.Beam), .6f); var then = _then; if (!own) h.Lamp.Unhook(); _then = null; then?.Invoke(game); } }
             if (Change > Takes) Change = 0; return input;
         }
-        h.Lamp.Carry(boat.To(Skiff.Stem)); game.Once("[fire] Thrust   [guard] Reach out and pull", 260);
+        if (Knocks.Of(game).Fight == null) h.Lamp.Carry(boat.To(Skiff.Stem)); game.Once("[fire] Thrust   [guard] Reach out and pull", 260);
         if (Does == Hooks.Rests) { if (fire || aim) { (Does, Ticks, Has) = (aim ? Hooks.Pulls : Hooks.Thrusts, 0, ""); To = Reaches(aim); game.Cue("cloth", h.Eyes, .5f); } return input; }
         Ticks++; var (from, tip) = Pole(Ticks);
         if (Does == Hooks.Thrusts)
