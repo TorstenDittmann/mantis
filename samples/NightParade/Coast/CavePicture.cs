@@ -79,6 +79,7 @@ internal static class CavePicture
     {
         Vector3 P(int i) { float a = PI / 2 + i * 4 * PI / 5; return at + right * (Cos(a) * r) + up * (Sin(a) * r); } for (int i = 0; i < (whole ? 5 : 4); i++) m.Tube(Thread, [P(i), P(i + 1)], _ => .015f, null, 5); if (!whole) { var end = P(4); m.Tube(Red, [end, end + right * .05f - up * .10f + Vector3.UnitY * .03f, end + right * .02f - up * .24f + Vector3.UnitY * .02f], _ => .008f, null, 5); m.Tube(Looks.Iron, [end + right * .02f - up * .24f + Vector3.UnitY * .02f, end + right * .07f - up * .36f + Vector3.UnitY * .03f], _ => .011f, new(2.2f), 5, null, 0, true); }
     }
+    private static Vector3 _eighth; private static readonly House[] Eighth = [.. new[] { false, true }.Select(whole => new House("cave-star-" + (whole ? "whole" : "gap"), (m, _, _) => Star(m, default, Vector3.UnitX, Vector3.UnitY, .185f, whole), 1))];
     private static readonly House Cloths = new("cave-cloths", (m, fine, _) =>
     {
         // They hang on one cord, side by side, and below each lies what its woman dived with. The last one lacks a stitch.
@@ -87,7 +88,7 @@ internal static class CavePicture
         for (int i = 0; i < 8; i++)
         {
             int own = i; float mid = (i + .5f) / 8; bool last = i == 7; float wide = .46f + .05f * Dice(i, 10), l = 1.02f + .16f * Dice(i, 11); Vector3 Hangs(float a, float b) { var top = Cord(mid + (a - .5f) * wide / 4.9f); float x = (a - .5f), fall = b * l; return top + new Vector3(-x * .10f * b + .02f * Sin(fall * 6 + own), -fall - .05f * b * Cos(x * 5), -.03f - .05f * Sin(a * 10 + own * 2) * (.3f + b) - .05f * b); }
-            m.Sheet(White, Hangs, 10, 8, -Vector3.UnitZ, (a, b) => new(a * .5f, b), (a, b) => new(new Vector3(.93f + .09f * Sin(a * 10 + own * 2)) * new Vector3(1, 1 - .03f * (own % 3), 1 - .06f * (own % 3)), 1)); Star(m, Hangs(.5f, .50f) + new Vector3(0, 0, -.045f), right, Vector3.UnitY, .185f, !last);
+            m.Sheet(White, Hangs, 10, 8, -Vector3.UnitZ, (a, b) => new(a * .5f, b), (a, b) => new(new Vector3(.93f + .09f * Sin(a * 10 + own * 2)) * new Vector3(1, 1 - .03f * (own % 3), 1 - .06f * (own % 3)), 1)); if (!last) Star(m, Hangs(.5f, .50f) + new Vector3(0, 0, -.045f), right, Vector3.UnitY, .185f, true); else _eighth = Hangs(.5f, .50f) + new Vector3(0, 0, -.045f);
             m.Tube(White, [Hangs(.5f, .01f) + new Vector3(-.05f, .01f, -.03f), Hangs(.5f, 0) + new Vector3(0, .05f, 0), Hangs(.5f, .01f) + new Vector3(.05f, -.02f, .03f)], _ => .022f, null, 6); if (!last) Before(m, fine, i, Cave.Shelf + new Vector3(float.Lerp(-2.6f, 2.05f, mid), .0f, -.62f));
         }
         // Three of the tubs that swam above them while they were below.
@@ -155,17 +156,17 @@ internal static class CavePicture
         for (int s = 0; s < 3; s++) { var path = new Vector3[13]; for (int i = 0; i <= 12; i++) { float a = i * 1.3f + s * Tau / 3; path[i] = new Vector3(0, Cave.Rope, -.9f + i * .165f) + new Vector3(Cos(a), Sin(a), 0) * .02f; } m.Tube(Fibre, path, _ => .024f, null, 6); }
     }, 16) { Plain = 110 };
 
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Web, Back]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Front, Rock, Cloths, Day, Web, Back, .. Eighth, Cave.Ear, Cave.Hair]) yield return () => { while (house.Ahead()) { } }; }
     public static void Outside(Canvas canvas) { if (Cave.Within(canvas.Eye) || Vector3.Distance(canvas.Eye, Cave.Mouth) > 420) return; Front.Draw(canvas, Cave.Place); }
 
     // ---------------------------------------------------------------- from inside
 
-    private static float Sun(ProjectGame w) { float h = w.Hour; return Easing.Smooth(Math.Clamp((h - 5) / 2.2f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((h - 16.8f) / 2.2f, 0, 1))); }
+    internal static float Sun(ProjectGame w) { float h = w.Hour; return Easing.Smooth(Math.Clamp((h - 5) / 2.2f, 0, 1)) * (1 - Easing.Smooth(Math.Clamp((h - 16.8f) / 2.2f, 0, 1))); }
     private static Water? _water; private static WaterGeometry? _drawn; private static long _tick = -1;
     public static void Inside(Canvas canvas, ProjectGame w)
     {
         canvas.Scene.LiveLight = null; Shades.Indoors = false; canvas.Scene.LiveReflections.Clear(); canvas.Scene.LocalShadowSize = 512; canvas.Scene.Batches.Clear();
-        float sun = Sun(w), t = canvas.Time, light = .05f + .95f * sun, sea = Tides.Level(w); Rock.Draw(canvas, Cave.Place); Cloths.Draw(canvas, Cave.Place); Day.Draw(canvas, Cave.Place, RenderPass.Color, light: light); Back.Draw(canvas, Cave.Place, RenderPass.Color, light: .02f + .98f * sun);
+        float sun = Sun(w), t = canvas.Time, light = .05f + .95f * sun, sea = Tides.Level(w); Rock.Draw(canvas, Cave.Place); Cloths.Draw(canvas, Cave.Place); Eighth[w.Fact("cave.whole") == "" ? 0 : 1].Draw(canvas, Matrix4x4.CreateTranslation(_eighth) * Cave.Place); Day.Draw(canvas, Cave.Place, RenderPass.Color, light: light); Back.Draw(canvas, Cave.Place, RenderPass.Color, light: .02f + .98f * sun);
         Web.Draw(canvas, Matrix4x4.CreateTranslation(Cave.Hall) * Cave.Place, RenderPass.Color, light: light);
         // Below the water stand the lamps that are the sun: one in the hole, and what the sand gives back.
         void Lamp(Vector3 at, Vector3 color, float range) => canvas.Lights.Add(LocalLight.Point(Vector3.Transform(at, Cave.Place), color * light, range) with { Falloff = 1.2f }); float moves = 1 + .07f * Sin(t * 1.3f) + .05f * Sin(t * 2.1f);
@@ -180,7 +181,7 @@ internal static class CavePicture
             _drawn = new(_water) { Sea = new(new(.42f, .055f, .040f), new(.002f, .030f, .036f), .02f, .4f, .6f, Painted: true), Distance = 60, Spray = false }; _drawn.Rivers = _drawn.Sea;
         }
         if (_tick < 0 || w.Tick < _tick || w.Tick > _tick + 8) _tick = w.Tick - 1; var boat = Mine.Of(w); for (; _tick < w.Tick; _tick++) { _water.Level = sea; boat.Wakes(_water.Ripples!); if (_tick % 170 == 0) _water.Ripples!.Splash(new(Cave.On(4, 0, 30).X, Cave.On(4, 0, 30).Z), .15f, .05f); _water.Step(); }
-        boat.Draw(canvas, w); if (w.Dog.Mood != Hounds.Dogs.Away) Hounds.DogShape.Draw(canvas, w.Dog); Waters.Boats(canvas.Scene, _drawn!, canvas.Blend, water => boat.Pour(canvas, water)); canvas.Scene.SortTransparent(canvas.Eye);
+        boat.Draw(canvas, w); Cave.Shows(canvas, w, boat, _water); if (w.Dog.Mood != Hounds.Dogs.Away) Hounds.DogShape.Draw(canvas, w.Dog); Waters.Boats(canvas.Scene, _drawn!, canvas.Blend, water => boat.Pour(canvas, water)); canvas.Scene.SortTransparent(canvas.Eye);
     }
     /// <summary>There is no sun in here, no sky and no rain.</summary>
     public static void Dark(Canvas canvas, ProjectGame w)
