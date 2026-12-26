@@ -35,7 +35,9 @@ internal static class Reading
     private static readonly ConditionalWeakTable<Now, Line> All = [];
     /// <summary>The number of the lantern that belongs to the one with the brush. By the stone it stands low, and later it is carried.</summary>
     internal const int His = 3;
-    internal static IEnumerable<Walker> Members() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
+    internal static IEnumerable<Walker> Members(ProjectGame w) => Beheld.Left(w, Everybody());
+    /// <summary>Those too who are dead.</summary>
+    internal static Walker[] Everybody() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
     private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [
@@ -54,7 +56,7 @@ internal static class Reading
     {
         var n = Parade.Of(w); if (n.Row != 4) { Parade.Forget(w); n = Parade.Of(w); n.Row = 4; n.Lid = n.LidBefore = w.Fact("parade.dolls") == "passed" ? 1 : 0; n.Ticks = 90; }
         if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; foreach (string f in (string[])["parade.gate", "parade.kept", "parade.heard", "parade.rope"]) w.Facts.Remove(f);
-        n.All = [.. Members()]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
+        n.All = [.. Members(w)]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
         n.Lift = -.35f; n.Doubt = .08f * Parade.Behind(w); var l = new Line(); All.AddOrUpdate(n, l); for (int i = 0; i < Lines; i++) if (!(i == 2 && w.Fact("gate.seal") == "taken") && !(i == 2 && w.Fact("seal.given") != "") && !(i == 3 && w.Fact("hunt.ape") == "")) l.Wishes.Add(i);
         l.Last.Feet = l.Last.Before = Ground.On(Gate.Seat); l.Last.Ahead = Unit(Flat(Gate.Cord - Gate.Seat)); w.Dog.Visit(Gate.Seat + Scale(Right(l.Last.Ahead), .95f), Gate.Cord);
         while (n.Doubt < 1 && l.One < l.Wishes.Count - 1)

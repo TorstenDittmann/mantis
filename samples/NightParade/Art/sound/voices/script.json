@@ -140,21 +140,24 @@
  },
  {
   "id": "50981a6d",
-  "who": "?",
+  "who": "nami",
   "says": "Father?",
-  "text": "“Father?” calls Nami. She has rowed after you."
+  "text": "“Father?” calls Nami. She has rowed after you.",
+  "how": "calling over water, not loud"
  },
  {
   "id": "42a7c534",
-  "who": "?",
+  "who": "nami",
   "says": "They are at my boat!",
-  "text": "“They are at my boat!” calls Nami."
+  "text": "“They are at my boat!” calls Nami.",
+  "how": "shouting, afraid"
  },
  {
   "id": "d376b5e0",
-  "who": "?",
+  "who": "door-man",
   "says": "Nami!",
-  "text": "“Nami!” shouts somebody on the pier, and it is not quiet there any more."
+  "text": "“Nami!” shouts somebody on the pier, and it is not quiet there any more.",
+  "how": "shouting, afraid"
  },
  {
   "id": "48dca6dd",
@@ -213,7 +216,7 @@
  },
  {
   "id": "7dbc6bc6",
-  "who": "?",
+  "who": "-",
   "says": "He is angry with me. He is alive.",
   "text": "“He is angry with me. He is alive.”"
  },
@@ -254,67 +257,68 @@
  },
  {
   "id": "fb198b6c",
-  "who": "?",
+  "who": "kasaji",
   "says": "Six were ordered, for one boat. Five have walked home. This one was never fetched.",
   "text": "“Six were ordered, for one boat,” says the umbrella maker. “Five have walked home. This one was never fetched.”"
  },
  {
   "id": "31dd9ec2",
-  "who": "?",
+  "who": "boat",
   "says": "Good evening. We are nearly done.",
   "text": "“Good evening,” says the man in the bow. “We are nearly done.”"
  },
  {
   "id": "eab30b75",
-  "who": "?",
+  "who": "isa",
   "says": "It rained that night. Nobody heard a thing. Make it stop.",
   "text": "“It rained that night,” says Isa. “Nobody heard a thing.” She counts sixty mon onto the mat. “Make it stop.”"
  },
  {
   "id": "b0b27faf",
-  "who": "?",
+  "who": "kasaji",
   "says": "It did not rain that night. I heard them up here, until morning. I thought somebody down there would go.",
   "text": "“It did not rain that night,” says the umbrella maker. “I heard them up here, until morning. I thought somebody down there would go.”"
  },
  {
   "id": "7fb1c6e4",
-  "who": "?",
+  "who": "boat",
   "says": "Only a ladle. Nobody is coming. Nobody has heard us.",
   "text": "“Only a ladle,” they say. “Nobody is coming. Nobody has heard us.”"
  },
  {
   "id": "c6714e31",
-  "who": "?",
+  "who": "boat",
   "says": "It is his umbrella. He said that he would have it before the rain.",
   "text": "“It is his umbrella,” says one of them. “He said that he would have it before the rain.”"
  },
  {
   "id": "e79306fa",
-  "who": "?",
+  "who": "boat",
   "says": "It is not enough. It is never enough.",
   "text": "“It is not enough,” says the man in the bow, just as friendly. “It is never enough.”"
  },
  {
   "id": "f636f267",
-  "who": "?",
+  "who": "isa",
   "says": "Move over. All of you. Bail.",
-  "text": "“Move over,” says Isa, and has a ladle in her hand. “All of you. Bail.”"
+  "text": "“Move over,” says Isa, and has a ladle in her hand. “All of you. Bail.”",
+  "how": "firm, out of breath"
  },
  {
   "id": "48bbd7dc",
-  "who": "?",
+  "who": "isa",
   "says": "It did not rain.",
   "text": "“It did not rain,” says Isa."
  },
  {
   "id": "de3508ec",
-  "who": "?",
+  "who": "isa",
   "says": "It is light enough.",
   "text": "“It is light enough,” says Isa, and pushes the first one out."
  },
  {
   "id": "b405a7ff",
-  "who": "?",
+  "who": "isa",
   "says": "It is quiet.",
   "text": "“It is quiet,” says Isa. In your bag something knocks, three times."
  },
@@ -1621,10 +1625,97 @@
   "how": "calm, without blame, dry"
  },
  {
+  "id": "5bd2af57",
+  "who": "nurse",
+  "says": "It is late. I am going to bed.",
+  "text": "“It is late,” she says. “I am going to bed.”"
+ },
+ {
   "id": "aedb9282",
   "who": "-",
   "says": "One guard for the orchard, one night. Payment in fruit.",
   "text": "“One guard for the orchard, one night. Payment in fruit.” Nine lids like this one lie behind the hall."
+ },
+ {
+  "id": "ef06ab1d",
+  "who": "hunter",
+  "says": "Sen. Kume. Denzo. Kyubei. Umeno.",
+  "text": "“Sen,” you read. “Kume. Denzo. Kyubei. Umeno.” At the ninth name the light in the roots stops for one beat.",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "cbb88485",
+  "who": "nurse",
+  "says": "Have you eaten?",
+  "text": "“Have you eaten?” somebody asks."
+ },
+ {
+  "id": "bf498146",
+  "who": "hunter",
+  "says": "Sen.",
+  "text": "“Sen.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "779ead20",
+  "who": "hunter",
+  "says": "Kume. Denzo.",
+  "text": "“Kume. Denzo.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "d5af4ddb",
+  "who": "hunter",
+  "says": "Kyubei. Umeno.",
+  "text": "“Kyubei. Umeno.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "72fcd010",
+  "who": "hunter",
+  "says": "Otsugi, Rihei, Tora.",
+  "text": "“Otsugi, Rihei, Tora.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "fc697933",
+  "who": "hunter",
+  "says": "Matsu. Yahachi.",
+  "text": "“Matsu. Yahachi.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "51916f9b",
+  "who": "hunter",
+  "says": "Kiku, Gohei, Ofuji.",
+  "text": "“Kiku, Gohei, Ofuji.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "938fd7eb",
+  "who": "hunter",
+  "says": "Tome. Shozo. Little Bun.",
+  "text": "“Tome. Shozo. Little Bun.”",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "c31ce550",
+  "who": "hunter",
+  "says": "Hatsu, Jubei, Ito.",
+  "text": "“Hatsu, Jubei, Ito.” Nineteen.",
+  "how": "very quiet, reading names from a stone, one after the other"
+ },
+ {
+  "id": "195800f8",
+  "who": "nurse",
+  "says": "That is not your bed.",
+  "text": "“That is not your bed.”"
+ },
+ {
+  "id": "b6048f29",
+  "who": "?",
+  "says": "Sen.",
+  "text": "“Sen,” you read"
  },
  {
   "id": "386050aa",
@@ -2503,7 +2594,7 @@
  },
  {
   "id": "84ecc76e",
-  "who": "?",
+  "who": "umi",
   "says": "I lost it. In the sea.",
   "text": "“I lost it,” says Umi. “In the sea.” She looks at the hill while she says it."
  },
@@ -6024,6 +6115,12 @@
   "text": "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\\nA paper from Amagaura"
  },
  {
+  "id": "f50a55f1",
+  "who": "-",
+  "says": "House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.",
+  "text": "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”"
+ },
+ {
   "id": "107f09fa",
   "who": "-",
   "says": "The mill pond. Dead, forty mon.",
@@ -7144,6 +7241,43 @@
   "who": "-",
   "says": "The wind",
   "text": "Write on the strip: “The wind”"
+ },
+ {
+  "id": "f551486c",
+  "who": "headman",
+  "says": "I won the last game. He could not bear it.",
+  "text": "“I won the last game,” says the headman. “He could not bear it.”"
+ },
+ {
+  "id": "0fea7cf7",
+  "who": "headman",
+  "says": "By three points?",
+  "text": "“By three points?” He counts out twenty mon. Then he counts them again.",
+  "how": "slowly, not believing it"
+ },
+ {
+  "id": "cf2c3789",
+  "who": "headman",
+  "says": "Now one can let it.",
+  "text": "“Now one can let it,” says the headman, and counts out twenty mon."
+ },
+ {
+  "id": "c21233be",
+  "who": "headman",
+  "says": "New paper. How clean it is.",
+  "text": "“New paper,” says the headman. “How clean it is.” He counts out twenty mon."
+ },
+ {
+  "id": "0495a989",
+  "who": "headman",
+  "says": "You asked it for the wrong name. One heard it as far as here.",
+  "text": "“You asked it for the wrong name,” says the headman. “One heard it as far as here.” He keeps ten of the twenty."
+ },
+ {
+  "id": "8ffbf315",
+  "who": "headman",
+  "says": "I would have won without it.",
+  "text": "“I would have won without it,” says the headman. He does not say it to you."
  },
  {
   "id": "dcee3c6e",
