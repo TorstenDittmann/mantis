@@ -32,7 +32,7 @@ internal sealed class PondDrift
     {
         if (_drops.Count == 0) return; float blend = canvas.Blend;
         // A drop is drawn along its way, as the eye sees it.
-        canvas.Scene.Batches.Add(new(Bead, [.. _drops.Select(d => { var up = d.Go.LengthSquared() > .01f ? Vector3.Normalize(d.Go) : Vector3.UnitY; var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.X) > .8f ? Vector3.UnitZ : Vector3.UnitX)); var z = Vector3.Cross(x, up); float s = d.Size, l = s * (1.1f + .75f * d.Go.Length()); var p = Vector3.Lerp(d.Was, d.At, blend); return new Instance(new Matrix4x4(x.X * s, x.Y * s, x.Z * s, 0, up.X * l, up.Y * l, up.Z * l, 0, z.X * s, z.Y * s, z.Z * s, 0, p.X, p.Y, p.Z, 1), Vector4.One); })]));
+        canvas.Scene.Batches.Add(new(Bead, [.. _drops.Select(d => { var up = d.Go.LengthSquared() > .01f ? Vector3.Normalize(d.Go) : Vector3.UnitY; var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.X) > .8f ? Vector3.UnitZ : Vector3.UnitX)); var z = Vector3.Cross(x, up); float s = d.Size * Math.Clamp((Vector3.Distance(d.At, canvas.Eye) - .2f) / 1.4f, .10f, 1), l = s * (1.1f + .75f * d.Go.Length()); var p = Vector3.Lerp(d.Was, d.At, blend); return new Instance(new Matrix4x4(x.X * s, x.Y * s, x.Z * s, 0, up.X * l, up.Y * l, up.Z * l, 0, z.X * s, z.Y * s, z.Z * s, 0, p.X, p.Y, p.Z, 1), Vector4.One); })]));
     }
     // White as torn water is, and thin: a lantern behind it shines through.
     private static Mesh Bead => field ??= new(KappaLook.Bead.Vertices, KappaLook.Bead.Indices) { Material = new PbrMaterial(new(.34f, .38f, .37f, 1), 0, .10f) { Translucency = new(.5f) } };

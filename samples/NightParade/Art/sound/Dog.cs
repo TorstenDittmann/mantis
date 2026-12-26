@@ -17,5 +17,11 @@ static class Dog
             for (int i = 0; i < 9; i++) y.Mix(T(i % 2 == 0 ? 496303 : 391113, i % 2 == 0 ? drops[(i / 2 + k * 2) % 6] : 19.54, .2).Speed(d.Between(1.2, 1.9)).High(700).Fade(.002, .1).Even(), .3 + .14 * i + d.Between(0, .1), .16);
             return y;
         }, -20, 4);
+        // Somebody whistles for a dog, high on a mountain: short, and then long and down, thinner than one's own. The slope across the valley says it once more, and the one behind it once again.
+        book.Takes("whistle_far", 2, (k, d) =>
+        {
+            var x = T(415500, 0, .88).Speed(k == 0 ? .90 : .86).High(900).Low(3400).Fade(.02, .12).Even(); double[] Far(double low) => ((double[])x.Clone()).High(900).Low(low).Swell(.05, .3);
+            return Dsp.New(4.6).Mix(x, 0, 1).Mix(Far(2600), .09, .22).Mix(Far(2200), .21, .16).Mix(Far(1900), 1.15, .20).Mix(Far(1700), 1.27, .13).Mix(Far(1500), 2.45, .08).Mix(Far(1400), 2.63, .05);
+        }, -22, 3);
     }
 }

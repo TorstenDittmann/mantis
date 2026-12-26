@@ -151,6 +151,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             if (++_looked > 300) { _looked = 0; if (!Out(at)) _sat.Add(at.Id + at.Text); } return Look(at.At, default);
         }
         _seated = 0; _sat.Clear();
+        if (Reels() is { } reels) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); _stays = 0; return reels; }
         if (Chops() is { } chop) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return chop; }
         if (Hand() is { } hand) { (_anchor, _anchorAt) = (game.Hunter.Feet, game.Tick); return hand; }
         return Go();
@@ -261,6 +262,14 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (kind == Kind.Shy) return on.Z > -2.4f && MathF.Abs(on.X) < 2 ? Walk(Coast.Sunken.On(2.4f, Coast.Sunken.Floor, on.Z > 1 ? .5f : -3), false) : Use("temple.sit", Coast.Sunken.On(Coast.Sunken.Seat.X, Coast.Sunken.Floor + .2f, Coast.Sunken.Seat.Z), 1.5f);
         if (game.Fact("temple.heard") == "") return Use("temple.listen", Coast.Sunken.On(0, Coast.Sunken.Floor + 1.1f, 1.1f), 1.5f);
         return on.Z > 0 && on.X < 1.5f ? Walk(Coast.Sunken.On(2.2f, Coast.Sunken.Floor, .5f), false) : Use("temple.untie", Coast.Sunken.On(Coast.Sunken.Knot.X, Coast.Sunken.Knot.Y + .1f, Coast.Sunken.Knot.Z), 1.3f);
+    }
+    // The lady of the silk house. The hurried one lays the threads over the nearest thing that holds, the curious one over the heaviest, and the shy one goes in at the back.
+    private Yokai.SilkGuide? _silk; private int _reels;
+    private PlayerCommand? Reels()
+    {
+        if (game.Fact("silk") != "" && (_silk == null || Yokai.Silk.In(game.Hunter.Feet).Z > 10)) { _silk = null; return null; }
+        if (game.Here?.Id != "silk" && _silk == null) return null; if (game.Rival != null || Done.Contains("silk") || ++_reels > 60 * 600 || Far(Isle.Of("silk").At, game.Hunter.Feet) > 45) { _silk = null; return null; }
+        return (_silk ??= new(kind switch { Kind.Hurried => "post", Kind.Curious => "roller", _ => "sneaks" })).Press(game);
     }
     private Vector3? Heart(string id) => id switch
     {

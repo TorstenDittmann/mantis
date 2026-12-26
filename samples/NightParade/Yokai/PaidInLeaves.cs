@@ -48,6 +48,13 @@ internal sealed class PaidInLeaves : Hunt
     public static Vector3 Buyer => Ground.On(Homes.Stall.Middle - Scale(Way_, 1.42f)); public static Vector3 Front => On(357, -1.15f); private const float From = 385;
     /// <summary>He is the one of the seven who was not there by day.</summary>
     public static Vector3 False(Now n) => At(n.Slot);
+    /// <summary>Whose mouth it comes from: the seller behind his coal, or the one who pays, whatever he is at the moment.</summary>
+    public static Vector3? Voice(ProjectGame w, string text)
+    {
+        if (Far(w.Hunter.Feet, Homes.Stall.Middle) > 90) return null; bool Says(string words) => text.StartsWith(words, StringComparison.Ordinal);
+        if (text.Contains("the seller", StringComparison.OrdinalIgnoreCase) || text == Left_) return Seller + new Vector3(0, 1.38f, 0); if (Says("“One sack,”")) return Buyer + new Vector3(0, 1.1f, 0);
+        return Says("“There is another one,”") || Says("“He began with it,”") || Says("“To the signpost,”") || Says("“Work,”") ? Thing(Of(w)) + new Vector3(0, .5f, 0) : null;
+    }
     public static Vector3 Thing(Now n) => n.Mood switch { Trick.Stone => False(n), Trick.Post => On(Post.S, Post.Side), Trick.Kettle => On(Kettle.S, Kettle.Side), Trick.Stump => On(Stump.S, Stump.Side), _ => n.Feet };
     public static bool Fell(ProjectGame w, int i) => w.Fact("leaves.heads").Contains((char)('0' + i));
     public static bool Hidden(Trick m) => m is Trick.Stone or Trick.Post or Trick.Kettle or Trick.Stump;
