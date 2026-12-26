@@ -115,15 +115,15 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     private static IEnumerable<Func<bool>> Learned(World w)
     {
         // The same table, the same lamp, the same four places. Nobody is angry.
-        var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-b0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
+        yield return w.Veil(); var before = w.Chapter.Air; var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = .1f; camp.Set("lab-b0", CampGround.Cloth.Torn); w.Blow(before with { Deep = .92f, Dark = 0, Snow = 0, Drift = 0, Wind = new(9, 5) }, 0); w.Beings.RemoveAll(b => b is Person or Dog || b.Id is "cut"); w.Arms.Reset(); var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z);
         var man = (Person)w.Bring(new Person("gedney", table + new Vector3(0, .66f, .05f), 0)); man.Led = true; man.Act("still"); var cuts = (OldOne)w.Bring(new OldOne("cutter", table + new Vector3(-1.28f, 0, .35f), MathF.PI / 2).Act("examine")); w.Bring(new OldOne("watcher", table + new Vector3(.2f, 0, 2.35f), 0).Act("listen"));
-        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Learnt >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return Until(() => learn.Done, () => { if (learn.Wrapped) w.Beings.Remove(man); }); w.Rest(); yield return w.After(3);
+        w.Play("wrong", .5f); var learn = new Learn(cuts); w.Be(learn, cut: true); w.Aim("Hold the light"); yield return w.After(2); w.Speak(Lines11.Learn); yield return () => learn.Learnt >= 1; w.Play("grief", .5f); w.Aim("Wrap it up"); yield return Until(() => learn.Done, () => { if (learn.Wrapped) w.Beings.Remove(man); }); w.Rest(); yield return w.After(2.5f); yield return w.Veil();
         w.Beings.RemoveAll(b => b.Id is "cutter" or "watcher" or "gedney"); camp.Glow = 0; w.Blow(before with { Snow = .35f, Drift = .5f, Wind = new(13, 6), Gusts = .5f }, 0);
     }
 
     private static IEnumerable<Func<bool>> Flight(World w)
     {
-        w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .04f, Drift = .35f, Wind = new(9, 4), Gusts = .4f, Cloud = .35f, Dark = .15f, SunHeight = 3, SunWay = 215 }, 0); w.Play("grief", .5f); var graves = Barrows.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
+        yield return w.Veil(); w.Hero.Place(w, w.Level.On(-37, -30), -.6f); w.Be(new Elder(), cut: true); w.Blow(w.Chapter.Air with { Snow = .04f, Drift = .35f, Wind = new(9, 4), Gusts = .4f, Cloud = .35f, Dark = .15f, SunHeight = 3, SunWay = 215 }, 0); w.Play("grief", .5f); var graves = Barrows.Of(w); int[] mine = [0, 1]; for (int i = 0; i < 3; i++) { Kin(w, i).Put(graves.At(3 + i) + new Vector3(1.3f, 0, 1.5f), 0); Kin(w, i).Act("warm"); Kin(w, i).Target = graves.At(3 + i) + new Vector3(0, .6f, 0); }
         // The six that Lake's men broke out of the ice in pieces are set upright, as one does it.
         w.Speak(Lines11.Six); foreach (int i in mine)
         {

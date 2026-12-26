@@ -108,7 +108,7 @@ internal sealed class World
     public string? Lost { get; private set; }
 
     private Air _from = new(), _to = new(); private int _since, _length;
-    private IEnumerator<Func<bool>>? _story; private Func<bool>? _until;
+    private IEnumerator<Func<bool>>? _story; private Func<bool>? _until; private bool _ends;
     public Beat Beat { get; private set; } = null!;
     public bool Over { get; private set; }
 
@@ -120,12 +120,33 @@ internal sealed class World
     {
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
+        (_deed, _next, _ends, _closes, _shade, _shaded) = (null, null, false, false, now ? 0 : 1, now ? 0 : 1); Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); string ground = chapter.Ground(beat.Name); same &= chapter.Here == ground; chapter.Here = ground; Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         // Places that are laid behind a page come first, and so does what they put off. People and the story need the ground.
         if (now) { chapter.Set(this); Start(beat); return; } var level = Level; level.Later.Enqueue(Begin);
         void Begin() { if (level.Later.Count > 0) { level.Later.Enqueue(Begin); return; } Hero.Place(this, beat.Feet, beat.Yaw); chapter.Set(this); Start(beat); }
+    }
+
+    // ---- Being taken somewhere else
+
+    private float _shade, _shaded; private int _shut; private bool _closes; private Action? _deed; private Beat? _next;
+    /// <summary>How dark it is because the player is taken somewhere else, from 0 to 1.</summary>
+    public float Shade(float blend) => _shaded + (_shade - _shaded) * blend;
+    /// <summary>
+    /// Let the picture go dark within half a second and wait for it. Whatever the story does next, nobody sees, so it may put the player anywhere. Then the picture comes back by itself.
+    /// </summary>
+    public Func<bool> Veil() { if (Tick == 0) return () => true; _closes = true; _shut = 0; return () => _shade >= 1 || !_closes; }
+    /// <summary>Do something as soon as the picture is dark, for roles and places that cannot wait themselves.</summary>
+    public void Veil(Action deed) { if (Tick == 0) deed(); else { _deed += deed; Veil(); } }
+    /// <summary>The eyes are somewhere else in the world now, but the picture goes on without a seam. A <see cref="Remember"/> does that.</summary>
+    public bool Seamless { get; set; }
+    /// <summary>The eyes are far away all at once, and nobody closed the picture before. So at least it opens softly.</summary>
+    public void Blink() { if (!_closes) _shade = _shaded = 1; }
+    private void Dim()
+    {
+        _shaded = _shade; if (!_closes) { _shade = MathF.Max(0, _shade - 1 / 54f); return; }
+        _shade = MathF.Min(1, _shade + 1 / 30f); if (_shade < 1) return; if (_deed is { } deed) { _deed = null; deed(); } if (++_shut > 8) _closes = false;
     }
 
     private int _began;
@@ -136,16 +157,16 @@ internal sealed class World
     {
         while (_story != null && (_until == null || _until()))
         {
-            _until = null;
+            _until = null; if (_next is { } there) { _next = null; Enter(Chapter, there, false); return; } if (_ends) { (_story, Over) = (null, true); return; }
             if (_story.MoveNext()) { _until = _story.Current; continue; }
             foreach (string fact in Beat.Leaves) Facts.Add(fact);
             int next = Array.IndexOf(Chapter.Beats, Beat) + 1;
             if (next < Chapter.Beats.Length)
             {
-                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { Enter(Chapter, to, false); return; }
+                var to = Chapter.Beats[next]; if (Chapter.Ground(to.Name) != Chapter.Here) { _next = to; _until = Veil(); continue; }
                 Say("beat", Hero.Feet, who: to.Name); Start(to); return;
             }
-            _story = null; Over = true;
+            _ends = true; _until = Veil();
         }
     }
 
@@ -153,7 +174,7 @@ internal sealed class World
     {
         // Another ground is built one piece a tick, and nothing happens until it is there.
         if (!Level.Ready) { Level.Later.Dequeue()(); Cut = true; return; }
-        Tick++; Cut = false;
+        Tick++; Cut = Seamless = false; Dim();
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
         Hours.Tick(this, Tick - _began); if (Air.Lit != Fray.Lit) Air = Air with { Lit = Fray.Lit };
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
