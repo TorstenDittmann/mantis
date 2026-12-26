@@ -184,6 +184,12 @@
   "how": "shouting, afraid"
  },
  {
+  "id": "8a956a26",
+  "who": "genpachi",
+  "says": "That is my knot. My brother always had cold hands.",
+  "text": "“That is my knot,” says Genpachi, who cannot hear you, and turns the cord over. “My brother always had cold hands.” He lays it aside and looks for the next hole."
+ },
+ {
   "id": "48dca6dd",
   "who": "-",
   "says": "The water is not our grave. It is the lid.",
@@ -1703,6 +1709,13 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "48d9b3af",
+  "who": "roof",
+  "says": "That is my fan in your belt. So we do agree about something.",
+  "text": "“That is my fan in your belt,” he says. “So we do agree about something.”",
+  "how": "quiet, pleased"
+ },
+ {
   "id": "1b5b93d3",
   "who": "-",
   "says": "You are right.",
@@ -2145,6 +2158,25 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "360d812c",
+  "who": "-",
+  "says": "Ten.",
+  "text": "“Ten.”\\nWritten on a fan that fell out of the sky"
+ },
+ {
+  "id": "8e531950",
+  "who": "-",
+  "says": "When it gets dark, there is a mat.",
+  "text": "“When it gets dark, there is a mat.”\\nThe youngest of the nine"
+ },
+ {
+  "id": "137eda46",
+  "who": "monk-young",
+  "says": "When it gets dark, there is a mat.",
+  "text": "The red cord goes around it twice, as if it had been waiting. Nine brooms stop. “When it gets dark,” whispers the youngest, “there is a mat.”",
+  "how": "whispering"
+ },
+ {
   "id": "67254108",
   "who": "muneji",
   "says": "Not now. It is in the coals. I am watching it.",
@@ -2229,10 +2261,10 @@
   "text": "“Monastery of the long wind.”"
  },
  {
-  "id": "538674bd",
+  "id": "1f2c84f0",
   "who": "-",
   "says": "Yunomori, hot water, over the pass. pass hot",
-  "text": "“Yunomori, hot water, over the pass.” Somebody has struck out “pass”, and later somebody has underlined “hot”."
+  "text": "“Yunomori, hot water, over the pass.” The word “pass” is struck out, and “hot” is underlined twice."
  },
  {
   "id": "4ea4687f",
@@ -2259,10 +2291,10 @@
   "text": "“By day.”"
  },
  {
-  "id": "5f7f67a0",
+  "id": "a1781fe8",
   "who": "-",
   "says": "The reed ferry. Amagaura.",
-  "text": "“The reed ferry. Amagaura.” Over the letters somebody has carved a hat, and lines of rain."
+  "text": "“The reed ferry. Amagaura.” Over the letters a hat is carved, and lines of rain."
  },
  {
   "id": "21b572e7",
@@ -2271,10 +2303,10 @@
   "text": "“The ferry.”"
  },
  {
-  "id": "6e5bc725",
+  "id": "ce8794a9",
   "who": "-",
   "says": "Momiji, by the ferry.",
-  "text": "“Momiji, by the ferry.” Somebody has carved a leaf that looks like a hand."
+  "text": "“Momiji, by the ferry.” A leaf is carved beside it, and it looks like a hand."
  },
  {
   "id": "62a21a30",
@@ -2385,10 +2417,10 @@
   "text": "“Hall of roots, by the road to the north.” There were two holes too many in the board."
  },
  {
-  "id": "a6845ef1",
+  "id": "23890f34",
   "who": "-",
   "says": "Momiji.",
-  "text": "“Momiji.” Under it somebody has scratched a line for each week that the gate was shut. The post was not high enough."
+  "text": "“Momiji.” Under it is a line for each week that the gate was shut. The post was not high enough."
  },
  {
   "id": "9cfdb5b6",
@@ -2403,10 +2435,10 @@
   "text": "“Castle.” The board has been sawn off once, and nailed on again."
  },
  {
-  "id": "86bfa50f",
+  "id": "f0563b18",
   "who": "-",
   "says": "Tunnel. Tokowa.",
-  "text": "“Tunnel. Tokowa.” Somebody has carved a blossom beside it who had not seen one for a long time."
+  "text": "“Tunnel. Tokowa.” A blossom is carved beside it, with six petals."
  },
  {
   "id": "72056eb6",
@@ -3026,16 +3058,16 @@
   "text": "“Chidori Maru.” The rack is empty. The sand in front of it is swept."
  },
  {
-  "id": "b416cec5",
+  "id": "3a01b4fc",
   "who": "-",
   "says": "Yachi Maru.",
-  "text": "“Yachi Maru.” Between the boards somebody has put the ship's spoons, eleven of them."
+  "text": "“Yachi Maru.” Between the boards stick the ship's spoons, eleven of them."
  },
  {
-  "id": "c22fbce3",
+  "id": "14291029",
   "who": "-",
   "says": "Tsuki Maru.",
-  "text": "“Tsuki Maru.” Tarred, and heavy. Nobody painted a ship black who wanted to be seen."
+  "text": "“Tsuki Maru.” Tarred, and heavy, and black."
  },
  {
   "id": "3563c382",
@@ -3143,10 +3175,10 @@
   "text": "“Watch the sea. Never look at us.”"
  },
  {
-  "id": "1f9636cd",
+  "id": "3f56ab37",
   "who": "-",
   "says": "Not yet.",
-  "text": "It is exactly as long as you are. At the bottom lies a charm, and in the earth beside it stands, written with a finger: “Not yet.”"
+  "text": "It is exactly as long as you are. At the bottom lies a charm, and a finger has written in the earth: “Not yet.”"
  },
  {
   "id": "b64631da",
@@ -3191,10 +3223,10 @@
   "text": "“Try whether it fits,” says the gravedigger. “Then you do not have to come back.”"
  },
  {
-  "id": "24ec687d",
+  "id": "4c93e6f0",
   "who": "digger",
-  "says": "Forty years I dug, and it was all in the wrong order. First the hole. Then the tree. I only never got further than the hole.",
-  "text": "“Forty years I dug, and it was all in the wrong order,” says the gravedigger. “First the hole. Then the tree. I only never got further than the hole.”"
+  "says": "Forty years I dug. First the hole, then the tree. I never got further than the hole.",
+  "text": "“Forty years I dug,” says the gravedigger. “First the hole, then the tree. I never got further than the hole.”"
  },
  {
   "id": "ce79a714",
@@ -3203,16 +3235,17 @@
   "text": "“One for everybody in Tokowa,” says the gravedigger. “I counted them forty years ago. When it comes again nobody will have time to dig.”"
  },
  {
-  "id": "e1f687f6",
+  "id": "6f4a35ab",
   "who": "digger",
-  "says": "When a child is born I dig one more. When somebody dies I am told that the family has a place of its own.",
-  "text": "“When a child is born I dig one more. When somebody dies I am told that the family has a place of its own.”"
+  "says": "When a child is born I dig one more. It has always been too many.",
+  "text": "“When a child is born I dig one more,” he says. “It has always been too many.”"
  },
  {
-  "id": "59378e85",
+  "id": "90333b3c",
   "who": "digger",
-  "says": "I have not had work in forty years. One can also call that good work.",
-  "text": "“I have not had work in forty years,” he says. “One can also call that good work.”"
+  "says": "I have not had work in forty years. I do it well.",
+  "text": "“I have not had work in forty years,” he says. “I do it well.”",
+  "how": "dry"
  },
  {
   "id": "827ee890",
@@ -3398,16 +3431,18 @@
   "how": "quiet, friendly, wry"
  },
  {
-  "id": "39b9a10e",
+  "id": "f3b111bc",
   "who": "pieter",
   "says": "Ja.",
-  "text": "He does not look where you point. He looks at you. “Ja,” he says at last, very quietly. He has known it since the first night. Nobody has ever told him that they know it too."
+  "text": "He does not look where you point. “Ja,” he says at last, very quietly. He has known it since the first night.",
+  "how": "very quiet"
  },
  {
-  "id": "5452219d",
+  "id": "3c3a5982",
   "who": "pieter",
   "says": "Goed volk.",
-  "text": "“Goed volk,” he says. This time it sounds like a question. He looks at the village for a while and answers it himself, with a nod."
+  "text": "“Goed volk,” he says. This time it sounds like a question.",
+  "how": "unsure, a question"
  },
  {
   "id": "43d361d2",
@@ -3422,10 +3457,10 @@
   "text": "“Welcome,” he says. It is the only word he has learned. He says it when one comes, and when one goes."
  },
  {
-  "id": "5c31b9b4",
+  "id": "165f092d",
   "who": "pieter",
   "says": "Pieter.",
-  "text": "He points at himself. “Pieter,” he says. Then he points at you and waits. Nobody here has done that before."
+  "text": "He points at himself. “Pieter,” he says. Then he points at you, and waits."
  },
  {
   "id": "3ea5f0d0",
@@ -3500,28 +3535,31 @@
   "text": "Say: “She cut the line herself.”"
  },
  {
-  "id": "21323a38",
+  "id": "1cd707f3",
   "who": "west-roof",
-  "says": "Herself. So the old woman over there has hated me for nothing. That will make her furious.",
-  "text": "He is quiet for as long as it takes to count to seven. “Herself,” he says. Then he laughs, once, like a door that nobody has opened for a while. “So the old woman over there has hated me for nothing. That will make her furious.”"
+  "says": "Herself. Seven years she has hated me for nothing. She will be furious.",
+  "text": "“Herself,” he says, after a long while. Then he laughs, once. “Seven years she has hated me for nothing. She will be furious.”",
+  "how": "slow, then one short laugh"
  },
  {
-  "id": "99711e9d",
+  "id": "5f83a81f",
   "who": "east-roof",
-  "says": "Herself. Seven years I have not spoken to that fool. Is he eating?",
-  "text": "“Herself,” she says. She puts the lid on the pot and takes it off again. “Seven years I have not spoken to that fool.” She looks over the gorge. “Is he eating?”"
+  "says": "Herself. Is he eating, that fool?",
+  "text": "“Herself,” she says. She puts the lid on the pot and takes it off again. “Is he eating, that fool?”",
+  "how": "quiet, then worried and gruff"
  },
  {
-  "id": "436e139c",
+  "id": "6cddea78",
   "who": "west-roof",
   "says": "Hers is better.",
-  "text": "He pushes half of his rice over to you. “Hers is better,” he says, and it frightens him that he said it. Later he puts a lid on what is left and looks at the basket for a long time."
+  "text": "He pushes half of his rice over to you. “Hers is better,” he says, and looks round, in case she heard it.",
+  "how": "low, secretive"
  },
  {
-  "id": "e40b3a17",
+  "id": "58a4ff83",
   "who": "east-roof",
   "says": "I always cook one too many. It is the pot. It is too large.",
-  "text": "She gives you a bowl. “I always cook one too many,” she says. “It is the pot. It is too large.” She has had that pot for forty years."
+  "text": "She gives you a bowl. “I always cook one too many,” she says. “It is the pot. It is too large.” She has cooked in it since her wedding."
  },
  {
   "id": "f1037d51",
@@ -3560,10 +3598,11 @@
   "text": "“If his chimney is cold one morning, I shall know,” she says. “Then I shall go over. Not before.”"
  },
  {
-  "id": "28be8f0a",
+  "id": "20ef7cda",
   "who": "west-roof",
-  "says": "My daughter’s name was on the comb. In the night my brother’s wife pulled her over there to hide her. In the morning she was in no house. Seven years. Ask that one where she is.",
-  "text": "“My daughter’s name was on the comb,” he says. “In the night my brother’s wife pulled her over there to hide her. In the morning she was in no house. Seven years. Ask that one where she is.”"
+  "says": "My daughter’s name was on the comb. My brother’s wife pulled her over there in the night, to hide her. Ask her where she is.",
+  "text": "“My daughter’s name was on the comb,” he says. “My brother’s wife pulled her over there in the night, to hide her. Ask her where she is.”",
+  "how": "low, heavy"
  },
  {
   "id": "3b9396c2",
@@ -3572,22 +3611,24 @@
   "text": "“The rope? New every autumn. One morning it hangs there. She wants me to see that she can afford it.”"
  },
  {
-  "id": "91b0532a",
+  "id": "61df003d",
   "who": "west-roof",
-  "says": "I heard the wheel that night. It ran to the middle. Then it was quiet. I have thought about that.",
-  "text": "“I heard the wheel that night,” he says. “It ran to the middle. Then it was quiet. I have thought about that.”"
+  "says": "I heard the wheel that night. It ran to the middle, and stopped.",
+  "text": "“I heard the wheel that night,” he says. “It ran to the middle, and stopped.”",
+  "how": "low, slow"
  },
  {
-  "id": "c4aad53a",
+  "id": "d305f8f9",
   "who": "east-roof",
-  "says": "I had the bed warm for the girl. Everybody was to say that I had never seen her. And then he pulled her back and gave her to them. His own child.",
-  "text": "“I had the bed warm for the girl,” she says. “Everybody was to say that I had never seen her. And then he pulled her back and gave her to them. His own child.”"
+  "says": "I had the bed warm for the girl. And then he pulled her back and gave her to them. His own child.",
+  "text": "“I had the bed warm for the girl,” she says. “And then he pulled her back and gave her to them. His own child.”",
+  "how": "low, bitter"
  },
  {
-  "id": "572aec19",
+  "id": "289c2505",
   "who": "east-roof",
   "says": "He buys a new rope every autumn. So that I have to look at it.",
-  "text": "“He buys a new rope every autumn. So that I have to look at it.” She has looked at it very closely. The knots on this side are hers."
+  "text": "“He buys a new rope every autumn,” she says. “So that I have to look at it.”"
  },
  {
   "id": "1b146931",
@@ -4315,10 +4356,10 @@
   "how": "friendly, tired, a little proud"
  },
  {
-  "id": "91bf0642",
+  "id": "b95e3f80",
   "who": "yasu",
   "says": "My wife left me.",
-  "text": "“My wife left me,” says Yasu, though nobody has asked.",
+  "text": "“My wife left me,” says Yasu, and puts on more wood.",
   "how": "quiet, all of a sudden, to himself"
  },
  {
@@ -4527,10 +4568,10 @@
   "text": "“We will bury you when you have died.” Under it stand nineteen names, and no year."
  },
  {
-  "id": "0f313993",
+  "id": "d2a74a46",
   "who": "guard",
-  "says": "Halt. The word.",
-  "text": "“Halt,” says the guard. “The word.”",
+  "says": "Halt. The word?",
+  "text": "“Halt,” says the guard. “The word?”",
   "how": "firm, dry, an order he has given ten thousand times"
  },
  {
@@ -4618,10 +4659,10 @@
   "how": "dry, official"
  },
  {
-  "id": "bae6e681",
+  "id": "de4b4b09",
   "who": "guard",
-  "says": "It draws. I had forgotten that a gate draws.",
-  "text": "“It draws,” says the guard. “I had forgotten that a gate draws.”",
+  "says": "There is a draught. I had forgotten that about gates.",
+  "text": "“There is a draught,” says the guard. “I had forgotten that about gates.”",
   "how": "dry, astonished"
  },
  {
@@ -4639,10 +4680,10 @@
   "how": "dry, official, proud"
  },
  {
-  "id": "b3cbfb8c",
+  "id": "ab9b8788",
   "who": "guard",
-  "says": "They knocked. One gets used to it.",
-  "text": "“They knocked,” says the guard. “One gets used to it.”",
+  "says": "They knocked. All night. Then they knocked less.",
+  "text": "“They knocked,” says the guard. “All night. Then they knocked less.”",
   "how": "low, dry, looks away"
  },
  {
@@ -4902,10 +4943,10 @@
   "how": "slow, does not quite believe"
  },
  {
-  "id": "f70f56d7",
+  "id": "be02f30d",
   "who": "yohei",
-  "says": "Come at night. At night one hears further.",
-  "text": "“Come at night,” he says. “At night one hears further.”",
+  "says": "Come at night. You hear further at night.",
+  "text": "“Come at night,” he says. “You hear further at night.”",
   "how": "friendly"
  },
  {
@@ -6358,6 +6399,30 @@
   "text": "[charm] “Come in with me.”"
  },
  {
+  "id": "829ebabe",
+  "who": "-",
+  "says": "This is the sixtieth autumn, and a hundred come down the mountain. Learn their names, and do not come up to me.",
+  "text": "Your teacher’s hand: “This is the sixtieth autumn, and a hundred come down the mountain. Learn their names, and do not come up to me.”"
+ },
+ {
+  "id": "7f2e156b",
+  "who": "smith",
+  "says": "That is the old hunter’s dog. Then you are the child.",
+  "text": "“That is the old hunter’s dog,” says the smith. “Then you are the child.”"
+ },
+ {
+  "id": "671544a7",
+  "who": "otama",
+  "says": "I know that dog. And you were this high.",
+  "text": "“I know that dog,” says Otama. “And you were this high.”"
+ },
+ {
+  "id": "afe09c12",
+  "who": "suma",
+  "says": "That dog has eaten here before. So have you.",
+  "text": "“That dog has eaten here before,” says Granny Suma. “So have you.”"
+ },
+ {
   "id": "b5cf2844",
   "who": "headman",
   "says": "It is an old one.",
@@ -6652,10 +6717,10 @@
   "gap": 1.0
  },
  {
-  "id": "fba2aab9",
+  "id": "7a6481a7",
   "who": "girl",
-  "says": "It does not knock any more. I can not sleep when it does not knock.",
-  "text": "“It does not knock any more,” she says. “I can not sleep when it does not knock.”"
+  "says": "It does not knock any more. I cannot sleep when it does not knock.",
+  "text": "“It does not knock any more,” she says. “I cannot sleep when it does not knock.”"
  },
  {
   "id": "10d7f425",
@@ -6722,10 +6787,10 @@
   "how": "very quiet, afraid of both answers"
  },
  {
-  "id": "0ccf445b",
+  "id": "f60dd06b",
   "who": "chiyo",
-  "says": "I can not come in with you. I am supposed to be crying.",
-  "text": "“I can not come in with you,” she says. “I am supposed to be crying.”",
+  "says": "I cannot come in with you. I am supposed to be crying.",
+  "text": "“I cannot come in with you,” she says. “I am supposed to be crying.”",
   "how": "matter-of-fact, dry"
  },
  {
@@ -7106,10 +7171,10 @@
   "how": "friendly, without any feeling"
  },
  {
-  "id": "25402c84",
+  "id": "47bc433f",
   "who": "umeno",
-  "says": "This one would be thirty nine now.",
-  "text": "“This one would be thirty nine now,” says Umeno.",
+  "says": "This one would be thirty-nine now.",
+  "text": "“This one would be thirty-nine now,” says Umeno.",
   "how": "calm, counting"
  },
  {
@@ -7809,6 +7874,33 @@
   "text": "“Good evening. You stand at your door.”"
  },
  {
+  "id": "9156abb9",
+  "who": "miller",
+  "says": "Those are my son's.",
+  "text": "“Those are my son's,” says the miller.",
+  "how": "low, startled"
+ },
+ {
+  "id": "3759607d",
+  "who": "kappa",
+  "says": "He grows. I ask his sister for her foot, every summer.",
+  "text": "“He grows,” it says. “I ask his sister for her foot, every summer.”"
+ },
+ {
+  "id": "0b0264a7",
+  "who": "miller",
+  "says": "The soles are new.",
+  "text": "“The soles are new,” says the miller.",
+  "how": "low, to himself"
+ },
+ {
+  "id": "ea001743",
+  "who": "miller",
+  "says": "They are new every year.",
+  "text": "“They are new every year,” he says, to nobody.",
+  "how": "low, to himself"
+ },
+ {
   "id": "cf480e56",
   "who": "miller",
   "says": "Thank you.",
@@ -7819,6 +7911,26 @@
   "who": "kappa",
   "says": "Thirty-eight.",
   "text": "“Thirty-eight,” it says, and bites."
+ },
+ {
+  "id": "394e4ec4",
+  "who": "miller",
+  "says": "Not into my hand. Put them down somewhere.",
+  "text": "He looks at what you are carrying. “Not into my hand,” he says. “Put them down somewhere.”",
+  "how": "low, tense"
+ },
+ {
+  "id": "265ae264",
+  "who": "miller",
+  "says": "Twenty years I have made flour. I cannot sew a sole.",
+  "text": "“Twenty years I have made flour,” he says. “I cannot sew a sole.”"
+ },
+ {
+  "id": "f6486ad2",
+  "who": "miller",
+  "says": "I leave the door open now. One hears the water better.",
+  "text": "“I leave the door open now,” he says. “One hears the water better.”",
+  "how": "quiet, at peace"
  },
  {
   "id": "93ad7017",
@@ -7894,6 +8006,13 @@
   "how": "explaining a rule, matter of fact"
  },
  {
+  "id": "dd20b73b",
+  "who": "daughter",
+  "says": "It holds my foot and writes on a reed. It tickles.",
+  "text": "“It holds my foot and writes on a reed,” she says. “It tickles.”",
+  "how": "amused"
+ },
+ {
   "id": "d893aa89",
   "who": "daughter",
   "says": "Can it bow in there? There is no room to bow in there.",
@@ -7901,10 +8020,10 @@
   "how": "worried, reproachful"
  },
  {
-  "id": "84b5e9a9",
+  "id": "f3333bf9",
   "who": "daughter",
-  "says": "It is only in the evenings. One gets used to the cold.",
-  "text": "“It is only in the evenings,” she says. “One gets used to the cold.”"
+  "says": "It is only in the evenings. After a while my feet do not mind.",
+  "text": "“It is only in the evenings,” she says. “After a while my feet do not mind.”"
  },
  {
   "id": "1d3b7ea8",
@@ -8347,6 +8466,54 @@
   "who": "-",
   "says": "Rin.",
   "text": "“Rin,” you say. It holds still, as somebody does who is called from another room."
+ },
+ {
+  "id": "8b703e2e",
+  "who": "daughter",
+  "says": "It asked for what stands at the door. That evening it was me.",
+  "text": "“It asked for what stands at the door,” says Suzu. “That evening it was me.”",
+  "how": "calm"
+ },
+ {
+  "id": "615dc667",
+  "who": "kappa",
+  "says": "You drip.",
+  "text": "“You drip,” it says, and bows.",
+  "how": "polite"
+ },
+ {
+  "id": "78552f8f",
+  "who": "kappa",
+  "says": "Count. I stop at forty.",
+  "text": "“Count,” it says. “I stop at forty.”",
+  "how": "slow, a challenge"
+ },
+ {
+  "id": "b931aea6",
+  "who": "kappa",
+  "says": "He grows. Every year I ask his sister for her foot.",
+  "text": "“He grows,” it says, and lays a hand on them. “Every year I ask his sister for her foot.”",
+  "how": "soft"
+ },
+ {
+  "id": "c2f55696",
+  "who": "-",
+  "says": "His father has never seen them.",
+  "text": "[look] “His father has never seen them.”"
+ },
+ {
+  "id": "01c584bb",
+  "who": "kappa",
+  "says": "Then stand them at his door in the evening. What stands there is mine. That is how he will see me.",
+  "text": "“Then stand them at his door in the evening,” it says. “What stands there is mine. That is how he will see me.”",
+  "how": "soft, slow"
+ },
+ {
+  "id": "f75434ea",
+  "who": "kappa",
+  "says": "Good. He will want them in the morning.",
+  "text": "“Good,” it says. “He will want them in the morning.”",
+  "how": "satisfied"
  },
  {
   "id": "9d66701b",

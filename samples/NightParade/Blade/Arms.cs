@@ -51,7 +51,7 @@ internal static class Arms
         if (scroll.Open > Scroll.Lift) { scroll.Draw(canvas, Limbs, eyes); return; }
         if (scroll.Seen) { float gone = scroll.Open / Scroll.Lift; c = c with { Hilt = c.Hilt + new Vector3(.05f, -.42f, .05f) * gone * gone }; }
         // The water needs both hands.
-        if (SwimShape.Hands(canvas, game, Limbs, eyes)) return;
+        if (SwimShape.Hands(canvas, game, Limbs, eyes) || RopeShape.Hands(canvas, game, Limbs, eye, eyes)) return;
         if (h.Bow.Out || h.Bow.Change > 0)
         {
             float t = MathF.Min(1, (h.Bow.Change + blend) / (Bow.Takes / 2f)); if (h.Bow.Out) { BowShape.Draw(canvas, Limbs, h, eyes, move, 0); return; }
