@@ -123,11 +123,16 @@ internal static partial class Castle
     public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
     public static bool Warm(ProjectGame w, Vector3 at) => Thawed(w) && Vector3.Distance(at, At(Camp.X, Court, Camp.Y)) < 3.2f;
 
+    /// <summary>The whole castle breathes out now, court and hall. While somebody fights here it does not do so by itself, and the lord asks for it.</summary>
+    public static void Breathe(ProjectGame w) { var n = Of(w); n.Rest = 2300; n.Breath = w.Tick; w.Cue("ice-breath", At(-4, Court + 1.4f, 14), 1); }
+    /// <summary>The tick of the last breath, and how many ticks are left until the next one that comes by itself.</summary>
+    public static (long Last, int Left) Breath(ProjectGame w) => (Of(w).Breath, Of(w).Rest);
+
     public static void Tick(ProjectGame w)
     {
         if (!There(w)) return; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Abs(x) > 90 || Abs(z) > 90) return; var n = Of(w); if (n.Drop >= 0 && n.Drop < 1) { n.Drop = Min(1, n.Drop + 1 / 26f); if (n.Drop >= 1) { w.Cue("stone-lands", StoneTo, 1); w.Quake(StoneTo, .35f); } } if (n.Slip >= 0 && n.Slip < 1) n.Slip = Min(1, n.Slip + 1 / 34f);
         bool within = Outside(x, z) < -2; if (Thawed(w)) return; if (within && !Is(w, "met")) { w.Facts["castle.met"] = "1"; w.Tell("None of them has fallen. All of them are about to.", 300); }
-        if (!within || w.Rival != null || --n.Rest > 0) return; n.Rest = 2300; n.Breath = w.Tick; w.Cue("ice-breath", At(-4, Court + 1.4f, 14), 1);
+        if (!within || w.Rival != null || --n.Rest > 0) return; Breathe(w);
         if (!Is(w, "breath") && z > -1) { w.Facts["castle.breath"] = "1"; w.Tell("They have breathed out. All of them, at once.", 300); }
     }
 
