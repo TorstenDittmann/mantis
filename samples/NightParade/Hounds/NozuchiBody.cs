@@ -11,7 +11,7 @@ using Bone = Mantis.Rendering.Bone;
 
 /// <summary>
 /// The body of the Nozuchi, four and a half metres of it, as thick as a barrel. It lies along Z with its mouth to the north. Thirteen bones run along it, and ten more stand round its mouth and open it like a flower.
-/// It is built with the mouth open, and closed is what the bones make of it. The coat is that of the dog, in other colors, and over it hang wet locks as long as a hand.
+/// It is built with the mouth open, and closed is what the bones make of it. It is painted: a violet root of a skin with pale rings below, and over it rows of broad pointed locks like wet thatch, highest behind the mouth.
 /// </summary>
 internal static class NozuchiBody
 {
@@ -48,59 +48,53 @@ internal static class NozuchiBody
     private static Hold Lips(float a, float v)
     {
         // The lip belongs to the two petals beside it, the throat to the head.
-        float much = v < .38f ? Smooth(0, .10f, v) : Smooth(.86f, .50f, v), q = a / Tau * Petals; q -= Floor(q / Petals) * Petals; int k = (int)q % Petals; float f = q - Floor(q); return much < .001f ? new(0, 1) : new(Joints + k, much * (1 - f) + 1e-4f, Joints + (k + 1) % Petals, much * f + 1e-4f, 0, 1 - much + 1e-4f);
+        float much = v < .38f ? Smooth(0, .10f, v) : Smooth(.64f, .42f, v), q = a / Tau * Petals; q -= Floor(q / Petals) * Petals; int k = (int)q % Petals; float f = q - Floor(q); return much < .001f ? new(0, 1) : new(Joints + k, much * (1 - f) + 1e-4f, Joints + (k + 1) % Petals, much * f + 1e-4f, 0, 1 - much + 1e-4f);
     }
     private static Vector3 Out(float a, float t) { const float e = .004f; var n = Vector3.Cross(Hide(a, Min(1, t + e)) - Hide(a, Max(0, t - e)), Hide(a + e * 3, t) - Hide(a - e * 3, t)); return n.LengthSquared() < 1e-14f ? Vector3.UnitZ : Vector3.Normalize(n); }
-    private static float Fur(float a, float t) => (.040f + .032f * Smooth(.02f, .20f, t)) * (.72f + .28f * Smooth(-.95f, -.2f, Cos(a))) * Smooth(1, .93f, t);
-    /// <summary>x: from brown to straw. y: black tips. z: how clean it is.</summary>
-    private static Vector3 Coat(Vector3 p, float a) => new(Math.Clamp(.95f - .55f * Smooth(.45f, .75f, Cloud(p * 3.2f)) - .35f * Smooth(.1f, -.8f, Cos(a)), 0, 1), .65f * Smooth(.5f, 1, Cos(a)) + .2f, .55f + .45f * Smooth(-.9f, .1f, Cos(a) + .5f * (Cloud(p * 6) - .5f)));
     /// <summary>Water combs the hair: backwards, and down the sides.</summary>
     private static Vector3 Lie(Vector3 n, float a) { var flow = V(0, -.75f * Abs(Sin(a)) - .1f, 1); var lie = flow - n * Vector3.Dot(flow, n); return lie.LengthSquared() < 1e-6f ? default : Vector3.Normalize(lie) * .92f; }
 
-    private sealed record Fine(int Round, int Down, int Shells, int Locks, int Mouth, int Teeth);
-    private static readonly Fine[] Levels = [new(44, 92, 9, 1500, 80, 34), new(26, 50, 4, 420, 40, 16)];
+    private sealed record Fine(int Round, int Down, int Rows, int Mouth, int Teeth);
+    private static readonly Fine[] Levels = [new(22, 48, 17, 60, 16), new(14, 24, 9, 30, 10)];
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[2]; private static Task? _coming;
     private static ShaderMaterial Skin => field ??= Assets.Load(typeof(NozuchiBody).Assembly).Surface("hounds_nozuchi").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.35f, .10f, .07f), ScatterDepth = .006f }, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
 
     /// <summary>Made beside the game. False while it is not ready.</summary>
     public static bool Ready()
     {
-        var (skin, fur, hair) = (Skin, DogLook.Fur, DogLook.Hair); void Make() { for (int i = 0; i < 2; i++) Models[i] ??= Grow(Levels[i], skin, fur, hair); }
+        var skin = Skin; void Make() { for (int i = 0; i < 2; i++) Models[i] ??= Grow(Levels[i], skin); }
         _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(Make); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (OperatingSystem.IsBrowser()) Make(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
     }
 
-    private static SkinnedModel Grow(Fine d, ShaderMaterial skin, ShaderMaterial fur, ShaderMaterial hair)
+    private static SkinnedModel Grow(Fine d, ShaderMaterial skin)
     {
         var body = new Flesh { At = At };
-        body.Sheet(d.Round, d.Down, true, (u, v) => { var p = Hide(u * Tau, v); return p - Out(u * Tau, v) * .004f; }, (_, v) => Back(Front + v * Long), (_, v, _) => new(0, 0, 0, 1));
-        body.Sheet(d.Mouth, d.Mouth * 3 / 4, true, (u, v) => Mouth(u * Tau, v), (u, v) => Lips(u * Tau, v), (_, v, _) => v < .30f ? new(0, 0, Smooth(.10f, .30f, v) / 16, 1) : new(.5f, Smooth(.38f, .85f, v), 0, 1), true);
+        body.Sheet(d.Round, d.Down, true, (u, v) => { var p = Hide(u * Tau, v); return p - Out(u * Tau, v) * .004f; }, (_, v) => Back(Front + v * Long), (u, _, _) => new(0, .5f + .5f * Cos(u * Tau), 0, 1), false, (u, v) => new(v * Long, u * 2.4f));
+        body.Sheet(d.Mouth, d.Mouth * 3 / 4, true, (u, v) => Mouth(u * Tau, v), (u, v) => Lips(u * Tau, v), (_, v, _) => v < .30f ? new(0, .8f, Smooth(.10f, .30f, v), 1) : new(.5f, Smooth(.38f, .85f, v), 0, 1), true, (u, v) => new(v * 1.3f, u * 2.4f));
         // Three rows of teeth that point down into it. They hold what has gone in.
         for (int row = 0; row < 3; row++) for (int k = 0; k < d.Teeth - row * d.Teeth / 5; k++)
         {
-            int many = d.Teeth - row * d.Teeth / 5; float a = (k + .5f * (row & 1) + .5f * (Dice(k + row * 60, 1) - .5f)) / many * Tau, v = .455f + .075f * row + .02f * (Dice(k + row * 60, 2) - .5f), tall = (.052f - .009f * row) * (.6f + .6f * Dice(k + row * 60, 3)); var root = Mouth(a, v); var (s, c) = SinCos(a); var tip = root + V(-s * .75f, -c * .75f, .65f) * tall + V(0, 0, .3f * tall); var side = V(c, -s, 0) * tall * .17f; var up = V(0, 0, 1) * tall * .17f; var hold = Lips(a, v); float at = a, dv = v;
+            int many = d.Teeth - row * d.Teeth / 5; float a = (k + .5f * (row & 1) + .5f * (Dice(k + row * 60, 1) - .5f)) / many * Tau, v = .455f + .075f * row + .02f * (Dice(k + row * 60, 2) - .5f), tall = (.105f - .018f * row) * (.6f + .6f * Dice(k + row * 60, 3)); var root = Mouth(a, v); var (s, c) = SinCos(a); var tip = root + V(-s * .75f, -c * .75f, .65f) * tall + V(0, 0, .3f * tall); var side = V(c, -s, 0) * tall * .20f; var up = V(0, 0, 1) * tall * .20f; var hold = Lips(a, v); float at = a, dv = v;
             body.Sheet(5, 3, true, (u, w) => { var (x, y) = SinCos(u * Tau); return Vector3.Lerp(root, tip, w) + (side * x + up * y) * (1 - w) + V(-s, -c, 0) * tall * .18f * Sin(w * PI); }, (_, _) => hold, (_, w, _) => new(1, w, 0, 1));
         }
-        var from = new Flesh { At = At }; var points = new List<Vertex>(); var faces = new List<uint>(); var weights = new List<SkinWeights>(); int round = d.Round * 5 / 6, down = d.Down * 3 / 5;
-        for (int r = 0; r <= down; r++) for (int c = 0; c <= round; c++) { float a = c % round * Tau / round, t = r / (float)down * .985f; var p = Hide(a, t); var n = Out(a, t); points.Add(new(p, n, new(Coat(p, a), Fur(a, t) / DogCoat.Longest), DogCoat.Flat(Lie(n, a), n))); weights.Add(from.Weigh(Back(p.Z))); if (r < down && c < round) { uint i = (uint)(r * (round + 1) + c), j = i + (uint)round + 1; faces.AddRange([i, i + 1, j + 1, i, j + 1, j]); } }
-        var grown = DogCoat.Grow([body.Part("body", skin), from.Part("coat", new Mesh([.. points], [.. faces]), [.. weights])], d.Shells, skin, fur, hair, Frame);
-        return new([.. grown.Parts, Locks(d.Locks, hair)], Frame.Rest, []);
+        Locks(body, d.Rows); return new([body.Part("body", skin)], Frame.Rest, []);
     }
 
-    /// <summary>Hair that hangs together in the rain: flat locks with a fold along them, thin at the end.</summary>
-    private static SkinPart Locks(int many, ShaderMaterial hair)
+    /// <summary>Rows of broad locks, each over the roots of the row before it, and a wreath of them round the lip that stands off when the mouth opens. The higher they lie, the longer and paler they are.</summary>
+    private static void Locks(Flesh body, int rows)
     {
-        var from = new Flesh { At = At }; var points = new List<Vertex>(); var faces = new List<uint>(); var weights = new List<SkinWeights>(); const int cuts = 5;
-        for (int k = 0; k < many; k++)
+        for (int row = -2; row < rows; row++)
         {
-            float dice = Dice(k, 10), t = k % 9 == 2 ? .05f * Dice(k, 11) : .015f + .90f * Dice(k, 11), a = (k % 5 == 1 ? Dice(k, 12) * 2 - 1 : (Dice(k, 12) + Dice(k, 13) - 1) * .86f) * PI; bool lip = k % 5 == 0; if (lip) t = 0; float v = .03f + .25f * Dice(k, 17); if (lip) a = Dice(k, 12) * Tau; var root = lip ? Mouth(a, v) : Hide(a, t); var n = lip ? Vector3.Normalize(V(Sin(a), Cos(a), .55f)) : Out(a, t); float tall = lip ? .15f + .17f * dice : (.13f + .17f * dice) * (.55f + .45f * Smooth(.0f, .14f, t)) * Smooth(1, .88f, t), half = (.007f + .010f * Dice(k, 14)) * (many < 800 ? 1.7f : 1); var lie = (lip ? Vector3.Normalize(V(Sin(a) * .62f, Cos(a) * .62f - .15f, -.75f)) : Lie(n, a)) + V((Dice(k, 15) - .5f) * .5f, 0, (Dice(k, 16) - .5f) * .3f); var hold = lip ? Lips(a, v) : Back(root.Z); var color = Coat(root, a) with { Z = dice }; uint o = (uint)points.Count;
-            for (int i = 0; i <= cuts; i++)
+            bool lip = row < 0; int many = lip ? rows > 10 ? 15 : 11 : rows > 10 ? 8 : 6;
+            for (int k = 0; k < many; k++)
             {
-                float q = i / (float)cuts; var p = root + n * (.045f * Sin(Min(1, q * 1.7f) * PI * .62f) + .012f) + lie * tall * q + V(0, -.05f * q * q * Abs(Sin(a)), 0); p += Vector3.Cross(n, V(0, 0, 1)) * .012f * Sin(q * 7 + dice * 20); var side = Vector3.Normalize(Vector3.Cross(lie, n)) * half * (1 - .92f * q * q); var rim = from.Weigh(hold);
-                foreach (int s in (int[])[-1, 0, 1]) { points.Add(new(p + side * s + n * (s == 0 ? half * .55f : 0), Vector3.Normalize(n + side / half * s * .9f), new(color, 1), new(.5f + .5f * s, .25f + .75f * q))); weights.Add(rim); }
-                if (i < cuts) { uint b = o + (uint)i * 3; faces.AddRange([b, b + 1, b + 4, b, b + 4, b + 3, b + 1, b + 2, b + 5, b + 1, b + 5, b + 4]); }
+                int own = (row + 2) * 40 + k; float dice = Dice(own, 10), t = lip ? 0 : .012f + .86f * (row + .5f * (Dice(own, 11) - .5f)) / rows, a = lip ? (k + .5f * (row & 1) + .3f * (Dice(own, 12) - .5f)) * Tau / many : ((k + .5f + .5f * (row & 1) - .25f + .35f * (Dice(own, 12) - .5f)) / many * 2 - 1) * 2.05f, v = lip ? row == -1 ? .05f : .19f : 0, above = .5f + .5f * Cos(a);
+                var root = lip ? Mouth(a, v) : Hide(a, t); var n = lip ? Vector3.Normalize(V(Sin(a), Cos(a), .55f)) : Out(a, t); float mane = Smooth(.50f, .05f, t) * Smooth(.55f, 1, above), tall = lip ? .30f + .12f * dice : (.34f + .16f * dice + .16f * mane) * Smooth(1.02f, .75f, t), half = (lip ? .070f : .105f + .03f * Dice(own, 14)) * (rows > 10 ? 1 : 1.5f), stands = lip ? .05f : .035f + .10f * mane + .03f * Dice(own, 13);
+                var lie = (lip ? Vector3.Normalize(V(Sin(a) * .62f, Cos(a) * .62f - .10f, -.75f)) : Lie(n, a)) + V((Dice(own, 15) - .5f) * .35f, 0, 0); var side = Vector3.Normalize(Vector3.Cross(lie, n)); var hold = lip ? Lips(a, v) : Back(root.Z);
+                // Broad in its first half, then a long point that bends down. A fold runs along its middle.
+                body.Sheet(2, 4, false, (u, q) => { float s = u * 2 - 1, wide = half * (.55f + .75f * q - 1.3f * q * q) * 1.25f; return root + lie * (tall * q) + n * (.012f + stands * Sin(Min(1, q * 1.5f) * PI * .62f) - .05f * q * q + (1 - Abs(s)) * wide * .38f) + side * (s * wide + .03f * Sin(q * 4 + dice * 20)) + V(0, -.05f * q * q * Abs(Sin(a)), 0); }, (_, _) => hold, (_, q, _) => new(.25f, q, dice, 1), false, (u, q) => new(tall * q + dice * 9, (u - .5f) * half * 2));
             }
         }
-        return from.Part("locks", new Mesh([.. points], [.. faces]) { Shading = hair, Maps = new(new TextureMap(Atlas.White), DoubleSided: true), Uv1 = new Vector2[points.Count] }, [.. weights]);
     }
 
     // ---------------------------------------------------------------- the picture
@@ -127,7 +121,7 @@ internal static class NozuchiBody
                 // Closed, each petal is folded over the hole. Open, their edges tremble.
                 var (s, c) = SinCos(k * Tau / Petals); float shut = (open - 1) * 1.42f + .05f * open * Sin(time * 9 + k * 2.3f) + .035f * Sin(time * 1.5f + k); var turn = Quaternion.CreateFromAxisAngle(V(c, -s, 0), shut); var m = Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(Knee(k) - V(0, 0, Front)) * head; Matrix4x4.Decompose(m, out _, out var q, out var at); _bones[Joints + k] = new($"nozuchi{Joints + k}", -1, at, q, V(1, 1, 1 - .12f * (1 - open)));
             }
-            var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); pose.Blend(_bones, _bones, 1); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateTranslation(middle), new(8, wet, blood, 0)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
+            var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); pose.Blend(_bones, _bones, 1); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateTranslation(middle), new(8, wet, blood, open)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
         }
     }
 

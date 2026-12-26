@@ -1,18 +1,22 @@
-// The skin of the Nozuchi under its hair, and the inside of its mouth. UV: along and around. Vertex color x: 0 skin, .5 mouth, 1 tooth. y: how deep, or how far from the root. z: where hair grows.
-//   instance: x how far it is open, y how wet it is, z blood
+//= HAND vec4(1.0, 4., .55, .14) HOLD .45
+// The Nozuchi, painted. UV in metres: along it and round it. Vertex color x: 0 skin, .25 a lock of its thatch, .5 the mouth, 1 a tooth.
+//   y: how high it lies on the skin, how far along the lock, how deep in the mouth, how far from the root of the tooth. z: the number of the lock, or how near the lip is.
+//   instance: x is 8, y how wet it is, z blood, w how far the mouth is open
 void surface(inout Surface s, SurfaceInput i) {
-    float kind = i.color.x, deep = i.color.y; vec2 p = i.uv; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 c; float rough, shade = 1.; s.emissive = vec3(0.); s.metallic = 0.;
-    float big = noise2(p * vec2(9., 5.)), fine = noise2(p * vec2(90., 60.));
-    if (kind < .25) {
-        // Skin like an old root: grey brown, in folds, with mud in them.
-        float fold = noise2(p * vec2(44., 9.) + 3.); c = mix(vec3(.050, .040, .030), vec3(.125, .100, .074), fold * .6 + big * .4); c = mix(c, vec3(.045, .055, .020), smoothstep(.55, .8, big) * .5); c *= .75 + .4 * fine; rough = mix(.62, .30, i.instance.y); shade = .55 + .45 * smoothstep(.2, .6, fold);
-        c = mix(c, vec3(.030, .024, .020) * (.7 + .8 * fine), i.color.z); rough = mix(rough, .34, i.color.z);
+    float kind = i.color.x, far = i.color.y, own = i.color.z, wet = i.instance.y; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    float part = noise2(i.uv * vec2(3.2, 5.5) + 3.), rough = .7, open = 1.; vec3 c;
+    if (kind < .12) {
+        // An old root with violet shade, and below the pale rings of a snake.
+        c = mix(vec3(.070, .048, .062), vec3(.150, .100, .078), smoothstep(.42, .56, part)); float ring = smoothstep(.16, .26, abs(fract(i.uv.x * 5.5) - .5)), belly = smoothstep(.34, .22, far + .08 * (part - .5));
+        c = mix(c, mix(vec3(.24, .150, .105), vec3(.52, .40, .235), ring), belly); c = mix(c, vec3(.25, .060, .062), own);
+    } else if (kind < .38) {
+        // Wet thatch: umber at the root, straw at the point, and one in five has moss on it.
+        float pale = smoothstep(.20, .85, far + .35 * (own - .5)); c = mix(vec3(.098, .058, .056), mix(vec3(.215, .122, .074), vec3(.330, .215, .110), step(.5, own)), smoothstep(.15, .40, pale)); c = mix(c, vec3(.47, .345, .185), smoothstep(.78, .92, pale)); c = mix(c, vec3(.098, .118, .058), step(.80, own) * smoothstep(.62, .45, far + .3 * (part - .5)));
+        c *= mix(vec3(.74, .68, .80), vec3(1.), smoothstep(.40, .50, part)); open = mix(.55, 1., smoothstep(0., .25, far));
     } else if (kind < .75) {
-        // Pale plates run from the lip into the dark, as under a mushroom. Between them it is damp and grey.
-        float bent = noise2(p * vec2(23., 5.)) - .5, plate = abs(sin(p.x * 3.14159 * 74. + 3.4 * bent + p.y * 4.)), between = abs(sin(p.x * 3.14159 * 148. + 5. * bent + 1.)) * smoothstep(.42, .30, p.y + .16 * bent), edge = max(smoothstep(.45, 1., plate), .6 * smoothstep(.7, 1., between)); c = mix(vec3(.060, .046, .036), vec3(.200, .158, .108), edge * (.35 + .65 * big)); c = mix(c, vec3(.105, .075, .055), smoothstep(.0, .35, deep) * .55); c *= .8 + .4 * fine;
-        c *= mix(1., .015, smoothstep(.30, .85, deep)); rough = mix(.24, .55, edge); shade = (1. - .9 * smoothstep(.2, .8, deep)) * mix(.45, 1., edge);
-    } else {
-        c = mix(vec3(.12, .08, .045), vec3(.50, .43, .30), smoothstep(0., .5, deep)) * (.8 + .3 * fine); rough = .28;
-    }
-    c = mix(c, vec3(.09, .006, .004), i.instance.z * smoothstep(.45, .7, big) * .8); s.baseColor = c; s.roughness = rough; s.normal = n; s.alpha = 1.; s.occlusion = clamp(shade, 0., 1.); s.snow = 0.;
+        // Crimson folds that run into the dark. This is the only red on it, and closed it shows none of it.
+        float fold = smoothstep(.10, .30, abs(fract(i.uv.y * 7.5 + .25 * part) - .5)); c = mix(vec3(.42, .042, .046), vec3(.200, .018, .038), fold); c = mix(c, vec3(.60, .20, .15), smoothstep(.10, .0, far) * .8); c = mix(c, vec3(.022, .006, .016), smoothstep(.35, .80, far)); rough = .28; open = 1. - .8 * smoothstep(.3, .9, far); c = mix(vec3(.105, .066, .068), c, smoothstep(.05, .30, i.instance.w));
+    } else { c = mix(vec3(.30, .180, .110), vec3(.80, .70, .50), smoothstep(.05, .45, far)); rough = .3; }
+    if (kind < .38) { c *= mix(1., .70, wet); rough = mix(.8, .42, wet); }
+    s.baseColor = mix(c, vec3(.150, .010, .012), i.instance.z * smoothstep(.50, .58, part) * .85); s.roughness = rough; s.metallic = 0.; s.emissive = vec3(0.); s.normal = n; s.alpha = 1.; s.occlusion = open; s.snow = 0.;
 }
