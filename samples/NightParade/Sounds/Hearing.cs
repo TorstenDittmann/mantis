@@ -123,6 +123,14 @@ public sealed partial class ProjectGame
     {
         if (Stage == Stage.Pause) return;
         if (Stage == Stage.Title) { if (Takes.Get("tune_title") is { } title) loops.Add("title", new(title, null, .7f, Group: AudioGroup.Music)); return; }
-        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms);
+        _night.Loops(this, loops, _rooms); _drums.Loops(this, loops); Table.Loops(this, loops, _rooms); Street(loops);
+    }
+
+    /// <summary>People who talk to each other in the street and never to you. It is a loop, so that a sentence can break off in the middle of a word when they see who comes.</summary>
+    private void Street(AudioLoops loops)
+    {
+        foreach (var says in new[] { Folk.Lane.Says(this), Folk.Beach.Says(this) })
+            if (says is { } s && loops.Count < AudioLoops.Limit && Voices.Family(s.Text) is var family && Takes.Get(family) is { } clip)
+                loops.Add(family, new(clip, s.Mouth, VoiceTicks > 0 ? .4f : .8f, 6, 46, AudioGroup.Dialogue) { DistanceLowPass = 2200, Occlusion = .5f * _rooms.Shelter });
     }
 }
