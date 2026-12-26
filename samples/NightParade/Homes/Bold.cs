@@ -5,7 +5,7 @@ using static MantisProject.Homes.Things;
 namespace MantisProject.Homes;
 
 /// <summary>The three houses of Momiji that somebody built by himself, and that one knows by their outline.</summary>
-internal enum Outline { None, Headman, Lamps, Washing }
+internal enum Outline { None, Headman, Lamps, Washing, Irises }
 
 /// <summary>
 /// The same plan as every house of the street, but with the hand of somebody who took the thickest trunks he had: posts as they grew on stones as large as a sheep, boards of which no two are equal, few bars, and a deep roof of thatch whose eaves hang low.
@@ -35,7 +35,7 @@ internal sealed partial class Townhouse
     private float Roll(int k) => Maker.Dice(seed * 91 + k, 430);
 
     /// <summary>How far its eaves stand out in front and at the sides, how steep it is, and how thick the straw lies.</summary>
-    private (float Out, float Wide, float Steep, float Thick, float Top, float Gable) Straw => Outline switch { Outline.Headman => (1.15f, 1.35f, .92f, .82f, .62f, .60f), Outline.Lamps => (1.10f, 1.20f, 1.26f, .78f, .26f, .74f), _ => (1.20f, 1.40f, .80f, .92f, .60f, .62f) };
+    private (float Out, float Wide, float Steep, float Thick, float Top, float Gable) Straw => Outline switch { Outline.Headman => (1.15f, 1.35f, .92f, .82f, .62f, .60f), Outline.Lamps => (1.10f, 1.20f, 1.26f, .78f, .26f, .74f), Outline.Irises => (1.15f, 1.25f, 1.12f, .80f, .58f, .64f), _ => (1.20f, 1.40f, .80f, .92f, .60f, .62f) };
     private ThatchRoof Reeds
     {
         get
@@ -78,7 +78,8 @@ internal sealed partial class Townhouse
             for (int i = 0; i < Deep; i++) { var b = s < 0 ? Farmhouse.Left(-z + i * Ken, -x) : Farmhouse.Right(z - i * Ken, x); float board = Great ? 1.75f : 1.45f; Planks(shell, b, board, i * 13 + s * 5 + 40); Plaster(shell, b, board - .1f, Loft && s < 0 && i >= Deep - 2 ? Dress.Rise + .02f : wall); }
             if (!Straws) Peak(shell, s); if (!Loft || s > 0) shell.Log(Looks.Pillar, new(s * (x + .05f), 1.7f, -z + .2f), new(s * (x + .05f), plate - .1f, z - .3f), .10f, .13f, new(0, .26f, 0), Trunk * .75f, .09f, 8); if (Tall) shell.Log(Looks.Pillar, new(s * (x + .04f), First, -z), new(s * (x + .04f), First + .06f, z), .14f, .16f, new(0, .08f, 0), Trunk * .75f, .08f, 8);
         }
-        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
+        for (int i = 0; i < n; i++) { var b = Farmhouse.Back(x - i * Ken, -z); if (Loft && i == Kitchen.Bay) { Kitchen.Back(shell, b, plate, Wall == Looks.Lime, Boards); continue; } if (Rear && i == Behind.Window) { Few(shell, day, night, b, i + 40); Plaster(shell, b, First - .10f, wall); continue; } Planks(shell, b, 1.75f, i * 11 + 90); Plaster(shell, b, 1.65f, wall); }
+        if (Rear) Rearward(shell);
         for (int i = 0; i < n; i++)
         {
             var b = Farmhouse.Front(-x + i * Ken, z); switch (front[i])
@@ -158,8 +159,8 @@ internal sealed partial class Townhouse
         // A second, short coat over the ridge, whose lower edge is cut in steps. From far away it is the bright line on top.
         var r = Reeds; foreach (int s in (int[])[-1, 1]) roof.Sheet(Looks.Thatch, (u, v) => { float px = (u * 2 - 1) * (r.Top - .05f), notch = .62f + .10f * (int)(u * 9 % 2) + .05f * Maker.Wave(u * 7, s, 433); var p = r.Upon(s, px, 1 - v * notch * .42f); return p + r.Up_(s) * (v > .99f ? .02f : .15f); }, Great ? 40 : 24, 4, r.Up_(s), (u, v) => new(u * r.Top * 2, v * 1.6f), (u, v) => new(new Vector3(1.22f, 1.08f, .86f) * (v > .99f ? .45f : 1.05f - .18f * v), .8f));
         // Forty winters: the straw is grey where rain runs, green where it stays, and gold only where somebody has mended it.
-        Vector3 Age(Vector3 p) { float wet = Math.Clamp(.5f + .9f * Maker.Wave(p.X * .42f + seed, p.Y * .55f + p.Z * .30f, 434) + (p.Z < 0 ? .30f : 0), 0, 1), moss = Math.Clamp(1.7f * Maker.Wave(p.X * .6f + 7, p.Y * .8f - p.Z * .4f, 435) - .30f + (p.Z < 0 ? .4f : 0), 0, 1); return Vector3.Lerp(Vector3.Lerp(new(.84f, .80f, 1.0f), new(.62f, .66f, 1.12f), wet), new(.46f, .62f, .78f), moss * .8f); }
-        roof.Tone(Age); stalks.Tone(Age); roof.Bend(Grown); stalks.Bend(Grown); shell.Take(roof); fine.Take(stalks);
+        Vector3 Age(Vector3 p) { float wet = Math.Clamp(.5f + .9f * Maker.Wave(p.X * .42f + seed, p.Y * .55f + p.Z * .30f, 434) + (p.Z < 0 ? .30f : 0), 0, 1), moss = Math.Clamp(1.7f * Maker.Wave(p.X * .6f + 7, p.Y * .8f - p.Z * .4f, 435) - .30f + (Outline == Outline.Irises ? .45f : p.Z < 0 ? .4f : 0), 0, 1); return Vector3.Lerp(Vector3.Lerp(new(.84f, .80f, 1.0f), new(.62f, .66f, 1.12f), wet), new(.46f, .62f, .78f), moss * .8f); }
+        roof.Tone(Age); stalks.Tone(Age); if (Outline == Outline.Irises) Irises(roof); roof.Bend(Grown); stalks.Bend(Grown); shell.Take(roof); fine.Take(stalks);
     }
     /// <summary>A little roof on the roof, open below, from which the steam of the washing goes.</summary>
     private void Vent(Maker m)
@@ -201,7 +202,7 @@ internal sealed partial class Townhouse
     {
         float run = Z + Over; foreach (int s in (int[])[-1, 1])
         {
-            float at = (X - .9f) * (Roll(s + 30) * 2 - 1), t = .22f + .22f * Roll(s + 33), wide = .75f + .35f * Roll(s + 36); for (int i = 0; i < 3; i++) { float z = s * run * (t + i * .075f), y = Lies(at, z) + .035f; m.Timber(Looks.Hinoki, new(at - wide * (.8f + .3f * Roll(i + s * 5 + 40)), y, z), new(at + wide * (.8f + .3f * Roll(i + s * 5 + 50)), y + .06f * (Roll(i + s * 5 + 60) - .5f), z), .29f, .04f, new(0, -Pitch * s, 1), new Vector3(1.0f, .86f, .66f) * (.66f + .28f * Roll(i + s * 5 + 70)), .0039f); }
+            float at = (X - .9f) * (Roll(s + 30) * 2 - 1), t = .22f + .22f * Roll(s + 33), wide = .75f + .35f * Roll(s + 36); if (!Straws) for (int i = 0; i < 3; i++) { float z = s * run * (t + i * .075f), y = Lies(at, z) + .035f; m.Timber(Looks.Hinoki, new(at - wide * (.8f + .3f * Roll(i + s * 5 + 40)), y, z), new(at + wide * (.8f + .3f * Roll(i + s * 5 + 50)), y + .06f * (Roll(i + s * 5 + 60) - .5f), z), .29f, .04f, new(0, -Pitch * s, 1), new Vector3(1.0f, .86f, .66f) * (.66f + .28f * Roll(i + s * 5 + 70)), .0039f); }
             var b = s < 0 ? Farmhouse.Left(-Z + Ken, -X) : Farmhouse.Right(Z - Ken * 2, X); for (int i = 0; i < 3; i++) m.Timber(Looks.Hinoki, b.On(.30f + .2f * Roll(i + s + 80), 1.70f + i * .25f, .055f), b.On(1.45f + .25f * Roll(i + s + 84), 1.66f + i * .26f + .12f * (Roll(i + s + 88) - .5f), .055f), .20f, .035f, Vector3.UnitY, new Vector3(.95f, .82f, .66f) * (.62f + .3f * Roll(i + s + 92)), .0039f);
         }
         float side = Roll(21) > .5f ? 1 : -1; m.Log(Looks.Pillar, new(side * (X + .62f), .02f, -Z + .35f), new(side * (X + .10f), Plate - .25f, -Z + .42f), .125f, .095f, new(-side * .10f, 0, 0), Trunk * 1.15f, .08f, 8); m.Stone(Looks.Field, new(side * (X + .70f), .05f, -Z + .35f), new(.50f, .32f, .44f), Roll(95) * 6, .8f, new(.8f, .82f, .86f), 8);
