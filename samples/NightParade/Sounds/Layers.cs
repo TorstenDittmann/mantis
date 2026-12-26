@@ -116,6 +116,8 @@ internal static class Layers
         On("slide", new Layer("foot_wet", .8f) { Close = true, Pitch = .72f }, new Layer("foot_dirt", .7f) { Close = true, Pitch = .6f, After = .04f });
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
+        // The dog of heaven is heard long after it has gone. Until there is a recording of it this is a heavy fall, two octaves down.
+        On("sky-dog", new Layer("ape_fall", 1, 60, 600) { Pitch = .25f, Vary = 0 }, new Layer("slam_hit", .8f, 60, 600) { Pitch = .22f, After = .5f });
         // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
         On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
