@@ -8,7 +8,7 @@ namespace MantisProject.Island;
 /// <summary>What grows and lies below the cedars: ferns, bamboo grass, sprays that fell, stones with moss.</summary>
 internal static class Undergrowth
 {
-    private static readonly Vector4 Frond = new(.02f, .245f, .515f, .985f), Dead = new(.325f, .52f, .70f, .985f), Cane = new(.555f, .965f, .53f, .985f);
+    private static readonly Vector4 Frond = new(.02f, .245f, .515f, .985f), Dead = new(.325f, .52f, .70f, .985f), Cane = new(.514f, .748f, .53f, .985f), Other = new(.754f, .988f, .53f, .985f);
 
     /// <summary>A rosette of fronds that rise, arch over and end near the ground. The two halves of a frond stand at an angle.</summary>
     public static Mesh Fern(ShaderMaterial leaf, SurfaceMaps maps, int level)
@@ -36,7 +36,7 @@ internal static class Undergrowth
         {
             float a = k * 2.39996f + dice.Around() * .5f, old = dice.Next(), far = .30f * Sqrt((k + .5f) / canes) * dice.Between(.7f, 1.35f), turn = dice.Next() * Tau, l = kind switch { 0 => dice.Between(.34f, .66f), 1 => dice.Between(.50f, .86f), _ => dice.Between(.26f, .78f) }, lean = dice.Between(.16f, .42f) + .55f * old * old;
             var root = new Vector3(Cos(a) * far, -.04f, Sin(a) * far); var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); int from = shape.Points;
-            Cedar.Card(shape, root, way, Vector3.Normalize(Vector3.Cross(way, new(Cos(turn), .2f, Sin(turn)))) * dice.Between(.52f, .98f), l, Cane, level == 0 ? 2 : 1, .05f + .26f * old * old, p => (Vector3.Normalize(new(p.X * .6f, .8f, p.Z * .6f)), Math.Clamp(.30f + p.Y * 1.1f, .3f, 1)));
+            Cedar.Card(shape, root, way, Vector3.Normalize(Vector3.Cross(way, new(Cos(turn), .2f, Sin(turn)))) * (dice.Between(.80f, 1.25f) * (dice.Next() < .5f ? -1 : 1)), l * 1.12f, (k + kind) % 2 == 0 ? Cane : Other, level == 0 ? 2 : 1, .05f + .26f * old * old, p => (Vector3.Normalize(new(p.X * .6f, .8f, p.Z * .6f)), Math.Clamp(.30f + p.Y * 1.1f, .3f, 1)));
             // Red stays as it is, because it tells how open a place is to the sky.
             shape.Dye(from, new(1, 1.02f - .34f * old * old, 1.1f - .55f * old));
         }

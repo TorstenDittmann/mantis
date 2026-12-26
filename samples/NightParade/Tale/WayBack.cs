@@ -50,7 +50,7 @@ internal static class WayBack
         }
         if (n.Lead == null && w.Fact("otter") is "fed" or "even" && w.Fact("otter.led") == "" && you is < 150 and > 60 && w.Rival == null) { n.Lead = new(); n.Lead.Light(Yokai.Walker.At(you - 11), h.Feet); w.Cue("brush", n.Lead.Feet, .5f); }
         // Some steps after the scroll has been rolled up, while the pond is still behind you.
-        if (w.Fact("evening.call") == "" && w.Fresh == "" && !w.Reading && w.Rival == null && you > 40 && w.LineTicks == 0 && w.VoiceTicks == 0 && ++n.Calls > 420) { w.Facts["evening.call"] = "1"; w.Speak(w.Fact("otter") is "fed" or "even" ? Lit : Unlit, 260); }
+        if (w.Fact("evening.call") == "" && w.Fact("under.at") == "" && w.Fresh == "" && !w.Reading && w.Rival == null && you > 40 && w.LineTicks == 0 && w.VoiceTicks == 0 && ++n.Calls > 420) { w.Facts["evening.call"] = "1"; w.Speak(w.Fact("otter") is "fed" or "even" ? Lit : Unlit, 260); }
         if (n.Lead is not { } lead) return;
         if (lead.Now == Kawauso.Does.Leads && n.Leg < 4 && Aside(w, n, lead, you)) return;
         if (lead.Now == Kawauso.Does.Leads)

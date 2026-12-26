@@ -74,10 +74,10 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose(); if (Rounds()) c = c with { Pressed = c.Pressed | Fire, Held = c.Held | Fire };
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || _lost != null || _wheel != null || _leaps != null || _ask != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || _lost != null || _wheel != null || _leaps != null || _swims != null || _dam != null || _ask != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
-    private Blade.AskGuide? _ask; private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh; private Blade.RoadGuide? _lost; private Blade.WheelGuide? _wheel; private Blade.LeapGuide? _leaps;
+    private Blade.AskGuide? _ask; private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh; private Blade.RoadGuide? _lost; private Blade.WheelGuide? _wheel; private Blade.LeapGuide? _leaps; private Blade.SwimGuide? _swims; private Yokai.UnderDamGuide? _dam;
     // Whoever has learnt the round cut uses it now and then, when it occurs to them in time.
     private int _since; private bool _goesRound;
     private bool Rounds()
@@ -93,6 +93,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Show.Stage?.StartsWith("ape:rope") == true) { _pitch = Clamp((-.62 - game.Hunter.Pitch) * .2, -.05, .05); return game.Tick == 60 ? Press(Prone) : game.Tick is >= 100 and < 170 ? new(Held: Crouch, Pressed: game.Tick == 120 ? Fire : None, MoveY: 0) : default; }
         if (Show.Stage?.StartsWith("stems") == true) return game.Tick % 50 == 40 ? Press(Fire, game.Tick % 100 == 40 ? 1 : -1) : default;
         if (Show.Stage?.StartsWith("windstones:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_leaps ??= new()).Press(game);
+        if ((Show.Stage ?? game.Staged)?.StartsWith("underdam:goes") == true) return game.Tick < 20 ? default : (_dam ??= new()).Press(game);
+        if (Show.Stage?.StartsWith("under:") == true && Show.Stage.Contains(":goes")) return game.Tick < 20 ? default : (_swims ??= new(Show.Stage.Contains(":stays"))).Press(game);
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("longroads:ask") == true) return (_ask ??= new(Environment.GetEnvironmentVariable("NIGHT_ASK") ?? "win")).Press(game);
