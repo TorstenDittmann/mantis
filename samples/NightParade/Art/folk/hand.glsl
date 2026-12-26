@@ -50,7 +50,15 @@ void surface(inout Surface s, SurfaceInput i) {
     horn = mix(horn, vec3(.075, .048, .030), smoothstep(.955, .985, mark) * .8);
     c = mix(c, horn, nail);
     slope += vec2(ridge * .06 * near * nail, 0.);
-    c.b += .33 * max(0., c.g - c.b); // the bake is too yellow in the sun
+    c.b += .15 * max(0., c.g - c.b); // the bake is too yellow in the sun
+#ifndef MATERIAL_BARE
+    // What the work leaves lies in the lines and below the nails: 2 is soot, 3 flour, 4 the dust of the road. See face.glsl.
+    float trade = floor(i.instance.z + .001);
+    if (trade > 1.5 && trade < 4.5) {
+        float much = clamp((trade < 2.5 ? .58 : .36) * smoothstep(.30, .62, cloud(uv * 62. + 3.)) + .34 * (1. - h) * near + .25 * nail + .22 * red, 0., .85) * smoothstep(.0, .3, open);
+        c = mix(c, trade < 2.5 ? vec3(.040, .033, .029) : trade < 3.5 ? vec3(.66, .61, .52) : vec3(.25, .175, .115), much);
+    }
+#endif
     s.baseColor = c * mix(vec3(.80, .67, .61), vec3(1.), smoothstep(0., .75, open));
     s.normal = bent(i.normal, i.position, uv, slope);
     s.roughness = mix(.56 - .10 * red + .10 * (mid - .5), .30, nail);

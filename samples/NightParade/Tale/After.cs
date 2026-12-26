@@ -41,7 +41,7 @@ internal static class After
         {
             n.Since++; if (n.Since == 200) w.Dog.Visit(Ground.On(Mix(Place.At, Beside.At, .5f) + Scale(Place.Ahead, .75f)), Place.At + Scale(Place.Ahead, 9)); if (n.Since > 420 && w.Dog.Goes is { } at && Far(at, w.Dog.Feet) < .5f) w.Dog.Naps = true;
             // A long time ago somebody has forgotten how to do this. It comes back by itself.
-            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("breath", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
+            if (n.Since > 900) { if (n.Sleeps++ == 0) w.Cue("sigh", Place.At + new Vector3(0, .8f, 0), .35f); w.Facts["after.sat"] = "1"; }
             if (h.Wants && n.Since > 40 || w.Chapter != Chapter.Free || w.Rival != null) { n.Sits = false; h.Seated = false; h.Low = 1.02f; h.Feet = h.FeetBefore = n.Stood; w.Dog.Naps = false; w.Dog.Leave(); }
         }
         else if (w.Fact("after.sat") != "") { n.Sleeps = Math.Max(n.Sleeps, 400); if (w.Fact("after.gone") == "" && Far(h.Feet, Place.At) > 26 && Dot(Flat(Place.At - h.Feet), h.Ahead) < 0) w.Facts["after.gone"] = "1"; }
@@ -59,13 +59,16 @@ internal static class After
 
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
+        if (First(w) && How(w) == "town") Doors.Washed(w, canvas);
+        // Whoever gave the lantern away has gone on, and has left one thing on the road.
+        if (How(w) == "dark" && w.Fact("parade.hat").Split(',') is [var x, var z]) { var at = new Vector3(float.Parse(x, System.Globalization.CultureInfo.InvariantCulture), 0, float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)); at = Ground.On(at); if (canvas.Sees(at, 1, 60)) Reading.Lies(canvas, at); }
         if (!Waits(w) || !canvas.Sees(Place.At, 2, 130)) return; var n = Games.GetValue(w, _ => new()); var a = n.One; (a.Feet, a.Ahead) = Place; a.Before = a.Feet; Reading.One(canvas, a, true, false, Mantis.Core.Easing.Smooth(Math.Clamp(n.Sleeps / 260f, 0, 1)));
     }
 
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => !First(w) || !Led(w) ? null : id switch
+    internal static string? Says(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : !First(w) ? null : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",
         "suma" => "“A quiet night,” says Granny Suma. “At my age one notices that.”",
@@ -78,6 +81,20 @@ internal static class After
         "shichi" => "“A quiet night,” says Shichi. “Nobody wanted tea.”",
         "miller" => "“It was quiet,” says the miller. He listens for a while. “It still is.”",
         "suzu" => "“There were none last night,” says Suzu. “I counted twice.”",
+        _ => null,
+    };
+
+    /// <summary>Whoever is still there has heard them eat.</summary>
+    private static string? Fed(ProjectGame w, string id) => id switch
+    {
+        "suma" => "“Eight bowls,” says Granny Suma. “This time they came.”",
+        "otama" => "“Somebody has washed my bowl,” says Otama. “It was never this clean.”",
+        "tadasuke" => "“They bowed to me,” says the headman. “I did not know which of us had to begin.”",
+        "chiyo" => "“One of them had no shoes,” says Chiyo. “I have put some out.”",
+        "kichi" => "“It only has one foot,” says Kichi. “And it was still the fastest!”",
+        "jinbei" => "“I held it from inside,” says Jinbei. “Who held it from outside?”",
+        "genzo" => "“It leaned on my door,” says the smith. “Politely, but it leaned.”",
+        "oyuki" => "“I knew two of them,” says Oyuki.",
         _ => null,
     };
 

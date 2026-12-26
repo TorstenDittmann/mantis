@@ -27,12 +27,18 @@ void surface(inout Surface s, SurfaceInput i) {
         float one = i.color.r * 311., along = i.uv.y, x = i.uv.x + .05 * sin(along * 11. + one) * along; const float Many = 16.; float cell = floor(x * Many), f = fract(x * Many) * 2. - 1., mine = hash21(vec2(cell, one)), fine = smoothstep(.0030, .0008, px), whole = smoothstep(.006, .001, px);
         c = mix(vec3(.0060, .0068, .0072), vec3(.017, .018, .018), mine); high = (1. - f * f) * (.5 + .5 * mine) * fine * .55 + 1.6 * (1. - pow(abs(i.uv.x * 2. - 1.), 2.)) * whole; deep = .0016; rough = mix(.30, .20 + .16 * mine, fine); open = mix(.55, 1., mine * .5 + .5 * (1. - abs(i.uv.x * 2. - 1.))); if (dot(n, cameraPosition() - i.position) < 0.) n = -n;
     } else if (kind < .5) {
-        float a = i.color.x, y = i.color.y, fold = i.color.z; vec2 p = vec2(a * 1.1, y); float broad = cloud(p * 9.), stain = smoothstep(.55, .95, y + .35 * (cloud(p * 5.) - .5)), clings = smoothstep(.45, .75, cloud(p * vec2(6., 4.) + 3.));
-        c = mix(vec3(.74, .73, .68), vec3(.60, .58, .50), broad * .6); c = mix(c, vec3(.15, .14, .085), stain * .85); c = mix(c, c * vec3(.80, .74, .66), clings * .7); if (i.uv.x > 2.) c = mix(vec3(.050, .060, .055), vec3(.09, .10, .09), broad);
-        float thread = sin(p.x * 2400.) * sin(p.y * 2400.); high = .10 * thread * smoothstep(.0016, .0004, px) + .9 * cloud(p * vec2(60., 14.)); deep = .0016; rough = mix(.52, .25, max(clings, stain)); open = mix(1., .42, fold); c *= mix(1., .62, fold);
-        s.translucency = vec3(.05, .045, .035) * clings;
+        // A robe that has never been dry: grey, heavy, glued to what is under it, and on the arms so thin that the arm shows through.
+        float sleeve = step(5., i.color.y), a = i.color.x, y = mix(i.color.y, (i.color.y - 10.) * .6, sleeve), fold = mix(i.color.z, .35, sleeve), low = i.color.z * sleeve; vec2 p = vec2(a * mix(1.1, .42, sleeve), y); float broad = cloud(p * 9.), stain = smoothstep(.55, .95, y + .35 * (cloud(p * 5.) - .5)) * (1. - sleeve), clings = smoothstep(.36, .60, cloud(p * vec2(9., 6.) + 3.));
+        // Where it has let go of the skin there is a blister of air, and round it small sharp creases.
+        vec2 bend = p + .02 * vec2(noise2(p * 23.), noise2(p * 23. + 9.)); float ridge = 1. - abs(noise2(bend * vec2(34., 17.)) * 2. - 1.), small = 1. - abs(noise2(bend * vec2(85., 46.) + 5.) * 2. - 1.), crease = pow(ridge, 5.) + .5 * pow(small, 5.);
+        c = mix(vec3(.300, .298, .275), vec3(.185, .185, .165), broad); c = mix(c, vec3(.36, .355, .325), crease * .5); c = mix(c, vec3(.075, .072, .046), stain * .85); c = mix(c, vec3(.33, .245, .205), clings * sleeve * (1. - low) * .75 * (1. - .7 * min(crease, 1.))); c = mix(c, c * .72, clings * (1. - sleeve)); c *= mix(1., .55, low * broad); if (i.uv.x > 2.) c = mix(vec3(.030, .038, .035), vec3(.06, .066, .06), broad);
+        float thread = sin(p.x * 2400.) * sin(p.y * 2400.), run = pow(noise2(vec2(p.x * 95., p.y * 5. - i.time * .9)), 6.); high = .10 * thread * smoothstep(.0016, .0004, px) + 1.5 * crease * smoothstep(.012, .002, px) + .5 * cloud(p * vec2(60., 14.)) + .5 * run; deep = .0021; rough = mix(.66, .40, clings); rough = mix(rough, .14, smoothstep(.10, .35, run)); open = mix(1., .42, fold); c *= mix(1., .62, fold);
+        s.translucency = vec3(.05, .045, .035) * (clings + low);
     } else if (kind < .7) {
         vec2 p = i.uv; float fine = cloud(p * vec2(30., 300.)); c = mix(vec3(.20, .030, .045), vec3(.045, .010, .022), smoothstep(.1, .9, p.y) * .8); c *= .8 + .4 * fine; high = fine; deep = .0006; rough = .14; s.scatter = vec3(.10, .015, .012);
+    } else if (kind > .9) {
+        // The small hand: skin that has lain in water too long, and then stone.
+        vec3 p = i.color.xyz; float stone = i.instance.x, broad = cloud3(p * 90.), fine = cloud3(p * 420.), turned = smoothstep(-.12, .12, stone * 1.24 - .12 - broad); c = mix(mix(vec3(.50, .36, .31), vec3(.40, .33, .34), broad), mix(vec3(.115, .118, .112), vec3(.235, .235, .220), broad) * (.7 + .6 * fine), turned); high = fine * mix(.4, 1., turned); deep = .0007; rough = mix(.36, .7, turned); s.scatter = vec3(.10, .04, .03) * (1. - turned);
     } else {
         // It was cloth, and with every step more of it is stone. The folds stay where they were.
         vec3 p = i.color.xyz; float stone = i.instance.x, wet = i.instance.y, broad = cloud3(p * 14.), mid = cloud3(p * 55. + 3.), fine = cloud3(p * 230.), turned = smoothstep(-.12, .12, stone * 1.24 - .12 - (.65 * broad + .35 * mid));

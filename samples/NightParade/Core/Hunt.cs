@@ -58,6 +58,7 @@ internal abstract class Hunt
         new Great.Fireside(),
         new Great.Offering(),
         new Great.Lesson(),
+        new Great.Enough(),
         new Pass.ColdWater(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);

@@ -86,17 +86,19 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     /// <summary>Everything behind the head goes where the head has been.</summary>
     private void Shape()
     {
-        int i = _way.Count - 1; var last = _way[i]; float left = 0; Line[0] = Floats(last);
+        int i = _way.Count - 1; var last = _way[i]; float left = 0; _hides = Math.Clamp(_hides + (Mood is Wets.Washes or Wets.Offers ? 1 : -.012f), 0, 1); Line[0] = Floats(last);
         for (int k = 1; k < Points; k++)
         {
-            left += Gap; while (i > 0) { float step = Far(last, _way[i - 1]); if (step > left) break; left -= step; last = _way[--i]; } if (i > 0 && left > 0) { last = Mix(last, _way[i - 1], left / MathF.Max(1e-4f, Far(last, _way[i - 1]))); left = 0; } Line[k] = Floats(last);
+            left += Gap; while (i > 0) { float step = Far(last, _way[i - 1]); if (step > left) break; left -= step; last = _way[--i]; } if (i > 0 && left > 0) { last = Mix(last, _way[i - 1], left / MathF.Max(1e-4f, Far(last, _way[i - 1]))); left = 0; } Line[k] = Floats(last, Hides(k));
         }
         if (_way.Count > 1500) _way.RemoveRange(0, 700);
         // The first metre rises. What one can hit: her head, her breast, and six pieces of what lies on the ground.
         Vector3 Up(int k) => Line[k] + new Vector3(0, MathF.Max(0, (High - .2f) * (1 - k * Gap / 1.1f)) + .18f, 0); var face = Up(0) + Scale(Ahead, .10f + .25f * MathF.Max(0, 1 - High)); Body[0] = new(face, face + new Vector3(0, .12f, 0), .17f); Body[1] = new(Up(1) - new Vector3(0, .15f, 0), Up(2), .20f);
         for (int b = 0; b < 6; b++) { int a = 4 + b * 6; Body[2 + b] = new(Line[a] + new Vector3(0, .14f, 0), Line[Math.Min(Points - 1, a + 6)] + new Vector3(0, .12f, 0), .19f - .022f * b); }
     }
-    private static Vector3 Floats(Vector3 p) { float land = Ground.Height(p.X, p.Z); return new(p.X, MathF.Max(land, Depth(p) > 0 ? Level - .12f : land), p.Z); }
+    /// <summary>While she asks, nobody sees from the road what she is: all that comes behind the first hand's breadth lies under water. Only the tip of the tail, metres away, now and then comes up and turns.</summary>
+    private float _hides; private float Hides(int k) { if (_hides <= 0) return 0; int tip = Points - 1 - k; float wave = MathF.Max(0, SinCos(Age * .011f).Sin - .55f) * 2.2f; return _hides * (tip < 5 ? .55f * (1 - wave * (1 - tip / 5f)) : .55f * MathF.Min(1, k / 3f)); }
+    private static Vector3 Floats(Vector3 p, float deep = 0) { float land = Ground.Height(p.X, p.Z); return new(p.X, MathF.Max(land - deep * .3f, Depth(p) > 0 ? Level - .12f - deep : land), p.Z); }
     /// <summary>One tick of her head toward a point. Returns how far it still is.</summary>
     private float Slides(Vector3 to, float fast, float bends = .09f)
     {
@@ -108,6 +110,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     /// <summary>Whether one has it in the arms, how many steps already, and where it lies when it was put down.</summary>
     public bool Carried { get; private set; } public float Walked { get; private set; } public Vector3? Lies_ { get; private set; } public bool Stone => Walked > 44; public bool Chipped { get; private set; }
     /// <summary>In how many steps it is a stone. Before the first of the two one can still put it down like a child.</summary>
+    public int Had { get; private set; }
     public const int Light = 18, Heavy = 80;
     /// <summary>How far the arms are out of the wet sleeves.</summary>
     public int Pulls { get; private set; } public const int Out = 150; private bool _pulls;
@@ -115,7 +118,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     private void Carry()
     {
-        var h = w.Hunter; h.Load = Carried ? Weighs(Walked) : 0; h.Cradles = Carried; if (!Carried) return; float went = Far(h.Feet, h.FeetBefore); int was = (int)Walked; if (went < 1) Walked += went / Prints.Stride; int now = (int)Walked;
+        var h = w.Hunter; h.Load = Carried ? Weighs(Walked) : 0; h.Cradles = Carried; if (!Carried) { Had = 0; return; } Had++; float went = Far(h.Feet, h.FeetBefore); int was = (int)Walked; if (went < 1) Walked += went / Prints.Stride; int now = (int)Walked;
         if (was < 24 && now >= 24) { w.Tell("He is heavier than he was.", 200); w.Cue("cloth-breathes", h.Eyes - new Vector3(0, .3f, 0), 1); } if (was < 46 && now >= 46) w.Tell("He does not cry. He is cold.", 200); if (was < Heavy - 8 && now >= Heavy - 8) { w.Tell("It is a stone. The wet sleeves do not let go of your arms.", 280); w.Cue("stone-low", h.Feet, .6f); }
         if (_pulls && went < .012f) { if (++Pulls % 30 == 1) w.Cue("cloth", h.Eyes, .7f); if (Pulls >= Out) Drop(); } else if (_pulls) { _pulls = false; Pulls = 0; }
         if (Far(h.Feet, Middle) > 175) Drop();
@@ -172,7 +175,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
                 high = Mix(High, .25f, .1f); if (Knot != null && Ticks < 110) { var (s, c) = SinCos(Ticks * .21f); Ahead = Turn(Ahead, new(s, 0, c), .1f); if (Ticks % 26 == 4) w.Cue("wet-drag", Feet, .7f); }
                 if (Ticks > 60 * 55) { Knot = null; Health = MathF.Max(Health, 30); Under(); } break;
         }
-        High = Mix(High, high, .07f); Sunk += Math.Clamp(sunk - Sunk, -.022f, .022f); Veil = Mix(Veil, veil, .08f); Tongue = Mix(Tongue, tongue, .2f); Holds = Mix(Holds, holds, .07f); if (Mood is not (Wets.Gone or Wets.Away)) Shape();
+        High = Mix(High, high, .07f); Sunk += Math.Clamp(sunk - Sunk, -.022f, .022f); Veil = Mix(Veil, veil, Mood == Wets.Lunges ? .22f : .08f); Tongue = Mix(Tongue, tongue, .2f); Holds = Mix(Holds, holds, .07f); if (Mood is not (Wets.Gone or Wets.Away)) Shape();
         if (Mood is Wets.Washes or Wets.Offers or Wets.Coils or Wets.Lies or Wets.Follows && Cut(h)) Hit(h);
     }
 
@@ -235,8 +238,8 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     private void Fight(Hunter h) { if (Health <= 0) Health = 90; (_middle, _ring, _next, _hit) = (h.Feet, 4.6f, 190, false); var to = Flat(Feet - h.Feet); _angle = (float)Math.Atan2(to.X, to.Z); Go(Wets.Circles); w.Cue("hiss", Feet, 1.2f); }
     private void Fights(Hunter h, ref float high, ref float veil)
     {
-        // Her eyes are open now, and she does not need the prints.
-        veil = .25f; float pace = _rage ? 1.25f : 1; float near = Far(h.Feet, Feet); if (Far(h.Feet, Middle) > 90) { Under(); return; } if (h.Act == Act.Down) { high = .9f; return; }
+        // She does not need the prints now. Her face one sees only when it comes.
+        veil = Mood == Wets.Lunges && Ticks > Rears - 16 && Ticks < Darts + 12 ? 0 : 1; float pace = _rage ? 1.25f : 1; float near = Far(h.Feet, Feet); if (Far(h.Feet, Middle) > 90) { Under(); return; } if (h.Act == Act.Down) { high = .9f; return; }
         bool beside = Lies_ is { } child && !Chipped && Far(child, h.Feet) < 2.3f;
         if (Lies_ is { } hit && !Chipped && h.JustSwung && Far(hit, h.Feet) < 1.7f && Dot(h.Ahead, Unit(Flat(hit - h.Feet))) > .3f) { Chipped = _rage = true; w.Cue("stone", hit, 1.2f); w.Cue("scream", Head, 1); w.Tell("It rings. It was never a child.", 240); }
         switch (Mood)

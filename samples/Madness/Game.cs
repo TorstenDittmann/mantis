@@ -81,7 +81,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Weaponry _weaponry = new();
     private readonly Aftermath _aftermath = new();
     private readonly Burning _burning = new();
-    private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
+    private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new(), _night = new();
     // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
     private Place[]? _built; private int _chapter; private IEnumerator<float>? _work; private bool _builds;
 
@@ -100,9 +100,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Whether somebody looks at the game who does not wait for a picture, and so may see a chapter before it is there.
     private bool _live, _waiting;
     // When the last picture was begun. A share of the time between two pictures goes into the chapter, so that a slow graphics card does not make the wait at the notebook long as well.
-    private long _drawn;
-    /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture.</summary>
-    public override bool Waiting => _live && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
+    private long _drawn, _black;
+    /// <summary>Nobody of a chapter may move before his head is loaded, also when a slow machine makes several ticks for one picture. But the ground itself is laid by ticks, see <see cref="World.Advance"/>.</summary>
+    public override bool Waiting => _live && _world.Level.Ready && _journey.Phase is Phase.Play or Phase.Fallen && (_work != null || _built != _world.Level.Places);
     public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     /// <summary>What the chapter behind the title will show, beat by beat, so that the hosts build its shaders behind their curtain.</summary>
@@ -140,6 +140,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
         _live = blend < 1 || OperatingSystem.IsBrowser(); long now = Environment.TickCount64; float took = Math.Clamp(now - _drawn, 0, 1000); _drawn = now;
         _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, Math.Max(60, .6f * took)));
+        if (!_waiting) _black = now;
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
@@ -147,6 +148,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             // Chapter 4 ends in the dark, and the torn page comes out of it.
             float dim = _journey.Phase == Phase.Title ? Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1) : _journey.Phase == Phase.Page && _journey.Chapter.Number == 5 ? Math.Clamp(2.2f - (_journey.Age - 1 + blend) / 60, 0, 1) : 0; (_overlay ??= new()).Dim(_table, aspect, dim); Stock.Ahead(_table, Math.Max(full ? 24 : 12, (_waiting ? .6f : .3f) * took), _waiting ? 48 : 12); return _table;
         }
+        // Another ground within a chapter, or the same one after a fall. Black costs nothing, so all the time goes into the ground.
+        if (_waiting) { _night.Batches.Clear(); (_overlay ??= new()).Wait(_night, aspect, _world.Chapter.Meanwhile(_world.Beat.Name), (now - _black) / 1000f); Stock.Ahead(_night, Math.Max(24, .6f * took), 48); return _night; }
         var scene = _scene; scene.Batches.Clear(); scene.Views.Clear(); scene.HierarchicalDepth = false; scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
