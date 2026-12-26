@@ -1,3 +1,4 @@
+using System.Numerics;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -23,9 +24,10 @@ internal sealed class Swatches
         }
     }
 
+    /// <summary>The richest look of all. It has a lamp in every chapter, because the torch can be lit anywhere.</summary>
     public Scene Put(Scene scene)
     {
-        scene.Reflections ??= _mirror; scene.SmokeShadows ??= _smoke; if (_lamp is { } lamp && scene.LocalLights.Length == 0) scene.LocalLights = [lamp]; if (_clouds != null) scene.Atmosphere = scene.Atmosphere is { } air ? air with { Clouds = air.Clouds ?? _clouds } : _air;
+        scene.Reflections ??= _mirror; scene.SmokeShadows ??= _smoke; if (scene.LocalLights.Length == 0) { var eye = scene.Lighting is { } at ? new Vector3(at.EyeTime.X, at.EyeTime.Y, at.EyeTime.Z) : default; scene.LocalLights = [_lamp ?? LocalLight.Spot(eye, Vector3.One, 30, -Vector3.UnitY, .1f, .6f, shadows: true)]; } if (_clouds != null) scene.Atmosphere = scene.Atmosphere is { } air ? air with { Clouds = air.Clouds ?? _clouds } : _air;
         var there = scene.Batches.Select(b => b.Instances).ToHashSet(); scene.Batches.AddRange(_all.Values.Where(b => !there.Contains(b.Instances))); return scene;
     }
 }

@@ -148,9 +148,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
         Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here); var all = new Swatches(); Scene? last = null;
-        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(last); }
+        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(Open(last)); }
         finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
     }
+
+    // The notebook can be opened anywhere.
+    private Scene Open(Scene scene) { (_desk ??= new(_journey.Pages, _album)).Hold(scene, _camera.PoseAt(1), .5f, 1, 0, new(0, 1, .3f, 0), Vector3.UnitY, _journey.Notes.At(1).Open, null, hands: true); return scene; }
 
     // A beat as its first seconds look, and with what comes later in it. Null between some ticks, so that a page that is shown meanwhile goes on.
     private static IEnumerable<Scene?> Look(ProjectGame game, bool is3D, float aspect, float blend)
@@ -195,7 +198,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter); var all = new Swatches(); Scene? last = null;
         foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) { yield return scene; if (scene != null) all.Take(last = scene); } }
-        if (last != null) yield return all.Put(last);
+        if (last != null) yield return all.Put(Open(last));
         _rehearsed = (_world.Chapter.Number, _world.Chapter.Here); _world.Afresh(); _looked = _world.Level;
     }
 
