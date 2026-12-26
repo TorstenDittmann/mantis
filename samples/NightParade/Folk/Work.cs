@@ -21,7 +21,7 @@ internal sealed partial class Likeness
     public (Matrix4x4 Left, Matrix4x4 Right) Tools { get; private set; }
 
     /// <summary>How each hand lay when the body was made: where the fingers point and where the palm looks. See Art/folk/Dress.cs.</summary>
-    private static (Vector3 Fingers, Vector3 Palm, Vector3 Off) Lay(bool sits, bool left) => (sits, left) switch
+    internal static (Vector3 Fingers, Vector3 Palm, Vector3 Off) Lay(bool sits, bool left) => (sits, left) switch
     {
         (true, true) => (new(-.84f, -.10f, .53f), -new Vector3(.06f, 1, .12f), new(0, -.006f, -.004f)), (true, false) => (new(.86f, -.13f, .50f), -new Vector3(.10f, 1, .14f), new(0, .012f, .004f)),
         (false, true) => (new(-.88f, -.04f, .46f), -new Vector3(.10f, -1, .10f), default), _ => (new(.93f, -.10f, .34f), -new Vector3(-.12f, -1, .14f), new(0, -.026f, .010f))

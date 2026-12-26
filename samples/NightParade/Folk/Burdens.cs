@@ -126,7 +126,7 @@ internal static partial class Travellers
     private static IEnumerable<Action> Made(string id)
     {
         House[] own = id switch { "tazu" => [Salt, Way, More], "jiro" => [Salt, Way], "kinu" => [Drawers], "matahachi" => [Post], "oyuki" => [Cakes, Book, Branch], _ => [] }; foreach (var h in own) yield return () => { while (h.Ahead()) { } };
-        foreach (var part in People.Ahead(id is "matahachi" or "oyuki" ? [(id, Likeness.Kind.Out, false)] : [(id, Likeness.Kind.Out, false), (id, Likeness.Kind.Out, true)])) yield return part;
+        foreach (var part in People.Ahead(id is "matahachi" or "oyuki" ? [(Body(id), Likeness.Kind.Out, false)] : [(id, Likeness.Kind.Out, false), (id, Likeness.Kind.Out, true)])) yield return part;
     }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -142,20 +142,22 @@ internal static partial class Travellers
     {
         foreach (var g in All) foreach (string how in (string[])["", "-back", "-sits"]) Show.Add("road-" + g.Id + how, c => { float t = c.Time; var a = new Walker(g) { There = true, Ahead = Vector3.UnitZ, Pace = how == "-sits" ? 0 : g.Pace, Back = how == "-back", Sits = how == "-sits" }; /* It goes three metres and begins again. */ float z = how == "-sits" ? 0 : t * g.Pace % 3 - 1.5f; a.S = t * g.Pace; a.Feet = a.Was = new(0, 0, z); One(c, null, a); });
     }
+    /// <summary>On the road Oyuki is dressed for it.</summary>
+    private static string Body(string id) => id == "oyuki" ? "wayfarer" : id;
     private static void One(Canvas canvas, ProjectGame? w, Walker a)
     {
         string id = a.Way.Id; var feet = canvas.Between(a.Was, a.Feet); float off = Vector3.Distance(canvas.Eye, feet); if (off > 125) return; bool passes = off < 7 && Vector3.Dot(canvas.Eye - feet, a.Ahead) > -.3f; bool speaks = w != null && a.Text != "" && w.VoiceTicks > 0 && w.Voice == a.Text; string? says = speaks ? a.Text : null; float since = w == null ? 0 : (w.Tick - a.Since) / 60f;
         Vector3? look = a.Looks || speaks || passes ? canvas.Eye : id == "sakubei" ? feet + a.Ahead * 30 + new Vector3(0, 3, 0) : id is "doan" or "ine" ? feet + a.Ahead * 2.2f + new Vector3(0, .1f, 0) : null; var does = a.Sits ? Work.None : id switch { "tazu" or "kinu" or "jiro" => Work.Straps, "matahachi" => Work.Shoulders, "ine" => Work.Beads, _ => Work.None }; bool sews = id == "kinu" && a.Beside > 0; Vector3 sleeve = default; if (sews) { does = Work.None; sleeve = canvas.Eye + Vector3.Normalize(Exact.Flat(feet - canvas.Eye)) * .24f - new Vector3(0, .42f, 0); look = sleeve; }
         bool holds = id == "oyuki"; float bow = id switch { "tazu" or "jiro" => .20f, "kinu" => .10f, "doan" => .05f, "matahachi" => .04f, _ => 0 }; if (a.Sits || a.Looks) bow *= .4f;
-        People.Draw(canvas, new(id, feet, a.Ahead, look, a.Sits, says, since, bow, Speed: a.Pace, Does: does, Holds: holds, Beat: id == "ine" ? a.S / 1.3f : null, Takes: sews ? sleeve : null, Took: sews ? Math.Clamp(a.Beside / 40f, 0, 1) * (.93f + .07f * Sin(a.Beside * .06f)) : 0, Nod: id == "doan" && a.Pace > .4f && !speaks ? .05f * Max(0, Sin(a.S * Tau / 1.3f)) : 0, Years: id == "sakubei" ? .7f : id == "ine" ? .35f : 0));
-        if (!People.Has(id)) return; var back = People.Back(id); bool full = !a.Back;
+        People.Draw(canvas, new(Body(id), feet, a.Ahead, look, a.Sits, says, since, bow, Speed: a.Pace, Does: does, Holds: holds, Beat: id == "ine" ? a.S / 1.3f : null, Takes: sews ? sleeve : null, Took: sews ? Math.Clamp(a.Beside / 40f, 0, 1) * (.93f + .07f * Sin(a.Beside * .06f)) : 0, Nod: id == "doan" && a.Pace > .4f && !speaks ? .05f * Max(0, Sin(a.S * Tau / 1.3f)) : 0, Years: id == "sakubei" ? .7f : id == "ine" ? .35f : 0));
+        if (!People.Has(Body(id))) return; var back = People.Back(Body(id)); bool full = !a.Back;
         switch (id)
         {
             case "tazu" when !a.Sits: (full ? Salt : Way).Draw(canvas, back, moves: true); if (full && w?.Fact("tazu.sack") is not (null or "")) More.Draw(canvas, back, moves: true); break;
             case "jiro" when !a.Sits: (full ? Salt : Way).Draw(canvas, back, moves: true); break;
             case "kinu" when !a.Sits: Drawers.Draw(canvas, back, moves: true); break;
             case "matahachi": Post.Draw(canvas, back, moves: true); break;
-            case "oyuki": ((w?.Fact("oyuki.home") ?? "suma") switch { "headman" => Book, "den" => Branch, _ => Cakes }).Draw(canvas, Matrix4x4.CreateTranslation(0, -.004f, .030f) * People.Held(id), moves: true); break;
+            case "oyuki": ((w?.Fact("oyuki.home") ?? "suma") switch { "headman" => Book, "den" => Branch, _ => Cakes }).Draw(canvas, Matrix4x4.CreateTranslation(0, -.004f, .030f) * People.Held(Body(id)), moves: true); break;
         }
         // Whoever sits has put the load down beside them.
         if (a.Sits && id is "tazu" or "jiro" or "kinu") { var side = Exact.Right(a.Ahead); (id == "kinu" ? Drawers : full ? Salt : Way).Draw(canvas, Matrix4x4.CreateTranslation(0, id == "kinu" ? -.79f : -.66f, .3f) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + .4f) * Matrix4x4.CreateTranslation(Ground.On(feet + side * .85f))); }
