@@ -15,6 +15,9 @@ internal sealed class UnderDamGuide
     public PlayerCommand Press(ProjectGame w)
     {
         var h = w.Hunter; _ticks++; if (_wait > 0) _wait--; var q = UnderDam.In(h.Eyes); var n = UnderDam.Of(w); PlayerButtons held = 0, pressed = 0; if (h.Under) Least = Math.Min(Least, h.Guard); bool has = UnderDam.Has(w);
+        // Whoever has loaded a game in the middle of it looks about first: how far along the way, and are the sandals in the bag?
+        if (_ticks == 1 && has) Been = true;
+        if (_ticks == 1 && h.Swims && q.X > UnderDam.Way[0].X) for (int i = 1; i < UnderDam.Way.Length; i++) if (Length(UnderDam.Way[i] - q) < Length(UnderDam.Way[_leg] - q)) _leg = i;
         if (n.Dry != _was) { _was = n.Dry; if (n.Dry) (Been, In, _ticks) = (true, _ticks, 0); else (_leg, _ticks) = (UnderDam.Way.Length - 1, 0); }
         if (n.Dry)
         {
@@ -27,7 +30,7 @@ internal sealed class UnderDamGuide
             if (!has && !Been)
             {
                 while (_leg < UnderDam.Way.Length && q.X > 4.6f && Length(UnderDam.At(UnderDam.Way[_leg].X, UnderDam.Way[_leg].Z, UnderDam.Way[_leg].Y) - h.Eyes) < .45f) _leg++;
-                if (_leg == 0) { var before = UnderDam.At(4.6f, 0, -1.0f); if (Length(before - h.Eyes) > .5f && q.X < 4.4f) return Move(h, before, 1, h.Eyes.Y > MillPond.Level - .8f ? PlayerButtons.Crouch : 0, 0); }
+                if (_leg == 0) { var before = UnderDam.At(4.6f, 0, -1.0f); if (Length(before - h.Eyes) > .5f && (q.X < 4.4f || q.Y > -.6f)) return Move(h, before, 1, h.Eyes.Y > MillPond.Level - .8f ? PlayerButtons.Crouch : 0, 0); }
                 if (_leg >= UnderDam.Way.Length) return Move(h, UnderDam.At(24.4f, 0, .35f), h.Under ? .1 : 1, PlayerButtons.Jump, 0);
                 return Move(h, UnderDam.At(UnderDam.Way[_leg].X, UnderDam.Way[_leg].Z, UnderDam.Way[_leg].Y), 1, 0, 0);
             }
