@@ -81,6 +81,13 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(color, scalp.rgb, scalp.w * clamp(smoothstep(.12, .72, hair + .16 * (noise2(uv * vec2(700., 160.)) - .5)) + .6 * root * smoothstep(.05, .2, hair), 0., 1.));
     color = mix(color, scalp.rgb * .55, .62 * first * smoothstep(.42, .30, uv.y) * step(scalp.w, .9));
 
+    // From two metres on nobody has single hairs in the brows any more, and there they are painted, on the same bow as in Mane.Bristles.
+    float off_ = smoothstep(1.6, 2.1, distance(i.position, cameraPosition()));
+    if (off_ > 0.) {
+        float t = (mm.x - 14.5) / 32.5, bow = (mm.y - 14.4 - 5.2 * sin(clamp(t, 0., 1.) * 2.25) + 2.5 * t) / mix(4., 1.8, clamp(t, 0., 1.));
+        color = mix(color, scalp.w > .9 ? scalp.rgb * .8 : vec3(.045, .032, .025), .78 * (1. - .35 * years) * off_ * smoothstep(-.1, .14, t) * smoothstep(1.04, .72, t) * exp(-bow * bow * 1.3));
+    }
+
     // Pores, widest beside the nose, and the net of lines that all skin has. They are wide open there, and hold the shade.
     float near = 1. - smoothstep(.35, 1.25, distance(i.position, cameraPosition()));
     vec2 relief = vec2(0.); float gloss = 0., film = 0.;
