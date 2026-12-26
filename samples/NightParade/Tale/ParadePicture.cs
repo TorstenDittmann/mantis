@@ -109,7 +109,7 @@ internal sealed class ParadePicture
 
     // ---------------------------------------------------------------- the small ones
 
-    private static readonly Homes.House[] Bags = [.. Enumerable.Range(0, 6).Select(i => new Homes.House("parade-doll" + i, (m, _, _) => White.Doll.Make(m, i * 3 + 1, .15f + .13f * i, i % 3 == 0, false), .4f))], Heads = [.. Enumerable.Range(0, 3).Select(i => new Homes.House("parade-head" + i, (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -White.Doll.Neck, 0) * m.At; White.Doll.Head(m, i * 2 + 1, .2f + .2f * i); }, .3f))];
+    private static readonly Homes.House[] Bags = [.. Enumerable.Range(0, 6).Select(i => new Homes.House("parade-doll" + i, (m, _, _) => White.Doll.Make(m, i * 3 + 1, .15f + .13f * i, i % 3 == 0, false, 1), .4f))], Heads = [.. Enumerable.Range(0, 3).Select(i => new Homes.House("parade-head" + i, (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -White.Doll.Neck, 0) * m.At; White.Doll.Head(m, i * 2 + 1, .2f + .2f * i, fine: true); }, .3f))];
     private static readonly Homes.House Jacket = new("parade-coat", (m, _, _) => White.Doll.Coat(m), .4f);
     /// <summary>They have no legs. They rock from one side of the bag to the other, and in this way they come along quite well. When they look, the head goes round as far as it likes.</summary>
     private static void Small(Parade.Now n, ProjectGame w, Parade.Walker a, Vector3 feet, float went, float looks, float go, Canvas canvas)
@@ -195,5 +195,13 @@ internal sealed class ParadePicture
     }
 
     /// <summary>For the turntable: "show:kasa".</summary>
-    public static void Shows() => MantisProject.Show.Add("kasa", canvas => { var kasa = new List<Instance>(); var balls = new List<Instance>(); var a = new Parade.Walker(Parade.Kind.Kasa, 0, 0, 3); Umbrella(canvas, a, default, 0, 0, 0, kasa, balls); foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa])); canvas.Scene.Batches.Add(new(Eye, [.. balls])); });
+    public static void Shows()
+    {
+        Umbrellas(); MantisProject.Show.Add("dolls", canvas =>
+        {
+            // Two from the front, two from behind, one from the side, as they pass by.
+            for (int i = 0; i < 6; i++) { var at = Matrix4x4.CreateRotationY(((float[])[.2f, PI + .25f, -.5f, PI - .4f, 1.2f, 0])[i]) * Matrix4x4.CreateTranslation((i - 2.5f) * .34f, .9f, 0); Bags[i].Draw(canvas, at, moves: true, copy: i); Heads[i % 3].Draw(canvas, Matrix4x4.CreateTranslation(0, White.Doll.Neck, 0) * at, moves: true, copy: i); }
+        });
+    }
+    private static void Umbrellas() => MantisProject.Show.Add("kasa", canvas => { var kasa = new List<Instance>(); var balls = new List<Instance>(); var a = new Parade.Walker(Parade.Kind.Kasa, 0, 0, 3); Umbrella(canvas, a, default, 0, 0, 0, kasa, balls); foreach (var mesh in Kasa.Value) canvas.Scene.Batches.Add(new(mesh, [.. kasa])); canvas.Scene.Batches.Add(new(Eye, [.. balls])); });
 }

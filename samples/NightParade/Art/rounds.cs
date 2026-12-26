@@ -1228,6 +1228,22 @@ if (args is ["parade", "wall"])
     foreach (string end in new[] { "settled", "bound", "killed" }) { var b = MantisProject.Tale.Evening.Towel(At($"at:-1478,-282,0:{three}+hunt.water={end}@11")) ?? MantisProject.Pass.BathYard.Steams(MantisProject.Pass.BathYard.Frozen); var w = At(FormattableString.Invariant($"at:{b.X:0.0},{b.Z + 1.2f:0.0},0:{three}+hunt.water={end}@11")); bool took = Use(w, "water.towel", out string line); Ask($"towel at {b:0.0} after {end}: {took} {line}", took == (end != "killed")); }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "shoes"])
+{
+    // Two kinds of feet by night: heard to the end by whoever walks, lost by whoever runs, and what one does with the sandals.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 20; i++) g.StepCommand(default); return g; }
+    bool Use(ProjectGame g, string id) { g.Noticed = []; for (int i = 0; i < 3; i++) g.StepCommand(default); var h = g.Noticed!.FirstOrDefault(x => x.Id == id); g.Noticed = null; if (h == null) return false; h.Use(g); g.StepCommand(default); return true; }
+    (int Ticks, int Heard) Follow(ProjectGame g, float pace, bool runs = false) { int t = 0, heard = 0; bool went = false; for (; t < 60 * 240; t++) { var (goes, at, _, _) = MantisProject.Tale.Shoes.Walks(g); went |= goes; if (went && !goes) break; var h = g.Hunter; var to = at - h.Feet; to.Y = 0; float far = to.Length(); g.StepCommand(default); if (goes && (runs ? heard > 300 && heard % 400 < 100 : far > 7)) { var step = MantisProject.Ground.On(h.Feet + to / far * (pace / 60)); h.FeetBefore = h.Feet; h.Feet = step; h.Face(at + new Vector3(0, 1.4f, 0)); } if (goes) heard++; } return (t, heard); }
+    var (stand, toes) = MantisProject.Tale.Shoes.Step; Console.WriteLine($"on the step at {stand:0.00}, toes {toes:0.00}, door {MantisProject.Tale.Doors.Step(31).At:0.00}");
+    var w = At("shoes"); var (_, on) = Follow(w, 1.3f); Ask($"whoever walks hears them for {on / 60} s, sandals {w.Fact("shoes")}", w.Fact("shoes") == "left" && on is > 60 * 50 and < 60 * 150);
+    foreach (string how in new[] { "turn", "take" }) { var g = At("shoes:left"); bool did = Use(g, "shoes." + how); Ask($"{how}: {g.Fact("shoes")}", did && g.Fact("shoes") == (how == "turn" ? "turned" : "back")); Ask("and only once", !Use(g, "shoes.turn")); }
+    var late = At("shoes:turned"); late.Hour = 21; late.Facts["after.days"] = "2"; late.Hunter.Feet = late.Hunter.FeetBefore = MantisProject.Ground.On(MantisProject.Tale.Doors.On(0)); for (int i = 0; i < 30; i++) late.StepCommand(default); Ask($"the evening after: {late.Fact("shoes")}", late.Fact("shoes") == "gone");
+    foreach (string who_ in new[] { "chiyo", "tadasuke" }) Ask($"{who_}: {MantisProject.Tale.After.Says(late, who_)}", who_ != "chiyo" || MantisProject.Tale.After.Says(late, who_) != null);
+    var fast = At("shoes"); Follow(fast, 4.5f, true); Ask($"whoever runs: scares {MantisProject.Tale.Shoes.Walks(fast).Scares}, sandals '{fast.Fact("shoes")}'", fast.Fact("shoes") == "" && fast.Fact("shoes.night") == "1");
+    foreach (string end in new[] { "led", "dark" }) { var o = At("shoes"); o.Facts["parade.end"] = end; for (int i = 0; i < 600; i++) o.StepCommand(default); Ask($"nothing of it after {end}", !MantisProject.Tale.Shoes.Walks(o).Goes); }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "house"])
 {
     // Before a hut that somebody has mended they stop for the length of a breath, and it costs nothing whoever stands there.
