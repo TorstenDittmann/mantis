@@ -153,6 +153,9 @@ internal static class Reading
         if (!light) return; var lamp = sits ? Gate.Dish + new Vector3(0, .22f, 0) : feet + Scale(last.Ahead, .55f) + new Vector3(0, .85f, 0); float beat = 1 + .06f * MathF.Sin(canvas.Time * 9) + .04f * MathF.Sin(canvas.Time * 21); canvas.Glow(Matrix4x4.CreateScale(.007f, .020f, .007f) * Matrix4x4.CreateTranslation(lamp)); canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .57f, .25f) * .5f * beat, 5) with { Scatter = .3f });
     }
 
+    /// <summary>The hat alone, on the ground, with its brim on one side.</summary>
+    internal static void Lies(Canvas canvas, Vector3 at) => Hat.Draw(canvas, Matrix4x4.CreateRotationX(.42f) * Matrix4x4.CreateRotationY(1.1f) * Matrix4x4.CreateTranslation(Ground.On(at) + new Vector3(0, .06f, 0)));
+
     /// <summary>It lies in both hands, a little turned to the light, with the thumbs over its edges. Whoever keeps it lets it go down into the sleeve.</summary>
     internal static bool Hands(Canvas canvas, ProjectGame w, Blade.Limbs limbs, in Matrix4x4 eyes)
     {
