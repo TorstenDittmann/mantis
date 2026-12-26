@@ -105,7 +105,7 @@ internal static class ApeFace
 
     // ---------------------------------------------------------------- eyes, teeth, tongue and ears
 
-    public const float EyeSize = .0305f;
+    public const float EyeSize = .0385f;
 
     public static void Parts(Flesh flesh)
     {
@@ -113,12 +113,12 @@ internal static class ApeFace
         {
             int side = s; Vector3 S(Vector3 v) => Head + Side(v, side);
             // The color says where on the ball a point is, and the shader paints iris and pupil there.
-            flesh.Sheet(40, 28, true, (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); float bulge = 1 + .05f * Smooth(.55f, .15f, v * (.35f + .65f * v) * PI); return S(EyeAt) + new Vector3(b * r, a * r, -z) * EyeSize * bulge; }, (_, _) => new(Eye + side, 1),
+            flesh.Sheet(20, 12, true, (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); float bulge = 1 + .05f * Smooth(.55f, .15f, v * (.35f + .65f * v) * PI); return S(EyeAt) + new Vector3(b * r, a * r, -z) * EyeSize * bulge; }, (_, _) => new(Eye + side, 1),
                 (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); return new(b * r * .5f + .5f, a * r * .5f + .5f, EyeBall, z); }, new(.09f, .09f), true);
             // A lid is half a shell around the eye. It turns down to shut it, and the one below turns up.
             for (int l = 0; l < 2; l++)
             {
-                int low = l; flesh.Sheet(24, 12, false, (u, v) =>
+                int low = l; flesh.Sheet(14, 6, false, (u, v) =>
                 {
                     var (sin, cos) = SinCos(PI * (u * 1.02f - .01f)); float over = v * PI * .62f; var (up, front) = SinCos(over); float thick = 1.035f + .075f * Smooth(0, .20f, v) - .03f * Smooth(.4f, 1, v);
                     // The edge itself is thick and rolls in.
@@ -129,17 +129,17 @@ internal static class ApeFace
             for (int f = 0; f < 2; f++)
             {
                 int face = f; Vector3 Cup(float r, float a) { var (n, c) = SinCos(a); float lobe = 1 + .10f * n - .12f * Smooth(.3f, 1, -n); var p = new Vector3(.046f * r * c * lobe, .060f * r * n * lobe, -.018f * r * r + .008f * Smooth(.82f, 1, r) - .006f * Hill(r - .55f, .11f) * Smooth(-.4f, .6f, n) + (face == 0 ? -.0016f : .0016f) * (1 - r * r * r * r)); p = Vector3.Transform(p, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -1.05f)); return S(EarAt + p + new Vector3(.028f, .012f, 0)); }
-                flesh.Sheet(30, 12, true, (u, v) => Cup(Max(v, .002f), u * Tau), (_, _) => new(Ear + side, 1), (u, v) => new(.30f, .35f + .65f * v, Skin, 0), new(.20f, .05f), (side == 1) == (face == 1));
+                flesh.Sheet(14, 5, true, (u, v) => Cup(Max(v, .002f), u * Tau), (_, _) => new(Ear + side, 1), (u, v) => new(.30f, .35f + .65f * v, Skin, 0), new(.20f, .05f), (side == 1) == (face == 1));
             }
             // Teeth stand in the arch of the gums. The dagger behind the front ones is what one remembers.
-            float[] along = [.12f, .36f, .66f, .90f, 1.08f, 1.24f, 1.38f], upper = [.027f, .026f, .066f, .020f, .018f, .016f, .015f], lower = [.021f, .022f, .054f, .018f, .016f, .015f, .014f], wide = [.0125f, .0112f, .0165f, .0105f, .0115f, .0120f, .0115f];
+            float[] along = [.12f, .36f, .66f, .90f, 1.08f, 1.24f, 1.38f], upper = [.030f, .030f, .112f, .022f, .018f, .016f, .015f], lower = [.023f, .024f, .074f, .019f, .016f, .015f, .014f], wide = [.0140f, .0125f, .0230f, .0115f, .0115f, .0120f, .0115f];
             for (int t = 0; t < along.Length; t++)
             {
                 float a = along[t], b = a - (t == 2 ? .13f : .02f); int k = t;
-                Peg(new Vector3(Sin(a) * .076f, -.134f + .006f * a * a, -.150f - .116f * Cos(a)), a, -upper[k], wide[k], Skull, t == 2 ? .20f : 0);
+                Peg(new Vector3(Sin(a) * .076f, -.134f + .006f * a * a, -.150f - .116f * Cos(a)), a, -upper[k], wide[k], Skull, t == 2 ? .34f : 0);
                 Peg(new Vector3(Sin(b) * .069f, -.183f + .008f * b * b, -.148f - .106f * Cos(b)), b, lower[k], wide[k] * .92f, Jaw, t == 2 ? -.16f : 0);
             }
-            void Peg(Vector3 at, float a, float high, float w, int bone, float lean) => flesh.Sheet(12, 8, true, (u, v) =>
+            void Peg(Vector3 at, float a, float high, float w, int bone, float lean) => flesh.Sheet(7, 5, true, (u, v) =>
             {
                 var (n, c) = SinCos(-u * Tau); bool dagger = Abs(high) > .04f; float r = w * (dagger ? Pow(1 - v, .62f) : Sqrt(Max(0, 1 - Pow(v, 5)))) * (1 - .12f * Hill(v - .05f, .1f)); if (v >= 1) r = 0; float deep = dagger ? 1.15f : k(a), back = dagger ? -.32f * v * v * high : 0; float y = (v * 1.18f - .18f) * high;
                 // Front, side and up of this tooth.
@@ -148,31 +148,22 @@ internal static class ApeFace
             }, (_, _) => new(bone, 1), (u, v) => new(v, a > .8f ? 1 : 0, Tooth, .5f + .5f * Sin(a * 37 + high * 90)), new(.03f, .04f), high < 0 == (side == 1));
         }
         // The tongue fills the lower jaw and rises at its tip.
-        flesh.Sheet(20, 24, true, (u, v) =>
+        flesh.Sheet(10, 9, true, (u, v) =>
         {
             var (n, c) = SinCos(u * Tau); float w = Pow(Sin(Min(1, v * .96f + .04f) * PI * .94f), .45f), x = c * .046f * w * (1 - .25f * v), y = n * .016f * w; if (n > 0) y -= .006f * Hill(x, .008f) * w; return Head + Dropped(new(x, -.166f + y + .012f * Smooth(.45f, .9f, v), -.02f - v * .212f));
         }, (_, _) => new(Jaw, 1), (u, v) => new(v, Smooth(-.6f, .8f, Sin(u * Tau)), Tongue, 0), new(.12f, .22f), true);
     }
 
-    /// <summary>How red the skin of the face is, from 0 to 1. The red lies like a mask over eyes, nose and muzzle.</summary>
+    /// <summary>How red the skin of the face is, from 0 to 1. The red lies like a mask with a clear edge over cheeks, nose and muzzle, and runs out in a point above each eye.</summary>
     public static float Red(Vector3 p)
     {
-        float x = Abs(p.X), n = .5f * (At(p * 21) - .5f) + .3f * (At(p * 60) - .5f); float eyes = Hill((new Vector2(x, p.Y) - new Vector2(.064f, .010f)).Length(), .052f), nose = Hill(x, .062f) * Smooth(.085f, .03f, p.Y), chin = Smooth(-.13f, -.19f, p.Y) * .35f;
-        return Math.Clamp((Max(eyes * 1.15f, nose) + chin * Hill(x, .07f)) * Smooth(-.06f, -.13f, p.Z) * 1.15f + n * .55f, 0, 1);
+        float x = Abs(p.X); float Oval(float ax, float ay, float a, float b, float turn) { var (s, c) = SinCos(turn); var q = new Vector2(x - ax, p.Y - ay); q = new(q.X * c + q.Y * s, q.Y * c - q.X * s); return 1 - (q / new Vector2(a, b)).Length(); }
+        float eyes = Oval(.072f, .022f, .092f, .050f, .32f), nose = 1 - x / (.030f + .35f * Max(0, .02f - p.Y)), muzzle = Oval(0, -.105f, .112f, .090f, 0); if (p.Y > .075f) nose = -1; return Smooth(-.02f, .10f, Max(Max(eyes, nose * .5f), muzzle)) * Smooth(-.045f, -.085f, p.Z) * Smooth(-.205f, -.185f, p.Y);
     }
 
     /// <summary>Where the bare face ends and hair begins: 0 bare, 1 all hair.</summary>
-    /// <summary>How thick the down stands: 1 at the edge of the coat and 0 where the skin is bare and red.</summary>
-    public static float Down(Vector3 p)
-    {
-        float x = Abs(p.X), n = .5f * (At(p * 22) - .5f); float brow = Smooth(.066f, .128f, p.Y + .16f * x + n * .05f), cheek = Smooth(.080f, .132f, x + .22f * Max(0, p.Z + .12f) + n * .03f) * Smooth(.075f, .03f, p.Y - .4f * (x - .1f)), chin = Smooth(-.205f, -.262f, p.Y + n * .05f), eye = Smooth(.030f, .052f, new Vector2(x - .064f, p.Y - .013f).Length());
-        return Math.Clamp(Max(brow, Max(cheek, chin)) * eye * (1 - .75f * Smooth(.45f, .9f, Red(p))), 0, 1);
-    }
-
     public static float Hairy(Vector3 p)
     {
-        float x = Abs(p.X), n = .16f * (At(p * 26) - .5f); if (p.Z > .02f) return 1;
-        // A heart: the hair comes down in a peak on the brow and grows back along the cheeks to a beard under the chin.
-        float top = Smooth(.108f, .140f, p.Y + .30f * x * (x < .05f ? 0 : 1) - .10f * Max(0, x - .05f) - .020f * Hill(x, .018f) + n * .1f), cheek = Smooth(-.095f, -.050f, p.Z + .42f * Max(0, .02f - p.Y) * 0 + n * .15f), beard = Smooth(-.232f, -.262f, p.Y + n * .1f) * Smooth(-.235f, -.20f, p.Z); return Math.Clamp(Max(top, Max(cheek, beard)), 0, 1);
+        float x = Abs(p.X); if (p.Z > .02f) return 1; float top = Smooth(.122f, .140f, p.Y + .10f * x), cheek = Smooth(-.085f, -.055f, p.Z), beard = Smooth(-.240f, -.262f, p.Y) * Smooth(-.235f, -.20f, p.Z); return Math.Clamp(Max(top, Max(cheek, beard)), 0, 1);
     }
 }
