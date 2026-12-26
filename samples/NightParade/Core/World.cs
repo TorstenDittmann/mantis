@@ -33,7 +33,7 @@ public sealed partial class ProjectGame
     internal bool Choosing => Chapter == Chapter.Judge && Since > 90 || Running?.Asks(this) == true || Sites.All.Asks(this);
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
-    private int _stage;
+    private int _stage, _left;
 
     private void Remember(JsonObject? saved)
     {
@@ -80,6 +80,7 @@ public sealed partial class ProjectGame
 
     private void Wander()
     {
+        if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("guidepost:map") == true) { Unroll(); Leafed = Tale.Leaves.Map; }
         if (Since == 5 && (Staged ?? Show.Stage)?.StartsWith("read:") == true) { Unroll(); Leafed = (Staged ?? Show.Stage)![5] - '0'; if (Leafed == Tale.Leaves.Parade && (Staged ?? Show.Stage)!.Contains(":new")) (Fresh, FreshTicks) = ("mill", Tale.Pages.Lifts); }
         Mountain.Hermit.Step(this);
         Sites.All.Tick(this);
@@ -100,10 +101,13 @@ public sealed partial class ProjectGame
             Here = here;
         }
         if (!Tale.Quiet.Here(this)) { Walker.Tick(this); Mikoshi.Tick(this); Beans.Tick(this); Yokai.Silk.Of(this).Tick(this); } else Tale.Quiet.Tick(this);
-        Offer = Reach() ?? (Rival != null || Tale.Quiet.Here(this) ? null : Walker.Offer(this));
+        Noticed?.Clear(); Offer = Reach() ?? (Rival != null || Tale.Quiet.Here(this) ? null : Walker.Offer(this));
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
+
+    /// <summary>For the player that plays the whole game: everything near it that a hand could reach after a few steps. Null for people.</summary>
+    internal List<Handle>? Noticed;
 
     /// <summary>What the hands could do now: the handle nearest to the middle of the view.</summary>
     private Handle? Reach()
@@ -111,7 +115,7 @@ public sealed partial class ProjectGame
         Handle? best = null; float near = .8f;
         void Try(Handle h)
         {
-            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to);
+            if (Rival != null && !h.Fights) return; var to = h.At - Hunter.Eyes; float far = Length(to); if (Noticed != null && far < 9 && h.When?.Invoke(this) != false) Noticed.Add(h);
             if (far > h.Reach || h.When?.Invoke(this) == false) return;
             float straight = Dot(Unit(to), Hunter.Sight);
             if (straight > near) (best, near) = (h, straight);
@@ -146,6 +150,8 @@ public sealed partial class ProjectGame
             return;
         }
         Running.Tick(this);
+        // Whoever walks away from a fight has walked away. It lies down behind them and waits, and the hands are free for something else.
+        if (Running == null) return; _left = Running.LetsGo && Foes.Any(f => f.Here) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
         // A story goes on as long as what it waits for is already true, but not for ever in one tick.
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
