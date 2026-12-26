@@ -99,7 +99,7 @@ if (args is ["year"])
     foreach (var place in Isle.Places.Where(p => p.Kind == "great" && p.Id != MantisProject.Skies.Year.Outside)) Is($"{place.Id} has an end that counts", ends.Any(e => e.Place == place.Id));
     foreach (var hunt in MantisProject.Hunt.All.Where(h => h.Where.Kind == "great" && h.Where.Id != MantisProject.Skies.Year.Outside)) Is($"the contract {hunt.Id} in {hunt.Where.Id} counts", ends.Any(e => e.Place == hunt.Where.Id && e.Fact == "hunt." + hunt.Id));
     // Nobody has made the fight in the hall of roots yet. When its contract comes, this line goes and the contract is played like the others.
-    foreach (var e in ends.Where(e => e.Fact.StartsWith("hunt.") && e.Fact != "hunt.roots")) Is($"there is a contract for {e.Fact}", MantisProject.Hunt.Of(e.Fact[5..])?.Where.Id == e.Place);
+    foreach (var e in ends.Where(e => e.Fact.StartsWith("hunt."))) Is($"there is a contract for {e.Fact}", MantisProject.Hunt.Of(e.Fact[5..])?.Where.Id == e.Place);
     // An hour later the new season is there, and the sun has its new height after the next night.
     void Turns(string what, ProjectGame g, int before)
     {
