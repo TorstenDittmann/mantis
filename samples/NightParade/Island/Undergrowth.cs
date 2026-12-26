@@ -218,10 +218,13 @@ internal static class Undergrowth
         return shape.Done(leaf, maps);
     }
 
+    /// <summary>How long and how thick a fallen trunk is, and how far its middle lies aside. What one bumps into has the same numbers.</summary>
+    internal static (float Long, float Thick, float Bend) Felled(ref Dice dice) => (dice.Between(3.6f, 6.2f), dice.Between(.31f, .40f), dice.Between(-.25f, .25f));
+
     /// <summary>A trunk that fell long ago: moss on its back, a torn end, and the plate of its roots standing up at the thick one.</summary>
     public static Mesh Log(ShaderMaterial bark, uint seed, int level)
     {
-        var shape = new Shape(); var dice = new Dice(seed); float l = dice.Between(3.6f, 6.2f), r = dice.Between(.31f, .40f), bend = dice.Between(-.25f, .25f); int sides = level == 0 ? 11 : 6, rows = level == 0 ? 10 : 4;
+        var shape = new Shape(); var dice = new Dice(seed); var (l, r, bend) = Felled(ref dice); int sides = level == 0 ? 11 : 6, rows = level == 0 ? 10 : 4;
         shape.Grid(sides, rows + 1, true, (i, j) =>
         {
             float t = Math.Min((float)j / rows, 1), a = i % sides * Tau / sides, thick = j > rows ? .01f : r * (1 - .45f * t) * (1 + .07f * Sin(a * 3 + t * 9 + seed) + .10f * Exp(-t * 14)), x = (t - .5f) * l + (t is 0 or 1 ? .10f * Sin(a * 2 + seed) : 0);

@@ -183,8 +183,8 @@ internal sealed class Woods
             { Reach = 70, Dense = .6f, Tilt = 1, Tint = static p => Vector3.Lerp(new(.42f, .045f, .022f), new(.78f, .16f, .035f), p.Rank) });
         for (int k = 0; k < 3; k++)
         {
-            uint seed = 11 + 6 * (uint)k; var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
-            low.Add(new(new TerrainScatter(120 + (ulong)k, 17, (p, slope) => slope > .7f || Wayside.Open(p) || Sites.All.Open(p) || Path(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(p) * .33f) { MinScale = .8f, MaxScale = 1.25f }, new FoliageLevel(0, Undergrowth.Log(rest, seed, 0)), new FoliageLevel(.03f, far)) { Reach = 110, Dense = .8f, Tilt = 1, Shadow = far, ShadowReach = 45 });
+            uint seed = Forest.Felled(k); var rest = _bark.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)); Mesh far = Undergrowth.Log(rest, seed, 1);
+            low.Add(new(Forest.Fallen(k), new FoliageLevel(0, Undergrowth.Log(rest, seed, 0)), new FoliageLevel(.03f, far)) { Reach = 110, Dense = .8f, Tilt = 1, Shadow = far, ShadowReach = 45 });
         }
 
         _all = [.. trees.Select((l, i) => ($"tree {i}", l)), .. low.Select((l, i) => ($"low {i}", l))];
@@ -280,6 +280,9 @@ internal sealed class Woods
         foreach (var place in Isle.Places) if (place.Kind != "view" && place.Id != "momiji" && Exact.Far(p, place.At) < place.Radius * (place.Id is "hermit" or "hall" or "ropeway" ? .2f : place.Kind switch { "hunt" => .55f, "town" => 1, "village" or "great" or "hut" or "mill" => .85f, _ => .3f })) return 0;
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
+
+    /// <summary>Whether a fallen trunk may lie here. The rules ask this too, so it measures everything itself and takes nothing from the picture.</summary>
+    internal static float Lies(Vector3 p) => Ground.Slope(p.X, p.Z) > .7f || Wayside.Open(p) || Sites.All.Open(p) || Free(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(Ground.On(p)) * .33f;
 
     /// <summary>How much light falls between the trees, for grass.</summary>
     private static float Light(Vector3 p)
