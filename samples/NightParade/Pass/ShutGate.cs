@@ -35,6 +35,12 @@ internal static class ShutGate
     {
         bool been = false; foreach (var p in road) { if (Vector2.Distance(new(p.X, p.Z), new(Middle.X, Middle.Z)) > 11) { yield return p; continue; } if (been) continue; been = true; foreach (var q in Round) yield return On(q); }
     }
+    /// <summary>What lies between two points on the two sides of the wall, or nothing if both are on the same side.</summary>
+    internal static Vector3[] Around(Vector3 from, Vector3 to)
+    {
+        Vector2 a = In(from), b = In(to); if (a.Y > 0 == b.Y > 0) return []; float x = a.X + (b.X - a.X) * a.Y / (a.Y - b.Y); if (Abs(x) > 24) return [];
+        var way = a.Y > 0 ? Round : [.. Round.Reverse()]; int near = Enumerable.Range(0, way.Length).MinBy(i => Vector2.Distance(way[i], a)); return [.. way.Skip(near).Select(p => On(p))];
+    }
     private static readonly Curve Path = Curve.Through([.. Round.Select(p => new Vector3(p.X, 0, p.Y))]);
     private static float FromPath(Vector2 p) { float best = 99; for (int i = 0; i + 1 < Round.Length; i++) best = Min(best, Ground.SegmentFar(new(p.X, 0, p.Y), new(Round[i].X, 0, Round[i].Y), new(Round[i + 1].X, 0, Round[i + 1].Y))); return best; }
     /// <summary>Whether something that grows there would come through the wall, or stand on the path.</summary>

@@ -199,9 +199,9 @@ public sealed partial class ProjectGame : MenuGame
         {
             // Somebody up there owes you.
             Helped = 1; Hunter.Health = 55; Hunter.Act = Act.Reel; Hunter.Ticks = 0;
-            if (Ape.Mood == Mood.Hold) Ape.Release(true); else Ape.Down(130);
+            if (Ape.Mood == Mood.Hold) Ape.Release(true); else if (Chapter != Chapter.Free) Ape.Down(130);
             Speak("Above you, something that you once let go has thrown a stone.", 220);
-            Cue("stone", Ape.Head, 1.3f);
+            Cue("stone", Chapter == Chapter.Free && Rival is { } foe ? foe.Heart : Ape.Head, 1.3f);
             return;
         }
         Falls++; _down = 1;
@@ -393,7 +393,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (Has(Hunter.Bow.Owned ? Reload : Reload | Inventory))
         {
-            if (!Ape.Here) Unroll();
+            if (!Ape.Here || Chapter == Chapter.Free) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
             {
                 Called = 1; Pictures--;
@@ -402,7 +402,7 @@ public sealed partial class ProjectGame : MenuGame
                 Cue("roar", Ape.Heart, 1.3f); Cue("slam", Ape.Feet, 1.3f); Quake(Ape.Feet, 1.3f);
             }
         }
-        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here)
+        if (Has(Use) && Charms > 0 && Paper is null or { Gone: true } && Ape.Here && Chapter != Chapter.Free)
         {
             if (Named < 0) Tell("Blank paper. It needs a name first. [scroll]");
             else

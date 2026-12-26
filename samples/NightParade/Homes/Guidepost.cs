@@ -35,7 +35,7 @@ internal static class Guidepost
         ]),
         new("foot", Ground.On(new(-778.6f, 0, 597.9f)),
         [
-            new(10, true, "御山", "“The mountain.” There is no distance on this board. All the others have one.", ("firstgate", "“The mountain.” It is the only board without a distance." + By)),
+            new(10, true, "山", "“The mountain.” There is no distance on this board. All the others have one.", ("firstgate", "“The mountain.” It is the only board without a distance." + By)),
             new(6, false, "海女浦", "“Two roofs. Amagaura.” The rain begins on this side of the post, and one can see it on the wood.", ("ropeway", "“Two roofs.”" + By), ("amagaura", "The rain begins on that side of the post." + By)),
             new(6, true, "常世", "“Silk house. Tokowa.” A petal sticks to the wet wood.", ("silk", "“Silk house.”" + By), ("tokowa", "A petal stuck to the board." + By)),
         ]),
