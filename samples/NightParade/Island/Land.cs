@@ -15,7 +15,7 @@ internal sealed class Land
     private readonly TerrainGeometry _farShape;
     private readonly Woods _woods;
     private readonly Mesh _box = Solid.Box(new(1)).With(Plain);
-    private readonly DetailStream _details = new() { Loads = 4 };
+    private readonly DetailStream _details = new() { Loads = Math.Clamp(Environment.ProcessorCount - 2, 1, 4) };
     private readonly Waters _water = new();
     private readonly Batch[] _grey;
     private readonly Dictionary<string, Batch> _places = [];
