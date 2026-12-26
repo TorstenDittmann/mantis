@@ -2,6 +2,8 @@
 // The weather paints everything white that looks up. Here the vertex normal looks sideways, so it leaves these surfaces alone, and the real one comes with the UV: its X and Z.
 //   instance w: 1 less how far the night of ice has come, from the end of the street of Yunomori to the pool
 //   color  R how far it has melted, G how much feet have pressed it, B a print, A how open the place is
+//= HAND vec4(1.7, 2.3, .45, .10) HOLD .55
+//+ ../island/white.glsl
 #define SHAPE normalize(vec3(i.uv.x, sqrt(max(.0004, 1. - dot(i.uv, i.uv))), i.uv.y))
 // Feathers of ice: thin lines that branch off to both sides.
 float feather(vec2 p) { vec2 q = p + .35 * noise2(p * 1.7); float a = abs(fract(q.x * 2.3) - .5), b = abs(fract(q.y * 9. + a * 5.) - .5); return smoothstep(.10, .0, a) + smoothstep(.16, .02, b) * smoothstep(.5, .05, a) * .8; }
@@ -10,7 +12,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = SHAPE;
     float wide = noise2(p.xz * .55 + p.y * .4), clot = noise2(p.xz * 2.7 + p.y * 2.3 + 5.), melt = i.color.r, pressed = i.color.g;
     // Fresh snow is soft and blue where it is deep, in the two whites that the ground round it has. Where feet go it is grey and glassy.
-    vec3 white = mix(mix(vec3(.70, .75, .83), vec3(.88, .90, .93), smoothstep(.05, .60, .7 * wide + .3 * clot)), vec3(.56, .60, .65) * (.85 + .25 * clot), pressed * .8); white *= mix(vec3(1.), vec3(.60, .68, .80), i.color.b);
+    vec3 white = mix(whiteOf(p), vec3(.56, .60, .65) * (.85 + .25 * clot), pressed * .8); white *= mix(vec3(1.), vec3(.60, .68, .80), i.color.b);
     // The edge crumbles: grey wet grains first, and black ground in between.
     float edge = melt + .42 * (clot - .5), bare = smoothstep(.50, .56, edge), slush = smoothstep(.22, .50, edge) * (1. - bare); white = mix(white, vec3(.36, .42, .47), slush * .85);
     // Pebbles and earth that never dry, with water standing between them.
