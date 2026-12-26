@@ -283,7 +283,7 @@ internal static class Harp
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!There(w) || !canvas.Sees(Middle + new Vector3(0, 3, 0), 15, 420)) return; var n = Of(w); var (fall, before, after) = Made.Value; var snow = n.Fall > .5f ? after : before; float far = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; var here = Matrix4x4.CreateTranslation(Middle); bool gone = Ended(w) == "heard" && n.Gone;
-        fall.Draw(canvas, here); canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = n.Fall > .5f ? "pass-harp-thawed" : "pass-harp-snow", ShadowCascades = 0b0011, Layers = Shades.Fine }); if (far > 170) return; Dust.Clear(); float now = w.Tick + canvas.Blend;
+        fall.Draw(canvas, here); canvas.Scene.Batches.Add(new(snow, [new(here, Vector4.One)]) { StaticTransforms = true, Id = n.Fall > .5f ? "pass-harp-thawed" : "pass-harp-snow", Passes = RenderPass.Color, Layers = Shades.Fine }); if (far > 170) return; Dust.Clear(); float now = w.Tick + canvas.Blend;
         for (int i = 0; i < Strings; i++)
         {
             float since = (now - n.Struck[i]) / 60, hard = n.Hard[i], at = X(i), out_ = 0; if (since is >= 0 and < 3) { float swing = hard * Exp(-since * 2.4f) * (i == Hair ? .10f : .030f); at += swing * Sin(since * (i == Hair ? 7 : 46 + 6 * i)); out_ = swing * .5f * Cos(since * (i == Hair ? 5 : 39 + 5 * i)); }

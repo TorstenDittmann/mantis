@@ -62,6 +62,7 @@ internal static class Winter
     /// <summary>The coat hangs over the shoulders like a tent: along every direction it follows the outermost line of the body and never comes in again.</summary>
     public static SkinPart Cape(SkinnedModel body, Matrix4x4[] rest, IEnumerable<Vector3> skin, int level, string name_, float low = 0, float gap = .07f)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         const int Ways = 48; int neck = body.FindBone("neck"), chest = body.FindBone("chest"); var root = rest[neck].Translation; float top = root.Y + .005f; var axis = new Vector2(root.X, root.Z + .012f); var bins = new List<Vector2>[Ways]; for (int i = 0; i < Ways; i++) bins[i] = [new(.078f, top)];
         foreach (var p in skin) { var d = new Vector2(p.X, p.Z) - axis; float r = d.Length(); if (p.Y > top || p.Y < .45f - low * .6f || r < .06f) continue; int k = (int)Round(Atan2(d.X, d.Y) / Tau * Ways) + Ways; for (int o = -1; o <= 1; o++) bins[(k + o) % Ways].Add(new(r, p.Y)); }
         const int Steps = 24; float Hem(float a) => (name_ == "kuzuha" ? .80f : .66f) - low + .10f * Cos(a) + .015f * Sin(a * 5 + name_.Length); var line = new Vector2[Ways][];
@@ -84,7 +85,7 @@ internal static class Winter
         // Six rows, each bound at its head and lying over the one below.
         int rows = level == 0 ? 7 : level == 1 ? 5 : 3, seed = 0; for (int row = rows - 1; row >= 0; row--)
         {
-            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 110 + 20 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .017f, _ => .05f };
+            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 64 + 11 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .027f, _ => .05f };
             for (int i = 0; i < many; i++, seed++)
             {
                 float a = Tau * (i + Dice(seed, 11)) / many; float end = Min(1.06f, from + length * (.72f + .42f * Dice(seed, 12))); if (Abs(IEEERemainder(a, Tau)) < Open(from) * (.8f + .5f * Dice(seed, 13))) continue; float drift = (Dice(seed, 14) - .5f) * .16f, lift = .010f + .012f * Dice(seed, 15) + .003f * (rows - row); int n = level == 0 ? 4 : 3;
@@ -100,6 +101,7 @@ internal static class Winter
     /// <summary>A hat of sedge: a flat cone, sewn round and round, with ribs of bamboo below.</summary>
     public static SkinPart Hat(int head, Matrix4x4 undo, int level, float wide = .245f)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         Matrix4x4.Invert(undo, out var bone); var middle = new Vector3(0, Crown.Y - .048f, Crown.Z); var to = new Sheaf(); float Wide = wide, Deepness = .150f * wide / .245f; int round = level switch { 0 => 144, 1 => 48, _ => 20 }, down = level switch { 0 => 90, 1 => 14, _ => 4 };
         Vector3 Top(float u, float v) { float a = Tau * u, r = Wide * v * (1 + .012f * Sin(a * 3 + 1) + .006f * Sin(a * 7)); return middle + new Vector3(Sin(a) * r, .040f - Deepness * (v * .86f + .14f * v * v) + (level == 0 ? .0011f * Sin(v * Tau * 30) : 0) + .004f * Sin(a * 2 + .5f) * v, Cos(a) * r); }
         to.Sheet(round, down, Top, (u, v) => { float row = Floor(v * 30), streak = Dice((int)(u * 143) + (int)row * 7, 41); return Vector3.Lerp(new(.200f, .145f, .080f), new(.400f, .320f, .195f), .35f + .4f * streak) * (.72f + .28f * Sin(v * Tau * 30)) * (.85f + .15f * Dice((int)row, 42)); });
@@ -118,6 +120,7 @@ internal static class Winter
     /// <summary>What children wear when it snows: a sheaf of straw, tied at the top and opened over the head, so that the face looks out of it.</summary>
     public static SkinPart Hood(int head, Matrix4x4 undo, int level)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         var to = new Sheaf(); const float High = .070f, Long = .47f; bool Face(float a, float t) { a = IEEERemainder(a, Tau); float y = t * Long; return Abs(a) < .86f * Smooth(.112f, .205f, y) && y > .125f; }
         static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
         Vector3 On(float a, float t, float off) { float r = .016f + .142f * Pow(Min(1, t * 1.5f), .72f) + .060f * Max(0, t - .45f) + off; return Crown + new Vector3(Sin(a) * r, High - t * Long, Cos(a) * r * 1.06f - .012f - .02f * t); }
@@ -141,6 +144,7 @@ internal static class Winter
     /// <summary>Boots of plaited straw to the middle of the shin, with a rolled edge.</summary>
     public static IEnumerable<SkinPart> Boots(SkinnedModel body, Matrix4x4[] rest, int level)
     {
+        level = Math.Max(1, level); // a few broad straws, close by too
         var to = new Sheaf(); var feet = new List<(int From, int Foot, int Knee)>();
         foreach (string side in (string[])[".L", ".R"])
         {
