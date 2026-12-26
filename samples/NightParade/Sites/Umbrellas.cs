@@ -8,7 +8,7 @@ internal static partial class All
     /// </summary>
     private static readonly Site Umbrellas = new("umbrellas")
     {
-        Solids = Coast.Workshop.Solids, Tick = w => { Coast.Umbrellas.Of(w).Tick(w); Coast.Umbrellas.Of(w).Carried(w); }, Forget = w => Coast.Umbrellas.Of(w).Reset(), Handles = Coast.Umbrellas.Handles, Draw = (canvas, w) => Coast.Umbrellas.Of(w).Draw(canvas, w),
+        At = () => Coast.Workshop.On(0, 0, 0), Ahead = float.PositiveInfinity, Parts = Coast.Workshop.Parts, Solids = Coast.Workshop.Solids, Tick = w => { Coast.Umbrellas.Of(w).Tick(w); Coast.Umbrellas.Of(w).Carried(w); }, Forget = w => Coast.Umbrellas.Of(w).Reset(), Handles = Coast.Umbrellas.Handles, Draw = (canvas, w) => Coast.Umbrellas.Of(w).Draw(canvas, w),
         Mouth = (w, text) => text.Contains("umbrella maker") ? Coast.Umbrellas.Of(w).Man + new System.Numerics.Vector3(0, 1.4f, 0) : null,
         Stage = (w, words) =>
         {

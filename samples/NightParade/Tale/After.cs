@@ -96,7 +96,11 @@ internal static class After
     // ---------------------------------------------------------------- what they say
 
     /// <summary>The day after. They have slept, and that is all the thanks.</summary>
-    internal static string? Says(ProjectGame w, string id) => Own(w, id) ?? (How(w) is "" or "led" ? Echo.Says(w, id) : null);
+    internal static string? Says(ProjectGame w, string id) => Own(w, id) ?? Roof(w, id) ?? (How(w) is "" or "led" ? Echo.Says(w, id) : null);
+    /// <summary>He carries past the hut on the mountain and sees the roof. That it could be a home, one has to think oneself.</summary>
+    private static string? Roof(ProjectGame w, string id) => id != "jinbei" || !Homes.Own.Yours(w) ? null
+        : w.Fact("own.done") != "" ? w.Hour < 13 ? "“I went past your hut,” says Jinbei. “There was smoke, so I did not knock.”" : null
+        : w.Fact("own.straw") == "" && Homes.Own.Roof(w) == 0 ? "“It rains into your hut in three places,” says Jinbei. “There is straw at the board, for thirty mon.”" : null;
     private static string? Own(ProjectGame w, string id) => How(w) == "" ? Eve.Says(w, id) : Due(w) ? Waits(w, id) : How(w) == "dark" ? Quiet.Says(w, id) : !First(w) ? Shoes.Says(w, id) : How(w) == "town" ? Fed(w, id) : !Led(w) ? null : id switch
     {
         "oyuki" => "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”",

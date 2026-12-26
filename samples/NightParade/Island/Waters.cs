@@ -10,7 +10,7 @@ internal sealed class Waters
     private readonly Water _water;
     private readonly WaterGeometry _shown;
     private long _tick = -1;
-    // Between the hills of the bay no wind reaches the water. Whoever is there cannot see the waves of the open sea, so all of it lies still for him.
+    // Between the hills of the bay no wind reaches the water. Whoever is there cannot see the waves of the open sea, so all of it lies still for him, and rises as he comes out.
     private Water? _still; private WaterGeometry? _calm;
 
     public Waters()
@@ -41,16 +41,16 @@ internal sealed class Waters
     /// <summary>The sea stands at another height. After a jump, such as a night of sleep, it is there at once.</summary>
     private static void Falls(Water water, float to) { bool jump = MathF.Abs(water.Level - to) > .02f; water.Level = to; if (jump) water.Step(); }
 
-    public void Append(Scene scene, long tick, float blend, bool calm = false, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null, float? level = null)
+    public void Append(Scene scene, long tick, float blend, float? calm = null, Action<WaterGeometry>? hulls = null, Action<WaterRipples>? stirs = null, float? level = null)
     {
         if (level is { } high) { Falls(_water, high); if (_still != null) Falls(_still, high); }
-        if (calm)
+        if (calm is { } swell)
         {
-            _still ??= new(level ?? Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
-            if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
+            _still ??= new(level ?? Isle.Sea, Coast.Tides.Waves(0), new WaterBed(new(-470, 440), 860, Woods.Heights.At, 861)) { Ripples = new(128, .125f) { Fade = 1.5f, WaveSpeed = 1.3f } }; _calm ??= new(_still) { Distance = 3000, Sea = new(new(.75f, .34f, .40f), new(.010f, .026f, .020f), .22f, .30f, .25f) };
+            _still.Waves = Coast.Tides.Waves(swell); if (tick < _tick || tick > _tick + 8) _tick = tick - 1; if (_still.Tick != _tick) _still.Tick = _water.Tick = _tick; stirs?.Invoke(_still.Ripples!); for (; _tick < tick; _tick++) { _still.Step(); _water.Step(); } Boats(scene, _calm, blend, hulls); return;
         }
         // It only has to move on, not to know everything that happened.
-        if (tick < _tick || tick > _tick + 8) _tick = tick - 1; stirs?.Invoke(_water.Ripples!); for (; _tick < tick; _tick++) _water.Step();
+        if (tick < _tick || tick > _tick + 8) _tick = tick - 1; if (_water.Tick != _tick) _water.Tick = _tick; stirs?.Invoke(_water.Ripples!); for (; _tick < tick; _tick++) _water.Step();
         _shown.Append(scene, blend);
     }
 }

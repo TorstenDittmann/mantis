@@ -58,11 +58,11 @@ static class Boughs
     /// <summary>A leaf of an evergreen oak: long, leathery, with a rib.</summary>
     private static void Oak(Sheet sheet, Random dice, Vector2 at, float turn, float z)
     {
-        float R() => dice.NextSingle(); float size = .062f + .030f * R(), tint = .6f + .5f * R(), narrow = .6f + .4f * R(); var color = new Vector3(.58f, .60f, .56f) * tint; var way = Turned(new(0, -1), turn); var side = new Vector2(-way.Y, way.X); var p = at + way * size * .12f; const int Bits = 8; float bend = (R() - .5f) * .1f;
+        float R() => dice.NextSingle(); float size = .046f + .024f * R(), tint = .6f + .5f * R(), narrow = .6f + .4f * R(); var color = new Vector3(.60f, .62f, .55f) * tint; var way = Turned(new(0, -1), turn); var side = new Vector2(-way.Y, way.X); var p = at + way * size * .12f; const int Bits = 8; float bend = (R() - .5f) * .1f;
         for (int q = 0; q < Bits; q++)
         {
             float s = (q + .5f) / Bits, w = size * .20f * narrow * Pow(Sin(PI * Pow(s, .8f)), .7f); var next = p + (way + side * bend * s) * size / Bits;
-            foreach (int k in (int[])[-1, 1]) { var c = color * (k < 0 ? .86f : 1.06f); sheet.Add(new(new(p + side * w * .45f * k, z), new(next + side * w * .45f * k, z), w * .56f, w * .56f, c, c) { Flat = .35f, Thin = .55f, Rough = .36f }); }
+            foreach (int k in (int[])[-1, 1]) { var c = color * (k < 0 ? .86f : 1.06f); sheet.Add(new(new(p + side * w * .45f * k, z), new(next + side * w * .45f * k, z), w * .56f, w * .56f, c, c) { Flat = .35f, Thin = .75f, Rough = .36f }); }
             sheet.Add(new(new(p, z + .004f), new(next, z + .004f), .0010f, .0008f, color * 1.4f, color * 1.4f) { Thin = .4f, Rough = .4f }); p = next;
         }
     }

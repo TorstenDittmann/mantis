@@ -19,4 +19,9 @@ internal static class Tides
     internal static void Lift(Water sea, RigidWorld world, int body, ProjectGame w, bool waves = true) { float to = Level(w), by = to - sea.Level; sea.Level = to; if (waves || by != 0) sea.Step(); if (MathF.Abs(by) > .03f) { /* Once more, or the water would pull with the speed of the jump. */ sea.Step(); var b = world[body]; world.SetPose(body, b.Position + new System.Numerics.Vector3(0, by, 0), b.Orientation); } }
     /// <summary>Whether it goes out, less than zero, or comes in, from -1 to 1.</summary>
     public static float Flow(float hour) => Math.Clamp((Ebb(hour - .1f) - Ebb(hour + .1f)) * 8, -1, 1);
+    /// <summary>How much of the open sea reaches a place in the bay: nothing up to the red gate, all of it off the last rocks, and further out more yet.</summary>
+    public static float Swell(System.Numerics.Vector3 at) => Easing.Smooth((at.Z - 715) / 140) + .4f * Easing.Smooth((at.Z - 860) / 160);
+    /// <summary>The waves for that. They all have the same length, so they can grow without a jump, and at one they are those of the open sea.</summary>
+    public static WaterWaves Waves(float swell) { int step = (int)(swell * 100 + .5f); return Grown[step] ??= new(new(.5f, 1), 15, .035f + .00365f * step); }
+    private static readonly WaterWaves?[] Grown = new WaterWaves?[182];
 }
