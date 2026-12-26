@@ -279,7 +279,7 @@ internal static class Harp
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly PuffField Dust = new(220, new PuffStyle { Erosion = .6f, Translucency = .6f, Billows = 1.4f });
+    private static readonly PuffField Dust = new(220, new PuffStyle { Erosion = .6f, Translucency = .6f, Billows = 1.4f, Strokes = 1 });
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!There(w) || !canvas.Sees(Middle + new Vector3(0, 3, 0), 15, 420)) return; var n = Of(w); var (fall, before, after) = Made.Value; var snow = n.Fall > .5f ? after : before; float far = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time; var here = Matrix4x4.CreateTranslation(Middle); bool gone = Ended(w) == "heard" && n.Gone;

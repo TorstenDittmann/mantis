@@ -53,13 +53,13 @@ internal static class Gate
 
     private const float Wide = .176f, Tall = .112f; internal const float Broad = Wide * 1.3f;
     /// <summary>A wish: a small board with a roof, on a red cord. It hangs from the point (0, 0, 0) and its writing looks along Z.</summary>
-    private static void Tablet(Maker m, int seed, Look look, bool written = true, float size = 1, bool cord = true)
+    private static void Tablet(Maker m, int seed, Look look, bool written = true, float size = 1, bool cord = true, int covered = 9)
     {
         float w = Wide * size, h = Tall * size, top = -.078f * size, foot = top - h, t = .011f; float tone = .78f + .36f * Dice(seed);
         m.Timber(look, new(-w / 2, top - h / 2, 0), new(w / 2, top - h / 2, 0), h, t, Vector3.UnitY, new(tone), .0006f, default, .0012f);
         foreach (int s in (int[])[-1, 1]) { m.Quad(look, new(-w / 2, top, s * t / 2), new(w / 2, top, s * t / 2), new(0, top + h * .30f, s * t / 2), new(0, top + h * .30f, s * t / 2), new(0, 0, s), new(tone, tone, tone, 1), new(0, 0), new(w, 0), new(w / 2, h * .3f), new(w / 2, h * .3f)); if (!m.Coarse) m.Timber(Post, new(s * (w / 2 + .010f), top - .006f, 0), new(0, top + h * .33f, 0), .010f, t + .008f, Vector3.UnitY, new(.8f), .0004f); }
         if (m.Coarse) return; if (cord) foreach (int s in (int[])[-1, 1]) m.Tube(Red, [new(s * .012f, top + h * .20f, t / 2), new(s * .009f, top * .4f, .003f), new(0, 0, 0)], _ => .0016f, new(1.1f, .9f, .8f), 4);
-        if (written) { int lines = 3 + (int)(Dice(seed + 1) * 2.9f); float u = h / 7.4f; for (int k = 0; k < lines; k++) Brushed.Scrawl(m, new((.5f * lines - k - .62f) * u * 1.62f, top - h * .08f - (k == lines - 1 ? h * .16f : 0), t / 2 + .0004f), new(u, 0, 0), new(0, -u, 0), seed * 5 + k, k == lines - 1 ? 3 : 4 + (int)(Dice(seed + k + 2) * 1.99f), .22f); }
+        if (written) { int lines = 3 + (int)(Dice(seed + 1) * 2.9f); float u = h / 7.4f; for (int k = 0; k < lines; k++) Brushed.Scrawl(m, new((.5f * lines - k - .62f) * u * 1.62f, top - h * .08f - (k == lines - 1 ? h * .16f : 0), t / 2 + .0004f), new(u, 0, 0), new(0, -u, 0), seed * 5 + k, Math.Min(covered, k == lines - 1 ? 3 : 4 + (int)(Dice(seed + k + 2) * 1.99f)), .22f); }
     }
 
     /// <summary>Where the four that one can turn hang: before the others, on a rail of their own.</summary>
@@ -90,7 +90,7 @@ internal static class Gate
         foreach (int rail in (int[])[0, 1]) for (int layer = from; layer < to; layer++) for (int k = 0; k < 9; k++)
         {
             int seed = 100 + rail * 200 + layer * 40 + k; if (Dice(seed + 7) < .20f) continue; float x = -.88f + k * .222f + .10f * (Dice(seed + 8) - .5f) + (layer % 2) * .09f; if (Abs(x) > .93f) continue;
-            Put(q, new(x, (rail == 0 ? 1.735f : .955f) - .028f * layer * Dice(seed + 12), .030f + layer * .017f), .20f * (Dice(seed + 9) - .5f), p => Tablet(p, seed, layer == 0 || Dice(seed + 10) > .85f ? Weathered : Dice(seed + 10) < .3f ? Fresh : Pale, true, 1.42f), .03f, .34f * (Dice(seed + 11) - .5f));
+            Put(q, new(x, (rail == 0 ? 1.735f : .955f) - .028f * layer * Dice(seed + 12), .030f + layer * .017f), .20f * (Dice(seed + 9) - .5f), p => Tablet(p, seed, layer == 0 || Dice(seed + 10) > .85f ? Weathered : Dice(seed + 10) < .3f ? Fresh : Pale, layer > 0, 1.42f), .03f, .34f * (Dice(seed + 11) - .5f));
         }
     });
 
@@ -150,6 +150,7 @@ internal static class Gate
     /// <summary>A rope of three strands that run round each other, each in a straw of its own.</summary>
     private static void Laid(Maker m, Func<float, Vector3> way, Func<float, float> fat, float turns, int steps)
     {
+        if (m.Coarse) { m.Tube(Straw, [.. Enumerable.Range(0, 17).Select(i => way(i / 16f))], t => fat(t), new(.86f, .82f, .80f), 5); return; } // From afar, and for its shadow, it is one strand.
         for (int k = 0; k < 3; k++)
         {
             int own = k; m.Tube(Straw, [.. Enumerable.Range(0, steps + 1).Select(i =>
@@ -161,11 +162,11 @@ internal static class Gate
     }
     private static void Rope(Maker m, Maker fine)
     {
-        float Fat(float t) => .090f + .185f * Pow(Max(0, Sin(PI * t)), .7f); Laid(m, t => Hangs(t * 2 - 1), Fat, 5, 90);
+        float Fat(float t) => .090f + .185f * Pow(Max(0, Sin(PI * t)), .7f); Laid(m, t => Hangs(t * 2 - 1), Fat, 5, 60);
         for (int k = 0; k < 90; k++) { float t = Dice(k + 300) * 2 - 1, a = k * 2.4f, r = Fat(t / 2 + .5f) * .96f; var o = new Vector3(0, Cos(a), Sin(a)); var p = Hangs(t) + o * r; fine.Stalk(Looks.Straw, p, p + o * (.06f + .09f * Dice(k + 720)) + new Vector3(.16f * (Dice(k + 1140) - .3f), -.04f, 0), .010f, new(1.05f, .90f, .58f)); }
         foreach (int s in (int[])[-1, 1])
         {
-            for (int turn = 0; turn < 2; turn++) { float r = Body(3.35f) + .09f; int k = turn; Laid(m, t => { float a = t * Tau; return new Vector3(s * Tree + Sin(a) * r, 3.26f + k * .21f + .05f * Cos(a) * (k * 2 - 1), -Cos(a) * r); }, _ => .125f, 11, 88); }
+            for (int turn = 0; turn < 2; turn++) { float r = Body(3.35f) + .09f; int k = turn; Laid(m, t => { float a = t * Tau; return new Vector3(s * Tree + Sin(a) * r, 3.26f + k * .21f + .05f * Cos(a) * (k * 2 - 1), -Cos(a) * r); }, _ => .125f, 11, 66); }
             // The knot, with two ends that nobody has cut.
             var knot = new Vector3(s * (Tree - .25f), 3.36f, -Thick * 1.0f - .13f); for (int k = 0; k < 3; k++) { float tilt = -.7f + .7f * k; m.Tube(Straw, [.. Enumerable.Range(0, 19).Select(i => { float a = i / 18f * Tau; return knot + new Vector3(Cos(a) * .22f * Cos(tilt), Sin(a) * .25f, -.07f + .07f * Sin(a * 2 + k) + Cos(a) * .22f * Sin(tilt)); })], _ => .075f, null, 10, (t, q) => 1 + .15f * Sin(q * 3 + t * 30)); }
             foreach (float x in (float[])[-.09f, .10f]) { m.Tube(Straw, [knot + new Vector3(x * .5f, -.08f, -.06f), knot + new Vector3(x, -.42f, -.10f), knot + new Vector3(x * 1.4f, -.80f - x, -.05f)], t => .070f - .010f * t, null, 10, (t, q) => 1 + .15f * Sin(q * 3 + t * 40)); for (int k = 0; k < 26; k++) { var end = knot + new Vector3(x * 1.4f, -.78f - x, -.05f); fine.Stalk(Looks.Straw, end + new Vector3(.03f * (Dice(k) - .5f), 0, .03f * (Dice(k + 30) - .5f)), end + new Vector3(.14f * (Dice(k + 60) - .5f), -.22f - .12f * Dice(k + 90), .14f * (Dice(k + 120) - .5f)), .004f, new(.9f, .82f, .62f)); } }
@@ -236,7 +237,7 @@ internal static class Gate
                 float x = -1.02f + c * .51f, y = 1.90f; int n = Many[c], red = 0; q.Lash(Looks.Rope, new(x, 1.925f, 0), Vector3.UnitX, .042f, .005f, 3); q.Tube(Looks.Rope, [new(x, y, .040f), new(x, y - .30f - n * .040f, .046f)], _ => .0036f, null, 5);
                 // The head of the cord says which village: leaf, wave, peak, snow, bamboo. Momiji has the longest.
                 q.Timber(Post, new(x - .075f, y - .13f, .052f), new(x + .075f, y - .13f, .052f), .15f, .018f, Vector3.UnitY, new(1.5f, 1.3f, 1.1f), .001f, default, .002f); Mark(q, new(x, y - .13f, .0625f), c);
-                for (int k = 0; k < n; k++) { int seed = 1300 + c * 50 + k; float down = y - .19f - k * .040f; int own = k; Put(q, new(x + .010f * (Dice(seed + 3) - .5f), down, .060f + .0030f * (k % 2) + .010f * Dice(seed + 4)), .06f * (Dice(seed + 5) - .5f), p => { Tablet(p, seed, k < n / 3 ? Weathered : Pale, true, .92f, false); }, -.10f, .05f * (Dice(seed + 6) - .5f)); bool heard = Struck[c] > 0 && k % Math.Max(1, n / Math.Max(1, Struck[c])) == n / Math.Max(1, Struck[c]) / 2 && red < Struck[c]; if (heard) { red++; float w = Wide * .92f; q.Timber(Ink, new(x - w * .46f, down - .168f, .0815f), new(x + w * .44f, down - .150f, .0815f), .013f, .0016f, Vector3.UnitY, null, .0004f); } }
+                for (int k = 0; k < n; k++) { int seed = 1300 + c * 50 + k; float down = y - .19f - k * .040f; int own = k; Put(q, new(x + .010f * (Dice(seed + 3) - .5f), down, .060f + .0030f * (k % 2) + .010f * Dice(seed + 4)), .06f * (Dice(seed + 5) - .5f), p => { Tablet(p, seed, k < n / 3 ? Weathered : Pale, true, .92f, false, k < n - 1 ? 2 : 9); }, -.10f, .05f * (Dice(seed + 6) - .5f)); bool heard = Struck[c] > 0 && k % Math.Max(1, n / Math.Max(1, Struck[c])) == n / Math.Max(1, Struck[c]) / 2 && red < Struck[c]; if (heard) { red++; float w = Wide * .92f; q.Timber(Ink, new(x - w * .46f, down - .168f, .0815f), new(x + w * .44f, down - .150f, .0815f), .013f, .0016f, Vector3.UnitY, null, .0004f); } }
                 if (c == 1) Put(q, new(x, y - .19f - n * .040f - .22f, .055f), 0, p => Hairpiece(p, .105f, new(.8f, .24f, .16f)));
             }
             // The dish of red is not dry.
@@ -288,9 +289,9 @@ internal static class Gate
         var (a, b) = what switch { "rack" or "seal" or "hunter" => (Of(Rack, RackTurn, .10f, 0, 1.7f), Of(Rack, RackTurn, .10f, 1.2f, 0)), "shelf" => (Of(Shelf, ShelfTurn, .2f, 0, 2.5f), Of(Shelf, ShelfTurn, 0, .4f, 0)), "sorted" => (Of(Kept, KeptTurn, -.2f, 0, 2.0f), Of(Kept, KeptTurn, -.15f, 1.2f, 0)), "back" => (new Vector3(.9f, 0, -11), new(-.4f, 2, 0)), "beam" => (new(-.6f, 0, 3.4f), new(-2.2f, 4.2f, 0)), _ => (new Vector3(.9f, 0, 12.5f), new(0, 3, 0)) }; return (On(a.X, a.Y + .1f, a.Z), On(b.X, b.Y, b.Z));
     }
 
-    private static readonly House Whole = new("firstgate", (m, fine, _) => { Beams(m, fine); Rooted(fine); Stand(m, fine); Steps(m, fine); Sorted(m, fine); }, 8) { Plain = 26 };
+    private static readonly House Whole = new("firstgate", (m, fine, _) => { Beams(m, fine); Rooted(fine); Stand(m, fine); Steps(m, fine); Sorted(m, fine); m.Less(m.Coarse ? .7f : .4f); fine.Less(fine.Coarse ? .4f : .5f); }, 8) { Plain = 26 };
     /// <summary>The rope has a house of its own, because one night somebody unties it.</summary>
-    private static readonly House Tied = new("firstgate-rope", (m, fine, _) => Rope(m, fine), 5) { Plain = 26 };
+    private static readonly House Tied = new("firstgate-rope", (m, fine, _) => { Rope(m, fine); m.Less(m.Coarse ? .35f : .5f); fine.Less(fine.Coarse ? .4f : .5f); }, 5) { Plain = 26 };
     private static readonly House[] Wishes = [.. Enumerable.Range(0, 4).Select(i => new House("gate-wish-" + i, (m, _, _) => Written(m, i), 1) { Casts = 1 })];
     /// <summary>The tablet with the seal, for whoever carries it away. It hangs from (0, 0, 0), and its written side looks along -Z.</summary>
     public static House Sealed => Wishes[2];
