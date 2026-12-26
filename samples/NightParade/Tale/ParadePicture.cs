@@ -79,7 +79,7 @@ internal sealed class ParadePicture
         // Its hem has been wet for a long time: it hangs in tongues of different length, and frays between them.
         float u = face > 0 ? w : 1 - w, frays = MathF.Pow(v, 6) * (.10f * (Maker.Dice((int)(u * 60) % 60, 4405) - .6f) + .055f * Sin(u * Tau * 5 + 1) - .03f);
         float a = u * Tau, z = -.17f + 1.09f * v + frays, r = (.088f + .036f * v * v - (face < 0 ? .0035f : 0) + .010f * v * v * v * Sin(u * Tau * 11)) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
-    }, 60, 16, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)); }, .4f);
+    }, 60, 16, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f), (u, v) => new((v > .80f + .05f * Sin(u * Tau * 5 + 1) ? new Vector3(4.2f, 4.6f, 4.0f) : new Vector3(1.7f, 2.3f, 2.5f)) * (.85f + .3f * Maker.Dice((int)(u * 9), 4420)), 1)); }, .4f);
     private readonly Dictionary<int, (Bone[] Bones, SkinPose Pose)> _arms = []; private static readonly float[] Slack = Blade.Curls.Of("loose"), Spread = Blade.Curls.Of("flat"), Fist = Blade.Curls.Of("wring");
     /// <summary>Their arms are so long that the fingers drag along the road. One of them lies across the way: the palm is up, and it opens and closes.</summary>
     private void Arms(Parade.Now n, Parade.Walker a, Vector3 feet, float went, Canvas canvas)
@@ -88,7 +88,7 @@ internal sealed class ParadePicture
         for (int side = -1; side <= 1; side += 2)
         {
             // X points away from the body here, on both sides. One of the two arms is mirrored.
-            var hangs = new Vector3(.25f, .26f + .03f * Sin(step + side), -.12f + .13f * Sin(step + side)); var turn = Limbs.Facing(new(0, -1, -.25f), new(1, 0, .15f)); var curl = Slack; float size = 1.30f; var shoulder = new Vector3(.125f, 1.245f, -.015f);
+            var hangs = new Vector3(.25f, .26f + .03f * Sin(step + side), -.12f + .13f * Sin(step + side)); var turn = Limbs.Facing(new(0, -1, -.25f), new(1, 0, .15f)); var curl = Slack; float size = 1.42f; var shoulder = new Vector3(.125f, 1.245f, -.015f);
             if (side < 0 && bars)
             {
                 float t = Mantis.Core.Easing.Smooth(float.Lerp(n.OutBefore, n.Out, canvas.Blend)), fist = Mantis.Core.Easing.Smooth(float.Lerp(n.FistBefore, n.Fist, canvas.Blend)), high = float.Lerp(n.LevelBefore, n.Level, canvas.Blend); var over = new Vector3(.93f, high + .012f * Sin(canvas.Time * 1.1f), .06f);
