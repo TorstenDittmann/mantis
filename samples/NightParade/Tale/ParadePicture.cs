@@ -72,10 +72,12 @@ internal sealed class ParadePicture
     // ---------------------------------------------------------------- those with the arms
 
     /// <summary>A wet sleeve along +Z, one long: closed over the shoulder, wide at its hem, and its lower edge hangs.</summary>
-    private static readonly Homes.House Sleeve = new("parade-sleeve", (m, _, _) => m.Sheet(Homes.Looks.Indigo, (u, v) =>
+    private static readonly Homes.House Sleeve = new("parade-sleeve", (m, _, _) => { foreach (int face in (int[])[1, -1]) m.Sheet(Homes.Looks.Indigo, (w, v) =>
     {
-        float a = u * Tau, z = -.17f + 1.09f * v, r = (.088f + .036f * v * v) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
-    }, 30, 14, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)), .4f);
+        // Its hem has been wet for a long time: it hangs in tongues of different length, and frays between them.
+        float u = face > 0 ? w : 1 - w, frays = MathF.Pow(v, 6) * (.10f * (Maker.Dice((int)(u * 60) % 60, 4405) - .6f) + .055f * Sin(u * Tau * 5 + 1) - .03f);
+        float a = u * Tau, z = -.17f + 1.09f * v + frays, r = (.088f + .036f * v * v - (face < 0 ? .0035f : 0) + .010f * v * v * v * Sin(u * Tau * 11)) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
+    }, 60, 16, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)); }, .4f);
     private readonly Dictionary<int, (Bone[] Bones, SkinPose Pose)> _arms = []; private static readonly float[] Slack = Blade.Curls.Of("loose"), Spread = Blade.Curls.Of("flat"), Fist = Blade.Curls.Of("wring");
     /// <summary>Their arms are so long that the fingers drag along the road. One of them lies across the way: the palm is up, and it opens and closes.</summary>
     private void Arms(Parade.Now n, Parade.Walker a, Vector3 feet, float went, Canvas canvas)

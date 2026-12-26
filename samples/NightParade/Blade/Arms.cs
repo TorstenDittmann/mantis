@@ -69,7 +69,7 @@ internal static class Arms
         if (Haul.Draw(canvas, game, Limbs, eye, eyes)) return;
         // Who sits in the tea hut has hung the sword up outside.
         if (White.TeaHut.Holds(canvas, game, Limbs, eyes)) return;
-        if (Mountain.Hall.Hands(canvas, game, Limbs, eyes)) return;
+        if (Mountain.Hall.Hands(canvas, game, Limbs, eyes) || Tale.Reading.Hands(canvas, game, Limbs, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
