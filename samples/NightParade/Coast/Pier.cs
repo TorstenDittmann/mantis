@@ -74,7 +74,7 @@ internal static class Pier
     /// <summary>
     /// A net that hangs in folds over a pole along Z. Each cord of it is there, with knots where two of them cross.
     /// </summary>
-    private static void Net(Maker m, float x, float top, float z0, float z1, float drop, int side, int seed, float gather)
+    internal static void Net(Maker m, float x, float top, float z0, float z1, float drop, int side, int seed, float gather)
     {
         float wide = z1 - z0; int across = (int)(wide * gather / .25f), down = (int)(drop / .19f);
         Vector3 At(float u, float v)
@@ -97,7 +97,7 @@ internal static class Pier
     private static void Float(Maker m, Vector3 at, float lean, float turn, int own) => m.Box(Looks.Hinoki, new(.055f, .085f, .21f), Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new Vector3(1.10f, .56f, .20f) * (.8f + .4f * Dice(own + 30)), .024f);
 
     /// <summary>The net for tomorrow, thrown together into one soft heap: broad folds, some of its cords over them, and the floats on top.</summary>
-    private static void Bundle(Maker m, Maker fine)
+    internal static void Bundle(Maker m, Maker fine)
     {
         Vector3 at = new(1.72f, .01f, -2.15f); Vector3 On(float a, float v) { float fold = Sin(a * 3 + 2.2f * v + .6f), r = .74f * v * (1 + .16f * Sin(a * 2 + 1) + .10f * fold * v); return at + new Vector3(Cos(a) * r, .44f * Pow(Max(0, 1 - v), .85f) * (1 + .35f * Sin(a * 2 + .4f) * v) + .055f * (1 + fold) * v * (1 - v) * 4, Sin(a) * r * 1.12f); }
         m.Sheet(Netting, (u, v) => On(u * Tau, v), m.Coarse ? 14 : 34, m.Coarse ? 5 : 10, Vector3.UnitY, (u, v) => new(u * 5, v * 1.2f), (u, v) => { float fold = .5f + .5f * Sin(u * Tau * 3 + 2.2f * v + .6f); return new(Vector3.Lerp(new(1.5f, 1.15f, 1.15f), new(3.9f, 2.6f, 1.7f), Mantis.Core.Easing.Smooth(Math.Clamp((fold - .35f) / .3f, 0, 1))) * (1.05f - .25f * v), 1); });

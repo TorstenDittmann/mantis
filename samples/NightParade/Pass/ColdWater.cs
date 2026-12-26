@@ -195,7 +195,7 @@ internal sealed class ColdWater : Hunt
     // The dog goes to everybody. Round the child it walks in a wide curve, and nobody tells you why.
     private static void Round(ProjectGame w, Now n)
     {
-        if (!Yunomori.Outside(w) || w.Dog.Mood == Hounds.Dogs.Away) return; var child = Yunomori.Koyuki; float far = Far(w.Dog.Feet, child);
+        if (!Yunomori.Outside(w) || Footbath.Isaku(w) || w.Dog.Mood == Hounds.Dogs.Away) return; var child = Yunomori.Koyuki; float far = Far(w.Dog.Feet, child);
         if (n.Nosed == "" && far < 5 && Far(w.Hunter.Feet, child) < 7) { n.Nosed = "child"; n.Walks = 0; var side = Unit(Flat(w.Dog.Feet - child)); w.Dog.Visit(child + Scale(side, 3.4f), child); w.Cue("whine", w.Dog.Feet, .7f); }
         else if (n.Nosed == "child" && ++n.Walks is 200 or 400) { var side = Unit(Flat(w.Dog.Feet - child)); w.Dog.Visit(child + Scale(Unit(side + Scale(Right(side), .9f)), 3.4f), child); }
         else if (n.Nosed == "child" && (n.Walks > 640 || Far(w.Hunter.Feet, child) > 11)) { n.Nosed = "done"; w.Dog.Leave(); }

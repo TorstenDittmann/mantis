@@ -28,7 +28,7 @@ internal static class Tokowa
     ]);
     internal static Dwelling[] Village => Made.Value;
     private static readonly Lazy<Dwelling.Row> Row = new(() => new("all", Village));
-    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through, Sturdy = true, Old = true }, Place.At + new Vector3(x, 0, z), turn, Dressed);
+    private static Dwelling House(int seed, Opening[] front, float x, float z, float turn, bool tall = false, bool lime = false, int through = -1) => new(new(seed, front) { Tall = tall, Deep = 4, Wall = lime ? Looks.Lime : Looks.Clay, Boards = seed % 2 == 0 ? Looks.Sootboard : Looks.Damp, Worn = true, Through = through, Sturdy = true, Old = true, Opens = seed == 155 }, Place.At + new Vector3(x, 0, z), turn, Dressed);
 
     /// <summary>What stands before a house here: things in rows, by size, each at the place where it stood yesterday.</summary>
     private static void Dressed(Townhouse h, Maker shell, Maker fine)
@@ -104,13 +104,15 @@ internal static class Tokowa
 
     /// <summary>When the work is put away, and when it begins. In between they walk to the bench at the north road, slowly, and sit there until morning.</summary>
     private const float Dusk = 18.2f, Dawn = 5.4f, Pace = .52f;
-    internal readonly record struct Stand(Vector3 Feet, Vector3 Ahead, bool Sits, Work Does, float Speed);
+    internal readonly record struct Stand(Vector3 Feet, Vector3 Ahead, bool Sits, Work Does, float Speed, float Shuts = -1);
+    /// <summary>How far the door of Kume stands open: from when she is back in the morning until she shuts it.</summary>
+    internal static float Opened(ProjectGame w) { if (Killed(w)) return 0; var s = Where(w, "kume"); if (s.Shuts >= 0) return EarlyDoor.Open(w.Hour < 12 ? EarlyDoor.Stays - s.Shuts : s.Shuts); return s.Does == Work.Sweeps || !s.Sits && Exact.Far(s.Feet, Posts["kume"].Place) < Exact.Far(EarlyDoor.Before, Posts["kume"].Place) && s.Feet.Z > EarlyDoor.Before.Z && Vector3.Dot(s.Ahead, EarlyDoor.Before - s.Feet) * (w.Hour < 12 ? -1 : 1) > 0 ? 1 : 0; }
     private static Vector3 Off(int house, float x, float z) { var h = Village[house]; return h.At.On(-h.House.X + x, 0, h.House.Z + z); }
     private static readonly Dictionary<string, (Vector3 Place, Vector3 Ahead, Work Does, Vector3[] Way, int Seat, float After)> Posts = new()
     {
         ["umeno"] = (Off(1, 2.72f, -.80f) + new Vector3(0, Townhouse.Raised + .05f, 0), Ahead(1), Work.Sews, [Off(1, 2.72f, .75f), On(1.5f, -13.5f), On(-6.4f, -22), On(-12.0f, -33.6f)], 0, 0),
         ["kyubei"] = (Off(2, .92f, -.82f) + new Vector3(0, Townhouse.Raised + .045f, 0), Ahead(2), Work.Carves, [Off(2, .92f, .75f), On(-9.5f, -16.5f), On(-9.2f, -25), On(-13.6f, -33.4f)], 1, .06f),
-        ["kume"] = (On(4.4f, -7.2f), Vector3.Normalize(new Vector3(1, 0, .22f)), Work.Sweeps, [On(-1.0f, -11.5f), On(-6.8f, -21), On(-10.6f, -33.8f)], 2, .10f)
+        ["kume"] = (On(4.4f, -7.2f), Vector3.Normalize(new Vector3(1, 0, .22f)), Work.Sweeps, [EarlyDoor.Before, On(17.0f, -9.6f), On(6.0f, -11.8f), On(-1.0f, -11.5f), On(-6.8f, -21), On(-10.6f, -33.8f)], 2, -1.45f)
     };
     private static Vector3 Ahead(int house) { var (s, c) = MathF.SinCos(Village[house].At.Turn); return new(s, 0, c); }
 
@@ -129,8 +131,13 @@ internal static class Tokowa
         }
         // The bench has its back to the village. Whoever sits there looks up the road.
         var end = Yard.Sits(seat, out var north); Span<Vector3> path = stackalloc Vector3[way.Length + 3]; path[0] = place; way.CopyTo(path[1..]); path[^2] = Yard.On(0, 0) + (Yard.BenchAt.Translation - Yard.On(0, 0)) - north * .95f + new Vector3(north.Z, 0, -north.X) * (-1.45f + seat * 1.05f); path[^1] = end;
-        float all = 0; for (int i = 1; i < path.Length; i++) all += Exact.Far(path[i], path[i - 1]); float lasts = all / Pace / Seconds, leave = Dusk + after, home = Dawn + after, gone = hour >= leave ? (hour - leave) / lasts : hour < home ? 1 : 1 - (hour - home) / lasts; if (gone <= 0) return new(place, ahead, does != Work.Sweeps, does, 0); if (gone >= 1) return new(end, north, true, Work.None, 0);
-        float go = gone * all; int k = 1; while (k < path.Length - 1 && go > Exact.Far(path[k], path[k - 1])) { go -= Exact.Far(path[k], path[k - 1]); k++; } float leg = Exact.Far(path[k], path[k - 1]), t = Math.Clamp(go / leg, 0, 1); var at = Vector3.Lerp(path[k - 1], path[k], t); var on = Vector3.Normalize((path[k] - path[k - 1]) with { Y = 0 }); if (hour < home + lasts) on = -on;
+        float all = 0; for (int i = 1; i < path.Length; i++) all += Exact.Far(path[i], path[i - 1]); float stands = id == "kume" ? Pace * EarlyDoor.Stays : 0; all += stands; float lasts = all / Pace / Seconds, leave = Dusk + after, home = Dawn + after, gone = hour >= leave ? (hour - leave) / lasts : hour < home ? 1 : 1 - (hour - home) / lasts; if (gone <= 0) return new(place, ahead, does != Work.Sweeps, does, 0); if (gone >= 1) return new(end, north, true, Work.None, 0);
+        float go = gone * all; if (stands > 0)
+        {
+            // At her door she stops, with the face to the wood.
+            float door = Exact.Far(path[1], path[0]); if (go > door + stands) go -= stands; else if (go > door) return new(Ground.On(path[1]), -EarlyDoor.Out, false, Work.None, 0, (go - door) / Pace);
+        }
+        int k = 1; while (k < path.Length - 1 && go > Exact.Far(path[k], path[k - 1])) { go -= Exact.Far(path[k], path[k - 1]); k++; } float leg = Exact.Far(path[k], path[k - 1]), t = Math.Clamp(go / leg, 0, 1); var at = Vector3.Lerp(path[k - 1], path[k], t); var on = Vector3.Normalize((path[k] - path[k - 1]) with { Y = 0 }); if (hour < home + lasts) on = -on;
         // Up and down one step at the edge of the boards.
         float floor = Ground.Height(at.X, at.Z), high = k == 1 ? path[0].Y - floor : k == path.Length - 1 ? end.Y - floor : 0, edge = k == 1 ? 1 - Math.Clamp((t * leg - .75f) / .35f, 0, 1) : k == path.Length - 1 ? Math.Clamp((t * leg - .35f) / .35f, 0, 1) : 0; at.Y = floor + Max(0, high) * edge; return new(at, on, false, Work.None, Pace);
     }
@@ -144,7 +151,8 @@ internal static class Tokowa
         var bells = Startled(w); foreach (string id in Here(w))
         {
             if (id == "sen") continue; var s = Where(w, id); var (says, since) = Neighbours.Says(w, id); float near = Vector3.Distance(canvas.Eye, s.Feet); Vector3? look = says != null ? canvas.Eye : bells ?? (s.Does is Work.None or Work.Leans ? s.Speed > 0 ? null : near < 5 ? canvas.Eye : s.Feet + s.Ahead * 9 + new Vector3(1.6f * Sin(canvas.Time * .21f + id.Length), 1.0f, 0) : null);
-            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0));
+            float? beat = s.Does == Work.Sweeps ? (w.Tick + canvas.Blend) / 60f * .42f : null; Folk.People.Draw(canvas, new(id, s.Feet, s.Ahead, look, s.Sits, says, since, Does: s.Does, Beat: beat, Speed: s.Speed, Years: 1, Bow: s.Speed > 0 ? .10f : 0, Stance: s.Shuts >= 0 ? EarlyDoor.Pushes(hourly(s.Shuts)) : null, Idles: s.Shuts < 0));
+            float hourly(float since) => w.Hour < 12 ? EarlyDoor.Stays - since : since;
         }
     }
 
@@ -153,7 +161,7 @@ internal static class Tokowa
     /// <summary>What takes long to make here, one piece after the other.</summary>
     internal static IEnumerable<Action> Parts()
     {
-        yield return () => _ = Village; yield return () => Row.Value.Ahead(); foreach (var h in Village) foreach (var part in h.Parts()) yield return part; yield return () => _ = Yard_.Value;
+        yield return () => _ = Village; yield return () => Row.Value.Ahead(); foreach (var h in Village) foreach (var part in h.Parts()) yield return part; yield return () => _ = Yard_.Value; foreach (var part in EarlyDoor.Parts()) yield return part;
         foreach (var thing in (House[])[.. Yard.Wood, Yard.Shrine, Yard.Bowls, Yard.Boards, Yard.Wash, Yard.Stub, .. Cords.Pieces, .. Glass.Pieces, Lamp, Out]) yield return () => { while (thing.Ahead()) { } }; foreach (var part in Folk.People.Ahead(Bodies)) yield return part;
     }
     private const float Far = 420; private static IEnumerator<Action>? _parts; private static Task? _coming; private static bool _asked, _ready; private static int _pictures;
@@ -182,7 +190,7 @@ internal static class Tokowa
         Yard.Bowls.Draw(canvas, Yard.BowlsAt); Yard.Boards.Draw(canvas, Yard.BenchAt); if (!killed) Yard.Wash.Draw(canvas, Yard.WashAt(t), moves: true); Cords.Draw(canvas); if (far < 90) Yard.Baskets(canvas);
         // Beside every door a mirror that shows its back.
         for (int i = 0; i < Village.Length; i++) { var h = Village[i]; int bay = Array.IndexOf(h.House.Front, Door); var nail = h.House.Face(bay, 1.62f); var at = h.At.On(nail.X, nail.Y, nail.Z + .004f); if (Vector3.Distance(canvas.Eye, at) < 26) Glass.Charm.Draw(canvas, Matrix4x4.CreateRotationY(h.At.Turn) * Matrix4x4.CreateTranslation(at), RenderPass.Color, copy: i); }
-        Lights(canvas, lit, glow); People_(canvas, w); if (far < 90) Glass.Draw(canvas, w, lit, glow);
+        Lights(canvas, lit, glow); People_(canvas, w); EarlyDoor.Draw(canvas, Opened(w)); if (far < 90) Glass.Draw(canvas, w, lit, glow);
     }
 
     private static void Lights(Canvas canvas, bool lit, float glow)
