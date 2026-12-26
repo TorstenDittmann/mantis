@@ -233,10 +233,9 @@ internal static class LongWind
         if (far > 130) return;
         // The wind turns slowly, and all that hangs or lies loose turns with it.
         float dt = _time < 0 || t < _time ? 0 : Math.Min(t - _time, .1f); _time = t; var to = Quarters[Most(w)]; if (dt == 0) (_blows, _strength) = (to, Strength(w)); _blows = Vector3.Lerp(_blows, to, 1 - Exp(-dt * 1.4f)); _strength = float.Lerp(_strength, Strength(w), 1 - Exp(-dt * 1.8f)); _drift += _blows * (_strength * .42f * dt); if (Hushed(w) && w.Tick - Number(w, "wind.hush") < 12) _jolt = 1; _jolt *= Exp(-dt * .9f);
-        bool above = Above(w); if (above) Watches(canvas, w, dt); else Array.Clear(_lifted);
         if (far < 60)
         {
-            var fans = new Instance[9]; for (int i = 0; i < 9; i++) { var q = Quarters[Fan(w, i)]; float want = Atan2(q.X, q.Z), gust = _strength * (.05f * Sin(t * 1.3f + i * .7f) + .03f * Sin(t * 3.7f + i * 1.9f)), off = IEEERemainder(want - _turned[i], Tau); _turned[i] = dt == 0 ? want : _turned[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.PegAt(i); fans[i] = new(Matrix4x4.CreateRotationX(.05f * _strength * Sin(t * 2.3f + i)) * Moved(p.X, p.Y + .012f, p.Z, _turned[i] + gust + Number(w, "wind.loud") * .13f * (i % 2 == 0 ? 1 : -.7f) + _jolt * .5f * Sin(t * 9 + i * 2)) * place, Vector4.One); } if (!above) LongYard.Fan.Many(canvas, fans, "row");
+            var fans = new Instance[9]; for (int i = 0; i < 9; i++) { var q = Quarters[Fan(w, i)]; float want = Atan2(q.X, q.Z), gust = _strength * (.05f * Sin(t * 1.3f + i * .7f) + .03f * Sin(t * 3.7f + i * 1.9f)), off = IEEERemainder(want - _turned[i], Tau); _turned[i] = dt == 0 ? want : _turned[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.PegAt(i); fans[i] = new(Matrix4x4.CreateRotationX(.05f * _strength * Sin(t * 2.3f + i)) * Moved(p.X, p.Y + .012f, p.Z, _turned[i] + gust + Number(w, "wind.loud") * .13f * (i % 2 == 0 ? 1 : -.7f) + _jolt * .5f * Sin(t * 9 + i * 2)) * place, Vector4.One); } LongYard.Fan.Many(canvas, fans, "row");
             var bowl = LongYard.BowlAt(9); LongYard.Tenth.Draw(canvas, (w.Fact("wind.bowl") == "" ? Matrix4x4.CreateRotationX(PI) * Matrix4x4.CreateTranslation(0, .058f, 0) : Matrix4x4.Identity) * Matrix4x4.CreateTranslation(bowl) * Kitchen.Place, RenderPass.Color);
         }
         for (int i = 0; i < 3; i++) { var q = Quarters[Tall(w, i)]; float want = Atan2(q.X, q.Z), off = IEEERemainder(want - _tall[i], Tau); _tall[i] = dt == 0 ? want : _tall[i] + off * (1 - Exp(-dt * 5)); var p = LongYard.Tall[i]; LongYard.Great.Draw(canvas, Moved(p.X, LongYard.TallY, p.Z, _tall[i] + _strength * .04f * Sin(t * 1.1f + i) + _jolt * .4f * Sin(t * 7 + i * 2)) * place, moves: true, copy: i); }
@@ -268,39 +267,11 @@ internal static class LongWind
             if (Of(hour) == Hours.Meal) { var o = canvas.Eye - Kitchen.At; var (sn, cs) = SinCos(Kitchen.Turn); float x = o.X * cs - o.Z * sn, z = o.X * sn + o.Z * cs, off = Vector2.Distance(new(x, z), new(Math.Clamp(x, -2, LongYard.KX), LongYard.KZ + .8f)); Yokai.LampPicture.Broad = off < 8 ? .035f * Pow(Math.Clamp(off / 4.2f, .05f, 1), 1.6f) : 0; Yokai.LampPicture.Shy = .62f * (1 - Smooth(.8f, 3.2f, off)); } }
         if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Backstage.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
         bool hush = Hushed(w); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
-        if (above) return; for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 9; i++)
         {
             if (Body(i) is not { } body || Who(w, i) is not { } one) continue; var feet = Home.On(one.Feet.X, one.Feet.Y, one.Feet.Z); if (!canvas.Sees(feet, 2, 75)) continue; bool talks = Vector3.Distance(canvas.Eye, feet) < 3.2f && !hush; var work = hush && i != Cook && !one.Sits ? Work.Hush : one.Work; bool edge = one.Work == Work.Edge;
             People.Draw(canvas, new(body, feet, Way(one.Ahead), hush || Lesson(w) && !one.Walks ? roof : talks ? canvas.Eye : null, one.Sits && !edge, i < Words.Length && (w.Voice == Words[i].Text || w.Voice == Words[i].Again) ? w.Voice : null, Bow: n is { Since: > 0 } && one.Sits && !edge ? .5f : 0, Does: work, Beat: work == Work.Broom ? hush ? 0 : (Clock(w) + canvas.Turns) / 60f * .30f + i * .37f : null));
         }
-    }
-    // ---------------------------------------------------------------- while somebody fights on the ridge
-
-    /// <summary>All nine stand on their mats then and look up. The rack is empty: each has taken a fan and holds it before the chest, toward the hall.</summary>
-    private static bool Above(ProjectGame w) => w.Fact("wind.fight") == "ridge";
-    // Who turns the fan first: the youngest, the one with the broom, the cook.
-    private static readonly int[] Turns = [Boy, Broom, Cook]; private static readonly float[] _lifted = new float[9]; private static float _went;
-    private static readonly House Beside = new("long-mat-light", (m, _, _) =>
-    {
-        const float r = .095f, low = .07f, high = .40f; m.Box(Looks.Smoked, new(.25f, .022f, .25f), new Vector3(0, .02f, 0), null, .003f); foreach (int a in (int[])[-1, 1]) foreach (int b in (int[])[-1, 1]) m.Timber(Looks.Smoked, new(a * r, .02f, b * r), new(a * r, high + .04f, b * r), .014f, .014f, null, null, .001f);
-        foreach (int q in (int[])[0, 1, 2, 3]) { var (sn, cs) = SinCos(q * PI / 2); var out_ = new Vector3(sn, 0, cs); var side = new Vector3(cs, 0, -sn); m.Flat(Looks.Lit, out_ * r - side * r + new Vector3(0, low, 0), side * r * 2, new(0, high - low, 0), out_); foreach (float y in (float[])[low, (low + high) / 2, high]) m.Timber(Looks.Smoked, out_ * (r + .002f) - side * r + new Vector3(0, y, 0), out_ * (r + .002f) + side * r + new Vector3(0, y, 0), .010f, .008f, null, null, .001f); }
-    }, 1);
-    private static void Watches(Canvas canvas, ProjectGame w, float dt)
-    {
-        int turned = Math.Clamp(Number(w, "wind.helps"), 0, Turns.Length); float t = canvas.Time; var blows = Blows(w); float want = Atan2(blows.X, blows.Z); _went = dt == 0 ? want : _went + IEEERemainder(want - _went, Tau) * (1 - Exp(-dt * 5)); var held = new Instance[9]; var ridge = Home.On(0, LongHall.Ridge + 1, LongHall.M);
-        for (int i = 0; i < 9; i++)
-        {
-            int k = Array.IndexOf(Turns, i); float goal = k >= 0 && k < turned ? 1 : 0; _lifted[i] = dt == 0 ? goal : Math.Clamp(_lifted[i] + MathF.Sign(goal - _lifted[i]) * dt * .8f, 0, 1); float up = _lifted[i] * _lifted[i] * (3 - 2 * _lifted[i]);
-            var feet = Mat(i); var ahead = Vector3.Normalize((ridge - feet) with { Y = 0 }); float breath = .012f * Sin(t * 1.1f + i * 1.9f), hall = Atan2(ahead.X, ahead.Z), high = float.Lerp(1.12f, 1.80f, up) * (i == Boy ? .86f : 1);
-            // Before the chest it stands upright and shows its paper, over the head it lies in the wind like a flag.
-            var hands = feet + ahead * float.Lerp(.30f, .20f, up) + new Vector3(0, high + breath, 0); float turn = hall + IEEERemainder(_went - hall, Tau) * up, lean = float.Lerp(-1.05f, -.38f, up) + .03f * Sin(t * 2.1f + i) + up * .05f * Sin(t * 7.3f + i * 2);
-            held[i] = new(Matrix4x4.CreateScale(1.35f) * Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(hands + new Vector3(0, .03f - .13f * up, 0)), Vector4.One);
-            if (Body(i) is { } body && canvas.Sees(feet, 2.4f, 75)) People.Draw(canvas, new(body, feet, ahead, ridge, Takes: hands, Took: 1));
-        }
-        LongYard.Fan.Many(canvas, held, "held"); if (w.Hour is > 6 and < 17.2f) return;
-        // Beside each mat stands a paper light, so that one sees from up there who it is that turns.
-        var beside = new Instance[9]; float glow = Homestead.Glow(canvas); for (int i = 0; i < 9; i++) { var feet = Mat(i); beside[i] = new(Matrix4x4.CreateTranslation(feet + Home.On(.62f, 0, .10f) - Home.On(0, 0, 0)), Vector4.One); }
-        Beside.Many(canvas, beside, "mats", RenderPass.Color); for (int i = 0; i < 9; i += 2) { var at = Mat(i) + Home.On(.62f, .45f, .35f) - Home.On(0, 0, 0); canvas.Lights.Add(LocalLight.Point(at, new Vector3(1, .56f, .24f) * .75f * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 7 + i)), 7.5f, false) with { Scatter = .25f, Falloff = 1.5f }); }
     }
     /// <summary>What stands at the edge of the yard is seen from its own middle.</summary>
     private static Matrix4x4 At(Matrix4x4 place, float z) => Matrix4x4.CreateTranslation(0, 0, z) * place;
