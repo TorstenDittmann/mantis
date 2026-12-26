@@ -64,7 +64,10 @@ internal sealed class Land
     private static Vector4 Tint(Vector3 p, Vector3 n)
     {
         float road = Math.Clamp((Ahead.Off(p.X, p.Z) - .3f) / 1.6f, 0, 1), speck = SeededNoise.Value(new Vector2(p.X * .8f, p.Z * .8f), 9);
-        var c = Coast.Bay.Grown(p, n, Of(Grass, p), Of(Summer, p).X);
+        var c = Coast.Bay.Grown(p, n, Of(Grass, p), Of(Summer, p).X); float rains = Of(Summer, p).X;
+        // Whole hillsides differ: heath here, sedge there. High up the wind dries it, and near the water it stays dark and green.
+        float hill = SeededNoise.Value(new Vector2(p.X / 130, p.Z / 130), 217), high = Math.Clamp((p.Y - Isle.Sea - 22) / 45, 0, 1), damp = Math.Clamp((14 - p.Y + Isle.Sea) / 9, 0, 1); var straw = new Vector3(1.35f, 1.12f, .72f) * (.35f * c.X + .55f * c.Y + .10f * c.Z);
+        if (c.Z < .2f) { c = Vector3.Lerp(c, straw, Math.Clamp(.60f * (hill - .42f) + .35f * high, 0, .5f) * (1 - .55f * rains)); c = Vector3.Lerp(c, c * new Vector3(.66f, .84f, .80f), damp * (1.1f - hill)); }
         // The rock of the dark mountain once ran like honey, and is as black as a burnt pot.
         float burnt = Math.Clamp((430 - Far(p, Isle.Middle)) / 110, 0, 1); c = Vector3.Lerp(new Vector3(.16f, .16f, .165f) * (Coast.Bay.Off(p.X, p.Z) < 120 ? .5f : 1 - .56f * burnt), c, Math.Clamp((n.Y - .62f) / .16f, 0, 1));
         // The shore: no line, but tongues of gravel and moss that reach to the water, and black wet stones below them.
