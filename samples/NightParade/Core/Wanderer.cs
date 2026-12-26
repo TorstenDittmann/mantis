@@ -34,7 +34,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
     private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor, _goal; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
-    private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _flees; private long _fleesAt; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private string _board = ""; private int _asks_; private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _flees; private long _fleesAt; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
     public PlayerCommand Think()
@@ -207,14 +207,21 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
                 { _again[hunt.Where.Id] = (g.Times + 1, game.Tick); Done.Remove(hunt.Where.Id); _given.Remove(hunt.Where.Id); foreach (var id in _used.Keys.ToArray()) if (!Tells(id)) _used.Remove(id); }
             string? next = Wants.Where(k => !_given.Contains(k)).OrderBy(Pull).FirstOrDefault(); _road = -1; void Fresh(string place, string hands) { Done.Remove(place); _given.Remove(place); _stayed.Remove(place); if (_place == place) _stays = 0; foreach (var id in _used.Keys.ToArray()) if (id.StartsWith(hands)) { _used.Remove(id); _given.Remove(id); } next = place; }
             // Somebody has said that there is light in the old hut, and in the evening one goes to see.
-            if (Tale.Eve.Called(game) && game.Facts.Keys.Any(k => k is "eve.jinbei" or "eve.suma" or "eve.kichi") && game.Hour is > 17.5f or < 1 && game.Tick - _eve > 9000 * 8) { _eve = game.Tick; Knows.TryAdd("hermit", "told: there is light in the old hut"); Fresh("hermit", "hermit."); }
+            if ((Tale.Eve.Cut(game) && game.Fact("parade.end") == "" || Tale.Eve.Called(game)) && (Tale.Eve.Cut(game) || game.Fact("letter") == "has" || game.Facts.Keys.Any(k => k is "eve.jinbei" or "eve.suma" or "eve.kichi")) && game.Hour is > 17.5f or < 1 && game.Tick - _eve > 9000 * 8) { _eve = game.Tick; Knows.TryAdd("hermit", "told: there is light in the old hut"); Fresh("hermit", "hermit."); }
             // Ten mats in the yard of the monks, and one that nobody has knelt on. By lamplight somebody sits down there.
             else if (game.Fact("wind.mat") != "" && game.Fact("wind.lesson") == "" && game.Hour is > 17.2f and < 22.5f && game.Tick - _mat > 9000 * 20) { _mat = game.Tick; Fresh("monastery", "wind."); }
             // Two doors where somebody asks for the same word. Whoever has stood before one of them and has it thinks of the other.
             else if (game.Fact("orchard.asked") != "" && game.Fact("hunt.sarugami") == "" && game.Hour is > 18.5f and < 23 && game.Tick - _night > 9000 * 20) { _night = game.Tick; Knows.TryAdd("orchard", "told: one night, for fruit"); _kneels = 0; _shrine = []; Fresh("orchard", "sarugami."); }
             else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; _hearts = 0; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
+            // A paper of the headman hangs on the board, and somebody on the road has said so.
+            else if (game.Fact("told.board") is { Length: > 0 } board && board != _board) { _board = board; if (Tale.Town.Papers.Any(p => p.Id == board && p.Hangs(game))) Fresh("momiji", "board."); }
             // Who knows of nothing goes home and asks what is new, as long as that was not today.
-            else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); }
+            else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); Fresh("momiji", "board."); }
+            // Whoever has taken a paper goes where it says, a few times at most.
+            if (_asks_ < 12 && Hunt.All.FirstOrDefault(x => game.Fact(x.Id) == "asked" && game.Fact("hunt." + x.Id) == "") is { } asked && Far(asked.Where.At, h.Feet) > 4)
+            {
+                _asks_++; Wish = ""; _path = [.. Way(h.Feet, asked.Where.At), asked.Where.At]; _at = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick); return default;
+            }
             if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
             else
             {
