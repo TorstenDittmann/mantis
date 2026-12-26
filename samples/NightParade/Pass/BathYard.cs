@@ -41,19 +41,30 @@ internal static class BathYard
     private static readonly Vector2[] Side = [new(-7.7f, -14.4f), new(-5.4f, -16.2f), new(-2.6f, -17.0f), new(-.6f, -17.3f)], Bathers = [new(-7.2f, -12), new(-8.6f, -11.3f), new(-9.7f, -10.9f)], Village = [new(-1.9f, -.6f), new(2.5f, -2.6f), new(8, -4.4f), new(15, -8.6f), new(22, -12.4f), new(30, -15.0f), new(38, -17.4f)], First = [new(16.3f, -9.6f), new(16.9f, -13.4f), new(17, -17.6f)], Second = [new(26.6f, -13.9f), new(27.2f, -18.4f), new(28.6f, -24)], Hang = [new(-6.2f, -9.2f), new(-4.4f, -9.0f), new(-2.4f, -9.6f)];
     /// <summary>The trodden street from the last house to the gate of the yard, for whoever walks on it.</summary>
     internal static IEnumerable<Vector3> Lane => Village.Reverse().Select(p => On(p.X, p.Y));
+    /// <summary>From the street to the doors that look at it. Whoever lives there has trodden it every morning.</summary>
+    private static readonly Lazy<Vector2[][]> Doors = new(() => [.. Pass.Street.Facing.Select(h => new Vector2[] { h, Nearest(h) })]); // Later, because the street asks this class for its wood.
+    private static Vector2 Nearest(Vector2 p) { var best = Village[0]; for (int i = 0; i + 1 < Village.Length; i++) for (int k = 0; k <= 20; k++) { var q = Vector2.Lerp(Village[i], Village[i + 1], k / 20f); if (Vector2.DistanceSquared(q, p) < Vector2.DistanceSquared(best, p)) best = q; } return best; }
+    private static float ToDoor(float x, float z) { float best = 99; foreach (var d in Doors.Value) best = Min(best, Off(d, x, z)); return best; }
     private static float Off(Vector2[] line, float x, float z) { float best = 99; for (int i = 0; i + 1 < line.Length; i++) best = Min(best, Ground.SegmentFar(new(x, 0, z), new(line[i].X, 0, line[i].Y), new(line[i + 1].X, 0, line[i + 1].Y))); return best; }
 
     /// <summary>What lies at a point: how deep the snow is, how far it has melted and how much it is trodden.</summary>
     private static (float High, float Melt, float Trod) Lies(float x, float z)
     {
-        float wave = Maker.Wave(x * .9f, z * .9f, 971), small = Maker.Wave(x * 2.7f, z * 2.7f, 972), pool = FromPool(x, z), stream = Off(Channel, x, z), way = Off(Way, x, z), side = Min(Off(Side, x, z), Min(Off(Bathers, x, z), Min(Off(Hang, x, z), x < -3 ? 99 : Min(Off(Village, x, z) - .35f + .12f * wave, Min(Off(First, x, z), Off(Second, x, z)))))), stove = Vector2.Distance(new(x, z), Stove + new Vector2(0, 1.2f));
+        float wave = Maker.Wave(x * .9f, z * .9f, 971), small = Maker.Wave(x * 2.7f, z * 2.7f, 972), pool = FromPool(x, z), stream = Off(Channel, x, z), way = Off(Way, x, z), side = Min(Off(Side, x, z), Min(Off(Bathers, x, z), Min(Off(Hang, x, z), x < -3 ? 99 : Min(Off(Village, x, z) - .35f + .12f * wave, Min(Off(First, x, z), Min(Off(Second, x, z), ToDoor(x, z))))))), stove = Vector2.Distance(new(x, z), Stove + new Vector2(0, 1.2f));
         float melt = Max(1 - Smooth(.75f, 1.75f, pool + .30f * wave), Max(1 - Smooth(.42f, .95f, stream + .16f * wave), Max(1 - Smooth(.50f, 1.25f, way + .18f * small), 1 - Smooth(1.0f, 2.1f, stove + .3f * wave))));
         float trod = Max(1 - Smooth(.65f, 1.15f, way + .15f * small), 1 - Smooth(.40f, .75f, side + .14f * small));
         // What has been shovelled lies in a bank along the way.
         float bank = .17f * Exp(-Pow((way - 1.75f) / .46f, 2)) * (.6f + .5f * small) + .12f * Exp(-Pow((pool - 2.1f) / .4f, 2)) * (.7f + .5f * small);
         float high = .27f + .07f * wave + .025f * small + bank; high *= 1 - .74f * trod; high *= 1 - melt; high = Min(Max(high, 0), .34f + .1f * high);
         // Along the street it has been shovelled to both sides, except where a path leaves it.
-        if (x > 3) { float road = Off(Village, x, z), out_ = Min(Off(First, x, z), Off(Second, x, z)); high += .34f * Exp(-Pow((road - 1.75f - .25f * small) / .52f, 2)) * (.75f + .4f * wave) * Smooth(.7f, 1.5f, out_) * Smooth(3, 6, x) * (1 - melt) * Smooth(1.0f, 1.7f, stream); }
+        if (x > 3)
+        {
+            // Heap beside heap, as a shovel throws them: steep to the street, long behind, and no two alike.
+            float road = Off(Village, x, z), out_ = Min(Min(Off(First, x, z), Off(Second, x, z)), ToDoor(x, z)), open = Smooth(.7f, 1.6f, out_ + .15f * small), from = road - 1.95f - .22f * wave, heaps = .45f + .55f * Pow(Abs(Sin(x * 1.05f + z * .35f + 1.2f * wave)), .7f);
+            high += .66f * Exp(-Pow(from / (from < 0 ? .34f : .95f), 2)) * heaps * open * Smooth(3, 6, x) * (1 - melt) * Smooth(1.0f, 1.8f, stream);
+            // What slid from the roofs lies before the walls in one long back.
+            float wall = Pass.Street.FromHouses(x, z); high += .52f * Exp(-Pow((wall - 1.75f - .25f * wave) / .55f, 2)) * (.7f + .45f * small) * open * (1 - melt) * Smooth(1.6f, 2.6f, road) * Smooth(1.0f, 1.8f, stream);
+        }
         // Below the eaves lies little of it, and the drops have made it hard.
         if (x > 8) high *= .24f + .76f * Smooth(.55f, 1.8f, Pass.Street.FromHouses(x, z) + .25f * wave);
         // The wind heaps it up at the feet of the rail and of the lantern.
