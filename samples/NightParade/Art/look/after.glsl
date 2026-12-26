@@ -21,6 +21,10 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 q = abs(shape); vec2 p, dx, dy;
     if (q.y > max(q.x, q.z) * 1.1) { p = i.position.xz; dx = px.xz; dy = py.xz; } else if (q.x > q.z) { p = i.position.yz; dx = px.yz; dy = py.yz; } else { p = i.position.yx; dx = px.yx; dy = py.yx; }
 #endif
+#ifdef STROKE_ALONG
+    // Where alpha says that the thing has a grain, the strokes run along it. The coordinates go round the thing and along it, and STROKE_ALONG says how many metres one of them is: along, round.
+    if (i.color.a > .5) { p = i.uv.yx * STROKE_ALONG; dx = ux.yx * STROKE_ALONG; dy = uy.yx * STROKE_ALONG; }
+#endif
     // A stroke is about as wide on the picture wherever it lies: the brush doubles with the distance, stroke by stroke.
     float wide = max(away * .0125, .004) * HAND.x, step_ = log2(wide), whole = floor(step_), part = step_ - whole; vec2 size = exp2(whole) * vec2(HAND.y, 1.);
 #ifdef STROKE_SMALL
