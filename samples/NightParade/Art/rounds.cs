@@ -697,6 +697,16 @@ if (args is ["ask", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The three are as they should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["sold"])
+{
+    // rounds.cs -- sold: one of the three by day at the salt pans. He speaks once, or he gets up and goes to the other pan.
+    int bad = 0; foreach (string how in new[] { "sold@15", "sold-dead@15", "sold@21" })
+    {
+        var w = new ProjectGame { Staged = "longroads:" + how }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var moku = MantisProject.Blade.Nights.Of(w).Moku; int offers = 0, walked = 0; string said = "", at = ""; for (int i = 0; i < 1500; i++) { w.StepCommand(new()); var h = moku.Handles().FirstOrDefault(); if (i == 60) { at = $"{moku.Here} {moku.Feet} hour {w.Hour:F1} you {w.Hunter.Feet} tick {w.Tick} three {w.Fact("road.three")}"; } if (i is 60 or 900 && h != null) { offers++; h.Use(w); if (w.VoiceTicks > 0) said = w.Voice; } if (moku.Goes) walked++; }
+        bool fine = how switch { "sold@15" => offers == 1 && walked == 0 && said.Contains("sold"), "sold-dead@15" => offers >= 1 && walked > 200 && !said.Contains("sold"), _ => offers == 0 && !moku.Here }; if (!fine) bad++; Console.WriteLine($"{(fine ? "" : "WRONG ")}{how} offers {offers} walked {walked} said {said} | {at}");
+    }
+    return bad;
+}
 if (args is ["tri"]) { Console.WriteLine(string.Join(" ", MantisProject.Blade.RankShape.Triangles) + " | " + MantisProject.Blade.RankShape.Pieces); return 0; }
 if (args is ["marsh", ..])
 {

@@ -130,9 +130,9 @@ internal sealed class Nights
     public static Nights Of(ProjectGame w) => Games.GetValue(w, g => new(g));
     internal static void Forget(ProjectGame w) => Games.Remove(w);
 
-    private readonly ProjectGame _w; public readonly Straggler Lost; public readonly Wheel Wheel; public readonly Askers Three; private bool _dark; private long _tick = -1; private int _road;
+    private readonly ProjectGame _w; public readonly Straggler Lost; public readonly Wheel Wheel; public readonly Askers Three; public readonly Sold Moku; private bool _dark; private long _tick = -1; private int _road;
     private readonly RankShape _shape = new(); private readonly Instance[] _lights = new Instance[Lights]; private const int Lights = 14 + 18;
-    private Nights(ProjectGame w) { _w = w; Lost = new(w); Wheel = new(w); Three = new(w); _dark = Air.Dark(w); Wakes(); }
+    private Nights(ProjectGame w) { _w = w; Lost = new(w); Wheel = new(w); Three = new(w); Moku = new(w); _dark = Air.Dark(w); Wakes(); }
 
     /// <summary>How it was when somebody saved the game.</summary>
     private void Wakes()
@@ -150,7 +150,7 @@ internal sealed class Nights
         if (_w.Tick < _tick || _w.Tick > _tick + 30 || Lost.Mood != Alone.Away && Lost.Mood != Alone.Home && !_w.Foes.Contains(Lost)) Wakes(); _tick = _w.Tick; var h = _w.Hunter; bool dark = Air.Dark(_w);
         if (!dark && _w.Fact("road.wheel") == "up" && _w.Fact("road.shoes") == "") _w.Facts["road.shoes"] = "gone";
         if (dark && !_dark) { _w.Facts["road.night"] = $"{Night + 1}"; } _dark = dark;
-        if (Three.Mood != Asks.Away && !_w.Foes.Contains(Three.Men[0])) Three.Leave(); Three.Tick(); if (Wheel.Mood == Rolls.Away && Three.Mood == Asks.Away && Lost.Mood is Alone.Away or Alone.Posted or Alone.Home && dark && _w.Tick % 20 == 0) { if (!Asked(h)) Rolls_(h); } else if (Wheel.Mood != Rolls.Away && !_w.Foes.Contains(Wheel)) Wheel.Leave();
+        if (Three.Mood != Asks.Away && !_w.Foes.Contains(Three.Men[0])) Three.Leave(); Three.Tick(); Moku.Tick(); if (Wheel.Mood == Rolls.Away && Three.Mood == Asks.Away && Lost.Mood is Alone.Away or Alone.Posted or Alone.Home && dark && _w.Tick % 20 == 0) { if (!Asked(h)) Rolls_(h); } else if (Wheel.Mood != Rolls.Away && !_w.Foes.Contains(Wheel)) Wheel.Leave();
         // The dog trusts neither of the two. It keeps away and growls, and the one that walks along it gets used to.
         (Vector3 At, float Keep)? shuns = Lost.Mood is Alone.Drills or Alone.Listens && Far(Lost.Feet, h.Feet) < 12 ? (Lost.Feet, 5.0f) : Wheel.Mood is not (Rolls.Away or Rolls.Out) && Far(Wheel.Feet, h.Feet) < 12 ? (Wheel.Feet, 3.2f) : Three.Mood is Asks.Asks or Asks.Ready ? (Three.Men[2].Feet, 2.4f) /* it looks where you do not */ : null; if (shuns != null || _shuns) _w.Dog.Shuns = shuns; _shuns = shuns != null;
         string fact = _w.Fact("road.lost");
@@ -201,7 +201,7 @@ internal sealed class Nights
         for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
     }
 
-    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); } }
+    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); n.Moku.Draw(canvas); } }
     private void Show(Canvas canvas)
     {
         var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);

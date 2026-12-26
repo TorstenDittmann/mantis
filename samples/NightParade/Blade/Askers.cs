@@ -10,10 +10,10 @@ internal enum Bears_ { Stands, Guards, Strikes, Reels, Kneels, Falls }
 /// <summary>How a man stands at a moment. Steel is in his own numbers: X to his right, Y from the ground, Z ahead, for somebody a metre and a half tall.</summary>
 /// <param name="Bow">How far the back leans forward, in radians.</param><param name="Low">How far the knees are down, 1 is on the ground.</param><param name="Fall">0 stands, 1 lies on the back.</param>
 /// <param name="Hands">Where the hands are when they hold no steel: 0 at the sides, 1 at what he carries.</param>
-internal readonly record struct ManPose(Vector3 Feet, Vector3 Ahead, Carry Steel, float Bow, float Twist, float Low, float Fall, float Hands)
+internal readonly record struct ManPose(Vector3 Feet, Vector3 Ahead, Carry Steel, float Bow, float Twist, float Low, float Fall, float Hands, float Tall)
 {
-    public static ManPose Between(in ManPose a, in ManPose b, float t) { var w = Vector3.Lerp(a.Ahead, b.Ahead, t); return new(Vector3.Lerp(a.Feet, b.Feet, t), w.LengthSquared() > 1e-4f ? Vector3.Normalize(w) : b.Ahead, Carry.Between(a.Steel, b.Steel, t), float.Lerp(a.Bow, b.Bow, t), float.Lerp(a.Twist, b.Twist, t), float.Lerp(a.Low, b.Low, t), float.Lerp(a.Fall, b.Fall, t), float.Lerp(a.Hands, b.Hands, t)); }
-    public Vector3 World(Vector3 own) => Feet + Scale(Right(Ahead), own.X * Asker.Tall) + new Vector3(0, own.Y * Asker.Tall, 0) + Scale(Ahead, own.Z * Asker.Tall);
+    public static ManPose Between(in ManPose a, in ManPose b, float t) { var w = Vector3.Lerp(a.Ahead, b.Ahead, t); return new(Vector3.Lerp(a.Feet, b.Feet, t), w.LengthSquared() > 1e-4f ? Vector3.Normalize(w) : b.Ahead, Carry.Between(a.Steel, b.Steel, t), float.Lerp(a.Bow, b.Bow, t), float.Lerp(a.Twist, b.Twist, t), float.Lerp(a.Low, b.Low, t), float.Lerp(a.Fall, b.Fall, t), float.Lerp(a.Hands, b.Hands, t), b.Tall); }
+    public Vector3 World(Vector3 own) => Feet + Scale(Right(Ahead), own.X * Tall) + new Vector3(0, own.Y * Tall, 0) + Scale(Ahead, own.Z * Tall);
 }
 
 /// <summary>One stroke of a man who had to learn it from somebody who could do it better.</summary>
@@ -22,7 +22,7 @@ internal readonly record struct Hew(int Winds, int Falls, int Rests, Carry Back,
 /// <summary>One of the three. Role 0 talks, 1 holds the lantern, and 2 has never drawn.</summary>
 internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
 {
-    public const float Tall = 1.06f, Long = .72f; public const int Skull = 0, Chest = 1, Hips = 2, Legs = 3, Lamp = 4, Steel = 5;
+    public const float Long = .72f; public float Tall => role switch { 0 => 1.12f, 1 => 1.03f, _ => 1.08f }; public const int Skull = 0, Chest = 1, Hips = 2, Legs = 3, Lamp = 4, Steel = 5;
     public static readonly Carry Middle = new(new(.03f, .88f, .34f), new(0, .42f, .90f), new(0, -.9f, .42f)), Down = new(new(.24f, .74f, .16f), new(.10f, -.55f, .82f), new(0, -.82f, -.55f)), Aside = new(new(.40f, 1.02f, .16f), new(.92f, .25f, .10f), new(.1f, -.6f, .8f)), Short_ = new(new(.20f, .92f, .26f), new(-.10f, .30f, .94f), new(0, -.94f, .30f));
     private static readonly Hew[] Hews =
     [
@@ -53,7 +53,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
 
     private void Set()
     {
-        Pose = new(Feet, Ahead, _steel, _bow, _twist, _low, _fall, _hands); float up = Tall * (1 - .42f * _low); var (s, c) = SinCos(_bow); var (fs, fc) = SinCos(_fall * 1.5708); Vector3 At(float y, float z) { float h = y * up, l = z; if (y > .85f) { float over = (y - .85f) * up; h = .85f * up + over * c; l += over * s; } return Feet + new Vector3(0, .10f + (h - .10f) * fc, 0) + Scale(Ahead, l * fc - h * fs); }
+        Pose = new(Feet, Ahead, _steel, _bow, _twist, _low, _fall, _hands, Tall); float up = Tall * (1 - .42f * _low); var (s, c) = SinCos(_bow); var (fs, fc) = SinCos(_fall * 1.5708); Vector3 At(float y, float z) { float h = y * up, l = z; if (y > .85f) { float over = (y - .85f) * up; h = .85f * up + over * c; l += over * s; } return Feet + new Vector3(0, .10f + (h - .10f) * fc, 0) + Scale(Ahead, l * fc - h * fs); }
         Body[Skull] = new(At(1.36f, .02f), At(1.44f, .03f), .115f); Body[Chest] = new(At(1.02f, 0), At(1.20f, 0), .165f); Body[Hips] = new(At(.76f, 0), At(.92f, 0), .165f); Body[Legs] = new(At(.12f, .02f), At(.62f, 0), .15f);
         Body[Lamp] = role == 1 && all.Lit ? new(Paper - new Vector3(0, .10f, 0), Paper + new Vector3(0, .10f, 0), .12f) : Body[Legs]; if (Armed) { var hilt = Pose.World(_steel.Hilt); var way = Way(_steel.Point); Body[Steel] = new(hilt + Scale(way, .10f), hilt + Scale(way, role == 1 ? .42f : Long), .02f); } else Body[Steel] = Body[Hips];
     }
