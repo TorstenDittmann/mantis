@@ -79,11 +79,6 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     {
         game.Noticed ??= []; Learn();
         if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think();
-            // The first player walks straight at things too. After a minute before a wall it strolls about for a while.
-            if (game.Running is not Tale.Upstairs || game.Fact("hunt.night") != "stair" || Foes_()) _restAt = game.Tick; else if (game.Tick - _restAt > 60 * 100)
-            {
-                if (_out.Count == 0 && game.Tick % 60 == 0) _out = Out(Homes.Loft.Foot); if (_out.Count > 0 && Far(_out[0], game.Hunter.Feet) < .35f) _out.RemoveAt(0); if (_out.Count > 0) return Walk(_out[0], false); if (Far(game.Hunter.Feet, Homes.Loft.Foot) < 1) _restAt = game.Tick;
-            }
             if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
         if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();
         if (game.Hunter.Act == Act.Down) return default;
@@ -328,9 +323,11 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         var all = new List<Vector3>(); var gate = Isle.Of("gatehouse").At; foreach (var p in way) { if (Far(p, gate) < 11.5f && p != way[^1]) continue; if (MantisProject.Pass.ShutGate.Around(from, p) is { Length: > 0 } round) { all.RemoveAll(q => Far(q, round[4 % round.Length]) < 11); all.AddRange(round); } all.Add(p); from = p; } return all;
     }
     /// <summary>The leaves of the gate are no wall for the ground, only for whoever walks against them.</summary>
-    private bool Barred(Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
+    private bool Barred(Vector3 from, Vector3 to) => Barred(game, from, to);
+    private static bool Barred(ProjectGame game, Vector3 from, Vector3 to) { if (Far(from, Isle.Of("gatehouse").At) > 4 || game.Fact("gate.end") == "open") return false; Vector2 a = MantisProject.Pass.ShutGate.In(from), b = MantisProject.Pass.ShutGate.In(to); return a.Y > 0 != b.Y > 0 && MathF.Abs(a.X) < 2.1f; }
     /// <summary>Out of a house or round a wall: the reachable spot nearest to where it wants to go, and the way there.</summary>
-    private List<Vector3> Out(Vector3 to)
+    private List<Vector3> Out(Vector3 to) => Out(game, to);
+    internal static List<Vector3> Out(ProjectGame game, Vector3 to)
     {
         const float Cell = .45f; const int Wide = 34; var from = game.Hunter.Feet; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0)); var best = (0, 0); float least = Far(from, to);
         while (queue.TryDequeue(out var at))
@@ -339,7 +336,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
                 var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;
-                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
+                for (int i = 0; i < 6; i++) { var by = Flat(goal - q); if (Length(by) < .02f) break; q = Ground.Walk(q, Scale(Unit(by), MathF.Min(.09f, Length(by))), .3f); q = q with { Y = Ground.Floor(q) }; } if (Far(q, goal) > .12f || Barred(game, p, q)) continue; seen[key] = (q, at); queue.Enqueue(key);
             }
         }
         var way = new List<Vector3>(); while (best != (0, 0)) { way.Add(seen[best].At); best = seen[best].Before; } way.Reverse(); return way;
