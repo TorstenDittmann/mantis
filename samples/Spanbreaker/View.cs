@@ -53,6 +53,7 @@ public sealed partial class ProjectGame
             r.S = a.S + (b.S - a.S) * blend;
             r.Z = Mix(a.Z, b.Z); r.Y = Mix(a.Y, b.Y); r.Speed = Mix(a.Speed, b.Speed); r.Drift = Mix(a.Drift, b.Drift);
             r.Lean = Mix(a.Lean, b.Lean); r.Nose = Mix(a.Nose, b.Nose); r.Fork = Mix(a.Fork, b.Fork); r.Slide = Mix(a.Slide, b.Slide);
+            r.Charge = Mix(a.Charge, b.Charge); r.Tow = Mix(a.Tow, b.Tow);
         }
         var scene = frame.Phase switch
         {

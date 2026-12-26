@@ -23,7 +23,7 @@ internal sealed partial class Stage
     private LocalLight[] raceLights = [];
     private Rig[] pack = [];
     private Rig packShade = null!, cellCore = null!, cellHalo = null!, burner = null!;
-    private ParticleEmitter tireSpray = null!, tireMist = null!;
+    private ParticleEmitter[] tires = [];
     private readonly List<(int Id, ParticleEmitter Burst)> bursts = [];
     private ParticleEmitter[]? raceEffects;
     private int shotBase = 100;
@@ -67,8 +67,7 @@ internal sealed partial class Stage
         flame.Oval(Ice, Ivory, V(-.36f, 0, 0), V(.42f, .028f, .028f), 14);
         flame.Oval(Plasma, Blue, V(-.62f, 0, 0), V(.72f, .05f, .05f), 14);
         burner = new("boostFlame", flame.Build([]), 2 * Race.Field);
-        tireSpray = Spray(3, 0, 0);
-        tireMist = Spray(4, 0, 0);
+        tires = [Spray(3, 0, 0), Spray(4, 0, 0)];
     }
 
     /// <summary>A rider's place and lean in the terms of the film's bike.</summary>
@@ -117,10 +116,10 @@ internal sealed partial class Stage
         float film = f.Film;
         if (film >= Story.Broken - .01f) film = Story.Broken + .17f * Sin(.9f * seconds);
         else if (Abs(film - Story.Standing) < .02f) film = Story.Standing + .16f * Sin(1.1f * seconds);
-        var bike = Pose(me, film, idle) with { };
+        var bike = Pose(me, film, idle);
         bike = bike with { Rear = bike.Rear - X * origin };
         var actor = bike with { T = film, Fold = S(24.94f, 30, film) };
-        var cam = View(f, bike, aspect);
+        var cam = View(f, bike);
         scene.Batches.Clear();
         scene.CameraShot = shotBase + 1000 * f.Cuts;
         scene.ViewProjection = new CameraPose(cam.Eye, cam.Target, cam.FieldOfView, cam.Roll).ViewProjection(aspect, .103f, 930);
@@ -137,7 +136,7 @@ internal sealed partial class Stage
         scene.Lighting = new(CreateTranslation(-hero) * Lighting.DirectionalShadow(Vector3.Zero, sun, 14), new(cam.Eye, seconds),
             new(sun, .546f), default, new(.067f, .11f, .184f, .0021f));
         scene.HdrExposure = -.7f;
-        float run = Math.Clamp((speed - 12) / 42, 0, 1.25f) + (me.Burning ? .35f : 0);
+        float run = Math.Clamp((speed - 12) / 42, 0, 1.25f) + .35f * f.Surge;
         var travel = new Vector4(forward.Z * run, run, f.LookBack ? -1 : 1, seconds);
         scene.DepthOfField = null;
         scene.Environment = new(skyLight, 0, .92f);
@@ -151,7 +150,6 @@ internal sealed partial class Stage
         dome[0] = new(CreateScale(810) * CreateTranslation(cam.Eye), Vector4.One);
         var clouds = lightning < .001f ? sky : new Mesh(sky.Vertices, sky.Indices) { Shading = squall.With("strike", lightning) };
 
-        lights.AsSpan(0, 14).Fill(Unlit());
         bool inside = f.View == 2 && f.Phase == Phase.Race && !f.LookBack && me.Down <= 0;
         frame.Put(bike.Chassis); fork.Put(bike.Axles);
         var spin = CreateRotationZ(-(x + 6000) / Radius);
@@ -193,7 +191,7 @@ internal sealed partial class Stage
         skyline.Draw(scene);
         scene.Batches.Add(dome.Bind(clouds, RenderPass.Color));
         vapor.Draw(scene, RenderPass.Transparent);
-        Downpour(seconds, f.LookBack ? -speed : speed, cam.Eye, forward, lightning);
+        DrawRain(seconds, f.LookBack ? -speed : speed, cam.Eye, forward, lightning);
 
         lights[0] = LocalLight.Point(bike.World(V(-.34f, .615f, 0)), V(1.76f, .044f, .017f) * (me.Burning ? .6f : 1.4f), 1.7f);
         lights[1] = LocalLight.Spot(bike.World(V(1.61f, .467f, 0)), V(41, 79, 107) * 1.6f, 34, Unit(V(1, -.14f + bike.Pitch, 0)), .114f, .43f);
@@ -205,7 +203,8 @@ internal sealed partial class Stage
             float level = 1 - S(13, 20, Abs(x - at));
             lights[4 + i] = LocalLight.Point(V(at - origin, 6.9f, i % 2 == 0 ? 3.9f : -3.9f), V(14, 42, 68) * level, 14);
         }
-        float glow = me.Burning ? 1 : 0;
+        // Let the reflected blue light grow and die with the camera's boost, even after the jets cut out.
+        float glow = f.Surge;
         lights[12] = LocalLight.Point(bike.World(V(-.9f, .3f, 0)), Vector3.Lerp(V(3.21f, .69f, 3.62f), V(9, 34, 46), glow), 3.4f + 3 * glow);
         lights[13] = LocalLight.Point(bike.World(V(1.081f, .754f, .069f)), V(.019f, .167f, .282f), .75f);
         lights.CopyTo(raceLights, 0);
@@ -219,7 +218,7 @@ internal sealed partial class Stage
             emitter.Draw(scene);
         }
         bool wet = !me.Air && me.Speed > 8;
-        foreach (var emitter in new[] { tireSpray, tireMist })
+        foreach (var emitter in tires)
         {
             emitter.Position = wet ? bike.Rear - Y * .235f - X * .107f : bike.Rear - Y * 40;
             emitter.Advance(seconds);
@@ -238,7 +237,7 @@ internal sealed partial class Stage
         return .55f * Race.Flicker(age) + .3f * Race.Flicker(age - .21f);
     }
 
-    private CameraPose View(in Frame f, in Ride p, float aspect)
+    private CameraPose View(in Frame f, in Ride p)
     {
         ref var me = ref f.Riders[Race.Player];
         float t = f.Clock, fast = Min(1, me.Speed / Rider.Top), boost = f.Surge;
@@ -247,18 +246,10 @@ internal sealed partial class Stage
             + V(0, .0035f * Sin(37 * t), .003f * Sin(29 * t)) * fast * fast;
         var ground = V(p.Rear.X, Radius + f.ChaseHeight, 0);
         float roll = .12f * p.Bank;
-        if (f.Phase is Phase.Grid)
-        {
-            // Around the bike and onto its tail as the lights count down.
-            float u = S(0, 1, f.Ticks / Race.GridTicks), angle = 2.5f * (1 - u);
-            float reach = float.Lerp(2.9f, 4.1f, u);
-            var eye = V(p.Rear.X + .7f - reach * Cos(angle), Radius + float.Lerp(.35f, 1.14f, u), p.Rear.Z + reach * Sin(angle));
-            return new(eye + jolt, V(p.Rear.X + float.Lerp(.75f, 9, u), Radius + float.Lerp(.42f, .74f, u), p.Rear.Z * (1 - .3f * u)), 1.02f);
-        }
         if (f.LookBack)
             return new(V(p.Rear.X + 3.6f, ground.Y + 1.95f, f.Chase) + jolt, V(p.Rear.X - 9, ground.Y + 1.2f, f.Chase * .9f), 1.12f);
         // The road stays level while the bike leans. A little of the lean and of the line leaks into the camera.
-        if (f.View == 2 && me.Down <= 0)
+        if (f.View == 2 && f.Phase == Phase.Race && me.Down <= 0)
         {
             var head = p.World(V(.98f, .97f, 0));
             return new(head + jolt * .5f, head + V(10, -1.15f + 6 * Sin(p.Pitch) + me.Fork * 4, -3 * Sin(p.Yaw)), 1.24f + .04f * boost, .5f * p.Bank);
@@ -275,7 +266,16 @@ internal sealed partial class Stage
         float ahead = Approach(f.Film) + 14 - me.X, lift = f.Film < 30 ? 0 : (1 - S(80, 190, ahead)) * S(2, 34, ahead);
         focus.Y += 1.4f * lift;
         float field = (far ? .96f : 1.0f) + .1f * fast * fast + .04f * boost + .08f * lift;
-        return new(at + jolt, focus + jolt * .6f, field, roll);
+        var chase = new CameraPose(at + jolt, focus + jolt * .6f, field, roll);
+        if (f.Phase != Phase.Grid) return chase;
+
+        // Orbit the bike, then rise into the selected chase view before the lights change.
+        // The last few ticks already use the race camera so the start doesn't jump.
+        float u = S(0, Race.GridTicks - 15, f.Ticks), angle = 2.5f * (1 - u);
+        float reach = float.Lerp(2.9f, 4.1f, u);
+        var eye = V(p.Rear.X + .7f - reach * Cos(angle), Radius + float.Lerp(.35f, 1.14f, u), p.Rear.Z + reach * Sin(angle));
+        var target = V(p.Rear.X + float.Lerp(.75f, 9, u), Radius + float.Lerp(.42f, .74f, u), p.Rear.Z * (1 - .3f * u));
+        return CameraPose.Lerp(new(eye, target, 1.02f), chase, S(Race.GridTicks - 90, Race.GridTicks - 8, f.Ticks));
     }
 
     private void DrawPack(in Frame f, in Ride mine)
@@ -377,36 +377,5 @@ internal sealed partial class Stage
             burst.Advance(seconds);
             burst.Draw(scene);
         }
-    }
-
-    // The film's rain, falling past a camera that moves at the speed of the ride.
-    private void Downpour(float time, float speed, Vector3 view, Vector3 forward, float lightning)
-    {
-        static float Wrap(float d) => d - 32 * Floor((d + 16) / 32);
-        var eye = view + origin * X;
-        var center = eye + forward * 6.6f;
-        var wind = V(-1.83f, -14, 2.47f);
-        var fall = wind - X * speed;
-        var across = Unit(Vector3.Cross(forward, fall));
-        var n = Unit(Vector3.Cross(across, fall));
-        float shutter = .013f;
-        for (int j = 0; j < Drops; j++)
-        {
-            var (a, h) = streaks[j];
-            var q = a + wind * (time * (.93f + .14f * h)) - center;
-            q = V(Wrap(q.X), Wrap(q.Y), Wrap(q.Z));
-            var point = q + center;
-            float depth = Vector3.Dot(point - eye, forward);
-            float fade = S(1.4f, 5, depth) * (1 - S(12, 16, Max(Abs(q.X), Max(Abs(q.Y), Abs(q.Z)))));
-            fade *= Max(S(-.1f, .38f, point.Y), S(10, 13, Abs(point.Z))) * (.35f + .65f * h);
-            float lamp = 1 - S(0, 8, Abs(point.X - 5 - 20 * Round((point.X - 5) / 20)));
-            float hot = lamp * (1 - S(0, 9, Abs(point.Y - 7)));
-            var color = V(.71f, 1.16f, 1.68f) * (.89f + hot * 2.15f + 1.16f * h + lightning);
-            var u = across * ((.009f + .00161f * Max(0, depth)) * (.72f + .52f * h));
-            var v = fall * (shutter * (.57f + .79f * h));
-            var b = point - origin * X;
-            downpour.Put(new(u.X, u.Y, u.Z, 0, v.X, v.Y, v.Z, 0, n.X, n.Y, n.Z, 0, b.X, b.Y, b.Z, 1), new Vector4(color, fade * (.3f + .2f * hot)), j);
-        }
-        downpour.Draw(scene, RenderPass.Transparent);
     }
 }

@@ -118,6 +118,8 @@ internal sealed class DrillSite : Place
 
     private static readonly ParticleEffect Dust = new() { Capacity = 160, Bursts = [new(0, 60), new(.18f, 40)], Lifetime = new(2.5f, 8), Shape = ParticleShape.Sphere, ShapeSize = new(.7f), Direction = Vector3.UnitY, Spread = .8f, Speed = new(2, 11), Gravity = new(1.4f, -.5f, .5f), Drag = 1.5f, Size = new(.8f, 2.2f), SizeCurve = new(.4f, 1.2f, 2.2f, 3.2f), Opacity = new(.7f, .5f, .2f, 0), StartColor = new(.36f, .29f, .20f), EndColor = new(.52f, .47f, .40f), Look = ParticleLook.Puff, SoftDistance = .5f };
     private static readonly ParticleEffect Stones = new() { Capacity = 260, Bursts = [new(0, 220)], Lifetime = new(1.2f, 2.8f), Shape = ParticleShape.Sphere, ShapeSize = new(.4f), Direction = Vector3.UnitY, Spread = .9f, Speed = new(4, 17), Gravity = new(0, -9.8f, 0), Size = new(.015f, .10f), Opacity = new(1, 1, 1, 0), StartColor = new(.20f, .14f, .08f), EndColor = new(.20f, .14f, .08f), Look = ParticleLook.Lit };
+    /// <summary>The hole that opens in the middle of the chapter, and the stone that goes down into it.</summary>
+    public override void Every(Scene scene) { Shapes(); foreach (var mesh in (Mesh[])[_shaft!, _torn!, _lip!]) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Sand)]) { Passes = RenderPass.Color }); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var foot = _level.On(Hole.X, Hole.Z); if (Vector3.Distance(sight.Eye, foot) > 900) return; Shapes(); if (!_made) { Make(); Strew(0, 26, 2.4f, 6); } var at = Matrix4x4.CreateTranslation(foot + new Vector3(0, .10f, 0)); _things.AppendTo(scene); scene.Batches.Add(new(Open ? _torn! : _shut!, [new(at, Sand)]) { Id = "drill-rock" });

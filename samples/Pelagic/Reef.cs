@@ -15,6 +15,9 @@ internal sealed partial class Reef
     private readonly Atlas _atlas = SurfacePatterns();
     private readonly Mesh _sky = Dome();
     private readonly Mesh _floor = Floor();
+    private readonly Scene _scene = new();
+    private readonly DynamicInstances _skyAt = new(1), _mantaAt = new(1), _crestAt = new(1);
+    private readonly Instance[] _seabed = [new(Identity, Vector4.One)];
     private static readonly Vector3 Sun = Vector3.Normalize(new(-.88f, 1, -.26f));
 
     private float Range(float low, float high) => float.Lerp(low, high, _rng.NextSingle());
@@ -25,19 +28,32 @@ internal sealed partial class Reef
     {
         float angle = shot.Angle;
         var model = CreateFromYawPitchRoll(shot.Yaw, shot.Pitch, shot.Roll) * CreateTranslation(shot.Center);
-        var camera = new CameraPose(shot.Eye, shot.Center + new Vector3(0, .14f, 0),
-            Max(.76f, 2 * Atan(.53f / aspect)), .044f * Sin(angle * 2 + .4f));
-        var scene = new Scene { Texture = _atlas, ViewProjection = camera.ViewProjection(aspect, .06f, 155) };
-        scene.Add(_sky, CreateTranslation(shot.Eye), Vector4.One);
-        scene.Add(_floor, Identity, Vector4.One);
+        // Give the ray room to swim into the frame. The camera follows the long swell,
+        // leaving the smaller rise and fall of each stroke visible against the reef.
+        var lead = .55f * new Vector3(Sin(shot.Yaw), 0, Cos(shot.Yaw));
+        var target = shot.Center + lead + Vector3.UnitY * (.1f - .135f * Cos(shot.Phase * PI / 2 + .8f));
+        // Open up on the side passes so the near wing clears the bottom of the frame.
+        float side = Sin(angle);
+        float fov = Max(.745f + .079f * side * side, 2 * Atan(.68f / aspect));
+        var camera = new CameraPose(shot.Eye, target, fov, .032f * Sin(angle * 2 + .4f));
+        var scene = _scene;
+        scene.Batches.Clear();
+        scene.Texture = _atlas;
+        scene.ViewProjection = camera.ViewProjection(aspect, .06f, 155);
+        _skyAt[0] = new(CreateTranslation(shot.Eye), Vector4.One);
+        scene.Batches.Add(_skyAt.Bind(_sky));
+        scene.Add(_floor, _seabed);
         foreach (var colony in _garden.Values) colony.Draw(scene, shot.Eye);
         _ray.Blend("glide", shot.Phase, "stroke", shot.Phase, shot.Blend);
+        // Blend already marked the CPU pose changed for this submission.
         Sunlight(_ray.Mesh, model, shot);
-        scene.Add(_ray.Mesh, model, Vector4.One);
+        _mantaAt[0] = new(model, Vector4.One);
+        scene.Batches.Add(_mantaAt.Bind(_ray.Mesh));
         // The eyes, jaw and dorsal fin share the disc's rigid transform.
-        scene.Add(_crest, _ray.BoneWorld(_disc) * model, new(1.12f, 1.19f, 1.28f, 1));
+        _crestAt[0] = new(_ray.BoneWorld(_disc) * model, new(1.12f, 1.19f, 1.28f, 1));
+        scene.Batches.Add(_crestAt.Bind(_crest));
         Shoals(scene, shot);
-        Water(scene, shot);
+        Water(scene, shot, camera, aspect);
         return scene;
     }
 
@@ -52,12 +68,11 @@ internal sealed partial class Reef
             float rim = 1 - Abs(Vector3.Dot(n, eye));
             rim *= rim;
             float light = Max(0, Vector3.Dot(n, Sun));
-            float caustic = Ripple(p.X + p.Y * .61f, p.Z + p.Y * .43f, shot.Angle);
-            var color = v.Color * (.66f + light * .43f) +
-                new Vector4(.41f, .89f, .96f, 0) * (rim * rim * .61f + caustic * light * .38f);
+            float caustic = light > 0 ? Ripple(p.X + p.Y * .61f, p.Z + p.Y * .43f, shot.Angle) : 0;
+            var color = v.Color * (.68f + light * .45f) +
+                new Vector4(.38f, .9f, 1, 0) * (rim * rim * .67f + caustic * light * .46f);
             v = v with { Color = color with { W = 1 }, Normal = Vector3.Zero };
         }
-        mesh.MarkVerticesChanged();
     }
 
     private static float Ripple(float x, float z, float time)

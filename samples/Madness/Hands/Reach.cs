@@ -8,7 +8,7 @@ namespace MantisProject;
 /// <summary>What the hands reach for: handles, loose things, and what they throw.</summary>
 internal partial class Walk
 {
-    private int _hold, _strip; private Handle? _held; private bool _asked;
+    private int _hold, _strip; private readonly Arc _arc = new(); private readonly List<Vector3> _flight = []; private bool _aims; private Handle? _held; private bool _asked;
 
     /// <summary>What the hands would do now, or null, and how far they are with it, from 0 to 1.</summary>
     public Handle? Aimed { get; private set; }
@@ -18,7 +18,7 @@ internal partial class Walk
 
     private void Reach(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; var toys = world.Level.Toys; var ahead = hero.Forward; Aimed = null; Loose = null; float best = .80f; bool full = hero.Carries is { Sort.Heavy: true };
+        var hero = world.Hero; var toys = world.Level.Toys; var ahead = hero.Forward; _arc.Tick(); if (hero.Carries == null) _aims = false; Aimed = null; Loose = null; float best = .80f; bool full = hero.Carries is { Sort.Heavy: true };
         foreach (var handle in world.Level.Handles)
         {
             if (!handle.Open(world)) continue; var way = handle.At - hero.Eye; float far = Length(way); if (far > handle.Reach) continue;
@@ -29,7 +29,10 @@ internal partial class Walk
         Mitts(world, command);
         if (hero.Carries is { } load)
         {
-            if ((command.Pressed & PlayerButtons.Fire) != 0) { hero.Feel.Push(new(0, .02f, -.05f), new(-.10f, -.05f, 0)); toys.Free(world, Toys.Hurl(hero, load.Sort) + new Vector3(hero.Pace.X, 0, hero.Pace.Y), true); return; }
+            // As long as the button is held one sees where it would go. It flies when the button is let go.
+            bool aims = (command.Held & PlayerButtons.Fire) != 0, asks = (command.Pressed & PlayerButtons.Fire) != 0;
+            if (aims && (asks || _aims)) { _aims = true; var (_, lands, up, ends) = toys.Aim(world, load.Sort, _flight); _arc.Show(_flight, lands, ends, up, ends == Arc.Ends.Hits ? .5f : .28f, Scale(Direction(hero.Yaw + Math.PI / 2, 0), .25f)); return; }
+            if (_aims || asks) { _aims = false; var (speed, _, _, ends) = toys.Aim(world, load.Sort, _flight); hero.Feel.Push(new(0, .02f, -.05f), new(-.10f, -.05f, 0)); toys.Free(world, ends == Arc.Ends.Hits ? speed : speed + new Vector3(hero.Pace.X, 0, hero.Pace.Y), true); return; }
             if (Aimed == null && pressed) { toys.Free(world, new(hero.Pace.X, 0, hero.Pace.Y), false); return; }
         }
         else if (Loose != null && pressed) { toys.Take(world, Loose); Loose = null; return; }
@@ -52,6 +55,6 @@ internal partial class Walk
     public override IEnumerable<(string, string)> Prompts(World world)
     {
         if (_friend != null) yield break; if (_pull is { Held: true, Age: < 150 } && Aimed == null) yield return ("interact", "Let go of him"); var hero = world.Hero; if (Aimed is { } a) yield return ("interact", a.Fine && !hero.Bare ? $"{a.Text}, with bare hands" : a.Text); else if (Loose is { } l) yield return ("interact", $"Pick up the {l.Sort.Name}");
-        if (hero.Carries is { } load) yield return ("fire", $"Throw the {load.Sort.Name}"); else if (Aimed == null && Loose == null && Rail == null && world.Level.Toys.Rail(hero.Feet + new Vector3(0, 1, 0), 1.1f) != null) yield return ("interact", "Hold on to the rope");
+        if (hero.Carries is { } load) yield return ("fire", _aims ? "Let go" : $"Throw the {load.Sort.Name}"); else if (Aimed == null && Loose == null && Rail == null && world.Level.Toys.Rail(hero.Feet + new Vector3(0, 1, 0), 1.1f) != null) yield return ("interact", "Hold on to the rope");
     }
 }

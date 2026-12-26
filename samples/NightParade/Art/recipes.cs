@@ -45,7 +45,7 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 // The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
 // How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
 // The arms and the sword keep two of the three axes they were sculpted in as the UV and the third as the alpha of their colour. Strokes run along the limb and along the blade.
-static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
+static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)|yokai/(drowned|silkhand)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
 static string Brush(string source, string text)
 {
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);

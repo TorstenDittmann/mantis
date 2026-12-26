@@ -46,7 +46,7 @@ internal static class Outlook
     /// <summary>What was drawn since a moment lies inside this box. If that is not in the picture, only its shadow is left.</summary>
     public static void Hide(Scene scene, int since, Vector3 low, Vector3 high)
     {
-        if (Geometry.Visible(low, high, scene.ViewProjection)) return; var batches = scene.Batches;
+        if (Swatches.Whole || Geometry.Visible(low, high, scene.ViewProjection)) return; var batches = scene.Batches;
         for (int i = batches.Count - 1; i >= since; i--) { var rest = batches[i].Passes & RenderPass.Shadow; if (rest == RenderPass.None) batches.RemoveAt(i); else batches[i] = batches[i] with { Passes = rest }; }
     }
 

@@ -33,6 +33,8 @@ public class SolidTests
         ["cylinder"] = () => Solid.Cylinder(.5f, 1),
         ["round cylinder"] = () => Solid.Cylinder(2, 1, 100),
         ["thin disc"] = () => Solid.Cylinder(1, .01f),
+        ["semicircle"] = () => Solid.Extrude(Outline.Sector(2, -90, 180), .25f),
+        ["wide sector"] = () => Solid.Extrude(Outline.Sector(1, 45, 270, 24), .25f),
         ["cone"] = () => Solid.Cone(.5f, 1),
         ["cut cone"] = () => Solid.Cone(.5f, .2f, 1, 20),
         ["torus"] = () => Solid.Torus(1, .25f),
@@ -42,6 +44,8 @@ public class SolidTests
         ["bowl"] = () => Solid.Turned([new(0, 0), new(.6f, .1f), new(1, .6f), new(.9f, .6f), new(.5f, .2f), new(0, .1f)], 24),
         ["wheel"] = () => Solid.Turned([new(.8f, -.1f), new(1, -.1f), new(1, .1f), new(.8f, .1f)], 40, 30, ring: true),
         ["stairs"] = () => Solid.Stairs(7, 2, .18f, .28f),
+        ["spiral"] = () => Solid.SpiralStairs(32, .8f, 1, .18f, 720, .12f),
+        ["curved steps"] = () => Solid.SpiralStairs(7, 1, 1, .18f, -90),
         ["arch"] = () => Solid.Arch(2, 1.5f, .3f, .5f),
         ["low arch"] = () => Solid.Arch(2, 0, .3f, .5f, 9),
         ["star"] = () => Solid.Extrude(Outline.Polygon([.. Enumerable.Range(0, 10).Select(i => (i % 2 == 0 ? 1 : .4f) * new Vector2(MathF.Cos(i * MathF.Tau / 10), MathF.Sin(i * MathF.Tau / 10)))]), .3f),
@@ -164,6 +168,19 @@ public class SolidTests
         for (int i = 0; i < x.Length; i += 3) mesh += Vector3.Dot(v[x[i]].Position, Vector3.Cross(v[x[i + 1]].Position, v[x[i + 2]].Position)) / 6.0;
         foreach (var part in solid.Collider(2)) parts += part.Density * (part.Hull?.Volume ?? 4 / 3.0 * Math.PI * Math.Pow(part.Radius, 3));
         Assert.InRange(parts / 2 / mesh, .9, name == "small sphere" ? 1.25 : name == "mug" ? 1.2 : 1.1);
+    }
+
+    [Fact]
+    public void SectorKeepsTheCenterAndLeavesTheMissingSliceOpen()
+    {
+        var quarter = Outline.Sector(2, 360, 90);
+        Assert.Equal((Vector2.Zero, new Vector2(2, 2)), quarter.Bounds);
+        var slice = Solid.Extrude(Outline.Sector(1, 45, 270), .2f);
+        foreach (var x in new[] { -.6f, -.03f, .03f, .6f })
+        {
+            Assert.Equal(x < 0, slice.Surface.Raycast(new(x, 0, 1), -Vector3.UnitZ, 2, out _));
+            Assert.Equal(x < 0, slice.Collider().Any(p => Depth(p, new(x, 0, 0)) > 0));
+        }
     }
 
     [Fact]
@@ -297,6 +314,11 @@ public class SolidTests
     [Fact]
     public void BadSizesAreRejected()
     {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Outline.Sector(0, 0, 90));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Outline.Sector(1, float.NaN, 90));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Outline.Sector(1, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Outline.Sector(1, 0, 360));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Outline.Sector(1, 0, 200, 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => Solid.Sphere(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Solid.Sphere(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => Solid.Sphere(1, 2));

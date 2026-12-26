@@ -27,6 +27,8 @@ internal sealed class Heaven
     // The light that skies throw on things takes a few milliseconds to work out, so it follows in steps on another thread.
     private (int, int, int, int) _state = (-1, 0, 0, 0); private EnvironmentMap? _around; private Task<EnvironmentMap>? _next; private (int, int, int, int) _wanted;
 
+    /// <summary>The snow that only lies close to the eye, wherever this ground has any. See <see cref="Place.Every"/>.</summary>
+    public void Every(Scene scene, World world) { Tools.Flurry.Every(scene); if (world.Level.Ground is { CellSize: <= 4 } && world.Air.Deep <= .6f) Tools.Cover.Every(scene); if (world.Air.Deep < .1f) Tools.Banners.Every(scene, world); }
     /// <summary>After every tick: wind, and what was pressed into the snow.</summary>
     /// <param name="reading">Somebody looks into the notebook: only the wind goes on.</param>
     public void Tick(World world, bool reading = false)
@@ -50,6 +52,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
+        Cover.Follow(sight.Eye, sight.Seconds);
         var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60;
         // When the sun goes under it is gone from the ground first. The towers keep it for a while, see Art/city/wall.glsl.
         float sunk = Range.Smooth(0, .12f, air.Dusk) * (1 - deep), over = Range.Smooth(.45f, 1, air.Dusk) * (1 - deep); var last = sky.Sun * day * new Vector3(1.35f, .66f, .42f) * (2.2f * sunk * (1 - Range.Smooth(.93f, 1, air.Dusk)));
@@ -103,8 +106,9 @@ internal sealed class Heaven
         scene.Grading = script.Grade; scene.Temporal = Still ? null : new TemporalAntialiasing(Kept(air)) { ShareDepth = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.85f, 1.3f, detail == 0 ? 6 : 10) { HalfResolution = true }; scene.Bloom = new Bloom(1.25f, .32f, .74f, .5f);
         // The eye rests on what lies before it. Only close things throw the rest out of focus, as when one holds a page or looks into a face.
+        // Whoever walks looks at the ground and follows it with the eyes, so it must not run into stripes before the boots. In the air it may.
         // The shutter is open equally long for every picture. On a slow machine, or in a film of one picture a second, the world would run together.
-        if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f * Math.Clamp(World.Dt / Math.Max(1e-3f, sight.Seconds - _looked), .001f, 1));
+        if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur((world.Role is Fly ? .32f : .12f) * Math.Clamp(World.Dt / Math.Max(1e-3f, sight.Seconds - _looked), .001f, 1));
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; bool fresh = Still || MathF.Abs(sight.Seconds - _looked) > .5f; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = fresh ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
         float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? 1.05f * MathF.Log2(glare / calm) : 0; _narrow = fresh ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = fresh ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark)));
@@ -120,6 +124,11 @@ internal sealed class Heaven
     // and the flakes shine as much brighter as the past would dim them.
     private static float Kept(in Air air) => .9f - .32f * Math.Clamp((air.Snow * 1.5f + air.Drift * air.Drift * .5f) * (1 - air.Deep) - .1f, 0, 1);
 
+    // How many tiles of drifts lie to every side.
+    private static int Reach(World world) => world.Settings.Detail switch { 0 => 2, 1 => 4, _ => 5 };
+    /// <summary>What the weather has done to a place before anybody came.</summary>
+    public IEnumerable<float> Load(World world) => Tools.Drifts.Load(world, Reach(world));
+
     /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
@@ -127,7 +136,7 @@ internal sealed class Heaven
         if (Windows != default) { var stars = Tools.Shared["starlit"]; Tools.Shared["starlit"] = new(stars.X, Windows.X, Windows.Y, Windows.Z); Windows = default; }
         var air = world.Air; float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
         if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight, _dim, _spares);
-        Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
+        Tools.Banners.Draw(scene, world, sight, air.Wind); Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight), _dim); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, Reach(world), Still); Tools.Cover.Draw(scene, world, sight, world.Settings.Detail);
         Glitter.Draw(scene, world, sight); Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0, world.Role is Fly ? 1.4f : 0, Still ? 1 : MathF.Min(2.6f, .8f / (1 - Kept(air)))); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0, air.Deep);
         Smoke.Lamps(scene, world, sight); if (world.Air.Deep > .5f) Lamps.Few(world, sight, world.Settings.Detail == 0 ? 4 : 8); scene.LocalLights = [.. sight.Lights]; scene.LocalShadowBudget = world.Settings.Detail == 0 ? 8 : 16; scene.LocalShadowSize = world.Settings.Detail == 0 ? 256 : 512; scene.SortTransparent(sight.Eye);

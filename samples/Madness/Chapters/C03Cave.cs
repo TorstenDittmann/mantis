@@ -30,8 +30,8 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
     private static IEnumerable<Func<bool>> Boring(World w)
     {
         // The next day, a quarter of a mile from the tents.
-        var site = DrillSite.Of(w); w.Hero.Place(w, w.Level.On(Hole.X + 8.5f, Hole.Z + 7.5f), -.85f); w.Cut = true; var bit = site.Top; w.Speak(Lines03.Whistle); var stand = w.Level.On(Hole.X + 1.05f, Hole.Z + .95f); w.Aim("Take the drill", stand); yield return w.Near(stand, .7f); yield return w.Hush();
-        w.Aim("Drill until it goes through"); var drill = new Drill(bit, 15, "Drill") { Shape = DrillSite.Tool }; w.Be(drill); yield return () => drill.Share > .55f || w.Role != drill; w.Say("quake", bit, Vector3.UnitY, .5f, "roof", "stone"); w.Hero.Shake = .15f; yield return w.Walking(); w.Hero.Shake = .35f; w.Say("strain", bit, Vector3.UnitY, 1, "roof"); w.Speak(Lines03.Through); yield return w.Hush();
+        yield return w.Veil(); var site = DrillSite.Of(w); w.Hero.Place(w, w.Level.On(Hole.X + 8.5f, Hole.Z + 7.5f), -.85f); w.Cut = true; var bit = site.Top; w.Speak(Lines03.Whistle); var stand = w.Level.On(Hole.X + 1.05f, Hole.Z + .95f); w.Aim("Take the drill", stand); yield return w.Near(stand, .7f); yield return w.Hush();
+        w.Aim("Drill until it goes through", bit); var drill = new Drill(bit, 15, "Drill") { Shape = DrillSite.Tool }; w.Be(drill); yield return () => drill.Share > .55f || w.Role != drill; w.Say("quake", bit, Vector3.UnitY, .5f, "roof", "stone"); w.Hero.Shake = .15f; yield return w.Walking(); w.Hero.Shake = .35f; w.Say("strain", bit, Vector3.UnitY, 1, "roof"); w.Speak(Lines03.Through); yield return w.Hush();
         // A charge goes down the hole, and nobody stays beside it. How far he gets is up to him.
         bool lit = false; w.Level.Add(new("charge", bit, "Let the charge down and light it", x => { lit = true; x.Say("fuse", bit, who: "hero", what: "dynamite"); }) { Hold = 1.8f, Reach = 2.7f, Grip = "take" }); w.Aim("Set the charge", handle: "charge"); yield return () => lit; w.Aim("Get away from it", w.Level.On(Hole.X + 11, Hole.Z + 10)); w.Play("danger", .7f);
         foreach (var (id, x, z) in new[] { ("lake", 11f, 6f), ("moulton", 12.5f, 8f), ("atwood", 9.5f, 12.5f), ("fowler", 13f, 11f) }) w.Find<Person>(id)?.Go(4.2f, w.Level.On(Hole.X + x, Hole.Z + z)); int from = w.Tick; yield return () => { int n = w.Tick - from; if (n % 24 == 0) w.Say("fizz", bit, Vector3.UnitY, n / 390f, "hero", "dynamite"); return n > 390; };
@@ -44,7 +44,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
 
     private static IEnumerable<Func<bool>> Down(World w)
     {
-        Below(w); w.Hero.Feet = Hollow.At(0, 4.4f, 0); w.Be(new Rope(Hollow.At(0, 8.4f, 0), 8.2f, Hollow.Foot, new(.1f, 0, .05f)), cut: true); w.Hero.Pitch = .95f; w.Rest(); w.Play("wonder", .3f); yield return w.Walking(); w.Speak(Lines03.Dark); yield return w.Hush();
+        yield return w.Veil(); Below(w); w.Hero.Feet = Hollow.At(0, 4.4f, 0); w.Be(new Rope(Hollow.At(0, 8.4f, 0), 8.2f, Hollow.Foot, new(.1f, 0, .05f)), cut: true); w.Hero.Pitch = .95f; w.Rest(); w.Play("wonder", .3f); yield return w.Walking(); w.Speak(Lines03.Dark); yield return w.Hush();
         // From here on nobody tells him where to look.
         var hollow = Hollow.Of(w); w.Aim("See how far it goes", handle: "gate-first"); yield return () => hollow.Gates[0].Open; w.Speak(Lines03.Bones);
         w.Level.Add(new("cut", Hollow.Cut, "Pick it up", x => { hollow.CutLies = false; x.Know("cave.cut"); x.Be(new Examine(Hollow.Cut, (scene, at) => OldBones.One(scene, OldBones.Kind.Cut, Matrix4x4.CreateTranslation(.09f, 0, 0) * Matrix4x4.CreateScale(.44f) * at * Matrix4x4.CreateTranslation(0, -.02f, 0)), new(.72f, .10f, .68f), y => y.Speak(Lines03.Cut), .26f, "Look at it")); }) { Hold = .4f, Grip = "take" });
@@ -76,6 +76,6 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         // The way they came is shut before anybody can run. There is another one, behind the last row.
         for (int i = 0; i < 12; i++) hollow.Fall.Drop(w, Hollow.At(3.4f + Maker.Hash(i, 1) * 2.2f, .1f + .5f * Maker.Hash(i, 2), -45 + Maker.Hash(i, 3) * 2.4f), .5f + .6f * Maker.Hash(i, 4), i * 3); w.Level.Box(Hollow.At(3.2f, 0, -46), Hollow.At(5.6f, 2.4f, -41.6f), Stuff.Rock);
         var fall = new Cavein(hollow, w); w.Aim("Get out", handle: "gate-back"); yield return () => fall.Tick() && hollow.Gates[2].Open; w.Aim("Run", Hollow.Foot); yield return () => fall.Tick() && w.Near(Hollow.Foot, 1.3f)() && w.Role is Walk; fall.Over = true;
-        w.Rest(); hollow.Fall.Puff(Hollow.At(-1, 1, -4), 2); w.Be(new Hauled()); yield return () => { fall.Tick(); return w.Role is Look; }; w.Blow(w.Chapter.Air, .5f); w.Hero.Place(w, w.Level.On(Hole.X + 2.6f, Hole.Z + 2.2f), 2.4f); w.Say("collapse", w.Level.On(Hole.X, Hole.Z), Vector3.UnitY, 1, "roof"); yield return w.After(4);
+        w.Rest(); hollow.Fall.Puff(Hollow.At(-1, 1, -4), 2); w.Be(new Hauled()); yield return () => { fall.Tick(); return w.Role is Look; }; yield return w.Veil(); w.Blow(w.Chapter.Air, .5f); w.Hero.Place(w, w.Level.On(Hole.X + 2.6f, Hole.Z + 2.2f), 2.4f); w.Say("collapse", w.Level.On(Hole.X, Hole.Z), Vector3.UnitY, 1, "roof"); yield return w.After(4);
     }
 }
