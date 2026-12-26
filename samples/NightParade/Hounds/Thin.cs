@@ -168,11 +168,11 @@ internal sealed class Thin
     public static IEnumerable<Action> Parts() => ThinShape.Parts();
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var n = Of(w); float age = Whole(w) ? -1 : n._broke < 0 ? 999 : (w.Tick - n._broke + canvas.Blend) / 60f; ThinShape.Draw(canvas, age, n._first);
+        var n = Of(w); float age = Whole(w) ? -1 : n._broke < 0 ? 999 : (w.Tick - n._broke + canvas.Blend) / 60f; ThinShape.Draw(canvas, age, n._first); Mail.Draw(canvas, w);
     }
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        if (words.Contains("open")) { w.Facts["sled.roof"] = "rope"; w.Facts["astray.sled"] = "rope"; } if (words.Contains("called")) { w.Facts["sled.called"] = "1"; w.Facts["astray.sled"] = "called"; }
+        if (words.Contains("open")) { w.Facts["sled.roof"] = "rope"; w.Facts["astray.sled"] = "rope"; } if (words.Contains("box")) w.Facts["sled.box"] = "open"; if (words.Contains("called")) { w.Facts["sled.called"] = "1"; w.Facts["astray.sled"] = "called"; }
         (Vector3, double) See(Vector3 at, Vector3 to) => (at, Math.Atan2(-(to.X - at.X), -(to.Z - at.Z)));
         if (words.Contains("mouth")) return See(Ground.On(Slot.At(34, 0, Slot.Mid(31))), Slot.At(0, 0, 0)); if (words.Contains("below")) return See(Ground.On(Slot.At(10, 0, Slot.Mid(10))), Slot.At(0, 0, 0)); return Astray.Stage(w, Astray.Sled, words);
     }
