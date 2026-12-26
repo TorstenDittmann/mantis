@@ -29,6 +29,7 @@ Shapes are built when you first ask for a part of them, so a headless run that o
 | --- | --- |
 | `Box`, `RoundedBox`, `Plane` | The plane faces up and is the only shape with open edges. Its collider is a slab below it. |
 | `Sphere`, `Capsule`, `Cylinder`, `Cone`, `Torus` | They stand around the origin along Y. `Cone` with two radii has its top cut off. |
+| `Icosphere` | An icosahedron with its corners on a sphere. Each subdivision turns one flat triangle into four. |
 | `Turned` | A side view turned around the Y axis, from radius and height pairs. `ring: true` joins the last corner to the first, for bowls and wheels. |
 | `Extrude` | An `Outline` with a depth. The front faces +Z. |
 | `Sweep`, `Tube` | An `Outline` or a round tube along a `Curve`, with an optional width and twist. A tube with a wall is a hollow pipe. |
@@ -36,12 +37,54 @@ Shapes are built when you first ask for a part of them, so a headless run that o
 | `Sculpted` | A shape that is [blended, carved and roughened](caves.md#model-an-object) from others, for rocks, stumps and creatures. |
 | `Text` | Solid letters in any [font](fonts.md), with holes and kerning. |
 
-An `Outline` is flat, with X to the right and Y up. Start with `Polygon`, `Circle`, `Rectangle` or `Band`, a bent strip for gutters and half pipes. Then cut into it with `WithHole` and shift it with `Moved`. Corners that turn by less than 30 degrees are shaded as one round surface. `Polygon` and `Turned` take another limit as `crease`, and 0 keeps every side flat.
+An `Outline` is flat, with X to the right and Y up. Start with `Polygon`, `Circle`, `Rectangle` or `Band`, a bent strip for gutters and half pipes. Then cut into it with `WithHole` and shift it with `Moved`. Corners that turn by less than 30 degrees are shaded as one round surface. `Polygon` and `Turned` take another limit as `crease`. Zero keeps each corner of the profile sharp. A turned shape still looks round around its axis.
 
 ```csharp
 var plate = Solid.Extrude(Outline.Rectangle(3, 2, corner: .3f).WithHole(Outline.Circle(.4f)), depth: .2f);
 var vase = Solid.Turned([new(.2f, 0), new(.42f, .3f), new(.16f, .8f), new(.25f, 1.05f)], sides: 48, crease: 60);
 ```
+
+## Low-poly games
+
+Choose the silhouette with the side count. Choose how the light breaks across it with `Faceted()`, the equivalent of Three.js `flatShading` for a solid. Each triangle gets one normal. The positions, UVs, triangle count and collider stay the same. Hard edges need extra vertices, so build the shape once and reuse it.
+
+For rocks, crowns and heads, `Solid.Icosphere(1)` starts at 20 triangles. One subdivision gives 80, two give 320, and the limit is six. The default smooth `Solid.Sphere(1)` has 960 triangles. To keep either look on a stretched rock, scale along the local axes before rotating the instance.
+
+```csharp
+// Build the grove once. Two meshes, two groups, a different tint on each tree.
+var trunks = Solid.Cylinder(.12f, 1, sides: 6).Faceted().Mesh;
+var crowns = Solid.Icosphere(1, subdivisions: 1).Mesh;
+var grove = new InstanceBatcher();
+for (int i = 0; i < 100; i++)
+{
+    var at = Matrix4x4.CreateTranslation(i % 10 * 3, 0, i / 10 * 3);
+    grove.Add(trunks, Matrix4x4.CreateTranslation(0, .5f, 0) * at, new(.4f, .22f, .1f, 1));
+    grove.Add(crowns, Matrix4x4.CreateTranslation(0, 1.6f, 0) * at, new(.1f, .48f + .06f * (i % 4), .2f, 1));
+}
+Batch[] trees = grove.Build();
+
+// In Draw, after clearing the scene's batches.
+scene.Batches.AddRange(trees);
+```
+
+`InstanceBatcher` groups by mesh object and pass mask, like building an `InstancedMesh` for each kind of prop. Keep copies close together in the list so the renderer can [cull blocks](visibility.md). For moving objects, keep the batcher, call `Clear()`, add the objects in stable order and call `AppendTo(scene)` each frame. It reuses buffers for groups of the same size. For a fixed count you can also update [DynamicInstances](../src/Mantis.Rendering/DynamicInstances.cs) directly. Submit glass and other order-sensitive objects separately.
+
+For an imported static mesh, call `Geometry.FlatShaded(mesh)` once to replace smooth normals. If the source includes collapsed faces, use `Geometry.RemoveDegenerateTriangles(mesh)` first. For a [glTF scene](gltf.md) with PBR materials, keep the linear vertex colors. A Three.js hex tint such as `0x808080` is sRGB, about `0.216` per linear RGB channel. The basic shader and [simple GLB loader](assets.md) use display colors instead.
+
+### Benchmark on a desktop GPU
+
+From the checkout root with the .NET 11 SDK and a graphics driver installed, run
+
+```sh
+dotnet run tests/low-poly-benchmark.cs
+```
+
+The [runner](../tests/low-poly-benchmark.cs) builds the Release CLI and two temporary desktop projects. It saves four PNGs, each trial's JSON and a `summary.json` under `artifacts/low-poly/<timestamp>/`. Check the driver in the summary against the GPU you intended to measure. Windows prefers Vulkan. Keep the laptop plugged in and the machine idle for comparisons.
+
+* The [640 × 360 grid](../tests/low-poly-game.cs) checks that batching 512 objects changes 512 draws to two with identical pixels and 7,168 triangles.
+* [Fir Hollow](../tests/low-poly-grove.cs) compares smooth shapes with faceted cones, cylinders and lower-detail icospheres at 1920 × 1080 in cinematic quality. The two pictures should differ. The grove uses procedural firs by default. To replace four of them with your own static, vertex-colored pine, append `-- --pine path/to/pine.glb`. The original comparison used Shilpa Studio's Hillside chir pine. Compare runs with the same trees.
+
+Each mode runs three times for 48 frames, alternating which goes first. The summary reports mean submission and wait times, the middle of each set of three medians and 95th percentiles, and peak working set. The trial files include [per-pass GPU timings](render-profiling.md#native-cli-or-mcp) when available. For a short setup check, append `-- --quick`. This runs two frames per mode and reduces the grove to 320 × 180 at review quality.
 
 ## Follow a curve
 
@@ -77,6 +120,7 @@ group.AppendVisible(scene, eye);
 | --- | --- | --- |
 | Box, stairs | One box, or one per step | Rounding only |
 | Sphere | One exact sphere | The flat faces of the mesh |
+| Icosphere | One hull for 0 or 1 subdivision, then a sphere | Rounding for the hull, then the flat faces |
 | Rounded box | One hull with cut corners | Up to 16% of the corner radius |
 | Capsule | Two spheres and a hull | The flat faces of both |
 | Cylinder, cone, turned shapes | A hull for each part that bulges outward, up to 32 sides | None up to 32 sides, then the flat faces |
@@ -91,8 +135,9 @@ An outline that crosses itself, a hole outside its outline or a size of zero thr
 ## Verify a change
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~SolidTests|FullyQualifiedName~CurveTests"
+dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~SolidTests|FullyQualifiedName~CurveTests|FullyQualifiedName~IcosphereTests|FullyQualifiedName~LowPolyTests"
 dotnet run tests/solids-smoke.cs
+dotnet run tests/low-poly-smoke.cs
 ```
 
-The unit tests check 35 shapes at every level: no open edges, faces that agree with their normals, unmirrored textures, a collider within the stated error and the mass of the mesh. They also roll a ball down a gutter. The smoke test builds 21 shapes and rolls the ball in Chromium, and compares every byte with .NET. It needs the [browser dependencies](testing.md#visual-checks-without-hardware-acceleration).
+The unit tests check for open edges, faces that agree with their normals, unmirrored textures, a collider within the stated error and the mass of the mesh. They also roll a ball down a gutter. The solids smoke test builds 24 shapes and rolls the ball in Chromium, and compares every byte with .NET. The low-poly test checks the light on a stretched face and compares 512 individual draws with two instanced draws, pixel for pixel. See the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration).

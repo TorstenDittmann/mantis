@@ -32,35 +32,47 @@ var<private> uv_1: vec2<f32>;
 
 fn main_1() {
     var light: f32;
+    var m: mat3x3<f32>;
+    var lengths: vec3<f32>;
     var n: vec3<f32>;
 
-    let _e27 = unnamed_1.viewProjection;
-    let _e28 = model0_1;
-    let _e29 = model1_1;
-    let _e30 = model2_1;
-    let _e31 = model3_1;
-    let _e54 = position_1;
-    unnamed.gl_Position = ((_e27 * mat4x4<f32>(vec4<f32>(_e28.x, _e28.y, _e28.z, _e28.w), vec4<f32>(_e29.x, _e29.y, _e29.z, _e29.w), vec4<f32>(_e30.x, _e30.y, _e30.z, _e30.w), vec4<f32>(_e31.x, _e31.y, _e31.z, _e31.w))) * vec4<f32>(_e54.x, _e54.y, _e54.z, 1f));
+    let _e33 = unnamed_1.viewProjection;
+    let _e34 = model0_1;
+    let _e35 = model1_1;
+    let _e36 = model2_1;
+    let _e37 = model3_1;
+    let _e60 = position_1;
+    unnamed.gl_Position = ((_e33 * mat4x4<f32>(vec4<f32>(_e34.x, _e34.y, _e34.z, _e34.w), vec4<f32>(_e35.x, _e35.y, _e35.z, _e35.w), vec4<f32>(_e36.x, _e36.y, _e36.z, _e36.w), vec4<f32>(_e37.x, _e37.y, _e37.z, _e37.w))) * vec4<f32>(_e60.x, _e60.y, _e60.z, 1f));
     light = 1f;
-    let _e61 = normal_1;
-    if any((_e61 != vec3<f32>(0f, 0f, 0f))) {
-        let _e64 = model0_1;
-        let _e65 = model1_1;
-        let _e66 = model2_1;
-        let _e67 = model3_1;
-        let _e88 = mat4x4<f32>(vec4<f32>(_e64.x, _e64.y, _e64.z, _e64.w), vec4<f32>(_e65.x, _e65.y, _e65.z, _e65.w), vec4<f32>(_e66.x, _e66.y, _e66.z, _e66.w), vec4<f32>(_e67.x, _e67.y, _e67.z, _e67.w));
-        let _e96 = normal_1;
-        n = normalize((mat3x3<f32>(_e88[0].xyz, _e88[1].xyz, _e88[2].xyz) * _e96));
-        let _e99 = n;
-        light = (0.58f + (0.42f * max(dot(_e99, vec3<f32>(-0.4267896f, 0.8535792f, 0.29875273f)), 0f)));
+    let _e67 = normal_1;
+    if any((_e67 != vec3<f32>(0f, 0f, 0f))) {
+        let _e70 = model0_1;
+        let _e71 = model1_1;
+        let _e72 = model2_1;
+        let _e73 = model3_1;
+        let _e94 = mat4x4<f32>(vec4<f32>(_e70.x, _e70.y, _e70.z, _e70.w), vec4<f32>(_e71.x, _e71.y, _e71.z, _e71.w), vec4<f32>(_e72.x, _e72.y, _e72.z, _e72.w), vec4<f32>(_e73.x, _e73.y, _e73.z, _e73.w));
+        m = mat3x3<f32>(_e94[0].xyz, _e94[1].xyz, _e94[2].xyz);
+        let _e103 = m[0];
+        let _e105 = m[0];
+        let _e108 = m[1];
+        let _e110 = m[1];
+        let _e113 = m[2];
+        let _e115 = m[2];
+        lengths = vec3<f32>(dot(_e103, _e105), dot(_e108, _e110), dot(_e113, _e115));
+        let _e118 = m;
+        let _e119 = normal_1;
+        let _e120 = lengths;
+        n = normalize((_e118 * (_e119 / max(_e120, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
+        let _e125 = n;
+        light = (0.58f + (0.42f * max(dot(_e125, vec3<f32>(-0.4267896f, 0.8535792f, 0.29875273f)), 0f)));
     }
-    let _e104 = color_1;
-    let _e105 = tint_1;
-    let _e107 = light;
-    let _e108 = vec3(_e107);
-    litColor = ((_e104 * _e105) * vec4<f32>(_e108.x, _e108.y, _e108.z, 1f));
-    let _e114 = uv_1;
-    texCoord = _e114;
+    let _e130 = color_1;
+    let _e131 = tint_1;
+    let _e133 = light;
+    let _e134 = vec3(_e133);
+    litColor = ((_e130 * _e131) * vec4<f32>(_e134.x, _e134.y, _e134.z, 1f));
+    let _e140 = uv_1;
+    texCoord = _e140;
     return;
 }
 

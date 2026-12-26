@@ -173,7 +173,7 @@ public sealed partial class Assets
                     throw new InvalidDataException("GLB mesh transform is singular.");
                 var normal = Matrix4x4.Transpose(inverse);
                 foreach (var primitive in _meshes[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
-                    Append(primitive, world, normal);
+                    Append(primitive, world, normal, flatIfMissing: true);
             }
             if (node.TryGetProperty("children", out var children))
                 foreach (var child in children.EnumerateArray())
@@ -196,7 +196,7 @@ public sealed partial class Assets
 
         private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals,
             List<SkinWeights>? weights = null, int paletteSize = 0, Slot? mapped = null, List<Vector2>? secondary = null,
-            ShapeReader? shapes = null)
+            ShapeReader? shapes = null, bool flatIfMissing = false)
         {
             var attributes = primitive.GetProperty("attributes");
             if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("extensions", out _))
@@ -255,24 +255,54 @@ public sealed partial class Assets
                 return start + (int)n;
             }
             bool mirrored = world.GetDeterminant() < 0;
+            Dictionary<(int Index, Vector3 Normal), int>? splits = null;
             for (int i = 0; i < count; i += 3)
             {
                 int a = Index(i), b = Index(i + 1), c = Index(i + 2);
                 if (mirrored) (b, c) = (c, b);
+                if (normal.Count == 0)
+                {
+                    var face = Vector3.Cross(_vertices[b].Position - _vertices[a].Position,
+                        _vertices[c].Position - _vertices[a].Position);
+                    if (flatIfMissing)
+                    {
+                        // As in the scene loader, missing glTF normals mean flat faces. Split only hard edges.
+                        var n = Unit(face);
+                        (a, b, c) = (Corner(a, n), Corner(b, n), Corner(c, n));
+                    }
+                    else
+                    {
+                        // A rig keeps its vertex numbering for weights and morph targets.
+                        void Accumulate(int id) => _vertices[id] = _vertices[id] with { Normal = _vertices[id].Normal + face };
+                        Accumulate(a);
+                        Accumulate(b);
+                        Accumulate(c);
+                    }
+                }
                 _indices.Add((uint)a);
                 _indices.Add((uint)b);
                 _indices.Add((uint)c);
-                if (normal.Count != 0) continue;
-                var face = Vector3.Cross(_vertices[b].Position - _vertices[a].Position,
-                    _vertices[c].Position - _vertices[a].Position);
-                void Accumulate(int id) => _vertices[id] = _vertices[id] with { Normal = _vertices[id].Normal + face };
-                Accumulate(a);
-                Accumulate(b);
-                Accumulate(c);
             }
-            if (normal.Count == 0)
+            if (normal.Count == 0 && !flatIfMissing)
                 for (int i = start; i < _vertices.Count; i++)
                     _vertices[i] = _vertices[i] with { Normal = Unit(_vertices[i].Normal) };
+
+            int Corner(int index, Vector3 n)
+            {
+                var vertex = _vertices[index];
+                if (vertex.Normal == n) return index;
+                if (vertex.Normal == default)
+                {
+                    _vertices[index] = vertex with { Normal = n };
+                    return index;
+                }
+                splits ??= [];
+                if (splits.TryGetValue((index, n), out int copy)) return copy;
+                if (_vertices.Count >= 1_000_000) throw new InvalidDataException("Too many GLB vertices after flat shading.");
+                splits.Add((index, n), copy = _vertices.Count);
+                _vertices.Add(vertex with { Normal = n });
+                return copy;
+            }
         }
 
         private static Vector3 Unit(Vector3 v) => Finite(v.LengthSquared()) == 0 ? Vector3.Zero : Vector3.Normalize(v);

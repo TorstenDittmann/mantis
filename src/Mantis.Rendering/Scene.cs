@@ -801,6 +801,7 @@ public sealed class Scene
     // A debug frame has no resolve function, so its accumulation draws wait.
     internal bool Debugged { get; set; }
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
+    /// <summary>One draw for one object. For repeated opaque objects, use <see cref="InstanceBatcher"/> or pass an instance array.</summary>
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>
     /// Reorder the transparent batches from the farthest to the nearest eye without moving other batches.

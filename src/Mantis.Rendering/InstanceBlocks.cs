@@ -123,26 +123,19 @@ public sealed class InstanceBlocks
         var models = MemoryMarshal.Cast<Instance, float>(instances.AsSpan());
         const int Stride = 20;
         int mirrored = 0;
-        for (int i = 0; i < instances.Length; i++)
-        {
-            var m = models.Slice(i * Stride, 12);
-            var x = new Vector3(m[0], m[1], m[2]);
-            var y = new Vector3(m[4], m[5], m[6]);
-            var z = new Vector3(m[8], m[9], m[10]);
-            if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
-        }
-        Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
         for (int block = 0; block < Count; block++)
         {
             var min = new Vector3(float.PositiveInfinity);
             var max = new Vector3(float.NegativeInfinity);
             int end = Math.Min(instances.Length, (block + 1) * Size);
-            for (int i = block * Size; i < end && !empty; i++)
+            for (int i = block * Size; i < end; i++)
             {
                 var m = models.Slice(i * Stride, 16);
                 var x = new Vector3(m[0], m[1], m[2]);
                 var y = new Vector3(m[4], m[5], m[6]);
                 var z = new Vector3(m[8], m[9], m[10]);
+                if (Vector3.Dot(x, Vector3.Cross(y, z)) < 0) mirrored++;
+                if (empty) continue;
                 var center = x * c.X + y * c.Y + z * c.Z + new Vector3(m[12], m[13], m[14]);
                 var extent = Vector3.Abs(x) * r.X + Vector3.Abs(y) * r.Y + Vector3.Abs(z) * r.Z + pad;
                 min = Vector3.Min(min, center - extent);
@@ -157,6 +150,7 @@ public sealed class InstanceBlocks
             _min[block] = min;
             _max[block] = max;
         }
+        Orientation = mirrored == 0 ? 1 : mirrored == instances.Length ? -1 : 0;
         Volatile.Write(ref _valid, true);
     }
 

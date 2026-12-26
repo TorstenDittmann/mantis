@@ -9,6 +9,54 @@ public static class Geometry
     public static Mesh Cube { get; } = MakeCube();
 
     /// <summary>
+    /// Give each triangle of a static mesh its geometric normal. Corners with the same source index and
+    /// normal still share one vertex. Make this copy once, before instancing it. Remove zero-area triangles
+    /// first with <see cref="RemoveDegenerateTriangles"/>.
+    /// </summary>
+    public static Mesh FlatShaded(Mesh source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Skin != null || source.Ui != null || source.Impostor != null)
+            throw new ArgumentException("Expected a static world mesh.", nameof(source));
+        var vertices = source.Vertices;
+        var indices = source.Indices;
+        if (indices == null || indices.Length % 3 != 0 || source.Uv1?.Length < vertices.Length)
+            throw new ArgumentException("Expected complete triangles and vertex streams.", nameof(source));
+
+        var corners = new Dictionary<(uint Index, Vector3 Normal), uint>();
+        var flat = new List<Vertex>(vertices.Length);
+        var uv1 = source.Uv1 == null ? null : new List<Vector2>(vertices.Length);
+        var faces = new uint[indices.Length];
+        for (int i = 0; i < indices.Length; i += 3)
+        {
+            uint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+            if (a >= vertices.Length || b >= vertices.Length || c >= vertices.Length)
+                throw new ArgumentException($"Invalid index in triangle {i / 3}.", nameof(source));
+            var p = new Double3(vertices[a].Position);
+            var n = Double3.Cross(new Double3(vertices[b].Position) - p, new Double3(vertices[c].Position) - p).Unit().Single;
+            if (n == default || !Vector3.AllWhereAllBitsSet(Vector3.IsFinite(n)))
+                throw new ArgumentException($"Triangle {i / 3} has no finite face normal.", nameof(source));
+            for (int j = i; j < i + 3; j++)
+            {
+                uint index = indices[j];
+                if (!corners.TryGetValue((index, n), out uint place))
+                {
+                    corners.Add((index, n), place = (uint)flat.Count);
+                    flat.Add(vertices[index] with { Normal = n });
+                    uv1?.Add(source.Uv1![index]);
+                }
+                faces[j] = place;
+            }
+        }
+        var mesh = new Mesh([.. flat], faces)
+        {
+            Surface = source.Surface, Material = source.Material, Shading = source.Shading, Maps = source.Maps, Uv1 = uv1?.ToArray()
+        };
+        if (source.Source is { } origin) mesh.Describe(origin);
+        return mesh;
+    }
+
+    /// <summary>
     /// A flat-shaded mesh of a collision hull, such as a piece of a <see cref="Structure"/>. Texture coordinates are
     /// measured in world units across each face.
     /// </summary>

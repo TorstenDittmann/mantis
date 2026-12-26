@@ -48,6 +48,23 @@ public class AssetGlbTests
         Assert.All(mesh.Vertices, v => Assert.Equal(Vector3.UnitZ, v.Normal));
     }
 
+    [Fact]
+    public void MissingNormalsSplitSharedCornersEvenOnMirroredNodes()
+    {
+        // Use the six index bytes for two triangles facing opposite ways. Averaging their normals gives zero.
+        string json = Document.Replace("\"NORMAL\":2,", "")
+            .Replace("\"count\":3,\"componentType\":5123", "\"count\":6,\"componentType\":5121");
+        var mesh = Load(json, twoSided: true);
+        Assert.Equal(12, mesh.VertexCount);
+        for (int i = 0; i < 12; i++)
+        {
+            var v = mesh.Vertices[mesh.Indices[i]];
+            Assert.Equal(i % 6 < 3 ? Vector3.UnitZ : -Vector3.UnitZ, v.Normal);
+            Assert.Equal(new Vector2(.125f, .75f), v.UV);
+            Assert.Equal(.5f, v.Color.W);
+        }
+    }
+
     [Theory]
     [InlineData("\"scene\":1", "\"skins\":[{}]")]
     [InlineData("\"scene\":1", "\"textures\":[{}]")]
@@ -67,7 +84,7 @@ public class AssetGlbTests
     public void RejectsIndexBeyondVertexCount() =>
         Assert.Throws<InvalidDataException>(() => Load(Document, 3));
 
-    private static Mesh Load(string json, ushort last = 2)
+    private static Mesh Load(string json, ushort last = 2, bool twoSided = false)
     {
         var glb = new MemoryStream();
         using var writer = new BinaryWriter(glb, Encoding.UTF8, leaveOpen: true);
@@ -88,9 +105,13 @@ public class AssetGlbTests
             writer.Write(0xff0040ffu);
             foreach (float value in new[] { 1f, 1f, 0f, .125f, .75f }) writer.Write(value);
         }
-        writer.Write((ushort)0);
-        writer.Write((ushort)1);
-        writer.Write(last);
+        if (twoSided) writer.Write(new byte[] { 0, 1, 2, 0, 2, 1 });
+        else
+        {
+            writer.Write((ushort)0);
+            writer.Write((ushort)1);
+            writer.Write(last);
+        }
         writer.Write((ushort)0);
         glb.Position = 0;
         using var manifest = new MemoryStream("""{"meshes":{"stool":"stool.glb"}}"""u8.ToArray());

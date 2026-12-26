@@ -20,7 +20,10 @@ void main() {
     gl_Position = viewProjection * model * vec4(position, 1.0);
     float light = 1.0;
     if (normal != vec3(0.0)) {
-        vec3 n = normalize(mat3(model) * normal);
+        // As in lit.vert, keep normals perpendicular to faces under independent axis scales.
+        mat3 m = mat3(model);
+        vec3 lengths = vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+        vec3 n = normalize(m * (normal / max(lengths, vec3(.0000001))));
         light = 0.58 + 0.42 * max(dot(n, normalize(vec3(-0.5, 1.0, 0.35))), 0.0);
     }
     litColor = color * tint * vec4(vec3(light), 1.0);

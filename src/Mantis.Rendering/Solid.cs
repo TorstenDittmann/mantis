@@ -66,6 +66,28 @@ public sealed partial class Solid
     /// <summary>The finest mesh with a material. The copies share one set of vertices.</summary>
     public Mesh With(PbrMaterial material) => new(Mesh.Vertices, Mesh.Indices) { Material = material };
 
+    /// <summary>
+    /// Give every face its own normal at every level of detail. Keeps the outline, texture coordinates and
+    /// collision of this shape. Use few sides for broad facets, for example Solid.Cone(1, 2, 7).Faceted().
+    /// </summary>
+    public Solid Faceted() => new(this);
+
+    private Solid(Solid source)
+    {
+        Closed = source.Closed;
+        _parts = source._parts;
+        _error = source._error;
+        _surface = source._surface;
+        _finest = new(() => Facet(source._finest.Value));
+        _details = new(() => new MeshDetailSet(source.Details.Levels.Select((level, i) => i == 0 ? _finest.Value : Facet(level))));
+
+        static MeshLevel Facet(MeshLevel level)
+        {
+            var mesh = Geometry.FlatShaded(level.Mesh);
+            return new(mesh, SolidMesh.Tangents(mesh.Vertices, mesh.Indices));
+        }
+    }
+
     // ---- Boxes and planes.
 
     /// <summary>A box around the origin.</summary>
