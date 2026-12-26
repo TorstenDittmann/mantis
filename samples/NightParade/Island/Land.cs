@@ -15,7 +15,7 @@ internal sealed class Land
     private readonly TerrainGeometry _farShape;
     private readonly Woods _woods;
     private readonly Mesh _box = Solid.Box(new(1)).With(Plain);
-    private readonly DetailStream _details = new();
+    private readonly DetailStream _details = new() { Loads = 4 };
     private readonly Waters _water = new();
     private readonly Batch[] _grey;
     private readonly Dictionary<string, Batch> _places = [];
@@ -84,7 +84,7 @@ internal sealed class Land
         // After a jump everything close has to be there at once. While one walks, a little comes in every picture.
         bool jump = Vector3.Distance(eye, _was) > 60; if (_was.X > 1e5f) Woods.Heights.Begin(eye); _was = eye;
         // A picture for looking at waits for everything. In play the closest is there at once, and the far land shows until the rest has come.
-        bool whole = canvas.Blend == 1; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
+        bool whole = w.Whole; var at = new Vector2(eye.X, eye.Z); if (jump && !whole) _near.Stream(at, 56);
         else _near.Stream(at, Close, whole ? int.MaxValue : 1);
         _far.Stream(new(Isle.Middle.X, Isle.Middle.Z), 1500, jump ? int.MaxValue : 1);
         int first = scene.Batches.Count; _farShape.AppendVisible(scene, 1280, 720); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = Shades.Soil };

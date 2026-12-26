@@ -333,20 +333,42 @@ public sealed class ResidentScene
         {
             var pages = Ordered();
             drawn = new(pages.Count);
-            foreach (var page in pages) drawn.Add(page.Packed ??= Pack(page));
+            // Detail levels and parts of the same objects change together, and their pages hold the same instances.
+            // One copy of them serves all, in memory and on the GPU.
+            Dictionary<Instance[], Page>? packed = null;
+            foreach (var page in pages)
+            {
+                if (page.Packed == null)
+                {
+                    var first = page.Cells.Values.First().Batch.Instances;
+                    var twin = (packed ??= []).GetValueOrDefault(first);
+                    page.Packed = Pack(page, twin != null && Same(page, twin) ? twin : null);
+                    packed.TryAdd(first, page);
+                }
+                drawn.Add(page.Packed.Value);
+            }
         }
         _drawnDistance = false;
         foreach (ref readonly var batch in CollectionsMarshal.AsSpan(drawn)) _drawnDistance |= batch.Resident!.UsesDistance;
         return _drawn = drawn;
     }
 
-    internal Batch Pack(Page page)
+    private static bool Same(Page page, Page other)
     {
-        var instances = new Instance[page.Count];
+        if (page.Count != other.Count || page.Cells.Count != other.Cells.Count) return false;
+        foreach (var (a, b) in page.Cells.Values.Zip(other.Cells.Values))
+            if (a.Batch.Instances != b.Batch.Instances || a.Reaches != b.Reaches) return false;
+        return true;
+    }
+
+    // A twin holds the same instances in the same order, and is packed.
+    internal Batch Pack(Page page, Page? twin = null)
+    {
+        var instances = twin?.Packed!.Value.Instances ?? new Instance[page.Count];
         var data = page.Key.Data ? new Vector4[page.Count] : null;
         var charts = page.Key.Lightmap != null ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
-        Vector4[]? reaches = null;
+        Vector4[]? reaches = twin?.Packed!.Value.Resident!.Reaches;
         // Store shared ancestor tests after the draw blocks in the same storage binding.
         // Flat registrations have no trailer. Index zero always denotes the end of a chain.
         Dictionary<LodRange, int>? indices = null;
@@ -369,10 +391,10 @@ public sealed class ResidentScene
         foreach (var cell in page.Cells.Values)
         {
             var batch = cell.Batch;
-            batch.Instances.CopyTo(instances, first);
+            if (twin == null) batch.Instances.CopyTo(instances, first);
             batch.Data?.CopyTo(data!, first);
             batch.Lightmap?.Charts.CopyTo(charts!, first);
-            if (cell.Reaches != null)
+            if (twin == null && cell.Reaches != null)
             {
                 if (reaches == null) Array.Fill(reaches = new Vector4[(page.Count + 3) / 4], new(float.MaxValue));
                 cell.Reaches.CopyTo(MemoryMarshal.Cast<Vector4, float>(reaches.AsSpan())[first..]);

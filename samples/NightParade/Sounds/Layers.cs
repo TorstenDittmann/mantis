@@ -159,10 +159,10 @@ internal static class Layers
         // The marsh. One drum for a whole army, and what they have waited for.
         On("marsh-drum", new Layer("coast_drum", 1, 12, 190) { Pitch = .66f, Vary = .01f, Dull = 1300, Priority = 5 }, new Layer("sub", .35f, 8, 60)); On("marsh-gong", new Layer("marsh_gong", 1, 16, 420) { Vary = .01f, Dull = 2600, Priority = 5, Hush = .4f, Clear = true }); On("marsh-dull", new Layer("marsh_dull", .8f, 4, 40) { Vary = .04f, Dull = 1500, Priority = 3 });
         // A cart wheel of oak and iron on frozen ground, with fire on it. It is heard round two bends before it is seen.
-        On("wheel-rolls", new Layer("trunk", .55f, 6, 110) { Pitch = .62f, Vary = .10f, Dull = 1500, Priority = 4 }, new Layer("wheel_axle", .30f, 5, 70) { Pitch = 1.2f, Vary = .10f, Priority = 3 }, new Layer("embers", .5f, 4, 40) { Vary = .15f, Priority = 2 }); On("wheel-comes", new Layer("wheel_axle", 1, 16, 260) { Pitch = .55f, Vary = .03f, Dull = 2200, Priority = 5 }, new Layer("trunk", .8f, 14, 200) { Pitch = .45f, Dull = 900, Priority = 4 });
+        /* Its rolling is a loop in Night.cs. With every beat it also throws a few sparks on the road. */ On("wheel-rolls", new Layer("embers", .5f, 4, 40) { Vary = .15f, Priority = 2 }); On("wheel-comes", new Layer("wheel_axle", .6f, 12, 260) { Pitch = .55f, Vary = .03f, Dull = 1600, Priority = 5 });
         On("wheel-turn", new Layer("wheel_back", .9f, 6, 60) { Pitch = .8f, Vary = .05f, Priority = 4 }); On("wheel-rings", new Layer("anvil", .8f, 5, 80) { Pitch = .72f, Vary = .05f, Priority = 5 }, new Layer("steel_block", .7f, 3, 40) { Vary = .06f }); On("wheel-falls", new Layer("trunk", 1, 7, 90) { Pitch = .7f, Vary = .06f, Priority = 5 }, new Layer("anvil", .35f, 5, 60) { Pitch = .5f, Vary = .06f, Priority = 4 });
         // One armour alone on a road. The foot of its spear on hard ground is heard from far away, and its step beside your own.
-        On("spear-foot", new Layer("coast_drum", .55f, 9, 130) { Pitch = 1.25f, Vary = .02f, Dull = 1900, Priority = 4 }, new Layer("wood_tap", .9f, 7, 90) { Pitch = .62f, Vary = .03f, Dull = 2600, Priority = 4 }); On("spear-step", new Layer("foot_dirt", .7f, 3, 34) { Vary = .10f, Priority = 2 }, new Layer("wood_tap", .22f, 2, 24) { Pitch = 1.5f, Vary = .12f });
+        On("spear-foot", new Layer("spear_foot", 1, 7, 110) { Vary = .008f, Dull = 2400, Priority = 4 }); On("spear-step", new Layer("foot_dirt", .7f, 3, 34) { Vary = .10f, Priority = 2 }, new Layer("wood_tap", .22f, 2, 24) { Pitch = 1.5f, Vary = .12f });
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
@@ -223,6 +223,7 @@ internal static class Layers
         // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
         On("temple-voice", new Layer("temple_voice", .8f, 6, 90) { Clear = true, Priority = 4, Vary = .02f }); On("temple-breath", new Layer("temple_breath", 1, 7, 110) { Priority = 5, Clear = true, Hush = .35f });
         On("temple-drum", new Layer("temple_drum", .85f, 3, 60) { Vary = .02f, Priority = 4 }); On("temple-drum-under", new Layer("temple_drum_under", .9f, 5, 80) { Vary = .02f, Priority = 4 });
+        On("tall-fan", new Layer("tall_fan", 1, 3, 50) { Vary = .03f, Priority = 3 });
         // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
         On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });
         On("temple-lift", new Layer("temple_lift", .6f, 2.5f, 40) { Vary = .02f, Priority = 3 });

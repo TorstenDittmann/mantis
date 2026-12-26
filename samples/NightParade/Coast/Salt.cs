@@ -110,10 +110,14 @@ internal sealed class Salt
     {
         int suga = text.IndexOf("says Suga", StringComparison.Ordinal), masa = text.IndexOf("says Masa", StringComparison.Ordinal); if (suga < 0 && masa < 0) return null; var n = Of(w); var s = masa < 0 || suga >= 0 && suga < masa ? n.Suga : n.Masa; return s.Here ? s.Feet + new Vector3(0, s.Sits ? .9f : 1.35f, 0) : null;
     }
+    /// <summary>Where the bowl of the salt carrier lies while she is on the road: on the front edge of the left stove, at the corner.</summary>
+    private static Vector3 Upside(float up) { var p = SaltYard.Hut(-1, new(1.0f, SaltYard.Rim + .005f + up, .872f)); return SaltYard.On(p.X, p.Y, p.Z); }
+
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (!n._here) yield break; string word = w.Fact("salt.word"), back = w.Fact("salt.back"); bool one = One(w), two = Two(w);
         foreach (int side in (int[])[-1, 1]) if (!(one && side > 0)) { var p = SaltYard.Hut(side, SaltYard.Heap); yield return new("salt.taste" + side, SaltYard.On(p.X, SaltYard.Low(p.X, p.Z) + .5f, p.Z), "Taste the salt", g => Tastes(g, side)) { Reach = 2.2f }; }
+        if (Travellers.Away(w, "tazu")) yield return new("salt.tazu", Upside(.05f), "Look at the bowl", g => g.Tell("A bowl, upside down on the edge of the stove. It is the only one that has no dust.", 360)) { Reach = 2.2f };
         // By day one can speak with them. They answer, but only whoever stands there.
         if (n.Now is Hours.Rake or Hours.Stir)
         {
@@ -181,6 +185,7 @@ internal sealed class Salt
                 var lamp = SaltYard.On(0, SaltYard.Stone.Y + .13f, SaltYard.Stone.Z - .16f); bool lit = hour is > 17.6f and < 23 or > 3.5f and < 5.6f; Shed.Paper.Draw(canvas, Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationY(SaltYard.Turn + .3f) * Matrix4x4.CreateTranslation(lamp), RenderPass.Color, light: lit ? Homestead.Glow(canvas) : .03f);
                 if (lit) canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .22f, 0), new Vector3(1, .56f, .24f) * .16f * (1 + .05f * MathF.Sin(t * 6.3f)), 7, true) with { Scatter = .3f, Falloff = 1.0f, Specular = .3f }); }
         }
+        if (Travellers.Away(w, "tazu") && Vector3.Distance(canvas.Eye, Upside(0)) < 30) Travellers.Upside.Draw(canvas, Matrix4x4.CreateTranslation(Upside(0)));
         foreach (var s in Both)
         {
             if (!s.Here) continue; var feet = canvas.Between(s.Before, s.Feet); if (!canvas.Sees(feet, 2, 130)) continue; float far = Vector3.Distance(feet, canvas.Eye), speed = Far(s.Before, s.Feet) * 60; bool works = (s.Settled || Now == Hours.Rake && s.Road.Count == 0 && speed < 1.4f) && Now is Hours.Rake or Hours.Stir && s.Road.Count == 0;

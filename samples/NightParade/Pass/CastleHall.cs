@@ -208,8 +208,8 @@ internal static partial class Castle
         {
             Crept.Draw(canvas, here, light: glow); if (!Is(w, "awake")) Casket.Draw(canvas, seat, light: glow);
             // The light of the day comes in through a hand's breadth of ice, and by night the ice gives back what it has.
-            var blue = new Vector3(.34f, .62f, 1) * glow; canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21, true) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), blue * 11.0f, 19, false) with { Scatter = .15f });
-            canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.40f, .72f, 1) * glow * 4, 9, false) with { Scatter = .4f });
+            float noon = Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour)); var blue = Vector3.Lerp(new(.52f, .66f, .84f), new(1.02f, 1.13f, 1.22f), noon) * glow; canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21, true) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), blue * 11.0f, 19, false) with { Scatter = .15f });
+            canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.50f, .70f, .92f) * glow * 4, 9, false) with { Scatter = .4f });
         }
         else
         {
