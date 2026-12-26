@@ -18,6 +18,9 @@ internal sealed class ThatchRoof
     public Look Straw = Looks.Thatch;
     private const float Middle = .24f, In = .22f;
 
+    /// <summary>How far the straw of a long side has sunk in at a place: the side, X, and s from the eave to the ridge. For old roofs with holes.</summary>
+    public Func<int, float, float, float>? Sinks;
+
     private float Tan => (Ridge - Eave) / (Deep - Middle);
     private float Wide(float y) => y < Gable ? float.Lerp(Long, Top, (y - Eave) / (Gable - Eave)) : Top;
     private float Far(float y) => float.Lerp(Deep, Middle, (y - Eave) / (Ridge - Eave));
@@ -29,7 +32,13 @@ internal sealed class ThatchRoof
         p.Y += .13f * t * t * t * t * (1 - s) * (1 - s) + .10f * Sin(PI * s); p.Y += .030f * (s * 7 + .5f * Maker.Wave(p.X * .5f, s * 7, 8) is var c ? .5f - (c - Floor(c)) : 0) * (1 - s) * Min(1, s * 12); p.Y += .050f * Maker.Wave(p.X * .55f + 3, p.Z * .55f + p.Y * .3f, 3) + .022f * Maker.Wave(p.X * 2.1f, p.Z * 2.1f + p.Y, 4) + .010f * Maker.Wave(p.X * 6.1f, p.Z * 6.1f + p.Y * 2, 7); return p;
     }
     /// <summary>A place on the long side. T runs from -1 to 1 along it, s from the eave to the ridge.</summary>
-    public Vector3 Slope(int z, float t, float s) { float y = float.Lerp(Eave, Ridge, s), w = Wide(y); return Shaped(new(t * w, y, z * Far(y)), (1 - Abs(t)) * w, t, s, Sign(t), z); }
+    public Vector3 Slope(int z, float t, float s) { var p = Whole(z, t, s); if (Sinks != null) p -= Up_(z) * Sinks(z, p.X, s); return p; }
+    private Vector3 Whole(int z, float t, float s) { float y = float.Lerp(Eave, Ridge, s), w = Wide(y); return Shaped(new(t * w, y, z * Far(y)), (1 - Abs(t)) * w, t, s, Sign(t), z); }
+    /// <summary>The way out of the straw on a long side.</summary>
+    public Vector3 Up_(int z) => Vector3.Normalize(new(0, 1, z * Tan));
+    /// <summary>A place on a long side by its X, as if nothing had sunk in. And how long the slope is.</summary>
+    public Vector3 Upon(int z, float x, float s) => Whole(z, x / Wide(float.Lerp(Eave, Ridge, s)), s);
+    public float Slant => Sqrt((Ridge - Eave) * (Ridge - Eave) + (Deep - Middle) * (Deep - Middle));
     /// <summary>A place on the short side.</summary>
     public Vector3 Hip(int x, float t, float s) { float y = float.Lerp(Eave, Gable, s), d = Far(y); return Shaped(new(x * Wide(y), y, t * d), (1 - Abs(t)) * d, t, (y - Eave) / (Ridge - Eave), x, Sign(t)); }
     private static int Sign(float t) => t < 0 ? -1 : 1;
@@ -40,11 +49,13 @@ internal sealed class ThatchRoof
         float front = Eave - Thick + (Deep - In - Abs(z)) * Tan, run = (Gable - Eave) / (Long - Top), side = Eave - Thick + (Long - In - Abs(x)) * run; return Abs(x) > Top - .4f ? Min(front, side) : front;
     }
 
+    /// <summary>How old and how mossy the straw is at a place. The side to the north has the most moss.</summary>
+    internal Vector4 Shade(Vector3 p, int side) { float old = .5f + .5f * Maker.Wave(p.X * .4f, p.Z * .4f + p.Y * .4f, 9), low = Math.Clamp((p.Y - Eave) / 2.2f, 0, 1); float tone = .74f + .34f * old; if (Maker.Wave(p.X * .8f + side * 9, p.Y * 1.1f, 10) > .42f) tone *= 1.28f; bool north = side < 0; return new(tone * (north ? .82f : 1), tone * (north ? .86f : .98f), tone * (north ? .74f : .94f), north ? .15f + .5f * old : .55f + .45f * low); }
+
     public void Build(Maker shell, Maker fine, int stalks)
     {
         // One step for each hand's breadth of straw, however large the roof is: more is under nobody's eyes, for the eaves hang higher than a head.
         float length = Sqrt(1 + 1 / (Tan * Tan)) * (Ridge - Eave), hipRun = (Gable - Eave) / (Long - Top); var hipUp = Vector3.Normalize(new(hipRun, 1, 0));
-        Vector4 Shade(Vector3 p, int side) { float old = .5f + .5f * Maker.Wave(p.X * .4f, p.Z * .4f + p.Y * .4f, 9), low = Math.Clamp((p.Y - Eave) / 2.2f, 0, 1); float tone = .74f + .34f * old; if (Maker.Wave(p.X * .8f + side * 9, p.Y * 1.1f, 10) > .42f) tone *= 1.28f; bool north = side < 0; return new(tone * (north ? .82f : 1), tone * (north ? .86f : .98f), tone * (north ? .74f : .94f), north ? .15f + .5f * old : .55f + .45f * low); }
         foreach (int z in (int[])[-1, 1])
         {
             var out_ = Vector3.Normalize(new(0, 1, z * Tan));

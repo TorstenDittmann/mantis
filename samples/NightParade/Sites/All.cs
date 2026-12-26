@@ -26,6 +26,7 @@ internal static partial class All
         Monastery,
         Listener,
         Orchard,
+        Own,
         Paper,
         PaperHouse,
         Parade,
