@@ -68,6 +68,8 @@ internal sealed partial class Abbot
     private void Carries(Hunter h)
     {
         float k = Ticks / (float)Carried, s = k * k * (3 - 2 * k); var end = On(_perch) + new Vector3(0, 1.9f, 0); var out_ = Scale(Unit(Flat(_start - Middle)), 7); var high = Mix(_start, end, .5f) with { Y = end.Y + 4.5f } + out_; var next = Bend(_start, high, end, s); _go = Scale(next - Feet, 60); Feet = next; if (Length(Flat(_go)) > 1.5f) Ahead = Turn(Ahead, Unit(Flat(_go)), .07f); if (Ticks % 24 == 12) _w.Cue("abbot-beat", Heart, 1.2f);
+        // While the wing is before your eyes, your head falls forward. When it opens, the yard with its lamps is already small under your feet, and only near the ridge you look up again.
+        if (Ticks is > 12 and < 20) { h.Pitch = h.PitchBefore = -1.02f; } else if (Ticks > 74) h.Pitch += (-.06 - h.Pitch) * .07;
         // You hang in front of him, held at the collar.
         var hangs = Feet + Scale(Ahead, .75f) - new Vector3(0, 1.15f, 0); h.Feet = Ticks < 10 ? Mix(h.Feet, hangs, .3f) : hangs; if (Ticks > Carried - 16) h.Feet = Mix(h.Feet, On(_perch), Easing.Smooth((Ticks - Carried + 16) / 16f)); if (Ticks < Carried) return;
         h.Feet = On(_perch); h.Freed(default); Top = true; _wants = false; _w.Facts["wind.fight"] = "ridge"; _w.Cue("tread", h.Feet, .8f); if (Taken == 1) Says("“There. Now say it again.”", 200); _start = Feet; Go(Sermon.Lands);

@@ -142,6 +142,7 @@ internal sealed class ApeMotion
             case Mood.Reel when ape.Deep >= 0:
                 bool comes = ape.Deep is >= ProjectGame.Comes and < ProjectGame.Comes + 12; open = comes ? .75f : 1; snarl = 1; brow = comes ? 1 : .3f; lift = comes ? 0 : .8f; grin = .3f; lid = comes ? 1 : ape.Deep < ProjectGame.Comes ? .12f : .5f; curl = ape.Deep < ProjectGame.Comes ? .15f : .85f; quick = .5f; break;
             case Mood.Reel: open = .8f; lift = .9f; grin = .4f; lid = t < 12 ? 0 : .5f; curl = .15f; quick = .4f; break;
+            case Mood.Fall when ape.Finished: float knows = Grain.Smooth(10, 30, t); open = To(.75f, .22f, knows); lift = .8f; grin = .25f * (1 - knows); lid = To(.05f, .5f, knows); curl = To(.05f, .35f, knows); brow = snarl = 0; glow = To(.5f, .1f, knows); quick = .3f; break;
             case Mood.Fall: open = .55f; lift = .5f; grin = .3f; lid = .2f; curl = .4f; flat = false; break;
             case Mood.Stuck: open = .7f + .2f * Sin(t * .5f); brow = 1; snarl = 1; lid = .9f; curl = .55f + .3f * Sin(t * .4f); break;
             case Mood.Harried: open = .8f; brow = .8f; snarl = .9f; lid = .4f; curl = .2f; break;
@@ -157,6 +158,7 @@ internal sealed class ApeMotion
                 // Before a first blow the hand opens like a fan and closes to a claw, and the teeth come slowly.
                 if (ape.Teaches && !after && b.Name is "hook") curl = threat < .55f ? To(.42f, .02f, Grain.Smooth(.1f, .4f, threat)) : To(.02f, .80f, Grain.Smooth(.55f, .85f, threat)); if (ape.Teaches && !after) open = .10f + .85f * Grain.Smooth(.35f, 1, threat); break;
         }
+        if (ape.Calmed && ape.Mood == Mood.Stalk) { float since = ape.Breathes; bool lets = since is > 14 and < 40; brow = .12f; snarl = 0; pout = lets ? .75f : 0; open = lets ? .30f : .03f; lid = since is > 4 and < 34 ? .30f : .66f; curl = .30f; (palm, flat) = (default, false); }
         if (_wince > 0) { _wince--; if (ape.Mood is not (Mood.Dead or Mood.Laugh)) { brow = 1; snarl = 1; grin = .5f; lift = 0; pout = 0; lid = 0; open = .30f; quick = .55f; } }
         for (int i = 0; i < Face.Length; i++) Face[i] = To(Face[i], Math.Clamp(want[i], 0, 1), quick);
         Glow = To(Glow, glow * lid * (1 - Face[6]), .2f);
