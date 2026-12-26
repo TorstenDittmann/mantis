@@ -26,7 +26,7 @@ internal static class Loft
     public static Homestead Home => _home ??= Make(); private static Homestead? _home;
     private static Homestead Make()
     {
-        var (h, at) = Momiji.Tea; return new() { House = Made, At = at.On(-h.X + X, Dress.Rise, h.Z - Z), Turn = at.Turn, Aloft = true, Near = 9, Room = new(X, 0, Z), Walls = Boxes };
+        var (h, at) = Momiji.Tea; return new() { House = Made, At = at.On(-h.X + X, Dress.Rise, h.Z - Z), Turn = at.Turn, Aloft = true, Near = 9, Room = new(X, 0, Z), Daylit = .40f, Walls = Boxes };
     }
 
     // ---------------------------------------------------------------- the points for a scene, in the world
