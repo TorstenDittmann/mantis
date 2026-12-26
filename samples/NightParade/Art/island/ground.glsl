@@ -21,7 +21,7 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     vec3 p = i.position; float far = smoothstep(6., 45., away);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
     // The sea sorts its pebbles: fine ones at the water, larger ones the further back it had to throw them, in long low walls. Every size lies turned another way, so no row goes on.
-    float high_ = p.y + 12., beach = smoothstep(430., 445., p.z) * step(.004, share.w) * (1. - smoothstep(6., 9., high_)); vec3 sort = vec3(1., 0., 0.); vec2 pa = p.xz + .5 * vec2(cloud(p.xz * .37), cloud(p.xz * .37 + 7.)), pb = turned(pa) + 3.1, pc = turned(pb) + 8.7;
+    float high_ = p.y + 12., beach = max(smoothstep(430., 445., p.z), 1. - smoothstep(-260., -240., p.z)) * step(.004, share.w) * (1. - smoothstep(6., 9., high_)); vec3 sort = vec3(1., 0., 0.); vec2 pa = p.xz + .5 * vec2(cloud(p.xz * .37), cloud(p.xz * .37 + 7.)), pb = turned(pa) + 3.1, pc = turned(pb) + 8.7;
     if (beach > 0.) {
         float back = high_ + 1.5 * (cloud(p.xz * .21 + 3.) - .5) + .8 * (cloud(p.xz * .9 + 13.) - .5) + .30 * sin(high_ * 5.5); vec4 g0 = mix(texture(shingle, pa / .62), texture(shingle, pb / 2.9), .55 * far), g1 = mix(texture(shingle, pb / 1.7), texture(shingle, pc / 6.1), .45 * far), g2 = texture(shingle, pc / 4.3);
         sort = vec3(1. - smoothstep(.35, 1.1, back), 0., smoothstep(1.5, 2.6, back)); sort.y = max(1. - sort.x - sort.z, 0.); vec3 lift = (sort + .7 * vec3(g0.a, g1.a, g2.a)) * step(.004, sort); sort = max(lift - max(lift.x, max(lift.y, lift.z)) + .14, 0.); sort /= sort.x + sort.y + sort.z;
@@ -98,11 +98,14 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
         float white_ = max(shell.x * step(shell.y, lies), small_.x * step(small_.y, lies * 1.2)) * near; s.baseColor = mix(s.baseColor, mix(vec3(.42, .37, .31), vec3(.62, .57, .50), fract(shell.y * 31.)) * (.75 + .25 * shell.z), white_); high = mix(high, .95, max(white_, c * weed));
     }
     // Steep ground is bare rock, with moss in its hollows.
-    float steep = smoothstep(.80, .66, i.normal.y + .20 * (wide - .5) + .10 * (fine - .5));
+    // By the sea no moss and no pebble holds on a slope: what one sees from a boat is rock.
+    float cliff = smoothstep(430., 445., p.z) * (1. - smoothstep(5., 14., high_)); float steep = smoothstep(.80, .66, i.normal.y - .11 * cliff + .20 * (wide - .5) + .10 * (fine - .5));
     if (steep > 0.) {
         vec3 w = abs(i.normal); w.y *= .4; w /= w.x + w.y + w.z; vec4 r = texture(rock, p.zy / 3.4) * w.x + texture(rock, p.xz / 3.4) * w.y + texture(rock, p.xy / 3.4) * w.z; r.rgb *= vec3(.80, .72, .60) * mix(.55, 1.2, cloud(vec2(p.x + p.z, p.y * .35) * .35)) * mix(vec3(1.), vec3(.36, .39, .42), ash);
         float melt = molten(p); if (melt > 0.) { vec4 v = lava(p, r.a, away); r.rgb = mix(r.rgb, v.rgb, melt); s.normal = normalize(s.normal + vec3(0., melt * steep * v.w, 0.)); }
-        steep = clamp(steep + (r.a - high) * steep * (1. - steep) * 3., 0., 1.); s.baseColor = mix(s.baseColor, mix(r.rgb, b.rgb * .8, smoothstep(.45, .7, fine * .6 + (1. - r.a) * .5) * (1. - .85 * melt)), steep); high = mix(high, r.a, steep);
+        steep = clamp(steep + (r.a - high) * steep * (1. - steep) * 3., 0., 1.); s.baseColor = mix(s.baseColor, mix(r.rgb, b.rgb * .8, smoothstep(.45, .7, fine * .6 + (1. - r.a) * .5) * (1. - .85 * melt) * (1. - .8 * cliff)), steep); high = mix(high, r.a, steep);
+        // The relief of what lies on level ground would stand on a cliff like scales. There the rock has its own.
+        if (cliff > 0.) { vec3 n = normalize(i.normal), px = dFdx(p), py = dFdy(p), ax_ = cross(py, n), ay_ = cross(n, px); float area = dot(px, ax_); vec3 slope = sign(area) * (dFdx(r.a) * ax_ + dFdy(r.a) * ay_); s.normal = normalize(mix(s.normal, normalize(abs(area) * n - .22 * (1. - far) * slope), min(1., steep * 1.4) * cliff)); }
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));

@@ -55,6 +55,8 @@ internal sealed class Dog(ProjectGame game)
     public Func<(Vector3 Feet, Vector3 Ahead)?>? Lent;
     /// <summary>It sits in something that carries it, and looks at something. Whoever moves that says in each step where it is, before the dog moves.</summary>
     public (Vector3 At, Vector3 Face)? Rides;
+    /// <summary>Somebody else says in each step where it goes, what it does there, and what is under its feet: for ground that is not in the land.</summary>
+    public (Vector3 At, Vector3 Face, string? Act, Func<Vector3, float> Floor)? Treads;
     private readonly Amble _amble = new(game);
     /// <summary>The place off the road to which it leads at this moment, for the player of whole games.</summary>
     internal Astray.Lead? Showing => _amble.Lead;
@@ -65,12 +67,15 @@ internal sealed class Dog(ProjectGame game)
     public void Sing(int ticks) { if (Mood == Dogs.Heel && _visit == null && Lent == null) _sings = ticks; } private int _sings;
     /// <summary>It eats what somebody holds out. For a quarter of an hour it comes back to a fight sooner.</summary>
     public void Feed() { (_eats, _fed) = (Meal, 60 * 60 * 15); } private const int Meal = 330; private int _eats, _fed; public bool Eats => _eats > 0;
-    public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
+    /// <summary>How it sits while it visits somebody: "arrives", "tilts", "holds". Null: as a dog sits.</summary>
+    public string? Manner { get; set { if (field == value) return; field = value; _mannered = 0; } }
+    private int _mannered;
+    public void Leave() { if (_visit == null) return; _visit = null; Manner = null; Go(Dogs.Heel); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
-        if (Whiteout.Called(game) || Tale.Parade.Called(game)) return;
+        if (Whiteout.Called(game) || Tale.Parade.Called(game) || Thin.Called(game)) return;
         game.Cue("whistle", game.Hunter.Eyes, .8f);
         // It hears you up there. From right below it dares to jump.
         if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
@@ -239,6 +244,7 @@ internal sealed class Dog(ProjectGame game)
                 break;
         }
         if (Rides is { } seat) { if (Mood is Dogs.Sit or Dogs.Heel or Dogs.Lead or Dogs.Point) { Go(Dogs.Sit); Feet = seat.At; Ahead = Turn(Ahead, Unit(Flat(seat.Face - Feet)), .06f); (_speed, _pace, Eye) = (0, 0, seat.Face); Show(); return; } Rides = null; }
+        if (Treads is { } led) { Feet = led.At; if (Far(led.At, Before) > .004f) Ahead = Turn(Ahead, Unit(Flat(led.At - Before)), .2f); else if (Far(led.Face, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(led.Face - Feet)), .1f); (_speed, Eye) = (0, led.Face); Gait += Far(Feet, Before); Show(); return; }
         if (_flies > 0) { Fly(); return; } if (_lands > 0) { _lands--; want = 0; }
         // Out of the water, it stops and shakes itself, as every dog does beside the one person who is dry.
         if (MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) < 1.6f) _wet = true; else if (_wet && MathF.Abs(Feet.Z - Valley.Stream(Feet.X)) > 5 && Mood is (Dogs.Heel or Dogs.Lead or Dogs.Point)) { _wet = false; Soaked = MathF.Max(Soaked, .8f); _shakes = 93; }
@@ -360,7 +366,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
             case Dogs.Sit when Rides is { } seat: (act, watch) = ("sit", seat.Face); break;
             case Dogs.Sit when _visit is { } v && _onward.Asks: act = stands ? "come" : null; watch = stands ? face : null; break;
-            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
+            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Manner is { } way ? way : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, Manner == null ? 1.2f : 1.62f, 0); since = Manner == null ? _still : Math.Min(_still, ++_mannered); break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;
@@ -372,9 +378,10 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Hurt: act = stands && Ticks % 260 > 110 ? "lick" : "hurt"; watch = face; break;
         }
         Shows = Math.Clamp(Shows + (Mood == Dogs.Bars || Mood == Dogs.Above && Knows ? .025f : -.02f), 0, 1);
+        if (Treads is { } led) (act, watch) = (led.Act, led.Act is null or "track" ? null : led.Face);
         if (_shakes > 0) (act, since, watch) = ("shake", 92 - _shakes, null);
         if (_flies > 0) (act, since, watch) = (_high > 0 ? "drops" : "thrown", _long - _flies, null); else if (_lands > 0) (act, since, watch) = ("lands", Down - _lands, null);
-        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Rides != null ? p with { Y = Feet.Y } : _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
+        Motion.Tick(new(Feet, MathF.Atan2(Ahead.X, -Ahead.Z), act, since, watch, near < 3 ? .5f : 0), p => Treads is { } own ? p with { Y = own.Floor(p) } : Rides != null ? p with { Y = Feet.Y } : _flies > 0 ? Ground.On(p) + new Vector3(0, Feet.Y - Ground.On(Feet).Y, 0) : Mood == Dogs.Taken ? p with { Y = Feet.Y - (Dot(p - Feet, Ahead) > 0 ? .24f : 0) } : Ground.On(p));
     }
 
     /// <summary>Where it was against the beast when its teeth closed. From there it wheels round to the heel, and the beast turns after it.</summary>

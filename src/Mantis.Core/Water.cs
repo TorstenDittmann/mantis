@@ -41,7 +41,8 @@ public sealed class Water
     }
 
     public bool HasSea { get; }
-    public WaterWaves? Waves { get; }
+    /// <summary>Waves on the sea, or null for a lake. Give it waves of the same length and direction to let them grow or fall without a jump.</summary>
+    public WaterWaves? Waves { get; set; }
     public WaterBed? Bed { get; }
     public IReadOnlyList<River> Rivers { get; }
 
@@ -116,7 +117,8 @@ public sealed class Water
         set => field = float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
-    public long Tick { get; private set; }
+    /// <summary>Ticks that the waves have run. Two waters with the same waves and the same tick have their crests at the same places.</summary>
+    public long Tick { get; set; }
 
     /// <summary>Time that the waves have run.</summary>
     public double Seconds => Tick * (1.0 / 60);

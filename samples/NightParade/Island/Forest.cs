@@ -67,9 +67,19 @@ internal static class Forest
         float a = Dice(x, z, 5), b = Dice(x, z, 6); if (Stone(x, z)) return (.7f + a * .6f, .8f + b);
         // Here a thicket of thin ones, there old ones far apart, and now and then a giant.
         float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), giant = Dice(x, z, 10);
+        // Nobody has ever cut a tree beside a shrine.
+        if (Holy(x, z) > giant) return (1.05f + .50f * a * a, 34 + 7 * b);
         if (giant > .982f && age > .35f) return (.80f + .35f * a, 27 + 6 * b);
         float r = Math.Clamp(.2f + .32f * (.55f * a + .9f * (age - .28f)), .17f, .52f); if (Dice(x, z, 9) < Broad(x, z)) return (r, 7.5f + 11 * r + 3 * b);
         return (r, 12 + 20 * r + 3.5f * b);
+    }
+
+    private static readonly Vector3[] Shrines = [.. Isle.Places.Where(p => p.Kind == "shrine").Select(p => p.At with { Y = p.Radius })];
+    /// <summary>The share of trees that are as old as the shrine beside them.</summary>
+    private static float Holy(float x, float z)
+    {
+        float most = 0; foreach (var s in Shrines) { float dx = x - s.X, dz = z - s.Z, far = dx * dx + dz * dz; if (far < (s.Y + 42) * (s.Y + 42)) most = MathF.Max(most, .75f * Smooth(s.Y + 42, s.Y + 16, MathF.Sqrt(far))); }
+        return most;
     }
 
     public static Pillar[] Plant(int x0, int z0, int size)
@@ -112,6 +122,11 @@ internal static class Forest
         // Old trees keep the young ones away, so a thicket is dense and an old wood is open.
         float age = SeededNoise.Value(new Vector2(x / 31, z / 31), 71), room = Mix(1, .52f, Smooth(.35f, .75f, age));
         if (Valley.Near(p).Off < 60) return .97f * room;
+        // A boulder does not stay on a wall of rock.
+        if (Stone(x, z)) { float dx = Isle.Shape(x + 2, z) - high, dz = Isle.Shape(x, z + 2) - high; if (dx * dx + dz * dz > 2.2f) return 0; }
+        if (Holy(x, z) is > .2f and var holy) return MathF.Max(.62f, .9f * holy);
+        // Beyond the first valley the trunks stand close together in dark groups, and between those the sun reaches the ground.
+        float group = SeededNoise.Value(new Vector2(x / 37, z / 37), 83) * .7f + SeededNoise.Value(new Vector2(x / 15, z / 15), 84) * .3f, dense = Smooth(.50f, .62f, group), bare = Smooth(.46f, .36f, group); room = Mix(room, 1, .85f * dense) * (1 - .88f * bare);
         float grove = SeededNoise.Value(new Vector2(x / 95, z / 95), 31);
         return Isle.At(p) switch
         {
