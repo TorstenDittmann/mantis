@@ -1,4 +1,4 @@
 {
   "make": {},
-  "surfaces": { "coast_robe": { "source": "coast/robe.glsl", "vertex": "coast/robe.vert.glsl" } }
+  "surfaces": { "coast_robe": { "source": "coast/robe.glsl", "vertex": "coast/robe.vert.glsl" }, "coast_cavelight": { "source": "coast/cavelight.glsl", "lighting": "unlit" } }
 }
