@@ -239,7 +239,7 @@ internal sealed partial class Hunter(ProjectGame game)
         if (guard && !Guarding) { _guard = _still > 9 ? 0 : 99; Go(Act.Ready); }
         if (guard) { _guard++; _still = 0; } else _still++;
         Guarding = guard;
-        if (!guard) Guard = MathF.Min(100, Guard + (_spent < 26 || Act is Act.Draw or Act.Cut ? .06f : SinceHurt > 40 ? .55f : .2f) * (1 - Wet));
+        if (!guard) Guard = MathF.Min(100, Guard + (_spent < 26 || Act is Act.Draw or Act.Cut ? .06f : SinceHurt > 40 ? Homes.Own.Bathed(game) ? .70f : .55f : .2f) * (1 - Wet));
 
         if (fire && Round == 0 && GoesRound()) fire = false; else Swinging(input, fire, held, move);
         bool round = Round > 0; if (round) { Whirl(); move = default; }
@@ -442,7 +442,7 @@ internal sealed partial class Hunter(ProjectGame game)
             if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
             Streak++; if (!foe.Dry) Blood = MathF.Min(1, Blood + (Heavy ? .5f : .3f));
-            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (_slow ? .6f : 1) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0));
+            float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (_slow ? .6f : 1) * (1 + .12f * game.Bones + (game.Fact("ground") != "" ? .10f : 0) + (Homes.Own.Honed(game) ? .08f : 0));
             _drag = foe.Hard(hit.Part) ? 7 : Heavy ? 3 : 2; if (Blows.Count >= 12) Blows.RemoveAt(0);
             // It lies in what is before you, not at the rim of it, on the side that you see. The wound is there too.
             var bone = foe.Body[hit.Part]; var (_, along, _) = Closest(Eyes, Eyes + Scale(Sight, 3), bone.A, bone.B); var core = Mix(bone.A, bone.B, along); hit.At = Mix(hit.At, core + Scale(Unit(Eyes - core), bone.Radius), .7f);
