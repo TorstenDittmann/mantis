@@ -68,6 +68,8 @@ internal static class Kitchen
         Offer("kitchen.cloth", Cloth_ + new Vector3(0, .06f, 0), "Dry your legs", g => g.Fact("kitchen.cloth") == "", g => { g.Facts["kitchen.cloth"] = "1"; g.Cue("cloth", g.Hunter.Feet, .9f); });
         Offer("kitchen.soup", Bowl_ + new Vector3(0, .16f, 0), "Eat the soup", g => g.Fact("kitchen.soup") == "", g => { g.Facts["kitchen.soup"] = "1"; g.Hunter.Health = 100; g.Cue("cup", g.Hunter.Eyes, .5f); g.Cue("chew", g.Hunter.Eyes, .7f); });
         Offer("kitchen.pay", Bowl_ + new Vector3(0, .10f, 0), "Two mon for the soup", g => g.Fact("kitchen.soup") == "1", g => { g.Facts["kitchen.soup"] = "paid"; Town.Pay(g, -2); });
+        // His debts stand there too, and nobody has asked him for them.
+        Offer("kitchen.spoon", Slab(2, .31f, 1.12f, .03f), "Put the spoon back", g => g.Fact("loot.spoon") == "has", g => { g.Facts["loot.spoon"] = "back"; g.Cue("wood", g.Hunter.Eyes, .6f); g.Tell("Under the table, in chalk that is quite fresh: “Dog, one spoon.”", 300); });
         Offer("kitchen.debts", Slab(2, .31f, 1.12f, .03f), "Read the chalk under the table", g => g.Fact("kitchen.debts") == "", g => { g.Facts["kitchen.debts"] = "read"; g.Tell("“Hunter, one soup.” Fifty-nine years old, and nobody has wiped it away.", 300); });
         Offer("kitchen.other", Slab(2, .31f, 1.12f, .03f), "Two mon for the other hunter", g => g.Fact("kitchen.debts") == "read", g => { g.Facts["kitchen.debts"] = "paid"; Town.Pay(g, -2); g.Cue("rub", Slab(g, 2), .8f); });
     }

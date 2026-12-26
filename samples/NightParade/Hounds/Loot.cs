@@ -1,0 +1,221 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Core;
+using Mantis.Rendering;
+using MantisProject.Homes;
+using static MantisProject.Exact;
+
+namespace MantisProject.Hounds;
+
+/// <summary>
+/// What he has stolen. Five places where the ground was opened, in a ring before a hollow stump in the fog, and the dog sits down on one of them and looks at the sky. Where there is nothing to find he lets you dig in peace. Go towards one that
+/// has something and he lies down on it before you do. So one reads him, draws him off to the wrong side and is quicker, or whistles, which works once. After the second thing he stops pretending and digs up the last one himself.
+/// Facts: "loot.0" to "loot.4" are open, "loot.glove", "loot.spoon" and "loot.brush" are has (the spoon also back, the brush also left), "astray.loot" how it ended.
+/// </summary>
+internal sealed class Loot
+{
+    private static readonly ConditionalWeakTable<ProjectGame, Loot> Games = [];
+    public static Loot Of(ProjectGame w) => Games.GetValue(w, _ => new());
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
+
+    public const int Heaps = 5; private const int Digs = 110, Slow = 24;
+    public static Vector3 Middle => Ground.On(Astray.Loot.To);
+    private static readonly float[] Turns = [.35f, 1.75f, 2.80f, 4.05f, 5.30f], Out = [2.7f, 3.3f, 2.5f, 3.2f, 2.8f];
+    public static Vector3 Heap(int i) { var (s, c) = SinCos(Turns[i]); var m = Astray.Loot.To; return Ground.On(new(m.X + s * Out[i], 0, m.Z + c * Out[i])); }
+    /// <summary>There is something in the first, the third and the fourth. The other two are full of what a dog finds worth keeping.</summary>
+    public static bool Full(int i) => i is 0 or 2 or 3;
+    public static bool Opened(ProjectGame w, int i) => w.Fact("loot." + i) != "";
+    private static int Found(ProjectGame w) { int n = 0; for (int i = 0; i < Heaps; i++) if (Full(i) && Opened(w, i)) n++; return n; }
+    private static int Left(ProjectGame w) { for (int i = 0; i < Heaps; i++) if (Full(i) && !Opened(w, i)) return i; return -1; }
+
+    internal enum Does { Off, Sits, Runs, Comes, Digs, Gives, Buries }
+    public Does Now { get; private set; } private int _since, _digs = -1, _far, _slow, _runs, _whistles, _nudged = -999; private Vector3 _from, _at; private bool _laid;
+    /// <summary>On which of the heaps he is, or goes to.</summary>
+    public int On { get; private set; }
+    /// <summary>How far your hands are, from 0 to 1, and in which of them.</summary>
+    public float Work => _digs < 0 ? 0 : _far / (float)Digs; public int Hole => _digs;
+
+    private void Do(ProjectGame w, Does now, Vector3 to) { (Now, _since, _from, _at) = (now, 0, w.Dog.Feet, to); }
+    private bool Walks(float speed) { float far = Far(_from, _at); return _since * speed / 60 >= far; }
+    private Vector3 Way(float speed) => Ground.On(Mix(_from, _at, MathF.Min(1, _since * speed / 60 / MathF.Max(.05f, Far(_from, _at)))));
+
+    public static void Tick(ProjectGame w)
+    {
+        if (w.Chapter != Chapter.Free) return; var n = Of(w); float far = Far(w.Hunter.Feet, Middle); if (far > 220) { n._laid = false; return; } if (!n._laid) { n._laid = true; Trail(w); }
+        if (far > 26 || w.Rival != null || w.Fact("astray.loot") != "" && n.Now == Does.Off) { if (n.Now != Does.Off) n.Lets(w); return; }
+        n.Goes(w);
+    }
+    private void Lets(ProjectGame w) { Now = Does.Off; _digs = -1; w.Dog.Treads = null; }
+
+    private void Goes(ProjectGame w)
+    {
+        var d = w.Dog; var h = w.Hunter; _since++;
+        if (Now == Does.Off)
+        {
+            if (d.Showing != Astray.Loot || d.Notices != "there" || d.Mood != Dogs.Heel || Far(h.Feet, Middle) > 13) return;
+            if (Found(w) >= 2) { Last(w); return; } On = Left(w); Do(w, Does.Runs, Heap(On)); w.Cue("sniff", d.Feet, .7f); return;
+        }
+        Hands(w); var eyes = h.Eyes; var away = Ground.On(Scale(d.Feet, 2) - h.Feet) + new Vector3(0, 3.2f, 0); float near = Far(h.Feet, d.Feet);
+        void Is(Vector3 at, Vector3 face, string? act) => d.Treads = (at, face, act, p => Ground.Height(p.X, p.Z));
+        // What is open needs no guard any more.
+        if (Now is Does.Sits or Does.Comes && Opened(w, On) && Found(w) < 2 && Left(w) is >= 0 and var other) { On = other; if (Now == Does.Sits) Do(w, Does.Runs, Heap(On)); }
+        switch (Now)
+        {
+            case Does.Sits:
+                Is(_at, away, near < 1.7f ? "lie" : _since % 700 > 560 ? "tilts" : "sit"); if (near < 1.7f && _since - _nudged > 400) { _nudged = _since; w.Cue("breath", d.Feet, .6f); }
+                // He sees where you go, and he takes his time to be sure of it. Who has only just lain down has to get up first.
+                int wants = Closest(h.Feet); if (wants >= 0 && wants != On && Full(wants) && !Opened(w, wants)) { if (++_slow > Slow + (_since < 260 && _runs > 1 ? 55 : 0)) { On = wants; Do(w, Does.Runs, Heap(On)); w.Cue("pant", d.Feet, .6f); } } else _slow = 0;
+                break;
+            case Does.Runs:
+                float quick = MathF.Max(2.6f, 5 - .5f * _runs); bool there = Walks(quick); Is(Way(quick), there ? away : _at, null); if (!there) break; _slow = 0; _runs++; Do(w, Does.Sits, _at); _nudged = -300;
+                // He lies down on your hands, if need be.
+                if (_digs == On) { _digs = -1; w.Cue("cloth", d.Feet, .6f); w.Cue("grunt", d.Feet, .4f); }
+                break;
+            case Does.Comes:
+                bool here = Walks(4.4f); Is(Way(4.4f), here ? _since % 260 > 130 ? Heap(On) : eyes : _at, here ? "glum" : null); if (_since > 420) { Do(w, Does.Runs, Heap(On)); } break;
+            case Does.Digs:
+                bool at = Walks(1.7f); int own = _since - (int)(Far(_from, _at) / 1.7f * 60); Is(Way(1.7f), at ? Heap(On) : _at, at ? "dig" : "glum"); if (!at) break; if (own % 22 == 5) w.Cue("dig", Heap(On), .55f); if (own < 190) break;
+                w.Facts["loot." + On] = "1"; w.Facts["loot.last"] = On.ToString(); w.Cue("sniff", d.Feet, .7f); Do(w, Does.Gives, Ground.On(d.Feet + Scale(Unit(Flat(d.Feet - Heap(On))), .45f))); break;
+            case Does.Gives:
+                float creeps = Far(_from, _at) < .6f ? .22f : 1.4f; bool back = Walks(creeps); Is(Way(creeps), back ? _since % 400 > 250 ? Lies : eyes : eyes, back ? "holds" : "glum"); break;
+            case Does.Buries:
+                bool over = Walks(1.6f); int then = _since - (int)(Far(_from, _at) / 1.6f * 60); Is(Way(1.6f), over ? Heap(On) : _at, over ? "dig" : null); if (over && then % 26 == 5) w.Cue("dig", Heap(On), .45f); if (then == 170) w.Facts.Remove("loot." + On);
+                if (then > 200) { Lets(w); w.Cue("shake", d.Feet, .5f); } break;
+        }
+    }
+    private void Last(ProjectGame w) { On = Left(w); if (On < 0) { On = int.TryParse(w.Fact("loot.last"), out int last) ? last : 3; Do(w, Does.Gives, Beyond(w, 1.1f)); return; } Do(w, Does.Digs, Beyond(w, .66f)); }
+    private Vector3 Beyond(ProjectGame w, float far) { var heap = Heap(On); return Ground.On(heap + Scale(Unit(Flat(heap - w.Hunter.Feet)), far)); }
+    private static int Closest(Vector3 p) { for (int i = 0; i < Heaps; i++) if (Far(p, Heap(i)) < 1.9f) return i; return -1; }
+
+    /// <summary>Both hands in the earth. Whoever goes away meanwhile has to begin again.</summary>
+    private void Hands(ProjectGame w)
+    {
+        if (_digs < 0) return; var at = Heap(_digs); if (Far(w.Hunter.Feet, at) > 1.9f) { _digs = -1; return; } if (_far % 19 == 3) { w.Cue("dig", at, .7f); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .05f); } if (++_far < Digs) return;
+        int i = _digs; _digs = -1; w.Facts["loot." + i] = "1"; if (!Full(i)) { w.Cue("block", at, .25f); return; }
+        w.Facts["loot.last"] = i.ToString(); w.Cue("sniff", w.Dog.Feet, .8f); if (i == On && Now is Does.Sits or Does.Runs && Left(w) is >= 0 and var next && Found(w) < 2) { On = next; Do(w, Does.Runs, Heap(On)); }
+    }
+    /// <summary>What lies in an open one: the glove first, then the spoon, whichever of them it was.</summary>
+    private static string Thing(ProjectGame w) => w.Fact("loot.glove") == "" ? "glove" : w.Fact("loot.spoon") == "" ? "spoon" : "brush";
+    /// <summary>Which of the open ones still has something in it.</summary>
+    private static int Holds(ProjectGame w) { int taken = (w.Fact("loot.glove") != "" ? 1 : 0) + (w.Fact("loot.spoon") != "" ? 1 : 0) + (w.Fact("loot.brush") != "" ? 1 : 0); if (Found(w) <= taken) return -1; return int.TryParse(w.Fact("loot.last"), out int last) ? last : -1; }
+    private Vector3 Lies => Heap(On) + new Vector3(0, .05f, 0);
+
+    /// <summary>A whistle. The first time he comes, and one sees what it costs him. After that he has not heard it.</summary>
+    public static bool Called(ProjectGame w)
+    {
+        if (!Games.TryGetValue(w, out var n) || n.Now == Does.Off) return false; w.Cue("whistle", w.Hunter.Eyes, .8f); if (n.Now is not (Does.Sits or Does.Runs)) return true;
+        if (n._whistles++ > 0) { n._since = 561; return true; } var h = w.Hunter; n.Do(w, Does.Comes, Ground.On(h.Feet + Scale(Unit(Flat(w.Dog.Feet - h.Feet)), 1.15f))); w.Cue("whine", w.Dog.Feet, .7f); return true;
+    }
+
+    public static IEnumerable<Handle> Handles(ProjectGame w)
+    {
+        var h = w.Hunter; if (Far(h.Feet, Middle) > 7) yield break; var n = Of(w); int holds = Holds(w); if (n.Now == Does.Buries) yield break;
+        for (int i = 0; i < Heaps; i++)
+        {
+            int k = i; var at = Heap(k); if (Far(h.Feet, at) > 2.3f) continue; bool under = n.Now is Does.Sits or Does.Runs && n.On == k && Far(w.Dog.Feet, at) < .6f;
+            if (under) yield return new("loot.push", w.Dog.Feet + new Vector3(0, .35f, 0), "Push him aside", g => { g.Cue(Of(g)._since % 2 == 0 ? "whine" : "breath", g.Dog.Feet, .7f); g.Cue("cloth", g.Dog.Feet, .5f); g.Once("He makes himself heavy.", 170); }) { Reach = 2.3f };
+            else if (!Opened(w, k) && n._digs < 0 && n.Now is not (Does.Digs or Does.Gives)) yield return new("loot.dig", at + new Vector3(0, .12f, 0), "Dig here", g => { var t = Of(g); (t._digs, t._far) = (k, 0); }) { Reach = 2.3f };
+        }
+        if (n.Now == Does.Gives)
+        {
+            if (w.Fact("loot.brush") != "") yield break; var lies = n.Lies + new Vector3(0, .06f, 0);
+            yield return new("loot.brush", lies, "Take the brush", g => { g.Facts["loot.brush"] = "has"; g.Facts["astray.loot"] = "took"; g.Cue("cloth", lies, .4f); var t = Of(g); t.Lets(g); g.Cue("bark", g.Dog.Feet, .7f); }) { Reach = 2.4f };
+            yield return new("loot.leave", lies + new Vector3(0, -.05f, 0) + Scale(Unit(Flat(w.Dog.Feet - lies)), .5f), "Push it back to him", g => { g.Facts["astray.loot"] = g.Facts["loot.brush"] = "left"; g.Cue("sniff", g.Dog.Feet, .8f); var t = Of(g); t.Do(g, Does.Buries, t.Beyond(g, .66f)); }) { Reach = 2.6f };
+            yield break;
+        }
+        if (holds < 0 || Far(h.Feet, Heap(holds)) > 2.4f) yield break; string what = Thing(w); if (what == "brush") yield break; var there = Heap(holds) + new Vector3(0, .06f, 0);
+        yield return new("loot." + what, there, what == "glove" ? "Take your glove" : "Take the spoon", g =>
+        {
+            g.Facts["loot." + what] = "has"; g.Cue(what == "glove" ? "cloth" : "wood", there, .5f); g.Tell(what == "glove" ? "Your left one. You bought new ones in spring." : "It has a mark on the handle, burned in: the tea house in Momiji.", 260); var t = Of(g); if (Found(g) >= 2 && t.Now is Does.Sits or Does.Runs or Does.Comes) t.Last(g);
+        }) { Reach = 2.4f };
+    }
+
+    /// <summary>His prints come and go on the same line, small ones under the large ones: he has done this since he was as long as a hand.</summary>
+    private static void Trail(ProjectGame w)
+    {
+        var l = Astray.Loot; var prints = Prints.Of(w); int k = 0; for (float s = 1; s < l.Length - 3; s += .42f, k++) { var on = Astray.On(l, s); bool back = k / 9 % 3 == 1; var at = Astray.Point(l, s) + Scale(Right(on), .35f * SinCos(s * .4).Sin); prints.Leave(Prints.Before, Mark.Paw, at, back ? Scale(on, -1) : on, k % 2 == 0, .6f, k / 7 % 4 == 2 ? .55f : 1).Lasts = true; }
+        for (int i = 0; i < 44; i++) { float a = i * 2.4f; var (s, c) = SinCos(a); var at = Heap(i % Heaps) + Scale(new Vector3(s, 0, c), .55f + .5f * Dice(i, 1)); prints.Leave(Prints.Before, Mark.Paw, Ground.On(at), new(-s, 0, -c), i % 2 == 0, .7f, i % 5 == 0 ? .55f : 1).Lasts = true; }
+    }
+
+    // ---------------------------------------------------------------- for the eye
+
+    private static float Dice(int k, uint row) => Maker.Dice(k, 7100 + row);
+    private static readonly Look Earth = new("loam", new Wear(.6f, 0) { Uneven = 1, Relief = 1.4f, Tint = new(.62f, .48f, .36f, .7f) }), Glove = new("canvas", new Wear(.3f, .5f) { Uneven = .6f, Tint = new(.20f, .19f, .20f, .75f), Both = true }), Hair = new("lacquer", default) { Plain = new(new(.030f, .026f, .024f, 1), 0, .7f) };
+    /// <summary>Opened and closed again: a low heap with the crumbs that rolled off it, wider on the side where hind legs have thrown.</summary>
+    private static readonly House Shut = new("loot-shut", (m, _, _) => Ground_(m, false), 1.2f), Open = new("loot-open", (m, _, _) => Ground_(m, true), 1.4f);
+    private static void Ground_(Maker m, bool open)
+    {
+        float High(float x, float z) { float r = MathF.Sqrt(x * x + z * z), lump = .035f * Maker.Wave(x * 6, z * 6, 7120) + .014f * Maker.Wave(x * 19, z * 19, 7121); return open ? .19f * MathF.Exp(-MathF.Pow((r - .42f) / .125f, 2)) * (.75f + .5f * MathF.Max(0, z / MathF.Max(.1f, r))) + .012f + lump * (r < .25f ? .25f : .7f) : .15f * MathF.Exp(-r * r / .115f) + lump; }
+        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * (.70f + .09f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 7122)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x, .012f + High(x, z) * MathF.Min(1, (1 - v) * 5) - .05f * MathF.Pow(v, 8), z); }, 56, 22, Vector3.UnitY, (u, v) => new(MathF.Cos(u * MathF.Tau) * v, MathF.Sin(u * MathF.Tau) * v));
+        for (int i = 0; i < (open ? 46 : 26); i++) { float a = Dice(i, 2) * MathF.Tau, r = .35f + .75f * Dice(i, 3), s = .012f + .034f * Dice(i, 4) * Dice(i, 5); if (open) a = MathF.PI / 2 + (a - MathF.PI) * .45f; m.Stone(Earth, new(MathF.Cos(a) * r, .008f + s * .3f + (r < .6f ? .03f : 0), MathF.Sin(a) * r), new(s * 1.2f, s, s), a, .5f, null, 9); }
+    }
+    /// <summary>What he thought worth keeping: a stick, chewed at both ends, and half a straw sandal.</summary>
+    private static readonly House Stick = new("loot-stick", (m, _, _) => { m.Tube(Looks.Damp, [new(-.17f, .03f, .02f), new(-.05f, .05f, -.01f), new(.08f, .045f, .012f), new(.19f, .06f, -.01f)], t => .013f * (1 + .25f * MathF.Sin(t * 9)) * (t is < .06f or > .94f ? .6f : 1), new(.8f, .66f, .5f), 9, null, 2, true); }, .4f), Shoe = new("loot-shoe", (m, _, _) => Things.Put(m, new(0, .05f, 0), 1.1f, q => Things.Sandal(q, .17f), .2f), .4f);
+    private static readonly House Mitt = new("loot-glove", (m, _, _) =>
+    {
+        // Flat and stiff with old mud, the thumb to one side, chewed at two fingers.
+        void Finger(Vector3 a, Vector3 b, float r) => m.Tube(Glove, [.. Enumerable.Range(0, 11).Select(i => Vector3.Lerp(a, b, i / 10f) + new Vector3(0, .006f * MathF.Sin(i * .31f), 0))], t => r * MathF.Sqrt(MathF.Max(.10f, 1 - MathF.Pow(t, 9))), null, 10, (a_, _) => 1 - .42f * MathF.Abs(MathF.Sin(a_ * MathF.Tau)), 0, true);
+        m.Tube(Glove, [new(0, .035f, .095f), new(0, .038f, .05f), new(0, .040f, 0), new(.002f, .036f, -.045f)], t => .042f + .006f * MathF.Sin(t * 3), null, 14, (a, _) => 1 - .56f * MathF.Abs(MathF.Sin(a * MathF.Tau)), 3, true);
+        for (int i = 0; i < 4; i++) Finger(new(-.030f + .020f * i, .036f, -.040f), new(-.040f + .026f * i, .030f + .010f * Dice(i, 8), i is 1 or 2 ? -.082f : -.108f + .012f * MathF.Abs(i - 1.5f)), .0125f); Finger(new(.034f, .036f, .015f), new(.078f, .030f, -.030f), .014f);
+        m.Cord(Looks.Hemp, .003f, new(-.04f, .045f, .075f), new(0, .062f, .078f), new(.042f, .045f, .075f), new(.09f, .02f, .11f));
+    }, .3f), Spoon = new("loot-spoon", (m, _, _) =>
+    {
+        m.Sheet(Looks.Clean, (u, v) => { float a = u * MathF.Tau, r = v < .5f ? v * 2 : 2 - v * 2, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r; return new(x * .023f, .045f - (v < .5f ? .012f : .0155f) * (1 - r * r), -.085f + z * .034f); }, 24, 12, Vector3.UnitY, (u, v) => new(u, v));
+        m.Tube(Looks.Clean, [new(0, .045f, -.055f), new(0, .050f, -.02f), new(.002f, .056f, .05f), new(.003f, .058f, .105f)], t => .0052f + .0016f * t, null, 10, (a, _) => 1 - .35f * MathF.Abs(MathF.Sin(a * MathF.Tau)), 0, true); m.Box(Hair, new(.006f, .0012f, .006f), new Vector3(.003f, .0632f, .092f), null, .0002f);
+    }, .3f);
+    /// <summary>A long brush in a bamboo handle as dark as tea, a loop of red cord at its end, the hair black for good. Above the middle four small teeth have been.</summary>
+    internal static readonly House Brush = new("loot-brush", (m, fine, _) =>
+    {
+        float Bite(float t) { float b = 0; foreach (float at in (float[])[.60f, .635f, .672f, .705f]) b = MathF.Max(b, MathF.Exp(-MathF.Pow((t - at) / .010f, 2))); return b; }
+        Vector3[] path = [.. Enumerable.Range(0, 61).Select(i => new Vector3(0, .020f, -.06f + .20f * i / 60f))]; m.Tube(Looks.Bamboo, path, t => .0068f * (1 + .06f * MathF.Exp(-MathF.Pow((t - .33f) / .012f, 2))) * (1 - .26f * Bite(t)), new(.62f, .42f, .26f), 14, null, 0, true);
+        m.Tube(Hair, [new(0, .020f, -.058f), new(0, .020f, -.075f), new(.001f, .019f, -.098f), new(.004f, .017f, -.118f)], t => .0074f * MathF.Pow(MathF.Max(.02f, 1 - t), .6f) * (1 + .25f * MathF.Sin(t * 3.1f)), null, 12, null, 0, true); fine.Lash(Looks.Red, new(0, .020f, -.054f), Vector3.UnitZ, .0072f, .0014f, 3); fine.Cord(Looks.Red, .0013f, new(0, .022f, .138f), new(.012f, .012f, .158f), new(.004f, .010f, .176f), new(-.010f, .012f, .160f), new(0, .022f, .138f));
+    }, .3f);
+
+    /// <summary>The hollow stump of a cedar that broke before anybody walked here. Its open side is towards the holes. In it lies old straw with a hollow as large as two hands, and a red cord that has been bitten through, much too short for him now.</summary>
+    public static Vector3 Home { get { var (s, c) = SinCos(3.42); var m = Astray.Loot.To; return Ground.On(new(m.X + s * 4.5f, 0, m.Z + c * 4.5f)); } }
+    public static IEnumerable<Pillar> Solids() { yield return new(Home, .62f, 1.3f, Pillar.Post); }
+    private static readonly Look Outside = new("cedar", new Wear(.7f, .4f, .30f) { Uneven = 1, Relief = 1.6f, Tint = new(.40f, .34f, .30f, 1) }), Rotten = new("cedar", new Wear(.6f, .2f) { Uneven = 1, Relief = 1.4f, Tint = new(.24f, .17f, .12f, 1) });
+    private static readonly House Den = new("loot-den", (m, fine, _) =>
+    {
+        // Around it once, from one lip of the opening to the other: first outside, over the torn edge, and down again inside.
+        float High(float a) => .72f + .50f * MathF.Pow(MathF.Max(0, MathF.Cos(a * .5f + .3f)), 2) + .20f * Maker.Wave(a * 1.7f, 3, 7130) + .13f * Maker.Wave(a * 6, 5, 7131) + .05f * Maker.Wave(a * 17, 5, 7135);
+        float Wide(float a, float y) => (.50f + .05f * Maker.Wave(a * 1.6f, y, 7132) + .045f * MathF.Cos(a * 5 + .4f) * MathF.Exp(-y * 1.2f) + .34f * MathF.Exp(-y * 5.5f) * (.45f + .55f * MathF.Pow(MathF.Abs(MathF.Cos(a * 2.5f + .2f)), 2)));
+        static Vector3 Turned(float u, Vector3 n, int side) { float a = .62f + u * (MathF.Tau - 1.24f); return (n.X * MathF.Sin(a) + n.Z * MathF.Cos(a)) * side < 0 ? -n : n; }
+        m.Sheet(Outside, (u, v) => { float a = .62f + u * (MathF.Tau - 1.24f), lip = MathF.Exp(-MathF.Min(u, 1 - u) * 26), high = High(a) * (1 - .45f * lip), y = v * high; var r = Wide(a, y); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 96, 18, Vector3.UnitY, (u, v) => new(v * 1.2f, u * 3), null, (u, _, n) => Turned(u, n, 1));
+        m.Sheet(Rotten, (u, v) => { float a = .62f + u * (MathF.Tau - 1.24f), high = High(a) * (1 - .45f * MathF.Exp(-MathF.Min(u, 1 - u) * 26)), y = (1 - v) * high; float r = Mix(Wide(a, high), .36f + .04f * Maker.Wave(a * 4, y * 5, 7133), MathF.Min(1, v * 6)); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 96, 14, Vector3.UnitY, (u, v) => new(v * 1.2f, u * 2), null, (u, _, n) => Turned(u, n, -1));
+        // The lips between bark and heart.
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Rotten, (u, v) => { float a = s * .62f, y = v * High(s > 0 ? a : MathF.Tau + a) * .55f, r = Mix(Wide(a, y), .36f, u); return new(MathF.Sin(a) * r, y - .06f, MathF.Cos(a) * r); }, 4, 10, new Vector3(0, 0, 1), (u, v) => new(v * 1.2f, u * .15f));
+        m.Sheet(Earth, (u, v) => { float a = u * MathF.Tau, r = v * .47f; return new(MathF.Sin(a) * r, .015f + .02f * Maker.Wave(MathF.Sin(a) * r * 8, MathF.Cos(a) * r * 8, 7134), MathF.Cos(a) * r); }, 24, 6, Vector3.UnitY, (u, v) => new(u, v));
+        for (int i = 0; i < 230; i++) { float a = Dice(i, 20) * MathF.Tau, r = .10f + .23f * MathF.Sqrt(Dice(i, 21)), y = .03f + .10f * MathF.Pow(r / .33f, 2) * (.4f + .6f * Dice(i, 22)), t = a + MathF.PI / 2 + 1.1f * (Dice(i, 23) - .5f), l = .07f + .06f * Dice(i, 24); Vector3 at = new(MathF.Sin(a) * r, y, MathF.Cos(a) * r + .02f), on = new(MathF.Sin(t) * l, .012f, MathF.Cos(t) * l); fine.Stalk(Looks.Grey, at - on, at + on, .005f, new Vector3(1.0f, .88f, .66f) * (.7f + .5f * Dice(i, 25))); }
+        fine.Cord(Looks.Red, .0042f, new(-.10f, .070f, .10f), new(-.06f, .062f, .15f), new(.01f, .058f, .155f), new(.06f, .062f, .11f), new(.05f, .060f, .06f), new(.02f, .056f, .045f));
+    }, 1.8f);
+
+    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Den, Shut, Open, Stick, Shoe, Mitt, Spoon, Brush]) yield return () => { while (h.Ahead()) { } }; }
+    private static Matrix4x4 On_(int i) { var at = Heap(i); float dx = Ground.Height(at.X + .4f, at.Z) - Ground.Height(at.X - .4f, at.Z), dz = Ground.Height(at.X, at.Z + .4f) - Ground.Height(at.X, at.Z - .4f); var up = Vector3.Normalize(new Vector3(-dx / .8f, 1, -dz / .8f)); var z = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(new Vector3(1, 0, 0) - up * up.X), up)); return Matrix4x4.CreateRotationY(i * 1.7f) * Matrix4x4.CreateWorld(at, -z, up); }
+    public static void Draw(Canvas canvas, ProjectGame w)
+    {
+        if (!canvas.Sees(Middle, 5, 90)) return; var n = Of(w); int holds = Holds(w);
+        for (int i = 0; i < Heaps; i++)
+        {
+            var at = On_(i); bool open = Opened(w, i); (open ? Open : Shut).Draw(canvas, at); if (!open) continue; var low = Matrix4x4.CreateTranslation(0, .016f, 0) * at; if (i == 1) Stick.Draw(canvas, low); if (i == 4) Shoe.Draw(canvas, low);
+            if (i == holds && Thing(w) is var what) (what == "glove" ? Mitt : what == "spoon" ? Spoon : Brush).Draw(canvas, Matrix4x4.CreateRotationZ(.12f) * low);
+        }
+        var home = Home; var out_ = Flat(Middle - home); Den.Draw(canvas, Matrix4x4.CreateRotationY(MathF.Atan2(out_.X, out_.Z)) * Matrix4x4.CreateTranslation(home));
+        Flies(canvas, w, n);
+    }
+    /// <summary>Earth on its way from under two paws, or from between two hands.</summary>
+    private static readonly PuffField Dust = new(40, new PuffStyle { Erosion = .75f, Translucency = .15f, Billows = 2.2f });
+    private static void Flies(Canvas canvas, ProjectGame w, Loot n)
+    {
+        bool dog = n.Now is Does.Digs or Does.Buries && Far(w.Dog.Feet, n._at) < .15f; int hole = dog ? n.On : n._digs; if (hole < 0) return; var from = Heap(hole); var to = Unit(Flat((dog ? w.Dog.Feet : w.Hunter.Feet) - from)); float t = (dog ? n._since : n._far) + canvas.Blend; Dust.Clear();
+        for (int i = 0; i < 40; i++) { float each = 38, age = (t + i * each / 40 * 3.7f) % each / each; int round = (int)((t + i * each / 40 * 3.7f) / each); float a = Dice(i + round * 40, 10) - .5f, far = .3f + .9f * Dice(i + round * 40, 11); var p = from + to * (age * far) + Vector3.Cross(to, Vector3.UnitY) * (a * .7f * age) + new Vector3(0, .08f + 1.5f * age * (1 - age) * (.4f + Dice(i + round * 40, 12)), 0); Dust.Add(new Puff(p, .012f + .030f * Dice(i, 13), new(.13f, .09f, .06f), .85f * (1 - age * age), Dice(i, 14), 0, .2f, canvas.Time)); }
+        Dust.Draw(canvas.Scene);
+    }
+
+    /// <summary>For looks: "dug" with the glove open, "last" while he digs, "gives" with the brush before you.</summary>
+    public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
+    {
+        if (words.Contains("dug")) { w.Facts["loot.0"] = w.Facts["loot.1"] = w.Facts["loot.4"] = "1"; w.Facts["loot.last"] = "0"; } if (words.Contains("last") || words.Contains("gives")) { w.Facts["loot.0"] = w.Facts["loot.2"] = "1"; w.Facts["loot.last"] = "3"; w.Facts["loot.glove"] = w.Facts["loot.spoon"] = "has"; }
+        if (words.Contains("gives")) w.Facts["loot.3"] = "1"; if (words.Length > 0 && words.Any(x => x is "dug" or "last" or "gives")) { var to = words.Contains("dug") ? Heap(0) : Heap(3); var at = Ground.On(to + Scale(Unit(Flat(Middle - to)), 1.9f)); return (at, Math.Atan2(-(to.X - at.X), -(to.Z - at.Z))); } return Astray.Stage(w, Astray.Loot, words);
+    }
+}

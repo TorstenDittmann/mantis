@@ -13,16 +13,13 @@ internal sealed class TanukiSight(int seed = 0)
     /// <summary>As <see cref="FoxMotion.Tick"/>, in the metres of the world.</summary>
     public void Tick(Vector3 feet, float yaw, FoxAct act, int ticks, Vector3? watch = null, float dark = 0, float slope = 0) => Motion.Tick(feet / Size, yaw, act, ticks, watch / Size, dark, slope);
 
-    private static readonly SkinnedModel?[] Models = new SkinnedModel?[Levels.Length]; private static Task? _coming;
-    private static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(CatSight.Painted(Paint, Kept.Load("tanuki-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, TanukiBody.Frame);
+    private static readonly Hounds.Stock Models = new(Levels.Length, Model);
+    private static SkinnedModel Model(int level) => DogCoat.Grow(CatSight.Painted(Paint, Kept.Load("tanuki-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, TanukiBody.Frame);
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
-    public static bool Ready()
-    {
-        if (OperatingSystem.IsBrowser() || Show.Still) return true; var task = _coming ??= Backstage.Run(() => { for (int i = 0; i < Levels.Length; i++) Model(i); }); if (task.IsFaulted) task.GetAwaiter().GetResult(); return task.IsCompleted;
-    }
-    public static IEnumerable<Action> Parts() { for (int i = 0; i < Levels.Length; i++) { int level = i; yield return () => Model(level); } }
+    public static bool Ready() => Models.Ready();
+    public static IEnumerable<Action> Parts() { for (int i = 0; i < Levels.Length; i++) { int level = i; yield return () => Models.Model(level); } }
 
-    private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
+    private readonly Hounds.Stock.Poses _poses = Models.Own();
     /// <summary>The way from its own space into the world.</summary>
     public Matrix4x4 Place(float blend) => Motion.Set_(blend) * Matrix4x4.CreateScale(Size);
     /// <summary>The top of its head, where the leaf lies.</summary>
@@ -37,7 +34,7 @@ internal sealed class TanukiSight(int seed = 0)
         if (!Ready()) return; var place = Place(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 7 ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model] ??= Model(model).CreatePose(SkinningMode.Gpu); pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));
+            var pose = _poses[model]; pose.Blend(Motion.Before, Motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(10, 0, 0, 0));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "tanuki-shade" : "tanuki", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
