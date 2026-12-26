@@ -35,6 +35,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         // The world itself says that one is hurt: it closes in from the edges.
         float low = Math.Clamp((45 - h.Health) / 45, 0, 1);
         _ink.Edges(new(.24f, .008f, .006f, Math.Clamp(hurt * .38f + low * (.55f + .12f * MathF.Sin(now * .11f)), 0, .95f)));
+        if (h.Choke > 0) _ink.Edges(new(0, .004f, .006f, Math.Clamp(1.1f * h.Choke + .10f * MathF.Sin(now * .16f) * h.Choke, 0, 1))); if (h.Shut(0) is > 0 and var shut) hud.Fill(new(0, 0, w, l), new(.004f, .006f, .006f, shut));
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         // Between the street and the forest lies the way there, behind a curtain. One hears the bearers before one sees anything.
         if (MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), Sites.All.Lid(game, 1)) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
@@ -74,7 +75,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     private void Bars(float l, float pass)
     {
         var h = game.Hunter; bool fight = game.Rival != null; float health = h.Health / 100, guard = h.Guard / 100;
-        _bars = Math.Clamp(_bars + (h.Act != Act.Down && !h.Seated && !game.Choosing && (fight || health < .99f) ? 4 : -1.2f) * pass, 0, 1);
+        _bars = Math.Clamp(_bars + (h.Act != Act.Down && !h.Seated && !game.Choosing && (fight || health < .99f || h.Swims || h.Rose < 400 && guard < .99f) ? 4 : -1.2f) * pass, 0, 1);
         _health += (health - _health) * MathF.Min(1, pass * 14); _guard += (guard - _guard) * MathF.Min(1, pass * 14);
         _lost = health > _lost ? health : MathF.Max(health, _lost - (_lost - health > .001f ? pass * .22f : 0));
         if (_bars <= 0) return;

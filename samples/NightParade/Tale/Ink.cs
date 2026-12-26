@@ -68,12 +68,12 @@ internal sealed class Ink
     /// <summary>What the hands press for a word in brackets. Mouse buttons are drawn, everything else is a stamp.</summary>
     private static readonly Dictionary<string, string[]> Keys = new()
     {
-        ["fire"] = ["<"], ["guard"] = [">"], ["guard-key"] = ["X"], ["step"] = ["A", "D", "Space"], ["leap"] = ["W", "Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
+        ["fire"] = ["<"], ["guard"] = [">"], ["guard-key"] = ["X"], ["step"] = ["A", "D", "Space"], ["leap"] = ["W", "Space"], ["rise"] = ["Space"], ["thrust"] = ["W", "<"], ["dog"] = ["Q"], ["rope"] = ["G"], ["lamp"] = ["G"], ["look"] = ["E"], ["scroll"] = ["R"], ["bow"] = ["Tab"], ["charm"] = ["F"], ["low"] = ["C"], ["run"] = ["Shift"], ["move"] = ["W", "A", "S", "D"]
     };
     /// <summary>The same for a controller: o is the stick, ^ pushes it, v presses it in, and + is the cross with one arm inked.</summary>
     private static readonly Dictionary<string, string[]> Buttons = new()
     {
-        ["fire"] = ["RT"], ["guard"] = ["LT"], ["step"] = ["o", "A"], ["leap"] = ["^", "A"], ["thrust"] = ["^", "RT"], ["dog"] = ["RB"], ["rope"] = ["LB"], ["lamp"] = ["LB"], ["look"] = ["Y"], ["scroll"] = ["X"], ["bow"] = ["+r"], ["charm"] = ["+d"], ["low"] = ["B"], ["run"] = ["v"], ["move"] = ["o"]
+        ["fire"] = ["RT"], ["guard"] = ["LT"], ["step"] = ["o", "A"], ["leap"] = ["^", "A"], ["rise"] = ["A"], ["thrust"] = ["^", "RT"], ["dog"] = ["RB"], ["rope"] = ["LB"], ["lamp"] = ["LB"], ["look"] = ["Y"], ["scroll"] = ["X"], ["bow"] = ["+r"], ["charm"] = ["+d"], ["low"] = ["B"], ["run"] = ["v"], ["move"] = ["o"]
     };
     /// <summary>Whether the player holds a controller now.</summary>
     public static bool Pad;

@@ -16,13 +16,15 @@ internal sealed class Rooms
     /// <summary>Lacquered boards a hand from the ear, a wood of thick trunks, a hollow between rocks, and rooms of paper and straw mats.</summary>
     private static readonly Echo Litter = new(.10f, .55f, .16f, .02f, 0, .6f), Wood = new(.62f, .86f, .055f, .31f, .07f, 0), Rocks = new(.78f, .55f, .16f, .21f, .14f, .35f), Paper = new(.16f, .8f, .07f, .02f, 0, .7f), Open = new(.4f, .95f, .015f, .62f, .03f, 0);
 
-    private readonly Reverb _verb = new() { Dry = 1, Wet = 0 }; private readonly Delay _back = new() { Dry = 1, Wet = 0, Feedback = .18f }; private readonly AudioBus _bus;
+    private readonly Reverb _verb = new() { Dry = 1, Wet = 0 }; private readonly Delay _back = new() { Dry = 1, Wet = 0, Feedback = .18f }; private readonly AudioBus _bus; private readonly LowPassFilter[] _water = [new(), new(), new()]; private float _deep;
     private Echo _now = Wood;
 
     public Rooms(AudioMixer mixer)
     {
         _bus = mixer.AddBus("place", mixer.Bus(AudioGroup.Effects));
         _bus.Effects.Add(new HighPassFilter { Cutoff = 28 }); _bus.Effects.Add(_back); _bus.Effects.Add(_verb);
+        // Under water the whole world is behind a wall. It takes everything but what is at one's own ear.
+        _bus.Effects.Add(_water[0]); mixer.Bus(AudioGroup.Ambience).Effects.Add(_water[1]); mixer.Bus(AudioGroup.Music).Effects.Add(_water[2]);
     }
 
     public string Bus => _bus.Name;
@@ -33,6 +35,7 @@ internal sealed class Rooms
     public void Tick(ProjectGame w, bool cut)
     {
         var to = w.Hunter.Seated && w.Chapter != Chapter.Free ? Litter with { Shelter = w.Gap >= 0 && w.Smell >= ProjectGame.Nose.Breaks ? .35f : .6f } : Inside(w) ? Paper : Far(w.Hunter.Feet, Valley.Den) < 14 ? Rocks : w.Here?.Kind is "town" or "village" or "view" ? Open : Wood;
+        _deep = Math.Clamp(_deep + (w.Hunter.Under ? .20f : -.34f), 0, 1); foreach (var f in _water) f.Cutoff = 20000 * MathF.Pow(.019f, _deep);
         // Boards that fly apart let the night in at once.
         float t = cut || _now.Shelter > .3f && to == Wood ? 1 : .04f; float L(float a, float b) => a + (b - a) * t;
         _now = new(L(_now.Size, to.Size), L(_now.Dull, to.Dull), L(_now.Wet, to.Wet), L(_now.Late, to.Late), L(_now.Back, to.Back), L(_now.Shelter, to.Shelter));
