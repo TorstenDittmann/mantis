@@ -66,6 +66,7 @@ internal sealed class Wilds
         float roof = rooms.Shelter, open = .35f + .65f * (1 - roof); float surge = Hounds.Nozuchi.Surge(w);
         // Where the Nozuchi listens the rain itself is the clock: in the lull one hears one's own steps, and in the roar nothing else. The slow hand of the other weather is taken off there.
         if (surge > 0 && _now.TryGetValue("bed_rain", out float falls)) _now["bed_rain"] = Mix(falls, .07f + .88f * Hounds.Nozuchi.Roar(w), surge);
+        if (surge > 0) bed("bed_downpour", surge * Hounds.Nozuchi.Roar(w) * open);
         foreach (var (name, volume) in _now) bed(name, volume * open * (name == "bed_rain" ? 1 - .4f * Under(w) : 1));
         // Under an umbrella the rain is no longer around one. It is a hand above one's head, on paper.
         if (_now.GetValueOrDefault("bed_rain") > .02f && Under(w) > .02f) bed("bed_umbrella", .75f * _now["bed_rain"] * Under(w) * (1 - roof));
