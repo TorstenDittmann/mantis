@@ -43,6 +43,7 @@ internal static class LongHall
 
     private static void Roof(Maker m, Maker fine)
     {
+        m.Spare = true;
         for (int side = 0; side < 4; side++)
         {
             int q = side; bool long_ = side < 2; int s = side % 2 == 0 ? 1 : -1; float top = long_ ? 1 : .575f, half = long_ ? Wide : Deep, run = long_ ? 9.3f : 6; int rows = long_ ? 26 : 15; var flat = long_ ? new Vector3(0, 0, s) : new Vector3(s, 0, 0); var out_ = flat + Vector3.UnitY;
@@ -104,6 +105,7 @@ internal static class LongHall
 
     private static void Body(Maker m, Maker fine)
     {
+        m.Spare = true;
         foreach (var (at, out_, way, bay) in Bays())
         {
             float w = Width(bay); var tone = new Vector3(1.05f, .96f, .87f); var end = at + way * w;
