@@ -1363,6 +1363,18 @@
   "how": "talking in his sleep, slurred and slow, very quiet"
  },
  {
+  "id": "bea2be70",
+  "who": "?",
+  "says": "Enough.",
+  "text": "“Enough,” you read to him. He says it after you, to the small door. Somebody goes out by it."
+ },
+ {
+  "id": "871698db",
+  "who": "?",
+  "says": "Who has opened my gate?",
+  "text": "“Who has opened my gate?”"
+ },
+ {
   "id": "670b2111",
   "who": "satori",
   "says": "Stand up. You want to.",
@@ -4465,6 +4477,54 @@
   "text": "“There were none last night,” says Suzu. “I counted twice.”"
  },
  {
+  "id": "e60ae2d9",
+  "who": "suma",
+  "says": "Eight bowls. This time they came.",
+  "text": "“Eight bowls,” says Granny Suma. “This time they came.”"
+ },
+ {
+  "id": "82d930b2",
+  "who": "otama",
+  "says": "Somebody has washed my bowl. It was never this clean.",
+  "text": "“Somebody has washed my bowl,” says Otama. “It was never this clean.”"
+ },
+ {
+  "id": "03770d87",
+  "who": "headman",
+  "says": "They bowed to me. I did not know which of us had to begin.",
+  "text": "“They bowed to me,” says the headman. “I did not know which of us had to begin.”"
+ },
+ {
+  "id": "288f8a6a",
+  "who": "chiyo",
+  "says": "One of them had no shoes. I have put some out.",
+  "text": "“One of them had no shoes,” says Chiyo. “I have put some out.”"
+ },
+ {
+  "id": "788f5e3d",
+  "who": "kichi",
+  "says": "It only has one foot. And it was still the fastest!",
+  "text": "“It only has one foot,” says Kichi. “And it was still the fastest!”"
+ },
+ {
+  "id": "53fe365b",
+  "who": "jinbei",
+  "says": "I held it from inside. Who held it from outside?",
+  "text": "“I held it from inside,” says Jinbei. “Who held it from outside?”"
+ },
+ {
+  "id": "5b20a3b3",
+  "who": "smith",
+  "says": "It leaned on my door. Politely, but it leaned.",
+  "text": "“It leaned on my door,” says the smith. “Politely, but it leaned.”"
+ },
+ {
+  "id": "dc13e960",
+  "who": "oyuki",
+  "says": "I knew two of them.",
+  "text": "“I knew two of them,” says Oyuki."
+ },
+ {
   "id": "feda0284",
   "who": "sakubei",
   "says": "They are behind me now. It is easier on the neck.",
@@ -6024,20 +6084,6 @@
   "how": "a girl calling loudly for help across water at night, out of breath, frightened"
  },
  {
-  "id": "fee4409b",
-  "who": "kappa",
-  "says": "All summer I held it up for him. I can also let it go.",
-  "text": "“All summer I held it up for him. I can also let it go.”",
-  "how": "very polite and threatening, slow, deep and wet"
- },
- {
-  "id": "ceffffe7",
-  "who": "kappa",
-  "says": "I bowed. You saw that I bowed.",
-  "text": "“I bowed,” it says. “You saw that I bowed.”",
-  "how": "deeply insulted, still polite, quiet"
- },
- {
   "id": "77c5ddf2",
   "who": "monk",
   "says": "Looked over! And I was so tall. Do it to all of them. Head first, then down.",
@@ -6050,6 +6096,48 @@
   "says": "Looked over. You did not even let me begin.",
   "text": "“Looked over,” says a voice beside your foot. “You did not even let me begin.”",
   "how": "deeply offended"
+ },
+ {
+  "id": "3a24d0be",
+  "who": "?",
+  "says": "Is it over?",
+  "text": "“Is it over?”"
+ },
+ {
+  "id": "e4cd2d40",
+  "who": "?",
+  "says": "Is it quiet?",
+  "text": "“Is it quiet?”"
+ },
+ {
+  "id": "d5d085d4",
+  "who": "?",
+  "says": "Good evening. You stand at your door.",
+  "text": "“Good evening. You stand at your door.”"
+ },
+ {
+  "id": "cf480e56",
+  "who": "?",
+  "says": "Thank you.",
+  "text": "“Thank you,” says the miller, to the wheel."
+ },
+ {
+  "id": "619a650d",
+  "who": "?",
+  "says": "Thirty-eight.",
+  "text": "“Thirty-eight,” it says, and bites."
+ },
+ {
+  "id": "93ad7017",
+  "who": "?",
+  "says": "Quiet. That is what it said on the paper.",
+  "text": "“Quiet,” he says. “That is what it said on the paper.”"
+ },
+ {
+  "id": "79c1e166",
+  "who": "?",
+  "says": "It is quiet.",
+  "text": "“It is quiet,” he says, and counts out twenty."
  },
  {
   "id": "ebb7f430",
@@ -6071,6 +6159,18 @@
   "says": "You carry it about with you? Good. Far away, I hope.",
   "text": "“You carry it about with you? Good. Far away, I hope.”",
   "how": "relieved and uneasy"
+ },
+ {
+  "id": "b9a26b0e",
+  "who": "?",
+  "says": "She is up early. She was always up early.",
+  "text": "“She is up early,” he says. “She was always up early.”"
+ },
+ {
+  "id": "2b35bd51",
+  "who": "?",
+  "says": "It counts. It does not leave one out.",
+  "text": "He shows you the soles of his feet. “It counts,” he says. “It does not leave one out.”"
  },
  {
   "id": "48d45866",
@@ -6108,6 +6208,18 @@
   "how": "worried, reproachful"
  },
  {
+  "id": "84b5e9a9",
+  "who": "?",
+  "says": "It is only in the evenings. One gets used to the cold.",
+  "text": "“It is only in the evenings,” she says. “One gets used to the cold.”"
+ },
+ {
+  "id": "1d3b7ea8",
+  "who": "?",
+  "says": "He is not good at it yet. He forgets to bow.",
+  "text": "“He is not good at it yet,” she says. “He forgets to bow.”"
+ },
+ {
   "id": "1042f14c",
   "who": "daughter",
   "says": "It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.",
@@ -6136,11 +6248,10 @@
   "how": "formal, polite, patient, deep and wet"
  },
  {
-  "id": "63d1ff50",
-  "who": "daughter",
-  "says": "He said: when the maple is red, you may have what stands at my door in the morning. That was me.",
-  "text": "“He said: when the maple is red, you may have what stands at my door in the morning.” She laughs. “That was me.”",
-  "how": "telling a story against herself, a short unhappy laugh"
+  "id": "97f65433",
+  "who": "?",
+  "says": "He said: you may have what stands at my door in the evening. I thought he meant the broom.",
+  "text": "“He said: you may have what stands at my door in the evening.” She laughs. “I thought he meant the broom.”"
  },
  {
   "id": "cdd87bee",
@@ -6169,12 +6280,6 @@
   "says": "I kept my word all summer. What has he done with his?",
   "text": "“I kept my word all summer,” it says. “What has he done with his?”",
   "how": "lying on the ground without strength, faint, bitter, still polite"
- },
- {
-  "id": "2613f218",
-  "who": "-",
-  "says": "Kappa.",
-  "text": "“Kappa.” Called by its name, it has to greet you."
  },
  {
   "id": "d64e5464",
