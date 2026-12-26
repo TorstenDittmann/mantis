@@ -50,7 +50,7 @@ internal static class Nobody
         if (Is(":in") || Is(":come") || Is(":ask")) Down(w, n); if (Is(":come")) (n.Steps, n.Part, n.PartBefore, n.Small) = (5, 1, 1, 4); if (Is(":ask")) { n.Shuts = true; n.Lid = n.LidBefore = 1; n.Asks = true; Says(w, n, new(1.1f, F + .5f, -.9f), "“Who is there?” asks somebody right beside you.", 100000); } return n;
     });
     private static int Nights(ProjectGame w) => int.TryParse(w.Fact("nobody.nights"), out int k) ? k : 0;
-    private static bool Theirs(ProjectGame w) => Nights(w) % 2 == 0; private static bool Cold_(ProjectGame w) => w.Fact("nobody.cold") == $"{Nights(w)}"; private static bool Night(ProjectGame w) => w.Hour is > 18.6f or < 5.2f;
+    private static bool Theirs(ProjectGame w) => Nights(w) % 2 == 0 && !Tale.Quiet.Here(w); private static bool Cold_(ProjectGame w) => w.Fact("nobody.cold") == $"{Nights(w)}"; private static bool Night(ProjectGame w) => w.Hour is > 18.6f or < 5.2f;
     private static bool There(ProjectGame w) => w.Chapter == Chapter.Free;
 
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>

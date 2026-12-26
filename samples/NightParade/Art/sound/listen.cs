@@ -20,6 +20,8 @@ if (Flag("--solo", "") is { Length: > 0 } solo)
 {
     var of = (IDictionary<string, MantisProject.Sounds.Layer[]>)typeof(MantisProject.Sounds.Layers).GetField("Of", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
     foreach (string cue in of.Keys.Where(k => !solo.Split(',').Contains(k)).ToArray()) of[cue] = [];
+    // A cue that is played from outside of a tick is heard one tick later.
+    if (args.Any(a => a.StartsWith("cue:"))) foreach (string cue in of.Keys.ToArray()) of[cue] = [.. of[cue].Select(l => l with { After = l.After + .02f })];
 }
 var mixer = new SoundMixer(48000); var player = new AudioPlayer(mixer); var block = new float[1600]; double power = 0, worst = 0; int loud = 0, first = (int)(from * 60), last = first + (int)(seconds * 60); string chapter = "";
 void Hear(ProjectGame game)
@@ -74,6 +76,12 @@ else if (what.StartsWith("find:"))
         game.StepCommand(c); Hear(game); if (game.Tick == 400 && !done) Console.WriteLine($"nobody can do that here: {game.Hunter.Feet:F1}");
     }
 }
+else if (what.StartsWith("cue:"))
+{
+    // cue:comes-kasa:8:180 plays one cue again and again, eight metres away and right behind one's back.
+    var ask = what.Split(':'); float off = float.Parse(ask[2]), turn = float.Parse(ask[3]) * MathF.PI / 180; var game = new ProjectGame { Staged = "place:watch@21" }; game.Reset(); game.StepCommand(begin);
+    while (game.Tick < last) { game.StepCommand(default); var h = game.Hunter; var side = new System.Numerics.Vector3(-h.Ahead.Z, 0, h.Ahead.X); if (game.Tick % 120 == 60) game.Cue(ask[1], h.Eyes + h.Ahead * (MathF.Cos(turn) * off) + side * (MathF.Sin(turn) * off) - new System.Numerics.Vector3(0, 1.2f, 0)); Hear(game); }
+}
 else if (what.StartsWith("hunt:"))
 {
     // hunt:water:fight begins a contract at a step, and the player who tests it plays on from there.
@@ -97,7 +105,7 @@ else if (what.StartsWith("coldfire:"))
 }
 else
 {
-    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("ape:") || what.StartsWith("seat:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
+    string place = what[(what.IndexOf(':') + 1)..]; var game = new ProjectGame { Staged = what.StartsWith("left:") || what.StartsWith("travellers:") || what.StartsWith("longroads:") || what.StartsWith("nozuchi:") || what.StartsWith("temple:") || what.StartsWith("roots:") || what.StartsWith("wetwoman:") || what.StartsWith("skiff:") || what.StartsWith("ferry:") || what.StartsWith("lord:") || what.StartsWith("ape:") || what.StartsWith("wary:") || what.StartsWith("parade:") || what.StartsWith("seat:") ? what : (place.Contains(',') ? "at:" : "place:") + place }; game.Reset(); game.StepCommand(begin);
     while (game.Tick < last) { game.StepCommand(what.StartsWith("walk") ? new PlayerCommand(MoveY: 1) : default); Hear(game); }
 }
 mixer.Capture?.Dispose();

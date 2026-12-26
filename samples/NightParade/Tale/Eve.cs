@@ -1,0 +1,52 @@
+using static MantisProject.Exact;
+
+namespace MantisProject.Tale;
+
+/// <summary>
+/// How the last night begins. On the post in the teacher's hut the last sign lacks one stroke, and in the evening one can cut it. That is the whole question, and nobody asks it.
+/// It can be cut by whoever has met three of the great ones, however that ended, and has been at the end of their own wake. Whoever goes away again has time, for as long as they like.
+/// Before the knife touches the wood the game keeps a second saved game, "The evening before", which nothing overwrites. See <see cref="MenuGame"/>.
+/// Facts: "hermit.last" when that stroke is cut, "eve.kept" in a game that began from the second saved one, "eve.ID" when somebody has said something about it.
+/// </summary>
+internal static class Eve
+{
+    private const int Calls = 3;
+    /// <summary>The great ones, and the fact in which each has left how it went.</summary>
+    private static readonly string[] Great = ["hunt.ape", "hunt.satori", "hunt.sarugami", "hunt.tengu", "hunt.roots", "castle.end", "whale.end", "fox.end", "temple", "nozuchi", "wet"];
+    private static bool Ended(ProjectGame w, string fact) => fact.StartsWith("hunt.") ? w.Fact(fact) is "killed" or "bound" or "settled" : w.Fact(fact) is not ("" or "awake" or "heard" or "met" or "1");
+    /// <summary>How many of them one has met to the end.</summary>
+    internal static int Met(ProjectGame w) => Great.Count(f => Ended(w, f));
+    /// <summary>The hut waits for whoever comes. It never waits in vain.</summary>
+    internal static bool Called(ProjectGame w) => Met(w) >= Calls && w.Fact("hunt.wake") == "none" && w.Fact("parade.end") == "" && !Cut(w);
+    internal static bool Cut(ProjectGame w) => w.Fact("hermit.last") != "";
+    private static bool Evening(ProjectGame w) => w.Hour is >= 19 or < 2.5f;
+    /// <summary>Whether the knife may be put to the post now, and whether there is only a place for it.</summary>
+    internal static bool May(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && (Called(w) || After.Due(w) && !After.Cut(w)) && Evening(w) && w.Running == null;
+    internal static bool Room(ProjectGame w) => w.Fact("hermit.stroke") != "" && w.Fact("hermit.tidy") != "" && (w.Fact("parade.end") == "" && !Cut(w) || After.Due(w) && !After.Cut(w)) && !May(w) && w.Tick - _felt > 600;
+    private static long _felt = -9999; private static long _cut = long.MinValue / 2;
+    internal static void Feel(ProjectGame w) { _felt = w.Tick; w.Tell(Called(w) || After.Due(w) ? "Not by daylight." : "There is room for one.", 200); }
+
+    /// <summary>The sixtieth. The lights on the mountain go out, all of them, and after a while there is one on the road.</summary>
+    internal static void Cuts(ProjectGame w) { if (After.Due(w)) { _cut = w.Tick; After.Cuts(w); return; } w.KeepEvening(); w.Facts["hermit.last"] = "1"; _cut = w.Tick; w.Tell("Sixty.", 260); }
+    /// <summary>How many ticks ago the knife went in, for the picture of the post.</summary>
+    internal static long Since(ProjectGame w) => w.Tick - _cut is >= 0 and var t ? t : 99999;
+    /// <summary>Whether the last sign has all its strokes now.</summary>
+    internal static bool Whole(ProjectGame w) => Cut(w) && (!After.Due(w) || After.Cut(w));
+    /// <summary>They come past the hut in the night in which it is cut. Whoever has gone away from them hears them again on another night.</summary>
+    internal static bool Comes(ProjectGame w) => Cut(w) && w.Fact("parade.end") == "" && Since(w) > 420 && Evening(w) && Far(w.Hunter.Feet, Island.Isle.Of("hermit").At) < 60;
+    /// <summary>In this night and after the last ending of all nobody goes along the mountain.</summary>
+    internal static bool Out(ProjectGame w) => Cut(w) && w.Fact("parade.end") is "" or "dark";
+
+    /// <summary>When it is time, three people in the town have noticed something. Each says it once.</summary>
+    internal static string? Says(ProjectGame w, string id)
+    {
+        if (!Called(w) || w.Fact("eve." + id) != "" || w.Running != null) return null; string? text = id switch
+        {
+            "jinbei" => "“There is light in the old hut every evening,” says Jinbei. “Somebody should tell them what year it is.”",
+            "suma" => "“Sixty years,” says Granny Suma. “I was so small that I slept through it.”",
+            "kichi" => "“The small lights are nearer,” says Kichi. “I have measured it with my thumb.”",
+            _ => null
+        };
+        if (text != null) w.Facts["eve." + id] = "1"; return text;
+    }
+}

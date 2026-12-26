@@ -31,10 +31,10 @@ internal static class Lights
 
     public static void Draw(ProjectGame w, Canvas canvas)
     {
-        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour; if (hour is < -5.1f or > 6.5f || Far(canvas.Eye, Isle.Of("momiji").At) > 900) return;
+        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour; if (Eve.Out(w) || hour is < -5.1f or > 6.5f || Far(canvas.Eye, Isle.Of("momiji").At) > 900) return;
         var way = Way.Value; if (way.Length < 3) return; int many = Many(w); float length = 0; for (int i = 1; i < way.Length; i++) length += Vector3.Distance(way[i - 1], way[i]);
         // They have the whole night for the way.
-        float head = length * (.38f + .80f * (hour + 5.1f) / 11.6f);
+        float head = length * (.38f + .80f * (hour + 5.1f) / 11.6f); if (After.Due(w)) head = length * .86f;
         var all = new List<Instance>();
         for (int i = 0; i < many; i++)
         {
@@ -57,7 +57,7 @@ internal static class Lights
     /// <summary>Those that have arrived, seen from the hall on the mountain: they stand on the rocks of the crater in a ring, a place for each of thirty, and those that are still on their way are missing.</summary>
     public static void Ring(ProjectGame w, Canvas canvas, Vector3 middle, float wide)
     {
-        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour, on = Math.Clamp((hour + 4.2f) * 1.6f, 0, 1) * Math.Clamp((5.6f - hour) * 3, 0, 1); if (on <= 0 || Far(canvas.Eye, middle) > 170) return; int many = Many(w); var all = new List<Instance>(); float t = canvas.Time;
+        float hour = w.Hour > 12 ? w.Hour - 24 : w.Hour, on = Math.Clamp((hour + 4.2f) * 1.6f, 0, 1) * Math.Clamp((5.6f - hour) * 3, 0, 1); if (Eve.Out(w) || on <= 0 || Far(canvas.Eye, middle) > 170) return; int many = Many(w); var all = new List<Instance>(); float t = canvas.Time;
         for (int i = 0; i < many; i++)
         {
             var (s, c) = SinCos(i * 7 % 30 / 30.0 * Math.Tau); var at = Ground.On(middle + new Vector3(s * wide, 0, c * wide), 7.5f + .10f * MathF.Sin(t * .8f + i * 1.9f)); var to = canvas.Eye - at; float far = to.Length(), size = MathF.Max(.7f, far * .017f); var out_ = to / far; var side = Unit(Vector3.Cross(Vector3.UnitY, out_)); var up = Vector3.Cross(out_, side);

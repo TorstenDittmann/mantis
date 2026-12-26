@@ -23,8 +23,10 @@ internal sealed partial class Parade : Hunt
     public override string Title => "The last night";
     public override Place Where => Isle.Of("hermit");
     public override Step[] Steps { get; } = [new("row", w => Row(w, 0)), new("wet", w => Row(w, 1)), new("breath", w => Row(w, 2)), new("dolls", w => Row(w, 3)), new("gate", Reading.Step), new("front", Front.Step), new("street", Doors.Step), new("dark", Round.Step)];
-    /// <summary>Only from the studio, until there is more of it than one row.</summary>
-    public override bool Ready(ProjectGame w) => false;
+    /// <summary>It begins with the last stroke on the post in the hut. See <see cref="Eve"/>.</summary>
+    public override bool Ready(ProjectGame w) => Eve.Comes(w) || After.Comes(w);
+    /// <summary>Somebody plays this night from its beginning to its end. In the studio each row ends by itself.</summary>
+    internal static bool Whole(ProjectGame w) => Eve.Cut(w);
 
     // ---------------------------------------------------------------- who walks
 
@@ -70,7 +72,7 @@ internal sealed partial class Parade : Hunt
         /// <summary>The arm across the way: which of the three, how far it is out, how far it is closed, where in its breath it is, how long it still holds you, and how long you have pushed against it. Gave is what it got instead of you.</summary>
         public int Hand = 2, Breath, Holds, Pushes, Caught; public float Out, OutBefore, Fist, FistBefore, Level = .98f, LevelBefore = .98f; public string Gave = "";
         /// <summary>How far the first of them is along the road, how fast, and where they are in their step. Lift is how high the lanterns are held.</summary>
-        public float S, V; public int Clock, Ticks; public float Lift, Doubt, DoubtBefore; public bool In, Asks, Held; public int Heard, Off, Tall, Alone, Lost, Shown, Glance = -1, Since; public string Said = ""; public readonly HashSet<string> Used = [];
+        public float S, V; public int Clock, Ticks; public float Lift, Doubt, DoubtBefore; public bool In, Asks, Held; public int Heard, Left, Off, Tall, Alone, Lost, Shown, Glance = -1, Since; public string Said = ""; public readonly HashSet<string> Used = [];
         /// <summary>Where the head on the long neck is, and where it wants to be.</summary>
         public Vector3 Head, HeadBefore, Sees; public float Lid, LidBefore; public bool Shuts; public int Pick = -1;
     }
@@ -181,7 +183,7 @@ internal sealed partial class Parade : Hunt
 
     public override void Tick(ProjectGame w)
     {
-        var n = Of(w); n.Ticks++; if (n.Row > 3) { if (n.Row == 4) Reading.Tick(w, n); else if (n.Row == 6) Doors.Tick(w, n); else if (n.Row == 7) Round.Tick(w, n); else Front.Tick(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1); return; } if (n.S == 0) return; Walks(w, n); Reaches(w, n); Strays(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
+        var n = Of(w); n.Ticks++; if (n.Row > 3) { if (n.Row == 4) Reading.Tick(w, n); else if (n.Row == 6) Doors.Tick(w, n); else if (n.Row == 7) Round.Tick(w, n); else Front.Tick(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1); return; } if (n.S == 0) return; n.Left = Math.Abs(Find(w.Hunter.Feet).Side) > 60 ? n.Left + 1 : 0; Walks(w, n); Reaches(w, n); Strays(w, n); if (!n.Asks) Judges(w, n); Breathes(w, n); Looks(w, n); n.LidBefore = n.Lid; n.Lid = Math.Clamp(n.Lid + (n.Shuts ? 1 : -1) / 26f, 0, 1);
     }
 
     // ---------------------------------------------------------------- the hand
@@ -289,11 +291,11 @@ internal sealed partial class Parade : Hunt
 
     private static IEnumerable<Func<bool>> Row(ProjectGame w, int row)
     {
-        var n = Of(w); string name = Rows[row]; w.Facts.Remove("parade.asked"); w.Facts.Remove("parade." + name); if (row == 1 || n.Row != row) { Games.Remove(w); n = Of(w); (n.Row, n.All) = (row, row switch { 0 => Now.Last(), 1 => Now.Wet(), 2 => Now.Quiet(), _ => Now.Small() }); } n.From = row == 0 || w.Fact("parade." + Rows[row - 1]) != "passed" ? First : Math.Max(First, Find(w.Hunter.Feet).S + 13); if (row > 0) n.Lid = n.LidBefore = 1; if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = n.From + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20)); if (row == 3) { var from = On(Find(w.Hunter.Feet).S - 7, Outside + 3); w.Dog.Place(from, Hounds.Dogs.Sit); w.Dog.Visit(from, w.Hunter.Feet); }
+        var n = Of(w); string name = Rows[row]; if (row == 0) w.Facts.Remove("parade.behind"); w.Facts.Remove("parade.asked"); w.Facts.Remove("parade." + name); if (row == 1 || n.Row != row) { Games.Remove(w); n = Of(w); (n.Row, n.All) = (row, row switch { 0 => Now.Last(), 1 => Now.Wet(), 2 => Now.Quiet(), _ => Now.Small() }); } n.From = row == 0 || w.Fact("parade." + Rows[row - 1]) != "passed" && !Whole(w) ? First : Math.Max(First, Find(w.Hunter.Feet).S + 13); if (row > 0) n.Lid = n.LidBefore = 1; if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; n.S = n.From + Long; w.Dog.Visit(Isle.Of("hermit").At, On(First + 20)); if (row == 3) { var from = On(Find(w.Hunter.Feet).S - 7, Outside + 3); w.Dog.Place(from, Hounds.Dogs.Sit); w.Dog.Visit(from, w.Hunter.Feet); }
         foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; }
         while (true)
         {
-            if (n.Lost > 2) break; yield return () => n.Doubt >= 1 || n.S > n.From + Long + Down || Passed(w, n); if (n.Doubt < 1) break;
+            if (n.Lost > 2) break; yield return () => n.Doubt >= 1 || n.S > n.From + Long + Down || Passed(w, n) || n.Left > 900; if (n.Doubt < 1) break;
             // The others ask nothing, and it is dark.
             if (n.Row > 0) { foreach (var x in Dims(w, n)) yield return x; continue; }
             // Everybody stands. The head comes down to where yours is.
@@ -309,9 +311,16 @@ internal sealed partial class Parade : Hunt
             n.Doubt = said == "nobody" ? .50f : 0; yield return For(150); foreach (var a in n.All) a.Stares = false; n.Held = false; yield return For(120); n.Said = "";
         }
         // Whoever comes out at the front has only the dark before them, and the next lights further down.
-        bool passed = n.Lost < 3 && Passed(w, n); w.Facts["parade." + name] = passed ? "passed" : "late"; if (passed && row + 1 < Rows.Length) { w.Hunter.Lamp.Lit = false; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, .8f); yield return For(40); yield break; }
+        bool passed = n.Lost < 3 && Passed(w, n); w.Facts["parade." + name] = passed ? "passed" : "late"; if (n.Left > 900) { Goes(w); yield break; } // whoever has gone away hears them again on another night
+        // Whoever has fallen behind three times sees the lights go out, and the next ones come. They are nearer to the town then.
+        if (!passed) Falls(w); if (Whole(w) || passed && row + 1 < Rows.Length) { w.Hunter.Lamp.Lit = false; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, .8f); yield return For(40); yield break; }
         w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
+    internal static void Falls(ProjectGame w) => w.Facts["parade.behind"] = (Behind(w) + 1).ToString();
+    /// <summary>They go on without whoever is no longer there. It is not over, and the next night has them again.</summary>
+    internal static void Goes(ProjectGame w) { w.Finish(Verdict.None); w.Facts.Remove("hunt.parade"); }
+    /// <summary>In how many rows one has fallen behind.</summary>
+    internal static int Behind(ProjectGame w) => int.TryParse(w.Fact("parade.behind"), out int k) ? k : 0;
     /// <summary>Every light goes out, they walk past on both sides, and one stands further behind.</summary>
     private static IEnumerable<Func<bool>> Dims(ProjectGame w, Now n)
     {
@@ -320,7 +329,7 @@ internal sealed partial class Parade : Hunt
         n.S = Math.Min(n.From + Long + Down - 8, MathF.Max(n.S, Find(w.Hunter.Feet).S + Long + 17)); n.Clock = 0; n.V = 0; n.Doubt = 0; foreach (var a in n.All) { a.Feet = a.Before = On(n.S - a.Back, a.Side); (a.Back_, a.Side_) = (a.Back, a.Side); a.Ahead = Along(n.S - a.Back).Ahead; a.Looks = a.LooksBefore = 0; } n.Head = default; n.Sees = default; n.Shown = 0; n.Used.Clear(); n.Lost++; (n.Hand, n.Out, n.OutBefore, n.Holds, n.Pushes) = (2, 0, 0, 0, 0); (n.Pull, n.Calls, n.Lured) = (0, 0, false);
         n.Held = false; n.Shuts = false; n.Said = "";
     }
-    private static bool Passed(ProjectGame w, Now n) => !n.Lured && n.S > n.From + Long + 1 && Find(w.Hunter.Feet).S > n.S + 1.8f;
+    private static bool Passed(ProjectGame w, Now n) => !n.Lured && n.S > n.From + Long + 1 && Find(w.Hunter.Feet) is var at && at.S > n.S + 1.8f && Math.Abs(at.Side) < 16;
 
     // ---------------------------------------------------------------- the answer
 

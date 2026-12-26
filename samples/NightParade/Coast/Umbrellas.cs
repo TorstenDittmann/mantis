@@ -60,7 +60,7 @@ internal sealed class Umbrellas
         var h = w.Hunter; if (w.Chapter != Chapter.Free || Far(h.Feet, Middle) > Used) { if (_here && _helps > 0 && w.Fact("umbrellas") == "") w.Facts["umbrellas"] = "free"; Reset(); return; }
         float rain = Air.Over(w, Middle).Rain; _wet = _wet ? rain > .03f : rain > .12f; if (!_here) { _here = true; for (int i = 0; i < Count; i++) Rest(i, Rests(w, i)); if (w.Fact("umbrellas.stage") is { Length: > 0 } how) { w.Facts.Remove("umbrellas.stage"); Staged(w, how); } }
         if (_wet && _helps > 0) { _helps = 0; Calm(); if (w.Fact("umbrellas") == "") { w.Facts["umbrellas"] = "helped"; w.Speak("“There,” says the umbrella maker, and holds his hand out into the rain. “There it is.”", 340); } }
-        if (_wet && Free(w) && w.Fact("umbrellas.home") == "" && Far(h.Feet, Middle) < 20 && _all.Take(Spots).Count(a => a.Now == State.Stands) > Spots * .8f) { w.Facts["umbrellas.home"] = "1"; w.Speak("The umbrella maker counts them. He counts them twice. “They have come back,” he says. “It rained, and they came back.”", 460); }
+        if (_wet && Free(w) && !Tale.Quiet.Here(w) && w.Fact("umbrellas.home") == "" && Far(h.Feet, Middle) < 20 && _all.Take(Spots).Count(a => a.Now == State.Stands) > Spots * .8f) { w.Facts["umbrellas.home"] = "1"; w.Speak("The umbrella maker counts them. He counts them twice. “They have come back,” he says. “It rained, and they came back.”", 460); }
         Helping(w);
         for (int i = 0; i < Count; i++)
         {

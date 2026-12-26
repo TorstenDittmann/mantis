@@ -149,18 +149,37 @@ internal static class Shrine
         for (int i = 0; i < 4; i++) m.Timber(Raw, new(-Wide - .075f, 0, -.345f + i * .230f), new(Wide + .075f, 0, -.345f + i * .230f), .228f, .026f, Vector3.UnitZ, null, .0012f); foreach (int s in (int[])[-1, 1]) m.Timber(Raw, new(s * .42f, .026f, -Broad - .04f), new(s * .42f, .026f, Broad + .04f), .06f, .028f, Vector3.UnitX, new(.9f), .001f);
     }, 1);
 
+    /// <summary>What the farmers have pasted on it: who is wanted, for how long, and what they pay. One reads it from the steps.</summary>
+    private static readonly House Asks = new("shrine-asks", (m, _, _) =>
+    {
+        float Up(float x, float z) => .0150f + .011f * Pow(Abs(x) / .15f, 5) * (.5f + .5f * Sin(z * 21 + x * 9)) + .0014f * Sin(z * 34) * Sin(x * 27 + 1); m.Sheet(Looks.Paper, (u, v) => { float x = .30f * (u - .5f), z = .42f * (v - .5f); return new(x, Up(x, z), z); }, 18, 22, Vector3.UnitY, (u, v) => new(u * .8f, v), (u, v) => new(new Vector3(.93f, .87f, .74f) * (1 - .16f * Pow(Abs(2 * v - 1), 6) - .10f * Dice((int)(u * 9) + 40 * (int)(v * 12) + 4100)), 1));
+        Brushed.Write(m, "番一人", new(.092f, .0172f, .145f), new(-.066f, 0, 0), new(0, 0, -.066f), .12f); for (int i = 0; i < 3; i++) Brushed.Scrawl(m, new(.022f - i * .045f, .0172f, .168f), new(-.036f, 0, 0), new(0, 0, -.036f), 610 + i * 17, 8 - i * 2);
+    }, 1);
+    private static readonly Look Shell = new("stem", default) { Plain = new(new(.105f, .030f, .012f, 1), 0, .30f) }, Husk = new("stem", default) { Plain = new(new(.36f, .24f, .13f, 1), 0, .85f) }, Ripe = new("stem", default) { Plain = new(new(.62f, .43f, .13f, 1), 0, .48f) };
+    /// <summary>Thirty chestnuts in three rows. Somebody has counted them.</summary>
+    private static readonly House Nuts = new("shrine-nuts", (m, _, _) =>
+    {
+        for (int i = 0; i < 30; i++) { var at = new Vector3(-.40f + i % 10 * .088f + .010f * (Dice(i + 60) - .5f), .092f, -.12f + i / 10 * .11f + .012f * (Dice(i + 95) - .5f)); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Dice(i + 130) * Tau) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .9f); m.Turned(Shell, at, [new(0, -.013f), new(.013f, -.012f), new(.0195f, -.003f), new(.0175f, .008f), new(.009f, .0165f), new(.002f, .022f), new(0, .023f)], null, 12, turn); m.Turned(Husk, at, [new(0, -.0138f), new(.0125f, -.0126f), new(.0155f, -.0095f)], null, 12, turn); }
+    }, 1);
+    /// <summary>A pear on a large leaf.</summary>
+    private static readonly House Fruit = new("shrine-pear", (m, _, _) =>
+    {
+        m.Sheet(Looks.Leafy, (u, v) => { float l = 2 * v - 1, w = .085f * Pow(Max(0, 1 - l * l), .7f), x = (2 * u - 1) * w; return new(x, .088f + .9f * x * x / .085f + .035f * l * l, .15f * l); }, 10, 16, Vector3.UnitY, (u, v) => new(u, v), (u, v) => new(new Vector3(.8f, 1.25f, .5f) * (Abs(u - .5f) < .04f ? 1.3f : 1), 1));
+        m.Turned(Ripe, new(.004f, .126f, 0), [new(0, -.041f), new(.016f, -.042f), new(.033f, -.033f), new(.041f, -.014f), new(.040f, .004f), new(.031f, .023f), new(.019f, .042f), new(.010f, .050f), new(0, .049f)], null, 20, Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.25f) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, .5f)); m.Tube(Looks.Cane, [new(.02f, .14f, .045f), new(.024f, .148f, .066f), new(.018f, .162f, .082f)], _ => .0022f, null, 6);
+    }, 1);
+
     private static readonly House Lamps = new("shrine-lamp", (m, _, _) => Lamp(m), .6f);
     private static Vector3 Lit => On(-1.30f, .30f);
 
     // It is made beside the game while one is still on the way, so that nobody who walks there has to stand still.
     private static bool _asked;
-    /// <param name="open">How far the lid stands open, from 0 to 1. Below 0 there is no chest.</param>
+    /// <param name="open">How far the lid stands open, from 0 to 1. At 2 it lies on the floor beside the chest, and below 0 there is no chest.</param>
     /// <param name="lamp">How bright the lamp burns.</param>
-    public static void Draw(Canvas canvas, float open, float lamp)
+    public static void Draw(Canvas canvas, float open, float lamp, string holds = "")
     {
-        if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Backstage.Run(() => { while (Built.Ahead() || Lamps.Ahead()) { } }); }
+        if (!_asked && Vector3.Distance(canvas.Eye, Middle) < 420) { _asked = true; if (!OperatingSystem.IsBrowser()) Backstage.Run(() => { while (Built.Ahead() || Lamps.Ahead() || Asks.Ahead() || Nuts.Ahead() || Fruit.Ahead()) { } }); }
         if (!canvas.Sees(Middle, 11, 320)) return; Built.Draw(canvas, Matrix4x4.CreateTranslation(Middle)); if (Vector3.Distance(canvas.Eye, Middle) > 60) return;
-        if (open >= 0) { var at = Matrix4x4.CreateRotationY(.06f) * Matrix4x4.CreateTranslation(Chest); Box.Draw(canvas, at); Lid.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Broad + .04f) * Matrix4x4.CreateRotationX(-1.75f * open) * Matrix4x4.CreateTranslation(0, High + .018f, -Broad - .04f) * at, moves: open is > 0 and < 1); }
+        if (open >= 0) { var at = Matrix4x4.CreateRotationY(.06f) * Matrix4x4.CreateTranslation(Chest); Box.Draw(canvas, at); if (holds == "nuts") Nuts.Draw(canvas, at); if (holds == "pear") Fruit.Draw(canvas, at); var top = open > 1 ? Matrix4x4.CreateRotationY(.34f) * Matrix4x4.CreateTranslation(1.62f, .022f, .20f) * at : Matrix4x4.CreateTranslation(0, 0, Broad + .04f) * Matrix4x4.CreateRotationX(-1.75f * open) * Matrix4x4.CreateTranslation(0, High + .018f, -Broad - .04f) * at; Lid.Draw(canvas, top, moves: open is > 0 and < 1); if (holds == "asks") Asks.Draw(canvas, top, moves: open is > 0 and < 1); }
         if (lamp > 0) Light(canvas, Lit, lamp);
     }
     /// <summary>One of its small lamps, wherever somebody has put it down.</summary>

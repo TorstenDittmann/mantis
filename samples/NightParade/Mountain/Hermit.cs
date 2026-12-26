@@ -52,6 +52,9 @@ internal static class Hermit
 
         void Do(string id, Vector3 at, string text, float reach, Func<ProjectGame, bool> when, Action<ProjectGame, Vector3> use) { var p = Home.On(at.X, at.Y, at.Z); plan.Handles.Add(new("hermit." + id, p, text, g => use(g, p)) { Reach = reach, When = when }); }
         Do("stroke", Last + new Vector3(0, 0, .02f), "Cut the stroke for this year", 1.7f, g => g.Fact("hermit.stroke") == "", (g, p) => { g.Facts["hermit.stroke"] = "1"; _cut = g.Tick; g.Cue("cut", p, .30f); g.Cue("wood", p, .35f); g.Tell("Fifty-nine. The sign is not finished.", 330); });
+        // The place of the last one. By day, and as long as it is not time, there is only a place for a thumb.
+        Do("last", Place(11, .5f, .80f) + new Vector3(0, 0, .02f), "Cut the last stroke", 1.7f, Tale.Eve.May, (g, p) => { Tale.Eve.Cuts(g); g.Cue("cut", p, .30f); g.Cue("wood", p, .35f); });
+        Do("thumb", Place(11, .5f, .80f) + new Vector3(0, 0, .02f), "Put your thumb on the empty place", 1.7f, Tale.Eve.Room, (g, p) => { g.Cue("rub", p, .35f); Tale.Eve.Feel(g); });
         Do("tea", Drunk + new Vector3(0, .06f, 0), "Drink the tea", 2.4f, g => g.Fact("hermit.tea") == "", (g, p) => { g.Facts["hermit.tea"] = "1"; g.Facts["hermit.drank"] = "1"; g.Cue("gulp", p, .5f); g.Cue("cup", p, .4f); g.Tell("Cold and bitter. There was no dust on it.", 300); });
         Do("second", Second + new Vector3(0, .06f, 0), "Drink the tea", 2.4f, g => g.Fact("hermit.tidy") != "" && g.Fact("hermit.second") == "", (g, p) => { g.Facts["hermit.second"] = "1"; g.Cue("gulp", p, .5f); g.Cue("cup", p, .4f); g.Tell("It is warm.", 240); });
         Do("ash", Fire + new Vector3(0, -.06f, .12f), "Draw a finger through the ash", 2.4f, g => g.Fact("hermit.ash") == "", (g, p) => { g.Facts["hermit.ash"] = "1"; g.Cue("rub", p, .4f); if (g.Fact("hermit.combed") == "") { g.Facts["hermit.combed"] = "1"; g.Tell("Somebody has combed it today.", 280); } });
@@ -183,10 +186,10 @@ internal static class Hermit
     private static void Slit(Maker m, int sign, int stroke, float until = 1)
     {
         var s = Strokes[stroke]; int seed = sign * 5 + stroke; float age = seed / 58f, shake = sign > 9 ? .05f : sign < 2 ? .07f : .015f; float D(int k) => (Dice(seed * 4 + k + 700) - .5f) * 2 * shake; var a = Place(sign, s[0] + D(0), s[1] + D(1)); var b = Place(sign, s[2] + D(2), s[3] + D(3)); b = Vector3.Lerp(a, b, until);
-        var way = Vector3.Normalize(b - a); var side = Vector3.Cross(Vector3.UnitZ, way); bool made = seed == 58; float wide = made ? .0042f : .0034f + .001f * Dice(seed + 640); var old = made ? new Vector3(1.25f, 1.05f, .80f) : Vector3.Lerp(new(.34f, .27f, .21f), new(.95f, .78f, .58f), Pow(age, 2.6f)); var look = made || age > .8f ? Fresh : Bitten;
+        var way = Vector3.Normalize(b - a); var side = Vector3.Cross(Vector3.UnitZ, way); bool made = seed >= 58; float wide = made ? .0042f : .0034f + .001f * Dice(seed + 640); var old = made ? new Vector3(1.25f, 1.05f, .80f) : Vector3.Lerp(new(.34f, .27f, .21f), new(.95f, .78f, .58f), Pow(age, 2.6f)); var look = made || age > .8f ? Fresh : Bitten;
         foreach (int k in (int[])[-1, 1]) m.Sheet(look, (u, v) => { float end = Sqrt(Max(0, 1 - Pow(u * 2 - 1, 8))); return Vector3.Lerp(a, b, u) + side * (k * wide * v * end) + Vector3.UnitZ * (.0012f + .0004f * v); }, 10, 2, Vector3.UnitZ, (u, v) => new(u * .05f, v * .01f), (u, v) => new(old * (k * side.Y + k * side.X * .4f < 0 ? .40f + .15f * v : .85f + .35f * v), 1));
     }
-    private static readonly House New = new("hermit-stroke", (m, _, _) => Slit(m, 11, 3), .3f), Half = new("hermit-stroke-half", (m, _, _) => Slit(m, 11, 3, .5f), .3f);
+    private static readonly House New = new("hermit-stroke", (m, _, _) => Slit(m, 11, 3), .3f), Half = new("hermit-stroke-half", (m, _, _) => Slit(m, 11, 3, .5f), .3f), Sixtieth = new("hermit-stroke-last", (m, _, _) => Slit(m, 11, 4), .3f), Begun = new("hermit-stroke-last-half", (m, _, _) => Slit(m, 11, 4, .5f), .3f);
     /// <summary>What falls from the knife.</summary>
     private static readonly House Curls = new("hermit-curls", (m, _, _) => { for (int i = 0; i < 9; i++) { float x = Pole.X + .02f + .16f * (Dice(i + 800) - .4f), z = Pole.Z + .17f + .12f * Dice(i + 810), a = Dice(i + 820) * Tau, r = .004f + .003f * Dice(i + 830); m.Sheet(Fresh, (u, v) => { float t = u * 5.2f; var q = new Vector3((v - .5f) * .005f, r + r * Sin(t), r * Cos(t) + u * .010f); return new Vector3(x + q.X * Cos(a) + q.Z * Sin(a), F + .001f + q.Y, z - q.X * Sin(a) + q.Z * Cos(a)); }, 12, 1, Vector3.UnitY, (u, v) => new(u * .05f, v * .01f)); } }, .4f);
 
@@ -314,7 +317,7 @@ internal static class Hermit
         var (a, b) = what switch { "door" => (new Vector2(.5f, 8.5f), new Vector2(.2f, 0)), "pegs" => (new(.1f, .75f), new(1.1f, -Z)), "rope" => (new(.1f, .4f), new(Leash.X, Leash.Z)), "fire" => (new(-.1f, 1.2f), new(Fire.X, Fire.Z)), "tidy" => (new(.3f, 1.0f), new(Second.X + .15f, Second.Z)), "years" => (new(Pole.X + .15f, 1.05f), new(Pole.X, Pole.Z)), _ => (new Vector2(Pole.X + .1f, .75f), new Vector2(Pole.X, Pole.Z)) }; return (Home.On(a.X, what == "door" ? 0 : F + 1.1f, a.Y), Home.On(b.X, 0, b.Y));
     }
 
-    private static readonly House[] Parts = [Home.House, Panes, New, Half, Curls, Combed, Touched, Full, Empty, Yours, YoursDrunk, Tips, Falls]; private static Task? _coming;
+    private static readonly House[] Parts = [Home.House, Panes, New, Half, Sixtieth, Begun, Curls, Combed, Touched, Full, Empty, Yours, YoursDrunk, Tips, Falls]; private static Task? _coming;
     /// <summary>Whether all of it is made. It is made beside the game while one is still on the road.</summary>
     public static bool Stands(Canvas canvas)
     {
@@ -330,7 +333,7 @@ internal static class Hermit
         if (lit > 0 && far < 110) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);
         if (far > 14) return; (w.Fact("hermit.ash") == "" ? Combed : Touched).Draw(canvas, here, RenderPass.Color); (w.Fact("hermit.tea") == "" ? Full : Empty).Draw(canvas, here);
-        if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "") Curls.Draw(canvas, here); }
+        if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "" || Tale.Eve.Cut(w)) Curls.Draw(canvas, here); if (Tale.Eve.Whole(w)) (Tale.Eve.Since(w) < 22 ? Begun : Sixtieth).Draw(canvas, here, RenderPass.Color); }
         if (w.Fact("hermit.tidy") != "") { bool warm = w.Fact("hermit.second") == ""; (warm ? Yours : YoursDrunk).Draw(canvas, here); if (warm && far < 9) { _steam ??= new(EffectLibrary.Smoke(.022f, .5f).Layers[0].Effect, 77, Home.On(Second.X, F + .07f, Second.Z), 0); _steam.Advance(canvas.Time); _steam.Draw(canvas.Scene); } }
     }
     private static ParticleEmitter? _steam;

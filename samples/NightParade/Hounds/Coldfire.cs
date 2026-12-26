@@ -35,7 +35,7 @@ internal sealed class Coldfire
 
     /// <summary>Whose face it is. Oyuki lived in the den for forty-nine years. She does not have to ask.</summary>
     public static string Face(ProjectGame w) => w.Fact("hunt.ape") == "killed" ? "oyuki" : "jinbei";
-    private bool Ready(ProjectGame w) => Snowed.Lies(w, Fire) && w.Fact("fox.day") != "" && w.Fact("fox.told") == "" && w.Hour is < 5 or > 18.6f && w.Rival == null && w.Running == null && Far(w.Hunter.Feet, Fire) is > 22 and < 90 && Kuzuha.Of(w).Now is Kuzuha.Does.Away or Kuzuha.Does.Gone;
+    private bool Ready(ProjectGame w) => !Tale.Quiet.Here(w) && Snowed.Lies(w, Fire) && w.Fact("fox.day") != "" && w.Fact("fox.told") == "" && w.Hour is < 5 or > 18.6f && w.Rival == null && w.Running == null && Far(w.Hunter.Feet, Fire) is > 22 and < 90 && Kuzuha.Of(w).Now is Kuzuha.Does.Away or Kuzuha.Does.Gone;
 
     public void Tick(ProjectGame w)
     {
