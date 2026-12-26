@@ -37,6 +37,8 @@ internal sealed class Year
     };
 
     private static readonly ConditionalWeakTable<ProjectGame, Year> Games = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Games.Remove(w);
     /// <summary>An hour of the island.</summary>
     internal const int Takes = 9000;
     private struct Turn { public int From, To; public long Since; }
