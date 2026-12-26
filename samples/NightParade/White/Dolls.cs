@@ -107,7 +107,7 @@ internal static class Dolls
         for (int i = 0; i < lists.Length; i++) if (lists[i] != null) (i == Heads.Length ? Washed : Heads[i]).Many(canvas, [.. lists[i]], "rail", RenderPass.Both);
     }
 
-    private static readonly House Clean = new("dolls-clean", (m, _, _) => Doll.Make(m, 4, 0, false, false), .4f), Face = new("dolls-head", (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -Doll.Neck, 0) * m.At; Doll.Head(m, 3, 0); }, .4f), Coat = new("dolls-coat", (m, _, _) => Doll.Coat(m), .4f), Folded = new("dolls-folded", (m, _, _) => Doll.Folded(m), .4f);
+    private static readonly House Clean = new("dolls-clean", (m, _, _) => Doll.Make(m, 4, 0, false, false, 2), .4f), Face = new("dolls-head", (m, _, _) => { m.At = Matrix4x4.CreateTranslation(0, -Doll.Neck, 0) * m.At; Doll.Head(m, 3, 0); }, .4f), Coat = new("dolls-coat", (m, _, _) => Doll.Coat(m), .4f), Folded = new("dolls-folded", (m, _, _) => Doll.Folded(m), .4f);
     private static readonly House[] Afloat = [.. Enumerable.Range(0, 4).Select(i => new House("dolls-afloat" + i, (m, _, _) => { m.At = Matrix4x4.CreateRotationX(-PI / 2 + .12f) * Matrix4x4.CreateTranslation(0, -.018f, .12f) * m.At; Doll.Make(m, i * 3 + 2, .15f + .2f * i, i % 2 == 0); }, .6f) { Throws = false })];
 
     // ---------------------------------------------------------------- what stands at the south end
