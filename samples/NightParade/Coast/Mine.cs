@@ -13,7 +13,7 @@ namespace MantisProject.Coast;
 /// <summary>
 /// The boat that Isa gives away after the ladle. One stands at the stern, looks over the bow, and one long oar goes from side to side behind one and never leaves the water.
 /// Forward sculls, left and right lean on the oar, back holds the water. It glides on when one stops, runs onto the sand where it is shallow, and lies tomorrow where one left it today.
-/// Points in it are in the numbers of <see cref="Boat"/>: Z to the bow, Y from its bottom up. Facts: "boat.mine", and "boat.at" is where it lies: x, z and where the bow looks.
+/// Points in it are in the numbers of <see cref="Boat"/>: Z to the bow, Y from its bottom up. Facts: "boat.mine", "boat.at" is where it lies: x, z and where the bow looks, "boat.sailed" and "boat.conch" for what happened once.
 /// </summary>
 internal sealed class Mine
 {
@@ -52,6 +52,8 @@ internal sealed class Mine
 
     // ---------------------------------------------------------------- the oar
 
+    /// <summary>The mast, the sail and the lantern.</summary>
+    internal readonly Rig Rig = new(); private int _blown = -1;
     // Where the oar is on its way from side to side, how much is pulled at it, and how much one leans on it.
     private float _beat, _beatWas, _pull, _pullWas, _lean, _leanWas; private int _side, _time, _touch, _hops; private bool _dog; private Vector3 _leapt;
     /// <summary>Where the oar is between its two sides, from -1 to 1, how it is turned, and how much one leans on it.</summary>
@@ -64,7 +66,7 @@ internal sealed class Mine
     public PlayerCommand Tick(ProjectGame w, PlayerCommand input)
     {
         var h = w.Hunter; if (!Owned(w) || w.Chapter != Chapter.Free || Lend.Night(w)) { if (_world != null) Leave(w); return input; }
-        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
+        if (_world == null) { if (Far(h.Feet, Lies(w).At) > 150) return input; Launch(w); if (w.Fact("boat.shown") is { Length: > 0 } how) { w.Facts.Remove("boat.shown"); Board(w); _steps = 0; h.Feet = h.FeetBefore = Stands; h.Yaw = h.YawBefore = Heading + Math.PI; if (how == "sails") { Rig.Stands(); _world!.SetVelocity(_body, Scale(Ahead, 3)); } if (how == "goes") { _pull = 1; _beat = .1f; _world!.SetVelocity(_body, Scale(Ahead, 2.4f)); } } } else if (!Aboard && Far(h.Feet, _world[_body].Position) > 190) { Keeps(w); Leave(w); return input; }
         var world = _world!; var b = world[_body]; (_was, _turned) = (b.Position, b.Orientation); (_beatWas, _pullWas, _leanWas) = (_beat, _pull, _lean); float heads = Heading; _time++;
         bool rows = Aboard && _steps == 0 && h.Act == Act.Ready && !h.Seated; float pull = rows ? Math.Clamp((float)input.MoveY, -1, 1) : 0, lean = rows ? Math.Clamp((float)input.MoveX, -1, 1) : 0;
         // The first stroke comes at once, and nobody stops in the middle of one.
@@ -79,14 +81,22 @@ internal sealed class Mine
         }
         // Whoever leans on the oar turns the boat, better when it goes.
         world.ApplyForce(_body, Scale(right, -Leans * _lean * (.62f + .38f * MathF.Min(1, MathF.Abs(Speed) / 2))), To(new(0, .12f, -3)));
+        // The wind takes the sail, and leans on the mast a little.
+        if (_out || !Aboard) Rig.Set(w, false, To(Rig.Cleat)); var (blows, aside) = Rig.Step(w, ahead, Skies.Air.Over(w, b.Position).Wind, To(new(0, 2.6f, .5f))); if (blows != 0) { world.ApplyForce(_body, Scale(ahead, blows), To(new(0, .30f, .4f))); world.ApplyForce(_body, Scale(right, aside), To(new(0, .75f, -.12f))); }
         // The water lets it go along, and hardly across.
         var v = Flat(b.Velocity); float runs = Dot(v, ahead), slips = Dot(v, right); world.ApplyForce(_body, Scale(ahead, -Along * runs - .07f * runs / (MathF.Abs(runs) + .25f)) + Scale(right, -Across * slips), To(new(0, .15f, 0)));
         foreach (float z in (float[])[-2.4f, 2.4f]) { var at = To(new(0, .15f, z)); var goes = v + Vector3.Cross(b.AngularVelocity, at - b.Position); world.ApplyForce(_body, Scale(right, -Ends * Dot(Flat(goes), right)), at); }
         if (!Aboard) Rests(w, v); else world.ApplyForce(_body, new(0, -Hunter * G, 0), Stands);
         Bumps(w, b); Tides.Lift(_sea!, world, _body, w); _float!.Step(); world.Step();
-        if (_time % 120 == 0 && Aboard) Keeps(w); Rides(w); if (!Aboard) return input;
+        if (_time % 120 == 0 && Aboard) Keeps(w); Calls(w); Rides(w); if (!Aboard) return input;
         // Whoever stands in it turns with it. Both hands hold the oar.
         h.Yaw += Math.IEEERemainder(Heading - heads, 2 * Math.PI); return input with { MoveX = 0, MoveY = 0, Held = input.Held & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump), Pressed = input.Pressed & ~(PlayerButtons.Fire | PlayerButtons.Aim | PlayerButtons.Jump) };
+    }
+    /// <summary>Isa stands on the pier after dark and blows the conch for whoever is still out, until one has gone ashore. Once in an evening somebody says what it is.</summary>
+    private void Calls(ProjectGame w)
+    {
+        if (!Aboard || w.Hour is < 18.9f and > 4.5f) { _blown = -1; return; } if (Far(To(default), Amagaura.On(0, 0, -20)) < 25) return; if (_blown < 0) _blown = 0; if (_blown++ % (95 * 60) != 300) return;
+        w.Cue("coast-conch", Amagaura.On(0, 1, -34), 1); if (w.Fact("boat.conch") == "") { w.Facts["boat.conch"] = "1"; w.Speak("On the pier somebody blows a conch. It is Isa, and she counts boats.", 420); }
     }
     /// <summary>When nobody is in it, it stays where it is: at the pier, or with its anchor stone in the ground.</summary>
     private void Rests(ProjectGame w, Vector3 v)
@@ -130,7 +140,7 @@ internal sealed class Mine
     private static void Teaches(ProjectGame w) => w.Once("[move] Lean on the oar", 260);
     private void Off(ProjectGame w, Vector3 to) { (_out, _from, _to, _steps) = (true, w.Hunter.Feet, to, Steps); w.Cue("wood", To(default), .5f); }
     private void Leave(ProjectGame w) { if (Aboard) w.Hunter.Deck = null; if (_dog) w.Dog.Rides = null; Reset(); }
-    public void Reset() { _world = null; Aboard = _out = _dog = false; (_steps, _hops, _pull, _lean) = (0, 0, 0, 0); }
+    public void Reset() { _world = null; Aboard = _out = _dog = false; (_steps, _hops, _pull, _lean) = (0, 0, 0, 0); Rig.Reset(); }
     /// <summary>Where somebody begins again who stopped playing in the boat: the land beside it, or the pier.</summary>
     public Vector3 Back(ProjectGame w) => Shore(w) ?? Amagaura.On(0, 0, -9);
 
@@ -170,14 +180,17 @@ internal sealed class Mine
         if (!Owned(w)) { if (Lend.Done(w) != "" && w.Running == null && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4) yield return new("boat.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa whose boat lies at the pier", g => { g.Facts["boat.mine"] = "1"; g.Speak("“Yours,” says Isa. “Genpachi has closed the holes. It leaks less than you do.” She thinks. “Low water is in the morning and before the evening. Look at the water before you go.”", 560); }) { Reach = 3 }; yield break; }
         if (n._world == null || n._steps > 0) yield break;
         if (!n.Aboard) { yield return new("boat.in", n.To(new(0, .55f, -1.2f)), "Step into your boat", g => Of(g).Board(g)) { Reach = 3.4f }; yield break; }
-        if (MathF.Abs(n.Speed) < .9f && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
+        bool lands = MathF.Abs(n.Speed) < .9f && n.Shore(w) != null;
+        if (lands && n.Shore(w) is { } land) yield return new("boat.out", land + new Vector3(0, .3f, 0), Far(land, Amagaura.On(0, 0, 0)) < 40 && land.Y > Isle.Sea + .9f ? "Climb onto the pier" : "Step ashore", g => { var m = Of(g); if (m.Shore(g) is { } to) m.Off(g, to); }) { Reach = 5.5f };
+        // Who has done it once finds the rope again by looking at it, and otherwise nothing stands in the view over the bow.
+        var cleat = n.To(Rig.Cleat); if ((n.Rig.Up || !lands) && (w.Fact("boat.sailed") == "" || Dot(Unit(cleat - w.Hunter.Eyes), w.Hunter.Sight) > .972f)) yield return new("boat.sail", cleat, n.Rig.Up ? "Take the sail down" : "Set the sail", g => { var m = Of(g); g.Facts["boat.sailed"] = "1"; m.Rig.Set(g, !m.Rig.Up, m.To(Rig.Cleat)); }) { Reach = 3.4f };
     }
 
     // ---------------------------------------------------------------- the picture
 
     private static readonly House Made = new("coast-mine", (m, fine, _) => { Boat.Build(m, fine, 0, false, scoop: false); Boat.Floor(m); }, 3.6f) { Plain = 40 };
     private static readonly House Blade_ = new("coast-ro", (m, _, _) => Boat.Oar(m), 3) { Plain = 60 };
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Made, Blade_]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Made, Blade_]) yield return () => { while (house.Ahead()) { } }; foreach (var part in Rig.Parts()) yield return part; }
     private (Vector3 At, Quaternion Turn) Shown(float blend) { var b = _world![_body]; return (Vector3.Lerp(_was, b.Position, blend), Quaternion.Slerp(_turned, b.Orientation, blend)); }
     private Matrix4x4 At(float blend) { var (at, turn) = Shown(blend); return Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at); }
     /// <summary>The oar in the numbers of the boat. Its handle comes in over the stern to the breast of whoever sculls, and the blade goes down behind.</summary>
@@ -186,7 +199,7 @@ internal sealed class Mine
     internal Vector3 Grip(float along, float blend) => Vector3.Transform(Vector3.Transform(new Vector3(.01f, .09f + .064f * (along + .1f), along), Lever(blend)), At(blend));
     public void Draw(Canvas canvas, ProjectGame w)
     {
-        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(-.30f, .66f, -.35f)) * at, moves: true);
+        if (_world == null) return; var at = At(canvas.Blend); if (!canvas.Sees(at.Translation, 6, 320)) return; Made.Draw(canvas, at, moves: true); Blade_.Draw(canvas, (Aboard ? Lever(canvas.Blend) : Matrix4x4.CreateRotationY(.05f) * Matrix4x4.CreateTranslation(-.30f, .66f, -.35f)) * at, moves: true); Rig.Draw(canvas, w, at);
     }
     /// <summary>The water in it, and none of the sea.</summary>
     public void Pour(Canvas canvas, WaterGeometry sea) { if (_world == null) return; var (at, turn) = Shown(canvas.Blend); var look = sea.Sea; sea.Sea = look with { Foam = 0 }; sea.AppendHull(canvas.Scene, _hull!, at, turn, canvas.Blend); sea.Sea = look; }
@@ -196,7 +209,7 @@ internal sealed class Mine
         if (_world == null || !Aboard) return; var p = To(new(0, 0, 1.2f)); rings.Focus = new(p.X, p.Z); float speed = MathF.Abs(Speed); if (_time % 5 == 0 && speed > .25f) foreach (int s in (int[])[-1, 1]) { var bow = To(new(.22f * s, 0, 2.75f)); rings.Splash(new(bow.X, bow.Z), .34f, .013f * speed); }
         if (_time % 9 == 0 && MathF.Abs(_pull) > .15f) { var foot = To(new(-MathF.Sin(_beat * MathF.Tau) * .55f, 0, -4.9f)); rings.Splash(new(foot.X, foot.Z), .36f, .045f * MathF.Abs(_pull)); }
     }
-    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way.</summary>
+    /// <summary>row:pier lies at the pier, row:out is on the bay with the hunter in it, row:goes is already on its way, and row:sails has the wind.</summary>
     internal static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         w.Facts["boat.mine"] = "1"; w.Facts["ladle.end"] = w.Facts["hunt.ladle"] = "settled"; if (words[1] == "pier") { var from = Amagaura.On(0, 0, -14); var to = Berth - from; return (from, Math.Atan2(-to.X, -to.Z)); }
