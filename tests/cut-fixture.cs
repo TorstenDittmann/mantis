@@ -85,6 +85,8 @@ internal static partial class Program
         _sheet = [new(Matrix4x4.CreateScale(2) * Matrix4x4.CreateRotationY(.3f) * Matrix4x4.CreateTranslation(swing, 0, -2), Vector4.One)];
         var sheet = Sheet((Has("unlit") ? "glow" : Has("moved") ? "wave" : "slot") + (Has("cut") ? "" : "-whole"), Has("cut"), Has("maps"));
         var batches = new Batch[] { new(sheet, _sheet) { Passes = RenderPass.Color, FirstPerson = Has("own") }, new(Wall, _pillars) { Passes = RenderPass.Color } };
+        // A hand often draws last, and the world that starts the next draws must not take its range of depth.
+        if (Has("own")) Array.Reverse(batches);
         scene.Batches.AddRange(batches);
         if (Has("full"))
             scene.Batches.Add(new Batch(Mist, [new(Matrix4x4.CreateTranslation(0, 0, -6), Vector4.One)])

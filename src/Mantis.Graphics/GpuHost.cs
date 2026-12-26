@@ -1038,6 +1038,8 @@ public partial class GpuHost : IDisposable
             Triangles += (long)(mesh.IndexCount / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
+        // What draws into this pass next starts with the whole range.
+        SetDepthRange(pass, false, ref firstPerson);
     }
 
     private int VisibleRuns(in Batch batch, in Matrix4x4 volume, Scene scene, bool cull, CameraView? view = null,
