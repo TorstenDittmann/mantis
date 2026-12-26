@@ -121,7 +121,7 @@ internal sealed class Lend : Hunt
     public static IEnumerable<Handle> Hands_(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) yield break; string step = w.Fact("hunt.ladle"); var n = Of(w);
-        if (w.Fact("ladle.asked") == "" && w.Running == null && w.Fact("coast.clap") != "" && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4)
+        if (w.Fact("ladle.asked") == "" && w.Running == null && (w.Fact("coast.clap") != "" || w.Fact("coast.knocks") != "") && Neighbours.Of(w)["isa"] is { Settled: true } isa && Far(isa.Feet, w.Hunter.Feet) < 4)
             yield return new("ladle.ask", isa.Feet + new Vector3(0, .8f, 0), "Ask Isa what knocks", g => { g.Facts["ladle.asked"] = "1"; g.Speak("“It rained that night,” says Isa. “Nobody heard a thing.” She counts sixty mon onto the mat. “Make it stop.”", 480); }) { Reach = 3 };
         if (step == "signs")
         {
