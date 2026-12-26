@@ -178,6 +178,8 @@ internal sealed partial class Abbot : Foe
         var o = Flat(Feet - h.Feet); _side = Dot(Right(Unit(o)), from) >= 0 ? 1 : -1; _wary = false; Go(Sermon.Circles);
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => _hit ? -1 : Mood == Sermon.Pecks && Ticks <= 35 ? 35 - Ticks : Mood == Sermon.Buffets && Ticks <= 34 ? 34 - Ticks : Mood == Sermon.Dives && Ticks <= _long ? _long - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || h.Flying) return; var to = Flat(h.Feet - Feet); float far = Length(to);

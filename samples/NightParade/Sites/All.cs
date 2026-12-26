@@ -36,7 +36,7 @@ internal static partial class All
         Count,
         UnderDam,
         Parade,
-        Ropeway, BehindTheWater,
+        Ropeway, BehindTheWater, Saddle_, Sister_, Still_,
         Roots,
         Salt,
         Smithy,

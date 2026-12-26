@@ -170,6 +170,8 @@ internal sealed class Sarugami : Foe
     /// <summary>Where the dog lies: in the arm, and before that in the hand that lifts it.</summary>
     public Vector3 Lap { get { float low = Mood == Rite.Takes ? 1 - Easing.Smooth((Ticks - 24) / 56f) : 0; return Feet + new Vector3(0, float.Lerp(1.10f, .34f, low) * Size, 0) + Scale(Ahead, float.Lerp(.42f, .86f, low) * Size) + Scale(Right(Ahead), -.02f * Size); } }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => _hit ? -1 : Mood == Rite.Palm && Ticks <= 58 ? 58 - Ticks : Mood == Rite.Sweeps && Ticks <= 47 ? 47 - Ticks : Mood == Rite.Runs && Ticks <= 40 ? 40 - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_hit || h.Act is Act.Down or Act.Held || h.Flying) return; var to = Flat(h.Feet - Feet); float far = Length(to);
