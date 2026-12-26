@@ -12,7 +12,7 @@ namespace MantisProject.Great;
 /// <summary>
 /// The hunt in the hall of roots: the only one that is won by looking away. Nineteen people did not starve, because she gave of her own flesh. They promised to bury her, dug the grave, and were hungry again.
 /// One reads their names aloud, and she opens her eyes. The fight is in <see cref="Nurse"/>.
-/// Facts: roots.called when the names have been read aloud, roots.paid when one has given back what one took, roots.begun counts the beginnings.
+/// Facts: roots.half when she has once torn herself loose, roots.called when the names have been read aloud, roots.paid when one has given back what one took, roots.begun counts the beginnings.
 /// </summary>
 internal sealed class Promise : Hunt
 {
@@ -40,7 +40,7 @@ internal sealed class Promise : Hunt
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        if (Goes.TryGetValue(w, out var kept)) { Goes.Remove(w); Games.AddOrUpdate(w, kept); w.Foes.Add(kept.It!); } var n = Of(w); if (n.It is not { Mood: Care.Sleeps }) { bool falls = w.Falls > 0 && Far(w.Hunter.Feet, Roots.Middle) > 9; var it = Comes(w); it.Place(InWall, South, Care.Wall); if (falls || w.Hunter.Feet.Y > Roots.Middle.Y + 3) { var h = w.Hunter; h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } n = Of(w); } else n.It.Go(Care.Wall);
+        if (Goes.TryGetValue(w, out var kept)) { Goes.Remove(w); Games.AddOrUpdate(w, kept); w.Foes.Add(kept.It!); } var n = Of(w); if (n.It is not { Mood: Care.Sleeps }) { bool falls = w.Falls > 0 && Far(w.Hunter.Feet, Roots.Middle) > 9; var it = Comes(w); it.Place(InWall, South, Care.Wall); if (w.Fact("roots.half") != "") it.Halfway(); if (falls || w.Hunter.Feet.Y > Roots.Middle.Y + 3) { var h = w.Hunter; h.Place(Roots.Bed(1.5f, 3.2f), new(-.12f, 0, -1)); h.Feet = h.FeetBefore = Roots.Bed(1.5f, 3.2f); } n = Of(w); } else n.It.Go(Care.Wall);
         yield return () => false;
     }
 
