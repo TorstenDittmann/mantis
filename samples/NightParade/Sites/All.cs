@@ -18,6 +18,7 @@ internal static partial class All
         Hall,
         Icefall,
         LongRoads,
+        MillHouse,
         Monastery,
         Listener,
         Orchard,

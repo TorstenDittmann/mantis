@@ -23,7 +23,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         Before = Feet;
         var goal = Stands != null ? Stands(w) : Where(w.Hour);
         // Whoever has a name in this town sits at the wake as long as it lasts.
-        if (goal is not { } to || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket || id is "otama" or "tadasuke" && w.Running is Yokai.Otama || id == "otama" && Homes.Kitchen.Open(w)) { Here = false; return; }
+        if (goal is not { } to || Yokai.MillHouse.Hides(w, id) || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket || id is "otama" or "tadasuke" && w.Running is Yokai.Otama || id == "otama" && Homes.Kitchen.Open(w)) { Here = false; return; }
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
         var way = Flat(to - Feet);
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }
@@ -46,7 +46,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         new("kichi", "Kichi", "momiji", 0, 0, w => !Tale.Bride.Waits(w) && Tale.Count.Morning(w) is { } strokes ? strokes : Tale.Bride.Waits(w) && w.Fact("ape.terms") != "" ? "“Are you the bride now?” asks Kichi." : Tale.Bride.Waits(w) && w.Fact("met.kichi") != "" ? "“Chiyo gets to ride in the litter,” says Kichi. “I never do.”" : w.Fact("otama") == "asked" ? "“It had no feet,” says Kichi. “It smelled of tea.”" : w.Fact("otama") == "named" ? "“Who makes the tea now?” asks Kichi." : w.Fact("wake.rice") != "" ? "“You ate the rice,” Kichi whispers. “From the dead bowl! What does it taste of?”" : "“Does it bite?” asks Kichi, and has his hand in its fur already.") { Stands = w => w.Hour is > 7 and < 18.5f ? Tale.Wake.On(8.6f, -1.6f) : null },
         new("jinbei", "Jinbei", "momiji", 0, 0, w => Tale.Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "“You are heavier than she is,” says Jinbei. “One will hear it in the poles.”" : "“We carry it as far as the stone,” says Jinbei. “Then we run. My father ran too.”" : "“We were four,” says Jinbei. “If I had been alone, I would not have run.” He thinks about it. “Yes, I would.”") { Stands = w => w.Hour is > 9 and < 20 ? Tale.Wake.On(5, 2.4f) : null },
         new("genzo", "Genzo the smith", "momiji", 0, 0, w => Tale.Bride.Waits(w) && w.Fact("ape.terms") != "" ? "“In a litter one does not swing,” says the smith. “One stabs.”" : w.Fact("ground") != "" ? "“Do not let it rust,” says the smith. “It has only just learned to talk.”" : w.Bones > 0 ? "“Bone. Good. Steel remembers what it is made of.”" : "“That blade is honest. It is also dull.”") { Stands = w => w.Hour is > 5.5f and < 20 ? Tale.Wake.On(-26.4f, -2.8f) : null },
-        new("miller", "The miller", "mill", 6, 8, Yokai.MillersDaughter.Miller),
+        new("miller", "The miller", "mill", 6.2f, 3.0f, Yokai.MillersDaughter.Miller),
         new("shichi", "Shichi the tea seller", "momiji", 9, -3, Yokai.Teahouse.Seller),
         new("fuki", "Fuki", "fireflies", 0, 0, Blade.Truce.Fuki) { Stands = Blade.Truce.Mourns, Busy = w => Skies.Air.Dark(w) ? (Folk.Work.None, false) : (Folk.Work.Pastes, true) },
         new("suzu", "Suzu", "mill", 3.4f, 6.5f, Yokai.MillersDaughter.Suzu)

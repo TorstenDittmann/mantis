@@ -145,19 +145,21 @@ internal static class Watermill
     }
 
     /// <summary>The middle of the wheel, how far it turns in a second, and whether one sees it turn.</summary>
+    /// <summary>For whoever walks on it: the top of the rim, which way one looks there, and a place beside it, along the axle and away from the pond.</summary>
+    internal static Vector3 Top => Spot.On(Trough, Axle + Radius + .02f, 0); internal static Vector3 Faces => -Away; internal static Vector3 Beside(float along, float out_) => Ground.On(Spot.On(along, 0, out_));
     internal static Vector3 Hub => Spot.On(Trough, Axle, 0);
     internal const float Speed = .42f; internal const int Blades = 16;
-    internal static bool Turns(ProjectGame game) => game.Fact("hunt.mill") is var how && how == "settled" || how is not ("killed" or "bound") && Air.Dark(game) && (Backward(game) || game.Foes.All(f => f is not Kappa { Second: true }));
+    internal static bool Turns(ProjectGame game) => game.Fact("hunt.mill") is var how && how == "settled" && (game.Fact("mill.suzu") != "free" || MillHouse.Of(game).Treads > 0) || !MillHouse.Waits(game) && how is not ("killed" or "bound") && Air.Dark(game) && (Backward(game) || game.Foes.All(f => f is not Kappa { Second: true }));
     /// <summary>The kappa lets the pond go: the wheel runs the wrong way and lifts water over the bank, until somebody rams a wedge under it.</summary>
     internal static bool Backward(ProjectGame game) => game.Foes.Any(f => f is Kappa { Second: true, Stopped: false, Hostile: true });
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (far < 60) Swinging(canvas, game); if (far < 110) Apart(canvas, game.Fact("hunt.mill") is "signs" or "asked"); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas));
+        var at = Spot.Place; float far = Vector3.Distance(canvas.Eye, at.Translation); if (far > 260) return; Walls.Draw(canvas, at); if (far < 60) Swinging(canvas, game); if (far < 110) Apart(canvas, game.Fact("hunt.mill") is "signs" or "asked" or "evening"); if (game.Hour is > 16.6f or < 6) Lit.Draw(canvas, at, RenderPass.Color, light: .8f * Homestead.Glow(canvas));
         if (far < 50 && (game.Hour is > 17.2f or < 6)) canvas.Lights.Add(LocalLight.Point(Spot.On(HutX - .5f, 1.35f, HutZ + Hut.Z + .55f), new Vector3(1, .56f, .24f) * .26f * Math.Clamp(Homestead.Glow(canvas) * 1.6f, .45f, 1), 6, false) with { Scatter = .25f, Falloff = 1.4f }); string how = game.Fact("hunt.mill");
         // By day it does not turn while the stream is dry. At dusk it turns, and one asks oneself who does it.
-        bool turns = Turns(game); float angle = turns ? (game.Clock + canvas.Blend) / 60 * (Backward(game) ? -2.6f : 1) * Speed : .19f; if (how == "settled") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);
-        if (how == "bound") Lock.Draw(canvas, Matrix4x4.CreateTranslation(HutX + Townhouse.Ken * .5f - .02f, 1.02f + HutY, HutZ + Hut.Z + .06f) * at); if (far > 60 || how != "signs") return;
+        bool turns = Turns(game); float angle = turns ? (game.Clock + canvas.Blend) / 60 * (Backward(game) ? -2.6f : 1) * Speed : .19f; if (how == "settled" && game.Fact("mill.suzu") != "free") Water.Draw(canvas, at); Turning.Draw(canvas, Matrix4x4.CreateRotationX(angle) * Matrix4x4.CreateTranslation(Trough, Axle, 0) * at, RenderPass.Both, true);
+        if (how == "bound") Lock.Draw(canvas, Matrix4x4.CreateTranslation(HutX + Townhouse.Ken * .5f - .02f, 1.02f + HutY, HutZ + Hut.Z + .06f) * at); if (far > 60 || how is not ("signs" or "evening") && !(game.Fact("mill.suzu") == "given" && game.Hour is > 5 and < 11)) return;
         Prints.Draw(canvas, Matrix4x4.CreateTranslation(MillPond.Middle));
     }
 }

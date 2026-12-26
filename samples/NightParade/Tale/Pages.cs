@@ -38,8 +38,8 @@ internal sealed class Pages(ProjectGame game, Ink ink)
         float left = mx - _wide, top = my - _high, y = top + 4, split = _wide * .72f;
         for (int i = 0; i < riddle.Found.Length; i++)
         {
-            // Small drawings, two beside each other, none quite straight above the last, with a few words under each.
-            var (picture, words) = riddle.Found[i]; float cell = (split - 14) / 2, cx = left + cell * (i % 2 + .5f) + (i % 3 - 1) * 3, cy = top + 2 + i / 2 * (_high - 1) + (i % 2) * 5, most = _high - 21, foot = cy + most;
+            // Small drawings, two or three beside each other, none quite straight above the last, with a few words under each.
+            var (picture, words) = riddle.Found[i]; int across = riddle.Found.Length > 4 ? 3 : 2; float row = riddle.Found.Length > 6 ? _high * 2 / 3 : _high - 1, cell = (split - 14) / across, cx = left + cell * (i % across + .5f) + (i % 3 - 1) * 3, cy = top + 2 + i / across * row + (i % across) * 5, most = row - 20, foot = cy + most;
             if (Painted.Has(picture)) { var image = Painted.Of("find_" + picture); float size = Math.Min(most / image.Height, (cell - 6) / image.Width), w = image.Width * size, h = image.Height * size; foot = cy + (most + h) / 2; Hud.Image(new(cx - w / 2, cy + (most - h) / 2, w, h), image, tint: new(1, 1, 1, .92f * _strong)); }
             else ink.Stroke(cx - 14, cy + most / 2, 28, 3, 1, In(Red));
             var said = Ink.Lay(words, 7.6f); ink.Write(words, cx - said.Width / 2, foot + 3, 7.6f, In(Ink.Black, .85f));
