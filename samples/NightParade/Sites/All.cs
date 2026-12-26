@@ -36,7 +36,7 @@ internal static partial class All
         Count,
         UnderDam,
         Parade,
-        Ropeway,
+        Ropeway, BehindTheWater,
         Roots,
         Salt,
         Smithy,
@@ -79,6 +79,7 @@ internal static partial class All
     public static bool Asks(ProjectGame w) { foreach (var s in Each) if (s.Asks?.Invoke(w) == true) return true; return false; }
     public static (string Do, string Then)[]? Choices(ProjectGame w) { foreach (var s in Each) if (s.Choices?.Invoke(w) is { } all) return all; return null; }
     public static bool Hands(ProjectGame w, Mantis.Game.PlayerCommand input) { foreach (var s in Each) if (s.Hands?.Invoke(w, input) == true) return true; return false; }
+    public static IEnumerable<Blade.Beam> Beams(ProjectGame w) { foreach (var s in Each) if (s.Beams != null && s.Near(w.Hunter.Feet)) foreach (var beam in s.Beams(w)) yield return beam; }
     public static float? Water(ProjectGame w, Vector3 at) { foreach (var s in Each) if (s.Water != null && s.Near(w.Hunter.Feet) && s.Water(w, at) is { } level) return level; return null; }
     public static Vector3? Dives(ProjectGame w, Vector3 from, Vector3 to) { foreach (var s in Each) if (s.Dives != null && s.Near(from) && s.Dives(w, from, to) is { } at) return at; return null; }
     public static bool Warm(ProjectGame w, Vector3 at) { foreach (var s in Each) if (s.Warm?.Invoke(w, at) == true) return true; return false; }

@@ -119,7 +119,7 @@ internal static class Finds
     private static readonly House Loose = new("one-hat", (m, _, _) => { if (m.Coarse) { m.Turned(Looks.Straw, default, [new(.235f, 0), new(.12f, .08f), new(.02f, .15f), new(0, .15f)], null, 14); return; } Things.Put(m, default, 0, Things.Hat, -MathF.PI / 2); }, .3f) { Plain = 8 };
 
     /// <summary>A child of stone: a round head, a smile that the rain has nearly taken, hands together, and a red bib that somebody sews anew each year.</summary>
-    private static void Child(Maker m, Vector3 at, int k)
+    internal static void Child(Maker m, Vector3 at, int k)
     {
         float s = .92f + .16f * Dice(k, 5); int sides = m.Coarse ? 10 : 24; Things.Put(m, at, .10f * (Dice(k, 6) - .5f), q =>
         {
