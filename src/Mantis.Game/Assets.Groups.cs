@@ -162,6 +162,8 @@ public sealed partial class Assets
     private readonly AssetSource _source;
     private readonly byte[] _manifest;
     private readonly AssetGroups _groups;
+    // Some of the files of this set did not load.
+    private bool _broken;
     private readonly Dictionary<string, AssetLoad> _loads = new(StringComparer.Ordinal);
 
     private Assets(AssetSource source, byte[] manifest, AssetGroups groups, Assets? parent, string group)
@@ -301,8 +303,16 @@ public sealed partial class Assets
             if (Groups.Contains(group)) LoadGroup(group).Wait();
     }
 
-    /// <summary>Load every group and wait. Tools use this to validate a whole game.</summary>
-    public IReadOnlyList<Assets> LoadAllGroups() => Groups.Select(g => LoadGroup(g)).ToArray().Select(l => l.Wait()).ToArray();
+    /// <summary>Load every group and wait. Tools use this to validate a whole game. The exception names every asset that fails.</summary>
+    public IReadOnlyList<Assets> LoadAllGroups()
+    {
+        var loaded = new List<Assets>();
+        var failures = new List<string>();
+        foreach (var load in Groups.Select(g => LoadGroup(g)).ToArray())
+            try { loaded.Add(load.Wait()); }
+            catch (InvalidDataException e) { failures.Add(e.Message); }
+        return failures.Count == 0 ? loaded : throw Failed(failures);
+    }
 
     // Paths of this group's manifest entries, for progress weights.
     private IEnumerable<string> Paths(JsonElement root)

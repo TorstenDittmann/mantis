@@ -64,18 +64,18 @@ internal static class Tunnel
 
     // The rows lie closer where the side way begins, so that its corners are corners.
     private static float[] Rows(params (float To, int Many)[] parts) { var all = new List<float>(); for (int k = 1; k < parts.Length; k++) for (int i = 0; i < parts[k].Many; i++) all.Add(float.Lerp(parts[k - 1].To, parts[k].To, i / (float)parts[k].Many)); all.Add(parts[^1].To); return [.. all]; }
-    private static readonly float[] Along = Rows((North, 0), (Low - .05f, 176), (Low + .05f, 9), (High - .05f, 26), (High + .05f, 9), (South, 144)), Up = Rows((0, 0), (Nook + Sunk - .05f, 28), (Nook + Sunk + .05f, 7), (Around, 84));
+    private static readonly float[] Along = Rows((North, 0), (Low - .05f, 92), (Low + .05f, 5), (High - .05f, 12), (High + .05f, 5), (South, 74)), Up = Rows((0, 0), (Nook + Sunk - .05f, 16), (Nook + Sunk + .05f, 4), (Around, 46));
     private static float Of(float[] rows, float t) { t = Math.Clamp(t * (rows.Length - 1), 0, rows.Length - 1.001f); int i = (int)t; return float.Lerp(rows[i], rows[i + 1], t - i); }
-    /// <summary>Each stroke of a chisel, a hand long. They are slanted, as a right hand strikes, and only in the side way as a left hand does.</summary>
+    /// <summary>Each stroke of a chisel, larger than life, so that one sees them in the light of a small flame. They are slanted, as a right hand strikes, and only in the side way as a left hand does.</summary>
     private static float Struck(float s, float z, bool left)
     {
-        float lean = left ? -.45f : .45f, row = (z + lean * s) / .135f + .25f * Maker.Wave(s * .8f, z * .8f, 2910), across = row - Floor(row) - .5f; int k = (int)Floor(row); float len = s / .31f + Dice(k + 700) + .2f * Maker.Wave(z * 2, s, 2911), t = len - Floor(len); int cell = k * 31 + (int)Floor(len);
+        float lean = left ? -.45f : .45f, row = (z + lean * s) / .42f + .25f * Maker.Wave(s * .8f, z * .8f, 2910), across = row - Floor(row) - .5f; int k = (int)Floor(row); float len = s / .95f + Dice(k + 700) + .2f * Maker.Wave(z * 2, s, 2911), t = len - Floor(len); int cell = k * 31 + (int)Floor(len);
         return (.35f + .65f * Dice(cell)) * Sqrt(Max(0, 1 - across * across * 5)) * S(0, .10f, t) * (1 - S(.55f, 1, t));
     }
     private static float Side(float s, float z) => S(Low - .05f, Low + .05f, z) * (1 - S(High - .05f, High + .05f, z)) * (1 - S(Nook + Sunk - .05f, Nook + Sunk + .05f, s));
     private static Vector3 Bore(float s, float z)
     {
-        var (at, way) = Arch(s); float fade = S(0, .7f, z - North) * S(0, .7f, South - z), nook = Side(s, z); float off = fade * (.10f * Maker.Wave(s * .9f, z * .8f, 2912) + .045f * Maker.Wave(s * 2.6f, z * 2.4f, 2913) + .060f * Struck(s, z, nook > .5f)) + nook * (Deep + .10f * Maker.Wave(s * 2, z * 3, 2914));
+        var (at, way) = Arch(s); float fade = S(0, .7f, z - North) * S(0, .7f, South - z), nook = Side(s, z); float off = fade * (.10f * Maker.Wave(s * .9f, z * .8f, 2912) + .045f * Maker.Wave(s * 2.6f, z * 2.4f, 2913) + .085f * Struck(s, z, nook > .5f)) + nook * (Deep + .10f * Maker.Wave(s * 2, z * 3, 2914));
         return new(Road(z) + at.X + way.X * off, Floor_(z) + at.Y + way.Y * off, z);
     }
 
@@ -95,12 +95,12 @@ internal static class Tunnel
 
     private static void Build(Maker m, Maker fine, Maker inside)
     {
-        m.Sheet(Rock, Outside, 200, 250, Vector3.UnitY, (u, v) => { var p = Outside(u, v); return new((u - .5f) * 26, v * 34); }, (u, v) => { var p = Outside(u, v); float moss = S(2, 11, p.Z) * S(-.25f, .5f, Maker.Wave(p.X * .8f, p.Z * .8f + p.Y, 2920)); return new(Vector3.Lerp(Vector3.One * (.82f + .22f * Maker.Wave(p.X * .4f, p.Y * .6f + p.Z * .4f, 2921)), new(.62f, .86f, .42f), .75f * moss), 1); }, (u, v, _) => Faces(Outside, u, v, 1));
+        m.Sheet(Rock, Outside, 100, 132, Vector3.UnitY, (u, v) => { var p = Outside(u, v); return new((u - .5f) * 26, v * 34); }, (u, v) => { var p = Outside(u, v); float moss = S(2, 11, p.Z) * S(-.25f, .5f, Maker.Wave(p.X * .8f, p.Z * .8f + p.Y, 2920)); return new(Vector3.Lerp(Vector3.One * (.82f + .22f * Maker.Wave(p.X * .4f, p.Y * .6f + p.Z * .4f, 2921)), new(.62f, .86f, .42f), .75f * moss), 1); }, (u, v, _) => Faces(Outside, u, v, 1));
         Vector2 Uv(float u, float v) => new(Of(Up, u), Of(Along, v));
         m.Sheet(Hewn, (u, v) => Bore(Of(Up, u), Of(Along, v)), Up.Length - 1, Along.Length - 1, Vector3.UnitY, Uv, (u, v) => { float s = Of(Up, u), z = Of(Along, v), damp = .5f + .5f * Maker.Wave(s * .5f, z * .35f, 2922), side = Side(s, z); return new(Vector3.One * (.70f + .35f * damp) * (1 - .25f * S(.6f, 0, Arch(s).At.Y)), Day(z) * (1 - .55f * side)); },
             (u, v, _) => Faces((a, b) => Bore(Of(Up, a), Of(Along, b)), u, v, -1));
         // The ground inside: trodden, with two ruts, and dry.
-        m.Sheet(Trodden, (u, v) => { float z = float.Lerp(North - 1.2f, South + 1.2f, v), x = Road(z) + (u * 2 - 1) * 2.05f; return new(x, Walked(x, z), z); }, 44, 240, Vector3.UnitY, (u, v) => new(u * 4.1f, v * 26), (u, v) => new(Vector3.One * (.8f + .2f * Maker.Wave(u * 9, v * 40, 2924)), .25f + .75f * Day(float.Lerp(North - 1.2f, South + 1.2f, v))));
+        m.Sheet(Trodden, (u, v) => { float z = float.Lerp(North - 1.2f, South + 1.2f, v), x = Road(z) + (u * 2 - 1) * 2.05f; return new(x, Walked(x, z), z); }, 22, 100, Vector3.UnitY, (u, v) => new(u * 4.1f, v * 26), (u, v) => new(Vector3.One * (.8f + .2f * Maker.Wave(u * 9, v * 40, 2924)), .25f + .75f * Day(float.Lerp(North - 1.2f, South + 1.2f, v))));
         m.Sheet(Trodden, (u, v) => { float z = float.Lerp(Low - .05f, High + .05f, v); float x = Road(z) + 1.6f + u * (Deep + .35f); return new(x, Bottom(x) + .02f * Maker.Wave(u * 5, v * 4, 2925), z); }, 14, 14, Vector3.UnitY, (u, v) => new(u * 2, v * 1.3f), (_, _) => new(.9f, .9f, .9f, .05f));
         // Beams at both ends and where the roof was bad.
         foreach (float z in (float[])[North + .15f, -7.6f, -3.1f, 5.2f, South - .15f]) In(m, Matrix4x4.CreateTranslation(Road(z), Floor_(z), z), () => { bool end = Abs(z) > 11; float h = 2.62f + (end ? .1f : 0), light = Day(z); var tint = Vector3.One * Sqrt(light); foreach (int s in (int[])[-1, 1]) m.Log(Prop, new(s * 1.60f, -.3f, .03f * s), new(s * 1.46f, h, 0), .115f, .10f, new(.02f * s, 0, .02f), tint, .07f, 14); m.Log(Prop, new(-1.85f, h + .10f, 0), new(1.88f, h + .13f, .02f), .12f, .108f, new(0, -.04f, 0), tint, .07f, 14); });
@@ -144,7 +144,7 @@ internal static class Tunnel
         float Thick(float u, float v) { var p = Outside(u, v); var a = Outside(u + .008f, v) - Outside(u - .008f, v); var b = Outside(u, Min(1, v + .006f)) - Outside(u, Max(0, v - .006f)); float up = Abs(Vector3.Normalize(Vector3.Cross(a, b)).Y); return S(.42f, .74f, up + .06f * Maker.Wave(p.X * 1.4f, p.Z * 1.4f, 2960)) * (1 - S(-3.5f, 1.5f, p.Z + 1.6f * Maker.Wave(p.X * .5f, p.Z * .5f, 2961))) * S(.03f, .12f, u) * (1 - S(.88f, .97f, u)); }
         const int wide = 210, deep = 190; const float till = .66f; var thick = new float[wide + 1, deep + 1]; for (int j = 0; j <= deep; j++) for (int i = 0; i <= wide; i++) thick[i, j] = Thick(Math.Clamp(i / (float)wide, .009f, .991f), .03f + j / (float)deep * (till - .03f));
         float At(float u, float v) { int i = Math.Clamp((int)Round(u * wide), 0, wide), j = Math.Clamp((int)Round(v * deep), 0, deep); float sum = 0, many = 0; for (int y = Math.Max(0, j - 2); y <= Math.Min(deep, j + 2); y++) for (int x = Math.Max(0, i - 2); x <= Math.Min(wide, i + 2); x++) { sum += thick[x, y]; many++; } return sum / many; }
-        var snow = new Snow(); snow.Sheet(wide, deep, (u, v) => { float t = At(u, v); var p = Outside(u, .03f + v * (till - .03f)); return p + new Vector3(0, .30f * Sqrt(t) - .09f * (1 - S(0, .2f, t)), 0); }, (_, _) => new(0, 0, 0, 1), (u, v) => At(u, v) <= .004f && At(u + 1f / wide, v) <= .004f && At(u - 1f / wide, v) <= .004f && At(u, v + 1f / deep) <= .004f && At(u, v - 1f / deep) <= .004f, Heart); return snow.Done(.6f);
+        var snow = new Snow(); snow.Sheet(wide, deep, (u, v) => { float t = At(u, v); var p = Outside(u, .03f + v * (till - .03f)); return p + new Vector3(0, .30f * Sqrt(t) - .09f * (1 - S(0, .2f, t)), 0); }, (_, _) => new(0, 0, 0, 1), (u, v) => At(u, v) <= .004f && At(u + 1f / wide, v) <= .004f && At(u - 1f / wide, v) <= .004f && At(u, v + 1f / deep) <= .004f && At(u, v - 1f / deep) <= .004f, Heart); return snow.Done(.35f);
     }
     private static readonly Lazy<(House All, House Hole, House Out, House Back, Mesh Snow)> Made = new(() => (new("tunnel", Build, 16) { Plain = 60, FineLayer = Shades.Fine }, new("tunnel-hole", (m, _, _) => Opened(m), 1), new("tunnel-feet", (m, _, _) => Feet(m, 1), 12) { Throws = false }, new("tunnel-back", (m, _, _) => Feet(m, -1), 12) { Throws = false }, Covered()));
     private static Task? _coming;

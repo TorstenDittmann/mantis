@@ -7,8 +7,10 @@ services {
     // Build the site first. `orch deploy` uploads whatever is in this folder.
     static = new Static { dir = "build" }
     resources {
-      cpu = "50m"
-      memory = "64Mi"
+      // The server compresses each file for each visitor, and a game is up to 28 MB of WebAssembly. With 50m that took over
+      // 20 seconds.
+      cpu = "500m"
+      memory = "128Mi"
     }
     http {
       domains { "mantis.torsten.work" }
