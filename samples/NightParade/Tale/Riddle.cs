@@ -84,6 +84,7 @@ internal static class Leaves
         "litter" => "Four dents in the stone, one for each foot of the litter.",
         "den" => w.Fact("hunt.ape") switch { "killed" => "Cold now. Eight bowls, stacked.", "bound" => "Somebody still keeps the fire.", "settled" => "The big bowl is full again.", _ => "" },
         "ridge" => "The bench looks the wrong way.",
+        "hermit" when Eve.Called(w) => w.Fact("hermit.stroke") != "" ? "Fifty-nine strokes, and room for one." : "Every evening there is light in it, they say.",
         "lanterns" => Bride.Waits(w) ? "Seven lanterns. For two of them nobody brings oil." : "Seven lanterns, and a stack of stones.",
         "momiji" => Bride.Waits(w) ? w.Fact("ape.terms") != "" ? "A blade, to sit where the bride sits." : "A red litter stands in the street." : "Far too much smoke for a morning.",
         "mill" => w.Fact("hunt.mill") is "killed" or "bound" ? "The wheel stands." : w.Fact("mill.suzu") == "free" ? "At night somebody counts at the mill." : w.Fact("mill.suzu") == "given" ? "It is quiet. That is what the paper said." : w.Fact("seen.mill") == "" ? (w.Fact("mill.terms") == "dead" ? "Dead, forty mon." : "Quiet, twenty mon.") + Hearsay(w) : "The wheel turns a beat too slow." + Hearsay(w),

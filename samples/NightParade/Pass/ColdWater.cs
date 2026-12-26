@@ -58,7 +58,7 @@ internal sealed class ColdWater : Hunt
     internal const int Leaves = 1100;
     /// <summary>Where she is after so many ticks on her way back.</summary>
     internal static Vector3 Away(float ticks) => Guest.Floor(Her + Scale(Unit(new Vector3(5, 0, 9)), MathF.Max(0, ticks - 50) * 1.1f / 60));
-    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock-gate", gate, 1); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
+    private static void Sounds_(ProjectGame w, int t) { var gate = BathYard.Stand(Gate.X, Gate.Y) + new Vector3(0, 1.3f, 0); if (t == Knocks) w.Cue("knock-gate", gate, 1); if (t == Begs - 190 && w.Fact("kihachi.seen") != "") w.Speak("“Kihachi?”", 150); if (t == Begs) w.Speak("“Forgive me. A cup of cold water.”", 260); if (t == Hums) w.Hush(); if (t == Breathes) Breath.Out(w, 1.6f); }
     /// <summary>From the first gutter that stops until it is over nobody is in the street who does not belong to it.</summary>
     public static bool Night(ProjectGame w) => Step_(w) is "knock" or "fight" or "after";
     /// <summary>She is near and looks for what is warm.</summary>

@@ -47,6 +47,6 @@ internal static class Eve
             "kichi" => "“The small lights are nearer,” says Kichi. “I have measured it with my thumb.”",
             _ => null
         };
-        if (text != null) w.Facts["eve." + id] = "1"; return text;
+        if (text != null) { w.Facts["eve." + id] = "1"; w.Facts["told.last"] = "hermit"; } return text;
     }
 }

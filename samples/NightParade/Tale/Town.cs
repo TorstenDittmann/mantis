@@ -36,7 +36,7 @@ internal static class Town
     ];
 
     /// <summary>Papers from the other side of the island. Each hangs on the nail that another one has left free, since the board is small and the miller nails deep.</summary>
-    internal sealed record Paper(string Id, string Place, string Signs, float X, float Up, float Lean, string Text, string Says, string Note, Func<ProjectGame, bool> Free) { public bool Hangs(ProjectGame w) => w.Fact("paper." + Id) == "" && !Bride.Waits(w) && w.Fact("hunt.home") == "none" && Free(w); }
+    internal sealed record Paper(string Id, string Place, string Signs, float X, float Up, float Lean, string Text, string Says, string Note, Func<ProjectGame, bool> Free) { public bool Hangs(ProjectGame w) => !Quiet.Here(w) && w.Fact("paper." + Id) == "" && !Bride.Waits(w) && w.Fact("hunt.home") == "none" && Free(w); }
     internal static readonly Paper[] Papers =
     [
         new("yunomori", "yunomori", "湯森", .02f, 1.36f, .02f, "Take it: “Yunomori, over the pass. Sixty mon, and no questions.”", "Below it stands, in the same careful hand: “Ask in the bath, by day. Shino.”", "“Sixty mon, and no questions. Ask in the bath, by day.”\nShino, on a paper", w => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("hunt.water") == ""),
