@@ -163,8 +163,8 @@ internal static class Wardrobe
     // The knitted gloves end just behind the wrist, and a bent hand showed a hole before the sleeve. Each gets a cuff that goes on into the sleeve.
     private static void Cuffs(List<Vertex> points, List<uint> order, List<SkinWeights> weights, int first)
     {
-        const int Rings = 4; const float Long = .115f; var one = new Dictionary<Vector3, int>(); int At(uint i) { one.TryAdd(points[(int)i].Position, (int)i); return one[points[(int)i].Position]; }
-        var edges = new Dictionary<(int, int), int>(); int from = order.FindIndex(i => i >= first);
+        const int Rings = 4; const float Long = .115f; var one = new Dictionary<Vector3, int>(Same.Keys); int At(uint i) { one.TryAdd(points[(int)i].Position, (int)i); return one[points[(int)i].Position]; }
+        var edges = new Dictionary<(int, int), int>(Same.Keys); int from = order.FindIndex(i => i >= first);
         for (int i = from; i < order.Count; i += 3) for (int k = 0; k < 3; k++) { var edge = (At(order[i + k]), At(order[i + (k + 1) % 3])); edges[edge] = edges.GetValueOrDefault(edge) + 1; }
         var open = edges.Keys.Where(e => !edges.ContainsKey((e.Item2, e.Item1))).ToArray();
         foreach (string side in (string[])["l", "r"])
@@ -186,8 +186,8 @@ internal static class Wardrobe
     // Weights name bones. Keep only the joints that are in use.
     private static SkinPart Tight(string name, Mesh mesh, List<SkinWeights> weights, params MorphTarget[] shapes)
     {
-        var used = new SortedSet<int>(); foreach (var w in weights) { used.Add(w.A); if (w.Weights.Y > 0) used.Add(w.B); if (w.Weights.Z > 0) used.Add(w.C); if (w.Weights.W > 0) used.Add(w.D); }
-        int[] joints = [.. used]; var place = new int[Rest.Length]; for (int i = 0; i < joints.Length; i++) place[joints[i]] = i;
+        var used = new bool[Rest.Length]; foreach (var w in weights) { used[w.A] = true; if (w.Weights.Y > 0) used[w.B] = true; if (w.Weights.Z > 0) used[w.C] = true; if (w.Weights.W > 0) used[w.D] = true; }
+        int[] joints = [.. Enumerable.Range(0, used.Length).Where(i => used[i])]; var place = new int[Rest.Length]; for (int i = 0; i < joints.Length; i++) place[joints[i]] = i;
         return new(name, mesh, joints, [.. joints.Select(j => Undo(Bind[j]))], [.. weights.Select(w => new SkinWeights(place[w.A], place[w.B], place[w.C], place[w.D], w.Weights))], shapes);
     }
     private const float Chest = 1.43f;
@@ -245,7 +245,7 @@ internal static class Wardrobe
     private static SkinPart Pockets(SkinPart part)
     {
         var points = part.Mesh.Vertices; var order = part.Mesh.Indices!; var piece = new int[points.Length]; for (int i = 0; i < piece.Length; i++) piece[i] = i; int Of(int i) { while (piece[i] != i) i = piece[i] = piece[piece[i]]; return i; }
-        var same = new Dictionary<Vector3, int>(); for (int i = 0; i < points.Length; i++) if (!same.TryAdd(points[i].Position, i)) piece[Of(i)] = Of(same[points[i].Position]);
+        var same = Same.First(points); for (int i = 0; i < points.Length; i++) if (same[i] != i) piece[Of(i)] = Of(same[i]);
         for (int i = 0; i < order.Length; i += 3) { int a = Of((int)order[i]); piece[Of((int)order[i + 1])] = a; piece[Of((int)order[i + 2])] = a; }
         var turned = new HashSet<int>(); foreach (var g in Enumerable.Range(0, points.Length).GroupBy(Of)) { Vector3 low = new(9), high = new(-9), n = default; foreach (int i in g) { var p = points[i].Position; low = Vector3.Min(low, p); high = Vector3.Max(high, p); n += points[i].Normal; } if (low.Y > .55f && high.Y < 1.45f && low.Z > 0 && high.X - low.X < .17f && high.Y - low.Y < .20f && Min(Abs(low.X), Abs(high.X)) > .03f && Max(Abs(low.X), Abs(high.X)) < .22f && n.Z < 0) turned.Add(g.Key); }
         if (turned.Count == 0) return part; var made = new Vertex[points.Length]; for (int i = 0; i < made.Length; i++) made[i] = turned.Contains(Of(i)) ? points[i] with { Normal = -points[i].Normal } : points[i]; uint[] ways = [.. order]; for (int i = 0; i < ways.Length; i += 3) if (turned.Contains(Of((int)ways[i]))) (ways[i + 1], ways[i + 2]) = (ways[i + 2], ways[i + 1]);
@@ -327,13 +327,25 @@ internal static class Wardrobe
     /// <summary>Finds the closest point of a mesh.</summary>
     private sealed class Near
     {
-        private const float Cell = .02f; private readonly Vertex[] _all; private readonly Dictionary<(int, int, int), List<int>> _cells = [];
-        public Near(Vertex[] all) { _all = all; for (int i = 0; i < all.Length; i++) { var c = Of(all[i].Position); if (!_cells.TryGetValue(c, out var list)) _cells[c] = list = []; list.Add(i); } }
+        // The points lie in the order of their cells. A dictionary with a key of three numbers took ten times as long in a browser, where it asks the interpreter whether two keys are the same.
+        private const float Cell = .02f; private readonly Vector3[] _at; private readonly int[] _of, _from; private readonly int _x, _y, _z, _w, _h, _d;
+        public Near(Vertex[] all)
+        {
+            _at = new Vector3[all.Length]; _of = new int[all.Length]; var (x, y, z) = (int.MaxValue, int.MaxValue, int.MaxValue); var (r, t, f) = (int.MinValue, int.MinValue, int.MinValue);
+            foreach (var v in all) { var (i, j, k) = Of(v.Position); (x, y, z) = (Math.Min(x, i), Math.Min(y, j), Math.Min(z, k)); (r, t, f) = (Math.Max(r, i), Math.Max(t, j), Math.Max(f, k)); }
+            if (all.Length > 0) (_x, _y, _z, _w, _h, _d) = (x, y, z, r - x + 1, t - y + 1, f - z + 1); _from = new int[_w * _h * _d + 1]; var cells = new int[all.Length];
+            for (int i = 0; i < all.Length; i++) { var (a, b, c) = Of(all[i].Position); _from[(cells[i] = ((a - _x) * _h + b - _y) * _d + c - _z) + 1]++; } for (int i = 1; i < _from.Length; i++) _from[i] += _from[i - 1];
+            var next = _from.AsSpan(0, _from.Length - 1).ToArray(); for (int i = 0; i < all.Length; i++) { int at = next[cells[i]]++; _of[at] = i; _at[at] = all[i].Position; }
+        }
         private static (int, int, int) Of(Vector3 p) => ((int)Floor(p.X / Cell), (int)Floor(p.Y / Cell), (int)Floor(p.Z / Cell));
         public int At(Vector3 p)
         {
-            var (x, y, z) = Of(p); int best = -1; float close = float.MaxValue;
-            for (int reach = 1; best < 0 && reach < 4; reach++) for (int i = -reach; i <= reach; i++) for (int j = -reach; j <= reach; j++) for (int k = -reach; k <= reach; k++) if (_cells.TryGetValue((x + i, y + j, z + k), out var list)) foreach (int v in list) if (Vector3.DistanceSquared(_all[v].Position, p) is var d && d < close) (best, close) = (v, d);
+            var (x, y, z) = Of(p); (x, y, z) = (x - _x, y - _y, z - _z); int best = -1; float close = float.MaxValue;
+            for (int reach = 1; best < 0 && reach < 4; reach++) for (int i = Math.Max(0, x - reach); i <= Math.Min(_w - 1, x + reach); i++) for (int j = Math.Max(0, y - reach); j <= Math.Min(_h - 1, y + reach); j++)
+            {
+                int row = (i * _h + j) * _d, low = Math.Max(0, z - reach), high = Math.Min(_d - 1, z + reach); if (low > high) continue;
+                for (int v = _from[row + low], end = _from[row + high + 1]; v < end; v++) if (Vector3.DistanceSquared(_at[v], p) is var d && d < close) (best, close) = (_of[v], d);
+            }
             return Math.Max(best, 0);
         }
     }
@@ -353,7 +365,7 @@ internal static class Wardrobe
     private static Tuple<int[], (string Name, Vector3[] Moves)[]>? _fit;
     private static (string Name, Vector3[] Moves)[] Fit(Mesh skin)
     {
-        var from = Stock.Core.Rig("people_head_shapes").Parts[0].Mesh.Vertices; static (int, int) Key(Vector2 uv) => ((int)Round(uv.X * 32768), (int)Round(uv.Y * 32768)); var at = new Dictionary<(int, int), int>();
+        var from = Stock.Core.Rig("people_head_shapes").Parts[0].Mesh.Vertices; static long Key(Vector2 uv) => (long)(int)Round(uv.X * 32768) << 32 | (uint)(int)Round(uv.Y * 32768); var at = new Dictionary<long, int>();
         for (int i = 0; i < from.Length; i++) at.TryAdd(Key(from[i].UV), i); int[] same = [.. skin.Vertices.Select(v => at.TryGetValue(Key(v.UV), out int i) ? i : Nearest(v.UV))];
         // Heads with the same net share one table.
         if (_fit is { } known && known.Item1.AsSpan().SequenceEqual(same)) return known.Item2; (string, Vector3[])[] all = [.. Shapes.Select(s => (s.Name, Array.ConvertAll(same, i => s.Moves[i])))]; _fit = new(same, all); return all;
@@ -420,7 +432,7 @@ internal static class Wardrobe
     // Hair hangs together in locks: towards its tip each strand leans to the first one of its neighbourhood.
     private static void Clump(List<HairStrand> strands, float size, float strength)
     {
-        var lead = new Dictionary<(int, int, int), Vector3[]>();
+        var lead = new Dictionary<(int, int, int), Vector3[]>(Same.Keys);
         foreach (var strand in strands)
         {
             var own = strand.Points; var c = own[0] / size; var key = ((int)Floor(c.X), (int)Floor(c.Y), (int)Floor(c.Z)); if (!lead.TryGetValue(key, out var first)) { lead[key] = [.. own]; continue; } var apart = own[0] - first[0]; if (Part(strand.Root.X * 211.3f) < .10f) continue;
@@ -487,8 +499,8 @@ internal static class Wardrobe
     // How the normals of a skin turn when its points move. Points at one place that look one way are one point, split for the texture.
     private static Func<Vector3[], Vector3[]> Turning(Mesh mesh)
     {
-        var points = mesh.Vertices; var order = mesh.Indices!; var at = new Dictionary<(Vector3, int, int, int), int>(); var of = new int[points.Length]; for (int i = 0; i < of.Length; i++) { var n = points[i].Normal; var key = (points[i].Position, (int)Round(n.X * 2), (int)Round(n.Y * 2), (int)Round(n.Z * 2)); if (!at.TryGetValue(key, out of[i])) at[key] = of[i] = at.Count; }
-        Vector3[] Look(Vector3[]? moves) { var all = new Vector3[at.Count]; Vector3 P(uint i) => moves == null ? points[i].Position : points[i].Position + moves[i]; for (int i = 0; i < order.Length; i += 3) { var (a, b, c) = (P(order[i]), P(order[i + 1]), P(order[i + 2])); var n = Vector3.Cross(b - a, c - a); all[of[order[i]]] += n; all[of[order[i + 1]]] += n; all[of[order[i + 2]]] += n; } for (int i = 0; i < all.Length; i++) all[i] = all[i].LengthSquared() > 0 ? Vector3.Normalize(all[i]) : default; return all; }
+        var points = mesh.Vertices; var order = mesh.Indices!; var first = Same.First(points, ways: true); var of = new int[points.Length]; int count = 0; for (int i = 0; i < of.Length; i++) of[i] = first[i] == i ? count++ : of[first[i]];
+        Vector3[] Look(Vector3[]? moves) { var all = new Vector3[count]; Vector3 P(uint i) => moves == null ? points[i].Position : points[i].Position + moves[i]; for (int i = 0; i < order.Length; i += 3) { var (a, b, c) = (P(order[i]), P(order[i + 1]), P(order[i + 2])); var n = Vector3.Cross(b - a, c - a); all[of[order[i]]] += n; all[of[order[i + 1]]] += n; all[of[order[i + 2]]] += n; } for (int i = 0; i < all.Length; i++) all[i] = all[i].LengthSquared() > 0 ? Vector3.Normalize(all[i]) : default; return all; }
         var rest = Look(null); return moves => { var now = Look(moves); var turned = new Vector3[points.Length]; for (int i = 0; i < turned.Length; i++) { var d = now[of[i]] - rest[of[i]]; turned[i] = d.LengthSquared() < 1e-5f ? default : d; } return turned; };
     }
 

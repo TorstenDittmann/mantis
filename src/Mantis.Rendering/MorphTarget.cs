@@ -80,7 +80,11 @@ internal sealed class MorphSet
         Store = Keep(table);
         MemoryMarshal.Cast<int, uint>(counts).CopyTo(table);
 
-        var reach = new Dictionary<(int, int), (Vector3 Min, Vector3 Max)>();
+        // The place of the box of a joint and a shape, plus one. A dictionary of pairs is slow in a browser.
+        int joints = 0;
+        foreach (ref readonly var w in skin.AsSpan()) joints = Math.Max(joints, 1 + Math.Max(Math.Max(w.A, w.B), Math.Max(w.C, w.D)));
+        var places = new int[joints * targets.Length];
+        var reach = new List<Reach>();
         int next = _entries;
         for (int i = 0; i < vertices.Length; i++)
         for (int t = 0; t < targets.Length; t++)
@@ -92,8 +96,14 @@ internal sealed class MorphSet
             void Include(int joint, float weight)
             {
                 if (weight == 0) return;
-                var box = reach.GetValueOrDefault((joint, t));
-                reach[(joint, t)] = (Vector3.Min(box.Min, p), Vector3.Max(box.Max, p));
+                ref int place = ref places[joint * targets.Length + t];
+                if (place == 0)
+                {
+                    reach.Add(new(joint, t, Vector3.Zero, Vector3.Zero));
+                    place = reach.Count;
+                }
+                ref var box = ref CollectionsMarshal.AsSpan(reach)[place - 1];
+                box = box with { Min = Vector3.Min(box.Min, p), Max = Vector3.Max(box.Max, p) };
             }
             ref readonly var w = ref skin[i];
             Include(w.A, 1);
@@ -101,7 +111,7 @@ internal sealed class MorphSet
             Include(w.C, w.Weights.Z);
             Include(w.D, w.Weights.W);
         }
-        _reach = [.. reach.Select(r => new Reach(r.Key.Item1, r.Key.Item2, r.Value.Min, r.Value.Max))];
+        _reach = [.. reach];
 
         bool Moves(int t, int i) => targets[t].Positions[i].Length() > still || normals[t][i].LengthSquared() > 1e-8f;
     }
