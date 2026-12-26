@@ -38,22 +38,22 @@ internal static class Bed
         Vector3 Soil(float u, float v)
         {
             float x = (u - .5f) * 3.3f, z = (v - .5f) * 1.5f, edge = Min((1.65f - Abs(x)) * .8f, .75f - Abs(z)) + .05f * (Maker.Wave(x * 5, z * 5, 740) - .5f), rim = Easing.Smooth(Math.Clamp(edge / .17f, 0, 1));
-            return new(x, G(x, z) - .035f + .125f * rim + rim * (.013f * Sin(z * 34 + .5f * Sin(x * 2.3f)) + .030f * (Maker.Wave(x * 16, z * 16, 741) - .4f) + .016f * (Maker.Wave(x * 41, z * 41, 742) - .5f)), z);
+            return new(x, G(x, z) - .035f + .125f * rim + rim * (.013f * Sin(z * 34 + .5f * Sin(x * 2.3f)) + .030f * (Maker.Wave(x * 16, z * 16, 741) - .4f)), z);
         }
-        m.Sheet(Earth, Soil, 240, 120, Vector3.UnitY, (u, v) => new(u * 3.3f, v * 1.5f), (u, v) => new(Vector3.One * (.62f + .5f * Maker.Wave(u * 44, v * 20, 742)), 1));
-        for (int i = 0; i < 90; i++) { var p = Soil(.03f + .94f * Maker.Dice(i, 757), .05f + .90f * Maker.Dice(i, 758)); float size = .018f + .038f * Pow(Maker.Dice(i, 759), 3); m.Stone(Earth, p + new Vector3(0, size * .2f, 0), new(size * 1.3f, size, size), i, .8f, Vector3.One * (.6f + .4f * Maker.Dice(i, 760)), 7); }
+        m.Sheet(Earth, Soil, 60, 44, Vector3.UnitY, (u, v) => new(u * 3.3f, v * 1.5f), (u, v) => new(Vector3.One * (.62f + .5f * Maker.Wave(u * 44, v * 20, 742)), 1));
+        for (int i = 0; i < 26; i++) { var p = Soil(.03f + .94f * Maker.Dice(i, 757), .05f + .90f * Maker.Dice(i, 758)); float size = .030f + .050f * Pow(Maker.Dice(i, 759), 3); m.Stone(Earth, p + new Vector3(0, size * .2f, 0), new(size * 1.3f, size, size), i, .8f, Vector3.One * (.6f + .4f * Maker.Dice(i, 760)), 7); }
         // Six pairs of canes lean against each other, and a seventh lies across.
-        float[] at = [-1.25f, -.76f, -.26f, .24f, .75f, 1.24f]; foreach (float x in at) { int k = (int)(x * 10); foreach (int s in (int[])[-1, 1]) fine.Tube(Looks.Bamboo, [new(x + .03f * Maker.Dice(k, 743), G(x, s * .42f) - .1f, s * .42f), new(x, 1.0f + G(x, 0), -s * .055f)], t => .0085f - .002f * t, null, 8, null, 0, true); fine.Lash(Looks.Straw, new(x, .925f + G(x, 0), 0), Vector3.UnitX, .014f, .004f, 3); }
+        float[] at = [-1.25f, -.76f, -.26f, .24f, .75f, 1.24f]; foreach (float x in at) { int k = (int)(x * 10); foreach (int s in (int[])[-1, 1]) fine.Tube(Looks.Bamboo, [new(x + .03f * Maker.Dice(k, 743), G(x, s * .42f) - .1f, s * .42f), new(x, 1.0f + G(x, 0), -s * .055f)], t => .0115f - .002f * t, null, 6, null, 0, true); fine.Lash(Looks.Straw, new(x, .925f + G(x, 0), 0), Vector3.UnitX, .014f, .004f, 3); }
         fine.Tube(Looks.Bamboo, [new(-1.42f, .955f + G(-1.4f, 0), 0), new(0, .945f + G(0, 0), 0), new(1.44f, .95f + G(1.4f, 0), 0)], _ => .009f, null, 9, null, 0, true);
         // The vines are at the end of their year: yellow at the edge, and still a few fruits.
         for (int i = 0; i < 12; i++)
         {
             int s = i % 2 * 2 - 1; float x0 = at[i / 2] + .05f; var path = new Vector3[12]; for (int k = 0; k < 12; k++) { float t = k / 11f; path[k] = new(x0 + .07f * Sin(t * 9 + i) + .10f * t * (Maker.Dice(i, 744) - .5f), G(x0, s * .4f) + .06f + .90f * t, s * (.40f - .40f * t) + .035f * s + .02f * Sin(t * 14 + i)); }
-            fine.Tube(Looks.Leafy, path, t => .0042f - .0022f * t, new(1.3f, 1.2f, .7f), 6);
-            for (int k = 1; k < 12; k++) for (int side = 0; side < 2; side++)
+            fine.Tube(Looks.Leafy, path, t => .0062f - .0030f * t, new(1.3f, 1.2f, .7f), 4);
+            for (int k = 1; k < 12; k += 2) for (int side = 0; side < 2; side++)
             {
-                int seed = i * 40 + k * 2 + side; if (Maker.Dice(seed, 745) < .22f) continue; float size = .045f + .040f * Maker.Dice(seed, 746), turn = Maker.Dice(seed, 747) * Tau, old = Maker.Dice(seed, 748); var from = path[k]; var out_ = Vector3.Normalize(new(Sin(turn) * .8f, .15f, s * (.7f + .5f * Maker.Dice(seed, 749)))); var tip = from + out_ * .055f; fine.Stalk(Looks.Leafy, from, tip, .0016f, new(1.2f, 1.2f, .7f)); var right = Vector3.Normalize(Vector3.Cross(out_, Vector3.UnitY)); var down = Vector3.Normalize(out_ * .45f - Vector3.UnitY * .8f);
-                fine.Sheet(Looks.Leafy, (u, v) => { float a = u * Tau, r = size * v * (.80f + .20f * Cos(a * 5)) * (1 - .35f * Pow(.5f + .5f * Cos(a), 12)); return tip + down * (-Cos(a) * r + size * .55f) + right * Sin(a) * r + Vector3.Cross(right, down) * (.16f * size * Cos(a * 5) * v * v + .22f * size * v * v); }, 20, 3, out_, (u, v) => new(v * .1f, u * .1f), (u, v) => new(Vector3.Lerp(new(1.5f, 1.9f, .8f), new(4.6f, 3.3f, .7f), Math.Clamp(old * 1.5f - .6f + .5f * v * old, 0, 1)) * (.7f + .4f * v), 1));
+                int seed = i * 40 + k * 2 + side; if (Maker.Dice(seed, 745) < .22f) continue; float size = .070f + .050f * Maker.Dice(seed, 746), turn = Maker.Dice(seed, 747) * Tau, old = Maker.Dice(seed, 748); var from = path[k]; var out_ = Vector3.Normalize(new(Sin(turn) * .8f, .15f, s * (.7f + .5f * Maker.Dice(seed, 749)))); var tip = from + out_ * .055f; fine.Stalk(Looks.Leafy, from, tip, .0032f, new(1.2f, 1.2f, .7f)); var right = Vector3.Normalize(Vector3.Cross(out_, Vector3.UnitY)); var down = Vector3.Normalize(out_ * .45f - Vector3.UnitY * .8f);
+                fine.Sheet(Looks.Leafy, (u, v) => { float a = u * Tau, r = size * v * (.80f + .20f * Cos(a * 5)) * (1 - .35f * Pow(.5f + .5f * Cos(a), 12)); return tip + down * (-Cos(a) * r + size * .55f) + right * Sin(a) * r + Vector3.Cross(right, down) * (.16f * size * Cos(a * 5) * v * v + .22f * size * v * v); }, 10, 2, out_, (u, v) => new(v * .1f, u * .1f), (u, v) => new(Vector3.Lerp(new(1.5f, 1.9f, .8f), new(4.6f, 3.3f, .7f), Math.Clamp(old * 1.5f - .6f + .5f * v * old, 0, 1)) * (.7f + .4f * v), 1));
             }
         }
         for (int i = 0; i < 5; i++) { int k = i; float x = -1.0f + i * .47f; var was = fine.At; fine.At = Matrix4x4.CreateRotationX(PI / 2 + .08f * (i % 3 - 1)) * Matrix4x4.CreateRotationY(i * 1.3f) * Matrix4x4.CreateTranslation(x, .55f - .10f * (i % 2) + G(x, 0), (i % 2 * 2 - 1) * .17f) * was; Cucumber.Grow(fine, .15f + .03f * (k % 3), k + 11); fine.At = was; }
@@ -63,6 +63,7 @@ internal static class Bed
         fine.Turned(Looks.Rubbed, new(1.72f, G(1.72f, -.72f) + .012f, -.72f), [new(0, 0), new(.035f, .004f), new(.058f, .028f), new(.062f, .052f), new(.058f, .052f), new(.052f, .030f), new(.030f, .010f), new(0, .008f)], null, 24); fine.Tube(Looks.Bamboo, [new(1.77f, G(1.77f, -.72f) + .055f, -.74f), new(1.99f, G(1.99f, -.8f) + .10f, -.83f)], _ => .007f, null, 8, null, 0, true);
         for (int i = 0; i < 7; i++) { float t = i * .23f; var p = new Vector2(-1.3f + t * 1.5f, -.78f + .04f * (i % 2 * 2 - 1)); Print(m, p, new(1, .08f)); }
     }, 3);
+    internal static House[] Shown => [Plot];
     private static void Print(Maker m, Vector2 p, Vector2 way)
     {
         way = Vector2.Normalize(way); var side = new Vector2(-way.Y, way.X); void Blot(Vector2 at, float wide, float l) => m.Sheet(Looks.Water, (u, v) => { float a = u * Tau; var q = at + (side * (Cos(a) * wide) + way * (Sin(a) * l)) * v; return new(q.X, G(q.X, q.Y) + .012f - .004f * v, q.Y); }, 12, 2, Vector3.UnitY, (_, _) => default, (_, _) => Vector4.One);
