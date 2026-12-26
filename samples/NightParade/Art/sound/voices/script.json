@@ -61,6 +61,19 @@
   "text": "“I have sold it,” says Moku. “It had never been out.”"
  },
  {
+  "id": "98cc4957",
+  "who": "-",
+  "says": "Nobody else is coming.",
+  "text": "“Nobody else is coming.”"
+ },
+ {
+  "id": "5d5aa571",
+  "who": "stander",
+  "says": "Then it was a long rest.",
+  "text": "“Then it was a long rest,” he says.",
+  "how": "very quiet, relieved, first words in sixty years"
+ },
+ {
   "id": "958aa46a",
   "who": "fuki",
   "says": "They fly all mixed up. I cannot tell which ones are ours.",
@@ -1338,6 +1351,13 @@
   "text": "“At four I stop where I am,” says Matahachi. “I have a cousin who stopped at six.”"
  },
  {
+  "id": "18a74a63",
+  "who": "matahachi",
+  "says": "You found the sled? He sits in Tokowa and tells it. By now there are wolves in it.",
+  "text": "“You found the sled?” asks Matahachi. “He sits in Tokowa and tells it. By now there are wolves in it.”",
+  "how": "laughing"
+ },
+ {
   "id": "e6eeedbd",
   "who": "matahachi",
   "says": "I will tell them that you nearly kept up!",
@@ -2511,6 +2531,12 @@
   "text": "“Through the tunnel.”"
  },
  {
+  "id": "122ca619",
+  "who": "-",
+  "says": "Dog, one spoon.",
+  "text": "Under the table, in chalk that is quite fresh: “Dog, one spoon.”"
+ },
+ {
   "id": "093dda6f",
   "who": "-",
   "says": "Hunter, one soup.",
@@ -3027,6 +3053,44 @@
   "who": "genpachi",
   "says": "What? I hear nothing.",
   "text": "“What?” says Genpachi. “I hear nothing.” You have not said anything."
+ },
+ {
+  "id": "2a424458",
+  "who": "otama",
+  "says": "From my aunt in Tokowa. The same words as last winter. I would miss them.",
+  "text": "“From my aunt in Tokowa,” says Otama. “The same words as last winter. I would miss them.”"
+ },
+ {
+  "id": "378af3ec",
+  "who": "smith",
+  "says": "My brother needs no coal.",
+  "text": "“My brother needs no coal,” says the smith. He reads it again, and holds out his hand for your blade."
+ },
+ {
+  "id": "a3a5f774",
+  "who": "smith",
+  "says": "My brother needs no coal.",
+  "text": "“My brother needs no coal,” says the smith. He reads it again."
+ },
+ {
+  "id": "183127a7",
+  "who": "tazu",
+  "says": "He writes that he is on his way.",
+  "text": "“He writes that he is on his way,” says Tazu, and looks behind her.",
+  "how": "quiet, glad and unsure"
+ },
+ {
+  "id": "6b81dfca",
+  "who": "tazu",
+  "says": "That is how he makes his signs. Too large.",
+  "text": "“That is how he makes his signs,” says Tazu. “Too large.” She does not open it.",
+  "how": "quiet"
+ },
+ {
+  "id": "6d2c241f",
+  "who": "-",
+  "says": "Come home before the snow. Nobody needs the pelt.",
+  "text": "The wet has opened it. “Come home before the snow. Nobody needs the pelt.”"
  },
  {
   "id": "32d55a26",
@@ -4225,6 +4289,20 @@
   "how": "very quiet, slow"
  },
  {
+  "id": "58e8d285",
+  "who": "setsu",
+  "says": "The seventh tooth. That was me. She never said a word about it.",
+  "text": "“The seventh tooth,” says the player. “That was me. She never said a word about it.”",
+  "how": "quiet, moved"
+ },
+ {
+  "id": "5d2e41a3",
+  "who": "setsu",
+  "says": "Is she sitting? Then it is good.",
+  "text": "“Is she sitting?” she says. “Then it is good.”",
+  "how": "quiet, relieved"
+ },
+ {
   "id": "1809c630",
   "who": "setsu",
   "says": "It is not cold. Come and feel.",
@@ -4300,6 +4378,13 @@
   "says": "Stand still. Then listen.",
   "text": "“Stand still,” she says. “Then listen.”",
   "how": "very quiet"
+ },
+ {
+  "id": "db74e1aa",
+  "who": "setsu",
+  "says": "Now I feel the strings again. For days I have only heard them.",
+  "text": "“Now I feel the strings again,” says the player. “For days I have only heard them.”",
+  "how": "warm"
  },
  {
   "id": "1b153dd1",

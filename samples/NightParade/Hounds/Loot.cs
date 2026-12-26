@@ -74,12 +74,12 @@ internal sealed class Loot
             case Does.Comes:
                 bool here = Walks(4.4f); Is(Way(4.4f), here ? _since % 260 > 130 ? Heap(On) : eyes : _at, here ? "glum" : null); if (_since > 420) { Do(w, Does.Runs, Heap(On)); } break;
             case Does.Digs:
-                bool at = Walks(1.7f); int own = _since - (int)(Far(_from, _at) / 1.7f * 60); Is(Way(1.7f), at ? Heap(On) : _at, at ? "dig" : "glum"); if (!at) break; if (own % 22 == 5) w.Cue("dig", Heap(On), .55f); if (own < 190) break;
+                bool at = Walks(1.7f); int own = _since - (int)(Far(_from, _at) / 1.7f * 60); Is(Way(1.7f), at ? Heap(On) : _at, at ? "dig" : "glum"); if (!at) break; if (own % 22 == 5) w.Cue("paws", Heap(On), .55f); if (own < 190) break;
                 w.Facts["loot." + On] = "1"; w.Facts["loot.last"] = On.ToString(); w.Cue("sniff", d.Feet, .7f); Do(w, Does.Gives, Ground.On(d.Feet + Scale(Unit(Flat(d.Feet - Heap(On))), .45f))); break;
             case Does.Gives:
                 float creeps = Far(_from, _at) < .6f ? .22f : 1.4f; bool back = Walks(creeps); Is(Way(creeps), back ? _since % 400 > 250 ? Lies : eyes : eyes, back ? "holds" : "glum"); break;
             case Does.Buries:
-                bool over = Walks(1.6f); int then = _since - (int)(Far(_from, _at) / 1.6f * 60); Is(Way(1.6f), over ? Heap(On) : _at, over ? "dig" : null); if (over && then % 26 == 5) w.Cue("dig", Heap(On), .45f); if (then == 170) w.Facts.Remove("loot." + On);
+                bool over = Walks(1.6f); int then = _since - (int)(Far(_from, _at) / 1.6f * 60); Is(Way(1.6f), over ? Heap(On) : _at, over ? "dig" : null); if (over && then % 26 == 5) w.Cue("paws", Heap(On), .45f); if (then == 170) w.Facts.Remove("loot." + On);
                 if (then > 200) { Lets(w); w.Cue("shake", d.Feet, .5f); } break;
         }
     }
@@ -90,7 +90,7 @@ internal sealed class Loot
     /// <summary>Both hands in the earth. Whoever goes away meanwhile has to begin again.</summary>
     private void Hands(ProjectGame w)
     {
-        if (_digs < 0) return; var at = Heap(_digs); if (Far(w.Hunter.Feet, at) > 1.9f) { _digs = -1; return; } if (_far % 19 == 3) { w.Cue("dig", at, .7f); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .05f); } if (++_far < Digs) return;
+        if (_digs < 0) return; var at = Heap(_digs); if (Far(w.Hunter.Feet, at) > 1.9f) { _digs = -1; return; } if (_far % 19 == 3) { w.Cue("paws", at, .7f); w.Hunter.Shake = MathF.Max(w.Hunter.Shake, .05f); } if (++_far < Digs) return;
         int i = _digs; _digs = -1; w.Facts["loot." + i] = "1"; if (!Full(i)) { w.Cue("block", at, .25f); return; }
         w.Facts["loot.last"] = i.ToString(); w.Cue("sniff", w.Dog.Feet, .8f); if (i == On && Now is Does.Sits or Does.Runs && Left(w) is >= 0 and var next && Found(w) < 2) { On = next; Do(w, Does.Runs, Heap(On)); }
     }
