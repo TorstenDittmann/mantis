@@ -19,6 +19,8 @@ internal abstract class Hunt
     public abstract Step[] Steps { get; }
     /// <summary>Whether it may begin now. By default as soon as somebody comes to its place.</summary>
     public virtual bool Ready(ProjectGame w) => Exact.Far(w.Hunter.Feet, Where.At) < Where.Radius;
+    /// <summary>Whether one can walk away from its fight. Then it rests, and goes on with the same step when it is ready again. Not where resting means something else.</summary>
+    public virtual bool LetsGo => Id is not ("otama" or "parade" or "wake" or "home" or "night" or "roads");
     /// <summary>What it leaves in the world when a step ends in the middle: foes, traces.</summary>
     public virtual void Clear(ProjectGame w) => w.Foes.Clear();
     /// <summary>Every tick while it runs.</summary>
@@ -55,6 +57,7 @@ internal abstract class Hunt
         new Tale.Evening(),
         new Tale.Seat(),
         new Tale.Parade(),
+        new Tale.Again(),
         new Yokai.Teahouse(),
         new Yokai.Otama(),
         new Great.Fireside(),
