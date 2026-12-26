@@ -298,7 +298,7 @@ internal sealed partial class Likeness
     /// <summary>How much rain runs down the face, from 0 to 1.</summary>
     public float Rained { get; set; }
     // Each has a number of their own, for the places of spots and moles.
-    private Vector4 Worked { get { var (lies, sweat) = Trade(_model.Name); return new(1 - Rained, 1 - sweat, lies + _model.Name.Aggregate(7, (h, c) => (h * 31 + c) % 9973) / 9973f * .98f + .01f, 1 + Math.Clamp(Warm, -1, 1) * .9f); } }
+    private Vector4 Worked { get { var (lies, sweat) = Trade(_model.Name); return new(1 - Rained, 1 - sweat, lies + _model.Name.Aggregate(7, (h, c) => (h * 31 + c) % 9973) / 9973f * .98f + .01f, Warm >= 0 ? 1 - .4f * Math.Min(1, Warm) : .5f + .45f * Math.Max(-1, Warm)); } }
     private static readonly ShaderMaterial Palms = Files.Surface("folk_hand").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Scatter = new(.44f, .17f, .10f), ScatterDepth = .0030f }, Solid_);
     private static readonly PbrMaterial Lacquer = new(Vector4.One, 0, .28f);
     private static readonly PbrMaterial Tooth = new(new(.66f, .56f, .41f, 1), 0, .45f) { Scatter = new(.2f, .16f, .10f), ScatterDepth = .002f };

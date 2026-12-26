@@ -95,7 +95,7 @@ internal sealed class Supper
         // It burns while somebody sits there, and glows for a while when they have gone.
         float burns = cooks && all["tome"].Here ? 1 : Math.Clamp((22.5f - hour) / 2, 0, .4f) * (hour > 17 ? 1 : 0); if (burns <= .02f) return; var fire = Fire + new Vector3(0, .17f, 0);
         if (burns > .5f && canvas.Sees(fire, 2, 200)) foreach (var one in _fire ??= [new(EffectLibrary.Flames(.27f), 5210, fire, 0), new(EffectLibrary.Embers(.20f), 5211, fire, 0)]) { one.Advance(t); one.Draw(canvas.Scene); }
-        float flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 18.3f), late = .35f + .65f * Math.Clamp((hour - 17.2f) / .9f, 0, 1); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(t * 6), .62f, .03f * Cos(t * 5)), new Vector3(1, .48f, .18f) * .62f * burns * late * flicker, 10, Vector3.Distance(canvas.Eye, Fire) < 18) with { Scatter = .16f, Falloff = 1.3f });
+        float flicker = 1 + .08f * Sin(t * 8.7f) + .06f * Sin(t * 18.3f), late = .35f + .65f * Math.Clamp((hour - 17.2f) / .9f, 0, 1); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(t * 6), .62f, .03f * Cos(t * 5)), new Vector3(1, .48f, .18f) * 1.05f * burns * late * flicker, 11, Vector3.Distance(canvas.Eye, Fire) < 18) with { Scatter = .16f, Falloff = 1.3f });
     }
     private static Vector3 Shoulder(string id) => Vector3.Transform(new Vector3(-.155f, 1.262f, 0), People.Place(id));
 }

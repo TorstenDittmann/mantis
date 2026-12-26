@@ -60,11 +60,11 @@ internal static class Feelings
             // Thrown back, with eyes that are nearly gone.
             Feeling.Laughs => ([("mouthSmileLeft", 1), ("mouthSmileRight", 1), ("cheekSquintLeft", .90f), ("cheekSquintRight", .90f), ("browOuterUpLeft", .60f), ("browOuterUpRight", .60f), ("eyeBlinkLeft", .62f), ("eyeBlinkRight", .62f), ("jawOpen", .10f)], default, new(.06f * side, .20f, .10f * side), new(0, -.09f, .03f * side), .90f),
             // Everything sinks.
-            Feeling.Grieves => ([("browInnerUp", 1), ("mouthFrownLeft", .75f), ("mouthFrownRight", .75f), ("eyeBlinkLeft", .40f), ("eyeBlinkRight", .40f)], new(.06f * side, -.40f), new(.10f * side, -.34f, .10f * side), new(0, .16f, .03f * side), -.45f),
+            Feeling.Grieves => ([("browInnerUp", 1), ("mouthFrownLeft", .75f), ("mouthFrownRight", .75f), ("eyeBlinkLeft", .40f), ("eyeBlinkRight", .40f)], new(.06f * side, -.40f), new(.10f * side, -.20f, .14f * side), new(0, .09f, .04f * side), -.80f),
             // Away from you, and the eyes stay at the edge.
             Feeling.Fears => ([("browInnerUp", 1), ("browOuterUpLeft", .70f), ("browOuterUpRight", .70f), ("eyeWideLeft", 1), ("eyeWideRight", 1), ("mouthFrownLeft", .45f), ("mouthFrownRight", .45f), ("mouthStretchLeft", .55f), ("mouthStretchRight", .55f), ("jawOpen", .12f)], new(.50f * side, .04f), new(-.22f * side, .03f, -.05f * side), new(-.12f * side, -.12f, 0), -1),
             // Down like a bull.
-            Feeling.Angry => ([("browDownLeft", 1), ("browDownRight", 1), ("mouthPressLeft", .60f), ("mouthPressRight", .60f), ("mouthFrownLeft", .50f), ("mouthFrownRight", .50f), ("eyeSquintLeft", .70f), ("eyeSquintRight", .70f), ("eyeBlinkLeft", .12f), ("eyeBlinkRight", .12f), ("noseSneerLeft", .55f), ("noseSneerRight", .55f)], new(0, .10f), new(0, -.24f, 0), new(0, .11f, 0), 1),
+            Feeling.Angry => ([("browDownLeft", 1), ("browDownRight", 1), ("mouthPressLeft", .60f), ("mouthPressRight", .60f), ("mouthFrownLeft", .50f), ("mouthFrownRight", .50f), ("eyeSquintLeft", .45f), ("eyeSquintRight", .45f), ("noseSneerLeft", .55f), ("noseSneerRight", .55f)], new(0, .10f), new(0, -.24f, 0), new(0, .11f, 0), 1),
             // The chin up, and down the nose at whoever stands there.
             Feeling.Proud => ([("browOuterUpLeft", .85f), ("browOuterUpRight", .85f), ("mouthSmile" + near, .55f), ("mouthPressLeft", .45f), ("mouthPressRight", .45f), ("eyeBlinkLeft", .38f), ("eyeBlinkRight", .38f)], new(0, -.12f), new(.08f * side, .36f, 0), new(.07f * side, -.12f, 0), .25f),
             // One brow up, one down, and the head to the side of the low one.
