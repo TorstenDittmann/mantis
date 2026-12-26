@@ -2820,6 +2820,124 @@
   "text": "A robe for the dead. The tag says “hunter”. Somebody is drawing the threads out of it again."
  },
  {
+  "id": "234314bf",
+  "who": "hunter",
+  "says": "Hello!",
+  "text": "“Hello!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "fda93971",
+  "who": "well",
+  "says": "Hello. Yachi Maru.",
+  "text": "“Hello,” says the well. “Yachi Maru.”",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "2d3b9e3f",
+  "who": "hunter",
+  "says": "Is anybody there?",
+  "text": "“Is anybody there?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a53ed5a7",
+  "who": "well",
+  "says": "Is anybody there. Yachi Maru.",
+  "text": "“Is anybody there,” says the well. “Yachi Maru.”",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "5a82c666",
+  "who": "hunter",
+  "says": "Who is Yachi Maru?",
+  "text": "“Who is Yachi Maru?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a87f7b45",
+  "who": "well",
+  "says": "Who is Yachi.",
+  "text": "“Who is Yachi,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "402c75ac",
+  "who": "hunter",
+  "says": "Are you cold down there?",
+  "text": "“Are you cold down there?”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "560f8326",
+  "who": "well",
+  "says": "Are you cold down.",
+  "text": "“Are you cold down,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "28dc9a66",
+  "who": "hunter",
+  "says": "Stay where you are!",
+  "text": "“Stay where you are!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "a7992946",
+  "who": "well",
+  "says": "Stay where you.",
+  "text": "“Stay where you,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "d3834073",
+  "who": "hunter",
+  "says": "Come up to me!",
+  "text": "“Come up to me!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "1b0931ab",
+  "who": "well",
+  "says": "Come up to.",
+  "text": "“Come up to,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "f9f84f68",
+  "who": "hunter",
+  "says": "I will not help you",
+  "text": "“I will not help you”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "665b7836",
+  "who": "well",
+  "says": "I will not help.",
+  "text": "“I will not help,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "b9719216",
+  "who": "hunter",
+  "says": "Do not let go now!",
+  "text": "“Do not let go now!”",
+  "how": "loud, calling down into a deep well, careful, waiting for an answer"
+ },
+ {
+  "id": "22ba60c0",
+  "who": "well",
+  "says": "Do not let go.",
+  "text": "“Do not let go,” says the well.",
+  "how": "slow and hollow, repeating words like an echo that does not understand them, no feeling"
+ },
+ {
+  "id": "9c2f7a3f",
+  "who": "-",
+  "says": "… Yachi Maru.",
+  "text": "“… Yachi Maru.”\\nA well, after your own voice"
+ },
+ {
   "id": "9869536c",
   "who": "oyuki",
   "says": "Sit. One does not ask at a fire who made it.",
@@ -3319,6 +3437,12 @@
   "who": "headman",
   "says": "They need water. Somebody has to pay for the jug as well.",
   "text": "“They need water,” says the headman. “Somebody has to pay for the jug as well.”"
+ },
+ {
+  "id": "59836c54",
+  "who": "-",
+  "says": "A hundred to the water, a hundred home. I have counted them for you.",
+  "text": "“A hundred to the water, a hundred home. I have counted them for you.”\\nA charm lies in the paper."
  },
  {
   "id": "dafd3aef",

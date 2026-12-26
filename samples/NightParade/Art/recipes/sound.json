@@ -432,6 +432,22 @@
       "path": "sound/made/bed_wind.ogg",
       "stream": true
     },
+    "bees_0": "sound/made/bees_0.ogg",
+    "bees_1": "sound/made/bees_1.ogg",
+    "bees_2": "sound/made/bees_2.ogg",
+    "bees_3": "sound/made/bees_3.ogg",
+    "bees_4": "sound/made/bees_4.ogg",
+    "bees_5": "sound/made/bees_5.ogg",
+    "bees_6": "sound/made/bees_6.ogg",
+    "bees_7": "sound/made/bees_7.ogg",
+    "bees_angry_0": "sound/made/bees_angry_0.ogg",
+    "bees_angry_1": "sound/made/bees_angry_1.ogg",
+    "bees_angry_2": "sound/made/bees_angry_2.ogg",
+    "bees_angry_3": "sound/made/bees_angry_3.ogg",
+    "bees_angry_4": "sound/made/bees_angry_4.ogg",
+    "bees_angry_5": "sound/made/bees_angry_5.ogg",
+    "bees_angry_6": "sound/made/bees_angry_6.ogg",
+    "bees_angry_7": "sound/made/bees_angry_7.ogg",
     "bell_0": {
       "path": "sound/ogg/bell_0.ogg",
       "stream": true
@@ -2661,6 +2677,10 @@
       "path": "sound/said/say_x1aba2336.ogg",
       "stream": true
     },
+    "say_x1b0931ab": {
+      "path": "sound/said/say_x1b0931ab.ogg",
+      "stream": true
+    },
     "say_x1b146931": {
       "path": "sound/said/say_x1b146931.ogg",
       "stream": true
@@ -2821,6 +2841,10 @@
       "path": "sound/said/say_x2299f59e.ogg",
       "stream": true
     },
+    "say_x22ba60c0": {
+      "path": "sound/said/say_x22ba60c0.ogg",
+      "stream": true
+    },
     "say_x22dd2851": {
       "path": "sound/said/say_x22dd2851.ogg",
       "stream": true
@@ -2831,6 +2855,10 @@
     },
     "say_x23363760": {
       "path": "sound/said/say_x23363760.ogg",
+      "stream": true
+    },
+    "say_x234314bf": {
+      "path": "sound/said/say_x234314bf.ogg",
       "stream": true
     },
     "say_x235d28c1": {
@@ -2923,6 +2951,10 @@
     },
     "say_x28c428f5": {
       "path": "sound/said/say_x28c428f5.ogg",
+      "stream": true
+    },
+    "say_x28dc9a66": {
+      "path": "sound/said/say_x28dc9a66.ogg",
       "stream": true
     },
     "say_x28e6d9ce": {
@@ -3031,6 +3063,10 @@
     },
     "say_x2d3538fc": {
       "path": "sound/said/say_x2d3538fc.ogg",
+      "stream": true
+    },
+    "say_x2d3b9e3f": {
+      "path": "sound/said/say_x2d3b9e3f.ogg",
       "stream": true
     },
     "say_x2d3ed50d": {
@@ -3425,6 +3461,10 @@
       "path": "sound/said/say_x3ffdb57b.ogg",
       "stream": true
     },
+    "say_x402c75ac": {
+      "path": "sound/said/say_x402c75ac.ogg",
+      "stream": true
+    },
     "say_x40630f31": {
       "path": "sound/said/say_x40630f31.ogg",
       "stream": true
@@ -3814,6 +3854,10 @@
       "path": "sound/said/say_x55f0ef80.ogg",
       "stream": true
     },
+    "say_x560f8326": {
+      "path": "sound/said/say_x560f8326.ogg",
+      "stream": true
+    },
     "say_x564942ad": {
       "path": "sound/said/say_x564942ad.ogg",
       "stream": true
@@ -3884,6 +3928,10 @@
     },
     "say_x5a7b849c": {
       "path": "sound/said/say_x5a7b849c.ogg",
+      "stream": true
+    },
+    "say_x5a82c666": {
+      "path": "sound/said/say_x5a82c666.ogg",
       "stream": true
     },
     "say_x5ab42a7a": {
@@ -4117,6 +4165,10 @@
     },
     "say_x664389e2": {
       "path": "sound/said/say_x664389e2.ogg",
+      "stream": true
+    },
+    "say_x665b7836": {
+      "path": "sound/said/say_x665b7836.ogg",
       "stream": true
     },
     "say_x668a22fd": {
@@ -4538,6 +4590,10 @@
       "stream": true
     },
     "say_x7c2598e2": "sound/said/say_x7c2598e2.ogg",
+    "say_x7c2619f1": {
+      "path": "sound/said/say_x7c2619f1.ogg",
+      "stream": true
+    },
     "say_x7c4aab12": {
       "path": "sound/said/say_x7c4aab12.ogg",
       "stream": true
@@ -5218,6 +5274,10 @@
       "path": "sound/said/say_xa5322e9a.ogg",
       "stream": true
     },
+    "say_xa53ed5a7": {
+      "path": "sound/said/say_xa53ed5a7.ogg",
+      "stream": true
+    },
     "say_xa5cc69af": {
       "path": "sound/said/say_xa5cc69af.ogg",
       "stream": true
@@ -5247,12 +5307,20 @@
       "path": "sound/said/say_xa78fd30e.ogg",
       "stream": true
     },
+    "say_xa7992946": {
+      "path": "sound/said/say_xa7992946.ogg",
+      "stream": true
+    },
     "say_xa7fa6b37": {
       "path": "sound/said/say_xa7fa6b37.ogg",
       "stream": true
     },
     "say_xa80d4567": {
       "path": "sound/said/say_xa80d4567.ogg",
+      "stream": true
+    },
+    "say_xa87f7b45": {
+      "path": "sound/said/say_xa87f7b45.ogg",
       "stream": true
     },
     "say_xa8c9a030": {
@@ -5599,6 +5667,10 @@
     },
     "say_xb95e3f80": {
       "path": "sound/said/say_xb95e3f80.ogg",
+      "stream": true
+    },
+    "say_xb9719216": {
+      "path": "sound/said/say_xb9719216.ogg",
       "stream": true
     },
     "say_xb9776eb2": {
@@ -6036,6 +6108,10 @@
     },
     "say_xd376b5e0": {
       "path": "sound/said/say_xd376b5e0.ogg",
+      "stream": true
+    },
+    "say_xd3834073": {
+      "path": "sound/said/say_xd3834073.ogg",
       "stream": true
     },
     "say_xd3a8b6c7": {
@@ -6794,6 +6870,10 @@
       "path": "sound/said/say_xf960d634.ogg",
       "stream": true
     },
+    "say_xf9f84f68": {
+      "path": "sound/said/say_xf9f84f68.ogg",
+      "stream": true
+    },
     "say_xfa079dcb": {
       "path": "sound/said/say_xfa079dcb.ogg",
       "stream": true
@@ -6873,6 +6953,10 @@
     },
     "say_xfd512bce": {
       "path": "sound/said/say_xfd512bce.ogg",
+      "stream": true
+    },
+    "say_xfda93971": {
+      "path": "sound/said/say_xfda93971.ogg",
       "stream": true
     },
     "say_xfdfc2e47": {
@@ -7156,6 +7240,10 @@
     "still_lets_go_1": "sound/made/still_lets_go_1.ogg",
     "still_lets_go_2": "sound/made/still_lets_go_2.ogg",
     "still_stone_0": "sound/made/still_stone_0.ogg",
+    "sting_0": "sound/made/sting_0.ogg",
+    "sting_1": "sound/made/sting_1.ogg",
+    "sting_2": "sound/made/sting_2.ogg",
+    "sting_3": "sound/made/sting_3.ogg",
     "stone_0": {
       "path": "sound/made/stone_0.ogg",
       "stream": true
@@ -7206,6 +7294,12 @@
       "path": "sound/ogg/stream_0.ogg",
       "stream": true
     },
+    "strike_0": "sound/made/strike_0.ogg",
+    "strike_1": "sound/made/strike_1.ogg",
+    "strike_2": "sound/made/strike_2.ogg",
+    "strike_3": "sound/made/strike_3.ogg",
+    "strike_4": "sound/made/strike_4.ogg",
+    "strike_5": "sound/made/strike_5.ogg",
     "string_0": "sound/made/string_0.ogg",
     "string_1": "sound/made/string_1.ogg",
     "string_2": "sound/made/string_2.ogg",
