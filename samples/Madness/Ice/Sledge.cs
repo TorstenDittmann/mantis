@@ -21,7 +21,9 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public Func<Vector3, Vector3?>? Home { get; set; }
     private float Toward(Vector3 to) { var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); return MathF.Atan2(lead.X * way.Z - lead.Z * way.X, lead.X * way.X + lead.Z * way.Z); }
     /// <summary>What lies on the sledge at the start.</summary>
-    public string[] Loads { get; init; } = ["tents", "food", "fuel"];
+    public string[] Loads { get; init; } = Usual;
+    /// <summary>What lies on a sledge on the way to a camp.</summary>
+    public static readonly string[] Usual = ["tents", "food", "fuel"];
     public Func<Vector3, float>? Soft { get; init; }
     public Func<Vector3, float>? Slick { get; init; }
     /// <summary>Called when a load is lost, by a fall or by the knife.</summary>

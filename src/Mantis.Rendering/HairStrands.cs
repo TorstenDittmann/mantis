@@ -46,8 +46,8 @@ public static class HairStrands
         for (int i = 0; i < count; i++)
         {
             // One hair in each equal part of the area leaves no bald patches and no clumps.
-            int t = Array.BinarySearch(area, (i + random.NextDouble()) / count * total);
-            t = Math.Min(t < 0 ? ~t : t, area.Length - 1);
+            int t = Reached(area, (i + random.NextDouble()) / count * total);
+            t = Math.Min(t, area.Length - 1);
             float u = MathF.Sqrt(random.NextSingle()), v = random.NextSingle();
             float wa = 1 - u, wb = u * (1 - v), wc = u * v;
             Vertex a = vertices[indices[3 * t]], b = vertices[indices[3 * t + 1]], c = vertices[indices[3 * t + 2]];
@@ -56,6 +56,20 @@ public static class HairStrands
                 wa * a.UV + wb * b.UV + wc * c.UV, random.NextSingle());
         }
         return roots;
+
+        // Array.BinarySearch asks a comparer that a browser interprets.
+        static int Reached(double[] sums, double at)
+        {
+            int low = 0, high = sums.Length - 1;
+            while (low <= high)
+            {
+                int middle = low + (high - low) / 2;
+                if (sums[middle] == at) return middle;
+                if (sums[middle] < at) low = middle + 1;
+                else high = middle - 1;
+            }
+            return low;
+        }
 
         static float Share(float s) => s is >= 0 and <= 1 ? s : throw new ArgumentOutOfRangeException(nameof(density), "Expected a share from 0 to 1.");
     }

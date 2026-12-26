@@ -126,7 +126,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
-        if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); var level = _world.Level; _work = _built.SelectMany(p => p.Load(_world)).Concat(new[] { level }.SelectMany(l => l.Snowfall().Concat(_heaven.Load(_world)))).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
+        if (_built != _world.Level.Places) { _work = null; Stock.Again(); _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); var level = _world.Level; _work = _built.SelectMany(p => p.Load(_world)).Concat(new[] { level }.SelectMany(l => l.Snowfall().Concat(_heaven.Load(_world)))).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
         if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch(_world.Chapter, all && !OperatingSystem.IsBrowser(), _world.Beat != _world.Chapter.Beats[0]); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; Stock.Next(_world.Chapter); return true; }
         return false;
@@ -148,8 +148,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         if (Tick != 0 || Studio.Stage != null || Studio.Eye != null || Studio.Showing != null || Studio.Page != null) yield break;
         Thrift.Curtain = true; var (number, ground) = (_world.Chapter.Number, _world.Chapter.Here); var all = new Swatches(); Scene? last = null;
-        try { foreach (var beat in _journey.Rehearse()) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(Open(last)); }
-        finally { Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
+        try { foreach (var beat in _journey.Rehearse(all: Work.Light)) foreach (var scene in Look(this, is3D, aspect, 1)) if (scene != null) { yield return last = scene; all.Take(scene); } if (last != null) yield return all.Put(Open(last)); foreach (var end in Ending(aspect)) yield return end; }
+        finally { _journey.Looked = _world.Chapter; Reset(); Thrift.Curtain = false; _rehearsed = (number, ground); }
     }
 
     // The notebook can be opened anywhere, and in two chapters he takes photographs, which show the world through a plainer lens.
@@ -158,6 +158,13 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         var pose = _camera.PoseAt(1); if (_world.Chapter.Number is 6 or 7) scene.Views.Add(CameraView.Look(_plate ??= new(96, 64), pose));
         (_desk ??= new(_journey.Pages, _album)).Hold(scene, pose, .5f, 1, 0, new(0, 1, .3f, 0), Vector3.UnitY, _journey.Notes.At(1).Open, null, hands: true); return scene;
+    }
+
+    // The last chapter ends at a desk where a hand closes the book. No beat shows that hand in that light.
+    private IEnumerable<Scene> Ending(float aspect)
+    {
+        if (_world.Chapter.Number != Book.Count) yield break; var (spread, _) = _journey.Notes.At(1); _desk ??= new(_journey.Pages, _album);
+        foreach (float shut in (float[])[.5f, 3]) { _desk.End(_table, aspect, 1, spread, Journey.Shuts + shut, shut, _album); yield return _table; }
     }
 
     // A beat as its first seconds look, and with what comes later in it. Null between some ticks, so that a page that is shown meanwhile goes on.
@@ -215,7 +222,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         var ahead = new ProjectGame(this); ahead.Reset(); ahead._world.Settings.Read(_world.Settings.Write()); (ahead._built, ahead._chapter) = (_built, _chapter); var all = new Swatches(); Scene? last = null;
         foreach (bool _ in ahead._journey.Rehearse(_world)) { if (!ahead._world.Level.Ready) yield return null; else foreach (var scene in Look(ahead, is3D, aspect, .999f)) { yield return scene; if (scene != null) all.Take(last = scene); } }
-        if (last != null) yield return all.Put(Open(last));
+        if (last != null) yield return all.Put(Open(last)); foreach (var end in ahead.Ending(aspect)) yield return end;
         _rehearsed = (_world.Chapter.Number, _world.Chapter.Here); _world.Afresh(); _looked = _world.Level;
         // What the chapter has made stays until its end. Whoever sorts that out now, beside the page, need not do it while somebody runs.
         if (!Work.Alone) GC.Collect(2, GCCollectionMode.Forced, blocking: false);
@@ -234,7 +241,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - Desk.LampOut - 1.2f) / 1.6f, 0, 1))); return _table;
         }
         // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
-        _live = blend < 1 || OperatingSystem.IsBrowser(); long now = Environment.TickCount64; float took = Math.Clamp(now - _drawn, 0, 1000); _drawn = now;
+        Work.Fresh(); _live = blend < 1 || OperatingSystem.IsBrowser(); long now = Environment.TickCount64; float took = Math.Clamp(now - _drawn, 0, 1000); _drawn = now;
         _waiting = _live && _journey.Phase is Phase.Play or Phase.Fallen && (Full || !Furnish(false, Math.Max(60, .6f * took)) || Rehearsing);
         if (!_waiting) _black = now;
         if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
