@@ -27,14 +27,14 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     public bool Bones => Name == "cedar-dead";
 
     /// <summary>Where the middle of the trunk stands at a height. Nothing that grows is quite straight.</summary>
-    private Vector3 Core(float y) { float t = y / Height; return new(.012f * Height * Sin(t * 2.6f + Seed) * t, y, .010f * Height * Sin(t * 3.4f + Seed * 2) * t); }
+    private Vector3 Core(float y) { float t = y / Height; return new(.020f * Height * Sin(t * 2.6f + Seed) * t, y, .016f * Height * Sin(t * 3.4f + Seed * 2) * t); }
 
     private float Thick(float y, float around)
     {
-        float t = Math.Clamp(y / Height, 0, 1), body = Radius * (1.04f * Pow(1 - t, .82f) + .012f), foot = Exp(-Max(y, -.25f) / (Radius * 1.15f));
+        float t = Math.Clamp(y / Height, 0, 1), body = Radius * (1.04f * Pow(1 - t, .82f) + .012f) * (1 + .07f * Sin(y / (Radius * 5.2f) + Seed * 1.3f)), foot = Exp(-Max(y, -.25f) / (Radius * 1.45f));
         // Roots run out from the foot, no two alike, and leave shallow flutes in the trunk far above.
         float wave = around * Roots + .9f * Sin(around * 2 + Seed) + Seed, ridge = Pow(.5f + .5f * Cos(wave), 1.7f) * (.65f + .35f * Sin(around * 3 + Seed * 1.7f));
-        return body * (1 + foot * (.22f + 1.25f * ridge) + .045f * Cos(wave) * Exp(-y / 5) + .018f * Sin(around * 11 + y * .4f));
+        return body * (1 + foot * (.24f + 1.70f * ridge) + .085f * Cos(wave) * Exp(-y / 7) + .018f * Sin(around * 11 + y * .4f));
     }
 
     public Mesh Trunk(ShaderMaterial bark, int level)
