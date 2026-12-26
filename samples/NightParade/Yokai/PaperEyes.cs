@@ -188,7 +188,9 @@ internal sealed class PaperEyes : Hunt
             }
             if (Named(w, n)) yield return Name_(); yield break;
         }
-        if (runs || Over(w)) if (p.Z < 1.2f) yield return new("let.sit", On(Mine + new Vector3(0, .05f, 0)), "Sit down at the board", g => { var m = g.Hunter; m.Feet = m.FeetBefore = On(Mine + new Vector3(0, 0, .02f)); (m.Seated, m.Low) = (true, .80f); m.Pitch = -.62f; var way = On(0, 0, -1) - On(0, 0, 0); m.Yaw = Math.Atan2(-way.X, -way.Z); g.Cue("cloth", m.Feet, .6f); }) { Reach = 2.3f };
+        // Whoever has pasted or cut one door has given another answer. Nobody lays stones with them any more.
+        if (runs && !Whole(w) && p.Z < 1.2f && Far(p, Mine) < 1.6f) w.Once("The stones lie as they lay. Nobody plays with somebody who does that to a door.", 260);
+        if (runs && Whole(w) || Over(w)) if (p.Z < 1.2f) yield return new("let.sit", On(Mine + new Vector3(0, .05f, 0)), "Sit down at the board", g => { var m = g.Hunter; m.Feet = m.FeetBefore = On(Mine + new Vector3(0, 0, .02f)); (m.Seated, m.Low) = (true, .80f); m.Pitch = -.62f; var way = On(0, 0, -1) - On(0, 0, 0); m.Yaw = Math.Atan2(-way.X, -way.Z); g.Cue("cloth", m.Feet, .6f); }) { Reach = 2.3f };
         yield return new("let.cups", On(Cups), "Look at the cups", g => { g.Facts["let.sign.cups"] = "1"; g.Tell("One was drunk. The other was poured, and dried up like that.", 260); }) { Reach = 2.5f };
         yield return new("let.other", On(His + new Vector3(0, .05f, 0)), "Look at the cushion", g => { g.Facts["let.sign.seat"] = "1"; g.Tell("Both are worn. There is dust on the one, and none on the other.", 280); }) { Reach = 2.4f };
         yield return new("let.tally", On(Strokes), "Count the strokes", g => { g.Facts["let.sign.tally"] = "1"; g.Tell("Forty-five on the right, forty-six on the left. The last one is cut deeper than all the others.", 300); }) { Reach = 2.0f };

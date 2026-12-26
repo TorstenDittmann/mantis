@@ -123,7 +123,8 @@ internal static class Isle
     private static float Crags(float x, float z, float r) { float n = MathF.Abs(Noise(x, z, 33, 29)), torn = Smooth(165, 120, r); return torn <= 0 ? n : Mix(n, .52f * MathF.Max(0, 1 - 3.4f * n) + .16f * MathF.Max(0, 1 - 3.0f * MathF.Abs(Noise(x, z, 14, 33))), torn); }
 
     /// <summary>The land before anybody built on it.</summary>
-    private static float Raw(float x, float z)
+    private static float Raw(float x, float z) => Cove.Dig(x, z, Coast.Bay.Dig(x, z, Slopes.Break(x, z, Smoothed(x, z), Smoothed, Planned)));
+    private static float Smoothed(float x, float z)
     {
         var p = new Vector3(x, 0, z);
         var out_ = Flat(p - Middle);
@@ -160,7 +161,7 @@ internal static class Isle
             float down = MathF.Max(0, -rx), aside = Soft(MathF.Abs(rz - 14 - .4f * down) - 22 - .6f * down), most = 32.6f - .34f * Soft(down - 21) + .9f * aside + 1 * Noise(x, z, 13, 30), over = h - most;
             if (over > 0) h = Mix(most + 1.6f * over / (over + 1.6f), h, Smooth(130, 190, down));
         }
-        return Cove.Dig(x, z, Coast.Bay.Dig(x, z, h));
+        return h;
     }
 
     /// <summary>A road: a line with a bed that follows the smoothed land.</summary>
