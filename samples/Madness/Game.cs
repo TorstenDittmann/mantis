@@ -126,7 +126,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
-        if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); _work = _built.SelectMany(p => p.Load(_world)).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
+        if (_built != _world.Level.Places) { _work = null; _scene.Batches.Clear(); if (_built != null) Array.Clear(_built); if (_chapter != _world.Chapter.Number) { _chapter = _world.Chapter.Number; Stock.Leave(); } _built = _world.Level.Places; Menagerie.Keep(_world); var level = _world.Level; _work = _built.SelectMany(p => p.Load(_world)).Concat(new[] { level }.SelectMany(l => l.Snowfall().Concat(_heaven.Load(_world)))).Concat(Wardrobe.Load(_world)).Concat(_world.Chapter.Packs.Intersect(Cockpit.Packs).Count() == Cockpit.Packs.Length ? Cockpit.Load().Concat(Planes.Ready(PlaneLook.Flown)) : []).Concat(Menagerie.Here(_world).Load(_world)).GetEnumerator(); }
         if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch(_world.Chapter, all && !OperatingSystem.IsBrowser(), _world.Beat != _world.Chapter.Beats[0]); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; Stock.Next(_world.Chapter); return true; }
         return false;
@@ -244,7 +244,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _heaven.Light(scene, _world, sight); Studio.Passed?.Invoke("the sky");
         if (ready && _world.Level.Ready)
         {
-            _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); Studio.Passed?.Invoke("the ground"); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight); Studio.Passed?.Invoke("the places");
+            _world.Level.Draw(scene, _world, sight); _world.Level.Toys.Draw(scene, _world, sight.Blend); Studio.Passed?.Invoke("the ground"); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight); Studio.Passed?.Invoke("the places");
             foreach (var being in _world.Beings) being.Draw(scene, _world, sight); Studio.Passed?.Invoke("the beings"); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); if (_strays > .12f) scene.Batches.RemoveAll(b => b.FirstPerson || b.Id == "self"); }
             Studio.Passed?.Invoke("the player");
         }

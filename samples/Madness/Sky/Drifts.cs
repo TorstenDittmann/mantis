@@ -12,6 +12,7 @@ internal sealed class Drifts
 {
     private const int Side = 24; private const float Cell = .35f, Tall = 2.2f, Deepest = .55f;
     private static readonly RigidFilter Still = new() { Dynamic = false, Kinematic = false };
+    private static readonly Instance[] Here = [new(Matrix4x4.Identity, Vector4.One)];
     private static readonly RigidShape Finger = RigidShape.Sphere(.07f);
     private sealed class Tile { public readonly float[] Stands = new float[Side * Side]; public float[]? Lies, Wanted; public Mesh? Mesh; public bool Any, Stale = true; public Vector3 Low, High; }
     private readonly Dictionary<(int, int), Tile> _tiles = []; private readonly List<(int, int)> _near = []; private Level? _level; private Vector2 _way; private int _turn, _seen; private (int, int) _middle = (int.MinValue, 0); private int _wide = 1; private float _long = 1;
@@ -28,7 +29,7 @@ internal sealed class Drifts
     /// <param name="reach">How many tiles of 8.4 metres to every side.</param>
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {
-        if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
+        _left = false; if (world.Level.Ground is not { } land || world.Air.Cold > 0 || world.Air.Deep > .6f || eye.Y - land.Height(eye.X, eye.Z) > 60) return;
         if (_level != world.Level) { _tiles.Clear(); _level = world.Level; _seen = 0; _middle = (int.MinValue, 0); float speed = Gale.Speed(world.Air); _way = world.Level.Storm is { } storm ? Vector2.Normalize(storm.Way) : speed > .1f ? world.Air.Wind / speed : Vector2.UnitX; _wide = world.Level.Storm != null ? 2 : 1; _long = world.Level.Storm?.Long ?? 1; }
         const float wide = Side * Cell; var here = ((int)MathF.Floor(eye.X / wide), (int)MathF.Floor(eye.Z / wide)); _seen++;
         if (here != _middle)
@@ -39,18 +40,25 @@ internal sealed class Drifts
         }
         // New tiles for a few milliseconds at a time, the closest first, and one old tile a frame to see what was built or broken since.
         long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * (_seen < 60 ? 5 : 2) / 1000; bool Time() => now || System.Diagnostics.Stopwatch.GetTimestamp() < end;
-        foreach (var key in _near) { if (_tiles.ContainsKey(key)) continue; if (!Time()) break; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); }
+        foreach (var key in _near) { if (_tiles.ContainsKey(key)) continue; if (!Time()) { _left = true; break; } var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); }
         if (!now && _near.Count > 0 && _tiles.TryGetValue(_near[_turn++ % _near.Count], out var old) && Feel(land, world.Level, _near[(_turn - 1) % _near.Count], old))
             for (int j = -_wide; j <= _wide; j++) for (int i = -_wide; i <= _wide; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
         // The snow on them has at least one tile a frame, or it would wait until all of them are felt.
-        bool first = true; bool Works() { if (!first && !Time()) return false; first = false; return true; }
+        bool net = world.Level.Blanket != null && Cover.Lies(world, eye), first = true; bool Works() { if (!first && !Time()) { _left = true; return false; } first = false; return true; }
         foreach (var key in _near)
         {
             if (Math.Abs(key.Item1 - here.Item1) > reach || Math.Abs(key.Item2 - here.Item2) > reach || !_tiles.TryGetValue(key, out var tile)) continue;
             if (tile.Stale && Around(key) is { } around && Works()) { Pile(world.Level, key, around, tile); Shape(land, world.Level, key, tile, 0); Changes++; }
             else if (tile.Wanted != null && tile.Lies != tile.Wanted && Works()) { Shape(land, world.Level, key, tile, .004f); Changes++; }
-            if (tile is { Any: true, Mesh: { } mesh }) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Bounds = new(tile.Low, tile.High), Id = "drift" });
+            if (tile is { Any: true, Mesh: { } mesh }) scene.Batches.Add(new(net && Vector3.Distance(Vector3.Clamp(eye, tile.Low, tile.High), eye) < Cover.Reach ? Blanket.Sunk(mesh, default, eye, world.Level.Blanket!) : mesh, Here) { StaticTransforms = true, Bounds = new(tile.Low, tile.High), Id = "drift" });
         }
+    }
+
+    private bool _left;
+    /// <summary>Pile up the snow around whoever stands at the beginning of a chapter, before anybody looks. Otherwise the drifts would rise before everybody's eyes.</summary>
+    public IEnumerable<float> Load(World world, int reach)
+    {
+        var nobody = new Scene(); float done = 0; do { Draw(nobody, world, world.Hero.Feet + new Vector3(0, 1.7f, 0), reach, false); nobody.Batches.Clear(); yield return done += (1 - done) * .05f; } while (_left);
     }
 
     // How high something stands at every point of a tile, or 0. True if that changed.
@@ -127,7 +135,7 @@ internal sealed class Drifts
         tile.Mesh = new([.. vertices], [.. indices]) { Shading = Snow.Ground }; (tile.Low, tile.High) = (low, high);
         uint At(int i, int j)
         {
-            ref int have = ref use[j * across + i]; if (have > 0) return (uint)have - 1; float x = (key.X * Side + i) * Cell, z = (key.Z * Side + j) * Cell, d = lies[j * across + i]; var at = new Vector3(x, land.Height(x, z) + d - .012f, z);
+            ref int have = ref use[j * across + i]; if (have > 0) return (uint)have - 1; float x = (key.X * Side + i) * Cell, z = (key.Z * Side + j) * Cell, d = lies[j * across + i]; var at = new Vector3(x, land.Height(x, z) + (level.Blanket?.Over(x, z) ?? 0) + d - .012f, z);
             float L(int a, int b) => lies[Math.Clamp(b, 0, Side) * across + Math.Clamp(a, 0, Side)] + land.Height(x + (Math.Clamp(a, 0, Side) - i) * Cell, z + (Math.Clamp(b, 0, Side) - j) * Cell);
             float ex = (L(i + 1, j) - L(i - 1, j)) / (Cell * (Math.Min(i + 1, Side) - Math.Max(i - 1, 0))), ez = (L(i, j + 1) - L(i, j - 1)) / (Cell * (Math.Min(j + 1, Side) - Math.Max(j - 1, 0)));
             float whole = Math.Clamp((d - .02f) / .10f, 0, 1); vertices.Add(new(at, Vector3.Normalize(new(-ex, 1, -ez)), Vector4.Lerp(level.Shade(at, Snow.Shade(level.Lies(at))), new(1, .12f, 0, 1), whole), new(x, z))); low = Vector3.Min(low, at); high = Vector3.Max(high, at); have = vertices.Count; return (uint)have - 1;

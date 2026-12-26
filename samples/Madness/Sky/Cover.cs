@@ -7,6 +7,7 @@ namespace MantisProject;
 /// <summary>
 /// The snow around the eye as a real surface instead of a painted one. A net of fine triangles lies over the land, as high as the snow is deep there, and the picture
 /// of the <see cref="Tracks"/> presses it down. So a boot leaves a hole with walls, the feet of men and the foot of a crate stand in the snow, and wind crust has edges.
+/// At its rim it lies exactly in the painted snow of <see cref="Blanket"/>, with the same normal and the same paint, so nobody sees where one ends and the other begins.
 /// </summary>
 internal sealed class Cover(Drifts drifts, Tracks tracks)
 {
@@ -14,21 +15,24 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
     private const float Fine = .02f; private const int Half = 128, Rings = 3, Across = 128; private const float Cell = .25f, Coarsest = Fine * (1 << Rings - 1);
     /// <summary>Metres from the eye to the end of the net.</summary>
     public const float Reach = Fine * Half * (1 << Rings - 1);
-    private readonly Atlas _heights = new(Across, Across, new byte[Across * Across * 4]); private readonly List<(Mesh Mesh, Vector3 Middle)>[] _nets = new List<(Mesh, Vector3)>[2];
+    private readonly Atlas _heights = new(Across, Across * 2, new byte[Across * Across * 8]); private readonly List<(Mesh Mesh, Vector3 Middle)>[] _nets = new List<(Mesh, Vector3)>[2];
     private ShaderMaterial Look => field ??= Stock.Core.Surface("sky_cover").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.10f, .13f, .17f), ScatterDepth = .012f }).With("lies", new TextureMap(_heights, WrapS: 33071, WrapT: 33071));
-    private Level? _level; private Vector4 _plot; private float _low, _range = 1; private int _drifted = -1;
+    private Instance[] _at = [new(Matrix4x4.CreateTranslation(float.NaN, 0, 0), Vector4.One)]; private Level? _level; private Vector4 _plot; private float _low, _range = 1; private int _drifted = -1;
+
+    /// <summary>Whether the net lies around an eye, or the painted land is all there is.</summary>
+    public static bool Lies(World world, Vector3 eye) => world.Level.Ground is { CellSize: <= 4 } land && world.Air.Deep <= .6f && MathF.Abs(eye.Y - land.Height(eye.X, eye.Z)) <= 9;
 
     public void Draw(Scene scene, World world, in Sight sight, int detail)
     {
-        if (world.Level.Ground is not { CellSize: <= 4 } land || world.Air.Deep > .6f) return; var eye = sight.Eye; if (MathF.Abs(eye.Y - land.Height(eye.X, eye.Z)) > 9) return;
-        if (_level != world.Level || _drifted != drifts.Changes || MathF.Abs(eye.X - _plot.X) > 3 || MathF.Abs(eye.Z - _plot.Y) > 3) Survey(world.Level, land, eye);
-        int first = detail == 0 ? 1 : 0; var nets = _nets[first] ??= Weave(first); float x = MathF.Round(eye.X / Coarsest) * Coarsest, z = MathF.Round(eye.Z / Coarsest) * Coarsest; var at = new Vector3(x, 0, z);
+        var eye = sight.Eye; if (world.Level is not { Blanket: { } blanket, Ground: { } land } || !Lies(world, eye)) return;
+        if (_level != world.Level || _drifted != drifts.Changes || MathF.Abs(eye.X - _plot.X) > 3 || MathF.Abs(eye.Z - _plot.Y) > 3) Survey(world.Level, blanket, land, eye);
+        int first = detail == 0 ? 1 : 0; var nets = _nets[first] ??= Weave(first); float x = MathF.Round(eye.X / Coarsest) * Coarsest, z = MathF.Round(eye.Z / Coarsest) * Coarsest; if (_at[0].Model.M41 != x || _at[0].Model.M43 != z) _at = [new(Matrix4x4.CreateTranslation(x, 0, z), Vector4.One)];
         var look = Look.With("plot", _plot).With("span", new Vector4(_low, _range, Reach, world.Level.Swept != null ? 1 : 0)); float y = land.Height(eye.X, eye.Z); var turn = new Vector2(sight.Forward.X, sight.Forward.Z); if (detail > 0) Crumbs(scene, eye, new Vector4(_low, _range, Reach, 0), world.Tick - 1 + sight.Blend);
         foreach (var (mesh, middle) in nets)
         {
-            // Leave out what lies behind the back.
+            // The net goes along with the eye, but the snow that it shows stays where it is. So for whatever compares two pictures it never moves. Leave out what lies behind the back.
             var to = new Vector2(middle.X + x - eye.X, middle.Z + z - eye.Z); if (sight.Forward.Y > -.75f && Vector2.Dot(to, turn) < -middle.Y * 1.5f - 1.2f) continue;
-            var half = new Vector3(middle.Y, 1.5f, middle.Y); var centre = new Vector3(middle.X + x, y, middle.Z + z); scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = look }, [new(Matrix4x4.CreateTranslation(at), Vector4.One)]) { Passes = RenderPass.Color, Bounds = new(centre - half, centre + half), Id = "snow" });
+            var half = new Vector3(middle.Y, 1.5f, middle.Y); var centre = new Vector3(middle.X + x, y, middle.Z + z); scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = look }, _at) { Passes = RenderPass.Color, StaticTransforms = true, Bounds = new(centre - half, centre + half), Id = "snow" });
         }
     }
 
@@ -59,7 +63,7 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
             }
             if (lies) _settled[(boot.A, tick)] = ([.. all.Skip(first)], [.. fine.Skip(firstGrain)]);
         }
-        foreach (var (lumps, mesh) in ((List<Instance>, Mesh)[])[(all, Lump), (fine, Grain)]) if (lumps.Count > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. lumps]) { Passes = RenderPass.Color, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
+        foreach (var (lumps, mesh) in ((List<Instance>, Mesh)[])[(all, Lump), (fine, Grain)]) if (lumps.Count > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = Broken.With("plot", _plot).With("span", span) }, [.. lumps]) { Passes = RenderPass.Color, StaticTransforms = true, Bounds = new(eye - new Vector3(8), eye + new Vector3(8)), Id = "clods" });
     }
 
     // A ball with flat sides, as snow breaks.
@@ -71,20 +75,28 @@ internal sealed class Cover(Drifts drifts, Tracks tracks)
         return new([.. vertices], [.. indices]);
     }
 
-    // Where the snow lies on the land around the eye: its height in R and G, how hard it is in B, and how deep in A.
-    private void Survey(Level level, Terrain land, Vector3 eye)
+    // What lies around the eye. In the upper half of the picture: how high the land is in R and G, how high the wind has piled snow on it in B, and how deep the snow is in A. In the lower half: how hard the
+    // snow is in R, how little of it a storm has swept in G, and in B how far the painted snow stands over the land. The land knows most of this only at its own points and draws a line between them, and so does this.
+    private float[] _high = [], _over = []; private Vector4[] _colours = [];
+    private void Survey(Level level, Blanket blanket, Terrain land, Vector3 eye)
     {
-        _level = level; _drifted = drifts.Changes; float x0 = MathF.Round(eye.X / Cell) * Cell, z0 = MathF.Round(eye.Z / Cell) * Cell, half = Across * Cell / 2; _plot = new(x0, z0, Across * Cell, 0); var high = new float[Across * Across]; float ground = land.Height(eye.X, eye.Z);
-        for (int j = 0; j < Across; j++) for (int i = 0; i < Across; i++) { float x = x0 - half + (i + .5f) * Cell, z = z0 - half + (j + .5f) * Cell; high[j * Across + i] = Math.Clamp(land.Height(x, z), ground - 9, ground + 9) + drifts.At(x, z); }
-        _low = high.Min(); _range = MathF.Max(1, high.Max() - _low);
-        for (int k = 0; k < high.Length; k++)
+        _level = level; _drifted = drifts.Changes; float x0 = MathF.Round(eye.X / Cell) * Cell, z0 = MathF.Round(eye.Z / Cell) * Cell, half = Across * Cell / 2, size = land.CellSize, ground = land.Height(eye.X, eye.Z); _plot = new(x0, z0, Across * Cell, size);
+        int u0 = (int)MathF.Floor((x0 - half) / size), v0 = (int)MathF.Floor((z0 - half) / size), wide = (int)MathF.Ceiling(2 * half / size) + 2; if (_colours.Length != wide * wide) (_high, _over, _colours) = (new float[wide * wide], new float[wide * wide], new Vector4[wide * wide]); float low = float.MaxValue, top = float.MinValue;
+        for (int v = 0; v < wide; v++) for (int u = 0; u < wide; u++) { float x = (u0 + u) * size, z = (v0 + v) * size, y = Math.Clamp(land.Height(x, z), ground - 9, ground + 9); int k = v * wide + u; (_high[k], _over[k], _colours[k]) = (y, blanket.Over(x, z), blanket.Colour(x, z)); low = MathF.Min(low, y); top = MathF.Max(top, y); }
+        (_low, _range) = (low, MathF.Max(1, top - low)); bool roofs = level.Zones.Any(r => r.Shelter > .1f && r.Low.X < x0 + half && r.High.X > x0 - half && r.Low.Z < z0 + half && r.High.Z > z0 - half);
+        for (int j = 0; j < Across; j++) for (int i = 0; i < Across; i++)
         {
-            float x = x0 - half + (k % Across + .5f) * Cell, z = z0 - half + (k / Across + .5f) * Cell, y = land.Height(x, z), drift = drifts.At(x, z); var kind = level.Lies(new(x, y, z)); var shade = Snow.Shade(kind); float swept = kind is Stuff.Snow or Stuff.Packed && drift < .12f ? level.Bare(x, z) * Math.Clamp((.12f - drift) / .10f, 0, 1) : 0;
-            float roof = level.Room(new(x, y + .4f, z))?.Shelter ?? 0, deep = kind switch { Stuff.Snow => 1, Stuff.Packed => .62f, _ => 0 } * Math.Clamp(1.4f - roof * 2.4f, 0, 1) * Math.Clamp(1.15f - swept * 1.6f, 0, 1); if (drift > .05f) deep = MathF.Max(deep, .8f);
-            int code = (int)((high[k] - _low) / _range * 65535), o = k * 4; (_heights.Pixels[o], _heights.Pixels[o + 1], _heights.Pixels[o + 2], _heights.Pixels[o + 3]) = ((byte)(code >> 8), (byte)code, (byte)(255 * float.Lerp(shade.Y, .12f, Math.Clamp(drift * 8, 0, 1))), (byte)(255 * deep));
+            float x = x0 - half + (i + .5f) * Cell, z = z0 - half + (j + .5f) * Cell, u = x / size - u0, v = z / size - v0; int a = (int)u, b = (int)v, k = b * wide + a, o = (j * Across + i) * 4, below = o + Across * Across * 4; u -= a; v -= b;
+            // The same two triangles that the land has here.
+            var (kx, wx) = u >= v ? (k + 1, u - v) : (k + wide, v - u); float w0 = 1 - MathF.Max(u, v), w1 = MathF.Min(u, v); float y = _high[k] * w0 + _high[kx] * wx + _high[k + wide + 1] * w1, over = _over[k] * w0 + _over[kx] * wx + _over[k + wide + 1] * w1; var colour = _colours[k] * w0 + _colours[kx] * wx + _colours[k + wide + 1] * w1;
+            float drift = drifts.At(x, z), piled = Math.Clamp((drift - .02f) / .10f, 0, 1), deep = over / Blanket.Deep; if (roofs) { float under = Blanket.Beneath(level.Room(new(x, y + .4f, z))?.Shelter ?? 0); deep = under < 1 ? MathF.Min(under, Loose()) : MathF.Max(deep, Loose()); float Loose() => Blanket.Thick(level.Lies(new(x, y, z))) * Blanket.Left(1 - colour.W); }
+            // Where the land shows only patches of snow it paints them itself.
+            deep *= Range.Smooth(.86f, .99f, colour.X); if (drift > .05f) deep = MathF.Max(deep, .8f); colour = Vector4.Lerp(colour, new(1, .12f, 0, 1), piled); int code = (int)((y - _low) / _range * 65535);
+            (_heights.Pixels[o], _heights.Pixels[o + 1], _heights.Pixels[o + 2], _heights.Pixels[o + 3]) = ((byte)(code >> 8), (byte)code, (byte)(255 * MathF.Min(1, drift / Highest) + .5f), (byte)(255 * MathF.Min(1, deep) + .5f)); (_heights.Pixels[below], _heights.Pixels[below + 1], _heights.Pixels[below + 2]) = ((byte)(255 * Math.Clamp(colour.Y, 0, 1) + .5f), (byte)(255 * Math.Clamp(colour.W, 0, 1) + .5f), (byte)(255 * Math.Clamp(over / Blanket.Deep, 0, 1) + .5f));
         }
         _heights.MarkPixelsChanged();
     }
+    private const float Highest = .6f;
 
     // Squares of the net, ring after ring. Where a coarse cell touches a finer one, it takes in the point between, so that no crack opens.
     private static List<(Mesh, Vector3)> Weave(int first)
