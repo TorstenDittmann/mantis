@@ -67,7 +67,7 @@ internal sealed class StormRope(Vector3[] way) : Role
     private int _slips, _torn, _beat, _white; private int _tick, _silent, _lost, _still; private float _pace, _drift, _leans; private bool _braced; private Vector3 _eye;
 
     private (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = way[i + 1] - way[i]; step.Y = 0; float far = Length(step); if (along <= far || i + 2 >= way.Length) { var ahead = Scale(step, 1 / far); return (way[i] + Scale(ahead, along), ahead); } along -= far; } }
-    public override void Begin(World world) { Whole = 0; for (int i = 0; i + 1 < way.Length; i++) { var s = way[i + 1] - way[i]; s.Y = 0; Whole += Length(s); } var (_, ahead) = On(0); world.Hero.Yaw = Math.Atan2(ahead.X, -ahead.Z); _eye = world.Hero.Eye; }
+    public override void Begin(World world) { Whole = 0; for (int i = 0; i + 1 < way.Length; i++) { var s = way[i + 1] - way[i]; s.Y = 0; Whole += Length(s); } var (at, ahead) = On(0); world.Hero.Yaw = Math.Atan2(ahead.X, -ahead.Z); _eye = world.Level.Floor(at + Scale(new Vector3(-ahead.Z, 0, ahead.X), .30f), 3, 8) + new Vector3(0, 1.62f, 0); }
 
     public override void Tick(World world, in PlayerCommand command)
     {

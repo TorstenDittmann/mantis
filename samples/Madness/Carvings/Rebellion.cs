@@ -96,6 +96,9 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         }
     }
 
+    // From gate to gate it goes on where the player is.
+    protected override bool Leaps(int stage) => stage == 4;
+
     // ---- The rules
 
     protected override void Play(World world)

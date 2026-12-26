@@ -71,7 +71,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     /// <summary>Through the pressure ridges. The way forks three times, and the wind knows it. In the middle the ice moves. At the last fork the dogs hear something out of a hole and will not go on.</summary>
     private IEnumerable<Func<bool>> Ridges(World w)
     {
-        var crack = w.Level.On(Crack.X, Crack.Z + 26); var ice = _ridges; bool told = false, sees = false; int balks = -1; var sledge = new Sledge(crack, 7) { Soft = Lanes.Soft, Course = at => Course(at) }; w.Be(sledge); w.Aim("Take the dogs to Lake, through the ridges", crack); ice.Team = sledge.Team;
+        yield return w.Veil(); var crack = w.Level.On(Crack.X, Crack.Z + 26); var ice = _ridges; bool told = false, sees = false; int balks = -1; var sledge = new Sledge(crack, 7) { Soft = Lanes.Soft, Course = at => Course(at) }; w.Be(sledge); w.Aim("Take the dogs to Lake, through the ridges", crack); ice.Team = sledge.Team;
         yield return Then(() =>
         {
             var at = sledge.Team.At; ice.Blow(w, at); if (!told && at.Z < Lanes.South_ + 14) { told = true; w.Speak(Lines02.Wind); }
@@ -94,7 +94,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     /// <summary>Over the bridge of snow that looks like firm ground. Pabodie went ahead with a pole, and he does not like what he hears.</summary>
     private IEnumerable<Func<bool>> Dogs(World w)
     {
-        var dogs = w.Beings.OfType<Dog>().Take(7).ToArray(); var over = w.Level.On(30, -540); if (w.Find<Person>("pabodie") is { } man) man.Put(w.Level.On(26.6f, -513.6f), .9f);
+        yield return w.Veil(); var dogs = w.Beings.OfType<Dog>().Take(7).ToArray(); var over = w.Level.On(30, -540); if (w.Find<Person>("pabodie") is { } man) man.Put(w.Level.On(26.6f, -513.6f), .9f);
         var sledge = new Sledge(over, 6) { From = (Upland.Way(30, -491), 0) }; w.Be(sledge); w.Aim("Cross the bridge of snow", over); yield return () => sledge.Team.At.Z < -503; w.Play("", 0);
         yield return () => sledge.Team.At.Z < Chasm.Lip(30).Z + 5.1f; _chasm.Break(w); w.Play("danger", .9f); var hold = new Belay(sledge.Team, dogs); w.Be(hold); w.Speak(Lines02.Crevasse); w.Aim("Hold them!", Chasm.Lip(30)); if (w.Find<Person>("pabodie") is { } helps) { helps.Go(3.4f, w.Level.On(28.3f, -515.1f)); }
         yield return () => hold.Bites; w.Aim("Get them up, one after the other", Chasm.Lip(30)); yield return w.Walking(); w.Play("awe", .2f);
@@ -135,7 +135,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
         }
         else { _chasm.Line = null; bool left = w.Beings.Contains(far); w.Be(new Drawn(foot, knot, Upland.Way(Chasm.RopeX, knot.Z + 1.4f))); w.Rest(); if (left) { far.Stop(); far.Act("howl"); far.Watch = null; } int since = w.Tick; yield return Then(() => { if (w.Tick - since > 60 * 5) _chasm.Give(w); if (_chasm.Given && w.Beings.Contains(far)) { far.Act("hang"); far.Put(far.Feet - new Vector3(0, .05f + (w.Tick - since - 300) * .0027f, 0), far.Yaw); if (far.Feet.Y < Upland.High - 40) w.Beings.Remove(far); } return w.Role is Walk; }, Deep); w.Know("print.lost.dog-0"); }
         if (w.Find<Person>("pabodie") is { } stands) stands.Act(null); bool all = !Kennel.Any(id => w.Facts.Contains($"print.lost.{id}")); if (all) w.Know("print.saved"); w.Play("awe", .2f); w.Rest(); yield return w.After(1.5f); w.Speak(Lines02.Lost); yield return w.Hush();
-        var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -712), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
+        yield return w.Veil(); var pit = w.Level.On(Pit.X - 6, Pit.Z + 24); w.Be(new Sledge(pit, 7) { From = (Upland.Way(60, -712), 0) }); w.Aim("Drive on to Lake", pit); yield return w.Walking();
 
         void Hoist(Dog dog) { on = dog; share = 0; up = w.Tick; dog.Stop(); _chasm.Line = null; w.Say("rope", foot, Vector3.UnitY, 1, "hero", "creak"); }
         void Lift()

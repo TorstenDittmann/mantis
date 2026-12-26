@@ -111,7 +111,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     // Behind the pass it is quiet, and he says what he saw, a few words at a time. Whoever turns round sees an evening.
     private static IEnumerable<Func<bool>> After(World w)
     {
-        w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
+        yield return w.Veil(); w.Blow(w.Coming with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); Flights.Followed(fly, .9f); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
         foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise), (6, Lines14.Poem)])
         {
             silence = (int)(wait * 60); yield return () =>
@@ -122,7 +122,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
             w.Speak(line); yield return w.Hush();
         }
         // The engines stop with the picture. What he says last is said in the dark.
-        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
+        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); yield return w.Veil(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
     }
 }
 
