@@ -168,6 +168,12 @@
   "how": "very tired, quiet, without anger"
  },
  {
+  "id": "d4a2c4b1",
+  "who": "genpachi",
+  "says": "Two. A large one and a small one. I have heard them since the morning.",
+  "text": "“Two,” says Genpachi, who is deaf, and does not look up from his net. “A large one and a small one. I have heard them since the morning.”"
+ },
+ {
   "id": "e971a814",
   "who": "masa",
   "says": "More wood. I see it.",
@@ -1053,6 +1059,82 @@
   "text": "“Step where it is trodden,” says Oyuki. “I have gone up here longer than the road has.”"
  },
  {
+  "id": "a92ae7a9",
+  "who": "matahachi",
+  "says": "The salt goes ahead of you. I said good day to both sacks.",
+  "text": "“The salt goes ahead of you,” says Matahachi. “I said good day to both sacks.”",
+  "how": "loud, while he runs, out of breath"
+ },
+ {
+  "id": "e6d83144",
+  "who": "matahachi",
+  "says": "There goes a boy behind the salt. He looks at me as if I were fast.",
+  "text": "“There goes a boy behind the salt,” says Matahachi. “He looks at me as if I were fast.”",
+  "how": "loud, while he runs, out of breath"
+ },
+ {
+  "id": "a9444baf",
+  "who": "matahachi",
+  "says": "I ran past the two who count. They have counted me as well.",
+  "text": "“I ran past the two who count,” says Matahachi. “They have counted me as well.”",
+  "how": "loud, while he runs, out of breath"
+ },
+ {
+  "id": "d56d21be",
+  "who": "matahachi",
+  "says": "The needle woman is on her way. She looked at my sleeve, so I ran faster.",
+  "text": "“The needle woman is on her way,” says Matahachi. “She looked at my sleeve, so I ran faster.”",
+  "how": "loud, while he runs, out of breath"
+ },
+ {
+  "id": "242f15b3",
+  "who": "kinu",
+  "says": "The runner came by with a hole under his arm. I called, but he had already gone.",
+  "text": "“The runner came by with a hole under his arm,” says Kinu. “I called, but he had already gone.”"
+ },
+ {
+  "id": "ebbf2a38",
+  "who": "kinu",
+  "says": "Nobody today. I have talked to the drawers.",
+  "text": "“Nobody today,” says Kinu. “I have talked to the drawers.”"
+ },
+ {
+  "id": "1ab2fe99",
+  "who": "sakubei",
+  "says": "I am the last one. I can see that nobody is behind me.",
+  "text": "“I am the last one,” says Sakubei. “I can see that nobody is behind me.”"
+ },
+ {
+  "id": "b67380e6",
+  "who": "sakubei",
+  "says": "You are going where I am looking. I would not.",
+  "text": "“You are going where I am looking,” says Sakubei. “I would not.”"
+ },
+ {
+  "id": "d3b46408",
+  "who": "tazu",
+  "says": "I have put it down. Now I have to think of a reason to get up.",
+  "text": "“I have put it down,” says Tazu. “Now I have to think of a reason to get up.”"
+ },
+ {
+  "id": "ebd77a25",
+  "who": "tazu",
+  "says": "The spring used to knock. I always put the salt down when it did.",
+  "text": "“The spring used to knock,” says Tazu. “I always put the salt down when it did.”"
+ },
+ {
+  "id": "beb53786",
+  "who": "tazu",
+  "says": "It knocks again. I had put the salt down before I knew why.",
+  "text": "“It knocks again,” says Tazu. “I had put the salt down before I knew why.”"
+ },
+ {
+  "id": "250c4ff1",
+  "who": "oyuki",
+  "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
+  "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
+ },
+ {
   "id": "3d1d037f",
   "who": "suma",
   "says": "It is still hot.",
@@ -1078,6 +1160,104 @@
   "says": "A rope.",
   "text": "“A rope,” it says, and steps over it.",
   "how": "amused, bored"
+ },
+ {
+  "id": "885f35c9",
+  "who": "roof",
+  "says": "Good! Say that again!",
+  "text": "“Good! Say that again!”",
+  "how": "loud, delighted"
+ },
+ {
+  "id": "2fdeb90e",
+  "who": "roof",
+  "says": "Yes! No! Go on!",
+  "text": "“Yes! No! Go on!”",
+  "how": "loud, delighted"
+ },
+ {
+  "id": "18154a8e",
+  "who": "monk-old",
+  "says": "You are only making him happy. Let him talk to nobody.",
+  "text": "“You are only making him happy,” whispers somebody behind the paper. “Let him talk to nobody.”",
+  "how": "whispering"
+ },
+ {
+  "id": "21f3861e",
+  "who": "roof",
+  "says": "Mmpf. Mm.",
+  "text": "“Mmpf.”",
+  "how": "muffled, mouth shut"
+ },
+ {
+  "id": "cc2b99c7",
+  "who": "roof",
+  "says": "I like it better the other way.",
+  "text": "“I like it better the other way.”",
+  "how": "curious"
+ },
+ {
+  "id": "7bd8f4cc",
+  "who": "roof",
+  "says": "Nobody has contradicted me like this for three hundred years!",
+  "text": "“Nobody has contradicted me like this for three hundred years!”",
+  "how": "loud, delighted"
+ },
+ {
+  "id": "0a25ef81",
+  "who": "roof",
+  "says": "You did not mean that.",
+  "text": "“You did not mean that.”",
+  "how": "curious"
+ },
+ {
+  "id": "4924cd44",
+  "who": "roof",
+  "says": "And now?",
+  "text": "“And now?” he asks. He really wants to know.",
+  "how": "curious"
+ },
+ {
+  "id": "71f5c9d2",
+  "who": "roof",
+  "says": "That is a word. What do you mean by it?",
+  "text": "“That is a word. What do you mean by it?”",
+  "how": "curious"
+ },
+ {
+  "id": "b7e3bb0a",
+  "who": "roof",
+  "says": "Oh. You have left.",
+  "text": "“Oh,” he says up there. “You have left.”",
+  "how": "soft, disappointed"
+ },
+ {
+  "id": "0c30d17a",
+  "who": "roof",
+  "says": "Everybody leaves.",
+  "text": "“Everybody leaves,” he says.",
+  "how": "soft, disappointed"
+ },
+ {
+  "id": "e2570637",
+  "who": "roof",
+  "says": "Was it something I said?",
+  "text": "“Was it something I said?”",
+  "how": "soft, disappointed"
+ },
+ {
+  "id": "0845d44d",
+  "who": "roof",
+  "says": "Come up! One cannot see anything down here!",
+  "text": "“Come up! One cannot see anything down here!”",
+  "how": "loud, delighted"
+ },
+ {
+  "id": "52bd7e94",
+  "who": "roof",
+  "says": "There. Now say it again.",
+  "text": "“There. Now say it again.”",
+  "how": "curious"
  },
  {
   "id": "b7081a52",
@@ -1154,6 +1334,33 @@
   "says": "It is afraid. You are too.",
   "text": "“It is afraid. You are too.”",
   "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "1b5b93d3",
+  "who": "-",
+  "says": "You are right.",
+  "text": "“You are right,” you say. He opens his beak, and nothing comes."
+ },
+ {
+  "id": "8cdb0d99",
+  "who": "roof",
+  "says": "Say that again. Louder.",
+  "text": "“Say that again,” he asks. “Louder.”",
+  "how": "curious"
+ },
+ {
+  "id": "370cb188",
+  "who": "roof",
+  "says": "I do not know it either. Say something else.",
+  "text": "“I do not know it either,” he says at last, and gets up. “Say something else.”",
+  "how": "soft, disappointed"
+ },
+ {
+  "id": "aa0e346d",
+  "who": "roof",
+  "says": "That, was very well put.",
+  "text": "“That,” says somebody just behind you, “was very well put.”",
+  "how": "soft, close behind one"
  },
  {
   "id": "87c57b3d",
