@@ -36,8 +36,8 @@ internal static class Astray
         public float Length => Way.Length - 1;
     }
 
-    public static readonly Lead Snare = new("snare", Moods.Sad, Roadside.Coast, 310, new(-283, 0, -1), 5, 3.5f, 3.2f), Child = new("child", Moods.Sad, Roadside.Coast, 805, new(-120, 0, 510), 3.5f, -4, 4.5f), Paper = new("paper", Moods.Danger, Roadside.Pass, 895, new(-1128, 0, -268), 6, 5, 4), Grave = new("grave", Moods.Sad, 0, 130, new(-108, 0, -202), 1.9f, 4, 3.6f, true), Monkeys = new("monkeys", Moods.Funny, 8, 740, new(-1624, 0, -145), 3.6f, 3, 4.6f);
-    public static readonly Lead[] All = [Snare, Child, Paper, Grave, Monkeys];
+    public static readonly Lead Snare = new("snare", Moods.Sad, Roadside.Coast, 310, new(-283, 0, -1), 5, 3.5f, 3.2f), Child = new("child", Moods.Sad, Roadside.Coast, 805, new(-120, 0, 510), 3.5f, -4, 4.5f), Paper = new("paper", Moods.Danger, Roadside.Pass, 895, new(-1128, 0, -268), 6, 5, 4), Grave = new("grave", Moods.Sad, 0, 130, new(-108, 0, -202), 1.9f, 4, 3.6f, true), Monkeys = new("monkeys", Moods.Funny, 8, 740, new(-1624, 0, -145), 3.6f, 3, 4.6f), Sled = new("sled", Moods.Funny, Roadside.Pass, 660, new(-940.56f, 0, -550.13f), 1.4f, 3, 3.4f);
+    public static readonly Lead[] All = [Snare, Child, Paper, Grave, Monkeys, Sled];
 
     /// <summary>For stages and tests: it does not wait a quarter of an hour.</summary>
     [ThreadStatic] internal static bool Eager;
