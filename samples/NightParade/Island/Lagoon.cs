@@ -49,10 +49,11 @@ internal static class Lagoon
     private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(new(-120, Level, 356), new(52, .30f, 40), 6, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
 
     /// <summary>Draws the water. The ferry lies in it.</summary>
-    public static bool Pour(Canvas canvas, long tick, Coast.Ferry? ferry = null)
+    public static bool Pour(Canvas canvas, long tick, Coast.Ferry? ferry = null, Func<WaterLook, WaterLook>? under = null)
     {
         var eye = canvas.Eye; if (Edge(eye.X, eye.Z) > 60 && !canvas.Sees(new(-120, Level, 356), 60, 420)) return false;
         _drawn ??= new(Still.Value) { Sea = Dark, Rivers = Dark, Distance = 420, Spray = false };
+        var look = eye.Y < Level + .02f && Edge(eye.X, eye.Z) < 0 && under != null ? under(Dark) : Dark; if (_drawn.Sea != look) _drawn.Sea = _drawn.Rivers = look;
         if (_tick < 0 || tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) { ferry?.Wakes(Still.Value.Ripples!); Still.Value.Step(); }
         if (Edge(eye.X, eye.Z) < 45 && canvas.Scene.LiveReflections.Count == 0) canvas.Scene.LiveReflections.Add(Mirror);
         Waters.Boats(canvas.Scene, _drawn, canvas.Blend, ferry == null ? null : water => ferry.Pour(canvas, water)); return true;
