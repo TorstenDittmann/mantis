@@ -27,7 +27,7 @@ internal sealed class Evening : Hunt
     // ---------------------------------------------------------------- the places
 
     private const float Angle = .06f; private static Vector2 Edge => BathYard.Edge_(Angle); private static Vector2 Into => Vector2.Normalize(BathYard.Pool - Edge);
-    private static Vector3 Middle => BathYard.On(BathYard.Pool.X, BathYard.Pool.Y);
+    internal static Vector3 Middle => BathYard.On(BathYard.Pool.X, BathYard.Pool.Y);
     /// <summary>Where one sits in the water, and the flat stone at the edge on which the blade lies meanwhile.</summary>
     private static Vector3 Seat => BathYard.On(Edge.X + Into.X * .80f, Edge.Y + Into.Y * .80f);
     private static Vector3 Beside => BathYard.Stand(Edge.X - Into.X * .95f, Edge.Y - Into.Y * .95f);

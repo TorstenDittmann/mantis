@@ -26,7 +26,7 @@ internal sealed class Seat : Hunt
     // ---------------------------------------------------------------- the places
 
     private const float F = Isa.Floor; private static Vector3 H(float x, float y, float z) => Isa.Home.On(x, y, z);
-    private static Vector3 Hearth => H(.9f, F, -.1f); private static Vector3 Spare => H(.88f, F + .05f, 1.02f);
+    internal static Vector3 Hearth => H(.9f, F, -.1f); private static Vector3 Spare => H(.88f, F + .05f, 1.02f);
     /// <summary>In the draught beside the door, and the door itself. The third is the ground before the steps.</summary>
     private static Vector3 Draught => H(2.2f, F, 1.72f); private static Vector3 Sill => H(.9f, F, 2.35f); private static Vector3 Eaves => H(.9f, F, 3.35f); private static Vector3 Foot => Ground.On(H(.9f, 0, 5.4f));
     private static Vector3 Taken(ProjectGame w) => w.Fact("coast.seat") == "sat" ? Spare : Draught;

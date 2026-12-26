@@ -1007,6 +1007,24 @@ if (args is ["parade", "quiet"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "echo"])
+{
+    // Everybody in Momiji tells once what has reached their door, after every end, and then talks about something else. And the two evenings begin for somebody who has walked with nobody.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    const string Before = "hunt.ape=settled+ape.name=Hihi+hunt.wake=none+hunt.home=none+hunt.mill=settled+mill.paid=1+otama=told+hunt.otama=none+hunt.night=none";
+    foreach (var (who, fact, end, text) in MantisProject.Tale.Echo.Everything)
+    {
+        var w = At($"at:-420,-235,90:{Before}+{fact}={end}@11"); var soul = w.Souls.First(s => s.Id == who); string first = soul.Says(w), then = soul.Says(w);
+        Ask($"{who} after {fact}={end}: {first}", first == text && then != text);
+    }
+    Ask("nobody tells it before", MantisProject.Tale.Echo.Everything.All(e => { var w = At($"at:-420,-235,90:{Before}@11"); return w.Souls.First(s => s.Id == e.Who).Says(w) != e.Text; }));
+    foreach (var (hunt, p) in new[] { ("bath", MantisProject.Tale.Evening.Middle), ("seat", MantisProject.Tale.Seat.Hearth) })
+    {
+        var w = At(FormattableString.Invariant($"at:{p.X:0.0},{p.Z:0.0},0:{Before}@19")); Ask($"{hunt} begins without the old travellers", w.Running?.Id == hunt);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "met"])
 {
     // Who is dead is missing in every row, who froze goes along as a cape, and at the end those come out of the wood with whom one has settled, and lie down when nobody stands there any more.
