@@ -1,13 +1,34 @@
 // dotnet run website/clips.cs -- [CLIP...]     With no names it records every clip.
 //   --frames N     record only the first N frames of each shot, to check a shot or time a computer
+//   --compact      make small, silent previews of all existing recordings, including Touchdown. Only needs ffmpeg.
 // Records the clips of the website into static/previews. It needs ffmpeg on PATH, a graphics card and the CLI, built with
 // dotnet build src/Mantis.Cli -c Release. Oathbreaker also needs its assets prepared: dotnet run samples/Oathbreaker/Art/recipes.cs
 // and then mantis prepare --project samples/Oathbreaker.
 #:property PublishAot=false
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 
 Directory.SetCurrentDirectory(Path.Combine(Path.GetDirectoryName(Here())!, ".."));
+if (args is ["--compact"])
+{
+    var folder = Directory.CreateDirectory("website/static/public/previews");
+    foreach (var source in Directory.GetFiles("website/static/previews", "*.mp4").Order())
+    {
+        using var file = File.OpenRead(source);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(file))[..8];
+        var name = Path.GetFileNameWithoutExtension(source);
+        var target = Path.Combine(folder.FullName, $"{name}.{hash}.mp4");
+        if (File.Exists(target)) continue;
+        // Keep the full cut. Limit decode work on small screens and leave the 1080p original for the large reel.
+        var temp = target + ".part.mp4";
+        Run("ffmpeg", ["-loglevel", "error", "-y", "-threads", "2", "-i", source, "-an", "-filter_threads", "2", "-vf", "fps=30,scale=768:-2:flags=bicubic,format=yuv420p",
+            "-c:v", "libx264", "-threads", "3", "-preset", "veryfast", "-crf", "20", "-maxrate", "2M", "-bufsize", "4M", "-movflags", "+faststart", temp]);
+        File.Move(temp, target);
+        Console.WriteLine($"{name}  {file.Length / 1e6:F1} MB to {new FileInfo(target).Length / 1e6:F1} MB");
+    }
+    return;
+}
 const int width = 1920, height = 1080;
 
 Clip[] clips =

@@ -42,6 +42,12 @@
     static diff(a, b) { for (let t = 0; t < a.length; t++) for (const o in a[t].state) for (const f in a[t].state[o]) if (a[t].state[o][f] !== b[t].state[o][f]) return { tick: t, object: o, field: f, before: a[t].state[o][f], after: b[t].state[o][f] }; return null; }
   }
   Harbor.REPLAY = REPLAY;
+  // Fixed positions let the surface shimmer without generating the same random field every frame.
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const waves = [[], []];
+  for (let i = 0; i < 170; i++)
+    waves[i % 6 ? 0 : 1].push({ x: random() * 21 - 10.5, z: random() * 16 - 8, length: .1 + random() * .6, phase: i });
   // Each piece is a box, as in the engine's version.
   const hex = (c, k) => `rgb(${Math.min(255, (c >> 16) * k) | 0},${Math.min(255, (c >> 8 & 255) * k) | 0},${Math.min(255, (c & 255) * k) | 0})`;
   function draw(cv, snap, o = {}) {
@@ -60,7 +66,25 @@
       face(0, 1, [pt(-1, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(-1, 1, 1)], .82); face(0, -1, [pt(-1, -1, -1), pt(1, -1, -1), pt(1, 1, -1), pt(-1, 1, -1)], .7);
       poly([pt(-1, 1, -1), pt(1, 1, -1), pt(1, 1, 1), pt(-1, 1, 1)], hex(col, 1));
     };
-    if (o.sea !== null) { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, o.sea?.[0] || '#1277ab'); g.addColorStop(1, o.sea?.[1] || '#113f92'); c.fillStyle = g; c.fillRect(0, 0, w, h); let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 170; i++) { const x = rnd() * 21 - 10.5, z = rnd() * 16 - 8, l = .1 + rnd() * .6, a = P(x + Math.sin(t * .6 + i) * .06, -.17, z), b = P(x + l, -.17, z); c.strokeStyle = i % 6 ? 'rgba(40,150,200,.75)' : '#55c7e9'; c.lineWidth = Math.max(1, k * .035); c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); } } else c.clearRect(0, 0, w, h);
+    if (o.sea !== null) {
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, o.sea?.[0] || '#167fab');
+      g.addColorStop(1, o.sea?.[1] || '#0a376e');
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      c.lineWidth = Math.max(1, k * .035);
+      waves.forEach((group, i) => {
+        c.strokeStyle = i ? '#61ceea' : 'rgba(40,150,200,.6)';
+        c.beginPath();
+        for (const wave of group) {
+          const shimmer = Math.sin(t * .9 + wave.phase) * .08;
+          c.moveTo(...P(wave.x + shimmer, -.17, wave.z));
+          c.lineTo(...P(wave.x + wave.length, -.17, wave.z));
+        }
+        c.stroke();
+      });
+      poly([P(-3.6, -.4, -2.6), P(3.6, -.4, -2.6), P(3.6, -.4, 2.6), P(-3.6, -.4, 2.6)], '#062f6066');
+    } else c.clearRect(0, 0, w, h);
     box(0, -.11, 0, 7.24, .16, 5.24, 0x85e3df);
     for (let x = -3; x <= 3; x++) for (let z = -2; z <= 2; z++) { const a = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(p => P(x + p[0], 0, z + p[1])); poly(a, (x + z) % 2 ? '#26bfcb' : '#23c9c4'); }
     const things = [];
@@ -72,7 +96,18 @@
     (o.ducks || DUCKS).forEach(([X, Y], i) => { if (snap.saved[i]) return; const x = X - 3, z = Y - 2, y = .13 + .03 * Math.sin(t * 3 + i); things.push([depth(x, z), () => {
       c.save(); c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, k * .03); c.setLineDash([k * .09, k * .07]); c.beginPath(); for (let a = 0; a <= 6.4; a += .2) { const p = P(x + Math.cos(a) * .42, .01, z + Math.sin(a) * .42); a ? c.lineTo(...p) : c.moveTo(...p); } c.stroke(); c.restore();
       box(x, y, z, .48, .22, .34, 0xffcf31); box(x - .24, y + .12, z, .12, .14, .2, 0xf2b81f); box(x + .12, y + .26, z, .28, .28, .28, 0xffdc4a); box(x + .31, y + .24, z, .14, .08, .16, 0xff8a2b); box(x + .19, y + .31, z + .14, .06, .07, .02, 0x132747); }]); });
-    const f = o.blend ?? 1, bx = snap.last[0] + (snap.boat[0] - snap.last[0]) * f - 3, bz = snap.last[1] + (snap.boat[1] - snap.last[1]) * f - 2;
+    const last = o.previous?.boat || snap.last, f = o.blend ?? 1, bx = last[0] + (snap.boat[0] - last[0]) * f - 3, bz = last[1] + (snap.boat[1] - last[1]) * f - 2;
+    if (f < 1 && (last[0] !== snap.boat[0] || last[1] !== snap.boat[1])) {
+      const dx = snap.boat[0] - last[0], dz = snap.boat[1] - last[1];
+      c.beginPath();
+      for (const side of [-1, 1]) {
+        c.moveTo(...P(bx + side * dz * .28, .01, bz - side * dx * .28));
+        c.lineTo(...P(bx - dx * .72 + side * dz * .46, .01, bz - dz * .72 - side * dx * .46));
+      }
+      c.strokeStyle = `rgba(239,255,250,${Math.sin(f * Math.PI)})`;
+      c.lineWidth = k * .05;
+      c.stroke();
+    }
     things.push([depth(bx, bz) + .05, () => { const y = .18 + .033 * Math.sin(t * 4), x = bx, z = bz; box(x, .03, z, .89, .035, .68, 0x118496); box(x, y, z, .83, .24, .55, 0xff4e3d); box(x, y + .14, z, .79, .06, .58, 0xfff9dd); box(x, y + .34, z, .42, .3, .38, 0xfff9dd); box(x, y + .36, z, .43, .12, .39, 0x132747); box(x, y + .47, z, .5, .07, .44, 0xff4e3d); box(x + .24, y + .58, z, .12, .35, .16, 0x132747); box(x - .06, y + .51, z, .08, .015, .27, 0xfff9dd); box(x - .06, y + .51, z, .27, .015, .08, 0xfff9dd); for (let i = 0; i < 3; i++) { const a = (i / 3 + t * .67) % 1, s = .12 * (1 - a); box(x + .24 + a * .3, y + .87 + a * .43, z, s, s, s, 0xfff9dd); } }]);
     things.sort((a, b) => a[0] - b[0]).forEach(x => x[1]());
   }

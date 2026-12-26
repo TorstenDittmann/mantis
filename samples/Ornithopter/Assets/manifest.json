@@ -1,4 +1,5 @@
 {
+  "environments": { "studio": "studio.mibl" },
   "scenes": {
     "automaton": "automaton.glb",
     "dial": "dial.glb",

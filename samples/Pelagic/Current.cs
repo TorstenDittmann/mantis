@@ -10,9 +10,34 @@ internal sealed partial class Reef
     // Light curtains have a soft transverse profile and fade into the sea bed.
     private static readonly Mesh Shaft = Grid(14, 8, (u, v) => new((u * 2 - 1) * (1 - v * .45f), v, 0),
         p => new(1, 1, 1, Sqrt(p.Y) * Min(1,(1-p.Y)*4) * Pow(Max(0, 1 - Abs(p.X) / (1 - p.Y * .45f)), 1.6f)));
-    private static readonly Mesh Dust = Grid(6, 6, (u, v) => new(2 * u - 1, v * 2 - 1, 0),
+    private static readonly Mesh Dust = Grid(4, 4, (u, v) => new(2 * u - 1, v * 2 - 1, 0),
         p => new(1, 1, 1, Pow(Max(0, 1 - p.Length()), 1.7f)));
     private readonly List<Instance> _moving = new(640);
+    private readonly Swarm _shoal = new(), _shafts = new(), _plankton = new();
+
+    // A school can gain or lose a few members at the edge of the frame. Share the
+    // large buffer across those views and keep a small tail of exactly the right size.
+    private sealed class Swarm
+    {
+        private const int Block = 32;
+        private readonly DynamicInstances?[] _tails = new DynamicInstances[Block];
+        private DynamicInstances? _body;
+
+        public void Draw(Scene scene, Mesh mesh, List<Instance> visible)
+        {
+            int tail = visible.Count % Block, count = visible.Count - tail;
+            if (count > 0)
+            {
+                if (_body?.Count != count) _body = new(count);
+                for (int i = 0; i < count; i++) _body[i] = visible[i];
+                scene.Batches.Add(_body.Bind(mesh));
+            }
+            if (tail == 0) return;
+            var last = _tails[tail] ??= new(tail);
+            for (int i = 0; i < tail; i++) last[i] = visible[count + i];
+            scene.Batches.Add(last.Bind(mesh));
+        }
+    }
 
     private void Shoals(Scene scene, Shot shot)
     {
@@ -33,7 +58,9 @@ internal sealed partial class Reef
                 float w = .38f + .93f * Sin(offset * PI);
                 float r = radius + w * Sin(t);
                 var p = new Vector3(r * Cos(a), level + w * Cos(t) + .24f * Sin(i * 1.17f), r * Sin(a));
-                if (!Geometry.Visible(p - Vector3.One, p + Vector3.One, scene.ViewProjection)) continue;
+                // The longest fin reaches one model unit at a maximum scale of .476.
+                var margin = new Vector3(.5f);
+                if (!Geometry.Visible(p - margin, p + margin, scene.ViewProjection)) continue;
                 float dist = Vector3.Distance(shot.Eye, p);
                 float size = (.205f + .271f * (i * .219f % 1)) * Math.Clamp((dist - 2) / 2, 0, 1);
                 float beat = Sin(shot.Angle * 45 + 3 * i);
@@ -45,14 +72,17 @@ internal sealed partial class Reef
                 if (size > 0) _moving.Add(new(model, color));
             }
         }
-        if (_moving.Count > 0) scene.Add(_fish, _moving.ToArray());
+        _shoal.Draw(scene, _fish, _moving);
     }
 
-    private void Water(Scene scene, Shot shot)
+    private void Water(Scene scene, Shot shot, CameraPose camera, float aspect)
     {
-        var forward = Vector3.Normalize(shot.Center - shot.Eye);
+        var forward = Vector3.Normalize(camera.Target - shot.Eye);
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         var up = Vector3.Cross(right, forward);
+        (float s, float c) = SinCos(camera.Roll);
+        (right, up) = (c * right - s * up, c * up + s * right);
+        float height = Tan(camera.FieldOfView / 2), width = height * aspect;
         float time = shot.Angle;
         _moving.Clear();
         // The planes are ordered far to near along -Z. Opaque silhouettes interrupt the shafts.
@@ -65,10 +95,14 @@ internal sealed partial class Reef
             float d = Vector3.Dot(shot.Eye - new Vector3(x - 4.5f, 5, z), -forward);
             if (d < 2) continue;
             Vector3 ray = new(-16 + .47f * Sin(time * 2 + i), 22, -3);
-            var m = Basis(right * w, ray, Vector3.UnitZ, new(x, -.4f, z));
+            var basePoint = new Vector3(x, -.4f, z);
+            var middle = basePoint + ray * .5f;
+            var extent = Vector3.Abs(ray) * .5f + Vector3.Abs(right) * w;
+            if (!Geometry.Visible(middle - extent, middle + extent, scene.ViewProjection)) continue;
+            var m = Basis(right * w, ray, Vector3.UnitZ, basePoint);
             _moving.Add(new(m, Color(i % 2 == 0 ? 0x78fff4 : 0x47dbf3, light * Min(1, (d - 2) / 4))));
         }
-        if (_moving.Count > 0) scene.Add(Shaft, _moving.ToArray());
+        _shafts.Draw(scene, Shaft, _moving);
         _moving.Clear();
         // Plankton drift with the current in a periodic world-space volume.
         for (int i = 1; i < 3400; i++)
@@ -79,13 +113,15 @@ internal sealed partial class Reef
             var p = new Vector3(x, y, z);
             var delta = p - shot.Eye;
             float d = Vector3.Dot(forward, delta);
-            if (d < .75f || d > 19 || Abs(Vector3.Dot(right, delta)) > d || Abs(Vector3.Dot(up, delta)) > d * .61f) continue;
+            if (d < .75f || d > 19 || Abs(Vector3.Dot(right, delta)) > d * width + .09f ||
+                Abs(Vector3.Dot(up, delta)) > d * height + .09f) continue;
             float flicker = .64f + .35f * Sin(i * .741f + time * 8);
             float r = (i % 17 == 0 ? .088f : .032f) * flicker;
             float alpha = Math.Clamp((d - .75f) / 1.5f, 0, 1) * Min(1, (19 - d) / 7) * flicker;
+            alpha *= Min(1, Min(y, 13 - y));
             _moving.Add(new(Basis(right * r, up * r, forward, p), Color(0x94faff, alpha)));
         }
-        if (_moving.Count > 0) scene.Add(Dust, _moving.ToArray());
+        _plankton.Draw(scene, Dust, _moving);
     }
 
     private static Matrix4x4 Basis(Vector3 x, Vector3 y, Vector3 z, Vector3 position) => new(

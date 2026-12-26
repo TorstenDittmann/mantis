@@ -51,7 +51,7 @@ void Replace(string search,string value)
     if(!text.Contains(search)) throw new InvalidDataException("Updated web host. Missing "+search);
     text=text.Replace(search,value);
 }
-Replace("await counted(dotnet).create()", "await boot(dotnet,fail).create()");
+Replace("await counted(dotnet)", "await boot(dotnet,fail)");
 Replace("parent.postMessage('film-ready', location.origin);","parent.postMessage('film-ready', location.origin);\n    requestAnimationFrame(() => void sharpen(game));");
 Replace("else if (film) await cinematic(game, anchor, paused, yaw, stats);","else if (film) { await cinematic(game, anchor, paused, yaw, stats); void sharpen(game); }");
 Replace("Math.min(12, last)", "Math.min(3, last)");

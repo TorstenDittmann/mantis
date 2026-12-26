@@ -298,9 +298,12 @@ internal sealed partial class Stage
 
     private const int Drops = 5600;
     private readonly (Vector3 Position, float Size)[] streaks = new (Vector3,float)[Drops];
-    private readonly Rig downpour;
+    private readonly Mesh downpour;
+    // Reuse one draw buffer per size so even the widest shot has a single rain draw.
+    private readonly Instance[] visibleRain = new Instance[Drops];
+    private readonly DynamicInstances?[] rainBuffers = new DynamicInstances?[BitOperations.Log2(Drops) + 2];
 
-    private Rig Rain(Assets assets)
+    private Mesh Rain(Assets assets)
     {
         var rng = new Random(84728);
         for(int j=0;j<Drops;j++)
@@ -308,62 +311,102 @@ internal sealed partial class Stage
         var strip=new Model();
         strip.Panel(Gas,Vector3.One,Vector3.Zero,X,Y);
         var rain=assets.Surface("rainfall").CreateMaterial(new(Vector4.One,0,1));
-        return new("rain",strip.Build([],(_,m)=>new Mesh(m.Vertices,m.Indices)
+        return strip.Build([],(_,m)=>new Mesh(m.Vertices,m.Indices)
         {
             Shading=rain, Maps=new SurfaceMaps(Alpha:AlphaMode.Blend){DoubleSided=true},
             Uv1=m.Vertices.Select(v=>v.UV).ToArray()
-        }),Drops);
+        }).Single();
     }
 
     // Wrap the storm in road coordinates, fading before the edge of the volume.
     // The simulated fall and the shutter both slow down around the jump.
-    private void Rainfall(Ride p,Camera cam,Vector3 forward,float lightning)
+    private void DrawRain(float time, float speed, Vector3 view, Vector3 forward, float lightning, Ride? film = null)
     {
         static float Wrap(float d) => d-32*Floor((d+16)/32);
-        float t=p.Seconds;
-        var eye=cam.Eye+origin*X;
+        var eye=view+origin*X;
         var center=eye+forward*6.6f;
         var wind=V(-1.83f,-14,2.47f);
-        float speed=cam.Cut is 16 or 17 ? -16 : cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 20 or 23 ? 0 : RoadSpeed(p.T);
-        float shutter=.016f*(1-.79f*(S(55.9f,57,p.T)-S(65.5f,66.5f,p.T)));
+        float t=film?.T ?? 0;
+        float shutter=film.HasValue ? .016f*(1-.79f*Pulse(55.9f,57,65.5f,66.5f,t)) : .013f;
         var fall=wind-X*speed;
         var across=Unit(Vector3.Cross(forward,fall));
         var n=Unit(Vector3.Cross(across,fall));
+        // Solve the articulated head once per frame, before sampling the pressure front.
+        bool roar=t is >=Roar and <Roar+1.96f, implosion=t is >=Infall and <WaveTime+1.5f;
+        var source=roar ? SkullCenter(film.GetValueOrDefault())-3*X-1.5f*Y : Centre(t);
+        float age=t-WaveTime, pull=Pulse(Infall,WaveTime-.14f,WaveTime,WaveTime+.48f,t);
+        float burst=S(0,.16f,age);
+        // Allow the tips of streaks to enter the shot before their centres, including
+        // the impulse at the wave. Projection columns include the race camera's roll.
+        var vp=scene.ViewProjection;
+        float radius=.08f+.68f*shutter*(fall.Length()+(roar || implosion ? 22 : 0));
+        float marginX=radius*(1+V(vp.M11,vp.M21,vp.M31).Length());
+        float marginY=radius*(1+V(vp.M12,vp.M22,vp.M32).Length());
+        int count=0;
         for(int j=0;j<Drops;j++)
         {
             var (a,h)=streaks[j];
-            var q=a+wind*(t*(.93f+.14f*h))-center;
+            var q=a+wind*(time*(.93f+.14f*h))-center;
             q=V(Wrap(q.X),Wrap(q.Y),Wrap(q.Z));
             var point=q+center;
-            if(p.T is >=Roar and <Roar+1.96f)
+            float impulse=0;
+            Vector3 radial=default;
+            if(roar || implosion)
             {
-                var delta=point-(SkullCenter(p)-3*X-1.5f*Y);
-                float r=delta.Length(), age=p.T-Roar;
-                var radial=delta/Max(.01f,r);
-                float wave=1-S(0,4.87f,Abs(r-31*age));
-                point+=wave*radial*1.38f;
+                var delta=point-source;
+                float r=delta.Length();
+                radial=delta/Max(.01f,r);
+                if(roar)
+                {
+                    impulse=1-S(0,4.87f,Abs(r-31*(t-Roar)));
+                    point+=impulse*radial*1.38f;
+                }
+                else
+                {
+                    float drag=pull*(1-S(14,34,r));
+                    float shock=(1-S(0,5,Abs(r-44*age)))*burst;
+                    point+=delta*(-.96f*drag+shock*4.5f/Max(1,r));
+                    impulse=shock-drag;
+                }
             }
-            if(p.T is >=Infall and <WaveTime+1.5f)
-            {
-                var radial=point-Centre(p.T);
-                float r=radial.Length(), age=p.T-WaveTime;
-                float pull=Pulse(Infall,WaveTime-.14f,WaveTime,WaveTime+.48f,p.T);
-                float shock=(1-S(0,5,Abs(r-44*age)))*S(0,.16f,age);
-                point+=radial*(-.96f*pull*(1-S(14,34,r))+shock*4.5f/Max(1,r));
-            }
-            float depth=Vector3.Dot(point-eye,forward);
-            float fade=S(1.12f,4.4f,depth)*(1-S(12,16,Max(Abs(q.X),Max(Abs(q.Y),Abs(q.Z)))));
+            var b=point-origin*X;
+            var clip=Vector4.Transform(new Vector4(b,1),vp);
+            float depth=clip.W;
+            if(Abs(clip.X)>depth+marginX || Abs(clip.Y)>depth+marginY) continue;
+            float fade=film.HasValue ? S(1.12f,4.4f,depth) : S(1.4f,5,depth);
+            fade*=1-S(12,16,Max(Abs(q.X),Max(Abs(q.Y),Abs(q.Z))));
             fade*=Max(S(-.1f,.38f,point.Y),S(10,13,Abs(point.Z)))*(.35f+.65f*h);
+            if(fade<=0) continue;
             float lamp=1-S(0,8,Abs(point.X-5-20*Round((point.X-5)/20)));
             float hot=lamp*(1-S(0,9,Abs(point.Y-7)));
             var color=V(.71f,1.16f,1.68f)*(.89f+hot*2.15f+1.16f*h+lightning);
-            var u=across*((.009f+.00161f*Max(0,depth))*(.72f+.52f*h));
-            var v=fall*(shutter*(.57f+.79f*h));
-            var b=point-origin*X;
-            var matrix=new Matrix4x4(u.X,u.Y,u.Z,0,v.X,v.Y,v.Z,0,n.X,n.Y,n.Z,0,b.X,b.Y,b.Z,1);
-            downpour.Put(matrix,new Vector4(color,fade*(.367f+.205f*hot)),j);
+            // Drops catch the throat's amber light or the charge's blue spill. Their
+            // trails turn into the pull, then fan out with the returning wave.
+            var velocity=fall;
+            var u=across;
+            var normal=n;
+            if(impulse!=0)
+            {
+                color+=Abs(impulse)*(roar ? V(3.4f,1.31f,.25f) : V(.21f,1.81f,3.6f));
+                velocity+=radial*(22*impulse);
+                var width=Vector3.Cross(forward,velocity);
+                if(width.LengthSquared()<.0001f) continue;
+                u=Unit(width);
+                normal=Unit(Vector3.Cross(u,velocity));
+            }
+            u*=(.009f+.00161f*depth)*(.72f+.52f*h);
+            var v=velocity*(shutter*(.57f+.79f*h));
+            var matrix=new Matrix4x4(u.X,u.Y,u.Z,0,v.X,v.Y,v.Z,0,normal.X,normal.Y,normal.Z,0,b.X,b.Y,b.Z,1);
+            float alpha=film.HasValue ? .367f+.205f*hot : .3f+.2f*hot;
+            visibleRain[count++]=new(matrix,new Vector4(color,fade*alpha));
         }
-        downpour.Draw(scene,RenderPass.Transparent);
+        if(count==0) return;
+        int size=(int)BitOperations.RoundUpToPowerOf2((uint)count);
+        var batch=rainBuffers[BitOperations.Log2((uint)size)] ??= new(Math.Min(size,Drops));
+        for(int j=0;j<count;j++) batch[j]=visibleRain[j];
+        var hidden=new Instance(CreateTranslation(view-forward),Vector4.Zero);
+        for(int j=count;j<batch.Count;j++) batch[j]=hidden;
+        scene.Batches.Add(batch.Bind(downpour,RenderPass.Transparent) with { Id="rain" });
     }
 
     private static ParticleEmitter Spray(int seed, float start, float duration) =>
@@ -536,7 +579,8 @@ internal sealed partial class Stage
         skyline.Draw(scene);
         scene.Batches.Add(dome.Bind(clouds, RenderPass.Color));
         vapor.Draw(scene,RenderPass.Transparent);
-        Rainfall(p,cam,forward,lightning);
+        float rainSpeed=cam.Cut is 16 or 17 ? -16 : cam.Cut is 5 or 6 or 8 or 13 or 14 or 15 or 20 or 23 ? 0 : RoadSpeed(t);
+        DrawRain(p.Seconds,rainSpeed,cam.Eye,forward,lightning,p);
         float wide = cam.Cut == 23 ? 1 : Pulse(60.2f,61.01f,63.24f,63.95f,t);
         lights[0] = LocalLight.Point(p.World(V(-.34f, .615f, 0)), V(1.76f, .044f, .017f)*(1+22*wide), 1.7f+2*wide);
         lights[1] = LocalLight.Spot(p.World(V(1.61f, .467f, 0)), V(41, 79, 107)*(1+12*wide), 26, Unit(V(1, -.14f + p.Pitch, 0)), .114f, .41f);
