@@ -3,7 +3,7 @@
 //   A cat has x 2 for three colors, 3 for bars and 4 for black, and a fox 5: then x of the color goes from white to the coat, and y is black.
 //   A wolf has 6, a serow 7 and the Nozuchi and a boar 8, and a young boar 9. They wear the coats of a dog and of a deer in other colors.
 vec3 coat(vec3 m, float along, float dice, float deer, float wild) {
-    vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
+    vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.335, .128, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
     if (wild > 8.5) { ivory = vec3(.46, .345, .200); red = vec3(.125, .066, .028); tip = vec3(.040, .024, .014); } else if (wild > 7.5) { ivory = vec3(.235, .185, .120); red = vec3(.092, .065, .039); tip = vec3(.024, .019, .014); } else if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
@@ -20,9 +20,23 @@ void surface(inout Surface s, SurfaceInput i) {
     float dice = fract(tone * 23.7);
 #else
     float along = clamp(i.uv.y, 0., 1.), dice = i.color.z, tone = .80 + .35 * fract(dice * 5.1);
+#ifdef MATERIAL_LOCK
+    // Many hairs in one lock: the map varies them, and the lock itself only a little.
+    float one = i.color.r > .002 ? s.baseColor.r / i.color.r : i.color.b > .002 ? s.baseColor.b / i.color.b : .8; tone = mix(.66, 1.08, one) * (.93 + .14 * fract(dice * 5.1)); dice = fract(dice + one * 7.3);
+#endif
 #endif
     float shade = mix(.62, 1., smoothstep(0., .7, along));
-    vec3 c = coat(vec3(i.color.xy, i.color.z), along, dice, i.instance.x, wild) * tone * shade;
+    float tips = i.color.y;
+#ifdef MATERIAL_LOCK
+    tips *= .35; shade = mix(.66, .84, smoothstep(0., .7, along)); // A lock lies in the light, over the wool that does not.
+#elif defined(MATERIAL_SHELL)
+    shade *= 1.12;
+#endif
+    vec3 c = coat(vec3(i.color.x, tips, i.color.z), along, dice, i.instance.x, wild) * tone * shade;
+#ifdef MATERIAL_LOCK
+    c *= mix(vec3(1.), vec3(.84, .88, .98), clamp(i.color.x, 0., 1.));
+    if (wild > 5.5 && wild < 6.5) c *= .76; // A wolf has no white face.
+#endif
     if (feline) {
         shade = mix(.82, 1., smoothstep(0., .7, along));
         vec3 warm = cat > 2.5 ? mix(vec3(.30, .205, .120), vec3(.195, .122, .066), along) : mix(vec3(.50, .255, .105), vec3(.46, .165, .040), along), pale = vec3(.57, .54, .49);
@@ -37,7 +51,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // On a shell the third number says how dry and clean the hair is.
     c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
 #endif
-#ifndef MATERIAL_SHELL
+#if !defined(MATERIAL_SHELL) && !defined(MATERIAL_LOCK)
     // Single hairs stand in the light above the coat. As bright as the coat they would glitter there like salt.
     c *= cat > 4.5 ? mix(.92, .55, i.color.x) : mix(.52, .66, i.instance.x);
 #endif

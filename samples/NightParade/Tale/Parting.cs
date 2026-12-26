@@ -326,7 +326,7 @@ internal sealed class Parting : Hunt
         }
         if (Soft(w, n) && Far(g.Body.Feet, w.Hunter.Feet) < 5 && Dot(g.Body.Ahead, Unit(Flat(w.Hunter.Feet - g.Body.Feet))) < 0) yield return new("roads.softly", g.Body.Feet + new Vector3(0, 1.45f, 0), "Say his name, very softly", x => Softly(x, n)) { Reach = 5 };
         if (w.Running is Parting && w.Fact("hunt.roads") == "forty" && w.Fact("forty.off") == "" && !n.Ask) yield return new("forty.hat", Pass.Forty.Hat, "Wipe the snow from his hat", x => { x.Facts["forty.off"] = "1"; x.Cue("cloth", Pass.Forty.Hat, .8f); }) { Reach = 2.4f };
-        else if (w.Running is Parting && w.Fact("roads.first") == "" && t.Goes && w.Dog.Lent == null && n.Men.All(m => !m.Gone)) foreach (var m in n.Men) if (m.S < 60) yield return new("roads.dog." + m.Id, m.Body.Feet + new Vector3(0, 1.25f, 0), "Send the dog with him", x => Lend(x, m)) { Reach = 3 };
+        else if (w.Running is Parting && w.Fact("roads.first") == "" && t.Goes && w.Dog.Lent == null && n.Men.All(m => !m.Gone)) foreach (var m in n.Men) if (m.S < 60) yield return new("roads.dog." + m.Id, m.Body.Feet + new Vector3(0, 1.25f, 0), "Send the dog with him", x => Lend(x, m)) { Reach = w.Offer?.Id == "roads.dog." + m.Id ? 5 : 3 };
     }
 
     /// <summary>The dog goes with somebody else. A whistle calls it back as long as it hears one.</summary>

@@ -13,7 +13,8 @@ internal static class DogShape
     {
         if (!canvas.Sees(dog.Feet, 1, 160)) return;
         // In the crown of the cedar the moon shines straight on it. Its coat is a little damp from the mist, or it would be white like a toy.
-        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = dog.Mood == Dogs.Taken ? .15f : 0; sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        var sight = Sights.GetValue(dog.Motion, m => new(m)); sight.Wet = MathF.Max(dog.Mood == Dogs.Taken ? .15f : 0, dog.Soaked * .8f); sight.Draw(canvas.Scene, canvas.Eye, canvas.Blend);
+        Spray(canvas, dog);
         if (dog.Shows < .01f) return;
         // What it says matters now, so the moon finds it: a rim on its back from behind, and a little of the mist's light on the side one sees. In the litter it is the bearers' lantern that shines through to its face.
         var at = canvas.Between(dog.Before, dog.Feet); var you = canvas.Eye - at; you.Y = 0; you = you.LengthSquared() < .01f ? Vector3.UnitZ : Vector3.Normalize(you); var side = new Vector3(-you.Z, 0, you.X); bool bars = dog.Mood == Dogs.Bars;
@@ -32,10 +33,26 @@ internal static class DogShape
         Chip.Many(canvas, [.. chips], "treed");
     }
 
+    private static readonly Homes.House Drop = new("dog-drop", (m, _, _) => m.Tube(Homes.Looks.Clean, [new(0, 0, -.016f), new(0, 0, 0), new(0, 0, .012f)], t => .0036f * MathF.Sin(MathF.PI * MathF.Min(.98f, t + .06f)), null, 5, null, 0, true), .03f) { Layers = 1 | DogSight.Own };
+    /// <summary>What was in the coat flies off it to all sides, first from the head and last from the tail.</summary>
+    private static void Spray(Canvas canvas, Dog dog)
+    {
+        float t = dog.Shakes; if (t < .2f || dog.Soaked < .05f || Vector3.DistanceSquared(dog.Feet, canvas.Eye) > 400) return; t += canvas.Blend / 60;
+        var on = dog.Ahead; var out_ = new Vector3(-on.Z, 0, on.X); var all = new List<Instance>(120);
+        for (int i = 0; i < 120; i++)
+        {
+            float A(int n) => Homes.Maker.Dice(i * 17, (uint)n); float along = A(1), age = t - .25f - (1 - along) * .25f - A(2) * .75f; if (age is < 0 or > .55f) continue;
+            float round = (A(3) - .5f) * 2.6f; var way = out_ * MathF.Sin(round) + Vector3.UnitY * MathF.Cos(round) + on * (A(4) - .5f) * .5f; var from = dog.Feet + on * (along * .85f - .35f) + new Vector3(0, .42f + .14f * along, 0) + way * .10f; var go = way * (1.6f + 1.5f * A(5));
+            var at = from + go * age - new Vector3(0, 4.9f * age * age, 0); if (at.Y < dog.Feet.Y) continue; var fly = Vector3.Normalize(go - new Vector3(0, 9.8f * age, 0)); var side = Vector3.Normalize(Vector3.Cross(fly, new Vector3(.3f, .2f, .9f))); var up = Vector3.Cross(side, fly); float big = .5f + .9f * A(6);
+            all.Add(new(new Matrix4x4(side.X * big, side.Y * big, side.Z * big, 0, up.X * big, up.Y * big, up.Z * big, 0, fly.X * big, fly.Y * big, fly.Z * big, 0, at.X, at.Y, at.Z, 1), Vector4.One));
+        }
+        if (all.Count > 0) Drop.Many(canvas, [.. all], "spray");
+    }
+
     public static void Shows()
     {
         Marks.Shows(); Finds.Shows(); Crow.Shows(); Crane.Shows(); Hares.Shows(); Frog.Shows(); TroutBody.Shows(); WhaleBody.Shows(); NozuchiBody.Shows(); Creature.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
-        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
+        foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come", "lean", "nudge", "glum"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
         foreach (var act in Enum.GetValues<FoxAct>()) foreach (var coat in Enum.GetValues<FoxCoat>()) Fox(act, coat, act == FoxAct.Goes ? .8f : 0); Fox(FoxAct.Goes, FoxCoat.White, 2.4f, "trots"); Fox(FoxAct.Goes, FoxCoat.Red, 6, "runs");
