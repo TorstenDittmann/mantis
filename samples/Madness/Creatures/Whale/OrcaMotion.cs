@@ -70,7 +70,7 @@ internal static class OrcaMotion
         float rate = fresh || step < 1e-4f ? .4f : Abs(b.Beat - old) / step; b.Power += (Math.Clamp(rate * 1.35f, .06f, 1) - b.Power) * soft * .6f; float bend = orca.Bends(water.Blend), heave = orca.Heaves(water.Blend);
         Matrix4x4.Invert(at, out var back); float near = Vector3.Distance(water.Eye, at.Translation); bool cow = Cow(orca); var look = Vector3.TransformNormal(water.Eye - at.Translation, back); look -= new Vector3(0, 0, -2.5f);
         Pose(b.Bones, new(b.Beat, b.Power, orca.Jaw, bend, heave, orca.Roll, now, cow, near < 14 ? look : default)); int kind = near < 13 ? 0 : 1; var pose = b.Poses[kind] ??= OrcaBody.Model(kind == 0).CreatePose(SkinningMode.Gpu); pose.SetLocal(b.Bones);
-        int first = scene.Batches.Count; pose.AddTo(scene, (cow ? Matrix4x4.CreateScale(.86f) : Matrix4x4.Identity) * at, new(1, water.Wet, now % 1000, orca.Id[^1] * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
+        int first = scene.Batches.Count; pose.AddTo(scene, (cow ? Matrix4x4.CreateScale(.86f) : Matrix4x4.Identity) * at, new(orca.Swell, water.Wet, now % 1000, orca.Id[^1] * .37f % 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = orca.Id };
     }
 
     [ModuleInitializer]
@@ -79,7 +79,7 @@ internal static class OrcaMotion
         Orca.Figure = Draw;
         foreach (var (name, jaw, cow, bend, heave, near) in ((string, float, bool, float, float, bool)[])[("orca", 0, false, 0, 0, true), ("orca-bite", 1, false, 0, .1f, true), ("orca-cow", 0, true, .3f, 0, true), ("orca-turn", .15f, false, .5f, .3f, true), ("orca-far", 0, false, 0, 0, false)])
         {
-            SkinPose? pose = null; var bones = OrcaBody.Rest.ToArray(); Show.Add(name, (scene, tick) => { Pose(bones, new(tick / 60f * .6f, .8f, jaw, bend, heave, bend * .4f, tick / 60f, cow)); pose ??= OrcaBody.Model(near).CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); pose.AddTo(scene, (cow ? Matrix4x4.CreateScale(.86f) : Matrix4x4.Identity) * Matrix4x4.CreateTranslation(0, 1.5f, 0), new(1, .5f, tick / 60f, .3f)); }, 7);
+            SkinPose? pose = null; var bones = OrcaBody.Rest.ToArray(); Show.Add(name, (scene, tick) => { Pose(bones, new(tick / 60f * .6f, .8f, jaw, bend, heave, bend * .4f, tick / 60f, cow)); pose ??= OrcaBody.Model(near).CreatePose(SkinningMode.Gpu); pose.SetLocal(bones); pose.AddTo(scene, (cow ? Matrix4x4.CreateScale(.86f) : Matrix4x4.Identity) * Matrix4x4.CreateTranslation(0, 1.5f, 0), new(-9, .5f, tick / 60f, .3f)); }, 7);
         }
     }
 }
