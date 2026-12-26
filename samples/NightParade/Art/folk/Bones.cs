@@ -51,6 +51,8 @@ static class Bones
         Push(c, new(0, -92, 7), new(13, 5, 12), -.8f * k);
     }
 
+    /// <summary>How much further back the holes lie in a small nose, so that they look down and never break through its front.</summary>
+    public static float Small => (Is.Tip - 1) * 9 + Min(0, Is.Bridge) * .5f;
     public static void Nose(Clay c)
     {
         float w = Is.NoseWide, t = Is.Tip, l = Is.Lift, b = Is.Bridge, u = Head.Short; static Vector4 M(float x, float y, float z, float r) => new Vector4(x, y, z, r) / 1000;
@@ -70,7 +72,7 @@ static class Bones
             // The wing sets itself off from tip and cheek.
             c.Press(Head.Line(1.0f, 2.4f, 0, Vector3.UnitY, [Head.Front(c, s * w * 7.6f, -31.5f + u), Head.Front(c, s * w * 12.6f, -33 + u), Head.Front(c, s * w * 16.6f, -38 + u), Head.Front(c, s * w * 16.8f, -44 + u)], .75f, 1.1f));
             c.Press(Head.Line(.6f, 1.5f, 0, Vector3.UnitX, [Head.Front(c, s * w * 6.2f, -33 + u + l * .5f), Head.Front(c, s * w * 7.8f, -37 + u + l * .3f), Head.Front(c, s * w * 7.4f, -41.5f + u)], .5f));
-            c.Cut(new Tube([M(s * w * 6.8f, -48.2f + u, 12.0f, 1.3f), M(s * w * 6.6f, -45 + u, 10.0f, 2.1f), M(s * w * 5.4f, -39 + u, 7.4f, 2.2f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .78f), .0016f);
+            c.Cut(new Tube([M(s * w * 6.8f, -50.6f + u, 9 + Small, 1.4f), M(s * w * 6.6f, -47.2f + u, 7.8f + Small, 2.1f), M(s * w * 5.6f, -42.5f + u, 5.6f + Small, 1.9f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .78f), .0016f);
         });
     }
 
@@ -108,7 +110,7 @@ static class Bones
             // The two ridges under the nose, each from its nostril to a peak of the lip.
             Vector3 F(float x, float y) => Head.Front(c, s * x, y); c.Press(Head.Line(-.55f, 2.0f, 0, Vector3.UnitX, [F(3.6f, -49), F(4.4f, -54), F(5.6f, -60)], .8f, .7f));
         });
-        c.Press(Head.Line(.7f, 2.4f, 0, Vector3.UnitX, [Head.Front(c, 0, -50), Head.Front(c, 0, -55), Head.Front(c, 0, -60.5f)], .65f, .5f));
+        c.Press(Head.Line(.7f, 2.4f, 0, Vector3.UnitX, [Head.Front(c, 0, -50), Head.Front(c, 0, -55), Head.Front(c, 0, -60.5f + 9 * Max(0, a - 1))], .65f, .5f));
         // A fine raised hem where the red begins.
         foreach (float s in (float[])[1, -1]) c.Press(Head.Line(-.42f * Min(1, a), .7f, 0, Vector3.UnitY, [.. new (float X, float Y)[] { (.6f, -60.7f), (5.0f, -59.2f + u * -.1f), (11, -61.2f), (18, -64.0f + e * .8f) }.Select(q => Head.Front(c, s * w * q.X, q.Y + (a - 1) * 2))], .4f, .4f));
         // The corners lie deep, in a small pit with flesh around it.

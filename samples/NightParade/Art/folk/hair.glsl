@@ -47,16 +47,17 @@ void surface(inout Surface s, SurfaceInput i) {
     // Where single hairs are finer than the picture one sees their mean, and never a lock in one colour of its own.
     own = mix(.80 + .10 * (plate - .5), own, fine);
 #endif
-    vec3 c = tone.rgb * vec3(1.38, 1.05, .78) * mix(own, .72, .85 * whole);
+    // Dark at the root, brown along its body.
+    vec3 c = tone.rgb * vec3(1.30, .94, .66) * mix(own, .72, .85 * whole) * mix(.42, 1., smoothstep(.0, .30, along));
     // Grey comes in bands, thicker at the temples, and no hair is all the way white or black.
     float old = smoothstep(.95, 1.25, fract(one * 57.3) * .75 + i.color.g * .55 + grey.w - .1) * .9;
-    float mean = .9 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5);
+    float mean = .62 * smoothstep(.55, 1.6, i.color.g * .55 + grey.w + .5);
 #ifdef MATERIAL_LOCK
     old = mix(mean * (.66 + .34 * plate), old, .85 * fine);
 #endif
     old = mix(old, mean, .7 * whole);
     old *= mix(1., .45, smoothstep(.1, .8, along) * step(.5, fract(one * 13.1)));
-    c = mix(c, grey.rgb * mix(.7, 1.25, fract(one * 31.1)), old);
+    c = mix(c, grey.rgb * vec3(1.16, 1.0, .80) * mix(.7, 1.25, fract(one * 31.1)), old); // the sky alone makes grey hair blue enough
     s.baseColor = c;
     s.roughness = tone.w + .1 * old;
 #ifdef MATERIAL_LOCK
@@ -78,8 +79,11 @@ void surface(inout Surface s, SurfaceInput i) {
     s.specular = mix(.20, .34, fine) * (1. - rim);
     s.roughness = min(1., s.roughness + .12 + .22 * (1. - fine) + .25 * rim);
     // Black hair has a band of cold light round the crown.
-    float black = 1. - smoothstep(.012, .03, tone.g), band = i.normal.y - .60 + .10 * sin(lock_ * 2.) + .08 * (third - .5);
-    s.baseColor += black * vec3(.050, .037, .027) * exp(-band * band * 22.) * (1. - rim);
+    // It lies across the hairs where they turn from the eye to the light above, and so it wanders along them when the head turns.
+    vec3 way = cross(b, i.normal) * c0.y + cross(i.normal, a) * d0.y, up = normalize(normalize(cameraPosition() - i.position) + vec3(.25, 1.1, .1));
+    float lies = dot(normalize(way + 1e-12), up) + .07 * sin(lock_ * 2.) + .05 * (third - .5);
+    float black = 1. - smoothstep(.03, .10, tone.g);
+    s.baseColor += mix(vec3(.030, .027, .024), vec3(.075, .050, .032), black) * exp(-lies * lies * 26.) * (1. - rim) * mix(1., .6, whole);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
     s.specular *= 1. - gap;

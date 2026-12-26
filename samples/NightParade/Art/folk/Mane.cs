@@ -32,7 +32,7 @@ static class Mane
         }
         var made = new Strand[seeds.Count]; Parallel.For(0, seeds.Count, i =>
         {
-            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool shorn = cut == Cut.Bare, fringe = Who.Is.Fringe && p.Z > -.062f - .010f * a && Abs(p.X) < .046f + .006f * b, brief = cut == Cut.Short || shorn || fringe, loose = !brief && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
+            var (p, a, b, c, e) = seeds[i]; float s = p.X >= .0015f * Sin(p.Z * 90) ? 1 : -1; bool shorn = cut == Cut.Bare, fringe = Who.Is.Fringe && p.Z > -.062f - .010f * a && Abs(p.X) < .046f + .006f * b, brief = cut == Cut.Short || shorn || fringe, loose = !brief && Who.Is.Bony <= 0 && a < .022f * wild && Abs(p.X) > .048f && p.Z > -.085f && p.Y < .066f, stray = a > .965f; float layer = .0008f + .0052f * b * b + .0020f * Smooth(.02f, .09f, p.Y); var line = new List<Vector3> { p - Out(p) * .0006f }; var at = p; var go = Vector3.Zero;
             float left = fringe ? .16f : shorn ? .0016f + .0016f * c : brief ? .030f + .030f * c + .018f * Smooth(.04f, .09f, p.Y) : loose ? .03f + .045f * c : 9; float gone = 0; var wave = new Vector3(a * 40, b * 40, c * 40);
             // Combed up over a pad: high above the brow, wide over the ears, and a little loose at the nape.
             float whole = Vector3.Distance(p, tie) * 1.35f + .001f, pad = cut == Cut.Crown && !loose ? (.017f * Smooth(-.09f, -.03f, p.Z) + .012f * Smooth(.03f, .07f, Abs(p.X)) + .007f * Smooth(-.13f, -.17f, p.Z)) * (.75f + .25f * b) : 0;
@@ -187,7 +187,7 @@ static class Mane
             // Her brows have become thin, and the outer third is nearly gone.
             for (int i = 0; i < Who.Is.Brows * .42f; i++)
             {
-                float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = Head.Arch + 5.2f * Sin(t * 2.25f) - 2.5f * t, tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
+                float t = MathF.Pow(dice.NextSingle(), 1.25f), x = Mix(14.5f, 47, t), y = Head.Arch + Head.Bow(t), tall = Mix(3.6f, 1.4f, t); if (dice.NextSingle() < .55f * t * Clamp01(Who.Is.Folds + .15f)) continue; float off = R(-1, 1); var p = Head.Front(clay, s * x, y + off * tall); var n = Vector3.Normalize(new(s * .3f * t, .1f, 1));
                 var way = Vector3.Normalize(new Vector3(s * (.35f + .9f * t), .85f - 1.15f * t - .35f * off, Who.Is.Bony > 0 ? .02f : .22f) + new Vector3(R(-.25f, .25f), R(-.25f, .25f), 0)); float l = R(.0070f, .0110f) * (1 - .3f * t); var line = new Vector3[4]; for (int k = 0; k < 4; k++) { float u = k / 3f; var q = p + way * (l * u) + new Vector3(s * .25f, -.3f, 0) * (l * u * u * .6f); float e = d(q); line[k] = k == 0 ? p - n * .0004f : q + n * (Max(.0003f + .0006f * u, e) - e); } Tube(line, R(.00026f, .00036f) * MathF.Sqrt(Who.Is.BrowThick), p, false, dice.NextSingle());
             }
             foreach (bool upper in (bool[])[true, false]) for (int i = 0; i < (upper ? 84 : 34); i++)

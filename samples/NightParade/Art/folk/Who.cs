@@ -62,7 +62,7 @@ sealed record Who
     }
 
     /// <summary>The first bride. She is the measure, so nothing is moved.</summary>
-    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f, Folds = .72f, Lines = .7f, Spots = .4f, BrowThick = .6f, Bony = .62f, Hollow = .5f, NoseWide = .94f, Tip = .94f, MouthWide = .96f, UpperLip = 1.06f, Neck = .95f,
+    public static Who Oyuki => new() { Gaps = true, Name = "oyuki", Corner = -1.2f, Folds = .72f, Lines = .62f, Spots = .14f, BrowThick = .6f, Bony = .62f, Hollow = .5f, NoseWide = .94f, Tip = .94f, MouthWide = .96f, UpperLip = 1.06f, Neck = .95f,
         Bone = [(new(0, 100, -85), 72, new(0, 11, 0)), (new(62, 82, -90), 26, new(-5, -5, 0)), (new(30, 23, 4), 17, new(0, 0, 3)), (new(0, 24, 6), 14, new(0, 0, 1.5f)), (new(32, -22, 0), 15, new(0, 0, 1.6f)), (new(48, -82, -50), 24, new(-3.5f, 1, 0)), (new(32, -98, -20), 20, new(-2, 1.5f, 0)), (new(0, -104, 4), 18, new(0, 1.5f, 0))] };
 
     /// <summary>The headman's daughter, 17. A round, open face that has not decided yet what it is, with her father's straight brow.</summary>
@@ -71,11 +71,12 @@ sealed record Who
         Name = "chiyo", Seed = 17, Hair = Cut.Crown, Undone = true, Brow = -3, Loose = 2.2f, Brows = 560, BrowThick = .34f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 8, 0)), (new(62, 82, -90), 26, new(-3, 0, 0)), // the skull
             (new(0, -104, 4), 26, new(0, 8.5f, -1.5f)), (new(30, -98, -22), 24, new(-3, 7, 0)), (new(48, -82, -50), 26, new(-2.5f, 5, 0)), // a short chin and a small jaw
             (new(42, -40, -8), 20, new(1, 1, 3)), (new(28, -50, 3), 14, new(0, 0, 2.6f)), (new(48, -60, -24), 20, new(1.5f, 1, 2)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
             (new(0, 42, 6), 34, new(0, 0, 1.2f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
         ],
-        NoseWide = .82f, Bridge = 0, Tip = .80f, Lift = .4f, Open = 1.12f, Under = 1.04f, Hood = .9f, Slant = 1.1f, MouthWide = .85f, Corner = -.2f, UpperLip = 1.2f, LowerLip = 1.25f, Tired = .12f, Uneven = .7f, Folds = .08f, Lines = 0, Cords = .1f, Neck = .92f, Ears = .88f,
+        Bony = .3f, Hollow = -.35f, NoseWide = .82f, Bridge = 0, Tip = .80f, Lift = .4f, Open = 1.38f, Under = 1.06f, Hood = .55f, Slant = 1.1f, MouthWide = .85f, Corner = -.2f, UpperLip = 1.2f, LowerLip = 1.25f, Tired = .12f, Uneven = .7f, Folds = .08f, Lines = 0, Cords = .1f, Neck = .92f, Ears = .88f,
         Tone = new(.590f, .390f, .275f), Blood = new(.600f, .270f, .200f), Flush = .75f, Spots = .06f, Rough = .55f, Lips = new(.500f, .205f, .170f)
     };
 
@@ -85,12 +86,13 @@ sealed record Who
         Name = "tadasuke", Seed = 51, Hair = Cut.Fold, Hairs = 9000, Brow = 6, Loose = .3f, Brows = 760, BrowThick = 1.5f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 7, 0)), (new(62, 82, -90), 26, new(-1, -3, 0)), // the skull
             (new(0, -38, 14), 13, new(0, 1.0f, -.6f)), // the nose is his own
             (new(0, -104, 4), 30, new(0, -4, 1)), (new(32, -98, -20), 26, new(5.5f, -2, 2)), (new(48, -82, -50), 28, new(6.5f, -2, 1)), (new(45, -62, -26), 22, new(4.5f, 0, 2.5f)), // a long heavy jaw
             (new(0, 30, 7), 18, new(0, 0, 2.6f)), (new(26, 24, 4), 13, new(0, 0, 3.2f)), (new(50, 24, -14), 14, new(1.5f, 0, 2.4f)), (new(0, 62, -2), 28, new(0, 0, -1.4f)), // ridges over the eyes, a brow that runs back
             (new(19, -108, -45), 28, new(3, -4, 2)), (new(0, -109, -30), 28, new(0, -3, 1)) // flesh below the chin
         ],
-        NoseWide = .90f, Bridge = 2.6f, Tip = .90f, Lift = -.4f, Open = .74f, Under = 1.0f, Hood = 1.25f, Slant = -.6f, MouthWide = 1.05f, Corner = -.2f, UpperLip = .82f, LowerLip = .95f, Folds = .72f, Lines = .62f, Cords = .30f, Neck = 1.20f, Throat = 1.6f, Ears = 1.10f,
+        Bony = .9f, Hollow = .25f, NoseWide = .90f, Bridge = 2.6f, Tip = .90f, Lift = -.4f, Open = .74f, Under = 1.0f, Hood = 1.25f, Slant = -.6f, MouthWide = 1.05f, Corner = -.2f, UpperLip = .82f, LowerLip = .95f, Folds = .72f, Lines = .62f, Cords = .30f, Neck = 1.20f, Throat = 1.6f, Ears = 1.10f,
         Tone = new(.555f, .350f, .235f), Blood = new(.520f, .200f, .135f), Flush = 1.15f, Spots = .45f, Beard = .55f, Lips = new(.400f, .180f, .145f)
     };
 
@@ -115,10 +117,11 @@ sealed record Who
         Crooked = .34f, Name = "otama", Seed = 44, Hair = Cut.Crown, Loose = 1.2f, Brow = 2, Brows = 460, BrowThick = 1.1f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 7, 0)), (new(62, 82, -90), 26, new(1, -2, 0)), // the skull
             (new(0, -104, 4), 24, new(0, 2, 0)), (new(32, -98, -20), 24, new(4, 0, 2.5f)), (new(48, -82, -50), 26, new(5.5f, -2, 2)), (new(45, -48, -16), 20, new(5, -1, 4.5f)), (new(55, -20, -26), 18, new(3.5f, 1, 2)), // a wide face, round everywhere
             (new(0, 42, 6), 30, new(0, 0, 1.4f)), (new(19, -108, -45), 24, new(3, -4, 3)), (new(0, -109, -30), 20, new(0, -4, 2))
         ],
-        NoseWide = 1.12f, Bridge = -.8f, Tip = 1.12f, Lift = .8f, Open = .95f, Under = .85f, Hood = .8f, Slant = .5f, MouthWide = 1.10f, Corner = 1.5f, Parted = .5f, Tired = .3f, UpperLip = 1.05f, LowerLip = 1.12f, Folds = .42f, Lines = .40f, Cords = .25f, Neck = 1.10f, Ears = 1,
+        Bony = .5f, Hollow = -.3f, NoseWide = 1.12f, Bridge = -.8f, Tip = 1.12f, Lift = .8f, Open = .95f, Under = .85f, Hood = .8f, Slant = .5f, MouthWide = 1.10f, Corner = 1.5f, Parted = .5f, Tired = .3f, UpperLip = 1.05f, LowerLip = 1.12f, Folds = .42f, Lines = .40f, Cords = .25f, Neck = 1.10f, Ears = 1,
         Tone = new(.580f, .372f, .255f), Blood = new(.560f, .205f, .145f), Flush = 1.5f, Spots = .35f, Rough = .8f, Lips = new(.460f, .175f, .140f)
     };
 
@@ -128,10 +131,11 @@ sealed record Who
         Gaps = true, Name = "suma", Seed = 67, Hair = Cut.Bun, Hairs = 7000, Brow = 9, Loose = 1.8f, Thick = .85f, Brows = 200, BrowThick = .8f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 6, 0)), (new(62, 82, -90), 26, new(-4, -8, 0)), // the skull
             (new(0, -104, 6), 20, new(0, 5, 6)), (new(0, -84, 6), 12, new(0, 2, -1)), (new(0, -66, 9), 13, new(0, 1.5f, -4.5f)), (new(22, -66, 5), 12, new(0, 1, -3.5f)), // the chin comes up to a mouth without teeth
             (new(48, -82, -50), 24, new(-2, 4, 0)), (new(45, -52, -18), 16, new(-3.5f, 0, -4.5f)), (new(54, -18, -22), 15, new(3, 0, 3)), (new(57, 27, -36), 20, new(-3, 0, -1)), (new(0, 50, 2), 30, new(0, 0, 1.5f))
         ],
-        NoseWide = 1.06f, Bridge = -.4f, Tip = 1.10f, Lift = -2.4f, Open = .52f, Under = .70f, Hood = 1.6f, Slant = -1.4f, MouthWide = .92f, Corner = 1.6f, UpperLip = .55f, LowerLip = .62f, Folds = 1.45f, Lines = 1.6f, Cords = 1.35f, Neck = .92f, Ears = 1.14f,
+        Bony = .8f, Hollow = 1.25f, NoseWide = 1.06f, Bridge = -.4f, Tip = 1.10f, Lift = -2.4f, Open = .52f, Under = .70f, Hood = 1.6f, Slant = -1.4f, MouthWide = .92f, Corner = 1.6f, UpperLip = .55f, LowerLip = .62f, Folds = 1.45f, Lines = 1.6f, Cords = 1.35f, Neck = .92f, Ears = 1.14f,
         Tone = new(.500f, .312f, .205f), Blood = new(.470f, .190f, .125f), Flush = .9f, Spots = 1.6f, Rough = 1.1f, Lips = new(.340f, .165f, .130f)
     };
 
@@ -141,10 +145,11 @@ sealed record Who
         Name = "jinbei", Seed = 33, Hair = Cut.High, Brow = 4, Loose = 2.4f, Brows = 760, BrowThick = 1.5f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 6, 0)), (new(62, 82, -90), 26, new(-2, -5, 0)), // the skull
             (new(0, -38, 14), 15, new(0, 2.6f, -1.0f)), // the nose is his own
             (new(0, -104, 4), 24, new(0, -1, 2.5f)), (new(32, -98, -20), 22, new(5, 0, 2)), (new(48, -82, -50), 24, new(6, 0, 0)), (new(45, -52, -18), 16, new(-.8f, 0, -1.5f)), (new(26, 24, 4), 13, new(0, 0, 2.6f)), (new(50, 24, -14), 14, new(1.5f, 0, 2)), (new(55, -20, -26), 16, new(2.5f, 0, 1)), (new(0, 60, -2), 26, new(0, -3, 0))
         ],
-        NoseWide = 1.30f, Bridge = -1.8f, Tip = 1.24f, Lift = .6f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
+        Bony = .95f, Hollow = .1f, NoseWide = 1.30f, Bridge = -1.8f, Tip = 1.24f, Lift = .6f, Open = .92f, Under = .95f, Hood = .8f, MouthWide = 1.04f, Corner = -.9f, Parted = .8f, Tired = .7f, UpperLip = 1.10f, LowerLip = 1.12f, Folds = .22f, Lines = .18f, Cords = .55f, Neck = 1.30f, Throat = 2.2f, Ears = 1.08f,
         Tone = new(.470f, .278f, .175f), Blood = new(.460f, .170f, .110f), Flush = 1.2f, Spots = .35f, Rough = 1.1f, Beard = .75f, Lips = new(.400f, .180f, .145f)
     };
 
@@ -206,11 +211,12 @@ sealed record Who
         Name = "miller", Seed = 38, Hair = Cut.High, Hairs = 8000, Brow = 9, Loose = 2.6f, Brows = 560, BrowThick = 1.25f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 13, 0)), (new(62, 82, -90), 26, new(-8, -4, 0)), // the skull
             (new(0, -38, 14), 15, new(0, 2.0f, -1.2f)), // the nose is his own
             (new(0, -104, 4), 24, new(0, -7, -1.5f)), (new(32, -98, -20), 24, new(-3.5f, -4, 0)), (new(48, -82, -50), 26, new(-4, 0, 0)), (new(45, -52, -18), 18, new(-5.5f, 0, -5.5f)), (new(54, -18, -23), 14, new(2.5f, 1, 2.5f)), // long and hollow below the cheekbones
             (new(26, 24, 4), 13, new(0, 1.5f, 1.6f)), (new(57, 27, -36), 20, new(-3.5f, 0, -1.5f)), (new(0, 58, 0), 30, new(0, 3, 1.6f))
         ],
-        NoseWide = 1.06f, Bridge = .6f, Tip = 1.0f, Lift = .2f, Open = 1.10f, Under = 1.12f, Hood = .75f, Slant = -1.6f, MouthWide = 1.02f, Corner = -1.4f, Parted = .9f, Tired = 1, Uneven = 1.5f, UpperLip = .80f, LowerLip = .95f, Folds = .55f, Lines = .50f, Cords = .95f, Neck = 1.02f, Throat = 3.2f, Ears = 1.14f,
+        Bony = .95f, Hollow = 1.2f, NoseWide = 1.06f, Bridge = .6f, Tip = 1.0f, Lift = .2f, Open = 1.16f, Under = 1.0f, Hood = .75f, Slant = -1.2f, MouthWide = 1.02f, Corner = -1.4f, Parted = .9f, Tired = 1, Uneven = 1.5f, UpperLip = .80f, LowerLip = .95f, Folds = .55f, Lines = .50f, Cords = .95f, Neck = 1.02f, Throat = 3.2f, Ears = 1.14f,
         Tone = new(.560f, .372f, .262f), Blood = new(.500f, .205f, .150f), Flush = .7f, Spots = .25f, Rough = .95f, Beard = .85f, Lips = new(.400f, .185f, .150f)
     };
 
@@ -220,10 +226,11 @@ sealed record Who
         Name = "suzu", Seed = 8, Hair = Cut.Short, Hairs = 11000, Brow = -4, Loose = 2.0f, Brows = 380, BrowThick = .9f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 9, 0)), (new(62, 82, -90), 26, new(1, 2, 0)), // the skull
             (new(0, -104, 4), 30, new(0, 15, -1)), (new(30, -98, -22), 26, new(-2, 13, 1)), (new(48, -82, -50), 28, new(-4, 9, 3)), (new(42, -48, -12), 22, new(4.5f, 1, 5)), (new(48, -64, -26), 18, new(3.5f, 2, 3)), (new(55, -20, -26), 18, new(-1, 0, 1)), // cheeks from ear to ear
             (new(0, 45, 6), 36, new(0, 0, 3.2f)), (new(44, 50, -14), 28, new(3.4f, 0, 3)), (new(30, 24, 4), 14, new(0, 0, -2.6f)), (new(0, -30, 6), 12, new(0, 3, -2))
         ],
-        NoseWide = .90f, Bridge = -2.2f, Tip = .82f, Lift = 2.4f, Open = 1.12f, Under = 1.10f, Hood = .95f, Slant = 1.0f, MouthWide = .80f, Corner = -.6f, UpperLip = 1.10f, LowerLip = 1.0f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.0f, Uneven = 1.2f,
+        Bony = .2f, Hollow = -.6f, NoseWide = .90f, Bridge = -2.2f, Tip = .82f, Lift = 2.4f, Open = 1.32f, Under = 1.08f, Hood = .6f, Slant = 1.0f, MouthWide = .80f, Corner = -.6f, UpperLip = 1.10f, LowerLip = 1.0f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.0f, Uneven = 1.2f,
         Tone = new(.575f, .375f, .262f), Blood = new(.610f, .245f, .180f), Flush = 1.7f, Spots = .08f, Rough = .3f, Lips = new(.520f, .215f, .180f)
     };
 
@@ -435,14 +442,15 @@ sealed record Who
     /// <summary>Shichi sells tea on the road since his house burned, 63. Narrow and soft-spoken, a long face that has sunk in, wet eyes under brows that beg, and a smile that comes too early.</summary>
     public static Who Shichi => new()
     {
-        Gaps = true, Crooked = -.2f, Name = "shichi", Seed = 63, Hair = Cut.Fold, Hairs = 5200, Brow = 14, Loose = 2.0f, Thick = .8f, Brows = 440, BrowThick = 1.1f,
+        Gaps = true, Crooked = -.2f, Name = "shichi", Seed = 63, Hair = Cut.Fold, Hairs = 5200, Brow = 14, Loose = 2.0f, Thick = .8f, Brows = 345, BrowThick = 1.2f,
         Bone =
         [
+            (new(0, 100, -85), 72, new(0, 15, 0)), (new(62, 82, -90), 26, new(-9, -5, 0)), // the skull
             (new(0, -38, 16), 12, new(0, -2.4f, 3.2f)), (new(0, -14, 8), 12, new(0, 0, 2.4f)), // a long thin nose that hangs a little
             (new(0, -104, 4), 24, new(0, -3, -3.5f)), (new(32, -98, -20), 24, new(-6, 2, -3)), (new(48, -82, -50), 26, new(-5.5f, 3, 0)), (new(45, -52, -18), 18, new(-5.5f, 0, -6)), // a small chin below cheeks without teeth behind them
             (new(55, -20, -26), 17, new(2.5f, 1, 3.5f)), (new(26, 24, 4), 13, new(0, 2.6f, .6f)), (new(50, 24, -14), 14, new(-1.5f, -2, 0)), (new(48, 50, -20), 26, new(-4, 0, -2.5f)), (new(0, 62, -2), 30, new(0, 3, 1.5f)) // a high narrow brow
         ],
-        NoseWide = .90f, Bridge = 2.8f, Tip = .92f, Lift = -2.4f, Open = .80f, Under = 1.12f, Hood = 1.35f, Slant = -2.6f, MouthWide = 1.0f, Corner = 1.2f, Uneven = 1.5f, UpperLip = .60f, LowerLip = .90f, Tired = .75f, Folds = 1.20f, Lines = 1.25f, Cords = 1.35f, Neck = .94f, Throat = 3.2f, Ears = 1.14f,
+        Bony = 1f, Hollow = 1.35f, NoseWide = .90f, Bridge = 2.8f, Tip = .92f, Lift = -2.4f, Open = .92f, Under = .92f, Hood = 1.25f, Slant = -1.5f, MouthWide = 1.0f, Corner = 1.2f, Uneven = 1.5f, UpperLip = .60f, LowerLip = .90f, Tired = .75f, Folds = 1.20f, Lines = 1.25f, Cords = 1.35f, Neck = .94f, Throat = 3.2f, Ears = 1.14f,
         Tone = new(.470f, .285f, .185f), Blood = new(.470f, .175f, .125f), Flush = 1.1f, Spots = 1.2f, Rough = 1.1f, Beard = .6f, Lips = new(.350f, .165f, .135f)
     };
     /// <summary>The ferryman of the reed lake, 71. Fifty years of light from the water have pressed his eyes to slits. Few teeth, so that the mouth has gone in and the chin has come up.</summary>

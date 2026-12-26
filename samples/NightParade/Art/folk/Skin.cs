@@ -99,18 +99,18 @@ sealed class Skin
         // Ears are thin, and the blood in them shows.
         c = Vector3.Lerp(c, new(.56f, .185f, .125f), .55f * Smooth(66, 71, Abs(m.X)) * Smooth(-48, -30, m.Y) * Smooth(24, 8, m.Y));
         c = Vector3.Lerp(c, who.Tone * new Vector3(1.01f, 1.06f, 1.02f), .4f * Smooth(28, 45, m.Y)); c = Vector3.Lerp(c, who.Tone * new Vector3(.93f, .89f, .86f), .35f * Smooth(-100, -125, m.Y));
-        c = Vector3.Lerp(c, who.Tone * new Vector3(.62f, .49f, .53f), (.25f + .75f * who.Folds) * (who.Bony > 0 ? .45f : 1) * (.45f * r.Lid + .33f * r.Eye * (1 - r.Lid) * Smooth(0, -9, m.Y)));
+        c = Vector3.Lerp(c, who.Tone * (who.Bony > 0 ? new Vector3(.72f, .53f, .47f) : new Vector3(.62f, .49f, .53f)), (.25f + .75f * who.Folds) * (who.Bony > 0 ? .30f : 1) * (.45f * r.Lid + .33f * r.Eye * (1 - r.Lid) * Smooth(0, -9, m.Y)));
         float dark = 0; for (int k = 0; k < 2; k++) { var f = Cells(m * (k == 0 ? .085f : .21f) + new Vector3(5 + k * 13)); float edge = f.Near + .5f * (Noise(m * .5f) - .5f) + .25f * fine; dark = Max(dark, Smooth(.36f, .16f, edge) * Smooth(k == 0 ? .74f : .80f, k == 0 ? .92f : .95f, f.Id) * (k == 0 ? .55f : .42f)); }
         c = Vector3.Lerp(c, new(.250f, .125f, .062f), who.Spots * dark * (1 - r.Lips) * (.35f + .65f * Smooth(12, 30, Abs(m.X))) * Smooth(-150, -90, m.Y)); 
         float vein = Smooth(.055f, 0, Abs(Noise(m * .23f + new Vector3(2 * Noise(m * .4f))) - .5f)) * Smooth(.45f, .65f, Noise(m * .12f + new Vector3(77))); c = Vector3.Lerp(c, new(.42f, .10f, .08f), vein * Clamp01(r.Cheek * .5f + r.Nose * .5f) * .4f * who.Spots);
         c = Vector3.Lerp(c, new(.36f, .25f, .22f), Smooth(.05f, .0f, Abs(Noise(m * .075f + new Vector3(41)) - .5f)) * Smooth(48, 60, Abs(m.X)) * Smooth(0, 15, m.Y) * .4f * Clamp01(who.Folds));
         // Lips that have faded, darker where they meet.
-        c = Vector3.Lerp(c, who.Lips * (1 + .3f * spot + .3f * fine), r.Lips * .8f);
+        c = Vector3.Lerp(c, who.Lips * (who.Bony > 0 ? new Vector3(1.16f, .98f, .92f) : Vector3.One) * (1 + .3f * spot + .3f * fine), r.Lips * .8f);
         // The wet rim of the lids and the inner corner.
         var e = new Vector2(Abs(m.X) - Head.Eye.X, m.Y); float into = Math.Clamp(e.X, -13.2f, 13), rim = Max(e.Y - Head.Upper(into), Head.Lower(into) - e.Y); float near = Smooth(1.0f, -.1f, rim) * Smooth(15.5f, 13.6f, Abs(e.X)) * Smooth(-15, -10, m.Z); c = Vector3.Lerp(c, new(.46f, .16f, .125f), near * (who.Bony > 0 ? .45f : .75f));
         // Below the hairs of a brow lies one soft stroke, for between them the roots show. It follows the same bow as in Mane.Bristles.
         {
-            float t = (Abs(m.X) - 14.5f) / 32.5f, mid = Head.Arch + 5.2f * Sin(Math.Clamp(t, 0, 1) * 2.25f) - 2.5f * t, tall = Mix(4.3f, 1.7f, Clamp01(t)), off = (m.Y - mid) / tall + .5f * (Noise(new Vector3(m.X * 1.1f, m.Y * .5f, 3)) - .5f);
+            float t = (Abs(m.X) - 14.5f) / 32.5f, mid = Head.Arch + Head.Bow(t), tall = Mix(4.3f, 1.7f, Clamp01(t)), off = (m.Y - mid) / tall + .5f * (Noise(new Vector3(m.X * 1.1f, m.Y * .5f, 3)) - .5f);
             float brow = Smooth(-.10f, .14f, t) * Smooth(1.04f, .72f, t) * Exp(-off * off * 1.5f) * Smooth(-30, -10, m.Z) * Clamp01(who.Brows / 560f); var ink = who.Brows < 350 ? new Vector3(.22f, .17f, .14f) : new Vector3(.085f, .055f, .042f); c = Vector3.Lerp(c, ink, (who.Bony > 0 ? .58f : .62f) * brow);
         }
         // Where a beard was shaved it is blue.
@@ -120,8 +120,8 @@ sealed class Skin
         // The holes of the nose are dark from their edge on.
         float hole = 1; if (m.Z > -4 && Abs(m.X) < 16 && m.Y is < -28 and > -54)
         {
-            float up = Head.Short, w = who.NoseWide; var q = m with { X = Abs(m.X) }; Vector3 a = new(w * 6, -48 + up, 8), b = new(w * 6.2f, -43.6f + up, 8), to = new(w * 5, -37 + up, 4.4f); if (who.Bony > 0) (a, b, to) = (new(w * 6.8f, -47 + up, 11.4f), new(w * 6.5f, -45 + up, 10.4f), new(w * 5.4f, -39 + up, 7.4f));
-            static float Off(Vector3 p, Vector3 a, Vector3 b) { var ab = b - a; return Vector3.Distance(p, a + ab * Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared())); } float off = Min(Off(q, a, b), Off(q, b, to)); hole = who.Bony > 0 ? Smooth(1.2f, 2.8f, off) : Smooth(2.2f, 3.3f, off); c = Vector3.Lerp(new(.030f, .010f, .007f), c, hole);
+            float up = Head.Short, w = who.NoseWide; var q = m with { X = Abs(m.X) }; Vector3 a = new(w * 6, -48 + up, 8), b = new(w * 6.2f, -43.6f + up, 8), to = new(w * 5, -37 + up, 4.4f); if (who.Bony > 0) (a, b, to) = (new(w * 6.8f, -49.6f + up, 9 + Bones.Small), new(w * 6.6f, -47.2f + up, 7.8f + Bones.Small), new(w * 5.6f, -43 + up, 5.6f + Bones.Small));
+            static float Off(Vector3 p, Vector3 a, Vector3 b) { var ab = b - a; return Vector3.Distance(p, a + ab * Clamp01(Vector3.Dot(p - a, ab) / ab.LengthSquared())); } float off = Min(Off(q, a, b), Off(q, b, to)); hole = who.Bony > 0 ? Smooth(1.2f, 2.8f, off) : Smooth(2.2f, 3.3f, off); c = Vector3.Lerp(who.Bony > 0 ? new(.105f, .028f, .017f) : new(.030f, .010f, .007f), c, hole);
         }
         float rough = .52f - .10f * r.Nose - .05f * Smooth(25, 40, m.Y) * Smooth(35, 10, Abs(m.X)) + .05f * r.Eye + .16f * spot + .12f * fine + .07f * low - .06f * r.Lips - .30f * near + .4f * (1 - hole);
         return (Vector3.Clamp(c, new(.01f), Vector3.One), Math.Clamp(rough, .16f, .85f));
