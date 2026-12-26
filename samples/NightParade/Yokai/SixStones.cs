@@ -35,10 +35,10 @@ internal static class SixStones
         m.Sheet(Rock, (u, v) =>
         {
             float a = u * Tau, y = .26f + v * (Neck - .26f), front = Max(0, Cos(a)), r = float.Lerp(.158f, .132f, v) + .020f * Sin(PI * Clamp01((v - .45f) / .5f)); r *= 1 - .52f * Pow(v, 9); float fold = .0055f * Sin(a * 9 + 2 * Sin(v * 4)) * (1 - v) + .004f * Sin(v * 26 + a * 2) * front * v;
-            float hands = .046f * Exp(-Pow(a > PI ? (a - Tau) / .36f : a / .36f, 2) - Pow((v - .66f) / .10f, 2)), sleeve = .020f * Exp(-Pow((Abs(a > PI ? a - Tau : a) - .95f) / .35f, 2) - Pow((v - .55f) / .22f, 2)); r += fold + hands + sleeve; return new(Sin(a) * r, y, Cos(a) * r * .86f);
+            float hands = .046f * Exp(-Pow(a > PI ? (a - Tau) / .36f : a / .36f, 2) - Pow((v - .40f) / .10f, 2)), sleeve = .020f * Exp(-Pow((Abs(a > PI ? a - Tau : a) - .95f) / .35f, 2) - Pow((v - .36f) / .20f, 2)); r += fold + hands + sleeve; return new(Sin(a) * r, y, Cos(a) * r * .86f);
         }, 72, 44, Vector3.UnitY, (u, v) => new(u * .9f, v * .45f), (u, v) => new(new Vector3(.95f) * (.78f + .22f * v), 1), (u, v, n) => { float a = u * Tau; return Vector3.Dot(n, new(Sin(a), .05f, Cos(a))) < 0 ? -n : n; });
         // The bib was red once.
-        var red = new Vector3(1.45f, 2.1f, 2.2f); fine.Sheet(Looks.Dyed, (u, v) => { float a = (u - .5f) * 2.9f, r = .098f + .064f * Pow(v, .7f) + .004f * Sin(a * 8) * v; return new(Sin(a) * r, Neck - .012f - v * (.170f - .040f * a * a), Cos(a) * r * .95f + .020f * v * Max(0, Cos(a))); }, 40, 16, Vector3.UnitZ, (u, v) => new(u * .4f, v * .2f), (_, v) => new(red * (1 - .3f * v), 1), (u, _, n) => { float a = (u - .5f) * 2.9f; return Vector3.Dot(n, new(Sin(a), .2f, Cos(a))) < 0 ? -n : n; });
+        var red = new Vector3(1.45f, 2.1f, 2.2f); fine.Sheet(Looks.Dyed, (u, v) => { float a = (u - .5f) * 2.9f, r = .098f + .080f * Pow(v, .45f) + .004f * Sin(a * 8) * v; return new(Sin(a) * r, Neck - .012f - v * (.170f - .040f * a * a), Cos(a) * r * .95f + .020f * v * Max(0, Cos(a))); }, 40, 16, Vector3.UnitZ, (u, v) => new(u * .4f, v * .2f), (_, v) => new(red * (1 - .3f * v), 1), (u, _, n) => { float a = (u - .5f) * 2.9f; return Vector3.Dot(n, new(Sin(a), .2f, Cos(a))) < 0 ? -n : n; });
         fine.Tube(Looks.Dyed, [.. Enumerable.Range(0, 25).Select(i => { float a = i * Tau / 24; return new Vector3(Sin(a) * .094f, Neck - .010f, Cos(a) * .088f); })], _ => .0070f, red, 7);
         for (int i = 0; i < 5; i++) fine.Stone(Rock, new(-.12f + .06f * i, .302f, .155f + .012f * (i % 2)), new(.030f, .018f, .026f), i, .4f, new(.7f), 10);
     }
@@ -100,5 +100,5 @@ internal static class SixStones
     public static IEnumerable<Action> Parts() { foreach (var h in All) { var one = h; yield return () => { while (one.Ahead()) { } }; } foreach (var part in TanukiSight.Parts()) yield return part; }
     public static void Solids(Plan plan) { for (int i = 0; i < Six; i++) plan.Post(At(i), .24f, 1.0f); }
     public static bool Clear(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is < 355 or > 460) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < 1.5f) return true; return Exact.Far(p, On(Post.S, Post.Side)) < 1.6f || Exact.Far(p, On(Stump.S, Stump.Side)) < 2.2f || Exact.Far(p, On(Stump.S, Stump.Side / 2)) < 2.4f; }
-    public static bool Trodden(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is < 362 or > 380) return false; for (int i = 0; i < Six; i++) if (Exact.Far(p, At(i)) < .55f) return true; return false; }
+    public static bool Trodden(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is > 448 and < 458) return Exact.Far(p, On(Stump.S, Stump.Side)) < 1.5f; if (s is < 362 or > 380) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < .8f) return true; return false; }
 }

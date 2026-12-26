@@ -56,10 +56,10 @@ internal abstract class Hunt
         new Tale.Seat(),
         new Tale.Parade(),
         new Tale.Again(),
+        new Yokai.PaidInLeaves(), // Before the light on the road, which would come instead of him.
         new Yokai.Teahouse(),
         new Yokai.Otama(),
         new Yokai.PaperEyes(),
-        new Yokai.PaidInLeaves(),
         new Great.Fireside(),
         new Great.Offering(),
         new Great.Lesson(),

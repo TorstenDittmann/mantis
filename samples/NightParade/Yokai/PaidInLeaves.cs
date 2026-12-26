@@ -26,14 +26,14 @@ internal sealed class PaidInLeaves : Hunt
     public override string Id => "leaves"; public override string Title => "Paid in leaves";
     private static readonly Lazy<Place> Here_ = new(() => { var at = Homes.Stall.Middle; return new("leaves-stall", "the charcoal stall", Region.Red, at.X, at.Z, 14, "hunt"); }); public override Place Where => Here_.Value;
     public override Step[] Steps { get; } = [new("dusk", Dusk)];
-    public override bool Ready(ProjectGame w) => w.Fact("leaves") == "asked" && Far(w.Hunter.Feet, Homes.Stall.Middle) < 26;
-    private static IEnumerable<Func<bool>> Dusk(ProjectGame w) { yield return () => Of(w).Ends != Verdict.None; w.Finish(Of(w).Ends); }
+    public override bool Ready(ProjectGame w) => w.Fact("leaves") == "asked" && (Far(w.Hunter.Feet, Homes.Stall.Middle) < 26 || Of(w).Staged is not ("" or "done" or "six"));
+    private static IEnumerable<Func<bool>> Dusk(ProjectGame w) { w.Facts["leaves"] = "asked"; yield return () => Of(w).Ends != Verdict.None; w.Finish(Of(w).Ends); }
 
     internal sealed class Now
     {
         public Trick Mood; public int Ticks, Age; public float S, SBefore; public Vector3 Feet, FeetBefore, Ahead = new(0, 0, 1), Goal; public FoxAct Act; public int Since; public int Slot = -1; public readonly int[] Knocks = new int[Six + 2];
         public Vector3 PuffAt; public int Puff = -1; public int Pon = -1, PonDue = -1, Second = -1; public Vector3 PonAt; public string Pose = "stalk"; public int Posed, Misses, Hits, Bowed; public Vector3 Way; public bool Touched; public (Vector3 From, Vector3 To, int Ticks)? Leaf;
-        public Verdict Ends; public string Staged = ""; public int Late, Told, Cold; public float Hour = -1; public bool Slept; public int Plan = -1, Wait, Stuck, Aside, Seek; public Vector3 Trod;
+        public Verdict Ends; public string Staged = ""; public int Late, Told, Cold; public float Hour = -1; public bool Slept, Poses; public int Plan = -1, Wait, Stuck, Aside, Seek; public Vector3 Trod;
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new()); internal static void Forget(ProjectGame w) => Games.Remove(w);
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); if (n.Ends == Verdict.None) { Games.Remove(w); Of(w).Staged = n.Staged; } }
@@ -205,6 +205,8 @@ internal sealed class PaidInLeaves : Hunt
         if (Sells(w))
         {
             var head = Seller + new Vector3(0, 1.38f, 0); yield return new("leaves.seller", head, "Talk to the seller", Talk) { Reach = 2.6f }; if (!Has(w, "feet")) yield return new("leaves.feet", Seller + new Vector3(0, .12f, 0) + Scale(Unit(Flat(Front - Seller)), .16f), "Look at his sandals", g => { g.Facts["leaves.sign.feet"] = "1"; g.Tell("The left one is on the right foot, and the right one on the left. He stands very well in them.", 280); }) { Reach = 2.6f };
+            // Only whoever goes round him finds this.
+            if (runs && w.Fact("leaves.two") == "" && Dot(Unit(Flat(h.Feet - Seller)), Unit(Flat(Seller - Front))) > .25f) yield return new("leaves.tail", Seller + new Vector3(0, .25f, 0) + Scale(Unit(Flat(Seller - Front)), .22f), "Pull at what hangs below his coat", g => { var m = Of(g); if (m.Second < 0) { m.Second = 30; g.Cue("yip", Seller + new Vector3(0, .9f, 0), .8f); } }) { Reach = 2.4f };
             if (runs) yield return new("leaves.post", Homes.Stall.Middle + Scale(Way_, .86f) + Scale(Unit(Flat(Front - Homes.Stall.Middle)), .5f) + new Vector3(0, 1.1f, 0), "Knock on the post, twice", g => Knock(g, Homes.Stall.Middle + new Vector3(0, 1.1f, 0), "knock-twice")) { Reach = 2.3f };
             if (runs && n.Mood == Trick.Day && !Late(w) && w.Fact("leaves.told") != "") yield return new("leaves.dusk", Homes.Stall.Middle + new Vector3(0, .5f, 0), "Sit down behind the sacks until dusk", g => { g.Hour = 18.4f; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.5f };
         }
@@ -252,13 +254,13 @@ internal sealed class PaidInLeaves : Hunt
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         string how = words.Length > 1 ? words[1] : "seller"; w.Facts["leaves"] = "asked"; var n = Of(w); n.Staged = how; if (how is not ("guide" or "seller")) w.Facts["leaves.told"] = "1"; if (how == "done") w.Facts["hunt.leaves"] = "settled"; if (how is "both") w.Facts["leaves.two"] = "1";
-        var (from, to) = how switch { "six" or "seven" => (On(371.5f, -1.6f), On(370.6f, 2.6f)), "seller" or "done" => (On(359.6f, .5f), Seller), "both" => (On(357, .9f), Homes.Stall.Middle), "comes" => (On(355.5f, .4f), On(368, -.7f)), "post" => (On(Post.S - 2.6f, .2f), On(Post.S, Post.Side)), "kettle" => (On(Kettle.S - 2.6f, -.1f), On(Kettle.S, Kettle.Side)), "stump" => (On(Stump.S - .6f, Stump.Side + 2.6f), On(Stump.S, Stump.Side)), "kappa" or "shown" => (On(Stump.S - 2.4f, .5f), On(Stump.S, -1.6f)), _ => (On(346, 0), On(357, -1)) };
+        var (from, to) = how switch { "six" or "seven" => (On(371.6f, -2.6f), On(371.4f, 2.6f)), "seller" or "done" => (On(359.6f, .5f), Seller), "both" => (On(357, .9f), Homes.Stall.Middle), "comes" => (On(355.5f, .4f), On(368, -.7f)), "post" => (On(Post.S - 2.6f, .2f), On(Post.S, Post.Side)), "kettle" => (On(Kettle.S - 2.6f, -.1f), On(Kettle.S, Kettle.Side)), "stump" => (On(Stump.S - .4f, Stump.Side + 2.3f), On(Stump.S, Stump.Side)), "kappa" or "shown" => (On(Stump.S - 2.4f, .5f), On(Stump.S, -1.6f)), _ => (On(346, 0), On(357, -1)) };
         var way = to - from; return (from, Math.Atan2(-way.X, -way.Z));
     }
     // The hunter does not stand there yet when a stage is chosen.
     private static void Poses(ProjectGame w, Now n)
     {
-        string how = n.Staged; n.Staged = ""; var h = w.Hunter; if (how is "seven" or "kettle" or "stump" or "shown") h.Pitch = h.PitchBefore = -.22; if (how is "both") h.Pitch = h.PitchBefore = -.12; n.Slot = Six;
+        string how = n.Staged; n.Staged = ""; n.Poses = how is not ("guide" or "seller"); var h = w.Hunter; if (how is "seven" or "kettle" or "stump" or "shown") h.Pitch = h.PitchBefore = -.22; if (how is "both") h.Pitch = h.PitchBefore = -.12; n.Slot = Six;
         switch (how) { case "comes": n.S = n.SBefore = 372; Go(n, Trick.Comes); break; case "seven": Go(n, Trick.Stone); break; case "post": Go(n, Trick.Post); break; case "kettle": Go(n, Trick.Kettle); break; case "stump": Go(n, Trick.Stump); break; case "kappa": Rises(w, n); break; case "shown": n.Feet = n.FeetBefore = On(Stump.S, -1.6f); Turns(n, h.Feet, 1); Go(n, Trick.Tired); break; case "both": n.Feet = n.FeetBefore = Buyer; Go(n, Trick.Both); break; }
     }
 
@@ -267,7 +269,7 @@ internal sealed class PaidInLeaves : Hunt
     /// <summary>It goes by what one can see: who walked where, a thing that was not there before, a leaf.</summary>
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
     {
-        var n = Of(w); var h = w.Hunter; if (n.Wait > 0) n.Wait--; PlayerCommand Press(PlayerButtons b, int rest = 26) { n.Wait = rest; return new(Held: b, Pressed: b); }
+        var n = Of(w); var h = w.Hunter; if (n.Poses) return default; if (n.Wait > 0) n.Wait--; PlayerCommand Press(PlayerButtons b, int rest = 26) { n.Wait = rest; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .16, -.12, .12), LookY = Math.Clamp((pitch - h.Pitch) * .16, -.12, .12) }; }
         PlayerCommand Walk(Vector3 to, bool quick = false) { n.Stuck = Far(n.Trod, h.Feet) < .012f ? n.Stuck + 1 : Math.Max(0, n.Stuck - 1); n.Trod = h.Feet; if (n.Stuck > 25) { n.Stuck = 0; n.Aside = random.Chance(.5f) ? 34 : -34; } double side = Math.Sign(n.Aside); n.Aside -= Math.Sign(n.Aside); return Look(to with { Y = h.Eyes.Y - .3f }, new(MoveX: side, MoveY: Dot(Unit(Flat(to - h.Feet)), h.Ahead) > .7f ? 1 : 0, Held: quick ? Sprint : None)); }
         PlayerCommand Use_(string id, Vector3 at, float near = 1.7f) => Far(h.Feet, at) > near ? Walk(at, Far(h.Feet, at) > 9) : Look(at, w.Offer?.Id == id && n.Wait == 0 ? Press(Interact) : default); PlayerCommand Rests() => default;
