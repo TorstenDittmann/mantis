@@ -68,7 +68,7 @@ internal static class WaterShelf
     private static readonly Look Dead = new("cedar", new Wear(.75f, .35f, .46f) { Uneven = 1, Relief = 1.8f, Tint = new(.40f, .37f, .33f, .80f) }), Bast = new("rope", new Wear(.6f, 0, .15f) { Uneven = .8f, Tint = new(.52f, .40f, .26f, .9f) });
     private static readonly House Tree = new("behind-trunk", (m, fine, _) =>
     {
-        Vector3 On_(float t) => Trunk(t) - Middle; 
+        Vector3 On_(float t) => Trunk(t) - Middle;
         Vector3 Out(float u, float v) { var ahead = Vector3.Normalize(Trunk(v + .01f) - Trunk(v - .01f)); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, ahead)); var (sin, cos) = MathF.SinCos(MathF.Tau * u); return side * cos + Vector3.Cross(ahead, side) * sin; }
         float Rough(float u, float v) { float a = MathF.Tau * u; return 1 + .10f * MathF.Sin(a * 3 + v * 5) + .07f * MathF.Sin(a * 7 - v * 9) + .16f * (SeededNoise.Value(new Vector2(v * 26, MathF.Cos(a) * 1.5f + 9), 3431) - .5f) + .35f * MathF.Exp(-v * 22); }
         m.Sheet(Pass.Roots.Dry, (u, v) => On_(v) + Out(u, v) * (Thick(v) * Rough(u, v)), m.Coarse ? 9 : 34, m.Coarse ? 12 : 90, Vector3.UnitY, (u, v) => new(u * 3, -v * 11.4f), (u, v) => new(1, .35f + .5f * MathF.Exp(-v * 5) + .25f * Out(u, v).Y, 1, 1), (u, v, _) => Out(u, v));

@@ -78,14 +78,14 @@ internal sealed class Mien
     /// <summary>What somebody says who knows better. The eyes leave you just before it and come back when it is over, and the hands find something to do.</summary>
     private static readonly string[] Lies =
     [
-        "It is an honour", "I would not have run", "It is quiet now", "Dead, it said on the paper", "Stupid dreams", "I slept", "It is mostly rice", "A dry summer", "I count the bags", "It is polite", "I heard nothing at all"
+        "It is an honour", "I would not have run", "It is quiet now", "Dead, it said on the paper", "Stupid dreams", "I slept", "It is mostly rice", "A dry summer", "I count the bags", "It is polite", "I heard nothing at all", "“A rat,”", "In the loft"
     ];
     /// <summary>One sentence of a line: when it begins and ends, and whether it is true.</summary>
     private readonly record struct Piece(float From, float To, bool Lie);
     /// <summary>The sentences as they are heard. The mouth knows where they begin, for between them it rests.</summary>
-    private static Piece[] Pieces(string text, MouthCue[] cues, float seconds)
+    private static Piece[] Pieces(string text, MouthCue[] cues, float seconds, char[]? marks = null)
     {
-        string said = Said(text); string[] all = said.Split(['.', '?', '!'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); if (all.Length == 0 || cues.Length < 2) return [];
+        string said = Said(text); string[] all = said.Split(marks ?? ['.', '?', '!'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); if (all.Length == 0 || cues.Length < 2) return [];
         // How much of the mouth's way each sentence takes, counted in shapes, is about how much of the letters it has.
         var open = cues.Where(c => c.Shape != Viseme.Rest).Select(c => c.Seconds).ToArray(); if (open.Length == 0) return []; float letters = all.Sum(a => a.Length), done = 0; var to = new List<Piece>();
         foreach (string one in all)
@@ -105,6 +105,14 @@ internal sealed class Mien
         foreach (var p in pieces) if (p.Lie && since > p.From - .1f) return since - p.From + .1f; return null;
     }
     private static readonly Dictionary<string, Piece[]> Known_ = [];
+    /// <summary>The sentences of a line, and what stands between commas, with the seconds in which one hears them.</summary>
+    public static IEnumerable<(string Words, float From, float To)> Sentences(string text)
+    {
+        char[] marks = ['.', '?', '!', ',', ';', ':', '…']; float seconds = Long(text); var pieces = Pieces(text, Cues(text, seconds), seconds, marks);
+        return Said(text).Split(marks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Zip(pieces, (w, p) => (w, p.From, p.To));
+    }
+    /// <summary>Where somebody looks beside you while they talk or listen, see <see cref="Manners.Glance"/>.</summary>
+    public (Vector2 Eyes, Vector3 Head) Glance { get; set; }
 
     /// <summary>How long one needs to say this, in seconds.</summary>
     public static float Long(string text) => Heard(text) is { } heard ? Spoken.Each * (heard.TrimEnd('0', '1').Length + 1) : Played.TryGetValue(text, out var scene) ? scene.Long : .35f + Said(text).Sum(c => c is '.' or '?' or '!' ? .42f : c == ',' ? .22f : .080f);
@@ -215,6 +223,7 @@ internal sealed class Mien
             float s = Chance(7, 31) > .5f ? 1 : -1; left += lies * s * .42f; up -= lies * .26f; lead.X += lies * s * .07f; lead.Y -= lies * .04f; Add("mouthPressLeft", .30f * lies); Add("mouthPressRight", .22f * lies); Add("mouthDimpleRight", .25f * lies); Add("browInnerUp", .18f * lies);
         }
         if (habit.Much > 0) { foreach (var (shape, much) in habit.Face!) Add(shape, much * habit.Much * (text == null ? 1 : .6f)); float eyes_ = habit.Much * (text == null ? 1 : .35f); left += habit.Eyes.X * eyes_; up += habit.Eyes.Y * eyes_; lead += habit.Head * habit.Much; }
+        if (!playing) { left += Glance.Eyes.X; up += Glance.Eyes.Y; lead += Glance.Head; }
         // The head goes most of the way, slower than the eyes, and never lies still.
         float over = Math.Clamp(across * .62f, -.95f, .95f) + .035f * Drift(time * .45f, 6), nod = Math.Clamp(high * .55f, -.4f, .35f) + .028f * Drift(time * .6f, 7) - .05f * loud * (.5f + Chance((int)(time * 1.7f), 8)) + .006f * breath;
         over += now.Head.X + lead.X; nod += now.Head.Y + lead.Y; left += now.Eyes.X; up += now.Eyes.Y;

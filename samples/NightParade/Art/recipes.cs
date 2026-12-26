@@ -67,8 +67,8 @@ void Make(string made, string tool)
     if (!File.Exists(file)) throw new InvalidDataException($"{tool} did not make {made}."); File.WriteAllText(stamp, now);
 }
 
-// A tool and the files that it includes.
-static IEnumerable<string> Sources(string tool) => File.ReadLines(tool).Where(l => l.StartsWith("#:include ", StringComparison.Ordinal)).Select(l => Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim())).Prepend(tool);
+// A tool and the files that it includes. One that works on what another has made says so with "// After: other.cs", and is run again when that one changes.
+static IEnumerable<string> Sources(string tool) => File.ReadLines(tool).Where(l => l.StartsWith("#:include ", StringComparison.Ordinal)).Select(l => Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim())).Prepend(tool).Concat(File.ReadLines(tool).Where(l => l.StartsWith("// After: ", StringComparison.Ordinal)).SelectMany(l => Sources(Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim()))));
 
 // Write Assets/packs.json from the manifest. A file that two groups share stays with what is always there.
 void Sort()
@@ -82,6 +82,8 @@ void Sort()
             string? group = section == "materials" ? null : begins.Where(b => name.StartsWith(b.Begin, StringComparison.Ordinal)).OrderByDescending(b => b.Begin.Length).Select(b => b.Group).FirstOrDefault();
             foreach (string path in Texts(entry).SelectMany(path => Pictures(assets, path).Prepend(path))) if (File.Exists(Path.Combine(assets, path))) of[path] = !of.TryGetValue(path, out var other) || other == group ? group : null;
         }
+    // The faces lie beside the manifest, see Art/folk/pack.cs.
+    if (Directory.Exists(Path.Combine(assets, "Folk"))) foreach (string file in Directory.GetFiles(Path.Combine(assets, "Folk")).Select(f => Path.GetFileName(f)!).Where(f => !f.EndsWith(".stamp", StringComparison.Ordinal))) { string asset = $"folk_{Path.GetFileNameWithoutExtension(file)}_{(file.EndsWith(".hair", StringComparison.Ordinal) ? "hair" : "head")}"; if (begins.Any(b => b.Group == asset)) of["Folk/" + file] = asset; }
     var groups = new JsonObject(of.Where(p => p.Value != null).GroupBy(p => p.Value!, p => p.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => KeyValuePair.Create(g.Key, (JsonNode?)new JsonArray([.. g.Order(StringComparer.Ordinal).Select(p => JsonValue.Create(p))]))));
     string to = Path.Combine(assets, "packs.json"); if (groups.Count > 0) File.WriteAllText(to, new JsonObject { ["groups"] = groups }.ToJsonString()); else File.Delete(to);
 }

@@ -261,7 +261,7 @@ internal sealed partial class Hunter(ProjectGame game)
         // When it is over, you shake the blood off the steel. Whatever you do next goes first.
         if (_flick < 0 && _put < 0 && _calm > 80 && Blood > .12f) Flick(); else if (_calm == 80 && Blood > 0) Put();
         if (Act != Act.Ready || Guarding || _dodge > 0 || Seated || _put >= 0 && game.Rival != null && !Drill.On) _flick = _put = -1;
-        var boat = Coast.Skiff.Of(game); bool hauls = (Cradles || boat.Pulling > 0 || boat.Bailing > 0) && Act == Act.Ready && !Guarding && _dodge == 0; if (hauls) Scoops = !Cradles && boat.Bailing > 0; Hauls = Math.Clamp(Hauls + (hauls ? .125f : -.10f), 0, 1);
+        var boat = Coast.Skiff.Of(game); bool hauls = (Cradles || boat.Pulling > 0 || boat.Bailing > 0 || Coast.Mine.Of(game).Aboard) && Act == Act.Ready && !Guarding && _dodge == 0; if (hauls) Scoops = !Cradles && boat.Bailing > 0; Hauls = Math.Clamp(Hauls + (hauls ? .125f : -.10f), 0, 1);
         Lifts = Math.Clamp(Lifts + (Lamp.Held > 6 || Lamp.Where is LampAt.Hand || Lamp.Where is LampAt.Thrown && Lamp.Since < 9 ? .20f : -.10f), 0, 1);
         Loose = Math.Clamp(Loose + (_flick >= 0 || _put >= 0 ? .10f : -.09f), 0, 1);
         Settle();

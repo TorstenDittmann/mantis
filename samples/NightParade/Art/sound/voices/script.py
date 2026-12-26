@@ -21,12 +21,18 @@ def number(text):
     for c in text: h = (h ^ ord(c)) * 16777619 & 0xffffffff
     return f"{h:08x}"
 
+def counted(text):
+    """Where the code puts a number from one to ten into a line, each of the ten is a line."""
+    word = re.search(r"\{(Said|Word)\((?:[^{}])*\)\}", text)
+    if not word: return [] if "{" in text else [text]
+    return [text[:word.start()] + n + ("!" if word[1] == "Said" else "") + text[word.end():] for n in ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")]
+
 script, missing = [], []
 for file in sorted(glob.glob(os.path.join(root, "**", "*.cs"), recursive=True)):
     if re.search(r"(^|/)(obj|bin|Art)/", os.path.relpath(file, root)): continue
     code = open(file, encoding="utf-8").read()
-    for m in re.finditer(r'"((?:[^"\\\n]|\\.)*“(?:[^"\\\n]|\\.)*)"', code):
-        text = m[1]; says = [s.strip() for s in re.findall("“([^”]*)”", text)]
+    for text in [t for m in re.finditer(r'"((?:[^"\\\n]|\\.)*“(?:[^"\\\n]|\\.)*)"', code) for t in counted(m[1])]:
+        says = [s.strip() for s in re.findall("“([^”]*)”", text)]
         if not says or len(says[0]) < 3 or "IndexOf" in text: continue
         id = number(text); who = old.get(id, {}).get("who") or next((w for n, w in names if n in re.sub("“[^”]*”", "", text)), None)
         if any(l["id"] == id for l in script): continue

@@ -320,7 +320,7 @@ internal sealed class MillersDaughter : Hunt
         if (!k.Hostile && k.Mood != KappaMood.Kneel) return far > 5.5f && Far(h.Feet, Bank) > 3.4f ? Walk(Bank, Far(h.Feet, Bank) > 8) : Look(k.Head, default);
         if (k.Mood == KappaMood.Kneel)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
             if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(k.Feet, false) with { Held = None }; return Look(k.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
         }
         if (h.Act == Act.Held) return n.Wait == 0 && random.Chance(.06f + .06f * skill) ? Press(Fire) : default;

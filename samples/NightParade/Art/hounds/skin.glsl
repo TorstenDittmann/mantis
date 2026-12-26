@@ -7,7 +7,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float t = floor(i.color.z + .5); vec3 n = normalize(i.normal);
     if (dot(n, i.view) < 0.) n = -n;
     vec3 c = mix(vec3(.46, .405, .325), mix(vec3(.28, .125, .046), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
-    if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
+    if (wild > 9.5) c = mix(mix(vec3(.38, .32, .235), vec3(.125, .092, .060), clamp(i.color.x, 0., 1.)), vec3(.009, .009, .010), smoothstep(.3, .7, i.color.y)); else if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
     if (feline) c = mix(mix(vec3(.60, .54, .47), cat > 2.5 ? vec3(.150, .095, .054) : vec3(.34, .150, .050), smoothstep(.3, .7, i.color.x)), vec3(.010, .008, .008), smoothstep(.3, .7, i.color.y));
     // A fox has x 5: from white to red, and dark skin around eyes and lips.
     bool fox = cat > 4.5; if (fox) c = mix(mix(vec3(.80, .80, .80), vec3(.36, .150, .046), i.color.x), vec3(.016, .013, .012), i.color.y);
@@ -17,7 +17,7 @@ void surface(inout Surface s, SurfaceInput i) {
     s.scatter = vec3(0.);
     if (t > 8.5) {
         // The shell of an ear is thin: skin with veins, and the light behind it comes through.
-        float vein = smoothstep(.10, .02, abs(noise2(i.uv * vec2(7., 9.) + 3.) - .5)); c = mix(c, vec3(.30, .16, .11), .45 * (1. - rim * .5)); if (fox) { vein *= .25; c = vec3(.50, .40, .34); } c *= 1. - .22 * vein; s.scatter = mix(vec3(.62, .20, .10), vec3(.40, .10, .05), vein) * (fox ? .30 : 1.); rough = .7;
+        float vein = smoothstep(.10, .02, abs(noise2(i.uv * vec2(7., 9.) + 3.) - .5)); c = mix(c, vec3(.30, .16, .11), .45 * (1. - rim * .5)); if (wild > 9.5) { c = vec3(.060, .048, .040); vein *= .2; } if (fox) { vein *= .25; c = vec3(.50, .40, .34); } c *= 1. - .22 * vein; s.scatter = mix(vec3(.62, .20, .10), vec3(.40, .10, .05), vein) * (fox ? .30 : wild > 9.5 ? .12 : 1.); rough = .7;
     }
     else if (t > 7.5) {
         // A strip of cedar with a circle of ink on it.
@@ -31,10 +31,10 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (t > 3.5) { c = vec3(.66, .61, .50); rough = .22; }
     else if (t > 2.5) { c = vec3(.40, .115, .105) * (.85 + .3 * noise2(i.uv * vec2(60., 90.))); rough = .30; s.scatter = vec3(.35, .1, .08); }
     else if (t > 1.5) {
-        // Brown iris with a dark ring, a round pupil, and hardly any white.
+        // A large brown iris that lets the light in from the side, a round pupil and a dark rim. White is only where it looks away from you.
         vec2 e = i.color.xy * 2. - 1.; float r = length(e), way = atan(e.y, e.x);
-        vec3 iris = mix(vec3(.070, .027, .010), vec3(.026, .010, .005), smoothstep(.36, .84, r)) * (.6 + .8 * noise2(vec2(way * 11., r * 4.)));
-        c = mix(vec3(.0015), iris, smoothstep(.36, .41, r)); c = mix(c, vec3(.006, .004, .003), smoothstep(.78, .86, r)); c = mix(c, vec3(.060, .045, .036), smoothstep(.92, .97, r));
+        vec3 iris = mix(vec3(.088, .037, .013), vec3(.036, .014, .006), smoothstep(.34, .86, r)) * (.6 + .8 * noise2(vec2(way * 11., r * 4.)));
+        c = mix(vec3(.0015), iris, smoothstep(.34, .39, r)); c = mix(c, vec3(.008, .005, .004), smoothstep(.84, .92, r)); c = mix(c, vec3(.060, .045, .036), smoothstep(.985, 1., r));
         // The eye of a deer is brown to its rim.
         c = mix(c, mix(vec3(.0022, .0018, .0020), vec3(.012, .006, .004), smoothstep(.30, .62, r) * (.7 + .5 * noise2(vec2(way * 9., r * 3.)))), i.instance.x);
         if (feline) {
