@@ -94,8 +94,8 @@ internal sealed partial class Townhouse
         shell.Spare = spare; if (Straws) Thatched(shell, fine); else Planked(shell); if (Old) { Mended(shell); foreach (var m in (Maker[])[shell, fine, day, night]) m.Bend(Leans); }
     }
     /// <summary>Whoever stands in the room sees this side against the day outside. Hands have rubbed it warm, or it would be a black hole round the paper.</summary>
-    public void Rubbed(Maker m) => m.Tone((look, p, to) => p.Z > Z - .50f && p.Z < Z + .25f && to.Z < -.25f && p.Y < Plate + .3f ? Warm(look) : Vector3.One);
-    internal static Vector3 Warm(Look look) => look == Looks.Smoked ? new(4.2f, 3.5f, 2.8f) : look == Looks.Pillar || look == Looks.Hinoki ? new(1.7f, 1.55f, 1.35f) : look == Looks.Room ? new(1.3f) : Vector3.One;
+    public void Rubbed(Maker m) => m.Tone((look, p, to) => p.Z > Z - .50f && p.Z < Z + .25f && to.Z < -.25f && p.Y < Plate + .3f && look != Looks.Hinoki ? Warm(look) : Vector3.One);
+    internal static Vector3 Warm(Look look) => look == Looks.Smoked ? new(4.2f, 3.5f, 2.8f) : look == Looks.Pillar || look == Looks.Hinoki ? new(1.25f, 1.2f, 1.15f) : look == Looks.Room ? new(1.3f) : Vector3.One;
     /// <summary>The front of the post left of bay <paramref name="i"/> at some height, for what is nailed to it or carved into it.</summary>
     public Vector3 Face(int i, float y)
     {
