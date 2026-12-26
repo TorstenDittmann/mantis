@@ -1007,6 +1007,16 @@ if (args is ["parade", "quiet"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "met"])
+{
+    // Who is dead is missing in every row, who froze goes along as a cape, and at the end those come out of the wood with whom one has settled, and lie down when nobody stands there any more.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    ProjectGame At(string stage) { var g = new ProjectGame { Staged = stage }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); return g; }
+    foreach (string row in new[] { "row", "wet", "place", "lead", "street", "dark" }) { string hour = row is "lead" or "street" or "dark" ? "4" : "23.4"; int all = MantisProject.Tale.Parade.Of(At($"hunt:parade:{row}@{hour}")).All.Length, less = MantisProject.Tale.Parade.Of(At($"hunt:parade:{row}@{hour}@hunt.mill=killed,hunt.lantern=killed")).All.Length; Ask($"{row}: {all} walk, and {less} without two who are dead", less == all - 2); }
+    var w = At("hunt:parade:dark@4.1@hunt.sarugami=settled,hunt.ape=settled,ape.name=Hihi,studio.quiet=1"); var n = MantisProject.Tale.Parade.Of(w); var random = new Mantis.Core.SeededRandom(1, 2); var (at, _) = MantisProject.Tale.Beheld.Of(n); Ask($"two are there: {string.Join(" ", at.Select(p => p.ToString("0.0")))}, one stands at {w.Hunter.Feet:0.0} and looks to {w.Hunter.Ahead:0.0}", at.Length == 2);
+    int t = 0, lies = 0; for (; t < 60 * 200 && w.Running != null; t++) { w.StepCommand(w.Running.Guide(w, random, 1)); lies = Math.Max(lies, MantisProject.Tale.Beheld.Of(n).Lies); } Ask($"they lay down in {lies} ticks, end {w.Fact("parade.end")} after {t / 60} s", lies > 600 && w.Fact("parade.end") == "dark");
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "week"])
 {
     // Seven days after the first ending the last stroke is gone from the post again. One cuts it, they come, and one goes ahead of them until it is light.

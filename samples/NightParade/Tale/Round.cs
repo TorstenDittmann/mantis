@@ -160,17 +160,17 @@ internal static class Round
     internal static IEnumerable<Func<bool>> Step(ProjectGame w)
     {
         Walker[]? all = Handed.TryGetValue(w, out var from) ? from : null; Handed.Remove(w); Parade.Forget(w); var n = Parade.Of(w); n.Row = 7; n.Ticks = 90; w.Facts.Remove("parade.end"); if (w.Hour is < 3 or > 5) w.Hour = 4.1f; var h = w.Hunter; if (!h.Lamp.Yours) h.Lamp.Find(); h.Lamp.Lit = false;
-        if (all != null) w.Facts.Remove("round.fell"); else { var gone = w.Fact("round.fell").Split(","); all = [.. Reading.Members()]; all = [.. all[..^1].Where(a => !gone.Contains(a.Seed.ToString()))]; int k = 0; foreach (var a in all) { var (s, c) = SinCos(k++ * MathF.Tau / all.Length); a.Feet = a.Before = Ground.On(h.Feet + new Vector3(c * 5, 0, s * 5)); a.Ahead = Unit(Flat(h.Feet - a.Feet)); } }
+        if (all != null) w.Facts.Remove("round.fell"); else { var gone = w.Fact("round.fell").Split(","); all = [.. Reading.Members(w)]; all = [.. all[..^1].Where(a => !gone.Contains(a.Seed.ToString()) && (w.Fact("studio.quiet") == "" || Tired(w, a)))]; int k = 0; foreach (var a in all) { var (s, c) = SinCos(k++ * MathF.Tau / all.Length); a.Feet = a.Before = Ground.On(h.Feet + new Vector3(c * 5, 0, s * 5)); a.Ahead = Unit(Flat(h.Feet - a.Feet)); } }
         var ring = new Ring(w); Games.AddOrUpdate(n, ring); n.All = all; ring.Middle = h.Feet;
         // Whoever stands nearest to a place in the ring takes it.
         var sorted = all.OrderBy(a => MathF.Atan2(a.Feet.Z - h.Feet.Z, a.Feet.X - h.Feet.X)).ToArray(); ring.All = [.. sorted.Select((a, i) => { a.Lifts = 0; a.Fell = 0; a.Stares = false; var s = new Shade(w, ring, a, i * MathF.Tau / sorted.Length) { Still = Tired(w, a) }; s.Set(); return s; })]; w.Foes.AddRange(ring.All); w.Cue("silk-tightens", h.Eyes, .8f);
         yield return () => ring.Quiet && (ring.Since > 80 || ring.All.All(s => !s.Up));
         if (ring.All.Any(s => s.Up)) { Front.Again(w, [.. ring.All.Where(s => s.Up).Select(s => s.Who)]); yield return () => true; yield break; }
         // Nobody is there any more. It is only a road, and it is still night.
-        int t = 0; yield return () => ++t > 420; n.Shuts = true; yield return () => ++t > 480; w.Facts["parade.end"] = "dark"; After.Gone(w); Tale.Quiet.Falls(w); w.Facts.Remove("round.fell"); w.Finish(Verdict.None);
+        int t = 0, long_ = Beheld.Of(n).At.Length > 0 ? 840 : 420; yield return () => ++t > long_; n.Shuts = true; yield return () => ++t > long_ + 60; w.Facts["parade.end"] = "dark"; After.Gone(w); Tale.Quiet.Falls(w); w.Facts.Remove("round.fell"); w.Finish(Verdict.None);
     }
 
-    internal static void Tick(ProjectGame w, Now n) { if (!Games.TryGetValue(n, out var ring)) return; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore, a.FellBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows, a.Fell); n.V = Parade.Pace; ring.Tick(); }
+    internal static void Tick(ProjectGame w, Now n) { if (!Games.TryGetValue(n, out var ring)) return; foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore, a.FellBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows, a.Fell); n.V = Parade.Pace; ring.Tick(); Beheld.Tick(w, n, ring.Quiet, ring.All.Count(s => s.Up)); }
     internal static Shade? Of(Now n, Walker a) => Games.TryGetValue(n, out var ring) ? Array.Find(ring.All, s => s.Who == a) : null;
     internal static bool Quiet(ProjectGame w) => w.Running is Parade && Parade.Of(w) is { Row: 7 } n && Games.TryGetValue(n, out var ring) && ring.Quiet;
     internal static string Tell(ProjectGame w) => Games.TryGetValue(Parade.Of(w), out var r) ? $"{(r.Quiet ? "quiet " + r.Calm : "ring")} up {r.All.Count(s => s.Up)} glow {r.Glow:0.0} near {(r.All.Where(s => s.Up).MinBy(s => Far(s.Feet, w.Hunter.Feet)) is { } o ? $"{Far(o.Feet, w.Hunter.Feet):0.00} {o.Feet - w.Hunter.Feet:0.0} act {w.Hunter.Act} {o.Mood}" : "")} {string.Join(", ", r.All.Where(s => s.Up && s.Mood != Moods.Stands))}" : "";
