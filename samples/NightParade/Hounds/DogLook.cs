@@ -17,9 +17,12 @@ internal static class DogLook
     /// <summary>Locks that lie along the body.</summary>
     public static ShaderMaterial Lock => field ??= Store.Surface("hounds_lock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new HairShading(Depth: .010f, Backlight: .25f) }, new MaterialState { Blend = MaterialBlend.Opaque });
 
+    /// <summary>The short hair of the face.</summary>
+    public static ShaderMaterial Plush => field ??= Store.Surface("hounds_plush").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f) { Hair = new HairShading(Depth: .006f, Backlight: .2f) }, new MaterialState { Blend = MaterialBlend.Opaque });
+
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[DogBody.Levels.Length];
     /// <summary>0 for a dog one can touch, 1 beside you, 2 across a clearing, 3 far off, 4 what casts its shadow.</summary>
-    public static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("dog-" + DogBody.Levels[level].Name), DogBody.Levels[level].Detail.Shells, Skin, Fur, Hair, lock_: Lock);
+    public static SkinnedModel Model(int level) => Models[level] ??= DogCoat.Grow(Kept.Load("dog-" + DogBody.Levels[level].Name), DogBody.Levels[level].Detail.Shells, Skin, Fur, Hair, lock_: Lock, plush: Plush);
     public const int Shade = 4;
     public static int Level(float far) => far < 1.7f ? 0 : far < 5 ? 1 : far < 14 ? 2 : 3;
 }

@@ -23,7 +23,7 @@ internal static class Sixtieth
         ["suma"] = "“That dog has eaten here before,” says Granny Suma. “So have you.”",
     };
 
-    private sealed class Now { public int Left = -1, Since; public bool Sits; }
+    private sealed class Now { public int Left = -1, Since, Unties; public bool Sits; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static void Forget(ProjectGame w) => Games.Remove(w);
     private static bool Hangs(ProjectGame w) => w.Fact("sixty.paper") == "" && w.Fact("hunt.ape") == "" && w.Fact("parade.end") == "" && w.Chapter == Chapter.Free;
@@ -31,7 +31,7 @@ internal static class Sixtieth
     /// <summary>The first morning begins with the dog, which has run all night comes up the road and sits down before you.</summary>
     internal static void Begins(ProjectGame w)
     {
-        Games.GetValue(w, _ => new()).Sits = true; var h = w.Hunter; w.Dog.Place(h.Feet + Scale(h.Ahead, 17) + Scale(Right(h.Ahead), 4), Dogs.Heel); w.Dog.Ahead = Scale(h.Ahead, -1); w.Dog.Visit(h.Feet + Scale(h.Ahead, 3.3f) + Scale(Right(h.Ahead), .35f), h.Feet); w.Cue("bell", w.Dog.Feet, .5f); w.Cue("pant", w.Dog.Feet, .8f);
+        Games.GetValue(w, _ => new()).Sits = true; var h = w.Hunter; w.Dog.Place(h.Feet + Scale(h.Ahead, 17) + Scale(Right(h.Ahead), 4), Dogs.Heel); w.Dog.Ahead = Scale(h.Ahead, -1); w.Dog.Visit(h.Feet + Scale(h.Ahead, 3.3f) + Scale(Right(h.Ahead), .35f), h.Feet); w.Dog.Manner = "arrives"; w.Cue("bell", w.Dog.Feet, .5f); w.Cue("pant", w.Dog.Feet, .8f);
     }
 
     internal static void Tick(ProjectGame w)
@@ -43,15 +43,29 @@ internal static class Sixtieth
         if (w.Fact("sixty.known") == "" && Bride.Waits(w) && w.Running == null && w.Rival == null && w.VoiceTicks <= 0 && w.LineTicks <= 60 && w.Tick % 10 == 0 && Far(w.Dog.Feet, h.Feet) < 9)
             foreach (var soul in w.Souls) if (soul.Here && Far(soul.Feet, h.Feet) < 5.5f && Knows.TryGetValue(soul.Id, out string? text)) { w.Facts["sixty.known"] = soul.Id; w.Speak(text, 330); break; }
         if (n.Sits && Far(w.Dog.Feet, h.Feet) > 6 && w.Dog.Visits) { n.Sits = false; w.Dog.Leave(); }
-        Remembers(w, n);
+        Remembers(w, n); Sits(w, n);
+    }
+
+    /// <summary>It pants until your hand is near, then it lays its head to one side, and it holds still while you work at the knot.</summary>
+    private static void Sits(ProjectGame w, Now n)
+    {
+        var dog = w.Dog; var h = w.Hunter;
+        if (n.Unties > 0)
+        {
+            dog.Manner = "holds"; if (n.Unties is 48 or 26) w.Cue("paper", dog.Feet + new Vector3(0, .5f, 0), .3f); if (--n.Unties > 0) return;
+            w.Facts["sixty.paper"] = "1"; w.Cue("paper", dog.Feet + new Vector3(0, .5f, 0), .9f); dog.Leave(); dog.Go(Dogs.Sit); n.Sits = false; w.Tell(Paper, 660); if (w.Fact("sixty.open") == "") n.Left = 720; return;
+        }
+        if (!n.Sits || !dog.Visits) return; var to = dog.Feet + new Vector3(0, .55f, 0) - h.Eyes; float far = Length(to); bool near = far < 2.1f && Dot(to, h.Sight) > .88f * far;
+        if (dog.Manner == "arrives" && near) dog.Manner = "tilts"; else if (dog.Manner == "tilts" && far > 2.7f) dog.Manner = "arrives";
+        if (dog.Manner == "arrives" && w.Tick % 84 == 40) w.Cue("pant", dog.Feet, .45f);
     }
 
     internal static IEnumerable<Handle> Handles(ProjectGame w)
     {
-        if (!Hangs(w) || w.Rival != null || w.Running != null || w.Dog.Mood is Dogs.Away || Far(w.Dog.Feet, w.Hunter.Feet) > 3) yield break;
+        if (!Hangs(w) || Games.TryGetValue(w, out var now) && now.Unties > 0 || w.Rival != null || w.Running != null || w.Dog.Mood is Dogs.Away || Far(w.Dog.Feet, w.Hunter.Feet) > 3) yield break;
         yield return new("sixty.paper", w.Dog.Motion.Point(DogBody.Tag), "Untie the paper from its collar", g =>
         {
-            g.Facts["sixty.paper"] = "1"; g.Cue("paper", g.Dog.Feet + new Vector3(0, .5f, 0), .9f); g.Dog.Leave(); g.Dog.Go(Dogs.Sit); Games.GetValue(g, _ => new()).Sits = false; g.Tell(Paper, 660); if (g.Fact("sixty.open") == "") Games.GetValue(g, _ => new()).Left = 720;
+            Games.GetValue(g, _ => new()).Unties = 62; if (!g.Dog.Visits) g.Dog.Visit(g.Dog.Feet, g.Hunter.Feet);
         }) { Reach = 3.1f };
     }
 

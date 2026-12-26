@@ -78,6 +78,7 @@ internal static class Workshop
     /// <summary>The paper of the door, bright from inside after dark.</summary>
     public static readonly House Pane = new("umbrella-door", (m, _, _) => { foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Lit, (u, v) => new(Door.X + s * .36f + (u - .5f) * .62f, Floor + .52f + v * 1.22f, Front + .004f), 6, 10, Vector3.UnitZ, (u, v) => new(u * .62f, v * 1.2f), (u, v) => new(Vector3.Lerp(new(.55f, .36f, .19f), new(1.4f, 1.0f, .62f), Exp(-Pow((v - .30f) * 1.8f, 2) - Pow(u - .5f + s * .3f, 2) * 2)), 1)); }, 3) { Layers = 1 << 5 };
 
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Built, Yard, Begun, Pane, Paper, Pair, Under, Handle, .. Open, .. Closed, .. Mended]) yield return () => { while (house.Ahead()) { } }; }
     /// <summary>What lies about in the yard: the great umbrella on its mast beside the road, bamboo of many lengths, stones to the door, and two posts with a line for the paper.</summary>
     public static readonly House Yard = new("umbrella-yard", (m, fine, _) =>
     {
