@@ -77,9 +77,12 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         }
     }
 
+    private int _ties;
     private PlayerCommand Sober()
     {
         game.Noticed ??= []; Learn();
+        // A dog that sits down before one with a paper on its collar comes before everything else.
+        if (game.Running == null && game.Rival == null && game.Noticed.FirstOrDefault(x => x.Id == "sixty.paper") is { } tied && ++_ties < 900) return game.Offer?.Id == tied.Id && game.Tick % 24 == 0 ? Look(tied.At, new(Held: Interact, Pressed: Interact)) : Far(tied.At, game.Hunter.Feet) > 1.6f ? Walk(tied.At, false) with { LookY = Pitch(tied.At) } : Look(tied.At, default);
         if (!Free) { bool over = game.Fact("hunt.mill") is "killed" or "bound" or "settled" && game.Fact("hunt.night") == "none" && game.Running is null or Tale.Parting; if (!over) { var c = _first.Think();
             if (!_first.Done) return c; } Free = true; _anchor = game.Hunter.Feet; _anchorAt = game.Tick; }
         if (game.Reading || game.Chapter != Chapter.Free) return _hands.Think();

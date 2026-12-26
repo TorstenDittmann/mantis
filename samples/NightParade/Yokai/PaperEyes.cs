@@ -65,7 +65,7 @@ internal sealed class PaperEyes : Hunt
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new()); internal static void Forget(ProjectGame w) => Games.Remove(w);
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); if (n.Ends == Verdict.None) { Games.Remove(w); Of(w).Staged = n.Staged; } }
     public static int Number(ProjectGame w, string fact) => int.TryParse(w.Fact(fact), out int n) ? n : 0; public static int Laid(ProjectGame w) => Number(w, "let.moves"); public static bool Back(ProjectGame w) => w.Fact("let.stone") == "back";
-    public static bool Burns(ProjectGame w) => w.Fact("let.lamp") == "1"; public static string Doors(ProjectGame w) => w.Fact("let.leaves") is { Length: Doors_ } s ? s : "......"; public static bool Slid(ProjectGame w) => w.Fact("let.door") == "open";
+    public static bool Burns(ProjectGame w) => w.Fact("let.lamp") == "1"; public static string Doors(ProjectGame w) => w.Fact("let.leaves") is { Length: Doors_ } s ? s : "......"; /* Once the game is over the house stands open. */ public static bool Slid(ProjectGame w) => w.Fact("let.door") == "open" || Over(w);
     public static bool Over(ProjectGame w) => w.Fact("hunt.let") is "killed" or "bound" or "settled"; private static bool Late(ProjectGame w) => w.Hour is > 18 or < 5.2f; private static bool Whole(ProjectGame w) => Doors(w) == "......";
     public static float Lid(ProjectGame w, float blend) => Games.TryGetValue(w, out var n) ? n.LidBefore + (n.Lid - n.LidBefore) * blend : 0;
     /// <summary>What lies on the board just now, the moved stone and the one that flies left out.</summary>
@@ -175,7 +175,7 @@ internal sealed class PaperEyes : Hunt
     public static IEnumerable<Handle> Handles_(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || Far(w.Hunter.Feet, Home.At) > 12) yield break; var n = Of(w); var h = w.Hunter; var p = In(h.Feet); bool inside = Within(p), runs = w.Running is PaperEyes;
-        if (!h.Seated) yield return new("let.door", On(Slid(w) ? Leaf_ + new Vector3(.55f, 0, 0) : Leaf_), Slid(w) ? "Slide the door shut" : "Slide the door open", g => { if (Slid(g)) g.Facts.Remove("let.door"); else g.Facts["let.door"] = "open"; g.Cue("door", On(Leaf_), .7f); }) { Reach = 2.1f };
+        if (!h.Seated && !Over(w)) yield return new("let.door", On(Slid(w) ? Leaf_ + new Vector3(.55f, 0, 0) : Leaf_), Slid(w) ? "Slide the door shut" : "Slide the door open", g => { if (Slid(g)) g.Facts.Remove("let.door"); else g.Facts["let.door"] = "open"; g.Cue("door", On(Leaf_), .7f); }) { Reach = 2.1f };
         if (!inside) yield break;
         if (!h.Seated || !n.Points) yield return new("let.lamp", On(Lamp + new Vector3(0, .35f, 0)), Burns(w) ? "Put out the lamp" : "Light the lamp", g => { if (Burns(g)) { g.Facts.Remove("let.lamp"); g.Cue("blow-hands", On(Lamp), .6f); } else { g.Facts["let.lamp"] = "1"; g.Cue("burn", On(Lamp), .25f); } }) { Reach = 2.5f };
         if (h.Seated)

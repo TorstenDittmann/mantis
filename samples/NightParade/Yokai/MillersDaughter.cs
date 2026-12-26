@@ -36,14 +36,14 @@ internal sealed class MillersDaughter : Hunt
 
     public static string Miller(ProjectGame w)
     {
-        string now = w.Fact("hunt.mill");
+        string now = w.Fact("hunt.mill"); if (UnderDam.Has(w)) return "He looks at what you are carrying. “Not into my hand,” he says. “Put them down somewhere.”"; if (w.Fact("mill.paid") != "" && w.Fact("under.end") is { Length: > 0 } sandals && sandals != "stone") return sandals == "kept" ? "“Twenty years I have made flour,” he says. “I cannot sew a sole.”" : "“I leave the door open now,” he says. “One hears the water better.”";
         if (now == "asked") w.Facts["mill.asked"] = "1";
         if (now is "killed" or "bound" or "settled" && w.Fact("mill.paid") == "")
         {
             // For what he got this time he pays the smaller sum, whatever stood on the paper.
             int mon = w.Fact("mill.suzu") == "given" ? 20 : Tale.Town.Owed(w); w.Facts["mill.paid"] = "1"; if (mon > 0) Tale.Town.Pay(w, mon);
             if (w.Fact("mill.suzu") == "given") return w.Fact("mill.terms") == "quiet" ? "“Quiet,” he says. “That is what it said on the paper.”" : "“It is quiet,” he says, and counts out twenty.";
-            return mon switch { 0 => "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.", 40 => "He counts forty mon into your hand, and does not look at the water.", _ => "He counts twenty mon into your hand, and then he counts them again." };
+            return mon switch { 0 => "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.", 40 => "He counts forty mon into your hand, and does not look at the water.", _ => "He counts twenty mon into your hand, slowly, like bags." };
         }
         return now switch
         {
@@ -61,11 +61,12 @@ internal sealed class MillersDaughter : Hunt
         if (w.Fact("hunt.mill") is "asked" or "signs") w.Facts["mill.manners"] = "1";
         // By her the walker on the road is known. She tells it once the pond is quiet, and only as long as nobody has let it pass.
         if (w.Fact("hunt.mill") is "bound" or "settled" && w.Fact("walker") == "" && w.Fact("suzu.road") != "1") { w.Facts["suzu.road"] = "1"; return "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"; }
+        if (w.Fact("under.end") == "fetched") return "“It holds my foot and writes on a reed,” she says. “It tickles.”";
         return w.Fact("hunt.mill") switch
         {
             "killed" => "She looks at the water and does not answer.",
             "bound" => "“Can it bow in there? There is no room to bow in there.”",
-            "settled" when w.Fact("mill.suzu") == "given" => "“It is only in the evenings,” she says. “One gets used to the cold.”",
+            "settled" when w.Fact("mill.suzu") == "given" => "“It is only in the evenings,” she says. “After a while my feet do not mind.”",
             "settled" when w.Fact("mill.suzu") == "free" => "“He is not good at it yet,” she says. “He forgets to bow.”",
             "settled" => "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
             _ => "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”"
