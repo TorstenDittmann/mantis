@@ -56,7 +56,7 @@ internal sealed class Monkeys
     }
     private const int Old = 0, Comber = 1, Thief = 2;
     private readonly Ape[] _all = [
-        One(Throne, Does.Watches, 1.12f), One(new(1.30f, 0, -.15f), Does.Soaks, .98f), One(new(1.45f, 0, .72f), Does.Soaks, .74f), One(new(-1.35f, 0, -.62f), Does.Soaks, 1.04f), One(new(-.42f, 0, -1.10f), Does.Soaks, .92f), One(new(.62f, 0, -.98f), Does.Soaks, 1),
+        One(Throne, Does.Watches, 1.12f), One(new(1.30f, 0, -.15f), Does.Soaks, .98f), One(new(1.45f, 0, .72f), Does.Soaks, .74f), One(new(-1.18f, 0, -.22f), Does.Soaks, 1.14f), One(new(-.40f, 0, -.72f), Does.Soaks, 1.0f), One(new(.55f, 0, -.52f), Does.Soaks, 1.10f),
         One(new(-1.55f, 0, .42f), Does.Soaks, .66f), One(Slab + new Vector3(.30f, 0, .06f), Does.Combs, 1), One(Slab + new Vector3(-.12f, 0, -.10f), Does.Holds, .90f)];
     private static Ape One(Vector3 home, Does act, float size) => new() { Home = home, Goal = home, At = home, Before = home, Act = act, Own = act, Size = MacaqueBody.Size * size };
 
@@ -71,7 +71,7 @@ internal sealed class Monkeys
     private static float Under(Ape a)
     {
         foreach (var stone in (ReadOnlySpan<Vector3>)[Rock, Throne, Slab]) if (MathF.Abs(a.At.X - stone.X) + MathF.Abs(a.At.Z - stone.Z) < .55f) return stone.Y;
-        float off = Off(a.At.X, a.At.Z); return off < 0 ? Mix(0, a.Act == Does.Soaks && a.Pace < .05f ? -.31f : -.26f, MathF.Min(1, -off / .3f)) : off < .75f ? .10f : High(a.At.X, a.At.Z);
+        float off = Off(a.At.X, a.At.Z); return off < 0 ? Mix(0, a.Act == Does.Soaks && a.Pace < .05f ? -.22f : -.20f, MathF.Min(1, -off / .3f)) : off < .75f ? .10f : High(a.At.X, a.At.Z);
     }
 
     public static void Tick(ProjectGame w)
