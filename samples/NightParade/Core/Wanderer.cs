@@ -103,7 +103,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             // Sitting one looks at everything that lies within reach, and at last for the way out.
             _seated++; _anchorAt = game.Tick; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
             bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
-            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough ? game.Noticed?.FirstOrDefault() : null);
+            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough && _seated / 300 % 2 == 1 ? game.Noticed?.FirstOrDefault() : null);
             if (at == null) return enough && game.Tick % 40 == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : default;
             if (game.Offer?.Id == at.Id && game.Tick % 40 == 0) { if (!Out(at)) _sat.Add(at.Id + at.Text); return new(Held: Interact, Pressed: Interact); }
             if (++_looked > 300) { _looked = 0; if (!Out(at)) _sat.Add(at.Id + at.Text); } return Look(at.At, default);
