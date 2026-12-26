@@ -27,7 +27,7 @@ internal sealed class Wilds
         float h = w.Hour, day = Dawn(h, 5, 6.6f) * (1 - Dawn(h, 17.6f, 19)), night = 1 - Dawn(h, 4.6f, 5.8f) * (1 - Dawn(h, 18, 19.4f)), first = Dawn(h, 4.3f, 5.6f) * (1 - Dawn(h, 8, 11)); var air = Air.Over(w, at); float dry = 1 - .85f * air.Rain;
         // The seasons meet over a stretch of road, as the weather does.
         var out_ = at - Isle.Middle; float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-Pass.Tunnel.South_(at) / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
-        float Of(Region season) { float all = 0; foreach (var (region, share) in new[] { (Region.Red, east * north), (Region.Rain, east * (1 - north)), (Region.Shut, (1 - east) * north), (Region.White, (1 - east) * (1 - north)) }) if (Drift.Turned(region, w.Season) == season) all += share; return all * (1 - dark); }
+        float Of(Region season) { float all = 0; foreach (var (region, share) in new[] { (Region.Red, east * north), (Region.Rain, east * (1 - north)), (Region.Shut, (1 - east) * north), (Region.White, (1 - east) * (1 - north)) }) if (Year.At(w, region) == season) all += share; return all * (1 - dark); }
         float autumn = Of(Region.Red), summer = Of(Region.Rain), winter = Of(Region.Shut), spring = Of(Region.White);
         yield return ("bed_cicadas", .75f * summer * day * dry * calm);
         yield return ("bed_frogs", .7f * summer * night * (1 - .4f * air.Rain) * calm * Hounds.Choir.Loud(w));
@@ -53,7 +53,7 @@ internal sealed class Wilds
         }
         foreach (var (name, want) in Voices(w, feet, calm)) _now[name] = first || !_now.TryGetValue(name, out float now) ? want : now + Math.Clamp(want - now, -.012f, .0016f);
         // In spring somebody sings alone, in the hour before the light and in the one after it.
-        var season = Drift.Turned(Isle.At(feet), w.Season); bool sings = season == Region.White && w.Hour is > 3.4f and < 7.5f or > 17.5f and < 20.5f;
+        var season = Year.At(w, Isle.At(feet)); bool sings = season == Region.White && w.Hour is > 3.4f and < 7.5f or > 17.5f and < 20.5f;
         if (sings && season == Region.White && calm > .8f && --_song <= 0) { _song = _dice.Next(420, 1100); var (s, c) = SinCos(_dice.Range(0, 6.283f)); float far = _dice.Range(18, 45); Now.Add(("nightingale", w.Hunter.Eyes + new Vector3(s * far, 5, c * far), 1)); }
     }
 
