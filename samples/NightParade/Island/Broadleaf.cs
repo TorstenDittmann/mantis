@@ -31,7 +31,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
     public Vector3[] Twigs() => [.. Limbs().Where(l => l.Depth == 3).SelectMany(l => (Vector3[])[l.Line[^1], l.Line[^2]])];
     public (Vector3 From, Vector3 To, float Wide)[] Arms() => [.. Limbs().Where(l => l.Depth == 1).Select(l => (Vector3.Lerp(l.Line[2], l.Line[3], .3f), l.Line[^1], float.Lerp(l.Wide, l.Thin, .58f)))];
 
-    private bool Ancient => Radius > .6f;
+    public bool Ancient => Radius > .6f;
 
     private readonly record struct Limb(Vector3[] Line, float Wide, float Thin, int Depth, uint Seed);
     private List<Limb>? _limbs;
