@@ -11,8 +11,9 @@ using Bone = Mantis.Rendering.Bone;
 /// <summary>What the hind means to do. All shares are from 0 to 1.</summary>
 /// <param name="Graze">Her mouth is in the grass.</param>
 /// <param name="Alert">She has seen something: the neck is high, the ears stand forward and nothing moves.</param>
+/// <param name="Skid">She slides: the forelegs are stemmed against it, and she sits on her haunches.</param>
 /// <param name="Flight">The white hair of the mirror spreads, and the tail stands up.</param>
-internal readonly record struct HindIntent(Vector3 Feet, float Yaw, float Graze, float Alert, float Flight, Vector3? Watch);
+internal readonly record struct HindIntent(Vector3 Feet, float Yaw, float Graze, float Alert, float Flight, Vector3? Watch, float Skid = 0);
 
 /// <summary>Moves the bones of the hind, one tick after the other.</summary>
 internal sealed class HindMotion
@@ -25,7 +26,7 @@ internal sealed class HindMotion
 
     private struct Hoof { public Vector3 Down, From, At; public float Step; public bool Air; }
     private readonly Hoof[] _hooves = new Hoof[4]; private readonly float[] _ears = new float[2];
-    private bool _started; private int _tick; private float _speed, _phase, _go, _graze, _alert, _flight, _look, _up, _stamp;
+    private bool _started; private int _tick; private float _speed, _phase, _go, _graze, _alert, _flight, _look, _up, _stamp, _skid;
     private static readonly float[] Walks = [.75f, .25f, .5f, 0], Bounds = [.42f, .50f, 0, .07f];
     private static float Turned(float a) => a - Round(a / Tau) * Tau;
     private static Vector3 Way(float yaw, float up) { var (s, c) = SinCos(yaw); var (h, f) = SinCos(up); return new(s * f, h, -c * f); }
@@ -38,6 +39,7 @@ internal sealed class HindMotion
         _tick++; Landed.Clear(); Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; bool jumped = !_started || Vector3.Distance(it.Feet, Place.At) > 1.5f; _started = true;
         var moved = jumped ? default : it.Feet - Place.At; Place = (it.Feet, it.Yaw); if (jumped) PlaceBefore = Place;
         float time = _tick / 60f, pace = new Vector2(moved.X, moved.Z).Length() * 60; void To(ref float x, float want, float share) => x = jumped ? want : x + (want - x) * share;
+        To(ref _skid, it.Skid, .22f); if (it.Skid > .1f) pace = 0;
         To(ref _speed, pace, .15f); To(ref _go, pace > .08f ? 1 : 0, .12f); To(ref _graze, it.Graze * (1 - _go * .8f), it.Alert > .5f ? .16f : .035f); To(ref _alert, it.Alert, .12f); To(ref _flight, it.Flight, .14f);
         float look = 0, up = 0; if (it.Watch is { } what) { var way = what - it.Feet - new Vector3(0, 1.15f, 0); look = Math.Clamp(Turned(Atan2(way.X, -way.Z) - it.Yaw), -2.3f, 2.3f); up = Math.Clamp(Atan2(way.Y, new Vector2(way.X, way.Z).Length()), -.4f, .5f); }
         To(ref _look, look, .085f); To(ref _up, up, .10f);
@@ -51,6 +53,7 @@ internal sealed class HindMotion
             bool fore = l < 2; ref var hoof = ref _hooves[l]; float side = l % 2 == 0 ? -1 : 1; var j = Joints[l / 2][3];
             Vector3 Home(Vector3 feet) => feet + Right(it.Yaw) * (side * (j.X * (1 - .35f * _go) + (fore ? .05f * _graze : 0))) + Way(it.Yaw, 0) * (-j.Z + (fore ? .10f * _graze * side : 0));
             var home = floor(Home(it.Feet)); if (Abs(home.Y - it.Feet.Y) > .6f) home.Y = it.Feet.Y; if (jumped) { hoof = new() { Down = home, At = home }; continue; }
+            if (it.Skid > .1f) { hoof.Air = false; home = floor(Home(it.Feet) + Way(it.Yaw, 0) * ((fore ? .26f : .20f) + (side > 0 ? .07f : 0)) * _skid); if (Abs(home.Y - it.Feet.Y) > .6f) home.Y = it.Feet.Y; hoof.Down = hoof.At = Vector3.Lerp(hoof.At + moved, home, .25f); continue; }
             float when = (_phase + float.Lerp(Walks[l], Bounds[l], run)) % 1, off = new Vector2(hoof.Down.X - home.X, hoof.Down.Z - home.Z).Length(); bool gait = pace > .2f;
             if (!hoof.Air && (gait ? when >= duty && when < duty + (1 - duty) * .5f || off > stride * .6f : off > .07f && !_hooves[l ^ 1].Air && !_hooves[(l + 2) % 4].Air)) { hoof.Air = true; hoof.From = hoof.Down; hoof.Step = 0; }
             if (!hoof.Air) { hoof.At = hoof.Down; continue; }
@@ -67,7 +70,7 @@ internal sealed class HindMotion
         void Set(int i, (Vector3 At, Quaternion Turn) f, float sy = 1, float s = 1) => Put(i, f.At, f.Turn, sy, s);
         float slope = Atan2(floor(World(new(0, 0, -.28f))).Y - floor(World(new(0, 0, .40f))).Y, .68f), rock = Cos(Tau * (_phase - .10f)), leap = Sin(Tau * _phase), sway = Sin(Tau * _phase) * _go * (1 - run), breath = Sin(time * (1.6f + 5 * run));
         // Grazing she leans on her forelegs, in a bound the whole back is a spring.
-        float pitch = slope - .085f * _graze + run * .17f * rock, high = -.035f * _graze + run * (.09f * leap + .07f) + .006f * Sin(Tau * 2 * _phase) * _go * (1 - run), fold = run * .17f * leap;
+        float pitch = slope - .085f * _graze + run * .17f * rock + .26f * _skid, high = -.13f * _skid - .035f * _graze + run * (.09f * leap + .07f) + .006f * Sin(Tau * 2 * _phase) * _go * (1 - run), fold = run * .17f * leap;
         var middle = new Vector3(sway * .012f, Middle.Y + high, Middle.Z); var heart = middle + Way(0, BackUp + pitch) * Vector3.Distance(Middle, Heart); var withers = heart + Way(0, ChestUp + pitch + fold * .3f) * Vector3.Distance(Heart, Withers); var root = middle - Way(0, RumpUp + pitch - fold) * Vector3.Distance(Middle, Root);
         Vector3 Lean(float a) => new(Cos(a), Sin(a), 0); var chest = DogBody.Frame(heart, withers, Lean(sway * .03f)); var hip = DogBody.Frame(middle, root, Lean(-sway * .06f));
         Set(Chest, chest, 1, 1 + .012f * breath); Set(Loin, DogBody.Frame(middle, heart, Vector3.UnitX)); Set(Pelvis, hip);
