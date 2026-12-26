@@ -71,7 +71,14 @@ internal static class Manners
     }
 
     /// <summary>From how far away one still sees how somebody stands.</summary>
-    public static float Seen(string who) => Of.GetValueOrDefault(who, Common).Own ? 30 : 14;
+    public static float Seen(string who) => Way_(who).Own ? 30 : 14;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Way> Ways = [];
+    // Whoever has no way of their own has that of their kind, and the arms do what they have always done if there was something.
+    private static Way Way_(string who) => Ways.GetOrAdd(who, name =>
+    {
+        var own = Of.GetValueOrDefault(name, Common); if (own.Own || Bodies.Of(name) is not { } kind) return own; int seed = name.Sum(c => c); bool other = seed % 2 == 1; var arms = own.Rests ?? Bodies.Arms(kind, seed / 2); var (sways, shift) = Bodies.Weight(kind);
+        return own with { Own = true, Sways = own == Common ? sways : own.Sways, Shift = own == Common ? shift : own.Shift, Rests = s => { Bodies.Stands(kind, other, s); arms?.Invoke(s); } };
+    });
     // The four ways of standing, each a figure that one could draw in five lines.
     private static void Belt(Stance s)
     {
@@ -97,7 +104,7 @@ internal static class Manners
     /// <param name="turn">Which way the body looks, as an angle.</param>
     public static Action<Stance>? Hands(string who, string? says, float since, float time, float near, Vector3 feet, float turn, bool armsFree)
     {
-        var way = Of.GetValueOrDefault(who, Common); int seed = who.Sum(c => c); var pieces = says == null || !armsFree ? [] : Read(who, says); float over = pieces.Length == 0 ? 0 : Ease((pieces[^1].To + 1.6f - since) / 1.1f) * Ease((since + .5f) / .6f), rests = armsFree && way.Rests != null ? way.Own ? .999f : Max(over, near * .999f * Ease(near)) : 0;
+        var way = Way_(who); int seed = who.Sum(c => c); var pieces = says == null || !armsFree ? [] : Read(who, says); float over = pieces.Length == 0 ? 0 : Ease((pieces[^1].To + 1.6f - since) / 1.1f) * Ease((since + .5f) / .6f), rests = armsFree && way.Rests != null ? way.Own ? .999f : Max(over, near * .999f * Ease(near)) : 0;
         var (side, moving) = Foot(time, seed, way.Sways); return s =>
         {
             Shift(s, side * way.Shift, moving); if (rests > .01f) s.Part(rests, way.Rests!);

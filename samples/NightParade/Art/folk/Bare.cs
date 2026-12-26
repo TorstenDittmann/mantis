@@ -84,7 +84,7 @@ static class Bare
         // Only the shoulders are asked for: the head belongs to somebody else, and the floor of the pool is dark.
         var only = new Clay(); only.Add(new Free(middle, .74f, p => { float cut = Max(Low - .012f - p.Y, p.Y - High); return cut > .06f ? cut : Max(d(p), cut); }), 0);
         static float Care(Vector3 p) => Abs(p.X) > .50f ? 7 : p.Y > 1.0f ? 1.4f : .5f; var parts = new List<Part>();
-        foreach (var (name, cell, budget) in new[] { ("near", .0024f, 15000), ("mid", .004f, 3000), ("far", .008f, 520) })
+        foreach (var (name, cell, budget) in new[] { ("near", .0024f, 6000), ("mid", .004f, 2200), ("far", .008f, 520) })
         {
             var h = Mesher.Cast(only, cell, budget, name == "far" ? null : Care); var keep = new List<int>(); foreach (var t in h.Index.Chunk(3)) { var m = (h.At[t[0]] + h.At[t[1]] + h.At[t[2]]) / 3; if (m.Y > Low && m.Y < Rim(m)) keep.AddRange(t); }
             var used = keep.Distinct().ToArray(); var to = used.Select((v, i) => (v, i)).ToDictionary(q => q.v, q => q.i); var part = new Part(name, new() { At = [.. used.Select(i => h.At[i])], Normal = [.. used.Select(i => h.Normal[i])], Uv = [.. used.Select(i => { var p = h.At[i]; return new Vector2(p.X + .62f * p.Z, p.Y + .47f * p.Z); })], Index = [.. keep.Select(i => to[i])] });
