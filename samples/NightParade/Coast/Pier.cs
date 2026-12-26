@@ -21,7 +21,7 @@ internal static class Pier
     private static readonly Look Clay = new("stoneware", new Wear(.55f, .5f, .12f, .6f) { Uneven = 1, Tint = new(1.15f, .80f, .60f, .8f) }), Netting = new("rope", new Wear(.4f, 0, 0, .7f) { Tint = new(.30f, .21f, .145f, .6f) }), Red = new("canvas", new Wear(.05f, 0) { Uneven = .3f, Tint = new(.80f, .045f, .028f, .1f) }), Bleached = new("rope", new Wear(.4f, 0) { Tint = new(.52f, .36f, .32f, .4f) }), New = new("hinoki", new Wear(.02f, .1f) { Uneven = .3f, Tint = new(1.18f, 1.0f, .78f, 1) });
 
     private static float Dice(int k) => Maker.Dice(k, 910);
-    public static readonly House Made = new("coast-pier", (m, fine, _) => { Boards(m); Below(m, fine); Rack(m, fine); Pots(m, fine); Hanging(m, fine); }, 17) { Plain = 60 };
+    public static readonly House Made = new("coast-pier", (m, fine, _) => { Boards(m); Below(m, fine); Rack(m, fine); Bundle(m, fine); Pots(m, fine); Hanging(m, fine); }, 17) { Plain = 60 };
 
     private static bool Post(int i) => i % 2 == 1;
 
@@ -76,7 +76,7 @@ internal static class Pier
     /// </summary>
     private static void Net(Maker m, float x, float top, float z0, float z1, float drop, int side, int seed, float gather)
     {
-        float wide = z1 - z0; int across = (int)(wide * gather / .085f), down = (int)(drop / .075f);
+        float wide = z1 - z0; int across = (int)(wide * gather / .25f), down = (int)(drop / .19f);
         Vector3 At(float u, float v)
         {
             float z = u * across, fold = .5f + .5f * Sin(u * wide * 9.5f + 1.7f * Maker.Wave(u * 6, seed, 920)), sag = .16f * Sin(PI * Math.Clamp(u, 0, 1)) + .10f * Maker.Wave(u * 5, seed + 3, 921);
@@ -85,12 +85,25 @@ internal static class Pier
         for (int i = -down; i <= across; i++) foreach (int s in (int[])[-1, 1])
         {
             var line = new List<Vector3>(); for (int k = 0; k <= down; k++) { float u = (s > 0 ? i + k : across - i - k) / (float)across; if (u is >= 0 and <= 1) line.Add(At(u, k / (float)down)); } if (line.Count < 2) continue;
-            m.Tube(Netting, line.ToArray(), _ => .0021f, new Vector3(1, .96f, .9f), 3, null, seed + i + 700, false, .02f);
+            m.Tube(Netting, line.ToArray(), _ => .0085f, new Vector3(3.2f, 2.1f, 1.4f), 4, null, seed + i + 700, false, .02f);
         }
         // The lower cord carries sinkers of clay, the upper one floats of light wood.
-        var hem = new Vector3[61]; var head = new Vector3[41]; for (int i = 0; i <= 60; i++) hem[i] = At(i / 60f, 1); for (int i = 0; i <= 40; i++) head[i] = At(i / 40f, .03f); m.Tube(Looks.Rope, hem, _ => .0065f, null, 6, null, 0, true, .05f); m.Tube(Looks.Rope, head, _ => .006f, null, 6, null, 0, true, .05f);
-        for (int i = 1; i < 14; i++) { var p = At(i / 14f, 1); m.Turned(Clay, p - new Vector3(0, .034f, 0), [new(.006f, 0), new(.017f, .004f), new(.020f, .026f), new(.017f, .052f), new(.006f, .056f)], new Vector3(.9f, .8f, .72f) * (.7f + .5f * Dice(seed + i)), 9, Quaternion.CreateFromYawPitchRoll(Dice(seed + i + 9) * 6, 0, .3f), .04f); }
-        for (int i = 0; i < 7; i++) { var p = At((i + .5f) / 7, .05f) + new Vector3(side * .035f, 0, 0); m.Box(Looks.Hinoki, new(.026f, .040f, .115f), Matrix4x4.CreateRotationX(.3f * (Dice(seed + i + 20) - .5f)) * Matrix4x4.CreateTranslation(p), new Vector3(.34f, .27f, .21f) * (.8f + .4f * Dice(seed + i + 30)), .012f); }
+        var hem = new Vector3[61]; var head = new Vector3[41]; for (int i = 0; i <= 60; i++) hem[i] = At(i / 60f, 1); for (int i = 0; i <= 40; i++) head[i] = At(i / 40f, .03f); m.Tube(Looks.Rope, hem, _ => .016f, null, 6, null, 0, true, .05f); m.Tube(Looks.Rope, head, _ => .014f, null, 6, null, 0, true, .05f);
+        for (int i = 1; i < 8; i++) { var p = At(i / 8f, 1); m.Turned(Clay, p - new Vector3(0, .085f, 0), [new(.012f, 0), new(.038f, .010f), new(.046f, .055f), new(.036f, .105f), new(.012f, .115f)], new Vector3(.9f, .8f, .72f) * (.7f + .5f * Dice(seed + i)), 9, Quaternion.CreateFromYawPitchRoll(Dice(seed + i + 9) * 6, 0, .3f), .04f); }
+        for (int i = 0; i < 7; i++) { var p = At((i + .5f) / 7, .05f) + new Vector3(side * .035f, 0, 0); Float(m, p, .3f * (Dice(seed + i + 20) - .5f), 0, seed + i); }
+    }
+
+    /// <summary>A float of light wood, as long as a hand, painted so that one finds it on the water.</summary>
+    private static void Float(Maker m, Vector3 at, float lean, float turn, int own) => m.Box(Looks.Hinoki, new(.055f, .085f, .21f), Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), new Vector3(1.10f, .56f, .20f) * (.8f + .4f * Dice(own + 30)), .024f);
+
+    /// <summary>The net for tomorrow, thrown together into one soft heap: broad folds, some of its cords over them, and the floats on top.</summary>
+    private static void Bundle(Maker m, Maker fine)
+    {
+        Vector3 at = new(1.72f, .01f, -2.15f); Vector3 On(float a, float v) { float fold = Sin(a * 3 + 2.2f * v + .6f), r = .74f * v * (1 + .16f * Sin(a * 2 + 1) + .10f * fold * v); return at + new Vector3(Cos(a) * r, .44f * Pow(Max(0, 1 - v), .85f) * (1 + .35f * Sin(a * 2 + .4f) * v) + .055f * (1 + fold) * v * (1 - v) * 4, Sin(a) * r * 1.12f); }
+        m.Sheet(Netting, (u, v) => On(u * Tau, v), m.Coarse ? 14 : 34, m.Coarse ? 5 : 10, Vector3.UnitY, (u, v) => new(u * 5, v * 1.2f), (u, v) => { float fold = .5f + .5f * Sin(u * Tau * 3 + 2.2f * v + .6f); return new(Vector3.Lerp(new(1.5f, 1.15f, 1.15f), new(3.9f, 2.6f, 1.7f), Mantis.Core.Easing.Smooth(Math.Clamp((fold - .35f) / .3f, 0, 1))) * (1.05f - .25f * v), 1); });
+        for (int i = 0; i < 9; i++) foreach (int s in (int[])[-1, 1]) { var line = new Vector3[11]; for (int k = 0; k <= 10; k++) line[k] = On(i * Tau / 9 + s * k * .16f, .12f + .086f * k) + new Vector3(0, .012f, 0); fine.Tube(Netting, line, _ => .0105f, new(5.2f, 3.8f, 2.6f), 5, null, i, false, .02f); }
+        for (int i = 0; i < 6; i++) { float a = i * 1.9f + .5f, v = .30f + .11f * i; Float(m, On(a, v) + new Vector3(0, .035f, 0), .5f * (Dice(i + 60) - .5f), a, i + 60); }
+        var rope = new Vector3[25]; for (int i = 0; i < 25; i++) rope[i] = On(-.8f + i * .16f, .80f - .010f * i) + new Vector3(0, .025f, 0); fine.Tube(Looks.Rope, rope, _ => .020f, null, 7, null, 0, true, .05f);
     }
 
     private static void Rack(Maker m, Maker fine)

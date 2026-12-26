@@ -44,11 +44,11 @@ static class Hand
             var p = Finger(f); float r = Fingers[f].Thick; var way = Vector3.Normalize(p[1] - p[0]); var up = Up(f); var turn = Look(way, up);
             if (f > 0) c.Cone(P(Fingers[f].At.X / Grown * .55f, .004f, -.030f), p[0] + up * r * .05f, .0100f, r * 1.05f, .006f);
             // Three blocks, each a little narrower, with a square knuckle before the first and a hard edge at every joint.
-            c.Add(new Slab(p[0] + up * r * .16f, V(r * 1.12f, r * 1.06f, r * 1.10f), r * .55f, turn), f == 0 ? .008f : .004f);
+            c.Add(new Slab(p[0] + up * r * .30f, V(r * 1.06f, r * 1.10f, r * 1.05f), r * .42f, turn), f == 0 ? .008f : .004f);
             for (int k = 0; k < 3; k++)
             {
                 float thick = r * (k == 0 ? 1.02f : k == 1 ? .96f : .88f), l = Vector3.Distance(p[k], p[k + 1]); var m = (p[k] + p[k + 1]) / 2;
-                c.Add(new Slab(m - way * (k == 2 ? thick * .10f : 0), V(thick * .98f, thick * .92f, l / 2 + thick * (k == 2 ? .10f : .45f)), thick * (k == 2 ? .70f : .52f), turn), .0022f);
+                c.Add(new Slab(m - way * (k == 2 ? thick * .10f : 0), V(thick * .93f, thick * .94f, l / 2 + thick * (k == 2 ? .10f : .45f)), thick * (k == 2 ? .70f : .52f), turn), .0022f);
                 if (k > 0) c.Add(new Slab(p[k] + up * thick * .12f, V(thick * 1.03f, thick * .98f, thick * .62f), thick * .42f, turn), .0014f);
             }
             // The nail is a clear plate.
@@ -63,5 +63,12 @@ static class Hand
         for (int f = 0; f < 5; f++) { var q = Finger(f); float r = Fingers[f].Thick; var way = Vector3.Normalize(q[1] - q[0]); var up = Up(f); var d = p - (Vector3.Lerp(q[2], q[3], .64f) + up * r * .80f); float a = Vector3.Dot(d, way) / (r * .84f), b = Vector3.Dot(d, Vector3.Cross(way, up)) / (r * .64f), h = Vector3.Dot(d, up); if (Abs(a) < 1 && Abs(b) < 1 && Abs(h) < .0035f && Vector3.Dot(n, up) > .4f) return .55f + .45f * Smooth(-.9f, .95f, a); }
         // How red it is: knuckles, tips and the palm.
         float red = 0; for (int f = 0; f < 5; f++) { var q = Finger(f); red = Max(red, Max(Bell(Vector3.Distance(p, q[0]), .014f) * (n.Y > 0 ? 1 : .4f), Max(Bell(Vector3.Distance(p, q[1]), .010f), Max(Bell(Vector3.Distance(p, q[2]), .008f), Bell(Vector3.Distance(p, q[3]), .013f))))); } return .45f * red;
+    }
+    /// <summary>How dark a finger is painted: its back is light, the side to the little finger is a second, darker plane, and where two fingers lie side by side there is a line of shade that stays there however they bend.</summary>
+    public static float Between(Vector3 p, Vector3 n)
+    {
+        int best = 0; float least = 1, along = 0; for (int f = 0; f < 5; f++) { var q = Finger(f); var d = q[3] - q[0]; float t = Vector3.Dot(p - q[0], d) / d.LengthSquared(), far = Vector3.Distance(p, q[0] + d * Math.Clamp(t, 0, 1)) / Fingers[f].Thick; if (t > -.12f && far < least * 10) (best, least, along) = (f, far / 10, t); }
+        if (least * 10 > 1.7f || along <= -.12f) return 0; { var q = Finger(best); var way = Vector3.Normalize(q[3] - q[0]); var out_ = Vector3.Cross(way, Up(best)); float a = Vector3.Dot(n, out_), side = Vector3.Dot(p - (q[0] + way * Vector3.Dot(p - q[0], way)), out_) / Fingers[best].Thick, from = Smooth(-.12f, .06f, along);
+            float plane = .42f * Smooth(.15f, .45f, a), gap = Max(best is > 0 and < 4 ? Smooth(.62f, .92f, side) : 0, best > 1 ? Smooth(.62f, .92f, -side) : 0); return from * Max(plane, .92f * gap); }
     }
 }

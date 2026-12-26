@@ -50,7 +50,7 @@ internal static partial class Roots
                 to.Corners.Add(at);
             }
         }
-        return [.. slices.Select(s => rough ? ([.. s.Points], [.. s.Corners]) : Lean.Fewer([.. s.Points], [.. s.Corners], outside ? .40f : .46f))];
+        return [.. slices.Select(s => rough ? ([.. s.Points], [.. s.Corners]) : Lean.Fewer([.. s.Points], [.. s.Corners], outside ? .30f : .36f))];
     }
 
     // ---------------------------------------------------------------- the room
@@ -169,7 +169,7 @@ internal static partial class Roots
     {
         var all = new List<PlacedPlant>(); int n = 0; for (float x = -25; x < 24; x += .36f) for (float z = -21; z < 23; z += .36f)
         {
-            n++; float px = x + .36f * Dice(n, 91), pz = z + .36f * Dice(n, 92); var q = Seen(px, pz); float up = q.Hill - Land; bool open = q.Down < .10f && q.Path > 2.6f; if (open || up < -.13f || Isle.RoadOff(X0 + px, Z0 + pz) < 1.5f || new Vector2(px - StumpX, pz - StumpZ).Length() < 2.4f) continue; bool cut = q.Down < .85f && q.Path > 2.6f; float foot = S(.75f, .05f, up) * S(-.13f, -.05f, up), brim = cut ? 1 : foot, patch = SeededNoise.Value(new Vector2(px / 2.7f, pz / 2.7f), 93);
+            n++; float px = x + .36f * Dice(n, 91), pz = z + .36f * Dice(n, 92); var q = Seen(px, pz); float up = q.Hill - Land; bool open = q.Down < .10f && q.Path > 2.6f; if (open || up < -.13f || Isle.RoadOff(X0 + px, Z0 + pz) < 1.5f || new Vector2(px - StumpX, pz - StumpZ).Length() < 3.9f) continue; bool cut = q.Down < .85f && q.Path > 2.6f; float foot = S(.75f, .05f, up) * S(-.13f, -.05f, up), brim = cut ? 1 : foot, patch = SeededNoise.Value(new Vector2(px / 2.7f, pz / 2.7f), 93);
             if (Dice(n, 94) > .34f + .62f * brim + .55f * S(.48f, .70f, patch) * (1 - brim)) continue; all.Add(new(X0 + px, Z0 + pz) { Height = Level + q.Hill - .03f, Turn = Dice(n, 95), Scale = .60f + .40f * Dice(n, 96) + (cut ? .75f : .55f * brim) * (.5f + .5f * Dice(n, 97)) });
         }
         return [.. all];
@@ -179,7 +179,7 @@ internal static partial class Roots
     /// <summary>One branch has come out of the broken trunk, on the side of the road, and it blossoms in every season. When she is dead the blossom lies on the hill.</summary>
     private static readonly Lazy<(Vector3 Foot, Vector3[][] Limbs)> Branch = new(() =>
     {
-        var foot = (Touch(new(StumpX - 1.45f, Land + 7, StumpZ + .9f), -Vector3.UnitY, 9)?.At ?? new(StumpX - 1.5f, Land + 3, StumpZ + .9f)) - new Vector3(0, .15f, 0); var all = new List<Vector3[]>(); void Limb(Vector3 from, Vector3 way, float l, int deep, int seed)
+        var foot = (Touch(new(StumpX - 2.2f, Land + 14, StumpZ + 1.0f), -Vector3.UnitY, 15)?.At ?? new(StumpX - 2.2f, Land + 5, StumpZ + 1.0f)) - new Vector3(0, .15f, 0); var all = new List<Vector3[]>(); void Limb(Vector3 from, Vector3 way, float l, int deep, int seed)
         {
             var line = new Vector3[9]; var at = from; for (int i = 0; i < 9; i++) { line[i] = at; way = Vector3.Normalize(way + new Vector3(.34f * Maker.Wave(i * .7f, seed, 3330), .10f + .22f * Maker.Wave(i * .7f, seed, 3331), .34f * Maker.Wave(i * .7f, seed, 3332))); at += way * (l / 8); } all.Add(line); if (deep == 0) return;
             for (int k = 0; k < 3 + deep; k++) { int j = 2 + k * 6 / (3 + deep); float a = seed * 1.7f + k * 2.4f; var side = Vector3.Normalize(Vector3.Cross(way, new(Cos(a), .3f, Sin(a)))); Limb(line[j], Vector3.Normalize(way * .7f + side + new Vector3(0, .25f, 0)), l * (.62f - .04f * k), deep - 1, seed * 7 + k + 1); }

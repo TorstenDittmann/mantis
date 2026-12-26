@@ -40,7 +40,7 @@ internal sealed partial class Townhouse(int seed, Opening[] front)
     /// <summary>What light does with it: day paper is only paper, by night a lamp is behind it.</summary>
     public void Build(Maker shell, Maker fine, Maker day, Maker night)
     {
-        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse; if (Outline != Outline.None) { Strong(shell, fine, day, night); return; }
+        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse; if (Outline != Outline.None || Sturdy) { Strong(shell, fine, day, night); return; }
         float x = X, z = Z, plate = Plate; int n = front.Length;
         // Stones under a sill, posts, plates.
         for (int i = 0; i <= n; i++) foreach (int s in (int[])[-1, 1]) { float px = -x + i * Ken; shell.Stone(Looks.Field, new(px, .04f, s * z), new(.42f, .34f, .38f), px + s, .7f, null, 12); shell.Timber(Looks.Cedar, new(px, .16f, s * z), new(px, plate, s * z), .135f, .135f, Vector3.UnitX, new(.62f, .56f, .50f), .004f, default, .010f); }

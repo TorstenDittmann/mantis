@@ -57,20 +57,20 @@ internal static class SatoriFace
         {
             int side = s; Vector3 S(Vector3 v) => B.Head + Side(v, side);
             // The color says where on the ball a point is. The shader paints iris and veil there.
-            flesh.Sheet(36, 24, true, (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); float bulge = 1 + .05f * Smooth(.55f, .15f, v * (.35f + .65f * v) * PI); return S(B.EyeAt) + new Vector3(b * r, a * r, -z) * EyeSize * bulge; }, (_, _) => new(B.Eye + side, 1),
+            flesh.Sheet(18, 10, true, (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); float bulge = 1 + .05f * Smooth(.55f, .15f, v * (.35f + .65f * v) * PI); return S(B.EyeAt) + new Vector3(b * r, a * r, -z) * EyeSize * bulge; }, (_, _) => new(B.Eye + side, 1),
                 (u, v) => { var (a, b) = SinCos(-u * Tau); var (r, z) = SinCos(PI * v * (.35f + .65f * v)); return new(b * r * .5f + .5f, a * r * .5f + .5f, EyeBall, z); }, new(.04f, .04f), true);
             for (int l = 0; l < 2; l++)
             {
-                int low = l; flesh.Sheet(26, 12, false, (u, v) =>
+                int low = l; flesh.Sheet(14, 6, false, (u, v) =>
                 {
                     var (sin, cos) = SinCos(PI * (u * 1.02f - .01f)); float over = v * PI * .62f; var (up, front) = SinCos(over); float thick = 1.035f + .050f * Smooth(0, .20f, v) - .03f * Smooth(.4f, 1, v) + .012f * Hill(v - .38f, .05f) - .012f * Hill(v - .50f, .05f);
                     return S(B.EyeAt) + new Vector3(cos * 1.04f, sin * up * (low == 0 ? 1 : -1), -sin * front) * EyeSize * thick;
                 }, (_, _) => new(B.Lid + side * 2 + low, 1), (u, v) => new(.42f - .2f * v, .62f + .38f * Smooth(0, .25f, v), Skin, 0), new(.03f, .02f), low == 0);
             }
             // The ear, in front and behind, and the moss in it.
-            for (int f = 0; f < 2; f++) { bool behind = f == 1; flesh.Sheet(56, 26, true, (u, v) => S(B.EarAt + new Vector3(.0230f, .012f, .002f) + Shell(Max(v, .002f), u * Tau, behind)), (_, _) => new(B.Ear + side, 1), (u, v) => new(.16f + .22f * Smooth(.8f, 1, v), behind ? .9f : .25f + .75f * Smooth(.15f, .75f, v), Skin, 0), new(.10f, .03f), (side == 1) == behind); }
+            for (int f = 0; f < 2; f++) { bool behind = f == 1; flesh.Sheet(26, 9, true, (u, v) => S(B.EarAt + new Vector3(.0230f, .012f, .002f) + Shell(Max(v, .002f), u * Tau, behind)), (_, _) => new(B.Ear + side, 1), (u, v) => new(behind ? -.2f : -.19f + .12f * Smooth(.80f, .3f, v), behind ? .7f : .15f + .75f * Smooth(.10f, .85f, v), Skin, 0), new(.10f, .03f), (side == 1) == behind); }
             var hole = B.EarAt + new Vector3(.0230f, .012f, .002f) + Shell(.02f, 0, false); var way = Vector3.Normalize(Shell(.02f, 0, false) - Shell(.02f, 0, true));
-            for (int k = 0; k < 90; k++)
+            for (int k = 0; k < 60; k++)
             {
                 float D(int n) => SeededNoise(k, n + side * 9); float a = D(1) * Tau, r = Sqrt(D(2)); var x = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var y = Vector3.Cross(x, way); var off = x * (Cos(a) * r) + y * (Sin(a) * r * 1.25f); var from = hole + off * .0085f + way * (.0035f * (1 - r)); var to = Vector3.Normalize(way + off * 1.1f + new Vector3(D(3) - .5f, D(4) - .8f, D(5) - .5f) * .9f) * (.0050f + .0080f * D(6)); var across = Vector3.Normalize(Vector3.Cross(to, new(D(7) - .5f, D(3) - .5f, D(1) - .5f))) * .0018f;
                 flesh.Sheet(1, 3, false, (u, v) => S(from + to * v + new Vector3(0, -.0030f * v * v, 0) + across * ((u * 2 - 1) * (1 - v * .85f))), (_, _) => new(B.Ear + side, 1), (_, v) => new(v, D(2), Moss, D(5)), new(.004f, .010f), side == 1);
@@ -79,14 +79,14 @@ internal static class SatoriFace
             foreach (var (at, high, lower) in ((float, float, bool)[])(s == 1 ? [(.13f, .0085f, false), (.42f, .0080f, false), (.90f, .0062f, false), (.16f, .0080f, true), (.60f, .0066f, true)] : [(.14f, .0092f, false), (.74f, .0110f, false), (.36f, .0084f, true), (.66f, .0070f, true), (1.0f, .0060f, true)]))
             {
                 float a = at * 1.3f, lean = .22f * (SeededNoise((int)(at * 100), s) - .5f); var foot = lower ? new Vector3(.0258f * Sin(a), -.0655f, -.0540f - .0375f * Cos(a)) : new Vector3(.0268f * Sin(a), -.0500f, -.0550f - .0385f * Cos(a)); int bone = lower ? B.Jaw : B.Skull;
-                flesh.Sheet(12, 7, true, (u, v) =>
+                flesh.Sheet(6, 4, true, (u, v) =>
                 {
                     var (n, c) = SinCos(-u * Tau); float r = .0031f * Sqrt(Max(0, 1 - Pow(v, 6))) * (1 - .15f * v); if (v >= 1) r = 0; var front = new Vector3(Sin(a), 0, -Cos(a)); var right = new Vector3(Cos(a), 0, Sin(a)); float y = v * high * (lower ? 1 : -1);
                     var p = foot + right * (c * r + lean * v * high) + front * (n * r * .62f) + new Vector3(0, y, 0); return S(lower ? SatoriClay.Dropped(p) : p);
                 }, (_, _) => new(bone, 1), (u, v) => new(v, 0, Tooth, SeededNoise((int)(at * 90), 4)), new(.012f, .012f), lower != (side == 1));
             }
         }
-        flesh.Sheet(16, 16, true, (u, v) => { var (n, c) = SinCos(u * Tau); float w = Pow(Sin(Min(1, v * .96f + .04f) * PI * .94f), .45f); return B.Head + SatoriClay.Dropped(new(c * .0165f * w * (1 - .25f * v), -.0640f + n * .0046f * w, -.018f - v * .066f)); }, (_, _) => new(B.Jaw, 1), (u, v) => new(v, Smooth(-.6f, .8f, Sin(u * Tau)), Tongue, 0), new(.04f, .07f), true);
+        flesh.Sheet(9, 7, true, (u, v) => { var (n, c) = SinCos(u * Tau); float w = Pow(Sin(Min(1, v * .96f + .04f) * PI * .94f), .45f); return B.Head + SatoriClay.Dropped(new(c * .0165f * w * (1 - .25f * v), -.0640f + n * .0046f * w, -.018f - v * .066f)); }, (_, _) => new(B.Jaw, 1), (u, v) => new(v, Smooth(-.6f, .8f, Sin(u * Tau)), Tongue, 0), new(.04f, .07f), true);
     }
     private static float SeededNoise(int i, int k) => At(new Vector3(i * 1.37f + .31f, k * 2.17f + .71f, 3.3f)) is var n ? Frac(n * 97.31f + i * .618034f) : 0;
     private static float Frac(float v) => v - Floor(v);

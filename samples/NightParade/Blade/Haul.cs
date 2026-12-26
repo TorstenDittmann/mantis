@@ -29,7 +29,7 @@ internal static class Haul
         if (_cradled) { if (!Yokai.WetWomanPicture.Cradle(canvas, w, limbs, eyes, low)) { limbs.Right = (new Vector3(.21f, -.36f, -.30f) + low, Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1); limbs.Hand = limbs.Right; } }
         else if (Mine.Of(w).Aboard) Sculls(canvas, w, Mine.Of(w), limbs, back, low);
         else if (h.Scoops) Scoops(canvas, w, n, limbs, eyes, back, low); else Pulls(canvas, w, n, limbs, eyes, back, low);
-        limbs.Bare = true; limbs.Twist = 0; limbs.Shoulders = h.Scoops ? new(0, -.27f, .08f) : new(0, -.36f, -.06f); limbs.Wide = h.Scoops ? 0 : .20f; limbs.Wring = 0; limbs.Off = 0; limbs.Over = limbs.Falls = 0; limbs.Inside = limbs.Sticks = false; limbs.Draw(canvas.Scene, Strokes.Low, eyes); (limbs.Right, limbs.Hand, limbs.Bare, limbs.Wide) = (null, null, false, 0); return true;
+        limbs.Bare = true; limbs.Twist = 0; limbs.Shoulders = h.Scoops ? new(0, -.27f, .08f) : new(0, -.36f, -.06f); limbs.Wide = h.Scoops ? 0 : .20f; limbs.Wring = 0; limbs.Off = 0; limbs.Over = limbs.Falls = 0; limbs.Inside = limbs.Sticks = false; limbs.Lies = Cave.Of(w).Lies; limbs.Draw(canvas.Scene, Strokes.Low, eyes); (limbs.Right, limbs.Hand, limbs.Bare, limbs.Wide, limbs.Lies) = (null, null, false, 0, false); return true;
     }
 
     /// <summary>The scoop where it lies when nobody holds it.</summary>

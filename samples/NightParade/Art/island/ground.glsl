@@ -27,7 +27,7 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
     // Petals lie thick where the wind lets them down.
     if (white > .01) { float drift = smoothstep(.54, .60, cloud(p.xz * .33 + 53.) + .30 * (fine - .5)); c = mix(c, mix(vec3(.52, .37, .42), vec3(.72, .60, .62), smoothstep(.40, .60, fine)), (.10 + .72 * drift) * (1. - .8 * trod) * white * (1. - smoothstep(.3, .6, share.w))); }
     // From afar the ground is one colour, the same that the far land has. Close by the areas keep the way in which they differ from the floor of the first forest.
-    vec3 one = i.color.rgb; float light = dot(c, vec3(.3, .55, .15)); c = mix(c, one * mix(vec3(clamp(light / .075, .5, 1.6)), clamp(c / vec3(.105, .080, .034), .35, 2.2), .45), i.color.a * .75 * (1. - blend.w) * (1. - blend.z));
+    vec3 one = i.color.rgb; float light = dot(c, vec3(.3, .55, .15)); c = mix(c, one * mix(vec3(clamp(light / .075, .5, 1.6)), clamp(c / vec3(.100, .092, .040), .40, 1.5), .36), i.color.a * .75 * (1. - blend.w) * (1. - blend.z));
     // Whatever the sea reaches is dark. Where the last wave ended lies weed, and higher up a line from the last storm that has dried.
     float soaked = 0.;
     if (beach > 0.) {

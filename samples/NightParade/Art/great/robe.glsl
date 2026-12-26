@@ -1,40 +1,21 @@
-// The robes of Sarugami, five of them, one over the other, the youngest on top. Vertex color: x which one (tenths), y how open to the light, z how near an edge that frays (1 at the edge), w 1 cloth, 2 straw rope, 3 paper. The coordinates are metres.
-float cloud(vec2 p) { return .5 * noise2(p) + .27 * noise2(p * 2.1 + 7.) + .15 * noise2(p * 4.3 + 19.) + .08 * noise2(p * 8.9 + 31.); }
-// Threads over and under each other: how high, and the slope both ways.
-vec3 weave(vec2 uv, float many) {
-    vec2 q = uv * many + .9 * vec2(noise2(uv * vec2(many * .06, many * .5)), noise2(uv * vec2(many * .5, many * .06))), f = fract(q) - .5; float over = mod(floor(q.x) + floor(q.y), 2.) * 2. - 1.; vec2 bow = 1. - 4. * f * f; return vec3(mix(bow.y, bow.x, step(0., over)), over > 0. ? -f.x * 1.6 : f.x * .4, over > 0. ? f.y * .4 : -f.y * 1.6);
-}
-// Six-sided shells with a flower in each, woven with gold. 0 to 1.
+// The robes of Sarugami, painted: red silk with large shells of gold, a pale one below it and an old blue one. Vertex color: x which one (tenths), y how open to the light, z how near the edge (1 at the edge), w 1 cloth, 2 straw rope, 3 paper. The coordinates are metres, down the cloth first.
+//= HAND vec4(1.1, 4., .7, .16) HOLD .12
+// Six-sided shells with a flower in each. 0 to 1.
 float shells(vec2 p) {
     vec2 a = vec2(1., 1.7320508), h = a * .5, u = mod(p, a) - h, v = mod(p + h, a) - h; vec2 g = dot(u, u) < dot(v, v) ? u : v; vec2 q = abs(g); float edge = max(dot(q, normalize(a)), q.x), r = length(g), w = atan(g.y, g.x);
-    float line = smoothstep(.035, .020, abs(edge - .44)) + .8 * smoothstep(.025, .012, abs(edge - .38)), flower = smoothstep(.03, .0, r - .17 - .09 * abs(cos(w * 3.))) - smoothstep(.05, .03, r); return clamp(line + flower * (.65 + .35 * cos(w * 18.)), 0., 1.);
+    return max(smoothstep(.055, .040, abs(edge - .43)), smoothstep(.03, .0, r - .17 - .08 * abs(cos(w * 3.))) - smoothstep(.07, .05, r));
 }
-float stripes(vec2 p) { return smoothstep(.12, .08, abs(fract(p.x) - .5)) * .8 + smoothstep(.03, .02, abs(abs(fract(p.x) - .5) - .24)); }
 void surface(inout Surface s, SurfaceInput i) {
-    vec2 uv = i.uv; float open = clamp(i.color.y, 0., 1.), edge = i.color.z, layer = floor(i.color.x * 10.), kind = floor(i.color.w - .5), pixel = length(dFdx(uv)) + length(dFdy(uv)), close = 1. - smoothstep(.0006, .0024, pixel), near = 1. - smoothstep(.003, .012, pixel);
-    float big = cloud(uv * 3.1 + layer * 13.), mid = cloud(uv * 14. + layer * 5.), fine = noise2(uv * 260.); vec3 c = s.baseColor; float rough = .8, metal = 0.; vec2 slope = vec2(0.); s.translucency = vec3(0.);
-    if (kind > 1.5) { c = vec3(.60, .57, .49) * (.80 + .25 * mid); c = mix(c, vec3(.36, .27, .16), smoothstep(.55, .75, big) * .6); rough = .85; s.translucency = vec3(.22, .18, .12); }
-    else if (kind > .5 && i.color.x > .5) { float twist = noise2(vec2(uv.x * 40. + uv.y * 260., uv.y * 9.)); c = mix(vec3(.10, .010, .008), vec3(.36, .040, .026), twist) * (.7 + .5 * mid); c = mix(c, vec3(.20, .13, .10), .35 * smoothstep(.55, .8, big)); rough = .74; slope = vec2(twist - .5, .5 - twist) * .8 * near; }
-    else if (kind > .5) {
-        float halm = noise2(vec2(uv.x * 16. + uv.y * 3., uv.y * 420.)), dark = noise2(vec2(uv.x * 7., uv.y * 130.)); c = mix(vec3(.11, .075, .036), vec3(.46, .36, .19), halm * .75 + .25 * mid) * (.6 + .5 * dark); rough = .78; slope = vec2(0., (halm - .5) * 1.2 * near);
-    } else {
-        float gold = 0.; vec3 t = weave(uv, layer < .5 ? 700. : 460.);
-        if (layer < .5) { c = mix(vec3(.150, .021, .014), vec3(.300, .060, .030), mid); c = mix(c, vec3(.190, .066, .036), .70 * smoothstep(.42, .70, big + .10 * mid)); c = mix(c, vec3(.075, .012, .013), .65 * smoothstep(.55, .30, big)); gold = shells(uv / .125 + .02 * vec2(noise2(uv * 30.), noise2(uv * 30. + 5.))) * smoothstep(.36, .56, cloud(uv * 6. + 3.) + .16 * (noise2(uv * 170.) - .5)); }
-        else if (layer < 1.5) { c = mix(vec3(.40, .345, .250), vec3(.56, .51, .41), mid); }
-        else if (layer < 2.5) { c = mix(vec3(.022, .040, .075), vec3(.060, .098, .150), mid); c = mix(c, vec3(.30, .32, .32), .8 * stripes(uv / .055) * near + .25 * (1. - near)); }
-        else if (layer < 3.5) { c = mix(vec3(.085, .095, .035), vec3(.170, .165, .070), mid); }
-        else if (layer < 4.5) { c = mix(vec3(.14, .105, .075), vec3(.25, .20, .15), mid); }
-        else { c = mix(vec3(.050, .030, .019), vec3(.105, .066, .042), mid); }
-        // Washed out by rain on what stands up, and brown in the folds, where nobody has washed it.
-        float rub = smoothstep(.45, .80, big + .30 * open - .10); c = mix(c, vec3(dot(c, vec3(.30))) * .85 + c * .25 + .014, rub * .55); gold *= 1. - .75 * rub; float stain = cloud(uv * 4.3 + 21. + layer * 3.), rim = smoothstep(.030, .0, abs(stain - .61)); c *= 1. - .34 * rim - .30 * smoothstep(.61, .68, stain); c = mix(c, c * vec3(.42, .33, .25), smoothstep(.4, 1., edge) * .8); if (kind < .5) { float mud = smoothstep(.05, .85, edge + .55 * (mid - .5)); c = mix(c, vec3(.040, .028, .019) * (.7 + .6 * fine), .62 * mud); gold *= 1. - .9 * mud; }
-        // Mended wherever it was torn: rows of small stitches in white thread.
-        vec2 square = floor(uv / .31 + layer * .37), in_ = fract(uv / .31 + layer * .37) - .5; float pick = noise2(square * 7.1 + 3.); vec2 half_ = vec2(.16 + .16 * noise2(square * 3.3), .13 + .14 * noise2(square * 5.7 + 9.)); vec2 d = half_ - abs(in_ + .012 * (vec2(noise2(uv * 40.), noise2(uv * 40. + 9.)) - .5)); float piece = pick > .60 ? smoothstep(-.002, .002, min(d.x, d.y)) : 0.;
-        if (piece > 0.) { vec3 other = pick > .74 ? vec3(.045, .070, .115) : pick > .67 ? vec3(.30, .245, .16) : vec3(.20, .055, .035); c = mix(c, other * (.7 + .6 * mid), piece); gold *= 1. - piece; float row = smoothstep(.0011, .0005, abs(fract(uv.y / .017) - .5) * .017) * step(.42, fract(uv.x / .013 + .5 * floor(uv.y / .017))); c = mix(c, vec3(.52, .48, .40), row * piece * near * .8); c *= 1. - .4 * piece * smoothstep(.02, .0, min(d.x, d.y)); slope += vec2(.3) * piece * smoothstep(.02, .0, min(d.x, d.y)) * near; }
-        c = mix(c, vec3(.55, .345, .105), gold * .9); metal = gold * .85; rough = mix(layer < .5 ? .62 : .86, .36, gold); slope += t.yz * .28 * close + vec2(gold * .10 * near); c *= mix(1., .80 + .26 * t.x, close); s.translucency = c * .10;
-        // Creases where it was folded away for years.
-        float crease = smoothstep(.0035, .0, abs(fract(uv.x / .42 + .1) - .5) * .42) + smoothstep(.0035, .0, abs(fract(uv.y / .36 + .3) - .5) * .36); c *= 1. - .16 * crease * near; slope += crease * .18 * near;
-    }
-    vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) { n = -n; c *= .55; }
-    vec3 a = dFdx(i.position), b = dFdy(i.position); vec2 e = dFdx(uv), f = dFdy(uv); vec3 u = cross(b, n) * e.x + cross(n, a) * f.x, v = cross(b, n) * e.y + cross(n, a) * f.y; float hand = dot(a, cross(b, n)) < 0. ? -1. : 1.;
-    s.normal = normalize(n - hand * (normalize(u + 1e-12) * slope.x + normalize(v + 1e-12) * slope.y)); s.baseColor = c * mix(vec3(.55, .45, .38), vec3(1.), smoothstep(0., .7, open)); s.roughness = clamp(rough + .06 * (fine - .5), .2, 1.); s.metallic = metal; s.occlusion = mix(.25, 1., open); s.snow = 0.; s.alpha = 1.;
+    float layer = floor(i.color.x * 10.), kind = floor(i.color.w - .5), open = clamp(i.color.y, 0., 1.), up = smoothstep(-.4, .9, normalize(i.normal).y), big = noise2(i.uv * vec2(1.3, 3.1) + layer * 7.); vec3 c; float rough = .85;
+    if (kind > 1.5) c = mix(vec3(.560, .540, .560), vec3(.920, .890, .800), .5 * big + .5 * up);
+    else if (kind > .5) { float halm = noise2(vec2(i.uv.x * 3., i.uv.y * 60.)); c = mix(vec3(.200, .130, .060), vec3(.700, .530, .260), .5 * up + .5 * halm); }
+    else if (layer < .5) {
+        c = mix(vec3(.105, .010, .022), vec3(.360, .038, .026), .55 * big + .55 * up); float worn = smoothstep(.22, .40, noise2(i.uv * .9 + 21.)), gold = shells(i.uv.yx / .46 + .03 * vec2(noise2(i.uv * 3.), noise2(i.uv * 3. + 9.))) * worn * (1. - smoothstep(.1, .6, i.color.z)); c = mix(c, mix(vec3(.330, .160, .030), vec3(.820, .520, .130), .4 * big + .7 * up), gold); rough = mix(.85, .5, gold);
+        // Mended in a few places with blue, and one row of large stitches round each.
+        vec2 cell = floor(i.uv / 1.05 + .3), at = abs(fract(i.uv / 1.05 + .3) - .5); float pick = hash21(cell + 11.), in_ = max(at.x / .30, at.y / .24); if (pick > .80) { c = mix(c, mix(vec3(.036, .054, .098), vec3(.100, .145, .220), big + .3 * up), smoothstep(1.02, .98, in_)); c = mix(c, vec3(.66, .59, .47), smoothstep(.05, .03, abs(in_ - .87)) * step(.45, fract((i.uv.x + i.uv.y) * 13.))); }
+    } else if (layer < 1.5) c = mix(vec3(.300, .250, .230), vec3(.700, .610, .460), .5 * big + .5 * up);
+    else c = mix(vec3(.026, .036, .070), vec3(.085, .125, .200), .5 * big + .5 * up);
+    // The hem is dark from three hundred years of wet leaves.
+    c = mix(c, vec3(.040, .028, .034), .65 * smoothstep(.25, 1., i.color.z) * step(kind, .5)); if (dot(normalize(i.normal), i.view) < 0.) c *= vec3(.40, .36, .50);
+    s.baseColor = c * mix(vec3(.38, .30, .46), vec3(1.), smoothstep(0., .8, open)); s.roughness = rough; s.metallic = 0.; s.translucency = c * .08; s.occlusion = mix(.45, 1., open); s.snow = 0.; s.alpha = 1.;
 }

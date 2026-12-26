@@ -29,8 +29,8 @@ foreach (string name in ForestWorks.All.Select(r => r.Name).Append("leaves").App
 {
     bool cut = name is "leaves" or "boughs" or "needles" or "cedars"; var square = new byte[96]; Buffer.BlockCopy((float[])[0, 0, 0, .01f, 0, 0, 0, .01f, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 0, square, 0, 96);
     var pbr = new JsonObject { ["baseColorTexture"] = new JsonObject { ["index"] = 0 } }; if (!flat.Contains(name)) pbr["metallicRoughnessTexture"] = new JsonObject { ["index"] = 1 }; var material = new JsonObject { ["name"] = name, ["pbrMetallicRoughness"] = pbr };
-    if (cut) { material["alphaMode"] = "MASK"; material["alphaCutoff"] = .4; material["doubleSided"] = true; material["normalTexture"] = new JsonObject { ["index"] = 2 }; material["occlusionTexture"] = new JsonObject { ["index"] = 1 }; }
-    string[] parts = cut ? ["color", "facts", "normal"] : flat.Contains(name) ? ["color"] : ["color", "facts"];
+    if (cut) { material["alphaMode"] = "MASK"; material["alphaCutoff"] = .4; material["doubleSided"] = true; material["occlusionTexture"] = new JsonObject { ["index"] = 1 }; }
+    string[] parts = cut ? ["color", "facts"] : flat.Contains(name) ? ["color"] : ["color", "facts"];
     var scene = new JsonObject
     {
         ["asset"] = new JsonObject { ["version"] = "2.0" }, ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray(0) }), ["nodes"] = new JsonArray(new JsonObject { ["mesh"] = 0, ["name"] = name }),

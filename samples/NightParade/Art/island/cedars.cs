@@ -11,7 +11,7 @@ static class Cedars
 
     public static void Write(string path)
     {
-        var sheet = new Sheet(4096, 2, false); Flat(sheet, new(.5f, .985f), 11); Flat(sheet, new(1.5f, .985f), 29); Hangs(sheet, new(.20f, 1.985f), 43); Hangs(sheet, new(1.20f, 1.985f), 61);
+        var sheet = new Sheet(2048, 2, false); Flat(sheet, new(.5f, .985f), 11); Flat(sheet, new(1.5f, .985f), 29); Hangs(sheet, new(.20f, 1.985f), 43); Hangs(sheet, new(1.20f, 1.985f), 61);
         Console.WriteLine($"{sheet.Count} strokes"); sheet.Draw(); sheet.Write(path);
     }
 

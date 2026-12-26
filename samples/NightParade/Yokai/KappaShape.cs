@@ -11,6 +11,8 @@ namespace MantisProject.Yokai;
 /// <summary>Draws one kappa: hangs the skin on the joints, lets the hair fall and lays the water into the dish.</summary>
 internal sealed class KappaShape
 {
+    /// <summary>How much larger the head is than the clay it was built from.</summary>
+    public const float HeadLarge = 1.30f;
     private readonly Joint[] _bones = (Joint[])Rest.Clone();
     private SkinPose? _near, _middle, _far;
     private readonly HairMesh?[] _mesh = new HairMesh?[3];
@@ -20,8 +22,8 @@ internal sealed class KappaShape
     /// <summary>Once in each tick: the hair. It changes nothing but the picture.</summary>
     public void Tick(in KappaJoints now, WindField? wind = null)
     {
-        var head = HeadAt(now); if (!_combed || Vector3.Distance(_was, now.Skull) > .7f) _hair.Reset(head); _combed = true; _was = now.Skull; Vector3 On(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z) - Head, head); var back = now.Heart + (now.Nape - now.Heart) * .6f; var ahead = Vector3.Cross(now.ChestUp, now.ChestRight);
-        _hair.Step(head, wind, [ClothCollider.Capsule(On(-.018f, .905f, -.082f), On(.018f, .905f, -.082f), .087f), ClothCollider.Sphere(On(0, .868f, -.095f), .078f), ClothCollider.Capsule(now.LeftArm.A, now.RightArm.A, .052f), ClothCollider.Sphere(back - ahead * .10f, .085f)]);
+        var head = HeadAt(now); if (!_combed || Vector3.Distance(_was, now.Skull) > .7f) _hair.Reset(head); _combed = true; _was = now.Skull; Vector3 On(float x, float y, float z) => Vector3.Transform((new Vector3(x, y, z) - Head) * HeadLarge, head); var back = now.Heart + (now.Nape - now.Heart) * .6f; var ahead = Vector3.Cross(now.ChestUp, now.ChestRight);
+        _hair.Step(head, wind, [ClothCollider.Capsule(On(-.018f, .905f, -.082f), On(.018f, .905f, -.082f), .087f * HeadLarge), ClothCollider.Sphere(On(0, .868f, -.095f), .078f * HeadLarge), ClothCollider.Capsule(now.LeftArm.A, now.RightArm.A, .052f), ClothCollider.Sphere(back - ahead * .15f, .14f)]);
     }
     private static Matrix4x4 HeadAt(in KappaJoints j) { var z = Vector3.Normalize(Vector3.Cross(j.HeadRight, j.HeadUp)); var x = Vector3.Normalize(Vector3.Cross(j.HeadUp, z)); var y = Vector3.Cross(z, x); return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, j.Skull.X, j.Skull.Y, j.Skull.Z, 1); }
 
@@ -33,7 +35,7 @@ internal sealed class KappaShape
         pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(wet, Math.Clamp(j.Full * 1.4f, 0, 1), .8f, own));
         var head = HeadAt(j); Falling(scene, blend); if (far < 26) { int level = far < 3.2f ? 0 : far < 14 ? 1 : 2; scene.Batches.Add((_mesh[level] ??= KappaLook.Hair(level)).Draw(_hair, blend) with { Passes = RenderPass.Color }); /* Hair that throws a shadow and moves lets the map of the rain be made anew in every picture. The head throws one. */ }
         if (j.Full < .03f || far > 40) return;
-        Water(scene, j, head, own);
+        Water(scene, j, Matrix4x4.CreateScale(HeadLarge) * head, own);
     }
 
     /// <summary>The water lies level, whatever the dish does: the plane cuts the hollow of the bone in an ellipse, which is a circle in a space where the hollow is a ball.</summary>
@@ -133,12 +135,12 @@ internal sealed class KappaShape
         var trunk = Basis(j.ChestRight, Vector3.Normalize(j.Nape - j.Waist)); var straight = Basis(Vector3.UnitX, Vector3.Normalize(Nape - Waist)); var turn = trunk * Quaternion.Conjugate(straight); Put(Shell, Vector3.Lerp(j.Waist, j.Nape, .5f) + Vector3.Transform(ShellAt - Vector3.Lerp(Waist, Nape, .5f), turn), turn, Vector3.One);
         var hips = Basis(j.HipRight, j.HipUp); Put(Tail, j.Root + Vector3.Transform(Bind[Tail].At - Root, hips), hips * Bind[Tail].Turn, Vector3.One);
         // ---- The head
-        var face = Basis(j.HeadRight, j.HeadUp); var skull = j.Skull; Vector3 At(Vector3 p) => skull + Vector3.Transform(p - Head, face); Put(Skull, skull, face, Vector3.One); Put(Jaw, At(Hinge), face * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -j.Jaw * 1.35f), Vector3.One); float puff = 1 + .10f * j.Puff; Put(Throat, At(Bind[Throat].At), face * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -j.Jaw * .5f), new(puff, 1 + .22f * j.Puff, puff));
+        var face = Basis(j.HeadRight, j.HeadUp); var skull = j.Skull; var large = new Vector3(HeadLarge); Vector3 At(Vector3 p) => skull + Vector3.Transform(p - Head, face) * HeadLarge; Put(Skull, skull, face, large); Put(Jaw, At(Hinge), face * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -j.Jaw * 1.35f), large); float puff = 1 + .10f * j.Puff; Put(Throat, At(Bind[Throat].At), face * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -j.Jaw * .5f), new Vector3(puff, 1 + .22f * j.Puff, puff) * HeadLarge);
         var gaze = Vector3.Transform(Vector3.Normalize(j.Watch - At(new(0, .92f, -.15f))), Quaternion.Conjugate(face));
         for (int s = 0; s < 2; s++)
         {
-            var home = Side(EyeWay, s); var to = Vector3.Normalize(Vector3.Lerp(home, gaze, .42f)); var axis = Vector3.Cross(home, to); float sin = axis.Length(), angle = Math.Min(.55f, Asin(Math.Clamp(sin, 0, 1))); var roll = sin < 1e-4f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(axis / sin, angle); Put(Eye + s, At(Side(EyeAt, s)), face * roll, Vector3.One);
-            var hinge = Vector3.Normalize(Vector3.Cross(home, Vector3.UnitY)); Put(Lid + s, At(Side(EyeAt, s)), face * Quaternion.CreateFromAxisAngle(hinge, float.Lerp(.24f, -.72f, Math.Clamp(j.Shut, -.4f, 1)) + .25f * Math.Clamp(gaze.Y, -.6f, .6f)), Vector3.One);
+            var home = Side(EyeWay, s); var to = Vector3.Normalize(Vector3.Lerp(home, gaze, .42f)); var axis = Vector3.Cross(home, to); float sin = axis.Length(), angle = Math.Min(.55f, Asin(Math.Clamp(sin, 0, 1))); var roll = sin < 1e-4f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(axis / sin, angle); Put(Eye + s, At(Side(EyeAt, s)), face * roll, large);
+            var hinge = Vector3.Normalize(Vector3.Cross(home, Vector3.UnitY)); Put(Lid + s, At(Side(EyeAt, s)), face * Quaternion.CreateFromAxisAngle(hinge, float.Lerp(.24f, -.72f, Math.Clamp(j.Shut, -.4f, 1)) + .25f * Math.Clamp(gaze.Y, -.6f, .6f)), large);
             Arm(s, s == 0 ? j.LeftArm : j.RightArm, j); Foot(s, s == 0 ? j.LeftLeg : j.RightLeg, j);
         }
         void Arm(int s, in KappaJoints.Limb a, in KappaJoints j)

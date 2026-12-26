@@ -55,18 +55,18 @@ internal static class Forty
     /// <summary>How broad a man is, how low his straw hangs and how large his hat is. No two neighbours are alike: one is a post, the next one a haystack.</summary>
     private static float Broad(int i) => i < 0 ? 1 : .86f + .34f * Dice(i, 50); private static float Low(int i) => i < 0 ? .55f : .40f + .34f * Dice(i, 51); private static float Brim(int i) => i < 0 ? .268f : .25f + .13f * Dice(i, 52);
     /// <summary>Half the width of the straw at a height: the neck, then at once the shoulders, a little less at the elbows, and wide again below.</summary>
-    private static float Straw(int i, float y) { float n = Math.Clamp((1.34f - y) / (1.34f - Low(i)), 0, 1); return Broad(i) * (n < .16f ? float.Lerp(.115f, .315f, Pow(n / .16f, .6f)) : n < .45f ? float.Lerp(.315f, .290f, (n - .16f) / .29f) : float.Lerp(.290f, .385f, Pow((n - .45f) / .55f, 1.3f))); }
+    private static float Straw(int i, float y) { float n = Math.Clamp((1.34f - y) / (1.34f - Low(i)), 0, 1); return Broad(i) * (n < .16f ? float.Lerp(.115f, .315f, Pow(n / .16f, .6f)) : n < .45f ? float.Lerp(.315f, .290f, (n - .16f) / .29f) : float.Lerp(.290f, .335f, (n - .45f) / .55f)); }
 
-    /// <summary>Straw over the shoulders in three rows of thick bundles. Every bundle is as wide as a hand, narrows to its end, and ends where it wants.</summary>
+    /// <summary>Straw over the shoulders in two rows, a short one over a long one. Every bundle is three fingers wide, hangs straight down, and ends where it wants.</summary>
     private static void Cape(Maker m, int seed, int who, float open)
     {
-        float low = Low(who); for (int tier = 2; tier >= 0; tier--)
+        float low = Low(who); for (int tier = 1; tier >= 0; tier--)
         {
-            float top = tier == 0 ? 1.335f : float.Lerp(1.335f, low, tier == 1 ? .28f : .58f), end = tier switch { 0 => float.Lerp(1.335f, low, .46f), 1 => float.Lerp(1.335f, low, .74f), _ => low }; int many = 9 + 2 * tier;
+            float top = tier == 0 ? 1.345f : float.Lerp(1.335f, low, .30f), end = tier == 0 ? float.Lerp(1.335f, low, .47f) : low; int many = 21 + 3 * tier;
             for (int i = 0; i < many; i++)
             {
-                int k = seed * 100 + tier * 20 + i; float mid = PI + ((i + .5f + .35f * (Dice(k, 30) - .5f)) / many - .5f) * (Tau - open), half = (Tau - open) / many * (.50f + .28f * Dice(k, 31)), drop = (.82f + .42f * Dice(k, 32)) * (top - end), slant = .10f * (Dice(k, 33) - .5f), off = .012f * (2 - tier) + .030f * Dice(k, 34); var tone = Vector3.Lerp(new(.52f, .50f, .47f), new(.98f, .92f, .80f), Dice(k, 35)) * (.82f + .10f * tier);
-                m.Sheet(Looks.Straw, (u, v) => { float q = u * 2 - 1, a = mid + slant * v + q * half * (1 - .62f * v * v), y = top - drop * v * (1 - .10f * q * q), r = Straw(who, Max(low, y)) + off + .045f * v * v + .020f * (1 - q * q); return new(Sin(a) * r * 1.12f, y, Cos(a) * r * .86f); }, 3, 4, Vector3.UnitY, (u, v) => new(v * .5f, u * .16f), (_, v) => new(tone * (1.10f - .35f * v), 1), (_, _, _) => Vector3.Normalize(new Vector3(Sin(mid), .22f, Cos(mid))));
+                int k = seed * 100 + tier * 40 + i; float mid = PI + ((i + .5f + .3f * (Dice(k, 30) - .5f)) / many - .5f) * (Tau - open), half = (Tau - open) / many * (.52f + .20f * Dice(k, 31)), drop = (.86f + .26f * Dice(k, 32)) * (top - end), off = .026f * (1 - tier) + .022f * Dice(k, 34); var tone = Vector3.Lerp(new(.62f, .57f, .48f), new(1.18f, 1.06f, .84f), Dice(k, 35)) * (tier == 0 ? 1.05f : .84f);
+                m.Sheet(Looks.Straw, (u, v) => { float q = u * 2 - 1, a = mid + q * half * (1 - .34f * v * v), y = top - drop * v * (1 - .05f * q * q), r = Straw(who, Max(low, y)) + off + .014f * (1 - q * q); return new(Sin(a) * r * 1.12f, y, Cos(a) * r * .86f); }, 2, 4, Vector3.UnitY, (u, v) => new(v * .5f, u * .08f), (_, v) => new(tone * (1.08f - .26f * v), 1), (_, _, _) => Vector3.Normalize(new Vector3(Sin(mid), .22f, Cos(mid))));
             }
         }
         // Under the bundles lies an old, dark layer that closes the neck and the shoulders.
@@ -126,6 +126,12 @@ internal static class Forty
             float clots = Maker.Wave(u * 6 + seed, v * 5, 1540), knots = Maker.Wave(u * 17 + seed, v * 15, 1544), shelf = .045f * Pow(Fract(v * 3.1f + .12f * clots + .1f * seed), 2);
             float thick = fresh * side * (.070f + .042f * clots + .014f * knots + shelf) - .035f * (1 - side) - .055f * Smooth(.15f, .75f, Maker.Wave(u * 9 + seed * 3, v * 3.5f, 1545)) * (.4f + v) - .06f * Pow(v, 8) - (1 - fresh) * .10f; return Axis(y) + new Vector3(Sin(a), 0, Cos(a)) * (r + thick);
         }, (_, v) => new(.05f, 0, 0, 1 - .3f * v), null, p => Axis((p.Y - at.Y) / tall + down) with { Y = p.Y - .02f });
+        // On both shoulders lies a cushion, whatever the wind does, with an edge in lobes.
+        if (i >= 0) snow.Sheet(18, 4, (u, v) =>
+        {
+            float a = u * Tau, local = a - turn, over = Abs(Sin(local)), y = 1.365f - (.10f + .13f * over + .035f * Maker.Wave(u * 11 + seed, 0, 1547)) * v, rx = Straw(i, y) * 1.12f + .04f, rz = Straw(i, y) * .86f + .04f, r = rx * rz / Sqrt(Pow(rz * Sin(local), 2) + Pow(rx * Cos(local), 2));
+            float deep = (.025f + .055f * over) * (.6f + .4f * fresh); return Axis(y + deep * (1 - Pow(v, 3))) + new Vector3(Sin(a), 0, Cos(a)) * (r + .3f * deep * Sin(v * PI) - .06f * Pow(v, 6));
+        }, (_, _) => new(0, 0, 0, 1));
         // The hat carries a cushion that leans over the edge on the side without wind.
         if (i >= 0)
         {

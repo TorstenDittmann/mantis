@@ -10,7 +10,7 @@ static class Leaves
 
     public static void Write(string path)
     {
-        var sheet = new Sheet(4096, 2, false); // Each square is one unit wide. A spray of cedar is 1 m long in the world.
+        var sheet = new Sheet(2048, 2, false); // Each square is one unit wide. A spray of cedar is 1 m long in the world.
         Spray(sheet, new(.5f, .97f), 11, false, 1); Spray(sheet, new(1.5f, .97f), 23, false, 1); Fern(sheet, new(.27f, 1.985f)); Spray(sheet, new(.77f, 1.98f), 37, true, .62f); Sasa(sheet, new(1.262f, 1.97f), 8, .2f); Sasa(sheet, new(1.742f, 1.97f), 29, .55f);
         Console.WriteLine($"{sheet.Count} strokes"); sheet.Draw(); sheet.Write(path);
     }

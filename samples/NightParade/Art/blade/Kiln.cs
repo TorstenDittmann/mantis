@@ -13,7 +13,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
 {
     /// <summary>Parts that only one of the two arms wears. They leave no shadow on what lies under them.</summary>
     public HashSet<string> Sometimes { get; } = [];
-    sealed record Part(string Name, string Surface, Hide Hide, float[] Paint, (int, int, int, int)[] Joint, Vector4[] Weight, int Limb);
+    sealed record Part(string Name, string Surface, Hide Hide, float[] Paint, float[] Dark, (int, int, int, int)[] Joint, Vector4[] Weight, int Limb);
     readonly List<Part> _parts = [];
     /// <summary>1 for the model seen up close. Smaller values thin everything out for the distance.</summary>
     public float Detail { get; init; } = 1;
@@ -36,11 +36,11 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
     public Vector3 At(string bone) => joints[Bone(bone)].At;
 
     /// <summary>Clay, cast and skinned to the given bones, or to all of them.</summary>
-    public void Clay(string part, string surface, Clay clay, float cell, int budget, string[]? bones = null, float soft = .035f, Func<Vector3, float>? care = null, Func<Vector3, Vector3, float>? paint = null) =>
-        Add(part, surface, Mesher.Cast(clay, Detail >= 1 ? cell : cell / Pow(Detail, .35f), Count(budget), care), bones, soft, paint);
+    public void Clay(string part, string surface, Clay clay, float cell, int budget, string[]? bones = null, float soft = .035f, Func<Vector3, float>? care = null, Func<Vector3, Vector3, float>? paint = null, Func<Vector3, Vector3, float>? dark = null) =>
+        Add(part, surface, Mesher.Cast(clay, Detail >= 1 ? cell : cell / Pow(Detail, .35f), Count(budget), care), bones, soft, paint, dark: dark);
 
     /// <summary>Add a finished hide. One bone carries it rigidly, several share it by how near they are.</summary>
-    public void Add(string part, string surface, Hide hide, string[]? bones = null, float soft = .035f, Func<Vector3, Vector3, float>? paint = null, Func<Vector3, Vector3>? weighAt = null)
+    public void Add(string part, string surface, Hide hide, string[]? bones = null, float soft = .035f, Func<Vector3, Vector3, float>? paint = null, Func<Vector3, Vector3>? weighAt = null, Func<Vector3, Vector3, float>? dark = null)
     {
         int n = hide.At.Length; var joint = new (int, int, int, int)[n]; var weight = new Vector4[n]; var limbs = new int[8];
         if (bones is { Length: 1 }) { int b = Bone(bones[0]); Array.Fill(joint, (b, b, b, b)); Array.Fill(weight, Vector4.UnitX); limbs[Limb(b)]++; }
@@ -61,7 +61,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
             });
             foreach (var j in joint) limbs[Limb(j.Item1)]++;
         }
-        _parts.Add(new(part, surface, hide, [.. hide.At.Select((p, i) => Forms.Clamp01(paint?.Invoke(p, hide.Normal[i]) ?? 0))], joint, weight, Array.IndexOf(limbs, limbs.Max())));
+        _parts.Add(new(part, surface, hide, [.. hide.At.Select((p, i) => Forms.Clamp01(paint?.Invoke(p, hide.Normal[i]) ?? 0))], [.. hide.At.Select((p, i) => dark?.Invoke(p, hide.Normal[i]) ?? 0)], joint, weight, Array.IndexOf(limbs, limbs.Max())));
     }
 
     // Arms and legs move away from the body, so they must not leave their shadow on it.
@@ -129,7 +129,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
             const int Rays = 72; const float Far = .06f; var up = hide.Normal[i]; var at = hide.At[i] + up * .0012f; var side = Vector3.Normalize(Abs(up.Y) < .9f ? Vector3.Cross(up, Vector3.UnitY) : Vector3.Cross(up, Vector3.UnitX)); var other = Vector3.Cross(up, side);
             float open = 0, turn = weld[i] * 2.399963f % Tau; int own = limb(part.Joint[i].Item1);
             for (int r = 0; r < Rays; r++) { float u = (r + .5f) / Rays, s = Sqrt(u), angle = r * 2.399963f + turn; float hit = tree.Cast(at, side * (s * Cos(angle)) + other * (s * Sin(angle)) + up * Sqrt(1 - u), Far, own, out bool foreign); open += hit >= Far ? 1 : foreign ? .62f : .45f * hit / Far; }
-            result[i] = new(open / Rays, Math.Clamp(.5f + bend[weld[i]] / 900, 0, 1), part.Paint[i]);
+            result[i] = new(open / Rays * (1 - part.Dark[i]), Math.Clamp(.5f + bend[weld[i]] / 900, 0, 1), part.Paint[i]);
         });
         return result;
     }

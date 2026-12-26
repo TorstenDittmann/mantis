@@ -30,7 +30,7 @@ internal static class LeavesPicture
                     var feet = canvas.Between(n.FeetBefore, n.Feet); if (!canvas.Sees(feet, 2, 160)) break; bool walks = n.Mood != Trick.Pays && n.S != n.SBefore; var ahead = n.Mood == Trick.Pays ? Exact.Unit(Exact.Flat(Stall.Middle - feet)) : n.Ahead;
                     People.Draw(canvas, new("yahei/leaf", feet, ahead, n.Mood == Trick.Pays ? Stall.Middle + new Vector3(0, .7f, 0) : null, false, w.Voice.StartsWith("“One sack", StringComparison.Ordinal) && w.VoiceTicks > 0 ? w.Voice : null, n.Ticks / 60f, Speed: walks ? 1.25f : 0, Takes: n.Mood == Trick.Pays && n.Ticks is > 130 and < 215 ? Stall.Middle + new Vector3(0, .72f, 0) : null, Took: Clamp((Min(n.Ticks - 130, 215 - n.Ticks)) / 22f))); Tail(canvas, "yahei/leaf", .9f, .30f); break;
                 }
-            case Trick.Stone: { var at = At(n.Slot); var ahead = Looks_(n.Slot); Body.Draw(canvas, Place(at, ahead), moves: true, copy: 41); Skull.Draw(canvas, Sits(at, ahead, 9) , moves: true, copy: 41); Hangs(canvas, Matrix4x4.CreateRotationX(-.25f) * Matrix4x4.CreateRotationY(-.7f) * Matrix4x4.CreateTranslation(.09f, .24f, -.11f) * Place(at, ahead), n, .8f); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(.02f, .128f, .01f) * Sits(at, ahead, 9)); break; }
+            case Trick.Stone: { var at = At(n.Slot); var ahead = Looks_(n.Slot); Body.Draw(canvas, Own(9) * Place(at, ahead), moves: true, copy: 41); Skull.Draw(canvas, Sits(at, ahead, 9) , moves: true, copy: 41); Hangs(canvas, Matrix4x4.CreateRotationX(-.25f) * Matrix4x4.CreateRotationY(-.7f) * Matrix4x4.CreateTranslation(.09f, .24f, -.11f) * Place(at, ahead), n, .8f); Leaf.Draw(canvas, Matrix4x4.CreateTranslation(.02f, .128f, .01f) * Sits(at, ahead, 9)); break; }
             case Trick.Post: { var at = PaidInLeaves.Thing(n); var ahead = Exact.Unit(Exact.Flat(On(Post.S - 4) - at)); Sign_.Draw(canvas, Place(at, ahead), moves: true); Hangs(canvas, Matrix4x4.CreateRotationX(-.5f) * Matrix4x4.CreateRotationY(-1.0f) * Matrix4x4.CreateTranslation(.05f, .66f, -.03f) * Place(at, ahead), n, .9f); break; }
             case Trick.Kettle: { var at = PaidInLeaves.Thing(n); var ahead = Exact.Unit(Exact.Flat(On(Kettle.S - 4) - at)); float stirs = .012f * Max(0, Sin(canvas.Time * 1.3f)); var place = Matrix4x4.CreateRotationY(PI / 2 + .3f) * Place(at + new Vector3(0, stirs - .012f, 0), ahead); Pot.Draw(canvas, place, RenderPass.Color, moves: true); Pot.Draw(canvas, Matrix4x4.CreateRotationY(PI / 2 + .3f) * Place(at, ahead), RenderPass.Shadow, copy: 1); Hangs(canvas, Matrix4x4.CreateRotationX(-.35f) * Matrix4x4.CreateRotationY(-.8f) * Matrix4x4.CreateTranslation(.12f, .34f, -.16f) * Place(at, ahead), n, 1); Warm(canvas, place, at); break; }
             case Trick.Stump: { var at = PaidInLeaves.Thing(n); float breath = Sin(canvas.Time * 1.9f); Butt.Draw(canvas, Matrix4x4.CreateScale(1 + .016f * breath, 1 + .022f * breath, 1 + .016f * breath) * Place(at, new(0, 0, 1)), RenderPass.Color, moves: true); Butt.Draw(canvas, Place(at, new(0, 0, 1)), RenderPass.Shadow, copy: 1); Hangs(canvas, Matrix4x4.CreateRotationX(-.12f) * Matrix4x4.CreateRotationY(.9f) * Matrix4x4.CreateTranslation(-.20f, .16f, -.18f) * Place(at, Exact.Unit(Exact.Flat(On(Stump.S + 5, 1) - at)) * -1), n, 1); break; }
@@ -69,12 +69,12 @@ internal static class LeavesPicture
     }
     private static float _said;
 
-    private static readonly Matrix4x4[] Bodies = [.. Enumerable.Range(0, Six).Select(i => Place(At(i), Looks_(i)))]; private static readonly Instance[] Stand = [.. Bodies.Select(m => new Instance(m, Vector4.One))];
+    private static readonly Matrix4x4[] Bodies = [.. Enumerable.Range(0, Six).Select(i => Own(i) * Place(At(i), Looks_(i)))]; private static readonly Instance[] Stand = [.. Bodies.Select(m => new Instance(m, Vector4.One))];
     private static void Stones(Canvas canvas, ProjectGame w, PaidInLeaves.Now n)
     {
         for (int i = 0; i < Six; i++)
         {
-            if (!canvas.Sees(At(i) + new Vector3(0, .5f, 0), 1, 200)) continue; Body.Draw(canvas, Bodies[i], copy: i); bool fell = PaidInLeaves.Fell(w, i); if (Vector3.Distance(canvas.Eye, At(i)) < 90) Skull.Draw(canvas, fell ? Fallen(i) : Sits(At(i), Looks_(i), i), moves: true, copy: i);
+            if (!canvas.Sees(At(i) + new Vector3(0, .5f, 0), 1, 200)) continue; Body.Draw(canvas, Bodies[i], copy: i); bool fell = PaidInLeaves.Fell(w, i); if (Vector3.Distance(canvas.Eye, At(i)) < 90) { var head = Sits(At(i), Looks_(i), i); Skull.Draw(canvas, fell ? Fallen(i) : head, moves: true, copy: i); if (Wears(i) is ({ } on, var tilt)) on.Draw(canvas, fell ? tilt * Matrix4x4.CreateTranslation(On(First + i * Apart + .7f, Beside - .5f) + new Vector3(0, .02f, 0)) : tilt * head, moves: true, copy: i); }
         }
     }
 

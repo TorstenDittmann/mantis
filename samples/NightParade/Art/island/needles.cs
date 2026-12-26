@@ -10,7 +10,7 @@ static class Needles
 
     public static void Write(string path)
     {
-        var sheet = new Sheet(4096, 2, false); for (int k = 0; k < 4; k++) Spray(sheet, new(.5f + k % 2, .965f + k / 2), 11 + k * 7); // Each square is one unit wide, and a little more than a metre in the world.
+        var sheet = new Sheet(2048, 2, false); for (int k = 0; k < 4; k++) Spray(sheet, new(.5f + k % 2, .965f + k / 2), 11 + k * 7); // Each square is one unit wide, and a little more than a metre in the world.
         Console.WriteLine($"{sheet.Count} strokes"); sheet.Draw(); sheet.Write(path);
     }
 

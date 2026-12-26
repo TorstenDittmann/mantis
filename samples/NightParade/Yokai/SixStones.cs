@@ -28,19 +28,26 @@ internal static class SixStones
 
     private const float Tall = .98f, Neck = .705f;
     private static readonly Look Rock = Looks.Granite, Moss = new("fieldstone", new Wear(.2f, .2f, .9f), 1, true) { };
+    /// <summary>No two were made by the same hand: how wide, how high, how far each leans to the side and forward, and how large its head is. The last line is the seventh.</summary>
+    private static readonly (float Wide, float High, float Side, float Fore, float Head)[] Hands = [(1.34f, .88f, .05f, .02f, 1.22f), (.94f, 1.30f, -.09f, .03f, 1.02f), (.98f, .74f, .13f, -.04f, 1.16f), (1.26f, 1.36f, .02f, .06f, 1.34f), (.88f, 1.06f, -.05f, -.10f, .98f), (1.20f, .84f, -.12f, .10f, 1.12f), (1.08f, 1.08f, .03f, .02f, 1.14f)];
+    private static (float Wide, float High, float Side, float Fore, float Head) Hand(int i) => Hands[i is >= 0 and < Six ? i : Six];
+    /// <summary>What a figure is before it is set down in its place.</summary>
+    public static Matrix4x4 Own(int i) { var h = Hand(i); return Matrix4x4.CreateScale(h.Wide, h.High, h.Wide) * Matrix4x4.CreateRotationX(h.Fore) * Matrix4x4.CreateRotationZ(h.Side); }
     private static void Figure(Maker m, Maker fine)
     {
-        m.Slab(Rock, new(0, .05f, 0), new(.56f, .30f, .48f), .1f, new(.80f), 5, null, 26); m.Slab(Rock, new(0, .235f, 0), new(.44f, .10f, .37f), -.06f, new(.92f), 4, null, 24);
-        // A robe that falls straight, with folds that the rain has nearly taken, and two hands before the chest.
+        // Rain comes from one side, so the moss does too, and it ends with an edge.
+        static Vector3 Stone(Vector3 p, float light) { float green = p.X * 1.6f - p.Y * .9f + .35f * Maker.Wave(p.X * 9 + p.Y * 5, p.Z * 9, 6200); return light * (green > .02f ? new Vector3(.52f, .66f, .30f) : green > -.10f ? new Vector3(.82f, .84f, .66f) : new Vector3(1.10f, 1.03f, .98f)); }
+        m.Slab(Rock, new(.01f, .04f, 0), new(.60f, .32f, .50f), .14f, new(.62f, .66f, .58f), 4, null, 14); m.Slab(Rock, new(0, .235f, 0), new(.45f, .11f, .38f), -.09f, new(.92f, .90f, .88f), 3.4f, null, 14);
+        // A robe like a bell with six deep folds, wide sleeves, and two hands before the chest.
         m.Sheet(Rock, (u, v) =>
         {
-            float a = u * Tau, y = .26f + v * (Neck - .26f), front = Max(0, Cos(a)), r = float.Lerp(.158f, .132f, v) + .020f * Sin(PI * Clamp01((v - .45f) / .5f)); r *= 1 - .52f * Pow(v, 9); float fold = .0055f * Sin(a * 9 + 2 * Sin(v * 4)) * (1 - v) + .004f * Sin(v * 26 + a * 2) * front * v;
-            float hands = .046f * Exp(-Pow(a > PI ? (a - Tau) / .36f : a / .36f, 2) - Pow((v - .40f) / .10f, 2)), sleeve = .020f * Exp(-Pow((Abs(a > PI ? a - Tau : a) - .95f) / .35f, 2) - Pow((v - .36f) / .20f, 2)); r += fold + hands + sleeve; return new(Sin(a) * r, y, Cos(a) * r * .86f);
-        }, 72, 44, Vector3.UnitY, (u, v) => new(u * .9f, v * .45f), (u, v) => new(new Vector3(.95f) * (.78f + .22f * v), 1), (u, v, n) => { float a = u * Tau; return Vector3.Dot(n, new(Sin(a), .05f, Cos(a))) < 0 ? -n : n; });
+            float a = u * Tau, b = a > PI ? a - Tau : a, y = .26f + v * (Neck - .26f), r = float.Lerp(.205f, .118f, Pow(v, .75f)) + .030f * Sin(PI * Clamp01((v - .40f) / .6f)); r *= 1 - .50f * Pow(v, 9); float fold = .016f * (Abs((a * 7 / Tau + .5f) % 1 - .5f) * 4 - 1) * (1 - v) * (1 - v);
+            float hands = .062f * Exp(-Pow(b / .30f, 2) - Pow((v - .42f) / .10f, 2)), sleeve = .046f * Exp(-Pow((Abs(b) - .95f) / .34f, 2) - Pow((v - .34f) / .17f, 2)); r += fold + hands + sleeve; return new(Sin(a) * r, y, Cos(a) * r * .86f);
+        }, 42, 16, Vector3.UnitY, (u, v) => new(u * .9f, v * .45f), (u, v) => { float a = u * Tau, deep = Abs((a * 7 / Tau + .5f) % 1 - .5f) * 2; return new(Stone(new(Sin(a) * .2f, .26f + v * .45f, Cos(a) * .2f), deep < .30f && v < .55f ? .52f : .78f + .22f * v), 1); }, (u, v, n) => { float a = u * Tau; return Vector3.Dot(n, new(Sin(a), .05f, Cos(a))) < 0 ? -n : n; });
         // The bib was red once.
-        var red = new Vector3(1.45f, 2.1f, 2.2f); fine.Sheet(Looks.Dyed, (u, v) => { float a = (u - .5f) * 2.9f, r = .098f + .080f * Pow(v, .45f) + .004f * Sin(a * 8) * v; return new(Sin(a) * r, Neck - .012f - v * (.170f - .040f * a * a), Cos(a) * r * .95f + .020f * v * Max(0, Cos(a))); }, 40, 16, Vector3.UnitZ, (u, v) => new(u * .4f, v * .2f), (_, v) => new(red * (1 - .3f * v), 1), (u, _, n) => { float a = (u - .5f) * 2.9f; return Vector3.Dot(n, new(Sin(a), .2f, Cos(a))) < 0 ? -n : n; });
-        fine.Tube(Looks.Dyed, [.. Enumerable.Range(0, 25).Select(i => { float a = i * Tau / 24; return new Vector3(Sin(a) * .094f, Neck - .010f, Cos(a) * .088f); })], _ => .0070f, red, 7);
-        for (int i = 0; i < 5; i++) fine.Stone(Rock, new(-.12f + .06f * i, .302f, .155f + .012f * (i % 2)), new(.030f, .018f, .026f), i, .4f, new(.7f), 10);
+        var red = new Vector3(1.45f, 2.1f, 2.2f); fine.Sheet(Looks.Dyed, (u, v) => { float a = (u - .5f) * 3.1f, r = .104f + .100f * Pow(v, .45f) + .008f * Sin(a * 6) * v; return new(Sin(a) * r, Neck - .012f - v * (.215f - .045f * a * a), Cos(a) * r * .95f + .030f * v * Max(0, Cos(a))); }, 18, 7, Vector3.UnitZ, (u, v) => new(u * .4f, v * .2f), (u, v) => new(red * (v > .86f ? .55f : Abs(u - .3f) < .1f ? .74f : 1), 1), (u, _, n) => { float a = (u - .5f) * 3.1f; return Vector3.Dot(n, new(Sin(a), .2f, Cos(a))) < 0 ? -n : n; });
+        fine.Tube(Looks.Dyed, [.. Enumerable.Range(0, 15).Select(i => { float a = i * Tau / 14; return new Vector3(Sin(a) * .098f, Neck - .010f, Cos(a) * .092f); })], _ => .0110f, red * .8f, 5);
+        for (int i = 0; i < 3; i++) fine.Stone(Rock, new(-.10f + .09f * i, .305f + .004f * i, .175f + .012f * (i % 2)), new(.055f - .010f * i, .030f, .045f), i, .5f, new(.7f), 8);
     }
     private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     /// <summary>The head lies loose on the neck, as it does on most of them. Its middle is at zero.</summary>
@@ -48,13 +55,30 @@ internal static class SixStones
     {
         float a = (u - .5f) * Tau, b = (v - .5f) * PI; var d = new Vector3(Cos(b) * Sin(a), Sin(b), Cos(b) * Cos(a)); var p = d * new Vector3(.098f, .124f, .104f); float x = Abs(d.X), front = Clamp01(d.Z * 2 - .5f); if (d.Y < -.7f) p.Y = Max(p.Y, -.104f);
         float G(float cx, float cy, float w, float h) => Exp(-Pow((x - cx) / w, 2) - Pow((d.Y - cy) / h, 2)); // Closed eyes, a nose, a mouth that nearly smiles, and long ears.
-        float eyes = -.0070f * G(.36f, .06f + .05f * (x - .36f), .19f, .035f) + .0050f * G(.36f, .14f, .20f, .07f), nose = .0150f * G(0, -.10f, .11f, .16f), mouth = -.0050f * G(0, -.38f + x * x * .5f, .22f, .030f) + .0045f * G(0, -.47f, .18f, .06f); p += d * (front * (eyes + nose + mouth)); float ear = Exp(-Pow((d.Z + .02f) / .16f, 2) - Pow((d.Y + .05f) / .38f, 2)) * Clamp01((x - .7f) * 4); p.X += Sign(p.X) * .016f * ear; return p;
-    }, m.Coarse ? 48 : 88, m.Coarse ? 30 : 64, Vector3.UnitY, (u, v) => new(u * .6f, v * .38f), (_, v) => new(new Vector3(.98f) * (.82f + .22f * v), 1), (u, v, n) => { float a = (u - .5f) * Tau, b = (v - .5f) * PI; return Vector3.Dot(n, new(Cos(b) * Sin(a), Sin(b), Cos(b) * Cos(a))) < 0 ? -n : n; });
+        float eyes = .0090f * G(.38f, .02f, .20f, .11f) + .0080f * G(.36f, .24f, .24f, .06f), nose = .0240f * G(0, -.10f, .12f, .19f), mouth = .0070f * G(0, -.50f, .20f, .08f); p += d * (front * (eyes + nose + mouth)); float ear = Exp(-Pow((d.Z + .02f) / .16f, 2) - Pow((d.Y + .05f) / .38f, 2)) * Clamp01((x - .7f) * 4); p.X += Sign(p.X) * .026f * ear; return p;
+    }, m.Coarse ? 30 : 76, m.Coarse ? 20 : 60, Vector3.UnitY, (u, v) => new(u * .6f, v * .38f), (u, v) =>
+    {
+        // Lids, brows and mouth are lines of shade, as wide as a finger. Moss sits on the crown like a cap.
+        float a = (u - .5f) * Tau, b = (v - .5f) * PI, dx = Abs(Cos(b) * Sin(a)), dy = Sin(b), dz = Cos(b) * Cos(a); bool line = dz > .2f && (dx is > .16f and < .60f && Abs(dy + .02f - 2.2f * (dx - .38f) * (dx - .38f)) < .042f || dx < .24f && Abs(dy + .38f - dx * dx * 1.6f) < .032f);
+        float moss = dy + .5f * Sin(a) + .30f * Maker.Wave(a * 2, b * 3, 6201); return new(line ? new Vector3(.20f, .17f, .22f) : moss > .92f ? new Vector3(.52f, .66f, .30f) : new Vector3(1.10f, 1.04f, .99f) * (dz > 0 ? 1 : .8f), 1);
+    }, (u, v, n) => { float a = (u - .5f) * Tau, b = (v - .5f) * PI; return Vector3.Dot(n, new(Cos(b) * Sin(a), Sin(b), Cos(b) * Cos(a))) < 0 ? -n : n; });
 
     public static readonly House Body = new("six-body", (m, fine, _) => Figure(m, fine), 1) { Plain = 20, Casts = 0b0011 }, Skull = new("six-head", (m, _, _) => Head(m), 1) { Casts = 0b0011 };
+    /// <summary>In the tale an old man could not sell his straw hats before the new year and gave them to six stones in the snow. He was one short, and the last of them got the cloth from his own head.</summary>
+    public static readonly House Hat = new("six-hat", (m, _, _) =>
+    {
+        m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau, r = v * (.265f + .010f * Sin(a * 5) + .006f * Sin(a * 13)); return new(Cos(a) * r, .205f - .165f * Pow(v, .85f) + .008f * Sin(a * 3) * v, Sin(a) * r); }, 26, 5, Vector3.UnitY, (u, v) => new(u * .8f, v * .25f), (u, v) => new(((int)(u * 13) % 2 == 0 ? new Vector3(1.55f, 1.20f, .66f) : new Vector3(1.20f, .84f, .44f)) * (v > .95f ? .6f : 1), 1), (_, _, n) => n.Y < 0 ? -n : n);
+        foreach (int s in (int[])[-1, 1]) m.Tube(Looks.Dyed, [new(s * .15f, .115f, .01f), new(s * .118f, -.02f, .03f), new(s * .05f, -.125f, .07f), new(0, -.132f, .075f)], _ => .008f, new(1.3f, 1.8f, 1.9f), 5);
+    }, .6f) { Casts = 0b0011 }, Towel = new("six-towel", (m, _, _) =>
+    {
+        m.Sheet(Looks.Linen, (u, v) => { float a = (u - .5f) * 4.6f + PI, b = v * 1.25f; return new(Sin(a) * .116f * Cos(b), .022f + .122f * Sin(b), Cos(a) * .122f * Cos(b)); }, 18, 6, Vector3.UnitY, (u, v) => new(u * .5f, v * .2f), (u, _) => new((int)(u * 9) % 3 == 0 ? new Vector3(.22f, .32f, .62f) : new Vector3(1), 1), (u, v, n) => { float a = (u - .5f) * 4.6f + PI; return Vector3.Dot(n, new(Sin(a), .4f, Cos(a))) < 0 ? -n : n; });
+        foreach (int s in (int[])[-1, 1]) m.Sheet(Looks.Linen, (u, v) => new(s * (.092f - .055f * v) + (u - .5f) * .055f, .030f - .150f * v, .060f + .045f * Sin(v * PI * .6f)), 3, 5, Vector3.UnitZ, (u, v) => new(u * .06f, v * .15f), (_, _) => new(.86f, .86f, .9f, 1)); m.Stone(Looks.Linen, new(0, -.120f, .110f), new(.055f, .040f, .035f), 0, .3f, new(.9f), 8);
+    }, .4f) { Casts = 0b0011 };
+    /// <summary>What a figure has on its head, and how it wears it.</summary>
+    public static (House? What, Matrix4x4 At) Wears(int i) => i switch { 0 => (Hat, Matrix4x4.CreateRotationZ(.14f)), 1 => (Hat, Matrix4x4.CreateRotationX(.24f)), 3 => (Hat, Matrix4x4.CreateScale(1.14f) * Matrix4x4.CreateRotationX(-.12f)), 4 => (Hat, Matrix4x4.CreateRotationZ(-.30f)), 5 => (Towel, Matrix4x4.Identity), _ => (null, default) };
     /// <summary>Where the head sits on the body, and where it lies when somebody has knocked too hard.</summary>
     public static Matrix4x4 Place(Vector3 at, Vector3 ahead) => Matrix4x4.CreateRotationY(Atan2(ahead.X, ahead.Z)) * Matrix4x4.CreateTranslation(at);
-    public static Matrix4x4 Sits(Vector3 at, Vector3 ahead, int i) => Matrix4x4.CreateFromYawPitchRoll(.16f * (Dice(i, 1) - .5f), .10f * Dice(i, 2), .10f * (Dice(i, 3) - .5f)) * Matrix4x4.CreateTranslation(0, Neck + .098f, .006f) * Place(at, ahead);
+    public static Matrix4x4 Sits(Vector3 at, Vector3 ahead, int i) { var h = Hand(i); return Matrix4x4.CreateFromYawPitchRoll(.5f * (Dice(i, 1) - .5f), .10f * Dice(i, 2), .30f * (Dice(i, 3) - .5f)) * Matrix4x4.CreateScale(h.Head / h.Wide, h.Head / h.High, h.Head / h.Wide) * Matrix4x4.CreateTranslation(0, Neck + .090f * h.Head / h.High, .006f) * Own(i) * Place(at, ahead); }
     public static Vector3 Lies(int i) { var to = Looks_(i); var p = At(i) + to * .50f + Exact.Right(to) * (.10f * (i % 3 - 1)); return Ground.On(p) + new Vector3(0, .088f, 0); }
     public static Matrix4x4 Fallen(int i) => Matrix4x4.CreateFromYawPitchRoll(.9f * i, 1.2f, .5f + i) * Matrix4x4.CreateTranslation(Lies(i));
 
@@ -96,7 +120,7 @@ internal static class SixStones
     /// <summary>What stays when he is bound: the kettle on your shelf, small and warm.</summary>
     public static void Shelf(Maker m) { var keep = m.At; m.At = Matrix4x4.CreateScale(.62f) * Matrix4x4.CreateTranslation(0, .055f, 0) * keep; Things.TeaKettle(m); m.At = keep; }
 
-    public static IEnumerable<House> All => [Body, Skull, Brush, Leaf, Sign_, Pot, Butt];
+    public static IEnumerable<House> All => [Body, Skull, Hat, Towel, Brush, Leaf, Sign_, Pot, Butt];
     public static IEnumerable<Action> Parts() { foreach (var h in All) { var one = h; yield return () => { while (one.Ahead()) { } }; } foreach (var part in TanukiSight.Parts()) yield return part; }
     public static void Solids(Plan plan) { for (int i = 0; i < Six; i++) plan.Post(At(i), .24f, 1.0f); }
     public static bool Clear(Vector3 p) { var (s, _) = Roadside.Along(Road, p); if (s is < 355 or > 460) return false; for (int i = -1; i <= Six; i++) if (Exact.Far(p, At(i)) < 1.5f) return true; return Exact.Far(p, On(Post.S, Post.Side)) < 1.6f || Exact.Far(p, On(Stump.S, Stump.Side)) < 2.2f || Exact.Far(p, On(Stump.S, Stump.Side / 2)) < 2.4f; }

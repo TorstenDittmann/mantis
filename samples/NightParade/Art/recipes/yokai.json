@@ -12,12 +12,7 @@
     "yokai_drowned_arm": "yokai/drowned.glb"
   },
   "surfaces": {
-    "yokai_kappa": {
-      "source": "yokai/kappa.glsl",
-      "textures": {
-        "hide": "2d"
-      }
-    },
+    "yokai_kappa": { "source": "yokai/kappa.glsl" },
     "yokai_drowned": { "source": "yokai/drowned.glsl" },
     "yokai_papereye": { "source": "yokai/papereye.glsl" },
     "yokai_silkscreen": { "source": "yokai/silkscreen.glsl" },

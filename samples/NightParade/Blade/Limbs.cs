@@ -32,6 +32,8 @@ internal sealed class Limbs
     public float Over;
     /// <summary>The hands come down from above the head. The elbows then hang under them and not beside them, or the arms would shut the view in the moment of the blow.</summary>
     public float Falls;
+    /// <summary>One lies on one's back and both hands are above the face, whatever they hold.</summary>
+    public bool Lies;
     /// <summary>From 0 for a left hand on the grip to 1 for one that has let go and hangs at the hip, out of sight.</summary>
     public float Off;
     /// <summary>What the left hand does instead of holding the grip, seen in its mirror, and how much of it does that.</summary>
@@ -113,7 +115,7 @@ internal sealed class Limbs
         }
         if (left && Hand is { } hand) { at = Vector3.Lerp(at, hand.At, hand.Free); turn = Quaternion.Slerp(turn, hand.Turn, hand.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], hand.Curl[i], hand.Free); }
         if (!left && Right is { } other) { at = Vector3.Lerp(at, other.At, other.Free); turn = Quaternion.Slerp(turn, other.Turn, other.Free); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], other.Curl[i], other.Free); }
-        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3((.195f + Wide) * tc, 0, -(.195f + Wide) * ts) + (left ? Flip(Shoulders) : Shoulders); float over = left ? Over * (1 - (Hand?.Free ?? Off)) : Over * (1 - (Right?.Free ?? 0)); Bend(side, at, turn, Vector3.Lerp(shoulder, new(.27f, .03f, .15f), over), over, Falls);
+        var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3((.195f + Wide) * tc, 0, -(.195f + Wide) * ts) + (left ? Flip(Shoulders) : Shoulders); float over = Lies ? 1 : left ? Over * (1 - (Hand?.Free ?? Off)) : Over * (1 - (Right?.Free ?? 0)); Bend(side, at, turn, Vector3.Lerp(shoulder, new(.27f, .03f, .15f), over), over, Falls);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
     private sealed class Hold

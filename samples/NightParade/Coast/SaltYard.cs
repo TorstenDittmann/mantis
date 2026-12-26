@@ -54,6 +54,7 @@ internal static class SaltYard
     {
         void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, default);
         Box(0, (Back + Front) / 2, 2 * Half + .3f, Front - Back + .3f, -.6f, Top); Box(Stone.X, Stone.Z, .95f, .62f, -.4f, Stone.Y);
+        foreach (var (at, size, _, _) in Row()) if (size.Y > .5f) plan.Post(On(at.X, at.Y - .2f, at.Z), .2f, size.Y); foreach (int s in (int[])[-1, 1]) { var p = Broken(s); Box(p.X * 1.2f, p.Z, 1.4f, 1.4f, p.Y - .3f, p.Y + 3); foreach (var h in Heaps) plan.Post(On(s * h.X, 0, h.Z), h.Wide * .72f, h.High * .8f); }
         foreach (int s in (int[])[-1, 1])
         {
             void In(float x, float z, float wide, float deep, float high, float low = -.4f) { var p = Hut(s, new(x, 0, z)); Box(p.X, p.Z, wide, deep, low, high); }
@@ -65,22 +66,22 @@ internal static class SaltYard
     /// <summary>
     /// The lines of the rake. One formula for both fields: they come to the row of stones and go on behind it at the same height, and nobody has told the two of them.
     /// </summary>
-    private static float Line(float x, float z) => z + .32f * Sin(x * .62f + .5f) + .10f * Sin(x * 1.9f + 1.2f);
+    private static float Line(float x, float z) => z + .52f * Sin(x * .62f + .5f) + .12f * Sin(x * 1.5f + 1.2f);
     /// <summary>At the edges the rake turns and goes once round along the border. The strip along the stones is left alone, on both sides: neither of them goes near it.</summary>
     private static float Comb(float x, float z)
     {
-        float rim = Min(Half - Abs(x), Min(z - Back, Front - z)), t = (rim < Border ? rim : Line(x, z)) / .215f; t -= Floor(t); float seam = Soft(Abs(rim - Border) / .07f), alone = Soft((Abs(x) - .42f - .10f * Sin(z * 2.3f)) / .22f);
+        float rim = Min(Half - Abs(x), Min(z - Back, Front - z)), t = (rim < Border ? rim : Line(x, z)) / Broad; t -= Floor(t); float seam = Soft(Abs(rim - Border) / .07f), alone = Soft((Abs(x) - .42f - .10f * Sin(z * 2.3f)) / .22f);
         return float.Lerp(.42f, Pow(Abs(2 * t - 1), 1.3f), alone * (.3f + .7f * seam));
     }
-    private const float Border = .645f;
+    private const float Border = 1.04f, Broad = .52f, Deep = .085f;
     private static void Raked(Maker m)
     {
         foreach (int s in (int[])[-1, 1])
         {
             // Most of the columns lie where the lines run along them.
-            int rows = m.Coarse ? 24 : 250, columns = m.Coarse ? 10 : 60; float From(float u) { float far = u < .6f ? u / .6f * (Half - Border - .05f) : Half - (1 - u) / .4f * (Border + .05f); return s * far; } float At(float u) => s < 0 ? From(1 - u) : From(u);
-            m.Sheet(Sand, (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), edge = Min(Min(x + Half, Half - x), Min(z - Back, Front - z)), deep = Soft(edge / .22f); return new(x, Top - .012f + deep * (.030f * Comb(x, z) - .012f + .018f * Maker.Wave(x * .7f, z * .7f, 1041)), z); }, columns, rows, Vector3.UnitY, (u, v) => new(At(u), float.Lerp(Back, Front, v)),
-                (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), comb = Comb(x, z), dry = Math.Clamp(.55f + .9f * Maker.Wave(x * .33f, z * .33f, 1042) + .35f * (comb - .5f), 0, 1); return new(Vector3.Lerp(new(.40f, .37f, .35f), new(1.10f, 1.08f, 1.05f), dry) * (.74f + .36f * comb), 1); });
+            int rows = m.Coarse ? 24 : 170, columns = m.Coarse ? 10 : 44; float From(float u) { float far = u < .6f ? u / .6f * (Half - Border - .05f) : Half - (1 - u) / .4f * (Border + .05f); return s * far; } float At(float u) => s < 0 ? From(1 - u) : From(u);
+            m.Sheet(Sand, (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), edge = Min(Min(x + Half, Half - x), Min(z - Back, Front - z)), deep = Soft(edge / .22f); return new(x, Top - .012f + deep * (Deep * (Comb(x, z) - .6f) - .012f + .018f * Maker.Wave(x * .7f, z * .7f, 1041)), z); }, columns, rows, Vector3.UnitY, (u, v) => new(At(u), float.Lerp(Back, Front, v)),
+                (u, v) => { float x = At(u), z = float.Lerp(Back, Front, v), comb = Comb(x, z), dry = Soft((.62f + 1.1f * Maker.Wave(x * .27f, z * .27f, 1042) + .30f * (comb - .5f)) / .22f - 1.6f), white = Soft((Maker.Wave(x * .5f + 7, z * .9f, 1070) + .35f * comb - .52f) / .12f) * dry; return new(Vector3.Lerp(Vector3.Lerp(new(.40f, .36f, .42f), new(1.16f, 1.08f, .96f), dry), new(1.75f, 1.74f, 1.70f), white * .75f) * (.62f + .46f * comb), 1); });
         }
     }
     private static float Soft(float x) => Easing.Smooth(Math.Clamp(x, 0, 1));
@@ -93,12 +94,13 @@ internal static class SaltYard
             float far = Vector3.Distance(a, b); int n = (int)(far / 2.1f) + 1; for (int i = 0; i < n; i++)
             {
                 Vector3 p = Vector3.Lerp(a, b, i / (float)n), q = Vector3.Lerp(a, b, (i + 1) / (float)n); float low = Min(Low(p.X, p.Z), Low(q.X, q.Z)) - .22f, y = (Top + .035f + low) / 2; float off = .012f * (Dice(seed + i) - .5f); m.Timber(Plank, p with { Y = y + off }, q with { Y = y - off }, Top + .035f - low, .042f, Vector3.UnitY, Vector3.One * (.75f + .45f * Dice(seed + i + 40)), .004f, default, .01f);
-                m.Log(Post, p + out_ * .055f + new Vector3(0, low - .2f, 0), p + out_ * .055f + new Vector3(0, Top + .06f + .05f * Dice(seed + i + 80), 0), .036f, .030f, default, new Vector3(1.3f, 1.2f, 1.1f) * (.7f + .4f * Dice(seed + i + 90)), .06f, 8);
+                m.Log(Post, p + out_ * .055f + new Vector3(0, low - .2f, 0), p + out_ * .055f + new Vector3(.05f * (Dice(seed + i + 85) - .5f), Top + .20f + .16f * Dice(seed + i + 80), .05f * (Dice(seed + i + 86) - .5f)), .075f, .060f, default, new Vector3(1.3f, 1.2f, 1.1f) * (.7f + .4f * Dice(seed + i + 90)), .06f, 8);
             }
         }
         float w = Half + .02f, z0 = Back - .02f, z1 = Front + .02f; Edge(new(-w, 0, z1), new(w, 0, z1), Vector3.UnitZ, 0); Edge(new(-w, 0, z0), new(w, 0, z0), -Vector3.UnitZ, 200); Edge(new(-w, 0, z0), new(-w, 0, z1), -Vector3.UnitX, 400); Edge(new(w, 0, z0), new(w, 0, z1), Vector3.UnitX, 600);
         // The row between them: each has put her stones there, from her side.
-        for (int i = 0; i < 34; i++) { float z = Back - .95f + i * .345f + .06f * Dice(i + 700); if (z > Front + 1.2f) break; float x = .06f * (i % 2 * 2 - 1), size = .13f + .13f * Dice(i + 710) * Dice(i + 715), y = z is > Back and < Front ? Top : Low(x, z); m.Stone(Looks.Field, new(x, y + size * .22f, z), new Vector3(size * (.9f + .5f * Dice(i + 730)), size * (.55f + .4f * Dice(i + 740)), size * (.9f + .5f * Dice(i + 750))), i * 1.7f, .95f, Vector3.One * (.62f + .30f * Dice(i + 720)), m.Coarse ? 6 : 14); }
+        foreach (var (at, size, turn, i) in Row()) { var lean = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .5f * (Dice(i + 730) - .5f)) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .7f * (Dice(i + 740) - .5f)); Rock(m, at - new Vector3(0, .10f, 0), size, lean, i + 760, .04f, .8f + .4f * Dice(i + 720)); }
+        foreach (int s in (int[])[-1, 1]) Rock(m, Broken(s) - new Vector3(0, .6f, 0), Whole, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -s * .11f) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, s * .14f), 790 + s, .11f, 1);
         // The stone on which nothing stands by day. Its middle is polished.
         float foot = Low(0, Stone.Z); m.Slab(Looks.Granite, new(0, (Stone.Y + foot - .2f) / 2, Stone.Z), new(.92f, Stone.Y - foot + .2f, .60f), .06f, new(.80f, .78f, .74f), 5, p => .012f * Exp(-(p.X * p.X + p.Z * p.Z) * 30));
         foreach (int s in (int[])[-1, 1])
@@ -112,9 +114,30 @@ internal static class SaltYard
             foreach (int b in (int[])[-1, 1]) { float bx = s * 2.4f + b * .55f, bz = Front + .95f, by = Low(bx, bz); Things.Put(m, new(bx, by - .01f, bz), 1.57f, q => Things.Tub(q, .165f, .27f, true, b * s > 0 ? .6f : 0)); fine.Cord(Looks.Rope, .006f, new Vector3(bx, by + .36f, bz), new Vector3(bx + .05f, by + .37f, bz + .12f), new Vector3(bx - .02f, by + .02f, bz + .20f)); }
             float yz = Front + 1.32f; m.Tube(Looks.Rubbed, [new(s * 2.4f - .8f, Low(s * 2.4f - .8f, yz) + .03f, yz), new(s * 2.4f, Low(s * 2.4f, yz) + .06f, yz + .02f), new(s * 2.4f + .8f, Low(s * 2.4f + .8f, yz) + .03f, yz)], t => .024f - .010f * Abs(t * 2 - 1), new(.8f, .7f, .6f), 9, null, 0, true);
         }
-        // Heaps of sand that has given its salt, at the outer edges.
-        foreach (int s in (int[])[-1, 1]) m.Sheet(Sand, (u, v) => { float a = u * Tau, r = v * (.72f + .08f * Sin(a * 3 + s)); float x = s * 7.0f + r * Cos(a), z = -3.6f + r * Sin(a); return new(x, Top + .40f * Pow(1 - v, 1.15f) + .02f * Maker.Wave(x * 5, z * 5, 1044) - .02f, z); }, 26, 9, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v, (_, v) => new(Vector3.One * (.66f + .2f * v), 1));
+        // What the two of them have boiled this summer, on mats, where the sun dries it. Heaps of the same height, on both sides.
+        foreach (int s in (int[])[-1, 1]) foreach (var (x, z, wide, high) in Heaps)
+        {
+            float low = Max(Top, Low(s * x, z)) + .02f; m.Sheet(Shed.Salted, (u, v) => new(s * x + (u - .5f) * 2.35f * wide, low + .015f + .02f * Maker.Wave(u * 5, v * 5, 1071), z + (v - .5f) * 2.15f * wide), 8, 8, Vector3.UnitY, (u, v) => new(u * 2.3f, v * 2.1f)); Cone(m, new(s * x, low, z), wide, high, s * 3 + x);
+            if (high > 1.2f) { m.Log(Looks.Rubbed, new(s * (x - .42f), low + high * .42f, z + .38f), new(s * (x - 1.12f), low + high * .42f + .95f, z + .80f), .026f, .022f, default, new(.9f, .75f, .6f), .02f, 8); }
+        }
     }
+
+    /// <summary>The heaps of salt of one side: where, how wide from the middle, how high.</summary>
+    private static readonly (float X, float Z, float Wide, float High)[] Heaps = [(7.9f, -4.35f, 1.25f, 1.60f), (4.9f, -5.05f, .66f, .72f)];
+    /// <summary>A heap as tall as a person: a cone with a blunt head and a few broad slides, white to the light and blue away from it.</summary>
+    private static void Cone(Maker m, Vector3 at, float r, float high, float own)
+    {
+        float Slides(float a) => .5f + .5f * Sin(a * 5 + own) * Sin(a * 2 + own * 1.7f); m.Sheet(Salt, (u, v) => { float a = u * Tau, w = r * v * (1 + (.13f * Slides(a) - .04f) * v); float up = Sqrt(v * v + .05f) - .2236f, slope = 1 - up / .8011f; Vector2 on = new(Cos(a) * w, Sin(a) * w), aside = new(Cos(own * 2.3f) * r * .52f, Sin(own * 2.3f) * r * .52f); float second = .56f * (1 - (Sqrt((on - aside).LengthSquared() / (r * r) + .02f) - .14f) / .60f); return at + new Vector3(on.X, high * Max(slope * (.80f + .20f * slope), Min(second, 1.6f * (1 - v))), on.Y); }, m.Coarse ? 14 : 44, m.Coarse ? 6 : 18, Vector3.UnitY, (u, v) => new Vector2(Cos(u * Tau), Sin(u * Tau)) * v * r, (u, v) => { float edge = Soft((Slides(u * Tau) - .55f) / .12f); return new(Vector3.Lerp(new(.92f, 1.0f, 1.14f), new(1.30f, 1.27f, 1.20f), edge) * (.80f + .24f * Soft((1 - v) * 4)), 1); });
+    }
+
+    /// <summary>The row between the fields: where a stone stands, how large it is, how it is turned, and which one it is.</summary>
+    private static IEnumerable<(Vector3 At, Vector3 Size, float Turn, int Own)> Row()
+    {
+        for (int i = 0; i < 19; i++) { float z = Back - .80f + i * .60f + .10f * Dice(i + 700), big = Dice(i + 710) * (z > Front - .2f ? .3f : 1), x = .09f * (i % 2 * 2 - 1); yield return (new(x, z is > Back and < Front ? Top : Low(x, z), z), new(.34f + .22f * big, .34f + .38f * big * big, .30f + .16f * Dice(i + 750)), i * 1.7f, i); }
+    }
+    /// <summary>Behind the flat stone stands a rock that broke in two. Each hut has one half of it.</summary>
+    private static readonly Vector3 Whole = new(1.28f, 4.3f, 1.45f); private static Vector3 Broken(int s) => new(s * .68f, Low(s * .68f, -9.0f), -9.0f);
+    private static void Rock(Maker m, Vector3 foot, Vector3 size, Quaternion lean, int own, float edge, float tone) => Crag.Cut(m, Ledges.Reef, Crag.Slab(foot, size, lean, own), edge, (_, n, rim) => new(Ledges.Lit(n, rim) * tone * 1.15f, 1));
 
     /// <summary>Behind Suga's hut radish and beans. Behind Masa's the same beds, white, with last year's stalks and one new row that somebody has planted all the same.</summary>
     private static void Garden(Maker m, Maker fine)

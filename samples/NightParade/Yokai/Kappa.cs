@@ -250,6 +250,6 @@ internal sealed class KappaPicture
     public void Draw(Canvas canvas, KappaMotion motion, int age, float risen)
     {
         if (age < _age) _age = age - 1; for (int i = Math.Min(3, age - _age); i > 0; i--) { _shape.Tick(motion.Now); _shape.Pour(motion.Before, motion.Now, p => UnderDam.Within(p) ? MillPond.Level + (UnderDam.Dry(p) ? UnderDam.Floor : 0) : Math.Max(Ground.Height(p.X, p.Z), MillPond.Depth(p, risen) > 0 ? MillPond.Level + risen : -99)); }
-        _age = age; _shape.Draw(canvas.Scene, canvas.Eye, motion.Before, motion.Now, canvas.Blend, .8f);
+        _age = age; _shape.Draw(canvas.Scene, canvas.Eye, motion.Before, motion.Now, canvas.Blend, UnderDam.Within(canvas.Eye) ? .45f : .8f);
     }
 }

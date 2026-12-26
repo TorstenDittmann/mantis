@@ -15,22 +15,22 @@ internal static class SatoriBody
     public static Cast[] Build(float fine)
     {
         var parts = new List<Cast>(); int Few(int near, int middle, int far) => fine > 3 ? far : fine > 1.5f ? middle : near; var head = SatoriClay.HeadClay(); var body = SatoriClay.BodyClay();
-        var face = head.Skin(.00155f * fine, p => p.Y > B.Head.Y - .150f); var skin = new Flesh();
+        var face = head.Skin(.0030f * fine, p => p.Y > B.Head.Y - .150f); var skin = new Flesh();
         skin.Add(face, p => SatoriClay.Holds(head, p), (p, n) =>
         {
             var q = p - B.Head; bool wet = Inside(q, n); var shut = q.Y < -.066f ? SatoriClay.Shut(q) : q; float lips = Smooth(.013f, .005f, Abs(shut.Y + .057f)) * Smooth(.034f, .028f, Abs(q.X)) * (shut.Z < -.0520f - .0440f * Sqrt(Max(0, 1 - q.X * q.X / (.0305f * .0305f))) ? 1 : 0); return new(Face.Red(shut), Max(.66f * lips, ApeBody.Light(head, p, n, .0055f) * .6f + .4f * ApeBody.Light(head, p, n, .014f)), Face.Skin, wet ? -1 : .85f * Face.Hairy(q));
         }, (p, n) => { var q = p - B.Head; return new(Atan2(q.X, -q.Z) * .085f, q.Y); });
-        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(42000, 10000, 2200))); var rest = new Flesh(); Face.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(12000, 5000, 1500)));
+        parts.Add(skin.Part("face", Face.Bend(face)).Less(Few(13000, 4200, 1200))); var rest = new Flesh(); Face.Parts(rest); parts.Add(rest.Part("mouth").Less(Few(5200, 2200, 800)));
 
-        var trunk = body.Skin(.0078f * fine); var limbs = new Flesh();
-        limbs.Add(trunk, p => body.At(p, .014f).Hold, (p, n) => new(.10f + .10f * (Cloud(p * 9) - .5f), .35f + .65f * ApeBody.Light(body, p, n, .035f), Face.Skin, .95f * SatoriCoat.Thick(p)), (p, n) => new(p.X + p.Z, p.Y));
+        var trunk = body.Skin(.0150f * fine); var limbs = new Flesh();
+        limbs.Add(trunk, p => body.At(p, .014f).Hold, (p, n) => new(-1, .35f + .65f * ApeBody.Light(body, p, n, .035f), Face.Skin, SatoriCoat.Thick(p)), (p, n) => new(p.X + p.Z, p.Y));
         for (int s = 0; s < 2; s++)
         {
             int side = s; var hand = SatoriClay.HandClay(s); var foot = SatoriClay.FootClay(s);
-            limbs.Add(hand.Skin(.0022f * fine), p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - B.Wrist; float y = Vector3.Dot(q, B.Along); return new(.16f + .45f * Knuckle(q), ApeBody.Light(hand, p, n, .0045f), Face.Skin, .5f * Smooth(.01f, -.05f, y)); }, (p, n) => { var q = Side(p, side) - B.Wrist; return new(Vector3.Dot(q, B.Across) + Vector3.Dot(q, B.Palm) * .6f, Vector3.Dot(q, B.Along) + 1); });
-            limbs.Add(foot.Skin(.0032f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(.25f, ApeBody.Light(foot, p, n, .006f), Face.Skin, .5f * Smooth(.08f, .13f, p.Y)), (p, n) => new(p.X + 2, p.Z + p.Y)); Nails(limbs, side);
+            limbs.Add(hand.Skin(.0040f * fine), p => hand.At(p, .0045f).Hold, (p, n) => { var q = Side(p, side) - B.Wrist; float y = Vector3.Dot(q, B.Along); return new(-.6f + .3f * Knuckle(q), ApeBody.Light(hand, p, n, .0045f), Face.Skin, 0); }, (p, n) => { var q = Side(p, side) - B.Wrist; return new(Vector3.Dot(q, B.Across) + Vector3.Dot(q, B.Palm) * .6f, Vector3.Dot(q, B.Along) + 1); });
+            limbs.Add(foot.Skin(.0056f * fine), p => foot.At(p, .006f).Hold, (p, n) => new(-.6f, ApeBody.Light(foot, p, n, .006f), Face.Skin, 0), (p, n) => new(p.X + 2, p.Z + p.Y)); Nails(limbs, side);
         }
-        parts.Add(limbs.Part("limbs").Less(Few(38000, 14000, 4000))); parts.Add(SatoriCoat.Grow(head, face, body, trunk, fine).Part("coat")); parts.Add(Shade(head, body).Less(Few(8000, 5000, 2000))); return [.. parts];
+        parts.Add(limbs.Part("limbs").Less(Few(13000, 5200, 1700))); var shade = new Flesh(); parts.Add(SatoriCoat.Grow(head, body, fine, shade).Part("coat")); parts.Add(Shade(shade, head, body).Less(Few(6000, 4000, 2000))); return [.. parts];
     }
 
     internal static float Knuckle(Vector3 q)
@@ -46,9 +46,9 @@ internal static class SatoriBody
     }
 
     /// <summary>What throws the shadow: the whole body as one closed skin, a little out in the hair.</summary>
-    private static Cast Shade(Clay head, Clay body)
+    private static Cast Shade(Flesh flesh, Clay head, Clay body)
     {
-        var flesh = new Flesh(); void Put(Clay clay, float cell, float wide, float thick, Func<Vector3, bool>? keep = null) { var skin = clay.Skin(cell, keep); flesh.Add(new Hide([.. skin.At.Select((p, i) => p + skin.Normal[i] * thick)], skin.Normal, skin.Faces), p => clay.At(p, wide).Hold, (_, _) => default, (_, _) => default); }
+        void Put(Clay clay, float cell, float wide, float thick, Func<Vector3, bool>? keep = null) { var skin = clay.Skin(cell, keep); flesh.Add(new Hide([.. skin.At.Select((p, i) => p + skin.Normal[i] * thick)], skin.Normal, skin.Faces), p => clay.At(p, wide).Hold, (_, _) => default, (_, _) => default); }
         Put(body, .014f, .016f, .006f); Put(head, .008f, .010f, .001f, p => p.Y > B.Head.Y - .13f); for (int s = 0; s < 2; s++) { Put(SatoriClay.HandClay(s), .0055f, .005f, -.001f); Put(SatoriClay.FootClay(s), .008f, .006f, -.001f); } return flesh.Part("shade");
     }
 

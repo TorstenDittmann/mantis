@@ -5,10 +5,10 @@ namespace MantisProject.Great;
 
 using Bone = Mantis.Rendering.Bone;
 
-/// <summary>The bones of what lies under the bell of the drowned temple: a giant salamander, nine metres long. Thirteen pieces of spine from the neck to the tail, a flat skull with its jaw, and four short legs. Built looking north (-Z) with its belly on the ground, in metres.</summary>
+/// <summary>The bones of what lies under the bell of the drowned temple: a giant salamander, nine metres long. Thirteen pieces of spine from the neck to the tail, a flat skull with its jaw, four short legs, and the gills of each side. Built looking north (-Z) with its belly on the ground, in metres.</summary>
 internal static class HanzakiBones
 {
-    public const int Pieces = 13, Skull = 13, Jaw = 14, Leg = 15, Collar = 27, Count = 28; public const float Each = .6f, First = -2.6f;
+    public const int Pieces = 13, Skull = 13, Jaw = 14, Leg = 15, Collar = 27, Gill = 28, Count = 30; public const float Each = .6f, First = -2.6f;
     /// <summary>Where the head sits on the neck, where the jaw turns, and how high the edge of the mouth is.</summary>
     public static readonly Vector3 Nape = new(0, .47f, First), Hinge = new(0, .38f, -2.62f); public const float Lip = .37f;
     /// <summary>How high the middle of the body lies over its belly.</summary>
@@ -24,7 +24,7 @@ internal static class HanzakiBones
     public static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At);
     private static (Vector3, Quaternion)[] Build()
     {
-        var b = new (Vector3, Quaternion)[Count]; for (int i = 0; i < Pieces; i++) { float z = First + i * Each; b[i] = (new(0, High(z), z), Quaternion.Identity); } b[Skull] = (Nape, Quaternion.Identity); b[Jaw] = (Hinge, Quaternion.Identity); b[Collar] = (Nape, Quaternion.Identity);
+        var b = new (Vector3, Quaternion)[Count]; for (int i = 0; i < Pieces; i++) { float z = First + i * Each; b[i] = (new(0, High(z), z), Quaternion.Identity); } b[Skull] = (Nape, Quaternion.Identity); b[Jaw] = (Hinge, Quaternion.Identity); b[Collar] = (Nape, Quaternion.Identity); for (int k = 0; k < 2; k++) b[Gill + k] = (new((k * 2 - 1) * .80f, .62f, -2.42f), Quaternion.Identity);
         for (int k = 0; k < 4; k++) { var (p, q, r) = Limb(k); b[Leg + k * 3] = ApeBones.Frame(p, q, Vector3.UnitZ); b[Leg + k * 3 + 1] = ApeBones.Frame(q, r, Vector3.UnitZ); b[Leg + k * 3 + 2] = (r, Quaternion.Identity); } return b;
     }
 }

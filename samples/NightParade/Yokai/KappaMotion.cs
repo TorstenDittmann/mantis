@@ -76,7 +76,7 @@ internal sealed class KappaMotion
         // More than the dish can hold at this angle runs over the lower side of the rim. This is all the kappa fears.
         if (Full > room) { spill = Math.Min((Full - room) * .10f + .001f, Math.Min(Full, .021f)); Full -= spill; }
         // Its own steps never spill a drop, it has practised for centuries. What a blow has set in motion runs over by and by.
-        if (_owed > 0) { float more = Math.Min(Math.Min(_owed, Full), .018f); _owed = Full <= 0 ? 0 : Math.Max(0, _owed - .018f); spill += more; Full -= more; } Slosh = Math.Clamp(1 - (room - Full) / .6f, 0, 1); var down = up - Scale(ku, tall); var lip = skull + Scale(ku, .150f) + Scale(Unit(low > .02f ? Scale(down, -1) : _pushed), .083f);
+        if (_owed > 0) { float more = Math.Min(Math.Min(_owed, Full), .018f); _owed = Full <= 0 ? 0 : Math.Max(0, _owed - .018f); spill += more; Full -= more; } Slosh = Math.Clamp(1 - (room - Full) / .6f, 0, 1); var down = up - Scale(ku, tall); var lip = skull + Scale(ku, .150f * KappaShape.HeadLarge) + Scale(Unit(low > .02f ? Scale(down, -1) : _pushed), .083f * KappaShape.HeadLarge);
 
         // ---- Arms that are one arm: what one side gains the other one loses
         KappaJoints.Limb Arm(int s)

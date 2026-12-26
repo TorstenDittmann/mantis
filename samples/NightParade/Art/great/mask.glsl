@@ -1,36 +1,18 @@
-// The skin of Sarugami: a face as red as old lacquer that three hundred years of hands have polished, and dark leather on hands and feet. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it (below 0: wet).
-float cloudy(vec2 p) { mat2 r = mat2(.8, .6, -.6, .8); return .5 * noise2(p) + .3 * noise2(r * p * 2.03 + 3.1) + .2 * noise2(r * r * p * 4.1 + 7.7); }
-float fields(vec2 p) {
-    vec2 cell = floor(p), f = fract(p); float a = 9., b = 9.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 h = fract(sin(vec2(dot(cell + o, vec2(127.1, 311.7)), dot(cell + o, vec2(269.5, 183.3)))) * 43758.5453); float d = length(o + .1 + .8 * h - f); if (d < a) { b = a; a = d; } else b = min(b, d); }
-    return smoothstep(-.1, .42, b - a);
-}
-float creases(vec2 p) { return .55 * abs(noise2(p * vec2(1., 2.6)) - .5) + .45 * abs(noise2(p.yx * vec2(1.6, 2.9) + 7.3) - .5); }
-// p is in millimetres.
-float relief(float kind, vec2 p) { if (kind > .5) return 0.; return .0011 * creases(p * .11) + .0006 * creases(p * .40) + .00022 * fields(p * vec2(.55, .75) + 1.2 * noise2(p * .2)); }
+// The skin of Sarugami and of its monkeys, painted: a face like red lacquer with black in its folds, and dark leather on hands and feet. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it, or below 0 the wet inside of the lips.
+//   0 skin, 1 nail, 2 eye, 3 tooth, 5 tongue
+//   instance: y how much its eyes glow
+//= HAND vec4(.6, 3., .45, .12) HOLD .12
 void surface(inout Surface s, SurfaceInput i) {
-    float kind = floor(i.color.z + .5); vec2 p = i.uv * 1000.; vec3 n = normalize(i.normal); bool back = dot(n, i.view) < 0.; if (back) n = -n;
-    vec3 c; s.metallic = 0.; float rough = .55, open = clamp(i.color.y, 0., 1.); s.scatter = vec3(.42, .12, .07);
-    if (kind > 4.5) { c = mix(vec3(.13, .032, .034), vec3(.31, .10, .10), i.color.y); rough = .28; }
-    else if (kind > 2.5) {
-        // Teeth, brown at the root, and the edge of the long ones worn blank
-        float up = i.color.x, crack = smoothstep(.06, .0, abs(noise2(vec2(i.uv.x * 900., i.uv.y * 60.)) - .5)); c = mix(vec3(.15, .080, .036), vec3(.58, .49, .34), smoothstep(.02, .60, up + .25 * noise2(p * .30) - .1)) * (.75 + .4 * i.color.w); c = mix(c, c * vec3(.6, .48, .36), crack * .5); rough = .26; s.scatter = vec3(.06);
-    } else if (kind > 1.5) {
-        // Eyes of an ape: amber nearly all over, brown at the rim, and a small tired pupil
-        vec2 e = i.color.xy * 2. - 1.; float r = length(e); if (i.color.w < 0.) r = 1.; float a = atan(e.y, e.x), ray = noise2(vec2(a * 14., r * 5.)) * .6 + .4 * noise2(vec2(a * 37., r * 11.));
-        vec3 iris = mix(vec3(.44, .20, .032), vec3(.19, .060, .010), smoothstep(.24, .56, r)) * (.45 + .95 * ray); c = mix(iris, vec3(.028, .014, .009), smoothstep(.53, .62, r)); c = mix(c, vec3(.17, .10, .065), smoothstep(.68, .80, r)); float pupil = 1. - smoothstep(.17, .20, r); c = mix(c, vec3(.002), pupil); rough = .045; s.scatter = vec3(.02); c *= .82 * mix(1., .10, smoothstep(-.12, .55, e.y)); float tear = smoothstep(.10, .03, abs(e.y + .50 - .22 * e.x * e.x)); c = mix(c, vec3(.30, .16, .13), .55 * tear); rough = mix(rough, .02, tear);
-        s.emissive += vec3(1., .45, .10) * i.instance.y * (1. - smoothstep(.40, .60, r)) * (.25 + pupil);
-    } else if (kind > .5) { c = mix(vec3(.040, .028, .021), vec3(.13, .095, .062), i.color.x) * (.7 + .6 * noise2(vec2(p.x * .7, p.y * .05))); rough = .33; s.scatter = vec3(.02); }
+    float kind = floor(i.color.z + .5), open = clamp(i.color.y, 0., 1.), up = smoothstep(-.5, .9, normalize(i.normal).y), big = noise2(i.uv * 15.); vec3 c; float rough = .6; s.metallic = 0.; s.scatter = vec3(0.);
+    if (kind > 4.5) { c = mix(vec3(.120, .026, .034), vec3(.330, .090, .090), i.color.y); rough = .3; open = 1.; }
+    else if (kind > 2.5) { c = mix(vec3(.170, .090, .040), vec3(.780, .680, .480), smoothstep(.02, .5, i.color.x)); rough = .3; open = 1.; }
+    else if (kind > 1.5) {
+        // Gold in black, and a small tired pupil.
+        vec2 e = i.color.xy * 2. - 1.; float r = i.color.w < 0. ? 1. : length(e), ring = 1. - smoothstep(.62, .70, r), hole = 1. - smoothstep(.17, .21, r); vec3 gold = mix(vec3(1., .66, .14), vec3(.74, .26, .03), smoothstep(.26, .64, r)); c = mix(vec3(.012, .008, .010), gold, ring); c = mix(c, vec3(.004), hole); s.emissive += gold * ring * (1. - hole) * (.10 + 1.1 * i.instance.y); rough = .10; open = 1.;
+    } else if (kind > .5) { c = mix(vec3(.024, .018, .022), vec3(.140, .110, .090), i.color.x * .5 + .4 * up); rough = .32; }
     else {
-        float red = clamp(i.color.x, 0., 1.), cloud = cloudy(p * .030), under = clamp(i.color.w, 0., 1.), high = smoothstep(.45, 1., open + .3 * (cloudy(p * .07 + 2.) - .5));
-        vec3 leather = mix(vec3(.105, .062, .050), vec3(.215, .130, .100), cloud), lac = mix(mix(vec3(.085, .008, .010), vec3(.215, .022, .017), smoothstep(0., .6, high)), vec3(.320, .058, .036), smoothstep(.6, 1., high) * (.25 + .75 * cloud));
-        // The red has worn through where hands have touched it, and small scales have come off.
-        float worn = smoothstep(.56, .74, cloudy(p * .040 + 31.)), scale = smoothstep(.70, .74, noise2(p * .09 + 3. * noise2(p * .03)) + .10 * (noise2(p * .8) - .5)) * smoothstep(.55, .85, red); c = mix(leather, lac, smoothstep(.40, .74, red + .16 * (cloud - .5)) * (1. - .35 * worn)); c = mix(c, c * vec3(.62, .75, .80) + vec3(.035, .022, .018), scale * .5);
-        c *= .86 + .18 * fields(p * vec2(.55, .75) + 1.2 * noise2(p * .2)); c *= mix(vec3(.42, .24, .22), vec3(1.), smoothstep(0., .60, open)); c = mix(c, vec3(.075, .056, .042), under * .9);
-        float wet = smoothstep(.15, .85, -i.color.w + .25 * (noise2(p * .3) - .5)); c = mix(c, vec3(.12, .024, .026) * mix(.15, 1., open), wet); rough = mix(.44, .60, cloud) + .16 * under + .10 * scale - .10 * smoothstep(.6, 1., high) * red; rough = mix(rough, .24, wet);
+        vec3 leather = mix(vec3(.046, .034, .046), vec3(.215, .140, .120), .30 * big + .75 * up * open), lac = mix(mix(vec3(.052, .006, .016), vec3(.205, .014, .018), smoothstep(.18, .62, open)), vec3(.400, .062, .034), smoothstep(.62, 1., open) * up * .9);
+        c = mix(leather, lac, smoothstep(.46, .60, i.color.x)); c = mix(vec3(.016, .010, .016), c, smoothstep(.06, .24, i.color.x)); c = mix(c, vec3(.075, .054, .058), clamp(i.color.w, 0., 1.)); float wet = smoothstep(.15, .7, -i.color.w); c = mix(c, vec3(.170, .032, .044) * mix(.25, 1., open), wet); rough = mix(mix(.62, .40, smoothstep(.46, .60, i.color.x)), .28, wet);
     }
-    if (back) s.scatter = vec3(.05);
-    s.snow = 0.; // It is warm.
-    float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0006, .0030, length(dx) + length(dy));
-    s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.42, 1., open); s.alpha = 1.;
+    s.baseColor = c * (kind < .5 ? mix(vec3(.42, .36, .50), vec3(1.), smoothstep(0., .6, open)) : vec3(1.)); s.roughness = rough; s.occlusion = mix(.42, 1., open); s.snow = 0.; s.alpha = 1.;
 }

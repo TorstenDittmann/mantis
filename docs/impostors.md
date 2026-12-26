@@ -16,6 +16,8 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
+In a wood where thousands of cards are only a few pixels high, use `far.Distant` in place of `far.Mesh`, or as one more level behind it. It shows the same views with four triangles in place of twelve, and covers a little more empty space.
+
 Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs.
 
 ## Bake ahead of time

@@ -22,7 +22,8 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 shade = vec3(.62, .52, .80);
     if (stuff.x < .5) {
     // Skin: ochre on the planes, red where the knuckles and tips are, violet between the fingers.
-    bool nail = paint > .5; float red = nail ? 0. : paint / .45; color = mix(vec3(.325, .175, .100), vec3(.290, .092, .056), clamp(red * .85 + .35 * (broad - .5) + .3 * cold, 0., 1.)); color = mix(color, vec3(.43, .265, .160), edge * .45); color = mix(color, vec3(.190, .075, .072), smoothstep(.25, .9, hollow) * .6);
+    bool nail = paint > .5; float red = nail ? 0. : paint / .45; color = mix(vec3(.275, .128, .064), vec3(.250, .066, .036), clamp(red * .85 + .35 * (broad - .5) + .3 * cold, 0., 1.)); color = mix(color, vec3(.40, .215, .115), edge * .5); color = mix(color, vec3(.190, .075, .072), smoothstep(.25, .9, hollow) * .6);
+    color = mix(vec3(.085, .026, .034), color, smoothstep(.06, .55, open));
     if (nail) color = mix(vec3(.60, .36, .27), vec3(.70, .58, .44), step(.88, paint)); color = mix(color, vec3(.52, .20, .22), cold * .45 * (.4 + red)); rough = .7;
     } else if (stuff.x < 1.5 && paint > .8) {
     // Linen, pale and warm, grey blue where one turn lies under the next.

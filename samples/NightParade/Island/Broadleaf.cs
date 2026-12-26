@@ -13,7 +13,7 @@ namespace MantisProject.Island;
 internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, float Height, float Lift, float Size, params Vector4[] Boughs)
 {
     // Left, right, top and root of each bough on the sheet.
-    private static readonly Vector4 First = new(.020f, .480f, .020f, .4925f), Second = new(.515f, .985f, .017f, .4925f), Leathery = new(.012f, .488f, .5155f, .9925f), Bloom = new(.515f, .985f, .5495f, .9925f);
+    internal static readonly Vector4 First = new(.012f, .488f, .012f, .488f), Second = new(.512f, .988f, .012f, .488f), Leathery = new(.030f, .470f, .505f, .940f), Bloom = new(.515f, .985f, .515f, .985f);
     private static readonly Vector4[] Brushes = [new(.02f, .48f, .02f, .49f), new(.52f, .98f, .02f, .49f), new(.02f, .48f, .52f, .99f), new(.52f, .98f, .52f, .99f)];
     public static readonly Broadleaf[] All =
     [
@@ -46,7 +46,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
             for (int j = 1; j <= Bits; j++)
             {
                 // Limbs swing from side to side on their way to the light, and the long ones sag.
-                float lift = depth == 0 ? .10f : depth == 1 ? .10f + .25f * Lift : .02f; way = Vector3.Normalize(way + turn * (depth == 0 ? .10f : .20f) * Sin(j * 2.1f + dice.Next()) + new Vector3(0, lift, 0)); if (depth >= 2) way = Vector3.Normalize(way with { Y = way.Y * .72f }); line[j] = line[j - 1] + way * length / Bits;
+                float lift = depth == 0 ? .10f : depth == 1 ? .10f + .25f * Lift : .02f; way = Vector3.Normalize(way + turn * (depth == 0 ? .10f : .20f) * Sin(j * 2.1f + dice.Next()) + new Vector3(0, lift, 0) + (Few || depth > 0 ? default : new Vector3(Sin(j * 1.9f + Seed), 0, Cos(j * 1.4f + Seed * 2)) * .26f)); if (depth >= 2) way = Vector3.Normalize(way with { Y = way.Y * .72f }); line[j] = line[j - 1] + way * length / Bits;
             }
             float end = wide * (depth == 0 ? .78f : .45f); all.Add(new(line, wide, end, depth, Seed * 977 + (uint)all.Count)); if (depth == 3) return;
             int forks = depth == 0 && Ancient ? 6 : 4; float first = dice.Next() * Tau;
@@ -56,7 +56,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
                 var axis = Vector3.Normalize(line[i + 1] - line[i]); var side = Vector3.Normalize(Vector3.Cross(axis, Abs(axis.Y) > .8f ? Vector3.UnitX : Vector3.UnitY)); var other = Vector3.Cross(side, axis); Vector3 next;
                 if (depth == 0) { float a = first + k * Tau / forks + .4f * dice.Around(); next = Vector3.Normalize(new(Cos(a), .35f + 1.1f * Lift + .3f * dice.Next(), Sin(a))); }
                 else { float a = tip ? 0 : (k % 2 == 0 ? 1 : -1) * dice.Between(.55f, 1.05f); next = Vector3.Normalize(axis * Cos(a) + side * Sin(a) + other * dice.Around() * .30f); }
-                Grow(at, next, length * (depth == 0 ? .92f : dice.Between(.56f, .74f)), wide * (depth == 0 ? .40f : .52f), depth + 1);
+                Grow(at, next, length * (depth == 0 ? .92f : dice.Between(.56f, .74f)), wide * (depth == 0 ? Few ? .40f : .54f : .52f), depth + 1);
             }
         }
         Grow(new(0, -.35f, 0), Vector3.Normalize(new(.10f * dice.Around(), 1, .10f * dice.Around())), Height * (Ancient ? .25f : .30f), Radius * 1.05f, 0); if (Ancient) Roots(all, dice); return _limbs = all;
@@ -86,7 +86,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         int bits = limb.Line.Length - 1; bool low = limb.Depth == 0, root = limb.Depth < 0;
         Vector3 At(float t) { float s = t * bits; int i = Math.Min((int)s, bits - 1); if (!fine) return Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s - i); s -= i; Vector3 b = limb.Line[i], c = limb.Line[i + 1], a = i > 0 ? limb.Line[i - 1] : b * 2 - c, d = i + 2 <= bits ? limb.Line[i + 2] : c * 2 - b; return .5f * (2 * b + (c - a) * s + (2 * a - 5 * b + 4 * c - d) * s * s + (3 * b - a - 3 * c + d) * s * s * s); }
         var at = At(t); var way = Vector3.Normalize(At(Min(t + .12f, 1)) - At(Max(t - .12f, 0))); var side = Vector3.Normalize(Vector3.Cross(way, Abs(way.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var up = Vector3.Cross(side, way);
-        float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * 1.1f)) * (.30f + .75f * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
+        float wide = float.Lerp(limb.Wide, limb.Thin, t), y = Max(at.Y, 0); if (low) wide *= 1 + Exp(-y / (Radius * (Few ? 1.1f : 1.5f))) * (Few ? .30f : .38f) + Exp(-y / (Radius * 1.1f)) * ((Few ? .75f : 1.15f) * Pow(.5f + .5f * Cos(a * 5 + Seed), 1.6f)) + .06f * Sin(a * 3 + y * 1.4f + Seed);
         if (fine)
         {
             // An old trunk closes between its limbs, and limbs and roots grow out of it with a thick neck. Muscles run along all of them.
@@ -104,7 +104,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         foreach (var limb in Limbs())
         {
             k++;
-            int sides = level switch { 0 => (int[])[16, 9, 5, 3], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 22 : 14 : low && level == 0 ? bits * 3 : level == 2 ? 2 : bits; if (fine) sides = low ? 44 : 16;
+            int sides = level switch { 0 => (int[])[16, 9, 5, Boughs[0] == Bloom ? 3 : 0], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 22 : 14 : low && level == 0 ? bits * 3 : level == 2 ? 2 : bits; if (fine) sides = low ? 44 : 16;
             shape.Grid(sides, rows, true, (i, j) =>
             {
                 float t = (float)j / rows; var (at, y) = Skin(limb, k, t, -(i % sides) * Tau / sides, fine);
@@ -127,52 +127,53 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         return shape.Plain();
     }
 
+    /// <summary>One head of the crown: a cloud of leaves around the ends of some twigs.</summary>
+    private readonly record struct Head(Vector3 At, float Wide, float High, float Tone, uint Seed);
+
     /// <summary>
-    /// The crown of an evergreen: many round heads of leaves, one around the end of every twig, with air between them. The sprays of a head stand out from its middle to all sides, so none lies like a plate.
-    /// Light falls into the crown from above and between the heads: the top of each is bright, and what lies below it and deep in the tree is not.
+    /// What is near each other grows together. So the crown has one large head, some of middle size and a few small ones that stand out, with air between them, and not as many equal bunches as there are twigs.
     /// </summary>
-    private Mesh Heads(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    private List<Head> Heads()
     {
-        var shape = new Shape(); var heart = new Vector3(0, Height * .60f, 0); float spread = Limbs().Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .8f, tall = Height * .42f;
-        foreach (var limb in Limbs().Where(l => l.Depth >= 2))
+        var ends = Limbs().Where(l => l.Depth == 3).Select(l => (At: Vector3.Lerp(l.Line[^2], l.Line[^1], .7f), From: l.Line[0])).ToList(); var heads = new List<Head>(); var dice = new Dice(Seed * 71); bool maple = Boughs[0] == First, bloom = Boughs[0] == Bloom;
+        while (ends.Count > 0)
         {
-            var dice = new Dice(limb.Seed); bool end = limb.Depth == 3; var middle = end ? limb.Line[^1] : limb.Line[2]; float big = Size * (end ? 1.02f : .80f) * dice.Between(.72f, 1.22f), tone = dice.Between(.84f, 1.16f), first = dice.Next() * Tau;
-            int count = (end, level) switch { (true, 0) => 7, (true, 1) => 4, (true, _) => 2, (_, 0) => 4, (_, 1) => 2, _ => 0 }; float size = big * level switch { 0 => 1.02f, 1 => 1.36f, _ => 1.95f };
-            for (int q = 0; q < count; q++)
-            {
-                // Seeds of a sunflower on a ball that is flat below.
-                float up = level == 2 ? .45f - .5f * q : 1 - (q + .5f) / count * 1.42f, a = first + q * 2.4f, flat = Sqrt(Max(1 - up * up, 0)); var out_ = Vector3.Normalize(new Vector3(Cos(a) * flat, up * .9f, Sin(a) * flat) + new Vector3(dice.Around(), dice.Around() * .5f, dice.Around()) * .28f);
-                // A spray lies across the direction in which it stands out, half turned toward the light.
-                var along = Vector3.Normalize(Vector3.Cross(out_, new Vector3(Sin(a * 1.7f), .3f, Cos(a * 1.3f)))); var way = Vector3.Normalize(along * .80f + out_ * .60f); var across = Vector3.Normalize(Vector3.Cross(way, out_)); float l = size * dice.Between(.80f, 1.15f);
-                Cedar.Card(shape, middle + out_ * big * .34f - way * l * .5f, way, across, l, Boughs[0], level == 0 ? 2 : 1, .10f * l, p =>
-                {
-                    var from = (p - heart) / new Vector3(spread, tall, spread); float high = Math.Clamp((p.Y - middle.Y) / big + .5f, 0, 1), far = Min(from.Length(), 1.2f); return (Vector3.Normalize((p - middle) / big + from * .7f + new Vector3(0, .35f, 0)), Math.Clamp(.20f + .50f * high + .34f * far * far + .18f * from.Y, .26f, 1) * tone);
-                });
-            }
+            var from = ends[(int)(dice.Next() * ends.Count)].At; float reach = Size * (bloom ? dice.Between(.9f, 1.7f) : dice.Between(1.2f, 2.3f)); var near = ends.Where(e => ((e.At - from) * new Vector3(1, maple ? 1.7f : 1.15f, 1)).Length() < reach).ToArray(); foreach (var e in near) ends.Remove(e);
+            // A twig that is left alone wears a flat clump, close to the limb that carries it, because the twig itself is not drawn.
+            var at = near.Length == 1 ? Vector3.Lerp(near[0].From, near[0].At, .3f) : near.Aggregate(Vector3.Zero, (sum, e) => sum + e.At) / near.Length; float wide = near.Max(e => ((e.At - at) with { Y = 0 }).Length()) * .8f + Size * (bloom ? .50f : .62f); heads.Add(new(at, wide, wide * (near.Length == 1 ? .30f : maple ? .46f : .80f), dice.Between(.84f, 1.14f), Seed * 131 + (uint)heads.Count));
         }
+        return heads;
+    }
+
+    /// <summary>
+    /// The crown. Every clump on the sheet is bent over its head like a petal, and all of them take the light of the head together: its top is bright, its foot and what lies deep in the tree is not. That makes a mass out of them.
+    /// </summary>
+    public Mesh Leaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    {
+        if (Needles) return Clouds(leaf, maps, level); var shape = new Shape(); var heads = Heads(); bool maple = Boughs[0] == First, bloom = Boughs[0] == Bloom; var heart = new Vector3(0, Height * .58f, 0); float spread = heads.Max(h => (h.At with { Y = 0 }).Length() + h.Wide), tall = Height * .42f;
+        foreach (var h in heads)
+            Puff(shape, h.At, h.Wide, h.High, Boughs, new(h.Seed), (h.Wide > 1.1f * Size ? maple ? 3 : 6 : maple ? 1 : 3) * level switch { 0 => 5, 1 => 3, _ => 1 } + 1, (at, high) => { var from = (at - heart) / new Vector3(spread, tall, spread); float far = Min(from.Length(), 1.2f); return (from * .45f, Math.Clamp(.16f + .62f * high + .26f * far * far + .16f * from.Y, .22f, 1) * h.Tone); }, most: Size * (maple ? .95f : bloom ? .38f : .54f) * level switch { 0 => 1, 1 => 1.25f, _ => 1.9f }, stands: maple ? .45f : .25f);
         return shape.Done(leaf, maps);
     }
 
-    public Mesh Leaves(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    /// <summary>A cloud of leaves: clumps from the sheet that lie over each other like tiles, tilted this way and that, so that its edge is torn and one sees through between them. All of them take the light of the cloud.</summary>
+    /// <param name="light">For a point and how high it lies in the cloud, from 0 to 1: where the light comes from besides its middle, and how open it is to the sky.</param>
+    internal static void Puff(Shape shape, Vector3 middle, float wide, float tall, Vector4[] cuts, Dice dice, int count, Func<Vector3, float, (Vector3 Out, float Open)> light, float stands = .45f, float most = 9)
     {
-        if (Needles) return Clouds(leaf, maps, level); if (Boughs[0] == Leathery) return Heads(leaf, maps, level);
-        var shape = new Shape(); var middle = new Vector3(0, Height * .60f, 0); float spread = Limbs().Where(l => l.Depth == 3).Max(l => (l.Line[^1] with { Y = 0 }).Length()) + .5f, tall = Height * .45f;
-        // Blossoms sit close, so small bunches keep the air between them.
-        foreach (var limb in Limbs().Where(l => l.Depth >= 2))
+        float first = dice.Next() * Tau, size = Min(1.45f, .62f + 2.0f / Sqrt(count + 1));
+        for (int q = 0; q < count; q++)
         {
-            var dice = new Dice(limb.Seed); int count = limb.Depth == 2 ? level switch { 0 => 4, 1 => 2, _ => 1 } : level switch { 0 => 6, 1 => 3, _ => 2 }; float size = Size * level switch { 0 => .84f, 1 => 1.15f, _ => 1.42f }; if (Ancient) { bool bloom = Boughs[0] == Bloom; count = count * (bloom ? 16 : 27) / 5; size *= bloom ? .98f : 1.14f; } if (Boughs[0] == Bloom) { count = count * 9 / 5 + 1; size *= .66f; } int bits = limb.Line.Length - 1;
-            for (int q = 0; q < count; q++)
+            // Seeds of a sunflower from the top down, and each looks up and outward.
+            float s = (q + .5f) / count, a = first + q * 2.39996f, far = .74f * Sqrt(s), high_ = .55f - 1.0f * s + .18f * dice.Around(), turn = dice.Next() * Tau; var out_ = new Vector3(Cos(a), 0, Sin(a)); var at = new Vector3(out_.X * far * wide, high_ * tall, out_.Z * far * wide);
+            var up = Vector3.Normalize(Vector3.UnitY * (1 - stands * s) + out_ * (stands + .5f * s) + new Vector3(dice.Around(), .3f * dice.Around(), dice.Around()) * .55f); var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(x, up); (x, y) = (x * Cos(turn) + y * Sin(turn), y * Cos(turn) - x * Sin(turn));
+            var cut = cuts[(int)(dice.Next() * (cuts.Length - .01f))]; float half = Min(.5f * size * wide, most) * dice.Between(.78f, 1.18f), tone = dice.Between(.88f, 1.12f); uint p = (uint)shape.Points;
+            // Folded along its middle, so that it never vanishes when one looks along it.
+            for (int j = 0; j < 2; j++) for (int i = 0; i < 3; i++)
             {
-                float s = count == 1 ? .75f : .25f + .75f * q / (count - 1); int i = Math.Min((int)(s * bits), bits - 1); var at = Vector3.Lerp(limb.Line[i], limb.Line[i + 1], s * bits - i); var ahead = Vector3.Normalize(limb.Line[i + 1] - limb.Line[i]); var flat = Vector3.Normalize(ahead with { Y = .02f }); var right = new Vector3(-flat.Z, 0, flat.X);
-                bool last = q == count - 1; float fan = last ? .25f * dice.Around() : (q % 2 == 0 ? 1 : -1) * dice.Between(.45f, 1.1f); var way = Vector3.Normalize(flat * Cos(fan) + right * Sin(fan) + new Vector3(0, dice.Between(-.32f, .22f), 0));
-                // Most boughs lie flat, and some stand, or the tree would vanish when one looks at it from the side.
-                float roll = dice.Next() < .36f ? dice.Between(.8f, 1.4f) * (dice.Next() < .5f ? -1 : 1) : .45f * dice.Around(); var level0 = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(level0, way); float l = size * dice.Between(.7f, 1.2f), tone = dice.Between(.62f, 1.12f);
-                Cedar.Card(shape, at - way * l * .14f, way, level0 * Cos(roll) + up * Sin(roll), l, Boughs[(int)(dice.Next() * (Boughs.Length - .01f))], level == 0 ? 2 : 1, .13f * l, p =>
-                {
-                    var from = (p - middle) / new Vector3(spread, tall, spread); float far = from.Length(); return (Vector3.Normalize(from + new Vector3(0, .30f, 0)), Math.Clamp(.30f + .60f * far * far + .22f * from.Y, .22f, 1) * tone);
-                });
+                float u = i - 1, v = 2 * j - 1; var local = at + (x * u + y * v) * half - up * (Abs(u) * half * .24f); var (outward, open) = light(middle + local, Math.Clamp(local.Y / tall * .5f + .5f, 0, 1)); open *= tone;
+                shape.Point(middle + local, Vector3.Normalize(new Vector3(local.X / wide, local.Y / tall, local.Z / wide) * .8f + outward + up * .35f), new(open, open, open, 1), new(float.Lerp(cut.X, cut.Y, i / 2f), float.Lerp(cut.Z, cut.W, j)));
             }
+            for (uint i = 0; i < 2; i++) { shape.Face(p + i, p + i + 3, p + i + 1); shape.Face(p + i + 1, p + i + 3, p + i + 4); }
         }
-        return shape.Done(leaf, maps);
     }
 }
