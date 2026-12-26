@@ -71,7 +71,9 @@ internal sealed class LongNeckPicture
             var middle = line[Math.Min(n - 1, from + Rings / 2)]; bool near = Vector3.Distance(middle, canvas.Eye) < 5; var poses = near ? _near : _far; while (poses.Count <= piece) poses.Add((poses.Count == 0 ? near ? Nape : NapePlain : near ? Piece : Plain).CreatePose(SkinningMode.Gpu)); if (!canvas.Sees(middle, Rings * Gap * .6f, 120)) continue;
             for (int k = 0; k < Rings; k++)
             {
-                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); if (slim > 0) thin *= 1 - slim * (.46f - .10f * Smooth(.3f, total, s)) * Smooth(.03f, .60f, s) + slim * .075f * Pow(Abs(Sin(s * PI / .078f)), 3) * Smooth(.10f, .35f, s); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); if (from + k > n - 1) thin = .01f;
+                int i = Math.Min(n - 1, from + k); float s = i * Gap, end = Math.Min(s, total - s), thin = 1 - .12f * stretch * Smooth(.15f, 1.1f, end); if (slim > 0) thin *= 1 - slim * (.46f - .10f * Smooth(.3f, total, s)) * Smooth(.03f, .60f, s) + slim * .075f * Pow(Abs(Sin(s * PI / .078f)), 3) * Smooth(.10f, .35f, s); foreach (float g in gulps) thin += .40f * Exp(-Pow((s - g) / .055f, 2)); thin += .035f * Sin(s * 5.3f + 1) * Smooth(.2f, 1, end); 
+                // Strong where it leaves the shoulders, thin on its way.
+                if (total > .6f) thin *= 1 + .62f * Exp(-Pow((total - s) / .30f, 2)) - .12f * Smooth(.25f, .8f, s); if (from + k > n - 1) thin = .01f;
                 // Where it bends, the flesh is drawn thin over what is inside: flatter in the plane of the bend, and narrower altogether.
                 int far = 4, p = Math.Max(0, i - far), q = Math.Min(n - 1, i + far); var bow = Vector3.Zero; if (p < i && q > i) { var u = Vector3.Normalize(line[i] - line[p]); var o = Vector3.Normalize(line[q] - line[i]); bow = (o - u) / (Vector3.Distance(line[p], line[q]) * .5f); }
                 float round = Math.Min(1, bow.Length() * .16f) * Smooth(.03f, .20f, end); var flat = new Vector3(1); if (round > .001f) { var way_ = Vector3.Normalize(bow); float bx = Vector3.Dot(way_, Vector3.Transform(Vector3.UnitX, turn[i])), bz = Vector3.Dot(way_, Vector3.Transform(Vector3.UnitZ, turn[i])); flat = new(1 - round * (.12f + .20f * bx * bx), 1, 1 - round * (.12f + .20f * bz * bz)); }
@@ -119,7 +121,7 @@ internal static class LongNeckShow
             // In the row she does not blink, and wonders about nothing.
             _she["mouthFrownLeft"] = _she["mouthFrownRight"] = stern ? .55f : 0; if (stern) { _she["eyeBlinkLeft"] = _she["eyeBlinkRight"] = 0; _she["jawOpen"] = .02f; _she["browInnerUp"] = 0; _she["browDownLeft"] = _she["browDownRight"] = .25f; _she["eyeWideLeft"] = _she["eyeWideRight"] = .55f; } else _she["browDownLeft"] = _she["browDownRight"] = 0;
         }
-        var rest = Folk.Likeness.Worlds([.. _she.Full.Bones])[_she.Full.FindBone("neck")].Translation; _she.Alone(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * top);
+        var rest = Folk.Likeness.Worlds([.. _she.Full.Bones])[_she.Full.FindBone("neck")].Translation; _she.Alone(c, Matrix4x4.CreateTranslation(-rest - new Vector3(0, .055f, .012f)) * Matrix4x4.CreateScale(stern ? 1.16f : 1.06f) * top);
     }
     private static float _then, _wonder; private static Vector2 _gaze;
     public static void Add()
