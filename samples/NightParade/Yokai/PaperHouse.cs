@@ -35,7 +35,7 @@ internal static class PaperHouse
 
     private static readonly House Room = new("paper-room", (m, fine, _) => { m.Spare = m.Across = true; Earth(m); Walls(m); Floor(m); Doors(m); Trade(m, fine); }, 5) { Plain = 14, Casts = 0b0001 },
         Table = new("paper-board", (m, _, _) => { m.Spare = true; Goban(m); }, 1) { Casts = 0b0001 }, Shine = new("paper-lamp", (m, _, _) => Put(m, Lamp, .3f, Things.Lamp), 1);
-    private static Townhouse Outside => new(2560, [Opening.Bars, Opening.Door, Opening.Bars, Opening.Bars]) { Opens = true, Boards = Looks.Sootboard, Worn = true };
+    private static Townhouse Outside => new(2560, [Opening.Bars, Opening.Door, Opening.Bars, Opening.Bars]) { Opens = true, Boards = Looks.Sootboard, Worn = true, Sturdy = true };
     /// <summary>The house from outside, dark at every hour, and the leaf of its door.</summary>
     public static readonly House Shell = new("paper-shell", (m, fine, _) => { var h = Outside; h.Coarse = m.Coarse; Maker day = new(), night = new(); h.Build(m, fine, day, night); m.Take(day); Drying(m, fine); }, 6) { Plain = 26 },
         Slide = new("paper-slide", (m, _, _) => { Maker day = new(), night = new(); Outside.Leaf(m, day, night, 1, 0); m.Take(day); }, 2) { Casts = 0b0001 };
