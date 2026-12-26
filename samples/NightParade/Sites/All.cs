@@ -15,6 +15,7 @@ internal static partial class All
         Castle,
         Dolls,
         Faces,
+        Fan,
         FirstGate,
         Gatehouse,
         Hall,
