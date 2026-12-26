@@ -60,6 +60,8 @@ internal static class After
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
         if (First(w) && How(w) == "town") Doors.Washed(w, canvas);
+        // Whoever gave the lantern away has gone on, and has left one thing on the road.
+        if (How(w) == "dark" && w.Fact("parade.hat").Split(',') is [var x, var z]) { var at = new Vector3(float.Parse(x, System.Globalization.CultureInfo.InvariantCulture), 0, float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)); at = Ground.On(at); if (canvas.Sees(at, 1, 60)) Reading.Lies(canvas, at); }
         if (!Waits(w) || !canvas.Sees(Place.At, 2, 130)) return; var n = Games.GetValue(w, _ => new()); var a = n.One; (a.Feet, a.Ahead) = Place; a.Before = a.Feet; Reading.One(canvas, a, true, false, Mantis.Core.Easing.Smooth(Math.Clamp(n.Sleeps / 260f, 0, 1)));
     }
 
