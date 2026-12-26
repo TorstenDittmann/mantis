@@ -172,6 +172,7 @@ var monitor = new Mesh(screenVertices, screenIndices)
 
 - The material factors must not have a packed `Region`, as with any surface maps.
 - `Mask` cutouts discard before the function runs, using the sampled base alpha. With `Blend`, the function's `alpha` is the output alpha. Shadows use the shared cutout program, so they follow the base map, not the function.
+- A function can `discard` a pixel. The world behind then shows there, also in reflections, fog and motion vectors. Shadows still follow the mesh and its mask.
 - `Instance.Color` reaches the function as `i.instance` and tints neither the base color nor the cutout, also in shadows.
 - Each shader keeps a separate program for meshes with maps. `mantis prepare` compiles both forms.
 
