@@ -37,17 +37,12 @@ internal static class Slopes
         return Vector3.Lerp(a, b, dry) * (.75f + .45f * p.Rank);
     }
 
-    /// <summary>A bush of a metre and a half: boughs that all start low and lean out, so close that one sees no wood.</summary>
+    /// <summary>A bush of a metre and a half: one large head of leaves, one that leans on it, and a small one that stands out. No wood shows.</summary>
     public static Mesh Bush(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var bough = new Vector4(.012f, .488f, .5155f, .9925f); var shape = new Shape(); var dice = new Dice(211); int many = level switch { 0 => 26, 1 => 13, _ => 5 }; float large = level switch { 0 => 1, 1 => 1.38f, _ => 2.25f };
-        for (int k = 0; k < many; k++)
-        {
-            float t = (k + .5f) / many, a = k * 2.39996f + .5f * dice.Around(), lift = float.Lerp(.15f, 1.25f, t) + .15f * dice.Around(), l = dice.Between(.55f, .85f) * large; var outward = new Vector3(Cos(a), 0, Sin(a)); var way = Vector3.Normalize(outward * Cos(lift) + new Vector3(0, Sin(lift), 0));
-            var root = outward * (.30f + .22f * (1 - t)) + new Vector3(0, .10f + .50f * t, 0); var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); float roll = .9f * dice.Around(), tone = dice.Between(.70f, 1.1f);
-            Cedar.Card(shape, root - way * .2f * l, way, side * Cos(roll) + Vector3.Cross(side, way) * Sin(roll), l, bough, 1, .10f * l, p => (Vector3.Normalize(new(p.X, .35f + p.Y * .7f, p.Z)), Math.Clamp(.22f + .55f * p.Y + .25f * new Vector2(p.X, p.Z).Length(), .2f, 1) * tone));
-        }
-        return shape.Done(leaf, maps);
+        var shape = new Shape(); var dice = new Dice(211);
+        void Head(float x, float y, float z, float wide, float tall, float tone, int count) => Broadleaf.Puff(shape, new(x, y, z), wide, tall, [Broadleaf.Leathery], dice, count, (at, high) => (new(at.X * .3f, 0, at.Z * .3f), Math.Clamp(.10f + .55f * high + .30f * at.Y, .18f, 1) * tone), .7f);
+        Head(-.12f, .52f, .05f, .84f, .68f, 1, level switch { 0 => 11, 1 => 6, _ => 3 }); Head(.62f, .30f, .22f, .56f, .44f, .86f, level switch { 0 => 6, 1 => 4, _ => 2 }); if (level < 2) Head(-.30f, .98f, -.28f, .36f, .34f, 1.12f, 4); return shape.Done(leaf, maps);
     }
 
     /// <summary>A tussock: old straw that hangs over all round, and what has grown this year upright in it.</summary>

@@ -303,7 +303,7 @@ internal sealed class Woods
 
     /// <summary>The bark of an old cedar for what stands still, such as where a tree has grown round something.</summary>
     internal static ShaderMaterial OldBark() { var assets = Assets.Load(typeof(ProjectGame).Assembly); return Bark(assets).With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0)).With("wood", new Vector4(1, 1, 1, 0)); }
-    private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1)).With("picture", Picture(assets, "cedarbark")).With("facts", Facts(assets, "cedarbark"));
+    private static ShaderMaterial Bark(Assets assets) => assets.Surface("island_bark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1));
     private static ShaderMaterial Leaf(Assets assets, PbrMaterial factors) => assets.Surface("island_leaf").CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None });
     private static SurfaceMaps Maps(Assets assets, string sheet = "leaves") => assets.Scene("island_" + sheet).Primitives[0].Mesh.Maps!;
     internal static TextureMap Picture(Assets assets, string name) => assets.Scene("island_" + name).Primitives[0].Mesh.Maps!.BaseColor! with { Anisotropy = 8 };
