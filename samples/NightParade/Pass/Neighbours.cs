@@ -60,7 +60,7 @@ internal static class Neighbours
             case "yasu":
                 if (comb) return Next(w, "yasu.comb", "“Where was that?” says Yasu. He holds the comb as if it were hot.", "“She was always cold,” says Yasu. “Everybody meant well.”", "“They sang,” says Yasu. “I sang loudest.”");
                 if (towel) return Next(w, "yasu.towel", "“That is the draught,” says Yasu. “It comes through there.”", "“She left me,” says Yasu. “Eight winters ago. I keep it for her in case.”", "“It is the draught,” says Yasu.");
-                return Next(w, id, "“The water is hot,” says Yasu. “It is always hot. I see to that.”", "“My wife left me,” says Yasu, though nobody has asked.", "He puts another piece of wood into the fire.");
+                return Next(w, id, "“The water is hot,” says Yasu. “It is always hot. I see to that.”", "“My wife left me,” says Yasu, and puts on more wood.", "He puts another piece of wood into the fire.");
             case "isaku":
                 if (comb) return "“That is a big one,” says Isaku, and looks past the comb. “There are big ones under the ice in the last month.”";
                 return Next(w, id, "“They bite best when it is quiet,” says Isaku.", "“The child eats well,” says Isaku. “She eats it cold. Children are like that.”", "“Ask me about fish,” says Isaku.");

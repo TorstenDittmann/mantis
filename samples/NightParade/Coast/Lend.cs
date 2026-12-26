@@ -77,7 +77,7 @@ internal sealed class Lend : Hunt
 
     private static IEnumerable<Func<bool>> Signs(ProjectGame w)
     {
-        yield return () => w.VoiceTicks < 60; if (Found(w) == 0) w.Tell("Someone put new marks on your map: the pier, the frame above the temple, the umbrella maker.", 330);
+        yield return () => w.VoiceTicks < 60; if (Found(w) == 0) w.Tell("On your map there are three new marks: the pier, the frame above the temple, the umbrella maker.", 330);
         yield return () => w.Fact("ladle.night") != "" || Found(w) >= 2 && w.LineTicks < 20; if (w.Fact("ladle.night") == "" && w.Fact("ladle.name") == "") w.Tell("[scroll] Write down what it is", 240);
         var n = Of(w); yield return () =>
         {

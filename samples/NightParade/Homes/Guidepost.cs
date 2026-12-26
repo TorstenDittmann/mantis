@@ -23,13 +23,13 @@ internal static class Guidepost
         new("momiji", Ground.On(new(-355.2f, 0, -282.0f)),
         [
             new(1, true, "長風寺", "“Monastery of the long wind.” The wood is hollow below it, where hands have wiped off the rain.", ("monastery", "“Monastery of the long wind.”" + By)),
-            new(4, true, "湯森", "“Yunomori, hot water, over the pass.” Somebody has struck out “pass”, and later somebody has underlined “hot”.", ("yunomori", "“Hot water, over the pass.” The word “pass” is struck out." + By), ("gatehouse", "“The pass.” Struck out." + By)),
+            new(4, true, "湯森", "“Yunomori, hot water, over the pass.” The word “pass” is struck out, and “hot” is underlined twice.", ("yunomori", "“Hot water, over the pass.” The word “pass” is struck out." + By), ("gatehouse", "“The pass.” Struck out." + By)),
             new(2, true, "水車池", "“Mill pond.” Below it a knife has added: “By day.”", ("mill", "“By day.”" + By)),
-            new(3, true, "海女浦", "“The reed ferry. Amagaura.” Over the letters somebody has carved a hat, and lines of rain.", ("amagaura", "A hat is carved over it, and lines of rain." + By), ("reeds", "“The ferry.”" + By)),
+            new(3, true, "海女浦", "“The reed ferry. Amagaura.” Over the letters a hat is carved, and lines of rain.", ("amagaura", "A hat is carved over it, and lines of rain." + By), ("reeds", "“The ferry.”" + By)),
         ]),
         new("amagaura", Ground.On(new(-280.2f, 0, 578.8f)),
         [
-            new(3, false, "紅葉", "“Momiji, by the ferry.” Somebody has carved a leaf that looks like a hand.", ("momiji", "“By the ferry.”" + By), ("reeds", "“The ferry.”" + By)),
+            new(3, false, "紅葉", "“Momiji, by the ferry.” A leaf is carved beside it, and it looks like a hand.", ("momiji", "“By the ferry.”" + By), ("reeds", "“The ferry.”" + By)),
             new(5, true, "沈寺", "“Temple, sixty steps.” Below it stands in fresh wood: “Down.”", ("temple", "“Sixty steps. Down.”" + By)),
             new(6, true, "常世", "“Tokowa, two days.” Below it, smaller: “Umbrellas, on the way. Bring it back.”", ("tokowa", "“Two days.”" + By), ("umbrellas", "“Bring it back.”" + By)),
         ]),
@@ -47,9 +47,9 @@ internal static class Guidepost
         ]),
         new("yunomori", Ground.On(new(-1476.2f, 0, -284.7f)),
         [
-            new(4, false, "紅葉", "“Momiji.” Under it somebody has scratched a line for each week that the gate was shut. The post was not high enough.", ("momiji", "“Over the pass.”" + By), ("gatehouse", "One line for each week that it was shut." + By)),
+            new(4, false, "紅葉", "“Momiji.” Under it is a line for each week that the gate was shut. The post was not high enough.", ("momiji", "“Over the pass.”" + By), ("gatehouse", "One line for each week that it was shut." + By)),
             new(9, true, "氷城", "“Castle.” The board has been sawn off once, and nailed on again.", ("castle", "The board was sawn off once, and nailed on again." + By)),
-            new(8, false, "春隧道", "“Tunnel. Tokowa.” Somebody has carved a blossom beside it who had not seen one for a long time.", ("tunnel", "A blossom is carved beside it, with six petals." + By), ("tokowa", "“Through the tunnel.”" + By)),
+            new(8, false, "春隧道", "“Tunnel. Tokowa.” A blossom is carved beside it, with six petals.", ("tunnel", "A blossom is carved beside it, with six petals." + By), ("tokowa", "“Through the tunnel.”" + By)),
         ]),
     ]);
 

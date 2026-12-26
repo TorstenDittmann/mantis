@@ -212,7 +212,7 @@ internal static class LongWind
         void Look(string id, Vector3 at, string text, string what, float reach = 2.4f, bool kitchen = false) { var p = (kitchen ? Kitchen : Home).On(at.X, at.Y, at.Z); plan.Handles.Add(new("wind." + id, p, text, g => { g.Facts["wind." + id] = "1"; g.Cue("rub", p, .35f); g.Tell(what, 340); }) { Reach = reach, When = g => g.Fact("wind." + id) == "" }); }
         Look("peg", LongYard.PegAt(9) + new Vector3(0, .06f, 0), "Touch the tenth peg", "No fan. The wood is warm from being polished. A red cord is tied to it, twice.", 2.0f); Look("sandals", new(10.5f, .1f, LongYard.Gate + .72f), "Look at the sandals", $"{LongYard.Sandals} sandals in a row, set straight. All of them are for the left foot.", 3.2f);
         Look("words", LongHall.Words + new Vector3(0, .2f, .1f), "Look at the paper", "One sign, as tall as a child: Right. The brush did not hesitate anywhere.", 4.2f); Look("fish", LongHall.Fish + new Vector3(0, .2f, 0), "Look at the bundle", "The wooden fish that gives the beat, wrapped into a blanket like somebody who sleeps.");
-        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and room for one more. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
+        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and a gap. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
     }
 
     // ---------------------------------------------------------------- the picture

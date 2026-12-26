@@ -46,7 +46,7 @@ internal static class Town
         new("orchard", "orchard", "常世", .15f, 1.21f, -.04f, "Take it: “Tokowa. One guard for the orchard, one night. Payment in fruit.”", "Somebody has written below it, much smaller: “It has not borne fruit for forty years.”", "“One guard for the orchard, one night. Payment in fruit.”\nA paper from Tokowa", w => w.Fact("otama") != "" && w.Fact("hunt.sarugami") == ""),
         new("amagaura", "amagaura", "海女浦", -.115f, 1.24f, .05f, "Take it: “Amagaura. Somebody to sit on the pier on a still night. Forty mon.”", "There is salt in the paper, and it crackles. Below the price stands: “Better somebody who hears badly.”", "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\nA paper from Amagaura", w => w.Fact("hunt.seat") == ""),
         // The small ones, which the headman writes himself. They share one nail.
-        new("let", "", "空宿", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Echo.Ended(w) >= 3 && w.Fact("parade.end") == "") { Asks = true },
+        new("let", "", "空宿", .32f, 1.10f, -.02f, "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", "The seal is the headman's. Below it stands the way: behind the gardens, the last house.", "", w => w.Fact("let") == "" && Echo.Ended(w) >= 3 && w.Fact("parade.end") == "") { Asks = true },
     ];
 
     public static IEnumerable<Handle> Handles(ProjectGame w)

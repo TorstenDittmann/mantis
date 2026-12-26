@@ -132,27 +132,27 @@ internal static class TwoRoofs
         if (w.Chapter != Chapter.Free || !By(w, Mid with { Y = 14 }, 60)) yield break; var r = Of(w); string end = End(w); var basket = Hangs(r.T) + new Vector3(0, .75f, 0);
         if (r.In)
         {
-            if (r.T is > .36f and < .64f && w.Fact("ropeway.notch") == "") yield return new("ropeway.notch", Hangs(r.T) + Notch, "Look at the cut in the rim", g => { g.Facts["ropeway.notch"] = "1"; g.Cue("rub", Hangs(r.T), .5f); g.Tell("A knife went through a rope here, down onto the wood, three times until it was through. It was the line that pulls, not the one that carries. Whoever did it sat where you sit, and nobody could pull her back after that.", 620); }) { Reach = 2.4f };
+            if (r.T is > .36f and < .64f && w.Fact("ropeway.notch") == "") yield return new("ropeway.notch", Hangs(r.T) + Notch, "Look at the cut in the rim", g => { g.Facts["ropeway.notch"] = "1"; g.Cue("rub", Hangs(r.T), .5f); g.Tell("Three cuts of a knife, down through a rope and into the wood. Whoever held it sat where you sit.", 620); }) { Reach = 2.4f };
             foreach (int s in (int[])[-1, 1]) if (s < 0 ? r.T < .035f : r.T > .965f) yield return new("ropeway.out", In(s, 0, 1.0f, House_ - Post), "Climb out", g => Leave(g, r, s)) { Reach = 3.2f }; yield break;
         }
         foreach (int s in (int[])[-1, 1])
         {
             var landing = In(s, 0, 1.0f, House_ - Dock - .4f); bool here = s < 0 ? r.T < .02f : r.T > .98f; if (!By(w, landing, 3.6f)) continue;
-            if (here && end == "two" && w.Fact("ropeway.thanks") == "") yield return new("ropeway.thanks", basket - new Vector3(0, .45f, 0), "Lift the lid of the bowl", g => { g.Facts["ropeway.thanks"] = "1"; g.Charms++; g.Cue("wood", basket, .5f); g.Tell("Rice with chestnuts, still warm, and a charm on it instead of a leaf. It is not said from whom. Both of them are looking at something else.", 420); }) { Reach = 3.7f };
+            if (here && end == "two" && w.Fact("ropeway.thanks") == "") yield return new("ropeway.thanks", basket - new Vector3(0, .45f, 0), "Lift the lid of the bowl", g => { g.Facts["ropeway.thanks"] = "1"; g.Charms++; g.Cue("wood", basket, .5f); g.Tell("Rice with chestnuts, still warm, and a charm on it instead of a leaf. Both of them look at something else.", 420); }) { Reach = 3.7f };
             else if (here) yield return new("ropeway.in", basket, "Climb into the basket", g => { r.Calls = 0; g.Cue("bench", basket, .8f); Enter(g, r); }) { Reach = 3.5f };
             else if (r.Calls == 0) yield return new("ropeway.call", In(s, 0, 1.55f, House_ - Post + .2f), "Pull the basket over", g => r.Calls = s) { Reach = 3 };
-            var coil = In(s, 2.6f, 1.05f, House_ - Post - .6f); if (w.Fact("ropeway.thread") == "") yield return new("ropeway.thread", coil, "Look at the rope", g => { g.Facts["ropeway.thread"] = "1"; g.Cue("rub", coil, .5f); g.Tell("It is new, and better than it has to be. One red thread runs through it from end to end. It is silk, from the hem of a wedding sleeve. Nobody sells a rope like this. Somebody made it.", 500); }) { Reach = 2.8f };
+            var coil = In(s, 2.6f, 1.05f, House_ - Post - .6f); if (w.Fact("ropeway.thread") == "") yield return new("ropeway.thread", coil, "Look at the rope", g => { g.Facts["ropeway.thread"] = "1"; g.Cue("rub", coil, .5f); g.Tell("New, and better than it has to be. One red thread runs through it from end to end, silk, from the hem of a wedding sleeve.", 500); }) { Reach = 2.8f };
         }
-        var hood = Ground.On(Hood, .25f); if (By(w, hood, 3.2f) && w.Fact("ropeway.hood") == "") yield return new("ropeway.hood", hood, "Lift the stone", g => { g.Facts["ropeway.hood"] = "1"; g.Cue("cloth", hood, .6f); g.Tell("A bride’s white hood, wet for seven years. It is folded in four, and the stone was laid on it so that it stays. Whoever is dragged away does not fold things.", 480); }) { Reach = 2.8f };
-        if (end == "one" && w.Fact("ropeway.thanks") == "") { var third = In(1, 1.12f, F + .12f, Z + .72f); if (By(w, third, 3)) yield return new("ropeway.thanks", third, "Look at the third bowl", g => { g.Facts["ropeway.thanks"] = "1"; g.Charms++; g.Cue("wood", third, .4f); g.Tell("Two bowls are empty. The third is full, and has been filled again each evening. There is a charm under it for whoever comes. For now that is you.", 440); }) { Reach = 2.8f }; }
+        var hood = Ground.On(Hood, .25f); if (By(w, hood, 3.2f) && w.Fact("ropeway.hood") == "") yield return new("ropeway.hood", hood, "Lift the stone", g => { g.Facts["ropeway.hood"] = "1"; g.Cue("cloth", hood, .6f); g.Tell("A bride’s white hood, wet for seven years. It is folded in four, very neatly.", 480); }) { Reach = 2.8f };
+        if (end == "one" && w.Fact("ropeway.thanks") == "") { var third = In(1, 1.12f, F + .12f, Z + .72f); if (By(w, third, 3)) yield return new("ropeway.thanks", third, "Look at the third bowl", g => { g.Facts["ropeway.thanks"] = "1"; g.Charms++; g.Cue("wood", third, .4f); g.Tell("Two bowls are empty. The third is full, and warm, and there is a charm under it.", 440); }) { Reach = 2.8f }; }
         foreach (int s in (int[])[-1, 1])
         {
             var feet = Sits(w, s); if (!By(w, feet, 3.3f)) continue; var face = feet + new Vector3(0, .85f, 0); string side = s < 0 ? "west" : "east";
             if (end == "" && w.Fact("ropeway.notch") != "")
             {
                 var to = Unit(Flat(feet - w.Hunter.Feet)); Vector3 Beside(float by) => new(-to.Z * by, 0, to.X * by);
-                yield return new("ropeway.say.told", face + Beside(-.42f), "Say: “She cut the line herself.”", g => { g.Facts["ropeway.end"] = "told"; g.Cue("sigh", face, .6f); g.Speak(s < 0 ? "He is quiet for as long as it takes to count to seven. “Herself,” he says. Then he laughs, once, like a door that nobody has opened for a while. “So the old woman over there has hated me for nothing. That will make her furious.”" : "“Herself,” she says. She puts the lid on the pot and takes it off again. “Seven years I have not spoken to that fool.” She looks over the gorge. “Is he eating?”", 620); }) { Reach = 3.1f };
-                yield return new("ropeway.say.kept", face + Beside(.42f), "Say nothing, and sit down for a while", g => { g.Facts["ropeway.end"] = "kept"; g.Cue("sigh", face, .6f); g.Speak(s < 0 ? "He pushes half of his rice over to you. “Hers is better,” he says, and it frightens him that he said it. Later he puts a lid on what is left and looks at the basket for a long time." : "She gives you a bowl. “I always cook one too many,” she says. “It is the pot. It is too large.” She has had that pot for forty years.", 560); }) { Reach = 3.1f }; yield break;
+                yield return new("ropeway.say.told", face + Beside(-.42f), "Say: “She cut the line herself.”", g => { g.Facts["ropeway.end"] = "told"; g.Cue("sigh", face, .6f); g.Speak(s < 0 ? "“Herself,” he says, after a long while. Then he laughs, once. “Seven years she has hated me for nothing. She will be furious.”" : "“Herself,” she says. She puts the lid on the pot and takes it off again. “Is he eating, that fool?”", 620); }) { Reach = 3.1f };
+                yield return new("ropeway.say.kept", face + Beside(.42f), "Say nothing, and sit down for a while", g => { g.Facts["ropeway.end"] = "kept"; g.Cue("sigh", face, .6f); g.Speak(s < 0 ? "He pushes half of his rice over to you. “Hers is better,” he says, and looks round, in case she heard it." : "She gives you a bowl. “I always cook one too many,” she says. “It is the pot. It is too large.” She has cooked in it since her wedding.", 560); }) { Reach = 3.1f }; yield break;
             }
             yield return new("ropeway.talk." + side, face, s < 0 ? "Talk to the old man" : "Talk to the old woman", g =>
             {
@@ -164,11 +164,11 @@ internal static class TwoRoofs
                     "kept" or "two" => s < 0 ? "“Two smokes,” he says and looks over the gorge. “As long as there are two, everything is as it should be.”" : "“If his chimney is cold one morning, I shall know,” she says. “Then I shall go over. Not before.”",
                     _ => (s < 0, n) switch
                     {
-                        (true, 0) => "“My daughter’s name was on the comb,” he says. “In the night my brother’s wife pulled her over there to hide her. In the morning she was in no house. Seven years. Ask that one where she is.”",
+                        (true, 0) => "“My daughter’s name was on the comb,” he says. “My brother’s wife pulled her over there in the night, to hide her. Ask her where she is.”",
                         (true, 1) => "“The rope? New every autumn. One morning it hangs there. She wants me to see that she can afford it.”",
-                        (true, _) => "“I heard the wheel that night,” he says. “It ran to the middle. Then it was quiet. I have thought about that.”",
-                        (false, 0) => "“I had the bed warm for the girl,” she says. “Everybody was to say that I had never seen her. And then he pulled her back and gave her to them. His own child.”",
-                        (false, 1) => "“He buys a new rope every autumn. So that I have to look at it.” She has looked at it very closely. The knots on this side are hers.",
+                        (true, _) => "“I heard the wheel that night,” he says. “It ran to the middle, and stopped.”",
+                        (false, 0) => "“I had the bed warm for the girl,” she says. “And then he pulled her back and gave her to them. His own child.”",
+                        (false, 1) => "“He buys a new rope every autumn,” she says. “So that I have to look at it.”",
                         _ => "“I pulled,” she says. “I pulled, and the line came by itself. There was nothing on it.”"
                     }
                 }, 470);

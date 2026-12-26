@@ -154,10 +154,10 @@ internal sealed class Fireside : Hunt
         {
             g.Facts["charcoal.saw"] = "1"; g.Tell(g.Fact("hunt.satori") switch
             {
-                "killed" => "One bowl. You had meant to put a second one beside it, and nobody has said so.",
+                "killed" => "One bowl. You had meant to put a second one beside it.",
                 "bound" => "One bowl. When a log cracks, something in your scroll moves.",
                 "settled" => "Somebody has eaten from it, and washed it with snow. A little moss sticks to the rim.",
-                _ => g.Hour is > 6 and < 18 ? "Two bowls, and the ash is warm. The charcoal burner lives alone. He puts out the second one every evening." : "Two bowls. One is still warm."
+                _ => g.Hour is > 6 and < 18 ? "Two bowls, and the ash is warm. The charcoal burner lives alone." : "Two bowls. One is still warm."
             }, 420);
         }) { Reach = 2.4f };
     }

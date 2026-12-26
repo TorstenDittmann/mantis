@@ -346,6 +346,8 @@ internal sealed class DogMotion(int seed = 0)
     private Vector3 World(Vector3 at) => Vector3.Transform(at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Place.Turn)) + Place.At;
     /// <summary>A bone of the body in the world, as it is drawn.</summary>
     public Vector3 Point(int bone) => World(Bones[bone].Translation);
+    /// <summary>The same, somewhere between the last tick and this one.</summary>
+    public Vector3 Point(int bone, float blend) => Vector3.Lerp(Vector3.Transform(Before[bone].Translation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -PlaceBefore.Turn)) + PlaceBefore.At, Point(bone), blend);
     /// <summary>Whether a paw stands on the ground, and where it is drawn. Left fore, right fore, left hind, right hind. For tests.</summary>
     internal (bool Stands, Vector3 At, Vector3 Meant) Foot(int l) => (!_paws[l].Air, Point(DogBody.Leg + l * 4 + 3), _paws[l].Down);
 }
