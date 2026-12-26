@@ -184,6 +184,12 @@
   "how": "shouting, afraid"
  },
  {
+  "id": "8a956a26",
+  "who": "genpachi",
+  "says": "That is my knot. My brother always had cold hands.",
+  "text": "“That is my knot,” says Genpachi, who cannot hear you, and turns the cord over. “My brother always had cold hands.” He lays it aside and looks for the next hole."
+ },
+ {
   "id": "48dca6dd",
   "who": "-",
   "says": "The water is not our grave. It is the lid.",
@@ -1703,6 +1709,13 @@
   "how": "quiet, friendly, very close, without hurry, certain"
  },
  {
+  "id": "48d9b3af",
+  "who": "roof",
+  "says": "That is my fan in your belt. So we do agree about something.",
+  "text": "“That is my fan in your belt,” he says. “So we do agree about something.”",
+  "how": "quiet, pleased"
+ },
+ {
   "id": "1b5b93d3",
   "who": "-",
   "says": "You are right.",
@@ -2143,6 +2156,25 @@
   "says": "That is nobody's name.",
   "text": "“That is nobody's name.”",
   "how": "quiet, friendly, very close, without hurry, certain"
+ },
+ {
+  "id": "360d812c",
+  "who": "-",
+  "says": "Ten.",
+  "text": "“Ten.”\\nWritten on a fan that fell out of the sky"
+ },
+ {
+  "id": "8e531950",
+  "who": "-",
+  "says": "When it gets dark, there is a mat.",
+  "text": "“When it gets dark, there is a mat.”\\nThe youngest of the nine"
+ },
+ {
+  "id": "137eda46",
+  "who": "monk-young",
+  "says": "When it gets dark, there is a mat.",
+  "text": "The red cord goes around it twice, as if it had been waiting. Nine brooms stop. “When it gets dark,” whispers the youngest, “there is a mat.”",
+  "how": "whispering"
  },
  {
   "id": "67254108",
