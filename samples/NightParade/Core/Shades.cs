@@ -29,12 +29,13 @@ internal static class Shades
     public const int Mirrored = LiveReflection.AllLayers & ~(Plants | Fine | Rooms | Blade.Limbs.Layer);
 
     // Whoever draws a house makes a new array for it in every picture. The renderer keeps the shadow of a thing only while it gets the same array again, so it gets the one from before.
-    private static readonly Dictionary<(Mesh, Matrix4x4), Instance[]> Kept = [];
+    // And what was not drawn for some seconds is let go, or a house far behind would stay in memory for its shadow.
+    private static readonly Dictionary<(Mesh, Matrix4x4), (Instance[] At, int Seen)> Kept = []; private static int _picture;
     private static Instance[] Same(in Batch b, out bool stands)
     {
-        stands = true; var key = (b.Mesh, b.Instances[0].Model); if (Kept.TryGetValue(key, out var old) && (old == b.Instances || old.AsSpan().SequenceEqual(b.Instances))) return old;
+        stands = true; var key = (b.Mesh, b.Instances[0].Model); if (Kept.TryGetValue(key, out var old) && (old.At == b.Instances || old.At.AsSpan().SequenceEqual(b.Instances))) { if (old.Seen != _picture) Kept[key] = (old.At, _picture); return old.At; }
         // What moves leaves a new entry behind in every picture.
-        stands = false; if (Kept.Count > 6000) Kept.Clear(); return Kept[key] = b.Instances;
+        stands = false; if (Kept.Count > 6000) Kept.Clear(); Kept[key] = (b.Instances, _picture); return b.Instances;
     }
 
     /// <summary>The eye is in a room. Lamps in other houses throw no shadows then, since one sees at most their light.</summary>
@@ -42,6 +43,7 @@ internal static class Shades
 
     public static void Choose(Scene scene, Vector3 eye)
     {
+        if (++_picture % 300 == 0) foreach (var (key, kept) in Kept) if (_picture - kept.Seen > 600) Kept.Remove(key);
         if (scene.SunShadows is not { } maps || scene.Lighting is not { } light) return;
         Span<ShadowCascade> all = stackalloc ShadowCascade[SunShadows.MaxCascades]; var sun = Vector3.Normalize(light.SunExposure.AsVector3());
         int count = SunCascades.Fit(scene.ViewProjection, eye, sun, maps, all); float flat = MathF.Sqrt(sun.X * sun.X + sun.Z * sun.Z) / MathF.Max(sun.Y, .05f);

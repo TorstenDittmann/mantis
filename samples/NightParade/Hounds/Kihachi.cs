@@ -32,6 +32,9 @@ internal sealed class Kihachi
     private static Vector3 On(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), His);
     private static readonly Vector3 Sheet_ = new(.02f, .315f, .43f), Hat_ = new(.52f, .06f, .52f);
 
+    /// <summary>Where his hat lies once it is off his head.</summary>
+    public static Vector3 Hat => On(Hat_.X, Hat_.Y, Hat_.Z);
+
     /// <summary>What lies in the snow before one sees him. His steps become shorter. Hers do not: bare, narrow, straight on, and the last pair stands before his knees.</summary>
     private static void Trail(ProjectGame w)
     {

@@ -157,16 +157,11 @@ internal sealed class FoxMotion(int seed = 0)
 /// <summary>Draws a fox between two ticks.</summary>
 internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
 {
-    private static readonly SkinnedModel?[,] Models = new SkinnedModel?[Enum.GetValues<FoxCoat>().Length, Levels.Length];
-    private static SkinnedModel Model(FoxCoat coat, int level) => Models[(int)coat, level] ??= DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, FoxBody.Frame);
-    private readonly SkinPose?[] _poses = new SkinPose?[Levels.Length];
-    private static readonly Task?[] Coming = new Task?[Models.GetLength(0)];
+    private static readonly Stock[] Models = [.. Enum.GetValues<FoxCoat>().Select(c => new Stock(Levels.Length, i => Model(c, i)))];
+    private static SkinnedModel Model(FoxCoat coat, int level) => DogCoat.Grow(CatSight.Painted(p => Paint(coat, p), Kept.Load("fox-" + Levels[level].Name)), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, FoxBody.Frame);
+    private readonly Stock.Poses _poses = Models[(int)coat].Own();
     /// <summary>Makes it beside the game. True when it can be drawn without a stop.</summary>
-    public static bool Ready(FoxCoat coat)
-    {
-        if (OperatingSystem.IsBrowser() || Show.Still) return true;
-        var task = Coming[(int)coat] ??= Backstage.Run(() => { for (int i = 0; i < Levels.Length; i++) Model(coat, i); }); if (task.IsFaulted) task.GetAwaiter().GetResult(); return task.IsCompleted;
-    }
+    public static bool Ready(FoxCoat coat) => Models[(int)coat].Ready();
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
@@ -174,7 +169,7 @@ internal sealed class FoxSight(FoxMotion motion, FoxCoat coat = FoxCoat.White)
         var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 6 ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
-            var pose = _poses[model] ??= Model(coat, model).CreatePose(SkinningMode.Gpu); pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));
+            var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(5, 0, motion.Pupil, 0));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "fox-shade" : "fox", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }

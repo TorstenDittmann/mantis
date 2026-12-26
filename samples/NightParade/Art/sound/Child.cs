@@ -18,5 +18,9 @@ static class Child
         // A door of paper runs in its groove, and stops at the post with a small rattle of all its bars.
         book.Takes("shoji", 3, (k, d) => Dsp.New(1.3).Mix(T(447137, .13, .8).Speed(.72 + .06 * k).High(180).Low(6000).Swell(.08, .2).Even(), 0, .7).Mix(T(588507, .45, .95).Speed(1.05 - .07 * k).High(140).Low(3200).Swell(.1, .06).Even(), 0, 1)
             .Mix(T(104002, new[] { .0, .02, .04 }[k], .14).Speed(1.3).High(220).Fade(.002, .1).Even(), .82 + .05 * k, .5).Mix(T(344369, 1.6 + 8.6 * k, .3).Speed(1.1).High(500).Fade(.005, .2).Even(), .83 + .05 * k, .18), -23);
+        // Shoes of straw on trodden earth: the foot comes down flat and soft, and the straw drags a little after it. No wood in it anywhere.
+        double[][] flat = Hits(273069, 10, 0, 30, .5, .3); double[] drags = [1.30, 2.86, 4.66, 8.10, 3.22, 4.86], stalks = [.17, .98, 1.88, 2.8, 3.7];
+        book.Takes("straw_step", 8, (k, d) => Dsp.New(.42).Mix(((double[])flat[k].Clone()).Speed(d.Between(.8, .9)).High(110).Low(2600).Bell(320, .8, 4).Even().Shape(t => Math.Exp(-9 * t)), 0, 1)
+            .Mix(T(273085, drags[k % 6], .24).Speed(d.Between(.86, .98)).High(500).Low(5200).Even().Fade(.03, .15), .045, .30).Mix(T(118975, stalks[k % 5], .3).Speed(1.2).High(700).Low(6000).Even().Fade(.02, .2), .03, .22).Drive(.5), -22);
     }
 }

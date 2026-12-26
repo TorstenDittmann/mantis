@@ -191,6 +191,8 @@ internal sealed class Soldier(ProjectGame w, Host host, int number, bool chief) 
     }
     internal static (Vector3 Hand, Vector3 Tip) Spear(in RankPose p, bool leads, bool cut) { var r = Right(p.Ahead); float k = Easing.Smooth(p.Level); var hand = Mix(p.Feet + Scale(r, .27f) + new Vector3(0, 1.02f, 0) + Scale(p.Ahead, .16f), p.Feet + Scale(r, .20f) + new Vector3(0, .90f, 0) + Scale(p.Ahead, -.02f) + Scale(p.Aim, p.Reach), p.Level); var way = Unit(Mix(new Vector3(0, 1, 0) + Scale(r, .04f), p.Aim + new Vector3(0, -.06f, 0), k)); return (hand, hand + Scale(way, leads ? .45f : cut ? RankShape.Short : RankShape.Fore)); }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Soldiers.Thrusts && !_hit && Ticks - _wait is >= 0 and <= Winds + 4 and var t ? Winds + 4 - t : Mood == Soldiers.Shoves && !_hit && Ticks <= Shove ? Shove - Ticks : -1;
     public override void Touch()
     {
         var h = w.Hunter; if (h.Act is Act.Down or Act.Held || _hit) return; int t = Ticks - _wait;

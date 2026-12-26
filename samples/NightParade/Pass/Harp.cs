@@ -141,8 +141,11 @@ internal static class Harp
         n.Busy = true; w.Facts["harp.end"] = "hair"; yield return Waits(150); Says(w, n, "“Hair,” says the player."); yield return Waits(260); yield return Goes(w, n, .5f, Holds, Vector3.Normalize(new Vector3(.45f, 0, -.9f))); var to = Point(Hair, 1.12f); n.Hand = to + new Vector3(-.1f, -.2f, .2f); var from = n.Hand; yield return Waits(130, t => { n.Took = Easing.Smooth(t / 130f); n.Hand = Vector3.Lerp(from, to, Easing.Smooth(t / 130f)); }); n.Took = 1; n.Hand = to; w.Cue("rub", to, .4f); yield return Waits(200);
         Says(w, n, "“My sister went ahead, to see whether the road was free,” says the player. “She always sang the end.”"); yield return Waits(470); Says(w, n, "“I thought that the wind had learned it from somebody,” she says."); yield return Waits(400);
     }
+    /// <summary>She knows the comb by the tooth that is missing.</summary>
+    private static IEnumerable<Func<bool>> Combs(ProjectGame w, Now n) { n.Busy = true; w.Cue("rub", n.Hand, .5f); yield return Waits(170); Says(w, n, "“The seventh tooth,” says the player. “That was me. She never said a word about it.”"); yield return Waits(480); Says(w, n, "“Is she sitting?” she says. “Then it is good.”"); yield return Waits(360); n.Busy = false; }
+
     /// <summary>From then on the song needs no end. She holds the last string, and the wind plays the rest.</summary>
-    private static IEnumerable<Func<bool>> Hums(ProjectGame w, Now n) { int[] beats = [60, 40, 40, 74, 60, 40, 40, 300]; for (int k = 0; k < Song.Length; k++) { Strike(w, n, Song[k], .55f); int long_ = beats[k]; yield return Waits(long_, _ => { n.Took = 1; n.Hand = Point(Hair, 1.12f); }); } yield return Waits(700); }
+    private static IEnumerable<Func<bool>> Hums(ProjectGame w, Now n) { int[] beats = [60, 40, 40, 74, 60, 40, 40, 300]; for (int k = 0; k < Song.Length; k++) { Strike(w, n, Song[k], .55f); int long_ = beats[k]; yield return Waits(long_, _ => { n.Took = 1; n.Hand = Point(Hair, 1.12f); }); } if (w.Fact("sister.comb") == "given") for (int k = 0; k < 3; k++) { Strike(w, n, End[k], .45f); yield return Waits(46, _ => { n.Took = 1; n.Hand = Point(Hair, 1.12f); }); } yield return Waits(700); }
 
     private static string Line(ProjectGame w, Now n)
     {
@@ -157,6 +160,8 @@ internal static class Harp
         if (!There(w) || !Games.TryGetValue(w, out var n) || Exact.Far(w.Hunter.Feet, Middle) > 9) yield break; string end = Ended(w);
         if (end == "heard") { if (n.Fall >= 1 && n.Gone) yield return new("harp.gone", Point(Hair, 1.2f), "Look where the last string was", x => x.Tell("Water runs over the stone. The hair is gone. Nobody has cut it.", 280)) { Reach = 3.2f }; yield break; }
         if (!n.Busy) yield return new("talk.harp", Mouth(n), "Talk to the player", x => { var now = Of(x); x.Facts["harp.met"] = "1"; now.Loud = 260; Says(x, now, Line(x, now)); }) { Reach = 2.7f };
+        if (Blade.Hands.Given(w, "warm") && w.Fact("harp.warm") == "" && !n.Busy) yield return new("harp.warm", On(n.At, .95f), "Warm the hands of the player", x => Blade.WarmBreath.On(x, On(Of(x).At, .95f), y => { y.Facts["harp.warm"] = "1"; Says(y, Of(y), "“Now I feel the strings again,” says the player. “For days I have only heard them.”"); })) { Reach = 2.2f };
+        if (end == "hair" && w.Fact("sister.comb") == "taken" && !n.Busy) yield return new("harp.comb", Mouth(n) - new Vector3(0, .55f, 0), "Give her the comb", x => { var now = Of(x); x.Facts["sister.comb"] = "given"; now.Does = Combs(x, now).GetEnumerator(); }) { Reach = 2.7f };
         if (end == "hair") yield break; var h = w.Hunter;
         for (int i = 0; i < Hair; i++) { int me = i; var at = Point(i, Math.Clamp(h.Eyes.Y - Middle.Y - .28f, .9f, 1.7f)); if (Exact.Far(On(n.At), at) < .45f && n.Took > .2f) continue; yield return new("harp.string" + i, at, "Strike this string", x => Try(x, me)) { Reach = 2.1f }; }
         var last = Point(Hair, 1.25f); if (w.Fact("harp.hair") == "") yield return new("harp.look", last, "Look at the last string", x => { x.Facts["harp.hair"] = "1"; x.Tell("It is not ice. It is hair, black, and as long as the fall is high.", 280); }) { Reach = 2.3f };
@@ -168,13 +173,13 @@ internal static class Harp
 
     public static void Solids(Plan plan)
     {
-        Vector4 none = new(1, 1, 1, 0); for (float x = -9.5f; x < 9.5f; x += 2) for (float z = -1.7f; z > -11; z -= 2) { float high = Rock(x + 1, z) ; if (high - L(x + 1, z).Y > .9f) plan.Box(Middle + new Vector3(x + 1, L(x + 1, z).Y - 1, z), new(2.02f, high - L(x + 1, z).Y + 1, 2.02f), 0, none); }
+        Vector4 none = new(1, 1, 1, 0); for (float x = -9.5f; x < 9.5f; x += 2) for (float z = -1.7f; z > -11; z -= 2) { if (Blade.Sister.Hollow(x + 1, z)) continue; float high = Rock(x + 1, z) ; if (high - L(x + 1, z).Y > .9f) plan.Box(Middle + new Vector3(x + 1, L(x + 1, z).Y - 1, z), new(2.02f, high - L(x + 1, z).Y + 1, 2.02f), 0, none); }
         plan.Box(Middle + new Vector3(0, -.5f, -.35f), new(9.2f, 6, .5f), 0, none); foreach (var (x, z, r) in ((float, float, float)[])[(-2.9f, .15f, .62f), (2.75f, .15f, .55f), (-4.0f, .1f, .5f), (3.8f, .1f, .5f)]) plan.Post(On(x, z), r, 5);
     }
 
     // ---------------------------------------------------------------- how it is made
 
-    private static readonly Look Cliff = new("fieldstone", new Wear(.45f, .5f, .30f) { Uneven = 1, Tint = new(.52f, .53f, .56f, .7f) }, 1.9f, true), Strands = new("ash", default) { Plain = new(new(.010f, .009f, .011f, 1), 0, .34f) };
+    internal static readonly Look Cliff = new("fieldstone", new Wear(.45f, .5f, .30f) { Uneven = 1, Tint = new(.52f, .53f, .56f, .7f) }, 1.9f, true); internal static readonly Look Strands = new("ash", default) { Plain = new(new(.010f, .009f, .011f, 1), 0, .34f) };
     /// <summary>How high the top of the rock is. At its sides it goes down to the land, and behind it the land comes up to it.</summary>
     private static float Rock(float x, float z)
     {
@@ -183,7 +188,7 @@ internal static class Harp
     private static float Face(float x, float y)
     {
         // Blocks that break along steps, and a hollow in the middle that the water has washed out.
-        float big = Maker.Wave(Floor(x * .8f + .4f * y) * 1.7f, Floor(y * .55f) * 2.3f, 2704), fine = Maker.Wave(x * 1.3f, y * .9f, 2705), hollow = 1.25f * Smooth(2.7f, 1.7f, Abs(x)) * Smooth(6.1f, 5.1f, y); float rough = 1 - Smooth(0, .3f, hollow); return .06f * fine * (1 - rough) + -.75f + rough * (.34f * big + .30f * fine + .08f * Maker.Wave(x * 5, y * 5, 2706)) - .10f * y - hollow;
+        float big = Maker.Wave(Floor(x * .8f + .4f * y) * 1.7f, Floor(y * .55f) * 2.3f, 2704), fine = Maker.Wave(x * 1.3f, y * .9f, 2705), hollow = 1.25f * Smooth(2.7f, 1.7f, Abs(x)) * Smooth(6.1f, 5.1f, y); float rough = 1 - Smooth(0, .3f, hollow); return .06f * fine * (1 - rough) + -.75f + rough * (.34f * big + .30f * fine + .08f * Maker.Wave(x * 5, y * 5, 2706)) - .10f * y - hollow - Blade.Sister.Recess(x, y);
     }
 
     private static void Build(Maker m, Maker fine)
