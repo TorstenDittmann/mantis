@@ -40,7 +40,7 @@ internal sealed class Woods
 
     public static IEnumerable<ImpostorBake> Impostors(Assets assets)
     {
-        var maps = Maps(assets, "cedars"); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles"); return [.. Cedar.All.Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, b.Needles ? needles : broad))];
+        var maps = Maps(assets, "cedars"); var bark = Bark(assets); var leaf = Leaf(assets, new(Vector4.One, 1, 1)); var broad = Maps(assets, "boughs"); var needles = Maps(assets, "needles"); return [.. Cedar.All.Concat(Cedar.Saplings[1..]).Select(c => Far(c, bark, leaf, maps)), .. Broadleaf.All[..^1].Select(b => Far(b, bark, leaf, b.Needles ? needles : broad))];
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, tree.Bones ? [tree.Trunk(bark, 0)] : [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
@@ -104,7 +104,8 @@ internal sealed class Woods
                 new FoliageLevel(0, crag), new FoliageLevel(.045f, ledge)) { Reach = 320, Dense = .5f, Tilt = .9f, Shadow = ledge, ShadowReach = 90 });
         }
 
-        low.Add(Tree(assets, Cedar.All[3], new TerrainScatter(51, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * much) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110));
+        // Young cedars in three shapes: the common one, round small ones at the edge of a group, and lanky ones in its middle.
+        for (int k = 0; k < 3; k++) { int me = k; low.Add(Tree(assets, Cedar.Saplings[k], new TerrainScatter(51 + 300 * (ulong)k, 4.5f, (p, slope) => slope > .9f || Smooth(.50f, .68f, Patch(p, 19, 7)) is not (> 0 and var much) || Path(p.X, p.Z) < 2.2f || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) ? 0 : Room(p) * Clear(p) * .75f * (me == 0 ? .5f * much : me == 1 ? 1.6f * much * (1 - much) + .12f * much : .34f * much * much)) { MinScale = .45f, MaxScale = 1.25f, Adjust = static p => p with { Tint = Hue(p) * new Vector3(1.05f, 1.15f, .95f) } }, leaf, sprays, 110)); }
         ShaderMaterial fern = leaf.With("bend", FernBend).With("stem", new Vector4(.55f, 2.4f, 0, 0)), sasa = leaf.With("bend", SasaBend).With("stem", new Vector4(.8f, 2.9f, 0, 0)), still = leaf.With("bend", default(Vector4)).With("stem", new Vector4(1, 1, 0, 0));
         // Ferns like it damp: near the stream, in hollows, at the feet of the trees. They stand in islands with an edge, and between those the ground is bare.
         low.Add(new(new TerrainScatter(61, .95f, (p, slope) => { float path = Path(p.X, p.Z), water = Valley.Water(p.X, p.Z); return slope > 1.4f || path < .75f || water < .5f || Wayside.Tended(p) || Pass.Tunnel.Tended(p) || Orchard.Mown(p) || Homes.FoxGate.Tended(p) || Homes.Ridge.Tended(p) || Great.Charcoal.Tended(p) || Hounds.Wary.Glade(p) > .5f ? 0 : Room(p) * Math.Clamp(Smooth(.53f, .59f, Patch(p, 7, 11)) + .7f * (1 - Smooth(1, 6, water)), 0, 1) * (.35f + .65f * Smooth(.7f, 1.8f, path)) * .8f; }) { MinScale = .50f, MaxScale = 1.60f },
@@ -281,8 +282,11 @@ internal sealed class Woods
         return Exact.Far(p, Valley.Camp) < 4 || Fields.Taken(p.X, p.Z) || Terraces.Tended(p) || Hushed.Tended(p) || Graves.Tended(p) ? 0 : 1;
     }
 
+    /// <summary>Where one fights the floor stays free: a foe that leaps onto a trunk, or a step back that ends on one, would decide a fight by chance. The first hunt is fought all along its way.</summary>
+    private static bool Fought(Vector3 p) => Valley.Near(p).Off < 30 || Exact.Far(p, Valley.Den) < 42 || Isle.Places.Any(q => q.Kind is "hunt" or "great" && Exact.Far(p, q.At) < q.Radius + 12);
+
     /// <summary>Whether a fallen trunk may lie here. The rules ask this too, so it measures everything itself and takes nothing from the picture.</summary>
-    internal static float Lies(Vector3 p) => Ground.Slope(p.X, p.Z) > .7f || Wayside.Open(p) || Sites.All.Open(p) || Free(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(Ground.On(p)) * .33f;
+    internal static float Lies(Vector3 p) => Fought(p) || Ground.Slope(p.X, p.Z) > .7f || Wayside.Open(p) || Sites.All.Open(p) || Free(p.X, p.Z) < 4.2f || Valley.Water(p.X, p.Z) < 3 || Orchard.Mown(p) ? 0 : Room(Ground.On(p)) * .33f;
 
     /// <summary>How much light falls between the trees, for grass.</summary>
     private static float Light(Vector3 p)
