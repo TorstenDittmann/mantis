@@ -22,6 +22,8 @@ internal static class Strand
             float px = x + 2.4f * Maker.Dice(k, 951), pz = z + 2.4f * Maker.Dice(k, 952), off = Bay.Off(px, pz); if (off is < -4 or > 5 || Far(new(px, 0, pz), Bay.Village) < 84 || Far(new(px, 0, pz), Middle) > Reach || Isle.RoadOff(px, pz) < 7) continue;
             // They lie in heaps, with empty shore between them, and the largest at the edge.
             float heap = Maker.Wave(px * .045f, pz * .045f, 953) + .35f * Maker.Wave(px * .17f, pz * .17f, 954); if (Maker.Dice(k, 955) > .16f + 1.9f * Math.Max(0, heap)) continue;
+            // None hangs on a cliff.
+            float high = Ground.Height(px, pz); if (high > Isle.Sea + .5f && new Vector2(Ground.Height(px + 1, pz) - Ground.Height(px - 1, pz), Ground.Height(px, pz + 1) - Ground.Height(px, pz - 1)).Length() > .7f) continue;
             float d = Maker.Dice(k, 956), size = (.55f + 3.1f * d * d * d) * (1 - .10f * MathF.Abs(off + .5f)); all.Add((new(px, Ground.Height(px, pz) + .04f * size, pz), size, k % 4, Maker.Dice(k, 957) * 6.283f));
         }
         return [.. all];

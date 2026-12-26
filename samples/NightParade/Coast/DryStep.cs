@@ -62,8 +62,9 @@ internal static class DryStep
         for (int i = 0; i < Steps; i++)
         {
             var (y, z) = Step(i); float dry = S(-.2f, .5f, y); int k = i; float tilt = .018f * (Maker.Dice(i, 4410) - .5f);
-            m.Slab(Hewn, new(.05f * (Maker.Dice(i, 4411) - .5f), y - .17f, z - .05f), new(Half * 2 + .10f * Maker.Dice(i, 4412), .34f, Tread + .13f), tilt, Vector3.One * (.70f + .24f * dry) * (y < -.55f ? new Vector3(.80f, .95f, .66f) : Vector3.One), 9, p => -.030f * Exp(-p.X * p.X * 5) * (.6f + .5f * Maker.Dice(k, 4413)), 40);
-            foreach (int s in (int[])[-1, 1]) m.Stone(Reef, new(s * (Half + .26f + .1f * Maker.Dice(i, (uint)(4414 + s))), y - .20f, z), new(.62f, .52f + .2f * Maker.Dice(i, (uint)(4416 + s)), .54f), i * 1.7f + s, .75f, new Vector3(.62f + .3f * dry), 16);
+            m.Slab(Hewn, new(.05f * (Maker.Dice(i, 4411) - .5f), y - .17f, z - .05f), new(Half * 2 + .10f * Maker.Dice(i, 4412), .34f, Tread + .13f), tilt, Vector3.One * (.70f + .24f * dry) * (y < -.55f ? new Vector3(.80f, .95f, .66f) : Vector3.One), 18, p => -.030f * Exp(-p.X * p.X * 5) * (.6f + .5f * Maker.Dice(k, 4413)), 40);
+            // Only here and there a piece of the rock has stayed beside it.
+            foreach (int s in (int[])[-1, 1]) { float d = Maker.Dice(i, (uint)(4414 + s)); if (d < .45f) continue; m.Stone(Reef, new(s * (Half + .22f + .25f * d), y - .30f, z), new(.55f + .75f * d, .45f + .45f * Maker.Dice(i, (uint)(4416 + s)), .5f + .6f * d), i * 1.7f + s, .98f, new Vector3(.62f + .3f * dry), 18); }
         }
         // The stair is masonry: rows of blocks on both sides, down to the bed of the bay.
         for (int row = 0; row < 12; row++)
@@ -124,6 +125,8 @@ internal static class DryStep
     private static readonly House Whole = new("dry-step", (m, fine, _) => Stands(m, fine), 9) { Plain = 90 }, Torii = new("dry-gate", (m, fine, _) => Red_(m, fine), 6) { Plain = 90 }, Rice = new("dry-rice", (m, _, _) => { Things.Bowl(m, Looks.Red, .062f, .058f); Things.Put(m, new(0, .050f, 0), 0, q => { for (int i = 0; i < 90; i++) { float a = i * 2.4f, r = .048f * Sqrt(i / 90f); q.Stone(White, new(Cos(a) * r, .016f * (1 - r * r / .0023f), Sin(a) * r), new(.013f, .008f, .008f), a, .2f, new(1.15f), 6); } }); }, .2f), Empty = new("dry-bowl", (m, _, _) => Things.Bowl(m, Looks.Red, .062f, .058f), .2f);
     /// <summary>One wet foot: the ball, the heel and five toes.</summary>
     private static readonly House Foot = new("dry-foot", (m, _, _) => { void Spot(float x, float z, float a, float b) => m.Sheet(Damp, (u, v) => { float t = u * Tau; return new(x + Cos(t) * a * v, .0035f, z + Sin(t) * b * v); }, 14, 2, Vector3.UnitY, (u, v) => new(u, v), null, (_, _, _) => Vector3.UnitY); Spot(0, .065f, .040f, .045f); Spot(.004f, -.075f, .030f, .036f); Spot(.018f, -.01f, .017f, .06f); for (int i = 0; i < 5; i++) Spot(-.036f + .018f * i, .128f - .0045f * i * i * .55f + (i == 0 ? .004f : 0), i == 0 ? .012f : .0085f, i == 0 ? .015f : .010f); }, .3f);
+    /// <summary>The broken beds round the rock, everywhere but at the stair: where each one looks, its shape, its size, and how far from the middle it stands.</summary>
+    private static readonly (float Turn, int Kind, float Size, float Back)[] Round = [(1.45f, 0, .56f, 1.5f), (2.55f, 3, .62f, 1.5f), (3.75f, 1, .66f, 1.6f), (4.85f, 4, .55f, 1.4f)];
     internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Whole, Torii, Rice, Empty, Foot]) yield return () => { while (house.Ahead()) { } }; }
 
     internal static void Solids(Plan plan)
@@ -163,7 +166,7 @@ internal static class DryStep
 
     internal static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (!canvas.Sees(On(0, 1, 5), 14, 520)) return; Whole.Draw(canvas, Set); Torii.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Gate) * Set); if (Vector3.Distance(canvas.Eye, On(0, 0, 5)) > 45) return; string bowl = w.Fact("rock.bowl"); bool dry = Dry(w);
+        if (!canvas.Sees(On(0, 1, 5), 14, 520)) return; Whole.Draw(canvas, Set); for (int i = 0; i < Round.Length; i++) { var (turn, kind, size, back) = Round[i]; Ledges.Shape(kind).Draw(canvas, Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(0, 0, back) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(0, 0, -.4f) * Set, copy: 900 + i); } Torii.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, Gate) * Set); if (Vector3.Distance(canvas.Eye, On(0, 0, 5)) > 45) return; string bowl = w.Fact("rock.bowl"); bool dry = Dry(w);
         void Put(House what, Vector3 at, float turn, int copy = 0) => what.Draw(canvas, Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), copy: copy); float faces = Atan2(Front.X, Front.Z);
         if (dry && bowl is "" or "two" or "up" && dry && bowl != "up") { Put(Rice, Bowl(0), 1); if (bowl == "two") Put(Rice, Bowl(1), 2, 1); }
         if (bowl is "up" or "top") Put(bowl == "up" ? Rice : Empty, On(Laid.X, Laid.Y, Laid.Z), .4f, 2); if (bowl == "top") Put(Empty, On(-.16f, Laid.Y, Laid.Z), 2.4f, 3);
