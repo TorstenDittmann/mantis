@@ -13,7 +13,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
     public static readonly Scroll Scroll = new();
     private readonly Shelf _shelf = new();
     private readonly Ink _ink = new(); private Pages? _pages;
-    private float _health = 1, _guard = 1, _lost = 1, _bars;
+    private float _health = 1, _guard = 1, _lost = 1, _bars, _paper; private int _papers = -1;
     private string _line = "", _voice = "", _ask = "";
     private long _lineAt, _voiceAt, _askAt, _was;
 
@@ -39,6 +39,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (h.Act == Act.Down) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((h.Ticks - 60) / 80f, 0, 1)));
         // Between the street and the forest lies the way there, behind a curtain. One hears the bearers before one sees anything.
         if (MathF.Max(MathF.Max(MathF.Max(Evening.Lid(game, 1), Seat.Lid(game, 1)), Yokai.Silk.Lid(game, 1)), MathF.Max(Sites.All.Lid(game, 1), game.Hunter.Lid)) is > 0 and var lid) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, lid));
+        // In the parade a lantern still comes through closed eyes, a little.
+        if (Parade.Lid(game, 1) is > 0 and var eyes) hud.Fill(new(0, 0, w, l), new(.022f, .008f, .010f, .93f * eyes));
         if (game.Chapter == Chapter.Litter && game.Since < 110) hud.Fill(new(0, 0, w, l), new(.01f, .01f, .012f, Math.Clamp((110 - game.Since) / 70f, 0, 1)));
         if (Scroll.Seen) { Reads(w, l, time); if (game.LineTicks > 0 && game.Reading) _ink.Middle(game.Line, l - 28, 9.5f, Ink.Paper with { W = Shown(now - _lineAt, game.LineTicks) }); hud.AppendTo(scene); return; }
         if (!h.Seated && h.Act != Act.Down) hud.Panel(new(w / 2 - .9f, l / 2 - .9f, 1.8f, 1.8f), new(new(1, .97f, .9f, .6f), new(0, 0, 0, .35f), .3f, .9f));
@@ -64,6 +66,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         }
 
         Bars(l, pass);
+        if (game.Charms != _papers) { if (_papers >= 0) _paper = 5; _papers = game.Charms; }
+        _paper = Math.Clamp(game.Rival != null || game.Chapter == Chapter.Den ? MathF.Max(_paper, 2) : _paper - pass, 0, 5);
         if (free && !choice && !h.Seated) Tools(w, l);
         if (game.Bound > 0) _ink.Stroke(w / 2 - 60, l * .56f, 120, 9, game.Bound, Ink.Vermilion);
         if (game.Arrived is { } place && now - game.ArrivedAt is >= 0 and < 300 and var since) Arrival(place, since);
@@ -95,7 +99,8 @@ internal sealed class Words(ProjectGame game, Scene scene)
         void Put(string text, float strength = 1) { x -= _ink.Line(text, 0, 0, 7.5f, default, true); _ink.Line(text, x, l - 25, 7.5f, Ink.Paper with { W = .9f * strength }); x -= 13; }
         if (fight && game.Ape.Here && game.Pictures > 0 && game.Called == 0) Put("[scroll] Let the picture out");
         if (game.Carried > 0 && game.Chapter == Chapter.Den) Put($"[rope] Bell rope ×{game.Carried}");
-        if (game.Charms > 0) Put($"[charm] {(game.Named < 0 ? "Blank paper" : Nature.All[game.Named].Name)} ×{game.Charms}");
+        // The papers in the sleeve are only counted when somebody is there, or when one more or one less is in it.
+        if (game.Charms > 0 && _paper > 0) Put($"[charm] {(game.Named < 0 ? "Blank paper" : Nature.All[game.Named].Name)} ×{game.Charms}", MathF.Min(1, _paper));
         if (fight && game.Dog.Mood == Dogs.Fight) Put("[dog] Dog", game.Dog.Ready ? 1 : .35f);
     }
 

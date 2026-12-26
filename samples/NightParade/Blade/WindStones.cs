@@ -112,7 +112,7 @@ internal static class WindStones
         // Where he sat: a cushion, flat in the middle, and the papers under their stones.
         fine.Box(Looks.Dyed, new(.62f, .09f, .58f), new Vector3(-.3f, .05f, -.5f), new(.62f, .34f, .20f), .04f);
         for (int k = 0; k < 4; k++) { var at = Lies(k) - Middle; var turn = new Vector3(MathF.Cos(k * 1.9f), 0, MathF.Sin(k * 1.9f)); if (k < 3) fine.Flat(Looks.Paper, at - turn * .13f - Right(turn) * .09f, turn * .26f, Right(turn) * .18f, Vector3.UnitY, new(.92f, .84f, .66f), 6, 4, .004f); fine.Stone(Looks.Field, at + new Vector3(0, .035f, 0), new(.11f, .08f, .10f), k * 7, .8f, null, 14); }
-    }, 34) { Plain = 90, Casts = 0b0111 };
+    }, 34) { Plain = 90, Casts = 0b0011 };
     private static Vector3 Post(int i) => i == 2 ? new(-1.9f, 0, -1.5f) : new Vector3(-.7f, 0, .9f) * (Stones[i].Wide / 2.2f);
     private static void Pole(Maker m, Vector3 at, int k) { m.Log(Looks.Damp, at - new Vector3(0, .4f, 0), at + new Vector3(.10f, 2.05f, .05f), .045f, .030f, default, new(1.1f, 1.05f, 1), .03f, 8); for (int s = 0; s < 5; s++) { float a = s * 1.26f + k; m.Stone(Looks.Field, at + new Vector3(.17f * MathF.Cos(a), .05f, .17f * MathF.Sin(a)), new(.15f, .13f, .13f), s + k * 9, .7f, null, 12); } }
 

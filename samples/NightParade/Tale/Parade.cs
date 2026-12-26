@@ -64,7 +64,7 @@ internal sealed partial class Parade : Hunt
             new(Kind.Person, -.86f, 5.0f, 36, "monk/quiet6"), new(Kind.Lamp, .98f, 5.9f, 7), new(Kind.Person, -.90f, 6.6f, 37, "umeno/quiet7"), new(Kind.Person, .90f, 7.5f, 38, "monk/quiet8"), new(Kind.Person, -.85f, 8.4f, 39, "aged/quiet9"), new(Kind.Person, .55f, 9.6f, 15, "monk/quiet10"),
         ];
         /// <summary>The small ones: two files of ten, a lantern that is held no higher than their heads, and one that walks at your sleeve.</summary>
-        public static Walker[] Small() => [new(Kind.Lamp, -.98f, 1.6f, 1), new(Kind.Lamp, 1.0f, 6.4f, 7), .. Enumerable.Range(0, 22).Select(i => new Walker(Kind.Doll, (i % 2 == 0 ? -1 : 1) * (.62f + .10f * (i * 5 % 4)), .42f * i + .12f * (i * 7 % 3), 41 + i)), new(Kind.Doll, .45f, 9.6f, 15)];
+        public static Walker[] Small() => [new(Kind.Lamp, -.98f, 1.6f, 1), new(Kind.Lamp, 1.0f, 3.9f, 11), new(Kind.Lamp, -1.0f, 6.4f, 7), new(Kind.Lamp, 1.0f, 8.7f, 14), .. Enumerable.Range(0, 22).Select(i => new Walker(Kind.Doll, (i % 2 == 0 ? -1 : 1) * (.62f + .10f * (i * 5 % 4)), .42f * i + .12f * (i * 7 % 3), 41 + i)), new(Kind.Doll, .45f, 9.6f, 15)];
         /// <summary>The dog out in the dark: where it is, and how far it has come in to the wrong whistle, from 0 to 1. Calls counts since that whistle, Answered since yours. Lured is while it sits in the middle of them, Dressed when it wears the small coat.</summary>
         public Vector3 Dog; public float Pull, DogS; public int Calls, Answered = 999, Whistles, Lures; public bool Lured, Dressed;
         /// <summary>How many breaths they have seen, how many of them while they stood, and where the last one hangs, for as long as they look at it.</summary>
@@ -160,6 +160,8 @@ internal sealed partial class Parade : Hunt
         if (n.Head == default) n.Head = n.HeadBefore = home; var way = goal - n.Head; float far = Length(way), most = n.Asks ? 3.6f : 2.6f; n.Head += Scale(way, Math.Min(.05f, most / 60 / Math.Max(.01f, far))) + Scale(her.Ahead, n.V / 60 * .8f); n.Sees = n.Sees == default ? sees : Mix(n.Sees, sees, .06f);
     }
     /// <summary>How far every light around one has gone out.</summary>
+    /// <summary>How clear the night is: on the way down to the first gate one has to see the lanterns that go ahead, and behind it the whole road.</summary>
+    internal static float Wide(ProjectGame w) => w.Running is Parade ? Of(w) switch { { Row: 4 } n when Reading.File(n) > 0 => Math.Clamp(Far(w.Hunter.Feet, Mountain.Gate.On(0, 0, 0)) / 25 - .6f, 0, 1), { Row: 5 } => 1, _ => 0 } : 0;
     internal static float Lid(ProjectGame w, float blend) => w.Running is Parade ? Easing.Smooth(float.Lerp(Of(w).LidBefore, Of(w).Lid, blend)) : 0;
     /// <summary>Between two files one makes small steps, and whoever runs only runs into a back. While they stand there is no way through: one pushes against sleeves. And where they have begun to stare they close up.</summary>
     internal static float Close(ProjectGame w, bool run) => w.Running is not Parade || Of(w) is not { In: true } n ? 1 : n.V < Pace * .5f ? .05f : (run ? .26f : w.Hunter.Crouched ? .62f : n.Row > 0 ? .52f : .43f) * (n.Doubt > .26f ? .8f : 1);

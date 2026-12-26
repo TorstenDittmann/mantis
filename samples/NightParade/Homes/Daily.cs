@@ -96,9 +96,9 @@ internal static class Daily
     private static readonly House[] Clothes =
     [
         Cloth("robe", m => Three.Robe(m, Looks.Quilt, new(1.5f), .92f, 1, 1.10f, true, Looks.Border)), Cloth("smock", m => Three.Robe(m, Looks.Wrap, new(.62f, .50f, .40f), .82f, 5, .92f)), Cloth("child", m => Three.Robe(m, Looks.Persimmon, new(1), .56f, 3, 1.0f)),
-        Cloth("sheet", m => m.Sheet(Looks.Linen, (u, v) => new((u - .5f) * .92f, -v * 1.35f, .03f * Sin(u * 11 + 1) * v + .012f * Sin(u * 27) * v), 22, 14, Vector3.UnitZ, (u, v) => new(u, v * 1.4f), (u, v) => new(Vector3.One * (.96f + .08f * Maker.Wave(u * 3, v * 3, 2421)), 1))), Cloth("towels", m => { for (int i = 0; i < 3; i++) { float x = -.36f + i * .36f; int k = i; m.Sheet(i == 1 ? Looks.Quilt : Looks.Linen, (u, v) => new(x + (u - .5f) * .30f, -v * (.62f + .08f * k), .02f * Sin(u * 8 + k) * v), 8, 8, Vector3.UnitZ, (u, v) => new(u * .3f, v * .7f), (_, _) => new(k == 1 ? new Vector3(2.2f) : new(1), 1)); } })
+        Cloth("sheet", m => m.Sheet(Looks.Linen, (u, v) => new((u - .5f) * .92f, -v * 1.35f, .03f * Sin(u * 11 + 1) * v + .012f * Sin(u * 27) * v), 12, 5, Vector3.UnitZ, (u, v) => new(u, v * 1.4f), (u, v) => new(Vector3.One * (.96f + .08f * Maker.Wave(u * 3, v * 3, 2421)), 1))), Cloth("towels", m => { for (int i = 0; i < 3; i++) { float x = -.36f + i * .36f; int k = i; m.Sheet(i == 1 ? Looks.Quilt : Looks.Linen, (u, v) => new(x + (u - .5f) * .30f, -v * (.62f + .08f * k), .02f * Sin(u * 8 + k) * v), 8, 8, Vector3.UnitZ, (u, v) => new(u * .3f, v * .7f), (_, _) => new(k == 1 ? new Vector3(2.2f) : new(1), 1)); } })
     ];
-    private static House Cloth(string id, Action<Maker> make) => new("washing-" + id, (m, _, _) => make(m), 2);
+    private static House Cloth(string id, Action<Maker> make) => new("washing-" + id, (m, _, _) => { m.Spare = true; make(m); }, 2) { Casts = 0b0011 };
     /// <summary>Poles from one point of the street to another, S, L and up, and what hangs on each. Two stand on forks, and those at the upper floors lie on arms.</summary>
     private static readonly (Vector3 A, Vector3 B, bool Up, int[] What)[] Lines =
     [
