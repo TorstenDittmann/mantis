@@ -349,6 +349,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (_at >= _path.Count) { if (Wish != "" && game.Here?.Id != Wish) { if (Far(Isle.Of(Wish).At, h.Feet) > 6) return Walk(Isle.Of(Wish).At, false); Done.Add(Wish); } _path = []; return default; }
         if (Far(_anchor, h.Feet) > 9) (_anchor, _anchorAt) = (h.Feet, game.Tick);
         if (game.Tick - _anchorAt == 60 * 8) { _path = Way(h.Feet, _path[^1]); _at = 0; return default; }
+        // Who has shut the door behind him opens it again to get out.
+        if (game.Tick - _anchorAt == 60 * 12 && game.Noticed!.Where(x => x.Text.StartsWith("Slide the door open", StringComparison.Ordinal)).MinBy(x => Far(x.At, h.Feet)) is { } door) { _hand = door; _tries = 0; return default; }
         if (game.Tick - _anchorAt == 60 * 18) { _out = Out(_path[_at]); _outs = 0; }
         if (game.Tick - _anchorAt > 60 * 60) { Trouble.Add($"does not get on at {h.Feet:0.0} on the way to {(Wish == "" ? "road " + _road : Wish)}"); _jams = Far(_jam, h.Feet) < 12 ? _jams + 1 : 1; _jam = h.Feet; _at = Math.Min(_path.Count - 1, _at + 3 * _jams); var on = _path[_at]; h.Feet = h.FeetBefore = Ground.On(on); _anchorAt = game.Tick; }
         if (kind != Kind.Hurried && _random.Chance(.003f)) _ran = !_ran; return Walk(_path[_at], _ran || kind == Kind.Hurried);
@@ -373,10 +375,12 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
     private List<Vector3> Out(Vector3 to) => Out(game, to);
     internal static List<Vector3> Out(ProjectGame game, Vector3 to)
     {
-        const float Cell = .45f; const int Wide = 34; var from = game.Hunter.Feet; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0)); var best = (0, 0); float least = Far(from, to);
+        const float Cell = .45f; const int Wide = 34; var from = game.Hunter.Feet; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0)); 
+        // A corner of the same room is often nearest to where one wants to go. The door is what one looks for, so a place on the bare ground counts for more.
+        float Left(Vector3 p) => Far(p, to) + (p.Y > Ground.Height(p.X, p.Z) + .15f && Far(p, to) > 2 ? 24 : 0); var best = (0, 0); float least = Left(from);
         while (queue.TryDequeue(out var at))
         {
-            var p = seen[at].At; if (Far(p, to) < least) (least, best) = (Far(p, to), at);
+            var p = seen[at].At; if (Left(p) < least) (least, best) = (Left(p), at);
             foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {
                 var key = (at.Item1 + x, at.Item2 + z); if (Math.Abs(key.Item1) > Wide || Math.Abs(key.Item2) > Wide || seen.ContainsKey(key)) continue; var goal = new Vector3(from.X + key.Item1 * Cell, p.Y, from.Z + key.Item2 * Cell); var q = p;

@@ -1541,7 +1541,7 @@ if (args is ["menu"])
 if (args is ["reach", ..])
 {
     // rounds.cs -- reach X Z X Y Z: whether feet that start at the first place get to the second one, and where they stop.
-    float[] f = [.. args[1..].Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture))]; var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{f[0]},{f[1]},0@12") }; g.Reset(); for (int i = 0; i < 60; i++) g.StepCommand(default);
+    float[] f = [.. args[1..].Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture))]; var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{f[0]},{f[1]},0@12") }; g.Reset(); g.Hunter.Feet = g.Hunter.FeetBefore = g.Hunter.Feet with { Y = MantisProject.Ground.Floor(g.Hunter.Feet with { Y = MantisProject.Ground.Height(f[0], f[1]) + .6f }) }; for (int i = 0; i < 60; i++) g.StepCommand(default);
     var goal = new System.Numerics.Vector3(f[2], f[3], f[4]); var way = Wanderer.Out(g, goal); Console.WriteLine($"from {g.Hunter.Feet:0.0} to {goal:0.0}: {way.Count} steps, ends at {(way.Count > 0 ? way[^1] : g.Hunter.Feet):0.0}"); foreach (var p in way) Console.Write($"{p:0.0} "); Console.WriteLine(); return 0;
 }
 if (args is ["quiet-fell"])
