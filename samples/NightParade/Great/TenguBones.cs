@@ -10,19 +10,19 @@ namespace MantisProject.Great;
 /// </summary>
 internal static class TenguBones
 {
-    public const float Size = 1.62f, Broad = 1.10f, Grip = 1.12f;
+    public const float Size = 1.62f, Broad = 1.42f, Grip = 1.34f;
     public static readonly Vector3 Top = new(0, 1.300f, .030f), Head = new(0, 1.500f, -.150f);
     public static readonly Vector3 Shoulder = new(.172f, 1.288f, .000f), Elbow = Shoulder + Vector3.Normalize(new(.36f, -.92f, .10f)) * .355f, Wrist = Elbow + Vector3.Normalize(new(.20f, -.95f, -.22f)) * .345f;
     public static readonly Vector3 Hip = new(.080f, .885f, .050f), Knee = new(.100f, .500f, -.045f), Ankle = new(.105f, .078f, .050f);
     /// <summary>The middle between the wings, between the shoulder blades.</summary>
-    public static readonly Vector3 Yoke = new(0, 1.235f, .118f);
+    public static readonly Vector3 Yoke = new(0, 1.290f, .125f);
 
     // ---- What hangs, as on Sarugami: two chains on each sleeve, first left then right, and eight round the hem, with three pieces each.
     public const int Sleeve = S.Count, Pieces = 3, SleeveChains = 4, HemChains = 8, Hem = Sleeve + SleeveChains * Pieces, Count = Hem + HemChains * Pieces;
     public static readonly Vector3 Hangs = Vector3.Normalize(Vector3.Cross(Vector3.Normalize(Wrist - Elbow), Vector3.Cross(new(.25f, 0, 1), Vector3.Normalize(Wrist - Elbow))));
     public const float ByElbow = .10f, ByCuff = .84f, SleevePiece = .088f, HemPiece = .262f, Belt = .960f;
     public static float Round(int chain) => (chain + .5f) / HemChains * MathF.Tau;
-    public static Vector3 Out(float round, float t) { var (sin, cos) = MathF.SinCos(round); return new(sin * float.Lerp(.134f, .235f, t), 0, -cos * float.Lerp(.112f, .215f, t)); }
+    public static Vector3 Out(float round, float t) { var (sin, cos) = MathF.SinCos(round); return new(sin * float.Lerp(.130f, .330f, t), 0, -cos * float.Lerp(.108f, .290f, t)); }
     public static Vector3 OnHem(float round, float t) => new Vector3(0, Belt - t * HemPiece * Pieces, .058f) + Out(round, t);
     public static Vector3 OnSleeve(int side, float along, float down) => Side(Vector3.Lerp(Elbow, Wrist, along) + Hangs * (.035f + down), side);
 

@@ -31,7 +31,7 @@ internal static class Wings
     public const int Primaries = 10, Seconds = 11, Thirds = 4, Feathers = Primaries + Seconds + Thirds, Rows = 2,
         Upper = 0, Fore = 1, Hand = 2, Alula = 3, Feather = 4, Covert = Feather + Feathers * 2, Scapular = Covert + Feathers * Rows, Side_ = Scapular + 1, Root = Side_ * 2, Count = Root + 1;
     public const float UpperLong = .62f, ForeLong = .80f, HandLong = .46f, Bends = .42f;
-    public static readonly Vector3 Shoulder = new(.17f, 0, .10f);
+    public static readonly Vector3 Shoulder = new(.24f, .02f, .10f);
 
     /// <summary>How long a feather is, how wide, and where on its bone it sits, from 0 at the near end to 1 at the far one.</summary>
     public static readonly (int Bone, float On, float Long, float Wide)[] Plan = [.. Enumerable.Range(0, Feathers).Select(i =>
@@ -65,7 +65,7 @@ internal static class Wings
         float a = Soft(0, .75f, p.Open), b = Soft(.05f, .90f, p.Open), c = Soft(.12f, 1, p.Open), spread = Soft(.22f, 1, p.Open), wide = Soft(0, .8f, p.Open);
         float arm = float.Lerp(.72f, .42f, a), fore = float.Lerp(-2.84f, -.36f, b), hand = float.Lerp(.10f, .13f, c);
         // The plane of the wing: open it is level, and folded it stands beside the back with its upper face outward.
-        var level = Plane(Vector3.UnitX, Vector3.UnitZ); var stands = Plane(Vector3.Normalize(new(.10f, -1, .16f)), Vector3.Normalize(new(-.72f, 0, .69f)));
+        var level = Plane(Vector3.UnitX, Vector3.UnitZ); var stands = Plane(Vector3.Normalize(new(.30f, -1, .16f)), Vector3.Normalize(new(-.60f, 0, .80f)));
         float pitch = -p.Pitch, drawn = p.Back;
         Quaternion Of(float t, float lift) => Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, lift * wide) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -drawn * wide) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch * wide) * Quaternion.Slerp(stands, level, t));
         var one = Of(wide, p.Lift); var two = Of(wide, p.Lift + p.Hand * .35f); var three = Of(wide, p.Lift + p.Hand);

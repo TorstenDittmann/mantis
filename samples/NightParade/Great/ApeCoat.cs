@@ -56,6 +56,23 @@ internal static class ApeCoat
         return bone is >= Arm and < Thigh ? ApeBody.InArm + bone % 2 : bone is >= Thigh and < Thumb ? ApeBody.InLeg + bone % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
     }
 
+    /// <summary>One lock or one broad feather: a solid leaf with a ridge above and one below, narrow at the root and with one long point. The coordinates are metres, along it first.</summary>
+    /// <param name="paint">The colour of a point: how much lighter this side is, how far across it lies from -1 to 1, and how far along from 0 to 1.</param>
+    public static void Leaf(Flesh flesh, int n, Vector3 at, Vector3 normal, Vector3 way, float lift, float fall, float sway, float length, float wide, float dice, Func<float, float, float, Vector4> paint, Hold root, Hold tip)
+    {
+        var side = Vector3.Normalize(Vector3.Cross(way, normal)); int first = flesh.Vertices.Count; float along = 0;
+        for (int k = 0; k <= n; k++)
+        {
+            float t = k / (float)n; var go = Vector3.Normalize(way + normal * lift * (1 - 1.1f * t) + side * sway * (t - .35f) + new Vector3(0, -fall * t * t, 0)); var s = Vector3.Normalize(side - go * Vector3.Dot(side, go)); var up = Vector3.Cross(s, go);
+            // Narrow at the root, broad before the middle, and then one long point.
+            float w = wide * .5f * (t < .42f ? .60f + .40f * Smooth(0, .42f, t) : Pow(Max(0, 1 - (t - .42f) / .58f), .90f)), high = w * .62f; var hold = Mix(root, tip, Smooth(.12f, .85f, t)); Vector3 left = at - s * w, right = at + s * w, ridge = at + up * high + s * w * (.30f * (dice - .5f)), under = at - up * high * .45f;
+            void Put(Vector3 q, Vector3 m, float more, float x) => flesh.Put(new(q, Vector3.Normalize(m), paint(more, x, t), new(along, x * w + dice * 7)), hold);
+            Vector3 nl = up * .9f - s * .75f, nr = up * .9f + s * .75f; Put(left, nl, -.05f, -1); Put(ridge, nl, -.02f, 0); Put(ridge, nr, .06f, 0); Put(right, nr, .03f, 1); Put(right, -up, -.18f, 1); Put(under, -up, -.18f, 0); Put(left, -up, -.18f, -1);
+            if (k > 0) for (int c = 0; c < 6; c++) if (c is 0 or 2 or 4 or 5) { uint a = (uint)(first + (k - 1) * 7 + c), b = a + 1, d = a + 7, e = d + 1; flesh.Indices.AddRange([a, e, b, a, d, e]); }
+            at += go * length / n; along += length / n;
+        }
+    }
+
     /// <summary>
     /// The coat in about a hundred and thirty large locks over a short pelt. Each lock is a solid leaf with a ridge and a point, and most have a smaller one beside
     /// them. They lie over each other like the straw of a rain cape: pale over head and shoulders, dark at elbows, wrists, hips and heels.
@@ -76,20 +93,8 @@ internal static class ApeCoat
             for (int i = 0; i < skin.Faces.Length; i += 3) { int a = (int)skin.Faces[i], b = (int)skin.Faces[i + 1], c = (int)skin.Faces[i + 2], r = part[a] == part[b] ? part[a] : part[c]; regions[r].Indices.AddRange([Of(r, a), Of(r, b), Of(r, c)]); }
         }
 
-        void Leafy(Flesh flesh, int n, Vector3 p, Vector3 normal, Vector3 way, float lift, float fall, float sway, float length, float wide, float tone, float dice, float light, Hold root, Hold tip)
-        {
-            var side = Vector3.Normalize(Vector3.Cross(way, normal)); var at = p - normal * .035f; int first = flesh.Vertices.Count; float along = 0;
-            for (int k = 0; k <= n; k++)
-            {
-                float t = k / (float)n; var go = Vector3.Normalize(way + normal * lift * (1 - 1.1f * t) + side * sway * (t - .35f) + new Vector3(0, -fall * t * t, 0)); var s = Vector3.Normalize(side - go * Vector3.Dot(side, go)); var up = Vector3.Cross(s, go);
-                // Narrow at the root, broad before the middle, and then one long point.
-                float w = wide * .5f * (t < .42f ? .60f + .40f * Smooth(0, .42f, t) : Pow(Max(0, 1 - (t - .42f) / .58f), .90f)), high = w * .62f; var hold = Mix(root, tip, Smooth(.12f, .85f, t)); Vector3 left = at - s * w, right = at + s * w, ridge = at + up * high + s * w * (.30f * (dice - .5f)), under = at - up * high * .45f;
-                void Put(Vector3 q, Vector3 m, float more, float x) => flesh.Put(new(q, Vector3.Normalize(m), new(Math.Clamp(tone + more, .02f, .98f), dice, light, t), new(along, x + dice * 7)), hold);
-                Vector3 nl = up * .9f - s * .75f, nr = up * .9f + s * .75f; Put(left, nl, -.05f, -w); Put(ridge, nl, -.02f, 0); Put(ridge, nr, .06f, 0); Put(right, nr, .03f, w); Put(right, -up, -.18f, w); Put(under, -up, -.18f, 0); Put(left, -up, -.18f, -w);
-                if (k > 0) for (int c = 0; c < 6; c++) if (c is 0 or 2 or 4 or 5) { uint a = (uint)(first + (k - 1) * 7 + c), b = a + 1, d = a + 7, e = d + 1; flesh.Indices.AddRange([a, e, b]); flesh.Indices.AddRange([a, d, e]); }
-                at += go * length / n; along += length / n;
-            }
-        }
+        void Leafy(Flesh flesh, int n, Vector3 p, Vector3 normal, Vector3 way, float lift, float fall, float sway, float length, float wide, float tone, float dice, float light, Hold root, Hold tip) =>
+            Leaf(flesh, n, p - normal * .035f, normal, way, lift, fall, sway, length, wide, dice, (more, _, t) => new(Math.Clamp(tone + more, .02f, .98f), dice, light, t), root, tip);
         void Lock(Vector3 p, Vector3 normal, Vector3 way, float length, float wide, float tone, int part, Hold root, Hold tip, float lift = .45f, float fall = .5f, bool pair = true, float open = .9f)
         {
             seed++; way = Vector3.Normalize(way); way = Vector3.Normalize(way - normal * Vector3.Dot(way, normal) * .8f); var side = Vector3.Normalize(Vector3.Cross(way, normal)); float l = length * (.88f + .26f * R(1)), sway = (R(2) - .5f) * .9f, dice = R(3), light = part + .02f + .88f * open;
