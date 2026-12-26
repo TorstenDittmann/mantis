@@ -21,7 +21,10 @@ internal sealed class TanukiSight(int seed = 0)
 
     private readonly Hounds.Stock.Poses _poses = Models.Own();
     /// <summary>The way from its own space into the world.</summary>
-    public Matrix4x4 Place(float blend) => Motion.Set_(blend) * Matrix4x4.CreateScale(Size);
+    public Matrix4x4 Place(float blend) => Fallen <= 0 ? Motion.Set_(blend) * Matrix4x4.CreateScale(Size) : Lies * Motion.Set_(blend) * Matrix4x4.CreateScale(Size);
+    /// <summary>How far it has fallen on its side, all four legs stiff, from 0 to 1. It is not dead. It only wants you to think so.</summary>
+    public float Fallen;
+    private Matrix4x4 Lies => Matrix4x4.CreateTranslation(0, -.20f, 0) * Matrix4x4.CreateRotationZ(1.62f * Fallen) * Matrix4x4.CreateTranslation(0, .20f - .085f * Fallen, 0);
     /// <summary>The top of its head, where the leaf lies.</summary>
     public Matrix4x4 Crown(float blend)
     {
