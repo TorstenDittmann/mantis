@@ -32,6 +32,9 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private Vector3 _was;
     private bool _held, _stoneSeen;
 
+    /// <summary>Whoever has fallen looks more closely the next time.</summary>
+    internal void Learns(float to) => skill = to;
+
     /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
     public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false, string? contract = null)
     {
