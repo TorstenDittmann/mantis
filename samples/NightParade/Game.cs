@@ -46,7 +46,9 @@ public sealed partial class ProjectGame : MenuGame
     internal Chapter Chapter;
     internal Verdict Verdict;
     /// <summary>What earlier hunts left you: bone for the blade, pictures in the scroll, friends on the mountain.</summary>
-    internal int Bones, Pictures, Friends;
+    internal int Bones, Pictures;
+    /// <summary>Each new friend can help you once, see <see cref="Fallen"/>. Set before <see cref="Helped"/> when a game is loaded.</summary>
+    internal int Friends { get; set { if (value > field) Helped = 0; field = value; } }
     internal int Hunt, Named = -1, Charms, Falls, Since, Called, Helped, Focus, Clock, Hits;
     internal bool Reading, Camped, Fire = true, Spoken, Stabbed;
     /// <summary>Ticks since your blade went into it through the slats, or -1. See <see cref="Pierced"/>.</summary>
