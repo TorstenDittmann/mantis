@@ -41,7 +41,7 @@ internal static partial class All
         Salt,
         Smithy,
         Snare,
-        Sled, Letters, Loot, Forgot, Fort, Well,
+        Sled, Letters, Loot, Forgot, Fort, Well, Knots,
         Grave,
         Monkeys,
         Stall,
