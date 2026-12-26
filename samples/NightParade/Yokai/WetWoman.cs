@@ -72,7 +72,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     public Wets Mood { get; private set; } public int Ticks { get; private set; } public int Age { get; private set; }
     private void Go(Wets mood) => (Mood, Ticks) = (mood, 0);
 
-    public override Vector3? Lurks => Mood is Wets.Washes or Wets.Offers ? Feet : null;
+    public override Vector3 Ink => new(.06f, .36f, .38f); public override Vector3? Lurks => Mood is Wets.Washes or Wets.Offers ? Feet : null;
     public override bool Here => Mood is not (Wets.Away or Wets.Gone or Wets.Sits) && Sunk < .9f;
     public override bool Hostile => Mood is Wets.Circles or Wets.Lunges or Wets.Reels || Mood is Wets.Reads or Wets.Seeks or Wets.Coils;
     public override bool Open => Mood is Wets.Reels or Wets.Coils || Mood == Wets.Lunges && Ticks > Darts + 6;

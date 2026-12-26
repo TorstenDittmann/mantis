@@ -39,7 +39,7 @@ internal sealed class Hanzaki : Foe
     private static float Sine(float a) => SinCos(a).Sin; private static float Cosine(float a) => SinCos(a).Cos;
 
     public Hanzaki(ProjectGame w, TheLid.Now n, int seed) : base(9) { _w = w; _n = n; _dice = new SeededRandom(seed, 77); Health = 100; }
-    public override bool Here => Mood != Deep.Gone; public override bool Hostile => Mood is not (Deep.Gone or Deep.Stops or Deep.Falls or Deep.Turns or Deep.Home); public override bool Open => Mood is Deep.Sings or Deep.Gulps && Ticks > Lifts || Mood == Deep.Reels || Stuck; /// <summary>It has struck the floor and has not yet pulled its head out: the neck is stretched and bare.</summary>
+    public override Vector3 Ink => new(.46f, .16f, .34f); public override bool Here => Mood != Deep.Gone; public override bool Hostile => Mood is not (Deep.Gone or Deep.Stops or Deep.Falls or Deep.Turns or Deep.Home); public override bool Open => Mood is Deep.Sings or Deep.Gulps && Ticks > Lifts || Mood == Deep.Reels || Stuck; /// <summary>It has struck the floor and has not yet pulled its head out: the neck is stretched and bare.</summary>
     public bool Stuck => Mood == Deep.Snaps && !Twice && Ticks > Blow + 4 && Ticks < Blow + Lain - 14;
     /// <summary>How long it lies there after a snap. With every cut in the neck there it gets up sooner; a voice lets it forget that.</summary>
     public bool Twice => Half && !_again && !_met && Since < 22 && !Patient;
