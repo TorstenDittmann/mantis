@@ -1713,7 +1713,7 @@
  },
  {
   "id": "b6048f29",
-  "who": "?",
+  "who": "-",
   "says": "Sen.",
   "text": "“Sen,” you read"
  },
@@ -2535,6 +2535,12 @@
   "who": "-",
   "says": "Only bones.",
   "text": "“Only bones.”"
+ },
+ {
+  "id": "a2e33692",
+  "who": "headman",
+  "says": "They need water. Somebody has to pay for the jug as well.",
+  "text": "“They need water,” says the headman. “Somebody has to pay for the jug as well.”"
  },
  {
   "id": "dafd3aef",
@@ -3498,6 +3504,13 @@
   "who": "-",
   "says": "Come. I shall not ask what it costs. And when my gate has held, I shall say to you: enough.",
   "text": "“Come,” it says. “I shall not ask what it costs. And when my gate has held, I shall say to you: enough.” The ink is still wet, and hard."
+ },
+ {
+  "id": "e7d27ed2",
+  "who": "guest",
+  "says": "Kihachi?",
+  "text": "“Kihachi?”",
+  "how": "very quiet, asking into the dark, hoping"
  },
  {
   "id": "1b92216b",
@@ -5252,6 +5265,138 @@
   "text": "“Father stops before the end,” says Kichi. “I can count further.”"
  },
  {
+  "id": "df6a6dfe",
+  "who": "jinbei",
+  "says": "No fire up there since then. So he is on his way down.",
+  "text": "“No fire up there since then,” says Jinbei. “So he is on his way down.”"
+ },
+ {
+  "id": "7fe9f543",
+  "who": "jinbei",
+  "says": "I have carried the rice up. I did not know that it can be so quiet in a head.",
+  "text": "“I have carried the rice up,” says Jinbei. “I did not know that it can be so quiet in a head.”"
+ },
+ {
+  "id": "cc9f9a71",
+  "who": "jinbei",
+  "says": "Somebody up there greeted me by name. I had only thought it.",
+  "text": "“Somebody up there greeted me by name,” says Jinbei. “I had only thought it.”"
+ },
+ {
+  "id": "35e8807f",
+  "who": "kichi",
+  "says": "The monkeys came down as far as the road. They stood in a row and waited for somebody to begin.",
+  "text": "“The monkeys came down as far as the road,” says Kichi. “They stood in a row and waited for somebody to begin.”"
+ },
+ {
+  "id": "3eb6bd19",
+  "who": "otama",
+  "says": "My aunt has written. They still carry the tenth basket up, and in the evening they carry it down again.",
+  "text": "“My aunt has written,” says Otama. “They still carry the tenth basket up, and in the evening they carry it down again.”"
+ },
+ {
+  "id": "bd1954bb",
+  "who": "otama",
+  "says": "My aunt has sent me a pear. The first one went up to the shrine, she writes.",
+  "text": "“My aunt has sent me a pear,” says Otama. “The first one went up to the shrine, she writes.”"
+ },
+ {
+  "id": "3b5789ee",
+  "who": "headman",
+  "says": "The monks pay for nine now. I did not ask.",
+  "text": "“The monks pay for nine now,” says the headman. “I did not ask.”"
+ },
+ {
+  "id": "722f5ee4",
+  "who": "headman",
+  "says": "The monks still pay for ten. But nobody argues about the price any more.",
+  "text": "“The monks still pay for ten,” says the headman. “But nobody argues about the price any more.”"
+ },
+ {
+  "id": "c315a39c",
+  "who": "headman",
+  "says": "The monks have sent me a letter. It says why I am right, and that is worse.",
+  "text": "“The monks have sent me a letter,” says the headman. “It says why I am right, and that is worse.”"
+ },
+ {
+  "id": "3da2893e",
+  "who": "miller",
+  "says": "The sacks have come back from the castle. Wet through, and neatly folded.",
+  "text": "“The sacks have come back from the castle,” says the miller. “Wet through, and neatly folded.”"
+ },
+ {
+  "id": "95162897",
+  "who": "miller",
+  "says": "A carter was up at the castle. Very tidy, he says, and that he did not want to stay.",
+  "text": "“A carter was up at the castle,” says the miller. “Very tidy, he says, and that he did not want to stay.”"
+ },
+ {
+  "id": "ed845287",
+  "who": "miller",
+  "says": "The flour for the castle is paid for. In a coin that my grandfather had to explain to me.",
+  "text": "“The flour for the castle is paid for,” says the miller. “In a coin that my grandfather had to explain to me.”"
+ },
+ {
+  "id": "1daabba2",
+  "who": "smith",
+  "says": "A boy asked me for a knife. He wanted one that does not cut.",
+  "text": "“A boy asked me for a knife,” says the smith. “He wanted one that does not cut.”"
+ },
+ {
+  "id": "edd616d1",
+  "who": "keeper",
+  "says": "They ask everybody in Yunomori. Whether one has seen somebody, all in white.",
+  "text": "“They ask everybody in Yunomori,” says Shichi. “Whether one has seen somebody, all in white.”"
+ },
+ {
+  "id": "8a4bf1e5",
+  "who": "keeper",
+  "says": "It is warm again in Yunomori. They complain about that as well.",
+  "text": "“It is warm again in Yunomori,” says Shichi. “They complain about that as well.”"
+ },
+ {
+  "id": "c48e35f7",
+  "who": "keeper",
+  "says": "In Yunomori they leave a window open at night. In this cold!",
+  "text": "“In Yunomori they leave a window open at night,” says Shichi. “In this cold!”"
+ },
+ {
+  "id": "b179370a",
+  "who": "chiyo",
+  "says": "Somebody always lit my way home. I thought that it was the neighbour.",
+  "text": "“Somebody always lit my way home,” says Chiyo. “I thought that it was the neighbour.”"
+ },
+ {
+  "id": "ccee9d45",
+  "who": "chiyo",
+  "says": "It is dark on the mill road. I walk faster now.",
+  "text": "“It is dark on the mill road,” says Chiyo. “I walk faster now.”"
+ },
+ {
+  "id": "fa4688d2",
+  "who": "chiyo",
+  "says": "A light went ahead of me on the road. It waited at the bend.",
+  "text": "“A light went ahead of me on the road,” says Chiyo. “It waited at the bend.”"
+ },
+ {
+  "id": "e896c18c",
+  "who": "suma",
+  "says": "My sister has written. The soup was enough for everybody, and she has underlined it.",
+  "text": "“My sister has written,” says Granny Suma. “The soup was enough for everybody, and she has underlined it.”"
+ },
+ {
+  "id": "557f1f20",
+  "who": "suma",
+  "says": "My sister has written. They had a guest who wanted to sit in the draught.",
+  "text": "“My sister has written,” says Granny Suma. “They had a guest who wanted to sit in the draught.”"
+ },
+ {
+  "id": "071774c1",
+  "who": "kichi",
+  "says": "A girl asked me what month it is. She had threads in her hair.",
+  "text": "“A girl asked me what month it is,” says Kichi. “She had threads in her hair.”"
+ },
+ {
   "id": "ec77738f",
   "who": "jinbei",
   "says": "There is light in the old hut every evening. Somebody should tell them what year it is.",
@@ -5519,6 +5664,26 @@
   "says": "Not me.",
   "text": "“Not me,” it says.",
   "how": "caught, mouth full, very quick"
+ },
+ {
+  "id": "f053832d",
+  "who": "matahachi",
+  "says": "Letter!",
+  "text": "“Letter!” somebody calls behind you.",
+  "how": "calling from behind over a distance, out of breath from running"
+ },
+ {
+  "id": "dca3a9c9",
+  "who": "matahachi",
+  "says": "It is long past four. So it has to be important.",
+  "text": "“It is long past four,” says Matahachi. “So it has to be important.”",
+  "how": "out of breath"
+ },
+ {
+  "id": "29cee54a",
+  "who": "matahachi",
+  "says": "I only carry them.",
+  "text": "“I only carry them,” says Matahachi."
  },
  {
   "id": "b6883d33",
