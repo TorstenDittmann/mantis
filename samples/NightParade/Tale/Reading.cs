@@ -35,7 +35,9 @@ internal static class Reading
     private static readonly ConditionalWeakTable<Now, Line> All = [];
     /// <summary>The number of the lantern that belongs to the one with the brush. By the stone it stands low, and later it is carried.</summary>
     internal const int His = 3;
-    internal static IEnumerable<Walker> Members(ProjectGame w) => Beheld.Left(w, [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)]);
+    internal static IEnumerable<Walker> Members(ProjectGame w) => Beheld.Left(w, Everybody());
+    /// <summary>Those too who are dead.</summary>
+    internal static Walker[] Everybody() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
     private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [

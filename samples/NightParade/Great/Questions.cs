@@ -64,6 +64,12 @@ internal sealed partial class Ape
         return null;
     }
 
+    /// <summary>For the turntable: calm, with a breath that comes after forty ticks, or cut.</summary>
+    internal void Pretend(int asked, bool finished) => (Asked, Finished, _pretends) = (asked, finished, finished ? -1 : 0);
+    private int _pretends = -1;
+    /// <summary>Ticks since the last breath before a question.</summary>
+    internal float Breathes => _pretends >= 0 ? Ticks - 44 : _game.Tick - Breathed;
+
     /// <summary>It has nothing left but itself. It comes down, and does not go away any more.</summary>
     public void Cornered(int answered = 0)
     {

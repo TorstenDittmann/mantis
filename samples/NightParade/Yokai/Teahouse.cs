@@ -20,9 +20,13 @@ internal sealed class Teahouse : Hunt
     /// <summary>The one post of the house that still stands. The lantern has its nail there.</summary>
     public static Vector3 Door => field == default ? field = Ground.On(Isle.Of("teahouse").At + new Vector3(2.6f, 0, 1.2f)) : field;
     /// <summary>The next point on the way from here to the door: along the road, and then off it.</summary>
-    public static Vector3 Ahead(Vector3 from) { float turn = Walker.On(Door).S, s = Walker.On(from).S; return Math.Abs(s - turn) < 3 || Far(from, Door) < 14 ? Door : Walker.At(s + 2.5f * Math.Sign(turn - s)); }
+    public static Vector3 Ahead(ProjectGame w, Vector3 from) => Of(w).Bed is { } bed ? Along(w, bed, from) : Ahead(from);
+    /// <summary>Where it stops. On the mill road that is the post of its house. On all other roads it lights you as far as the next place with people, or as far as its oil lasts, and stands there as if there were a door.</summary>
+    public static Vector3 Goal(ProjectGame w) => Of(w) is { Bed: { } bed } n ? Walker.At(bed, n.End) : Door;
+    private static Vector3 Along(ProjectGame w, IReadOnlyList<Vector3> bed, Vector3 from) { float s = Walker.On(bed, from).S, end = Of(w).End; return Math.Abs(end - s) < 2.5f ? Walker.At(bed, end) : Walker.At(bed, s + 2.5f * Math.Sign(end - s)); }
+    private static Vector3 Ahead(Vector3 from) { float turn = Walker.On(Door).S, s = Walker.On(from).S; return Math.Abs(s - turn) < 3 || Far(from, Door) < 14 ? Door : Walker.At(s + 2.5f * Math.Sign(turn - s)); }
 
-    private sealed class Now { public Spirit? Spirit; public int Wait, Pick = -1, Answer, Stuck, Aside, Plan = -1; public Verdict Wish; public SpiritMood Last; public Vector3 Was; public bool Thrown; }
+    private sealed class Now { public Spirit? Spirit; public int Wait, Pick = -1, Answer, Stuck, Aside, Plan = -1; public Verdict Wish; public SpiritMood Last; public Vector3 Was; public bool Thrown; public IReadOnlyList<Vector3>? Bed; public float End; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     /// <summary>A new game begins, and nothing of the last one may be left.</summary>
     internal static void Forget(ProjectGame w) { Games.Remove(w); }
@@ -37,12 +41,39 @@ internal sealed class Teahouse : Hunt
     }
     public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); n.Spirit = null; n.Thrown = false; w.Bound = 0; var lamp = w.Hunter.Lamp; lamp.Taken = false; if (lamp.Where != LampAt.Lost) lamp.Take(); }
 
-    /// <summary>At night, on the stretch between the mill and Momiji, once the pond is quiet. Never while somebody walks behind you.</summary>
-    public override bool Ready(ProjectGame w) => Air.Dark(w) && w.Walker.Quiet > 2400 && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("walker") != "" && w.Fact("mill.night") != "" && w.Hunter.Lamp.Where != LampAt.Lost && Walker.On(w.Hunter.Feet) is { Off: < 4, S: > 72 and < 150 };
+    /// <summary>On every road at night, once the pond is quiet and somebody has spoken of a light. Never while somebody walks behind you, and on the mill road not before that one has passed.</summary>
+    public override bool Ready(ProjectGame w)
+    {
+        if (!Air.Dark(w) || w.Fact("lantern.word") == "" || w.Fact("lantern.tonight") != "" || !Quiet(w) || w.Fact("mill.night") == "" || w.Hunter.Lamp.Where == LampAt.Lost || w.Rival != null || w.Walker.Here || w.Walker.Quiet < 600 || w.Hunter.Deck != null) return false;
+        var p = w.Hunter.Feet; if (Walker.On(p) is { Off: < 4 } mill) return mill.S > 62 && mill.S < Walker.On(Isle.Of("mill").At).S - 20 && (w.Fact("walker") != "" || !Walker.Stretch(mill.S)); return Next(w) != null;
+    }
+    private static bool Quiet(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled";
+    /// <summary>The road under your feet, and how far along it the light goes: the way you are going, to the edge of the next place, but never further than a small lantern burns.</summary>
+    private static (IReadOnlyList<Vector3> Bed, float From, float To)? Next(ProjectGame w)
+    {
+        var h = w.Hunter; if (Isle.RoadOff(h.Feet.X, h.Feet.Z) > 4 || Isle.Places.Any(q => q.Kind != "view" && Far(q.At, h.Feet) < q.Radius + 14)) return null;
+        var bed = Isle.Beds.MinBy(b => Walker.On(b, h.Feet).Off)!; float s = Walker.On(bed, h.Feet).S, way = Dot(Flat(Walker.At(bed, s + 2) - Walker.At(bed, s - 2)), h.Ahead) >= 0 ? 1 : -1, end = s;
+        while (Math.Abs(end - s) < 170) { var next = Walker.At(bed, end + way * 6); if (Far(next, Walker.At(bed, end)) < 1 || Isle.Places.Any(q => q.Kind != "view" && Far(q.At, next) < q.Radius + 6)) break; end += way * 6; }
+        return Math.Abs(end - s) < 46 ? null : (bed, s, end);
+    }
+    /// <summary>By day in Momiji somebody speaks of it to everybody who comes by after the pond, and the tea seller speaks of it although nobody has asked. When it gets light, last night's light may come again.</summary>
+    internal static void Word(ProjectGame w)
+    {
+        if (!Air.Dark(w) && w.Fact("lantern.tonight") != "") w.Facts.Remove("lantern.tonight"); if (w.Tick % 20 != 0 || w.Fact("lantern.word") != "" || !Quiet(w) || w.Fact("mill.night") == "" || Air.Dark(w) || w.Running != null || w.VoiceTicks > 0 || w.LineTicks > 0) return;
+        foreach (var one in w.Souls) if (one.Here && one.Id is "shichi" or "otama" or "gonta" or "sada" or "jinbei" && one.Here && Far(one.Feet, w.Hunter.Feet) < 6.5f)
+            { w.Facts["lantern.word"] = one.Id; w.Speak(one.Id == "shichi" ? "“There was no light,” says the tea seller, although nobody has asked. “Not on any road. Not last night.”" : "“It went along the road again last night, that light,” says " + one.Name + ". “At the height of a hand. There is no hand.”", 330); return; }
+    }
+    /// <summary>On a road that does not lead home it stands for a while, and then there is no oil left. Whoever goes another way loses sight of it.</summary>
+    public override void Tick(ProjectGame w)
+    {
+        var n = Of(w); if (w.Fact("hunt.lantern") != "road" || n.Spirit is not { Hostile: false } s) return; float far = Far(s.Feet, w.Hunter.Feet);
+        if (n.Bed != null && s.Mood == SpiritMood.Wait && s.Ticks > 840 && far < 30) { w.Facts["lantern.led"] = "1"; w.Facts["lantern.tonight"] = "1"; w.Cue("breath", s.Head, .7f); w.Tell("It stands there as if there were a door. Then it is out. It has lit you on your way, and gone home without you.", 360); w.Rest("road"); return; }
+        if (far > 75 || !Air.Dark(w)) { w.Facts["lantern.tonight"] = "1"; w.Rest("road"); }
+    }
 
     private static IEnumerable<Func<bool>> Road(ProjectGame w)
     {
-        if (!Air.Dark(w)) w.Hour = 20.4f; var n = Of(w); var h = w.Hunter; var s = n.Spirit = new Spirit(w, 31 + w.Falls * 7); w.Foes.Add(s); float at = Walker.On(h.Feet).S, turn = Walker.On(Door).S; var start = Far(h.Feet, Door) < 22 ? Walker.At(turn + 34 * (at > turn ? 1 : -1)) : Walker.At(at + 15 * Math.Sign(turn - at)); s.Place(start, start - h.Feet, SpiritMood.Lead);
+        if (!Air.Dark(w)) w.Hour = 20.4f; var n = Of(w); var h = w.Hunter; var s = n.Spirit = new Spirit(w, 31 + w.Falls * 7); w.Foes.Add(s); n.Bed = null; float at = Walker.On(h.Feet).S, turn = Walker.On(Door).S; if (Walker.On(h.Feet).Off > 6 && Next(w) is { } road) (n.Bed, n.End, at, turn) = (road.Bed, road.To, road.From, road.To); var start = n.Bed != null ? Walker.At(n.Bed, at + 32 * Math.Sign(turn - at)) : Far(h.Feet, Door) < 22 ? Walker.At(turn + 34 * (at > turn ? 1 : -1)) : Walker.At(at + 15 * Math.Sign(turn - at)); s.Place(start, start - h.Feet, SpiritMood.Lead);
         yield return () => s.Hostile || Far(h.Feet, s.Feet) < 13; if (!s.Hostile) w.Tell("A light on the road, at the height of a hand.", 170);
         yield return () => s.Hostile || s.Followed > 5; if (!s.Hostile) w.Tell("It bobs like a lantern in somebody's hand. There is nobody.", 190);
         yield return () => s.Hostile;
@@ -138,7 +169,7 @@ internal sealed class Teahouse : Hunt
         if (!s.Hostile && s.Mood != SpiritMood.Plead)
         {
             if (n.Plan == 0 && lamp.Lit && lamp.Yours && n.Wait == 0) return Tap(); if (s.Mood == SpiritMood.Lead) return far > 3 ? Walk(s.Feet, far > 9) : Look(s.Head, default);
-            if (w.Fact("lantern.name") != Boards[n.Pick].Id) return Use_("lantern.name." + Boards[n.Pick].Id, Board(n.Pick)); if (n.Plan == 0 && n.Pick == 1) return Use_("lantern.home", s.Heart);
+            if (n.Bed != null) return n.Plan == 0 ? far > 3 ? Walk(s.Feet, false) : Look(s.Head, default) : n.Pick == 1 ? Look(s.Head, default) : far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default); if (w.Fact("lantern.name") != Boards[n.Pick].Id) return Use_("lantern.name." + Boards[n.Pick].Id, Board(n.Pick)); if (n.Plan == 0 && n.Pick == 1) return Use_("lantern.home", s.Heart);
             return far > 1.5f ? Walk(s.Feet, false) : Look(s.Heart, n.Wait == 0 ? Press(Fire) : default);
         }
         if (s.Mood == SpiritMood.Plead) { var wish = Right_(w) ? n.Wish : Verdict.Killed; if (s.Ticks < 150) return Look(s.Heart, default, .06); if (far > (wish == Verdict.Killed ? 1.2f : 2)) return Walk(s.Feet, false) with { Held = None }; return Look(s.Heart, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire)); }
