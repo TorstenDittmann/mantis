@@ -182,8 +182,8 @@ internal sealed class Trotter : Wary.Band
     }
     public override Vector3 Middle => _p.Feet;
     private void To(Does now) => (Now, _since) = (now, 0);
-    public override void Tick(ProjectGame w, Wary all)
-    {
+    private bool _night; public override void Tick(ProjectGame w, Wary all)
+    { _night = Wary.Dark(w.Hour);
         _since++; _p.Ticks++; _look = null; var h = w.Hunter; var worst = all.Hidden(_p.Feet, .85f); float s = Onward.On(_bed, _p.Feet).S; bool afraid = worst.Much > (_done && worst.Yours && h.Noise < .05f ? 3.4f : 1.25f) || Far(h.Feet, _p.Feet) < 16 && (h.Act == Blade.Act.Cut || h.Bow.Flown.Count > 0);
         if (afraid && Now != Does.Leaves) { _what = worst.At; Leaves(w); }
         switch (Now)
@@ -199,7 +199,7 @@ internal sealed class Trotter : Wary.Band
         _body.Tick(_p.Feet / Size, _p.Yaw, _p.Act, _p.Ticks, _look / Size, Paws.Dark(w.Hour), _p.Slope);
     }
     private void Leaves(ProjectGame w) { var away = Unit(Flat(_p.Feet - _what)); var side = Right(Unit(Flat(Onward.Point(_bed, Onward.On(_bed, _p.Feet).S + 1) - Onward.Point(_bed, Onward.On(_bed, _p.Feet).S - 1)))); if (Dot(side, away) < 0) side = Scale(side, -1); _off = Ground.On(_p.Feet + Scale(Unit(away + Scale(side, 1.3f)), 90)); To(Does.Leaves); w.Cue("leaves", _p.Feet, .5f); }
-    public override void Draw(Canvas canvas) { if (canvas.Sees(_p.Feet, 1.2f, 100)) (_sight ??= new(_body, FoxCoat.Red, Size)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); }
+    public override void Draw(Canvas canvas) { if (canvas.Sees(_p.Feet, 1.2f, 100)) { (_sight ??= new(_body, FoxCoat.Red, Size)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); if (_night) _sight.Shine(canvas); } }
 }
 
 /// <summary>
@@ -212,8 +212,8 @@ internal sealed class Pair : Wary.Band
     public Pair(Wary.Ground_ home) : base(home) { _p = [new(home.Spot, home.Side), new(Ground.On(home.Spot - Scale(home.Side, 1.5f) + Scale(Right(home.Side), .5f)), home.Side)]; _sight = [new(home.Seed % 7), new(home.Seed % 7 + 3)]; TanukiSight.Ready(); }
     public override Vector3 Middle => _p[0].Feet;
     private void To(Does now) => (Now, _since) = (now, 0);
-    public override void Tick(ProjectGame w, Wary all)
-    {
+    private bool _night; public override void Tick(ProjectGame w, Wary all)
+    { _night = Wary.Dark(w.Hour);
         _since++; var h = w.Hunter; var worst = all.Hidden(_p[0].Feet, .8f); _look[0] = _look[1] = null; foreach (var p in _p) p.Ticks++; float on = Far(h.Feet, Home.Road);
         switch (Now)
         {
@@ -233,5 +233,5 @@ internal sealed class Pair : Wary.Band
     /// <summary>For stages: the first of them has just been seen on the road.</summary>
     public void Dies() { _p[0].Feet = Home.Road; _p[1].Feet = Ground.On(Home.Road - Scale(Home.Side, 1.6f)); _what = Home.Road - Scale(Right(Home.Side), 3); To(Does.Dead); }
     private void Off(ProjectGame w, float pace = 5.2f) { _pace = pace; var from = _what == default ? Home.Road : _what; _off = Ground.On(_p[0].Feet + Scale(Unit(Unit(Flat(_p[0].Feet - from)) + Scale(Home.Side, 1.1f)), 90)); To(Does.Flees); if (pace > 3) w.Cue("leaves", _p[0].Feet, .6f); }
-    public override void Draw(Canvas canvas) { for (int i = 0; i < 2; i++) if (canvas.Sees(_p[i].Feet, 1.2f, 100)) _sight[i].Draw(canvas.Scene, canvas.Eye, canvas.Blend); }
+    public override void Draw(Canvas canvas) { for (int i = 0; i < 2; i++) if (canvas.Sees(_p[i].Feet, 1.2f, 100)) { _sight[i].Draw(canvas.Scene, canvas.Eye, canvas.Blend); if (_night && _fallen < .1f) _sight[i].Shine(canvas); } }
 }

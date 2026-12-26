@@ -165,7 +165,7 @@ internal sealed class Snare
         var n = Of(w); var l = Astray.Snare; if (canvas.Sees(l.Way[2], 1, 45)) Torn.Draw(canvas, Matrix4x4.CreateTranslation(Ground.On(l.Way[2] + Scale(Right(Astray.On(l, 2)), 1.3f))));
         if (!canvas.Sees(Peg + new Vector3(0, .8f, 0), 2.2f, 90)) { if (n._begun && n.Now == Does.Goes) Fox(); return; }
         if (w.Fact("snare") == "") Set_.Draw(canvas, Matrix4x4.CreateTranslation(Peg)); if (!n._begun || n.Now == Does.Gone) return; Fox();
-        void Fox() { if (canvas.Sees(n.Feet, 1.2f, 80)) (n._sight ??= new(n._body, FoxCoat.Red)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); }
+        void Fox() { if (canvas.Sees(n.Feet, 1.2f, 80)) (n._sight ??= new(n._body, FoxCoat.Red)).Draw(canvas.Scene, canvas.Eye, canvas.Blend); if (Wary.Dark(w.Hour)) n._sight?.Shine(canvas); }
         if (n.Now is Does.Lies or Does.Pulls or Does.Held && Vector3.Distance(canvas.Eye, Peg) < 25)
         {
             // From the peg over the ground to its leg, and three times round it.
