@@ -25,7 +25,7 @@ internal static class Kitchen
     {
         var (_, at) = Momiji.Tea; return new()
         {
-            House = Made, At = at.On(0, 0, -Set), Turn = at.Turn, Aloft = true, Near = 8, Room = new(X, 0, Z), Walls = Boxes, Hearth = Fire + new Vector3(0, -.10f, 0),
+            House = Made, At = at.On(0, 0, -Set), Turn = at.Turn, Aloft = true, Near = 8, Room = new(X, 0, Z), Daylit = .35f, Walls = Boxes, Hearth = Fire + new Vector3(0, -.10f, 0),
             Lamps = [(Fire + new Vector3(.02f, .16f, 0), new Vector3(1, .48f, .18f) * .46f, 8, true)]
         };
     }

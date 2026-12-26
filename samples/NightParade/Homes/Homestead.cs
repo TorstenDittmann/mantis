@@ -15,6 +15,8 @@ internal sealed class Homestead
     public Func<IEnumerable<(Vector3 At, Vector3 Size, float Pitch, Vector3 Color)>>? Walls;
     /// <summary>Half of the box in which light is followed, and the lamps of the house.</summary>
     public Vector3 Room;
+    /// <summary>How much of the day comes back from boards and walls, so that by day no wood in the room is black, and how high the floor lies.</summary>
+    public float Daylit, Rise;
     public (Vector3 At, Vector3 Light, float Range, bool Shadows)[] Lamps = [];
 
     /// <summary>For a room that lies above the ground: At is the middle of its floor.</summary>
@@ -31,7 +33,7 @@ internal sealed class Homestead
     /// <summary>The miller's house stands between the road and the pond. The pond is behind it.</summary>
     public static readonly Homestead Mill = new()
     {
-        House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
+        House = Farmhouse.Made, At = new(-251, 0, -409), Turn = -2.162f, Walls = Farmhouse.Walls, Room = new(6, 0, 3.3f), Daylit = .35f, Rise = .5f, Hearth = Farmhouse.Fire + new Vector3(0, -.10f, 0),
         Lamps = [(Farmhouse.Fire + new Vector3(.02f, .13f, .02f), new Vector3(1, .50f, .20f) * .72f, 9, true), (new(2.30f, .5f + .36f, -.62f), new Vector3(1, .60f, .27f) * .16f, 7, false)]
     };
     internal static Homestead[] All => _all ??= [Mill, Loft.Home, Kitchen.Home, .. Three.All.Select(d => d.Home), .. Pass.Rooms.All, Coast.Isa.Home, Mountain.Hermit.Home, Yokai.SilkHouse.Home, Yokai.PaperHouse.Home, Pass.Castle.Room, Pass.Roots.Room]; private static Homestead[]? _all;
@@ -86,6 +88,7 @@ internal sealed class Homestead
                 var (s, c) = MathF.SinCos(home.Turn); var to = canvas.Eye - home.On(0, 0, 0); float deep = MathF.Min(home.Room.X + .3f - MathF.Abs(to.X * c - to.Z * s), home.Room.Z + .3f - MathF.Abs(to.X * s + to.Z * c)), day = Smooth(5.2f, 7.5f, game.Hour) * (1 - Smooth(17.2f, 19.4f, game.Hour));
                 if (to.Y is > 0 and < 5) {
                     // By night they get used to the fire instead: whoever steps in from the dark sees the room, and not a white hearth.
+                    if (home.Daylit > 0 && day > 0 && deep > 0) canvas.Lights.Add(LocalLight.Point(home.On(0, 1.55f + home.Rise, -home.Room.Z * .25f), new Vector3(1, .80f, .56f) * (home.Daylit * Glow(canvas) * day * Smooth(0, .5f, deep)), 8, false) with { Falloff = 1.1f });
                     float into = Smooth(-1.2f, 1.6f, deep), open = (canvas.Scene.HdrExposure ?? 0) + 2.8f * day * into; canvas.Scene.HdrExposure = float.Lerp(open, MathF.Min(open, 4.3f), into);
                 }
                 if (deep > 0) Shades.Indoors = true;

@@ -29,7 +29,7 @@ internal static class Hermit
     public static readonly Homestead Home = new()
     {
         House = new("hermit", (m, fine, inside) => { Hounds.Few.Steps(m, fine, inside); Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); }, 8) { Plain = 22, Within = Shades.Rooms },
-        At = new(-827.4f, 0, 299.2f), Turn = 1.36f, Walls = Boxes, Room = new(X, 0, Z), Near = 22
+        At = new(-827.4f, 0, 299.2f), Turn = 1.36f, Walls = Boxes, Room = new(X, 0, Z), Daylit = .35f, Rise = F, Near = 22
     };
     internal static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
     /// <summary>Where the dog has always lain.</summary>
