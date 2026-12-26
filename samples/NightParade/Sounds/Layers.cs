@@ -122,6 +122,12 @@ internal static class Layers
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
+        // What lies under the bell of the drowned temple. Its breath in is the only warning that it gives, so everything else steps back for it.
+        On("lid-draw", new Layer("lid_draw", 1, 9, 90) { Priority = 6, Clear = true, Hush = .5f, Vary = .02f }); On("lid-lunge", new Layer("lid_lunge", .7f, 5, 70) { Priority = 4 });
+        On("lid-snap", new Layer("lid_snap", 1, 7, 110) { Priority = 5 }); On("lid-snap-bell", new Layer("lid_snap_bell", 1, 8, 130) { Priority = 5 }); On("lid-swallows", new Layer("lid_swallows", .9f, 7, 90) { Priority = 5, Clear = true });
+        On("lid-tail-up", new Layer("lid_tail_up", .9f, 6, 80) { Priority = 4 }); On("lid-tail", new Layer("lid_tail", 1, 10, 150) { Priority = 5 }); On("lid-rolls", new Layer("lid_rolls", .8f, 6, 80) { Priority = 4 });
+        On("lid-shakes", new Layer("lid_shakes", .8f, 6, 90) { Priority = 4, Vary = .04f }); On("lid-rings", new Layer("lid_rings", .8f, 5, 110) { Priority = 4 }); On("lid-bell-falls", new Layer("lid_bell_falls", 1, 9, 150) { Priority = 5 });
+        On("lid-breath", new Layer("lid_breath", .7f, 6, 70) { Priority = 3 });
         On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
@@ -178,7 +184,7 @@ internal static class Layers
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
-        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
+        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("monkey", new Layer("ape_grunt", .34f, 2, 34) { Pitch = 2.3f, Vary = .10f, Throat = true }); On("monkey-cry", new Layer("ape_whimper", .7f, 5, 80) { Pitch = 2.1f, Vary = .12f, Throat = true, Priority = 3 }, new Layer("ape_grunt", .5f, 4, 60) { Pitch = 2.6f, After = .22f, Vary = .12f }); On("comb", new Layer("straw", .30f, 1, 8) { Pitch = 1.8f, Vary = .10f }); On("shake", new Layer("ring_flap", .34f, 1.6f, 22) { Pitch = 1.7f, Vary = .08f }, new Layer("cloth", .9f, 1.6f, 18) { Pitch = 1.35f, After = .08f }, new Layer("ring_flap", .30f, 1.6f, 22) { Pitch = 1.9f, After = .42f, Vary = .08f }, new Layer("cloth", .8f, 1.6f, 18) { Pitch = 1.5f, After = .55f }, new Layer("ring_flap", .22f, 1.6f, 22) { Pitch = 1.6f, After = .86f, Vary = .08f }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
         On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });

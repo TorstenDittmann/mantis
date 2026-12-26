@@ -44,9 +44,11 @@ internal sealed class Teahouse : Hunt
     /// <summary>On every road at night, once the pond is quiet and somebody has spoken of a light. Never while somebody walks behind you, and on the mill road not before that one has passed.</summary>
     public override bool Ready(ProjectGame w)
     {
-        if (!Air.Dark(w) || w.Fact("lantern.word") == "" || w.Fact("lantern.tonight") != "" || !Quiet(w) || w.Fact("mill.night") == "" || w.Hunter.Lamp.Where == LampAt.Lost || w.Rival != null || w.Walker.Here || w.Walker.Quiet < 600 || w.Hunter.Deck != null) return false;
+        if (!Air.Dark(w) || w.Fact("lantern.word") == "" || w.Fact("lantern.tonight") != "" && !Follows(w) || !Quiet(w) || w.Fact("mill.night") == "" || w.Hunter.Lamp.Where == LampAt.Lost || w.Rival != null || w.Walker.Here || w.Walker.Quiet < 600 || w.Hunter.Deck != null) return false;
         var p = w.Hunter.Feet; if (Walker.On(p) is { Off: < 4 } mill) return mill.S > 62 && mill.S < Walker.On(Isle.Of("mill").At).S - 20 && (w.Fact("walker") != "" || !Walker.Stretch(mill.S)); return Next(w) != null;
     }
+    /// <summary>It has gone home, and whoever goes after it in the same night finds it once more on the mill road.</summary>
+    private static bool Follows(ProjectGame w) => w.Fact("lantern.tonight") == "1" && w.Fact("lantern.led") != "" && Walker.On(w.Hunter.Feet).Off < 4;
     private static bool Quiet(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled";
     /// <summary>The road under your feet, and how far along it the light goes: the way you are going, to the edge of the next place, but never further than a small lantern burns.</summary>
     private static (IReadOnlyList<Vector3> Bed, float From, float To)? Next(ProjectGame w)
@@ -63,6 +65,16 @@ internal sealed class Teahouse : Hunt
         foreach (var one in w.Souls) if (one.Here && one.Id is "shichi" or "otama" or "jinbei" && Far(one.Feet, w.Hunter.Feet) < 6.5f)
             { w.Facts["lantern.word"] = one.Id; w.Speak(Again(one.Id), 330); return; }
     }
+    /// <summary>Whoever has been led and does not know where it goes home to hears it once in Momiji, from somebody who has lain awake over it.</summary>
+    internal static void Lives(ProjectGame w)
+    {
+        if (w.Tick % 20 != 7 || w.Fact("lantern.led") == "" || w.Fact("lantern.home") != "" || w.Fact("hunt.lantern") is "killed" or "bound" or "settled" || Air.Dark(w) || w.Running != null || w.VoiceTicks > 0 || w.LineTicks > 0 || Tale.Quiet.Here(w)) return;
+        foreach (var one in w.Souls) if (one.Here && one.Id is "otama" or "jinbei" or "kichi" && Far(one.Feet, w.Hunter.Feet) < 6.5f)
+            {
+                w.Facts["lantern.home"] = one.Id; w.Speak(one.Id switch { "otama" => "“It has led you too,” says Otama. “I do not sleep since then. Up at the burnt teahouse one post still stands. There is a nail in it, for a lantern.”", "kichi" => "“I know where it lives,” says Kichi. “On the mill road, where the teahouse was. There is a nail in the post. I am not allowed to go there.”", _ => "“It has led you too,” says Jinbei. “I carried tea up there. The house is burnt, but the post still stands, and her nail is in it.”" }, 380);
+                Tale.Heard.Mind(w, "teahouse", "The light goes home to the burnt teahouse on the mill road.\nA post still stands there, with a nail for a lantern."); return;
+            }
+    }
     /// <summary>Whole sentences, one for each of them, because a recorded voice is found by the whole text.</summary>
     private static string Again(string who) => who switch
     {
@@ -74,8 +86,8 @@ internal sealed class Teahouse : Hunt
     public override void Tick(ProjectGame w)
     {
         var n = Of(w); if (w.Fact("hunt.lantern") != "road" || n.Spirit is not { Hostile: false } s) return; float far = Far(s.Feet, w.Hunter.Feet);
-        if (n.Bed != null && s.Mood == SpiritMood.Wait && s.Ticks > 840 && far < 30) { w.Facts["lantern.led"] = "1"; w.Facts["lantern.tonight"] = "1"; w.Cue("breath", s.Head, .7f); w.Tell("It stands there as if there were a door. Then it is out. It has lit you on your way, and gone home without you.", 360); w.Rest("road"); return; }
-        if (far > 75 || !Air.Dark(w)) { w.Facts["lantern.tonight"] = "1"; w.Rest("road"); }
+        if (n.Bed != null && s.Mood == SpiritMood.Wait && s.Ticks > 840 && far < 30) { w.Facts["lantern.led"] = "1"; w.Facts["lantern.tonight"] = "1"; w.Cue("breath", s.Head, .7f); w.Tell("It stands there as if there were a door. Then it is out. It has lit you on your way, and gone home without you. Its smoke goes toward the mill road.", 360); w.Rest("road"); return; }
+        if (far > 75 || !Air.Dark(w)) { w.Facts["lantern.tonight"] = n.Bed == null ? "2" : "1"; w.Rest("road"); }
     }
 
     private static IEnumerable<Func<bool>> Road(ProjectGame w)

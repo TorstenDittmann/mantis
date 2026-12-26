@@ -28,6 +28,8 @@
 #:include Dog.cs
 #:include Tanuki.cs
 #:include Child.cs
+#:include Lid.cs
+#:include Monkeys.cs
 #:include Meadow.cs
 #:include Coast.cs
 #:include Bow.cs
@@ -42,7 +44,7 @@ string here = Path.GetDirectoryName(Here())!, folder = Path.Combine(here, "made"
 Tapes.Folder = args[0];
 // forge.cs FOLDER voices TAKES: only what people say, from the takes that were chosen in voices/.
 if (args.Length > 2 && args[1] == "voices") { Directory.CreateDirectory(Path.Combine(here, "said")); var said = new Book(Path.Combine(here, "said"), []); Said.Make(said, args[2], Path.Combine(here, "voices", "script.json")); said.Run(); args = [args[0], "voices"]; }
-var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Mill.Make(book); Coast.Make(book); Yuki.Make(book); Silk.Make(book); Temple.Make(book); Nozuchi.Make(book); Roads.Make(book); Hollow.Make(book); Armour.Make(book); Thaw.Make(book); Boats.Make(book); Nurse.Make(book); Dog.Make(book); Tanuki.Make(book); Child.Make(book); Meadow.Make(book); Bow.Make(book); Bells.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+var book = new Book(folder, args[1..]); Wild.Make(book); Timber.Make(book); Steel.Make(book); Valley.Make(book); Island.Make(book); Folks.Make(book); Seasons.Make(book); Mill.Make(book); Coast.Make(book); Yuki.Make(book); Silk.Make(book); Temple.Make(book); Nozuchi.Make(book); Roads.Make(book); Hollow.Make(book); Armour.Make(book); Thaw.Make(book); Boats.Make(book); Nurse.Make(book); Dog.Make(book); Tanuki.Make(book); Child.Make(book); Lid.Make(book); Monkeys.Make(book); Meadow.Make(book); Bow.Make(book); Bells.Make(book); Music.Make(book); book.Run(); var plain = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 if (args.Length == 1) foreach (string old in Directory.GetFiles(folder, "*.ogg")) if (!book.Lines.ContainsKey(Path.GetFileNameWithoutExtension(old))) File.Delete(old);
 var sounds = new JsonObject(); foreach (string file in new[] { "ogg", "made", "said" }.Where(f => Directory.Exists(Path.Combine(here, f))).SelectMany(f => Directory.GetFiles(Path.Combine(here, f), "*.ogg")).OrderBy(Path.GetFileName, StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = $"sound/{Path.GetFileName(Path.GetDirectoryName(file))}/{Path.GetFileName(file)}";
 File.WriteAllText(Path.Combine(here, "..", "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(plain) + "\n");

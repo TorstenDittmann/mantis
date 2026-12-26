@@ -52,7 +52,7 @@ internal sealed class TheLid : Hunt
 
     private static IEnumerable<Func<bool>> Wakes(ProjectGame w)
     {
-        var it = Comes(w); Stands(w); it.Below(Sunken.On(-1, 0, 0) - Sunken.On(0, 0, 0)); it.Go(Deep.Rises); w.Cue("temple-breath", Hanzaki.Hole, 1.2f);
+        var it = Comes(w); Stands(w); it.Below(Sunken.On(-1, 0, 0) - Sunken.On(0, 0, 0)); it.Go(Deep.Rises); w.Cue("lid-breath", Hanzaki.Hole, 1.2f);
         yield return () => it.Mood != Deep.Rises; if (it.Age < 900) w.Speak("The bell gets up. Under it there are hands.", 300); yield return () => it.Age > 700; w.Tell("It turns to each step that you take.", 300); yield return () => it.Age > 1500 || it.Health < 90;
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
@@ -110,7 +110,7 @@ internal sealed class TheLid : Hunt
         n.Fades(); if (!n.Sits && it.Mood is not Deep.Turns) n.Called = n.Drains ? MathF.Max(0, n.Called - .02f) : MathF.Max(0, n.Called - 1 / (60f * 38)); float to = n.Drains ? Sunken.Low : it.Mood == Deep.Rises && it.Ticks < 60 ? Sunken.Low + .2f : it.Mood is Deep.Falls ? Sunken.Low : Mix(Low, High, n.Called); float quick = n.Drains ? 1.0f / 60 : it.Mood == Deep.Bursts ? 1.5f / 60 : it.Mood == Deep.Rises ? .45f / 60 : .22f / 60; if (n.Creeps) to = Sunken.Floor - .12f; n.Level += Math.Clamp(to - n.Level, -quick, n.Creeps ? .8f / 60 : quick);
         // ---- The voices. Two for every stroke, first the ones on the other side.
         int many = n.Level > Sunken.Floor + .14f ? (int)(n.Called * 12.5f) : 0; for (int i = Sunken.Voices - 1; i > 0; i--) { bool on = !n.Gone[i] && many-- > 0; if (it.Mood == Deep.Home) on = true; n.Full[i] += Math.Clamp((on ? 1 : 0) - n.Full[i], n.Gone[i] ? -1 / 40f : -1 / 90f, 1 / 70f); }
-        if (n.Flies >= 0) { n.Flies++; if (n.Flies == 46) { w.Cue("sea-bell", Sunken.On(-2.4f, 2.5f, 0), 1.4f); w.Quake(Hanzaki.Hole, .5f); n.Choir.Splash(Sunken.On(-2.4f, 0, 0), 1.2f, .4f); } if (n.Flies > 60) n.Flies = -1; }
+        if (n.Flies >= 0) { n.Flies++; if (n.Flies == 46) { w.Cue("lid-bell-falls", Sunken.On(-2.4f, 1, 0), 1.2f); w.Quake(Hanzaki.Hole, .5f); n.Choir.Splash(Sunken.On(-2.4f, 0, 0), 1.2f, .4f); } if (n.Flies > 60) n.Flies = -1; }
         n.Choir.Steers(w, n.Level, n.Full, it.Wears_ || n.Flies >= 0); n.Drift.Step(Sunken.Middle.Y + MathF.Max(n.Level, Sunken.Floor), at => n.Choir.Splash(at, .10f, .02f));
         if (it.Mood == Deep.Falls && it.Ticks > 330) { Keep(w, it); w.Finish(n.Close); return; } if (it.Mood == Deep.Home && it.Ticks > 110) End(w, Verdict.Settled);
     }
