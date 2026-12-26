@@ -39,7 +39,7 @@ internal sealed class Land
     public void Pour(Canvas canvas, ProjectGame w) 
     {
         _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea), rings => Hounds.Shoal.Stir(w, rings));
-        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Hounds.Whale.Over(w, canvas);
+        Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Yokai.WetPool.Pour(canvas, w); Hounds.Whale.Over(w, canvas);
     }
 
     /// <summary>The far land lies a little lower, so that it never comes through the close one.</summary>
@@ -47,7 +47,7 @@ internal sealed class Land
     {
         float h = Woods.Heights.At(x, z);
         foreach (var (a, b) in (ReadOnlySpan<(float, float)>)[(-8, 0), (8, 0), (0, -8), (0, 8)]) h = MathF.Min(h, Woods.Heights.At(x + a, z + b));
-        return h - 1;
+        return h - (Exact.Far(new(x, 0, z), Exact.Flat(Pass.Roots.Middle)) < 14 ? 3 : 1); // The grave in the hall of roots is deeper than that.
     }
 
     private static readonly Vector3[] Grass = [new(.23f, .15f, .08f), new(.07f, .15f, .05f), new(.17f, .2f, .1f), new(.27f, .29f, .325f), new(.058f, .062f, .046f)], Leaves = [new(.42f, .09f, .02f), new(.05f, .13f, .035f), new(.55f, .34f, .38f), new(.42f, .46f, .5f), new(.09f, .1f, .1f)];

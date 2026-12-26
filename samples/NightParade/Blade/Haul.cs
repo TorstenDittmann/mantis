@@ -20,11 +20,14 @@ internal static class Haul
     private static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
 
     /// <summary>True when both hands are busy, and then they are drawn.</summary>
+    private static bool _cradled;
     public static bool Draw(Canvas canvas, ProjectGame w, Limbs limbs, Vector3 eye, in Matrix4x4 eyes)
     {
         var h = w.Hunter; float free = float.Lerp(h.HaulsBefore, h.Hauls, canvas.Blend); if (free <= 0) return false; free = Easing.Smooth(free);
         var n = Skiff.Of(w); if (!Matrix4x4.Invert(eyes, out var back)) return false; var low = new Vector3(0, -.42f * (1 - free), .06f * (1 - free));
-        if (h.Scoops) Scoops(canvas, w, n, limbs, eyes, back, low); else Pulls(canvas, w, n, limbs, eyes, back, low);
+        if (h.Cradles) _cradled = true; else if (n.Pulling > 0 || n.Bailing > 0) _cradled = false;
+        if (_cradled) { if (!Yokai.WetWomanPicture.Cradle(canvas, w, limbs, eyes, low)) { limbs.Right = (new Vector3(.21f, -.36f, -.30f) + low, Limbs.Facing(new(-.6f, -.1f, -.8f), new(.3f, .9f, .1f)), Curls.Of("loose"), 1); limbs.Hand = limbs.Right; } }
+        else if (h.Scoops) Scoops(canvas, w, n, limbs, eyes, back, low); else Pulls(canvas, w, n, limbs, eyes, back, low);
         limbs.Bare = true; limbs.Twist = 0; limbs.Shoulders = h.Scoops ? new(0, -.27f, .08f) : new(0, -.36f, -.06f); limbs.Wide = h.Scoops ? 0 : .20f; limbs.Wring = 0; limbs.Off = 0; limbs.Over = limbs.Falls = 0; limbs.Inside = limbs.Sticks = false; limbs.Draw(canvas.Scene, Strokes.Low, eyes); (limbs.Right, limbs.Hand, limbs.Bare, limbs.Wide) = (null, null, false, 0); return true;
     }
 

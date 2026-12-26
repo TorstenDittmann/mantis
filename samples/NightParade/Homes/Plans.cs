@@ -32,7 +32,7 @@ internal static class Plans
         ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
         ["fireflies"] = Blade.Truce.Solids,
-        ["terraces"] = Island.Terraces.Solids,
+        ["terraces"] = p => { Island.Terraces.Solids(p); Yokai.WetWoman.Solids(p); },
         ["bamboo"] = Island.Hushed.Solids,
         ["graves"] = Island.Graves.Solids,
     };
