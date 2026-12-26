@@ -12,7 +12,7 @@ using MantisProject.Island;
 
 double least = args.Length > 0 ? double.Parse(args[0], CultureInfo.InvariantCulture) : 25, pace = double.Parse(Environment.GetEnvironmentVariable("PACE") ?? "1.5", CultureInfo.InvariantCulture); string hour = args.Length > 1 ? args[1] : "10";
 var beds = Isle.Beds.Select(b => b.ToArray()).ToArray(); int from = args.Length > 2 ? int.Parse(args[2]) : 0, to = args.Length > 3 ? int.Parse(args[3]) : beds.Length - 1;
-{ var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } }
+{ var first = new ProjectGame(); first.Reset(); foreach (float _ in first.Loading()) { } } Held("after loading");
 using var kinds = new Kinds(); Weight.Took = []; Backstage.Took = []; var all = new List<double>(); var pieces = new Dictionary<string, (double Ms, int Times, string Where)>(); int stops = 0; double lost = 0; long bytes = 0, steps = 0, stepped = 0; double worstStep = 0, thought = 0; var let = new Dictionary<string, long>();
 for (int r = from; r <= to; r++)
 {
@@ -39,6 +39,8 @@ for (int r = from; r <= to; r++)
 Console.WriteLine($"the collector came {GC.CollectionCount(0)} times, {GC.CollectionCount(1)} for the middle, {GC.CollectionCount(2)} for everything, {GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms in all, {GC.GetTotalMemory(false) >> 20} MB alive");
 all.Sort(); Console.WriteLine($"{all.Count} pictures, middle {all[all.Count / 2]:F1} ms, one in a hundred over {all[all.Count * 99 / 100]:F1} ms, {bytes / 1024 / Math.Max(1, all.Count)} KB let go in each; {stops} stops of {least} ms or more, {lost / 1000:F1} s in all");
 Console.WriteLine("made beside the game: " + string.Join(", ", Backstage.Took!.OrderByDescending(q => q.Value).Take(25).Select(q => $"{q.Key} {q.Value / 1000:F1} s")));
+Held("at the end");
+static void Held(string when) { long whole = GC.GetTotalMemory(false), taken = Environment.WorkingSet; GC.Collect(2, GCCollectionMode.Aggressive, true, true); Console.WriteLine($"{when}: {GC.GetTotalMemory(false) >> 20} MB are needed, {whole >> 20} MB were kept, the program took {taken >> 20} MB"); }
 if (thought == 0) Console.WriteLine("NOTHING WAS PLAYED");
 foreach (var (piece, p) in pieces.OrderByDescending(q => q.Value.Ms)) Console.WriteLine($"  {piece}: {p.Times} times, {p.Ms:F0} ms, first near {p.Where}");
 Console.WriteLine("let go in each picture: " + string.Join(", ", let.OrderByDescending(q => q.Value).Take(12).Select(q => $"{q.Key} {q.Value / 1024 / all.Count} KB")));

@@ -21,6 +21,11 @@ public sealed partial class ProjectGame
             SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.24f)
         };
         private readonly Canvas _canvas = new(Scene);
+        private static readonly Mantis.Rendering.ScreenEffect? Look = Looks_(Environment.GetEnvironmentVariable("NIGHT_LOOK"));
+        private static Mantis.Rendering.ScreenEffect? Looks_(string? name) { if (name is null or "0") return null; var e = Assets.Load(typeof(ProjectGame).Assembly).Screen("look").CreateEffect(); return name switch {
+            "1" => e.With("how", new Vector4(3.2f, .9f, 0, 0)).With("tone", new Vector4(0, 1.15f, 1, 1)).With("shade", new Vector4(.03f, .035f, .10f, 0)).With("light", new Vector4(1.07f, 1.01f, .90f, 0)).With("open", new Vector4(.74f, .25f, 0, 0)),
+            "2" => e.With("how", new Vector4(3, 1, .9f, .14f)).With("tone", new Vector4(5, .92f, 1, 1)).With("shade", new Vector4(.03f, .05f, .13f, 0)).With("light", new Vector4(1.05f, 1, .90f, 0)).With("open", new Vector4(.70f, .1f, 0, 0)),
+            _ => e.With("how", new Vector4(0, 0, .55f, 0)).With("tone", new Vector4(0, 1.28f, 1, 1)).With("shade", new Vector4(.035f, .02f, .11f, 0)).With("light", new Vector4(1.05f, 1.02f, .94f, 0)).With("open", new Vector4(.66f, .35f, 0, 0)) }; }
         private readonly bool _sculpting = Great.ApeLook.Warm();
         private readonly Air _air = new();
         private readonly Land _land = new();
@@ -69,7 +74,7 @@ public sealed partial class ProjectGame
             if (Show.Thing is { } thing)
             {
                 _canvas.Box(new(8, .1f, 8), new(0, -.05f, 0), Canvas.Dim); thing(_canvas); _canvas.End();
-                return Scene;
+                if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
             }
             _land.Draw(_canvas, game); Weight.Of("land", Scene);
             Homestead.Draw(_canvas, game); Weight.Of("homes", Scene);
@@ -96,7 +101,7 @@ public sealed partial class ProjectGame
             _air.Cover(_canvas, game); Weight.Of("cover", Scene); Great.Fireside.Prints(_canvas, game); Snowed.Draw(_canvas, game); PrintsPicture.Draw(_canvas, game); Yielding.Of(game).Draw(_canvas);
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); Weight.Of("arms", Scene); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Weight.Of("words", Scene);
             Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene);
-            return Scene;
+            if (Look != null) Scene.Lens = (Scene.Lens ?? new Mantis.Rendering.Lens()) with { Screen = Look, Time = time }; return Scene;
         }
 
         /// <summary>Your lantern hangs at your hip when it is dark, and a blow that is turned away throws a light.</summary>

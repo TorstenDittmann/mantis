@@ -38,8 +38,26 @@ foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remov
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models and surface functions by the Mantis authors, MIT. Recordings are CC0 and fonts are OFL, see ASSETS.md";
+Calm(whole["surfaces"]!.AsObject());
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
+
+// The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
+void Calm(JsonObject surfaces)
+{
+    string before = Path.Combine(here, "look", "calm.glsl"), after = Path.Combine(here, "look", "after.glsl"); if (!File.Exists(before)) return; string first = File.ReadAllText(before), last = File.ReadAllText(after);
+    foreach (var (name, entry) in surfaces.ToArray())
+    {
+        var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
+        string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
+        if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + last;
+        // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
+        if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
+        Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);
+        if (one != null) one["source"] = to.Replace('\\', '/'); else surfaces[name] = to.Replace('\\', '/');
+    }
+}
 
 void Make(string made, string tool)
 {
