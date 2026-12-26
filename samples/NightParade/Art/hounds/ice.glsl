@@ -1,5 +1,6 @@
 // The ice of a small lake: black where the wind has swept it, with a few broad white cracks, and snow lying in tongues.
 //   color R how far it is to the shore. UV: metres from the middle.
+//+ ../island/white.glsl
 //= HAND vec4(1.6, 4., .45, .06) HOLD .12
 //   instance: x y where it opens, z how far it has come from 0 to 1, w 1 when it is open
 vec2 cell(vec2 p) { return vec2(hash21(p + 1.7), hash21(p + 9.2)); }
@@ -15,7 +16,9 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.uv;
     // Old cracks, broad in one place and lost in the next.
     float torn = noise2(p * .5 + 20.), old = seam((p + .7 * vec2(noise2(p * 1.1), noise2(p * 1.1 + 9.))) * .23), w = max(fwidth(old) * .7, .0016), line = smoothstep(w * 2.2 + .016 * torn * torn, 0., old) * smoothstep(.12, .45, torn);
-    float edge = smoothstep(.35, .02, i.color.r), milk = noise2(p * .7 + 11.); vec3 deep = mix(vec3(.010, .020, .026), vec3(.05, .085, .10), .35 * milk + .5 * edge);
+    float edge = smoothstep(.35, .02, i.color.r), milk = noise2(p * .7 + 11.); 
+    // Three tones of slate in broad patches: night blue where it is clear, and lighter where it has frozen twice.
+    float tone = .62 * noise2(p * .115 + 31.) + .28 * noise2(p * vec2(.31, .47) + 5.) + .10 * milk + .22 * edge; vec3 deep = mix(mix(vec3(.013, .024, .040), vec3(.040, .068, .098), smoothstep(.44, .47, tone)), vec3(.095, .140, .175), smoothstep(.58, .61, tone)) * (.85 + .3 * milk);
     float white = clamp(line * .8, 0., 1.); vec3 c = mix(deep, vec3(.52, .62, .68), white); float rough = mix(.07 + .10 * milk, .35, white);
     vec3 n = vec3(0., 1., 0.);
     // Where the wind has left it. It lies in long tongues, and all along the shore.
@@ -35,5 +38,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec2 wave = vec2(noise2(q * 5. + i.time * .8) - .5, noise2(q * 5. - i.time * .7 + 8.) - .5); vec3 water = mix(vec3(.003, .006, .008), vec3(.20, .28, .32), floe);
         c = mix(c, water, in_); rough = mix(rough, mix(.03, .25, floe), in_); n = normalize(mix(n, vec3(wave.x * .35 * (1. - floe), 1., wave.y * .35 * (1. - floe)), in_)); snow *= 1. - max(in_, smoothstep(.55, .10, hole)); c = mix(c, vec3(.66, .75, .80), rim * .7);
     }
-    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.alpha = 1.; s.occlusion = 1.; s.specular = 1.; s.snow = snow; s.puddles = 0.;
+    // The snow on it has the white of all other snow, and keeps the prints.
+    vec3 track = snowTrack(i.position); snow *= smoothstep(.25, .75, night.y) * (1. - smoothstep(.75, 1., track.z)); c = mix(c, whiteOf(i.position) * (1. - .2 * track.z), snow); rough = mix(rough, .7, snow); n = normalize(n + snow * .10 * vec3(track.x, 0., track.y));
+    s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.alpha = 1.; s.occlusion = 1.; s.specular = 1.; s.snow = 0.; s.puddles = 0.;
 }

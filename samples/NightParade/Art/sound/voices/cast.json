@@ -437,6 +437,11 @@
   "mei": {
    "how": "A girl of five, small bright serious voice, pretends to be somebody important, sure of everything, a slight Japanese accent, like a child actor in a serious film",
    "says": "I am cooking. It is only sand, but you have to eat it. Everybody has eaten it. The dog has eaten two."
+  },
+  "well": {
+   "how": "Somebody around thirty, androgynous, breathy half whisper, neither clearly man nor woman, tense and careful, like an actor in a serious film",
+   "says": "Hello? Is somebody there? I am only passing. I do not want to wake anybody.",
+   "note": "The recorded voice of the hunter itself. Said.cs puts it into the well."
   }
  }
 }

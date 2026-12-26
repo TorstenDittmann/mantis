@@ -1,4 +1,5 @@
 //+ lib.glsl
+//+ white.glsl
 //+ snow.glsl
 // The floor of the forest, painted: a few colours in areas with an edge, a step or two wide. The brush of Art/look/after.glsl makes the strokes, and what stands or lies on the floor has a shape of its own.
 // The weights hold the shares of litter, moss, path and shingle.

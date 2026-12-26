@@ -74,10 +74,10 @@ internal sealed class Backchat
     private void Called(ProjectGame w, string says, string call, string back)
     {
         _said = ""; var deep = World(0, -3, 0); if (says == "stone") { Do(Does.Hears); w.Cue("stone", World(0, 0, 0), .4f); _then = g => { Stirs = 1; g.Cue("splash", deep, .3f); g.Once("One counts to four before one hears it.", 200); Do(Does.Quiet); }; return; }
-        _calls++; w.Facts["well.calls"] = _calls.ToString(); _third = says; if (_calls == 2) w.Facts["well.second"] = says; Do(Does.Hears); w.Cue("breath", w.Hunter.Eyes, .5f);
+        _calls++; w.Facts["well.calls"] = _calls.ToString(); _third = says; if (_calls == 2) w.Facts["well.second"] = says; Do(Does.Hears); w.Cue("breath", w.Hunter.Eyes, .5f); w.Speak(call, 112);
         _then = g =>
         {
-            _text = back; g.Speak(back, 220 + back.Length * 3); g.Cue("half-heard", deep, .8f); Stirs = .7f; if (_calls == 1) { Tale.Heard.Tell(g, "wreck", "“… Yachi Maru.”\nA well, after your own voice"); g.Cue("whine", g.Dog.Feet, .5f); }
+            _text = back; g.Speak(back, 220 + back.Length * 3); g.Cue("half-heard", deep, .2f); Stirs = .7f; if (_calls == 1) { Tale.Heard.Tell(g, "wreck", "“… Yachi Maru.”\nA well, after your own voice"); g.Cue("whine", g.Dog.Feet, .5f); }
             if (_calls < 3) { Do(Does.Quiet); return; }
             // What it is left with: an invitation, a refusal that is a plea, or somebody else's courage.
             if (says == "not") { Ends(g, "still"); g.Cue("splash", deep, .35f); } else Do(Does.Climbs);
