@@ -27,7 +27,7 @@ public static unsafe partial class Api
             N.Wgpu.DevicePoll(owner.Handle, 1, &oldest);
         }
         var descriptor = N.CommandEncoderDescriptor.Init;
-        var commands = new CommandBuffer { Device = owner, Encoder = W.DeviceCreateCommandEncoder(owner.Handle, &descriptor) };
+        var commands = new CommandBuffer(owner) { Encoder = W.DeviceCreateCommandEncoder(owner.Handle, &descriptor) };
         if (commands.Encoder == 0) return 0;
         commands.Timing = owner.Timing?.Take();
         return Handle(commands);
@@ -105,6 +105,8 @@ public static unsafe partial class Api
         commands.Staging.Clear();
         commands.Groups.Clear();
         commands.GroupCache.Clear();
+        commands.VertexUniforms.Return(ref device.SpareVertex);
+        commands.FragmentUniforms.Return(ref device.SpareFragment);
         return ok;
     }
 
@@ -400,7 +402,8 @@ public static unsafe partial class Api
         {
             ref var slot = ref slots[pending[i]];
             var destination = commands.Uniforms!.Data.AsSpan((int)places[i], sizes[i]);
-            var source = slot.Data.AsSpan(0, Math.Min(slot.Data?.Length ?? 0, sizes[i]));
+            // A slot that hasn't been pushed in this encoder must read as zero even on reuse.
+            var source = slot.Data.AsSpan(0, slot.Length);
             source.CopyTo(destination);
             destination[source.Length..].Clear();
             (slot.Placed, slot.PlacedSize, slot.Offset) = (commands.Uniforms, sizes[i], places[i]);

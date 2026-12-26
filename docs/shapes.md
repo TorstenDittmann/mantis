@@ -71,6 +71,18 @@ scene.Batches.AddRange(trees);
 
 For an imported static mesh, call `Geometry.FlatShaded(mesh)` once to replace smooth normals. If the source includes collapsed faces, use `Geometry.RemoveDegenerateTriangles(mesh)` first. For a [glTF scene](gltf.md) with PBR materials, keep the linear vertex colors. A Three.js hex tint such as `0x808080` is sRGB, about `0.216` per linear RGB channel. The basic shader and [simple GLB loader](assets.md) use display colors instead.
 
+When lighting a flattened, vertex-colored GLB with PBR, decode its display colors once as you build the mesh.
+
+```csharp
+var matte = new PbrMaterial(Vector4.One, 0, .95f);
+var clean = Geometry.RemoveDegenerateTriangles(assets.Mesh("pine"));
+var pine = Geometry.FlatShaded(clean).WithLinearVertexColors(matte);
+```
+
+Skip the conversion for a glTF scene that is already linear. Keep the smooth normals on a rounded asset by calling the color helper directly on the mesh.
+
+For a lit diorama with MSAA, try `scene.AmbientOcclusion = new(.52f, 1.5f) { HalfResolution = true };`. This keeps the outline samples and traces ambient occlusion at one quarter as many pixels. Inspect the contact shadows at feet, thin rails and grass. The [Windows measurements](progress/2026-12-26-geo-01-windows.md) compare this option with full resolution.
+
 ### Benchmark on a desktop GPU
 
 From the checkout root with the .NET 11 SDK and a graphics driver installed, run

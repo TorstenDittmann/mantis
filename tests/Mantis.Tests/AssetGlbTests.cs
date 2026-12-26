@@ -42,6 +42,29 @@ public class AssetGlbTests
     }
 
     [Fact]
+    public void LinearVertexColorsRecoverTheFlattenedTintForPbr()
+    {
+        var imported = Geometry.FlatShaded(Load(Document));
+        var original = imported.Vertices[0];
+        var matte = new PbrMaterial(Vector4.One, 0, .95f);
+        var linear = imported.WithLinearVertexColors(matte);
+        Assert.NotSame(imported.Vertices, linear.Vertices);
+        Assert.Same(imported.Indices, linear.Indices);
+        Assert.Equal("stool", linear.Source!.Asset);
+        Assert.Equal(matte, linear.Material);
+        Assert.Null(imported.Material);
+        Assert.Equal(original, imported.Vertices[0]);
+        foreach (var (before, after) in imported.Vertices.Zip(linear.Vertices))
+        {
+            Assert.Equal(before with { Color = after.Color }, after);
+            Assert.Equal(.5f, after.Color.X, 6);
+            Assert.Equal(64 / 255f, after.Color.Y, 6);
+            Assert.Equal(0, after.Color.Z);
+            Assert.Equal(.5f, after.Color.W);
+        }
+    }
+
+    [Fact]
     public void MissingNormalsUseTheTransformedFaces()
     {
         var mesh = Load(Document.Replace("\"NORMAL\":2,", ""));

@@ -16,6 +16,8 @@ public static unsafe partial class Api
         public uint UniformAlignment = 256;
         // The submit thread returns chunks to it, so lock it.
         public readonly Stack<UniformChunkBuffer> UniformPool = [];
+        // A single spare pair of CPU staging areas. The submit thread can return them.
+        public UniformStage? SpareVertex, SpareFragment;
         public Submitter? Submitter;
         public uint StagingChunk = SmallStagingChunk;
         // Upload chunks that are mapped and ready, and those that could not be mapped again. Lock the pool to use either.
@@ -220,15 +222,24 @@ public static unsafe partial class Api
     {
         public readonly UniformSlot[] Slots = new UniformSlot[4];
         public int Version;
+
+        public void Return(ref UniformStage? spare)
+        {
+            // Keep capacity only. Bindings, versions and lengths belong to the old encoder.
+            foreach (ref var slot in Slots.AsSpan()) slot = new() { Data = slot.Data };
+            Version = 0;
+            Interlocked.CompareExchange(ref spare, this, null);
+        }
     }
 
-    private sealed class CommandBuffer
+    private sealed class CommandBuffer(Device device)
     {
         public bool WindowFrame;
-        public Device Device = null!;
+        public readonly Device Device = device;
         public nint Encoder;
         public readonly List<StagingChunkBuffer> Staging = [];
-        public readonly UniformStage VertexUniforms = new(), FragmentUniforms = new();
+        public readonly UniformStage VertexUniforms = Interlocked.Exchange(ref device.SpareVertex, null) ?? new();
+        public readonly UniformStage FragmentUniforms = Interlocked.Exchange(ref device.SpareFragment, null) ?? new();
         public UniformChunkBuffer? Uniforms;
         public int UniformUsed;
         public readonly List<nint> Groups = [];

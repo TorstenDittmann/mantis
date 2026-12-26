@@ -27,10 +27,25 @@ public sealed class InstanceBatcher
         ArgumentNullException.ThrowIfNull(mesh);
         if (passes is not (RenderPass.Both or RenderPass.Color or RenderPass.Shadow))
             throw new ArgumentOutOfRangeException(nameof(passes), "Expected opaque color, shadow or both.");
+        // Runs of one prop or alternating parts of a prop (trunk and crown) are common.
+        // Look in the current frame only. Clear must still reset the order of first use.
+        int count = _active.Count;
+        Group group;
+        if (count > 0 && _active[count - 1].Mesh == mesh && _active[count - 1].Passes == passes)
+            group = _active[count - 1];
+        else if (count > 1 && _active[count - 2].Mesh == mesh && _active[count - 2].Passes == passes)
+            group = _active[count - 2];
+        else
+            group = FindGroup(mesh, passes);
+        group.Items.Add(new(model, color));
+    }
+
+    private Group FindGroup(Mesh mesh, RenderPass passes)
+    {
         if (!_groups.TryGetValue((mesh, passes), out var group))
             _groups.Add((mesh, passes), group = new(mesh, passes));
         if (group.Items.Count == 0) _active.Add(group);
-        group.Items.Add(new(model, color));
+        return group;
     }
 
     /// <summary>Take an immutable snapshot once for static scenery. Keep it or pass it to <see cref="StaticGeometry"/>.</summary>

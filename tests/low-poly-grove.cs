@@ -51,10 +51,7 @@ public sealed class ProjectGame : Game
             if (!assets.Metadata.Any(item => item.Kind == "mesh" && item.Id == "pine")) return null;
             var imported = assets.Mesh("pine");
             var shaped = faceted ? Geometry.FlatShaded(Geometry.RemoveDegenerateTriangles(imported)) : imported;
-            // Assets.Mesh converts glTF vertex RGB to display values. PBR expects these back in linear light.
-            static float Decode(float x) => x <= .04045f ? x / 12.92f : Pow((x + .055f) / 1.055f, 2.4f);
-            var linear = shaped.Vertices.Select(v => v with { Color = new(Decode(v.Color.X), Decode(v.Color.Y), Decode(v.Color.Z), v.Color.W) }).ToArray();
-            return new Mesh(linear, shaped.Indices) { Material = matte };
+            return shaped.WithLinearVertexColors(matte);
         }
 
         var pine = LoadPine();

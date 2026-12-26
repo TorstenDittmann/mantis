@@ -96,6 +96,33 @@ public class LowPolyTests
     }
 
     [Fact]
+    public void RepeatedAndAlternatingPropsKeepPassMasksAndResetFirstUse()
+    {
+        var items = new InstanceBatcher();
+        var a = Geometry.Cube;
+        var b = Solid.Icosphere(1).Mesh;
+        void Add(Mesh mesh, int i, RenderPass pass = RenderPass.Both) =>
+            items.Add(mesh, Matrix4x4.Identity, new Vector4(i), pass);
+        Add(a, 1);
+        Add(b, 2);
+        Add(a, 3);
+        Add(b, 4, RenderPass.Color);
+        Add(b, 5);
+        Add(b, 6, RenderPass.Color);
+        Add(a, 7);
+        var first = items.Build();
+        Assert.Equal([1, 3, 7], first[0].Instances.Select(x => (int)x.Color.X));
+        Assert.Equal([2, 5], first[1].Instances.Select(x => (int)x.Color.X));
+        Assert.Equal([4, 6], first[2].Instances.Select(x => (int)x.Color.X));
+        Assert.Equal(RenderPass.Color, first[2].Passes);
+        items.Clear();
+        Add(b, 8, RenderPass.Color);
+        Add(b, 9);
+        Add(a, 10);
+        Assert.Equal([8, 9, 10], items.Build().Select(g => (int)Assert.Single(g.Instances).Color.X));
+    }
+
+    [Fact]
     public void LiveBatchesReuseStorageAndUpdateBoundsOnlyWhenChanged()
     {
         var scene = new Scene();

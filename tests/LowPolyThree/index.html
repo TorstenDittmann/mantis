@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Low-poly comparison · Three.js</title>
+<style>body { margin: 0; } canvas { display: block; }</style>
+<canvas></canvas>
+<script type="module">
+    try {
+        const { benchmark } = await import('./bench.js');
+        window.result = await benchmark(new URLSearchParams(location.search));
+    } catch (error) {
+        window.result = { error: String(error), stack: error.stack };
+    }
+    console.log(window.result);
+</script>
