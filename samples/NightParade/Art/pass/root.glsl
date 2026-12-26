@@ -6,7 +6,12 @@
 // The earth between them, laid on from the side that it shows most, and grass on it where it lies outside.
 vec3 earth(vec3 p, vec3 n, float wide, float clot, float wild, float grown, out float high) {
     vec3 w = abs(n); vec4 c = texture(loamcolor, w.y > max(w.x, w.z) * .8 ? p.xz / 2.4 : vec2(w.x > w.z ? p.z : p.x, -p.y) / 2.4); high = c.a;
-    vec3 color = c.rgb * mix(vec3(.66, .47, .37), vec3(.74, .72, .70), wild) * mix(.72, 1.24, wide), green = mix(vec3(.150, .172, .078), vec3(.310, .335, .170), .4 * clot + .6 * wide); green = mix(green, vec3(.300, .262, .140), .7 * smoothstep(.55, .85, noise2(p.xz * .21 + 9.)));
+    float lum = dot(c.rgb, vec3(.35, .45, .2)), bed = p.y * 1.5 + .7 * noise2(p.xz * .33) + .5 * wide, layer = fract(bed), which = fract(floor(bed) * .618);
+    // Inside it is plum and blue, against the red of the roots. In the weather it lies in beds: rose, ochre and mauve.
+    vec3 inside = lum * .86 * mix(mix(vec3(.62, .42, .80), vec3(.46, .50, .86), smoothstep(.35, .7, clot)), vec3(.80, .56, .62), .75 * smoothstep(.5, .9, n.y)), beds = lum * mix(mix(vec3(1.70, .78, .52), vec3(1.62, 1.02, .46), smoothstep(.30, .40, which)), vec3(1.30, .82, .74), smoothstep(.62, .72, which)) * mix(.80, 1.1, smoothstep(0., .25, layer));
+    // The way down lies open to the sky as far as the first arch.
+    vec2 at = p.xz - vec2(-1202.9, 726.1); float sky = max(wild, smoothstep(1.5, -2., dot(at, vec2(.83, .56))) * smoothstep(718.5, 720.5, p.z));
+    vec3 color = mix(inside, beds, sky) * mix(.72, 1.24, wide), green = mix(vec3(.150, .172, .078), vec3(.310, .335, .170), .4 * clot + .6 * wide); green = mix(green, vec3(.300, .262, .140), .7 * smoothstep(.55, .85, noise2(p.xz * .21 + 9.)));
     return mix(color, green, wild * smoothstep(.40, .62, grown * smoothstep(.35, .85, n.y) + .80 * (wide - .5) + .20 * (clot - .5)));
 }
 void surface(inout Surface s, SurfaceInput i) {
