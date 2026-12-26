@@ -12,8 +12,8 @@ namespace MantisProject;
 internal static class PrintsPicture
 {
     private const float Square = 8, Seen = 30; private const int AtOnce = 10;
-    private sealed class Sheet { public readonly List<(Print Print, Vertex[] Points)> Prints = []; public Batch? Done; public bool Stale; public float Made; }
-    private static readonly Dictionary<(int, int), Sheet> Sheets = []; private static readonly HashSet<Print> Known = []; private static Prints? _of; private static int _changes = -1;
+    private sealed class Sheet { public readonly List<(Print Print, Vertex[] Points)> Prints = []; public Batch? Done; public Mesh? Mesh; public int Room; public bool Stale; public float Made; }
+    private static readonly Dictionary<(int, int), Sheet> Sheets = []; private static readonly HashSet<Print> Known = [], Stays = []; private static readonly List<(int, int)> Empty = []; private static readonly Stack<Sheet> Spare = []; private static Prints? _of; private static int _changes = -1;
 
     private static float Half(Mark what) => what switch { Mark.Paw => .055f, Mark.Hoof => .085f, Mark.Bare => .19f, Mark.Geta => .17f, Mark.Sandal => .20f, Mark.Scuff => .32f, _ => .27f };
     private static (int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / Square), (int)MathF.Floor(p.Z / Square));
@@ -25,10 +25,10 @@ internal static class PrintsPicture
         if (_changes != prints.Changes)
         {
             // Those that are gone, and then the new ones, the youngest first: they are right before the eyes.
-            var all = prints.All; if (Known.Count > 0) { var stays = new HashSet<Print>(all); foreach (var (key, sheet) in Sheets.ToArray()) { if (sheet.Prints.RemoveAll(p => !stays.Contains(p.Print)) > 0) sheet.Stale = true; if (sheet.Prints.Count == 0) Sheets.Remove(key); } Known.RemoveWhere(p => !stays.Contains(p)); }
+            var all = prints.All; if (Known.Count > 0) { Stays.Clear(); foreach (var p in all) Stays.Add(p); foreach (var (key, sheet) in Sheets) { if (sheet.Prints.RemoveAll(static p => !Stays.Contains(p.Print)) > 0) sheet.Stale = true; if (sheet.Prints.Count == 0) Empty.Add(key); } foreach (var key in Empty) if (Sheets.Remove(key, out var sheet)) Spare.Push(sheet); Empty.Clear(); Known.RemoveWhere(static p => !Stays.Contains(p)); }
             int left = Show.Stage != null ? 400 : AtOnce; for (int i = all.Count - 1; i >= 0 && left > 0; i--)
             {
-                var p = all[i]; if (Known.Contains(p) || Vector3.Distance(p.At, canvas.Eye) > Seen + Square) continue; Known.Add(p); left--; var key = Key(p.At); if (!Sheets.TryGetValue(key, out var sheet)) Sheets[key] = sheet = new(); sheet.Prints.Add((p, Cloth(p))); sheet.Stale = true;
+                var p = all[i]; if (Known.Contains(p) || Vector3.Distance(p.At, canvas.Eye) > Seen + Square) continue; Known.Add(p); left--; var key = Key(p.At); if (!Sheets.TryGetValue(key, out var sheet)) Sheets[key] = sheet = Spare.TryPop(out var old) ? old : new(); sheet.Prints.Add((p, Cloth(p))); sheet.Stale = true;
             }
             if (left > 0) _changes = prints.Changes;
         }
@@ -56,16 +56,23 @@ internal static class PrintsPicture
     private static float Size(Print p) => p.Size * ((p.Mark is Mark.Paw or Mark.Hoof ? 1.15f : 1) + .16f * MathF.Max(0, p.Deep - .4f));
     private static int Count(Print p) => Math.Clamp((int)(Half(p.Mark) * Size(p) * 2 / .10f), 1, 5);
 
+    // Every print has the same room in the mesh, five by five fields, so that a new one or a paler one is written into the points that are there. A small print has fewer fields, and the rest have no size.
+    private const int Side = 6, Points = Side * Side, More = 24;
     private static void Make(Sheet sheet, float now)
     {
-        var points = new List<Vertex>(); var faces = new List<uint>();
+        if (sheet.Mesh == null || sheet.Prints.Count > sheet.Room)
+        {
+            sheet.Room = (sheet.Prints.Count + More - 1) / More * More; var faces = new uint[sheet.Room * (Side - 1) * (Side - 1) * 6]; int f = 0;
+            for (int r = 0; r < sheet.Room; r++) for (int k = 0; k < Side - 1; k++) for (int i = 0; i < Side - 1; i++) { uint a = (uint)(r * Points + k * Side + i), b = a + Side; foreach (uint corner in (ReadOnlySpan<uint>)[a, a + 1, b + 1, a, b + 1, b]) faces[f++] = corner; }
+            sheet.Mesh = new(new Vertex[sheet.Room * Points], faces) { Shading = Marks.Look }; sheet.Done = new(sheet.Mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent };
+        }
+        var points = sheet.Mesh.Vertices; int at = 0;
         foreach (var (p, cloth) in sheet.Prints)
         {
-            uint first = (uint)points.Count; int n = Count(p); float stays = Math.Clamp(p.Stays, 0, 1), clear = Math.Clamp((stays - Prints.Reads * .5f) / .22f, 0, 1) + MathF.Max(0, stays - .4f) * 1.6f, dry = p.Floods ? -1 : 1 - Math.Clamp(.48f + .55f * stays, 0, 1);
-            foreach (var v in cloth) points.Add(v with { Color = v.Color with { Z = clear, W = dry } });
-            for (int k = 0; k < n; k++) for (int i = 0; i < n; i++) { uint a = first + (uint)(k * (n + 1) + i), b = a + (uint)n + 1; faces.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
+            int n = Count(p); float stays = Math.Clamp(p.Stays, 0, 1), clear = Math.Clamp((stays - Prints.Reads * .5f) / .22f, 0, 1) + MathF.Max(0, stays - .4f) * 1.6f, dry = p.Floods ? -1 : 1 - Math.Clamp(.48f + .55f * stays, 0, 1);
+            for (int k = 0; k < Side; k++) for (int i = 0; i < Side; i++) { ref readonly var v = ref cloth[Math.Min(k, n) * (n + 1) + Math.Min(i, n)]; points[at++] = v with { Color = v.Color with { Z = clear, W = dry } }; }
         }
-        sheet.Done = new(new Mesh([.. points], [.. faces]) { Shading = Marks.Look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Transparent }; (sheet.Stale, sheet.Made) = (false, now);
+        var rest = sheet.Prints[0].Points[0]; while (at < points.Length) points[at++] = rest; sheet.Mesh.MarkVerticesChanged(); (sheet.Stale, sheet.Made) = (false, now);
     }
 
     /// <summary>For the studio: four who went the same way. A man, one who carries more and more, a dog and a deer.</summary>
