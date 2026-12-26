@@ -2,10 +2,12 @@
 //   instance: x how wide it is in metres, y how strong it still is, z whose it is (0 yours, 1 its own), w how much brighter it flares when it arrives
 void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.uv; float outer = i.instance.x * 1.04, wide = (outer - .25) / 1.04, r = length(p) * outer, a = atan(p.y, p.x);
-    // One crest, and two thinner ones that follow it. Water is never quite round.
-    float bend = .05 * sin(a * 3. + wide) + .03 * sin(a * 7. - wide * 2.), d = r - wide + bend * smoothstep(.3, 2., wide), w = .035 + .0055 * wide;
-    float crest = exp(-d * d / (w * w)), second = .5 * exp(-pow(d + .22, 2.) / (w * w * .8)), third = .25 * exp(-pow(d + .42, 2.) / (w * w * .7)), broken = .55 + .45 * noise2(vec2(a * 9., wide * 1.5)) + .25 * noise2(vec2(a * 31., wide));
-    float h = (crest + second * smoothstep(.3, .6, wide) + third * smoothstep(.6, .9, wide)) * broken * i.instance.y; if (h < .012) discard;
-    vec2 out_ = normalize(p + 1e-5); float slope = -2. * d / w * crest * .30; s.normal = normalize(vec3(0., 1., 0.) + vec3(out_.x, 0., out_.y) * slope);
-    vec3 yours = vec3(.42, .95, .82), own = vec3(.95, .62, .34); vec3 c = mix(yours, own, i.instance.z); s.baseColor = c * .25; s.metallic = 0.; s.roughness = .12; s.specular = .5; s.emissive = c * h * (.006 + .034 * i.instance.w); s.alpha = clamp(h * (.42 + .5 * i.instance.w), 0., .9); s.occlusion = 1.; s.snow = 0.; s.translucency = vec3(0.);
+    // A swell that lifts: its back is dark, its brow holds a thin and broken shine. Two lower ones follow it. Water is never quite round.
+    float bend = .06 * sin(a * 3. + wide) + .035 * sin(a * 7. - wide * 2.), d = r - wide + bend * smoothstep(.3, 2., wide), w = .10 + .006 * wide, left = i.instance.y;
+    float two = smoothstep(.4, .9, wide), three = smoothstep(.9, 1.5, wide), lift = 0., back = 0.;
+    for (int k = 0; k < 3; k++) { float at = d + float(k) * .40, much = k == 0 ? 1. : k == 1 ? .5 * two : .25 * three; lift += much * exp(-pow((at - .05) / (w * .32), 2.)); back += much * exp(-pow((at + w * .75) / (w * .85), 2.)); }
+    float broken = smoothstep(.22, .78, .65 * noise2(vec2(a * (3. + wide * 1.6), wide * 1.1)) + .35 * noise2(vec2(a * (9. + wide * 5.), wide * 2.3))); lift *= .15 + .85 * broken; float shine = lift * left, dark = back * left * .55; if (shine + dark < .012) discard;
+    vec2 out_ = normalize(p + 1e-5); s.normal = normalize(vec3(0., 1., 0.) + vec3(out_.x, 0., out_.y) * (.35 * lift - .25 * back));
+    vec3 yours = vec3(.42, .95, .82), own = vec3(.95, .62, .34); vec3 c = mix(yours, own, i.instance.z); float share = shine / (shine + dark + 1e-4), flare = i.instance.w, mine = 1. - .55 * i.instance.z;
+    s.baseColor = mix(vec3(.004, .012, .012), c * .22, share); s.metallic = 0.; s.roughness = .10; s.specular = .5; s.emissive = c * shine * (.0024 + .012 * flare) * mine; s.alpha = clamp(shine * (.30 + .4 * flare) * mine + dark * .42, 0., .8); s.occlusion = 1.; s.snow = 0.; s.translucency = vec3(0.);
 }

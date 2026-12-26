@@ -28,7 +28,7 @@ internal sealed class HanzakiMotion
     /// <param name="ground">How high the ground is under a foot.</param>
     public void Tick(ReadOnlySpan<Vector3> line, ReadOnlySpan<Vector3> ups, Func<Vector3, float> ground, bool cut)
     {
-        Now.CopyTo(Was, 0); _age++; float breath = .018f * Sin(_age * .035f);
+        Now.CopyTo(Was, 0); _age++; float breath = .034f * Sin(_age * .035f);
         for (int i = 0; i < B.Pieces; i++)
         {
             var way = line[Math.Max(0, i - 1)] - line[Math.Min(B.Pieces - 1, i + 1)]; if (way.LengthSquared() < 1e-6f) way = -Vector3.UnitZ; way = Vector3.Normalize(way); float z = B.First + i * B.Each, rears = Rears * Lifts(i), wide = 1 + breath * Exp(i); var up = ups.Length > 0 ? ups[i] : Vector3.UnitY; var turn = Facing(way + new Vector3(0, .55f * Rears * (i < 5 ? 1 - i / 5f : 0), 0), up); if (Rolls != 0) turn = turn * Around(Vector3.UnitZ, Rolls * Math.Clamp(1.3f - MathF.Abs(i - 5) * .16f, 0, 1)); Now[i] = new($"z{i}", -1, line[i] + up * B.High(z) + new Vector3(0, .95f * rears + .25f * MathF.Abs(Rolls) * Rises(i), 0), turn, new(wide, wide, 1));
@@ -36,7 +36,7 @@ internal sealed class HanzakiMotion
         static float Exp(int i) => 1 / (1 + (i - 4) * (i - 4) / 7f);
         if (Carries > 0) for (int i = 0; i < 3; i++) Now[i] = Now[i] with { Translation = Now[i].Translation + new Vector3(0, Carries * (i == 0 ? .62f : i == 1 ? .36f : .12f), 0), Rotation = Quaternion.Normalize(Now[i].Rotation * Around(Vector3.UnitX, .38f * Carries * (1 - i * .3f))) }; var neck = Now[0]; var head = Around(Vector3.UnitY, -Side) * Around(Vector3.UnitX, Up + .34f * Open) * Around(Vector3.UnitZ, .12f * Side); var skull = neck.Rotation * Around(Vector3.UnitX, -.38f * Carries) * head; var at = neck.Translation + new Vector3(0, .24f * Carries, 0) + new Vector3(0, .34f * Open * (1 - Rears), 0) + Vector3.Transform(B.Nape - B.Bind[0].At, neck.Rotation); var press = new Vector3(1 - .17f * Carries, 1, 1); Now[B.Skull] = new("z13", -1, at, skull, press);
         Now[B.Jaw] = new("z14", -1, at + Vector3.Transform(B.Hinge - B.Nape, skull), skull * Around(Vector3.UnitX, -.80f * Open), press);
-        for (int k = 0; k < 4; k++)
+        float full = Carries * (1 + 1.6f * breath); Now[B.Collar] = new("z27", -1, at, skull, Carries < .02f ? new(.001f) : new(Carries * (1 + .3f * breath), full, .5f + .5f * full)); for (int k = 0; k < 4; k++)
         {
             var (a, b, c) = B.Limb(k); int bone = (int)MathF.Round((a.Z - B.First) / B.Each); var on = Now[bone]; Vector3 Of(Vector3 p) => on.Translation + Vector3.Transform(p - B.Bind[bone].At, on.Rotation); var hip = Of(a); var rest = Of(c); float steep = MathF.Abs(Vector3.Transform(Vector3.UnitZ, on.Rotation).Y), swim = MathF.Max(Swims, Math.Clamp(steep * 2.4f - .7f, 0, 1)); if (swim < .5f) rest.Y = ground(rest) + .07f;
             if (cut) { _foot[k] = _to[k] = rest; _step[k] = 1; } int other = 3 - k; float off = Vector3.Distance(_foot[k] with { Y = 0 }, rest with { Y = 0 });
