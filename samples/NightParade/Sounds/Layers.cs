@@ -63,6 +63,8 @@ internal static class Layers
 
         // ---- The beast: a chest as large as a barrel
         On("breath", new Layer("ape_breath", .9f, 1.3f, 26) { Throat = true, Priority = 3 });
+        // And a person, who has only the lungs of a person.
+        On("sigh", new Layer("breath_let", .85f, 1.3f, 14) { Priority = 3, Vary = .06f });
         // The dog has the same word for it, and a much smaller nose.
         On("sniff", new Layer("ape_sniff", .8f, 1.4f, 22) { Priority = 3, Least = 1 }, new Layer("sniff", .5f, 1.2f, 12) { Most = .99f });
         On("dodge", new Layer("ape_grunt", .6f, 3, 50) { Throat = true }, new Layer("leaves", .8f, 2, 30));
@@ -82,8 +84,8 @@ internal static class Layers
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
         // The mane alone: the edge hisses through and nothing stops it. And the bone right under the skin: it stops at once, dry and high, and the arms feel it.
-        On("hair", new Layer("cut_edge", .8f, 2.5f, 30) { Priority = 5, Pitch = 1.18f, Parts = .8f }, new Layer("cloth", .9f, 1.6f, 14) { Priority = 3, After = .01f, Pitch = 1.35f, Least = .1f });
-        On("stem", new Layer("cut_edge", .6f, 2.5f, 26) { Pitch = 1.3f, Priority = 4 }, new Layer("cut_bone", .5f, 2, 22) { Pitch = 1.45f, Priority = 3 }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("leaves", .6f, 2, 26) { After = .75f, Pitch = .9f });
+        On("hair", new Layer("hair_cut", 1, 2.2f, 26) { Priority = 5, Vary = .05f });
+        On("stem", new Layer("stem_cut", 1, 2.6f, 40) { Priority = 5, Vary = .04f }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("stem_falls", .8f, 2.6f, 36) { After = .45f, Vary = .05f }, new Layer("leaves", .6f, 2, 26) { After = .95f, Pitch = .9f });
         On("bone", new Layer("cut_bone", 1.15f, 3.5f, 45) { Priority = 5, Close = true, Parts = .85f }, new Layer("cut_edge", .6f, 2.5f, 30) { Priority = 4, Pitch = 1.1f }, new Layer("cut_weight", .8f, 3, 40) { Priority = 4, Dry = true, Close = true, Pitch = 1.25f, Hush = .8f }, new Layer("cut_wet", .3f, 1.6f, 18) { After = .07f, Priority = 3 });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
@@ -246,6 +248,10 @@ internal static class Layers
         On("wet-drag", new Layer("wet_drag", 1, 2.5f, 34) { Vary = .06f, Priority = 4 }); On("cloth-breathes", new Layer("cloth_breathes", .9f, 1.2f, 10) { Vary = .02f, Priority = 5, Clear = true, Hush = .6f, After = .1f });
         // Somebody walks behind one in the snow, in shoes that are lighter than one's own. One is never quite sure.
         On("step-behind", new Layer("foot_snow", .42f, 1.6f, 16) { Pitch = 1.14f, Vary = .05f, Dull = 2600 });
+        // By day. Two cranes that answer each other over the water, a sow that warns once before she comes, and a hind that tells all the others.
+        On("crane", new Layer("crane_call", .8f, 16, 340) { Vary = .02f, Dull = 5200, Priority = 3 }, new Layer("crane_call", .5f, 16, 340) { Pitch = 1.09f, Vary = .02f, Dull = 4600, After = .82f });
+        On("boar-huff", new Layer("boar_huff", 1, 5, 60) { Priority = 4, Vary = .05f, Hush = .4f }); On("boar-squeal", new Layer("boar_squeal", .7f, 5, 90) { Priority = 3, Vary = .06f }); On("boar-hoof", new Layer("boar_hoof", .85f, 3.5f, 45) { Vary = .06f });
+        On("hind-bark", new Layer("hind_bark", .8f, 14, 220) { Priority = 3, Vary = .04f, Dull = 5000 });
         On("tall-fan", new Layer("tall_fan", .8f, 3, 50) { Vary = .03f, Priority = 3 });
         // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
         On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });

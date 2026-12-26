@@ -18,6 +18,13 @@ internal readonly struct Stance(SkinnedModel model, Bone[] bones, Stance.Fists f
     public Stance Bend(string bone, float turn, float bow = 0, float roll = 0) { int b = B(bone); bones[b] = bones[b] with { Rotation = bones[b].Rotation * Angle(turn, bow, roll) }; return this; }
     /// <summary>The middle of the body, and all of it with it: how far it moves, and how it turns. Somebody who lies on the back has a bow of -PI / 2 and hips .11 above the ground, which is .72 or so below where they were.</summary>
     public Stance Hips(Vector3 by, float turn = 0, float bow = 0, float roll = 0) { int b = B("hips"); bones[b] = bones[b] with { Translation = bones[b].Translation + by, Rotation = bones[b].Rotation * Angle(turn, bow, roll) }; return this; }
+    /// <summary>Only a share of what is done, from 0 for none of it to 1.</summary>
+    public Stance Part(float much, Action<Stance> does)
+    {
+        Bone[] was = [.. bones]; float left = fists.Left, right = fists.Right; does(this); if (much >= 1) return this;
+        for (int i = 0; i < was.Length; i++) bones[i] = bones[i] with { Rotation = Quaternion.Slerp(was[i].Rotation, bones[i].Rotation, much), Translation = Vector3.Lerp(was[i].Translation, bones[i].Translation, much) };
+        (fists.Left, fists.Right) = (float.Lerp(left, fists.Left, much), float.Lerp(right, fists.Right, much)); return this;
+    }
     /// <summary>Where a bone is now.</summary>
     public Vector3 At(string bone) => Likeness.Worlds(bones)[B(bone)].Translation;
 

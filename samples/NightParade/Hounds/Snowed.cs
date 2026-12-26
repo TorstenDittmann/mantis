@@ -52,6 +52,6 @@ internal sealed class Snowed
     /// <summary>Called when the weather is in the picture.</summary>
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        if (canvas.Scene.Weather is { SnowCover: > 0 } && !(w.Running is Fireside) && Of(w)._all is { } all) all.Update(canvas.Scene, Of(w)._last = (int)Math.Min(int.MaxValue, w.Tick));
+        if (canvas.Scene.Weather is { SnowCover: > 0 } && !Great.Fireside.Snowy(w) && Of(w)._all is { } all) all.Update(canvas.Scene, Of(w)._last = (int)Math.Min(int.MaxValue, w.Tick));
     }
 }
