@@ -5,7 +5,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// Shows in the world where the goal is: a pencilled arrow over it, at the rim of the picture when it is behind the player, and a ring with the button at the thing itself.
+/// Shows in the world where the goal is: a pencilled arrow over it, at the rim of the picture when it is behind the player, and a ring round the thing itself.
 /// A new goal shows plainly for some seconds. Then the mark stays quiet, and it steps back for whoever aims, reads or cannot act.
 /// </summary>
 internal sealed class Pointer

@@ -226,7 +226,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
 
     public override IEnumerable<Vector3> Marks(World world)
     {
-        var hero = world.Hero.Eye - O; if (Stage == 0) { bool dives = Since > Sea + 90, burns = Since > Fire - 150; var lead = _riders.Where(r => !r.Dead && (dives ? r.Dived : !r.Dived && !r.Back && r.At.Z < -3)).OrderBy(r => Across(r.At, hero) + (burns ? r.Heat * 4 : 0)).FirstOrDefault(); return lead == null ? [] : [O + lead.At + new Vector3(0, 1.2f, 0)]; }
+        var hero = world.Hero.Eye - O; if (Stage == 0) { bool dives = Since > Sea + 90, burns = Since > Fire - 150; var lead = _riders.Where(r => !r.Dead && (dives ? r.Dived : !r.Dived && !r.Back && r.At.Z < -3)).OrderBy(r => Across(r.At, hero) + (burns ? r.Heat * 4 : 0)).FirstOrDefault(); return lead == null ? [] : [O + lead.At + new Vector3(0, 2.3f, 0)]; }
         if (Stage == 1) return [O + _at + new Vector3(0, _size.Y + .8f, 0)]; if (Stage == 3) return Since < Quake ? [O + Tower + new Vector3(0, 7, 0)] : []; return _open >= _jobs.Count ? [O + Tower + new Vector3(0, 9, 0)] : _jobs.Where((j, i) => !j.Ready && Waits(i)).Select(j => O + j.At + new Vector3(0, 2.5f, 0));
     }
     protected override PlayerCommand Think(World world)

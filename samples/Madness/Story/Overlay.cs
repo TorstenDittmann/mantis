@@ -44,7 +44,7 @@ internal sealed class Overlay
     {
         _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
-        if (journey.Phase == Phase.Play) { if (dark < .5f) Point(journey, pose, w, h, blend); Play(world, journey, w, h, blend); }
+        if (journey.Phase == Phase.Play) { if (dark < .5f) Point(journey, pose, w, h, blend, 1 - 2 * dark); Play(world, journey, w, h, blend); }
         _hud.AppendTo(scene);
     }
 
@@ -71,15 +71,15 @@ internal sealed class Overlay
         if (world.Role is Walk) { float aim = .30f; _hud.Panel(new(w / 2 - aim, h / 2 - aim, 2 * aim, 2 * aim), new(Bone with { W = .55f }, new(0, 0, 0, .25f), .14f, aim)); }
     }
 
-    // Where to go: a pencilled arrow with a soft light rim, or a ring with the button at the thing itself.
-    private void Point(Journey journey, in CameraPose pose, float w, float h, float blend)
+    // Where to go: a pencilled arrow with a soft light rim, or a ring round the thing itself. The button stands in the line under it.
+    private void Point(Journey journey, in CameraPose pose, float w, float h, float blend, float shows)
     {
         foreach (var mark in journey.Hints.Marks.All)
         {
-            float on = mark.Was + (mark.On - mark.Was) * blend, ring = mark.Rung + (mark.Ring - mark.Rung) * blend; if (on < .01f) continue; var (at, turn) = Pointer.On(pose, w, h, Vector3.Lerp(mark.From, mark.At, blend));
+            float on = (mark.Was + (mark.On - mark.Was) * blend) * shows, ring = mark.Rung + (mark.Ring - mark.Rung) * blend; if (on < .01f) continue; var (at, turn) = Pointer.On(pose, w, h, Vector3.Lerp(mark.From, mark.At, blend));
             float size = mark.Small ? 9 : 13; int frame = (int)MathF.Round((turn ?? PI / 2) / Tau * Turns) & (Turns - 1); if (turn == null) at.Y -= mark.Small ? 3 : 4 * (1 - ring);
             if (ring < 1) _hud.Image(new(at.X - size / 2, at.Y - size / 2, size, size), _arrows, new HudRect(frame * Cell, 0, Cell, Cell), new(1, 1, 1, on * (1 - ring)));
-            if (ring > 0) { const float round = 15; _hud.Image(new(at.X - round / 2, at.Y - round / 2, round, round), _ring, tint: new(1, 1, 1, on * ring)); var key = Set(Key("interact", journey.Notes.Pad), 5.4f, Pages.Typed, 40); Bright(key, at.X - key.Width / 2, at.Y - key.Height / 2, Bone with { W = on * ring }); }
+            if (ring > 0) { const float round = 15; _hud.Image(new(at.X - round / 2, at.Y - round / 2, round, round), _ring, tint: new(1, 1, 1, on * ring)); }
             if (mark.Far < 15 || mark.Small || ring > .5f) continue; float far = mark.Far < 40 ? mark.Far : mark.Far < 300 ? MathF.Round(mark.Far / 5) * 5 : MathF.Round(mark.Far / 50) * 50; var words = Set(far < 1000 ? $"{far:0} m" : $"{far / 1000:0.0} km", 4.6f, Pages.Hand, 60);
             var under = turn is { } way ? at - new Vector2(Cos(way) * (words.Width / 2 + 7), Sin(way) * 8) : at - new Vector2(0, 8.5f); Bright(words, under.X - words.Width / 2, under.Y - words.Height / 2, Bone with { W = on * .9f });
         }
