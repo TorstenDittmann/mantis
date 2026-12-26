@@ -62,7 +62,10 @@ internal static class OrcaBody
     }
     private static float Sq(float x) => x * x;
     // The angle at which the skin crosses the line of the mouth.
-    private static float Cut(float z) { float y = Lips(Min(z, Corner + .5f)), low = .6f, high = 3.0f; for (int i = 0; i < 18; i++) { float at = (low + high) * .5f; if (Hull(at, z).Y > y) low = at; else high = at; } return low; }
+    private static float Cut(float z) { var (at, cut) = _cut; if (at == z) return cut; cut = Search(z); _cut = (z, cut); return cut; }
+    // A row of the skin asks for the same place again and again.
+    [ThreadStatic] private static (float Z, float Cut) _cut;
+    private static float Search(float z) { float y = Lips(Min(z, Corner + .5f)), low = .6f, high = 3.0f; for (int i = 0; i < 18; i++) { float at = (low + high) * .5f; if (Hull(at, z).Y > y) low = at; else high = at; } return low; }
 
     // ---- Which bones hold it
 
@@ -70,7 +73,7 @@ internal static class OrcaBody
     // The lower lip belongs to the jaw, the upper one does not, and behind the corner one becomes the other.
     private static ElderFlesh.Hold Cheek(float angle, float z, bool lower)
     {
-        var h = Held(z); float cut = Cut(z), off = (Abs(angle) - cut) * Ring(z).W, soft = Grain.Smooth(-.30f, .34f, off), join = Grain.Smooth(Corner - .32f, Corner, z), side = float.Lerp(lower ? 1 : 0, soft, join), jaw = side * (1 - Grain.Smooth(Corner - .10f, Corner + .95f, z)); return new(h.A, h.a * (1 - jaw), h.B, h.b * (1 - jaw), Jaw, jaw);
+        var h = Held(z); if (z > Corner + .95f) return h; float cut = Cut(z), off = (Abs(angle) - cut) * Ring(z).W, soft = Grain.Smooth(-.30f, .34f, off), join = Grain.Smooth(Corner - .32f, Corner, z), side = float.Lerp(lower ? 1 : 0, soft, join), jaw = side * (1 - Grain.Smooth(Corner - .10f, Corner + .95f, z)); return new(h.A, h.a * (1 - jaw), h.B, h.b * (1 - jaw), Jaw, jaw);
     }
 
     // ---- The fins
@@ -85,11 +88,12 @@ internal static class OrcaBody
     private static readonly SkinnedModel?[] _models = new SkinnedModel?[2];
     private static ShaderMaterial Skin => field ??= Stock.Core.Surface("creatures_orca").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f), new MaterialState { Blend = MaterialBlend.Opaque });
     /// <summary>The one for near, and the one for those that swim further away.</summary>
-    public static SkinnedModel Model(bool near) => _models[near ? 0 : 1] ??= Build(near ? 1 : .42f).Drawn();
+    public static SkinnedModel Model(bool near) => _models[near ? 0 : 1] ??= Build(near ? 1 : .42f).Last()!.Drawn();
     public static void Forget() => Array.Clear(_models);
-    public static IEnumerable<bool> Load() { Model(true); yield return true; Model(false); yield return true; }
+    public static IEnumerable<bool> Load() { for (int i = 0; i < 2; i++) if (_models[i] == null) foreach (var made in Build(i == 0 ? 1 : .42f)) { if (made != null) _models[i] = made.Drawn(); yield return true; } }
 
-    private static SkinnedModel Build(float fine)
+    // One part after the other, so that a page that loads never stands still. The last one is the whole.
+    private static IEnumerable<SkinnedModel?> Build(float fine)
     {
         var body = new ElderFlesh(); int N(int n) => Math.Max(6, (int)(n * fine) & ~1); const float Lip = .016f;
         // Near the nose and the corner of the mouth the rings lie closer together.
@@ -105,6 +109,7 @@ internal static class OrcaBody
                 float a = Angle(u, v), e = .012f, h = .004f, c = CutAt(v); float lo = lower ? c : -c, hi = lower ? Tau - c : c; bool free = Z(v) > Corner + .02f; float a0 = free ? a - e : Max(lo, a - e), a1 = free ? a + e : Min(hi, a + e), v0 = Max(.0005f, v - h), v1 = Min(1, v + h);
                 var n = Vector3.Cross(P(a, v1) - P(a, v0), P(a1, v) - P(a0, v)); return n.LengthSquared() < 1e-16f || v < .003f ? -Vector3.UnitZ : Vector3.Normalize(n);
             });
+            yield return null;
             // Inside: the palate over the teeth, the floor under the tongue, both run back into the throat.
             body.Sheet(N(20), N(34), false, (u, v) =>
             {
@@ -127,11 +132,13 @@ internal static class OrcaBody
             var way = Vector3.Normalize(Arm); var fore = Vector3.Normalize(new Vector3(.30f, -.22f, -1) - way * Vector3.Dot(new(.30f, -.22f, -1), way)); var flat = Vector3.Normalize(Vector3.Cross(way, fore));
             body.Sheet(N(28), N(36), true, (u, v) => { float t = float.Lerp(-.12f, 1, 1 - Pow(1 - v, 1.6f)); var o = Along(Paddle, t); var (b, a) = Wing(u); float half = (o.Y + o.Z) * .5f, mid = (o.Z - o.Y) * .5f; return S(Shoulder + Arm * t - fore * (mid + b * half) + flat * (a * o.W) + new Vector3(0, .05f * t * t, 0)); },
                 (_, v) => { float t = float.Lerp(-.12f, 1, 1 - Pow(1 - v, 1.6f)), up = Grain.Smooth(-.04f, .16f, t), tip = Grain.Smooth(.35f, .85f, t) * up; var h = Held(Shoulder.Z); return new(h.A, h.a * (1 - up), h.B, h.b * (1 - up), Flipper + side, up - tip, FlipperTip + side, tip); }, (_, _, p) => new(p, 4), new(1.4f, 1.6f), right);
+            yield return null;
             // Half of the flukes: swept back, with a notch between them, and tips that an old bull carries bent down.
             body.Sheet(N(28), N(34), true, (u, v) => { float t = float.Lerp(-.05f, 1, 1 - Pow(1 - v, 1.5f)); var o = Along(Blade, t); var (b, a) = Wing(u); float x = 1.24f * t, half = (o.Z - o.Y) * .5f, notch = .13f * Exp(-Sq(x / .085f)) * Grain.Smooth(.1f, 1, b); return S(new(x, .022f + a * o.W + .05f * Sin(t * 2.6f) - .20f * t * t * t, 3.33f + (o.Y + o.Z) * .5f + b * half - notch)); },
                 (_, v) => { float t = float.Lerp(-.05f, 1, 1 - Pow(1 - v, 1.5f)), tip = Grain.Smooth(.15f, .75f, t); return new(Tail, 1 - tip, Fluke + side, tip); }, (_, _, p) => new(p, 5), new(1.2f, 1.3f), !right);
             // The eye, below and before the white patch that everybody takes for it.
             var eye = S(new Vector3(Hull(EyeAngle, EyeAt.Z).X - .020f, EyeAt.Y, EyeAt.Z)); body.Sheet(N(20), N(12), true, (u, v) => { var (a, b) = SinCos(-u * Tau); var (c, d) = SinCos(v * PI); return eye + new Vector3(d, a * c, b * c) * .038f; }, (_, _) => new(Eye + side, 1), (u, v, p) => new((p - eye) / .038f * new Vector3(right ? 1 : -1, 1, 1), 3), new(.05f, .05f), true);
+            yield return null;
             // Eleven teeth in each half of a jaw, as long as a finger and bent back, and those above stand between those below.
             for (int k = 0; k < 11 && fine > .8f; k++)
             {
@@ -139,9 +146,10 @@ internal static class OrcaBody
                 void Tooth(float z, float high, int low) { var lip = Hull(Cut(z), z); float ahead = Grain.Smooth(-3.42f, -3.62f, z); var at = S(new(lip.X - .054f * (1 - .3f * ahead), lip.Y + (low == 1 ? -.010f : .010f), z + .02f * ahead)); body.Sheet(9, 6, true, (u, v) => { var (a, b) = SinCos(-u * Tau); float r = .0185f * Sqrt(Max(0, 1 - v * v * .98f)) * (.85f + .3f * v * (1 - v)); return at + new Vector3(b * r, v * high, a * r * 1.25f + .020f * v * v); }, (_, _) => Cheek(low == 1 ? 3 : 0, z, low == 1), (_, v, p) => new(p.X, v, p.Z, 2), new(.03f, .06f), high < 0); }
             }
         }
+        yield return null;
         // The tongue is broad and lies in the floor.
         body.Sheet(N(24), N(26), true, (u, v) => { var (a, b) = SinCos(u * Tau); float w = Sqrt(Max(0, 1 - Pow(v, 4))) * (.55f + .45f * Sin(Min(1, v * 1.3f) * PI * .5f)), z = Corner + .38f - v * 1.12f; float half = Hull(Cut(Min(z, Corner)), Min(z, Corner)).X * .62f; return new(b * half * w, Lips(Min(z, Corner)) - .095f + (a > 0 ? a * .062f * (1 - .35f * Exp(-Sq(b / .16f))) : a * .05f) * w, z); }, (_, _) => new(Jaw, 1), (_, _, p) => new(p, 7), new(.6f, 1.1f), true);
-        return new([body.Part("orca", Skin, i => Matrix4x4.CreateTranslation(Joint[i]))], Rest, []);
+        yield return new([body.Part("orca", Skin, i => Matrix4x4.CreateTranslation(Joint[i]))], Rest, []);
     }
     // Where on the ring the eye sits.
     private static readonly float EyeAngle = FindEye();
