@@ -93,11 +93,12 @@ internal sealed class Neighbours
         [("isa", Hours.Supper)] = Eats(.95f, Steps_), [("sango", Hours.Supper)] = Eats(-.95f, Steps_), [("umi", Hours.Supper)] = Eats(-.38f, Steps_)
     };
     /// <summary>What they do by day since nothing takes the ladle any more: the pier gets its boards back, and somebody goes to the end of the beach alone, before anybody else is up there, and bows to the water.</summary>
-    private static readonly Dictionary<string, Post> Mended = new() { ["heita"] = new(Coast.Supper.Works(.30f, .62f), Coast.Supper.Works(.30f, 0), true, Sees: Coast.Supper.Works(.30f, 0)), ["nami"] = new(Coast.Supper.Works(-.45f, -1.05f), Coast.Supper.Works(-.1f, 0), true, Work.Carves), ["tome"] = new(Shore(17.5f, -29.8f), Sea, false, Sees: Sea) };
+    private static readonly Dictionary<string, Post> Mended = new() { ["heita"] = new(Coast.Supper.Works(.30f, .62f), Coast.Supper.Works(.30f, 0), true, Sees: Coast.Supper.Works(.30f, 0), Way: [Shore(0, -32.5f), Amagaura.On(0, 0, -29)]), ["nami"] = new(Coast.Supper.Works(-.45f, -1.05f), Coast.Supper.Works(-.1f, 0), true, Work.Carves, Way: [Hall(1.35f, 4.7f), Shore(0, -32.5f), Amagaura.On(0, 0, -29)]), ["tome"] = new(Shore(17.5f, -29.8f), Sea, false, Sees: Sea, Way: [Shore(0, -36), Shore(9, -31)]) };
     private static bool Mends(ProjectGame w, string id) => Mended.ContainsKey(id) && Folk.Answers.How(w, "ladle") != "" && w.Chapter == Chapter.Free && w.Running == null && !_rains(w) && (id == "tome" ? w.Hour < 9.5f : w.Hour is > 8 and < 16.4f);
     private static bool _rains(ProjectGame w) => Of(w)._wet;
     private readonly Supper _supper = new();
     private static bool Opens(ProjectGame w) => Lend.Done(w) != "" && w.Fact("coast.seat") != "" && w.Chapter == Chapter.Free;
+    // The children come from the village behind the house and go round it, because the door looks at the sea.
     private static readonly Vector3 Homeward = Shore(3, -62);
     private static Post? Place(ProjectGame w, string id, Hours now) => now is Hours.Day or Hours.Nets && Mends(w, id) && !(now == Hours.Nets && Evening.ContainsKey((id, now))) ? Mended[id] : now is not (Hours.Nets or Hours.Supper) ? Posts.GetValueOrDefault((id, now)) : Evening.TryGetValue((id, now), out var post) && (id is not ("isa" or "sango" or "umi") || Opens(w)) ? post : Posts.GetValueOrDefault((id, now == Hours.Nets ? Hours.Day : Hours.Rain));
 
@@ -150,7 +151,7 @@ internal sealed class Neighbours
                 if (a.Road.Count == 0 && a.At is { Sits: true }) a.Waits = 50 + a.Late;
                 // Whoever is still on the way goes back only as far as they have come.
                 var old = was?.Way ?? []; int left = a.Road.Count, back = left - old.Length - 1; var road = a.Road.ToArray(); a.Road.Clear();
-                if (back > 0) foreach (var p in road[..back]) a.Road.Enqueue(p); else foreach (var p in old[..Math.Clamp(old.Length - Math.Max(0, left - 1), 0, old.Length)].Reverse()) a.Road.Enqueue(p); foreach (var p in goal?.Way ?? []) a.Road.Enqueue(p); a.Road.Enqueue(goal?.At ?? Homeward);
+                if (back > 0) foreach (var p in road[..back]) a.Road.Enqueue(p); else foreach (var p in old[..Math.Clamp(old.Length - Math.Max(0, left - 1), 0, old.Length)].Reverse()) a.Road.Enqueue(p); if (a.Id is "sango" or "umi" && (goal == null) != (was == null)) foreach (var p in goal == null ? Steps_.Append(Corner) : Steps_.Append(Corner).Reverse()) a.Road.Enqueue(p); foreach (var p in goal?.Way ?? []) a.Road.Enqueue(p); a.Road.Enqueue(goal?.At ?? Homeward);
             }
         }
         if (a.Waits > 0) { a.Waits--; return; }
