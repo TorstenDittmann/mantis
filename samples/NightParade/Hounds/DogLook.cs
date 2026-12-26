@@ -33,13 +33,13 @@ internal sealed class DogSight(DogMotion motion)
         var (from, to) = (motion.PlaceBefore, motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau;
         if (level < 0) level = DogLook.Level(Vector3.Distance(at + new Vector3(0, .4f, 0), eye));
         // A smooth body as wide as the fur casts the shadow. Hairs are thinner than a texel of the map and only leave specks.
-        Add(level, RenderPass.Shadow, false); Add(DogLook.Shade, RenderPass.Shadow, true);
+        Add(level, RenderPass.Shadow, false); if (Vector3.Distance(at, eye) < 30) Add(DogLook.Shade, RenderPass.Shadow, true);
 
         void Add(int model, RenderPass shadow, bool only)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count;
             pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * Matrix4x4.CreateTranslation(at), new(0, Wet, Blood, motion.Bristle));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = only ? id + "-shade" : id, Layers = only ? scene.Batches[i].Layers : scene.Batches[i].Layers | Own, Passes = only ? scene.Batches[i].Passes & shadow : scene.Batches[i].Passes & ~shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = only ? id + "-shade" : id, ShadowCascades = 0b0011, Layers = only ? scene.Batches[i].Layers : scene.Batches[i].Layers | Own, Passes = only ? scene.Batches[i].Passes & shadow : scene.Batches[i].Passes & ~shadow };
         }
     }
 }

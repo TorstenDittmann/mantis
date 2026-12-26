@@ -156,7 +156,7 @@ internal sealed class Snare
         // At the edge of the road: two broken stalks, and some red hair on a thorn.
         for (int i = 0; i < 5; i++) { float a = i * 1.3f; Vector3 foot = new(.10f * MathF.Cos(a), -.05f, .10f * MathF.Sin(a)), knee = foot + new Vector3(.03f * MathF.Cos(a), .42f + .08f * i, .03f * MathF.Sin(a)), tip = i is 1 or 3 ? knee + new Vector3(.20f, -.24f, -.06f * i) : knee + new Vector3(.07f * MathF.Cos(a), .34f, .07f * MathF.Sin(a)); m.Tube(Looks.Damp, [foot, knee], _ => .0055f, new(.55f, .44f, .32f), 6); m.Tube(Looks.Damp, [knee, Vector3.Lerp(knee, tip, .5f) + new Vector3(0, .015f, 0), tip], t => .005f * (1 - .6f * t), new(.55f, .44f, .32f), 6); for (int j = 0; j < 5; j++) Leaf(fine, Vector3.Lerp(knee, tip, .2f + .18f * j), a + j * 2, .05f, -.5f, 700 + i * 9 + j); }
         for (int i = 0; i < 46; i++) { var at = new Vector3(.02f, .33f + .02f * Dice(i, 11), .04f); var out_ = Vector3.Normalize(new Vector3(Dice(i, 12) - .5f, -.35f - .4f * Dice(i, 13), Dice(i, 14) - .2f)); fine.Tube(Looks.Hemp, [at, at + out_ * .02f, at + out_ * .045f + new Vector3(0, -.008f, 0)], t => .0006f * (1.1f - t), new(2.0f, .62f, .22f), 3); }
-    }, .7f);
+    }, .7f) { Casts = 0b0001 };
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Set_.Ahead()) { } }; yield return () => { while (Piece.Ahead()) { } while (Torn.Ahead()) { } }; yield return () => FoxSight.Ready(FoxCoat.Red); }
     

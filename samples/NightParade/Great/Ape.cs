@@ -176,7 +176,7 @@ internal sealed partial class Ape : Foe
                 break;
             case Mood.Attack: Strike(toward, far); break;
             case Mood.Hold: Squeeze(); break;
-            case Mood.Reel: Move(Ahead, Ticks < 16 ? -1.7f : 0); if (Ticks > _until) Go(Mood.Stalk); break;
+            case Mood.Reel: if (_drawn is { } side) Face(Unit(Flat(side - Feet)), .045f); Move(Ahead, Ticks < 16 ? -1.7f : 0); if (Ticks > _until) Go(Mood.Stalk); break;
             case Mood.Fall or Mood.Stuck: if (Ticks > _until) { Balance = 0; Go(Mood.Stalk); } break;
             case Mood.Laugh: if (Ticks > _until) Go(Mood.Stalk); break;
             case Mood.Harried: Face(Unit(Flat(_game.Dog.Feet - Feet) is var d && Length(d) > .1f ? d : Ahead), .05f); if (Ticks > _until) { _game.Dog.Shaken(); Go(Mood.Stalk); } break;
@@ -203,7 +203,8 @@ internal sealed partial class Ape : Foe
         if (Mood is not (Mood.Gone or Mood.Prowl or Mood.Hold or Mood.Climb or Mood.Perch or Mood.Dead) && Lift < .5f && Far(Hunter.Feet, Feet) is var near && near < .95f)
             Hunter.Shove(Scale(near > .01f ? Scale(Flat(Hunter.Feet - Feet), 1 / near) : Ahead, .95f - near));
         Pose(.2f);
-        Motion.Tick(this, Mood == Mood.Washes ? Hand(true) : Hunter.Eyes);
+        if (Mood != Mood.Reel || Ticks > 40) _drawn = null;
+        Motion.Tick(this, Mood == Mood.Washes ? Hand(true) : _drawn ?? Hunter.Eyes);
     }
 
     private void Face(Vector3 toward, float most) => Ahead = Turn(Ahead, toward, most);
@@ -437,6 +438,11 @@ internal sealed partial class Ape : Foe
     public void Down(int ticks) { if (Mood == Mood.Hold) Hunter.Freed(Ahead); Balance = 0; _combo = 0; Go(Mood.Fall, ticks); _game.Cue("fall", Feet); }
 
     public void Parried() { _combo = 0; Go(Mood.Reel, Ends ? 84 : 64); if (Asked == 0) Answered(); else if (Ends && _misses > 1) _game.Tell("[fire] Now, and past it", 84); }
+
+    // Once it is in the air, nothing turns it any more. A grab it does not break off for a dog.
+    public override bool Heeds => Mood == Mood.Attack && Blow is { } b && b != Blow.Grab && !_landed && b.Name != "throw" && Ticks < Wind(b);
+    public override void Startles(Vector3 at) { _combo = 0; _drawn = at; Go(Mood.Reel, 50); }
+    private Vector3? _drawn;
 
     /// <summary>The dog has it by the leg.</summary>
     public override bool Bite()

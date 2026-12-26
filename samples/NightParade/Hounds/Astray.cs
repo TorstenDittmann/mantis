@@ -71,7 +71,7 @@ internal static class Astray
     {
         Moods.Funny => stands ? does == "point" ? "listen" : "come" : null,
         Moods.Sad => does == "there" ? stands ? "grieves" : "glum" : "glum",
-        _ => stands ? does is "there" or "behind" ? "growl" : "harks" : does == "behind" ? "growl" : null
+        _ => stands ? does == "behind" ? "fear" : does == "there" ? "danger" : "harks" : does == "behind" ? "fear" : null
     };
 
     /// <summary>Where one stands at the start of a way, and looks along it.</summary>
