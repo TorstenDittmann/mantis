@@ -17,6 +17,8 @@ internal static class Street
     private static readonly Vector2[] Tied = [new(9.6f, -1.6f), new(24.9f, -8.9f), new(20.6f, -16.6f)];
     private static readonly Vector2 Children = new(19.2f, -8.6f), Radish = new(12.2f, -14.4f), Sledge = new(23.0f, -8.2f), Man = new(12.6f, -5.0f), Tubs = new(33.2f, -12.7f);
     private static readonly (Vector2 At, float Turn, float X, float Z)[] Houses = [(new(17, -23), 0, 3.64f, 2.73f), (new(29.5f, -27.5f), .25f, 2.73f, 3.64f), (new(14.6f, -.2f), Turn, 2.73f, 2.73f), (new(23.6f, -4.6f), Turn, 3.64f, 3.64f), (new(32.4f, -8.9f), .42f, 2.73f, 2.73f)];
+    /// <summary>The three houses whose doors look at the street.</summary>
+    internal static IEnumerable<Vector2> Facing => Houses.Skip(2).Select(h => h.At);
     /// <summary>Metres from the nearest wall.</summary>
     public static float FromHouses(float x, float z) { float best = 99; foreach (var h in Houses) { var (s, c) = SinCos(h.Turn); var d = new Vector2(x, z) - h.At; best = Min(best, new Vector2(Max(0, Abs(d.X * c - d.Y * s) - h.X), Max(0, Abs(d.X * s + d.Y * c) - h.Z)).Length()); } return best; }
     private static float Dice(int i) => Maker.Dice(i, 77);

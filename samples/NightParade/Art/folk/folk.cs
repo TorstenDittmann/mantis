@@ -22,6 +22,7 @@
 #:include Palm.cs
 #:include Dress.cs
 #:include Bare.cs
+#:include Bold.cs
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -65,7 +66,7 @@ else
     // Everybody, or one who was named, and of them everything or only what is named: head, hair, seat, skin, bath, small (skin at half size, for a first look).
     var here = Path.GetDirectoryName(Here())!; bool all = args.Length == 0 && !named; string[] whom = all ? Who.All : [Who.Is.Name]; bool Wanted(string part) => args.Length == 0 || args.Contains(part);
     // What was made once from these very sources is kept, where MANTIS_FOUNDRY_CACHE says.
-    string? store = all ? Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
+    string? store = all && Environment.GetEnvironmentVariable("MANTIS_FOUNDRY_CACHE") is { Length: > 0 } kept_ ? kept_ : null; if (store != null) { var sources = File.ReadLines(Here()).Where(l => l.StartsWith("#:include ")).Select(l => Path.Combine(here, l[10..].Trim())).Append(Here()); store = Path.Combine(store, "folk-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. sources.SelectMany(File.ReadAllBytes)]))[..16]); }
     // A copy counts as made now, since recipes.cs keeps what is newer than its start.
     static void Fetch(string from, string to) { File.Copy(from, to, true); File.SetLastWriteTimeUtc(to, DateTime.UtcNow); }
     // Clothes that several people wear.
@@ -79,7 +80,7 @@ else
     foreach (string one in whom)
     {
         Who.Is = Who.Of(one); if (store != null && File.Exists(Path.Combine(store, one + ".done"))) { foreach (string f in Directory.GetFiles(store, one + "_*")) Fetch(f, Path.Combine(here, Path.GetFileName(f))); continue; }
-        var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = 1024;
+        var clay = Head.Sculpt(); bool first = one == "oyuki"; int wide = Who.Is.Painted ? 512 : 1024;
         if (Wanted("head")) Oven.Head_(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"), Frame.Bone("neck"), Frame.Bone("chest"));
         if (Wanted("hair")) Oven.Hair(here, clay, Frame.Joints, Frame.Head, Frame.Bone("head"));
         if (Wanted("seat") && first) { var worn = Dress.Seat(out var pose); Dress.Write(Path.Combine(here, one + "_seat"), pose.Joints, worn); Glb.Write(Path.Combine(here, one + "_tail.glb"), pose.Joints, [Dress.Tail(worn, pose)]); }
