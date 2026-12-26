@@ -239,7 +239,7 @@ partial class Film
         }
         Add(new(blade.Vertices, blade.Indices), 20, drifting.ToArray());
         // A tapered planform with a fan tail, separated primaries and a bent wrist.
-        var rook = Grid(72, 5, (u, v) =>
+        var rook = Grid(WingSpans, 5, (u, v) =>
         {
             float across = u * 2 - 1, a = Abs(across);
             float lead = .14f * S(0, .49f, a) - .09f * S(.48f, 1, a) + .32f * (1 - S(0, .10f, a));

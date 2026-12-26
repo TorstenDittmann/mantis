@@ -77,7 +77,7 @@ internal sealed class Chasm : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Broke = -1; (Gap, _was, Want, Line) = (0, 0, 0, null); _wasLine = _line = null; _puffs.Clear(); _dust.Clear(); Array.Fill(_thinFell, -1); _gave = -1; _shed = -1;
+        _level = level; Broke = -1; (Gap, _was, Want, Line, Swings, Over) = (0, 0, 0, null, false, RopeX); _wasLine = _line = null; _puffs.Clear(); _dust.Clear(); Array.Fill(_thinFell, -1); _gave = -1; _shed = -1;
         // The rim and what can be touched of the walls.
         for (int side = 0; side < 2; side++) { bool south = side == 0; var (points, corners) = Cap(south, Range(-116, 182, 1.5f), true); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Snow); (points, corners) = Face(south, Range(14, 54, .5f), Range(.35f, 24, .55f)); level.Solid([RigidShape.Triangles(new TriangleMesh(points, corners))], default, null, Stuff.Ice); }
         { var p = new List<Vector3>(); var c = new List<int>(); const int n = 14; for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float x = West + (East - West) * i / n, z = Upland.Middle(x) + (j / (float)n * 2 - 1) * (Upland.Half(x) + .7f); p.Add(new(x, Crown(new(x, z)), z)); } for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = j * (n + 1) + i, b = a + 1, d = a + n + 1, e = d + 1; c.AddRange([a, d, e, a, e, b]); } _over = level.Solid([RigidShape.Triangles(new TriangleMesh([.. p], [.. c]))], default, null, Stuff.Snow); }

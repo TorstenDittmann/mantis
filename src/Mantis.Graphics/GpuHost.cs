@@ -254,6 +254,7 @@ public partial class GpuHost : IDisposable
             EndDetails(scene);
             EndClusters(scene);
             debug?.Restore(scene);
+            InstanceBlocks.EndPicture();
         }
         // What later frames would reuse from an incomplete one starts again. Its uploads are complete and stay.
         if (_heldDraws)
@@ -650,6 +651,21 @@ public partial class GpuHost : IDisposable
         }
     }
 
+    // What every lit program reads, whether it uses it or not.
+    private GPUTextureSamplerBinding[] LitTextures =>
+    [
+        new() { Texture = _atlas, Sampler = _sampler },
+        new() { Texture = _shadowMap, Sampler = _sampler },
+        new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
+        new() { Texture = _environment == 0 ? _atlas : _environment,
+            Sampler = _environment == 0 ? _sampler : _environmentSampler },
+        LightData,
+        SceneDepthBinding,
+        OcclusionBinding,
+        HistoryBinding,
+        PreviousDepthBinding
+    ];
+
     private double Elapsed(long start) => ProfileFrames ? Stopwatch.GetElapsedTime(start).TotalMilliseconds : 0;
 
     private bool _sampleRefraction;
@@ -710,19 +726,7 @@ public partial class GpuHost : IDisposable
             BindGPUGraphicsPipeline(pass, pipeline);
             if (!shadow)
             {
-                ReadOnlySpan<GPUTextureSamplerBinding> textures =
-                [
-                    new() { Texture = _atlas, Sampler = _sampler },
-                    new() { Texture = _shadowMap, Sampler = _sampler },
-                    new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
-                    new() { Texture = _environment == 0 ? _atlas : _environment,
-                        Sampler = _environment == 0 ? _sampler : _environmentSampler },
-                    LightData,
-                    SceneDepthBinding,
-                    OcclusionBinding,
-                    HistoryBinding,
-                    PreviousDepthBinding
-                ];
+                var textures = LitTextures;
                 BindGPUFragmentSamplers(pass, 0, textures, lit ? LitSamplers : 1u);
                 if (lit) PushGPUFragmentUniformData(commands, 0, uniforms, (uint)uniforms.Length);
             }
@@ -753,7 +757,8 @@ public partial class GpuHost : IDisposable
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
         Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1,
-        bool late = false, int localTile = -1, int castLayers = LocalLight.AllLayers)
+        bool late = false, int localTile = -1, int castLayers = LocalLight.AllLayers,
+        CutDraw cut = CutDraw.None)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -787,14 +792,14 @@ public partial class GpuHost : IDisposable
         bool firstPerson = false, previousData = false;
         Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
-        bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
+        bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null && cut == CutDraw.None;
         if (debug) uniforms.Material.W = (float)_debug;
         if (debug && scene.Batches.Count > RenderDebug.MaxDraws + 1)
             throw new InvalidOperationException($"Debug captures support at most {RenderDebug.MaxDraws + 1} draws.");
         // With an atmosphere, depth of field or soft transparent draws the camera depth holds every
         // opaque surface, so fog stops at the ground, the focus blur sees every surface and mist fades
         // where it meets a prop.
-        bool fogDepth = camera && RenderGraph.DepthCoversOpaque(scene);
+        bool fogDepth = (camera || cut == CutDraw.Depth) && RenderGraph.DepthCoversOpaque(scene);
         // The opaque pass of the main camera draws on the depth of its prepass.
         bool continues = lit && required == RenderPass.Color && active == null && _liveBit == 0 && _worldDepthReady;
         bool coversWorld = continues && RenderGraph.SettingsCoverOpaque(scene);
@@ -814,7 +819,13 @@ public partial class GpuHost : IDisposable
         {
             int index = chosen == null ? at : chosen[at];
             ref readonly var batch = ref batches[index];
-            if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
+            if ((camera || cut == CutDraw.Depth || cut == CutDraw.BesideMotion && MotionInDepthPass) && HierarchicalDepthActive
+                && (batch.Resident is { Occluder: false }) != late) continue;
+            // The camera depth draws a surface that cuts itself on its own. See DrawCutDepth.
+            if ((camera || cut != CutDraw.None) && Cuts(batch, lit) != (cut != CutDraw.None)) continue;
+            if (cut != CutDraw.None && (batch.Mesh.Surface is Surface.Smoke or Surface.Sky
+                || !batch.Mesh.Shading!.State.WritesDepth(RenderPass.Color)
+                || cut == CutDraw.Depth && !fogDepth && ((batch.Passes & RenderPass.Shadow) == 0 || batch.Mesh.Surface == Surface.Water))) continue;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
@@ -905,9 +916,9 @@ public partial class GpuHost : IDisposable
             nint general = (lightmapped || ownLight != 0) && wanted == pipeline
                 ? required == RenderPass.Transparent ? _litAlphaPipeline : _litPipeline : wanted;
             // Cutouts have the same holes in every pass of the camera.
-            bool sharp = _sharp && camera && maps != null;
+            bool sharp = _sharp && (camera || cut != CutDraw.None) && maps != null;
             bool known = continues && InCameraDepth(batch, state, coversWorld);
-            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp, drawn: known);
+            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -1005,13 +1016,13 @@ public partial class GpuHost : IDisposable
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
-                var stage = camera ? FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque;
+                var stage = camera || cut != CutDraw.None ? cut == CutDraw.BesideMotion && !MotionInDepthPass ? FrameStage.Motion : FrameStage.Depth : shadow ? FrameStage.Shadow : FrameStage.Opaque;
                 DrawResident(pass, indirect, stage);
                 if (indirect.Blends)
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
-                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known));
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight, sharp: sharp, drawn: known, cut: cut));
                     bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;

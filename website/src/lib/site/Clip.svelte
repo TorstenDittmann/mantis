@@ -1,22 +1,52 @@
 <script lang="ts">
-  import { footage, inView, picture } from "./media";
+  import { inView, picture } from "./media";
   let {
     name,
     poster,
     small = false,
-    label = "",
-  }: { name: string; poster: string; small?: boolean; label?: string } =
-    $props();
+  }: {
+    name: string;
+    poster: string;
+    small?: boolean;
+  } = $props();
+  let started = $state(false);
 </script>
 
-<video
-  {@attach inView(footage(name))}
-  poster={picture(poster, small)}
-  muted
-  loop
-  playsinline
-  preload="none"
-  aria-label={label || undefined}
-  aria-hidden={label ? undefined : "true"}
-  tabindex="-1"
-></video>
+<span class="clip" aria-hidden="true">
+  <img src={picture(poster, small)} alt="" loading="lazy" decoding="async" />
+  <video
+    {@attach inView(name)}
+    class={{ started }}
+    onplaying={() => (started = true)}
+    onerror={() => (started = false)}
+    muted
+    loop
+    playsinline
+    preload="none"
+    tabindex="-1"
+  ></video>
+</span>
+
+<style>
+  .clip {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  video {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 240ms ease;
+  }
+  .started {
+    opacity: 1;
+  }
+</style>

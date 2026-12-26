@@ -92,7 +92,7 @@ internal partial class Walk
     private static Vector3 Load(Sort sort) => new(0, -.24f - sort.Half.Y * .6f, -.47f - sort.Half.Z);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var hero = world.Hero; hero.Limbs.Draw(scene, world, sight); if (hero.Carries is not { } load) return; var sort = load.Sort;
+        var hero = world.Hero; hero.Limbs.Draw(scene, world, sight); _arc.Draw(scene, world, sight); if (hero.Carries is not { } load) return; var sort = load.Sort;
         if (sort.Heavy) { Toys.Show(scene, load, Matrix4x4.CreateFromQuaternion(Tilt) * Matrix4x4.CreateTranslation(Load(sort)) * hero.Sway(sight), true); return; }
         // The long side lies along the thumb.
         bool deep = sort.Half.Z > sort.Half.Y; float half = sort.Half.X; var m = (deep ? Matrix4x4.CreateRotationY(MathF.PI / 2) : Matrix4x4.CreateRotationZ(MathF.PI / 2)) * Matrix4x4.CreateTranslation(-.005f, -half - .006f, .005f) * hero.Limbs.Hand(world, false, sight); Toys.Show(scene, load, m, true);
