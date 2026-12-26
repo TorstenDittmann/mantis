@@ -37,16 +37,16 @@ internal static class Letter
             // Back the way that he has come, and soon nobody sees him any more.
             if (n.Stood-- > 0) { he.Pace = 0; return; } he.Looks = false; Runs(he, Road(he.Feet) is { } back ? back.On(back.S + (he.Back ? -6 : 6)) : he.Feet - Scale(Unit(to), 6), 4.4f); if (far > 80 || far > 34 && Dot(h.Ahead, Unit(Scale(to, -1))) < .2f || ++n.Tried > 60 * 60) Forget(w); return;
         }
-        if (w.Running != null || w.Chapter != Chapter.Free || far > 130 || w.Hour is > 23.5f or < 7) { if (far > 26) { Forget(w); return; } }
+        if (w.Running != null || w.Chapter != Chapter.Free || far > 130) { if (far > 26) { Forget(w); return; } }
         if (!n.Calls && far < 24 && w.VoiceTicks <= 0) { n.Calls = true; Says(w, he, Shouts); }
         if (far > 2.1f && !(he.Pace == 0 && far < 3.4f)) { var goal = h.Feet; if (far > 14 && Road(he.Feet) is { } own && Road(h.Feet) is { } theirs && own.Bed == theirs.Bed) goal = own.On(own.S + Math.Sign(theirs.S - own.S) * MathF.Min(6, MathF.Abs(theirs.S - own.S))); Runs(he, goal, far > 9 ? 6.4f : 4.4f); return; }
-        he.Pace = 0; he.Looks = true; if (Length(to) > .1f) he.Ahead = Turn(he.Ahead, Unit(to), .12f); if (!n.Speaks && w.VoiceTicks <= 0) { n.Speaks = true; Says(w, he, w.Hour > 16 ? Late : Early); }
+        he.Pace = 0; he.Looks = true; if (Length(to) > .1f) he.Ahead = Turn(he.Ahead, Unit(to), .12f); if (!n.Speaks && w.VoiceTicks <= 0) { n.Speaks = true; Says(w, he, w.Hour is > 16 or < 6 ? Late : Early); }
     }
 
     /// <summary>He comes from behind, on the same road, and from further away than one can see him begin.</summary>
     private static void Begins(ProjectGame w, Now n)
     {
-        var h = w.Hunter; if (w.Hour is < 7.5f or > 22 || w.Running != null || w.Rival != null || w.Chapter != Chapter.Free || h.Seated || w.VoiceTicks > 0 || Road(h.Feet) is not { } road || road.Off > 6) return;
+        var h = w.Hunter; if (w.Running != null || w.Rival != null || w.Chapter != Chapter.Free || h.Seated || w.VoiceTicks > 0 || Road(h.Feet) is not { } road || road.Off > 6) return;
         foreach (float s in (float[])[road.S - 62, road.S + 62])
         {
             if (s < 0 || s > road.Long) continue; var at = Ground.On(road.On(s)); var way = Unit(Flat(at - h.Feet)); if (Dot(way, h.Ahead) > -.2f) continue;
