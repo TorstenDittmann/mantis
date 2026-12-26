@@ -28,10 +28,10 @@ internal sealed class KappaShape
     /// <param name="wet">How wet it is, from 0 to 1.</param>
     public void Draw(Scene scene, Vector3 eye, in KappaJoints before, in KappaJoints now, float blend, float wet = .7f, float own = 0)
     {
-        if (!Later.Here("yokai_kappa_")) return; var j = KappaJoints.Between(before, now, blend); Set(j); float far = Vector3.Distance(eye, j.Heart);
+        var j = KappaJoints.Between(before, now, blend); Set(j); float far = Vector3.Distance(eye, j.Heart);
         var pose = far < 3.2f ? _near ??= KappaLook.Near.CreatePose(SkinningMode.Gpu) : far < 14 ? _middle ??= KappaLook.Middle.CreatePose(SkinningMode.Gpu) : _far ??= KappaLook.Far.CreatePose(SkinningMode.Gpu);
         pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(wet, Math.Clamp(j.Full * 1.4f, 0, 1), .8f, own));
-        var head = HeadAt(j); Falling(scene, blend); if (far < 26) { int level = far < 3.2f ? 0 : far < 14 ? 1 : 2; scene.Batches.Add((_mesh[level] ??= KappaLook.Hair(level)).Draw(_hair, blend)); }
+        var head = HeadAt(j); Falling(scene, blend); if (far < 26) { int level = far < 3.2f ? 0 : far < 14 ? 1 : 2; scene.Batches.Add((_mesh[level] ??= KappaLook.Hair(level)).Draw(_hair, blend) with { Passes = RenderPass.Color }); /* Hair that throws a shadow and moves lets the map of the rain be made anew in every picture. The head throws one. */ }
         if (j.Full < .03f || far > 40) return;
         Water(scene, j, head, own);
     }
@@ -42,7 +42,7 @@ internal sealed class KappaShape
         const float wide = DishWide, deep = .036f; Matrix4x4.Invert(head, out var inward); var level = Vector3.Normalize(Vector3.TransformNormal(Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, head), j.Level, .9f)), inward)); if (level.Y < .05f) return;
         var hollow = new Vector3(wide, deep, wide); var m = level * hollow; m = Vector3.Normalize(m); float over = -Sqrt(Math.Max(0, 1 - m.Y * m.Y)), d = Math.Min(-1 + .88f * j.Full, over); if (d < -.985f) return;
         float r = Sqrt(1 - d * d) * 1.015f; var e1 = Vector3.Normalize(Vector3.Cross(m, Vector3.UnitZ)); var e2 = Vector3.Cross(e1, m); Vector3 On(Vector3 v) => Vector3.TransformNormal(v * hollow, head); Vector3 x = On(e1 * r), z = On(e2 * r), up = Vector3.TransformNormal(level, head), at = Vector3.Transform(Dish + new Vector3(0, .006f, 0) - Head, head) + On(m * d);
-        scene.Batches.Add(new(KappaLook.Water, [new(new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), new(j.Full, Math.Min(1, j.Tremble), own * 7, 0))]));
+        scene.Batches.Add(new(KappaLook.Water, [new(new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), new(j.Full, Math.Min(1, j.Tremble), own * 7, 0))]) { Passes = RenderPass.Color });
     }
 
     // What runs over the rim: beads that fall one behind the other, drawn as one string while they are close, and single drops.

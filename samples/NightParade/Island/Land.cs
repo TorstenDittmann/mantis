@@ -38,7 +38,7 @@ internal sealed class Land
     /// <summary>Call it last, because water lets one see what is behind it.</summary>
     public void Pour(Canvas canvas, ProjectGame w) 
     {
-        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => Coast.Skiff.Of(w).Pour(canvas, sea), rings => Hounds.Shoal.Stir(w, rings));
+        _water.Append(canvas.Scene, w.Tick, canvas.Blend, Coast.Bay.Off(canvas.Eye.X, canvas.Eye.Z) < 60 && canvas.Eye.Z < 780, sea => { Coast.Skiff.Of(w).Pour(canvas, sea); Coast.Mine.Of(w).Pour(canvas, sea); }, rings => { if (Coast.Mine.Of(w).Aboard) Coast.Mine.Of(w).Wakes(rings); else Hounds.Shoal.Stir(w, rings); }, Coast.Tides.Level(w));
         Lagoon.Pour(canvas, w.Tick, Coast.Ferry.Of(w)); Blade.Marsh.Pour(canvas, w.Tick); Yokai.WetPool.Pour(canvas, w); Hounds.Whale.Over(w, canvas);
     }
 

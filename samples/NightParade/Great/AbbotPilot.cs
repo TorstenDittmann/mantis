@@ -23,7 +23,7 @@ internal static class AbbotPilot
         if (it.Mood is Sermon.Falls or Sermon.Bows) return Look(it.Mood == Sermon.Falls ? it.Heart : it.Head, default, .06);
         if (it.Mood == Sermon.Kneels)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); if (it.Ticks < 150) return Look(it.Heart, default, .06); if (far > 2.0f) return Drift(it.Feet, it.Heart);
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); if (it.Ticks < 150) return Look(it.Heart, default, .06); if (far > 2.0f) return Drift(it.Feet, it.Heart);
             return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Answer = random.Value() < skill ? 1 : 0; n.Late = (int)((1 - skill) * 40 * random.Value()); }

@@ -29,7 +29,7 @@ internal sealed class Promise : Hunt
     private static readonly ConditionalWeakTable<ProjectGame, Now> Goes = [];
     public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w) is { It: { Mood: Care.Sleeps, Age: > 800 } } same) Goes.AddOrUpdate(w, same); else Goes.Remove(w); w.Bound = 0; Games.Remove(w); var n = Roots.Of(w); n.Snap = false; n.Light = .62f; n.Rate = .16f; Array.Clear(n.Shut); }
 
-    private static Nurse Comes(ProjectGame w) { Goes.Remove(w); var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("roots.begun"), out int k) ? k : 0) + 1; w.Facts["roots.begun"] = begun.ToString(); w.Dog.Go(Dogs.Away); var it = n.It = new Nurse(w, 83 + 7 * w.Falls) { Patient = begun > 3 }; w.Foes.Add(it); return it; }
+    private static Nurse Comes(ProjectGame w) { Goes.Remove(w); var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("roots.begun"), out int k) ? k : 0) + 1; w.Facts["roots.begun"] = begun.ToString(); w.Dog.Go(Dogs.Away); var it = n.It = new Nurse(w, 83 + 7 * w.Falls) { Patient = w.Lost >= 2 }; it.Health = MathF.Max(12, w.Kept(100)); w.Foes.Add(it); return it; }
     private static readonly Vector3 South = new(0, 0, 1);
     private static Vector3 InWall => Roots.Bed(0, -11.05f);
 
