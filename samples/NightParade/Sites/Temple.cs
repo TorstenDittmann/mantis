@@ -6,6 +6,6 @@ internal static partial class All
     private static readonly Site Temple = new("temple")
     {
         Solids = Coast.Sunken.Solids, Dig = Coast.Sunken.Dig, Open = Coast.Sunken.Open, Bare = Coast.Sunken.Bare, Tick = w => Coast.Choir.Of(w).Tick(w), Forget = w => Coast.Choir.Of(w).Reset(), Handles = Coast.Choir.Handles, Draw = (canvas, w) => Coast.Choir.Of(w).Draw(canvas, w), Lid = Coast.Choir.Closed, Stage = Coast.Choir.Stage,
-        Parts = () => Coast.Sunken.Pieces.Select(piece => (Action)(() => { while (piece.Ahead()) { } })),
+        Parts = () => [.. Coast.Sunken.Pieces.Select(piece => (Action)(() => { while (piece.Ahead()) { } })), .. Coast.Robe.Ahead],
     };
 }
