@@ -83,13 +83,15 @@ internal sealed class WetWomanPicture
         }
         return new([hair.Part("hair", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"h{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
-    private readonly Vector3[] _node = new Vector3[Chains * Nodes], _nodeWas = new Vector3[Chains * Nodes]; private readonly Bone[] _hairs = new Bone[Chains * Nodes]; private SkinPose? _hair; private bool _hung; private float _then = -1;
+    private readonly Vector3[] _node = new Vector3[Chains * Nodes], _nodeWas = new Vector3[Chains * Nodes]; private readonly Bone[] _hairs = new Bone[Chains * Nodes]; private SkinPose? _hair; private bool _hung; private int _settles; private float _then = -1;
     // They hang from a parting on the crown: most to the back and the sides, and nine straight over the face.
     private static float Round(int c) => c < 9 ? (c - 4) * .21f : 1.05f + (c - 9) * (Tau - 2.10f) / (Chains - 10);
+    // Compiled well at once. Otherwise the runtime does it again while one walks past, and the picture waits 10 ms for it.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Falls(Canvas canvas, in Matrix4x4 head, float veil, float dt, Vector3? pulls)
     {
-        Matrix4x4.Invert(head, out var back); var middle = new Vector3(0, .105f, .012f); var skull = new Vector3(.098f, .134f, .118f); int runs = _hung ? 1 : _away > 40 ? 6 : 60, turns = _away > 30 ? 2 : 6; // Far away nobody sees that it is still falling.
-         if (!_hung) dt = 1 / 40f; var h = head; float part = 1 - veil;
+        Matrix4x4.Invert(head, out var back); var middle = new Vector3(0, .105f, .012f); var skull = new Vector3(.098f, .134f, .118f); if (!_hung) _settles = _away > 40 ? 6 : 60; bool still = _settles > 0; int runs = !still ? 1 : Show.Still ? _settles : Math.Min(_settles, 6), turns = _away > 30 ? 2 : 6; // Far away nobody sees that it is still falling. It settles over ten pictures, so that none of them waits.
+        _settles = Math.Max(0, _settles - runs); if (still) dt = 1 / 40f; var h = head; float part = 1 - veil;
         Vector3 Root(int c) { float a = Round(c); return Vector3.Transform(middle + new Vector3(Sin(a) * .040f + (c < 9 ? Sign(a + .01f) * .014f * part : 0), .124f, Cos(a) * .036f - .012f), h); }
         for (int r = 0; r < runs; r++)
         {
@@ -309,7 +311,7 @@ internal static class WetPool
 {
     private static float Dice(int i, uint b) => Maker.Dice(i, b);
     private static readonly WaterLook Dark = WaterLook.River with { Absorption = new(1.1f, .9f, 1.3f), Scatter = new(.012f, .013f, .007f), Turbidity = 2.2f, Foam = 0 };
-    private static readonly Lazy<Water> Still = new(() => new(WetWoman.Level, new WaterWaves(new(.6f, .4f), 2.5f, .003f), new WaterBed(new(WetWoman.Pool.X - 27, WetWoman.Pool.Z - 27), 54, static (x, z) => Abs(x - WetWoman.Pool.X) > 24 || Abs(z - WetWoman.Pool.Z) > 17 ? WetWoman.Level + 3 : Woods.Heights.At(x, z), 137)) { Ripples = new(256, .14f) });
+    private static readonly Lazy<Water> Still = new(() => new(WetWoman.Level, new WaterWaves(new(.6f, .4f), 2.5f, .003f), new WaterBed(new(WetWoman.Pool.X - 27, WetWoman.Pool.Z - 27), 54, static (x, z) => Abs(x - WetWoman.Pool.X) > 24 || Abs(z - WetWoman.Pool.Z) > 17 ? WetWoman.Level + 3 : Woods.Heights.At(x, z), 137)) { Ripples = new(192, .1875f) });
     private static WaterGeometry? _drawn; private static long _tick = -1; private static uint _dice = 77;
     private static LiveReflection Mirror => field ??= new Func<LiveReflection>(() => { var one = LiveReflection.Floor(WetWoman.Pool, new(26, .15f, 19), .5f, 1024); one.Layers = Shades.Mirrored; one.LodError = 6; return one; })();
     private static float Any() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
@@ -317,7 +319,7 @@ internal static class WetPool
     public static void Pour(Canvas canvas, ProjectGame w)
     {
         float far = Vector3.Distance(canvas.Eye, WetWoman.Pool); if (far > 170 || !canvas.Sees(WetWoman.Pool, 24, 170)) return; long tick = w.Tick; var water = Still.Value; _drawn ??= new(water) { Sea = Dark, Rivers = Dark, Distance = 180, Spray = false }; var n = WetWoman.Of(w);
-        water.Ripples!.Focus = new(WetWoman.Bath.X, WetWoman.Bath.Z + 6); if (_tick < 0 || tick < _tick || tick > _tick + 8) _tick = tick - 1; float falls = WetWoman.Rain(w, WetWoman.Pool).Falls;
+        water.Ripples!.Focus = new(WetWoman.Bath.X, WetWoman.Bath.Z + 6); if (_tick < 0 || tick < _tick || tick > _tick + 8) _tick = tick - 1; if (far > 60) _tick = tick; /* From there nobody sees a ring of two centimetres. */ float falls = WetWoman.Rain(w, WetWoman.Pool).Falls;
         for (; _tick < tick; _tick++)
         {
             // Drops, whoever wades, and she herself.
