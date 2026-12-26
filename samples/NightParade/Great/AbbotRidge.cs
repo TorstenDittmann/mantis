@@ -108,7 +108,7 @@ internal sealed partial class Abbot
     /// <summary>While he hangs over the ridge, one of the nine may turn a fan. The first is always the youngest.</summary>
     private void Fans(Hunter h, Vector3 toward)
     {
-        if (!Top || Ticks != 10) return; if (_friends < 0) { _friends = Friends(_w); if (_friends == 0) { _w.Tell("Nine faces look up from the yard. Nobody moves.", 220); return; } } if (_friends == 0 || Age - _asked < 1300) return; _asked = Age; _friends--;
+        if (!Top || Ticks != 10) return; if (_friends < 0) { _friends = Friends(_w); if (Patient) _friends = Math.Max(2, _friends + 1); if (_friends == 0) { _w.Tell("Nine faces look up from the yard. Nobody moves.", 220); return; } } if (_friends == 0 || Age - _asked < (Patient ? 700 : 1300)) return; _asked = Age; _friends--;
         Span<int> was = stackalloc int[3]; for (int i = 0; i < 3; i++) was[i] = LongWind.Tall(_w, i); int goal = 0; for (int q = 0; q < 4; q++) { goal = q; if (Dot(LongWind.Toward(q), toward) < -.6f) break; }
         // One begins, and the others do as he does.
         int first = (Helped) % 3; for (int k = 0; k < 3; k++) { int i = (first + k) % 3; if (was[i] == goal) continue; if (k == 0) LongWind.Turn(_w, i, goal); else _turning.Add((_w.Tick + k * 13, i, goal)); _fans[i] = goal; } Helped++; _w.Facts["wind.helps"] = Helped.ToString(); _last = -1; _w.Tell(Helped == 1 ? "Down in the yard the youngest has turned his fan." : Helped == 2 ? "The one with the broom has turned his." : "And now a third.", 200);
