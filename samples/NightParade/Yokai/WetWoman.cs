@@ -41,7 +41,9 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
         (-1240.6f, 594.2f, .95f, .24f), (-1238.4f, 592.6f, .75f, .20f), (-1236.3f, 591.3f, .85f, .26f), (-1234.0f, 590.6f, .70f, .20f), (-1231.6f, 588.9f, 1.05f, .30f), (-1229.6f, 587.0f, .70f, .22f),
         (-1262.4f, 593.0f, .90f, .24f), (-1264.6f, 591.4f, .75f, .20f), (-1266.4f, 589.4f, .95f, .28f), (-1268.6f, 588.2f, .70f, .22f), (-1231.0f, 604.4f, .85f, .24f), (-1229.2f, 606.2f, .95f, .28f), (-1227.2f, 607.8f, .75f, .22f)
     ];
-    public static bool Tended(Vector3 p) { foreach (var s in Slabs) if (Far(p, new(s.X, 0, s.Z)) < s.R + .5f) return true; return Depth(p) > .05f || Far(p, Bath) < 2.2f || Ground.SegmentFar(p, Bath, Before_) < .8f; }
+    public static bool Tended(Vector3 p) { foreach (var s in Slabs) if (Far(p, new(s.X, 0, s.Z)) < s.R + 1.5f) return true; foreach (var o in Others) if (Far(p, o) < .75f) return true; return Depth(p) > .05f || Far(p, Bath) < 4.4f || Ground.SegmentFar(p, Bath, Before_) < 2.4f; }
+    /// <summary>Others have stood here before: where their stones went into the earth.</summary>
+    public static readonly Vector3[] Others = [new(-1259.6f, 0, 604.6f), new(-1264.2f, 0, 603.0f), new(-1267.4f, 0, 605.8f), new(-1271.0f, 0, 603.6f), new(-1262.4f, 0, 607.2f), new(-1242.6f, 0, 603.4f), new(-1275.4f, 0, 602.4f)];
     /// <summary>No trees round the pool and where one walks in circles.</summary>
     public static bool Opens(Vector3 p) => Far(p, new(-1246, 0, 606)) < 27;
     public static void Solids(Plan plan) { foreach (var s in Slabs) plan.Box(Ground.On(new(s.X, 0, s.Z), -.4f), new(s.R * 1.7f, .4f + s.High, s.R * 1.5f), s.X, new(1, 1, 1, 0)); }
@@ -140,7 +142,8 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
         if (Depth(h.Feet) is > .02f and var deep) h.Wade(deep);
         bool rains = Mood is not (Wets.Away or Wets.Gone) && !_ends; _falls = Math.Clamp(_falls + (rains ? 1 : -1) / 480f, 0, 1); _soft = Math.Clamp(_soft + (_falls > .05f ? 1 / 300f : -1 / 5400f), 0, 1);
         if (Mood == Wets.Away) { Comes(h, far); return; } if (Mood == Wets.Takes) { Brings(h); return; } _lid = MathF.Max(0, _lid - 1 / 110f);
-        if (Mood is Wets.Gone) { if (far > 220 || End(w) == "" && _rest == 0) Leaves(); return; }
+        if (Mood is Wets.Gone) { if (_ends) Sunk = MathF.Min(1, Sunk + 1 / 200f); if (far > 220 || End(w) == "" && _rest == 0) Leaves(); return; }
+        if (_staged != "") { string how = _staged; _staged = ""; Poses(how, h); }
         Carry(); bool listed = w.Foes.Contains(this), wants = Hostile || Mood is Wets.Washes or Wets.Offers or Wets.Follows or Wets.Lies; if (wants && !listed) w.Foes.Add(this); else if (!wants && listed) w.Foes.Remove(this);
         float high = 1.45f, sunk = 0, veil = 1, tongue = 0, holds = 0;
         switch (Mood)
@@ -222,7 +225,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     {
         _lid = MathF.Min(1, _lid + 1 / 38f); h.Feet = h.FeetBefore; if (Ticks < 130) return; int nights = int.TryParse(w.Fact("wet.nights"), CultureInfo.InvariantCulture, out int n) ? n + 1 : 1; w.Facts["wet.nights"] = $"{nights}"; bool had = w.Fact("wet.guards") == ""; w.Facts["wet.guards"] = "lost";
         Leaves(); _lid = _lidBefore = 1; _rest = 60 * 240; _falls = 0; h.Place(Ground.On(Bath + new Vector3(1.4f, 0, -2.2f)), Pool - Bath); h.Health = MathF.Min(h.Health, 55); w.Hour = (w.Hour + 5) % 24; if (w.Dog.Mood == Dogs.Heel) w.Dog.Place(Ground.On(Bath + new Vector3(3.2f, 0, -3)), Dogs.Heel);
-        w.Tell(had ? "You wake at the edge of the pool. It is dry. Your arm guards are gone, and your arms are blue to the elbow." : "You wake at the edge of the pool. Everything is dry but you.", 360);
+        w.Tell(had ? "You wake at the edge of the pool. The rain is over. Your arm guards are gone, and your arms are blue to the elbow." : "You wake at the edge of the pool. Everything is dry but you.", 360);
     }
 
     // ---------------------------------------------------------------- when the child was put down
@@ -271,10 +274,20 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     private void Ends(string how)
     {
-        w.Facts["wet"] = how; w.Foes.Remove(this); var h = w.Hunter; (Carried, h.Load, h.Cradles) = (false, 0, false); _ends = true; Lies_ = how == "fed" ? null : Lies_; Go(Wets.Gone); if (how != "killed") w.Charms++;
+        w.Facts["wet"] = how; if (how != "fed") { w.Facts["wet.ditch"] = string.Create(CultureInfo.InvariantCulture, $"{Feet.X:F1},{Feet.Z:F1}"); _lay = [.. Line]; } w.Foes.Remove(this); var h = w.Hunter; (Carried, h.Load, h.Cradles) = (false, 0, false); _ends = true; Lies_ = how == "fed" ? null : Lies_; Go(Wets.Gone); if (how != "killed") w.Charms++;
         if (how == "killed") { w.Cue("scream", Head, 1); w.Tell("The rain stops at once. What lies there is a ditch full of reeds, nine steps long.", 320); }
         else if (how == "bound") { w.Cue("cloth", Feet, 1); w.Tell("Tied with her own hair she becomes quiet, then green, then a ditch with reeds. It is only raining.", 320); }
         else { w.Cue("breath", Feet, .8f); w.Speak("“He is dry,” she says. “Nobody ever brought him back dry.”", 260); }
+    }
+
+    /// <summary>How far she has become a ditch with reeds, from 0 to 1.</summary>
+    public float Ditch => End(w) is "bound" or "killed" ? Mood == Wets.Gone && _lay != null ? Math.Clamp(Ticks / 260f, 0, 1) : 1 : 0; private Vector3[]? _lay;
+    /// <summary>She is still seen for a moment, while she sinks into the ground.</summary>
+    public bool Ending => _ends && Mood == Wets.Gone && Sunk < .99f && End(w) != "";
+    /// <summary>The bends in which she lay, also for whoever comes back in another year.</summary>
+    public Vector3[] Left(ProjectGame w)
+    {
+        if (_lay != null) return _lay; var at = w.Fact("wet.ditch").Split(','); var from = at.Length == 2 && float.TryParse(at[0], CultureInfo.InvariantCulture, out float x) && float.TryParse(at[1], CultureInfo.InvariantCulture, out float z) ? new Vector3(x, 0, z) : new Vector3(-1258, 0, 604); return _lay = [.. Enumerable.Range(0, Points).Select(i => Ground.On(from + new Vector3(i * .19f, 0, .8f * SinCos(i * .27f).Sin)))];
     }
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
@@ -307,4 +320,20 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
         string how = words.Length > 1 ? words[1] : "road"; if (how is "fed" or "bound" or "killed") w.Facts["wet"] = how; var n = Of(w); n.Begins(); n._staged = how; Vector3 at = how is "road" or "fed" ? new(-1222, 0, 597) : Bath + new Vector3(1.2f, 0, -4.6f), look = how == "road" ? new(-1260, 0, 600) : Bath; return (Ground.On(at), Math.Atan2(-(look.X - at.X), -(look.Z - at.Z)));
     }
     private string _staged = "";
+    private void Poses(string how, Hunter h)
+    {
+        void Trail(Vector3 from, Vector3 to, float deep) { var way = Unit(Flat(to - from)); float all = Far(from, to); for (int i = 0; i * Prints.Stride < all; i++) Prints.Of(w).Leave(h, Mark.Sandal, Ground.On(from + Scale(way, i * Prints.Stride) + Scale(Right(way), i % 2 == 0 ? .11f : -.11f)), way, i % 2 == 0, deep); }
+        switch (how)
+        {
+            case "offers": Go(Wets.Offers); Ticks = 60; break;
+            case "holds": (Carried, Walked) = (true, 1); Go(Wets.Under); Sunk = 1; break;
+            case "stone": (Carried, Walked) = (true, 78); Go(Wets.Under); Sunk = 1; break;
+            case "reads": h.Place(Ground.On(new Vector3(-1266, 0, 599.5f)), new(1, 0, .02f)); Trail(new(-1251, 0, 604), new(-1256, 0, 599), .5f); Trail(new(-1256, 0, 599), new(-1266, 0, 599.4f), .9f); Lay(new(-1251, 0, 604), new(0, 0, 1)); (Carried, Walked, _at, _said) = (true, 50, 1, 1); Go(Wets.Reads); break;
+            case "coils": Lies_ = Ground.On(h.Feet + Scale(h.Ahead, 3)); Walked = 80; Lay(Lies_.Value + new Vector3(1.1f, 0, 0), new(1, 0, 0)); Go(Wets.Coils); w.Facts["wet.guards"] = "lost"; break;
+            case "face": Lay(h.Feet + Scale(h.Ahead, 2.1f), h.Ahead); High = HighBefore = 1.2f; Fight(h); _ring = 2.2f; _next = 2; break;
+            case "ring": Lies_ = Ground.On(h.Feet + Scale(h.Ahead, .8f)); Fight(h); break;
+            case "knot" or "down":
+                var middle = h.Feet + Scale(h.Ahead, 3.4f); Lay(middle, h.Ahead); if (how == "knot") { _way.Clear(); for (int i = 0; i < 130; i++) { var (s, c) = SinCos(i * .083f); _way.Add(Flat(middle) + new Vector3(s * 1.25f, 0, c * 1.1f)); } Feet = Ground.On(_way[^1]); Knot = Feet; } High = .3f; Shape(); Go(Wets.Lies); Ticks = 200; break;
+        }
+    }
 }

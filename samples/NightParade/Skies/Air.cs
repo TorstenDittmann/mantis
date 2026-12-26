@@ -63,7 +63,7 @@ internal sealed class Air
         if (Tale.Seat.Weather(w) is { Over: > 0 } own) { here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, own.Over); here = Spell.Mix(here, here with { Rain = 0 }, own.Dry); }
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         // The wet woman brings her own rain, and the ground stays soft for a while.
-        if (Yokai.WetWoman.Rain(w, at) is { Soft: > 0 } hers) { here = Spell.Mix(here, new(.85f, .7f, 0, 0, .10f, new(1.4f, .6f)) { Wet = 1 }, hers.Soft); here = Spell.Mix(here, new(1, .8f, .75f, 0, .22f, new(2.4f, 1.1f)) { Wet = 1 }, hers.Falls); }
+        if (Yokai.WetWoman.Rain(w, at) is { Soft: > 0 } hers) { here = Spell.Mix(here, new(.85f, .7f, 0, 0, .10f, new(1.4f, .6f)) { Wet = .8f }, hers.Soft); here = Spell.Mix(here, new(1, .8f, .75f, 0, .22f, new(2.4f, 1.1f)) { Wet = .8f }, hers.Falls); }
         // The parade brings its own dark along. One sees the row that one is in, and lights before it.
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
         // Two armies stand in the marsh by night, and nothing falls on them.
