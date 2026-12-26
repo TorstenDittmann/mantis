@@ -59,5 +59,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.puddles *= 1. - .9 * smoothstep(10., 38., away) * (1. - .7 * trod);
     // Far away the wet bends of the ground are too small to see, and a whole slope would mirror the sky like a pane.
     s.wet *= 1. - .7 * max(1. - smoothstep(.94, .99, normalize(i.normal).y), smoothstep(18., 70., away));
-    snowed(s, p, normalize(i.normal), raised, .035 + .0006 * away);
+    snowed(s, p, normalize(i.normal), raised, .035 + .0006 * away); snowWay(s, p, share.z / max(1. - share.w, .02));
 }
