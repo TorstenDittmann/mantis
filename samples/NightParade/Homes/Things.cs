@@ -76,11 +76,12 @@ internal static partial class Things
     /// <summary>A flat or deep basket: canes woven over and under ribs.</summary>
     public static void Basket(Maker m, float r, float high, Look? look = null)
     {
-        look ??= Looks.Bamboo; bool few = m.Spare || m.Coarse; int ribs = few ? 17 : 23, per = few ? 2 : 4, sides = few ? 4 : 5, rows = Math.Max(4, (int)(high / (few ? .0145f : .011f))); float thick = few ? .0066f : .0050f; Vector3 At(float a, float t, float o) { float rr = r * (.72f + .28f * Sin(t * PI / 2)) + o; return new(Cos(a) * rr, .008f + t * high, Sin(a) * rr); }
-        for (int k = 0; k < rows; k++) { var ring = new Vector3[ribs * per + 1]; for (int i = 0; i <= ribs * per; i++) ring[i] = At(i * Tau / (ribs * per), k / (float)rows, .0045f * Cos(i * PI / per + k * PI)); m.Tube(look, ring, _ => thick, null, sides, null, 0, false, .04f); }
-        for (int i = 0; i < ribs; i++) { float a = i * Tau / ribs; m.Tube(look, [new(0, .006f, 0), At(a, 0, 0) * new Vector3(.6f, 1, .6f), At(a, 0, 0), At(a, .5f, 0), At(a, 1, 0)], _ => .0042f, null, 5, null, 0, false, .03f); }
-        for (int k = 1; k < 9; k++) { var ring = new Vector3[ribs * 2 + 1]; float f = k / 9f; for (int i = 0; i <= ribs * 2; i++) { var p = At(i * Tau / (ribs * 2), 0, 0); ring[i] = new(p.X * f, .008f + .003f * Cos(i * PI / 2 + k * PI), p.Z * f); } m.Tube(look, ring, _ => .0050f, null, 5, null, 0, false, .04f); }
-        for (int k = 0; k < 2; k++) { var rim = new Vector3[41]; for (int i = 0; i <= 40; i++) rim[i] = At(i * Tau / 40, 1, (k - .5f) * .012f) + new Vector3(0, .004f * Sin(i * PI / 2 + k * PI), 0); m.Tube(look, rim, _ => .0065f, null, 6, null, 0, false, .05f); }
+        // The wall is one surface, dark where the light does not reach. Only broad bands stand out from it, over one rib and under the next, and no two are equally wide.
+        look ??= Looks.Bamboo; bool few = m.Coarse; int ribs = few ? 9 : 13, bands = few ? 4 : Math.Clamp((int)(high / .062f), 4, 7), n = ribs * 2; Vector3 At(float a, float t, float o) { float rr = r * (.72f + .28f * Sin(t * PI / 2)) + o; return new(Cos(a) * rr, .008f + t * high, Sin(a) * rr); }
+        foreach (int s in (int[])[1, -1]) m.Sheet(look, (u, v) => At(u * Tau, v, s * .003f - .004f), n, 3, s > 0 ? Vector3.UnitY : -Vector3.UnitY, (u, v) => new(u * r * 6, v * high), (u, v) => new(Vector3.One * (s > 0 ? .50f + .12f * v : .34f + .22f * v), 1), (u, v, _) => { float a = u * Tau; return Vector3.Normalize(new(Cos(a) * s, .12f, Sin(a) * s)); });
+        m.Sheet(look, (u, v) => { var p = At(u * Tau, 0, 0); return new(p.X * v, .012f, p.Z * v); }, ribs, 1, Vector3.UnitY, (u, v) => new(u * r * 4, v * r), (_, _) => new(Vector3.One * .42f, 1));
+        for (int k = 0; k < bands; k++) { float t = (k + .45f) / bands, wide = high / bands * (.30f + .10f * Maker.Dice(k + (int)(r * 100), 436)); var ring = new Vector3[n + 1]; for (int i = 0; i <= n; i++) ring[i] = At(i * Tau / n, t, .006f * Cos(i * PI + k * PI)); m.Tube(look, ring, _ => wide, new Vector3(1, .97f, .92f) * (.85f + .3f * Maker.Dice(k + (int)(r * 100), 437)), 4, null, 0, false, .04f); }
+        { var rim = new Vector3[n + 1]; for (int i = 0; i <= n; i++) rim[i] = At(i * Tau / n, 1, 0) + new Vector3(0, .006f * Sin(i * 1.7f), 0); m.Tube(look, rim, _ => .015f, new(1.15f, 1.08f, .98f), 5, null, 0, false, .05f); }
     }
 
     /// <summary>A straw sandal: a sole of rope sewn side by side, a thong and two loops. It points along X.</summary>
