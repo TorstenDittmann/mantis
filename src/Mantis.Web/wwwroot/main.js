@@ -794,8 +794,12 @@ async function start() {
     } catch (error) {
         live.started(update, error);
     }
-    last ??= standalone && game.ConfigureLive
-        ? game.ConfigureLive(setting, invitation) : game.Configure(setting, trace ?? '');
+    if (last === undefined && standalone && game.ConfigureLive) {
+        game.ConfigureLive(setting, invitation);
+        // A player's page never shows the game's own recording, and some take seconds to make.
+        last = player && !game.Cinematic?.() ? 0 : game.LastTick();
+    }
+    last ??= game.Configure(setting, trace ?? '');
     if (game.Seed) {
         const seed = game.Seed();
         if (params.has('seed') && seed !== setting)

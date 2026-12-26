@@ -16,6 +16,76 @@ public class ActionMapTests
         ]);
 
     [Fact]
+    public void TapHoldCountsTicksHandlesFastTapsAndRestoresMidHold()
+    {
+        var input = new ActionInput(Map());
+        int fire = input.Map.IndexOf("fire");
+        var button = new TapHold(3);
+        ButtonGesture Tick() => button.Advance(input.Sample(), fire);
+        input.Set("Mouse0", 1);
+        input.Set("Mouse0", 0);
+        Assert.Equal(ButtonGesture.Tap, Tick());
+        Assert.Equal(ButtonGesture.None, Tick());
+        input.Set("Mouse0", 1);
+        Assert.Equal(ButtonGesture.None, Tick());
+        Assert.Equal(ButtonGesture.None, Tick());
+        var saved = button;
+        input.Set("Mouse0", 0);
+        Assert.Equal(ButtonGesture.Tap, Tick());
+        input.Set("Mouse0", 1);
+        input.Sample();
+        button = saved;
+        Assert.Equal(ButtonGesture.HoldStarted, Tick());
+        Assert.True(button.Holding);
+        Assert.Equal(ButtonGesture.None, Tick());
+        input.Set("Mouse0", 0);
+        input.Set("Mouse0", 1);
+        Assert.Equal(ButtonGesture.HoldReleased, Tick());
+        Assert.Equal(1, button.HeldTicks);
+        button.Reset();
+        input.ReleaseAll();
+        Assert.Equal(ButtonGesture.None, Tick());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TapHold(0));
+        Assert.Throws<InvalidOperationException>(() => default(TapHold).Advance(input.Sample(), fire));
+    }
+
+    [Fact]
+    public void OneTickHoldCanReleaseAndRestartInOneFrame()
+    {
+        var input = new ActionInput(Map());
+        var button = new TapHold(1);
+        int fire = input.Map.IndexOf("fire");
+        input.Set("Mouse0", 1);
+        Assert.Equal(ButtonGesture.HoldStarted, button.Advance(input.Sample(), fire));
+        input.Set("Mouse0", 0);
+        input.Set("Mouse0", 1);
+        Assert.Equal(ButtonGesture.HoldReleased | ButtonGesture.HoldStarted, button.Advance(input.Sample(), fire));
+        Assert.True(button.Holding);
+    }
+
+    [Fact]
+    public void RemappingRebuildsEachActionsBindingsInDeclarationOrder()
+    {
+        var input = new ActionInput(Map());
+        input.Set("Mouse0", 1);
+        input.Map = new ActionMap([new("x", ActionKind.Axis), new("go"), new("y", ActionKind.Axis)],
+            [new("KeyA", "x", Scale: 1e8f), new("KeyB", "go"), new("KeyC", "x", Scale: -1e8f),
+             new("KeyD", "x"), new("KeyD", "go"), new("MouseX", "x")]);
+        var frame = new ActionFrame(3);
+        foreach (var key in new[] { "KeyA", "KeyB", "KeyC", "KeyD" }) input.Set(key, 1);
+        input.Add("MouseX", 3);
+        input.Sample(frame);
+        Assert.Equal(4, frame.Axis(0));
+        Assert.True(frame.Pressed(1));
+        Assert.Equal(0, frame.Axis(2));
+        input.Set("KeyB", 0);
+        input.Sample(frame);
+        Assert.Equal(1, frame.Axis(0));
+        Assert.True(frame.Held(1));
+        Assert.False(frame.Released(1));
+    }
+
+    [Fact]
     public void RejectsInvalidMaps()
     {
         Assert.Throws<ArgumentException>(() => new ActionMap([new("a"), new("a")], []));

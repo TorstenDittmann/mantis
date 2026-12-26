@@ -36,6 +36,11 @@ public readonly record struct SpatialSound(SoundClip Clip, Vector3? Position = n
     /// </summary>
     public int Priority { get; init; }
 
+    /// <summary>Optional game ID for a source of one-shot sounds. Loops have their own slots.</summary>
+    public int? Emitter { get; init; }
+    /// <summary>Drop this one-shot if the emitter already has this many active voices. Zero disables the cap.</summary>
+    public int EmitterLimit { get; init; }
+
     /// <summary>
     /// Keep the pitch while <see cref="AudioMixer.Speed"/> slows the rest of the game, for example for the player's own
     /// heartbeat. Music and UI sounds always do.
@@ -335,13 +340,17 @@ public sealed partial class AudioPlayer
     private readonly Loop[] _loops = new Loop[LoopLimit];
     private readonly AudioLoops _wanted = new();
     private long _serial;
+    private readonly Dictionary<int, int> _emitterCounts = [];
+
+    /// <summary>One-shots rejected before global voice selection, included in Dropped.</summary>
+    public int EmitterDrops { get; private set; }
 
     private record struct Voice(SpatialSound Sound, float Level, long Order);
     private record struct Loop(string? Key, SpatialSound Sound, bool Playing);
 
     /// <summary>One-shots that replaced a playing voice.</summary>
     public int Stolen { get; private set; }
-    /// <summary>One-shots dropped because every voice was busy with a louder or more important sound.</summary>
+    /// <summary>One-shots rejected by an emitter cap or by the global voice limit.</summary>
     public int Dropped { get; private set; }
 
     /// <summary>A host without pitch or loop support. Loops stay silent and pitch is ignored.</summary>
@@ -401,19 +410,33 @@ public sealed partial class AudioPlayer
     private void Retarget(AudioMixer settings, AudioListener listener, AudioLoops wanted)
     {
         _host.Configure(settings);
+        _emitterCounts.Clear();
         for (int i = 0; i < _voices.Length; i++)
         {
             ref var voice = ref _voices[i];
             if (voice.Order == 0) continue;
             var mix = settings.Mix(voice.Sound, listener);
             if (!_host.Update(i, mix)) voice = default;
-            else voice.Level = mix.Left * mix.Left + mix.Right * mix.Right;
+            else
+            {
+                voice.Level = mix.Left * mix.Left + mix.Right * mix.Right;
+                if (voice.Sound.Emitter is { } id) _emitterCounts[id] = _emitterCounts.GetValueOrDefault(id) + 1;
+            }
         }
         AdvanceLoops(settings, listener, wanted);
     }
 
     private void StartOneShot(AudioMixer settings, AudioListener listener, SpatialSound sound)
     {
+        // Reject a saturated source before computing distance, occlusion and filter settings.
+        if (sound.EmitterLimit < 0 || sound.EmitterLimit > 0 && sound.Emitter == null)
+            throw new ArgumentException("A positive voice cap requires an emitter ID.", nameof(sound));
+        if (sound.EmitterLimit > 0 && _emitterCounts.GetValueOrDefault(sound.Emitter!.Value) >= sound.EmitterLimit)
+        {
+            EmitterDrops++;
+            Dropped++;
+            return;
+        }
         var mix = settings.Mix(sound, listener);
         float level = mix.Left * mix.Left + mix.Right * mix.Right;
         if (level == 0 || AudioMixer.StartSample(sound, false) is not { } offset) return;
@@ -428,8 +451,10 @@ public sealed partial class AudioPlayer
                 return;
             }
             Stolen++;
+            if (voice.Sound.Emitter is { } old) _emitterCounts[old]--;
         }
         voice = _host.Start(slot, sound.Clip, false, mix, offset) ? new(sound, level, ++_serial) : default;
+        if (voice.Order != 0 && sound.Emitter is { } id) _emitterCounts[id] = _emitterCounts.GetValueOrDefault(id) + 1;
     }
 
     private void AdvanceLoops(AudioMixer settings, AudioListener listener, AudioLoops wanted)

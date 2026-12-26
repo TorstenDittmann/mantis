@@ -53,7 +53,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         while (left.Count > 0)
         {
             string next = left.MinBy(t => w.Hero.Flat(traces.Spot(t)))!; var spot = traces.Spot(next); var way = w.Hero.Feet - spot; way.Y = 0; float far = MathF.Max(.1f, Exact.Length(way)); var stands = w.Level.On(spot.X + way.X / far * 1.6f - way.Z / far * 1.1f, spot.Z + way.Z / far * 1.6f + way.X / far * 1.1f);
-            danforth?.Stop(); danforth?.Go(2.4f, stands); danforth?.Face(() => spot); w.Aim("Find out what happened here", handle: next, way: Around(w, spot));
+            danforth?.Stop(); danforth?.Go(2.4f, stands); danforth?.Face(() => spot); w.Aim("Find out what happened here", handle: next, way: Around(w, spot)); w.Mark(x => left.Select(t => x.Level.Handle(t)).OfType<Handle>().Where(h => !h.Used).Select(h => h.At));
             yield return () => left.Any(t => w.Level.Handle(t) is { Used: true }); foreach (string found in left.Where(t => w.Level.Handle(t) is { Used: true }).ToArray())
             {
                 left.Remove(found); yield return w.Walking(); yield return w.Hush(); if (found == "corral") { Plate(w, "corral", "the wall of the dogs", traces.Spot(found) + new Vector3(-.3f, .3f, 0), w.Level.On(Plan.Corral.X - 6.6f, Plan.Corral.Z + 1.2f) + new Vector3(0, .6f, 0), 4.2f); w.Aim("Photograph the wall", handle: "plate-corral"); yield return w.Done("plate-corral"); yield return w.Walking(); }
@@ -83,7 +83,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         while (!found)
         {
             // The nearest that he has not compared yet. It does not say which one is right.
-            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(SixGraves.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
+            int next = Enumerable.Range(0, 6).Where(i => !tried.Contains(i)).DefaultIfEmpty(SixGraves.His).MinBy(i => w.Hero.Flat(mounds.At(i))); w.Aim("Whose grave is on the stone?", handle: $"mound-{next}"); w.Mark("mound-"); int known = tried.Count; bool bare = mounds.Bare(next); yield return () => digs >= 0 || tried.Count != known || mounds.Bare(next) != bare;
             if (digs < 0) continue; int grave = digs; digs = -1; w.Rest(); w.Level.Handles.RemoveAll(h => h.Id == $"mound-{grave}"); w.Be(new Dig(mounds.At(grave), share => mounds.Dig(w, grave, share), grave == SixGraves.His ? 7 : 5)); OldOne? body = null; yield return () => { if (body == null && w.Role is Dig { Share: > .5f }) body = Rise(grave); return w.Role is Walk; }; body ??= Rise(grave); w.Hero.Feel.Push(new(0, 0, .04f), new(.03f, 0, 0));
             found = grave == SixGraves.His; if (!found) { w.Speak(Lines06.Other); yield return w.Hush(); }
         }
@@ -146,7 +146,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         // The way back leads past the dead, and something has been there before him.
         if (Traces.Of(w).Given.Count == 0) Give(w); w.Play("grief", .5f); var tin = Traces.Of(w).Given[^1]; w.Level.Add(new("given", tin + new Vector3(0, .08f, 0), "Look at the tin", _ => { }) { Hold = .4f, Reach = 2.6f, Grip = "touch" }); w.Aim("Go back to the others", handle: "given", way: w.Hero.Feet is { Z: > 44, X: > 12 } ? [w.Level.On(29.6f, 53), w.Level.On(29.6f, 40), w.Level.On(20, 39.4f)] : w.Hero.Feet is { Z: > 44, X: > 0 } ? [w.Level.On(4, 46)] : []); yield return w.Done("given"); w.Rest(); w.Speak(Lines06.Row); yield return w.Hush(); yield return w.After(1.2f);
         // Nobody says a word on the way to the wireless, so nobody has to walk it.
-        w.Hero.Place(w, w.Level.On(-13.4f, -5.2f), -MathF.PI / 2); w.Cut = true; w.Find<Person>("mctighe")?.Put(w.Level.On(-16.4f, -7.6f), 1.6f); w.Find<Person>("danforth")?.Put(w.Level.On(-11.2f, -3.6f), -1.4f); w.Find<Person>("ropes")?.Put(w.Level.On(-9.6f, -7.4f), -1.6f);
+        yield return w.Veil(); w.Hero.Place(w, w.Level.On(-13.4f, -5.2f), -MathF.PI / 2); w.Cut = true; w.Find<Person>("mctighe")?.Put(w.Level.On(-16.4f, -7.6f), 1.6f); w.Find<Person>("danforth")?.Put(w.Level.On(-11.2f, -3.6f), -1.4f); w.Find<Person>("ropes")?.Put(w.Level.On(-9.6f, -7.4f), -1.6f);
         var set = w.Level.On(-20, -6) + new Vector3(-1.05f, .80f, 0); w.Level.Add(new("lie", set + new Vector3(.12f, .02f, .30f), "Send: it was the wind", x => { x.Know("graves.lied"); x.Level.Handle("truth")!.Used = true; }) { Grip = "touch", Hold = 1 }); w.Level.Add(new("truth", set + new Vector3(.12f, .02f, -.42f), "Send what the plates show", x => { x.Know("graves.honest"); x.Level.Handle("lie")!.Used = true; }) { Grip = "touch", Hold = 1 });
         w.Speak(Lines06.World); w.Aim("Tell the world", handle: "lie"); yield return w.Done("lie"); w.Speak(Lines06.Told); w.Rest(); yield return w.Hush();
     }

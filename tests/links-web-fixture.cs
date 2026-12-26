@@ -8,7 +8,7 @@ namespace MantisProject;
 
 /// <summary>
 /// A pursuer chases a runner over roofs with jumps, a climb and drops. A ledge breaks on the way, a crate falls into the
-/// route, and a guard behind a door listens to a bell and to the steps of the runner.
+/// route, and a guard watches the chase and listens to a bell and to the steps of the runner.
 /// </summary>
 public sealed class ProjectGame : Game
 {
@@ -26,6 +26,7 @@ public sealed class ProjectGame : Game
     private CharacterMotor[] _motors = [];
     private int _next, _links, _laps;
     private Hearing _heard, _bell;
+    private int? _focus;
 
     public override string Title => "Rooftop links";
     public override Replay<GameInput> Replay { get; } = new([new(1500, GameInput.None)]);
@@ -51,6 +52,7 @@ public sealed class ProjectGame : Game
         int hut = _rooms.AddRoom(new(-12, 6, -4), new(-8, 9, 4));
         _rooms.AddPortal(new(-8, 7, 0), hut, open: 0);
         (_next, _links, _laps, _heard, _bell) = (0, 0, 0, default, default);
+        _focus = null;
     }
 
     protected override void OnTick(GameInput input)
@@ -76,12 +78,15 @@ public sealed class ProjectGame : Game
         var ear = new Vector3(-10, 7.6f, 2);
         _heard = Perception.Listen(ear, new(_motors[0].Feet, 24, Tick), _rooms);
         _bell = Perception.Listen(ear, new(new(-4, 7, 0), 24, Tick), _rooms);
+        _focus = Perception.Focus(ear, Vector3.UnitX, new(24, MathF.PI / 3),
+            [new(0, _motors[0].Feet + Vector3.UnitY), new(1, _motors[1].Feet + Vector3.UnitY)], _world)?.Id;
     }
 
     public override JsonObject State => new()
     {
         ["runner"] = Agent(0), ["pursuer"] = Agent(1), ["courier"] = Courier(),
-        ["guard"] = new JsonObject { ["loudness"] = _heard.Loudness, ["bell"] = _bell.Loudness, ["portals"] = _heard.Portals, ["walls"] = _heard.Walls, ["open"] = _rooms.Open(0) },
+        ["guard"] = new JsonObject { ["focus"] = _focus, ["loudness"] = _heard.Loudness, ["bell"] = _bell.Loudness,
+            ["portals"] = _heard.Portals, ["walls"] = _heard.Walls, ["open"] = _rooms.Open(0) },
         ["chase"] = new JsonObject { ["links"] = _links, ["laps"] = _laps, ["debris"] = _debris.AllBoxes.Count() },
     };
 

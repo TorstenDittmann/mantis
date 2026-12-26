@@ -59,7 +59,9 @@ internal sealed class Journey
     public static IEnumerable<string> Known(Chapter chapter, string? beat) =>
         Book.All.Take(chapter.Number - 1).SelectMany(c => c.Beats).Concat(chapter.Beats.TakeWhile(b => b.Name != (beat ?? chapter.Beats[0].Name))).SelectMany(b => b.Leaves);
 
-    private void Go(Phase phase) => (Phase, Age, _shut) = (phase, 0, -1);
+    private void Go(Phase phase) => (Ended, Phase, Age, _shut) = (Phase == Phase.Play && phase == Phase.Page, phase, 0, -1);
+    /// <summary>Whether the page lies there because a chapter is over. Then it comes out of the dark, and after the title it just turns.</summary>
+    public bool Ended { get; private set; }
     private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); Mark(beat, known); }
     private void Mark(Beat beat, string[] known) { _untouched = false; if (beat == Chapter.Beats[0]) _starts[Chapter.Number] = known; _reached = Math.Max(_reached, Chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
     // The first chapter stands behind the title as a new game begins it. So whoever has no save goes into that one and does not wait for another.
@@ -81,6 +83,17 @@ internal sealed class Journey
     {
         var chapter = Chapter; _stage = "rehearsal";
         foreach (var beat in chapter.Beats) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
+    }
+
+    /// <summary>Go through the beats that are still to come on this ground of another world, in the same places. It says false while the ground is still laid.</summary>
+    public IEnumerable<bool> Rehearse(World first)
+    {
+        var chapter = first.Chapter; _stage = "rehearsal"; world.Share(first);
+        foreach (var beat in chapter.Beats.SkipWhile(b => b.Name != first.Beat.Name).TakeWhile(b => chapter.Ground(b.Name) == first.Chapter.Here))
+        {
+            world.Facts.Clear(); world.Facts.UnionWith(first.Facts); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, false, same: true);
+            while (world.Level.Later.Count > 0) { yield return false; world.Level.Later.Dequeue()(); } Go(Phase.Play); yield return true;
+        }
     }
 
     // ---- What is kept

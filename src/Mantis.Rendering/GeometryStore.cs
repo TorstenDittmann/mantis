@@ -23,6 +23,8 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     public abstract void Compress();
     void GeometryCompression.IWaiting.Idle() => Compress();
 
+    /// <summary>The box of these vertices, for <see cref="InstanceBlocks"/>.</summary>
+    public InstanceBlocks.MeshBounds? Bounds;
     /// <summary>What a renderer found out about this data. It never changes for unrevised data.</summary>
     public object? Encoding;
     /// <summary>The most precise GPU form any mesh over this data needs. It never goes back.</summary>
@@ -32,6 +34,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     /// Preparing it plans the pipelines of both.
     /// </summary>
     public bool Morphs;
+    /// <summary>
+    /// The vertices change to show the same thing in another detail, such as ground between two grids. Nothing in the
+    /// world moves, so renderers give them no motion of their own.
+    /// </summary>
+    public bool Still;
     /// <summary>
     /// Set for indices that stay while the vertices over them change in place, as those of a character do. Renderers
     /// then take the time to sort them. New indices with every change are not worth it.
@@ -66,7 +73,9 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     private T[]? _data;
     // The array in use again, if any, stays shared. Readers index it through the mesh, so it also stays for a moment.
     private byte[]? _compressed;
-    private readonly WeakReference<T[]> _again = new(null!);
+    // Most stores never need it, and a game that builds meshes for every picture would leave a handle behind for each.
+    private WeakReference<T[]>? _again;
+    private readonly Lock _gate = new();
 
     private GeometryStore(T[] data) => (_data, Length) = (data, data.Length);
     /// <summary>Data that is still in storage. The caller sets Dropped to say how it loads.</summary>
@@ -83,15 +92,15 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     public T[]? TryLoad()
     {
         if (Data is { } data) return data;
-        lock (_again)
+        lock (_gate)
         {
             if (_data is { } other) return other;
             if (_compressed == null) return null;
-            if (!_again.TryGetTarget(out var again))
+            if (_again == null || !_again.TryGetTarget(out var again))
             {
                 again = new T[Length];
                 GeometryCompression.Expand(_compressed, again);
-                _again.SetTarget(again);
+                (_again ??= new(again)).SetTarget(again);
                 // A mesh over the expanded array is a variant of this one, not new geometry.
                 Stores.Add(again, this);
             }
@@ -104,7 +113,7 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     public override void Release()
     {
         if (Dropped == null) return;
-        lock (_again)
+        lock (_gate)
         {
             _compressed = null;
             Volatile.Write(ref _data, null);
@@ -116,11 +125,11 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
         if (OperatingSystem.IsBrowser() || Dropped == null && !Compact || Data is not { } data) return;
         // An array that was only expanded for a reader still has its compressed form.
         var compressed = Volatile.Read(ref _compressed) ?? GeometryCompression.Compress(data);
-        lock (_again)
+        lock (_gate)
         {
             // A renderer can have uploaded and released it in the meantime.
             if (compressed == null || _data == null) return;
-            _again.SetTarget(data);
+            (_again ??= new(data)).SetTarget(data);
             Volatile.Write(ref _compressed, compressed);
             Volatile.Write(ref _data, null);
         }

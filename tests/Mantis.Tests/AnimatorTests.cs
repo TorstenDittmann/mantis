@@ -35,6 +35,86 @@ public sealed class AnimatorTests
             Turn("hold", 1, .5f, 2)
         ]);
 
+    [Fact]
+    public void ContactFollowsAMovingLedgeWithACapAndStillStopsAtAWall()
+    {
+        var root = RootMotion.Extract(Rig(), Slide("reach", Vector2.UnitY, 1), "root").Root!;
+        Assert.Equal(.3f, root.Approach(0, .25f, new(0, 4), .05f).Move.Y, 5);
+        Assert.Equal(default, root.Approach(1, 1, default, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => root.Approach(.4f, .3f, default, 1));
+        var motor = new CharacterMotor(Vector3.Zero, new(.2f, .6f, .2f));
+        PhysicsBox[] wall = [PhysicsBox.FromBounds(new(-2, -3, .8f), new(2, 3, 1))];
+        Vector2 position = default, stopped = default;
+        var hand = new Vector2(0, .15f);
+        for (int i = 0; i < 60; i++)
+        {
+            var ledge = new Vector2(i < 30 ? 0 : .1f, 1.25f);
+            RootStep Step(Vector2 at) => root.Approach(i / 60f, (i + 1) / 60f, ledge - at - hand, .01f);
+            position += Step(position).Move;
+            stopped += motor.Follow(Step(stopped), 0, wall, gravity: 0).Moved;
+        }
+        Assert.InRange(Vector2.Distance(position + hand, new(.1f, 1.25f)), 0, .00001f);
+        Assert.InRange(stopped.Y, .59f, .601f);
+    }
+
+    [Fact]
+    public void VisualPoseStaggersOnlyVisualWorkAndDecaysFromTheLastVisibleFrame()
+    {
+        var graph = new AnimatorGraph(Rig(), Parameters, [new("body",
+            [new("walk", new ClipMotion("fwd")), new("still", new ClipMotion("idle"))],
+            [new("walk", "still", 0, Condition.IsTrue("go"))])]);
+        var animator = graph.CreateAnimator();
+        var visual = new VisualPose(animator, [.1f, 0, 0, 0]);
+        animator.Update(.5f);
+        Assert.True(visual.Sample(0, 4));
+        Assert.False(visual.Sample(1, 4));
+        animator.SetBool("go", true);
+        animator.Update(Tick);
+        var state = animator.Capture();
+        Assert.True(visual.Sample(2, 4));
+        Assert.False(visual.Sample(2, 4));
+        Assert.Equal(.5f, visual.Bones[0].Translation.Z, 4);
+        Assert.Equal(state, animator.Capture());
+        Assert.Equal(0, Pose(animator)[0].Translation.Z);
+        animator.Update(.05f);
+        visual.Sample(4, 4);
+        Assert.Equal(.25f, visual.Bones[0].Translation.Z, 4);
+        animator.Update(.06f);
+        visual.Sample(8, 4);
+        Assert.Equal(Pose(animator), visual.Bones.ToArray());
+        visual.Reset();
+        Assert.True(visual.Sample(1, 4));
+        Assert.Throws<ArgumentException>(() => new VisualPose(animator, [.1f]));
+    }
+
+    [Fact]
+    public void SkippingOrRepeatingVisualSamplesKeepsRootTravelAndGameplayMarkersExact()
+    {
+        var clip = RootMotion.Extract(Rig(), Slide("walk", Vector2.UnitY, 1), "root");
+        var model = new SkinnedModel(Bones, [clip]);
+        var graph = new AnimatorGraph(model, [], [new("base", [new("walk", new ClipMotion("walk"))], [])]);
+        var every = graph.CreateAnimator();
+        var sparse = graph.CreateAnimator();
+        var visuals = new VisualPose(sparse);
+        var skin = model.CreatePose();
+        var hits = new List<int>();
+        float distance = 0;
+        for (int tick = 0; tick < 120; tick++)
+        {
+            every.Update(Tick);
+            sparse.Update(Tick);
+            if (visuals.Sample(tick, 4, 1)) visuals.Apply(skin);
+            Assert.False(visuals.Sample(tick, 4, 1));
+            Assert.Equal(every.RootDelta, sparse.RootDelta);
+            Assert.Equal(every.StateTime(), sparse.StateTime());
+            float last = distance;
+            distance += sparse.RootDelta.Move.Y;
+            if (last < .49f && distance >= .49f || last < 1.49f && distance >= 1.49f) hits.Add(tick);
+        }
+        Assert.Equal([29, 89], hits);
+        Assert.Equal(every.Capture(), sparse.Capture());
+    }
+
     private static AnimatorParameter[] Parameters =>
     [
         new("x", ParameterKind.Float), new("z", ParameterKind.Float), new("go", ParameterKind.Bool),
