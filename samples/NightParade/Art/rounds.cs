@@ -1039,6 +1039,29 @@ if (args is ["rope"])
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
 
+// The warm breath: the ice in the door behind the harp, the comb, the hands of the player, and the own hands in the cold.
+if (args is ["warm"])
+{
+    int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {what}"); }
+    ProjectGame New(string stage) { var w = new ProjectGame { Staged = stage }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 4; i++) w.StepCommand(default); return w; }
+    void Wait(ProjectGame w, int ticks) { for (int i = 0; i < ticks; i++) w.StepCommand(default); }
+    Handle? Find(ProjectGame w, string id) => MantisProject.Blade.Sister.Handles(w).Concat(MantisProject.Pass.Harp.Handles(w)).FirstOrDefault(h => h.Id == id);
+    foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        var w = New($"sister:{how}:goes@12"); var guide = new MantisProject.Blade.SisterGuide(); int i = 0; float deepest = 99; for (; i < 60 * 60 && w.Fact("sister.comb") == ""; i++) { w.StepCommand(guide.Press(w)); deepest = MathF.Min(deepest, w.Hunter.Feet.Z); }
+        Is($"{how}: comb {w.Fact("sister.comb")} after {i / 60} s and {w.Fact("sister.ice")} breaths, breath left {w.Hunter.Guard:0}", how == "none" ? w.Fact("sister.comb") == "" && deepest > MantisProject.Blade.Sister.Door.Z : w.Fact("sister.comb") == "taken" && w.Fact("sister.ice") == (how == "taken" ? "3" : "5"));
+        if (how == "none") { for (int k = 0; k < 400; k++) { w.Hunter.Yaw = 0; w.StepCommand(new(MoveY: 1, Held: PlayerButtons.Sprint)); deepest = MathF.Min(deepest, w.Hunter.Feet.Z); } Is("nobody walks through the ice", deepest > MantisProject.Blade.Sister.Door.Z); }
+    }
+    { var w = New("sister:half@12"); Wait(w, 1600); Is($"what is left open freezes again, {w.Fact("sister.ice")} of 3", w.Fact("sister.ice") == "2"); }
+    { var w = New("sister:hair:in:comb@12"); w.Hunter.Place(MantisProject.Pass.Harp.On(1.35f, 1.5f), new(0, 0, -1)); Wait(w, 60); Find(w, "harp.warm")?.Use(w); Wait(w, 80); Is("her hands are warm", w.Fact("harp.warm") == "1"); for (int k = 0; k < 40 && Find(w, "harp.comb") == null; k++) Wait(w, 60); Find(w, "harp.comb")?.Use(w); Wait(w, 1400); Is("she has the comb", w.Fact("sister.comb") == "given"); }
+    { var w = New("sister:heard:in:comb@12"); Wait(w, 30); Is("whoever is gone is not asked", Find(w, "sister.look") == null); Find(w, "sister.lay")?.Use(w); Is("the comb lies where she sat", w.Fact("sister.comb") == "laid"); }
+    foreach (string how in new[] { "none", "given" })
+    {
+        var w = New($"sister:{how}@12"); w.Hunter.Place(MantisProject.Pass.Harp.On(4, 9), new(0, 0, -1)); MantisProject.Pass.Cold.Freeze(w); float least = 1; for (int k = 0; k < 60 * 100; k++) { w.StepCommand(default); least = MathF.Min(least, MantisProject.Pass.Cold.Hands(w)); } Is($"{how}: frozen hands after 100 s in the snow {MantisProject.Pass.Cold.Hands(w):0.00}, {MantisProject.Pass.Cold.Slows(w)} ticks late", how == "none" ? least > .9f : MantisProject.Pass.Cold.Slows(w) == 0);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The guard that holds, given, taken, bound and without it: "guard" is the slam of the ape and three gusts, "guard sow" is a sow.
 if (args is ["guard", ..])
 {

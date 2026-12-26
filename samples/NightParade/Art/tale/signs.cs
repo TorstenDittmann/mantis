@@ -86,6 +86,19 @@ Paint("hands_breath", 460, 340, s =>
     for (int k = 0; k < 9; k++) { float x = 40 + k * 47 + 9 * (k % 3), h = 46 + 22 * (k * 5 % 4); Pull(s, [(x, 334, 4), (x + 7, 334 - h * .4f, 4.5f), (x - 4 + 3 * (k % 2), 334 - h * .8f, 3), (x + 9, 334 - h, 1)], 1.0f, .55f + .1f * (k % 4), false, 60 + k); }
 });
 // Somebody stands low, the blade across, and something great comes down on it. A small one holds on behind.
+Paint("hands_warm", 460, 360, s =>
+{
+    // The ice from above and from below, and the hole that has come into it.
+    for (int k = 0; k < 7; k++) { float x = 296 + 24 * k, l = 70 + 34 * ((k * 5) % 4) - 10 * Math.Abs(k - 3); Pull(s, [(x, 6, 12), (x + 3, l * .6f, 9), (x + 2, l + 34, 1)], .75f, .34f + .08f * (k % 3), false, 3 + k); }
+    for (int k = 0; k < 6; k++) { float x = 306 + 26 * k, l = 48 + 26 * ((k * 3) % 4); Pull(s, [(x, 356, 13), (x + 2, 356 - l * .6f, 9), (x + 4, 350 - l, 1)], .75f, .30f + .08f * (k % 3), false, 13 + k); }
+    // A breath that widens and loses itself.
+    Pull(s, [(168, 176, 4), (222, 172, 13), (280, 168, 26), (336, 176, 30), (372, 190, 10)], .42f, .34f, false, 20); Pull(s, [(168, 182, 3), (214, 192, 9), (262, 208, 16), (304, 216, 6)], .42f, .30f, false, 21); Pull(s, [(170, 170, 3), (216, 150, 7), (262, 132, 11), (296, 122, 3)], .40f, .28f, false, 22);
+    // The head under the hat, the hand before the mouth, the shoulders, and the back.
+    Pull(s, [(128, 154, 17), (134, 168, 18), (142, 178, 11)], 1.1f, .95f, false, 40); Wash(s, [(70, 142), (100, 116), (126, 104), (150, 112), (182, 140), (128, 138)], .92f, false, 41); Pull(s, [(64, 144, 2), (126, 139, 5), (190, 142, 2)], 1.1f, .98f, false, 42);
+    Pull(s, [(116, 200, 22), (92, 252, 32), (86, 312, 38), (88, 352, 40)], 1.15f, .95f, false, 43); Pull(s, [(116, 214, 14), (152, 262, 12), (186, 236, 8), (178, 206, 7), (170, 196, 4)], 1.15f, .92f, false, 44); Pull(s, [(172, 204, 4), (186, 190, 3), (190, 176, 1.5f)], 1.1f, .95f, false, 45); Pull(s, [(176, 208, 3), (194, 198, 2.6f), (200, 186, 1.2f)], 1.1f, .95f, false, 46);
+    // What runs down where it was warm.
+    Pull(s, [(330, 214, 3), (331, 250, 2.4f), (330, 274, 3.4f)], .8f, .6f, false, 60); Pull(s, [(356, 220, 2), (357, 240, 2.6f)], .8f, .55f, false, 61); Spray(s, 332, 286, 30, 6, 62);
+});
 Paint("hands_guard", 460, 380, s =>
 {
     // What comes: three great strokes out of the upper corner that bend round where one stands.

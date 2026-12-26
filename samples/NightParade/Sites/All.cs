@@ -34,7 +34,7 @@ internal static partial class All
         PaperHouse,
         Count,
         Parade,
-        Ropeway, BehindTheWater, Saddle_,
+        Ropeway, BehindTheWater, Saddle_, Sister_,
         Roots,
         Salt,
         Smithy,

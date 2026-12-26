@@ -95,7 +95,7 @@ public sealed partial class ProjectGame
         Tale.Remains.Tick(this);
         Tale.Count.Tick(this);
         Tale.Tablet.Tick(this);
-        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Homes.Three.Tick(this); Pass.Cold.Tick(this); Pass.Breath.Tick(this);
+        Tale.Bride.Tick(this); Tale.Wake.Walk(this); Tale.Upstairs.Evening(this); Tale.WayBack.Tick(this); Homes.Kitchen.Tick(this); Homes.Three.Tick(this); Pass.Cold.Tick(this); Blade.WarmBreath.Tick(this); Pass.Breath.Tick(this);
         Hounds.Cats.Of(this).Tick(this); Hounds.Vixen.Of(this).Tick(this); Hounds.Tarn.Of(this).Tick(this); Hounds.Kuzuha.Of(this).Tick(this); Hounds.Coldfire.Of(this).Tick(this); Hounds.Whiteout.Of(this).Tick(this); Hounds.Roadside.Of(this).Tick(this); Hounds.Snowed.Of(this).Tick(this); Prints.Of(this).Tick(this); Yielding.Of(this).Tick(this);
         White.Tokowa.Tick(this);
         if (Since % 10 == 0)
