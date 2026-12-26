@@ -84,19 +84,26 @@ internal static class SaruRobe
             {
                 int side = s; float cuff = .64f + .035f * l, bag = .285f - .006f * l; Vector3 a = B.Shoulder, b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two;
                 (Vector3 At, float Fore) Axis(float v) { float d = v * whole; return d < one ? (Vector3.Lerp(a, b, d / one), 0) : (Vector3.Lerp(b, w, (d - one) / Vector3.Distance(b, w)), (d - one) / Vector3.Distance(b, w)); }
-                float Deep(float v) => bag * Smooth(.30f, .62f, v) * (1 - .05f * Hill(v - 1, .1f));
+                // It begins behind the elbow, in one long bow: what hangs before it would stand out like a fin when the arm bends.
+                float Deep(float v) => bag * 1.18f * Smooth(.56f, .90f, v) * (1 - .16f * Smooth(.90f, 1, v));
+                float Rib(float hang, float deep, float v)
+                {
+                    float d = deep + .03f, from = Atan2(d, (v - one / whole) * whole + .02f), to = Atan2(d, (1 - v) * whole + .06f); return (.50f * Sin(from * 11 + side) + .30f * Sin(to * 13) * Smooth(.6f, .9f, v) + .28f * Sin(from * 23 + 2 * v)) * Smooth(.05f, .45f, hang) * Smooth(.20f, .50f, v);
+                }
                 (Vector3 P, float Down) Bag(float u, float v)
                 {
                     var (at, _) = Axis(v); var (sin, cos) = SinCos(u * Tau); var along = Vector3.Normalize(v * whole < one ? b - a : w - b); var down = Vector3.Normalize(B.Hangs - along * Vector3.Dot(B.Hangs, along)); var off = Vector3.Cross(along, down); float r = float.Lerp(.104f, .070f, Smooth(0, .55f, v)) - inside * .75f; float hang = Max(0, cos), deep = Pow(hang, .55f) * Deep(v);
-                    float fold = .010f * Sin(v * 17 + 3 * At(new Vector3(u * 3, v * 3, 1))) * Smooth(.1f, .4f, hang) + .009f * Sin(v * 31 + u * 9 + 4 * At(new Vector3(u * 2, v * 6, 1))) * Smooth(0, .1f, v) * Smooth(.75f, .45f, v) + .006f * Folds(u * Tau, v, l); float thin = 1 - .72f * Smooth(.15f, .8f, hang) * Smooth(.3f, .6f, v);
+                    float fold = .010f * Sin(v * 17 + 3 * At(new Vector3(u * 3, v * 3, 1))) * Smooth(.1f, .4f, hang) + .009f * Sin(v * 31 + u * 9 + 4 * At(new Vector3(u * 2, v * 6, 1))) * Smooth(0, .1f, v) * Smooth(.75f, .45f, v) + .006f * Folds(u * Tau, v, l); // It is pulled at the elbow and at the wrist, and from there the folds run down into the bag like the ribs of a fan. Both sides lie in them.
+                    fold += .040f * Rib(hang, deep, v);
+                    float thin = 1 - .72f * Smooth(.15f, .8f, hang) * Smooth(.3f, .6f, v);
                     return (at + down * (cos * r + deep) + off * (sin * r * thin + fold), deep);
                 }
                 int bagged = flesh.Sheet(Few(56), Few(48), true, (u, v) => Side(Bag(u, v).P, side), (u, v) =>
                 {
-                    var (p, down) = Bag(u, v); var (_, fore) = Axis(v); float k = Math.Clamp(down / B.SleevePiece - .5f, 0, 2); int piece = Math.Min(1, (int)k); float g = k - piece, loose = Smooth(.010f, .060f, down), near = Smooth(B.ByElbow, B.ByCuff, fore); int first = B.Sleeve + side * 2 * B.Pieces, other = first + B.Pieces;
-                    if (loose < .5f) { float arm = Smooth(.45f, .57f, v); return new(S.Arm + side, (1 - arm) * (1 - loose), S.Fore + side, arm * (1 - loose), first, loose * (1 - near), other, loose * near); }
+                    var (p, down) = Bag(u, v); var (_, fore) = Axis(v); float k = Math.Clamp(down / B.SleevePiece - .5f, 0, 2); int piece = Math.Min(1, (int)k); float g = k - piece, loose = Smooth(.010f, .060f, down) * Smooth(.56f, .64f, v), near = Smooth(B.ByElbow, B.ByCuff, fore); int first = B.Sleeve + side * 2 * B.Pieces, other = first + B.Pieces;
+                    if (loose < .5f) { float arm = Smooth(.52f, .70f, v); return new(S.Arm + side, (1 - arm) * (1 - loose), S.Fore + side, arm * (1 - loose), first, loose * (1 - near), other, loose * near); }
                     return new(first + piece, (1 - near) * (1 - g), first + piece + 1, (1 - near) * g, other + piece, near * (1 - g), other + piece + 1, near * g);
-                }, (u, v) => new(tone, .40f + .60f * Smooth(1, .96f, v), Max(Smooth(.955f, 1, v), 0), 1), new(.62f, whole), side == 1); Flatten(flesh, bagged, Few(56), Few(48), l);
+                }, (u, v) => new(tone, (.40f + .60f * Smooth(1, .96f, v)) * (.66f + .34f * Smooth(-.55f, .45f, Rib(Max(0, Cos(u * Tau)), Bag(u, v).Down, v) * (Sin(u * Tau) >= 0 ? 1 : -1))), Max(Smooth(.955f, 1, v), 0), 1), new(.62f, whole), side == 1); Flatten(flesh, bagged, Few(56), Few(48), l);
             }
         }
         // ---- A rope of straw round the belly instead of a belt, with a big knot in front, and paper in it.

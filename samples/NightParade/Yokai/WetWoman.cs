@@ -116,7 +116,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     private void Carry()
     {
         var h = w.Hunter; h.Load = Carried ? Weighs(Walked) : 0; h.Cradles = Carried; if (!Carried) return; float went = Far(h.Feet, h.FeetBefore); int was = (int)Walked; if (went < 1) Walked += went / Prints.Stride; int now = (int)Walked;
-        if (was < 24 && now >= 24) w.Tell("He is heavier than he was.", 200); if (was < 46 && now >= 46) w.Tell("He does not cry. He is cold.", 200); if (was < Heavy - 8 && now >= Heavy - 8) { w.Tell("It is a stone. The wet sleeves do not let go of your arms.", 280); w.Cue("stone-low", h.Feet, .6f); }
+        if (was < 24 && now >= 24) { w.Tell("He is heavier than he was.", 200); w.Cue("cloth-breathes", h.Eyes - new Vector3(0, .3f, 0), 1); } if (was < 46 && now >= 46) w.Tell("He does not cry. He is cold.", 200); if (was < Heavy - 8 && now >= Heavy - 8) { w.Tell("It is a stone. The wet sleeves do not let go of your arms.", 280); w.Cue("stone-low", h.Feet, .6f); }
         if (_pulls && went < .012f) { if (++Pulls % 30 == 1) w.Cue("cloth", h.Eyes, .7f); if (Pulls >= Out) Drop(); } else if (_pulls) { _pulls = false; Pulls = 0; }
         if (Far(h.Feet, Middle) > 175) Drop();
     }
@@ -169,7 +169,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
                 high = .7f; float a = Ticks * .02f; if (Ticks < 420) { var (s, c) = SinCos(a); Slides(Lies_!.Value + new Vector3(s * 1.05f, 0, c * 1.05f), 2.0f, .2f); } if (Ticks % 200 == 20) w.Cue("breath", Feet, .6f); if (_home && Ticks > 200) Ends("fed"); else if (Ticks > 60 * 16) { Lies_ = null; Under(); } break;
             case Wets.Circles or Wets.Lunges or Wets.Reels: Fights(h, ref high, ref veil); break;
             case Wets.Lies:
-                high = Mix(High, .25f, .1f); if (Knot != null && Ticks < 110) { var (s, c) = SinCos(Ticks * .21f); Ahead = Turn(Ahead, new(s, 0, c), .1f); if (Ticks % 26 == 4) w.Cue("slide", Feet, .7f); }
+                high = Mix(High, .25f, .1f); if (Knot != null && Ticks < 110) { var (s, c) = SinCos(Ticks * .21f); Ahead = Turn(Ahead, new(s, 0, c), .1f); if (Ticks % 26 == 4) w.Cue("wet-drag", Feet, .7f); }
                 if (Ticks > 60 * 55) { Knot = null; Health = MathF.Max(Health, 30); Under(); } break;
         }
         High = Mix(High, high, .07f); Sunk += Math.Clamp(sunk - Sunk, -.022f, .022f); Veil = Mix(Veil, veil, .08f); Tongue = Mix(Tongue, tongue, .2f); Holds = Mix(Holds, holds, .07f); if (Mood is not (Wets.Gone or Wets.Away)) Shape();
@@ -244,7 +244,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
             case Wets.Circles:
                 // Her head goes round, and the rest of her follows until the ring is shut. She never lays it over the child.
                 high = .75f; var drift = Flat(h.Feet - _middle); _middle += Scale(drift, .022f); _ring = MathF.Max(beside ? 3.0f : 1.3f, _ring - .0058f * pace); _angle += _turns * 4.3f * pace / 60 / MathF.Max(1.2f, _ring); { var (s, c) = SinCos(_angle); Slides(_middle + new Vector3(s * _ring, 0, c * _ring), 5.4f * pace, .3f); }
-                if (Ticks % 80 == 20) w.Cue("slide", Feet, .6f); if (_ring < 1.55f && Far(h.Feet, _middle) < 1.3f) { Squeezes(h); return; }
+                if (Ticks % 80 == 20) w.Cue("wet-drag", Feet, .8f); if (_ring < 1.55f && Far(h.Feet, _middle) < 1.3f) { Squeezes(h); return; }
                 if (Ticks > _next && near is > 1.4f and < 6) { Go(Wets.Lunges); _hit = false; w.Cue("hiss", Head, 1); } break;
             case Wets.Lunges:
                 high = Ticks < Rears ? 1.55f : .95f; if (Ticks < Rears - 6) { Ahead = Turn(Ahead, Unit(Flat(h.Feet - Feet)), .16f); _aim = h.Feet; } if (Ticks == Rears) w.Cue("whoosh", Head, .9f);
@@ -315,6 +315,9 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     // ---------------------------------------------------------------- the studio
 
     /// <summary>wetwoman:road, :waits right before her, :offers, :reads with the stone in the arms and her behind one, :knot, :ring, :fed, :bound, :killed.</summary>
+    private static readonly string[] Says_ = ["“Hold him for a moment. My hands are wet.”", "“Everybody is in a hurry,” she says.", "“Only for a moment.”", "“Not on the ground,” she says.", "“He is dry,” she says. “Nobody ever brought him back dry.”"];
+    /// <summary>Where her voice comes from, for the sound.</summary>
+    public static Vector3? Mouth(ProjectGame w, string text) => Says_.Contains(text) ? Of(w).Head : null;
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
         string how = words.Length > 1 ? words[1] : "road"; if (how is "fed" or "bound" or "killed") w.Facts["wet"] = how; var n = Of(w); n.Begins(); n._staged = how; Vector3 at = how is "road" or "fed" ? new(-1222, 0, 597) : Bath + new Vector3(1.2f, 0, -4.6f), look = how == "road" ? new(-1260, 0, 600) : Bath; return (Ground.On(at), Math.Atan2(-(look.X - at.X), -(look.Z - at.Z)));

@@ -70,6 +70,19 @@ internal static partial class Travellers
             ["oyuki.settled.2"] = "“It does not like red beans,” says Oyuki. “It eats them because I carried them.”",
             ["oyuki.settled.4"] = "“Up there I am the small one,” says Oyuki. “I had missed that.”",
             ["oyuki.true"] = "“Step where it is trodden,” says Oyuki. “I have gone up here longer than the road has.”",
+            // The second page: what is only true today. briefs/words-roads-2.md.
+            ["matahachi.met.tazu"] = "“The salt goes ahead of you,” says Matahachi. “I said good day to both sacks.”",
+            ["matahachi.met.jiro"] = "“There goes a boy behind the salt,” says Matahachi. “He looks at me as if I were fast.”",
+            ["matahachi.met.doan"] = "“I ran past the two who count,” says Matahachi. “They have counted me as well.”",
+            ["matahachi.met.kinu"] = "“The needle woman is on her way,” says Matahachi. “She looked at my sleeve, so I ran faster.”",
+            ["kinu.met"] = "“The runner came by with a hole under his arm,” says Kinu. “I called, but he had already gone.”",
+            ["kinu.nobody"] = "“Nobody today,” says Kinu. “I have talked to the drawers.”",
+            ["sakubei.last"] = "“I am the last one,” says Sakubei. “I can see that nobody is behind me.”",
+            ["sakubei.wrong"] = "“You are going where I am looking,” says Sakubei. “I would not.”",
+            ["tazu.sits"] = "“I have put it down,” says Tazu. “Now I have to think of a reason to get up.”",
+            ["tazu.spring"] = "“The spring used to knock,” says Tazu. “I always put the salt down when it did.”",
+            ["tazu.knocks"] = "“It knocks again,” says Tazu. “I had put the salt down before I knew why.”",
+            ["oyuki.hurries"] = "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”",
             ["oyuki.suma"] = "Two rice cakes, still warm. One has a maple leaf under it.",
             ["oyuki.headman"] = "The account book. She has put a blade of grass between the pages.",
             ["oyuki.den"] = "A branch of red maple. She has broken it off where nobody will miss it.",
@@ -84,7 +97,7 @@ internal static partial class Travellers
         /// <summary>What somebody says at this meeting. There is one line at each.</summary>
         public static string For(ProjectGame w, string id)
         {
-            switch (id)
+            if (Today(w, id) is { } news) return news; switch (id)
             {
                 case "tazu":
                     if (Home(w)) return Next(w, "tazu.lives"); if (w.Fact("tazu.sack") != "") return Of("tazu.no"); if (Dead(w) && w.Fact("said.tazu.looks") == "" && w.Fact("met.tazu") != "") { w.Facts["said.tazu.looks"] = "1"; return Of("tazu.looks"); } return Next(w, "tazu");
@@ -98,6 +111,27 @@ internal static partial class Travellers
                 default: return Next(w, id);
             }
         }
+        /// <summary>What somebody knows that is only true today. Each of these once a day at most, and never before somebody has said good day.</summary>
+        private static string? Today(ProjectGame w, string id)
+        {
+            string? Once(string key, string now = "1") { if (w.Fact("today." + key) == now) return null; w.Facts["today." + key] = now; return Of(key); }
+            bool known = w.Fact("said." + id) != "";
+            switch (id)
+            {
+                case "tazu" when !Home(w) && w.Fact("tazu.sack") == "":
+                    if (Travellers.Of(w, "tazu").Sits && Travellers.Of("tazu").Breathes(w.Hour) && w.Fact("said.tazu.sits") == "") { w.Facts["said.tazu.sits"] = "1"; return Of("tazu.sits"); }
+                    if (known && w.Fact("nozuchi.spout") == "runs" && w.Fact("said.tazu.knocks") == "") { w.Facts["said.tazu.knocks"] = "1"; return Of("tazu.knocks"); }
+                    if (w.Fact("said.tazu") == "3" && w.Fact("nozuchi.spout") is not ("" or "runs") && w.Fact("said.tazu.spring") == "") { w.Facts["said.tazu.spring"] = "1"; return Of("tazu.spring"); } return null;
+                case "matahachi": return known && Met(w, id) is { } who ? Once("matahachi.met." + (who == "ine" ? "doan" : who == "tazu" && Home(w) ? "jiro" : who)) : null;
+                case "kinu": return !known || w.Fact("today.kinu") != "" ? null : (w.Facts["today.kinu"] = "1") is var _ && Met(w, id) == "matahachi" ? Of("kinu.met") : w.Hour > 11 && Met(w, id) == null ? Of("kinu.nobody") : null;
+                case "sakubei":
+                    var way = Travellers.Of(w, id).Ahead; if (w.Hour > 17 && Exact.Dot(w.Hunter.Ahead, way) > .5f && Once("sakubei.wrong") is { } wrong) return wrong;
+                    return w.Hour > 17.9f && !All_(w) ? Once("sakubei.last") : null;
+                case "oyuki": return w.Hour >= Travellers.Of(id).Hurries && !Travellers.Of(w, id).Back && w.Fact("hunt.ape") is not ("killed" or "bound") ? Once("oyuki.hurries") : null;
+                default: return null;
+            }
+        }
+        private static bool All_(ProjectGame w) => Travellers.All.Any(g => g.Id != "sakubei" && Away(w, g.Id));
         private static string Ape(ProjectGame w, string end) { w.Facts["said.matahachi.ape"] = end; return Of("matahachi.ape." + end); }
         /// <summary>The boy lay under a mat when the ice had gone.</summary>
         public static bool Dead(ProjectGame w) => w.Fact("castle.end") == "thaw" && w.Fact("castle.spear") == "";

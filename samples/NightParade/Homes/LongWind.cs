@@ -254,7 +254,7 @@ internal static class LongWind
         if (dark && w.Hunter.Lamp.Lit && canvas.Scene.HdrExposure is { } stops) { float white = 1 - Smooth(2.5f, 9, Vector3.Distance(canvas.Eye, Kitchen.On(0, 1.5f, LongYard.KZ + 1))); canvas.Scene.HdrExposure = stops - 2.2f * white * Math.Clamp((stops - 1) / 2, 0, 1);
             // Whoever comes close to somebody who eats holds a hand before the flame.
             if (Of(hour) == Hours.Meal) { var o = canvas.Eye - Kitchen.At; var (sn, cs) = SinCos(Kitchen.Turn); float x = o.X * cs - o.Z * sn, z = o.X * sn + o.Z * cs, off = Vector2.Distance(new(x, z), new(Math.Clamp(x, -2, LongYard.KX), LongYard.KZ + .8f)); Yokai.LampPicture.Broad = off < 8 ? .035f * Pow(Math.Clamp(off / 4.2f, .05f, 1), 1.6f) : 0; Yokai.LampPicture.Shy = .62f * (1 - Smooth(.8f, 3.2f, off)); } }
-        if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Task.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
+        if (far > 75) return; if (!_coming && !OperatingSystem.IsBrowser()) { _coming = true; Backstage.Run(() => { foreach (var piece in People.Ahead([.. Bodies.Select(b => (b, Likeness.Kind.Out, false)), .. Bodies.Select(b => (b, Likeness.Kind.Out, true))])) piece(); }); }
         bool hush = Hushed(w); var roof = Home.On(0, LongHall.Ridge + .5f, LongHall.M);
         for (int i = 0; i < 9; i++)
         {

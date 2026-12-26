@@ -168,7 +168,7 @@ internal sealed class Umbrellas
 
     // ---------------------------------------------------------------- the picture
 
-    private static bool _made; private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, false), (Who, Likeness.Kind.Out, true))) piece(); }); }
+    private static bool _made; private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Backstage.Run(() => { foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, false), (Who, Likeness.Kind.Out, true))) piece(); }); }
     /// <summary>How an umbrella lies that stands on its rim and the end of its handle.</summary>
     private static readonly float Leans = MathF.Atan2(Workshop.Long - .214f, Workshop.Wide);
     public void Draw(Canvas canvas, ProjectGame w)
