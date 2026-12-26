@@ -13,6 +13,7 @@ internal static partial class All
         Bell,
         Castle,
         Dolls,
+        Faces,
         FirstGate,
         Gatehouse,
         Hall,
