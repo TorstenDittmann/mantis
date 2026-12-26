@@ -34,7 +34,7 @@ internal static partial class Round
         /// <summary>It does not want anything from you any more.</summary>
         public bool Still, Gap; public Vector3? Post; private bool _hit; private float _lift; private Vector3 _from, _to;
         public bool Up => Mood is not (Moods.Falls or Moods.Lies); public bool Comes => Mood is Moods.Circles or Moods.Calls or Moods.Strikes;
-        public override bool Here => Up; public override bool Hostile => Up && !Still && !ring.Quiet; public override bool Open => Mood == Moods.Open; public override bool Dry => true; public override bool Treads => false; public override bool Reachable => false;
+        public override Vector3 Ink => new(.34f, .20f, .56f); public override bool Here => Up; public override bool Hostile => Up && !Still && !ring.Quiet; public override bool Open => Mood == Moods.Open; public override bool Dry => true; public override bool Treads => false; public override bool Reachable => false;
         public override Vector3 Head => Body[2].B; public override Vector3 Heart => Mix(Body[1].A, Body[1].B, .5f);
         public override string ToString() => $"{Who.Kind}{Who.Seed} {Mood} {Ticks} {Health:0} {Lives}";
         public void Go(Moods mood) { (Mood, Ticks, _hit) = (mood, 0, false); Who.Act = ""; Who.Since = 0; }

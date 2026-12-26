@@ -40,6 +40,19 @@ internal sealed class ParadePicture
 
     private void Show(ProjectGame w, Parade.Now n, Canvas canvas)
     {
+        if (n.Row < 4)
+        {
+            // The fog before them is blue, so that hats and lanterns stand before a cool ground, and the moon lies on their shoulders from one side.
+            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S + 11) + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (n.Row == 3 ? 420 : 170), 32) with { Scatter = 1 });
+            canvas.Lights.Add(LocalLight.Point(Parade.On(n.S - 3, -6.5f) + new Vector3(0, 5.2f, 0), new Vector3(.36f, .56f, 1) * 28, 13) with { Scatter = 0 });
+        }
+        else if (Parade.Wide(w) is > 0 and var clear)
+        {
+            // The same blue, over those who go ahead and over the road between them and you.
+            float you = Parade.Find(w.Hunter.Feet).S; var ahead = n.Row == 4 ? Parade.On(Reading.File(n) + 3) : canvas.Eye + new Vector3(canvas.Front.X, 0, canvas.Front.Z) * 13;
+            canvas.Lights.Add(LocalLight.Point(ahead + new Vector3(0, 15, 0), new Vector3(.16f, .34f, 1) * (400 * clear * Parade.Dark(w)), 36) with { Scatter = n.Row == 4 ? 0 : .7f });
+            if (n.Row == 4) canvas.Lights.Add(LocalLight.Point(Parade.On(you + 7, -4) + new Vector3(0, 12, 0), new Vector3(.20f, .38f, 1) * (150 * clear), 28) with { Scatter = .6f });
+        }
         Moves(w, n); Beheld.Draw(canvas, w); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
         foreach (var a in n.All)
         {
@@ -48,7 +61,7 @@ internal sealed class ParadePicture
             {
                 case Parade.Kind.Lamp: if (_lamps.TryGetValue(a.Seed, out var lamp)) {
                     lamp.Shape.Draw(canvas, lamp.Motion.Before, lamp.Motion.Now, .37f, false, .92f, light: false, bright: 4.5f); float beat = Skies.Candle.Flicker(canvas.Time + a.Seed * 3.7f); var fire = canvas.Between(lamp.Motion.Before.Fire, lamp.Motion.Now.Fire);
-                    canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : n.Row == 4 ? Reading.Bright(a) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .07f : .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
+                    canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.7f : n.Row == 4 ? Reading.File(n) > 0 ? 2.4f : Reading.Bright(a) : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = n.Row == 4 ? .07f : .26f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, Steps(canvas.Eye, feet), _pond.Before, _pond.Now, canvas.Blend, 1); break;
                 case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }

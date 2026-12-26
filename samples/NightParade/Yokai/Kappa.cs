@@ -40,7 +40,7 @@ internal sealed partial class Kappa : Foe
 
     public Kappa(ProjectGame w, int seed) : base(12) { _w = w; _dice = new SeededRandom(seed, 9); Health = 100; }
 
-    public override bool Here => Mood != KappaMood.Gone;
+    public override Vector3 Ink => new(.12f, .44f, .12f); public override bool Here => Mood != KappaMood.Gone;
     public override bool Hostile => Mood is not (KappaMood.Gone or KappaMood.Lurk or KappaMood.Rise or KappaMood.Kneel or KappaMood.Dead);
     public override bool Open => Mood is KappaMood.Dry or KappaMood.Stumble || Mood == KappaMood.Bow && Ticks > 70;
     public override bool Reachable => Hostile && Mood is not (KappaMood.Drag or KappaMood.Flood or KappaMood.Under);

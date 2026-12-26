@@ -33,7 +33,7 @@ internal sealed class Wheel(ProjectGame w) : Foe(3)
     public float Tip { get; private set; } public int Passes { get; private set; } public int Missed { get; private set; } public (int Age, Vector3 At) Struck_ = (-999, default);
     private float _lean, _side = 1, _spin; private bool _hit; private Vector3 _from;
 
-    public bool Stands => Mood != Rolls.Away; public override bool Here => Stands; public override bool Hostile => Mood is Rolls.Comes or Rolls.Passes or Rolls.Turns; public override bool Reachable => false; public override bool Treads => false;
+    public bool Stands => Mood != Rolls.Away; public override Vector3 Ink => new(.92f, .30f, .03f); public override bool Here => Stands; public override bool Hostile => Mood is Rolls.Comes or Rolls.Passes or Rolls.Turns; public override bool Reachable => false; public override bool Treads => false;
     public override bool Dry => true; public override bool Hard(int part) => true; public override bool Open => Mood == Rolls.Turns; public override Vector3 Head => Pose.Hub; public override Vector3 Heart => Pose.Hub;
     public override string ToString() => $"{Mood} {Ticks} tip {Tip:F2} passes {Passes} missed {Missed} speed {Speed:F1} at {Feet:F1}";
 

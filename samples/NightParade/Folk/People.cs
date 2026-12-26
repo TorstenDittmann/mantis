@@ -54,7 +54,7 @@ internal static class People
     /// <summary>The pole of a boat in the hands of whoever does <see cref="Work.Poles"/>, as a place in the world: its lower end is the middle, and +Z goes up along it. The water answers where it goes in.</summary>
     public static Matrix4x4 Pole(string id) => Known.TryGetValue(id, out var seen) ? Works.Poled(seen.Body.Beat) * seen.Body.Place : Matrix4x4.CreateTranslation(0, -1000, 0);
     // What the eyes are on while the hands work, how far the back bends over it, and how many turns it takes in a second.
-    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Whisks => (default, .10f, 3.1f), Work.Sips => (default, 0, .3f), Work.Straps or Work.Shoulders => (default, 0, 0), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Forges => (new(-.02f, .46f, .46f), .16f, 1.5f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), Work.Pastes => (new(0, .45f, .32f), .14f, .22f), Work.Wets => (default, 0, .30f), Work.Broom => (new(-.10f, 0, .66f), .12f, .24f), Work.Heels => (new(0, 0, 1.3f), -.03f, .1f), Work.Edge => (default, .05f, .1f), Work.Beads => (default, .05f, .55f), Work.Hush => (default, .03f, .1f), _ => (default, 0, .2f) };
+    private static (Vector3 On, float Bow, float Pace) Busy(Work does) => does switch { Work.Mends => (new(.02f, .36f, .30f), .16f, .40f), Work.Whisks => (default, .10f, 3.1f), Work.Sips => (default, 0, .3f), Work.Eats => (new(.04f, .42f, .34f), .08f, .17f), Work.Straps or Work.Shoulders => (default, 0, 0), Work.Carves => (new(-.02f, .36f, .34f), .20f, .95f), Work.Forges => (new(-.02f, .46f, .46f), .16f, 1.5f), Work.Drums => (default, .05f, 2.4f), Work.Beats => (default, .03f, 2.1f), Work.Claps => (default, .02f, 1.7f), Work.Clappers => (default, .04f, 1.3f), Work.Poles => (default, 0, .25f), Work.Sews => (new(.03f, .36f, .28f), .16f, .34f), Work.Sweeps => (new(-.10f, 0, .62f), .16f, .42f), Work.Leans => (default, .06f, .1f), Work.Rakes => (new(0, 0, .95f), .16f, .33f), Work.Stirs => (new(0, .40f, .75f), .15f, .20f), Work.Pastes => (new(0, .45f, .32f), .14f, .22f), Work.Wets => (default, 0, .30f), Work.Broom => (new(-.10f, 0, .66f), .12f, .24f), Work.Heels => (new(0, 0, 1.3f), -.03f, .1f), Work.Edge => (default, .05f, .1f), Work.Beads => (default, .05f, .55f), Work.Hush => (default, .03f, .1f), _ => (default, 0, .2f) };
 
     /// <summary>
     /// The bodies of those who will soon be met, as pieces of work, so that no picture has to wait for them. On a computer they are made beside the game, in a browser one in every few pictures.
@@ -63,7 +63,7 @@ internal static class People
     public static IEnumerable<Action> Ahead(params (string Id, Likeness.Kind Dressed, bool Sits)[] who)
     {
         foreach (var (id, dressed, sits) in who) if (Has(id)) foreach (var piece in Likeness.Ahead(Whose(id), dressed, sits)) yield return piece;
-        foreach (var (id, _, _) in who) foreach (var piece in Chores.Ahead(Whose(id))) yield return piece;
+        foreach (var (id, _, _) in who) foreach (var piece in Chores.Ahead(Whose(id))) yield return piece; foreach (var piece in Dusk.Ahead()) yield return piece;
     }
 
     private static readonly Dictionary<(string, Likeness.Kind, bool), Task> Made_ = [];
@@ -210,7 +210,7 @@ internal static class People
     {
         if (!Has(soul.Id)) return false; if (game.Voice != _voice) (_voice, _voiceAt) = (game.Voice, canvas.Time + game.Waits);
         var feet = canvas.Between(soul.Before, soul.Feet); float far = Vector3.Distance(feet, canvas.Eye); bool talks = game.VoiceTicks > 0 && far < 4 && _voice.Contains('“') && !game.Souls.Any(s => s != soul && s.Here && Vector3.Distance(s.Feet, canvas.Eye) < far);
-        var (does, sits) = soul.Busy?.Invoke(game) ?? (Work.None, false); if (far < 4 && does != Work.Pastes) does = Work.None;
-        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 && (does == Work.None || talks) ? canvas.Eye : null, sits, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60, Does: does, Soaked: Yokai.MillHouse.Soaked(game, soul.Id)));
+        var (does, sits) = soul.Busy?.Invoke(game) ?? (Work.None, false); if (Dusk.Eats(game, soul)) (does, sits) = (Work.Eats, true); if (far < 4 && does is not (Work.Pastes or Work.Eats)) does = Work.None;
+        return Draw(canvas, new(soul.Id, feet, soul.Ahead, far < 7 && (does == Work.None || talks || does == Work.Eats && far < 3.4f && canvas.Time % 9 < 3) ? canvas.Eye : null, sits, talks ? _voice : null, canvas.Time - _voiceAt, Speed: Exact.Far(soul.Before, soul.Feet) * 60, Does: does, Soaked: Yokai.MillHouse.Soaked(game, soul.Id), Idles: Chores.May(game, soul.Id)));
     }
 }
