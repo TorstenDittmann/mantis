@@ -140,12 +140,12 @@ internal static class Charcoal
     public static void Draw(Canvas canvas, float lies, bool burns, bool bowl)
     {
         if (!canvas.Sees(Fire, 9, 260)) return; float far = Vector3.Distance(canvas.Eye, Fire); Built.Draw(canvas, Matrix4x4.CreateTranslation(Fire));
-        if (far > 45 || !burns) return; Cup.Draw(canvas, Matrix4x4.CreateTranslation(Yours)); if (bowl) Cup.Draw(canvas, Matrix4x4.CreateRotationY(1) * Matrix4x4.CreateTranslation(Its));
+        if (far < 45) Cup.Draw(canvas, Matrix4x4.CreateTranslation(Yours)); if (far < 45 && bowl) Cup.Draw(canvas, Matrix4x4.CreateRotationY(1) * Matrix4x4.CreateTranslation(Its)); if (!burns) return;
         _fire ??= [new(EffectLibrary.Flames(.20f), 3, Fire + new Vector3(0, .07f, 0), 0), new(EffectLibrary.Embers(.18f), 5, Fire + new Vector3(0, .10f, 0), 0), new(EffectLibrary.Flames(.055f), 9, Fire + new Vector3(.03f, .07f, .02f), 0)];
         for (int i = 0; i < 3; i++) { _fire[i].Advance(canvas.Time); if (i == 1 || i == 0 == lies < .5f) _fire[i].Draw(canvas.Scene); }
-        Drips(canvas);
+        if (far < 45) Drips(canvas);
         // The fire has melted the snow around it, and no flake reaches it. What keeps them off hangs so high that nobody sees its shadow.
         canvas.Scene.Batches.Add(new(Warm, [new(Matrix4x4.CreateTranslation(Fire + new Vector3(.08f, 9, .28f)), Vector4.One)]) { Passes = RenderPass.Shadow, Layers = 4 });
-        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.66f * glow), 9) with { Scatter = .4f, Shadows = true });
+        float glow = (1 - .86f * lies) * (1 + .06f * Sin(canvas.Time * 9) + .04f * Sin(canvas.Time * 23)); canvas.Lights.Add(LocalLight.Point(Fire + new Vector3(.03f * Sin(canvas.Time * 7), .36f, .02f), new Vector3(1, .44f, .13f) * (.66f * glow * (1 + 3 * Clamp((far - 40) / 50, 0, 1))), far < 45 ? 9 : 14) with { Scatter = .4f, Shadows = far < 45 });
     }
 }

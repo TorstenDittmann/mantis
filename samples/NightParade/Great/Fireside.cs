@@ -27,6 +27,7 @@ internal sealed class Fireside : Hunt
     private sealed class White { public float Much; }
     private static readonly ConditionalWeakTable<ProjectGame, White> Whites = [];
     internal static void Step(ProjectGame w) { var much = Whites.GetValue(w, _ => new()); much.Much = w.Running is Fireside ? MathF.Min(1, much.Much + 1 / 540f) : MathF.Max(0, much.Much - 1 / 3600f); }
+    internal static float Lid(ProjectGame w, float blend) => w.Running is Fireside && Of(w).Sits is >= 0 and var sits ? Offering.Blink(w.Tick - sits + blend) : 0;
     internal static void Forget(ProjectGame w) => Whites.Remove(w);
     internal static bool Snowy(ProjectGame w) => Whites.TryGetValue(w, out var much) && much.Much > .02f;
     /// <summary>The fire burns in every night, until nobody lights it any more.</summary>
@@ -34,7 +35,7 @@ internal sealed class Fireside : Hunt
 
     /// <summary>The ticks at which things happen, counted from the moment one sits.</summary>
     internal const int Flat = 150, Comes = 168, Speaks = 262, Second = 560, Dog = 760, Cracks = 1010, Lies = 1330, Gone = 1348;
-    internal sealed class Now { public int T = -1, Heard = -9999, Said = -1; public bool No, Dogs; public Vector3 At, Noise; public readonly SatoriMotion Body = new(); public SnowTracks? Snow; public float Went; public int Steps; public Satori? It; public int Plan = -1, Wait, Answer, Stuck, Aside, Cuts; public Hears Last; public Vector3 Was, Trod; public Verdict Wish; public readonly SkinPose?[] Poses = new SkinPose?[3]; public bool Here => T is >= Comes and < Gone; }
+    internal sealed class Now { public long Sits = -1; public int T = -1, Heard = -9999, Said = -1; public bool No, Dogs; public Vector3 At, Noise; public readonly SatoriMotion Body = new(); public SnowTracks? Snow; public float Went; public int Steps; public Satori? It; public int Plan = -1, Wait, Answer, Stuck, Aside, Cuts; public Hears Last; public Vector3 Was, Trod; public Verdict Wish; public readonly SkinPose?[] Poses = new SkinPose?[3]; public bool Here => T is >= Comes and < Gone; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).T >= 0) { w.Hunter.Seated = false; w.Hunter.Low = 1.02f; } Games.AddOrUpdate(w, new Now { Snow = Of(w).Snow, Steps = Of(w).Steps }); w.Bound = 0; w.Dog.Leave(); }
@@ -100,6 +101,8 @@ internal sealed class Fireside : Hunt
         n.Went += Far(h.Feet, h.FeetBefore); if (n.T < 0 && n.Went > .68f) { n.Went = 0; Foot(Snowed(n), (int)Math.Min(int.MaxValue, w.Tick), h.Feet, h.Ahead, n.Steps++ % 2 * 2 - 1, .27f); }
         // Whoever goes away again, or waits until it is light, has met nobody. And it lets everybody go: it knows that they will come back.
         float far = Far(h.Feet, Charcoal.Fire); if (n.It is { Mood: not Hears.Kneels } && far > 48) { w.Rest("fight"); w.Speak("“You will come back. You have just thought of it.”", 260); return; } if (n.It == null && n.T < 0 && (far > 130 || !Dark(w) && !Shown(w))) { w.Rest("fire"); return; }
+        // While one sits down the eyes are shut for a moment.
+        if (n.T < 0 && n.Sits >= 0 && w.Tick - n.Sits >= 12) { n.T = 0; h.Lamp.Lit = false; h.Seated = true; h.Low = .96f; h.Feet = h.FeetBefore = Charcoal.Seat; h.Yaw = h.YawBefore = 0; h.Pitch = h.PitchBefore = -.30; }
         if (n.T < 0) return; int t = ++n.T; h.Feet = h.FeetBefore = Charcoal.Seat; if (h.Wants && t > Gone + 60) { Clear(w); return; }
         if (t == Flat) w.Cue("breath", Charcoal.Fire, .5f);
         if (t == Speaks) Says(w, "“You will look up now.”", 200);
@@ -140,7 +143,7 @@ internal sealed class Fireside : Hunt
     public override IEnumerable<Handle> Handles(ProjectGame w)
     {
         var n = Of(w); if (n.It is { } it) { if (it is { Hostile: true, Dark: false, Bamboo: null, Stock: > 0 }) yield return new("satori.bamboo", Charcoal.Fire + new Vector3(0, .15f, 0), "Push green bamboo into the embers", _ => it.Put()) { Reach = 2.4f, Fights = true }; yield break; }
-        if (n.T < 0) yield return new("satori.sit", Charcoal.Seat + new Vector3(0, .15f, 0), "Sit down and warm your hands", g => { Of(g).T = 0; var h = g.Hunter; h.Lamp.Lit = false; h.Seated = true; h.Low = .96f; h.Feet = h.FeetBefore = Charcoal.Seat; h.Yaw = h.YawBefore = 0; h.Pitch = h.PitchBefore = -.30; g.Cue("cloth", h.Feet, .5f); }) { Reach = 2.6f };
+        if (n.T < 0 && n.Sits < 0) yield return new("satori.sit", Charcoal.Seat + new Vector3(0, .15f, 0), "Sit down and warm your hands", g => { Of(g).Sits = g.Tick; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.6f };
     }
 
     /// <summary>What one finds there when nobody else sits at it.</summary>
@@ -171,7 +174,7 @@ internal sealed class Fireside : Hunt
     public static void Place(Canvas canvas, ProjectGame w)
     {
         Offering.Place(canvas, w);
-        if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n is { It: null } or { It.Dark: false } || n == null && Burns(w), n is not { Here: true } and not { It: not null });
+        if (!canvas.Sees(Charcoal.Fire, 9, 260)) return; var n = w.Running is Fireside ? Of(w) : null; Charcoal.Draw(canvas, n == null ? 0 : Flame(n, n.T + canvas.Blend), n is { It: null } or { It.Dark: false } || n == null && Burns(w), n == null ? w.Fact("hunt.satori") is not ("killed" or "bound") : n is not { Here: true } and not { It: not null });
         if (n?.It is { } it) SatoriFight.Draw(canvas, w, it);
         if (n is not { Here: true }) return; SatoriLook.Draw(canvas, n.Body, n.Poses, Charcoal.Other, MathF.PI);
         // It holds the second bowl in both hands, until the log cracks. Then nobody holds it.
