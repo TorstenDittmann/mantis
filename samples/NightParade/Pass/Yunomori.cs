@@ -127,7 +127,7 @@ internal static class Yunomori
 
     public static void Draw(Canvas canvas, ProjectGame game)
     {
-        var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = (hour is > 15.8f or < 7.2f) && !ColdWater.Dark(game); string end = game.Fact("hunt.water");
+        var middle = On(0, 0); float far = Vector3.Distance(canvas.Eye, middle); if (far > 620 || !Coming.Ready(far)) return; float hour = game.Hour, glow = Homestead.Glow(canvas); bool lit = (hour is > 15.8f or < 7.2f) && !ColdWater.Dark(game); string end = game.Fact("hunt.water");
         Bath.Value.Draw(canvas, lit, lit ? glow * .62f : glow); // On a dark day of snow three houses have lit their lamps at noon.
         bool dull = !lit && Skies.Air.Over(game, middle).Snow > .30f; for (int i = 0; i < Village.Value.Length; i++) { bool lamp = lit && !(end == "bound" && i % 2 == 1) || dull && i is 0 or 1 or 8; Village.Value[i].Draw(canvas, lamp, lamp ? glow * .62f : glow); } if (far > 160) return;
         var here = Matrix4x4.CreateTranslation(middle); var (near, fine, snow, floor, street, water, thaw, heavy, casts, close) = Yard.Value; void Add(Mesh mesh, string id, RenderPass passes = RenderPass.Both, int maps = Batch.AllCascades) => canvas.Scene.Batches.Add(new(mesh, [new(here, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-" + id, Passes = passes, ShadowCascades = maps, Layers = id[0] != 'y' || mesh.Indices.Length > 40_000 ? Shades.Fine : 1 });
