@@ -23,7 +23,7 @@ internal sealed class Enough : Hunt
     /// <summary>Whoever knows the word of the gate and lays a hand on the great door.</summary>
     public override bool Ready(ProjectGame w) => Far(w.Hunter.Feet, Castle.Hall) < 25 && w.Fact("castle.end") == "" && w.Fact("gate.word") != "" && w.Fact("castle.knock") != "";
 
-    internal sealed class Now { public Lord? It; public int Age, Wait, Rose = -1, Lit; public Order Last; public int Cuts, Plan; public Verdict Wish, Close; public bool Fought; }
+    internal sealed class Now { public Lord? It; public int Age, Wait, Rose = -1, Lit; public Order Last; public int Cuts, Plan; public System.Numerics.Vector3 Was; public int Round; public Verdict Wish, Close; public bool Fought; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = [];
     internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public override void Clear(ProjectGame w) { base.Clear(w); w.Bound = 0; w.Facts.Remove("castle.awake"); w.Facts.Remove("castle.fires"); Games.Remove(w); }

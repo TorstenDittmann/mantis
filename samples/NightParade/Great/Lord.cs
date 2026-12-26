@@ -16,7 +16,7 @@ internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, 
 /// </summary>
 internal sealed class Lord : Foe
 {
-    public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f; public const int Warns = 96, Out = 46;
+    public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly List<IceStroke> Strokes = [];
     public Order Mood { get; private set; } = Order.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The pieces of the winter that he still wears: 1 shoulders, 2 breast, 4 helmet. And how many ticks until the castle breathes.</summary>
@@ -58,7 +58,7 @@ internal sealed class Lord : Foe
                 int most = Late ? 4 : 3; bool strikes = _struck < most && Beat > Winds + 40; speed = Late ? 1.75f : 1.35f; if (Late && !strikes) speed = 2.1f;
                 // A fire is an insult. He goes to it before he does anything else.
                 if (_fire >= 0) { if (!Fires.Contains((char)('a' + _fire))) _fire = -1; else { goal = Castle.Hall + Castle.Basins[_fire]; if (Far(goal, Feet) < 1.75f && Beat > 70) { Go(Order.Snuffs); break; } speed *= 1.1f + .10f * Fires.Length; } }
-                if (_shoved > 0) _shoved--; if (far < 1.35f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
+                if (_shoved > 0) _shoved--; if (far < 1.48f && _shoved == 0 && Ticks > 10 && Dot(toward, Ahead) > .6f && h.Act is not (Act.Down or Act.Thrown)) { Go(Order.Shoves); break; }
                 if (_fire < 0) { if (strikes && far < 2.75f && Ticks > 16) { Kind = _struck == 0 && _dice.Chance(.6f) ? Cuts.Cleave : (Cuts)_dice.Next(0, 3); Go(Order.Strikes); break; } if (far < (strikes ? 2.0f : 1.7f)) speed = 0; }
                 // Chest to chest nobody can strike, and nobody can see. After the hilt he takes his distance again.
                 bool back = _fire < 0 && far < 1.75f && _shoved > 0; toward = Unit(Flat(goal - Feet)); if (back) { retreat = true; speed = 1.1f; }
@@ -81,8 +81,11 @@ internal sealed class Lord : Foe
         {
             var step = Scale(Mood == Order.Strikes ? Ahead : toward, (retreat ? -speed : speed) / 60); if (_stuck > 0) { _stuck--; step = Scale(Unit(toward + Scale(Right(toward), 1.6f * (_number % 2 == 0 ? 1 : -1))), speed / 60); } var was = Feet; Feet = Ground.Walk(Feet, step, Broad); if (Far(Feet, was) < speed / 60 * .35f && _stuck == 0) _stuck = 50;
         }
-        // Nobody stands inside of him.
-        float room = Mood is Order.Kneels or Order.Remembers or Order.Falls ? 1.25f : 1.2f; if (Mood != Order.Sits && far < room && h.Act != Act.Held) h.Shove(Scale(far > .01f ? Unit(you) : Ahead, (room - far) * .3f));
+        // Nobody stands so close that his armour is all one sees. You give way to him, and with a wall behind you he does.
+        if (Mood is not (Order.Sits or Order.Rises) && h.Act != Act.Held)
+        {
+            var apart = Flat(h.Feet - Feet); float now = Length(apart), missing = Room - now; if (missing > 0) { var off = now > .01f ? Unit(apart) : Ahead; h.Shove(Scale(off, MathF.Min(.06f, missing * .3f))); if (Mood is not (Order.Kneels or Order.Remembers or Order.Falls) && Room - Length(Flat(h.Feet - Feet)) is > .02f and var still) Feet = Ground.Walk(Feet, Scale(off, -MathF.Min(.04f, still * .2f)), Broad); }
+        }
         Stand(); Shape();
     }
 
@@ -113,7 +116,7 @@ internal sealed class Lord : Foe
             }
             if (s.Lands < 0 && Castle.Basins.Where((_, k) => Fires.Contains((char)('a' + k))).Any(b => Far(Castle.Hall + b, s.Middle) < IceStroke.Heat) || s.Melts > 0) { if (s.Melts++ == 0) _w.Cue("hiss", s.Middle, .5f); if (s.Melts > IceStroke.Lost) { Melted++; Strokes.RemoveAt(i); continue; } }
             if (s.Lands < 0 || --s.Lands >= 0) continue; s.Gone = 0; Landed++; _w.Cue("ice-burst", s.Middle, 1); _w.Quake(s.Middle, .25f);
-            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck(Late ? 20 : 24, h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
+            if (s.Holds(h.Feet, Tall, .34f)) { var a = h.Struck(Late ? 25 : 30, h.Feet + s.N, false, "order.lands"); if (a != Answer.Miss) { Hits++; _w.Once("What he has struck lands when the castle breathes.", 260); } }
             if (Hostile && _bare == 0 && (s.Holds(Feet, 1.9f, .62f) || s.Holds(Heart, .62f))) Struck(s);
         }
     }
