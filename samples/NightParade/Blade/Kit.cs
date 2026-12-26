@@ -10,13 +10,8 @@ using Bone = Mantis.Rendering.Bone;
 internal static class Kit
 {
     private static readonly Assets Stuff = Assets.Load(typeof(ProjectGame).Assembly);
-    private static readonly Dictionary<string, SurfaceMaps> Skins = Stuff.Scene("blade_skins").Primitives.ToDictionary(p => p.MaterialName, p => p.Mesh.Maps!);
     // Two surfaces for everything, with a number for what it is, as in arm.glsl and katana.glsl.
-    private static ShaderMaterial Worn(int kind, PbrMaterial start, string? skin = null)
-    {
-        var made = Stuff.Surface("blade_arm_look").CreateMaterial(start, new MaterialState { Blend = MaterialBlend.Opaque }).With("stuff", kind);
-        return skin == null ? made : made.With("weave", Skins[skin].BaseColor!).With("relief", Skins[skin].MetallicRoughness!);
-    }
+    private static ShaderMaterial Worn(int kind, PbrMaterial start) => Stuff.Surface("blade_arm_look").CreateMaterial(start, new MaterialState { Blend = MaterialBlend.Opaque }).With("stuff", kind);
     private static ShaderMaterial Forged(int kind, PbrMaterial start) => Stuff.Surface("blade_katana_look").CreateMaterial(start, new MaterialState { Blend = MaterialBlend.Opaque }).With("stuff", kind);
     private static readonly PbrMaterial Plain = new(Vector4.One, 0, .8f), Metal = new(Vector4.One, 1, .3f);
     private static SkinnedModel? _arm;
@@ -33,7 +28,7 @@ internal static class Kit
             var inverse = joints.Select(j => { var at = Vector3.Zero; for (int b = j; b >= 0; b = Rest[b].Parent) at += Rest[b].Translation; return Matrix4x4.CreateTranslation(-at); }).ToArray();
             var shading = name switch
             {
-                "skin" => Worn(0, Plain with { Scatter = new(.06f, .045f, .04f), ScatterDepth = .0015f, Translucency = new(.01f) }, "skin"), "cloth" => Worn(1, Plain, "hemp"),
+                "skin" => Worn(0, Plain), "cloth" => Worn(1, Plain),
                 "cord" => Worn(3, Plain), "beads" => Worn(4, Plain), _ => Worn(5, Metal)
             };
             return new SkinPart(name, new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = shading }, joints, inverse, [.. part.Influences]);
@@ -41,10 +36,12 @@ internal static class Kit
     }
 
     /// <summary>The coat over the arms, a coarser and older cloth than the quilted one. Its vertices keep where they were cut, like those of the arm.</summary>
-    public static ShaderMaterial Coat { get; } = Worn(2, Plain with { Translucency = new(.02f) }, "hemp");
+    public static ShaderMaterial Coat { get; } = Worn(2, Plain);
 
     public static (string Name, Mesh Mesh)[] Katana { get; } = Things("blade_katana");
     public static (string Name, Mesh Mesh)[] Scabbard { get; } = Things("blade_scabbard");
+    /// <summary>The stroke of a brush in the air behind the blade, see Swept.cs.</summary>
+    public static ShaderMaterial Air { get; } = Forged(6, Plain);
     /// <summary>The first and the last of the steps in which a blade is shortened, two centimetres each.</summary>
     public const int Least = 6, Most = 43;
     private static readonly Dictionary<int, (string Name, Mesh Mesh)[]> Ends = [];

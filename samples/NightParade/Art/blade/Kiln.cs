@@ -11,6 +11,8 @@ readonly record struct Marrow(string Bone, Vector3 A, Vector3 B, float Thick);
 /// <summary>A sculpture on its way to the game: parts, the bones that carry them, and the surface each one wears.</summary>
 sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, Marrow[] marrow)
 {
+    /// <summary>Parts that only one of the two arms wears. They leave no shadow on what lies under them.</summary>
+    public HashSet<string> Sometimes { get; } = [];
     sealed record Part(string Name, string Surface, Hide Hide, float[] Paint, (int, int, int, int)[] Joint, Vector4[] Weight, int Limb);
     readonly List<Part> _parts = [];
     /// <summary>1 for the model seen up close. Smaller values thin everything out for the distance.</summary>
@@ -73,7 +75,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
     public void Fire(string folder)
     {
         var clock = Stopwatch.StartNew(); var corners = new List<Vector3>(); var limb = new List<int>();
-        foreach (var p in _parts) foreach (int i in p.Hide.Index) { corners.Add(p.Hide.At[i]); if (corners.Count % 3 == 0) limb.Add(p.Joint.Length > 0 ? Limb(p.Joint[i].Item1) : 0); }
+        foreach (var p in _parts) if (!Sometimes.Contains(p.Name)) foreach (int i in p.Hide.Index) { corners.Add(p.Hide.At[i]); if (corners.Count % 3 == 0) limb.Add(p.Joint.Length > 0 ? Limb(p.Joint[i].Item1) : 0); }
         var tree = new Tree([.. corners], [.. limb]); int number = 0; var lift = Enumerable.Range(0, joints.Length).Select(Lifted).ToArray();
         var groups = _parts.GroupBy(p => p.Surface).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g =>
         {

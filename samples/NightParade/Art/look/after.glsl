@@ -19,6 +19,9 @@ void surface(inout Surface s, SurfaceInput i) {
     // The vertex color is where a point was before anything bent.
     vec3 rx = cx.xyz, ry = cy.xyz, q = abs(cross(rx, ry)); vec2 p, dx, dy;
     if (q.y > max(q.x, q.z)) { p = i.color.xz; dx = rx.xz; dy = ry.xz; } else if (q.x > q.z) { p = i.color.yz; dx = rx.yz; dy = ry.yz; } else { p = i.color.yx; dx = rx.yx; dy = ry.yx; }
+#elif defined(STROKE_ON)
+    // The same sum of UV and alpha for the place and for its two steps on the picture.
+    vec2 p = STROKE_ON(i.uv, i.color.a), dx = STROKE_ON(ux, cx.a), dy = STROKE_ON(uy, cy.a);
 #elif defined(STROKE_FLAT)
     vec2 p = i.uv * STROKE_FLAT, dx = ux * STROKE_FLAT, dy = uy * STROKE_FLAT;
 #else
