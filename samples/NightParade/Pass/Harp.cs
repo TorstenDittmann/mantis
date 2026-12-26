@@ -183,36 +183,44 @@ internal static class Harp
     /// <summary>How high the top of the rock is. At its sides it goes down to the land, and behind it the land comes up to it.</summary>
     private static float Rock(float x, float z)
     {
-        float land = L(x, z).Y, side = Smooth(11.2f, 5.6f, Abs(x + .3f * Maker.Wave(z * .5f, 1, 2701))), back = Smooth(-13.5f, -7.5f, z), top = 7.6f + .9f * Maker.Wave(x * .33f, z * .3f, 2702) + .35f * Maker.Wave(x * 1.1f, z * 1.1f, 2703) - .5f * Exp(-x * x / 6); return Max(land - .15f, float.Lerp(land - .15f, top, side * back));
+        // It has broken in great blocks, each with its own height, and it rises to the right as the neck of the harp does.
+        float land = L(x, z).Y, far = Abs(x), q = (x + 40) / 2.3f, cell = Floor(q), at = Smooth(.90f, 1, q - cell); float Of(float c) { float mid = Abs(c * 2.3f - 40 + 1.15f); return (6.7f + 1.9f * Smooth(-3, 4.5f, c * 2.3f - 40 + 1.15f) + 1.5f * (Dice((int)c + 700, 54) - .5f) * Smooth(2.2f, 4, mid)) * Smooth(10.6f, 5.4f, .65f * mid + .35f * far); }
+        float back = Smooth(-13.5f, -7.5f, z), top = land + (float.Lerp(Of(cell), Of(cell + 1), at)) * back, foot = land - .15f - .9f * Smooth(9.4f, 10.8f, far); return Max(foot, float.Lerp(foot, top, Smooth(11.0f, 9.0f, far)));
     }
     private static float Face(float x, float y)
     {
-        // Blocks that break along steps, and a hollow in the middle that the water has washed out.
-        float big = Maker.Wave(Floor(x * .8f + .4f * y) * 1.7f, Floor(y * .55f) * 2.3f, 2704), fine = Maker.Wave(x * 1.3f, y * .9f, 2705), hollow = 1.25f * Smooth(2.7f, 1.7f, Abs(x)) * Smooth(6.1f, 5.1f, y); float rough = 1 - Smooth(0, .3f, hollow); return .06f * fine * (1 - rough) + -.75f + rough * (.34f * big + .30f * fine + .08f * Maker.Wave(x * 5, y * 5, 2706)) - .10f * y - hollow - Blade.Sister.Recess(x, y);
+        // Blocks that lie on each other in rows, each row a little further back than the one below, and a hollow in the middle that the water has washed out.
+        float row = Math.Clamp(Floor(y / Course), 0, 5), hollow = 1.25f * Smooth(2.7f, 1.7f, Abs(x)) * Smooth(6.1f, 5.1f, y), rough = 1 - Smooth(0, .3f, hollow); return -.75f + .06f * Maker.Wave(x * 1.3f, y * .9f, 2705) + rough * (.75f * (Block(x, row) - .4f) - .26f * row) * (1 - Smooth(2.3f, 1.9f, Abs(x - 6.1f)) * Smooth(3.6f, 3.4f, y)) - (1 - rough) * .10f * y - hollow - Blade.Sister.Recess(x, y);
     }
+    private const float Course = 1.75f, Broad = 2.2f;
+    private static float Block(float x, float row) => Dice((int)Floor((x + row * .95f + 30) / Broad) * 13 + (int)row * 57, 53);
 
     private static void Build(Maker m, Maker fine)
     {
         // The rock: up its face, over the lip, and back to the hill.
         const float wide = 11.4f; Vector3 Skin(float u, float v)
         {
-            float x = (u * 2 - 1) * wide; if (v < .55f) { float q = v / .55f, z = Face(x, 0), foot = L(x, 0).Y - .5f, top = Max(foot + .2f, Rock(x, -1.7f)), y = float.Lerp(foot, top, q); z = Face(x, y - L(x, 0).Y); float round = Smooth(.86f, 1, q); return new(x, y - .25f * round, z - .5f * round); }
+            float x = (u * 2 - 1) * wide; if (v < .55f) { float q = v / .55f, z = Face(x, 0), foot = L(x, 0).Y - .5f, top = Max(foot + .2f, Rock(x, -1.7f)), y = float.Lerp(foot, top, q); z = Face(x, y - L(x, 0).Y); float round = Smooth(.86f, 1, q); return new(x, y - .25f * round - 1.3f * Smooth(8.8f, 10.4f, Abs(x)), z - .5f * round); }
             float b = (v - .55f) / .45f, zz = float.Lerp(-1.75f, -13.6f, b); return new(x, Rock(x, zz), zz);
         }
-        Vector4 Shade(float u, float v) { float x = (u * 2 - 1) * wide, y = v / .55f * 7.5f, dark = v < .55f ? Smooth(2.9f, 1.9f, Abs(x)) * Smooth(6.2f, 5.2f, y) : 0; return new(Vector3.One * (.80f + .25f * Maker.Wave(x * .7f, v * 9, 2707)) * (1 - .55f * dark), 1); }
+        // Every block has its own tone, and what looks up is lighter than what looks down.
+        Vector4 Shade(float u, float v) { float x = (u * 2 - 1) * wide, y = v / .55f * 7.5f, dark = v < .55f ? Smooth(2.9f, 1.9f, Abs(x)) * Smooth(6.2f, 5.2f, y) : 0, row = Math.Clamp(Floor(y / Course), 0, 5), edge = Smooth(.80f, 1, y / Course - row), block = Block(x, row); return new(Vector3.Lerp(new(.55f, .57f, .72f), new(1.55f, 1.42f, 1.28f), block) * (.75f + .5f * edge) * (1 - .55f * dark), 1); }
         // Two sheets, because the ceiling of the hollow looks down and the top looks up.
-        m.Sheet(Cliff, (u, v) => Skin(u, v * .55f), 150, 52, Vector3.UnitZ, (u, v) => new(u * 2 * wide, v * 11.55f), (u, v) => Shade(u, v * .55f)); m.Sheet(Cliff, (u, v) => Skin(u, .55f + .45f * v), 150, 40, Vector3.UnitY, (u, v) => new(u * 2 * wide, 11.55f + v * 9.45f), (u, v) => Shade(u, .55f + .45f * v));
+        m.Sheet(Cliff, (u, v) => Skin(u, v * .55f), 150, 34, Vector3.UnitZ, (u, v) => new(u * 2 * wide, v * 11.55f), (u, v) => Shade(u, v * .55f)); m.Sheet(Cliff, (u, v) => Skin(u, .55f + .45f * v), 60, 16, Vector3.UnitY, (u, v) => new(u * 2 * wide, 11.55f + v * 9.45f), (u, v) => Shade(u, .55f + .45f * v));
         // Loose blocks at its foot.
-        for (int i = 0; i < 24; i++) { float x = (Dice(i, 1) * 2 - 1) * 9.5f, z = .1f + 1.5f * Dice(i, 2) * Dice(i, 3); if (Abs(x) < 3.4f) continue; float size = .35f + .9f * Dice(i, 4) * Dice(i, 5); m.Stone(Cliff, L(x, z, size * .15f), new(size * 1.3f, size * .85f, size), Dice(i, 6) * Tau, .85f, new(.8f + .3f * Dice(i, 7)), 16); }
-        // The fall: thick columns on both sides, a brow over the hollow, and what has dripped beside them.
-        void Column(float x, float z, float top, float r, int seed) => m.Tube(Snow.Ice, [.. Enumerable.Range(0, 25).Select(k => { float t = k / 24f, foot = L(x, .2f).Y - .15f; return new Vector3(x + .10f * Maker.Wave(t * 2.4f, seed, 2710), float.Lerp(top, foot, t), z + .16f * t + .05f * Maker.Wave(t * 3, seed, 2711)); })], t => r * (.62f + .30f * Smooth(0, .10f, t) + .16f * Maker.Wave(t * 5, seed, 2712) + .10f * Sin(t * 47 + seed) * .4f + .75f * Pow(t, 7)), new(.38f + .40f * Dice(seed, 8), 0, 0), 14);
-        foreach (var (x, z, r) in ((float, float, float)[])[(-2.30f, -.15f, .20f), (-2.62f, .02f, .32f), (-3.05f, -.05f, .38f), (-3.55f, -.10f, .30f), (-4.05f, -.12f, .26f), (-4.55f, -.25f, .17f), (2.48f, .02f, .26f), (2.86f, .02f, .34f), (3.35f, -.08f, .34f), (3.86f, -.12f, .22f), (4.35f, -.25f, .20f), (4.80f, -.35f, .12f)]) Column(x, z, 6.9f + .4f * Dice((int)(x * 10 + 90), 9), r, (int)(x * 10 + 90));
-        for (int i = 0; i < 26; i++) { float x = -2.4f + 4.95f * i / 25, l = .42f + .75f * Pow(Abs(x - .05f) / 2.4f, 2) + .25f * Dice(i, 10); m.Tube(Snow.Ice, [.. Enumerable.Range(0, 9).Select(k => new Vector3(x + .03f * Maker.Wave(k * .5f, i, 2713), 6.55f - k / 8f * (6.55f - Top + .02f + .12f * Dice(i, 11)), -.30f + .32f * Sin(k / 8f * PI * .5f)))], t => .17f * (.8f + .3f * Dice(i, 12)) * (1 - .45f * t * t), new(.45f + .3f * Dice(i, 13), 0, 0), 9); if (Enumerable.Range(0, Strings).Min(s => Abs(X(s) - x)) > .09f) m.Tube(Snow.Ice, [new(x, Top + .05f, .02f), new(x + .01f, Top - l * .5f, .03f), new(x, Top - l, .03f)], t => .034f * (1 - t) + .002f, new(.3f, 0, 0), 7); }
-        for (int s = -1; s <= 1; s += 2) Snow.Icicles(m, new(s * 4.6f, 7.0f, -.35f), new(s * 8.2f, 5.6f + .4f * s, -.55f), 1.9f, 70 + s, .16f);
+        for (int i = 0; i < 13; i++) { float x = (Dice(i, 1) * 2 - 1) * 9.5f, z = .1f + 1.5f * Dice(i, 2) * Dice(i, 3); if (Abs(x) < 3.4f) continue; float size = i < 3 ? 1.5f + .4f * i : .35f + .8f * Dice(i, 4) * Dice(i, 5); m.Stone(Cliff, L(x, z, size * .15f), new(size * 1.3f, size * .85f, size), Dice(i, 6) * Tau, .85f, new(.8f + .3f * Dice(i, 7)), 12); }
+        // The fall is the frame of the harp: on the left one heavy column, on the right two, and over them a thick neck that rises to the right. Each stands on a broad foot.
+        var ice = new Vector3(.62f, 0, 0);
+        void Column(float x, float z, float top, float r, float leans, int seed) => m.Sheet(Snow.Ice, (u, v) => { float a = u * Tau, foot = L(x, .2f).Y - .15f, wide = r * Pow(Smooth(-.02f, .10f, v), .6f) * (.80f + .30f * Pow(1 - v, 4) - .22f * Sin(v * PI) + .75f * Pow(v, 6)) * (1 + .07f * Sin(v * 9 + seed)) * (1 + .13f * Cos(a * 5 + seed + v * 1.4f)); return new(x + leans * Sin(v * PI) + Sin(a) * wide, float.Lerp(top, foot, v), z + .16f * v + Cos(a) * wide * .8f); }, 16, 12, Vector3.UnitZ, (u, v) => new(u * r * 5, v * 6), (_, v) => new(ice * (1.15f - .3f * v), 1), (u, _, n) => { var o = new Vector3(Sin(u * Tau), 0, Cos(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        Column(-2.88f, -.02f, 6.5f, .60f, -.16f, 1); Column(-3.80f, -.30f, 5.2f, .34f, .05f, 2); Column(2.72f, .02f, 7.6f, .38f, .04f, 3); Column(3.52f, -.10f, 8.5f, .68f, .22f, 4);
+        m.Sheet(Snow.Ice, (u, v) => { float x = -3.45f + 7.5f * u, t = v * PI, ends = Pow(Smooth(-.02f, .10f, Min(u, 1 - u)), .6f), lump = 1 + .22f * Sin(x * 1.7f) + .10f * Sin(x * 4.3f + 1), high = 6.25f + 2.35f * Pow(u, 1.6f) - .45f * Sin(u * PI) + .10f * Sin(x * 2.1f), low = Top + .02f, mid = (high + low) / 2; return new(x, mid + (high - low) / 2 * Cos(t) * ends, -.30f + (.50f + .28f * u) * Sin(t) * lump * ends + .12f * v); }, 26, 8, Vector3.UnitZ, (u, v) => new(u * 6, v * 1.6f), (_, v) => new(ice * (1.2f - .3f * v), 1));
+        // Between the strings hang a few points, long at the sides and short in the middle.
+        for (int i = 0; i < 9; i++) { float x = -2.15f + 4.35f * (i + .6f * Dice(i, 10)) / 9; if (Enumerable.Range(0, Strings).Min(s => Abs(X(s) - x)) < .10f) x += .13f; float l = (.22f + 1.25f * Pow(Abs(x) / 2.2f, 2)) * (.6f + .7f * Dice(i, 11)); m.Tube(Snow.Ice, [new(x, Top + .16f, .04f), new(x, Top - l * .25f, .05f), new(x + .01f, Top - l * .6f, .05f), new(x + .01f, Top - l, .05f)], t => (.055f + .05f * l) * Pow(1 - t, .8f) + .003f, ice, 6); }
+        Vector3 Edge(float x, int row) { float foot = L(x, 0).Y; return new(x, foot + row * Course - .10f, Face(x, row * Course - .15f) + .02f); } Castle.Curtain(m, Edge(-6.4f, 3), Edge(-4.5f, 3), Vector3.UnitZ, 2.1f, .10f, 71, -99); Castle.Curtain(m, Edge(5.0f, 3), Edge(7.6f, 3), Vector3.UnitZ, 1.7f, .10f, 72, -99);
         // Where the strings stand on the ground the ice has made a sill.
-        for (int i = 0; i < 17; i++) { float x = -2.5f + 5.0f * i / 16; m.Stone(Snow.Ice, L(x, .05f, .02f), new(.55f + .3f * Dice(i, 14), .24f + .12f * Dice(i, 15), .55f + .35f * Dice(i, 16)), Dice(i, 17) * 6, .15f, new(.55f + .3f * Dice(i, 18), 0, 0), 16); }
+        m.Sheet(Snow.Ice, (u, v) => { float x = -2.7f + 5.4f * u, t = v * PI, lump = .6f + .4f * Abs(Sin(x * 2.3f + .7f * Sin(x * 1.1f))); return L(x, .04f - .42f * Cos(t) * (.7f + .5f * lump), .34f * Sin(t) * lump * Smooth(0, .06f, Min(u, 1 - u)) - .03f); }, 28, 6, Vector3.UnitY, (u, v) => new(u * 5, v), (_, _) => new(ice, 1));
         // What she has with her: a stick and a bundle in a cloth, on a stone that she has swept.
-        m.Slab(Looks.Field, L(-2.75f, 1.75f, .10f), new(.85f, .34f, .55f), .3f, new(.8f), 5, null, 22);
+        m.Slab(Looks.Field, L(-2.75f, 1.75f, .10f), new(.85f, .34f, .55f), .3f, new(.8f), 5, null, 12);
     }
     private static void Bundle(Maker m) { var at = L(-2.62f, 1.72f, .28f); m.Sheet(Looks.Indigo, (u, v) => { float a = u * Tau, q = Sin(v * PI * .5f); return at + new Vector3(Cos(a) * .20f * q * (1 + .06f * Sin(a * 5)), .24f * Cos(v * PI * .5f) + .02f * Sin(a * 3) * q, Sin(a) * .14f * q); }, 26, 12, Vector3.UnitY, (u, v) => new(u, v * .4f)); foreach (int s in (int[])[-1, 1]) m.Cord(Looks.Indigo, .018f, at + new Vector3(0, .24f, 0), at + new Vector3(s * .07f, .30f, .02f), at + new Vector3(s * .12f, .25f, .05f)); }
     private static readonly House Stick = new("pass-harp-stick", (m, _, _) => { Bundle(m); m.Log(Looks.Clean, L(-2.98f, 1.95f, 0), L(-3.12f, .46f, 1.52f), .013f, .011f, new(.02f, 0, 0), new(.75f, .62f, .48f), .05f, 8); }, 2);
@@ -220,23 +228,23 @@ internal static class Harp
     /// <summary>One string from its middle. The low ones are as thick as a wrist, and the high ones as a finger.</summary>
     private static readonly House[] Lines = [.. Enumerable.Range(0, Hair).Select(i => new House("pass-harp-string" + i, (m, _, _) =>
     {
-        float r = float.Lerp(.036f, .0125f, i / 9f), foot = L(X(i), 0).Y; m.Tube(Snow.Ice, [.. Enumerable.Range(0, 33).Select(k => { float t = k / 32f; return new Vector3(.012f * Maker.Wave(t * 3, i, 2720), float.Lerp(Top + .12f, foot - .02f, t), .012f * Maker.Wave(t * 3, i, 2721)); })], t => r * (1 + 2.6f * Pow(1 - t, 26) + 2.2f * Pow(t, 26) + .10f * Sin(t * 60 + i * 2) + .14f * Maker.Wave(t * 9, i, 2722)), new(.16f + .16f * Dice(i, 20), 0, 0), 9);
+        float r = float.Lerp(.058f, .018f, Pow(i / 9f, .8f)) * (1 + .22f * (Dice(i, 51) - .5f)), foot = L(X(i), 0).Y; float bead = .25f + .5f * Dice(i, 52); m.Tube(Snow.Ice, [.. Enumerable.Range(0, 17).Select(k => { float t = k / 16f; return new Vector3(.018f * Maker.Wave(t * 3, i, 2720), float.Lerp(Top + .12f, foot - .02f, t), .018f * Maker.Wave(t * 3, i, 2721)); })], t => r * (1 + 3.4f * Pow(1 - t, 11) + 3.0f * Pow(t, 13) + .9f * Exp(-Pow((t - bead) / .035f, 2)) + .16f * Sin(t * 11 + i * 2)), new(.30f + .25f * Dice(i, 20), 0, 0), 6);
     }, 3) { Casts = 0b0001 })];
     /// <summary>The last one. It comes out of the ice over the hollow, and at its end it is still combed.</summary>
     private static readonly House Long = new("pass-harp-hair", (m, _, _) =>
     {
-        for (int i = 0; i < 46; i++) { float a = Dice(i, 21) * Tau, q = Sqrt(Dice(i, 22)), end = .62f + .30f * Dice(i, 23); m.Tube(Strands, [.. Enumerable.Range(0, 21).Select(k => { float t = k / 20f, y = float.Lerp(Top + .30f, end, t), wide = .020f + .026f * Smooth(.55f, 1, t) + .030f * Pow(1 - t, 9); return new Vector3(Cos(a + t * 2.6f) * q * wide + .012f * Sin(t * 5), y, Sin(a + t * 2.6f) * q * wide + .010f * Sin(t * 7)); })], t => .0044f * (1 - .75f * Smooth(.8f, 1, t)), null, 4); }
+        for (int i = 0; i < 15; i++) { float a = Dice(i, 21) * Tau, q = Sqrt(Dice(i, 22)), end = .62f + .30f * Dice(i, 23); m.Tube(Strands, [.. Enumerable.Range(0, 14).Select(k => { float t = k / 13f, y = float.Lerp(Top + .30f, end, t), wide = .022f + .040f * Smooth(.55f, 1, t) + .030f * Pow(1 - t, 9); return new Vector3(Cos(a + t * 2.6f) * q * wide + .012f * Sin(t * 5), y, Sin(a + t * 2.6f) * q * wide + .010f * Sin(t * 7)); })], t => .0115f * (1 - .85f * Smooth(.75f, 1, t)), null, 4); }
         // Somebody tied it once.
         m.Tube(Looks.Red, [.. Enumerable.Range(0, 25).Select(k => new Vector3(Cos(k * Tau / 8) * .029f + .012f * Sin(.86f * 5), 1.02f + .0009f * k, Sin(k * Tau / 8) * .029f))], _ => .0036f, null, 5); m.Cord(Looks.Red, .0030f, new(.02f, 1.02f, .02f), new(.05f, .97f, .035f), new(.045f, .88f, .03f));
     }, 3) { Casts = 0b0001 };
     /// <summary>What comes after it: water that runs over the lip, and pieces of what hung there.</summary>
-    private static readonly House Shards = new("pass-harp-shards", (m, _, _) => { for (int i = 0; i < 46; i++) { float x = -2.0f + 3.9f * Dice(i, 24), z = .15f + 1.5f * Dice(i, 25), a = Dice(i, 26) * PI, l = .08f + .38f * Dice(i, 27) * Dice(i, 28), r = .013f + .028f * Dice(i, 29); var on = new Vector3(Cos(a) * l, .02f * Dice(i, 30), Sin(a) * l); var p = L(x, z, r + .06f); m.Tube(Snow.Ice, [p - on, p, p + on], t => r * (1 - .3f * t), new(.25f, 0, 0), 7, null, 0, true); } }, 3) { Casts = 0b0001 };
+    private static readonly House Shards = new("pass-harp-shards", (m, _, _) => { for (int i = 0; i < 26; i++) { float x = -2.0f + 3.9f * Dice(i, 24), z = .15f + 1.5f * Dice(i, 25), a = Dice(i, 26) * PI, l = .08f + .38f * Dice(i, 27) * Dice(i, 28), r = .020f + .040f * Dice(i, 29); var on = new Vector3(Cos(a) * l, .02f * Dice(i, 30), Sin(a) * l); var p = L(x, z, r + .06f); m.Tube(Snow.Ice, [p - on, p, p + on], t => r * (1 - .3f * t), new(.45f, 0, 0), 5, null, 0, true); } }, 3) { Casts = 0b0001 };
     private static readonly House Running = new("pass-harp-fall", (m, _, _) =>
     {
-        for (int i = 0; i < 19; i++)
+        for (int i = 0; i < 11; i++)
         {
-            float x = -1.75f + 3.6f * (i + .7f * Dice(i, 41)) / 19, r = .018f + .075f * Pow(Dice(i, 42), 2), foot = L(x, .3f).Y + .04f, off = .10f + .16f * Dice(i, 43);
-            m.Tube(Snow.Ice, [.. Enumerable.Range(0, 25).Select(k => { float t = k / 24f, out_ = Smooth(0, .12f, t); return new Vector3(x + .06f * Maker.Wave(t * 3, i, 2730), float.Lerp(Top + .30f, foot, t * t * .35f + t * .65f), -.12f + (.12f + off) * out_ + .08f * t); })], t => r * (1.5f - .9f * Smooth(0, .3f, t) + .35f * Maker.Wave(t * 8, i, 2731) + 1.1f * Pow(t, 14)), new(.30f + .5f * Dice(i, 44), .7f + .3f * Dice(i, 45), 0), 8);
+            float x = -1.75f + 3.6f * (i + .7f * Dice(i, 41)) / 11, r = .030f + .120f * Pow(Dice(i, 42), 2), foot = L(x, .3f).Y + .04f, off = .10f + .16f * Dice(i, 43);
+            m.Tube(Snow.Ice, [.. Enumerable.Range(0, 13).Select(k => { float t = k / 12f, out_ = Smooth(0, .12f, t); return new Vector3(x + .06f * Maker.Wave(t * 3, i, 2730), float.Lerp(Top + .30f, foot, t * t * .35f + t * .65f), -.12f + (.12f + off) * out_ + .08f * t); })], t => r * (1.5f - .9f * Smooth(0, .3f, t) + .35f * Maker.Wave(t * 8, i, 2731) + 1.1f * Pow(t, 14)), new(.30f + .5f * Dice(i, 44), .7f + .3f * Dice(i, 45), 0), 7);
         }
     }, 3) { Casts = 0 };
     /// <summary>Where it runs then: from the foot of the rock through the snow and down to the west. 1 in the middle of the water.</summary>
@@ -255,8 +263,14 @@ internal static class Harp
     {
         var snow = new Snow();
         // It lies on the rock, on the thick columns, and before them up to the ankles. Only she has walked here, always the same way.
-        snow.Sheet(80, 46, (u, v) => { float x = (u * 2 - 1) * 9.6f, z = float.Lerp(-1.35f, -12.6f, v), edge = Sqrt(Max(0, 1 - Pow(1 - Min(1, v * 9), 2))) * Smooth(0, .08f, Min(u, 1 - u)); return new(x, Rock(x, z) + (.34f + .12f * Maker.Wave(x * .8f, z * .8f, 2740)) * edge - .05f, z + .14f * (1 - Min(1, v * 9)) * Maker.Wave(x * 1.5f, 2, 2741)); });
-        snow.Sheet(150, 110, (u, v) => { var (x, z) = (float.Lerp(-9.5f, 9.5f, u), float.Lerp(-.25f, 12.0f, v)); float rim = Smooth(0, .14f, Min(u, 1 - u)) * Smooth(0, .22f, 1 - v), trod = Trod(x, z), wet = after ? Wet(x, z) : 0, rock = .30f * Exp(-Pow((z - .2f) / .8f, 2)) * Smooth(2.4f, 4.2f, Abs(x)); return L(x, z, (.20f * (1 - .80f * trod) * (1 + .5f * Maker.Wave(x * .6f, z * .6f, 2742)) + rock + .06f * Exp(-Pow((trod - .3f) / .2f, 2)) + .022f * Maker.Wave(x * 3.1f, z * 3.1f, 2743)) * rim * (1 - wet) + .02f - .10f * (1 - rim)); }, (u, v) => { var (x, z) = (float.Lerp(-9.5f, 9.5f, u), float.Lerp(-.25f, 12.0f, v)); return new(after ? Wet(x, z) : 0, .8f * Trod(x, z), 0, 1); });
+        snow.Sheet(44, 20, (u, v) => { float x = (u * 2 - 1) * 9.6f, z = float.Lerp(-1.35f, -12.6f, v), edge = Sqrt(Max(0, 1 - Pow(1 - Min(1, v * 9), 2))) * Smooth(0, .08f, Min(u, 1 - u)); return new(x, Min(Rock(x, z), Min(Rock(x - .34f, z), Rock(x + .34f, z))) + (.34f + .12f * Maker.Wave(x * .8f, z * .8f, 2740)) * edge - .05f, z + .14f * (1 - Min(1, v * 9)) * Maker.Wave(x * 1.5f, 2, 2741)); });
+        // On every ledge of the rock lies a cushion.
+        for (int row = 0; row < 4; row++) for (int c = 0; c < 10; c++)
+        {
+            float x0 = (c + 9) * Broad - 30 - row * .95f + .08f, x1 = x0 + Broad - .16f, mid = (x0 + x1) / 2, y = (row + 1) * Course; if (Abs(mid) > 8.6f || Abs(mid) < 3.9f || Min(Rock(x0, -1.7f) - L(x0, 0).Y, Rock(x1, -1.7f) - L(x1, 0).Y) < y + .4f) continue; float front = Face(mid, y - .2f) + .05f, back = Face(mid, y + .3f) - .1f; if (front - back < .22f) continue; int k = row * 10 + c;
+            snow.Sheet(8, 5, (u, v) => { float x = float.Lerp(x0, x1, u), e = Sqrt(Max(0, 1 - Pow(2 * u - 1, 4))), z = float.Lerp(back, front + .07f, v); return new(x, L(x, 0).Y + y - .06f + (.20f + .12f * Dice(k, 55)) * e * Sqrt(Max(0, 1 - Pow(v, 5))) - .10f * Pow(v, 6), z); });
+        }
+        snow.Sheet(80, 56, (u, v) => { var (x, z) = (float.Lerp(-9.5f, 9.5f, u), float.Lerp(-.25f, 12.0f, v)); float rim = Smooth(0, .14f, Min(u, 1 - u)) * Smooth(0, .22f, 1 - v), trod = Trod(x, z), wet = after ? Wet(x, z) : 0, rock = .30f * Exp(-Pow((z - .2f) / .8f, 2)) * Smooth(2.4f, 4.2f, Abs(x)); return L(x, z, (.20f * (1 - .80f * trod) * (1 + .5f * Maker.Wave(x * .6f, z * .6f, 2742)) + rock + .06f * Exp(-Pow((trod - .3f) / .2f, 2))) * rim * (1 - wet) + .02f - .10f * (1 - rim)); }, (u, v) => { var (x, z) = (float.Lerp(-9.5f, 9.5f, u), float.Lerp(-.25f, 12.0f, v)); return new(after ? Wet(x, z) : 0, .8f * Trod(x, z), 0, 1); });
         return snow.Done(.5f);
     }
     private static readonly Vector2[] Track = [new(-.32f, .7f), new(-1.2f, 1.7f), new(-2.6f, 2.6f), new(-2.9f, 5.0f), new(-3.8f, 8.0f), new(-6.4f, 11.6f)];

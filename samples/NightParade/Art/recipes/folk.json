@@ -809,6 +809,7 @@
         ]
       }
     },
+    "folk_helm": { "source": "folk/helm.glsl", "parameters": { "tone": [0.022, 0.017, 0.014, 0.42], "grey": [0.3, 0.29, 0.275, 0.36] } },
     "folk_silk": {
       "source": "folk/cloth.glsl",
       "defines": [

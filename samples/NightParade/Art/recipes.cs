@@ -46,21 +46,16 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 // How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
 // The arms and the sword keep two of the three axes they were sculpted in as the UV and the third as the alpha of their colour. Strokes run along the limb and along the blade.
 static string Along(string source) => System.Text.RegularExpressions.Regex.IsMatch(source, "blade/(arm|katana)") ? "#define STROKE_ON(uv, a) vec2(uv.y + a, uv.x + .7 * a)\n" : "";
-// Surfaces with a brush of their own, one line each, so that two threads do not write into the same line: how the strokes are (HAND), how far one carries its colour (HOLD), and what else is defined. The first that fits counts.
-static (string Source, string? Hand, string? Hold, string? More)[] Strokes() =>
-[
-    ("yokai/kappa.glsl", "vec4(1.3, 3.2, .6, .22)", ".22", "STROKE_REST"),
-    ("yokai/wetwoman", "vec4(1.3, 3.2, .6, .22)", ".22", null),
-    ("hounds/macaque", "vec4(.40, 3., .34, .08)", null, null),
-    ("yokai/lantern", "vec4(.9, 3.2, .5, .16)", ".20", "STROKE_WOUND .94"),
-    ("yokai/papereye", "vec4(.55, 3., .4, .08)", ".10", null),
-];
-static string Brush(string source)
+static string Brush(string source, string text)
 {
     bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
-    var own = Strokes().FirstOrDefault(o => Is(o.Source)); bool rest = own.More == "STROKE_REST"; string flat = rest ? "" : Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
-    string hand = own.Hand ?? (Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)");
-    return (own.More != null ? "#define " + own.More + (own.More.Contains(' ') ? "" : " 1") + "\n" : "") + (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (own.Hold ?? (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9")) + "\n";
+    // People: strokes on the cloth stay on it and are broad, those of a face are fine, and an eye is painted already.
+    if (System.Text.RegularExpressions.Regex.Match(source, "^folk/(face|cloth|eyes|helm)") is { Success: true } person) return "#define STROKE_FLAT " + (person.Groups[1].Value switch { "face" => "vec2(.320, .367).yx\n#define HAND vec4(1., 3., .40, .10)\n#define HOLD .12", "cloth" => "vec2(1.)\n#define HAND vec4(1.25, 4., .75, .17)\n#define HOLD .22", "eyes" => "vec2(1.)\n#define HAND vec4(.5, 4., .25, .05)\n#define HOLD 0.", _ => "vec2(1.)\n#define HAND vec4(1., 4., .7, .18)\n#define HOLD .35" }) + "\n";
+    string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
+    string hand = Is("hounds/macaque") ? "vec4(.40, 3., .34, .08)" : Is("hounds/skin") ? "vec4(1.5, 2.6, .55, .13)" : Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.15, 4.5, .62, .18)";
+    // A surface may say it itself, so that not everybody has to change these two lines: "//= HAND vec4(.8, 5., .7, .12) HOLD .35", and behind it one more word for look/after.glsl, such as STROKE_REST.
+    var own = System.Text.RegularExpressions.Regex.Match(text, "^//= HAND (vec4\\([^)]*\\)) HOLD (\\S+)(?: (\\w+)(?: (\\S+))?)?", System.Text.RegularExpressions.RegexOptions.Multiline); if (own.Success) return (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + own.Groups[1].Value + "\n#define HOLD " + own.Groups[2].Value + "\n" + (own.Groups[3].Success ? "#define " + own.Groups[3].Value + " " + (own.Groups[4].Success ? own.Groups[4].Value : "1") + "\n" : "");
+    return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
 }
 // Paper is what one reads and what shadows fall on, see PAPER in look/after.glsl. One look of the foundry in many says itself whether it is paper.
 static string Paper(string source) => source.Contains("blade/paper") ? "#define PAPER 1.\n" : source.Contains("foundry/matter") ? "#ifdef MATERIAL_TABLE\n#ifdef MATERIAL_SHEET\n#define ROOM 512.\n#else\n#define ROOM 64.\n#endif\nfloat paperAt(vec2 uv) { vec2 id = floor(uv / ROOM + .5); return step(.8, texelFetch(looks, ivec2(int(id.x + 16. + (id.y + 16.) * 32. + .5), 1), 0).x); }\n#define PAPER paperAt(i.uv)\n#elif !defined(MATERIAL_ROUND)\n#define PAPER step(1.5, upon.x)\n#endif\n" : "";
@@ -72,7 +67,7 @@ void Calm(JsonObject surfaces)
         var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
         string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
         if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
-        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Paper(source) + Brush(source) + last;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Along(source) + Paper(source) + Brush(source, text) + last;
         // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
         if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
         Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);

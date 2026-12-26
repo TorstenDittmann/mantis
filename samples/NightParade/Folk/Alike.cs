@@ -38,6 +38,7 @@ internal sealed partial class Likeness
     // Under a hat or in the bath somebody has the same hair as at home.
     private static IEnumerable<Mesh> Combed(Model who, int level, bool wet)
     {
+        if (Helmet(who, level, wet) is { } helm) return [helm];
         var made = Enumerable.Range(0, 3).Select(k => who.Pins[level + 3 * k]).FirstOrDefault(p => p != null && level > 0)?.Where(p => p.Name is "hair" or "veil").ToArray(); if (made is not { Length: > 0 }) return Comb(who, Rig($"folk_{who.Made}_hair").Parts[0], level, false, wet).Select(c => c.Mesh);
         var (locks, strand) = wet ? who.Drenched : (who.Lock, who.Strand); return made.Select((p, i) => new Mesh(p.Mesh.Vertices, p.Mesh.Indices) { Shading = p.Name == "veil" ? who.Veil : i == 0 ? locks : strand });
     }

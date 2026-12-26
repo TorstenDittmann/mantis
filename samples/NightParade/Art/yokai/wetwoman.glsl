@@ -1,3 +1,4 @@
+//= HAND vec4(1.3, 3.2, .6, .22) HOLD .22
 // All of the wet woman, in few large colours: a pale robe, blue-black hair, a snake of dark water green. The only red is what she holds, and her tongue.
 // Color w says what it is: 0 her long body, .25 her hair, .4 her robe, .6 the tongue, .8 the child in its cloth, .95 its hand.
 //   her body: color x the angle from the belly in turns, y metres below the throat, z how thick it is there

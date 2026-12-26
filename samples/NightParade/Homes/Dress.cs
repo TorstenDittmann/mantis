@@ -19,7 +19,7 @@ internal static class Dress
             switch (h.Front[i])
             {
                 case Opening.Shop: Wares(h.Trade, fine, a, z, k); break;
-                case Opening.Bars: Before(shell, fine, a, z, k, h.Channel); break;
+                case Opening.Bars when h.Outline == Outline.Headman && i < 2 || h.Outline == Outline.Washing && i == 2: break; case Opening.Bars: Before(shell, fine, a, z, k, h.Channel); break;
                 case Opening.Wall: if (Dice(k) > .4f) Put(shell, new(a + .2f, 0, z + .26f), 0, m => Firewood(m, 1.4f, .92f, .36f)); else { Ladder(shell, new(a + .5f, 0, z + .55f), new(a + .56f, 2.62f, z + .10f)); Put(shell, new(a + 1.25f, 0, z + .27f), .4f, m => Tub(m, .19f, .30f)); } break;
                 case Opening.Door: Put(fine, new(a + .60f, .225f, z + .60f), 1.45f + .3f * Dice(k), m => Sandal(m, .25f)); Put(fine, new(a + .74f, .225f, z + .62f), 1.62f, m => Sandal(m, .25f)); if (Dice(k + 1) > .5f) Put(shell, new(a + Ken - .12f, 0, z + .34f), .2f, Broom, -.10f); break;
             }

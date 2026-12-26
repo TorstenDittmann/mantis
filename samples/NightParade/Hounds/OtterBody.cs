@@ -50,7 +50,7 @@ internal static class OtterBody
         c.Egg(Pelvis, new(0, .118f, .026f), new(.074f, .078f, .066f), .05f, Down).Egg(Loin, new(0, .205f, .008f), new(.073f, .100f, .066f), .06f, Down).Rod(Loin, new(0, .24f, .010f), new(0, .335f, .004f), .062f, .058f, 1.05f, .05f, Down)
          .Rod(Chest, new(0, .335f, .004f), new(0, .430f, .000f), .058f, .049f, 1.06f, .05f, Down).Rod(Neck, new(0, .435f, .000f), Nape + new Vector3(0, .004f, .002f), .047f, .043f, 1.05f, .04f, Down).Egg(Skull, new(0, .554f, -.034f), new(.050f, .037f, .054f), .02f, Down);
         // A tail as thick as an arm where it begins, flat below.
-        float[] thick = [.044f, .032f, .023f, .015f, .0065f]; for (int k = 0; k < 4; k++) c.Rod(Tail + k, Tails[k], Tails[k + 1], thick[k], thick[k + 1], 1.12f, .035f, Vector3.UnitZ);
+        float[] thick = [.052f, .042f, .031f, .019f, .0065f]; for (int k = 0; k < 4; k++) c.Rod(Tail + k, Tails[k], Tails[k + 1], thick[k], thick[k + 1], 1.12f, .035f, Vector3.UnitZ);
         for (int s = 0; s < 2; s++)
         {
             Vector3 A(int k) => Side(Fores[k], s); Vector3 L(int k) => Side(Legs[k], s); int arm = Arm + s * 4, leg = Leg + s * 3;
@@ -68,7 +68,7 @@ internal static class OtterBody
         for (int e = 0; e < 2; e++)
         {
             Vector3 S(float x, float y, float z) => Side(new(x, y, z), e); float to = e == 0 ? -1 : 1;
-            c.Egg(Skull, S(.0135f, .5405f, -.1090f), new(.0165f, .0135f, .0175f), .008f, Vector3.Normalize(new(to * .8f, -.2f, .7f))).Egg(Cheek + e, S(.0300f, .5330f, -.0640f), new(.0220f, .0200f, .0290f), .022f, Vector3.Normalize(new(to * .3f, -.4f, 1)))
+            c.Egg(Skull, S(.0135f, .5405f, -.1090f), new(.0165f, .0135f, .0175f), .008f, Vector3.Normalize(new(to * .8f, -.2f, .7f))).Egg(Cheek + e, S(.0300f, .5330f, -.0640f), new(.0265f, .0235f, .0310f), .022f, Vector3.Normalize(new(to * .3f, -.4f, 1)))
              // The bone over the eye and the one below it.
              .Rod(Skull, S(.0185f, .5735f, -.0860f), S(.0350f, .5735f, -.0600f), .0058f, .0070f, 1, .012f, flow).Rod(Skull, S(.0240f, .5535f, -.0920f), S(.0400f, .5535f, -.0600f), .0065f, .0085f, 1, .014f, flow).Egg(Skull, S(.0440f, .5600f, -.0170f), new(.0080f, .0100f, .0100f), .012f, flow);
         }
@@ -93,7 +93,7 @@ internal static class OtterBody
         if (hand) c.Rod(bone + 1, Vector3.Lerp(J(1), J(2), .82f), J(2), .0128f, .0120f, 1.05f, .010f); else c.Rod(bone + 1, Vector3.Lerp(J(1), J(2), .8f), J(2), .0165f, .0150f, 1, .012f).Rod(bone + 2, J(2), Vector3.Lerp(from, end, .35f), .0145f, .0120f, 1.25f, .010f);
         for (int t = 0; t < 5; t++)
         {
-            float a = t / 2f - 1, reach = 1 - .16f * a * a - (t == 0 ? .10f : 0), palm = hand ? .42f : .50f, size = hand ? .0046f : .0056f, open = hand ? .0125f : .0215f, near = hand ? .0082f : .0110f; int tip = hand ? bone + 3 : bone + 2, hold = hand ? bone + 2 : bone + 2;
+            float a = t / 2f - 1, reach = 1 - .16f * a * a - (t == 0 ? .10f : 0), palm = hand ? .42f : .50f, size = hand ? .0058f : .0070f, open = hand ? .0165f : .0270f, near = hand ? .0082f : .0110f; int tip = hand ? bone + 3 : bone + 2, hold = hand ? bone + 2 : bone + 2;
             var root = from + way * long_ * (hand ? .02f : .20f) + wide * a * near * .7f; var knuckle = from + way * long_ * palm * reach + wide * a * near + up * (hand ? .001f : .002f); var middle = Vector3.Lerp(knuckle, end + wide * a * open - way * long_ * (1 - reach), .55f) + up * size * .9f; var last = end + wide * a * open - way * long_ * (1 - reach);
             c.Rod(hold, root, knuckle, size * 1.55f, size * 1.35f, 1, .006f).Rod(tip, knuckle, middle, size * 1.15f, size * 1.10f, 1, .0035f).Rod(tip, middle, last, size * 1.12f, size * .92f, 1, .0030f).Rod(tip, last + up * size * .3f, last + way * size * 1.9f - up * size * .4f, size * .42f, size * .14f, 1, .0012f);
             // The web hangs a little lower than the toes.
@@ -121,8 +121,8 @@ internal static class OtterBody
             float nape = Smooth(-.030f, .012f, p.Z + n * .02f);
             return new(Max(nape, Smooth(line - .010f, line + .006f, p.Y + n * .010f + fine * .006f)), .35f * Smooth(.55f, .58f, p.Y), Smooth(.0090f, .0135f, eye));
         }
-        float round = Atan2(Abs(p.X), -(p.Z - .010f)), front = p.Z > .09f ? 0 : 1 - Smooth(.75f, 1.35f, round + n * .5f + .45f * Smooth(.42f, .20f, p.Y)); front *= Smooth(.06f, .14f, p.Y); float below = p.Z > .09f ? Smooth(.004f, -.004f, p.Y - .02f) * .3f : 0;
-        return new(1 - Max(below, front * float.Lerp(.45f, 1, Smooth(.24f, .42f, p.Y))) * (1 - .8f * Smooth(.040f, .025f, FromPaws(p))), .5f * (1 - front), 1);
+        float round = Atan2(Abs(p.X), -(p.Z - .010f)), front = p.Z > .09f ? 0 : 1 - Smooth(.98f, 1.12f, round + n * .22f + .30f * Smooth(.42f, .20f, p.Y)); front *= Smooth(.06f, .14f, p.Y); float below = p.Z > .09f ? Smooth(.004f, -.004f, p.Y - .02f) * .3f : 0;
+        return new(1 - Max(below, front * float.Lerp(.72f, 1, Smooth(.20f, .36f, p.Y))) * (1 - .8f * Smooth(.040f, .025f, FromPaws(p))), Min(1, .95f * (1 - front)), 1);
     }
     private static float Fur(Vector3 p, bool head)
     {

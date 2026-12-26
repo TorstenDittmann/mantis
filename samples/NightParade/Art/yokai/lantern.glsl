@@ -1,3 +1,4 @@
+//= HAND vec4(.9, 3.2, .5, .16) HOLD .20 STROKE_WOUND .94
 // An old paper lantern that is alive, painted. Vertex color: x the angle from the mouth in turns, y the height in metres, z how far between two hoops, w what it is made of:
 // 0 paper, 1 bamboo, 2 lacquer, 3 iron, 5 splinters, 5.5 candle, 6 coal. UV: x how much is torn free (1 none), y how far to a burnt rim (2 on a lantern that one can buy).
 //   instance: x the flame, y where the shadow looks in radians, z how clear the shadow is plus 2 x its reach in hundredths, w how awake the coals are plus 2 x its own number
