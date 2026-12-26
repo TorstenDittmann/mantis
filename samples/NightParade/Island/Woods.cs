@@ -107,7 +107,7 @@ internal sealed class Woods
         // Grass stands where the wood lets light in: along the ways, round the towns and in clearings.
         var blade = leaf.With("bend", new Vector4(.16f, .05f, .02f, .42f)).With("stem", new Vector4(.5f, 2.6f, 0, 0)); float sway = 1.4f * WindField.Reach(.16f, .05f, .02f, .42f, Gale);
         low.Add(new(new TerrainScatter(141, .40f, (p, slope) => slope > 1.2f || Valley.Water(p.X, p.Z) < .8f || Lagoon.Edge(p.X, p.Z) < .1f ? 0 : Blade.Marsh.Edge(p.X, p.Z) < .5f ? Blade.Marsh.Sedge(p.X, p.Z) : Max(Room(p) * Light(p) * Smooth(.15f, .45f, Patch(p, 3.2f, 57)), Max(Fields.Edge(p.X, p.Z) * .95f, .8f * Fields.Meadow(p.X, p.Z) * Smooth(.25f, .55f, Patch(p, 7, 59)) * Smooth(.4f, 1.6f, Path(p.X, p.Z))))) { MinScale = .55f, MaxScale = 1.2f }, new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2)))
-            { Reach = 64, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
+            { Reach = 58, Dense = .45f, Tilt = .5f, Sway = sway, Tint = static p => Straw(p) });
         // And on the hill over the hall of roots, which is no part of the ground.
         low.Add(new(new PlacedPlants(Pass.Roots.Grass()), new FoliageLevel(0, Undergrowth.Grass(blade, broad, 0)), new FoliageLevel(.010f, Undergrowth.Grass(blade, broad, 1)), new FoliageLevel(.03f, Undergrowth.Grass(blade, broad, 2))) { Reach = 110, Dense = .5f, Tilt = 0, Sway = 2 * sway, Layers = Shades.Plants, Tint = static p => Straw(p) });
 
@@ -130,9 +130,9 @@ internal sealed class Woods
         var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
         float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
         trees.Add(new(new TerrainScatter(157, 2.3f, (p, slope) => Slopes.Bushes(p, slope) is > 0 and var much ? much * .62f * Hill(p, 3) : 0) { MinScale = .55f, MaxScale = 1.45f }, new FoliageLevel(0, Slopes.Bush(twig, broad, 0)), new FoliageLevel(.02f, Slopes.Bush(twig, broad, 1)), new FoliageLevel(.06f, Slopes.Bush(twig, broad, 2)))
-            { Reach = 420, Dense = .55f, Tilt = .2f, Sway = 1.4f * WindField.Reach(.07f, .03f, .012f, .10f, Gale), Shadow = Slopes.Bush(twig, broad, 2), ShadowReach = 45, Tint = static p => Slopes.Leaves(p) });
+            { Reach = 380, Dense = .50f, Tilt = .2f, Sway = 1.4f * WindField.Reach(.07f, .03f, .012f, .10f, Gale), Shadow = Slopes.Bush(twig, broad, 2), ShadowReach = 45, Tint = static p => Slopes.Leaves(p) });
         trees.Add(new(new TerrainScatter(159, 1.55f, (p, slope) => Slopes.Tussocks(p, slope) is > 0 and var much ? much * .60f * Hill(p, 1.6f) : 0) { MinScale = .6f, MaxScale = 1.35f }, new FoliageLevel(0, Slopes.Tussock(tuft, broad, 0)), new FoliageLevel(.015f, Slopes.Tussock(tuft, broad, 1)), new FoliageLevel(.045f, Slopes.Tussock(tuft, broad, 2)))
-            { Reach = 190, Dense = .45f, Tilt = .6f, Sway = 1.4f * WindField.Reach(.14f, .04f, .015f, .3f, Gale), Layers = Shades.Plants, Tint = static p => Slopes.Blades(p) });
+            { Reach = 150, Dense = .45f, Tilt = .6f, Sway = 1.4f * WindField.Reach(.14f, .04f, .015f, .3f, Gale), Layers = Shades.Plants, Tint = static p => Slopes.Blades(p) });
 
         // The bamboo that listens: two stems, turned and stretched. Below them lies what they have let fall.
         var bend = new Vector4(.75f, .10f, .016f, .10f); var tall = new Vector4(14, 1.0f, 0, 0); var green = leaf.With("bend", bend).With("stem", tall);
