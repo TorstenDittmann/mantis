@@ -22,5 +22,9 @@ static class Child
         double[][] flat = Hits(273069, 10, 0, 30, .5, .3); double[] drags = [1.30, 2.86, 4.66, 8.10, 3.22, 4.86], stalks = [.17, .98, 1.88, 2.8, 3.7];
         book.Takes("straw_step", 8, (k, d) => Dsp.New(.42).Mix(((double[])flat[k].Clone()).Speed(d.Between(.8, .9)).High(110).Low(2600).Bell(320, .8, 4).Even().Shape(t => Math.Exp(-9 * t)), 0, 1)
             .Mix(T(273085, drags[k % 6], .24).Speed(d.Between(.86, .98)).High(500).Low(5200).Even().Fade(.03, .15), .045, .30).Mix(T(118975, stalks[k % 5], .3).Speed(1.2).High(700).Low(6000).Even().Fade(.02, .2), .03, .22).Drive(.5), -22);
+        // Paws, or bare hands, that open the ground: two quick strokes through crumbly earth, and what they throw behind them falls.
+        double[] strokes = [1.70, 2.04, 2.32, 4.72, 5.28, 6.02], crumbs = [.42, .62, .82, 1.02, 1.22, .52];
+        book.Takes("paws_dig", 6, (k, d) => Dsp.New(.9).Mix(T(344584, strokes[k], .24).Speed(d.Between(.62, .7)).High(130).Low(4200).Bell(420, .8, 5).Even().Fade(.02, .14), 0, .9).Mix(T(344584, strokes[(k + 1) % 6], .2).Speed(d.Between(.7, .78)).High(160).Low(3600).Bell(380, .8, 4).Even().Fade(.02, .12), d.Between(.17, .20), .7)
+            .Mix(T(541528, crumbs[k], .5).Speed(.8).High(90).Low(2400).Even().Fade(.05, .4), .05, .55), -20);
     }
 }

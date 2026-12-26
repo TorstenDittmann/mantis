@@ -9,6 +9,30 @@ float foamAt(vec2 p, float coverage, float seconds) {
     return smoothstep(1. - coverage, 1.25 - coverage * .9, pattern + .12) * smoothstep(.01, .15, coverage);
 }
 
+// A painted surface is covered by dabs, wider than long. Each has one slope, one tone and one share of foam. See WaterLook.Painted.
+bool painted() { return finish.y > 1.5; }
+struct Dab { vec2 middle; float one, two, over; };
+Dab dabOf(vec2 p, float size) {
+    Dab r = Dab(p, .5, .5, -1.);
+    vec2 cells = vec2(1.7, .8) * size, c = floor(p / cells - .5);
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+        vec2 cell = c + vec2(float(x), float(y));
+        float a = hash21(cell + 3.7), b = hash21(cell * 1.7 + 91.3), order = hash21(cell + 517.1);
+        vec2 m = (cell + .5 + (vec2(a, b) - .5) * .5) * cells, d = (p - m) / cells;
+        // The ends run out in bristles.
+        float end = .80 - .22 * noise2(vec2(d.y * 7. + a * 40., b * 20.)) - .5 * d.y * d.y;
+        if (abs(d.y) < .70 && abs(d.x) < end && order > r.over) r = Dab(m, a, b, order);
+    }
+    return r;
+}
+// Dabs are about as large on the picture wherever they lie: their size doubles with the distance, dab by dab.
+Dab paintAt(vec2 p, float size) {
+    float steps = log2(size), whole = floor(steps);
+    Dab r = dabOf(p, exp2(whole + 1.));
+    if (r.one > (steps - whole) * 1.1 || r.over < 0.) { r = dabOf(p + 7.3, exp2(whole)); r.middle -= 7.3; }
+    return r;
+}
+
 vec2 slopeAt(vec2 uv) { return texture(grain, uv).rg * 2. - 1.; }
 
 void surface(inout Surface s, SurfaceInput i) {
@@ -32,13 +56,18 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 small, fine = vec2(0.);
     float rough = .045, white, blur = 0., level;
     float near = 1. / (1. + footprint * 1.5);
+    // How far the middle of the dab lies from the pixel, and its two dice.
+    vec2 off = vec2(0.);
+    Dab dab = Dab(vec2(0.), .5, .5, 0.);
+    float broad = dist * clamp(.0105 / max(abs(ray.y), .01), .024, .065);
 #ifdef MATERIAL_RIVER
     // Two copies of the pattern flow for a while and swap while the other is invisible.
     vec2 flow = i.color.xy;
     float speed = length(flow), t = seconds * .55 + noise2(p.xz * .3) * .5;
     float one = fract(t), two = fract(t + .5), share = abs(one * 2. - 1.);
     vec2 a = p.xz - flow * one * 1.8, b = p.xz - flow * two * 1.8 + 7.3;
-    small = mix(slopeAt(a * .37) + .7 * slopeAt(a.yx * 1.13), slopeAt(b * .37) + .7 * slopeAt(b.yx * 1.13), share);
+    small = vec2(0.);
+    if (!painted()) small = mix(slopeAt(a * .37) + .7 * slopeAt(a.yx * 1.13), slopeAt(b * .37) + .7 * slopeAt(b.yx * 1.13), share);
     small *= .06 + .11 * min(speed, 3.) + .35 * i.color.z;
     n = i.normal;
     level = p.y;
@@ -48,29 +77,61 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 streak = vec2(dot(p.xz, along) * .09 - seconds * speed * .09, dot(p.xz, vec2(-along.y, along.x)) * .8);
     white = max(churn, smoothstep(.6, 1., texture(grain, streak).b) * smoothstep(1., 3., speed) * .22);
 #else
-    Sea sea = waves(i.color.xy, seconds, max(footprint, .02));
-    n = seaNormal(sea);
-    blur = sea.blur;
+    // Painted water looks at the waves only once, in the middle of its dab.
+    Sea sea;
     level = crest.z;
     vec2 wind = seaway.w > 0. ? seaway.xy * seconds : vec2(0.);
     float strength = clamp(swell * 1.4 + .15, .15, .8);
-    small = slopeAt(p.xz * .21 + wind * .06) + slopeAt(p.zx * .57 - wind.yx * .11) + .6 * slopeAt(p.xz * 1.63 + wind * .23);
-    small *= .16 * strength;
-    // Gusts roughen the water in patches. The ripples fade before they are smaller than a pixel. See WaterLook.Ripple.
-    float fresh = (1. - baseFactor.a) * (1. - smoothstep(.012, .07, footprint));
-    if (fresh > 0.) {
-        vec2 go = seaway.w > 0. ? seaway.xy : vec2(1., 0.), across = vec2(-go.y, go.x), q = vec2(dot(p.xz, go), dot(p.xz, across));
-        float gust = smoothstep(.25, .75, noise2(q * vec2(.11, .19) - vec2(seconds * .16, 0.)));
-        // Crests lie across the wind, so the pattern is stretched that way.
-        vec2 ripples = slopeAt(q * vec2(.95, .55) - vec2(seconds * .34, 0.)) + .8 * slopeAt(q * vec2(2.7, 1.6) + vec2(-seconds * .62, .3)) + .55 * slopeAt(q.yx * vec2(5.1, 6.3) + vec2(0., -seconds * .9));
-        fine = (go * ripples.x * 1.3 + across * ripples.y * .7) * fresh * mix(.13, .30, gust);
-        small += fine;
+    small = vec2(0.);
+    if (!painted()) {
+        sea = waves(i.color.xy, seconds, max(footprint, .02));
+        small = slopeAt(p.xz * .21 + wind * .06) + slopeAt(p.zx * .57 - wind.yx * .11) + .6 * slopeAt(p.xz * 1.63 + wind * .23);
+        small *= .16 * strength;
+        // Gusts roughen the water in patches. The ripples fade before they are smaller than a pixel. See WaterLook.Ripple.
+        float fresh = (1. - baseFactor.a) * (1. - smoothstep(.012, .07, footprint));
+        if (fresh > 0.) {
+            vec2 go = seaway.w > 0. ? seaway.xy : vec2(1., 0.), across = vec2(-go.y, go.x), q = vec2(dot(p.xz, go), dot(p.xz, across));
+            float gust = smoothstep(.25, .75, noise2(q * vec2(.11, .19) - vec2(seconds * .16, 0.)));
+            // Crests lie across the wind, so the pattern is stretched that way.
+            vec2 ripples = slopeAt(q * vec2(.95, .55) - vec2(seconds * .34, 0.)) + .8 * slopeAt(q * vec2(2.7, 1.6) + vec2(-seconds * .62, .3)) + .55 * slopeAt(q.yx * vec2(5.1, 6.3) + vec2(0., -seconds * .9));
+            fine = (go * ripples.x * 1.3 + across * ripples.y * .7) * fresh * mix(.13, .30, gust);
+            small += fine;
+        }
     }
+#endif
+    if (painted()) {
+        vec2 drift = vec2(0.);
+#ifdef MATERIAL_RIVER
+        // The dabs go with the water, and are drawn out along it.
+        vec2 lead = speed > .01 ? flow / speed : vec2(1., 0.), from = p.xz;
+        bool late = hash21(floor(p.xz * 2.)) > share;
+        drift = flow * (late ? one : two) * 1.8 + (late ? vec2(0.) : vec2(-7.3));
+#else
+        vec2 lead = seaway.w > 0. ? vec2(-seaway.y, seaway.x) : vec2(1., 0.), from = i.color.xy;
+        if (seaway.w > 0.) drift = seaway.xy * seconds * .10;
+#endif
+        vec2 q = from - drift;
+        dab = paintAt(vec2(dot(q, lead), dot(q, vec2(-lead.y, lead.x))), broad);
+        off = lead * dab.middle.x + vec2(-lead.y, lead.x) * dab.middle.y - q;
+        off *= min(1., 40. / max(length(off), 1e-3));
+#ifdef MATERIAL_RIVER
+        small = (vec2(dab.one, dab.two) - .5) * (.16 + .14 * min(speed, 2.) + .5 * i.color.z);
+#else
+        sea = waves(from + off, seconds, max(footprint, .02));
+        // Gusts lie on the water as darker, rougher patches.
+        float gusty = smoothstep(.35, .70, noise2((from + off) * .045 + seconds * .02));
+        small = (vec2(dab.one, dab.two) - .5) * mix(.055, .17, gusty) * (.6 + strength);
+#endif
+        rough = .10;
+    }
+#ifndef MATERIAL_RIVER
+    n = seaNormal(sea);
+    blur = sea.blur;
     // Crests turn white where the sideways motion squeezes the surface.
     float squeeze = sea.stretch.x * sea.stretch.z - sea.stretch.y * sea.stretch.y;
-    white = foamAt(p.xz - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, swell * crest.x) * near, seconds);
+    white = foamAt(p.xz + off - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, swell * crest.x) * near, seconds);
 #endif
-    vec4 rings = rippleAt(p.xz, i.instance);
+    vec4 rings = rippleAt(p.xz + off, i.instance);
     small -= rings.xy;
     white = max(white, foamAt(p.xz, rings.z * .72, seconds));
     n = normalize(n + vec3(small.x, 0., small.y) * near);
@@ -135,8 +196,14 @@ void surface(inout Surface s, SurfaceInput i) {
         shore = max(shore, beach * (.12 + .75 * smoothstep(.35, 1., line)));
     }
 #endif
-    white = max(white, foamAt(p.xz + small * .3, clamp(shore, 0., 1.), seconds));
-    white = clamp(white * finish.y, 0., 1.);
+    if (painted()) {
+        // Foam is laid on in dabs of its own, smaller ones, with hard edges.
+        Dab dot_ = paintAt(p.xz * vec2(1., 1.3), broad * .45);
+        vec2 at = dot_.middle / vec2(1., 1.3);
+        white = max(white, foamAt(at, clamp(shore * 1.25, 0., 1.), seconds));
+        white = smoothstep(.30, .42, white + .12 * (dot_.one - .5)) * (.82 + .18 * dot_.two);
+    } else white = max(white, foamAt(p.xz + small * .3, clamp(shore, 0., 1.), seconds));
+    white = clamp(white * (painted() ? finish.y - 2. : finish.y), 0., 1.);
 
     vec3 left = exp(-(absorb + finish.w) * path);
     float solid = 1. - dot(left, vec3(1. / 3.));
@@ -158,6 +225,24 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = mix(baseFactor.rgb * (1. - left), vec3(.62, .67, .69), white);
     s.normal = normalize(mix(n, vec3(0., 1., 0.), white * .5));
     s.roughness = mix(rough, .75, white);
+    if (painted()) {
+        // Two colours that lie beside each other, a deep one and a lighter, greener one.
+        // Dabs of one colour lie together: on one side of the waves, and in patches where there are none.
+        vec2 spot = p.xz + off;
+#ifdef MATERIAL_RIVER
+        float side = 0., lifted = 0., swell = 0.;
+#else
+        float side = -dot(n.xz, seaway.xy) * step(0., seaway.w), lifted = swell > 0. ? sea.offset.y / (swell * 2.) : 0.;
+#endif
+        float patch_ = .55 * noise2(spot * .31 + seconds * .03) + .45 * noise2(spot * .085 - seconds * .015);
+        float light = smoothstep(.44, .56, patch_ + .30 * (dab.two - .5) + min(swell * 5., 1.) * (3.2 * side + .30 * lifted));
+        vec3 tone = mix(vec3(.70, .84, 1.10), vec3(1.12, 1.14, 1.02), light);
+        s.baseColor = mix(s.baseColor * tone + solid * mix(vec3(.004, .012, .040), vec3(.014, .050, .058), light), s.baseColor, white);
+        s.emissive *= mix(tone, vec3(1.), white);
+        // And the light: few dabs, on the tops, in the colour of the sky.
+        float top = smoothstep(.88, .96, dab.one) * light * smoothstep(.40, .62, patch_ + .35 * lifted) * (1. - white) * near * smoothstep(.45, .12, abs(ray.y));
+        s.emissive += top * skyLight[0].rgb * .10;
+    }
     s.metallic = 0.;
     s.occlusion = 1.;
     // The last centimetres thin out, so the waterline has no hard edge.

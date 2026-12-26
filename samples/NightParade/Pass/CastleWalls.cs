@@ -122,16 +122,23 @@ internal static partial class Castle
         foreach (int s in (int[])[-1, 1]) { m.Timber(Tarred, at + new Vector3(s * w, -h - .1f, .07f), at + new Vector3(s * w, h + .1f, .07f), .12f, .17f, Vector3.UnitX, null, 0); m.Timber(Tarred, at + new Vector3(-w - .1f, s * h, .07f), at + new Vector3(w + .1f, s * h, .07f), .12f, .19f, Vector3.UnitY, null, 0); }
     }
 
-    /// <summary>A fall that has frozen on its way from an eave to whatever is below it: folds, and between them hollows.</summary>
+    /// <summary>A fall that has frozen on its way from an eave: a thick root that clings to the edge, and below it a few heavy tongues, each of another width and length. Those that reach the ground stand on a broad foot, the others end in a point.</summary>
     private static void Curtain(Maker m, Vector3 a, Vector3 b, Vector3 out_, float down, float flare, int seed)
     {
-        // Some of them stand on the ground. The others end in the air, thin, and in single drops of uneven length.
-        bool stands = a.Y - down < Court + .4f; float Thin(float v) => stands ? 1 : 1.25f - 1.15f * Smooth(.30f, 1, v); float wide = Vector3.Distance(a, b); float Ends(float u) => Smooth(0, .16f, Min(u, 1 - u)); float Down(float u) => down * (.45f + .55f * Ends(u)) * (1 + .10f * Maker.Wave(u * wide * .9f, seed, 3240) + (stands ? 0 : .20f * Maker.Wave(u * wide * 2.6f, seed + 7, 3240)));
-        Vector3 P(float u, float v) { float x = u * wide, fold = .5f + .5f * Maker.Wave(x * 1.15f + .25f * Sin(v * 4), v * .7f + seed, 3241), small = Maker.Wave(x * 3.7f, v * 1.6f + seed, 3242); return Vector3.Lerp(a, b, .5f + (u - .5f) * (1 + .12f * v)) + new Vector3(0, -Down(u) * v, 0) + out_ * ((.10f + .55f * fold + .12f * small) * (.25f + .75f * Sin(Min(1, v * 1.4f) * PI / 2)) * Ends(u) * Thin(v) + flare * Pow(v, 2.2f) - .10f * (1 - Ends(u) * Min(1, Thin(v)))); }
-        m.Sheet(Snow.Ice, P, Math.Clamp((int)(wide * 5), 10, 70), Math.Clamp((int)(down * 2.2f), 6, 26), out_, (u, v) => new(u * wide, v * down), (u, v) => new(.75f + .25f * v, .001f, 0, 1)); m.Sheet(Snow.Ice, (u, v) => Vector3.Lerp(a, b, .5f + (u - .5f) * (1 + .12f * v)) + new Vector3(0, -Down(u) * v, 0) + out_ * (flare * Pow(v, 2.2f) - .10f), Math.Clamp((int)(wide * 2), 8, 30), 6, -out_, (u, v) => new(u * wide, v * down), (_, _) => new(.8f, .001f, 0, 1));
-        if (!stands) { int many = (int)(wide / .13f); for (int i = 0; i < many; i++) { int k = seed * 70 + i; float u = .03f + .94f * (i + Dice(k, 36)) / many, l = (.12f + 1.25f * Pow(Dice(k, 37), 2.2f)) * (.35f + .65f * Ends(u)), r = .022f + .050f * Min(1, l) * (.7f + .6f * Dice(k, 38)); var p = P(u, .985f) - out_ * .02f; m.Tube(Snow.Ice, [p + new Vector3(0, .42f, 0) - out_ * .03f, p + new Vector3(0, .10f, 0), p + new Vector3(0, -l * .35f, 0), p + new Vector3(.01f, -l, 0)], t => r * (t < .25f ? .5f + 2 * t : 1.33f * (1 - t) + .02f), new(.6f, .001f, 0), 6); } }
-        int n = (int)(wide / .30f); for (int i = 0; i < n; i++) { float u = (i + Dice(seed * 50 + i, 25)) / n, l = down * (.10f + .30f * Pow(Dice(seed * 50 + i, 26), 2)), v = .35f + .6f * Dice(seed * 50 + i, 27); var p = P(u, v) + out_ * .03f; float r = .05f + .06f * Dice(seed * 50 + i, 28); m.Tube(Snow.Ice, [p + new Vector3(0, .3f, 0) - out_ * .12f, p, p + new Vector3(0, -l * .5f, 0) + out_ * .03f, p + new Vector3(0, -l, 0)], t => r * (1 - .92f * t), new(.6f, .001f, 0), 6); }
+        bool stands = a.Y - down < Court + .4f; float wide = Vector3.Distance(a, b); var along = Vector3.Normalize(b - a); int many = Math.Max(3, (int)Round_(wide / (stands ? 1.55f : 1.15f))); var parts = Enumerable.Range(0, many).Select(i => .45f + 1.1f * Dice(seed * 50 + i, 25)).ToArray(); float all = parts.Sum(), at = 0; int most = 1 + (int)(Dice(seed, 26) * (many - 2)); var ice = new Vector3(.8f, .001f, 0);
+        Limb(m, Snow.Ice, a - along * .25f + out_ * .05f, b + along * .25f + out_ * .05f, out_, t => new Vector2(.24f, .34f) * (.55f + .45f * Smooth(0, .15f, Min(t, 1 - t))) * (1 + .28f * Sin(t * wide * 1.9f + seed)), ice, 7, Math.Clamp((int)(wide * 1.2f), 5, 16));
+        for (int i = 0; i < many; i++)
+        {
+            float w = parts[i] / all * wide, x = at + w / 2; at += w; int k = seed * 50 + i; float edge = Smooth(0, .22f, Min(x, wide - x) / wide), l = down * (i == most ? 1.05f : stands ? .72f + .30f * Dice(k, 27) * edge : (.24f + .50f * Dice(k, 27)) * (.55f + .45f * edge)); bool foot = stands && l > down * .80f; if (foot) l = down;
+            var from = a + along * x + new Vector3(0, .12f, 0); float phase = Dice(k, 28) * 6; Vector3 way(float v) => from - new Vector3(0, l * v, 0) + out_ * (.12f + flare * Pow(v * l / down, 2.2f)) + along * (.10f * w * Sin(v * 3 + phase));
+            // The surface follows the bent line, and what is below bulges where water has run over it.
+            Vector2 Size(float v) => (foot ? new Vector2(.70f - .30f * Sin(Min(1, v * 1.25f) * PI) + .35f * Pow(v, 5), .52f - .18f * Sin(v * PI) + .45f * Pow(v, 5)) : new Vector2(.60f, .44f) * Pow(Max(0, 1 - v), .95f)) * w * (1 + .10f * Sin(v * l * 2.3f + phase)); int rows = Math.Clamp((int)(l * 1.8f), 5, 13);
+            m.Sheet(Snow.Ice, (u, v) => { var r = Size(v); float t = u * Tau; return way(v) + along * (Sin(t) * r.X) + out_ * (Cos(t) * r.Y * (1 + .22f * Cos(t * 3 + phase))); }, 9, rows, out_, (u, v) => new(u * w * 2, v * l), (_, v) => new(ice * (1.1f - .25f * v), 1), (u, _, _) => { float t = u * Tau; return Vector3.Normalize(along * Sin(t) + out_ * Cos(t) - new Vector3(0, foot ? -.05f : .22f, 0)); });
+            // One small point beside each, never as long as its neighbour.
+            { var p = a + along * (at - .02f) + out_ * (.22f + .1f * Dice(k, 36)); float s = l * (.22f + .30f * Dice(k, 37)); if (i < many - 1) m.Tube(Snow.Ice, [p, p - new Vector3(0, s * .3f, 0) + out_ * .02f, p - new Vector3(0, s * .65f, 0) + out_ * (.03f + flare * .1f), p - new Vector3(0, s, 0) + out_ * (.03f + flare * .15f)], t => (.10f + .06f * w) * Pow(1.0f - t, .8f) + .002f, ice, 6); }
+        }
     }
+    private static float Round_(float x) => MathF.Round(x);
 
     // ---------------------------------------------------------------- the keep
 

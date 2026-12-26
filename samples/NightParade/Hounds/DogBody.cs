@@ -247,19 +247,11 @@ internal static class DogBody
 
         // z of the color says what it is: 0 skin under fur, 1 nose and pads, 2 eye, 3 tongue, 4 teeth, 5 mouth, 6 claw, 7 rope, 8 brass. w at 0 is the dark rim of eyes and lips.
         // What one sees is the coat itself, in a few large planes: the skin is pushed out by most of the length of the hair.
-        static Hide Wide(Hide on, float share)
-        {
-            Vector3[] at = [.. on.At.Select((p, i) => p + on.Normal[i] * share * Fur(p, on.Normal[i]))]; var normal = new Vector3[at.Length];
-            for (int i = 0; i < on.Faces.Length; i += 3) { var (a, b, c) = (on.Faces[i], on.Faces[i + 1], on.Faces[i + 2]); var n = Vector3.Cross(at[b] - at[a], at[c] - at[a]); normal[a] += n; normal[b] += n; normal[c] += n; }
-            return new(at, [.. normal.Select((n, i) => n.LengthSquared() < 1e-16f ? on.Normal[i] : Vector3.Normalize(n) * (Vector3.Dot(n, on.Normal[i]) < 0 ? -1 : 1))], on.Faces);
-        }
-        // Metres along the body, for the brush: also a breast and a back get some of both.
-        static Vector2 Metres(Vector3 p) => new(p.Z + .7f * Abs(p.X), p.Y - .7f * Abs(p.X));
         if (!shade) foreach (var (piece, share) in ((Hide, float)[])[(trunk.Skin(detail.Cell, p => p.Y > knee - detail.Cell * 1.6f), .62f), (trunk.Skin(detail.Paw, Low), .5f)])
         {
-            var wide = Wide(piece, share); body.Hung(trunk, wide, piece.At, (p, n) => { var c = Coat(p); return new(c.X, c.Y, p.Y < .010f && n.Y < -.4f ? 1 : 0, 1 - .42f * Smooth(-.300f, -.345f, p.Z) * Smooth(.530f, .585f, p.Y)); }, Metres);
+            var wide = Painted.Wide(piece, share, Fur); body.Hung(trunk, wide, piece.At, (p, n) => { var c = Coat(p); return new(c.X, c.Y, p.Y < .010f && n.Y < -.4f ? 1 : 0, 1 - .42f * Smooth(-.300f, -.345f, p.Z) * Smooth(.530f, .585f, p.Y)); }, Painted.Metres);
         }
-        var under = shade ? face : Wide(face, .55f);
+        var under = shade ? face : Painted.Wide(face, .55f, Fur);
         body.Hung(head, under, face.At, (p, n) =>
         {
             bool nose = Snub(p) < 1.05f, inside = n.Y < -.80f && p.Z is < -.425f and > -.478f && p.Y < .6455f && Abs(p.X) < .0110f;
@@ -315,19 +307,9 @@ internal static class DogBody
         // Large locks where the outline of a dog like this breaks: cheeks, ruff, breast, breeches and tail. Each is one solid piece with a point, as one stroke of a loaded brush would leave it.
         void Tufts()
         {
-            var taken = new List<(Vector3 At, float Room)>(); float few = Sqrt(detail.Thin), large = 1 + .16f * (detail.Thin - 1);
+            var taken = new List<(Vector3 At, float Room)>(); int tries = detail.Locks * (wolf ? 2 : 1);
             foreach (var (clay, on, part) in ((Clay, Hide, int)[])[(trunk, hide, 0), (head, face, 1)])
-                foreach (var root in HairStrands.Scatter(new Mesh([.. on.At.Select((p, i) => new Vertex(p, on.Normal[i], Vector4.One, default))], on.Faces), detail.Locks / (part == 1 ? 3 : 1) * (wolf ? 2 : 1)))
-                {
-                    var p = root.Position; var n = Vector3.Normalize(root.Normal); float dice = root.Random; var (length, broad, lift) = wolf ? Mane(p, n, part == 1) : Lock(p, n, part == 1); if (length < .01f) continue; float room = broad * 1.02f * few; if (taken.Any(t => Vector3.DistanceSquared(t.At, p) < (t.Room + room) * (t.Room + room) * .25f)) continue; taken.Add((p, room));
-                    var (hold, flow) = clay.At(p); var lie = Lie(p, n, flow); if (lie.LengthSquared() < .04f) continue; lie = Vector3.Normalize(lie + Vector3.Cross(n, lie) * (dice - .5f) * .5f + new Vector3(0, -.12f, 0)); lie = Vector3.Normalize(lie - n * Vector3.Dot(lie, n)); var side = Vector3.Normalize(Vector3.Cross(lie, n)); length *= (.8f + .45f * (dice * 13.7f % 1)) * large; broad *= (.85f + .3f * (dice * 7.3f % 1)) * large;
-                    var from = p + n * Fur(p, n) * (part == 1 ? .30f : .34f) - lie * length * .22f; var c = Coat(p + lie * length * .25f); var turn = new Vector2(dice * 3, dice * 17 % 5);
-                    body.Sheet(6, 4, true, (u, v) =>
-                    {
-                        // Broad soon after its root, then narrowing to a point that turns away from the body.
-                        var (sn, cs) = SinCos(u * Tau); float wide = broad * .5f * Pow(Max(.004f, Sin(PI * Pow(.10f + .90f * v, .62f))), .8f), thick = wide * .62f; var core = from + lie * length * v + n * (Fur(p, n) * .45f * Sin(v * PI * .75f) + length * lift * v * v); return core + side * cs * wide + n * sn * thick;
-                    }, (_, _) => hold, (_, _, _) => new(c.X, c.Y, 0, 1), uv: (u, v) => turn + new Vector2(length * v, (u - .5f) * broad));
-                }
+                new Painted.Tufts((p, n) => wolf ? Mane(p, n, part == 1) : Lock(p, n, part == 1), Fur, Lie, Coat).Grow(body, clay, on, part == 1 ? tries / 3 : tries, part == 1 ? .30f : .34f, taken);
         }
         // The mane of a wolf stands from the brow to behind the shoulders, points backwards, and is what one knows him by in the fog.
         static (float Long, float Broad, float Lift) Mane(Vector3 p, Vector3 n, bool head)
@@ -359,7 +341,7 @@ internal static class DogBody
             if (n.Y < -.7f && p.Y > .30f && x < .03f && p.Z < .04f) return (.050f, .030f, .16f);
             return default;
         }
-                void Tooth(Vector3 at, float high, int bone) => body.Sheet(6, 3, true, (u, v) => { var (sn, cs) = SinCos(-u * Tau); float r = .0026f * (1 - v * v); return at + new Vector3(cs * r, v * high, sn * r + v * v * .0015f); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1), high < 0);
+        void Tooth(Vector3 at, float high, int bone) => body.Sheet(6, 3, true, (u, v) => { var (sn, cs) = SinCos(-u * Tau); float r = .0026f * (1 - v * v); return at + new Vector3(cs * r, v * high, sn * r + v * v * .0015f); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1), high < 0);
     }
 
     private static float OnNeck(Vector3 p) => OnHead(p) || p.Z > 0 ? 0 : Smooth(.44f, .50f, p.Y) * Smooth(-.17f, -.23f, p.Z);
