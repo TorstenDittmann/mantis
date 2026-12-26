@@ -100,6 +100,8 @@ internal sealed class Dwelling
         }
         else
         {
+            // Boards below the rafters of the shell, and rafters of their own: the sun finds its way through a thin roof, and nobody wants to see that from inside.
+            float ridge = -(House.Z - .08f - Z); foreach (float end in (float[])[-Z, Z]) { float run = end - ridge; var down = new Vector3(0, Under(end) - Under(ridge), run); if (Abs(run) < .1f) continue; m.Flat(Looks.Reed, new(-X, Under(ridge) - .04f, ridge), new(X * 2, 0, 0), down, -Vector3.UnitY, new(1.5f, 1.35f, 1.2f), 8, 5); for (float x = -X + .3f; x < X; x += .60f) m.Timber(Looks.Smoked, new Vector3(x, Under(ridge) - .075f, ridge), new Vector3(x, Under(ridge) - .075f, ridge) + down, .06f, .07f, Vector3.UnitX, new(1.0f, .88f, .78f), .002f); }
             // Under an open roof: trunks from wall to wall, as crooked as they grew, and posts on them.
             foreach (float z in (float[])[-Z * .42f, Z * .46f]) { m.Log(Looks.Smoked, new(-X, plate - .12f, z), new(X, plate - .08f, z + .1f), .125f, .110f, new(0, .11f, .05f), new(.72f, .66f, .60f), .06f, 12); foreach (float x in (float[])[-X * .45f, X * .5f]) m.Log(Looks.Smoked, new(x, plate, z + .04f), new(x, Under(z) - .06f, z + .04f), .055f, .050f, default, new(.60f, .55f, .50f), .04f, 8); }
         }

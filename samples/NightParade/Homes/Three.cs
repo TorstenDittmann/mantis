@@ -23,7 +23,7 @@ internal static class Three
 
     // ---------------------------------------------------------------- what lies in more than one of them
 
-    private static readonly Look Rush = new("washi", new Wear(.1f, 0) { Uneven = .3f, Both = true, Tint = new(1.05f, 1.0f, .86f, .2f) }), Boy = new("canvas", new Wear(.12f, 0) { Both = true, Uneven = .7f, Tint = new(1, 1, 1, .1f) }), Oil = new("ash", default) { Plain = new(new(.10f, .055f, .012f, 1), 0, .06f) }, Rice = new("ash", new Wear(0, 0) { Uneven = .2f, Relief = 1.2f, Tint = new(2.1f, 2.05f, 1.9f, .1f) });
+    private static readonly Look Rush = new("washi", new Wear(.1f, 0) { Uneven = .3f, Both = true, Tint = new(1.05f, 1.0f, .86f, .2f) }), Boy = new("canvas", new Wear(.12f, 0) { Both = true, Uneven = .7f, Tint = new(1, 1, 1, .1f), Thin = new(.11f, .12f, .13f) }), Oil = new("ash", default) { Plain = new(new(.10f, .055f, .012f, 1), 0, .06f) }, Rice = new("ash", new Wear(0, 0) { Uneven = .2f, Relief = 1.2f, Tint = new(2.1f, 2.05f, 1.9f, .1f) });
     private static readonly Vector3 Deep = new(.075f, .115f, .26f), Pale = new(.62f, .64f, .66f);
 
     /// <summary>Something folded, with a round edge toward whoever looks.</summary>
