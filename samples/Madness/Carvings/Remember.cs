@@ -51,10 +51,10 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
                 Turn(world, command, -.8f, .8f, (float)_toward, .75f); var lean = Scale(_normal, -.35f * _ticks / Stirs); hero.Eye = _eye + lean; if (_ticks == 60) world.Say("stir", _spot, _normal, 1, what: history); if (_ticks < Stirs) return;
                 var here = hero.Eye; double yaw = hero.Yaw, pitch = hero.Pitch; _game!.Begin(world); _way = Passage.Between(here, _toward, hero.Eye, hero.Yaw); hero.Yaw += yaw - _toward; hero.Pitch = pitch; world.Cut = false; world.Say("wall-opens", _spot, _normal, 1, what: history); Enter(world, false); return;
             case Part.Open:
-                _game!.Tick(world, command); var eye = _way.Back(hero.Eye); bool through = Dot(eye - _spot, _normal) < .4f; if (_ticks < Opens && !through) return; _part = Part.Inside; _ticks = _ticks < Opens ? Blends : 0; Leave(world); return;
+                _game!.Tick(world, command); var eye = _way.Back(hero.Eye); bool through = Dot(eye - _spot, _normal) < .4f; if (_ticks < Opens && !through) return; _part = Part.Inside; world.Seamless = true; _ticks = _ticks < Opens ? Blends : 0; Leave(world); return;
             case Part.Inside:
                 _game!.Tick(world, command); if (!_game.Over) return;
-                double turned = hero.Yaw, up = Math.Clamp(hero.Pitch, -.5, .5); var there = hero.Eye; world.Beings.Clear(); world.Beings.AddRange(_others); world.Play(_score.Theme, _score.Press); world.Blow(_air, 0); hero.Place(world, _feet, _yaw); hero.Pitch = up; (hero.Lit, hero.Held) = (_lit, _held); _way = Passage.Between(hero.Eye, _yaw, there, turned); _part = Part.Close; _ticks = 0; world.Say("wall-closes", _spot, _normal, 1, what: history); return;
+                world.Seamless = true; double turned = hero.Yaw, up = Math.Clamp(hero.Pitch, -.5, .5); var there = hero.Eye; world.Beings.Clear(); world.Beings.AddRange(_others); world.Play(_score.Theme, _score.Press); world.Blow(_air, 0); hero.Place(world, _feet, _yaw); hero.Pitch = up; (hero.Lit, hero.Held) = (_lit, _held); _way = Passage.Between(hero.Eye, _yaw, there, turned); _part = Part.Close; _ticks = 0; world.Say("wall-closes", _spot, _normal, 1, what: history); return;
             case Part.Close: Turn(world, command, -.8f, .8f, (float)_toward, .9f); if (_ticks < Closes) return; world.Know($"walls.{history}"); world.Say("remember-end", hero.Eye, what: history); world.Be(new Walk()); return;
         }
     }
@@ -88,5 +88,6 @@ internal sealed class Remember(string history, Vector3? wall = null, bool rehear
     private void Stir(in Sight sight, float woken, float moved) { float t = sight.Seconds; Relief.Stirs = new(_spot, woken); Relief.Swing = new Vector4(new Vector3(MathF.Sin(t * .9f) * 1.6f, MathF.Sin(t * .63f + 1) * .9f, 0) * moved + new Vector3(0, 0, MathF.Sin(t * .8f)) * moved, t); }
 
     public override PlayerCommand Guide(World world) => _part is Part.Open or Part.Inside ? _game!.Guide(world) : Walk.Toward(world, _spot);
+    public override IEnumerable<Vector3> Marks(World world) => _part == Part.Inside ? _game!.Marks(world) : [];
     public override IEnumerable<(string, string)> Prompts(World world) => _part == Part.Inside ? _game!.Prompts(world) : [];
 }

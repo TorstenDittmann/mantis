@@ -25,7 +25,7 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        if (_burst) { _burst = false; if (_ring != null) _blocks["dogs"] = _ring; } Glow = 1; _banks.Clear(); _level = level; _after = !Tonight && world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land((x, z) => High(x, z) + Drifted(x, z), new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         if (_after) (level.Storm, level.Swept) = ((new(.3f, .954f), 2.1f), Swept);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
         if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e", "wireless-b0", "lab-b0"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
@@ -129,12 +129,12 @@ internal sealed class CampGround : Place
     }
     /// <summary>The dogs broke out toward the camp, which was not the side of the wind, and the planes' wall lost what stood highest.</summary>
     private bool Broken(WallPlan wall, int part, int course) => (_after || _burst && wall.Name == "dogs") && (wall.Name == "dogs" ? part is 3 or 4 || part is 2 or 5 && course > 0 || course > 1 && Maker.Hash(part, course) > .4f : course > 0 && Maker.Hash(part * 7 + 3, course) > .8f - course * .13f);
-    public bool Burst => _after || _burst; private bool _burst;
+    public bool Burst => _after || _burst; private bool _burst; private (Mesh Mesh, Instance[][] Courses)[]? _ring;
     /// <summary>The dogs break out of their ring.</summary>
     public void Break()
     {
         if (Burst) return; _burst = true; Build("dogs", Math.Max(2, Courses("dogs"))); var (courses, bodies) = _walls["dogs"]; for (int c = 0; c < bodies.Length; c++) { for (int i = 0; i < bodies[c].Count; i++) if (Broken(WallPlan.Dogs, i, c)) { _level.Rigid.SetEnabled(bodies[c][i], false); bodies[c][i] = -1; } bodies[c].RemoveAll(id => id < 0); }
-        Blown("dogs"); if (_blocks.Remove("dogs")) _blocks["dogs"] = Blocks(WallPlan.Dogs);
+        Blown("dogs"); if (_blocks.Remove("dogs", out _ring)) _blocks["dogs"] = Blocks(WallPlan.Dogs);
     }
     public int Courses(string wall) => _walls[wall].Count;
     /// <summary>Let a wall stand this many courses high.</summary>

@@ -38,19 +38,18 @@ internal sealed class Drifts
             _near.Sort((a, b) => Far(a).CompareTo(Far(b))); foreach (var key in _tiles.Keys.Where(k => Far(k) > (reach + 2 + _wide) * (reach + 2 + _wide) * 2).ToArray()) _tiles.Remove(key);
             int Far((int X, int Z) t) => (t.X - here.Item1) * (t.X - here.Item1) + (t.Z - here.Item2) * (t.Z - here.Item2);
         }
-        // One new tile at a time, the closest first, and one old tile a frame to see what was built or broken since.
-        int budget = now ? int.MaxValue : _seen < 20 ? 24 : 1;
-        foreach (var key in _near) { if (budget <= 0) break; if (_tiles.ContainsKey(key)) continue; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); budget--; }
+        // New tiles for a few milliseconds at a time, the closest first, and one old tile a frame to see what was built or broken since.
+        long end = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * (_seen < 60 ? 5 : 2) / 1000; bool Time() => now || System.Diagnostics.Stopwatch.GetTimestamp() < end;
+        foreach (var key in _near) { if (_tiles.ContainsKey(key)) continue; if (!Time()) break; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); }
         if (!now && _near.Count > 0 && _tiles.TryGetValue(_near[_turn++ % _near.Count], out var old) && Feel(land, world.Level, _near[(_turn - 1) % _near.Count], old))
             for (int j = -_wide; j <= _wide; j++) for (int i = -_wide; i <= _wide; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
-        bool net = world.Level.Blanket != null && Cover.Lies(world, eye);
-        // Feeling for a tile and piling its snow up both take their time, so no picture has to wait for two of them.
-        int works = now ? int.MaxValue : _seen < 20 ? 24 : budget;
+        // The snow on them has at least one tile a frame, or it would wait until all of them are felt.
+        bool net = world.Level.Blanket != null && Cover.Lies(world, eye), first = true; bool Works() { if (!first && !Time()) return false; first = false; return true; }
         foreach (var key in _near)
         {
             if (Math.Abs(key.Item1 - here.Item1) > reach || Math.Abs(key.Item2 - here.Item2) > reach || !_tiles.TryGetValue(key, out var tile)) continue;
-            if (works > 0 && tile.Stale && Around(key) is { } around) { works--; Pile(world.Level, key, around, tile); Shape(land, world.Level, key, tile, 0); Changes++; }
-            else if (works > 0 && tile.Wanted != null && tile.Lies != tile.Wanted) { works--; Shape(land, world.Level, key, tile, .004f); Changes++; }
+            if (tile.Stale && Around(key) is { } around && Works()) { Pile(world.Level, key, around, tile); Shape(land, world.Level, key, tile, 0); Changes++; }
+            else if (tile.Wanted != null && tile.Lies != tile.Wanted && Works()) { Shape(land, world.Level, key, tile, .004f); Changes++; }
             if (tile is { Any: true, Mesh: { } mesh }) scene.Batches.Add(new(net && Vector3.Distance(Vector3.Clamp(eye, tile.Low, tile.High), eye) < Cover.Reach ? Blanket.Sunk(mesh, default, eye, world.Level.Blanket!) : mesh, Here) { StaticTransforms = true, Bounds = new(tile.Low, tile.High), Id = "drift" });
         }
     }

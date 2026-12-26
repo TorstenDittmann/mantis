@@ -13,7 +13,7 @@ internal sealed class Barrier : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; Array.Fill(_left, -999); Array.Fill(_right, 999); level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -92 ? Stuff.Gravel : Stuff.Snow);
+        _level = level; level.GroundDrawn = _ground != null; Array.Fill(_left, -999); Array.Fill(_right, 999); level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -92 ? Stuff.Gravel : Stuff.Snow);
         // The brink where the camp looks out over the sea hangs twelve metres before the line of the coast. One can stand on it.
         for (float x = 40; x < 100; x += 2) { float edge = South.Edge(x + 1), high = South.Plateau(x + 1, edge - 6) + .2f; level.Box(new(x, high - 3, edge - 3), new(x + 2, high, edge + Brink(x + 1) - .4f), Stuff.Snow); Rail(x, edge + Brink(x + 1) - .9f, x + 2); }
         // Nobody takes the last step by mistake: at the brink, beside it and along the gully something as high as a belt holds him.
