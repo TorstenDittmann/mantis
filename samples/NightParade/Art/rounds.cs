@@ -532,6 +532,7 @@ if (args is ["lamp"])
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (Environment.GetEnvironmentVariable("RAIN") == "1") Drill.Rains = true;
+if (Environment.GetEnvironmentVariable("FAVOUR") == "0") Favour.None = true;
 if (Environment.GetEnvironmentVariable("SNOW") == "1") Drill.Snows = true;
 if (args is ["boat"])
 {
@@ -617,7 +618,7 @@ if (args is ["skids"])
         return (slid, ticks, longest);
     }
     var dry = Leaps(false, false, Blow.Leap); var wet = Leaps(true, false, Blow.Leap); var hit = Leaps(true, true, Blow.Leap); Console.WriteLine($"dry {dry}\nwet {wet}\nwet, hits {hit}");
-    Is("dry it stands where it lands", dry.Slid < .3f); Is("wet it slides 1 to 3 m on", wet.Slid is > 1 and < 3); Is("and needs 10 to 30 ticks more", wet.Ticks - dry.Ticks is >= 10 and <= 30); Is("one that hits does not slide", hit.Slid < .3f); Is("no tick is further than 20 cm", wet.Longest < .2f);
+    Is("dry it stands where it lands", dry.Slid < .3f); Is("wet it slides .8 to 2 m on, and stays in reach", wet.Slid is > .8f and < 2); Is("and needs 30 to 70 ticks more", wet.Ticks - dry.Ticks is >= 30 and <= 70); Is("one that hits does not slide", hit.Slid < .3f); Is("no tick is further than 20 cm", wet.Longest < .2f);
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["drift"])
@@ -2016,7 +2017,7 @@ if (args is ["all", ..])
         ProjectGame game = null!;
         var spent = new int[7]; int last = 0, before = 0, blows = 0; string kind = "", named = ""; Ape ape = null!;
         Pilot.Record(60 * 60 * 40, k * 7 + 1, skill, (Verdict)(k % 3 + 1), k % 5 != 4, hunts, (g, _) => { game = g; if (g.Stage != Stage.Play) return; if (g.Ape != ape) { ape = g.Ape; before = 0; } if (g.Hunt == hunts - 1) { if (g.Ape.Blows > before) blows++; spent[(int)g.Chapter]++; last = g.Falls; kind = g.Nature.Name; named = g.RightName ? "right" : "wrong"; } before = g.Ape.Blows; });
-        lines[k] = $"{k,3} skill {skill:F2} {kind,-9} named {named} {game.Verdict,-8} falls {last}, damage {game.Taken,4:F0}, cuts {game.Hits,3}, blows {blows,3}, dog turned {game.Dog.Turned,2} late {game.Dog.Late,2} bit {game.Dog.Bites,2} | litter {spent[0] / 60,3}s clearing {spent[1] / 60,3}s trail {spent[2] / 60,3}s ambush {spent[3] / 60,3}s den {spent[4] / 60,3}s";
+        lines[k] = $"{k,3} skill {skill:F2} {kind,-9} named {named} {game.Verdict,-8} falls {last}, damage {game.Taken,4:F0}, cuts {game.Hits,3}, blows {blows,3}, slides {game.Ape.Slid,2}, dog turned {game.Dog.Turned,2} late {game.Dog.Late,2} bit {game.Dog.Bites,2} | litter {spent[0] / 60,3}s clearing {spent[1] / 60,3}s trail {spent[2] / 60,3}s ambush {spent[3] / 60,3}s den {spent[4] / 60,3}s";
     });
     foreach (string line in lines) Console.WriteLine(line);
     return 0;

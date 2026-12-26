@@ -23,6 +23,8 @@ internal sealed class TheLid : Hunt
     /// <summary>What the scroll keeps of it. Tale.</summary>
     public override (string Name, string Picture, string Said)? Page(string ending) => ("Hanzaki", "hanzaki", ending switch { "killed" => "The temple is quiet. It had never been quiet.", "bound" => "This page hums when one closes it.", _ => "Whoever hums on that shore does not hum alone." });
     public const float Low = Sunken.Floor + .12f, High = Sunken.Floor + .70f;
+    /// <summary>The sea is far out. Then its skin dries and splits, so that steel bites, and a step does not carry so far.</summary>
+    internal static bool Ebbs(ProjectGame w) => !Favour.None && Tides.Ebb(w.Hour) > .55f;
     public override string Id => "temple"; public override string Title => "The lid"; public override Place Where => Isle.Of("temple");
     public override Step[] Steps { get; } = [new("wakes", Wakes), new("fight", Fight)];
     private static bool OnFloor(Vector3 p) { var l = Sunken.In(p); return MathF.Abs(l.X) < 9.2f && MathF.Abs(l.Z) < 8 && l.Y is > .9f and < 4; }
@@ -105,6 +107,7 @@ internal sealed class TheLid : Hunt
         var n = Of(w); if (n.It is not { } it) return; n.Age++; n.Struck++; if (it.Hostile && n.Age % 60 == 0 && (int)it.Health is var left && w.Fact("lid.left") != left.ToString()) w.Facts["lid.left"] = left.ToString(); n.Choir ??= Choir.Of(w); w.Dog.Go(Dogs.Away); var h = w.Hunter; if (n.Sits) h.FeetBefore = h.Feet;
         if (it.Hostile && n.Age > 60 && !OnFloor(h.Feet) && Far(h.Feet, Sunken.Middle) > 12.5f) { w.Rest("fight"); return; }
         if (it.Mood == Deep.Stops && n.Sits) { n.Beat++; if (n.Beat == 70) w.Cue("temple-lift", it.Head, 1); if (n.Beat > 170) n.Beat = 0; it.Breathes = n.Beat is > 60 and < 130 ? Easing.Smooth(MathF.Min(1, (n.Beat - 60) / 26f)) * (1 - Easing.Smooth(Math.Clamp((n.Beat - 104) / 26f, 0, 1))) : 0; } else it.Breathes = 0;
+        if (n.Age == 260 && Ebbs(w)) w.Once("The sea is far out. Between its folds the skin is white and dry.", 300);
         // ---- Every step sends a ring over the water. When one of yours reaches it, it knows where you stood. Whoever stands still sees their own rings die.
         float loud = it.Hostile ? it.Loud() : 0; n.Stride--; if (loud > 0 && (n.Stride <= 0 || h.JustSwung)) { n.Sends(h.Feet, loud); n.Stride = h.Noise > .8f || h.Dodging ? 16 : h.Noise > .3f ? 24 : 34; }
         foreach (var r in n.Rings) { r.Before = r.Wide; r.Wide += Choir.Runs / 60; if (r.Flares > 0) r.Flares = MathF.Max(0, r.Flares - .04f); if (r.Own || r.Told) continue; float near = MathF.Min(Far(r.At, it.Nose), Far(r.At, it.Feet)); if (r.Wide < near) continue; r.Told = true; if (!it.Hostile || near > r.Reach) continue; r.Flares = 1; it.Hears(r.At); } n.Rings.RemoveAll(r => r.Wide > r.Reach + .5f); n.Choir.Crests.Clear(); foreach (var r in n.Rings) n.Choir.Crests.Add((r.At, r.Wide, (r.Own ? .0050f : .0095f + .005f * r.Flares) * Math.Clamp((r.Reach + .5f - r.Wide) / (r.Reach * .6f + .5f), 0, 1) * Math.Clamp(r.Reach / 8, .35f, 1.2f)));
