@@ -1,17 +1,17 @@
 // The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
 //   A cat has x 2 for three colors, 3 for bars and 4 for black, and a fox 5: then x of the color goes from white to the coat, and y is black.
-//   A wolf has 6 and a serow 7. They wear the coats of a dog and of a deer in other colors.
+//   A wolf has 6, a serow 7 and the Nozuchi 8. They wear the coats of a dog and of a deer in other colors.
 vec3 coat(vec3 m, float along, float dice, float deer, float wild) {
     vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
-    if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
+    if (wild > 7.5) { ivory = vec3(.235, .185, .120); red = vec3(.092, .065, .039); tip = vec3(.024, .019, .014); } else if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
     c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
     return mix(c, tip, smoothstep(.55, .9, along) * step(1. - m.y * .62, dice) * .9);
 }
 void surface(inout Surface s, SurfaceInput i) {
-    float wild = i.instance.x; if (wild > 5.5) i.instance.x = wild > 6.5 ? 1. : 0.;
+    float wild = i.instance.x; if (wild > 5.5) i.instance.x = wild > 6.5 && wild < 7.5 ? 1. : 0.;
     float cat = i.instance.x; bool feline = cat > 1.5; if (feline) { i.instance.x = 0.; i.instance.z = 0.; }
 #ifdef MATERIAL_SHELL
     // The height of a shell is in the alpha of the vertex, the shade of a hair in the map.

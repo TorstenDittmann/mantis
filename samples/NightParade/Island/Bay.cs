@@ -35,9 +35,10 @@ internal static class Bay
     /// <summary>How much a point belongs to the flat shore of the village, from 0 to 1.</summary>
     public static float At(float x, float z) => 1 - Easing.Smooth((Far(new(x, 0, z), Village) - 62) / 50);
 
-    /// <summary>Metres from the trodden earth where people work: in and before the two huts of the salt pans, and before the umbrella maker's.</summary>
+    /// <summary>Metres from the trodden earth where people work: in and before the two huts of the salt pans, and before the umbrella maker's. The bottom of the drowned temple is mud.</summary>
     public static float Trodden(float x, float z)
     {
+        if (Coast.Sunken.Near(new(x, 0, z))) return Coast.Sunken.Mud(x, z);
         if (MathF.Abs(x + 430) < 26 && MathF.Abs(z - 530) < 26) return MathF.Max(0, MathF.Max(MathF.Abs(x + 430) - 9.8f + .10f * (z - 530), MathF.Max(521 - z, z - 541)));
         x -= -226; z -= 566; if (MathF.Abs(x) > 24 || MathF.Abs(z) > 24) return 99; float along = .9798f * x + .2f * z, out_ = -.2f * x + .9798f * z;
         float huts = MathF.Max(MathF.Abs(MathF.Abs(along) - 4.6f) - 2.5f, MathF.Max(-10.9f - out_, out_ + 4.5f)), lane = MathF.Max(MathF.Abs(along) - 4.6f, MathF.Max(-7.2f - out_, out_ + 4.5f)), front = MathF.Max(MathF.Abs(along) - 7.4f, MathF.Max(4.9f - out_, out_ - 6.9f)); return MathF.Max(0, MathF.Min(huts, MathF.Min(lane, front)));

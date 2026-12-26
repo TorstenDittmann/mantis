@@ -40,6 +40,10 @@ public sealed partial class ProjectGame
     private static readonly (string Stage, bool Plays, int[] Ticks)[] Afterwards = [
         // One line for each, so that two who add one do not meet.
         ("prints:rain@15", false, [30]),
+        ("wetwoman:offers@20", false, [90]),
+        ("wetwoman:holds@20", true, [60]),
+        ("nozuchi:near@11", false, [20]),
+        ("nozuchi:heard@11", false, [900]),
         ("silk:six@20", true, [30]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
@@ -56,6 +60,8 @@ public sealed partial class ProjectGame
         ("hunt:roads:forty@8", true, [700]),
         ("hunt:roads:marsh@17.6", true, [20]),
         ("hunt:bath:pool@17.6", true, [120, 200]),
+        ("roots:half:hall@12", false, [20]),
+        ("roots:mouth@12", false, [20]),
         ("tablet:second@10", false, [20]),
         ("hunt:parade:row@23.4", true, [150]),
         ("hunt:parade:row:wet@23.4", true, [200]),
@@ -73,6 +79,8 @@ public sealed partial class ProjectGame
         ("salt:day@20", false, [20]),
         ("umbrellas:shake@12.6", false, [20]),
         ("umbrellas:see@14.5", false, [20]),
+        ("temple:down@20.5", false, [20]),
+        ("temple:sing@20.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),

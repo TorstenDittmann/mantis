@@ -289,6 +289,82 @@
   "mosuke": {
    "how": "A stretcher bearer of thirty-five, flat gentle low male voice, exhausted, speaks to the ground, a slight Japanese accent, like an actor in a serious film",
    "says": "One takes the feet and one takes the shoulders. You count to three, and then you walk, and you do not talk."
+  },
+  "suga": {
+   "how": "A woman of sixty, hard dry clipped voice, stubborn, out of breath from work, never admits anything, a slight Japanese accent, like an actor in a serious film",
+   "says": "The sun is out, so I rake. When it rains, I boil. Nobody has to tell me what to do, and nobody does."
+  },
+  "masa": {
+   "how": "A woman of sixty-one, broad low warm hoarse voice, grumbling, proud, laughs at her own bitterness, a slight Japanese accent, like an actor in a serious film",
+   "says": "Salt does not spoil. That is the good thing about it. Everything else here spoils, and most of it is my fault."
+  },
+  "kasaji": {
+   "how": "An umbrella maker of sixty-two, soft high thin male voice, gentle, absent-minded, talks to his umbrellas more than to people, a slight Japanese accent, like an actor in a serious film",
+   "says": "Bamboo in the winter, paper in the spring, oil in the summer. In the autumn they are ready, and then one only has to wait for the rain."
+  },
+  "pieter": {
+   "how": "A Dutch sailor of forty, deep calm friendly male voice, strong Dutch accent, shipwrecked in a foreign country, speaks slowly, hardly knows the language, like an actor in a serious film",
+   "says": "Goed volk. Welcome. Pieter. That is my name. I have been here for a long time now."
+  },
+  "west-roof": {
+   "how": "An old stubborn mountain farmer of seventy, dry cracked low male voice, offended for seven years, tender underneath, a slight Japanese accent, like an actor in a serious film",
+   "says": "I do not look over there. I only look at the weather, and the weather comes from over there."
+  },
+  "east-roof": {
+   "how": "An old mountain woman of sixty-eight, sharp quick dark voice, scolding, warm underneath, a cook, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sit down and do not stand in my light. The rice is ready when it is ready, and not when somebody is hungry."
+  },
+  "roll": {
+   "how": "A dead woman who reads names from a long list, very low flat cold whispering female voice, polite, without any breath, slow, close to the ear, like an actor in a serious film",
+   "says": "Stand still when the others stand. Walk when they walk. Somebody will ask you, and then you say it once."
+  },
+  "tazu": {
+   "how": "A girl of nineteen who carries heavy salt over a mountain road, low firm dry young voice, short of breath, tough, hides her grief, a slight Japanese accent, like an actor in a serious film",
+   "says": "Two sacks. Forty pounds each. One gets used to it. My shoulders do not know any more how it was without them."
+  },
+  "kinu": {
+   "how": "A woman of thirty-four who sells needles from village to village, cool clear exact voice, quiet, looks at your clothes and not at you, lonely, a slight Japanese accent, like an actor in a serious film",
+   "says": "Needles, thread, and a little wax. I have been on this road for sixteen years, and I still know every hole in it."
+  },
+  "doan": {
+   "how": "A monk of fifty-eight on the road, deep soft dry male voice, tired, polite, half in thoughts, a slight Japanese accent, like an actor in a serious film",
+   "says": "We go up to the monastery and down again. She knows why she does it. I only know the way."
+  },
+  "ine": {
+   "how": "A widow of sixty, very low quiet steady female voice, murmuring to herself in the rhythm of her steps, at peace with a long sorrow, a slight Japanese accent, like an actor in a serious film",
+   "says": "I walk up there once in every season. The road has become shorter, or I have become slower, and it is the same."
+  },
+  "matahachi": {
+   "how": "A mail runner of twenty-eight, bright quick cheerful male voice, out of breath, boasting, always in motion, a slight Japanese accent, like an actor in a serious film",
+   "says": "From Momiji to Tokowa in half a day, and back before the soup is cold. Ask anybody. No, do not ask my cousin."
+  },
+  "sakubei": {
+   "how": "A farmer of fifty who walks backwards, thin cunning nervous male voice, friendly, a little mad, keeps his voice down, a slight Japanese accent, like an actor in a serious film",
+   "says": "You have to watch the road behind you. The one in front of you does not go anywhere. It has always been like that."
+  },
+  "monk-broom": {
+   "how": "A monk of forty, dry male whisper, amused, careful, looks over his shoulder, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sweep slowly. If you sweep loudly, he hears it, and then he wants to know what you meant by it."
+  },
+  "monk-cook": {
+   "how": "A fat monastery cook of fifty-five, broad low male whisper, sulky, short of breath, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "Radish on every day that has a name. On the others there is also radish, but smaller."
+  },
+  "monk-old": {
+   "how": "A very old monk of eighty, thin cracked male whisper, slow, full of regret, gentle, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been here longer than the bell. I was the first who agreed with him, and I have had time to think about it."
+  },
+  "monk-young": {
+   "how": "A novice of fifteen, quick shy boy's whisper, honest, ashamed, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "I came in the spring. They told me not to answer. Nobody told me what to do instead, so I count."
+  },
+  "roof": {
+   "how": "An old mountain spirit with wings that sits on a roof and loves questions, dark dry sharp male voice, curious, playful and dangerous, slow, every word tasted, like an actor in a serious film",
+   "says": "Somebody down there is thinking. I hear it from up here. Think a little louder, I have the whole night."
+  },
+  "wheel": {
+   "how": "A burning wheel with a face in its hub, huge hoarse hollow male voice out of a fire, slow, grim humour, breathless, like an actor in a serious film",
+   "says": "The road goes up and the road goes down. I have never seen anything else. Stand aside, somebody waits for me."
   }
  }
 }
