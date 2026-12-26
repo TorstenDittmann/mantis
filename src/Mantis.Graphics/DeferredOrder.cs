@@ -13,6 +13,13 @@ public partial class GpuHost
     private const double OrderMilliseconds = 2;
     private int _orderLeft;
 
+    /// <summary>
+    /// Whether a frame may draw a large mesh in the order it came while its vertex cache order is made, so that nobody waits for
+    /// that. Windows and canvases do it. A host without a window orders everything before it draws: of two triangles in the same
+    /// plane the later one wins, and a saved picture must not depend on how fast a computer is.
+    /// </summary>
+    public bool OrdersLater { get; set; }
+
     /// <summary>Whether frames order triangles in steps, as a browser with its single thread has to. Tests set it.</summary>
     internal static bool OrdersAlone { get; set; } = OperatingSystem.IsBrowser();
 
@@ -29,7 +36,7 @@ public partial class GpuHost
     private bool? OrderNow(GeometryStore<uint> indices, int vertices)
     {
         if (CacheOrdered.TryGetValue(indices, out var ordered)) return ordered == indices.Data ? null : true;
-        if (Ordering.TryGetValue(indices, out _)) return false;
+        if (OrdersLater && Ordering.TryGetValue(indices, out _)) return false;
         int triangles = indices.Length / 3;
         if (triangles <= _orderLeft)
         {
@@ -43,7 +50,7 @@ public partial class GpuHost
     // At the start of a frame.
     private void ContinueOrdering()
     {
-        _orderLeft = OrdersAlone ? OrderedPerFrameAlone : OrderedPerFrame;
+        _orderLeft = !OrdersLater ? int.MaxValue : OrdersAlone ? OrderedPerFrameAlone : OrderedPerFrame;
         if (OrdersAlone) OrderInSteps(OrderMilliseconds);
         else if (!ToOrder.IsEmpty)
         {

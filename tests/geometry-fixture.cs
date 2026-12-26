@@ -208,6 +208,7 @@ internal static partial class Program
         scene.Add(Scattered(-.5f, new(1, 0, 0, 1)), leftGroup);
         scene.Add(Scattered(.5f, new(0, 1, 0, 1)), rightGroup);
         const int Points = 2 * 101 * 101 * 48, Indices = 2 * 20_000 * 3 * 4;
+        device.OrdersLater = true;
         Cached(6, 0, 0, Points + Indices + 160, name: "scattered");
         int again = 0, seen = 0;
         while (again < Indices)
