@@ -53,11 +53,12 @@ internal sealed class Seat : Hunt
     /// <summary>Its own weather, so that the rain stops when the evening needs it and not when the hour does. Afterwards the sky goes back to what it was, slowly. Over is how much of it holds, Dry how much of the rain has stopped.</summary>
     internal static (float Over, float Dry) Weather(ProjectGame w)
     {
-        if (!Skies_.TryGetValue(w, out var s)) { if (w.Running is not Seat) return default; s = Skies_.GetValue(w, _ => new() { Tick = w.Tick }); }
-        int gone = (int)Math.Clamp(w.Tick - s.Tick, 0, 600); s.Tick = w.Tick; if (gone > 0) { bool on = w.Running is Seat; s.Falls = Math.Clamp(s.Falls + (on ? gone : -gone) / 420f, 0, 1); s.Dry = Math.Clamp(s.Dry + (on && !s.Rains ? gone : -gone) / 300f, 0, 1); if (!on && s.Falls <= 0) Skies_.Remove(w); }
+        if (!Skies_.TryGetValue(w, out var s)) { if (!Own(w)) return default; s = Skies_.GetValue(w, _ => new() { Tick = w.Tick }); }
+        int gone = (int)Math.Clamp(w.Tick - s.Tick, 0, 600); s.Tick = w.Tick; if (gone > 0) { bool on = Own(w); s.Falls = Math.Clamp(s.Falls + (on ? gone : -gone) / 420f, 0, 1); s.Dry = Math.Clamp(s.Dry + (on && !s.Rains ? gone : -gone) / 300f, 0, 1); if (!on && s.Falls <= 0) Skies_.Remove(w); }
         return (Easing.Smooth(s.Falls), Easing.Smooth(s.Dry));
     }
-    private static void Rains(ProjectGame w, bool rains, bool atOnce = false) { Weather(w); var s = Skies_.GetValue(w, _ => new() { Tick = w.Tick }); s.Rains = rains; if (atOnce) (s.Falls, s.Dry) = (1, rains ? 0 : 1); }
+    private static bool Own(ProjectGame w) => w.Running is Seat || Lend.Weathers(w);
+    internal static void Rains(ProjectGame w, bool rains, bool atOnce = false) { Weather(w); var s = Skies_.GetValue(w, _ => new() { Tick = w.Tick }); s.Rains = rains; if (atOnce) (s.Falls, s.Dry) = (1, rains ? 0 : 1); }
 
     /// <summary>What one of them says, for their lips, and from where one hears it.</summary>
     internal static (string Text, float Since)? Lips(ProjectGame w, string id) => w.Running is Seat && Of(w).Says is { } s && s.Id == id ? (s.Text, (Of(w).Ticks - s.From) / 60f) : null;

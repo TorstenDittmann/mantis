@@ -33,7 +33,7 @@ internal sealed class Calm
         // Who comes while it is dry comes into the middle of it.
         if (!_began) { _began = true; _wet = rain > Dry; _since = _wet || !night ? -1 : First; _knock = 120; _drum = 0; }
         if (_wet && rain < Dry && night) { _wet = false; _since = 0; _calls = 0; _knock = First; _drum = 170; for (int i = 0; i < _pots.Length; i++) _pots[i] = (i == 0 ? 80 : 150 + 16 * i, 0); }
-        if (rain > Falls || !night) { _wet = rain > Dry; _since = -1; }
+        if (rain > Falls || !night || Lend.Done(w) != "") { _wet = rain > Dry; _since = -1; }
         Still += Math.Clamp((_since < 0 ? 0 : 1) - Still, -.004f, .008f); var all = Neighbours.Of(w); if (w.Rival == null) Now.AddRange(all.Heard); all.Heard.Clear(); if (_since < 0 || w.Rival != null) return; _since++;
 
         // The pier is long. At its end the noise is only something behind one's back.
@@ -53,7 +53,7 @@ internal sealed class Calm
         }
         all.Hits("heita", _struck, _pots[0].Due, 17); all.Hits("haru", _hit, _drum, 27); if (stands) all.Hits("tome", _hit, _drum, 40); if (_mute > 0) _mute--;
 
-        if (--_knock > 0) return;
+        if (Lend.Night(w) || --_knock > 0) return;
         // Three knocks, as evenly as one bails.
         if (_count == 0 && out_ < .35f) { _knock = 60; return; }
         var from = Amagaura.On(-7 + 3 * MathF.Sin(_calls * 1.9f), -Pier.High + .2f, MathF.Max(34, 78 - 7 * _calls)); Now.Add(("hull-knock", from, 1)); (_mute, _line) = (9 * 60, 5);
