@@ -69,7 +69,7 @@ internal static class Arms
         if (Haul.Draw(canvas, game, Limbs, eye, eyes)) return;
         // Who sits in the tea hut has hung the sword up outside.
         if (White.TeaHut.Holds(canvas, game, Limbs, eyes)) return;
-        if (Mountain.Hall.Hands(canvas, game, Limbs, eyes) || Tale.Reading.Hands(canvas, game, Limbs, eyes)) return;
+        if (Mountain.Hall.Hands(canvas, game, Limbs, eyes) || Tale.Reading.Hands(canvas, game, Limbs, eyes) || Tale.Doors.Holds(canvas, game, Limbs, eyes)) return;
         // Who lies in a bed has the sword beside it.
         if (h.Seated && h.Low < .6f) return;
         Limbs.Inside = h.Inside; Limbs.Goes = h.Way == Way.Thrust ? 0 : h.Goes + .06f; Limbs.Sticks = h.Act == Act.Stuck; Limbs.Flesh = false;
@@ -90,7 +90,7 @@ internal static class Arms
         }
         Limbs.Off = float.Lerp(h.LooseBefore, h.Loose, blend);
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend) ?? Pass.Cold.Hand(game, blend, time);
-        Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
+        Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
@@ -112,6 +112,8 @@ internal static class Arms
         }
         var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
         canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
+        // Steel on steel lights up who stands before you, for as long as a spark lives.
+        if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.15f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f }); }
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
@@ -167,6 +169,14 @@ internal static class Arms
     public static float Roll(Hunter h, float blend)
     {
         return float.Lerp(h.PoiseBefore.Roll, h.Poise.Roll, blend) * .020f + float.Lerp(h.Gait.Before.Lean, h.Gait.Now.Lean, blend) * .035f;
+    }
+    // At night, and as long as no lamp of your own burns, the moon runs along the edge of a blade that is raised. When it turns, the bright place runs with it.
+    private static readonly Vector3 High = Vector3.Normalize(new(-.45f, .72f, -.52f));
+    private static (float, float) Moonlit(ProjectGame game, Hunter h, in Carry c, in Matrix4x4 eyes, float blend)
+    {
+        float dark = Math.Clamp(MathF.Max(6.2f - game.Hour, game.Hour - 18.4f) * 1.5f, 0, 1), up = Math.Clamp((c.Point.Y + .05f) * 4, 0, 1); if (h.Act is Act.Cut or Act.Draw || h.Guarding) up = 1; if (dark * up <= 0) return default;
+        var blade = Vector3.Normalize(Vector3.TransformNormal(Eye(c.Point), eyes)); var edge = Vector3.Normalize(Vector3.TransformNormal(Eye(c.Edge), eyes));
+        return (dark * up * (h.Lamp.Lit && h.Lamp.Yours ? .25f : 1), .5f + 1.1f * Vector3.Dot(blade, High) - .5f * Vector3.Dot(edge, High));
     }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 

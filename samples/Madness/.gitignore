@@ -3,6 +3,7 @@ Art/prepare.json
 Assets/
 *.generated.*
 Art/carvings/*.glb
+Art/city/*.glb
 *.stamp
 # Packed from the JPEGs beside it by Art/recipes.cs.
 Art/*/surfaces.glb

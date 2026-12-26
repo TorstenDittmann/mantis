@@ -19,11 +19,11 @@ using Walker = Parade.Walker;
 /// Whoever takes the lantern walks ahead from then on. The rule turns round: now they walk as you walk. They stand when you stand, and bow when you go low. Whoever runs makes the flame small, and whoever stands for too long has them at the sleeve.
 /// The light gets on with the way that one has gone, not with the clock. When it comes, there is one less of them each time one looks round.
 /// On the way somebody comes home late, with the back ahead. Whoever leads them into him has one more in the row until the morning.
-/// Facts: "parade.end" is led, town or out. "parade.dog" is his when the dog stayed with whoever let go, and yours when one has whistled. "sakubei.led" when he went along.
+/// Facts: "parade.end" is led, town (see <see cref="Doors"/>) or dark (see <see cref="Round"/>). "parade.hat" is where a hat lies on the road after that. "parade.dog" is his when the dog stayed with whoever let go, and yours when one has whistled. "sakubei.led" when he went along.
 /// </summary>
 internal static class Front
 {
-    private const float Gap = 5.2f, Near = 1.5f, Crumb = .4f, Walks = .95f; internal const float Dawns = 430, Turns = 26;
+    private const float Gap = 5.2f, Near = 1.5f, Crumb = .4f, Walks = .95f; internal const float Dawns = 430, Turns = 62;
 
     // ---------------------------------------------------------------- the road
 
@@ -47,7 +47,7 @@ internal static class Front
 
     private sealed class Lead
     {
-        public readonly Walker One = new(Kind.Person, 0, 0, 90, "monk/front"); public readonly List<Vector3> Track = []; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left;
+        public readonly Walker One = new(Kind.Person, 0, 0, 90, "front/one"); public readonly List<Vector3> Track = []; public int Joins; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left;
         /// <summary>How well the flame burns, from 0 to 1.</summary>
         public float Flame = 1;
         /// <summary>Whoever comes home late, with the back ahead: how far along the road, and whether they have him.</summary>
@@ -65,17 +65,27 @@ internal static class Front
         var l = new Lead(); All.AddOrUpdate(n, l); var lane = Roads.Value.Home; float s = lane.Find(h.Feet); l.His = s + 21; l.Close = Gap; for (float at = 0; at <= l.His; at += Crumb) l.Track.Add(lane.On(at)); l.Gone = l.Walked - Gap;
         n.All = [.. Reading.Members()]; int k = 0; foreach (var a in n.All[..^1]) { (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * (a.Kind == Kind.Doll ? .45f : .78f + .1f * (a.Seed % 3))); k++; a.Feet = a.Before = l.At(l.Gone - a.Back_, a.Side_); a.Ahead = lane.Way(l.His); }
         l.One.Feet = l.One.Before = lane.On(l.His); l.One.Ahead = lane.Way(l.His); n.Lift = 0;
-        yield return () => l.Taken || l.His > Roads.Value.Fork + Turns;
+        if (Handed.TryGetValue(w, out var back))
+        {
+            // They stood round about in the dark, and now there is a light again. Whoever is left goes behind it.
+            Handed.Remove(w); var way = Roads.Value.Away; float here = way.Find(h.Feet); if (Far(way.On(here), h.Feet) > 14) { way = lane; here = s; } l.Track.Clear(); for (float at = Math.Max(0, here - 30); at < here - .5f; at += Crumb) l.Track.Add(way.On(at)); l.Track.Add(h.Feet); while (l.Track.Count < 4) l.Track.Insert(0, Ground.On(h.Feet - Scale(h.Ahead, l.Track.Count * Crumb)));
+            var lamp = n.All[^1]; lamp.Lifts = -9; n.All = [.. back.All, lamp]; k = 0; foreach (var a in back.All) { a.Act = ""; a.Took = 0; a.Lifts = 0; (a.Back_, a.Side_) = (k / 2 * 1.05f + (k % 2) * .35f, (k % 2 == 0 ? -1 : 1) * .82f); k++; } l.Taken = true; l.First = l.Walked - back.Gone; l.Gone = l.Walked - Gap; l.Joins = 420; l.Late = 9999; l.Joined = true; l.One.Feet = l.One.Before = h.Feet - new Vector3(0, 60, 0); h.Lamp.Lit = true; h.Lamp.Lifts = 60; n.Lid = n.LidBefore = 0;
+        }
+        float until = l.His + Turns; yield return () => l.Taken || l.His > until;
         if (!l.Taken)
         {
             // Nobody has taken it. They go on, to where the houses are.
-            w.Facts["parade.end"] = "town"; n.Shuts = true; int t = 0; yield return () => ++t > 60; w.Finish(Verdict.None); w.Facts.Remove("hunt.parade"); yield break;
+            n.Shuts = true; int t = 0; yield return () => ++t > 60; yield break;
         }
         yield return () => l.Dark > 330 || n.All.Length <= 1 && Dawn(n) >= 1;
-        if (l.Dark > 330) { w.Facts["parade.end"] = "out"; n.Shuts = true; int t = 0; yield return () => ++t > 60; w.Finish(Verdict.None); w.Facts.Remove("hunt.parade"); yield break; }
+        if (l.Dark > 330) { Handed.AddOrUpdate(w, new([], l.Walked - l.First)); w.Facts["parade.hat"] = FormattableString.Invariant($"{l.One.Feet.X:0.0},{l.One.Feet.Z:0.0}"); Round.Enter(w, [.. n.All[..^1]]); yield return () => true; yield break; }
         // It is a road in the morning, and nobody is on it.
-        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
+        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; foreach (string f in (string[])["hermit.tea", "hermit.tidy", "hermit.second"]) w.Facts[f] = "1"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
+
+    private sealed record Left(Walker[] All, float Gone); private static readonly ConditionalWeakTable<ProjectGame, Left> Handed = [];
+    /// <summary>Whoever has fought in the dark and lights the lantern after all goes on with whoever is left.</summary>
+    internal static void Again(ProjectGame w, Walker[] all) { Handed.AddOrUpdate(w, new(all, Handed.TryGetValue(w, out var was) ? was.Gone : 0)); w.Open("front"); }
 
     /// <summary>Your whistle on this road: the dog comes along with you after all.</summary>
     internal static void Whistled(ProjectGame w, Now n) { if (All.TryGetValue(n, out var l) && l.Taken && w.Fact("parade.dog") == "his") { w.Facts["parade.dog"] = "yours"; w.Dog.Leave(); } }
@@ -104,7 +114,7 @@ internal static class Front
         if (!l.Taken)
         {
             l.His += Walks / 60; one.Ahead = Turn(one.Ahead, Roads.Value.Home.Way(l.His), .05f); one.Feet = Roads.Value.Home.On(l.His); one.Went += Walks / 60; if (Far(one.Feet, l.Track[^1]) >= Crumb) l.Track.Add(one.Feet);
-            lamp.Ahead = one.Ahead; lamp.Feet = Ground.On(one.Feet + Scale(Right(one.Ahead), .40f) + Scale(one.Ahead, .30f)); if (lamp.Before == default) lamp.Before = lamp.Feet; lamp.Lifts = -1.0f; w.Dog.Visit(Ground.On(one.Feet + Scale(Right(one.Ahead), -.75f) + Scale(one.Ahead, .2f)), one.Feet + Scale(one.Ahead, 6)); w.Hour = 3.7f + .4f * Math.Clamp(l.His / (Roads.Value.Fork + Turns), 0, 1);
+            lamp.Ahead = one.Ahead; lamp.Feet = Ground.On(one.Feet + Scale(Right(one.Ahead), .40f) + Scale(one.Ahead, .30f)); if (lamp.Before == default) lamp.Before = lamp.Feet; lamp.Lifts = -1.0f; w.Dog.Visit(Ground.On(one.Feet + Scale(Right(one.Ahead), -.75f) + Scale(one.Ahead, .2f)), one.Feet + Scale(one.Ahead, 6)); w.Hour = 3.7f + .4f * Math.Clamp(l.His / 90, 0, 1);
         }
         else
         {
@@ -132,12 +142,12 @@ internal static class Front
 
     private static void Follow(ProjectGame w, Now n, Lead l, float speed)
     {
-        var h = w.Hunter; float lead = l.Walked; if (l.Taken) { l.Stands = speed < .25f ? l.Stands + 1 : 0; float to = l.Stands > 240 ? Near : Gap; l.Close += Math.Clamp(to - l.Close, -.011f, .05f); }
+        var h = w.Hunter; if (l.Joins > 0) l.Joins--; float lead = l.Walked; if (l.Taken) { l.Stands = speed < .25f ? l.Stands + 1 : 0; float to = l.Stands > 240 ? Near : Gap; l.Close += Math.Clamp(to - l.Close, -.011f, .05f); }
         // They go when the light goes and stand when it stands.
-        float left = lead - l.Close - l.Gone, want = l.Out ? 0 : Math.Clamp(left * 1.6f, 0, l.Taken ? 5.2f : 1.3f); l.Pace += Math.Clamp(want - l.Pace, -.07f, .05f); if (l.Pace < .03f && want == 0) l.Pace = 0; l.Gone += l.Pace / 60; n.V = MathF.Min(l.Pace, Parade.Pace * 1.6f); n.Lift += ((l.Taken && l.Stands > 30 ? .6f : -.1f) - n.Lift) * .05f; bool falls = l.Pace > .4f && w.Tick % 34 == 0; int turn = (int)(w.Tick / 34);
+        float left = lead - l.Close - l.Gone, want = l.Out || l.Joins > 300 ? 0 : Math.Clamp(left * 1.6f, 0, l.Taken ? 5.2f : 1.3f); l.Pace += Math.Clamp(want - l.Pace, -.07f, .05f); if (l.Pace < .03f && want == 0) l.Pace = 0; l.Gone += l.Pace / 60; n.V = MathF.Min(l.Pace, Parade.Pace * 1.6f); n.Lift += ((l.Taken && l.Stands > 30 ? .6f : -.1f) - n.Lift) * .05f; bool falls = l.Pace > .4f && w.Tick % 34 == 0; int turn = (int)(w.Tick / 34);
         for (int i = 0; i < n.All.Length - 1; i++)
         {
-            var a = n.All[i]; var was = a.Feet; float at = l.Gone - a.Back_; if (at < 0) at = 0; a.Feet = l.At(at, a.Side_); if (Far(a.Feet, was) > 1.5f) a.Before = a.Feet; var way = Flat(l.At(Math.Min(l.Walked - .5f, at + 1.2f), 0) - l.At(Math.Max(0, at - .4f), 0)); if (Length(way) > .2f) a.Ahead = Turn(a.Ahead, Unit(way), .08f); a.Went += l.Pace / 60;
+            var a = n.All[i]; var was = a.Feet; float at = l.Gone - a.Back_; if (at < 0) at = 0; a.Feet = l.At(at, a.Side_); if (l.Joins > 0) { var goes = Flat(a.Feet - was); float left_ = Length(goes); if (left_ > .05f) a.Feet = Ground.On(was + Scale(goes, Math.Min(left_, 2.6f / 60) / left_)); } if (Far(a.Feet, was) > 1.5f) a.Before = a.Feet; var way = Flat(l.At(Math.Min(l.Walked - .5f, at + 1.2f), 0) - l.At(Math.Max(0, at - .4f), 0)); if (Length(way) > .2f) a.Ahead = Turn(a.Ahead, Unit(way), .08f); a.Went += l.Pace / 60;
             a.Lifts = a.Kind == Kind.Lamp ? n.Lift : a.Kind == Kind.Kasa ? .30f * 4 * Air(w.Tick + a.Seed * 5) * Math.Min(1, l.Pace) : 0; float far = Far(a.Feet, h.Feet); a.Stares = l.Out || l.Flame < .30f && far < 6 || l.Joined && Far(a.Feet, l.LateAt) < 1.6f && l.LateStands < 200; a.Looks += ((a.Stares ? 1 : 0) - a.Looks) * .05f; a.Bows += ((l.Taken && h.Crouched ? .8f : 0) - a.Bows) * .05f;
             bool wants = l.Taken && a.Kind == Kind.Wet && l.Close < Near + .8f && speed < .3f; if (wants) a.Takes = h.Lamp.At; a.Took = Math.Clamp(a.Took + (wants ? 1 / 70f : -1 / 30f), 0, .92f);
             if (falls && (a.Seed + turn) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Doll => "cloth", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, .4f);
@@ -184,9 +194,9 @@ internal static class Front
     {
         if (!All.TryGetValue(n, out var l)) return default; var h = w.Hunter; if (!l.Taken)
         {
-            if (w.Offer?.Id == "parade.lamp" && n.Ticks % 20 == 0) return new(Held: Interact, Pressed: Interact); var to = Ground.On(l.One.Feet + Scale(Right(l.One.Ahead), 1.3f) + Scale(l.One.Ahead, .5f)); float far = Far(to, h.Feet); return look((far < 1 ? n.All[^1].Feet + new Vector3(0, 1.0f, 0) : to + new Vector3(0, 1.4f, 0)), new(MoveY: far > 1 ? 1 : far > .4f ? .3f : 0));
+            if (skill >= 0 && w.Offer?.Id == "parade.lamp" && n.Ticks % 20 == 0) return new(Held: Interact, Pressed: Interact); var to = Ground.On(l.One.Feet + Scale(Right(l.One.Ahead), 1.3f) + Scale(l.One.Ahead, .5f)); float far = Far(to, h.Feet); return look((far < 1 ? n.All[^1].Feet + new Vector3(0, 1.0f, 0) : to + new Vector3(0, 1.4f, 0)), new(MoveY: far > 1 ? 1 : far > .4f ? .3f : 0));
         }
         if (l.Out) return l.Dark == 40 && skill > .1f ? new(Held: HandLamp.Key, Pressed: HandLamp.Key) : default; var lane = Roads.Value.Away; float s = lane.Find(h.Feet), side = 0; if (skill > .5f && l.Late >= 0 && !l.Joined && l.Late > s - 20 && l.Late < s + 26) side = 6;
-        return look(lane.On(s + 5, side) + new Vector3(0, 1.4f, 0), new(MoveY: skill > .1f || l.Flame > .05f ? 1 : 1, Held: skill < .1f ? Sprint : default));
+        return look(lane.On(s + 5, side) + new Vector3(0, 1.4f, 0), new(MoveX: l.Since > 60 && l.Stands > 0 ? w.Tick / 300 % 2 == 0 ? .9 : -.9 : 0, MoveY: 1, Held: skill < .1f ? Sprint : default));
     }
 }

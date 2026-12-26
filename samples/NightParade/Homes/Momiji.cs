@@ -64,9 +64,9 @@ internal static class Momiji
         /// <summary>The door that somebody opens by a hand's breadth when one knocks: the fact "door.HOUSE" = "ajar". "pinched" is as narrow as the neck in it, and "open" pushes it wide.</summary>
         private void Ajar(Canvas canvas, ProjectGame game, bool lit, float glow)
         {
-            float wish = game.Fact(_fact) switch { "ajar" => .15f, "pinched" => .09f, "open" => .78f, _ => 0 }; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
+            float wish = game.Fact(_fact) switch { "ajar" => .15f, "pinched" => .09f, "open" => .78f, _ => 0 }; if (Tale.Doors.Width(game, _seed) is >= 0 and var pushed) wish = pushed; float pass = Math.Clamp(canvas.Time - _seen, 0, 2); _seen = canvas.Time; _open = wish > _open ? Min(wish, _open + pass * .55f * (.25f + (wish - _open) / wish)) : Max(wish, _open - pass * 1.4f); var at = Matrix4x4.CreateTranslation(Middle + _hinge * _open);
             (lit ? _leaf : _leafDay)!.Draw(canvas, at, RenderPass.Color, true); if (lit) _leafNight!.Draw(canvas, at, RenderPass.Color, true, light: glow); if (lit) { float t = canvas.Time + _seed; _sitter?.Draw(canvas, Matrix4x4.CreateTranslation(Middle + _hinge * (.016f * Sin(t * .43f) + .010f * Sin(t * 1.31f + 2 * Sin(t * .27f)))), RenderPass.Color, true, light: glow); } if (_open == 0 || Room) return;
-            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f && !Yokai.Otama.Sleeps(game)) { _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); Somebody(canvas, game); } canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * .72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
+            _hall!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); if (wish < .2f && !Yokai.Otama.Sleeps(game) && Tale.Doors.Width(game, _seed) < 0) { _behind!.Draw(canvas, Matrix4x4.CreateTranslation(Middle), RenderPass.Color); Somebody(canvas, game); } canvas.Lights.Add(LocalLight.Point(_gap + new Vector3(0, 1.2f, 0) - Vector3.Cross(_hinge, Vector3.UnitY) * .72f, new Vector3(1, .56f, .24f) * .12f * Math.Clamp(glow * 1.6f, .12f, 1), 2.6f, false) with { Scatter = .1f, Falloff = 1.6f });
         }
         private static readonly string[] Neighbours = ["sada", "gonta", "wife", "jinbei", "otama"]; private string _voice = ""; private float _said;
         /// <summary>Whoever is not somewhere else just now looks through the gap.</summary>
@@ -110,7 +110,7 @@ internal static class Momiji
     private static ParticleEmitter[]? _fire, _smoke; private static int _burnt;
 
     /// <summary>Whether the tables of your funeral stand in the street: on the morning after the great ape, until the story clears them away with the fact "hunt.wake" = "none".</summary>
-    public static bool Mourns(ProjectGame game) => game.Fact("hunt.ape") != "" && !(game.Fact("hunt.wake") == "none" && game.Hour > 11) || game.Hour is > 3 and < 11 && (Show.Stage is { } stage && stage.StartsWith("place:momiji", StringComparison.Ordinal));
+    public static bool Mourns(ProjectGame game) => game.Running is not Tale.Parade && game.Fact("parade.end") == "" && (game.Fact("hunt.ape") != "" && !(game.Fact("hunt.wake") == "none" && game.Hour > 11) || game.Hour is > 3 and < 11 && (Show.Stage is { } stage && stage.StartsWith("place:momiji", StringComparison.Ordinal)));
 
     private static void Things(Canvas canvas, ProjectGame game, float glow)
     {

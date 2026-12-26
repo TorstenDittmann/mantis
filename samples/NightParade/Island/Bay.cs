@@ -44,6 +44,17 @@ internal static class Bay
         float huts = MathF.Max(MathF.Abs(MathF.Abs(along) - 4.6f) - 2.5f, MathF.Max(-10.9f - out_, out_ + 4.5f)), lane = MathF.Max(MathF.Abs(along) - 4.6f, MathF.Max(-7.2f - out_, out_ + 4.5f)), front = MathF.Max(MathF.Abs(along) - 7.4f, MathF.Max(4.9f - out_, out_ - 6.9f)); return MathF.Max(0, MathF.Min(huts, MathF.Min(lane, front)));
     }
 
+    /// <summary>The summer meadows of the coast are never one green: straw on the dry humps, dark fern in the hollows, pale beds of clover, and bare earth where it is steep and rain has run.</summary>
+    public static Vector3 Grown(Vector3 p, Vector3 n, Vector3 green, float summer)
+    {
+        if (summer <= 0) return green; float N(float size, uint own) => SeededNoise.Value(new Vector2(p.X / size, p.Z / size), own); float wide = .6f * N(58, 1501) + .4f * N(19, 1502), mid = .6f * N(26, 1503) + .4f * N(7.5f, 1504), small = N(3.1f, 1505);
+        static float Step(float a, float b, float v) => Easing.Smooth(Math.Clamp((v - a) / (b - a), 0, 1)); var c = green * (.80f + .40f * small);
+        c = Vector3.Lerp(c, new Vector3(.034f, .070f, .030f) * (.8f + .5f * small), .85f * Step(.50f, .36f, wide + .12f * (small - .5f)));
+        c = Vector3.Lerp(c, new Vector3(.185f, .165f, .068f) * (.75f + .5f * small), .80f * Step(.53f, .68f, wide + .16f * (small - .5f)));
+        c = Vector3.Lerp(c, new Vector3(.125f, .165f, .092f), .7f * Step(.60f, .72f, mid + .10f * (small - .5f)));
+        c = Vector3.Lerp(c, new Vector3(.125f, .092f, .058f), .8f * Step(.93f, .84f, n.Y + .16f * (mid - .5f)) * Step(.40f, .62f, .5f * mid + .5f * small)); return Vector3.Lerp(green, c, summer);
+    }
+
     /// <summary>The land with the bay in it. It only ever takes away.</summary>
     public static float Dig(float x, float z, float high)
     {

@@ -1,5 +1,5 @@
 // Things that lie on a trail. UV in metres. Vertex color: x what it is made of, y how light or worn it is, z a number of its own, w 1, or 0 in a groove that holds dirt.
-//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair, 16 feather
+//   0 bark, 1 straw, 2 glazed clay, 3 red lacquer, 4 paper, 5 rope, 6 stone, 7 cut wood, 8 charcoal and ink, 9 leaf, 10 cone, 11 bone white lacquer, 12 black lacquer, 13 rice, 14 bronze, 15 hair, 16 black feather, 17 white feather, 18 the red skin on a crane, 19 the winter coat of a hare
 float ridges(vec2 p) { float a = noise2(p * vec2(38., 7.)) + .5 * noise2(p * vec2(90., 21.) + 3.); return abs(a - .75) * 1.6; }
 float relief(vec2 p, float kind, float own) {
     p += own * 7.;
@@ -37,6 +37,17 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (kind < 13.5) { c = vec3(.60, .57, .47); rough = .5; }
     else if (kind < 14.5) { float green = smoothstep(.5, .75, mid + .3 * (1. - age)); c = mix(vec3(.44, .27, .10), vec3(.10, .20, .15), green); metal = 1. - green; rough = mix(.35, .85, green); }
     else if (kind < 15.5) { c = vec3(.10, .075, .060); rough = .45; }
+    else if (kind > 18.5) {
+        // Winter fur: hairs too fine to see one by one, a warm ground under white tips, and light that comes through at its edge.
+        float hair = noise2(vec2(q.x * 900. + own * 30., q.y * 110.)), clump = noise2(q * 60. + own * 9.);
+        c = mix(vec3(.40, .355, .30), vec3(.66, .65, .63), clamp(age * (.55 + .5 * hair) + .25 * clump, 0., 1.)); rough = .95; s.translucency = vec3(.15, .14, .125);
+    }
+    else if (kind > 17.5) { c = vec3(.42, .030, .018) * (.6 + .7 * noise2(q * 900.)); rough = .55; }
+    else if (kind > 16.5) {
+        // A white feather: barbs that lie close and part here and there, a pale quill, and light that comes through its edge.
+        float barb = noise2(vec2((p.y - abs(p.x) * 1.1) * 700., own * 40.)), parted = smoothstep(.70, .82, noise2(vec2((p.y - abs(p.x) * 1.1) * 60., own * 23.)));
+        c = mix(vec3(.42, .39, .34), vec3(.63, .62, .59), age) * (.86 + .14 * barb) * (1. - .22 * parted) - smoothstep(.0014, .0005, abs(p.x)) * .05; rough = .82; s.translucency = vec3(.16, .15, .13);
+    }
     else {
         // A black feather: fine barbs that run out from the quill, and a shine of violet and blue-green that goes round with the light.
         float barb = noise2(vec2((p.y - abs(p.x) * 1.1) * 900., own * 40.)), quill = smoothstep(.0012, .0004, abs(p.x)), lean = clamp(dot(n, i.view), 0., 1.);

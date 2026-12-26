@@ -37,13 +37,15 @@ internal static class Workshop
 
     private static readonly Look Plank = new("cedar", new Wear(.7f, .5f, .22f, .5f) { Uneven = 1, Tint = new(.70f, .66f, .60f, 1) }), Post = new("cedar", new Wear(.6f, .5f, .15f, .4f) { Uneven = 1, Relief = 1.2f, Tint = new(.56f, .48f, .40f, 1) }), Inner = new("cedar", new Wear(.25f, .45f) { Uneven = .8f, Tint = new(.74f, .60f, .46f, 1) }), Weight = new("fieldstone", new Wear(.4f, .4f, .5f) { Uneven = 1, Tint = new(.85f, .85f, .82f, 1) }, .6f, true);
     /// <summary>Oiled paper. Each umbrella brings its own color.</summary>
-    private static readonly Look Oiled = new("washi", new Wear(.22f, .12f) { Both = true, Uneven = .6f, Tint = new(1, .94f, .84f, .7f), Thin = new(.42f, .30f, .17f) });
+    private static readonly Look Oiled = new("washi", new Wear(.42f, .30f) { Both = true, Uneven = .9f, Relief = 1.5f, Tint = new(1, .94f, .84f, .7f), Thin = new(.20f, .145f, .085f) });
 
     // ---------------------------------------------------------------- an umbrella
 
     private const int Ribs = 28;
     private static Vector3 Skin(float u, float v) { float a = u * Tau, r = Wide * v, sag = .014f * v * Abs(Sin(a * Ribs / 2)); return new(Cos(a) * (r - sag * .4f), Long - .20f * Pow(v, 1.12f) - sag, Sin(a) * (r - sag * .4f)); }
-    private static void Sheets(Maker m, bool ring) => m.Sheet(Oiled, (u, v) => Skin(u, .05f + .95f * v), Ribs * 2, ring ? 9 : 6, Vector3.UnitY, (u, v) => new(u * 3, v * .6f), (_, v) => new(ring && v is > .54f and < .78f ? new Vector3(1.65f, 1.55f, 1.35f) : Vector3.One * (.82f + .18f * v), 1), (_, _, n) => n.Y < 0 ? -n : n);
+    /// <summary>Where the ribs lie under the paper it is darker, the oil has dried in blots, and the edge is worn by weather.</summary>
+    private static float Used(float u, float v, float round) { float rib = Pow(Abs(Cos(PI * u * Ribs)), 10), blot = Maker.Wave(Cos(u * Tau) * v * round + 3, Sin(u * Tau) * v * round, 1410), small = Maker.Wave(Cos(u * Tau) * v * round * 3, Sin(u * Tau) * v * round * 3 + 5, 1411); return (.88f + .12f * v) * (1 - .34f * rib) * (1 - .30f * Easing.Smooth(Math.Clamp((blot - .1f) * 4, 0, 1))) * (1 + .16f * small) * (v > .93f ? .62f : 1); }
+    private static void Sheets(Maker m, bool ring) => m.Sheet(Oiled, (u, v) => Skin(u, .05f + .95f * v), Ribs * 4, ring ? 14 : 12, Vector3.UnitY, (u, v) => new(u * 3, v * .6f), (u, v) => new((ring && v is > .54f and < .78f ? new Vector3(1.65f, 1.55f, 1.35f) : Vector3.One) * Used(u, v, 2.2f), 1), (_, _, n) => n.Y < 0 ? -n : n);
     private static void Frame(Maker m)
     {
         for (int i = 0; i < Ribs; i++) { float u = i / (float)Ribs; m.Tube(Looks.Bamboo, [Skin(u, .06f) - new Vector3(0, .008f, 0), Skin(u, .99f) - new Vector3(0, .006f, 0)], _ => .0036f, null, 3); if (i % 2 == 0) m.Tube(Looks.Bamboo, [new(Cos(u * Tau) * .028f, Long - .30f, Sin(u * Tau) * .028f), Skin(u, .52f) - new Vector3(0, .012f, 0)], _ => .003f, null, 3); }

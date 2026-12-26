@@ -369,6 +369,18 @@
   "wet-woman": {
    "how": "A woman of thirty with wet hair at a pool in the rain, quiet friendly low voice, a little hoarse, tired, never threatening, a slight Japanese accent, like an actor in a serious film",
    "says": "It is raining again. It always rains here. You could sit down for a moment, there is nobody who waits for you."
+  },
+  "hyogo": {
+   "how": "A former samurai without a master of forty-five, warm tired low male voice, extremely polite, apologetic, speaks as if he returned a borrowed bowl, a slight Japanese accent, like an actor in a serious film",
+   "says": "I am sorry to trouble you at this hour. We have come a long way, and none of us likes to ask twice."
+  },
+  "denji": {
+   "how": "A thin lantern bearer of thirty, soft hoarse male voice, mournful, simple, loyal, a slight Japanese accent, like an actor in a serious film",
+   "says": "I carry the light. He carries the sword. It has always been like that, and nobody ever fell into a ditch."
+  },
+  "moku": {
+   "how": "A big shy man of twenty-five, slow gentle deep male voice, embarrassed, hardly dares to speak, a slight Japanese accent, like an actor in a serious film",
+   "says": "I walk behind. Somebody has to walk behind. I have never been very good at the front."
   }
  }
 }

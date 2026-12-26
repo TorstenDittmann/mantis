@@ -108,6 +108,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     /// <summary>Whether one has it in the arms, how many steps already, and where it lies when it was put down.</summary>
     public bool Carried { get; private set; } public float Walked { get; private set; } public Vector3? Lies_ { get; private set; } public bool Stone => Walked > 44; public bool Chipped { get; private set; }
     /// <summary>In how many steps it is a stone. Before the first of the two one can still put it down like a child.</summary>
+    public int Had { get; private set; }
     public const int Light = 18, Heavy = 80;
     /// <summary>How far the arms are out of the wet sleeves.</summary>
     public int Pulls { get; private set; } public const int Out = 150; private bool _pulls;
@@ -115,7 +116,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
 
     private void Carry()
     {
-        var h = w.Hunter; h.Load = Carried ? Weighs(Walked) : 0; h.Cradles = Carried; if (!Carried) return; float went = Far(h.Feet, h.FeetBefore); int was = (int)Walked; if (went < 1) Walked += went / Prints.Stride; int now = (int)Walked;
+        var h = w.Hunter; h.Load = Carried ? Weighs(Walked) : 0; h.Cradles = Carried; if (!Carried) { Had = 0; return; } Had++; float went = Far(h.Feet, h.FeetBefore); int was = (int)Walked; if (went < 1) Walked += went / Prints.Stride; int now = (int)Walked;
         if (was < 24 && now >= 24) { w.Tell("He is heavier than he was.", 200); w.Cue("cloth-breathes", h.Eyes - new Vector3(0, .3f, 0), 1); } if (was < 46 && now >= 46) w.Tell("He does not cry. He is cold.", 200); if (was < Heavy - 8 && now >= Heavy - 8) { w.Tell("It is a stone. The wet sleeves do not let go of your arms.", 280); w.Cue("stone-low", h.Feet, .6f); }
         if (_pulls && went < .012f) { if (++Pulls % 30 == 1) w.Cue("cloth", h.Eyes, .7f); if (Pulls >= Out) Drop(); } else if (_pulls) { _pulls = false; Pulls = 0; }
         if (Far(h.Feet, Middle) > 175) Drop();
@@ -172,7 +173,7 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
                 high = Mix(High, .25f, .1f); if (Knot != null && Ticks < 110) { var (s, c) = SinCos(Ticks * .21f); Ahead = Turn(Ahead, new(s, 0, c), .1f); if (Ticks % 26 == 4) w.Cue("wet-drag", Feet, .7f); }
                 if (Ticks > 60 * 55) { Knot = null; Health = MathF.Max(Health, 30); Under(); } break;
         }
-        High = Mix(High, high, .07f); Sunk += Math.Clamp(sunk - Sunk, -.022f, .022f); Veil = Mix(Veil, veil, .08f); Tongue = Mix(Tongue, tongue, .2f); Holds = Mix(Holds, holds, .07f); if (Mood is not (Wets.Gone or Wets.Away)) Shape();
+        High = Mix(High, high, .07f); Sunk += Math.Clamp(sunk - Sunk, -.022f, .022f); Veil = Mix(Veil, veil, Mood == Wets.Lunges ? .22f : .08f); Tongue = Mix(Tongue, tongue, .2f); Holds = Mix(Holds, holds, .07f); if (Mood is not (Wets.Gone or Wets.Away)) Shape();
         if (Mood is Wets.Washes or Wets.Offers or Wets.Coils or Wets.Lies or Wets.Follows && Cut(h)) Hit(h);
     }
 
@@ -235,8 +236,8 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     private void Fight(Hunter h) { if (Health <= 0) Health = 90; (_middle, _ring, _next, _hit) = (h.Feet, 4.6f, 190, false); var to = Flat(Feet - h.Feet); _angle = (float)Math.Atan2(to.X, to.Z); Go(Wets.Circles); w.Cue("hiss", Feet, 1.2f); }
     private void Fights(Hunter h, ref float high, ref float veil)
     {
-        // Her eyes are open now, and she does not need the prints.
-        veil = .25f; float pace = _rage ? 1.25f : 1; float near = Far(h.Feet, Feet); if (Far(h.Feet, Middle) > 90) { Under(); return; } if (h.Act == Act.Down) { high = .9f; return; }
+        // She does not need the prints now. Her face one sees only when it comes.
+        veil = Mood == Wets.Lunges && Ticks > Rears - 16 && Ticks < Darts + 12 ? 0 : 1; float pace = _rage ? 1.25f : 1; float near = Far(h.Feet, Feet); if (Far(h.Feet, Middle) > 90) { Under(); return; } if (h.Act == Act.Down) { high = .9f; return; }
         bool beside = Lies_ is { } child && !Chipped && Far(child, h.Feet) < 2.3f;
         if (Lies_ is { } hit && !Chipped && h.JustSwung && Far(hit, h.Feet) < 1.7f && Dot(h.Ahead, Unit(Flat(hit - h.Feet))) > .3f) { Chipped = _rage = true; w.Cue("stone", hit, 1.2f); w.Cue("scream", Head, 1); w.Tell("It rings. It was never a child.", 240); }
         switch (Mood)
