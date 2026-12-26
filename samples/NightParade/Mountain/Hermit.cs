@@ -15,9 +15,9 @@ namespace MantisProject.Mountain;
 /// </summary>
 internal static class Hermit
 {
-    private const float Ken = Farmhouse.Ken, X = 1.5f * Ken, Z = Ken, F = .46f, Plate = F + 2.12f, Lintel = F + 1.80f, Out = .84f, Pit = .40f;
-    private static readonly Vector3 Fire = new(1.05f, F, .02f), Pole = new(-.5f * Ken, F, 0), Desk = new(-1.95f, F, -1.32f), Drunk = Fire + new Vector3(-.72f, 0, .30f), Second = Fire + new Vector3(-.70f, 0, -.34f);
-    private static readonly ThatchRoof Reed = new() { Long = X + 1.02f, Deep = Z + 1.24f, Eave = Plate + .02f, Ridge = Plate + 2.95f, Gable = Plate + 1.85f, Top = X - 1.20f, Straw = new("thatch", new Wear(.42f, .05f, .80f) { Uneven = 1, Relief = 1.35f, Tint = new(1.25f, 1.08f, .70f, 1) }) };
+    internal const float Ken = Farmhouse.Ken, X = 1.5f * Ken, Z = Ken, F = .46f, Plate = F + 2.12f, Lintel = F + 1.80f, Out = .84f, Pit = .40f;
+    internal static readonly Vector3 Fire = new(1.05f, F, .02f), Pole = new(-.5f * Ken, F, 0), Desk = new(-1.95f, F, -1.32f), Drunk = Fire + new Vector3(-.72f, 0, .30f), Second = Fire + new Vector3(-.70f, 0, -.34f);
+    internal static readonly ThatchRoof Reed = new() { Sinks = OwnRoof.Sinks, Long = X + 1.02f, Deep = Z + 1.24f, Eave = Plate + .02f, Ridge = Plate + 2.95f, Gable = Plate + 1.85f, Top = X - 1.20f, Straw = new("thatch", new Wear(.42f, .05f, .80f) { Uneven = 1, Relief = 1.35f, Tint = new(1.25f, 1.08f, .70f, 1) }) };
 
     private static readonly Look Post = new("cedar", new Wear(.7f, .45f, .22f, .15f) { Uneven = 1, Relief = 1.3f, Tint = new(.56f, .50f, .44f, 1) }), Board = new("cedar", new Wear(.7f, .3f, .22f, .15f) { Uneven = 1, Tint = new(.54f, .49f, .43f, 1) }), Grey = new("cedar", new Wear(.5f, .5f, .12f) { Uneven = .9f, Tint = new(.95f, .92f, .88f, .6f) }),
         Handled = new("floor", new Wear(.05f, .85f) { Uneven = .5f, Tint = new(.95f, .80f, .68f, 1) }), Cut = new("smoked", new Wear(.4f, 0) { Tint = new(.34f, .27f, .21f, .4f) }), Fresh = new("hinoki", new Wear(0, 0) { Uneven = .2f, Tint = new(1.45f, 1.25f, 1.0f, .8f) }), Bitten = new("hinoki", new Wear(.35f, .7f) { Uneven = 1, Relief = 1.7f, Tint = new(.80f, .66f, .52f, .9f) }),
@@ -30,7 +30,7 @@ internal static class Hermit
         House = new("hermit", (m, fine, inside) => { Frame(m, fine); Walls(m, fine, inside); Reed.Build(m, fine, 1500); Farmhouse.Rafters(m, inside, Reed, X, Z); Around(m, fine); Yard(m, fine); Room(inside); }, 8) { Plain = 22, Within = Shades.Rooms },
         At = new(-827.4f, 0, 299.2f), Turn = 1.36f, Walls = Boxes, Room = new(X, 0, Z), Near = 22
     };
-    private static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
+    internal static float Low(float x, float z) { var p = Home.On(x, 0, z); return Ground.Height(p.X, p.Z) - Home.On(0, 0, 0).Y; }
     /// <summary>Where the dog has always lain.</summary>
     private static readonly Vector2 Hollow = new(1.12f, Z + Out + .72f); private static readonly Vector2 Struck = new(-2.35f, Z + 4.1f), Bowl_ = new(X + 1.65f, Z + 1.1f);
     public static Vector3 Lair => Home.On(Hollow.X, 0, Hollow.Y);
@@ -77,7 +77,7 @@ internal static class Hermit
         if (!mine && d.Lies && d.Goes == null && far < 60) d.Lies = false;
         if (far < 4) w.Facts["hermit.in"] = "1"; if (far > 70) { w.Facts.Remove("hermit.leaves"); w.Facts.Remove("hermit.in"); }
         // By night there is light behind the paper, until one comes near.
-        bool night = w.Hour is > 19 or < 4.6f; if (night && far < 27 && w.Fact("hermit.out") == "") { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
+        bool night = w.Hour is > 19 or < 4.6f; if (night && far < 27 && w.Fact("hermit.out") == "" && !Own.Burns(w)) { w.Facts["hermit.out"] = "1"; _out = w.Tick; w.Cue("lamp-out", Home.On(1.8f, F + .5f, .5f), .55f); } if (!night && w.Fact("hermit.out") != "") w.Facts.Remove("hermit.out");
         // Bamboo that fills, tips over and strikes the stone.
         if (far < 60 && w.Tick % Fills == 0) w.Cue("wood", Home.On(Bowl_.X - .30f, .55f, Bowl_.Y), .42f);
         if (far > 80 && w.Tick % 60 == 0) { w.Facts.Remove("hermit.ash"); if (!Tale.After.First(w)) w.Facts.Remove("hermit.tea"); if (w.Fact("hermit.stroke") != "") w.Facts["hermit.tidy"] = "1"; }
@@ -112,7 +112,7 @@ internal static class Hermit
         m.Slab(Mossy, new(0, .02f, Z + Out + .25f), new(1.28f, .42f, .54f), .03f, new(.82f, .81f, .78f), 6, p => .16f * Exp(-Pow((p.X + .28f) * 3.2f, 2) - Pow(p.Z * 1.6f, 2)));
     }
 
-    private static void Clay(Maker m, Maker inside, Farmhouse.Bay b, float low, float high, bool boards)
+    internal static void Clay(Maker m, Maker inside, Farmhouse.Bay b, float low, float high, bool boards)
     {
         m.Flat(Looks.Clay, b.On(.05f, low, .026f), b.Along * (Ken - .1f), new(0, high - low, 0), b.Out, null, 8, 9, .010f, p => { float wet = Smooth(1.5f, .4f, p.Y + .3f * Maker.Wave(p.X * 2 + p.Z * 2, 1, 1811)), under = Smooth(Plate - .7f, Plate, p.Y); return new(Vector3.Lerp(new(.80f, .78f, .74f), new(.40f, .38f, .31f), wet) * (1 - .4f * under), 1); });
         inside.Flat(Soot, b.On(.05f, low, -.026f), b.Along * (Ken - .1f), new(0, high - low, 0), -b.Out, null, 12, 14, .006f, Smoked);
@@ -120,12 +120,12 @@ internal static class Hermit
         m.Timber(Post, b.On(.05f, F + .70f, .066f), b.On(Ken - .05f, F + .70f, .066f), .06f, .055f, Vector3.UnitY, null, .003f);
     }
     /// <summary>Forty years of one small fire. It lies thickest high up and near the hearth.</summary>
-    private static Vector4 Smoked(Vector3 p) { float near = Exp(-Pow(Vector2.Distance(new(p.X, p.Z), new(Fire.X, Fire.Z)) / 3.2f, 2)), high = Smooth(F + .1f, F + 1.5f, p.Y + .20f * Maker.Wave(p.X * 1.3f + p.Z, p.Y * .7f, 1812)); float tone = float.Lerp(1.25f, .20f, Math.Clamp(high * (.62f + .45f * near), 0, 1)); return new(new Vector3(1.04f, 1, .96f) * tone, 1); }
+    internal static Vector4 Smoked(Vector3 p) { float near = Exp(-Pow(Vector2.Distance(new(p.X, p.Z), new(Fire.X, Fire.Z)) / 3.2f, 2)), high = Smooth(F + .1f, F + 1.5f, p.Y + .20f * Maker.Wave(p.X * 1.3f + p.Z, p.Y * .7f, 1812)); float tone = float.Lerp(1.25f, .20f, Math.Clamp(high * (.62f + .45f * near), 0, 1)); return new(new Vector3(1.04f, 1, .96f) * tone, 1); }
 
     private static void Walls(Maker m, Maker fine, Maker inside)
     {
         // Behind: loam, and one long wall for what one hangs up. To the sides a window that a cat could use.
-        Clay(m, inside, Farmhouse.Back(-X + Ken, -Z), F - .02f, Plate - .08f, true); for (int i = 0; i < 2; i++) Clay(m, new Maker(), Farmhouse.Back(X - i * Ken, -Z), F - .02f, Plate - .08f, true); Pegs(inside);
+        OwnAlcove.Outside(m, inside); for (int i = 0; i < 2; i++) Clay(m, new Maker(), Farmhouse.Back(X - i * Ken, -Z), F - .02f, Plate - .08f, true); Pegs(inside);
         for (int i = 0; i < 2; i++) { Clay(m, inside, Farmhouse.Right(Z - i * Ken, X), F - .02f, Plate - .08f, true); if (i == 0) { Clay(m, inside, Farmhouse.Left(-Z, -X), F - .02f, F + .72f, true); Clay(m, inside, Farmhouse.Left(-Z, -X), F + 1.42f, Plate - .08f, false); var b = Farmhouse.Left(-Z, -X); foreach (float y in (float[])[F + .74f, F + 1.42f]) m.Timber(Post, b.On(.05f, y, 0), b.On(Ken - .05f, y, 0), .06f, .12f, Vector3.UnitY, null, .003f); for (float q = .16f; q < Ken - .1f; q += .135f) m.Bamboo(Looks.Bamboo, b.On(q, F + .74f, .02f), b.On(q, F + 1.42f, .02f), .014f, new(.7f, .62f, .5f), 8); } else Clay(m, inside, Farmhouse.Left(0, -X), F - .02f, Plate - .08f, true); }
         // Before: loam with the swords of wood on it, the open door, and two leaves of paper.
         Clay(m, inside, Farmhouse.Front(-X, Z), F - .02f, Plate - .08f, true);
@@ -328,9 +328,9 @@ internal static class Hermit
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!Stands(canvas)) return; var here = Home.Place; float far = Vector3.Distance(canvas.Eye, here.Translation);
-        bool night = w.Hour is > 19 or < 4.6f; float lit = night ? w.Fact("hermit.out") == "" ? 1 : Math.Clamp(1 - (w.Tick - 1 + canvas.Turns - _out) / 26, 0, 1) : 0; if (lit > 0) Panes.Draw(canvas, here, RenderPass.Color, light: Homestead.Glow(canvas) * 1.25f * lit * (1 + .05f * Sin(canvas.Time * 7.1f) * Sin(canvas.Time * 2.3f)));
+        bool night = w.Hour is > 19 or < 4.6f; float lit = night ? w.Fact("hermit.out") == "" ? 1 : Math.Clamp(1 - (w.Tick - 1 + canvas.Turns - _out) / 26, 0, 1) : 0; if (Own.Burns(w)) lit = night || w.Hour is > 17.2f or < 6.2f ? 1 : 0; if (lit > 0) Panes.Draw(canvas, here, RenderPass.Color, light: Homestead.Glow(canvas) * 1.25f * lit * (1 + .05f * Sin(canvas.Time * 7.1f) * Sin(canvas.Time * 2.3f)));
         // The lamp stands by the hearth, and its light falls out through the door as far as the first stones.
-        if (lit > 0 && far < 110) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
+        if (lit > 0 && far < 110 && !Own.Burns(w)) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);
         if (far > 14) return; (w.Fact("hermit.ash") == "" ? Combed : Touched).Draw(canvas, here, RenderPass.Color); (w.Fact("hermit.tea") == "" ? Full : Empty).Draw(canvas, here);
         if (w.Fact("hermit.stroke") != "") { (t - _cut < 22 ? Half : New).Draw(canvas, here, RenderPass.Color); if (w.Fact("hermit.tidy") == "" || Tale.Eve.Cut(w)) Curls.Draw(canvas, here); if (Tale.Eve.Cut(w)) (Tale.Eve.Since(w) < 22 ? Begun : Sixtieth).Draw(canvas, here, RenderPass.Color); }

@@ -23,6 +23,7 @@ internal static partial class All
         Monastery,
         Listener,
         Orchard,
+        Own,
         Parade,
         Ropeway,
         Roots,
