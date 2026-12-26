@@ -31,6 +31,15 @@ internal sealed class Overlay
     /// <summary>Only a veil over the picture.</summary>
     public void Dim(Scene scene, float aspect, float dark) { _hud.Begin(aspect); if (dark > .004f) _hud.Fill(new(0, 0, _hud.Width, _hud.Height), Black with { W = dark }); _hud.AppendTo(scene); }
 
+    /// <summary>Nothing but black, and after a moment what <see cref="Chapter.Meanwhile"/> says.</summary>
+    /// <param name="waited">For how many seconds it has been black.</param>
+    public void Wait(Scene scene, float aspect, string text, float waited)
+    {
+        _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; _hud.Fill(new(0, 0, w, h), Black);
+        if (waited > .5f && text.Length > 0) { var words = Set(text, 7.2f, Pages.Slant, 200, TextAlign.Center); _hud.Text(words, (w - words.Width) / 2, h * .46f, Pale with { W = .9f * Math.Clamp((waited - .5f) / 1.2f, 0, 1) }); }
+        _hud.AppendTo(scene);
+    }
+
     public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend)
     {
         _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
