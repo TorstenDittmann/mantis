@@ -9,7 +9,7 @@ namespace MantisProject.Blade;
 /// </summary>
 internal static class Swept
 {
-    private const int Many = 28, Wide = 5; private const float Trails = .80f, Gone = 11;
+    private const int Many = 28, Wide = 5; private const float Trails = .80f, Gone = 9;
     private static readonly Vertex[] Points = new Vertex[(Many + 1) * (Wide + 1)]; private static Mesh? _mesh;
     private static Mesh Mesh => _mesh ??= new(Points, Woven()) { Shading = Kit.Air };
     private static uint[] Woven()
@@ -28,7 +28,7 @@ internal static class Swept
         {
             float t = i / (float)Many; var c = Strokes.Cut(h.Way, tail + (head - tail) * t); var hilt = c.Hilt + move; var tip = hilt + c.Point * Strokes.Long; if (i > 0) way += Vector3.Distance(tip, last); last = tip;
             // Full a little behind the head, like a brush that was set down there.
-            float broad = heavy * MathF.Pow(MathF.Sin(MathF.PI * (.04f + .66f * t)), .9f);
+            float broad = heavy * MathF.Pow(MathF.Sin(MathF.PI * (.03f + .79f * t)), .85f);
             for (int k = 0; k <= Wide; k++) { float u = k / (float)Wide; var p = Vector3.Lerp(tip, hilt, broad * (1 - u)); Points[i * (Wide + 1) + k] = new(new(p.X, p.Y, -p.Z), Vector3.UnitZ, new(1 - dry, u, t, .5f), new(u * broad * Strokes.Long, way)); }
         }
         Mesh.MarkVerticesChanged(); canvas.Scene.Batches.Add(new(Mesh, [new(eyes, Vector4.Zero)]) { FirstPerson = true, Id = "swept", Passes = RenderPass.Color });
