@@ -248,7 +248,7 @@ internal sealed class Monkeys
         }
         // Three that are large enough to sit on, and one flat one at the side from which one comes.
         m.Stone(Looks.Field, new(Rock.X, .04f, Rock.Z), new(.92f, .60f, .80f), .4f, .55f, new(.72f, .70f, .68f), 40); m.Stone(Looks.Field, new(Throne.X, .14f, Throne.Z), new(1.15f, 1.0f, .95f), -.3f, .6f, new(.70f, .69f, .68f), 44); m.Slab(Looks.Field, new(Slab.X, .10f, Slab.Z), new(1.25f, .22f, .85f), 1.35f, new(.74f, .73f, .71f), 9); m.Slab(BathYard.Grey, new(.05f, .02f, 1.98f), new(1.05f, .16f, .52f), .06f, null, 5);
-    }, 4.2f) { Joined = 60 };
+    }, 4.2f) { Casts = 0b0011, Joined = 60 };
     private static readonly Lazy<(Mesh Water, Mesh Snow)> Made = new(() =>
     {
         var v = new List<Vertex>(); var ix = new List<uint>(); var aside = new Vector3(.96f, .28f, 0); const int round = 60, rings = 8;
