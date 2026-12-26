@@ -27,7 +27,7 @@ internal static class Hushed
         for (int j = -17; j <= 17; j++) for (int i = -30; i <= 30; i++)
         {
             n++; var p = Middle + new Vector3((i + .85f * (Dice(n) - .5f)) * gap, 0, (j + .85f * (Dice(n, 1) - .5f)) * gap); float edge = Edge(p); if (edge > .96f + .1f * Dice(n, 2) || Dice(n, 3) > 1.15f - .35f * edge) continue;
-            float road = Isle.RoadOff(p.X, p.Z); if (road < 2.5f || Far(p, Ear.Value) < 2.5f || Ground.SegmentFar(p, Turnoff.Value, Ear.Value) < 1.05f) continue;
+            float road = Isle.RoadOff(p.X, p.Z); if (road < 2.5f || Far(p, Ear.Value) < 2.5f || Ground.SegmentFar(p, Turnoff.Value, Ear.Value) < 1.05f || Blade.Still.Clear(p)) continue;
             // Away from the light of the road is where it is dark, so everything leans to it.
             var to = Flat(Nearest(p) - p); float turn = MathF.Atan2(-to.Z, to.X) / MathF.Tau + .16f * (Dice(n, 4) - .5f) + (road > 9 ? .5f * (Dice(n, 5) - .5f) : 0); all.Add((Ground.On(p), .78f + .42f * Dice(n, 6), .92f + .22f * Dice(n, 7) - .18f * edge * edge, turn - MathF.Floor(turn), n % 2));
         }

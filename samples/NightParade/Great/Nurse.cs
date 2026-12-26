@@ -106,6 +106,8 @@ internal sealed class Nurse : Foe
     }
     private void Turn(Vector3 to, bool seen) { if (seen) return; var way = Flat(to - Feet); if (Length(way) > .3f) Ahead = Unit(Mix(Ahead, Unit(way), .10f)); }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => _met ? -1 : Mood == Care.Reaches && Ticks <= Reach + 2 ? Reach + 2 - Ticks : Mood == Care.Sweeps && Ticks <= Winds + 2 ? Winds + 2 - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (_met) return; bool wall = Mood == Care.Reaches, room = Mood == Care.Sweeps; int hits = wall ? Reach : Winds; if (!wall && !room || Ticks < hits || Ticks > hits + Blow) return; var to = Flat(h.Feet - Feet); if (Length(to) > (wall ? 3.0f : 2.35f) || Dot(Unit(to), Ahead) < .35f) return;

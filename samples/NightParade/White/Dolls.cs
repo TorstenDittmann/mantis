@@ -86,6 +86,8 @@ internal static class Dolls
     /// </summary>
     private sealed class Night { public (float Yaw, float Up, bool Looks)[] At = []; }
     private static readonly ConditionalWeakTable<ProjectGame, Night> Nights = [];
+    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
+    internal static void Forget(ProjectGame w) => Nights.Remove(w);
     private static void Watch(ProjectGame w)
     {
         var night = Nights.GetValue(w, _ => new()); bool first = night.At.Length == 0; if (first) night.At = new (float, float, bool)[Seats.Length]; bool dark = w.Hour is > 19.2f or < 4.8f && !Gone(w); var eye = w.Hunter.Feet + new Vector3(0, 1.6f, 0); var sight = Exact.Unit(Exact.Flat(w.Hunter.Ahead));

@@ -21,6 +21,8 @@ internal enum Game_ { Waits, Ball, Asks, Counts, Seeks, Found, Its, Looks, Ajar,
 /// </summary>
 internal sealed class CountToTen : Hunt
 {
+    /// <summary>What the scroll keeps of it. Tale.</summary>
+    public override (string Name, string Picture, string Said)? Page(string ending) => ("Zashiki-warashi", "warashi", ending switch { "killed" => "The beams have settled, and nobody runs on the stair.", "bound" => "It is at seven. One hears it when one turns the page.", _ => "Somewhere somebody is counting to ten." });
     public override string Id => "count"; public override string Title => "Count to ten";
     private static readonly Lazy<Place> Here_ = new(() => { var at = SilkHouse.Home.At; return new("count-house", "Mohei's house", Region.White, at.X, at.Z, 16, "hunt"); }); public override Place Where => Here_.Value;
     /* Whoever walks about outside has nothing to do with it. */ public override bool LetsGo => false;
