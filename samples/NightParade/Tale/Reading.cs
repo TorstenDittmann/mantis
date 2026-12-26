@@ -35,6 +35,7 @@ internal static class Reading
     private static readonly ConditionalWeakTable<Now, Line> All = [];
     /// <summary>The number of the lantern that belongs to the one with the brush. By the stone it stands low, and later it is carried.</summary>
     internal const int His = 3;
+    internal static IEnumerable<Walker> Members() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
     private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [
@@ -53,7 +54,7 @@ internal static class Reading
     {
         var n = Parade.Of(w); if (n.Row != 4) { Parade.Forget(w); n = Parade.Of(w); n.Row = 4; n.Lid = n.LidBefore = w.Fact("parade.dolls") == "passed" ? 1 : 0; n.Ticks = 90; }
         if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; foreach (string f in (string[])["parade.gate", "parade.kept", "parade.heard", "parade.rope"]) w.Facts.Remove(f);
-        n.All = [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
+        n.All = [.. Members()]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
         n.Lift = -.35f; var l = new Line(); All.AddOrUpdate(n, l); for (int i = 0; i < Lines; i++) if (!(i == 2 && w.Fact("gate.seal") == "taken") && !(i == 2 && w.Fact("seal.given") != "") && !(i == 3 && w.Fact("hunt.ape") == "")) l.Wishes.Add(i);
         l.Last.Feet = l.Last.Before = Ground.On(Gate.Seat); l.Last.Ahead = Unit(Flat(Gate.Cord - Gate.Seat)); w.Dog.Visit(Gate.Seat + Scale(Right(l.Last.Ahead), .95f), Gate.Cord);
         while (n.Doubt < 1 && l.One < l.Wishes.Count - 1)
@@ -73,7 +74,7 @@ internal static class Reading
         if (n.Doubt >= 1) { w.Facts["parade.gate"] = "late"; foreach (var a in n.All) a.Stares = true; int t = 0; yield return () => ++t > 110; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, 1); yield return () => ++t > 170; }
         else
         {
-            w.Facts["parade.gate"] = "passed"; int t = 0; yield return () => ++t > 90; w.Cue("cloth", Gate.On(-3, 3, -1), 1); w.Facts["parade.rope"] = "off"; yield return () => ++t > 170; l.Leaves = 0; w.Cue("bell", w.Dog.Feet, .3f); yield return () => l.Leaves > 700; n.Shuts = true; yield return () => l.Leaves > 740;
+            w.Facts["parade.gate"] = "passed"; int t = 0; yield return () => ++t > 90; w.Cue("cloth", Gate.On(-3, 3, -1), 1); w.Facts["parade.rope"] = "off"; yield return () => ++t > 170; l.Leaves = 0; w.Cue("bell", w.Dog.Feet, .3f); yield return () => l.Leaves > 700; n.Shuts = true; yield return () => l.Leaves > 740; yield break;
         }
         w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
@@ -141,8 +142,14 @@ internal static class Reading
             if (l.Red) Stroke.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, .0085f) * place, moves: true);
         }
         // The one with the brush. The back is turned to everybody, and only what the small light reaches is to be seen.
-        var last = l.Last; bool sits = l.Leaves < 0; var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f : .10f));
-        float high = sits ? .80f : 1.50f; Hat.Draw(canvas, Matrix4x4.CreateRotationX(sits ? .30f : .14f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high, 0) + Scale(last.Ahead, sits ? .14f : .08f)), moves: true);
+        One(canvas, l.Last, l.Leaves < 0);
+    }
+    internal static void One(Canvas canvas, Walker last, bool sits)
+    {
+        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f : .10f));
+        float high = sits ? .80f : 1.50f;
+        // Whoever comes round to see the face sees the brim. It goes down on that side.
+        var you = Flat(canvas.Eye - feet); float ahead = Dot(Unit(you), last.Ahead), side = Dot(Unit(you), Right(last.Ahead)), near = Math.Clamp((14 - Length(you)) / 5, 0, 1), hides = near * Math.Clamp((ahead + .55f) * 1.6f, 0, 1) * .62f; Hat.Draw(canvas, Matrix4x4.CreateRotationX((sits ? .30f : .14f) + hides * Math.Max(.35f, ahead)) * Matrix4x4.CreateRotationZ(hides * side) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high - .04f * hides, 0) + Scale(last.Ahead, sits ? .14f : .08f) + Scale(you, hides * .10f / Math.Max(1, Length(you)))), moves: true);
         var light = sits ? Gate.Dish + new Vector3(0, .22f, 0) : feet + Scale(last.Ahead, .55f) + new Vector3(0, .85f, 0); float beat = 1 + .06f * MathF.Sin(canvas.Time * 9) + .04f * MathF.Sin(canvas.Time * 21); canvas.Glow(Matrix4x4.CreateScale(.007f, .020f, .007f) * Matrix4x4.CreateTranslation(light)); canvas.Lights.Add(LocalLight.Point(light, new Vector3(1, .57f, .25f) * .5f * beat, 5) with { Scatter = .3f });
     }
 

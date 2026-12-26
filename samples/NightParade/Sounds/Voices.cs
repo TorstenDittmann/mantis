@@ -25,6 +25,7 @@ internal static class Voices
     {
         // The few words that the hunter ever says aloud are in his own ears, not in front of him.
         if (text is "“Hello?”" or "“Genpachi.”" or "“Thaw.”" or "“Nobody.”" || Tale.Count.Own(text) || text.StartsWith('“') && text.EndsWith(",” you say.")) return null;
+        if (Tale.Front.Voice(w, text) is { } late) return late;
         if (Tale.Count.Voice(w, text) is { } shutter) return shutter;
         Vector3 Head(Vector3 feet, bool sits = false) => feet + new Vector3(0, sits ? .95f : 1.45f, 0);
         string id = (w.Running is Tale.Wake ? Tale.Wake.Teller(text) : null) ?? Names.FirstOrDefault(n => text.Contains(n.Name)).Id ?? "";
