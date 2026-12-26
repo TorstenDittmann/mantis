@@ -51,6 +51,12 @@ internal abstract class Foe(int bones)
     /// <summary>The dog still has a hold, and what its teeth do meanwhile.</summary>
     public virtual bool Bitten => false;
     public virtual void Gnaw() { }
+    /// <summary>A blow has begun that goes past you if somebody makes it look round now. See <see cref="Hounds.Dogs.Dart"/>.</summary>
+    public virtual bool Heeds => false;
+    /// <summary>The dog goes at it without being told, when it comes near you.</summary>
+    public virtual bool Worries => false;
+    /// <summary>It looks round at this in the middle of its blow, and stands open for less than a second.</summary>
+    public virtual void Startles(Vector3 at) { }
     /// <summary>The dog can get at it.</summary>
     public virtual bool Reachable => Here;
     /// <summary>A stab while it holds the hunter. True when it lets go.</summary>

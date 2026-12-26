@@ -46,7 +46,9 @@ This is the smallest page that works:
 | `canvas` with `data-pointer="free"` | Never takes the pointer, for a CommandGame that does not look around with the mouse |
 | `canvas` with `data-pointer="follow"` | Passes on mouse movement before the first click too, for a game that draws its own pointer in its menus |
 | `#look-hint` | Tells the player to click to look around, in games that take the pointer |
-| `[data-input]`, `[data-command]` | Touch buttons for a direction or a command |
+| `[data-input]`, `[data-command]` | Buttons inside an element with the class `touch`, for a direction such as `north` or a command such as `Jump` |
+| `[data-buttons]` | Filled with the `TouchButtons` of a CommandGame, in order, and again whenever the game changes them. Each one has its place, counted from 0, in the CSS variable `--place` |
+| `[data-stick]` | A thumb on the left of the picture moves the player. The element moves under the thumb and has the class `held` meanwhile, and its first child follows the tilt |
 
 Style the page with these classes on `body`: `loading`, `waiting` for the click on `#start`, `idle` after 2.5 seconds without the pointer, `looked` once the player has taken the pointer, and `completed`.
 
@@ -58,4 +60,4 @@ The export copies license texts from `Assets/`, and from beside fonts in `Art/`,
 
 [The Expedition](../samples/Expedition/Web) has a page of its own. [Spanbreaker](../samples/Spanbreaker/Web/release.cs) and [Oathbreaker](../samples/Oathbreaker/Web/release.cs) also make their textures or models smaller for the web, in a script that calls the same export.
 
-Serve `.wasm` files as `application/wasm` and compressed. Browsers keep the compiled game for the next visit only with that type.
+Serve `.wasm` files as `application/wasm` and compressed. Browsers keep the compiled game for the next visit only with that type. The program of even a small game is about 25 MB, or 8 MB with gzip and less with Brotli. Let the host keep the compressed files. One that compresses again for each visitor needs enough processor time, or the game waits for it.

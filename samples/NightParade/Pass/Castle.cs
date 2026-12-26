@@ -322,14 +322,14 @@ internal static partial class Castle
     {
         if (!There(w)) return; float away = Vector3.Distance(canvas.Eye, Middle); if (away > 1300) return; _ = Of(w); DrawHall(canvas, w); if (Within(canvas.Eye) && !Open(w)) { Keep_.Draw(canvas, Matrix4x4.CreateTranslation(KeepHeart) * Matrix4x4.CreateTranslation(Middle), RenderPass.Shadow); return; } var here = Matrix4x4.CreateTranslation(Middle); var n = Of(w); bool thawed = Thawed(w);
         Keep_.Draw(canvas, Matrix4x4.CreateTranslation(KeepHeart) * here); for (int k = 0; k < 4; k++) Ring_[k].Draw(canvas, Matrix4x4.CreateTranslation(Sides[k]) * here); if (away > 700) return; var (keep, ring, men, court, floor, moat) = Made.Value;
-        void Lay(Mesh mesh, Vector3 heart, string id, float round, int maps) { if (canvas.Sees(Middle + heart, round, 700)) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(heart) * here, Vector4.One)]) { StaticTransforms = true, Id = "pass-castle-" + id, ShadowCascades = maps, Layers = Shades.Fine }); }
-        Lay(keep, KeepHeart, "keep-snow", 40, 0b0011); Lay(ring, RingHeart, "ring-snow", 56, 0b0011); if (away > 420) return; Lay(court, default, "court-snow", 60, 0b0001);
+        void Lay(Mesh mesh, Vector3 heart, string id, float round) { if (canvas.Sees(Middle + heart, round, 700)) canvas.Scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateTranslation(heart) * here, Vector4.One)]) { StaticTransforms = true, Id = "pass-castle-" + id, Passes = RenderPass.Color, Layers = Shades.Fine }); }
+        Lay(keep, KeepHeart, "keep-snow", 40); Lay(ring, RingHeart, "ring-snow", 56); if (away > 420) return; Lay(court, default, "court-snow", 60);
         if (canvas.Sees(Middle, 70, 420)) { if (!thawed) canvas.Scene.Batches.Add(new(floor, [new(here, default)]) { StaticTransforms = true, Id = "pass-castle-floor", Passes = RenderPass.Color }); canvas.Scene.Batches.Add(new(moat, [new(here, default)]) { StaticTransforms = true, Id = "pass-castle-moat", Passes = RenderPass.Color }); }
         if (!thawed) Ice_.Draw(canvas, Matrix4x4.CreateTranslation(RingHeart) * here); if (away > 190) return; var army = Matrix4x4.CreateTranslation(ArmyHeart) * here; Spent_.Draw(canvas, army); if (!Open(w)) Leaves.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here); if (!thawed && !Open(w)) Seam.Draw(canvas, Matrix4x4.CreateTranslation(KeepAt.X, Court + Rise, -.05f) * here);
         // One window at the top has light. Somebody up there has not blown out his lamp for a long time.
         canvas.Lights.Add(LocalLight.Point(At(KeepAt.X - 5.2f, Court + Rise + 28.4f, KeepAt.Y + 1.0f), new Vector3(1, .55f, .22f) * 1.4f, 7, false));
         if (thawed) { Later(canvas, w, n); return; }
-        for (int k = 0; k < 4; k++) Armies[k].Draw(canvas, Matrix4x4.CreateTranslation(Troops[k]) * here); Surge.Draw(canvas, army); Lay(men, ArmyHeart, "men-snow", 26, 0b0001);
+        for (int k = 0; k < 4; k++) Armies[k].Draw(canvas, Matrix4x4.CreateTranslation(Troops[k]) * here); Surge.Draw(canvas, army); Lay(men, ArmyHeart, "men-snow", 26);
         // Three of them have a face of their own. One will see it again.
         for (int i = 0; i < 3; i++)
         {

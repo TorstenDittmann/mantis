@@ -119,6 +119,8 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
         float cost = force * (part == Skull ? 1.35f : part >= Soldier.Skirt ? .75f : 1) * (Open ? 1.45f : 1); Hurt[part] += cost; Health -= cost; w.Cue("cut", at, .5f); w.Cue("geta", at, .5f); if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); Go(Alone.Falls); w.Hush(); return cost; }
         if (Mood is not (Alone.Fights or Alone.Reels) || Ticks < Winds[Stroke] - 12 || force > 9) Turns(force > 9 ? 44 : 24); return cost;
     }
+    public override bool Worries => true; public override bool Heeds => Soon > 0 && Mood == Alone.Fights;
+    public override void Startles(Vector3 at) { _way = Scale(Unit(Flat(at - Feet)), -1); Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); Go(Alone.Reels); _rest = 48; }
     private void Turns(int rests) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Alone.Reels); _rest = rests; }
     public void Joins() { Go(Alone.Home); w.Facts["road.lost"] = "home"; }
 }

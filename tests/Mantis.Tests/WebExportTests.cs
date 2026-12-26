@@ -41,6 +41,25 @@ public class WebExportTests
     }
 
     [Fact]
+    public void ThePageNamesWhatItNeedsFirst()
+    {
+        string site = Directory.CreateTempSubdirectory("mantis-page-").FullName, framework = Directory.CreateDirectory(Path.Combine(site, "_framework")).FullName;
+        try
+        {
+            foreach (string file in new[] { "page.js", "gpu.js" }) File.WriteAllText(Path.Combine(site, file), "");
+            foreach (string file in new[] { "dotnet.js", "dotnet.runtime.abc.js", "dotnet.native.def.js", "dotnet.native.ghi.wasm", "Game.jkl.wasm" })
+                File.WriteAllText(Path.Combine(framework, file), "");
+            File.WriteAllText(Path.Combine(site, "index.html"), "<head></head>");
+            GameProject.Preload(site);
+            string page = File.ReadAllText(Path.Combine(site, "index.html"));
+            Assert.Contains("<meta name=\"mantis-runtime\" content=\"dotnet.native.ghi.wasm\">", page);
+            Assert.Equal(["page.js", "gpu.js", "_framework/dotnet.js", "_framework/dotnet.runtime.abc.js", "_framework/dotnet.native.def.js"],
+                System.Text.RegularExpressions.Regex.Matches(page, "rel=\"modulepreload\" href=\"[.]/([^\"]+)\"").Select(m => m.Groups[1].Value));
+        }
+        finally { Directory.Delete(site, true); }
+    }
+
+    [Fact]
     public void ThePageForPlayersTakesTheFilesOfTheGame()
     {
         string folder = Directory.CreateTempSubdirectory("mantis-page-").FullName, own = Path.Combine(folder, "Web");

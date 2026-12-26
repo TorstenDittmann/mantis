@@ -89,6 +89,7 @@ internal static class Wayside
         }
         // What was too rotten to hang lies below.
         for (int i = 0; i < 5; i++) Things.Put(m, new(-.75f + i * .36f, .045f, .20f + .14f * Dice(i, 2160)), Dice(i, 2161) * Tau, q => { Things.Sandal(q, .22f); });
+        m.Less(.42f);
     }, 2.2f) { Casts = 0b0001 }, Dry = new("wayside-dry", (m, fine, _) => { foreach (int s in (int[])[-1, 1]) { Pair(m, new(-.234f + s * .040f, .86f, .10f), s * .15f, .235f); fine.Cord(Looks.Dyed, .004f, new Vector3(-.234f + s * .038f, .96f, .10f), new Vector3(-.234f + s * .01f, 1.08f, .085f), new Vector3(-.234f, 1.126f, .055f)); } }, 1);
     private static void Pair(Maker m, Vector3 at, float turn, float length) { var before = m.At; bool spare = m.Spare; m.Spare = true; m.At = Matrix4x4.CreateRotationZ(-PI / 2) * Matrix4x4.CreateRotationY(-PI / 2 + turn) * Matrix4x4.CreateTranslation(at) * before; Things.Sandal(m, length); m.At = before; m.Spare = spare; }
 
@@ -160,7 +161,7 @@ internal static class Wayside
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        void Lay(Mesh mesh, Matrix4x4 at, string id) => canvas.Scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { StaticTransforms = true, Id = id, ShadowCascades = 0b0011, Layers = Shades.Fine });
+        void Lay(Mesh mesh, Matrix4x4 at, string id) => canvas.Scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { StaticTransforms = true, Id = id, Passes = RenderPass.Color, Layers = Shades.Fine });
         var n = Of(w); var row = Row.Value; if (canvas.Sees(row[3], 9, 170)) for (int k = 0; k < Many(w); k++)
         {
             var at = Set(row[k], n.Turn[k], Size(k)); Lay(Bodies.Value[k == 8 ? 3 : k % 3], at, "wayside-body-" + k); (k == Blind && w.Fact("wayside.snow") == "" ? Blank : Things_[k]).Draw(canvas, at); if (k == Blind && w.Fact("wayside.snow") == "") Coals.Draw(canvas, at);

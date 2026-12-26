@@ -256,7 +256,7 @@ ground.Pin(tile);   // Pin(tile, false) lets it coarsen again.
 
 An edge still follows a coarser neighbor, so pin both tiles where something crosses it.
 
-Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids and allow for their error. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
+Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They lie lower by that much, so a coarse one never darkens the ground it stands for. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
 
 ## Cost
 
