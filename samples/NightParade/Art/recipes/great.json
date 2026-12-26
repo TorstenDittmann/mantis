@@ -34,12 +34,6 @@
     "great_hair": {
       "source": "great/hair.generated.glsl"
     },
-    "great_pale": {
-      "source": "great/pale.glsl"
-    },
-    "great_rime": {
-      "source": "great/rime.glsl"
-    },
     "great_mask": {
       "source": "great/mask.glsl"
     },
