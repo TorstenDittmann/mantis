@@ -9,7 +9,7 @@ namespace MantisProject.Blade;
 internal static class Arms
 {
     private static readonly Limbs Limbs = new(); private static (float Wet, float At) _soaked;
-    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(6.5f, 4.8f, 2.6f)));
+    private static readonly Mesh Spark = Solid.Turned([new(0, -.62f), new(.30f, -.30f), new(.95f, .16f), new(.70f, .36f), new(0, .50f)], 6).With(new PbrMaterial(new(.02f, .008f, .002f, 1), 0, 1, new(1.7f, .72f, .17f))), Ember = Solid.Turned([new(0, -.62f), new(.30f, -.30f), new(.95f, .16f), new(.70f, .36f), new(0, .50f)], 6).With(new PbrMaterial(new(.02f, .004f, .001f, 1), 0, 1, new(.80f, .17f, .025f)));
 
     /// <summary>Close the hands once around everything they hold.</summary>
     public static void Grips() { Limbs.Around(default, Vector3.UnitY, Vector3.UnitX); Limbs.Around(default, Vector3.UnitY, Vector3.UnitX, .0125f); new Limbs().Rods(new Scene(), Matrix4x4.Identity, new(.3f, -.1f, -.4f), new(-.3f, -.1f, -.4f), Scroll.Roll); }
@@ -96,6 +96,7 @@ internal static class Arms
         float thrown = game.Paper is { } paper ? paper.Ticks - 1 + blend : 99; _rod = default; Limbs.Hand = CharmShape.Hand(thrown) ?? Lantern(h, canvas, eye, right, up, front) ?? Wards(h, blend) ?? Wings(h, eye, right, up, front, blend, time) ?? Pass.Cold.Hand(game, blend, time);
         Limbs.Moon = Moonlit(game, h, c, eyes, blend); Limbs.Draw(canvas.Scene, c, eyes); Rodded(canvas.Scene, eyes); if (game.Paper is { } held) CharmShape.Hold(canvas.Scene, held.Name, thrown, eyes);
         if (h.Putting is >= 0 and var put) { float up1 = MathF.Min(1, (put + blend) / Strokes.Seeks); Limbs.Scabbard(canvas.Scene, Strokes.Home with { Hilt = Strokes.Home.Hilt - new Vector3(0, .30f * (1 - up1) * (1 - up1), 0) }, eyes); }
+        Swept.Draw(canvas, h, move, eyes);
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
     }
 
@@ -108,25 +109,25 @@ internal static class Arms
         if (game.Hunter.Bow.Out)
         {
             // The bow stands in front of you, so the moon comes from the left and above, and the lantern from the hip.
-            var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .085f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
-            canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .055f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
+            var bow = eye + front * .62f - up * .12f; canvas.Lights.Add(LocalLight.Point(bow - right * .62f + up * .60f - front * .10f, new Vector3(.50f, .68f, 1) * .038f, 1.9f) with { Scatter = 0, Layers = Limbs.Layer });
+            canvas.Lights.Add(LocalLight.Point(eye - up * .62f - right * .42f + front * .26f, new Vector3(1, .56f, .24f) * .026f, 1.5f) with { Scatter = 0, Layers = Limbs.Layer }); return;
         }
         if (game.Hunter.Hook.Out)
         {
             // The hands are far apart on the pole, so the moon stands high over both.
-            var pole = eye + front * .55f - up * .20f; canvas.Lights.Add(LocalLight.Point(pole - right * .30f + up * .85f, new Vector3(.50f, .68f, 1) * .11f, 1.9f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer }); return;
+            var pole = eye + front * .55f - up * .20f; canvas.Lights.Add(LocalLight.Point(pole - right * .30f + up * .85f, new Vector3(.50f, .68f, 1) * .048f, 1.9f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer }); return;
         }
         var h = Carry.Between(game.Hunter.SwordBefore, game.Hunter.Sword, canvas.Blend).Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
-        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * Math.Clamp(h.X * -5, -.30f, .30f), new Vector3(.50f, .68f, 1) * .024f, 1.3f) with { Scatter = 0, Specular = .30f, Layers = Limbs.Layer });
         // Steel on steel lights up who stands before you, for as long as a spark lives.
-        if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.15f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f }); }
+        if (game.Hunter.SinceParry < 16) { float age_ = game.Hunter.SinceParry + canvas.Blend; canvas.Lights.Add(LocalLight.Point(hands + front * .30f + up * .22f, new Vector3(1, .74f, .46f) * (.075f * MathF.Exp(-age_ / 4.5f)), 6.5f) with { Scatter = .15f }); }
         // The moment of contact flashes: light runs from the steel over the hair, the wound and what flies out of it.
         if (game.Hunter.Blows.Count > 0 && game.Hunter.Blows[^1] is { } blow && (game.Tick - blow.Tick + canvas.Turns) is >= 0 and < 26 and var age)
             {
                 // It stands nearer to you than to the wound, or it would shine inside a large head and light the teeth from behind.
                 float off = Math.Clamp(Vector3.Distance(eye, blow.At) - .22f, .34f, .95f); canvas.Lights.Add(LocalLight.Point(blow.At + Vector3.Normalize(eye - blow.At) * off + up * .10f, new Vector3(1, .72f, .48f) * (off * off / .1156f * (blow.Heavy ? .017f : .011f) * Great.SatoriFight.Pale(game)) * MathF.Exp(-age / 9), 1.6f) with { Scatter = 0 });
             }
-        canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .014f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 
     // On your back the left hand comes up between you and it, and then it pushes you off the ground.
@@ -196,23 +197,24 @@ internal static class Arms
     }
     private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
 
-    // Iron on steel. Every spark flies on its own arc, and is as long as it is quick.
+    // Iron on steel, in strokes of a loaded brush: first a star of short broad ones around the place, then a few that fly on arcs of their own and grow thin.
     private static void Sparks(Scene scene, Vector3 at, in Matrix4x4 eyes, float age)
     {
-        var all = new List<Instance>(); float t = age / 60; const float Air = 7, Down = 9;
-        for (int i = 0; i < 26; i++)
+        var bright = new List<Instance>(); var dark = new List<Instance>(); float t = age / 60; const float Air = 7, Down = 9;
+        static float A(int i, float k) => MathF.Abs(MathF.Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
+        void Stroke(List<Instance> to, Vector3 a, Vector3 b, float thick) { var d = a - b; float l = d.Length(); if (l > .0004f && thick > .0002f) to.Add(new(Matrix4x4.CreateScale(thick, l, thick) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One)); }
+        for (int i = 0; i < 9 && age < 7; i++)
         {
-            float A(float k) => MathF.Abs(MathF.Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
-            float life = .07f + .14f * A(1); if (t > life) continue;
-            var way = Vector3.TransformNormal(new Vector3(A(2) * 2 - 1.2f, A(3) * 1.6f - .3f, -(A(4) * 1.4f - .4f)), eyes) * (1.5f + 8 * A(5) * A(5)); var from = at;
-            Vector3 At(float s) => from + way * ((1 - MathF.Exp(-Air * s)) / Air) - Vector3.UnitY * (Down * s * s);
-            // A trail of three pieces, so that it bends as it falls.
-            for (int k = 0; k < 3; k++)
-            {
-                Vector3 a = At(MathF.Max(0, t - .007f * k)), b = At(MathF.Max(0, t - .007f * (k + 1))); var d = a - b; float l = d.Length(); if (l < .0004f) continue;
-                float thin = .00105f * (1 - t / life) * (1 - .28f * k) + .00018f; all.Add(new(Matrix4x4.CreateScale(thin, l * 1.04f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One));
-            }
+            float turn = (i + .6f * A(i, 9)) * MathF.Tau / 9, k = age / 7, long_ = .05f + .13f * A(i, 7); var way = Vector3.TransformNormal(new Vector3(MathF.Cos(turn), MathF.Sin(turn), .3f * (A(i, 8) - .5f)), eyes); float outer = long_ * (1 - (1 - k) * (1 - k) * .7f), inner = long_ * (.10f + .90f * k * k);
+            Stroke(i % 3 == 2 ? dark : bright, at + way * outer, at + way * inner, .0085f * (1 - k) * (.6f + .7f * A(i, 6)));
         }
-        if (all.Count > 0) scene.Batches.Add(new(Spark, [.. all]) { FirstPerson = true, Passes = RenderPass.Color });
+        for (int i = 0; i < 13; i++)
+        {
+            float life = .11f + .20f * A(i, 1); if (t > life) continue;
+            var way = Vector3.TransformNormal(new Vector3(A(i, 2) * 2 - 1.2f, A(i, 3) * 1.6f - .3f, -(A(i, 4) * 1.4f - .4f)), eyes) * (1.5f + 6 * A(i, 5) * A(i, 5)); var from = at;
+            Vector3 At(float s) => from + way * ((1 - MathF.Exp(-Air * s)) / Air) - Vector3.UnitY * (Down * s * s);
+            Stroke(t > life * .55f ? dark : bright, At(t), At(MathF.Max(0, t - .024f)), .0044f * (1 - t / life) * (.6f + .8f * A(i, 6)) + .0008f);
+        }
+        if (bright.Count > 0) scene.Batches.Add(new(Spark, [.. bright]) { FirstPerson = true, Id = "sparks", Passes = RenderPass.Color }); if (dark.Count > 0) scene.Batches.Add(new(Ember, [.. dark]) { FirstPerson = true, Id = "embers", Passes = RenderPass.Color });
     }
 }

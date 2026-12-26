@@ -13,7 +13,7 @@ internal sealed class Limbs
 {
     // The blade bends back from its grip, so the line from the hand to the point leaves the grip at a small angle.
     private const float Lean = .0812f, Below = -.128f, Upper = .28f, Fore = .26f;
-    internal static readonly Vector3 Palm = new(.002f, -.016f, -.060f);
+    internal static readonly Vector3 Palm = new(.002f, -.0175f, -.066f);
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
 
     /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
@@ -126,10 +126,10 @@ internal sealed class Limbs
             var (rs, rc) = MathF.SinCos(roll); var (ss, sc) = MathF.SinCos(slant); Back = new(rc, 0, -rs); Fingers = new(rs * sc, ss, rc * sc); (Off, Reach) = (off, reach);
             // The same axes, seen from the hand.
             var side = Vector3.Cross(Back, Fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, Back), -Vector3.Dot(v, Fingers));
-            float t = Math.Clamp((down + .205f) / .245f, 0, 1), waist = 1 - .085f * MathF.Sin(MathF.PI * t); Curl = Grasp.Close(Palm - Seen(Back * off - Fingers * reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new Vector2(.0116f, .0174f) * waist + new Vector2(.0016f), Curls.Of("right"));
+            float t = Math.Clamp((down + .205f) / .245f, 0, 1), waist = 1 - .10f * MathF.Sin(MathF.PI * t); Curl = Grasp.Close(Palm - Seen(Back * off - Fingers * reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new Vector2(.0130f, .0192f) * waist + new Vector2(.0022f), Curls.Of("right"));
         }
     }
-    private static readonly Hold Higher = new(.50f, .62f, .0155f, .012f, 0), Lower = new(.60f, .66f, .0155f, .012f, Below);
+    private static readonly Hold Higher = new(.50f, .62f, .0180f, .013f, 0), Lower = new(.60f, .66f, .0180f, .013f, Below);
     private static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z);
 
     // Two bones from the shoulder to the wrist, and then the fingers.

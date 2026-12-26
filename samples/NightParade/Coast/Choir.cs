@@ -210,7 +210,7 @@ internal sealed class Choir
         if (Sings <= .02f && away < 60) canvas.Lights.Add(LocalLight.Point(Sunken.On(0, 4.2f, 4.0f), new Vector3(.62f, .80f, .95f) * (.20f - .10f * dark), 10, false) with { Falloff = .8f, Specular = .1f });
     }
 
-    private static readonly WaterLook Deep = WaterLook.River with { Absorption = new(.42f, .13f, .20f), Scatter = new(.004f, .012f, .009f), Turbidity = .42f, Foam = 0 }, Stirred = Deep with { Absorption = new(1.5f, .75f, .95f), Scatter = new(.009f, .024f, .020f), Turbidity = 1.5f }, Within = Deep with { Absorption = new(.24f, .020f, .045f), Scatter = new(.001f, .020f, .014f), Turbidity = .025f, Caustics = .5f };
+    private static readonly WaterLook Deep = WaterLook.River with { Absorption = new(.42f, .13f, .20f), Scatter = new(.004f, .012f, .009f), Turbidity = .42f, Foam = 0, Painted = true }, Stirred = Deep with { Absorption = new(1.5f, .75f, .95f), Scatter = new(.009f, .024f, .020f), Turbidity = 1.5f }, Within = Deep with { Absorption = new(.24f, .020f, .045f), Scatter = new(.001f, .020f, .014f), Turbidity = .025f, Caustics = .5f };
     private bool _dim; private Water? _water; private WaterGeometry? _drawn; private long _tick = -1; private Vector3 _legs;
     private static LiveReflection Mirror(float level) { var one = LiveReflection.Floor(Sunken.On(0, level, 0), new(33, .3f, 33), 1, 1024); one.Layers = Shades.Mirrored; one.LodError = 5; return one; }
     private readonly LiveReflection?[] _mirrors = new LiveReflection?[2];
