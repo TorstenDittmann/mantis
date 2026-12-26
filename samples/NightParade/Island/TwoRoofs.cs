@@ -39,7 +39,7 @@ internal static class TwoRoofs
         }
         return (best, high);
     }
-    private static float Middle(float z) => Mid.X + 2.3f * SinCos((z - Mid.Z) / 15).Sin;
+    private static float Middle(float z) => Chasm.Middle(z);
     /// <summary>How far out of the gorge a point is: up to 3 is its ground, and from 9.6 on the land is as it was.</summary>
     private static float Off(float x, float z) { float rough = 1.5f * (SeededNoise.Value(new Vector2(x / 4.5f, z / 4.5f), 1502) - .5f) * Math.Clamp(MathF.Abs(z - Mid.Z) / 5, .25f, 1); return MathF.Max(MathF.Abs(x - Middle(z)) + rough, MathF.Max(3.2f + (481 - z) * .8f + rough, 3.2f + (z - 541) * .62f)); }
     private static float Bed(float z) => Mix(7.0f, 9.2f, Math.Clamp((541 - z) / 60, 0, 1));
@@ -48,7 +48,7 @@ internal static class TwoRoofs
         if (!Around(x, z)) return land;
         foreach (int s in (int[])[-1, 1]) { float dx = (x - (Mid.X + s * 25)) / 1.35f, dz = z - Mid.Z, far = MathF.Sqrt(dx * dx + dz * dz); land = Mix(Level(s), land, Smooth(9.5f, 21, far)); }
         var (off, high) = Way(x, z); if (off < 9) land = Mix(high, land, Smooth(1.3f, 9, off));
-        float gorge = Off(x, z); return gorge > 9.8f ? land : MathF.Min(land, Mix(Bed(z) + .30f * SeededNoise.Value(new Vector2(x / 2, z / 2), 1503), land, Smooth(3.0f, 9.8f, gorge)));
+        float gorge = Off(x, z); return Chasm.Dig(x, z, gorge > 9.8f ? land : MathF.Min(land, Mix(Bed(z) + .30f * SeededNoise.Value(new Vector2(x / 2, z / 2), 1503), land, Smooth(3.0f, 9.8f, gorge))));
     }
 
     public static bool Open(Vector3 p)
@@ -57,7 +57,7 @@ internal static class TwoRoofs
         foreach (int s in (int[])[-1, 1]) if (MathF.Abs(p.X - (Mid.X + s * 25)) < 15 && MathF.Abs(p.Z - Mid.Z) < 12) return true; return false;
     }
     /// <summary>Where not even grass grows: the ways, the yards, under the floors.</summary>
-    public static bool Tended(Vector3 p) => Worn(p) > .55f || Far(p, Hood) < 1.7f || Ground.SegmentFar(p, Hood, new(-600, 0, 545)) < 1.0f || Around(p.X, p.Z) && Off(p.X, p.Z) is > 3.6f and < 9.0f;
+    public static bool Tended(Vector3 p) => Worn(p) > .55f || Far(p, Hood) < 1.7f || Ground.SegmentFar(p, Hood, new(-600, 0, 545)) < 1.0f || Around(p.X, p.Z) && Off(p.X, p.Z) is > 3.6f and < 9.0f || Chasm.In(p.X, p.Z) > .1f;
     /// <summary>How much feet have worn the ground, from 0 to 1.</summary>
     public static float Worn(Vector3 p)
     {
@@ -76,7 +76,7 @@ internal static class TwoRoofs
 
     public static void Solids(Plan plan)
     {
-        var clear = new Vector4(1, 1, 1, 0); foreach (int s in (int[])[-1, 1])
+        Chasm.Solids(plan); var clear = new Vector4(1, 1, 1, 0); foreach (int s in (int[])[-1, 1])
         {
             void Box(float x0, float x1, float y0, float y1, float z0, float z1) => plan.Blocks.Add(new(In(s, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2), new(1, 0, 0), clear)); const float t = .09f;
             Box(-X, X, -.4f, Plate + .6f, -Z - t, -Z + t); foreach (int q in (int[])[-1, 1]) Box(q * X - t, q * X + t, -.4f, Plate + .6f, -Z, Z); Box(-X, -X + Ken, -.4f, Plate, Z - t, Z + t); Box(X - Ken, X, F, Plate, Z - t, Z + t); Box(-.98f, -.82f, F, Plate, -Z, -.4f);
@@ -122,7 +122,7 @@ internal static class TwoRoofs
 
     public static void Tick(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free) return; Riding(w); if (w.Tick % 60 == 0 && End(w) is "told" or "kept" && !By(w, Mid with { Y = West }, 75)) { w.Facts["ropeway.end"] = End(w) == "told" ? "one" : "two"; var r = Of(w); if (!r.In) { r.T = r.Was = 0; w.Facts["ropeway.at"] = "west"; } }
+        if (w.Chapter != Chapter.Free) return; Riding(w); if (!Of(w).In) Chasm.Tick(w); if (w.Tick % 60 == 0 && End(w) is "told" or "kept" && !By(w, Mid with { Y = West }, 75)) { w.Facts["ropeway.end"] = End(w) == "told" ? "one" : "two"; var r = Of(w); if (!r.In) { r.T = r.Was = 0; w.Facts["ropeway.at"] = "west"; } }
     }
     public static Vector3? Mouth(ProjectGame w, string text) { if (w.Chapter != Chapter.Free) return null; foreach (int s in (int[])[-1, 1]) if (By(w, Sits(w, s), End(w) == "one" ? 1.9f : 5)) return Sits(w, s) + new Vector3(0, .9f, 0); return null; }
     public static string? Thought(ProjectGame w) => End(w) switch { "one" or "told" => "One smoke. She cut the line herself.", "two" or "kept" => "Two smokes, and one bowl too many.", _ => w.Fact("ropeway.notch") != "" ? "Somebody cut the line over the middle. Neither house can reach that far." : w.Fact("ropeway.talk.west") != "" || w.Fact("ropeway.talk.east") != "" ? "Each house says that the other one took the bride." : null };
@@ -191,7 +191,7 @@ internal static class TwoRoofs
 
     // ---------------------------------------------------------------- what stands there
 
-    private static readonly Look Beam = Looks.Smoked, Board = Looks.Damp, Rope = new("rope", new Wear(.45f, 0, .1f) { Tint = new(.95f, .88f, .72f, .9f) }), Old = new("rope", new Wear(.6f, 0, .7f) { Tint = new(.80f, .76f, .62f, .9f) }), Red = new("canvas", new Wear(.3f) { Tint = new(.72f, .10f, .08f, 1) }), Linen = new("canvas", new Wear(.4f, 0, .35f) { Tint = new(1.25f, 1.24f, 1.18f, 1), Both = true }), Cliff = new("granite", new Wear(.6f, .4f, .62f, .3f) { Uneven = 1, Relief = 1.6f, Tint = new(.62f, .61f, .57f, .9f) }, 1, true);
+    private static readonly Look Beam = Looks.Smoked, Board = Looks.Damp, Rope = new("rope", new Wear(.45f, 0, .1f) { Tint = new(.95f, .88f, .72f, .9f) }), Old = new("rope", new Wear(.6f, 0, .7f) { Tint = new(.80f, .76f, .62f, .9f) }), Red = new("canvas", new Wear(.3f) { Tint = new(.72f, .10f, .08f, 1) }), Linen = new("canvas", new Wear(.4f, 0, .35f) { Tint = new(1.25f, 1.24f, 1.18f, 1), Both = true });
     private static readonly ThatchRoof Roof = new() { Long = X + 1.05f, Deep = Z + 1.15f, Eave = 2.42f, Ridge = 6.45f, Gable = 5.0f, Top = 3.15f };
 
     private static House Home(string id, int seed) => new(id, (m, fine, inside) =>
@@ -248,31 +248,31 @@ internal static class TwoRoofs
         for (int k = 0; k < 11; k++) { float y = .02f + k * .072f; int odd = k % 2; m.Tube(Looks.Cane, [.. Enumerable.Range(0, 53).Select(i => { float a = i * MathF.Tau / 52, r = wide * (.96f + .06f * y / high) + ((i + odd * 2) % 4 < 2 ? .020f : -.020f); return new Vector3(r * MathF.Cos(a), y, r * MathF.Sin(a)); })], _ => .024f, new Vector3(.80f, .66f, .46f) * (.8f + .3f * Dice(k, 10)), 5); }
         // The rim is one bent piece of wood. Somebody has cut into it, three times at the same spot.
         m.Tube(Looks.Hinoki, [.. Enumerable.Range(0, 41).Select(i => { float a = i * MathF.Tau / 40; return new Vector3(wide * 1.03f * MathF.Cos(a), high, wide * 1.03f * MathF.Sin(a)); })], _ => .036f, new(.62f, .50f, .36f), 9); foreach (float x in (float[])[0, .035f, .075f]) fine.Timber(Looks.Black, new(x, high + .030f, -.665f), new(x + .008f, high + .032f, -.615f), .008f, .018f, Vector3.UnitX, new(.35f), 0);
-        foreach (int q in (int[])[-1, 1]) { foreach (int e in (int[])[-1, 1]) m.Cord(Rope, .012f, new Vector3(q * .40f, high, e * .49f), new(q * .33f, 1.6f, e * .30f), new(q * .30f, 2.22f, 0)); m.Turned(Beam, new(q * .30f, Hang - Boards + .045f, -.025f), [new(0, 0), new(.085f, 0), new(.066f, .025f), new(.085f, .05f), new(0, .05f)], null, 16, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)); foreach (int e in (int[])[-1, 1]) m.Timber(Beam, new(q * .30f, 2.16f, e * .042f), new(q * .30f, Hang - Boards + .10f, e * .042f), .05f, .02f, Vector3.UnitX, null, .002f); }
+        foreach (int q in (int[])[-1, 1]) { foreach (int e in (int[])[-1, 1]) Holds(m, q, e, wide, high); m.Turned(Beam, new(q * .30f, Hang - Boards + .045f, -.025f), [new(0, 0), new(.085f, 0), new(.066f, .025f), new(.085f, .05f), new(0, .05f)], null, 16, Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)); foreach (int e in (int[])[-1, 1]) m.Timber(Beam, new(q * .30f, 2.16f, e * .042f), new(q * .30f, Hang - Boards + .10f, e * .042f), .05f, .02f, Vector3.UnitX, null, .002f); }
         m.Timber(Beam, new(-.44f, 2.2f, 0), new(.44f, 2.2f, 0), .06f, .07f, Vector3.UnitZ, null, .003f);
     }, 1.6f) { Plain = 30 };
+
+    /// <summary>One of the four ropes that hold the basket. It goes round the rim and back into itself: a splice, thick at first and then thinner, tied off with a cord where it ends.</summary>
+    private static void Holds(Maker m, int q, int e, float wide, float high)
+    {
+        int id = q + 1 + (e + 1) / 2; const float r = .0105f; Vector3 top = new(q * .30f, 2.20f, e * .012f), rim = Vector3.Normalize(new Vector3(q * .40f, 0, e * .49f)) * (wide * 1.03f) + new Vector3(0, high, 0), way = Vector3.Normalize(top - rim), across = Vector3.Normalize(new Vector3(rim.X, 0, rim.Z)), eye = rim + way * .115f;
+        Laid.Rope(m, Rope, [eye, Vector3.Lerp(eye, top, .33f), Vector3.Lerp(eye, top, .67f), top], s => r * (1 + .62f * (1 - Easing.Smooth(Math.Clamp((s - .05f) / .20f, 0, 1)))), .085f, 150, 10 + id); if (m.Coarse) return;
+        // The eye that holds the rim, and next to it a second turn that somebody added later.
+        var round = new Vector3[11]; for (int i = 0; i <= 10; i++) { var (sin, cos) = MathF.SinCos(MathF.PI * (-.20f + 1.40f * i / 10)); round[i] = rim + across * (.049f * cos) - Vector3.UnitY * (.049f * sin); } Laid.Rope(m, Rope, [eye + across * .006f, .. round, eye - across * .006f], _ => r, .085f, 120, 20 + id);
+        m.Lash(Old, rim + way * .150f, way, r * 1.45f, .0030f, 6); m.Lash(Old, rim + way * .345f, way, r * 1.02f, .0028f, 5); m.Lash(Rope, rim + Vector3.Cross(Vector3.UnitY, across) * .035f, Vector3.Cross(Vector3.UnitY, across), .037f, .0060f, 3, false);
+        // Three ends of the splice stick out, because nobody cuts them off as long as they hold.
+        for (int k = 0; k < 3; k++) { var x = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitZ)); var y = Vector3.Cross(way, x); var (sin, cos) = MathF.SinCos(k * 2.1f + id); var off = x * cos + y * sin; var from = rim + way * (.19f + .045f * k) + off * (r * 1.1f); m.Tube(Rope, [from, from + way * .012f + off * .006f, from + way * .020f + off * .016f - Vector3.UnitY * .003f], t => .0048f * (1 + .35f * t), null, 6, null, 0, true, .05f); for (int h = 0; h < 7; h++) { var tip = from + way * .020f + off * .016f; m.Tube(Rope, [tip, tip + (off + way * (.8f * Dice(id * 30 + k * 7 + h, 61)) + Vector3.Cross(way, off) * (Dice(id * 30 + k * 7 + h, 62) - .5f)) * .013f], _ => .0006f, null, 3); } }
+    }
 
     private static readonly House Meal = new("roofs-bowl", (m, _, _) => { Things.Bowl(m, Looks.Bowl, .10f, .075f); m.Turned(Looks.Red, new(0, .07f, 0), [new(.098f, 0), new(.094f, .010f), new(.05f, .028f), new(.028f, .030f), new(.030f, .044f), new(0, .044f)], null, 24); }, .3f) { Throws = false };
     private static readonly House Eaten = new("roofs-eaten", (m, _, _) => Things.Bowl(m, Looks.Bowl, .10f, .075f), .3f) { Throws = false };
     private static readonly House Folded = new("roofs-hood", (m, _, _) => { for (int k = 0; k < 3; k++) { int id = k; m.Sheet(Linen, (u, v) => new((u - .5f) * (.44f - .02f * id), .03f + .018f * id + .02f * Maker.Wave(u * 4 + id, v * 3, 1530) - .05f * MathF.Pow(MathF.Abs(u - .5f) * 2, 4), (v - .5f) * (.34f - .015f * id)), 14, 11, Vector3.UnitY, (u, v) => new(u * .4f, v * .3f)); } m.Stone(Looks.Pebble, new(.03f, .11f, 0), new(.24f, .13f, .18f), .6f, .3f, null, 14); }, .5f);
 
-    /// <summary>Rock in the walls of the gorge and on its ground, the old line of the pulling rope down both of them, and stones along its edge. All of it in the place where it stands.</summary>
+    /// <summary>The old line of the pulling rope down both walls of the gorge, and pebbles on the ground in front of it. All of it in the place where it stands.</summary>
     private static readonly House Rocks = new("roofs-rocks", (m, fine, _) =>
     {
         bool far = m.Coarse; Vector3 At(float x, float z, float up) => new Vector3(x, Ground.Height(x, z) + up, z) - new Vector3(Mid.X, 0, Mid.Z);
-        // The walls: layers of rock, each a little further out or back than the one below it, where the land falls to the ground of the gorge.
-        foreach (int s in (int[])[-1, 1]) for (int part = 0; part < 3; part++)
-        {
-            float z0 = 477 + part * 21, z1 = z0 + 21; int side = s; float Out(float z, float y) { float low = 2.6f, high = 10.2f; for (int k = 0; k < 9; k++) { float mid = (low + high) / 2; if (Ground.Height(Middle(z) + side * mid, z) < y) low = mid; else high = mid; } return high; }
-            float Layer(float z, float y) { float row = y / 1.15f + .5f * Maker.Wave(z * .16f, 1, 1550), k = MathF.Floor(row), t = row - k; int cell = (int)MathF.Floor(z / 2.3f + Dice((int)k, 21) * 5); return .10f + .55f * Dice(cell * 31 + (int)k * 7 + 5000 * (side + 1), 22) + .22f * Maker.Wave(z * 1.1f, y * 1.4f, 1551) - .32f * MathF.Pow(MathF.Abs(t * 2 - 1), 6); }
-            m.Sheet(Cliff, (u, v) => { float z = float.Lerp(z0, z1, u), bed = Ground.Height(Middle(z) + side * 2.6f, z) - .25f, rim = Ground.Height(Middle(z) + side * 10.2f, z) - .12f, y = float.Lerp(bed, MathF.Max(bed + .1f, rim), v), out_ = Out(z, y), ends = MathF.Min(1, MathF.Min(v, 1 - v) * 7) * Smooth(1.5f, 5, rim - bed); return new Vector3(Middle(z) + side * (out_ + .25f - (Layer(z, y) + .25f) * ends), y, z) - new Vector3(Mid.X, 0, Mid.Z); }, far ? 14 : 80, far ? 7 : 34, new(-side, .3f, 0), (u, v) => new(float.Lerp(z0, z1, u) * .55f, v * 6), (u, v) => new(Vector3.One * (.62f + .40f * v) * (.85f + .3f * Dice((int)(v * 11) + 40 * part, 23)), 1));
-        }
-        for (int i = 0; i < 64; i++)
-        {
-            float z = 484 + 58 * Dice(i, 11), out_ = 2.4f + 2.2f * Dice(i, 12); int s = i % 2 == 0 ? 1 : -1; float x = Middle(z) + s * out_, size = .35f + .95f * Dice(i, 13) * Dice(i, 14); if (Far(new(x, 0, z), Hood) < 2.2f) continue;
-            m.Stone(Cliff, At(x, z, size * .12f), new Vector3(1.35f, .95f + .4f * Dice(i, 15), 1.1f) * size, i * 1.7f, .35f, new Vector3(.72f, .74f, .72f) * (.75f + .5f * Dice(i, 16)), far ? 7 : 13);
-        }
-        for (int i = 0; i < (far ? 0 : 70); i++) { float z = 486 + 60 * Dice(i, 17), x = Middle(z) + (Dice(i, 18) - .5f) * 6, r = .10f + .30f * Dice(i, 19) * Dice(i, 20); fine.Stone(Looks.Pebble, At(x, z, r * .1f), new Vector3(1.3f, .8f, 1) * r * 2, i, .3f, null, 8); }
+        for (int i = 0; i < (far ? 0 : 60); i++) { float z = 520 + 26 * Dice(i, 17), x = Middle(z) + (Dice(i, 18) - .5f) * 6, r = .08f + .22f * Dice(i, 19) * Dice(i, 20); fine.Stone(Looks.Pebble, At(x, z, r * .1f), new Vector3(1.3f, .8f, 1) * r * 2, i, .3f, null, 8); }
         // The old line hangs down on both sides, and both ends are cut, not torn.
         foreach (int s in (int[])[-1, 1]) m.Tube(Old, [.. Enumerable.Range(0, 34).Select(i => { float x = Mid.X + s * (Post - i * .26f), z = Mid.Z + s * -1.12f + .25f * MathF.Sin(i * .5f); return i == 0 ? new Vector3(s * Post, Level(s) + .55f, z - Mid.Z) : At(x, z, .05f + (x * s > (Mid.X * s + Post - 1.6f) ? .12f : 0)); })], _ => far ? .03f : .017f, null, far ? 3 : 6);
     }, 34) { Plain = 60, Casts = 0b0111 };
@@ -280,7 +280,7 @@ internal static class TwoRoofs
     private static readonly House Line = new("roofs-line", (m, _, _) => { m.Tube(Rope, [new(0, 0, 0), new(0, 0, 1)], _ => 1, null, 6); }, 1) { Throws = false };
     private static readonly PuffField Smoke = new(80, new PuffStyle { Erosion = .35f, Translucency = .45f, Billows = 1.1f });
 
-    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Rocks, HisHouse, HerHouse, Landing, Tub, Folded, Meal, Eaten, Line]) for (int i = 0; i < 3; i++) yield return () => h.Ahead(); }
+    public static IEnumerable<Action> Parts() { foreach (var h in (House[])[Rocks, HisHouse, HerHouse, Landing, Tub, Folded, Meal, Eaten, Line]) for (int i = 0; i < 3; i++) yield return () => h.Ahead(); yield return () => Laid.Ahead(); yield return () => Laid.Ahead(); foreach (var part in Chasm.Parts()) yield return part; }
 
     /// <summary>A rope from one point to another, as thick as it is seen from there.</summary>
     private static void Taut(Canvas canvas, Vector3 a, Vector3 b, float thick, int copy)
@@ -292,13 +292,21 @@ internal static class TwoRoofs
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (w.Chapter != Chapter.Free) return; float far = Vector3.Distance(canvas.Eye, Mid with { Y = West }), t = canvas.Time; string end = End(w); bool night = Night(w); Smokes(canvas, w, end);
-        if (far > 420 || Rocks.Beside() | HisHouse.Beside() | HerHouse.Beside() | Landing.Beside() | Tub.Beside()) { if (Show.Stage == null || far > 420) return; while (Rocks.Ahead() | HisHouse.Ahead() | HerHouse.Ahead() | Landing.Ahead() | Tub.Ahead()) { } }
-        Rocks.Draw(canvas, Matrix4x4.CreateTranslation(Mid)); foreach (int s in (int[])[-1, 1]) { (s < 0 ? HisHouse : HerHouse).Draw(canvas, Set(Yard(s), Turn(s))); Landing.Draw(canvas, Set(In(s, 0, 0, House_ - Post), Turn(s)), copy: s + 1); }
+        if (far > 420 || Rocks.Beside() | Chasm.Beside() | HisHouse.Beside() | HerHouse.Beside() | Landing.Beside() | Tub.Beside()) { if (Show.Stage == null || far > 420) return; while (Rocks.Ahead() | Chasm.Walls.Ahead() | HisHouse.Ahead() | HerHouse.Ahead() | Landing.Ahead() | Tub.Ahead() | Laid.Ahead()) { } }
+        Rocks.Draw(canvas, Matrix4x4.CreateTranslation(Mid)); Chasm.Draw(canvas, w); foreach (int s in (int[])[-1, 1]) { (s < 0 ? HisHouse : HerHouse).Draw(canvas, Set(Yard(s), Turn(s))); Landing.Draw(canvas, Set(In(s, 0, 0, House_ - Post), Turn(s)), copy: s + 1); }
         var ride = Of(w); float at = float.Lerp(ride.Was, ride.T, canvas.Blend), swing = ride.In || ride.Calls != 0 ? .035f : .012f; var feet = Hangs(at); var tilt = Matrix4x4.CreateTranslation(0, -Hang, 0) * Matrix4x4.CreateRotationX(ride.In ? 0 : swing * MathF.Sin(t * 1.3f)) * Matrix4x4.CreateRotationZ(Math.Clamp(-ride.Speed * 1.6f, -.08f, .08f) * (ride.In ? 0 : 1)) * Matrix4x4.CreateTranslation(0, Hang, 0);
+        // Each pull gives a little: the basket sinks and leans, the rope in front of the hands comes tight, and the one behind them goes slack.
+        float beat = ride.Strokes > 0 && (ride.In || ride.Calls != 0) ? (ride.Strokes - 1 + canvas.Blend) % 42 / 42 : 0, give = 4 * beat * (1 - beat), to = ride.Speed < 0 ? -1 : 1; if (ride.In) { feet.Y -= .022f * give; tilt = Matrix4x4.CreateTranslation(0, -Hang, 0) * Matrix4x4.CreateRotationZ(.014f * give * to) * Matrix4x4.CreateRotationX(.007f * MathF.Sin(t * 1.3f)) * Matrix4x4.CreateTranslation(0, Hang, 0); }
         if (far < 160) Tub.Draw(canvas, tilt * Matrix4x4.CreateTranslation(feet), moves: true);
         // The rope that carries bends where the wheels are, and the thin one beside it pulls.
-        var hook = feet + new Vector3(0, Hang - Boards, 0); Vector3 Top(int s) => In(s, 0, Hang + .16f, House_ - Post); Taut(canvas, Top(-1), hook - new Vector3(.3f, 0, 0), .020f, 0); Taut(canvas, hook - new Vector3(.3f, 0, 0), hook + new Vector3(.3f, 0, 0), .020f, 1); Taut(canvas, hook + new Vector3(.3f, 0, 0), Top(1), .020f, 2);
-        if (far < 120) { var pull = feet + new Vector3(0, 1.62f, -.36f); Taut(canvas, In(-1, .36f, Hang + .12f, House_ - Post), pull - new Vector3(.45f, 0, 0), .011f, 3); Taut(canvas, pull - new Vector3(.45f, 0, 0), pull + new Vector3(.45f, 0, 0), .011f, 4); Taut(canvas, pull + new Vector3(.45f, 0, 0), In(1, -.36f, Hang + .12f, House_ - Post), .011f, 5); }
+        var hook = feet + new Vector3(0, Hang - Boards, 0); Vector3 Top(int s) => In(s, 0, Hang + .16f, House_ - Post); bool close = Vector3.DistanceSquared(canvas.Eye, feet) < 49 && (Show.Still || !Laid.Beside()); var wheel = new Vector3(.3f, 0, 0); void Both(Vector3 left, Vector3 a, Vector3 b, Vector3 right, float thick, int copy)
+        {
+            // Close by it is laid rope, and further on a plain one that starts inside of it.
+            float near = close ? Laid.Length * thick / Laid.Thick * .8f : 0; void One(Vector3 held, Vector3 end, int own) { var way = Vector3.Normalize(end - held); if (Vector3.Distance(held, end) < near * 1.4f) { Taut(canvas, held, end, thick, own); return; } Taut(canvas, held, end - way * near, thick * (close ? .9f : 1), own); if (close) Laid.Draw(canvas, held, end, thick, own); }
+            One(left, a, copy); One(right, b, copy + 2); if (close && copy > 0) Laid.Between(canvas, a, b, thick, copy); else Taut(canvas, a, b, thick, copy + 1);
+        }
+        Both(Top(-1), hook - wheel, hook + wheel, Top(1), .020f, 0);
+        if (far < 120) { var pull = feet + new Vector3(0, 1.62f, -.36f); Vector3 Hand(int s) => pull + new Vector3(s * .45f, s == to ? -.035f * give : -.02f - .085f * give, s == to ? .03f * give : 0); Both(In(-1, .36f, Hang + .12f, House_ - Post), Hand(-1), Hand(1), In(1, -.36f, Hang + .12f, House_ - Post), .011f, 3); }
         var lit = new List<Instance>(); void Burn(Vector3 p, float size, float least, float strong, int own) { if (Wayside.Burning(canvas, p, size, least, strong, own) is { } one) lit.Add(one); }
         foreach (int s in (int[])[-1, 1])
         {

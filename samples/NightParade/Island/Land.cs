@@ -72,6 +72,7 @@ internal sealed class Land
         c = Vector3.Lerp(new(.24f, .2f, .15f), c, road);
         c = Vector3.Lerp(c, new(.185f, .185f, .070f), .85f * Fields.Meadow(p.X, p.Z) * road);
         if (Fields.Taken(p.X, p.Z)) c = Vector3.Lerp(new(.15f, .17f, .06f), new Vector3(.40f, .31f, .155f) * (.75f + .5f * Fields.Kind(p.X, p.Z).Dice), Fields.In(p.X, p.Z));
+        c = Vector3.Lerp(c, new(.060f, .064f, .062f), Chasm.In(p.X, p.Z));
         return new(c * (.8f + .4f * speck), 1);
     }
 
