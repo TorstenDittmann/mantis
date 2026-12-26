@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Walks along the roads of one region and tells where one goes for long without seeing, hearing or deciding anything.
-// Usage: dotnet run -c Release --file samples/NightParade/Art/walk.cs -- REGION [hour] [seconds] [weather]     REGION is Red, Rain, White, Shut or Dark.
+// Usage: dotnet run -c Release --file samples/NightParade/Art/walk.cs -- REGION [hour] [seconds]     REGION is Red, Rain, White, Shut or Dark.
 #:project ../Game.csproj
 #:property PublishAot=false
 #:property AssemblyName=rounds
