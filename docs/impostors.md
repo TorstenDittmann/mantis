@@ -45,7 +45,7 @@ Fewer `Samples` or a smaller `Size` shorten a bake.
 Three textures hold sRGB color and coverage, the normal, depth and thinness, and occlusion, roughness and metallic. A pixel looks up the nearest one to three views, follows the depth to the point where its line of sight meets the tree, and lights that point with the ordinary lit program. It also writes that point's depth, so crowns that touch grow into each other, and a wall inside a hedge hides only the leaves behind it. The card therefore takes:
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
-- wetness, snow, lightning and haze from the [weather](weather.md), but no puddles
+- wetness, snow, lightning and haze from the [weather](weather.md), but no puddles. Snow lies where the averaged normals face up. Leaves often have normals that lean up for softer light, and a hedge then turns white all over. Lower `ImpostorSample.Snow` for such samples in `Shade`, as a surface function does with `Surface.snow`.
 - `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
 - `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
@@ -65,7 +65,9 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 | `Season` | none | Lets leaves turn and fall with the [season](seasons.md#distant-trees). Falling leaves double the memory. |
 | `Shade` | none | Changes a sample before it is kept. |
 
-The defaults take 9 MB for a wide tree and half of that for one twice as high as it is wide.
+The defaults take 9 MB for a wide tree and half of that for one twice as high as it is wide. A share of the snow below 1 anywhere adds a ninth.
+
+For trees that the camera only sees from the ground, `Rows = 1` is enough. A pixel then blends two views instead of three, and the images take a third of the memory.
 
 A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
 
@@ -80,6 +82,8 @@ A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md
 | Impostors | 28,802 | 72 ms |
 
 A software renderer pays most for pixels. These numbers compare the three with each other and say nothing about a GPU. A pixel of an impostor costs more than one of an opaque mesh, so a tree that is a plain cone gains nothing in frame time from it. On an M3 Pro, impostors take a wood of pines with 1,410 triangles each from 11.9 to 8.1 ms of GPU time, and one of 142-triangle cones from 5.1 to 4.4 ms ([timings](progress/2026-12-22-forest-timings.md)). Measure your own wood with [`mantis benchmark`](render-profiling.md).
+
+The card takes a depth in front of its leaves, and a pixel only writes one further away. Where the driver allows it, the GPU therefore drops cards behind a hill before it runs their program (`GPUEarlyDepth`). Browsers cannot do this. A card closer than its own depth keeps the ordinary test.
 
 ## Limits
 

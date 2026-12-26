@@ -1,7 +1,8 @@
 // Find what a pixel of an impostor's card shows. Follows the fragment programs that draw one: impostorAt blends the
 // three views chosen in impostor.vert. Each view is a drawing along parallel lines, so its depth says where the line
 // from the eye meets the mesh, and the views agree on one point instead of showing it three times.
-layout(location=6) in vec3 cardPoint;
+layout(location=6) in vec4 cardPlace;
+#define cardPoint cardPlace.xyz
 layout(location=7) flat in vec4 cardEye;
 layout(location=8) flat in vec4 view0;
 layout(location=9) flat in vec4 view1;
@@ -31,6 +32,9 @@ float impostorOrder(vec3 p) {
     h = (h ^ h >> 14) * 0x846CA68Bu;
     return float((h ^ h >> 16) >> 8) / 16777216.;
 }
+#ifdef IMPOSTOR
+float snowShare;
+#endif
 void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPoint sum) {
     if (view.w <= 0.) return;
     vec3 d = view.xyz, right = normalize(vec3(d.z, 0., -d.x)), up = cross(d, right);
@@ -62,7 +66,11 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
 #ifdef IMPOSTOR
     vec4 shape = textureLod(impostorSurface, uv, lod);
     vec2 tilt = shape.rg * 2. - 1.;
-    vec4 rough = textureLod(impostorMaterial, uv, max(lod - 1., 0.));
+    // With a share of the snow, that follows the materials.
+    vec2 part = impostorSway.w > 0. ? vec2(1., .5) : vec2(1.);
+    vec4 rough = textureLod(impostorMaterial, uv * part, max(lod - 1., 0.));
+    if (impostorSway.w > 0. && WEATHER_OPEN.z + WEATHER_COVER.y > 0.)
+        snowShare += weight * (textureLod(impostorMaterial, uv * part + vec2(0., .5), max(lod - 1., 0.)).r - 1.);
     if (viewColumns.w + viewRows.w > 0.) {
         // Equal to seasonTint in season.glsl.
         float turned = clamp(viewColumns.w * 1.6 - .6 * (1. - order), 0., 1.);
@@ -74,12 +82,15 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
     sum.material += weight * vec4(rough.rgb, shape.a);
 #endif
 }
+// Depth of the card where it stands. impostor.vert draws it nearer. compile.sh puts this in place of gl_FragCoord.z in
+// the programs that this file follows.
+float cardDepth() { return cardEye.w > 8. ? gl_FragCoord.z : cardEye.w + cardPlace.w * gl_FragCoord.w; }
 // How far from the card towards the eye the point of this pixel lies. 0 is the card and 1 the eye.
 float cardLift;
 float impostorLift() { return cardLift; }
 float impostorDepth(float lift) {
     // Depth is far + near / w, and w shrinks evenly on the way to the eye.
-    return cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + (gl_FragCoord.z - cardEye.w) / (1. - lift), 0., 1.);
+    return cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + cardPlace.w * gl_FragCoord.w / (1. - lift), 0., 1.);
 }
 // A depth that no point of this pixel is nearer than, found without reading a view. No view shows a point nearer than
 // the front of its drawing, and impostorAt takes an average of them.
@@ -111,6 +122,9 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     vec3 ray = cardEye.xyz - cardPoint;
     float range = length(ray);
     vec3 toward = ray / range;
+#ifdef IMPOSTOR
+    snowShare = 0.;
+#endif
     ImpostorPoint sum = ImpostorPoint(vec3(0.), 0., vec3(0.), vec4(0.), 0.);
     impostorView(view0, vec2(viewColumns.x, viewRows.x), toward, lod, sum);
     // Half a pixel's coverage draws it. Stop when the other views cannot make up for what is missing.
@@ -118,6 +132,9 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     if (sum.alpha + view2.w >= .49) impostorView(view2, vec2(viewColumns.z, viewRows.z), toward, lod, sum);
     float share = 1. / max(sum.alpha, .001);
     color = sum.color * share;
+#ifdef IMPOSTOR
+    keptSnow = clamp(1. + snowShare * share, 0., 1.);
+#endif
     normal = sum.normal;
     material = sum.material * share;
     point = cardPoint + toward * (sum.reach * share);
@@ -128,5 +145,7 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     gl_FragDepth = min(gl_FragDepth * 1.000001, 1.);
     if (gl_FragDepth < nearest) discard;
 #endif
+    // EarlyDepth in Pipeline.cs relies on it.
+    gl_FragDepth = min(gl_FragDepth, gl_FragCoord.z);
     return sum.alpha;
 }
