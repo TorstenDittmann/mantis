@@ -127,6 +127,8 @@ internal sealed class Lord : Foe
         if (piece == 1) _w.Tell("The small door stands open. Now they land one after the other, as he struck them.", 340); Go(Order.Bursts);
     }
 
+    /// <summary>Ticks until the blow is there.</summary>
+    public override int Soon => Mood == Order.Shoves && !_met && Ticks <= 26 ? 26 - Ticks : Mood == Order.Strikes && Ticks <= Winds ? Winds - Ticks : -1;
     public override void Touch()
     {
         var h = _w.Hunter; if (Mood != Order.Shoves || _met || Ticks is < 25 or > 29) return; var to = Flat(h.Feet - Feet); if (Length(to) > 1.95f || Dot(Unit(to), Ahead) < .5f) return; var a = h.Struck(11, Feet, true, "order.shove"); if (a == Answer.Miss) return; if (a == Answer.Parried) { _shoved = 200; Go(Order.Reels); } else { _met = true; Hits++; }
@@ -161,7 +163,7 @@ internal sealed class Lord : Foe
     {
         if (_posed == Age) return; bool cut = _posed < 0; _posed = Age; var h = _w.Hunter; static float S(float x) => Easing.Smooth(x); float t = Ticks, quick = .11f, breath = MathF.Sin(Age * .022f); bool steps = true; var p = LordPose.Stand;
         Vector3 Gaze(Vector3 at) { var o = at - Feet; o = new Vector3(Dot(Flat(o), Right(Ahead)), o.Y, -Dot(Flat(o), Ahead)) / Size - (p.Hips + new Vector3(0, .64f, -.05f)); o = Unit(o); return new(Math.Clamp(o.X, -.7f, .7f), Math.Clamp(o.Y, -.7f, .35f), -MathF.Max(.45f, MathF.Abs(o.Z))); }
-        p.Hips.Y += .004f * breath; float eyes = .35f;
+        p.Hips.Y += .004f * breath; float eyes = .7f;
         switch (Mood)
         {
             case Order.Sits: p = LordPose.Sit; p.Front = Vector3.Lerp(p.Front, Gaze(h.Eyes), Wakes); steps = false; quick = .03f; eyes = .8f * Wakes; break;

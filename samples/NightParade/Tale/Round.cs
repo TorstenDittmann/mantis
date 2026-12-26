@@ -94,6 +94,8 @@ internal static partial class Round
         /// <summary>For those with a spear: how the point stands.</summary>
         public (float Level, float Reach) Point { get { int at = Blow.At; return Mood switch { Moods.Calls => (Easing.Smooth(Math.Clamp(Ticks / (float)Long * 1.3f - .2f, 0, 1)), 0), Moods.Strikes => (1, Ticks < at - 7 ? -.32f * Easing.Smooth(Math.Min(1, Ticks / 20f)) : Ticks < at ? Mix(-.32f, .80f, Easing.OutQuad((Ticks - at + 7) / 7f)) : .80f * (1 - Easing.Smooth(Math.Clamp((Ticks - at - 6) / 18f, 0, 1)))), Moods.Open => (.3f, 0), _ => (0, 0) }; } }
 
+        /// <summary>Ticks until the blow is there.</summary>
+        public override int Soon => Mood == Moods.Strikes && !_hit && Ticks <= Blow.At ? Blow.At - Ticks : -1;
         public override void Touch()
         {
             if (Mood != Moods.Strikes || _hit) return; var h = w.Hunter; var (at, _, reach, parry, hurts, how) = Blow; if (Ticks < at || Ticks > at + 4 || h.Act is Act.Down or Act.Held) return; var to = Flat(h.Feet - Feet); if (Length(to) > reach || Length(to) > .5f && Dot(Unit(to), Ahead) < .5f) return;

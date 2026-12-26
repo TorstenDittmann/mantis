@@ -99,6 +99,11 @@ internal static class Layers
         On("whoosh-big", new Layer("blade_swing", .85f) { Close = true, Pitch = .8f }, new Layer("arm_swing", .35f) { Close = true });
         On("parry", new Layer("steel_parry", 1, 3, 90) { Priority = 5, Hush = .7f, Parts = .85f }, new Layer("cut_weight", .55f, 3, 40) { Dry = true, Priority = 4 });
         On("block", new Layer("steel_block", .9f, 3, 60) { Priority = 4 }, new Layer("cut_weight", .7f, 3, 40) { Dry = true, Priority = 4 });
+        On("saddle-gathers", new Layer("harp_wind", 1, 9, 90) { Vary = .04f, Pitch = .74f, Priority = 4, Clear = true }); On("saddle-gust", new Layer("her_wind", 1, 6, 70) { Vary = .05f, Pitch = .70f, Priority = 5, Clear = true }, new Layer("sub", .7f, 3, 40) { Dry = true }); On("saddle-board", new Layer("bast_creak", 1, 5, 60) { Pitch = .7f }); On("saddle-sinks", new Layer("roof_slides", .8f, 5, 60) { Pitch = .85f }, new Layer("snow_gives", .7f, 4, 60) { After = .5f });
+        // The half second before a blow. Given: a string that is touched, from there. Otherwise a heart that misses a beat.
+        On("half-heard", new Layer("still_fingers", 1, 4, 30) { Priority = 6, Vary = 0, Clear = true, Hush = .5f }, new Layer("harp_c", .55f, 4, 30) { Priority = 5, Vary = 0, Pitch = 1.5f, Clear = true }); On("half-seen", new Layer("heart", 1, 3, 20) { Dry = true, Priority = 6, Vary = 0, Hush = .6f }, new Layer("ear_hum", .4f, 3, 20) { Dry = true, Priority = 4 });
+        On("still-comes", new Layer("leaves", .5f, 2, 24) { Vary = .06f }); On("still-goes", new Layer("leaves", 1, 4, 50) { Vary = .06f }, new Layer("cloth", .6f, 2, 24));
+        On("brace", new Layer("steel_block", 1, 3, 70) { Priority = 5, Pitch = .72f, Hush = .6f }, new Layer("sub", .8f, 3, 50) { Dry = true, Priority = 4 }, new Layer("roof_slides", .5f, 2, 30) { From = 4, Vary = .06f });
         On("break", new Layer("steel_block", 1, 3, 60) { Priority = 4, Pitch = .8f }, new Layer("sub", .7f, 3, 40) { Dry = true });
         On("ready", new Layer("steel_ready", .4f) { Close = true });
         // Blades without an edge, which the wind moves against each other.
@@ -168,7 +173,7 @@ internal static class Layers
         // The wheel the wrong way round, the pond that comes over its bank, and the wedge that ends both.
         // Four men who run away. See Bearers.
         On("litter-down", new Layer("litter_down", 1, 3, 40) { Priority = 4, Clear = true }, new Layer("sub", .45f, 3, 30) { Dry = true }); On("run", new Layer("foot_leaves", 1, 4.5f, 60) { Vary = .12f, Dull = 3800 }, new Layer("foot_dirt", .7f, 3.5f, 50) { Vary = .1f }); On("run-bare", new Layer("foot_leaves", .6f, 4, 50) { Vary = .12f, Pitch = 1.1f, Dull = 3400 });
-        On("sandal", new Layer("wood_tap", 1, 7, 60) { Pitch = 1.1f });
+        On("sandal", new Layer("straw_step", 1, 9, 60) { Vary = .07f });
         // ---- Amagaura. The noise is meant to be heard on the whole shore, and the knocks only where one no longer hears the noise.
         // Hands that clap against the silence: Isa and the children inside, and old Tome outside beside the drum.
         On("coast-clap", new Layer("coast_clap", 1, 4.5f, 60) { Vary = .02f, Dull = 2200, Priority = 2 }); On("coast-clap-child", new Layer("coast_clap_child", 1, 4, 50) { Vary = .03f, Dull = 2400, Priority = 2 }); On("coast-clap-old", new Layer("coast_clap_old", 1, 9, 80) { Vary = .025f, Dull = 2200, Priority = 2 });

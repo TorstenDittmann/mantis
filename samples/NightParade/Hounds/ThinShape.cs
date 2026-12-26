@@ -82,9 +82,21 @@ internal static class ThinShape
     public static (Vector3 Was, Vector3 Lies, Vector3 Half, Quaternion Turn) Plate(int i)
     {
         int row = i % 3, col = i / 3; float l = Mix(Slot.From + 2.2f, Slot.RoofTo - .5f, (col + .5f + .4f * (Dice(i, 43) - .5f)) / 18), z = Slot.Mid(l) + (row - 1) * Slot.Rim(l) * .55f + .4f * (Dice(i, 44) - .5f); var half = new Vector3(.42f + .30f * Dice(i, 45), .13f + .09f * Dice(i, 46), .40f + .28f * Dice(i, 47));
-        float to = Slot.Mid(l) + (z - Slot.Mid(l)) * .55f, on = Slot.High(l, to); return (new(l, Slot.Roof(l, z) - half.Y, z), new(l + .5f * (Dice(i, 48) - .5f), on + half.Y * (.5f + 1.7f * Dice(i, 49)), to), half, Tumbled(i, 1.5f));
+        float to = Slot.Mid(l) + (z - Slot.Mid(l)) * .55f; if (Abs(l - 4.5f) < 1.75f) { to = Slot.Mid(l) + .62f + .5f * Dice(i, 55); half *= .72f; } float on = Slot.High(l, to); return (new(l, Slot.Roof(l, z) - half.Y, z), new(l + .5f * (Dice(i, 48) - .5f), on + half.Y * (.5f + 1.7f * Dice(i, 49)), to), half, Tumbled(i, 1.5f));
     }
-    private static readonly Lazy<Mesh[]> Piece = new(() => [.. Enumerable.Range(0, 5).Select(i => { var s = new Snow(); Lump(s, default, Vector3.One, Quaternion.Identity, i * 7); return s.Done(); })]);
+    private static readonly Lazy<Mesh[]> Piece = new(() => [.. Enumerable.Range(0, 5).Select(i => { var s = new Snow(); Slab(s, i * 7); return s.Done(); })]);
+    // From under the middle out to the edge, up the break, over the crust and back to the middle: how far out, and how high.
+    private static readonly (float Out, float Up)[] Break = [(0, -.8f), (.45f, -.85f), (.78f, -.70f), (.88f, -.35f), (.93f, .10f), (.90f, .38f), (1, .52f), (1.01f, .80f), (.975f, .97f), (.90f, 1), (.5f, 1.03f), (0, 1.04f)];
+    /// <summary>A piece of old snow with a crust: five or six straight breaks around it, flat above and crumbled below.</summary>
+    private static void Slab(Snow s, int seed)
+    {
+        int n = 5 + seed % 2; var corners = new Vector2[n + 1]; for (int k = 0; k < n; k++) { float a = (k + .55f * (Dice(k + seed, 70) - .5f)) / n * Tau; corners[k] = new Vector2(Cos(a), Sin(a)) * (1.12f + .30f * Dice(k + seed, 71)); } corners[n] = corners[0];
+        s.Sheet(n * 6, 11, (u, v) =>
+        {
+            float along = u * n; int k = Math.Min(n - 1, (int)along); var rim = Vector2.Lerp(corners[k], corners[k + 1], along - k); var (out_, up) = Break[Math.Clamp((int)Round(v * 11), 0, 11)]; float rough = up > .9f ? .012f : .07f, low = out_ > 0 && up < .4f ? 1 : 0;
+            var p = rim * out_ * (1 + rough * Wave(rim.X * 4 + seed, rim.Y * 4 + up * 3, 72)); return new(p.X, up + (up > .9f ? .10f : .22f * low) * Wave(p.X * 2.2f + seed, p.Y * 2.2f, 73), p.Y);
+        }, (u, v) => new(0, .10f + .12f * v, 0, .85f), null, _ => default);
+    }
     /// <summary>What lies between the pieces, so that they do not lie on a clean floor.</summary>
     private static Mesh Heap()
     {
@@ -103,6 +115,20 @@ internal static class ThinShape
         void Put(Mesh mesh, string name) => canvas.Scene.Batches.Add(new(mesh, [new(Slot.Its, Vector4.One)]) { Id = name, Passes = RenderPass.Both, StaticTransforms = true });
         Put((broken ? Torn : Whole).Value, broken ? "thin-torn" : "thin-hangs"); if (!broken) { Put(Lid.Value, "thin-roof"); return; } if (age > .9f) Put(Lying.Value, "thin-heap");
         for (int kind = 0; kind < 5; kind++) canvas.Scene.Batches.Add(new(Piece.Value[kind], [.. Enumerable.Range(0, Plates).Where(i => i % 5 == kind).Select(i => new Instance(Falls(i, age, first) * Slot.Its, Vector4.One))]) { Id = "thin-piece-" + kind, Passes = RenderPass.Both, StaticTransforms = age > 6 });
+        Dust(canvas, age, first);
+    }
+    /// <summary>What was powder on the roof: it goes down with the pieces, comes up again between the walls, and hangs in the light for a while.</summary>
+    private static readonly PuffField Powder = new(44, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
+    private static void Dust(Canvas canvas, float age, float first)
+    {
+        if (age is < 0 or > 9) return; Powder.Clear();
+        for (int i = 0; i < 44; i++)
+        {
+            float l = -2.5f + 11 * Dice(i, 61), t = age - Abs(l - first) * .055f - .5f * Dice(i, 62); if (t < 0) continue; float down = Min(1, t / 1.0f), up = Max(0, t - .9f), high = 1 - Exp(-up * .9f), fades = Min(1, t * 3) * Math.Clamp((8 - t) / 6, 0, 1);
+            float from = Slot.Roof(l, Slot.Mid(l)), y = from + (.5f - from) * down * down + (2 + 4.5f * Dice(i, 63)) * high; var at = Slot.At(l + (Dice(i, 64) - .5f) * 2 * high, y, Slot.Mid(l) + (Dice(i, 65) - .5f) * Slot.Rim(l) * (.8f + .7f * high));
+            Powder.Add(new Puff(at, .30f + 1.15f * (1 - Exp(-t * .8f)), new(.74f, .80f, .90f), .42f * fades, Dice(i, 66), 0, .2f + .07f * t, canvas.Time, .3f));
+        }
+        if (Powder.Count > 0) Powder.Draw(canvas.Scene);
     }
     /// <summary>One piece on its way: it tips first, then nothing holds it any more, and at the bottom it rocks once.</summary>
     private static Matrix4x4 Falls(int i, float age, float first)

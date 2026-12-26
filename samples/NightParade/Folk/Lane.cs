@@ -17,7 +17,7 @@ internal static class Lane
     private static readonly Vector2[] Way = [new(13.2f, -1.55f), new(15.5f, -.75f), new(24, -.55f), new(34, -.35f), new(41.2f, .55f)];
     private static readonly Vector2 One = new(27.9f, 1.62f), Other = new(26.9f, 1.18f);
 
-    // What they say to each other. Nobody else hears a word of it, and only the mouths, the hands and the eyes tell what it is about.
+    // What they say to each other. One hears it from some houses away, and it stops when one comes near.
     private static readonly (bool First, string Text)[] Talk =
     [
         (true, "“He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.”"), (false, "“Three weeks now. My father always said, never build at a pond.”"),
@@ -58,7 +58,7 @@ internal static class Lane
         if (n.Chats)
         {
             // At five metres they have seen you, and have never said anything. They only go on when you are well past.
-            float near = Staged && w.Tick < 200 && Show.Stage!.Contains("stop") ? 99 : Far(hunter, On(One)); if (near < 5.2f) { if (n.Hushed == 0) n.Since = 0; n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % Ends[^1];
+            float near = Staged && w.Tick < 200 && Show.Stage!.Contains("stop") ? 99 : Far(hunter, On(One)); if (near < 5.2f) { if (n.Hushed == 0) { n.Since = 0; n.Said = Ends[Line(n)] % Ends[^1]; } n.Hushed = 150; } else if (n.Hushed > 0 && near > 7) n.Hushed--; n.Since++; if (n.Hushed == 0) n.Said = (n.Said + 1) % Ends[^1];
         }
         if (n.Fetches) Fetch(w, n);
     }
@@ -124,6 +124,14 @@ internal static class Lane
         // The free hand: out to the side, on the knee while she bends, and in the back while she breathes.
         var free = Vector3.Lerp(new(-m * .30f, .90f + .015f * breath, .02f), new(-m * .11f, .60f, .20f), low); s.Arm(right, free, Vector3.Lerp(new(-m * .45f, -.85f, .15f), new(0, -.6f, .8f), low), Vector3.Lerp(new(m * .3f, -.4f, -.6f), new(0, -.8f, -.6f), low), .15f);
         if (rest > 0) s.Part(rest, b => { b.Arm(right, new(-m * .075f, .915f, -.120f), new(m * .55f, -.60f, -.10f), new(0, 0, 1), .15f, new(-m, -.2f, -.6f)); b.Arm(!right, new(m * .155f, .74f, .05f), new(m * .1f, -1, .15f), new(-m, 0, .1f), .2f); });
+    }
+
+    private static int Line(Now n) { int i = 0; while (Ends[i] <= n.Said) i++; return i; }
+    /// <summary>What is being said now, and by which mouth. Whoever breaks off begins later with the next sentence.</summary>
+    internal static (string Text, Vector3 Mouth)? Says(ProjectGame w)
+    {
+        var n = Of(w); if (!n.Chats || n.Hushed > 0 || Far(w.Hunter.Feet, On(One)) > 60) return null; int i = Line(n); float since = (n.Said - (i == 0 ? 0 : Ends[i - 1])) / 60f - .35f; var (one, text) = Talk[i];
+        return since >= 0 && since < Mien.Long(text) ? (text, On(one ? One : Other) + new Vector3(0, one ? 1.30f : 1.36f, 0)) : null;
     }
 
     private static void Chat(Canvas canvas, Now n)

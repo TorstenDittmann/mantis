@@ -41,6 +41,8 @@ internal static class Cold
         else if (white <= 0) n.Much -= 1 / (Fades * 60);
         // Falling snow and wet feet hurry it on. Whoever walks fast stays warm longer than somebody who lies in wait.
         else n.Much += white * (.8f + .5f * sky.Snow + 2 * w.Hunter.Wet) * (Far(w.Hunter.FeetBefore, at) > .05f ? .75f : 1) / (Freezes * 60);
+        // What the dog had buried keeps the left hand warm, and the left one warms the right one.
+        if (white > 0 && n.Much > n.Before && w.Fact("loot.glove") != "") n.Much = Mix(n.Before, n.Much, .72f);
         n.Much = Math.Clamp(n.Much, 0, 1); Shows(w, n);
         if (n.Much > .62f && n.Before <= .62f && w.LineTicks <= 0 && w.Fact("knows.cold") == "") { w.Facts["knows.cold"] = "1"; w.Tell("Your fingers no longer close by themselves. Find a fire, or a lit window.", 260); }
     }
@@ -51,11 +53,11 @@ internal static class Cold
     {
         n.FreeBefore = n.Free; var h = w.Hunter; bool idle = w.Rival == null && h.Act == Blade.Act.Ready && !h.Guarding && !h.Dodging && !h.Seated && !h.Bow.Out && h.Lifts <= 0 && !w.Reading;
         if (n.Blows >= 0 && ++n.Blows > Breathes) (n.Blows, n.Rests) = (-1, Pause);
-        if (n.Blows is 42 or 90) w.Cue("blow-hands", h.Eyes, .5f);
+        if (n.Blows is 42 or 90) { w.Cue("blow-hands", h.Eyes, .5f); n.Much = MathF.Max(0, n.Much - Blade.WarmBreath.Warms(w)); }
         if (n.Rests > 0) n.Rests--;
         if (!idle) { if (n.Blows >= 0) (n.Blows, n.Rests) = (-1, 600); n.Free = MathF.Max(0, n.Free - .12f); return; }
         n.Holds = n.Warm && n.Much > (n.Holds ? .05f : .25f);
-        if (n.Blows < 0 && n.Rests == 0 && !n.Holds && n.Much > .38f) n.Blows = 0;
+        if (n.Blows < 0 && n.Rests == 0 && !n.Holds && n.Much > (w.Fact("loot.glove") != "" ? .70f : .38f)) n.Blows = 0;
         bool up = n.Holds || n.Blows is >= 0 and < Breathes - 30; n.Free = Math.Clamp(n.Free + (up ? .036f : -.040f), 0, 1);
     }
 

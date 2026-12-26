@@ -36,6 +36,8 @@ internal static class Slot
     }
     /// <summary>Where nothing grows: in it, on its roof, and on the smooth snow around that.</summary>
     public static bool Tended(Vector3 p) { if (p.X is < -958 or > -900 || p.Z is < -580 or > -532) return false; var (l, k) = In(p.X, p.Z); return l is > From - 2.5f and < To + 3 && MathF.Abs(k - Mid(l)) < Rim(l) + (l < RoofTo + 3 ? 2.3f : .8f); }
+    /// <summary>Below everything in it, around it as far as a step of the far land goes, and nothing elsewhere.</summary>
+    public static float? Under(float x, float z) { if (x is < -985 or > -875 || z is < -605 or > -510) return null; var (l, k) = In(x, z); return l is > From - 11 and < To + 11 && MathF.Abs(k) < 14 ? Base - 3 : null; }
     public static bool Open(Vector3 p) { if (p.X is < -970 or > -890 || p.Z is < -590 or > -525) return false; var (l, k) = In(p.X, p.Z); return l is > From - 5 and < To + 7 && MathF.Abs(k - Mid(l)) < Rim(l) + 4.5f; }
 
     /// <summary>How far one is under or on the roof, from 0 at its edge to its middle, in metres. Nothing if one is beside it.</summary>
@@ -159,7 +161,7 @@ internal sealed class Thin
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         var h = w.Hunter; if (Far(h.Feet, Slot.Middle) > 45) yield break; var n = Of(w);
-        if (Whole(w) && n._play < 0 && n._pull == 0) yield return new("sled.rope", Loop, n._pulls == 0 ? "Pull on the rope" : "Pull harder", g => { var t = Of(g); t._pull = 26; if (++t._pulls == 1) g.Tell("It gives by a hand, and then something heavy holds it. A bell rings under the snow.", 300); g.Cue("rope", Loop, .9f); g.Cue("snow-gives", Up(-.9f, 1.8f), .3f); g.Cue("bell", Slot.At(2, 1, 0), .5f); }) { Reach = 2.6f };
+        if (Whole(w) && n._play < Looks && n._pull == 0) yield return new("sled.rope", Loop, n._pulls == 0 ? "Pull on the rope" : "Pull harder", g => { var t = Of(g); t._pull = 26; if (++t._pulls == 1) g.Tell("It gives by a hand, and then something heavy holds it. A bell rings under the snow.", 300); g.Cue("rope", Loop, .9f); g.Cue("snow-gives", Up(-.9f, 1.8f), .3f); g.Cue("bell", Slot.At(2, 1, 0), .5f); }) { Reach = 2.6f };
         if (n._falls > 150) yield return new("sled.dog", w.Dog.Feet + new Vector3(0, .35f, 0), "Hold him until he stands", g => Of(g).Lifted(g)) { Reach = 2.4f };
     }
 
@@ -168,11 +170,11 @@ internal sealed class Thin
     public static IEnumerable<Action> Parts() => ThinShape.Parts();
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var n = Of(w); float age = Whole(w) ? -1 : n._broke < 0 ? 999 : (w.Tick - n._broke + canvas.Blend) / 60f; ThinShape.Draw(canvas, age, n._first);
+        var n = Of(w); float age = Whole(w) ? -1 : n._broke < 0 ? 999 : (w.Tick - n._broke + canvas.Blend) / 60f; ThinShape.Draw(canvas, age, n._first); Mail.Draw(canvas, w);
     }
     public static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
     {
-        if (words.Contains("open")) { w.Facts["sled.roof"] = "rope"; w.Facts["astray.sled"] = "rope"; } if (words.Contains("called")) { w.Facts["sled.called"] = "1"; w.Facts["astray.sled"] = "called"; }
+        if (words.Contains("open")) { w.Facts["sled.roof"] = "rope"; w.Facts["astray.sled"] = "rope"; } if (words.Contains("box")) w.Facts["sled.box"] = "open"; if (words.Contains("called")) { w.Facts["sled.called"] = "1"; w.Facts["astray.sled"] = "called"; }
         (Vector3, double) See(Vector3 at, Vector3 to) => (at, Math.Atan2(-(to.X - at.X), -(to.Z - at.Z)));
         if (words.Contains("mouth")) return See(Ground.On(Slot.At(34, 0, Slot.Mid(31))), Slot.At(0, 0, 0)); if (words.Contains("below")) return See(Ground.On(Slot.At(10, 0, Slot.Mid(10))), Slot.At(0, 0, 0)); return Astray.Stage(w, Astray.Sled, words);
     }

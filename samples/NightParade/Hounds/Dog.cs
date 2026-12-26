@@ -75,7 +75,7 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
-        if (Whiteout.Called(game) || Tale.Parade.Called(game) || Thin.Called(game)) return;
+        if (Whiteout.Called(game) || Tale.Parade.Called(game) || Thin.Called(game) || Loot.Called(game)) return;
         game.Cue("whistle", game.Hunter.Eyes, .8f);
         // It hears you up there. From right below it dares to jump.
         if (Mood == Dogs.Taken) { if (Far(Feet, game.Hunter.Feet) < 4.5f && game.Ape.Mood != Great.Mood.Climb) game.Ape.Drops(); else game.Cue("whine", Feet, 1.2f); return; }
@@ -108,7 +108,7 @@ internal sealed class Dog(ProjectGame game)
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0; _stays = Far(hunter.Feet, hunter.FeetBefore) < .002f && !hunter.Seated && !hunter.Crouched ? _stays + 1 : 0; _leant = _stays == 0 ? 0 : Leans ? _leant + 1 : _leant; if (_dry > 0) _dry--;
-        if (Ticks % 30 == 0) _rain = Skies.Air.Over(game, Feet).Rain; Soaked = Math.Clamp(Soaked + (_rain > .04f ? .0011f * _rain : -.00012f), 0, 1);
+        if (Ticks % 30 == 0) _rain = Forgot.Holds(game) ? 0 : Skies.Air.Over(game, Feet).Rain; Soaked = Math.Clamp(Soaked + (_rain > .04f ? .0011f * _rain : -.00012f), 0, 1);
         if (Lent != null && Mood != Dogs.Away)
         {
             if (Lent() is { } friend) { goal = friend.Feet + Scale(Right(friend.Ahead), 1.1f) + Scale(friend.Ahead, .9f); want = Far(goal, Feet) is > .7f and var to ? MathF.Min(6.5f, 1.2f + to * 1.3f) : 0; Eye = want == 0 ? hunter.Feet : goal; if (Mood != Dogs.Heel) Go(Dogs.Heel); }

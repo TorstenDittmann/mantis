@@ -31,7 +31,7 @@ internal sealed class Offering : Hunt
     internal static float Blink(float t) => t is < 0 or > 60 ? 0 : Easing.Smooth(t / 10) * (1 - Easing.Smooth((t - 34) / 22));
     /// <summary>In every night somebody lays a new pear into the chest.</summary>
     internal static void Step(ProjectGame w) { var k = Kneel.GetValue(w, _ => new()); if (w.Hour < k.Hour - 1) w.Facts.Remove("orchard.pear"); k.Hour = w.Hour; }
-    internal static void Forget(ProjectGame w) { Kneel.Remove(w); }
+    internal static void Forget(ProjectGame w) { Kneel.Remove(w); Games.Remove(w); }
     private static bool Asked(ProjectGame w) => w.Fact("orchard.asked") != "";
     /// <summary>The chest stands in the hall as soon as the villages have heard who has been in the litter.</summary>
     private static bool Stands(ProjectGame w) => w.Fact("hunt.ape") != "";
