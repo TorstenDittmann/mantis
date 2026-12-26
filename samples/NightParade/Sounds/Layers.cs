@@ -117,11 +117,12 @@ internal static class Layers
         On("step", new Layer("foot_leaves", .8f) { Close = true, Pitch = .85f }, new Layer("cloth", .6f) { Close = true });
         On("brush", new Layer("cloth", .6f) { Close = true });
         // A load of snow lets go on a roof, and lands. Until there is a recording of it these are steps in snow, very low.
-        On("roof-slide", new Layer("foot_snow", .8f, 3, 60) { Pitch = .42f }, new Layer("foot_snow", .8f, 3, 60) { Pitch = .5f, After = .8f }, new Layer("foot_snow", 1, 3, 60) { Pitch = .46f, After = 1.5f }); On("roof-snow", new Layer("back_down", .8f, 4, 80) { Pitch = .7f }, new Layer("foot_snow", 1, 4, 70) { Pitch = .5f });
+        On("roof-slide", new Layer("roof_slides", .8f, 5, 70) { Vary = .05f }); On("roof-snow", new Layer("roof_lands", .95f, 6, 90) { Vary = .06f });
         On("hurt", new Layer("hurt", .9f) { Close = true, Priority = 4 }, new Layer("sub", .6f, 3, 30) { Dry = true, Close = true });
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
+        On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
         // Through the wind of a snowstorm: just loud enough that whoever listens learns which dog has no bell.
