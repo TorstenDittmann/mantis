@@ -16,6 +16,7 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     /// <summary>What the hands do while nobody comes near, and whether one kneels for it.</summary>
     public Func<ProjectGame, (Folk.Work Does, bool Sits)>? Busy { get; init; }
     public bool Here { get; private set; }
+    private int _met;
     public string Says(ProjectGame w) => Tale.After.Says(w, id) ?? Tale.Heard.Says(w, id) ?? says(w);
 
     public void Tick(ProjectGame w)
@@ -27,7 +28,12 @@ internal sealed class Soul(string id, string name, string place, float x, float 
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
         var way = Flat(to - Feet);
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }
-        else if (Far(Feet, w.Hunter.Feet) < 6) Ahead = Turn(Ahead, Unit(Flat(w.Hunter.Feet - Feet)), .05f);
+        else if (Far(Feet, w.Hunter.Feet) is var far && Chores.Of(id) == null) { if (far < 6) Ahead = Turn(Ahead, Unit(Flat(w.Hunter.Feet - Feet)), .05f); }
+        else
+        {
+            // They turn to whoever comes, wait for a word, and after some seconds turn half away again to what they were at.
+            if (far > Chores.Near * 1.5f || w.VoiceTicks > 0 && far < Chores.Near) _met = 0; if (far > Chores.Near) return; _met++; var to_ = Unit(Flat(w.Hunter.Feet - Feet)); if (_met > Chores.Waits * 60) { float s = id.Length % 2 == 0 ? .8134f : -.8134f; to_ = new(to_.X * .5817f + to_.Z * s, 0, to_.Z * .5817f - to_.X * s); } Ahead = Turn(Ahead, to_, .05f);
+        }
     }
 
     /// <summary>Everybody on the island who has a name.</summary>

@@ -85,7 +85,7 @@ internal static class Winter
         // Six rows, each bound at its head and lying over the one below.
         int rows = level == 0 ? 7 : level == 1 ? 5 : 3, seed = 0; for (int row = rows - 1; row >= 0; row--)
         {
-            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 64 + 11 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .027f, _ => .05f };
+            float from = row / (float)rows * .86f, length = 1.45f / rows + .06f; int many = level switch { 0 => 170 + 26 * row, 1 => 38 + 7 * row, _ => 24 }; float wide = level switch { 0 => .0090f, 1 => .043f, _ => .05f };
             for (int i = 0; i < many; i++, seed++)
             {
                 float a = Tau * (i + Dice(seed, 11)) / many; float end = Min(1.06f, from + length * (.72f + .42f * Dice(seed, 12))); if (Abs(IEEERemainder(a, Tau)) < Open(from) * (.8f + .5f * Dice(seed, 13))) continue; float drift = (Dice(seed, 14) - .5f) * .16f, lift = .010f + .012f * Dice(seed, 15) + .003f * (rows - row); int n = level == 0 ? 4 : 3;
@@ -127,7 +127,7 @@ internal static class Winter
         to.Sheet(level == 0 ? 96 : 40, level == 0 ? 40 : 14, (u, v) => On(Tau * u, v * .97f, -.004f), (u, v) => Deep * (.6f + .6f * v), true, (u, v) => !Face(Tau * u, v * .97f) && !Face(Tau * u + .14f, v * .97f) && !Face(Tau * u - .14f, v * .97f));
         int seed = 5000; int rows = level == 0 ? 4 : 2; for (int row = rows - 1; row >= 0; row--)
         {
-            float from = row == 0 ? .02f : row / (float)rows * .72f; int many = level switch { 0 => 210 + 70 * row, 1 => 70 + 30 * row, _ => 24 }; float wide = level switch { 0 => .0052f, 1 => .014f, _ => .04f };
+            float from = row == 0 ? .02f : row / (float)rows * .72f; int many = level switch { 0 => 210 + 70 * row, 1 => 44 + 18 * row, _ => 24 }; float wide = level switch { 0 => .0052f, 1 => .022f, _ => .04f };
             for (int i = 0; i < many; i++, seed++)
             {
                 float a = Tau * (i + Dice(seed, 21)) / many, end = Min(1.03f, from + (row == 0 ? .46f : 1.5f / rows) * (.8f + .4f * Dice(seed, 22))); int n = level == 0 ? 7 : 4; if (Face(a, from + .02f)) continue;
