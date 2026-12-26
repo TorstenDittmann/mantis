@@ -602,6 +602,24 @@ if (args is ["slide"])
     Is("out of a run it slides .3 to .7 m further", wet.Went - dry.Went is > .3f and < .7f); Is("and the steel reaches further", wet.Reach - dry.Reach > .15f); Is("the sword does not answer later", wet.Ticks == dry.Ticks); Is("who stands first cuts as on dry ground", MathF.Abs(stood.Went - dryStands.Went) < .02f && MathF.Abs(stood.Reach - dryStands.Reach) < .02f);
     Is("a sidestep goes 15 to 40 % further", wet.Stepped / dry.Stepped is > 1.15f and < 1.4f); Is("no tick is faster than a run", wet.Longest < Hunter.Run / 60 * 1.7f); Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["skids"])
+{
+    // A beast that leaps and misses on wet ground slides on past you and turns round later. One that hits does not slide, and on dry ground nothing changes.
+    Environment.SetEnvironmentVariable("NIGHT_STAGE", "drill:rest,ape@16"); int bad = 0; void Is(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "yes" : "NO ")} {what}"); }
+    (float Slid, int Ticks, float Longest) Leaps(bool rain, bool stays, Blow blow)
+    {
+        Drill.Rains = rain; var w = new ProjectGame(); w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 20; i++) w.StepCommand(default); var ape = w.Foes.OfType<Ape>().First(); var h = w.Hunter; var side = Exact.Right(h.Ahead); float slid = 0, longest = 0; int ticks = 0;
+        ape.Begin(blow); int wind = ape.Wind(blow); for (int i = 0; i < 260; i++)
+        {
+            var was = ape.Feet; w.StepCommand(default); if (!stays && ape.Ticks == wind + 3 && ape.Mood == Mood.Attack && ape.Blow == blow) { h.Feet += side * 4; h.FeetBefore = h.Feet; }
+            if (ape.Mood != Mood.Attack || ape.Blow != blow) { if (ticks > 0) break; continue; } if (ape.Ticks <= wind + blow.Strike) continue; ticks++; float went = Exact.Far(was, ape.Feet); slid += went; longest = MathF.Max(longest, went);
+        }
+        return (slid, ticks, longest);
+    }
+    var dry = Leaps(false, false, Blow.Leap); var wet = Leaps(true, false, Blow.Leap); var hit = Leaps(true, true, Blow.Leap); Console.WriteLine($"dry {dry}\nwet {wet}\nwet, hits {hit}");
+    Is("dry it stands where it lands", dry.Slid < .3f); Is("wet it slides 1 to 3 m on", wet.Slid is > 1 and < 3); Is("and needs 10 to 30 ticks more", wet.Ticks - dry.Ticks is >= 10 and <= 30); Is("one that hits does not slide", hit.Slid < .3f); Is("no tick is further than 20 cm", wet.Longest < .2f);
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["drift"])
 {
     // Fresh snow is slow, trodden snow is quick, new snow fills it again, and the sword never notices.
