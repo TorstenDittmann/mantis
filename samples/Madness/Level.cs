@@ -66,6 +66,7 @@ internal sealed class Level(Place[] places)
     public float Bare(float x, float z)
     {
         if (Swept is not { } swept) return 0; if (Ground is not { CellSize: var cell }) return swept(x, z); float u = MathF.Floor(x / cell), v = MathF.Floor(z / cell), a = x / cell - u, b = z / cell - v; float At(float i, float j) => swept((u + i) * cell, (v + j) * cell);
+        if (a == 0 && b == 0) return At(0, 0);
         return (At(0, 0) * (1 - a) + At(1, 0) * a) * (1 - b) + (At(0, 1) * (1 - a) + At(1, 1) * a) * b;
     }
     /// <summary>The vertex color of the land at a point.</summary>
@@ -173,10 +174,14 @@ internal sealed class Level(Place[] places)
         Stuff.Metal => new(.34f, .36f, .38f), Stuff.Cloth => new(.46f, .42f, .33f), Stuff.Water => new(.03f, .07f, .10f), Stuff.Slime => new(.02f, .03f, .02f), Stuff.Polished => new(.19f, .21f, .22f), _ => new(.27f, .29f, .30f),
     };
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
+    // Land that no chapter paints in its own way.
+    private Blanket Plain() => new(this, Ground!, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))), Snow.Ground);
+    /// <summary>Lay the snow on the land before anybody looks at it.</summary>
+    public IEnumerable<float> Snowfall() => Ground != null && !GroundDrawn ? (Blanket ??= Plain()).Load() : [];
     public void Draw(Scene scene, World world, in Sight sight)
     {
         if (_greys.Count > 0) scene.Batches.Add(new(Block, [.. CollectionsMarshal.AsSpan(_greys).ToArray().Select(g => new Instance(Matrix4x4.CreateScale(g.Half * 2) * Matrix4x4.CreateFromQuaternion(g.Turn) * Matrix4x4.CreateTranslation(g.At), new(g.Colour, 1)))]) { Id = "grey" });
-        if (Ground is { } land && !GroundDrawn) (Blanket ??= new(this, land, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))), Snow.Ground)).Draw(scene, world, sight.Eye);
+        if (Ground != null && !GroundDrawn) (Blanket ??= Plain()).Draw(scene, world, sight.Eye);
     }
 }
 

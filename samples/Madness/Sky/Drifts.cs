@@ -38,12 +38,14 @@ internal sealed class Drifts
             _near.Sort((a, b) => Far(a).CompareTo(Far(b))); foreach (var key in _tiles.Keys.Where(k => Far(k) > (reach + 2 + _wide) * (reach + 2 + _wide) * 2).ToArray()) _tiles.Remove(key);
             int Far((int X, int Z) t) => (t.X - here.Item1) * (t.X - here.Item1) + (t.Z - here.Item2) * (t.Z - here.Item2);
         }
-        // New tiles a few at a time, the closest first, and one old tile a frame to see what was built or broken since.
-        int budget = now ? int.MaxValue : _seen < 20 ? 24 : 2;
+        // One new tile at a time, the closest first, and one old tile a frame to see what was built or broken since.
+        int budget = now ? int.MaxValue : _seen < 20 ? 24 : 1;
         foreach (var key in _near) { if (budget <= 0) break; if (_tiles.ContainsKey(key)) continue; var tile = _tiles[key] = new(); Feel(land, world.Level, key, tile); budget--; }
         if (!now && _near.Count > 0 && _tiles.TryGetValue(_near[_turn++ % _near.Count], out var old) && Feel(land, world.Level, _near[(_turn - 1) % _near.Count], old))
             for (int j = -_wide; j <= _wide; j++) for (int i = -_wide; i <= _wide; i++) if (_tiles.TryGetValue((_near[(_turn - 1) % _near.Count].Item1 + i, _near[(_turn - 1) % _near.Count].Item2 + j), out var next)) next.Stale = true;
-        bool net = world.Level.Blanket != null && Cover.Lies(world, eye); int works = now ? int.MaxValue : _seen < 20 ? 24 : 2;
+        bool net = world.Level.Blanket != null && Cover.Lies(world, eye);
+        // Feeling for a tile and piling its snow up both take their time, so no picture has to wait for two of them.
+        int works = now ? int.MaxValue : _seen < 20 ? 24 : budget;
         foreach (var key in _near)
         {
             if (Math.Abs(key.Item1 - here.Item1) > reach || Math.Abs(key.Item2 - here.Item2) > reach || !_tiles.TryGetValue(key, out var tile)) continue;

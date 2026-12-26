@@ -22,8 +22,28 @@ internal sealed class Blanket
     public Blanket(Level level, Terrain land, Func<Vector3, Vector3, Vector4> colour, ShaderMaterial shading)
     {
         (_level, _land, _colour) = (level, land, colour); _lies = land.CellSize <= 4; _roofs = [.. level.Zones.Where(z => z.Shelter > .1f && Beneath(z.Shelter) < 1).Select(z => (new Vector2(z.Low.X, z.Low.Z), new Vector2(z.High.X, z.High.Z), Beneath(z.Shelter)))];
-        _snow = land; if (_lies) { _snow = new((x, z) => land.Height(x, z) + Rise(x, z), land.CellSize, land.Capacity, maxSlope: land.MaxSlope); foreach (var tile in land.Tiles) _snow.Load(tile); }
+        _snow = land; if (_lies) _snow = new((x, z) => _next is { } next ? next[(int)MathF.Round(z / land.CellSize) - _corner.Z * TerrainTile.Size + 1, (int)MathF.Round(x / land.CellSize) - _corner.X * TerrainTile.Size + 1] : land.Height(x, z), land.CellSize, land.Capacity, maxSlope: land.MaxSlope);
         _drawn = new(_snow, colour) { Shading = shading };
+    }
+
+    // The tile that is just being laid.
+    private float[,]? _next; private TerrainTile _corner; private bool _laid;
+    /// <summary>Lay the snow on every tile of the land. Whoever draws it earlier waits for the rest.</summary>
+    public IEnumerable<float> Load()
+    {
+        if (_laid || !_lies) yield break; TerrainTile[] tiles = [.. _land.Tiles]; var snow = new float[tiles.Length][,]; foreach (float done in Work.Steps(tiles, Heights, snow)) yield return done * .9f; if (_laid) yield break;
+        for (int i = 0; i < tiles.Length; i++) { (_next, _corner) = (snow[i], tiles[i]); _snow.Load(tiles[i]); } _next = null; _laid = true; yield return 1;
+    }
+
+    private float[,] Heights(TerrainTile tile)
+    {
+        const int n = TerrainTile.Stride; var land = _land.Samples(tile); var all = new float[n, n]; float cell = _land.CellSize;
+        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++)
+        {
+            int left = Math.Max(0, i - 1), right = Math.Min(n - 1, i + 1), back = Math.Max(0, j - 1), front = Math.Min(n - 1, j + 1); float dx = (land[j * n + right] - land[j * n + left]) / ((right - left) * cell), dz = (land[front * n + i] - land[back * n + i]) / ((front - back) * cell);
+            all[j, i] = land[j * n + i] + Rise((tile.X * TerrainTile.Size + i - 1) * cell, (tile.Z * TerrainTile.Size + j - 1) * cell, 1 / MathF.Sqrt(1 + dx * dx + dz * dz));
+        }
+        return all;
     }
 
     /// <summary>How much of the snow finds its way under a roof.</summary>
@@ -34,11 +54,10 @@ internal sealed class Blanket
     public static float Left(float swept) => Math.Clamp(1.15f - swept * 1.6f, 0, 1);
 
     // How far the snow stands over a point of the land's own grid. None lies in a room or next to it, because the grid is too coarse for walls.
-    private float Rise(float x, float z)
+    // up: how far the land looks up there. Where it is too steep the rock looks through.
+    private float Rise(float x, float z, float up)
     {
         float deep = Thick(_level.Lies(new(x, 0, z))); if (deep == 0) return 0; float cell = _land.CellSize; foreach (var (low, high, under) in _roofs) if (under < deep && x > low.X - cell && x < high.X + cell && z > low.Y - cell && z < high.Y + cell) deep = MathF.Min(deep, under);
-        // Where it is too steep the rock looks through.
-        float dx = _land.Height(x + cell, z) - _land.Height(x - cell, z), dz = _land.Height(x, z + cell) - _land.Height(x, z - cell), up = 2 * cell / MathF.Sqrt(dx * dx + dz * dz + 4 * cell * cell);
         return Deep * deep * Left(_level.Bare(x, z)) * Range.Smooth(.72f, .80f, up);
     }
 
@@ -52,6 +71,7 @@ internal sealed class Blanket
 
     public void Draw(Scene scene, World world, Vector3 eye)
     {
+        if (!_laid) foreach (float _ in Load()) { }
         bool net = _lies && Cover.Lies(world, eye); float size = _snow.TileSize, wide = _snow.CellSize * 3 + Up;
         if (net)
         {
