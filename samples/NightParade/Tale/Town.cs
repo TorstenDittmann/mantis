@@ -35,6 +35,8 @@ internal static class Town
         (.66f, 1.28f, "“Who walks behind me on the mill road at night? I do not want to know. I want it to walk in front.”")
     ];
 
+    /// <summary>The paper of the empty house hangs once the mill is over.</summary>
+    internal static bool Lets(ProjectGame w) => w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("parade.end") == "";
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {
         if (w.Running is Wake || Far(w.Hunter.Feet, Wake.On(5, 0)) > 50) yield break;
@@ -47,6 +49,7 @@ internal static class Town
         }
         // It hangs there as soon as the contract with the id "otama" can be played.
         if (w.Fact("otama") == "" && Hunt.Of("otama") != null) yield return new("board.face", Board(-.10f, 1.80f), "Take it: “A face at the windows. Thirty mon for a name.”", g => { g.Facts["otama"] = "asked"; g.Cue("paper", Board(), .9f); }) { Reach = 2.2f };
+        if (w.Fact("let") == "" && Lets(w)) yield return new("board.let", Board(.30f, 1.10f), "Take it: “House to let. Dry, quiet, well situated. Somebody looks out of it. Twenty mon.”", g => { g.Facts["let"] = "asked"; g.Cue("paper", Board(), .9f); g.Tell("The seal is the headman's. Somebody has written the way under it: behind the gardens, the last house.", 300); }) { Reach = 2.2f };
         if (w.Fact("ground") == "" && w.Hour is > 5.5f and < 20) yield return new("smith.grind", Ground.On(Smith, .7f), Mon(w) >= 30 ? "Have the blade ground, thirty mon" : "The stone is wet. It costs thirty mon", g =>
         {
             if (Mon(g) < 30) { g.Speak("“Steel can wait,” says the smith. “It is better at it than we are.”", 220); return; }
@@ -180,7 +183,7 @@ internal static class TownPicture
     public static void Draw(ProjectGame w, Canvas canvas)
     {
         if (w.Chapter != Chapter.Free || !canvas.Sees(Town.Board(), 2, 90)) return;
-        if (Bride.Waits(w) && w.Fact("ape.terms") == "") Paper(-.16f, 1.62f, .04f); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f);
+        if (Bride.Waits(w) && w.Fact("ape.terms") == "") Paper(-.16f, 1.62f, .04f); if (w.Fact("mill.terms") == "" && w.Fact("hunt.mill") is "" or "asked") Paper(.02f, 1.36f, .03f); if (w.Fact("otama") == "" && Hunt.Of("otama") != null) Paper(.22f, 1.40f, -.05f); if (w.Fact("let") == "" && Town.Lets(w)) Paper(.42f, 1.12f, -.02f);
         void Paper(float x, float up, float lean)
         {
             _paper ??= Matter.Dress(Solid.RoundedBox(new(.150f, .34f, .0016f), .0005f, 1).Mesh, Matter.Of("washi", new Wear(.15f, .3f) { Tint = new(.95f, .88f, .70f, .9f) })); _nail ??= Matter.Dress(Solid.Sphere(.006f, 10, 8).Mesh, Matter.Of("castiron", new Wear(.6f, .5f)));
