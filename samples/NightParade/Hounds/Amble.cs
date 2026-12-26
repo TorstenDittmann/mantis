@@ -51,7 +51,7 @@ internal sealed class Amble(ProjectGame game)
             if (Grave.Taken(game)) return null;
             foreach (var (name, x, z, room) in Island.Finds.Spots)
             {
-                var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent || shown.Contains(name)) continue;
+                var at = new Vector3(x, 0, z); float far = Far(h.Feet, at); if (far > Scent + (Homes.Own.Rested(game) ? 20 : 0) || shown.Contains(name)) continue;
                 // What it can't reach from here it keeps to itself, until you come from another side.
                 if (far >= room + 4) { if (Far(feet, _vain) < 5) continue; if (Reaches(feet, at, room, [])) _by = []; else if (Ways.TryGetValue(name, out var by) && Reaches(feet, at, room, by)) _by = by; else { _vain = feet; continue; } }
                 _asked = game.Tick; game.Facts["dog.finds"] = shown == "" ? name : shown + "," + name; if (far < room + 4) return null;

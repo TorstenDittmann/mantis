@@ -32,9 +32,9 @@ internal sealed class Cottage
 
     private Matrix4x4 Turned => At.Place * Matrix4x4.CreateTranslation(-At.Place.Translation);
     /// <summary>The snow on its two roofs. It is turned while it is made, since its shader reads the slope in the directions of the world.</summary>
-    private void Lie(Snow snow, Matrix4x4 at)
+    private void Lie(Snow snow, Matrix4x4 at, Func<float, float, float>? left = null)
     {
-        var h = House; snow.At = at; uint seed = 900 + (uint)h.Seed * 7; const float over = .10f; float eave = h.Z + 1.02f, side = h.X + .62f; float Ridge(float z) => Roof(Sqrt(z * z + .10f)); snow.Load(-side - over, side + over, -eave - over, eave + over, (_, z) => Ridge(z), .46f, seed, _warm);
+        var h = House; snow.At = at; uint seed = 900 + (uint)h.Seed * 7; const float over = .10f; float eave = h.Z + 1.02f, side = h.X + .62f; float Ridge(float z) => Roof(Sqrt(z * z + .10f)); snow.Load(-side - over, side + over, -eave - over, eave + over, (_, z) => Ridge(z), .46f, seed, left == null ? _warm : _warm is { } warm ? (x, z) => Min(warm(x, z), left(x, z)) : left);
         // On the small roof over the doors lies what has slid down from the large one.
         snow.Load(-h.X - .40f, h.X + .40f, h.Z + .06f, h.Z + 1.20f, (_, z) => Townhouse.First + .33f - .23f * (z - h.Z), .30f, seed + 4);
     }
@@ -65,9 +65,22 @@ internal sealed class Cottage
         {
             if (asks != Houses[0]) return; Ready();
             if (!canvas.Sees(_middle, _reach * 1.5f, 700)) return; var at = Matrix4x4.CreateTranslation(_middle); _walls!.Draw(canvas, at, RenderPass.Color); _shades!.Draw(canvas, at, RenderPass.Shadow);
+            // Where a load has slid down each roof shows its own snow.
+            foreach (var h in Houses) if (h.Torn) { foreach (var each in Houses) each.White(canvas, false); return; }
             canvas.Scene.Batches.Add(new(_load!, [new(at, Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + id, Passes = RenderPass.Color, Layers = Shades.Fine });
         }
     }
+    // The snow from which loads have slid, see Skies/Thaw.cs, and the next one that is being made.
+    private (long Key, Mesh? Snow) _torn; private (long Key, System.Threading.Tasks.Task<Mesh> Made)? _tears;
+    private bool Torn => _torn.Snow != null;
+    /// <summary>Makes the snow with gaps in it beside the game, before anybody sees it. <paramref name="left"/> is what remains at a place, from 0 to 1, along the house and away from its ridge.</summary>
+    internal void Tears(long key, Func<float, float, float> left) { if (_torn.Key == key && Torn || _tears is { } on && on.Key == key) return; _tears = (key, Backstage.Run(() => { var snow = new Snow(); Lie(snow, Turned, left); return snow.Done(.6f); })); }
+    /// <summary>Shows the snow with these gaps as soon as it is there. Without <paramref name="left"/> it is whole again.</summary>
+    internal void Tear(long key, Func<float, float, float>? left)
+    {
+        if (left == null) { _torn = default; return; } Tears(key, left); if (_tears is not { } on || on.Key != key || Torn && _torn.Key == key) return; if (Show.Still) on.Made.Wait(); if (on.Made.IsCompleted) _torn = (key, on.Made.GetAwaiter().GetResult());
+    }
+    private void White(Canvas canvas, bool close) => canvas.Scene.Batches.Add(new(_torn.Snow ?? _snow.Value, [new(Matrix4x4.CreateTranslation(At.Place.Translation), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + House.Seed, Passes = close ? RenderPass.Both : RenderPass.Color, ShadowCascades = close ? 0b0011 : 0, Layers = Shades.Fine });
     private bool Close(Vector3 eye) => Vector3.Distance(eye, Middle) < _round + 10;
 
     /// <summary>How high the roof is, some way from the ridge.</summary>
@@ -85,6 +98,6 @@ internal sealed class Cottage
     {
         var row = Row.Drawn(this, canvas.Eye); row?.Draw(canvas, this); if (!canvas.Sees(Middle, _round * 1.5f, 700)) return; var at = At.Place; bool close = Close(canvas.Eye);
         (lit ? close ? _night : _nightFar : close ? _day : _dayFar).Draw(canvas, at, RenderPass.Color, light: lit ? glow : 1); if (row != null) return;
-        (close ? _near : _far).Draw(canvas, at, RenderPass.Color); _shade.Draw(canvas, at, RenderPass.Shadow); canvas.Scene.Batches.Add(new(_snow.Value, [new(Matrix4x4.CreateTranslation(at.Translation), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-snow-" + House.Seed, Passes = close ? RenderPass.Both : RenderPass.Color, ShadowCascades = close ? 0b0011 : 0, Layers = Shades.Fine });
+        (close ? _near : _far).Draw(canvas, at, RenderPass.Color); _shade.Draw(canvas, at, RenderPass.Shadow); White(canvas, close);
     }
 }

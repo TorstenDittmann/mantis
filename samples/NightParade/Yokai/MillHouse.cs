@@ -149,11 +149,38 @@ internal static class MillHouse
     private static string Scene_(ProjectGame w)
     {
         if (!Over(w)) return ""; string end = Mill(w) == "settled" && w.Fact("mill.suzu") is { Length: > 0 } how ? how : Mill(w); bool same = Same(w); float hour = w.Hour; if (!same && Tale.Quiet.Here(w)) return "";
-        if (end == "free") return hour is > 19.8f or < 4.8f || same && hour is > 17 or < 5 ? "treads" : "";
+        if (UnderDam.Comes(w)) return end is "killed" or "bound" ? "finds" : "fetches"; if (end == "free") return hour is > 19.8f or < 4.8f || same && hour is > 17 or < 5 ? "treads" : "";
         if (same) return end == "given" ? "gone" : "home";
         return hour is > 18.1f and < 19.95f ? end switch { "killed" => "bows", "bound" => "lays", "given" => "goes", _ => "thanks" } : end == "given" && hour is >= 19.95f or < 5.2f ? "gone" : "";
     }
-    private static IEnumerable<Func<bool>> Tell(ProjectGame w, Now n, string scene) => scene switch { "treads" => Treads(w, n), "home" => Home(w, n), "gone" => Gone(n), "bows" => Bow(w, n), "lays" => Lays(w, n), "goes" => Goes(w, n), "thanks" => Thanks(w, n), _ => [] };
+    private static IEnumerable<Func<bool>> Tell(ProjectGame w, Now n, string scene) => scene switch { "treads" => Treads(w, n), "home" => Home(w, n), "gone" => Gone(n), "bows" => Bow(w, n), "lays" => Lays(w, n), "goes" => Goes(w, n), "thanks" => Thanks(w, n), "fetches" => Fetches(w, n), "finds" => Finds(w, n), _ => [] };
+
+    /// <summary>What stands at his door in the evening is what it may have. This time it is a pair of sandals, and he sees who comes for them.</summary>
+    private static IEnumerable<Func<bool>> Fetches(ProjectGame w, Now n)
+    {
+        bool hers = w.Fact("mill.suzu") == "given"; n.Shuts = true; var it = n.It = new(new(), MillPond.Middle, Clear - MillPond.Middle); w.Cue("splash", MillPond.Middle, .6f); if (hers) { n.Girl = Somebody(w, "suzu", MillPond.Middle); n.Girl.Feet = n.Girl.Before = MillPond.Middle + new Vector3(.7f, 0, .2f); n.Sunk = 1.2f; }
+        foreach (var p in new[] { Clear, Corner, On(Middle - .3f, 7.2f), On(Middle - .2f, 5.6f) })
+        {
+            it.Goal = p; int t = 0; yield return () => { if (n.Girl is { } g) { n.Sunk = Math.Max(0, n.Sunk - .55f / 60); g.Look = it.Feet; g.Hurry = 1.05f; g.Goal = Far(g.Feet, it.Feet) > 1.5f ? it.Feet : null; } return it.Goal == null || Far(it.Feet, p) < .4f || ++t > 60 * 24; };
+        }
+        it.Goal = null; it.Toward = On(Middle, 3.7f); if (n.Girl is { } waits) (waits.Goal, waits.Look) = (null, it.Feet); yield return Wait(50); it.Do("nod"); yield return Wait(120);
+        // It sits down on the step and looks whether anything has come loose.
+        it.Goal = On(Middle - .1f, 4.75f); yield return () => it.Goal == null || Far(it.Feet, On(Middle - .1f, 4.75f)) < .4f; it.Goal = null; it.Do("sews"); UnderDam.Of(w).Lifted = true; w.Cue("cloth", it.Feet, .4f); yield return Wait(150);
+        var miller = n.Miller = Somebody(w, "miller", Inside); miller.Look = it.Feet; n.Shuts = false; w.Cue("door", Board, .7f); yield return () => n.Shut <= 0; it.Watch = miller.Feet + new Vector3(0, 1.4f, 0); yield return Go(miller, .7f, On(Middle + .3f, 2.8f), On(Middle + .45f, 3.75f)); miller.Look = it.Feet; yield return Wait(100);
+        w.Speak("“Those are my son's,” says the miller.", 230); yield return Wait(260); it.Watch = miller.Feet + new Vector3(0, 1.4f, 0); w.Speak("“He grows,” it says. “I ask his sister for her foot, every summer.”", 330); yield return Wait(380);
+        yield return Bows(miller, 1.0f, 230, 80); it.Do("nod"); yield return Wait(130); UnderDam.Ends(w, "fetched");
+        if (n.Girl is { } girl) { yield return Go(girl, .8f, On(Middle - .75f, 5.1f), On(Middle - .5f, 2.8f), Inside); n.Girl = null; miller.Look = In_; yield return Wait(60); }
+        miller.Look = MillPond.Middle; foreach (var p in new[] { On(Middle - .3f, 7.2f), Corner, Clear, MillPond.Middle }) { it.Goal = p; it.Watch = null; int t = 0; yield return () => it.Goal == null || Far(it.Feet, p) < .5f || ++t > 60 * 24; } w.Cue("splash", MillPond.Middle, .5f); n.It = null; UnderDam.Of(w).Lifted = false; yield return Wait(240); yield return Go(miller, .7f, On(Middle, 2.8f), Inside); n.Miller = null;
+    }
+    private static Vector3 In_ => On(Middle, 1.5f);
+    /// <summary>Nobody is left who could come for them.</summary>
+    private static IEnumerable<Func<bool>> Finds(ProjectGame w, Now n)
+    {
+        n.Shuts = true; yield return Wait(120); var miller = n.Miller = Somebody(w, "miller", Inside); n.Shuts = false; w.Cue("door", Board, .7f); yield return () => n.Shut <= 0; var step = On(Middle, 4.25f); yield return Go(miller, .7f, On(Middle, 2.8f), On(Middle, 3.6f)); miller.Look = step; yield return Wait(140);
+        int t = 0; yield return () => { t++; miller.Bow = 1.0f * Easing.Smooth(Math.Clamp(t / 60f, 0, 1)); return t > 80; }; UnderDam.Of(w).Lifted = true; miller.Holds = true; w.Cue("cloth", step, .4f); t = 0; yield return () => { t++; miller.Bow = 1.0f * (1 - Easing.Smooth(Math.Clamp(t / 90f, 0, 1))); return t > 90; };
+        miller.Look = default; yield return Wait(130); w.Speak("“The soles are new,” says the miller.", 220); yield return Wait(300); miller.Look = MillPond.Middle; yield return Wait(200); w.Speak("“They are new every year,” he says, to nobody.", 240); yield return Wait(420);
+        yield return Go(miller, .6f, On(Middle, 2.8f), Inside); UnderDam.Ends(w, "kept"); UnderDam.Of(w).Lifted = false; n.Miller = null;
+    }
 
     /// <summary>After the fight he opens the shutter, sees that it is quiet, and lets her in.</summary>
     private static IEnumerable<Func<bool>> Home(ProjectGame w, Now n)
@@ -214,7 +241,7 @@ internal static class MillHouse
     /// <summary>Where a line comes from that is said here.</summary>
     internal static Vector3? Mouth(ProjectGame w, string text) => Far(w.Hunter.Feet, MillPond.Middle) > 60 ? null : text switch
     {
-        "“Is it over?”" or "“Is it quiet?”" => Board, "“Good evening. You stand at your door.”" => w.Foes.OfType<Kappa>().FirstOrDefault()?.Head, "“Thirty-eight,” it says, and bites." => Of(w).It?.Motion.Now.Skull, "“Thank you,” says the miller, to the wheel." => Of(w).Miller?.Feet + new Vector3(0, 1.45f, 0), _ => null
+        "“Is it over?”" or "“Is it quiet?”" => Board, "“Those are my son's,” says the miller." or "“The soles are new,” says the miller." or "“They are new every year,” he says, to nobody." => Of(w).Miller?.Feet + new Vector3(0, 1.45f, 0), "“He grows,” it says. “I ask his sister for her foot, every summer.”" => Of(w).It?.Motion.Now.Skull, "“Good evening. You stand at your door.”" => w.Foes.OfType<Kappa>().FirstOrDefault()?.Head, "“Thirty-eight,” it says, and bites." => Of(w).It?.Motion.Now.Skull, "“Thank you,” says the miller, to the wheel." => Of(w).Miller?.Feet + new Vector3(0, 1.45f, 0), _ => null
     };
     /// <summary>For pictures: millhouse:day, and afterwards millhouse:killed, bound, settled, free or given, each at an hour of its own. The evening itself is hunt:mill:evening@15 and hunt:mill:dusk@20.1, with @mill.stage=knocks he comes out at once.</summary>
     internal static (Vector3 At, double Yaw) Stage(ProjectGame w, string[] words)
@@ -231,10 +258,10 @@ internal static class MillHouse
         var n = Of(w); n.Since++; if (Mill(w) == "evening") Sun(w, n);
         if (!Plays(w))
         {
-            string scene = Scene_(w); if (scene != n.Scene) { n.Scene = scene; if (scene == "" || scene != "treads" && scene != "home" && scene != "gone") { n.Miller = n.Girl = null; n.It = null; } (n.Climbs, n.Treads) = (false, 0); if (scene != "gone" && scene != "") n.Under = false; if (scene != "goes" && scene != "gone") (n.Sandals, n.Sunk) = (false, 0); n.Bites = 0; n.Story = Tell(w, n, scene).GetEnumerator(); n.Doing = scene; if (!n.Story.MoveNext()) n.Story = null; }
+            string scene = Scene_(w); if (scene != n.Scene) { n.Scene = scene; if (scene == "" || scene != "treads" && scene != "home" && scene != "gone") { if (scene != "fetches" && scene != "finds") UnderDam.Of(w).Lifted = false; n.Miller = n.Girl = null; n.It = null; } (n.Climbs, n.Treads) = (false, 0); if (scene != "gone" && scene != "") n.Under = false; if (scene != "goes" && scene != "gone") (n.Sandals, n.Sunk) = (false, 0); n.Bites = 0; n.Story = Tell(w, n, scene).GetEnumerator(); n.Doing = scene; if (!n.Story.MoveNext()) n.Story = null; }
             for (int i = 0; i < 4 && n.Story != null && n.Story.Current(); i++) if (!n.Story.MoveNext()) n.Story = null;
             // By night the house is closed, by day it is open, and what belongs before the door stands there again.
-            if (scene is "" or "bows" or "lays" or "goes" or "thanks") { n.Shuts = w.Hour is > 20.3f or < 5.2f; n.Dark = false; n.In = 0; n.Holds = -1; if (scene == "") (n.Miller, n.Girl, n.It) = (null, null, null); }
+            if (scene is "" or "bows" or "lays" or "goes" or "thanks") { n.Shuts = (w.Hour is > 20.3f or < 5.2f) && !UnderDam.Open(w); n.Dark = false; n.In = 0; n.Holds = -1; if (scene == "") (n.Miller, n.Girl, n.It) = (null, null, null); }
         }
         n.ShutBefore = n.Shut; n.Shut = Math.Clamp(n.Shut + (n.Shuts ? 1 : -1) / 95f, 0, 1);
         if (!n.Climbs) n.Miller?.Tick(); else if (n.Miller != null && n.Treads > 0) n.Miller.Before = n.Miller.Feet; n.Girl?.Tick(); if (n.Girl is { } girl && n.Sunk > 0) girl.Feet.Y = Ground.Height(girl.Feet.X, girl.Feet.Z) - n.Sunk; n.It?.Tick(w);
