@@ -16,7 +16,7 @@ internal enum Order { Gone, Sits, Rises, Walks, Strikes, Shoves, Reels, Snuffs, 
 /// </summary>
 internal sealed class Lord : Foe
 {
-    public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
+    private const int Edged = 1 << 7; public const int Head_ = 0, Chest = 1, Belly = 2, ArmL = 3, ArmR = 4, LegL = 5, LegR = 6; private const float Size = LordBones.Size, Broad = .55f, Room = 1.35f; public const int Warns = 96, Out = 46;
     private readonly ProjectGame _w; private readonly SeededRandom _dice; public readonly List<IceStroke> Strokes = [];
     public Order Mood { get; private set; } = Order.Gone; public int Ticks { get; private set; } public int Age { get; private set; }
     /// <summary>The pieces of the winter that he still wears: 1 shoulders, 2 breast, 4 helmet. And how many ticks until the castle breathes.</summary>
@@ -199,7 +199,10 @@ internal sealed class Lord : Foe
 
     public override void Draw(Canvas canvas)
     {
-        if (Mood == Order.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
+        if (Mood == Order.Gone) return; var ahead = Vector3.Normalize(Vector3.Lerp(_faced, Ahead, canvas.Blend)); int first = canvas.Scene.Batches.Count; LordLook.Draw(canvas, _motion, canvas.Between(_from, Feet), Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-ahead.X, -ahead.Z)), Ice, float.Lerp(_eyesWas, _eyes, canvas.Blend), _thaw);
+        // A cold edge along the helmet and the shoulders, from behind him wherever one stands. It is for him alone, or the wall behind him would be as bright.
+        var all = canvas.Scene.Batches; for (int i = first; i < all.Count; i++) all[i] = all[i] with { Layers = all[i].Layers | Edged }; var neck = canvas.Between(_from, Feet) + new Vector3(0, 1.62f * Size, 0); var away = Vector3.Normalize((neck - canvas.Eye) with { Y = 0 } + new Vector3(0, 0, .001f)); var beside = new Vector3(-away.Z, 0, away.X);
+        foreach (int side in (int[])[-1, 1]) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(neck + (away * .85f + beside * (side * 1.0f) + new Vector3(0, .55f, 0)) * Size, (side < 0 ? new Vector3(.40f, .86f, 1) : new(.66f, .60f, 1)) * (side < 0 ? 5.0f : 3.4f) * Size * Size, 3.4f * Size) with { Scatter = 0, Specular = .5f, Layers = Edged, ShadowLayers = 0 });
         // The hall is dark, and he is black. What little light the ice has lies round him, and every stroke that hangs has some of its own.
         // The fires he has always blown out are allowed to shine on him now.
         if (_thaw > 0 && Mood is Order.Kneels or Order.Remembers or Order.Falls) canvas.Lights.Add(Mantis.Rendering.LocalLight.Point(Feet + Ahead * 1.7f + Vector3.Cross(Ahead, Vector3.UnitY) * 1.3f + new Vector3(0, 1.7f, 0), new Vector3(1, .56f, .24f) * (1.25f + .10f * MathF.Sin(canvas.Time * 7.3f) * MathF.Sin(canvas.Time * 3.1f)) * _thaw, 5.5f, false) with { Falloff = 1.2f, Scatter = 0 });
