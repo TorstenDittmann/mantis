@@ -50,30 +50,33 @@ internal static class Forty
 
     private enum Carries { Spear, Shoulder, Nothing, Pack, Flag, Kneels }
     private static Carries What(int i) => i switch { 38 or 17 => Carries.Flag, 6 or 21 => Carries.Kneels, 3 or 12 or 25 => Carries.Pack, Turned => Carries.Nothing, _ => Dice(i, 3) switch { < .42f => Carries.Spear, < .66f => Carries.Shoulder, _ => Carries.Nothing } };
-    private static float Tall(int i) => .97f + .11f * Dice(i, 4); private static float Lean(int i) => i == Turned ? -.03f : .07f + .13f * Dice(i, 5); private static float Down(int i) => What(i) == Carries.Kneels ? .43f : .06f;
+    private static float Tall(int i) => .90f + .22f * Dice(i, 4); private static float Lean(int i) => i == Turned ? -.03f : .07f + .13f * Dice(i, 5); private static float Down(int i) => What(i) == Carries.Kneels ? .43f : .06f;
 
-    /// <summary>Straw over the shoulders in three rows. Every bundle ends where it wants.</summary>
-    private static void Cape(Maker m, Maker fine, int seed, float open)
+    /// <summary>How broad a man is, how low his straw hangs and how large his hat is. No two neighbours are alike: one is a post, the next one a haystack.</summary>
+    private static float Broad(int i) => i < 0 ? 1 : .86f + .34f * Dice(i, 50); private static float Low(int i) => i < 0 ? .55f : .40f + .34f * Dice(i, 51); private static float Brim(int i) => i < 0 ? .268f : .25f + .13f * Dice(i, 52);
+    /// <summary>Half the width of the straw at a height: the neck, then at once the shoulders, a little less at the elbows, and wide again below.</summary>
+    private static float Straw(int i, float y) { float n = Math.Clamp((1.34f - y) / (1.34f - Low(i)), 0, 1); return Broad(i) * (n < .16f ? float.Lerp(.115f, .315f, Pow(n / .16f, .6f)) : n < .45f ? float.Lerp(.315f, .290f, (n - .16f) / .29f) : float.Lerp(.290f, .385f, Pow((n - .45f) / .55f, 1.3f))); }
+
+    /// <summary>Straw over the shoulders in three rows of thick bundles. Every bundle is as wide as a hand, narrows to its end, and ends where it wants.</summary>
+    private static void Cape(Maker m, int seed, int who, float open)
     {
-        // Single stalks have worked loose, and stick out where rows end.
-        for (int i = 0; i < 150; i++)
+        float low = Low(who); for (int tier = 2; tier >= 0; tier--)
         {
-            int tier = i % 3, k = seed * 400 + i; float a = (Dice(k, 30) - .5f) * (Tau - open) + PI, t = i < 105 ? .62f + .25f * Dice(k, 31) : .1f + .5f * Dice(k, 31), end = .34f + .05f * tier, r0 = .150f + .075f * tier, r1 = .262f + .030f * tier, slant = .16f * (Dice(k, 32) - .5f);
-            Vector3 P(float v, float a, float more) { float r = float.Lerp(r0, r1, Pow(Min(v, 1), tier == 0 ? .5f : .8f)) * 1.035f + more; return new(Sin(a) * r * 1.16f, 1.31f - .20f * tier - end * v + .03f * Cos(a), Cos(a) * r * .88f); }
-            fine.Stalk(Looks.Straw, P(t, a, .002f), P(t + .24f + .22f * Dice(k, 33), a + slant, .012f + .035f * Pow(Dice(k, 34), 2)), .0030f, new Vector3(1.5f, 1.42f, 1.2f) * (.55f + .75f * Dice(k, 35)));
-        }
-        for (int tier = 0; tier < 3; tier++)
-        {
-            float top = 1.31f - .20f * tier, long_ = .34f + .05f * tier, r0 = .150f + .075f * tier, r1 = .262f + .030f * tier; int k = tier * 100 + seed * 400;
-            m.Sheet(Looks.Straw, (u, v) =>
+            float top = tier == 0 ? 1.335f : float.Lerp(1.335f, low, tier == 1 ? .28f : .58f), end = tier switch { 0 => float.Lerp(1.335f, low, .46f), 1 => float.Lerp(1.335f, low, .74f), _ => low }; int many = 9 + 2 * tier;
+            for (int i = 0; i < many; i++)
             {
-                float a = (u - .5f) * (Tau - open) + PI, rag = .75f + .45f * Dice((int)(u * 57.9f) + k, 6), rib = 1 + .035f * Sin(u * 58 * PI) + .03f * Maker.Wave(u * 9, v * 2, (uint)k); float r = float.Lerp(r0, r1, Pow(v, tier == 0 ? .5f : .8f)) * rib;
-                return new(Sin(a) * r * 1.16f, top - long_ * v * rag + .03f * Cos(a), Cos(a) * r * .88f);
-            }, 116, 5, Vector3.UnitY, (u, v) => new(v * long_ * 2.2f, u * 5.1f), (u, v) => new(Vector3.Lerp(new(1.12f, 1.10f, 1.02f), new(1.30f, 1.36f, 1.44f), .75f * Pow(v, 2) * Dice((int)(u * 57.9f) + k, 18)) * (.60f + .55f * Dice((int)(u * 57.9f) + k, 7)) * (1.05f - .35f * v) * (.8f + .3f * Dice(seed, 8)), 1), (u, v, n) => { float a = (u - .5f) * (Tau - open) + PI; var o = new Vector3(Sin(a), .3f, Cos(a)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+                int k = seed * 100 + tier * 20 + i; float mid = PI + ((i + .5f + .35f * (Dice(k, 30) - .5f)) / many - .5f) * (Tau - open), half = (Tau - open) / many * (.50f + .28f * Dice(k, 31)), drop = (.82f + .42f * Dice(k, 32)) * (top - end), slant = .10f * (Dice(k, 33) - .5f), off = .012f * (2 - tier) + .030f * Dice(k, 34); var tone = Vector3.Lerp(new(.52f, .50f, .47f), new(.98f, .92f, .80f), Dice(k, 35)) * (.82f + .10f * tier);
+                m.Sheet(Looks.Straw, (u, v) => { float q = u * 2 - 1, a = mid + slant * v + q * half * (1 - .62f * v * v), y = top - drop * v * (1 - .10f * q * q), r = Straw(who, Max(low, y)) + off + .045f * v * v + .020f * (1 - q * q); return new(Sin(a) * r * 1.12f, y, Cos(a) * r * .86f); }, 3, 4, Vector3.UnitY, (u, v) => new(v * .5f, u * .16f), (_, v) => new(tone * (1.10f - .35f * v), 1), (_, _, _) => Vector3.Normalize(new Vector3(Sin(mid), .22f, Cos(mid))));
+            }
         }
+        // Under the bundles lies an old, dark layer that closes the neck and the shoulders.
+        m.Sheet(Looks.Straw, (u, v) => { float a = PI + (u - .5f) * (Tau - .45f * open), y = 1.375f - .36f * v, r = v < .1f ? .118f : Straw(who, y) * .99f; return new(Sin(a) * r * 1.12f, y, Cos(a) * r * .86f); }, 14, 4, Vector3.UnitY, (u, v) => new(v * .3f, u * 1.4f), (_, v) => new(new Vector3(.34f, .28f, .22f) * (1.3f - .5f * v), 1), (u, _, n) => { float a = PI + (u - .5f) * (Tau - .45f * open); return Vector3.Normalize(new Vector3(Sin(a), .5f, Cos(a))); });
+        for (int i = 0; i < 9; i++) { int k = seed * 40 + i; float a = PI + (Dice(k, 36) - .5f) * (Tau - open), y = low + .35f * Dice(k, 37), r = Straw(who, y) + .05f; var p = new Vector3(Sin(a) * r * 1.12f, y, Cos(a) * r * .86f); m.Stalk(Looks.Straw, p, p + new Vector3(Sin(a) * .07f, -.15f - .10f * Dice(k, 38), Cos(a) * .07f), .008f, new(1.3f, 1.15f, .85f)); }
     }
+    /// <summary>A hat as a player draws it with one stroke: a low cone with a thick rim that hangs down a little at its edge.</summary>
+    private static void Hood(Maker m, float r) => m.Sheet(Looks.Straw, (u, v) => { float a = u * Tau, q = v < .8f ? v / .8f : 1 - (v - .8f) * .45f; return new(Cos(a) * r * q, Sin(a) * r * q, v < .8f ? .178f * (1 - Pow(q, 1.15f)) : -.020f - (v - .8f) * .02f); }, 13, 5, Vector3.UnitZ, (u, v) => new(v * .3f, u * 1.4f), (_, v) => new(new Vector3(1.05f, .90f, .62f) * (v > .85f ? .45f : .75f + .45f * v), 1), (u, v, n) => { float a = u * Tau; return v > .85f ? -Vector3.UnitZ : Vector3.Normalize(new Vector3(Cos(a) * .6f, Sin(a) * .6f, 1)); });
     private static readonly Look[] Cloths = [Looks.Indigo, Looks.Hemp, Looks.Quilt, Looks.Indigo];
-    private static void Mitten(Maker m, Look cloth, Vector3 from, Vector3 elbow, Vector3 hand) { var arm = Curve.Through([from, Vector3.Lerp(from, elbow, .75f), Vector3.Lerp(elbow, hand, .25f), hand]); m.Tube(cloth, [.. Enumerable.Range(0, 9).Select(i => arm.At(arm.Length * i / 8f).Position)], t => .062f - .020f * t, new Vector3(.8f), 9); m.Stone(Looks.Hemp, hand, new(.085f, .095f, .10f), 1, .2f, new(.45f, .40f, .34f), 12); }
+    private static void Mitten(Maker m, Look cloth, Vector3 from, Vector3 elbow, Vector3 hand) { Castle.Limb(m, cloth, from, elbow + Vector3.Normalize(elbow - from) * .04f, Vector3.UnitZ, t => new Vector2(1, .92f) * (.062f + .034f * Sin(t * 2.6f)), new(.8f), 7, 4); Castle.Limb(m, cloth, elbow, hand, Vector3.UnitZ, t => new Vector2(1, .9f) * (.072f - .030f * t), new(.7f), 7, 3); m.Stone(Looks.Hemp, hand, new(.120f, .130f, .125f), 1, .25f, new(.52f, .44f, .36f), 10); m.Stone(Looks.Hemp, hand + new Vector3(-.045f, .035f, .03f), new(.050f, .075f, .055f), 1, .1f, new(.55f, .46f, .38f), 7); }
 
     internal static void One(Maker m, Maker fine, int i, bool head = true)
     {
@@ -82,23 +85,23 @@ internal static class Forty
         foreach (int s in (int[])[-1, 1])
         {
             float z = s == first ? stride : -stride; Vector3 hip = new(s * .09f, .80f, 0), knee = kneels && s != first ? new(s * .12f, .46f, .10f) : new(s * .10f, .47f, z * .5f + .05f), foot = kneels && s != first ? new(s * .12f, .44f, -.32f) : new(s * .11f, .06f, z);
-            m.Tube(cloth, [hip, Vector3.Lerp(hip, knee, .5f) + new Vector3(0, 0, .02f), knee], t => .105f - .030f * t, new Vector3(.7f), 10); m.Tube(Looks.Hemp, [knee, Vector3.Lerp(knee, foot, .4f) - new Vector3(0, 0, .02f), foot], t => .070f - .016f * t + .004f * Sin(t * 55), new Vector3(.55f, .50f, .44f), 10); m.Stone(Looks.Straw, foot + new Vector3(0, .01f, .05f), new(.13f, .13f, .28f), 0, .25f, new(.7f, .62f, .48f), 14);
+            Castle.Limb(m, cloth, hip, knee + Vector3.Normalize(knee - hip) * .06f, Vector3.UnitZ, t => new Vector2(1, 1.05f) * (.098f + .040f * Sin(t * 2.7f) - .030f * t), new(.75f), 7, 4); Castle.Limb(m, Looks.Hemp, knee, foot, Vector3.UnitZ, t => new Vector2(1, 1.15f) * (.062f + .024f * Sin(t * 2.4f) - .012f * t), new(.50f, .47f, .47f), 7, 3); m.Stone(Looks.Straw, foot + new Vector3(0, .015f, .055f), new(.165f, .150f, .33f), 0, .35f, new(.85f, .74f, .54f), 9); m.Tube(Looks.Straw, [foot + new Vector3(0, .10f, -.01f), foot + new Vector3(0, .17f, -.01f)], t => .078f + .012f * t, new(1.1f, .95f, .7f), 7);
         }
         // The coat, as far as one sees it under the straw, and the neck cloth up to the eyes.
-        m.Sheet(cloth, (u, v) => { float a = u * Tau, r = float.Lerp(.17f, .235f, v) * (1 + .05f * Sin(a * 7 + seed) * v); return new(Sin(a) * r * 1.05f, 1.22f - (.62f + .05f * Maker.Wave(u * 5, seed, 1520)) * v, Cos(a) * r * .85f); }, 36, 8, Vector3.UnitY, (u, v) => new(u * 1.4f, v * .7f), (_, v) => new(new Vector3(.75f) * (1 - .25f * v), 1), (u, v, n) => { var o = new Vector3(Sin(u * Tau), 0, Cos(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
-        Cape(m, fine, seed, what == Carries.Nothing ? .35f : .95f);
+        m.Sheet(cloth, (u, v) => { float a = u * Tau, r = float.Lerp(.17f, .235f, v) * (1 + .05f * Sin(a * 7 + seed) * v); return new(Sin(a) * r * 1.05f, 1.22f - (.62f + .05f * Maker.Wave(u * 5, seed, 1520)) * v, Cos(a) * r * .85f); }, 12, 3, Vector3.UnitY, (u, v) => new(u * 1.4f, v * .7f), (_, v) => new(new Vector3(.75f) * (1 - .25f * v), 1), (u, v, n) => { var o = new Vector3(Sin(u * Tau), 0, Cos(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        Cape(m, seed, i, what == Carries.Nothing ? .35f : .95f);
         if (head)
         {
-            m.Turned(cloth, new(0, 1.225f, .01f), [new(.02f, 0), new(.150f, .005f), new(.148f, .05f), new(.118f, .09f), new(.112f, .13f), new(.122f, .18f), new(.120f, .25f), new(.085f, .31f), new(0, .335f)], new(.62f, .58f, .52f), 20, Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f), .008f);
+            m.Turned(cloth, new(0, 1.225f, .01f), [new(.02f, 0), new(.150f, .005f), new(.148f, .05f), new(.118f, .09f), new(.112f, .13f), new(.122f, .18f), new(.120f, .25f), new(.085f, .31f), new(0, .335f)], new(.62f, .58f, .52f), 10, Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f), .008f);
             m.Stone(Looks.Dark, new(0, 1.440f, .108f), new(.135f, .045f, .035f), 0, .2f, null, 12); foreach (int s in (int[])[-1, 1]) fine.Sheet(cloth, (u, v) => new(s * (.02f + .03f * u) + .05f * v * s, 1.34f - .20f * v, .115f + .02f * v), 4, 6, Vector3.UnitZ, (u, v) => new(u * .05f, v * .2f), (_, _) => new(.6f, .55f, .5f, 1));
         }
-        else m.Turned(cloth, new(0, 1.225f, .0f), [new(.02f, 0), new(.150f, .005f), new(.150f, .045f), new(.128f, .080f), new(.114f, .110f), new(.092f, .120f), new(.060f, .100f), new(.02f, .08f)], new(.62f, .58f, .52f), 22, Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f), .010f);
-        float tilt = i < 0 ? -.13f : i == Turned ? .05f : .20f + .22f * Dice(seed, 12); if (i != 14) { var was = m.At; m.At = Matrix4x4.CreateScale(1.12f) * Matrix4x4.CreateRotationX(-PI / 2 + tilt) * Matrix4x4.CreateRotationZ(.14f * (Dice(seed, 13) - .5f)) * Matrix4x4.CreateTranslation(0, 1.485f, .035f) * was; Things.Hat(m); m.At = was; }
+        else m.Turned(cloth, new(0, 1.225f, .0f), [new(.02f, 0), new(.150f, .005f), new(.150f, .045f), new(.128f, .080f), new(.114f, .110f), new(.092f, .120f), new(.060f, .100f), new(.02f, .08f)], new(.62f, .58f, .52f), 12, Quaternion.CreateFromAxisAngle(Vector3.UnitX, .10f), .010f);
+        float tilt = i < 0 ? -.13f : i == Turned ? .05f : .20f + .22f * Dice(seed, 12); if (i != 14) { var was = m.At; m.At = Matrix4x4.CreateRotationX(-PI / 2 + tilt) * Matrix4x4.CreateRotationZ(.14f * (Dice(seed, 13) - .5f)) * Matrix4x4.CreateTranslation(0, 1.485f, .035f) * was; Hood(m, Brim(i)); m.At = was; }
         foreach (int s in (int[])[-1, 1]) fine.Cord(Looks.Rope, .0035f, new Vector3(s * .11f, 1.51f, .03f), new Vector3(s * .095f, 1.38f, .07f), new Vector3(0, 1.265f, .115f));
         switch (what)
         {
-            case Carries.Spear or Carries.Kneels: Mitten(m, cloth, new(.17f, 1.21f, .02f), new(.27f, .98f, .13f), new(.20f, 1.10f, .36f)); m.Log(Looks.Pillar, new(.22f, .0f, .37f), new(.20f, 2.75f, .33f), .017f, .014f, new(.02f, 0, 0), new(.7f, .6f, .5f), .02f, 8); Blade(m, new(.20f, 2.75f, .33f), new(0, 1, 0)); break;
-            case Carries.Shoulder: Mitten(m, cloth, new(.17f, 1.21f, .02f), new(.26f, .97f, .10f), new(.17f, 1.14f, .27f)); Vector3 a = new(.18f, .78f, .72f), b = new(.13f, 2.28f, -1.35f); m.Log(Looks.Pillar, a, b, .017f, .014f, new(0, -.03f, 0), new(.7f, .6f, .5f), .02f, 8); Blade(m, b, Vector3.Normalize(b - a)); break;
+            case Carries.Spear or Carries.Kneels: Mitten(m, cloth, new(.17f, 1.21f, .02f), new(.27f, .98f, .13f), new(.20f, 1.10f, .36f)); m.Log(Looks.Pillar, new(.22f, .0f, .37f), new(.20f, 2.75f, .33f), .025f, .018f, new(.03f, 0, 0), new(.7f, .6f, .5f), .02f, 6); Blade(m, new(.20f, 2.75f, .33f), new(0, 1, 0)); break;
+            case Carries.Shoulder: Mitten(m, cloth, new(.17f, 1.21f, .02f), new(.26f, .97f, .10f), new(.17f, 1.14f, .27f)); Vector3 a = new(.18f, .78f, .72f), b = new(.13f, 2.28f, -1.35f); m.Log(Looks.Pillar, a, b, .025f, .018f, new(0, -.03f, 0), new(.7f, .6f, .5f), .02f, 6); Blade(m, b, Vector3.Normalize(b - a)); break;
             case Carries.Flag:
                 m.Log(Looks.Bamboo, new(.05f, .85f, -.24f), new(.05f, 3.35f, -.30f), .018f, .013f, default, null, .02f, 8); m.Log(Looks.Bamboo, new(.05f, 3.28f, -.30f), new(.50f, 3.30f, -.30f), .009f, .008f, default, null, .02f, 6);
                 // It froze in the wind, and then the wind tore at it for years.
@@ -109,7 +112,7 @@ internal static class Forty
         // Somebody comes by every winter with a red thread. The last one has none.
         if (i >= 0) { Vector3 knot = what is Carries.Spear or Carries.Kneels ? new(.21f, 1.30f, .375f) : new(.03f, 1.20f, .185f); fine.Lash(Looks.Red, knot, Vector3.UnitY, .021f, .006f, 3); foreach (int s in (int[])[-1, 1]) fine.Cord(Looks.Red, .0042f, knot + new Vector3(0, 0, .02f), knot + new Vector3(s * .03f + .05f, -.05f, .05f), knot + new Vector3(s * .025f + .10f, -.13f - .02f * s, .03f)); }
     }
-    private static void Blade(Maker m, Vector3 at, Vector3 way) { m.Log(Looks.Iron, at - way * .10f, at + way * .02f, .019f, .016f, default, null, .01f, 8); m.Tube(Looks.Steel, [at, at + way * .05f, at + way * .15f, at + way * .21f], t => t < .3f ? .013f + .02f * t : .022f * (1 - t) + .001f, null, 4); }
+    private static void Blade(Maker m, Vector3 at, Vector3 way) { m.Log(Looks.Iron, at - way * .10f, at + way * .02f, .019f, .016f, default, null, .01f, 8); m.Tube(Looks.Steel, [at, at + way * .06f, at + way * .18f, at + way * .31f], t => t < .3f ? .018f + .07f * t : .056f * (1 - t) + .001f, null, 4); }
 
     /// <summary>The snow on one man. The wind has laid it against the side that it came from, on whatever stood there.</summary>
     private static void Drifted(Snow snow, Vector3 at, Man man, int i, float fresh)
@@ -117,20 +120,20 @@ internal static class Forty
         float tall = i < 0 ? 1.04f : Tall(i), down = i < 0 ? .03f : Down(i), lean = i < 0 ? .04f : Lean(i), from = Atan2(Wind.X, Wind.Z); int seed = i + 60; var ahead = man.Ahead; float turn = Atan2(ahead.X, ahead.Z);
         Vector3 Axis(float y) => at + new Vector3(0, (y - down) * tall, 0) + ahead * (Sin(lean) * y * tall); snow.At = Matrix4x4.Identity;
         // A crust over breast and shoulders, which is thickest where the wind hits, and comes to nothing at both sides.
-        if (i >= 0) snow.Sheet(44, 26, (u, v) =>
+        if (i >= 0) snow.Sheet(16, 10, (u, v) =>
         {
-            float a = from + (u - .5f) * 3.3f, y = 1.36f - 1.05f * v, side = Cos((u - .5f) * PI), local = a - turn, rx = float.Lerp(.17f, .37f, Pow(v, .5f)), rz = rx * .82f, r = rx * rz / Sqrt(Pow(rz * Sin(local), 2) + Pow(rx * Cos(local), 2));
+            float a = from + (u - .5f) * 3.3f, y = 1.36f - 1.05f * v, side = Cos((u - .5f) * PI), local = a - turn, rx = Straw(i, y) * 1.14f + .02f, rz = Straw(i, y) * .88f + .02f, r = rx * rz / Sqrt(Pow(rz * Sin(local), 2) + Pow(rx * Cos(local), 2));
             float clots = Maker.Wave(u * 6 + seed, v * 5, 1540), knots = Maker.Wave(u * 17 + seed, v * 15, 1544), shelf = .045f * Pow(Fract(v * 3.1f + .12f * clots + .1f * seed), 2);
             float thick = fresh * side * (.070f + .042f * clots + .014f * knots + shelf) - .035f * (1 - side) - .055f * Smooth(.15f, .75f, Maker.Wave(u * 9 + seed * 3, v * 3.5f, 1545)) * (.4f + v) - .06f * Pow(v, 8) - (1 - fresh) * .10f; return Axis(y) + new Vector3(Sin(a), 0, Cos(a)) * (r + thick);
         }, (_, v) => new(.05f, 0, 0, 1 - .3f * v), null, p => Axis((p.Y - at.Y) / tall + down) with { Y = p.Y - .02f });
         // The hat carries a cushion that leans over the edge on the side without wind.
         if (i >= 0)
         {
-            float tilt = i == Turned ? .05f : .20f + .22f * Dice(i, 12), deep = .055f + .075f * Dice(i, 15); var top = Axis(1.485f) + ahead * (.035f * tall); bool bare = i == 14;
-            for (int s = 0; s < 2; s++) { int under = s; snow.Sheet(26, 8, (u, v) => { float a = u * Tau, r = (bare ? .115f : .285f) * v * tall, x = Sin(a) * r, z = Cos(a) * r, y = (bare ? .115f - .10f * v * v : .168f * (1 - Pow(v, 1.25f))) * tall - (Sin(a - turn + PI / 2) is var q ? Cos(a - turn) * r * Tan(tilt) : 0); float h = under == 1 ? -.004f : deep * Sqrt(Max(0, 1 - Pow(v, 5))) * (1 + .3f * Maker.Wave(x * 9 + seed, z * 9, 1541) + .10f * Maker.Wave(x * 27, z * 27 + seed, 1546)); return top + new Vector3(x, y + h, z) - Wind * (under == 0 ? .03f * v : 0); }, (_, _) => new(0, 0, 0, 1)); }
+            float tilt = i == Turned ? .05f : .20f + .22f * Dice(i, 12), deep = i == 14 ? .035f : .05f + .12f * Dice(i, 15); var top = Axis(1.485f) + ahead * (.035f * tall); bool bare = i == 14;
+            for (int s = 0; s < 2; s++) { int under = s; snow.Sheet(13, 5, (u, v) => { float a = u * Tau, r = (bare ? .115f : Brim(i) * 1.05f) * v * tall, x = Sin(a) * r, z = Cos(a) * r, y = (bare ? .115f - .10f * v * v : .168f * (1 - Pow(v, 1.25f))) * tall - (Sin(a - turn + PI / 2) is var q ? Cos(a - turn) * r * Tan(tilt) : 0); float h = under == 1 ? -.004f : deep * Sqrt(Max(0, 1 - Pow(v, 5))) * (1 + .3f * Maker.Wave(x * 9 + seed, z * 9, 1541) + .10f * Maker.Wave(x * 27, z * 27 + seed, 1546)); return top + new Vector3(x, y + h, z) - Wind * (under == 0 ? .03f * v : 0); }, (_, _) => new(0, 0, 0, 1)); }
         }
         // And round the feet lies a drift, with a long tail behind.
-        snow.Sheet(36, 14, (u, v) => { float a = u * Tau, tail = .5f + .5f * Cos(a - from - PI), r = v * (.40f + .62f * Pow(tail, 3) + .09f * Maker.Wave(Cos(a) * 2 + seed, Sin(a) * 2, 1542)) * (.6f + .4f * fresh); var p = at + new Vector3(Sin(a) * r, 0, Cos(a) * r); return p with { Y = at.Y + (Ground.Height(p.X + Center.X, p.Z + Center.Z) - Center.Y - at.Y) + (.24f * fresh + .05f) * Pow(Cos(v * PI / 2), 1.7f) * (1 + .2f * Maker.Wave(p.X * 3, p.Z * 3, 1543)) - .02f * v * v - .17f * Smooth(.80f, 1, v) }; }, (_, v) => new(0, 0, 0, .75f + .25f * v));
+        snow.Sheet(24, 6, (u, v) => { float a = u * Tau, tail = .5f + .5f * Cos(a - from - PI), r = v * (.40f + .62f * Pow(tail, 3) + .09f * Maker.Wave(Cos(a) * 2 + seed, Sin(a) * 2, 1542)) * (.6f + .4f * fresh); var p = at + new Vector3(Sin(a) * r, 0, Cos(a) * r); return p with { Y = at.Y + (Ground.Height(p.X + Center.X, p.Z + Center.Z) - Center.Y - at.Y) + (.24f * fresh + .05f) * Pow(Cos(v * PI / 2), 1.7f) * (1 + .2f * Maker.Wave(p.X * 3, p.Z * 3, 1543)) - .02f * v * v - .17f * Smooth(.80f, 1, v) }; }, (_, v) => new(0, 0, 0, .75f + .25f * v));
     }
 
     private static readonly Vector3 Center = Men.Aggregate(Vector3.Zero, (a, m) => a + m.Feet) / 40;
