@@ -40,10 +40,13 @@ internal sealed class Air
     {
         if (Drill.Snows) return new(.45f, .35f, 0, .12f, 0, new(.4f, -.2f)) { White = 1 };
         if (Drill.Rains) return new(1, .8f, .75f, 0, 0, new(2.4f, 1.1f)) { Wet = 1 };
-        var out_ = at - Isle.Middle; float wave = Easing.Smooth((SeededNoise.Value(new Vector2(w.Hour * .55f, 3), 17) - .35f) / .3f);
+        var out_ = at - Isle.Middle; float Rolls(float hour) => SeededNoise.Value(new Vector2(hour * .55f, 3), 17);
+        // The last hour of a day leads over to the first of the next, or the rain would jump at midnight.
+        float wave = Easing.Smooth((float.Lerp(Rolls(w.Hour), Rolls(0), Easing.Smooth(w.Hour - 23)) - .35f) / .3f);
         // The four seasons meet softly over a stretch of road, so one walks out of the snow and into the rain.
         float east = Easing.Smooth(out_.X / 160 + .5f), north = Easing.Smooth(-Pass.Tunnel.South_(at) / 160 + .5f), dark = Easing.Smooth((330 - MathF.Sqrt(out_.X * out_.X + out_.Z * out_.Z)) / 80);
-        Spell Of(Region region) => Drift.Turned(region, w.Season) switch
+        Spell Of(Region region) { var (from, to, share) = Year.Of(w, region); return share >= 1 ? In(to) : Spell.Mix(In(from), In(to), share); }
+        Spell In(Region season) => season switch
         {
             Region.Red => Spell.Clear,
             Region.Rain => Spell.Mix(new(.45f, .5f, 0, 0, 0, new(1.4f, .6f)) { Wet = .55f }, new(1, .8f, .75f, 0, .35f, new(2.4f, 1.1f)) { Wet = 1 }, wave),
@@ -61,13 +64,13 @@ internal sealed class Air
         if (Tale.Parting.Hushed(w) is > 0 and var hushed) here = Spell.Mix(here, here with { Rain = 0 }, hushed);
         // In Amagaura it rains while one sits down, and then it stops.
         if (Tale.Seat.Weather(w) is { Over: > 0 } own) { here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, own.Over); here = Spell.Mix(here, here with { Rain = 0 }, own.Dry); }
-        if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
+        if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Year.At(w, Region.Shut) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
         // The wet woman brings her own rain, and the ground stays soft for a while.
         if (Yokai.WetWoman.Rain(w, at) is { Soft: > 0 } hers) { here = Spell.Mix(here, new(.85f, .7f, 0, 0, .10f, new(1.4f, .6f)) { Wet = .8f }, hers.Soft); here = Spell.Mix(here, new(1, .8f, .75f, 0, .22f, new(2.4f, 1.1f)) { Wet = .8f }, hers.Falls); }
         // The parade brings its own dark along. One sees the row that one is in, and lights before it.
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
         // On the inland road the rain comes in waves, and in between one hears every step.
-        if (Region.Rain == Drift.Turned(Region.Rain, w.Season) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
+        if (Region.Rain == Year.At(w, Region.Rain) && Hounds.Nozuchi.Over(w, at) is > 0 and var wave_) here = Spell.Mix(here, Spell.Mix(new(.78f, .10f, .20f, 0, .05f, new(.7f, .3f)) { Wet = 1 }, new(1, .28f, 1, 0, .35f, new(3.4f, 1.6f)) { Wet = 1 }, Hounds.Nozuchi.Roar(w)), wave_);
         // Two armies stand in the marsh by night, and nothing falls on them.
         if (Blade.Truce.Dry(w, at) is > 0 and var dry) here = Spell.Mix(here, here with { Rain = 0, Clouds = MathF.Min(here.Clouds, .45f) }, dry);
         return first > 0 ? Spell.Mix(here, new(.75f, .45f, 0, .30f, 0, default) { White = .8f }, first) : here;
@@ -87,7 +90,7 @@ internal sealed class Air
         _spell = Over(w, canvas.Eye); if (w.Wetted) _spell = _spell with { Rain = MathF.Max(_spell.Rain, .1f), Wet = MathF.Max(_spell.Wet, .3f) };
         // Who moves the moon also sweeps the air before it.
         if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, w.Season) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, Year.Sun(w)) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }
