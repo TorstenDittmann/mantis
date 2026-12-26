@@ -22,6 +22,8 @@ internal static partial class All
         WindStonesSite,
         Ladle,
         Keel,
+        Row,
+        DryStep,
         LongRoads,
         MillHouse,
         Monastery,

@@ -11,8 +11,8 @@ namespace MantisProject.Island;
 /// </summary>
 internal static class Forest
 {
-    /// <summary>The kinds that share the grid: cedars from thin to giant, two maples, an oak, a cherry, and boulders in three shapes.</summary>
-    public const int Giant = 3, Maple = 4, Oak = 6, Cherry = 7, Boulders = 8, Kinds = 11;
+    /// <summary>The kinds that share the grid: cedars from thin to giant, two maples, an oak, a cherry, two pines of the coast, and boulders in three shapes.</summary>
+    public const int Giant = 3, Maple = 4, Oak = 6, Cherry = 7, Pine = 8, Boulders = 10, Kinds = 13;
     /// <summary>The very old maple in the middle of Momiji.</summary>
     public static readonly Lazy<Pillar> Old = new(() => new(Ground.On(Isle.Of("momiji").At), .8f, 14, Pillar.Trunk));
     private const int Tile = 32;
@@ -24,8 +24,13 @@ internal static class Forest
     /// <summary>The places of one kind, for a shape that is this wide and this tall. The last function may colour each.</summary>
     public static TerrainScatter Of(int kind, float radius, float height, Func<ScatterPoint, ScatterPoint>? more = null) => new(77, 5.2f, (p, _) => Kind(p.X, p.Z) == kind ? Thick(p.X, p.Z) : 0)
     {
-        Jitter = .86f, Adjust = p => { var (r, h) = Size(p.Position.X, p.Position.Z); p = p with { Scale = r / radius, Stretch = h / height * radius / r }; return more?.Invoke(p) ?? p; }
+        Jitter = .86f, Adjust = p => { var (r, h) = Size(p.Position.X, p.Position.Z); p = p with { Scale = r / radius, Stretch = h / height * radius / r }; /* The wind from the sea has bent all pines the same way. */ if (kind is Pine or Pine + 1) p = p with { Turn = (Lee + .10f * (Dice(p.Position.X, p.Position.Z, 13) - .5f) + 1) % 1 }; return more?.Invoke(p) ?? p; }
     };
+
+    /// <summary>How a pine is turned so that it leans inland, in turns.</summary>
+    private const float Lee = .25f;
+    /// <summary>How much salt is in the wind, from 0 to 1: only pines stand that. It reaches a hundred metres from the water of the bay and from the open sea.</summary>
+    private static float Salt(float x, float z) => MathF.Max(Smooth(170, 80, Coast.Bay.Off(x, z)), Smooth(640, 760, z));
 
     /// <summary>One throw of the dice for a place.</summary>
     public static float Dice(float x, float z, int which) => SeededNoise.At((int)MathF.Floor(x * 32), (int)MathF.Floor(z * 32), which);
@@ -37,7 +42,7 @@ internal static class Forest
         float r = Full(x, z).Radius, dice = Dice(x, z, 9), broad = Broad(x, z); if (r > .6f) return Giant;
         // Small maples stand better than small cedars, where the view needs room.
         if (Outlook(x, z) < 12) return Maple;
-        if (dice < broad) return Isle.At(new(x, 0, z)) switch { Region.Rain => Oak, Region.White => dice < broad * .12f ? Oak : Cherry, _ => r < .36f ? Maple : Maple + 1 };
+        if (dice < broad) return Isle.At(new(x, 0, z)) switch { Region.Rain => Salt(x, z) > dice / broad ? r < .33f ? Pine : Pine + 1 : Oak, Region.White => dice < broad * .12f ? Oak : Cherry, _ => r < .36f ? Maple : Maple + 1 };
         return r < .30f ? 0 : r < .415f ? 1 : 2;
     }
 
@@ -45,7 +50,7 @@ internal static class Forest
     public static float Broad(float x, float z)
     {
         var p = new Vector3(x, 0, z); float grove = SeededNoise.Value(new Vector2(x / 52, z / 52), 61), valley = Smooth(75, 45, Valley.Near(p).Off);
-        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => .15f + .7f * Smooth(.35f, .6f, grove), Region.White => MathF.Max(.3f + .65f * Smooth(.3f, .55f, grove), .96f * Pass.Tunnel.Blossom(p.X, p.Z)), _ => 0 };
+        float wild = Isle.At(p) switch { Region.Red => .08f + .88f * Smooth(.36f, .56f, grove), Region.Rain => MathF.Max(.15f + .7f * Smooth(.35f, .6f, grove), .62f * Salt(p.X, p.Z)), Region.White => MathF.Max(.3f + .65f * Smooth(.3f, .55f, grove), .96f * Pass.Tunnel.Blossom(p.X, p.Z)), _ => 0 };
         float light = .75f * Smooth(16, 5, Valley.Water(x, z)) + .5f * Smooth(26, 14, Far(p, Valley.Litter)) + .6f * Smooth(30, 20, Far(p, Valley.Den)) + .8f * Smooth(.62f, .74f, grove);
         return Mix(wild, MathF.Min(light, .85f), valley);
     }

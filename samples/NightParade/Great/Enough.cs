@@ -12,7 +12,7 @@ namespace MantisProject.Great;
 /// <summary>
 /// The hunt in the castle in the ice. The lord asked the winter for help, and has forgotten the word that sends it home. It stands in the letter beside his seat, as the last word: enough.
 /// One lights a basin, and behind the ice an eye has moved. One lights a second, and he gets up. The fight is in <see cref="Lord"/>.
-/// Facts: castle.rose when he has got up once, castle.begun counts the beginnings.
+/// Facts: castle.rose when he has got up once, castle.begun counts the beginnings, castle.ice is what is left of his ice.
 /// </summary>
 internal sealed class Enough : Hunt
 {
@@ -30,7 +30,7 @@ internal sealed class Enough : Hunt
 
     private static Vector3 Floor(float x, float z) => Castle.Hall + new Vector3(x, 0, z);
     private static Vector3 Seat => new(Castle.Hall.X, Castle.Hall.Y + .28f, Castle.Hall.Z + Castle.Seat.Z + .45f);
-    private static Lord Comes(ProjectGame w) { var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("castle.begun"), out int k) ? k : 0) + 1; w.Facts["castle.begun"] = begun.ToString(); w.Facts["castle.open"] = "1"; w.Dog.Go(Dogs.Away); var it = n.It = new Lord(w, 61 + 7 * w.Falls) { Patient = begun > 3 }; w.Foes.Add(it); return it; }
+    private static Lord Comes(ProjectGame w) { var n = new Now(); Games.AddOrUpdate(w, n); int begun = (int.TryParse(w.Fact("castle.begun"), out int k) ? k : 0) + 1; w.Facts["castle.begun"] = begun.ToString(); w.Facts["castle.open"] = "1"; w.Dog.Go(Dogs.Away); var it = n.It = new Lord(w, 61 + 7 * w.Falls) { Patient = w.Lost >= 2 }; it.Health = MathF.Max(24, w.Kept(100)); w.Foes.Add(it); return it; }
     /// <summary>You stand in the hall, before the great door, and look at his seat.</summary>
     private static void Puts(ProjectGame w, float z) { var h = w.Hunter; h.Place(Floor(0, z), new(0, 0, -1)); h.Feet = h.FeetBefore = Floor(0, z); }
 
@@ -40,12 +40,12 @@ internal sealed class Enough : Hunt
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); if (n.It == null || n.Rose < 0 || n.Fought) { var it = Comes(w); w.Facts["castle.awake"] = "1"; w.Facts["castle.fires"] = "cf"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } n.Fought = true; n.It!.Begins(); w.Facts["castle.rose"] = "1"; yield return () => false;
+        var n = Of(w); if (n.It == null || n.Rose < 0 || n.Fought) { var it = Comes(w); w.Facts["castle.awake"] = "1"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } bool again = !n.Fought && w.Lost >= 2; n.Fought = true; n.It!.Begins(); if (w.Fact("castle.fires") == "") w.Facts["castle.fires"] = n.It.Late && w.Lost >= 2 ? "abcf" : "cf"; if (again) w.Tell(w.Lost >= 4 ? "Behind you the way out is no longer white." : n.It.Late ? "Somebody has lit two more basins." : "What has broken from his ice has not grown again.", 260); w.Facts["castle.rose"] = "1"; yield return () => false;
     }
 
     private static void End(ProjectGame w, Verdict verdict)
     {
-        var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", it.Head, .8f); w.Facts["castle.fires"] = "abcdef"; w.Cue("kindle", it.Head, 1); }
+        w.Facts.Remove("castle.ice"); var n = Of(w); var it = n.It!; if (verdict == Verdict.Killed) { w.Bones++; w.Cue("cut", it.Heart, 1.4f); w.Cue("flesh", it.Heart, 1); } else if (verdict == Verdict.Bound) { w.Pictures++; w.Cue("bound", it.Heart, 1.2f); } else { w.Friends++; w.Cue("breath", it.Head, .8f); w.Facts["castle.fires"] = "abcdef"; w.Cue("kindle", it.Head, 1); }
         if (verdict == Verdict.Bound) { it.Go(Order.Gone); w.Finish(verdict); } else { n.Close = verdict; it.Go(verdict == Verdict.Killed ? Order.Falls : Order.Remembers); }
         w.Speak(verdict switch
         {
@@ -73,7 +73,8 @@ internal sealed class Enough : Hunt
             int fires = w.Fact("castle.fires").Length; it.Wakes = Mix(it.Wakes, Math.Min(1, fires * .5f), .02f); if (fires > n.Lit) { n.Lit = fires; w.Cue(fires == 1 ? "ice-crack" : "ice-swell", it.Heart, 1); if (fires == 1) w.Once("Behind the ice an eye has moved.", 220); }
             if (fires >= 2 && ++n.Wait > 80) { n.Rose = n.Age; it.Go(Order.Rises); w.Facts["castle.awake"] = "1"; w.Cue("ice-break", it.Heart, 1.5f); w.Cue("ice-breath", it.Heart, 1); w.Quake(it.Feet, 1); w.Speak("“Who has opened my gate?”", 200); }
         }
-        // He does not let anybody go who has opened his gate.
+        // He does not let anybody go who has opened his gate. But whoever has fallen before him four times, he has let go in his mind already.
+        else if (w.Lost >= 4) { if (it.Hostile && Far(h.Feet, Castle.Hall) > 34) { w.Rest("fight"); return; } }
         else if (h.Feet.Z > Castle.Hall.Z + 16.6f && it.Mood is not (Order.Gone or Order.Falls or Order.Remembers)) { h.Feet = h.Feet with { Z = Castle.Hall.Z + 16.6f }; if (n.Age - n.Rose > 60) w.Once("The way out is white, and as hard as the wall.", 220); }
         // While one blinks, the ice leaves the hall and the court.
         if (it.Mood is Order.Falls or Order.Remembers && it.Ticks == Blinks) { w.Facts["castle.end"] = "thaw"; w.Cue("icefall", it.Head, 1.2f); }

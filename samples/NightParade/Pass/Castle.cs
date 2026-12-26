@@ -27,6 +27,8 @@ internal static partial class Castle
     private const float Wide = 16, Deep = 20, Thick = 3; private static readonly Vector2 KeepAt = new(4, -20), GateAt = new(-32.2f, 16), Second = new(12.2f, 15.4f), Third = new(8.6f, 10.8f), Fourth = new(6.2f, 7.0f); private const float Through = 2.8f;
     private static readonly Vector3 Middle = Isle.Of("castle").At with { Y = Level };
     /// <summary>The middle of the floor of the hall. Its door is in the south, seventeen metres from here.</summary>
+    /// <summary>Before the door of the keep, at the top of its steps.</summary>
+    public static readonly Vector3 Threshold = Middle + new Vector3(KeepAt.X + .3f, Court + Rise, 1.7f);
     public static readonly Vector3 Hall = Middle + new Vector3(KeepAt.X, Court + Rise, KeepAt.Y);
     private static Vector3 At(float x, float y, float z) => Middle + new Vector3(x, y, z);
     private static float Dice(int k, uint s = 0) => Maker.Dice(k, 3200 + s); private static float Smooth(float a, float b, float x) => Snow.Smooth(a, b, x); private static float Max(float a, float b) => MathF.Max(a, b);
@@ -153,7 +155,12 @@ internal static partial class Castle
         if (!Is(w, "knife")) { if (!Is(w, "saw")) { if (Is(w, "spear")) yield return new("castle.look", Middle + Knife, "Look at the boy’s other hand", g => { g.Facts["castle.saw"] = "1"; g.Tell("Under his sleeve he has a knife. The man over him has not seen it.", 340); }) { Reach = 2.0f }; } else yield return new("castle.knife", Middle + Knife, "Take the knife as well", g => { g.Facts["castle.knife"] = "1"; g.Cue("still-arrow", Middle + Knife, .8f); g.Tell("He is about sixteen. His fingers are warmer than the ice.", 300); }) { Reach = 2.0f }; }
         if (!Is(w, "stone")) yield return new("castle.stone", Middle + StoneAt, "Push the stone out of its way", g => { g.Facts["castle.stone"] = "1"; Of(g).Drop = 0; g.Cue("still-stone", Middle + StoneAt, 1); }) { Reach = 2.3f };
         var by = -1; float best = 1.7f; for (int i = 4; i < Men.Length; i++) { float d = Vector2.Distance(new(x, z), new(Men[i].X, Men[i].Z)); if (d < best) (best, by) = (d, i); }
-        if (by >= 0) { var man = Men[by]; yield return new("castle.hear" + by, Middle + World(man, new(0, Poses[man.Pose].Hip + .32f, .16f)), "Put your ear to his breast", g => g.Tell(Next(g, "castle.hear", "Nothing. Nothing. Then, after a long time, one beat.", "This one is afraid. It beats twice.", "Nothing. You count to a hundred. There it is.", "One beat. He is waiting."), 340)) { Reach = 1.9f }; }
+        if (by >= 0) { var man = Men[by]; yield return new("castle.hear" + by, Middle + World(man, new(0, Poses[man.Pose].Hip + .32f, .16f)), "Put your ear to his breast", g =>
+        {
+            // A second way to the word: his men know it too, and one of them has been about to say it for forty winters.
+            if (g.Fact("said.castle.door") != "" && g.Fact("gate.word") == "" && int.TryParse(g.Fact("said.castle.hear"), out int heard) && heard >= 3) { g.Facts["gate.word"] = "1"; g.Tell("This one was about to say something. You hold your ear to his lips until it comes. Thaw.", 420); return; }
+            g.Tell(Next(g, "castle.hear", "Nothing. Nothing. Then, after a long time, one beat.", "This one is afraid. It beats twice.", "Nothing. You count to a hundred. There it is.", "One beat. He is waiting."), 340);
+        }) { Reach = 1.9f }; }
         if (Vector2.Distance(new(x, z), new(KeepAt.X, 2.2f)) < 5) yield return w.Fact("gate.word") != "" && w.Fact("said.castle.door") != "" ? new("castle.knock", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Say the word of the gate", g => { g.Facts["castle.knock"] = "1"; g.Tell("Inside, the steps stop.", 260); }) { Reach = 2.4f } : new("castle.door", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Lay your hand on the door", g =>
         {
             // He asks for the same word as the guard below. Whoever has not heard it there now knows that there is one.

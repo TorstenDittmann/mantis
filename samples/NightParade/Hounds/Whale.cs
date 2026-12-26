@@ -19,7 +19,8 @@ internal sealed class Whale
     /// <summary>One body in the water: where it is, where it looks, how high its back is, and how much of it is there.</summary>
     internal sealed class Beast
     {
-        public Vector3 At, Before, Ahead = new(0, 0, 1), AheadBefore = new(0, 0, 1); public float Up = -3.4f, UpBefore = -3.4f, Beat, BeatBefore, Force = .5f, Pitch, PitchBefore, Flesh, FleshBefore; public int Next; public long Blew = -10000;
+        public Vector3 At, Before, Ahead = new(0, 0, 1), AheadBefore = new(0, 0, 1); /// <summary>How high the sea stands: it falls and rises, see <see cref="Coast.Tides"/>.</summary>
+        public float Sea = Isle.Sea; public float Up = -3.4f, UpBefore = -3.4f, Beat, BeatBefore, Force = .5f, Pitch, PitchBefore, Flesh, FleshBefore; public int Next; public long Blew = -10000;
         public readonly (long Tick, Vector3 At, Vector3 Ahead)[] Breaths = new (long, Vector3, Vector3)[3]; private int _breath;
         public void Keep() { (Before, AheadBefore, UpBefore, BeatBefore, PitchBefore, FleshBefore) = (At, Ahead, Up, Beat, Pitch, Flesh); }
         public void Swim(Vector3 to, float pace, float turns)
@@ -29,7 +30,7 @@ internal sealed class Whale
         public void Rise(float to, float quick) { float was = Up; Up += Math.Clamp((to - Up) * quick, -.022f, .022f); Pitch += (Math.Clamp((Up - was) * 7, -.16f, .16f) - Pitch) * .05f; }
         public void Blow(long tick) { Blew = tick; Breaths[_breath++ % 3] = (tick, Hole(1), Ahead); }
         /// <summary>Where the breath comes out.</summary>
-        public Vector3 Hole(float size) => At with { Y = Isle.Sea + Up + 1.66f * size } + Scale(Ahead, 3.55f * size);
+        public Vector3 Hole(float size) => At with { Y = Sea + Up + 1.66f * size } + Scale(Ahead, 3.55f * size);
     }
 
     private static readonly ConditionalWeakTable<ProjectGame, Whale> Games = [];
@@ -70,11 +71,12 @@ internal sealed class Whale
 
     private void Step(ProjectGame w)
     {
+        Mother.Sea = Calf.Sea = Coast.Tides.Level(w);
         string end = w.Fact("whale.end"); if (!_here) { _here = true; if (end == "sea" && Now != Does.Meets) { Paired = true; (Mother.At, Mother.Flesh) = (Wide[0], 1); (Calf.At, Calf.Flesh, Calf.Ahead) = (Wide[0] + new Vector3(3, 0, -1), 1, Mother.Ahead); To(Does.Far); Mother.Next = 1; } }
         Mother.Keep(); Calf.Keep(); Ticks++; if (Rests > 0) Rests--; bool rock = WhaleShrine.OnRock(w.Hunter.Feet), scares = Scares(w); float near = Far(w.Hunter.Feet, Mother.At); _still = rock && !scares ? _still + 1 : 0; _alone = Far(w.Hunter.Feet, WhaleShrine.Rock) < 24 ? 0 : _alone + 1;
         if (end == "" && scares && near < 34 && Now is (Does.Comes or Does.Lies))
         {
-            To(Does.Flees); Rests = 60 * 22; w.Cue("splash", Mother.At with { Y = Isle.Sea }, 1.4f); w.Cue("whale-call", Mother.At with { Y = Isle.Sea }, 1);
+            To(Does.Flees); Rests = 60 * 22; w.Cue("splash", Mother.At with { Y = Mother.Sea }, 1.4f); w.Cue("whale-call", Mother.At with { Y = Mother.Sea }, 1);
             if (w.Fact("whale.fled") == "") { w.Facts["whale.fled"] = "1"; w.Tell(w.Hunter.Lamp is { Lit: true, Yours: true } ? "She saw the light, and went." : "She saw the blade, and went.", 220); }
         }
         // One sees it before one hears it.
@@ -88,7 +90,7 @@ internal sealed class Whale
                 float left = Far(Mother.At, Beside); if (Mother.Next < In.Length && Far(Mother.At, In[Mother.Next]) < 5) Mother.Next++; bool last = Mother.Next >= In.Length;
                 if (last) { Mother.Ahead = Turn(Mother.Ahead, Unit(new Vector3(Math.Clamp((Beside.X - Mother.At.X) * .12f, -.5f, .5f), 0, 1)), .012f); float pace = Math.Clamp(left * .30f, .25f, 3.4f); Mother.At += Scale(Mother.Ahead, pace / 60); Mother.At.X += (Beside.X - Mother.At.X) * .01f; Mother.Beat += (.08f + pace * .07f) / 60; Mother.Force += (.10f + pace * .10f - Mother.Force) * .02f; if (Mother.At.Z >= Beside.Z - .1f) To(Does.Lies); }
                 else Mother.Swim(In[Mother.Next], 4.2f, .010f);
-                Mother.Rise(last && left < 14 ? -.9f : -2.5f, .02f); if (last && Ticks % 240 == 0 && left < 20) w.Cue("whale-bones", Mother.At with { Y = Isle.Sea - 1 }, .6f); if (end == "" && _alone > 480 || end == "grave" && !Night(w)) Leave(20); break;
+                Mother.Rise(last && left < 14 ? -.9f : -2.5f, .02f); if (last && Ticks % 240 == 0 && left < 20) w.Cue("whale-bones", Mother.At with { Y = Mother.Sea - 1 }, .6f); if (end == "" && _alone > 480 || end == "grave" && !Night(w)) Leave(20); break;
             case Does.Lies:
                 Ride(w); if (Ticks % 760 == 200 && end == "") w.Cue("whale-call", Mother.Hole(1), 1); if (end == "grave" ? !Night(w) : _alone > 420 || Ticks > 60 * 100) Leave(end == "grave" ? 30 : 14); break;
             case Does.Goes or Does.Flees:
@@ -99,7 +101,7 @@ internal sealed class Whale
                 if (Far(Mother.At, Out[Mother.Next]) < 7 && ++Mother.Next == Out.Length) { To(Does.Far); Paired = true; Mother.Next = 2; break; }
                 Mother.Swim(Out[Mother.Next], MathF.Min(2.3f, .2f + Ticks * .006f), .007f); Beside_(MathF.Min(1, Ticks / 400f)); Swell(w, 4); break;
         }
-        if (Now is Does.Far && end == "" && --_call <= 0) { _call = 60 * 38 + (int)(w.Tick % 500); w.Cue("whale-call", Mother.At with { Y = Isle.Sea }, .8f); }
+        if (Now is Does.Far && end == "" && --_call <= 0) { _call = 60 * 38 + (int)(w.Tick % 500); w.Cue("whale-call", Mother.At with { Y = Mother.Sea }, .8f); }
     }
     private void Leave(int seconds) { To(Does.Goes); Rests = 60 * seconds; }
 
@@ -130,7 +132,7 @@ internal sealed class Whale
     private void Meet(ProjectGame w)
     {
         if (Ticks == 1) { (Calf.At, Calf.Ahead, Calf.Up, Calf.Flesh, Calf.Force) = (Meets + new Vector3(3.5f, 0, 5), Unit(new(-.4f, 0, -1)), -3.6f, 0, .4f); Calf.Keep(); _next = 700; }
-        if (Ticks == Answers) w.Cue("whale-answer", Calf.At with { Y = Isle.Sea }, 1); if (Ticks == Answers + 200) w.Cue("whale-call", Mother.Hole(1), 1.2f); if (Ticks == Answers + 330) w.Cue("whale-answer", Calf.Hole(.38f), 1);
+        if (Ticks == Answers) w.Cue("whale-answer", Calf.At with { Y = Mother.Sea }, 1); if (Ticks == Answers + 200) w.Cue("whale-call", Mother.Hole(1), 1.2f); if (Ticks == Answers + 330) w.Cue("whale-answer", Calf.Hole(.38f), 1);
         // Then the small one comes along the edge of the rock and looks at whoever stands there.
         bool visits = Ticks is >= Greets and < Back; if (visits)
         {
@@ -183,8 +185,8 @@ internal sealed class Whale
         void One(Beast b, float size, string id)
         {
             var at = canvas.Between(b.Before, b.At); float up = float.Lerp(b.UpBefore, b.Up, canvas.Blend), flesh = float.Lerp(b.FleshBefore, b.Flesh, canvas.Blend), pitch = float.Lerp(b.PitchBefore, b.Pitch, canvas.Blend); var ahead = Vector3.Normalize(Vector3.Lerp(b.AheadBefore, b.Ahead, canvas.Blend));
-            float off = Vector3.Distance(canvas.Eye, at); if (off > 260 || up < -2.6f && off > 60 || !canvas.Sees(at with { Y = Isle.Sea }, 9 * size, 260)) return;
-            draw(b, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(MathF.Atan2(-ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at with { Y = Isle.Sea + up }), float.Lerp(b.BeatBefore, b.Beat, canvas.Blend), flesh, id);
+            float off = Vector3.Distance(canvas.Eye, at); if (off > 260 || up < -2.6f && off > 60 || !canvas.Sees(at with { Y = b.Sea }, 9 * size, 260)) return;
+            draw(b, Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(pitch) * Matrix4x4.CreateRotationY(MathF.Atan2(-ahead.X, -ahead.Z)) * Matrix4x4.CreateTranslation(at with { Y = b.Sea + up }), float.Lerp(b.BeatBefore, b.Beat, canvas.Blend), flesh, id);
         }
     }
 }
