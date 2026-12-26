@@ -20,6 +20,8 @@ internal static class LordPilot
         PlayerCommand Press(PlayerButtons b, int wait = 24) { n.Wait = wait; return new(Held: b, Pressed: b); }
         PlayerCommand Look(Vector3 at, PlayerCommand c, double share = .18) { var to = at - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); return c with { LookX = -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * share, -.14, .14), LookY = Math.Clamp((pitch - h.Pitch) * share, -.12, .12) }; }
         PlayerCommand Drift(Vector3 to, Vector3 eye, bool run = false) { var way = Scale(Unit(Flat(to - h.Feet)), .98f); return Look(eye, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: run ? Sprint : None)); }
+        // A post in the way: a few steps to the side, and then to the other one.
+        PlayerCommand Past(PlayerCommand c) { if (w.Tick % 30 == 0) { n.Round = Far(n.Was, h.Feet) < .2f ? n.Round + 40 : Math.Max(0, n.Round - 30); n.Was = h.Feet; } return n.Round < 80 ? c : c with { MoveX = n.Round / 400 % 2 == 0 ? .95f : -.95f, MoveY = .25f }; }
         PlayerCommand Swing(float reach = 1.6f) { if (far > reach) return Drift(it.Feet, it.Heart, far > 3); if (h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4) { n.Cuts++; return Look(it.Heart, new(MoveX: n.Cuts % 2 == 0 ? .5 : -.5, Held: Fire, Pressed: Fire), .25); } return Look(it.Heart, default, .25); }
         PlayerCommand Light(int most)
         {
@@ -32,8 +34,8 @@ internal static class LordPilot
         if (it.Mood == Order.Kneels)
         {
             if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); if (it.Ticks < 120) return Look(it.Heart, default, .06);
-            if (n.Wish == Verdict.Settled && w.Fact("castle.letter") == "") { var letter = Castle.Hall + new Vector3(1.72f, .62f, -11.9f); return Far(letter, h.Feet) > 1.5f ? Drift(letter, letter) : Look(letter, w.Offer?.Id == "castle.letter" && w.Tick % 8 == 0 ? new(Held: Interact, Pressed: Interact) : default, .3); }
-            if (far > 2.0f) return Drift(it.Feet, it.Heart); return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
+            if (n.Wish == Verdict.Settled && w.Fact("castle.letter") == "") { var letter = Castle.Hall + new Vector3(1.72f, .62f, -11.9f); return Far(letter, h.Feet) > 1.5f ? Past(Drift(letter, letter)) : Look(letter, w.Offer?.Id == "castle.letter" && w.Tick % 8 == 0 ? new(Held: Interact, Pressed: Interact) : default, .3); }
+            if (far > 2.0f) return Past(Drift(it.Feet, it.Heart)); return n.Wish == Verdict.Bound ? Look(it.Heart, new(Held: Reload)) : Look(it.Heart, n.Wait > 0 ? default : Press(n.Wish == Verdict.Settled ? Interact : Fire));
         }
         if (it.Mood != n.Last) { n.Last = it.Mood; n.Plan = random.Value() < skill ? 1 : 0; }
         // Never where something is about to land.
