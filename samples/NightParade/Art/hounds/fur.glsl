@@ -57,7 +57,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // Single hairs stand in the light above the coat. As bright as the coat they would glitter there like salt.
     c *= cat > 4.5 ? mix(.92, .55, i.color.x) : mix(.52, .66, i.instance.x);
 #endif
-    float wet = i.instance.y; c *= mix(1., .42, wet);
+    float wet = i.instance.y; c *= mix(1., .35, wet);
+#ifdef MATERIAL_LOCK
+    c *= mix(1., .45 + .95 * smoothstep(.25, .85, one), wet); // The hairs of a wet lock lie together, with dark between them.
+#endif
     // An otter is always wet: deep brown, and only the tips of its locks shine.
     float river = wet * i.instance.x; c = mix(c, pow(c, vec3(1.22, 1.30, 1.36)) * .74, river);
 #ifndef MATERIAL_SHELL
@@ -65,6 +68,9 @@ void surface(inout Surface s, SurfaceInput i) {
 #endif
     c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
     s.baseColor = c; s.roughness = mix(.52, mix(.24, .46, i.instance.x), wet); s.metallic = 0.;
+#ifdef MATERIAL_LOCK
+    s.roughness = mix(s.roughness, mix(.62, .36, smoothstep(.5, .95, one)), wet); s.specular = mix(s.specular, .35, wet);
+#endif
     s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
     if (feline) s.occlusion = mix(.72, 1., smoothstep(0., .7, along));
     // White hair passes light on from one to the next, so there is hardly any dark in it.
