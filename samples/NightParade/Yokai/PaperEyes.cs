@@ -34,7 +34,7 @@ internal sealed class PaperEyes : Hunt
 
     /// <summary>The last game, from its first stone to its last. Black is Sohei. It stops at <see cref="Stopped"/>, and if nobody cheats white wins by three points.</summary>
     private const string Moves = "qdddppcqcodpdogqhqjpjqiqidckekdiiphphoiomcpcqiqjpjphpgqhoipiohognepfqgqfnpnqfcgdrhpigpfpipopoqhpepeqipoopohpgoeoippqqqhpigoripinjohphfieipkpkohpfqfripjnjmhpfdfeipirhrhprbbgiphegehponpnipgfgghpeeedipjrkrhpegjeipkqlqhphmimiplpnohpoqopipefdfhpdeceipdgcfhpfffggebfipmqmphpcglripndnchpmdmeipodoehpdhchcidnbhnfmflglejdipojnjpkpmhpngphofqnipomilhpfhgiipknlohpolnmipplqmhphd--begc--qpiprqcdhprphlqorn--rlrmsmsnqlrrichchbiplnhdmo--fbebsq----";
-    public const int Stopped = 152, Turn = 6, Last = 12; public static readonly (int X, int Y) True = (2, 10), False = (3, 10); public static int Whole_ => Moves.Length / 2;
+    public const int Stopped = 152, Turn = 8, Last = 16; public static readonly (int X, int Y) True = (2, 10), False = (3, 10); public static int Whole_ => Moves.Length / 2;
     public static (int X, int Y)? Move(int k) => k >= Whole_ || Moves[k * 2] == '-' ? null : (Moves[k * 2] - 'a', Moves[k * 2 + 1] - 'a');
     /// <summary>The board after so many moves: 0 empty, 1 black, 2 white.</summary>
     public static byte[] After(int moves)
@@ -60,10 +60,10 @@ internal sealed class PaperEyes : Hunt
     {
         public Eyes_ Mood, Was; public int Ticks, At = -1, Rush; public (int X, int Y) Cursor = (9, 9); public bool Points, Holds; public float Open, OpenBefore, Warm; public Vector3 Gaze = Point(9, 9), GazeBefore = Point(9, 9);
         public byte[] Stones = []; public int Drawn = -1; public (int X, int Y, bool White, Vector3 From)? Flies; public int Fly; public (int X, int Y)? Swept; public float Lid, LidBefore; public Verdict Ends; public bool Hinted; public int Cut = -1, Named;
-        public int Plan = -1, Wait, Stuck, Aside, Tries; public Vector3 Trod; public (int X, int Y)? Guess; public int GuessFor = -1;
+        public int Plan = -1, Wait, Stuck, Aside, Tries; public Vector3 Trod; public (int X, int Y)? Guess; public int GuessFor = -1; public string Staged = "";
     }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; internal static Now Of(ProjectGame w) => Games.GetValue(w, _ => new()); internal static void Forget(ProjectGame w) => Games.Remove(w);
-    public override void Clear(ProjectGame w) { base.Clear(w); if (Of(w).Ends == Verdict.None) Games.Remove(w); }
+    public override void Clear(ProjectGame w) { base.Clear(w); var n = Of(w); if (n.Ends == Verdict.None) { Games.Remove(w); Of(w).Staged = n.Staged; } }
     public static int Number(ProjectGame w, string fact) => int.TryParse(w.Fact(fact), out int n) ? n : 0; public static int Laid(ProjectGame w) => Number(w, "let.moves"); public static bool Back(ProjectGame w) => w.Fact("let.stone") == "back";
     public static bool Burns(ProjectGame w) => w.Fact("let.lamp") == "1"; public static string Doors(ProjectGame w) => w.Fact("let.leaves") is { Length: Doors_ } s ? s : "......"; public static bool Slid(ProjectGame w) => w.Fact("let.door") == "open";
     public static bool Over(ProjectGame w) => w.Fact("hunt.let") is "killed" or "bound" or "settled"; private static bool Late(ProjectGame w) => w.Hour is > 18 or < 5.2f; private static bool Whole(ProjectGame w) => Doors(w) == "......";
@@ -80,7 +80,7 @@ internal sealed class PaperEyes : Hunt
 
     public static void Step(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free) return; var n = Of(w); var h = w.Hunter; var p = In(h.Feet); bool inside = Within(p); n.OpenBefore = n.Open; n.GazeBefore = n.Gaze; n.LidBefore = n.Lid; n.Ticks++; if (n.Cut >= 0 && ++n.Cut > 40) n.Cut = -1;
+        if (w.Chapter != Chapter.Free) return; var n = Of(w); var h = w.Hunter; var p = In(h.Feet); bool inside = Within(p); if (n.Staged != "" && (w.Running is PaperEyes || n.Staged is "road" or "guide" or "done" or "cut" or "pasted")) Poses(w, n); n.OpenBefore = n.Open; n.GazeBefore = n.Gaze; n.LidBefore = n.Lid; n.Ticks++; if (n.Cut >= 0 && ++n.Cut > 40) n.Cut = -1;
         Shut(w, h, p); Paid(w); if (h.Seated && inside && h.Wants && n.Mood != Eyes_.Dark) (h.Seated, h.Low) = (false, 1.02f);
         if (n.Fly > 0 && --n.Fly == 0 && n.Flies is { } down) { w.Cue("go-stone", On(Point(down.X, down.Y)), .8f); n.Flies = null; }
         if (w.Running is not PaperEyes) { n.Open = MathF.Max(0, n.Open - .01f); if (n.Mood != Eyes_.Shut && !Over(w)) n.Mood = Eyes_.Shut; return; }
@@ -171,7 +171,7 @@ internal sealed class PaperEyes : Hunt
 
     // ---------------------------------------------------------------- the hands
 
-    private static readonly Vector3 Leaf_ = new(-1.32f, 1.15f, 3.62f), Cups = Jar + new Vector3(.24f, .05f, 0), Strokes = new(X - .1f, 1.32f, Wall + 1.83f), Pile = new(2.3f, F + .24f, -1.6f), Script = new(0, 1.42f, Wall);
+    private static readonly Vector3 Leaf_ = new(-1.32f, 1.15f, 3.62f), Cups = Jar + new Vector3(.24f, .05f, 0), Strokes = new(X - .1f, 1.32f, Wall + 1.83f), Pile = new(2.3f, F + .24f, -.62f), Script = new(0, 1.42f, Wall);
     public static IEnumerable<Handle> Handles_(ProjectGame w)
     {
         if (w.Chapter != Chapter.Free || Far(w.Hunter.Feet, Home.At) > 12) yield break; var n = Of(w); var h = w.Hunter; var p = In(h.Feet); bool inside = Within(p), runs = w.Running is PaperEyes;
@@ -189,8 +189,8 @@ internal sealed class PaperEyes : Hunt
             if (Named(w, n)) yield return Name_(); yield break;
         }
         if (runs || Over(w)) if (p.Z < 1.2f) yield return new("let.sit", On(Mine + new Vector3(0, .05f, 0)), "Sit down at the board", g => { var m = g.Hunter; m.Feet = m.FeetBefore = On(Mine + new Vector3(0, 0, .02f)); (m.Seated, m.Low) = (true, .80f); m.Pitch = -.62f; var way = On(0, 0, -1) - On(0, 0, 0); m.Yaw = Math.Atan2(-way.X, -way.Z); g.Cue("cloth", m.Feet, .6f); }) { Reach = 2.3f };
-        yield return new("let.cups", On(Cups), "Look at the cups", g => { g.Facts["let.sign.cups"] = "1"; g.Tell("One was drunk. The other was poured, and dried up like that.", 260); }) { Reach = 2.0f };
-        yield return new("let.other", On(His + new Vector3(0, .05f, 0)), "Look at the cushion", g => { g.Facts["let.sign.seat"] = "1"; g.Tell("Both are worn. There is dust on the one, and none on the other.", 280); }) { Reach = 1.9f };
+        yield return new("let.cups", On(Cups), "Look at the cups", g => { g.Facts["let.sign.cups"] = "1"; g.Tell("One was drunk. The other was poured, and dried up like that.", 260); }) { Reach = 2.5f };
+        yield return new("let.other", On(His + new Vector3(0, .05f, 0)), "Look at the cushion", g => { g.Facts["let.sign.seat"] = "1"; g.Tell("Both are worn. There is dust on the one, and none on the other.", 280); }) { Reach = 2.4f };
         yield return new("let.tally", On(Strokes), "Count the strokes", g => { g.Facts["let.sign.tally"] = "1"; g.Tell("Forty-five on the right, forty-six on the left. The last one is cut deeper than all the others.", 300); }) { Reach = 2.0f };
         if (!runs) yield break; if (Named(w, n)) yield return Name_();
         if (w.Fact("let.paste") == "" && n.Mood != Eyes_.Rests) yield return new("let.paste", On(Pile), "Take the new paper and the glue", g => { g.Facts["let.paste"] = "1"; g.Cue("paper", On(Pile), .9f); }) { Reach = 2.1f };
@@ -224,9 +224,15 @@ internal sealed class PaperEyes : Hunt
     {
         string how = words.Length > 1 ? words[1] : "road"; w.Facts["let"] = "asked"; var n = Of(w); Vector3 at = new(-.95f, .45f, 1.4f), look = new(-.35f, 1.0f, -2); w.Hour = how is "road" or "day" ? 16.6f : 20;
         if (how == "road") (at, look) = (new(-3.4f, 0, 10.5f), new(-.6f, 1.5f, 3)); else if (how == "guide") (at, look) = (new(1.5f, 0, 11), new(-1, 1, 3)); else { w.Facts["let.door"] = "open"; if (how != "day") w.Facts["let.lamp"] = "1"; }
-        if (how is "seeks" or "near" or "torn" or "board" or "stares" or "beholds" or "far") { n.Open = .6f; Go(n, how == "stares" ? Eyes_.Stares : how == "beholds" ? Eyes_.Beholds : Eyes_.Seeks); if (how == "stares") w.Facts["let.moves"] = Turn.ToString(); if (how == "torn") w.Facts["let.torn"] = "3"; w.Hunter.Lamp.Lit = false; }
+        if (how is "seeks" or "near" or "torn" or "board" or "stares" or "beholds" or "far") { if (how == "stares") w.Facts["let.moves"] = Turn.ToString(); if (how == "torn") w.Facts["let.torn"] = "3"; }
         if (how == "done") w.Facts["hunt.let"] = "settled"; if (how == "cut") { w.Facts["hunt.let"] = "killed"; w.Facts["let.leaves"] = "cccccc"; } if (how == "pasted") { w.Facts["hunt.let"] = "bound"; w.Facts["let.leaves"] = "pppppp"; }
-        if (how is "board" or "stares" or "far") { (w.Hunter.Seated, w.Hunter.Low) = (true, .80f); at = Mine; } var from = how is "road" or "guide" ? Ground.On(On(at)) : On(at); var to = On(look) - from; return (from, Math.Atan2(-to.X, -to.Z));
+        n.Staged = how; if (how is "board" or "stares" or "far") at = Mine; var from = how is "road" or "guide" ? Ground.On(On(at)) : On(at); var to = On(look) - from; return (from, Math.Atan2(-to.X, -to.Z));
+    }
+
+    // The hunter does not stand there yet when a stage is chosen.
+    private static void Poses(ProjectGame w, Now n)
+    {
+        string how = n.Staged; n.Staged = ""; var h = w.Hunter; if (how is "seeks" or "near" or "torn" or "board" or "stares" or "beholds" or "far") { n.Open = .5f; Go(n, how == "stares" ? Eyes_.Stares : how == "beholds" ? Eyes_.Beholds : Eyes_.Seeks); } if (how is "beholds" or "seeks" or "torn" or "near" or "cut" or "pasted" or "done") h.Pitch = h.PitchBefore = 0; if (how is not ("road" or "guide" or "day")) h.Lamp.Lit = false; if (how is "board" or "stares" or "far") { (h.Seated, h.Low) = (true, .80f); h.Pitch = h.PitchBefore = how == "far" ? -.05 : -.62; }
     }
 
     // ---------------------------------------------------------------- the pilot
@@ -245,8 +251,9 @@ internal sealed class PaperEyes : Hunt
         if (skill > .55f && w.Fact("let.sign.cups") == "" && n.Mood == Eyes_.Shut) return Far(p, Cups) > 1.4f ? Walk(Cups + new Vector3(.1f, 0, 1.0f)) : Do("let.cups", Cups);
         if (n.Plan > 0 && (n.Plan == 1 ? n.Mood is not (Eyes_.Shut or Eyes_.Wakes) : Back(w) || Late(w) && skill < .5f))
         {
-            if (n.Plan == 2 && w.Fact("let.paste") == "") return h.Seated ? new(MoveY: -1) : Far(p, Pile) > 1.5f ? Walk(new(1.6f, 0, -.5f)) : Do("let.paste", Pile); int leaf = Doors(w).IndexOf('.'); if (leaf < 0) return default; var there = Middle(leaf) with { Y = 0, Z = Wall + .75f }; if (h.Seated) return new(MoveY: 1);
-            var spot = MathF.Abs(there.X + .35f) < .75f && p.Z > -.9f ? new Vector3(there.X < 0 ? -1.25f : 1.15f, 0, -1.2f) : there; if (Far(p, spot) > .32f) return Walk(spot); return n.Plan == 2 ? Do("let.over." + leaf, Middle(leaf)) : Look(On(Middle(leaf)), n.Wait == 0 && Dot(Unit(Flat(On(Middle(leaf)) - h.Feet)), h.Ahead) > .97f ? new PlayerCommand(Held: Fire, Pressed: Fire) is var hit && (n.Wait = 70) > 0 ? hit : default : default);
+            if (n.Plan == 2 && w.Fact("let.paste") == "") return h.Seated ? new(MoveY: -1) : Far(p, Pile) > 1.5f ? Walk(new(1.5f, 0, -.1f)) : Do("let.paste", Pile); int leaf = Doors(w).IndexOf('.'); if (leaf < 0) return default; if (h.Seated) return new(MoveY: 1);
+            // Between the lamp and the paper there is just room for one, and one gets there on the right, past the board.
+            var spot = new Vector3(MathF.Min(2.2f, Middle(leaf).X), F, -1.52f); if (p.Z > 2.0f) return Walk(new(-1.0f, 0, 1.6f)); if (p.Z > -1.25f) return Walk(MathF.Abs(p.X - 1.3f) > .3f && p.Z < 1.2f && p.X < 1 ? new(p.X, 0, 1.4f) : p.X < 1 ? new(1.3f, 0, 1.2f) : new(1.3f, 0, -1.5f)); if (Far(p, spot) > .25f) return Walk(spot); return n.Plan == 2 ? Do("let.over." + leaf, Middle(leaf)) : Look(On(Middle(leaf)), n.Wait == 0 && Dot(Unit(Flat(On(Middle(leaf)) - h.Feet)), h.Ahead) > .97f ? new PlayerCommand(Held: Fire, Pressed: Fire) is var hit && (n.Wait = 70) > 0 ? hit : default : default);
         }
         if (!h.Seated) return Far(p, Mine) > 1.5f ? Walk(p.Z > 2.3f ? new(-1.0f, 0, 2.0f) : new(-.35f, 0, 1.2f)) : Do("let.sit", Mine + new Vector3(0, .05f, 0));
         if (!Late(w)) return Do("let.dusk", Point(9, 9)); if (h.Lamp.Lit && h.Lamp.Yours && n.Hinted && n.Wait == 0) { n.Wait = 24; return new(Held: HandLamp.Key, Pressed: HandLamp.Key); }

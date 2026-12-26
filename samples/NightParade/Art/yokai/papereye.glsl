@@ -35,5 +35,5 @@ void surface(inout Surface s, SurfaceInput i) {
         }
     }
     // The paper lies in folds, and the height of them bends the light.
-    vec3 px = dFdx(i.position), py = dFdy(i.position); vec3 g = cross(py, n) * dFdx(high) + cross(n, px) * dFdy(high); float det = dot(px, cross(py, n)); s.normal = normalize(n * abs(det) - sign(det) * g * step_); s.baseColor = c; s.roughness = rough; s.translucency = vec3(.06, .04, .02);
+    vec3 px = dFdx(i.position), py = dFdy(i.position); vec3 g = cross(py, n) * dFdx(high) + cross(n, px) * dFdy(high); float det = dot(px, cross(py, n)); s.normal = normalize(n * abs(det) - sign(det) * g * step_); s.baseColor = c; s.roughness = rough; s.translucency = vec3(0.);
 }

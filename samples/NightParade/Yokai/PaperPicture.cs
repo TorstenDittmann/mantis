@@ -17,13 +17,15 @@ internal static class PaperPicture
     private static readonly ConditionalWeakTable<ProjectGame, Seen> Games = [];
     private static float Dice(int k) => Maker.Dice(k, 5400);
 
-    private static readonly Lazy<Mesh> Pane = new(() => new Mesh([new(new(-.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(-.106f, -.117f)), new(new(.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(.106f, -.117f)), new(new(.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(.106f, .117f)), new(new(-.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(-.106f, .117f))], [0, 1, 2, 0, 2, 3])
-        { Shading = Files.Surface("yokai_papereye").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }) });
+    // A window with a hole writes no depth, or one would see the sky through it.
+    private static readonly Lazy<Mesh> Pane = new(() => Window(null)), Rent = new(() => Window(false));
+    private static Mesh Window(bool? depth) => new Mesh([new(new(-.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(-.106f, -.117f)), new(new(.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(.106f, -.117f)), new(new(.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(.106f, .117f)), new(new(-.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(-.106f, .117f))], [0, 1, 2, 0, 2, 3])
+        { Shading = Files.Surface("yokai_papereye").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f) { Translucency = default }, new MaterialState { Blend = MaterialBlend.Opaque, DepthWrite = depth, Cull = MaterialCull.None }) };
     private static Mesh Lens(Vector3 color, float rough) { Vector2[] cut = [new(0, 0), new(.0060f, .0006f), new(.0098f, .0030f), new(.0104f, .0043f), new(.0098f, .0056f), new(.0060f, .0080f), new(0, .0086f)]; var m = new Maker(); m.Turned(new Look("ash", default) { Plain = new(new(color, 1), 0, rough) }, default, cut, null, 16); return m.Done(false, false)[0]; }
     private static readonly Lazy<(Mesh Black, Mesh White, Mesh Mark)> Lenses = new(() => { var m = new Maker(); m.Turned(new Look("ash", default) { Plain = new(new(.23f, .115f, .040f, 1), 0, .42f) }, default, [new(0, .00012f), new(.0098f, .00012f), new(.0104f, 0)], null, 22); return (Lens(new(.012f, .012f, .014f), .38f), Lens(new(.70f, .66f, .57f), .27f), m.Done(false, false)[0]); });
 
     /// <summary>In pieces, while one is still far away.</summary>
-    public static IEnumerable<Action> Parts() { foreach (var house in PaperHouse.All) yield return () => { while (house.Ahead()) { } }; yield return () => { _ = Pane.Value; _ = Lenses.Value; }; yield return () => PaperEyes.After(PaperEyes.Whole_); }
+    public static IEnumerable<Action> Parts() { foreach (var house in PaperHouse.All) yield return () => { while (house.Ahead()) { } }; yield return () => { _ = Pane.Value; _ = Rent.Value; _ = Lenses.Value; }; yield return () => PaperEyes.After(PaperEyes.Whole_); }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
@@ -48,7 +50,7 @@ internal static class PaperPicture
                     var to = gaze - middle; if (board) to += (gaze - PaperHouse.Point(9, 9)) * 5; var way = Vector3.Normalize(to); float still = Math.Clamp(1 - n.Warm * 1.2f, 0, 1), dart = still * (Dice((int)(t * (.7f + own)) + k * 31) > .86f ? 1 : 0); var g = new Vector2(way.X * 1.5f, way.Y * 1.5f + (board ? .35f : 0)) + dart * new Vector2(Dice(k + (int)(t * 1.3f)) - .5f, Dice(k + 9 + (int)(t * 1.3f)) - .5f) * 1.3f; if (g.Length() > 1) g /= g.Length();
                     s.Gaze[k] += (g - s.Gaze[k]) * Min(1, dt * (14 + 14 * own)); s.Panes[k] = new(Matrix4x4.CreateScale(size.X, size.Y, 1) * Matrix4x4.CreateTranslation(middle) * at, new(Math.Clamp(s.Open[k], 0, 1), s.Gaze[k].X, s.Gaze[k].Y, state + k));
                 }
-        canvas.Scene.Batches.Add(new(Pane.Value, [.. s.Panes]) { Id = "let-panes" }); Stones(canvas, w, n, s, dt, at);
+        canvas.Scene.Batches.Add(new(Pane.Value, [.. s.Panes.Where(q => q.Color.W is < 1000 or >= 3000)]) { Id = "let-panes" }); Instance[] rent = [.. s.Panes.Where(q => q.Color.W is >= 1000 and < 3000)]; if (rent.Length > 0) canvas.Scene.Batches.Add(new(Rent.Value, rent) { Id = "let-rent" }); Stones(canvas, w, n, s, dt, at);
     }
 
     private static void Stones(Canvas canvas, ProjectGame w, PaperEyes.Now n, Seen s, float dt, Matrix4x4 at)

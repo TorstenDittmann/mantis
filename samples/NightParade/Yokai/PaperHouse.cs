@@ -45,8 +45,8 @@ internal static class PaperHouse
     public static bool Shows(Canvas canvas, ProjectGame w) { var p = In(canvas.Eye); return Within(p) || PaperEyes.Slid(w) && p.Z > 3 && Abs(p.X) < 14 && p.Z < 22; }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var at = Home.Place; Room.Draw(canvas, at); Table.Draw(canvas, at); bool burns = PaperEyes.Burns(w); Shine.Draw(canvas, at, RenderPass.Both, false, 0, burns ? 1 : 0); if (!burns) return;
-        float t = canvas.Time, flicker = 1 + .05f * Sin(t * 8.7f) * Sin(t * 2.9f) + .03f * Sin(t * 21); canvas.Lights.Add(LocalLight.Point(On(Lamp + new Vector3(0, .36f, 0)), new Vector3(1, .58f, .26f) * .17f * flicker, 6.5f, true) with { Falloff = 1.3f, Scatter = .1f });
+        var at = Home.Place; Room.Draw(canvas, at); Table.Draw(canvas, at); bool burns = PaperEyes.Burns(w); Shine.Draw(canvas, at, RenderPass.Color, false, 0, burns ? 1 : 0); if (!burns) return;
+        float t = canvas.Time, flicker = 1 + .05f * Sin(t * 8.7f) * Sin(t * 2.9f) + .03f * Sin(t * 21); canvas.Lights.Add(LocalLight.Point(On(Lamp + new Vector3(0, .36f, 0)), new Vector3(1, .58f, .26f) * .34f * flicker, 7.5f, true) with { Falloff = 1.25f, Scatter = .1f });
     }
 
     private static IEnumerable<(Vector3, Vector3, float, Vector3)> Boxes()
@@ -64,7 +64,7 @@ internal static class PaperHouse
         void Box(float x0, float x1, float z0, float z1, float low, float high) => at.Solid(plan, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, low, high); float x = h.X + .05f, z = h.Z;
         Box(-x, -X, -z, z, -.3f, h.Plate); Box(X, x, -z, z, -.3f, h.Plate); Box(-X, X, -z - .05f, Wall, -.3f, h.Plate); Box(-X, -1.78f, z - .16f, z + .05f, -.3f, h.Plate); Box(-.86f, X, z - .16f, z + .05f, -.3f, h.Plate); Box(-1.78f, -.86f, z - .16f, z + .05f, 2.2f, h.Plate);
         Box(-X, X, Wall, Edge, -.3f, F); Box(-1.9f, -.6f, Edge, Edge + .42f, -.3f, .23f); Box(-X, X, z - .30f, z + .10f, -.3f, .16f);
-        Box(Board.X - .23f, Board.X + .23f, Board.Z - .24f, Board.Z + .24f, F, F + Top); Box(Lamp.X - .12f, Lamp.X + .12f, Lamp.Z - .12f, Lamp.Z + .12f, F, F + .7f); Box(.75f, X, 2.15f, 3.3f, -.3f, .78f); Box(1.95f, X, -1.9f, -1.15f, F, F + .62f);
+        Box(Board.X - .23f, Board.X + .23f, Board.Z - .24f, Board.Z + .24f, F, F + Top); Box(Lamp.X - .12f, Lamp.X + .12f, Lamp.Z - .12f, Lamp.Z + .12f, F, F + .7f); Box(.75f, X, 2.15f, 3.3f, -.3f, .78f); Box(1.98f, X, -.86f, -.36f, F, F + .2f);
     }
 
     // ---------------------------------------------------------------- the room
@@ -133,7 +133,9 @@ internal static class PaperHouse
     private static void Doors(Maker m)
     {
         m.Timber(Looks.Smoked, new(-X, Lintel + .03f, Wall + .01f), new(X, Lintel + .03f, Wall + .01f), .14f, .10f, Vector3.UnitY, null, .003f); m.Sheet(Looks.Room, (u, v) => new(float.Lerp(-X, X, u), float.Lerp(Lintel + .07f, High, v), Wall - .01f), 24, 4, Vector3.UnitZ, (u, v) => new(u * 5.4f, -v * .4f), (u, v) => Smoke(new(float.Lerp(-X, X, u), Lintel + .2f * v, Wall), 5206)); m.Timber(Looks.Floor, new(-X, F + .004f, Wall + .01f), new(X, F + .004f, Wall + .01f), .12f, .03f, Vector3.UnitZ, new(.95f, .85f, .74f), .002f);
-        m.Flat(Looks.Dark, new(-X, F, Wall - .12f), new(X * 2, 0, 0), new(0, High - F, 0), Vector3.UnitZ);
+        // Behind everything lies wood, as thick as a hand, so that neither the sun nor the moon finds a gap.
+        void Shut(float x0, float x1, float y0, float y1, float z0, float z1) => m.Box(Looks.Sooty, new(x1 - x0, y1 - y0, z1 - z0), new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), new(.12f, .10f, .09f), 0);
+        Shut(-X - .16f, X + .16f, -.2f, High + .2f, Wall - .30f, Wall - .16f); foreach (int s in (int[])[-1, 1]) Shut(s < 0 ? -X - .16f : X + .02f, s < 0 ? -X - .02f : X + .16f, -.2f, High + .2f, Wall - .3f, Front + .06f); Shut(-X - .16f, X + .16f, High + .035f, High + .2f, Wall - .3f, Front + .06f); Shut(-X, X, F - .30f, F - .03f, Wall - .3f, Edge - .05f); Shut(-X, X, -.22f, -.03f, Edge - .1f, Front + .1f);
         for (int i = 0; i < Doors_; i++)
         {
             var (x, z) = Leaf(i); var wood = new Vector3(.50f, .39f, .29f) * (.85f + .25f * Dice(i + 70)); float y = F + .02f, h = Lintel - F - .03f;
@@ -160,7 +162,7 @@ internal static class PaperHouse
         m.Flat(Looks.Damp, new(tx - .87f, .40f, tz - .45f), new(1.74f, 0, 0), new(0, 0, .90f), Vector3.UnitY, new(.45f, .38f, .32f), 6, 4, .006f); m.Sheet(Looks.Sheet, (u, v) => new(tx - .62f + u * .8f, .418f + .035f * Pow(Abs(u * 2 - 1), 3) + .03f * Pow(Abs(v * 2 - 1), 3) * (.5f + Dice((int)(u * 5))), tz - .3f + v * .55f), 14, 10, Vector3.UnitY, (u, v) => new(u, v), (_, _) => new(.72f, .62f, .46f, 1));
         // The screen lies across it, and a pile of sheets under a stone waits for a buyer.
         for (int i = 0; i < 2; i++) { foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Hinoki, new(tx - .45f + i * .50f, .80f + .05f * i, tz + s * .30f), new(tx + .27f + i * .50f, .80f + .03f * i, tz + s * .30f), .035f, .025f, Vector3.UnitZ, new(.7f, .56f, .43f), .001f); m.Timber(Looks.Hinoki, new(tx - .09f + s * .36f + i * .50f, .80f + .04f * i, tz - .30f), new(tx - .09f + s * .36f + i * .50f, .80f + .04f * i, tz + .30f), .035f, .025f, Vector3.UnitX, new(.7f, .56f, .43f), .001f); } }
-        for (int i = 0; i < 26; i++) { int k = i; float y = F + i * .0062f; m.Sheet(Looks.Sheet, (u, v) => new(2.02f + u * .60f + .012f * (Dice(k + 100) - .5f), y + .006f * Pow(Abs(u * 2 - 1), 6) * Dice(k + 130), -1.80f + v * .42f + .012f * (Dice(k + 160) - .5f)), 6, 4, Vector3.UnitY, (u, v) => new(u, v), (_, _) => new(new Vector3(.92f, .84f, .68f) * (.8f + .2f * Dice(k + 190)), 1)); } m.Stone(Looks.Field, new(2.32f, F + .195f, -1.60f), new(.17f, .10f, .13f), .7f, .4f, new(.7f), 14);
+        for (int i = 0; i < 26; i++) { int k = i; float y = F + i * .0062f; m.Sheet(Looks.Sheet, (u, v) => new(2.02f + u * .60f + .012f * (Dice(k + 100) - .5f), y + .006f * Pow(Abs(u * 2 - 1), 6) * Dice(k + 130), -.82f + v * .42f + .012f * (Dice(k + 160) - .5f)), 6, 4, Vector3.UnitY, (u, v) => new(u, v), (_, _) => new(new Vector3(.92f, .84f, .68f) * (.8f + .2f * Dice(k + 190)), 1)); } m.Stone(Looks.Field, new(2.32f, F + .195f, -.62f), new(.17f, .10f, .13f), .7f, .4f, new(.7f), 14);
         // Bundles of mulberry bark hang from the beam.
         for (int b = 0; b < 4; b++) { float x = .55f + b * .52f, z = 3.05f; fine.Cord(Looks.Hemp, .004f, new(x, High - .1f, z), new(x, 2.28f, z)); for (int i = 0; i < 34; i++) { float a = i * 2.4f, r = .055f * Sqrt(i / 34f); fine.Stalk(Looks.Straw, new(x + Cos(a) * r * .5f, 2.30f, z + Sin(a) * r * .5f), new(x + Cos(a) * r * 1.6f, 1.80f - .10f * Dice(i + b * 40), z + Sin(a) * r * 1.6f), .013f, new Vector3(.62f, .47f, .32f) * (.6f + .5f * Dice(i + b * 40 + 9)), new(.01f, 0, 0)); } }
         // Two cushions, both worn. Dust lies on the nearer one. On the other one there is none, and nobody says why.
@@ -177,7 +179,7 @@ internal static class PaperHouse
     private static void Goban(Maker m)
     {
         // One block of kaya on four feet like buds, yellow once and now the colour of honey, black where hands reached over it.
-        float wx = .212f, wz = .227f; m.Box(Looks.Rubbed, new(wx * 2, .165f, wz * 2), new Vector3(Board.X, F + Top - .0825f, Board.Z), new(1.65f, 1.10f, .58f), .004f); m.Flat(Looks.Rubbed, new(Board.X - wx + .004f, F + Top + .00005f, Board.Z - wz + .004f), new(wx * 2 - .008f, 0, 0), new(0, 0, wz * 2 - .008f), Vector3.UnitY, new(1.75f, 1.34f, .84f)); foreach (int s in (int[])[-1, 1]) foreach (int t in (int[])[-1, 1]) m.Turned(Looks.Pillar, new(Board.X + s * .155f, F, Board.Z + t * .165f), [new(0, 0), new(.016f, 0), new(.030f, .018f), new(.041f, .055f), new(.040f, .085f), new(.030f, .105f), new(.028f, .121f)], new(1.1f, .74f, .44f), 18);
+        float wx = .212f, wz = .227f; m.Box(Looks.Rubbed, new(wx * 2, .165f, wz * 2), new Vector3(Board.X, F + Top - .0825f, Board.Z), new(1.35f, 1.08f, .74f), .004f); m.Flat(Looks.Rubbed, new(Board.X - wx + .004f, F + Top + .00005f, Board.Z - wz + .004f), new(wx * 2 - .008f, 0, 0), new(0, 0, wz * 2 - .008f), Vector3.UnitY, new(1.45f, 1.27f, .98f)); foreach (int s in (int[])[-1, 1]) foreach (int t in (int[])[-1, 1]) m.Turned(Looks.Pillar, new(Board.X + s * .155f, F, Board.Z + t * .165f), [new(0, 0), new(.016f, 0), new(.030f, .018f), new(.041f, .055f), new(.040f, .085f), new(.030f, .105f), new(.028f, .121f)], new(1.1f, .74f, .44f), 18);
         for (int i = 0; i < 19; i++) { m.Box(Looks.Sooty, new(Across * 18 + .0012f, .0003f, i is 0 or 18 ? .0014f : .0009f), new Vector3(Board.X, F + Top + .0001f, Board.Z + (i - 9) * Along), new(.05f), 0); m.Box(Looks.Sooty, new(i is 0 or 18 ? .0014f : .0009f, .0003f, Along * 18 + .0012f), new Vector3(Board.X + (i - 9) * Across, F + Top + .0001f, Board.Z), new(.05f), 0); }
         foreach (int x in (int[])[3, 9, 15]) foreach (int y in (int[])[3, 9, 15]) m.Turned(Looks.Sooty, Point(x, y), [new(0, .0005f), new(.0021f, .0004f), new(.0022f, 0)], new(.05f), 9);
     }
