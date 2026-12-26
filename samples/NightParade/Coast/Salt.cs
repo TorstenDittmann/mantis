@@ -20,8 +20,6 @@ namespace MantisProject.Coast;
 internal sealed class Salt
 {
     private static readonly ConditionalWeakTable<ProjectGame, Salt> Games = [];
-    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
-    internal static void Forget(ProjectGame w) => Games.Remove(w);
     public static Salt Of(ProjectGame w) => Games.GetValue(w, _ => new());
     private static readonly Vector3 Middle = SaltYard.On(0, 0, -2); private const float Used = 95;
 

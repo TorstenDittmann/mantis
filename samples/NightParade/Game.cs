@@ -105,7 +105,7 @@ public sealed partial class ProjectGame : MenuGame
         Count.Forget(this);
         White.Neighbours.Forget(this);
         // A clock that still stands at the hour of the game before would count a night that nobody has played.
-        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Salt.Forget(this); Coast.Umbrellas.Forget(this); Coast.Choir.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
+        Skies.Moon.Forget(this); Skies.Year.Forget(this); Skies.Wonders.Forget(this); Tale.Quiet.Forget(this); Coast.Neighbours.Forget(this); Blade.Truce.Forget(this); Island.Orchard.Forget(this); Island.Stranger.Forget(this); Pass.Tunnel.Forget(this); White.Dolls.Forget(this);
         // Whoever begins anew may be somebody else, who has not been told anything yet.
         if (saved == null) { _taught.Clear(); _lessons.Clear(); }
         Remember(saved);

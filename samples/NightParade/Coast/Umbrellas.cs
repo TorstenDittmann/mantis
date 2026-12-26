@@ -21,8 +21,6 @@ namespace MantisProject.Coast;
 internal sealed class Umbrellas
 {
     private static readonly ConditionalWeakTable<ProjectGame, Umbrellas> Games = [];
-    /// <summary>Another game begins or is opened: what this one remembers is not true there.</summary>
-    internal static void Forget(ProjectGame w) => Games.Remove(w);
     public static Umbrellas Of(ProjectGame w) => Games.GetValue(w, _ => new());
     private static readonly Vector3 Middle = Workshop.On(0, 0, -1); private const float Used = 80, Reach = 380, Late = 60;
     private const int Count = 80, Hers = 79, Yard = 46, Lasts = 60 * 75, Patience = 60 * 8;
