@@ -1544,6 +1544,14 @@ if (args is ["reach", ..])
     float[] f = [.. args[1..].Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture))]; var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{f[0]},{f[1]},0@12") }; g.Reset(); for (int i = 0; i < 60; i++) g.StepCommand(default);
     var goal = new System.Numerics.Vector3(f[2], f[3], f[4]); var way = Wanderer.Out(g, goal); Console.WriteLine($"from {g.Hunter.Feet:0.0} to {goal:0.0}: {way.Count} steps, ends at {(way.Count > 0 ? way[^1] : g.Hunter.Feet):0.0}"); foreach (var p in way) Console.Write($"{p:0.0} "); Console.WriteLine(); return 0;
 }
+if (args is ["quiet-fell"])
+{
+    // rounds.cs -- quiet-fell: in the dark ending those whom one never met are gone from their places, and they have no page in the scroll. Whom one has met keeps the own end and the own page.
+    var g = new ProjectGame { Staged = "at:-372,-262,0:hunt.wake=none+hunt.home=none+hunt.tengu=settled+hunt.lord=signs@12" }; g.Reset(); int wrong = 0; void Is(string what, bool good) { if (!good) wrong++; Console.WriteLine((good ? "yes " : "NO  ") + what); }
+    MantisProject.Tale.Quiet.Falls(g); var pages = MantisProject.Tale.Leaves.Ended(g).Select(e => e.Hunt).ToArray();
+    Is("the tengu keeps his own end", g.Fact("hunt.tengu") == "settled" && pages.Contains("tengu")); Is("the castle is thawed", MantisProject.Pass.Castle.Thawed(g)); Is("no page for whom one never met: " + string.Join(", ", pages), !pages.Intersect(["lord", "satori", "roots", "temple", "water"]).Any());
+    Console.WriteLine(wrong + " mistakes"); return wrong == 0 ? 0 : 1;
+}
 if (args is ["overboard", ..])
 {
     // rounds.cs -- overboard [X Z]: whoever leaps in any direction, with and without the leap of the tengu, stands on dry ground again and can walk. Without a place: from the pier of Amagaura and from both landings of the ferry.

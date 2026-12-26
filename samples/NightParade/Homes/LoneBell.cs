@@ -161,7 +161,7 @@ internal static class LoneBell
     private static readonly (string Hunt, string Sign)[] Others = [("ape", "ヒヒ"), ("mill", "カッパ"), ("lantern", "リン"), ("water", "ツララ")];
     private static readonly House[] Added = [.. Others.Select((o, i) => new House("bell-name-" + o.Hunt, (m, _, _) => Name(m, o.Sign, -.27f + (i + (i > 1 ? 1 : 0)) * .135f, .68f, .058f, Fresh, .085f), 1))];
     private static string Called(ProjectGame w, string hunt) => Tale.Leaves.Ended(w).Where(e => e.Hunt == hunt).Select(e => e.Name).FirstOrDefault() ?? "";
-    private static int Killed(ProjectGame w) => Others.Count(o => w.Fact("hunt." + o.Hunt) == "killed");
+    private static int Killed(ProjectGame w) => Others.Count(o => w.Fact("hunt." + o.Hunt) == "killed" && !Tale.Quiet.Fell(w, o.Hunt));
     private static int Written(ProjectGame w) => Others.Count(o => w.Fact("bell.name." + o.Hunt) != "");
     /// <summary>How often it rings in the evening.</summary>
     public static int Strokes(ProjectGame w) => 4 + Killed(w) - Written(w);
