@@ -187,7 +187,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         if (_hand is { } now && (now.Id == "tea.bed" || (now = game.Noticed!.FirstOrDefault(x => x.Id == now.Id && Far(x.At, now.At) < 3)!) == null)) { _hand = null; _tries = 0; }
         if (_hand == null)
         {
-            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !(x.Id.StartsWith("temple.") && game.Fact("temple") == "") && !(x.Id == "own.sleep" && Tale.Eve.Called(game)) && !(x.Id == "own.order" && Tale.Town.Mon(game) < Homes.Own.Price) && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || x.Id == "sarugami.kneel" || x.Id is "castle.door" or "castle.knock" || x.Id.StartsWith("gate.") || x.Id.StartsWith("own.") || x.Id.StartsWith("hermit.") && Tale.Eve.Called(game) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
+            _hand = game.Noticed!.Where(x => x.Id != "tea.bed" && !(x.Id.StartsWith("temple.") && game.Fact("temple") == "") && !(x.Id == "own.sleep" && Tale.Eve.Called(game)) && !(x.Id == "own.order" && Tale.Town.Mon(game) < Homes.Own.Price) && !(x.Id is "own.paper" or "own.seed" && Tale.Town.Mon(game) < 8) && !_given.Contains(x.Id) && _used.GetValueOrDefault(x.Id) < Most(x.Id) && MathF.Abs(x.At.Y - h.Eyes.Y) < 2.6f && (kind != Kind.Hurried || Tells(x.Id) || x.Id == "sarugami.kneel" || x.Id is "castle.door" or "castle.knock" || x.Id.StartsWith("gate.") || x.Id.StartsWith("own.") || x.Id.StartsWith("hermit.") && Tale.Eve.Called(game) || Unsolved()) && (kind != Kind.Shy || !x.Id.Contains("say.dig"))).MinBy(x => Far(x.At, h.Feet)); _tries = 0;
             if (_hand == null) return null;
         }
         else _hand = game.Noticed!.First(x => x.Id == _hand.Id && Far(x.At, _hand.At) < 3);
@@ -234,10 +234,14 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
         return Far(_block, game.Hunter.Feet) > 1.5f ? Walk(_block, false) : Look(_block, game.Hunter.Act == Act.Ready && _chops % 60 == 0 ? new(Held: Fire, Pressed: Fire) : default);
     }
     /// <summary>Where its own house needs it: "hermit" for what can be done there, "momiji" for the straw, or nothing.</summary>
+    private Vector3 _shop; private int Number(string fact) => int.TryParse(game.Fact(fact), out int n) ? n : 0;
     private string Chore()
     {
         if (!Homes.Own.Yours(game) || game.Running != null) return ""; string straw = game.Fact("own.straw");
-        if (!Homes.Own.Burns(game) || game.Fact("own.alcove") != "6" || straw != "" && !Homes.Own.Tight(game) || game.Fact("own.step") != "") return "hermit"; return straw == "" && Tale.Town.Mon(game) >= Homes.Own.Price ? "momiji" : "";
+        if (!Homes.Own.Burns(game) || game.Fact("own.alcove") != "6" || straw != "" && !Homes.Own.Tight(game) || game.Fact("own.step") != "") return "hermit";
+        // Paper for the door and seed for the garden cost less than the straw. Whoever has them goes home and uses them.
+        int door = Number("own.door"), garden = Number("own.garden"), mon = Tale.Town.Mon(game); if (door < 8 && (door > 0 || game.Fact("own.paper") != "") || garden < 6 || garden == 6 && game.Fact("own.seed") != "") return "hermit";
+        _shop = straw == "" && mon >= Homes.Own.Price ? Tale.Wake.On(17.4f, 4.7f) : door == 0 && mon >= 8 ? Homes.Own.Paper.Value : garden == 6 && mon >= 6 ? Homes.Own.Seed.Value : default; return _shop != default ? "momiji" : "";
     }
     // The dog stops and looks into the wood. Whoever is curious goes along as far as it goes, and whoever is shy only where nothing growls.
     private List<Vector3> _down = []; private int _led; private string _lead = "";
@@ -324,7 +328,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind, b
             {
                 _asks_++; Wish = ""; _path = [.. Way(h.Feet, asked.Where.At), asked.Where.At]; _at = 0; (_anchor, _anchorAt) = (h.Feet, game.Tick); return default;
             }
-            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Threshold); if (next == "momiji" && _own == game.Tick) _path.Add(Tale.Wake.On(17.4f, 4.7f)); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
+            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Threshold); if (next == "momiji" && _own == game.Tick) _path.Add(_shop); if (next == "orchard" && game.Fact("orchard.asked") != "" && game.Hour is > 18 or < 3) { _path.Add(Ground.On(Great.Shrine.On(0, -22))); _path.Add(Ground.On(Great.Shrine.On(0, -8))); _path.Add(Great.Shrine.Seat); } }
             else
             {
                 // Nothing calls. It takes the nearest road that it has not walked, as somebody does who is about to stop playing.

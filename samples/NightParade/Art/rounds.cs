@@ -1521,6 +1521,19 @@ if (args is ["reach", ..])
     float[] f = [.. args[1..].Select(a => float.Parse(a, System.Globalization.CultureInfo.InvariantCulture))]; var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{f[0]},{f[1]},0@12") }; g.Reset(); for (int i = 0; i < 60; i++) g.StepCommand(default);
     var goal = new System.Numerics.Vector3(f[2], f[3], f[4]); var way = Wanderer.Out(g, goal); Console.WriteLine($"from {g.Hunter.Feet:0.0} to {goal:0.0}: {way.Count} steps, ends at {(way.Count > 0 ? way[^1] : g.Hunter.Feet):0.0}"); foreach (var p in way) Console.Write($"{p:0.0} "); Console.WriteLine(); return 0;
 }
+if (args is ["overboard", ..])
+{
+    // rounds.cs -- overboard [X Z]: whoever leaps from the pier of Amagaura in any direction, with and without the leap of the tengu, stands on dry ground again and can walk.
+    float x = args.Length > 1 ? float.Parse(args[1]) : -260.8f, z = args.Length > 2 ? float.Parse(args[2]) : 610.6f; int stuck = 0, wet = 0;
+    foreach (string skill in new[] { "", "+hands.leap=1+hunt.tengu=settled" }) for (int k = 0; k < 8; k++)
+    {
+        var g = new ProjectGame { Staged = FormattableString.Invariant($"at:{x},{z},{k * 45}:hunt.wake=none+hunt.home=none{skill}@12") }; g.Reset(); g.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 60; i++) g.StepCommand(default); var from = g.Hunter.Feet; float dark = 0, low = from.Y;
+        for (int i = 0; i < 420; i++) { g.StepCommand(new(MoveY: i < 100 ? 1 : 0, Held: i < 100 ? PlayerButtons.Sprint : 0, Pressed: i is 25 or 45 or 65 ? PlayerButtons.Jump : 0)); dark = MathF.Max(dark, g.Hunter.Lid); low = MathF.Min(low, g.Hunter.Feet.Y); }
+        var at = g.Hunter.Feet; float best = 0; for (int side = 0; side < 4; side++) { var was = g.Hunter.Feet; for (int i = 0; i < 40; i++) g.StepCommand(new(MoveX: side == 0 ? 1 : side == 1 ? -1 : 0, MoveY: side == 2 ? 1 : side == 3 ? -1 : 0)); best = MathF.Max(best, Exact.Far(was, g.Hunter.Feet)); }
+        if (dark > .9f) wet++; if (best < .3f) stuck++; Console.WriteLine($"{(skill == "" ? "plain" : "leap ")} {k * 45,3}: from {from:0.0} to {at:0.0}, lowest {low:0.0}, dark {dark:0.0}, walks {best:0.0} m, health {g.Hunter.Health:0}{(best < .3f ? "  STUCK" : "")}");
+    }
+    Console.WriteLine($"{wet} went into the water, {stuck} cannot walk afterwards"); return stuck == 0 ? 0 : 1;
+}
 if (args is ["whole", ..])
 {
     // rounds.cs -- whole [hurried|curious|shy|foolish] [seed] [minutes]: the whole game in one go, by somebody who knows only what people, boards and posts have told, and what one sees from the road.
