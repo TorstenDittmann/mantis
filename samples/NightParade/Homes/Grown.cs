@@ -1,6 +1,7 @@
 using System.Numerics;
 using static System.MathF;
 
+// Whoever changes the shape here has it made ahead again by prepare.sh, which looks for the words "float Stands(". See Pass/RootsAhead.cs.
 namespace MantisProject.Homes;
 
 /// <summary>

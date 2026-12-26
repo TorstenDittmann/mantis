@@ -47,7 +47,7 @@ internal static class Front
 
     private sealed class Lead
     {
-        public readonly Walker One = new(Kind.Person, 0, 0, 90, "monk/front"); public readonly List<Vector3> Track = []; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left;
+        public readonly Walker One = new(Kind.Person, 0, 0, 90, "front/one"); public readonly List<Vector3> Track = []; public float His, First, Pace, Close = Gap, Gone; public bool Taken, Out; public int Stands, Dark, Since, Left;
         /// <summary>How well the flame burns, from 0 to 1.</summary>
         public float Flame = 1;
         /// <summary>Whoever comes home late, with the back ahead: how far along the road, and whether they have him.</summary>
@@ -74,7 +74,7 @@ internal static class Front
         yield return () => l.Dark > 330 || n.All.Length <= 1 && Dawn(n) >= 1;
         if (l.Dark > 330) { w.Facts["parade.end"] = "out"; n.Shuts = true; int t = 0; yield return () => ++t > 60; w.Finish(Verdict.None); w.Facts.Remove("hunt.parade"); yield break; }
         // It is a road in the morning, and nobody is on it.
-        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
+        int still = 0; yield return () => ++still > 200; w.Cue("breath", h.Lamp.Flame, .5f); h.Lamp.Lit = false; yield return () => ++still > 420; w.Facts["parade.end"] = "led"; foreach (string f in (string[])["hermit.tea", "hermit.tidy", "hermit.second"]) w.Facts[f] = "1"; if (w.Fact("parade.dog") == "his") { var from = l.At(Math.Max(0, l.Track.Count * Crumb - 38), 1); w.Finish(Verdict.None); w.Dog.Place(from, Hounds.Dogs.Heel); w.Cue("bell", from + new Vector3(0, .6f, 0), .45f); } else w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
 
     /// <summary>Your whistle on this road: the dog comes along with you after all.</summary>

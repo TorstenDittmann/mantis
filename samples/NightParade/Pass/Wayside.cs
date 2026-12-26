@@ -136,10 +136,10 @@ internal static class Wayside
         if (w.Fact("wayside.shoes") != "on") return;
         // Each step falls just behind one of yours, and one more when you stand.
         if (Exact.Far(Rack.Value.At, h.Feet) > 280) { w.Facts["wayside.shoes"] = "far"; return; }
-        float moved = Exact.Far(h.Feet, h.FeetBefore); void Step(float gap) => w.Cue(StepSound, Ground.On(h.Feet - Exact.Scale(h.Ahead, gap)), .6f);
+        float moved = Exact.Far(h.Feet, h.FeetBefore); void Step(float gap) => w.Cue(StepSound, Ground.On(h.Feet - Exact.Scale(h.Ahead, gap)), 1);
         if (moved > .008f) { n.Still = 0; n.Walked += moved; n.Owed = true; if (n.Walked > 1.55f) { n.Walked = 0; Step(4.2f); } } else if (n.Owed && ++n.Still == 26) { n.Owed = false; n.Walked = 0; Step(3.1f); }
     }
-    private const string StepSound = "foot";
+    private const string StepSound = "step-behind";
 
     public static IEnumerable<Handle> Handles(ProjectGame w)
     {

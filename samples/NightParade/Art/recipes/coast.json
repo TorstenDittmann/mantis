@@ -1,0 +1,4 @@
+{
+  "make": {},
+  "surfaces": { "coast_robe": { "source": "coast/robe.glsl", "vertex": "coast/robe.vert.glsl" } }
+}
