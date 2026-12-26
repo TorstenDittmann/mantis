@@ -14,7 +14,13 @@ internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction =
 /// <summary>What the player should do now. The notebook shows the text, and <see cref="Walk.Guide"/> can follow it.</summary>
 /// <param name="Handle">The id of the <see cref="Handle"/> that completes it, if it is one.</param>
 /// <param name="Way">Points to pass on the way there, for the one who plays by itself. Never shown.</param>
-internal sealed record Goal(string Text, Vector3? At = null, string? Handle = null, Vector3[]? Way = null);
+internal sealed record Goal(string Text, Vector3? At = null, string? Handle = null, Vector3[]? Way = null)
+{
+    /// <summary>Several things that all belong to it, or one that moves. Each gets a mark of its own.</summary>
+    public Func<World, IEnumerable<Vector3>>? Each { get; init; }
+    /// <summary>To find the way is the task itself, so it is only marked for whoever is lost.</summary>
+    public bool Riddle { get; init; }
+}
 
 /// <summary>The weather and the light of the sky where the player is. Chapters set it with <see cref="World.Blow"/>, Sky draws it, Sound plays it.</summary>
 internal readonly record struct Air()
@@ -209,7 +215,15 @@ internal sealed class World
     public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(this, line); }
 
     public void Play(string theme, float press = .5f) => Score = (theme, press);
-    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); if (!same) Say("goal", Hero.Feet); }
+    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null) { Each = same ? Goal!.Each : null, Riddle = same && Goal!.Riddle }; if (!same) Say("goal", Hero.Feet); }
+    /// <summary>Mark all these things for the goal that was just given, for as long as it has the same words.</summary>
+    public void Mark(Func<World, IEnumerable<Vector3>> each) { if (Goal is { Each: null }) Goal = Goal with { Each = each }; }
+    /// <summary>Mark every thing whose name begins like this and that can still be used.</summary>
+    public void Mark(string things) => Mark(w => w.Level.Handles.Where(h => h.Id.StartsWith(things, StringComparison.Ordinal) && h.Open(w)).Select(h => h.At));
+    /// <summary>For a fight that the player has to win: mark whoever attacks.</summary>
+    public void MarkFoes() => Mark(w => w.Beings.Where(b => b.Foe && !b.Dead).Select(b => b.Head + new Vector3(0, .35f, 0)));
+    /// <summary>The goal that was just given is a riddle: its place is marked only for whoever is lost or asks.</summary>
+    public void Riddle() { if (Goal is { Riddle: false }) Goal = Goal with { Riddle = true }; }
     public void Rest() => Goal = null;
     public void Know(string fact) { if (Facts.Add(fact)) Say("fact", Hero.Feet, what: fact); }
 
@@ -274,6 +288,8 @@ internal sealed class Settings
     public float Effects { get; set; } = 1;
     public bool Subtitles { get; set; } = true;
     public bool Full { get; set; }
+    /// <summary>Whether the goal is marked in the picture: 0 never, 1 when the player asks, 2 always.</summary>
+    public int Marks { get; set; } = 2;
     /// <summary>From 0 to 2.</summary>
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
@@ -289,10 +305,10 @@ internal sealed class Settings
     /// <summary>How hard the fights are: 0 mild, 1 hard, 2 merciless.</summary>
     public int Hard { get; set; } = 1;
 
-    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard, ["shake"] = Shake, ["field"] = Field, ["rumble"] = Rumble };
+    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard, ["shake"] = Shake, ["field"] = Field, ["rumble"] = Rumble, ["marks"] = Marks };
     public void Read(JsonObject? from)
     {
         float Part(string name, float now, float most = 1) => from?[name] is JsonValue v && v.TryGetValue(out float n) && float.IsFinite(n) ? Math.Clamp(n, 0, most) : now; bool Is(string name, bool now) => from?[name] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
-        (Shake, Rumble, Field) = (Part("shake", Shake), Part("rumble", Rumble), MathF.Max(.9f, Part("field", Field, 1.4f))); (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
+        (Shake, Rumble, Field) = (Part("shake", Shake), Part("rumble", Rumble), MathF.Max(.9f, Part("field", Field, 1.4f))); (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard, Marks) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2), (int)Part("marks", Marks, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
     }
 }

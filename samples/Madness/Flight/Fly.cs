@@ -375,6 +375,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     }
 
     private bool Glances(World world) => Yours && Mirror.Beckons && Grab <= 0 && Rubs <= 0 && world.Talk.Now == null;
+    // What has not been photographed yet, or else the next turn of the way.
+    public override IEnumerable<Vector3> Marks(World world) => Sights.Length > 0 ? Sights.Where((_, i) => i >= Plates.Length || Plates[i] <= .3f).Select(s => s.At) : _over || Plane == null ? [] : [Point(_along + 900)];
     public override PlayerCommand Guide(World world)
     {
         // Look where it goes, or at the other man while he speaks.

@@ -241,7 +241,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Studio.Passed?.Invoke("the weather"); Relief.Light(scene, sight.Eye); Studio.Passed?.Invoke("the reliefs");
         float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null && _world.Tick < 60 ? 0 : MathF.Max(Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1), Eased(_world.Shade(blend))) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
-        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, pose, dark, blend);
         Studio.Passed?.Invoke("the writing"); Thrift.Spare(scene, sight.Eye, 2 * MathF.Tan(pose.FieldOfView / 2) / 1080, blend == 1 && !Work.Alone);
         Studio.Passed?.Invoke("the thrift"); Studio.Count(scene); Stock.Ahead(scene, blend == 1 && !Work.Alone ? 100000 : 3); Studio.Passed?.Invoke("sending ahead"); return scene;
     }
