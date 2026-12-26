@@ -21,10 +21,9 @@ internal sealed class Marks
     private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .30f, .30f, .52f, .19f, .17f];
     /// <summary>The surface of a mark. Its Z of the vertex color is how clear it is up to 1, and above 1 how much deeper than an ordinary one, see <see cref="PrintsPicture"/>.</summary>
     internal static ShaderMaterial Look => field ??= Made();
-    // The surface draws the floor of the forest once more, pressed, so it needs the pictures of the island.
     private static ShaderMaterial Made()
     {
-        var files = Assets.Load(typeof(Marks).Assembly); return files.Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 }).With("litter", Woods.Picture(files, "litter")).With("shingle", Woods.Picture(files, "shingle"));
+        var files = Assets.Load(typeof(Marks).Assembly); return files.Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 });
     }
 
     private sealed class Sheet { public readonly List<Vertex> Points = []; public readonly List<uint> Faces = []; public Batch? Done; }

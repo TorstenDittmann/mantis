@@ -1,5 +1,7 @@
+//= HAND vec4(.45, 3., .35, .06) HOLD .10
 // Prints and blood on the ground. UV: metres from the middle of the mark, V ahead. Vertex color: x what it is and the share of path, y a number of its own and the share of moss, z how clear or how wet it is, w 0 beside the water, 1 on dry earth and below 0 where rain stands in it.
 //   0 foot of the great ape, 1 its knuckles, 2 paw of a dog, 3 hoof of a deer, 4 straw sandal, 5 scuffed earth, 6 drops of blood, 7 smeared blood, 8 pool of blood, 9 bare foot, 10 wooden sandal
+// It is painted: a dark flat shape, a light rim on the side to which the earth gave way, and nothing else. A trail must be read from ten steps away.
 float rod(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 d = b - a, q = p - a; float t = clamp(dot(q, d) / dot(d, d), 0., 1.); return length(q - d * t) - mix(ra, rb, t); }
 float egg(vec2 p, vec2 at, vec2 r) { vec2 q = (p - at) / r; float l = length(q); return l < 1e-4 ? -min(r.x, r.y) : l * (l - 1.) / length(q / r); }
 float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
@@ -7,7 +9,6 @@ float dice(float a, float b) { return hash21(vec2(floor(a * 97.) + b * 3.7, b * 
 
 // How far a point is outside of the shape.
 float shape(vec2 p, float kind, float own) {
-    p += (vec2(noise2(p * 55. + own * 40.), noise2(p * 55. + own * 40. + 31.)) - .5) * .009;
     // Two teeth of a wooden sandal, the front one deeper.
     if (kind > 9.5) { vec2 q = abs(p - vec2(0., .050)) - vec2(.043, .0095), r = abs(p - vec2(0., -.052)) - vec2(.041, .0085); return min(max(q.x, q.y), max(r.x, r.y)) - .003; }
     if (kind < .5) {
@@ -28,100 +29,38 @@ float shape(vec2 p, float kind, float own) {
     }
     if (kind < 3.5) { p.x = abs(p.x); float d = rod(p, vec2(.013, -.022), vec2(.010, .012), .0105, .0070); return min(join(d, rod(p, vec2(.010, .012), vec2(.0055, .032), .0070, .0022), .006), egg(p, vec2(.013, -.050), vec2(.005, .006))); }
     if (kind < 4.5) return join(egg(p, vec2(0., .055), vec2(.050, .085)), egg(p, vec2(0., -.070), vec2(.040, .060)), .06);
-    if (kind < 5.5) return egg(p, vec2(0.), vec2(.17, .24)) + (noise2(p * 26. + own * 9.) - .5) * .12;
+    if (kind < 5.5) { float d = 1.; for (int k = 0; k < 4; k++) { float f = float(k); d = min(d, rod(p, vec2(-.115 + f * .075, -.10 - .10 * dice(own, f)), vec2(-.095 + f * .068, .04 + .15 * dice(own, f + 9.)), .040, .016)); } return d; }
     float d = join(egg(p, vec2(0., -.075), vec2(.027, .033)), egg(p, vec2(.004, .045), vec2(.042, .036)), .05); d = join(d, rod(p, vec2(.018, -.06), vec2(.024, .03), .020, .024), .02);
     d = min(d, egg(p, vec2(-.028, .098), vec2(.013, .016))); for (int k = 0; k < 4; k++) { float s = float(k); d = min(d, egg(p, vec2(-.006 + s * .0155, .101 - s * s * .0035), vec2(.0082 - s * .0006, .0098))); } return d;
 }
-// Blood: a thick drop, its splash ahead of it, and small ones that flew on. Down is the way the ground falls, as long as it is steep.
-float blood(vec2 p, float kind, float own, vec2 down) {
-    float d; vec2 q = p + (vec2(noise2(p * 38. + own * 70.), noise2(p * 38. + own * 70. + 17.)) - .5) * .020;
-    if (kind < 6.5) {
-        d = egg(q, vec2(0.), vec2(.030 + .014 * dice(own, 1.), .040 + .020 * dice(own, 2.)));
-        for (int k = 0; k < 7; k++) { float f = float(k), way = (dice(own, f + 3.) - .5) * 1.9, far = .045 + .13 * dice(own, f + 13.) * dice(own, f + 33.), r = .0035 + .011 * dice(own, f + 23.) * (1. - far * 4.); vec2 to = vec2(sin(way), cos(way)); d = join(d, rod(q, to * far, to * (far + r * 1.8), max(r, .002), max(r * .35, .001)), .010); }
-    }
-    else if (kind < 7.5) { d = 1.; for (int k = 0; k < 5; k++) { float f = float(k); d = join(d, rod(q, vec2(-.07 + f * .034, -.10 + .05 * dice(own, f)), vec2(-.075 + f * .040, .10 + .09 * dice(own, f + 9.)), .016, .004), .014); } d += (noise2(p * vec2(140., 16.) + own * 9.) - .45) * .018; }
-    else { d = egg(q, vec2(0.), vec2(.15, .18)) + (noise2(p * 13. + own * 31.) - .5) * .13; for (int k = 0; k < 6; k++) { float f = float(k), way = dice(own, f) * 6.28; d = join(d, length(q - vec2(sin(way), cos(way)) * (.18 + .09 * dice(own, f + 8.))) - .010 - .022 * dice(own, f + 5.), .022); } }
-    // On a slope it runs: threads that wander round what lies in their way, and a heavy drop at the end of each.
-    float steep = length(down); if (steep > .03) {
-        vec2 to = down / steep; float t = dot(p, to), x = dot(p, vec2(to.y, -to.x)), big = kind > 7.5 ? 1. : kind > 6.5 ? .55 : .42;
-        for (int k = 0; k < 4; k++) {
-            float f = float(k), from = (f - 1.5) * .060 * big + (dice(own, f + 70.) - .5) * .05 * big, far = big * (.16 + .30 * dice(own, f + 75.)) * smoothstep(.03, .28, steep) + .05 * big; if (dice(own, f + 80.) > .8) continue;
-            float bend = x - from - (noise2(vec2(t * 24., own * 50. + f * 7.)) - .5) * .055 * smoothstep(0., .12, t) - (noise2(vec2(t * 85., own * 30. + f * 3.)) - .5) * .014, along = clamp(t / far, 0., 1.), thick = mix(.019, .009, along) * sqrt(big) + .011 * sqrt(big) * smoothstep(.84, .97, along);
-            d = join(d, max(length(vec2(bend, max(t - far, 0.))) - thick, -t - .02), .016);
-        }
-    }
+// Blood: a thick drop, its splash ahead of it, and small ones that flew on. Down is the way the ground falls, and there it runs.
+float blood(vec2 q, float kind, float own, vec2 down) {
+    float d;
+    if (kind < 6.5) { d = egg(q, vec2(0.), vec2(.030 + .014 * dice(own, 1.), .040 + .020 * dice(own, 2.))); for (int k = 0; k < 4; k++) { float f = float(k), way = (dice(own, f + 3.) - .5) * 1.9, far = .05 + .12 * dice(own, f + 13.), r = .005 + .010 * dice(own, f + 23.); vec2 to = vec2(sin(way), cos(way)); d = join(d, rod(q, to * far, to * (far + r * 1.8), r, r * .35), .010); } }
+    else if (kind < 7.5) { d = 1.; for (int k = 0; k < 4; k++) { float f = float(k); d = join(d, rod(q, vec2(-.07 + f * .042, -.10 + .05 * dice(own, f)), vec2(-.075 + f * .050, .10 + .09 * dice(own, f + 9.)), .017, .004), .014); } }
+    else { d = egg(q, vec2(0.), vec2(.15, .18)); for (int k = 0; k < 4; k++) { float f = float(k), way = dice(own, f) * 6.28; d = join(d, length(q - vec2(sin(way), cos(way)) * (.18 + .09 * dice(own, f + 8.))) - .012 - .022 * dice(own, f + 5.), .022); } }
+    float steep = length(down); if (steep < .03) return d; vec2 to = down / steep; float big = kind > 7.5 ? 1. : .5;
+    for (int k = 0; k < 2; k++) { float f = float(k), far = big * (.18 + .28 * dice(own, f + 75.)) * smoothstep(.03, .28, steep) + .04; vec2 from = vec2(to.y, -to.x) * (f - .5 + .5 * (dice(own, f + 70.) - .5)) * .09 * big; d = join(d, rod(q, from, from + to * far, .009, .014 * sqrt(big)), .016); }
     return d;
 }
-// A dead leaf that the foot pressed in, or that came to lie at its edge: how far outside, and where along it.
-vec3 leaf(vec2 p, float own, float n) {
-    float a = dice(own, n) * 6.28; vec2 at = vec2(dice(own, n + 1.) - .5, dice(own, n + 2.) - .5) * vec2(.20, .34), q = p - at; q = vec2(cos(a) * q.x + sin(a) * q.y, cos(a) * q.y - sin(a) * q.x);
-    float l = .034 + .022 * dice(own, n + 3.), t = clamp(q.y / l * .5 + .5, 0., 1.), w = l * .52 * sin(3.1416 * pow(t, .8)) * (1. + .10 * sin(q.y * 520.)); return vec3(max(abs(q.x) - w, abs(q.y) - l), q);
-}
-float leaves(vec2 p, float kind, float own, out vec3 near, out float which) {
-    near = vec3(1.); which = 0.; if (kind > 5.5 && kind < 8.5 || kind > 1.5 && kind < 3.5) return 1.;
-    for (int k = 0; k < 4; k++) { float n = float(k) * 5. + 40.; if (dice(own, n + 4.) > .62) continue; vec3 d = leaf(p, own, n); if (d.x < near.x) { near = d; which = dice(own, n + 5.); } } return near.x;
-}
-// The weight goes over the print from the heel to the toes, and more to one side.
-float weight(vec2 p, float kind, float own) {
-    float side = (dice(own, 60.) - .5) * 5.; if (kind < .5 || kind > 8.5) return clamp(.78 + .55 * exp(-pow((p.y + .16) / .075, 2.)) + .75 * smoothstep(.02, .10, p.y) * dice(own, 61.) + p.x * side, .45, 1.8);
-    if (kind < 1.5) return clamp(1.1 + p.y * 9. + p.x * side, .5, 1.8); return clamp(1. + (p.y * (dice(own, 62.) - .3) * 9. + p.x * side), .5, 1.6);
-}
-float high(vec2 p, float kind, float own) {
-    float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : kind < 4.5 ? .6 : kind < 5.5 ? .9 : .6, floor0 = smoothstep(.001, -.010 * big, d), press = weight(p, kind, own);
-    float crumb = noise2(p * 210. + own * 13.) * .6 + noise2(p * 90. + own * 7.) * .7, clod = noise2(p * 38. + own * 17.);
-    // The earth gives way to one side, so the rim is high there and torn, and nearly nothing across from it.
-    float turn = dice(own, 63.) * 6.28, lean = .5 + .5 * dot(normalize(p + vec2(1e-4)), vec2(cos(turn), sin(turn))); lean *= lean;
-    float h = -.026 * big * press * smoothstep(.005 * big, -.015 * big, d) + .019 * big * lean * exp(-pow(max(d, 0.) / (.013 * big) - .7, 2.) * 1.3) * smoothstep(.10, .85, clod * .8 + crumb * .35);
-    // Under the foot the earth is smooth and has fine cracks. Outside it is loose.
-    h += .0028 * crumb * smoothstep(.05, 0., d) * (1. - .88 * floor0) + .0035 * clod * floor0 - .0016 * floor0 * smoothstep(.09, .0, abs(noise2(p * 34. + own * 3.) - .5));
-    if (kind > 3.5 && kind < 4.5) h += .0022 * sin(p.y * 520. + sin(p.x * 130.)) * smoothstep(0., -.01, d);
-    if (kind > 4.5 && kind < 5.5) h += .016 * (crumb - .6);
-    vec3 l; float w; float f = leaves(p, kind, own, l, w); if (f < .004) h += .0022 * smoothstep(.0008, -.0012, f) - .0008 * smoothstep(.0014, 0., abs(l.y)) * smoothstep(0., -.002, f);
-    return h;
-}
-// The floor of the forest at a place, as Island draws it: the color, and the height of what lies there. A macro, because a function cannot take a texture on every backend.
-#define FLOOR(at, into) { vec4 a0 = texture(litter, (at) / 1.25), b0 = texture(mossy, (at) / 1.1); float fine = cloud((at) * 3.1), wide = cloud((at) * .23), crumbs = texture(shingle, (at).yx / .9).a; vec4 e0 = vec4(mix(vec3(.050, .034, .022), vec3(.095, .068, .045), fine) * (.75 + .5 * crumbs), .30 + .25 * crumbs); e0 = mix(e0, vec4(a0.rgb * .8, a0.a), smoothstep(.55, .85, a0.a + .5 * (wide - .5)) * .8); a0.rgb *= mix(vec3(.62, .60, .60), vec3(1.15, 1.05, .95), wide); b0.rgb *= mix(vec3(.45, .52, .42), vec3(.82, .76, .55), fine); vec3 r0 = vec3(a0.a, b0.a * .9 + .1, e0.a) * .6 + share; r0 *= step(vec3(.004), share); float t0 = max(r0.x, max(r0.y, r0.z)); r0 = max(r0 - t0 + .16, 0.); r0 /= r0.x + r0.y + r0.z; into = a0 * r0.x + b0 * r0.y + e0 * r0.z; }
-float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv), p = i.uv, ground = i.position.xz;
-    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., heavy = max(i.color.z - 1., 0.), clear = min(i.color.z, 1.), flood = step(i.color.w, -.01), damp = 1. - max(i.color.w, 0.), det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det;
-    vec3 across = (px * uy.y - py * ux.y) / det, along = (py * ux.x - px * uy.x) / det, up = normalize(i.normal);
-    float path = fract(what), moss = fract(mine) * (1. - path); vec3 share = vec3(max(0., 1. - path - moss), moss, path); float e = max(.0010, .5 * max(length(ux), length(uy))), near = smoothstep(.02, .003, e), grain = noise2(p * 300. + own * 50.);
-    vec4 here; FLOOR(ground, here);
+    float what = i.color.x * 11. + .001, kind = floor(what), mine = i.color.y * 64. + .001, own = (floor(mine) + .5) / 64., heavy = clamp(i.color.z - 1., 0., 1.), clear = min(i.color.z, 1.), damp = 1. - max(i.color.w, 0.), path = fract(what), moss = fract(mine) * (1. - path);
+    // One slow look bends the outline as a hand would, the other makes the few flat patches inside.
+    vec3 up = normalize(i.normal); float bent = noise2(i.uv * 42. + own * 40.) - .5, part = noise2(i.uv * mix(vec2(23.), vec2(34., 6.), step(4.5, kind) * step(kind, 5.5)) + own * 90.); vec2 p = i.uv + vec2(bent, -bent) * .009; float e = max(.0012, fwidth(i.uv.y));
+    s.metallic = 0.; s.occlusion = 1.; s.normal = up;
     if (kind > 5.5 && kind < 8.5) {
-        // It fills what is low between needles and leaves first, and what stands out of it stays dry. Around it the ground has drunk.
-        vec3 fall = vec3(up.x, 0., up.z) / max(up.y, .2); vec2 down = vec2(dot(fall, across), dot(fall, along)); float d = blood(p, kind, own, down), fill = max(d, -.045) + (here.a - .45) * mix(.050, .085, smoothstep(-.012, -.030, d)), k = max(e, .0012);
-        float film = smoothstep(k, -k, fill), thick = smoothstep(-.004, -.034, fill), soak = smoothstep(.030, -.004, d + .016 * noise2(p * 90.) + (here.a - .4) * .02), wet = smoothstep(.2, .8, clear);
-        vec3 c = here.rgb * mix(vec3(1.), vec3(.62, .36, .30), soak), red = mix(vec3(.050, .011, .006), vec3(.066, .0030, .0014), clear); c = mix(c, mix(here.rgb * vec3(.55, .09, .06) + red * .35, red * mix(1., .55, thick), .35 + .65 * thick), film);
-        float d1 = blood(p + vec2(e, 0.), kind, own, down) - d, d2 = blood(p + vec2(0., e), kind, own, down) - d;
-        // Thick blood has a round edge and lies level.
-        s.normal = normalize(up + (across * d1 + along * d2) / e * film * (1. - thick) * .22 * near); s.baseColor = c * (.85 + .3 * grain * (1. - thick)); s.roughness = mix(mix(.92, .74, soak), mix(.66, mix(.44, .11, thick), wet), film);
-        s.alpha = max(soak * .92, film); s.occlusion = mix(mix(.55, 1., here.a), 1., film); s.metallic = 0.; return;
+        // Fresh blood is bright with one light in it, old blood brown and dull. Around it the ground has drunk.
+        vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv); float det = ux.x * uy.y - ux.y * uy.x; det = abs(det) < 1e-12 ? 1e-12 : det; vec3 fall = vec3(up.x, 0., up.z) / max(up.y, .2);
+        float d = blood(p + bent * (kind > 7.5 ? .07 : .016), kind, own, vec2(dot(fall, px * uy.y - py * ux.y), dot(fall, py * ux.x - px * uy.x)) / det), film = smoothstep(e, -e, d), thick = smoothstep(.45, .55, part + smoothstep(0., -.03, d) * .4);
+        s.baseColor = mix(vec3(.090, .040, .048), mix(vec3(.105, .026, .022), vec3(.150, .012, .014), clear) * mix(1.3, .75, thick), film); s.roughness = mix(.9, mix(.7, .22, clear), film); s.alpha = max(film, .45 * step(d, .014 * step(.45, part))); return;
     }
-    float h = high(p, kind, own); vec2 slope = vec2(high(p + vec2(e, 0.), kind, own) - h, high(p + vec2(0., e), kind, own) - h) / e;
-    // Whoever carries something heavy goes in deeper, and more earth comes up beside it.
-    h *= mix(1., .5, flood); slope *= mix(1., .6, flood); h *= 1. + 1.3 * heavy; slope *= 1. + 1.3 * heavy;
-    float d = shape(p, kind, own), big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : .7, deep = smoothstep(.003 * big, -.011 * big, d), rim = smoothstep(.040 * big, .004 * big, d) * (1. - deep), scuffed = step(4.5, kind) * step(kind, 5.5);
-    // The needles went aside with the foot, so the picture is drawn out over the rim and lies on its side there.
-    vec2 pushed = ground - (across.xz * slope.x + along.xz * slope.y) * .012 * rim * near; vec4 beside; FLOOR(pushed, beside);
-    // What the foot held is pressed flat into dark damp earth. Where the weight was, the earth itself shows.
-    float bare = smoothstep(.35, .75, weight(p, kind, own) * .55 + noise2(p * 42. + own * 12.) * .55 - here.a * .35 + damp * .25), clod = noise2(p * 120. + own * 5.); vec3 mud = mix(vec3(.046, .028, .016), vec3(.086, .053, .029), clod * .6 + grain * .4) * mix(1., .68, damp);
-    vec3 flat_ = mix(here.rgb * vec3(.58, .50, .45), mud, bare * mix(.55, .80, path)), c = mix(beside.rgb * mix(1., 1.22, rim), flat_, deep);
-    // Earth that came up lies in crumbs on the rim.
-    float up_ = smoothstep(.002, .010, h) * smoothstep(.42, .62, clod * .6 + grain * .5); c = mix(c, mud * 1.25, up_ * .55);
-    if (scuffed > .5) { deep = smoothstep(.01, -.09, d) * smoothstep(.2, .6, noise2(p * 24. + own * 5.) + .3 * grain); c = mix(beside.rgb, mud, deep * .85); }
-    vec3 l; float w, f = leaves(p, kind, own, l, w), on = smoothstep(.0008, -.0008, f) * step(d, .035);
-    c = mix(c, mix(vec3(.135, .052, .016), vec3(.075, .044, .022), w) * (.6 + .5 * noise2(p * 160.)) * mix(1., .55, deep), on);
-    // The heights of the needles bend the light beside the print, and hardly any more under it.
-    const float q = .0045; vec4 hx, hz; FLOOR(pushed + vec2(q, 0.), hx); FLOOR(pushed + vec2(0., q), hz); float relief = .022 * mix(1.2, .30, deep) / q * near;
-    vec3 n = normalize(up - (across * slope.x + along * slope.y) * near - relief * vec3(hx.a - beside.a, 0., hz.a - beside.a));
-    s.baseColor = c; s.roughness = mix(mix(.90, mix(.80, .46, max(damp, bare * .45)), deep), .62, on); s.occlusion = mix(mix(.45, 1., beside.a), mix(.55, .85, smoothstep(-.030, -.012, h)), deep);
-    s.alpha = clear * max(max(deep, rim), up_ * .9); if (scuffed > .5) s.alpha = clear * smoothstep(.03, -.06, d); s.alpha = max(s.alpha, on * smoothstep(.1, .4, clear));
-    if (flood > .5) {
-        // Shallow and full to the brim: the water lies level, takes the light of the sky and lets the mud through at its edge.
-        float wet = smoothstep(.0035, -.0035, d + (clod - .5) * .010) * clear, lap = smoothstep(.012, -.012, d); vec2 stir = vec2(noise2(p * 34. + own * 9.), noise2(p * 34. + own * 9. + 21.)) - .5;
-        s.baseColor = mix(s.baseColor * mix(1., .70, smoothstep(.030, .0, d)), mix(vec3(.13, .115, .095), vec3(.31, .325, .335), lap), wet); s.metallic = .85 * wet; s.roughness = mix(s.roughness, .07, wet); s.alpha = max(s.alpha, wet); s.normal = normalize(mix(n, up + (across * stir.x + along * stir.y) * .05, wet)); s.occlusion = mix(s.occlusion, 1., wet); return;
-    }
-    // Beside the stream the ground water comes up and fills what is deepest.
-    float pond = smoothstep(.55, .95, damp) * smoothstep(-.0185, -.0215, h) * clear; s.baseColor = mix(s.baseColor, vec3(.012, .012, .010), pond); s.roughness = mix(s.roughness, .035, pond); s.alpha = max(s.alpha, pond); s.normal = normalize(mix(n, up, pond)); s.occlusion = mix(s.occlusion, 1., pond); s.metallic = 0.;
+    float big = kind < 1.5 ? 1. : kind < 3.5 ? .45 : .7, scuffed = step(4.5, kind) * step(kind, 5.5), d = shape(p, kind, own) + scuffed * (part - .45) * .05, deep = smoothstep(e, -e, d + .001), turn = dice(own, 63.) * 6.28;
+    // Earth that came up lies on one side only, broad there and thin at its ends. A heavy step throws up more.
+    float lean = dot(normalize(p + vec2(1e-4)), vec2(cos(turn), sin(turn))), wide = big * (.016 + .012 * heavy) * smoothstep(-.35, .75, lean + bent), rim = smoothstep(wide, wide - 2. * e, d) * step(.001, wide) * (1. - deep) * (1. - scuffed);
+    // Three grounds: leaves and earth, moss, and the trodden way. The print is their shade, a little violet, darker where the weight was.
+    vec3 earth = mix(mix(vec3(.105, .060, .046), vec3(.052, .070, .040), smoothstep(.3, .6, moss)), vec3(.125, .080, .060), path); float press = smoothstep(.40, .52, part + .25 * (p.y / big) * (dice(own, 62.) - .3) * 8. + .2 * heavy);
+    s.baseColor = mix(earth * vec3(1.75, 1.6, 1.35), earth * mix(vec3(.62, .54, .66), vec3(.36, .30, .44), press) * mix(1., .72, damp), deep); s.roughness = mix(.92, mix(.85, .5, damp), deep); s.alpha = clear * max(deep * mix(.94, .7, scuffed), rim * .85);
+    // Beside the stream, and where rain has stood, water lies in it: level, and full of sky.
+    float pond = max(step(i.color.w, -.01) * smoothstep(e, -e, d - .003), step(.75, damp) * press * smoothstep(-.006, -.010, d)) * clear;
+    s.baseColor = mix(s.baseColor, vec3(.075, .092, .110), pond); s.roughness = mix(s.roughness, .08, pond); s.alpha = max(s.alpha, pond);
 }
