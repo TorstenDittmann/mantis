@@ -93,6 +93,8 @@ static class Head
     }
 
     /// <summary>How high above the eye the brow begins. On a face with bones it grows on the edge of the socket.</summary>
+    /// <summary>The bow of a brow from its inner end, 0, to its outer one. It rises outward, and only then falls: the other way round everybody looks sad.</summary>
+    public static float Bow(float t) => Who.Is.Bony > 0 ? -1.9f + 7.6f * Sin(Math.Clamp(t, 0, 1) * 2.05f) - 1.7f * t : 5.2f * Sin(Math.Clamp(t, 0, 1) * 2.25f) - 2.5f * t;
     public static float Arch => Who.Is.Bony > 0 ? 14.8f : 13.4f;
     public static void Both(Action<float> side) { side(1); side(-1); }
 
