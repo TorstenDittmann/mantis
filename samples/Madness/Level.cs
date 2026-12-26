@@ -175,7 +175,14 @@ internal sealed class Level(Place[] places)
     };
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
     // Land that no chapter paints in its own way.
-    private Blanket Plain() => new(this, Ground!, (at, _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))), Snow.Ground);
+    private Blanket Plain()
+    {
+        Vector4 Colour(Vector3 at, Vector3 _) => Shade(at, Snow.Shade(_ground!(at.X, at.Z))); var last = _last; _last = null;
+        return _plain = last != null && last.Again(this, Ground!, Colour) ? last : new(this, Ground!, Colour, Snow.Ground);
+    }
+    private Blanket? _plain, _last;
+    /// <summary>What was laid before, whose snow this one may take over.</summary>
+    public Level? Before { init => _last = value?._plain; }
     /// <summary>Lay the snow on the land before anybody looks at it.</summary>
     public IEnumerable<float> Snowfall() => Ground != null && !GroundDrawn ? (Blanket ??= Plain()).Load() : [];
     public void Draw(Scene scene, World world, in Sight sight)

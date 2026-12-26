@@ -39,7 +39,7 @@ internal sealed class CubeCamp : Place
         }
     }
     private readonly Rubble _heap = new(); private readonly List<Thing> _tins = []; private Mesh[]? _tin; private readonly Litter _litter = new();
-    public override IEnumerable<float> Load(World world) { var parts = new List<Mesh>(); foreach (var part in Finds.Opened()) { parts.Add(part); yield return parts.Count / 14f; } _tin = [.. parts]; foreach (float share in _litter.Load()) yield return .6f + .4f * share; }
+    public override IEnumerable<float> Load(World world) { var parts = new List<Mesh>(); foreach (var part in Finds.Opened()) { parts.Add(part); yield return parts.Count / 14f; } _tin = [.. parts]; foreach (float share in _litter.Load()) yield return .6f + .2f * share; foreach (float share in SledgeLook.Pack(["dynamite", "fuel", "bed"])) yield return .8f + .2f * share; }
 
     public override void Lay(World world, Level level)
     {

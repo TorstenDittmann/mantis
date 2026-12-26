@@ -171,9 +171,18 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             Scene scene; Swatches.Whole = look == 2; Wardrobe.Early = true; try { scene = game.Draw(is3D, aspect, 0, blend); } finally { Swatches.Whole = Wardrobe.Early = false; }
             // Clouds, a near focus and shots come and go in every chapter. A scene that has them all covers those that do not.
             if (scene.Atmosphere is { Clouds: null } air && world.Air.Deep < .5f) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .5f, Base = 3500, Thickness = 1900, Density = .001f, Shadow = .3f } };
-            if (look == 2) { scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); Aftermath.Every(scene, world.Hero.Feet, (float)game.TickAt(1) / 60); Limbs.Every(scene, world.Hero.Feet); Wardrobe.Early = true; Wardrobe.Every(scene, world); Wardrobe.Early = false; game._heaven.Every(scene, world); foreach (var place in world.Level.Places) place.Every(scene); }
+            if (look == 2) foreach (var more in game.Every(scene)) { more(); if (blend < 1 && clock.ElapsedMilliseconds > 5) { yield return null; clock.Restart(); } }
             yield return scene; clock.Restart();
         }
+    }
+
+    // What a beat shows only now and then, one thing after the other.
+    private IEnumerable<Action> Every(Scene scene)
+    {
+        var at = _world.Hero.Feet; scene.DepthOfField ??= new DepthOfField(1, .5f, .002f); yield return () => Aftermath.Every(scene, at, (float)TickAt(1) / 60);
+        foreach (var weapon in Armory.Every(scene, Matrix4x4.CreateTranslation(at))) yield return weapon;
+        yield return () => Limbs.Every(scene, at); yield return () => { Wardrobe.Early = true; Wardrobe.Every(scene, _world); Wardrobe.Early = false; }; yield return () => _heaven.Every(scene, _world);
+        foreach (var place in _world.Level.Places) yield return () => place.Every(scene);
     }
 
     // ---- Looking ahead

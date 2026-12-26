@@ -29,7 +29,7 @@ internal static class Thrift
         private Task<T>? _task; private IEnumerator<T?>? _steps;
         public T? Look()
         {
-            if (!Work.Alone) { _task ??= Task.Run(() => { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); }); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
+            if (!Work.Alone) { T Make() { foreach (var step in steps) if (step != null) return step; throw new InvalidOperationException(); } _task ??= _waits ? Task.Run(Make) : Work.Later(Make); if (_waits) _task.Wait(); return _task.IsCompletedSuccessfully ? _task.Result : null; }
             if (_busy != null && _busy != this && !_waits) return null; _busy = this; _steps ??= steps.GetEnumerator();
             while (_waits || Clock.ElapsedMilliseconds < 3) if (_steps.MoveNext() && _steps.Current is { } made) { _busy = null; return made; }
             return null;

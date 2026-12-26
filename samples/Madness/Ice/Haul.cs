@@ -31,6 +31,7 @@ internal sealed class Cargo(Sea sea) : Place
     /// <summary>Who catches on the beach.</summary>
     public string[] Catchers { get; init; } = ["gedney", "lake"];
     public static readonly (string Name, float Heavy, int Floe, Vector2 Off)[] Plan = [("dynamite", .45f, 5, new(.4f, .6f)), ("fuel", .40f, 4, new(.5f, 0)), ("rifle", .2f, 2, new(-.3f, .2f)), ("food", .30f, 3, new(.2f, -.4f)), ("rope", .15f, 1, new(.4f, .1f))];
+    public override IEnumerable<float> Load(World world) => SledgeLook.Pack([.. Plan.Select(p => p.Name), "tents", "wireless"]);
     // One sheet of ice that broke: the pieces fit together, and each has a shape and a size of its own.
     private static readonly (Vector2 Middle, Vector2 Half, float Turn)[] Broken = [(new(-14.9f, -27.3f), new(3.9f, 1.9f), .10f), (new(-8.4f, -27.7f), new(2.3f, 2.5f), -.35f), (new(-18.2f, -22.6f), new(2.2f, 2.9f), .30f), (new(-13.3f, -22.2f), new(1.75f, 3.1f), -.12f), (new(-7.5f, -22.3f), new(3.6f, 2.8f), .22f), (new(-11.6f, -16.8f), new(3.0f, 2.1f), -.45f)]; private readonly List<Vector2> _from = [];
     // How wide the water is between two floes, or between a floe and the beach.

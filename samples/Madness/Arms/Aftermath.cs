@@ -29,7 +29,7 @@ internal sealed class Aftermath
     public static void Every(Scene scene, Vector3 at, float now)
     {
         var all = new ImpactEffects(1); ulong id = 0; foreach (var effect in (ImpactEffect[])[Fire(1), Powder(1), Chips(at.Y), Bleed(true, 1, at.Y), Boom(at.Y, true), Fizzle(1, true)]) all.Record(new(++id, now - .02f, at, Vector3.UnitY, Seed: (uint)id), effect);
-        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" }); Charge.Every(scene, here); Flask.Every(scene, here); if (Stock.Named("arms")) Armory.Every(scene, here); if (Stock.Named("tools")) IceAxe.Draw(scene, here);
+        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" }); Charge.Every(scene, here); Flask.Every(scene, here);
     }
 
     private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
