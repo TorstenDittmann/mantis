@@ -17,7 +17,7 @@ internal static class FortShape
     /// <summary>The living half of it, which grows out of the hollow one. Woods plants it.</summary>
     public static PlacedPlant Crown { get { var at = Fort.World(Fort.Trunk.X + .05f, Fort.Trunk.Y - .20f); return new(at.X, at.Z) { Height = at.Y + 2.0f, Scale = .68f, Turn = 2.1f, Tint = new(.90f, .36f, .045f), Rank = 0 }; } }
 
-    private static readonly House Walls = new("fort", (m, fine, _) => { Trunk(m, fine); Fence(m, fine); Gate(m, fine); Inside(m, fine); }, 6) { Plain = 38 };
+    private static readonly House Walls = new("fort", (m, fine, _) => { Few.Steps(m, fine); Trunk(m, fine); Fence(m, fine); Gate(m, fine); Inside(m, fine); }, 6) { Plain = 16 };
 
     // ---------------------------------------------------------------- the maple
 
@@ -49,7 +49,7 @@ internal static class FortShape
     {
         float a = Dice(k, 5) * Tau, r = Sqrt(Dice(k, 6)), y = (1 - r * r) * .5f * Dice(k, 7) - .10f * Dice(k, 8); var at = heart + new Vector3(Cos(a) * r, y, Sin(a) * r) * wide; var up = Vector3.Normalize(new Vector3(Cos(a) * r, .9f, Sin(a) * r) + new Vector3(Dice(k, 9) - .5f, 0, Dice(k, 10) - .5f)); var on = Vector3.Normalize(Vector3.Cross(up, new Vector3(Dice(k, 11) - .5f, .1f, Dice(k, 12) - .5f))); var side = Vector3.Cross(up, on); float s = .15f + .08f * Dice(k, 13);
         var tone = Vector3.Lerp(new(1.25f, 1.05f, .8f), new(.80f, .42f, .9f), Dice(k, 14)) * (.8f + .5f * Math.Clamp(y * 2 + .3f, 0, 1)); if (k % 6 == 0) tone = new(1.45f, 2.6f, 1.0f);
-        foreach (float turn in (float[])[-1.9f, -.85f, 0, .85f, 1.9f]) { float l = s * (1 - .16f * Abs(turn)); m.Stalk(Leaf, at, at + (on * Cos(turn) + side * Sin(turn)) * l, s * .30f, tone, new(0, -.02f, 0)); }
+        foreach (float turn in (float[])[-1.9f, -.85f, 0, .85f, 1.9f]) { float l = s * (1 - .16f * Abs(turn)); var way = on * Cos(turn) + side * Sin(turn); var wide_ = Vector3.Cross(up, way) * (s * .27f); var middle = at + way * (l * .5f) + up * (l * .06f); m.Quad(Leaf, at, middle + wide_, at + way * l, middle - wide_, up, new(tone, 1), default, new(.05f, .02f), new(.1f, 0), new(.05f, -.02f)); }
     }
 
     // ---------------------------------------------------------------- the fence
@@ -77,6 +77,7 @@ internal static class FortShape
     }
     private static void Acorn(Maker m, Vector3 at, float r, int k)
     {
+        if (m.Coarse) return;
         m.Turned(Nut, at - new Vector3(0, r * 1.5f, 0), [new(0, 0), new(r * .35f, r * .25f), new(r * .86f, r * .95f), new(r * .92f, r * 1.6f)], Vector3.One * (.85f + .4f * Dice(k, 29)), 7); m.Turned(Nut, at, [new(r * 1.12f, 0), new(r * .95f, r * .55f), new(r * .3f, r * .85f), new(0, r * 1.2f)], new(.52f, .56f, .62f), 7);
     }
 
@@ -107,6 +108,7 @@ internal static class FortShape
 
     private static readonly House Straw_ = new("fort-doll", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         m.Log(Stick, new(0, -.15f, 0), new(0, 1.32f, 0), .032f, .026f, default, new(.9f, .74f, .6f), .08f, 6); m.Log(Stick, new(-.40f, .94f, 0), new(.42f, 1.00f, .02f), .024f, .020f, default, new(.9f, .74f, .6f), .08f, 6); var gold = new Vector3(1.15f, .92f, .52f);
         // Two bundles, tied at the waist, wide below as a coat is.
         m.Tube(Looks.Straw, [new(0, 1.06f, 0), new(0, .92f, 0), new(0, .70f, 0), new(0, .60f, 0)], t => .10f + .055f * Sin(t * PI) - .02f * t, gold, 9, (a, t) => 1 + .07f * Sin(a * Tau * 5 + t * 3), 4, true); m.Tube(Looks.Straw, [new(0, .62f, 0), new(0, .45f, 0), new(0, .22f, 0)], t => .09f + .15f * t, gold * .92f, 10, (a, t) => 1 + .10f * Sin(a * Tau * 5) * t, 5, true); m.Lash(Looks.Rope, new(0, .61f, 0), Vector3.UnitY, .100f, .013f, 3);

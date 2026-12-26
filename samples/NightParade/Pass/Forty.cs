@@ -165,7 +165,7 @@ internal static class Forty
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!canvas.Sees(Center, 16, 170)) return; var (all, last, snow, cap) = Made.Value; all.Draw(canvas, Matrix4x4.CreateTranslation(Center)); last.Draw(canvas, His);
-        canvas.Scene.Batches.Add(new(snow, [new(Matrix4x4.CreateTranslation(Center), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-forty-snow", ShadowCascades = 0b0011, Layers = Shades.Fine });
+        canvas.Scene.Batches.Add(new(snow, [new(Matrix4x4.CreateTranslation(Center), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-forty-snow", Passes = RenderPass.Color, Layers = Shades.Fine });
         if (!Off(w)) canvas.Scene.Batches.Add(new(cap, [new(Matrix4x4.CreateTranslation(New.Feet), Vector4.One)]) { StaticTransforms = true, Id = "yunomori-forty-cap", ShadowCascades = 1, Layers = Shades.Fine });
         if (Vector3.Distance(canvas.Eye, New.Feet) > 30 || !Likeness.Here("frozen")) return;
         var face = _face ??= new("frozen"); face["jawOpen"] = .95f; face["eyeBlinkLeft"] = .28f; face["eyeBlinkRight"] = .34f; face["browInnerUp"] = .7f; face["mouthStretchLeft"] = .25f; face["mouthStretchRight"] = .25f; face.Gaze = new(.05f, -.16f); face.Turn = new(.05f, -.12f, .04f); face.Alone(canvas, Matrix4x4.CreateTranslation(0, .080f, 0) * His);

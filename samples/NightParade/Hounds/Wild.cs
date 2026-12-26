@@ -27,12 +27,12 @@ internal static class Pelts
     private static SkinnedModel Grow(Kin kin, int level)
     {
         string name = Names[(int)kin][level];
-        SkinnedModel Painted(string who, Frame? frame = null) => DogCoat.Grow(Kept.Load(who + name), 1, DogLook.Skin, DogLook.Fur, DogLook.Hair, frame);
+        SkinnedModel Painted(string who, Frame? frame = null) => DogCoat.Grow(Kept.Load(who + name), DogLook.Skin, frame);
         if (kin == Kin.Wolf) return Painted("wolf-"); if (kin == Kin.Hind) return Painted("hind-", HindBody.Frame); if (kin == Kin.Serow) return Painted("serow-", HindBody.Short);
         if (kin == Kin.Boar) return Painted("boar-", BoarBody.Frame);
         // Her young wear the same body with stripes, a short face and no tusks yet.
         var part = Kept.Load("boar-" + name)[0]; var points = part.Mesh.Vertices.ToArray().Select(v => v with { Position = v.Color.Z is > 3.5f / 16 and < 4.5f / 16 ? BoarBody.Young(BoarBody.Nape) : BoarBody.Young(v.Position), Color = v.Color.Z > .05f ? v.Color : BoarBody.Striped(v.Color, v.Position) }).ToArray();
-        return DogCoat.Grow([new("body", new Mesh(points, part.Mesh.Indices), [.. part.Palette], [.. part.Palette.Select(_ => Matrix4x4.Identity)], [.. part.Influences])], 1, DogLook.Skin, DogLook.Fur, DogLook.Hair, BoarBody.Frame);
+        return DogCoat.Grow([new("body", new Mesh(points, part.Mesh.Indices), [.. part.Palette], [.. part.Palette.Select(_ => Matrix4x4.Identity)], [.. part.Influences])], DogLook.Skin, BoarBody.Frame);
     }
 }
 
@@ -82,7 +82,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         var (from, to) = _dog != null ? (_dog.PlaceBefore, _dog.Place) : (_hind!.PlaceBefore, _hind.Place); var (before, bones) = _dog != null ? (_dog.Before, _dog.Bones) : (_hind!.Before, _hind.Bones);
         if (Is == Kin.Serow) { HindBody.Shorten(before, _shortBefore ??= new Bone[before.Length]); HindBody.Shorten(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
         if (Is is Kin.Boar or Kin.Shoat) { BoarBody.Take(before, _shortBefore ??= new Bone[before.Length]); BoarBody.Take(bones, _short ??= new Bone[bones.Length]); (before, bones) = (_shortBefore, _short); }
-        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 7 ? 0 : far < 22 ? 1 : 2 : far < 9 ? 0 : far < 24 ? 1 : 2;
+        var at = Vector3.Lerp(from.At, to.At, blend) * k; float turn = to.Turn - from.Turn; turn -= MathF.Round(turn / MathF.Tau) * MathF.Tau; float far = Vector3.Distance(at, canvas.Eye); int shade = Pelts.Shade(Is), level = Is == Kin.Wolf ? far < 5 ? 0 : far < 16 ? 1 : 2 : far < 6 ? 0 : far < 18 ? 1 : 2;
         float side = float.Lerp(_fallen, Fallen, blend); var stand = (side > 0 ? Matrix4x4.CreateRotationZ(1.48f * side) * Matrix4x4.CreateTranslation(0, .17f * side, 0) : Matrix4x4.Identity) * Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * (Is == Kin.Serow ? Matrix4x4.CreateScale(k * 1.02f, k * .87f, k) : Matrix4x4.CreateScale(k)) * Matrix4x4.CreateTranslation(at); string id = Is switch { Kin.Wolf => "wolf", Kin.Serow => "serow", Kin.Boar => "boar", Kin.Shoat => "shoat", _ => "deer" };
         Add(level, false); Add(shade, true); if (!eyes || _dog == null || far < 5) return;
         // Two eyes give back whatever light there is. They shut now and then.
