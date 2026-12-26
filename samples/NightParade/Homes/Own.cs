@@ -12,7 +12,7 @@ namespace MantisProject.Homes;
 /// <summary>
 /// The hut on the mountain becomes yours, after the stroke for this year is cut. One climbs up to the three holes in its roof, splits wood and lights the hearth, and breaks open what the teacher has shut away.
 /// Nothing of it is a menu: what is broken is seen, and each step is done where it is. Facts: "own.straw" (paid, there), "own.roof" (0 to 12, four for each hole), "own.log", "own.wood" (0 to 3, in), "own.hearth"
-/// (laid, 1, 2, spark, lit), "own.post" (in), "own.alcove" (0 to 6), "own.paper" and "own.seed" (bought), "own.door" (0 to 8, four for each leaf), "own.garden" (0 to 7), "own.sown" (the day), "own.days" (nights since the stroke), "own.tied.0" to "own.tied.2" (the day on which a hole was shut), "own.met.carpenter", "own.met.oyuki" and "own.met.kichi" (who has been here), "own.cloth" (from Oyuki), "own.step" (what lies before the door), "own.has.HUNT" (what stands in the alcove), "own.rested", "own.hoops", "own.plank" and "own.cotton" (bought), "own.bath" (0 to 7), "own.bucket" (full), "own.heated" and "own.bathed" (the day), "own.rack" (0 to 5), "own.strokes", "own.honed" (the day), "own.den" (0 to 3), "own.dogslept" (the day), and "own.done" when nothing is left to do.
+/// (laid, 1, 2, spark, lit), "own.post" (in), "own.alcove" (0 to 6), "own.paper" and "own.seed" (bought), "own.door" (0 to 8, four for each leaf), "own.garden" (0 to 7), "own.sown" (the day), "own.days" (nights since the stroke), "own.tied.0" to "own.tied.2" (the day on which a hole was shut), "own.met.carpenter", "own.met.oyuki" and "own.met.kichi" (who has been here), "own.cloth" (from Oyuki), "own.step" (what lies before the door), "own.has.HUNT" (what stands in the alcove), "own.rung" (the day on which somebody answered the bell), "own.rested", "own.hoops", "own.plank" and "own.cotton" (bought), "own.bath" (0 to 7), "own.bucket" (full), "own.heated" and "own.bathed" (the day), "own.rack" (0 to 5), "own.strokes", "own.honed" (the day), "own.den" (0 to 3), "own.dogslept" (the day), and "own.done" when nothing is left to do.
 /// </summary>
 internal static class Own
 {
@@ -20,7 +20,7 @@ internal static class Own
     public const int Price = 30;
     private static readonly Vector2 Block = new(-3.62f, Z + .62f); private static readonly Vector3 Bed = new(-X + .40f, F + .5f, .98f), StepAt = new(.34f, .24f, Z + Out + .24f);
 
-    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1, Mends, Laid = -999, Pulled = -999, Comes = -1, Soak = -1, Den = -1, Does = -999, Planes = -999, Hones = -999, Said, SaidAt = 999; public string Guest = "", Says = ""; public float Hour = float.NaN; public string Who = ""; public Vector3 From, Stood; public float Walked; public bool Down; public float Tilt = float.NaN; }
+    private sealed class Now { public int Up = -1, Went, Since = 99, Split = -999, Slept = -1, Blown = -999, Struck = -999, Fell = -999, Board = -1, Mends, Laid = -999, Pulled = -999, Comes = -1, Soak = -1, Den = -1, Does = -999, Planes = -999, Hones = -999, Rang = -999, Heard = -1, Unheard = -1, Said, SaidAt = 999; public string Guest = "", Says = ""; public float Hour = float.NaN; public string Who = ""; public Vector3 From, Stood; public float Walked; public bool Down; public float Tilt = float.NaN; }
     private static readonly ConditionalWeakTable<ProjectGame, Now> Games = []; private static Now Of(ProjectGame w) => Games.GetValue(w, _ => new());
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
@@ -71,6 +71,9 @@ internal static class Own
         if (n.Mends > 0) { n.Mends--; if (h.Act != Act.Down && h.Health > 0) h.Health = MathF.Min(100, h.Health + .2f); }
         // The nights are counted from the stroke on, wherever one sleeps. Straw goes grey by them, and seed comes up.
         if (Yours(w)) { if (!float.IsNaN(n.Hour) && w.Hour < n.Hour - 6) w.Facts["own.days"] = (Days(w) + 1).ToString(); n.Hour = w.Hour; if (far is > 60 and < 9999 && w.Fact("own.torn") == "" && Door(w) == 0 && w.Tick % 60 == 0) w.Facts["own.torn"] = "1"; }
+        // Somebody throws a stone on the roof, and it rolls down over the straw. That is the answer to the bell.
+        if (n.Unheard > 0 && --n.Unheard == 0) w.Tell("You wait for the stone. Nobody throws one.", 300);
+        if (n.Heard > 0) { n.Heard--; var ridge = On(new(-.4f, OwnRoof.Head.Y + 1.0f, .5f)); if (n.Heard == 90) { w.Cue("stone", ridge, .9f); w.Cue("thud", ridge, .5f); } if (n.Heard is 70 or 58) w.Cue("straw", ridge, .4f); if (n.Heard == 40) { w.Cue("stone-lands", On(new(.6f, .1f, Z + 1.4f)), .6f); w.Tell("Something has thrown a stone on your roof. It has heard you.", 280); } }
         if (w.Fact("own.straw") == "paid" && far > 120) w.Facts["own.straw"] = "there"; Hosts(w, n, far); if (far > 160) return;
         Climb(w, n); Sleeps(w, n); Soaks(w, n); Beds(w, n, far); Passes(w, n, far); n.Since = Math.Min(n.Since + (n.Up < 0 ? 1 : 0), 9999);
         // One blow of the sword for each log, as one would cut a neck: that is what a hunter can do.
@@ -227,11 +230,18 @@ internal static class Own
         else if (alcove == 4 && w.Fact("own.post") == "in") yield return new("own.stand", wall, "Set the crooked one", g => { g.Facts["own.alcove"] = "5"; g.Cue("block", wall, .8f); }) { Reach = 2.5f };
         else if (alcove == 5) yield return new("own.wipe", wall, "Wipe the shelf", g => { g.Facts["own.alcove"] = "6"; g.Cue("rub", wall, .8f); g.Cue("cloth", wall, .5f); }) { Reach = 2.5f };
         if (alcove == 4 && w.Fact("own.post") == "") { var lies = On(Crooked); yield return new("own.post", lies, "Take the crooked one", g => { g.Facts["own.post"] = "in"; g.Cue("wood", lies, .7f); }) { Reach = 2.4f }; }
+        // The bell of the one whom you let go. Whoever has already thrown a stone for you in a fight will do it again, once in three nights.
+        if (alcove >= 6 && w.Fact("hunt.ape") == "settled" && w.Fact("own.has.ape") != "") { var bell = On(OwnAlcove.Bell); yield return new("own.bell", bell, "Ring the bell", g => Rings(g, bell)) { Reach = 2.5f, When = g => g.Tick - Of(g).Rang > 60 }; }
         if (w.Fact("own.step") is { Length: > 0 } left) { var at = On(StepAt); yield return new("own.step", at, "Pick it up", g => { g.Facts["own.has." + left] = "1"; g.Facts.Remove("own.step"); g.Cue(left == "ape" ? "bell" : "cloth", at, .5f); }) { Reach = 2.6f }; }
     }
     /// <summary>Beside the shop of the paper maker, and beside the door of Granny Suma.</summary>
     internal static readonly Lazy<Vector3> Paper = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 13); return Ground.On(at + outward * .15f + new Vector3(-outward.Z, 0, outward.X) * 1.25f); }), Seed = new(() => { var outward = Tale.Town.Out(true); return Ground.On(Tale.Town.Suma + outward * .55f + new Vector3(-outward.Z, 0, outward.X) * 1.30f); });
     internal static readonly Lazy<Vector3> Hoops = new(() => Ground.On(Momiji.Forge.On(-1.75f, 0, 2.95f))), Cotton = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 22); return Ground.On(at + outward * .20f + new Vector3(-outward.Z, 0, outward.X) * 1.35f); });
+    private static void Rings(ProjectGame w, Vector3 at)
+    {
+        var n = Of(w); n.Rang = w.Tick; w.Cue("bell", at, .8f); if (Tale.Quiet.Here(w)) { if (w.Friends > 0) n.Unheard = 300; return; } if (w.Friends == 0 || w.Helped == 0 || w.Fact("own.rung") != "" && Days(w) - Number(w, "own.rung") < 3) return;
+        w.Helped = 0; w.Facts["own.rung"] = Days(w).ToString(); n.Heard = 260;
+    }
     private static void Bathes(ProjectGame w, Vector3 at)
     {
         int bath = Bath(w) + 1; w.Facts["own.bath"] = bath.ToString(); Of(w).Does = w.Tick; if (bath == 1) { w.Cue("wood", at, .9f); w.Cue("leaves", at, .7f); w.Cue("rope", at, .5f); return; }
@@ -335,7 +345,7 @@ internal static class Own
         if (t - n.Struck < 40) { var at = On(Fire + new Vector3(.02f, .06f, .05f)); if (t - n.Struck < 5) canvas.Lights.Add(LocalLight.Point(at, new Vector3(1, .72f, .40f) * .6f, 3)); foreach (var s in _sparks ??= [new(EffectLibrary.Embers(.10f), 61, at, 0)]) { s.Advance(canvas.Time); s.Draw(canvas.Scene); } }
         // The boards go one after the other, and the one that was pulled last still falls.
         for (int i = alcove; i < OwnAlcove.Boards; i++) OwnAlcove.Shut[i].Draw(canvas, here, RenderPass.Color); float fell = t - n.Fell; if (n.Board >= 0 && fell < 46) { float a = Math.Clamp(fell / 30, 0, 1); var hinge = new Vector3(0, F + .34f, -Z + .05f); OwnAlcove.Shut[n.Board].Draw(canvas, Matrix4x4.CreateTranslation(-hinge) * Matrix4x4.CreateRotationX(1.25f * a * a) * Matrix4x4.CreateTranslation(hinge + new Vector3(0, -.20f * a * a, .10f * a)) * here, RenderPass.Color, true); }
-        if (alcove < 1) return; if (alcove < 6) OwnAlcove.Dust.Draw(canvas, here, RenderPass.Color); if (alcove >= 5) OwnAlcove.Post.Draw(canvas, here, RenderPass.Color); if (alcove >= 6) { OwnAlcove.Draw(canvas, w, here); if (w.Fact("own.cloth") != "") OwnAlcove.Cloth.Draw(canvas, here, RenderPass.Color); }
+        if (alcove < 1) return; if (alcove < 6) OwnAlcove.Dust.Draw(canvas, here, RenderPass.Color); if (alcove >= 5) OwnAlcove.Post.Draw(canvas, here, RenderPass.Color); if (alcove >= 6) { OwnAlcove.Draw(canvas, w, here, Of(w).Rang is var rang && w.Tick - rang is >= 0 and < 300 and var since ? .34f * MathF.Exp(-since / 70f) * MathF.Sin(since * .16f) : 0); if (w.Fact("own.cloth") != "") OwnAlcove.Cloth.Draw(canvas, here, RenderPass.Color); }
     }
     private static Vector3 Home2(Homestead home) => home.On(0, 0, 1) - home.On(0, 0, 0);
     /// <summary>Smoke out of the pipe, and steam over the water, which drifts off toward the road.</summary>

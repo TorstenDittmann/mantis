@@ -38,8 +38,34 @@ foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remov
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models and surface functions by the Mantis authors, MIT. Recordings are CC0 and fonts are OFL, see ASSETS.md";
+Calm(whole["surfaces"]!.AsObject());
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
+
+// The look of the game: every surface is told in large calm shapes. Art/look/calm.glsl stands before each of them, and Art/look/after.glsl has the last word.
+// How the brush goes over a surface: on the metres of the thing itself where it moves, else on the world.
+static string Brush(string source)
+{
+    bool Is(string words) => System.Text.RegularExpressions.Regex.IsMatch(source, words);
+    string flat = Is("folk/face") ? "vec2(.320, .367).yx" : Is("^(folk|great|hounds|yokai|coast|homes/dye)") ? "vec2(1.)" : "";
+    string hand = Is("face") ? "vec4(.62, 3., .34, .10)" : Is("folk/hand|arm") ? "vec4(.7, 3., .5, .16)" : Is("eyes|hair|fur|feather|leaf|katana|papereye|flame|water|stream|foam|ice") ? "vec4(.5, 4., .25, .05)" : Is("folk") ? "vec4(1., 4., .7, .18)" : Is("ground|snow|far") ? "vec4(1.7, 3.4, .5, .10)" : "vec4(1.1, 4., 1., .20)";
+    return (Is("hair|fur|feather|leaf") ? "#define STROKE_SMALL 1\n" : "") + (flat != "" ? "#define STROKE_FLAT " + flat + "\n" : "") + "#define HAND " + hand + "\n#define HOLD " + (Is("folk/cloth|arm|dye|robe") ? ".12" : Is("lord|folk/hand") ? ".35" : Is("face") ? ".6" : ".9") + "\n";
+}
+void Calm(JsonObject surfaces)
+{
+    string before = Path.Combine(here, "look", "calm.glsl"), after = Path.Combine(here, "look", "after.glsl"); if (!File.Exists(before)) return; string first = File.ReadAllText(before), last = File.ReadAllText(after);
+    foreach (var (name, entry) in surfaces.ToArray())
+    {
+        var one = entry as JsonObject; string source = one != null ? (string)one["source"]! : (string)entry!; if (one?["lighting"] != null) continue;
+        string to = Path.Combine("look", "made", source.Replace('/', '_').Replace(".generated", "")), text = File.ReadAllText(Path.Combine(here, source));
+        if (!System.Text.RegularExpressions.Regex.IsMatch(text, "void surface\\(inout Surface s, SurfaceInput i\\)")) continue;
+        text = first + System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "\\bnoise2\\(", "soften("), "void surface\\(", "void detailed(") + "\n" + Brush(source) + last;
+        // Pictures of ground, bark, stone and snow are read from far away, so that only their broad colours stay.
+        if (System.Text.RegularExpressions.Regex.IsMatch(source, "ground|bark|stone|root|snow")) text = System.Text.RegularExpressions.Regex.Replace(text, @"\btexture\((\w+), ", "softly($1, ");
+        Directory.CreateDirectory(Path.Combine(here, "look", "made")); string file = Path.Combine(here, to); if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text);
+        if (one != null) one["source"] = to.Replace('\\', '/'); else surfaces[name] = to.Replace('\\', '/');
+    }
+}
 
 void Make(string made, string tool)
 {

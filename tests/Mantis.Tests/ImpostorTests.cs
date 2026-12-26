@@ -122,7 +122,7 @@ public sealed class ImpostorTests
     {
         Assert.Throws<ArgumentException>(() => Impostor.Bake([]));
         Assert.Throws<ArgumentException>(() => Impostor.Bake([new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices)]));
-        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) } })
+        foreach (var bad in new[] { Small with { Size = 48 }, Small with { Columns = 3 }, Small with { Rows = 0 }, Small with { Elevation = 2 }, Small with { Sway = new(1, 0, 1) }, Small with { Gleam = -.1f }, Small with { Gleam = float.NaN } })
             Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([Box(Red)], bad));
         var impostor = Impostor.Bake([Box(Red)], Small);
         var scene = new Scene { Lighting = new Lighting() };
@@ -198,6 +198,7 @@ public sealed class ImpostorTests
         Assert.NotNull(Load(bake));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Rows = 1 })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Sway = new(.5f, 4, 1) })));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Gleam = .3f })));
         Assert.Null(Load(new("box", bake.Meshes, Small with { Season = new(Vector3.One) })));
         Assert.Null(Load(new("box", [.. bake.Meshes, Box(Red)], Small)));
         // Another machine can round differently, but a taller box is another box.

@@ -45,7 +45,7 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 impostorShape;
     // Texels per tile, the coarsest level that keeps tiles apart, and 1 if the views without leaves follow the others.
     vec4 impostorTile;
-    // How far the top moves in a wind of 10 units per second, its height, and the sway in radians per second.
+    // How far the top moves in a wind of 10 units per second, its height, the sway in radians per second, and how much a gust lightens it.
     vec4 impostorSway;
     // The color of turned leaves relative to summer, then how many leaves lie behind each other, or 0 without a season.
     vec4 impostorSeason;
@@ -106,6 +106,7 @@ struct VertexInput {
     float time;
 };
 void windBend(inout Vertex v, vec3 root, vec4 amount, float rate, float time);
+float windGust(vec3 position, float time);
 vec4 seasonAt(vec3 root, float time);
 
 vec3 place(mat4 m, vec3 local, float time) {
@@ -202,7 +203,9 @@ void main() {
     cardEye.w = farDepth(lightViewProjection);
 #else
     cardEye.w = farDepth(viewProjection);
+    // Leaves show their pale side where a gust passes, so it crosses a far wood as a wave.
     instanceTint = tint.rgb;
+    if (impostorSway.w > 0.) instanceTint *= 1. + impostorSway.w * (2. * windGust(m[3].xyz, TIME) - 1.);
     cardWorld = p;
     // The rest of the instance's transform, for the point that a pixel finds behind or before the card.
     swayed = p - (m * vec4(local, 1.)).xyz;
