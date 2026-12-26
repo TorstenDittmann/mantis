@@ -15,8 +15,8 @@ static class Said
             book.Said("say_x" + id, d =>
             {
                 var all = parts.Select(p => Clean(Tapes.File(p))).ToArray(); var x = all[0]; if (all.Length > 1) x = Dsp.New((all[0].Length + all[1].Length) / (double)Dsp.Rate + gap).Mix(all[0]).Mix(all[1], all[0].Length / (double)Dsp.Rate + gap);
-                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "monk" => x.Speed(1.5).High(420).Bell(2100, 1, 3), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "satori" => Before(x), "drowned" => Borrowed(x, d), _ => x }; return new Stereo(x, x);
-            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "satori" or "guest" ? -22 : who is "miller" or "jinbei" or "smith" or "otter" ? -20 : $"{line["how"]}".StartsWith("loud") ? -18 : $"{line["how"]}".StartsWith("soft") ? -22 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
+                x = who switch { "ape" => Ape(x), "kappa" => Kappa(x, d), "otter" => x.Speed(1.18).High(300), "monk" => x.Speed(1.5).High(420).Bell(2100, 1, 3), "walker" => x.Speed(1.12).High(300), "caller" => Street(x), "satori" => Before(x), "drowned" => Borrowed(x, d), "well" => Well(x), _ => x }; return new Stereo(x, x);
+            }, who is "kappa" or "ape" or "drowned" ? -17 : who is "satori" or "guest" ? -22 : who is "miller" or "jinbei" or "smith" or "otter" or "well" ? -20 : $"{line["how"]}".StartsWith("loud") ? -18 : $"{line["how"]}".StartsWith("soft") ? -22 : Voiced(Clean(Tapes.File(parts[0]))) < .22 ? -26 : $"{line["how"]}".Contains("whisper") ? -23 : -19, 3);
         }
     }
 
@@ -34,6 +34,15 @@ static class Said
         var pond = Tapes.Mono(213566, 2 + d.Between(0, 3), x.Length / (double)Dsp.Rate + .1).High(250).Low(3400).Even(); for (int i = 0; i < x.Length; i++) { e += (Abs(dry[i]) - e) * (Abs(dry[i]) > e ? .004 : .0002); if (i < pond.Length) x[i] += pond[i] * e * .8; }
         // Over the water it comes back once from the mill.
         x = x.Bell(700, 1, 3).High(220).Low(5600); return Dsp.New((double)x.Length / Dsp.Rate + .7).Mix(x).Mix(((double[])x.Clone()).Low(1500), .24, .12);
+    }
+
+    /// <summary>One's own voice, out of a well: a little lower and slower than one called, a round shaft around it that hums along with it, and the water at the bottom.</summary>
+    private static double[] Well(double[] x)
+    {
+        x = x.Speed(.88).High(110).Low(3000).Bell(185, 2.2, 6).Bell(560, 2.6, 4); var y = Dsp.New((double)x.Length / Dsp.Rate + 1.9).Mix(x); var ring = ((double[])x.Clone()).Low(1700);
+        // The stones of the shaft are all as far away as each other, so that it comes back from all sides at once, and again.
+        double[] late = [.011, .017, .023, .031, .046, .062, .083, .118, .157, .211, .286, .377, .495, .640, .830, 1.07]; for (int i = 0; i < late.Length; i++) { y.Mix(ring, late[i], .42 * Pow(.80, i) * (i % 3 == 1 ? -1 : 1)); if (i % 4 == 3) ring = ((double[])ring.Clone()).Low(1500 - 60 * i); }
+        return y;
     }
 
     /// <summary>Whoever hears thoughts is with every word a moment ahead of it. One hears it twice, and the first time is hardly there.</summary>
