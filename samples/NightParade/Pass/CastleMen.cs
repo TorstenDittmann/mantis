@@ -31,7 +31,7 @@ internal static partial class Castle
     private static float Chest(float v) => v < .30f ? float.Lerp(.150f, .146f, v / .30f) : v < .78f ? float.Lerp(.146f, .222f, Easing.Smooth((v - .30f) / .48f)) : float.Lerp(.222f, .188f, (v - .78f) / .22f);
 
     /// <summary>A limb that swells and narrows on its way, closed at both ends. The size is how wide (X) and how deep (Y) it is there, and <paramref name="front"/> is where its deep side looks.</summary>
-    private static void Limb(Maker m, Look look, Vector3 a, Vector3 b, Vector3 front, Func<float, Vector2> size, Vector3 tint, int sides = 8, int rows = 6, Vector3 bow = default)
+    internal static void Limb(Maker m, Look look, Vector3 a, Vector3 b, Vector3 front, Func<float, Vector2> size, Vector3 tint, int sides = 8, int rows = 6, Vector3 bow = default)
     {
         var way = Vector3.Normalize(b - a); var z = Vector3.Normalize(front - way * Vector3.Dot(front, way)); var x = Vector3.Cross(z, way); float l = Vector3.Distance(a, b);
         m.Sheet(look, (u, v) => { var r = size(v); float t = u * Tau; return Vector3.Lerp(a, b, v) + bow * Sin(v * PI) + x * (Sin(t) * r.X) + z * (Cos(t) * r.Y); }, sides, rows, z, (u, v) => new(u * .5f, v * l), (_, v) => new(tint * (1.12f - .3f * v), 1), (u, v, _) => { float t = u * Tau; float d = (size(Min(1, v + .05f)).X - size(Max(0, v - .05f)).X) / (.1f * l); return Vector3.Normalize(x * Sin(t) + z * Cos(t) - way * Math.Clamp(d, -1.5f, 1.5f)); });
