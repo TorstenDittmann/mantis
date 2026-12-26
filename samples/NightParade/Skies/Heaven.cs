@@ -161,7 +161,7 @@ internal sealed class Heaven
         scene.Atmosphere = new Atmosphere
         {
             Density = MathF.Max(tone.Fog * wood, .0056f * road) * (.6f + .8f * air.Mist) + .0032f * air.Rain + .15f * air.Thick, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts * (1 - .4f * dark * den) * (sky.Moonlit ? 1 - .7f * MathF.Min(1, air.Rain + .6f * air.Snow) : 1), Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 20, LocalLights = .4f,
-            Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f - .0021f * plain : .012f, Towers = .25f, Wind = air.Wind * 9 },
+            Clouds = new CloudLayer { Base = 700, Thickness = 1500, FeatureSize = 1700, Density = sky.Moonlit ? .0045f - .0021f * plain : .018f, Towers = .72f, Wind = air.Wind * 9, Shadow = .65f, Strokes = Stroke },
             Mist = new MistLayer(Mist) { Density = (tone.Mist * (1 + .8f * road) + .06f * air.Rain) * (.3f + 1.2f * air.Mist), Rise = float.Lerp(tone.Rise, MathF.Max(tone.Rise, .1f), air.Rain) + .9f * road, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
         // The dark mountain wears a cloud. One walks into it behind the first gate and climbs out of it before the hut, and then it lies there like a sea.
@@ -192,7 +192,7 @@ internal sealed class Heaven
         // From above it is a real cloud with hills and valleys, and the sun or the moon shines on it. It takes the place of the high clouds while one is still inside, where nobody sees a cloud.
         float summit = Mountain.Cloud.Summit(sight.Eye, sight.Hour), low = MathF.Min(1, 1.6f * air.Rain), sea = above * (1 - MathF.Min(1, 2 * summit)) * (1 - low);
         // When it rains up here the cloud has come up to the hut.
-        if (above > 0 && summit < .5f && low < .8f) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .0012f, sea), Distance = float.Lerp(o.Distance, 260, sea), Clouds = new CloudLayer { Base = Mountain.Cloud.Low - 52, Thickness = 94, FeatureSize = 230, Coverage = .93f, Towers = .45f, Density = .055f, Wind = new(2.2f, 1.1f), Shadow = 0 } }; }
+        if (above > 0 && summit < .5f && low < .8f) { var o = scene.Atmosphere; scene.Atmosphere = o with { Density = float.Lerp(o.Density, .0012f, sea), Distance = float.Lerp(o.Distance, 260, sea), Clouds = new CloudLayer { Base = Mountain.Cloud.Low - 52, Thickness = 94, FeatureSize = 230, Coverage = .93f, Towers = .45f, Density = .055f, Wind = new(2.2f, 1.1f), Shadow = 0, Strokes = Stroke } }; }
         // Where moonlight hangs in thick mist, a few long steps would show as a pattern of dots.
         if (cloud * (1 - sea) > .02f && !sight.Still) scene.Atmosphere = scene.Atmosphere with { Steps = 40, SunIntensity = scene.Atmosphere.SunIntensity * (sky.Moonlit ? .7f : 1) };
         // The mirror of a bay shows the sky without the drawn clouds, and between them one sees the same. In rain that sky is no longer blue.
@@ -233,13 +233,15 @@ internal sealed class Heaven
         _clouded = (map, share, made); return made;
     }
 
+    /// <summary>How wide the brush strokes of the clouds are, in radians: about as wide as those on the hills below them.</summary>
+    private const float Stroke = .020f;
     private static readonly string[] Tries = (Environment.GetEnvironmentVariable("NIGHT_TRY") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
     /// <summary>For measuring: NIGHT_TRY=s20,lamps leaves parts of the air and of the picture out, so that a benchmark tells what each one costs.</summary>
     private static void Try(Scene scene)
     {
         foreach (string t in Tries)
         {
-            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s40" => air with { Steps = 40 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
+            if (scene.Atmosphere is { } air) scene.Atmosphere = t switch { "s40" => air with { Steps = 40 }, "s10" => air with { Steps = 10 }, "lamps" => air with { LocalLights = 0 }, "clouds" => air with { Clouds = null }, "strokes" => air with { Clouds = air.Clouds is { } drawn ? drawn with { Strokes = 0 } : null }, "mist" => air with { Mist = null }, "air" => null, _ => air };
             if (t == "upscale") scene.Temporal = new TemporalAntialiasing { ShareDepth = true };
             if (t == "temporal") scene.Temporal = null;
             if (t == "blur") scene.MotionBlur = null; if (t == "bloom") scene.Bloom = null; if (t == "mirror") scene.Reflections = null; if (t == "corners") scene.AmbientOcclusion = null;
