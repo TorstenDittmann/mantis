@@ -84,9 +84,9 @@ internal sealed class Marks
 
     // A block with worn edges. Its sides are cut finer near the edges, and pieces are missing. A broken one has a point every few centimetres (fine), which only pays before the feet:
     // the rim of a tower cut like that has more points than the rest of its chapter.
-    internal static void Hew(List<Vertex> points, List<uint> order, in Block b, int seed, Vector4? tone = null, float fine = .045f)
+    internal static void Hew(List<Vertex> points, List<uint> order, in Block b, int seed, Vector4? tone = null, float fine = .045f, float worn = Round)
     {
-        float round = MathF.Min(Round, .45f * MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z))); Span<float> c = stackalloc float[3]; float[] half = [b.Half.X, b.Half.Y, b.Half.Z];
+        float round = MathF.Min(worn, .45f * MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z))); Span<float> c = stackalloc float[3]; float[] half = [b.Half.X, b.Half.Y, b.Half.Z];
         for (int axis = 0; axis < 3; axis++) for (int k = -1; k <= 1; k += 2)
         {
             int u = (axis + 1) % 3, v = (axis + 2) % 3; float cell = b.Raw > 0 ? fine : MathF.Max(.16f, fine * 2.5f); var us = Cuts(half[u], cell); var vs = Cuts(half[v], cell); uint first = (uint)points.Count;
