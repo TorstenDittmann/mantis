@@ -12,7 +12,7 @@ namespace MantisProject.Yokai;
 internal static class LeavesPicture
 {
     private static readonly TanukiSight One = new(3), Other = new(8); private static readonly KappaMotion Pond = new(); private static readonly KappaShape Wet = new(); private static long _tick = -1; private static bool _kappa; private static float _fell; private static int _drums;
-    private static readonly PuffField Smoke = new(48, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.6f });
+    private static readonly PuffField Smoke = new(48, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.6f, Strokes = 1 });
     public static IEnumerable<Action> Parts() => SixStones.Parts();
     private static float Yaw(Vector3 ahead) => Atan2(ahead.X, -ahead.Z);
 
@@ -90,7 +90,7 @@ internal static class LeavesPicture
         float age = (n.Puff + canvas.Blend) / 90; if (age >= 1) return; Smoke.Clear(); float slow = 1 - (1 - age) * (1 - age);
         for (int i = 0; i < 44; i++) { float a = i * 2.4f, u = Maker.Dice(i + 170), v = Maker.Dice(i + 340); Smoke.Add(new Puff(n.PuffAt + new Vector3(Cos(a), 0, Sin(a)) * (.12f + .20f * u + .75f * slow * u) + new Vector3(0, .12f + 1.25f * v * (1 - .3f * age) + .35f * age, 0), .14f + .42f * slow, new Vector3(.60f, .59f, .56f) * (.8f + .3f * v), .50f * Mantis.Core.Easing.Smooth(Min(1, (1 - age) * 1.4f)), u, 0, .2f + .75f * age, canvas.Time, .3f)); } Smoke.Draw(canvas.Scene);
     }
-    private static readonly PuffField Steam = new(12, new PuffStyle { Erosion = .6f, Translucency = .9f, Billows = 1.6f });
+    private static readonly PuffField Steam = new(12, new PuffStyle { Erosion = .6f, Translucency = .9f, Billows = 1.6f, Strokes = 1 });
     private static void Warm(Canvas canvas, Matrix4x4 place, Vector3 at)
     {
         if (Vector3.Distance(canvas.Eye, at) > 30) return; Steam.Clear(); for (int i = 0; i < 12; i++) { float t = (canvas.Time * .42f + i / 12f) % 1, u = Maker.Dice(i + 90); Steam.Add(new Puff(Vector3.Transform(new(0, .66f, 0), place) + new Vector3(.10f * (u - .5f) + .10f * t * Sin(canvas.Time + i), .05f + .55f * t, .10f * (u - .5f)), .05f + .16f * t, new(.75f, .76f, .78f), .22f * Sin(PI * t), u, 0, .3f + .6f * t, canvas.Time, .3f)); } Steam.Draw(canvas.Scene);

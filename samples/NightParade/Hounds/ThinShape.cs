@@ -118,7 +118,7 @@ internal static class ThinShape
         Dust(canvas, age, first);
     }
     /// <summary>What was powder on the roof: it goes down with the pieces, comes up again between the walls, and hangs in the light for a while.</summary>
-    private static readonly PuffField Powder = new(44, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f });
+    private static readonly PuffField Powder = new(44, new PuffStyle { Erosion = .5f, Translucency = .8f, Billows = 1.5f, Strokes = 1 });
     private static void Dust(Canvas canvas, float age, float first)
     {
         if (age is < 0 or > 9) return; Powder.Clear();

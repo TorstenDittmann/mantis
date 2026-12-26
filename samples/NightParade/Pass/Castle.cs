@@ -315,7 +315,7 @@ internal static partial class Castle
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f }); private static ParticleEmitter[]? _fire; private static readonly Folk.Likeness?[] _faces = new Folk.Likeness?[3];
+    private static readonly PuffField Puffs = new(420, new PuffStyle { Erosion = .5f, Translucency = .85f, Billows = 1.5f, Strokes = 1 }); private static ParticleEmitter[]? _fire; private static readonly Folk.Likeness?[] _faces = new Folk.Likeness?[3];
     private static Matrix4x4 Along(Vector3 at, Vector3 way) { var side = Vector3.Normalize(Vector3.Cross(Abs(way.Y) > .95f ? Vector3.UnitX : Vector3.UnitY, way)); var up = Vector3.Cross(way, side); return new(side.X, side.Y, side.Z, 0, up.X, up.Y, up.Z, 0, way.X, way.Y, way.Z, 0, at.X, at.Y, at.Z, 1); }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
