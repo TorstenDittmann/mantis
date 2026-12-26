@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject.Homes;
@@ -68,6 +69,17 @@ internal static class Brushed
         var out_ = Vector3.Normalize(Vector3.Cross(down, right)); float size = right.Length();
         for (int k = 0; k < text.Length; k++) foreach (var way in Known[text[k]]) Stroke(m, at + down * k * gap, right, down, out_ * .0012f, brush, way, ink ?? Looks.Brush, size);
     }
+    /// <summary>Signs of a font, only the side one reads: no back, no edges, and corners where the font has curves. A sixth of what solid letters cost.</summary>
+    public static Mesh Face(string text, Font font, float size)
+    {
+        var solid = Solid.Text(text, font, size, .0010f, centered: true, curveSteps: 1).Mesh; var corners = new List<uint>(); var points = new List<Vertex>(); var known = new Dictionary<uint, uint>();
+        for (int i = 0; i < solid.Indices.Length; i += 3)
+        {
+            if (solid.Vertices[(int)solid.Indices[i]].Normal.Z < .5f) continue;
+            for (int k = 0; k < 3; k++) { uint c = solid.Indices[i + k]; if (!known.TryGetValue(c, out uint at)) { known[c] = at = (uint)points.Count; points.Add(solid.Vertices[(int)c]); } corners.Add(at); }
+        }
+        return new([.. points], [.. corners]);
+    }
     /// <summary>How far a point is from the nearest stroke of a sign, as a part of its size. For what is cut into wood or stone.</summary>
     public static float Off(char sign, Vector2 p) { float best = 9; foreach (var way in Known[sign]) for (int i = 0; i + 3 < way.Length; i += 2) { Vector2 a = new(way[i], way[i + 1]), d = new Vector2(way[i + 2], way[i + 3]) - a; best = Min(best, Vector2.Distance(p, a + d * Math.Clamp(Vector2.Dot(p - a, d) / d.LengthSquared(), 0, 1))); } return best; }
     /// <summary>Lines of writing that nobody can read from here: small marks under each other.</summary>
@@ -75,7 +87,7 @@ internal static class Brushed
     {
         var out_ = Vector3.Normalize(Vector3.Cross(down, right)) * .0010f; string all = "人一二三四五七八九十年千代酒"; for (int i = 0; i < marks; i++) foreach (var way in Known[all[(int)(Maker.Dice(seed * 7 + i, 430) * all.Length) % all.Length]]) Stroke(m, at + down * i * 1.2f + right * .15f * (Maker.Dice(seed + i, 431) - .5f), right, down, out_, brush, way, Looks.Brush, right.Length(), 4);
     }
-    private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 12)
+    private static void Stroke(Maker m, Vector3 at, Vector3 right, Vector3 down, Vector3 off, float brush, float[] way, Look ink, float size, int rows = 8)
     {
         int n = way.Length / 2; Vector2 P(int i) { i = Math.Clamp(i, 0, n - 1); return new(way[i * 2], way[i * 2 + 1]); }
         m.Sheet(ink, (u, v) =>

@@ -136,11 +136,11 @@ internal sealed class ThatchRoof
     {
         for (int i = 0; i < stalks; i++)
         {
-            float pick = Maker.Dice(i, 51) * (Long + Deep) * 2, t; Vector3 p, out_; bool edge = i % 5 < 3; float s = edge ? 0 : Maker.Dice(i, 52); int side = Maker.Dice(i, 53) < .5f ? -1 : 1; Vector3 down;
+            if (i % 5 is 1 or 2) continue; float pick = Maker.Dice(i, 51) * (Long + Deep) * 2, t; Vector3 p, out_; bool edge = i % 5 < 3; float s = edge ? 0 : Maker.Dice(i, 52); int side = Maker.Dice(i, 53) < .5f ? -1 : 1; Vector3 down;
             if (pick < Long * 2) { t = pick / Long - 1; p = Slope(side, t, s); out_ = Vector3.Normalize(new(0, 1, side * Tan)); down = Vector3.Normalize(new(0, -Tan, side)); } else { t = (pick - Long * 2) / Deep - 1; p = Hip(side, t, s); out_ = Vector3.Normalize(new(side * 1.3f, 1, 0)); down = Vector3.Normalize(new(side, -1.3f, 0)); }
             float length = .07f + .13f * Maker.Dice(i, 54); var tone = Vector3.One * (.55f + .75f * Maker.Dice(i, 55)); var way = new Vector3(Maker.Dice(i, 56) - .5f, Maker.Dice(i, 57) - .5f, Maker.Dice(i, 58) - .5f) * .55f;
-            if (edge) { float k = Maker.Dice(i, 59); var flat = pick < Long * 2 ? new Vector3(0, 0, side) : new Vector3(side, 0, 0); p += new Vector3(0, -Thick * k, 0) - flat * (In * k * k + .02f); m.Stalk(Maker.Dice(i, 60) > .4f ? Looks.Straw : Looks.Grey, p, p + Vector3.Normalize(down + flat * .4f + way) * length * (.45f + .4f * (1 - k)), .0028f, tone); }
-            else m.Stalk(Looks.Grey, p - down * length * .5f - out_ * .01f, p + down * length + out_ * (.012f + .05f * Maker.Dice(i, 61)) + way * .05f, .0030f, tone * 1.1f);
+            if (edge) { float k = Maker.Dice(i, 59); var flat = pick < Long * 2 ? new Vector3(0, 0, side) : new Vector3(side, 0, 0); p += new Vector3(0, -Thick * k, 0) - flat * (In * k * k + .02f); m.Stalk(Maker.Dice(i, 60) > .4f ? Looks.Straw : Looks.Grey, p, p + Vector3.Normalize(down + flat * .4f + way) * length * (.45f + .4f * (1 - k)), .0070f, tone); }
+            else m.Stalk(Looks.Grey, p - down * length * .5f - out_ * .01f, p + down * length + out_ * (.012f + .05f * Maker.Dice(i, 61)) + way * .05f, .0070f, tone * 1.1f);
         }
     }
 }

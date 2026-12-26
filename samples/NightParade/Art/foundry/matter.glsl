@@ -55,6 +55,11 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_TABLE
     d.b *= dull;
 #endif
+    // Paper is laid on in broad washes, a warm one beside a pale one. The fibres of the picture would only be grey spots under the brush.
+    if (upon.x > 1.5) {
+        vec2 g = at.xz / vec2(.13, .46); g += vec2(.30 * sin(at.z * 7. + 1.7 * sin(at.x * 5.)), .22 * sin(at.x * 13. + 2.)); g.y += .37 * floor(g.x);
+        float wash = hash21(floor(g) + 31.5); c = vec4(mix(vec3(.60, .49, .31), vec3(.82, .76, .61), wash), .22 + .42 * wash); d.a = 1.;
+    }
     float open = i.color.a, high = c.a, hollow = d.a * mix(.35, 1., open), rough = d.b;
     vec3 own = mix(vec3(dot(c.rgb, vec3(.3, .55, .15))), c.rgb, hue.w), color = own * hue.rgb * i.color.rgb * i.instance.rgb;
     color *= mix(1., .55 + .9 * wide, upon.w); rough = clamp(rough + .16 * (wide - .5) * upon.w, 0., 1.);
