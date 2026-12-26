@@ -97,7 +97,7 @@ internal sealed partial class Likeness
         ["kyuzo"] = (new(.017f, .012f, .009f, .46f), new(.10f, .09f, .08f, -.30f), new(.400f, .230f, .142f)),
         ["jiro"] = (new(.014f, .011f, .009f, .46f), new(.08f, .07f, .06f, -.60f), new(.470f, .285f, .185f)),
         // Mohei has bought a house, his mother is blind, and the child has been in it for longer than the house has had that roof.
-        ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.010f, .007f, .006f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
+        ["mohei"] = (new(.030f, .024f, .020f, .42f), new(.14f, .13f, .12f, .20f), new(.520f, .325f, .220f)), ["ofuku"] = (new(.070f, .066f, .062f, .46f), new(.66f, .65f, .63f, 1.1f), new(.490f, .305f, .205f)), ["warashi"] = (new(.030f, .040f, .085f, .34f), new(.05f, .045f, .04f, -.60f), new(.52f, .355f, .265f)),
         ["mosuke"] = (new(.050f, .046f, .042f, .50f), new(.48f, .47f, .44f, .60f), new(.390f, .222f, .138f)),
         ["tazu"] = (new(.022f, .018f, .015f, .46f), new(.36f, .35f, .33f, .22f), new(.395f, .220f, .132f)),
         ["kinu"] = (new(.014f, .011f, .010f, .38f), new(.10f, .09f, .08f, -.60f), new(.485f, .300f, .200f)),
