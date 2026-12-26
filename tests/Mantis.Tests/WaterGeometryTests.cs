@@ -320,4 +320,16 @@ public sealed class WaterGeometryTests
         Assert.All(Tiles(scene), sea => Assert.All(scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "lid"),
             lid => Assert.True(lid.Mesh.Shading!.State.Order < sea.Mesh.Shading!.State.Order)));
     }
+
+    [Fact]
+    public void ALookCanHoldEverySurfaceThatTheWaterShowsLater()
+    {
+        var scene = Look(new(0, 20, 0));
+        var water = new WaterGeometry(new Water(0));
+        water.Append(scene);
+        Assert.Equal(["sea"], scene.Batches.Select(b => b.Mesh.Shading!.Shader.Name).Distinct());
+        water.AppendKinds(scene);
+        Assert.Contains(scene.Batches, b => b.Mesh.Shading!.Shader.Name == "below");
+        Assert.DoesNotContain(scene.Batches, b => b.Mesh.Shading!.Shader.Name is "river" or "lid" or "veil");
+    }
 }
