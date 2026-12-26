@@ -2417,6 +2417,48 @@
   "text": "“No,” says the voice on the roof, and it is glad."
  },
  {
+  "id": "777b29ba",
+  "who": "kyubei",
+  "says": "Three holes. I had hoped for five.",
+  "text": "“Three holes,” says the carpenter. “I had hoped for five.”"
+ },
+ {
+  "id": "a80d4567",
+  "who": "kyubei",
+  "says": "Not so tight. Straw wants to breathe.",
+  "text": "“Not so tight,” says the carpenter. “Straw wants to breathe.”"
+ },
+ {
+  "id": "51bf2c12",
+  "who": "kyubei",
+  "says": "It will drip in one place. It always does. One puts a bowl there.",
+  "text": "“It will drip in one place,” says the carpenter. “It always does. One puts a bowl there.”"
+ },
+ {
+  "id": "7a51a869",
+  "who": "oyuki",
+  "says": "It is for a shelf. You have none yet. I know that.",
+  "text": "“It is for a shelf,” says Oyuki. “You have none yet. I know that.”"
+ },
+ {
+  "id": "227a5a9f",
+  "who": "oyuki",
+  "says": "Does one hear them from here?",
+  "text": "“Does one hear them from here?” asks Oyuki."
+ },
+ {
+  "id": "935b2bdd",
+  "who": "kichi",
+  "says": "It has grown by a thumb. By mine. By yours it has not grown.",
+  "text": "“It has grown by a thumb,” says Kichi. “By mine. By yours it has not grown.”"
+ },
+ {
+  "id": "f7babba6",
+  "who": "kichi",
+  "says": "Who lived here before? They were taller than you.",
+  "text": "“Who lived here before?” asks Kichi. “They were taller than you.”"
+ },
+ {
   "id": "e028093f",
   "who": "-",
   "says": "59 more",
@@ -7947,6 +7989,36 @@
   "who": "-",
   "says": "The wind",
   "text": "Write on the strip: “The wind”"
+ },
+ {
+  "id": "134b0d46",
+  "who": "-",
+  "says": "One sack.",
+  "text": "“One sack,”"
+ },
+ {
+  "id": "c6884241",
+  "who": "-",
+  "says": "There is another one.",
+  "text": "“There is another one,”"
+ },
+ {
+  "id": "7899ddf7",
+  "who": "-",
+  "says": "He began with it.",
+  "text": "“He began with it,”"
+ },
+ {
+  "id": "7658a94b",
+  "who": "-",
+  "says": "To the signpost.",
+  "text": "“To the signpost,”"
+ },
+ {
+  "id": "0df4ac89",
+  "who": "-",
+  "says": "Work.",
+  "text": "“Work,”"
  },
  {
   "id": "b985dcbf",

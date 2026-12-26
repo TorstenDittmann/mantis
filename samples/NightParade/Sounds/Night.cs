@@ -81,6 +81,8 @@ internal sealed class Night
         if (Coast.Skiff.Of(w) is { Aboard: true } skiff) { At("bed_hull", w.Hunter.Feet, .4f, 2.5f, 20); if (skiff.Full > .02f) At("bed_bilge", w.Hunter.Feet, .10f + .70f * MathF.Sqrt(Math.Min(1, skiff.Full / .8f)), 2.5f, 20); }
         // The ice has gone, and every roof of the castle says so.
         _thaw += Math.Clamp((Pass.Castle.Thawed(w) ? 1 : 0) - _thaw, -.02f, .004f); if (_thaw > .01f) At("bed_thaw", Pass.Castle.Hall + new Vector3(0, 3, 6), .42f * _thaw, 14, 75);
+        // Hot water out of the rock, where the monkeys sit.
+        if (Far(w.Hunter.Feet, Hounds.Monkeys.Pool) < 60) At("bed_pool", Hounds.Monkeys.Pool, .32f, 4, 50);
         // In the village of the bath keepers the snow goes slowly, drop after drop, from the eave that is nearest.
         if (Skies.Thaw.Drips(w)) { var house = Pass.Yunomori.Houses.MinBy(h => Far(w.Hunter.Feet, h.At.On(0, 0, 0)))!; At("bed_snowmelt", w.Hunter.Feet + Vector3.Normalize(house.At.On(0, 2, 0) - w.Hunter.Feet + new Vector3(0, .01f, 0)) * MathF.Min(9, Vector3.Distance(house.At.On(0, 2, 0), w.Hunter.Feet)), .5f, 5, 60); }
         float awake = 1 - .75f * _street;
