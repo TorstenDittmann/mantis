@@ -54,9 +54,9 @@ internal static class Pier
         {
             // Below the tide it is black, there shells sit on it, and weed hangs from them.
             int k = piles++; float lean = .10f * (Dice(k + 40) - .5f), top = tall ? .62f + .35f * Dice(k + 50) : -.24f; Vector3 foot = new(x + lean * 2, -5.2f, z + .2f * (Dice(k + 60) - .5f)), head = new(x, top, z), way = (foot - head) / (top + 5.2f);
-            m.Log(Pile, foot, head, .135f + .02f * Dice(k + 70), .112f + .015f * Dice(k + 75), new(.04f * (Dice(k + 80) - .5f), 0, .04f * (Dice(k + 85) - .5f)), new Vector3(1, .96f, .92f) * (.85f + .3f * Dice(k + 90)), .07f, 14);
-            for (int i = 0; i < (m.Coarse ? 0 : 70); i++) { float y = -High + .12f - .75f * Pow(Dice(k * 80 + i + 1000), 1.4f), a = Dice(k * 80 + i + 3000) * Tau; var o = new Vector3(Cos(a), 0, Sin(a)); fine.Stone(Shell, head + way * (top - y) + o * .128f, new Vector3(.035f, .030f, .035f) * (.6f + .9f * Dice(k * 80 + i + 5000)), a, .8f, new Vector3(1, .98f, .92f) * (.5f + .7f * Dice(k * 80 + i + 7000)), 6); }
-            for (int i = 0; i < (m.Coarse ? 0 : 16); i++) { float y = -High + .02f - .12f * Dice(k * 20 + i + 9000), a = Dice(k * 20 + i + 9400) * Tau; var from = head + way * (top - y) + new Vector3(Cos(a), 0, Sin(a)) * .13f; float l = .16f + .22f * Dice(k * 20 + i + 9800), w = .012f + .014f * Dice(k + i); var side = new Vector3(-Sin(a), 0, Cos(a)); fine.Sheet(Weed, (u, v) => from + side * ((u - .5f) * 2 * w * (1 - .6f * v) + .02f * Sin(v * 6 + i)) + new Vector3(Cos(a) * .02f * v, -l * v, Sin(a) * .02f * v), 1, 4, new(Cos(a), 0, Sin(a)), (u, v) => new(u * .05f, v * .3f)); }
+            m.Log(Pile, foot, head, .135f + .02f * Dice(k + 70), .112f + .015f * Dice(k + 75), new(.04f * (Dice(k + 80) - .5f), 0, .04f * (Dice(k + 85) - .5f)), new Vector3(1, .96f, .92f) * (.85f + .3f * Dice(k + 90)), .07f, 10);
+            for (int i = 0; i < (m.Coarse ? 0 : 20); i++) { float y = -High + .12f - .75f * Pow(Dice(k * 80 + i + 1000), 1.4f), a = Dice(k * 80 + i + 3000) * Tau; var o = new Vector3(Cos(a), 0, Sin(a)); fine.Stone(Shell, head + way * (top - y) + o * .128f, new Vector3(.060f, .048f, .060f) * (.6f + .9f * Dice(k * 80 + i + 5000)), a, .8f, new Vector3(1, .98f, .92f) * (.5f + .7f * Dice(k * 80 + i + 7000)), 6); }
+            for (int i = 0; i < (m.Coarse ? 0 : 9); i++) { float y = -High + .02f - .12f * Dice(k * 20 + i + 9000), a = Dice(k * 20 + i + 9400) * Tau; var from = head + way * (top - y) + new Vector3(Cos(a), 0, Sin(a)) * .13f; float l = .16f + .22f * Dice(k * 20 + i + 9800), w = .022f + .022f * Dice(k + i); var side = new Vector3(-Sin(a), 0, Cos(a)); fine.Sheet(Weed, (u, v) => from + side * ((u - .5f) * 2 * w * (1 - .6f * v) + .02f * Sin(v * 6 + i)) + new Vector3(Cos(a) * .02f * v, -l * v, Sin(a) * .02f * v), 1, 4, new(Cos(a), 0, Sin(a)), (u, v) => new(u * .05f, v * .3f)); }
             if (!tall) return;
             // Cut slanting, so that rain runs off, and ropes have eaten into it.
             for (int i = 0; i < 2; i++) if (Dice(k * 3 + i + 100) > .25f) fine.Lash(i == 0 ? Looks.Rope : Netting, new(x, .20f + .16f * i, z), Vector3.UnitY, .121f, .012f, 3 + i, i == 0);
@@ -129,7 +129,7 @@ internal static class Pier
             Things.Put(fine, new(x, y, z), turn, q => q.Lash(Looks.Rope, new(0, .246f, 0), Vector3.UnitY, .066f, .006f, 3), lean);
         }
         for (int i = 0; i + 1 < all.Length; i++) { Vector3 a = new(all[i].X, .02f, all[i].Z), b = new(all[i + 1].X, .02f, all[i + 1].Z); fine.Cord(Looks.Rope, .0062f, a + new Vector3(-.10f, .01f, .06f), (a + b) / 2 + new Vector3(-.24f + .1f * Dice(i + 140), -.006f, .05f), b + new Vector3(-.09f, .01f, .03f)); }
-        Things.Put(m, new(.72f, .002f, -4.72f), .3f, q => Things.Basket(q, .23f, .26f, Looks.Cane)); Things.Put(m, new(-1.9f, .002f, -3.45f), 1.1f, q => Things.Tub(q, .17f, .24f, true, .74f));
+        Things.Put(m, new(.72f, .002f, -4.72f), .3f, q => SaltYard.Woven(q, .25f, .28f)); Things.Put(m, new(-1.9f, .002f, -3.45f), 1.1f, q => Things.Tub(q, .17f, .24f, true, .74f));
     }
 
     // ---------------------------------------------------------------- the ladle

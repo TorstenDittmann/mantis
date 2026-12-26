@@ -84,7 +84,7 @@ internal static class Isa
         for (int i = 0; i <= 5; i += 1) { float x = -X + i * Ken, z = Z + Out - .10f, low = Low(x, z); m.Stone(Looks.Field, new(x, low + .03f, z), new(.42f, .28f, .40f), Dice(i + 190) * 6, .7f, new(.62f, .62f, .60f), 12); m.Log(Tar, new(x, low + .12f, z), new(x, F - .09f, z), .085f, .078f, default, null, .05f, 10); if (i is 0 or 2 or 4 or 5) m.Log(Post, new(x, F - .04f, z), new(x, Reed.Under(x, z) - .20f, z), .062f, .054f, new(.03f * (Dice(i + 195) - .5f), 0, 0), new(1, .95f, .9f), .05f, 10); }
         m.Log(Post, new(-X - .5f, Reed.Under(0, Z + Out - .1f) - .15f, Z + Out - .1f), new(X + .5f, Reed.Under(0, Z + Out - .1f) - .15f, Z + Out - .1f), .064f, .058f, default, new(.9f, .85f, .8f), .04f);
         // Three steps of stone from the beach. The middle one has been broken and laid again.
-        foreach (var (z, y) in Steps) { float low = Low(Fire.X, z) - .15f; if (y > low + .05f) m.Slab(Looks.Granite, new(Fire.X + .03f * z % .05f, (y + low) / 2, z), new(1.30f, y - low, .46f), .02f, new(.80f, .79f, .76f), 6, p => .025f * Exp(-p.X * p.X * 9)); }
+        foreach (var (z, y) in Steps) { float low = Low(Fire.X, z) - .15f; if (y > low + .05f) m.Slab(Looks.Granite, new(Fire.X + .03f * z % .05f, (y + low) / 2, z), new(1.30f, y - low, .46f), .02f, new(.80f, .79f, .76f), 6, p => .025f * Exp(-p.X * p.X * 9), sides: 12); }
     }
 
     private static void Wall(Maker m, Farmhouse.Bay b, float wide, float low, float high, int seed)
