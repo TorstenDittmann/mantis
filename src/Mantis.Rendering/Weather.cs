@@ -26,6 +26,8 @@ public sealed record Weather
     public float StreakDepth { get; init; }
     /// <summary>How much flakes differ in [0, 1]: many small and few large ones, soft before the eyes, in eddies and further out. Zero by default.</summary>
     public float FlakeVariety { get; init; }
+    /// <summary>How much rain and snow look painted in [0, 1]: broad strokes and dabs in groups, with open air between them. Zero by default.</summary>
+    public float Strokes { get; init; }
     /// <summary>Raindrop rings in puddles in [0, 1]. Null follows <see cref="Rain"/>.</summary>
     public float? Ripples { get; init; }
     /// <summary>Linear color multiplied into the light of streaks and flakes. Above one brightens them.</summary>
@@ -115,7 +117,7 @@ public sealed record Weather
         if (!Unit(Rain) || !Unit(Snow) || !Unit(Wetness) || !Unit(Puddles) || !Unit(SnowCover) ||
             !Unit(ShelteredWetness) || !Unit(ShelteredSnow))
             throw new ArgumentOutOfRangeException(nameof(Rain), "Expected rain, snow, wetness, puddles and snow cover in [0, 1].");
-        if (!Unit(Streaks ?? 0) || !Unit(Flakes ?? 0) || !Unit(Ripples ?? 0) || !Unit(StreakWeight) || !Unit(StreakDepth) || !Unit(FlakeVariety))
+        if (!Unit(Streaks ?? 0) || !Unit(Flakes ?? 0) || !Unit(Ripples ?? 0) || !Unit(StreakWeight) || !Unit(StreakDepth) || !Unit(FlakeVariety) || !Unit(Strokes))
             throw new ArgumentOutOfRangeException(nameof(Streaks), "Expected streaks, flakes, ripples, streak weight, streak depth and flake variety in [0, 1].");
         var d = DropColor;
         if (!(d.X is >= 0 and <= 1000) || !(d.Y is >= 0 and <= 1000) || !(d.Z is >= 0 and <= 1000))
@@ -217,7 +219,7 @@ public sealed class WeatherBuffer
         }
         Write(Floats - 8, new(w.DropColor, w.Ripples ?? w.Rain));
         // The depth of the streaks shares a number with their weight: whole sixteenths before the point, the weight behind it.
-        Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, w.StreakWeight * .999f + MathF.Round(w.StreakDepth * 16), w.FlakeVariety));
+        Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, w.StreakWeight * .999f + MathF.Round(w.StreakDepth * 16), w.FlakeVariety + 2 * MathF.Round(w.Strokes * 16)));
         // A surface function may draw them in snow of its own, so they do not need a cover.
         if (w.Tracks is { Version: > 0 } tracks)
         {
