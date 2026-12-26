@@ -281,6 +281,17 @@ public class DaySkyTests
     }
 
     [Fact]
+    public void StarTurnPlacesStarsOfOnesOwn()
+    {
+        var sky = new DaySky(new DaySkySettings { Latitude = 36 });
+        Vector3 Seen(double hour, Vector3 star) => Vector3.Transform(star, Quaternion.Conjugate(sky.At(hour, default).StarTurn));
+        // The pole stands still, as high as the latitude. Half a day later a star of the equator is as far below the horizon as it was above.
+        Assert.Equal(MathF.Sin(36 * MathF.PI / 180), Seen(3, Vector3.UnitZ).Y, 4);
+        Assert.True(Vector3.Distance(Seen(3, Vector3.UnitZ), Seen(15, Vector3.UnitZ)) < 1e-4f);
+        Assert.Equal(-Seen(3, Vector3.UnitX).Y, Seen(15, Vector3.UnitX).Y, 1);
+    }
+
+    [Fact]
     public void GainMovesLightFromTheExposureToTheSky()
     {
         var frame = new DaySky().At(19);
