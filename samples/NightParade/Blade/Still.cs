@@ -84,7 +84,7 @@ internal sealed class Stander : Foe
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly PuffField Shed = new(60, new PuffStyle { Erosion = .7f, Translucency = .5f, Billows = 2 });
+    private static readonly PuffField Shed = new(60, new PuffStyle { Erosion = .7f, Translucency = .5f, Billows = 2, Strokes = 1 });
     public override void Draw(Canvas canvas)
     {
         float seen = Seen; if (seen <= .02f) return; var p = ManPose.Between(Was, Pose, canvas.Blend); static Vector3 Own(Vector3 v) => new(-v.X, v.Y, v.Z); var steel = p.Steel with { Hilt = Own(p.Steel.Hilt), Point = Vector3.Normalize(Own(p.Steel.Point)) }; float k = Mood is Stills.Shown or Stills.Leaves ? .35f : 1;

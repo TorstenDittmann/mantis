@@ -80,13 +80,13 @@ internal static class Undergrowth
     /// <summary>Reeds of the last and of this year: a tuft of a metre with stalks of up to three metres, long leaves that all lean the same way, and brown plumes on some.</summary>
     public static Mesh Reeds(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(431); int stalks = level switch { 0 => 26, 1 => 15, 2 => 8, _ => 4 }; float broad = level switch { 0 => 1, 1 => 1.6f, 2 => 2.8f, _ => 5.6f };
+        var shape = new Shape(); var dice = new Dice(431); int stalks = level switch { 0 => 13, 1 => 9, 2 => 5, _ => 3 }; float broad = level switch { 0 => 2, 1 => 2.7f, 2 => 4.2f, _ => 7 };
         for (int k = 0; k < stalks; k++)
         {
-            float a = k * 2.39996f + dice.Around() * .4f, far = .52f * Sqrt((k + .5f) / stalks), tall = dice.Between(1.7f, 3.0f), turn = dice.Around(); bool old = dice.Between(0, 1) < .32f, plume = dice.Between(0, 1) < .45f;
+            float a = k * 2.39996f + dice.Around() * .4f, far = .52f * Sqrt((k + .5f) / stalks), tall = dice.Between(1.2f, 3.2f), turn = dice.Around(); bool old = dice.Between(0, 1) < .32f, plume = dice.Between(0, 1) < .45f;
             var foot = new Vector3(Cos(a) * far, -.5f, Sin(a) * far); var way = Vector3.Normalize(new(.05f + .07f * Cos(turn), 1, .04f + .07f * Sin(turn))); float tone = dice.Between(.75f, 1.15f); var green = old ? new Vector3(1.75f, 1.35f, .82f) * tone : new Vector3(.74f, 1.02f, .46f) * tone;
             Straw(shape, foot, way, tall + .5f, .0065f * broad, .10f, level switch { 0 => 4, 3 => 1, _ => 2 }, new(green * .8f, 1), .5f);
-            int leaves = level switch { 0 => 5, 1 => 3, _ => 2 };
+            int leaves = level switch { 0 => 4, 1 => 3, _ => 2 };
             for (int i = 0; i < leaves; i++)
             {
                 float up = .28f + .66f * (i + dice.Between(0, .8f)) / leaves, round = turn + i * 2.6f + dice.Between(-.4f, .4f); var out_ = Vector3.Normalize(new(Cos(round) * .7f + .35f, dice.Between(.8f, 1.5f), Sin(round) * .7f + .25f));
@@ -218,18 +218,23 @@ internal static class Undergrowth
         return shape.Done(leaf, maps);
     }
 
-    /// <summary>A young trunk that fell long ago: moss on its back, a torn end, and its thick end a little in the ground.</summary>
+    /// <summary>A trunk that fell long ago: moss on its back, a torn end, and the plate of its roots standing up at the thick one.</summary>
     public static Mesh Log(ShaderMaterial bark, uint seed, int level)
     {
-        var shape = new Shape(); var dice = new Dice(seed); float l = dice.Between(4.5f, 7.5f), r = dice.Between(.15f, .22f), bend = dice.Between(-.25f, .25f); int sides = level == 0 ? 16 : 7, rows = level == 0 ? 18 : 5;
+        var shape = new Shape(); var dice = new Dice(seed); float l = dice.Between(3.6f, 6.2f), r = dice.Between(.31f, .40f), bend = dice.Between(-.25f, .25f); int sides = level == 0 ? 11 : 6, rows = level == 0 ? 10 : 4;
         shape.Grid(sides, rows + 1, true, (i, j) =>
         {
             float t = Math.Min((float)j / rows, 1), a = i % sides * Tau / sides, thick = j > rows ? .01f : r * (1 - .45f * t) * (1 + .07f * Sin(a * 3 + t * 9 + seed) + .10f * Exp(-t * 14)), x = (t - .5f) * l + (t is 0 or 1 ? .10f * Sin(a * 2 + seed) : 0);
-            var at = new Vector3(x, r * .55f + thick * Sin(a), bend * (4 * t * (1 - t)) + thick * Cos(a)); return (at, new Vector4(Math.Clamp(.55f + .45f * Sin(a), .25f, 1), .30f + .75f * Max(Sin(a), 0), .3f, 1), new Vector2((float)i / sides, t * l / 1.8f));
+            var at = new Vector3(x, r * .55f + thick * Sin(a), bend * (4 * t * (1 - t)) + thick * Cos(a)); at.Y -= r * .30f; return (at, new Vector4(Math.Clamp(.55f + .45f * Sin(a), .25f, 1), .30f + .75f * Max(Sin(a), 0), .3f, 1), new Vector2((float)i / sides, t * l / 1.8f));
         });
-        for (int k = 0; k < 7; k++)
+        for (int k = 0; k < 6; k++)
         {
-            float t = dice.Between(.15f, .95f), a = dice.Between(-.3f, 3.4f), w = r * .13f, far = dice.Between(.10f, .5f); var from = new Vector3((t - .5f) * l, r * .55f, bend * (4 * t * (1 - t))); var way = Vector3.Normalize(new(.45f, Sin(a), Cos(a))); if (level == 0) Cedar.Tube(shape, [from, from + way * (r + far * .5f), from + way * (r + far) - new Vector3(0, .05f, 0)], [w * 1.5f, w, w * .5f], 5, new(.8f, .5f, .4f, 1), 1.8f);
+            float a = k * Tau / 6 + .4f * dice.Around(), far = r * dice.Between(2.0f, 3.4f), w = r * dice.Between(.36f, .52f); if (Sin(a) < -.55f) continue; var way = Vector3.Normalize(new(-.45f, Sin(a), Cos(a))); var from = new Vector3(-.47f * l, r * .25f, 0);
+            Cedar.Tube(shape, [from, from + way * far * .55f, from + way * far + new Vector3(.12f * dice.Around(), -.25f * far * Max(Sin(a), 0), .2f * far * dice.Around())], [w, w * .7f, w * .18f], level == 0 ? 5 : 3, new(.8f, .55f, .2f, 1), 1.8f);
+        }
+        for (int k = 0; k < 5; k++)
+        {
+            float t = dice.Between(.25f, .95f), a = dice.Between(-.3f, 3.4f), w = r * .16f, far = dice.Between(.15f, .7f); var from = new Vector3((t - .5f) * l, r * .25f, bend * (4 * t * (1 - t))); var way = Vector3.Normalize(new(.45f, Sin(a), Cos(a))); if (level == 0) Cedar.Tube(shape, [from, from + way * (r + far * .5f), from + way * (r + far) - new Vector3(0, .05f, 0)], [w * 1.5f, w, w * .5f], 5, new(.8f, .5f, .4f, 1), 1.8f);
         }
         return shape.Done(bark);
     }

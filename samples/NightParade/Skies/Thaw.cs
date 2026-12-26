@@ -81,7 +81,7 @@ internal sealed class Thaw
 
     // Each load has its places in turn, and each drop has its own, so that none is taken for another from picture to picture.
     private const int Loads = 5; private readonly Drift.Flight[] _lumps = [.. Enumerable.Range(0, Kinds).Select(_ => new Drift.Flight(Loads * Whole))]; private readonly Drift.Flight _heaps = new(Loads * Whole), _drops = new(24 * Points * 2);
-    private readonly PuffField _powder = new(160, new PuffStyle { Erosion = .75f, Translucency = .7f, Billows = 1.2f });
+    private readonly PuffField _powder = new(160, new PuffStyle { Erosion = .75f, Translucency = .7f, Billows = 1.2f, Strokes = 1 });
     private static readonly Lazy<Mesh[]> Lump = new(() => [.. Enumerable.Range(0, Kinds).Select(k => Broken((uint)k))]); private static readonly Lazy<Mesh> Heap = new(Mound);
     private static readonly Mesh Drop = Solid.Sphere(1, 6, 5).With(new PbrMaterial(new(.55f, .60f, .64f, 1), 0, .08f));
 
