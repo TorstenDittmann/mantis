@@ -81,6 +81,10 @@ internal static class Layers
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        // The mane alone: the edge hisses through and nothing stops it. And the bone right under the skin: it stops at once, dry and high, and the arms feel it.
+        On("hair", new Layer("cut_edge", .8f, 2.5f, 30) { Priority = 5, Pitch = 1.18f, Parts = .8f }, new Layer("cloth", .9f, 1.6f, 14) { Priority = 3, After = .01f, Pitch = 1.35f, Least = .1f });
+        On("stem", new Layer("cut_edge", .6f, 2.5f, 26) { Pitch = 1.3f, Priority = 4 }, new Layer("cut_bone", .5f, 2, 22) { Pitch = 1.45f, Priority = 3 }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("leaves", .6f, 2, 26) { After = .75f, Pitch = .9f });
+        On("bone", new Layer("cut_bone", 1.15f, 3.5f, 45) { Priority = 5, Close = true, Parts = .85f }, new Layer("cut_edge", .6f, 2.5f, 30) { Priority = 4, Pitch = 1.1f }, new Layer("cut_weight", .8f, 3, 40) { Priority = 4, Dry = true, Close = true, Pitch = 1.25f, Hush = .8f }, new Layer("cut_wet", .3f, 1.6f, 18) { After = .07f, Priority = 3 });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
