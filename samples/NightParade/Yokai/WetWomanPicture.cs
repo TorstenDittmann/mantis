@@ -29,21 +29,21 @@ internal sealed class WetWomanPicture
     private static (float Wide, float Deep) Size(float s)
     {
         static float Way(float s, ReadOnlySpan<(float At, float Is)> p) { for (int i = 1; i < p.Length; i++) if (s < p[i].At) { float t = Smooth(p[i - 1].At, p[i].At, s); return p[i - 1].Is + (p[i].Is - p[i - 1].Is) * t; } return p[^1].Is; }
-        return (Way(s, [(0, .052f), (.05f, .080f), (.13f, .172f), (.30f, .142f), (.46f, .116f), (.68f, .158f), (.95f, .150f), (1.6f, .146f), (3.2f, .168f), (5.6f, .150f), (8.2f, .098f), (10.4f, .046f), (Long, .008f)]), Way(s, [(0, .050f), (.05f, .060f), (.13f, .082f), (.30f, .100f), (.46f, .084f), (.68f, .112f), (.95f, .120f), (1.6f, .122f), (3.2f, .136f), (5.6f, .122f), (8.2f, .082f), (10.4f, .040f), (Long, .007f)]));
+        return (Way(s, [(0, .052f), (.05f, .080f), (.13f, .172f), (.30f, .142f), (.46f, .116f), (.68f, .170f), (.95f, .178f), (1.6f, .215f), (3.2f, .290f), (5.6f, .270f), (8.2f, .165f), (10.4f, .062f), (Long, .008f)]), Way(s, [(0, .050f), (.05f, .060f), (.13f, .082f), (.30f, .100f), (.46f, .084f), (.68f, .120f), (.95f, .140f), (1.6f, .180f), (3.2f, .250f), (5.6f, .235f), (8.2f, .145f), (10.4f, .056f), (Long, .007f)]));
     }
     private static Hold Held(float s) { float t = Math.Clamp(s / Step, 0, Rings - 1.001f); int k = (int)t; t -= k; t = t * t * (3 - 2 * t); return new(k, 1 - t, k + 1, t); }
     private static readonly (Vector3 At, Quaternion Turn)[] Rest = [.. Enumerable.Range(0, Rings).Select(i => (new Vector3(0, -i * Step, 0), Quaternion.Identity))];
-    private static readonly Lazy<SkinnedModel> Snake = new(() => Build(28, 230)), SnakePlain = new(() => Build(16, 92));
+    private static readonly Lazy<SkinnedModel> Snake = new(() => Build(20, 140)), SnakePlain = new(() => Build(12, 80));
     private static SkinnedModel Build(int around, int rows)
     {
         // The belly is flat and the back has a ridge. The seam is at the belly.
-        var body = new Flesh(); body.Sheet(around, rows, (u, v) => { float a = u * Tau, s = v * Long; var (w, d) = Size(s); float snake = Smooth(.7f, 1.3f, s), c = Cos(a), lie = c > 0 ? 1 - .22f * snake * c * c : 1 + .06f * snake * Pow(-c, 6); return new(Sin(a) * w, -s, c * d * lie); }, (_, v) => Held(v * Long), (u, v, _) => new(u, v * Long, Size(v * Long).Wide, 0), (u, v) => new(u, v * Long), true);
-        var robe = new Flesh(); const float hem = 1.06f; float Neck(float a) => .026f + .085f * Exp(-Pow(a / .30f, 2)); float Folds(float a, float s) => (.5f + .5f * Sin(a * 9 + 3.1f * Sin(s * 5) + 1.4f * Sin(a * 3 + 2))) * Smooth(.36f, .95f, s) + .35f * (.5f + .5f * Sin(a * 14 + s * 21)) * Smooth(.62f, .40f, s) * Smooth(.12f, .3f, s);
-        float Dent(float a, float s) => (.5f - .5f * Sin(a * 9 + 3.1f * Sin(s * 5) + 1.4f * Sin(a * 3 + 2))) * Smooth(.36f, .95f, s) + .5f * (.5f - .5f * Sin(a * 14 + s * 21)) * Smooth(.62f, .40f, s) * Smooth(.12f, .3f, s);
-        Vector3 Cloth(float a, float s, float over) { var (w, d) = Size(s); float f = Folds(a, s), out_ = .010f + over + .030f * f * Smooth(.4f, 1, s) + .006f * f + .035f * Smooth(.80f, hem, s); return new(Sin(a) * (w + out_), -s, Cos(a) * (d + out_)); }
+        var body = new Flesh(); body.Sheet(around, rows, (u, v) => { float a = u * Tau, s = v * Long; var (w, d) = Size(s); float snake = Smooth(.7f, 1.3f, s), c = Cos(a), lie = c > 0 ? 1 - .22f * snake * c * c : 1 + .22f * snake * Pow(-c, 8); return new(Sin(a) * w, -s, c * d * lie); }, (_, v) => Held(v * Long), (u, v, _) => new(u, v * Long, Size(v * Long).Wide, 0), (u, v) => new(u, v * Long), true);
+        var robe = new Flesh(); const float hem = 1.52f; float Neck(float a) => .026f + .085f * Exp(-Pow(a / .30f, 2)); float Folds(float a, float s) => (.5f + .5f * Sin(a * 7 + .8f * Sin(s * 3) + 1.2f * Sin(a * 3 + 2))) * Smooth(.45f, 1.05f, s);
+        float Dent(float a, float s) => (.5f - .5f * Sin(a * 7 + .8f * Sin(s * 3) + 1.2f * Sin(a * 3 + 2))) * Smooth(.45f, 1.05f, s);
+        Vector3 Cloth(float a, float s, float over) { var (w, d) = Size(s); float f = Folds(a, s), out_ = .010f + over + .075f * f * Smooth(.5f, 1.3f, s) + .020f * Smooth(.05f, .16f, s) * Smooth(.42f, .20f, s) + .150f * Smooth(.55f, hem, s); return new(Sin(a) * (w + out_), -s, Cos(a) * (d + out_)); }
         // Turned by half, so that its seam lies under the hair.
-        float A(float u) => (u - .5f) * Tau; float S(float u, float v) => float.Lerp(Neck(A(u)), hem + .05f * Sin(A(u) * 5) + .04f * Sin(A(u) * 11 + 1), v);
-        robe.Sheet(around * 2, rows / 5, (u, v) => Cloth(A(u), S(u, v), 0), (u, v) => Held(S(u, v)), (u, v, _) => new(u, S(u, v), Dent(A(u), S(u, v)), .4f), (u, v) => new(u, v), true);
+        float A(float u) => (u - .5f) * Tau; float S(float u, float v) => float.Lerp(Neck(A(u)), hem + .09f * Sin(A(u) * 3) + .05f * Sin(A(u) * 7 + 1), v);
+        robe.Sheet(around * 2, rows / 7, (u, v) => Cloth(A(u), S(u, v), 0), (u, v) => Held(S(u, v)), (u, v, _) => new(u, S(u, v), Dent(A(u), S(u, v)), .4f), (u, v) => new(u, v), true);
         // The collar goes round the neck and down to where one side lies over the other, and a cord holds it.
         robe.Sheet(around * 2, 4, (u, v) => Cloth(A(u), Neck(A(u)) - .004f + .050f * v, .006f * Sin(PI * v) + .002f), (u, v) => Held(Neck(A(u)) + .05f * v), (u, v, _) => new(u, .2f + v * .05f, .25f * (1 - Sin(PI * v)), .4f), (u, v) => new(u, v), true);
         robe.Sheet(around * 2, 6, (u, v) => { float s = .415f + .085f * v; return Cloth(A(u), s, .010f + .006f * Abs(Sin(v * PI * 3))); }, (_, v) => Held(.415f + .085f * v), (u, v, _) => new(u, v * .1f, 1 - Abs(Sin(v * PI * 3)), .4f), (u, v) => new(3 + u, v), true);
@@ -58,7 +58,7 @@ internal sealed class WetWomanPicture
         float up = Smooth(.40f, 1.15f, high), breath = .008f * Sin(time * 1.7f); _way.Clear();
         ReadOnlySpan<(float Back, float High)> tall = [(.03f, .885f), (.055f, .750f), (.085f, .585f), (.10f, .400f), (.20f, .215f), (.48f, .105f)], low = [(.10f, .74f), (.28f, .60f), (.52f, .46f), (.74f, .37f), (.90f, .33f), (1.06f, .31f)];
         for (int i = 0; i < tall.Length; i++) { float back = float.Lerp(low[i].Back, tall[i].Back, up), y = float.Lerp(low[i].High, tall[i].High, up) * high; var p = On(back); _way.Add(p + new Vector3(0, MathF.Max(y, .10f) + (i < 3 ? breath : 0), 0) + Vector3.Cross(Vector3.UnitY, ahead) * (.022f * Sin(time * .8f + i * .7f) * up)); }
-        for (float s = 1.32f; s < WetWoman.Long; s += .25f) _way.Add(On(s) + new Vector3(0, Size(s + .5f * up).Deep * .80f, 0));
+        for (float s = 1.32f; s < WetWoman.Long; s += .25f) _way.Add(On(s) + new Vector3(0, Size(s + .5f * up).Deep * .80f + .30f * _arch * Smooth(2, 3, s) * Smooth(9.5f, 7.5f, s) * MathF.Max(0, Sin(s * 1.5f - time * .9f)), 0)); // In the fight her back stands up in humps.
         var last = _way[^1]; var on = Vector3.Normalize(last - _way[^3]); for (int i = 1; i < 14; i++) { var p = last + on * (i * .25f); p.Y = Max(Ground.Height(p.X, p.Z), WetWoman.Depth(p) > 0 ? WetWoman.Level - .06f : -99) + .03f; _way.Add(p); }
         // Points at equal steps along a smooth line.
         _line.Clear(); _line.Add(_way[0]); float left = Step; var was = _way[0]; for (int i = 0; i + 1 < _way.Count && _line.Count < Rings; i++) { Vector3 a = _way[Math.Max(0, i - 1)], b = _way[i], c = _way[i + 1], d = _way[Math.Min(_way.Count - 1, i + 2)]; for (int k = 1; k <= 8 && _line.Count < Rings; k++) { float f = k / 8f; var q = .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f); float far = Vector3.Distance(was, q); while (far >= left && far > 1e-6f && _line.Count < Rings) { was = Vector3.Lerp(was, q, left / far); _line.Add(was); far = Vector3.Distance(was, q); left = Step; } left -= far; was = q; } }
@@ -72,14 +72,14 @@ internal sealed class WetWomanPicture
 
     // ---------------------------------------------------------------- her hair
 
-    private const int Chains = 26, Nodes = 10; private const float Link = .135f;
+    private const int Chains = 26, Nodes = 10; private const float Link = .165f;
     private static readonly Lazy<SkinnedModel> Curtain = new(() =>
     {
         var hair = new Flesh(); (Vector3 At, Quaternion Turn)[] rest = [.. Enumerable.Range(0, Chains * Nodes).Select(i => (new Vector3(i / Nodes, -(i % Nodes) * Link, 0), Quaternion.Identity))]; const float all = (Nodes - 1) * Link;
-        for (int c = 0; c < Chains; c++) for (int l = 0; l < 13; l++)
+        for (int c = 0; c < Chains; c++) for (int l = 0; l < 4; l++)
         {
-            bool thin = l > 6; int own = c * 13 + l; float off = l == 0 ? 0 : (Dice(own, 6001) - .5f) * (thin ? .095f : .050f), out_ = l == 0 ? 0 : thin ? .004f * Dice(own, 6002) : -.004f - .010f * Dice(own, 6002), wide = thin ? .0016f + .0034f * Dice(own, 6003) : .009f + .013f * Dice(own, 6003), ends = all * ((thin ? .45f : .62f) + (thin ? .55f : .38f) * Dice(own, 6004)), id = Dice(own, 6005); int bone = c * Nodes;
-            hair.Sheet(thin ? 1 : 3, 18, (u, v) => { float s = v * ends, w = wide * Smooth(-.02f, .10f, v) * (1 - .88f * Smooth(.45f, 1, v)), x = (u - .5f) * 2; float free = Smooth(0, .16f, v); return new(c + free * off * (1 - (thin ? .1f : .62f) * Smooth(.15f, .8f, v)) + x * w + free * (thin ? .016f : .007f) * Sin(s * (thin ? 8 : 13) + own) * v, -s, free * out_ - .006f * x * x + .005f * Sin(s * 9 + own * 2) * v); }, (_, v) => { float k = Math.Clamp(v * ends / Link, 0, Nodes - 1.001f); int i = (int)k; k -= i; k = k * k * (3 - 2 * k); return new(bone + i, 1 - k, bone + i + 1, k); }, (_, _, _) => new(id, 0, 0, .25f), (u, v) => new(u, .04f + .96f * v));
+            bool thin = l > 2; int own = c * 13 + l; float off = l == 0 ? 0 : (Dice(own, 6001) - .5f) * (thin ? .095f : .050f), out_ = l == 0 ? 0 : thin ? .004f * Dice(own, 6002) : -.004f - .010f * Dice(own, 6002), wide = thin ? .005f + .005f * Dice(own, 6003) : .024f + .020f * Dice(own, 6003), ends = all * ((thin ? .45f : .62f) + (thin ? .55f : .38f) * Dice(own, 6004)), id = Dice(own, 6005); int bone = c * Nodes;
+            hair.Sheet(thin ? 1 : 3, 16, (u, v) => { float s = v * ends, w = wide * Smooth(-.02f, .10f, v) * (1 - .94f * Smooth(.55f, 1, v)), x = (u - .5f) * 2; float free = Smooth(0, .16f, v); return new(c + free * off * (1 - (thin ? .1f : .62f) * Smooth(.15f, .8f, v)) + x * w + free * (thin ? .030f : .022f) * Sin(s * (thin ? 6 : 5) + own) * v, -s, free * out_ - .014f * x * x + .005f * Sin(s * 9 + own * 2) * v); }, (_, v) => { float k = Math.Clamp(v * ends / Link, 0, Nodes - 1.001f); int i = (int)k; k -= i; k = k * k * (3 - 2 * k); return new(bone + i, 1 - k, bone + i + 1, k); }, (_, _, _) => new(id, 0, 0, .25f), (u, v) => new(u, .04f + .96f * v));
         }
         return new([hair.Part("hair", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"h{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
@@ -201,10 +201,10 @@ internal sealed class WetWomanPicture
         var cloth = new Flesh(); (Vector3 At, Quaternion Turn)[] rest = [.. Enumerable.Range(0, Joints).Select(i => (new Vector3(0, 0, i * .05f), Quaternion.Identity))]; const float all = (Joints - 1) * .05f;
         float Fold(float a, float v) => .5f + .5f * Sin(v * 26 + 2.2f * Sin(a * 2) + a * 3);
         // Soaked it lies on the arm, and what is too much of it hangs down in one heavy, narrow fold with a torn edge.
-        cloth.Sheet(52, 60, (u, v) =>
+        cloth.Sheet(28, 26, (u, v) =>
         {
-            float a = u * Tau, c = Cos(a), s = Sin(a), down = s < 0 ? Pow(-s, .62f) : 0, pocket = Smooth(.40f, .70f, v), f = Fold(a, v), w = .043f + .040f * Smooth(.26f, 0, v) + .005f * f + .004f * Sin(v * 61 + a * 2) * (1 - pocket);
-            float torn = .5f + .5f * Sin(v * 37 + 2 * Sin(v * 13)), hang = .050f + pocket * (.17f + .10f * torn + .09f * Smooth(.7f, 1, v)); return new(c * w * (1 - .80f * down * pocket) + (.014f * Sin(v * 23 + s * 5) + .010f * Sin(v * 9)) * down * pocket, s >= 0 ? s * w : -down * hang, v * all + .018f * down * pocket * Sin(a * 3 + v * 11));
+            float a = u * Tau, c = Cos(a), s = Sin(a), down = s < 0 ? Pow(-s, .62f) : 0, pocket = Smooth(.40f, .70f, v), f = Fold(a, v), w = .052f + .044f * Smooth(.26f, 0, v) + .050f * Smooth(.55f, 1, v) + .006f * f;
+            float torn = .5f + .5f * Sin(v * 19 + 2 * Sin(v * 7)), hang = .050f + pocket * (.34f + .10f * torn + .20f * Smooth(.7f, 1, v)); return new(c * w * (1 - .80f * down * pocket) + (.014f * Sin(v * 23 + s * 5) + .010f * Sin(v * 9)) * down * pocket, s >= 0 ? s * w : -down * hang, v * all + .018f * down * pocket * Sin(a * 3 + v * 11));
         }, (_, v) => { float k = Math.Clamp(v * (Joints - 1), 0, Joints - 1.001f); int i = (int)k; k -= i; return new(i, 1 - k, i + 1, k); }, (u, v, _) => { float s = Sin(u * Tau), low = s < 0 ? Pow(-s, .62f) * Smooth(.40f, .70f, v) : 0; return new(u, 10 + v, low, .4f); }, (u, v) => new(u, v));
         return new([cloth.Part("sleeve", Wet_, rest)], [.. rest.Select((b, i) => new Bone($"s{i}", -1, b.At, b.Turn, Vector3.One))], []);
     });
@@ -230,7 +230,7 @@ internal sealed class WetWomanPicture
 
     // ---------------------------------------------------------------- all of her in one picture
 
-    private Folk.Likeness? _she; private static readonly LongNeckPicture _neck = new(new Vector3(.56f, .485f, .415f)); private readonly Bone[]?[] _arms = new Bone[]?[2]; private readonly SkinPose?[] _poses = new SkinPose?[2];
+    private Folk.Likeness? _she; private static readonly LongNeckPicture _neck = new(new Vector3(.37f, .325f, .29f)); private readonly Bone[]?[] _arms = new Bone[]?[2]; private readonly SkinPose?[] _poses = new SkinPose?[2];
     private readonly (Vector3 Wrist, Vector3 Fingers, Vector3 Back, float Curl)[] _hands = new (Vector3, Vector3, Vector3, float)[2]; private readonly Vector3[] _plants = new Vector3[2], _plantWas = new Vector3[2]; private readonly float[] _steps = [1, 1]; private bool _posed, _reaches = true;
     private static readonly float[] Open = [.30f, .15f, .12f, .18f, .16f, .20f, .12f, .14f, .20f, .12f, .16f, .20f, .12f, .20f, .22f, .14f, .05f], Claw = [.45f, .35f, .45f, .10f, .55f, .70f, .12f, .55f, .72f, .14f, .55f, .70f, .14f, .60f, .66f, .30f, .20f];
 
@@ -246,7 +246,7 @@ internal sealed class WetWomanPicture
     private void Show_(Canvas canvas, ProjectGame w, WetWoman n, float t)
     {
         float dt = _then < 0 ? 0 : Math.Clamp(canvas.Time - _then, 0, .05f), time = canvas.Time; _then = canvas.Time; float sunk = float.Lerp(n.SunkBefore, n.Sunk, t), high = float.Lerp(n.HighBefore, n.High, t), veil = float.Lerp(n.VeilBefore, n.Veil, t), tongue = float.Lerp(n.TongueBefore, n.Tongue, t), holds = float.Lerp(n.HoldsBefore, n.Holds, t); var ahead = Vector3.Normalize(Vector3.Lerp(n.AheadBefore, n.Ahead, t)); var feet = Vector3.Lerp(n.LineBefore[0], n.Line[0], t);
-        if (Vector3.Distance(feet, _was) > 1.5f) { _hung = false; _posed = false; } _was = feet; Spine(n, t, time, ahead, high, sunk); float far = _away = Vector3.Distance(canvas.Eye, _line[0]); bool sees = canvas.Sees(_line[Rings / 2], 7, 160); if (!sees) return; _drips.Clear();
+        if (Vector3.Distance(feet, _was) > 1.5f) { _hung = false; _posed = false; } _was = feet; _arch += ((n.Mood is Wets.Circles or Wets.Lunges or Wets.Reels ? 1 : 0) - _arch) * (1 - Exp(-dt * 2)); Spine(n, t, time, ahead, high, sunk); float far = _away = Vector3.Distance(canvas.Eye, _line[0]); bool sees = canvas.Sees(_line[Rings / 2], 7, 160); if (!sees) return; _drips.Clear();
         var pose = far < 12 ? _near ??= Snake.Value.CreatePose(SkinningMode.Gpu) : _far ??= SnakePlain.Value.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(canvas.Scene, Matrix4x4.Identity, Vector4.One);
         // Her head stands upright over the throat, however she lies. When she reads, her face is close to the ground.
         bool reads = n.Mood is Wets.Reads or Wets.Seeks or Wets.Follows, fights = n.Mood is Wets.Circles or Wets.Lunges or Wets.Reels; float up = Smooth(.40f, 1.15f, high); _floor = Max(Ground.Height(feet.X, feet.Z), WetWoman.Depth(feet) > 0 ? WetWoman.Level - .02f : -99) - 1.5f * sunk;
@@ -263,7 +263,7 @@ internal sealed class WetWomanPicture
         if (holds > .02f && n.Mood == Wets.Offers) { var chest = Chest(); var y = Vector3.Normalize(Vector3.UnitY - ahead * .35f); var x = Vector3.Normalize(Vector3.Cross(y, -ahead)); var z = Vector3.Cross(x, y); var at = Vector3.Transform(new(0, -.055f, -.36f), chest) ; Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); Reaches(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), n.Ticks + t - 60, 0, 1, false); }
         else if (n.Mood is Wets.Sits or Wets.Washes or Wets.Offers) { var chest = Chest(); var at = Vector3.Transform(n.Mood == Wets.Sits ? new(.02f, -.16f, -.19f) : new(-.16f, -.34f, -.12f), chest); var y = Vector3.Normalize(_z[1] + Vector3.UnitY * .8f); var x = Vector3.Normalize(_x[1] + Vector3.UnitY * .35f); x = Vector3.Normalize(x - y * Vector3.Dot(x, y)); var z = Vector3.Cross(x, y); Lay(canvas, new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), 0, "wet-child"); }
     }
-    private Vector3 _was, _grip; private float _nod, _turn; private Vector3? _rest;
+    private Vector3 _was, _grip; private float _arch, _nod, _turn; private Vector3? _rest;
     /// <summary>The space of her breast: X to her right, Y up, and -Z ahead of her.</summary>
     private Matrix4x4 Chest() { var y = _y[1]; var z = -_z[1]; var x = Vector3.Cross(y, z); var p = _line[1]; return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, p.X, p.Y, p.Z, 1); }
 
