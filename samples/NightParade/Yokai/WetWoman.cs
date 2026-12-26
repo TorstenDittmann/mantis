@@ -86,17 +86,19 @@ internal sealed class WetWoman(ProjectGame w) : Foe(8)
     /// <summary>Everything behind the head goes where the head has been.</summary>
     private void Shape()
     {
-        int i = _way.Count - 1; var last = _way[i]; float left = 0; Line[0] = Floats(last);
+        int i = _way.Count - 1; var last = _way[i]; float left = 0; _hides = Math.Clamp(_hides + (Mood is Wets.Washes or Wets.Offers ? 1 : -.012f), 0, 1); Line[0] = Floats(last);
         for (int k = 1; k < Points; k++)
         {
-            left += Gap; while (i > 0) { float step = Far(last, _way[i - 1]); if (step > left) break; left -= step; last = _way[--i]; } if (i > 0 && left > 0) { last = Mix(last, _way[i - 1], left / MathF.Max(1e-4f, Far(last, _way[i - 1]))); left = 0; } Line[k] = Floats(last);
+            left += Gap; while (i > 0) { float step = Far(last, _way[i - 1]); if (step > left) break; left -= step; last = _way[--i]; } if (i > 0 && left > 0) { last = Mix(last, _way[i - 1], left / MathF.Max(1e-4f, Far(last, _way[i - 1]))); left = 0; } Line[k] = Floats(last, Hides(k));
         }
         if (_way.Count > 1500) _way.RemoveRange(0, 700);
         // The first metre rises. What one can hit: her head, her breast, and six pieces of what lies on the ground.
         Vector3 Up(int k) => Line[k] + new Vector3(0, MathF.Max(0, (High - .2f) * (1 - k * Gap / 1.1f)) + .18f, 0); var face = Up(0) + Scale(Ahead, .10f + .25f * MathF.Max(0, 1 - High)); Body[0] = new(face, face + new Vector3(0, .12f, 0), .17f); Body[1] = new(Up(1) - new Vector3(0, .15f, 0), Up(2), .20f);
         for (int b = 0; b < 6; b++) { int a = 4 + b * 6; Body[2 + b] = new(Line[a] + new Vector3(0, .14f, 0), Line[Math.Min(Points - 1, a + 6)] + new Vector3(0, .12f, 0), .19f - .022f * b); }
     }
-    private static Vector3 Floats(Vector3 p) { float land = Ground.Height(p.X, p.Z); return new(p.X, MathF.Max(land, Depth(p) > 0 ? Level - .12f : land), p.Z); }
+    /// <summary>While she asks, nobody sees from the road what she is: all that comes behind the first hand's breadth lies under water. Only the tip of the tail, metres away, now and then comes up and turns.</summary>
+    private float _hides; private float Hides(int k) { if (_hides <= 0) return 0; int tip = Points - 1 - k; float wave = MathF.Max(0, SinCos(Age * .011f).Sin - .55f) * 2.2f; return _hides * (tip < 5 ? .55f * (1 - wave * (1 - tip / 5f)) : .55f * MathF.Min(1, k / 3f)); }
+    private static Vector3 Floats(Vector3 p, float deep = 0) { float land = Ground.Height(p.X, p.Z); return new(p.X, MathF.Max(land - deep * .3f, Depth(p) > 0 ? Level - .12f - deep : land), p.Z); }
     /// <summary>One tick of her head toward a point. Returns how far it still is.</summary>
     private float Slides(Vector3 to, float fast, float bends = .09f)
     {
