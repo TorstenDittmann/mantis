@@ -101,12 +101,34 @@ internal sealed class Kihachi
     }, .3f), Side = new("kihachi-ice", (m, _, _) => Stroke(m, .0044f, new(-.034f, 0, .004f), new(-.026f, 0, .010f), new(-.021f, 0, .017f)), .2f), Top = new("kihachi-ever", (m, _, _) => Stroke(m, .0044f, new(-.008f, 0, -.022f), new(.001f, 0, -.016f), new(.007f, 0, -.008f)), .2f);
     private static void Stroke(Maker m, float wide, params Vector3[] way) { var path = Curve.Through(way); m.Sheet(Ink, (u, v) => { var p = path.At(u * path.Length); var on = Vector3.Normalize(path.At(MathF.Min(path.Length, u * path.Length + .001f)).Position - path.At(MathF.Max(0, u * path.Length - .001f)).Position); float w = wide * (.55f + .65f * MathF.Sin(MathF.PI * MathF.Pow(u, .7f)) + .25f * (1 - u)); return p.Position + new Vector3(-on.Z, 0, on.X) * ((v - .5f) * 2 * w) + new Vector3(0, .0042f + .010f * MathF.Pow(MathF.Abs(p.Position.X) / .095f, 3) - .006f * MathF.Exp(-MathF.Pow(p.Position.Z / .008f, 2)), 0); }, 22, 3, Vector3.UnitY, (u, v) => new(u, v), null, (_, _, n) => Snow.Aside(n)); }
 
+    /// <summary>
+    /// Snow that has lain on a round thing for days. In the middle it is high and wind has worked on it, its edge is torn, and where the edge has no more hold it bends over and hangs.
+    /// Under it lies what has broken off.
+    /// </summary>
+    private static void Heap(Snow s, Vector3 at, float wide, float deep, float high, float hangs, int seed)
+    {
+        float W(float x, float y, uint n) => Maker.Wave(x + seed * 3.7f, y - seed * 1.9f, n); float Torn(float a) { var (sn, cs) = (MathF.Sin(a), MathF.Cos(a)); return 1 + .15f * W(cs * 1.6f, sn * 1.6f, 81) + .10f * W(cs * 4.5f, sn * 4.5f, 82) + .055f * W(cs * 13, sn * 13, 83); }
+        s.Sheet(110, 26, (u, v) =>
+        {
+            // Up to here it lies, from here it hangs, and at the end it turns in under itself.
+            float a = u * MathF.Tau, cs = MathF.Cos(a), sn = MathF.Sin(a), lie = MathF.Min(1, v / .72f), over = Math.Clamp((v - .72f) / .20f, 0, 1), under = Math.Clamp((v - .92f) / .08f, 0, 1), torn = Torn(a), r = torn * (lie + .07f * over - .16f * under), x = cs * r, z = sn * r;
+            float lobe = MathF.Max(.10f, .55f + .9f * W(cs * 3.1f, sn * 3.1f, 84)), rough = .010f * W(x * 5, z * 5, 85) + .0045f * W(x * 17, z * 17, 86) + .0022f * W(x * 45, z * 45, 87);
+            float y = high * MathF.Pow(MathF.Max(0, 1 - lie * lie * .82f), .62f) * (1 + .22f * W(x * 1.7f, z * 1.7f, 88)) + rough * (1 - under) - hangs * (.35f * lie * lie * lie + lobe * over * over) + .010f * under; return at + new Vector3(x * wide, y, z * deep);
+        }, heart: p => at + (p - at) * .3f - new Vector3(0, hangs * 1.6f, 0));
+        for (int i = 0; i < 16; i++)
+        {
+            float a = MathF.Tau * Dice(i, (uint)(20 + seed)), r = Torn(a) * (.72f + .36f * Dice(i, 31)), big = .005f + .013f * Dice(i, 32) * Dice(i, 33); bool on = r < .95f; var to = at + new Vector3(MathF.Cos(a) * r * wide, on ? high * MathF.Pow(1 - r * r * .82f, .62f) - hangs * .35f * r * r * r : -hangs * (.5f + .5f * Dice(i, 34)), MathF.Sin(a) * r * deep); int own = i;
+            s.Sheet(9, 6, (u, v) => { float b = u * MathF.Tau, c = v * MathF.PI, q = big * (1 + .35f * Maker.Wave(MathF.Cos(b) * MathF.Sin(c) * 1.6f + own, MathF.Cos(c) * 1.6f + MathF.Sin(b), 89)); return to + new Vector3(MathF.Cos(b) * MathF.Sin(c), MathF.Cos(c) * .75f, MathF.Sin(b) * MathF.Sin(c)) * q; }, heart: _ => to);
+        }
+    }
+
     /// <summary>The snow of some days: on his head and shoulders, on his knees, and a drift against his back. What was brushed off is gone.</summary>
     private static Mesh Lies(bool brushed)
     {
         var s = new Snow(); if (!brushed)
         {
-            s.Cap(new(0, .815f, .375f), .222f, .115f, 3); foreach (int k in (int[])[-1, 1]) s.Cap(new(k * .165f, .475f, .06f), .135f, .085f, 5 + k, .17f); s.Cap(new(0, .275f, .40f), .23f, .10f, 9, .24f);
+            s.Cap(new(0, .815f, .375f), .222f, .115f, 3); foreach (int k in (int[])[-1, 1]) Heap(s, new(k * .165f, .470f, .055f), .135f, .165f, .080f, .075f, 5 + k);
+            Heap(s, new(.02f, .285f, .40f), .215f, .215f, .085f, .060f, 9); Heap(s, new(-.055f, .345f, .305f), .085f, .070f, .040f, .030f, 14);
         }
         s.Cap(new(-.05f, 1.93f, -.74f), .25f, .17f, 12); return s.Done();
     }

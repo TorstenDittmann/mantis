@@ -47,6 +47,8 @@ void surface(inout Surface s, SurfaceInput i) {
         }
         // The eyes of a wolf are light, and that is what one remembers.
         if (wild > 5.5 && wild < 6.5) { c = mix(vec3(.0015), vec3(.33, .19, .040) * (.65 + .7 * noise2(vec2(way * 12., r * 3.))), smoothstep(.27, .32, r)); c = mix(c, vec3(.007, .005, .004), smoothstep(.76, .84, r)); }
+        // The sky stands in every living eye, as a small light above the pupil.
+        if (cat < .5) { vec3 to = i.view + vec3(0., .85, 0.), side = normalize(cross(vec3(0., 1., 0.), i.view)); c = mix(c * 1.35, vec3(.80, .84, .90), smoothstep(.978, .992, dot(n, normalize(to + side * .35))) * .85); }
         if (i.color.w < .5) c = vec3(.1, .02, .02);
         rough = .045;
     }
