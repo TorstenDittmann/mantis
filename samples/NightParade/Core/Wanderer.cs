@@ -34,7 +34,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
     private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
-    private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private long _eve = -999999, _home, _door = -999999, _night = -999999, _mat = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private bool _ran_; private Vector3 _flees; private long _fleesAt; private Vector3 _jam; private int _jams; private int _outs, _hearts, _kneels; private List<Vector3> _shrine = []; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
     public PlayerCommand Think()
@@ -81,7 +81,12 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
         }
         if (Sites.All.Asks(game)) return Answer();
         _asked = 0;
-        if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6)) return kind == Kind.Shy || _lost > 3 ? Flee(foe) : Fight(foe);
+        // Whoever has been running from the same corner for half a minute goes on with what he wanted.
+        if (game.Rival is { } foe && (foe.Hostile || Far(foe.Feet, game.Hunter.Feet) < 6))
+        {
+            if (Far(_flees, game.Hunter.Feet) > 6 || game.Tick - _fleesAt > 60 * 90) (_flees, _fleesAt) = (game.Hunter.Feet, game.Tick);
+            if (kind != Kind.Shy && _lost <= 3) return Fight(foe); if (game.Tick - _fleesAt < 60 * 30) return Flee(foe);
+        }
         if (game.Rival == null) _lost = 0;
         if (Pause() is { } waits) return waits;
         if (game.Hunter.Seated)

@@ -151,7 +151,7 @@ public sealed partial class ProjectGame
         }
         Running.Tick(this);
         // Whoever walks away from a fight has walked away. It lies down behind them and waits, and the hands are free for something else.
-        if (Running == null) return; _left = Running.LetsGo && Foes.Any(f => f.Here) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
+        if (Running == null) return; _left = Running.LetsGo && Running.Steps[_stage].Name != "signs" && Foes.Any(f => f.Here && f.Hostile) && (Far(Running.Where.At, Hunter.Feet) > Running.Where.Radius + 45 || Foes.All(f => !f.Here || Far(f.Feet, Hunter.Feet) > 75)) ? _left + 1 : 0; if (_left > 360) { _left = 0; Rest(Running.Steps[_stage].Name); return; }
         // A story goes on as long as what it waits for is already true, but not for ever in one tick.
         for (int i = 0; i < 16 && Running != null && _story != null; i++)
         {
