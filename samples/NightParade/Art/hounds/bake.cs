@@ -15,6 +15,7 @@
 #:include ../../Hounds/OtterBody.cs
 #:include ../../Hounds/CatBody.cs
 #:include ../../Hounds/FoxBody.cs
+#:include ../../Hounds/TanukiBody.cs
 #:include ../../Hounds/WhaleShape.cs
 #:include ../../Hounds/Craft.cs
 #:include ../../Hounds/FindShapes.cs
@@ -29,6 +30,7 @@ if (Wanted("boar")) Parallel.ForEach(BoarBody.Levels, l => Write(Path.Combine(Pa
 if (Wanted("otter")) Parallel.ForEach(OtterBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"otter-{l.Name}.cast"), OtterBody.Cast(l.Detail), OtterBody.Bones));
 if (Wanted("cat")) Parallel.ForEach(CatBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"cat-{l.Name}.cast"), CatBody.Cast(l.Detail), CatBody.Bones));
 if (Wanted("fox")) Parallel.ForEach(FoxBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"fox-{l.Name}.cast"), FoxBody.Cast(l.Detail), FoxBody.Bones));
+if (Wanted("tanuki")) Parallel.ForEach(TanukiBody.Levels, l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"tanuki-{l.Name}.cast"), TanukiBody.Cast(l.Detail), FoxBody.Bones));
 if (Wanted("whale")) Parallel.ForEach(((string Name, float Cell, float Detail)[])[("near", .060f, 1), ("far", .20f, .4f)], l => Write(Path.Combine(Path.GetDirectoryName(Here())!, $"whale-{l.Name}.cast"), [.. WhaleBody.Make(l.Cell, l.Detail).Select(m => Stiff(m.Name, m.Mesh))], 1));
 // The things on the trail, once for each distance. Each is made as finely as its number of triangles allows.
 (string Name, int Most, float Least)[] distances = [("touch", 36000, 0), ("near", 9000, .012f), ("far", 3600, .05f), ("shade", 1500, .09f)];

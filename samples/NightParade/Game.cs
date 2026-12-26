@@ -446,6 +446,7 @@ public sealed partial class ProjectGame : MenuGame
     internal bool Again;
     private void Paint()
     {
+        if (Fresh != "" && FreshTicks == 0 && !Leaves.Ended(this).Any(e => e.Hunt == Fresh)) Fresh = ""; // It has no page.
         if (Fresh == "" || Chapter == Chapter.Free && Rival != null) return;
         // The scroll waits until the last words have been read, but not for ever.
         if (FreshTicks == Pages.Lifts - 1 && (VoiceTicks > 0 || LineTicks > 0) && ++_waits < 300) return;
@@ -454,6 +455,8 @@ public sealed partial class ProjectGame : MenuGame
         if (FreshTicks <= Pages.Lifts) return;
         if (!Reading) { Fresh = ""; return; }
         if (FreshTicks is >= Pages.Paints and < Pages.Signs && (FreshTicks - Pages.Paints) % 38 == 0) Cue("brush", Hunter.Eyes, .55f);
+        // Then the paper rolls on by itself to what the hands have learnt from this one.
+        if (FreshTicks == Pages.Learns && Leafed == Leaves.Parade && Blade.Hands.From(this, Fresh)) { Leafed = Leaves.Hands; Cue("paper", Hunter.Eyes, .8f); }
         if (FreshTicks == Pages.Stamps) { Cue("block", Hunter.Eyes, .8f); Jolt(Hard, .35f); }
     }
     private double _leaf;
@@ -471,7 +474,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             int leaf = Leafed, focus = Focus, spot = Spotted, names = riddle?.Names.Length ?? 0;
             if (Leafed == Leaves.Names && (side == 0 || Focus + side >= 0 && Focus + side < names)) Focus = (Focus + side + down + names) % Math.Max(1, names);
-            else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.Parade);
+            else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.End(this));
             else if (Leafed == Leaves.Map && Leaves.Known(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
             if (leaf != Leafed) Cue("paper", Hunter.Eyes, .8f); else if (focus != Focus || spot != Spotted) Cue("paper", Hunter.Eyes, .3f);
         }

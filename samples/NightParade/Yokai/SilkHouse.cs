@@ -29,15 +29,17 @@ internal static class SilkHouse
     // The rest is in pieces, so that nobody pays for what cannot be seen: the loft from the yard, the yard from the loft, and the rooms while the paper is whole.
     private static readonly House Land_ = new("silk-land", (m, fine, _) => { m.Spare = true; Around(m, fine); }, 9) { Plain = 24 }, Thatch = new("silk-thatch", (m, fine, _) => { m.Spare = m.Across = fine.Spare = fine.Across = true; Roof.Build(m, new() { Coarse = true }, 0); }, 9) { Plain = 24 }, Stalks = new("silk-stalks", (m, _, _) => { m.Spare = m.Across = true; Roof.Build(new() { Coarse = true }, m, 3000); }, 9) { Plain = 14 },
         Eaves = new("silk-eaves", (m, _, _) => { m.Spare = true; Farmhouse.Rafters(m, new() { Coarse = m.Coarse }, Roof, X, Z); }, 9) { Plain = 14 }, Reeds = new("silk-reeds", (m, _, _) => { m.Spare = true; Farmhouse.Rafters(new() { Coarse = m.Coarse }, m, Roof, X, Z); }, 9) { Plain = 14 },
-        Boards = new("silk-boards", (m, _, _) => { m.Spare = true; Upper(m, m); }, 9) { Plain = 24 }, Mats = new("silk-mats", (m, _, _) => { m.Spare = m.Across = true; Rooms(m); }, 9) { Plain = 24, Casts = 0b0001 }, Worms = new("silk-worms", (m, _, _) => { m.Spare = m.Across = true; Trays(m); }, 6) { Plain = 14, Casts = 0b0001 };
+        Boards = new("silk-boards", (m, _, _) => { m.Spare = true; Upper(m, m); }, 9) { Plain = 24 }, Mats = new("silk-mats", (m, _, _) => { m.Spare = m.Across = true; Rooms(m, false); }, 9) { Plain = 24, Casts = 0b0001 }, Worms = new("silk-worms", (m, _, _) => { m.Spare = m.Across = true; Trays(m); }, 6) { Plain = 14, Casts = 0b0001 };
+    /// <summary>The rooms since somebody has bought the house.</summary>
+    public static readonly House Kept = new("silk-kept", (m, _, _) => { m.Spare = m.Across = true; Rooms(m, true); Lived(m); }, 9) { Plain = 24, Casts = 0b0001 };
     /// <summary>Whether an eye is up in the loft.</summary>
     internal static bool Up(Vector3 eye) { var p = Silk.In(eye); return Silk.Within(p) && p.Y > 2.5f; }
-    public static void Draw(Canvas canvas, bool torn)
+    public static void Draw(Canvas canvas, bool torn, bool owned = false)
     {
-        var at = Home.Place; var p = Silk.In(canvas.Eye); bool within = Silk.Within(p), up = Up(canvas.Eye), sees = within || torn || p.Z < -3.4f && Abs(p.X + 5.5f) < 5; Home.House.Draw(canvas, at); if (Vector3.Distance(canvas.Eye, Home.At) > 200) { Thatch.Draw(canvas, at); Land_.Draw(canvas, at); return; }
+        var at = Home.Place; var p = Silk.In(canvas.Eye); bool within = Silk.Within(p), up = Up(canvas.Eye), sees = within || torn || owned || p.Z < -3.4f && Abs(p.X + 5.5f) < 5; Home.House.Draw(canvas, at); if (Vector3.Distance(canvas.Eye, Home.At) > 200) { Thatch.Draw(canvas, at); Land_.Draw(canvas, at); return; }
         // What is not seen still keeps out the sun. The underside of the thatch is seen from the loft, and through the hole in its floor.
         Thatch.Draw(canvas, at); if (!within) Stalks.Draw(canvas, at); Land_.Draw(canvas, at, up ? RenderPass.Shadow : RenderPass.Both); Eaves.Draw(canvas, at, within && !up ? RenderPass.Shadow : RenderPass.Both); Boards.Draw(canvas, at, sees ? RenderPass.Both : RenderPass.Shadow);
-        if (up) Reeds.Draw(canvas, at); if (sees && !up) Mats.Draw(canvas, at); if (within && (!up || p.X < 0) || sees && p.Z < 0) Worms.Draw(canvas, at);
+        if (up) Reeds.Draw(canvas, at); if (sees && !up) (owned ? Kept : Mats).Draw(canvas, at); if (within && (!up || p.X < 0) || sees && p.Z < 0) Worms.Draw(canvas, at);
     }
 
     /// <summary>What somebody keeps free: the house, the yard, and the way to the back.</summary>
@@ -61,7 +63,8 @@ internal static class SilkHouse
         Box(-.9f, X, -Z, Z, -.4f, F); Box(-.9f, X + .1f, Z, Z + .92f, .1f, F - .02f); Box(.25f, 1.55f, 4.50f, 5.32f, -.3f, .27f);
         Box(-1.58f, -.9f, -1.03f, -.07f, -.2f, .23f);
         // Her room, and the wall between the mats and the earth floor.
-        Box(2.7f - .05f, 2.7f + .05f, -Z, Screen, F, Plate); Box(-.9f - .06f, -.9f + .06f, .9f, Z, F, Plate); Box(-.9f - .06f, -.9f + .06f, -Z, -2.2f, F, Plate);
+        Box(2.7f - .05f, 2.7f + .05f, -Z, .11f, F, Plate); Box(2.7f - .05f, 2.7f + .05f, 1.01f, Screen, F, Plate); Box(2.7f - .05f, 2.7f + .05f, .11f, 1.01f, Lintel, Plate); Box(1.36f, 1.84f, -3.5f, -2.7f, F, F + .86f); Box(-3.42f, -2.58f, -.28f, .72f, 0, .62f); // One of the four sheets is a door, see CountToTen.Shut. A chest and a stove.
+        Box(-.9f - .06f, -.9f + .06f, .9f, Z, F, Plate); Box(-.9f - .06f, -.9f + .06f, -Z, -2.2f, F, Plate);
         // The stair, and the boards of the loft round the hole.
         for (int i = 0; i < Steps * 2; i++) Box(Foot - (i + 1) * Tread / 2, Foot - i * Tread / 2, StairZ - .46f, StairZ + .46f, 0, (i + 1) * Loft / Steps / 2); // Half steps, since a body stands on two of them.
         const float low = Loft - .2f; Box(-X, X, HoleZ, Z, low, Loft); Box(HoleTo, X, -Z, HoleZ, low, Loft); Box(-X, HoleFrom + .02f, -Z, HoleZ, low, Loft);
@@ -69,7 +72,7 @@ internal static class SilkHouse
         // Nobody walks where the roof comes down to the floor.
         foreach (int s in (int[])[-1, 1]) { Box(-X, X, s * 3.35f - .25f, s * 3.35f + .25f, Loft, Loft + 1.5f); Box(s * 5.95f - .3f, s * 5.95f + .3f, -Z, Z, Loft, Loft + 1.5f); }
         // Shelves with trays, the kerb of the well, racks and the fence.
-        Box(-X, -5.55f, -1.5f, 2.9f, 0, 2.1f); Box(-5.0f, -1.6f, 2.75f, Z, 0, 2.1f); plan.Post(Silk.Yard(Well.X, Well.Y), .62f, .62f);
+        Box(-X, -5.55f, -1.5f, 2.9f, 0, 2.1f); Box(-4.72f, -1.6f, 2.75f, Z, 0, 2.1f); plan.Post(Silk.Yard(Well.X, Well.Y), .62f, .62f);
         foreach (var (a, b, z) in Racks) for (float x = a; x <= b + .01f; x += (b - a)) plan.Post(Silk.Yard(x, z), .12f, 1.8f);
         foreach (var (a, b) in Fences) { float l = b - a; Home.Solid(plan, (a + b) / 2, FenceZ, l, .16f, Land((a + b) / 2, FenceZ) - .3f, Land((a + b) / 2, FenceZ) + .85f); }
     }
@@ -175,17 +178,68 @@ internal static class SilkHouse
         for (int i = 0; i < 130; i++) { float x = (Dice(i + 2100) * 2 - 1) * 4.9f, z = (Dice(i + 2300) * 2 - 1) * 2.1f, y = 5.4f, l = .3f + 1.7f * Dice(i + 2500) * Dice(i + 2700), sway = .10f * (Dice(i + 2900) - .5f); inside.Tube(Strand, [new(x, y, z), new(x + sway, y - l * .5f, z + sway), new(x + sway * .6f, y - l, z)], _ => .0042f, new(.8f, .76f, .68f), 3); }
     }
 
-    private static void Rooms(Maker m)
+    private static void Rooms(Maker m, bool kept)
     {
         // Mats, and the edge that one steps down from.
         for (int i = 0; i < 2; i++) for (int k = 0; k < 3; k++) { float x = i * Ken, z = -Z + .46f + k * 1.80f; m.Box(Looks.Tatami, new(Ken - .01f, .045f, .90f), new Vector3(x, F - .012f, z), new Vector3(.86f, .78f, .58f) * (.85f + .2f * Dice(i * 3 + k + 3100)), .006f); m.Box(Looks.Tatami, new(Ken - .01f, .045f, .88f), new Vector3(x, F - .012f, z + .90f), new Vector3(.86f, .78f, .58f) * (.85f + .2f * Dice(i * 3 + k + 3120)), .006f); foreach (float s in (float[])[-.43f, .43f, .47f, 1.31f]) m.Box(Looks.Border, new(Ken - .01f, .046f, .034f), new Vector3(x, F - .0115f, z + s), null, .003f); }
         m.Timber(Beam, new(-.9f, F - .10f, -2.2f), new(-.9f, F - .10f, 1.0f), .16f, .22f, Vector3.UnitX, new(1.2f, 1.1f, 1), .003f, default, .02f); m.Slab(Looks.Granite, new(-1.32f, .06f, -.55f), new(.52f, .34f, .95f), .04f); m.Flat(Looks.Room, new(-.96f, 0, -Z), new(0, 0, Z - 2.2f), new(0, Plate, 0), -Vector3.UnitX, null, 6, 8, .004f); m.Flat(Looks.Room, new(-.84f, F, -Z), new(0, 0, Z - 2.2f), new(0, Plate - F, 0), Vector3.UnitX, null, 6, 8, .004f);
         // Her room is shut with four sheets of paper. The rest of that wall is loam.
-        for (int i = 0; i < 4; i++) Farmhouse.Paper(m, Her, .04f + i * .884f, F + .02f, .90f, Lintel - F - .04f, i % 2 == 0 ? .03f : -.01f, 3, 6, .34f, i * 7 + 330); m.Timber(Beam, Her.On(0, Lintel + .03f), Her.On(3.6f, Lintel + .03f), .13f, .10f, Her.Out, null, .002f); m.Flat(Looks.Room, new(2.67f, F, -Z), new(0, 0, Z - 1.7f), new(0, Plate - F, 0), -Vector3.UnitX, null, 6, 6, .004f); m.Flat(Looks.Room, new(2.67f, Lintel + .08f, -1.7f), new(0, 0, 3.6f), new(0, Plate - Lintel - .08f, 0), -Vector3.UnitX, null, 8, 2, .004f);
+        for (int i = 0; i < 4; i++) if (!kept || i != 2) Farmhouse.Paper(m, Her, .04f + i * .884f, F + .02f, .90f, Lintel - F - .04f, i % 2 == 0 ? .03f : -.01f, 3, 6, .34f, i * 7 + 330); m.Timber(Beam, Her.On(0, Lintel + .03f), Her.On(3.6f, Lintel + .03f), .13f, .10f, Her.Out, null, .002f); m.Flat(Looks.Room, new(2.67f, F, -Z), new(0, 0, Z - 1.7f), new(0, Plate - F, 0), -Vector3.UnitX, null, 6, 6, .004f); m.Flat(Looks.Room, new(2.67f, Lintel + .08f, -1.7f), new(0, 0, 3.6f), new(0, Plate - Lintel - .08f, 0), -Vector3.UnitX, null, 8, 2, .004f);
+        // A chest for clothes stands across the corner, and the clay stove on the earth.
+        Put(m, new(1.60f, F + .012f, -3.10f), -PI / 2, q => Chest(q, .80f, .84f, .48f)); Oven(m); if (kept) return;
         // What she needs beside her: baskets of cocoons, a pot, wound silk in stacks.
         foreach (var (x, z, r) in ((float, float, float)[])[(-.35f, 1.25f, .24f), (.28f, 1.42f, .19f), (2.28f, -3.1f, .28f)]) Put(m, new(x, F + .012f, z), x, q => { Basket(q, r, r * .8f); for (int i = 0; i < 30; i++) { float a = i * 2.4f, k = r * .72f * Sqrt((i + .5f) / 30); var c = new Vector3(k * Cos(a), r * .62f + .035f - k * k * .6f, k * Sin(a)); var l = new Vector3(Cos(a * 3), .3f * Sin(a), Sin(a * 3)) * .019f; q.Tube(Raw, [c - l, c - l * .7f, c, c + l * .7f, c + l], t => .0008f + .0105f * Sqrt(Max(0, 1 - Pow(t * 2 - 1, 2))), new(1.0f, .97f, .88f), 6); } });
         for (int i = 0; i < 9; i++) m.Stone(Raw, new(-.42f + i % 3 * .16f, F + .06f + i / 3 * .085f, -3.25f + .05f * Dice(i + 3300)), new(.15f, .09f, .34f), .1f * (Dice(i + 3310) - .5f), .1f, null, 10);
     }
+
+    /// <summary>Where the fire is in the stove. Its mouth looks at the mats.</summary>
+    public static readonly Vector3 Fire = new(-2.80f, .16f, .22f);
+    private static void Oven(Maker m)
+    {
+        // Loam on a ring of stones: a mouth in front, and a hole on top in which the kettle hangs.
+        Vector3 c = new(-3.0f, 0, .22f); float Mouth(float a, float y) { float w = Atan2(Sin(a), Cos(a)) / .42f, h = Max(0, y - .20f) / .17f; return y < .05f ? 9 : Sqrt(w * w + h * h); }
+        m.Sheet(Looks.Stove, (u, v) => { float a = u * Tau, t = Min(1, v / .72f), y = .60f * Sin(t * PI / 2), r = v < .72f ? 1 - .22f * t * t : .78f - .36f * (v - .72f) / .28f; if (v < .72f && Mouth(a, y) < 1) r *= .62f; return c + new Vector3(Cos(a) * .40f * r + .010f * Maker.Wave(y * 6, a * 2, 4400), y + .012f * Maker.Wave(a * 2, r * 5, 4401), Sin(a) * .48f * r); }, 84, 34, Vector3.UnitY, (u, v) => new(u * 2.6f, v * 1.1f), (u, v) => { float a = u * Tau, y = .60f * Sin(Min(1, v / .72f) * PI / 2), soot = v < .72f ? Math.Clamp(1.8f - Mouth(a, y), 0, 1) * .92f : .25f + .5f * (v - .72f) / .28f; return new(Vector3.Lerp(new(1, .94f, .86f), new(.05f, .04f, .035f), soot), 1); }, (u, v, n) => { var o = new Vector3(Cos(u * Tau), v > .7f ? 3 : .4f, Sin(u * Tau)); return Vector3.Dot(n, o) < 0 ? -n : n; });
+        for (int i = 0; i < 11; i++) { float a = .62f + i * (Tau - 1.24f) / 10; m.Stone(Looks.Field, c + new Vector3(Cos(a) * .41f, .035f, Sin(a) * .49f), new(.20f, .13f, .17f), a, .5f, null, 10); }
+        m.Flat(Looks.Dark, c + new Vector3(.16f, .03f, -.17f), new(0, 0, .34f), new(0, .34f, 0), Vector3.UnitX); m.Sheet(Looks.Ash, (u, v) => c + new Vector3(.17f + v * .34f, .045f + .04f * (1 - v) * (1 - Abs(u * 2 - 1)), (u - .5f) * .32f), 12, 10, Vector3.UnitY, (u, v) => new(u * .4f, v * .5f)); Put(m, c + new Vector3(0, .60f, 0), .4f, q => Kettle(q, .20f));
+    }
+    /// <summary>What Mohei has carried in. All of it is new, and he owes for all of it.</summary>
+    private static void Lived(Maker m)
+    {
+        // The back room: mats, loam on the inner side of the wall, and what one gives to a child so that it stays.
+        for (int i = 2; i < 4; i++) for (int k = 0; k < 4; k++) { float x = i * Ken + (i == 3 ? .02f : 0), z = -Z + .46f + k * 1.80f; m.Box(Looks.Tatami, new(Ken - .01f, .045f, .90f), new Vector3(x, F - .012f, z), new Vector3(1.0f, 1.0f, .70f) * (.9f + .15f * Dice(i * 3 + k + 3140)), .006f); m.Box(Looks.Tatami, new(Ken - .01f, .045f, .88f), new Vector3(x, F - .012f, z + .90f), new Vector3(1.0f, 1.0f, .70f) * (.9f + .15f * Dice(i * 3 + k + 3160)), .006f); foreach (float s in (float[])[-.43f, .43f, .47f, 1.31f]) m.Box(Looks.Border, new(Ken - .01f, .046f, .034f), new Vector3(x, F - .0115f, z + s), null, .003f); }
+        m.Flat(Looks.Room, new(2.73f, F, -Z), new(0, 0, Z - 1.7f), new(0, Plate - F, 0), Vector3.UnitX, null, 6, 6, .004f); m.Flat(Looks.Room, new(2.73f, Lintel + .08f, -1.7f), new(0, 0, 3.6f), new(0, Plate - Lintel - .08f, 0), Vector3.UnitX, null, 8, 2, .004f); m.Flat(Looks.Room, new(2.73f, F, Screen), new(0, 0, Z - Screen), new(0, Plate - F, 0), Vector3.UnitX, null, 5, 6, .004f);
+        // The rail on which the door runs, and two hooks of iron outside for the bar.
+        m.Timber(Looks.Hinoki, new(2.785f, F + .012f, .10f), new(2.785f, F + .012f, 1.89f), .045f, .024f, Vector3.UnitX, null, .001f); m.Timber(Looks.Hinoki, new(2.785f, Lintel - .02f, .10f), new(2.785f, Lintel - .02f, 1.89f), .05f, .05f, Vector3.UnitX, null, .001f); foreach (float z in (float[])[.05f, 1.07f]) m.Tube(Looks.Iron, [new(2.72f, F + .92f, z), new(2.64f, F + .905f, z), new(2.585f, F + .915f, z), new(2.575f, F + .985f, z)], _ => .010f, null, 7, null, 0, true);
+        // Toys with the paper band of the shop still on them, a small bed, a kite, a bowl of beans that nobody has eaten.
+        m.Slab(Looks.Indigo, new(4.15f, F + .055f, -2.75f), new(1.25f, .10f, .78f), .03f, new(1.5f, .55f, .5f), 5); m.Slab(Looks.Hemp, new(3.62f, F + .13f, -2.75f), new(.18f, .10f, .40f), .1f, null, 4);
+        Put(m, new(5.62f, F + .012f, -1.05f), .5f, q => Tray(q, true)); Put(m, new(5.75f, F + .012f, 1.75f), -2.0f, Lamp);
+        for (int i = 0; i < 3; i++) { float x = 5.45f + i * .22f, z = -2.05f - i * .19f; m.Turned(i == 1 ? Looks.Red : Looks.Hinoki, new(x, F + .012f, z), [new(0, 0), new(.004f, 0), new(.007f, .018f), new(.030f, .046f), new(.034f, .060f), new(.010f, .066f), new(.006f, .092f), new(0, .094f)], null, 22); m.Tube(Looks.Sheet, [.. Enumerable.Range(0, 13).Select(k => { float a = k * Tau / 12; return new Vector3(x + .0345f * Cos(a), F + .067f, z + .0345f * Sin(a)); })], _ => .004f, null, 4); }
+        for (int i = 0; i < 2; i++) { var p = new Vector3(5.98f, F + .012f, .55f + i * .24f); m.Turned(Looks.Red, p, [new(0, 0), new(.055f, .004f), new(.070f, .045f), new(.062f, .095f), new(.040f, .125f), new(0, .135f)], i == 0 ? null : new(.9f, .85f, .5f), 24); }
+        // The kite leans in the corner. It has never been outside.
+        m.Sheet(Looks.Sheet, (u, v) => new Vector3(6.18f - .20f * (1 - v), F + .02f + v * .92f, -3.10f + (u - .5f) * .66f + .02f * Sin(v * 5)), 10, 12, -Vector3.UnitX, (u, v) => new(u * .66f, v * .92f), (u, v) => { float r = Sqrt((u - .5f) * (u - .5f) + (v - .56f) * (v - .56f)); return r < .24f ? new(.70f, .06f, .04f, 1) : new(1, .97f, .9f, 1); }); foreach (float z in (float[])[-3.42f, -3.10f, -2.78f]) m.Tube(Looks.Bamboo, [new(6.0f, F + .02f, z), new(6.2f, F + .94f, z)], _ => .004f, null, 5);
+        // In front: a brazier, his mother's cushion, rice on credit up to the stair.
+        m.Turned(Looks.Jar, new(.55f, F + .012f, -2.95f), [new(0, 0), new(.17f, 0), new(.21f, .10f), new(.22f, .22f), new(.20f, .24f), new(.17f, .20f), new(0, .18f)], new(.6f, .8f, .9f), 32); Put(m, new(Mothers.X, F + .002f, Mothers.Z), 0, Seat);
+        for (int i = 0; i < 5; i++) { int k = i; Put(m, new(-.42f + (k > 2 ? .20f : 0) + (k % 3) * .02f, F + .012f + (k > 2 ? .42f : 0), -3.32f + (k > 2 ? k - 3 : k) * .47f), .03f * (k - 2), q => Bale(q)); }
+    }
+    private static readonly Vector3 Mothers = new(4.25f, F, 4.0f);
+
+    /// <summary>The door of the back room. X is its thickness, Z its width, and it stands on its rail. The strokes are on the side that nobody sees from outside.</summary>
+    public static readonly House Slide = new("silk-door", (m, _, _) =>
+    {
+        const float h = Lintel - F - .05f; for (int i = 0; i < 4; i++) m.Timber(Looks.Hinoki, new(0, .02f, -.345f + i * .23f), new(0, h, -.345f + i * .23f), .228f, .022f, Vector3.UnitZ, new Vector3(.86f, .72f, .56f) * (.86f + .22f * Dice(i + 4420)), .0014f);
+        foreach (float y in (float[])[.12f, .98f, h - .12f]) m.Timber(Looks.Hinoki, new(-.022f, y, -.455f), new(-.022f, y, .455f), .07f, .022f, Vector3.UnitY, new(.66f, .54f, .42f), .001f); foreach (int s in (int[])[-1, 1]) m.Timber(Looks.Hinoki, new(0, .01f, s * .445f), new(0, h, s * .445f), .035f, .036f, Vector3.UnitZ, new(.6f, .5f, .4f), .001f);
+        // Nine strokes and one across, and again, from the floor up to where a hand of six years reaches. The lowest are the oldest.
+        int n = 0; for (int row = 0; row < 9; row++) for (int ten = 0; ten < 4; ten++) { if (row > 6 && ten > 8 - row) continue; float y = .20f + row * .088f + .012f * Dice(row * 7 + ten + 4440), z = .36f - ten * .195f; float old = 1 - row / 9f; var ink = Vector3.Lerp(new(.92f, .74f, .55f), new(.05f, .04f, .035f), old); for (int k = 0; k < 10; k++, n++) { bool across = k == 9; var a = new Vector3(.0125f, y + (across ? .020f : 0), z - (across ? -.006f : k * .0165f)); var b = a + new Vector3(0, across ? .018f : .050f + .014f * Dice(n + 4460), across ? -.160f : .006f * (Dice(n + 4860) - .5f)); m.Timber(Looks.Hinoki, a, b, .0042f, .0024f, Vector3.UnitZ, ink, .0004f); } }
+    }, 1.3f) { Casts = 0b0011 };
+    /// <summary>The bar, along Z.</summary>
+    public static readonly House Bar = new("silk-bar", (m, _, _) => m.Timber(Looks.Cedar, new(0, 0, -.64f), new(0, 0, .64f), .085f, .055f, Vector3.UnitY, new(.62f, .50f, .40f), .004f), .8f) { Casts = 0b0001 }, Ball = new("silk-ball", (m, _, _) =>
+    {
+        // Silk wound over silk: a dark core, and a flower of red and white threads.
+        m.Sheet(Raw, (u, v) => { float a = u * Tau, b = v * PI; return new Vector3(Cos(a) * Sin(b), Cos(b), Sin(a) * Sin(b)) * .070f; }, 26, 18, Vector3.UnitY, (u, v) => new(u * .4f, v * .2f), (_, _) => new(.34f, .035f, .045f, 1), (u, v, n) => { float a = u * Tau, b = v * PI; return Vector3.Dot(n, new(Cos(a) * Sin(b), Cos(b), Sin(a) * Sin(b))) < 0 ? -n : n; });
+        for (int i = 0; i < 24; i++) { float t = i * PI / 24; int k = i % 6; var axis = Vector3.Normalize(new(Cos(t * 2), i % 2 * .9f - .45f, Sin(t * 2))); var one = Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY)); var two = Vector3.Cross(axis, one); m.Tube(Strand, [.. Enumerable.Range(0, 25).Select(q => { float a = q * Tau / 24; return (one * Cos(a) + two * Sin(a)) * .0712f; })], _ => .0017f, k < 2 ? new(1, .97f, .88f) : k < 4 ? new(.80f, .10f, .08f) : new(.86f, .60f, .16f), 4); }
+    }, .2f) { Casts = 0b0001 };
+    /// <summary>What is left of the strokes on the sill once a charm has been laid there.</summary>
+    public static readonly House Charm = new("silk-charm", (m, _, _) => { m.Sheet(Looks.Sheet, (u, v) => new((u - .5f) * .05f, .002f + .004f * Sin(v * 6), (v - .5f) * .17f), 3, 10, Vector3.UnitY, (u, v) => new(u * .05f, v * .17f), (_, _) => new(1, .94f, .78f, 1)); m.Sheet(Looks.Red, (u, v) => new((u - .5f) * .020f, .0045f + .004f * Sin((.12f + v * .14f) * 6), (v * .14f - .38f) * .17f), 2, 4, Vector3.UnitY, (u, v) => new(u, v)); for (int i = 0; i < 7; i++) m.Box(Looks.Black, new(.004f + .022f * Dice(i + 4900), .0012f, .0045f), new Vector3(.004f * (Dice(i + 4910) - .5f), .006f, -.025f + i * .0155f), null, .0004f); }, .3f) { Casts = 0 };
 
     /// <summary>Worms eat day and night. It sounds like rain on leaves.</summary>
     private static void Trays(Maker m)

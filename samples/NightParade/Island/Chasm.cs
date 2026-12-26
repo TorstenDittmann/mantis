@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Rendering;
+using Mantis.Game;
 using MantisProject.Homes;
 using static MantisProject.Exact;
 
@@ -42,7 +43,7 @@ internal static class Chasm
     private static readonly Look Frond = new("canvas", new Wear(.10f, 0) { Uneven = .9f, Both = true, Thin = new(.10f, .20f, .03f), Tint = new(.12f, .24f, .055f, 0) });
 
     /// <summary>A block as it split from the rock: flat faces with a broken edge round the front, and no corner quite where it should be. Out is where its front looks, half its size along, up and out.</summary>
-    private static void Block(Maker m, Look look, Vector3 middle, Vector3 along, Vector3 up, Vector3 out_, Vector3 half, int seed, Vector3 tint, bool whole = false)
+    internal static void Block(Maker m, Look look, Vector3 middle, Vector3 along, Vector3 up, Vector3 out_, Vector3 half, int seed, Vector3 tint, bool whole = false)
     {
         Vector3 P(float a, float b, float c, int k) => middle + along * (half.X * a * (1 + .30f * (Dice(seed * 8 + k, 5) - .5f))) + up * (half.Y * b * (1 + .30f * (Dice(seed * 8 + k, 6) - .5f))) + out_ * (half.Z * c - (c > 0 ? .50f * MathF.Min(half.X, half.Y) * Dice(seed * 8 + k, 7) : 0));
         var front = new Vector3[4]; var back = new Vector3[4]; (int A, int B)[] at = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; for (int i = 0; i < 4; i++) { front[i] = P(at[i].A, at[i].B, 1, i); back[i] = P(at[i].A, at[i].B, -1, i); }
@@ -96,7 +97,7 @@ internal static class Chasm
     }
 
     /// <summary>A fern that hangs out of the wall: fronds that rise a little and then bow down under their own weight.</summary>
-    private static void Fern(Maker m, Vector3 at, Vector3 out_, float size, int seed)
+    internal static void Fern(Maker m, Vector3 at, Vector3 out_, float size, int seed)
     {
         if (m.Coarse) return; int many = 5 + (int)(4 * Dice(seed, 31)); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, out_)); for (int f = 0; f < many; f++)
         {
@@ -152,13 +153,21 @@ internal static class Chasm
             var above = new River(new([new(s.X, Lip + .06f, s.Z - 3.4f), new(s.X, Lip + .03f, s.Z - 1.4f), new(s.X, Lip, s.Z + 1.2f)], 3.4f, .4f, .8f), 3.0f, .35f) { Margin = 0 };
             _water = new(null, null, null, above, below); _water.PourInto(_water, new(s.X + 1.35f, Lip - .45f, s.Z + 1.2f), new(s.X - 1.35f, Lip - .45f, s.Z + 1.2f)); _shown = new(_water) { Distance = 300, Rivers = new(new(1.9f, 1.25f, 1.35f), new(.007f, .011f, .009f), .03f, .5f, .8f) };
         }
-        public void Draw(Canvas canvas, long tick) { if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) _water.Step(); _shown.Append(canvas.Scene, canvas.Blend); }
+        public void Draw(Canvas canvas, long tick) { if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) _water.Step(); _shown.Append(canvas.Scene, canvas.Blend); var foot = _water.Falls[0].Foot; canvas.Scene.Batches.Add(new(Boil.Value, [new(Matrix4x4.CreateTranslation(foot + new Vector3(0, .035f, 0)), new(canvas.Time % 3600, 0, 0, 1))]) { Passes = RenderPass.Transparent }); }
     }
     private static Stream? _stream;
+    /// <summary>White water, foam and rings where the fall lands. It lies a finger over the stream, and the walls and blocks cut its edge.</summary>
+    private static readonly Lazy<Mesh> Boil = new(() =>
+    {
+        var shape = new Shape(); const int rings = 18, round = 48; Vertex One(int i, int k) { float r = 6 * MathF.Pow(i / (float)rings, 1.4f); var (s, c) = SinCos(MathF.Tau * k / round); return new(new(r * (float)c, .16f * MathF.Exp(-r * r / 1.1f), r * (float)s), Vector3.UnitY, Vector4.One, new(r * (float)c, r * (float)s)); }
+        var points = new Vertex[(rings + 1) * (round + 1)]; for (int i = 0; i <= rings; i++) for (int k = 0; k <= round; k++) points[i * (round + 1) + k] = One(i, k);
+        var faces = new List<uint>(); for (int i = 0; i < rings; i++) for (int k = 0; k < round; k++) { uint a = (uint)(i * (round + 1) + k), b = a + 1, c = a + round + 1, d = c + 1; faces.AddRange([a, b, c, b, d, c]); }
+        return new(points, [.. faces]) { Shading = Assets.Load(typeof(Chasm).Assembly).Surface("island_foam").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None, Order = -7 }) };
+    });
     private static readonly PuffField Mist = new(120, new PuffStyle { Erosion = .30f, Translucency = .55f, Billows = .8f });
 
     public static bool Beside() => Walls.Beside();
-    public static IEnumerable<Action> Parts() { for (int i = 0; i < 3; i++) yield return () => Walls.Ahead(); yield return () => _stream ??= new(); }
+    public static IEnumerable<Action> Parts() { for (int i = 0; i < 3; i++) yield return () => Walls.Ahead(); yield return () => _stream ??= new(); yield return () => _ = Boil.Value; }
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         Walls.Draw(canvas, Matrix4x4.CreateTranslation(X, 0, Rope)); float far = Vector3.Distance(canvas.Eye, new(X, 8, 498)); if (far > 160) return; (_stream ??= new()).Draw(canvas, w.Tick); if (far > 90) return;

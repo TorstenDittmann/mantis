@@ -117,7 +117,8 @@ internal static class Own
         if (wood < 3 && w.Fact("own.log") == "" && w.Tick - n.Split > 50) yield return new("own.log", block, "Set a log on the block", g => { g.Facts["own.log"] = "1"; g.Cue("block", block, .5f); g.Once("One blow of the sword for each", 200); }) { Reach = 2.4f };
         if (wood == 3 && w.Fact("own.wood") != "in" && w.Tick - n.Split > 50) yield return new("own.wood", block with { Y = block.Y - .35f }, "Take the wood", g => { g.Facts["own.wood"] = "in"; g.Cue("wood", block, .7f); }) { Reach = 2.6f };
         if (w.Fact("own.wood") == "in" && !Burns(w)) { var on = On(Fire); yield return new("own.fire", on, hearth switch { "" => "Lay the wood", "spark" => "Blow into it", _ => "Strike the flint" }, g => Lights(g, on)) { Reach = 2.5f }; }
-        if (Burns(w) && w.Running == null && w.Rival == null) yield return new("own.sleep", On(Bed), w.Hour is > 17.5f or < 5 ? "Sleep" : "Sleep until the evening", g => Of(g).Slept = 0) { Reach = 2.3f };
+        // In the night in which the sixtieth stroke is cut nobody goes to bed here. They would come past, and one would sleep through it.
+        if (Burns(w) && w.Running == null && w.Rival == null && !(Tale.Eve.Cut(w) && w.Fact("parade.end") == "" && w.Hour is (> 17.5f or < 5))) yield return new("own.sleep", On(Bed), w.Hour is > 17.5f or < 5 ? "Sleep" : "Sleep until the evening", g => Of(g).Slept = 0) { Reach = 2.3f };
         // What was shut away.
         var wall = On(OwnAlcove.Middle + new Vector3(0, 0, .10f));
         if (alcove < 4) { var board = On(OwnAlcove.Middle + new Vector3(-.60f + .40f * alcove, 0, .08f)); yield return new("own.board", board, "Pull the board away", g => { var m = Of(g); g.Facts["own.alcove"] = (Alcove(g) + 1).ToString(); (m.Fell, m.Board) = (g.Tick, Alcove(g) - 1); g.Cue("break", board, .7f); g.Cue("splinters", board, .7f); }) { Reach = 2.5f, When = g => g.Tick - Of(g).Fell > 40 }; }

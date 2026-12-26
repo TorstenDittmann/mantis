@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using MantisProject.Blade;
 using MantisProject.Great;
 using MantisProject.Yokai;
@@ -22,6 +23,23 @@ internal static partial class Round
     /// <summary>Whether a large one comes itself: whoever knows it, and has neither killed it nor settled with it.</summary>
     internal static bool Comes(ProjectGame w, string hunt) => w.Fact("hunt." + hunt) is not ("" or "killed" or "settled");
     internal enum Part { One, Breath, Two, Rest, Large, Three, Last }
+
+    private const int Figure = 1 << 7;
+    /// <summary>The moon stands behind whoever comes: it draws a thin cold edge along hat, fur and shoulders, so that one sees in the dark who is there and what it does.</summary>
+    internal static void Moon(Canvas canvas, ProjectGame w, int first)
+    {
+        if (w.Running is not Parade || Parade.Of(w) is not { Row: 7 } n || !Games.TryGetValue(n, out var r)) return; int lights = 0;
+        // It is for them alone. On the trees behind them it would look like a lamp.
+        var all = canvas.Scene.Batches; for (int i = first; i < all.Count; i++) all[i] = all[i] with { Layers = all[i].Layers | Figure }; void Edge(Vector3 head, float size, float much)
+        {
+            var away = Vector3.Normalize((head - canvas.Eye) with { Y = 0 }); float far = Vector3.Distance(head, canvas.Eye); much *= Math.Clamp((15 - far) / 5, 0, 1); if (much <= .02f || lights >= 6) return; lights++;
+            foreach (float side in (float[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(head + away * (.75f * size) + new Vector3(-away.Z, 0, away.X) * (side * .85f * size) + new Vector3(0, .50f * size, 0), new Vector3(.44f, .62f, 1) * (much * size * size * (side < 0 ? 2.6f : 1.3f)), 3.4f * size) with { Scatter = 0, Specular = .5f, Layers = Figure, ShadowLayers = 0 });
+        }
+        if (r.Guest is { Here: true } g) Edge(g.Head, 1.7f, 1.2f); if (w.Ape is { Visits: true } ape) Edge(ape.Head, 1.7f, 1.2f);
+        // The fifth comes into the light only when one of the four has gone out of it.
+        float fifth = r.All.Where(s => s.Up).Select(s => Far(s.Feet, w.Hunter.Feet)).Order().Skip(4).FirstOrDefault(99);
+        foreach (var s in r.All.Where(s => s.Up).OrderBy(s => Far(s.Feet, w.Hunter.Feet)).Take(4)) Edge(canvas.Between(s.Who.Before, s.Who.Feet) + (s.Head - s.Feet), 1, Math.Clamp((fifth - Far(s.Feet, w.Hunter.Feet)) / .8f, 0, 1));
+    }
 
     internal sealed partial class Shade
     {

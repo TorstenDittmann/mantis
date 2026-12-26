@@ -1,0 +1,10 @@
+// Snow that has only begun to lie. The engine lays it in soft spots, so here it goes where wind and shape would put it: low first, along the wind, with an edge. Rise is 0 in a hollow and 1 on what stands out.
+void snowed(inout Surface s, vec3 p, vec3 n, float rise, float edge) {
+    float cover = night.y; if (cover <= .01 || cover >= .97) return;
+    s.snow = 0.; float level = smoothstep(.35, .72, n.y); if (level <= 0.) return;
+    vec2 w = vec2(p.x * .8 + p.z * .6, p.z * .8 - p.x * .6); float drift = .50 * noise2(w * vec2(.42, 1.25)) + .30 * noise2(w * vec2(1.7, 3.9) + 3.) + .20 * noise2(w * 9.7 + p.y * 3.);
+    float deep = .5 + (cover - .5) * .74 - (1. - level) * .25 - .60 * drift - .40 * rise, lies = smoothstep(0., edge, deep); if (deep < -.06) return; lies *= 1. - snowShelter(p);
+    vec3 track = snowTrack(p); lies *= 1. - smoothstep(.75, 1., track.z);
+    s.baseColor *= 1. - .30 * smoothstep(-.06, 0., deep) * (1. - lies); s.baseColor = mix(s.baseColor, mix(vec3(.66, .71, .78), vec3(.88, .90, .93), smoothstep(0., .10, deep)) * (1. - .2 * track.z), lies);
+    s.normal = normalize(mix(s.normal, n + .10 * vec3(track.x, 0., track.y), lies * .85)); s.roughness = mix(s.roughness, .7, lies); s.specular = mix(s.specular, 1., lies); s.occlusion = mix(s.occlusion, 1. - .45 * track.z, lies * .8); s.wet *= 1. - lies; s.puddles *= 1. - lies;
+}
