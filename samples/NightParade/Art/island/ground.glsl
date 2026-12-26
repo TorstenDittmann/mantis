@@ -42,6 +42,8 @@ void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
         // Moss sits where the planes meet and where the rock leans back.
         float green = smoothstep(.58, .63, cloud(vec2(p.x + p.z, p.y * 1.3) * .75) * .7 + mid * .3 + .45 * (up_.y - .62)) * (1. - .85 * melt) * (1. - .8 * cliff); c = mix(c, mix(r.rgb, b, green), steep); high = mix(high, .4 + .4 * r.a, steep);
     }
+    // At night the way is the one pale thing on the ground, so that one finds it without a lamp.
+    c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(.88, 1., 1.22), .45 * night.x) * (1. + night.x * mix(.30, 1.15, blend.z * (1. - torn)));
     s.baseColor = c; raised = high; s.occlusion *= mix(.80, 1., smoothstep(.30, .60, high)); s.roughness = mix(.92, .5, soaked); s.specular = .4; s.metallic = 0.;
 }
 void surface(inout Surface s, SurfaceInput i) {
