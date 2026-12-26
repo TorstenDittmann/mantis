@@ -16,19 +16,22 @@ internal sealed class Soul(string id, string name, string place, float x, float 
     /// <summary>What the hands do while nobody comes near, and whether one kneels for it.</summary>
     public Func<ProjectGame, (Folk.Work Does, bool Sits)>? Busy { get; init; }
     public bool Here { get; private set; }
-    private int _met;
+    private int _met, _goes;
     public string Says(ProjectGame w) => Tale.After.Says(w, id) ?? Tale.Heard.Says(w, id) ?? says(w);
 
     public void Tick(ProjectGame w)
     {
         Before = Feet;
-        var goal = Tale.Quiet.Out(w, id) ?? (Stands != null ? Stands(w) : Where(w.Hour));
+        var goal = Tale.Quiet.Out(w, id) ?? Dusk.Seat(w, id) ?? (Stands != null ? Stands(w) : Where(w.Hour));
         // Whoever has a name in this town sits at the wake as long as it lasts.
-        if (goal is not { } to || Yokai.MillHouse.Hides(w, id) || Hounds.Grave.Out(w, id) || Hounds.Fort.Out(w, id) || Tale.Doors.Gone(w, id) || Tale.Again.Has(w, id) || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket || id is "otama" or "tadasuke" && w.Running is Yokai.Otama || id == "otama" && Homes.Kitchen.Open(w)) { Here = false; return; }
+        if (Yokai.MillHouse.Hides(w, id) || Hounds.Grave.Out(w, id) || Hounds.Fort.Out(w, id) || Tale.Doors.Gone(w, id) || Tale.Again.Has(w, id) || place == "momiji" && (w.Running is Tale.Wake || Tale.Wake.Leaving(w).Count > 0) || id == "oyuki" && w.Running is Tale.Homecoming || id == "suzu" && w.Running is Tale.Basket || id is "otama" or "tadasuke" && w.Running is Yokai.Otama || id == "otama" && Homes.Kitchen.Open(w)) { Here = false; return; }
+        // In the evening they walk to their door, and only then they are gone.
+        if (goal is not { } to) { Here = Here && Far(Feet, w.Hunter.Feet) < 90 && Dusk.Goes(w, this, ref _goes); return; } _goes = 0;
         if (!Here || Far(Feet, w.Hunter.Feet) > 90) { Feet = Before = to; Here = true; }
-        var way = Flat(to - Feet);
+        bool eats = Dusk.Seat(w, id) != null; var way = Flat((eats ? Dusk.Toward(Feet, to) : to) - Feet);
+        if (eats && Far(Feet, to) < .35f) { Ahead = Turn(Ahead, Dusk.Out(id), .06f); return; }
         if (Length(way) > .3f) { Ahead = Turn(Ahead, Unit(way), .1f); Feet = Ground.Walk(Feet, Scale(Ahead, 1.2f / 60), .3f); }
-        else if (Far(Feet, w.Hunter.Feet) is var far && Chores.Of(id) == null) { if (far < 6) Ahead = Turn(Ahead, Unit(Flat(w.Hunter.Feet - Feet)), .05f); }
+        else if (Far(Feet, w.Hunter.Feet) is var far && !Chores.May(w, id)) { if (far < 6) Ahead = Turn(Ahead, Unit(Flat(w.Hunter.Feet - Feet)), .05f); }
         else
         {
             // They turn to whoever comes, wait for a word, and after some seconds turn half away again to what they were at.
