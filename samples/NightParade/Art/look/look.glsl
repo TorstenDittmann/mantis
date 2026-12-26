@@ -27,7 +27,10 @@ void screen(inout vec3 color, ScreenInput i) {
         vec2 e = px * scale * 1.1; vec3 gx = screenColor(i.uv + vec2(e.x, 0.)) - screenColor(i.uv - vec2(e.x, 0.)), gy = screenColor(i.uv + vec2(0., e.y)) - screenColor(i.uv - vec2(0., e.y));
         float edge = sqrt(dot(gx, gx) + dot(gy, gy)); vec3 here = screenColor(i.uv), wide = around(i.uv, px * scale * 3.);
         // The line stands on the darker side of a border.
-        float dark = lumaOf(wide) - lumaOf(here); float line = smoothstep(.10, .34, edge / (.35 + lumaOf(wide))) * smoothstep(-.015, .03, dark) + smoothstep(.10, .25, dark / (lumaOf(wide) + .08)); color = mix(color, ink.rgb, min(1., line) * how.z);
+        float dark = lumaOf(wide) - lumaOf(here); float line = smoothstep(.10, .34, edge / (.35 + lumaOf(wide))) * smoothstep(-.015, .03, dark) + smoothstep(.10, .25, dark / (lumaOf(wide) + .08)); 
+        // Leaves and grass are too small for lines: where borders stand close together everywhere, there is no ink.
+        float busy = 0.; vec2 f = px * scale * 5.; for (int k = 0; k < 8; k++) { float t = float(k) * .785398; vec2 o = vec2(cos(t), sin(t)) * f; busy += smoothstep(.10, .30, abs(lumaOf(screenColor(i.uv + o)) - lumaOf(screenColor(i.uv + o * 1.6))) / (.35 + lumaOf(wide))); }
+        color = mix(color, ink.rgb, min(1., line) * how.z * (1. - smoothstep(1.2, 3.5, busy)));
     }
     if (how.w > 0.) { float g = noise2(i.pixel / scale * vec2(.9, .35)) * .5 + noise2(i.pixel / scale * vec2(.12, .16)) * .5; color *= 1. - how.w * (g - .4); color *= mix(vec3(1.), vec3(1., .965, .87), min(1., how.w * 6.)); }
 }
