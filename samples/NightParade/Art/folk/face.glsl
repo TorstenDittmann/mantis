@@ -32,6 +32,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Below the chin the picture turns a corner, and nothing may be read from the slope there.
     float corner = smoothstep(.016, .004, abs(uv.y - .711));
     open = max(open, .7 * max(corner, smoothstep(.705, .725, uv.y)));
+    // The dip above the lips is shallow, and what the bake takes for a hole there is only the shade of the nose.
+    { vec2 dip = vec2((uv.x - .5) * 367., (.362 - uv.y) * 320. + 59.5); dip.x = exp(-(dip.x * dip.x / 40. + dip.y * dip.y / 14.)); open = max(open, .85 * dip.x); color *= mix(vec3(1.), vec3(1.42, 1.06, .84), dip.x); }
     color *= look.rgb;
     // The neck ends in the collar bones without a line: its last centimetre takes on the colour of the throat below.
     color = mix(color, flesh.rgb, smoothstep(.785, .838, uv.y + .02 * (noise2(uv * 900.) - .5)));
@@ -42,6 +44,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float cheek = exp(-((mm.x - 35.) * (mm.x - 35.) / 420. + (mm.y + 31.) * (mm.y + 31.) / 330.));
     float brow = smoothstep(17., 34., mm.y) * smoothstep(66., 40., mm.x), jaw = smoothstep(-58., -88., mm.y);
     float lips = exp(-pow(mm.x / 27., 4.) - pow((mm.y + 66.) / 10., 4.)), ear = smoothstep(96., 106., mm.x) * smoothstep(-52., -36., mm.y) * smoothstep(26., 12., mm.y);
+    open = max(open, .17 * lips); // lips that touch are never quite black between them
     float lid = exp(-pow(length(vec2((mm.x - 30.5) / 17., (mm.y - 1.) / 9.)), 4.)), temple = smoothstep(38., 54., mm.x) * smoothstep(-14., 6., mm.y);
     float bare = (1. - lips) * (1. - .85 * lid) * (1. - hair);
 
@@ -143,7 +146,7 @@ void surface(inout Surface s, SurfaceInput i) {
         }
         // The way of a drop goes down the face, never quite straight.
         float way = uv.x * 31. + own + .55 * noise2(vec2(uv.x * 26., uv.y * 17.)) + .12 * noise2(uv * vec2(80., 90.)), lane = floor(way), across = fract(way) - .5;
-        float runs = step(1. - .62 * max(rain, .5 * wet), hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.)));
+        float runs = step(1. - .62 * max(rain, .5 * wet), hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.))) * smoothstep(.08, .4, wet);
         relief += vec2(-across * 7.5 * runs, 0.) * near; film = max(film, runs);
         color *= 1. + runs * (.24 * smoothstep(-.02, .06, across) - .13) * near;
         rough = mix(mix(rough, .34, .7 * wet), .10 + .16 * (1. - rain), .9 * film); color *= mix(vec3(1.), vec3(.86, .82, .80), wet);

@@ -83,7 +83,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 way = cross(b, i.normal) * c0.y + cross(i.normal, a) * d0.y, up = normalize(normalize(cameraPosition() - i.position) + vec3(.25, 1.1, .1));
     float lies = dot(normalize(way + 1e-12), up) + .07 * sin(lock_ * 2.) + .05 * (third - .5);
     float black = 1. - smoothstep(.03, .10, tone.g);
-    s.baseColor += mix(vec3(.030, .027, .024), vec3(.075, .050, .032), black) * exp(-lies * lies * 26.) * (1. - rim) * mix(1., .6, whole);
+    s.baseColor += mix(vec3(.030, .027, .024), vec3(.044, .030, .020), black) * exp(-lies * lies * 26.) * (1. - rim) * mix(1., .6, whole);
     s.baseColor *= 1. - .72 * gap;
     s.occlusion *= 1. - .6 * gap;
     s.specular *= 1. - gap;

@@ -110,7 +110,8 @@ static class Bones
             // The two ridges under the nose, each from its nostril to a peak of the lip.
             Vector3 F(float x, float y) => Head.Front(c, s * x, y); c.Press(Head.Line(-.55f, 2.0f, 0, Vector3.UnitX, [F(3.6f, -49), F(4.4f, -54), F(5.6f, -60)], .8f, .7f));
         });
-        c.Press(Head.Line(.7f, 2.4f, 0, Vector3.UnitX, [Head.Front(c, 0, -50), Head.Front(c, 0, -55), Head.Front(c, 0, -60.5f + 9 * Max(0, a - 1))], .65f, .5f));
+        Push(c, new(0, -59.6f, 10), new(9, 5, 11), 1.1f + .6f * Max(0, u)); // the lip rises out of the dip without a ledge
+        c.Press(Head.Line(.45f, 2.6f, 0, Vector3.UnitX, [Head.Front(c, 0, -50), Head.Front(c, 0, -55), Head.Front(c, 0, -60.5f + 9 * Max(0, a - 1))], .65f, .5f));
         // A fine raised hem where the red begins.
         foreach (float s in (float[])[1, -1]) c.Press(Head.Line(-.42f * Min(1, a), .7f, 0, Vector3.UnitY, [.. new (float X, float Y)[] { (.6f, -60.7f), (5.0f, -59.2f + u * -.1f), (11, -61.2f), (18, -64.0f + e * .8f) }.Select(q => Head.Front(c, s * w * q.X, q.Y + (a - 1) * 2))], .4f, .4f));
         // The corners lie deep, in a small pit with flesh around it.

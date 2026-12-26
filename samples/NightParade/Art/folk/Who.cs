@@ -76,7 +76,7 @@ sealed record Who
             (new(42, -40, -8), 20, new(1, 1, 3)), (new(28, -50, 3), 14, new(0, 0, 2.6f)), (new(48, -60, -24), 20, new(1.5f, 1, 2)), (new(55, -20, -26), 18, new(-1, 0, 0)), // full cheeks over softer bones
             (new(0, 42, 6), 34, new(0, 0, 1.2f)), (new(44, 47, -14), 26, new(2.4f, 0, 3)), (new(58, 25, -36), 18, new(2, 0, 2)), (new(30, 24, 4), 14, new(0, 0, -1.8f)) // a round brow without ridges
         ],
-        Bony = .3f, Hollow = -.35f, NoseWide = .82f, Bridge = 0, Tip = .80f, Lift = .4f, Open = 1.38f, Under = 1.06f, Hood = .55f, Slant = 1.1f, MouthWide = .85f, Corner = -.2f, UpperLip = 1.2f, LowerLip = 1.25f, Tired = .12f, Uneven = .7f, Folds = .08f, Lines = 0, Cords = .1f, Neck = .92f, Ears = .88f,
+        Bony = .3f, Hollow = -.35f, NoseWide = .82f, Bridge = 0, Tip = .80f, Lift = .4f, Open = 1.62f, Under = 1.06f, Hood = .55f, Slant = 1.1f, MouthWide = .85f, Corner = -.2f, UpperLip = 1.2f, LowerLip = 1.25f, Tired = .12f, Uneven = .7f, Folds = .08f, Lines = 0, Cords = .1f, Neck = .92f, Ears = .88f,
         Tone = new(.590f, .390f, .275f), Blood = new(.600f, .270f, .200f), Flush = .75f, Spots = .06f, Rough = .55f, Lips = new(.500f, .205f, .170f)
     };
 
@@ -230,7 +230,7 @@ sealed record Who
             (new(0, -104, 4), 30, new(0, 15, -1)), (new(30, -98, -22), 26, new(-2, 13, 1)), (new(48, -82, -50), 28, new(-4, 9, 3)), (new(42, -48, -12), 22, new(4.5f, 1, 5)), (new(48, -64, -26), 18, new(3.5f, 2, 3)), (new(55, -20, -26), 18, new(-1, 0, 1)), // cheeks from ear to ear
             (new(0, 45, 6), 36, new(0, 0, 3.2f)), (new(44, 50, -14), 28, new(3.4f, 0, 3)), (new(30, 24, 4), 14, new(0, 0, -2.6f)), (new(0, -30, 6), 12, new(0, 3, -2))
         ],
-        Bony = .2f, Hollow = -.6f, NoseWide = .90f, Bridge = -2.2f, Tip = .82f, Lift = 2.4f, Open = 1.32f, Under = 1.08f, Hood = .6f, Slant = 1.0f, MouthWide = .80f, Corner = -.6f, UpperLip = 1.10f, LowerLip = 1.0f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.0f, Uneven = 1.2f,
+        Bony = .2f, Hollow = -.6f, NoseWide = .90f, Bridge = -2.2f, Tip = .82f, Lift = 2.4f, Open = 1.5f, Under = 1.08f, Hood = .6f, Slant = 1.0f, MouthWide = .80f, Corner = -.6f, UpperLip = 1.10f, LowerLip = 1.0f, Folds = .02f, Lines = 0, Cords = 0, Neck = .80f, Ears = 1.0f, Uneven = 1.2f,
         Tone = new(.575f, .375f, .262f), Blood = new(.610f, .245f, .180f), Flush = 1.7f, Spots = .08f, Rough = .3f, Lips = new(.520f, .215f, .180f)
     };
 
