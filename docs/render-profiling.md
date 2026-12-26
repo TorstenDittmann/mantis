@@ -145,7 +145,9 @@ Without display sync, a window whose screen is in standby can wait 475 to 870 ms
 
 The GPU keeps the results of recently shaded vertices and reuses them when the next triangle shares a vertex. Meshes from exporters and generators often list triangles in an order that defeats this, so the same vertex is shaded two or three times. The desktop and browser hosts therefore upload the index buffer of each lit 3D mesh with at least 64 triangles in vertex cache order. They use Tom Forsyth's linear-speed algorithm. Every triangle keeps its corners and winding, and the mesh's own `Indices` array does not change.
 
-Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array, on the frame that first uploads it. The ordered copy stays cached while the array lives.
+Order still decides which of two coplanar triangles of one mesh wins a pixel. So meshes drawn in the overlay, transparent or accumulation passes, and every mesh in an unlit scene such as a 2D game, keep the game's order. Ordering costs about 0.3 ms per thousand triangles on the CPU, once for each index array. The ordered copy stays cached while the array lives.
+
+A frame orders at most 16,384 new triangles before it draws, or 1,536 in a browser. Larger meshes are drawn in the game's order first. A worker orders them, or in a browser every frame orders for 2 ms, and then the host uploads their index buffer a second time. A game that builds meshes on its own workers can call `Mesh.Prepare` there, and the first upload is already in order.
 
 A mesh that called `MarkVerticesChanged` keeps the game's order, because it often comes with a new index array as well and would pay that cost each time. Cloth, soft bodies and posed meshes hold one index array for good, so the renderer still orders theirs once.
 
