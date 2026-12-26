@@ -80,7 +80,7 @@ public sealed partial class ProjectGame
             if (!title && Yokai.UnderDam.Within(pose.Eye))
             {
                 Yokai.UnderDamPicture.Inside(_canvas, game); if (!studio) Lamp(feet, front, right, time); SwimShape.Draw(_canvas, game); Yokai.UnderDamPicture.Dark(_canvas, game); _canvas.End(); Weight.Of("under the dam", Scene);
-                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Weight.Tell(Scene); return Scene;
+                if (!studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt, time); } Shades.Choose(Scene, pose.Eye); Arms.Alone(_canvas); Weight.Tell(Scene); return Scene;
             }
             if (!title && Coast.Cave.Within(pose.Eye))
             {
