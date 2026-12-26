@@ -48,6 +48,7 @@ internal static partial class All
         Tea,
         Temple,
         Travellers,
+        Lane,
         After, Letter,
         Umbrellas,
         Waited,

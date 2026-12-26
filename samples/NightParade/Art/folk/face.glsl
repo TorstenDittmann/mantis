@@ -57,8 +57,8 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(vec3(1.), vec3(1.035, 1.03, .93), .8 * brow);
     color *= mix(vec3(1.), vec3(1.02, 1.035, .90), cheek * bare);
     color *= mix(vec3(1.), vec3(.95, .99, .98), .7 * jaw * bare);
-    // Only where it is thin is a face red: the nose with its wings, and the ears.
-    color *= mix(vec3(1.), vec3(1.15, .75, .68), clamp((.40 * nose * (.6 + 1.1 * (patch_ + .5)) + .12 * cheek + .50 * ear) * (.55 + .45 * years), 0., 1.) * (1. - lips));
+    // Where it is thin a face turns red with the years: the nose with its wings, and the ears. What cold and rice wine do lies in the picture, see Skin.cs.
+    color *= mix(vec3(1.), vec3(1.15, .75, .68), clamp((.40 * nose * (.6 + 1.1 * (patch_ + .5)) + .12 * cheek + .50 * ear) * (.12 + .60 * years), 0., 1.) * (1. - lips));
     // Under the cheekbone the light comes back from the face itself, and the shade there is warm.
     color *= mix(vec3(1.), vec3(1.14, 1.02, .92), bare * exp(-pow((mm.x - 36.) / 22., 2.) - pow((mm.y + 20.) / 15., 2.)));
     color.b *= .97; // much of the light in the open is blue, and skin takes most of it in

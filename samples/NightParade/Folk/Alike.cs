@@ -14,7 +14,7 @@ internal sealed partial class Likeness
 
     private static readonly ConcurrentDictionary<(ulong, int, int), Mesh> Meshes = []; private static readonly ConcurrentDictionary<(string, string, ulong), SkinPart> Parts = [];
 
-    private static (SkinnedModel, Pin[]) Settled(string of, List<SkinPart> parts, SkinnedModel from)
+    private static (SkinnedModel, Pin[]) Settled(string of, List<SkinPart> parts, SkinnedModel from, bool keep = true)
     {
         var rest = Worlds([.. from.Bones]); var pins = new List<Pin>(); var bend = new List<SkinPart>();
         foreach (var part in parts)
@@ -23,9 +23,10 @@ internal sealed partial class Likeness
             if (part.Palette.Count == 1 && part.Morphs.Count == 0)
             {
                 // Arrays of its own: the renderer packs a mesh that never bends into half the size.
-                var one = Meshes.GetOrAdd((sum, m.VertexCount, m.IndexCount), _ => new([.. m.Vertices], [.. m.Indices])); int bone = part.Palette[0];
+                var one = !keep ? new([.. m.Vertices], [.. m.Indices]) : Meshes.GetOrAdd((sum, m.VertexCount, m.IndexCount), _ => new([.. m.Vertices], [.. m.Indices])); int bone = part.Palette[0];
                 pins.Add(new(part.Name, Looks(one, m), bone, Matrix4x4.Invert(rest[bone], out var undo) ? undo : throw new InvalidDataException("A bone has no size.")));
             }
+            else if (!keep) bend.Add(part);
             else
             {
                 foreach (var w in part.Influences) sum = Mixed(Mixed(Mixed(sum, (ulong)(uint)(w.A | w.B << 8 | w.C << 16 | w.D << 24)), BitConverter.SingleToUInt32Bits(w.Weights.X) | (ulong)BitConverter.SingleToUInt32Bits(w.Weights.Y) << 32), BitConverter.SingleToUInt32Bits(w.Weights.Z)); foreach (int b in part.Palette) sum = Mixed(sum, (ulong)b);
@@ -37,7 +38,7 @@ internal sealed partial class Likeness
     // Under a hat or in the bath somebody has the same hair as at home.
     private static IEnumerable<Mesh> Combed(Model who, int level, bool wet)
     {
-        var made = Enumerable.Range(0, 3).Select(k => who.Pins[level + 3 * k]).FirstOrDefault(p => p != null)?.Where(p => p.Name is "hair" or "veil").ToArray(); if (made is not { Length: > 0 }) return Comb(who, Rig($"folk_{who.Made}_hair").Parts[0], level, false, wet).Select(c => c.Mesh);
+        var made = Enumerable.Range(0, 3).Select(k => who.Pins[level + 3 * k]).FirstOrDefault(p => p != null && level > 0)?.Where(p => p.Name is "hair" or "veil").ToArray(); if (made is not { Length: > 0 }) return Comb(who, Rig($"folk_{who.Made}_hair").Parts[0], level, false, wet).Select(c => c.Mesh);
         var (locks, strand) = wet ? who.Drenched : (who.Lock, who.Strand); return made.Select((p, i) => new Mesh(p.Mesh.Vertices, p.Mesh.Indices) { Shading = p.Name == "veil" ? who.Veil : i == 0 ? locks : strand });
     }
     private static Mesh Looks(Mesh form, Mesh look) => look.Shading != null ? new(form.Vertices, form.Indices) { Shading = look.Shading } : new(form.Vertices, form.Indices) { Material = look.Material };
