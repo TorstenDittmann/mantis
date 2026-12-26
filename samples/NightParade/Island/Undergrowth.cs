@@ -28,14 +28,17 @@ internal static class Undergrowth
         return shape.Done(leaf, maps);
     }
 
-    /// <summary>Bamboo grass, knee high: canes that lean apart, each with its fans of leaves.</summary>
-    public static Mesh Sasa(ShaderMaterial leaf, SurfaceMaps maps, int level)
+    /// <summary>Bamboo grass, knee high: canes that lean apart, each with its fans of leaves. No two canes are of one age: old ones hang and turn yellow, young ones stand in the middle. There are three plants.</summary>
+    public static Mesh Sasa(ShaderMaterial leaf, SurfaceMaps maps, int level, int kind)
     {
-        var shape = new Shape(); var dice = new Dice(83); int canes = level == 0 ? 9 : 5;
+        var shape = new Shape(); var dice = new Dice(83 + 7 * (uint)kind); int canes = (level == 0 ? 9 : 5) - (kind == 2 ? 2 : 0);
         for (int k = 0; k < canes; k++)
         {
-            float a = k * 2.39996f, far = .30f * Sqrt((k + .5f) / canes), turn = dice.Next() * Tau, l = dice.Between(.52f, .86f); var root = new Vector3(Cos(a) * far, -.04f, Sin(a) * far); var way = Vector3.Normalize(new(Cos(a) * .38f, 1, Sin(a) * .38f));
-            Cedar.Card(shape, root, way, Vector3.Normalize(Vector3.Cross(way, new(Cos(turn), .2f, Sin(turn)))), l, Cane, level == 0 ? 2 : 1, .08f, p => (Vector3.Normalize(new(p.X * .6f, .8f, p.Z * .6f)), Math.Clamp(.30f + p.Y * 1.1f, .3f, 1)));
+            float a = k * 2.39996f + dice.Around() * .5f, old = dice.Next(), far = .30f * Sqrt((k + .5f) / canes) * dice.Between(.7f, 1.35f), turn = dice.Next() * Tau, l = kind switch { 0 => dice.Between(.34f, .66f), 1 => dice.Between(.50f, .86f), _ => dice.Between(.26f, .78f) }, lean = dice.Between(.16f, .42f) + .55f * old * old;
+            var root = new Vector3(Cos(a) * far, -.04f, Sin(a) * far); var way = Vector3.Normalize(new(Cos(a) * lean, 1, Sin(a) * lean)); int from = shape.Points;
+            Cedar.Card(shape, root, way, Vector3.Normalize(Vector3.Cross(way, new(Cos(turn), .2f, Sin(turn)))) * dice.Between(.52f, .98f), l, Cane, level == 0 ? 2 : 1, .05f + .26f * old * old, p => (Vector3.Normalize(new(p.X * .6f, .8f, p.Z * .6f)), Math.Clamp(.30f + p.Y * 1.1f, .3f, 1)));
+            // Red stays as it is, because it tells how open a place is to the sky.
+            shape.Dye(from, new(1, 1.02f - .34f * old * old, 1.1f - .55f * old));
         }
         return shape.Done(leaf, maps);
     }
