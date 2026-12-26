@@ -1,4 +1,5 @@
 {
+  "fonts": { "board": "hounds/board.woff2" },
   "make": {
     "../Assets/Hounds/dog-touch.cast": "hounds/bake.cs",
     "../Assets/Hounds/dog-near.cast": "hounds/bake.cs",

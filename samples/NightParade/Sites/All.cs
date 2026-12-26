@@ -31,6 +31,7 @@ internal static partial class All
         Salt,
         Smithy,
         Snare,
+        Grave,
         Stall,
         Guidepost,
         Sticks,

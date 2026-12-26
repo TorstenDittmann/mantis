@@ -225,7 +225,7 @@ internal sealed class Dog(ProjectGame game)
                 goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && foe == null ? 2.2f : 0;
                 if (foe != null && Far(Feet, foe.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - foe.Feet)), 3); want = 3; }
                 if (Ticks % 160 == 90) game.Cue("whine", Feet, .6f);
-                if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
+                if (Ticks > (game.Fact("astray.grave") == "sat" ? 250 : 420)) Go(foe != null ? Dogs.Fight : Dogs.Heel);
                 break;
         }
         if (Rides is { } seat) { if (Mood is Dogs.Sit or Dogs.Heel or Dogs.Lead or Dogs.Point) { Go(Dogs.Sit); Feet = seat.At; Ahead = Turn(Ahead, Unit(Flat(seat.Face - Feet)), .06f); (_speed, _pace, Eye) = (0, 0, seat.Face); Show(); return; } Rides = null; }
