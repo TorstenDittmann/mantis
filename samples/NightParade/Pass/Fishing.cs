@@ -80,7 +80,7 @@ internal static class Fishing
         Put(m, new(-.62f, 0, -.72f), .5f, q => Tub(q, .15f, .24f, true, .19f)); for (int i = 0; i < 9; i++) { float a = 2.5f + .9f * Dice(i + 400), d = .50f + .24f * Dice(i + 420); Fish(fine, new(-Abs(Cos(a)) * d - .02f, .012f, -.16f - .30f * Dice(i + 440)), Dice(i + 460) * Tau, .105f + .035f * Dice(i + 480), i); }
         // Embers in a pot of clay, for the fingers.
         m.Turned(Looks.Clay, Pot, [new(0, .012f), new(.085f, .012f), new(.092f, 0), new(.105f, .02f), new(.128f, .15f), new(.140f, .20f), new(.128f, .208f), new(.112f, .17f), new(.10f, .135f), new(0, .135f)], new(.75f, .66f, .60f), 28, null, .006f);
-        for (int i = 0; i < 9; i++) { float a = i * 2.4f, d = .075f * Sqrt(i / 9f); fine.Stone(i % 3 == 1 ? Looks.Dark : Ember, Pot + new Vector3(Cos(a) * d, .150f + .008f * Dice(i + 500), Sin(a) * d), new(.045f, .032f, .036f), a, .8f, null, 9); }
+        for (int i = 0; i < 9; i++) { float a = i * 2.4f, d = .075f * Sqrt(i / 9f); fine.Stone(i % 3 == 1 ? Back : Ember, Pot + new Vector3(Cos(a) * d, .150f + .008f * Dice(i + 500), Sin(a) * d), new(.045f, .032f, .036f), a, .8f, null, 9); }
     }
 
     private static void Fish(Maker m, Vector3 at, float turn, float l, int seed) => Put(m, at, turn, q =>

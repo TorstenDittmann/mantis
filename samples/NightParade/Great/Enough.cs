@@ -12,7 +12,7 @@ namespace MantisProject.Great;
 /// <summary>
 /// The hunt in the castle in the ice. The lord asked the winter for help, and has forgotten the word that sends it home. It stands in the letter beside his seat, as the last word: enough.
 /// One lights a basin, and behind the ice an eye has moved. One lights a second, and he gets up. The fight is in <see cref="Lord"/>.
-/// Facts: castle.met when he has got up once, castle.begun counts the beginnings.
+/// Facts: castle.rose when he has got up once, castle.begun counts the beginnings.
 /// </summary>
 internal sealed class Enough : Hunt
 {
@@ -40,7 +40,7 @@ internal sealed class Enough : Hunt
     }
     private static IEnumerable<Func<bool>> Fight(ProjectGame w)
     {
-        var n = Of(w); if (n.It is not { Mood: Order.Rises }) { var it = Comes(w); w.Facts["castle.awake"] = "1"; w.Facts["castle.fires"] = "cf"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } n.It!.Begins(); w.Facts["castle.met"] = "1"; yield return () => false;
+        var n = Of(w); if (n.It is not { Mood: Order.Rises }) { var it = Comes(w); w.Facts["castle.awake"] = "1"; w.Facts["castle.fires"] = "cf"; Puts(w, 5); it.Place(Floor(0, -8), new(0, 0, 1), Order.Walks); n = Of(w); } n.It!.Begins(); w.Facts["castle.rose"] = "1"; yield return () => false;
     }
 
     private static void End(ProjectGame w, Verdict verdict)

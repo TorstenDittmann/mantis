@@ -89,7 +89,7 @@ internal sealed class Lord : Foe
     private void Counts()
     {
         if (_bare > 0) _bare--; if (Beat == 1 && Mood is Order.Strikes or Order.Snuffs) return; if (--Beat > 0) { if (Beat == Warns) { _w.Cue("ice-swell", _w.Hunter.Eyes + Scale(_w.Hunter.Ahead, 2), 1); _w.Once("The castle breathes in.", 90); } return; }
-        Breaths++; _struck = 0; _wary = Ice != 7 && !_wary && _dice.Chance(.75f); Beat = Every; _w.Cue("ice-breath", Heart, 1); if (Mood is not Order.Bursts) Go(Order.Breathes);
+        Breaths++; _struck = 0; _wary = Ice != 7 && !_wary && _dice.Chance(.75f); Beat = Every; Castle.Breathe(_w); if (Mood is not Order.Bursts) Go(Order.Breathes);
         // As long as he wears his winter, the breath takes whatever is too warm for it. Later six fires at one breath are enough, and there is no winter left in the room.
         if (!Late && Fires.Length > 2) { _w.Facts["castle.fires"] = Fires[..1]; _w.Cue("hiss", Heart, 1.2f); _w.Tell("The breath has taken the fires. It is still too strong.", 280); }
         if (Late && Fires.Length >= 6) { foreach (var s in Strokes) s.Melts = Math.Max(s.Melts, 1); Ice = 0; Broke = (Age, Heart, _number); _w.Cue("icefall", Heart, 1); Yields(); return; }

@@ -20,7 +20,7 @@ internal sealed class Air
     private static Func<float, float, float> Heights()
     {
         const int side = Side + 2; float x0 = Isle.Middle.X - Spacing * (Side / 2 + 1), z0 = Isle.Middle.Z - Spacing * (Side / 2 + 1); var all = new float[side * side];
-        Parallel.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
+        Backstage.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
         return (x, z) =>
         {
             float u = Math.Clamp((x - x0) / Spacing, 0, side - 1.001f), v = Math.Clamp((z - z0) / Spacing, 0, side - 1.001f); int i = (int)u, k = (int)v; int at = k * side + i;

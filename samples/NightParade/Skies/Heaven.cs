@@ -74,7 +74,7 @@ internal sealed class Heaven
         int which = season + 4 * white; if (Volatile.Read(ref _skies[which]) is { } made) { _last = made; return made; }
         // One walks from the red leaves into the snow, and no picture waits for the new sky: the old one stays until it is there.
         if (_last == null || Show.Still || OperatingSystem.IsBrowser()) return _last = _skies[which] = New(season, white);
-        if (_coming[which] is not { } task) _coming[which] = Task.Run(() => { var sky = New(season, white); sky.At(hour, weather); Volatile.Write(ref _skies[which], sky); }); else if (task.IsFaulted) task.GetAwaiter().GetResult();
+        if (_coming[which] is not { } task) _coming[which] = Backstage.Run(() => { var sky = New(season, white); sky.At(hour, weather); Volatile.Write(ref _skies[which], sky); }); else if (task.IsFaulted) task.GetAwaiter().GetResult();
         return _last;
     }
     private DaySky? _last; private readonly Task?[] _coming = new Task?[16];
@@ -82,7 +82,7 @@ internal sealed class Heaven
     private DaySky Own(float compass, float moon, double hour, SkyWeather weather)
     {
         if (_last == null || Show.Still || OperatingSystem.IsBrowser()) { if (!_own.TryGetValue((compass, moon), out var now)) _own[(compass, moon)] = now = Task.FromResult(New(0, 0, compass, moon)); if (now.IsCompleted) return _last = now.GetAwaiter().GetResult(); }
-        if (!_own.TryGetValue((compass, moon), out var task)) _own[(compass, moon)] = task = Task.Run(() => { var sky = New(0, 0, compass, moon); sky.At(hour, weather); return sky; });
+        if (!_own.TryGetValue((compass, moon), out var task)) _own[(compass, moon)] = task = Backstage.Run(() => { var sky = New(0, 0, compass, moon); sky.At(hour, weather); return sky; });
         return task.IsCompleted ? _last = task.GetAwaiter().GetResult() : _last!;
     }
     private static DaySky New(int season, int white, float turn = Turn, float moon = 3.2f) => new(new() { DayOfYear = Days[season], Latitude = 36, Ground = Vector3.Lerp(new(.30f, .235f, .165f), new(.70f, .74f, .80f), white / 3f), North = turn, MoonAge = 15.7f, MoonIntensity = .024f, MoonSize = moon, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
