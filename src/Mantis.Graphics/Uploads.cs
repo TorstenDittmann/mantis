@@ -656,17 +656,38 @@ public partial class GpuHost
     private static bool Reorders(Mesh mesh, RenderPass passes, bool lit) =>
         lit && (passes & ~RenderPass.Both) == 0 && mesh.IndexCount >= ReorderTriangles * 3;
 
-    static GpuHost() => ResidentGroups.PrepareUpload = static mesh =>
+    static GpuHost()
     {
-        // Stored detail comes with its own load.
-        if (mesh.Stored != null) return;
-        // Workers that prepare a replacement do this work before the upload asks for it.
-        if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
+        ResidentGroups.PrepareUpload = static mesh =>
+        {
+            // Stored detail comes with its own load.
+            if (mesh.Stored != null) return;
+            // Workers that prepare a replacement do this work before the upload asks for it.
+            if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
+            PrepareForms(mesh);
+        };
+        ResidentGroups.PrepareUploadSteps = PrepareSteps;
+    }
+
+    private static IEnumerable<bool> PrepareSteps(Mesh mesh)
+    {
+        if (mesh.Stored != null || mesh.CpuCopyDropped) yield break;
+        if (mesh.IndexCount >= ReorderTriangles * 3 && !CacheOrdered.TryGetValue(mesh.IndexStore, out _) && mesh.IndexStore.TryLoad() is { } indices)
+            foreach (var order in VertexCacheOrder.Steps(indices, mesh.VertexCount))
+            {
+                if (order != null) CacheOrdered.TryAdd(mesh.IndexStore, order);
+                yield return true;
+            }
+        if (!mesh.CpuCopyDropped) PrepareForms(mesh);
+    }
+
+    private static void PrepareForms(Mesh mesh)
+    {
         if (_depthIndicesUsed) PositionIndices(mesh);
         if (!_compactUsed || mesh.VertexRevision != 0) return;
         CompactVertices.LayoutsOf(mesh.VertexStore);
         CompactVertices.FitsShort(mesh.IndexStore);
-    };
+    }
 
     private static uint[] CacheOrder(GeometryStore<uint> indices, int vertices) =>
         CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(((GeometryStore<uint>)source).Load(), vertices));

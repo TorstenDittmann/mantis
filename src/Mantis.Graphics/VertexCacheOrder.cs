@@ -35,13 +35,58 @@ internal static class VertexCacheOrder
             corner[i] = n - 1;
         }
         numbers.Return(number);
-        var output = Ordered(corner.AsSpan(0, indices.Length), used) ? indices : Sorted(indices, corner, used);
+        var output = indices;
+        if (!Ordered(corner.AsSpan(0, indices.Length), used)) Sorted(indices, corner, used, output = new uint[indices.Length]);
         numbers.Return(corner);
         return output;
     }
 
+    /// <summary>
+    /// The same in steps, for a program with a single thread. Each one orders the next <paramref name="step"/> triangles among
+    /// themselves, which costs a few more vertices at the seams. Every step but the last returns null.
+    /// </summary>
+    public static IEnumerable<uint[]?> Steps(uint[] indices, int vertexCount, int step = 1536)
+    {
+        if (indices.Length < 6 || indices.Length % 3 != 0)
+        {
+            yield return indices;
+            yield break;
+        }
+        int[] corner = new int[Math.Min(indices.Length, step * 3)], number = new int[vertexCount];
+        var output = indices;
+        for (int from = 0; from < indices.Length; from += corner.Length)
+        {
+            if (from > 0) yield return null;
+            if (!Part(from))
+            {
+                output = indices;
+                break;
+            }
+        }
+        yield return output;
+
+        // False when an index is out of range. The host reports that where it draws the mesh.
+        bool Part(int from)
+        {
+            var part = indices.AsSpan(from, Math.Min(corner.Length, indices.Length - from));
+            int used = 0;
+            for (int i = 0; i < part.Length; i++)
+            {
+                if (part[i] >= (uint)number.Length) return false;
+                ref int n = ref number[part[i]];
+                if (n == 0) n = ++used;
+                corner[i] = n - 1;
+            }
+            foreach (uint index in part) number[index] = 0;
+            if (Ordered(corner.AsSpan(0, part.Length), used)) return true;
+            if (output == indices) output = [.. indices];
+            Sorted(part, corner, used, output.AsSpan(from, part.Length));
+            return true;
+        }
+    }
+
     // The same list with the best triangle next each time. Corner holds the number of each index, from 0 up to used.
-    private static uint[] Sorted(uint[] indices, int[] corner, int used)
+    private static void Sorted(ReadOnlySpan<uint> indices, int[] corner, int used, Span<uint> output)
     {
         int triangles = indices.Length / 3;
         var numbers = ArrayPool<int>.Shared;
@@ -57,7 +102,6 @@ internal static class VertexCacheOrder
         for (int v = 0; v < used; v++) score[v] = Score(-1, remaining[v]);
 
         var emitted = new bool[triangles];
-        var output = new uint[indices.Length];
         Span<int> cache = stackalloc int[CacheSize + 3], next = stackalloc int[CacheSize + 3];
         int cached = 0, written = 0, scan = 0, best = -1;
         while (written < indices.Length)
@@ -113,7 +157,6 @@ internal static class VertexCacheOrder
         }
         foreach (var borrowed in (int[][])[remaining, start, fill, adjacency]) numbers.Return(borrowed);
         ArrayPool<float>.Shared.Return(score);
-        return output;
     }
 
     // Whether the list shades hardly any vertex twice as it is, so that sorting could not save much. Separate quads, as

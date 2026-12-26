@@ -67,9 +67,10 @@ public sealed class SkinPart
         ArgumentNullException.ThrowIfNull(joints);
         ArgumentNullException.ThrowIfNull(inverseBind);
         ArgumentNullException.ThrowIfNull(weights);
-        if (mesh.Vertices is not { Length: > 0 } || mesh.Indices == null ||
-            mesh.Indices.Any(i => i >= mesh.VertexCount))
-            throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
+        var vertices = mesh.Vertices.AsSpan();
+        bool valid = vertices.Length > 0 && mesh.Indices != null;
+        foreach (uint index in mesh.Indices.AsSpan()) valid &= index < (uint)vertices.Length;
+        if (!valid) throw new ArgumentException("Expected a nonempty vertex buffer with valid indices.", nameof(mesh));
         if (weights.Length != mesh.VertexCount)
             throw new ArgumentException("Expected one set of weights per vertex.", nameof(weights));
         if (joints.Length == 0 || joints.Length != inverseBind.Length)
@@ -100,29 +101,29 @@ public sealed class SkinPart
         var normalized = new SkinWeights[weights.Length];
         for (int i = 0; i < weights.Length; i++)
         {
-            var v = mesh.Vertices[i];
+            ref readonly var v = ref vertices[i];
             if (!SkinnedModel.Finite(v.Position) || !SkinnedModel.Finite(v.Normal) || !Finite(v.Color) ||
                 !float.IsFinite(v.UV.X) || !float.IsFinite(v.UV.Y))
                 throw new ArgumentException("Expected finite vertex data.", nameof(mesh));
-            var w = weights[i];
+            ref readonly var w = ref weights[i];
             if ((uint)w.A >= joints.Length || (uint)w.B >= joints.Length ||
                 (uint)w.C >= joints.Length || (uint)w.D >= joints.Length)
                 throw new ArgumentException("Invalid joint palette index.", nameof(weights));
             float sum = Vector4.Sum(w.Weights);
             if (!float.IsFinite(sum) || Vector4.LessThanAny(w.Weights, Vector4.Zero) || MathF.Abs(sum - 1) > .01f)
                 throw new ArgumentException("Expected nonnegative weights summing to one.", nameof(weights));
-            normalized[i] = w with { Weights = w.Weights / sum };
-            void Include(int joint, float weight)
-            {
-                if (weight == 0) return;
-                JointMin[joint] = Vector3.Min(JointMin[joint], v.Position);
-                JointMax[joint] = Vector3.Max(JointMax[joint], v.Position);
-            }
+            var share = w.Weights / sum;
+            normalized[i] = w with { Weights = share };
             // Deform always reads the first influence, even at zero weight.
-            Include(w.A, 1);
-            Include(w.B, normalized[i].Weights.Y);
-            Include(w.C, normalized[i].Weights.Z);
-            Include(w.D, normalized[i].Weights.W);
+            Include(w.A, v.Position);
+            if (share.Y != 0) Include(w.B, v.Position);
+            if (share.Z != 0) Include(w.C, v.Position);
+            if (share.W != 0) Include(w.D, v.Position);
+        }
+        void Include(int joint, Vector3 position)
+        {
+            JointMin[joint] = Vector3.Min(JointMin[joint], position);
+            JointMax[joint] = Vector3.Max(JointMax[joint], position);
         }
         WeightStore = GeometryStore<SkinWeights>.Of(normalized);
         Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, normalized, morphs);

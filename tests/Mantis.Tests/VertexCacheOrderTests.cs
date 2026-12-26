@@ -70,6 +70,41 @@ public sealed class VertexCacheOrderTests
     }
 
     [Fact]
+    public void OrderingInStepsKeepsEveryTriangleAndCostsLittleMore()
+    {
+        // Row after row, as a cloth or a floe is built. A row is wider than the cache.
+        const int n = 120;
+        var indices = new List<uint>();
+        for (uint y = 0; y < n; y++)
+            for (uint x = 0; x < n; x++)
+            {
+                uint a = y * (n + 1) + x, b = a + 1, c = a + n + 1, d = c + 1;
+                indices.AddRange([a, b, c, b, d, c]);
+            }
+        uint[] source = [.. indices];
+        var steps = VertexCacheOrder.Steps(source, (n + 1) * (n + 1)).ToList();
+        Assert.True(steps.Count > 10, $"{steps.Count} steps");
+        Assert.All(steps[..^1], Assert.Null);
+        var ordered = steps[^1]!;
+        Assert.Equal(Faces(source).Order(), Faces(ordered).Order());
+        double before = VertexCacheOrder.MissRatio(source), whole = VertexCacheOrder.MissRatio(VertexCacheOrder.Of(source, (n + 1) * (n + 1))), after = VertexCacheOrder.MissRatio(ordered);
+        Assert.True(after < before * .85 && after < whole * 1.15, $"before {before:0.00}, whole {whole:0.00}, in steps {after:0.00}");
+        // What cannot be ordered comes back as it is.
+        uint[] wrong = [0, 1, 2, 2, 1, 9];
+        Assert.Same(wrong, VertexCacheOrder.Steps(wrong, 3).Last());
+    }
+
+    [Fact]
+    public void AMeshPreparedInStepsIsOrderedForTheHost()
+    {
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(GpuHost).TypeHandle);
+        var mesh = new Mesh(new Vertex[41 * 41], ShuffledGrid(40, 6));
+        Assert.True(mesh.PrepareSteps().Count() > 1);
+        // The second time there is nothing left to order.
+        Assert.True(mesh.PrepareSteps().Count() == 0);
+    }
+
+    [Fact]
     public void GridsInBandsAreLeftAlone()
     {
         // Seven columns at a time share nearly all vertices, also in the smallest cache. Sorting them would only make them worse.

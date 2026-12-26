@@ -137,6 +137,11 @@ public sealed class Mesh
         ResidentGroups.PrepareUpload?.Invoke(this);
         return this;
     }
+    /// <summary>
+    /// What <see cref="Prepare"/> does, in steps of a few milliseconds. A game in a browser has no worker, so it takes a step or
+    /// two in every picture until nothing is left. A mesh that is drawn earlier is prepared by the host as usual.
+    /// </summary>
+    public IEnumerable<bool> PrepareSteps() => ResidentGroups.PrepareUploadSteps?.Invoke(this) ?? [];
     /// <summary>The same object for all meshes that wrap the same vertex array, also when the array is gone.</summary>
     public object VertexIdentity => _vertices;
     /// <summary>The same object for all meshes that wrap the same index array, also when the array is gone. Null without indices.</summary>

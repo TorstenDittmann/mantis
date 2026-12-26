@@ -54,6 +54,8 @@ internal sealed class MorphSet
         }
         // Exporters leave rounding noise on vertices that a shape does not move.
         float still = 1e-6f * (high - low).Length();
+        // Which shapes move which vertex. A face has dozens of shapes, and most of them leave most of it alone.
+        var moves = new bool[checked(vertices.Length * targets.Length)];
         for (int t = 0; t < targets.Length; t++)
         {
             var target = targets[t];
@@ -65,11 +67,15 @@ internal sealed class MorphSet
             Names[t] = target.Name;
             Defaults[t] = target.Default;
             normals[t] = target.Normals ?? Turn(mesh, target.Positions);
-            for (int i = 0; i < vertices.Length; i++)
+            ReadOnlySpan<Vector3> positions = target.Positions, ways = normals[t];
+            for (int i = 0, at = t; i < positions.Length; i++, at += targets.Length)
             {
-                if (!SkinnedModel.Finite(target.Positions[i]) || !SkinnedModel.Finite(normals[t][i]))
+                var (p, n) = (positions[i], ways[i]);
+                if (!SkinnedModel.Finite(p) || !SkinnedModel.Finite(n))
                     throw new ArgumentException($"Shape '{target.Name}' has a nonfinite offset.", nameof(targets));
-                if (Moves(t, i)) counts[i + 1]++;
+                if (p.Length() <= still && n.LengthSquared() <= 1e-8f) continue;
+                moves[at] = true;
+                counts[i + 1]++;
             }
         }
         for (int i = 0; i < vertices.Length; i++) counts[i + 1] = checked(counts[i] + counts[i + 1]);
@@ -86,34 +92,41 @@ internal sealed class MorphSet
         var places = new int[joints * targets.Length];
         var reach = new List<Reach>();
         int next = _entries;
-        for (int i = 0; i < vertices.Length; i++)
-        for (int t = 0; t < targets.Length; t++)
+        for (int i = 0, at = 0; i < vertices.Length; i++)
         {
-            if (!Moves(t, i)) continue;
-            var (p, n) = (targets[t].Positions[i], normals[t][i]);
-            table[next++] = (uint)t;
-            foreach (float f in (ReadOnlySpan<float>)[p.X, p.Y, p.Z, n.X, n.Y, n.Z]) table[next++] = BitConverter.SingleToUInt32Bits(f);
-            void Include(int joint, float weight)
+            if (counts[i] == counts[i + 1])
             {
-                if (weight == 0) return;
-                ref int place = ref places[joint * targets.Length + t];
-                if (place == 0)
-                {
-                    reach.Add(new(joint, t, Vector3.Zero, Vector3.Zero));
-                    place = reach.Count;
-                }
-                ref var box = ref CollectionsMarshal.AsSpan(reach)[place - 1];
-                box = box with { Min = Vector3.Min(box.Min, p), Max = Vector3.Max(box.Max, p) };
+                at += targets.Length;
+                continue;
             }
             ref readonly var w = ref skin[i];
-            Include(w.A, 1);
-            Include(w.B, w.Weights.Y);
-            Include(w.C, w.Weights.Z);
-            Include(w.D, w.Weights.W);
+            for (int t = 0; t < targets.Length; t++, at++)
+            {
+                if (!moves[at]) continue;
+                var (p, n) = (targets[t].Positions[i], normals[t][i]);
+                table[next] = (uint)t;
+                MemoryMarshal.Cast<uint, Vector3>(table.AsSpan(next + 1, 3))[0] = p;
+                MemoryMarshal.Cast<uint, Vector3>(table.AsSpan(next + 4, 3))[0] = n;
+                next += Stride;
+                Include(w.A, t, p);
+                if (w.Weights.Y != 0) Include(w.B, t, p);
+                if (w.Weights.Z != 0) Include(w.C, t, p);
+                if (w.Weights.W != 0) Include(w.D, t, p);
+            }
         }
         _reach = [.. reach];
 
-        bool Moves(int t, int i) => targets[t].Positions[i].Length() > still || normals[t][i].LengthSquared() > 1e-8f;
+        void Include(int joint, int shape, Vector3 p)
+        {
+            ref int place = ref places[joint * targets.Length + shape];
+            if (place == 0)
+            {
+                reach.Add(new(joint, shape, Vector3.Zero, Vector3.Zero));
+                place = reach.Count;
+            }
+            ref var box = ref CollectionsMarshal.AsSpan(reach)[place - 1];
+            box = box with { Min = Vector3.Min(box.Min, p), Max = Vector3.Max(box.Max, p) };
+        }
     }
 
     // Not indices: the compute pass reads it.
