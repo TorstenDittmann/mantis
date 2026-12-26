@@ -48,13 +48,13 @@ public sealed partial class ProjectGame
     /// <summary>The foe that everybody watches: the closest one that means harm.</summary>
     private void Choose() => Rival = Foes.Where(f => f.Here && (f.Hostile || f == Ape && Chapter is not Chapter.Free)).MinBy(f => Far(f.Feet, Hunter.Feet));
 
-    private JsonObject Spot() => Spot(Coast.Skiff.Of(this).Aboard ? Coast.Skiff.Landing : Coast.Ferry.Of(this).Aboard ? Coast.Ferry.Of(this).Back : Hunter.Feet);
+    private JsonObject Spot() => Spot(Coast.Skiff.Of(this).Aboard ? Coast.Skiff.Landing : Coast.Mine.Of(this).Aboard ? Coast.Mine.Of(this).Back(this) : Coast.Ferry.Of(this).Aboard ? Coast.Ferry.Of(this).Back : Hunter.Feet);
     private JsonObject Spot(Vector3 at) => new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["y"] = (double)at.Y, ["yaw"] = Hunter.Yaw, ["contract"] = Running?.Id };
 
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
     {
-        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.

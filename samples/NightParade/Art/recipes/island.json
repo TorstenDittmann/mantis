@@ -6,7 +6,8 @@
     "island/made/shingle.gltf": "island/grow.cs",
     "island/made/riverstone.gltf": "island/grow.cs",
     "island/made/leaves.gltf": "island/grow.cs",
-    "island/made/boughs.gltf": "island/grow.cs"
+    "island/made/boughs.gltf": "island/grow.cs",
+    "island/made/needles.gltf": "island/grow.cs"
   },
   "scenes": {
     "island_cedarbark": "island/made/cedarbark.gltf",
@@ -15,7 +16,8 @@
     "island_shingle": "island/made/shingle.gltf",
     "island_riverstone": "island/made/riverstone.gltf",
     "island_leaves": "island/made/leaves.gltf",
-    "island_boughs": "island/made/boughs.gltf"
+    "island_boughs": "island/made/boughs.gltf",
+    "island_needles": "island/made/needles.gltf"
   },
   "surfaces": {
     "island_bark": {
