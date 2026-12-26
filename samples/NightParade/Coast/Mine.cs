@@ -229,6 +229,6 @@ internal sealed class Mine
     internal static (Vector3, double) Stage(ProjectGame w, string[] words)
     {
         w.Facts["boat.mine"] = "1"; w.Facts["ladle.end"] = w.Facts["hunt.ladle"] = "settled"; if (words[1] == "pier") { var from = Amagaura.On(0, 0, -14); var to = Berth - from; return (from, Math.Atan2(-to.X, -to.Z)); }
-        bool sea = words[1] == "sea"; var at = sea ? new Vector3(20, 0, 905) : new(-236, 0, 646); var goes = sea ? new(60, 0, 52) : new Vector3(-186, 0, 694) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
+        bool sea = words[1] == "sea"; bool rope = words[1] == "rope"; var at = sea ? new Vector3(20, 0, 905) : rope ? new(-62, 0, 818) : new(-236, 0, 646); var goes = sea ? new(60, 0, 52) : (rope ? Wedded.Middle : new Vector3(-186, 0, 694)) - at; w.Facts["boat.at"] = string.Create(CultureInfo.InvariantCulture, $"{at.X} {at.Z} {Math.Atan2(goes.X, goes.Z):0.000}"); w.Facts["boat.shown"] = words[1]; return (at, Math.Atan2(-goes.X, -goes.Z));
     }
 }
