@@ -79,7 +79,7 @@ internal sealed partial class Likeness
         var silk = parts.First(p => p.Name == "silk"); var at = silk.Mesh.Vertices.ToArray(); bool Front(uint k) { var v = at[(int)k]; return v.Position.Y is < .895f and > .20f && Abs(v.Position.X) < .24f && v.Position.Z > .02f && v.Normal.Z > .1f; }
         // What reaches over the edge of the apron is drawn back onto it, so that the edge is straight.
         float Low = leather ? .36f : .43f, Wide = leather ? .165f : .145f; bool Inside(uint k) => at[(int)k].Position.Y > Low && Abs(at[(int)k].Position.X) < Wide; uint[] kept = [.. silk.Mesh.Indices.ToArray().Chunk(3).Where(t => t.All(Front) && t.Any(Inside)).SelectMany(t => t)];
-        Vector3 On(Vertex v) { var p = v.Position + v.Normal * (leather ? .012f : .008f); return p with { X = Math.Clamp(p.X, -Wide, Wide), Y = MathF.Max(p.Y, Low + .006f * Sin(p.X * 26)) }; }
+        Vector3 On(Vertex v) { var p = v.Position + v.Normal * (leather ? .012f : .008f); float half = leather ? Wide * (.70f + .30f * Math.Clamp((p.Y - Low) / .42f, 0, 1)) : Wide; return p with { X = Math.Clamp(p.X, -half, half), Y = MathF.Max(p.Y, Low + .006f * Sin(p.X * 26)) }; }
         parts.Add(new("apron", new Mesh([.. at.Select(v => v with { Position = On(v) })], kept) { Shading = Worn("folk_robe", true).With("tone", leather ? new Vector4(.170f, .078f, .034f, .80f) : new Vector4(.31f, .29f, .25f, .93f)).With("other", new Vector4(.42f, .41f, .38f, 0)).With("cut", new Vector4(0, .03f, .8f, 0)) }, [.. silk.Palette], [.. Undo(from, silk)], [.. silk.Influences], []));
     }
 
