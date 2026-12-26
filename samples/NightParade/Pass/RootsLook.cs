@@ -5,6 +5,7 @@ using MantisProject.Homes;
 using MantisProject.Island;
 using static System.MathF;
 
+// Whoever changes the shape here has it made ahead again by prepare.sh, which looks for the words "float Stands(". See Pass/RootsAhead.cs.
 namespace MantisProject.Pass;
 
 /// <summary>What the hall of roots is made of, and how it is drawn.</summary>
@@ -18,9 +19,14 @@ internal static partial class Roots
     private static ShaderMaterial Alive() { if (_alive != null) return _alive; var files = Mantis.Game.Assets.Load(typeof(ProjectGame).Assembly); return _alive = files.Surface("pass_root").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { ScatterDepth = .004f }).With("picture", Woods.Picture(files, "cedarbark")).With("facts", Woods.Facts(files, "cedarbark")).With("loamcolor", Matter.Pictures("loam").Color).With("loamfacts", Matter.Pictures("loam").Facts).With("flesh", 1f); }
 
     /// <summary>The skin of all of it as a mesh, sorted by what it is made of. <paramref name="outside"/> takes what the weather reaches.</summary>
-    internal static void Skin_(Maker m, bool outside)
+    private static void Skin_(Maker m, bool outside)
     {
-        bool rough = m.Coarse; var (points, normals, bare, faces) = (rough ? Rough : Skin).Value; var table = Table.Value; var all = All_.Value; var light = new float[points.Length]; Array.Fill(light, -1);
+        int k = 0; foreach (var (points, corners) in RootsAhead.Of(outside, m.Coarse) ?? Skins(outside, m.Coarse)) { if (corners.Length > 0) m.Add(m.Coarse ? Slices[k] : Wood, new Mesh(points, corners), Matrix4x4.Identity, null, 0, false, false, true); k++; }
+    }
+    /// <summary>Takes many seconds, so <see cref="RootsAhead"/> keeps what comes out of it.</summary>
+    internal static (Vertex[] Points, uint[] Corners)[] Skins(bool outside, bool rough)
+    {
+        var (points, normals, bare, faces) = (rough ? Rough : Skin).Value; var table = Table.Value; var all = All_.Value; var light = new float[points.Length]; Array.Fill(light, -1);
         // How open a point is: how far it is to the next skin along the way it looks.
         float Open(int i) { if (light[i] >= 0) return light[i]; if (rough) return light[i] = 1; float sum = 1; if (Around(table, all, points[i] + normals[i] * .25f, .5f) is { } near) { sum = 0; foreach (float d in (float[])[.12f, .30f, .55f]) sum += Math.Clamp(near.Far(points[i] + normals[i] * d) / d, 0, 1) / 3; } return light[i] = Math.Clamp(.25f + .95f * sum, 0, 1); }
         if (!rough && !OperatingSystem.IsBrowser()) Backstage.For(0, points.Length, i => Open(i));
@@ -41,7 +47,7 @@ internal static partial class Roots
                 to.Corners.Add(at);
             }
         }
-        for (int k = 0; k < slices.Length; k++) if (slices[k].Corners.Count > 0) m.Add(rough ? Slices[k] : Wood, new Mesh([.. slices[k].Points], [.. slices[k].Corners]), Matrix4x4.Identity, null, 0, false, false, true);
+        return [.. slices.Select(s => rough ? ([.. s.Points], [.. s.Corners]) : Lean.Fewer([.. s.Points], [.. s.Corners], outside ? .40f : .46f))];
     }
 
     // ---------------------------------------------------------------- the room
@@ -54,7 +60,7 @@ internal static partial class Roots
     }
     private static void Hall_(Maker m, Maker fine, Maker inside)
     {
-        Skin_(m, false); if (!m.Coarse) m.Less(.46f); Grave_(m); Things_(inside); if (m.Coarse) return;
+        Skin_(m, false); Grave_(m); Things_(inside); if (m.Coarse) return;
         // Where they bit. It has healed, and one bites again beside it. The small marks are lower down.
         var marks = new[] { Scar(1, .15f), Scar(2, .17f), Scar(3, .14f), Scar(4, .095f), Scar(5, .085f) }; int n = 0;
         foreach (var (at, out_, small) in Bitten.Value) { var up = Vector3.Normalize(Vector3.UnitY - out_ * out_.Y + new Vector3(.001f, 0, 0)); var x = Vector3.Cross(up, out_); var turn = new Matrix4x4(x.X, x.Y, x.Z, 0, up.X, up.Y, up.Z, 0, out_.X, out_.Y, out_.Z, 0, 0, 0, 0, 1); fine.Join(marks[small ? 3 + n % 2 : n % 3], Matrix4x4.CreateRotationZ(1.2f * (Dice(n, 20) - .5f)) * turn * Matrix4x4.CreateTranslation(at - out_ * .012f)); n++; }
@@ -165,7 +171,7 @@ internal static partial class Roots
         }
         return [.. all];
     }
-    private static readonly House Hill = new("pass-roots-hill", (m, _, _) => { Skin_(m, true); if (m.Coarse) return; m.Less(.40f); Brim(m); }, 21) { Plain = 46 };
+    private static readonly House Hill = new("pass-roots-hill", (m, _, _) => { Skin_(m, true); if (m.Coarse) return; Brim(m); }, 21) { Plain = 46 };
 
     /// <summary>One branch has come out of the broken trunk, on the side of the road, and it blossoms in every season. When she is dead the blossom lies on the hill.</summary>
     private static readonly Lazy<(Vector3 Foot, Vector3[][] Limbs)> Branch = new(() =>
@@ -193,7 +199,7 @@ internal static partial class Roots
     /// <summary>Rain does not know the hill, because its shadow has a hole where the way goes down.</summary>
     public static WeatherShelter? Roof(Canvas canvas) => !Deep_(canvas.Eye) ? null : new(new(X0 - 17, Level + 5.6f, Z0 - 13), new(X0 + 17, Level + 6.4f, Z0 + 16));
 
-    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
+    public static IEnumerable<Action> Parts() { yield return () => _ = All_.Value; if (!RootsAhead.Ready) { yield return () => _ = Skin.Value; yield return () => _ = Rough.Value; } foreach (var one in (House[])[Hill, Blossom, Heaped, Room.House, Veins, .. Shoots, .. Rails, Thread]) { yield return () => one.Ahead(); yield return () => one.Ahead(); yield return () => one.Ahead(); } }
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {

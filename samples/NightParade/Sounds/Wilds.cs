@@ -30,7 +30,7 @@ internal sealed class Wilds
         float Of(Region season) { float all = 0; foreach (var (region, share) in new[] { (Region.Red, east * north), (Region.Rain, east * (1 - north)), (Region.Shut, (1 - east) * north), (Region.White, (1 - east) * (1 - north)) }) if (Drift.Turned(region, w.Season) == season) all += share; return all * (1 - dark); }
         float autumn = Of(Region.Red), summer = Of(Region.Rain), winter = Of(Region.Shut), spring = Of(Region.White);
         yield return ("bed_cicadas", .75f * summer * day * dry * calm);
-        yield return ("bed_frogs", .7f * summer * night * (1 - .4f * air.Rain) * calm);
+        yield return ("bed_frogs", .7f * summer * night * (1 - .4f * air.Rain) * calm * Hounds.Choir.Loud(w));
         yield return ("bed_katydids", .5f * (summer * night * dry + .35f * spring * night) * calm);
         yield return ("bed_birds", calm * dry * (spring * (.35f * day + .5f * first) + autumn * .22f * first + summer * .25f * first));
         yield return ("bed_frost", .8f * winter + .7f * dark);

@@ -55,13 +55,15 @@ public sealed partial class ProjectGame : MenuGame
     internal float Taken, Bound;
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
+    /// <summary>Ropes that a blade went through, when, and how far from the middle.</summary>
+    internal readonly List<(Vector3 At, long Tick, float Where)> Loose = [];
     internal int Carried;
     /// <summary>The paper that you throw. Set one, and the hand, the flight and the fire follow.</summary>
     internal Charm? Paper;
     internal string Line = "", Voice = "";
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
-    private int _stop, _down;
+    private int _stop, _down; private PlayerButtons _pressed;
     /// <summary>A hit holds the world for a few ticks, and only the eyes still turn. Whatever stands still is drawn where it is, never on its way there again.</summary>
     internal bool Frozen { get; private set; }
     /// <summary>Whoever is held looks at what holds them: at which point, before this tick and now, and how far the head has been turned there, from 0 to 1.</summary>
@@ -147,7 +149,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = new()
         {
             ["chapter"] = (int)Chapter, ["x"] = (double)Hunter.Feet.X, ["z"] = (double)Hunter.Feet.Z, ["yaw"] = Hunter.Yaw, ["health"] = (double)Ape.Health, ["hurt"] = hurt, ["read"] = read,
-            ["named"] = Named, ["charms"] = Charms, ["ropes"] = Carried, ["camped"] = Camped, ["spoken"] = Spoken, ["called"] = Called, ["helped"] = Helped, ["stabbed"] = Stabbed
+            ["named"] = Named, ["charms"] = Charms, ["ropes"] = Carried, ["camped"] = Camped, ["spoken"] = Spoken, ["called"] = Called, ["helped"] = Helped, ["stabbed"] = Stabbed, ["asked"] = Ape.Asked
         };
         if (Profile.Enabled) Save();
     }
@@ -161,7 +163,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Beans.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
+        Reading = false; Fresh = ""; Ropes.Clear(); Loose.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; _pressed = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -171,6 +173,7 @@ public sealed partial class ProjectGame : MenuGame
             _sprung = false; Settle();
             return;
         }
+        Ape.Threw = (string?)from["trick"] ?? "";
         for (int i = 0; i < Ape.Hurt.Length; i++) Ape.Hurt[i] = (float)(double)from["hurt"]![i]!;
         Ape.Health = (float)(double)from["health"]!;
         for (int i = 0; i < Trail.Signs.Count; i++) Trail.Signs[i].Read = i < from["read"]!.AsArray().Count && (bool)from["read"]![i]!;
@@ -188,7 +191,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             // Who falls in the dark begins again in the dark.
             Sleep(); if (Ape.Health > Ape.Turns + .1f) return;
-            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else { Ape.Floor = 0; Ape.Cornered(); }
+            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else Ape.Cornered(Math.Max(0, (int?)from["asked"] ?? 0));
         }
     }
 
@@ -204,6 +207,8 @@ public sealed partial class ProjectGame : MenuGame
             return;
         }
         Falls++; _down = 1;
+        // Whoever falls for the third time in the den keeps what he has done to it, and it begins with the trick that threw him.
+        if (Falls >= 3 && Chapter == Chapter.Den && _check != null) { _check["health"] = (double)Ape.Health; var hurt = new JsonArray(); foreach (float x in Ape.Hurt) hurt.Add((JsonNode)(double)x); _check["hurt"] = hurt; _check["trick"] = Hunter.LastBlow; }
         // Nobody reads as well as in the dark after a fall. Whoever does not know yet what would have helped, is told there.
         string text = Hunter.Met(Hunter.LastBlow) ? "" : Answer(Hunter.LastBlow); Tell(text != "" ? text : "The village pays less for a hunter that it has to carry.", text != "" ? 230 : 170);
     }
@@ -222,7 +227,9 @@ public sealed partial class ProjectGame : MenuGame
         // The press that rolls it up belongs to the scroll, or the same press would open it again.
         bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        // What the hands press while a hit holds the world is not lost. It comes as soon as the world goes on.
+        if (_stop > 0) { _stop--; _pressed |= input.Pressed & (PlayerButtons.Fire | PlayerButtons.Jump); Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_pressed != 0) { input = input with { Pressed = input.Pressed | _pressed }; _pressed = 0; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
@@ -305,7 +312,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
-        Stop(heavy ? 10 : done > 9 ? 8 : 7);
+        Stop(Ape.Finished ? 16 : heavy ? 10 : done > 9 ? 8 : 7);
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
@@ -578,7 +585,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             if (Ape.Lift > .3f || Far(Ape.Feet, Ropes[i]) > .95f || Ape.Mood is Mood.Fall or Mood.Stuck) continue;
             if (Nature.Hears) { if (Ape.Ticks % 60 == 0) Speak("“A rope,” it says, and steps over it.", 120); continue; }
-            Cue("bell", Ropes[i], 1.2f);
+            Blade.BellRope.Fell(this, Ropes[i], .5f);
             Ropes.RemoveAt(i);
             Ape.Down(190); Ape.Wound(Part.Chest, 4, Ape.Heart, "fall");
         }
@@ -587,8 +594,10 @@ public sealed partial class ProjectGame : MenuGame
             Ape.Floor = Ape.Last;
             Ape.IntoTheTrees(); Mark();
         }
-        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }
-        if (Ape.Health > 0) return;
+        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Cornered(); Mark(); }
+        // What it has been answered stays answered, also when one falls.
+        else if (Ape.Calmed && !Ape.Finished && Ape.Asked > ((int?)_check["asked"] ?? -1) && Hunter.Act != Act.Down) Mark();
+        if (Ape.Health > 0 || Hunter.Round > 0 || Ape.Finished && Ape.Mood == Mood.Fall && Ape.Ticks < Ape.Sways) return;
         if (Ape.Mood == Mood.Hold) Ape.Release(true);
         if (Ape.Lift > .05f) return;
         Ape.Feet = Ground.On(Ape.Feet); Ape.Stones.Clear(); Ape.Go(Mood.Kneel);
