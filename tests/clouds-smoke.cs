@@ -8,9 +8,9 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 320, Height = 180, Pixels = Width * Height;
-const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8;
+const int Temporal = 1, NoShadow = 2, NoClouds = 4, Flash = 8, Strokes = 16;
 const int Noon = 0, NoonClear = 1, Later = 2, NextTick = 3, Seek = 4, Sunset = 5, SunsetClear = 6, Storm = 7, Lightning = 8,
-    FromSun = 9, Ground = 10, GroundLater = 11, Above = 12, Inside = 13, InsideClear = 14, Smooth = 15, SmoothNext = 16, Few = 17, Many = 18;
+    FromSun = 9, Ground = 10, GroundLater = 11, Above = 12, Inside = 13, InsideClear = 14, Smooth = 15, SmoothNext = 16, Few = 17, Many = 18, Painted = 19, PaintedNext = 20;
 // View, thousandths of an hour, cover, storm, towers, time, heading, pitch, field of view, options, temporal frames.
 int[][] frames =
 [
@@ -22,6 +22,7 @@ int[][] frames =
     [1, 15000, 45, 0, 60, 0, 200, -10, 60, 0], [2, 12000, 90, 0, 60, 0, 20, 0, 60, 0], [2, 12000, 90, 0, 60, 0, 20, 0, 60, NoClouds],
     [0, 12000, 45, 0, 60, 40, 20, 18, 60, Temporal, 16], [0, 12000, 45, 0, 60, 41, 20, 18, 60, Temporal, 17],
     [0, 12000, 20, 0, 60, 0, 20, 30, 90, 0], [0, 12000, 60, 0, 60, 0, 20, 30, 90, 0],
+    [0, 12000, 45, 0, 60, 0, 20, 18, 60, Strokes], [0, 12000, 45, 0, 60, 1, 20, 18, 60, Strokes],
 ];
 
 return await Check.Run(async () =>
@@ -133,6 +134,17 @@ List<Rgb> Verify(string name, JsonNode[] results, bool web, string folder, strin
     var hidden = Enumerable.Range(0, Pixels).Count(p => Apart(images[Inside], images[InsideClear], p) > 30);
     Check.That(hidden > Pixels / 3, (name, "inside", hidden));
 
+    // Inside a cloud the color steps from one brush stroke to the next, yet the same clouds stand there and stay calm.
+    double Steps(int n)
+    {
+        var inside = sky.Where(p => p % Width > 0 && Red(images[n], p) - Red(images[NoonClear], p) > 90 && Red(images[n], p - 1) - Red(images[NoonClear], p - 1) > 90).ToArray();
+        return inside.Count(p => Math.Abs(Light(images[n], p) - Light(images[n], p - 1)) > 4) / (double)inside.Length;
+    }
+    double Same(int n) => sky.Count(p => Red(images[n], p) - Red(images[NoonClear], p) > 45 == Red(images[Noon], p) - Red(images[NoonClear], p) > 45) / (double)sky.Length;
+    Check.That(Steps(Painted) > Steps(Noon) + .1 && Same(Painted) > .85, (name, "strokes", Steps(Noon), Steps(Painted), Same(Painted)));
+    Check.That(Changed(Painted, PaintedNext) < 1, (name, "strokes in motion", Changed(Painted, PaintedNext)));
+
+    Console.WriteLine($"{name}: {Steps(Painted):0.00} of the pixels at a step with strokes and {Steps(Noon):0.00} without, {Same(Painted):0.00} the same clouds, one tick {Changed(Painted, PaintedNext):0.00}");
     Console.WriteLine($"{name}: noon cover {share:0.00}, relief {relief:0}, sunset warmth {warmth:0}, storm {Mean(Storm):0} against {Mean(Many):0} and "
         + $"{Mean(Lightning):0} with lightning; shadows match {match:0.00}, later {moved:0.00}; one tick {Changed(Noon, NextTick):0.00}, "
         + $"temporal {Changed(Smooth, SmoothNext):0.00}, half a minute {Changed(Noon, Later):0.0}");
