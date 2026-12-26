@@ -208,8 +208,8 @@ internal static partial class Castle
         {
             Crept.Draw(canvas, here, light: glow); if (!Is(w, "awake")) Casket.Draw(canvas, seat, light: glow);
             // The light of the day comes in through a hand's breadth of ice, and by night the ice gives back what it has.
-            var blue = new Vector3(.34f, .62f, 1) * glow; canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21, true) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), blue * 11.0f, 19, false) with { Scatter = .15f });
-            canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.40f, .72f, 1) * glow * 4, 9, false) with { Scatter = .4f });
+            float noon = Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour)); var blue = Vector3.Lerp(new(.52f, .66f, .84f), new(1.02f, 1.13f, 1.22f), noon) * glow; canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21, true) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), blue * 11.0f, 19, false) with { Scatter = .15f });
+            canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.50f, .70f, .92f) * glow * 4, 9, false) with { Scatter = .4f });
         }
         else
         {
@@ -225,7 +225,7 @@ internal static partial class Castle
     private static IEnumerable<Handle> InHall(ProjectGame w)
     {
         var p = w.Hunter.Feet - Hall; for (int i = 0; i < Basins.Length; i++) { int k = i; if (!Burns(w, i) && Vector3.Distance(p, Basins[i]) < 3) yield return new("castle.basin" + i, Hall + Basins[i] + new Vector3(0, 1.1f, 0), "Light the basin", g => { g.Facts["castle.fires"] = g.Fact("castle.fires") + (char)('a' + k); g.Cue("kindle", Hall + Basins[k] + new Vector3(0, 1.1f, 0), 1); if (g.Fact("castle.fires").Length == 1) g.Tell("It burns as if it had to remember how.", 300); }) { Reach = 2.1f }; }
-        if (Vector3.Distance(p, Letter) < 3.5f) yield return new("castle.letter", Hall + Letter + new Vector3(-.1f, .03f, 0), "Read what he wrote last", g => { g.Facts["castle.letter"] = "1"; g.Tell("“Come,” it says. “I shall not ask what it costs.” The ink is still wet, and hard.", 460); }) { Reach = 2.3f };
+        if (Vector3.Distance(p, Letter) < 3.5f) yield return new("castle.letter", Hall + Letter + new Vector3(-.1f, .03f, 0), "Read what he wrote last", g => { g.Facts["castle.letter"] = "1"; g.Tell("“Come,” it says. “I shall not ask what it costs. And when my gate has held, I shall say to you: enough.” The ink is still wet, and hard.", 560); }) { Reach = 2.3f };
         if (Vector3.Distance(p, Small) < 3.5f) yield return new("castle.small", Hall + Small + new Vector3(-.1f, 1.1f, 0), "Listen at the small door", g => g.Tell(Next(g, "castle.small", "Behind it there is no room. There is a wind, and it is going away from here.", "A small wet mark on the wood, at the height of a mouth. It has frozen."), 380)) { Reach = 2.2f };
     }
 }

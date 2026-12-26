@@ -25,42 +25,47 @@ internal static class SaruPose
     public static readonly SatoriPose Reach = Perch with { Hips = new(0, .130f, -.080f), Waist = new(.06f, -.20f, -1), Spine = new(.14f, -1, -.62f), Twist = -.25f, Front = new(0, -.80f, -.80f), Tilt = .20f, WristL = new(-.40f, .030f, .010f), AlongL = new(0, .35f, .9f), PalmL = new(0, -1, .3f), CurlL = .75f, ElbowL = new(-1, .2f, -.5f), WristR = new(0, -1.372f, -.530f), AlongR = new(.05f, -.015f, -1), PalmR = new(0, -1, .06f), CurlR = .10f, ElbowR = new(1, .1f, .1f) };
 }
 
-/// <summary>Hangs the body of Sarugami into a pose, and lets its robes follow by their own weight.</summary>
-internal sealed class SaruMotion() : SatoriMotion(B.Body)
+/// <summary>Hangs the body of Sarugami into a pose.</summary>
+internal sealed class SaruMotion() : RobedMotion(B.Body, B.SleevePiece, B.HemPiece, r => B.Out(r, 0), .168f, .110f);
+
+/// <summary>Hangs a body that wears robes into a pose, and lets them follow by their own weight. Behind its bones are two chains on each sleeve and eight round the hem, with three pieces each.</summary>
+/// <param name="around">How far cloth lies from the middle in a direction at the belt.</param>
+/// <param name="thigh">How far the cloth stays away from the middle of a thigh, and of a shin.</param>
+internal class RobedMotion(Physique body, float sleevePiece, float hemPiece, Func<float, Vector3> around, float thigh, float shin) : SatoriMotion(body)
 {
-    private const int Chains = B.SleeveChains + B.HemChains, Points = B.Pieces + 1;
+    private readonly Physique _body = body; private const int Chains = B.SleeveChains + B.HemChains, Points = B.Pieces + 1;
     private readonly Vector3[] _at = new Vector3[Chains * Points], _was = new Vector3[Chains * Points];
     private bool _hung;
     /// <summary>What the cloth feels besides its weight, in the measures of the body: wind, or the other way when the god starts to move.</summary>
     public Vector3 Blown;
 
-    private Vector3 On(int bone, Vector3 built) { var b = B.Body.Bind[bone]; return Now[bone].Translation + Vector3.Transform(Vector3.Transform(built - b.At, Quaternion.Conjugate(b.Turn)), Now[bone].Rotation); }
-    private Vector3 Way(int bone, Vector3 built) => Vector3.Transform(Vector3.Transform(built, Quaternion.Conjugate(B.Body.Bind[bone].Turn)), Now[bone].Rotation);
+    private Vector3 On(int bone, Vector3 built) { var b = _body.Bind[bone]; return Now[bone].Translation + Vector3.Transform(Vector3.Transform(built - b.At, Quaternion.Conjugate(b.Turn)), Now[bone].Rotation); }
+    private Vector3 Way(int bone, Vector3 built) => Vector3.Transform(Vector3.Transform(built, Quaternion.Conjugate(_body.Bind[bone].Turn)), Now[bone].Rotation);
 
     public override void Tick(in SatoriPose p, bool cut = false)
     {
         base.Tick(p, cut); if (cut || !_hung) { _hung = true; Lay(); for (int i = 0; i < 90; i++) Fall(); } Fall(); Hang(); if (cut) Now.CopyTo(Was, 0);
     }
 
-    private static (int Bone, Vector3 From, Vector3 To) Built(int chain, int piece) { var (from, to) = B.Body.More[chain * B.Pieces + piece]; return (chain < B.SleeveChains ? S.Fore + chain / 2 : S.Pelvis, from, to); }
+    private (int Bone, Vector3 From, Vector3 To) Built(int chain, int piece) { var (from, to) = _body.More[chain * B.Pieces + piece]; return (chain < B.SleeveChains ? S.Fore + chain / 2 : S.Pelvis, from, to); }
     private void Lay() { for (int c = 0; c < Chains; c++) for (int k = 0; k < Points; k++) { var (bone, from, to) = Built(c, Math.Min(k, B.Pieces - 1)); _at[c * Points + k] = _was[c * Points + k] = On(bone, k == B.Pieces ? to : from); } }
 
     private void Fall()
     {
         for (int c = 0; c < Chains; c++)
         {
-            bool sleeve = c < B.SleeveChains; float piece = sleeve ? B.SleevePiece : B.HemPiece; int first = c * Points; var (bone, root, next) = Built(c, 0); var way = Way(bone, Vector3.Normalize(next - root)); var along = sleeve ? Way(bone, Side(S.Along, c / 2)) : default;
+            bool sleeve = c < B.SleeveChains; float piece = sleeve ? sleevePiece : hemPiece; int first = c * Points; var (bone, root, next) = Built(c, 0); var way = Way(bone, Vector3.Normalize(next - root)); var along = sleeve ? Way(bone, Side(S.Along, c / 2)) : default;
             // A skirt hangs from a bent back as from a straight one. Only on all fours it lies over the back.
-            if (!sleeve) way = Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(next - root), Grain.Smooth(0, .35f, Vector3.Transform(Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(B.Body.Bind[bone].Turn)), Now[bone].Rotation).Y)));
+            if (!sleeve) way = Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(next - root), Grain.Smooth(0, .35f, Vector3.Transform(Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(_body.Bind[bone].Turn)), Now[bone].Rotation).Y)));
             _at[first] = _was[first] = On(bone, root);
-            for (int k = 1; k < Points; k++) { int i = first + k; var go = (_at[i] - _was[i]) * .955f; _was[i] = _at[i]; _at[i] += go + new Vector3(0, -.00115f, 0) + Blown * (k * .4f); }
+            for (int k = 1; k < Points; k++) { int i = first + k; var go = (_at[i] - _was[i]) * (c < B.SleeveChains ? .975f : .955f); _was[i] = _at[i]; _at[i] += go + new Vector3(0, c < B.SleeveChains ? -.00095f : -.00115f, 0) + Blown * (k * .4f); }
             for (int turn = 0; turn < 4; turn++) for (int k = 1; k < Points; k++)
             {
                 int i = first + k; var from = _at[i - 1]; var to = _at[i] - from; to = to.LengthSquared() < 1e-10f ? way : Vector3.Normalize(to);
-                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .62f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .785f + along * (.62f * Sign(a)); } // The cut of the sleeve holds it only while it hangs. Turned over, it falls by its weight.
+                if (sleeve) { float a = Vector3.Dot(to, along); if (Abs(a) > .80f) { var off = to - along * a; off = off.LengthSquared() < 1e-6f ? way : Vector3.Normalize(off); to = off * .60f + along * (.80f * Sign(a)); } // The cut of the sleeve holds it only while it hangs. Turned over, it falls by its weight.
                     to = Vector3.Normalize(to + way * (.05f * Math.Clamp(.15f - way.Y, 0, 1))); }
                 else to = Vector3.Normalize(to + way * (.035f / k));
-                var at = from + to * piece; if (!sleeve) { var out_ = Vector3.Normalize(B.Out(B.Round(c - B.SleeveChains), 0)); for (int s = 0; s < 2; s++) { at = Over(at, Now[S.Thigh + s].Translation, Now[S.Shin + s].Translation, out_, .168f); at = Over(at, Now[S.Shin + s].Translation, Now[S.Foot + s].Translation, out_, .110f); } }
+                var at = from + to * piece; if (!sleeve) { var out_ = Vector3.Normalize(around(B.Round(c - B.SleeveChains))); for (int s = 0; s < 2; s++) { at = Over(at, Now[S.Thigh + s].Translation, Now[S.Shin + s].Translation, out_, thigh); at = Over(at, Now[S.Shin + s].Translation, Now[S.Foot + s].Translation, out_, shin); } }
                 _at[i] = at;
             }
         }
@@ -80,8 +85,8 @@ internal sealed class SaruMotion() : SatoriMotion(B.Body)
         {
             var turn = Quaternion.Identity; for (int k = 0; k < B.Pieces; k++)
             {
-                var (bone, from, to) = Built(c, k); int i = B.Sleeve + c * B.Pieces + k; var bind = B.Body.Bind[bone].Turn; if (k == 0) turn = Now[bone].Rotation * Quaternion.Conjugate(bind); var now = Vector3.Transform(Vector3.Normalize(to - from), turn); var want = _at[c * Points + k + 1] - _at[c * Points + k]; want = want.LengthSquared() < 1e-10f ? now : Vector3.Normalize(want);
-                float dot = Vector3.Dot(now, want); if (dot > -.9999f) turn = Quaternion.Normalize(new Quaternion(Vector3.Cross(now, want), 1 + dot) * turn); Set(i, (_at[c * Points + k], Quaternion.Normalize(turn * B.Body.Bind[i].Turn)));
+                var (bone, from, to) = Built(c, k); int i = B.Sleeve + c * B.Pieces + k; var bind = _body.Bind[bone].Turn; if (k == 0) turn = Now[bone].Rotation * Quaternion.Conjugate(bind); var now = Vector3.Transform(Vector3.Normalize(to - from), turn); var want = _at[c * Points + k + 1] - _at[c * Points + k]; want = want.LengthSquared() < 1e-10f ? now : Vector3.Normalize(want);
+                float dot = Vector3.Dot(now, want); if (dot > -.9999f) turn = Quaternion.Normalize(new Quaternion(Vector3.Cross(now, want), 1 + dot) * turn); Set(i, (_at[c * Points + k], Quaternion.Normalize(turn * _body.Bind[i].Turn)));
             }
         }
     }

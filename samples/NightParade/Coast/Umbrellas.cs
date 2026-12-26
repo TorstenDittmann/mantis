@@ -130,16 +130,18 @@ internal sealed class Umbrellas
 
     // ---------------------------------------------------------------- the man
 
-    private Vector3 _feet, _feetWas, _ahead = new(0, 0, 1); private bool _sits; private bool _stood; private int _station; private static string Who => People.Has("kasaji") ? "kasaji" : "tokuji";
+    private Vector3 _feet, _feetWas, _ahead = new(0, 0, 1); private bool _sits; private bool _stood; private int _station; /// <summary>He dips and throws once in Throw ticks, and begins only at the start of a turn. While he walks he just carries the bucket.</summary>
+    private const int Throw = 198; private bool _carries, _throws; private static bool Own => People.Has("kasaji"); private static string Who => People.Has("kasaji") ? "kasaji" : "tokuji";
     private void Goes(ProjectGame w)
     {
-        bool dry = !_wet && w.Hour is > 5.5f and < 20 && !Free(w), looks = !_wet && Free(w); _feetWas = _feet; if (w.Tick % 700 == 0) _station = (_station + 1) % 4;
+        bool dry = !_wet && w.Hour is > 5.5f and < 20 && !Free(w), looks = !_wet && Free(w); _feetWas = _feet; if (w.Tick % (4 * Throw) == 0) _station = (_station + 1) % 4;
         // He never waters hers. When he passes it he touches the handle.
         Vector3 goal, toward; bool sits = false; if (dry) { float x = _station switch { 0 => -3.4f, 1 => -1.2f, 2 => 2.0f, _ => 4.0f }; goal = Workshop.Feet(x, -3.15f); toward = _station == 2 ? Workshop.On(2.18f, 1.5f, Workshop.Front) : Workshop.On(x, 2, -3.7f); } else if (looks || _drain >= 0) { goal = Workshop.Feet(-1.4f, -.2f); toward = Workshop.On(3, 2, 12); } else { goal = Workshop.On(Workshop.Kneels.X, Workshop.Kneels.Y, Workshop.Kneels.Z); toward = Workshop.On(Workshop.Work.X, 0, Workshop.Work.Z); sits = true; }
         bool inside = _feet.Z < Workshop.On(0, 0, Workshop.Front).Z; bool within = goal.Z < Workshop.On(0, 0, Workshop.Front).Z; if (!_stood) { _stood = true; _feet = _feetWas = goal; _sits = sits; _ahead = Unit(Flat(toward - goal)); return; }
         if (_sits && !sits) _sits = false; var step = inside != within ? Workshop.On(-1.4f, 0, inside ? Workshop.Front + .6f : Workshop.Front - .25f) : goal; if (inside == within && within && Far(_feet, goal) > .9f) step = goal; if (inside != within && !inside && MathF.Abs(_feet.X - Workshop.On(-1.4f, 0, 0).X) > .2f) step = Workshop.On(-1.4f, 0, Workshop.Front + .75f);
         var way = Flat(step - _feet); float left = Length(way); if (left > .05f) { var p = _feet + Scale(Unit(way), MathF.Min(left, .95f / 60)); var d = p - Workshop.On(0, 0, 0); _feet = Workshop.Feet(d.X, d.Z); _ahead = Turned(_ahead, Unit(way)); } else { _ahead = Turned(_ahead, Unit(Flat(toward - _feet))); if (inside == within) { _sits = sits; if (sits) _feet = goal; } }
-        if (dry && left <= .05f && _station != 2 && w.Tick % 170 == 60 && w.Fact("umbrellas") != "free") { w.Cue("splash", _feet + new Vector3(0, 1.8f, 0), .16f); _drops.Add((_feet + Scale(_ahead, .8f) + new Vector3(0, 1.7f, 0), 0)); }
+        _carries = Own && dry && !_sits; _throws = _carries && left <= .05f && _station != 2 && (_throws || w.Tick % Throw == 0); if (_throws && w.Tick % Throw == (int)(.54f * Throw)) w.Cue("splash", _feet + new Vector3(0, 1.8f, 0), .16f);
+        if (!Own && dry && left <= .05f && _station != 2 && w.Tick % 170 == 60 && w.Fact("umbrellas") != "free") { w.Cue("splash", _feet + new Vector3(0, 1.8f, 0), .16f); _drops.Add((_feet + Scale(_ahead, .8f) + new Vector3(0, 1.7f, 0), 0)); }
     }
     private static Vector3 Turned(Vector3 from, Vector3 to) { double a = Math.Atan2(from.X, from.Z), d = Math.IEEERemainder(Math.Atan2(to.X, to.Z) - a, 2 * Math.PI); var (s, c) = SinCos(a + Math.Clamp(d, -.08, .08)); return new((float)s, 0, (float)c); }
 
@@ -166,7 +168,7 @@ internal sealed class Umbrellas
 
     // ---------------------------------------------------------------- the picture
 
-    private static bool _made; private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, false), (Who, Likeness.Kind.Out, true))) piece(); }); }
+    private static bool _made; private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Backstage.Run(() => { foreach (var piece in People.Ahead((Who, Likeness.Kind.Out, false), (Who, Likeness.Kind.Out, true))) piece(); }); }
     /// <summary>How an umbrella lies that stands on its rim and the end of its handle.</summary>
     private static readonly float Leans = MathF.Atan2(Workshop.Long - .214f, Workshop.Wide);
     public void Draw(Canvas canvas, ProjectGame w)
@@ -190,7 +192,7 @@ internal sealed class Umbrellas
         Lights(canvas, w, away);
         foreach (var (at, since) in _drops) { float s = (since + canvas.Blend) / 60; Instance[] all = [.. Enumerable.Range(0, 14).Select(k => { var by = new Vector3(Dice(k, 16) - .5f, .5f + .6f * Dice(k, 17), Dice(k, 18) - .5f) * 2.2f; return new Instance(Matrix4x4.CreateScale(.010f + .010f * Dice(k, 19)) * Matrix4x4.CreateTranslation(at + by * s - new Vector3(0, 4.9f * s * s, 0)), Vector4.One); })]; canvas.Scene.Batches.Add(new(Drop, all) { Passes = RenderPass.Color, Id = "umbrella-drops" }); }
         if (!_here) return; var feet = canvas.Between(_feetWas, _feet); if (!canvas.Sees(feet, 2, 130)) return; float speed = Far(_feet, _feetWas) * 60; bool still = speed < .05f; Vector3? look = _drain >= 0 ? Workshop.On(4, 1, 13) : !_wet && !_sits && still && Free(w) ? Workshop.On(3, 30, 30) : !_sits && (t % 11) < 3 ? Workshop.On(0, 22, 26) : Vector3.Distance(feet, canvas.Eye) < 5 && t % 9 < 3.5f ? canvas.Eye : null;
-        People.Draw(canvas, new(Who, feet, _ahead, look, _sits, Speed: speed, Does: _sits ? Work.Sews : Work.None, Beat: _sits ? t * .28f : null));
+        People.Draw(canvas, new(Who, feet, _ahead, look, _sits, Speed: speed, Does: _sits ? Own ? Work.Pastes : Work.Sews : _carries ? Work.Wets : Work.None, Beat: _sits ? t * .28f : _throws ? (w.Tick % Throw + canvas.Blend) / Throw : _carries ? 0 : null));
     }
     private static readonly Mesh Drop = Solid.Sphere(1, 7, 4).With(new PbrMaterial(new(.55f, .62f, .66f, 1), 0, .08f));
     private static readonly Vector3[] Lanterns = [new(-3.4f, 1.62f, -2.15f), new(1.1f, 1.62f, -2.15f), Workshop.Mast + new Vector3(.42f, 2.55f, .1f)];

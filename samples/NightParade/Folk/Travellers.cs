@@ -27,6 +27,12 @@ internal static partial class Travellers
         public float Late { get; init; } = 1.2f;
         /// <summary>Where the way ends if not in the middle of the place, as before a gate.</summary>
         public Vector3? End { get; init; }
+        /// <summary>From this hour on somebody walks faster, because it is getting dark. Zero for never.</summary>
+        public float Hurries { get; init; }
+        public float PaceAt(float hour) => Hurries > 0 && hour >= Hurries ? Pace * Haste : Pace;
+        private const float Haste = 1.4f;
+        /// <summary>Whoever carries the most sits down once in every hour, for as long as it takes to breathe again.</summary>
+        public bool Breathes(float hour) => Id == "tazu" && hour - MathF.Floor(hour) is > .58f and < .69f && hour > Leaves + .2f && hour < Arrives - .2f;
         /// <summary>Who walks behind somebody else, how far, and on which side.</summary>
         public string? Behind { get; init; }
         private (Vector3[] Points, float[] Along)? _laid;
@@ -48,8 +54,13 @@ internal static partial class Travellers
             get
             {
                 if (_day != null) return _day; var all = new List<(float, float)>(); float hour = Leaves, s = 0, quick = Pace * HourTicks / 60; all.Add((hour, s));
-                foreach (var (at, hours) in Rests.Select(r => (Near(Isle.Of(r.Place).At), r.Hours)).OrderBy(r => r.Item1)) { hour += (at - s) / quick; s = at; all.Add((hour, s)); hour += hours; all.Add((hour, s)); }
-                hour += (Length - s) / quick; all.Add((hour, Length)); if (Round) { hour += .4f; all.Add((hour, Length)); foreach (var (h, at) in all.Take(all.Count - 1).Reverse().Skip(1).ToArray()) { hour += (s = Math.Abs(all[^1].Item2 - at)) / quick; all.Add((hour, at)); } }
+                void Walk(float to)
+                {
+                    float left = Math.Abs(to - s); if (Hurries > 0 && hour + left / quick > Hurries) { if (hour < Hurries) { float slow = (Hurries - hour) * quick; s += Math.Sign(to - s) * slow; hour = Hurries; all.Add((hour, s)); left -= slow; } left /= Haste; }
+                    hour += left / quick; s = to; all.Add((hour, s));
+                }
+                foreach (var (at, hours) in Rests.Select(r => (Near(Isle.Of(r.Place).At), r.Hours)).OrderBy(r => r.Item1)) { Walk(at); hour += hours; all.Add((hour, s)); }
+                Walk(Length); if (Round) { hour += .4f; all.Add((hour, Length)); foreach (var (h, at) in all.Take(all.Count - 1).Reverse().Skip(1).ToArray()) Walk(at); }
                 return _day = [.. all];
             }
         }
@@ -75,7 +86,7 @@ internal static partial class Travellers
     }
 
     /// <summary>Before the gate of the monastery, two steps from the threshold.</summary>
-    private static readonly Vector3 Gate = new(-489.3f, 0, -144.7f);
+    private static readonly Vector3 Gate = new(-490.8f, 0, -146.2f);
 
     // The roads of the island, see Isle: 1 den to Momiji, 2 to the monastery, 3 to the mill, 4 Momiji to Amagaura, 5 to the pass, 6 to the drowned temple, 7 Amagaura to Tokowa, 8 to the roots, 9 to Yunomori, 10 to the castle, 11 up the dark mountain.
     internal static readonly Goer[] All =
@@ -87,8 +98,8 @@ internal static partial class Travellers
         new("ine", "Ine", [-4, 2], "amagaura", "monastery", 6, 1.0f, [("fireflies", .3f), ("momiji", .5f)], true) { Behind = "doan", End = Gate },
         // The hunter walks at 3.3 metres in a second and runs at 5.9, so whoever runs for a living must be faster than a walk.
         new("matahachi", "Matahachi", [4, 7], "momiji", "tokowa", 9, 4.4f, []) { Round = true, Late = .3f },
-        new("sakubei", "Sakubei", [-11, 7], "firstgate", "terraces", 12.5f, .82f, []) { Late = .6f },
-        new("oyuki", "Oyuki", [-1], "momiji", "den", 8, .95f, [("lanterns", .2f)]) { Round = true, Late = 0 },
+        new("sakubei", "Sakubei", [-11, 7], "firstgate", "terraces", 14.4f, .82f, []) { Late = .6f },
+        new("oyuki", "Oyuki", [-1], "momiji", "den", 13, .95f, [("lanterns", .2f)]) { Round = true, Late = 0, Hurries = 14.4f },
     ];
     internal static Goer Of(string id) => Array.Find(All, g => g.Id == id)!;
 
@@ -99,7 +110,7 @@ internal static partial class Travellers
         public float S, Pace, Aside; public Vector3 Feet, Was, Ahead; public bool Back, There;
         /// <summary>For how long they stand still, and whether they look at the hunter then.</summary>
         public int Stops; public bool Looks, Sits, Shy;
-        public string Text = ""; public int Since; public int Beside; public bool Said; public Walker? With; public float Goal = -1;
+        public string Text = ""; /* Whether somebody has just gone by. */ public bool Passed; public int Since; public int Beside; public bool Said; public Walker? With; public float Goal = -1;
         public Vector3 Mouth => Feet + new Vector3(0, 1.42f, 0);
     }
     private sealed class Now { public readonly Walker[] Walkers = [.. All.Select(g => new Walker(g))]; public float Hour = -1; }
@@ -122,13 +133,21 @@ internal static partial class Travellers
     /// <summary>Where somebody is by the clock, or nothing if they are at home.</summary>
     public static Vector3? Where(ProjectGame w, string id) => Day(w) && Goes(w, id) && Of(id) is var g && g.At(w.Hour, Odd(w)) is { } at ? g.On(at.S) : null;
 
+    /// <summary>Whom somebody has met last on the road today, by the clock alone, or nobody. The two of a pair count as the first of them.</summary>
+    public static string? Met(ProjectGame w, string id)
+    {
+        var own = Of(id); bool odd = Odd(w); string? last = null; float when = 0; foreach (var g in All) if (g.Id != id && g.Behind == null && Goes(w, g.Id))
+                for (float h = MathF.Max(own.Leaves, g.Leaves) + .05f; h < w.Hour - .05f; h += .04f) if (h > when && h < own.Arrives && h < g.Arrives && own.At(h, odd) is { } a && g.At(h, odd) is { } b && Far(own.On(a.S), g.On(b.S)) < 14) (last, when) = (g.Id, h);
+        return last;
+    }
+
     // ---------------------------------------------------------------- the day
 
     public static void Tick(ProjectGame w)
     {
         var n = Of(w); float before = n.Hour; n.Hour = w.Hour;
         // After every night those who went one way go the other. And whoever has slept beside the boy's fire finds that he has left.
-        if (before >= 0 && w.Hour < before - 1) { w.Facts["roads.day"] = Odd(w) ? "even" : "odd"; w.Facts["count.day"] = ""; if (w.Fact("tazu.knife") != "") w.Facts["tazu.sack"] = "1"; if (w.Fact("castle.end") == "thaw" && w.Fact("castle.spear") != "" && w.Fact("castle.jiro") == "") w.Facts["castle.jiro"] = Exact.Far(w.Hunter.Feet, Isle.Of("castle").At) > 90 ? "home" : ""; }
+        if (before >= 0 && w.Hour < before - 1) { w.Facts["roads.day"] = Odd(w) ? "even" : "odd"; w.Facts["count.day"] = ""; foreach (string key in w.Facts.Keys.Where(k => k.StartsWith("today.")).ToArray()) w.Facts[key] = ""; if (w.Fact("tazu.knife") != "") w.Facts["tazu.sack"] = "1"; if (w.Fact("castle.end") == "thaw" && w.Fact("castle.spear") != "" && w.Fact("castle.jiro") == "") w.Facts["castle.jiro"] = Exact.Far(w.Hunter.Feet, Isle.Of("castle").At) > 90 ? "home" : ""; }
         bool day = Day(w), jumped = before >= 0 && MathF.Abs(w.Hour - before) > .02f; var h = w.Hunter;
         foreach (var a in n.Walkers)
         {
@@ -149,15 +168,15 @@ internal static partial class Travellers
 
     private static void Live(ProjectGame w, Now n, Walker a, (float S, bool Back) goal)
     {
-        var g = a.Way; var h = w.Hunter; a.Was = a.Feet; bool backwards = g.Id == "sakubei"; float usual = g.Pace, sign = a.Back ? -1 : 1, near = Far(a.Feet, h.Feet); var moved = Flat(h.Feet - h.FeetBefore);
+        var g = a.Way; var h = w.Hunter; a.Was = a.Feet; bool backwards = g.Id == "sakubei"; float usual = g.PaceAt(w.Hour), sign = a.Back ? -1 : 1, near = Far(a.Feet, h.Feet); var moved = Flat(h.Feet - h.FeetBefore);
         if (w.VoiceTicks <= 0 || w.Voice != a.Text) a.Text = "";
         if (goal.Back != a.Back && MathF.Abs(goal.S - a.S) < 6) { a.Back = goal.Back; sign = -sign; }
         // Whoever has to go back to a stone does that first. Then the day goes on, a little faster until the time is made up.
         float aim = a.Goal >= 0 ? a.Goal : goal.S, behind = (aim - a.S) * sign; if (a.Goal >= 0 && MathF.Abs(a.Goal - a.S) < .5f) { a.Goal = -1; a.Stops = 90; }
-        bool returns = a.Goal >= 0; float wants = a.Stops > 0 ? 0 : returns ? usual : behind > 3 ? usual * 1.18f : behind > .4f ? usual : behind > -.6f ? Math.Clamp(behind + .6f, 0, 1) * usual : 0;
+        bool returns = a.Goal >= 0; bool breathes = g.Breathes(w.Hour) || g.Behind != null && Of(g.Behind).Breathes(w.Hour); float wants = a.Stops > 0 || breathes ? 0 : returns ? usual : behind > 3 ? usual * 1.18f : behind > .4f ? usual : behind > -.6f ? Math.Clamp(behind + .6f, 0, 1) * usual : 0;
         var way = Scale(g.Way(a.S), sign * (returns ? -1 : 1)); var right = Right(way);
         // Out of the way, to the side on which the hunter is not. Somebody who stands exactly before them is waited for, for a moment.
-        var to = Flat(h.Feet - a.Feet); float before = Dot(to, way), beside = Dot(to, right); bool meets = before is > -.6f and < 7 && MathF.Abs(beside) < 1.7f; float side = Usual(g); if (meets) side = a.Aside + (beside > 0 ? -1.5f : 1.5f); side = Math.Clamp(side, -1.9f, 1.9f);
+        var to = Flat(h.Feet - a.Feet); float before = Dot(to, way), beside = Dot(to, right); bool meets = before is > -.6f and < 7 && MathF.Abs(beside) < 1.7f; float side = breathes ? 1.7f : Usual(g); if (meets) side = a.Aside + (beside > 0 ? -1.5f : 1.5f); side = Math.Clamp(side, -1.9f, 1.9f);
         a.Aside += Math.Clamp(side - a.Aside, -.016f, .016f); if (meets && before is > 0 and < 1.3f && MathF.Abs(beside) < .7f && g.Id != "matahachi") wants = MathF.Min(wants, .25f);
         a.Pace += Math.Clamp(wants - a.Pace, -.045f, .03f); a.S = Math.Clamp(a.S + a.Pace / 60 * sign * (returns ? -1 : 1), 0, g.Length); if (a.Stops > 0) a.Stops--;
         if (a.Pace > .02f)
@@ -165,10 +184,10 @@ internal static partial class Travellers
             var goes = Flat(g.On(a.S) + Scale(right, a.Aside) - a.Feet); float off = Length(goes); if (off > 5) a.Feet = Ground.On(g.On(a.S) + Scale(right, a.Aside)); else a.Feet = Ground.Walk(a.Feet, off < 1e-3f ? default : Scale(goes, MathF.Min(1, a.Pace * 1.35f / 60 / off)), .28f);
             a.Ahead = Turn(a.Ahead, backwards && !a.Shy ? Scale(way, -1) : way, .07f);
         }
-        else { a.Feet = Ground.Walk(a.Feet, default, .28f); if (a.Looks && near < 5 && !(backwards && !a.Shy)) a.Ahead = Turn(a.Ahead, Unit(to), .05f); }
+        else { a.Feet = Ground.Walk(a.Feet, default, .28f); if (a.Looks && near < (g.Id == "kinu" ? 16 : 5) && !(backwards && !a.Shy)) a.Ahead = Turn(a.Ahead, Unit(to), .05f); }
         if (a.Stops == 0) a.Looks = a.Shy = false;
         // Where they rest they sit down, and at both ends of the way.
-        a.Sits = a.Pace < .02f && a.Stops == 0 && Rests(w, a, goal) && g.Id is not ("matahachi" or "oyuki");
+        a.Sits = a.Pace < .02f && (breathes || a.Stops == 0 && Rests(w, a, goal)) && g.Id is not ("matahachi" or "oyuki");
         Own(w, n, a, near, moved);
     }
     private static void Says(ProjectGame w, Walker a, string text, int stands = -1)
@@ -200,6 +219,8 @@ internal static partial class Travellers
                 break;
             case "kinu":
                 // Whoever stands still beside her for a few breaths has a mended sleeve. Whoever walks off has a needle in it.
+                // She has seen the sleeve, and once one is past she turns round to see the other one.
+                if (near < 3.6f) a.Passed = true; else if (a.Passed && near > 6 && a.Beside == 0) { a.Passed = false; if (near < 16 && a.Stops == 0 && Dot(Flat(h.Feet - a.Feet), a.Ahead) < 0) (a.Stops, a.Looks) = (130, true); }
                 if (a.Beside == 0) break; a.Stops = Math.Max(a.Stops, 40); a.Looks = true; bool left = near > 2.4f || step > 1; if (left && a.Beside > 30) { a.Beside = 0; w.Facts["sleeve"] = "needle"; Says(w, a, Words.Of("kinu.leaves"), 200); }
                 else if (++a.Beside == 400) { a.Beside = 0; w.Facts["sleeve"] = "red"; w.Cue("cloth", a.Mouth, .4f); Says(w, a, Words.Of("kinu.mended")); } else if (a.Beside % 110 == 60) w.Cue("cloth", a.Mouth, .2f);
                 break;

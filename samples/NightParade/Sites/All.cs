@@ -32,6 +32,7 @@ internal static partial class All
         Travellers,
         Umbrellas,
         Watch,
+        Wayside,
         WetWoman,
         Whale,
         Wreck,
@@ -54,6 +55,7 @@ internal static partial class All
     public static bool Hands(ProjectGame w, Mantis.Game.PlayerCommand input) { foreach (var s in Each) if (s.Hands?.Invoke(w, input) == true) return true; return false; }
     public static bool Warm(ProjectGame w, Vector3 at) { foreach (var s in Each) if (s.Warm?.Invoke(w, at) == true) return true; return false; }
     public static Vector3? Mouth(ProjectGame w, string text) { foreach (var s in Each) if (s.Mouth?.Invoke(w, text) is { } at) return at; return null; }
+    public static OwnSky? Sky(ProjectGame w) { foreach (var s in Each) if (s.Sky != null && s.Near(w.Hunter.Feet) && s.Sky(w) is { } sky) return sky; return null; }
     public static float Lid(ProjectGame w, float blend) { float lid = 0; foreach (var s in Each) if (s.Lid != null) lid = MathF.Max(lid, s.Lid(w, blend)); return lid; }
 
     // Which of them have been asked to come, and in a browser what is still to be made.
@@ -69,7 +71,7 @@ internal static partial class All
                 if (comes == null && far < s.Ahead) _asked[s.Id] = comes = Comes(s.Parts());
                 if (comes?.IsFaulted == true) comes.GetAwaiter().GetResult();
                 // Nobody waits for a place that is still far away: it comes into the picture when all of it has been made.
-                late = comes?.IsCompleted != true && far > 70 && !Show.Still;
+                late = comes?.IsCompleted != true && (far > 70 || !Backstage.Sudden) && !Show.Still;
             }
             if (!late && s.Draw != null && s.Near(canvas.Eye)) { s.Draw(canvas, w); Weight.Part("site " + s.Id, canvas.Scene); }
         }
@@ -78,7 +80,7 @@ internal static partial class All
 
     private static Task Comes(IEnumerable<Action> parts)
     {
-        if (!OperatingSystem.IsBrowser()) return Task.Run(() => { foreach (var part in parts) part(); });
+        if (!OperatingSystem.IsBrowser()) return Backstage.Parts(parts);
         var done = new TaskCompletionSource(); foreach (var part in parts) _parts.Enqueue(part); _parts.Enqueue(done.SetResult); return done.Task;
     }
 }

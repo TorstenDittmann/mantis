@@ -9,7 +9,9 @@ public sealed partial class ProjectGame
 {
     private View? _view;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), (float)(TickAt(blend) / 60)), aspect);
+    /// <summary>The host wants this picture complete, because it depends on the tick alone. Canvas.Blend does not say so: it is 1 while a hit holds the world too.</summary>
+    internal bool Whole { get; private set; }
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) { Whole = blend == 1 || Show.Still; return DrawMenu((_view ??= new(this)).Draw(aspect, PlayBlend(blend), (float)(TickAt(blend) / 60)), aspect); }
 
     /// <summary>Puts the picture together: where the eyes are, and then every piece draws its own part.</summary>
     private sealed class View(ProjectGame game)
@@ -55,7 +57,7 @@ public sealed partial class ProjectGame
             else if (Show.Thing != null) { float turn = time * .6f; pose = new(new(4 * MathF.Sin(turn), 1.6f, 4 * MathF.Cos(turn)), new(0, 1, 0), .8f); }
 
             // A jump of the eyes is a cut, and what was drawn before it says nothing about what comes now.
-            if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; _was = pose.Eye;
+            if (Vector3.Distance(_was, pose.Eye) > 12) _cuts++; Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();

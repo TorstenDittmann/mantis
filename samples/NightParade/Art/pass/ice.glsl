@@ -20,5 +20,5 @@ void surface(inout Surface s, SurfaceInput i) {
     float milk = clamp(white * (.10 + .62 * plume + .50 * deep) + .85 * thin + .55 * air + .50 * crack, 0., 1.);
     s.baseColor = mix(vec3(.030, .090, .120), vec3(.70, .79, .85), milk); s.normal = normalize(n + vec3(0., (ring - .5) * .40 * (1. - runs), 0.) + side * (grown - .5) * (.35 + .5 * runs) * close); s.roughness = mix(.05, .30, plume * white); s.metallic = 0.; s.alpha = 1.;
     s.translucency = vec3(.30, .52, .62) * (.35 + .65 * milk); s.specular = 1.; if (runs > 0.) s.snow = 0.;
-    if (runs > 0. && runs < .01 && glows > 0.) s.emissive = vec3(.16, .42, .72) * i.instance.r * i.color.a * (.25 + .9 * milk);
+    if (runs > 0. && runs < .01 && glows > 0.) { float clear = 1. - smoothstep(.12, .62, milk); s.emissive = mix(vec3(.40, .47, .52), vec3(.10, .30, .46), clear) * i.instance.r * i.color.a * (.22 + .75 * milk) * mix(.6, 1.15, cloud(vec2(a * 2.3, q.y * .6 + 51.))); } // Grey and white by day, and blue only where one looks deep into it.
 }

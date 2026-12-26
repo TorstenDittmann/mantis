@@ -341,6 +341,34 @@
   "sakubei": {
    "how": "A farmer of fifty who walks backwards, thin cunning nervous male voice, friendly, a little mad, keeps his voice down, a slight Japanese accent, like an actor in a serious film",
    "says": "You have to watch the road behind you. The one in front of you does not go anywhere. It has always been like that."
+  },
+  "monk-broom": {
+   "how": "A monk of forty, dry male whisper, amused, careful, looks over his shoulder, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "Sweep slowly. If you sweep loudly, he hears it, and then he wants to know what you meant by it."
+  },
+  "monk-cook": {
+   "how": "A fat monastery cook of fifty-five, broad low male whisper, sulky, short of breath, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "Radish on every day that has a name. On the others there is also radish, but smaller."
+  },
+  "monk-old": {
+   "how": "A very old monk of eighty, thin cracked male whisper, slow, full of regret, gentle, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "I have been here longer than the bell. I was the first who agreed with him, and I have had time to think about it."
+  },
+  "monk-young": {
+   "how": "A novice of fifteen, quick shy boy's whisper, honest, ashamed, whispering the whole time, never with any voice, a slight Japanese accent, like an actor in a serious film",
+   "says": "I came in the spring. They told me not to answer. Nobody told me what to do instead, so I count."
+  },
+  "roof": {
+   "how": "An old mountain spirit with wings that sits on a roof and loves questions, dark dry sharp male voice, curious, playful and dangerous, slow, every word tasted, like an actor in a serious film",
+   "says": "Somebody down there is thinking. I hear it from up here. Think a little louder, I have the whole night."
+  },
+  "wheel": {
+   "how": "A burning wheel with a face in its hub, huge hoarse hollow male voice out of a fire, slow, grim humour, breathless, like an actor in a serious film",
+   "says": "The road goes up and the road goes down. I have never seen anything else. Stand aside, somebody waits for me."
+  },
+  "wet-woman": {
+   "how": "A woman of thirty with wet hair at a pool in the rain, quiet friendly low voice, a little hoarse, tired, never threatening, a slight Japanese accent, like an actor in a serious film",
+   "says": "It is raining again. It always rains here. You could sit down for a moment, there is nobody who waits for you."
   }
  }
 }

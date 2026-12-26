@@ -246,6 +246,47 @@ public class TerrainFoliageTests
     }
 
     [Fact]
+    public void FinishedTilesOfALayerComeTogether()
+    {
+        var terrain = Load(150);
+        FoliageLayer Layer(ulong seed) => new(new TerrainScatter(seed, 4), Levels) { Reach = 60 };
+        using var foliage = new TerrainFoliage(terrain, Layer(3), Layer(4)) { Background = true };
+        var details = new DetailStream { Loads = 16, Ahead = 0 };
+        foliage.Append(View(0, details), 0);
+        int all = foliage.Waiting, left = all, most = 0;
+        // Let the workers get ahead of the calls that take over their tiles. A busy machine may need more than one try.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (left > 0 && clock.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                foliage.Append(View(0, details), 0);
+                Assert.Equal(left, foliage.Waiting);
+                Thread.Sleep(2);
+            }
+            foliage.Append(View(0, details), 1);
+            most = Math.Max(most, left - foliage.Waiting);
+            left = foliage.Waiting;
+        }
+        Assert.Equal(0, left);
+        Assert.InRange(most, 2, 8);
+        // Those that leave go together too: not at the first step out of their reach, but soon.
+        details.Wait = true;
+        foliage.Append(View(0, details));
+        int steps = 0, changes = 0, plants = foliage.Plants;
+        for (float x = 0; x <= 64; x += .5f, steps++)
+        {
+            foliage.Append(View(x, details));
+            if (foliage.Plants != plants) changes++;
+            plants = foliage.Plants;
+        }
+        Assert.InRange(changes, 1, steps / 3);
+        using var direct = new TerrainFoliage(terrain, Layer(3), Layer(4));
+        direct.Append(View(64));
+        Assert.InRange(foliage.Plants, direct.Plants, direct.Plants * 3);
+    }
+
+    [Fact]
     public void AFrameThatWaitsHasAllItsPlants()
     {
         var terrain = Load(150);

@@ -16,7 +16,7 @@ using Limbs = MantisProject.Blade.Limbs;
 internal sealed class ParadePicture
 {
     private static readonly ConditionalWeakTable<ProjectGame, ParadePicture> All = [];
-    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0 || n.Row == 4) All.GetValue(w, _ => new()).Show(w, n, canvas); if (n.Row == 4) Reading.Draw(w, n, canvas); }
+    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0 || n.Row > 3) All.GetValue(w, _ => new()).Show(w, n, canvas); if (n.Row == 4) Reading.Draw(w, n, canvas); if (n.Row == 5) Front.Draw(w, n, canvas); }
 
     private readonly RankShape _ranks = new(); private readonly LongNeckPicture _neck = new(); private readonly Dictionary<int, (LanternMotion Motion, LanternShape Shape)> _lamps = []; private readonly KappaMotion _pond = new(); private readonly KappaShape _wet = new(); private long _tick = -1; private int _woke; private Parade.Now? _of;
 
@@ -28,7 +28,7 @@ internal sealed class ParadePicture
             _woke = n.Doubt > .26f || n.Asks ? _woke + 1 : 0;
             foreach (var a in n.All)
             {
-                if (a.Kind == Parade.Kind.Lamp)
+                if (a.Lifts < -5) continue; if (a.Kind == Parade.Kind.Lamp)
                 {
                     if (!_lamps.TryGetValue(a.Seed, out var lamp)) _lamps[a.Seed] = lamp = (new(), new()); float sways = .05f * Sin(a.Went / Parade.Pace * 60 / Parade.Beat * Tau * .5f + a.Seed);
                     var hook = a.Feet + new Vector3(0, 1.42f + .34f * a.Lifts - .55f * a.Bows + .06f * (a.Seed % 3) - (n.Row == 3 ? .74f : 0) + Abs(sways) * .5f, 0) + a.Ahead * sways * 1.6f; lamp.Motion.Tick(hook, a.Ahead, a.Stares ? "still" : "carried", a.Stares ? _woke : 0, a.Stares ? eyes : hook + a.Ahead * 4, -99);
@@ -43,7 +43,7 @@ internal sealed class ParadePicture
         Moves(w, n); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
         foreach (var a in n.All)
         {
-            var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
+            if (a.Lifts < -5) continue; var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
             switch (a.Kind)
             {
                 case Parade.Kind.Lamp: if (_lamps.TryGetValue(a.Seed, out var lamp)) {
@@ -72,10 +72,12 @@ internal sealed class ParadePicture
     // ---------------------------------------------------------------- those with the arms
 
     /// <summary>A wet sleeve along +Z, one long: closed over the shoulder, wide at its hem, and its lower edge hangs.</summary>
-    private static readonly Homes.House Sleeve = new("parade-sleeve", (m, _, _) => m.Sheet(Homes.Looks.Indigo, (u, v) =>
+    private static readonly Homes.House Sleeve = new("parade-sleeve", (m, _, _) => { foreach (int face in (int[])[1, -1]) m.Sheet(Homes.Looks.Indigo, (w, v) =>
     {
-        float a = u * Tau, z = -.17f + 1.09f * v, r = (.088f + .036f * v * v) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
-    }, 30, 14, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)), .4f);
+        // Its hem has been wet for a long time: it hangs in tongues of different length, and frays between them.
+        float u = face > 0 ? w : 1 - w, frays = MathF.Pow(v, 6) * (.10f * (Maker.Dice((int)(u * 60) % 60, 4405) - .6f) + .055f * Sin(u * Tau * 5 + 1) - .03f);
+        float a = u * Tau, z = -.17f + 1.09f * v + frays, r = (.088f + .036f * v * v - (face < 0 ? .0035f : 0) + .010f * v * v * v * Sin(u * Tau * 11)) * Sqrt(Min(1, v * 9 + .001f)) * (1 + .07f * Sin(a * 5 + v * 4) * v + .04f * Sin(a * 9 - v * 9)); return new(Cos(a) * r, Sin(a) * r - .05f * v * v * Max(0, -Sin(a)), z);
+    }, 60, 16, Vector3.UnitY, (u, v) => new(u * .7f, v * .45f)); }, .4f);
     private readonly Dictionary<int, (Bone[] Bones, SkinPose Pose)> _arms = []; private static readonly float[] Slack = Blade.Curls.Of("loose"), Spread = Blade.Curls.Of("flat"), Fist = Blade.Curls.Of("wring");
     /// <summary>Their arms are so long that the fingers drag along the road. One of them lies across the way: the palm is up, and it opens and closes.</summary>
     private void Arms(Parade.Now n, Parade.Walker a, Vector3 feet, float went, Canvas canvas)

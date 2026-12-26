@@ -82,7 +82,7 @@ internal static class MillHousePicture
         {
             var at = canvas.Between(miller.Before, miller.Feet); if (!n.Climbs) WakePicture.Body(canvas, miller, w);
             // He goes up a wheel that comes down to him. His hands are on nothing.
-            else if (canvas.Sees(at, 2, 160)) Folk.People.Draw(canvas, new Folk.People.Moment("miller", at, miller.Ahead, miller.Look, Lean: .05f * Sin(canvas.Time * 2.1f), Bow: .16f, Barefoot: true, Treads: n.Treads > 0 ? n.Treads : .4f));
+            else if (canvas.Sees(at, 2, 160)) Folk.People.Draw(canvas, new Folk.People.Moment("miller", at, miller.Ahead, miller.Look, Lean: .05f * Sin(canvas.Time * 2.1f), Bow: .16f, Barefoot: true, Marches: n.Treads > 0 ? n.Treads : .4f));
         }
         if (n.Girl is { } girl) { WakePicture.Body(canvas, girl, w); if (n.Bites > 0 && girl.Holds) for (int i = 0; i < 3; i++) One.Draw(canvas, Matrix4x4.CreateRotationY(PI / 2 + .12f * (i - 1)) * Matrix4x4.CreateTranslation(0, .02f + .012f * (i % 2), .03f * (i - 1)) * Folk.People.Held("suzu"), RenderPass.Color, true); }
         if (n.It is { } it && canvas.Sees(it.Feet, 2, 140))
