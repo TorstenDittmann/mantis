@@ -39,7 +39,7 @@ internal static class Outskirts
         int k = 0; for (int i = 0; i + 1 < way.Length; i++)
         {
             float wide = Vector2.Distance(way[i], way[i + 1]); int n = (int)(wide / .168f); Vector3 At(float t, float up) { var p = Vector2.Lerp(way[i], way[i + 1], t); return L(at, p.X, p.Y, up); }
-            for (int j = 0; j < n; j++) { k++; float t = (j + .5f) / n, high = 2.25f + .20f * Dice(k), r = .070f + .014f * Dice(k + 300); var foot = At(t, -.15f); var top = At(t, high) + new Vector3(.05f * (Dice(k + 600) - .5f), 0, .05f * (Dice(k + 900) - .5f)); var tone = Vector3.Lerp(new(.52f, .47f, .42f), new(.92f, .84f, .74f), Dice(k + 1200)); m.Log(Looks.Cedar, foot, top, r, r * .92f, default, tone, .05f, 7); var way_ = Vector3.Normalize(top - foot); m.Tube(Looks.Rubbed, [top, top + way_ * .17f], q => r * .92f * (1 - .93f * q), new Vector3(1.0f, .82f, .62f) * (.6f + .5f * Dice(k + 1500)), 7); }
+            for (int j = 0; j < n; j++) { k++; float t = (j + .5f) / n, high = 2.25f + .20f * Dice(k), r = .070f + .014f * Dice(k + 300); var foot = At(t, -.15f); var top = At(t, high) + new Vector3(.05f * (Dice(k + 600) - .5f), 0, .05f * (Dice(k + 900) - .5f)); var tone = Vector3.Lerp(new(.52f, .47f, .42f), new(.92f, .84f, .74f), Dice(k + 1200)); m.Log(Looks.Cedar, foot, top, r, r * .92f, default, tone, .05f, 7); var way_ = Vector3.Normalize(top - foot); m.Tube(Looks.Rubbed, [top, top + way_ * .17f], q => r * .92f * (1 - .93f * q), new Vector3(.62f, .52f, .41f) * (.7f + .5f * Dice(k + 1500)), 7); }
             foreach (float y in (float[])[.62f, 1.72f]) { m.Log(Looks.Cedar, At(0, y) + Side(way, i) * .11f, At(1, y) + Side(way, i) * .11f, .050f, .046f, default, new(.60f, .54f, .47f), .05f, 7); for (int j = 1; j < n; j += 3) m.Lash(Looks.Rope, At((j + .5f) / n, y) + Side(way, i) * .04f, Vector3.UnitY, .115f, .009f, 2, false); }
         }
     }
@@ -163,7 +163,7 @@ internal static class Outskirts
         Put(fine, new(-1.5f, 0, .5f), .3f, q => { q.Stone(Looks.Field, new(0, .24f, 0), new(.36f, .62f, .30f), 0, .35f, new(.85f), 16); q.Stone(Looks.Field, new(0, .60f, .01f), new(.23f, .25f, .23f), 1, .2f, new(.95f), 14); q.Sheet(Looks.Dyed, (u, v) => { float a = (u - .5f) * 2.4f; return new(Sin(a) * (.15f + .05f * v), .49f - v * .20f, Cos(a) * (.13f + .06f * v)); }, 12, 4, Vector3.UnitZ, (u, v) => new(u * .3f, v * .2f)); Put(q, new(.05f, .02f, .30f), 0, w => Bowl(w, Looks.Clay, .045f, .035f)); });
     }
     /// <summary>A sandal as long as a man. The giant who wears it has never been seen, and that is what one tells at the gate.</summary>
-    private static void Giant(Maker m) { Put(m, new(0, 1.15f, 0), 0, q => { Put(q, default, 0, w => Sandal(w, .25f), 0, PI / 2, 7.4f); }); foreach (float y in (float[])[.55f, 1.85f]) m.Tube(Looks.Rope, [.. Enumerable.Range(0, 25).Select(i => new Vector3(Cos(i * Tau / 24) * .42f - .02f, y + .02f * Sin(i), Sin(i * Tau / 24) * .30f + .02f))], _ => .020f, null, 6); Put(m, new(-.16f, 1.05f, .02f), -PI / 2, q => Strip(q, .30f)); }
+    private static void Giant(Maker m) { Put(m, new(0, 1.15f, 0), PI / 2, q => { Put(q, default, 0, w => Sandal(w, .25f), 0, PI / 2, 7.4f); }); foreach (float y in (float[])[.55f, 1.85f]) m.Tube(Looks.Rope, [.. Enumerable.Range(0, 25).Select(i => new Vector3(Cos(i * Tau / 24) * .33f, y + .02f * Sin(i), Sin(i * Tau / 24) * .36f - .20f))], _ => .020f, null, 6); Put(m, new(.02f, 1.15f, .20f), 0, q => Strip(q, .30f)); }
 
     // ---------------------------------------------------------------- all of it, and where
 
