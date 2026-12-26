@@ -20,7 +20,11 @@ internal sealed class Nozuchi : Foe
     public static void Forget(ProjectGame w) => Games.Remove(w);
 
     /// <summary>How a stage begins.</summary>
-    public string Shown = "";
+    public string Shown = ""; private bool _calm;
+    /// <summary>Where it has rolled a moment ago, for the mud that flies: one for each tick, and nothing where it did not roll. Rules do not read it.</summary>
+    public readonly (Vector3 At, Vector3 Way, float Speed)[] Rolled = new (Vector3, Vector3, float)[Flies]; public const int Flies = 64;
+    private readonly List<(Vector3 At, long Tick)> _pressed = [];
+    public override (Mark Mark, float Weighs, float Stride)? Steps => Mood == Blind.Rolls ? (Mark.Scuff, 1, .5f) : null;
     private readonly ProjectGame _w; private long _tick = -1; private int _falls = -1;
     public Blind Mood { get; private set; } public int Ticks { get; private set; }
     /// <summary>Its backbone from the lips to the end, and where it was a tick ago.</summary>
@@ -43,7 +47,7 @@ internal sealed class Nozuchi : Foe
     /// <summary>From 0 in the lull to 1 while the rain roars. Each wave has a length of its own.</summary>
     public static float Roar(ProjectGame w)
     {
-        const int wave = 1440; long n = w.Tick / wave; float t = w.Tick % wave, loud = 760 + 170 * SeededNoise.At((int)n, 7711); return Smooth(0, 70, t) * (1 - Smooth(loud, loud + 80, t));
+        if (Games.TryGetValue(w, out var here) && here._calm) return 0; const int wave = 1440; long n = w.Tick / wave; float t = w.Tick % wave, loud = 760 + 170 * SeededNoise.At((int)n, 7711); return Smooth(0, 70, t) * (1 - Smooth(loud, loud + 80, t));
         static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     }
     /// <summary>How much of the weather belongs to it, at a point.</summary>
@@ -97,7 +101,7 @@ internal sealed class Nozuchi : Foe
     private static readonly Vector3 Flattens = Ground.On(new(-693.4f, 0, 582.2f));
     private void Begins(string how)
     {
-        _tick = _w.Tick; _falls = _w.Falls; var h = _w.Hunter.Feet; if (how == "near") { Lay(h + new Vector3(-1.5f, 0, -1.1f), new(.8f, 0, .6f)); _heard = h; Heard = _w.Tick; Rears = .7f; Gape = 1; Go(Blind.Near); } else if (how == "stunned") { Lay(Rock + new Vector3(-1.4f, 0, -1.4f), new(.75f, 0, .66f)); Go(Blind.Stunned); }
+        _tick = _w.Tick; _falls = _w.Falls; var h = _w.Hunter.Feet; _calm = how != "near"; if (how == "near") { Lay(h + new Vector3(-1.5f, 0, -1.1f), new(.8f, 0, .6f)); _heard = h; Heard = _w.Tick; Rears = .7f; Gape = 1; Go(Blind.Near); } else if (how == "stunned") { Lay(Rock + new Vector3(-1.4f, 0, -1.4f), new(.75f, 0, .66f)); Go(Blind.Stunned); }
         else { Lay(Spots[0], h - Spots[0]); Feet = Ground.On(Spine[6]); _heard = h; Heard = _w.Tick; Go(Blind.Curls); }
     }
     /// <summary>The bamboo fills, tips over, and falls back on its stone.</summary>
@@ -108,7 +112,7 @@ internal sealed class Nozuchi : Foe
 
     public override void Tick()
     {
-        Ticks++; if (_rest > 0) _rest--; Array.Copy(Spine, SpineBefore, Joints); Array.Copy(Body, Before, Body.Length); (GapeBefore, SideBefore, BellyBefore) = (Gape, Side, Belly);
+        Ticks++; if (_rest > 0) _rest--; Rolled[(int)(_w.Tick % Flies)] = Mood == Blind.Rolls ? (Feet, Ahead, _moves) : default; Presses(); Array.Copy(Spine, SpineBefore, Joints); Array.Copy(Body, Before, Body.Length); (GapeBefore, SideBefore, BellyBefore) = (Gape, Side, Belly);
         var h = _w.Hunter; float roar = Roar(_w), far = Far(h.Feet, Spine[0]); float gape = .12f, rears = 0, curl = 0, belly = 0; _speed = 0; _sure = MathF.Max(0, _sure - .0014f); bool fresh = _w.Tick - Heard < 3;
         if (Far(h.Feet, Middle) > 75 && Mood is not (Blind.Lies or Blind.Dead or Blind.Bound or Blind.Sleeps)) { _w.Foes.Remove(this); Reset(); return; }
         // Whoever walks into it has been found.
@@ -173,13 +177,19 @@ internal sealed class Nozuchi : Foe
         // Trees and the rock are in its way as in everybody's.
         Feet = Ground.On(Ground.Walk(Feet, by, Thick)); _crawl += Length(by) * 3.2f; if (Far(Feet, _trail[^1]) > .08f) { _trail.Add(Feet); if (_trail.Count > 120) _trail.RemoveAt(0); }
     }
+    /// <summary>Behind it the grass lies flat for a quarter of a minute.</summary>
+    private void Presses()
+    {
+        if (Mood == Blind.Rolls && (_pressed.Count == 0 || Far(_pressed[^1].At, Feet) > .75f)) _pressed.Add((Feet, _w.Tick)); if (_pressed.Count == 0) return;
+        if (_pressed.Count > 28 || _w.Tick - _pressed[0].Tick > 900) _pressed.RemoveAt(0); var y = Yielding.Of(_w); foreach (var (at, _) in _pressed) y.Touch(at, .80f, 1.3f);
+    }
     private void Rolls()
     {
         // Downhill it gets faster, uphill slower, and nothing in the world turns it round.
         float here = Ground.Height(Feet.X, Feet.Z), next = Ground.Height(Feet.X + Ahead.X, Feet.Z + Ahead.Z), wet = Blade.Slick.At(_w, Feet); _moves = Math.Clamp(_moves + ((here - next) * 6.5f + (Ticks < 30 ? 5 : -.9f + .5f * wet)) / 60, 0, 9.2f); _speed = _moves;
         var was = Feet; var to = Ground.On(Feet + Scale(Ahead, _moves / 60)); _phase += _moves / 60 / (Ring + Thick); if (Ticks % 22 == 0) _w.Cue("nozuchi-roll", Feet, MathF.Min(1.2f, _moves / 7)); _w.Quake(Feet, _moves * .035f);
         bool rock = Far(to, Rock) < Broad + .75f; float least = 0; if (!rock) foreach (var p in Ground.Around(to)) if (p.Radius > .13f && Far(to, p.Foot) < p.Radius + .45f && Dot(Flat(p.Foot - to), Ahead) > 0) least = MathF.Max(least, p.Radius);
-        if (rock || least > 0) { _w.Cue(rock ? "nozuchi-crash" : "nozuchi-crash", Feet, _moves / 6); _w.Quake(Feet, .8f); if (_moves > 4.2f) { Health -= rock ? 16 : 6; Go(Blind.Stunned); if (!rock) Ticks = 150; if (Health <= 0) Dies(); } else Go(Blind.Uncurls); return; }
+        if (rock || least > 0) { _w.Cue("nozuchi-crash", Feet, _moves / 6); _w.Quake(Feet, .8f); if (_moves > (rock ? 3.2f : 4.2f)) { Health -= rock ? 16 : 6; Go(Blind.Stunned); if (!rock) Ticks = 150; if (Health <= 0) Dies(); } else Go(Blind.Uncurls); return; }
         Feet = to; if (_moves < 1.3f && Ticks > 40 || Ticks > 420 || Ticks > 60 && Far(Feet, _heard) > 9 && Dot(Unit(Flat(_heard - Feet)), Ahead) < 0 && _moves < 4.5f) Go(Blind.Uncurls);
     }
 
@@ -224,7 +234,7 @@ internal sealed class Nozuchi : Foe
         {
             Span<Vector2> flat = stackalloc Vector2[Joints]; int mid = 6; float bend = 6.2831853f / Joints * Math.Clamp(Curl, 0, 1); flat[mid] = default; for (int k = 1; k <= mid; k++) { var (s, c) = SinCos((k - .5) * bend); flat[mid - k] = flat[mid - k + 1] + new Vector2((float)c, (float)s) * Each; flat[mid + k] = flat[mid + k - 1] + new Vector2(-(float)c, (float)s) * Each; }
             float ring = Long / (Joints - 1) * Joints / 6.2831853f, blend = Math.Clamp(Curl * 3.2f, 0, 1); var (ps, pc) = SinCos(_phase); bool turns = Mood == Blind.Rolls || Mood == Blind.Uncurls;
-            for (int i = 0; i < Joints; i++) { var q = flat[i]; if (turns && Mood == Blind.Rolls) { q -= new Vector2(0, ring); q = new(q.X * (float)pc + q.Y * (float)ps, -q.X * (float)ps + q.Y * (float)pc); q += new Vector2(0, ring); } var p = Feet + Scale(Ahead, q.X); p.Y = Mix(Ground.Height(p.X, p.Z), Feet.Y, Curl) + Thick * .92f + q.Y; if (Mood == Blind.Stunned) p += Scale(Right(Ahead), .10f * SinCos(Ticks * .16 + i * .9).Sin); Spine[i] = Mix(Spine[i], p, Mood is Blind.Curls ? blend : 1); }
+            for (int i = 0; i < Joints; i++) { var q = flat[i]; if (turns && Mood == Blind.Rolls) { q -= new Vector2(0, ring); q = new(q.X * (float)pc + q.Y * (float)ps, -q.X * (float)ps + q.Y * (float)pc); q += new Vector2(0, ring); } float loose = MathF.Min(1, Curl) * MathF.Min(1, .4f + _moves / 9); q.X *= 1 + .07f * loose; q.Y *= 1 - (.09f + .05f * SinCos(_phase * 2 + .7).Sin) * loose; q *= 1 + .05f * loose * SinCos(i * 1.9).Sin; q.Y -= Thick * .34f * loose * MathF.Max(0, 1 - q.Y / .55f); var p = Feet + Scale(Ahead, q.X); p.Y = Mix(Ground.Height(p.X, p.Z), Feet.Y, Curl) + Thick * .92f + q.Y; if (Mood == Blind.Stunned) p += Scale(Right(Ahead), .10f * SinCos(Ticks * .16 + i * .9).Sin); Spine[i] = Mix(Spine[i], p, Mood is Blind.Curls ? blend : 1); }
         }
         Side = Right(Curl > .02f ? Ahead : Unit(Flat(Spine[2] - Spine[8]) + Scale(Ahead, .001f)));
         for (int b = 0; b < Body.Length; b++) Body[b] = new(Spine[Math.Min(Joints - 1, (int)(b * 1.5f))], Spine[Math.Min(Joints - 1, (int)((b + 1) * 1.5f))], Thick * (b == 7 ? .55f : .92f));

@@ -20,7 +20,7 @@ internal sealed class Air
     private static Func<float, float, float> Heights()
     {
         const int side = Side + 2; float x0 = Isle.Middle.X - Spacing * (Side / 2 + 1), z0 = Isle.Middle.Z - Spacing * (Side / 2 + 1); var all = new float[side * side];
-        Parallel.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
+        Backstage.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
         return (x, z) =>
         {
             float u = Math.Clamp((x - x0) / Spacing, 0, side - 1.001f), v = Math.Clamp((z - z0) / Spacing, 0, side - 1.001f); int i = (int)u, k = (int)v; int at = k * side + i;
@@ -62,6 +62,8 @@ internal sealed class Air
         // In Amagaura it rains while one sits down, and then it stops.
         if (Tale.Seat.Weather(w) is { Over: > 0 } own) { here = Spell.Mix(here, new(1, .8f, .75f, 0, .2f, new(2.4f, 1.1f)) { Wet = 1 }, own.Over); here = Spell.Mix(here, here with { Rain = 0 }, own.Dry); }
         if (Hounds.Whiteout.Blows(w) is > 0 and var blows && Drift.Turned(Region.Shut, w.Season) == Region.Shut) here = Spell.Mix(here, new(1, 1, 0, 1, 0, new(4.2f, -1.7f)) { White = 1, Thick = 1 }, Easing.Smooth(blows));
+        // The wet woman brings her own rain, and the ground stays soft for a while.
+        if (Yokai.WetWoman.Rain(w, at) is { Soft: > 0 } hers) { here = Spell.Mix(here, new(.85f, .7f, 0, 0, .10f, new(1.4f, .6f)) { Wet = .8f }, hers.Soft); here = Spell.Mix(here, new(1, .8f, .75f, 0, .22f, new(2.4f, 1.1f)) { Wet = .8f }, hers.Falls); }
         // The parade brings its own dark along. One sees the row that one is in, and lights before it.
         if (Tale.Parade.Dark(w) is > 0 and var row) here = Spell.Mix(here, new(1, 1.2f, 0, 0, 0, new(.3f, .1f)) { Thick = .30f, Row = 1 }, row);
         // On the inland road the rain comes in waves, and in between one hears every step.
@@ -83,7 +85,9 @@ internal sealed class Air
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
         _spell = Over(w, canvas.Eye); if (w.Wetted) _spell = _spell with { Rain = MathF.Max(_spell.Rain, .1f), Wet = MathF.Max(_spell.Wet, .3f) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        // Who moves the moon also sweeps the air before it.
+        if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, w.Season) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }
@@ -97,5 +101,5 @@ internal sealed class Air
     }
 
     /// <summary>Called last: roofs keep rain and snow off, drops burst on what lies under the open sky, and eaves drip.</summary>
-    public void Cover(Canvas canvas) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); _splashes.Draw(canvas.Scene); } }
+    public void Cover(Canvas canvas) { if (canvas.Scene.Weather is { } weather) { if (Pass.Rooms.Roof(canvas, weather) is { } roof) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, roof] }; else if (Pass.Castle.Roof(canvas) is { } hall) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hall] }; else if (Pass.Roots.Roof(canvas) is { } hill) canvas.Scene.Weather = weather with { Shelters = [.. weather.Shelters, hill] }; _shelter.Update(canvas.Scene, wait: canvas.Blend == 1); if (canvas.Scene.Weather is { Shelters.Length: 0 }) _splashes.Draw(canvas.Scene); } }
 }

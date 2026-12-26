@@ -91,7 +91,7 @@ internal sealed class Neighbours
     public static void Come()
     {
         if (_made || OperatingSystem.IsBrowser()) return; _made = true;
-        (string, Folk.Likeness.Kind, bool)[] who = [.. new[] { "isa", "sango", "umi", "haru", "heita", "tome", "nami", "genpachi/coast" }.SelectMany(id => new[] { true, false }.Select(sits => (id, Folk.Likeness.Kind.Out, sits)))]; Task.Run(() => { foreach (var piece in People.Ahead(who)) piece(); });
+        (string, Folk.Likeness.Kind, bool)[] who = [.. new[] { "isa", "sango", "umi", "haru", "heita", "tome", "nami", "genpachi/coast" }.SelectMany(id => new[] { true, false }.Select(sits => (id, Folk.Likeness.Kind.Out, sits)))]; Backstage.Run(() => { foreach (var piece in People.Ahead(who)) piece(); });
     }
 
     public void Tick(ProjectGame w)
@@ -99,13 +99,20 @@ internal sealed class Neighbours
         if (Far(w.Hunter.Feet, Yard) > 150) { if (_here) { _here = false; foreach (var a in All) a.Here = false; } return; }
         float rain = Air.Over(w, Bay.Village).Rain; if (rain > .16f) _wet = true; else if (rain < .05f) _wet = false; else if (!_here) _wet = true;
         Now = Held is { } held ? held : w.Hour is >= 6.6f and < 17.6f ? Hours.Day : w.Hour is >= 4.6f and < 6.6f ? Hours.Dawn : _wet || w.Hour is >= 17.6f and <= 18.6f ? Hours.Rain : Hours.Calm;
-        foreach (var a in All) { a.Beaten = a.Beat; a.Before = a.Feet; Go(a, a.Id == "genpachi" && Tale.Remains.Away(w) || a.Id is "sango" or "umi" && Hounds.WhaleShrine.Morning(w) ? null : Place(a.Id, Now), _here); } _here = true;
+        foreach (var a in All) { a.Beaten = a.Beat; a.Before = a.Feet; Go(a, a.Id == "genpachi" && Tale.Remains.Away(w) || a.Id is "sango" or "umi" && Hounds.WhaleShrine.Morning(w) ? null : Place(a.Id, Now), _here); } _here = true; Whales(w);
         // Isa keeps the time in the house, and the children are never quite with her. Tome claps to the drum, see Calm.
         foreach (var a in All)
         {
             if (a is not { Settled: true, At.Does: Work.Claps } || a.Id == "tome") continue; float was = MathF.Floor(a.Beat); a.Beat = this["isa"].Turns + (a.Id == "isa" ? 0 : a.Id == "sango" ? -.045f : .06f * MathF.Sin(this["isa"].Turns * .9f)); if (a.Id == "isa") { a.Turns += 1.7f / 60; a.Beat = a.Turns; }
             if (MathF.Floor(a.Beat) > was) Heard.Add((a.Id == "isa" ? "coast-clap" : "coast-clap-child", a.Feet + new Vector3(0, .5f, 0) + Scale(a.Ahead, .25f), .8f + .2f * MathF.Abs(MathF.Sin(a.Beat * 7.3f + a.Id.Length))));
         }
+    }
+
+    /// <summary>When the mother and her calf have gone back into the sea, one hears of it here the next time by day, from the man who says that he hears nothing.</summary>
+    private void Whales(ProjectGame w)
+    {
+        if (w.Tick % 20 != 0 || Now != Hours.Day || w.Chapter != Chapter.Free || w.Running != null || w.VoiceTicks > 0 || w.Fact("whale.end") != "sea" || w.Fact("coast.whales") != "" || this["genpachi"] is not { Settled: true } old || Far(w.Hunter.Feet, old.Feet) > 4.5f) return;
+        w.Facts["coast.whales"] = "1"; w.Speak("“Two,” says Genpachi, who is deaf, and does not look up from his net. “A large one and a small one. I have heard them since the morning.”", 440);
     }
 
     private static void Go(One a, Post? goal, bool walks)

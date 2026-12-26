@@ -15,6 +15,7 @@ namespace MantisProject.Pass;
 /// and nobody has died: once in a minute all of them breathe out. Four of them would die in the first moment after it. Whoever walks between them can take the arrow out of the air before that.
 /// When it thaws, the moment goes on where it stopped, with whatever one has left in it.
 /// The hall behind the door is Great's. Points are metres east (X), up from the road (Y) and south (Z) of the middle of the place.
+/// Facts: castle.jiro is "home" when the boy has left the fire, castle.sleeve when one has taken the small knife from under his mat.
 /// Facts: castle.arrow, castle.spear, castle.knife and castle.stone when one has taken it away, castle.saw when one has seen the knife. castle.end is "thaw" when the winter has left the castle.
 /// </summary>
 internal static partial class Castle
@@ -115,16 +116,23 @@ internal static partial class Castle
     public static bool Thawed(ProjectGame w) => w.Fact("castle.end") == "thaw";
     private static bool Lives(ProjectGame w, int who) => who switch { Leader => Is(w, "arrow"), Boy => Is(w, "spear"), Spearman => !Is(w, "spear") || Is(w, "knife"), _ => Is(w, "stone") };
     private static string Next(ProjectGame w, string id, params string[] lines) { int i = int.TryParse(w.Fact("said." + id), out int k) ? k : 0; w.Facts["said." + id] = $"{i + 1}"; return lines[Math.Min(i, lines.Length - 1)]; }
+    /// <summary>The boy has left the fire and walks home to his sister. Folk says so when nobody looks.</summary>
+    private static bool Gone(ProjectGame w, int who) => who == Boy && Lives(w, Boy) && w.Fact("castle.jiro") == "home";
     private static int Saved(ProjectGame w) => new[] { "arrow", "spear", "knife", "stone" }.Count(f => Is(w, f));
     public static string Thought(ProjectGame w) => Thawed(w) ? Enumerable.Range(0, 4).Count(i => Lives(w, i)) switch { 4 => "The ice has gone. Nobody lies under a mat.", _ => "The ice has gone. The moment went on." } : Saved(w) switch { 4 => "Nothing hangs in the air any more.", > 0 => "It has not happened yet. Some of it will not.", _ => Is(w, "breath") ? "They breathe. Nobody here has died yet." : Is(w, "met") ? "Two armies, in the middle of a blow." : "" };
     public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
     public static bool Warm(ProjectGame w, Vector3 at) => Thawed(w) && Vector3.Distance(at, At(Camp.X, Court, Camp.Y)) < 3.2f;
 
+    /// <summary>The whole castle breathes out now, court and hall. While somebody fights here it does not do so by itself, and the lord asks for it.</summary>
+    public static void Breathe(ProjectGame w) { var n = Of(w); n.Rest = 2300; n.Breath = w.Tick; w.Cue("ice-breath", At(-4, Court + 1.4f, 14), 1); }
+    /// <summary>The tick of the last breath, and how many ticks are left until the next one that comes by itself.</summary>
+    public static (long Last, int Left) Breath(ProjectGame w) => (Of(w).Breath, Of(w).Rest);
+
     public static void Tick(ProjectGame w)
     {
         if (!There(w)) return; var h = w.Hunter; float x = h.Feet.X - Middle.X, z = h.Feet.Z - Middle.Z; if (Abs(x) > 90 || Abs(z) > 90) return; var n = Of(w); if (n.Drop >= 0 && n.Drop < 1) { n.Drop = Min(1, n.Drop + 1 / 26f); if (n.Drop >= 1) { w.Cue("stone-lands", StoneTo, 1); w.Quake(StoneTo, .35f); } } if (n.Slip >= 0 && n.Slip < 1) n.Slip = Min(1, n.Slip + 1 / 34f);
         bool within = Outside(x, z) < -2; if (Thawed(w)) return; if (within && !Is(w, "met")) { w.Facts["castle.met"] = "1"; w.Tell("None of them has fallen. All of them are about to.", 300); }
-        if (!within || w.Rival != null || --n.Rest > 0) return; n.Rest = 2300; n.Breath = w.Tick; w.Cue("ice-breath", At(-4, Court + 1.4f, 14), 1);
+        if (!within || w.Rival != null || --n.Rest > 0) return; Breathe(w);
         if (!Is(w, "breath") && z > -1) { w.Facts["castle.breath"] = "1"; w.Tell("They have breathed out. All of them, at once.", 300); }
     }
 
@@ -157,6 +165,7 @@ internal static partial class Castle
     private static string Line(ProjectGame w, int who) => who switch
     {
         Leader => Next(w, "castle.leader", "“I heard the string,” says the captain. “I know how long an arrow needs from up there. I have waited for it ever since.”", "“Whoever has it can keep it,” says the captain.", "“We go home tomorrow,” he says. “I will say that the winter won.”"),
+        Spearman when Gone(w, Boy) => Next(w, "castle.gone", "“He has gone home,” says the man. “He has a sister. He took my half of the rice as well.”", "“It is quiet without him,” says the man."),
         Spearman when Lives(w, Boy) => Next(w, "castle.man", "“I had a spear,” says the man. “He says that he had a knife. We have looked everywhere.”", "“He eats like my youngest,” says the man."),
         Spearman => Next(w, "castle.alone", "“He lay there already,” says the man. “I would have stopped. I think that I would have stopped.”", "“It was so quick,” he says. “After all that time.”"),
         Boy when Lives(w, Spearman) => Next(w, "castle.boy", "“He stood over me with empty hands,” says the boy. “So I laughed. I could not help it.”", "“He has given me half of his rice,” says the boy. “The larger half.”"),
@@ -167,8 +176,9 @@ internal static partial class Castle
     {
         for (int i = 0; i < 4; i++)
         {
-            int who = i; if (Lives(w, i)) { var (at, _) = Place_(i); yield return new("talk." + Names[i], At(at.X, Court + 1.1f, at.Y), who switch { Leader => "Talk to the captain", Boy => "Talk to the boy", _ => "Talk to the man" }, g => { var now = Of(g); string text = Line(g, who); (now.Text, now.Since) = (text, g.Tick); g.Speak(text, 110 + text.Length * 4); }) { Reach = 2.5f }; }
-            else { var m = Mat_(i); yield return new("castle.mat" + i, At(m.X, Court + .3f, m.Y - .6f), "Lift the mat", g => g.Tell(who switch { Leader => "The captain. The arrow is where it was going.", Spearman => "The man who had no spear. He looks surprised.", Boy => "The boy. In his sleeve there is a knife.", _ => "He has his arm round nobody. Beside him lies a stone." }, 340)) { Reach = 2.2f }; }
+            int who = i; if (Gone(w, i)) continue; if (Lives(w, i)) { var (at, _) = Place_(i); yield return new("talk." + Names[i], At(at.X, Court + 1.1f, at.Y), who switch { Leader => "Talk to the captain", Boy => "Talk to the boy", _ => "Talk to the man" }, g => { var now = Of(g); string text = Line(g, who); (now.Text, now.Since) = (text, g.Tick); g.Speak(text, 110 + text.Length * 4); }) { Reach = 2.5f }; }
+            else if (i == Boy && Is(w, "under") && !Is(w, "sleeve")) { var m = Mat_(i); yield return new("castle.sleeve", At(m.X, Court + .3f, m.Y - .6f), "Take the small knife", g => { g.Facts["castle.sleeve"] = "1"; g.Cue("cloth", At(m.X, Court + .3f, m.Y), .6f); g.Tell("It is for peeling fruit. On the handle somebody has scratched a small wave.", 320); }) { Reach = 2.2f }; }
+            else { var m = Mat_(i); yield return new("castle.mat" + i, At(m.X, Court + .3f, m.Y - .6f), "Lift the mat", g => { if (who == Boy) g.Facts["castle.under"] = "1"; g.Tell(who switch { Leader => "The captain. The arrow is where it was going.", Spearman => "The man who had no spear. He looks surprised.", Boy => Is(g, "sleeve") ? "The boy. His sleeve is empty." : "The boy. In his sleeve there is a knife.", _ => "He has his arm round nobody. Beside him lies a stone." }, 340); }) { Reach = 2.2f }; }
         }
     }
 
@@ -333,7 +343,7 @@ internal static partial class Castle
         canvas.Lights.Add(LocalLight.Point(fire + new Vector3(.03f * Sin(t * 7), .55f, .03f * Cos(t * 5)), new Vector3(1, .42f, .13f) * 1.1f * (1 + .10f * Sin(t * 8.3f) + .08f * Sin(t * 21.7f)), 12, true) with { Scatter = .3f });
         for (int i = 0; i < 4; i++)
         {
-            if (!Lives(w, i)) { var m = Mat_(i); Mat.Draw(canvas, Matrix4x4.CreateRotationY(.08f * Sin(i * 3)) * Matrix4x4.CreateTranslation(At(m.X, Court, m.Y)), copy: i); continue; }
+            if (Gone(w, i)) continue; if (!Lives(w, i)) { var m = Mat_(i); Mat.Draw(canvas, Matrix4x4.CreateRotationY(.08f * Sin(i * 3)) * Matrix4x4.CreateTranslation(At(m.X, Court, m.Y)), copy: i); continue; }
             var (at, ahead) = Place_(i); var feet = At(at.X, Court + .40f, at.Y); if (!canvas.Sees(feet, 2.5f, 90)) continue; string? says = w.VoiceTicks > 0 && w.Voice == n.Text && Speaks(n.Text, i) ? n.Text : null; bool near = Vector3.Distance(canvas.Eye, feet) < 3.2f;
             Folk.People.Draw(canvas, new(Names[i], feet, ahead, says != null || near ? canvas.Eye : i == Boy && Lives(w, Spearman) ? At(Place_(Spearman).At.X, Court + 1.1f, Place_(Spearman).At.Y) : fire + new Vector3(0, .5f, 0), true, says, (w.Tick - n.Since) / 60f, .08f, Holds: true));
         }

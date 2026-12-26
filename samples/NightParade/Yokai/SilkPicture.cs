@@ -27,7 +27,7 @@ internal sealed class SilkPicture
     {
         float far = Vector3.Distance(canvas.Eye, SilkHouse.Home.At); if (far > 420) return false;
         if (OperatingSystem.IsBrowser()) { _parts ??= SilkHouse.All.GetEnumerator(); if (++_pictures % 4 == 0 && _parts.Current?.Ahead() != true && _parts.MoveNext()) _parts.Current!.Ahead(); return far < 200; }
-        _coming ??= Task.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
+        _coming ??= Backstage.Run(() => { foreach (var h in SilkHouse.All) while (h.Ahead()) { } _ = Panes[0].Value; _ = Panes[1].Value; _ = Lady.Parts.Count; foreach (var piece in Folk.People.Ahead([.. Girls_])) piece(); });
         if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null || far < 90) _coming.Wait(); return _coming.IsCompleted;
     }
 
@@ -36,7 +36,7 @@ internal sealed class SilkPicture
     private static ShaderMaterial Rent => field ??= Paper_(false);
     private static ShaderMaterial Paper_(bool? depth) => Files.Surface("yokai_silkscreen").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f) { Translucency = new(.1f) }, new MaterialState { Blend = MaterialBlend.Opaque, DepthWrite = depth, Cull = MaterialCull.None });
     private static readonly Lazy<(string Name, Mesh Mesh)[]>[] Panes = [new(() => [.. SilkHouse.Panes(Screen, Screen, false)]), new(() => [.. SilkHouse.Panes(Screen, Rent, true)])];
-    private static SkinnedModel? _lady; private static SkinnedModel Lady => _lady ??= Drowned.Build("yokai_silkhand", new PbrMaterial(Vector4.One, 0, .45f) { Scatter = new(.12f, .045f, .028f), ScatterDepth = .0022f, Translucency = new(.02f) });
+    private static SkinnedModel? _lady; internal static SkinnedModel Lady => _lady ??= Drowned.Build("yokai_silkhand", new PbrMaterial(Vector4.One, 0, .45f) { Scatter = new(.12f, .045f, .028f), ScatterDepth = .0022f, Translucency = new(.02f) });
     // Bright enough to be found by whoever looks down, in the light of a lantern as well as in that of the sun.
     private static readonly Mesh Line = Solid.Cylinder(1, 1, 5).With(new PbrMaterial(new(.92f, .90f, .84f, 1), 0, .24f, new(.018f, .017f, .015f)));
     private static readonly Look Sleeve_ = new("canvas", new Wear(.08f, 0) { Uneven = .5f, Both = true, Tint = new(.19f, .125f, .185f, .3f), Thin = new(.10f, .05f, .09f) }), Lining = new("canvas", new Wear(0, 0) { Both = true, Tint = new(.62f, .075f, .055f, .3f), Thin = new(.3f, .03f, .02f) });

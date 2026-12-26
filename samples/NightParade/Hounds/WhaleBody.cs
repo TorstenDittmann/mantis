@@ -22,7 +22,7 @@ internal static class WhaleBody
     private static readonly Lazy<(Mesh Skin, Mesh Film, Mesh Bones, Mesh Eyes)> Near = new(() => Make(.060f, 1)), Afar = new(() => Make(.20f, .4f));
     private static Task? _coming;
     /// <summary>It is made beside the game. True when it is there.</summary>
-    public static bool Ahead() { if (OperatingSystem.IsBrowser()) return true; _coming ??= Task.Run(() => { _ = Near.Value; _ = Afar.Value; }); if (Show.Stage != null) _coming.Wait(); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return _coming.IsCompleted; }
+    public static bool Ahead() { if (OperatingSystem.IsBrowser()) return true; _coming ??= Backstage.Run(() => { _ = Near.Value; _ = Afar.Value; }); if (Show.Stage != null) _coming.Wait(); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); return _coming.IsCompleted; }
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
     /// <summary>Where the eye sits, at the left (-1) or at the right (1).</summary>

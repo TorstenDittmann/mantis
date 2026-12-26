@@ -393,7 +393,7 @@ internal static class Hall
     private static bool Stands(Canvas canvas)
     {
         if (OperatingSystem.IsBrowser()) { foreach (var part in Parts) if (part.Ahead()) return false; return true; }
-        _coming ??= Task.Run(() => { foreach (var part in Parts) while (part.Ahead()) { } _ = Columns.Value; _ = Rubble.Value; }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
+        _coming ??= Backstage.Run(() => { foreach (var part in Parts) while (part.Ahead()) { } _ = Columns.Value; _ = Rubble.Value; }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait(); return _coming.IsCompleted;
     }
     private static readonly Lazy<Instance[][]> Columns = new(() =>
     {

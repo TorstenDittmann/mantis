@@ -102,6 +102,8 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // A round edge thinner than a pixel would sparkle in dots. Its shine is spread over the pixel instead.
     float turns = min(.5 * (dot(nx, nx) + dot(ny, ny)), .22); rough = sqrt(sqrt(rough * rough * rough * rough + turns));
+    // Rain stands in the pores and runs off the grain, so a wet surface is dark with small sharp lights and not a mirror.
+    if (upon.x < .5) s.wet *= mix(.20, 1., 1. - smoothstep(.28, .70, high + .30 * (wide - .5)));
     s.baseColor = color; s.metallic = metal; s.roughness = clamp(rough, .05, 1.); s.occlusion *= hollow; s.normal = normalize(n + bend * weave.z); s.alpha = 1.;
     // Thick clouds and long fibres of paper let less light through.
     if (upon.y > 0.) s.emissive = i.color.rgb * i.instance.rgb * hue.rgb * upon.y * mix(1.03, .68, smoothstep(.15, .95, high)) * mix(1., .55, dirt);

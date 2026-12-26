@@ -243,7 +243,7 @@ internal static class WhaleShrine
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (Vector3.Distance(canvas.Eye, Middle) is var far && far > 330 && Vector3.Distance(canvas.Eye, Rock) > 330) return;
-        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Task.Run(() => { var t = Made.Value; _ = Laid.Value; foreach (var house in (House[])[t.All, t.Rock, t.Shell, t.Doll, t.Bone, t.Wild, t.Parted, t.Bib, t.Broom]) while (house.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait();
+        _coming ??= OperatingSystem.IsBrowser() ? Task.CompletedTask : Backstage.Run(() => { var t = Made.Value; _ = Laid.Value; foreach (var house in (House[])[t.All, t.Rock, t.Shell, t.Doll, t.Bone, t.Wild, t.Parted, t.Bib, t.Broom]) while (house.Ahead()) { } }); if (_coming.IsFaulted) _coming.GetAwaiter().GetResult(); if (Show.Stage != null) _coming.Wait();
         Whale.Draw(w, canvas); if (!_coming.IsCompleted) return; var made = Made.Value;
         if (canvas.Sees(Rock, 9, 260)) made.Rock.Draw(canvas, Matrix4x4.CreateTranslation(Rock with { Y = Isle.Sea }));
         var near = Laid.Value.Where(i => Vector3.DistanceSquared(i.Model.Translation, canvas.Eye) < 42 * 42).ToArray(); made.Shell.Many(canvas, near, "way"); string ear = w.Fact("whale.ear"), end = w.Fact("whale.end");

@@ -15,9 +15,14 @@ internal sealed class LongNeckPicture
     public const float Wide = .054f, Deep = .055f;
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     private static ShaderMaterial Skin => field ??= Files.Surface("yokai_neck").CreateMaterial(new PbrMaterial(Vector4.One, 0, .62f) { Scatter = new(.16f, .07f, .045f), ScatterDepth = .0022f }, new MaterialState { Blend = MaterialBlend.Opaque });
-    private static SkinnedModel Piece => field ??= Build(2, false); private static SkinnedModel Plain => field ??= Build(1, false);
+    private readonly ShaderMaterial _skin = Skin; public LongNeckPicture() { }
+    /// <summary>For somebody with skin of another colour.</summary>
+    public LongNeckPicture(Vector3 tone) => _skin = Skin.With("tone", new Vector4(tone, 1));
+    private SkinnedModel Piece => field ??= Build(2, false); private SkinnedModel Plain => field ??= Build(1, false);
     // The first piece comes out of the skin of the head, near and far.
-    private static SkinnedModel Nape => field ??= Build(2, true); private static SkinnedModel NapePlain => field ??= Build(1, true);
+    private SkinnedModel Nape => field ??= Build(2, true); private SkinnedModel NapePlain => field ??= Build(1, true);
+    /// <summary>What takes a while to make, so that somebody can make it beside the game.</summary>
+    public IEnumerable<Action> Parts() => [() => _ = Piece, () => _ = Plain, () => _ = Nape, () => _ = NapePlain];
     private readonly List<SkinPose> _near = [], _far = []; private readonly Joint[] _bones = new Joint[Rings];
 
     // The throat is in front. Two tendons run from behind the ears down to the pit of the throat, and between them stands the windpipe.
@@ -28,12 +33,12 @@ internal sealed class LongNeckPicture
         // The skin of the head ends in a ring of eight centimetres, two and a half below this point. The neck begins inside it and comes through it.
         float ring = .0395f * (.90f + .125f * Smooth(.004f, .021f, y)), grown = Smooth(.020f, .17f, y); return (Vector3.Lerp(new(s * ring, y, c * ring), at_, grown), tendon * grown);
     }
-    private static SkinnedModel Build(int fine, bool top)
+    private SkinnedModel Build(int fine, bool top)
     {
         var flesh = new Flesh(); const float all = (Rings - 1) * Gap; float Y(float v) => top ? all * MathF.Pow(v, 1.6f) : all * v;
         flesh.Sheet(Around * fine, (Rings - 1) * fine, (u, v) => Skin_((u - .5f) * Tau, Y(v), top).At, (_, v) => { float t = Y(v) / Gap; int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (u, v, _) => new(u - .5f, Y(v), Skin_((u - .5f) * Tau, Y(v), top).Tendon, 1), (u, v) => new(u, v));
         (Vector3 At, Quaternion Turn)[] bind = [.. Enumerable.Range(0, Rings).Select(i => (new Vector3(0, i * Gap, 0), Quaternion.Identity))];
-        return new([flesh.Part("neck", Skin, bind)], [.. bind.Select((b, i) => new Joint($"n{i}", -1, b.At, b.Turn, Vector3.One))], []);
+        return new([flesh.Part("neck", _skin, bind)], [.. bind.Select((b, i) => new Joint($"n{i}", -1, b.At, b.Turn, Vector3.One))], []);
     }
 
     /// <summary>The frame of the end of the neck, for the head: its x to the left ear, y out of the neck, z to where the face looks.</summary>
