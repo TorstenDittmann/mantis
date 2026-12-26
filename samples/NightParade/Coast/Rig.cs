@@ -70,7 +70,7 @@ internal sealed class Rig
         m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .024f, .008f, 4);
     }, 4.4f) { Plain = 90 };
     /// <summary>One metre of rope along Z.</summary>
-    private static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
+    internal static readonly House Line = new("coast-line", (m, _, _) => m.Tube(Looks.Rope, [default, new(0, 0, .5f), new(0, 0, 1)], _ => .007f, null, 6), 1) { Plain = 40 };
     internal static readonly Vector3 Lamp = new(0, 1.68f, 3.60f);
     /// <summary>Where the hands loosen the rope.</summary>
     internal static readonly Vector3 Cleat = new(Side, .98f, Foot);
@@ -90,6 +90,6 @@ internal sealed class Rig
         }
         // The lantern hangs still while the boat moves under it.
         bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, boat); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
-        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .30f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
+        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .20f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
     }
 }
