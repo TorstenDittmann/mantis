@@ -898,6 +898,24 @@ if (args is ["parade", "front"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "street"])
+{
+    var zero = MantisProject.Tale.Wake.On(0, 0); var way = MantisProject.Tale.Wake.Along; foreach (var (house, at, o) in MantisProject.Homes.Momiji.Doors) { var d = at - zero; Console.WriteLine($"{house}: u {MantisProject.Exact.Dot(d, way):0.0} v {MantisProject.Exact.Dot(d, MantisProject.Exact.Right(way)):0.0} {at:0.0} out {o:0.00}"); }
+    Console.WriteLine($"head {MantisProject.Tale.Town.Head:0.0} suma {MantisProject.Tale.Town.Suma:0.0} along {way:0.00}"); return 0;
+}
+if (args is ["parade", "after"])
+{
+    // The day after the first ending: one sits down on the ridge, somebody falls asleep, one gets up and goes, and the place is empty. In the town everybody says something of their own, once. And one comes home at noon with the face ahead.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    var w = new ProjectGame { Staged = "at:-81.9,-293,251:parade.end=led+sakubei.led=1+hunt.mill=settled@7.2" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 30; i++) w.StepCommand(default);
+    Ask("one may sit down", w.Offer?.Id == "after.sit"); w.StepCommand(new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact)); for (int i = 0; i < 800; i++) w.StepCommand(default); Console.WriteLine($"eyes {w.Hunter.Eyes:0.00}"); Ask("one sits", MantisProject.Tale.After.Now_(w) == (true, false) && w.Hunter.Seated); for (int i = 0; i < 300; i++) w.StepCommand(default); Ask("somebody sleeps", MantisProject.Tale.After.Now_(w).Sleeps && w.Fact("after.sat") == "1");
+    for (int i = 0; i < 20; i++) w.StepCommand(new(MoveY: 1)); Ask("one gets up", !w.Hunter.Seated); var h = w.Hunter; for (int i = 0; i < 60 * 40 && w.Fact("after.gone") == ""; i++) w.StepCommand(new(MoveY: 1)); Ask($"the place is empty, from {MantisProject.Exact.Far(h.Feet, new(-84, 0, -292)):0} m", w.Fact("after.gone") == "1");
+    var said = w.Souls.Select(s => MantisProject.Tale.After.Says(w, s.Id)).OfType<string>().ToList(); Ask($"{said.Count} say something of their own", said.Count > 9 && said.Distinct().Count() == said.Count); Ask("he is not on his way yet", MantisProject.Folk.Travellers.Where(w, "sakubei") == null);
+    w = new ProjectGame { Staged = "at:-800,470,0:parade.end=led+sakubei.led=1+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); w.StepCommand(default); var road = MantisProject.Folk.Travellers.Where(w, "sakubei"); Ask($"he is on his way at {road:0}", road != null);
+    if (road is { } there) { w = new ProjectGame { Staged = FormattableString.Invariant($"at:{there.X + 3},{there.Z},0:parade.end=led+sakubei.led=1+hunt.wake=none+hunt.home=none+hunt.ape=settled+hunt.mill=settled@15") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var heard = new HashSet<string>(); float ahead = 0; for (int i = 0; i < 900; i++) { w.StepCommand(default); if (w.Voice != "") heard.Add(w.Voice); foreach (var a in MantisProject.Folk.Travellers.Out(w)) if (a.Way.Id == "sakubei" && a.Pace > .3f) ahead = MantisProject.Exact.Dot(MantisProject.Exact.Flat(a.Feet - a.Was), a.Ahead); } Ask("he walks with the face ahead", ahead > 0); Ask("and says so", heard.Contains(MantisProject.Tale.After.Behind)); }
+    for (int i = 0; i < 60; i++) w.StepCommand(default); w.Hour = 23.99f; for (int i = 0; i < 60 * 4; i++) w.StepCommand(default); Ask("the next day it is over", w.Fact("after.days") == "1" && w.Souls.All(s => MantisProject.Tale.After.Says(w, s.Id) == null));
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "gate"])
 {
     // At the first gate: with what is written about the hunter in the sleeve, with everything given on, and with everything kept.
