@@ -155,6 +155,52 @@ public sealed class TimelineTests
     }
 
     [Fact]
+    public void SeekingAndRestoringKeepEveryCueOnTheLandingTickInOrder()
+    {
+        var story = new Timeline(100, [
+            new(0, "start"), new(20, "step") { Cosmetic = true }, new(20, "door"),
+            new(20, "spark") { Cosmetic = true }, new(21, "bell") { Cosmetic = true }, new(22, "key")
+        ]);
+        var player = new TimelinePlayer();
+        player.Play(story);
+        player.Seek(20);
+        player.Advance();
+        Assert.Equal("start step door spark", Read(player));
+        player.Seek(20);
+        player.Advance();
+        Assert.Equal("step spark", Read(player));
+        player.Seek(22);
+        player.Advance();
+        Assert.Equal("key", Read(player));
+        player.Seek(19);
+        player.Advance();
+        var copy = new TimelinePlayer();
+        copy.Restore(story, player.Capture());
+        copy.Advance();
+        Assert.Equal("step spark", Read(copy));
+        copy.Advance();
+        Assert.Equal("bell", Read(copy));
+        copy.Advance();
+        Assert.Empty(copy.Cues.ToArray());
+        copy.Play(story);
+        copy.Advance();
+        Assert.Equal("start", Read(copy));
+    }
+
+    [Fact]
+    public void SamplingLongTracksPreservesNestedClipsAndOriginalIndices()
+    {
+        var clips = Enumerable.Range(0, 200).Select(i => new TimelineClip<int>(i, i / 2, i % 23 == 0 ? 21 : i % 5 + 1)).ToArray();
+        var track = new TimelineTrack<int>(clips);
+        for (double tick = track.End; tick >= -1; tick -= .5)
+        {
+            var actual = new List<int>();
+            foreach (var sample in track.At(tick)) actual.Add(sample.Index);
+            Assert.Equal(clips.Where(c => c.Start <= tick && tick < c.End).Select(c => c.Item), actual);
+        }
+    }
+
+    [Fact]
     public void TracksGiveSecondsAndFades()
     {
         var track = new TimelineTrack<string>(

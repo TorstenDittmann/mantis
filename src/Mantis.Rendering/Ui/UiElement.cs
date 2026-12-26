@@ -16,26 +16,26 @@ public abstract class UiElement
     public UiElement? Parent { get; private set; }
     public IReadOnlyList<UiElement> Children => _children;
     /// <summary>Space outside the element, inside the slot its parent gives it.</summary>
-    public Thickness Margin { get; set; }
+    public Thickness Margin { get; set => SetLayout(ref field, value); }
     private Thickness? _padding;
     /// <summary>Space between the element's edge and its content. Controls default to the theme's control padding.</summary>
     public Thickness Padding
     {
         get => _padding ?? (Screen is { } screen ? DefaultPadding(screen.Theme) : default);
-        set => _padding = value;
+        set => SetLayout(ref _padding, value);
     }
     protected virtual Thickness DefaultPadding(UiTheme theme) => default;
-    public Vector2 MinSize { get; set; }
+    public Vector2 MinSize { get; set => SetLayout(ref field, value); }
     /// <summary>A fixed width or height, overriding the measured one.</summary>
-    public float? Width { get; set; }
-    public float? Height { get; set; }
+    public float? Width { get; set => SetLayout(ref field, value); }
+    public float? Height { get; set => SetLayout(ref field, value); }
     /// <summary>The share of leftover space a row or column gives this element.</summary>
-    public float Grow { get; set; }
+    public float Grow { get; set => SetLayout(ref field, value); }
     public UiAlign HorizontalAlign { get; set; }
     public UiAlign VerticalAlign { get; set; }
     /// <summary>Anchors within the parent's content box. When set they replace the alignments.</summary>
     public UiAnchor? Anchor { get; set; }
-    public bool Visible { get; set; } = true;
+    public bool Visible { get; set => SetLayout(ref field, value); } = true;
     public bool Enabled { get; set; } = true;
     /// <summary>Multiplies the alpha of the element and its children. Tween it to fade.</summary>
     public float Opacity { get; set; } = 1;
@@ -67,6 +67,7 @@ public abstract class UiElement
             if (ancestor == child) throw new InvalidOperationException("An element cannot contain itself.");
         _children.Add(child);
         child.Parent = this;
+        InvalidateMeasure();
         return child;
     }
 
@@ -76,6 +77,7 @@ public abstract class UiElement
         Screen?.Forget(child);
         _children.Remove(child);
         child.Parent = null;
+        InvalidateMeasure();
     }
 
     public void Clear()
@@ -93,14 +95,37 @@ public abstract class UiElement
 
     public UiElement? Find(string id) => Descendants().FirstOrDefault(e => e.Id == id);
 
+    private UiTheme? _measuredTheme;
+    private Vector2 _constraint;
+
+    /// <summary>Invalidate this node and its ancestors after a change to content or layout.</summary>
+    public void InvalidateMeasure()
+    {
+        for (UiElement? node = this; node != null; node = node.Parent) node._measuredTheme = null;
+    }
+
+    protected void SetLayout<T>(ref T storage, T value)
+    {
+        if (EqualityComparer<T>.Default.Equals(storage, value)) return;
+        storage = value;
+        InvalidateMeasure();
+    }
+
     public Vector2 Measure(Vector2 available)
     {
         if (!Visible) return DesiredSize = Vector2.Zero;
+        var theme = Screen is { CacheMeasurements: true } screen ? screen.Theme : null;
+        if (theme != null && ReferenceEquals(theme, _measuredTheme) && available == _constraint) return DesiredSize;
+        // A caller can measure a subtree directly with constraints other than its parent's.
+        if (_measuredTheme != null && Parent?._measuredTheme != null) Parent.InvalidateMeasure();
+        _measuredTheme = null;
         var inner = new Vector2(Width ?? available.X, Height ?? available.Y) - Padding.Size;
         var content = MeasureContent(Vector2.Max(inner, Vector2.Zero));
         var size = content + Padding.Size;
         if (Width is { } w) size.X = w;
         if (Height is { } h) size.Y = h;
+        _measuredTheme = theme;
+        _constraint = available;
         return DesiredSize = Vector2.Max(size, MinSize);
     }
 
@@ -236,7 +261,7 @@ public class Box : UiElement
 public abstract class Stack : Box
 {
     private readonly bool _horizontal;
-    public float Spacing { get; set; } = float.NaN;
+    public float Spacing { get; set => SetLayout(ref field, value); } = float.NaN;
     /// <summary>Where children sit along the axis when none of them grow.</summary>
     public UiAlign Justify { get; set; } = UiAlign.Start;
 
@@ -309,7 +334,7 @@ public sealed class Column(params UiElement[] children) : Stack(false, children)
 public sealed class Flow : Box
 {
     public Flow(params UiElement[] children) : base(children) { }
-    public float Spacing { get; set; } = float.NaN;
+    public float Spacing { get; set => SetLayout(ref field, value); } = float.NaN;
     private float Gap => float.IsNaN(Spacing) ? Screen?.Theme.Spacing ?? 0 : Spacing;
 
     private IEnumerable<(UiElement Child, float X, float Y, float LineHeight)> Lines(float width)
@@ -367,40 +392,48 @@ public sealed class Grid : Box
     }
 
     public int Columns { get; }
-    public float Spacing { get; set; } = float.NaN;
+    public float Spacing { get; set => SetLayout(ref field, value); } = float.NaN;
     private float Gap => float.IsNaN(Spacing) ? Screen?.Theme.Spacing ?? 0 : Spacing;
 
     protected override Vector2 MeasureContent(Vector2 available)
     {
-        var visible = Children.Where(c => c.Visible).ToArray();
-        float cell = float.IsFinite(available.X) ? MathF.Max(0, (available.X - Gap * (Columns - 1)) / Columns) : float.PositiveInfinity;
-        float widest = 0;
-        _rows = new float[(visible.Length + Columns - 1) / Columns];
-        for (int i = 0; i < visible.Length; i++)
+        float gap = Gap;
+        float cell = float.IsFinite(available.X) ? MathF.Max(0, (available.X - gap * (Columns - 1)) / Columns) : float.PositiveInfinity;
+        float widest = 0, height = 0;
+        int capacity = Children.Count == 0 ? 0 : 1 + (Children.Count - 1) / Columns;
+        if (_rows.Length < capacity) _rows = new float[capacity];
+        int visible = 0;
+        for (int i = 0; i < Children.Count; i++)
         {
-            var child = visible[i];
+            var child = Children[i];
+            if (!child.Visible) continue;
             var size = child.Measure(new(MathF.Max(0, cell - child.Margin.Horizontal), float.PositiveInfinity)) + child.Margin.Size;
             widest = MathF.Max(widest, size.X);
-            _rows[i / Columns] = MathF.Max(_rows[i / Columns], size.Y);
+            int row = visible / Columns;
+            if (visible++ % Columns == 0) _rows[row] = 0;
+            _rows[row] = MathF.Max(_rows[row], size.Y);
         }
-        float width = widest * Columns + Gap * (Columns - 1);
-        return new(width, _rows.Sum() + Gap * Math.Max(0, _rows.Length - 1));
+        int rows = visible == 0 ? 0 : 1 + (visible - 1) / Columns;
+        for (int i = 0; i < rows; i++) height += _rows[i];
+        return new(widest * Columns + gap * (Columns - 1), height + gap * Math.Max(0, rows - 1));
     }
 
     protected override void ArrangeContent(HudRect content)
     {
-        var visible = Children.Where(c => c.Visible).ToArray();
-        float cell = MathF.Max(0, (content.Width - Gap * (Columns - 1)) / Columns);
+        float gap = Gap;
+        float cell = MathF.Max(0, (content.Width - gap * (Columns - 1)) / Columns);
         float y = content.Y;
-        for (int row = 0; row < _rows.Length; row++)
+        int row = 0, column = 0;
+        for (int i = 0; i < Children.Count; i++)
         {
-            for (int column = 0; column < Columns; column++)
+            var child = Children[i];
+            if (!child.Visible) continue;
+            child.Arrange(Place(child, new(content.X + column * (cell + gap), y, cell, _rows[row])));
+            if (++column == Columns)
             {
-                int i = row * Columns + column;
-                if (i >= visible.Length) break;
-                visible[i].Arrange(Place(visible[i], new(content.X + column * (cell + Gap), y, cell, _rows[row])));
+                y += _rows[row++] + gap;
+                column = 0;
             }
-            y += _rows[row] + Gap;
         }
     }
 }

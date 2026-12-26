@@ -234,6 +234,7 @@ public sealed class ActionInput
     private ActionMap _map;
     private readonly Dictionary<string, float> _values = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<int>> _byControl = new(StringComparer.Ordinal);
+    private List<ActionBinding>[] _byAction = [];
     private bool[] _held = [], _pressed = [], _released = [];
     private readonly List<ActionTrigger> _triggers = [];
 
@@ -264,13 +265,18 @@ public sealed class ActionInput
     {
         _byControl.Clear();
         _pressedControls.Clear();
+        int n = _map.Actions.Count;
+        _byAction = new List<ActionBinding>[n];
+        for (int a = 0; a < n; a++) _byAction[a] = [];
         for (int i = 0; i < _map.Bindings.Count; i++)
         {
-            var control = _map.Bindings[i].Control;
+            var binding = _map.Bindings[i];
+            var control = binding.Control;
             if (!_byControl.TryGetValue(control, out var list)) _byControl[control] = list = [];
             list.Add(i);
+            // Preserve declaration order, including the order of floating point additions on an axis.
+            _byAction[_map.IndexOf(binding.Action)].Add(binding);
         }
-        int n = _map.Actions.Count;
         _held = new bool[n];
         _pressed = new bool[n];
         _released = new bool[n];
@@ -329,8 +335,8 @@ public sealed class ActionInput
 
     private bool Down(int action)
     {
-        foreach (var binding in _map.Bindings)
-            if (binding.Action == _map.Actions[action].Name && !InputControls.IsRelative(binding.Control)
+        foreach (var binding in _byAction[action])
+            if (!InputControls.IsRelative(binding.Control)
                 && _values.GetValueOrDefault(binding.Control) * MathF.Sign(binding.Scale) >= ButtonThreshold)
                 return true;
         return false;
@@ -369,9 +375,8 @@ public sealed class ActionInput
             float axis = 0;
             if (_map.Actions[a].Kind == ActionKind.Axis)
             {
-                foreach (var binding in _map.Bindings)
-                    if (binding.Action == _map.Actions[a].Name)
-                        axis += _values.GetValueOrDefault(binding.Control) * binding.Scale;
+                foreach (var binding in _byAction[a])
+                    axis += _values.GetValueOrDefault(binding.Control) * binding.Scale;
             }
             else axis = _held[a] ? 1 : 0;
             frame.Set(a, _held[a], _pressed[a], _released[a], axis);
@@ -380,7 +385,7 @@ public sealed class ActionInput
         Array.Clear(_pressed);
         Array.Clear(_released);
         _triggers.Clear();
-        foreach (var control in InputControls.Relative) _values.Remove(control);
+        for (int i = 0; i < InputControls.Relative.Count; i++) _values.Remove(InputControls.Relative[i]);
     }
 
     /// <summary>Sample into a new frame.</summary>
