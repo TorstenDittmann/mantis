@@ -1012,6 +1012,22 @@ if (args is ["breath-long"])
     Console.WriteLine($"{bad} mistakes"); return bad;
 }
 
+// The rope: over the dead cedar, through the water and on to the shelf, given, taken and bound, and up and down on it.
+if (args is ["rope"])
+{
+    int bad = 0; foreach (string how in new[] { "given", "taken", "bound", "none", "given:leap" })
+    {
+        var w = new ProjectGame { Staged = $"behind:rim:{how}@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.RopeGuide(); int i = 0; var last = ""; for (; i < 60 * 90 && !guide.There; i++) { w.StepCommand(guide.Press(w)); if (args.Length > 0 && i % 60 == 0) last += $" {w.Hunter.Feet.X:0.0}/{w.Hunter.Feet.Y:0.0}/{w.Hunter.Feet.Z:0.0}{(w.Hunter.Hanging ? "h" : w.Hunter.Roped ? "r" : w.Hunter.Leaping ? "a" : "")}"; }
+        bool right = how == "none" ? guide.Throws == 0 : guide.There && w.Hunter.Health > 90; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {how}: on the shelf {guide.There} after {i / 60} s, {guide.Throws} throws, {guide.Swings} times on the rope, {guide.Fastest:0.0} m/s at most, rope {guide.Highest:0.0} to {guide.Lowest:0.0} m, health {w.Hunter.Health:0}"); if (!right && how != "none") Console.WriteLine(last[..Math.Min(400, last.Length)]);
+    }
+    foreach (string how in new[] { "given", "taken" })
+    {
+        var w = new ProjectGame { Staged = $"behind:rim:{how}@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.RopeGuide(true); float low = 100; for (int i = 0; i < 60 * 60; i++) { w.StepCommand(guide.Press(w)); low = MathF.Min(low, w.Hunter.Guard); }
+        bool right = guide.Swings > 0 && guide.Highest < 2 && guide.Lowest > 7; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {how} up and down for a minute: rope {guide.Highest:0.0} to {guide.Lowest:0.0} m, breath {low:0} at least, {guide.Swings} times on it");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The leap: across all stones, given, taken and bound, and what happens without it.
 if (args is ["leap"])
 {

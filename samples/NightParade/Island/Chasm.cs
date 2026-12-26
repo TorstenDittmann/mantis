@@ -30,7 +30,7 @@ internal static class Chasm
     /// <summary>Nobody climbs out of there. The water takes whoever falls in under the rock, and gives them back where the ground is flat again.</summary>
     public static void Tick(ProjectGame w)
     {
-        var h = w.Hunter; if (!Over(h.Feet)) return;
+        var h = w.Hunter; if (!Over(h.Feet) || h.Hanging || Blade.WaterShelf.On(h.Feet)) return;
         // Nobody stands on that wall either. One slides down it.
         if (h.Feet.Y > 6.4f) { if (In(h.Feet.X, h.Feet.Z) < .2f || Ground.Height(h.Feet.X, h.Feet.Z) < h.Feet.Y - .4f) return; float z = Math.Clamp(h.Feet.Z, From + 2, To - 3); var to = new Vector3(Middle(z) - h.Feet.X, 0, z - h.Feet.Z); float far = MathF.Sqrt(to.X * to.X + to.Z * to.Z); if (far > .5f) h.Feet += to / far * .07f; return; }
         w.Cue("splash", h.Feet, 1); h.Feet = h.FeetBefore = Ground.On(new(X + 1.2f, 0, 531)); h.Deck = null;
@@ -113,12 +113,12 @@ internal static class Chasm
 
     /// <summary>Blocks that lie on the ground in front. Nobody walks through the larger ones.</summary>
     private static readonly (float X, float Z, float Size)[] Lying = [.. Enumerable.Range(0, 34).Select(i => { float z = 520 + 20 * Dice(i, 61); return (Middle(z) + (i % 2 * 2 - 1) * (2.6f + 2.4f * Dice(i, 62)), z, .3f + 1.1f * Dice(i, 63) * Dice(i, 64)); })];
-    public static void Solids(Plan plan) { foreach (var (x, z, size) in Lying) if (size > .6f) plan.Blocks.Add(new(new(x, Ground.Height(x, z) + .1f * size, z), new Vector3(.55f, .45f, .55f) * size, Vector3.UnitZ, default)); }
+    public static void Solids(Plan plan) { Blade.WaterShelf.Solids(plan); foreach (var (x, z, size) in Lying) if (size > .6f) plan.Blocks.Add(new(new(x, Ground.Height(x, z) + .1f * size, z), new Vector3(.55f, .45f, .55f) * size, Vector3.UnitZ, default)); }
 
     /// <summary>All of the rock, in the place where it stands, seen from the middle of the rope at height zero.</summary>
     public static readonly House Walls = new("chasm", (m, fine, _) =>
     {
-        var s = Spring.Value; Wall(m, fine, Ring, Round, 1, p => Vector3.Distance(p, s) < 1.5f || p.Z > 512 && MathF.Abs(p.X - Middle(513)) < 1.9f && p.Y < Level + 1.3f);
+        var s = Spring.Value; Wall(m, fine, Ring, Round, 1, p => Vector3.Distance(p, s) < 1.5f || Blade.WaterShelf.Free(p) || p.Z > 512 && MathF.Abs(p.X - Middle(513)) < 1.9f && p.Y < Level + 1.3f);
         foreach (int q in (int[])[-1, 1]) Wall(m, fine, along => { float z = 516 + along; return (new(Middle(z), 0, z), new(q, 0, 0)); }, 19, 5 + q);
         // The holes that the water comes out of and goes into are black, because nothing in there has ever seen light.
         Vector3 Here(Vector3 p) => p - new Vector3(X, 0, Rope); void Hole(Vector3 at, Vector3 toward, float wide, float high) { var side = Vector3.Cross(Vector3.UnitY, toward) * wide / 2; var up = new Vector3(0, high / 2, 0); at += toward * .10f; m.Quad(Looks.Black, at - side - up, at + side - up, at + side + up, at - side + up, toward, new(.12f, .12f, .12f, .2f), default, new(1, 0), new(1, 1), new(0, 1)); }
@@ -150,8 +150,8 @@ internal static class Chasm
         {
             var s = Spring.Value; float back = s.Z - 4; Vector3 On(float z) => new(z < 484 ? float.Lerp(s.X, Middle(484), Smooth(s.Z, 484, z)) : Middle(z), Level + .3f - .012f * (z - back), z);
             var below = new River(new([.. Enumerable.Range(0, 24).Select(i => On(float.Lerp(back, To + 3.5f, i / 23f)))], 8.6f, 1, 1.4f), 1.1f, .3f, [.. Fallen.Where(f => f.Size > .7f && MathF.Abs(f.At.X - Middle(f.At.Z)) < 3).Select(f => new Vector3(f.At.X, f.At.Z, .45f * f.Size))]) { Margin = 1.2f };
-            var above = new River(new([new(s.X, Lip + .06f, s.Z - 3.4f), new(s.X, Lip + .03f, s.Z - 1.4f), new(s.X, Lip, s.Z + 1.2f)], 3.4f, .4f, .8f), 3.0f, .35f) { Margin = 0 };
-            _water = new(null, null, null, above, below); _water.PourInto(_water, new(s.X + 1.35f, Lip - .45f, s.Z + 1.2f), new(s.X - 1.35f, Lip - .45f, s.Z + 1.2f)); _shown = new(_water) { Distance = 300, Rivers = new(new(1.9f, 1.25f, 1.35f), new(.007f, .011f, .009f), .03f, .5f, .8f) };
+            var above = new River(new([new(s.X, Lip + .06f, s.Z - 1.4f), new(s.X, Lip + .03f, s.Z + 1.4f), new(s.X, Lip, Blade.WaterShelf.Lip)], 5.0f, .4f, .8f), 3.0f, .35f) { Margin = 0 };
+            _water = new(null, null, null, above, below); _water.PourInto(_water, new(s.X + 2.35f, Lip - .45f, Blade.WaterShelf.Lip), new(s.X - 1.75f, Lip - .45f, Blade.WaterShelf.Lip)); _shown = new(_water) { Distance = 300, Rivers = new(new(1.9f, 1.25f, 1.35f), new(.007f, .011f, .009f), .03f, .5f, .8f) };
         }
         public void Draw(Canvas canvas, long tick) { if (tick < _tick || tick > _tick + 8) _tick = tick - 1; for (; _tick < tick; _tick++) _water.Step(); _shown.Append(canvas.Scene, canvas.Blend); var foot = _water.Falls[0].Foot; canvas.Scene.Batches.Add(new(Boil.Value, [new(Matrix4x4.CreateTranslation(foot + new Vector3(0, .035f, 0)), new(canvas.Time % 3600, 0, 0, 1))]) { Passes = RenderPass.Transparent }); }
     }
@@ -175,7 +175,7 @@ internal static class Chasm
         Mist.Clear(); float night = w.Hour is > 19 or < 5.5f ? .16f : 1; var s = Spring.Value; for (int k = 0; k < 110; k++)
         {
             bool spray = k < 34; float clock = canvas.Time / (spray ? 7 : 19) + Dice(k, 71), turn = MathF.Floor(clock), age = clock - turn; int id = k * 97 + (int)(turn % 1000); float a = SeededNoise.At(id, 1, 1672), b = SeededNoise.At(id, 2, 1673);
-            float z = spray ? s.Z + 4.2f + 5 * age + 2 * b : 482 + 31 * b, x = Middle(z) + (a - .5f) * (spray ? 2 + 4 * age : 6.5f); var p = new Vector3(x + .5f * MathF.Sin(canvas.Time * .2f + k), Level + (spray ? .6f + 5.5f * MathF.Sqrt(age) : .8f + 3.2f * age), z + 1.5f * age); float size = spray ? 2.4f + 5.5f * age : 6.0f + 4.5f * age;
+            float z = spray ? Blade.WaterShelf.Lip + 3.0f + 5 * age + 2 * b : 482 + 31 * b, x = Middle(z) + (a - .5f) * (spray ? 2 + 4 * age : 6.5f); var p = new Vector3(x + .5f * MathF.Sin(canvas.Time * .2f + k), Level + (spray ? .6f + 5.5f * MathF.Sqrt(age) : .8f + 3.2f * age), z + 1.5f * age); float size = spray ? 2.4f + 5.5f * age : 6.0f + 4.5f * age;
             float cover = (spray ? .15f : .075f) * Smooth(0, .25f, age) * (1 - Smooth(.55f, 1, age)) * Easing.Smooth(Math.Clamp((Vector3.Distance(p, canvas.Eye) - size * .5f) / 4, 0, 1)); if (cover > .01f) Mist.Add(new Puff(p, size, new Vector3(.30f, .34f, .36f) * night, cover, a, 0, age, canvas.Time - age * 19));
         }
         if (Mist.Count > 0) Mist.Draw(canvas.Scene);
