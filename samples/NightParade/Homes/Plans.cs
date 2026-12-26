@@ -27,7 +27,7 @@ internal static class Plans
         ["icefall"] = Pass.Harp.Solids,
         ["watch"] = Pass.Watch.Solids,
         ["yunomori"] = p => { Pass.Yunomori.Solids(p); Pass.Fishing.Solids(p); },
-        ["amagaura"] = p => { Coast.Amagaura.Solids(p); Coast.DryStep.Solids(p); },
+        ["amagaura"] = p => { Coast.Amagaura.Solids(p); Coast.DryStep.Solids(p); Coast.Wedded.Solids(p); },
         ["reeds"] = Coast.Landings.Solids,
         ["tokowa"] = White.Tokowa.Solids,
         ["northshore"] = Island.Driftwood.Solids,
