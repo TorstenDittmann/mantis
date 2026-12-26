@@ -509,7 +509,7 @@ internal static class Wardrobe
     public static IEnumerable<float> Load(World world)
     {
         // Who begins the same chapter once more, after a fall or from the title, finds the men dressed.
-        if (_for != world.Chapter.Number) { (_for, _dressed) = (world.Chapter.Number, []); Stays.Clear(); lock (Closely) Closely.Clear(); } string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
+        if (_for != world.Chapter.Number) { (_for, _dressed, _close) = (world.Chapter.Number, [], false); Stays.Clear(); lock (Closely) Closely.Clear(); } string self = Voices.Self(world); var men = world.Beings.OfType<Person>().Select(p => p.Dress(world)).ToHashSet(); if (self != "elder") men.Add(self); if (world.Chapter.Number is 3 or 5 or 7 or 14) men.Add(world.Chapter.Number == 5 ? "mctighe" : "danforth");
         var all = men.SelectMany(m => new[] { (Man: m, Level: 2), (Man: m, Level: 3) }).Append((Man: self, Level: Self)).Where(m => m.Man != "elder").ToArray(); var made = new SkinnedModel[all.Length];
         if (!MantisProject.Work.Alone) foreach (float done in MantisProject.Work.Steps(all, m => m.Level == Self ? Below(m.Man) : Cut(m.Man, m.Level), made)) yield return done;
         else for (int i = 0; i < all.Length; i++) { var (id, level) = all[i]; if (Kept(Heads, (id, level)) is { } known) { made[i] = known; continue; } while (!Here(id)) yield return (float)i / all.Length; if (level == Self) made[i] = Below(id); else { var parts = new List<SkinPart>(); foreach (int _ in Sew(Outfit.Of(id), level, parts, null)) yield return (float)i / all.Length; made[i] = Done(id, level, parts); } yield return (i + 1f) / all.Length; }
@@ -517,6 +517,10 @@ internal static class Wardrobe
     }
     // Whom the chapter began with. They stay until the next one.
     private static SkinnedModel[] _dressed = []; private static int _for;
+    // Whether somebody was seen from near behind the page.
+    private static bool _close;
+    /// <summary>One man from near, for a chapter whose beats all begin with everybody some steps away. See <see cref="Place.Every"/>.</summary>
+    public static void Every(Scene scene, World world) { if (!_close && world.Beings.OfType<Person>().FirstOrDefault() is { } man && man.Dress(world) is var id && Here(id)) Cut(id, 1).CreatePose(SkinningMode.Gpu).AddTo(scene, Matrix4x4.CreateTranslation(man.Feet), Vector4.One); }
 
     /// <summary>The same model if it is there. If not, it is made meanwhile: beside the game, or in a browser one piece of it for every third time that somebody asks.</summary>
     public static SkinnedModel? Ask(string id, int hairs)
@@ -529,7 +533,7 @@ internal static class Wardrobe
     private static readonly List<Order> Making = [];
     private static SkinnedModel Done(string id, int hairs, List<SkinPart> parts)
     {
-        if (Kept(Heads, (id, hairs)) is { } known) return known; var made = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, hairs)] = new(made); Stay(made, hairs is 0 or 1);
+        if (Kept(Heads, (id, hairs)) is { } known) return known; var made = new SkinnedModel([.. parts], Rest, []).Drawn(); Heads[(id, hairs)] = new(made); Stay(made, hairs is 0 or 1); if (hairs < 2) _close |= Early;
         if (Environment.GetEnvironmentVariable("MAD_CUT") != null) foreach (var q in parts) Console.Error.WriteLine($"CUT {id} {hairs} {q.Name} {q.Mesh.IndexCount / 3} triangles, {q.Mesh.VertexCount} x {q.Morphs.Count}: {string.Join(" ", q.Morphs)}"); return made;
     }
 
