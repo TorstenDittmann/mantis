@@ -111,6 +111,12 @@ internal static class Ground
         return all;
     }
 
+    /// <summary>Whether somebody at this place stands in the sea or in the lagoon, too deep to walk.</summary>
+    public static bool Deep(Vector3 p)
+    {
+        float land = Height(p.X, p.Z); return Lagoon.Edge(p.X, p.Z) < 0 && land < Lagoon.Level - .9f && Floor(p) < Lagoon.Level - .9f || land < Isle.Sea - 1.1f && Floor(p) < Isle.Sea - 1.1f;
+    }
+
     /// <summary>Walk: slide along what stands in the way, climb steps, and stop at cliffs and deep water.</summary>
     public static Vector3 Walk(Vector3 from, Vector3 by, float radius)
     {
@@ -143,8 +149,7 @@ internal static class Ground
                 p += outX < outZ ? Scale(right, x < 0 ? -outX : outX) : Scale(b.Front, z < 0 ? -outZ : outZ);
             }
         }
-        if (Lagoon.Edge(p.X, p.Z) < 0 && Height(p.X, p.Z) < Lagoon.Level - .9f && Floor(p with { Y = from.Y }) < Lagoon.Level - .9f) p = from;
-        if (Height(p.X, p.Z) < Isle.Sea - 1.1f && Floor(p with { Y = from.Y }) < Isle.Sea - 1.1f) p = from;
+        if (Deep(p with { Y = from.Y })) p = from;
         return p with { Y = Floor(p with { Y = from.Y }) };
     }
 

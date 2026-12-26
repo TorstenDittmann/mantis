@@ -230,8 +230,8 @@ internal static class Own
         if (w.Fact("own.step") is { Length: > 0 } left) { var at = On(StepAt); yield return new("own.step", at, "Pick it up", g => { g.Facts["own.has." + left] = "1"; g.Facts.Remove("own.step"); g.Cue(left == "ape" ? "bell" : "cloth", at, .5f); }) { Reach = 2.6f }; }
     }
     /// <summary>Beside the shop of the paper maker, and beside the door of Granny Suma.</summary>
-    private static readonly Lazy<Vector3> Paper = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 13); return Ground.On(at + outward * .15f + new Vector3(-outward.Z, 0, outward.X) * 1.25f); }), Seed = new(() => { var outward = Tale.Town.Out(true); return Ground.On(Tale.Town.Suma + outward * .55f + new Vector3(-outward.Z, 0, outward.X) * 1.30f); });
-    private static readonly Lazy<Vector3> Hoops = new(() => Ground.On(Momiji.Forge.On(-1.75f, 0, 2.95f))), Cotton = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 22); return Ground.On(at + outward * .20f + new Vector3(-outward.Z, 0, outward.X) * 1.35f); });
+    internal static readonly Lazy<Vector3> Paper = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 13); return Ground.On(at + outward * .15f + new Vector3(-outward.Z, 0, outward.X) * 1.25f); }), Seed = new(() => { var outward = Tale.Town.Out(true); return Ground.On(Tale.Town.Suma + outward * .55f + new Vector3(-outward.Z, 0, outward.X) * 1.30f); });
+    internal static readonly Lazy<Vector3> Hoops = new(() => Ground.On(Momiji.Forge.On(-1.75f, 0, 2.95f))), Cotton = new(() => { var (_, at, outward) = Momiji.Doors.First(d => d.House == 22); return Ground.On(at + outward * .20f + new Vector3(-outward.Z, 0, outward.X) * 1.35f); });
     private static void Bathes(ProjectGame w, Vector3 at)
     {
         int bath = Bath(w) + 1; w.Facts["own.bath"] = bath.ToString(); Of(w).Does = w.Tick; if (bath == 1) { w.Cue("wood", at, .9f); w.Cue("leaves", at, .7f); w.Cue("rope", at, .5f); return; }
