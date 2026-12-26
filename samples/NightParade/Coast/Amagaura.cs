@@ -63,19 +63,19 @@ internal static class Amagaura
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
+        Beach(canvas, game, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
     }
 
-    private static void Beach(Canvas canvas, float t, float hour)
+    private static void Beach(Canvas canvas, ProjectGame w, float t, float hour)
     {
         float far = Vector3.Distance(canvas.Eye, In(0, 0, 0)); if (far > 400) return; Roofed.Draw(canvas, Stand(default));
         for (int bay = 0; bay < 6; bay++)
         {
-            if (bay == Shed.Kept) continue; float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
+            if (bay == Shed.Kept && !Lend.Six_(w)) continue; float x = Shed.Middle(bay) + .10f * (Maker.Dice(bay, 960) - .5f), z = .35f + .7f * (Maker.Dice(bay, 961) - .5f), back = Low(x, -1.7f), front = Low(x, 1.5f);
             Dry.Draw(canvas, Stand(new(x, back + .13f + (front - back) * (z + 1.7f) / 3.2f, z), .05f * (Maker.Dice(bay, 962) - .5f), MathF.Atan2(back - front, 3.2f)), copy: bay);
         }
         // Every evening somebody lights a lamp in the place where no boat is.
-        if (hour is > 5.6f and < 17.6f) return; float glow = Homestead.Glow(canvas), flicker = 1 + .05f * MathF.Sin(t * 7.3f) + .04f * MathF.Sin(t * 17.1f);
+        if (hour is > 5.6f and < 17.6f || Lend.Done(w) != "") return; float glow = Homestead.Glow(canvas), flicker = 1 + .05f * MathF.Sin(t * 7.3f) + .04f * MathF.Sin(t * 17.1f);
         Shed.Paper.Draw(canvas, Stand(Shed.Lamp), RenderPass.Color, light: glow * flicker);
         canvas.Lights.Add(LocalLight.Point(In(Shed.Lamp.X, Shed.Lamp.Y - .05f, Shed.Lamp.Z), new Vector3(1, .56f, .24f) * .30f * flicker, 9, far < 24) with { Scatter = .25f, Falloff = 1.4f });
     }

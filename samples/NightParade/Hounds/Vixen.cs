@@ -45,7 +45,7 @@ internal sealed class Vixen
         if (!_begun) { _begun = true; Feet = On(Starts, .6f); Ahead = Unit(Flat(On(Starts + 4) - Feet)); }
         Ticks++; _since++; _look = null; _still = Far(h.Feet, h.FeetBefore) < .004f ? _still + 1 : 0; float far = Far(h.Feet, Feet); var before = Feet;
         // A blade, an arrow or somebody who runs at her: then she is an animal like any other.
-        bool afraid = Now is Does.Sees or Does.Leads && far < 26 && (h.Act == MantisProject.Blade.Act.Cut || h.Bow.Drawn > 0 || h.Bow.Flown.Count > 0) || Now != Does.Flees && far < 3.2f; if (afraid) { To(Does.Flees); w.Cue("whine", Feet, .5f); }
+        bool afraid = Now is Does.Sees or Does.Leads && far < 26 && (h.Act == MantisProject.Blade.Act.Cut || h.Bow.Drawn > 0 || h.Bow.Flown.Count > 0) || Now != Does.Flees && far < (w.Fact("astray.snare") == "freed" ? 1.3f : 3.2f); if (afraid) { To(Does.Flees); w.Cue("whine", Feet, .5f); }
         switch (Now)
         {
             case Does.Hunts: Hunts(w, far); break;
