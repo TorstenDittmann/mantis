@@ -21,5 +21,9 @@ static class Meadow
         book.Takes("boar_hoof", 6, (k, d) => Rows(.42, (Hoof(k, d.Between(.8, .95)), 1, 0), (Hoof(k + 2, d.Between(.9, 1.05)), .55, .075)), -17, 4);
         // A hind gives the alarm: one hoarse bark, and nobody grazes any more.
         double[] barks = [3.3, 8.1, 11.6, 17.42, 19.8]; book.Takes("hind_bark", 5, (k, d) => T(203593, barks[k], .75).High(520).Low(2600).Fade(.03, .3).Even(), -20, 4);
+        // A small sandal deep in the mud. The first pull stretches it and the mud keeps it, the second ends with the hole letting go and filling with water.
+        double[] Suck(Dice d, double from, double low) => Rows(1.5, (T(589484, .04, .5).Speed(.46).High(110).Low(low).Fade(.12, .12).Even(), 1, 0), (T(495077, from, .9).Speed(.62).High(90).Low(1500).Shape(t => .15 + .85 * Min(1, t / 1.1)).Fade(.2, .25).Even(), .55, .05));
+        book.Takes("mud_holds", 2, (k, d) => Rows(1.9, (Suck(d, k == 0 ? 2.5 : 8.2, 2600), 1, 0), (T(524949, k == 0 ? 7.0 : 23.0, .5).Speed(.8).High(150).Fade(.01, .3).Even(), .35, 1.12)), -20, 4);
+        book.Takes("mud_yields", 2, (k, d) => Rows(2.3, (Suck(d, k == 0 ? 5.3 : 11.0, 3600), .8, 0), (T(495077, k == 0 ? 4.83 : 13.88, .22).Speed(.85).High(110).Strike().Fade(.001, .12).Even(), 1.3, 1.02), (T(524949, k == 0 ? 37.2 : 31.6, .9).Speed(.9).High(300).Fade(.02, .5).Even(), .4, 1.12)), -18, 4);
     }
 }

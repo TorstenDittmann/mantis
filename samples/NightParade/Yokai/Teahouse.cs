@@ -60,9 +60,16 @@ internal sealed class Teahouse : Hunt
     internal static void Word(ProjectGame w)
     {
         if (!Air.Dark(w) && w.Fact("lantern.tonight") != "") w.Facts.Remove("lantern.tonight"); if (w.Tick % 20 != 0 || w.Fact("lantern.word") != "" || !Quiet(w) || w.Fact("mill.night") == "" || Air.Dark(w) || w.Running != null || w.VoiceTicks > 0 || w.LineTicks > 0) return;
-        foreach (var one in w.Souls) if (one.Here && one.Id is "shichi" or "otama" or "gonta" or "sada" or "jinbei" && one.Here && Far(one.Feet, w.Hunter.Feet) < 6.5f)
-            { w.Facts["lantern.word"] = one.Id; w.Speak(one.Id == "shichi" ? "“There was no light,” says the tea seller, although nobody has asked. “Not on any road. Not last night.”" : "“It went along the road again last night, that light,” says " + one.Name + ". “At the height of a hand. There is no hand.”", 330); return; }
+        foreach (var one in w.Souls) if (one.Here && one.Id is "shichi" or "otama" or "jinbei" && Far(one.Feet, w.Hunter.Feet) < 6.5f)
+            { w.Facts["lantern.word"] = one.Id; w.Speak(Again(one.Id), 330); return; }
     }
+    /// <summary>Whole sentences, one for each of them, because a recorded voice is found by the whole text.</summary>
+    private static string Again(string who) => who switch
+    {
+        "shichi" => "“There was no light,” says the tea seller, although nobody has asked. “Not on any road. Not last night.”",
+        "otama" => "“It went along the road again last night, that light,” says Otama. “At the height of a hand. There is no hand.”",
+        _ => "“It went along the road again last night, that light,” says Jinbei. “At the height of a hand. There is no hand.”"
+    };
     /// <summary>On a road that does not lead home it stands for a while, and then there is no oil left. Whoever goes another way loses sight of it.</summary>
     public override void Tick(ProjectGame w)
     {
