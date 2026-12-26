@@ -1,5 +1,66 @@
 [
  {
+  "id": "bea2af50",
+  "who": "hyogo",
+  "says": "Forgive us. We would like your sword, please.",
+  "text": "“Forgive us,” says the one in front, and bows. “We would like your sword, please.”"
+ },
+ {
+  "id": "1d31db98",
+  "who": "hyogo",
+  "says": "That is a pity. Mind the root behind you.",
+  "text": "“That is a pity,” he says. “Mind the root behind you.”"
+ },
+ {
+  "id": "69a1da63",
+  "who": "hyogo",
+  "says": "Excuse us.",
+  "text": "“Excuse us,” he says, and they come."
+ },
+ {
+  "id": "2756f33b",
+  "who": "hyogo",
+  "says": "Oh. Then please take your time.",
+  "text": "“Oh,” he says. “Then please take your time.”"
+ },
+ {
+  "id": "13c38620",
+  "who": "moku",
+  "says": "Hyogo? Where are you?",
+  "text": "“Hyogo?” somebody asks behind you. “Where are you?”",
+  "how": "loud, calling into the dark, worried"
+ },
+ {
+  "id": "69685cd7",
+  "who": "hyogo",
+  "says": "Thank you.",
+  "text": "“Thank you,” says Hyogo. He looks at his hand for a while."
+ },
+ {
+  "id": "a46b6636",
+  "who": "denji",
+  "says": "He had only asked.",
+  "text": "“He had only asked,” says the one with the lantern."
+ },
+ {
+  "id": "ef1e3aab",
+  "who": "hyogo",
+  "says": "There are three of us.",
+  "text": "“There are three of us,” says Hyogo, and divides it into four."
+ },
+ {
+  "id": "82fb3b03",
+  "who": "hyogo",
+  "says": "Would they take three?",
+  "text": "“Would they take three?” asks Hyogo."
+ },
+ {
+  "id": "1b9b5bc3",
+  "who": "moku",
+  "says": "I have sold it. It had never been out.",
+  "text": "“I have sold it,” says Moku. “It had never been out.”"
+ },
+ {
   "id": "958aa46a",
   "who": "fuki",
   "says": "They fly all mixed up. I cannot tell which ones are ours.",
@@ -2986,10 +3047,10 @@
   "text": "“Somebody looked up for me,” he says."
  },
  {
-  "id": "241e22a9",
+  "id": "6a9da342",
   "who": "-",
-  "says": "Come. I shall not ask what it costs.",
-  "text": "“Come,” it says. “I shall not ask what it costs.” The ink is still wet, and hard."
+  "says": "Come. I shall not ask what it costs. And when my gate has held, I shall say to you: enough.",
+  "text": "“Come,” it says. “I shall not ask what it costs. And when my gate has held, I shall say to you: enough.” The ink is still wet, and hard."
  },
  {
   "id": "1b92216b",
@@ -3006,11 +3067,35 @@
   "how": "very soft, very close, cool and even, without any breath, almost no voice, a quiet reproach"
  },
  {
+  "id": "87edfc76",
+  "who": "guest",
+  "says": "You put a cup out for me. It was still warm.",
+  "text": "“You put a cup out for me,” she says. “It was still warm.”"
+ },
+ {
+  "id": "b13a047a",
+  "who": "guest",
+  "says": "There was none here, you said. I asked next door.",
+  "text": "“There was none here, you said,” she says. “I asked next door.”"
+ },
+ {
+  "id": "47e9a856",
+  "who": "guest",
+  "says": "You sat in the water. I heard you breathe.",
+  "text": "“You sat in the water,” she says. “I heard you breathe.”"
+ },
+ {
   "id": "f1c00a3a",
   "who": "guest",
   "says": "How warm it is where you are.",
   "text": "“How warm it is where you are,” she says.",
   "how": "very soft, very close, cool and even, without any breath, almost no voice, longing"
+ },
+ {
+  "id": "cb57249a",
+  "who": "guest",
+  "says": "Forgive me. You had already given me one.",
+  "text": "“Forgive me,” she says. “You had already given me one.”"
  },
  {
   "id": "fe351301",
@@ -3052,6 +3137,13 @@
   "says": "We sang so loud. We only wanted you to be warm.",
   "text": "“We sang so loud. We only wanted you to be warm.”",
   "how": "close to tears, very quiet, ashamed"
+ },
+ {
+  "id": "82502d03",
+  "who": "guest",
+  "says": "Two cups. In eight winters.",
+  "text": "“Two cups,” she says, and looks at you. “In eight winters.”",
+  "gap": 1.1
  },
  {
   "id": "9c7f4757",
@@ -4305,6 +4397,78 @@
   "says": "Genpachi.",
   "text": "“Genpachi.”",
   "how": "almost a whisper, saying the name of a man standing close"
+ },
+ {
+  "id": "956381d9",
+  "who": "oyuki",
+  "says": "I forgot to shut the door. It was a quiet night.",
+  "text": "“I forgot to shut the door,” says Oyuki. “It was a quiet night.”"
+ },
+ {
+  "id": "1e002afd",
+  "who": "suma",
+  "says": "A quiet night. At my age one notices that.",
+  "text": "“A quiet night,” says Granny Suma. “At my age one notices that.”"
+ },
+ {
+  "id": "6bbf9bcc",
+  "who": "otama",
+  "says": "You smell of lamp oil. Eat something.",
+  "text": "“You smell of lamp oil,” says Otama. “Eat something.”"
+ },
+ {
+  "id": "ec910333",
+  "who": "headman",
+  "says": "A quiet night. What would one pay you for?",
+  "text": "“A quiet night,” says the headman. “What would one pay you for?”"
+ },
+ {
+  "id": "65886ffc",
+  "who": "chiyo",
+  "says": "I slept. I did not even turn over.",
+  "text": "“I slept,” says Chiyo. “I did not even turn over.”"
+ },
+ {
+  "id": "8baa475a",
+  "who": "kichi",
+  "says": "I stayed awake. For nothing!",
+  "text": "“I stayed awake,” says Kichi. “For nothing!”"
+ },
+ {
+  "id": "252cd4e4",
+  "who": "jinbei",
+  "says": "A quiet night. One could have carried something.",
+  "text": "“A quiet night,” says Jinbei. “One could have carried something.”"
+ },
+ {
+  "id": "69075d08",
+  "who": "smith",
+  "says": "Quiet. That is bad for trade.",
+  "text": "“Quiet,” says the smith. “That is bad for trade.”"
+ },
+ {
+  "id": "610ed99c",
+  "who": "keeper",
+  "says": "A quiet night. Nobody wanted tea.",
+  "text": "“A quiet night,” says Shichi. “Nobody wanted tea.”"
+ },
+ {
+  "id": "aeddc746",
+  "who": "miller",
+  "says": "It was quiet. It still is.",
+  "text": "“It was quiet,” says the miller. He listens for a while. “It still is.”"
+ },
+ {
+  "id": "69ed0714",
+  "who": "daughter",
+  "says": "There were none last night. I counted twice.",
+  "text": "“There were none last night,” says Suzu. “I counted twice.”"
+ },
+ {
+  "id": "feda0284",
+  "who": "sakubei",
+  "says": "They are behind me now. It is easier on the neck.",
+  "text": "“They are behind me now,” says Sakubei. “It is easier on the neck.”"
  },
  {
   "id": "ab4446d0",

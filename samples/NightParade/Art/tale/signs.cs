@@ -76,6 +76,34 @@ Paint("find_wheel", 300, 320, s =>
     void Five(float x, float y, float z, int many, int seed) { (float X, float Y, float R)[][] five = [[(x - z, y - z, z * .13f), (x + z, y - z * 1.06f, z * .15f)], [(x, y - z, z * .14f), (x + z * .03f, y + z, z * .13f)], [(x + z * .1f, y - z * .08f, z * .13f), (x + z * .78f, y - z * .12f, z * .10f)], [(x - z * .62f, y - z * .22f, z * .14f), (x - z * .60f, y + z * .95f, z * .11f)], [(x - z * 1.1f, y + z, z * .14f), (x + z * 1.15f, y + z * .96f, z * .17f)]]; for (int i = 0; i < many; i++) Pull(s, five[i], 1, .95f, seed == 90, seed + i); }
     Five(122, 78, 21, 5, 20); Five(182, 80, 21, 5, 30); Five(122, 146, 21, 5, 40); Five(182, 148, 21, 5, 50); Five(150, 226, 30, 5, 90);
 });
+// Where something slides into the water on its belly, again and again: a smooth trough between two banks, and scales in it.
+Paint("find_slide", 420, 320, s =>
+{
+    Pull(s, [(70, 40, 5), (112, 110, 9), (176, 176, 10), (246, 226, 6)], 1.0f, .9f, false, 3); Pull(s, [(176, 26, 4), (212, 92, 7), (268, 146, 8), (326, 182, 5)], 1.0f, .85f, false, 13);
+    Wash(s, [(92, 40), (168, 30), (206, 98), (262, 154), (318, 190), (252, 224), (184, 172), (122, 106)], .20f, false, 23); foreach (var (x, y, k) in new[] { (128, 66, 1), (166, 92, 2), (188, 132, 3), (226, 158, 4), (252, 190, 5) }) Pull(s, [(x - 7, y + 4, 1.6f), (x, y - 5, 2.4f), (x + 8, y + 3, 1.4f)], 1.1f, .85f, false, 30 + k);
+    for (int k = 0; k < 3; k++) Pull(s, [(210 - k * 26, 252 + k * 20, 1.4f), (276, 244 + k * 22, 3.2f), (340 + k * 12, 236 + k * 24, 3), (398, 246 + k * 20, 1)], .8f, .7f, false, 50 + k);
+});
+// An arrow whose point has met something hard.
+Paint("find_arrow", 440, 280, s =>
+{
+    Pull(s, [(58, 52, 4), (190, 122, 4.5f), (326, 192, 4.5f)], 1.1f, .92f, false, 3); Pull(s, [(322, 190, 8), (356, 210, 9), (374, 196, 7), (362, 172, 2)], 1.1f, .95f, false, 9);
+    for (int k = 0; k < 6; k++) { float x = 66 + k * 13, y = 56 + k * 6.9f; Pull(s, [(x, y, 2.4f), (x - 6, y - 16, 2.2f), (x - 20, y - 27, 1)], 1.0f, .8f, false, 20 + k); Pull(s, [(x, y, 2.4f), (x - 15, y + 8, 2.2f), (x - 32, y + 8, 1)], 1.0f, .8f, false, 40 + k); }
+    Pull(s, [(300, 170, 5), (306, 182, 5), (302, 190, 4)], 1.1f, .6f, true, 60);
+});
+// A gate in a channel, and under it nothing but cracks.
+Paint("find_sluice", 420, 330, s =>
+{
+    Pull(s, [(112, 30, 7), (116, 130, 8), (112, 232, 7)], 1.1f, .92f, false, 3); Pull(s, [(306, 26, 7), (302, 128, 8), (308, 236, 7)], 1.1f, .92f, false, 13); Pull(s, [(78, 58, 6), (210, 50, 8), (344, 60, 5)], 1.0f, .92f, false, 23);
+    for (int k = 0; k < 3; k++) Pull(s, [(128, 96 + k * 26, 7), (210, 92 + k * 26, 9), (292, 97 + k * 26, 7)], .95f, .55f, false, 30 + k);
+    Pull(s, [(150, 214, 3), (176, 240, 2.4f), (170, 276, 1.6f), (188, 302, 1)], 1.0f, .9f, false, 41); Pull(s, [(176, 240, 2.4f), (214, 246, 2.6f), (250, 226, 2), (268, 212, 1)], 1.0f, .9f, false, 42); Pull(s, [(214, 246, 2.4f), (226, 274, 2), (260, 296, 1)], 1.0f, .9f, false, 43); Pull(s, [(226, 274, 1.6f), (204, 290, 1)], 1.0f, .9f, false, 44);
+});
+// A hole that a hand has dug, with the marks of the fingers at its edge.
+Paint("find_spring", 420, 300, s =>
+{
+    Pull(s, [(92, 168, 5), (120, 104, 8), (206, 78, 9), (296, 100, 8), (330, 166, 6)], 1.0f, .92f, false, 3); Pull(s, [(330, 166, 5), (292, 222, 7), (208, 240, 8), (122, 222, 6), (92, 172, 3)], .85f, .85f, false, 13);
+    Wash(s, [(116, 166), (140, 122), (208, 104), (280, 122), (306, 166), (276, 206), (208, 220), (138, 204)], .62f, false, 23); for (int k = 0; k < 4; k++) Pull(s, [(320 + k * 9, 92 + k * 17, 5), (346 + k * 8, 72 + k * 18, 4), (376 + k * 5, 60 + k * 19, 1.4f)], 1.0f, .85f, false, 30 + k);
+    Pull(s, [(172, 178, 1), (206, 186, 2.6f), (244, 176, 1)], .9f, .3f, true, 50);
+});
 Paint("find_Satori1", 400, 300, s => { Ape(s, 128, 150, MathF.PI + .16f, 128, 1, 3); Ape(s, 268, 146, MathF.PI - .12f, 128, -1, 23); });
 Paint("find_Sarugami3", 460, 300, s => { Ape(s, 60, 236, .10f, 54, 1, 3); Ape(s, 118, 156, .06f, 54, -1, 13); Ape(s, 62, 78, .55f, 54, 1, 23); Pull(s, [(116, 70, 2), (206, 28, 4), (302, 44, 5), (356, 92, 1)], .35f, .55f, true, 41); Ape(s, 382, 150, .10f, 54, -1, 33); Ape(s, 420, 74, .06f, 54, 1, 43); });
 Paint("find_Sarugami2", 460, 260, s =>
