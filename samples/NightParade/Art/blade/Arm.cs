@@ -12,7 +12,7 @@ static class Arm
     public static void Fire(string folder)
     {
         var kiln = new Kiln("arm", Joints(), Bones()); kiln.Sometimes.UnionWith(["splints", "plate", "beads"]);
-        kiln.Clay("skin", "skin", _hand, .0011f, 6500, All, .011f, care: p => p.Z < Wrist - .06f ? 2 : 1, paint: Nails);
+        kiln.Clay("skin", "skin", _hand, .0011f, 6500, All, .011f, care: p => p.Z < Wrist - .06f ? 2 : 1, paint: Nails, dark: Between);
         kiln.Clay("sleeve", "cloth", _sleeve, .0018f, 3600, ["upper", "fore", "twist", "hand"], .06f, paint: (_, _) => .2f);
         kiln.Clay("wrap", "cloth", Wrap(), .0011f, 2600, ["twist", "hand"], .013f, paint: (_, _) => .95f); kiln.Clay("palm", "cloth", Strip(), .0011f, 1600, ["hand"], paint: (_, _) => .95f);
         // The iron of the left arm, and the beads of the right one.
