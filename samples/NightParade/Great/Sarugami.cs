@@ -146,7 +146,10 @@ internal sealed class Sarugami : Foe
             case Rite.Dizzy: face = null; if (Ticks > 290 && !Falls()) { _wait = 60; Go(Rite.Regards); } break;
             case Rite.Drops: face = null; if (Ticks == 20) { _w.Cue("slam", Feet, 1); _w.Quake(Feet, .7f); } if (Ticks > 110) { Go(Rite.Straightens); Says("“You did not see that.”"); } break;
             case Rite.Runs:
-                if (Ticks < 34) { _way = toward; turn = .12f; } else { face = null; way = _way; speed = Ticks < 78 ? 9.5f : 0; if (Ticks % 13 == 0) _w.Cue("tread", Feet, 1.1f); if (Ticks > 90) Go(Rite.Straightens); } break;
+                if (Ticks < 34) { _way = toward; turn = .12f; } else { face = null; way = _way; speed = Ticks < 78 ? 9.5f : 0; if (Ticks % 13 == 0 && Ticks < 91) _w.Cue("tread", Feet, 1.1f);
+                    // On wet ground it cannot stop, and slides on past you with stiff legs.
+                    if (Ticks == 78) { _slips = _hit ? 0 : Blade.Slick.At(_w, Feet); if (_slips > .2f) { _w.Cue("slides", Feet, .6f + .5f * _slips); _w.Once("It slides on the wet ground. For a moment its back is open.", 280); } } if (Ticks >= 78 && _slips > .2f) speed = 9.5f * _slips * MathF.Max(0, 1 - (Ticks - 78) / 34f);
+                    if (Ticks > 90 + (int)(26 * _slips)) { _slips = 0; Go(Rite.Straightens); } } break;
             // It stands up, pulls its robes straight, and hopes that nobody has looked.
             case Rite.Straightens: face = toward; turn = .02f; if (Ticks == 30) _w.Cue("cloth", Heart, .8f); if (Ticks > 130) { Turns(false); if (Mood == Rite.Straightens) Rest(); } break;
             case Rite.Kneels: face = far < 7 ? toward : null; break;
@@ -165,6 +168,7 @@ internal sealed class Sarugami : Foe
     {
         var dog = _w.Dog; if (dog.Mood is Dogs.Away or Dogs.Hurt) { Go(Rite.Regards); return; } way = Unit(it); float left = Length(it); speed = left > 2.6f ? 2.1f : 0; if (Ticks == 40 && Taken == 0) _w.Once("It looks at your dog. Offend it: turn your back, or kick over the baskets.", 220); if (Ticks > long_ && left < 4.6f) Take();
     }
+    private float _slips;
     private void Rest() { _wait = (Ashamed ? 80 : 100) + _dice.Next(0, 70) - 12 * Math.Min(_anger, 4); Go(Rite.Comes); }
     private bool Falls() { if (Ashamed || Health > 50) return false; Ashamed = true; _w.Hush(); Go(Rite.Drops); return true; }
     /// <summary>Where the dog lies: in the arm, and before that in the hand that lifts it.</summary>

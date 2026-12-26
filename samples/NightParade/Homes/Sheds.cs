@@ -35,15 +35,15 @@ internal static class Sheds
 
     // ---------------------------------------------------------------- what they are made of
 
-    private static void Post(Maker m, Vector3 foot, float high, int k, float thick = .115f, Vector3 lean = default)
+    internal static void Post(Maker m, Vector3 foot, float high, int k, float thick = .115f, Vector3 lean = default)
     {
         m.Log(Looks.Pillar, foot - new Vector3(0, .1f, 0), foot + lean + new Vector3(0, high, 0), thick * (1 + .25f * Roll(k)), thick * .78f, new((Roll(k + 1) - .5f) * .16f, 0, (Roll(k + 2) - .5f) * .12f), Trunk * (.8f + .3f * Roll(k + 3)), .08f, 7);
         float r = .34f + .12f * Roll(k + 4); m.Stone(Looks.Field, foot + new Vector3(.02f, .04f, .02f), new(r, r * .6f, r * .85f), Roll(k + 5) * 6, .85f, new Vector3(.95f, .98f, 1.04f) * (.8f + .3f * Roll(k + 6)), 8);
     }
-    private static void Beam(Maker m, Vector3 a, Vector3 b, int k, float thick = .095f, float bow = .05f) => m.Log(Looks.Pillar, a, b, thick, thick * .84f, new(0, bow, 0), Trunk * (.72f + .3f * Roll(k)), .07f, 7);
+    internal static void Beam(Maker m, Vector3 a, Vector3 b, int k, float thick = .095f, float bow = .05f) => m.Log(Looks.Pillar, a, b, thick, thick * .84f, new(0, bow, 0), Trunk * (.72f + .3f * Roll(k)), .07f, 7);
 
     /// <summary>A wall of boards, and no two equal. From <paramref name="a"/> to <paramref name="b"/>, as high as <paramref name="top"/> says at each part of the way.</summary>
-    private static void Boards(Maker m, Vector3 a, Vector3 b, Vector3 out_, Func<float, float> top, int k, float dark = 1)
+    internal static void Boards(Maker m, Vector3 a, Vector3 b, Vector3 out_, Func<float, float> top, int k, float dark = 1)
     {
         var way = b - a; float l = way.Length(); way /= l; for (float q = 0; q < l - .05f;)
         {
@@ -53,7 +53,7 @@ internal static class Sheds
     }
 
     /// <summary>A roof of planks as long as an arm span. <paramref name="at"/> takes a place along the ridge and one down the slope, both from 0 to 1.</summary>
-    private static void Planks(Maker m, Func<float, float, Vector3> at, Vector3 up, float wide, int rows, int k, int stones)
+    internal static void Planks(Maker m, Func<float, float, Vector3> at, Vector3 up, float wide, int rows, int k, int stones)
     {
         var along = Vector3.Normalize(at(1, .5f) - at(0, .5f)); if (m.Coarse) rows = Math.Max(1, rows / 2);
         m.Sheet(Looks.Reed, (u, v) => at(u, v) - up * .05f, 6, 4, -up, (u, v) => new(u * wide, v * 2), (_, _) => new(1.6f, 1.45f, 1.3f, 1));

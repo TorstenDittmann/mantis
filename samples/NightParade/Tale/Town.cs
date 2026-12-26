@@ -12,7 +12,7 @@ namespace MantisProject.Tale;
 internal static class Town
 {
     /// <summary>Points of the street, in the measures of <see cref="Wake.On"/>: along it into the town, and to the right.</summary>
-    public static Vector3 Board(float along = 0, float up = 1.45f) => Wake.On(13.3f + along, 4.6f, up);
+    public static Vector3 Board(float along = 0, float up = 1.45f) => Wake.On(13.3f + along, 4.295f, up);
     public static Vector3 Suma => Wake.On(2.6f, -4.1f);
     public static Vector3 Head => Wake.On(38.4f, -1.6f);
     public static Vector3 Tea => Wake.On(9.6f, 4.0f);
