@@ -30,6 +30,7 @@ internal static partial class All
         Tea,
         Temple,
         Travellers,
+        After,
         Umbrellas,
         Watch,
         Wayside,
