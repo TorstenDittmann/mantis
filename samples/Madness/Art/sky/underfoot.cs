@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Does the snow stay where it is when somebody walks over it? This one carries an eye over the land, step by step, and saves every picture with the pose of its camera, for a film and for comparing neighbours.
-// Usage: MAD_STAGE=print dotnet run -c Release samples/Madness/Art/sky/underfoot.cs -- OUTDIR X Z YAW [--pictures 24] [--speed 3] [--turn DEGREES A SECOND] [--down DEGREES=24] [--tick 60] [--size 960] [--every 1] [--slow]
+// Usage: MAD_STAGE=print dotnet run -c Release samples/Madness/Art/sky/underfoot.cs -- OUTDIR X Z YAW [--pictures 24] [--speed 3] [--turn DEGREES A SECOND] [--down DEGREES=24] [--tick 60] [--size 960] [--every 1] [--slow] [--lamp]
 //   YAW 0 looks north. The eye goes 1.7 metres over the land at that many metres a second, or stands and turns. Give "here" for X to start where the player stands (Z is then ignored).
 //   With --every 2 or more it also says how long the graphics card takes for a picture. --slow names every picture that took long to build.
 //   Needs a graphics card, or VK_ICD_FILENAMES with a software one.
@@ -20,7 +20,7 @@ using var notes = new StreamWriter(into + "/poses.txt"); double worst = 0, all =
 for (int k = -Warm; k < pictures * every; k++)
 {
     float gone = k / 60f, to = yaw + turn * MathF.PI / 180 * gone; var way = new Vector2(MathF.Sin(yaw), -MathF.Cos(yaw)); var at = start + way * (turn != 0 ? 0 : speed * gone); var eye = new Vector3(at.X, land.Height(at.X, at.Y) + 1.7f, at.Y); var look = new Vector3(MathF.Sin(to) * MathF.Cos(down), -MathF.Sin(down), -MathF.Cos(to) * MathF.Cos(down));
-    eyes[0] = new(eye, eye + look, MathF.PI / 3); game.StepCommand(game.Journey.Guide()); var watch = Stopwatch.StartNew(); var scene = game.Draw(true, 16f / 9, 0, 1); double took = watch.Elapsed.TotalMilliseconds; if (k > 0 && took > 9 && Array.IndexOf(args, "--slow") >= 0) Console.WriteLine($"picture {k}: {took:0.0} ms"); if (k > 0) { worst = Math.Max(worst, took); all += took; }
+    eyes[0] = new(eye, eye + look, MathF.PI / 3); game.StepCommand(game.Journey.Guide()); if (Array.IndexOf(args, "--lamp") >= 0) game.World.Hero.Lit = true; var watch = Stopwatch.StartNew(); var scene = game.Draw(true, 16f / 9, 0, 1); double took = watch.Elapsed.TotalMilliseconds; if (k > 0 && took > 9 && Array.IndexOf(args, "--slow") >= 0) Console.WriteLine($"picture {k}: {took:0.0} ms"); if (k > 0) { worst = Math.Max(worst, took); all += took; }
     bool keep = k >= 0 && k % every == 0; watch.Restart(); host.Draw(scene, keep ? $"{into}/{k / every:000}.png" : null); if (!keep && k > 0) drawn.Add(watch.Elapsed.TotalMilliseconds); if (keep) notes.WriteLine($"{eye.X} {eye.Y} {eye.Z} {look.X} {look.Y} {look.Z} {land.Height(eye.X, eye.Z)}");
     if (k == pictures * every - 1) Console.WriteLine($"{host.Triangles / 1e6:0.00}M triangles, {host.DrawCalls} draws, {all / Math.Max(1, k):0.0} ms to build a picture, {worst:0.0} at most{(drawn.Count > 0 ? $", {drawn.Order().ElementAt(drawn.Count / 2):0} ms to draw one" : "")}");
 }
