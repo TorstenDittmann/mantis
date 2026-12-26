@@ -160,7 +160,7 @@ internal static class Painted
     private static UiTexture? _map; private static int _walked = -1;
 
     /// <summary>The things that have a drawing, see the recipe.</summary>
-    private static readonly HashSet<string> Drawn = ["water_towel", "water_comb", "water_feet", "water_bar", "steps", "gift", "wheel", "Satori1", "Sarugami3", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
+    private static readonly HashSet<string> Drawn = ["ladle_rail", "ladle_nail", "ladle_open", "ladle_sixth", "water_towel", "water_comb", "water_feet", "water_bar", "steps", "gift", "wheel", "Satori1", "Sarugami3", "Hihi0", "Hihi1", "Hihi2", "Hihi3", "Satori0", "Satori2", "Satori3", "Sarugami0", "Sarugami1", "Sarugami2"];
     public static bool Has(string find) => Drawn.Contains(find);
 
     public static UiTexture Of(string name)

@@ -54,7 +54,7 @@ internal static class Lost
         var h = w.Hunter; var l = Astray.Child;
         if (Far(h.Feet, Hole) < 4 && !Astray.Done(w, "child")) yield return new("child.sandal", Lies + new Vector3(0, .05f, 0), "Pull it out of the mud", g =>
         {
-            var n = Games.GetValue(g, _ => new()); g.Cue("mud-pull", Hole, .8f); g.Cue("splash", Hole, .25f); if (++n.Pulls < 2) { g.Tell("It holds on. Somebody was pulled out of it upwards.", 230); return; } g.Facts["astray.child"] = "up"; g.Tell("As long as your hand. The strap is new, and tied with a double knot.", 260);
+            var n = Games.GetValue(g, _ => new()); g.Cue(n.Pulls == 0 ? "mud-pull" : "mud-yields", Hole, 1); g.Cue("splash", Hole, .25f); if (++n.Pulls < 2) { g.Tell("It holds on. Somebody was pulled out of it upwards.", 230); return; } g.Facts["astray.child"] = "up"; g.Tell("As long as your hand. The strap is new, and tied with a double knot.", 260);
         }) { Reach = 2.6f };
         if (Far(h.Feet, l.To) < l.Length && w.Fact("child.read") == "" && Ground.On(Astray.Point(l, l.Length * Stands) - Scale(Right(Astray.On(l, l.Length * Stands)), .55f)) is var stood && Far(h.Feet, stood) < 3) yield return new("child.read", stood, "Put your foot into the print", g => { g.Facts["child.read"] = "1"; g.Cue("cloth", stood, .3f); g.Tell("He has stood here. After that the steps are twice as long.", 250); }) { Reach = 2.4f };
         if (!Has(w) || Far(h.Feet, Amagaura.In(0, 0, 0)) > 90) yield break;

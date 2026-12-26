@@ -50,6 +50,7 @@ public sealed partial class ProjectGame
         ("nozuchi:near@11", false, [20]),
         ("nozuchi:heard@11", false, [900]),
         ("silk:six@20", true, [30]),
+        ("let:board@20", true, [30]),
         ("silk:pulls@20", true, [120]),
         ("silk:free@20", true, [40]),
         ("place:terraces@9", false, [20]),
@@ -73,6 +74,8 @@ public sealed partial class ProjectGame
         ("sticks:high@10", false, [20]),
         ("waited:last@10", false, [20]),
         ("stall:close@10", false, [20]),
+        ("beacons:smoke@10", false, [20]),
+        ("beacons:fire@21", false, [20]),
         ("guidepost:momiji@10", false, [20]),
         ("guidepost:tokowa@10", false, [20]),
         ("guidepost:board@9", false, [20]),
@@ -90,6 +93,7 @@ public sealed partial class ProjectGame
         ("hunt:parade:lead@3.7", true, [200, 700]),
         ("hunt:parade:street@4", true, [215, 2200]),
         ("hunt:parade:dark@4.1", true, [330, 1500, 3400]),
+        ("hunt:parade:dark:large@4.1", true, [328]),
         ("quiet:litter", true, [60, 700]), ("quiet:mine", true, [120]), ("quiet:out", false, [60]),
         ("at:-88,-290,69:parade.end=led+hunt.mill=settled@7.2", false, [20]),
         ("left:gate@17", false, [20]),
@@ -115,6 +119,10 @@ public sealed partial class ProjectGame
         ("temple:down@20.5", false, [20]),
         ("temple:sing@20.5", false, [20]),
         ("skiff:out:pours@20.2", true, [100]),
+        ("ladle:rain@20", true, [120]),
+        ("ladle:asks@20", true, [210]),
+        ("ladle:settled@20", true, [90, 1900]),
+        ("keel:road@20.5", false, [20]),
         ("coldfire:truth@21", false, [20]),
         ("at:-587,-418,-10:smithy.end=fire+smithy.later=1@19", false, [20]),
         ("at:-446,-198,45:bell.stand=in+bell.name.ape=1+bell.name.mill=1+bell.name.lantern=1+bell.name.water=1@12", false, [20]),
@@ -183,7 +191,7 @@ public sealed partial class ProjectGame
 
     public override IEnumerable<float> Loading()
     {
-        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 121, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
+        if (!Rehearses) yield break; var view = _view ??= new(this); int all = 126, at = 0; float Done() => MathF.Min(1, ++at / (float)all);
         foreach (int _ in Ready.Make()) yield return Done();
         try
         {

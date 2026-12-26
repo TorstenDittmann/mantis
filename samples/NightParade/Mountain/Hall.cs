@@ -60,7 +60,7 @@ internal static class Hall
     // ---------------------------------------------------------------- what they are made of
 
     private static Vector3 Hue(int c) => Maker.Hex(c);
-    private static readonly Look Basalt = new("granite", new Wear(.22f, .40f, .10f, .42f) { Uneven = .9f, Tint = new(.155f, .160f, .175f, .85f) }, 1.3f, true), Rough = new("fieldstone", new Wear(.4f, .4f, .45f) { Uneven = 1, Tint = new(.42f, .43f, .45f, .8f) }, 1.2f, true), Pale = new("granite", new Wear(.25f, .5f, .06f, .2f) { Uneven = .8f, Tint = new(.62f, .58f, .52f, .8f) }, 1, true),
+    private static readonly Look Basalt = new("granite", new Wear(.22f, .40f, .10f, .42f) { Uneven = .9f, Tint = new(.370f, .352f, .335f, .85f) }, 1.3f, true), Rough = new("fieldstone", new Wear(.4f, .4f, .45f) { Uneven = 1, Tint = new(.42f, .43f, .45f, .8f) }, 1.2f, true), Pale = new("granite", new Wear(.25f, .5f, .06f, .2f) { Uneven = .8f, Tint = new(.62f, .58f, .52f, .8f) }, 1, true),
         Shaft = new("cedar", new Wear(.55f, .55f, .10f) { Uneven = 1, Relief = 1.7f, Tint = new(.345f, .335f, .325f, .85f) }), Old = new("cedar", new Wear(.6f, .5f, .16f) { Uneven = 1, Relief = 1.3f, Tint = new(.50f, .46f, .42f, 1) }), Bright = new("hinoki", new Wear(.1f, .2f) { Uneven = .5f, Tint = new(1.05f, .86f, .64f, .9f) }), Lacquer = new("lacquer", new Wear(.5f, .6f, .04f) { Uneven = .9f, Relief = 1.2f, Tint = new(Hue(0x4e120b), 1) }),
         Under = new("smoked", new Wear(.4f, .3f, .05f) { Uneven = 1, Tint = new(1.25f, 1.12f, 1.0f, 1) }), Shingle = new("cedar", new Wear(.6f, .1f, .55f) { Uneven = 1, Relief = 1.4f, Tint = new(.40f, .40f, .35f, .8f) }), Green = new("fieldstone", new Wear(.3f, 0, 1) { Tint = new(.36f, .48f, .20f, .5f) }, .4f, true), Salt = new("ash", new Wear(0, 0) { Uneven = .2f, Relief = .4f, Tint = new(2.2f, 2.15f, 2.05f, .15f) }),
         Pearl = new("glaze", new Wear(.05f, .1f) { Uneven = .5f, Tint = new(.95f, .84f, .78f, .4f) }), Web = new("canvas", new Wear(0, 0) { Tint = new(1.25f, 1.22f, 1.15f, .1f), Thin = new(.5f, .5f, .46f) }), Horn = new("lacquer", new Wear(.15f, .5f) { Tint = new(.020f, .021f, .026f, 1) }), Quill = new("ash", default) { Plain = new(new(.012f, .013f, .019f, 1), 0, .30f) }, Seed = new("lacquer", new Wear(.2f, .2f) { Tint = new(.075f, .035f, .018f, 1) }), Leaf = new("washi", new Wear(.05f, 0) { Uneven = .3f, Both = true, Tint = new(.20f, .34f, .06f, .2f), Thin = new(.30f, .46f, .06f) }), Red = new("washi", new Wear(.2f, 0) { Uneven = .5f, Both = true, Tint = new(.42f, .07f, .022f, .3f) });
@@ -346,7 +346,7 @@ internal static class Hall
             "post" => (Of(Fox, 1.28f, .1f, .95f), Of(Fox, 1.28f, .9f, 0)), "sat" => (Before(Human, 1.6f), Of(Human, 0, .1f, 0)), "bowl" => (Before(Human, 1.9f, .1f), Of(Human, 0, .1f, 0)), "pool" => (new Vector3(1.6f, F + .1f, 3.6f), new(-1.5f, .6f, -2)), "crater" => (P(212 * Deg, 14.5f, .2f), P(222 * Deg, 40, -26)), "road" => (new(1.5f, 0, 27), new(0, 4, 0)), _ => (new Vector3(.6f, F + .1f, 12.6f), new(-1.2f, 1.7f, 0)) }; return (On(a), On(b));
     }
 
-    private static readonly Look Cliff = new("fieldstone", new Wear(.35f, 0, 0, .50f) { Uneven = .8f, Relief = 1.5f, Tint = new(.098f, .103f, .116f, .10f) }, 1.8f, true);
+    private static readonly Look Cliff = new("fieldstone", new Wear(.35f, .40f, 0, .15f) { Uneven = .8f, Relief = 1.5f, Tint = new(.215f, .208f, .200f, .12f) }, 1.8f, true);
     /// <summary>The rock of the crater has cooled in columns with five, six or seven sides. A joint runs through each of them every step or two, and there they break. The floor of the hall was cut from them.</summary>
     private static readonly House[] Pipes = [.. Enumerable.Range(0, 6).Select(which => new House("hall-column" + which, (m, _, _) =>
     {
@@ -375,7 +375,7 @@ internal static class Hall
         for (int i = 0; i < sides; i++) { Vector3 a = Corner(i, 0, 0, .055f), b = Corner(i + 1, 0, 0, .055f), c = new(0, kind == 1 ? .09f : -.09f, 0); float k = 1.0f + .35f * D(i + 490); m.Quad(Cliff, a, b, c, c, Vector3.UnitY, new(new Vector3(1.10f, 1.14f, 1.10f) * k, 1), new(a.X, a.Z), new(b.X, b.Z), Vector2.Zero, Vector2.Zero); }
     }, 30) { Casts = 0, Throws = false })];
     /// <summary>What has come down from the black rock lies at its foot: pieces of columns, still with their five to seven sides, and between them what broke when they fell.</summary>
-    private static readonly Look Broken = new("fieldstone", new Wear(.55f, .25f, .10f, .10f) { Uneven = 1, Relief = 1.6f, Tint = new(.120f, .124f, .134f, .10f) }, 1.4f, true);
+    private static readonly Look Broken = new("fieldstone", new Wear(.55f, .45f, .10f, .10f) { Uneven = 1, Relief = 1.6f, Tint = new(.235f, .226f, .216f, .12f) }, 1.4f, true);
     private static readonly House[] Scree = [.. Enumerable.Range(0, 3).Select(kind => new House("hall-scree" + kind, (m, _, _) =>
     {
         void Piece(Vector3 at, float r, float long_, Vector3 turn, int seed)

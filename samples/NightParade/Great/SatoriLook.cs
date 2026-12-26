@@ -37,7 +37,7 @@ internal static class SatoriLook
     /// <summary>"satori" stands, "satori-squat" sits at a fire, "satori-face" is its head at arm's length, and "satori-FACE" one shape of the face.</summary>
     public static void Show()
     {
-        SaruLook.Show(); TenguLook.Show(); LordLook.Show(); Quiet.Show();
+        SaruLook.Show(); TenguLook.Show(); LordLook.Show(); NurseLook.Show(); Quiet.Show();
         MantisProject.Show.Add("satori-built", canvas => Draw(canvas, Built, Poses, default, MathF.PI, 0));
         foreach (var (name, pose, face) in ((string, SatoriPose, int)[])[("satori", SatoriPose.Stand, -1), ("satori-squat", SatoriPose.Squat, -1), .. SatoriFace.Shapes.Select((s, i) => ("satori-" + s, SatoriPose.Squat, i))])
             for (int l = 0; l < 3; l++) { int level = l, shape = face; var how = pose; MantisProject.Show.Add(l == 0 ? name : $"{name}-level{l}", canvas => Put(canvas, how, shape, level)); }

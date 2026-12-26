@@ -114,7 +114,7 @@ internal static class Guidepost
         if (words.Length > 1 && words[1] is "board" or "map")
         {
             (w.Facts["hunt.ape"], w.Facts["hunt.wake"], w.Facts["hunt.home"], w.Facts["hunt.mill"], w.Facts["otama"], w.Facts["mill.terms"], w.Facts["walker"]) = ("bound", "none", "none", "bound", "told", "dead", "1"); foreach (string id in new[] { "den", "ridge", "lanterns", "momiji", "mill", "teahouse" }) w.Facts["seen." + id] = "1";
-            var b = Tale.Town.Board(0, 1.45f); if (words[1] == "map") { foreach (var arm in All.Value[0].Arms) foreach (var (place, note) in arm.Tells) w.Facts["told." + place] = note; foreach (var paper in Tale.Town.Papers) w.Facts["told." + paper.Place] = paper.Note; w.Facts["told.last"] = "yunomori"; }
+            var b = Tale.Town.Board(0, 1.45f); if (words[1] == "map") { foreach (var arm in All.Value[0].Arms) foreach (var (place, note) in arm.Tells) w.Facts["told." + place] = note; foreach (var paper in Tale.Town.Papers) if (paper.Place != "") w.Facts["told." + paper.Place] = paper.Note; w.Facts["told.last"] = "yunomori"; }
             var stands = Ground.On(Tale.Wake.On(13.3f, 3.2f)); var to = b - stands; return (stands, Math.Atan2(-to.X, -to.Z));
         }
         var p = All.Value.First(p => p.Id == (words.Length > 1 ? words[1] : "momiji")); float a = words.Length > 2 ? float.Parse(words[2], System.Globalization.CultureInfo.InvariantCulture) * PI / 180 : 0; var from = Ground.On(p.At + new Vector3(Sin(a), 0, Cos(a)) * 3); var d = p.At - from; return (from, Math.Atan2(-d.X, -d.Z));

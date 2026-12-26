@@ -6,7 +6,7 @@ namespace MantisProject.Skies;
 
 /// <summary>What the sky has to know about a picture.</summary>
 /// <param name="Hour">0 to 24. The sun is highest at 12.</param>
-/// <param name="Season">Autumn 0, winter 1, spring 2, summer 3, and between two while they change.</param>
+/// <param name="Season">Autumn 0, winter 1, spring 2, summer 3: how high the sun goes. It changes at night, see <see cref="Year.Sun"/>.</param>
 internal readonly record struct Sight(Vector3 Eye, Vector3 Ahead, float Seconds, float Hour, float Season = 0)
 {
     public Spell Spell { get; init; } = Spell.Clear;
@@ -174,8 +174,8 @@ internal sealed class Heaven
         {
             DarkHue = .75f, Lift = tone.Lift, Gain = tone.Gain * Vector3.Lerp(Vector3.Lerp(Vector3.One, new(.95f, 1.01f, .99f), wet), Vector3.Lerp(new(.95f, .985f, 1.05f), new(.88f, .97f, 1.13f), MathF.Min(1, 1.7f * air.Snow)), white)
         };
-        // On the summit the day is thin and cold.
-        if (Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above is > 0 and var cold && scene.Grading is { } grade) scene.Grading = grade with { Temperature = grade.Temperature - .20f * cold, Saturation = grade.Saturation * (1 - .30f * cold), Contrast = grade.Contrast + .06f * cold };
+        // On the summit the day is thin and a little colder.
+        if (Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above is > 0 and var cold && scene.Grading is { } grade) scene.Grading = grade with { Temperature = grade.Temperature - .05f * cold, Saturation = grade.Saturation * (1 - .10f * cold) };
         scene.Temporal = new TemporalAntialiasing { ShareDepth = true, Upscale = true };
         // The long exposure of dusk and dawn would fill a burning sky with stars.
         sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
@@ -186,11 +186,13 @@ internal sealed class Heaven
         if (sky.Moonlit) { scene.SunLight *= Glade * (1 - .55f * plain) * new Vector3(.80f, .96f, 1.18f); scene.Atmosphere = scene.Atmosphere with { SunIntensity = scene.Atmosphere.SunIntensity / Glade }; }
         // While it snows thick or rains the sun is a pale spot behind it, and nothing throws a hard shadow.
         else scene.SunLight *= (1 - .9f * MathF.Min(1, 3.5f * air.Snow)) * (1 - .8f * MathF.Min(1, 1.6f * air.Rain));
-        scene.SunLight *= (1 - .45f * Mountain.Cloud.Summit(sight.Eye, sight.Hour)) * (1 - .96f * air.Thick) * (1 - .92f * inside);
+        scene.SunLight *= (1 + .15f * Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above) * (1 - .96f * air.Thick) * (1 - .92f * inside);
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
         // Once the last of the day has gone, eyes are used to the dark: the ground in the shade of the moon shows path and slope. Rooms have a light of their own.
         float gone = Easing.Smooth((sight.Hour < 12 ? 3.4f - sight.Hour : sight.Hour - 19.6f) / .9f);
         float fill = sky.Moonlit ? float.Lerp(2.9f - 1.0f * plain, (21 - 8 * tone.Stops - 6 * plain) * (1 - .75f * air.White), gone) : float.Lerp(3.1f, 1.5f, MathF.Max(gray, air.White));
+        // Above the cloud the sky is all around, and the white below throws light back up into the shade.
+        fill *= 1 + .8f * Mountain.Cloud.Summit(sight.Eye, sight.Hour) * above;
         // The clouds are drawn over a sky that is still blue between them. Whatever mirrors a rainy sky has to show its clouds and not the blue behind them.
         if (wet > 0 && scene.Environment is { } open) scene.Environment = open with { Map = Clouded(open.Map, (sky.Radiance(Vector3.UnitY) + sky.Radiance(new(.7f, .3f, 0)) + sky.Radiance(new(-.7f, .3f, 0))) / 3, MathF.Round(MathF.Min(.8f, 2 * wet) * 16) / 16) };
         // Water and paper mirror the sky as bright as it is. Only the shade is filled.
