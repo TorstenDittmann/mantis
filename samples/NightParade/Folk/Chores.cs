@@ -61,15 +61,15 @@ internal static class Chores
     private static readonly House Blade = new("chore-blade", (m, _, _) =>
     {
         // A blade that has no handle yet. The hand holds it by its tang.
-        var path = Enumerable.Range(0, 9).Select(i => V(0, -.034f * Pow(i / 8f, 2), .055f + .60f * i / 8f)).ToArray(); m.Tube(Looks.Hemp, path, t => .027f * (t > .86f ? MathF.Max(.05f, (1 - t) / .14f) : 1), V(.72f, .84f, 1.0f), 6, (_, a) => .24f + .76f * Abs(Sin(a)), 7);
+        var path = Enumerable.Range(0, 9).Select(i => V(0, -.034f * Pow(i / 8f, 2), .055f + .60f * i / 8f)).ToArray(); m.Tube(Looks.Hemp, path, t => .027f * (t > .86f ? MathF.Max(.05f, (1 - t) / .14f) : 1), V(.40f, .50f, .66f), 6, (_, a) => .24f + .76f * Abs(Sin(a)), 7);
         m.Tube(Looks.Iron, [V(0, 0, -.085f), V(0, 0, .06f)], _ => .012f, null, 6, null, 9, true);
     }, 1), Hammer = new("chore-hammer", (m, _, _) => { m.Log(Looks.Hinoki, V(0, -.20f, 0), V(0, .13f, 0), .015f, .013f, default, V(.92f, .74f, .52f), .04f, 8); m.Box(Looks.Iron, V(.050f, .050f, .135f), V(0, .13f, .012f), null, .010f); }, 1);
     private static readonly Chore Sights = new(8.5f, (s, t) =>
     {
         float aims = Up(.02f, .14f, .46f, .58f, t), thumb = Sin(Ease(.60f, .94f, t) * PI * 3) * .10f; s.Leans(true, .10f + .06f * (1 - aims), -.16f * aims).Bend("neck", 0, .04f, .12f * aims);
-        var at = Mix(V(.115f, .960f, .275f), V(.045f, 1.215f, .285f), aims); var tip = Vector3.Normalize(Mix(V(-.93f, .20f, .30f), V(-.16f, -.02f, .98f), aims)); s.Hold(true, at, tip, Mix(V(-.10f, -.40f, .90f), V(-.70f, .70f, .05f), aims));
+        var at = Mix(V(.115f, .960f, .275f), V(.010f, 1.345f, .345f), aims); var tip = Vector3.Normalize(Mix(V(-.93f, .20f, .30f), V(-.10f, -.10f, .98f), aims)); s.Hold(true, at, tip, Mix(V(-.10f, -.40f, .90f), V(-.70f, .70f, .05f), aims));
         var on = at + tip * (.27f + (thumb + .05f) * (1 - aims)); s.Arm(false, Mix(on + V(-.050f, -.045f, -.055f), on + V(-.075f, -.050f, -.030f), aims), Mix(V(.55f, .35f, .75f), V(.80f, .20f, .50f), aims), V(.1f, .92f, .25f), .25f, new(-1, -.7f, -.2f));
-    }, s => s.Hold(true, V(.215f, .800f, .110f), V(.06f, .55f, .83f), V(-.10f, -.82f, .55f), 1, new(.8f, -1, -.5f)), t => Mix(V(-.18f, .97f, .36f), V(-.10f, 1.18f, 1.1f), Up(.02f, .14f, .46f, .58f, t)), (c, h) =>
+    }, s => s.Hold(true, V(.215f, .800f, .110f), V(.06f, .55f, .83f), V(-.10f, -.82f, .55f), 1, new(.8f, -1, -.5f)), t => Mix(V(-.18f, .97f, .36f), V(-.05f, 1.28f, 1.1f), Up(.02f, .14f, .46f, .58f, t)), (c, h) =>
     {
         Blade.Draw(c, h.Left, moves: true); Hammer.Draw(c, Matrix4x4.CreateRotationZ(.30f) * Matrix4x4.CreateTranslation(-.168f, .905f, .050f) * h.Waist, moves: true);
     });

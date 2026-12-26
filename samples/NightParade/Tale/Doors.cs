@@ -153,7 +153,7 @@ internal static class Doors
     {
         if (!Games.TryGetValue(n, out var l)) return;
         foreach (var x in l.All) { if (!canvas.Sees(x.At, 1, 40)) continue; for (int i = 0; i < x.Bowls + x.Empty; i++) (i < x.Empty ? Eaten : Full).Draw(canvas, Matrix4x4.CreateTranslation(Slot(x, i)), copy: x.Number * 8 + i); Flame(canvas, x); }
-        foreach (var s in l.Along) Folk.People.Draw(canvas, new(s.Id, canvas.Between(s.Before, s.Feet), s.Ahead, null, Bow: .16f, Asleep: false, Barefoot: true, Speed: Far(s.Before, s.Feet) * 60));
+        foreach (var s in l.Along) Folk.People.Draw(canvas, new(s.Id, canvas.Between(s.Before, s.Feet), s.Ahead, null, Bow: .16f, Asleep: false, Barefoot: true, Speed: Far(s.Before, s.Feet) * 60, Idles: false));
     }
     /// <summary>Whoever puts out a bowl puts a light beside it, so that nobody treads on it.</summary>
     private static void Flame(Canvas canvas, House x)

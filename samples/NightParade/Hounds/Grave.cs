@@ -156,7 +156,7 @@ internal sealed class Grave
 
     public static void Draw(Canvas canvas, ProjectGame w)
     {
-        var n = Of(w); if (n.Now != Does.Home && canvas.Sees(n.Feet + new Vector3(0, .8f, 0), 1.2f, 110)) { var feet = canvas.Between(n._before, n.Feet); bool near = n.Now == Does.Turns; People.Draw(canvas, new("tadasuke", feet, n._ahead, near ? canvas.Eye : null, n.Now == Does.Kneels || near && n._since < 45, w.VoiceTicks > 0 && near ? n._says : null, n._saysAt / 60f, Bow: n.Now == Does.Kneels ? .34f : 0, Speed: Far(n._before, n.Feet) * 60)); }
+        var n = Of(w); if (n.Now != Does.Home && canvas.Sees(n.Feet + new Vector3(0, .8f, 0), 1.2f, 110)) { var feet = canvas.Between(n._before, n.Feet); bool near = n.Now == Does.Turns; People.Draw(canvas, new("tadasuke", feet, n._ahead, near ? canvas.Eye : null, n.Now == Does.Kneels || near && n._since < 45, w.VoiceTicks > 0 && near ? n._says : null, n._saysAt / 60f, Bow: n.Now == Does.Kneels ? .34f : 0, Speed: Far(n._before, n.Feet) * 60, Idles: false)); }
         if (!canvas.Sees(At + new Vector3(0, .5f, 0), 1.6f, 90)) return; Set_.Draw(canvas, Its); if (!Taken(w)) Slip_.Draw(canvas, Matrix4x4.CreateRotationZ(.25f) * Matrix4x4.CreateTranslation(-.052f, .275f, .026f) * Its);
         // He has brought a light with him, and he does not hold it high.
         if (n.Now is Does.Kneels or Does.Turns) { var lamp = Ground.On(On(1.02f, 0, 1.42f)); Lamp.Draw(canvas, Matrix4x4.CreateScale(.55f) * Matrix4x4.CreateTranslation(lamp)); float flicker = 1 + .05f * MathF.Sin(canvas.Time * 11) + .03f * MathF.Sin(canvas.Time * 23); canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .24f, 0), new Vector3(1, .56f, .24f) * .016f * flicker, 6, shadows: true)); }
