@@ -82,7 +82,7 @@ internal sealed class Rig
         Mast.Draw(canvas, boat, moves: true);
         // When it is down it lies along the boat beside the mast, folded.
         var at = Matrix4x4.CreateRotationY(float.Lerp(PI / 2, turn, lifts)) * Matrix4x4.CreateTranslation(Vector3.Lerp(new(.44f, .74f, Foot + .15f), new(Side, float.Lerp(.80f, Top - .10f, up), Foot + .075f), lifts)) * boat; Yard.Draw(canvas, at, moves: true);
-        Cloth.Draw(canvas, Matrix4x4.CreateScale(1, float.Lerp(.055f, 1, opens), float.Lerp(.16f, full is > -.06f and < .06f ? .06f : full, opens)) * at, moves: true);
+        Cloth.Draw(canvas, Matrix4x4.CreateScale(1, float.Lerp(.055f, 1, opens), float.Lerp(.16f, full is > -.06f and < .06f ? .06f : full, opens)) * at, Skies.Air.Dark(w) ? RenderPass.Color : RenderPass.Both, moves: true); // The lamp in the hand is so close that thin cloth would throw stripes on itself.
         if (h > .8f) foreach (int s in (int[])[-1, 1])
         {
             Matrix4x4.Invert(boat, out var back); var from = Vector3.Transform(Vector3.Transform(new Vector3(s * Half, -High + .05f * Half * Half, Belly(s * .5f + .5f, 1) * full), at), back); var to = new Vector3(s * .77f, .66f, -.95f); var way = to - from; float far = way.Length(); way /= far;
@@ -90,6 +90,6 @@ internal sealed class Rig
         }
         // The lantern hangs still while the boat moves under it.
         bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, boat); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
-        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .30f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = .3f });
+        Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .30f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
     }
 }
