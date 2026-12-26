@@ -1,6 +1,8 @@
 # At the Mountains of Madness
 
-A first-person horror and action game that plays the whole of H. P. Lovecraft's story, from the landing on Ross Island to the look back from the plane. Fourteen chapters, an automatic player needs an hour and a half for them, and a person about twice that. It is still being built, chapter by chapter.
+A first-person horror and action game that plays the whole of H. P. Lovecraft's story, from the landing on Ross Island to the look back from the plane. Fourteen chapters. An automatic player needs an hour and a half for them, and a person probably longer.
+
+Play it in the browser: **<https://intelligent-storm-8f7c.yeet.page>**. It needs WebGPU and loads about 50 MB before the title.
 
 | Keyboard and mouse | Gamepad | Action |
 | --- | --- | --- |
@@ -55,6 +57,7 @@ The page for players has its own curtain in [Web](Web). After the same preparati
 | --- | --- |
 | `dotnet run tests/madness-prepared.cs` | Everything below together: prepares the assets, plays all chapters, rehearses the shaders and opens a save at each beat |
 | `dotnet run samples/Madness/Art/play.cs` | Plays all chapters by their goals without a picture. How long each beat takes, and where one only walks or gets stuck |
+| `MAD_LIGHT=1 MAD_ALONE=1 dotnet run -c Release samples/Madness/Art/live.cs` | Plays from the title to the last page the way a window does, waits while the game loads, and fails when it never goes on. `-- home:flight --until 11` plays only a stretch |
 | `dotnet run samples/Madness/Art/cost.cs -c Release` | What each place and being costs the processor in a picture |
 | `dotnet run samples/Madness/Art/weight.cs -c Release` | What each thing in a view costs the graphics card, in triangles |
 | `dotnet run samples/Madness/Art/steps.cs -c Release` | How long each step of loading a chapter takes |

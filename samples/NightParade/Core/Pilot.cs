@@ -16,8 +16,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private static readonly Lazy<Replay<PlayerCommand>> Run = new(() =>
     {
         // NIGHT_PLAYER="1 .15" records another player, for pictures of what the good one never suffers.
-        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs) and take another number.
-        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "11 .8").Split(' ');
+        // One player in four falls in the den. The recorded one is among the others: if a change of the rules lets it fall, look at many (rounds.cs -- players) and take another number.
+        string[] player = (Environment.GetEnvironmentVariable("NIGHT_PLAYER") ?? "2 .8").Split(' ');
         if (player[0] == "new") return Newcomer.Record(60 * 60 * 40, player.Length > 1 ? int.Parse(player[1]) : 3);
         // Ten minutes are the longest that one recording of the tools may be. It ends in the wake.
         return Record(35900, int.Parse(player[0]), float.Parse(player[1], System.Globalization.CultureInfo.InvariantCulture), further: true);
@@ -44,6 +44,8 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         if (Show.Stage is not (null or "litter")) most = 60 * (Show.Stage.StartsWith("vixen:") ? 150 : Show.Stage.StartsWith("hunt:sarugami") || Show.Stage.StartsWith("hunt:parade") || Show.Stage.StartsWith("hunt:tengu") || Show.Stage.StartsWith("hunt:lord") ? 240 : 90);
         while (game.Tick < most && over < 240)
         {
+            // For tests: LEARNT=1 gives the hands the round cut from the beginning.
+            if (game.Tick == 60 && Environment.GetEnvironmentVariable("LEARNT") == "1") game.Facts["art.turn"] = "1";
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
@@ -67,16 +69,25 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     public PlayerCommand Think()
     {
         (_yaw, _pitch) = (0, 0);
-        var c = Choose();
+        var c = Choose(); if (Rounds()) c = c with { Pressed = c.Pressed | Fire, Held = c.Held | Fire };
         // Right is positive for the mouse and negative for the yaw.
         return game.Chapter == Chapter.Free && (game.Running != null || _road != null || _monk != null || _beans != null || _silk != null || _snow != null || _cold != null || _white != null || _marsh != null || _lost != null || _wheel != null || _ask != null || Show.Stage?.StartsWith("back") == true) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
     private Blade.AskGuide? _ask; private Yokai.WalkerGuide? _road; private Yokai.MikoshiGuide? _monk; private Yokai.BeansGuide? _beans; private Yokai.SilkGuide? _silk; private Hounds.KuzuhaGuide? _snow; private Hounds.ColdfireGuide? _cold; private Hounds.WhiteoutGuide? _white; private Blade.MarshGuide? _marsh; private Blade.RoadGuide? _lost; private Blade.WheelGuide? _wheel;
+    // Whoever has learnt the round cut uses it now and then, when it occurs to them in time.
+    private int _since; private bool _goesRound;
+    private bool Rounds()
+    {
+        var h = game.Hunter; if (Environment.GetEnvironmentVariable("NOROUND") == "1" && !game.Ape.Ends || !h.MayRound) { _since = 0; return false; }
+        if (_since++ == 0) _goesRound = _random.Value() < (game.Ape.Ends ? .35f + .6f * skill : skill * .75f); return _goesRound && _since == 4 + (int)(8 * (1 - skill));
+    }
+
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("stems") == true) return game.Tick % 50 == 40 ? Press(Fire, game.Tick % 100 == 40 ? 1 : -1) : default;
         if (Show.Stage?.StartsWith("back") == true) return Tale.WayBack.Guide(game);
         if (Show.Stage?.StartsWith("whiteout:") == true) return (_white ??= new(Show.Stage[9..].Split('@')[0])).Press(game);
         if (Show.Stage?.StartsWith("longroads:ask") == true) return (_ask ??= new(Environment.GetEnvironmentVariable("NIGHT_ASK") ?? "win")).Press(game);
@@ -218,7 +229,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private PlayerCommand Fight()
     {
         _held = false;
-        var h = game.Hunter; var ape = game.Ape;
+        var h = game.Hunter; var ape = game.Ape; if (ape.Finished) return default;
         float far = Far(h.Feet, ape.Feet);
         if (h.Act == Act.Held) return Press(game.Tick % 14 == 0 ? Fire : None);
         if (h.Act == Act.Thrown) return Press(h.Lying && _random.Chance(.06f * skill) ? Jump : None, 1);

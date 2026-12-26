@@ -103,11 +103,4 @@ internal sealed partial class Ape
         if (Prey == null) return;
         Prey = null; _carries = false; _game.Dog.Freed(); _game.Dog.Rest = 300; _game.Cue("yelp", _game.Dog.Feet, 1);
     }
-
-    /// <summary>It has nothing left but itself. It comes down and does not go away any more.</summary>
-    public void Cornered()
-    {
-        (Dark, Rage, Turned) = (false, true, true); Drops(); _game.Cue("scream", Head, 1.2f);
-        if (Lift > .5f) Tumble(100); else Go(Mood.Reel, 50);
-    }
 }

@@ -5,6 +5,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <Product>At the Mountains of Madness</Product>
     <MantisBundleId>page.yeet.madness</MantisBundleId>
+    <!-- Art/icon.cs makes it. -->
+    <MantisIcon>Ship/icon.png</MantisIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Every piece adds its things to the turntable in a module initializer. -->

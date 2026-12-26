@@ -57,6 +57,8 @@ internal sealed partial class Likeness
         ["isaku"] = (new(.060f, .055f, .050f, .50f), new(.56f, .55f, .52f, 1.05f), new(.385f, .215f, .130f)),
         ["tokuji"] = (new(.055f, .050f, .045f, .50f), new(.54f, .53f, .50f, .90f), new(.43f, .245f, .155f)),
         ["monk"] = (new(.030f, .028f, .026f, .50f), new(.30f, .29f, .27f, .20f), new(.40f, .232f, .150f)),
+        // Whoever walks at the front has no face that anybody has seen, and no hat of their own: that one can tilt.
+        ["front"] = (new(.030f, .028f, .026f, .50f), new(.30f, .29f, .27f, .20f), new(.40f, .232f, .150f)),
         ["washer"] = (new(.055f, .050f, .045f, .50f), new(.54f, .53f, .50f, .90f), new(.37f, .235f, .165f)),
         ["yasu"] = (new(.017f, .013f, .010f, .48f), new(.24f, .23f, .22f, -.12f), new(.480f, .292f, .190f)),
         ["shino"] = (new(.014f, .012f, .012f, .30f), new(.40f, .39f, .38f, .02f), new(.555f, .378f, .278f)),
@@ -146,6 +148,7 @@ internal sealed partial class Likeness
         ["tokuji"] = new(true, 1.01f, new(.090f, .068f, .045f, .88f), new(.17f, .14f, .10f, 0), new(2, .024f, 1, 0), new(.05f, .06f, .08f, .84f), 1.08f, 1.02f, 1.06f, .97f, "cape"),
         // The one who grows. Only his head is made here, and it is shaved.
         ["monk"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f), Straw: "hat"),
+        ["front"] = new(true, 1, new(.030f, .032f, .036f, .86f), new(.05f, .05f, .055f, 0), new(0, .02f, .6f, 0), new(.12f, .08f, .04f, .8f), Straw: "cape"),
         // Who washes beans is as high as a cat that sits, and his head is as large as his patience.
         ["washer"] = new(true, .60f, new(.105f, .075f, .040f, .88f), new(.05f, .045f, .03f, 0), new(1, .022f, 1, 0), new(.06f, .05f, .04f, .84f), .95f, 1.75f, 1.06f, .94f),
         // He carries wood and ash all day, and she has never carried anything.
@@ -199,9 +202,9 @@ internal sealed partial class Likeness
         ["kinu"] = new(false, .97f, new(.105f, .042f, .052f, .88f), new(.30f, .24f, .17f, 0), new(4, .026f, .8f, 0), new(.045f, .060f, .085f, .84f), .93f, 1.0f, .97f, 1.02f, "ferry"),
         ["doan"] = new(true, 1.07f, new(.070f, .066f, .062f, .92f), new(.11f, .105f, .10f, 0), new(0, .02f, .9f, 0), new(.045f, .040f, .036f, .88f), .90f, .97f, .96f, 1.05f),
         ["ine"] = new(false, .93f, new(.44f, .425f, .39f, .90f), new(.50f, .49f, .46f, 0), new(3, .030f, .05f, 0), new(.12f, .115f, .11f, .86f), .98f, 1.02f, 1.0f, .98f),
-        ["sakon"] = new(true, 1.12f, new(.060f, .066f, .074f, .84f), new(.14f, .14f, .13f, 0), new(1, .020f, .8f, 0), new(.050f, .030f, .026f, .82f), .96f, .97f, .96f, 1.06f),
-        ["yahei"] = new(true, 1.03f, new(.105f, .070f, .044f, .88f), new(.17f, .13f, .09f, 0), new(2, .024f, 1, 0), new(.040f, .040f, .046f, .86f), 1.08f, .99f, 1.05f, 1.0f),
-        ["rintaro"] = new(true, 1.08f, new(.058f, .080f, .070f, .82f), new(.20f, .22f, .19f, 0), new(4, .026f, .7f, 0), new(.090f, .078f, .054f, .82f), .93f, 1.0f, .98f, 1.03f),
+        ["sakon"] = new(true, 1.20f, new(.060f, .066f, .074f, .84f), new(.14f, .14f, .13f, 0), new(1, .020f, .8f, 0), new(.050f, .030f, .026f, .82f), .90f, .96f, .92f, 1.08f),
+        ["yahei"] = new(true, 1.01f, new(.105f, .070f, .044f, .88f), new(.17f, .13f, .09f, 0), new(2, .024f, 1, 0), new(.040f, .040f, .046f, .86f), 1.08f, .99f, 1.05f, 1.0f),
+        ["rintaro"] = new(true, .96f, new(.058f, .080f, .070f, .82f), new(.20f, .22f, .19f, 0), new(4, .026f, .7f, 0), new(.090f, .078f, .054f, .82f), 1.16f, 1.02f, 1.10f, .98f, "road"),
         ["matahachi"] = new(true, 1.03f, new(.33f, .31f, .27f, .90f), new(.060f, .085f, .130f, 0), new(4, .034f, .9f, 0), new(.040f, .055f, .085f, .86f), .92f, .97f, 1.03f, 1.04f, "shore"),
         ["sakubei"] = new(true, .99f, new(.082f, .074f, .054f, .92f), new(.16f, .14f, .10f, 0), new(2, .020f, .9f, 0), new(.055f, .070f, .095f, .86f), .93f, 1.02f, .98f, 1.0f, "shore"),
         ["heita"] = new(true, 1.06f, new(.105f, .100f, .085f, .90f), new(.18f, .175f, .15f, 0), new(1, .028f, 1, 0), new(.052f, .072f, .105f, .86f), 1.0f, 1.0f, 1.0f, 1.0f, "shore"),
@@ -234,6 +237,7 @@ internal sealed partial class Likeness
     private static string Face_(string name) => name switch
     {
         "mei" or "sango" => "kichi", "bloodless" => "otama", "drowned" or "frozen" => "heita", "roku" => "jinbei", "tome" => "toyo", "umi" => "koyuki", "monk" => "isaku", "washer" => "tokuji",
+        "front" => "isaku",
         "wayfarer" => "oyuki",
         "wheel" => "dokai",
         "nure" => "yuki",
@@ -284,7 +288,7 @@ internal sealed partial class Likeness
         var from = Rig($"folk_{who.Made}_head" + level switch { 0 => "", 1 => "_mid", _ => "_far" }); var parts = new List<SkinPart>();
         foreach (var part in from.Parts) parts.Add(part.Name == "bristles" ? Bristles(from, part, who.Bristle) : Wear(from, part, part.Name switch { "skin" => m => new(Shorn(who.Name) ? Unparted(m) : [.. m.Vertices], Only(m, v => v.UV.Y < .85f)) { Shading = skin_ }, "eyes" => m => new(m.Vertices, m.Indices) { Shading = Eye }, "throat" => m => new(Sunk(m), Only(m, v => MathF.Abs(v.Position.X) < .125f)) { Shading = who.Breast }, "tongue" => m => new([.. m.Vertices.Select(v => v with { Color = new(v.Color.X * .34f * Math.Clamp((v.Position.Z - .085f + .040f) / .034f, 0, 1), .45f, 0, 1) })], m.Indices) { Shading = Tongue }, _ => m => new(Plain(m), m.Indices) { Material = Tooth } }));
         if (wet && Bathers.ContainsKey(who.Name)) parts.RemoveAll(p => p.Name == "throat");
-        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); if (!Shorn(who.Name) && who.Name is not ("monk" or "washer")) foreach (var hair in Combed(who, level, wet)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
+        int head = from.FindBone("head"); Matrix4x4.Invert(Worlds([.. from.Bones])[head], out var rest); if (!Shorn(who.Name) && who.Name is not ("monk" or "front" or "washer")) foreach (var hair in Combed(who, level, wet)) parts.Add(new("hair", hair, [head], [rest], [.. Enumerable.Repeat(new SkinWeights(0, 0, 0, 0, Vector4.UnitX), hair.Vertices.Length)], []));
         if (wet) parts.AddRange(Bathed(who, from, head, rest, level)); if (kind == Kind.Out && Outfits[who.Name].Straw is ("hat" or "hood" or "ferry" or "salt" or "road") && who.Name != "tenzo") parts.Add(Outfits[who.Name].Straw != "hood" ? Winter.Hat(head, rest, level, Outfits[who.Name].Straw == "ferry" ? .295f : .245f) : Winter.Hood(head, rest, level));
         if (kind != Kind.Bathing && (OfShore(who.Name) || who.Name == "priest")) parts.AddRange(Tied(who, from, head, rest, level));
         // A comb, a pin and a cord, whose colours lie in the model.
