@@ -24,7 +24,7 @@ internal static class ShutGate
     private static Vector3 On(Vector2 p, float up = 0) => On(p.X, p.Y, up);
     private static Vector3 L(float x, float z, float up = 0) => new(x, On(x, z).Y - Middle.Y + up, z);
     private static Vector3 Out(float x, float y, float z) => Vector3.TransformNormal(new(x, y, z), Place);
-    private static Vector2 In(Vector3 p) { p -= Middle; return new(p.X * Way_.C - p.Z * Way_.S, p.X * Way_.S + p.Z * Way_.C); }
+    internal static Vector2 In(Vector3 p) { p -= Middle; return new(p.X * Way_.C - p.Z * Way_.S, p.X * Way_.S + p.Z * Way_.C); }
     private static float Dice(int k, uint s = 0) => Maker.Dice(k, 2300 + s); private static float Smooth(float a, float b, float x) => Snow.Smooth(a, b, x);
 
     private const float Half = 1.72f, High = 3.02f, North = 16.4f, South = -17.2f, FellFrom = -8.0f, FellTo = -12.8f;
@@ -39,7 +39,7 @@ internal static class ShutGate
     internal static Vector3[] Around(Vector3 from, Vector3 to)
     {
         Vector2 a = In(from), b = In(to); if (a.Y > 0 == b.Y > 0) return []; float x = a.X + (b.X - a.X) * a.Y / (a.Y - b.Y); if (Abs(x) > 24) return [];
-        var way = a.Y > 0 ? Round : [.. Round.Reverse()]; int near = Enumerable.Range(0, way.Length).MinBy(i => Vector2.Distance(way[i], a)); return [.. way.Skip(near).Select(p => On(p))];
+        var way = a.Y > 0 ? Round : [.. Round.Reverse()]; int near = Enumerable.Range(0, way.Length).Where(i => way[i].Y * a.Y > 0).MinBy(i => Vector2.Distance(way[i], a)); return [.. way.Skip(near).Select(p => On(p))];
     }
     private static readonly Curve Path = Curve.Through([.. Round.Select(p => new Vector3(p.X, 0, p.Y))]);
     private static float FromPath(Vector2 p) { float best = 99; for (int i = 0; i + 1 < Round.Length; i++) best = Min(best, Ground.SegmentFar(new(p.X, 0, p.Y), new(Round[i].X, 0, Round[i].Y), new(Round[i + 1].X, 0, Round[i + 1].Y))); return best; }
@@ -144,6 +144,7 @@ internal static class ShutGate
         if (w.Fact("said.guard.kneels") != "" && w.Fact("left.cape") != "" && w.Fact("said.guard.gone") == "") return Next(w, "guard.gone", "“He has gone round,” says the guard. “I saw nothing.”");
         if (Open(w)) return Next(w, "guard.open", "“It draws,” says the guard. “I had forgotten that a gate draws.”", "“Everybody still goes round,” he says. “Look at the tracks.”", "“The word is Thaw,” he says to you, as if you were new. “Pass it on.”");
         if (w.Fact("gate.dents") != "" && w.Fact("said.guard.dents") == "") return Next(w, "guard.dents", "“They knocked,” says the guard. “One gets used to it.”");
+        if (w.Fact("said.castle.door") != "" && w.Fact("castle.end") == "" && w.Fact("said.guard.lord") == "") return Next(w, "guard.lord", "“He asks for it up there as well,” says the guard. “It is his word. He gave it to me, and I tied it up so that nobody would take it.”");
         if (w.Fact("gate.knows") != "") return Next(w, "guard.knows", "“You can go round,” he says. “Everybody goes round.”", "“Somebody has to say it to me,” he says. “I cannot say it to myself.”");
         return Next(w, "guard", "“I ask, and you answer,” says the guard. “That is how a gate works.”", "“Nobody has known it for forty winters,” he says. “Not even I. It is a good word.”", "“Plum,” he says to the gate, and waits. “No. Not plum.”", "“Forty came once,” he says. “I kept to the rule.”", "“Pine,” he says to the gate. It stays shut.");
     }
@@ -172,7 +173,7 @@ internal static class ShutGate
     public static bool Warm(ProjectGame w, Vector3 at) => Vector3.Distance(at, On(Fire)) < 2.1f && !(Games.TryGetValue(w, out var n) && n.Out_);
 
     /// <summary>What somebody writes on the map about it.</summary>
-    public static string Thought(ProjectGame w) => Open(w) ? "The word was right." : w.Fact("gate.word") != "" ? "Thaw." : w.Fact("gate.met") != "" ? "A gate, a guard, and a hole in the wall beside them." : "";
+    public static string Thought(ProjectGame w) => Open(w) ? "The word was right." : w.Fact("gate.word") != "" ? w.Fact("castle.end") == "" && w.Fact("said.castle.door") != "" ? "Thaw. There is another door where somebody asks for it." : "Thaw." : w.Fact("said.castle.door") != "" ? "The guard asks for a word, and so does the one behind the castle door." : w.Fact("gate.met") != "" ? "A gate, a guard, and a hole in the wall beside them." : "";
 
     // ---------------------------------------------------------------- what cannot be walked through
 

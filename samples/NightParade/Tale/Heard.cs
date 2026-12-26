@@ -13,6 +13,7 @@ internal static class Heard
     private static readonly (string Part, string Place, string Note)[] Words =
     [
         ("has not come down for his rice", "charcoal", "“His fire burns every night.”\nJinbei, who carries the rice"),
+        ("There is light in the old hut", "hermit", "“There is light every evening.”\nJinbei"),
         ("My brother’s smithy lies on the road", "smithy", "“I send him coal, and he sends it back.”\nThe smith, of his brother"),
         ("In Tokowa nobody has died", "tokowa", "“Nobody has died there for forty years.”\nOtama, who had an aunt there"),
         ("I counted the fox gates", "foxgate", "“On the way back there was one more.”\nKichi"),

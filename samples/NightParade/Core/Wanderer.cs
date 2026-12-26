@@ -15,8 +15,8 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     /// <summary>One who hurries to the next hunt, one who looks at everything, and one who goes round every fight.</summary>
     internal enum Kind { Hurried, Curious, Shy }
     private readonly float _skill = kind == Kind.Hurried ? .75f : .6f;
-    private readonly Newcomer _first = new(game, seed, kind == Kind.Hurried ? .6f : .8f, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
-    private readonly Pilot _hands = new(game, seed, kind == Kind.Hurried ? .6f : .8f, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly Newcomer _first = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
+    private readonly Pilot _hands = new(game, seed, kind switch { Kind.Hurried => .7f, Kind.Curious => .8f, _ => .3f }, kind == Kind.Hurried ? Verdict.Killed : Verdict.Settled);
     private readonly SeededRandom _random = new(seed, 77);
 
     public bool Free { get; private set; }
@@ -33,7 +33,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
 
     private readonly Dictionary<string, int> _used = []; private readonly HashSet<string> _given = [];
     private string _line = "", _voice = "", _step = "", _place = "", _asks = ""; private int _idle, _stuck, _aside, _stays, _seated, _asked, _tries, _lost, _falls; private long _stepAt; private Vector3 _was, _anchor; private long _anchorAt; private readonly Dictionary<string, (int Times, long At)> _again = []; private bool Unsolved() => game.Here is { } here && Hunt.All.Any(x => x.Where.Id == here.Id && game.Fact("hunt." + x.Id) == "");
-    private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private int _outs; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
+    private long _eve = -999999, _home, _door = -999999; private readonly Dictionary<string, int> _stayed = []; private List<Vector3> _out = []; private int _outs; private bool Foes_() => game.Foes.Any(f => f.Here); private Vector3 _rest; private long _restAt; private int _roam; private float _to; private int _looked; private readonly HashSet<string> _sat = []; private (string Hunt, int Lost, int At, long When) _heavy; private Handle? _hand; private Vector3 _held; private long _heldAt; private bool _ran = true;
     private List<Vector3> _path = []; private int _at; private int _road = -1; private readonly HashSet<int> _roads = [];
 
     public PlayerCommand Think()
@@ -78,7 +78,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             // Sitting one looks at everything that lies within reach, and at last for the way out.
             _seated++; if (_seated > 60 * 300 && _seated % 36000 == 0) Trouble.Add($"cannot stand up at {game.Hunter.Feet:0}, offered is '{game.Offer?.Text}'");
             bool Out(Handle x) => x.Id.EndsWith("out") || x.Id.EndsWith("up"); bool enough = _seated > (kind == Kind.Hurried ? 60 * 12 : 60 * 60);
-            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault();
+            var at = (game.Noticed ?? []).Where(x => Out(x) ? enough : !enough && _seated > 60 && !_sat.Contains(x.Id + x.Text)).OrderBy(x => Far(x.At, game.Hunter.Eyes)).FirstOrDefault() ?? (enough ? game.Noticed?.FirstOrDefault() : null);
             if (at == null) return enough && game.Tick % 40 == 0 ? new(MoveY: 1, Held: Jump, Pressed: Jump) : default;
             if (game.Offer?.Id == at.Id && game.Tick % 40 == 0) { if (!Out(at)) _sat.Add(at.Id + at.Text); return new(Held: Interact, Pressed: Interact); }
             if (++_looked > 300) { _looked = 0; if (!Out(at)) _sat.Add(at.Id + at.Text); } return Look(at.At, default);
@@ -139,7 +139,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     }
     private List<Vector3> Search(Vector3 from, Handle to)
     {
-        const float Cell = .45f; const int Wide = 25; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0));
+        const float Cell = .45f; const int Wide = 34; var seen = new Dictionary<(int, int), (Vector3 At, (int, int) Before)> { [(0, 0)] = (from, (0, 0)) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0));
         while (queue.TryDequeue(out var at))
         {
             var p = seen[at].At; if (Length(to.At - p - new Vector3(0, 1.55f, 0)) < to.Reach * .70f) { var way = new List<Vector3>(); while (at != (0, 0)) { way.Add(seen[at].At); at = seen[at].Before; } way.Reverse(); return way; }
@@ -170,8 +170,14 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
             // Where something is still unsolved it comes back at another time of the day, three times at most.
             foreach (var hunt in Hunt.All) if (hunt.Id is not ("ape" or "parade") && game.Fact("hunt." + hunt.Id) == "" && Knows.ContainsKey(hunt.Where.Id) && Done.Contains(hunt.Where.Id) && _again.GetValueOrDefault(hunt.Where.Id) is var g && g.Times < 3 && game.Tick - g.At > 9000 * 9)
                 { _again[hunt.Where.Id] = (g.Times + 1, game.Tick); Done.Remove(hunt.Where.Id); _given.Remove(hunt.Where.Id); foreach (var id in _used.Keys.ToArray()) if (!Tells(id)) _used.Remove(id); }
-            string? next = Wants.Where(k => !_given.Contains(k)).OrderBy(Pull).FirstOrDefault(); _road = -1;
-            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); }
+            string? next = Wants.Where(k => !_given.Contains(k)).OrderBy(Pull).FirstOrDefault(); _road = -1; void Fresh(string place, string hands) { Done.Remove(place); _given.Remove(place); _stayed.Remove(place); if (_place == place) _stays = 0; foreach (var id in _used.Keys.ToArray()) if (id.StartsWith(hands)) { _used.Remove(id); _given.Remove(id); } next = place; }
+            // Somebody has said that there is light in the old hut, and in the evening one goes to see.
+            if (Tale.Eve.Called(game) && game.Facts.Keys.Any(k => k is "eve.jinbei" or "eve.suma" or "eve.kichi") && game.Hour is > 17.5f or < 1 && game.Tick - _eve > 9000 * 8) { _eve = game.Tick; Knows.TryAdd("hermit", "told: there is light in the old hut"); Fresh("hermit", "hermit."); }
+            // Two doors where somebody asks for the same word. Whoever has stood before one of them and has it thinks of the other.
+            else if (game.Fact("said.castle.door") != "" && game.Fact("castle.end") == "" && game.Tick - _door > 9000 * 6) { _door = game.Tick; Fresh(game.Fact("gate.word") == "" ? "gatehouse" : "castle", game.Fact("gate.word") == "" ? "gate." : "castle."); }
+            // Who knows of nothing goes home and asks what is new, as long as that was not today.
+            else if (next == null && game.Tick - _home > 9000 * 12) { _home = game.Tick; Fresh("momiji", "soul."); }
+            if (next != null) { Wish = next; _path = Way(h.Feet, Isle.Of(next).At); if (next == "castle") _path.Add(MantisProject.Pass.Castle.Hall); }
             else
             {
                 // Nothing calls. It takes the nearest road that it has not walked, as somebody does who is about to stop playing.
@@ -203,7 +209,7 @@ internal sealed class Wanderer(ProjectGame game, int seed, Wanderer.Kind kind)
     /// <summary>The gate in the pass is shut, and everybody goes round it, in both directions.</summary>
     private static List<Vector3> Gate(Vector3 from, List<Vector3> way)
     {
-        var all = new List<Vector3>(); foreach (var p in way) { if (MantisProject.Pass.ShutGate.Around(from, p) is { Length: > 0 } round) { all.RemoveAll(q => Far(q, round[4 % round.Length]) < 11); all.AddRange(round); } all.Add(p); from = p; } return all;
+        var all = new List<Vector3>(); var gate = Isle.Of("gatehouse").At; foreach (var p in way) { if (Far(p, gate) < 11.5f && p != way[^1]) continue; if (MantisProject.Pass.ShutGate.Around(from, p) is { Length: > 0 } round) { all.RemoveAll(q => Far(q, round[4 % round.Length]) < 11); all.AddRange(round); } all.Add(p); from = p; } return all;
     }
     /// <summary>Out of a house or round a wall: the reachable spot nearest to where it wants to go, and the way there.</summary>
     private List<Vector3> Out(Vector3 to)
