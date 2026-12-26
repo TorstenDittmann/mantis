@@ -57,10 +57,10 @@ internal class SatoriMotion(Physique body)
     private int _age, _blink = 160;
 
     protected static Vector3 Unit(Vector3 v, Vector3 or) => v.LengthSquared() < 1e-9f ? or : Vector3.Normalize(v);
-    protected void Set(int bone, (Vector3 At, Quaternion Turn) f) => Now[bone] = Now[bone] with { Translation = f.At, Rotation = f.Turn };
+    protected void Set(int bone, (Vector3 At, Quaternion Turn) f) => Now[bone] = Now[bone] with { Translation = f.At, Rotation = f.Turn, Scale = new(body.Size(bone)) };
     private void Ride(int bone, int on, Quaternion? more = null)
     {
-        var (a, b) = (body.Bind[on], body.Bind[bone]); var back = Quaternion.Conjugate(a.Turn); Now[bone] = Now[bone] with { Translation = Now[on].Translation + Vector3.Transform(Vector3.Transform(b.At - a.At, back), Now[on].Rotation), Rotation = Quaternion.Normalize(Now[on].Rotation * (back * b.Turn) * (more ?? Quaternion.Identity)) };
+        var (a, b) = (body.Bind[on], body.Bind[bone]); var back = Quaternion.Conjugate(a.Turn); Now[bone] = Now[bone] with { Translation = Now[on].Translation + Vector3.Transform(Vector3.Transform(b.At - a.At, back) * body.Size(on), Now[on].Rotation), Rotation = Quaternion.Normalize(Now[on].Rotation * (back * b.Turn) * (more ?? Quaternion.Identity)), Scale = new(body.Size(bone)) };
     }
     private static Quaternion Spin(Vector3 axis, float by) => Quaternion.CreateFromAxisAngle(axis, by);
     private static Quaternion Turned(Vector3 x, Vector3 y, Vector3 z) => Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1));
@@ -81,7 +81,7 @@ internal class SatoriMotion(Physique body)
         var bind = Unit(body.Top - body.Back, default); var up = Vector3.Transform(new Vector3(0, 1, -.2f), Between(bind, spine)); Set(B.Chest, Frame(top, top + up, right));
 
         // The head sits on a thin neck. Its own turn decides nothing about where it is, only the back does.
-        var front = Unit(p.Front, -Vector3.UnitZ); var reach = body.Head - body.Top; var lean = Unit(spine * .55f + Vector3.UnitY * .45f, spine); var skull = top + Vector3.Transform(reach, Between(Vector3.UnitY, lean) * Spin(Vector3.UnitY, -Atan2(front.X, -front.Z) * .35f)) + new Vector3(Sin(p.Tilt) * .030f, 0, 0);
+        var front = Unit(p.Front, -Vector3.UnitZ); var reach = body.Head - body.Top; var lean = Unit(spine * .55f + Vector3.UnitY * .45f, spine); var skull = top + Vector3.Transform(reach, Between(Vector3.UnitY, lean) * Spin(Vector3.UnitY, -Atan2(front.X, -front.Z) * .35f)) + new Vector3(Sin(p.Tilt) * .030f, .10f * (body.HeadSize - 1), 0);
         var z = -front; var side = Unit(Vector3.Cross(Vector3.UnitY, z), x); var y = Vector3.Cross(z, side); var tilt = Spin(front, p.Tilt); side = Vector3.Transform(side, tilt); y = Vector3.Transform(y, tilt); Set(B.Skull, (skull, Turned(side, y, z))); Set(B.Neck, Frame(top, skull, Unit(right + side * .6f, x)));
         if (--_blink < 0) _blink = 150 + _age * 37 % 260; float shut = _blink < 14 ? 1 - Abs(_blink - 7) / 7f : 0, lids = Min(p.Lids, 1 - shut); Ride(B.Jaw, B.Skull, Spin(Vector3.UnitX, body.Open * (1 - p.Mouth * 2.2f)));
         for (int s = 0; s < 2; s++)
@@ -99,7 +99,7 @@ internal class SatoriMotion(Physique body)
             for (int f = 0; f < 4; f++) { float c = curl * (1 + .06f * (f - 1.5f)) + .03f * Sin(_age * .021f + f * 1.9f + s); Ride(B.Piece(s, f, 0), B.Hand + s, Spin(Vector3.UnitZ, (1 - curl) * (f - 1.5f) * -.07f * sign) * Spin(Vector3.UnitX, c * 1.15f * sign)); Ride(B.Piece(s, f, 1), B.Piece(s, f, 0), Spin(Vector3.UnitX, c * 1.30f * sign)); Ride(B.Piece(s, f, 2), B.Piece(s, f, 1), Spin(Vector3.UnitX, c * .80f * sign)); }
             Ride(B.Piece(s, 4, 0), B.Hand + s, Spin(Vector3.UnitX, curl * .35f * sign)); Ride(B.Piece(s, 4, 1), B.Piece(s, 4, 0), Spin(Vector3.UnitX, curl * .60f * sign));
 
-            var (foot, turn, knee) = s == 0 ? (p.FootL, p.TurnL, p.KneeL) : (p.FootR, p.TurnR, p.KneeR); var hip = p.Hips + Side(body.Hip - body.Hips, s); var ankle = foot + new Vector3(0, body.Ankle.Y, 0); var (bend, end) = Reach(hip, ankle, Vector3.Distance(body.Hip, body.Knee), Vector3.Distance(body.Knee, body.Ankle), knee); var toes = Spin(Vector3.UnitY, -turn * sign); var wide = Vector3.Transform(x, toes);
+            var (foot, turn, knee) = s == 0 ? (p.FootL, p.TurnL, p.KneeL) : (p.FootR, p.TurnR, p.KneeR); var hip = p.Hips + Side(body.Hip - body.Hips, s); var ankle = foot + new Vector3(0, body.Ankle.Y * body.Size(B.Foot), 0); var (bend, end) = Reach(hip, ankle, Vector3.Distance(body.Hip, body.Knee), Vector3.Distance(body.Knee, body.Ankle), knee); var toes = Spin(Vector3.UnitY, -turn * sign); var wide = Vector3.Transform(x, toes);
             Set(B.Thigh + s, Frame(hip, bend, wide)); Set(B.Shin + s, Frame(bend, end, wide)); Set(B.Foot + s, (end, toes)); Ride(B.Toes + s, B.Foot + s);
         }
         for (int i = 0; i < Face.Length; i++) Face[i] += (Want[i] - Face[i]) * .30f;
