@@ -200,6 +200,32 @@ internal static partial class Program
         for (int i = 1; i < 600; i++) Mark(i, 12, Vector4.One);
         Cached(3, 0, 0, 800_000, blue, green);
 
+        // A lit scene draws triangles in vertex cache order. Ordering these would hold the first picture, so it draws them as
+        // they come. Their indices go once more when the order is ready, and the picture stays the same.
+        scene.ViewProjection = Matrix4x4.Identity;
+        scene.Lighting = new(Matrix4x4.Identity, new(0, 0, 4, 0), new(Vector3.UnitZ, 1.4f), default, default);
+        scene.Batches.Clear();
+        scene.Add(Scattered(-.5f, new(1, 0, 0, 1)), leftGroup);
+        scene.Add(Scattered(.5f, new(0, 1, 0, 1)), rightGroup);
+        const int Points = 2 * 101 * 101 * 48, Indices = 2 * 20_000 * 3 * 4;
+        Cached(6, 0, 0, Points + Indices + 160, name: "scattered");
+        int again = 0, seen = 0;
+        while (again < Indices)
+        {
+            await Collect();
+            if (++seen == 1000) throw new Exception($"{again} of {Indices} bytes of ordered indices uploaded.");
+#if WEB
+            renderer.Render(scene);
+            Check(frame, Live(6), (int)device.UploadedBytes, -1, -1);
+#else
+            host.Draw(scene, null);
+            Thread.Sleep(1);
+#endif
+            again += (int)device.UploadedBytes;
+            frame++;
+        }
+        Cached(6, 0, 0, 0, name: "ordered");
+
         // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
         static async Task Collect()
         {
@@ -224,13 +250,13 @@ internal static partial class Program
             frame++;
         }
 
-        void Cached(int active, int idle, int hits, int uploaded, int a = -1, int b = -1)
+        void Cached(int active, int idle, int hits, int uploaded, int a = -1, int b = -1, string? name = null)
         {
 #if WEB
             renderer.Render(scene);
             Check(frame, Live(active + idle), uploaded, a, b);
 #else
-            host.Draw(scene, a < 0 ? null : $"{frame}-{a:x6}-{b:x6}.png");
+            host.Draw(scene, a < 0 ? name : $"{frame}-{a:x6}-{b:x6}.png");
 #endif
             if (device.UploadCacheBytes != idle * 256 || device.UploadCacheHits != hits ||
                 device.GeometryBuffers != active || device.UploadedBytes != uploaded)
@@ -249,6 +275,21 @@ internal static partial class Program
             new(new(x + .4f, -.75f, .5f), default, color, default),
             new(new(x, .75f, .5f), default, color, default)
         ], triangle);
+
+        // Twenty thousand triangles in no order.
+        static Mesh Scattered(float x, Vector4 color)
+        {
+            const int n = 100;
+            var vertices = new Vertex[(n + 1) * (n + 1)];
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = new(new(x - .4f + .8f * (i % (n + 1)) / n, -.75f + 1.5f * (i / (n + 1)) / n, .5f), Vector3.UnitZ, color, default);
+            var random = new Random(5);
+            return new(vertices, [.. Enumerable.Range(0, n * n * 2).OrderBy(_ => random.Next()).SelectMany(t =>
+            {
+                uint a = (uint)(t / 2 + t / 2 / n), b = a + 1, c = a + n + 1;
+                return (uint[])(t % 2 == 0 ? [a, b, c] : [b, c + 1, c]);
+            })]);
+        }
 
         Mesh Far(Mesh pose, float distance, Vector4 color) =>
             new([.. pose.Vertices.Select(v => v with { Position = new(v.Position.X * 500, v.Position.Y * 500, -distance), Color = color })], triangle);

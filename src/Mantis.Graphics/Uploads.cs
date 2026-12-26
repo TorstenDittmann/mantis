@@ -86,6 +86,7 @@ public partial class GpuHost
         size = checked(size + mapBytes);
         _direct = 0;
         InstanceUploadBytes = 0;
+        ContinueOrdering();
 
         UploadCacheHits = 0;
         TrimUploads(UploadCacheLimit);
@@ -245,7 +246,7 @@ public partial class GpuHost
         foreach (var indices in _unsorted)
             if (!_reorderable.ContainsKey(indices)) _keepOrder.Add(indices);
         foreach (var indices in _keepOrder) QueueStore(indices, 0);
-        foreach (var indices in _reorderable.Keys) QueueStore(indices, 1);
+        foreach (var (indices, vertices) in _reorderable) QueueStore(indices, 1, vertices);
         // What is streamed for a split screen shows in its panes.
         KeepAreas(scene.Lighting.HasValue || _panes.Exists(static pane => pane._sceneLit),
             depthGeometry || ReuseDepthVertices && _panes.Exists(static pane => pane._sceneLit));
@@ -338,7 +339,7 @@ public partial class GpuHost
                 }
                 var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });
                 if (_packed.TryGetValue(source, out var packed) && packed.Form == form && packed.Bytes == bytes) packed.Data.CopyTo(target);
-                else if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
+                else if (source is GeometryStore store) Encode(store, form, revision == 1 ? UploadOrder(store) : null, target);
                 else BytesOf(source).CopyTo(target);
             }
             UploadSlices(pass);
@@ -408,12 +409,27 @@ public partial class GpuHost
             DepthIndexBytes += BytesOf(depth, FormOf(depth));
         }
 
-        void QueueStore<T>(GeometryStore<T> store, ulong revision) where T : unmanaged
+        // Indices that go in vertex cache order name the vertices behind them.
+        void QueueStore<T>(GeometryStore<T> store, ulong revision, int ordered = 0) where T : unmanaged
         {
             if (!FirstUse(store, out bool held, out var buffer)) return;
+            held = held || Restore(store, revision, out buffer);
+            if (ordered != 0 && !(held && buffer.Revision == revision) && store.Resident)
+                switch (OrderNow((GeometryStore<uint>)(object)store, ordered))
+                {
+                    case null when held && buffer.Revision == 0:
+                        // The order they came in was good, so the buffer has it already.
+                        buffer = buffer with { Revision = revision, Used = _uploads };
+                        _buffers[store] = buffer;
+                        if (store.Compact && store.Dropped == null) _dropping.Add(store);
+                        break;
+                    case false:
+                        // Draw them as they came until their order is ready, and keep what it is made from.
+                        QueueUnordered(store, held, buffer);
+                        return;
+                }
             // Its data can go once this frame is submitted, uploaded now or earlier.
             if (store.Dropped != null && store.Resident) _dropping.Add(store);
-            held = held || Restore(store, revision, out buffer);
             // What was uploaded stays when nothing is left to upload it from.
             if (!held && !store.Resident && store.Dropped is { CanReload: false }) held = BorrowPinned(store, out buffer);
             if (held && !store.Resident && store.Dropped is { CanReload: false })
@@ -429,6 +445,16 @@ public partial class GpuHost
             _pending.Add((store, bytes, buffer, revision, form));
             // Its sorted indices must not stay behind at full size.
             if (store.Compact && store.Dropped == null) _dropping.Add(store);
+            _direct = checked(_direct + bytes);
+        }
+
+        void QueueUnordered(GeometryStore store, bool held, in GeometryUpload buffer)
+        {
+            var form = FormOf((GeometryStore<uint>)store);
+            int bytes = BytesOf(store, form);
+            GeometryBytes += bytes;
+            if (held && buffer.Revision == 0 && buffer.Form == form || Borrow(store, buffer, bytes, 0, form)) return;
+            _pending.Add((store, bytes, buffer, 0, form));
             _direct = checked(_direct + bytes);
         }
 
@@ -656,38 +682,17 @@ public partial class GpuHost
     private static bool Reorders(Mesh mesh, RenderPass passes, bool lit) =>
         lit && (passes & ~RenderPass.Both) == 0 && mesh.IndexCount >= ReorderTriangles * 3;
 
-    static GpuHost()
+    static GpuHost() => ResidentGroups.PrepareUpload = static mesh =>
     {
-        ResidentGroups.PrepareUpload = static mesh =>
-        {
-            // Stored detail comes with its own load.
-            if (mesh.Stored != null) return;
-            // Workers that prepare a replacement do this work before the upload asks for it.
-            if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
-            PrepareForms(mesh);
-        };
-        ResidentGroups.PrepareUploadSteps = PrepareSteps;
-    }
-
-    private static IEnumerable<bool> PrepareSteps(Mesh mesh)
-    {
-        if (mesh.Stored != null || mesh.CpuCopyDropped) yield break;
-        if (mesh.IndexCount >= ReorderTriangles * 3 && !CacheOrdered.TryGetValue(mesh.IndexStore, out _) && mesh.IndexStore.TryLoad() is { } indices)
-            foreach (var order in VertexCacheOrder.Steps(indices, mesh.VertexCount))
-            {
-                if (order != null) CacheOrdered.TryAdd(mesh.IndexStore, order);
-                yield return true;
-            }
-        if (!mesh.CpuCopyDropped) PrepareForms(mesh);
-    }
-
-    private static void PrepareForms(Mesh mesh)
-    {
+        // Stored detail comes with its own load.
+        if (mesh.Stored != null) return;
+        // Workers that prepare a replacement do this work before the upload asks for it.
+        if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
         if (_depthIndicesUsed) PositionIndices(mesh);
         if (!_compactUsed || mesh.VertexRevision != 0) return;
         CompactVertices.LayoutsOf(mesh.VertexStore);
         CompactVertices.FitsShort(mesh.IndexStore);
-    }
+    };
 
     private static uint[] CacheOrder(GeometryStore<uint> indices, int vertices) =>
         CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(((GeometryStore<uint>)source).Load(), vertices));

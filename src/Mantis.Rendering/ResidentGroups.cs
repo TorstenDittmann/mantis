@@ -142,8 +142,6 @@ public sealed class ResidentGroups
 
     /// <summary>The renderer's own work on a new mesh, such as its triangle order. Set by the first GPU host.</summary>
     internal static Action<Mesh>? PrepareUpload;
-    // The same in steps, for a program with a single thread.
-    internal static Func<Mesh, IEnumerable<bool>>? PrepareUploadSteps;
 
     // Browser builds have one thread. Preparation then runs inside Update, one group per frame.
     private static bool Threads => !OperatingSystem.IsBrowser();

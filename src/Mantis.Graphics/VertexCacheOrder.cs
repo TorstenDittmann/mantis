@@ -17,15 +17,49 @@ internal static class VertexCacheOrder
     /// <summary>A reordered copy of <paramref name="indices"/>, or the array itself when there is nothing to reorder.</summary>
     public static uint[] Of(uint[] indices, int vertexCount)
     {
-        int triangles = indices.Length / 3;
-        if (triangles < 2 || indices.Length % 3 != 0) return indices;
-        foreach (uint index in indices)
-            if (index >= (uint)vertexCount) return indices;
+        uint[]? order = null;
+        foreach (var made in Steps(indices, vertexCount, int.MaxValue)) order = made;
+        return order!;
+    }
+
+    /// <summary>
+    /// The same in steps, for a program with a single thread. Each one looks at every index once or places the next
+    /// <paramref name="triangles"/>. All but the last return null.
+    /// </summary>
+    public static IEnumerable<uint[]?> Steps(uint[] indices, int vertexCount, int triangles = 1536)
+    {
+        if (indices.Length < 6 || indices.Length % 3 != 0)
+        {
+            yield return indices;
+            yield break;
+        }
 
         // A piece of a large mesh shares the vertices of all of it. Only those that the list uses get a number here, so the work
         // follows the length of the list. Workers do this for thousands of pieces, so everything but the result is borrowed.
         var numbers = ArrayPool<int>.Shared;
-        int[] corner = numbers.Rent(indices.Length), number = numbers.Rent(vertexCount);
+        int[] corner = numbers.Rent(indices.Length);
+        int used = Number(indices, corner, vertexCount);
+        if (used > 0) yield return null;
+        if (used == 0 || Ordered(corner.AsSpan(0, indices.Length), used))
+        {
+            numbers.Return(corner);
+            yield return indices;
+            yield break;
+        }
+        yield return null;
+        var work = new Work(indices, corner, used);
+        while (!work.Place(triangles)) yield return null;
+        work.Return();
+        yield return work.Output;
+    }
+
+    // Corner gets the number of each index, from 0 up to what this returns. That is 0 when an index is out of range, which
+    // the host reports where it draws the mesh.
+    private static int Number(uint[] indices, int[] corner, int vertexCount)
+    {
+        foreach (uint index in indices)
+            if (index >= (uint)vertexCount) return 0;
+        int[] number = ArrayPool<int>.Shared.Rent(vertexCount);
         Array.Clear(number, 0, vertexCount);
         int used = 0;
         for (int i = 0; i < indices.Length; i++)
@@ -34,129 +68,108 @@ internal static class VertexCacheOrder
             if (n == 0) n = ++used;
             corner[i] = n - 1;
         }
-        numbers.Return(number);
-        var output = indices;
-        if (!Ordered(corner.AsSpan(0, indices.Length), used)) Sorted(indices, corner, used, output = new uint[indices.Length]);
-        numbers.Return(corner);
-        return output;
+        ArrayPool<int>.Shared.Return(number);
+        return used;
     }
 
-    /// <summary>
-    /// The same in steps, for a program with a single thread. Each one orders the next <paramref name="step"/> triangles among
-    /// themselves, which costs a few more vertices at the seams. Every step but the last returns null.
-    /// </summary>
-    public static IEnumerable<uint[]?> Steps(uint[] indices, int vertexCount, int step = 1536)
+    // The same list with the best triangle next each time.
+    private sealed class Work
     {
-        if (indices.Length < 6 || indices.Length % 3 != 0)
-        {
-            yield return indices;
-            yield break;
-        }
-        int[] corner = new int[Math.Min(indices.Length, step * 3)], number = new int[vertexCount];
-        var output = indices;
-        for (int from = 0; from < indices.Length; from += corner.Length)
-        {
-            if (from > 0) yield return null;
-            if (!Part(from))
-            {
-                output = indices;
-                break;
-            }
-        }
-        yield return output;
-
-        // False when an index is out of range. The host reports that where it draws the mesh.
-        bool Part(int from)
-        {
-            var part = indices.AsSpan(from, Math.Min(corner.Length, indices.Length - from));
-            int used = 0;
-            for (int i = 0; i < part.Length; i++)
-            {
-                if (part[i] >= (uint)number.Length) return false;
-                ref int n = ref number[part[i]];
-                if (n == 0) n = ++used;
-                corner[i] = n - 1;
-            }
-            foreach (uint index in part) number[index] = 0;
-            if (Ordered(corner.AsSpan(0, part.Length), used)) return true;
-            if (output == indices) output = [.. indices];
-            Sorted(part, corner, used, output.AsSpan(from, part.Length));
-            return true;
-        }
-    }
-
-    // The same list with the best triangle next each time. Corner holds the number of each index, from 0 up to used.
-    private static void Sorted(ReadOnlySpan<uint> indices, int[] corner, int used, Span<uint> output)
-    {
-        int triangles = indices.Length / 3;
-        var numbers = ArrayPool<int>.Shared;
-        int[] remaining = numbers.Rent(used), start = numbers.Rent(used + 1), fill = numbers.Rent(used), adjacency = numbers.Rent(indices.Length);
-        var score = ArrayPool<float>.Shared.Rent(used);
+        public readonly uint[] Output;
+        private readonly uint[] _indices;
         // Each vertex's open triangles sit in one slice of adjacency, from start[v] for remaining[v] entries.
-        Array.Clear(remaining, 0, used);
-        for (int i = 0; i < indices.Length; i++) remaining[corner[i]]++;
-        start[0] = 0;
-        for (int v = 0; v < used; v++) start[v + 1] = (fill[v] = start[v]) + remaining[v];
-        for (int t = 0; t < triangles; t++)
-            for (int k = 0; k < 3; k++) adjacency[fill[corner[t * 3 + k]]++] = t;
-        for (int v = 0; v < used; v++) score[v] = Score(-1, remaining[v]);
+        private readonly int[] _corner, _remaining, _start, _adjacency, _cache = new int[CacheSize];
+        private readonly float[] _score;
+        private readonly bool[] _emitted;
+        private int _cached, _written, _scan, _best = -1;
 
-        var emitted = new bool[triangles];
-        Span<int> cache = stackalloc int[CacheSize + 3], next = stackalloc int[CacheSize + 3];
-        int cached = 0, written = 0, scan = 0, best = -1;
-        while (written < indices.Length)
+        public Work(uint[] indices, int[] corner, int used)
         {
-            if (best < 0)
-            {
-                // No open triangle touches the cache: continue from the first one not yet written.
-                while (emitted[scan]) scan++;
-                best = scan;
-            }
-            emitted[best] = true;
-            int corners = 0;
-            for (int k = 0; k < 3; k++)
-            {
-                int v = corner[best * 3 + k];
-                output[written++] = indices[best * 3 + k];
-                next[corners++] = v;
-                int last = start[v] + --remaining[v];
-                for (int a = start[v]; a <= last; a++)
-                    if (adjacency[a] == best)
-                    {
-                        (adjacency[a], adjacency[last]) = (adjacency[last], adjacency[a]);
-                        break;
-                    }
-            }
-            // The new cache: this triangle's vertices first, then the old entries they did not repeat.
-            int count = corners;
-            for (int i = 0; i < cached; i++)
-            {
-                int v = cache[i];
-                if (v != next[0] && v != next[1] && v != next[2]) next[count++] = v;
-            }
-            for (int i = 0; i < count; i++)
-            {
-                int v = next[i];
-                score[v] = Score(i < CacheSize ? i : -1, remaining[v]);
-            }
-            cached = Math.Min(count, CacheSize);
-            next[..cached].CopyTo(cache);
+            var numbers = ArrayPool<int>.Shared;
+            (_indices, _corner, Output) = (indices, corner, new uint[indices.Length]);
+            int[] remaining = _remaining = numbers.Rent(used), start = _start = numbers.Rent(used + 1), adjacency = _adjacency = numbers.Rent(indices.Length), fill = numbers.Rent(used);
+            var score = _score = ArrayPool<float>.Shared.Rent(used);
+            _emitted = new bool[indices.Length / 3];
+            Array.Clear(remaining, 0, used);
+            for (int i = 0; i < indices.Length; i++) remaining[corner[i]]++;
+            start[0] = 0;
+            for (int v = 0; v < used; v++) start[v + 1] = (fill[v] = start[v]) + remaining[v];
+            for (int t = 0; t < _emitted.Length; t++)
+                for (int k = 0; k < 3; k++) adjacency[fill[corner[t * 3 + k]]++] = t;
+            for (int v = 0; v < used; v++) score[v] = Score(-1, remaining[v]);
+            numbers.Return(fill);
+        }
 
-            best = -1;
-            float bestScore = float.MinValue;
-            for (int i = 0; i < cached; i++)
+        public void Return()
+        {
+            foreach (var borrowed in (int[][])[_remaining, _start, _adjacency, _corner]) ArrayPool<int>.Shared.Return(borrowed);
+            ArrayPool<float>.Shared.Return(_score);
+        }
+
+        /// <summary>Place the next triangles. True when none is left.</summary>
+        public bool Place(int triangles)
+        {
+            var (indices, output, emitted, score) = (_indices, Output, _emitted, _score);
+            var (corner, remaining, start, adjacency) = (_corner, _remaining, _start, _adjacency);
+            Span<int> cache = stackalloc int[CacheSize + 3], next = stackalloc int[CacheSize + 3];
+            _cache.CopyTo(cache);
+            var (cached, written, scan, best) = (_cached, _written, _scan, _best);
+            int until = (int)Math.Min(indices.Length, written + triangles * 3L);
+            while (written < until)
             {
-                int v = cache[i];
-                for (int a = start[v], end = start[v] + remaining[v]; a < end; a++)
+                if (best < 0)
                 {
-                    int t = adjacency[a];
-                    float s = score[corner[t * 3]] + score[corner[t * 3 + 1]] + score[corner[t * 3 + 2]];
-                    if (s > bestScore) (bestScore, best) = (s, t);
+                    // No open triangle touches the cache: continue from the first one not yet written.
+                    while (emitted[scan]) scan++;
+                    best = scan;
+                }
+                emitted[best] = true;
+                int corners = 0;
+                for (int k = 0; k < 3; k++)
+                {
+                    int v = corner[best * 3 + k];
+                    output[written++] = indices[best * 3 + k];
+                    next[corners++] = v;
+                    int last = start[v] + --remaining[v];
+                    for (int a = start[v]; a <= last; a++)
+                        if (adjacency[a] == best)
+                        {
+                            (adjacency[a], adjacency[last]) = (adjacency[last], adjacency[a]);
+                            break;
+                        }
+                }
+                // The new cache: this triangle's vertices first, then the old entries they did not repeat.
+                int count = corners;
+                for (int i = 0; i < cached; i++)
+                {
+                    int v = cache[i];
+                    if (v != next[0] && v != next[1] && v != next[2]) next[count++] = v;
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    int v = next[i];
+                    score[v] = Score(i < CacheSize ? i : -1, remaining[v]);
+                }
+                cached = Math.Min(count, CacheSize);
+                next[..cached].CopyTo(cache);
+
+                best = -1;
+                float bestScore = float.MinValue;
+                for (int i = 0; i < cached; i++)
+                {
+                    int v = cache[i];
+                    for (int a = start[v], end = start[v] + remaining[v]; a < end; a++)
+                    {
+                        int t = adjacency[a];
+                        float s = score[corner[t * 3]] + score[corner[t * 3 + 1]] + score[corner[t * 3 + 2]];
+                        if (s > bestScore) (bestScore, best) = (s, t);
+                    }
                 }
             }
+            cache[..CacheSize].CopyTo(_cache);
+            (_cached, _written, _scan, _best) = (cached, written, scan, best);
+            return written == indices.Length;
         }
-        foreach (var borrowed in (int[][])[remaining, start, fill, adjacency]) numbers.Return(borrowed);
-        ArrayPool<float>.Shared.Return(score);
     }
 
     // Whether the list shades hardly any vertex twice as it is, so that sorting could not save much. Separate quads, as

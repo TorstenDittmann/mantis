@@ -206,7 +206,9 @@ public partial class GpuHost
             if (seen.Add(mesh.VertexStore)) yield return Store(mesh.VertexStore, 0, null);
             if (seen.Add(mesh.IndexStore))
             {
-                bool reorder = !keepOrder.Contains(mesh.IndexStore);
+                // A browser prepares areas between two frames. It draws a large piece as it came first, and orders it in steps.
+                bool reorder = !keepOrder.Contains(mesh.IndexStore) &&
+                    (!OrdersAlone || mesh.IndexCount <= OrderedPerFrameAlone * 3 || CacheOrdered.TryGetValue(mesh.IndexStore, out _));
                 yield return Store(mesh.IndexStore, reorder ? 1ul : 0, reorder ? mesh : null);
             }
             if (welded != null && seen.Add(welded)) yield return Store(welded, 0, null);
