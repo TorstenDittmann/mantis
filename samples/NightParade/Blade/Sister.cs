@@ -151,7 +151,7 @@ internal static class Sister
     /// <summary>Her hair, from the back of her head up into the rock, and over to the harp.</summary>
     private static readonly House Hair = new("sister-hair", (m, _, _) =>
     {
-        for (int i = 0; i < 60; i++) { float a = Dice(i, 20) * MathF.Tau, q = MathF.Sqrt(Dice(i, 21)); m.Tube(Harp.Strands, [.. Enumerable.Range(0, 17).Select(k => { float t = k / 16f, wide = .055f * (1 - .5f * Smooth(0, .4f, t)) + .13f * MathF.Pow(t, 4); var p = Vector3.Lerp(L(X, Back + .50f, 1.20f), L(X - .45f, Back + .45f, 2.2f), t) + new Vector3(0, 0, -.10f * MathF.Sin(t * MathF.PI)); return p + new Vector3(MathF.Cos(a + t * 2) * q * wide, .02f * MathF.Sin(t * 9 + i), MathF.Sin(a + t * 2) * q * wide); })], _ => .0045f, null, 4); }
+        for (int i = 0; i < 60; i++) { float a = Dice(i, 20) * MathF.Tau, q = MathF.Sqrt(Dice(i, 21)); m.Tube(Harp.Strands, [.. Enumerable.Range(0, 17).Select(k => { float t = k / 16f, wide = .055f * (1 - .5f * Smooth(0, .4f, t)) + .13f * MathF.Pow(t, 4); var p = Vector3.Lerp(L(X - .02f, Back + .54f, 1.05f), L(X - .45f, Back + .45f, 2.2f), t) + new Vector3(0, 0, -.10f * MathF.Sin(t * MathF.PI)); return p + new Vector3(MathF.Cos(a + t * 2) * q * wide, .02f * MathF.Sin(t * 9 + i), MathF.Sin(a + t * 2) * q * wide); })], _ => .0045f, null, 4); }
     }, 1.5f) { Casts = 0b0001 };
     /// <summary>What is left of her: the ice that had grown round her shoulders and knees.</summary>
     private static readonly House Shape = new("sister-shape", (m, _, _) => { foreach (float face in (float[])[1, -1]) m.Sheet(Snow.Ice, (u, v) => { float a = float.Lerp(-.35f, MathF.PI + .35f, u), wide = v < .35f ? .42f : float.Lerp(.36f, .19f, Smooth(.35f, .72f, v)) * MathF.Sqrt(MathF.Max(.02f, 1 - MathF.Pow(MathF.Max(0, v - .72f) / .28f, 2))), y = .28f + 1.02f * v; return L(X + MathF.Cos(a) * wide * (1 + .07f * Maker.Wave(u * 4, v * 3, 3613)), Back + .52f - MathF.Sin(a) * .28f + (v < .35f ? .22f * (1 - v / .35f) : 0), y); }, 34, 22, Vector3.UnitZ * face, (u, v) => new(u * 1.4f, v), (u, v) => new(.12f + .14f * v + .3f * MathF.Pow(MathF.Abs(u * 2 - 1), 6), 0, 0, 1), (u, v, _) => Vector3.Normalize(new Vector3(-MathF.Cos(float.Lerp(-.35f, MathF.PI + .35f, u)), .25f - .6f * v, .35f + MathF.Max(0, MathF.Sin(float.Lerp(-.35f, MathF.PI + .35f, u)))))); }, 1) { Casts = 0 };
@@ -163,8 +163,10 @@ internal static class Sister
         string comb = w.Fact("sister.comb"); var lap = Matrix4x4.CreateRotationX(.10f) * Matrix4x4.CreateRotationY(.5f) * Matrix4x4.CreateTranslation(In(X - .04f, Back + .98f, .63f));
         if (there) { var seat = In(X, Back + .62f, .27f); Folk.People.Draw(canvas, new("setsu/sister", seat, Vector3.UnitZ, null, true, Still: 1, Bow: .16f, Within: true)); Hair.Draw(canvas, here); if (comb == "") Comb.Draw(canvas, lap); }
         else { Shape.Draw(canvas, here); if (comb == "laid") Comb.Draw(canvas, Matrix4x4.CreateRotationY(.4f) * Matrix4x4.CreateTranslation(In(X, Back + .66f, .29f))); }
+        // What comes in through the door lies on the ice of the floor, and from there, low and from the left, it draws her face.
+        if (gone > 0) canvas.Lights.Add(LocalLight.Point(In(X - .62f, Back + 1.30f, .42f), new Vector3(.72f, .80f, .95f) * (.60f * gone), 2.4f) with { Falloff = 1.3f, Specular = .2f });
         // The snow outside is bright, and a little of it comes in, blue from the ice.
-        canvas.Lights.Add(LocalLight.Point(In(X, -1.4f, 1.6f), new Vector3(.55f, .72f, .95f) * (.05f + .22f * gone), 3.4f) with { Falloff = 1.2f, Specular = .2f });
+        canvas.Lights.Add(LocalLight.Point(In(X, -1.4f, 1.6f), new Vector3(.55f, .72f, .95f) * (.05f + .10f * gone), 3.4f) with { Falloff = 1.2f, Specular = .2f });
     }
 
     public static (Vector3, double) Stage(ProjectGame w, string[] words)
