@@ -27,7 +27,7 @@ internal static class LidPilot
         PlayerCommand Drift(Vector3 to, Vector3 eye, PlayerButtons how = None) { var way = Scale(Round(to), .98f); return Look(eye, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: how)); }
         PlayerCommand Uses(string id, Vector3 at, PlayerButtons how = None) => Far(at, h.Feet) > 1.35f ? Drift(at, at, how) : Look(at, w.Offer?.Id == id && w.Tick % 8 == 0 ? new(Held: Interact | how, Pressed: Interact) : new(Held: how), .3);
         PlayerCommand Strike(Vector3 at) => h.Act == Act.Ready || h.Act == Act.Recover && h.Ticks == 4 ? Look(at, new(MoveX: n.Cuts++ % 2 == 0 ? .5 : -.5, Held: Fire, Pressed: Fire), .3) : Look(at, default, .3);
-        PlayerCommand Aside(Vector3 from) { var way = Unit(Flat(h.Feet - from)); var side = Right(it.Ahead); if (Dot(side, way) < 0) side = Scale(side, -1); way = Unit(side + Scale(way, .5f)); return Look(it.Head, new(MoveX: .98f * Dot(way, Right(h.Ahead)), MoveY: .98f * Dot(way, h.Ahead), Held: Jump, Pressed: n.Wait == 0 ? Jump : None)); }
+        PlayerCommand Aside(Vector3 from) { var way = Unit(Flat(h.Feet - from)); var side = Right(it.Ahead); if (Dot(side, way) < 0) side = Scale(side, -1); way = Scale(Unit(side + Scale(way, .5f)), .98f); return Look(it.Head, new(MoveX: Dot(way, Right(h.Ahead)), MoveY: Dot(way, h.Ahead), Held: Jump, Pressed: n.Wait == 0 ? Jump : None)); }
         var drum = Sunken.On(Sunken.Drum.X, Sunken.Floor + .25f, Sunken.Drum.Z); if (it.Mood is Deep.Falls or Deep.Turns or Deep.Home) return Look(it.Heart, default, .06); if (it.Mood == Deep.Rises) return Look(it.Head + new Vector3(0, .6f, 0), default, .06);
         if (it.Mood == Deep.Stops)
         {

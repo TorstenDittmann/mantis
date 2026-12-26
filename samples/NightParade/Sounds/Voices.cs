@@ -37,6 +37,7 @@ internal static class Voices
         if (Tale.Remains.Voice(w, text) is { } widow) return widow;
         if (Pass.ColdWater.Voice(w, text) is { } guest) return guest;
         if (Sites.All.Mouth(w, text) is { } shut) return shut;
+        if (Yokai.PaidInLeaves.Voice(w, text) is { } round) return round;
         if (Coast.Knocks.Voice(w, text) is { } drowned) return drowned;
         if (Coast.Ferry.Voice(w, text) is { } poles) return poles;
         if (Island.Driftwood.Voice(w, text) is { } sorts) return sorts;

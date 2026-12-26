@@ -65,14 +65,14 @@ internal static class Tenth
     {
         var n = Of(w); if (n.T > Falls && w.Fact("fan.sky") == "") yield return new("fan.take", n.At + new Vector3(0, .08f, 0), "Pick up the fan", Take) { Reach = 2.6f };
         if (w.Fact("fan.sky") == "has" && Far(w.Hunter.Feet, Home) < 60) yield return new("fan.back", LongWind.Home.On(Peg.X, Peg.Y + .05f, Peg.Z), "Hang the fan on the tenth peg", Back) { Reach = 2.3f };
-        if (n.Waits < 0 && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && w.Hour is > 5.6f and < 19.4f && w.Rival == null && w.Running == null && Far(w.Hunter.Feet, Home) < 60) yield return new("fan.wait", LongWind.Mat(9) + new Vector3(0, .1f, 0), "Sit here until the lamp is lit", g => { Of(g).Waits = 0; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.5f };
+        if (n.Waits < 0 && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && w.Hour is > LongWind.Dawn and < LongWind.Night && w.Fact("wind.tonight") == "" && w.Rival == null && w.Running == null && Far(w.Hunter.Feet, Home) < 60) yield return new("wind.wait", LongWind.Mat(9) + new Vector3(0, .1f, 0), "Sit down until the lamp is lit", g => { Of(g).Waits = 0; g.Cue("cloth", g.Hunter.Feet, .5f); }) { Reach = 2.5f };
     }
     /// <summary>Whoever has felt the tenth mat by day can stay on it until the lamp burns. The day is gone then, and the roof is not empty any more.</summary>
     private static void Waits(ProjectGame w, Now n)
     {
         var h = w.Hunter; n.Waits++; if (w.Rival != null || w.Running != null) { n.Waits = -1; return; }
-        if (n.Waits < Shut + 40) h.Feet = h.FeetBefore = LongWind.Mat(9);
-        if (n.Waits == Shut + 10) { w.Hour = 19.5f; w.Facts["fan.dusk"] = "1"; w.Cue("leaves", h.Eyes, .7f); }
+        if (n.Waits <= Shut + 10) h.Feet = h.FeetBefore = LongWind.Mat(9);
+        if (n.Waits == Shut + 10) { w.Hour = LongWind.Night + .05f; w.Facts["fan.dusk"] = "1"; w.Cue("leaves", h.Eyes, .7f); LongWind.Sits(w); }
         if (n.Waits == Shut + 40) w.Tell("The brooms stop one after the other. Somebody lights the lamp, and nobody looks at the roof.", 380);
         if (n.Waits > Shut + 40 + Shut) n.Waits = -1;
     }

@@ -51,7 +51,7 @@ internal static class DogShape
 
     public static void Shows()
     {
-        Marks.Shows(); Finds.Shows(); Crow.Shows(); Crane.Shows(); Hares.Shows(); Frog.Shows(); TroutBody.Shows(); WhaleBody.Shows(); NozuchiBody.Shows(); Creature.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
+        Marks.Shows(); Finds.Shows(); Crow.Shows(); Crane.Shows(); Hares.Shows(); Frog.Shows(); TroutBody.Shows(); WhaleBody.Shows(); NozuchiBody.Shows(); Creature.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8); Add("dog-wet", null, 0, .85f);
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "stroked", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl", "taken", "harks", "tree", "bars", "hears", "warns", "frozen", "come", "lean", "nudge", "glum"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
         foreach (var act in Enum.GetValues<OtterAct>()) Otter(act); foreach (var act in Enum.GetValues<CatAct>()) foreach (var coat in Enum.GetValues<CatCoat>()) Cat(act, coat, act == CatAct.Goes ? .8f : 0); Cat(CatAct.Goes, CatCoat.Three, 2.1f, "trots"); Cat(CatAct.Goes, CatCoat.Tabby, 4.2f, "runs");
 
@@ -104,12 +104,12 @@ internal static class DogShape
                 sight.Draw(canvas.Scene, canvas.Eye, 1); if (act is OtterAct.Eats or OtterAct.Seen) Tale.Kawauso.End.Draw(canvas, motion.Food(1, Tale.Kawauso.Piece, .8f));
             });
         }
-        static void Add(string name, string? act, float pace)
+        static void Add(string name, string? act, float pace, float wet = 0)
         {
             DogMotion? motion = null; DogSight? sight = null; int done = 0;
             Show.Add(name, canvas =>
             {
-                motion ??= new(3); sight ??= new(motion);
+                motion ??= new(3); sight ??= new(motion) { Wet = wet };
                 // It walks in a circle, so that it stays on the table.
                 for (; done <= canvas.Time * 60; done++) { float turn = pace * done / 60 / 1.6f; motion.Tick(new(pace == 0 ? default : new Vector3(-MathF.Cos(turn), 0, -MathF.Sin(turn)) * 1.6f, turn, act, done), p => p with { Y = 0 }); }
                 sight.Draw(canvas.Scene, canvas.Eye, 1);

@@ -61,7 +61,7 @@ internal static class LongWind
     // ---------------------------------------------------------------- the nine
 
     private enum Hours { Away, Day, Meal, Lesson }
-    private const float Dawn = 5.6f, Meal = 17.6f, Night = 19.4f, Late = 23.6f;
+    internal const float Dawn = 5.6f, Meal = 17.6f, Night = 19.4f, Late = 23.6f;
     private static Hours Of(float hour) => hour < Dawn || hour > Late ? Hours.Away : hour < Meal ? Hours.Day : hour < Night ? Hours.Meal : Hours.Lesson;
     private static bool Lesson(ProjectGame w) => Of(w.Hour) == Hours.Lesson;
     private static readonly string[] Bodies = ["monk-broom", "monk-cook", "monk-old", "monk-boy", "monk-1", "monk-2", "monk-3", "monk-4", "monk-5"];
@@ -145,12 +145,13 @@ internal static class LongWind
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
         if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && w.Fact("wind.mat") == "") yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat: Great.Tenth.
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;
         mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => Sits(g)) { Reach = 2.7f };
     }
 
-    private static void Sits(ProjectGame w)
+    internal static void Sits(ProjectGame w)
     {
         var n = Of(w); var h = w.Hunter; (n.Sits, n.Asks, n.T, n.Turn, n.Heard, n.Since, n.Said) = (true, false, 0, 0, 0, -1, ""); h.Seated = true; h.Low = .82f; h.Feet = h.FeetBefore = Mat(9); var to = Home.On(0, LongHall.Ridge - 2.2f, LongHall.M) - h.Eyes; h.Yaw = h.YawBefore = Math.Atan2(-to.X, -to.Z); h.Pitch = h.PitchBefore = .16; w.Cue("cloth", h.Feet, .5f);
     }
