@@ -20,14 +20,14 @@ internal static class OrcaWater
     private static readonly ParticleEffect Crown = new() { Capacity = 60, Bursts = [new(0, 36), new(.1f, 24)], Duration = .3f, Lifetime = new(.45f, 1.05f), Shape = ParticleShape.Sphere, ShapeSize = new(1.5f, .15f, 1.5f), Direction = Vector3.UnitY, Spread = .55f, Speed = new(2, 7.5f), Gravity = new(0, -9.8f, 0), Drag = .3f, Size = new(.30f, .75f), SizeCurve = new(.4f, 1, 1.7f, 2.4f), Opacity = new(.55f, .40f, .16f, 0), Erosion = 1, Billows = 4, StartColor = White, EndColor = White, Look = ParticleLook.Puff };
     private static readonly ParticleEffect Thrown = new() { Capacity = 640, Bursts = [new(0, 400), new(.08f, 240)], Duration = .3f, Lifetime = new(.8f, 1.7f), Shape = ParticleShape.Sphere, ShapeSize = new(1.3f, .2f, 1.3f), Direction = Vector3.UnitY, Spread = .60f, Speed = new(2.5f, 9.5f), Gravity = new(0, -9.8f, 0), Stretch = .024f, Size = new(.02f, .09f), Opacity = new(.95f, .95f, .85f, .4f), StartColor = White, EndColor = White, Look = ParticleLook.Lit };
 
-    private sealed class State { public float Y = -9, Blown = -9, Wet; public float Seconds; public bool Held; public Orca.Aim Was; public uint Count; public readonly List<(ParticleEmitter Water, Vector3 On, bool Rides)> Now = []; }
+    private sealed class State { public float Y = -9, Blown = -9, Wet; public float Seconds; public Vector3 Eye; public bool Held; public Orca.Aim Was; public uint Count; public readonly List<(ParticleEmitter Water, Vector3 On, bool Rides)> Now = []; }
     private static readonly ConditionalWeakTable<Orca, State> _all = [];
     /// <summary>How wet the skin of this one is, from 0 to 1, and the time that moves the water on it.</summary>
-    public static (float Wet, float Seconds) Of(Orca orca) => _all.TryGetValue(orca, out var state) ? (state.Wet, state.Seconds) : (0, 0);
+    public static (float Wet, float Seconds, Vector3 Eye) Of(Orca orca) => _all.TryGetValue(orca, out var state) ? (state.Wet, state.Seconds, state.Eye) : default;
 
     private static void Draw(Scene scene, Orca orca, Matrix4x4 at, Sight sight)
     {
-        var s = _all.GetOrCreateValue(orca); float now = sight.Seconds, y = at.M42, step = Math.Clamp(now - s.Seconds, 0, .1f); if (s.Seconds > now || now - s.Seconds > 2) { s.Now.Clear(); (s.Y, s.Blown) = (y, now - 9); } s.Seconds = now;
+        var s = _all.GetOrCreateValue(orca); float now = sight.Seconds, y = at.M42, step = Math.Clamp(now - s.Seconds, 0, .1f); if (s.Seconds > now || now - s.Seconds > 2) { s.Now.Clear(); (s.Y, s.Blown) = (y, now - 9); } (s.Seconds, s.Eye) = (now, sight.Eye);
         bool up = y > -.95f; s.Wet = up ? MathF.Max(.25f, s.Wet - step * .28f) : 1;
         if (up && s.Y <= -.95f) Begin(Strings, new(0, 1.0f, .5f), true);
         if (y > -.55f && now - s.Blown > 4.3f && orca.Now is Orca.Aim.Circle or Orca.Aim.Shadow && y > -.55f && now - s.Blown > 4.3f) { s.Blown = now; Begin(Breath, new(0, .72f, -1.95f), true); Begin(Mist, new(0, .72f, -1.95f), true); }
