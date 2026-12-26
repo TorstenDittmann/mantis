@@ -99,7 +99,7 @@ if (args is ["year"])
     foreach (var place in Isle.Places.Where(p => p.Kind == "great" && p.Id != MantisProject.Skies.Year.Outside)) Is($"{place.Id} has an end that counts", ends.Any(e => e.Place == place.Id));
     foreach (var hunt in MantisProject.Hunt.All.Where(h => h.Where.Kind == "great" && h.Where.Id != MantisProject.Skies.Year.Outside)) Is($"the contract {hunt.Id} in {hunt.Where.Id} counts", ends.Any(e => e.Place == hunt.Where.Id && e.Fact == "hunt." + hunt.Id));
     // Nobody has made the fight in the hall of roots yet. When its contract comes, this line goes and the contract is played like the others.
-    foreach (var e in ends.Where(e => e.Fact.StartsWith("hunt.") && e.Fact != "hunt.roots")) Is($"there is a contract for {e.Fact}", MantisProject.Hunt.Of(e.Fact[5..])?.Where.Id == e.Place);
+    foreach (var e in ends.Where(e => e.Fact.StartsWith("hunt."))) Is($"there is a contract for {e.Fact}", MantisProject.Hunt.Of(e.Fact[5..])?.Where.Id == e.Place);
     // An hour later the new season is there, and the sun has its new height after the next night.
     void Turns(string what, ProjectGame g, int before)
     {
@@ -1014,12 +1014,12 @@ if (args is ["parade", "night", ..])
 if (args is ["parade", "dark"])
 {
     // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
-    int bad = 0; foreach (string has in new[] { "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == "" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
+    int bad = 0; foreach (string has in new[] { ":bound", "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == ":bound" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
     {
         int falls = 0, ends = 0, long_ = 0, most = 0, friends = 0; float least = 100; string how = "", each = ""; int apart = 999; for (int seed = 0; seed < 4; seed++)
         {
             var w = new ProjectGame { Staged = "hunt:parade:dark" + (has == "idle" ? "" : has) + "@4.1" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); bool saved = false; var random = new Mantis.Core.SeededRandom(3 + seed, 4); int i = 0, last = -999, fell = 0; bool tell = seed == int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0") && Environment.GetEnvironmentVariable("TELL") == $"{has}{skill}"; float health = 100; bool down = false;
-            for (; i < 60 * 600 && w.Running != null; i++)
+            for (; i < 60 * 900 && w.Running != null; i++)
             {
                 if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: health {w.Hunter.Health:0}, at {w.Hunter.Feet:0}, lamp {w.Hunter.Lamp.Lit}, {MantisProject.Tale.Parade.Of(w).All.Length} there, row {MantisProject.Tale.Parade.Of(w).Row}, {MantisProject.Tale.Round.Tell(w)}"); w.StepCommand(has == "idle" ? default : w.Running.Guide(w, random, skill)); if (!saved && w.Fact("round.owed") != "") { saved = true; friends++; } if (w.Hunter.Act == MantisProject.Blade.Act.Down && !down) { falls++; fell++; } down = w.Hunter.Act == MantisProject.Blade.Act.Down;
                 least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (fell > 5) break;
@@ -1433,7 +1433,7 @@ if (args is ["whole", ..])
         catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split('\n')[0]); }
         if (g.Fact("parade.end") != "" && g.Running == null) { Say("THE LAST NIGHT IS OVER"); break; }
     }
-    foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
+    foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern.", "wind."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
     Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
     Console.WriteLine("hunts: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "never")}"))); return 0;
 }

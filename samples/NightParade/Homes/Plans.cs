@@ -11,7 +11,7 @@ internal static class Plans
     private static readonly Dictionary<string, Action<Plan>> Real = new()
     {
         ["mill"] = p => { Farmhouse.Solids(p); Watermill.Solids(p); },
-        ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); },
+        ["momiji"] = p => { Momiji.Solids(p); Island.Square.Solids(p); Yokai.PaperHouse.Solids(p); },
         ["teahouse"] = Ruin.Solids,
         ["silk"] = Yokai.SilkHouse.Solids,
         ["lanterns"] = Seven.Solids,
