@@ -65,7 +65,7 @@ internal sealed partial class Cave
         var h = w.Hunter; h.Seated = true; h.Low = Mix(h.Low, .64f, .06f); _began++; float ready = Easing.Smooth(MathF.Min(1, _began / Lies_));
         if (_began < 70) h.Pitch += (.40f - h.Pitch) * .05f;
         _pull = Mix(_pull, _began > Lies_ * .7f ? Math.Clamp((float)input.MoveY, -1, 1) : 0, .10f); if (MathF.Abs(_pull) < .01f) _pull = 0; float a = _beat * MathF.PI, hard = MathF.Sin(a); hard *= hard;
-        _beat += .023f * _pull; int half = (int)MathF.Floor(_beat); if (half != _half) { _half = half; w.Cue("rope", w.Hunter.Eyes + new Vector3(0, .4f, 0), .35f); if (half % 3 == 0) w.Cue("wade", boat.To(new(half % 2 == 0 ? .8f : -.8f, 0, 1)), .12f); }
+        _beat += .023f * _pull; int half = (int)MathF.Floor(_beat); if (half != _half) { _half = half; w.Cue("rope-wet", w.Hunter.Eyes + new Vector3(0, .4f, 0), .28f); if (half % 3 == 0) w.Cue("wade", boat.To(new(half % 2 == 0 ? .8f : -.8f, 0, 1)), .12f); }
         _s += (_in ? 1 : -1) * .020f * _pull * (.35f + 1.3f * hard); var (at, heads) = Way(_s, _in); at.Y = boat.To(default).Y; float turn = (float)Math.IEEERemainder(heads - _fromHeads, 2 * Math.PI);
         boat.Put(Mix(_from with { Y = at.Y }, at, ready), _fromHeads + turn * ready, ready);
         if (_s > Behind && _in || _s < Before && !_in) End(w); else if (_s < Before - .3f || _s > Behind + .3f) { _in = !_in; End(w); }

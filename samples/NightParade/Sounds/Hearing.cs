@@ -44,9 +44,12 @@ public sealed partial class ProjectGame
     /// <summary>Something happened that can be heard. A cue without layers of its own plays the family of its name.</summary>
     internal void Cue(string name, Vector3 at, float strength = 1)
     {
-        Hounds.Nozuchi.Hear(this, name, at, strength); var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
+        Hounds.Nozuchi.Hear(this, name, at, strength);
+        // Whoever stands at the oar goes along with the boat, but does not walk.
+        if (name == "foot" && Coast.Mine.Of(this).Aboard) return;
+        var layers = Layers.For(name == "foot" ? _rooms.Sole(this) : name); Told.Add($"{name} {strength:F1} at {Length(at - Hunter.Eyes):F1} m{(layers.Length == 1 && !Takes.Has(layers[0].Family) ? "   (no recording)" : "")}");
         // Your own body sounds in your ears, not in front of you.
-        float far = Length(at - Hunter.Eyes), wall = -1;
+        float far = Length(at - Hunter.Eyes), wall = -1; bool hill = Coast.Cave.Within(Hunter.Eyes) && !Coast.Cave.Within(at);
         foreach (var layer in layers)
         {
             if (strength < layer.Least || strength > layer.Most || far < layer.From || far > layer.Until || far > layer.Far && !layer.Close) continue;
@@ -56,9 +59,9 @@ public sealed partial class ProjectGame
             bool own = layer.Close || far < .5f; if (!own && wall < 0) wall = _rooms.Between(this, at);
             // What is behind one's back reaches the ears without its edge. Left and right the mixer does, front and back it does not.
             float back = own ? 0 : MathF.Max(0, -Vector3.Dot(at - Hunter.Eyes, Hunter.Ahead) / MathF.Max(.01f, far));
-            float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1);
+            float volume = Math.Clamp(layer.Volume * MathF.Pow(Math.Clamp(strength, .05f, 2), .8f), 0, 1) * (hill ? .4f : 1);
             var sound = new SpatialSound(take.Clip, own ? null : at, volume, layer.Near, layer.Far, layer.Tune ? AudioGroup.Music : AudioGroup.Effects, layer.Pitch * MathF.Pow(1 + layer.Vary, 2 * take.Chance - 1))
-                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, LowPass = back > .05f ? 20000 * MathF.Pow(.2f, back) : 0, Occlusion = own || layer.Clear ? 0 : wall };
+                { Priority = layer.Priority, Bus = layer.Tune ? _tune.Name : layer.Alone > 0 ? null : layer.Throat ? name == "breath" && Ape.Calmed ? null : _throat.Name : layer.Dry ? null : _rooms.Bus, DistanceLowPass = layer.Dull, LowPass = back > .05f ? 20000 * MathF.Pow(.2f, back) : 0, Occlusion = own ? 0 : hill ? .9f : layer.Clear ? 0 : wall };
             if (layer.Hush > 0) Hushed = MathF.Max(Hushed, layer.Hush * MathF.Min(1, strength) * Math.Clamp(1.3f - far / 30, 0, 1));
             if (layer.Throat) (_breath, _voiced) = (_ear + (int)(take.Clip.Frames * 40L / take.Clip.Rate), layer.Priority);
             if (layer.Wakes) (_hold, _still) = (0, 0); else _hold = Math.Max(_hold, (int)(layer.Alone * 60));
