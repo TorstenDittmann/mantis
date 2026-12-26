@@ -91,6 +91,48 @@ if (args is ["hall"])
     foreach (int seat in (int[])[80, 120, 160, 200, 240, 280, 320]) Is($"the seat at {seat}", Walk((seat - 20, 5.5f), (seat - 9, 7.2f), (seat - 20, 5.5f))); Is("nobody walks through a pillar", Exact.Far(Ground.Walk(MantisProject.Mountain.Hall.On(4, 0, 10), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f) - MantisProject.Mountain.Hall.On(4, 0, 10), .34f), MantisProject.Mountain.Hall.On(3.97f, 0, 10.9f)) > .3f);
     Is("the crater is deep", Ground.Height(-787, 90) < Ground.Height(-774, 150) - 35); Console.WriteLine(wrong == 0 ? "all of it works" : $"{wrong} mistakes"); return wrong;
 }
+if (args is ["year"])
+{
+    // rounds.cs -- year: does every great hunt move the season on? It plays each ending of each contract with the buttons of a person, sings with the choir, and waits for the hour in which the season changes.
+    int wrong = 0; var gate = new object(); void Is(string what, bool so) { lock (gate) { Console.WriteLine($"{(so ? "yes" : "NO ")} {what}"); if (!so) wrong++; } }
+    string[] verdicts = ["killed", "bound", "settled"]; var ends = MantisProject.Skies.Year.Ends;
+    foreach (var place in Isle.Places.Where(p => p.Kind == "great" && p.Id != MantisProject.Skies.Year.Outside)) Is($"{place.Id} has an end that counts", ends.Any(e => e.Place == place.Id));
+    foreach (var hunt in MantisProject.Hunt.All.Where(h => h.Where.Kind == "great" && h.Where.Id != MantisProject.Skies.Year.Outside)) Is($"the contract {hunt.Id} in {hunt.Where.Id} counts", ends.Any(e => e.Place == hunt.Where.Id && e.Fact == "hunt." + hunt.Id));
+    // Nobody has made the fight in the hall of roots yet. When its contract comes, this line goes and the contract is played like the others.
+    foreach (var e in ends.Where(e => e.Fact.StartsWith("hunt."))) Is($"there is a contract for {e.Fact}", MantisProject.Hunt.Of(e.Fact[5..])?.Where.Id == e.Place);
+    // An hour later the new season is there, and the sun has its new height after the next night.
+    void Turns(string what, ProjectGame g, int before)
+    {
+        Is($"{what}: counts {MantisProject.Skies.Year.Moved(g)} after {before}", MantisProject.Skies.Year.Moved(g) == before + 1); int most = 0, changed = 0; float jump = 0; var last = MantisProject.Skies.Air.Over(g, Isle.Of("momiji").At);
+        for (int i = 0; i < MantisProject.Skies.Year.Takes + 60; i++) { g.StepCommand(default); if (g.Season != before && changed == 0) changed = i; most = Math.Max(most, g.Season); var now = MantisProject.Skies.Air.Over(g, Isle.Of("momiji").At); jump = MathF.Max(jump, MathF.Max(MathF.Abs(now.White - last.White), MathF.Max(MathF.Abs(now.Snow - last.Snow), MathF.Abs(now.Clouds - last.Clouds)))); last = now; }
+        Is($"{what}: season {g.Season} since tick {changed}, snow lies in Momiji {last.White:F2}, largest step {jump:F4}", g.Season == before + 1 && most == g.Season && last.White > .5f && jump < .01f);
+        g.Hour = 23; g.StepCommand(default); g.StepCommand(default); Is($"{what}: the sun follows at night", MantisProject.Skies.Year.Sun(g) == g.Season);
+    }
+    var work = new List<(string Id, string End)>(); foreach (var h in MantisProject.Hunt.All.Where(h => ends.Any(e => e.Fact == "hunt." + h.Id))) foreach (string end in verdicts) work.Add((h.Id, end));
+    Parallel.ForEach(work.GroupBy(x => x.Id), new() { MaxDegreeOfParallelism = 4 }, contract =>
+    {
+        var left = contract.Select(x => x.End).ToHashSet();
+        for (int seed = 1; seed < 60 && left.Count > 0; seed++)
+        {
+            ProjectGame game = null!; int before = -1; Pilot.Record(60 * 60 * 20, seed, .92f, contract: contract.Key, watch: (g, _) => { game = g; if (before < 0 && g.Fact("hunt." + contract.Key) != "") before = g.Season; });
+            string how = game.Fact("hunt." + contract.Key); if (left.Remove(how)) Turns($"{contract.Key} {how}", game, before);
+        }
+        foreach (string end in left) Is($"{contract.Key} {end}: nobody came to this end", false);
+    });
+    {
+        var g = new ProjectGame { Staged = "temple:see@16" }; g.Reset(); void Wait(Func<bool> until, int most) { for (int i = 0; i < most && !until(); i++) g.StepCommand(g.Stage == Stage.Title && i % 60 == 0 ? new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump) : default); }
+        bool Use(string id, bool go = true) { if (MantisProject.Coast.Choir.Handles(g).FirstOrDefault(h => h.Id == "temple." + id) is not { } h) return false; if (go) g.Hunter.Feet = g.Hunter.FeetBefore = Ground.On(h.At); h.Use(g); return true; }
+        var choir = MantisProject.Coast.Choir.Of(g); Wait(() => g.Stage != Stage.Title && g.Tick > 400, 900); int before = g.Season; Is("temple: lift the board", Use("pull", false)); Wait(() => choir.Now == MantisProject.Coast.Choir.Tide.Out, 60 * 60); Is("temple: listen", Use("listen", false)); Is("temple: sit down", Use("sit", false));
+        for (int i = 0; i < 60 * 120 && g.Fact("temple") == ""; i++) { if (choir.Lifts) Use("strike", false); g.StepCommand(default); } Is($"temple: sung with {choir.Missed} misses", g.Fact("temple") == "sung"); Turns("temple sung", g, before);
+        g.Facts["temple"] = "awake"; Wait(() => false, 120); Is("whoever wakes it up afterwards does not turn the year back", MantisProject.Skies.Year.Moved(g) == before + 1);
+        foreach (var (at, month) in new[] { ("castle", 2), ("monastery", 3), ("roots", 4) }) { var e = ends.First(e => e.Place == at); g.Facts[e.Fact] = e.Words[0]; g.StepCommand(default); Is($"{at} is the end number {month}", MantisProject.Skies.Year.Moved(g) == month); g.Hour = (g.Hour + 8) % 24; g.StepCommand(default); Is($"whoever sleeps wakes up in season {g.Season}", g.Season == month); }
+        Is("after four of them it is autumn again in Momiji", MantisProject.Skies.Year.At(g, Region.Red) == Region.Red);
+        // The stories that live on the snow and on the rain keep them until they are over.
+        g.Facts.Remove("season.roots"); g.Facts.Remove("hunt.roots"); g.Hour = 9; g.StepCommand(default); g.Hour = 16; g.StepCommand(default); Is($"the pass keeps its snow for the fox and the woman, and the coast its rain, while Momiji has {MantisProject.Skies.Year.At(g, Region.Red)}", MantisProject.Skies.Year.At(g, Region.Shut) == Region.Shut && MantisProject.Skies.Year.At(g, Region.Rain) == Region.Rain && MantisProject.Skies.Year.At(g, Region.Red) == Region.Rain);
+        g.Facts["fox.end"] = "settled"; g.Facts["hunt.water"] = "settled"; g.Facts["nozuchi"] = "heard"; Wait(() => false, MantisProject.Skies.Year.Takes + 20); Is("then they follow the others", MantisProject.Skies.Year.At(g, Region.Shut) == Region.Red && MantisProject.Skies.Year.At(g, Region.Rain) == Region.White);
+    }
+    Console.WriteLine(wrong == 0 ? "the year turns" : $"{wrong} mistakes"); return wrong;
+}
 if (args is ["roads"])
 {
     // Walk every road in both directions and stand on every place. A road that a body cannot walk is a mistake.
@@ -238,7 +280,7 @@ if (args is ["roots"])
     { var g = New("roots:hall@12"); g.Hunter.Feet = g.Hunter.FeetBefore = o + new Vector3(0, -1.28f, -.5f); Step(g, 10); g.Hunter.Yaw = Math.PI; Step(g, 260, new(MoveY: 1)); var p = g.Hunter.Feet - o; Is($"one walks out of the grave: {p:F2}", p.Z > 2 && p.Y > -.2f); }
     foreach (string way in (string[])["asks", "cuts"])
     {
-        Console.WriteLine($"-- {way}"); var g = New("roots:hall@12"); Use(g, "roots.names", At(.3f, -1.75f + -2.2f)); Use(g, "roots.spade", At(-3.2f, 1.6f)); Use(g, "roots.bowls", At(-5.4f, 3.9f)); foreach (var mark in (string[])["roots.marks", "roots.small"]) { var tooth = MantisProject.Pass.Roots.Handles(g).First(h => h.Id == mark).At; var from = At((tooth - o).X * .80f, (tooth - o).Z * .80f); Use(g, mark, from); }
+        Console.WriteLine($"-- {way}"); var g = New("roots:hall@12"); Use(g, "roots.names", At(.3f, -1.75f + -2.2f)); Use(g, "roots.spade", At(-3.2f, 1.6f)); Use(g, "roots.bowls", At(-1.0f, -3.9f)); foreach (var mark in (string[])["roots.marks", "roots.small"]) { var tooth = MantisProject.Pass.Roots.Handles(g).First(h => h.Id == mark).At; var from = At((tooth - o).X * .80f, (tooth - o).Z * .80f); Use(g, mark, from); }
         var was = MantisProject.Pass.Roots.Of(g).Shoots.Select(s => s.Long).ToArray();
         if (way == "asks") { Use(g, "roots.ask", At(.35f, -3.9f)); g.Hunter.Yaw = 0; Step(g, 400); Is("nothing comes while one looks", g.Fact("roots.gave") == ""); g.Hunter.Yaw = Math.PI; Step(g, 400); Is("it comes when one looks away", g.Fact("roots.gave") == "1"); Use(g, "roots.take", At(.35f, -3.9f)); } else { Use(g, "roots.cut", At(1.4f, -4.0f)); Is("one cannot ask any more", !MantisProject.Pass.Roots.Handles(g).Any(h => h.Id == "roots.ask")); Step(g, 500); }
         var grown = MantisProject.Pass.Roots.Of(g).Shoots; Is($"{was.Select((l, i) => grown[i].Long > l + .1f).Count(b => b)} of {was.Length} have grown", was.Select((l, i) => grown[i].Long > l + .1f).Any(b => b)); Console.WriteLine("    " + MantisProject.Pass.Roots.Thought(g));
@@ -972,12 +1014,12 @@ if (args is ["parade", "night", ..])
 if (args is ["parade", "dark"])
 {
     // The lantern is out, and they come. Good and bad hands, and somebody who lights it again when nobody comes any more.
-    int bad = 0; foreach (string has in new[] { "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == "" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
+    int bad = 0; foreach (string has in new[] { ":bound", "", ":friends", ":light", ":killed", "idle" }) foreach (float skill in has == ":bound" ? new[] { 1, .75f, .5f, .35f, .2f } : new[] { .8f })
     {
         int falls = 0, ends = 0, long_ = 0, most = 0, friends = 0; float least = 100; string how = "", each = ""; int apart = 999; for (int seed = 0; seed < 4; seed++)
         {
             var w = new ProjectGame { Staged = "hunt:parade:dark" + (has == "idle" ? "" : has) + "@4.1" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); bool saved = false; var random = new Mantis.Core.SeededRandom(3 + seed, 4); int i = 0, last = -999, fell = 0; bool tell = seed == int.Parse(Environment.GetEnvironmentVariable("SEED") ?? "0") && Environment.GetEnvironmentVariable("TELL") == $"{has}{skill}"; float health = 100; bool down = false;
-            for (; i < 60 * 600 && w.Running != null; i++)
+            for (; i < 60 * 900 && w.Running != null; i++)
             {
                 if (tell && i % 60 == 0) Console.WriteLine($"{i / 60} s: health {w.Hunter.Health:0}, at {w.Hunter.Feet:0}, lamp {w.Hunter.Lamp.Lit}, {MantisProject.Tale.Parade.Of(w).All.Length} there, row {MantisProject.Tale.Parade.Of(w).Row}, {MantisProject.Tale.Round.Tell(w)}"); w.StepCommand(has == "idle" ? default : w.Running.Guide(w, random, skill)); if (!saved && w.Fact("round.owed") != "") { saved = true; friends++; } if (w.Hunter.Act == MantisProject.Blade.Act.Down && !down) { falls++; fell++; } down = w.Hunter.Act == MantisProject.Blade.Act.Down;
                 least = Math.Min(least, w.Hunter.Health); if (w.Hunter.Health < health - 1) { apart = Math.Min(apart, i - last); last = i; } health = w.Hunter.Health; if (fell > 5) break;
@@ -1391,7 +1433,7 @@ if (args is ["whole", ..])
         catch (Exception x) { Say("SAVED GAME BROKEN " + (x.InnerException ?? x).ToString().Split('\n')[0]); }
         if (g.Fact("parade.end") != "" && g.Running == null) { Say("THE LAST NIGHT IS OVER"); break; }
     }
-    foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
+    foreach (string part in (string[])["castle.", "gate.", "orchard.", "sarugami.", "hermit.", "eve.", "said.castle", "lantern.", "wind."]) Console.WriteLine($"facts {part} " + string.Join(", ", g.Facts.Where(f => f.Key.StartsWith(part)).Select(f => f.Key[part.Length..] + "=" + f.Value)));
     Say($"the end after {clock_.Elapsed.TotalSeconds:F0} s. {kind} {who}: first hour {At(freeAt)}, wanted nothing for {At(empty)}, at most {longest / 60} s on end, falls {g.Falls}"); Console.WriteLine("never heard of: " + string.Join(", ", Isle.Places.Where(p => !player.Knows.ContainsKey(p.Id)).Select(p => p.Id))); Console.WriteLine("known and never seen: " + string.Join(", ", player.Knows.Keys.Where(k => !visited.Contains(k))));
     Console.WriteLine("hunts: " + string.Join(", ", MantisProject.Hunt.All.Select(q => $"{q.Id} {(g.Fact("hunt." + q.Id) is { Length: > 0 } v ? v : "never")}"))); return 0;
 }
