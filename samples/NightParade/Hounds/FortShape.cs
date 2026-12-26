@@ -15,7 +15,7 @@ internal static class FortShape
         Chalk = new("lime", new Wear(.05f, 0) { Uneven = .3f, Tint = new(1.25f, 1.22f, 1.14f, .9f) }), Flag = new("canvas", new Wear(.12f, .25f) { Both = true, Uneven = .6f, Tint = new(.10f, .21f, .46f, .5f) }), Rag = new("canvas", new Wear(.1f, .2f) { Both = true, Uneven = .6f }), Leaf = new("washi", new Wear(.05f, 0) { Uneven = .5f, Both = true, Tint = new(.78f, .29f, .045f, .9f), Thin = new(.62f, .19f, .02f) }), Nut = new("lacquer", new Wear(.1f, .2f) { Uneven = .4f, Tint = new(.50f, .27f, .09f, 1) }), Coal = new("castiron", default) { Plain = new(new(.030f, .028f, .034f, 1), 0, .95f) };
 
     /// <summary>The living half of it, which grows out of the hollow one. Woods plants it.</summary>
-    public static PlacedPlant Crown { get { var at = Fort.World(Fort.Trunk.X + .05f, Fort.Trunk.Y - .20f); return new(at.X, at.Z) { Height = at.Y, Scale = .60f, Turn = 2.1f, Tint = new(.90f, .36f, .045f), Rank = 0 }; } }
+    public static PlacedPlant Crown { get { var at = Fort.World(Fort.Trunk.X + .05f, Fort.Trunk.Y - .20f); return new(at.X, at.Z) { Height = at.Y + 2.0f, Scale = .68f, Turn = 2.1f, Tint = new(.90f, .36f, .045f), Rank = 0 }; } }
 
     private static readonly House Walls = new("fort", (m, fine, _) => { Trunk(m, fine); Fence(m, fine); Gate(m, fine); Inside(m, fine); }, 6) { Plain = 38 };
 
@@ -40,14 +40,14 @@ internal static class FortShape
         // The knothole, out of which it speaks.
         var hole = new Vector3(.12f, 2.1f, Fort.Trunk.Y + Wide(.13f, 2.1f)); m.Tube(Bark, [.. Enumerable.Range(0, 13).Select(i => { float a = i * Tau / 12; return hole + new Vector3(Cos(a) * .19f, Sin(a) * .23f, .02f); })], _ => .062f, new(1.15f, .96f, .84f), 6, null, 5); m.Turned(Coal, hole + new Vector3(0, 0, .015f), [new(0, .004f), new(.20f, .004f), new(.20f, 0), new(0, 0)], null, 12, Quaternion.CreateFromAxisAngle(Vector3.UnitX, PI / 2));
         // Broken off long ago, and alive on one side.
-        Vector3[] arm = [At(2.4f, .55f, 3.7f), At(2.3f, 1.0f, 4.5f), At(2.1f, 1.7f, 5.1f), At(1.9f, 2.5f, 5.3f), At(1.75f, 3.2f, 5.8f)], twig = [At(2.1f, 1.7f, 5.1f), At(2.6f, 2.2f, 5.7f), At(2.9f, 2.4f, 6.4f)], low = [At(4.1f, .62f, 3.2f), At(4.3f, 1.4f, 3.9f), At(4.5f, 2.2f, 4.1f), At(4.4f, 2.9f, 4.6f)];
-        m.Tube(Bark, arm, t => .26f * (1 - .80f * t), new(1.0f, .86f, .82f), 7, null, 11); m.Tube(Bark, twig, t => .11f * (1 - .75f * t), new(1.0f, .86f, .82f), 6, null, 12); m.Tube(Bark, low, t => .17f * (1 - .80f * t), new(1.0f, .86f, .82f), 6, null, 13);
-        int leaf = 0; foreach (var (branch, many, wide) in ((Vector3[], int, float)[])[(arm, 5, .85f), (twig, 4, .80f), (low, 5, .72f)]) for (int k = 0; k < many; k++) { float t = .45f + .60f * k / (many - 1); int i = Math.Min(branch.Length - 2, (int)(t * (branch.Length - 1))); var heart = Vector3.Lerp(branch[i], branch[i + 1], t * (branch.Length - 1) - i) + new Vector3(Dice(k, 3) - .5f, .12f, Dice(k, 4) - .5f) * .6f; for (int j = 0; j < 44; j++) Maple(m, heart, wide, leaf++); }
+        Vector3[] arm = [At(2.4f, .55f, 3.7f), At(2.3f, 1.0f, 4.5f), At(2.1f, 1.7f, 5.1f), At(1.9f, 2.5f, 5.3f), At(1.75f, 3.2f, 5.8f)], low = [At(4.1f, .62f, 3.2f), At(4.3f, 1.4f, 3.9f), At(4.5f, 2.2f, 4.1f), At(4.4f, 2.9f, 4.6f)];
+        m.Tube(Bark, arm, t => .26f * (1 - .80f * t), new(1.0f, .86f, .82f), 7, null, 11); m.Tube(Bark, low, t => .17f * (1 - .80f * t), new(1.0f, .86f, .82f), 6, null, 13);
+        int leaf = 0; foreach (var (branch, many, wide) in ((Vector3[], int, float)[])[(arm, 5, .85f), (low, 5, .72f)]) for (int k = 0; k < many; k++) { float t = .45f + .60f * k / (many - 1); int i = Math.Min(branch.Length - 2, (int)(t * (branch.Length - 1))); var heart = Vector3.Lerp(branch[i], branch[i + 1], t * (branch.Length - 1) - i) + new Vector3(Dice(k, 3) - .5f, .12f, Dice(k, 4) - .5f) * .6f; for (int j = 0; j < 30; j++) Maple(m, heart, wide, leaf++); }
     }
     /// <summary>A leaf with five points, one of a cloud that is flat below.</summary>
     private static void Maple(Maker m, Vector3 heart, float wide, int k)
     {
-        float a = Dice(k, 5) * Tau, r = Sqrt(Dice(k, 6)), y = (1 - r * r) * .5f * Dice(k, 7) - .10f * Dice(k, 8); var at = heart + new Vector3(Cos(a) * r, y, Sin(a) * r) * wide; var up = Vector3.Normalize(new Vector3(Cos(a) * r, .9f, Sin(a) * r) + new Vector3(Dice(k, 9) - .5f, 0, Dice(k, 10) - .5f)); var on = Vector3.Normalize(Vector3.Cross(up, new Vector3(Dice(k, 11) - .5f, .1f, Dice(k, 12) - .5f))); var side = Vector3.Cross(up, on); float s = .13f + .08f * Dice(k, 13);
+        float a = Dice(k, 5) * Tau, r = Sqrt(Dice(k, 6)), y = (1 - r * r) * .5f * Dice(k, 7) - .10f * Dice(k, 8); var at = heart + new Vector3(Cos(a) * r, y, Sin(a) * r) * wide; var up = Vector3.Normalize(new Vector3(Cos(a) * r, .9f, Sin(a) * r) + new Vector3(Dice(k, 9) - .5f, 0, Dice(k, 10) - .5f)); var on = Vector3.Normalize(Vector3.Cross(up, new Vector3(Dice(k, 11) - .5f, .1f, Dice(k, 12) - .5f))); var side = Vector3.Cross(up, on); float s = .15f + .08f * Dice(k, 13);
         var tone = Vector3.Lerp(new(1.25f, 1.05f, .8f), new(.80f, .42f, .9f), Dice(k, 14)) * (.8f + .5f * Math.Clamp(y * 2 + .3f, 0, 1)); if (k % 6 == 0) tone = new(1.45f, 2.6f, 1.0f);
         foreach (float turn in (float[])[-1.9f, -.85f, 0, .85f, 1.9f]) { float l = s * (1 - .16f * Abs(turn)); m.Stalk(Leaf, at, at + (on * Cos(turn) + side * Sin(turn)) * l, s * .30f, tone, new(0, -.02f, 0)); }
     }
@@ -87,7 +87,7 @@ internal static class FortShape
         foreach (int s in (int[])[-1, 1]) { m.Log(Stick, new(s * (Half + .10f), -.2f, Ring), new(s * (Half + .13f), 1.62f + .16f * s, Ring - .02f), .085f, .070f, new(.03f * s, 0, 0), new(1.0f, .80f, .64f), .12f, 7); m.Lash(Looks.Rope, new(s * (Half + .11f), Fort.Lintel + .04f, Ring), Vector3.Normalize(new Vector3(.5f, 1, 0)), .115f, .014f, 5); }
         m.Log(Stick, new(-Half - .42f, Fort.Lintel + .02f, Ring + .04f), new(Half + .46f, Fort.Lintel + .10f, Ring + .02f), .072f, .058f, new(0, .04f, 0), new(1.15f, .90f, .68f), .12f, 7);
         // Above it a board with everybody who lives here, as far as one can tell: two hands and a paw.
-        m.Timber(Stick, new(-.44f, Fort.Lintel + .28f, Ring + .05f), new(.46f, Fort.Lintel + .33f, Ring + .04f), .27f, .026f, Vector3.UnitY, new(1.25f, 1.05f, .82f), .006f); foreach (var (x, size, fingers) in ((float, float, int)[])[(-.27f, 1.1f, 5), (.03f, .74f, 5), (.29f, .7f, 4)]) { var palm = new Vector3(x, Fort.Lintel + .285f, Ring + .075f); m.Stone(Chalk, palm, new Vector3(.066f, .062f, .016f) * size, 0, .1f, null, 9); for (int i = 0; i < fingers; i++) { float a = (i - (fingers - 1) / 2f) * (fingers == 4 ? .52f : .42f); var way = new Vector3(Sin(a), Cos(a), 0); m.Tube(Chalk, [palm + way * .045f * size, palm + way * (fingers == 4 ? .064f : .098f - .012f * Abs(i - 2)) * size], _ => .0105f * size * (fingers == 4 ? 1.3f : 1), null, 6, null, 0, true); } }
+        m.Timber(Stick, new(-.44f, Fort.Lintel + .28f, Ring + .05f), new(.46f, Fort.Lintel + .33f, Ring + .04f), .27f, .026f, Vector3.UnitY, new(1.25f, 1.05f, .82f), .006f); foreach (var (x, size, fingers) in ((float, float, int)[])[(-.27f, 1.1f, 5), (.03f, .74f, 5), (.29f, .7f, 4)]) { var palm = new Vector3(x, Fort.Lintel + .285f, Ring + .075f); m.Stone(Chalk, palm, new Vector3(.066f, .062f, .016f) * size, 0, .1f, null, 9); for (int i = 0; i < fingers; i++) { float a = (i - (fingers - 1) / 2f) * (fingers == 4 ? .52f : .42f); var way = new Vector3(Sin(a), Cos(a), 0); m.Tube(Chalk, [palm + way * .045f * size, palm + way * (fingers == 4 ? .064f : (i == 0 ? .100f : .128f - .012f * Abs(i - 2))) * size], _ => .0105f * size * (fingers == 4 ? 1.3f : 1), null, 6, null, 0, true); } }
         for (int i = 0; i < 5; i++) { var top = new Vector3(-.40f + .20f * i, Fort.Lintel - .02f, Ring + .05f); for (int j = 0; j < 2 + i % 2; j++) Acorn(fine, top - new Vector3(0, .05f + .06f * j, 0), .023f, i * 4 + j); }
     }
     private static void Inside(Maker m, Maker fine)
@@ -119,7 +119,7 @@ internal static class FortShape
         m.Sheet(Flag, (u, v) => { float a = (u - .5f) * 5.2f, r = .115f + .035f * v; return new(Sin(a) * r, 1.10f - .10f * v + .012f * Sin(a * 3), Cos(a) * r); }, 14, 3, Vector3.UnitZ, (u, v) => new(u, v * .2f), null, (_, _, n) => n);
     }, 1.2f);
     private static readonly House Bar = new("fort-bar", (m, _, _) => { m.Timber(Stick, new(-Half - .22f, .66f, Ring - .10f), new(Half + .26f, .74f, Ring - .10f), .15f, .034f, Vector3.UnitY, new(1.2f, .95f, .70f), .008f); m.Log(Stick, new(-Half - .1f, .30f, Ring - .12f), new(Half + .1f, .98f, Ring - .12f), .034f, .030f, default, new(.8f, .64f, .6f), .1f, 6); }, 5);
-    private static readonly House Nuts = new("fort-acorn", (m, _, _) => Acorn(m, default, .021f, 1), .1f) { Joined = 0 };
+    private static readonly House Nuts = new("fort-acorn", (m, _, _) => Acorn(m, default, .034f, 1), .1f) { Joined = 0 };
 
     // ---------------------------------------------------------------- the word
 
@@ -141,7 +141,7 @@ internal static class FortShape
         for (int i = 0; i < 3; i++) Acorn(fine, new(-.15f + .15f * i, tall - .60f - .05f * (i % 2), .03f), .024f, i + k * 3); fine.Tube(Looks.Hemp, [new(-.235f, tall - .52f, .02f), new(-.15f, tall - .575f, .025f), new(0, tall - .62f, .025f), new(.15f, tall - .575f, .025f), new(.235f, tall - .52f, .02f)], _ => .006f, new(.9f, .8f, .6f), 4);
     }
     private static Matrix4x4[]? _boards;
-    private static Matrix4x4[] Along => _boards ??= [.. Enumerable.Range(0, 3).Select(k => { var l = Astray.Fort; float s = l.Length * (.20f + .27f * k); var on = Astray.On(l, s); var at = Astray.Point(l, s) + Exact.Scale(Exact.Right(on), k == 1 ? -1.25f : 1.25f); at = Ground.On(at); var face = Vector3.Normalize(-on - Exact.Scale(Exact.Right(on), k == 1 ? -.45f : .45f)); return Matrix4x4.CreateRotationZ(.10f * (k - 1.2f)) * Matrix4x4.CreateRotationX(-.08f) * Matrix4x4.CreateRotationY(Atan2(face.X, face.Z)) * Matrix4x4.CreateTranslation(at); })];
+    internal static Matrix4x4[] Along => _boards ??= [.. Enumerable.Range(0, 3).Select(k => { var l = Astray.Fort; float s = l.Length * (.20f + .27f * k); var on = Astray.On(l, s); var at = Astray.Point(l, s) + Exact.Scale(Exact.Right(on), k == 1 ? -1.25f : 1.25f); at = Ground.On(at); var face = Vector3.Normalize(-on - Exact.Scale(Exact.Right(on), k == 1 ? -.45f : .45f)); return Matrix4x4.CreateRotationZ(.10f * (k - 1.2f)) * Matrix4x4.CreateRotationX(-.08f) * Matrix4x4.CreateRotationY(Atan2(face.X, face.Z)) * Matrix4x4.CreateTranslation(at); })];
     public static void Boards(Canvas canvas) { if (Exact.Far(canvas.Eye, Astray.Fort.To) > 150) return; for (int k = 0; k < 3; k++) if (canvas.Sees(Along[k].Translation, 1.5f, 75)) Signs[k].Draw(canvas, Along[k]); }
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Walls.Ahead()) { } }; yield return () => { while (Straw_.Ahead()) { } while (Bar.Ahead()) { } while (Nuts.Ahead()) { } }; yield return () => { foreach (var s in Signs) while (s.Ahead()) { } }; foreach (var piece in Folk.People.Ahead(("kichi", default, false), ("mei", default, false), ("mei", default, true), ("kichi", default, true))) yield return piece; }
@@ -150,7 +150,7 @@ internal static class FortShape
     {
         var f = Fort.Front; var place = Matrix4x4.CreateRotationY(Atan2(f.X, f.Z)) * Matrix4x4.CreateTranslation(Astray.Fort.To with { Y = Fort.Level }); Walls.Draw(canvas, place); if (Vector3.Distance(canvas.Eye, place.Translation) > 60) return;
         if (n?.Barred(w) ?? w.Fact("fort.in") == "" && w.Fact("astray.fort") == "") Bar.Draw(canvas, place); float falls = n == null ? w.Fact("astray.fort") == "not" ? 1 : 0 : float.Lerp(n.FallsBefore, n.Falls, canvas.Blend);
-        Straw_.Draw(canvas, Matrix4x4.CreateRotationX(falls * 1.42f) * Matrix4x4.CreateRotationY(falls > 0 ? 2.6f : Atan2(Fort.Tub.X - Fort.Doll.X, Fort.Tub.Y - Fort.Doll.Y + .9f)) * Matrix4x4.CreateTranslation(Fort.Doll.X, .02f, Fort.Doll.Y) * place, moves: falls is > 0 and < 1);
+        Straw_.Draw(canvas, Matrix4x4.CreateRotationX(falls * 1.42f) * Matrix4x4.CreateRotationY(falls > 0 ? 2.6f : Atan2(1.0f, 1.45f)) * Matrix4x4.CreateTranslation(Fort.Doll.X, .02f, Fort.Doll.Y) * place, moves: falls is > 0 and < 1);
         if (n is { Acorns.Count: > 0 }) Nuts.Many(canvas, [.. n.Acorns.Select(a => new Instance(Matrix4x4.CreateRotationX(a.Turn + (a.Lies > 0 ? 1.5f : canvas.Time * 9)) * Matrix4x4.CreateRotationY(a.Turn * 2) * Matrix4x4.CreateTranslation(canvas.Between(a.Was, a.At)), Vector4.One))], "fort-acorns");
     }
 }
