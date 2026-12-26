@@ -34,7 +34,7 @@ internal sealed class MillersDaughter : Hunt
 
     public static string Miller(ProjectGame w)
     {
-        string now = w.Fact("hunt.mill");
+        string now = w.Fact("hunt.mill"); if (UnderDam.Has(w)) return "He looks at what you are carrying. “Not into my hand,” he says. “Put them down somewhere.”"; if (w.Fact("mill.paid") != "" && w.Fact("under.end") is { Length: > 0 } sandals && sandals != "stone") return sandals == "kept" ? "“Twenty years I have made flour,” he says. “I cannot sew a sole.”" : "“I leave the door open now,” he says. “One hears the water better.”";
         if (now == "asked") w.Facts["mill.asked"] = "1";
         if (now is "killed" or "bound" or "settled" && w.Fact("mill.paid") == "")
         {
@@ -59,6 +59,7 @@ internal sealed class MillersDaughter : Hunt
         if (w.Fact("hunt.mill") is "asked" or "signs") w.Facts["mill.manners"] = "1";
         // By her the walker on the road is known. She tells it once the pond is quiet, and only as long as nobody has let it pass.
         if (w.Fact("hunt.mill") is "bound" or "settled" && w.Fact("walker") == "" && w.Fact("suzu.road") != "1") { w.Facts["suzu.road"] = "1"; return "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"; }
+        if (w.Fact("under.end") == "fetched") return "“It holds my foot and writes on a reed,” she says. “It tickles.”";
         return w.Fact("hunt.mill") switch
         {
             "killed" => "She looks at the water and does not answer.",

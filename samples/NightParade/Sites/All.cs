@@ -31,6 +31,7 @@ internal static partial class All
         Paper,
         PaperHouse,
         Count,
+        UnderDam,
         Parade,
         Ropeway,
         Roots,
