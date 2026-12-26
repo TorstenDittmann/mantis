@@ -28,7 +28,7 @@ internal static class Amagaura
 
     public static void Solids(Plan plan)
     {
-        void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen);
+        void Box(float x, float z, float wide, float deep, float low, float high) => plan.Box(On(x, low, z), new(wide, high - low, deep), Turn, Unseen); Cressets.Solids(plan);
         Box(0, -(Pier.Long + Pier.Head) / 2, 2 * Pier.Half, Pier.Long - Pier.Head, -.35f, 0); Box(0, -Pier.Head / 2, 2 * Pier.Wide, Pier.Head, -.35f, 0);
         // Nobody steps into the boat, because he could not climb out of it again.
         Box(Pier.Moored.X, Pier.Moored.Z, 1.7f, 6.8f, -2, .9f); Box(2.05f, -2.8f, .5f, 4.3f, 0, 2); Box(1.28f, -4.3f, .75f, 1.4f, 0, .35f);
@@ -65,7 +65,7 @@ internal static class Amagaura
         Pier.Made.Draw(canvas, Place(default));
         float heave = .012f * MathF.Sin(t * .9f) + .006f * MathF.Sin(t * 1.7f + 1); var sway = Matrix4x4.CreateRotationZ(.012f * MathF.Sin(t * .7f)) * Matrix4x4.CreateRotationX(.004f * MathF.Sin(t * .53f + 2));
         Moored.Draw(canvas, sway * Place(Pier.Moored with { Y = -Pier.High - Draught + heave - Tides.Most * Tides.Ebb(hour) }, .035f + .008f * MathF.Sin(t * .31f)), moves: true);
-        Beach(canvas, game, t, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
+        Beach(canvas, game, t, hour); Cressets.Draw(canvas, hour); Isa.Draw(canvas, hour); Neighbours.Of(game).Draw(canvas, game); Skiff.Of(game).Draw(canvas, game); Knocks.Of(game).Draw(canvas, game, Skiff.At(Skiff.Of(game), canvas.Blend), Place(default));
     }
 
     private static void Beach(Canvas canvas, ProjectGame w, float t, float hour)
