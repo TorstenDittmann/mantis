@@ -37,8 +37,17 @@ public partial class GpuHost
         else _neededImages.TryAdd(key, false);
     }
 
+    // Shader materials whose images this frame already asked for. Many draws share one.
+    private readonly HashSet<ShaderMaterial> _keptShadings = new(ReferenceEqualityComparer.Instance);
+
     // Called during uploads for every lit batch with a shader material.
     private void KeepShaded(in Batch batch, ShaderMaterial shading, bool preload = false)
+    {
+        if (preload || _keptShadings.Add(shading)) KeepTextures(shading, preload);
+        if (!preload && batch.Data == null) _zeroNeeded = Math.Max(_zeroNeeded, batch.Instances.Length);
+    }
+
+    private void KeepTextures(ShaderMaterial shading, bool preload)
     {
         KeepImage(White, false);
         var shader = shading.Shader;
@@ -54,7 +63,6 @@ public partial class GpuHost
             }
             else KeepImage(texture as TextureMap ?? White, shader.Textures[i].Kind == MaterialTextureKind.Color);
         }
-        if (!preload && batch.Data == null) _zeroNeeded = Math.Max(_zeroNeeded, batch.Instances.Length);
     }
 
     // Register the images of a screen function for this frame.

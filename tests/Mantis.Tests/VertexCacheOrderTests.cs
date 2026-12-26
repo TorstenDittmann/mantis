@@ -55,6 +55,54 @@ public sealed class VertexCacheOrderTests
     }
 
     [Fact]
+    public void APieceOfALargeMeshIsOrderedLikeASmallOne()
+    {
+        // Pieces of a net keep its vertices, so their indices lie anywhere among them.
+        var indices = ShuffledGrid(40, 4);
+        const uint offset = 250_000;
+        uint[] piece = [.. indices.Select(i => i * 3 + offset)];
+        uint[] alone = VertexCacheOrder.Of(indices, 41 * 41), inside = VertexCacheOrder.Of(piece, 300_000);
+        Assert.Equal(alone.Select(i => i * 3 + offset), inside);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 20; i++) VertexCacheOrder.Of(piece, 300_000);
+        long each = (GC.GetAllocatedBytesForCurrentThread() - before) / 20;
+        Assert.True(each < piece.Length * sizeof(uint) * 2, $"{each} bytes for {piece.Length} indices");
+    }
+
+    [Fact]
+    public void GridsInBandsAreLeftAlone()
+    {
+        // Seven columns at a time share nearly all vertices, also in the smallest cache. Sorting them would only make them worse.
+        var bands = new List<uint>();
+        const int across = 100, up = 40;
+        for (int from = 0; from < across; from += 7)
+            for (int y = 0; y < up; y++)
+                for (int x = from; x < Math.Min(across, from + 7); x++)
+                {
+                    uint a = (uint)(y * (across + 1) + x), b = a + 1, c = b + across + 1, d = c - 1;
+                    bands.AddRange([a, b, c, a, c, d]);
+                }
+        uint[] indices = [.. bands];
+        Assert.Same(indices, VertexCacheOrder.Of(indices, (across + 1) * (up + 1)));
+        Assert.True(VertexCacheOrder.MissRatio(indices, 16) < .62, $"{VertexCacheOrder.MissRatio(indices, 16)}");
+    }
+
+    [Fact]
+    public void AMeshThatIsBuiltAgainTakesTheGeometryOfTheFirst()
+    {
+        static Mesh Grid() => new(new Vertex[41 * 41], ShuffledGrid(40, 5));
+        Mesh first = Grid(), second = new(Grid().Vertices, Grid().Indices) { Material = new(System.Numerics.Vector4.One, 0, .5f) };
+        var same = second.WithGeometry(first);
+        Assert.Same(first.VertexIdentity, same.VertexIdentity);
+        Assert.Same(first.IndexIdentity, same.IndexIdentity);
+        Assert.Equal(second.Material, same.Material);
+        // It needs no arrays, so it also works once the first one is only on the graphics card.
+        first.DropCpuCopy();
+        Assert.Same(first.VertexIdentity, second.WithGeometry(first).VertexIdentity);
+        Assert.Throws<ArgumentException>(() => second.WithGeometry(new Mesh(new Vertex[3], [0, 1, 2])));
+    }
+
+    [Fact]
     public void MeshesThatChangeInPlaceAreNotSorted()
     {
         static Mesh Grid() => new(new Vertex[41 * 41], ShuffledGrid(40, 3));

@@ -94,6 +94,7 @@ public partial class GpuHost
         _pending.Clear();
         _neededImages.Clear();
         _neededSamplers.Clear();
+        _keptShadings.Clear();
         _newImages.Clear();
         _neededVolumes.Clear();
         _newVolumes.Clear();

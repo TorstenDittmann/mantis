@@ -39,6 +39,17 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
     /// <summary>Shade the mesh as hair or fur instead of a solid surface. BaseColor is the color of a strand.</summary>
     public HairShading? Hair { get; init; }
 
+    // Hosts compare the materials of neighbouring draws. The equality that a record gets asks a comparer for each field, and a
+    // browser interprets those.
+    public bool Equals(PbrMaterial other) => BaseColor.Equals(other.BaseColor) && Metallic == other.Metallic && Roughness == other.Roughness
+        && Emissive.Equals(other.Emissive) && NormalScale == other.NormalScale && OcclusionStrength == other.OcclusionStrength
+        && Translucency.Equals(other.Translucency) && TranslucencyDepth == other.TranslucencyDepth
+        && Scatter.Equals(other.Scatter) && ScatterDepth == other.ScatterDepth
+        && Region.HasValue == other.Region.HasValue && Region.GetValueOrDefault().Equals(other.Region.GetValueOrDefault())
+        && Hair.HasValue == other.Hair.HasValue && (!Hair.HasValue || Hair.GetValueOrDefault().Equals(other.Hair.GetValueOrDefault()));
+
+    public override int GetHashCode() => HashCode.Combine(BaseColor, Metallic, Roughness, Emissive, NormalScale, Region.HasValue, Scatter);
+
     internal Vector4 ScatterUniform => new(Scatter, ScatterDepth);
     internal Vector4 HairUniform => Hair is { } h ? new(h.Backlight, h.Lean, h.Depth, h.Upright ? 2 : 1) : default;
 
