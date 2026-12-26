@@ -64,6 +64,7 @@ internal abstract class Hunt
         new Great.Offering(),
         new Great.Lesson(),
         new Great.Enough(),
+        new Great.Promise(),
         new Pass.ColdWater(),
         new Coast.Lend(),
     ];
