@@ -4,6 +4,13 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
+/// <summary>A place in which a sledge comes by with these loads, so that nobody has to pack it while he drives.</summary>
+internal sealed class Lashed(params string[] loads) : Place
+{
+    public override void Lay(World world, Level level) { }
+    public override IEnumerable<float> Load(World world) => SledgeLook.Pack(loads);
+}
+
 /// <summary>The sledge with its lashed loads, the harness and the traces, and the snow that the runners throw up.</summary>
 internal sealed class SledgeLook
 {

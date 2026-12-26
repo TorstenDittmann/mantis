@@ -23,7 +23,7 @@ internal sealed class Print() : Chapter(2, "print", "The Print", "The southern b
     public override Place[] Places() => [new Rough((world, level) =>
     {
         level.Land(Upland.Height, new(20, -450), 640, 2);
-    }), _chasm, _rig, _base, _ridges, _slates, new Menagerie("dog")];
+    }), _chasm, _rig, _base, _ridges, _slates, new Menagerie("dog"), new Lashed(Sledge.Usual)];
     public override void Set(World world)
     {
         _gave = false; world.Bring(new Person("pabodie", world.Level.On(2, -9))); world.Bring(new Person("lake", world.Level.On(57, -896), 2)); world.Bring(new Person("atwood", world.Level.On(-6, 2))); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(12 + i % 2, -64 - i)));

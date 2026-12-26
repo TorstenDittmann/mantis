@@ -166,7 +166,7 @@ internal sealed class RoundTower : Place
 
     public override IEnumerable<float> Load(World world)
     {
-        foreach (float part in _ways.Load(world)) yield return part * .1f;
+        foreach (float part in _ways.Load(world)) yield return part * .06f; foreach (float part in SledgeLook.Pack([.. Loads.SelectMany(l => l).Distinct()])) yield return .06f + .04f * part;
         _drawn.Clear(); var look = DeepFinish.Stone(new(.35f, .10f, .45f, 0), .25f); var tone = new Vector3(.58f, .60f, .61f);
         // The wall, in quarters, so that what lies behind is left out. Its stones are larger than a man.
         const float Row = 1.95f; int rows = (int)((High + 5) / Row); const int Long = 64, Quarter = 16; float done = 0;

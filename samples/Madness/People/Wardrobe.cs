@@ -626,7 +626,7 @@ internal static class Wardrobe
             }
         }
         // What the first picture of him would have to do, or the first shadow.
-        foreach (var part in parts) if (!part.Mesh.CpuCopyDropped) { if (!MantisProject.Work.Alone) { part.Mesh.Prepare(); yield return 0; } else foreach (bool _ in part.Mesh.PrepareSteps()) yield return 0; }
+        if (!MantisProject.Work.Alone) foreach (var part in parts) if (!part.Mesh.CpuCopyDropped) { part.Mesh.Prepare(); yield return 0; }
     }
     // Wool around a neck gives way to his jaw, which is broader on one man than on another.
     private static SkinPart Around(SkinPart cloth, Mesh face)

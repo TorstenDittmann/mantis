@@ -92,7 +92,7 @@ internal sealed class SeaLook(Sea sea)
     // While a level of detail is made, the next best one stands for it.
     private Mesh Pick(Cake cake, float gap)
     {
-        int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (Studio.Stage != null || (cake.Made[1] ?? cake.Made[0] ?? cake.Made[2]) is not { } other) return cake.Made[fine] = Make(cake.Floe, fine);
+        int fine = gap < 17 ? 2 : gap < 60 ? 1 : 0; if (cake.Made[fine] is { } made) return made; if (Heaven.Still || (cake.Made[1] ?? cake.Made[0] ?? cake.Made[2]) is not { } other) return cake.Made[fine] = Make(cake.Floe, fine);
         _ = Looks.Floe; if (cake.Soon == null) (cake.Soon, cake.Level) = (new(Carve(cake.Floe, fine)), fine); if (cake.Soon.Look() is { } done) { cake.Soon = null; cake.Made[cake.Level] = done; if (cake.Level == fine) return done; } return other;
     }
 

@@ -36,10 +36,10 @@ internal static class Living
         /// <summary>Move it up to a tick. It stands at <paramref name="feet"/> and does an act of <see cref="ElderActs"/>, or nothing.</summary>
         public void Move(int tick, Vector3 feet, float yaw, string? act, Vector3? target, Vector3? watch, bool dead = false)
         {
-            if (_settles is { } settles) { if (settles.IsCompleted || Thrift.Curtain || Studio.Stage != null) { settles.Wait(); _settles = null; } else return; }
+            if (_settles is { } settles) { if (settles.IsCompleted || Thrift.Curtain || Heaven.Still) { settles.Wait(); _settles = null; } else return; }
             if (act != _was) (_was, _since) = (act, 0); if (_done < 0 || tick < _done || tick - _done > 90) _done = tick - 60;
             // A second goes by before it is seen, so that nothing about it still swings into place. For a crowd that is too much for one picture.
-            if (tick - _done > 12 && !Work.Alone) { _settles = Task.Run(Steps); if (!Thrift.Curtain && Studio.Stage == null) return; _settles.Wait(); _settles = null; } else Steps();
+            if (tick - _done > 12 && !Work.Alone) { _settles = Task.Run(Steps); if (!Thrift.Curtain && !Heaven.Still) return; _settles.Wait(); _settles = null; } else Steps();
             void Steps() { for (; _done < tick; _done++) _motion.Tick(new(feet, yaw, act, _since++, "none", 0, target, watch, false, dead), at => at with { Y = feet.Y }); }
         }
         private Task? _settles;

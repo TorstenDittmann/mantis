@@ -185,12 +185,12 @@ internal static class Thrift
         for (int l = level; l >= 0; l--) if (made[l] is { } ready) return ready; return whole;
     }
 
-    // Whoever makes a net also puts its triangles in the order that the graphics card likes, or the picture that shows it first would have to.
+    // Whoever makes a net beside the picture also puts its triangles in the order that the graphics card likes.
     private static readonly Mesh Same = new([new()], []);
     private static IEnumerable<Mesh?> Few(Net net, Vertex[] all, uint[] order, float cell, bool dark)
     {
         if (net.Points == null) foreach (var points in Joined(all, net)) { if (points != null) net.Points = points; else yield return null; }
-        foreach (var few in Gather(all, order, cell, net.Points!, dark)) if (few == null) yield return null; else { yield return null; var made = few == order ? Same : few.Length == 0 ? None : new Mesh(all, few); if (made != Same && made != None) { if (!Work.Alone) made.Prepare(); else foreach (bool _ in made.PrepareSteps()) yield return null; } yield return made; }
+        foreach (var few in Gather(all, order, cell, net.Points!, dark)) if (few == null) yield return null; else { yield return null; var made = few == order ? Same : few.Length == 0 ? None : new Mesh(all, few); if (!Work.Alone && made != Same && made != None) made.Prepare(); yield return made; }
     }
 
     // Points at one place are one for a shadow. For the picture those with another normal or another place on the cloth are an edge, and edges stay.
