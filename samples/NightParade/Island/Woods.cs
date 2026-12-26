@@ -44,7 +44,7 @@ internal sealed class Woods
     }
     private static ImpostorBake Far(Cedar tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, tree.Bones ? [tree.Trunk(bark, 0)] : [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
-        Sway = new(TreeBend.X, tree.Height, Rate(tree)), Columns = 12, Rows = 2, Gleam = .34f, Elevation = .8f, Samples = 2, Size = tree.Young ? 128 : 256,
+        Sway = new(TreeBend.X, tree.Height, Rate(tree)), Columns = 12, Rows = 2, Gleam = .48f, Elevation = .8f, Samples = 2, Size = tree.Young ? 128 : 256,
         // The bake cannot run the functions of the surfaces, so it repeats them here.
         Shade = (Mesh mesh, ref ImpostorSample s) =>
         {
@@ -56,7 +56,7 @@ internal sealed class Woods
     });
     private static ImpostorBake Far(Broadleaf tree, ShaderMaterial bark, ShaderMaterial leaf, SurfaceMaps maps) => new("island_" + tree.Name, [tree.Trunk(bark, 1), tree.Leaves(leaf, maps, 0)], new()
     {
-        Sway = new(BroadBend.X, tree.Height, 1.5f), Columns = 12, Rows = 2, Gleam = .34f, Elevation = .8f, Samples = 2, Size = 256,
+        Sway = new(BroadBend.X, tree.Height, 1.5f), Columns = 12, Rows = 2, Gleam = .48f, Elevation = .8f, Samples = 2, Size = 256,
         Shade = static (Mesh mesh, ref ImpostorSample s) =>
         {
             float open = Max(s.VertexColor.X, .05f);
@@ -126,7 +126,7 @@ internal sealed class Woods
 
         // The reeds of the ferry stand in the water, higher than whoever sits in the boat.
         var cane = leaf.With("bend", new Vector4(.20f, .035f, .012f, .30f)).With("stem", new Vector4(2.8f, 1.7f, 0, 0));
-        trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Max(Reedy(p), Max(Lagoon.Reeds(p.X, p.Z), Blade.Marsh.Reeds(p.X, p.Z)))) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)))
+        trees.Add(new(new TerrainScatter(143, .78f, static (p, _) => Max(Reedy(p), Max(Lagoon.Reeds(p.X, p.Z), Blade.Marsh.Reeds(p.X, p.Z)))) { MinScale = .72f, MaxScale = 1.12f, Jitter = 1 }, new FoliageLevel(0, Undergrowth.Reeds(cane, broad, 0)), new FoliageLevel(.012f, Undergrowth.Reeds(cane, broad, 1)), new FoliageLevel(.035f, Undergrowth.Reeds(cane, broad, 2)), new FoliageLevel(.075f, Undergrowth.Reeds(cane, broad, 3)))
             { Reach = 260, Dense = .6f, Tilt = 0, Sway = 1.4f * WindField.Reach(.20f, .035f, .012f, .30f, Gale), Tint = static p => p.Position.Z < -240 ? Vector3.Lerp(new(.17f, .155f, .062f), new(.33f, .245f, .125f), p.Rank) : Vector3.Lerp(new(.16f, .21f, .075f), new(.27f, .27f, .11f), p.Rank) });
 
         // The fields of Momiji after the harvest: stubble in rows, sheaves on racks, stacks of straw.
