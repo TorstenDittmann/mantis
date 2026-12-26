@@ -105,6 +105,7 @@ internal sealed class Night
         // The bearers' lantern on the ground, a small flame that one hears only because nothing else is there.
         if (_marsh > .04f && Takes.Get("self_breath") is { } own) loops.Add("self_breath", new(own, null, .2f * _marsh, Group: AudioGroup.Ambience)); else Bed("self_breath", .5f * _self);
         bool eye = w.Hunter.Seated && w.Smell >= ProjectGame.Nose.Turns; if (w.Hunter.Seated && w.Chapter == Chapter.Litter) Bed("self_heart", eye ? .55f : w.Smell == ProjectGame.Nose.Tries ? .3f : 0);
+        if (w.Hunter.Under && Takes.Get("bed_below") is { } below) loops.Add("bed_below", new(below, null, .8f, Group: AudioGroup.Effects));
         if (w.Hunter.Health < 40 && w.Hunter.Act != Act.Down) Bed("self_hurt", .5f);
     }
 }

@@ -35,6 +35,11 @@ internal sealed class Site(string id)
     public Func<ProjectGame, (string Do, string Then)[]?>? Choices { get; init; }
     public Func<ProjectGame, Mantis.Game.PlayerCommand, bool>? Hands { get; init; }
 
+    /// <summary>How high water of yours stands at a point, or nothing where there is none. Whoever has learnt the long breath can go under in it.</summary>
+    public Func<ProjectGame, Vector3, float?>? Water { get; init; }
+    /// <summary>For a way below the land: where the eyes of somebody who swims come to, who wants to go from the first point to the second. Nothing where the land and what stands on it decide, as they do everywhere else.</summary>
+    public Func<ProjectGame, Vector3, Vector3, Vector3?>? Dives { get; init; }
+
     /// <summary>Whether it is warm at a point, in the winter.</summary>
     public Func<ProjectGame, Vector3, bool>? Warm { get; init; }
     /// <summary>Where a line comes from that is said there, or nothing if it is not one of its own.</summary>

@@ -95,7 +95,9 @@ sealed class Skin
         var who = Who.Is; var c = who.Tone * (1 + ((who.Bony > 0 ? .26f : .46f) * patch + .26f * spot) * (.35f + .65f * who.Spots) + .12f * fine);
         // Blood under thin skin, and a sun that she saw again only lately: pale, with old spots.
         c = Vector3.Lerp(c, Vector3.Lerp(who.Blood, new(.30f, .13f, .13f), .45f), who.Tired * .55f * r.Eye * (.7f + .6f * patch)); // a night without sleep
-        c = Vector3.Lerp(c, who.Blood, Clamp01(who.Flush * .30f * r.Cheek * (.75f + 2.2f * spot) + who.Flush * .27f * r.Nose * Smooth(-18, -34, m.Y) + .12f * Smooth(-86, -96, m.Y) * r.Front));
+        // Only the cold, rice wine and many summers make cheeks and a nose really red. Everybody else has a breath of it.
+        float red = who.Flush * (.22f + .78f * Smooth(1.75f, 2.2f, who.Flush));
+        c = Vector3.Lerp(c, who.Blood, Clamp01(red * .30f * r.Cheek * (.75f + 2.2f * spot) + red * .27f * r.Nose * Smooth(-18, -34, m.Y) + .12f * Smooth(-86, -96, m.Y) * r.Front));
         // Ears are thin, and the blood in them shows.
         c = Vector3.Lerp(c, new(.56f, .185f, .125f), .55f * Smooth(66, 71, Abs(m.X)) * Smooth(-48, -30, m.Y) * Smooth(24, 8, m.Y));
         c = Vector3.Lerp(c, who.Tone * new Vector3(1.01f, 1.06f, 1.02f), .4f * Smooth(28, 45, m.Y)); c = Vector3.Lerp(c, who.Tone * new Vector3(.93f, .89f, .86f), .35f * Smooth(-100, -125, m.Y));
