@@ -30,24 +30,30 @@ internal sealed partial class Ape
     public static readonly Blow WholeRight = Blow.HookRight with { Windup = 50, Damage = 34, Recover = 40, Lunge = 1.2f, Lean = .7f };
     public static readonly Blow WholeLeft = WholeRight with { Right = false, Left = true };
 
-    /// <summary>For pictures and tests: "ape:clearing", "ape:den" and "ape:asks:2", where the last number says which question comes.</summary>
+    /// <summary>For pictures and tests: "ape:clearing", "ape:den", "ape:rope" and "ape:asks:2", where the last number says which question comes.</summary>
     internal static System.Text.Json.Nodes.JsonObject Stage(string what, int asked)
     {
-        var at = what == "clearing" ? Valley.Litter + new Vector3(0, 0, -4) : Valley.Den + new Vector3(0, 0, 4.5f); var read = new System.Text.Json.Nodes.JsonArray(); for (int i = 0; i < 40; i++) read.Add((System.Text.Json.Nodes.JsonNode)true);
+        var at = what == "clearing" ? Valley.Litter + new Vector3(0, 0, -4) : Valley.Den + new Vector3(0, 0, what == "rope" ? 11.5f : 4.5f); var read = new System.Text.Json.Nodes.JsonArray(); for (int i = 0; i < 40; i++) read.Add((System.Text.Json.Nodes.JsonNode)true);
         var hurt = new System.Text.Json.Nodes.JsonArray(); for (int i = 0; i < Bones; i++) hurt.Add((System.Text.Json.Nodes.JsonNode)0.0);
         return new()
         {
-            ["chapter"] = (int)(what == "clearing" ? Chapter.Clearing : Chapter.Den), ["x"] = (double)at.X, ["z"] = (double)at.Z, ["yaw"] = 0.0, ["health"] = what == "asks" ? Last : what == "den" ? 302.0 : Full, ["hurt"] = hurt, ["read"] = read,
-            ["named"] = 0, ["charms"] = 0, ["ropes"] = 0, ["camped"] = true, ["spoken"] = true, ["called"] = 0, ["helped"] = 0, ["stabbed"] = false, ["asked"] = asked
+            ["chapter"] = (int)(what == "clearing" ? Chapter.Clearing : Chapter.Den), ["x"] = (double)at.X, ["z"] = (double)at.Z, ["yaw"] = 0.0, ["health"] = what == "asks" ? Last : what is "den" or "rope" ? 302.0 : Full, ["hurt"] = hurt, ["read"] = read,
+            ["named"] = 0, ["charms"] = 0, ["ropes"] = what == "rope" ? 2 : 0, ["camped"] = true, ["spoken"] = true, ["called"] = 0, ["helped"] = 0, ["stabbed"] = false, ["asked"] = asked
         };
     }
 
     private int _slams, _grabs, _misses;
+    /// <summary>The trick that has thrown the hunter three times. It comes first when he stands again.</summary>
+    internal string Threw = "";
     private bool Chapter1 => _game.Hunt == 0 && _game.Chapter == Chapter.Clearing;
 
     /// <summary>What the first hunt teaches at this moment, or nothing if it may choose.</summary>
     private Blow? Lesson1(float far)
     {
+        if (Threw != "" && _game.Chapter == Chapter.Den)
+        {
+            string trick = Threw; Threw = ""; if (trick is "hook" or "slam" or "grab") return trick switch { "hook" => Blow.HookRight, "slam" => Blow.Slam, _ => Blow.Grab };
+        }
         if (Chapter1)
         {
             bool second = Health < (Full + Runs) / 2;

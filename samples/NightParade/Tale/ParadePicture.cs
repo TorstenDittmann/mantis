@@ -31,9 +31,9 @@ internal sealed class ParadePicture
                 if (a.Lifts < -5) continue; if (a.Kind == Parade.Kind.Lamp)
                 {
                     if (!_lamps.TryGetValue(a.Seed, out var lamp)) _lamps[a.Seed] = lamp = (new(), new()); float sways = .05f * Sin(a.Went / Parade.Pace * 60 / Parade.Beat * Tau * .5f + a.Seed);
-                    var hook = a.Feet + new Vector3(0, 1.42f + .34f * a.Lifts - .55f * a.Bows + .06f * (a.Seed % 3) - (n.Row == 3 ? .74f : 0) + Abs(sways) * .5f, 0) + a.Ahead * sways * 1.6f; lamp.Motion.Tick(hook, a.Ahead, a.Stares ? "still" : "carried", a.Stares ? _woke : 0, a.Stares ? eyes : hook + a.Ahead * 4, -99);
+                    var hook = a.Feet + new Vector3(0, 1.42f + .34f * a.Lifts - .55f * a.Bows + .06f * (a.Seed % 3) - (n.Row == 3 ? .74f : 0) + Abs(sways) * .5f, 0) + a.Ahead * sways * 1.6f; if (n.Row == 7) { float stands = Ground.Height(a.Feet.X, a.Feet.Z); lamp.Motion.Tick(hook with { Y = float.Lerp(hook.Y, stands + .50f, a.Fell) }, a.Ahead, a.Act == "" ? "dark" : a.Act, a.Since, eyes, stands); continue; } lamp.Motion.Tick(hook, a.Ahead, a.Stares ? "still" : "carried", a.Stares ? _woke : 0, a.Stares ? eyes : hook + a.Ahead * 4, -99);
                 }
-                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, "stand", (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
+                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, n.Row == 7 && a.Act != "" ? a.Act : "stand", n.Row == 7 && a.Act != "" ? a.Since : (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
             }
         }
     }
@@ -43,7 +43,7 @@ internal sealed class ParadePicture
         Moves(w, n); _ranks.Clear(); var kasa = new List<Instance>(); var balls = new List<Instance>(); var baskets = new List<Instance>();
         foreach (var a in n.All)
         {
-            if (a.Lifts < -5) continue; var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
+            if (a.Lifts < -5 || a.Fell >= 1 && a.Kind is Parade.Kind.Kappa) continue; float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend); var feet = canvas.Between(a.Before, a.Feet); if (!canvas.Sees(feet + new Vector3(0, 1.2f, 0), 2.6f, 90)) continue; float looks = float.Lerp(a.LooksBefore, a.Looks, canvas.Blend), went = float.Lerp(a.WentBefore, a.Went, canvas.Blend), lifts = float.Lerp(a.LiftsBefore, a.Lifts, canvas.Blend), bows = float.Lerp(a.BowsBefore, a.Bows, canvas.Blend), go = Math.Clamp(n.V / Parade.Pace, 0, 1);
             switch (a.Kind)
             {
                 case Parade.Kind.Lamp: if (_lamps.TryGetValue(a.Seed, out var lamp)) {
@@ -51,16 +51,17 @@ internal sealed class ParadePicture
                     canvas.Lights.Add(LocalLight.Point(fire + new Vector3(0, -.05f, 0), new Vector3(1, .47f, .16f) * (n.Row == 3 ? 1.2f : 1.9f) * beat * lamp.Motion.Now.Flame, 11) with { Scatter = .7f, Layers = LocalLight.AllLayers & ~LanternShape.Own });
                 } break;
                 case Parade.Kind.Kappa: _wet.Draw(canvas.Scene, canvas.Eye, _pond.Before, _pond.Now, canvas.Blend, 1); break;
+                case Parade.Kind.Armour when n.Row == 7: { var (level, reach) = Round.Of(n, a)?.Point ?? default; var aim = Vector3.Normalize(a.Ahead + new Vector3(0, .06f, 0)); _ranks.Add(new(feet, a.Ahead, 1 - fell, level, reach, .04f + .55f * bows + .5f * fell, 0, go > .02f ? went * 4.6f + .01f : 0, aim), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break; }
                 case Parade.Kind.Armour:
                     // Their spears stand upright, and only the hat turns.
                     var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
-                case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls); break;
-                case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true, Holds: n.Row is 4 or 6 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
+                case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls, fell); break;
+                case Parade.Kind.Person: if (fell < 1) Folk.People.Draw(canvas, new(a.Id, feet - new Vector3(0, 1.45f * fell, 0), a.Ahead, null, Bow: .05f + .6f * bows + .3f * fell, Headless: true, Holds: n.Row is 4 or 6 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
-                    float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, (1.31f - .16f * bows) * tall, 0) + a.Ahead * (.035f + .34f * bows)), Vector4.One)); break;
+                    float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateRotationX(1.75f * fell * fell) * Matrix4x4.CreateRotationY(a.Seed * fell) * Matrix4x4.CreateTranslation(feet + new Vector3(0, float.Lerp((1.31f - .16f * bows) * tall, .15f, fell), 0) + a.Ahead * (.035f + .34f * bows + .25f * fell)), Vector4.One)); break;
                 case Parade.Kind.Doll: Small(n, w, a, feet, went, looks, go, canvas); break;
                 case Parade.Kind.Neck: Long(n, a, feet, canvas); break;
-                case Parade.Kind.Wet: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, looks > .3f ? canvas.Eye : null, Bow: .22f + .2f * bows, Holds: true, Ragged: true, Years: .4f)); Arms(n, a, feet, went, canvas); break;
+                case Parade.Kind.Wet: if (fell >= 1) break; feet.Y -= 1.5f * fell; Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, looks > .3f ? canvas.Eye : null, Bow: .22f + .2f * bows, Holds: true, Ragged: true, Years: .4f)); Arms(n, a, feet, went, canvas); break;
             }
         }
         if (w.Fact("dolls.coat") == "dog") Coat(w, canvas);
@@ -112,9 +113,9 @@ internal sealed class ParadePicture
     /// <summary>They have no legs. They rock from one side of the bag to the other, and in this way they come along quite well. When they look, the head goes round as far as it likes.</summary>
     private static void Small(Parade.Now n, ProjectGame w, Parade.Walker a, Vector3 feet, float went, float looks, float go, Canvas canvas)
     {
-        float size = 1.72f + .32f * Maker.Dice(a.Seed, 4410), step = went / Parade.Pace * 60 / 14 * PI + a.Seed * .4f, rock = .19f * Sin(step) * go; var sees = n.Pull > .45f || n.Calls > 0 && n.Calls < 60 ? w.Dog.Feet : canvas.Eye; float turns = n.Pull > .45f ? Max(looks, Math.Clamp((n.Pull - .45f) * 4, 0, 1)) : looks;
+        float fell = float.Lerp(a.FellBefore, a.Fell, canvas.Blend), size = 1.72f + .32f * Maker.Dice(a.Seed, 4410), step = went / Parade.Pace * 60 / 14 * PI + a.Seed * .4f, rock = .19f * Sin(step) * go; var sees = n.Pull > .45f || n.Calls > 0 && n.Calls < 60 ? w.Dog.Feet : canvas.Eye; float turns = n.Pull > .45f ? Max(looks, Math.Clamp((n.Pull - .45f) * 4, 0, 1)) : looks;
         var to = sees - feet; float yaw = Atan2(a.Ahead.X, a.Ahead.Z), round = IEEERemainder(Atan2(to.X, to.Z) - yaw, Tau) * turns, up = Atan2(to.Y - .5f, Max(.3f, Sqrt(to.X * to.X + to.Z * to.Z))) * turns;
-        var place = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(.05f) * Matrix4x4.CreateRotationZ(rock) * Matrix4x4.CreateRotationY(yaw + .16f * Cos(step) * go) * Matrix4x4.CreateTranslation(feet + new Vector3(0, .012f + .10f * Abs(rock), 0)); Bags[a.Seed % 6].Draw(canvas, place, moves: true, copy: a.Seed);
+        var place = Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(.05f) * Matrix4x4.CreateRotationZ(rock + 1.45f * fell) * Matrix4x4.CreateRotationY(yaw + .16f * Cos(step) * go) * Matrix4x4.CreateTranslation(feet + new Vector3(0, .012f + .10f * Abs(rock) + a.Lifts + .20f * fell, 0)); Bags[a.Seed % 6].Draw(canvas, place, moves: true, copy: a.Seed);
         Heads[a.Seed % 3].Draw(canvas, Matrix4x4.CreateRotationX(.08f - Math.Clamp(up, -.3f, .75f)) * Matrix4x4.CreateRotationZ(-rock * .6f) * Matrix4x4.CreateRotationY(round) * Matrix4x4.CreateTranslation(0, White.Doll.Neck, 0) * place, moves: true, copy: a.Seed);
     }
     /// <summary>The small coat on the back of the dog: its collar at the neck, open below.</summary>
@@ -182,14 +183,14 @@ internal sealed class ParadePicture
         return new(to, from.Indices) { Material = new PbrMaterial(Vector4.One, 0, .12f) };
     }
 
-    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls)
+    private static void Umbrella(Canvas canvas, Parade.Walker a, Vector3 feet, float looks, float lifts, float bows, List<Instance> kasa, List<Instance> balls, float fell = 0)
     {
         // It bends its knee before it jumps, and the paper opens a little while it falls. When all the others stand it has to keep its balance.
         float t = canvas.Time, press = lifts < .02f ? 1 : 1 + .10f * lifts, wide = 1 / Sqrt(press) + .12f * lifts, still = 1 - Math.Clamp(lifts * 8, 0, 1), turn = Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead);
-        var lean = Matrix4x4.CreateRotationX(.10f + .55f * bows + .05f * still * Sin(t * 1.9f + a.Seed)) * Matrix4x4.CreateRotationZ(.07f * still * Sin(t * 1.3f + a.Seed * 2)); var place = Matrix4x4.CreateScale(wide, press, wide) * lean * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + new Vector3(0, lifts, 0)); kasa.Add(new(place, Vector4.One));
+        var lean = Matrix4x4.CreateRotationX(.10f + .55f * bows + .05f * still * Sin(t * 1.9f + a.Seed)) * Matrix4x4.CreateRotationZ(.07f * still * Sin(t * 1.3f + a.Seed * 2)); var place = Matrix4x4.CreateScale(wide, press, wide) * lean * Matrix4x4.CreateRotationX(1.42f * fell) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(feet + new Vector3(0, lifts + .20f * fell, 0)); kasa.Add(new(place, Vector4.One));
         canvas.Scene.Batches.Add(new(Geta.Mesh, [new(Matrix4x4.CreateScale(1.05f, 1, 1) * Matrix4x4.CreateRotationY(PI) * Matrix4x4.CreateTranslation(0, .0f, .045f) * place, new(0, .4f, 0, 0))]) { Passes = RenderPass.Both });
         var at = Cloth(0, .36f, -.012f); Matrix4x4.Invert(place, out var back); var to = Vector3.Transform(canvas.Eye, back) - at; var gaze = looks > .1f ? Vector3.Normalize(to) : new Vector3(.12f * Sin(t * .8f + a.Seed), -.1f, 1); float left = Math.Clamp(Atan2(gaze.X, gaze.Z), -.6f, .6f), high = Math.Clamp(gaze.Y, -.5f, .5f);
-        float blink = 1; float w = (t + a.Seed * 1.7f) % 4.7f; if (w < .16f) blink = .12f; balls.Add(new(Matrix4x4.CreateScale(.066f, .066f * blink, .060f) * Matrix4x4.CreateRotationX(-high) * Matrix4x4.CreateRotationY(left) * Matrix4x4.CreateTranslation(at) * place, Vector4.One));
+        float blink = 1; float w = (t + a.Seed * 1.7f) % 4.7f; if (w < .16f || fell > .5f) blink = .12f; balls.Add(new(Matrix4x4.CreateScale(.066f, .066f * blink, .060f) * Matrix4x4.CreateRotationX(-high) * Matrix4x4.CreateRotationY(left) * Matrix4x4.CreateTranslation(at) * place, Vector4.One));
     }
 
     /// <summary>For the turntable: "show:kasa".</summary>

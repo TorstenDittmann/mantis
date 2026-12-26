@@ -57,8 +57,8 @@ public sealed partial class ProjectGame
         Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
-        // On an upper floor one comes back to that floor.
-        if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + 1) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
+        // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
+        if (from["y"] is { } high && (float)(double)high > Hunter.Feet.Y + .15f) Hunter.Feet = Hunter.FeetBefore = Hunter.Feet with { Y = Ground.Floor(Hunter.Feet with { Y = (float)(double)high + .1f }) };
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Fact("dog.with") != "" && Fact("roads.first") != "" ? Dogs.Away : Dogs.Heel);
         if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, Drill.Beast ? -3 : Drill.Far)) });
         if (Drill.Beast) { Foes.Add(Ape); Ape.Place(Hunter.Feet + Scale(Hunter.Ahead, Drill.Sleeps ? 6 : 9), Scale(Hunter.Ahead, -1), Drill.Sleeps ? Mood.Rest : Mood.Stalk); }
@@ -156,6 +156,11 @@ public sealed partial class ProjectGame
         }
     }
 
+    protected override string Moment => "The evening before";
+    protected override string Losing => "This morning would be gone";
+    /// <summary>Keep the evening before the last night. Whoever has gone back to it already has it.</summary>
+    internal void KeepEvening() { if (Fact("eve.kept") != "") return; Facts["eve.kept"] = "1"; _check = Spot(); Remember(); }
+
     /// <summary>Begin a step of the contract that runs. A fall comes back to this moment.</summary>
     internal void Open(string step)
     {
@@ -216,7 +221,7 @@ public sealed partial class ProjectGame
             case "hunt" when words[1] == "seat": string seat = words.Length > 2 ? words[2] : "rain"; (at, var fire) = Tale.Seat.From(seat); yaw = Math.Atan2(at.X - fire.X, at.Z - fire.Z); contract = "seat"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["hunt.night"], Facts["hunt.roads"], Facts["roads.first"], Facts["roads.lost"], Facts["roads.end"]) = ("settled", "Hihi", "none", "none", "settled", "none", "none", "genpachi", "tokuji", "amagaura");
                 if (words.Length > 2) { Facts["hunt.seat"] = seat == "pier" ? "night" : seat; if (seat != "rain") Facts["coast.seat"] = words.Length > 3 ? words[3] : "sat"; if (seat is "night" or "pier" or "light") Facts["coast.clap"] = "still"; } break;
             // hunt:parade:row behind the last row of the parade, hunt:parade:in in the middle of it, side and front beside and before it. A fourth word is what one has done: asked.
-            case "hunt" when words[1] == "parade": if (words.Contains("wet")) Facts["hunt.parade"] = "wet"; if (words.Contains("breath")) Facts["hunt.parade"] = "breath"; if (words.Contains("taken")) Facts["gate.seal"] = "taken"; if (words.Contains("dolls")) Facts["hunt.parade"] = "dolls"; if (words.Contains("lead")) Facts["hunt.parade"] = "front"; if (words.Contains("street")) Facts["hunt.parade"] = "street"; if (words.Contains("friends")) (Facts["ground"], Facts["hunt.mill"], Facts["otama"], Facts["seal.given"]) = ("1", "settled", "told", "board"); if (words[2..].Contains("gate") || words.Contains("place")) Facts["hunt.parade"] = "gate"; if (words.Contains("coat")) Facts["dolls.coat"] = "hand"; if (words.Contains("towel")) Facts["water.towel"] = "mine"; if (words.Contains("ladle")) Facts["coast.ladle"] = "open"; if (words.Contains("whole")) Facts["coast.ladle"] = "whole"; (at, var row) = Tale.Parade.From(words.Length > 2 ? words[2] : "row"); yaw = Math.Atan2(at.X - row.X, at.Z - row.Z); contract = "parade"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["name"], Facts["hermit.stroke"], Facts["roads.lost"]) = ("settled", "Hihi", "none", "none", Tale.Wake.People[0].Name, "1", "tokuji"); break;
+            case "hunt" when words[1] == "parade": if (words.Contains("wet")) Facts["hunt.parade"] = "wet"; if (words.Contains("breath")) Facts["hunt.parade"] = "breath"; if (words.Contains("taken")) Facts["gate.seal"] = "taken"; if (words.Contains("dolls")) Facts["hunt.parade"] = "dolls"; if (words.Contains("lead")) Facts["hunt.parade"] = "front"; if (words.Contains("street")) Facts["hunt.parade"] = "street"; if (words.Contains("dark")) Facts["hunt.parade"] = "dark"; if (words.Contains("light")) Facts["studio.light"] = "1"; if (words.Contains("friends")) (Facts["ground"], Facts["hunt.mill"], Facts["otama"], Facts["seal.given"]) = ("1", "settled", "told", "board"); if (words[2..].Contains("gate") || words.Contains("place")) Facts["hunt.parade"] = "gate"; if (words.Contains("coat")) Facts["dolls.coat"] = "hand"; if (words.Contains("towel")) Facts["water.towel"] = "mine"; if (words.Contains("ladle")) Facts["coast.ladle"] = "open"; if (words.Contains("whole")) Facts["coast.ladle"] = "whole"; (at, var row) = Tale.Parade.From(words.Length > 2 ? words[2] : "row"); yaw = Math.Atan2(at.X - row.X, at.Z - row.Z); contract = "parade"; (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["name"], Facts["hermit.stroke"], Facts["roads.lost"]) = ("settled", "Hihi", "none", "none", Tale.Wake.People[0].Name, "1", "tokuji"); break;
             // tablet:taken before the headman, tablet:hung before the board, tablet:second on the next morning.
             case "tablet": at = words[1] == "taken" ? Tale.Wake.On(36.3f, -1.3f) : Tale.Wake.On(13.3f, 3.0f); var read = (words[1] == "taken" ? Tale.Town.Head : Tale.Town.Board()) - at; yaw = Math.Atan2(-read.X, -read.Z); (Facts["hunt.ape"], Facts["ape.name"], Facts["hunt.wake"], Facts["hunt.home"], Facts["hunt.mill"], Facts["otama"], Facts["gate.seal"]) = ("settled", "Hihi", "none", "none", "settled", "named", "taken");
                 if (words[1] != "taken") (Facts["seal.given"], Facts["seal.nights"]) = ("board", words[1] == "second" ? "1" : "0"); break;

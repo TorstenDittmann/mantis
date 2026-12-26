@@ -29,7 +29,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float r = length(k), a = atan(k.y, k.x);
     float fibre = noise2(vec2(a * 17., r * 9.)) * .55 + noise2(vec2(a * 41., r * 14. + 7.)) * .45;
     float ring = smoothstep(.20, .42, r + .10 * fibre);
-    vec3 iris = mix(tone.rgb * 3.4, tone.rgb * 1.5, ring) * (.45 + 1.1 * fibre);
+    vec3 iris = mix(tone.rgb * 2.1, tone.rgb * .95, ring) * (.45 + 1.1 * fibre);
     // Light gathers on the far side of the iris.
     iris *= .75 + .8 * smoothstep(-.3, .4, -dot(normalize(k + 1e-5), normalize(v + 1e-5)) * r * 2.);
     iris *= mix(1., .16, smoothstep(.38, .47, r));
@@ -43,15 +43,22 @@ void surface(inout Surface s, SurfaceInput i) {
     // The lids and lashes throw their shade on the ball. The upper one comes down with the blink.
     float x = w.x * side * 12.1, top = mix(3.4 - .032 * x * x, -4.2, i.instance.z), low = -4.9 + .024 * x * x;
     float shade = smoothstep(-.2, 3.4, top - w.y * 12.1) * smoothstep(-.6, 1.5, w.y * 12.1 - low) * smoothstep(13.4, 9.4, abs(x));
-    s.baseColor = color * mix(vec3(.22, .13, .11), vec3(1.), shade);
+    // The upper lid is thick, and its shadow lies on the ball as far down as the upper edge of the pupil.
+    float lidded = smoothstep(4.6, .6, top - w.y * 12.1) * smoothstep(-6., 1., w.y * 12.1);
+    s.baseColor = color * mix(vec3(.22, .13, .11), vec3(1.), shade) * mix(vec3(1.), vec3(.50, .44, .44), lidded);
+    // Along the lower lid stands water, as thin as a thread. It takes the light from above, and the red of the lid shines through it.
+    float over = w.y * 12.1 - low, tear = smoothstep(-.35, .05, over) * smoothstep(.95, .35, over) * smoothstep(12.4, 9.5, abs(x)) * (1. - smoothstep(.55, .95, i.instance.z));
+    s.baseColor = mix(s.baseColor, vec3(.42, .20, .15), .45 * tear);
     // Across a table the shade of brow and lashes is finer than a dot, and without it an eye stares.
     float away = smoothstep(1.4, 5., distance(i.position, cameraPosition()));
     s.baseColor *= 1. - .55 * away * smoothstep(.40, .52, r);
     float clear_ = 1. - smoothstep(.40, .52, length(q));
-    s.normal = bent(n, i.position, w, -q * clear_ * .7);
-    s.roughness = mix(.20, .11, clear_);
+    s.normal = normalize(bent(n, i.position, w, -q * clear_ * 1.05) + Y * 1.1 * tear);
+    // The white is never quite smooth, and wet all over.
+    s.normal = normalize(s.normal + (X * (noise2(w * 21.) - .5) + Y * (noise2(w * 21. + 9.) - .5)) * .10 * (1. - clear_));
+    s.roughness = mix(mix(.17, .07, clear_), .06, tear);
     s.metallic = 0.;
     // The lids and the brow keep most of the sky out of the mirror.
-    s.occlusion = mix(.10, .55, shade);
-    s.specular = mix(.35, 1., shade) * (1. - .6 * away);
+    s.occlusion = mix(mix(.10, .55, shade) * (1. - .45 * lidded * (1. - clear_)) + .45 * clear_ * shade, .8, tear);
+    s.specular = mix(mix(.35, 1., shade), 1., tear) * (1. - .6 * away);
 }
