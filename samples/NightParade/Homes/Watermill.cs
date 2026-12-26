@@ -88,10 +88,10 @@ internal static class Watermill
         foreach (int s in (int[])[-1, 1])
         {
             m.Timber(Looks.Damp, P(0, s * .52f, -.35f), P(0, s * .52f, 1.32f), .15f, .15f, null, new(.78f, .74f, .66f), .007f, default, .01f); for (int i = 0; i < 2; i++) m.Timber(Looks.Damp, P(-1.5f, s * .60f, .06f + i * .20f), P(1.7f, s * .60f, .06f + i * .20f), .20f, .045f, Vector3.UnitY, new Vector3(.75f, .72f, .62f) * (.8f + .3f * Dice(i + 700 + s)), .006f);
-            for (int i = 0; i < 15; i++) m.Stone(Looks.Field, P(1.7f + i * .42f, s * (.62f + .16f * Dice(i + 710 + s * 20)), .02f), new Vector3(.44f, .30f, .36f) * (.6f + .7f * Dice(i + 730 + s * 20)), i * 2.1f, .7f, new Vector3(.62f, .60f, .54f) * (.7f + .5f * Dice(i + 750)), 12);
+            for (int i = 0; i < 15; i++) m.Stone(Looks.Field, P(1.7f + i * .42f, s * (.62f + .16f * Dice(i + 710 + s * 20)), .02f), new Vector3(.44f, .30f, .36f) * (.6f + .7f * Dice(i + 730 + s * 20)), i * 2.1f, .7f, new Vector3(.62f, .60f, .54f) * (.7f + .5f * Dice(i + 750)), m.Coarse ? 6 : 9);
         }
         m.Timber(Looks.Cedar, P(0, -.72f, 1.26f), P(0, .72f, 1.26f), .13f, .12f, null, new(.72f, .66f, .58f), .006f); for (int i = 0; i < 2; i++) m.Timber(Looks.Grime, P(.05f, -.45f, .82f + i * .19f), P(.05f, .45f, .82f + i * .19f), .045f, .185f, null, new Vector3(1.6f, 1.5f, 1.25f) * (.8f + .3f * Dice(i + 760)), .005f); m.Timber(Looks.Floor, P(.09f, 0, .75f), P(.09f, 0, 1.72f), .08f, .045f, null, new(1.1f, .95f, .8f), .003f);
-        for (int i = 0; i < 90; i++) { float a = -1.6f + 9.4f * Dice(i + 800), c = -.46f + .92f * Dice(i + 900), size = .10f + .13f * Dice(i + 1000); m.Slab(Looks.Loam, P(a, c, .012f + .012f * Dice(i + 1100)), new(size * 1.3f, .022f, size), Dice(i + 1200) * 3, new Vector3(1.25f, 1.16f, 1.0f) * (.75f + .4f * Dice(i + 1300)), 3.2f); }
+        for (int i = 0; i < (m.Coarse ? 24 : 56); i++) { float a = -1.6f + 9.4f * Dice(i + 800), c = -.46f + .92f * Dice(i + 900), size = .14f + .16f * Dice(i + 1000); m.Slab(Looks.Loam, P(a, c, .012f + .012f * Dice(i + 1100)), new(size * 1.3f, .022f, size), Dice(i + 1200) * 3, new Vector3(1.25f, 1.16f, 1.0f) * (.66f + .5f * Dice(i + 1300)), 3.2f, null, m.Coarse ? 6 : 8); }
     }
     /// <summary>At the wall of the hut: the old millstone, bales that nobody has fetched, and what one needs for flour. Rushes stand on the far side of the pond.</summary>
     private static float Low(float x, float z) { var p = Spot.On(x, 0, z); return Ground.Height(p.X, p.Z) - Spot.On(0, 0, 0).Y; }

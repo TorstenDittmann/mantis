@@ -57,7 +57,7 @@ internal sealed class Homestead
         }
     }
 
-    private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+    internal static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     private ParticleEmitter[]? _smoke;
     /// <summary>What tells from outside that somebody is at home: paper with the fire behind it, and smoke.</summary>
     private static void Evening(Canvas canvas, Homestead home, float hour, float far)

@@ -378,6 +378,9 @@ internal static class Works
     }
     private const float TauHalf = PI; private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
 
+    /// <summary>Water, flour or anything else that falls in small drops. A drop is a ball as large as one.</summary>
+    internal static void Drops(Canvas canvas, List<Instance> at) { if (at.Count > 0) canvas.Scene.Batches.Add(new(Drop.Value, [.. at]) { Passes = RenderPass.Color, Id = "folk-drops" }); }
+
     internal static void Horn(Canvas canvas, in Matrix4x4 at) => canvas.Scene.Batches.Add(new(Shell.Value, [new(at, Vector4.One)]) { Passes = RenderPass.Both });
 
     /// <summary>The drum while nobody stands behind it. At is where a drummer would stand, and +Z where they would look.</summary>

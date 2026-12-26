@@ -156,11 +156,11 @@ internal sealed class CatSight(CatMotion motion, CatCoat coat)
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); Add(2, true);
+        var place = motion.Set_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); if (Vector3.Distance(place.Translation, eye) < 24) Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(2 + (int)coat, 0, motion.Pupil, motion.Bristles));
-            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "cat-shade" : "cat", Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
+            for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? "cat-shade" : "cat", ShadowCascades = 0b0011, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }
 }

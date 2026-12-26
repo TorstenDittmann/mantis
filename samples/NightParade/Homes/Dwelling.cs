@@ -93,6 +93,8 @@ internal sealed class Dwelling
             if (door) continue; Wall(new(x0, 0, z), new(x0 + Ken, 0, z), 0, low, -Vector3.UnitZ); foreach (int s in (int[])[0, 1]) { float p = x0 + .07f + s * .82f, t = z - .02f - s * .035f; Paper(m, p + .03f, p + .82f, low + .05f, Lintel - .06f, t, 4, 6); foreach (float x in (float[])[p + .018f, p + .832f]) m.Timber(Looks.Hinoki, new(x, low, t - .005f), new(x, Lintel - .01f, t - .005f), .036f, .030f, Vector3.UnitX, frame * 1.2f, .001f); foreach (float y in (float[])[low + .03f, Lintel - .03f]) m.Timber(Looks.Hinoki, new(p, y, t - .005f), new(p + .85f, y, t - .005f), .045f, .030f, Vector3.UnitY, frame * 1.2f, .001f); }
         }
         m.Timber(Looks.Smoked, new(X, 0, Z - .03f), new(X, Under(Z), Z - .03f), .13f, .13f, Vector3.UnitX, null, .004f, default, .009f);
+        // Whoever stands in the room sees the front against the day outside.
+        m.Tone((look, p, to) => p.Z > Z - .16f && to.Z < -.25f ? Townhouse.Warm(look) : Vector3.One);
         if (House.Tall)
         {
             m.Flat(Looks.Dark, new(-X - .1f, top + .034f, -Z - .1f), new(X * 2 + .2f, 0, 0), new(0, 0, Z * 2 + .2f), -Vector3.UnitY);

@@ -264,6 +264,8 @@ internal static class Three
             d.Shade(canvas, w); if (!d.Shows(canvas, w)) continue; var at = d.Home.Place; float t = canvas.Time;
             void Flame(Vector3 p, float strong, float range) => canvas.Lights.Add(LocalLight.Point(d.On(p), new Vector3(1, .52f, .22f) * strong * Math.Clamp(glow * 1.6f, .30f, 1) * (1 + .05f * Sin(t * 9) + .03f * Sin(t * 21)), range, true) with { Scatter = .25f, Falloff = 1.5f });
             bool dark = w.Hour is > 17.1f or < 6.4f;
+            // The day that falls through the paper, back from boards and walls: it reaches the wood that turns its back to the window.
+            float day = Homestead.Smooth(5.6f, 7.5f, w.Hour) * (1 - Homestead.Smooth(16.6f, 18.6f, w.Hour)); if (day > 0 && d.Inside(canvas.Eye - new Vector3(0, 1.5f, 0))) canvas.Lights.Add(LocalLight.Point(d.On(new(0, 1.55f, -d.Z * .25f)), new Vector3(1, .80f, .56f) * (.55f * Homestead.Glow(canvas) * day), 8, false) with { Falloff = 1.1f });
             switch (d.Number)
             {
                 case Lamps: if (!Daily.Walks(w.Hour)) Long.Draw(canvas, Matrix4x4.CreateRotationZ(-.09f) * Matrix4x4.CreateTranslation(d.Edge + .34f, Dwelling.Earth, -d.Z + .22f) * at); Flame(new(-.62f, 1.05f, -1.10f), dark ? .26f : .05f, dark ? 7 : 3); break;
