@@ -119,20 +119,20 @@ void surface(inout Surface s, SurfaceInput i) {
         color = mix(color, stuff, much); rough = mix(rough, trade < 2.5 ? .62 : .88, much);
     }
 
-    // Sweat stands on brow, nose and lip, and rain on all of it. First it is a film, then drops, and some of them run.
+    // Sweat shines on brow, nose and lip, with a few drops at the temples. Rain is on all of it: first a film, then drops, and some of them run.
     float wet = max(sweat * clamp(1.1 * brow + nose + .8 * temple + .5 * jaw + exp(-(mm.x * mm.x / 400. + (mm.y + 55.) * (mm.y + 55.) / 30.)), 0., 1.), rain) * (1. - hair) * smoothstep(.15, .6, open);
     if (wet > .01) {
         film = wet * smoothstep(.30, .75, cloud(uv * vec2(40., 34.) + 5.) + .35 * wet);
         for (int k = 0; k < 2; k++) {
             vec4 drop = mark(uv * (k == 0 ? vec2(58., 50.) : vec2(128., 112.)) + float(k) * 7.);
-            float size = (.13 + .24 * fract(drop.w * 13.)) * (k == 0 ? .8 : 1.), there = step(1. - (k == 0 ? .30 : .36) * wet, drop.w), round_ = there * smoothstep(size, size * .82, drop.z) * mix(near, 1., .3);
+            float size = (.13 + .24 * fract(drop.w * 13.)) * (k == 0 ? .8 : 1.), there = step(1. - (k == 0 ? .30 : .36) * max(rain, .22 * wet * (temple + .3)) , drop.w), round_ = there * smoothstep(size, size * .82, drop.z) * mix(near, 1., .3);
             relief = mix(relief, -drop.xy / size * .95, round_); film = max(film, round_);
             // A drop is a lens: the sky stands in it upside down, bright below and dark above.
             color *= 1. + round_ * (clamp(drop.y / size, -1., 1.) * .55 - .06);
         }
         // The way of a drop goes down the face, never quite straight.
         float way = uv.x * 31. + own + .55 * noise2(vec2(uv.x * 26., uv.y * 17.)) + .12 * noise2(uv * vec2(80., 90.)), lane = floor(way), across = fract(way) - .5;
-        float runs = step(1. - .62 * wet, hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.)));
+        float runs = step(1. - .62 * max(rain, .5 * wet), hash21(vec2(lane, 9.))) * smoothstep(.13, .07, abs(across)) * smoothstep(.0, .06, uv.y - .20 - .2 * hash21(vec2(lane, 2.)));
         relief += vec2(-across * 7.5 * runs, 0.) * near; film = max(film, runs);
         color *= 1. + runs * (.24 * smoothstep(-.02, .06, across) - .13) * near;
         rough = mix(mix(rough, .34, .7 * wet), .10, .9 * film); color *= mix(vec3(1.), vec3(.86, .82, .80), wet);
@@ -145,6 +145,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.scatter = mix(vec3(.44, .17, .10), vec3(.62, .20, .11), clamp(nose + ear, 0., 1.));
     // Steam settles on a face, most on brow, nose and cheeks.
     s.roughness = mix(s.roughness, .33 + .16 * noise2(uv * 60.), moist.x * smoothstep(.2, .7, open) * (1. - .7 * hair));
+    // Whoever has burnt for a long time: soot that has eaten into the skin, thin where the bone is, and cracks in which it is still a little warm.
+    if (moist.z > 0.) {
+        float n = (noise2(uv * 11.) + .5 * noise2(uv * 29.) + .25 * noise2(uv * 71.)) / 1.75, thick = smoothstep(.34, .60, n + .22 * (1. - open));
+        float a = abs(noise2(uv * 13. + 1.8 * noise2(uv * 7.)) - .5), b = abs(noise2(uv * 27. + 9. + 1.5 * noise2(uv * 15.)) - .5), crack = max(smoothstep(.020, .004, a), .6 * smoothstep(.024, .006, b)) * smoothstep(.30, .55, n);
+        s.baseColor = mix(s.baseColor * vec3(.62, .56, .54), vec3(.020, .016, .014) * (1. + .8 * (fine + .5)), moist.z * (.30 + .62 * thick)) * (1. - .85 * crack);
+        s.roughness = mix(s.roughness, .82, .8 * thick); s.emissive += moist.w * crack * thick * vec3(1., .10, .012);
+    }
     s.metallic = 0.;
     // Behind the teeth it is dark: no sky shines there.
     float deep = smoothstep(.22, .04, open);

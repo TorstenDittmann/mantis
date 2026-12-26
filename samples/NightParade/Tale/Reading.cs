@@ -29,10 +29,14 @@ internal static class Reading
     /// <summary>Who has it, and how long already. The first four are on the right, then comes the hunter, then three on the left, and the last is whoever sits there.</summary>
     private sealed class Line
     {
-        public readonly List<int> Wishes = []; public int One = -1, Holder = -1, T, Waits, Leaves = -1; public bool Hidden, Red; public Vector3 Is, Was; public float Turn, TurnBefore; public Walker Last = new(Kind.Person, 0, 0, 90, "monk/front");
+        public readonly List<int> Wishes = []; public int One = -1, Holder = -1, T, Waits, Leaves = -1; public bool Hidden, Red; public int Tucks; public Vector3 Is, Was; public float Turn, TurnBefore; public Walker Last = new(Kind.Person, 0, 0, 90, "front/one");
         public int Which => One >= 0 && One < Wishes.Count ? Wishes[One] : -1;
     }
     private static readonly ConditionalWeakTable<Now, Line> All = [];
+    /// <summary>The number of the lantern that belongs to the one with the brush. By the stone it stands low, and later it is carried.</summary>
+    internal const int His = 3;
+    internal static IEnumerable<Walker> Members() => [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id)), new(Kind.Lamp, 0, 0, His)];
+    private static void Lights(Now n, Line l) { var a = n.All[^1]; var p = l.Last; var side = Right(p.Ahead); if (l.Leaves < 0 && Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); a.Ahead = p.Ahead; bool sits = l.Leaves < 0; var to = p.Feet + Scale(side, sits ? .62f : .40f) + Scale(p.Ahead, sits ? .62f : .34f); a.Feet = a.Feet == default || sits ? Ground.On(to) : Ground.On(Mix(a.Feet, to, .12f)); if (sits) a.Before = a.Feet; float high = sits ? -1.95f : -1.0f; a.Lifts = a.Lifts == 0 ? high : a.Lifts + (high - a.Lifts) * .05f; }
     private static readonly (Kind Kind, float X, float Z, int Seed, string Id)[] Crowd =
     [
         (Kind.Wet, 1.30f, -2.3f, 23, "drowned/wet3"), (Kind.Person, 1.25f, -3.5f, 4, "umeno/row"), (Kind.Person, 1.30f, -4.7f, 33, "monk/quiet3"), (Kind.Person, 1.20f, -5.9f, 13, "suma/row"),
@@ -50,18 +54,18 @@ internal static class Reading
     {
         var n = Parade.Of(w); if (n.Row != 4) { Parade.Forget(w); n = Parade.Of(w); n.Row = 4; n.Lid = n.LidBefore = w.Fact("parade.dolls") == "passed" ? 1 : 0; n.Ticks = 90; }
         if (w.Hour is > 4.5f and < 20) w.Hour = 23.4f; w.Hunter.Lamp.Lit = false; foreach (string f in (string[])["parade.gate", "parade.kept", "parade.heard", "parade.rope"]) w.Facts.Remove(f);
-        n.All = [.. Crowd.Select(c => new Walker(c.Kind, c.X, c.Z, c.Seed, c.Id))]; foreach (var a in n.All) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
-        var l = new Line(); All.AddOrUpdate(n, l); for (int i = 0; i < Lines; i++) if (!(i == 2 && w.Fact("gate.seal") == "taken") && !(i == 2 && w.Fact("seal.given") != "") && !(i == 3 && w.Fact("hunt.ape") == "")) l.Wishes.Add(i);
+        n.All = [.. Members()]; foreach (var a in n.All[..^1]) { a.Feet = a.Before = At(a.Side, a.Back); a.Ahead = a.Back > -1.4f ? Unit(Flat(At(0, -6) - a.Feet)) : Unit(Flat(At(0, a.Back - .5f) - a.Feet)); }
+        n.Lift = -.35f; var l = new Line(); All.AddOrUpdate(n, l); for (int i = 0; i < Lines; i++) if (!(i == 2 && w.Fact("gate.seal") == "taken") && !(i == 2 && w.Fact("seal.given") != "") && !(i == 3 && w.Fact("hunt.ape") == "")) l.Wishes.Add(i);
         l.Last.Feet = l.Last.Before = Ground.On(Gate.Seat); l.Last.Ahead = Unit(Flat(Gate.Cord - Gate.Seat)); w.Dog.Visit(Gate.Seat + Scale(Right(l.Last.Ahead), .95f), Gate.Cord);
         while (n.Doubt < 1 && l.One < l.Wishes.Count - 1)
         {
-            l.One++; (l.Holder, l.T, l.Hidden, l.Red) = (0, 0, false, false); l.Is = l.Was = Gate.Hung(l.Which); int which = l.Which;
+            l.One++; (l.Holder, l.T, l.Hidden, l.Red, l.Tucks) = (0, 0, false, false, 0); l.Is = l.Was = Gate.Hung(l.Which); int which = l.Which;
             yield return () => n.Doubt >= 1 || l.Holder == Lines; if (n.Doubt >= 1) break;
             n.Said = ""; n.Heard = 0; n.Asks = true; w.Speak(Gate.Says(which), 100000); yield return () => n.Said != ""; n.Asks = false; w.Hush();
             if (n.Said == "keeps")
             {
                 // The one on your left holds out both hands, and nothing comes.
-                l.Hidden = true; w.Facts["parade.kept"] = w.Fact("parade.kept") + which; w.Cue("cloth", w.Hunter.Eyes, .6f); n.Doubt = Math.Min(1, n.Doubt + .47f); int t = 0; yield return () => n.Doubt >= 1 || ++t > 170; continue;
+                int tucks = 0; w.Cue("cloth", w.Hunter.Eyes, .6f); yield return () => (l.Tucks = ++tucks) > 26; l.Hidden = true; w.Facts["parade.kept"] = w.Fact("parade.kept") + which; n.Doubt = Math.Min(1, n.Doubt + .47f); int t = 0; yield return () => n.Doubt >= 1 || ++t > 170; continue;
             }
             w.Facts["parade.heard"] = w.Fact("parade.heard") + which; w.Cue("wood", w.Hunter.Eyes, .35f); (l.Holder, l.T) = (5, 0); yield return () => n.Doubt >= 1 || l.Holder == 8 && l.T > Moves + 40; if (n.Doubt >= 1) break;
             // The brush.
@@ -70,7 +74,7 @@ internal static class Reading
         if (n.Doubt >= 1) { w.Facts["parade.gate"] = "late"; foreach (var a in n.All) a.Stares = true; int t = 0; yield return () => ++t > 110; n.Shuts = true; w.Cue("lamp-out", w.Hunter.Eyes, 1); yield return () => ++t > 170; }
         else
         {
-            w.Facts["parade.gate"] = "passed"; int t = 0; yield return () => ++t > 90; w.Cue("cloth", Gate.On(-3, 3, -1), 1); w.Facts["parade.rope"] = "off"; yield return () => ++t > 170; l.Leaves = 0; w.Cue("bell", w.Dog.Feet, .3f); yield return () => l.Leaves > 700; n.Shuts = true; yield return () => l.Leaves > 740;
+            w.Facts["parade.gate"] = "passed"; int t = 0; yield return () => ++t > 90; w.Cue("cloth", Gate.On(-3, 3, -1), 1); w.Facts["parade.rope"] = "off"; yield return () => ++t > 170; l.Leaves = 0; w.Cue("bell", w.Dog.Feet, .3f); yield return () => l.Leaves > 700; n.Shuts = true; yield return () => l.Leaves > 740; yield break;
         }
         w.Finish(Verdict.None); w.Facts.Remove("hunt.parade");
     }
@@ -79,7 +83,7 @@ internal static class Reading
     private static (Vector3 At, Vector3 To) Held(ProjectGame w, Now n, Line l, int holder)
     {
         if (holder == 4) { var h = w.Hunter; return (h.Eyes + Scale(Flat(h.Ahead), .42f) + new Vector3(0, -.015f, 0), Scale(Flat(h.Ahead), -1)); }
-        if (holder >= 8) return (Gate.Seat + Scale(l.Last.Ahead, .48f) + new Vector3(0, .52f, 0), Scale(l.Last.Ahead, -1)); var a = n.All[holder > 4 ? holder - 1 : holder]; return (a.Feet + Scale(a.Ahead, .40f) + new Vector3(0, a.Kind == Kind.Wet ? 1.15f : 1.12f, 0), Scale(a.Ahead, -1));
+        if (holder >= 8) { var side = Right(l.Last.Ahead); if (Dot(side, At(0, Yours) - Gate.Seat) < 0) side = Scale(side, -1); return (Gate.Seat + Scale(l.Last.Ahead, .34f) + Scale(side, .46f) + new Vector3(0, .66f, 0), Unit(Flat(At(0, Yours) - Gate.Seat))); } var a = n.All[holder > 4 ? holder - 1 : holder]; return (a.Feet + Scale(a.Ahead, .40f) + new Vector3(0, a.Kind == Kind.Wet ? 1.15f : 1.12f, 0), Scale(a.Ahead, -1));
     }
 
     internal static void Tick(ProjectGame w, Now n)
@@ -100,7 +104,7 @@ internal static class Reading
             var off = Flat(h.Feet - Gate.On(0, 0, 0)); float z = Dot(off, Way(0, 1)), x = Dot(off, Way(1, 0)); float gain = -.0002f; if (MathF.Abs(x) < 1.1f && z > Yours + 1.5f && z < 1) gain = .011f; else if (n.All.Min(a => Far(a.Feet, h.Feet)) < .75f && !there) gain = .006f; else if (l.Holder == 4 && !there) gain = .004f;
             if (Far(h.Feet, Gate.Seat) < 2.6f) gain = .03f; if (h.Guarding || h.Act is Act.Draw or Act.Cut || h.Bow.Drawn > 0) gain = .02f; if (l.One >= 0 && n.Doubt < 1) n.Doubt = Math.Clamp(n.Doubt + gain, 0, 1);
         }
-        for (int i = 0; i < n.All.Length; i++)
+        Lights(n, l); for (int i = 0; i < n.All.Length - 1; i++)
         {
             var a = n.All[i]; int mine = i < 4 ? i : i < 7 ? i + 1 : -1; bool has = mine >= 0 && !l.Hidden && l.Holder == mine && l.Leaves < 0 && which >= 0, next = mine >= 0 && !l.Hidden && l.Holder == mine - 1 && l.T > 20 && mine != 5 || i == 4 && which >= 0 && l.Leaves < 0 && (l.Holder == 4 && n.Asks || l.Hidden && n.Doubt < 1 && n.Said == "keeps" && l.Holder == 4);
             a.Takes = has ? l.Is - new Vector3(0, .10f, 0) : next ? a.Feet + Scale(a.Ahead, .36f) + new Vector3(0, 1.02f, 0) : a.Takes; a.Took = Math.Clamp(a.Took + (has || next ? 1 / 22f : -1 / 40f), 0, 1); a.Bows += ((has && l.T > Moves ? .35f : 0) - a.Bows) * .07f;
@@ -113,7 +117,7 @@ internal static class Reading
     private static void Goes(ProjectGame w, Now n, Line l)
     {
         l.Last.Before = l.Last.Feet; float t = l.Leaves / 60f; var first = At(-.2f, -1.5f); if (l.Leaves < 260) Steps(l.Last, l.Leaves < 90 ? At(-2.2f, -1.9f) : first); else Steps(l.Last, At(0, 30));
-        for (int i = 0; i < n.All.Length; i++) { var a = n.All[i]; float wait = 2.6f + (a.Back + 1f) * -1.15f + (a.Side > 0 ? 0 : .5f); if (t < wait) continue; var (x, z) = Local(a.Feet); Steps(a, z < -.6f && MathF.Abs(x) > .95f ? At(MathF.Sign(x) * .8f, Math.Min(0, z + .9f)) : At(MathF.Sign(a.Side) * .8f, z + 3)); }
+        for (int i = 0; i < n.All.Length - 1; i++) { var a = n.All[i]; float wait = 2.6f + (a.Back + 1f) * -1.15f + (a.Side > 0 ? 0 : .5f); if (t < wait) continue; var (x, z) = Local(a.Feet); Steps(a, z < -.6f && MathF.Abs(x) > .95f ? At(MathF.Sign(x) * .8f, Math.Min(0, z + .9f)) : At(MathF.Sign(a.Side) * .8f, z + 3)); }
         w.Dog.Visit(Ground.On(l.Last.Feet + Scale(Right(l.Last.Ahead), .8f)), l.Last.Feet + Scale(l.Last.Ahead, 5)); if (l.Leaves % 42 == 0) foreach (var a in n.All) if ((a.Seed + l.Leaves / 42) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Armour => "bar-knock", Kind.Doll => "cloth", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, .4f);
     }
     private static (float X, float Z) Local(Vector3 p) { var off = Flat(p - Gate.On(0, 0, 0)); return (Dot(off, Way(1, 0)), Dot(off, Way(0, 1))); }
@@ -132,16 +136,36 @@ internal static class Reading
     internal static void Draw(ProjectGame w, Now n, Canvas canvas)
     {
         if (!All.TryGetValue(n, out var l)) return; int which = l.Which;
-        if (which >= 0 && !l.Hidden && l.Leaves < 0)
+        if (which >= 0 && !l.Hidden && l.Leaves < 0 && l.Holder != 4)
         {
-            var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationX(l.Holder == 4 ? -.16f : 0) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);
+            var at = canvas.Between(l.Was, l.Is); float turn = float.Lerp(l.TurnBefore, l.Turn, canvas.Blend); var place = Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at); Gate.Wish(which).Draw(canvas, (which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * place, moves: true);
             if (l.Red) Stroke.Draw(canvas, Matrix4x4.CreateTranslation(0, 0, .0085f) * place, moves: true);
         }
         // The one with the brush. The back is turned to everybody, and only what the small light reaches is to be seen.
-        var last = l.Last; bool sits = l.Leaves < 0; var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f : .10f));
-        float high = sits ? .80f : 1.50f; Hat.Draw(canvas, Matrix4x4.CreateRotationX(sits ? .30f : .14f) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high, 0) + Scale(last.Ahead, sits ? .14f : .08f)), moves: true);
-        var light = sits ? Gate.Dish + new Vector3(0, .22f, 0) : feet + Scale(last.Ahead, .55f) + new Vector3(0, .85f, 0); float beat = 1 + .06f * MathF.Sin(canvas.Time * 9) + .04f * MathF.Sin(canvas.Time * 21); canvas.Glow(Matrix4x4.CreateScale(.007f, .020f, .007f) * Matrix4x4.CreateTranslation(light)); canvas.Lights.Add(LocalLight.Point(light, new Vector3(1, .57f, .25f) * .95f * beat, 7) with { Scatter = .3f });
+        One(canvas, l.Last, l.Leaves < 0);
     }
+    internal static void One(Canvas canvas, Walker last, bool sits, bool light = true, float sleeps = 0)
+    {
+        var feet = canvas.Between(last.Before, last.Feet); float yaw = MathF.Atan2(last.Ahead.X, last.Ahead.Z); Folk.People.Draw(canvas, new(last.Id, feet, last.Ahead, null, Sits: sits, Bow: sits ? .22f + .25f * sleeps : .10f));
+        float high = sits ? .755f : 1.405f;
+        // Whoever comes round to see the face sees the brim. It goes down on that side.
+        var you = Flat(canvas.Eye - feet); float ahead = Dot(Unit(you), last.Ahead), side = Dot(Unit(you), Right(last.Ahead)), near = Math.Clamp((14 - Length(you)) / 5, 0, 1), hides = near * Math.Clamp((ahead + .55f) * 1.6f, 0, 1) * .62f; Hat.Draw(canvas, Matrix4x4.CreateRotationX((sits ? .30f + .30f * sleeps : .14f) + hides * Math.Max(.35f, ahead)) * Matrix4x4.CreateRotationZ(hides * side) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet + new Vector3(0, high - .04f * hides, 0) + Scale(last.Ahead, sits ? .14f : .08f) + Scale(you, hides * .10f / Math.Max(1, Length(you)))), moves: true);
+        if (!light) return; var lamp = sits ? Gate.Dish + new Vector3(0, .22f, 0) : feet + Scale(last.Ahead, .55f) + new Vector3(0, .85f, 0); float beat = 1 + .06f * MathF.Sin(canvas.Time * 9) + .04f * MathF.Sin(canvas.Time * 21); canvas.Glow(Matrix4x4.CreateScale(.007f, .020f, .007f) * Matrix4x4.CreateTranslation(lamp)); canvas.Lights.Add(LocalLight.Point(lamp, new Vector3(1, .57f, .25f) * .5f * beat, 5) with { Scatter = .3f });
+    }
+
+    /// <summary>It lies in both hands, a little turned to the light, with the thumbs over its edges. Whoever keeps it lets it go down into the sleeve.</summary>
+    internal static bool Hands(Canvas canvas, ProjectGame w, Blade.Limbs limbs, in Matrix4x4 eyes)
+    {
+        if (w.Running is not Parade || Parade.Of(w) is not { Row: 4 } n || !All.TryGetValue(n, out var l) || l.Holder != 4 || l.Hidden || l.Which < 0 || l.Leaves >= 0) return false;
+        float t = Mantis.Core.Easing.Smooth(Math.Clamp((l.T - 1 + canvas.Blend) / Moves, 0, 1)), down = Mantis.Core.Easing.Smooth(Math.Clamp((l.Tucks - 1 + canvas.Blend) / 26f, 0, 1)); Matrix4x4.Invert(eyes, out var back); var from = Vector3.Transform(canvas.Between(l.Was, l.Is), back); float time = canvas.Time;
+        var at = Vector3.Lerp(from, new Vector3(-.015f, .066f + .002f * MathF.Sin(time * 1.6f), -.43f), t) + new Vector3(.10f, -.34f, .10f) * down; var turn = Matrix4x4.CreateRotationZ(.075f - .5f * down) * Matrix4x4.CreateRotationX(-.30f) * Matrix4x4.CreateRotationY(.40f + .01f * MathF.Sin(time * .9f)); var held = turn * Matrix4x4.CreateTranslation(at);
+        int k = 0; foreach (var mesh in Gate.Wish(l.Which).Near) canvas.Scene.Batches.Add(new(mesh, [new((l.Which < 3 ? Matrix4x4.CreateRotationY(MathF.PI) : Matrix4x4.Identity) * held * eyes, Vector4.One)]) { FirstPerson = true, Layers = 1 | Blade.Limbs.Layer, Id = "parade-wish" + k++ });
+        // The hands take hold of its two sides, the right one lower than the left.
+        Vector3 On(float x, float y) => Vector3.Transform(new Vector3(x, y, 0), held) + new Vector3(0, -.40f, .10f) * (1 - t); static Vector3 Flip(Vector3 v) => new(-v.X, v.Y, v.Z); var up = Vector3.TransformNormal(Vector3.UnitY, turn); var out_ = Vector3.TransformNormal(Vector3.UnitX, turn); var behind = Vector3.TransformNormal(-Vector3.UnitZ, turn);
+        { var (a, q, c) = Blade.Limbs.Around(On(Half, -.205f), up, Vector3.Normalize(out_ * .8f + behind * .6f), .0085f); limbs.Right = (a, q, c, 1); } { var (a, q, c) = Blade.Limbs.Around(Flip(On(-Half, -.165f)), Flip(up), Vector3.Normalize(Flip(-out_ * .8f + behind * .6f)), .0085f); limbs.Hand = (a, q, c, 1); }
+        limbs.Bare = true; limbs.Twist = 0; limbs.Shoulders = new(0, -.30f, .06f); limbs.Wide = .06f; limbs.Wring = limbs.Off = limbs.Over = limbs.Falls = 0; limbs.Inside = limbs.Sticks = false; limbs.Draw(canvas.Scene, Blade.Strokes.Low, eyes); (limbs.Right, limbs.Hand, limbs.Bare, limbs.Wide) = (null, null, false, 0); return true;
+    }
+    private const float Half = Gate.Broad / 2 - .004f;
 
     // ---------------------------------------------------------------- the pilot
 

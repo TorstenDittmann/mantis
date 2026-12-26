@@ -81,6 +81,10 @@ internal static class Layers
 
         // ---- Steel. A cut that lands is heard in the arms first: the edge, the weight that stops it, then what is wet, then what falls.
         On("flesh", new Layer("cut_edge", .9f, 3, 40) { Priority = 5, Parts = .8f }, new Layer("cut_weight", 1, 3.5f, 50) { Priority = 5, Dry = true, Close = true, Hush = .7f }, new Layer("cut_bone", .7f, 2.5f, 30) { Priority = 4, Least = .95f, After = .012f }, new Layer("cut_wet", .75f, 2, 24) { After = .05f, Priority = 3 }, new Layer("spill", .4f, 1.5f, 14) { After = .3f, Least = .8f });
+        // The mane alone: the edge hisses through and nothing stops it. And the bone right under the skin: it stops at once, dry and high, and the arms feel it.
+        On("hair", new Layer("cut_edge", .8f, 2.5f, 30) { Priority = 5, Pitch = 1.18f, Parts = .8f }, new Layer("cloth", .9f, 1.6f, 14) { Priority = 3, After = .01f, Pitch = 1.35f, Least = .1f });
+        On("stem", new Layer("cut_edge", .6f, 2.5f, 26) { Pitch = 1.3f, Priority = 4 }, new Layer("cut_bone", .5f, 2, 22) { Pitch = 1.45f, Priority = 3 }, new Layer("leaves", .8f, 2, 26) { After = .22f }, new Layer("leaves", .6f, 2, 26) { After = .75f, Pitch = .9f });
+        On("bone", new Layer("cut_bone", 1.15f, 3.5f, 45) { Priority = 5, Close = true, Parts = .85f }, new Layer("cut_edge", .6f, 2.5f, 30) { Priority = 4, Pitch = 1.1f }, new Layer("cut_weight", .8f, 3, 40) { Priority = 4, Dry = true, Close = true, Pitch = 1.25f, Hush = .8f }, new Layer("cut_wet", .3f, 1.6f, 18) { After = .07f, Priority = 3 });
         On("stab", new Layer("stab_in", 1, 2, 30) { Priority = 5, Close = true, Alone = .85f }, new Layer("stab_weight", 1, 3, 40) { Priority = 5, Close = true, Alone = .85f }, new Layer("heart", .5f) { After = .36f, Close = true, Alone = .1f });
         // ---- Behind a door in the town, where one stands and does not go in.
         On("door", new Layer("door", .8f, 2, 30));
@@ -163,6 +167,8 @@ internal static class Layers
         On("wheel-turn", new Layer("wheel_back", .9f, 6, 60) { Pitch = .8f, Vary = .05f, Priority = 4 }); On("wheel-rings", new Layer("anvil", .8f, 5, 80) { Pitch = .72f, Vary = .05f, Priority = 5 }, new Layer("steel_block", .7f, 3, 40) { Vary = .06f }); On("wheel-falls", new Layer("trunk", 1, 7, 90) { Pitch = .7f, Vary = .06f, Priority = 5 }, new Layer("anvil", .35f, 5, 60) { Pitch = .5f, Vary = .06f, Priority = 4 });
         // One armour alone on a road. The foot of its spear on hard ground is heard from far away, and its step beside your own.
         On("spear-foot", new Layer("spear_foot", 1, 7, 110) { Vary = .008f, Dull = 2400, Priority = 4 }); On("spear-step", new Layer("foot_dirt", .7f, 3, 34) { Vary = .10f, Priority = 2 }, new Layer("wood_tap", .22f, 2, 24) { Pitch = 1.5f, Vary = .12f });
+        // Steel that leaves a scabbard slowly, because somebody means to be polite about it.
+        On("sheath", new Layer("steel_ready", .7f, 2.5f, 26) { Pitch = .86f, Priority = 3 }, new Layer("cloth", .5f, 1.5f, 10));
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
@@ -175,8 +181,8 @@ internal static class Layers
         foreach (string tune in new[] { "tune_dawn", "tune_town", "tune_page" }) On(tune, new Layer(tune, tune == "tune_page" ? .8f : .42f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         On("tune_night", new Layer("tune_night", .55f) { Close = true, Dry = true, Tune = true, Vary = 0, Priority = 4 });
         // The abbot of the long wind: wings of seven metres that push the air away, a crow with the chest of a man, and the ground, which he does not like.
-        On("abbot-beat", new Layer("wings", 1, 7, 110) { Pitch = .46f, Vary = .06f, Priority = 3 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
-        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true }, new Layer("wings", .8f, 7, 100) { Pitch = .7f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
+        On("abbot-beat", new Layer("abbot_wings", .85f, 9, 130) { Vary = .05f, Priority = 4 }, new Layer("arm_swing", .8f, 6, 90) { Pitch = .55f, Vary = .06f }, new Layer("sub", .16f, 5, 40) { Pitch = 1.3f });
+        On("abbot-dives", new Layer("arm_swing", 1, 8, 130) { Pitch = .42f, Priority = 5, Clear = true }, new Layer("abbot_wings", .9f, 8, 110) { Pitch = 1.25f }, new Layer("blade_swing", .6f, 6, 90) { Pitch = .5f, After = .12f });
         On("abbot-caw", new Layer("caw", 1, 14, 260) { Pitch = .52f, Vary = .05f, Dull = 2400, Priority = 5, Clear = true }, new Layer("ape_breath", .45f, 4, 60) { Pitch = 1.25f });
         On("abbot-falls", new Layer("trunk", .9f, 7, 110) { Pitch = .9f, Priority = 5, Hush = .4f }, new Layer("wings", 1, 7, 90) { Pitch = .5f }, new Layer("leaves", 1, 5, 60) { After = .06f }, new Layer("leaves", .6f, 4, 50) { After = .5f, Pitch = 1.2f }, new Layer("sub", .55f, 4, 40));
         On("nightingale", new Layer("nightingale", .9f, 14, 160) { Vary = .02f, Dull = 5000 }); On("caw", new Layer("caw", .9f, 9, 220) { Vary = .05f, Dull = 2600 }); On("wings", new Layer("wings", .8f, 4, 50) { Vary = .08f });
@@ -228,7 +234,16 @@ internal static class Layers
         // The temple that drowned: one voice after the other falls out of the choir, a wooden fish, and what breathes below the bell.
         On("temple-voice", new Layer("temple_voice", .8f, 6, 90) { Clear = true, Priority = 4, Vary = .02f }); On("temple-breath", new Layer("temple_breath", 1, 7, 110) { Priority = 5, Clear = true, Hush = .35f });
         On("temple-drum", new Layer("temple_drum", .85f, 3, 60) { Vary = .02f, Priority = 4 }); On("temple-drum-under", new Layer("temple_drum_under", .9f, 5, 80) { Vary = .02f, Priority = 4 });
-        On("tall-fan", new Layer("tall_fan", 1, 3, 50) { Vary = .03f, Priority = 3 });
+        // Under the hill of roots: what grows while one looks away, a cut into something alive, and the beat in the ground.
+        On("roots-grow", new Layer("roots_grow", .9f, 2.2f, 24) { Vary = .06f, Priority = 3 }); On("roots-cut", new Layer("roots_cut", 1, 3, 30) { Vary = .02f, Priority = 4, Hush = .5f }); On("roots-beat", new Layer("roots_beat", .8f, 3, 40) { Dry = true, Vary = .02f, Priority = 3 });
+        // The woman on the rainy road.
+        On("lick", new Layer("lick", .9f, 1.8f, 18) { Vary = .08f }); On("stone-low", new Layer("stone", .7f, 2, 30) { Pitch = .55f, Vary = .02f, Dull = 1800 }, new Layer("sub", .3f, 2, 20)); On("water", new Layer("splash", .55f, 3, 50) { Pitch = .75f, Vary = .06f });
+        // Water in a hall in which one speaks low, and a wet rope that is untied.
+        On("scoop", new Layer("scoop", .9f, 1.8f, 20) { Vary = .04f }); On("pour", new Layer("pour", .9f, 1.8f, 24) { Vary = .03f }); On("rope", new Layer("salt_straps", .9f, 2, 20) { Pitch = .8f, Vary = .06f }, new Layer("temple_lift", .5f, 2, 20) { Pitch = 1.3f });
+        On("wet-drag", new Layer("wet_drag", 1, 2.5f, 34) { Vary = .06f, Priority = 4 }); On("cloth-breathes", new Layer("cloth_breathes", .9f, 1.2f, 10) { Vary = .02f, Priority = 5, Clear = true, Hush = .6f, After = .1f });
+        // Somebody walks behind one in the snow, in shoes that are lighter than one's own. One is never quite sure.
+        On("step-behind", new Layer("foot_snow", .42f, 1.6f, 16) { Pitch = 1.14f, Vary = .05f, Dull = 2600 });
+        On("tall-fan", new Layer("tall_fan", .8f, 3, 50) { Vary = .03f, Priority = 3 });
         // On the roads by day: steps in straw, the runner whom one hears before one sees him, and what carries two sacks of salt.
         On("road-foot", new Layer("foot_dirt", .7f, 2.2f, 18) { Vary = .12f }); On("runner-foot", new Layer("foot_dirt", .9f, 2.6f, 44) { Vary = .1f, Pitch = .9f }); On("runner-bell", new Layer("runner_bell", 1, 8, 110) { Vary = .02f, Clear = true }); On("salt-straps", new Layer("salt_straps", .5f, 1.2f, 14) { Vary = .06f });
         On("temple-lift", new Layer("temple_lift", .6f, 2.5f, 40) { Vary = .02f, Priority = 3 });

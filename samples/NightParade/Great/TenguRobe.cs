@@ -68,21 +68,26 @@ internal static class TenguRobe
             // ---- Two sleeves that hang from the forearms like bags. Inside each lies the next, and it looks out by two fingers.
             for (int s = 0; s < 2; s++)
             {
-                int side = s; float cuff = .86f + .035f * l, bag = .205f - .006f * l; Vector3 a = B.Shoulder + new Vector3(-.050f, .010f, .004f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two;
+                int side = s; float cuff = .86f + .035f * l, bag = .205f - .006f * l; Vector3 a = B.Shoulder + new Vector3(-.050f, .010f, .004f), b = B.Elbow, w = B.Wrist; float one = Vector3.Distance(a, b), two = Vector3.Distance(b, w) * cuff, whole = one + two, e = one / whole;
                 (Vector3 At, float Fore) Axis(float v) { float d = v * whole; return d < one ? (Vector3.Lerp(a, b, d / one), 0) : (Vector3.Lerp(b, w, (d - one) / Vector3.Distance(b, w)), (d - one) / Vector3.Distance(b, w)); }
-                float Deep(float v) => bag * Smooth(.30f, .62f, v) * (1 - .05f * Hill(v - 1, .1f));
+                // As on Sarugami: the bag begins behind the elbow, and its folds run together at the elbow and at the wrist.
+                float Deep(float v) => bag * 1.12f * Smooth(e - .05f, e + .30f, v) * (1 - .12f * Smooth(.90f, 1, v));
+                float Rib(float hang, float deep, float v)
+                {
+                    float d = deep + .03f, from = Atan2(d, (v - e) * whole + .02f), to = Atan2(d, (1 - v) * whole + .06f); return (.50f * Sin(from * 11 + side + 1) + .30f * Sin(to * 13) * Smooth(.6f, .9f, v) + .28f * Sin(from * 23 + 2 * v)) * Smooth(.05f, .45f, hang) * Smooth(e - .1f, e + .06f, v);
+                }
                 (Vector3 P, float Down) Bag(float u, float v)
                 {
                     var (at, _) = Axis(v); var (sin, cos) = SinCos(u * Tau); var along = Vector3.Normalize(v * whole < one ? b - a : w - b); var down = Vector3.Normalize(B.Hangs - along * Vector3.Dot(B.Hangs, along)); var off = Vector3.Cross(along, down); float r = float.Lerp(.097f, .060f, Smooth(0, .85f, v)) - inside * .75f; float hang = Max(0, cos), deep = Pow(hang, .55f) * Deep(v);
-                    float fold = .010f * Sin(v * 17 + 3 * At(new Vector3(u * 3, v * 3, 1))) * Smooth(.1f, .4f, hang) + .009f * Sin(v * 31 + u * 9 + 4 * At(new Vector3(u * 2, v * 6, 1))) * Smooth(0, .1f, v) * Smooth(.75f, .45f, v) + .006f * Folds(u * Tau, v, l); float thin = 1 - .72f * Smooth(.15f, .8f, hang) * Smooth(.3f, .6f, v);
+                    float fold = .010f * Sin(v * 17 + 3 * At(new Vector3(u * 3, v * 3, 1))) * Smooth(.1f, .4f, hang) + .009f * Sin(v * 31 + u * 9 + 4 * At(new Vector3(u * 2, v * 6, 1))) * Smooth(0, .1f, v) * Smooth(.75f, .45f, v) + .006f * Folds(u * Tau, v, l); fold += .032f * Rib(hang, deep, v); float thin = 1 - .72f * Smooth(.15f, .8f, hang) * Smooth(.3f, .6f, v);
                     return (at + down * (cos * r + deep) + off * (sin * r * thin + fold), deep);
                 }
                 int bagged = flesh.Sheet(Few(56), Few(48), true, (u, v) => Side(Bag(u, v).P, side), (u, v) =>
                 {
-                    var (p, down) = Bag(u, v); var (_, fore) = Axis(v); float k = Math.Clamp(down / B.SleevePiece - .5f, 0, 2); int piece = Math.Min(1, (int)k); float g = k - piece, loose = Smooth(.010f, .060f, down), near = Smooth(B.ByElbow, B.ByCuff, fore); int first = B.Sleeve + side * 2 * B.Pieces, other = first + B.Pieces;
-                    if (loose < .5f) { float arm = Smooth(.50f, .62f, v); return new(S.Arm + side, (1 - arm) * (1 - loose), S.Fore + side, arm * (1 - loose), first, loose * (1 - near), other, loose * near); }
+                    var (p, down) = Bag(u, v); var (_, fore) = Axis(v); float k = Math.Clamp(down / B.SleevePiece - .5f, 0, 2); int piece = Math.Min(1, (int)k); float g = k - piece, loose = Smooth(.010f, .060f, down) * Smooth(e - .05f, e + .03f, v), near = Smooth(B.ByElbow, B.ByCuff, fore); int first = B.Sleeve + side * 2 * B.Pieces, other = first + B.Pieces;
+                    if (loose < .5f) { float arm = Smooth(e - .09f, e + .09f, v); return new(S.Arm + side, (1 - arm) * (1 - loose), S.Fore + side, arm * (1 - loose), first, loose * (1 - near), other, loose * near); }
                     return new(first + piece, (1 - near) * (1 - g), first + piece + 1, (1 - near) * g, other + piece, near * (1 - g), other + piece + 1, near * g);
-                }, (u, v) => new(tone, .40f + .60f * Smooth(1, .96f, v), Max(Smooth(.955f, 1, v), 0), 1), new(.62f, whole), side == 1); Flatten(flesh, bagged, Few(56), Few(48), l);
+                }, (u, v) => new(tone, (.40f + .60f * Smooth(1, .96f, v)) * (.66f + .34f * Smooth(-.55f, .45f, Rib(Max(0, Cos(u * Tau)), Bag(u, v).Down, v) * (Sin(u * Tau) >= 0 ? 1 : -1))), Max(Smooth(.955f, 1, v), 0), 1), new(.62f, whole), side == 1); Flatten(flesh, bagged, Few(56), Few(48), l);
             }
         }
         // ---- A red cord twice round the belly, and its two ends in front.

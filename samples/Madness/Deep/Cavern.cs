@@ -94,14 +94,16 @@ internal sealed class Cavern : Place
 
     private void Line()
     {
-        var mason = new Mason(4012); float round = Half * 2 + MathF.PI * Half; const float Deep = 1.12f; int rings = (int)((M.Z - Lined) / Deep) + 6;
+        var mason = new Mason(4012); float round = Half * 2 + MathF.PI * Half; const float Deep = 1.12f; int rings = (int)((M.Z - Lined) / Deep) + 6; var held = new bool[9]; Array.Fill(held, true);
         for (int i = 0; i < rings; i++)
         {
             float z = M.Z - i * Deep; var (from, to) = (Way(z), Way(z - Deep)); var ahead = to - from; float gone = Math.Clamp((i - rings + 9) / 8f, 0, .95f); int stones = 9;
             // Seen from inside: the left hand of somebody who looks at the wall is where the tunnel comes from on one side only, so all rows run round the arch.
             float at = 0; for (int k = 0; k < stones; k++)
             {
-                float share = k is 0 or 8 ? (i % 2 == 0 ? 1.15f : 1.55f) : (round - (i % 2 == 0 ? 2.3f : 3.1f)) / 7, next = k == stones - 1 ? round : at + share; var (a, b) = (Rim(at), Rim(next)); at = next; float chance = mason.Next(), sunk = mason.Next(); if (z < HallAt + 6.2f && z > HallAt - 5.0f || chance < gone * (k is 0 or 8 ? .45f : 1)) continue;
+                float share = k is 0 or 8 ? (i % 2 == 0 ? 1.15f : 1.55f) : (round - (i % 2 == 0 ? 2.3f : 3.1f)) / 7, next = k == stones - 1 ? round : at + share; var (a, b) = (Rim(at), Rim(next)); at = next; float chance = mason.Next(), sunk = mason.Next(); if (z < HallAt + 6.2f && z > HallAt - 5.0f) continue;
+                // Where one has fallen, those behind it have nothing left to lean on. A single one on the bare rock would look like a sheet of paper.
+                if (!(held[k] &= chance >= gone * (k is 0 or 8 ? .45f : 1))) continue;
                 var right = new Vector3(b.X - a.X, b.Y - a.Y, 0); float wide = Exact.Length(right); _lining.Add(new(from + new Vector3(a.X, a.Y, 0), Exact.Scale(right, 1 / wide), ahead, wide, 1, (sunk - .5f) * .03f, false));
             }
             float cut = mason.Next(1.5f, 3.1f); if (i < rings - 3) foreach (var (low, high) in (ReadOnlySpan<(float, float)>)[(0, cut), (cut, Half * 2)]) _lining.Add(new(from + new Vector3(low - Half, 0, 0), Vector3.UnitX, ahead, high - low, 1, 0, true));
