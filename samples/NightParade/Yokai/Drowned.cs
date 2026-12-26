@@ -57,6 +57,7 @@ internal sealed class Drowned
     public void Draw(Canvas canvas, Knocks n, in Matrix4x4 boat, float sea_)
     {
         if (Vector3.Distance(canvas.Eye, boat.Translation) > 60) return; float time = canvas.Time, since = n.Since + canvas.Blend - 1, dares = float.Lerp(_dared, _dares, canvas.Blend);
+        Below(canvas, boat, sea_, time);
         for (int i = 0; i < Count; i++)
         {
             var d = Does.Between(_before[i], _now[i], canvas.Blend); if (d.Up <= 0) continue; var mine = n.On(i, canvas) * boat; var (side, z, _) = n.Seat(i); float size = .95f + .035f * (i * 2 % 5), own = i * 2.4f;
@@ -91,6 +92,26 @@ internal sealed class Drowned
             Bend(_bones[i] ??= [.. Arm.Bones], wrist, pose.Turn, new(edge.X + float.Lerp(.85f, .50f, near), sea - .95f + .50f * near + .25f * Easing.Smooth(d.Raps) - .3f * sinks, z - .10f), pose.Curl, size, 1.6f * d.Raps); var skin = _poses[i] ??= Arm.CreatePose(SkinningMode.Gpu); skin.SetLocal(_bones[i]!);
             skin.AddTo(canvas.Scene, Matrix4x4.CreateScale(side, 1, 1) * mine, new(i, Math.Clamp((wrist.Y - sea) / .25f, 0, 1), 0, 0));
         }
+    }
+
+    // There are more than those that have come to the rail. They stand around the boat with their palms up, an arm's length under the water, and the light of the lantern just reaches them.
+    private const int Others = 14, Shapes = 4; private readonly Bone[]?[] _others = new Bone[]?[Shapes]; private readonly SkinPose?[] _stand = new SkinPose?[Shapes];
+    private void Below(Canvas canvas, in Matrix4x4 boat, float sea, float time)
+    {
+        float up = 0; for (int i = 0; i < Count; i++) up += Does.Between(_before[i], _now[i], canvas.Blend).Up; up = Easing.Smooth((up - 1.5f) / 2.5f); if (up <= 0) return; var at = new Vector3(boat.Translation.X, sea, boat.Translation.Z);
+        for (int k = 0; k < Shapes; k++)
+        {
+            float own = k * 1.9f + 6, sways = MathF.Sin(time * .7f + own), lifts = MathF.Sin(time * .5f + own * 1.7f); var bones = _others[k] ??= [.. Arm.Bones];
+            Bend(bones, new(.05f * sways, .03f * lifts, .04f * MathF.Sin(time * .43f + own)), Limbs.Facing(new(-.45f + .12f * sways, 1, .30f * MathF.Sin(own)), new(1, .4f, .5f * MathF.Cos(own * 2))), new(.28f, -.78f, -.05f), Asks, 1); (_stand[k] ??= Arm.CreatePose(SkinningMode.Gpu)).SetLocal(bones);
+        }
+        for (int i = 0; i < Others; i++)
+        {
+            // Half of them on each side, in two loose rows.
+            int side = i % 2 * 2 - 1; float own = i * 2.399f, row = i / 2 % 2, along = -2.3f + 4.6f * ((i / 2 + .5f + .5f * MathF.Sin(own * 3)) / (Others / 2)), out_ = 1.25f + .75f * row + .22f * MathF.Sin(own), deep = .10f + .16f * row + .10f * (.5f + .5f * MathF.Sin(own * 1.7f)) + 1.5f * (1 - up);
+            var foot = Vector3.Transform(new Vector3(side * out_, 0, along), boat) with { Y = sea - deep }; var to = at - foot; float turn = MathF.Atan2(to.Z, -to.X) + .7f * MathF.Sin(own * 2.3f);
+            _stand[i % Shapes]!.AddTo(canvas.Scene, Matrix4x4.CreateScale(1.05f, 1.05f, side * 1.05f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(foot), new(i + 20, 0, 0, 0));
+        }
+        foreach (int side in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Vector3.Transform(new Vector3(side * 1.7f, 0, .2f), boat) with { Y = sea + .55f }, new Vector3(.62f, .80f, .55f) * .085f * up, 4.2f, false) with { Falloff = 1.2f, Specular = 0 });
     }
 
     private readonly Bone[]?[] _bones = new Bone[]?[Count]; private readonly SkinPose?[] _poses = new SkinPose?[Count];

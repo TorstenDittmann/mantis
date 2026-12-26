@@ -36,7 +36,7 @@ internal sealed class Mine
     private void Launch(ProjectGame w)
     {
         var (at, heads) = Lies(w); var hull = Skiff.Space(0, 0, .70f); var world = new RigidWorld { AngularDamping = .5f, LinearDamping = .04f }; _body = world.Add(RigidMotion.Dynamic, [RigidShape.Convex(hull, density: Weighs / hull.Volume)], at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, heads), .2f);
-        _float = new(world, _sea = new Water(Tides.Level(w), new WaterWaves(new(.5f, 1), 9, .035f))); _hull = _float.AddHull(_body, [Skiff.Space(.035f, .05f, .62f)], []); _hull.Pour(0, .02f); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
+        _float = new(world, _sea = new Water(Isle.Sea, new WaterWaves(new(.5f, 1), 9, .035f))); _hull = _float.AddHull(_body, [Skiff.Space(.035f, .05f, .62f)], []); _hull.Pour(0, .02f); _world = world; (_was, _turned) = (world[_body].Position, world[_body].Orientation);
     }
     private static (Vector3 At, float Heads) Lies(ProjectGame w)
     {

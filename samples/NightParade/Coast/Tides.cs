@@ -16,7 +16,7 @@ internal static class Tides
     public static float Level(float hour) => Island.Isle.Sea - Most * Ebb(hour);
     public static float Level(ProjectGame w) => Level(w.Hour);
     /// <summary>The water under a boat falls and rises. When hours have gone by at once, the boat goes with it at once.</summary>
-    internal static void Lift(Water sea, RigidWorld world, int body, ProjectGame w, bool waves = true) { float to = Level(w), by = to - sea.Level; sea.Level = to; if (waves || by != 0) sea.Step(); if (MathF.Abs(by) > .03f) { var b = world[body]; world.SetPose(body, b.Position + new System.Numerics.Vector3(0, by, 0), b.Orientation); } }
+    internal static void Lift(Water sea, RigidWorld world, int body, ProjectGame w, bool waves = true) { float to = Level(w), by = to - sea.Level; sea.Level = to; if (waves || by != 0) sea.Step(); if (MathF.Abs(by) > .03f) { /* Once more, or the water would pull with the speed of the jump. */ sea.Step(); var b = world[body]; world.SetPose(body, b.Position + new System.Numerics.Vector3(0, by, 0), b.Orientation); } }
     /// <summary>Whether it goes out, less than zero, or comes in, from -1 to 1.</summary>
     public static float Flow(float hour) => Math.Clamp((Ebb(hour - .1f) - Ebb(hour + .1f)) * 8, -1, 1);
 }
