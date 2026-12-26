@@ -24,6 +24,7 @@ internal static class YardLamps
         foreach (float y in (float[])[.16f, .55f]) foreach (int s in (int[])[-1, 1]) { m.Timber(Looks.Ebony, new(-.10f, y, s * .098f), new(.10f, y, s * .098f), .013f, .013f, Vector3.UnitY, null, .001f); m.Timber(Looks.Ebony, new(s * .098f, y, -.10f), new(s * .098f, y, .10f), .013f, .013f, Vector3.UnitY, null, .001f); }
     }, .5f), Paper = new("yard-paper", (m, _, _) => { for (int k = 0; k < 4; k++) { var (s, c) = SinCos(k * PI / 2); var out_ = new Vector3(s, 0, c); var side = new Vector3(c, 0, -s); m.Sheet(Looks.LampPaper, (u, v) => out_ * .094f + side * ((u - .5f) * .186f) + new Vector3(0, .165f + .38f * v, 0), 6, 10, out_, (u, v) => new(u * .3f, v * .5f)); } }, .4f);
 
+    private static readonly (float X, float Y, float Z, float R)[] Moons = [(-15, 4.4f, 24, 8), (-6, 4.4f, 24, 8), (6, 4.4f, 24, 8), (15, 4.4f, 24, 8), (-22, 4.4f, 17, 8), (-22, 4.4f, 7, 8), (-22, 4.4f, -3, 8), (22, 4.4f, 17, 8), (22, 4.4f, 7, 8), (22, 4.4f, -3, 8), (-15.2f, 8.5f, 7.5f, 9), (-5.5f, LongHall.Ridge + 3, LongHall.M + 1, 9), (5.5f, LongHall.Ridge + 3, LongHall.M + 1, 9)];
     private static readonly Vector3 Beside = new(-.92f, 0, .75f);
     public static bool Lit(float hour) => hour is > 17.8f and < 23.9f;
     public static Vector3 Hangs(int i) { var p = LongYard.Tall[i]; return LongWind.Home.On(p.X + (i == 1 ? -.33f : .33f), 2.02f, p.Z); }
@@ -39,6 +40,8 @@ internal static class YardLamps
         }
         // When somebody fights on the roof, one after another puts a light beside himself. From up there it is a row of nine.
         bool ridge = w.Fact("wind.fight") == "ridge"; float since = int.TryParse(w.Fact("wind.lights"), out int lit) ? (w.Tick - lit + canvas.Blend) / 60 : 99;
+        // A little moon on the tops of the walls and on the ridges, so that one sees the way round.
+        if (ridge) foreach (var (x, y, z, r) in Moons) canvas.Lights.Add(LocalLight.Point(LongWind.Home.On(x, y, z), new Vector3(.46f, .64f, .95f) * (y > 5 ? 2.2f : 3.4f), r, false) with { Scatter = 0, Falloff = 1 });
         if (ridge) for (int k = 0; k < 9; k++)
         {
             float burns = Mantis.Core.Easing.Smooth((since - .5f - .42f * k) / .5f); int fan = LongWind.Turns(k); var by = (fan < 0 ? LongYard.Mats[k] + new Vector3(.56f, 0, .10f) : LongWind.Stands(k) + new Vector3(fan == 1 ? .05f : -.05f, 0, .62f)) with { Y = 0 };
