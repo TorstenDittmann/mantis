@@ -101,6 +101,8 @@ internal sealed partial class GameProject
                     if (packs) ReadAssets(assets => AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)), token);
                     if (files) ReadAssets(assets => Link(Path.Combine(directory, "index.html"),
                         AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder))), token);
+                    // `mantis live` moves the runtime to another folder and serves it from this computer.
+                    if (options.Platform == "web" && !properties.Contains("-p:MantisLive=true")) Preload(directory);
                 },
                 kind, Executable);
         }
@@ -201,12 +203,29 @@ internal sealed partial class GameProject
         Mark(page, "mantis-assets", $"{AssetPacks.Folder}/{index}");
     }
 
-    private static void Mark(string page, string name, string content)
+    /// <summary>
+    /// Name in the page what it needs first. Otherwise a browser learns of the runtime, by far the largest file, only
+    /// after three scripts that name each other have arrived, one round trip after the other.
+    /// </summary>
+    internal static void Preload(string site)
+    {
+        string page = Path.Combine(site, "index.html"), framework = Path.Combine(site, "_framework");
+        string? Runtime(string pattern) => Directory.GetFiles(framework, pattern) is [var file] ? Path.GetFileName(file) : null;
+        if (Runtime("dotnet.native*.wasm") is { } native) Mark(page, "mantis-runtime", native);
+        string?[] scripts = ["page.js", "webgpu.js", "gpu.js", "layout.js", "assets.js", "commands.js", .. new[] { "dotnet.js", Runtime("dotnet.runtime*.js"), Runtime("dotnet.native*.js") }
+            .Select(name => "_framework/" + name)];
+        Insert(page, string.Concat(scripts.Where(script => File.Exists(Path.Combine(site, script!)))
+            .Select(script => $"  <link rel=\"modulepreload\" href=\"./{script}\">\n")));
+    }
+
+    private static void Mark(string page, string name, string content) => Insert(page, $"  <meta name=\"{name}\" content=\"{content}\">\n");
+
+    private static void Insert(string page, string head)
     {
         string html = File.ReadAllText(page);
         int at = html.IndexOf("</head>", StringComparison.Ordinal);
         if (at < 0) throw new IOException("The web export has no page to extend.");
-        File.WriteAllText(page, html.Insert(at, $"  <meta name=\"{name}\" content=\"{content}\">\n"));
+        File.WriteAllText(page, html.Insert(at, head));
     }
 
     /// <summary>
