@@ -51,15 +51,17 @@ internal static class OwnRoof
         for (int f = 0; f < 7; f++) { float a = f * .95f + i; var root = On(i, .06f, a, -.12f); var way = Vector3.Normalize(new Vector3(Cos(a), 0, 0) + down * (.5f * Sin(a)) + up * 1.1f); float l = .20f + .10f * Dice(f + i * 9 + 27000); for (int k = 0; k < 14; k++) { float t = k / 14f; var p = root + way * (l * t) - up * (l * .55f * t * t); var side = Vector3.Normalize(Vector3.Cross(way, up)); foreach (int s in (int[])[-1, 1]) fine.Stalk(Looks.Green, p, p + (side * s + way * .5f) * (.055f * (1 - t) + .008f), .0065f * (1.1f - t), new(.9f, 1.15f, .6f), -up * .012f); } }
     }
     /// <summary>New straw. First as it was pushed in, then beaten even, then tied down.</summary>
-    private static void Patch(Maker m, Maker fine, int i, bool even, bool tied)
+    private static void Patch(Maker m, Maker fine, int i, bool even, bool tied, float grey = 0)
     {
+        // Sun and rain take the yellow out of it within days.
+        var sheet = Vector3.Lerp(Vector3.One, new(.50f, .56f, .74f), grey); var stalks = Vector3.Lerp(new(2.0f, 1.55f, .82f), new(.98f, .90f, .74f), grey);
         var up = Reed.Up_(1); var down = Vector3.Normalize(On(i, .5f, -PI / 2) - On(i, 0, 0)); float Reaches(float a) => Rim(i, a) + (even ? .17f : .10f) + .05f * Maker.Wave(Cos(a) * 4, Sin(a) * 4 + i, 2517) + (Sin(a) < 0 ? .10f * -Sin(a) : 0);
         float Over(float a, float v) => even ? .058f * Pow(1 - v * v, .5f) + .030f * Smooth(1, .93f, v) - .010f : .13f * (1 - v * v) + .055f * Maker.Wave(Cos(a) * v * 6, Sin(a) * v * 2.4f + i, 2518) * (1 - v * .6f) + .01f;
-        m.Sheet(New, (u, v) => { float a = u * Tau; return On(i, v * Reaches(a), a, Over(a, v) - (v > .99f ? .05f : 0) + (tied ? -.022f * Tied(Sin(a) * v * Reaches(a)) : 0)); }, 64, 22, up, (u, v) => { float a = u * Tau, r = v * Reaches(a); return new(Holes[i].X + Cos(a) * r, -Sin(a) * r); }, (u, v) => new(Vector3.One * (.80f + .24f * Maker.Wave(Cos(u * Tau) * v * 9, Sin(u * Tau) * v * 2, 2519)), 0), (u, v, n) => Vector3.Dot(n, up) < 0 ? -n : n);
+        m.Sheet(New, (u, v) => { float a = u * Tau; return On(i, v * Reaches(a), a, Over(a, v) - (v > .99f ? .05f : 0) + (tied ? -.022f * Tied(Sin(a) * v * Reaches(a)) : 0)); }, 64, 22, up, (u, v) => { float a = u * Tau, r = v * Reaches(a); return new(Holes[i].X + Cos(a) * r, -Sin(a) * r); }, (u, v) => new(sheet * (.80f + .24f * Maker.Wave(Cos(u * Tau) * v * 9, Sin(u * Tau) * v * 2, 2519)), 0), (u, v, n) => Vector3.Dot(n, up) < 0 ? -n : n);
         for (int k = 0; k < (even ? 900 : 1300); k++)
         {
             float a = Dice(k + i * 900 + 30000) * Tau, v = Sqrt(Dice(k + i * 900 + 32000)), r = v * Reaches(a); bool edge = k % 3 == 0; if (edge) { v = .97f; r = Reaches(a) * v; } var p = On(i, r, a, Over(a, v)); float wild = even ? .16f : .75f; var way = Vector3.Normalize(down + new Vector3((Dice(k + 34000) - .5f) * wild * 2, 0, 0) + up * (wild * (.75f * Dice(k + 36000) - .12f)));
-            fine.Stalk(Looks.Straw, p - way * .04f, p + way * ((even ? .07f : .12f) + (even ? .07f : .20f) * Dice(k + 38000)), .0034f, new Vector3(2.0f, 1.55f, .82f) * (.55f + .55f * Dice(k + 40000)), -up * (even ? .008f : .03f));
+            fine.Stalk(Looks.Straw, p - way * .04f, p + way * ((even ? .07f : .12f) + (even ? .07f : .20f) * Dice(k + 38000)), .0034f, stalks * (.55f + .55f * Dice(k + 40000)), -up * (even ? .008f : .03f));
         }
         if (!tied) return;
         foreach (float y in Rows) { var a = On(i, y, PI / 2, .075f) - Vector3.UnitX * (Holes[i].R + .30f); var b = On(i, y, PI / 2, .075f) + Vector3.UnitX * (Holes[i].R + .30f); m.Bamboo(Looks.Bamboo, a, b, .0135f, new(1.25f, 1.15f, .85f), 9); for (int k = 0; k < 3; k++) { var p = Vector3.Lerp(a, b, .2f + .3f * k); m.Lash(Looks.Rope, p, Vector3.UnitX, .019f, .0048f, 3); foreach (int s in (int[])[-1, 1]) fine.Tube(Looks.Rope, [p + up * .02f, p + up * .035f + down * (.03f * s) + new Vector3(.02f * s, 0, 0), p + up * .008f + down * (.06f + .02f * s) + new Vector3(.05f * s, 0, 0)], _ => .0035f, null, 6); } }
@@ -70,7 +72,8 @@ internal static class OwnRoof
         Rots = [.. Enumerable.Range(0, 3).Select(i => new House("own-rot-" + i, (m, fine, _) => Moved(m, fine, i, () => Rot(m, fine, i)), 1.2f) { Throws = false })],
         Stuffed = [.. Enumerable.Range(0, 3).Select(i => new House("own-straw-" + i, (m, fine, _) => Moved(m, fine, i, () => Patch(m, fine, i, false, false)), 1.2f) { Throws = false })],
         Beaten = [.. Enumerable.Range(0, 3).Select(i => new House("own-beaten-" + i, (m, fine, _) => Moved(m, fine, i, () => Patch(m, fine, i, true, false)), 1.2f) { Throws = false })],
-        Held = [.. Enumerable.Range(0, 3).Select(i => new House("own-tied-" + i, (m, fine, _) => Moved(m, fine, i, () => Patch(m, fine, i, true, true)), 1.2f) { Throws = false })];
+        // Three holes when they are new, then the same after a day, and after three.
+        Held = [.. Enumerable.Range(0, 9).Select(k => new House("own-tied-" + k, (m, fine, _) => Moved(m, fine, k % 3, () => Patch(m, fine, k % 3, true, true, k / 3 * .5f)), 1.2f) { Throws = false })];
     // Each is made round its own middle, so that it is left out when one does not see it.
     private static void Moved(Maker m, Maker fine, int i, Action make) { var by = Matrix4x4.CreateTranslation(-Middle(i)); (m.At, fine.At) = (by, by); make(); (m.At, fine.At) = (Matrix4x4.Identity, Matrix4x4.Identity); }
 

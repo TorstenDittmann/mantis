@@ -130,18 +130,19 @@ internal static class Hermit
         // Before: loam with the swords of wood on it, the open door, and two leaves of paper.
         Clay(m, inside, Farmhouse.Front(-X, Z), F - .02f, Plate - .08f, true);
         for (int i = 1; i < 3; i++) { var b = Farmhouse.Front(-X + i * Ken, Z); m.Timber(Post, b.On(0, Lintel + .03f, 0), b.On(Ken, Lintel + .03f, 0), .15f, .11f, Vector3.UnitY, null, .004f); m.Flat(Looks.Clay, b.On(.05f, Lintel + .08f, .02f), b.Along * (Ken - .1f), new(0, Plate - Lintel - .15f, 0), b.Out, new(.55f, .53f, .50f), 4, 2, .006f); inside.Flat(Soot, b.On(.05f, Lintel + .08f, -.02f), b.Along * (Ken - .1f), new(0, Plate - Lintel - .15f, 0), -b.Out, new(.30f), 4, 2, .006f); m.Timber(Looks.Floor, b.On(.02f, F + .010f, 0), b.On(Ken - .02f, F + .010f, 0), .15f, .028f, b.Out, new(1.05f, 1, .95f), .001f); }
-        Doors((x, z, k) => Farmhouse.Paper(m, Farmhouse.Front(.5f * Ken, Z), x, F + .028f, .885f, Lintel - F - .07f, z, 3, 6, .34f, 1820 + k)); Farmhouse.Paper(m, Farmhouse.Front(-X, Z), .86f, F + .028f, .885f, Lintel - F - .07f, -.075f, 3, 6, .34f, 1829);
+        // The two leaves of paper are drawn by OwnDoor, since one can paper them anew.
+        Farmhouse.Paper(m, Farmhouse.Front(-X, Z), .86f, F + .028f, .885f, Lintel - F - .07f, -.075f, 3, 6, .34f, 1829);
         // Where it was shut in, it wanted out: marks of claws on the lowest board, inside. The paper above them is new, and closed with a blossom.
         var paper = Farmhouse.Front(.5f * Ken, Z); for (int i = 0; i < 26; i++) { float x = .16f + .52f * Dice(i + 500), y = F + .09f + .16f * Dice(i + 530), l = .07f + .13f * Dice(i + 560), lean = .05f * (Dice(i + 590) - .5f); for (int k = 0; k < 3; k++) { var a = paper.On(x + k * .013f, y + l, .0135f - .021f); fine.Quad(Fresh, a, a + paper.Along * .0035f, a + paper.Along * (.0025f + lean) - new Vector3(0, l, 0), a + paper.Along * lean - new Vector3(0, l, 0), -paper.Out, new(.75f, .72f, .66f, 1), default, new(.01f, 0), new(.01f, .1f), new(0, .1f)); } }
-        fine.Sheet(Looks.Sheet, (u, v) => paper.On(.045f + u * .79f, F + .39f + v * .17f, .010f - .012f), 8, 3, -paper.Out, (u, v) => new(u * .8f, v * .2f), (_, _) => new(1.35f, 1.33f, 1.26f, 1)); fine.Sheet(Looks.Sheet, (u, v) => { float a = u * Tau, r = v * .046f * (1 + .30f * Cos(a * 5)); return paper.On(.40f + r * Cos(a), F + .485f + r * Sin(a), -.0045f); }, 40, 2, -paper.Out, (u, v) => new(u * .1f, v * .1f), (_, _) => new(1.7f, 1.62f, 1.5f, 1));
         Leashed(inside);
     }
     private static void Doors(Action<float, float, int> each) { each(.03f, .03f, 0); each(.885f, -.015f, 1); }
     /// <summary>The same paper with a lamp behind it.</summary>
-    private static readonly House Panes = new("hermit-panes", (m, _, _) => Doors((x, z, k) =>
+    private static readonly House[] Panes = [.. Enumerable.Range(0, 2).Select(one => new House("hermit-panes-" + one, (m, _, _) => Doors((x, z, k) =>
     {
+        if (k != one) return;
         var b = Farmhouse.Front(.5f * Ken, Z); float low = F + .37f, high = Lintel - F - .46f; m.Sheet(Looks.Lit, (u, v) => b.On(x + .032f + u * .82f, low + v * high, z - .0045f), 6, 8, b.Out, (u, v) => new(u * .82f, v * high), (u, v) => { float dx = x + u * .82f - .75f, dy = v * high - .10f; return new(new Vector3(1, .84f, .66f) * (.10f + .95f * Exp(-(dx * dx + dy * dy) * 2.4f)), 1); });
-    }), 4) { Layers = 1 << 5 };
+    }), 4) { Layers = 1 << 5 })];
 
     // ---------------------------------------------------------------- the four pegs
 
@@ -317,7 +318,7 @@ internal static class Hermit
         var (a, b) = what switch { "door" => (new Vector2(.5f, 8.5f), new Vector2(.2f, 0)), "pegs" => (new(.1f, .75f), new(1.1f, -Z)), "rope" => (new(.1f, .4f), new(Leash.X, Leash.Z)), "fire" => (new(-.1f, 1.2f), new(Fire.X, Fire.Z)), "tidy" => (new(.3f, 1.0f), new(Second.X + .15f, Second.Z)), "years" => (new(Pole.X + .15f, 1.05f), new(Pole.X, Pole.Z)), _ => (new Vector2(Pole.X + .1f, .75f), new Vector2(Pole.X, Pole.Z)) }; return (Home.On(a.X, what == "door" ? 0 : F + 1.1f, a.Y), Home.On(b.X, 0, b.Y));
     }
 
-    private static readonly House[] Parts = [Home.House, Panes, New, Half, Sixtieth, Begun, Curls, Combed, Touched, Full, Empty, Yours, YoursDrunk, Tips, Falls]; private static Task? _coming;
+    private static readonly House[] Parts = [Home.House, .. Panes, New, Half, Sixtieth, Begun, Curls, Combed, Touched, Full, Empty, Yours, YoursDrunk, Tips, Falls]; private static Task? _coming;
     /// <summary>Whether all of it is made. It is made beside the game while one is still on the road.</summary>
     public static bool Stands(Canvas canvas)
     {
@@ -328,7 +329,7 @@ internal static class Hermit
     public static void Draw(Canvas canvas, ProjectGame w)
     {
         if (!Stands(canvas)) return; var here = Home.Place; float far = Vector3.Distance(canvas.Eye, here.Translation);
-        bool night = w.Hour is > 19 or < 4.6f; float lit = night ? w.Fact("hermit.out") == "" ? 1 : Math.Clamp(1 - (w.Tick - 1 + canvas.Turns - _out) / 26, 0, 1) : 0; if (Own.Burns(w)) lit = night || w.Hour is > 17.2f or < 6.2f ? 1 : 0; if (lit > 0) Panes.Draw(canvas, here, RenderPass.Color, light: Homestead.Glow(canvas) * 1.25f * lit * (1 + .05f * Sin(canvas.Time * 7.1f) * Sin(canvas.Time * 2.3f)));
+        bool night = w.Hour is > 19 or < 4.6f; float lit = night ? w.Fact("hermit.out") == "" ? 1 : Math.Clamp(1 - (w.Tick - 1 + canvas.Turns - _out) / 26, 0, 1) : 0; if (Own.Burns(w)) lit = night || w.Hour is > 17.2f or < 6.2f ? 1 : 0; for (int k = 0; k < 2; k++) if (lit > 0 && Own.Papered(w, k)) Panes[k].Draw(canvas, here, RenderPass.Color, light: Homestead.Glow(canvas) * 1.25f * lit * (1 + .05f * Sin(canvas.Time * 7.1f) * Sin(canvas.Time * 2.3f)));
         // The lamp stands by the hearth, and its light falls out through the door as far as the first stones.
         if (lit > 0 && far < 110 && !Own.Burns(w)) canvas.Lights.Add(LocalLight.Point(Home.On(1.3f, F + .75f, .7f), new Vector3(1, .58f, .26f) * (.55f * lit), 9));
         if (far > 45) return; float t = w.Tick - 1 + canvas.Turns; Falls.Draw(canvas, here, RenderPass.Color); Tips.Draw(canvas, Matrix4x4.CreateRotationZ(-Leans(t)) * Matrix4x4.CreateTranslation(Hinge) * here, moves: true);
