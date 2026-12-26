@@ -36,8 +36,8 @@ internal static class Astray
         public float Length => Way.Length - 1;
     }
 
-    public static readonly Lead Snare = new("snare", Moods.Sad, Roadside.Coast, 310, new(-283, 0, -1), 5, 3.5f, 3.2f), Child = new("child", Moods.Sad, Roadside.Coast, 805, new(-120, 0, 510), 3.5f, -4, 4.5f), Paper = new("paper", Moods.Danger, Roadside.Pass, 895, new(-1128, 0, -268), 6, 5, 4), Grave = new("grave", Moods.Sad, 0, 130, new(-108, 0, -202), 1.9f, 4, 3.6f, true), Monkeys = new("monkeys", Moods.Funny, 8, 740, new(-1624, 0, -145), 3.6f, 3, 4.6f), Sled = new("sled", Moods.Funny, Roadside.Pass, 660, new(-940.56f, 0, -550.13f), 1.4f, 3, 3.4f), Loot = new("loot", Moods.Funny, 10, 300, new(-911, 0, 412), 5.5f, 4, 4.6f), Forgot = new("forgot", Moods.Funny, 3, 580, new(-261, 0, 237), 3.4f, 4, 5);
-    public static readonly Lead[] All = [Snare, Child, Paper, Grave, Monkeys, Sled, Loot, Forgot];
+    public static readonly Lead Snare = new("snare", Moods.Sad, Roadside.Coast, 310, new(-283, 0, -1), 5, 3.5f, 3.2f), Child = new("child", Moods.Sad, Roadside.Coast, 805, new(-120, 0, 510), 3.5f, -4, 4.5f), Paper = new("paper", Moods.Danger, Roadside.Pass, 895, new(-1128, 0, -268), 6, 5, 4), Grave = new("grave", Moods.Sad, 0, 130, new(-108, 0, -202), 1.9f, 4, 3.6f, true), Monkeys = new("monkeys", Moods.Funny, 8, 740, new(-1624, 0, -145), 3.6f, 3, 4.6f), Sled = new("sled", Moods.Funny, Roadside.Pass, 660, new(-940.56f, 0, -550.13f), 1.4f, 3, 3.4f), Loot = new("loot", Moods.Funny, 10, 300, new(-911, 0, 412), 5.5f, 4, 4.6f), Forgot = new("forgot", Moods.Funny, 3, 580, new(-261, 0, 237), 3.4f, 4, 5), Fort = new("fort", Moods.Funny, 2, 175, new(-319, 0, -459), 6.2f, 4, 6.4f);
+    public static readonly Lead[] All = [Snare, Child, Paper, Grave, Monkeys, Sled, Loot, Forgot, Fort];
 
     /// <summary>For stages and tests: it does not wait a quarter of an hour.</summary>
     [ThreadStatic] internal static bool Eager;
@@ -47,10 +47,10 @@ internal static class Astray
     /// <summary>What begins here, if it has not ended yet and nobody walked past it today.</summary>
     public static Lead? Near(ProjectGame w, Vector3 feet)
     {
-        bool taken = Hounds.Grave.Taken(w); foreach (var l in All) if (Far(w.Hunter.Feet, l.Way[0]) < 17 && Along(l, feet).S < 14 && (l == Grave ? taken || !Done(w, l.Name) : !taken && !Done(w, l.Name)) && w.Fact("dog.not." + l.Name) != Day(w)) return l; return null;
+        bool taken = Hounds.Grave.Taken(w); foreach (var l in All) if (Far(w.Hunter.Feet, l.Way[0]) < 17 && Along(l, feet).S < 14 && (l == Grave ? taken || !Done(w, l.Name) : !taken && !Done(w, l.Name)) && w.Fact("dog.not." + l.Name) != Day(w) && (l != Fort || Hounds.Fort.Open(w))) return l; return null;
     }
     /// <summary>The one before which one stands already.</summary>
-    public static Lead? Here(ProjectGame w) { foreach (var l in All) if (Far(w.Hunter.Feet, l.To) < l.Room + 8 && (l.Stays ? !Hounds.Grave.Rested(w) : !Done(w, l.Name))) return l; return null; }
+    public static Lead? Here(ProjectGame w) { foreach (var l in All) if (Far(w.Hunter.Feet, l.To) < l.Room + 8 && (l.Stays ? !Hounds.Grave.Rested(w) : !Done(w, l.Name)) && (l != Fort || Hounds.Fort.Open(w))) return l; return null; }
     public static Vector3 Point(Lead l, float s) { var way = l.Way; s = Math.Clamp(s, 0, way.Length - 1.001f); int i = (int)s; return Ground.On(Mix(way[i], way[i + 1], s - i)); }
     public static (float S, float Off) Along(Lead l, Vector3 p) { var way = l.Way; int best = 0; float off = 1e9f; for (int i = 0; i < way.Length; i++) if (Far(way[i], p) is var d && d < off) (best, off) = (i, d); return (best, off); }
     /// <summary>Where feet have gone nothing stands in the way, and around each of the places it is open. Asked while the island is planted, for every tree and bush.</summary>
