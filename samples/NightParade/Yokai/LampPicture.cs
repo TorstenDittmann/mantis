@@ -35,6 +35,8 @@ internal sealed class LampPicture
             var light = LocalLight.Point(flame + Skies.Candle.Lean(time), new Vector3(1, .54f, .2f) * (up ? .15f : lamp.Where == LampAt.Thrown ? 2.4f : .20f) * flicker * now.Flame * (1 - Shy) * (Shades.Indoors ? 1 : 1 - .5f * (canvas.Scene.Weather?.SnowCover ?? 0)), up ? 14 : 12, shadows: true) with { Scatter = lamp.Where == LampAt.Thrown ? .35f : .6f, Falloff = lamp.Where == LampAt.Thrown ? 1.5f : 1.0f, Layers = LocalLight.AllLayers & ~LanternShape.Own & (w.Reading || Words.Scroll.Seen ? ~Limbs.Layer : LocalLight.AllLayers) };
             // Before a white wall one sees every step of a hard shadow. A flame is as wide as a finger, so there it shines from three places.
             if (Broad == 0) canvas.Lights.Add(light); else { var side = Vector3.Cross(ahead, Vector3.UnitY); for (int i = 0; i < 3; i++) { float a = i * Tau / 3 + .3f; canvas.Lights.Add(light with { Intensity = light.Intensity / 3, Position = light.Position + (side * Cos(a) + Vector3.UnitY * Sin(a)) * Broad }); } }
+            // Snow throws the light on, over itself: yellow at the feet, rose some steps away, and then the blue of the night.
+            if (!Shades.Indoors && canvas.Scene.Weather is { SnowCover: > .2f } lies) canvas.Lights.Add(LocalLight.Point(flame + new Vector3(0, 1.9f, 0), new Vector3(.62f, .27f, .46f) * (.26f * lies.SnowCover * now.Flame * (1 - Shy)), 17) with { Scatter = 0, Specular = 0, Layers = light.Layers & ~Limbs.Layer });
         }
         if (lamp.Burns <= 0) return;
         // Oil burns where it broke open.
