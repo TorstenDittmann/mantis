@@ -146,7 +146,15 @@ Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [reside
 - **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `Layers` puts the plants and their shadows on [layers](local-lights.md#choose-what-a-light-reaches), so a live reflection in a room or a lamp can leave them out. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind. A `Shadow` that [sheds its leaves](seasons.md#shadows) needs `ShadowMotion = ShadowVertexMotion.Fixed`.
 - **Reach per layer.** Grass can end long before trees.
 
-Plants share a draw per level with up to 4,096 others of their layer. So a dense meadow takes a draw for every 4,096 plants in reach, however large its tiles are.
+Plants share a draw per level with up to 4,096 others of their layer. So a dense meadow takes a draw for every 4,096 plants in reach, however large its tiles are. `PlantsPerDraw` on the layer changes that number, from 64 to 65,536. A draw keeps its plants in one buffer, and a tile that comes, goes or changes writes the whole buffer again. In a flat meadow of 230,400 plants with two levels, one edit gave:
+
+| `PlantsPerDraw` | Draws | Written again |
+| --- | --- | --- |
+| 4,096 | 116 | 2.3 MB |
+| 16,384 | 30 | 2.6 MB |
+| 65,536 | 8 | 10.4 MB |
+
+Start with 16,384 for dense grass and go higher only where the ground stays as it is and the camera moves slowly. The picture stays the same. `dotnet run tests/foliage-smoke.cs -- --measure` prints these numbers.
 
 Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
 
@@ -213,7 +221,7 @@ To use the plants of a tile on a thread of your own, copy `Terrain.Samples` and 
 
 The first two rows give identical pixels, as do the last two. The last two switch levels at once, because the CPU does not blend them. Blending doubles the GPU lists, as in the second row. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
 
-Plants of a layer share a draw for each level and mesh, up to 4,096 of them, wherever they stand. Sparse layers such as flowers and weeds therefore cost one draw per level and mesh. In a test with four such layers around 62 m and trees up to 190 m, 66,113 plants took 39 batches. Shadows stay in groups of neighboring tiles, so that a far tile does not make the sun's nearest map draw again.
+Plants of a layer share a draw for each level and mesh, up to `PlantsPerDraw` of them, wherever they stand. Sparse layers such as flowers and weeds therefore cost one draw per level and mesh. In a test with four such layers around 62 m and trees up to 190 m, 66,113 plants took 39 batches. Shadows stay in groups of neighboring tiles, so that a far tile does not make the sun's nearest map draw again.
 
 ## Walk and climb
 
