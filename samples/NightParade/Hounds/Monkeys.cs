@@ -239,8 +239,9 @@ internal sealed class Monkeys
     private static readonly Look Gravel = new("fieldstone", new Wear(.3f, .3f, .1f, .8f) { Tint = new(.34f, .32f, .30f, 1) }, .45f, true), Indigo = new("lacquer", default) { Plain = new(new(.030f, .040f, .085f, 1), 0, .9f) }, Red = new("lacquer", default) { Plain = new(new(.52f, .050f, .035f, 1), 0, .75f) };
     private static readonly House Set_ = new("monkey-pool", (m, fine, _) =>
     {
+        Few.Steps(m);
         // The warmth keeps a ring of wet gravel free of snow, wider to the side where the water runs off.
-        m.Sheet(Gravel, (u, v) => { float a = u * MathF.Tau; var q = Rim(a, Mix(-.25f, .62f + .30f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 71) + .12f * Maker.Wave(MathF.Cos(a) * 7, MathF.Sin(a) * 7, 72), v)); return new(q.X, High(q.X, q.Y) + .035f + .02f * Maker.Wave(q.X * 4, q.Y * 4, 73) - .06f * v * v, q.Y); }, 90, 8, Vector3.UnitY, (u, v) => { var q = Rim(u * MathF.Tau, v); return q; }, null, (_, _, n) => Snow.Aside(n));
+        m.Sheet(Gravel, (u, v) => { float a = u * MathF.Tau; var q = Rim(a, Mix(-.25f, .62f + .30f * Maker.Wave(MathF.Cos(a) * 2, MathF.Sin(a) * 2, 71) + .12f * Maker.Wave(MathF.Cos(a) * 7, MathF.Sin(a) * 7, 72), v)); return new(q.X, High(q.X, q.Y) + .035f + .02f * Maker.Wave(q.X * 4, q.Y * 4, 73) - .06f * v * v, q.Y); }, 60, 6, Vector3.UnitY, (u, v) => { var q = Rim(u * MathF.Tau, v); return q; }, null, (_, _, n) => Snow.Aside(n));
         const int many = 21; for (int i = 0; i < many; i++)
         {
             float a = (i + .5f * (Dice(i, 1) - .5f)) * MathF.Tau / many, back = -MathF.Sin(a), big = .40f + .34f * Dice(i, 2), tall = .26f + .22f * MathF.Pow(Dice(i, 3), 2) + .16f * MathF.Max(0, back); if (MathF.Abs(a - MathF.PI / 2) < .28f) continue; var at = Rim(a, .16f + .08f * Dice(i, 4));
@@ -248,7 +249,7 @@ internal sealed class Monkeys
         }
         // Three that are large enough to sit on, and one flat one at the side from which one comes.
         m.Stone(Looks.Field, new(Rock.X, .04f, Rock.Z), new(.92f, .60f, .80f), .4f, .55f, new(.72f, .70f, .68f), 40); m.Stone(Looks.Field, new(Throne.X, .14f, Throne.Z), new(1.15f, 1.0f, .95f), -.3f, .6f, new(.70f, .69f, .68f), 44); m.Slab(Looks.Field, new(Slab.X, .10f, Slab.Z), new(1.25f, .22f, .85f), 1.35f, new(.74f, .73f, .71f), 9); m.Slab(BathYard.Grey, new(.05f, .02f, 1.98f), new(1.05f, .16f, .52f), .06f, null, 5);
-    }, 4.2f) { Casts = 0b0011, Joined = 60 };
+    }, 4.2f) { Casts = 0b0011, Plain = 16 };
     private static readonly Lazy<(Mesh Water, Mesh Snow)> Made = new(() =>
     {
         var v = new List<Vertex>(); var ix = new List<uint>(); var aside = new Vector3(.96f, .28f, 0); const int round = 60, rings = 8;

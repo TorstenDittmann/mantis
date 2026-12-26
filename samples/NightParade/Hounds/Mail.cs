@@ -57,6 +57,7 @@ internal static class Mail
     private static void Runner(Maker m, float x) => m.Tube(Ash, [new(x, .36f, -1.22f), new(x, .28f, -1.24f), new(x, .12f, -1.14f), new(x, .035f, -.94f), new(x, .022f, -.5f), new(x, .022f, .2f), new(x, .024f, .98f)], _ => .023f, null, 10, (a, _) => 1 + .25f * MathF.Abs(MathF.Cos(a * MathF.Tau)), 0, true);
     private static readonly House Sled = new("mail-sled", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // It lies on the right one. Of the left one only the stumps are left, and the cords that he cut.
         Runner(m, .27f); for (int i = 0; i < 4; i++)
         {
@@ -76,16 +77,17 @@ internal static class Mail
         m.Bamboo(Looks.Bamboo, new(-.385f, .15f, .92f), new(-.36f, .56f, -.98f), .017f, null, 10); m.Turned(Looks.Brass, new(-.36f, .418f, -.93f), [new(0, .098f), new(.024f, .094f), new(.040f, .060f), new(.050f, .010f), new(.047f, 0), new(.036f, .05f), new(0, .084f)], null, 24); fine.Cord(Looks.Rope, .004f, new(-.36f, .55f, -.93f), new(-.36f, .511f, -.93f));
         // The rope with which somebody pulled went up into the light.
         fine.Cord(Looks.Rope, .012f, new(-.05f, .36f, -1.21f), new(.05f, .20f, -1.34f), new(.02f, .03f, -1.52f), new(-.22f, .02f, -1.62f), new(-.34f, .03f, -1.44f), new(-.20f, .04f, -1.36f), new(.12f, .03f, -1.70f));
-    }, 1.6f) { Casts = 0b0011, Joined = 30 };
-    private static readonly House Lid = new("mail-lid", (m, _, _) => { m.Box(Looks.Red, new(.525f, .050f, .645f), new Vector3(0, .025f, 0), new(1.05f, .85f, .8f), .010f); m.Box(Looks.Brass, new(.10f, .004f, .650f), new Vector3(0, .051f, 0), new(.80f, .66f, .42f), .002f); }, .4f);
+    }, 1.6f) { Casts = 0b0011, Plain = 14 };
+    private static readonly House Lid = new("mail-lid", (m, _, _) => { m.Box(Looks.Red, new(.525f, .050f, .645f), new Vector3(0, .025f, 0), new(1.05f, .85f, .8f), .010f); m.Box(Looks.Brass, new(.10f, .004f, .650f), new Vector3(0, .051f, 0), new(.80f, .66f, .42f), .002f); }, .4f) { Casts = 0b0001 };
     /// <summary>What one sees when it is open: the dark, and in it what he carried.</summary>
     private static readonly House Inside = new("mail-inside", (m, _, _) => m.Box(Looks.Black, new(.455f, .004f, .575f), new Vector3(0, .641f, .32f), new(.4f, .3f, .3f), .001f), .4f), Letters = new("mail-letters", (m, fine, _) =>
     {
         for (int i = 0; i < 4; i++) { float turn = .12f * (Dice(i, 5) - .5f), y = .646f + i * .007f; m.Box(Looks.Paper, new(.085f, .006f, .27f), new Vector3(-.03f + .035f * i, y, .31f + .02f * Dice(i, 6)), new Vector3(1, .96f, .86f) * (.9f + .1f * Dice(i, 7)), .002f, turn); } Brushed.Write(m, "人", new(.045f, .6722f, .235f), new(.055f, 0, 0), new(0, 0, .055f));
-    }, .4f);
+    }, .4f) { Casts = 0b0001 };
     /// <summary>Five dried fish on a straw cord, which is why he ran.</summary>
     private static readonly House Fish = new("mail-fish", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         fine.Cord(Looks.Straw, .004f, new(-.362f, .50f, -.74f), new(-.385f, .465f, -.58f), new(-.385f, .445f, -.45f), new(-.372f, .43f, -.26f)); for (int i = 0; i < 5; i++)
         {
             float z = -.66f + i * .085f, high = .462f - .012f * (2 - MathF.Abs(i - 2)), turn = .35f * (Dice(i, 8) - .5f), size = .92f + .16f * Dice(i, 9); int own = i;
@@ -94,14 +96,15 @@ internal static class Mail
                 q.Sheet(Skin, (u, v) => { float a = u * MathF.Tau, body = MathF.Pow(MathF.Sin(MathF.PI * MathF.Pow(MathF.Min(1, v / .86f), .62f)), .8f) * .027f + .004f, tail = Math.Clamp((v - .84f) / .16f, 0, 1); body = body * (1 - .4f * tail) + .024f * tail * tail; return new(MathF.Cos(a) * (.008f * (1 - .8f * tail) + .001f), -v * .185f + .006f * MathF.Sin(v * 5 + own), MathF.Sin(a) * body); }, 14, 22, Vector3.UnitX, (u, v) => new(u * .1f, v * .2f), (u, v) => new(Vector3.Lerp(new(.55f, .48f, .42f), new(1.35f, 1.15f, .85f), .5f + .5f * MathF.Sin(u * MathF.Tau)) * (.8f + .3f * Maker.Wave(u * 6, v * 9 + own, 6311)), 1), (u, _, n) => Vector3.Dot(n, new(MathF.Cos(u * MathF.Tau), 0, MathF.Sin(u * MathF.Tau))) < 0 ? -n : n);
             }, 0, 0, size);
         }
-    }, .4f);
+    }, .4f) { Casts = 0b0001 };
     /// <summary>Its other end, up in the snow beside the road: a loop as for a shoulder, and from there a line that goes toward the smooth snow and into it.</summary>
     private static readonly House Rope = new("mail-rope", (_, fine, _) =>
     {
+        Few.Steps(fine);
         const float l = -.9f; float mid = Slot.Mid(l), end = mid + Slot.Rim(l) + 3.1f; Vector3 P(float x, float z, float up = .012f) => new(x, Slot.High(x, z) + up, z);
         fine.Cord(Looks.Rope, .013f, P(l + .02f, end - .45f), P(l + .26f, end - .28f), P(l + .30f, end + .05f), P(l + .02f, end + .22f), P(l - .24f, end + .06f), P(l - .20f, end - .26f), P(l + .04f, end - .47f, .035f), P(l + .10f, end - .95f), P(l - .05f, end - 1.5f, .004f), P(l + .06f, end - 2.0f, -.004f), P(l + .02f, end - 2.6f, -.03f));
         fine.Lash(Looks.Rope, P(l + .03f, end - .46f, .024f), new(.3f, 0, 1), .016f, .006f, 5);
-    }, 3);
+    }, 3) { Throws = false };
 
     public static IEnumerable<Action> Parts() { yield return () => { while (Sled.Ahead()) { } }; yield return () => { foreach (var h in (House[])[Lid, Inside, Letters, Fish, Rope]) while (h.Ahead()) { } }; }
     public static void Draw(Canvas canvas, ProjectGame w)

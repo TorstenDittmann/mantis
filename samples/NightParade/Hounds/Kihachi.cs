@@ -82,6 +82,7 @@ internal sealed class Kihachi
     private static float High(float x, float z) { var p = On(x, 0, z); return Ground.Height(p.X, p.Z) - Feet.Y; }
     private static readonly House Snag = new("kihachi-snag", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // A fir that a storm broke at the height of a man. The splinters are grey, and the roots hold a stone.
         m.Log(Bark, new(.05f, -.4f, -.62f), new(-.05f, 1.92f, -.74f), .335f, .275f, new(.03f, 0, .01f), new(.62f, .56f, .50f), .10f, 22);
         for (int i = 0; i < 26; i++) { float a = i * 2.4f, r = .245f * MathF.Sqrt((i + .5f) / 26); var foot = new Vector3(-.05f + MathF.Cos(a) * r, 1.84f, -.74f + MathF.Sin(a) * r); m.Log(Looks.Damp, foot, foot + new Vector3(.05f * (Dice(i, 1) - .5f), .10f + .42f * Dice(i, 2) * Dice(i, 3), .05f * (Dice(i, 4) - .5f)), .034f, .006f, default, new(1.0f, .86f, .66f), .1f, 6); }
@@ -92,16 +93,17 @@ internal sealed class Kihachi
         Things.Put(m, new(.52f, High(.52f, -.25f) - .01f, -.25f), .5f, q => Things.Basket(q, .17f, .26f));
         // Around him it lies as high as his hips, and higher on the side from which the wind came. It is the same snow as that of the land, so that nobody sees where it ends.
         m.Sheet(Drift, (u, v) => { float a = u * MathF.Tau, r = .30f + v * (.85f + .30f * Maker.Wave(MathF.Cos(a) * 1.7f, MathF.Sin(a) * 1.7f, 78) + .05f * Maker.Wave(MathF.Cos(a) * 5, MathF.Sin(a) * 5, 79)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r * .95f - .06f, front = MathF.Max(0, MathF.Sin(a)), high = (.24f - .15f * front + .10f * MathF.Max(0, MathF.Cos(a))) * MathF.Pow(1 - v, 1.35f) * (1 + .18f * Maker.Wave(x * 2, z * 2, 77)); return new(x, High(x, z) + high - .05f * v * v, z); }, 48, 10, Vector3.UnitY, (u, v) => new(u * 5, v));
-    }, 2.4f) { Casts = 0b0011, Joined = 30 };
-    private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Things.Put(m, default, 0, Things.Hat); }, .4f);
+    }, 2.4f) { Casts = 0b0011, Plain = 16 };
+    private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Few.Steps(m, fine); Things.Put(m, default, 0, Things.Hat); }, .4f) { Casts = 0b0001 };
     private static readonly House Page = new("kihachi-paper", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // One sheet, folded in four before, with three signs above that the wet has taken, and the last one below: water, as anybody would read it.
         m.Sheet(Looks.Paper, (u, v) => new((u - .5f) * .19f, .0025f * MathF.Abs(MathF.Sin(u * MathF.PI)) - .006f * MathF.Exp(-MathF.Pow((v - .5f) / .03f, 2)) + .010f * MathF.Pow(MathF.Abs(u - .5f) * 2, 3), (v - .5f) * .27f), 24, 24, Vector3.UnitY, (u, v) => new(u * .2f, v * .3f), (u, v) => new(new Vector3(1.0f, .95f, .85f) * (.86f + .14f * MathF.Sin(u * 9 + v * 5)), 1), (_, _, n) => Snow.Aside(n));
         for (int i = 0; i < 9; i++) { float z = -.105f + .012f * i, x = .012f * MathF.Sin(i * 2.1f); Stroke(m, .0014f + .0010f * Dice(i, 7), new(x - .012f - .012f * Dice(i, 6), 0, z), new(x + .014f * Dice(i, 8), 0, z + .004f)); }
         // 水: the long one with its hook, two on the left in one go, two on the right.
         Stroke(m, .0042f, new(0, 0, .000f), new(.001f, 0, .045f), new(0, 0, .088f), new(-.012f, 0, .080f)); Stroke(m, .0034f, new(-.040f, 0, .028f), new(-.016f, 0, .025f), new(-.024f, 0, .050f), new(-.048f, 0, .073f)); Stroke(m, .0032f, new(.040f, 0, .016f), new(.026f, 0, .030f), new(.008f, 0, .040f)); Stroke(m, .0042f, new(.006f, 0, .040f), new(.024f, 0, .060f), new(.050f, 0, .074f));
-    }, .3f), Side = new("kihachi-ice", (m, _, _) => Stroke(m, .0044f, new(-.034f, 0, .004f), new(-.026f, 0, .010f), new(-.021f, 0, .017f)), .2f), Top = new("kihachi-ever", (m, _, _) => Stroke(m, .0044f, new(-.008f, 0, -.022f), new(.001f, 0, -.016f), new(.007f, 0, -.008f)), .2f);
+    }, .3f) { Throws = false }, Side = new("kihachi-ice", (m, _, _) => Stroke(m, .0044f, new(-.034f, 0, .004f), new(-.026f, 0, .010f), new(-.021f, 0, .017f)), .2f) { Throws = false }, Top = new("kihachi-ever", (m, _, _) => Stroke(m, .0044f, new(-.008f, 0, -.022f), new(.001f, 0, -.016f), new(.007f, 0, -.008f)), .2f) { Throws = false };
     private static void Stroke(Maker m, float wide, params Vector3[] way) { var path = Curve.Through(way); m.Sheet(Ink, (u, v) => { var p = path.At(u * path.Length); var on = Vector3.Normalize(path.At(MathF.Min(path.Length, u * path.Length + .001f)).Position - path.At(MathF.Max(0, u * path.Length - .001f)).Position); float w = wide * (.55f + .65f * MathF.Sin(MathF.PI * MathF.Pow(u, .7f)) + .25f * (1 - u)); return p.Position + new Vector3(-on.Z, 0, on.X) * ((v - .5f) * 2 * w) + new Vector3(0, .0042f + .010f * MathF.Pow(MathF.Abs(p.Position.X) / .095f, 3) - .006f * MathF.Exp(-MathF.Pow(p.Position.Z / .008f, 2)), 0); }, 22, 3, Vector3.UnitY, (u, v) => new(u, v), null, (_, _, n) => Snow.Aside(n)); }
 
     /// <summary>

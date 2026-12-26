@@ -119,6 +119,8 @@ internal sealed class Straggler(ProjectGame w) : Foe(5)
         float cost = force * (part == Skull ? 1.35f : part >= Soldier.Skirt ? .75f : 1) * (Open ? 1.45f : 1); Hurt[part] += cost; Health -= cost; w.Cue("cut", at, .5f); w.Cue("geta", at, .5f); if (Health <= 0) { Health = 0; w.Cue("breath", at, .8f); Go(Alone.Falls); w.Hush(); return cost; }
         if (Mood is not (Alone.Fights or Alone.Reels) || Ticks < Winds[Stroke] - 12 || force > 9) Turns(force > 9 ? 44 : 24); return cost;
     }
+    public override bool Worries => true; public override bool Heeds => Soon > 0 && Mood == Alone.Fights;
+    public override void Startles(Vector3 at) { _way = Scale(Unit(Flat(at - Feet)), -1); Ahead = Turn(Ahead, Unit(Flat(at - Feet)), .8f); Go(Alone.Reels); _rest = 48; }
     private void Turns(int rests) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Alone.Reels); _rest = rests; }
     public void Joins() { Go(Alone.Home); w.Facts["road.lost"] = "home"; }
 }
@@ -220,8 +222,8 @@ internal sealed class Nights
         canvas.Scene.Batches.Add(new(Fireflies.One, _lights) { Passes = RenderPass.Color, Id = "road-lost-lights" }); if (away < 60 && alive > 0)
         {
             // While he draws the spear back they burn brighter, and on the ground one sees which way it will go.
-            float draws = m.Mood is Alone.Drills or Alone.Fights && m.Ticks > 0 && m.Ticks <= m.Winds_ + 6 ? Easing.Smooth(MathF.Min(1, m.Ticks / 18f)) : 0, bright = (.35f + .65f * shine + .7f * draws) * alive; var green = new Vector3(.52f, .74f, .09f);
-            canvas.Lights.Add(LocalLight.Point(held.Heart + p.Ahead * .55f + new Vector3(0, .25f, 0), green * (.30f * bright), 5) with { Scatter = .3f }); canvas.Lights.Add(LocalLight.Point(Vector3.Lerp(held.Hand, held.Tip, .45f) - new Vector3(0, .25f, 0), green * (.52f * bright), 6.5f) with { Falloff = 1.3f });
+            float draws = m.Mood is Alone.Drills or Alone.Fights && m.Ticks > 0 && m.Ticks <= m.Winds_ + 6 ? Easing.Smooth(MathF.Min(1, m.Ticks / 18f)) : 0, bright = (.35f + .65f * shine + .7f * draws) * alive; var green = new Vector3(.24f, .58f, .30f);
+            canvas.Lights.Add(LocalLight.Point(held.Heart + p.Ahead * .55f + new Vector3(0, .25f, 0), green * (.09f * bright), 5) with { Scatter = .3f }); canvas.Lights.Add(LocalLight.Point(Vector3.Lerp(held.Hand, held.Tip, .45f) - new Vector3(0, .25f, 0), green * (.085f * bright), 6.5f) with { Falloff = 1.3f });
         }
         void Put(int i, Vector3 at, float size) => _lights[i] = new(Matrix4x4.CreateScale(MathF.Max(1e-5f, size * Easing.Smooth(Math.Clamp((Vector3.Distance(at, canvas.Eye) - .35f) / .95f, 0, 1)))) * Matrix4x4.CreateTranslation(at), Vector4.One);
     }

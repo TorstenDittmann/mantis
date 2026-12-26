@@ -105,6 +105,6 @@ internal static class Frost
         string step = w.Fact("hunt.water"); bool after = step == "after"; if (!after && !(step == "fight" && n.Frost > .5f)) return; var stands = after ? canvas.Between(n.ChildBefore, n.Child) : ColdWater.Door; var her = n.Guest?.Feet ?? canvas.Eye; string voice = w.VoiceTicks > 0 ? w.Voice : "";
         var ahead = after ? n.ChildAhead : Vector3.Normalize((her - stands) with { Y = 0 }); Folk.People.Draw(canvas, new("koyuki", stands, ahead, n.Guest is { Mood: not GuestMood.Gone } g ? g.Head : canvas.Eye, Says: voice.Contains("asks Koyuki") ? voice : null, Since: (260 - w.VoiceTicks) / 60f));
         if (!after || n.Yasu == default) return; var feet = canvas.Between(n.YasuBefore, n.Yasu); string? says = voice.Contains("says Yasu") || voice.Contains("We sang") ? voice : null;
-        Folk.People.Draw(canvas, new("yasu", feet, n.YasuAhead, n.Guest?.Head ?? canvas.Eye, Says: says, Since: (380 - w.VoiceTicks) / 60f, Bow: n.Goes ? 0 : .16f, Holds: n.Cup == 1)); if (n.Cup == 1) Cup.Draw(canvas, Folk.People.Held("yasu"));
+        Folk.People.Draw(canvas, new("yasu", feet, n.YasuAhead, n.Guest?.Head ?? canvas.Eye, Says: says, Since: (380 - w.VoiceTicks) / 60f, Bow: n.Goes ? 0 : .16f, Holds: n.Cup == 1, Idles: false)); if (n.Cup == 1) Cup.Draw(canvas, Folk.People.Held("yasu"));
     }
 }

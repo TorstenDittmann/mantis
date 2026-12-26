@@ -25,6 +25,8 @@ internal sealed class MacaqueLook
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < SatoriFace.Shapes.Length; i++) face[model.FindMorph(SatoriFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend);
         pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; pose.AddTo(canvas.Scene, place, new(wet, shine, red, 0));
+        // The two near shadow maps end fifteen steps before the eye. A monkey further away throws none that anybody sees.
+        for (int i = first; i < canvas.Scene.Batches.Count; i++) canvas.Scene.Batches[i] = canvas.Scene.Batches[i] with { Passes = far > 24 ? RenderPass.Color : RenderPass.Both, ShadowCascades = 0b0011 };
     }
 
     /// <summary>"macaque" stands, "macaque-sits", "macaque-wet" and "macaque-walks", and the coarse one.</summary>

@@ -35,7 +35,7 @@ internal static partial class WhaleBody
     // ---------------------------------------------------------------- the picture
 
     /// <summary>A small one needs its details only from close by.</summary>
-    private static bool Close(Matrix4x4 at, Vector3 eye) => Vector3.Distance(at.Translation, eye) < 45 * at.GetDeterminant() + 11;
+    private static bool Close(Matrix4x4 at, Vector3 eye) => Vector3.Distance(at.Translation, eye) < 24 * at.GetDeterminant() + 11;
     /// <summary>One whale in the scene. Beat is how often the tail has gone up and down, bend how it arches its back, flesh from 0 (bones in the rain) to 1.</summary>
     public static void Draw(Scene scene, Vector3 eye, Matrix4x4 at, float beat, float force, float bend, float flesh, string id)
     {

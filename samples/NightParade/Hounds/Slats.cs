@@ -64,6 +64,7 @@ internal sealed class Slats
     private static float Gap(float y) { float t = (y - 1.52f) / .56f; return MathF.Abs(t) >= 1 ? 0 : .62f * MathF.Pow(1 - t * t, .5f); }
     private static readonly House Tree = new("slats-tree", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // An old oak that lightning has opened. What is left of it is a chimney, split down to the height of a chest.
         static Vector3 At(float a, float r, float y) => V(MathF.Sin(a) * r, y, MathF.Cos(a) * r); Vector3 Skin(float u, float v, bool inside) { float around = u * MathF.Tau, y = v < .6f ? -.15f + v * 4 : 2.25f + (v - .6f) * 2.5f * (Tall(around) - 2.25f), side = u < .5f ? around : MathF.Tau - around, open = side + Gap(y) * MathF.Max(0, 1 - side / 1.6f), a = u < .5f ? open : MathF.Tau - open; float r = Round(a, MathF.Max(0, y)); return At(a, inside ? r - .12f * MathF.Min(1, (1 - v) * 9) : r, y); }
         m.Sheet(Bark, (u, v) => Skin(u, v, false), 44, 25, Vector3.UnitY, (u, v) => new(v * 3.6f, u * 4), (u, v) => { var p = Skin(u, v, false); float a = u * MathF.Tau, moss = Math.Clamp(1.3f - p.Y * .7f, 0, 1) * Math.Clamp(.45f + 1.3f * Maker.Wave(a * 2, p.Y, 8532), 0, 1), burnt = Math.Clamp((v - .82f) * 6, 0, 1); var tone = Vector3.Lerp(V(1.2f, 1.02f, .90f), V(.66f, .62f, .90f), Math.Clamp(.5f + .9f * Maker.Wave(a * 4, p.Y * 1.1f, 8533), 0, 1)); return new(Vector3.Lerp(Vector3.Lerp(tone, V(.66f, 1.05f, .34f), moss * .85f), V(.20f, .19f, .26f), burnt * .8f), 1); }, (u, _, n) => n.X * MathF.Sin(u * MathF.Tau) + n.Z * MathF.Cos(u * MathF.Tau) < 0 ? -n : n);

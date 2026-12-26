@@ -35,6 +35,11 @@ public sealed partial class Assets
         public int Nodes = 65536, Draws = 65536;
         public int EncodedBytes = 128 * 1024 * 1024, PixelBytes = 128 * 1024 * 1024;
         public long TextureBytes = 2L << 30;
+        internal (int, int, int, int, int, int, long) Limits
+        {
+            get => (Vertices, Indices, Nodes, Draws, EncodedBytes, PixelBytes, TextureBytes);
+            set => (Vertices, Indices, Nodes, Draws, EncodedBytes, PixelBytes, TextureBytes) = value;
+        }
         /// <summary>Resolves prepared texture names relative to the GLB. Null for self-contained scenes.</summary>
         public Func<string, Stream?>? Open;
         /// <summary>Reads a part of a prepared texture later. Null keeps every texture whole.</summary>
@@ -84,7 +89,7 @@ public sealed partial class Assets
             throw new InvalidDataException("Expected glTF PNG dimensions from 1 to 4096.");
         if ((budget.PixelBytes -= width * height * 4) < 0)
             throw new InvalidDataException("Decoded glTF images exceed 128 MiB.");
-        using var stream = new MemoryStream(data, offset, length, writable: false);
+        using var stream = new MemoryStream(data, offset, UnpaddedPng(bytes), writable: false);
         try { return ReadPng(stream); }
         catch (InvalidDataException e)
         {
