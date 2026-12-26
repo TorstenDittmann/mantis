@@ -44,6 +44,16 @@ internal struct DogPose
         switch (act)
         {
             case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
+            // It has run all night to somebody. It stands on shaking legs for a breath, sits down, looks up and pants with the tongue out; now and then it shuts its mouth and swallows, as if it had something to say.
+            case "arrives":
+            {
+                float down = Smooth(.35f, 1.0f, t), late = Max(0, t - 3.2f) % 5.2f, shut = Smooth(0, .18f, late) * (1 - Smooth(.75f, 1.0f, late)) * Smooth(3.2f, 3.3f, t), tired = 1 - .45f * Smooth(2, 14, t); p = Follow(p, Of("sit", t, own), down);
+                p.Pant = (1 - shut) * (.75f + .25f * tired); p.Heart -= .020f * (1 - down); p.Neck -= .12f * (1 - Smooth(.2f, 1.4f, t)); p.Nose += .10f * down + .05f * shut; p.Rise += .012f * tired * Sin(t * 15 + .6f) * (1 - shut); p.Tilt = .07f * Sin(t * .8f + own * 5); p.Ears = .28f * (1 - shut) - .25f * shut; p.Shut = .22f * (1 - shut); p.Wag = .20f + .35f * Smooth(1.2f, 2.2f, t); p.Shake = .30f * (1 - down); break;
+            }
+            // Somebody reaches for its neck. The mouth shuts, the ears come up, and the head goes over to one side and after a while to the other.
+            case "tilts": { float over = Smooth(.10f, .42f, t) - 1.75f * Smooth(2.6f, 2.95f, t) + 1.75f * Smooth(5.4f, 5.8f, t); p = Of("sit", t, own); p.Tilt = .40f * over; p.Look = -.05f * over; p.Nose += .09f; p.Neck += .04f; p.Ears = -.38f; p.Wag = .10f; break; }
+            // Fingers are at its collar. It holds its chin up and out of the way, its ears go back a little, and it does not move at all.
+            case "holds": p = Of("sit", t, own); p.Nose += .30f * Smooth(0, .4f, t); p.Neck += .05f; p.Tilt = .05f; p.Ears = .32f; p.Shut = .10f + .12f * Smooth(.2f, .8f, t); p.Wag = 0; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
             // It lies in the fork of a tree: the forelegs and the head hang down, the ears are flat, the tail is under the belly, and it trembles. When it whines, the nose comes up.
             case "taken": { float cry = Smooth(.9f, 1.15f, t) * (1 - Smooth(1.7f, 2.2f, t)); p.Heart = -.295f; p.Loin = .02f; p.Rump = .10f; p.Hang = 1; p.Fore = .05f; p.Hind = .05f; p.Apart = .02f; p.Neck = -.62f + .75f * cry; p.Nose = -.95f + 1.0f * cry; p.Tilt = .16f * (1 - cry); p.Look = .30f * Sin(own * 9) * (1 - cry); p.Jaw = .10f * cry; p.Ears = 1.1f; p.Tail = -.6f; p.Wag = 0; p.Shake = .7f; break; }
@@ -103,8 +113,8 @@ internal struct DogPose
             case "listen": p.Neck = 1.12f; p.Nose = .04f; p.Tilt = .40f * Smooth(.25f, .55f, Sin(t * 1.1f + own) * .5f + .5f); p.Ears = -.4f; p.Wag = 0; break;
             case "fear": p.Heart = -.085f; p.Loin = .20f; p.Rump = .55f; p.Hind = .05f; p.Neck = .15f; p.Nose = -.05f; p.Ears = 1; p.Tail = -1; p.Wag = 0; p.Shake = 1; p.Fore = .03f; break;
             // A wolf carries its head no higher than its back, and its tail hangs. Nothing in it asks to be liked.
-            case "wolf": p.Neck = .50f; p.Nose = -.04f; p.Tail = .10f; p.Wag = 0; p.Ears = -.25f; p.Heart = -.01f; break;
-            case "wolf-sits": p = Of("sit", t, own); p.Neck = .98f; p.Tail = .12f; p.Wag = 0; p.Ears = -.3f; break;
+            case "wolf": p.Shut = .16f; p.Neck = .50f; p.Nose = -.04f; p.Tail = .10f; p.Wag = 0; p.Ears = -.25f; p.Heart = -.01f; break;
+            case "wolf-sits": p = Of("sit", t, own); p.Shut = .16f; p.Neck = .98f; p.Tail = .12f; p.Wag = 0; p.Ears = -.3f; break;
             case "howl": { float up = Smooth(0, 1.4f, t % 6) * (1 - Smooth(4.6f, 5.8f, t % 6)); p = Of("sit", t, own); p.Neck = 1.12f + .2f * up; p.Nose = -.05f + 1.12f * up; p.Jaw = .04f + .26f * up; p.Ears = .75f * up; p.Shut = .75f * up; p.Wag = 0; break; }
         }
         return p;
@@ -268,7 +278,7 @@ internal sealed class DogMotion(int seed = 0)
         var side = Vector3.Transform(Vector3.UnitX, turn); var open = Quaternion.CreateFromAxisAngle(side, .060f * (1 - Smooth(0, .12f, p.Jaw)) - p.Jaw); var jaw = Quaternion.Normalize(open * turn); var hinge = On(Hinge);
         Put(Jaw, hinge, Quaternion.Normalize(jaw * Bind[Jaw].Turn), big);
         // The tongue hangs out over the teeth when it pants.
-        float lolls = Smooth(.12f, .30f, p.Jaw) * Smooth(.25f, .7f, p.Pant); Put(Tongue, hinge + Vector3.Transform(Bind[Tongue].At - Hinge + new Vector3(.003f * lolls, .003f * lolls, -.004f * lolls), jaw) * HeadSize, Quaternion.Normalize(jaw * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lolls * (.75f + .08f * breath))), new Vector3(1, 1, 1 + .22f * lolls) * HeadSize);
+        float lolls = Smooth(.12f, .30f, p.Jaw) * Smooth(.25f, .7f, p.Pant); Put(Tongue, hinge + Vector3.Transform(Bind[Tongue].At - Hinge + new Vector3(.003f * lolls, .003f * lolls, -.019f * lolls), jaw) * HeadSize, Quaternion.Normalize(jaw * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -lolls * (.75f + .08f * breath))), new Vector3(1, 1, 1 + .75f * lolls) * HeadSize);
 
         // ---- Ears lag behind the head, and the eyes run ahead of it
         float headTurn = _started ? Turned(headYaw - _headYaw) * 60 : 0, headLift = (p.Nose - _headUp) * 60; _headYaw = headYaw; _headUp = p.Nose;
@@ -346,6 +356,8 @@ internal sealed class DogMotion(int seed = 0)
     private Vector3 World(Vector3 at) => Vector3.Transform(at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Place.Turn)) + Place.At;
     /// <summary>A bone of the body in the world, as it is drawn.</summary>
     public Vector3 Point(int bone) => World(Bones[bone].Translation);
+    /// <summary>The same, somewhere between the last tick and this one.</summary>
+    public Vector3 Point(int bone, float blend) => Vector3.Lerp(Vector3.Transform(Before[bone].Translation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -PlaceBefore.Turn)) + PlaceBefore.At, Point(bone), blend);
     /// <summary>Whether a paw stands on the ground, and where it is drawn. Left fore, right fore, left hind, right hind. For tests.</summary>
     internal (bool Stands, Vector3 At, Vector3 Meant) Foot(int l) => (!_paws[l].Air, Point(DogBody.Leg + l * 4 + 3), _paws[l].Down);
 }

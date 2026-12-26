@@ -67,7 +67,10 @@ internal sealed class Dog(ProjectGame game)
     public void Sing(int ticks) { if (Mood == Dogs.Heel && _visit == null && Lent == null) _sings = ticks; } private int _sings;
     /// <summary>It eats what somebody holds out. For a quarter of an hour it comes back to a fight sooner.</summary>
     public void Feed() { (_eats, _fed) = (Meal, 60 * 60 * 15); } private const int Meal = 330; private int _eats, _fed; public bool Eats => _eats > 0;
-    public void Leave() { if (_visit == null) return; _visit = null; Go(Dogs.Heel); }
+    /// <summary>How it sits while it visits somebody: "arrives", "tilts", "holds". Null: as a dog sits.</summary>
+    public string? Manner { get; set { if (field == value) return; field = value; _mannered = 0; } }
+    private int _mannered;
+    public void Leave() { if (_visit == null) return; _visit = null; Manner = null; Go(Dogs.Heel); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
@@ -363,7 +366,7 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Warn: act = "growl"; watch = Eye + new Vector3(0, 1.2f, 0); break;
             case Dogs.Sit when Rides is { } seat: (act, watch) = ("sit", seat.Face); break;
             case Dogs.Sit when _visit is { } v && _onward.Asks: act = stands ? "come" : null; watch = stands ? face : null; break;
-            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, 1.2f, 0); since = _still; break;
+            case Dogs.Sit when _visit is { } v: act = stands ? v.Stroked ? "stroked" : Manner is { } way ? way : Naps ? "sleep" : Lies ? "lie" : "sit" : null; watch = v.Stroked ? null : v.Face + new Vector3(0, Manner == null ? 1.2f : 1.62f, 0); since = Manner == null ? _still : Math.Min(_still, ++_mannered); break;
             case Dogs.Sit: act = near < 1.3f && Ticks < 230 ? "petted" : "sit"; watch = near < 5 ? face : foe; if (act == "sit") since = Math.Max(0, Ticks - 200); if (near < 1.1f && Ticks is >= 230 and < 560) (act, watch) = (stands ? "lean" : null, null); if (!stands) act = null; break;
             case Dogs.Fight: act = Barking ? "bark" : "growl"; watch = foe; break;
             case Dogs.Spring: act = game.Rival is { } it && Far(Feet, it.Feet) < 2.6f ? "leap" : null; watch = foe; break;

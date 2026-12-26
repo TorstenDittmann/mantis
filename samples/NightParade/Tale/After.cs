@@ -63,7 +63,7 @@ internal static class After
 
     internal static void Tick(ProjectGame w)
     {
-        Heard.Remember(w); if (How(w) == "") return; Weekly(w); var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
+        if (How(w) == "") return; Weekly(w); var n = Games.GetValue(w, _ => new()); var h = w.Hunter;
         if (n.Hour >= 0 && w.Hour < n.Hour - 1) { w.Facts["after.days"] = (int.TryParse(w.Fact("after.days"), out int days) ? days + 1 : 1).ToString(); if (w.Fact("after.sat") != "") w.Facts["after.gone"] = "1"; } n.Hour = w.Hour; if (w.Fact("after.sat") == "studio") { w.Facts.Remove("after.sat"); Sit(w); }
         if (n.Sits)
         {

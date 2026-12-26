@@ -111,7 +111,7 @@ internal static class Own
             yield return new("own.roof", there, (roof % 4) switch { 0 => "Pull out the rotten straw", 1 => "Push in a new bundle", 2 => "Beat it even", _ => "Tie it down" }, g => Works(g, there)) { Reach = 2.6f }; yield break;
         }
         if (roof < 12 && w.Fact("own.straw") == "there" && w.Rival == null) yield return new("own.ladder", On(OwnRoof.Foot + new Vector3(0, 1.35f, -.35f)), "Climb the ladder", g => { var m = Of(g); (m.Up, m.Went, m.Down) = (0, Climbs, false); m.From = Local(g.Hunter.Eyes); g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.5f };
-        if (roof == 0 && w.Fact("own.straw") == "") yield return new("own.look", On(Lands(1) + new Vector3(0, .05f, 0)), "Look up", g => g.Tell("Three holes. In Momiji somebody sells straw for roofs.", 280)) { Reach = 2.2f };
+        if (roof == 0 && w.Fact("own.straw") == "") yield return new("own.look", On(Lands(1) + new Vector3(0, .05f, 0)), "Look up", g => g.Tell("Three holes. In Momiji they sell straw for roofs.", 280)) { Reach = 2.2f };
         // Wood.
         var block = On(new(Block.X, Low(Block.X, Block.Y) + .5f, Block.Y));
         if (wood < 3 && w.Fact("own.log") == "" && w.Tick - n.Split > 50) yield return new("own.log", block, "Set a log on the block", g => { g.Facts["own.log"] = "1"; g.Cue("block", block, .5f); g.Once("One blow of the sword for each", 200); }) { Reach = 2.4f };

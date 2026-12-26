@@ -54,7 +54,7 @@ internal static class Driftwood
             var (x, z, turn, _, _) = Racks[i]; var sign = Sign(i); if (!By(w, sign, 4) || w.Fact("shore.read." + i) != "" || i == 2 && end is "burnt" or "hung") continue; int k = i;
             yield return new("shore.read." + i, sign, "Read the board", g =>
             {
-                g.Facts["shore.read." + k] = "1"; g.Cue("rub", sign, .3f); g.Tell(k switch { 0 => "“Ogami Maru.” Cedar from the south, all of one tree. The last board is dated nine winters ago.", 1 => "“Momoyo Maru.” Whatever was red on her is still red.", 2 => "“Chidori Maru.” The rack is empty. The sand in front of it is swept.", 3 => "“Yachi Maru.” Between the boards somebody has put the ship's spoons, eleven of them.", _ => "“Tsuki Maru.” Tarred, and heavy. Nobody painted a ship black who wanted to be seen." }, 300);
+                g.Facts["shore.read." + k] = "1"; g.Cue("rub", sign, .3f); g.Tell(k switch { 0 => "“Ogami Maru.” Cedar from the south, all of one tree. The last board is dated nine winters ago.", 1 => "“Momoyo Maru.” Whatever was red on her is still red.", 2 => "“Chidori Maru.” The rack is empty. The sand in front of it is swept.", 3 => "“Yachi Maru.” Between the boards stick the ship's spoons, eleven of them.", _ => "“Tsuki Maru.” Tarred, and heavy, and black." }, 300);
             }) { Reach = 2.9f };
         }
         if (!Asleep(w) && Feet(w) is var her && By(w, her, 3))

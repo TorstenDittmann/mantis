@@ -9,6 +9,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 c = mix(vec3(.50, .43, .335), mix(vec3(.32, .118, .034), vec3(.165, .112, .071), i.instance.x), clamp(i.color.x, 0., 1.)); float rough = .8;
     if (wild > 9.5) c = mix(mix(vec3(.38, .32, .235), vec3(.125, .092, .060), clamp(i.color.x, 0., 1.)), vec3(.009, .009, .010), smoothstep(.3, .7, i.color.y)); else if (wild > 8.5) c = mix(vec3(.40, .30, .18), vec3(.115, .062, .028), clamp(i.color.x, 0., 1.)); else if (wild > 6.5) c = mix(vec3(.38, .355, .32), vec3(.060, .053, .047), clamp(i.color.x, 0., 1.)); else if (wild > 5.5) c = mix(vec3(.38, .34, .28), vec3(.125, .098, .072), clamp(i.color.x, 0., 1.));
     if (feline) c = mix(mix(vec3(.60, .54, .47), cat > 2.5 ? vec3(.150, .095, .054) : vec3(.34, .150, .050), smoothstep(.3, .7, i.color.x)), vec3(.010, .008, .008), smoothstep(.3, .7, i.color.y));
+    if (t < .5 && wild < .5 && cat < .5) c *= .60; // Under fur it is never light.
     // A fox has x 5: from white to red, and dark skin around eyes and lips.
     bool fox = cat > 4.5; if (fox) c = mix(mix(vec3(.80, .80, .80), vec3(.36, .150, .046), i.color.x), vec3(.016, .013, .012), i.color.y);
     float rim = clamp(i.color.w, 0., 1.);
@@ -46,7 +47,7 @@ void surface(inout Surface s, SurfaceInput i) {
             vec3 shine = vec3(.07, .24, .11) * smoothstep(.55, .95, i.instance.z) * pow(clamp(dot(n, i.view), 0., 1.), 5.); c = mix(shine + vec3(.0015), c, smoothstep(.90, 1.06, slit));
         }
         // The eyes of a wolf are light, and that is what one remembers.
-        if (wild > 5.5 && wild < 6.5) { c = mix(vec3(.0015), vec3(.33, .19, .040) * (.65 + .7 * noise2(vec2(way * 12., r * 3.))), smoothstep(.27, .32, r)); c = mix(c, vec3(.007, .005, .004), smoothstep(.76, .84, r)); }
+        if (wild > 5.5 && wild < 6.5) { c = mix(vec3(.0015), mix(vec3(.23, .125, .026), vec3(.10, .050, .014), smoothstep(.45, .92, r)) * (.65 + .7 * noise2(vec2(way * 12., r * 3.))), smoothstep(.27, .32, r)); c = mix(c, vec3(.007, .005, .004), smoothstep(.86, .93, r)); c = mix(c, vec3(.17, .115, .070), smoothstep(.965, 1., r)); }
         // The sky stands in every living eye, as a small light above the pupil.
         if (cat < .5) { vec3 to = i.view + vec3(0., .85, 0.), side = normalize(cross(vec3(0., 1., 0.), i.view)); c = mix(c * 1.35, vec3(.80, .84, .90), smoothstep(.978, .992, dot(n, normalize(to + side * .35))) * .85); }
         if (i.color.w < .5) c = vec3(.1, .02, .02);

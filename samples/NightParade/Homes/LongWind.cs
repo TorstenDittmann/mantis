@@ -144,7 +144,9 @@ internal static class LongWind
             }) { Reach = 2.7f };
         }
         // By day the tenth mat says when somebody sits down here: the other nine are worn.
-        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "") yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        if (Of(w.Hour) is Hours.Day or Hours.Meal && w.Fact("wind.lesson") == "" && (w.Fact("wind.mat") == "" || w.Hour <= 14)) yield return new("wind.mat", Mat(9) + new Vector3(0, .1f, 0), "Feel the tenth mat", g => { g.Facts["wind.mat"] = "1"; g.Cue("rub", Mat(9), .4f); g.Tell("Nine mats are worn hollow by knees. On this one there is only lamp soot, from many evenings.", 340); }) { Reach = 2.4f };
+        // Whoever knows that somebody sits here in the evening can be the one, and wait for it on the mat.
+        if (w.Hour > 14 && Of(w.Hour) is (Hours.Day or Hours.Meal) && w.Fact("wind.mat") != "" && w.Fact("wind.lesson") == "" && w.Fact("wind.tonight") == "" && w.Running == null) yield return new("wind.wait", Mat(9) + new Vector3(0, .1f, 0), "Sit down until the lamps are lit", g => { g.Hour = Night + .05f; Sits(g); }) { Reach = 2.4f };
         if (Of(w.Hour) == Hours.Meal && w.Fact("wind.bowl") == "") yield return new("wind.bowl", Tenth, "Turn the tenth bowl over", g => { g.Facts["wind.bowl"] = g.Facts["wind.ate"] = "1"; g.Cue("cup", Tenth, .5f); g.Tell("Rice, and a slice of radish. Nobody looks up. One of them moves a little to the side.", 340); }) { Reach = 2.4f };
         yield break;
         mat: if (w.Fact("wind.tonight") == "") yield return new("wind.sit", Mat(9) + new Vector3(0, .1f, 0), "Sit down on the tenth mat", g => Sits(g)) { Reach = 2.7f };
@@ -212,7 +214,7 @@ internal static class LongWind
         void Look(string id, Vector3 at, string text, string what, float reach = 2.4f, bool kitchen = false) { var p = (kitchen ? Kitchen : Home).On(at.X, at.Y, at.Z); plan.Handles.Add(new("wind." + id, p, text, g => { g.Facts["wind." + id] = "1"; g.Cue("rub", p, .35f); g.Tell(what, 340); }) { Reach = reach, When = g => g.Fact("wind." + id) == "" }); }
         Look("peg", LongYard.PegAt(9) + new Vector3(0, .06f, 0), "Touch the tenth peg", "No fan. The wood is warm from being polished. A red cord is tied to it, twice.", 2.0f); Look("sandals", new(10.5f, .1f, LongYard.Gate + .72f), "Look at the sandals", $"{LongYard.Sandals} sandals in a row, set straight. All of them are for the left foot.", 3.2f);
         Look("words", LongHall.Words + new Vector3(0, .2f, .1f), "Look at the paper", "One sign, as tall as a child: Right. The brush did not hesitate anywhere.", 4.2f); Look("fish", LongHall.Fish + new Vector3(0, .2f, 0), "Look at the bundle", "The wooden fish that gives the beat, wrapped into a blanket like somebody who sleeps.");
-        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and room for one more. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
+        Look("bed", LongHall.Bed + new Vector3(0, .1f, 0), "Look at the empty place", "Nine beds, and a gap. The boards there have been wiped this morning."); Look("clapper", LongYard.Clapper, "Knock on the clapper", "It is wrapped in cloth. It says as much as a hand on a sleeve.", 2.5f, true);
     }
 
     // ---------------------------------------------------------------- the picture

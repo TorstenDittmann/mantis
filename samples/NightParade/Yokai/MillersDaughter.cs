@@ -41,7 +41,7 @@ internal sealed class MillersDaughter : Hunt
             // For what he got this time he pays the smaller sum, whatever stood on the paper.
             int mon = w.Fact("mill.suzu") == "given" ? 20 : Tale.Town.Owed(w); w.Facts["mill.paid"] = "1"; if (mon > 0) Tale.Town.Pay(w, mon);
             if (w.Fact("mill.suzu") == "given") return w.Fact("mill.terms") == "quiet" ? "“Quiet,” he says. “That is what it said on the paper.”" : "“It is quiet,” he says, and counts out twenty.";
-            return mon switch { 0 => "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.", 40 => "He counts forty mon into your hand, and does not look at the water.", _ => "He counts twenty mon into your hand, and then he counts them again." };
+            return mon switch { 0 => "“Dead, it said on the paper.” He turns the paper round, as if there were more on the back.", 40 => "He counts forty mon into your hand, and does not look at the water.", _ => "He counts twenty mon into your hand, slowly, like bags." };
         }
         return now switch
         {
@@ -63,7 +63,7 @@ internal sealed class MillersDaughter : Hunt
         {
             "killed" => "She looks at the water and does not answer.",
             "bound" => "“Can it bow in there? There is no room to bow in there.”",
-            "settled" when w.Fact("mill.suzu") == "given" => "“It is only in the evenings,” she says. “One gets used to the cold.”",
+            "settled" when w.Fact("mill.suzu") == "given" => "“It is only in the evenings,” she says. “After a while my feet do not mind.”",
             "settled" when w.Fact("mill.suzu") == "free" => "“He is not good at it yet,” she says. “He forgets to bow.”",
             "settled" => "“It taught me to set a finger! Look. You pull, and then you are sorry, and then it is right again.”",
             _ => "“If you bow, it has to bow too. But you must not be rude while it does. That is the rule.”"
@@ -318,7 +318,7 @@ internal sealed class MillersDaughter : Hunt
         if (!k.Hostile && k.Mood != KappaMood.Kneel) return far > 5.5f && Far(h.Feet, Bank) > 3.4f ? Walk(Bank, Far(h.Feet, Bank) > 8) : Look(k.Head, default);
         if (k.Mood == KappaMood.Kneel)
         {
-            if (n.Wish == Verdict.None) n.Wish = (Verdict)(1 + (int)(random.Value() * 2.999f)); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
+            if (n.Wish == Verdict.None) n.Wish = w.Wishes(random); var wish = Right_(w) && !(n.Wish == Verdict.Settled && k.Insulted) ? n.Wish : Verdict.Killed; if (k.Ticks < 240) return Look(k.Head, default, .06);
             if (far > (wish == Verdict.Killed ? 1.25f : 2.6f)) return Walk(k.Feet, false) with { Held = None }; return Look(k.Head, wish == Verdict.Bound ? new(Held: Reload) : n.Wait > 0 ? default : Press(wish == Verdict.Settled ? Interact : Fire));
         }
         if (h.Act == Act.Held) return n.Wait == 0 && random.Chance(.06f + .06f * skill) ? Press(Fire) : default;

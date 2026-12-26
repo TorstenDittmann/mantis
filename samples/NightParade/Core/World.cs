@@ -45,16 +45,20 @@ public sealed partial class ProjectGame
     }
     private JsonObject Remembered() { var all = new JsonObject(); foreach (var (name, value) in Facts) all[name] = value; return all; }
 
+    /// <summary>For the players of whole games: which ending this one chooses by its character, three times out of four. None chooses by chance.</summary>
+    internal Verdict Leans;
+    internal Verdict Wishes(Mantis.Core.SeededRandom random) { var any = (Verdict)(1 + (int)(random.Value() * 2.999f)); return Leans != Verdict.None && random.Chance(.75f) ? Leans : any; }
+
     /// <summary>The foe that everybody watches: the closest one that means harm.</summary>
     private void Choose() => Rival = Foes.Where(f => f.Here && (f.Hostile || f == Ape && Chapter is not Chapter.Free)).MinBy(f => Far(f.Feet, Hunter.Feet));
 
-    private JsonObject Spot() => Spot(Coast.Skiff.Of(this).Aboard ? Coast.Skiff.Landing : Coast.Ferry.Of(this).Aboard ? Coast.Ferry.Of(this).Back : Hunter.Feet);
+    private JsonObject Spot() => Spot(Coast.Skiff.Of(this).Aboard ? Coast.Skiff.Landing : Coast.Mine.Of(this).Aboard ? Coast.Mine.Of(this).Back(this) : Coast.Ferry.Of(this).Aboard ? Coast.Ferry.Of(this).Back : Hunter.Feet);
     private JsonObject Spot(Vector3 at) => new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["y"] = (double)at.Y, ["yaw"] = Hunter.Yaw, ["contract"] = Running?.Id };
 
     /// <summary>Stand somewhere on the island, and go on with the contract that was open there.</summary>
     private void Roam(JsonObject from)
     {
-        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Dog.Treads = null; Hunter.Deck = null;
+        Foes.Clear(); Ape.Go(Mood.Gone); Rival = null; Fire = false; Coast.Skiff.Of(this).Reset(); Coast.Knocks.Of(this).Quits(); Coast.Mine.Of(this).Reset(); Coast.Ferry.Of(this).Reset(); Dog.Rides = null; Dog.Treads = null; Hunter.Deck = null;
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         // On a floor, in a hut or upstairs, one comes back to that floor and not to the earth below it.
@@ -136,7 +140,7 @@ public sealed partial class ProjectGame
         if (Running != null) foreach (var h in Running.Handles(this)) Try(h);
         foreach (var soul in Souls)
             if (soul.Here && Far(soul.Feet, Hunter.Feet) < 3)
-                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + soul.Name, w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
+                Try(new("soul." + soul.Id, soul.Feet + new Vector3(0, 1.45f, 0), "Talk to " + (soul.Name.StartsWith("The ") ? "the " + soul.Name[4..] : soul.Name), w => { w.Speak(soul.Says(w), 300); w.Facts["met." + soul.Id] = "1"; }) { Reach = 2.8f });
         return best;
     }
 

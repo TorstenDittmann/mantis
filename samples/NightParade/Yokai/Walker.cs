@@ -47,7 +47,7 @@ internal sealed class Walker
 
     public void Tick(ProjectGame w)
     {
-        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore); Teahouse.Word(w);
+        var h = w.Hunter; float moved = Far(h.Feet, h.FeetBefore); Teahouse.Word(w); Teahouse.Lives(w);
         // The first night after the pond belongs to the one behind you. The lamp waits for the second.
         if (!Air.Dark(w) && w.Fact("hunt.mill") is "killed" or "bound" or "settled" && w.Fact("mill.night") == "") w.Facts["mill.night"] = "over"; if (moved > 2) { Reset(); return; }
         Quiet = Here ? 0 : Quiet + 1; if (_rest > 0) _rest--; if (Mood == WalkerMood.None && (w.Fact("walker") != "" || !Air.Dark(w) || w.Rival != null || w.Running != null || _rest > 0)) { _walked = 0; return; }

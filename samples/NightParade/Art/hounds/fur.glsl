@@ -34,6 +34,8 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_SHELL
     // On the face, where the hair is as short as on a brush, there is hardly any dark between the hairs.
     if (i.color.z > 1.5) { face = 1.; i.color.z -= 2.; tone = mix(1., tone, .30); shade = mix(.84, .93, along); }
+    // Legs, throat and belly of the own dog are ivory, and dark roots between pale hairs would stand there like pepper.
+    else if (wild < .5 && cat < .5) { float pale = 1. - smoothstep(.15, .60, i.color.x); tone = mix(tone, mix(1., tone, .38), pale); shade = mix(shade, mix(.76, .92, along), pale); face = pale * .7; }
 #endif
 #ifdef MATERIAL_PLUSH
     // Here the second number says how dry and clean the hair is, and nothing has a black tip.
@@ -53,7 +55,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (wild > 5.5 && wild < 6.5) c *= .76; // A wolf has no white face.
 #endif
 #ifdef MATERIAL_PLUSH
-    c *= mix(vec3(.16, .125, .11), vec3(1.), clamp(clean, 0., 1.));
+    c *= mix(vec3(.16, .125, .11), vec3(1.), clamp(clean, 0., 1.)); if (wild > 5.5 && wild < 6.5) c *= .92;
 #endif
     if (feline) {
         shade = mix(.82, 1., smoothstep(0., .7, along));

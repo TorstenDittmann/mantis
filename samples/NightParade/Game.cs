@@ -122,7 +122,7 @@ public sealed partial class ProjectGame : MenuGame
     protected override void Anew()
     {
         if ((Staged ?? Show.Stage) != null) return;
-        GoOut(); (Voice, VoiceTicks) = ("", 0); Tell("Every light down there is a place, and every road is open.", 330);
+        GoOut(); (Voice, VoiceTicks) = ("", 0); Tale.Sixtieth.Begins(this);
     }
 
     /// <summary>One sits down in the litter, and four men carry it into the forest until it is night.</summary>
@@ -239,8 +239,8 @@ public sealed partial class ProjectGame : MenuGame
 
         input = Hunter.Lamp.Tick(read ? default : input);
         input = Hunter.Bow.Tick(Hunter.Hook.Tick(read ? default : input));
-        var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
-        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this); ferry.Carry(this);
+        var skiff = Coast.Skiff.Of(this); skiff.Tick(this); var mine = Coast.Mine.Of(this); input = mine.Tick(this, read ? default : input); var ferry = Coast.Ferry.Of(this); ferry.Tick(this);
+        Hunter.Tick(read ? default : Still(input)); skiff.Carry(this); mine.Carry(this); ferry.Carry(this);
         if (!read && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
