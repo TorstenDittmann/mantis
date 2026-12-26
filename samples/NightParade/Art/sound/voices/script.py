@@ -30,6 +30,9 @@ for file in sorted(glob.glob(os.path.join(root, "**", "*.cs"), recursive=True)):
         if not says or len(says[0]) < 3 or "IndexOf" in text: continue
         id = number(text); who = old.get(id, {}).get("who") or next((w for n, w in names if n in re.sub("“[^”]*”", "", text)), None)
         if any(l["id"] == id for l in script): continue
+        # A note on the map, a board on a post, a paper on a wall and what the hunter picks: words that are read.
+        if who in (None, "?") or id not in old:
+            if re.search(r"”\\n[^“]*$", text) or text.startswith(("Take it: “", "Below it stands")) or file.endswith("Guidepost.cs"): who = "-"
         line = {"id": id, "who": who or "?", "says": joined(says), "text": text}
         if "parts" in old.get(id, {}): line["parts"] = old[id]["parts"]
         for more in ("how", "gap"):
