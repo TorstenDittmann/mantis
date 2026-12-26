@@ -163,6 +163,8 @@ internal static class Layers
         On("wheel-turn", new Layer("wheel_back", .9f, 6, 60) { Pitch = .8f, Vary = .05f, Priority = 4 }); On("wheel-rings", new Layer("anvil", .8f, 5, 80) { Pitch = .72f, Vary = .05f, Priority = 5 }, new Layer("steel_block", .7f, 3, 40) { Vary = .06f }); On("wheel-falls", new Layer("trunk", 1, 7, 90) { Pitch = .7f, Vary = .06f, Priority = 5 }, new Layer("anvil", .35f, 5, 60) { Pitch = .5f, Vary = .06f, Priority = 4 });
         // One armour alone on a road. The foot of its spear on hard ground is heard from far away, and its step beside your own.
         On("spear-foot", new Layer("coast_drum", .55f, 9, 130) { Pitch = 1.25f, Vary = .02f, Dull = 1900, Priority = 4 }, new Layer("wood_tap", .9f, 7, 90) { Pitch = .62f, Vary = .03f, Dull = 2600, Priority = 4 }); On("spear-step", new Layer("foot_dirt", .7f, 3, 34) { Vary = .10f, Priority = 2 }, new Layer("wood_tap", .22f, 2, 24) { Pitch = 1.5f, Vary = .12f });
+        // Steel that leaves a scabbard slowly, because somebody means to be polite about it.
+        On("sheath", new Layer("steel_ready", .7f, 2.5f, 26) { Pitch = .86f, Priority = 3 }, new Layer("cloth", .5f, 1.5f, 10));
         // He hums into the net on his knees. One hears him only when one passes his house.
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });

@@ -201,7 +201,7 @@ internal sealed class Nights
         for (float on = 72; on < 116; on += 6) { float at = s + way * on; var spot = Hounds.Roadside.On(Hounds.Roadside.Coast, at); if (MathF.Abs(at - before) < 120 || Far(spot, h.Feet) < 60 || !Lonely(spot)) continue; Lost.Place(spot, Flat(h.Feet - spot), Alone.Drills); _w.Facts["road.met"] = FormattableString.Invariant($"{Night}:{at:F0}"); _w.Facts["road.lost"] = "seen"; return; }
     }
 
-    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); } }
+    public static void Draw(Canvas canvas, ProjectGame w) { if (Games.TryGetValue(w, out var n)) { n.Show(canvas); WheelShape.Draw(canvas, n.Wheel); AskersShape.Draw(canvas, w, n.Three); } }
     private void Show(Canvas canvas)
     {
         var m = Lost; if (m.Mood == Alone.Away) return; var p = RankPose.Between(m.Was, m.Pose, canvas.Blend); float away = Vector3.Distance(canvas.Eye, p.Feet); if (away > 160 || !canvas.Sees(p.Feet, 4, 160)) return; float time = canvas.Time, dusk = Air.Dark(_w) ? 1 : 0; static float D(int k, uint s) => SeededNoise.At(k, seed: 2500 + s);

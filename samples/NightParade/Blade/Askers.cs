@@ -100,7 +100,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
         if (part == Steel && Armed) { w.Cue("clash", at, .9f); all.Struck(this); if (Mood == Bears_.Reels) Loses(); return 0; }
-        float cost = force * (part == Skull ? 1.5f : part == Legs ? .7f : 1) * (Open ? 1.3f : 1); Wounds += cost; Hurt[part] += cost; Health -= cost; w.Cue("flesh", at, .7f); all.Struck(this); if (Health <= 0) { Health = 0; w.Cue("breath", at, .7f); Go(role == 0 ? Bears_.Falls : Bears_.Kneels); all.Fell(this); return cost; }
+        float cost = force * (part == Skull ? 1.5f : part == Legs ? .7f : 1) * (Open ? 1.3f : 1); Wounds += cost; Hurt[part] += cost; Health -= cost; w.Cue("flesh", at, .7f); all.Struck(this); if (Health <= 0) { Health = 0; Go(role == 0 ? Bears_.Falls : Bears_.Kneels); all.Fell(this); return cost; }
         if (Mood != Bears_.Strikes || Ticks < Now.Winds - 10 || force > 9) { _way = Unit(Flat(Feet - w.Hunter.Feet)); Go(Bears_.Reels); } return cost;
     }
 }
