@@ -37,6 +37,7 @@ internal static partial class All
         Stall,
         Guidepost, Beacons,
         Sticks,
+        Tanuki,
         Tea,
         Temple,
         Travellers,

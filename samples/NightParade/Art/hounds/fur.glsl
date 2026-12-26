@@ -1,13 +1,15 @@
 // The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
 //   instance: x 0 a dog and 1 a deer, y how wet it is, z blood, w the bristling back
 //   A cat has x 2 for three colors, 3 for bars and 4 for black, and a fox 5: then x of the color goes from white to the coat, and y is black.
-//   A wolf has 6, a serow 7 and the Nozuchi and a boar 8, and a young boar 9. They wear the coats of a dog and of a deer in other colors.
+//   A wolf has 6, a serow 7 and the Nozuchi and a boar 8, a young boar 9 and a tanuki 10. They wear the coats of a dog and of a deer in other colors.
 vec3 coat(vec3 m, float along, float dice, float deer, float wild) {
     vec3 ivory = mix(vec3(.45, .375, .275), vec3(.54, .49, .41), deer), red = mix(vec3(.40, .150, .042), vec3(.180, .122, .077), deer), tip = vec3(.030, .020, .016);
-    if (wild > 8.5) { ivory = vec3(.46, .345, .200); red = vec3(.125, .066, .028); tip = vec3(.040, .024, .014); } else if (wild > 7.5) { ivory = vec3(.235, .185, .120); red = vec3(.092, .065, .039); tip = vec3(.024, .019, .014); } else if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
+    if (wild > 9.5) { ivory = vec3(.44, .375, .275); red = vec3(.150, .112, .072); tip = vec3(.0085, .0092, .0105); } else if (wild > 8.5) { ivory = vec3(.46, .345, .200); red = vec3(.125, .066, .028); tip = vec3(.040, .024, .014); } else if (wild > 7.5) { ivory = vec3(.235, .185, .120); red = vec3(.092, .065, .039); tip = vec3(.024, .019, .014); } else if (wild > 6.5) { ivory = vec3(.40, .375, .335); red = vec3(.066, .058, .051); tip = vec3(.014, .012, .011); } else if (wild > 5.5) { ivory = vec3(.40, .355, .29); red = vec3(.165, .128, .092); tip = vec3(.018, .015, .013); }
     vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
     // Wool below is paler and duller than the hairs above it.
     c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
+    // The mask and the legs of a tanuki are black down to the skin, and every other hair on its back has a dark tip.
+    if (wild > 9.5) return mix(mix(c, tip, smoothstep(.5, .9, along) * step(.62, dice) * smoothstep(.3, .7, m.x) * .8), tip * mix(.55, 1., along), smoothstep(.30, .70, m.y + (dice - .5) * .30));
     return mix(c, tip, smoothstep(.55, .9, along) * step(1. - m.y * .62, dice) * .9);
 }
 void surface(inout Surface s, SurfaceInput i) {
