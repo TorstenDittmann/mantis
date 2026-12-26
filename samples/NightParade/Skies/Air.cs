@@ -20,7 +20,7 @@ internal sealed class Air
     private static Func<float, float, float> Heights()
     {
         const int side = Side + 2; float x0 = Isle.Middle.X - Spacing * (Side / 2 + 1), z0 = Isle.Middle.Z - Spacing * (Side / 2 + 1); var all = new float[side * side];
-        Parallel.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
+        Backstage.For(0, side, k => { for (int i = 0; i < side; i++) all[k * side + i] = Isle.Shape(x0 + i * Spacing, z0 + k * Spacing); });
         return (x, z) =>
         {
             float u = Math.Clamp((x - x0) / Spacing, 0, side - 1.001f), v = Math.Clamp((z - z0) / Spacing, 0, side - 1.001f); int i = (int)u, k = (int)v; int at = k * side + i;
@@ -85,7 +85,9 @@ internal sealed class Air
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
         _spell = Over(w, canvas.Eye); if (w.Wetted) _spell = _spell with { Rain = MathF.Max(_spell.Rain, .1f), Wet = MathF.Max(_spell.Wet, .3f) };
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        // Who moves the moon also sweeps the air before it.
+        if (Sites.All.Sky(w) is { } made) _spell = _spell with { Mist = _spell.Mist * .3f * (1 - .7f * made.Swept), Clouds = _spell.Clouds * (1 - made.Swept) };
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, Sites.All.Sky(w) is { } other ? other.Hour : w.Hour, w.Season) { Compass = Sites.All.Sky(w)?.Compass, Bright = Sites.All.Sky(w)?.Bright ?? 0, Moon = Sites.All.Sky(w)?.Moon ?? 3.2f, Swept = Sites.All.Sky(w)?.Swept ?? 0, Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
         // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
         _fresh = false;
     }

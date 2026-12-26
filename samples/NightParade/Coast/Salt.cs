@@ -160,7 +160,7 @@ internal sealed class Salt
     // ---------------------------------------------------------------- the picture
 
     private const float Reach = 430, Late = 60; private static bool _made; private ParticleEmitter[]? _steam, _smoke; private readonly ParticleEmitter[]?[] _fire = new ParticleEmitter[2][];
-    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Task.Run(() => { foreach (var piece in People.Ahead(("suga", Likeness.Kind.Out, false), ("masa", Likeness.Kind.Out, false), ("suga", Likeness.Kind.Out, true), ("masa", Likeness.Kind.Out, true))) piece(); }); }
+    private static void Come() { if (_made || OperatingSystem.IsBrowser()) return; _made = true; Backstage.Run(() => { foreach (var piece in People.Ahead(("suga", Likeness.Kind.Out, false), ("masa", Likeness.Kind.Out, false), ("suga", Likeness.Kind.Out, true), ("masa", Likeness.Kind.Out, true))) piece(); }); }
     public void Draw(Canvas canvas, ProjectGame w)
     {
         float away = Vector3.Distance(canvas.Eye, Middle), t = canvas.Time, hour = w.Hour; if (away > Reach) return; if (away < 190) Come(); bool one = One(w), two = Two(w); bool ready = !SaltYard.Fields.Beside() & !SaltYard.Huts[0].Beside() & !SaltYard.Huts[1].Beside() & !SaltYard.Boils.Beside() & (!one || !SaltYard.Cold.Beside()) & (!two || !SaltYard.Sacks.Beside()); if (!ready && away > Late) return;

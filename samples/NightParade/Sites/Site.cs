@@ -44,6 +44,8 @@ internal sealed class Site(string id)
 
     /// <summary>How far the eyes are closed, from 0 to 1.</summary>
     public Func<ProjectGame, float, float>? Lid { get; init; }
+    /// <summary>Another sky, for whoever moves the moon. Nobody else notices it.</summary>
+    public Func<ProjectGame, OwnSky?>? Sky { get; init; }
     public Action<Canvas, ProjectGame>? Draw { get; init; }
     /// <summary>What takes long to make, in pieces. It is made beside the game while one is still <see cref="Ahead"/> metres away, in a browser one piece in every few pictures.</summary>
     public Func<IEnumerable<Action>>? Parts { get; init; }
@@ -53,3 +55,11 @@ internal sealed class Site(string id)
 
     internal bool Near(Vector3 from) => Reach <= 0 || Exact.Far(At(), from) < Reach;
 }
+
+/// <summary>A sky that somebody has made for themselves.</summary>
+/// <param name="Hour">The hour for the sky alone.</param>
+/// <param name="Compass">Where its north is, in radians.</param>
+/// <param name="Bright">How many stops brighter the picture is.</param>
+/// <param name="Moon">The size of the moon. In all other nights it is 3.2.</param>
+/// <param name="Swept">How much of the haze and of the clouds is gone, from 0 to 1.</param>
+internal readonly record struct OwnSky(float Hour, float Compass, float Bright, float Moon = 3.2f, float Swept = 0);
