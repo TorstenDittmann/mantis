@@ -26,7 +26,15 @@ internal sealed class Fireside : Hunt
     /// <summary>How white it is there. The snow comes and goes slowly, also when the story is over.</summary>
     private sealed class White { public float Much; }
     private static readonly ConditionalWeakTable<ProjectGame, White> Whites = [];
-    internal static void Step(ProjectGame w) { var much = Whites.GetValue(w, _ => new()); much.Much = w.Running is Fireside ? MathF.Min(1, much.Much + 1 / 540f) : MathF.Max(0, much.Much - 1 / 3600f); }
+    internal static void Step(ProjectGame w) { var much = Whites.GetValue(w, _ => new()); Calls(w); much.Much = w.Running is Fireside ? MathF.Min(1, much.Much + 1 / 540f) : MathF.Max(0, much.Much - 1 / 3600f); }
+    /// <summary>Whoever has been there by day, or has heard of him, sees the smoke when it gets dark, and thinks of the second bowl. On two evenings, and never again after that.</summary>
+    private static void Calls(ProjectGame w)
+    {
+        if (w.Tick % 240 != 0) return; if (w.Hour is > 8 and < 18) w.Facts.Remove("charcoal.dusk");
+        if (!Dark(w) || w.Fact("charcoal.dusk") != "" || w.Hour < 12 || w.Hour > 22 || w.Running != null || w.Chapter != Chapter.Free || w.VoiceTicks > 0 || w.LineTicks > 0 || w.Fact("hunt.ape") == "" || w.Fact("hunt.satori") != "" || w.Fact("rest.satori") != "" || w.Fact("seen.charcoal") == "" && w.Fact("told.charcoal") == "" || w.Fact("charcoal.night") == "2" || Tale.Quiet.Here(w)) return;
+        float far = Far(w.Hunter.Feet, Isle.Of("charcoal").At); if (far is < 110 or > 700) return; w.Facts["charcoal.dusk"] = "1";
+        w.Facts["charcoal.night"] = w.Fact("charcoal.night") == "" ? "1" : "2"; w.Tell(w.Fact("charcoal.saw") != "" ? "Over the trees stands the smoke of the charcoal burner. By now the second bowl is out." : "Over the trees stands a thin smoke. The charcoal burner is cooking, and it smells of enough for two.", 380); Tale.Heard.Mind(w, "charcoal", "He lives alone, and cooks for two.\nThe smoke over the trees, when it gets dark");
+    }
     internal static float Lid(ProjectGame w, float blend) => w.Running is Fireside && Of(w).Sits is >= 0 and var sits ? Offering.Blink(w.Tick - sits + blend) : 0;
     internal static void Forget(ProjectGame w) => Whites.Remove(w);
     internal static bool Snowy(ProjectGame w) => Whites.TryGetValue(w, out var much) && much.Much > .02f;

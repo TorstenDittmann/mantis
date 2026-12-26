@@ -161,7 +161,7 @@ internal static class LoneBell
     private static readonly (string Hunt, string Sign)[] Others = [("ape", "ヒヒ"), ("mill", "カッパ"), ("lantern", "リン"), ("water", "ツララ")];
     private static readonly House[] Added = [.. Others.Select((o, i) => new House("bell-name-" + o.Hunt, (m, _, _) => Name(m, o.Sign, -.27f + (i + (i > 1 ? 1 : 0)) * .135f, .68f, .058f, Fresh, .085f), 1))];
     private static string Called(ProjectGame w, string hunt) => Tale.Leaves.Ended(w).Where(e => e.Hunt == hunt).Select(e => e.Name).FirstOrDefault() ?? "";
-    private static int Killed(ProjectGame w) => Others.Count(o => w.Fact("hunt." + o.Hunt) == "killed");
+    private static int Killed(ProjectGame w) => Others.Count(o => w.Fact("hunt." + o.Hunt) == "killed" && !Tale.Quiet.Fell(w, o.Hunt));
     private static int Written(ProjectGame w) => Others.Count(o => w.Fact("bell.name." + o.Hunt) != "");
     /// <summary>How often it rings in the evening.</summary>
     public static int Strokes(ProjectGame w) => 4 + Killed(w) - Written(w);
@@ -210,7 +210,7 @@ internal static class LoneBell
         w.Facts["bell.left"] = (left - 1).ToString(); w.Facts["bell.next"] = (now + Apart).ToString(); w.Facts["bell.rang"] = now.ToString();
         // From the other end of the island it comes as if from behind the next hill.
         var from = far < 420 ? Middle : h.Eyes + Exact.Scale(Exact.Unit(Exact.Flat(Middle - h.Feet)), 400); w.Cue("lone-bell", from, 1); if (far < .6f && h.Eyes.Y > Middle.Y - .5f) h.Shake = MathF.Max(h.Shake, 1.2f);
-        if (far > 60 && w.Fact("bell.heard") == "") { w.Facts["bell.heard"] = "1"; w.Tell("Somewhere on the mountain a bell rings. In the houses somebody begins to count.", 420); }
+        if (far > 60 && w.Fact("bell.heard") == "" && !Tale.Quiet.Here(w)) { w.Facts["bell.heard"] = "1"; w.Tell("Somewhere on the mountain a bell rings. In the houses somebody begins to count.", 420); }
     }
 
     // ---------------------------------------------------------------- the picture
