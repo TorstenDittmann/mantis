@@ -91,6 +91,11 @@ public sealed partial class Impostor
     public ImpostorOptions Options { get; }
     /// <summary>The card. Draw it with <see cref="RenderPass.Color"/> and use <see cref="Shadow"/> as its caster.</summary>
     public Mesh Mesh { get; private set; } = null!;
+    /// <summary>
+    /// The same card with four triangles in place of twelve. Use it in place of <see cref="Mesh"/>, or as one more detail level
+    /// behind it, for woods where thousands of cards are only a few pixels high. It covers a little more empty space.
+    /// </summary>
+    public Mesh Distant => field ??= Coarse();
     /// <summary>A closed hull with the average outline of the views, as a cheap caster for far shadows.</summary>
     public Mesh Shadow { get; private set; } = null!;
     /// <summary>
@@ -445,6 +450,33 @@ public sealed partial class Impostor
         for (uint i = 0; i < Bands; i++)
             new uint[] { 2 * i, 2 * i + 3, 2 * i + 1, 2 * i, 2 * i + 2, 2 * i + 3 }.CopyTo(indices, 6 * i);
         return new(vertices, indices) { Material = material, Impostor = this };
+    }
+
+    // Two strips that cover all that the strips of the full card cover.
+    private Mesh Coarse()
+    {
+        const int Middle = Bands / 2;
+        var fine = Mesh.Vertices;
+        float Half(int row) => fine[2 * row + 1].UV.X - .5f;
+        float top = Half(0), middle = Half(Middle), bottom = Half(Bands);
+        for (int k = 1; k < Middle; k++)
+        {
+            float part = (float)k / Middle;
+            middle = MathF.Max(middle, MathF.Max(top + (Half(k) - top) / part, bottom + (Half(Bands - k) - bottom) / part));
+        }
+        // Wider than the view the card would show the next one, so the ends take what is missing.
+        middle = MathF.Min(middle, .5f);
+        for (int k = 1; k < Middle; k++)
+        {
+            float part = (float)k / Middle;
+            top = MathF.Max(top, (Half(k) - middle * part) / (1 - part));
+            bottom = MathF.Max(bottom, (Half(Bands - k) - middle * part) / (1 - part));
+        }
+        ReadOnlySpan<float> halves = [top, middle, bottom];
+        var vertices = new Vertex[6];
+        for (int i = 0; i < vertices.Length; i++)
+            vertices[i] = fine[i] with { UV = new(.5f + ((i & 1) == 0 ? -.5f : .5f) * 2 * MathF.Min(halves[i / 2], .5f), i / 2 * .5f) };
+        return new(vertices, [0, 3, 1, 0, 2, 3, 2, 5, 3, 2, 4, 5]) { Material = Mesh.Material, Impostor = this };
     }
 
     // Rings as wide as the lowest row of views shows the mesh on average. A little narrower than the leaves, so that

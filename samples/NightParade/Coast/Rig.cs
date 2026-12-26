@@ -67,7 +67,10 @@ internal sealed class Rig
         m.Tube(Boat.Inside, [new(Side, .06f, Foot), new(Side, 1.6f, Foot), new(Side, 3.0f, Foot), new(Side, Top + .14f, Foot)], t => .046f - .016f * t, new(1.15f, 1.04f, .90f), 11, null, 0, true); m.Box(Boat.Tarred, new(.26f, .14f, .30f), new Vector3(Side, .12f, Foot), null, .012f);
         m.Lash(Looks.Rope, new(Side, .60f, Foot), Vector3.UnitY, .050f, .011f, 5); m.Lash(Looks.Rope, new(Side, Top + .02f, Foot), Vector3.UnitY, .036f, .009f, 4);
         // It stands a hand beside the middle, so that whoever sculls sees the dog and the lantern. One stay goes to the bow, and the rope that lifts the yard comes down beside the mast.
-        m.Tube(Looks.Rope, [new(Side, Top, Foot), new(.02f, 1.12f, 3.38f)], _ => .008f, null, 6); m.Tube(Looks.Rope, [new(Side + .02f, Top - .02f, Foot - .04f), new(Side + .055f, 1.9f, Foot - .07f), new(Side + .055f, .98f, Foot - .05f)], _ => .008f, null, 6); m.Lash(Looks.Rope, new(Side, .98f, Foot), Vector3.UnitY, .046f, .010f, 7);
+        m.Tube(Looks.Rope, [new(Side + .02f, Top - .02f, Foot - .04f), new(Side + .055f, 1.9f, Foot - .07f), new(Side + .055f, .98f, Foot - .05f)], _ => .008f, null, 6); m.Lash(Looks.Rope, new(Side, .98f, Foot), Vector3.UnitY, .046f, .010f, 7);
+    }, 4.4f) { Plain = 90 };
+    private static readonly House Stay = new("coast-stay", (m, _, _) => m.Tube(Looks.Rope, [new(Side, Top, Foot), new(.02f, 1.12f, 3.38f)], _ => .008f, null, 6), 4.4f) { Plain = 90 }, Cane = new("coast-cane", (m, _, _) =>
+    {
         m.Tube(Boat.Inside, [new(0, .85f, 2.95f), new(0, 1.55f, 3.12f), new(0, 1.86f, 3.36f), new(0, 1.90f, 3.62f)], t => .019f - .009f * t, new(.8f, .74f, .66f), 8, null, 0, true); foreach (float y in (float[])[.98f, 1.10f]) m.Lash(Looks.Rope, new(0, y, 2.98f), Vector3.UnitY, .024f, .008f, 4);
     }, 4.4f) { Plain = 90 };
     /// <summary>One bright line on a ripple.</summary>
@@ -77,12 +80,14 @@ internal sealed class Rig
     internal static readonly Vector3 Lamp = new(0, 1.68f, 3.60f);
     /// <summary>Where the hands loosen the rope.</summary>
     internal static readonly Vector3 Cleat = new(Side, .98f, Foot);
-    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Mast, Yard, Cloth, Line, Glint]) yield return () => { while (house.Ahead()) { } }; }
+    internal static IEnumerable<Action> Parts() { foreach (var house in (House[])[Mast, Stay, Cane, Yard, Cloth, Line, Glint]) yield return () => { while (house.Ahead()) { } }; }
 
     public void Draw(Canvas canvas, ProjectGame w, Matrix4x4 boat)
     {
         float h = float.Lerp(_hWas, _h, canvas.Blend), turn = float.Lerp(_turnWas, _turn, canvas.Blend), full = float.Lerp(_fullWas, _full, canvas.Blend), up = Easing.Smooth(h), lifts = Easing.Smooth(h / .35f), opens = Easing.Smooth((h - .12f) / .88f);
-        Mast.Draw(canvas, boat, moves: true);
+        // Before a low roof the mast is laid down along the boat, over the shoulder of whoever lies there.
+        float laid = Cave.Of(w).Laid(canvas.Blend); var foot = new Vector3(0, .62f, Foot); Mast.Draw(canvas, laid > 0 ? Matrix4x4.CreateTranslation(-foot) * Matrix4x4.CreateRotationZ(-.06f * laid) * Matrix4x4.CreateRotationX(-1.50f * laid) * Matrix4x4.CreateTranslation(foot + new Vector3(.40f * laid, .10f * laid, 0)) * boat : boat, moves: true); if (laid <= 0) Stay.Draw(canvas, boat, moves: true);
+        var cane = laid > 0 ? Matrix4x4.CreateTranslation(0, -.85f, -2.95f) * Matrix4x4.CreateRotationX(1.25f * laid) * Matrix4x4.CreateTranslation(0, .85f, 2.95f) * boat : boat; Cane.Draw(canvas, cane, moves: true);
         // When it is down it lies along the boat beside the mast, folded.
         var at = Matrix4x4.CreateRotationY(float.Lerp(PI / 2, turn, lifts)) * Matrix4x4.CreateTranslation(Vector3.Lerp(new(.44f, .74f, Foot + .15f), new(Side, float.Lerp(.80f, Top - .10f, up), Foot + .075f), lifts)) * boat; Yard.Draw(canvas, at, moves: true);
         Cloth.Draw(canvas, Matrix4x4.CreateScale(1, float.Lerp(.055f, 1, opens), float.Lerp(.16f, full is > -.06f and < .06f ? .06f : full, opens)) * at, Skies.Air.Dark(w) ? RenderPass.Color : RenderPass.Both, moves: true); // The lamp in the hand is so close that thin cloth would throw stripes on itself.
@@ -92,7 +97,7 @@ internal sealed class Rig
             Line.Draw(canvas, Matrix4x4.CreateScale(1, 1, far) * Matrix4x4.CreateWorld(from, -way, Vector3.UnitY) * boat, moves: true, copy: s + 1);
         }
         // The lantern hangs still while the boat moves under it.
-        bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, boat); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
+        bool lit = w.Hour is > 17.6f or < 5.8f; float t = canvas.Time; var hangs = Vector3.Transform(Lamp, cane); var lamp = Matrix4x4.CreateScale(.8f) * Matrix4x4.CreateRotationX(.05f * Sin(t * 1.7f)) * Matrix4x4.CreateRotationZ(.07f * Sin(t * 1.3f + 1)) * Matrix4x4.CreateTranslation(hangs); float flicker = 1 + .05f * Sin(t * 6.7f) + .04f * Sin(t * 15.3f);
         Shed.Paper.Draw(canvas, lamp, RenderPass.Color, light: lit ? Homestead.Glow(canvas) * flicker : .03f); if (lit) canvas.Lights.Add(LocalLight.Point(hangs - new Vector3(0, .05f, 0), new Vector3(1, .56f, .24f) * .20f * flicker, 10, Vector3.Distance(canvas.Eye, hangs) < 24) with { Scatter = .25f, Falloff = 1.2f, Specular = 1 });
         // The light runs ahead of the boat over the water, broken by every ripple.
         if (!lit) return; var bow = Vector3.TransformNormal(Vector3.UnitZ, boat); bow = Vector3.Normalize(bow with { Y = 0 }); var aside = new Vector3(bow.Z, 0, -bow.X); float level = Tides.Level(w), looks = Atan2(bow.X, bow.Z), swell = Tides.Swell(hangs); var waves = Tides.Waves(swell); double time = (w.Tick - 1 + canvas.Blend) / 60.0;

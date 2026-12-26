@@ -40,10 +40,6 @@
           1,
           0
         ]
-      },
-      "textures": {
-        "picture": "color",
-        "facts": "2d"
       }
     },
     "island_leaf": {
