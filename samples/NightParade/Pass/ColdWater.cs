@@ -282,7 +282,7 @@ internal sealed class ColdWater : Hunt
     }
     private static bool Go(ref Vector3 feet, ref Vector3 ahead, Vector3 to, float speed) { var way = Flat(to - feet); if (Length(way) < .12f) return true; ahead = Turn(ahead, Unit(way), .10f); feet = Guest.Floor(feet + Scale(Unit(way), speed / 60)); return false; }
     private static void Closing(ProjectGame w, Now n) { if (n.Since > 260) n.Frost = MathF.Max(0, n.Frost - 1 / 700f); }
-    private static void End_(ProjectGame w, Verdict verdict, string last) { w.Finish(verdict); if (w.Fresh == "water") w.FreshTicks = -300; w.Speak(last, 480); }
+    private static void End_(ProjectGame w, Verdict verdict, string last) { w.Finish(verdict); Blade.Hands.Learns(w, "warm", Blade.Hands.How(verdict)); if (w.Fresh == "water") w.FreshTicks = -300; w.Speak(last, 480); }
 
     // ---------------------------------------------------------------- what one hears
 
