@@ -10,10 +10,10 @@ Stroke strokeOf(vec2 p, vec2 size, float turned) {
     Stroke r; r.over = -1.; r.one = .5; r.across = 0.; r.along = 0.; r.middle = p; vec2 g = p / (size * vec2(1.15, .85)), c = floor(g - .5);
     // Strokes are short enough that only the four nearest can cover a point.
     for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-        vec2 cell = c + vec2(float(x), float(y)); float a = hash21(cell + 3.7), b = hash21(cell * 1.7 + 91.3), order = hash21(cell + 517.1);
-        vec2 m = (cell + .5 + (vec2(a, b) - .5) * .5) * size * vec2(1.15, .85), d = p - m; float t = (hash21(cell + 41.) - .5) * turned, cs = cos(t), sn = sin(t); d = vec2(cs * d.x + sn * d.y, cs * d.y - sn * d.x) / size;
+        vec2 cell = c + vec2(float(x), float(y)); float order = hash21(cell + 517.1), a = fract(order * 37.7), b = fract(order * 291.3);
+        vec2 m = (cell + .5 + (vec2(a, b) - .5) * .5) * size * vec2(1.15, .85), d = p - m; float t = (fract(order * 1713.7) - .5) * turned, cs = cos(t), sn = sin(t); d = vec2(cs * d.x + sn * d.y, cs * d.y - sn * d.x) / size;
         // Both ends run out in single bristles.
-        float end = .86 - .26 * noise2(vec2(d.y * 9. + a * 40., b * 20.));
+        float end = .73 - .065 * (sin(d.y * 29. + a * 40.) + sin(d.y * 53. + b * 20.));
         if (abs(d.y) < .68 && abs(d.x) < end && order > r.over) { r.over = order; r.middle = m; r.one = a; r.across = d.y; r.along = d.x; }
     }
     return r;
