@@ -12,6 +12,37 @@ public sealed class PerformanceShortcutTests
         new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f) * size;
 
     [Fact]
+    public void HullMeshesKeepFaceOrderAndTriangleFans()
+    {
+        var material = new PbrMaterial(Vector4.One, .2f, .6f);
+        foreach (var hull in new[] { ConvexHull.Box(Vector3.One), ConvexHull.Cylinder(2, 1), ConvexHull.Ellipsoid(new(1, 2, 3)) })
+        {
+            var mesh = Geometry.Hull(hull, material);
+            Assert.Equal(material, mesh.Material);
+            int v = 0, i = 0;
+            for (int f = 0; f < hull.FaceCount; f++)
+            {
+                var face = hull.Face(f, out var normal);
+                uint first = (uint)v;
+                foreach (int corner in face)
+                {
+                    var vertex = mesh.Vertices[v++];
+                    Assert.Equal(hull.Points[corner], vertex.Position);
+                    Assert.Equal(normal, vertex.Normal);
+                }
+                for (uint j = 1; j + 1 < face.Length; j++)
+                {
+                    Assert.Equal(first, mesh.Indices[i++]);
+                    Assert.Equal(first + j, mesh.Indices[i++]);
+                    Assert.Equal(first + j + 1, mesh.Indices[i++]);
+                }
+            }
+            Assert.Equal(v, mesh.VertexCount);
+            Assert.Equal(i, mesh.Indices.Length);
+        }
+    }
+
+    [Fact]
     public void SightLinesMatchTheExactSlabTest()
     {
         var random = new Random(7);
