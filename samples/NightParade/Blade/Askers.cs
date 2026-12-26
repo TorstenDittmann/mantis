@@ -22,7 +22,7 @@ internal readonly record struct Hew(int Winds, int Falls, int Rests, Carry Back,
 /// <summary>One of the three. Role 0 talks, 1 holds the lantern, and 2 has never drawn.</summary>
 internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
 {
-    public const float Long = .72f; public float Tall => role switch { 0 => 1.12f, 1 => 1.03f, _ => 1.08f }; public const int Skull = 0, Chest = 1, Hips = 2, Legs = 3, Lamp = 4, Steel = 5;
+    public const float Long = .72f; public float Tall => role switch { 0 => 1.20f, 1 => 1.01f, _ => .96f }; public const int Skull = 0, Chest = 1, Hips = 2, Legs = 3, Lamp = 4, Steel = 5;
     public static readonly Carry Middle = new(new(.03f, .88f, .34f), new(0, .42f, .90f), new(0, -.9f, .42f)), Down = new(new(.24f, .74f, .16f), new(.10f, -.55f, .82f), new(0, -.82f, -.55f)), Aside = new(new(.40f, 1.02f, .16f), new(.92f, .25f, .10f), new(.1f, -.6f, .8f)), Short_ = new(new(.20f, .92f, .26f), new(-.10f, .30f, .94f), new(0, -.94f, .30f));
     private static readonly Hew[] Hews =
     [
@@ -36,7 +36,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public ManPose Pose, Was; public bool Armed { get; private set; } public bool Lies => Mood == Bears_.Falls; public bool Out => Mood is Bears_.Kneels or Bears_.Falls; public float Wounds { get; private set; } public (int Age, Vector3 At) Struck_ = (-999, default);
     /// <summary>Where he wants to stand, how fast he goes there, and what he looks at.</summary>
     public Vector3 Goal; public float Speed = 1.4f; public Vector3 Looks; public float Bows; public int Parried { get; private set; } public int Which { get; private set; }
-    public Hew Now => Hews[Which]; public bool Strikes => Mood == Bears_.Strikes; private bool _hit; private Vector3 _way, _aim; private float _twist, _bow, _low, _fall, _hands; private Carry _steel = Down;
+    public Hew Now => Hews[Which]; public bool Strikes => Mood == Bears_.Strikes; private bool _hit; private Vector3 _way, _aim; private float _twist, _bow, _low, _fall, _hands; private Carry _steel = Down; private float _gone;
 
     public bool There => all.Mood != Asks.Away; public override bool Here => There && !Out && all.Mood is Asks.Waits or Asks.Asks or Asks.Ready or Asks.Fights or Asks.Lets && There; public override bool Hostile => Here && all.Mood == Asks.Fights;
     public override bool Open => Mood == Bears_.Reels; public override bool Hard(int part) => part is Steel or Skull; public override bool Reachable => Hostile && role != 2; public override Vector3 Head => Body[Skull].A; public override Vector3 Heart => Body[Chest].A;
@@ -45,7 +45,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     public Vector3 Paper => Pose.World(new(-.26f, .78f + .30f * _hands - .4f * _low, .62f));
 
     public void Go(Bears_ mood) { (Mood, Ticks, _hit) = (mood, 0, false); if (mood is Bears_.Kneels or Bears_.Falls) Armed = false; }
-    public void Place(Vector3 at, Vector3 ahead) { Feet = Goal = Ground.On(at); Ahead = Unit(Flat(ahead)); Looks = Feet + Scale(Ahead, 5); Health = role == 0 ? 30 : role == 1 ? 18 : 14; (Armed, Parried, Wounds, Bows, Speed) = (false, 0, 0, 0, 1.4f); (_twist, _bow, _low, _fall, _hands) = (0, 0, 0, 0, role == 1 ? .4f : 0); _steel = Down; Struck_ = (-999, default); Array.Clear(Hurt); Go(Bears_.Stands); Set(); Was = Pose; Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
+    public void Place(Vector3 at, Vector3 ahead) { Feet = Goal = Ground.On(at); Ahead = Unit(Flat(ahead)); Looks = Feet + Scale(Ahead, 5); Health = role == 0 ? 30 : role == 1 ? 18 : 14; (Armed, Parried, Wounds, Bows, Speed) = (false, 0, 0, 0, 1.4f); (_twist, _bow, _low, _fall, _hands) = (0, 0, 0, 0, role == 1 ? -.85f : 0); _steel = Down; Struck_ = (-999, default); Array.Clear(Hurt); Go(Bears_.Stands); Set(); Was = Pose; Array.Copy(Body, Before, Body.Length); if (!w.Foes.Contains(this)) w.Foes.Add(this); }
     public void Leave() { w.Foes.Remove(this); Go(Bears_.Stands); Armed = false; }
     public void Draws() { if (Armed || role == 2) return; Armed = true; _steel = Down; w.Cue("sheath", Feet + new Vector3(0, .9f, 0), role == 0 ? .8f : .5f); }
     public void Lowers() { Armed = false; if (!Out) Go(Bears_.Stands); }
@@ -61,7 +61,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
 
     public override void Tick()
     {
-        Array.Copy(Body, Before, Body.Length); Was = Pose; if (!There) return; Ticks++; Age++; var h = w.Hunter; float bow = Bows, twist = 0, low = 0, fall = 0, hands = role == 1 ? .4f : role == 2 && all.Mood is Asks.Ready or Asks.Fights ? 1 : 0, quick = .12f; var goal = Goal; float speed = Speed; var want = role == 1 ? Short_ : Middle; bool fights = all.Mood is Asks.Ready or Asks.Fights;
+        Array.Copy(Body, Before, Body.Length); Was = Pose; if (!There) return; Ticks++; Age++; var h = w.Hunter; bool asks = all.Mood is Asks.Waits or Asks.Asks or Asks.Lets; float bow = Bows, twist = 0, low = 0, fall = 0, hands = role == 1 ? asks ? -.85f : .4f : role == 2 && all.Mood is Asks.Ready or Asks.Fights ? 1 : 0, quick = .12f; var goal = Goal; float speed = Speed; var want = role == 1 ? Short_ : Middle; bool fights = all.Mood is Asks.Ready or Asks.Fights;
         switch (Mood)
         {
             case Bears_.Stands or Bears_.Guards:
@@ -79,7 +79,9 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
             case Bears_.Kneels: low = 1; goal = Feet; bow = MathF.Max(Bows, .20f); hands = 0; break;
             case Bears_.Falls: { float t = Math.Clamp((Ticks - 16) / 30f, 0, 1); low = Ticks < 22 ? .8f : .8f * MathF.Max(0, 1 - (Ticks - 22) / 20f); fall = t * t; goal = Feet; hands = 0; if (Ticks == 46) { w.Cue("geta", Feet, .6f); w.Cue("cloth", Feet, 1); } break; }
         }
-        var way = Flat(goal - Feet); float far = Length(way); if (far > .06f && speed > 0) Feet = Ground.Walk(Feet, Scale(way, MathF.Min(speed / 60, far * .2f) / far), .24f); else Feet.Y = Ground.Floor(Feet);
+        var from = Feet; var way = Flat(goal - Feet); float far = Length(way); if (far > .06f && speed > 0) Feet = Ground.Walk(Feet, Scale(way, MathF.Min(speed / 60, far * .2f) / far), .24f); else Feet.Y = Ground.Floor(Feet);
+        // Straw sandals. The one behind you is heard before he is seen.
+        float before = _gone; _gone += Far(from, Feet) / .42f; if ((int)before != (int)_gone && !Strikes && Mood != Bears_.Reels) { w.Cue("road-foot", Feet, role == 2 ? 1.5f : .8f); if (role == 2 && all.Mood == Asks.Asks) w.Cue("straw", Feet, .35f); }
         if (!Out) { var off = Flat(Feet - h.Feet); float near = Length(off); if (near is > .01f and < .62f) Feet = Ground.Walk(Feet, Scale(off, (.64f - near) * .5f / near), .24f); foreach (var other in all.Men) if (other != this && Far(other.Feet, Feet) is > .01f and < .8f and var tight) Feet = Ground.Walk(Feet, Scale(Flat(Feet - other.Feet), (.8f - tight) * .2f / tight), .24f); }
         var look = Flat(Looks - Feet); if (!Lies && Length(look) > .2f) Ahead = Turn(Ahead, Unit(look), Mood == Bears_.Strikes ? .05f : Mood == Bears_.Reels ? .02f : .09f);
         _steel = Carry.Between(_steel, want, quick); _bow = Mix(_bow, bow, .09f); _twist = Mix(_twist, twist, Mood == Bears_.Strikes ? .25f : .12f); _low = Mix(_low, low, .07f); _fall = fall; _hands = Mix(_hands, hands, .08f); Set();
@@ -96,6 +98,7 @@ internal sealed class Asker(ProjectGame w, Askers all, int role) : Foe(6)
     /// <summary>His blade flies out of his hand and lies on the road.</summary>
     private void Loses() { Go(Bears_.Reels); Armed = false; all.Flung(this, Pose.World(_steel.Hilt)); w.Cue("clash", Pose.World(_steel.Hilt), .8f); }
 
+    public override Coat Wears(int part) => part == Skull ? Coat.Hair : Coat.Cloth;
     public override float Wound(int part, float force, Vector3 at, string how)
     {
         if (!Here) return 0; Struck_ = (Age, at); if (role == 1 && part == Lamp && all.Lit) { all.Darkens(Paper); w.Cue("paper", at, 1); all.Struck(this); return 0; }
@@ -164,7 +167,7 @@ internal sealed class Askers
             case Asks.Waits: Denji.Goal = On(.7f, 1.4f); if (far > 30) foreach (var m in Men) m.Looks = On(-20); if (far < 6.6f && facing > .2f) Go(Asks.Asks); else if (far < 4) Go(Asks.Asks); break;
             case Asks.Asks:
             {
-                foreach (var m in Men) if (m.Role != 2) m.Bows = Ticks is > 14 and < 84 ? .62f : .06f; if (Ticks == 34) { Speak(0, 270); _asked = true; } Behind(h, to); if (Ticks == 150) _w.Cue("branch", Moku.Feet, .22f);
+                Hyogo.Bows = Ticks is > 14 and < 84 ? .55f : .10f; Denji.Bows = Ticks is > 22 and < 150 ? 1.25f : .22f; /* too deep, and too long */ if (Ticks == 34) { Speak(0, 270); _asked = true; } Behind(h, to); if (Ticks == 150) _w.Cue("branch", Moku.Feet, .22f);
                 _guard = h.Guarding || h.Act is Act.Draw or Act.Cut ? _guard + 1 : 0; if (_guard > 16) { Go(Asks.Ready); Speak(3, 220); Hyogo.Draws(); foreach (var m in Men) m.Go(Bears_.Guards); _guard = 0; break; }
                 // Whoever shows them the back in the first moments has said something that he did not want to say.
                 _back = Ticks > 60 && facing < -.35f && far < 11 ? _back + 1 : Math.Max(0, _back - 2); if (_back > 26 && Ticks < 900) { Speak(2, 170); Begins(); _wait = 80; break; } _near = MathF.Min(_near, far); if (Ticks > 60 && far > _near + 2.7f && far > 4.6f) { Go(Asks.Lets); if (_asked) Speak(1, 210); } break;

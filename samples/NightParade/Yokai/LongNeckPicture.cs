@@ -21,6 +21,8 @@ internal sealed class LongNeckPicture
     private SkinnedModel Piece => field ??= Build(2, false); private SkinnedModel Plain => field ??= Build(1, false);
     // The first piece comes out of the skin of the head, near and far.
     private SkinnedModel Nape => field ??= Build(2, true); private SkinnedModel NapePlain => field ??= Build(1, true);
+    /// <summary>What takes a while to make, so that somebody can make it beside the game.</summary>
+    public IEnumerable<Action> Parts() => [() => _ = Piece, () => _ = Plain, () => _ = Nape, () => _ = NapePlain];
     private readonly List<SkinPose> _near = [], _far = []; private readonly Joint[] _bones = new Joint[Rings];
 
     // The throat is in front. Two tendons run from behind the ears down to the pit of the throat, and between them stands the windpipe.

@@ -16,7 +16,7 @@ using Limbs = MantisProject.Blade.Limbs;
 internal sealed class ParadePicture
 {
     private static readonly ConditionalWeakTable<ProjectGame, ParadePicture> All = [];
-    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0 || n.Row > 3) All.GetValue(w, _ => new()).Show(w, n, canvas); if (n.Row == 4) Reading.Draw(w, n, canvas); if (n.Row == 5) Front.Draw(w, n, canvas); }
+    public static void Draw(ProjectGame w, Parade.Now n, Canvas canvas) { if (n.S > 0 || n.Row > 3) All.GetValue(w, _ => new()).Show(w, n, canvas); if (n.Row == 4) Reading.Draw(w, n, canvas); if (n.Row == 5) Front.Draw(w, n, canvas); if (n.Row == 6) Doors.Draw(w, n, canvas); }
 
     private readonly RankShape _ranks = new(); private readonly LongNeckPicture _neck = new(); private readonly Dictionary<int, (LanternMotion Motion, LanternShape Shape)> _lamps = []; private readonly KappaMotion _pond = new(); private readonly KappaShape _wet = new(); private long _tick = -1; private int _woke; private Parade.Now? _of;
 
@@ -55,7 +55,7 @@ internal sealed class ParadePicture
                     // Their spears stand upright, and only the hat turns.
                     var to = Vector3.Normalize(Vector3.Lerp(a.Ahead, Vector3.Normalize((canvas.Eye - feet) with { Y = 0 }), looks)); _ranks.Add(new(feet, a.Ahead, 1, 0, 0, .04f + .55f * bows, .03f * Sin(went * 3), go > .02f ? went * 4.6f + .01f : 0, to), a.Seed % 4 == 0 ? 1 : -1, a.Seed, Bears.Spear, false, Ground.Height(feet.X, feet.Z), RankShape.Seen(Vector3.Distance(canvas.Eye, feet))); break;
                 case Parade.Kind.Kasa: Umbrella(canvas, a, feet, looks, lifts, bows, kasa, balls); break;
-                case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true, Holds: n.Row == 4 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
+                case Parade.Kind.Person: Folk.People.Draw(canvas, new(a.Id, feet, a.Ahead, null, Bow: .05f + .6f * bows, Headless: true, Holds: n.Row is 4 or 6 && a.Took < .05f, Takes: a.Takes, Took: a.Took)); if (!Folk.People.Has(a.Id)) break;
                     // Under the basket is nobody. It turns round all by itself, as far as it has to, and the shoulders go on.
                     float tall = a.Id.StartsWith("monk") ? 1 : .95f, nods = .05f * Sin(went / Parade.Pace * 60 / Parade.Beat * Tau); baskets.Add(new(Matrix4x4.CreateRotationX(.06f + nods * go + .10f * looks + .5f * bows) * Matrix4x4.CreateRotationY(Atan2(a.Ahead.X, a.Ahead.Z) + looks * Behind(canvas, feet, a.Ahead)) * Matrix4x4.CreateTranslation(feet + new Vector3(0, (1.31f - .16f * bows) * tall, 0) + a.Ahead * (.035f + .34f * bows)), Vector4.One)); break;
                 case Parade.Kind.Doll: Small(n, w, a, feet, went, looks, go, canvas); break;

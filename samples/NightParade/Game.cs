@@ -61,7 +61,7 @@ public sealed partial class ProjectGame : MenuGame
     internal string Line = "", Voice = "";
     internal int LineTicks, VoiceTicks;
     internal readonly CameraShake Shaking = new();
-    private int _stop, _down;
+    private int _stop, _down; private PlayerButtons _pressed;
     /// <summary>A hit holds the world for a few ticks, and only the eyes still turn. Whatever stands still is drawn where it is, never on its way there again.</summary>
     internal bool Frozen { get; private set; }
     /// <summary>Whoever is held looks at what holds them: at which point, before this tick and now, and how far the head has been turned there, from 0 to 1.</summary>
@@ -148,7 +148,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = new()
         {
             ["chapter"] = (int)Chapter, ["x"] = (double)Hunter.Feet.X, ["z"] = (double)Hunter.Feet.Z, ["yaw"] = Hunter.Yaw, ["health"] = (double)Ape.Health, ["hurt"] = hurt, ["read"] = read,
-            ["named"] = Named, ["charms"] = Charms, ["ropes"] = Carried, ["camped"] = Camped, ["spoken"] = Spoken, ["called"] = Called, ["helped"] = Helped, ["stabbed"] = Stabbed
+            ["named"] = Named, ["charms"] = Charms, ["ropes"] = Carried, ["camped"] = Camped, ["spoken"] = Spoken, ["called"] = Called, ["helped"] = Helped, ["stabbed"] = Stabbed, ["asked"] = Ape.Asked
         };
         if (Profile.Enabled) Save();
     }
@@ -162,7 +162,7 @@ public sealed partial class ProjectGame : MenuGame
         _check = (JsonObject)from.DeepClone();
         Hunter = new(this); Walker.Reset(); Mikoshi.Reset(); Beans.Reset(); Dog = new(this); Trail = new(this, Nature); Asides = new(this);
         Ape = new(this, Nature, Hunt * 31 + Falls); Foes.Clear(); Foes.Add(Ape); Choose();
-        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; Shaking.Clear(); Gripped = default;
+        Reading = false; Fresh = ""; Ropes.Clear(); Paper = null; Fire = true; _spring = 0; _stop = _down = 0; _pressed = 0; Shaking.Clear(); Gripped = default;
         Chapter = (Chapter)(int)from["chapter"]!; Since = 0;
         if (Chapter == Chapter.Free) { Roam(from); return; }
         if (Chapter == Chapter.Litter)
@@ -189,7 +189,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             // Who falls in the dark begins again in the dark.
             Sleep(); if (Ape.Health > Ape.Turns + .1f) return;
-            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else { Ape.Floor = 0; Ape.Cornered(); }
+            Ape.Go(Mood.Stalk); Dog.Go(Dogs.Fight); Fire = false; Ape.Floor = Ape.Last; if (Ape.Health > Ape.Last + .1f) Ape.IntoTheTrees(); else Ape.Cornered(Math.Max(0, (int?)from["asked"] ?? 0));
         }
     }
 
@@ -223,7 +223,9 @@ public sealed partial class ProjectGame : MenuGame
         // The press that rolls it up belongs to the scroll, or the same press would open it again.
         bool read = Reading; if (read) { Hunter.Look(0, 0); Leaf(input); }
         else Hunter.Look(look.X, look.Y);
-        if (_stop > 0) { _stop--; Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        // What the hands press while a hit holds the world is not lost. It comes as soon as the world goes on.
+        if (_stop > 0) { _stop--; _pressed |= input.Pressed & (PlayerButtons.Fire | PlayerButtons.Jump); Hunter.Stand(); Hunter.Bow.Stand(); Hunter.Lamp.Before = Hunter.Lamp.At; foreach (var foe in Foes) Array.Copy(foe.Body, foe.Before, foe.Body.Length); Dog.Hold(); Listen(); return; }
+        if (_pressed != 0) { input = input with { Pressed = input.Pressed | _pressed }; _pressed = 0; }
         Since++;
         if (Verdict == Verdict.None) Clock++;
         if (_down > 0 && ++_down > 165) { Set(_check); Listen(); return; }
@@ -306,7 +308,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
-        Stop(heavy ? 10 : done > 9 ? 8 : 7);
+        Stop(Ape.Finished ? 16 : heavy ? 10 : done > 9 ? 8 : 7);
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
@@ -588,8 +590,10 @@ public sealed partial class ProjectGame : MenuGame
             Ape.Floor = Ape.Last;
             Ape.IntoTheTrees(); Mark();
         }
-        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Floor = 0; Ape.Cornered(); Mark(); }
-        if (Ape.Health > 0) return;
+        else if (Ape.Dark && Ape.Health <= Ape.Last && Ape.Mood is not (Mood.Hold or Mood.Harried or Mood.Climb)) { Ape.Cornered(); Mark(); }
+        // What it has been answered stays answered, also when one falls.
+        else if (Ape.Calmed && !Ape.Finished && Ape.Asked > ((int?)_check["asked"] ?? -1) && Hunter.Act != Act.Down) Mark();
+        if (Ape.Health > 0 || Hunter.Round > 0 || Ape.Finished && Ape.Mood == Mood.Fall && Ape.Ticks < Ape.Sways) return;
         if (Ape.Mood == Mood.Hold) Ape.Release(true);
         if (Ape.Lift > .05f) return;
         Ape.Feet = Ground.On(Ape.Feet); Ape.Stones.Clear(); Ape.Go(Mood.Kneel);
