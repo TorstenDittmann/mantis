@@ -1235,6 +1235,12 @@
   "how": "amused, bored"
  },
  {
+  "id": "bf7f9a60",
+  "who": "roof",
+  "says": "Yes. That is what I meant.",
+  "text": "“Yes,” he says. “That is what I meant.”"
+ },
+ {
   "id": "885f35c9",
   "who": "roof",
   "says": "Good! Say that again!",
@@ -1853,6 +1859,204 @@
   "who": "-",
   "says": "In thanks. They have called up her son, and not mine.",
   "text": "“In thanks. They have called up her son, and not mine.” The paint is hardly dry."
+ },
+ {
+  "id": "f3f09e35",
+  "who": "-",
+  "says": "Monastery of the long wind.",
+  "text": "“Monastery of the long wind.” The wood is hollow below it, where hands have wiped off the rain."
+ },
+ {
+  "id": "7cb45020",
+  "who": "-",
+  "says": "Monastery of the long wind.",
+  "text": "“Monastery of the long wind.”"
+ },
+ {
+  "id": "538674bd",
+  "who": "-",
+  "says": "Yunomori, hot water, over the pass. pass hot",
+  "text": "“Yunomori, hot water, over the pass.” Somebody has struck out “pass”, and later somebody has underlined “hot”."
+ },
+ {
+  "id": "4ea4687f",
+  "who": "-",
+  "says": "Hot water, over the pass. pass",
+  "text": "“Hot water, over the pass.” The word “pass” is struck out."
+ },
+ {
+  "id": "790469a8",
+  "who": "-",
+  "says": "The pass.",
+  "text": "“The pass.” Struck out."
+ },
+ {
+  "id": "3859b96b",
+  "who": "-",
+  "says": "Mill pond. By day.",
+  "text": "“Mill pond.” Below it a knife has added: “By day.”"
+ },
+ {
+  "id": "ddb1bfb5",
+  "who": "-",
+  "says": "By day.",
+  "text": "“By day.”"
+ },
+ {
+  "id": "5f7f67a0",
+  "who": "-",
+  "says": "The reed ferry. Amagaura.",
+  "text": "“The reed ferry. Amagaura.” Over the letters somebody has carved a hat, and lines of rain."
+ },
+ {
+  "id": "21b572e7",
+  "who": "-",
+  "says": "The ferry.",
+  "text": "“The ferry.”"
+ },
+ {
+  "id": "6e5bc725",
+  "who": "-",
+  "says": "Momiji, by the ferry.",
+  "text": "“Momiji, by the ferry.” Somebody has carved a leaf that looks like a hand."
+ },
+ {
+  "id": "62a21a30",
+  "who": "-",
+  "says": "By the ferry.",
+  "text": "“By the ferry.”"
+ },
+ {
+  "id": "48a37123",
+  "who": "-",
+  "says": "Temple, sixty steps. Down.",
+  "text": "“Temple, sixty steps.” Below it stands in fresh wood: “Down.”"
+ },
+ {
+  "id": "d725653a",
+  "who": "-",
+  "says": "Sixty steps. Down.",
+  "text": "“Sixty steps. Down.”"
+ },
+ {
+  "id": "dae2415b",
+  "who": "-",
+  "says": "Tokowa, two days. Umbrellas, on the way. Bring it back.",
+  "text": "“Tokowa, two days.” Below it, smaller: “Umbrellas, on the way. Bring it back.”"
+ },
+ {
+  "id": "724a8f3f",
+  "who": "-",
+  "says": "Two days.",
+  "text": "“Two days.”"
+ },
+ {
+  "id": "85baf93c",
+  "who": "-",
+  "says": "Bring it back.",
+  "text": "“Bring it back.”"
+ },
+ {
+  "id": "8ac16f92",
+  "who": "-",
+  "says": "The mountain.",
+  "text": "“The mountain.” There is no distance on this board. All the others have one."
+ },
+ {
+  "id": "06bf5aba",
+  "who": "-",
+  "says": "The mountain.",
+  "text": "“The mountain.” It is the only board without a distance."
+ },
+ {
+  "id": "6fa29857",
+  "who": "-",
+  "says": "Two roofs. Amagaura.",
+  "text": "“Two roofs. Amagaura.” The rain begins on this side of the post, and one can see it on the wood."
+ },
+ {
+  "id": "6622339d",
+  "who": "-",
+  "says": "Two roofs.",
+  "text": "“Two roofs.”"
+ },
+ {
+  "id": "f0b318b5",
+  "who": "-",
+  "says": "Silk house. Tokowa.",
+  "text": "“Silk house. Tokowa.” A petal sticks to the wet wood."
+ },
+ {
+  "id": "534f434f",
+  "who": "-",
+  "says": "Silk house.",
+  "text": "“Silk house.”"
+ },
+ {
+  "id": "e5928aa6",
+  "who": "-",
+  "says": "Silk house. The mountain. Amagaura.",
+  "text": "“Silk house. The mountain. Amagaura.” This board has hung here longer than the others."
+ },
+ {
+  "id": "5a535de6",
+  "who": "-",
+  "says": "Doll bridge. Yunomori, by the tunnel.",
+  "text": "“Doll bridge. Yunomori, by the tunnel.” The board is old. Its nail is new."
+ },
+ {
+  "id": "f7fbfdab",
+  "who": "-",
+  "says": "Doll bridge, by the road to the south-east.",
+  "text": "“Doll bridge, by the road to the south-east.” The nail in the board was new."
+ },
+ {
+  "id": "f50fb284",
+  "who": "-",
+  "says": "By the tunnel.",
+  "text": "“By the tunnel.”"
+ },
+ {
+  "id": "843464e2",
+  "who": "-",
+  "says": "Hall of roots.",
+  "text": "“Hall of roots.” There are two nail holes in it that nobody has used, at least not here."
+ },
+ {
+  "id": "22631009",
+  "who": "-",
+  "says": "Hall of roots, by the road to the north.",
+  "text": "“Hall of roots, by the road to the north.” There were two holes too many in the board."
+ },
+ {
+  "id": "a6845ef1",
+  "who": "-",
+  "says": "Momiji.",
+  "text": "“Momiji.” Under it somebody has scratched a line for each week that the gate was shut. The post was not high enough."
+ },
+ {
+  "id": "9cfdb5b6",
+  "who": "-",
+  "says": "Over the pass.",
+  "text": "“Over the pass.”"
+ },
+ {
+  "id": "ce73f06b",
+  "who": "-",
+  "says": "Castle.",
+  "text": "“Castle.” The board has been sawn off once, and nailed on again."
+ },
+ {
+  "id": "86bfa50f",
+  "who": "-",
+  "says": "Tunnel. Tokowa.",
+  "text": "“Tunnel. Tokowa.” Somebody has carved a blossom beside it who had not seen one for a long time."
+ },
+ {
+  "id": "72056eb6",
+  "who": "-",
+  "says": "Through the tunnel.",
+  "text": "“Through the tunnel.”"
  },
  {
   "id": "093dda6f",
@@ -3000,6 +3204,13 @@
   "text": "“The hunter is not from here.”"
  },
  {
+  "id": "4c77ed3e",
+  "who": "lord",
+  "says": "The word.",
+  "text": "“The word,” says somebody behind the door.",
+  "how": "through a thick door, low, close"
+ },
+ {
   "id": "2d3538fc",
   "who": "hayato",
   "says": "I heard the string. I know how long an arrow needs from up there. I have waited for it ever since.",
@@ -4012,6 +4223,12 @@
   "how": "low, dry, looks away"
  },
  {
+  "id": "c499fbb3",
+  "who": "guard",
+  "says": "He asks for it up there as well. It is his word. He gave it to me, and I tied it up so that nobody would take it.",
+  "text": "“He asks for it up there as well,” says the guard. “It is his word. He gave it to me, and I tied it up so that nobody would take it.”"
+ },
+ {
   "id": "b6f60b44",
   "who": "guard",
   "says": "You can go round. Everybody goes round.",
@@ -4960,6 +5177,150 @@
   "text": "“I have seen nothing,” says Sakubei."
  },
  {
+  "id": "558f324d",
+  "who": "-",
+  "says": "His fire burns every night.",
+  "text": "“His fire burns every night.”\\nJinbei, who carries the rice"
+ },
+ {
+  "id": "c900978e",
+  "who": "-",
+  "says": "There is light every evening.",
+  "text": "“There is light every evening.”\\nJinbei"
+ },
+ {
+  "id": "f02aa7fc",
+  "who": "-",
+  "says": "I send him coal, and he sends it back.",
+  "text": "“I send him coal, and he sends it back.”\\nThe smith, of his brother"
+ },
+ {
+  "id": "4e237b2c",
+  "who": "-",
+  "says": "Nobody has died there for forty years.",
+  "text": "“Nobody has died there for forty years.”\\nOtama, who had an aunt there"
+ },
+ {
+  "id": "e3d985c6",
+  "who": "-",
+  "says": "On the way back there was one more.",
+  "text": "“On the way back there was one more.”\\nKichi"
+ },
+ {
+  "id": "247a0421",
+  "who": "-",
+  "says": "I hear it when I cannot sleep.",
+  "text": "“I hear it when I cannot sleep.”\\nChiyo"
+ },
+ {
+  "id": "cb5ff83d",
+  "who": "-",
+  "says": "They pay for ten.",
+  "text": "“They pay for ten.”\\nThe headman"
+ },
+ {
+  "id": "1f558cb1",
+  "who": "-",
+  "says": "They still sing, and nobody sleeps.",
+  "text": "“They still sing, and nobody sleeps.”\\nGranny Suma, from a letter"
+ },
+ {
+  "id": "270c4131",
+  "who": "-",
+  "says": "They never sent back the sacks.",
+  "text": "“They never sent back the sacks.”\\nThe miller"
+ },
+ {
+  "id": "0fa0f260",
+  "who": "-",
+  "says": "He was sixteen.",
+  "text": "“He was sixteen.”\\nTazu, of her brother"
+ },
+ {
+  "id": "6a3229d0",
+  "who": "-",
+  "says": "One sack on the left and one on the right.",
+  "text": "“One sack on the left and one on the right.”\\nTazu"
+ },
+ {
+  "id": "b3e20859",
+  "who": "-",
+  "says": "They say that it is open.",
+  "text": "“They say that it is open.”\\nTazu"
+ },
+ {
+  "id": "35379ef7",
+  "who": "-",
+  "says": "Needles, never mirrors.",
+  "text": "“Needles, never mirrors.”\\nKinu"
+ },
+ {
+  "id": "6334769d",
+  "who": "-",
+  "says": "He is always nearly finished.",
+  "text": "“He is always nearly finished.”\\nSakubei"
+ },
+ {
+  "id": "b8c078bb",
+  "who": "-",
+  "says": "The one who cooked it did not eat.",
+  "text": "“The one who cooked it did not eat.”\\nDenzo"
+ },
+ {
+  "id": "0a5194a7",
+  "who": "-",
+  "says": "It is cold there, over the water.",
+  "text": "“It is cold there, over the water.”\\nUmeno"
+ },
+ {
+  "id": "da141bcd",
+  "who": "jinbei",
+  "says": "The charcoal burner has not come down for his rice. But his fire burns every night.",
+  "text": "“The charcoal burner has not come down for his rice,” says Jinbei. “But his fire burns every night.”"
+ },
+ {
+  "id": "ed6d6c7a",
+  "who": "smith",
+  "says": "My brother’s smithy lies on the road to the pass. I send him coal, and he sends it back.",
+  "text": "“My brother’s smithy lies on the road to the pass,” says the smith. “I send him coal, and he sends it back.”"
+ },
+ {
+  "id": "7720c763",
+  "who": "otama",
+  "says": "In Tokowa nobody has died for forty years. I had an aunt there. She does not write.",
+  "text": "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”"
+ },
+ {
+  "id": "68c21481",
+  "who": "kichi",
+  "says": "I counted the fox gates in the wood. On the way back there was one more.",
+  "text": "“I counted the fox gates in the wood,” says Kichi. “On the way back there was one more.”"
+ },
+ {
+  "id": "61e2ac00",
+  "who": "chiyo",
+  "says": "Nobody has pulled that bell up there since before I was born. I hear it when I cannot sleep.",
+  "text": "“Nobody has pulled that bell up there since before I was born,” says Chiyo. “I hear it when I cannot sleep.”"
+ },
+ {
+  "id": "58adb21f",
+  "who": "headman",
+  "says": "The monks buy rice for nine. They pay for ten.",
+  "text": "“The monks buy rice for nine,” says the headman. “They pay for ten.”"
+ },
+ {
+  "id": "2642f45b",
+  "who": "suma",
+  "says": "My sister married down to Amagaura. She writes that they still sing, and that nobody sleeps.",
+  "text": "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”"
+ },
+ {
+  "id": "aa478609",
+  "who": "miller",
+  "says": "I ground the flour for the lord and his forty men. They never sent the sacks back over the pass.",
+  "text": "“I ground the flour for the lord and his forty men,” says the miller. “They never sent the sacks back over the pass.”"
+ },
+ {
   "id": "44a877e8",
   "who": "otter",
   "says": "Not me.",
@@ -5505,6 +5866,60 @@
   "who": "-",
   "says": "Who walks behind me on the mill road at night? I do not want to know. I want it to walk in front.",
   "text": "“Who walks behind me on the mill road at night? I do not want to know. I want it to walk in front.”"
+ },
+ {
+  "id": "af1a4faa",
+  "who": "-",
+  "says": "Yunomori, over the pass. Sixty mon, and no questions.",
+  "text": "Take it: “Yunomori, over the pass. Sixty mon, and no questions.”"
+ },
+ {
+  "id": "0a41ea90",
+  "who": "-",
+  "says": "Ask in the bath, by day. Shino.",
+  "text": "Below it stands, in the same careful hand: “Ask in the bath, by day. Shino.”"
+ },
+ {
+  "id": "3454cb36",
+  "who": "-",
+  "says": "Sixty mon, and no questions. Ask in the bath, by day.",
+  "text": "“Sixty mon, and no questions. Ask in the bath, by day.”\\nShino, on a paper"
+ },
+ {
+  "id": "35daaf8a",
+  "who": "-",
+  "says": "Tokowa. One guard for the orchard, one night. Payment in fruit.",
+  "text": "Take it: “Tokowa. One guard for the orchard, one night. Payment in fruit.”"
+ },
+ {
+  "id": "3a61649d",
+  "who": "-",
+  "says": "It has not borne fruit for forty years.",
+  "text": "Somebody has written below it, much smaller: “It has not borne fruit for forty years.”"
+ },
+ {
+  "id": "4b6d444d",
+  "who": "-",
+  "says": "One guard for the orchard, one night. Payment in fruit.",
+  "text": "“One guard for the orchard, one night. Payment in fruit.”\\nA paper from Tokowa"
+ },
+ {
+  "id": "592ebe7c",
+  "who": "-",
+  "says": "Amagaura. Somebody to sit on the pier on a still night. Forty mon.",
+  "text": "Take it: “Amagaura. Somebody to sit on the pier on a still night. Forty mon.”"
+ },
+ {
+  "id": "050bcf51",
+  "who": "-",
+  "says": "Better somebody who hears badly.",
+  "text": "There is salt in the paper, and it crackles. Below the price stands: “Better somebody who hears badly.”"
+ },
+ {
+  "id": "b200e70e",
+  "who": "-",
+  "says": "Somebody to sit on the pier on a still night. Better somebody who hears badly.",
+  "text": "“Somebody to sit on the pier on a still night. Better somebody who hears badly.”\\nA paper from Amagaura"
  },
  {
   "id": "107f09fa",
@@ -6686,6 +7101,24 @@
   "who": "-",
   "says": "Mother.",
   "text": "A sleeping robe, folded. In its sleeve lies a letter that has only a beginning: “Mother,”."
+ },
+ {
+  "id": "df498799",
+  "who": "keeper",
+  "says": "There was no light. Not on any road. Not last night.",
+  "text": "“There was no light,” says the tea seller, although nobody has asked. “Not on any road. Not last night.”"
+ },
+ {
+  "id": "4f135719",
+  "who": "otama",
+  "says": "It went along the road again last night, that light. At the height of a hand. There is no hand.",
+  "text": "“It went along the road again last night, that light,” says Otama. “At the height of a hand. There is no hand.”"
+ },
+ {
+  "id": "f12037b2",
+  "who": "jinbei",
+  "says": "It went along the road again last night, that light. At the height of a hand. There is no hand.",
+  "text": "“It went along the road again last night, that light,” says Jinbei. “At the height of a hand. There is no hand.”"
  },
  {
   "id": "c098c8e6",
