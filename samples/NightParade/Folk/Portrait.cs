@@ -5,7 +5,7 @@ namespace MantisProject.Folk;
 
 /// <summary>
 /// Somebody in the street of Momiji, sixty centimetres before the eye of the picture, in the light that the island has at that hour. Everybody's eyes are at the same height, so that ten faces can lie beside each other.
-/// NIGHT_STAGE=faces:NAME@HOUR, or faces:NAME+NAME+NAME@HOUR for one after the other, twelve ticks each from the sixtieth on. After the name follow "lamp" for a paper lantern on the right, "rain" for rain, "talk" for a line that is being said, "lies" for one that is not true, and "habit" for what the hands do by themselves.
+/// NIGHT_STAGE=faces:NAME@HOUR, or faces:NAME+NAME+NAME@HOUR for one after the other, twelve ticks each from the sixtieth on. After the name follow "lamp" for a paper lantern on the right, "rain" for rain, "talk" for a line that is being said, "says" for one of their own, "lies" for one that is not true, and "sits" for sitting down after a while and getting up again, "habit" for what the hands do by themselves.
 /// </summary>
 internal static class Portrait
 {
@@ -23,10 +23,17 @@ internal static class Portrait
     {
         if (_words is not { Length: > 1 } words || Show.Stage?.StartsWith("faces:", StringComparison.Ordinal) != true) return;
         var all = words[1].Split('+'); string id = all[(int)Math.Clamp((w.Tick - 60) / 12, 0, all.Length - 1)]; var ground = Ground.On(At); float tall = Likeness.High(id); var feet = ground + new Vector3(0, 1.45f - 1.40f * tall, 0); var side = new Vector3(Ahead.Z, 0, -Ahead.X);
-        if (_told != ground) { _told = ground; var eye = ground + Ahead * .74f + side * .10f + new Vector3(0, 1.47f, 0); var to = ground + new Vector3(0, 1.44f, 0) + Ahead * .1f; File.WriteAllText(Path.Combine(Path.GetTempPath(), "night-eye"), FormattableString.Invariant($"{eye.X:0.000},{eye.Y:0.000},{eye.Z:0.000}:{to.X:0.000},{to.Y:0.000},{to.Z:0.000}:32")); }
+        if (_told != ground) { _told = ground; var eye = ground + Ahead * .74f + side * .10f + new Vector3(0, 1.47f, 0); var to = ground + new Vector3(0, 1.44f, 0) + Ahead * .1f; File.WriteAllText(Path.Combine(Path.GetTempPath(), "night-eye"), FormattableString.Invariant($"{eye.X:0.000},{eye.Y:0.000},{eye.Z:0.000}:{to.X:0.000},{to.Y:0.000},{to.Z:0.000}:32")); var whole = ground + Ahead * 2.6f + side * .75f + new Vector3(0, 1.25f, 0); var middle = ground + new Vector3(0, .84f, 0); File.WriteAllText(Path.Combine(Path.GetTempPath(), "night-eye-whole"), FormattableString.Invariant($"{whole.X:0.000},{whole.Y:0.000},{whole.Z:0.000}:{middle.X:0.000},{middle.Y:0.000},{middle.Z:0.000}:36")); }
         if (words.Contains("lamp")) canvas.Lights.Add(LocalLight.Point(ground + Ahead * .62f - side * .42f + new Vector3(0, 1.10f, 0), new Vector3(1, .56f, .24f) * .13f, 7, shadows: true));
-        string? says = words.Contains("lies") ? "“I was at home,” says somebody. “I heard nothing at all.”" : words.Contains("talk") ? "“We were four,” says somebody. “If I had not let go, we would be four.”" : null;
-        People.Draw(canvas, new(id + "/face", feet, Ahead, words.Contains("side") ? ground + Ahead * 2 + new Vector3(0, 1.45f, 0) : canvas.Eye, Says: says, Since: canvas.Time - .4f, Stance: words.Contains("habit") ? Habits.At(id, (w.Tick - 60) % 12 / 12f + .04f) : null));
+        string? says = words.Contains("lies") ? "“I was at home,” says somebody. “I heard nothing at all.”" : words.Contains("says") ? Lines.GetValueOrDefault(id, Lines["oyuki"]) : words.Contains("talk") ? "“We were four,” says somebody. “If I had not let go, we would be four.”" : null;
+        People.Draw(canvas, new(id + "/face", feet, Ahead, words.Contains("side") ? ground + Ahead * 2 + new Vector3(0, 1.45f, 0) : canvas.Eye, words.Contains("sits") && w.Tick is > 100 and < 520, Says: says, Since: canvas.Time - .4f, Stance: words.Contains("habit") ? Habits.At(id, (w.Tick - 60) % 12 / 12f + .04f) : null));
     }
     private static Vector3 _told;
+    // One line each that they really say, for films of how they talk.
+    private static readonly Dictionary<string, string> Lines = new()
+    {
+        ["oyuki"] = "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”", ["genzo"] = "“His wheel turned all summer,” says the smith. “I heard it every night.”",
+        ["otama"] = "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”", ["suma"] = "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”",
+        ["tadasuke"] = "“Everybody has gone by there today,” says the headman. “Nobody has said good morning.”", ["jinbei"] = "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”", ["tokuji"] = "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”"
+    };
 }
