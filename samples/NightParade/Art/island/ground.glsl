@@ -1,9 +1,7 @@
 //+ lib.glsl
 // The floor of the forest. The weights hold the shares of litter, moss, path and shingle. Each picture carries its height in alpha, so stones stand out of what lies between them.
-vec2 turned(vec2 p) { return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
 // A second, turned and larger copy takes over with distance and hides that a picture repeats. A macro, because a function cannot take a texture on every backend.
 #define TILE(map, p, size) mix(texture(map, (p) / size), texture(map, turned(p) / (size * 3.7)), .22 + .5 * far)
-vec3 chance(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 // What lies on the floor, one piece in each cell: the slope of its surface, how much it covers, and its own number.
 vec4 needle(vec2 p, float cell, float blur) {
     vec2 q = p / cell, id = floor(q); vec3 own = chance(id); vec2 f = q - id - .5 - .16 * (own.yz - .5); float turn = own.x * 6.283; vec2 to = vec2(cos(turn), sin(turn)); float along = dot(f, to), off = dot(f, vec2(-to.y, to.x)) + (own.y - .5) * 1.3 * along * along, wide = .030 + blur / cell;
@@ -18,8 +16,8 @@ vec3 petal(vec2 p, float cell, float blur) {
     vec2 q = p / cell, id = floor(q); vec3 own = chance(id + 137.); vec2 f = q - id - .5 - .5 * (own.yz - .5); float turn = own.x * 6.283; vec2 to = vec2(cos(turn), sin(turn)); f = vec2(dot(f, to), dot(f, vec2(-to.y, to.x)) * 1.35);
     float soft = .03 + blur / cell, r = length(f) + .07 * exp(-f.y * f.y * 220.) * step(0., f.x); return vec3((1. - smoothstep(.20 - soft, .20 + soft, r)) * min(1., .16 / soft), own.y, f.x * 2.);
 }
-void surface(inout Surface s, SurfaceInput i) {
-    vec3 p = i.position; float away = distance(p, cameraPosition()), far = smoothstep(6., 45., away); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy);
+void near(inout Surface s, SurfaceInput i, vec4 share, float away) {
+    vec3 p = i.position; float far = smoothstep(6., 45., away);
     vec4 a = TILE(litter, p.xz, 1.25), b = TILE(mossy, p.xz, 1.1), d = TILE(shingle, p.xz, 1.8); float wide = cloud(p.xz * .23), fine = cloud(p.xz * 3.1);
     // The maples stand in the north. South of the mountain the leaves of the oak lie here, and in the white valley what the cherries have dropped.
     vec2 off = p.xz - vec2(-774., 99.); float south = smoothstep(-40., 40., off.y), white = south * smoothstep(40., -40., off.x) * smoothstep(300., 400., length(off)), redA = south * smoothstep(.02, .08, a.r - 1.35 * a.g), redB = south * smoothstep(.02, .08, b.r - 1.15 * b.g); vec3 dropped = mix(vec3(.17, .125, .06), vec3(.40, .30, .30), white);
@@ -86,8 +84,15 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // From afar the ground is one colour, the same that the far land has, and another season colours it from close by.
     vec3 one = i.color.rgb; float light = dot(s.baseColor, vec3(.3, .55, .15));
-    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); s.baseColor = mix(s.baseColor, laid, hides * (1. - steep)); if (away > 90.) s.baseColor = mix(s.baseColor, distant(one, p, normalize(i.normal), SIDES(rock, p, i.normal, 19.), SIDES(rock, p, i.normal, 83.)), smoothstep(90., 185., away));
-    s.occlusion *= mix(mix(.58, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.; s.alpha = 1.;
+    s.baseColor = mix(s.baseColor, one * clamp(light / .06, .45, 1.4), i.color.a * .8 * (1. - blend.w) * (1. - blend.z)); s.baseColor = mix(s.baseColor, laid, hides * (1. - steep));
+    s.occlusion *= mix(mix(.58, 1., high), .8, far); s.roughness = dot(blend, vec4(.88, .96, mix(.93, .40, smoothstep(.1, .6, wet) * film), .55)); s.specular = mix(.4, 1., blend.w); s.metallic = 0.;
+}
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 p = i.position; float away = distance(p, cameraPosition()); vec4 share = texture(weights, i.instance.zw + p.xz * i.instance.xy); float trod = smoothstep(.10, .46, share.z / max(1. - share.w, .02));
+    // Needles and blades end where the grass itself ends, here earlier and there later. Beyond that nobody asks for them.
+    float gone = clamp((away - 36. + 26. * (cloud(p.xz * .13) - .5) - 14. * trod) / 38., 0., 1.); if (gone < 1.) near(s, i, share, away);
+    if (gone > 0.) { Surface t = s; t.occlusion = 1.; vec3 n = normalize(i.normal); distant(t, i.color.rgb, p, n, clamp((1. - trod) * (1. - share.w), 0., 1.), SIDES(rock, p, n, 19.), texture(rock, p.xz / 83.).rgb); if (gone < 1.) { t.baseColor = mix(s.baseColor, t.baseColor, gone); t.normal = normalize(mix(s.normal, t.normal, gone)); t.occlusion = mix(s.occlusion, t.occlusion, gone); t.roughness = mix(s.roughness, t.roughness, gone); t.specular = mix(s.specular, t.specular, gone); t.metallic = 0.; } s = t; }
+    s.alpha = 1.;
     // Water runs off a slope. It stands only where the ground is almost level.
     s.puddles *= smoothstep(.975, .997, normalize(i.normal).y);
     // Seen from a distance the grass stands in front of the water between it. Only a trodden way shows it still.

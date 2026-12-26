@@ -126,6 +126,14 @@ internal sealed class Woods
         trees.Add(new(new PlacedPlants([.. Fields.Stacks.Value.Select((p, i) => new PlacedPlant(p.X, p.Z) { Height = p.Y, Turn = i * .37f % 1, Scale = .9f + .05f * (i % 4), Tint = new Vector3(.43f, .315f, .155f) * (.85f + .07f * (i % 4)) })]),
             new FoliageLevel(0, Undergrowth.Stack(straw, broad, 0)), new FoliageLevel(.03f, stack)) { Reach = 480, Dense = 1, Shadow = stack, ShadowReach = 90 });
 
+        // The hills: bushes in groups, and tussocks from where the grass ends.
+        var twig = leaf.With("bend", new Vector4(.07f, .03f, .012f, .10f)).With("stem", new Vector4(1.4f, 2.0f, 0, 0)); var tuft = leaf.With("bend", new Vector4(.14f, .04f, .015f, .3f)).With("stem", new Vector4(.7f, 2.4f, 0, 0));
+        float Hill(Vector3 p, float feet) => Path(p.X, p.Z) < feet || Valley.Water(p.X, p.Z) < 2 || Finds.Open(p) || Driftwood.Open(p) || Terraces.Open(p) || Hushed.Open(p) || Graves.Open(p) || Sites.All.Open(p) || White.Brook.Edge(p.X, p.Z) < 1 ? 0 : Room(p) * Clear(p);
+        trees.Add(new(new TerrainScatter(157, 2.3f, (p, slope) => Slopes.Bushes(p, slope) is > 0 and var much ? much * .62f * Hill(p, 3) : 0) { MinScale = .55f, MaxScale = 1.45f }, new FoliageLevel(0, Slopes.Bush(twig, broad, 0)), new FoliageLevel(.02f, Slopes.Bush(twig, broad, 1)), new FoliageLevel(.06f, Slopes.Bush(twig, broad, 2)))
+            { Reach = 420, Dense = .55f, Tilt = .2f, Sway = 1.4f * WindField.Reach(.07f, .03f, .012f, .10f, Gale), Shadow = Slopes.Bush(twig, broad, 2), ShadowReach = 45, Tint = static p => Slopes.Leaves(p) });
+        trees.Add(new(new TerrainScatter(159, 1.55f, (p, slope) => Slopes.Tussocks(p, slope) is > 0 and var much ? much * .60f * Hill(p, 1.6f) : 0) { MinScale = .6f, MaxScale = 1.35f }, new FoliageLevel(0, Slopes.Tussock(tuft, broad, 0)), new FoliageLevel(.015f, Slopes.Tussock(tuft, broad, 1)), new FoliageLevel(.045f, Slopes.Tussock(tuft, broad, 2)))
+            { Reach = 190, Dense = .45f, Tilt = .6f, Sway = 1.4f * WindField.Reach(.14f, .04f, .015f, .3f, Gale), Layers = Shades.Plants, Tint = static p => Slopes.Blades(p) });
+
         // The bamboo that listens: two stems, turned and stretched. Below them lies what they have let fall.
         var bend = new Vector4(.75f, .10f, .016f, .10f); var tall = new Vector4(14, 1.0f, 0, 0); var green = leaf.With("bend", bend).With("stem", tall);
         for (int kind = 0; kind < 2; kind++) { int me = kind; FoliageLevel At(float error, int level) => new(error, Hushed.Stem(me, level).Done(green, broad)); trees.Add(new(new PlacedPlants(Hushed.Grown(kind)), At(0, 0), At(.022f, 1), At(.06f, 2), At(.13f, 3)) { Reach = 900, Dense = 1, Sway = 1.3f * WindField.Reach(bend.X, bend.Y * 3, bend.Z, 0, Gale), Shadow = Hushed.Stem(kind, 2).Plain(), ShadowReach = 120 }); }

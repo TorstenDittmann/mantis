@@ -5,9 +5,42 @@ mat3 frame(vec3 n, vec3 px, vec3 py, vec2 ux, vec2 uy) {
     vec3 t = a * ux.x + b * uy.x, d = a * ux.y + b * uy.y; float size = turn * inversesqrt(max(max(dot(t, t), dot(d, d)), 1e-20));
     return mat3(t * size, d * size, n);
 }
-// Land from afar: one colour, broken by patches, and bare rock with ledges where it is steep.
-vec3 distant(vec3 one, vec3 p, vec3 n, vec3 stone, vec3 wide) {
-    float patches = cloud(p.xz * .021), ledge = cloud(vec2((p.x + p.z) * .03, p.y * .16 + 2. * patches)); float steep = smoothstep(.90, .74, n.y + .14 * (patches - .5) + .10 * (ledge - .5));
-    vec3 crag = mix(stone, wide, .5) * vec3(1.0, .93, .84) * mix(.45, 1.25, ledge) * mix(vec3(1.), min(one * 5., vec3(1.3)), .85); return mix(one * mix(.72, 1.22, patches) * (.7 + 2.4 * stone.g), crag, steep);
+vec3 chance(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+vec2 turned(vec2 p) { return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
+// One round thing in each cell: which way its side looks, how high it is here, and its own number. What is smaller than a pixel turns into its average.
+vec4 tuft(vec2 p, float cell, float pixel) {
+    vec2 q = p / cell, id = floor(q); vec3 own = chance(id + 17.); vec2 f = q - id - .5 - .30 * (own.xy - .5); f.x *= .8 + .5 * own.x; float r = .24 + .22 * own.z, dome = max(0., 1. - dot(f, f) / (r * r)), seen = 1. - smoothstep(.12, .40, pixel / cell);
+    return vec4(f / r * step(.001, dome) * seen, mix(.42, dome, seen), own.z);
+}
+// Land that is too far away for blades and needles, and still close enough for everything larger: tussocks and heath, earth where nothing holds, the paths of animals along a slope, stones, and rock where it is steep.
+// Grown is 1 where things grow and 0 on roads and fields.
+void distant(inout Surface s, vec3 one, vec3 p, vec3 n, float grown, vec3 stone, vec3 wide) {
+    float away = distance(p, cameraPosition()), pixel = away * .0011, broad = cloud(p.xz * .021), mid = cloud(p.xz * .093 + 3.1), lean = 1. - n.y, snow = smoothstep(.20, .26, one.b), grit = .6 + 2.2 * stone.g;
+    vec4 low = tuft(p.xz, 1.45, pixel), tall = tuft(turned(p.xz) + 5.3, 4.3, pixel); float heath = smoothstep(.44, .58, cloud(p.xz * .037 + 21.)), rise = mix(low.z, max(low.z * .8, tall.z), heath);
+    vec2 side = mix(low.xy * .55, tall.xy * .60 + low.xy * .25, heath) * grown;
+    // Grass is green where water stays and bleached where it runs off or the wind goes over it. No two tussocks have the same colour.
+    float dry = smoothstep(.40, .72, .55 * broad + .45 * mid + .9 * lean + .22 * (mix(low.w, tall.w, heath) - .5)); float light = dot(one, vec3(.35, .55, .10));
+    vec3 fresh = one * mix(.70, 1.12, broad), straw = light * vec3(1.62, 1.24, .60), dark = one * vec3(.62, .60, .66); vec3 c = mix(fresh, straw, .62 * dry); c = mix(c, dark, .65 * heath * tall.z * (1. - .5 * dry)); c *= mix(.50, 1.22, rise) * mix(.80, 1.20, low.w);
+    // Out of the snow only the tips stand.
+    c = mix(c, mix(one * mix(.86, 1.04, broad), vec3(.20, .165, .11) * (.7 + .6 * low.w), smoothstep(.55, .95, rise) * step(.55, low.w) * .75), snow);
+    // Earth lies open where nothing holds it, and its edge follows the tussocks.
+    float open = smoothstep(.62, .71, mid + .62 * lean + .10 * (broad - .5) - .17 * (rise - .4));
+    // Animals go along a slope and not up it, always on the same few lines, and now and then across.
+    float slope = sqrt(max(0., 1. - n.y * n.y)) / max(n.y, .2), step_ = 2.3, line = fract(p.y / step_ + 1.6 * broad + .35 * mid), width = max(.42, pixel * 1.3) * slope / step_;
+    float path = (1. - smoothstep(width * .5, width, abs(line - .5))) * smoothstep(.16, .30, slope) * smoothstep(.40, .56, cloud(p.xz * .031 + 47.)) * min(1., .42 / (pixel * 1.3));
+    float cross_ = abs(noise2(p.xz * .024 + 63.) - .5) + abs(.10 * (mid - .5)); path = max(path, (1. - smoothstep(.006, .014, cross_)) * (1. - smoothstep(.35, .55, slope)) * .8);
+    open = max(open, path * (1. - .55 * rise)) * grown * (1. - .65 * snow);
+    vec3 soil = mix(vec3(.150, .108, .070), one, .28) * grit * mix(.75, 1.15, mid); c = mix(c, soil, open);
+    c = mix(one * mix(.80, 1.15, mid) * grit, c, grown);
+    // Stones lie where the earth is open, and more of them the steeper it is.
+    vec2 q = p.xz / 2.3 + 9., id = floor(q); vec3 own = chance(id + 51.); vec2 f = q - id - .5 - .5 * (own.xy - .5); float r = (.07 + .15 * own.x * own.y) * (1. + .22 * sin(3. * atan(f.y, f.x) + own.z * 40.)), there = step(.90 - .42 * open - .9 * lean, own.z) * grown * (1. - smoothstep(.10, .35, pixel / 2.3 / .16)), body = 1. - smoothstep(r * .82, r, length(f)), foot = 1. - smoothstep(r, r * 1.9, length(f));
+    vec3 grey = mix(stone, wide, .4) * vec3(1.05, 1., .94) * (.8 + .5 * own.y); c *= 1. - .55 * foot * there; c = mix(c, grey, body * there); side = mix(side, f / max(r, .01) * .9, body * there);
+    // Where it is steep the ground has broken off. Layers stand out of it, with black cracks between them and grass on their edges.
+    float ledge = cloud(vec2((p.x + p.z) * .05, p.y * .34 + 2.6 * broad)), steep = smoothstep(.79, .69, n.y + .12 * (broad - .5) + .14 * (ledge - .5) + .05 * (rise - .5));
+    if (steep > 0.) {
+        float crack = smoothstep(.40, .47, ledge) * (.65 + .35 * smoothstep(.30, .42, noise2(vec2((p.x - p.z) * .42 + 5. * broad, p.y * .22)))); vec3 crag = mix(stone, wide, .5) * vec3(1.0, .95, .88) * mix(.30, 1.20, crack) * mix(vec3(1.), min(one * 5., vec3(1.3)), .6);
+        c = mix(c, crag, steep); side *= 1. - steep; s.occlusion *= mix(1., mix(.5, 1., crack), steep);
+    }
+    s.baseColor = c; s.normal = normalize(n + vec3(side.x, 0., side.y)); s.occlusion *= mix(.62, 1., max(rise, 1. - grown)); s.roughness = .92; s.metallic = 0.; s.specular = .3;
 }
 #define SIDES(map, p, n, size) (texture(map, (p).zy / (size)).rgb * abs((n).x) + texture(map, (p).xz / (size)).rgb * abs((n).y) + texture(map, (p).xy / (size)).rgb * abs((n).z))
