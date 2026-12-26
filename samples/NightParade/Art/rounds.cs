@@ -728,6 +728,26 @@ if (args is ["road", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The road is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["visit"])
+{
+    // rounds.cs -- visit: the kappa on a dry road, that only asks. Each question answered, not answered, blocked from too early, and a bowed neck cut.
+    int bad = 0; foreach (string blow in MantisProject.Yokai.Kappa.Questions) foreach (string how in new[] { "right", "nothing", "far", "insult" })
+    {
+        var w = new ProjectGame { Staged = "at:2,-284,90@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); for (int i = 0; i < 30; i++) w.StepCommand(default); var h = w.Hunter; var k = new MantisProject.Yokai.Kappa(w, 3); w.Foes.Add(k);
+        var stands = Ground.On(h.Feet + Exact.Scale(h.Ahead, 3.1f)); k.Visits(Ground.On(h.Feet + Exact.Scale(h.Ahead, 9)), stands); int asked = 0, bows = 0; bool cut = false; float least = 1; bool? first = null; string moods = ""; var was = k.Mood; int t = 0;
+        for (; t < 60 * 70 && !k.Left; t++)
+        {
+            if (h.Act == MantisProject.Blade.Act.Ready && k.Ask(blow)) asked++; if (k.Reply is { } r && first == null) first = r; if (k.Mood != was) { was = k.Mood; moods += " " + was; if (was == MantisProject.Yokai.KappaMood.Bow) bows++; } least = Math.Min(least, k.Motion.Full);
+            var to = k.Head - h.Eyes; double yaw = Math.Atan2(-to.X, -to.Z), pitch = Math.Atan2(to.Y, Math.Sqrt(to.X * to.X + to.Z * to.Z)); var c = new PlayerCommand(LookX: -Math.Clamp(Math.IEEERemainder(yaw - h.Yaw, Math.Tau) * .3, -.12, .12), LookY: Math.Clamp((pitch - h.Pitch) * .3, -.12, .12));
+            // Whoever did nothing learns it the second time.
+            bool answers = how != "nothing" || asked > 1; int n = k.Ticks; if (how == "far" && asked == 1 && n is > 4 and < 60) c = c with { MoveY = -1 };
+            else if (answers) c = k.Mood switch { MantisProject.Yokai.KappaMood.Push when n is 24 => c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }, MantisProject.Yokai.KappaMood.Leap when n is 38 => c with { MoveX = 1, Held = PlayerButtons.Jump, Pressed = PlayerButtons.Jump }, MantisProject.Yokai.KappaMood.Swipe when n is >= 20 and < 33 => c with { Held = PlayerButtons.Aim }, MantisProject.Yokai.KappaMood.Reach when n is >= 33 and < 44 => c with { Held = PlayerButtons.Aim }, _ => c };
+            if (how == "insult" && !cut && k.Mood == MantisProject.Yokai.KappaMood.Bow && n > 60) { cut = true; k.Wound(MantisProject.Yokai.Kappa.Skull, 20, k.Head, "blade"); } w.StepCommand(c);
+        }
+        bool fine = k.Left && k.Health >= 60 && least < .15f && w.Falls == 0 && how switch { "right" => asked == 1 && w.Taken == 0, "nothing" => asked >= 2 && first == false, "insult" => bows == 2 && asked >= 2, _ => asked >= 1 }; if (!fine) bad++; Console.WriteLine($"{(fine ? "" : "WRONG ")}{blow} {how}: asked {asked}, first {first}, bows {bows}, damage {w.Taken:F0}, gone after {t / 60} s |{moods}{(fine ? "" : " " + k)}");
+    }
+    Console.WriteLine(bad == 0 ? "It asks, is answered and goes." : $"{bad} WRONG"); return bad;
+}
 if (args is ["wheel", ..])
 {
     // rounds.cs -- wheel [runs]: the burning wheel on the pass road.
