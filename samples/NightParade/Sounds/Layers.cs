@@ -122,6 +122,13 @@ internal static class Layers
         On("seized", new Layer("cut_weight", .8f, 3, 30) { Dry = true }, new Layer("cloth", 1) { Close = true }, new Layer("ape_grunt", 1, 3, 50) { Throat = true });
 
         // ---- The dog
+        // What lies under the bell of the drowned temple. Its breath in is the only warning that it gives, so everything else steps back for it.
+        On("lid-draw", new Layer("lid_draw", 1, 9, 90) { Priority = 6, Clear = true, Hush = .5f, Vary = .02f }); On("lid-lunge", new Layer("lid_lunge", .7f, 5, 70) { Priority = 4 });
+        On("lid-snap", new Layer("lid_snap", 1, 7, 110) { Priority = 5 }); On("lid-snap-bell", new Layer("lid_snap_bell", 1, 8, 130) { Priority = 5 }); On("lid-swallows", new Layer("lid_swallows", .9f, 7, 90) { Priority = 5, Clear = true });
+        On("lid-tail-up", new Layer("lid_tail_up", .9f, 6, 80) { Priority = 4 }); On("lid-tail", new Layer("lid_tail", 1, 10, 150) { Priority = 5 }); On("lid-rolls", new Layer("lid_rolls", .8f, 6, 80) { Priority = 4 });
+        On("lid-shakes", new Layer("lid_shakes", .8f, 6, 90) { Priority = 4, Vary = .04f }); On("lid-rings", new Layer("lid_rings", .8f, 5, 110) { Priority = 4 }); On("lid-bell-falls", new Layer("lid_bell_falls", 1, 9, 150) { Priority = 5 });
+        On("lid-breath", new Layer("lid_breath", .7f, 6, 70) { Priority = 3 });
+        On("whistle-far", new Layer("whistle_far", 1, 60, 900) { Clear = true, Priority = 4, Hush = .3f, Vary = .01f });
         On("shake", new Layer("dog_shake", 1, 3, 45));
         On("bark", new Layer("bark", .5f, 4, 120) { Rest = 1.1f, Priority = 2, Dull = 1800 });
         On("growl", new Layer("growl", .7f, 3, 40) { Priority = 2 }); On("snarl", new Layer("snarl", .6f, 3, 40) { Priority = 2 });
@@ -178,7 +185,7 @@ internal static class Layers
         for (int line = 1; line <= 4; line++) On("coast-hum" + line, new Layer("coast_hum" + line, .8f, 3, 32) { Vary = 0, Dull = 1100, Priority = 2 });
         On("hull-knock", new Layer("hull_knock", 1, 38, 170) { Vary = .02f, Dull = 2600, Priority = 5, Hush = .5f, Clear = true });
         On("gulp", new Layer("gulp", 1, 14, 70) { Vary = .06f, Dull = 2200 }); On("rub", new Layer("rub", .7f, 1.5f, 10) { Vary = .08f });
-        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
+        On("frog", new Layer("frog", .8f, 5, 46) { Vary = .03f, Dull = 5000 }); On("monkey", new Layer("ape_grunt", .34f, 2, 34) { Pitch = 2.3f, Vary = .10f, Throat = true }); On("monkey-cry", new Layer("ape_whimper", .7f, 5, 80) { Pitch = 2.1f, Vary = .12f, Throat = true, Priority = 3 }, new Layer("ape_grunt", .5f, 4, 60) { Pitch = 2.6f, After = .22f, Vary = .12f }); On("comb", new Layer("straw", .30f, 1, 8) { Pitch = 1.8f, Vary = .10f }); On("shake", new Layer("ring_flap", .34f, 1.6f, 22) { Pitch = 1.7f, Vary = .08f }, new Layer("cloth", .9f, 1.6f, 18) { Pitch = 1.35f, After = .08f }, new Layer("ring_flap", .30f, 1.6f, 22) { Pitch = 1.9f, After = .42f, Vary = .08f }, new Layer("cloth", .8f, 1.6f, 18) { Pitch = 1.5f, After = .55f }, new Layer("ring_flap", .22f, 1.6f, 22) { Pitch = 1.6f, After = .86f, Vary = .08f }); On("chew", new Layer("chew", .8f, 1.6f, 16) { Vary = .06f });
         On("wheel-back", new Layer("wheel_back", 1, 14, 150) { Vary = .05f, Dull = 2600, Priority = 4 }); On("flood", new Layer("flood", 1, 9, 140) { Priority = 5 });
         On("wedge", new Layer("wedge", 1, 6, 120) { Priority = 5, Vary = .03f, Hush = .5f, Clear = true }, new Layer("sub", .35f, 3, 30) { Dry = true }); On("wheel-jam", new Layer("wheel_jam", 1, 12, 170) { Priority = 5, Hush = .35f, Clear = true, After = .04f }, new Layer("sub", .6f, 4, 50) { Dry = true });
         On("wheel-blade", new Layer("wheel_blade", 1, 42, 240) { Vary = .02f, Dull = 2200, Priority = 2 }); On("wheel-axle", new Layer("wheel_axle", .9f, 24, 180) { Vary = .03f, Dull = 1700 }); On("wheel-water", new Layer("wheel_water", .7f, 7, 90) { Vary = .06f, Dull = 2600 });
@@ -212,6 +219,8 @@ internal static class Layers
         On("cord-bells", new Layer("cord_bells", 1, 3.5f, 90) { Vary = .02f, Priority = 4, Clear = true, Hush = .5f });
         On("bar-frees", new Layer("bar_frees", 1, 8, 80) { Priority = 4, Hush = .5f }); On("gate-opens", new Layer("gate_opens", 1, 11, 140) { Priority = 4, Hush = .4f, Dull = 2200 });
         On("breath-hold", new Layer("breath_hold", 1) { Close = true, Dry = true, Hush = .4f, Priority = 3 }); On("breath-let", new Layer("breath_let", 1) { Close = true, Dry = true, Priority = 3, Vary = .04f }); On("breath-burst", new Layer("breath_burst", 1) { Close = true, Dry = true, Hush = .5f, Priority = 4 });
+        // Below the water, for whoever has learnt the long breath. The heart is the clock down there.
+        On("dive", new Layer("dive", 1) { Close = true, Dry = true, Priority = 5, Hush = .4f, Alone = .9f }); On("swim", new Layer("swim", 1) { Close = true, Dry = true, Vary = .05f }); On("own-heart", new Layer("heart", 1) { Close = true, Dry = true, Priority = 5, Alone = .85f });
         On("monk-laugh", new Layer("monk_laugh", 1, 13, 160) { After = .35f, Dull = 3200, Priority = 6, Clear = true, Hush = .7f, Alone = .25f }); On("beans-fall", new Layer("beans_fall", 1, 3.5f, 34) { Dull = 4200, Priority = 4, Hush = .3f });
         // Off the roads: see Island/Finds.
         On("sand-bell", new Layer("sand_bell", 1, 6, 160) { Priority = 5, Hush = .6f, Dull = 2600 }); On("sea-bell", new Layer("sea_bell", 1, 22, 240) { Priority = 5, Clear = true, Hush = .8f, Dull = 1800 });
@@ -297,12 +306,12 @@ internal static class Layers
         On("kappa-foot", new Layer("kappa_foot", .75f, 2.2f, 30) { Vary = .08f, Rest = .17f }); On("dish", new Layer("dish", .7f, 1.8f, 20) { Vary = .06f, Rest = .55f }); On("kappa-drag", new Layer("kappa_drag", .7f, 2, 28)); On("kappa-fill", new Layer("kappa_fill", .9f, 2.5f, 40) { Priority = 2 });
         foreach (string blow in new[] { "swipe", "reach", "leap", "sumo" }) On("kappa-" + blow, new Layer("kappa_" + blow, 1, 3.4f, 40) { Dry = true, Priority = 4, Vary = .03f, Hush = .3f });
         // The tanuki: a belly that is a small drum, two knocks close together, a puff of smoke, and a voice too small for somebody so round.
-        On("pon", new Layer("coast_drum", .95f, 5, 90) { Pitch = 1.75f, Vary = .03f, Dull = 2100, Priority = 4 }, new Layer("temple_drum", .5f, 4, 60) { Pitch = 1.9f, Vary = .02f, Priority = 3 });
-        On("knock-twice", new Layer("bar_knock", .6f, 2, 34) { Pitch = 1.3f, Priority = 3 }, new Layer("bar_knock", .66f, 2, 34) { After = .24f, Pitch = 1.32f, Priority = 3 }); On("pon-puff", new Layer("cloth", .8f, 3, 34) { Pitch = .7f }, new Layer("leaves", .6f, 3, 34) { Pitch = 1.3f, After = .04f });
-        // The child in the silk house. Stand-ins until there are recordings of its own.
-        On("child-laughs", new Layer("ape_whimper", .5f, 3, 46) { Throat = true, Pitch = 2.3f, Priority = 4, Vary = .06f }, new Layer("ape_whimper", .4f, 3, 46) { Throat = true, Pitch = 2.6f, After = .17f, Priority = 4, Vary = .06f }); On("child-cries", new Layer("ape_whimper", .7f, 3, 40) { Throat = true, Pitch = 2.0f, Priority = 4 });
-        On("patter", new Layer("foot_small", .8f, 2.2f, 30) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", .7f, 2.2f, 26) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("wood_tap", .4f, 2, 26) { Pitch = .5f, Vary = .08f }, new Layer("cloth", .3f, 1.6f, 16));
-        On("yip", new Layer("ape_whimper", .7f, 4, 60) { Throat = true, Pitch = 1.7f, Priority = 3 });
+        On("pon", new Layer("tanuki_pon", 1, 6, 100) { Vary = .03f, Priority = 4, Clear = true });
+        On("knock-twice", new Layer("bar_knock", .6f, 2, 34) { Pitch = 1.3f, Priority = 3 }, new Layer("bar_knock", .66f, 2, 34) { After = .24f, Pitch = 1.32f, Priority = 3 }); On("pon-puff", new Layer("tanuki_puff", .8f, 4, 45) { Priority = 3 }, new Layer("leaves", .5f, 3, 34) { Pitch = 1.3f, After = .12f });
+        // The child in the silk house. It laughs in another room, and one must know in which.
+        On("child-laughs", new Layer("child_laugh", 1, 5, 46) { Throat = true, Priority = 5, Vary = .02f, Clear = true }); On("child-cries", new Layer("child_cry", .8f, 3, 40) { Throat = true, Priority = 4, Vary = .02f });
+        On("patter", new Layer("foot_small", 1, 5, 36) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", 1, 4, 30) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("silk_ball", .7f, 2.5f, 30) { Vary = .05f });
+        On("yip", new Layer("tanuki_yip", 1, 6, 80) { Throat = true, Priority = 3 });
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });
         On("kappa-fall", new Layer("slam_hit", .7f, 3, 60) { Pitch = 1.25f, Priority = 3 }, new Layer("splash", .5f, 3, 40) { After = .03f });
         // It walks on the hour of the night when nothing else walks. One must be able to count its steps.

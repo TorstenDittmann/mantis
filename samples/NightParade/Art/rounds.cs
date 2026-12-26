@@ -713,6 +713,17 @@ if (args is ["light", ..])
         if (w.Running?.Id == "lantern") how = "still " + w.Foes.FirstOrDefault(); bool right = without != "" ? came == 0 : came == 0 || !how.StartsWith("still"); if (without == "") { tried++; if (came > 0) { met++; ends[how] = ends.GetValueOrDefault(how) + 1; if (went > 25) far++; } } if (!right) bad++;
         Console.WriteLine($"{(right ? "yes" : "NO ")} road {r,2} {(without == "" ? "" : "without " + without),-14} came after {came / 60,3} s, {(own ? "its own way" : "mill road"),-11} led {went,4:F0} m in {ran / 60,3} s: {how}, falls {w.Falls}");
     }
+    // Whoever has been led and goes to the mill road in the same night meets it again, and nobody else does. By day somebody in Momiji says where it lives.
+    foreach (var (led, comes) in new[] { ("1", true), ("", false) })
+    {
+        var at = MantisProject.Yokai.Teahouse.Door; var bed = beds.MinBy(b => b.Min(p => Exact.Far(p, at)))!; int near = Enumerable.Range(0, bed.Count).MinBy(i => Exact.Far(bed[i], at)); bool came = false; foreach (int step in (int[])[-3, 3])
+        {
+            var from = bed[Math.Clamp(near + step, 0, bed.Count - 1)]; var on = at - from; var w = new ProjectGame { Staged = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"at:{from.X:F1},{from.Z:F1},0@22") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (var (k, v) in new[] { ("hunt.mill", "settled"), ("lantern.word", "otama"), ("mill.night", "over"), ("walker", "let"), ("lantern.tonight", "1") }) w.Facts[k] = v; if (led != "") w.Facts["lantern.led"] = led;
+            w.Hunter.Yaw = Math.Atan2(-on.X, -on.Z); for (int i = 0; i < 60 * 30 && !came; i++) { w.StepCommand(new(MoveY: i % 120 < 90 && Exact.Far(w.Hunter.Feet, from) < 6 ? 1 : 0)); came = w.Running?.Id == "lantern"; }
+        }
+        if (came != comes) bad++; Console.WriteLine($"{(came == comes ? "yes" : "NO ")} on the mill road, {(led != "" ? "after it has gone home" : "without having been led")}: {(came ? "it comes" : "nobody")}");
+    }
+    { var w = new ProjectGame { Staged = "place:momiji@11" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); foreach (var (k, v) in new[] { ("hunt.mill", "settled"), ("lantern.word", "otama"), ("lantern.led", "1"), ("mill.night", "over") }) w.Facts[k] = v; for (int i = 0; i < 60 * 60 && w.Fact("lantern.home") == ""; i++) { var one = w.Souls.FirstOrDefault(s => s.Here && s.Id is "otama" or "jinbei" or "kichi"); if (one != null) w.Hunter.Feet = w.Hunter.FeetBefore = one.Feet + new System.Numerics.Vector3(2, 0, 0); w.StepCommand(default); } bool said = w.Fact("lantern.home") != "" && w.Fact("told.teahouse") != ""; if (!said) bad++; Console.WriteLine($"{(said ? "yes" : "NO ")} somebody in Momiji says where it lives: {w.Voice}"); }
     Console.WriteLine($"met on {met} of {tried} roads, led more than 25 m on {far}; {string.Join(", ", ends.Select(e => e.Key + " " + e.Value))}; {bad} mistakes"); return bad > 0 ? 1 : 0;
 }
 if (args is ["wet", ..])
@@ -989,6 +1000,29 @@ if (args is ["parade", "street"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+// The long breath: down, a round over the ground, up for air, and what happens when nobody comes up.
+if (args is ["breath-long"])
+{
+    int bad = 0; foreach (string how in new[] { "given", "taken", "bound", "none" })
+    {
+        var w = new ProjectGame { Staged = $"under:pond:{how}@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(); int under = 0, most = 0, now = 0; float low = 100, fast = 0, sunk = -9;
+        for (int i = 0; i < 60 * 150; i++) { w.StepCommand(guide.Press(w)); var h = w.Hunter; now = h.Under ? now + 1 : 0; most = Math.Max(most, now); if (h.Under) { under++; fast = MathF.Max(fast, h.Pace); } low = MathF.Min(low, h.Guard); sunk = MathF.Max(sunk, Ground.Height(h.Eyes.X, h.Eyes.Z) - h.Eyes.Y); }
+        bool right = how == "none" ? guide.Went == 0 : guide.Went > 1 && w.Hunter.Health > 99 && sunk < 0 && low > 0; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} {how}: {guide.Went} times under, {most / 60f:0.0} s at most, {guide.Deepest:0.00} m deep, {fast:0.0} m/s at most, breath never below {low:0}, health {w.Hunter.Health:0}, never nearer to the ground than {-sunk:0.00} m");
+    }
+    // Under the open sky the body comes up by itself, however long one wants to stay.
+    {
+        var w = new ProjectGame { Staged = "under:pond:taken@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(true); float low = 100; bool shut = false; for (int i = 0; i < 60 * 120; i++) { w.StepCommand(guide.Press(w)); low = MathF.Min(low, w.Hunter.Guard); shut |= w.Hunter.Shut(0) > 0; }
+        bool right = low <= 0 && !shut && w.Hunter.Health > 99; if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} wants to stay under the open sky: went {guide.Went} times, breath {low:0} at least, {(shut ? "it got dark" : "it never got dark")}");
+    }
+    // Whoever finds no way up wakes at the edge. The second time it hurts, and it goes on hurting.
+    {
+        var w = new ProjectGame { Staged = "under:pond:taken:roof@15" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.SwimGuide(true); var said = new List<string>(); bool lies = false;
+        for (int i = 0; i < 60 * 100 && w.Hunter.Act != MantisProject.Blade.Act.Down; i++) { w.StepCommand(guide.Press(w)); bool now = w.Hunter.Lying; if (now && !lies) said.Add($"{i / 60} s: wakes with {w.Hunter.Health:0}, {MantisProject.Blade.Deep.Depth(w, w.Hunter.Feet):0.0} m deep"); lies = now; }
+        bool right = said.Count > 2 && said[0].Contains("with 100") && !said[1].Contains("with 100"); if (!right) bad++; Console.WriteLine($"{(right ? "ok " : "BAD")} below a roof: {string.Join("; ", said)}, ends {w.Hunter.Act}");
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
+
 // The leap: across all stones, given, taken and bound, and what happens without it.
 if (args is ["leap"])
 {
