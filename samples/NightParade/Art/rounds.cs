@@ -1182,6 +1182,22 @@ if (args is ["leap"])
     if (came.Count < 3) { bad++; Console.WriteLine($"BAD only {string.Join(", ", came)} came up"); }
     Console.WriteLine($"{bad} mistakes"); return bad == 0 ? 0 : 1;
 }
+if (args is ["mornings", "where"]) { foreach (var m in MantisProject.Hunt.All.OfType<MantisProject.Tale.Morning>()) Console.WriteLine(m.Spots()); return 0; }
+if (args is ["mornings", ..])
+{
+    // The straw roof, the night on its mat, and the way with a helmet, a broom and a pail: a patient player, one who looks round, and one who takes it into both arms.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); } PlayerCommand ok = new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump), hand = new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact);
+    foreach (string thing in (string[])["helm", "broom", "pail"]) if (args.Length < 2 || args[1] == thing)
+    {
+        var g = new ProjectGame { Staged = $"morning:{thing}:mat@21.5" }; g.Reset(); g.StepCommand(ok); for (int i = 0; i < 120 && g.Offer?.Id != thing + ".sleep"; i++) g.StepCommand(new(MoveY: 1, LookY: g.Hunter.Pitch > -.45 ? -.02 : 0)); Ask($"{thing}: a mat below a roof of straw ({g.Offer?.Text}) at {g.Hunter.Feet:0}", g.Offer?.Id == thing + ".sleep"); g.StepCommand(hand); for (int i = 0; i < 60 * 5; i++) g.StepCommand(default); Ask($"it is light, {g.Hour:0.0} h, and {g.Running?.Id} begins: “{g.Line}”", g.Hour is > 6 and < 6.5f && g.Running?.Id == thing);
+        foreach (float skill in (float[])[1, .5f, 0])
+        {
+            var w = new ProjectGame { Staged = $"morning:{thing}:road@6.2" }; w.Reset(); w.StepCommand(ok); var random = new Mantis.Core.SeededRandom(3, 4); int i = 0; for (; i < 60 * 900 && w.Fact(thing + ".came") == ""; i++) { if (args.Length > 2 && i % 600 == 0) Console.WriteLine($"{i / 60} s at {w.Hunter.Feet:0} {(w.Running as MantisProject.Tale.Morning)?.Tells(w)} offer {w.Offer?.Id}"); w.StepCommand(w.Running is { } run ? run.Guide(w, random, skill) : default); }
+            string came = w.Fact(thing + ".came"); Ask($"{thing}, skill {skill}: {came} after {i / 60} s at {w.Hour:0.0} h, {w.Charms} charms, {MantisProject.Tale.Town.Mon(w)} mon, “{w.Line}”", came == (skill > .7f ? "both" : skill > .2f ? "both" : "carried") || skill == .5f && came == "one"); for (int k = 0; k < 600; k++) w.StepCommand(default); Ask($"nothing begins again ({w.Running?.Id})", w.Running?.Id != thing);
+        }
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad;
+}
 if (args is ["parade", "night", ..])
 {
     // From the last stroke in the hut to the morning, in one go: who may cut it and when, the second saved game, and the whole night with good and bad players.
