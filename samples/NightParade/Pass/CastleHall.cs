@@ -199,6 +199,13 @@ internal static partial class Castle
         }
     }, 24) { Casts = 0b0001, Layers = Shades.Fine /* The moon comes through the ice of the windows. */ };
 
+    /// <summary>How much of the light in the windows is the day, from 0 to 1.</summary>
+    internal static float Day(ProjectGame w) => Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour));
+    /// <summary>Whether what falls through one of the west windows meets this place in the hall.</summary>
+    internal static bool Falls(Vector3 at)
+    {
+        var p = at - Hall; if (p.X < -HalfX + .2f || p.Y < -.2f) return false; var way = p - Moon_; float t = (-HalfX - Moon_.X) / way.X, y = Moon_.Y + way.Y * t, z = Moon_.Z + way.Z * t; if (y is < 4.7f or > 7.6f) return false; foreach (float pane in Panes) if (Abs(z - pane) < 1.2f) return true; return false;
+    }
     private const float Board = 23.9f; private static readonly Vector3 Pane = new(-HalfX, 6.15f, 0), Moon_ = Pane + new Vector3(-22, 11, 0);
     /// <summary>What the moon sees of the west wall: a board across its way, just inside the outer face, with a hole for each window. The keep outside the board does not stop it, and nothing but the windows lets it in. Only its shadow is drawn.</summary>
     private static readonly House Sieve = new("pass-castle-west", (m, _, _) =>
@@ -228,7 +235,7 @@ internal static partial class Castle
         {
             Crept.Draw(canvas, here, light: glow); if (!Is(w, "awake")) Casket.Draw(canvas, seat, light: glow);
             // The light of the day comes in through a hand's breadth of ice, and by night the ice gives back what it has.
-            float noon = Smooth(5.4f, 7.5f, w.Hour) * (1 - Smooth(16.6f, 18.8f, w.Hour)); float seen = glow * (w.Running is Great.Enough ? 6.4f - 5.2f * noon : 1.3f - .3f * noon); /* Whoever fights here has to see where he puts his feet. By night the ice by the seat is turquoise and the far side violet, so that a dark lord stands before a colour. */ Vector3 Ice(Vector3 night) => Vector3.Lerp(night, new(1.02f, 1.13f, 1.22f), noon) * seen; var blue = Ice(new(.30f, .74f, .88f)); canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), (x < 0 ? blue : Ice(new(.62f, .50f, 1))) * 11.0f, 19, false) with { Scatter = .15f });
+            float noon = Day(w); float seen = glow * (w.Running is Great.Enough ? 6.4f - 5.2f * noon : 1.3f - .3f * noon); /* Whoever fights here has to see where he puts his feet. By night the ice by the seat is turquoise and the far side violet, so that a dark lord stands before a colour. */ Vector3 Ice(Vector3 night) => Vector3.Lerp(night, new(1.02f, 1.13f, 1.22f), noon) * seen; var blue = Ice(new(.30f, .74f, .88f)); canvas.Lights.Add(LocalLight.Point(Hall + Seat + new Vector3(0, 2.6f, 3.6f), blue * 10.0f, 21) with { Scatter = .25f }); foreach (int x in (int[])[-1, 1]) foreach (int z in (int[])[-1, 1]) canvas.Lights.Add(LocalLight.Point(Hall + new Vector3(x * 10.6f, 5.9f, z * 6.8f), (x < 0 ? blue : Ice(new(.62f, .50f, 1))) * 11.0f, 19, false) with { Scatter = .15f });
             // Through the four windows in the west it falls onto the floor, a cold sheet for each. Who steps into one is seen, and throws a long shadow.
             Sieve.Draw(canvas, here, RenderPass.Shadow); canvas.Lights.Add(LocalLight.Spot(Hall + Moon_, Vector3.Lerp(new(.26f, .72f, 1), new(.58f, .54f, .46f), noon) * glow * 24f, 62, Vector3.Normalize(Pane - Moon_), .54f, .58f, true) with { Falloff = 0, Near = Board - .2f, Scatter = 1.2f });
             canvas.Lights.Add(LocalLight.Point(Hall + Small + new Vector3(-1.1f, 1.5f, 0), new Vector3(.50f, .70f, .92f) * glow * 4, 9, false) with { Scatter = .4f });
