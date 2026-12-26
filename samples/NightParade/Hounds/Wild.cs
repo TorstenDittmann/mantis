@@ -15,18 +15,14 @@ internal enum Kin { Hind, Wolf, Serow, Boar, Shoat }
 internal static class Pelts
 {
     private static readonly string[][] Names = [["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"], ["near", "middle", "far", "shade"]];
-    private static readonly Dictionary<(Kin, int), Task<SkinnedModel>> All = [];
+    private static readonly Stock[] All = [.. Enum.GetValues<Kin>().Select(k => new Stock(Names[(int)k].Length, i => Grow(k, i)))]; internal static Stock Of(Kin kin) => All[(int)kin]; public static Stock.Poses Own(Kin kin) => Of(kin).Own();
     /// <summary>How large it is against the animal whose bones it has. A wolf of these mountains was small, and still a third larger than the dog.</summary>
     public static float Size(Kin kin) => kin switch { Kin.Wolf => 1.34f, Kin.Serow => .97f, Kin.Boar => 1.16f, Kin.Shoat => .44f, _ => 1 };
     public static int Shade(Kin kin) => Names[(int)kin].Length - 1;
 
-    public static void Ahead(Kin kin) { for (int i = 0; i < Names[(int)kin].Length; i++) Of(kin, i); }
-    private static Task<SkinnedModel> Of(Kin kin, int level)
-    {
-        lock (All) return All.TryGetValue((kin, level), out var made) ? made : All[(kin, level)] = OperatingSystem.IsBrowser() ? Task.FromResult(Grow(kin, level)) : Backstage.Run(() => Grow(kin, level));
-    }
-    /// <summary>A model, or nothing as long as it is not ready. In the studio one waits for it.</summary>
-    public static SkinnedModel? Get(Kin kin, int level) { Ahead(kin); var made = Of(kin, level); if (Show.Stage != null || made.IsFaulted) made.GetAwaiter().GetResult(); return made.IsCompleted ? made.Result : null; }
+    public static void Ahead(Kin kin) => All[(int)kin].Ready();
+    /// <summary>Whether it can be drawn. In the studio one waits for it.</summary>
+    public static bool Ready(Kin kin) => All[(int)kin].Ready(waits: true);
 
     private static SkinnedModel Grow(Kin kin, int level)
     {
@@ -171,7 +167,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
 
     // ---- For the eye alone
 
-    private readonly SkinPose?[] _poses = new SkinPose?[4]; private Bone[]? _short, _shortBefore;
+    private readonly Stock.Poses _poses = Pelts.Own(kin); private Bone[]? _short, _shortBefore;
     public void Draw(Canvas canvas, float reach = 120, bool eyes = false)
     {
         if (!canvas.Sees(Feet + new Vector3(0, .6f, 0), 1.3f, reach)) return; float blend = canvas.Blend, k = _size;
@@ -185,7 +181,7 @@ internal sealed class Creature(Kin kin, int seed = 0)
         float t = canvas.Time + seed * 1.7f; if (t % 5.3f < .13f) return; for (int s = 0; s < 2; s++) { var eye = Vector3.Transform(Vector3.Lerp(before[DogBody.Eye + s].Translation, bones[DogBody.Eye + s].Translation, blend), stand); var look = Vector3.Normalize(canvas.Eye - eye); eye += look * .035f; if (Vector3.Dot(look, Vector3.Normalize(Head - Feet with { Y = Head.Y })) > .1f) canvas.Glow(eye, .0095f + .00026f * far); }
         void Add(int model, bool shadow)
         {
-            if (Pelts.Get(Is, model) is not { } skin) return; var pose = _poses[model] ??= skin.CreatePose(SkinningMode.Gpu); pose.Blend(before, bones, blend); var scene = canvas.Scene; int first = scene.Batches.Count;
+            if (!Pelts.Ready(Is)) return; var pose = _poses[model]; pose.Blend(before, bones, blend); var scene = canvas.Scene; int first = scene.Batches.Count;
             pose.AddTo(scene, stand, new(Is switch { Kin.Wolf => 6, Kin.Serow => 7, Kin.Boar => 8, Kin.Shoat => 9, _ => 1 }, 0, 0, _dog?.Bristle ?? 0)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = shadow ? id + "-shade" : id, Layers = shadow ? scene.Batches[i].Layers : scene.Batches[i].Layers | DogSight.Own, Passes = shadow ? scene.Batches[i].Passes & RenderPass.Shadow : scene.Batches[i].Passes & ~RenderPass.Shadow };
         }
     }

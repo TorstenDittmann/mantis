@@ -64,7 +64,7 @@ public sealed partial class ProjectGame
 
             // A jump of the eyes is a cut, and what was drawn before it says nothing about what comes now.
             var looks = Vector3.Normalize(pose.Target - pose.Eye); float leaps = Vector3.Distance(_was, pose.Eye);
-            if (leaps > 12 || leaps > 1.2f && Vector3.Dot(looks, _looked) < .5f) _cuts++; _looked = looks; Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
+            if (leaps > 12 || leaps > 1.2f && Vector3.Dot(looks, _looked) < .5f) _cuts++; _looked = looks; Hounds.Stock.Sweep(); Backstage.Look(Vector3.Distance(_was, pose.Eye) > 60); _was = pose.Eye;
             Scene.ViewProjection = pose.ViewProjection(aspect, .05f, Air.Far);
             Scene.CameraShot = _cuts;
             Scene.Batches.Clear(); Weight.Begin();
