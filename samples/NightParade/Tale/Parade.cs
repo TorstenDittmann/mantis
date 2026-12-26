@@ -37,7 +37,7 @@ internal sealed partial class Parade : Hunt
         /// <summary>Went is how far this one has walked, for the legs. Looks is how far the head has turned to whoever does not belong here, from 0 to 1. Lifts is how high a lantern is held, or how high somebody with one leg is in the air.</summary>
         public Vector3 Feet, Before, Ahead = new(0, 0, 1); public float Went, WentBefore, Looks, LooksBefore, Lifts, LiftsBefore, Bows, BowsBefore; public bool Stares;
         /// <summary>The last of them has no place of its own. It walks at your sleeve, wherever you are.</summary>
-        public bool Beside => Seed == 15; public Vector3? Takes; public float Took; /* only in the dark: what a lantern or somebody from the pond does and since when, and how far one has fallen apart */ public string Act = ""; public int Since; public float Fell, FellBefore; public float Back_ = back, Side_ = side;
+        public bool Beside => Seed == 15; public Vector3? Takes; public float Took; /* only in the dark: what a lantern or somebody from the pond does and since when, and how far one has fallen apart */ public string Act = ""; public int Since, Nods; public float Fell, FellBefore; public float Back_ = back, Side_ = side;
     }
 
     internal sealed class Now
@@ -72,7 +72,7 @@ internal sealed partial class Parade : Hunt
         /// <summary>The arm across the way: which of the three, how far it is out, how far it is closed, where in its breath it is, how long it still holds you, and how long you have pushed against it. Gave is what it got instead of you.</summary>
         public int Hand = 2, Breath, Holds, Pushes, Caught; public float Out, OutBefore, Fist, FistBefore, Level = .98f, LevelBefore = .98f; public string Gave = "";
         /// <summary>How far the first of them is along the road, how fast, and where they are in their step. Lift is how high the lanterns are held.</summary>
-        public float S, V; public int Clock, Ticks; public float Lift, Doubt, DoubtBefore; public bool In, Asks, Held; public int Heard, Left, Off, Tall, Alone, Lost, Shown, Glance = -1, Since; public string Said = ""; public readonly HashSet<string> Used = [];
+        public float S, V; public int Clock, Ticks, Honours; public bool Greeted; public float Lift, Doubt, DoubtBefore; public bool In, Asks, Held; public int Heard, Left, Off, Tall, Alone, Lost, Shown, Glance = -1, Since; public string Said = ""; public readonly HashSet<string> Used = [];
         /// <summary>Where the head on the long neck is, and where it wants to be.</summary>
         public Vector3 Head, HeadBefore, Sees; public float Lid, LidBefore; public bool Shuts; public int Pick = -1;
     }
@@ -123,8 +123,8 @@ internal sealed partial class Parade : Hunt
     private static void Walks(ProjectGame w, Now n)
     {
         foreach (var a in n.All) (a.Before, a.WentBefore, a.LooksBefore, a.LiftsBefore, a.BowsBefore) = (a.Feet, a.Went, a.Looks, a.Lifts, a.Bows);
-        if (!n.Held) n.Clock++; int k = n.Clock % (n.Goes + n.Stands); bool goes = k < n.Goes && !n.Held; n.V += Math.Clamp((goes ? Pace : 0) - n.V, -.035f, .035f); n.S += n.V / 60;
-        bool up = k > n.Goes - Tells && k < n.Goes + n.Stands - Tells; if (!n.Held && k == n.Goes - Tells && n.Row != 2) w.Cue("paper", n.All[0].Feet + new Vector3(0, 1.4f, 0), .5f); n.Lift += ((n.Asks ? -1.9f : up ? 1 : 0) - n.Lift) * .07f; // for the question they hold the lanterns low, and she is lit from below
+        Greets(w, n); if (!n.Held) n.Clock++; int k = n.Clock % (n.Goes + n.Stands); bool goes = k < n.Goes && !n.Held; n.V += Math.Clamp((goes ? Pace : 0) - n.V, -.035f, .035f); n.S += n.V / 60;
+        bool up = k > n.Goes - Tells && k < n.Goes + n.Stands - Tells; if (!n.Held && k == n.Goes - Tells && n.Row != 2) w.Cue("paper", n.All[0].Feet + new Vector3(0, 1.4f, 0), .5f); n.Lift += ((n.Asks ? -1.9f : up || n.Honours > 0 ? 1 : 0) - n.Lift) * .07f; // for the question they hold the lanterns low, and she is lit from below
         bool falls = goes && k % Beat == Beat / 2 && n.V > .4f; float air = goes ? (k + Beat / 2) % Beat / (float)Beat : 0;
         foreach (var a in n.All)
         {
@@ -133,13 +133,22 @@ internal sealed partial class Parade : Hunt
                 // It takes its time, and never comes nearer than a hand.
                 var (at, off) = Find(w.Hunter.Feet); if (n.In && !n.Held) { a.Back_ -= Math.Clamp(at + .46f - (n.S - a.Back_), -.6f, .6f) / 60 * (n.V / Pace) * 1.6f; a.Side_ += (Math.Clamp(off + .64f, .36f, .72f) - a.Side_) * .02f; }
             }
-            float s = n.S - a.Back_; var (_, ahead) = Along(s); a.Ahead = a.Went == 0 ? ahead : Turn(a.Ahead, ahead, .03f); a.Feet = On(s, a.Side_); a.Went += n.V / 60;
+            float s = n.S - a.Back_; var (_, ahead) = Along(s); bool bows = n.Honours is > 30 and < Honour - 40 && Known(w, a); a.Nods = bows ? a.Nods + 1 : 0; if (n.Honours > 0 && Known(w, a)) ahead = Unit(Flat(Isle.Of("hermit").At - a.Feet)); a.Ahead = a.Went == 0 ? ahead : Turn(a.Ahead, ahead, .03f); a.Feet = On(s, a.Side_); a.Went += n.V / 60;
             a.Lifts = a.Kind == Kind.Lamp ? n.Lift : a.Kind == Kind.Kasa ? .30f * 4 * air * (1 - air) * Math.Min(1, n.V / Pace) : 0;
-            float to = a.Stares ? 1 : 0; a.Looks += (to - a.Looks) * .045f; a.Bows += ((n.Glance > 0 && a.Kind != Kind.Neck && Far(a.Feet, n.Head) < 4.6f ? 1 : 0) - a.Bows) * .06f;
+            float to = a.Stares ? 1 : 0; a.Looks += (to - a.Looks) * .045f; a.Bows += ((n.Glance > 0 && a.Kind != Kind.Neck && Far(a.Feet, n.Head) < 4.6f || bows ? 1 : 0) - a.Bows) * .06f;
         }
         // One hears the row as one foot: iron on this side, wood on that, and something wet.
         if (falls && n.Row != 2 || n.Row == 3 && goes && n.V > .4f && k % 14 == 0) foreach (var a in n.All) if ((a.Seed + k / Beat) % 3 == 0) w.Cue(a.Kind switch { Kind.Kasa => "geta", Kind.Kappa => "kappa-step", Kind.Wet => "wade", Kind.Doll => "cloth", Kind.Armour => "bar-knock", Kind.Lamp => "paper", _ => "sandal" }, a.Feet, a.Kind == Kind.Lamp ? .15f : .45f);
     }
+
+    /// <summary>Whoever has mended the hut sees them stop before it for the length of a breath, with the lanterns up. Those with whom one has settled turn to the house and bow. They do not bow to anybody who stands there. Fact "own.done" comes from the house.</summary>
+    private const int Honour = 210;
+    private static void Greets(ProjectGame w, Now n)
+    {
+        if (n.Honours > 0) { if (n.Honours == Honour - 34) foreach (var a in n.All) if (Known(w, a)) w.Cue("cloth", a.Feet + new Vector3(0, 1, 0), .5f); if (--n.Honours == 0) n.Held = false; return; }
+        if (n.Row != 0 || n.Greeted || n.Ticks < 75) return; n.Greeted = true; if (w.Fact("own.done") == "" || n.In && w.Fact("own.done") != "studio" || n.Held) return; n.Honours = Honour; n.Held = true; w.Cue("paper", n.All[0].Feet + new Vector3(0, 1.4f, 0), .7f);
+    }
+    private static bool Known(ProjectGame w, Walker a) => a.Kind switch { Kind.Kappa => w.Fact("hunt.mill") == "settled", Kind.Lamp => w.Fact("hunt.lantern") == "settled" || a.Seed == 1, Kind.Kasa => w.Fact("kasa") == "home", Kind.Person => a.Id.StartsWith("umeno") || a.Id.StartsWith("otama") && w.Fact("otama") is "told" or "quiet", _ => false };
 
     /// <summary>The head on the long neck goes along with the row. Now and then it comes back over all of them, and looks.</summary>
     private static void Looks(ProjectGame w, Now n)

@@ -33,7 +33,7 @@ internal sealed class ParadePicture
                     if (!_lamps.TryGetValue(a.Seed, out var lamp)) _lamps[a.Seed] = lamp = (new(), new()); float sways = .05f * Sin(a.Went / Parade.Pace * 60 / Parade.Beat * Tau * .5f + a.Seed);
                     var hook = a.Feet + new Vector3(0, 1.42f + .34f * a.Lifts - .55f * a.Bows + .06f * (a.Seed % 3) - (n.Row == 3 ? .74f : 0) + Abs(sways) * .5f, 0) + a.Ahead * sways * 1.6f; if (n.Row == 7) { float stands = Ground.Height(a.Feet.X, a.Feet.Z); lamp.Motion.Tick(hook with { Y = float.Lerp(hook.Y, stands + .50f, a.Fell) }, a.Ahead, a.Act == "" ? "dark" : a.Act, a.Since, eyes, stands); continue; } lamp.Motion.Tick(hook, a.Ahead, a.Stares ? "still" : "carried", a.Stares ? _woke : 0, a.Stares ? eyes : hook + a.Ahead * 4, -99);
                 }
-                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, n.Row == 7 && a.Act != "" ? a.Act : "stand", n.Row == 7 && a.Act != "" ? a.Since : (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
+                else if (a.Kind == Parade.Kind.Kappa) { _pond.Tick(a.Feet, a.Ahead, n.Row == 7 && a.Act != "" ? a.Act : a.Nods > 0 ? "bow" : "stand", n.Row == 7 && a.Act != "" ? a.Since : a.Nods > 0 ? a.Nods : (int)(w.Tick % 300), a.Stares ? eyes : a.Feet + a.Ahead * 5 + new Vector3(0, .9f, 0), p => Ground.Height(p.X, p.Z)); _wet.Tick(_pond.Now); }
             }
         }
     }

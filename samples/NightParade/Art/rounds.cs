@@ -1025,6 +1025,19 @@ if (args is ["parade", "echo"])
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }
+if (args is ["parade", "house"])
+{
+    // Before a hut that somebody has mended they stop for the length of a breath, and it costs nothing whoever stands there.
+    int bad = 0; void Ask(string what, bool right) { if (!right) bad++; Console.WriteLine($"{(right ? "ok" : "BAD")} {what}"); }
+    foreach (string own in new[] { "", "+own.done=1" })
+    {
+        var w = new ProjectGame { Staged = $"at:-820,307,0:hermit.stroke=1+hermit.tidy=1+hermit.last=1+hunt.ape=settled+hunt.wake=none+hunt.home=none+hunt.mill=settled+hunt.lantern=settled+hunt.night=none+hunt.roads=none+otama=told+hunt.otama=none+ape.name=Hihi{own}@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        for (int i = 0; i < 900 && w.Running == null; i++) w.StepCommand(default); var n = MantisProject.Tale.Parade.Of(w); int stands = 0; float bows = 0, doubt = 0;
+        for (int i = 0; i < 320; i++) { w.StepCommand(default); n = MantisProject.Tale.Parade.Of(w); if (n.Honours > 0) stands++; bows = MathF.Max(bows, n.All.Max(a => a.Bows)); doubt = MathF.Max(doubt, n.Doubt); }
+        Ask($"mended '{own}': they stand {stands} ticks, the lowest bow {bows:0.00}, doubt {doubt:0.00}, held {n.Held}, first at {n.All[0].Feet:0}, last at {n.All[^1].Feet:0}, house {MantisProject.Island.Isle.Of("hermit").At:0}, hunter {w.Hunter.Feet:0}", w.Running?.Id == "parade" && !n.Held && (own == "" ? stands == 0 : stands > 180 && bows > .8f) && doubt < .3f);
+    }
+    Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["parade", "met"])
 {
     // Who is dead is missing in every row, who froze goes along as a cape, and at the end those come out of the wood with whom one has settled, and lie down when nobody stands there any more.
