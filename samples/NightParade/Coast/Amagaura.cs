@@ -38,7 +38,7 @@ internal static class Amagaura
         Wall(0, -Shed.Deep, 2 * Shed.Half + .3f, .25f); foreach (int s in (int[])[-1, 1]) Wall(s * (Shed.Half + .12f), -Shed.Deep / 2, .25f, Shed.Deep);
         for (int i = 0; i <= 6; i++) foreach (float z in (float[])[0, Shed.Deep - .15f]) plan.Post(In(-Shed.Half + i * Shed.Bay, -.8f, z), .16f, 4);
         for (int bay = 0; bay < 6; bay++) if (bay != Shed.Kept) plan.Box(In(Shed.Middle(bay), Low(Shed.Middle(bay), .3f), .3f), new(1.5f, .95f, 6.4f), Turn, Unseen);
-        Isa.Solids(plan); foreach (var rock in Strand.All.Value) if (rock.Size > .8f) plan.Post(rock.At - new Vector3(0, rock.Size * .5f, 0), rock.Size * .42f, rock.Size * .85f);
+        Isa.Solids(plan);
     }
 
     // The shed stands beside the pier, with its open side to the water. Its numbers are those of Shed.
@@ -57,7 +57,7 @@ internal static class Amagaura
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         float hour = game.Hour, t = canvas.Time, away = Vector3.Distance(canvas.Eye, On(-6, 0, -20)); Stands = away < Reach && (away < Late || !Isa.Ahead() && !Roofed.Beside() && !Dry.Beside() && !Pier.Made.Beside() && !Moored.Beside() && !Neighbours.Stake.Beside() && !Neighbours.Mat.Beside() && !Skiff.Ahead());
-        if (away < Reach) Neighbours.Come(); Strand.Draw(canvas); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
+        if (away < Reach) Neighbours.Come(); if (!Stands) return; if (!canvas.Sees(On(-6, 0, -20), 40, 700)) return;
         // Whoever sits by these lamps does not see as far into the dark as somebody who has stood in it for an hour.
         if (canvas.Scene.HdrExposure is > Used and var stops) { float dusk = MathF.Max(Easing.Smooth((hour - 17.6f) / .5f), Easing.Smooth((5.6f - hour) / .5f)), near = 1 - Easing.Smooth((away - 45) / 60); canvas.Scene.HdrExposure = float.Lerp(stops, Used, .85f * dusk * near); }
         // The water lies so still that it shows the hills on the other shore.
