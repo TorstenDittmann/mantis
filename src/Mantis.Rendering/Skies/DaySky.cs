@@ -461,7 +461,11 @@ public sealed class DaySky
 
         internal Vector3 Overcast { get; init; }
         internal float Cover { get; init; }
-        internal Quaternion StarTurn { get; init; }
+        /// <summary>
+        /// Turns a direction in the world to its fixed place among the stars: Z points to the celestial pole, X to right ascension 0
+        /// and Y to 90 degrees. Its inverse places stars of your own, which then rise and set with those of the sky.
+        /// </summary>
+        public Quaternion StarTurn { get; internal init; }
         internal float StarLight { get; init; }
         /// <summary>Share of the stars that shows, for example less while a picture is exposed long for the last light.</summary>
         public float Stars { get; set; } = 1;

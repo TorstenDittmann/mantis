@@ -28,6 +28,8 @@ internal static class Chores
     {
         "genzo" => Sights, "oyuki" => Sorts, "chiyo" or "yasu" => Wrings, "kichi" => Draws, "tadasuke" => Writes, "suma" => Winds, "otama" or "shichi" => Wipes, "jinbei" => Coils, "miller" => Sifts, "suzu" => Tosses, _ => null
     };
+    /// <summary>Whether somebody who goes about the island has a mind for it. The bride of this year has not, nor has a girl who came back out of the water, and nobody works while the dead go by.</summary>
+    public static bool May(ProjectGame w, string who) => Of(who) != null && w.Running is not Tale.Parade && !(who == "chiyo" && (Tale.Bride.Waits(w) || w.Hour is > 19.5f or < 5.5f)) && !(who == "suzu" && Yokai.MillHouse.Soaked(w, who));
     /// <summary>What they hold, made before anybody comes near.</summary>
     public static IEnumerable<Action> Ahead(string who)
     {
