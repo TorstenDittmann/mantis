@@ -66,6 +66,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
         if (free && !choice && !h.Seated) Tools(w, l);
         if (game.Bound > 0) _ink.Stroke(w / 2 - 60, l * .56f, 120, 9, game.Bound, Ink.Vermilion);
         if (game.Arrived is { } place && now - game.ArrivedAt is >= 0 and < 300 and var since) Arrival(place, since);
+        else if (Heard.Newest(game) is ({ } told, >= 0 and < 280 and var ago)) Mentioned(told, ago);
         hud.AppendTo(scene);
     }
 
@@ -120,6 +121,14 @@ internal sealed class Words(ProjectGame game, Scene scene)
         float name = Math.Clamp((since - 55) / 30f, 0, 1) * leave; if (name <= 0) return;
         var said = Ink.Lay(place.Name, 9.5f); _ink.Stroke(x - 11, y + down + 11, 22, 3, name, Ink.Vermilion with { W = name });
         _ink.Say(said, MathF.Max(20, x - said.Width / 2), y + down + 18, Ink.Paper with { W = name });
+    }
+
+    /// <summary>Somebody has named a place where one has not been. The brush puts it on the map, small, and the paper is put away again.</summary>
+    private void Mentioned(Place place, long since)
+    {
+        string signs = Written.Place(place.Id); float leave = Math.Clamp((280 - since) / 40f, 0, 1), x = 46, y = 50; _ink.Pool(x, y + signs.Length * 10 + 6, 50, signs.Length * 10 + 38, .28f * leave);
+        float down = _ink.Column(signs, x, y, 20, Ink.Faint with { W = .9f * leave }, since / 60f), name = Math.Clamp((since - 40) / 30f, 0, 1) * leave; if (name <= 0) return;
+        var said = Ink.Lay(place.Name, 8.2f); _ink.Say(said, MathF.Max(20, x - said.Width / 2), y + down + 10, Ink.Faint with { W = name });
     }
 
     /// <summary>What the hands can do with the open scroll. The scroll itself is in <see cref="Pages"/>.</summary>

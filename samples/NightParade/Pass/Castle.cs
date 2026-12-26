@@ -120,7 +120,7 @@ internal static partial class Castle
     private static bool Gone(ProjectGame w, int who) => who == Boy && Lives(w, Boy) && w.Fact("castle.jiro") == "home";
     private static int Saved(ProjectGame w) => new[] { "arrow", "spear", "knife", "stone" }.Count(f => Is(w, f));
     public static string Thought(ProjectGame w) => Thawed(w) ? Enumerable.Range(0, 4).Count(i => Lives(w, i)) switch { 4 => "The ice has gone. Nobody lies under a mat.", _ => "The ice has gone. The moment went on." } : Saved(w) switch { 4 => "Nothing hangs in the air any more.", > 0 => "It has not happened yet. Some of it will not.", _ => Is(w, "breath") ? "They breathe. Nobody here has died yet." : Is(w, "met") ? "Two armies, in the middle of a blow." : "" };
-    public static Vector3? Mouth(ProjectGame w, string text) => Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
+    public static Vector3? Mouth(ProjectGame w, string text) => text.Contains("says somebody behind the door") ? At(KeepAt.X + .3f, Court + Rise + 1.6f, -.8f) : Games.TryGetValue(w, out var n) && n.Text == text && w.VoiceTicks > 0 ? w.Hunter.Eyes + Exact.Scale(w.Hunter.Sight, 1.4f) : null;
     public static bool Warm(ProjectGame w, Vector3 at) => Thawed(w) && Vector3.Distance(at, At(Camp.X, Court, Camp.Y)) < 3.2f;
 
     /// <summary>The whole castle breathes out now, court and hall. While somebody fights here it does not do so by itself, and the lord asks for it.</summary>
@@ -154,7 +154,11 @@ internal static partial class Castle
         if (!Is(w, "stone")) yield return new("castle.stone", Middle + StoneAt, "Push the stone out of its way", g => { g.Facts["castle.stone"] = "1"; Of(g).Drop = 0; g.Cue("still-stone", Middle + StoneAt, 1); }) { Reach = 2.3f };
         var by = -1; float best = 1.7f; for (int i = 4; i < Men.Length; i++) { float d = Vector2.Distance(new(x, z), new(Men[i].X, Men[i].Z)); if (d < best) (best, by) = (d, i); }
         if (by >= 0) { var man = Men[by]; yield return new("castle.hear" + by, Middle + World(man, new(0, Poses[man.Pose].Hip + .32f, .16f)), "Put your ear to his breast", g => g.Tell(Next(g, "castle.hear", "Nothing. Nothing. Then, after a long time, one beat.", "This one is afraid. It beats twice.", "Nothing. You count to a hundred. There it is.", "One beat. He is waiting."), 340)) { Reach = 1.9f }; }
-        if (Vector2.Distance(new(x, z), new(KeepAt.X, 2.2f)) < 5) yield return w.Fact("gate.word") != "" && w.Fact("said.castle.door") != "" ? new("castle.knock", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Say the word of the gate", g => { g.Facts["castle.knock"] = "1"; g.Tell("Inside, the steps stop.", 260); }) { Reach = 2.4f } : new("castle.door", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Lay your hand on the door", g => g.Tell(Next(g, "castle.door", "The cold comes from inside. It has pushed the leaves outward as it left.", "Behind it somebody walks to and fro. Eleven steps, and eleven back."), 340)) { Reach = 2.4f };
+        if (Vector2.Distance(new(x, z), new(KeepAt.X, 2.2f)) < 5) yield return w.Fact("gate.word") != "" && w.Fact("said.castle.door") != "" ? new("castle.knock", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Say the word of the gate", g => { g.Facts["castle.knock"] = "1"; g.Tell("Inside, the steps stop.", 260); }) { Reach = 2.4f } : new("castle.door", At(KeepAt.X + .3f, Court + Rise + 1.4f, .2f), "Lay your hand on the door", g =>
+        {
+            // He asks for the same word as the guard below. Whoever has not heard it there now knows that there is one.
+            bool first = g.Fact("said.castle.door") == ""; g.Tell(Next(g, "castle.door", "Behind it somebody walks to and fro. Eleven steps, and eleven back. Then they stop.", "The cold comes from inside. It has pushed the leaves outward as it left.", "He stands on the other side of the wood, as close as you do."), 340); if (first || g.Fact("gate.word") == "") g.Speak("“The word,” says somebody behind the door.", 220);
+        }) { Reach = 2.4f };
     }
 
     // ---------------------------------------------------------------- after it

@@ -53,7 +53,7 @@ internal static class PrintsPicture
         return all;
     }
     // A heavy foot spreads.
-    private static float Size(Print p) => (p.Mark is Mark.Paw or Mark.Hoof ? 1.15f : 1) + .16f * MathF.Max(0, p.Deep - .4f);
+    private static float Size(Print p) => p.Size * ((p.Mark is Mark.Paw or Mark.Hoof ? 1.15f : 1) + .16f * MathF.Max(0, p.Deep - .4f));
     private static int Count(Print p) => Math.Clamp((int)(Half(p.Mark) * Size(p) * 2 / .10f), 1, 5);
 
     private static void Make(Sheet sheet, float now)
