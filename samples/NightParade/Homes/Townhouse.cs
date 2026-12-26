@@ -13,7 +13,7 @@ internal enum Opening { Wall, Bars, Shop, Door }
 /// A house in a town: narrow bays toward the street, bars before paper, a low roof of split shingles that stones hold down. All are cut from one plan,
 /// as carpenters do, and none is like its neighbour. X runs along its front, Z out to the street, and Y up from the street.
 /// </summary>
-internal sealed class Townhouse(int seed, Opening[] front)
+internal sealed partial class Townhouse(int seed, Opening[] front)
 {
     public const float Ken = Farmhouse.Ken, Raised = .45f, First = 2.72f;
     /// <summary>What they live from. It lies in the open bays and hangs beside the door.</summary>
@@ -40,7 +40,7 @@ internal sealed class Townhouse(int seed, Opening[] front)
     /// <summary>What light does with it: day paper is only paper, by night a lamp is behind it.</summary>
     public void Build(Maker shell, Maker fine, Maker day, Maker night)
     {
-        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse;
+        foreach (var m in (Maker[])[shell, day, night]) m.Coarse = Coarse; if (Outline != Outline.None) { Strong(shell, fine, day, night); return; }
         float x = X, z = Z, plate = Plate; int n = front.Length;
         // Stones under a sill, posts, plates.
         for (int i = 0; i <= n; i++) foreach (int s in (int[])[-1, 1]) { float px = -x + i * Ken; shell.Stone(Looks.Field, new(px, .04f, s * z), new(.42f, .34f, .38f), px + s, .7f, null, 12); shell.Timber(Looks.Cedar, new(px, .16f, s * z), new(px, plate, s * z), .135f, .135f, Vector3.UnitX, new(.62f, .56f, .50f), .004f, default, .010f); }
@@ -220,9 +220,9 @@ internal sealed class Townhouse(int seed, Opening[] front)
         if (!Room) m.Flat(all, new(-x, low, open), new(x * 2, 0, 0), up, Vector3.UnitZ); else m.Flat(all, new(-x, Lintel + .06f, z - .09f), new(x * 2, 0, 0), up - new Vector3(0, Lintel + .06f - low, 0), Vector3.UnitZ); foreach (int s in (int[])[-1, 1]) {
             // Through the window of the room the evening sun comes in.
             if (Loft && s < 0) { float sill = Dress.Rise + Homes.Loft.Sill - low, top = Dress.Rise + Homes.Loft.Head; m.Flat(all, new(-x, low, -z), new(0, 0, z * 2), new(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, -z), new(0, 0, z + Homes.Loft.WindowFrom), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, low + sill, Homes.Loft.WindowTo), new(0, 0, z - Homes.Loft.WindowTo), up - new Vector3(0, sill, 0), -Vector3.UnitX); m.Flat(all, new(-x, top, Homes.Loft.WindowFrom), new(0, 0, Homes.Loft.WindowTo - Homes.Loft.WindowFrom), new(0, low + up.Y - top, 0), -Vector3.UnitX); }
-            else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
+            else m.Flat(all, new(s * x, low, -z), new(0, 0, z * 2), up, new(s, 0, 0)); if (Outline == Outline.None) m.Flat(all, new(-x - Side, y, 0), new(x * 2 + Side * 2, 0, 0), new(0, -fall, s * run), Vector3.UnitY); }
         for (int i = 0; i < front.Length; i++) if (Room && front[i] == Opening.Door) continue; else if (front[i] != Opening.Shop) m.Flat(all, new(-x + i * Ken, low, z - .09f), new(Ken, 0, 0), up, Vector3.UnitZ); else { m.Flat(all, new(-x + i * Ken, First - .1f, z), new(Ken, 0, 0), new(0, Plate - First, 0), Vector3.UnitZ); m.Flat(all, new(-x + i * Ken, Raised, z), new(Ken, 0, 0), new(0, 0, -1.7f), Vector3.UnitY); }
-        for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY);
+        for (int i = 0; i <= front.Length; i++) m.Timber(all, new(-x + i * Ken, 0, z), new(-x + i * Ken, First, z), .135f, .135f, null, null, 0); if (Outline == Outline.None || Tall) m.Flat(all, new(-x - .34f, First + .30f, z), new(x * 2 + .68f, 0, 0), new(0, -.25f, 1.10f), Vector3.UnitY); if (Outline != Outline.None) Covers(m);
     }
 
     // ---------------------------------------------------------------- what one bumps into
