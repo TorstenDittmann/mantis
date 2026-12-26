@@ -126,13 +126,19 @@ internal static class NurseBody
             Vector3 On(float t) => from + side * (l * t) - across * (bend * l * 2.2f * t * (1 - .55f * t)) + V(0, 0, ((i & 1) == 0 ? .10f + .20f * D(5) : .55f + .35f * D(5)) * l * t + .012f * Sin(t * 9 + i)); Strand(flesh, On, _ => hold, .0165f, .0030f, Few(11, Sqrt(fine), 5), fine > 1.5f ? 4 : 6, .75f, .9f); if (fine > 4) continue;
             for (int k = 0; k < 3; k++)
             {
-                float t = .34f + .22f * k + .05f * D(6 + k), left = (k + i) % 2 == 0 ? 1 : -1, m = l * (.42f - .09f * k); var root = On(t); var way = Vector3.Normalize(side * .85f + across * left * .75f + V(0, 0, .5f * (D(9 + k) - .3f))); Vector3 Twig(float v) => root + way * (m * v) + side * (.35f * m * v * v); Strand(flesh, Twig, _ => hold, .0085f, .0022f, Few(6, Sqrt(fine), 3), 4, .62f, .9f); Leaves(Twig(1), Vector3.Normalize(way + side), 2);
+                float t = .34f + .22f * k + .05f * D(6 + k), left = (k + i) % 2 == 0 ? 1 : -1, m = l * (.42f - .09f * k); var root = On(t); var way = Vector3.Normalize(side * .85f + across * left * .75f + V(0, 0, .5f * (D(9 + k) - .3f))); Vector3 Twig(float v) => root + way * (m * v) + side * (.35f * m * v * v); Strand(flesh, Twig, _ => hold, .0085f, .0022f, Few(6, Sqrt(fine), 3), 4, .62f, .9f); Leaves(Twig, k + i, fine > 1.5f ? 1 : 3);
             }
-            Leaves(On(1), side, 3);
+            Leaves(v => On(.78f + .22f * v), i, fine > 1.5f ? 1 : 3);
         }
-        void Leaves(Vector3 at, Vector3 way, int many)
+        // Single leaves of three sizes, each from its own place on the twig: the large ones low and to the side, a small one at the tip.
+        void Leaves(Func<float, Vector3> twig, int odd, int many)
         {
-            if (fine > 1.5f) many = 1; var x = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitZ)); for (int n = 0; n < many; n++) { leaves++; float d = leaves * .618034f % 1, s = many == 1 ? .2f : n * 2f / (many - 1) - 1; ApeCoat.Leaf(flesh, 3, at, -Vector3.UnitZ, Vector3.Normalize(way + x * s * .9f), .25f, .45f, s * .3f, (.075f + .030f * d) * (fine > 1.5f ? 1.5f : 1), .034f * (fine > 1.5f ? 1.5f : 1), d, (_, _, t) => new(d, .95f, t, Leaf), hold, hold); }
+            for (int n = 0; n < many; n++)
+            {
+                leaves++; float d = leaves * .618034f % 1, v = many == 1 ? .8f : .34f + .33f * n, left = (n + odd) % 2 == 0 ? 1 : -1; if (many > 1 && n < 2 && leaves % 5 == 0) continue; var on = twig(v); var go = Vector3.Normalize(twig(v + .02f) - on); var x = Vector3.Normalize(Vector3.Cross(go, Vector3.UnitZ));
+                float size = many == 1 ? .135f : (n == 0 ? .128f : n == 1 ? .088f : .052f) * (.82f + .36f * d); var way = Vector3.Normalize(go * (n == 2 ? 1 : .45f) + x * left * (n == 2 ? .15f : .6f + .5f * d) + V(0, -.25f * d, .5f * ((d * 7.3f % 1) - .5f)));
+                ApeCoat.Leaf(flesh, 3, on, Vector3.Normalize(V(.5f * (d - .5f), .35f, -1)), way, .25f, .35f + .5f * d, left * .35f, size, size * .46f, d, (_, _, t) => new(d, .95f, t, Leaf), hold, hold);
+            }
         }
     }
 

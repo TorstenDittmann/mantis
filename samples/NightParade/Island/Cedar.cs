@@ -43,49 +43,52 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
     /// </summary>
     public Mesh Grip(ShaderMaterial bark, int level)
     {
-        var shape = new Shape(); var dice = new Dice(Seed * 53 + 7); int bits = level == 0 ? 7 : 4, sides = level == 0 ? 6 : 3; const int Around = 180;
-        float Ridge(int k) => Thick(.05f, k * Tau / Around) / Radius; var found = Enumerable.Range(0, Around).Where(k => Ridge(k) > Ridge((k + Around - 1) % Around) && Ridge(k) >= Ridge((k + 1) % Around)).OrderByDescending(Ridge).Take(5).ToArray();
+        var shape = new Shape(); var dice = new Dice(Seed * 53 + 7); int bits = level == 0 ? 5 : 3, sides = level == 0 ? 5 : 3; const int Around = 180;
+        float Ridge(int k) => Thick(.05f, k * Tau / Around) / Radius; var found = Enumerable.Range(0, Around).Where(k => Ridge(k) > Ridge((k + Around - 1) % Around) && Ridge(k) >= Ridge((k + 1) % Around)).OrderByDescending(Ridge).Take(level == 0 ? 5 : 3).ToArray();
         for (int n = 0; n < found.Length; n++)
         {
             float a = found[n] * Tau / Around, from = Radius * .8f, far = Radius * (n < 2 ? dice.Between(5.2f, 7.2f) : dice.Between(3.2f, 5.0f)), thick = Radius * (n < 2 ? .56f : .42f), wave = dice.Next() * Tau, swing = dice.Between(.25f, .5f);
             Vector3 At(float t) { float way = a + swing * (Sin(wave + t * 4.4f) - Sin(wave)) * t, out_ = from + (far - from) * t; return new(Cos(way) * out_, thick * (.85f * Exp(-t * 4) + .42f + .28f * Sin(wave + t * 7) * t) - thick * 2.3f * Easing.Smooth((t - .62f) / .38f), Sin(way) * out_); }
-            void Root(Func<float, Vector3> at, float wide) { var line = new Vector3[bits + 1]; var w = new float[bits + 1]; for (int j = 0; j <= bits; j++) { float t = (float)j / bits; line[j] = at(t); w[j] = wide * (1.15f - 1.0f * t * t); } Cedar.Tube(shape, line, w, sides, new(.95f, .50f, .1f, 1), 1.8f); }
-            Root(At, thick); if (level == 0 && n < 3) { Vector3 start = At(.42f), end = At(.95f); var aside = new Vector3(-Sin(a), 0, Cos(a)) * (far * .34f * (dice.Next() < .5f ? 1 : -1)); Root(t => Vector3.Lerp(start, end, t) + aside * t * (1.3f - .3f * t), thick * .55f); }
+            void Root(Func<float, Vector3> at, float wide) { var line = new Vector3[bits + 1]; var w = new float[bits + 1]; for (int j = 0; j <= bits; j++) { float t = (float)j / bits; line[j] = at(t); w[j] = wide * (1.12f - 1.02f * t); } Cedar.Tube(shape, line, w, sides, new(.95f, .50f, .1f, 1), 1.8f); }
+            Root(At, thick); if (level == 0 && n < 2) { Vector3 start = At(.42f), end = At(.95f); var aside = new Vector3(-Sin(a), 0, Cos(a)) * (far * .34f * (dice.Next() < .5f ? 1 : -1)); Root(t => Vector3.Lerp(start, end, t) + aside * t * (1.3f - .3f * t), thick * .55f); }
         }
         return shape.Done(bark);
     }
 
     public Mesh Trunk(ShaderMaterial bark, int level)
     {
-        var shape = new Shape(); float r = Radius, h = Height; int sides = Young ? level == 0 ? 7 : 4 : level switch { 0 => 22, 1 => 10, _ => 6 };
+        var shape = new Shape(); float r = Radius, h = Height; int sides = Young ? level == 0 ? 5 : 3 : level switch { 0 => 2 * Roots, 1 => 7, _ => 4 };
+        // Near by every edge runs along the back of a root or the groove between two, so few sides show all of them.
+        var edges = new float[sides]; for (int i = 0; i < sides; i++) { edges[i] = i * Tau / sides; if (level > 0 || Young) continue; float low = -1.5f, high = Tau + 1.5f; for (int k = 0; k < 24; k++) { float a = (low + high) / 2; if (a * Roots + .9f * Sin(a * 2 + Seed) < i * PI) low = a; else high = a; } edges[i] = low; }
         float[] rows = Young ? [-.1f, .1f, 1, 2.4f, h * .93f] : level switch
         {
-            0 => [-.35f, -.08f, .04f, .14f, .26f, .42f, .65f, 1, 1.6f, 2.6f, 4.2f, 6.5f, 9.5f, 13, h * .8f, h * .985f], 1 => [-.35f, .05f, .3f, .8f, 2.2f, 6, 11, h * .8f, h * .97f], _ => [-.3f, .35f, 1.6f, h * .5f, h * .95f]
+            0 => [-.35f, .02f, .18f, .42f, .85f, 1.7f, 3.4f, 6.2f, 10, h * .72f, h * .985f], 1 => [-.35f, .15f, .8f, 3, 8, h * .97f], _ => [-.3f, 1.2f, h * .5f, h * .95f]
         };
         if (Broken < 1) { rows = [.. rows.Where(y => y < h * Broken - 1), h * Broken - .7f, h * Broken]; }
         // The bark repeats a whole number of times around, and as often along the trunk as keeps its fibres in proportion.
         float turns = Max(Round(Tau * r / .9f), 1), tall = 1.8f * Tau * r / (turns * .9f);
         shape.Grid(sides, rows.Length - 1, true, (i, j) =>
         {
-            float a = i % sides * Tau / sides, y = rows[j]; bool torn = Broken < 1 && j == rows.Length - 1; if (torn) y += .9f * (.5f + .5f * Sin(a * 2 + Seed)) * (.6f + .4f * Sin(a * 5 + Seed)); float thick = Thick(y, a) * (torn ? .55f : 1), rim = Thick(y, a + .2f) + Thick(y, a - .2f); var at = Core(Max(y, 0)) with { Y = y } + new Vector3(Cos(a), 0, Sin(a)) * thick;
+            float a = edges[i % sides], y = rows[j]; bool torn = Broken < 1 && j == rows.Length - 1; if (torn) y += .9f * (.5f + .5f * Sin(a * 2 + Seed)) * (.6f + .4f * Sin(a * 5 + Seed)); float thick = Thick(y, a) * (torn ? .55f : 1), rim = Thick(y, a + .2f) + Thick(y, a - .2f); var at = Core(Max(y, 0)) with { Y = y } + new Vector3(Cos(a), 0, Sin(a)) * thick;
             float hollow = Math.Clamp(1 - (rim / 2 - thick) / r * 1.6f, .3f, 1), ground = Math.Clamp(.35f + y * 1.5f, .35f, 1);
-            return (at, new Vector4(hollow * ground, Young ? 0 : Exp(-Max(y, 0) / 1.5f), Math.Clamp(y / h, 0, 1), 1), new Vector2((float)i / sides * turns, -y / tall));
+            return (at, new Vector4(hollow * ground, Young ? 0 : Exp(-Max(y, 0) / 1.5f), Math.Clamp(y / h, 0, 1), 1), new Vector2((edges[i % sides] + (i == sides ? Tau : 0)) / Tau * turns, -y / tall));
         });
         if (level <= 1 && !Young) Stubs(shape, tall, level);
-        if (level <= 1 || Bones) foreach (var b in Limbs()) Limb(shape, b, level);
+        // Higher up the leaves hide the wood of the branches.
+        if (level <= 1 || Bones) foreach (var b in Limbs()) if (Bones || Young ? level == 0 || b.Seed % 2 == 0 : b.High < (level == 0 ? .55f : .22f)) Limb(shape, b, Bones ? level : 1);
         return shape.Done(bark);
     }
 
     // Branches that died in the shade of the crown. They hang, long and thin, most of them just below the green, and some have broken off short.
     private void Stubs(Shape shape, float tall, int level)
     {
-        var dice = new Dice(Seed * 31); int many = Bare < .1f ? 0 : 9 + (int)(Radius * 16);
+        var dice = new Dice(Seed * 31); int many = Bare < .1f ? 0 : 6 + (int)(Radius * 11);
         for (int k = 0; k < many; k++)
         {
-            float up = Pow(dice.Next(), .6f), y = Height * float.Lerp(.10f, Bare + .03f, up), a = k * 2.4f + dice.Next(), thick = Thick(y, a), l = (dice.Next() < .3f ? dice.Between(.10f, .35f) : dice.Between(.5f, 1.05f) * Crown * .62f * (.45f + .55f * up)), w = .010f + .011f * l; var way = Vector3.Normalize(new(Cos(a), dice.Between(-.10f, .22f), Sin(a))); var from = Core(y) + new Vector3(Cos(a), 0, Sin(a)) * thick * .9f;
+            float up = Pow(dice.Next(), .6f), y = Height * float.Lerp(.10f, Bare + .03f, up), a = k * 2.4f + dice.Next(), thick = Thick(y, a), l = (dice.Next() < .3f ? dice.Between(.10f, .35f) : dice.Between(.5f, 1.05f) * Crown * .62f * (.45f + .55f * up)), w = .014f + .015f * l; var way = Vector3.Normalize(new(Cos(a), dice.Between(-.10f, .22f), Sin(a))); var from = Core(y) + new Vector3(Cos(a), 0, Sin(a)) * thick * .9f;
             Vector3 At(float s) => from + way * l * s - new Vector3(0, l * .42f * s * s, 0); Vector4 grey = new(.85f, 0, .4f, 1); float fork = dice.Around();
             if (level == 1) { if (l > .5f) Tube(shape, [At(0), At(1)], [w * 1.5f, w * .5f], 3, grey, tall); continue; }
-            Tube(shape, [At(0), At(.5f), At(1)], [w * 1.7f, w, w * .4f], 3, grey, tall); if (l < .6f) continue; var aside = new Vector3(-way.Z, -.35f, way.X) * (fork < 0 ? -1 : 1);
+            Tube(shape, [At(0), At(1)], [w * 1.7f, w * .4f], 3, grey, tall); if (l < .9f) continue; var aside = new Vector3(-way.Z, -.35f, way.X) * (fork < 0 ? -1 : 1);
             Tube(shape, [At(.48f), At(.62f) + aside * l * .30f], [w * .8f, w * .25f], 3, grey, tall);
         }
     }
@@ -156,10 +159,10 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
         var shape = new Shape(); (Vector3, float) Light(Vector3 p, float high) { var core = Core(p.Y); float far = Vector3.Distance(p, core) / (Crown * 1.05f); return (Vector3.Normalize(p - core + new Vector3(0, .35f, 0)), Math.Clamp(.24f + .66f * far + .24f * high, .18f, 1)); }
         foreach (var b in Limbs())
         {
-            var dice = new Dice(b.Seed); float least = Young ? .22f : .55f, l = Max(b.Length, least), wide = Young ? .8f : 1; int curtains = level == 0 ? 2 : 1;
+            var dice = new Dice(b.Seed); float least = Young ? .22f : .55f, l = Max(b.Length, least), wide = Young ? .8f : 1; if (level == 2 && b.Seed % 2 == 1) continue; int curtains = 1; if (level == 2) l *= 1.45f;
             for (int q = 0; q < curtains; q++)
             {
-                var cut = Hangs[(int)(dice.Next() * 1.99f)]; var side = new Vector3(-b.Way.Z, 0, b.Way.X); float tilt = (q == 0 ? 1 : -1) * dice.Between(.10f, .55f), long_ = Max(1.14f, least / b.Length) * dice.Between(.92f, 1.10f), w = l * long_ * (cut.Y - cut.X) / (cut.W - cut.Z) * wide * (1 - .35f * b.High); int parts = level == 2 ? 1 : 2; uint p0 = 0, q0 = 0;
+                var cut = Hangs[(int)(dice.Next() * 1.99f)]; var side = new Vector3(-b.Way.Z, 0, b.Way.X); float tilt = (q == 0 ? 1 : -1) * dice.Between(.10f, .55f), long_ = Max(1.14f, least / b.Length) * dice.Between(.92f, 1.10f), w = l * long_ * (cut.Y - cut.X) / (cut.W - cut.Z) * wide * 1.30f * (1 - .35f * b.High); int parts = level == 0 ? 2 : 1; uint p0 = 0, q0 = 0;
                 for (int j = 0; j <= parts; j++)
                 {
                     float t = (float)j / parts, s = float.Lerp(.02f, long_, t); var at = b.At(Min(s, 1)) + b.Way * Max(s - 1, 0) * b.Length; var down = Vector3.Normalize(new Vector3(0, -Cos(tilt), 0) + side * Sin(tilt)); Vector3 above = at - down * w * .20f, below = at + down * w * .80f; float v = float.Lerp(cut.W, cut.Z, t);
@@ -167,12 +170,12 @@ internal sealed record Cedar(string Name, uint Seed, float Radius, float Height,
                     uint c = Put(above, cut.X), d = Put(below, cut.Y); if (j > 0) { shape.Face(p0, q0, c); shape.Face(q0, d, c); } (p0, q0) = (c, d);
                 }
             }
-            int count = level switch { 0 => 4, 1 => 2, _ => 1 };
+            int count = level == 0 ? 3 : 1;
             for (int q = 0; q < count; q++)
             {
-                bool last = q == count - 1; float s = last ? level == 2 ? .10f : .45f : .22f + .20f * q; int side = q % 2 == 0 ? 1 : -1; Vector3 at = b.At(s), ahead = Vector3.Normalize(b.At(s + .04f) - at), right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)), up = Vector3.Cross(right, ahead);
+                bool last = q == count - 1; float s = last ? level > 0 ? .10f : .42f : .24f + .24f * q; int side = q % 2 == 0 ? 1 : -1; Vector3 at = b.At(s), ahead = Vector3.Normalize(b.At(s + .04f) - at), right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)), up = Vector3.Cross(right, ahead);
                 float fan = last ? .12f * dice.Around() : side * dice.Between(.50f, .95f), hang = last ? -.04f : -dice.Between(.10f, .40f) * (1 - .7f * b.High), roll = dice.Around() * .55f; var way = Vector3.Normalize(ahead * Cos(fan) + right * Sin(fan) + up * hang); var flat = Vector3.Normalize(Vector3.Cross(way, up)); var face = Vector3.Cross(flat, way);
-                float size = l * (level == 2 ? 1.1f : last ? .68f : dice.Between(.55f, .80f)) + (Young ? .06f : .16f); Card(shape, at - way * size * .06f, way, flat * Cos(roll) + face * Sin(roll), size, Flats[(int)(dice.Next() * 1.99f)], level == 0 ? 2 : 1, .16f * size, p => Light(p, b.High));
+                float size = l * (level > 0 ? 1.1f : last ? .80f : dice.Between(.70f, .95f)) + (Young ? .06f : .16f); Card(shape, at - way * size * .06f, way, flat * Cos(roll) + face * Sin(roll), size, Flats[(int)(dice.Next() * 1.99f)], 1, .16f * size, p => Light(p, b.High));
             }
         }
         // The leader at the very top.

@@ -16,9 +16,9 @@ internal static class Isa
     private const float Ken = Farmhouse.Ken, X = 2.5f * Ken, Z = 1.5f * Ken, F = .95f, Plate = F + 2.42f, Lintel = F + 1.92f, Out = 1.05f, Pit = .46f;
     /// <summary>The middle of the hearth, and the seat that is too many: the first one for who comes in from the sea.</summary>
     private static readonly Vector3 Fire = new(.9f, F, -.10f), Spare = Fire + new Vector3(-.02f, 0, 1.12f);
-    private static readonly ThatchRoof Reed = new() { Long = X + 1.18f, Deep = Z + 1.22f, Eave = Plate + .06f, Ridge = Plate + 4.10f, Gable = Plate + 2.65f, Top = X - 1.55f, Straw = Shed.Salted };
+    private static readonly ThatchRoof Reed = new() { Long = X + 1.18f, Deep = Z + 1.22f, Eave = Plate + .06f, Ridge = Plate + 4.10f, Gable = Plate + 2.65f, Top = X - 1.55f, Hand = .42f, Straw = Shed.Salted };
 
-    private static readonly Look Post = new("cedar", new Wear(.7f, .5f, .15f, .4f) { Uneven = 1, Relief = 1.3f, Tint = new(.60f, .54f, .47f, 1) }), Tar = new("smoked", new Wear(.5f, .3f, .05f, .7f) { Uneven = 1, Tint = new(.55f, .52f, .50f, 1) }), Board = new("cedar", new Wear(.7f, .35f, .12f, .4f) { Uneven = 1, Tint = new(.56f, .50f, .44f, 1) });
+    private static readonly Look Post = new("cedar", new Wear(.7f, .5f, .15f, .4f) { Uneven = 1, Relief = 1.3f, Tint = new(.70f, .69f, .67f, 1) }), Tar = new("smoked", new Wear(.5f, .3f, .05f, .7f) { Uneven = 1, Tint = new(.55f, .52f, .50f, 1) }), Board = new("cedar", new Wear(.7f, .35f, .12f, .4f) { Uneven = 1, Tint = new(.64f, .63f, .61f, 1) });
     private static readonly Look Shell = new("glaze", new Wear(.35f, .4f) { Uneven = .8f, Relief = .6f, Tint = new(.95f, .74f, .56f, .5f) }), Fish = new("glaze", new Wear(.2f, .3f) { Uneven = .9f, Tint = new(.40f, .33f, .24f, .4f) }), Squid = new("washi", new Wear(.25f, 0) { Uneven = .7f, Both = true, Thin = new(.62f, .30f, .13f), Tint = new(.70f, .46f, .30f, .5f) });
     private static readonly Look Damp = new("straw", new Wear(.5f, 0, 0, 1) { Uneven = .5f, Both = true, Tint = new(.20f, .17f, .13f, .85f) }), Brim = new("ash", default) { Plain = new(new(.36f, .345f, .31f, 1), .2f, .05f) }, Drop = new("ash", default) { Plain = new(new(.03f, .028f, .025f, 1), 0, .06f) };
     private static float Dice(int k) => Maker.Dice(k, 970); internal const float Floor = F;
@@ -26,7 +26,7 @@ internal static class Isa
     /// <summary>It looks a little toward the end of the pier.</summary>
     public static readonly Homestead Home = new()
     {
-        House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 2200); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 12, 300); Around(m, fine); Room(inside); }, 8) { Plain = 19, Within = Shades.Rooms },
+        House = new("coast-isa", (m, fine, inside) => { Frame(m, fine); Walls(m, fine); Reed.Build(m, fine, 420); Shed.Forks(m, fine, Reed, 40); Corners(m); Shed.Drape(m, new(X + .34f, Plate - .30f, -Z + .4f), new(X + .34f, Plate - .45f, Z - .5f), 1.35f, 9); Farmhouse.Rafters(m, inside, Reed, X, Z); Shed.Net(m, fine, Reed, 8, 300); Around(m, fine); Room(inside); }, 8) { Plain = 19, Within = Shades.Rooms },
         At = Amagaura.On(14.5f, 0, -41.5f), Turn = Amagaura.Turn - .30f, Walls = Boxes, Room = new(X, 0, Z), Hearth = Fire + new Vector3(0, -.10f, 0), Near = 22,
         Lamps = [(Fire + new Vector3(.02f, .17f, .05f), new Vector3(1, .50f, .20f) * .48f, 9, true), (Fire + new Vector3(.06f, .44f, .30f), new Vector3(1, .52f, .22f) * .16f, 3.2f, false), (new(-1.75f, F + .36f, -1.95f), new Vector3(1, .60f, .27f) * .16f, 6, false)]
     };
@@ -65,7 +65,7 @@ internal static class Isa
         {
             float x = -X + i * Ken, low = Low(x, z); int k = i * 5 + (int)(z * 2) + 30; bool wall = (i is 0 or 5 || Abs(z) > 1) && !(i == 3 && z > 1); var tone = new Vector3(1, .97f, .93f) * (.8f + .3f * Dice(k));
             // Stilts on stones, black as high as the sea ever came.
-            m.Stone(Looks.Field, new(x, low + .04f, z), new(.58f, .36f, .54f), Dice(k + 1) * 6, .7f, new(.62f, .62f, .60f), 14); m.Log(Tar, new(x + .05f * (Dice(k + 2) - .5f), low + .16f, z), new(x, F - .16f, z), .130f, .118f, default, tone, .04f, 12);
+            m.Stone(Looks.Field, new(x, low + .04f, z), new Vector3(.82f, .46f, .72f) * (.85f + .35f * Dice(k + 3)), Dice(k + 1) * 6, .85f, new Vector3(.70f, .72f, .74f) * (.85f + .3f * Dice(k + 4)), 9); m.Log(Tar, new(x + .05f * (Dice(k + 2) - .5f), low + .16f, z), new(x, F - .16f, z), .185f, .140f, new(.10f * (Dice(k + 5) - .5f), 0, .10f * (Dice(k + 6) - .5f)), tone, .09f, 9);
             if (wall) m.Timber(Post, new(x, F - .16f, z), new(x, Plate, z), .135f, .135f, Vector3.UnitX, tone, .006f, default, .012f);
         }
         foreach (float z in (float[])[-Z, -.9f, .9f, Z]) m.Log(Tar, new(-X - .25f, F - .20f, z), new(X + .25f, F - .20f, z), .098f, .090f, default, new(1.2f, 1.15f, 1.1f), .05f, 10);
@@ -87,10 +87,20 @@ internal static class Isa
         foreach (var (z, y) in Steps) { float low = Low(Fire.X, z) - .15f; if (y > low + .05f) m.Slab(Looks.Granite, new(Fire.X + .03f * z % .05f, (y + low) / 2, z), new(1.30f, y - low, .46f), .02f, new(.80f, .79f, .76f), 6, p => .025f * Exp(-p.X * p.X * 9)); }
     }
 
+    /// <summary>Outside, at each corner and along the sides, a trunk that the sea has brought, and two that carry the eaves.</summary>
+    private static void Corners(Maker m)
+    {
+        foreach (int s in (int[])[-1, 1])
+        {
+            foreach (float z in (float[])[-Z, -.9f, .9f, Z]) { int k = s * 4 + (int)(z * 2) + 400; m.Log(Post, new(s * (X + .10f), F - .20f, z), new(s * (X + .08f), Plate + .08f, z), .150f, .105f, new(0, 0, .16f * (Dice(k) - .5f)), new Vector3(1, 1.01f, 1.03f) * (.8f + .35f * Dice(k + 1)), .10f, 8); }
+            m.Log(Post, new(s * (X + .06f), Plate, -Z - .62f), new(s * (X + .06f), Plate + .05f, Z + .70f), .16f, .12f, new(0, .08f, 0), new(.92f, .93f, .95f), .09f, 9); m.Log(Post, new(-X - .72f, Plate + .05f, s * (Z + .07f)), new(X + .80f, Plate + .03f, s * (Z + .07f)), .125f, .155f, new(0, .07f, 0), new(.9f, .91f, .93f), .09f, 9);
+        }
+    }
+
     private static void Wall(Maker m, Farmhouse.Bay b, float wide, float low, float high, int seed)
     {
         // Broad boards from a wreck and from the forest, tarred at the foot. Moss is stuffed where the wind found a way.
-        float at = .02f; for (int k = seed; at < wide - .04f; k++) { float w = Min(.17f + .13f * Dice(k + 200), wide - .02f - at), top = high - .02f * Dice(k + 240); var tone = Vector3.One * (.70f + .5f * Dice(k + 280)); m.Timber(Board, b.On(at + w / 2, low, .02f), b.On(at + w / 2 + .006f * (Dice(k + 320) - .5f), top, .02f), w - .004f - .006f * Dice(k + 360), .026f, b.Along, tone, .003f, default, .004f); at += w; }
+        float at = .02f; for (int k = seed; at < wide - .04f; k++) { float w = Min(.19f + .26f * Dice(k + 200), wide - .02f - at), top = high - .02f * Dice(k + 240); var tone = Vector3.One * (.60f + .62f * Dice(k + 280)); m.Timber(Board, b.On(at + w / 2, low, .02f), b.On(at + w / 2 + .006f * (Dice(k + 320) - .5f), top, .02f), w - .004f - .006f * Dice(k + 360), .026f, b.Along, tone, .003f, default, .004f); at += w; }
         foreach (float y in (float[])[low + .28f, high - .25f]) m.Timber(Looks.Smoked, b.On(0, y, -.03f), b.On(wide, y, -.03f), .07f, .045f, Vector3.UnitY, null, .003f);
     }
 
