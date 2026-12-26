@@ -726,6 +726,32 @@ if (args is ["wheel", ..])
     });
     foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The wheel is as it should be." : $"{wrong} WRONG"); return wrong;
 }
+if (args is ["ask", ..])
+{
+    // rounds.cs -- ask [runs]: the three on the long road who ask for the sword.
+    int runs = args.Length > 1 ? int.Parse(args[1]) : 35, wrong = 0; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        string how = (k % 7) switch { 0 => "past", 1 => "turn", 2 => "win", 3 => "kill", 4 => "dark", 5 => "rice", _ => "draw" }; float skill = .5f + .1f * (k / 7 % 5); var w = new ProjectGame { Staged = "longroads:ask@21" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Blade.AskGuide(how, skill, k); string moods = "", said = "", voice = ""; var was = MantisProject.Blade.Asks.Away; int over = 0, from = -1; float early = 0; bool first = false;
+        while (w.Tick < 60 * 200 && over < 60)
+        {
+            w.StepCommand(guide.Press(w)); var t = MantisProject.Blade.Nights.Of(w).Three; if (t.Mood != was) { was = t.Mood; if (from < 0) from = w.Tick; moods += " " + t.Mood; } if (w.Voice != voice && w.VoiceTicks > 0) { voice = w.Voice; said += voice.Contains("sword") ? "1" : voice.Contains("root") ? "2" : voice.Contains("Excuse") ? "3" : voice.Contains("Oh,") ? "4" : voice.Contains("Hyogo?") ? "5" : voice.Contains("Thank") ? "6" : voice.Contains("only asked") ? "7" : voice.Contains("three of us") ? "8" : ""; }
+            if (t.Mood is MantisProject.Blade.Asks.Asks or MantisProject.Blade.Asks.Ready) early = w.Taken; if (t.Men[0].Strikes && !first && moods.Contains("Ready") == false && how == "turn") { first = true; if (t.Men[1].Age < 1) early = 99; } if (from >= 0 && t.Mood == MantisProject.Blade.Asks.Away || w.Falls > 2) over++;
+        }
+        string end = w.Fact("road.three"); bool fine = early == 0 && said.StartsWith('1') && how switch { "past" => end == "passed" && w.Taken == 0 && said == "12", "rice" => end == "rice" && said == "18", "dark" => end is "dark" or "beaten" or "passed" && said.Contains('5'), "kill" => end == "dead" && said.Contains('7'), "draw" => end is "dead" or "beaten" && said.Contains('4'), _ => end is "beaten" or "passed" }; if (!fine) Interlocked.Increment(ref wrong); lines[k] = $"{(fine ? "" : "WRONG ")}{k,3} {how,-5} skill {skill:F2} {(w.Tick - from) / 60,4}s falls {w.Falls} damage {w.Taken:F0} cuts {w.Hits} said {said} end '{end}' |{moods} {(fine ? "" : string.Join(", ", (object[])MantisProject.Blade.Nights.Of(w).Three.Men) + $" you {w.Hunter.Feet:F1}")}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); Console.WriteLine(wrong == 0 ? "The three are as they should be." : $"{wrong} WRONG"); return wrong;
+}
+if (args is ["sold"])
+{
+    // rounds.cs -- sold: one of the three by day at the salt pans. He speaks once, or he gets up and goes to the other pan.
+    int bad = 0; foreach (string how in new[] { "sold@15", "sold-dead@15", "sold@21" })
+    {
+        var w = new ProjectGame { Staged = "longroads:" + how }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var moku = MantisProject.Blade.Nights.Of(w).Moku; int offers = 0, walked = 0; string said = "", at = ""; for (int i = 0; i < 1500; i++) { w.StepCommand(new()); var h = moku.Handles().FirstOrDefault(); if (i == 60) { at = $"{moku.Here} {moku.Feet} hour {w.Hour:F1} you {w.Hunter.Feet} tick {w.Tick} three {w.Fact("road.three")}"; } if (i is 60 or 900 && h != null) { offers++; h.Use(w); if (w.VoiceTicks > 0) said = w.Voice; } if (moku.Goes) walked++; }
+        bool fine = how switch { "sold@15" => offers == 1 && walked == 0 && said.Contains("sold"), "sold-dead@15" => offers >= 1 && walked > 200 && !said.Contains("sold"), _ => offers == 0 && !moku.Here }; if (!fine) bad++; Console.WriteLine($"{(fine ? "" : "WRONG ")}{how} offers {offers} walked {walked} said {said} | {at}");
+    }
+    return bad;
+}
 if (args is ["tri"]) { Console.WriteLine(string.Join(" ", MantisProject.Blade.RankShape.Triangles) + " | " + MantisProject.Blade.RankShape.Pieces); return 0; }
 if (args is ["marsh", ..])
 {
