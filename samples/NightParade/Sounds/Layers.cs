@@ -310,6 +310,7 @@ internal static class Layers
         On("knock-twice", new Layer("bar_knock", .6f, 2, 34) { Pitch = 1.3f, Priority = 3 }, new Layer("bar_knock", .66f, 2, 34) { After = .24f, Pitch = 1.32f, Priority = 3 }); On("pon-puff", new Layer("tanuki_puff", .8f, 4, 45) { Priority = 3 }, new Layer("leaves", .5f, 3, 34) { Pitch = 1.3f, After = .12f });
         // The child in the silk house. It laughs in another room, and one must know in which.
         On("child-laughs", new Layer("child_laugh", 1, 5, 46) { Throat = true, Priority = 5, Vary = .02f, Clear = true }); On("child-cries", new Layer("child_cry", .8f, 3, 40) { Throat = true, Priority = 4, Vary = .02f });
+        On("shoji", new Layer("shoji", .8f, 3, 40) { Vary = .04f });
         On("patter", new Layer("foot_small", 1, 5, 36) { Vary = .08f, Priority = 3 }); On("patter-earth", new Layer("foot_small", 1, 4, 30) { Pitch = .85f, Dull = 900, Vary = .08f, Priority = 3 }); On("ball", new Layer("silk_ball", .7f, 2.5f, 30) { Vary = .05f });
         On("yip", new Layer("tanuki_yip", 1, 6, 80) { Throat = true, Priority = 3 });
         On("kappa-whine", new Layer("kappa_whine", .8f, 3, 50) { Throat = true }); On("kappa-step", new Layer("splash", .3f, 2, 24) { Pitch = 1.25f }, new Layer("ape_step", .4f, 2, 24) { Pitch = 1.4f });

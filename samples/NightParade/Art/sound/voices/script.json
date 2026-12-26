@@ -592,6 +592,54 @@
   "text": "“Listen,” says the umbrella maker. It rains on eighty umbrellas. “In this weather nobody leaves.”"
  },
  {
+  "id": "75681b15",
+  "who": "-",
+  "says": "He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.",
+  "text": "“He came home from the mill at noon. The wheel does not turn. Every day he says that it is the summer.”"
+ },
+ {
+  "id": "24c2688e",
+  "who": "-",
+  "says": "Three weeks now. My father always said, never build at a pond.",
+  "text": "“Three weeks now. My father always said, never build at a pond.”"
+ },
+ {
+  "id": "b3507515",
+  "who": "-",
+  "says": "And the girl, the small one, says good evening to the water. I heard it with my own ears.",
+  "text": "“And the girl, the small one, says good evening to the water. I heard it with my own ears.”"
+ },
+ {
+  "id": "1185163d",
+  "who": "-",
+  "says": "Nobody says anything to him. Somebody has to.",
+  "text": "“Nobody says anything to him. Somebody has to.”"
+ },
+ {
+  "id": "195797c8",
+  "who": "-",
+  "says": "You could. I cannot, I still owe them for the flour.",
+  "text": "“You could. I cannot, I still owe them for the flour.”"
+ },
+ {
+  "id": "03d93bbf",
+  "who": "-",
+  "says": "Perhaps it rains. If it rains it is over in two days.",
+  "text": "“Perhaps it rains. If it rains it is over in two days.”"
+ },
+ {
+  "id": "6cc4bf1e",
+  "who": "-",
+  "says": "Forty mon, they want for the one from the road. Forty!",
+  "text": "“Forty mon, they want for the one from the road. Forty!”"
+ },
+ {
+  "id": "65fd0d12",
+  "who": "-",
+  "says": "For that I would hold the bride’s lamp myself.",
+  "text": "“For that I would hold the bride’s lamp myself.”"
+ },
+ {
   "id": "41212e10",
   "who": "oyuki",
   "says": "They paid me with a comb.",
@@ -634,6 +682,55 @@
   "who": "portrait",
   "says": "We were four. If I had not let go, we would be four.",
   "text": "“We were four,” says somebody. “If I had not let go, we would be four.”"
+ },
+ {
+  "id": "250c4ff1",
+  "who": "oyuki",
+  "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
+  "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
+ },
+ {
+  "id": "9d6b1f4d",
+  "who": "smith",
+  "says": "His wheel turned all summer. I heard it every night.",
+  "text": "“His wheel turned all summer,” says the smith. “I heard it every night.”"
+ },
+ {
+  "id": "7720c763",
+  "who": "otama",
+  "says": "In Tokowa nobody has died for forty years. I had an aunt there. She does not write.",
+  "text": "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”"
+ },
+ {
+  "id": "2642f45b",
+  "who": "suma",
+  "says": "My sister married down to Amagaura. She writes that they still sing, and that nobody sleeps.",
+  "text": "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”"
+ },
+ {
+  "id": "b52d0563",
+  "who": "headman",
+  "says": "Everybody has gone by there today. Nobody has said good morning.",
+  "text": "“Everybody has gone by there today,” says the headman. “Nobody has said good morning.”"
+ },
+ {
+  "id": "2dab2832",
+  "who": "jinbei",
+  "says": "I have nailed it shut. From inside. Now I cannot get out either.",
+  "text": "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”"
+ },
+ {
+  "id": "564942ad",
+  "who": "tokuji",
+  "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
+  "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
+  "parts": [
+   [
+    "tokuji",
+    "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
+   ]
+  ],
+  "how": "chuckling, telling a joke on himself, warm"
  },
  {
   "id": "eb050a7b",
@@ -1342,12 +1439,6 @@
   "who": "tazu",
   "says": "It knocks again. I had put the salt down before I knew why.",
   "text": "“It knocks again,” says Tazu. “I had put the salt down before I knew why.”"
- },
- {
-  "id": "250c4ff1",
-  "who": "oyuki",
-  "says": "I have to be up there before it gets dark. It does not light the lamp when it is alone.",
-  "text": "“I have to be up there before it gets dark,” says Oyuki. “It does not light the lamp when it is alone.”"
  },
  {
   "id": "ac522d02",
@@ -5009,12 +5100,6 @@
   "text": "“Eight bowls were not enough,” says Granny Suma."
  },
  {
-  "id": "2dab2832",
-  "who": "jinbei",
-  "says": "I have nailed it shut. From inside. Now I cannot get out either.",
-  "text": "“I have nailed it shut,” says Jinbei. “From inside. Now I cannot get out either.”"
- },
- {
   "id": "956381d9",
   "who": "oyuki",
   "says": "I forgot to shut the door. It was a quiet night.",
@@ -5749,12 +5834,6 @@
   "text": "“My brother’s smithy lies on the road to the pass,” says the smith. “I send him coal, and he sends it back.”"
  },
  {
-  "id": "7720c763",
-  "who": "otama",
-  "says": "In Tokowa nobody has died for forty years. I had an aunt there. She does not write.",
-  "text": "“In Tokowa nobody has died for forty years,” says Otama. “I had an aunt there. She does not write.”"
- },
- {
   "id": "68c21481",
   "who": "kichi",
   "says": "I counted the fox gates in the wood. On the way back there was one more.",
@@ -5771,12 +5850,6 @@
   "who": "headman",
   "says": "The monks buy rice for nine. They pay for ten.",
   "text": "“The monks buy rice for nine,” says the headman. “They pay for ten.”"
- },
- {
-  "id": "2642f45b",
-  "who": "suma",
-  "says": "My sister married down to Amagaura. She writes that they still sing, and that nobody sleeps.",
-  "text": "“My sister married down to Amagaura,” says Granny Suma. “She writes that they still sing, and that nobody sleeps.”"
  },
  {
   "id": "aa478609",
@@ -5902,19 +5975,6 @@
    ]
   ],
   "how": "walking, laughing until he is out of breath"
- },
- {
-  "id": "564942ad",
-  "who": "tokuji",
-  "says": "My wife says that I laugh in my sleep. She sleeps at her sister’s now.",
-  "text": "“My wife says that I laugh in my sleep,” says Tokuji. “She sleeps at her sister’s now.”",
-  "parts": [
-   [
-    "tokuji",
-    "My wife says that I laugh in my sleep. She sleeps at her sister's now. Ha ha ha!"
-   ]
-  ],
-  "how": "chuckling, telling a joke on himself, warm"
  },
  {
   "id": "63a73c71",
@@ -6322,12 +6382,6 @@
   "text": "“Which tablet?” says the headman."
  },
  {
-  "id": "b52d0563",
-  "who": "headman",
-  "says": "Everybody has gone by there today. Nobody has said good morning.",
-  "text": "“Everybody has gone by there today,” says the headman. “Nobody has said good morning.”"
- },
- {
   "id": "bb0e5341",
   "who": "chiyo",
   "says": "It is very short. He always writes so much.",
@@ -6428,6 +6482,24 @@
   "who": "-",
   "says": "At the stall on the road into the wood. I am always there.",
   "text": "It is signed with a thumb, black from coal. Below it stands: “At the stall on the road into the wood. I am always there.”"
+ },
+ {
+  "id": "9b9aa9e2",
+  "who": "-",
+  "says": "My new house is not empty. By night somebody reels silk in it. What hangs in the loft, you may keep.",
+  "text": "Take it: “My new house is not empty. By night somebody reels silk in it. What hangs in the loft, you may keep.”"
+ },
+ {
+  "id": "2ea0210c",
+  "who": "-",
+  "says": "The silk house in the white valley. Mohei.",
+  "text": "It is written with a new brush on very good paper. Below it stands: “The silk house in the white valley. Mohei.”"
+ },
+ {
+  "id": "cc2ee1b6",
+  "who": "-",
+  "says": "By night somebody reels silk in it. What hangs in the loft, you may keep.",
+  "text": "“By night somebody reels silk in it. What hangs in the loft, you may keep.”\\nMohei, on a paper"
  },
  {
   "id": "05740728",
@@ -6766,12 +6838,6 @@
     "Eat."
    ]
   ]
- },
- {
-  "id": "9d6b1f4d",
-  "who": "smith",
-  "says": "His wheel turned all summer. I heard it every night.",
-  "text": "“His wheel turned all summer,” says the smith. “I heard it every night.”"
  },
  {
   "id": "0fbfac22",
