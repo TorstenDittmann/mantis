@@ -12,7 +12,7 @@ internal sealed partial class Likeness
     /// <summary>The sleeves end in the middle of the forearm and lie closer to the arm, as if a cord held them, and below the hem are bare legs in straw sandals.</summary>
     private static void Shore(List<SkinPart> parts, SkinnedModel from, Model who, bool sits)
     {
-        int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from); if (!sits) Legs(parts, from, who, Worlds([.. from.Bones]));
+        int i = parts.FindIndex(p => p.Name == "silk"); parts[i] = Hitched(parts[i], from); if (!sits) { if (who.Name != "ferryman" && Built(who) is { } b) Calves(parts, from, who, Worlds([.. from.Bones]), b.Leg, default, false); else Legs(parts, from, who, Worlds([.. from.Bones])); }
     }
 
     private static SkinPart Hitched(SkinPart silk, SkinnedModel from, float to = .62f)

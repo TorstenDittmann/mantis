@@ -104,7 +104,7 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
         foreach (var limb in Limbs())
         {
             k++;
-            int sides = level switch { 0 => (int[])[16, 9, 5, Boughs[0] == Bloom ? 3 : 0], 1 => [8, 5, 3, 0], _ => [5, 3, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 22 : 14 : low && level == 0 ? bits * 3 : level == 2 ? 2 : bits; if (fine) sides = low ? 44 : 16;
+            int sides = level switch { 0 => (int[])[10, 6, 3, Boughs[0] == Bloom ? 3 : 0], 1 => [6, Needles ? 3 : 4, 0, 0], _ => [4, Needles ? 3 : 0, 0, 0] } is var n ? limb.Depth < 0 ? n[1] : n[limb.Depth] : 0; if (sides == 0) continue; bool low = limb.Depth == 0, root = limb.Depth < 0, fine = level == 0 && Ancient && limb.Depth < 2; int bits = limb.Line.Length - 1, rows = fine ? low ? 16 : 8 : low && level == 0 ? bits * 2 : level == 2 ? 2 : limb.Depth > 1 || level == 1 && !low ? Math.Min(bits, 2) : bits; if (fine) sides = low ? 30 : 9;
             shape.Grid(sides, rows, true, (i, j) =>
             {
                 float t = (float)j / rows; var (at, y) = Skin(limb, k, t, -(i % sides) * Tau / sides, fine);
@@ -152,13 +152,13 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
     {
         if (Needles) return Clouds(leaf, maps, level); var shape = new Shape(); var heads = Heads(); bool maple = Boughs[0] == First, bloom = Boughs[0] == Bloom; var heart = new Vector3(0, Height * .58f, 0); float spread = heads.Max(h => (h.At with { Y = 0 }).Length() + h.Wide), tall = Height * .42f;
         foreach (var h in heads)
-            Puff(shape, h.At, h.Wide, h.High, Boughs, new(h.Seed), (h.Wide > 1.1f * Size ? maple ? 3 : 6 : maple ? 1 : 3) * level switch { 0 => 5, 1 => 3, _ => 1 } + 1, (at, high) => { var from = (at - heart) / new Vector3(spread, tall, spread); float far = Min(from.Length(), 1.2f); return (from * .45f, Math.Clamp(.16f + .62f * high + .26f * far * far + .16f * from.Y, .22f, 1) * h.Tone); }, most: Size * (maple ? .95f : bloom ? .38f : .54f) * level switch { 0 => 1, 1 => 1.25f, _ => 1.9f }, stands: maple ? .45f : .25f);
+            Puff(shape, h.At, h.Wide, h.High, Boughs, new(h.Seed), (h.Wide > 1.1f * Size ? maple ? 3 : 6 : maple ? 1 : 3) * level switch { 0 => maple ? 9 : 5, 1 => maple ? 4 : 3, _ => 2 } / 2 + 1, (at, high) => { var from = (at - heart) / new Vector3(spread, tall, spread); float far = Min(from.Length(), 1.2f); return (from * .45f, Math.Clamp(.16f + .62f * high + .26f * far * far + .16f * from.Y, .22f, 1) * h.Tone); }, most: Size * (maple ? .95f : bloom ? .38f : .54f) * level switch { 0 => maple ? 1 : 1.35f, 1 => maple ? 1.35f : 1.65f, _ => 1.9f }, stands: maple ? .45f : .25f, folds: level < 2);
         return shape.Done(leaf, maps);
     }
 
     /// <summary>A cloud of leaves: clumps from the sheet that lie over each other like tiles, tilted this way and that, so that its edge is torn and one sees through between them. All of them take the light of the cloud.</summary>
     /// <param name="light">For a point and how high it lies in the cloud, from 0 to 1: where the light comes from besides its middle, and how open it is to the sky.</param>
-    internal static void Puff(Shape shape, Vector3 middle, float wide, float tall, Vector4[] cuts, Dice dice, int count, Func<Vector3, float, (Vector3 Out, float Open)> light, float stands = .45f, float most = 9)
+    internal static void Puff(Shape shape, Vector3 middle, float wide, float tall, Vector4[] cuts, Dice dice, int count, Func<Vector3, float, (Vector3 Out, float Open)> light, float stands = .45f, float most = 9, bool folds = true)
     {
         float first = dice.Next() * Tau, size = Min(1.45f, .62f + 2.0f / Sqrt(count + 1));
         for (int q = 0; q < count; q++)
@@ -167,13 +167,13 @@ internal sealed partial record Broadleaf(string Name, uint Seed, float Radius, f
             float s = (q + .5f) / count, a = first + q * 2.39996f, far = .74f * Sqrt(s), high_ = .55f - 1.0f * s + .18f * dice.Around(), turn = dice.Next() * Tau; var out_ = new Vector3(Cos(a), 0, Sin(a)); var at = new Vector3(out_.X * far * wide, high_ * tall, out_.Z * far * wide);
             var up = Vector3.Normalize(Vector3.UnitY * (1 - stands * s) + out_ * (stands + .5f * s) + new Vector3(dice.Around(), .3f * dice.Around(), dice.Around()) * .55f); var x = Vector3.Normalize(Vector3.Cross(up, Abs(up.Y) > .9f ? Vector3.UnitX : Vector3.UnitY)); var y = Vector3.Cross(x, up); (x, y) = (x * Cos(turn) + y * Sin(turn), y * Cos(turn) - x * Sin(turn));
             var cut = cuts[(int)(dice.Next() * (cuts.Length - .01f))]; float half = Min(.5f * size * wide, most) * dice.Between(.78f, 1.18f), tone = dice.Between(.88f, 1.12f); uint p = (uint)shape.Points;
-            // Folded along its middle, so that it never vanishes when one looks along it.
-            for (int j = 0; j < 2; j++) for (int i = 0; i < 3; i++)
+            // Folded along its middle, so that it never vanishes when one looks along it. From afar nobody looks for that.
+            for (int j = 0; j < 2; j++) for (int i = 0; i < 3; i += folds ? 1 : 2)
             {
                 float u = i - 1, v = 2 * j - 1; var local = at + (x * u + y * v) * half - up * (Abs(u) * half * .24f); var (outward, open) = light(middle + local, Math.Clamp(local.Y / tall * .5f + .5f, 0, 1)); open *= tone;
                 shape.Point(middle + local, Vector3.Normalize(new Vector3(local.X / wide, local.Y / tall, local.Z / wide) * .8f + outward + up * .35f), new(open, open, open, 1), new(float.Lerp(cut.X, cut.Y, i / 2f), float.Lerp(cut.Z, cut.W, j)));
             }
-            for (uint i = 0; i < 2; i++) { shape.Face(p + i, p + i + 3, p + i + 1); shape.Face(p + i + 1, p + i + 3, p + i + 4); }
+            if (folds) for (uint i = 0; i < 2; i++) { shape.Face(p + i, p + i + 3, p + i + 1); shape.Face(p + i + 1, p + i + 3, p + i + 4); } else { shape.Face(p, p + 2, p + 1); shape.Face(p + 1, p + 2, p + 3); }
         }
     }
 }

@@ -82,6 +82,7 @@ internal sealed class Kihachi
     private static float High(float x, float z) { var p = On(x, 0, z); return Ground.Height(p.X, p.Z) - Feet.Y; }
     private static readonly House Snag = new("kihachi-snag", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // A fir that a storm broke at the height of a man. The splinters are grey, and the roots hold a stone.
         m.Log(Bark, new(.05f, -.4f, -.62f), new(-.05f, 1.92f, -.74f), .335f, .275f, new(.03f, 0, .01f), new(.62f, .56f, .50f), .10f, 22);
         for (int i = 0; i < 26; i++) { float a = i * 2.4f, r = .245f * MathF.Sqrt((i + .5f) / 26); var foot = new Vector3(-.05f + MathF.Cos(a) * r, 1.84f, -.74f + MathF.Sin(a) * r); m.Log(Looks.Damp, foot, foot + new Vector3(.05f * (Dice(i, 1) - .5f), .10f + .42f * Dice(i, 2) * Dice(i, 3), .05f * (Dice(i, 4) - .5f)), .034f, .006f, default, new(1.0f, .86f, .66f), .1f, 6); }
@@ -92,10 +93,11 @@ internal sealed class Kihachi
         Things.Put(m, new(.52f, High(.52f, -.25f) - .01f, -.25f), .5f, q => Things.Basket(q, .17f, .26f));
         // Around him it lies as high as his hips, and higher on the side from which the wind came. It is the same snow as that of the land, so that nobody sees where it ends.
         m.Sheet(Drift, (u, v) => { float a = u * MathF.Tau, r = .30f + v * (.85f + .30f * Maker.Wave(MathF.Cos(a) * 1.7f, MathF.Sin(a) * 1.7f, 78) + .05f * Maker.Wave(MathF.Cos(a) * 5, MathF.Sin(a) * 5, 79)), x = MathF.Cos(a) * r, z = MathF.Sin(a) * r * .95f - .06f, front = MathF.Max(0, MathF.Sin(a)), high = (.24f - .15f * front + .10f * MathF.Max(0, MathF.Cos(a))) * MathF.Pow(1 - v, 1.35f) * (1 + .18f * Maker.Wave(x * 2, z * 2, 77)); return new(x, High(x, z) + high - .05f * v * v, z); }, 48, 10, Vector3.UnitY, (u, v) => new(u * 5, v));
-    }, 2.4f) { Casts = 0b0011, Joined = 30 };
-    private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Things.Put(m, default, 0, Things.Hat); }, .4f);
+    }, 2.4f) { Casts = 0b0011, Plain = 16 };
+    private static readonly House Straw = new("kihachi-hat", (m, fine, _) => { Few.Steps(m, fine); Things.Put(m, default, 0, Things.Hat); }, .4f);
     private static readonly House Page = new("kihachi-paper", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // One sheet, folded in four before, with three signs above that the wet has taken, and the last one below: water, as anybody would read it.
         m.Sheet(Looks.Paper, (u, v) => new((u - .5f) * .19f, .0025f * MathF.Abs(MathF.Sin(u * MathF.PI)) - .006f * MathF.Exp(-MathF.Pow((v - .5f) / .03f, 2)) + .010f * MathF.Pow(MathF.Abs(u - .5f) * 2, 3), (v - .5f) * .27f), 24, 24, Vector3.UnitY, (u, v) => new(u * .2f, v * .3f), (u, v) => new(new Vector3(1.0f, .95f, .85f) * (.86f + .14f * MathF.Sin(u * 9 + v * 5)), 1), (_, _, n) => Snow.Aside(n));
         for (int i = 0; i < 9; i++) { float z = -.105f + .012f * i, x = .012f * MathF.Sin(i * 2.1f); Stroke(m, .0014f + .0010f * Dice(i, 7), new(x - .012f - .012f * Dice(i, 6), 0, z), new(x + .014f * Dice(i, 8), 0, z + .004f)); }

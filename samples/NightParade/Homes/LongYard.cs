@@ -19,8 +19,16 @@ internal static class LongYard
         Vector3 At(int s, float t, float d) => new(t * half, eave + peak * (.6f * d + .4f * d * d) + .10f * t * t * t * t * (1 - d), s * deep * (1 - d));
         foreach (int s in (int[])[-1, 1])
         {
-            int rows = Math.Max(5, (int)(deep / .17f)); var out_ = new Vector3(0, 1, s);
-            m.Sheet(Bark, (u, v) => At(s, u * 2 - 1, v) + new Vector3(0, (m.Coarse ? .008f : .028f * (1 - (v * rows - Floor(v * rows)))) + .014f * Maker.Wave(u * half * 3 + seed, v * 4, 2720), 0), Math.Max(6, (int)(half * 5)), half > 10 ? rows * 2 : rows * 3, out_, (u, v) => new(u * half * 2, v * deep * 1.2f), (u, v) => { float old = .5f + .5f * Maker.Wave(u * half * .8f + seed, v * 3 + s, 2721); return new(Vector3.Lerp(new(.86f, .79f, .72f), new(.60f, .74f, .40f), old * old * .9f) * (.85f + .25f * Dice((int)(v * rows) + seed * 9)), .3f + .7f * old); });
+            var out_ = new Vector3(0, 1, s);
+// Single slabs, as on the great roof: a tone and a torn foot for each, and every second row begins with half a slab.
+            int beds = Math.Max(3, (int)(deep / .42f)), slabs = Math.Max(3, (int)(half * 2 / .95f)); if (m.Coarse) slabs = Math.Max(2, slabs / 2);
+            m.Sheet(Bark, (u, v) => At(s, u * 2 - 1, v), Math.Max(4, slabs / 2), beds, out_, (u, v) => new(u * half * 2, v * deep), (_, _) => new Vector4(.36f, .32f, .34f, .4f));
+            for (int j = 0; j < beds; j++) for (int i = 0; i <= slabs; i++)
+            {
+                int k = seed * 977 + (s + 1) * 400 + j * 40 + i; float off = j % 2 * .5f, u0 = Math.Clamp((i - off + .10f * (Dice(k + 200) - .5f)) / slabs, 0, 1), u1 = Math.Clamp((i + 1 - off + .10f * (Dice(k + 201) - .5f)) / slabs - .012f, 0, 1); if (u1 - u0 < .01f) continue;
+                float low = j / (float)beds, bed = 1f / beds, l = low - (j == 0 ? 0 : bed * (.05f + .26f * Dice(k + 300))), r = low - (j == 0 ? 0 : bed * (.05f + .26f * Dice(k + 400))), high = Math.Min(1, low + bed * 1.05f), body = .035f + .022f * Dice(k + 500); bool moss = Dice(k + 600) > .72f; var tone = new Vector4((moss ? new Vector3(.62f, .74f, .42f) : new Vector3(.88f, .80f, .74f)) * (.62f + .60f * Dice(k)), .8f);
+                m.Sheet(Bark, (u, v) => { float w = Max(0, v * 3 - 1) / 2, d = float.Lerp(float.Lerp(l, r, u), high, w); return At(s, float.Lerp(u0, u1, u) * 2 - 1, Max(0, d)) + new Vector3(0, v < .32f ? v * 3 * body : body * (1 - .8f * w), 0); }, m.Coarse ? 3 : 2, m.Coarse ? 9 : 3, out_, (u, v) => new(float.Lerp(u0, u1, u) * half * 2 + k * .37f, (low + v * bed) * deep), (_, v) => v < .3f ? tone with { X = tone.X * .5f, Y = tone.Y * .46f, Z = tone.Z * .5f } : tone);
+            }
             m.Sheet(Looks.Ends, (u, v) => At(s, u * 2 - 1, 0) + new Vector3(0, .03f - v * thick, -s * .05f * v * v), Math.Max(6, (int)(half * 5)), 3, new(0, 0, s), (u, v) => new(u * half * 2, v * thick), (_, v) => new(new Vector3(.68f, .56f, .46f) * (1 - .4f * v), 1));
             m.Sheet(Shade, (u, v) => At(s, u * 2 - 1, v) - new Vector3(0, thick - .02f, 0), 6, 4, -out_, (u, v) => new(u * half * 2, v * deep));
             foreach (int e in (int[])[-1, 1]) for (int i = 0; i < 4; i++) m.Timber(Wood, At(s, e, i / 4f) + new Vector3(e * .02f, -.07f, 0), At(s, e, (i + 1) / 4f) + new Vector3(e * .02f, -.07f, 0), thick + .05f, .05f, Vector3.UnitY, new(.95f, .87f, .79f), .001f);

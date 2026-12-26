@@ -148,12 +148,12 @@ internal sealed class OtterMotion
 internal sealed class OtterSight(OtterMotion motion)
 {
     private static readonly Stock Models = new(Levels.Length, Model);
-    private static SkinnedModel Model(int level) => DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), Levels[level].Detail.Shells, DogLook.Skin, DogLook.Fur, DogLook.Hair, OtterBody.Frame);
+    private static SkinnedModel Model(int level) => DogCoat.Grow(Kept.Load("otter-" + Levels[level].Name), DogLook.Skin, OtterBody.Frame);
     private readonly Stock.Poses _poses = Models.Own();
 
     public void Draw(Scene scene, Vector3 eye, float blend, int level = -1)
     {
-        var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 3.5f ? 0 : 1, false); Add(2, true);
+        var place = motion.Stand_(blend); Add(level >= 0 ? level : Vector3.Distance(place.Translation, eye) < 2.5f ? 0 : 1, false); Add(2, true);
         void Add(int model, bool shadow)
         {
             var pose = _poses[model]; pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, place, new(11, 0, 0, 0));

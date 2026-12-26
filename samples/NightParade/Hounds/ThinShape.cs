@@ -37,7 +37,7 @@ internal static class ThinShape
         // The blind end: what has come down there.
         for (int i = 0; i < 17; i++) { float l = Slot.From + 1.1f + 3.4f * Dice(i, 1) * Dice(i, 2) + .4f * Dice(i, 3), z = Slot.Mid(l) + (Dice(i, 4) - .5f) * 1.5f * Slot.Foot(l), s = .28f + .55f * Dice(i, 5) * Dice(i, 6); m.Stone(Rock, new(l, Slot.High(l, z) + s * .15f, z), new(s, s * (.5f + .4f * Dice(i, 7)), s * .8f), Dice(i, 8) * 6, .75f, new Vector3(.9f, .95f, 1.02f) * (.8f + .3f * Dice(i, 9)), 8); }
         // Water has run down here every spring, and stands still for the rest of the year.
-        for (int i = 0; i < 22; i++) { int side = i % 2 * 2 - 1; float l = -7.5f + i * 1.12f + .6f * Dice(i, 10), v = .10f + .30f * Dice(i, 11); if (Deep(l, side) < 2) continue; var p = Face(l, v, side); var q = Face(l + .9f + .5f * Dice(i, 12), v + .02f, side); var in_ = new Vector3(0, 0, -side * .10f); Snow.Icicles(fine, p + in_, q + in_, .5f + 1.5f * Dice(i, 13), 6100 + i, .19f); }
+        for (int i = 0; i < 22; i++) { int side = i % 2 * 2 - 1; float l = -7.5f + i * 1.12f + .6f * Dice(i, 10), v = .10f + .30f * Dice(i, 11); if (Deep(l, side) < 2) continue; var p = Face(l, v, side); var q = Face(l + .9f + .5f * Dice(i, 12), v + .02f, side); var in_ = new Vector3(0, 0, -side * .10f); Snow.Icicles(fine, p + in_, q + in_, .5f + 1.5f * Dice(i, 13), 6100 + i, .30f); }
         for (int i = 0; i < 9; i++)
         {
             int side = i % 2 * 2 - 1; float l = -6.2f + i * 2.05f + Dice(i, 14), wide = .45f + .8f * Dice(i, 15), from = .12f + .2f * Dice(i, 16); if (Deep(l, side) < 2.4f) continue; int own = i;

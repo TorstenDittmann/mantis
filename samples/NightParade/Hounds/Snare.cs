@@ -132,16 +132,17 @@ internal sealed class Snare
     private static readonly Look Dry = new("washi", new Wear(.3f, 0) { Uneven = .4f, Both = true, Tint = new(.20f, .085f, .030f, .2f) });
     private static readonly House Set_ = new("snare", (m, fine, _) =>
     {
+        Few.Steps(m, fine);
         // A peg as thick as a wrist, hewn with three blows. A young tree that was bent down for it and has sprung up again, and its cord hangs torn.
         m.Log(Looks.Damp, new(0, -.25f, 0), new(.03f, .27f, .02f), .026f, .022f, new(.004f, 0, 0), new(.75f, .62f, .46f), .06f, 10); fine.Lash(Looks.Hemp, new(.02f, .13f, .012f), Vector3.UnitY, .026f, .0042f, 4);
         Vector3 root = new(-.42f, -.1f, -1.15f), top = new(-.12f, 1.75f, -.42f); m.Tube(Looks.Damp, Bent(root, top), t => .020f * (1 - .75f * t), new(.62f, .52f, .40f), 8, null, 3, true); fine.Cord(Looks.Hemp, .0030f, top, top + new Vector3(.05f, -.20f, .02f), top + new Vector3(.02f, -.46f, .05f));
         for (int i = 0; i < 9; i++) { float t = .45f + .06f * i; var at = Along(root, top, t); float a = i * 2.4f; var tip = at + new Vector3(MathF.Cos(a) * .24f, .10f + .08f * Dice(i, 1), MathF.Sin(a) * .24f); fine.Tube(Looks.Damp, [at, Vector3.Lerp(at, tip, .5f) + new Vector3(0, .02f, 0), tip], q => .0045f * (1 - .7f * q), new(.6f, .5f, .4f), 5); for (int j = 0; j < 4; j++) Leaf(fine, Vector3.Lerp(at, tip, .4f + .2f * j) + new Vector3(0, -.015f, 0), a + j * 1.9f, .055f, -.6f, i * 4 + j); }
         // What it has dragged together: a wall of leaves along the end of the cord, and bare earth within.
-        for (int i = 0; i < 420; i++)
+        for (int i = 0; i < 420; i += m.Coarse ? 4 : 1)
         {
             float a = MathF.Tau * Dice(i, 2), high = Dice(i, 3), r = 1.42f + .42f * (Dice(i, 4) + Dice(i, 5) - 1) * (1.3f - high) + .12f * MathF.Sin(a * 3), heap = .13f * MathF.Exp(-MathF.Pow((r - 1.42f) / .17f, 2)) * (.6f + .4f * MathF.Sin(a * 5 + 1)); var p = new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r); p.Y = Ground.Height(Peg.X + p.X, Peg.Z + p.Z) - Peg.Y + heap * high + .008f; Leaf(fine, p, Dice(i, 6) * 6.3f, .056f + .044f * Dice(i, 7), .9f * (Dice(i, 8) - .5f), i);
         }
-    }, 1.9f) { Casts = 0b0011, Joined = 40 };
+    }, 1.9f) { Casts = 0b0011, Plain = 14 };
     private static Vector3[] Bent(Vector3 a, Vector3 b) => [.. Enumerable.Range(0, 9).Select(i => Along(a, b, i / 8f))];
     private static Vector3 Along(Vector3 a, Vector3 b, float t) => new(Mix(a.X, b.X, t * t), Mix(a.Y, b.Y, MathF.Sin(t * MathF.PI / 2)), Mix(a.Z, b.Z, t * t));
     /// <summary>A maple leaf that has fallen some days ago, and is no longer flat.</summary>

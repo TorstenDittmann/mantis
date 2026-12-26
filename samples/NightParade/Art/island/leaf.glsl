@@ -1,3 +1,4 @@
+//+ white.glsl
 //+ snow.glsl
 // Everything on the sheet of leaves. The vertex color says how open a place is to the sky. The metal of the picture is how thin the leaf is.
 void surface(inout Surface s, SurfaceInput i) {

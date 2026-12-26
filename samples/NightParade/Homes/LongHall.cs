@@ -46,12 +46,22 @@ internal static class LongHall
         m.Spare = true;
         for (int side = 0; side < 4; side++)
         {
-            int q = side; bool long_ = side < 2; int s = side % 2 == 0 ? 1 : -1; float top = long_ ? 1 : .575f, half = long_ ? Wide : Deep, run = long_ ? 9.3f : 6; int rows = long_ ? 13 : 8; var flat = long_ ? new Vector3(0, 0, s) : new Vector3(s, 0, 0); var out_ = flat + Vector3.UnitY;
-            // Bark in rows, each one a finger thicker than what lies on it. Moss stays where the sun does not come.
-            m.Sheet(Bark, (u, v) => { float d = v * top; return Cover(q, u * 2 - 1, d) + new Vector3(0, (m.Coarse ? .012f : .066f * (1 - Cut(v * rows))) * Min(1, (1 - v) * 12) + .024f * Maker.Wave(u * 9 + q * 3, v * 5, 2620) + .012f * Maker.Wave(u * 31, v * 17 + q, 2621), 0); }, (long_ ? 28 : 16) / (m.Coarse ? 2 : 1), rows * (m.Coarse ? 1 : 4), out_, (u, v) => new((u * 2 - 1) * half, (1 - v) * run), (u, v) =>
+            int q = side; bool long_ = side < 2; int s = side % 2 == 0 ? 1 : -1; float top = long_ ? 1 : .575f, half = long_ ? Wide : Deep, run = long_ ? 9.3f : 6; var flat = long_ ? new Vector3(0, 0, s) : new Vector3(s, 0, 0); var out_ = flat + Vector3.UnitY;
+            // Slabs of bark as long as a person, each with a tone and a torn foot of its own, and dark below where one lies on the next. Moss stays where the sun does not come.
+            int beds = long_ ? 13 : 8; float bed = top / beds; bool north = q == 0 || q == 2;
+            Vector4 Tone(int k, float u, float v) { float old = .5f + .5f * Maker.Wave(u * 6 + q * 5, v * 5, 2622), dice = Dice(k * 7 + q); var tone = Vector3.Lerp(new(.86f, .79f, .72f), north ? new(.60f, .74f, .40f) : new(.70f, .70f, .52f), old * old * (north ? 1 : .6f)); if (dice > .86f) tone = Vector3.Lerp(tone, new(1.05f, .84f, .62f), .7f); return new(tone * (.62f + .60f * Dice(k * 3 + q + 50)), .3f + .7f * old); }
+            m.Sheet(Bark, (u, v) => Cover(q, u * 2 - 1, v * top) + new Vector3(0, .004f, 0), long_ ? 26 : 16, beds, out_, (u, v) => new((u * 2 - 1) * half, (1 - v) * run), (u, v) => new Vector4(.34f, .30f, .32f, .4f));
+            for (int j = 0; j < beds; j++)
             {
-                float old = .5f + .5f * Maker.Wave(u * 6 + q * 5, v * 5, 2622), row = .82f + .30f * Dice((int)(v * rows) * 7 + q); bool north = q == 0 || q == 2; var tone = Vector3.Lerp(new(.86f, .79f, .72f), north ? new(.60f, .74f, .40f) : new(.70f, .70f, .52f), old * old * (north ? 1 : .6f)); return new(tone * row, .3f + .7f * old);
-            });
+                float low = j * bed, wide = (float)Math.Round(2 * (low < .5f ? long_ ? Half(low) : Deep * (1 - low) : half) / 1.25f); int slabs = Math.Max(3, (int)wide); if (m.Coarse) slabs = Math.Max(2, slabs / 2);
+                for (int i = 0; i <= slabs; i++)
+                {
+                    // Every second row begins with half a slab.
+                    int k = j * 40 + i; float half_ = j % 2 * .5f, u0 = Math.Clamp((i - half_ + .10f * (Dice(k + 200 + q) - .5f)) / slabs, 0, 1), u1 = Math.Clamp((i + 1 - half_ + .10f * (Dice(k + 201 + q) - .5f)) / slabs - .012f, 0, 1); if (u1 - u0 < .01f) continue;
+                    float l = low - (j == 0 ? 0 : bed * (.06f + .24f * Dice(k + 300 + q))), r = low - (j == 0 ? 0 : bed * (.06f + .24f * Dice(k + 400 + q))), thick = .050f + .030f * Dice(k + 500 + q), high = Min(top, low + bed * 1.04f); var tone = Tone(k, (u0 + u1) / 2, low);
+                    m.Sheet(Bark, (u, v) => { float w = Max(0, v * 3 - 1) / 2, d = float.Lerp(float.Lerp(l, r, u), high, w); return Cover(q, float.Lerp(u0, u1, u) * 2 - 1, Max(0, d)) + new Vector3(0, v < .32f ? v * 3 * thick : thick * (1 - .8f * w), 0) - flat * (v < .1f ? .015f : 0); }, m.Coarse ? 3 : 2, m.Coarse ? 9 : 3, out_, (u, v) => new((float.Lerp(u0, u1, u) * 2 - 1) * half + k * .37f, (1 - low - v * bed) * run), (_, v) => v < .3f ? tone with { X = tone.X * .5f, Y = tone.Y * .46f, Z = tone.Z * .5f } : tone);
+                }
+            }
             // The edge: as thick as an arm is long to the elbow, cut clean, in many layers.
             m.Sheet(Looks.Ends, (u, v) => { bool tucked = v < .01f; float w = Math.Clamp((v * 8 - 1) / 7, 0, 1); return Cover(q, u * 2 - 1, 0) + new Vector3(0, tucked ? .05f : .03f - w * Thick, 0) - flat * (tucked ? .08f : .11f * w * w); }, long_ ? 52 : 32, 8, flat, (u, v) => new((u * 2 - 1) * half, v * Thick), (u, v) => new(new Vector3(.70f, .58f, .47f) * (v < .2f ? 1 : .62f + .38f * Cut(v * 7)), 1));
             m.Sheet(Shade, (u, v) => { var p = Cover(q, u * 2 - 1, .012f + v * .50f); return p - new Vector3(0, Thick - .05f, 0); }, long_ ? 30 : 20, 10, -out_, (u, v) => new((u * 2 - 1) * half, v * 4), (_, v) => new(Vector3.One * (1.05f - .35f * v), 1));
@@ -109,7 +119,7 @@ internal static class LongHall
         foreach (var (at, out_, way, bay) in Bays())
         {
             float w = Width(bay); var tone = new Vector3(1.05f, .96f, .87f); var end = at + way * w;
-            m.Slab(Looks.Granite, at + new Vector3(0, .04f, 0), new(.66f, .34f, .66f), 0, new(.78f), 6, null, m.Coarse ? 6 : 12); m.Log(Wood, at + new Vector3(0, .18f, 0), at + new Vector3(0, Post, 0), .185f, .170f, default, tone, .012f, 12);
+            m.Slab(Looks.Granite, at + new Vector3(0, .04f, 0), new(.66f, .34f, .66f), 0, new(.78f), 6, null, 22); m.Log(Wood, at + new Vector3(0, .18f, 0), at + new Vector3(0, Post, 0), .185f, .170f, default, tone, .012f, 18);
             // What rests on the post: a block, arms along the wall and out of it, and small blocks that carry the beams.
             var head = at + new Vector3(0, Post, 0); m.Box(Wood, new(.44f, .20f, .44f), head + new Vector3(0, .08f, 0), tone, .02f); bool corner = bay % 10 == 0; var to = corner ? Vector3.Normalize(out_ - way) : out_;
             m.Timber(Wood, head + new Vector3(0, .27f, 0) - way * (corner ? .1f : .68f), head + new Vector3(0, .27f, 0) + way * .68f, .19f, .15f, Vector3.UnitY, tone, .002f); m.Timber(Wood, head + new Vector3(0, .27f, 0) - to * .1f, head + new Vector3(0, .27f, 0) + to * (corner ? 1.10f : .78f), .19f, .15f, Vector3.UnitY, tone, .002f);
@@ -192,7 +202,7 @@ internal static class LongHall
         // The wooden fish that gives the beat. Somebody has wrapped it into a blanket and tied it up.
         Put(m, Fish - new Vector3(0, .28f, 0), .3f, q => { q.Turned(Looks.Quilt, default, [new(0, 0), new(.27f, .01f), new(.31f, .05f), new(.27f, .10f), new(0, .11f)], null, 24); q.Stone(Roll, new(0, .32f, 0), new(.56f, .48f, .52f), 0, .2f, new(1.1f, 1, .9f), 28); foreach (float a in (float[])[0, PI / 2]) q.Tube(Looks.Rope, [.. Enumerable.Range(0, 25).Select(i => { float b = i * Tau / 24; return new Vector3(Cos(b) * .285f * Cos(a), .32f + Sin(b) * .245f, Cos(b) * .285f * Sin(a)); })], _ => .011f, null, 6); q.Lash(Looks.Rope, new(0, .565f, 0), Vector3.UnitY, .02f, .010f, 3); q.Log(Looks.Hinoki, new(.48f, .03f, -.2f), new(.44f, .03f, .28f), .014f, .014f, default, new(.8f, .7f, .6f)); q.Stone(Roll, new(.44f, .05f, .30f), new(.12f, .10f, .12f), 0, .1f, null, 12); });
         // Nine beds, rolled up against the wall. There is room for a tenth, and the boards there are as clean as if somebody had just taken it away.
-        for (int i = 0; i < 9; i++) { float z = -22.9f + i * .62f; var a = new Vector3(X - 1.35f, F + .17f, z); m.Tube(Roll, [a, a + new Vector3(.5f, .01f, .01f), a + new Vector3(1.0f, 0, 0)], _ => .165f, Vector3.One * (.75f + .4f * Dice(i + 900)), 10, (t, turn) => 1 + .05f * Maker.Wave(turn * 2, t * 4 + i, 2640), i + 1, true); foreach (float x in (float[])[.25f, .75f]) m.Lash(Looks.Rope, a + new Vector3(x, 0, 0), Vector3.UnitX, .166f, .006f, 2, false); m.Box(Looks.Hinoki, new(.10f, .10f, .24f), a + new Vector3(.85f, .21f, 0), Vector3.One * (.7f + .3f * Dice(i + 910)), .02f); }
+        for (int i = 0; i < 9; i++) { float z = -22.9f + i * .62f; var a = new Vector3(X - 1.35f, F + .17f, z); m.Tube(Roll, [a, a + new Vector3(.5f, .01f, .01f), a + new Vector3(1.0f, 0, 0)], _ => .165f, Vector3.One * (.75f + .4f * Dice(i + 900)), 16, (t, turn) => 1 + .05f * Maker.Wave(turn * 2, t * 4 + i, 2640), i + 1, true); foreach (float x in (float[])[.25f, .75f]) m.Lash(Looks.Rope, a + new Vector3(x, 0, 0), Vector3.UnitX, .166f, .006f, 2, false); m.Box(Looks.Hinoki, new(.10f, .10f, .24f), a + new Vector3(.85f, .21f, 0), Vector3.One * (.7f + .3f * Dice(i + 910)), .02f); }
         m.Flat(Looks.Floor, new(Bed.X - .62f, F + .004f, Bed.Z - .26f), new(1.24f, 0, 0), new(0, 0, .52f), Vector3.UnitY, new(1.35f, 1.25f, 1.12f));
         for (int i = 0; i < 10; i++) { float z = -22.6f + i * .60f; m.Tube(Looks.Hinoki, [new(-X + .06f, F + 1.75f, z), new(-X + .20f, F + 1.78f, z)], _ => .014f, new(.8f, .7f, .6f), 7, null, 0, true); if (i < 9) { float w = .20f + .03f * Dice(i + 930); m.Sheet(Habit, (u, v) => new(-X + .13f + .05f * Sin(u * 9 + i) * v + .02f * Sin(u * 23 + v * 3), F + 1.78f - v * 1.12f - .03f * Abs(u - .5f), z + (u - .5f) * w * (1 + v * .7f)), 14, 12, Vector3.UnitX, (u, v) => new(u * .8f, v * 1.1f), (_, v) => new(Vector3.One * (.95f - .2f * v), 1)); } }
     }

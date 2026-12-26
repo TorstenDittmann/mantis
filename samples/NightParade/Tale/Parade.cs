@@ -362,7 +362,7 @@ internal sealed partial class Parade : Hunt
     // ---------------------------------------------------------------- the pilot
 
     /// <summary>For the studio: behind the last of them, and where one looks.</summary>
-    internal static (Vector3 At, Vector3 To) From(string step) => step is "lead" or "dark" ? Front.From(step) : step == "street" ? Doors.Begins : step == "gate" ? (On(388), Mountain.Gate.On(0, 1, 0)) : step == "place" ? (Mountain.Gate.On(0, 0, Reading.Yours - 1.2f), Mountain.Gate.On(0, 1, 0)) : step == "side" ? (On(First + Long + 3, 5.5f), On(First + Long - 4)) : step == "front" ? (On(First + Long + 9), On(First + Long)) : step == "in" ? (On(First + 5.2f), On(First + 14)) : (On(First - 3.5f), On(First + 10));
+    internal static (Vector3 At, Vector3 To) From(string step) => step is "lead" or "dark" ? Front.From(step) : step == "street" ? Doors.Begins : step == "gate" ? (On(388), Mountain.Gate.On(0, 2.3f, 0)) : step == "place" ? (Mountain.Gate.On(0, 0, Reading.Yours - 1.2f), Mountain.Gate.On(0, 1, 0)) : step == "side" ? (On(First + Long + 3, 5.5f), On(First + Long - 4)) : step == "front" ? (On(First + Long + 9), On(First + Long)) : step == "in" ? (On(First + 5.2f), On(First + 14)) : (On(First - 3.5f), On(First + 10));
 
     /// <summary>A good player goes when they go and stands when they stand, and is quicker than they are while nobody looks. A bad one sees it late. Without any skill one walks through as if nobody were there.</summary>
     public override PlayerCommand Guide(ProjectGame w, SeededRandom random, float skill)
