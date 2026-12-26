@@ -50,6 +50,8 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>It sits in something that carries it, and looks at something. Whoever moves that says in each step where it is, before the dog moves.</summary>
     public (Vector3 At, Vector3 Face)? Rides;
     private readonly Amble _amble = new(game);
+    /// <summary>The place off the road to which it leads at this moment, for the player of whole games.</summary>
+    internal Astray.Lead? Showing => _amble.Lead;
     /// <summary>What it does about something in the wood beside the road, for tests: "point", "track", "wait" or null.</summary>
     internal string? Notices => _amble.Act;
     private readonly Onward _onward = new(game);
