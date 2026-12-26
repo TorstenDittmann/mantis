@@ -124,12 +124,21 @@ internal static class Saddle
     private static Vector3 Own(float s, float side, float up, bool low = false) { var p = On(s, side, up) - Middle; return low ? p with { Y = MathF.Min(p.Y, At(s).Floor + .08f + up - Middle.Y) } : p; }
     private static readonly House Walls = new("saddle-walls", (m, fine, _) =>
     {
-        // Slabs that stand on their edges, as the mountain broke them, along both sides. All lean a little the way the wind goes.
-        for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 27; i++) for (int row = 0; row < 3; row++)
+        // Few great slabs that stand on their edges, as the mountain broke them. No two are as wide or as high as each other, and all of them lean the way the wind goes. Behind each gap a higher one looks through, and broken pieces lie at the foot.
+        void Slab(int id, int side, float s, float wide, float high, float back, float low)
         {
-            int id = 4000 + (side + 1) * 500 + i * 4 + row; float s = 13.5f + i * 1.42f + .8f * (Dice(id, 1) - .5f); var bit = At(s); if (bit.Rock < .9f || row * 2.1f > bit.Rock + .3f) continue; var ahead = Ahead(s); var out_ = new Vector3(-ahead.Z, 0, ahead.X) * -side;
-            var lean = Quaternion.CreateFromAxisAngle(out_, -side * (.16f + .16f * (Dice(id, 2) - .5f))) * Quaternion.CreateFromAxisAngle(ahead, side * .10f * (Dice(id, 3) - .2f)); float deep = .8f + .3f * Dice(id, 4), off = bit.Half + deep - .06f + .42f * row + .25f * Dice(id, 5); var (at, way) = Line(s); var p = new Vector3(at.X - way.Y * off * side, bit.Floor + .8f + 1.95f * row + .4f * Dice(id, 6), at.Y + way.X * off * side) - Middle;
-            Chasm.Block(m, Rock, p, Vector3.Transform(ahead, lean), Vector3.Transform(Vector3.UnitY, lean), Vector3.Transform(out_, lean), new(.80f + .35f * Dice(id, 7), 1.30f + .5f * Dice(id, 8), deep), id, Vector3.One * (.8f + .5f * Dice(id, 9)));
+            var bit = At(s); if (bit.Rock < .9f) return; var ahead = Ahead(s); var out_ = new Vector3(-ahead.Z, 0, ahead.X) * -side; float deep = .8f + .3f * Dice(id, 4), off = bit.Half + deep - .06f + back + .30f * Dice(id, 5); var (at, way) = Line(s);
+            var lean = Quaternion.CreateFromAxisAngle(out_, -side * (.20f + .22f * (Dice(id, 2) - .5f))) * Quaternion.CreateFromAxisAngle(ahead, side * .09f * (Dice(id, 3) - .1f)); high = MathF.Max(.5f, high * bit.Rock); var p = new Vector3(at.X - way.Y * off * side, bit.Floor - low + high / 2, at.Y + way.X * off * side) - Middle;
+            Chasm.Block(m, Rock, p, Vector3.Transform(ahead, lean), Vector3.Transform(Vector3.UnitY, lean), Vector3.Transform(out_, lean), new(wide, (high + low) / 2, deep), id, Vector3.One * (.75f + .6f * Dice(id, 9)));
+        }
+        for (int side = -1; side <= 1; side += 2)
+        {
+            int id = 4000 + (side + 1) * 500; for (float s = 12.5f; s < 52; id += 4)
+            {
+                // Two narrow ones, then a broad one.
+                float wide = id / 4 % 3 == 0 ? 1.7f + .5f * Dice(id, 1) : .75f + .45f * Dice(id, 1), high = .62f + .55f * Dice(id, 8); s += wide; Slab(id, side, s, wide * 1.12f, high, 0, .5f); Slab(id + 1, side, s + wide, wide * 1.15f, high + .28f, 1.0f, .3f);
+                if (Dice(id, 10) > .5f) Slab(id + 2, side, s + wide * .6f, .45f + .3f * Dice(id, 11), .17f, -.15f, .3f); s += wide;
+            }
         }
     }, 30) { Plain = 90, Casts = 0b0111 };
 
@@ -161,8 +170,14 @@ internal static class Saddle
         var bank = new Pass.Snow(); bank.Sheet(34, 16, (u, v) => { float a = u * MathF.PI, r = 1 - v, tall = .85f * MathF.Pow(1 - r, 1.4f) * (.8f + .35f * SeededNoise.Value(new Vector2(u * 5, v * 2), 3511)); return new Vector3(MathF.Cos(a) * (.62f + .45f * r), tall - .05f, .52f + .06f + MathF.Sin(a) * 1.35f * r); });
         var mound = new Pass.Snow(); mound.Sheet(28, 12, (u, v) => { float a = u * MathF.Tau, r = v * (.62f + .10f * SeededNoise.Value(new Vector2(MathF.Cos(a) * 2, MathF.Sin(a) * 2), 3512)); return new(MathF.Sin(a) * r, .42f * MathF.Pow(MathF.Cos(v * MathF.PI / 2), 1.3f) - .04f, MathF.Cos(a) * r * 1.25f); });
         // Before and behind that, the snow that the wind has swept, in long low ribs across the way.
-        void Swept(float from, float to) => floor.Sheet((int)((to - from) * 3), 14, (u, v) => { float s = from + (to - from) * u, side = (v * 2 - 1) * (At(s).Half + .7f); return Own(s, side, .03f + .05f * MathF.Pow(.5f + .5f * MathF.Sin(s * 3.1f + side * .8f + 2 * SeededNoise.Value(new Vector2(s, side), 3513)), 3) + Rim(v) - .10f * (1 - MathF.Min(1, MathF.Min(u * (to - from), (1 - u) * (to - from)) / 2.5f)) * (from < 20 ? u < .5f ? 1 : 0 : u > .5f ? 1 : 0), true); });
-        Swept(8, Stands - Lee + .05f); Swept(Stands - .40f, 60); return (floor.Done(), bank.Done(), mound.Done());
+        // Out in the open it ends in a ragged line under the snow of the land, and is as blue there as that is.
+        void Swept(float from, float to)
+        {
+            float Open(float s, float side) => MathF.Min(1, (from < 20 ? s - from : to - s) / 5 + .5f * (SeededNoise.Value(new Vector2(s * .5f, side * .9f), 3514) - .5f));
+            floor.Sheet((int)((to - from) * 3), 14, (u, v) => { float s = from + (to - from) * u, side = (v * 2 - 1) * (At(s).Half + .7f), open = Open(s, side); return Own(s, side, .03f + .05f * MathF.Pow(.5f + .5f * MathF.Sin(s * 3.1f + side * .8f + 2 * SeededNoise.Value(new Vector2(s, side), 3513)), 3) + Rim(v) * open - .22f * (1 - Smooth(0, .6f, open)), true); },
+                (u, v) => { float s = from + (to - from) * u; return new(0, .30f * (1 - Smooth(.2f, 1, Open(s, (v * 2 - 1) * (At(s).Half + .7f)))), 0, 1); });
+        }
+        Swept(13, Stands - Lee + .05f); Swept(Stands - .40f, 55); return (floor.Done(), bank.Done(), mound.Done());
     });
     private static ParticleEmitter? _flag, _streams;
     public static IEnumerable<Action> Parts() { for (int i = 0; i < 3; i++) yield return () => Walls.Ahead(); foreach (var h in (House[])[Man, Shield, Hat]) for (int i = 0; i < 2; i++) yield return () => h.Ahead(); yield return () => _ = Snows.Value; }

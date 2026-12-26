@@ -17,6 +17,8 @@ internal sealed class ThatchRoof
     /// <summary>What it is covered with.</summary>
     public Look Straw = Looks.Thatch;
     private const float Middle = .24f, In = .22f;
+    /// <summary>How many metres of straw one step of its shape covers. A roof of large planes needs few.</summary>
+    public float Hand = .19f;
 
     /// <summary>How far the straw of a long side has sunk in at a place: the side, X, and s from the eave to the ridge. For old roofs with holes.</summary>
     public Func<int, float, float, float>? Sinks;
@@ -102,8 +104,8 @@ internal sealed class ThatchRoof
         maker.Across = sparing;
     }
 
-    private static int Along(float half) => Math.Clamp((int)(half * 2 / .19f), 24, 84);
-    private static int Up(float length) => Math.Clamp((int)(length / .19f), 14, 48);
+    private int Along(float half) => Math.Clamp((int)(half * 2 / Hand), Hand > .2f ? 12 : 24, 84);
+    private int Up(float length) => Math.Clamp((int)(length / Hand), Hand > .2f ? 7 : 14, 48);
 
     private void RidgeOn(Maker m, Maker fine)
     {

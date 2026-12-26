@@ -246,7 +246,7 @@ internal static class Three
     }
     public static void Tick(ProjectGame w)
     {
-        if (w.Chapter != Chapter.Free || Exact.Far(w.Hunter.Feet, Momiji.On(0, 0)) > 160) return; foreach (var d in All) d.Tick(w); Daily.Tick(w);
+        if (w.Chapter != Chapter.Free || Exact.Far(w.Hunter.Feet, Momiji.On(0, 0)) > 160) return; foreach (var d in All) d.Tick(w); ThreeYards.Tick(w); Daily.Tick(w);
         // Whoever washes finds the basket empty, understands, and has cut the robe into strips by the next time.
         if (Jacketed(w) == "home" && w.Fact("washing.linen") == "" && Exact.Far(w.Hunter.Feet, Of(Washing).Home.At) > 60 && w.Hour is > 7 and < 16) w.Facts["washing.linen"] = "1";
     }

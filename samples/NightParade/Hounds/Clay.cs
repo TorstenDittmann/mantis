@@ -254,6 +254,12 @@ internal static class Painted
         }, (_, _) => hold, (_, _, _) => new(color.X, color.Y, 0, 1), uv: (u, v) => turn + new Vector2(length * v, (u - .5f) * broad));
     }
 
+    /// <summary>A few whiskers, each a thin hard line that one sees from two steps.</summary>
+    public static void Whiskers(Flesh body, int bone, Func<int, (Vector3 From, Vector3 Way)> each, int many, float length, float thick)
+    {
+        if (body.Thin > 1.5f) return; for (int i = 0; i < many; i++) { var (from, way) = each(i); way = Vector3.Normalize(way); var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(side, way); body.Sheet(3, 3, true, (u, v) => { var (sn, cs) = SinCos(u * Tau); return from + way * length * v + new Vector3(0, -length * .18f * v * v, 0) + (side * cs + up * sn) * thick * (1 - .9f * v); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1)); }
+    }
+
     /// <summary>Tufts scattered over a skin, none closer to another than its own width.</summary>
     /// <param name="Wear">How long a tuft is here, how broad, and how far its point stands away. Most of a body has none and stays calm.</param>
     /// <param name="Fur">The length of the hair.</param>
