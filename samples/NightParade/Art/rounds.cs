@@ -656,6 +656,23 @@ if (args is ["prints"])
     h.Place(h.Feet, new(-1, 0, 0)); int Left() => Mine().Count(q => q.Clear); int light = 0, heavy = 0; for (int i = 1; i < 60 * 330; i++) { w.StepCommand(default); if (light == 0 && Mine().Count(q => q.Clear && q.Again == 0 && q.Deep < .5f) == 0) light = i / 60; if (heavy == 0 && Left() == 0) heavy = i / 60; } Is($"rain takes light prints after {light} s and the last heavy one after {heavy} s", light is > 60 and < 110 && heavy is > 140 and < 300);
     Console.WriteLine($"{wrong} mistakes"); return wrong;
 }
+if (args is ["light", ..])
+{
+    // The light that keeps its distance, on any road by night: does it come, where does it go, and how does it end? Before the mill, before anybody has spoken of it and by day it must not come.
+    int bad = 0; var beds = Isle.Beds.ToArray(); var dice = new Mantis.Core.SeededRandom(5); int met = 0, far = 0, tried = 0; var ends = new Dictionary<string, int>();
+    foreach (string without in (string[])["mill", "word", "night", ""]) for (int r = 0; r < (without == "" ? beds.Length : 3); r++)
+    {
+        var bed = beds[r]; if (bed.Count < 24) continue; var at = bed[bed.Count / 2]; if (Isle.Places.Any(q => q.Kind != "view" && Exact.Far(q.At, at) < q.Radius + 20)) at = bed[bed.Count / 3]; var on = bed[Math.Min(bed.Count - 1, bed.Count / 2 + 3)] - at; var w = new ProjectGame { Staged = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"at:{at.X:F1},{at.Z:F1},0@{(without == "night" ? 12 : 22)}") }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump));
+        if (without != "mill") w.Facts["hunt.mill"] = "settled"; if (without != "word") w.Facts["lantern.word"] = "otama"; (w.Facts["mill.night"], w.Facts["walker"]) = ("over", "let"); w.Hunter.Yaw = Math.Atan2(-on.X, -on.Z); var hunt = MantisProject.Hunt.Of("lantern")!; int came = 0, ran = 0; string how = "never"; bool own = false; float went = 0; var start = at;
+        for (int i = 0; i < 60 * 240; i++)
+        {
+            if (w.Running?.Id == "lantern") { if (came == 0) { came = i; start = w.Hunter.Feet; } own |= MantisProject.Yokai.Teahouse.Goal(w) != MantisProject.Yokai.Teahouse.Door; ran++; went = MathF.Max(went, Exact.Far(start, w.Hunter.Feet)); w.StepCommand(hunt.Guide(w, dice, .7f)); } else if (came > 0) { how = w.Fact("rest.lantern") != "" ? "went out" : w.Fact("hunt.lantern"); break; } else { if (i > 60 * 12 && without != "" || i > 60 * 50) break; w.StepCommand(new(MoveY: i % 120 < 90 ? 1 : 0)); }
+        }
+        if (w.Running?.Id == "lantern") how = "still " + w.Foes.FirstOrDefault(); bool right = without != "" ? came == 0 : came == 0 || !how.StartsWith("still"); if (without == "") { tried++; if (came > 0) { met++; ends[how] = ends.GetValueOrDefault(how) + 1; if (went > 25) far++; } } if (!right) bad++;
+        Console.WriteLine($"{(right ? "yes" : "NO ")} road {r,2} {(without == "" ? "" : "without " + without),-14} came after {came / 60,3} s, {(own ? "its own way" : "mill road"),-11} led {went,4:F0} m in {ran / 60,3} s: {how}, falls {w.Falls}");
+    }
+    Console.WriteLine($"met on {met} of {tried} roads, led more than 25 m on {far}; {string.Join(", ", ends.Select(e => e.Key + " " + e.Value))}; {bad} mistakes"); return bad > 0 ? 1 : 0;
+}
 if (args is ["wet", ..])
 {
     // The wet woman: what becomes of whoever runs, circles, leaves the stone, goes back in their own prints, refuses, brings it back, or puts it down at once.
