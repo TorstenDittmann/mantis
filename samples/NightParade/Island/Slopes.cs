@@ -40,7 +40,7 @@ internal static class Slopes
     /// <summary>A bush of a metre and a half: boughs that all start low and lean out, so close that one sees no wood.</summary>
     public static Mesh Bush(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var bough = new Vector4(.012f, .488f, .5155f, .9925f); var shape = new Shape(); var dice = new Dice(211); int many = level switch { 0 => 30, 1 => 13, _ => 4 }; float large = level switch { 0 => 1, 1 => 1.38f, _ => 2.25f };
+        var bough = new Vector4(.012f, .488f, .5155f, .9925f); var shape = new Shape(); var dice = new Dice(211); int many = level switch { 0 => 26, 1 => 13, _ => 5 }; float large = level switch { 0 => 1, 1 => 1.38f, _ => 2.25f };
         for (int k = 0; k < many; k++)
         {
             float t = (k + .5f) / many, a = k * 2.39996f + .5f * dice.Around(), lift = float.Lerp(.15f, 1.25f, t) + .15f * dice.Around(), l = dice.Between(.55f, .85f) * large; var outward = new Vector3(Cos(a), 0, Sin(a)); var way = Vector3.Normalize(outward * Cos(lift) + new Vector3(0, Sin(lift), 0));
@@ -53,7 +53,7 @@ internal static class Slopes
     /// <summary>A tussock: old straw that hangs over all round, and what has grown this year upright in it.</summary>
     public static Mesh Tussock(ShaderMaterial leaf, SurfaceMaps maps, int level)
     {
-        var shape = new Shape(); var dice = new Dice(223); int many = level switch { 0 => 26, 1 => 12, _ => 4 }, bits = level == 0 ? 2 : 1; float wide = level switch { 0 => .017f, 1 => .042f, _ => .13f };
+        var shape = new Shape(); var dice = new Dice(223); int many = level switch { 0 => 22, 1 => 12, _ => 5 }, bits = level == 0 ? 2 : 1; float wide = level switch { 0 => .017f, 1 => .042f, _ => .105f };
         for (int k = 0; k < many; k++)
         {
             float a = k * 2.39996f + .4f * dice.Around(), t = (k + .5f) / many, lean = float.Lerp(.15f, 1.05f, t), l = dice.Between(.50f, .85f); var outward = new Vector3(Cos(a), 0, Sin(a));
